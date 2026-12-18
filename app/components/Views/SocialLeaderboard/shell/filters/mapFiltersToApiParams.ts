@@ -4,7 +4,7 @@ import type { SocialFilterApiParams, SocialShellFilters } from './types';
 /**
  * Maps a tab's `applied` filters to leaderboard and feed parameters.
  *
- * `chains` reuses the V0 chain sets (see `TYPE_CHAINS`). When `network` is
+ * `chains` reuses the chain sets in `TYPE_CHAINS`. When `network` is
  * `all`, the full chain set is forwarded; otherwise the single selected
  * chain overrides it so the endpoint receives a one-element array.
  */

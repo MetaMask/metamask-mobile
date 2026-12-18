@@ -1,6 +1,6 @@
 /**
- * Asset-class filter for the unified Filters sheet. Extends the V0
- * `SocialTypeFilter` with `predictions` (per TSA-1115 designs).
+ * Asset-class filter for the unified Filters sheet. Extends
+ * `SocialTypeFilter` (`components/Filters/types`) with `predictions` (per TSA-1115 designs).
  */
 export type SocialFilterType = 'all' | 'tokens' | 'perps' | 'predictions';
 
@@ -31,8 +31,8 @@ export type SocialFilterMinWinRate = 'all' | '25' | '50' | '75';
 export type SocialFilterMinPositionSize = 'all' | '100' | '1000' | '10000';
 
 /**
- * Trailing window for the unified Filters sheet. The V0 sheet only offered
- * `7d` / `30d`; TSA-1115 adds `1h` / `24h` to match the new designs.
+ * Trailing window for the unified Filters sheet. TSA-1115 adds `1h` / `24h`
+ * to the `7d` / `30d` windows to match the new designs.
  */
 export type SocialFilterTimeframe = '1h' | '24h' | '7d' | '30d';
 
@@ -97,7 +97,7 @@ export interface SocialShellTabFilterState {
 
 /**
  * API-ready params derived from a tab's `applied` filters. `chains` reuses
- * the V0 chain sets; range fields retain their original units.
+ * the `TYPE_CHAINS` sets; range fields retain their original units.
  */
 export interface SocialFilterApiParams {
   chains: readonly string[];

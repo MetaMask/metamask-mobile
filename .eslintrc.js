@@ -682,11 +682,11 @@ module.exports = {
           },
           // Mirror @metamask/eslint-config base rule — prevents `'x' in obj`
           // type-guards that would land in core as new `no-restricted-syntax`
-          // suppressions. Use `hasProperty()` from `@metamask/utils` instead.
+          // suppressions. Use `hasProperty()` from `@metamask/type-utils` instead.
           {
             selector: "BinaryExpression[operator='in']",
             message:
-              'The "in" operator is not allowed. Use `hasProperty()` from `@metamask/utils` instead.',
+              'The "in" operator is not allowed. Use `hasProperty()` from `@metamask/type-utils` instead.',
           },
           {
             selector: 'WithStatement',

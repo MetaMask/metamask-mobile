@@ -26,6 +26,7 @@ export { getSocialProfileId } from './session/getSocialProfileId';
 
 // Errors and reporting
 export {
+  POSITION_CLOSED_CUTOFF_ERROR_CODE,
   extractSocialHttpStatus,
   isSocialCancellation,
   isTraderDataUnavailable,

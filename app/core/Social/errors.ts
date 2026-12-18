@@ -2,6 +2,9 @@ import { HttpError } from '@metamask/controller-utils';
 
 type FailureKind = 'auth' | 'cancellation' | 'transport' | 'encode' | 'decode';
 
+export const POSITION_CLOSED_CUTOFF_ERROR_CODE =
+  'SWAP_COMMENT.POSITION_CLOSED_CUTOFF';
+
 /** Never retain the original exception: it may include a URL, token or body. */
 export class SocialApiError extends Error {
   readonly kind: FailureKind;
@@ -19,6 +22,15 @@ export class SocialApiError extends Error {
 /** Keep the HttpError contract used by endpoints to interpret absent data. */
 export class SocialHttpError extends HttpError {
   readonly kind = 'http';
+  readonly errorCode?: typeof POSITION_CLOSED_CUTOFF_ERROR_CODE;
+
+  constructor(
+    status: number,
+    errorCode?: typeof POSITION_CLOSED_CUTOFF_ERROR_CODE,
+  ) {
+    super(status);
+    this.errorCode = errorCode;
+  }
 }
 
 export function isSocialCancellation(error: unknown): boolean {

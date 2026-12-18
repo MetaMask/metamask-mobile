@@ -74,6 +74,8 @@ const FULL_SUITE_TRIGGER_PATTERNS = [
   { label: 'patches', pattern: /^patches\// },
   { label: 'app/util/test', pattern: /^app\/util\/test(?:Utils)?(?:\/|$)/ },
   { label: '__mocks__', pattern: /(?:^|\/)__mocks__(?:\/|$)/ },
+  // Changes here alter how Babel transforms the Jest suite, including the lazy-import policy.
+  { label: 'scripts/babel', pattern: /^scripts\/babel\// },
 ];
 
 const SELECTIVE_EVENTS = new Set(['pull_request', 'merge_group']);
@@ -84,99 +86,159 @@ const CONTRACT_TEST_EXCLUDED_DIR_RE =
   /^(?:tests\/(?:integration|llm-workflow|smoke-appium)(?:\/|$))/;
 const CONTRACT_TEST_EXCLUDED_FILE_RE =
   /\.(?:integration|view(?:\.[^.]+)?)\.test\.ts$/;
-const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.json'];
+const MODULE_EXTENSIONS = [
+  '.ts',
+  '.tsx',
+  '.js',
+  '.jsx',
+  '.mjs',
+  '.cjs',
+  '.json',
+];
+const PLATFORM_SUFFIXES = ['.ios', '.android', '.native'];
+const MOCKS_DIR_RE = /(?:^|\/)__mocks__(?:\/|$)/;
+// Harness files are already full-suite triggers (still traversed so their
+// transitive non-harness imports are discovered).
+const SETUP_HARNESS_RE = /^app\/util\/test(?:Utils)?(?:\/|$)/;
+// Relative specifiers a module loads when it is first evaluated: top-level
+// import/export-from and require() statements (anchored to column 0). Lazy
+// loads (jest.mock factories, automocks, jest.requireActual, requires inside
+// functions) are excluded: a test pulls those in only when it requires the
+// module, and --findRelatedTests already selects that test.
+const RELATIVE_SPECIFIER_RES = [
+  /^(?:import|export)\s+(?!type\b)(?:[^'"`;]+\s+from\s+)?['"](\.\.?\/[^'"]+)['"]/gm,
+  /^(?:(?:(?:export\s+)?(?:const|let|var)\s+(?:\{[^;\n]+\}|[^;=\n]+?)|module\.exports)\s*=\s*)?require\s*\(\s*['"](\.\.?\/[^'"]+)['"]\s*\)/gm,
+];
 
 /**
- * Extracts local relative module paths loaded by `app/util/test/testSetup.js`
- * (static imports, `require`, `jest.requireActual`, and automocked `jest.mock`
- * calls without a factory). Changes to those modules affect every unit test
- * even though Jest's `--findRelatedTests` does not traverse `setupFilesAfterEnv`.
+ * Lists the repo-relative files that `app/util/test/testSetup.js` loads at
+ * import time, directly or transitively. Every unit test evaluates this file as
+ * `setupFilesAfterEnv`, but Jest's `--findRelatedTests` does not traverse it, so
+ * a change to one of these files would otherwise run only the suites that
+ * import it.
+ *
+ * Follows top-level relative `import`/`export ... from`/`require` edges from the
+ * setup file, then from every file reached. Type-only imports are skipped, and
+ * so are lazy loads (`jest.mock` factories, automocks, `jest.requireActual`):
+ * those run only when a test requires the module, and `--findRelatedTests`
+ * already selects that test. Node-style resolution applies, so a directory
+ * specifier resolves to its `index` file. Non-relative (node_modules)
+ * specifiers are skipped; changes there trigger the full suite through
+ * `package.json`/`yarn.lock`.
  *
  * @param {string} [repoRoot] - Repository root directory.
- * @returns {Array<{ prefix: string, exact: boolean }>}
+ * @returns {string[]} Sorted repo-relative file paths.
  */
 export function getSetupFileDependencyTriggers(repoRoot = process.cwd()) {
-  const fullSetupPath = path.join(repoRoot, SETUP_FILE_PATH);
-  if (!fs.existsSync(fullSetupPath)) {
+  const setupAbsPath = path.join(repoRoot, SETUP_FILE_PATH);
+  if (!isFile(setupAbsPath)) {
     return [];
   }
 
-  const content = fs.readFileSync(fullSetupPath, 'utf8');
-  const specifiers = new Set();
+  const visited = new Set([SETUP_FILE_PATH]);
+  const dependencies = new Set();
+  const queue = [setupAbsPath];
 
-  // Static imports, require(), and jest.requireActual() with relative paths.
-  const importOrRequireRe =
-    /(?:import\s+(?:[^'"]+\s+from\s+)?|require\s*\(\s*|jest\.requireActual\s*\(\s*)['"](\.\.?\/[^'"]+)['"]/g;
-  for (const match of content.matchAll(importOrRequireRe)) {
-    specifiers.add(match[1]);
-  }
-
-  // Automocked jest.mock('./...') calls (no factory argument) load the real module.
-  const automockRe = /jest\.mock\s*\(\s*['"](\.\.?\/[^'"]+)['"]\s*\)/g;
-  for (const match of content.matchAll(automockRe)) {
-    specifiers.add(match[1]);
-  }
-
-  const setupDir = path.dirname(fullSetupPath);
-  const triggers = [];
-  const seen = new Set();
-
-  for (const specifier of specifiers) {
-    const resolvedBase = path.resolve(setupDir, specifier);
-    const relBase = path.relative(repoRoot, resolvedBase).split(path.sep).join('/');
-
-    if (
-      relBase.startsWith('..') ||
-      relBase.startsWith('app/util/test/') ||
-      relBase.includes('/__mocks__/')
-    ) {
-      continue;
+  const visitModule = (absPath) => {
+    const relPath = toRepoRelativePath(repoRoot, absPath);
+    if (!relPath || MOCKS_DIR_RE.test(relPath) || visited.has(relPath)) {
+      return;
     }
-
-    if (
-      fs.existsSync(resolvedBase) &&
-      fs.statSync(resolvedBase).isDirectory()
-    ) {
-      const prefix = `${relBase}/`;
-      if (!seen.has(prefix)) {
-        seen.add(prefix);
-        triggers.push({ prefix, exact: false });
-      }
-      continue;
+    visited.add(relPath);
+    queue.push(absPath);
+    if (!SETUP_HARNESS_RE.test(relPath)) {
+      dependencies.add(relPath);
     }
+  };
 
-    let matchedFile = null;
-    if (fs.existsSync(resolvedBase) && fs.statSync(resolvedBase).isFile()) {
-      matchedFile = relBase;
-    } else {
-      for (const ext of SOURCE_EXTENSIONS) {
-        if (fs.existsSync(`${resolvedBase}${ext}`)) {
-          matchedFile = `${relBase}${ext}`;
-          break;
-        }
+  while (queue.length > 0) {
+    const current = queue.shift();
+    for (const specifier of extractRelativeSpecifiers(
+      fs.readFileSync(current, 'utf8'),
+    )) {
+      const targetAbsPath = path.resolve(path.dirname(current), specifier);
+      for (const resolved of resolveModuleFiles(targetAbsPath)) {
+        visitModule(resolved);
       }
     }
-
-    if (matchedFile && !seen.has(matchedFile)) {
-      seen.add(matchedFile);
-      triggers.push({ prefix: matchedFile, exact: true });
-    }
   }
 
-  return triggers;
+  return [...dependencies].sort();
 }
 
 /**
- * Checks whether a file path matches any resolved `testSetup.js` dependency.
+ * Checks whether a file path is one of the `testSetup.js` dependencies.
  *
  * @param {string} filePath - Repo-relative file path.
- * @param {Array<{ prefix: string, exact: boolean }>} setupTriggers
+ * @param {string[]} setupDependencies - Output of getSetupFileDependencyTriggers.
  * @returns {boolean}
  */
-export function matchesSetupFileDependency(filePath, setupTriggers) {
-  return setupTriggers.some(({ prefix, exact }) =>
-    exact ? filePath === prefix : filePath.startsWith(prefix),
-  );
+export function matchesSetupFileDependency(filePath, setupDependencies) {
+  return setupDependencies.includes(filePath);
+}
+
+function isFile(absPath) {
+  try {
+    return fs.statSync(absPath).isFile();
+  } catch {
+    return false;
+  }
+}
+
+function toRepoRelativePath(repoRoot, absPath) {
+  const relPath = path.relative(repoRoot, absPath).split(path.sep).join('/');
+  return relPath.startsWith('..') ? null : relPath;
+}
+
+/**
+ * Returns the relative module specifiers (`./x`, `../x`) a source file loads.
+ *
+ * @param {string} content - Source text.
+ * @returns {Set<string>}
+ */
+function extractRelativeSpecifiers(content) {
+  const specifiers = new Set();
+  for (const re of RELATIVE_SPECIFIER_RES) {
+    for (const match of content.matchAll(re)) {
+      specifiers.add(match[1]);
+    }
+  }
+  return specifiers;
+}
+
+/**
+ * Resolves a module path (without extension) to matching file(s), mirroring
+ * Node's extension and `index` lookup plus React Native platform suffixes.
+ *
+ * @param {string} targetAbsPath - Absolute path without extension.
+ * @returns {string[]} Matching absolute file paths.
+ */
+function resolveModuleFiles(targetAbsPath) {
+  const matches = [];
+  for (const suffix of PLATFORM_SUFFIXES) {
+    const candidates = [
+      ...MODULE_EXTENSIONS.map((ext) => `${targetAbsPath}${suffix}${ext}`),
+      ...MODULE_EXTENSIONS.map((ext) =>
+        path.join(targetAbsPath, `index${suffix}${ext}`),
+      ),
+    ];
+    const match = candidates.find(isFile);
+    if (match) {
+      matches.push(match);
+    }
+  }
+
+  const exactCandidates = [
+    targetAbsPath,
+    ...MODULE_EXTENSIONS.map((ext) => `${targetAbsPath}${ext}`),
+    ...MODULE_EXTENSIONS.map((ext) => path.join(targetAbsPath, `index${ext}`)),
+  ];
+  const exactMatch = exactCandidates.find(isFile);
+  if (exactMatch && !matches.includes(exactMatch)) {
+    matches.push(exactMatch);
+  }
+
+  return matches;
 }
 
 /**

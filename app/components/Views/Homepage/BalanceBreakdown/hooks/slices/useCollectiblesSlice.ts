@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { usePackPartnerAccount } from '#app/features/Collectibles/providers/pack-partner/hooks/usePackPartnerAccount';
 import { useCollectiblesWalletCardsBalance } from '#app/features/Collectibles/hooks/collectibles-api/useCollectiblesWalletCardsBalance';
-import { selectCollectiblesEnabled } from '#app/features/Collectibles/selectors/featureFlags';
+import { selectCollectiblesEnabled } from '#app/features/Collectibles/featureFlag';
 import { usdFromBaseUnits } from '#app/features/Collectibles/providers/pack-partner/utils/format';
 import { useIsScreenFocused } from '../../../../../../hooks/useIsScreenFocused';
 import type { BalanceSlice, FiatConverter } from '../../types';

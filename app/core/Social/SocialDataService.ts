@@ -11,7 +11,11 @@ import type { AuthenticationController } from '@metamask/profile-sync-controller
 import type { Json } from '@metamask/utils';
 import { QueryCache } from '@tanstack/query-core';
 import { SOCIAL_DATA_SERVICE_NAME } from '#app/constants/data-services';
-import { SocialApiError, SocialHttpError } from './errors';
+import {
+  POSITION_CLOSED_CUTOFF_ERROR_CODE,
+  SocialApiError,
+  SocialHttpError,
+} from './errors';
 import type {
   BlockOptions,
   BlockedContentResponse,
@@ -890,6 +894,29 @@ export class SocialDataService extends BaseDataService<
     return undefined;
   }
 
+  async #responseError(result: Response, path: string, method: string) {
+    if (
+      result.status === 400 &&
+      path === '/api/v1/swap-comments' &&
+      method === 'POST'
+    ) {
+      try {
+        const body: unknown = await result.json();
+        if (
+          body &&
+          typeof body === 'object' &&
+          'errorCode' in body &&
+          body.errorCode === POSITION_CLOSED_CUTOFF_ERROR_CODE
+        ) {
+          return new SocialHttpError(result.status, body.errorCode);
+        }
+      } catch {
+        // Never retain an error body or its parsing exception.
+      }
+    }
+    return new SocialHttpError(result.status);
+  }
+
   async #request<TResponse>(
     path: string,
     {
@@ -935,14 +962,18 @@ export class SocialDataService extends BaseDataService<
         redirect: 'error',
       });
       if (!result.ok) {
-        throw new SocialHttpError(result.status);
+        const error = await this.#responseError(result, path, method);
+        if (signal.aborted) {
+          throw new SocialApiError('cancellation', true);
+        }
+        throw error;
       }
       data =
         response === 'void' || result.status === 204
           ? null
           : await result.json();
     } catch (error) {
-      if (error instanceof SocialHttpError) {
+      if (error instanceof SocialHttpError || error instanceof SocialApiError) {
         throw error;
       }
       const kind = result ? 'decode' : 'transport';

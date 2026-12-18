@@ -95,6 +95,7 @@ jest.mock('../socialFeedTracking', () => ({
   useSocialFeedTracking: () => ({}),
   useSocialFeedScreenView: (...args: unknown[]) =>
     mockUseSocialFeedScreenView(...args),
+  useSocialFeedSessionAnalytics: () => ({ recordScroll: jest.fn() }),
   socialFeedTracksLocation: () => false,
 }));
 import { getSocialFeedPostSkeletonTestId } from './SocialFeedPostSkeleton.testIds';

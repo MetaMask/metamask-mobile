@@ -44,6 +44,18 @@ describe('gifPage', () => {
     });
   });
 
+  it('uses the slug when the provider ID is not a string or number', () => {
+    const item = {
+      id: { value: 42 },
+      slug: 'hello-hi',
+      file: { sm: gifFile('https://static.klipy.com/sm.gif') },
+    };
+
+    const page = mapGifPage({ result: true, data: { data: [item] } });
+
+    expect(page.gifs.map(({ id }) => id)).toEqual(['hello-hi']);
+  });
+
   it('rejects a payload that is not a successful GIF page', () => {
     expect(() => mapGifPage({ result: false })).toThrow('request_failed');
   });

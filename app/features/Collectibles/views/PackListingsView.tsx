@@ -15,13 +15,16 @@ import {
 import { strings } from '../../../../locales/i18n';
 import { View } from '#app/components/UI/primitives/View';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
+import {
+  collectiblesRoutes,
+  type CollectiblesParamList,
+} from '#app/features/Collectibles/navigation';
 import type { ListedPack } from '../types/packs';
 import { usePacksCatalog } from '../hooks/usePacksCatalog';
-import { useAnnounce } from '../hooks/useAnnounce';
+import { useAnnounce } from '#app/hooks/useAnnounce';
 import { PackCategoryFilter } from '../components/filters/PackCategoryFilter';
 import { FilterAndSortControl } from '../components/filters/FilterAndSortControl';
-import { PackListingTile } from '../components/PackListingTile';
+import { PackListingTile } from '#app/features/Collectibles/components/packs/PackListingTile';
 import { PackListingsSkeleton } from '../components/packs/PackListingsSkeleton';
 import { BuySheet } from '../routes/BuySheet';
 import type { SheetRef } from '../components/Sheet';
@@ -93,25 +96,28 @@ export function PackListingsView({ isActive = true }: { isActive?: boolean }) {
     navigation.navigate(collectiblesRoutes.packDetail, { packType: pack.code });
   }
 
-  const renderItem = ({ item }: { item: ListedPack }) => (
-    <View className="flex-1 px-2 pb-6">
-      <PackListingTile
-        pack={item}
-        onPress={openPackDetail}
-        onBuyPress={openBuySheet}
-      />
-    </View>
-  );
+  function renderItem({ item, index }: { item: ListedPack; index: number }) {
+    return (
+      <View
+        className={
+          index % 2 === 0 ? 'flex-1 pb-6 pl-4 pr-2' : 'flex-1 pb-6 pl-2 pr-4'
+        }
+      >
+        <PackListingTile
+          pack={item}
+          onPress={openPackDetail}
+          onBuyPress={openBuySheet}
+        />
+      </View>
+    );
+  }
 
   if (isLoading) {
     return <PackListingsSkeleton />;
   }
 
-  return (
-    <View
-      className="flex-1 gap-3 px-4 pt-2"
-      testID={collectiblesTestIds.packsView}
-    >
+  const header = (
+    <View className="gap-3 px-4 pb-3 pt-2">
       <TextFieldSearch
         value={searchQuery}
         onChangeText={setSearchQuery}
@@ -144,6 +150,11 @@ export function PackListingsView({ isActive = true }: { isActive?: boolean }) {
       >
         {summary}
       </Text>
+    </View>
+  );
+
+  return (
+    <View className="flex-1" testID={collectiblesTestIds.packsView}>
       <FlashList
         data={visiblePacks}
         numColumns={2}
@@ -151,6 +162,7 @@ export function PackListingsView({ isActive = true }: { isActive?: boolean }) {
         keyExtractor={keyExtractor}
         keyboardShouldPersistTaps="handled"
         maintainVisibleContentPosition={{ disabled: true }}
+        ListHeaderComponent={header}
         ListEmptyComponent={
           <TabEmptyState
             icon={

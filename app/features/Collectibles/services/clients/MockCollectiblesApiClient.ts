@@ -7,7 +7,7 @@ import type {
 } from './CollectiblesApi.types';
 import fixture from './fixtures/devnet.json';
 import walletCards from './fixtures/walletCards.json';
-import { mockRevealedCard } from '../../mocks/revealedCard';
+import { mockRevealedCard } from '#app/features/Collectibles/services/clients/fixtures/revealedCard';
 
 const packStats = new Map(Object.entries(fixture.packStats.byType));
 
@@ -91,6 +91,10 @@ export class MockCollectiblesApiClient implements CollectiblesApiClient {
   async getCard(cardId?: string): ReturnType<CollectiblesApiClient['getCard']> {
     if (cardId === mockRevealedCard.cardId) {
       return { ...mockRevealedCard, external_id: cardId };
+    }
+    const ownedCard = walletCards.items.find((card) => card.cardId === cardId);
+    if (ownedCard) {
+      return ownedCard as ApiCard;
     }
     const opening = fixture.openedPacks.find(
       ({ card }) => card.cardId === cardId,

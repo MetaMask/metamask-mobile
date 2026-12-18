@@ -1,5 +1,6 @@
 import { SolScope, BtcScope, TrxScope, XlmScope } from '@metamask/keyring-api';
-import { CaipChainId, Hex } from '@metamask/utils';
+import { CaipChainId } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import {
   BRIDGE_DEV_API_BASE_URL,
   BRIDGE_PROD_API_BASE_URL,

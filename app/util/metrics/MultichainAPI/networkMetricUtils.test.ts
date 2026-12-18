@@ -17,11 +17,14 @@ jest.mock('../../../store', () => ({
 // Mock MetaMask utility functions
 jest.mock('@metamask/utils', () => ({
   isCaipChainId: jest.fn((chainId: string) => chainId.includes(':')),
-  isHexString: jest.fn((chainId: string) => chainId.startsWith('0x')),
   toCaipChainId: jest.fn(
     (namespace: string, reference: string) =>
       `${namespace}:${parseInt(reference, 10)}`,
   ),
+}));
+
+jest.mock('@metamask/byte-utils', () => ({
+  isHexString: jest.fn((chainId: string) => chainId.startsWith('0x')),
 }));
 
 jest.mock('@metamask/multichain-network-controller', () => ({

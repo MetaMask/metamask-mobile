@@ -1,6 +1,6 @@
 import { captureException } from '@sentry/react-native';
 import { ensureValidState } from './util';
-import { hasProperty, isObject } from '@metamask/utils';
+import { hasProperty, isObject } from '@metamask/type-utils';
 import { isArray } from 'lodash';
 
 interface Order {

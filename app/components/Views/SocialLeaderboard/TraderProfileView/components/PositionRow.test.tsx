@@ -94,7 +94,7 @@ describe('PositionRow', () => {
   it('renders formatted token amount abbreviated for large values', () => {
     renderWithProvider(<PositionRow position={basePosition} />);
 
-    expect(screen.getByText('1.50B STARKBOT')).toBeOnTheScreen();
+    expect(screen.getByText('1.5B STARKBOT')).toBeOnTheScreen();
   });
 
   it('renders the opened date instead of token amount on an open row when showTradeDate is set', () => {
@@ -106,7 +106,7 @@ describe('PositionRow', () => {
     );
 
     expect(screen.getByText('Apr 15 at 2:00 pm')).toBeOnTheScreen();
-    expect(screen.queryByText('1.50B STARKBOT')).toBeNull();
+    expect(screen.queryByText('1.5B STARKBOT')).toBeNull();
   });
 
   it('formats firstTradeAt as the open date when the API sends it', () => {
@@ -307,7 +307,7 @@ describe('PositionRow', () => {
       {
         "accessibilityLabel": null,
         "flagLine": "Insider allocation - excluded",
-        "subtitle": "1.50B STARKBOT",
+        "subtitle": "1.5B STARKBOT",
       }
     `);
     expect(opacityOf(row)).toBe(0.5);
@@ -339,7 +339,7 @@ describe('PositionRow', () => {
       {
         "accessibilityLabel": "STARKBOT, $2,259.96, up 182.00%, not counted in P&L, insider",
         "flagLine": null,
-        "subtitle": "1.50B STARKBOT · Insider",
+        "subtitle": "1.5B STARKBOT · Insider",
       }
     `);
     expect(opacityOf(row)).not.toBe(0.5);
@@ -576,7 +576,7 @@ describe('PositionRow', () => {
 
       expect(screen.getByText('Apr 15 at 2:00 pm')).toBeOnTheScreen();
       // Not the "<amount> ETH" subtitle that open positions show.
-      expect(screen.queryByText('1.50B ETH')).not.toBeOnTheScreen();
+      expect(screen.queryByText('1.5B ETH')).not.toBeOnTheScreen();
     });
 
     it('renders a plus sign with a colored percent for a winning closed perp', () => {

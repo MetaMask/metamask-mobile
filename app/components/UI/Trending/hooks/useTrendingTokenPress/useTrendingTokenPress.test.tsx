@@ -8,7 +8,7 @@ import {
 import { StackActions, useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import type { TrendingAsset } from '@metamask/assets-controllers';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 
 import Logger from '../../../../../util/Logger';
 import { PopularList } from '../../../../../util/networks/customNetworks';

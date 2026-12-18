@@ -1,5 +1,5 @@
 import { toChecksumHexAddress } from '@metamask/controller-utils';
-import { bytesToHex } from '@metamask/utils';
+import { bytesToHex } from '@metamask/byte-utils';
 import type {
   Identifier,
   KeyBoundIdentifierLogin,

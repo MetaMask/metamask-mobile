@@ -23,8 +23,8 @@ export interface UseFollowWithNotificationSetupOptions {
   screenName?: SocialScreenName;
   requireSocialTerms?: boolean;
   /**
-   * Gates Follow behind a linked social wallet. Social V1 hosts pass this;
-   * Social V0 and other embeds leave it off.
+   * Gates Follow behind a linked social wallet. Social hosts pass this;
+   * other embeds leave it off.
    */
   requireSocialProfile?: boolean;
   /**

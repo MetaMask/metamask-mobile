@@ -710,12 +710,13 @@ const SocialPostComposerEditor: React.FC<{ scope: SocialScope }> = ({
       if (scope !== getSocialScope()) return;
       submitting.current = false;
       setIsSubmitting(false);
+      const failureReason = resolvePostFailureReason(error);
       trackInteraction(Interaction.POST_FAILED, {
         outcome: Outcome.FAILED,
         ...(analyticsTradeType ? { trade_type: analyticsTradeType } : {}),
         ...(analyticsAsset ? { asset: analyticsAsset } : {}),
         ...postContent,
-        failure_reason: resolvePostFailureReason(error),
+        failure_reason: failureReason,
         ...tradeCorrelation,
       });
       if (isCommentSubmissionUnconfirmed(error)) {
@@ -724,12 +725,20 @@ const SocialPostComposerEditor: React.FC<{ scope: SocialScope }> = ({
           strings('social_leaderboard.composer.unconfirmed'),
         );
       } else {
+        const isClosedCutoff = failureReason === 'closed_cutoff';
+        const failureTitle = strings(
+          isClosedCutoff
+            ? 'social_leaderboard.composer.post_failed_position_closed_cutoff'
+            : 'social_leaderboard.composer.post_failed',
+        );
         AccessibilityInfo.announceForAccessibility(
-          strings('social_leaderboard.composer.post_failed_announcement'),
+          isClosedCutoff
+            ? failureTitle
+            : strings('social_leaderboard.composer.post_failed_announcement'),
         );
         toast({
           severity: ToastSeverity.Danger,
-          title: strings('social_leaderboard.composer.post_failed'),
+          title: failureTitle,
           showCloseButton: false,
         });
       }

@@ -32,7 +32,7 @@ export type SocialLeaderboardResolution =
 
 /**
  * `all` is the combined ranking and `tokens` the spot-only one. These arrays
- * are part of the query key the homepage carousel and V0 leaderboard share.
+ * are part of the query key the homepage carousel and the leaderboard share.
  */
 const CHAINS_BY_ASSET_CLASS: Record<SocialAssetClass, string[]> = {
   all: ALL_CHAINS,
@@ -61,8 +61,7 @@ export const getLeaderboardAssetClass = (
  *
  * `fetchLeaderboard` only filters by chain, so a perp market ranks its holders
  * instead, and a spot token stays `unavailable` until social-api ranks traders
- * per token. With perps off the combined ranking falls back to spot chains, as
- * the V0 leaderboard does.
+ * per token. With perps off the combined ranking falls back to spot chains.
  */
 export const resolveSocialLeaderboardSource = (
   source: SocialLeaderboardSource,

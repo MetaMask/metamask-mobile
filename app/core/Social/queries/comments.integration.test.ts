@@ -2,6 +2,7 @@ import { buildSocialIntegrationHarness } from '../../../../tests/integration/har
 import { createDeferredPromise } from '@metamask/utils';
 import { onlineManager } from '@tanstack/react-query';
 import { waitFor } from '@testing-library/react-native';
+import { POSITION_CLOSED_CUTOFF_ERROR_CODE } from '../errors';
 import { getSocialScope, resetSocialSession } from '../session/lifecycle';
 import {
   createModerationStatusResponse,
@@ -152,6 +153,29 @@ describe('comment creation', () => {
     await waitFor(() =>
       expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true),
     );
+  });
+
+  it('keeps only the recognized cutoff code from a rejected comment response', async () => {
+    const { queryClient, fetchMock } = harness;
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(
+        {
+          errorCode: POSITION_CLOSED_CUTOFF_ERROR_CODE,
+          message: 'A private server error detail',
+        },
+        400,
+      ),
+    );
+
+    const result = await createSwapComment(queryClient, body).catch(
+      (error: unknown) => error,
+    );
+
+    expect(result).toMatchObject({
+      httpStatus: 400,
+      errorCode: POSITION_CLOSED_CUTOFF_ERROR_CODE,
+    });
+    expect(String(result)).not.toContain('A private server error detail');
   });
 
   it('ignores a late response after the viewer retires', async () => {

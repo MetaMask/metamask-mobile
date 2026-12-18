@@ -23,7 +23,7 @@ export interface SocialLeaderboardPresetOptions {
   notificationsEnabled?: boolean;
   /**
    * Seeds an onboarding-linked social profile. Social V1 copy-trade / Follow
-   * gates need this. Leave off for homepage and V0 so the viewer is not a
+   * gates need this. Leave off for the homepage so the viewer is not a
    * leaderboard trader and notification prefs stay on the old path.
    * Default: false.
    */

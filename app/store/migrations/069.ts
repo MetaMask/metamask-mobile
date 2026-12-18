@@ -2,7 +2,7 @@ import { captureException } from '@sentry/react-native';
 import { isObject } from 'lodash';
 import { PRICE_API_CURRENCIES } from '../../core/Multichain/constants';
 import { ensureValidState } from './util';
-import { hasProperty } from '@metamask/utils';
+import { hasProperty } from '@metamask/type-utils';
 
 const DEFAULT_CURRENCY = 'usd';
 

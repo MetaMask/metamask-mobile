@@ -12,19 +12,19 @@ import { useNetworkTier } from '#app/hooks/useNetworkTier';
 import { getHardwareTier } from '#app/util/deviceCapability';
 import { FlashList } from '#app/components/UI/primitives/FlashList';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
-import { useJustOpened } from '#app/features/Collectibles/hooks/presentation/useJustOpened';
+import { useJustOpened } from '#app/features/Collectibles/hooks/useJustOpened';
 import {
   collectiblesRoutes,
   type CollectiblesStackParamList,
-} from '#app/features/Collectibles/routeNames';
+} from '#app/features/Collectibles/navigation';
 import type { OpenedPack } from '#app/features/Collectibles/services/clients/CollectiblesApi.types';
-import { CardTile } from '#app/features/Collectibles/components/CardTile';
+import { CardTile } from '#app/features/Collectibles/components/cards/CardTile';
 import {
   CollectiblesCarouselSkeleton,
   TileGap,
 } from '#app/features/Collectibles/components/CollectiblesCarousel';
 import { LandingSection } from '#app/features/Collectibles/components/LandingSection';
-import { packTileWidth } from '#app/features/Collectibles/components/PackTile';
+import { packTileWidth } from '#app/features/Collectibles/components/packs/PackTile';
 
 const justOpenedCardsLimit = 10;
 
@@ -37,7 +37,7 @@ export const JustOpenedSection = ({
   packType?: string;
 }>): React.JSX.Element => {
   const focused = useIsFocused();
-  const navigation =
+  const { navigate } =
     useNavigation<NativeStackNavigationProp<CollectiblesStackParamList>>();
   const hardware = getHardwareTier();
   const network = useNetworkTier();
@@ -92,7 +92,7 @@ export const JustOpenedSection = ({
       <CardTile
         card={item.card}
         onPress={() =>
-          navigation.navigate(collectiblesRoutes.card, {
+          navigate(collectiblesRoutes.cardDetail, {
             cardId: item.card.cardId,
           })
         }

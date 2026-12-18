@@ -470,4 +470,65 @@ describe('AddPositionBottomSheet hidden position link', () => {
       ),
     ).toHaveStyle({ alignItems: 'flex-start' });
   });
+
+  it('hides closed positions older than 3 hours while keeping recent ones', () => {
+    const now = Date.parse('2026-12-17T14:00:00.000Z');
+    const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(now);
+    try {
+      const expiredClosed: Position = {
+        ...closedSpot,
+        positionId: 'pepe-expired',
+        tokenSymbol: 'PEPE',
+        lastTradeAt: now - 4 * 60 * 60 * 1000,
+      };
+      const recentClosed: Position = {
+        ...closedSpot,
+        positionId: 'doge-recent',
+        tokenSymbol: 'DOGE',
+        lastTradeAt: now - 1 * 60 * 60 * 1000,
+      };
+      mockUseTraderPositions.mockReturnValue(
+        createTraderPositions({
+          closedPositions: [expiredClosed, recentClosed],
+        }),
+      );
+
+      renderSheet();
+      fireEvent.press(
+        screen.getByTestId(AddPositionBottomSheetSelectorsIDs.CLOSED_TAB),
+      );
+
+      expect(screen.queryByTestId('position-row-PEPE')).not.toBeOnTheScreen();
+      expect(screen.getByTestId('position-row-DOGE')).toBeOnTheScreen();
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it('shows the closed empty state when all closed positions are older than 3 hours', () => {
+    const now = Date.parse('2026-12-17T14:00:00.000Z');
+    const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(now);
+    try {
+      const expiredClosed: Position = {
+        ...closedSpot,
+        positionId: 'pepe-expired',
+        tokenSymbol: 'PEPE',
+        lastTradeAt: now - 4 * 60 * 60 * 1000,
+      };
+      mockUseTraderPositions.mockReturnValue(
+        createTraderPositions({ closedPositions: [expiredClosed] }),
+      );
+
+      renderSheet();
+      fireEvent.press(
+        screen.getByTestId(AddPositionBottomSheetSelectorsIDs.CLOSED_TAB),
+      );
+
+      expect(
+        screen.getByTestId(AddPositionBottomSheetSelectorsIDs.EMPTY),
+      ).toBeOnTheScreen();
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
 });

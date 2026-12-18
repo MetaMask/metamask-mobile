@@ -1,6 +1,6 @@
 /**
  * REAL: Mobile ReactQueryService, Social session, query options and data service.
- * MOCKED: Engine auth/keyring I/O and fetch. Both Engine import paths
+ * MOCKED: Engine auth/keyring I/O, fetch and Sentry. Both Engine import paths
  * use the same mock; the production Messenger, initializer and UI bridge run.
  *
  * const { queryClient, fetchMock, destroy } = await buildSocialIntegrationHarness();
@@ -8,9 +8,11 @@
 jest.mock('#app/core/Engine/Engine', () =>
   jest.requireMock('#app/core/Engine'),
 );
+jest.mock('@sentry/react-native', () => ({ addBreadcrumb: jest.fn() }));
 
 import { createElement, type ReactElement, type ReactNode } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { addBreadcrumb } from '@sentry/react-native';
 import {
   MOCK_ANY_NAMESPACE,
   type MockAnyNamespace,
@@ -40,6 +42,7 @@ interface SocialIntegrationHarness {
   queryClient: typeof ReactQueryService.queryClient;
   fetchMock: jest.SpiedFunction<typeof fetch>;
   auth: jest.MockedObjectDeep<typeof Engine.context.AuthenticationController>;
+  breadcrumb: jest.MockedFunction<typeof addBreadcrumb>;
   wrapper: (props: { children: ReactNode }) => ReactElement;
   destroy: () => void;
 }
@@ -53,6 +56,7 @@ export async function buildSocialIntegrationHarness(
   const fetchMock = jest
     .spyOn(globalThis, 'fetch')
     .mockRejectedValue(new Error('Unconfigured Social HTTP request'));
+  const breadcrumb = jest.mocked(addBreadcrumb).mockClear();
   const auth = jest.mocked(Engine.context.AuthenticationController);
   const messenger: TestMessenger = new ExtendedMessenger({
     namespace: MOCK_ANY_NAMESPACE,
@@ -81,6 +85,7 @@ export async function buildSocialIntegrationHarness(
     queryClient,
     fetchMock,
     auth,
+    breadcrumb,
     wrapper,
     destroy,
   };

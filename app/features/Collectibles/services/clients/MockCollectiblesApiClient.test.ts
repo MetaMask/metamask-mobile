@@ -1,5 +1,6 @@
 import { MockCollectiblesApiClient } from './MockCollectiblesApiClient';
 import fixture from './fixtures/devnet.json';
+import walletCards from './fixtures/walletCards.json';
 
 describe('MockCollectiblesApiClient', () => {
   it('provides at least fifteen distinct packs for catalogue screens', async () => {
@@ -58,6 +59,15 @@ describe('MockCollectiblesApiClient', () => {
         expect.objectContaining({ id: pack.categoryId, name: pack.category }),
       );
     }
+  });
+
+  it('returns the matching wallet card from getCard', async () => {
+    const api = new MockCollectiblesApiClient();
+    const walletCard = walletCards.items[0];
+
+    const detail = await api.getCard(walletCard.cardId);
+
+    expect(detail).toEqual(walletCard);
   });
 
   it.each(fixture.openedPacks)(
