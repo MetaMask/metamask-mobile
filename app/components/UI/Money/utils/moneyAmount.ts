@@ -8,9 +8,14 @@ export function formatMusdAmount(
   isIncoming: boolean,
   symbol: string = MUSD_TOKEN.symbol,
 ): string {
-  const formatted = getFormatters().formatToken(amount.toNumber(), symbol, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-  return `${isIncoming ? '+' : '-'}${formatted}`;
+  const magnitude = amount.abs().toNumber();
+  return getFormatters().formatToken(
+    isIncoming ? magnitude : -magnitude,
+    symbol,
+    {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+      signDisplay: 'always',
+    },
+  );
 }

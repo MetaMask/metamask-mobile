@@ -92,7 +92,7 @@ const PredictGameDetailsFooter: React.FC<PredictGameDetailsFooterProps> = ({
             color={TextColor.TextAlternative}
             testID={`${testID}${PREDICT_GAME_DETAILS_FOOTER_TEST_IDS.VOLUME}`}
           >
-            {strings('predict.game_details_footer.volume_display', {
+            {strings('predict.game_details_footer.volume_display_formatted', {
               volume: formattedVolume,
             })}
           </Text>

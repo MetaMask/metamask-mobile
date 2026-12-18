@@ -6,18 +6,13 @@ import { MULTICHAIN_NETWORK_DECIMAL_PLACES } from '@metamask/multichain-network-
 import type { CaipChainId } from '@metamask/utils';
 import { ChainId } from '@metamask/stake-sdk';
 import { strings } from '../../../../../locales/i18n';
-import {
-  getAppLocale,
-  getLocaleLanguageCode,
-} from '../../../../components/hooks/useFormatters';
+import { useFormatters } from '../../../../components/hooks/useFormatters';
 import useTronStakingRewardsSummary from '../../Earn/components/Tron/TronStakingRewardsRows/useTronStakingRewardsSummary';
 import type { TronClaimableRewardsRowProps } from '../../Earn/components/Tron/TronStakingRewardsRows/TronClaimableRewardsRow';
 import type { TronEstimatedAnnualRewardsRowProps } from '../../Earn/components/Tron/TronStakingRewardsRows/TronEstimatedAnnualRewardsRow';
 import useTronStakeApy, { FetchStatus } from '../../Earn/hooks/useTronStakeApy';
 import { selectPrivacyMode } from '../../../../selectors/preferencesController';
-import { formatWithThreshold } from '../../../../util/assets';
 
-const FIAT_THRESHOLD = 0.01;
 const TRX_THRESHOLD = 0.00001;
 
 /**
@@ -149,8 +144,7 @@ const useTronAssetOverviewSection = ({
   } = useTronStakingRewardsSummary({
     tokenAddress,
   });
-  const appLocale = getAppLocale();
-  const localeLanguageCode = getLocaleLanguageCode();
+  const { formatCurrency, formatToken } = useFormatters();
 
   return useMemo(() => {
     if (!enabled) {
@@ -165,27 +159,23 @@ const useTronAssetOverviewSection = ({
     const hasValidApyDecimal =
       tronApyFetchStatus === FetchStatus.Fetched && apyDecimal !== null;
 
-    const formattedClaimableTrx = `${formatWithThreshold(
+    const formattedClaimableTrx = formatToken(
       claimableRewardsTrxAmount,
-      TRX_THRESHOLD,
-      appLocale,
+      'TRX',
       {
+        minThreshold: TRX_THRESHOLD,
         minimumFractionDigits: 0,
         maximumFractionDigits: maxFractionDigits,
       },
-    )} TRX`;
+    );
 
-    const formattedClaimableFiat = hasClaimableFiat
-      ? formatWithThreshold(
-          claimableRewardsFiatAmount,
-          FIAT_THRESHOLD,
-          localeLanguageCode,
-          {
-            style: 'currency',
-            currency: claimableRewardsCurrency as string,
-          },
-        )
-      : '-';
+    const formattedClaimableFiat =
+      claimableRewardsFiatAmount != null && claimableRewardsCurrency
+        ? formatCurrency(claimableRewardsFiatAmount, claimableRewardsCurrency, {
+            minThreshold: true,
+            currencyDisplay: 'narrowSymbol',
+          })
+        : '-';
     // While the shared balance request is in flight, no value is known yet:
     // render placeholders instead of flashing zeros.
     const claimableRewardsUnavailable =
@@ -204,23 +194,18 @@ const useTronAssetOverviewSection = ({
               .multipliedBy(new BigNumber(apyDecimal as string).dividedBy(100))
               .decimalPlaces(3, BigNumber.ROUND_HALF_UP);
             const estimatedTrxNum = rewardRounded.toNumber();
-            const formattedEstimatedTrx = `${estimatedTrxNum.toLocaleString(
-              appLocale,
-              {
-                minimumFractionDigits: 3,
-                maximumFractionDigits: 3,
-              },
-            )} TRX`;
+            const formattedEstimatedTrx = formatToken(estimatedTrxNum, 'TRX', {
+              minimumFractionDigits: 3,
+              maximumFractionDigits: 3,
+            });
             const estimatedFiatNum =
               fiatRate != null ? estimatedTrxNum * fiatRate : null;
             const formattedEstimatedFiat =
               estimatedFiatNum != null
-                ? formatWithThreshold(
-                    estimatedFiatNum,
-                    FIAT_THRESHOLD,
-                    localeLanguageCode,
-                    { style: 'currency', currency: currentCurrency },
-                  )
+                ? formatCurrency(estimatedFiatNum, currentCurrency, {
+                    minThreshold: true,
+                    currencyDisplay: 'narrowSymbol',
+                  })
                 : '-';
             return { formattedEstimatedTrx, formattedEstimatedFiat };
           })()
@@ -262,8 +247,8 @@ const useTronAssetOverviewSection = ({
     currentCurrency,
     enabled,
     fiatRate,
-    appLocale,
-    localeLanguageCode,
+    formatCurrency,
+    formatToken,
     privacyMode,
     tokenChainId,
     stakingSummaryLoading,

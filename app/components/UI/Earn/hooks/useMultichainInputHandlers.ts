@@ -51,7 +51,7 @@ const useMultichainInputHandlers = ({
 
   // Non-EVM chain support: get multichain asset rates for fiat conversion
   const multichainAssetsRates = useSelector(selectMultichainAssetsRates);
-  const { formatCurrency } = useFormatters();
+  const { formatCurrency, formatTokenAmount } = useFormatters();
   const isNonEvm = useMemo(
     () => isNonEvmChainId(earnToken?.chainId ?? ''),
     [earnToken?.chainId],
@@ -191,7 +191,10 @@ const useMultichainInputHandlers = ({
       return evmCurrencyToggleValue;
     }
     const ticker = earnToken?.ticker ?? earnToken?.symbol ?? '';
-    const amountTokenText = `${amountToken} ${ticker}`;
+    const amountTokenText = formatTokenAmount(
+      Number.parseFloat(amountToken) || 0,
+      ticker,
+    );
     const amountFiatText = isCryptoDisplayCurrency(currentCurrency)
       ? addCurrencySymbol(amountFiatNumber, currentCurrency)
       : formatCurrency(
@@ -210,6 +213,7 @@ const useMultichainInputHandlers = ({
     currentCurrency,
     isFiat,
     formatCurrency,
+    formatTokenAmount,
   ]);
 
   // Helper to clear typed fiat value (for external use like handleMax)

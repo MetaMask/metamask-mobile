@@ -9,7 +9,6 @@ import {
   formatCents,
   formatPositionSize,
   calculateNetAmount,
-  formatGameStartTime,
   formatMarketEndDate,
   formatPredictUnrealizedPnLStringParts,
   getCashoutInfoText,
@@ -573,6 +572,7 @@ describe('format utils', () => {
     it.each([
       [123.45, '+$123.45'],
       [-123.45, '-$123.45'],
+      [-0.125, '-$0.13'],
       [0, '$0.00'],
     ])('formats %s with sign when showSign=true as %s', (input, expected) => {
       const result = formatCurrencyValue(input, { showSign: true });
@@ -950,107 +950,108 @@ describe('format utils', () => {
     it('formats volume >= 1,000,000 with M suffix', () => {
       const result = formatVolume(1500000);
 
-      expect(result).toBe('1.5M');
+      expect(result).toBe('$1.5M');
     });
 
-    it('formats volume >= 1,000 with k suffix', () => {
+    it('formats volume >= 1,000 with K suffix', () => {
       const result = formatVolume(2500);
 
-      expect(result).toBe('2.5k');
+      expect(result).toBe('$2.5K');
     });
 
     it('formats volume < 1,000 as whole number', () => {
       const result = formatVolume(500);
 
-      expect(result).toBe('500');
+      expect(result).toBe('$500');
     });
 
     it('removes trailing zeros from millions', () => {
       const result = formatVolume(2000000);
 
-      expect(result).toBe('2M');
+      expect(result).toBe('$2M');
     });
 
     it('removes trailing zeros from thousands', () => {
       const result = formatVolume(3000);
 
-      expect(result).toBe('3k');
+      expect(result).toBe('$3K');
     });
 
     it('handles string input for millions', () => {
       const result = formatVolume('1500000');
 
-      expect(result).toBe('1.5M');
+      expect(result).toBe('$1.5M');
     });
 
     it('handles string input for thousands', () => {
       const result = formatVolume('2500');
 
-      expect(result).toBe('2.5k');
+      expect(result).toBe('$2.5K');
     });
 
     it('handles string input for small values', () => {
       const result = formatVolume('500');
 
-      expect(result).toBe('500');
+      expect(result).toBe('$500');
     });
 
-    it('returns 0 for NaN input', () => {
+    it('returns $0 for NaN input', () => {
       const result = formatVolume('not-a-number');
 
-      expect(result).toBe('0');
+      expect(result).toBe('$0');
     });
 
-    it('keeps the English format in other languages until callers drop the hard-coded $', () => {
+    it('formats in the app language', () => {
       const originalLocale = I18n.locale;
       I18n.locale = 'de';
 
       const results = [formatVolume(1500000), formatVolume(2500)];
       I18n.locale = originalLocale;
 
-      expect(results).toEqual(['1.5M', '2.5k']);
+      expect(results).toEqual(['1,5\u00a0Mio.\u00a0$', '2500\u00a0$']);
     });
 
-    it('returns 0 for invalid string', () => {
+    it('returns $0 for invalid string', () => {
       const result = formatVolume('abc');
 
-      expect(result).toBe('0');
+      expect(result).toBe('$0');
     });
 
-    it('returns 0 for empty string', () => {
+    it('returns $0 for empty string', () => {
       const result = formatVolume('');
 
-      expect(result).toBe('0');
+      expect(result).toBe('$0');
     });
 
     it('formats decimal millions correctly', () => {
       const result = formatVolume(1234567);
 
-      expect(result).toBe('1.23M');
+      expect(result).toBe('$1.23M');
     });
 
     it('formats decimal thousands correctly', () => {
       const result = formatVolume(1234);
 
-      expect(result).toBe('1.23k');
+      expect(result).toBe('$1.23K');
     });
 
     it('floors small values', () => {
       const result = formatVolume(999.99);
 
-      expect(result).toBe('999');
+      expect(result).toBe('$999');
     });
 
     it.each([
-      [0, '0'],
-      [1, '1'],
-      [999, '999'],
-      [1000, '1k'],
-      [1500, '1.5k'],
-      [999999, '1000k'],
-      [1000000, '1M'],
-      [5000000, '5M'],
-      [5500000, '5.5M'],
+      [0, '$0'],
+      [1, '$1'],
+      [999, '$999'],
+      [1000, '$1K'],
+      [1500, '$1.5K'],
+      [999999, '$1M'],
+      [1000000, '$1M'],
+      [5000000, '$5M'],
+      [5500000, '$5.5M'],
+      [1234567890, '$1.23B'],
     ])('formats volume %d as %s', (input, expected) => {
       expect(formatVolume(input)).toBe(expected);
     });
@@ -1728,124 +1729,6 @@ describe('format utils', () => {
         }),
       ).toEqual({ amount: '+$0.00', percent: '+0%' });
     });
-  });
-
-  describe('formatGameStartTime', () => {
-    // Store original Intl.DateTimeFormat
-    const OriginalDateTimeFormat = Intl.DateTimeFormat;
-
-    beforeEach(() => {
-      // Mock Intl.DateTimeFormat for deterministic tests
-      const mockDateTimeFormat = jest.fn().mockImplementation((_, options) => ({
-        format: (date: Date) => {
-          if (options?.weekday) {
-            // Date format: "Sun, Feb 8"
-            const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-            const months = [
-              'Jan',
-              'Feb',
-              'Mar',
-              'Apr',
-              'May',
-              'Jun',
-              'Jul',
-              'Aug',
-              'Sep',
-              'Oct',
-              'Nov',
-              'Dec',
-            ];
-            return `${weekdays[date.getUTCDay()]}, ${months[date.getUTCMonth()]} ${date.getUTCDate()}`;
-          }
-          if (options?.hour) {
-            // Time format: "3:30 PM"
-            const hours = date.getUTCHours();
-            const minutes = date.getUTCMinutes();
-            const period = hours >= 12 ? 'PM' : 'AM';
-            const displayHours = hours % 12 || 12;
-            const paddedMinutes = minutes.toString().padStart(2, '0');
-            return `${displayHours}:${paddedMinutes} ${period}`;
-          }
-          return date.toISOString();
-        },
-      }));
-      global.Intl.DateTimeFormat =
-        mockDateTimeFormat as unknown as typeof Intl.DateTimeFormat;
-    });
-
-    afterEach(() => {
-      // Restore original Intl.DateTimeFormat
-      global.Intl.DateTimeFormat = OriginalDateTimeFormat;
-    });
-
-    it('returns TBD and empty time for undefined input', () => {
-      const result = formatGameStartTime(undefined);
-
-      expect(result).toEqual({ date: 'TBD', time: '' });
-    });
-
-    it('returns TBD and empty time for empty string', () => {
-      const result = formatGameStartTime('');
-
-      expect(result).toEqual({ date: 'TBD', time: '' });
-    });
-
-    it('returns TBD and empty time for invalid date string', () => {
-      const result = formatGameStartTime('not-a-date');
-
-      expect(result).toEqual({ date: 'TBD', time: '' });
-    });
-
-    it('returns TBD and empty time for malformed ISO string', () => {
-      const result = formatGameStartTime('2026-13-45T99:99:99Z');
-
-      expect(result).toEqual({ date: 'TBD', time: '' });
-    });
-
-    it('formats valid ISO 8601 datetime string', () => {
-      const result = formatGameStartTime('2026-02-08T20:30:00Z');
-
-      expect(result).toEqual({ date: 'Sun, Feb 8', time: '8:30 PM' });
-    });
-
-    it('formats ISO string with different date', () => {
-      const result = formatGameStartTime('2026-01-15T14:00:00Z');
-
-      expect(result).toEqual({ date: 'Thu, Jan 15', time: '2:00 PM' });
-    });
-
-    it('formats morning time correctly', () => {
-      const result = formatGameStartTime('2026-03-01T09:15:00Z');
-
-      expect(result).toEqual({ date: 'Sun, Mar 1', time: '9:15 AM' });
-    });
-
-    it('formats midnight correctly', () => {
-      const result = formatGameStartTime('2026-12-25T00:00:00Z');
-
-      expect(result).toEqual({ date: 'Fri, Dec 25', time: '12:00 AM' });
-    });
-
-    it('formats noon correctly', () => {
-      const result = formatGameStartTime('2026-07-04T12:00:00Z');
-
-      expect(result).toEqual({ date: 'Sat, Jul 4', time: '12:00 PM' });
-    });
-
-    it.each([
-      ['2026-02-08T20:30:00Z', { date: 'Sun, Feb 8', time: '8:30 PM' }],
-      ['2026-01-01T00:00:00Z', { date: 'Thu, Jan 1', time: '12:00 AM' }],
-      ['2026-06-15T18:45:00Z', { date: 'Mon, Jun 15', time: '6:45 PM' }],
-      [undefined, { date: 'TBD', time: '' }],
-      ['invalid', { date: 'TBD', time: '' }],
-    ])(
-      'formats %s as %o',
-      (input: string | undefined, expected: { date: string; time: string }) => {
-        const result = formatGameStartTime(input);
-
-        expect(result).toEqual(expected);
-      },
-    );
   });
 
   describe('getCashoutInfoText', () => {

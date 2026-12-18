@@ -1,7 +1,6 @@
 import BigNumber from 'bignumber.js';
-import I18n, { strings } from '../../../../../locales/i18n';
+import { strings } from '../../../../../locales/i18n';
 import { getFormatters } from '../../../hooks/useFormatters';
-import { getIntlDateTimeFormatter } from '../../../../util/intl';
 import type { PredictPortfolioSummary } from '../types';
 import { formatUsd } from './formatUsd';
 
@@ -10,17 +9,22 @@ export { formatSharesAmount } from './formatShares';
 /** Formats a non-negative decimal-string amount as USD, e.g. "1250.45" → "$1,250.45". */
 export const formatUsdAmount = (value: string): string => formatUsd(value);
 
-// Hermes ignores `signDisplay` on iOS, so the plus sign is added by hand.
-const withPlusSign = (value: BigNumber, formatted: string): string =>
-  value.isPositive() ? `+${formatted}` : formatted;
-
 /** Formats a signed decimal-string amount as USD with an explicit sign, e.g.
  * "-1.25" → "-$1.25". A value that rounds to zero is unsigned: "$0.00". */
 export const formatSignedUsdAmount = (value: string): string => {
   const amount = new BigNumber(value).decimalPlaces(2, BigNumber.ROUND_HALF_UP);
-  return amount.isZero()
-    ? formatUsd(0)
-    : withPlusSign(amount, formatUsd(amount));
+  if (!amount.isFinite()) {
+    return formatUsd(amount);
+  }
+  return getFormatters().formatCurrency(
+    amount.isZero() ? 0 : amount.toNumber(),
+    'USD',
+    {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+      signDisplay: 'exceptZero',
+    },
+  );
 };
 
 /** Formats a signed percent-unit decimal string, e.g. "-24.05" → "-24.05%".
@@ -30,16 +34,16 @@ export const formatSignedPercent = (value: string): string => {
     2,
     BigNumber.ROUND_HALF_UP,
   );
-  const formatted = getFormatters().formatNumber(
+  return getFormatters().formatNumber(
     percent.isZero() ? 0 : percent.shiftedBy(-2).toNumber(),
     {
       style: 'percent',
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
       useGrouping: false,
+      signDisplay: 'exceptZero',
     },
   );
-  return percent.isZero() ? formatted : withPlusSign(percent, formatted);
 };
 
 /** A Summary's unrealized PnL amount, with its percent only when the backend
@@ -86,17 +90,16 @@ export const formatSettlementProceeds = (value: string): string => {
 
 /** Formats an ISO timestamp as a calendar date in the app language, e.g. "Aug 27, 2026". */
 export const formatActivityDate = (timestamp: string): string =>
-  getIntlDateTimeFormatter(I18n.locale, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  }).format(new Date(timestamp));
+  getFormatters().formatDateTime(timestamp, {
+    hour: undefined,
+    minute: undefined,
+    hour12: undefined,
+  });
 
 /** Formats an ISO timestamp for an Activity row in the app language, e.g. "Mar 5, 2:45 PM". */
 export const formatActivityTimestamp = (timestamp: string): string =>
-  getIntlDateTimeFormatter(I18n.locale, {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
+  getFormatters().formatDateTime(timestamp, {
+    year: undefined,
     minute: '2-digit',
-  }).format(new Date(timestamp));
+    hour12: undefined,
+  });

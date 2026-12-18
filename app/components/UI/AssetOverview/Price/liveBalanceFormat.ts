@@ -1,10 +1,4 @@
-import {
-  getFormatters,
-  getLocaleLanguageCode,
-} from '../../../hooks/useFormatters';
-import { formatWithThreshold } from '../../../../util/assets';
-
-const FIAT_DISPLAY_THRESHOLD = 0.01;
+import { getFormatters } from '../../../hooks/useFormatters';
 
 /**
  * Fiat value of a token amount at a unit price, formatted the same way as
@@ -26,11 +20,10 @@ export function formatBalanceAtPrice(
     return undefined;
   }
 
-  const formatted = formatWithThreshold(
+  const formatted = getFormatters().formatCurrency(
     balanceAmount * unitPrice,
-    FIAT_DISPLAY_THRESHOLD,
-    getLocaleLanguageCode(),
-    { style: 'currency', currency },
+    currency,
+    { minThreshold: true, currencyDisplay: 'narrowSymbol' },
   );
 
   return formatted === '' ? undefined : formatted;
@@ -40,10 +33,10 @@ export function formatBalanceAtPrice(
  * Signed percent change in the app language, e.g. `+1.20%`, `-2.34%`,
  * `+0.00%` or `+<0.01%`. Takes a percent (`1.2`), not a ratio.
  */
-export function formatSignedPercent(percent: number): string {
+export function formatSignedPercent(percent: number, locale?: string): string {
   // -0 would render as "-0.00%"; `|| 0` would also turn NaN into 0.
   const ratio = percent === 0 ? 0 : percent / 100;
-  return getFormatters().formatPercentWithMinThreshold(ratio, {
+  return getFormatters(locale).formatPercentWithMinThreshold(ratio, {
     signDisplay: 'always',
   });
 }

@@ -141,11 +141,6 @@
       "count": 3
     }
   },
-  "app/component-library/components-temp/Price/AggregatedPercentage/utils.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/component-library/components-temp/Snaps/ConfirmInfoRowValueDouble/ConfirmInfoRowValueDouble.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -4369,7 +4364,7 @@
   },
   "app/components/UI/Earn/hooks/useEarnings.ts": {
     "typescript/prefer-nullish-coalescing": {
-      "count": 2
+      "count": 1
     }
   },
   "app/components/UI/Earn/hooks/useEarningsHistory.ts": {
@@ -9686,16 +9681,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Ramp/Aggregator/Views/OrdersList/OrdersList.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Ramp/Aggregator/Views/OrdersList/OrdersList.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    }
-  },
   "app/components/UI/Ramp/Aggregator/Views/Quotes/Quotes.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 6
@@ -13087,7 +13072,7 @@
   },
   "app/components/UI/TokenDetails/components/useTronAssetOverviewSection.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
@@ -25041,7 +25026,7 @@
   },
   "tests/page-objects/Transactions/ActivitiesView.ts": {
     "typescript/promise-function-async": {
-      "count": 8
+      "count": 6
     }
   },
   "tests/page-objects/Transactions/predictionsActivityDetails.ts": {

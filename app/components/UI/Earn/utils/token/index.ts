@@ -1,8 +1,6 @@
 import BigNumber from 'bignumber.js';
-import {
-  addCurrencySymbol,
-  renderFromTokenMinimalUnit,
-} from '../../../../../util/number';
+import { addCurrencySymbol } from '../../../../../util/number';
+import { fromTokenMinimalUnit } from '../../../../../util/number/bigint';
 import { isCryptoDisplayCurrency } from '../../../../../util/isCryptoDisplayCurrency';
 import { getFormatters } from '../../../../hooks/useFormatters';
 import { EarnTokenDetails } from '../../types/lending.types';
@@ -60,13 +58,15 @@ export const getEstimatedAnnualRewards = (
             ? { minimumFractionDigits: 0, maximumFractionDigits: 0 }
             : undefined,
         );
-    estimatedAnnualRewardsTokenFormatted =
-      renderFromTokenMinimalUnit(
-        estimatedAnnualRewardsTokenMinimalUnit,
-        assetDecimals,
-      ) +
-      ' ' +
-      assetTicker;
+    estimatedAnnualRewardsTokenFormatted = getFormatters().formatTokenAmount(
+      Number(
+        fromTokenMinimalUnit(
+          estimatedAnnualRewardsTokenMinimalUnit,
+          assetDecimals,
+        ),
+      ),
+      assetTicker,
+    );
   }
 
   return {

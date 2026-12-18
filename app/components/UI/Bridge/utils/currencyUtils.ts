@@ -26,10 +26,16 @@ export function getFiatPriceDecimals(
 
 function formatTokenAmountWithRounding(
   amount: number | string,
+  symbol: string | undefined,
   roundingMode: BigNumber.RoundingMode,
 ): string {
+  const formatters = getFormatters();
   const numAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
-  if (isNaN(numAmount)) return '0';
+  if (isNaN(numAmount)) {
+    return symbol
+      ? formatters.formatToken(0, symbol)
+      : formatters.formatNumber(0);
+  }
 
   const cappedAmount = new BigNumber(numAmount).decimalPlaces(
     TOKEN_AMOUNT_DECIMALS,
@@ -45,26 +51,38 @@ function formatTokenAmountWithRounding(
     MAX_SIGNIFICANT_DIGITS,
   );
 
-  return getFormatters().formatNumber(
-    cappedAmount.precision(significantDigits, roundingMode).toNumber(),
-    { maximumSignificantDigits: significantDigits },
-  );
+  const value = cappedAmount
+    .precision(significantDigits, roundingMode)
+    .toNumber();
+  const options = { maximumSignificantDigits: significantDigits };
+
+  return symbol
+    ? formatters.formatToken(value, symbol, options)
+    : formatters.formatNumber(value, options);
 }
 
 /**
- * Formats a minimum received amount, always rounding down to ensure users
- * never see a minimum higher than they might actually receive.
+ * Formats a minimum received amount with its token symbol (a plain number
+ * without one), always rounding down to ensure users never see a minimum
+ * higher than they might actually receive.
  */
-export function formatMinimumReceived(amount: number | string): string {
-  return formatTokenAmountWithRounding(amount, BigNumber.ROUND_FLOOR);
+export function formatMinimumReceived(
+  amount: number | string,
+  symbol: string | undefined,
+): string {
+  return formatTokenAmountWithRounding(amount, symbol, BigNumber.ROUND_FLOOR);
 }
 
 /**
- * Formats a token amount that is not a guaranteed minimum, such as a source
- * amount or an estimate, rounding to the nearest digit.
+ * Formats a token amount with its symbol (a plain number without one) when it
+ * is not a guaranteed minimum, such as a source amount or an estimate,
+ * rounding to the nearest digit.
  */
-export function formatTokenAmount(amount: number | string): string {
-  return formatTokenAmountWithRounding(amount, BigNumber.ROUND_HALF_UP);
+export function formatBridgeTokenAmount(
+  amount: number | string,
+  symbol: string | undefined,
+): string {
+  return formatTokenAmountWithRounding(amount, symbol, BigNumber.ROUND_HALF_UP);
 }
 
 /**

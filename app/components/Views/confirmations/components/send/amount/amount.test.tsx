@@ -28,10 +28,7 @@ import { InitSendLocation } from '../../../constants/send';
 import { Amount } from './amount';
 import { getFontSizeForInputLength } from '../../../../../../component-library/components-temp/AnimatedAmountDisplay';
 import { getFormatters } from '../../../../../../components/hooks/useFormatters';
-import {
-  formatToFixedDecimals,
-  fromHexWithDecimals,
-} from '../../../utils/send';
+import { fromHexWithDecimals } from '../../../utils/send';
 
 jest.mock('../../../context/send-context', () => ({
   useSendContext: jest.fn(),
@@ -230,7 +227,7 @@ describe('Amount', () => {
   it('announces a postfix currency amount with the affix separator', () => {
     const originalLocale = I18n.locale;
     I18n.locale = 'fr';
-    const { suffix } = getNarrowCurrencyAffix('EUR', 'fr');
+    const { suffix } = getNarrowCurrencyAffix('EUR');
     mockUseCurrencyConversion.mockReturnValue({
       conversionSupportedForAsset: true,
       fiatCurrencySymbol: 'EUR',
@@ -500,10 +497,7 @@ describe('Amount', () => {
   it('formats the available token balance with the shared quantity formatter', () => {
     const rawBalance = '0x1E240';
     const decimals = 5;
-    const tokenAmount = formatToFixedDecimals(
-      fromHexWithDecimals(rawBalance, decimals),
-      decimals,
-    );
+    const tokenAmount = fromHexWithDecimals(rawBalance, decimals);
 
     mockUseSendContext.mockReturnValue({
       asset: { ...SOLANA_ASSET, rawBalance, decimals },
@@ -517,6 +511,17 @@ describe('Amount', () => {
         `${getFormatters().formatTokenQuantity(tokenAmount as `${number}`, 'SOL')} available`,
       ),
     ).toBeOnTheScreen();
+  });
+
+  it('shows a dust balance below the quantity threshold', () => {
+    mockUseSendContext.mockReturnValue({
+      asset: { ...SOLANA_ASSET, rawBalance: '0x1', decimals: 9 },
+      updateValue: jest.fn(),
+    } as unknown as ReturnType<typeof useSendContext>);
+
+    const { getByText } = renderComponent(solanaSendStateMock);
+
+    expect(getByText('<0.00001 SOL available')).toBeOnTheScreen();
   });
 
   it('display total balance correctly for non-evm token', () => {

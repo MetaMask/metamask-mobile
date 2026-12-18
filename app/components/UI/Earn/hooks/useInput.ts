@@ -49,7 +49,7 @@ const useInputHandler = ({
   const currentCurrency = useSelector(selectCurrentCurrency);
   // the current selected chain id
   const chainId = useSelector(selectChainId);
-  const { formatCurrency } = useFormatters();
+  const { formatCurrency, formatTokenAmount } = useFormatters();
 
   const isNonZeroAmount = useMemo(
     () => amountTokenMinimalUnit.gt(new BN4(0)),
@@ -183,7 +183,10 @@ const useInputHandler = ({
   );
 
   const currencyToggleValue = useMemo(() => {
-    const amountTokenText = `${amountToken} ${ticker}`;
+    const amountTokenText = formatTokenAmount(
+      Number(fromTokenMinimalUnit(amountTokenMinimalUnit, decimals)),
+      ticker,
+    );
     const amountFiatText = isCryptoDisplayCurrency(currentCurrency)
       ? addCurrencySymbol(amountFiatNumber, currentCurrency.toUpperCase())
       : formatCurrency(
@@ -193,11 +196,13 @@ const useInputHandler = ({
     return isFiat ? amountTokenText : amountFiatText;
   }, [
     isFiat,
-    amountToken,
+    amountTokenMinimalUnit,
+    decimals,
     ticker,
     amountFiatNumber,
     currentCurrency,
     formatCurrency,
+    formatTokenAmount,
   ]);
 
   useEffect(() => {

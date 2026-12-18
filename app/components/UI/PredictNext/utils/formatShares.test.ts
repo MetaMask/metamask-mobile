@@ -29,6 +29,12 @@ describe('formatContractCount', () => {
     expect(result).toBe('12.5');
   });
 
+  it('groups thousands', () => {
+    const result = formatContractCount('1234.567');
+
+    expect(result).toBe('1,234.56');
+  });
+
   it('formats a BigNumber difference without floating-point residue', () => {
     const result = formatContractCount(new BigNumber(12.5).minus('7.29'));
 

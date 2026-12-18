@@ -57,12 +57,12 @@ describe('PredictMarketOutcomeResolved', () => {
       const numVolume =
         typeof volume === 'string' ? parseFloat(volume) : volume;
       if (numVolume >= 1000000) {
-        return `${(numVolume / 1000000).toFixed(1)}M`;
+        return `$${(numVolume / 1000000).toFixed(1)}M`;
       }
       if (numVolume >= 1000) {
-        return `${(numVolume / 1000).toFixed(1)}K`;
+        return `$${(numVolume / 1000).toFixed(1)}K`;
       }
-      return numVolume.toString();
+      return `$${numVolume}`;
     });
   });
 
@@ -320,7 +320,7 @@ describe('PredictMarketOutcomeResolved', () => {
   });
 
   it('displays formatted volume in UI', () => {
-    mockFormatVolume.mockReturnValue('1.5M');
+    mockFormatVolume.mockReturnValue('$1.5M');
     const outcome = createMockOutcome({ volume: 1500000 });
 
     const { getByText } = render(

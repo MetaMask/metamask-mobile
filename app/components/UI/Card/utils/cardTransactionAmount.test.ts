@@ -54,6 +54,19 @@ describe('formatCardAmount', () => {
     expect(result).toBe('-10.00 INVALID');
   });
 
+  it('signs a zero debit and a zero credit', () => {
+    expect(formatCardAmount({ value: '0', currency: 'USD' }, true)).toBe(
+      '-$0.00',
+    );
+    expect(formatCardAmount({ value: '0', currency: 'USD' }, false)).toBe(
+      '+$0.00',
+    );
+  });
+
+  it('omits a sign when isDebit is omitted, even for a negative value', () => {
+    expect(formatCardAmount({ value: '-3.00', currency: 'USD' })).toBe('$3.00');
+  });
+
   it('omits a sign when isDebit is omitted', () => {
     const result = formatCardAmount({ value: '3.00', currency: 'USD' });
 
@@ -126,6 +139,12 @@ describe('formatNetworkFeeLabel', () => {
 
   it('renders <0.01 for a zero fee', () => {
     const result = formatNetworkFeeLabel({ value: '0', currency: 'USDC' });
+
+    expect(result).toBe('<0.01 USDC');
+  });
+
+  it('renders <0.01 for a negative fee', () => {
+    const result = formatNetworkFeeLabel({ value: '-3', currency: 'USDC' });
 
     expect(result).toBe('<0.01 USDC');
   });

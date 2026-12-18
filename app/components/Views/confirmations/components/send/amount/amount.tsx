@@ -23,7 +23,6 @@ import { Skeleton } from '../../../../../../component-library/components-temp/Sk
 import { useStyles } from '../../../../../hooks/useStyles';
 import Device from '../../../../../../util/device';
 import { AssetType, TokenStandard } from '../../../types/token';
-import { formatToFixedDecimals } from '../../../utils/send';
 import { useAmountSelectionMetrics } from '../../../hooks/send/metrics/useAmountSelectionMetrics';
 import { useAmountValidation } from '../../../hooks/send/useAmountValidation';
 import { useBalance } from '../../../hooks/send/useBalance';
@@ -137,10 +136,6 @@ export const Amount = () => {
       if (!symbol) {
         return tokenAmount;
       }
-      // Legacy balance formatting already collapsed dust to a threshold string.
-      if (tokenAmount.startsWith('<')) {
-        return formatTokenQuantity('0.000000001', symbol);
-      }
       return (
         formatTokenQuantity(tokenAmount as `${number}`, symbol) ||
         `${tokenAmount} ${symbol}`
@@ -181,10 +176,7 @@ export const Amount = () => {
   const alternateDisplayValue = useMemo(
     () =>
       fiatMode
-        ? formatTokenAmountLabel(
-            formatToFixedDecimals(value ?? '0', 5),
-            assetSymbol ?? '',
-          )
+        ? formatTokenAmountLabel(value ?? '0', assetSymbol ?? '')
         : getFiatDisplayValue(amount),
     [
       amount,

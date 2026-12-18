@@ -310,7 +310,7 @@ describe('PredictMarketSingle', () => {
     );
 
     // Should display the formatted volume
-    expect(getByText(/\$500k.*Vol\./)).toBeOnTheScreen();
+    expect(getByText(/\$500K.*Vol\./)).toBeOnTheScreen();
   });
 
   it('navigate to unavailable modal when user is not eligible', () => {

@@ -15,7 +15,7 @@ import type { RootState } from '../../../../../../reducers';
 import { BridgeViewSelectorsIDs } from '../BridgeView.testIds';
 import { BridgeRecurringBuyFooterView } from './BridgeRecurringBuyFooterView';
 import { strings } from '../../../../../../../locales/i18n';
-import { formatTokenAmount } from '../../../utils/currencyUtils';
+import { formatBridgeTokenAmount } from '../../../utils/currencyUtils';
 import {
   initialRecurringState,
   RECURRING_INTERVAL_UNITS,
@@ -348,9 +348,10 @@ describe('BridgeRecurringBuyFooterView', () => {
     expect(
       getByTestId(BridgeViewSelectorsIDs.RECURRING_SPEND_SUMMARY),
     ).toHaveTextContent(
-      `Swapping ${formatTokenAmount(
+      `Swapping ${formatBridgeTokenAmount(
         sourceAmount,
-      )} USDC for ETH every hour. Repeats 10 times.`,
+        'USDC',
+      )} for ETH every hour. Repeats 10 times.`,
     );
   });
 

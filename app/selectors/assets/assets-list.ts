@@ -24,7 +24,7 @@ import { createSelector } from 'reselect';
 
 import {
   getAppLocale,
-  getLocaleLanguageCode,
+  getFormatters,
 } from '../../components/hooks/useFormatters';
 import {
   FirstQuoteAbTestVariant,
@@ -762,7 +762,6 @@ export const selectAsset = createSelector(
 );
 
 const oneHundredThousandths = 0.00001;
-const oneHundredths = 0.01;
 
 // BIP44 MAINTENANCE: Review what fields are really needed
 function assetToToken(
@@ -791,14 +790,10 @@ function assetToToken(
       },
     ),
     balanceFiat: asset.fiat
-      ? formatWithThreshold(
+      ? getFormatters().formatCurrency(
           asset.fiat.balance,
-          oneHundredths,
-          getLocaleLanguageCode(),
-          {
-            style: 'currency',
-            currency: asset.fiat.currency,
-          },
+          asset.fiat.currency,
+          { minThreshold: true, currencyDisplay: 'narrowSymbol' },
         )
       : undefined,
     logo:

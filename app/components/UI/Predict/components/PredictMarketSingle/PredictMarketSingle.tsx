@@ -301,7 +301,7 @@ const PredictMarketSingle: React.FC<PredictMarketSingleProps> = ({
         </View>
         <View style={styles.marketFooter}>
           <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
-            ${getVolumeDisplay()} {strings('predict.volume_abbreviated')}
+            {getVolumeDisplay()} {strings('predict.volume_abbreviated')}
           </Text>
         </View>
       </View>

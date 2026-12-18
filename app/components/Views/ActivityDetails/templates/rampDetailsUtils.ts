@@ -1,7 +1,7 @@
 import type { FiatOrder } from '../../../../reducers/fiatOrders/types';
 import type { RampsOrder } from '@metamask/ramps-controller';
-import { getIntlDateTimeFormatter } from '../../../../util/intl';
-import { getAppLocale, getFormatters } from '../../../hooks/useFormatters';
+import { getFormatters } from '../../../hooks/useFormatters';
+import { formatTimestampToDateTime } from '../../../../util/date';
 import {
   getRampOrderTransactionHash,
   mapRampOrderStatus,
@@ -40,6 +40,8 @@ export function getRampActivityExplorerChainId(network: string) {
 
 const ISO_CURRENCY_CODE = /^[a-z]{3}$/iu;
 
+const TWO_DECIMALS = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+
 function appendCurrency(text: string, currency: string | undefined) {
   return currency ? `${text} ${currency}` : text;
 }
@@ -56,15 +58,12 @@ export function formatRampActivityFiatAmount(
     return appendCurrency(String(amount), currency);
   }
   const formatters = getFormatters();
-  if (!currency || !ISO_CURRENCY_CODE.test(currency)) {
-    // Intl rejects these codes, and client-utils would then drop the code instead of showing it.
-    return appendCurrency(
-      formatters.formatNumber(numericAmount, {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      }),
-      currency,
-    );
+  if (!currency) {
+    return formatters.formatNumber(numericAmount, TWO_DECIMALS);
+  }
+  if (!ISO_CURRENCY_CODE.test(currency)) {
+    // Intl rejects these codes as currencies, so show them like a token symbol.
+    return formatters.formatToken(numericAmount, currency, TWO_DECIMALS);
   }
   return formatters.formatCurrencyWithMinThreshold(numericAmount, currency);
 }
@@ -101,17 +100,8 @@ export function mapRampsOrderActivityStatus(order: RampsOrder) {
   return mapRampsOrderStatus(order.status);
 }
 
-export function formatRampActivityDate(timestamp: number) {
-  const date = new Date(timestamp);
-  const month = getIntlDateTimeFormatter(getAppLocale(), {
-    month: 'short',
-  }).format(date);
-  const timeString = getIntlDateTimeFormatter(getAppLocale(), {
-    hour: 'numeric',
-    minute: 'numeric',
-    hour12: true,
-  }).format(date);
-  return `${month} ${date.getDate()}, ${date.getFullYear()} at ${timeString}`;
+export function formatRampActivityDate(timestamp: number): string {
+  return formatTimestampToDateTime(timestamp) ?? '';
 }
 
 /** Matches OrderContent short id: `...` + last 6 chars when longer than 8. */

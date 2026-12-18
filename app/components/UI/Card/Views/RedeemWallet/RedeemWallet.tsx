@@ -25,7 +25,7 @@ import type { AppNavigationProp } from '../../../../../core/NavigationService/ty
 import { useSelector } from 'react-redux';
 import { useCardHeaderHandlers } from '../../hooks/useCardHeaderHandlers';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import I18n, { strings } from '../../../../../../locales/i18n';
+import { strings } from '../../../../../../locales/i18n';
 import { getAvatarAccountVariant } from '../../../../../component-library/components-temp/MultichainAccounts/avatarAccountVariant';
 import useRedeemableWallet, {
   type RedeemableWalletMode,
@@ -42,7 +42,6 @@ import {
 } from '../../../../../selectors/currencyRateController';
 import { getUsdToFiatConversionRate } from '../../../Money/utils/moneyActivityFiat';
 import { getStablecoinFiatAmount } from '../../util/getStablecoinFiatAmount';
-import { formatWithThreshold } from '../../../../../util/assets';
 import { formatAddress } from '../../../../../util/address';
 import type { RootState } from '../../../../../reducers';
 import MoneyBalanceIcon from '../../../../../images/money-balance.svg';
@@ -57,6 +56,7 @@ import { REDEEM_CONFIG } from './RedeemWallet.config';
 import Engine from '../../../../../core/Engine';
 import { CardRedeemWithdrawalInProgressError } from '../../../../../core/Engine/controllers/card-controller/provider-types';
 import { capRedeemAmount } from '../../../../../core/Engine/controllers/card-controller/utils/redeemAmount';
+import { getAppLocale, getFormatters } from '../../../../hooks/useFormatters';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
@@ -123,13 +123,14 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
       const balanceNum = parseFloat(balance);
       const fiatAmount = getStablecoinFiatAmount(balanceNum, usdToFiat);
       if (fiatAmount !== undefined) {
-        return formatWithThreshold(fiatAmount, 0.01, I18n.locale, {
-          style: 'currency',
-          currency: currentCurrency?.toUpperCase() || 'USD',
-        });
+        return getFormatters(getAppLocale()).formatCurrency(
+          fiatAmount,
+          currentCurrency?.toUpperCase() || 'USD',
+          { currencyDisplay: 'narrowSymbol', minThreshold: 0.01 },
+        );
       }
     }
-    return `${formatAmount(balance)} ${currency}`;
+    return formatAmount(balance, currency);
   }, [
     config.showFiatBalance,
     currencyRates,
@@ -508,7 +509,7 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
                       style={tw.style('rounded-md')}
                     />
                   ) : (
-                    `${formatAmount(roundedFeeNum)} ${currency}`
+                    formatAmount(roundedFeeNum, currency)
                   )
                 }
               />
@@ -524,7 +525,7 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
                       style={tw.style('rounded-md')}
                     />
                   ) : (
-                    `${formatAmount(expectedToReceiveNumber)} ${currency}`
+                    formatAmount(expectedToReceiveNumber, currency)
                   )
                 }
               />

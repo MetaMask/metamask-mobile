@@ -2,17 +2,12 @@ import { ERC1155, ERC721 } from '@metamask/controller-utils';
 import { useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 
-import {
-  getFormatters,
-  getLocaleLanguageCode,
-} from '../../../../hooks/useFormatters';
-import { getIntlNumberFormatter } from '../../../../../util/intl';
+import { getFormatters } from '../../../../hooks/useFormatters';
 import { selectCurrentCurrency } from '../../../../../selectors/currencyRateController';
 import { selectShowFiatInTestnets } from '../../../../../selectors/settings';
 import { AssetType } from '../../types/token';
 import { useSendContext } from '../../context/send-context';
 import { isNetworkTestnet } from './useNetworkFilter';
-import { formatAmountWithCommas } from '../../utils/format-amount';
 import {
   convertCurrency,
   isValidPositiveNumericString,
@@ -62,10 +57,10 @@ const DECIMAL_DIGIT = /\p{Nd}/u;
  * `format()` only, which every runtime supports. The amount is located with
  * Unicode decimal digits so native numerals still split off the symbol.
  */
-export function getNarrowCurrencyAffix(
-  currency: string | undefined,
-  locale: string = getLocaleLanguageCode(),
-): { prefix: string; suffix: string } {
+export function getNarrowCurrencyAffix(currency: string | undefined): {
+  prefix: string;
+  suffix: string;
+} {
   if (!currency) {
     return { prefix: '', suffix: '' };
   }
@@ -73,12 +68,8 @@ export function getNarrowCurrencyAffix(
   const code = currency.toUpperCase();
   let sample: string;
   try {
-    sample = getIntlNumberFormatter(locale, {
-      style: 'currency',
-      currency: code,
-      currencyDisplay: 'narrowSymbol',
-    })
-      .format(0)
+    sample = getFormatters()
+      .formatCurrency(0, code, { currencyDisplay: 'narrowSymbol' })
       .replace(BIDI_MARKS, '');
   } catch {
     return { prefix: '', suffix: code };
@@ -119,7 +110,10 @@ export const getFiatDisplayValueFn = ({
     : '0.00';
   const currency = currentCurrency?.toUpperCase();
   if (!currency) {
-    return formatAmountWithCommas(amt);
+    return getFormatters().formatNumber(Number(amt), {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
   }
 
   return getFormatters().formatCurrency(amt as `${number}`, currency, {

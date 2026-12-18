@@ -8,7 +8,8 @@ import {
   parseCaipChainId,
 } from '@metamask/utils';
 import { BigNumber } from 'bignumber.js';
-import I18n, { strings } from '../../../../../locales/i18n';
+import { NumberFormatPresets } from '@metamask/client-utils';
+import { strings } from '../../../../../locales/i18n';
 import { MUSD_DECIMALS } from '../../../../core/Engine/controllers/rewards-money-controller/types';
 import { getTimeDifferenceFromNow } from '../../../../util/date';
 import formatFiat from '../../../../util/formatFiat';
@@ -57,16 +58,12 @@ export const formatPercent = (
  * @returns Formatted date string with time
  * @example 'Jan 24 2:30 PM'
  */
-export const formatRewardsDate = (
-  date: Date,
-  locale: string = I18n.locale,
-): string =>
-  new Intl.DateTimeFormat(locale, {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
+export const formatRewardsDate = (date: Date): string =>
+  getFormatters().formatDateTime(date.getTime(), {
+    year: undefined,
     minute: '2-digit',
-  }).format(date);
+    hour12: undefined,
+  });
 
 /**
  * Formats a date as a date-only label for section headers.
@@ -74,15 +71,12 @@ export const formatRewardsDate = (
  * @returns Formatted date string without time
  * @example 'Apr 23, 2025'
  */
-export const formatRewardsDateLabel = (
-  date: Date,
-  locale: string = I18n.locale,
-): string =>
-  new Intl.DateTimeFormat(locale, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(date);
+export const formatRewardsDateLabel = (date: Date): string =>
+  getFormatters().formatDateTime(date.getTime(), {
+    hour: undefined,
+    minute: undefined,
+    hour12: undefined,
+  });
 
 /**
  * Formats a date as a time-only string.
@@ -90,14 +84,14 @@ export const formatRewardsDateLabel = (
  * @returns Formatted time string
  * @example '10:30 AM'
  */
-export const formatRewardsTimeOnly = (
-  date: Date,
-  locale: string = I18n.locale,
-): string =>
-  new Intl.DateTimeFormat(locale, {
-    hour: 'numeric',
+export const formatRewardsTimeOnly = (date: Date): string =>
+  getFormatters().formatDateTime(date.getTime(), {
+    month: undefined,
+    day: undefined,
+    year: undefined,
     minute: '2-digit',
-  }).format(date);
+    hour12: undefined,
+  });
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -188,41 +182,33 @@ export const formatRewardsRelativeDay = (
 };
 
 /**
- * Formats a "YYYY-MM-DD" date string into a localized format without timezone shifts.
+ * Formats a "YYYY-MM-DD" date string in the app language without timezone shifts.
  * @param isoDate - The date string in "YYYY-MM-DD" format.
- * @param locale - The locale to format for (e.g., 'en-US', 'fr-FR').
  * @param options - Optional Intl.DateTimeFormat options.
- * @returns The localized date string.
+ * @returns The localized date string, or '' for an invalid date.
  */
 export const formatUTCDate = (
   isoDate: string,
-  locale: string = I18n.locale,
   options: Intl.DateTimeFormatOptions = {},
-): string => {
-  // Create a date at midnight UTC
-  const date = new Date(`${isoDate}T00:00:00Z`);
-
-  const defaultOptions: Intl.DateTimeFormatOptions = {
+): string =>
+  getFormatters().formatDateTime(new Date(`${isoDate}T00:00:00Z`).getTime(), {
+    hour: undefined,
+    minute: undefined,
+    hour12: undefined,
     year: 'numeric',
     month: 'numeric',
     day: 'numeric',
-    timeZone: 'UTC', // Ensure UTC interpretation
-  };
-
-  const finalOptions = { ...defaultOptions, ...options };
-
-  return new Intl.DateTimeFormat(locale, finalOptions).format(date);
-};
+    timeZone: 'UTC',
+    ...options,
+  });
 
 /**
  * Formats a date for mUSD deposit payload
  * @param isoDate - The date string in "YYYY-MM-DD" format
- * @param locale - Optional locale string, defaults to I18n.locale
  * @returns Formatted date string specifically for mUSD deposit payload, or null if invalid
  */
 export const formatRewardsMusdDepositPayloadDate = (
   isoDate: string | undefined,
-  locale: string = I18n.locale,
 ): string | null => {
   if (
     !isoDate ||
@@ -232,7 +218,7 @@ export const formatRewardsMusdDepositPayloadDate = (
     return null;
   }
 
-  return formatUTCDate(isoDate, locale, {
+  return formatUTCDate(isoDate, {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -550,14 +536,10 @@ export const formatMusdBaseUnits = (
 
 interface FormatCompactValueOptions {
   maximumFractionDigits?: number;
-  billionSuffix?: string;
-  millionSuffix?: string;
-  thousandSuffix?: string;
 }
 
 /**
  * Formats a number in compact notation without a currency symbol.
- * Implemented manually because Hermes does not support `notation: 'compact'`.
  *
  * @example formatCompactValue(750000)  // '750K'
  * @example formatCompactValue(5750000) // '5.75M'
@@ -567,31 +549,14 @@ interface FormatCompactValueOptions {
 export const formatCompactValue = (
   value: number,
   options?: FormatCompactValueOptions,
-): string => {
-  const abs = Math.abs(value);
-  const sign = value < 0 ? '-' : '';
-  const maximumFractionDigits = options?.maximumFractionDigits ?? 2;
-  const billionSuffix = options?.billionSuffix ?? 'B';
-  const millionSuffix = options?.millionSuffix ?? 'M';
-  const thousandSuffix = options?.thousandSuffix ?? 'K';
-  const formatValue = (compact: number) =>
-    `${Number(compact.toFixed(maximumFractionDigits))}`;
-
-  if (abs >= 1_000_000_000) {
-    return `${sign}${formatValue(abs / 1_000_000_000)}${billionSuffix}`;
-  }
-  if (abs >= 1_000_000) {
-    return `${sign}${formatValue(abs / 1_000_000)}${millionSuffix}`;
-  }
-  if (abs >= 1_000) {
-    return `${sign}${formatValue(abs / 1_000)}${thousandSuffix}`;
-  }
-  return `${sign}${formatValue(abs)}`;
-};
+): string =>
+  getFormatters().formatNumber(value, {
+    ...NumberFormatPresets.compact,
+    maximumFractionDigits: options?.maximumFractionDigits ?? 2,
+  });
 
 /**
  * Formats a USD amount in compact notation (e.g. $1.5M, $350K).
- * Implemented manually because Hermes does not support `notation: 'compact'`.
  *
  * @example formatCompactUsd(1500000000) // '$1.5B'
  * @example formatCompactUsd(1500000) // '$1.5M'
@@ -602,16 +567,11 @@ export const formatCompactValue = (
 export const formatCompactUsd = (
   value: number,
   options?: { maximumFractionDigits?: number },
-): string => {
-  const abs = Math.abs(value);
-  const sign = value < 0 ? '-' : '';
-  const maximumFractionDigits = options?.maximumFractionDigits ?? 1;
-  const compactValue = formatCompactValue(abs, {
-    maximumFractionDigits,
+): string =>
+  getFormatters().formatCurrency(value, 'USD', {
+    ...NumberFormatPresets.compact,
+    maximumFractionDigits: options?.maximumFractionDigits ?? 1,
   });
-
-  return `${sign}$${compactValue}`;
-};
 
 /**
  * Formats a Predict campaign position amount the way Predict lists its own
@@ -651,18 +611,13 @@ export const formatPercentChange = (value: string | number): string => {
   const num = typeof value === 'number' ? value : parseFloat(value);
   if (!Number.isFinite(num)) return '';
   const percentage = num * 100;
-  // The sign is added by hand: Hermes on iOS ignores `signDisplay`.
-  const sign = percentage >= 0 ? '+' : '';
-  const formatted = getFormatters().formatNumber(
-    Number(percentage.toFixed(2)) / 100,
-    {
-      style: 'percent',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-      useGrouping: false,
-    },
-  );
-  return `${sign}${formatted}`;
+  return getFormatters().formatNumber(Number(percentage.toFixed(2)) / 100, {
+    style: 'percent',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+    useGrouping: false,
+    signDisplay: 'always',
+  });
 };
 
 /**

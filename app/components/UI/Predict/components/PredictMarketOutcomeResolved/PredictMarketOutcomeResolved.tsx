@@ -74,7 +74,7 @@ const PredictMarketOutcomeResolved: React.FC<
             color={TextColor.TextAlternative}
             className="font-medium"
           >
-            ${formatVolume(outcome.volume)}{' '}
+            {formatVolume(outcome.volume)}{' '}
             {strings('predict.volume_abbreviated')}
           </Text>
         </Box>

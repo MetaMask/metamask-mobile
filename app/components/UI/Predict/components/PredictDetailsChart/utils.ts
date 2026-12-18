@@ -1,6 +1,4 @@
 import { curveCatmullRom } from 'd3-shape';
-import I18n from '../../../../../../locales/i18n';
-import { getIntlDateTimeFormatter } from '../../../../../util/intl';
 import { getFormatters } from '../../../../hooks/useFormatters';
 import { PredictPriceHistoryInterval } from '../../types';
 
@@ -26,12 +24,30 @@ export interface FormatPriceHistoryLabelOptions {
   timeRangeMs?: number;
 }
 
+const NO_DATE_TIME_FIELDS: Intl.DateTimeFormatOptions = {
+  month: undefined,
+  day: undefined,
+  year: undefined,
+  hour: undefined,
+  minute: undefined,
+  hour12: undefined,
+};
+
+const formatDateTimeFields = (
+  timestampMs: number,
+  fields: Intl.DateTimeFormatOptions,
+): string =>
+  getFormatters().formatDateTime(timestampMs, {
+    ...NO_DATE_TIME_FIELDS,
+    ...fields,
+  });
+
 export const formatPriceHistoryLabel = (
   timestamp: number,
   interval: PredictPriceHistoryInterval | string,
   options?: FormatPriceHistoryLabelOptions,
 ) => {
-  const date = new Date(getTimestampInMs(timestamp));
+  const timestampMs = getTimestampInMs(timestamp);
   const timeRangeMs =
     typeof options?.timeRangeMs === 'number' ? options.timeRangeMs : null;
 
@@ -43,41 +59,41 @@ export const formatPriceHistoryLabel = (
 
   if (shouldUseShortMaxFormat) {
     if (timeRangeMs !== null && timeRangeMs < DAY_IN_MS) {
-      return getIntlDateTimeFormatter(I18n.locale, {
+      return formatDateTimeFields(timestampMs, {
         hour: 'numeric',
         minute: '2-digit',
-      }).format(date);
+      });
     }
-    return getIntlDateTimeFormatter(I18n.locale, {
+    return formatDateTimeFields(timestampMs, {
       month: 'short',
       day: 'numeric',
-    }).format(date);
+    });
   }
 
   switch (interval) {
     case PredictPriceHistoryInterval.ONE_HOUR:
     case PredictPriceHistoryInterval.SIX_HOUR:
     case PredictPriceHistoryInterval.ONE_DAY:
-      return getIntlDateTimeFormatter(I18n.locale, {
+      return formatDateTimeFields(timestampMs, {
         hour: 'numeric',
         minute: '2-digit',
-      }).format(date);
+      });
     case PredictPriceHistoryInterval.ONE_WEEK:
-      return getIntlDateTimeFormatter(I18n.locale, {
+      return formatDateTimeFields(timestampMs, {
         weekday: 'short',
         hour: 'numeric',
-      }).format(date);
+      });
     case PredictPriceHistoryInterval.ONE_MONTH:
-      return getIntlDateTimeFormatter(I18n.locale, {
+      return formatDateTimeFields(timestampMs, {
         month: 'short',
         day: 'numeric',
-      }).format(date);
+      });
     case PredictPriceHistoryInterval.MAX:
     default:
-      return getIntlDateTimeFormatter(I18n.locale, {
+      return formatDateTimeFields(timestampMs, {
         month: 'short',
         year: '2-digit',
-      }).format(date);
+      });
   }
 };
 

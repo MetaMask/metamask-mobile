@@ -1,3 +1,4 @@
+import { createFormatters } from '@metamask/client-utils';
 import { getFormatters } from '../../../hooks/useFormatters';
 import {
   formatQuickBuyPillLabel,
@@ -23,6 +24,12 @@ const defaultFormatCurrencyMock = (amount: number, currency: string) =>
   `${currency}:${amount}`;
 
 const { formatCurrency } = getFormatters();
+
+const useRealFormatCurrency = (locale = 'en') => {
+  (formatCurrency as jest.Mock).mockImplementation(
+    createFormatters({ locale }).formatCurrency,
+  );
+};
 
 describe('quickBuyQuickAmounts', () => {
   beforeEach(() => {
@@ -64,31 +71,41 @@ describe('quickBuyQuickAmounts', () => {
       });
     });
 
-    it('keeps locale currency placement when applying compact K/M labels', () => {
-      expect(formatQuickBuyPillLabel(1000, 'USD')).toBe('USD:1K');
-      expect(formatQuickBuyPillLabel(1500, 'EUR')).toBe('EUR:1.5K');
-      expect(formatQuickBuyPillLabel(1500, 'JPY')).toBe('JPY:1.5K');
-      expect(formatQuickBuyPillLabel(15000, 'JPY')).toBe('JPY:15K');
+    it('uses compact labels with one decimal from 1000 up', () => {
+      useRealFormatCurrency();
+
+      expect(formatQuickBuyPillLabel(1000, 'USD')).toBe('$1K');
+      expect(formatQuickBuyPillLabel(1500, 'EUR')).toBe('€1.5K');
+      expect(formatQuickBuyPillLabel(1500, 'JPY')).toBe('¥1.5K');
+      expect(formatQuickBuyPillLabel(15000, 'JPY')).toBe('¥15K');
       expect(formatCurrency).toHaveBeenCalledWith(1000, 'USD', {
+        notation: 'compact',
         minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
-        useGrouping: false,
+        maximumFractionDigits: 1,
       });
     });
 
-    it('uses compact K/M labels for large IDR and KRW amounts', () => {
-      expect(formatQuickBuyPillLabel(200_000, 'IDR')).toBe('IDR:200K');
-      expect(formatQuickBuyPillLabel(3_500_000, 'KRW')).toBe('KRW:3.5M');
+    it('uses compact labels for large IDR and KRW amounts', () => {
+      useRealFormatCurrency();
+
+      expect(formatQuickBuyPillLabel(200_000, 'IDR')).toBe('IDR\u00a0200K');
+      expect(formatQuickBuyPillLabel(3_500_000, 'KRW')).toBe('₩3.5M');
     });
 
-    it('preserves suffix currency placement from formatCurrency', () => {
-      (formatCurrency as jest.Mock).mockImplementation(
-        (amount: number, currency: string) => `${amount} ${currency}`,
-      );
+    it('rounds up to the next compact unit instead of showing 1000K', () => {
+      useRealFormatCurrency();
 
-      expect(formatQuickBuyPillLabel(10, 'USD')).toBe('10 USD');
-      expect(formatQuickBuyPillLabel(1500, 'USD')).toBe('1.5K USD');
-      expect(formatQuickBuyPillLabel(3_500_000, 'USD')).toBe('3.5M USD');
+      expect(formatQuickBuyPillLabel(999_999, 'USD')).toBe('$1M');
+    });
+
+    it('keeps the locale currency placement for compact labels', () => {
+      useRealFormatCurrency('fr');
+
+      expect(formatQuickBuyPillLabel(10, 'EUR')).toBe('10\u00a0€');
+      expect(formatQuickBuyPillLabel(1500, 'EUR')).toBe('1,5\u00a0k\u00a0€');
+      expect(formatQuickBuyPillLabel(3_500_000, 'EUR')).toBe(
+        '3,5\u00a0M\u00a0€',
+      );
     });
   });
 
@@ -122,22 +139,26 @@ describe('quickBuyQuickAmounts', () => {
     });
 
     it('converts and snaps JPY amounts with compact labels at higher tiers', () => {
+      useRealFormatCurrency();
+
       const options = getBuyQuickAmounts('JPY', 150);
 
       expect(options[0]).toEqual({
         value: 1500,
-        label: 'JPY:1.5K',
+        label: '¥1.5K',
         presetValue: 1500,
       });
       expect(options[3]?.value).toBe(50000);
-      expect(options[3]?.label).toBe('JPY:50K');
+      expect(options[3]?.label).toBe('¥50K');
     });
 
     it('normalizes lowercase currency codes', () => {
+      useRealFormatCurrency();
+
       const options = getBuyQuickAmounts('jpy', 150);
 
       expect(options[0]?.value).toBe(1500);
-      expect(options[0]?.label).toBe('JPY:1.5K');
+      expect(options[0]?.label).toBe('¥1.5K');
     });
 
     it('uses a 1:1 multiplier when the USD conversion rate is unavailable', () => {

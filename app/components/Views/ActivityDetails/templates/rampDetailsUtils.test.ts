@@ -2,6 +2,7 @@ import type { RampsOrder } from '@metamask/ramps-controller';
 import type { FiatOrder } from '../../../../reducers/fiatOrders/types';
 import I18n from '../../../../../locales/i18n';
 import {
+  formatRampActivityDate,
   formatRampActivityFiatAmount,
   formatRampActivityFiatTotal,
   formatShortRampOrderId,
@@ -10,6 +11,7 @@ import {
   getRampsOrderStatusDescription,
   valueOrUnavailable,
 } from './rampDetailsUtils';
+import { formatTimestampToDateTime } from '../../../../util/date';
 
 describe('rampDetailsUtils', () => {
   describe('formatShortRampOrderId', () => {
@@ -145,6 +147,16 @@ describe('rampDetailsUtils', () => {
       I18n.locale = 'de';
 
       expect(formatRampActivityFiatAmount(1234.5, 'EUR')).toBe('1.234,50 €');
+    });
+  });
+
+  describe('formatRampActivityDate', () => {
+    it('matches the date format of the other activity details', () => {
+      const createdAt = Date.UTC(2025, 11, 10, 10, 34);
+
+      expect(formatRampActivityDate(createdAt)).toBe(
+        formatTimestampToDateTime(createdAt),
+      );
     });
   });
 

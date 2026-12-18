@@ -22,17 +22,7 @@ import {
   toChecksumAddress,
   isHardwareAccount,
 } from '../address';
-import {
-  balanceToFiatNumber,
-  BNToHex,
-  hexToBN,
-  renderFiatAddition,
-  renderFromTokenMinimalUnit,
-  renderFromWei,
-  weiToFiat,
-  weiToFiatNumber,
-  toTokenMinimalUnit,
-} from '../number';
+import { hexToBN, toTokenMinimalUnit } from '../number';
 import AppConstants from '../../core/AppConstants';
 import FIRST_PARTY_CONTRACT_NAMES from '../../constants/first-party-contracts';
 import {
@@ -47,12 +37,6 @@ import {
 } from '../../constants/transaction';
 import { NEGATIVE_TOKEN_DECIMALS } from '../../constants/error';
 import { addCurrencies, multiplyCurrencies } from '../conversion';
-import {
-  decGWEIToHexWEI,
-  getValueFromWeiHex,
-  sumHexWEIs,
-} from '../conversions';
-import { addEth, addFiat } from '../confirm-tx';
 
 import Logger from '../../util/Logger';
 import { handleMethodData } from '../../util/transaction-controller';
@@ -968,62 +952,6 @@ export const getActiveTabUrl = ({ browser = {} }) =>
   browser.activeTab &&
   browser.tabs.find(({ id }) => id === browser.activeTab)?.url;
 
-export const calculateAmountsEIP1559 = ({
-  value,
-  nativeCurrency,
-  currentCurrency,
-  conversionRate,
-  gasFeeMinConversion,
-  gasFeeMinNative,
-  gasFeeMaxNative,
-  gasFeeMaxConversion,
-  gasFeeMaxHex,
-  gasFeeMinHex,
-}) => {
-  // amount numbers
-  const amountConversion = getValueFromWeiHex({
-    value,
-    fromCurrency: nativeCurrency,
-    toCurrency: currentCurrency,
-    conversionRate,
-    numberOfDecimals: 2,
-  });
-  const amountNative = getValueFromWeiHex({
-    value,
-    fromCurrency: nativeCurrency,
-    toCurrency: nativeCurrency,
-    conversionRate,
-    numberOfDecimals: 6,
-  });
-
-  // Total numbers
-  const totalMinNative = addEth(gasFeeMinNative, amountNative);
-  const totalMinConversion = addFiat(gasFeeMinConversion, amountConversion);
-  const totalMaxNative = addEth(gasFeeMaxNative, amountNative);
-  const totalMaxConversion = addFiat(gasFeeMaxConversion, amountConversion);
-
-  const totalMinHex = addCurrencies(gasFeeMinHex, value, {
-    toNumericBase: 'hex',
-    aBase: MULTIPLIER_HEX,
-    bBase: MULTIPLIER_HEX,
-  });
-
-  const totalMaxHex = addCurrencies(gasFeeMaxHex, value, {
-    toNumericBase: 'hex',
-    aBase: MULTIPLIER_HEX,
-    bBase: MULTIPLIER_HEX,
-  });
-
-  return {
-    totalMinNative,
-    totalMinConversion,
-    totalMaxNative,
-    totalMaxConversion,
-    totalMinHex,
-    totalMaxHex,
-  };
-};
-
 export const calculateEIP1559Times = ({
   suggestedMaxPriorityFeePerGas,
   suggestedMaxFeePerGas,
@@ -1233,127 +1161,6 @@ export const calculateEIP1559GasFeeHexes = ({
     maxPriorityFeePerGasTimesGasLimitHex,
     gasFeeMinHex,
     gasFeeMaxHex,
-  };
-};
-
-export const parseTransactionLegacy = (
-  {
-    contractExchangeRates,
-    conversionRate,
-    currentCurrency,
-    transactionState: { selectedAsset, transaction: { value, data } } = {
-      selectedAsset: '',
-      transaction: {},
-    },
-    ticker,
-    selectedGasFee,
-    multiLayerL1FeeTotal,
-  },
-  { onlyGas } = {},
-) => {
-  const gasLimit = new BN(selectedGasFee.suggestedGasLimit);
-  const gasLimitHex = BNToHex(new BN(selectedGasFee.suggestedGasLimit));
-
-  let weiTransactionFee =
-    gasLimit &&
-    gasLimit.mul(hexToBN(decGWEIToHexWEI(selectedGasFee.suggestedGasPrice)));
-  if (multiLayerL1FeeTotal) {
-    weiTransactionFee = hexToBN(
-      sumHexWEIs([BNToHex(weiTransactionFee), multiLayerL1FeeTotal]),
-    );
-  }
-
-  const suggestedGasPriceHex = decGWEIToHexWEI(
-    selectedGasFee.suggestedGasPrice,
-  );
-
-  const valueBN = value ? hexToBN(value) : hexToBN('0x0');
-  const transactionFeeFiat = weiToFiat(
-    weiTransactionFee,
-    conversionRate,
-    currentCurrency,
-  );
-  const parsedTicker = getTicker(ticker);
-  const transactionFee = `${renderFromWei(weiTransactionFee)} ${parsedTicker}`;
-
-  const totalHex = valueBN.add(weiTransactionFee);
-
-  if (onlyGas) {
-    return {
-      transactionFeeFiat,
-      transactionFee,
-      suggestedGasPrice: selectedGasFee.suggestedGasPrice,
-      suggestedGasPriceHex,
-      suggestedGasLimit: selectedGasFee.suggestedGasLimit,
-      suggestedGasLimitHex: gasLimitHex,
-      totalHex,
-    };
-  }
-
-  let transactionTotalAmount, transactionTotalAmountFiat;
-
-  if (selectedAsset.isETH) {
-    const transactionTotalAmountBN =
-      weiTransactionFee && weiTransactionFee.add(valueBN);
-    transactionTotalAmount = `${renderFromWei(
-      transactionTotalAmountBN,
-    )} ${parsedTicker}`;
-    transactionTotalAmountFiat = weiToFiat(
-      transactionTotalAmountBN,
-      conversionRate,
-      currentCurrency,
-    );
-  } else if (selectedAsset.tokenId) {
-    const transactionTotalAmountBN =
-      weiTransactionFee && weiTransactionFee.add(valueBN);
-    transactionTotalAmount = `${renderFromWei(
-      weiTransactionFee,
-    )} ${parsedTicker}`;
-
-    transactionTotalAmountFiat = weiToFiat(
-      transactionTotalAmountBN,
-      conversionRate,
-      currentCurrency,
-    );
-  } else if (data) {
-    const { address, symbol = 'ERC20', decimals } = selectedAsset;
-    const [, , rawAmount] = decodeTransferData('transfer', data);
-    const rawAmountString = parseInt(rawAmount, 16).toLocaleString('fullwide', {
-      useGrouping: false,
-    });
-    const transferValue = renderFromTokenMinimalUnit(rawAmountString, decimals);
-    const transactionValue = `${transferValue} ${symbol}`;
-    const exchangeRate = contractExchangeRates?.[address]?.price;
-    const transactionFeeFiatNumber = weiToFiatNumber(
-      weiTransactionFee,
-      conversionRate,
-    );
-
-    const transactionValueFiatNumber = balanceToFiatNumber(
-      transferValue,
-      conversionRate,
-      exchangeRate,
-    );
-    transactionTotalAmount = `${transactionValue} + ${renderFromWei(
-      weiTransactionFee,
-    )} ${parsedTicker}`;
-    transactionTotalAmountFiat = renderFiatAddition(
-      transactionValueFiatNumber,
-      transactionFeeFiatNumber,
-      currentCurrency,
-    );
-  }
-
-  return {
-    transactionFeeFiat,
-    transactionFee,
-    transactionTotalAmount,
-    transactionTotalAmountFiat,
-    suggestedGasPrice: selectedGasFee.suggestedGasPrice,
-    suggestedGasPriceHex,
-    suggestedGasLimit: selectedGasFee.suggestedGasLimit,
-    suggestedGasLimitHex: gasLimitHex,
-    totalHex,
   };
 };
 

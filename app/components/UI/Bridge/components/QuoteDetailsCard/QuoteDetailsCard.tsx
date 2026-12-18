@@ -168,9 +168,7 @@ const QuoteDetailsCard: React.FC<QuoteDetailsCardProps> = ({
     return formatFiat(new BigNumber(valueInCurrency), currency);
   }, [currency, relayerFee]);
 
-  const formattedMinToTokenAmount = formatMinimumReceived(
-    activeQuote?.quote.dest?.minAmountNormalized || '0',
-  );
+  const minToTokenAmount = activeQuote?.quote.dest?.minAmountNormalized || '0';
 
   const priceImpactViewData = usePriceImpactViewData(
     activeQuote?.quote.priceData?.priceImpact?.amount,
@@ -407,7 +405,7 @@ const QuoteDetailsCard: React.FC<QuoteDetailsCardProps> = ({
             }}
             value={{
               label: {
-                text: `${formattedMinToTokenAmount} ${destToken?.symbol}`,
+                text: formatMinimumReceived(minToTokenAmount, destToken.symbol),
                 variant: TextVariantLegacy.BodyMD,
                 color: TextColorLegacy.Default,
               },

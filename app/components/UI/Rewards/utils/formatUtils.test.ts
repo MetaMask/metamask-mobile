@@ -37,7 +37,18 @@ import {
   resolveBenefitEndDate,
 } from './formatUtils';
 import { IconName } from '@metamask/design-system-react-native';
+import I18n from '../../../../../locales/i18n';
 import { getTimeDifferenceFromNow } from '../../../../util/date';
+
+const withLocale = <Result>(locale: string, run: () => Result): Result => {
+  const originalLocale = I18n.locale;
+  I18n.locale = locale;
+  try {
+    return run();
+  } finally {
+    I18n.locale = originalLocale;
+  }
+};
 
 const mockGetTimeDifferenceFromNow =
   getTimeDifferenceFromNow as jest.MockedFunction<
@@ -51,6 +62,7 @@ jest.mock('../../../../util/date', () => ({
 
 // Mock i18n strings
 jest.mock('../../../../../locales/i18n', () => ({
+  __esModule: true,
   strings: jest.fn(
     (key: string, params: Record<string, string> | undefined) => {
       const t: Record<string, string> = {
@@ -81,6 +93,7 @@ jest.mock('../../../../../locales/i18n', () => ({
   ),
   default: {
     locale: 'en-US',
+    translations: { en: {}, fr: {}, de: {}, ja: {} },
   },
 }));
 
@@ -124,29 +137,32 @@ describe('formatUtils', () => {
       expect(result).toMatch(/Jan 15, \d{1,2}:\d{2} (AM|PM)/);
     });
 
-    it('formats timestamp correctly with custom locale', () => {
-      // Given a timestamp and custom locale
+    it('formats timestamp in the app language', () => {
+      // Given a timestamp and the app in French
       const timestamp = new Date('2024-01-15T14:30:00Z');
-      const locale = 'fr-FR';
 
       // When formatting the date
-      const result = formatRewardsDate(timestamp, locale);
+      const result = withLocale('fr', () => formatRewardsDate(timestamp));
 
       // Then it should return formatted date in French locale
       expect(result).toMatch(/15 janv., \d{1,2}:\d{2}/);
+    });
+
+    it('returns an empty string for an invalid date', () => {
+      expect(formatRewardsDate(new Date('invalid'))).toBe('');
     });
   });
 
   describe('formatRewardsDateLabel', () => {
     it('formats date with short month, day, and year', () => {
       const date = new Date('2025-04-23T10:30:00Z');
-      const result = formatRewardsDateLabel(date, 'en-US');
+      const result = formatRewardsDateLabel(date);
       expect(result).toBe('Apr 23, 2025');
     });
 
-    it('formats date correctly with custom locale', () => {
+    it('formats date in the app language', () => {
       const date = new Date('2025-04-23T10:30:00Z');
-      const result = formatRewardsDateLabel(date, 'fr-FR');
+      const result = withLocale('fr', () => formatRewardsDateLabel(date));
       expect(result).toMatch(/23 avr\. 2025|23 avr 2025/);
     });
   });
@@ -154,14 +170,14 @@ describe('formatUtils', () => {
   describe('formatRewardsTimeOnly', () => {
     it('formats time with hour and minute', () => {
       const date = new Date('2025-04-23T14:30:00Z');
-      const result = formatRewardsTimeOnly(date, 'en-US');
+      const result = formatRewardsTimeOnly(date);
       expect(result).toMatch(/\d{1,2}:\d{2}\s?(AM|PM)/);
     });
 
-    it('formats time correctly with custom locale', () => {
+    it('formats time in the app language with its own clock', () => {
       const date = new Date('2025-04-23T14:30:00Z');
-      const result = formatRewardsTimeOnly(date, 'fr-FR');
-      expect(result).toMatch(/\d{1,2}:\d{2}/);
+      const result = withLocale('fr', () => formatRewardsTimeOnly(date));
+      expect(result).toMatch(/^\d{1,2}:\d{2}$/);
     });
   });
 
@@ -1048,13 +1064,12 @@ describe('formatUtils', () => {
       expect(result).toMatch(/11\/11\/2025|11\.11\.2025|Nov 11, 2025/);
     });
 
-    it('formats ISO date string with custom locale', () => {
-      // Given an ISO date string and French locale
+    it('formats ISO date string in the app language', () => {
+      // Given an ISO date string and the app in French
       const isoDate = '2025-11-11';
-      const locale = 'fr-FR';
 
       // When formatting the date
-      const result = formatUTCDate(isoDate, locale);
+      const result = withLocale('fr', () => formatUTCDate(isoDate));
 
       // Then it should return formatted date in French format
       expect(result).toMatch(/11\/11\/2025|11\.11\.2025/);
@@ -1070,7 +1085,7 @@ describe('formatUtils', () => {
       };
 
       // When formatting the date
-      const result = formatUTCDate(isoDate, 'en-US', options);
+      const result = formatUTCDate(isoDate, options);
 
       // Then it should return formatted date with long month name
       expect(result).toBe('November 11, 2025');
@@ -1095,7 +1110,7 @@ describe('formatUtils', () => {
       const isoDate = '2025-11-11';
 
       // When formatting the date
-      const result = formatUTCDate(isoDate, 'en-US');
+      const result = formatUTCDate(isoDate);
 
       // Then it should always show November 11 regardless of local timezone
       // The date should be interpreted as midnight UTC
@@ -1121,7 +1136,7 @@ describe('formatUtils', () => {
       };
 
       // When formatting the date
-      const result = formatUTCDate(isoDate, 'en-US', options);
+      const result = formatUTCDate(isoDate, options);
 
       // Then it should merge with default options (year, day, timeZone)
       expect(result).toMatch(/Nov/);
@@ -1134,9 +1149,9 @@ describe('formatUtils', () => {
       const isoDate = '2025-11-11';
 
       // When formatting with different locales
-      const enResult = formatUTCDate(isoDate, 'en-US');
-      const deResult = formatUTCDate(isoDate, 'de-DE');
-      const jaResult = formatUTCDate(isoDate, 'ja-JP');
+      const enResult = formatUTCDate(isoDate);
+      const deResult = withLocale('de', () => formatUTCDate(isoDate));
+      const jaResult = withLocale('ja', () => formatUTCDate(isoDate));
 
       // Then they should be formatted according to locale conventions
       expect(enResult).toBeTruthy();
@@ -1161,13 +1176,14 @@ describe('formatUtils', () => {
       expect(result).toMatch(/Nov 11, 2025|11 Nov 2025/);
     });
 
-    it('formats ISO date string for mUSD deposit with custom locale', () => {
-      // Given an ISO date string and French locale
+    it('formats ISO date string for mUSD deposit in the app language', () => {
+      // Given an ISO date string and the app in French
       const isoDate = '2025-11-11';
-      const locale = 'fr-FR';
 
       // When formatting the date
-      const result = formatRewardsMusdDepositPayloadDate(isoDate, locale);
+      const result = withLocale('fr', () =>
+        formatRewardsMusdDepositPayloadDate(isoDate),
+      );
 
       // Then it should return formatted date in French format
       expect(result).toMatch(/nov\.|nov/);
@@ -1180,7 +1196,7 @@ describe('formatUtils', () => {
       const isoDate = '2025-12-25';
 
       // When formatting the date
-      const result = formatRewardsMusdDepositPayloadDate(isoDate, 'en-US');
+      const result = formatRewardsMusdDepositPayloadDate(isoDate);
 
       // Then it should have year, short month, and day
       expect(result).toMatch(/Dec/);
@@ -1397,9 +1413,13 @@ describe('formatUtils', () => {
       const isoDate = '2025-11-11';
 
       // When formatting with different locales
-      const enResult = formatRewardsMusdDepositPayloadDate(isoDate, 'en-US');
-      const deResult = formatRewardsMusdDepositPayloadDate(isoDate, 'de-DE');
-      const jaResult = formatRewardsMusdDepositPayloadDate(isoDate, 'ja-JP');
+      const enResult = formatRewardsMusdDepositPayloadDate(isoDate);
+      const deResult = withLocale('de', () =>
+        formatRewardsMusdDepositPayloadDate(isoDate),
+      );
+      const jaResult = withLocale('ja', () =>
+        formatRewardsMusdDepositPayloadDate(isoDate),
+      );
 
       // Then they should be formatted according to locale conventions
       expect(enResult).toBeTruthy();
@@ -1939,16 +1959,24 @@ describe('formatUtils', () => {
       );
     });
 
-    it('respects custom maximum fraction digits and suffixes', () => {
+    it('respects custom maximum fraction digits', () => {
       expect(formatCompactValue(123_456, { maximumFractionDigits: 0 })).toBe(
         '123K',
       );
-      expect(
-        formatCompactValue(123_456, {
-          maximumFractionDigits: 0,
-          thousandSuffix: 'k',
-        }),
-      ).toBe('123k');
+    });
+
+    it('rounds up into the next unit', () => {
+      expect(formatCompactValue(999_999)).toBe('1M');
+    });
+
+    it('formats negative values', () => {
+      expect(formatCompactValue(-75_000)).toBe('-75K');
+    });
+
+    it('uses the compact words of the app language', () => {
+      expect(withLocale('de', () => formatCompactValue(5_750_000))).toBe(
+        '5,75\u00a0Mio.',
+      );
     });
   });
 });

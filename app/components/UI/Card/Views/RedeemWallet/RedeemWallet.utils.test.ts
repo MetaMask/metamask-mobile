@@ -20,25 +20,28 @@ describe('RedeemWallet.utils', () => {
 
   describe('formatAmount', () => {
     it('truncates to 4 decimal places', () => {
-      expect(formatAmount(10.123456)).toBe('10.1234');
+      expect(formatAmount(10.123456, 'mUSD')).toBe('10.1234 mUSD');
     });
 
     it('formats dust balances without float drift', () => {
-      expect(formatAmount('0.0006')).toBe('0.0006');
+      expect(formatAmount('0.0006', 'mUSD')).toBe('0.0006 mUSD');
     });
 
     it('returns 0.00 for NaN', () => {
-      expect(formatAmount('invalid')).toBe('0.00');
+      expect(formatAmount('invalid', 'mUSD')).toBe('0.00 mUSD');
     });
 
     it('follows the app language', () => {
       const originalLocale = I18n.locale;
       I18n.locale = 'de';
 
-      const results = [formatAmount('1234.5'), formatAmount(0.00009)];
+      const results = [
+        formatAmount('1234.5', 'USDC'),
+        formatAmount(0.00009, 'USDC'),
+      ];
       I18n.locale = originalLocale;
 
-      expect(results).toEqual(['1234,50', '0,00']);
+      expect(results).toEqual(['1234,50 USDC', '0,00 USDC']);
     });
   });
 
@@ -59,7 +62,7 @@ describe('RedeemWallet.utils', () => {
         // beyond that; the claimed wire string may be shorter (e.g. '1.1').
         // The invariant is that formatting the claimed amount reproduces the
         // display of the raw amount — i.e. display and claim share one floor.
-        expect(formatAmount(claimed)).toBe(formatAmount(raw));
+        expect(formatAmount(claimed, 'mUSD')).toBe(formatAmount(raw, 'mUSD'));
       },
     );
   });
@@ -104,7 +107,9 @@ describe('RedeemWallet.utils', () => {
 
       expect(result.roundedFeeNum).toBe(0.0005);
       expect(result.expectedToReceiveNumber).toBe(0.0002);
-      expect(formatAmount(result.expectedToReceiveNumber)).toBe('0.0002');
+      expect(formatAmount(result.expectedToReceiveNumber, 'mUSD')).toBe(
+        '0.0002 mUSD',
+      );
     });
 
     it('marks insufficient when expected receive floors to zero despite positive remainder', () => {

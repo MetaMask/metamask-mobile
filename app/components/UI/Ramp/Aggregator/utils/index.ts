@@ -185,8 +185,6 @@ export function isNetworkRampNativeTokenSupported(
   return (network?.active && network.nativeTokenSupported) ?? false;
 }
 
-export { getOrderAmount } from '../../utils/getOrderAmount';
-
 export function isBuyQuotes(
   buyOrSellQuotes:
     | (QuoteResponse | QuoteError)[]

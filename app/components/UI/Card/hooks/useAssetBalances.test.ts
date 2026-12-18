@@ -5,7 +5,6 @@ import { useAssetBalances } from './useAssetBalances';
 import { FundingStatus, CardFundingToken } from '../types';
 import { CaipChainId } from '@metamask/utils';
 import { deriveBalanceFromAssetMarketDetails } from '../../Tokens/util';
-import { formatWithThreshold } from '../../../../util/assets';
 import { buildTokenIconUrl } from '../util/buildTokenIconUrl';
 import { selectAsset } from '../../../../selectors/assets/assets-list';
 import { useTokensWithBalance } from '../../Bridge/hooks/useTokensWithBalance';
@@ -47,9 +46,19 @@ jest.mock('../../Money/queryKeys', () => ({
 jest.mock('../../Tokens/util', () => ({
   deriveBalanceFromAssetMarketDetails: jest.fn(),
 }));
-jest.mock('../../../../util/assets', () => ({
-  formatWithThreshold: jest.fn(),
-}));
+const mockFormatCurrency = jest.fn();
+jest.mock('../../../hooks/useFormatters', () => {
+  const actual = jest.requireActual<
+    typeof import('../../../hooks/useFormatters')
+  >('../../../hooks/useFormatters');
+  return {
+    ...actual,
+    getFormatters: (locale?: string) => ({
+      ...actual.getFormatters(locale),
+      formatCurrency: mockFormatCurrency,
+    }),
+  };
+});
 jest.mock('../util/buildTokenIconUrl', () => ({
   buildTokenIconUrl: jest.fn(),
 }));
@@ -113,9 +122,6 @@ const mockDeriveBalanceFromAssetMarketDetails =
   deriveBalanceFromAssetMarketDetails as jest.MockedFunction<
     typeof deriveBalanceFromAssetMarketDetails
   >;
-const mockFormatWithThreshold = formatWithThreshold as jest.MockedFunction<
-  typeof formatWithThreshold
->;
 const mockBuildTokenIconUrl = buildTokenIconUrl as jest.MockedFunction<
   typeof buildTokenIconUrl
 >;
@@ -246,7 +252,7 @@ describe('useAssetBalances', () => {
       balance: '1.0',
       balanceFiatCalculation: 1000,
     });
-    mockFormatWithThreshold.mockImplementation((value: number | null) =>
+    mockFormatCurrency.mockImplementation((value: number | null) =>
       value ? `$${value.toFixed(2)}` : '$0.00',
     );
     mockBuildTokenIconUrl.mockReturnValue('https://example.com/token-icon.png');
@@ -262,7 +268,7 @@ describe('useAssetBalances', () => {
 
     it('assumes 1:1 USD fiat when no market data is available', () => {
       mockGetTokenRatesControllerMarketData.mockReturnValue({});
-      mockFormatWithThreshold.mockImplementation((value: number | null) =>
+      mockFormatCurrency.mockImplementation((value: number | null) =>
         value ? `$${value.toFixed(2)}` : '$0.00',
       );
 
@@ -285,7 +291,7 @@ describe('useAssetBalances', () => {
           usdConversionRate: 2000,
         },
       });
-      mockFormatWithThreshold.mockImplementation(
+      mockFormatCurrency.mockImplementation(
         (value: number | null) => `EUR ${value}`,
       );
 
@@ -295,12 +301,10 @@ describe('useAssetBalances', () => {
       const balanceInfo = result.current.get(key);
 
       expect(balanceInfo?.rawFiatNumber).toBeCloseTo(90);
-      expect(mockFormatWithThreshold).toHaveBeenCalledWith(
-        90,
-        0.01,
-        'en-US',
-        expect.objectContaining({ style: 'currency', currency: 'EUR' }),
-      );
+      expect(mockFormatCurrency).toHaveBeenCalledWith(90, 'EUR', {
+        currencyDisplay: 'narrowSymbol',
+        minThreshold: 0.01,
+      });
     });
 
     it('prefers live market data over the parity fallback when available', () => {
@@ -311,7 +315,7 @@ describe('useAssetBalances', () => {
           },
         },
       } as any);
-      mockFormatWithThreshold.mockReturnValue('$200.00');
+      mockFormatCurrency.mockReturnValue('$200.00');
 
       const { result } = renderHook(() => useAssetBalances([parityToken]));
 
@@ -354,7 +358,7 @@ describe('useAssetBalances', () => {
         },
       } as any);
 
-      mockFormatWithThreshold.mockReturnValue('$1,001.00');
+      mockFormatCurrency.mockReturnValue('$1,001.00');
 
       const { result } = renderHook(() => useAssetBalances([mockEvmToken]));
 
@@ -376,7 +380,7 @@ describe('useAssetBalances', () => {
           },
       } as any);
 
-      mockFormatWithThreshold.mockReturnValue('$250.25');
+      mockFormatCurrency.mockReturnValue('$250.25');
 
       const { result } = renderHook(() => useAssetBalances([mockSolanaToken]));
 
@@ -405,7 +409,7 @@ describe('useAssetBalances', () => {
 
   describe('multiple tokens handling', () => {
     it('returns balance info for multiple tokens at once', () => {
-      mockFormatWithThreshold.mockImplementation((value: number | null) =>
+      mockFormatCurrency.mockImplementation((value: number | null) =>
         value ? `$${value.toFixed(2)}` : '$0.00',
       );
 
@@ -465,7 +469,7 @@ describe('useAssetBalances', () => {
         spendableBalance: '100.5',
       };
 
-      mockFormatWithThreshold.mockReturnValue('$100.50');
+      mockFormatCurrency.mockReturnValue('$100.50');
 
       const { result } = renderHook(() => useAssetBalances([enabledToken]));
 
@@ -650,7 +654,7 @@ describe('useAssetBalances', () => {
         spendableBalance: '50.25',
       };
 
-      mockFormatWithThreshold.mockReturnValue('$50.25');
+      mockFormatCurrency.mockReturnValue('$50.25');
 
       const { result } = renderHook(() => useAssetBalances([limitedToken]));
 
@@ -748,7 +752,7 @@ describe('useAssetBalances', () => {
         },
       } as any);
 
-      mockFormatWithThreshold.mockReturnValue('$1,001.00');
+      mockFormatCurrency.mockReturnValue('$1,001.00');
 
       const { result } = renderHook(() => useAssetBalances([mockEvmToken]));
 
@@ -782,7 +786,7 @@ describe('useAssetBalances', () => {
         balanceFiatCalculation: 500.5,
       });
 
-      mockFormatWithThreshold.mockReturnValue('$500.50');
+      mockFormatCurrency.mockReturnValue('$500.50');
 
       const { result } = renderHook(() => useAssetBalances([mockEvmToken]));
 
@@ -930,7 +934,7 @@ describe('useAssetBalances', () => {
         balanceFiat: 'tokenRateUndefined',
         balanceValueFormatted: '500 USDC',
       });
-      mockFormatWithThreshold.mockReturnValue('$500.00');
+      mockFormatCurrency.mockReturnValue('$500.00');
 
       const tokenWithHalfBalance = {
         ...mockEvmToken,
@@ -973,7 +977,7 @@ describe('useAssetBalances', () => {
         balanceFiat: 'tokenRateUndefined',
         balanceValueFormatted: '1000 USDC',
       });
-      mockFormatWithThreshold.mockReturnValue('$1000.00');
+      mockFormatCurrency.mockReturnValue('$1000.00');
 
       const tokenWithFullBalance = {
         ...mockEvmToken,
@@ -1016,7 +1020,7 @@ describe('useAssetBalances', () => {
         balanceFiat: 'tokenRateUndefined',
         balanceValueFormatted: '250 USDC',
       });
-      mockFormatWithThreshold.mockReturnValue('$250.00');
+      mockFormatCurrency.mockReturnValue('$250.00');
 
       const tokenWithCommaBalance = {
         ...mockEvmToken,
@@ -1059,7 +1063,7 @@ describe('useAssetBalances', () => {
         balanceFiat: 'tokenRateUndefined',
         balanceValueFormatted: '0.1 USDC',
       });
-      mockFormatWithThreshold.mockReturnValue('$0.10');
+      mockFormatCurrency.mockReturnValue('$0.10');
 
       const tokenWithSmallBalance = {
         ...mockEvmToken,
@@ -1161,7 +1165,7 @@ describe('useAssetBalances', () => {
         balanceFiat: 'tokenRateUndefined',
         balanceValueFormatted: '500.25 USDC',
       });
-      mockFormatWithThreshold.mockReturnValue('$500.25');
+      mockFormatCurrency.mockReturnValue('$500.25');
 
       const tokenWithBalance = {
         ...mockEvmToken,
@@ -1303,7 +1307,7 @@ describe('useAssetBalances', () => {
           } as any,
         ]);
 
-        mockFormatWithThreshold.mockReturnValue('$0.00');
+        mockFormatCurrency.mockReturnValue('$0.00');
 
         const { result } = renderHook(() =>
           useAssetBalances([notEnabledToken]),
@@ -1365,7 +1369,7 @@ describe('useAssetBalances', () => {
           } as any,
         ]);
 
-        mockFormatWithThreshold.mockReturnValue('$0.00');
+        mockFormatCurrency.mockReturnValue('$0.00');
 
         const { result } = renderHook(() =>
           useAssetBalances([notEnabledToken]),
@@ -1427,7 +1431,7 @@ describe('useAssetBalances', () => {
           } as any,
         ]);
 
-        mockFormatWithThreshold.mockReturnValue('$55.62');
+        mockFormatCurrency.mockReturnValue('$55.62');
 
         const { result } = renderHook(() =>
           useAssetBalances([notEnabledToken]),
@@ -1438,15 +1442,10 @@ describe('useAssetBalances', () => {
 
         expect(balanceInfo?.balanceFiat).toBe('$55.62');
         expect(balanceInfo?.rawFiatNumber).toBe(55.61632);
-        expect(mockFormatWithThreshold).toHaveBeenCalledWith(
-          55.61632,
-          0.01,
-          'en-US',
-          expect.objectContaining({
-            style: 'currency',
-            currency: 'USD',
-          }),
-        );
+        expect(mockFormatCurrency).toHaveBeenCalledWith(55.61632, 'USD', {
+          currencyDisplay: 'narrowSymbol',
+          minThreshold: 0.01,
+        });
       });
 
       it('reformats fiat with commas in numbers', () => {
@@ -1467,7 +1466,7 @@ describe('useAssetBalances', () => {
           } as any,
         ]);
 
-        mockFormatWithThreshold.mockReturnValue('$1,234.56');
+        mockFormatCurrency.mockReturnValue('$1,234.56');
 
         const { result } = renderHook(() =>
           useAssetBalances([notEnabledToken]),
@@ -1498,7 +1497,7 @@ describe('useAssetBalances', () => {
           } as any,
         ]);
 
-        mockFormatWithThreshold.mockReturnValue('R$ 55,62');
+        mockFormatCurrency.mockReturnValue('R$ 55,62');
 
         const { result } = renderHook(() =>
           useAssetBalances([notEnabledToken]),
@@ -1509,15 +1508,10 @@ describe('useAssetBalances', () => {
 
         expect(balanceInfo?.balanceFiat).toBe('R$ 55,62');
         expect(balanceInfo?.rawFiatNumber).toBe(55.61632);
-        expect(mockFormatWithThreshold).toHaveBeenCalledWith(
-          55.61632,
-          0.01,
-          'en-US',
-          expect.objectContaining({
-            style: 'currency',
-            currency: 'BRL',
-          }),
-        );
+        expect(mockFormatCurrency).toHaveBeenCalledWith(55.61632, 'BRL', {
+          currencyDisplay: 'narrowSymbol',
+          minThreshold: 0.01,
+        });
       });
     });
 
@@ -1546,7 +1540,7 @@ describe('useAssetBalances', () => {
         } as any);
 
         mockUseTokensWithBalance.mockReturnValue([]);
-        mockFormatWithThreshold.mockReturnValue('$0.00');
+        mockFormatCurrency.mockReturnValue('$0.00');
 
         const { result } = renderHook(() =>
           useAssetBalances([notEnabledToken]),
@@ -1621,7 +1615,7 @@ describe('useAssetBalances', () => {
         } as any);
 
         mockUseTokensWithBalance.mockReturnValue([]);
-        mockFormatWithThreshold.mockReturnValue('$15.62');
+        mockFormatCurrency.mockReturnValue('$15.62');
 
         const { result } = renderHook(() =>
           useAssetBalances([notEnabledToken]),
@@ -1658,7 +1652,7 @@ describe('useAssetBalances', () => {
         } as any);
 
         mockUseTokensWithBalance.mockReturnValue([]);
-        mockFormatWithThreshold.mockReturnValue('R$ 15,62');
+        mockFormatCurrency.mockReturnValue('R$ 15,62');
 
         const { result } = renderHook(() =>
           useAssetBalances([notEnabledToken]),
@@ -1669,15 +1663,10 @@ describe('useAssetBalances', () => {
 
         expect(balanceInfo?.balanceFiat).toBe('R$ 15,62');
         expect(balanceInfo?.rawFiatNumber).toBe(15.62376);
-        expect(mockFormatWithThreshold).toHaveBeenCalledWith(
-          15.62376,
-          0.01,
-          'en-US',
-          expect.objectContaining({
-            style: 'currency',
-            currency: 'BRL',
-          }),
-        );
+        expect(mockFormatCurrency).toHaveBeenCalledWith(15.62376, 'BRL', {
+          currencyDisplay: 'narrowSymbol',
+          minThreshold: 0.01,
+        });
       });
     });
   });
@@ -1733,7 +1722,7 @@ describe('useAssetBalances', () => {
           [MUSD_TOKEN_ADDRESS.toLowerCase()]: { price: 0.00046 },
         },
       });
-      mockFormatWithThreshold.mockImplementation((value: number | null) =>
+      mockFormatCurrency.mockImplementation((value: number | null) =>
         value !== null && value !== undefined
           ? `$${value.toFixed(2)}`
           : '$0.00',
@@ -1755,7 +1744,7 @@ describe('useAssetBalances', () => {
       // today, and correct once the rate loads).
       setExchangeRate(undefined);
       setupSelectorMock({});
-      mockFormatWithThreshold.mockImplementation((value: number | null) =>
+      mockFormatCurrency.mockImplementation((value: number | null) =>
         value !== null && value !== undefined
           ? `$${value.toFixed(2)}`
           : '$0.00',
@@ -1777,7 +1766,7 @@ describe('useAssetBalances', () => {
       // treated as unavailable, so shares are shown 1:1 as USD.
       setExchangeRate('0');
       setupSelectorMock({});
-      mockFormatWithThreshold.mockImplementation((value: number | null) =>
+      mockFormatCurrency.mockImplementation((value: number | null) =>
         value !== null && value !== undefined
           ? `$${value.toFixed(2)}`
           : '$0.00',
@@ -1799,7 +1788,7 @@ describe('useAssetBalances', () => {
       // is applied — mUSD is valued at its USD peg.
       setExchangeRate('1050000');
       setupSelectorMock({});
-      mockFormatWithThreshold.mockImplementation((value: number | null) =>
+      mockFormatCurrency.mockImplementation((value: number | null) =>
         value !== null && value !== undefined
           ? `$${value.toFixed(2)}`
           : '$0.00',
@@ -1867,7 +1856,7 @@ describe('useAssetBalances', () => {
     it('treats a share price of exactly 1.0 as unchanged mUSD value', () => {
       setExchangeRate('1000000');
       setupSelectorMock({});
-      mockFormatWithThreshold.mockImplementation((value: number | null) =>
+      mockFormatCurrency.mockImplementation((value: number | null) =>
         value !== null && value !== undefined
           ? `$${value.toFixed(2)}`
           : '$0.00',
