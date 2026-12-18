@@ -423,6 +423,14 @@ describe('resolvePredictIntent', () => {
         { type: 'feed', category: 'crypto', entryPoint: 'explore' },
         { entryPoint: 'explore', attributionSource: 'organic' },
       ],
+      [
+        {
+          type: 'sport',
+          sport: { id: 'tennis' },
+          entryPoint: 'explore',
+        },
+        { entryPoint: 'explore', attributionSource: 'organic' },
+      ],
     ])(
       'opens %o with today legacy navigation and its visit entry, for the root router to resolve',
       (intent, predictEntry) => {
