@@ -7,7 +7,7 @@ import type {
 } from './CollectiblesApi.types';
 import fixture from './fixtures/devnet.json';
 import walletCards from './fixtures/walletCards.json';
-import { mockRevealedCard } from '../../mocks/revealedCard';
+import { mockRevealedCard } from '#app/features/Collectibles/services/clients/fixtures/revealedCard';
 
 const packStats = new Map(Object.entries(fixture.packStats.byType));
 

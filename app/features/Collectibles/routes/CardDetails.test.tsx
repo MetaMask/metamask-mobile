@@ -10,7 +10,7 @@ import ClipboardManager from '../../../core/ClipboardManager';
 import { getFormatters } from '#app/components/hooks/useFormatters';
 import { renderShortAddress } from '#app/util/address';
 import { hourMs, minuteMs } from '../Collectibles.constants';
-import { mockRevealedCard } from '../mocks/revealedCard';
+import { mockRevealedCard } from '#app/features/Collectibles/services/clients/fixtures/revealedCard';
 import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
 import { COLLECTIBLES_API_SCOPE as collectiblesApiScope } from '../services/clients/collectiblesApiScope';
 import { CardDetailsScreen } from './CardDetails';

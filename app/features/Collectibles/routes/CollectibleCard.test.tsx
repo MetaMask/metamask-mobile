@@ -14,7 +14,7 @@ import { strings } from '../../../../locales/i18n';
 import { getFormatters } from '#app/components/hooks/useFormatters';
 import { usdcSolana } from '#app/components/UI/PayWith/constants';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import { mockRevealedCard } from '../mocks/revealedCard';
+import { mockRevealedCard } from '#app/features/Collectibles/services/clients/fixtures/revealedCard';
 import { collectiblesRoutes, type CardParams } from '../routeNames';
 import { COLLECTIBLES_API_SCOPE as collectiblesApiScope } from '../services/clients/collectiblesApiScope';
 import { CollectibleCard } from './CollectibleCard';
