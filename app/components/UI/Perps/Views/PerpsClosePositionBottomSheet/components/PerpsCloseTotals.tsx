@@ -35,8 +35,12 @@ export interface PerpsCloseTotalsProps {
   margin?: number;
   /** Margin mode of the close; selects the P&L label and the margin row's tag. */
   marginMode?: MarginMode;
-  /** Show the margin row when the margin mode is known (Close all only). */
+  /** Show the margin row (Close all only). */
   showMargin?: boolean;
+  /** Close fee; undefined while unavailable. */
+  fees?: number;
+  /** Show the fees row (Close all only). */
+  showFees?: boolean;
   /**
    * Optional test IDs. A caller with its own selector namespace (the Close
    * all sheet) passes its own IDs; defaults to the close position sheet's.
@@ -46,12 +50,13 @@ export interface PerpsCloseTotalsProps {
     receiveValue?: string;
     pnlValue?: string;
     pnlRow?: string;
+    feesValue?: string;
   };
 }
 
 /**
- * Receive and P&L rows for the close sheet. Shows margin only when
- * `showMargin` is set.
+ * Margin, P&L, fees and receive rows shared by the close sheets. Shows margin
+ * and fees only when `showMargin` / `showFees` is set.
  */
 const PerpsCloseTotals: React.FC<PerpsCloseTotalsProps> = ({
   pnl,
@@ -60,6 +65,8 @@ const PerpsCloseTotals: React.FC<PerpsCloseTotalsProps> = ({
   margin,
   marginMode,
   showMargin = false,
+  fees,
+  showFees = false,
   testIDs,
 }) => {
   const marginValueTestID =
@@ -75,16 +82,20 @@ const PerpsCloseTotals: React.FC<PerpsCloseTotalsProps> = ({
 
   return (
     <>
-      {showMargin && marginMode ? (
+      {showMargin ? (
         <KeyValueRow
           variant={KeyValueRowVariant.Summary}
           className="h-8"
           keyLabel={strings('perps.close_position.margin')}
           keyEndAccessory={
-            <PerpsMarginModeTag
-              marginMode={marginMode}
-              testID={PerpsClosePositionBottomSheetSelectorsIDs.MARGIN_MODE_TAG}
-            />
+            marginMode ? (
+              <PerpsMarginModeTag
+                marginMode={marginMode}
+                testID={
+                  PerpsClosePositionBottomSheetSelectorsIDs.MARGIN_MODE_TAG
+                }
+              />
+            ) : undefined
           }
           value={formatCloseSummaryFiat(margin)}
           valueTextProps={{
@@ -92,16 +103,6 @@ const PerpsCloseTotals: React.FC<PerpsCloseTotalsProps> = ({
           }}
         />
       ) : null}
-
-      <KeyValueRow
-        variant={KeyValueRowVariant.Summary}
-        className="h-8"
-        keyLabel={strings('perps.close_position.total_receive')}
-        value={formatCloseSummaryFiat(receiveAmount)}
-        valueTextProps={{
-          testID: receiveValueTestID,
-        }}
-      />
 
       <KeyValueRow
         variant={KeyValueRowVariant.Summary}
@@ -127,6 +128,28 @@ const PerpsCloseTotals: React.FC<PerpsCloseTotalsProps> = ({
         valueTextProps={{
           color: getCloseSummaryPnlColor(pnl),
           testID: pnlValueTestID,
+        }}
+      />
+
+      {showFees ? (
+        <KeyValueRow
+          variant={KeyValueRowVariant.Summary}
+          className="h-8"
+          keyLabel={strings('perps.close_position.fees')}
+          value={formatCloseSummaryFiat(fees)}
+          valueTextProps={{
+            testID: testIDs?.feesValue,
+          }}
+        />
+      ) : null}
+
+      <KeyValueRow
+        variant={KeyValueRowVariant.Summary}
+        className="h-8"
+        keyLabel={strings('perps.close_position.total_receive')}
+        value={formatCloseSummaryFiat(receiveAmount)}
+        valueTextProps={{
+          testID: receiveValueTestID,
         }}
       />
     </>

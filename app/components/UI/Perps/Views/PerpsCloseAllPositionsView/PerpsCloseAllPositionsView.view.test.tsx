@@ -92,10 +92,10 @@ describe('PerpsCloseAllPositionsView', () => {
       ),
     ).toBeOnTheScreen();
     expect(
-      screen.getByText(strings('perps.close_all_modal.you_will_receive')),
+      screen.getByText(strings('perps.close_position.total_receive')),
     ).toBeOnTheScreen();
     expect(
-      screen.getByText(strings('perps.close_all_modal.includes_pnl_label')),
+      screen.getByText(strings('perps.close_position.included_pnl')),
     ).toBeOnTheScreen();
 
     fireEvent.press(
@@ -204,13 +204,13 @@ describe('PerpsCloseAllPositionsView', () => {
     expect(
       screen.getByTestId(PerpsCloseAllPositionsViewSelectorsIDs.MARGIN_VALUE),
     ).toHaveTextContent('$1,633.33');
-    expect(screen.getByText('+$250.00')).toBeOnTheScreen();
+    expect(screen.getByText('+$250')).toBeOnTheScreen();
     // Cross margin never holds P&L, so the row is labelled P&L, not "includes P&L".
     expect(
       screen.getByText(strings('perps.close_position.pnl')),
     ).toBeOnTheScreen();
     expect(
-      screen.queryByText(strings('perps.close_all_modal.includes_pnl_label')),
+      screen.queryByText(strings('perps.close_position.included_pnl')),
     ).not.toBeOnTheScreen();
   });
 
@@ -385,6 +385,33 @@ describe('PerpsCloseAllPositionsView', () => {
     announce.mockRestore();
   });
 
+  it('re-quotes from the error state when retry is pressed', async () => {
+    calculateFees.mockRejectedValueOnce(new Error('fee quote failed'));
+    const { stream } = renderPerpsCloseAllPositionsView({
+      streamOverrides: { positions, prices: livePrices },
+    });
+    act(() => {
+      stream.emitPrices(livePrices);
+    });
+    const retry = await screen.findByTestId(
+      PerpsCloseAllPositionsViewSelectorsIDs.QUOTE_RETRY_BUTTON,
+    );
+    calculateFees.mockReset().mockResolvedValue({ feeRate: 0.001 });
+    fireEvent.press(retry);
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(
+          PerpsCloseAllPositionsViewSelectorsIDs.CLOSE_ALL_BUTTON,
+        ),
+      ).toBeEnabled(),
+    );
+    expect(
+      screen.queryByTestId(
+        PerpsCloseAllPositionsViewSelectorsIDs.QUOTE_RETRY_BUTTON,
+      ),
+    ).not.toBeOnTheScreen();
+  });
+
   it('settles the first quote while the Pro position list is revalued on every mark', async () => {
     const pending = createDeferredPromise<{ feeRate: number }>();
     calculateFees.mockReturnValue(pending.promise);
@@ -435,7 +462,7 @@ describe('PerpsCloseAllPositionsView', () => {
     ).toHaveTextContent('$2,476.44');
     expect(
       screen.getByTestId(PerpsCloseAllPositionsViewSelectorsIDs.PNL_VALUE),
-    ).toHaveTextContent('+$1,250.00');
+    ).toHaveTextContent('+$1,250');
 
     // A live WebSocket tick can carry only the symbol whose price changed.
     // The other position's price must survive so the summary does not collapse
@@ -449,7 +476,7 @@ describe('PerpsCloseAllPositionsView', () => {
     ).toHaveTextContent('$2,726.07');
     expect(
       screen.getByTestId(PerpsCloseAllPositionsViewSelectorsIDs.PNL_VALUE),
-    ).toHaveTextContent('+$1,500.00');
+    ).toHaveTextContent('+$1,500');
   });
 
   it('drops the count and singularises the copy for a lone position', async () => {
@@ -674,7 +701,7 @@ describe('PerpsCloseAllPositionsView with two exchanges', () => {
       expect(screen.getByTestId(ids.RECEIVE_VALUE)).toHaveTextContent('$49'),
     );
     expect(screen.getByTestId(ids.FEES_VALUE)).toHaveTextContent('$1');
-    expect(screen.getByTestId(ids.PNL_VALUE)).toHaveTextContent('+$0.00');
+    expect(screen.getByTestId(ids.PNL_VALUE)).toHaveTextContent('+$0');
     fireEvent.press(screen.getByText('Lighter (1)'));
     expect(screen.getByTestId(ids.CLOSE_ALL_BUTTON)).toBeDisabled();
     expect(screen.queryByTestId(ids.RECEIVE_VALUE)).not.toBeOnTheScreen();

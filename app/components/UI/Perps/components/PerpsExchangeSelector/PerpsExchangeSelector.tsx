@@ -12,7 +12,7 @@ import {
 } from '@metamask/design-system-react-native';
 import type { PerpsProviderType } from '@metamask/perps-controller';
 import PerpsProviderLogos from '../PerpsProviderLogos';
-import { PERPS_EXCHANGE_LABELS } from '../../utils/perpsExchangeGroups';
+import { PROVIDER_DISPLAY_INFO } from '../PerpsProviderSelector/PerpsProviderSelector.constants';
 import type { PerpsExchangeSelectorProps } from './PerpsExchangeSelector.types';
 
 /** Venue-mark size inside a segment (design: 12px mark next to the label). */
@@ -32,7 +32,10 @@ const PerpsExchangeSelector: React.FC<PerpsExchangeSelectorProps> = ({
 }) => (
   <SegmentedControl
     value={value}
-    onChange={(next) => onChange(next as PerpsProviderType)}
+    onChange={(next) => {
+      const option = options.find(({ providerId }) => providerId === next);
+      if (option) onChange(option.providerId);
+    }}
     isFullWidth
     size={ButtonBaseSize.Sm}
     testID={testID}
@@ -43,7 +46,6 @@ const PerpsExchangeSelector: React.FC<PerpsExchangeSelectorProps> = ({
         <FilterButton
           key={providerId}
           value={providerId}
-          onPress={() => onChange(providerId)}
           testID={`${testID}-option-${providerId}`}
           accessibilityRole="tab"
           accessibilityState={{ selected: isSelected }}
@@ -65,7 +67,7 @@ const PerpsExchangeSelector: React.FC<PerpsExchangeSelectorProps> = ({
               }
               numberOfLines={1}
             >
-              {`${PERPS_EXCHANGE_LABELS[providerId]} (${count})`}
+              {`${PROVIDER_DISPLAY_INFO[providerId].name} (${count})`}
             </Text>
           </Box>
         </FilterButton>

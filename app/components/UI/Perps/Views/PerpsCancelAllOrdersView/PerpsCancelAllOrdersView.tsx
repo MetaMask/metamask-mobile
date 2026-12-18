@@ -1,4 +1,3 @@
-import { getHardwareTier } from '../../../../../util/deviceCapability';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
@@ -35,8 +34,8 @@ import BottomSheetHeaderGlass from '../../../../../component-library/components-
 import { useSelector } from 'react-redux';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 import PerpsExchangeSelector from '../../components/PerpsExchangeSelector';
-import { PERPS_EXCHANGE_LABELS } from '../../utils/perpsExchangeGroups';
 import { usePerpsBatchExchange } from '../../hooks/usePerpsBatchExchange';
+import { usePerpsLowHardwareTier } from '../../hooks/usePerpsLowHardwareTier';
 
 interface PerpsCancelAllOrdersViewProps {
   sheetRef?: React.RefObject<BottomSheetRef | null>;
@@ -54,7 +53,7 @@ const PerpsCancelAllOrdersView: React.FC<PerpsCancelAllOrdersViewProps> = ({
   isFiltered = false,
 }) => {
   const isOffline = useNetworkTier() === 'NONE';
-  const lightLoading = useMemo(() => getHardwareTier() === 'LOW', []);
+  const lightLoading = usePerpsLowHardwareTier();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const internalSheetRef = useRef<BottomSheetRef>(null);
@@ -71,22 +70,16 @@ const PerpsCancelAllOrdersView: React.FC<PerpsCancelAllOrdersViewProps> = ({
   const orders = propOrders ?? liveOrders;
 
   const {
-    exchangeGroups,
     selectedProviderId,
-    setSelectedExchange,
+    setSelectedProviderId,
     scopedRows: scopedOrders,
+    hasSeveralExchanges,
+    selectedExchangeLabel,
+    exchangeOptions,
   } = usePerpsBatchExchange(orders);
-  const hasSeveralExchanges = exchangeGroups.length > 1;
-  const selectedExchangeLabel = selectedProviderId
-    ? PERPS_EXCHANGE_LABELS[selectedProviderId]
-    : undefined;
 
   const orderCount = scopedOrders.length;
   const hasOrders = orderCount > 0;
-  const exchangeOptions = exchangeGroups.map((group) => ({
-    providerId: group.providerId,
-    count: group.items.length,
-  }));
 
   usePerpsEventTracking({
     eventName: MetaMetricsEvents.PERPS_SCREEN_VIEWED,
@@ -257,7 +250,7 @@ const PerpsCancelAllOrdersView: React.FC<PerpsCancelAllOrdersViewProps> = ({
           <PerpsExchangeSelector
             options={exchangeOptions}
             value={selectedProviderId}
-            onChange={setSelectedExchange}
+            onChange={setSelectedProviderId}
             testID={PerpsCancelAllOrdersViewSelectorsIDs.EXCHANGE_SELECTOR}
           />
         </Box>

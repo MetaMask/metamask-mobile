@@ -9,6 +9,7 @@ import { selectPerpsSelectedAccountAddress } from '../../selectors/selectedAccou
 const EMPTY_ORDERS: Order[] = [];
 
 export interface UsePerpsLiveOrdersOptions {
+  /** Whether to subscribe to the orders stream (default: true) */
   enabled?: boolean;
   /** Throttle delay in milliseconds (default: 0 - no throttling for instant updates) */
   throttleMs?: number;

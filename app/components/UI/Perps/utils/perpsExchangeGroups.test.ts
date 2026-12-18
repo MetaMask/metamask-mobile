@@ -1,17 +1,7 @@
-import {
-  groupRowsByExchange,
-  PERPS_EXCHANGE_LABELS,
-} from './perpsExchangeGroups';
+import { groupRowsByExchange } from './perpsExchangeGroups';
 
 describe('perpsExchangeGroups', () => {
-  it('labels the exchanges as the design does', () => {
-    expect(PERPS_EXCHANGE_LABELS).toEqual({
-      hyperliquid: 'Hyperliquid',
-      lighter: 'Lighter',
-    });
-  });
-
-  it('groups rows by their providerId in display order', () => {
+  it('groups rows by their providerId in the order the rows arrive', () => {
     const rows = [
       { id: 'a', providerId: 'lighter' as const },
       { id: 'b', providerId: 'hyperliquid' as const },
@@ -19,8 +9,8 @@ describe('perpsExchangeGroups', () => {
     ];
 
     expect(groupRowsByExchange(rows)).toEqual([
-      { providerId: 'hyperliquid', items: [rows[1]] },
       { providerId: 'lighter', items: [rows[0], rows[2]] },
+      { providerId: 'hyperliquid', items: [rows[1]] },
     ]);
   });
 

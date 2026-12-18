@@ -373,13 +373,13 @@ describe('Active Trader Flow', () => {
       screen.getByText(strings('perps.close_all_modal.margin')),
     ).toBeOnTheScreen();
     expect(
-      screen.getByText(strings('perps.close_all_modal.you_will_receive')),
+      screen.getByText(strings('perps.close_position.total_receive')),
     ).toBeOnTheScreen();
     expect(
       screen.getByText(strings('perps.close_all_modal.fees')),
     ).toBeOnTheScreen();
     expect(
-      screen.getByText(strings('perps.close_all_modal.includes_pnl_label')),
+      screen.getByText(strings('perps.close_position.included_pnl')),
     ).toBeOnTheScreen();
     expect(
       screen.getByText(strings('perps.close_all_modal.keep_positions')),

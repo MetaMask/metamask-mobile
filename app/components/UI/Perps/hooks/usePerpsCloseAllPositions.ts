@@ -22,6 +22,7 @@ export interface UsePerpsCloseAllPositionsOptions {
   onSuccess?: (result: ClosePositionsResult) => void;
   /** Callback invoked when closing fails */
   onError?: (error: Error) => void;
+  /** Callback invoked when the batch was sent but not confirmed by the venue */
   onUnconfirmed?: () => void;
   /** Whether to navigate back on success (default: true) */
   navigateBackOnSuccess?: boolean;

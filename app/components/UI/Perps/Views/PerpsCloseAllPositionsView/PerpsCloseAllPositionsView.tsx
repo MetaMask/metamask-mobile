@@ -1,6 +1,4 @@
-import { getHardwareTier } from '../../../../../util/deviceCapability';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
-import { formatPnl } from '../../utils/formatUtils';
 import { buildVenueSymbolKey } from '../../providers/venueKeys';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
@@ -12,15 +10,10 @@ import {
   BottomSheetFooter,
   BottomSheetRef,
   Box,
-  BoxAlignItems,
-  BoxFlexDirection,
-  BoxJustifyContent,
+  Button,
   ButtonSize,
+  ButtonVariant,
   ButtonsAlignment,
-  KeyValueRow,
-  KeyValueRowVariant,
-  SectionDivider,
-  Skeleton,
   Text,
   TextColor,
   TextVariant,
@@ -43,18 +36,15 @@ import usePerpsToasts, {
 } from '../../hooks/usePerpsToasts';
 import PerpsRebateBanner from '../../components/PerpsRebateBanner';
 import PerpsExchangeSelector from '../../components/PerpsExchangeSelector';
-import { PERPS_EXCHANGE_LABELS } from '../../utils/perpsExchangeGroups';
-import {
-  formatCloseSummaryFiat,
-  getCloseSummaryPnlColor,
-} from '../../components/PerpsCloseSummary/closeSummaryFormat';
 import { usePerpsBatchExchange } from '../../hooks/usePerpsBatchExchange';
+import { usePerpsLowHardwareTier } from '../../hooks/usePerpsLowHardwareTier';
+import PerpsCloseTotals from '../PerpsClosePositionBottomSheet/components/PerpsCloseTotals';
+import PerpsCloseAllTotalsSkeleton from './PerpsCloseAllTotalsSkeleton';
 import { createStyles } from './PerpsCloseAllPositionsView.styles';
 import { useTheme } from '../../../../../util/theme';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
 import {
-  PERPS_CONSTANTS,
   PERPS_EVENT_PROPERTY,
   PERPS_EVENT_VALUE,
   getBatchOperationStatus,
@@ -85,7 +75,7 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
   enableHaptics = false,
 }) => {
   const isOffline = useNetworkTier() === 'NONE';
-  const lightLoading = useMemo(() => getHardwareTier() === 'LOW', []);
+  const lightLoading = usePerpsLowHardwareTier();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const theme = useTheme();
   const styles = createStyles(theme);
@@ -103,10 +93,12 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
   const isInitialLoading = propPositions ? false : liveResult.isInitialLoading;
 
   const {
-    exchangeGroups,
     selectedProviderId,
-    setSelectedExchange,
+    setSelectedProviderId,
     scopedRows: scopedPositions,
+    hasSeveralExchanges,
+    selectedExchangeLabel,
+    exchangeOptions,
   } = usePerpsBatchExchange(positions);
 
   // Fetch current prices for fee calculations (throttled to avoid excessive updates)
@@ -325,10 +317,6 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
   const title = isFiltered
     ? strings('perps.close_all_modal.title_filtered')
     : strings('perps.close_all_modal.title');
-  const hasSeveralExchanges = exchangeGroups.length > 1;
-  const selectedExchangeLabel = selectedProviderId
-    ? PERPS_EXCHANGE_LABELS[selectedProviderId]
-    : undefined;
   const description = hasSeveralExchanges
     ? strings('perps.close_all_modal.description_all_exchanges')
     : selectedExchangeLabel
@@ -337,11 +325,6 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
           exchange: selectedExchangeLabel,
         })
       : strings('perps.close_all_modal.description', { count: closeCount });
-
-  const exchangeOptions = exchangeGroups.map((group) => ({
-    providerId: group.providerId,
-    count: group.items.length,
-  }));
 
   const goBack = externalSheetRef ? undefined : navigation.goBack;
   const onClose = externalSheetRef ? onExternalClose : undefined;
@@ -443,7 +426,7 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
             <PerpsExchangeSelector
               options={exchangeOptions}
               value={selectedProviderId}
-              onChange={setSelectedExchange}
+              onChange={setSelectedProviderId}
               testID={PerpsCloseAllPositionsViewSelectorsIDs.EXCHANGE_SELECTOR}
             />
           </Box>
@@ -473,118 +456,41 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
             {strings('perps.close_all_modal.loading_quote')}
           </Text>
         ) : isCalculating ? (
-          <Box
-            paddingHorizontal={4}
-            className="mt-4 gap-2"
-            testID={PerpsCloseAllPositionsViewSelectorsIDs.LOADING_SKELETON}
-          >
-            <Box
-              flexDirection={BoxFlexDirection.Row}
-              alignItems={BoxAlignItems.Center}
-              justifyContent={BoxJustifyContent.Between}
-            >
-              <Text
-                variant={TextVariant.BodyMd}
-                color={TextColor.TextAlternative}
-              >
-                {strings('perps.close_all_modal.margin')}
-              </Text>
-              <Skeleton height={16} width={72} />
-            </Box>
-            <Box
-              flexDirection={BoxFlexDirection.Row}
-              alignItems={BoxAlignItems.Center}
-              justifyContent={BoxJustifyContent.End}
-            >
-              <Skeleton height={14} width={132} />
-            </Box>
-            <Box
-              flexDirection={BoxFlexDirection.Row}
-              alignItems={BoxAlignItems.Center}
-              justifyContent={BoxJustifyContent.Between}
-            >
-              <Text
-                variant={TextVariant.BodyMd}
-                color={TextColor.TextAlternative}
-              >
-                {strings('perps.close_all_modal.fees')}
-              </Text>
-              <Skeleton height={16} width={56} />
-            </Box>
-            <SectionDivider />
-            <Box
-              flexDirection={BoxFlexDirection.Row}
-              alignItems={BoxAlignItems.Center}
-              justifyContent={BoxJustifyContent.Between}
-            >
-              <Text
-                variant={TextVariant.BodyMd}
-                color={TextColor.TextAlternative}
-              >
-                {strings('perps.close_all_modal.you_will_receive')}
-              </Text>
-              <Skeleton height={16} width={88} />
-            </Box>
-          </Box>
+          <PerpsCloseAllTotalsSkeleton />
         ) : (
           <>
             {calculations.hasError && (
-              <Text className="px-4" accessibilityRole="alert">
-                {quoteFailedMessage}
-              </Text>
-            )}
-            <Box paddingHorizontal={4} className="mt-4 gap-2">
-              <KeyValueRow
-                variant={KeyValueRowVariant.Summary}
-                keyLabel={strings('perps.close_all_modal.margin')}
-                value={formatCloseSummaryFiat(calculations.totalMargin)}
-                valueTextProps={{
-                  testID: PerpsCloseAllPositionsViewSelectorsIDs.MARGIN_VALUE,
-                }}
-              />
-              <Box
-                flexDirection={BoxFlexDirection.Row}
-                alignItems={BoxAlignItems.Center}
-                justifyContent={BoxJustifyContent.End}
-                gap={1}
-                testID={PerpsCloseAllPositionsViewSelectorsIDs.PNL_ROW}
-              >
-                <Text
-                  variant={TextVariant.BodySm}
-                  color={TextColor.TextAlternative}
+              <Box className="gap-2 px-4">
+                <Text accessibilityRole="alert">{quoteFailedMessage}</Text>
+                <Button
+                  variant={ButtonVariant.Secondary}
+                  size={ButtonSize.Sm}
+                  onPress={calculations.retry}
+                  testID={
+                    PerpsCloseAllPositionsViewSelectorsIDs.QUOTE_RETRY_BUTTON
+                  }
                 >
-                  {strings(
-                    // Cross margin never holds the P&L, so it is not "included".
-                    calculations.summaryMarginMode === 'cross'
-                      ? 'perps.close_position.pnl'
-                      : 'perps.close_all_modal.includes_pnl_label',
-                  )}
-                </Text>
-                <Text
-                  variant={TextVariant.BodySm}
-                  color={getCloseSummaryPnlColor(calculations.totalPnl)}
-                  testID={PerpsCloseAllPositionsViewSelectorsIDs.PNL_VALUE}
-                >
-                  {calculations.totalPnl === undefined
-                    ? PERPS_CONSTANTS.FallbackDataDisplay
-                    : formatPnl(calculations.totalPnl)}
-                </Text>
+                  {strings('perps.close_all_modal.retry')}
+                </Button>
               </Box>
-              <KeyValueRow
-                variant={KeyValueRowVariant.Summary}
-                keyLabel={strings('perps.close_all_modal.fees')}
-                value={formatCloseSummaryFiat(calculations.totalFees)}
-                valueTextProps={{
-                  testID: PerpsCloseAllPositionsViewSelectorsIDs.FEES_VALUE,
-                }}
-              />
-              <SectionDivider />
-              <KeyValueRow
-                variant={KeyValueRowVariant.Summary}
-                keyLabel={strings('perps.close_all_modal.you_will_receive')}
-                value={formatCloseSummaryFiat(calculations.receiveAmount)}
-                valueTextProps={{
-                  testID: PerpsCloseAllPositionsViewSelectorsIDs.RECEIVE_VALUE,
+            )}
+            <Box paddingHorizontal={4} className="mt-4">
+              <PerpsCloseTotals
+                pnl={calculations.totalPnl}
+                receiveAmount={calculations.receiveAmount}
+                margin={calculations.totalMargin}
+                marginMode={calculations.summaryMarginMode}
+                showMargin
+                fees={calculations.totalFees}
+                showFees
+                testIDs={{
+                  marginValue:
+                    PerpsCloseAllPositionsViewSelectorsIDs.MARGIN_VALUE,
+                  receiveValue:
+                    PerpsCloseAllPositionsViewSelectorsIDs.RECEIVE_VALUE,
+                  pnlValue: PerpsCloseAllPositionsViewSelectorsIDs.PNL_VALUE,
+                  pnlRow: PerpsCloseAllPositionsViewSelectorsIDs.PNL_ROW,
+                  feesValue: PerpsCloseAllPositionsViewSelectorsIDs.FEES_VALUE,
                 }}
               />
             </Box>

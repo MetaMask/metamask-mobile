@@ -3,7 +3,6 @@ import { buildVenueSymbolKey } from '../providers/venueKeys';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import { usePerpsCloseAllCalculations } from './usePerpsCloseAllCalculations';
-import { CLOSE_ALL_FEE_QUOTE_REFRESH_MS } from '../constants/perpsConfig';
 import Engine from '../../../../core/Engine';
 import {
   BASIS_POINTS_DIVISOR,
@@ -42,6 +41,7 @@ jest.mock('../../../../core/Engine', () => ({
   context: {
     PerpsController: {
       calculateFees: jest.fn(),
+      subscribeToFeeRates: jest.fn(() => () => undefined),
     },
     RewardsController: {
       estimatePoints: jest.fn(),
@@ -133,6 +133,8 @@ const createMockPointsResult = (
 describe('usePerpsCloseAllCalculations', () => {
   const mockCalculateFees = Engine.context.PerpsController
     .calculateFees as jest.Mock;
+  const mockSubscribeToFeeRates = Engine.context.PerpsController
+    .subscribeToFeeRates as jest.Mock;
   const mockEstimatePoints = Engine.context.RewardsController
     .estimatePoints as jest.Mock;
   const mockGetPerpsDiscount = Engine.context.RewardsController
@@ -140,6 +142,8 @@ describe('usePerpsCloseAllCalculations', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSubscribeToFeeRates.mockReset();
+    mockSubscribeToFeeRates.mockReturnValue(() => undefined);
 
     mockSelectors();
 
@@ -695,104 +699,54 @@ describe('usePerpsCloseAllCalculations', () => {
       expect(Number(eth.usdFeeValue)).toBeCloseTo(0.616, 8);
     });
 
-    it('refreshes a settled waiver rate when marks cross the allowance without changing targets', async () => {
-      jest.useFakeTimers();
-      try {
-        const subscription = {
-          eligible: true,
-          reason: 'eligible' as const,
-          remainingNotionalUsd: 1000,
-        };
-        mockCalculateFees.mockImplementation(async ({ amount }) => {
-          const { feeBips } = resolveSubscriptionWaiverRate({
-            status: subscription,
-            maxFeeBips: 10,
-            orderNotionalUsd: Number(amount),
-          });
-          return applyFeeResolution({
-            fees: {
-              protocolFeeRate: 0.00045,
-              protocolFeeAmount: 0.00045 * Number(amount),
-              metamaskFeeRate: 0.001,
-            },
-            resolution: {
-              source: 'subscription',
-              feeBips,
-              discountBips: (1 - feeBips / 10) * 10000,
-              subscription,
-            },
-            amount,
-            chargesBuilderFee: true,
-          });
-        });
-        const leg = (value: string) =>
-          createMockPosition({
-            symbol: 'BTC',
-            size: '1',
-            entryPrice: value,
-            positionValue: value,
-          });
-        const prices = (value: string) => ({ BTC: { price: value } });
-        mockEstimatePoints
-          .mockResolvedValueOnce(createMockPointsResult({ pointsEstimate: 50 }))
-          .mockResolvedValueOnce(
-            createMockPointsResult({ pointsEstimate: 120 }),
-          );
-        const flush = async () => {
-          await act(async () => {
-            for (let i = 0; i < 12; i += 1) {
-              await Promise.resolve();
-            }
-          });
-        };
-        const { result, rerender, unmount } = renderHook(
-          ({ positions, priceData }) =>
-            usePerpsCloseAllCalculations({ positions, priceData }),
-          {
-            initialProps: {
-              positions: [leg('950')],
-              priceData: prices('950'),
-            },
-          },
-        );
-        await flush();
-        expect(result.current.isLoading).toBe(false);
-        expect(result.current.avgMetamaskFeeRate).toBe(0);
-        expect(result.current.totalEstimatedPoints).toBe(50);
-        expect(mockCalculateFees).toHaveBeenCalledWith(
-          expect.objectContaining({ amount: '950' }),
-        );
+    it('refreshes a settled rate when the fee-rate stream reports a change', async () => {
+      const leg = createMockPosition({ symbol: 'BTC' });
+      const prices = { BTC: { price: '50000' } };
+      const unsubscribe = jest.fn();
+      mockSubscribeToFeeRates.mockReturnValue(unsubscribe);
+      mockEstimatePoints
+        .mockResolvedValueOnce(createMockPointsResult({ pointsEstimate: 50 }))
+        .mockResolvedValueOnce(createMockPointsResult({ pointsEstimate: 120 }));
+      const { result, unmount } = renderHook(() =>
+        usePerpsCloseAllCalculations({
+          positions: [leg],
+          priceData: prices,
+        }),
+      );
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      expect(mockSubscribeToFeeRates).toHaveBeenCalledWith(
+        expect.objectContaining({
+          symbol: 'BTC',
+          orderType: 'market',
+          amount: '25000',
+        }),
+      );
+      expect(result.current.avgMetamaskFeeRate).toBeCloseTo(0.01, 8);
+      expect(result.current.totalEstimatedPoints).toBe(50);
 
-        // The same position marks up to $1,100, above the $1,000 allowance.
-        rerender({ positions: [leg('1100')], priceData: prices('1100') });
-        await flush();
-        // A tick does not restart the settled quote or skip the allowance check.
-        expect(result.current.isLoading).toBe(false);
-        expect(result.current.avgMetamaskFeeRate).toBe(0);
-
-        await act(async () => {
-          jest.advanceTimersByTime(CLOSE_ALL_FEE_QUOTE_REFRESH_MS);
+      const [{ callback }] = mockSubscribeToFeeRates.mock.calls[0];
+      await act(async () => {
+        callback({
+          symbol: 'BTC',
+          taker: createMockFeeResult({
+            feeRate: 0.002,
+            protocolFeeRate: 0.001,
+            metamaskFeeRate: 0.001,
+          }),
+          maker: createMockFeeResult(),
         });
-        await flush();
-        expect(mockCalculateFees).toHaveBeenCalledWith(
-          expect.objectContaining({ amount: '1100' }),
-        );
-        expect(result.current.avgMetamaskFeeRate).toBeGreaterThan(0);
-        expect(result.current.isLoading).toBe(false);
-        // Points were priced from the waived fee, so the refresh re-estimates
-        // them against the charged fee instead of reusing stale points.
-        expect(mockEstimatePoints).toHaveBeenCalledTimes(2);
-        expect(
-          Number(
-            mockEstimatePoints.mock.calls[1][0].activityContext.perpsContext[0]
-              .usdFeeValue,
-          ),
-        ).toBeGreaterThan(0);
-        expect(result.current.totalEstimatedPoints).toBe(120);
-        unmount();
-      } finally {
-        jest.useRealTimers();
-      }
+      });
+
+      await waitFor(() =>
+        expect(result.current.avgMetamaskFeeRate).toBeCloseTo(0.001, 8),
+      );
+      // Points were priced from the settled fee, so a rate change re-estimates
+      // them instead of reusing stale points.
+      expect(mockEstimatePoints).toHaveBeenCalledTimes(2);
+      expect(result.current.totalEstimatedPoints).toBe(120);
+      expect(result.current.isLoading).toBe(false);
+      unmount();
+      expect(unsubscribe).toHaveBeenCalledTimes(1);
     });
 
     it('handles fee calculation errors gracefully', async () => {
@@ -816,38 +770,17 @@ describe('usePerpsCloseAllCalculations', () => {
       expect(result.current.receiveAmount).toBeUndefined();
     });
 
-    it('does not poll for fee refreshes after the initial quote failed', async () => {
-      jest.useFakeTimers();
-      try {
-        const positions = [createMockPosition()];
-        const priceData = { BTC: { price: '51000' } };
-        mockCalculateFees.mockRejectedValue(
-          new Error('Fee calculation failed'),
-        );
-        const { result, unmount } = renderHook(() =>
-          usePerpsCloseAllCalculations({ positions, priceData }),
-        );
-        await act(async () => {
-          for (let i = 0; i < 12; i += 1) {
-            await Promise.resolve();
-          }
-        });
-        expect(result.current.hasError).toBe(true);
-        expect(mockCalculateFees).toHaveBeenCalledTimes(1);
+    it('does not subscribe to fee rates when the initial quote failed', async () => {
+      const positions = [createMockPosition()];
+      const priceData = { BTC: { price: '51000' } };
+      mockCalculateFees.mockRejectedValue(new Error('Fee calculation failed'));
+      const { result } = renderHook(() =>
+        usePerpsCloseAllCalculations({ positions, priceData }),
+      );
+      await waitFor(() => expect(result.current.hasError).toBe(true));
 
-        await act(async () => {
-          jest.advanceTimersByTime(CLOSE_ALL_FEE_QUOTE_REFRESH_MS * 3);
-          for (let i = 0; i < 12; i += 1) {
-            await Promise.resolve();
-          }
-        });
-        // A failed quote keeps its error instead of polling against the venue.
-        expect(mockCalculateFees).toHaveBeenCalledTimes(1);
-        expect(result.current.hasError).toBe(true);
-        unmount();
-      } finally {
-        jest.useRealTimers();
-      }
+      expect(mockSubscribeToFeeRates).not.toHaveBeenCalled();
+      expect(result.current.hasError).toBe(true);
     });
 
     it('omits aggregate discount attribution when one fee calculation fails', async () => {

@@ -1,27 +1,9 @@
 import type { PerpsProviderType } from '@metamask/perps-controller';
 
-/**
- * Exchange names shown on the per-exchange summary sheets. The design copy
- * capitalises the brand as "Hyperliquid", unlike `PROVIDER_DISPLAY_INFO`'s
- * "HyperLiquid" used on the venue picker, so the sheets keep their own map.
- */
-export const PERPS_EXCHANGE_LABELS: Record<PerpsProviderType, string> = {
-  hyperliquid: 'Hyperliquid',
-  lighter: 'Lighter',
-};
-
-/** Exchanges in the order the sheet lists them. */
-const EXCHANGE_ORDER: PerpsProviderType[] = ['hyperliquid', 'lighter'];
-
 export interface PerpsExchangeGroup<TItem> {
   providerId: PerpsProviderType;
   items: TItem[];
 }
-
-const orderOf = (providerId: PerpsProviderType): number => {
-  const index = EXCHANGE_ORDER.indexOf(providerId);
-  return index === -1 ? EXCHANGE_ORDER.length : index;
-};
 
 /**
  * Splits a sheet's positions or orders by exchange, preserving row order.
@@ -30,7 +12,7 @@ const orderOf = (providerId: PerpsProviderType): number => {
  *
  * @param rows - Positions or orders the sheet lists.
  * @param fallbackProviderId - Exchange for untagged rows.
- * @returns One group per exchange that has rows, in display order.
+ * @returns One group per exchange that has rows, in the order the rows arrive.
  */
 export const groupRowsByExchange = <
   TItem extends { providerId?: PerpsProviderType },
@@ -53,5 +35,5 @@ export const groupRowsByExchange = <
   return Array.from(groups, ([providerId, items]) => ({
     providerId,
     items,
-  })).sort((a, b) => orderOf(a.providerId) - orderOf(b.providerId));
+  }));
 };
