@@ -121,11 +121,15 @@ export default class DurationWeightedSequencer extends TestSequencer {
     }
     const ranked = tests.map((test) => {
       const key = getTestKey(test);
+      const weight =
+        typeof test.duration === 'number' && Number.isFinite(test.duration)
+          ? test.duration
+          : getTestWeight(test, key, snapshot);
       return {
         test,
         key,
         failed: this.hasFailed(test),
-        weight: getTestWeight(test, key, snapshot),
+        weight,
       };
     });
 

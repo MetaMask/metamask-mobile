@@ -1,4 +1,7 @@
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import TestSequencer from '@jest/test-sequencer';
 
 import suiteDurations from './suite-durations.json';
 import DurationWeightedSequencer from './duration-sequencer.mjs';
@@ -128,5 +131,105 @@ describe('DurationWeightedSequencer', () => {
       lighter,
       'scripts/jest/brand-new-suite.test.ts',
     ]);
+  });
+
+  it('sorts previously failed suites ahead of heavier passing suites', () => {
+    const sequencer = new DurationWeightedSequencer();
+    const [heaviest, lighter] = [
+      recordedEntries[0][0],
+      recordedEntries[recordedEntries.length - 1][0],
+    ];
+    const failedSuite = 'scripts/jest/brand-new-suite.test.ts';
+    const unordered = makeTests([heaviest, lighter, failedSuite]);
+    const failedPath = path.join(REPO_ROOT, failedSuite);
+    jest
+      .spyOn(sequencer, 'hasFailed')
+      .mockImplementation((test: TestLike) => test.path === failedPath);
+
+    const sorted = sequencer
+      .sort(unordered)
+      .map((suite: TestLike) => path.relative(REPO_ROOT, suite.path));
+
+    expect(sorted).toEqual([failedSuite, heaviest, lighter]);
+  });
+
+  it('prefers cached Jest test.duration over snapshot estimates in sort()', () => {
+    const sequencer = new DurationWeightedSequencer();
+    const heaviest = recordedEntries[0][0];
+    const cachedSuite = 'scripts/jest/brand-new-suite.test.ts';
+    const unordered = makeTests([heaviest, cachedSuite]);
+    const cachedPath = path.join(REPO_ROOT, cachedSuite);
+    jest
+      .spyOn(sequencer, 'time')
+      .mockImplementation((test: TestLike) =>
+        test.path === cachedPath ? 999_999 : undefined,
+      );
+
+    const sorted = sequencer
+      .sort(unordered)
+      .map((suite: TestLike) => path.relative(REPO_ROOT, suite.path));
+
+    expect(sorted).toEqual([cachedSuite, heaviest]);
+  });
+
+  describe('when the snapshot is missing or invalid', () => {
+    let tempDir: string;
+
+    beforeEach(() => {
+      tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'jest-seq-fallback-'));
+    });
+
+    afterEach(() => {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    });
+
+    const makeTempTests = (rootDir: string): TestLike[] =>
+      ['a.test.ts', 'b.test.ts', 'c.test.ts', 'd.test.ts'].map((name) => ({
+        path: path.join(rootDir, name),
+        context: {
+          config: { rootDir },
+          hasteFS: { getSize: () => 100 },
+        },
+      }));
+
+    it('falls back to TestSequencer when the snapshot file is missing', () => {
+      const sequencer = new DurationWeightedSequencer();
+      const baseSequencer = new TestSequencer();
+      const tempTests = makeTempTests(tempDir);
+
+      expect(
+        sequencer
+          .shard(tempTests, { shardIndex: 1, shardCount: 2 })
+          .map((suite: TestLike) => suite.path),
+      ).toEqual(
+        baseSequencer
+          .shard(tempTests as never, { shardIndex: 1, shardCount: 2 })
+          .map((suite: { path: string }) => suite.path),
+      );
+      expect(sequencer.sort([...tempTests])).toHaveLength(tempTests.length);
+    });
+
+    it('falls back to TestSequencer when the snapshot file contains invalid JSON', () => {
+      const snapshotDir = path.join(tempDir, 'scripts', 'jest');
+      fs.mkdirSync(snapshotDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(snapshotDir, 'suite-durations.json'),
+        '{not valid json',
+      );
+      const sequencer = new DurationWeightedSequencer();
+      const baseSequencer = new TestSequencer();
+      const tempTests = makeTempTests(tempDir);
+
+      expect(
+        sequencer
+          .shard(tempTests, { shardIndex: 2, shardCount: 2 })
+          .map((suite: TestLike) => suite.path),
+      ).toEqual(
+        baseSequencer
+          .shard(tempTests as never, { shardIndex: 2, shardCount: 2 })
+          .map((suite: { path: string }) => suite.path),
+      );
+      expect(sequencer.sort([...tempTests])).toHaveLength(tempTests.length);
+    });
   });
 });
