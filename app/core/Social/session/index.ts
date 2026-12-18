@@ -1,0 +1,236 @@
+import { useSyncExternalStore } from 'react';
+import { useIsFetching, type QueryClient } from '@tanstack/react-query';
+import { selectPrimaryHdKeyringEntropySourceId } from '@metamask/keyring-controller';
+import { createDeferredPromise } from '@metamask/utils';
+import type { EngineContext } from '#app/core/Engine';
+import { resolveSocialProfileId } from './resolveSocialProfileId';
+import { SOCIAL_REQUEST_TIMEOUT_MS } from '../client/SocialApiClient';
+import { cachePolicy } from '../queries/cachePolicy';
+import { observeSocialQueries } from '../telemetry/queries';
+
+export type SocialScope = readonly ['social', number, string | null];
+
+const socialQueries = { queryKey: ['social'] as const };
+const listeners = new Set<() => void>();
+const resetHandlers = new Set<() => void>();
+let scope: SocialScope = ['social', 0, null];
+let ready = false;
+let signedIn = false;
+let queryClient: QueryClient | undefined;
+let controllers:
+  | Pick<EngineContext, 'KeyringController' | 'AuthenticationController'>
+  | undefined;
+let unsubscribe: (() => void) | undefined;
+
+export const getSocialScope = (): SocialScope => scope;
+export const isSocialReady = (): boolean => ready;
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function useSocialScope(): SocialScope {
+  return useSyncExternalStore(subscribe, getSocialScope);
+}
+
+export function useSocialReady(): boolean {
+  return useSyncExternalStore(subscribe, isSocialReady);
+}
+
+export function useSocialSessionPending(): boolean {
+  return useIsFetching({ queryKey: [...useSocialScope(), 'identity'] }) > 0;
+}
+
+export function onSocialSessionReset(handler: () => void): () => void {
+  resetHandlers.add(handler);
+  return () => resetHandlers.delete(handler);
+}
+
+function notify(): void {
+  listeners.forEach((listener) => listener());
+}
+
+function cancelReads(): void {
+  // TanStack aborts synchronously. Never defer removal across a new sign-in.
+  queryClient?.cancelQueries(socialQueries).catch(() => undefined);
+}
+
+/** Retire first: cancellation, lease disposal and removal can all run callbacks. */
+export function resetSocialSession(): void {
+  scope = ['social', scope[1] + 1, null];
+  signedIn = false;
+  ready = false;
+  cancelReads();
+  resetHandlers.forEach((release) => {
+    try {
+      release();
+    } catch {
+      // A broken transport must not prevent other leases or data being cleared.
+    }
+  });
+  queryClient?.removeQueries(socialQueries);
+  notify();
+}
+
+function synchronize(): void {
+  if (!controllers) {
+    return;
+  }
+  const { KeyringController, AuthenticationController } = controllers;
+  const auth = AuthenticationController.state;
+  const keyring = KeyringController.state;
+  if (!auth.isSignedIn) {
+    if (signedIn) {
+      resetSocialSession();
+    } else if (!keyring.isUnlocked) {
+      cancelReads();
+    }
+    return;
+  }
+
+  // Match getSessionProfile(): first HD keyring, never the selected account
+  // or the first (possibly orphaned) entry in the persisted session map.
+  const primary = keyring.isUnlocked
+    ? selectPrimaryHdKeyringEntropySourceId(keyring)
+    : undefined;
+  const id = primary
+    ? resolveSocialProfileId(auth.srpSessionData?.[primary]?.profile)
+    : undefined;
+  if (id && scope[2] && id !== scope[2]) {
+    resetSocialSession();
+  }
+  signedIn = true;
+  if (!id) {
+    // Lock clears keyrings, and recreating the same vault changes their IDs.
+    // Pause until the primary identity is known, preserving same-viewer data.
+    if (ready || !keyring.isUnlocked) {
+      ready = false;
+      cancelReads();
+      notify();
+    }
+    return;
+  }
+  if (id !== scope[2] || !ready) {
+    if (id !== scope[2]) {
+      scope = ['social', scope[1], id];
+    }
+    ready = true;
+    notify();
+  }
+}
+
+/**
+ * Called after Engine startup, before deeplink processing. Observe the two
+ * controllers directly: batched Redux updates can hide a rapid sign-out/in.
+ * Reading state here never initiates authentication.
+ */
+export async function startSocialSession(): Promise<void> {
+  const [{ default: Engine }, { default: service }] = await Promise.all([
+    import('#app/core/Engine'),
+    import('#app/core/ReactQueryService'),
+  ]);
+  const { context, controllerMessenger } = Engine;
+  if (
+    controllers?.AuthenticationController === context.AuthenticationController
+  ) {
+    return;
+  }
+  if (unsubscribe) {
+    unsubscribe();
+    resetSocialSession();
+  }
+  queryClient = service.queryClient;
+  const cache = queryClient?.getQueryCache?.();
+  const stopTelemetry = cache && observeSocialQueries(cache);
+  controllers = context;
+  controllerMessenger.subscribe(
+    'AuthenticationController:stateChange',
+    synchronize,
+  );
+  controllerMessenger.subscribe('KeyringController:stateChange', synchronize);
+  unsubscribe = (): void => {
+    stopTelemetry?.();
+    controllerMessenger.unsubscribe(
+      'AuthenticationController:stateChange',
+      synchronize,
+    );
+    controllerMessenger.unsubscribe(
+      'KeyringController:stateChange',
+      synchronize,
+    );
+  };
+  synchronize();
+}
+
+/** Shared auth has no AbortSignal. Limit our wait and never cache its raw errors. */
+async function resolveIdentity({
+  signal,
+}: {
+  signal: AbortSignal;
+}): Promise<string> {
+  const interrupted = createDeferredPromise<never>();
+  const cancel = (): void =>
+    interrupted.reject(new Error('Social sign-in cancelled'));
+  const timer = setTimeout(
+    () => interrupted.reject(new Error('Social sign-in timed out')),
+    SOCIAL_REQUEST_TIMEOUT_MS,
+  );
+  signal.addEventListener('abort', cancel);
+  try {
+    const profile = await Promise.race([
+      controllers?.AuthenticationController.getSessionProfile().catch(
+        () => undefined,
+      ),
+      interrupted.promise,
+    ]);
+    const id = resolveSocialProfileId(profile);
+    if (!id || signal.aborted || !ready || scope[2] !== id) {
+      throw new Error('Social identity unavailable');
+    }
+    return id;
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', cancel);
+  }
+}
+
+/** Only explicit Social entry may initiate a shared auth session. */
+export async function ensureSocialSession(): Promise<SocialScope> {
+  const startingScope = scope;
+  if (!controllers) {
+    await startSocialSession();
+  }
+  if (!controllers?.KeyringController.state.isUnlocked || !queryClient) {
+    throw new Error('Social requires an unlocked wallet');
+  }
+  if (ready && startingScope[1] === scope[1]) {
+    return scope;
+  }
+
+  const [{ default: redux }, { selectBasicFunctionalityEnabled }] =
+    await Promise.all([
+      import('#app/core/redux'),
+      import('#app/selectors/settings'),
+    ]);
+  if (
+    !selectBasicFunctionalityEnabled(redux.store.getState()) ||
+    !controllers.KeyringController.state.isUnlocked ||
+    startingScope[1] !== scope[1]
+  ) {
+    throw new Error('Social sign-in unavailable');
+  }
+  if (!ready) {
+    await queryClient.query({
+      ...cachePolicy.identity,
+      queryKey: [...startingScope, 'identity'],
+      retry: false,
+      networkMode: 'always',
+      queryFn: resolveIdentity,
+    });
+  }
+  if (!ready || startingScope[1] !== scope[1]) {
+    throw new Error('Social session unavailable');
+  }
+  return scope;
+}

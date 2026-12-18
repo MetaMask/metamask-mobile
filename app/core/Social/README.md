@@ -1,0 +1,111 @@
+# Social data in Mobile
+
+`@MetaMask/social-ai` owns this module and its tests. New endpoints need no
+Engine registration, messenger action, shared platform client or package
+release.
+
+## Import boundary
+
+Consumers import from `#app/core/Social`. That entry point keeps query options,
+domain helpers and public types stable while their implementation can move
+within Social. For example, a feature hook imports `positionByIdOptions` from
+`#app/core/Social`, not `#app/core/Social/queries/positions`.
+
+Inside Social, use direct relative imports to avoid cycles through the public
+entry point. Tests and test infrastructure can use `#app/core/Social/testUtils`;
+production code cannot. Dependencies point from features into Social, so
+navigation, analytics, UI models and screen hooks stay with the feature.
+See [AGENTS.md](AGENTS.md) for the coding checklist.
+
+## Where code belongs
+
+- `client/` owns HTTP contracts and the stateless client. `client/instance.ts`
+  wires Mobile fetch, authentication and request telemetry. No response cache,
+  in-flight map or automatic retry lives in the client.
+- `domain/` holds pure decisions: position attribution, address verification
+  and copy-trade payloads. No Engine, Redux, React or React Native. Export a
+  new helper through `index.ts` only if a caller outside Social needs it.
+- `queries/` owns reads, pagination, writes and reconciliation. React Query
+  is the only Social API response cache. All TTLs and page limits live in
+  [cachePolicy.ts](queries/cachePolicy.ts). `realtime/` manages subscriptions
+  on the shared socket and reconciles events with that same cache.
+- `session/` owns viewer identity, readiness, cancellation and legacy cache
+  deletion. `resolveSocialProfileId` is pure. Passive readers use the shared
+  `useSocialProfileId` hook; only explicit onboarding or X actions may call
+  `getSocialProfileId`, which can sign in and returns `undefined` on failure.
+- `telemetry/` records bounded request and query metadata. Do not pass raw
+  errors, payloads, addresses or query keys to reporting sinks.
+- `testUtils/` exposes synthetic fixtures and test-only helpers. Keep
+  behavioral tests next to their implementation.
+
+Shared presentation, profile copy, performance traces, analytics and activity
+storage live in
+`app/components/UI/SocialLeaderboard/`. The Social route owns account-list
+presentation, React error reporting and post-trade prompt policy and storage.
+These product preferences are not API responses. Wallet reset coordinates
+profile, consent and activity cleanup in `app/core/Authentication/`; neither
+presentation nor wallet reset is a dependency of this module.
+
+## Example: position by ID
+
+1. Check the backend controller, guard, DTO **and serialized response**. Keep
+   the wire contract in `client/types/`. `client/endpoints/positions.ts` encodes
+   the ID and maps this endpoint's 404 to `null`; shared posts do not treat
+   a 404 as a successful empty response. Register new groups in `client/endpoints/index.ts`.
+2. The internal `socialApiClient` injects Mobile fetch, the build URL and a
+   request-time token lookup. Required authentication fails before dispatch.
+   Only opt into optional auth when the route and UI both allow anonymous use.
+   Never log request data, identifiers or raw errors. Check `httpStatus` and
+   `SocialApiError.kind` instead of parsing messages.
+3. Define options in `queries/`, using a named [cache policy](queries/cachePolicy.ts)
+   and `socialRead` for the cancellation signal and shared retry deadline. Keep
+   single and infinite keys distinct. Include every input affecting the response.
+   Expose options through `index.ts`, never the client. Examples:
+
+   ```ts
+   const scope = useSocialScope();
+   const ready = useSocialReady();
+   const result = useQuery({
+     ...positionByIdOptions(positionId, scope),
+     enabled: ready && focused,
+   });
+   ```
+
+   On explicit, unlocked deeplink entry:
+
+   ```ts
+   const scope = await ensureSocialSession();
+   const position = await queryClient.fetchQuery(
+     positionByIdOptions(positionId, scope),
+   );
+   if (scope !== getSocialScope() || !position) return;
+   ```
+
+   Token Details projects the enriched result without replacing it. Use
+   `prefetchQuery` only to warm data. React Query owns deduplication, retention
+   and the one transient retry within 15 seconds. Passive prefetch requires
+   `isSocialReady()`; never initiate login from background work.
+
+## Writes and live data
+
+Use `socialWritePolicy` for mutations. Guard duplicate user intents, cancel
+conflicting reads and roll back only the affected target in the original
+session. Reconcile dependent keys on success even when fresh: e.g. following
+changes affect profile counts, connections, Following feeds and chart markers.
+Never replay a dispatched comment automatically; an unconfirmed submission
+keeps its draft. A conflict is not confirmation.
+
+Acquire realtime scopes only for active readers. Release on blur, background
+and teardown; never close the shared socket. Check the viewer, filters and
+revision before patching query data. Preserve HTTP freshness, cursors and
+fields absent from partial events. Reconcile the newest window on return;
+do not treat absence from page one alone as a deletion.
+
+## Test layer placement
+
+Use synthetic factories in `testUtils` and mocked I/O. No local credentials,
+real account data or backend checkout is required. Test encoding and pure
+merges next to the implementation, exercise client/query behavior with the
+Social integration harness, and test screen interactions in component views.
+Run `yarn jest app/core/Social --runInBand --coverage=false` and the affected
+feature suites. Run integration tests separately with `-c jest.config.integration.js`.
