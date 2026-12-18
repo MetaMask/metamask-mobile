@@ -223,17 +223,17 @@ jest.mock('../../UI/Predict/selectors/featureFlags', () => ({
   selectPredictEnabledFlag: jest.fn(() => true),
 }));
 
-jest.mock('../../UI/Collectibles/hooks/useHomePacks', () => ({
+jest.mock('#app/features/Collectibles/hooks/useHomePacks', () => ({
   useHomePacks: () => ({ isLoading: true, refetch: jest.fn() }),
 }));
 
-jest.mock('../../UI/Collectibles/selectors/featureFlags', () => ({
+jest.mock('#app/features/Collectibles/selectors/featureFlags', () => ({
   selectCollectiblesEnabled: jest.fn(() => false),
 }));
 
 const mockCollectiblesSection = (enabled: boolean) => {
   jest
-    .requireMock('../../UI/Collectibles/selectors/featureFlags')
+    .requireMock('#app/features/Collectibles/selectors/featureFlags')
     .selectCollectiblesEnabled.mockReturnValue(enabled);
 };
 

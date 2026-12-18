@@ -21,7 +21,7 @@ let mockQuery: {
   refetch: jest.Mock;
 };
 
-jest.mock('../../../../UI/Collectibles/hooks/useHomePacks', () => ({
+jest.mock('#app/features/Collectibles/hooks/useHomePacks', () => ({
   useHomePacks: () => mockQuery,
 }));
 jest.mock('../../hooks/useHomeViewedEvent', () => ({
