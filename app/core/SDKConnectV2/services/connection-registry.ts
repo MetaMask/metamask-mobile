@@ -28,7 +28,7 @@ import Engine from '../../Engine';
 import { rpcErrors } from '@metamask/rpc-errors';
 import { INTERNAL_ORIGINS } from '../../../constants/transaction';
 import { MetaMetricsEvents } from '../../Analytics/MetaMetrics.events';
-import { trackMwpEvent } from '../utils/trackMwpEvent';
+import { trackRemoteConnectionEvent } from '../../../util/analytics/remoteConnectionTracking';
 import { TransportType } from '../../../components/hooks/useAnalytics/useAnalytics.types';
 import Logger from '../../../util/Logger';
 
@@ -195,21 +195,27 @@ export class ConnectionRegistry {
     const conn = await this.store.get(id);
 
     if (conn) {
-      trackMwpEvent(MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_RECEIVED, {
-        remote_session_id: conn.metadata?.analytics?.remote_session_id ?? id,
-        transport_type: TransportType.MWP,
-        sdk_version: conn.metadata?.sdk?.version,
-        sdk_platform: conn.metadata?.sdk?.platform,
-        found_in_store: true,
-      });
+      trackRemoteConnectionEvent(
+        MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_RECEIVED,
+        {
+          remote_session_id: conn.metadata?.analytics?.remote_session_id ?? id,
+          transport_type: TransportType.MWP,
+          sdk_version: conn.metadata?.sdk?.version,
+          sdk_platform: conn.metadata?.sdk?.platform,
+          found_in_store: true,
+        },
+      );
       return;
     }
 
-    trackMwpEvent(MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_RECEIVED, {
-      remote_session_id: id,
-      transport_type: TransportType.MWP,
-      found_in_store: false,
-    });
+    trackRemoteConnectionEvent(
+      MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_RECEIVED,
+      {
+        remote_session_id: id,
+        transport_type: TransportType.MWP,
+        found_in_store: false,
+      },
+    );
 
     logger.error(
       'Failed to find connection in store for simple deeplink with id:',
@@ -269,16 +275,19 @@ export class ConnectionRegistry {
     try {
       connReq = this.parseConnectionRequest(url);
 
-      trackMwpEvent(MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_RECEIVED, {
-        remote_session_id:
-          connReq.metadata.analytics?.remote_session_id ??
-          connReq.sessionRequest.id,
-        transport_type: TransportType.MWP,
-        sdk_version: connReq.metadata.sdk.version,
-        sdk_platform: connReq.metadata.sdk.platform,
-        dapp_name: connReq.metadata.dapp.name,
-        dapp_url: connReq.metadata.dapp.url,
-      });
+      trackRemoteConnectionEvent(
+        MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_RECEIVED,
+        {
+          remote_session_id:
+            connReq.metadata.analytics?.remote_session_id ??
+            connReq.sessionRequest.id,
+          transport_type: TransportType.MWP,
+          sdk_version: connReq.metadata.sdk.version,
+          sdk_platform: connReq.metadata.sdk.platform,
+          dapp_name: connReq.metadata.dapp.name,
+          dapp_url: connReq.metadata.dapp.url,
+        },
+      );
 
       // Defense-in-depth: block connections whose self-reported dapp metadata
       // matches a known internal origin. This check is currently redundant
@@ -351,18 +360,22 @@ export class ConnectionRegistry {
 
       // Track the failure before cleanup so the event fires even if
       // disconnect() throws.
-      trackMwpEvent(MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_FAILED, {
-        remote_session_id:
-          connReq?.metadata?.analytics?.remote_session_id ??
-          connReq?.sessionRequest?.id ??
-          'unknown',
-        transport_type: TransportType.MWP,
-        sdk_version: connReq?.metadata?.sdk?.version,
-        sdk_platform: connReq?.metadata?.sdk?.platform,
-        dapp_name: connReq?.metadata?.dapp?.name,
-        dapp_url: connReq?.metadata?.dapp?.url,
-        failure_reason: error instanceof Error ? error.message : String(error),
-      });
+      trackRemoteConnectionEvent(
+        MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_FAILED,
+        {
+          remote_session_id:
+            connReq?.metadata?.analytics?.remote_session_id ??
+            connReq?.sessionRequest?.id ??
+            'unknown',
+          transport_type: TransportType.MWP,
+          sdk_version: connReq?.metadata?.sdk?.version,
+          sdk_platform: connReq?.metadata?.sdk?.platform,
+          dapp_name: connReq?.metadata?.dapp?.name,
+          dapp_url: connReq?.metadata?.dapp?.url,
+          failure_reason:
+            error instanceof Error ? error.message : String(error),
+        },
+      );
 
       if (conn) await this.cleanupConnection(conn);
     } finally {
