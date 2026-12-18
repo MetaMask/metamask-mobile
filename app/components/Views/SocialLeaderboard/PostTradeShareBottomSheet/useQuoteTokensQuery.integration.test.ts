@@ -43,7 +43,7 @@ describe('post-trade quote tokens through Mobile React Query', () => {
     renderHook(() => usePrefetchQuoteTokens(true), { wrapper });
     const { result } = renderHook(() => useQuoteTokensQuery(true), { wrapper });
 
-    await queryClient.fetchQuery(quoteTokensOptions());
+    await queryClient.query(quoteTokensOptions());
 
     await waitFor(() => expect(result.current.data).toEqual(empty));
     expect(getCachedQuoteTokens()).toEqual(empty);
@@ -90,19 +90,23 @@ describe('post-trade quote tokens through Mobile React Query', () => {
     'keeps submission and screen eligibility consistent after a %i refresh failure',
     async (status) => {
       const { wrapper, fetchMock, queryClient } = harness;
-      const { queryKey } = quoteTokensOptions();
-      queryClient.setQueryData(queryKey, empty);
-      fetchMock.mockResolvedValueOnce(jsonResponse({}, status));
+      const options = quoteTokensOptions();
+      fetchMock
+        .mockResolvedValueOnce(jsonResponse(empty))
+        .mockResolvedValueOnce(jsonResponse({}, status));
+      await queryClient.query(options);
       const { result } = renderHook(() => useQuoteTokensQuery(true), {
         wrapper,
       });
 
-      await act(async () => queryClient.refetchQueries({ queryKey }));
+      await act(async () =>
+        queryClient.invalidateQueries({ queryKey: options.queryKey }),
+      );
 
       const expected = status === 401 ? undefined : empty;
       await waitFor(() => expect(result.current.data).toEqual(expected));
       expect(getCachedQuoteTokens()).toEqual(expected);
-      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
     },
   );
 

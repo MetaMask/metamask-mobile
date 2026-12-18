@@ -65,9 +65,12 @@ const renderWithProvider = (component: React.ReactElement) =>
   );
 
 const mockChangeBlock = jest.fn();
+const mockScope = { generation: 1, profileId: 'viewer-1', ready: true };
 jest.mock('#app/core/Social', () => ({
   ...jest.requireActual('#app/core/Social'),
-  useSocialReady: () => true,
+  getSocialScope: () => mockScope,
+  useSocialScope: () => mockScope,
+  useSocialReady: () => mockScope.ready,
   changeSocialBlock: (...args: unknown[]) => mockChangeBlock(...args),
 }));
 
@@ -705,7 +708,7 @@ describe('SocialEntryOptionsBottomSheet', () => {
               reason: 'harassment_hate_and_threats',
             },
           },
-          expect.any(Array),
+          mockScope,
         ),
       );
     });
@@ -805,7 +808,7 @@ describe('SocialEntryOptionsBottomSheet', () => {
       expect(mockChangeBlock).toHaveBeenCalledWith(
         expect.any(QueryClient),
         { block: { commentId: 'comment-1' } },
-        expect.any(Array),
+        mockScope,
       );
     });
 
@@ -836,7 +839,7 @@ describe('SocialEntryOptionsBottomSheet', () => {
         expect(mockChangeBlock).toHaveBeenCalledWith(
           expect.any(QueryClient),
           { block: { profileId: 'author-1' } },
-          expect.any(Array),
+          mockScope,
         ),
       );
     });
@@ -896,7 +899,7 @@ describe('SocialEntryOptionsBottomSheet', () => {
         expect(mockChangeBlock).toHaveBeenCalledWith(
           expect.any(QueryClient),
           { block: { commentId: 'comment-1' } },
-          expect.any(Array),
+          mockScope,
         ),
       );
     });

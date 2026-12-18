@@ -1,58 +1,50 @@
-import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import type {
-  SocialAppealRequest,
-  SocialAppealResponse,
-} from '../client/endpoints';
-import { SocialHttpError } from '../client/SocialApiError';
+import {
+  CancelledError,
+  queryOptions,
+  type QueryClient,
+} from '@tanstack/react-query';
+import { SocialHttpError } from '../errors';
 import type {
   BlockOptions,
   FetchBlockedListOptions,
+  SocialAppealRequest,
+  SocialAppealResponse,
   UnblockProfileOptions,
-} from '../client/types';
+} from '../types';
 import {
   socialScopeKey,
   getSocialScope,
   isSocialReady,
-  onSocialSessionReset,
   type SocialScope,
 } from '../session';
-import { socialApiClient } from '../client/instance';
 import { assertCurrent } from './assertCurrent';
 import { cachePolicy } from './cachePolicy';
 import { feedPrefix, sharedPostOptions } from './feed';
-import {
-  requestOptions,
-  socialRead,
-  socialRequestPolicy,
-  socialWritePolicy,
-} from './requestPolicy';
+import { socialQuery, socialWritePolicy } from './socialQuery';
 
 export const moderationPrefix = (scope = getSocialScope()) =>
   [...socialScopeKey(scope), 'moderation'] as const;
 
 export const moderationStatusOptions = (scope = getSocialScope()) =>
-  queryOptions({
-    queryKey: [...moderationPrefix(scope), 'status'] as const,
-    ...cachePolicy.moderation,
-    ...socialRead(async (options) => {
-      assertCurrent(scope);
-      return socialApiClient.fetchModerationStatus(options);
-    }),
-  });
+  socialQuery('fetchModerationStatus', scope);
 
 export async function invalidateModerationStatus(
   client: QueryClient,
   scope = getSocialScope(),
 ): Promise<void> {
-  if (scope === getSocialScope()) {
-    const { queryKey } = moderationStatusOptions(scope);
-    // Invalidation alone can reuse a cold GET that predates the denial.
-    client.cancelQueries({ queryKey }).catch(() => undefined);
-    await client.invalidateQueries({
-      queryKey,
-      refetchType: isSocialReady() ? 'active' : 'none',
-    });
+  if (scope !== getSocialScope()) return;
+  const { queryKey } = moderationStatusOptions(scope);
+  const status = client.getQueryCache().find({ queryKey });
+  if (status?.state.fetchStatus === 'fetching') {
+    // Cancelling the UI query leaves the service GET alive. Let it settle so
+    // the post-denial refresh cannot deduplicate against that older request.
+    await status.promise?.catch(() => undefined);
+    if (scope !== getSocialScope()) return;
   }
+  await client.invalidateQueries({
+    queryKey,
+    refetchType: isSocialReady() ? 'active' : 'none',
+  });
 }
 
 type BlockListKind = 'profiles' | 'comments';
@@ -83,29 +75,33 @@ export function blockedIds(list?: BlockList): ReadonlySet<string> {
   return ids;
 }
 
-/** One aggregate read, one deadline for all pages. The server fixes the page size at 250. */
+/** The server fixes the page size at 250. Stop following cursors on cancellation. */
 async function readBlockedIds(
   kind: BlockListKind,
   scope: SocialScope,
   signal: AbortSignal,
 ): Promise<string[]> {
-  const options = requestOptions(signal);
+  const { default: Engine } = await import('#app/core/Engine');
   const ids: string[] = [];
   let cursor: string | null = null;
   for (let page = 0; page < 20; page++) {
+    if (signal.aborted) throw new CancelledError();
     assertCurrent(scope);
-    const params: FetchBlockedListOptions | undefined = cursor
-      ? { cursor }
-      : undefined;
+    const params: FetchBlockedListOptions = cursor ? { cursor } : {};
     if (kind === 'profiles') {
-      const result = await socialApiClient.fetchBlockedProfiles(
+      const result = await Engine.controllerMessenger.call(
+        'SocialDataService:fetchBlockedProfiles',
+        scope,
         params,
-        options,
       );
       ids.push(...result.items.map(({ profile }) => profile.profileId));
       cursor = result.cursor;
     } else {
-      const result = await socialApiClient.fetchBlockedContent(params, options);
+      const result = await Engine.controllerMessenger.call(
+        'SocialDataService:fetchBlockedContent',
+        scope,
+        params,
+      );
       for (const item of result.items) {
         if (item.type === 'comment') {
           ids.push(item.id);
@@ -127,7 +123,7 @@ export const blockListOptions = (
   queryOptions({
     queryKey: [...moderationPrefix(scope), 'allIds', kind] as const,
     ...cachePolicy.moderation,
-    ...socialRequestPolicy,
+    retry: false,
     queryFn: async ({ signal, client, queryKey }): Promise<BlockList> => {
       const serverIds = await readBlockedIds(kind, scope, signal);
       // A lagging replica must not undo an acknowledged write. Drop each
@@ -198,18 +194,24 @@ export async function changeSocialBlock(
     );
   };
 
-  const controller = new AbortController();
-  const release = onSocialSessionReset(() => controller.abort());
   const cache = client.getMutationCache();
   const mutation = cache.build(client, {
     ...socialWritePolicy,
     mutationKey,
     mutationFn: async () => {
+      const { default: Engine } = await import('#app/core/Engine');
       assertCurrent(scope);
-      const options = { signal: controller.signal };
       return blocking
-        ? socialApiClient.block(intent.block, options)
-        : socialApiClient.unblockProfile(intent.unblock, options);
+        ? Engine.controllerMessenger.call(
+            'SocialDataService:block',
+            scope,
+            intent.block,
+          )
+        : Engine.controllerMessenger.call(
+            'SocialDataService:unblockProfile',
+            scope,
+            intent.unblock,
+          );
     },
   });
   update({ id, blocked: blocking, pending: true });
@@ -231,7 +233,6 @@ export async function changeSocialBlock(
     }
     throw error;
   } finally {
-    release();
     mutation.destroy();
     cache.remove(mutation);
   }
@@ -264,7 +265,6 @@ export const SOCIAL_APPEAL_DESCRIPTION_MAX_LENGTH = 5000;
 export async function submitSocialAppeal(
   client: QueryClient,
   body: SocialAppealRequest,
-  signal: AbortSignal,
   scope: SocialScope = getSocialScope(),
 ): Promise<SocialAppealResponse> {
   const cache = client.getMutationCache();
@@ -272,8 +272,13 @@ export async function submitSocialAppeal(
     ...socialWritePolicy,
     mutationKey: [...moderationPrefix(scope), 'appeal'],
     mutationFn: async () => {
+      const { default: Engine } = await import('#app/core/Engine');
       assertCurrent(scope);
-      return socialApiClient.submitSocialAppeal(body, { signal });
+      return Engine.controllerMessenger.call(
+        'SocialDataService:submitSocialAppeal',
+        scope,
+        body,
+      );
     },
   });
   try {

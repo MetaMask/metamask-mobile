@@ -5,17 +5,12 @@ import {
   type InfiniteData,
   type QueryClient,
 } from '@tanstack/react-query';
-import type { Position, PositionsResponse } from '../client/types';
+import type { Position, PositionsResponse } from '../types';
 import { getSocialScope, socialScopeKey } from '../session';
 import { resolveSocialProfileId } from '../session/resolveSocialProfileId';
-import { socialApiClient } from '../client/instance';
 import { assertCurrent } from './assertCurrent';
 import { cachePolicy } from './cachePolicy';
-import {
-  requestOptions,
-  socialRead,
-  socialRequestPolicy,
-} from './requestPolicy';
+import { socialQuery, socialQueryKey } from './socialQuery';
 
 export function perpsShareProfileOptions(
   {
@@ -59,19 +54,7 @@ export function perpsShareProfileOptions(
 export const traderProfileOptions = (
   addressOrId: string,
   scope = getSocialScope(),
-) =>
-  queryOptions({
-    queryKey: [
-      ...socialScopeKey(scope),
-      'traderProfile',
-      { addressOrId },
-    ] as const,
-    ...cachePolicy.traderProfile,
-    ...socialRead(async (options) => {
-      assertCurrent(scope);
-      return socialApiClient.fetchTraderProfile({ addressOrId }, options);
-    }),
-  });
+) => socialQuery('fetchTraderProfile', scope, { addressOrId });
 
 export type TraderPositionsStatus = 'open' | 'closed';
 export type TraderPositionsInfiniteData = InfiniteData<
@@ -81,16 +64,14 @@ export type TraderPositionsInfiniteData = InfiniteData<
 
 function positionsRequest(status: TraderPositionsStatus, addressOrId: string) {
   const family = status === 'open' ? 'openPositions' : 'closedPositions';
+  const method =
+    status === 'open' ? 'fetchOpenPositions' : 'fetchClosedPositions';
   const params = {
     addressOrId,
     limit: 100,
     ...(status === 'closed' && { sort: 'latest' as const }),
   };
-  const read =
-    status === 'open'
-      ? socialApiClient.fetchOpenPositions
-      : socialApiClient.fetchClosedPositions;
-  return { family, params, read } as const;
+  return { family, params, method } as const;
 }
 
 export function traderPositionsOptions(
@@ -98,15 +79,8 @@ export function traderPositionsOptions(
   addressOrId: string,
   scope = getSocialScope(),
 ) {
-  const { family, params, read } = positionsRequest(status, addressOrId);
-  return queryOptions({
-    queryKey: [...socialScopeKey(scope), family, params] as const,
-    ...cachePolicy[family],
-    ...socialRead(async (options) => {
-      assertCurrent(scope);
-      return read({ ...params, page: 1 }, options);
-    }),
-  });
+  const { params, method } = positionsRequest(status, addressOrId);
+  return socialQuery(method, scope, { ...params, page: 1 });
 }
 
 export function paginatedTraderPositionsOptions(
@@ -114,14 +88,26 @@ export function paginatedTraderPositionsOptions(
   addressOrId: string,
   scope = getSocialScope(),
 ) {
-  const { family, params, read } = positionsRequest(status, addressOrId);
+  const { family, params } = positionsRequest(status, addressOrId);
   return infiniteQueryOptions({
     queryKey: [...socialScopeKey(scope), family, params, 'infinite'] as const,
     ...cachePolicy[family],
-    ...socialRequestPolicy,
-    queryFn: async ({ pageParam, signal }) => {
+    retry: false,
+    queryFn: async ({ pageParam }) => {
+      const { default: Engine } = await import('#app/core/Engine');
       assertCurrent(scope);
-      return read({ ...params, page: pageParam }, requestOptions(signal));
+      const input = { ...params, page: pageParam };
+      return status === 'open'
+        ? Engine.controllerMessenger.call(
+            'SocialDataService:fetchOpenPositions',
+            scope,
+            input,
+          )
+        : Engine.controllerMessenger.call(
+            'SocialDataService:fetchClosedPositions',
+            scope,
+            input,
+          );
     },
     initialPageParam: 1,
     getNextPageParam: ({ pagination }, _pages, page) =>
@@ -172,12 +158,15 @@ export async function invalidateTraderPositions(
   scope = getSocialScope(),
 ): Promise<void> {
   await Promise.all(
-    (['openPositions', 'closedPositions'] as const).map(async (family) =>
-      client.invalidateQueries({
-        queryKey: [...socialScopeKey(scope), family, { addressOrId }],
-        refetchType: 'none',
-      }),
-    ),
+    (['open', 'closed'] as const).flatMap((status) => {
+      const { method, family } = positionsRequest(status, addressOrId);
+      return [
+        socialQueryKey(method, scope, { addressOrId }),
+        [...socialScopeKey(scope), family, { addressOrId }],
+      ].map(async (queryKey) =>
+        client.invalidateQueries({ queryKey, refetchType: 'none' }),
+      );
+    }),
   );
 }
 

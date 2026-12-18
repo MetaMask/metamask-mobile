@@ -3,7 +3,7 @@ import type {
   GifPageResponse,
   QuoteTokensResponse,
   SupportedNetworksResponse,
-} from '../client/types';
+} from '../types';
 
 export const createSupportedNetworksResponse = (
   overrides: Partial<SupportedNetworksResponse> = {},

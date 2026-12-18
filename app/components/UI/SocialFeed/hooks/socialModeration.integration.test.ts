@@ -1,7 +1,11 @@
 import { buildSocialIntegrationHarness } from '../../../../../tests/integration/harnesses/social';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { createDeferredPromise } from '@metamask/utils';
-import { blockListOptions, moderationStatusOptions } from '#app/core/Social';
+import {
+  blockListOptions,
+  moderationStatusOptions,
+  submitSocialAppeal,
+} from '#app/core/Social';
 import {
   resetSocialSession,
   createBlockedContentResponse,
@@ -151,16 +155,19 @@ describe('Social moderation hooks', () => {
   it('restores a failed unblock and refreshes ban status on a 403', async () => {
     const { wrapper, fetchMock } = harness;
     const denied = createDeferredPromise<Response>();
-    fetchMock
-      .mockResolvedValueOnce(jsonResponse(profiles))
-      .mockResolvedValueOnce(jsonResponse(createModerationStatusResponse()))
-      .mockReturnValueOnce(denied.promise)
-      .mockResolvedValueOnce(jsonResponse(profiles))
-      .mockResolvedValueOnce(
-        jsonResponse(
-          createModerationStatusResponse({ banned: true, reason: ' Spam ' }),
-        ),
-      );
+    let banned = false;
+    fetchMock.mockImplementation(async (url, init) => {
+      if (init?.method === 'DELETE') return denied.promise;
+      if (typeof url === 'string' && url.endsWith('/moderation/status')) {
+        return jsonResponse(
+          createModerationStatusResponse({
+            banned,
+            reason: banned ? ' Spam ' : null,
+          }),
+        );
+      }
+      return jsonResponse(profiles);
+    });
     const trader = renderHook(() => useTraderBlock(profileId), { wrapper });
     const { result } = renderHook(useSocialModerationStatus, { wrapper });
     await waitFor(() => expect(trader.result.current.isBlocked).toBe(true));
@@ -171,6 +178,7 @@ describe('Social moderation hooks', () => {
     });
     await waitFor(() => expect(trader.result.current.isBlocked).toBe(false));
     await act(async () => {
+      banned = true;
       denied.resolve(jsonResponse({}, 403));
       await expect(pending).resolves.toBe(false);
     });
@@ -179,6 +187,34 @@ describe('Social moderation hooks', () => {
       expect(result.current).toEqual({ isBanned: true, reason: 'Spam' }),
     );
     expect(trader.result.current.isBlocked).toBe(true);
+  });
+
+  it('refreshes a cold status request that began before an appeal was denied', async () => {
+    const { wrapper, fetchMock, queryClient } = harness;
+    const stale = createDeferredPromise<Response>();
+    fetchMock
+      .mockReturnValueOnce(stale.promise)
+      .mockResolvedValueOnce(jsonResponse({}, 403))
+      .mockResolvedValueOnce(
+        jsonResponse(createModerationStatusResponse({ banned: true })),
+      );
+    const { result } = renderHook(useSocialModerationStatus, { wrapper });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      await expect(
+        submitSocialAppeal(queryClient, {
+          email: 'test@example.invalid',
+          description: 'Please review',
+        }),
+      ).rejects.toMatchObject({ httpStatus: 403 });
+    });
+    await act(async () => {
+      stale.resolve(jsonResponse(createModerationStatusResponse()));
+    });
+
+    await waitFor(() => expect(result.current.isBanned).toBe(true));
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it.each([null, '   '])(
@@ -212,7 +248,7 @@ describe('Social moderation hooks', () => {
   });
 
   it.each(['unmount', 'retire'])(
-    'aborts an in-flight appeal on %s and ignores late confirmation',
+    'ignores late confirmation on %s and aborts the ticket only on viewer retirement',
     async (action) => {
       const { wrapper, fetchMock } = harness;
       const response = createDeferredPromise<Response>();
@@ -251,7 +287,7 @@ describe('Social moderation hooks', () => {
       );
       expect(description).toHaveLength(5000);
       expect(description).toMatch(/Reason: Spam$/u);
-      expect(request?.signal?.aborted).toBe(true);
+      expect(request?.signal?.aborted).toBe(action === 'retire');
       expect(onSent).not.toHaveBeenCalled();
       expect(onFailed).not.toHaveBeenCalled();
     },

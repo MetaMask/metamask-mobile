@@ -4,10 +4,12 @@ import { selectPrimaryHdKeyringEntropySourceId } from '@metamask/keyring-control
 import { createDeferredPromise } from '@metamask/utils';
 import type { EngineContext } from '#app/core/Engine';
 import { resolveSocialProfileId } from './resolveSocialProfileId';
-import { SOCIAL_REQUEST_TIMEOUT_MS } from '../client/SocialApiClient';
 import { cleanupLegacySocialCaches } from './legacyCacheCleanup';
+import { SOCIAL_DATA_SERVICE_NAME } from '../queries/socialQuery';
 import { cachePolicy } from '../queries/cachePolicy';
 import { observeSocialQueries } from '../telemetry/queries';
+
+const IDENTITY_TIMEOUT_MS = 15_000;
 
 export interface SocialScope {
   readonly generation: number;
@@ -19,7 +21,12 @@ export interface SocialScope {
 export const socialScopeKey = ({ generation, profileId }: SocialScope) =>
   ['social', generation, profileId] as const;
 
-const socialQueries = { queryKey: ['social'] as const };
+const socialQueries = {
+  predicate: ({ queryKey }: { queryKey: readonly unknown[] }): boolean =>
+    queryKey[0] === 'social' ||
+    (typeof queryKey[0] === 'string' &&
+      queryKey[0].startsWith(`${SOCIAL_DATA_SERVICE_NAME}:`)),
+};
 const listeners = new Set<() => void>();
 const resetHandlers = new Set<() => void>();
 let scope: SocialScope = { generation: 0, profileId: null, ready: false };
@@ -27,7 +34,10 @@ let pausedViewer: SocialScope | undefined;
 let signedIn = false;
 let queryClient: QueryClient | undefined;
 let controllers:
-  | Pick<EngineContext, 'KeyringController' | 'AuthenticationController'>
+  | Pick<
+      EngineContext,
+      'KeyringController' | 'AuthenticationController' | 'SocialDataService'
+    >
   | undefined;
 let unsubscribe: (() => void) | undefined;
 
@@ -63,6 +73,7 @@ function notify(): void {
 
 function cancelReads(): void {
   // TanStack aborts synchronously. Never defer removal across a new sign-in.
+  controllers?.SocialDataService?.cancelReads().catch(() => undefined);
   queryClient?.cancelQueries(socialQueries).catch(() => undefined);
 }
 
@@ -72,6 +83,7 @@ export function resetSocialSession(): void {
   pausedViewer = undefined;
   signedIn = false;
   cancelReads();
+  controllers?.SocialDataService?.clearViewer();
   resetHandlers.forEach((release) => {
     try {
       release();
@@ -190,7 +202,7 @@ async function resolveIdentity({
     interrupted.reject(new Error('Social sign-in cancelled'));
   const timer = setTimeout(
     () => interrupted.reject(new Error('Social sign-in timed out')),
-    SOCIAL_REQUEST_TIMEOUT_MS,
+    IDENTITY_TIMEOUT_MS,
   );
   signal.addEventListener('abort', cancel);
   try {

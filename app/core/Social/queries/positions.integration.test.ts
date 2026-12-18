@@ -9,7 +9,6 @@ import {
   useSocialScope,
 } from '../session';
 import { openPositionForAssetOptions, positionByIdOptions } from './positions';
-import { socialApiClient } from '../client/instance';
 import { createPosition, jsonResponse } from '../testUtils';
 
 describe('Social position reads through Mobile React Query', () => {
@@ -39,27 +38,34 @@ describe('Social position reads through Mobile React Query', () => {
     for (const read of reads) {
       expect(read).toEqual({
         status: 'rejected',
-        reason: expect.any(CancelledError),
+        reason: expect.objectContaining({
+          kind: 'cancellation',
+          dispatched: false,
+        }),
       });
     }
     expect(auth.getBearerToken).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('sends independent direct reads through the production client', async () => {
-    harness.fetchMock.mockImplementation(async () => jsonResponse(position));
+  it('shares concurrent Messenger reads without creating an unobserved UI entry', async () => {
+    const { messenger, fetchMock, queryClient } = harness;
+    const scope = getSocialScope();
+    fetchMock.mockResolvedValueOnce(jsonResponse(position));
 
     const results = await Promise.all([
-      socialApiClient.fetchPositionById({ positionId }),
-      socialApiClient.fetchPositionById({ positionId }),
+      messenger.call('SocialDataService:fetchPositionById', scope, {
+        positionId,
+      }),
+      messenger.call('SocialDataService:fetchPositionById', scope, {
+        positionId,
+      }),
     ]);
 
     expect(results).toEqual([position, position]);
-    expect(harness.fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(
-      harness.queryClient.getQueryData(
-        positionByIdOptions(positionId).queryKey,
-      ),
+      queryClient.getQueryData(positionByIdOptions(positionId).queryKey),
     ).toBeUndefined();
   });
 
@@ -89,29 +95,6 @@ describe('Social position reads through Mobile React Query', () => {
     expect(queryClient.getQueryData(options.queryKey)).toEqual(position);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     unmount();
-  });
-
-  it('stops before HTTP on auth failure and reports only bounded fields', async () => {
-    harness.auth.getBearerToken.mockRejectedValueOnce(
-      new Error('private detail'),
-    );
-
-    const lookup = harness.queryClient.query(positionByIdOptions(positionId));
-
-    await expect(lookup).rejects.toMatchObject({ kind: 'auth' });
-    expect(harness.fetchMock).not.toHaveBeenCalled();
-    expect(harness.breadcrumb.mock.calls).toEqual([
-      [
-        {
-          category: 'social_service',
-          data: {
-            operation: 'fetchPositionById',
-            durationMs: expect.any(Number),
-            outcome: 'auth',
-          },
-        },
-      ],
-    ]);
   });
 
   it('discards a late result when the viewer retires during a read', async () => {

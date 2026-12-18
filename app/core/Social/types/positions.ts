@@ -83,3 +83,21 @@ export interface FetchPositionsOptions {
   limit?: number;
   page?: number;
 }
+
+export interface FetchOpenPositionForAssetOptions {
+  walletAddress: string;
+  assetId: string;
+}
+
+export interface OpenPositionPnl {
+  pnlStatus: 'ready' | 'in-progress';
+  isOpen: boolean;
+  positionAmount: number;
+  boughtUsd: number;
+  soldUsd: number;
+  realizedPnl: number;
+  costBasis: number;
+  currentValueUSD?: number | null;
+  pnlValueUsd?: number | null;
+  pnlPercent?: number | null;
+}

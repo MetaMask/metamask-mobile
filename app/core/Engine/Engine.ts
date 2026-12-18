@@ -162,6 +162,7 @@ import { proofOfOwnershipServiceInit } from './controllers/proof-of-ownership-se
 import { rampsServiceInit } from './controllers/ramps-controller/ramps-service-init';
 import { rampsControllerInit } from './controllers/ramps-controller/ramps-controller-init';
 import { aiDigestControllerInit } from './controllers/ai-digest-controller-init';
+import { socialDataServiceInit } from './controllers/social-data-service-init';
 import { authenticatedUserStorageServiceInit } from './controllers/authenticated-user-storage-service-init';
 import { profileServiceInit } from './controllers/profile-service-init';
 import { profileControllerInit } from './controllers/profile-controller-init';
@@ -388,6 +389,7 @@ export class Engine {
         NeoBankService: neoBankServiceInit,
         RampsController: rampsControllerInit,
         AiDigestController: aiDigestControllerInit,
+        SocialDataService: socialDataServiceInit,
         ProfileService: profileServiceInit,
         ProfileController: profileControllerInit,
         AuthenticatedUserStorageService: authenticatedUserStorageServiceInit,
@@ -680,6 +682,7 @@ export class Engine {
       NeoBankService: neoBankService,
       RampsController: rampsController,
       AiDigestController: aiDigestController,
+      SocialDataService: messengerClientsByName.SocialDataService,
       ProfileService: messengerClientsByName.ProfileService,
       ProfileController: messengerClientsByName.ProfileController,
       AuthenticatedUserStorageService: authenticatedUserStorageService,

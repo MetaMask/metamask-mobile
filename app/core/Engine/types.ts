@@ -563,6 +563,11 @@ import {
   ClientControllerEvents,
   ClientControllerState,
 } from '@metamask/client-controller';
+import type {
+  SocialDataService,
+  SocialDataServiceActions,
+  SocialDataServiceEvents,
+} from '#app/core/Social/SocialDataService';
 import {
   ProfileController,
   ProfileService,
@@ -792,6 +797,7 @@ export type GlobalActions =
   | RampsControllerActions
   | RampsServiceActions
   | AiDigestControllerActions
+  | SocialDataServiceActions
   | ProfileControllerActions
   | ProfileServiceActions
   | AuthenticatedUserStorageActions
@@ -902,6 +908,7 @@ export type GlobalEvents =
   | TransakServiceEvents
   | NeoBankServiceEvents
   | AiDigestControllerEvents
+  | SocialDataServiceEvents
   | ProfileControllerEvents
   | ProfileServiceEvents
   | AuthenticatedUserStorageEvents
@@ -1054,6 +1061,7 @@ export type MessengerClients = {
   ProofOfOwnershipService: ProofOfOwnershipService;
   RampsService: RampsService;
   AiDigestController: AiDigestController;
+  SocialDataService: SocialDataService;
   ProfileController: ProfileController;
   ProfileService: ProfileService;
   AuthenticatedUserStorageService: AuthenticatedUserStorageService;
@@ -1257,6 +1265,7 @@ export type MessengerClientsToInitialize =
   | 'ProfileMetricsService'
   | 'ProofOfOwnershipService'
   | 'AiDigestController'
+  | 'SocialDataService'
   | 'ProfileService'
   | 'ProfileController'
   | 'AuthenticatedUserStorageService'

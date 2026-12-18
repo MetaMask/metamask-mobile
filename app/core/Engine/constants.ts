@@ -32,6 +32,7 @@ export const STATELESS_NON_CONTROLLER_NAMES = [
   'ComplianceService',
   'KycService',
   'QrSyncProvisioningService',
+  'SocialDataService',
   'CollectiblesApiDataService',
   'CollectiblesSocialApiDataService',
   'AuthenticatedUserStorageService',

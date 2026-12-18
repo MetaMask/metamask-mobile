@@ -1,8 +1,14 @@
 import { createElement, type ReactNode } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { createDeferredPromise } from '@metamask/utils';
-import { act, renderHook, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  cleanup,
+  renderHook,
+  waitFor,
+} from '@testing-library/react-native';
 import { followingOptions } from '#app/core/Social';
+import ReactQueryService from '#app/core/ReactQueryService';
 import {
   resetSocialSession,
   clearSocialTestSession,
@@ -17,7 +23,7 @@ import { playImpact, ImpactMoment } from '#app/util/haptics';
 import { getPopularTraderDismissals } from '../Views/SocialLeaderboard/SocialV1View/feed/hooks/popularTraderSessionDismiss';
 import { useFollowToggle, useFollowToggleMany } from './useFollowToggle';
 
-const mockClient = new QueryClient();
+const mockClient = ReactQueryService.queryClient;
 const mockTrack = jest.fn();
 const wrapper = ({ children }: { children: ReactNode }) =>
   createElement(QueryClientProvider, { client: mockClient }, children);
@@ -26,14 +32,9 @@ jest.mock('#app/core/Engine', () => ({
   __esModule: true,
   default: { context: {} },
 }));
-jest.mock('#app/core/ReactQueryService', () => ({
-  __esModule: true,
-  default: {
-    get queryClient() {
-      return mockClient;
-    },
-  },
-}));
+jest.mock('#app/core/Engine/Engine', () =>
+  jest.requireMock('#app/core/Engine'),
+);
 jest.mock('#app/hooks/useNetworkTier', () => ({ useNetworkTier: () => null }));
 jest.mock('react-redux', () => ({ useSelector: () => true }));
 jest.mock(
@@ -67,7 +68,11 @@ describe('follow toggle across stacked screens', () => {
   });
 
   afterEach(() => {
+    cleanup();
     clearSocialTestSession();
+    for (const mutation of mockClient.getMutationCache().getAll()) {
+      mutation.destroy();
+    }
     mockClient.clear();
     jest.restoreAllMocks();
     jest.clearAllMocks();

@@ -13,7 +13,7 @@ import type { RankedTrader } from '../types';
 import { useLeaderboardViewerRow } from './useLeaderboardViewerRow';
 
 const mockUseQuery = jest.fn();
-const mockRefetchViewerProfile = jest.fn();
+const mockInvalidateQueries = jest.fn();
 let mockProfile: {
   profileId: string;
   displayName: string;
@@ -28,6 +28,7 @@ jest.mock('../../../Views/SocialLeaderboard/MyProfileView/hooks', () => ({
 jest.mock('@tanstack/react-query', () => ({
   ...jest.requireActual('@tanstack/react-query'),
   useQuery: (options: unknown) => mockUseQuery(options),
+  useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries }),
 }));
 
 jest.mock('#app/core/Engine', () => ({
@@ -87,7 +88,6 @@ const queryResult = (overrides: Record<string, unknown> = {}) => ({
   data: undefined,
   error: null,
   isLoading: false,
-  refetch: mockRefetchViewerProfile,
   ...overrides,
 });
 
@@ -108,8 +108,7 @@ describe('useLeaderboardViewerRow', () => {
     jest.clearAllMocks();
     await setupSocialTestSession('viewer');
     mockProfile = null;
-    mockRefetchViewerProfile.mockReset();
-    mockRefetchViewerProfile.mockResolvedValue(undefined);
+    mockInvalidateQueries.mockResolvedValue(undefined);
     mockUseQuery.mockReturnValue(queryResult());
   });
   afterEach(clearSocialTestSession);
@@ -159,7 +158,7 @@ describe('useLeaderboardViewerRow', () => {
   it('returns null when access to the off-page profile is denied', () => {
     mockProfile = { profileId: 'viewer', displayName: 'Wen', handle: 'wen' };
     mockUseQuery.mockReturnValue(
-      queryResult({ error: new SocialHttpError(403, 0), data: liveProfile() }),
+      queryResult({ error: new SocialHttpError(403), data: liveProfile() }),
     );
 
     const { result } = renderHook(() =>
@@ -211,12 +210,15 @@ describe('useLeaderboardViewerRow', () => {
 
     await result.current.refreshViewerProfile();
 
-    expect(mockRefetchViewerProfile).toHaveBeenCalledTimes(1);
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({
+      queryKey: traderProfileOptions('viewer').queryKey,
+      exact: true,
+    });
 
     act(() => clearSocialTestSession());
     await result.current.refreshViewerProfile();
 
-    expect(mockRefetchViewerProfile).toHaveBeenCalledTimes(1);
+    expect(mockInvalidateQueries).toHaveBeenCalledTimes(1);
   });
 
   it('returns null when the viewer row is disabled', () => {

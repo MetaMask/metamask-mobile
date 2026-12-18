@@ -13,6 +13,7 @@ import type {
 import {
   clearSocialTestSession,
   createCopyTradeIntentResponse,
+  getSocialScope,
   setupSocialTestSession,
   spyOnCopyTradeIntent,
 } from '#app/core/Social/testUtils';
@@ -3422,10 +3423,10 @@ export const runQuickBuyControllerCases = ({
           finishIntent();
 
           expect(mockCreateCopyTradeIntent).toHaveBeenCalledWith(
+            getSocialScope(),
             expect.objectContaining({
               execution: { product: 'swaps', quoteId: 'quote-request-1' },
             }),
-            expect.any(Object),
           );
         });
       });
@@ -3636,8 +3637,8 @@ export const runQuickBuyControllerCases = ({
           finishIntent();
 
           expect(mockCreateCopyTradeIntent).toHaveBeenCalledWith(
+            getSocialScope(),
             expectedIntent,
-            expect.any(Object),
           );
           expect(mockCreateCopyTradeIntent).toHaveBeenCalledTimes(1);
           expect(
@@ -3672,8 +3673,8 @@ export const runQuickBuyControllerCases = ({
           });
 
           expect(mockCreateCopyTradeIntent).toHaveBeenCalledWith(
+            getSocialScope(),
             expectedIntent,
-            expect.any(Object),
           );
         });
 
@@ -3768,8 +3769,8 @@ export const runQuickBuyControllerCases = ({
             Engine.context.BridgeStatusController.submitTx,
           ).toHaveBeenCalled();
           expect(mockCreateCopyTradeIntent).toHaveBeenCalledWith(
+            getSocialScope(),
             expectedIntent,
-            expect.any(Object),
           );
         });
 
