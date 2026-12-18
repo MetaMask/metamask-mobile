@@ -13,6 +13,7 @@ import {
   IconName,
   IconSize,
   SectionDivider,
+  Skeleton,
   Spinner,
   TabEmptyState,
   Text,
@@ -105,6 +106,10 @@ import {
   useTraderProfile,
 } from '../TraderProfileView/hooks';
 import ProfileOptionsSheet from '../TraderProfileView/components/ProfileOptionsSheet';
+import {
+  ProfileHeaderSkeleton,
+  StatsRowSkeleton,
+} from '../TraderProfileView/components/Skeletons';
 import SocialFeed, {
   type SocialFeedRefreshHandle,
 } from '../../../UI/SocialFeed/components/SocialFeed';
@@ -318,6 +323,14 @@ const MyProfileView: React.FC = () => {
   const isPrivacyPending = !isOwner && !liveProfile.profile;
   const privacyLoadError = isPrivacyPending ? liveProfile.error : null;
   const isContentHidden = isBlocked || isPrivate || isPrivacyPending;
+  // A profile link may carry only traderId; while the live profile loads
+  // without a route name, show a skeleton placeholder instead of the raw id.
+  const isTraderIdentityPending =
+    !isOwner &&
+    Boolean(traderId) &&
+    !traderName &&
+    !liveProfile.profile &&
+    liveProfile.isLoading;
   const { trackInteraction: trackSocialPost } = useSocialAnalytics();
   const viewedTraderAddress = isOwner
     ? undefined
@@ -993,17 +1006,24 @@ const MyProfileView: React.FC = () => {
       testID={MyProfileViewSelectorsIDs.TITLE_SECTION_WRAPPER}
       onLayout={handleTitleSectionLayout}
     >
-      <MyProfileHeader
-        profile={profile}
-        overlayedStats={stats}
-        followingCount={
-          isOwner ? following.length : (profile.followingCount ?? 0)
-        }
-        isOwner={isOwner}
-        onEditAvatar={isOwner ? handleEditAvatar : undefined}
-        onFollowersPress={handleFollowersPress}
-        onFollowingPress={handleFollowingPress}
-      />
+      {isTraderIdentityPending ? (
+        <Box testID={MyProfileViewSelectorsIDs.LOADING_SKELETON}>
+          <ProfileHeaderSkeleton />
+          <StatsRowSkeleton />
+        </Box>
+      ) : (
+        <MyProfileHeader
+          profile={profile}
+          overlayedStats={stats}
+          followingCount={
+            isOwner ? following.length : (profile.followingCount ?? 0)
+          }
+          isOwner={isOwner}
+          onEditAvatar={isOwner ? handleEditAvatar : undefined}
+          onFollowersPress={handleFollowersPress}
+          onFollowingPress={handleFollowingPress}
+        />
+      )}
     </Box>
   );
 
@@ -1079,6 +1099,9 @@ const MyProfileView: React.FC = () => {
   );
 
   const renderActionsSection = (stats: OverlayedStats) => {
+    if (isTraderIdentityPending) {
+      return null;
+    }
     let actions = null;
     if (isOwner) {
       actions = renderOwnerActions();
@@ -1307,7 +1330,16 @@ const MyProfileView: React.FC = () => {
           scrollY={scrollYShared}
           titleSectionHeight={titleSectionHeightSv}
           title={
-            displayProfile ? (
+            isTraderIdentityPending ? (
+              <Skeleton
+                hideChildren
+                autoPlay
+                className="rounded-md"
+                testID={MyProfileViewSelectorsIDs.HEADER_COMPACT_SKELETON}
+              >
+                <Text variant={TextVariant.BodyMd}>Loading trader</Text>
+              </Skeleton>
+            ) : displayProfile ? (
               <TraderHeaderIdentity
                 traderName={displayProfile.displayName}
                 traderImageUrl={displayProfile.imageUrl}

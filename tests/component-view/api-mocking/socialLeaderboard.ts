@@ -197,6 +197,11 @@ export interface LeaderboardApiMockOptions {
   following?: FollowingResponse['following'];
   /** Response from `fetchTraderProfile`; null means no trader data. */
   traderProfile?: TraderProfileResponse | null;
+  /**
+   * Deferred `fetchTraderProfile` implementation for loading-state tests.
+   * Takes precedence over `traderProfile` and the failure counter.
+   */
+  fetchTraderProfile?: () => Promise<TraderProfileResponse>;
   /** Items returned by `fetchTraderFeed`. Omit to leave unintercepted. */
   traderFeedItems?: CoreFeedItem[];
   swapComment?: SwapCommentResponse;
@@ -244,6 +249,7 @@ export function setupLeaderboardApiMock(
     openPositionsByFetch,
     following,
     traderProfile,
+    fetchTraderProfile,
     traderFeedItems,
     swapComment,
     fetchFeedItemByCommentId,
@@ -293,6 +299,11 @@ export function setupLeaderboardApiMock(
         }
       }
       if (action === 'SocialService:fetchTraderProfile') {
+        if (fetchTraderProfile) {
+          return fetchTraderProfile() as ReturnType<
+            typeof Engine.controllerMessenger.call
+          >;
+        }
         if (remainingTraderProfileFailures > 0) {
           remainingTraderProfileFailures -= 1;
           return Promise.reject(

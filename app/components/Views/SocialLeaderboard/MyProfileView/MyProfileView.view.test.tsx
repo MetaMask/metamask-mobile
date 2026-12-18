@@ -1,4 +1,5 @@
 import '../../../../../tests/component-view/mocks';
+import type { TraderProfileResponse } from '@metamask/social-controllers';
 import { act, screen, waitFor } from '@testing-library/react-native';
 import Engine from '../../../../core/Engine';
 import { updateBgState } from '../../../../core/redux/slices/engine';
@@ -13,6 +14,36 @@ import { MyProfileViewSelectorsIDs } from './MyProfileView.testIds';
 import { resetResolvedSessionProfileIds } from './hooks/useMyProfile';
 
 const engineWithState = Engine as unknown as { state: typeof Engine.state };
+
+const foreignTraderProfile = {
+  profile: {
+    profileId: 'trader-1',
+    address: '0x0000000000000000000000000000000000000001',
+    allAddresses: [],
+    name: 'alpha.eth',
+    imageUrl: null,
+  },
+  stats: {
+    pnl30d: 0,
+    winRate30d: 0,
+    medianHoldMinutes: 0,
+    tradeCount30d: 0,
+    volumeUsd30d: 0,
+  },
+  perChainBreakdown: {
+    perChainPnl: {},
+    perChainRoi: {},
+    perChainVolume: {},
+  },
+  socialHandles: {},
+  followerCount: 0,
+  followingCount: 0,
+  copytradedAllTime: {
+    count: 0,
+    volumeUSD: 0,
+    distinctActors: 0,
+  },
+} as TraderProfileResponse;
 
 describeForPlatforms('MyProfileView verification', () => {
   beforeEach(() => {
@@ -29,6 +60,54 @@ describeForPlatforms('MyProfileView verification', () => {
     clearLeaderboardApiMock();
     jest.restoreAllMocks();
     resetResolvedSessionProfileIds();
+  });
+
+  it('shows a skeleton placeholder instead of the raw profileId while a profile link loads', async () => {
+    let resolveProfile: (profile: TraderProfileResponse) => void = () =>
+      undefined;
+    const pendingProfile = new Promise<TraderProfileResponse>((resolve) => {
+      resolveProfile = resolve;
+    });
+    setupLeaderboardApiMock({
+      following: [],
+      traderFeedItems: [],
+      openPositions: [],
+      fetchTraderProfile: () => pendingProfile,
+    });
+    const { unmount } = renderMyProfileView({
+      params: { traderId: 'trader-1', source: 'deep_link' },
+    });
+
+    try {
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(MyProfileViewSelectorsIDs.LOADING_SKELETON),
+        ).toBeOnTheScreen();
+      });
+      expect(screen.queryByText('trader-1')).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(MyProfileViewSelectorsIDs.HEADER_COMPACT_IDENTITY),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(MyProfileViewSelectorsIDs.DISPLAY_NAME),
+      ).not.toBeOnTheScreen();
+
+      await act(async () => {
+        resolveProfile(foreignTraderProfile);
+      });
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(MyProfileViewSelectorsIDs.DISPLAY_NAME),
+        ).toHaveTextContent('alpha.eth');
+      });
+      expect(
+        screen.queryByTestId(MyProfileViewSelectorsIDs.LOADING_SKELETON),
+      ).not.toBeOnTheScreen();
+      expect(screen.queryByText('trader-1')).not.toBeOnTheScreen();
+    } finally {
+      unmount();
+    }
   });
 
   it('shows the verified badge when pull-to-refresh updates the controller profile', async () => {
