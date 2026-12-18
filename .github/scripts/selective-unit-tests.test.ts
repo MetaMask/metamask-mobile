@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {
   MAX_SELECTIVE_FILES,
@@ -81,6 +82,7 @@ describe('selective-unit-tests', () => {
       ['babel.config.js', 'babel config'],
       ['.babelrc', 'babel config'],
       ['scripts/react-compiler.js', 'react compiler babel config'],
+      ['scripts/babel/lazy-imports.js', 'scripts/babel'],
       ['tsconfig.json', 'tsconfig'],
       ['tsconfig.build.json', 'tsconfig'],
       ['coverage-thresholds.json', 'coverage-thresholds.json'],
@@ -374,43 +376,134 @@ describe('selective-unit-tests', () => {
   });
 
   describe('testSetup.js dependency triggers', () => {
-    it('discovers local dependencies loaded by app/util/test/testSetup.js', () => {
+    let fixtureRoot: string;
+
+    const writeFixture = (relPath: string, content = '') => {
+      const absPath = path.join(fixtureRoot, relPath);
+      fs.mkdirSync(path.dirname(absPath), { recursive: true });
+      fs.writeFileSync(absPath, content);
+    };
+
+    beforeEach(() => {
+      fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'setup-deps-'));
+      writeFixture(
+        'app/util/test/testSetup.js',
+        [
+          "import { mockTheme } from '../theme';",
+          "const { helper = () => {} } = require('../../core/Helper');",
+          "const { createMock } = require('./setupHelper');",
+          "import PlatformMod from '../../core/PlatformMod';",
+          "const lazyFn = () => {\n  const m = require('../../core/LazyInFn');\n  return m;\n};",
+          "jest.mock('../../core/Automocked');",
+          "jest.mock('../../core/Factory', () => ({}));",
+        ].join('\n'),
+      );
+      writeFixture(
+        'app/util/test/setupHelper.ts',
+        [
+          "import { viaHarness } from '../analytics/ViaHarness';",
+          "export const exportedReq = require('../analytics/ExportedReq');",
+          "import './testSetup';",
+        ].join('\n'),
+      );
+      writeFixture('app/util/analytics/ViaHarness.ts', 'export const viaHarness = 1;');
+      writeFixture('app/util/analytics/ExportedReq.cjs', "module.exports = require('./ForwardedLeaf.cjs');");
+      writeFixture('app/util/analytics/ForwardedLeaf.cjs', 'module.exports = 1;');
+      writeFixture(
+        'app/util/theme/index.ts',
+        [
+          "import Device from '../device';",
+          "import type { Unused } from '../../core/TypeOnly';",
+          "export * from './models';",
+        ].join('\n'),
+      );
+      writeFixture('app/util/theme/models.ts', "import './index';\nexport const x = 1;");
+      writeFixture('app/util/theme/index.test.ts', "import './index';");
+      writeFixture(
+        'app/util/device/index.js',
+        "const value = require('../helpers/value');",
+      );
+      writeFixture('app/util/helpers/value.ts', 'export default 1;');
+      writeFixture('app/core/Helper.ts', "import Deep from './Deep';");
+      writeFixture('app/core/Deep.ts', 'export default 1;');
+      writeFixture('app/core/PlatformMod.ts', 'export default "base";');
+      writeFixture('app/core/PlatformMod.ios.ts', 'export default "ios";');
+      writeFixture('app/core/PlatformMod.android.ts', 'export default "android";');
+      writeFixture('app/core/LazyInFn.ts', 'export default 1;');
+      writeFixture('app/core/Automocked.ts', 'export default 1;');
+      writeFixture('app/core/Factory.ts', 'export default 1;');
+      writeFixture('app/core/TypeOnly.ts', 'export type Unused = 1;');
+    });
+
+    afterEach(() => {
+      fs.rmSync(fixtureRoot, { recursive: true, force: true });
+    });
+
+    it('follows top-level imports transitively, including through app/util/test helpers, cycles, destructuring defaults, export requires, and platform suffixes alongside base files', () => {
+      const triggers = getSetupFileDependencyTriggers(fixtureRoot);
+
+      expect(triggers).toEqual([
+        'app/core/Deep.ts',
+        'app/core/Helper.ts',
+        'app/core/PlatformMod.android.ts',
+        'app/core/PlatformMod.ios.ts',
+        'app/core/PlatformMod.ts',
+        'app/util/analytics/ExportedReq.cjs',
+        'app/util/analytics/ForwardedLeaf.cjs',
+        'app/util/analytics/ViaHarness.ts',
+        'app/util/device/index.js',
+        'app/util/helpers/value.ts',
+        'app/util/theme/index.ts',
+        'app/util/theme/models.ts',
+      ]);
+    });
+
+    it('excludes lazy mocks, function-scoped requires, type-only imports, test files, and app/util/test harness files', () => {
+      const triggers = getSetupFileDependencyTriggers(fixtureRoot);
+
+      expect(triggers).not.toContain('app/core/Automocked.ts');
+      expect(triggers).not.toContain('app/core/Factory.ts');
+      expect(triggers).not.toContain('app/core/LazyInFn.ts');
+      expect(triggers).not.toContain('app/core/TypeOnly.ts');
+      expect(triggers).not.toContain('app/util/theme/index.test.ts');
+      expect(triggers).not.toContain('app/util/test/testSetup.js');
+      expect(triggers).not.toContain('app/util/test/setupHelper.ts');
+    });
+
+    it('discovers the real repo dependencies loaded by testSetup.js', () => {
       const triggers = getSetupFileDependencyTriggers();
 
       expect(triggers).toEqual(
         expect.arrayContaining([
-          { prefix: 'app/util/theme/', exact: false },
-          { prefix: 'app/lib/snaps/preinstalled-snaps.ts', exact: true },
-          { prefix: 'app/core/NotificationManager.js', exact: true },
+          'app/util/analytics/AnalyticsEventBuilder.ts',
+          'app/util/analytics/filterUndefinedValues.ts',
+          'app/util/theme/index.ts',
+          'app/util/device/index.js',
         ]),
+      );
+      expect(triggers.some((file) => file.startsWith('app/util/test/'))).toBe(
+        false,
       );
     });
 
-    it('triggers full suite when a testSetup.js dependency changes', () => {
+    it('triggers full suite when a transitive testSetup.js dependency changes', () => {
       const result = resolveUnitTestMode({
         eventName: 'pull_request',
-        diffEntries: [{ status: 'M', path: 'app/util/theme/index.ts' }],
-        setupDependencyTriggers: [{ prefix: 'app/util/theme/', exact: false }],
+        diffEntries: [{ status: 'M', path: 'app/util/device/index.js' }],
+        setupDependencyTriggers: ['app/util/device/index.js'],
       });
 
       expect(result.mode).toBe('full');
       expect(result.reason).toContain('testSetup.js dependency');
     });
 
-    it('matches exact file triggers without matching unrelated siblings', () => {
-      const triggers = [
-        { prefix: 'app/core/NotificationManager.js', exact: true },
-      ];
-
+    it.each([
+      ['app/util/theme/index.ts', true],
+      ['app/util/theme/index.test.ts', false],
+    ])('matchesSetupFileDependency(%s) returns %s', (filePath, expected) => {
       expect(
-        matchesSetupFileDependency('app/core/NotificationManager.js', triggers),
-      ).toBe(true);
-      expect(
-        matchesSetupFileDependency(
-          'app/core/NotificationManager.test.js',
-          triggers,
-        ),
-      ).toBe(false);
+        matchesSetupFileDependency(filePath, ['app/util/theme/index.ts']),
+      ).toBe(expected);
     });
   });
 
