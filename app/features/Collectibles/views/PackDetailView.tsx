@@ -32,6 +32,7 @@ import { JustOpenedSection } from '#app/features/Collectibles/components/JustOpe
 import { StatsRow } from '#app/features/Collectibles/components/StatsRow';
 import { CardTileSkeleton } from '#app/features/Collectibles/components/cards/CardTileSkeleton';
 import { PackDetailSkeleton } from '#app/features/Collectibles/components/packs/PackDetailSkeleton';
+import { PackOddsSheet } from '#app/features/Collectibles/components/packs/PackOddsSheet';
 import { LandingSection } from '#app/features/Collectibles/components/LandingSection';
 import FireSvg from '#app/features/Collectibles/assets/fire.svg';
 import {
@@ -148,6 +149,37 @@ function PacksSinceLastEpic({ packType }: { packType: string }) {
   );
 }
 
+interface HeaderProps {
+  onOpenOdds?: () => void;
+  canOpenOdds?: boolean;
+}
+
+function PackDetailHeader({ onOpenOdds, canOpenOdds = false }: HeaderProps) {
+  const { goBack } = useNavigation();
+
+  return (
+    <HeaderStandardGlass
+      isFloating={false}
+      backdrop="none"
+      onBack={goBack}
+      backButtonProps={{ accessibilityLabel: strings('navigation.back') }}
+      endAccessory={
+        <CapsuleGlass className="size-10 justify-center">
+          <ButtonIcon
+            iconName={IconName.Chart}
+            accessibilityLabel={strings(
+              'collectibles.pack_detail.odds_by_rarity',
+            )}
+            isDisabled={!canOpenOdds}
+            onPress={onOpenOdds}
+            testID={collectiblesTestIds.packDetailOddsButton}
+          />
+        </CapsuleGlass>
+      }
+    />
+  );
+}
+
 function PackDetailContent({
   packs,
   initialPackType,
@@ -164,6 +196,7 @@ function PackDetailContent({
   const networkTier = useNetworkTier();
   const carouselRef = useRef<CarouselRef>(null);
   const buySheetRef = useRef<SheetRef>(null);
+  const oddsSheetRef = useRef<SheetRef>(null);
 
   const [selectedCode, setSelectedCode] = useState(initialPackType);
 
@@ -187,6 +220,7 @@ function PackDetailContent({
   } = useCollectiblesPackTypeCards(pack?.code ?? '');
 
   const isSoldOut = packDetails?.availableCount === 0;
+  const hasOdds = Boolean(packDetails?.odds && packDetails.tierRanges);
   const canOpen = Boolean(packDetails) && !isPackError && !isSoldOut;
   const isLowHardware = hardwareTier === 'LOW';
   const slot = width * slotRatio;
@@ -246,6 +280,10 @@ function PackDetailContent({
 
   function openBuySheet() {
     buySheetRef.current?.present();
+  }
+
+  function openOddsSheet() {
+    oddsSheetRef.current?.present();
   }
 
   function renderCardsFooter() {
@@ -381,6 +419,8 @@ function PackDetailContent({
 
   return (
     <View className="flex-1">
+      <PackDetailHeader onOpenOdds={openOddsSheet} canOpenOdds={hasOdds} />
+
       <FlashList
         data={cards}
         numColumns={2}
@@ -422,13 +462,13 @@ function PackDetailContent({
       </View>
 
       <BuySheet ref={buySheetRef} packType={pack.code} />
+      <PackOddsSheet ref={oddsSheetRef} pack={packDetails} />
     </View>
   );
 }
 
 export function PackDetailView({ packType }: Props) {
   const { style } = useTailwind();
-  const { goBack } = useNavigation();
 
   const {
     data: catalogue,
@@ -474,25 +514,13 @@ export function PackDetailView({ packType }: Props) {
       style={style('flex-1 bg-background-default')}
       testID={collectiblesTestIds.packDetail}
     >
-      <HeaderStandardGlass
-        isFloating={false}
-        backdrop="none"
-        onBack={goBack}
-        backButtonProps={{ accessibilityLabel: strings('navigation.back') }}
-        endAccessory={
-          <CapsuleGlass className="size-10 justify-center">
-            <ButtonIcon
-              iconName={IconName.Chart}
-              accessibilityLabel={strings('collectibles.pack_detail.stats')}
-            />
-          </CapsuleGlass>
-        }
-      />
-
       {packs?.length && requestedPack ? (
         <PackDetailContent packs={packs} initialPackType={packType} />
-      ) : catalogue && !isLoading && !isError ? null : (
-        renderFallback()
+      ) : (
+        <>
+          <PackDetailHeader />
+          {catalogue && !isLoading && !isError ? null : renderFallback()}
+        </>
       )}
     </SafeAreaView>
   );
