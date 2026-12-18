@@ -1,13 +1,13 @@
 import migrate, { migrationVersion } from './115';
 import { captureException } from '@sentry/react-native';
-import { hasProperty } from '@metamask/utils';
+import { hasProperty } from '@metamask/type-utils';
 
 jest.mock('@sentry/react-native', () => ({
   captureException: jest.fn(),
 }));
 
-jest.mock('@metamask/utils', () => ({
-  ...jest.requireActual('@metamask/utils'),
+jest.mock('@metamask/type-utils', () => ({
+  ...jest.requireActual('@metamask/type-utils'),
   hasProperty: jest.fn(),
 }));
 
@@ -21,7 +21,7 @@ describe(`Migration ${migrationVersion}`, () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockHasProperty.mockImplementation(
-      jest.requireActual('@metamask/utils').hasProperty,
+      jest.requireActual('@metamask/type-utils').hasProperty,
     );
   });
 
@@ -124,7 +124,9 @@ describe(`Migration ${migrationVersion}`, () => {
       },
     };
 
-    const actualHasProperty = jest.requireActual('@metamask/utils').hasProperty;
+    const actualHasProperty = jest.requireActual(
+      '@metamask/type-utils',
+    ).hasProperty;
 
     mockHasProperty
       .mockImplementationOnce(actualHasProperty)
