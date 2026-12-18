@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Image,
+  Platform,
   StyleSheet,
   type DimensionValue,
   type ImageSourcePropType,
@@ -206,20 +207,35 @@ const VbaModuleAnimation = ({
   const isFocused = useIsFocused();
   const [hasRiveError, setHasRiveError] = useState(false);
   const [introStarted, setIntroStarted] = useState(false);
+  const [hasStartedOnce, setHasStartedOnce] = useState(false);
   // True once the start delay has passed on a ready view; gates the tilt.
   const [isBound, setIsBound] = useState(false);
   // Used as the RiveView key: bumping it remounts the view to replay.
   const [replayKey, setReplayKey] = useState(0);
+  // Set when the view stays pending past RIVE_LOAD_TIMEOUT_MS. Scoped to the
+  // replay: the next focus return gets its own attempt.
+  const [timedOutReplayKey, setTimedOutReplayKey] = useState<number | null>(
+    null,
+  );
   const [hasFocusedOnce, setHasFocusedOnce] = useState(isFocused);
   const [wasFocused, setWasFocused] = useState(isFocused);
   // Set on a focus return until the rest pose is written and the view
   // remounted, so the old view is not started again in the meantime.
   const [isReplayPending, setIsReplayPending] = useState(false);
+  // On Android, once the native RiveView is warm and has revealed its first
+  // frame, keep it mounted across focus returns instead of tearing down and
+  // recreating the native surface (which causes blank-frame flicker and stall).
+  const shouldKeepWarmOnAndroid =
+    Platform.OS === 'android' &&
+    hasStartedOnce &&
+    timedOutReplayKey !== replayKey;
   if (isFocused !== wasFocused) {
     setWasFocused(isFocused);
     if (isFocused && hasFocusedOnce) {
-      setIsReplayPending(true);
-      setIntroStarted(false);
+      if (!shouldKeepWarmOnAndroid) {
+        setIsReplayPending(true);
+        setIntroStarted(false);
+      }
     } else if (isFocused) {
       setHasFocusedOnce(true);
     }
@@ -227,11 +243,6 @@ const VbaModuleAnimation = ({
 
   const isBanner = mode === 'banner';
   const isLowHardware = useMemo(() => getHardwareTier() === 'LOW', []);
-  // Set when the view stays pending past RIVE_LOAD_TIMEOUT_MS. Scoped to the
-  // replay: the next focus return gets its own attempt.
-  const [timedOutReplayKey, setTimedOutReplayKey] = useState<number | null>(
-    null,
-  );
   const hasLoadTimedOut = timedOutReplayKey === replayKey;
   const shouldLoadRiveFile = reduceMotion === false && !isLowHardware;
   // Pass undefined when animation cannot run so the 1.1 MB .riv is not decoded.
@@ -320,6 +331,14 @@ const VbaModuleAnimation = ({
     ) {
       return undefined;
     }
+    if (shouldKeepWarmOnAndroid) {
+      if (isBanner) {
+        setIsBound(true);
+      }
+      return (): void => {
+        setIsBound(false);
+      };
+    }
     let revealTimer: ReturnType<typeof setTimeout> | undefined;
     setIntroStarted(false);
 
@@ -329,10 +348,10 @@ const VbaModuleAnimation = ({
       } else {
         startVbaIntro(viewRef, instance);
       }
-      revealTimer = setTimeout(
-        () => setIntroStarted(true),
-        VBA_MODULE_INTRO_REVEAL_DELAY_MS,
-      );
+      revealTimer = setTimeout(() => {
+        setIntroStarted(true);
+        setHasStartedOnce(true);
+      }, VBA_MODULE_INTRO_REVEAL_DELAY_MS);
     }, playDelayMs);
 
     return (): void => {
@@ -351,6 +370,7 @@ const VbaModuleAnimation = ({
     isViewReady,
     playDelayMs,
     replayKey,
+    shouldKeepWarmOnAndroid,
     viewRef,
   ]);
 

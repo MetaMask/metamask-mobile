@@ -35,6 +35,8 @@ import {
   VBA_CUF_ENTRY_SURFACE,
 } from '../../../Ramp/Views/VirtualBankAccount/vbaCufTags';
 import { fireImpact, ImpactMoment } from '../../../../../util/haptics';
+import { getHardwareTier } from '../../../../../util/deviceCapability';
+import { expectButtonContentWrapperNotCollapsable } from '../../../../../util/test/expectButtonContentWrapperNotCollapsable';
 import { EMPTY_VBA_ONBOARDING_SNAPSHOT } from '../../../Ramp/Views/VirtualBankAccount/vbaOnboardingSnapshot';
 import {
   COMPONENT_NAMES,
@@ -103,6 +105,10 @@ jest.mock('../../../../../util/Logger', () => ({
     error: jest.fn(),
     log: jest.fn(),
   },
+}));
+jest.mock('../../../../../util/deviceCapability', () => ({
+  ...jest.requireActual('../../../../../util/deviceCapability'),
+  getHardwareTier: jest.fn(() => 'HIGH'),
 }));
 
 jest.mock('../../hooks/useReduceMotion', () => {
@@ -1179,6 +1185,45 @@ describe('MoneyVbaHomeCard', () => {
           MONEY_VBA_HOME_CARD_CONFIG[variant].heroAnimation,
         ).toBeUndefined();
       },
+    );
+
+    it('keeps the mounted view warm instead of calling reset on Android refocus', async () => {
+      const originalPlatformOs = Platform.OS;
+      Platform.OS = 'android';
+      try {
+        render(<MoneyVbaHomeCard variant="kyc_pending" />);
+
+        await refocus();
+
+        expect(mockRiveView.reset).not.toHaveBeenCalled();
+        expect(mockRiveView.play).not.toHaveBeenCalled();
+      } finally {
+        Platform.OS = originalPlatformOs;
+      }
+    });
+
+    it('renders only the static art on LOW hardware tier', () => {
+      jest.mocked(getHardwareTier).mockReturnValueOnce('LOW');
+
+      const { getByTestId, queryByTestId } = render(
+        <MoneyVbaHomeCard variant="kyc_pending" />,
+      );
+
+      expect(
+        getByTestId(MONEY_VBA_HOME_CARD_HERO_TEST_IDS.FALLBACK),
+      ).toBeOnTheScreen();
+      expect(queryByTestId(MONEY_VBA_HOME_CARD_HERO_TEST_IDS.RIVE)).toBeNull();
+    });
+  });
+
+  it('keeps the CTA button content wrapper non-collapsable to prevent Android Fabric crash', () => {
+    const { getByTestId } = render(
+      <MoneyVbaHomeCard variant="identity_verified" />,
+    );
+
+    expectButtonContentWrapperNotCollapsable(
+      getByTestId(MONEY_VBA_HOME_CARD_TEST_IDS.identity_verified.CTA_BUTTON),
+      strings('money.vba_home_card.identity_verified.cta'),
     );
   });
 });

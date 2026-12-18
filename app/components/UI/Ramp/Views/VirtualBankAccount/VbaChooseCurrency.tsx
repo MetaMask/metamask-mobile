@@ -28,6 +28,7 @@ import { VbaChooseCurrencySelectorsIDs } from './VbaChooseCurrency.testIds';
 import { useSelector } from 'react-redux';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import { getAndroidVbaSurfaceRipple } from './androidPressFeedback';
 
 const CURRENCY_FLAGS: Record<VbaSourceCurrency, string> = {
   BRL: '🇧🇷',
@@ -107,6 +108,7 @@ const VbaChooseCurrency = () => {
             return (
               <Pressable
                 key={currency}
+                android_ripple={getAndroidVbaSurfaceRipple()}
                 onPress={handleSelect}
                 accessibilityRole="button"
                 accessibilityLabel={strings(

@@ -91,9 +91,11 @@ import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagC
 import { AVENIA_URL, MOONPAY_RISK_URL } from './constants';
 import { markVbaAccountDetailsViewed } from './vbaAccountDetailsViewedStorage';
 import { formatIbanForDisplay } from './formatIban';
+import { getAndroidVbaButtonRipple } from './androidPressFeedback';
 
 const DEFAULT_POLL_INTERVAL_MS = 10_000;
 const CONSTRAINED_POLL_INTERVAL_MS = 30_000;
+const MAX_CONFLICT_RETRIES = 2;
 
 export const VbaDetailsSelectorsIDs = {
   CONTAINER: 'vba-details-container',
@@ -162,7 +164,7 @@ const readCachedInstructions = (
   walletAddress: string | null | undefined,
   sourceCurrency: string | undefined,
 ): AutorampDepositInstructions | null => {
-  if (!walletAddress) {
+  if (!walletAddress || !sourceCurrency) {
     return null;
   }
   const autoramp = findUsableAutoramp(
@@ -175,10 +177,7 @@ const readCachedInstructions = (
   }
   // An account without a stored fiat may be in another currency; refreshDeposit
   // must confirm it before its details can show for this one.
-  if (
-    sourceCurrency &&
-    autoramp.depositRailsSummary?.currency !== sourceCurrency
-  ) {
+  if (autoramp.depositRailsSummary?.currency !== sourceCurrency) {
     return null;
   }
   return getCachedDepositInstructions(autoramp.id);
@@ -337,6 +336,8 @@ const VbaDetails = () => {
   const [isDebugOpen, setIsDebugOpen] = useState(false);
   const isMountedRef = useRef(true);
   const pollingDoneRef = useRef(false);
+  const consecutiveConflictRetriesRef = useRef(0);
+  const detailsViewedRef = useRef(false);
   const pixFetchTraceIdRef = useRef<string | null>(null);
   const pixFetchTraceSettledRef = useRef(false);
   const transactionsFetchedForRef = useRef<string | null>(null);
@@ -617,6 +618,8 @@ const VbaDetails = () => {
     setStateAccountKey(nextKey);
     // A reused route or an account switch must not keep the previous details.
     pollingDoneRef.current = false;
+    consecutiveConflictRetriesRef.current = 0;
+    detailsViewedRef.current = false;
     transactionsFetchedForRef.current = null;
     setInstructions(readCachedInstructions(walletAddress, sourceCurrency));
     setLoadError(false);
@@ -684,6 +687,7 @@ const VbaDetails = () => {
       inFlight = true;
       try {
         await refreshDeposit();
+        consecutiveConflictRetriesRef.current = 0;
         if (!cancelled && accountKeyRef.current === requestKey) {
           setLoadError(false);
         }
@@ -694,6 +698,17 @@ const VbaDetails = () => {
           }
           const destinationId = logAccountCreateFailure(error.result);
           if (!destinationId) {
+            consecutiveConflictRetriesRef.current += 1;
+            if (consecutiveConflictRetriesRef.current >= MAX_CONFLICT_RETRIES) {
+              pollingDoneRef.current = true;
+              navigateToVbaOnboardingDestination(
+                navigation,
+                ACCOUNT_CREATE_ERROR_DESTINATION.generic,
+                undefined,
+                getAccountCreateFailureLogFields(error.result),
+                sourceCurrency,
+              );
+            }
             return;
           }
           pollingDoneRef.current = true;
@@ -738,8 +753,10 @@ const VbaDetails = () => {
     sourceCurrency,
   ]);
 
-  const isApproved = autorampStatus === 'Approved';
-  const detailsViewedRef = useRef(false);
+  const hasCurrentAccountState = stateAccountKey === accountKey;
+  const currentInstructions = hasCurrentAccountState ? instructions : null;
+  const currentAutorampStatus = hasCurrentAccountState ? autorampStatus : null;
+  const isApproved = currentAutorampStatus === 'Approved';
 
   // The account-ready screen shows once the autoramp is approved. A return to
   // an existing account reports it too; the ref keeps polling re-renders quiet.
@@ -757,13 +774,13 @@ const VbaDetails = () => {
   }, [isApproved, sourceCurrency]);
 
   useEffect(() => {
-    if (!loadError || !isApproved || instructions) {
+    if (!loadError || !isApproved || currentInstructions) {
       return;
     }
     AccessibilityInfo.announceForAccessibility(
       strings('virtual_bank_account.vba_details.load_error'),
     );
-  }, [instructions, isApproved, loadError]);
+  }, [currentInstructions, isApproved, loadError]);
 
   const handleDone = useCallback(() => {
     finishPixFetchTrace(false, VBA_CUF_END_REASON.BAILED);
@@ -830,7 +847,10 @@ const VbaDetails = () => {
     setIsDebugOpen(false);
   }, []);
 
-  const rows = useMemo(() => buildDetailRows(instructions), [instructions]);
+  const rows = useMemo(
+    () => buildDetailRows(currentInstructions),
+    [currentInstructions],
+  );
   const handleShareDetails = useCallback(() => {
     const message = formatBankDetailsForCopy(rows);
     playSelection().catch(() => undefined);
@@ -840,7 +860,6 @@ const VbaDetails = () => {
       });
     });
   }, [rows]);
-  const hasCurrentAccountState = stateAccountKey === accountKey;
   let accountDetailsContentState: VbaScreenContentState =
     VBA_SCREEN_CONTENT_STATE.EMPTY;
   if (loadError) {
@@ -884,13 +903,15 @@ const VbaDetails = () => {
     });
   }, [hasShownDetails, walletAddress]);
   const isBankTransfer =
-    instructions?.type === 'UsBank' ||
-    instructions?.type === 'Sepa' ||
-    (!instructions && (sourceCurrency === 'USD' || sourceCurrency === 'EUR'));
+    currentInstructions?.type === 'UsBank' ||
+    currentInstructions?.type === 'Sepa' ||
+    (!currentInstructions &&
+      (sourceCurrency === 'USD' || sourceCurrency === 'EUR'));
   // Share lives in the header, and only for a US or SEPA bank transfer with
   // rows; Pix has no share action.
   const showShareButton =
-    (instructions?.type === 'UsBank' || instructions?.type === 'Sepa') &&
+    (currentInstructions?.type === 'UsBank' ||
+      currentInstructions?.type === 'Sepa') &&
     rows.length > 0;
   const endButtonIconProps = useMemo(
     () =>
@@ -910,11 +931,11 @@ const VbaDetails = () => {
   );
   // MoonPay's legal line names Brazil, so it follows the Pix (BRL) rail, not
   // the user's country. The US and SEPA bank transfer layouts never show it.
-  const showProviderDisclosure = instructions
-    ? instructions.type === 'Pix'
+  const showProviderDisclosure = currentInstructions
+    ? currentInstructions.type === 'Pix'
     : sourceCurrency === 'BRL';
   const showRiskDisclosure =
-    instructions?.type === 'UsBank' && rows.length > 0 && !loadError;
+    currentInstructions?.type === 'UsBank' && rows.length > 0 && !loadError;
 
   const skeletonMotion = hardwareTier === 'LOW' ? { autoPlay: false } : {};
   // The row count mirrors the rail's real rows: four for a SEPA or US bank
@@ -1130,6 +1151,7 @@ const VbaDetails = () => {
           variant={ButtonVariant.Primary}
           size={ButtonSize.Lg}
           isFullWidth
+          android_ripple={getAndroidVbaButtonRipple()}
           onPress={handleDonePress}
           testID={VbaDetailsSelectorsIDs.DONE_BUTTON}
         >

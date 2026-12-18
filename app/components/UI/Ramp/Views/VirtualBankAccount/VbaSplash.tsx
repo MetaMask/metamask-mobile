@@ -30,6 +30,7 @@ import moneyVbaGetStartedArt from '../../../../../images/money-vba-get-started-a
 import { useReduceMotionState } from '../../../Money/hooks/useReduceMotion';
 import { VbaSplashSelectorsIDs } from './VbaSplash.testIds';
 import { VBA_SPLASH_THEME } from './vbaSplashTheme';
+import { getAndroidVbaButtonRipple } from './androidPressFeedback';
 
 /** Stagger and motion, from the design preview (#41160). */
 const TEXT_DURATION_MS = 700;
@@ -326,6 +327,7 @@ const VbaSplash = ({
             // screen (tapping Get started triggers navigation), Android crashes
             // re-parenting the label ("addViewAt: ... View already has a parent").
             contentWrapperProps={{ collapsable: false }}
+            android_ripple={getAndroidVbaButtonRipple()}
             onPress={onGetStarted}
             testID={VbaSplashSelectorsIDs.CTA_BUTTON}
           >

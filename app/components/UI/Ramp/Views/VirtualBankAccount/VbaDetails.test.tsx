@@ -1771,6 +1771,60 @@ describe('VbaDetails', () => {
     );
   });
 
+  it('bounds repeated HTTP 409 conflicts instead of polling forever', async () => {
+    jest.useFakeTimers();
+    try {
+      setAutoramps([]);
+      mockHydrate.mockResolvedValue({
+        autorampStatus: 'needs_source_currency',
+      });
+      mockCreateAutoramp.mockRejectedValue({
+        httpStatus: 409,
+        traceId: 'conflict-trace',
+      });
+
+      renderWithProvider(<VbaDetails />);
+
+      await waitFor(() => {
+        expect(mockCreateAutoramp).toHaveBeenCalledTimes(1);
+      });
+      expect(mockNavigateToVbaOnboardingDestination).not.toHaveBeenCalled();
+
+      await act(async () => {
+        jest.advanceTimersByTime(10_000);
+      });
+
+      await waitFor(() => {
+        expect(mockCreateAutoramp).toHaveBeenCalledTimes(2);
+      });
+      expect(mockNavigateToVbaOnboardingDestination).toHaveBeenCalledWith(
+        expect.anything(),
+        'accountCreateGeneric',
+        undefined,
+        { httpStatus: 409, traceId: 'conflict-trace' },
+        'BRL',
+      );
+
+      // Polling must stay stopped after hitting the conflict retry bound.
+      await act(async () => {
+        jest.advanceTimersByTime(30_000);
+      });
+      expect(mockCreateAutoramp).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('ignores cached deposit details when source currency is not resolved', () => {
+    mockRegionOverride = 'ZZ';
+    setAutoramps([approvedAutoramp]);
+    setCachedDepositInstructions('ar-1', pixInstructions);
+
+    const { queryByTestId } = renderWithProvider(<VbaDetails />);
+
+    expect(queryByTestId(VbaDetailsSelectorsIDs.PIX_CODE)).toBeNull();
+  });
+
   it('ignores an account creation failure after leaving the screen', async () => {
     let rejectCreate: ((reason: unknown) => void) | undefined;
     setAutoramps([]);
