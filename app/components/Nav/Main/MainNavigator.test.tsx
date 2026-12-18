@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-deprecated -- Screen children are typed with react-test-renderer */
 import React from 'react';
 import MainNavigator from './MainNavigator';
-import { collectiblesRoutes } from '../../UI/Collectibles/routeNames';
+import { collectiblesRoutes } from '#app/features/Collectibles/routeNames';
 import renderWithProvider from '../../../util/test/renderWithProvider';
 import initialRootState from '../../../util/test/initial-root-state';
 import Routes from '../../../constants/navigation/Routes';
@@ -199,8 +199,8 @@ jest.mock(
   }),
 );
 
-jest.mock('../../UI/Collectibles/selectors/featureFlags', () => ({
-  ...jest.requireActual('../../UI/Collectibles/selectors/featureFlags'),
+jest.mock('#app/features/Collectibles/selectors/featureFlags', () => ({
+  ...jest.requireActual('#app/features/Collectibles/selectors/featureFlags'),
   selectCollectiblesEnabled: (state: unknown) =>
     mockSelectCollectiblesEnabled(state),
 }));
@@ -543,7 +543,6 @@ describe('MainNavigator', () => {
                   minimumVersion: '0.0.1',
                 },
                 homeTMCU1276AbtestHeaderNavBar: 'searchFocused',
-                socialAiTSA1122AbtestSocialBundleV1: 'treatment',
               },
             },
           },
@@ -935,7 +934,6 @@ describe('MainNavigator', () => {
                   enabled: true,
                   minimumVersion: '0.0.1',
                 },
-                socialAiTSA1122AbtestSocialBundleV1: 'treatment',
               },
             },
           },
@@ -992,7 +990,6 @@ describe('MainNavigator', () => {
                   enabled: true,
                   minimumVersion: '0.0.1',
                 },
-                socialAiTSA1122AbtestSocialBundleV1: 'treatment',
               },
             },
           },
@@ -1013,29 +1010,6 @@ describe('MainNavigator', () => {
       );
     });
 
-    const stateWithSocialArm = (variant: string) => ({
-      ...initialRootState,
-      engine: {
-        ...initialRootState.engine,
-        backgroundState: {
-          ...initialRootState.engine.backgroundState,
-          RemoteFeatureFlagController: {
-            ...initialRootState.engine.backgroundState
-              .RemoteFeatureFlagController,
-            remoteFeatureFlags: {
-              ...initialRootState.engine.backgroundState
-                .RemoteFeatureFlagController.remoteFeatureFlags,
-              aiSocialLeaderboardEnabled: {
-                enabled: true,
-                minimumVersion: '0.0.1',
-              },
-              socialAiTSA1122AbtestSocialBundleV1: variant,
-            },
-          },
-        },
-      },
-    });
-
     it('shares slide-from-right options on one Group for Social leaderboard screens', () => {
       const stateWithSocialLeaderboard = {
         ...initialRootState,
@@ -1053,7 +1027,6 @@ describe('MainNavigator', () => {
                   enabled: true,
                   minimumVersion: '0.0.1',
                 },
-                socialAiTSA1122AbtestSocialBundleV1: 'control',
               },
             },
           },
@@ -2044,7 +2017,6 @@ describe('MainNavigator', () => {
                 enabled: true,
                 minimumVersion: '0.0.1',
               },
-              socialAiTSA1122AbtestSocialBundleV1: 'treatment',
             },
           },
         },
@@ -2176,7 +2148,6 @@ describe('MainNavigator', () => {
               ...initialRootState.engine.backgroundState
                 .RemoteFeatureFlagController.remoteFeatureFlags,
               aiSocialLeaderboardEnabled: { enabled, minimumVersion: '0.0.1' },
-              socialAiTSA1122AbtestSocialBundleV1: 'control',
             },
           },
         },
@@ -2200,7 +2171,7 @@ describe('MainNavigator', () => {
   describe('Rewards route placement across the Header & NavBar arms', () => {
     const stateForArm = (
       headerNavBarVariant?: string,
-      socialV1Variant?: string,
+      socialEnabled = true,
     ) => ({
       ...initialRootState,
       engine: {
@@ -2214,14 +2185,11 @@ describe('MainNavigator', () => {
               ...initialRootState.engine.backgroundState
                 .RemoteFeatureFlagController.remoteFeatureFlags,
               aiSocialLeaderboardEnabled: {
-                enabled: true,
+                enabled: socialEnabled,
                 minimumVersion: '0.0.1',
               },
               ...(headerNavBarVariant
                 ? { homeTMCU1276AbtestHeaderNavBar: headerNavBarVariant }
-                : {}),
-              ...(socialV1Variant
-                ? { socialAiTSA1122AbtestSocialBundleV1: socialV1Variant }
                 : {}),
             },
           },
@@ -2281,7 +2249,7 @@ describe('MainNavigator', () => {
     );
 
     it('keeps the root-stack fallback in control, where the nearer tab wins', () => {
-      const state = stateForArm('control');
+      const state = stateForArm('control', false);
       const container = renderWithProvider(<MainNavigator />, { state });
 
       // Registered in both arms so the route always resolves. Control also has
@@ -2294,29 +2262,9 @@ describe('MainNavigator', () => {
       expect(tabs).not.toContain(Routes.SOCIAL.TAB);
     });
 
-    it('lets the Social V1 treatment own the refreshed navigation from the header control arm', () => {
+    it('lets Social V1 own the refreshed navigation from the header control arm', () => {
       mockSelectIsMoneyAccountVisible.mockReturnValue(true);
-      const baseState = stateForArm('control', 'treatment');
-      const state = {
-        ...baseState,
-        engine: {
-          ...baseState.engine,
-          backgroundState: {
-            ...baseState.engine.backgroundState,
-            RemoteFeatureFlagController: {
-              ...baseState.engine.backgroundState.RemoteFeatureFlagController,
-              remoteFeatureFlags: {
-                ...baseState.engine.backgroundState.RemoteFeatureFlagController
-                  .remoteFeatureFlags,
-                aiSocialLeaderboardEnabled: {
-                  enabled: false,
-                  minimumVersion: '0.0.1',
-                },
-              },
-            },
-          },
-        },
-      };
+      const state = stateForArm('control');
       const container = renderWithProvider(<MainNavigator />, { state });
 
       const tabs = homeTabNames(container, state).filter(
@@ -2334,9 +2282,9 @@ describe('MainNavigator', () => {
       ).toBe('trade');
     });
 
-    it('keeps legacy Social users on the existing tab layout', () => {
+    it('keeps Social users on the existing tab layout', () => {
       mockSelectIsMoneyAccountVisible.mockReturnValue(true);
-      const state = stateForArm('tradeFocused', 'control');
+      const state = stateForArm('tradeFocused');
       const container = renderWithProvider(<MainNavigator />, { state });
 
       expect(homeTabNames(container, state)).toEqual([
@@ -2350,12 +2298,12 @@ describe('MainNavigator', () => {
     });
 
     it.each([
-      ['searchFocused', 'search'],
-      ['tradeFocused', 'trade'],
+      ['searchFocused', 'search', false],
+      ['tradeFocused', 'trade', true],
     ])(
       'hands the %s arm trailing action to the floating bar',
-      (arm, trailingAction) => {
-        const state = stateForArm(arm);
+      (arm, trailingAction, socialEnabled) => {
+        const state = stateForArm(arm, socialEnabled);
         const container = renderWithProvider(<MainNavigator />, { state });
 
         expect(
@@ -2364,8 +2312,11 @@ describe('MainNavigator', () => {
       },
     );
 
-    const stateForInterim = (headerNavBarVariant: string) => {
-      const state = stateForArm(headerNavBarVariant);
+    const stateForInterim = (
+      headerNavBarVariant: string,
+      socialEnabled = true,
+    ) => {
+      const state = stateForArm(headerNavBarVariant, socialEnabled);
       const { RemoteFeatureFlagController } = state.engine.backgroundState;
       return {
         ...state,
@@ -2391,7 +2342,7 @@ describe('MainNavigator', () => {
     it.each(['control', 'searchFocused'])(
       'keeps Rewards as a tab with no Social tab when the interim flag is on over %s',
       (arm) => {
-        const state = stateForInterim(arm);
+        const state = stateForInterim(arm, false);
         const container = renderWithProvider(<MainNavigator />, { state });
 
         const tabs = homeTabNames(container, state);
@@ -2421,21 +2372,9 @@ describe('MainNavigator', () => {
       )[0]?.props?.component?.displayName;
 
     it.each(['searchFocused', 'tradeFocused'])(
-      'mounts Social V1 as the Social tab in %s when TSA-1122 is treatment',
+      'mounts Social V1 as the Social tab in %s when the Social kill switch is on',
       (arm) => {
-        const state = stateForArm(arm, 'treatment');
-        const container = renderWithProvider(<MainNavigator />, { state });
-
-        const componentName = socialTabComponentName(container, state);
-
-        expect(componentName).toBe('withSocialAccountGate(SocialV1View)');
-      },
-    );
-
-    it.each(['searchFocused', 'tradeFocused'])(
-      'keeps Social V1 as the Social tab in %s when TSA-1122 is control',
-      (arm) => {
-        const state = stateForArm(arm, 'control');
+        const state = stateForArm(arm);
         const container = renderWithProvider(<MainNavigator />, { state });
 
         const componentName = socialTabComponentName(container, state);

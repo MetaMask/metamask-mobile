@@ -10,7 +10,7 @@ import { CampaignOptInError } from '../../../../../../core/Engine/controllers/re
 import Routes from '../../../../../../constants/navigation/Routes';
 import { ConfirmationLaunchSource } from '../../../../../Views/confirmations/components/confirm/confirm-component';
 import { createMoneyAccountSweepstakesLocalizedText } from './testUtils';
-import { selectIsSocialV1Enabled } from '../../../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../../../selectors/featureFlagController/socialLeaderboard';
 import { selectProfileControllerProfile } from '../../../../../../selectors/profileController';
 
 const mockNavigate = jest.fn();
@@ -177,7 +177,7 @@ describe('MoneyAccountSweepstakesCampaignCTA', () => {
     mockIsSocialV1Enabled = false;
     mockProfile = undefined;
     mockUseSelector.mockImplementation((selector: unknown) => {
-      if (selector === selectIsSocialV1Enabled) {
+      if (selector === selectSocialLeaderboardEnabled) {
         return mockIsSocialV1Enabled;
       }
       if (selector === selectProfileControllerProfile) {

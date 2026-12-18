@@ -11547,7 +11547,6 @@
       "network_fee": "네트워크 수수료",
       "bridge_fee": "브릿지 제공자 수수료",
       "provider_fee": "공급자 수수료",
-      "lighter_fee": "Lighter 수수료",
       "sending": "전송 중"
     },
     "title": {

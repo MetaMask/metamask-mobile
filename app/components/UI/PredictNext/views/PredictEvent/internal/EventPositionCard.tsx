@@ -14,7 +14,9 @@ import {
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../../locales/i18n';
 import {
+  getGameOutcomeLabel,
   getGameTeamPresentation,
+  isDrawOutcome,
   type GameTeamPresentation,
 } from '../../../events/game';
 import {
@@ -91,8 +93,10 @@ const getTitle = (
     return getOutcomeName(position.side, position.context);
   }
   const outcome =
-    position.context?.outcomeLabel ??
-    (heldOutcome?.label || getOutcomeName(position.side));
+    heldOutcome && isDrawOutcome(heldOutcome)
+      ? getGameOutcomeLabel(heldOutcome)
+      : (position.context?.outcomeLabel ??
+        (heldOutcome?.label || getOutcomeName(position.side)));
   const label =
     market?.group?.groupType === 'choice' ? market.group.label : undefined;
   const name = label ? `${label} ${outcome}` : outcome;
