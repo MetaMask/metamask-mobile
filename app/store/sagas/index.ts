@@ -578,7 +578,8 @@ export function* startAppServices() {
       (await import('#app/core/Social')).startSocialSession(),
     );
   } catch {
-    // Explicit entry retries initialization after vault recovery.
+    // Explicit entry retries after vault recovery. Never forward raw auth errors.
+    Logger.error(new Error('Social session initialization failed at startup'));
   }
 
   // Start DeeplinkManager and process branch deeplinks
