@@ -42,6 +42,7 @@ export const collectiblesTestIds = {
   packDetailCardsEmpty: 'collectibles-pack-detail-cards-empty',
   packDetailOpenButton: 'collectibles-pack-detail-open',
   packDetailUnavailable: 'collectibles-pack-detail-unavailable',
+  packDetailEpicHunt: 'collectibles-pack-detail-epic-hunt',
   packDetailOddsButton: 'collectibles-pack-detail-odds-button',
   packOddsSheet: 'collectibles-pack-odds-sheet',
   packOddsClose: 'collectibles-pack-odds-close',
@@ -76,7 +77,6 @@ export const collectiblesTestIds = {
   packsTileArtPlaceholder: (code: string) =>
     `collectibles-packs-tile-art-placeholder-${code}`,
   epicHuntInfoSheet: 'collectibles-epic-hunt-info-sheet',
-  epicHuntInfoClose: 'collectibles-epic-hunt-info-close',
   epicHuntGauge: (code: string) => `collectibles-epic-hunt-gauge-${code}`,
   collectionValue: 'collectibles-collection-value',
   collectionSearch: 'collectibles-collection-search',
