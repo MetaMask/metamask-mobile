@@ -239,9 +239,13 @@ const PerpsModeSwitchPill = ({
     <ButtonBase
       size={ButtonBaseSize.Sm}
       className={(pressed) =>
-        isCapsule
-          ? 'h-10 rounded-full bg-transparent px-3'
-          : `h-8 rounded-full border bg-default px-3 ${pressed ? 'bg-pressed' : ''}`
+        // Dim the content on press (like spot token rows) instead of swapping
+        // the background.
+        `${
+          isCapsule
+            ? 'h-10 rounded-full bg-transparent px-3'
+            : 'h-8 rounded-full border bg-default px-3'
+        } ${pressed ? 'opacity-70' : ''}`
       }
       style={[borderStyle, { minWidth: MIN_WIDTH }]}
       onPress={handlePress}
