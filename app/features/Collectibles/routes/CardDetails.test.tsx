@@ -8,6 +8,7 @@ import { backgroundState } from '#app/util/test/initial-root-state';
 import { strings } from '../../../../locales/i18n';
 import ClipboardManager from '../../../core/ClipboardManager';
 import { getFormatters } from '#app/components/hooks/useFormatters';
+import { renderShortAddress } from '#app/util/address';
 import { hourMs, minuteMs } from '../Collectibles.constants';
 import { mockRevealedCard } from '../mocks/revealedCard';
 import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
@@ -145,7 +146,7 @@ describe('CardDetailsScreen', () => {
     expect(
       screen.getByText(strings('collectibles.card_details.token_details')),
     ).toBeOnTheScreen();
-    expect(screen.getByText(tokenId)).toBeOnTheScreen();
+    expect(screen.getByText(renderShortAddress(tokenId))).toBeOnTheScreen();
     expect(screen.getByText('pnft')).toBeOnTheScreen();
   });
 
@@ -331,7 +332,7 @@ describe('CardDetailsScreen', () => {
     const otherOwner = 'Other222222222222222222222222222222222222222';
     render(buildCard({ owner: otherOwner, sourcePackType: 'pokemon-50' }));
 
-    expect(screen.getByText(otherOwner)).toBeOnTheScreen();
+    expect(screen.getByText(renderShortAddress(otherOwner))).toBeOnTheScreen();
     expect(
       screen.getByRole('button', {
         name: strings('collectibles.card_details.open_pack'),

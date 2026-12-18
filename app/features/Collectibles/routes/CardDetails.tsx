@@ -152,9 +152,7 @@ export function CardDetailsScreen() {
   const isInWallet = Boolean(
     card && walletCards?.items.some((item) => item.cardId === card.cardId),
   );
-  const isOwner = Boolean(
-    (card?.owner && card.owner === account?.address) || isInWallet,
-  );
+  const isOwner = card?.owner ? card.owner === account?.address : isInWallet;
   const offer = card?.buyback;
   const timeLeftMs =
     offer?.expiresAt === undefined ? undefined : offer.expiresAt - now;
