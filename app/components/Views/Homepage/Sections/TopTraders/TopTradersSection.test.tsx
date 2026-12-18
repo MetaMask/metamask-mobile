@@ -63,6 +63,7 @@ const mockTraders = [
     pnlPerChain: { base: 963000 },
     followerCount: 1200,
     isFollowing: false,
+    isFollowReady: true,
   },
 ];
 

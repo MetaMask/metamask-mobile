@@ -202,6 +202,23 @@ export function setupLeaderboardApiMock(
 ): SocialRequestSpy {
   clearLeaderboardApiMock();
   restorePreferences = mockPreferences(options.notificationPrefs);
+  const call = getLeaderboardMessengerSpy();
+  const delegate = call.getMockImplementation();
+  let remainingFollowingFailures = options.followingFailuresBeforeSuccess ?? 0;
+  call.mockImplementation((action, ...args) => {
+    if (action === 'SocialService:fetchFollowing' && options.following) {
+      return remainingFollowingFailures-- > 0
+        ? Promise.reject(new Error('Following unavailable'))
+        : Promise.resolve({ following: options.following });
+    }
+    if (
+      action === 'SocialController:followTrader' ||
+      action === 'SocialController:unfollowTrader'
+    ) {
+      return Promise.resolve();
+    }
+    return delegate?.(action, ...args);
+  });
   const observe = jest.fn<void, [SocialRequest]>();
   requestSpy = observe;
   const {

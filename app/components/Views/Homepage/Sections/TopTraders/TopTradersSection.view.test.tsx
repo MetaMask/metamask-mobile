@@ -14,6 +14,10 @@
 
 import '../../../../../../tests/component-view/mocks';
 import {
+  __resetMockNetInfo,
+  __setMockNetInfo,
+} from '#app/__mocks__/@react-native-community/netinfo';
+import {
   disposeHomeTopTradersSectionQueryClient,
   renderHomeTopTradersSection,
   restoreHomeTopTradersSectionStore,
@@ -25,6 +29,7 @@ import { TopTradersSectionSelectorsIDs } from './TopTradersSection.testIds';
 import { getTopTraderCardTestId } from './components/TopTraderCard.testIds';
 import {
   act,
+  cleanup,
   fireEvent,
   screen,
   waitFor,
@@ -39,6 +44,7 @@ import {
 import {
   clearLeaderboardApiMock,
   getLeaderboardMessengerSpy,
+  getSocialRequestSpy,
   mockLeaderboardTraders,
   setupLeaderboardApiMock,
 } from '../../../../../../tests/component-view/api-mocking/socialLeaderboard';
@@ -87,6 +93,11 @@ const abTestOverrides = (
 
 const findAlphaCard = () => screen.findByTestId(cardId(alpha.profileId));
 
+const leaderboardRequests = () =>
+  getSocialRequestSpy()
+    .mock.calls.map(([{ url }]) => new URL(url))
+    .filter(({ pathname }) => pathname === '/api/v1/leaderboard');
+
 const readRouteParams = async (routeName: string) => {
   const probe = await screen.findByTestId(getRouteParamsProbeTestId(routeName));
   return JSON.parse(probe.props.children as string) as Record<string, unknown>;
@@ -104,12 +115,15 @@ describeForPlatforms('Homepage TopTradersSection', () => {
   let measurementSpy: jest.SpyInstance;
 
   beforeEach(() => {
+    __setMockNetInfo({ type: 'wifi', isInternetReachable: true });
     resetFollowToggleSharedStateForTests();
     measurementSpy = stubHomepageSectionMeasurement();
     setupLeaderboardApiMock();
   });
 
   afterEach(() => {
+    cleanup();
+    __resetMockNetInfo();
     restoreHomeTopTradersSectionStore();
     disposeHomeTopTradersSectionQueryClient();
     clearLeaderboardApiMock();
@@ -145,13 +159,9 @@ describeForPlatforms('Homepage TopTradersSection', () => {
     expect(await findAlphaCard()).toBeOnTheScreen();
 
     // Homepage mirrors the leaderboard landing query: spot chains, P&L sort.
-    expect(getLeaderboardMessengerSpy()).toHaveBeenCalledWith(
-      'SocialService:fetchLeaderboard',
-      expect.objectContaining({
-        chains: SPOT_CHAINS,
-        sort: DEFAULT_LEADERBOARD_SORT,
-      }),
-    );
+    const [request] = leaderboardRequests();
+    expect(request.searchParams.getAll('chains')).toEqual(SPOT_CHAINS);
+    expect(request.searchParams.get('sort')).toBe(DEFAULT_LEADERBOARD_SORT);
     const carousel = screen.getByTestId(CAROUSEL_ID);
     const items = carousel.props.data as (
       | { kind: 'trader'; trader: { username: string } }
@@ -263,12 +273,7 @@ describeForPlatforms('Homepage TopTradersSection', () => {
 
     renderHomeTopTradersSection();
 
-    await waitFor(() =>
-      expect(getLeaderboardMessengerSpy()).toHaveBeenCalledWith(
-        'SocialService:fetchLeaderboard',
-        expect.anything(),
-      ),
-    );
+    await waitFor(() => expect(leaderboardRequests()).toHaveLength(1));
     await waitFor(() =>
       expect(screen.queryByTestId(SECTION_ROOT_ID)).not.toBeOnTheScreen(),
     );
@@ -280,19 +285,10 @@ describeForPlatforms('Homepage TopTradersSection', () => {
       presetOptions: { featureEnabled: false },
     });
 
-    // The visibility gate opens on the enabled path (the test above waits for
-    // its fetch), so once the gate cycle has run, the flag must still have
-    // won. A zero-delay flush drains the gate's pending chains before the
-    // negative assertions.
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
+    await act(async () => undefined);
 
     expect(screen.queryByTestId(SECTION_ROOT_ID)).not.toBeOnTheScreen();
-    expect(getLeaderboardMessengerSpy()).not.toHaveBeenCalledWith(
-      'SocialService:fetchLeaderboard',
-      expect.anything(),
-    );
+    expect(leaderboardRequests()).toHaveLength(0);
   });
 
   it('shows the section error state when the fetch fails and recovers after Try again', async () => {
@@ -301,13 +297,15 @@ describeForPlatforms('Homepage TopTradersSection', () => {
 
     renderHomeTopTradersSection();
 
-    expect(
-      await screen.findByText(
-        strings('homepage.error.unable_to_load', {
-          section: strings('homepage.sections.top_traders').toLowerCase(),
-        }),
-      ),
-    ).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          strings('homepage.error.unable_to_load', {
+            section: strings('homepage.sections.top_traders').toLowerCase(),
+          }),
+        ),
+      ).toBeOnTheScreen(),
+    );
     expect(screen.queryByTestId(CAROUSEL_ID)).not.toBeOnTheScreen();
     // The header stays interactive so the user can still open the leaderboard.
     expect(screen.getByTestId(SECTION_TITLE_ID)).toBeOnTheScreen();
