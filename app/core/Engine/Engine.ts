@@ -51,6 +51,7 @@ import {
   backendWebSocketServiceInit,
   accountActivityServiceInit,
   ohlcvServiceInit,
+  launchpadTokenDetailsServiceInit,
 } from './controllers/core-backend';
 import { assetsControllerInit } from './controllers/assets-controller/assets-controller-init';
 import { AppStateWebSocketManager } from '../AppStateWebSocketManager';
@@ -115,7 +116,7 @@ import { predictControllerInit } from './controllers/predict-controller';
 import {
   collectiblesApiDataServiceInit,
   collectiblesSocialApiDataServiceInit,
-} from '../../components/UI/Collectibles/services/data-services/collectibles-data-services-init';
+} from '#app/features/Collectibles/services/data-services/collectibles-data-services-init';
 import { collectiblesControllerInit } from './controllers/collectibles-controller';
 import {
   predictLiveDataServiceInit,
@@ -353,6 +354,7 @@ export class Engine {
         BackendWebSocketService: backendWebSocketServiceInit,
         AccountActivityService: accountActivityServiceInit,
         OHLCVService: ohlcvServiceInit,
+        LaunchpadTokenDetailsService: launchpadTokenDetailsServiceInit,
         SnapAccountService: snapAccountServiceInit,
         MultichainRoutingService: multichainRoutingServiceInit,
         MultichainTransactionsController: multichainTransactionsControllerInit,
@@ -555,6 +557,8 @@ export class Engine {
     const accountActivityService =
       messengerClientsByName.AccountActivityService;
     const ohlcvService = messengerClientsByName.OHLCVService;
+    const launchpadTokenDetailsService =
+      messengerClientsByName.LaunchpadTokenDetailsService;
 
     const multichainTransactionsController =
       messengerClientsByName.MultichainTransactionsController;
@@ -627,6 +631,7 @@ export class Engine {
       BackendWebSocketService: backendWebSocketService,
       AccountActivityService: accountActivityService,
       OHLCVService: ohlcvService,
+      LaunchpadTokenDetailsService: launchpadTokenDetailsService,
       AccountsController: accountsController,
       MultichainTransactionsController: multichainTransactionsController,
       MultichainAccountService: multichainAccountService,

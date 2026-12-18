@@ -33,6 +33,8 @@ PRED-1394 (F1) closes [PRED-1340](https://consensyssoftware.atlassian.net/browse
 
 Each group is a key of `predictCompositionGroups`. The "PRED-1356" column says what happens to the wiring. Tests next to a file follow that file.
 
+Never expand `legacyController` or `legacyTransactionHooks` for Kalshi or MetaMask Pay verification. Use shared code for verification only if PredictNext cannot own the check.
+
 ### `legacyController`: legacy controller init, types, messenger and persistence
 
 | File                                                               | Imports                                               | PRED-1356                                                                         |
@@ -136,11 +138,13 @@ Legacy Predict cannot import PredictNext, including its entry point. These excep
 
 | File                                                                                 | Imports                                                                              | Reason                                                                                                 |
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| `app/components/UI/Predict/components/PredictHeaderStacked/PredictHeaderStacked.tsx` | `PredictNext/venueSelection/index.ts`                                                | The Venue picker bypasses the entry point to avoid a cycle through `PredictRoot` and `Predict/routes`. |
-| `app/components/UI/Predict/views/PredictFeed/PredictFeed.tsx`                        | `PredictNext/venueSelection/index.ts`                                                | The Feed header avoids the same picker cycle.                                                          |
-| `app/components/UI/Predict/views/PredictHome/PredictHome.view.test.tsx`              | `PredictNext/venueSelection/index.ts`                                                | The Home journey uses the picker test IDs.                                                             |
-| `app/components/UI/Predict/routes/PredictMarketListRoute.tsx`                        | `PredictNext/navigation/PredictNextStack.tsx`, `PredictNext/implementation/index.ts` | The route switches between the legacy and PredictNext stacks.                                          |
-| `app/components/UI/Predict/routes/PredictMarketListRoute.test.tsx`                   | `PredictNext/config/predictConfig.ts`                                                | The route test imports the config type.                                                                |
+| `app/components/UI/Predict/components/PredictHeaderStacked/PredictHeaderStacked.tsx`       | `PredictNext/venueSelection/index.ts`                                                | The Venue picker bypasses the entry point to avoid a cycle through `PredictRoot` and `Predict/routes`. |
+| `app/components/UI/Predict/views/PredictFeed/PredictFeed.tsx`                              | `PredictNext/venueSelection/index.ts`                                                | The Feed header avoids the same picker cycle.                                                          |
+| `app/components/UI/Predict/components/PredictUnavailable/PredictUnavailable.tsx`           | `PredictNext/venueSelection/index.ts`                                                | The region-block sheet uses the Venue selector's switch API.                                           |
+| `app/components/UI/Predict/components/PredictUnavailable/PredictUnavailable.view.test.tsx` | `PredictNext/views/PredictHome/PredictHome.testIds.ts`                               | The region-block journey asserts the Kalshi home opens.                                                |
+| `app/components/UI/Predict/views/PredictHome/PredictHome.view.test.tsx`                    | `PredictNext/venueSelection/index.ts`                                                | The Home journey uses the picker test IDs.                                                             |
+| `app/components/UI/Predict/routes/PredictMarketListRoute.tsx`                              | `PredictNext/navigation/PredictNextStack.tsx`, `PredictNext/implementation/index.ts` | The route switches between the legacy and PredictNext stacks.                                          |
+| `app/components/UI/Predict/routes/PredictMarketListRoute.test.tsx`                         | `PredictNext/config/predictConfig.ts`                                                | The route test imports the config type.                                                                |
 
 ## Structural scans
 

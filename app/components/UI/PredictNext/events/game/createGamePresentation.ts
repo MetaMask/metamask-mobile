@@ -4,10 +4,28 @@ import type {
   PredictEvent,
   PredictGame,
   PredictGameStatus,
+  PredictOutcome,
   PredictTeam,
 } from '../../types';
+import { getGameLiveParts } from './soccer';
 
 export type GameSelection = 'away' | 'home';
+
+/** Whether an Outcome represents the draw of a 3-way Game result. */
+export const isDrawOutcome = (
+  outcome: Pick<PredictOutcome, 'gameSelection'>,
+): boolean => outcome.gameSelection === 'draw';
+
+/**
+ * The Outcome's display label: a 3-way draw reads as the localized "Draw"
+ * instead of the Venue's raw label (for example Kalshi's "Tie").
+ */
+export const getGameOutcomeLabel = (
+  outcome: Pick<PredictOutcome, 'label' | 'gameSelection'>,
+): string =>
+  isDrawOutcome(outcome)
+    ? strings('predict_next.event.game_draw_label')
+    : outcome.label;
 
 export type GameTeamOrder = readonly [GameSelection, GameSelection];
 
@@ -62,12 +80,27 @@ export const getEventGame = (event: PredictEvent): PredictGame | undefined =>
 const getStatusLabel = (status: PredictGameStatus) =>
   strings(`predict.game_status.${STATUS_KEYS[status]}`);
 
-/**
- * A Team's short label: its abbreviation, else its first three letters. A
- * blank abbreviation counts as missing, so the label is never empty.
- */
-export const getTeamAbbreviation = (team: PredictTeam): string =>
-  (team.abbreviation?.trim() || team.name.slice(0, 3)).toUpperCase();
+const shortLabel = (team: PredictTeam): string =>
+  (team.abbreviation?.trim() || team.name.trim().slice(0, 3)).toUpperCase();
+
+/** Prefer the supplied abbreviation. Use initials when both Teams would show the same prefix. */
+export const getTeamAbbreviation = (
+  team: PredictTeam,
+  opponent: PredictTeam,
+): string => {
+  const label = shortLabel(team);
+  if (team.abbreviation?.trim() || label !== shortLabel(opponent)) {
+    return label;
+  }
+  const words = team.name.trim().split(/\s+/);
+  return words.length > 1
+    ? words
+        .map((word) => word[0])
+        .join('')
+        .slice(0, 4)
+        .toUpperCase()
+    : label;
+};
 
 const TIME_OPTIONS: Intl.DateTimeFormatOptions = {
   hour: 'numeric',
@@ -126,18 +159,18 @@ export const formatGameStartShort = (
 };
 
 const getStatusLine = (
+  event: PredictEvent,
   game: PredictGame,
-  startsAt: string | undefined,
   variant: GamePresentationVariant,
 ): GameStatusLine => {
+  const { startsAt } = event;
+  const liveParts = getGameLiveParts(event, game);
   if (variant === 'detail') {
     const start =
       game.status === 'scheduled'
         ? formatStart(startsAt, { month: 'short', day: 'numeric' })
         : undefined;
-    const metadata = [start, game.period, game.clock]
-      .filter(Boolean)
-      .join(' · ');
+    const metadata = [start, ...liveParts].filter(Boolean).join(' · ');
     return { label: getStatusLabel(game.status), metadata };
   }
 
@@ -162,10 +195,20 @@ const getStatusLine = (
   }
 
   const metadata = LIVE_METADATA_STATUSES.has(game.status)
-    ? [game.period, game.clock].filter(Boolean).join(' · ')
+    ? liveParts.join(' · ')
     : '';
 
   return { label: getStatusLabel(game.status), metadata };
+};
+
+/** Pair each Team with the same short label wherever the Game appears. */
+export const getGameTeamPresentation = (
+  game: PredictGame,
+  selection: GameSelection,
+): GameTeamPresentation => {
+  const team = selection === 'home' ? game.homeTeam : game.awayTeam;
+  const opponent = selection === 'home' ? game.awayTeam : game.homeTeam;
+  return { team, abbreviation: getTeamAbbreviation(team, opponent) };
 };
 
 /** Projects Game Teams and status lines for cards and the Event Screen. */
@@ -174,18 +217,12 @@ export const createGamePresentation = (
   game: PredictGame,
 ): GamePresentation => ({
   teams: {
-    away: {
-      team: game.awayTeam,
-      abbreviation: getTeamAbbreviation(game.awayTeam),
-    },
-    home: {
-      team: game.homeTeam,
-      abbreviation: getTeamAbbreviation(game.homeTeam),
-    },
+    away: getGameTeamPresentation(game, 'away'),
+    home: getGameTeamPresentation(game, 'home'),
   },
   status: {
-    compact: getStatusLine(game, event.startsAt, 'compact'),
-    featured: getStatusLine(game, event.startsAt, 'featured'),
-    detail: getStatusLine(game, event.startsAt, 'detail'),
+    compact: getStatusLine(event, game, 'compact'),
+    featured: getStatusLine(event, game, 'featured'),
+    detail: getStatusLine(event, game, 'detail'),
   },
 });

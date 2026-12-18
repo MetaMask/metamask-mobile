@@ -30,6 +30,10 @@ import {
   type PredictCommitOutcome,
 } from '../../errors/commitOutcome';
 import {
+  buildPredictApiHeaders,
+  type AnalyticsEnabledGetter,
+} from '../../utils/predictApiHeaders';
+import {
   sendSigned,
   sendSignedRead,
   VenueReadBudgetExhaustedError,
@@ -41,10 +45,6 @@ import {
 } from './signedVenueCall';
 
 export interface PredictApiReadTransport {
-  getSigningProfile(
-    venueId: PredictVenueId,
-    options?: PredictReadOptions,
-  ): Promise<{ id: string; version: number }>;
   fetchVenueStatus(
     venueId: PredictVenueId,
     options?: PredictReadOptions,
@@ -203,6 +203,8 @@ export interface PredictApiReadClientOptions {
   clientVersion: string;
   /** `ios` or `android`; sent as `x-metamask-clientplatform`. */
   clientPlatform: string;
+  /** Read at request time for `x-metamask-analyticsenabled`. */
+  getAnalyticsEnabled: AnalyticsEnabledGetter;
   fetch?: typeof fetch;
   getBearerToken: () => Promise<string | undefined>;
   /**
@@ -337,6 +339,7 @@ export class PredictApiReadClient implements PredictApiReadTransport {
   readonly #baseUrl?: URL;
   readonly #clientVersion: string;
   readonly #clientPlatform: string;
+  readonly #getAnalyticsEnabled: AnalyticsEnabledGetter;
   readonly #fetch: typeof fetch;
   readonly #getBearerToken: () => Promise<string | undefined>;
   readonly #signOperation?: SignOperation;
@@ -347,6 +350,7 @@ export class PredictApiReadClient implements PredictApiReadTransport {
     baseUrl,
     clientVersion,
     clientPlatform,
+    getAnalyticsEnabled,
     fetch: fetchFn = global.fetch,
     getBearerToken,
     signOperation,
@@ -356,37 +360,12 @@ export class PredictApiReadClient implements PredictApiReadTransport {
     this.#baseUrl = parseBaseUrl(baseUrl);
     this.#clientVersion = clientVersion;
     this.#clientPlatform = clientPlatform;
+    this.#getAnalyticsEnabled = getAnalyticsEnabled;
     this.#fetch = fetchFn;
     this.#getBearerToken = getBearerToken;
     this.#signOperation = signOperation;
     this.#signRead = signRead;
     this.#invalidateSigningSession = invalidateSigningSession;
-  }
-
-  async getSigningProfile(
-    venueId: PredictVenueId,
-    options?: PredictReadOptions,
-  ): Promise<{ id: string; version: number }> {
-    const response = await this.#fetchRead(
-      ['v1', 'venues', venueId, 'signing-profile'],
-      undefined,
-      options,
-      undefined,
-    );
-    const body = await this.#parseBody(response);
-    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-      throw new PredictHttpError(response.status);
-    }
-    const { id, version } = body as Record<string, unknown>;
-    if (
-      typeof id !== 'string' ||
-      typeof version !== 'number' ||
-      !Number.isSafeInteger(version) ||
-      version <= 0
-    ) {
-      throw new PredictHttpError(response.status);
-    }
-    return { id, version };
   }
 
   fetchVenueStatus(
@@ -741,7 +720,7 @@ export class PredictApiReadClient implements PredictApiReadTransport {
 
   /**
    * Authenticated predict-api routes resolve a bearer token for each request
-   * rather than per endpoint. Signing profile discovery is public.
+   * rather than per endpoint.
    */
   async #resolveBearerToken(): Promise<string> {
     // A missing or failing token provider is an authentication failure, not a
@@ -965,11 +944,11 @@ export class PredictApiReadClient implements PredictApiReadTransport {
    * Client identification headers for every request.
    */
   #clientHeaders(): Record<string, string> {
-    return {
-      'x-metamask-clientproduct': 'metamask-mobile',
-      'x-metamask-clientversion': this.#clientVersion,
-      'x-metamask-clientplatform': this.#clientPlatform,
-    };
+    return buildPredictApiHeaders({
+      clientVersion: this.#clientVersion,
+      clientPlatform: this.#clientPlatform,
+      getAnalyticsEnabled: this.#getAnalyticsEnabled,
+    });
   }
 
   async #post(

@@ -4054,7 +4054,7 @@
         "no_transactions": "Aucune transaction {{type}} pour le moment. Votre historique de trading apparaîtra ici"
       }
     },
-    "risk_disclaimer": "Le trading de contrats à terme perpétuels est risqué et vous pourriez perdre soudainement et sans préavis la totalité de votre investissement. Vous tradez entièrement à vos propres risques. Données de marché fournies par {{source}}. Graphique des prix généré par",
+    "risk_disclaimer": "Le trading de contrats à terme perpétuels est risqué et vous pourriez perdre soudainement et sans préavis la totalité de votre investissement. Vous tradez entièrement à vos propres risques. Graphique des prix généré par",
     "order_book": {
       "title": "Carnet d’ordres",
       "bids": "Cours acheteur",
@@ -11547,7 +11547,6 @@
       "network_fee": "Frais de réseau",
       "bridge_fee": "Frais du fournisseur de passerelles",
       "provider_fee": "Commission du fournisseur",
-      "lighter_fee": "Frais Lighter",
       "sending": "Envoi"
     },
     "title": {

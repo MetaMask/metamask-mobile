@@ -834,7 +834,7 @@ describe('AccountsMenu', () => {
       expect(mockNavigate).not.toHaveBeenCalled();
     });
 
-    it('invites a non-member to join and opens the subscription flow', () => {
+    it('invites a non-member with the Orange banner and opens the subscription flow', () => {
       mockUseProSubscriptionEnabled.mockReturnValue({
         isProSubscriptionEnabled: true,
       });
@@ -845,7 +845,7 @@ describe('AccountsMenu', () => {
 
       expect(
         getByTestId(AccountsMenuSelectorsIDs.METAMASK_ORANGE),
-      ).toHaveTextContent('accounts_menu.join_metamask_orange');
+      ).toHaveTextContent('accounts_menu.orange_banner_subtitle');
       expect(mockTrackButtonClicked).toHaveBeenCalledWith({
         button_type: MONEY_BUTTON_TYPES.TEXT,
         button_intent: MONEY_BUTTON_INTENTS.GET_PRO,
@@ -884,25 +884,32 @@ describe('AccountsMenu', () => {
 
       expect(
         getByTestId(AccountsMenuSelectorsIDs.METAMASK_ORANGE),
-      ).toHaveTextContent('accounts_menu.metamask_orange');
+      ).toHaveTextContent(/accounts_menu\.metamask_orange/);
       expect(mockNavigate).toHaveBeenCalledWith(Routes.PRO_HUB.ROOT, {
         source: 'accounts_menu',
       });
     });
 
-    it('labels a member MetaMask Orange and opens the hub', () => {
+    it('opens Pro Hub without status or priority tags for a member', () => {
       mockUseProSubscriptionEnabled.mockReturnValue({
         isProSubscriptionEnabled: true,
       });
       mockUseHasProMembership.mockReturnValue(true);
 
-      const { getByTestId } = render(<AccountsMenu />);
+      const { getByTestId, queryByText } = render(<AccountsMenu />);
 
       fireEvent.press(getByTestId(AccountsMenuSelectorsIDs.METAMASK_ORANGE));
 
       expect(
         getByTestId(AccountsMenuSelectorsIDs.METAMASK_ORANGE),
-      ).toHaveTextContent('accounts_menu.metamask_orange');
+      ).toHaveTextContent(/accounts_menu\.metamask_orange/);
+      expect(
+        queryByText('pro_hub.membership_status.active'),
+      ).not.toBeOnTheScreen();
+      expect(
+        queryByText('pro_hub.membership_status.deactivated'),
+      ).not.toBeOnTheScreen();
+      expect(queryByText('accounts_menu.priority')).not.toBeOnTheScreen();
       expect(mockNavigate).toHaveBeenCalledWith(Routes.PRO_HUB.ROOT, {
         source: 'accounts_menu',
       });

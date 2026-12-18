@@ -16,7 +16,7 @@ import {
 import { strings } from '../../../../../../locales/i18n';
 import { AnimatedBalanceText } from '../../../../../component-library/components-temp/AnimatedNumericText';
 import { Skeleton } from '../../../../../component-library/components-temp/Skeleton';
-import BalanceEmptyState from '../../../../UI/BalanceEmptyState';
+import WalletHomeZeroBalanceEntry from '../../../../UI/WalletHomeFundingList/WalletHomeZeroBalanceEntry';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { WalletViewSelectorsIDs } from '../../../Wallet/WalletView.testIds';
 import type { HeroData } from '../../BalanceBreakdown/types';
@@ -58,11 +58,49 @@ const HomepageBalanceBreakdownHero = ({
     zeroBalance,
   } = useHomepageBalanceBreakdownHero(hero);
 
+  const renderHeroAmount = () => (
+    <Animated.View style={animatedBalanceStyle}>
+      {privacyMode ? (
+        <SensitiveText
+          color={getHomepageBalanceColor(hero.isPartiallyLoaded)}
+          isHidden={privacyMode}
+          length={SensitiveTextLength.Long}
+          testID={WalletViewSelectorsIDs.TOTAL_BALANCE_TEXT}
+          fontFamily={FontFamily.Hero}
+          variant={TextVariant.AmountDisplayLg}
+        >
+          {displayBalance}
+        </SensitiveText>
+      ) : (
+        <AnimatedBalanceText
+          accessible={false}
+          color={getHomepageBalanceColor(hero.isPartiallyLoaded)}
+          isLoading={isLoading}
+          loadingValue={zeroBalance}
+          testID={WalletViewSelectorsIDs.TOTAL_BALANCE_TEXT}
+          value={displayBalance}
+          animated={!skipBalanceAnimation}
+        />
+      )}
+    </Animated.View>
+  );
+
   if (!isLoading && shouldShowEmptyState) {
     return (
       <Box marginHorizontal={4}>
-        <BalanceEmptyState
+        <WalletHomeZeroBalanceEntry
           testID={WalletViewSelectorsIDs.BALANCE_EMPTY_STATE_CONTAINER}
+          balanceHeader={
+            <ButtonBase
+              accessibilityHint={accessibilityHint}
+              accessibilityLabel={accessibilityLabel}
+              onPress={togglePrivacy}
+              testID={HomepageBalanceBreakdownTestIds.HERO}
+              className="h-auto flex-col items-start justify-start self-stretch overflow-visible rounded-none bg-transparent p-0"
+            >
+              {renderHeroAmount()}
+            </ButtonBase>
+          }
         />
       </Box>
     );
@@ -80,30 +118,7 @@ const HomepageBalanceBreakdownHero = ({
       testID={HomepageBalanceBreakdownTestIds.HERO}
       className="mx-4 h-auto flex-col items-start justify-start self-stretch overflow-visible rounded-none bg-transparent p-0"
     >
-      <Animated.View style={animatedBalanceStyle}>
-        {privacyMode ? (
-          <SensitiveText
-            color={getHomepageBalanceColor(hero.isPartiallyLoaded)}
-            isHidden={privacyMode}
-            length={SensitiveTextLength.Long}
-            testID={WalletViewSelectorsIDs.TOTAL_BALANCE_TEXT}
-            fontFamily={FontFamily.Hero}
-            variant={TextVariant.AmountDisplayLg}
-          >
-            {displayBalance}
-          </SensitiveText>
-        ) : (
-          <AnimatedBalanceText
-            accessible={false}
-            color={getHomepageBalanceColor(hero.isPartiallyLoaded)}
-            isLoading={isLoading}
-            loadingValue={zeroBalance}
-            testID={WalletViewSelectorsIDs.TOTAL_BALANCE_TEXT}
-            value={displayBalance}
-            animated={!skipBalanceAnimation}
-          />
-        )}
-      </Animated.View>
+      {renderHeroAmount()}
 
       {!isLoading && hero.delta && amountText ? (
         <Skeleton>

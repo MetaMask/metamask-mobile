@@ -1,6 +1,11 @@
 import '../../../../../../tests/component-view/mocks';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
-import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
+import type {
+  KycStep,
+  KycStepStatus,
+  OnboardingVendorState,
+} from '@metamask/kyc-controller';
+import { createEngineStateHarness } from '../../../../../../tests/component-view/helpers/createEngineStateHarness';
 import { configurePredictNextFeeds } from '../../../../../../tests/component-view/fixtures/predictNext';
 import { renderPredictRoot } from '../../../../../../tests/component-view/renderers/predictNext';
 import { initialStatePredict } from '../../../../../../tests/component-view/presets/predict';
@@ -10,7 +15,7 @@ import { updateBgState } from '../../../../../core/redux/slices/engine';
 import { analytics } from '../../../../../util/analytics/analytics';
 import { KalshiOtpLayoutSelectorsIDs } from '../../../KYC/Kalshi/KalshiOtpLayout';
 import type { PredictConfig } from '../../config/predictConfig';
-import { resetKalshiOnboardingStatusForTesting } from '../../analytics/accountReadiness';
+import { resetKalshiOnboardingStatusForTesting } from '../../accountReadiness';
 import { resetLastPredictAccountReadinessForTesting } from '../../analytics/accountReadinessChange';
 import { resetPredictAccountSetupForTesting } from '../../analytics/accountSetup';
 import { resetPredictSessionForTesting } from '../../analytics/predictSession';
@@ -71,7 +76,7 @@ describe('PredictHome verification card analytics', () => {
     resetPredictSessionForTesting();
     resetKalshiOnboardingStatusForTesting();
     resetLastPredictAccountReadinessForTesting();
-    refreshStep.mockResolvedValue(null);
+    refreshStep.mockReset().mockResolvedValue(null);
   });
 
   afterEach(() => {
@@ -83,6 +88,7 @@ describe('PredictHome verification card analytics', () => {
   // rendered, and its account_readiness comes from the one shared mapping.
   it.each([
     ['terms', null, 'get_started', 'setup_required', []],
+    ['mfa', 'none', 'get_started', 'setup_required', []],
     ['kalshi_phone_link', 'none', 'need_more_info', 'setup_in_progress', []],
     [
       'sumsub',
@@ -118,6 +124,29 @@ describe('PredictHome verification card analytics', () => {
       );
     },
   );
+
+  it('moves the card to verified when the controller decides, without Home reading kyc-api again', async () => {
+    const view = renderHomeAt('decision', 'pending');
+    await view.findByText('Verifying your identity');
+    const focusReads = refreshStep.mock.calls.length;
+
+    // The controller's own decision poll saved the approval.
+    await act(async () => {
+      engine.state = {
+        ...engine.state,
+        VendorOnboardingController: {
+          vendors: { kalshi: { step: { id: 'decision' }, status: 'approved' } },
+        },
+      };
+      view.store.dispatch(updateBgState({ key: 'VendorOnboardingController' }));
+    });
+
+    await waitFor(() =>
+      expect(view.getByText('Identity verified')).toBeOnTheScreen(),
+    );
+    expect(view.queryByText('Verifying your identity')).not.toBeOnTheScreen();
+    expect(refreshStep).toHaveBeenCalledTimes(focusReads);
+  });
 
   it('reports the tap into the KYC onboarding with the prompt kyc_flow_id', async () => {
     const trackEvent = jest.spyOn(analytics, 'trackEvent');
@@ -182,6 +211,60 @@ describe('PredictHome verification card analytics', () => {
         status: 'prompted',
         banner_state: 'verifying',
         kyc_flow_id: prompted.properties.kyc_flow_id,
+      }),
+    );
+  });
+
+  it('holds the card with a placeholder until kyc-api first answers, reporting only the card', async () => {
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    let answer: (step: string) => void = () => undefined;
+    refreshStep.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const view = renderHomeAt('terms', null);
+
+    await view.findByTestId(PredictHomeTestIds.GET_STARTED_BANNER_LOADING);
+    expect(
+      view.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
+    ).not.toBeOnTheScreen();
+
+    const kyc = createEngineStateHarness(
+      view.store,
+      'VendorOnboardingController',
+    );
+    const onboardingState =
+      view.store.getState().engine.backgroundState.VendorOnboardingController;
+    try {
+      await act(async () => {
+        kyc.publish({
+          ...onboardingState,
+          vendors: {
+            kalshi: {
+              step: { id: 'decision' },
+              status: 'pending',
+              reasons: [],
+            } as unknown as OnboardingVendorState,
+          },
+        });
+        answer('decision');
+      });
+    } finally {
+      kyc.cleanup();
+    }
+
+    await waitFor(() =>
+      expect(view.getByText('Verifying your identity')).toBeOnTheScreen(),
+    );
+    expect(
+      view.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER_LOADING),
+    ).not.toBeOnTheScreen();
+    await waitFor(() => expect(setupEvents(trackEvent)).toHaveLength(1));
+    expect(setupEvents(trackEvent)[0].properties).toEqual(
+      expect.objectContaining({
+        status: 'prompted',
+        banner_state: 'verifying',
       }),
     );
   });

@@ -24,6 +24,9 @@ export const PredictHomeTestIds = {
   BALANCE_ERROR: 'predict-next-home-balance-error',
   BALANCE_RETRY: 'predict-next-home-balance-retry',
   BALANCE_GEO_BLOCKED: 'predict-next-home-balance-geo-blocked',
+  /** In place of the balance when the account status could not be read. */
+  ACCOUNT_STATUS_UNAVAILABLE: 'predict-next-home-account-status-unavailable',
+  ACCOUNT_STATUS_RETRY: 'predict-next-home-account-status-retry',
   DEPOSIT_STATUS: 'predict-next-home-deposit-status',
   ACTIONS: 'predict-next-home-portfolio-actions',
   DIVIDER: 'predict-next-home-divider',
@@ -50,6 +53,8 @@ export const PredictHomeTestIds = {
   HOME_GAMES_RETRY: 'predict-next-home-games-retry',
   GET_STARTED_BANNER: 'predict-next-home-get-started-banner',
   GET_STARTED_BANNER_DISMISS: 'predict-next-home-get-started-banner-dismiss',
+  /** Stands in for the banner while its state is unknown. */
+  GET_STARTED_BANNER_LOADING: 'predict-next-home-get-started-banner-loading',
   SECTIONS_LOADING: 'predict-next-home-sections-loading',
   SECTIONS_ERROR: 'predict-next-home-sections-error',
   SECTIONS_RETRY: 'predict-next-home-sections-retry',

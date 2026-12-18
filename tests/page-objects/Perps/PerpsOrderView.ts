@@ -246,17 +246,14 @@ class PerpsOrderView {
     return Matchers.getElementByText(label);
   }
 
-  /** First text glyph of the amount display, e.g. "$10". */
+  /**
+   * Amount text node, e.g. "$10".
+   *
+   * `perps-amount-display-amount` is the text node itself. A descendant
+   * TextView/StaticText query misses it.
+   */
   private get amountValueText(): Promise<AppiumElement> {
-    if (PlatformDetector.isAndroid()) {
-      return Matchers.getElementByNativeXPath(
-        `//*[@resource-id='${PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL}']//android.widget.TextView`,
-      );
-    }
-    // The amount container itself has no text on iOS; read its static text.
-    return Matchers.getElementByNativeXPath(
-      `//*[@name='${PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL}']//XCUIElementTypeStaticText`,
-    );
+    return Matchers.getElementByID(PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL);
   }
 
   async waitForAmountSlider(): Promise<void> {
@@ -304,25 +301,46 @@ class PerpsOrderView {
    * Real driver tap on the amount keypad Done button, then waits for the
    * keypad to close so callers cannot read the amount before the slider
    * remount and amount commit have happened.
+   *
+   * Android Appium intermittently reports a successful tap while
+   * `onDonePress` never runs (Done stays displayed). Re-tap while Done is
+   * still visible — same shape as TestSnaps.openCustomDialog — instead of a
+   * single tap + one-shot closed wait.
+   *
+   * After each tap, wait for Done to disappear (`expectElementToNotBeVisible`).
+   * Do not use `isElementVisible` as the post-tap check: that API polls for
+   * appearance and can treat a closing keypad as a miss, then hang on a
+   * follow-up `waitAndTap` for a button that already unmounted.
    */
   async tapAmountKeypadDone(): Promise<void> {
-    await Gestures.waitAndTap(this.amountKeypadDoneButton, {
-      elemDescription: 'Amount keypad Done',
-      checkForDisplayed: true,
-    });
-    await this.waitForAmountKeypadClosed();
-  }
-
-  /**
-   * Waits until the amount keypad has closed after Done. The keypad's Done
-   * button is only rendered while the keypad is open, so its disappearance is
-   * the point where the slider remount and amount commit have happened.
-   */
-  private async waitForAmountKeypadClosed(): Promise<void> {
-    await Assertions.expectElementToNotBeVisible(this.amountKeypadDoneButton, {
-      timeout: 10_000,
-      description: 'Amount keypad closed after Done',
-    });
+    await Utilities.executeWithRetry(
+      async () => {
+        if (
+          !(await Utilities.isElementVisible(this.amountKeypadDoneButton, 500))
+        ) {
+          return;
+        }
+        await Gestures.waitAndTap(this.amountKeypadDoneButton, {
+          elemDescription: 'Amount keypad Done',
+          checkForDisplayed: true,
+          // Keep this short so a race where Done already unmounted does not
+          // consume the outer retry budget.
+          timeout: 5_000,
+        });
+        await Assertions.expectElementToNotBeVisible(
+          this.amountKeypadDoneButton,
+          {
+            timeout: 3_000,
+            description: 'Amount keypad closed after Done',
+          },
+        );
+      },
+      {
+        timeout: 15_000,
+        interval: 500,
+        description: 'Close amount keypad via Done',
+      },
+    );
   }
 
   /** Current USD amount without thousands separators, e.g. "$5970". */

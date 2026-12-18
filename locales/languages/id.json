@@ -4054,7 +4054,7 @@
         "no_transactions": "Belum ada transaksi {{type}}. Riwayat perdagangan Anda akan muncul di sini"
       }
     },
-    "risk_disclaimer": "Kontrak berjangka sangat berisiko, dan Anda bisa tiba-tiba kehilangan seluruh investasi Anda tanpa pemberitahuan. Anda berdagang dengan risiko yang sepenuhnya ditanggung sendiri. Didukung oleh {{source}}. Grafik harga didukung oleh",
+    "risk_disclaimer": "Kontrak berjangka sangat berisiko, dan Anda bisa tiba-tiba kehilangan seluruh investasi Anda tanpa pemberitahuan. Anda berdagang dengan risiko yang sepenuhnya ditanggung sendiri. Grafik harga didukung oleh",
     "order_book": {
       "title": "Daftar Order",
       "bids": "Penawaran",
@@ -11547,7 +11547,6 @@
       "network_fee": "Biaya jaringan",
       "bridge_fee": "Biaya penyedia bridge",
       "provider_fee": "Biaya penyedia",
-      "lighter_fee": "Lighter fee",
       "sending": "Mengirim"
     },
     "title": {

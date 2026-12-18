@@ -28,11 +28,10 @@ import {
   PredictHomeSection,
   selectPredictAvailability,
 } from '../../UI/PredictNext';
-import { selectCollectiblesEnabled } from '../../UI/Collectibles/selectors/featureFlags';
+import { selectCollectiblesEnabled } from '#app/features/Collectibles/selectors/featureFlags';
 import { selectDeFiPositionsSectionEnabled } from '../../../selectors/deFiPositionsSectionEnabled';
 import { selectDeFiPositionsV2SectionEnabled } from '../../../selectors/deFiPositionsV2SectionEnabled';
 import { selectSocialLeaderboardEnabled } from '../../../selectors/featureFlagController/socialLeaderboard';
-import { selectHasSocialV1Access } from '../../../selectors/featureFlagController/socialV1';
 import { selectTokenWatchlistEnabled } from '../../UI/Assets/selectors/featureFlags';
 import { HomeSectionNames, HomeSectionName } from './hooks/useHomeViewedEvent';
 import useHomeSessionSummary from './hooks/useHomeSessionSummary';
@@ -144,7 +143,6 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
       PERPS_SECTION_PRIORITY_VARIANTS,
       PERPS_SECTION_PRIORITY_AB_TEST_EXPOSURE_OPTIONS,
     );
-    const hasSocialV1Access = useSelector(selectHasSocialV1Access);
     const isActivePerpsTrader = useIsActivePerpsTrader();
     const shouldRenderPerps = isPerpsEnabled && shouldMountOptionalSections;
     const perpsAboveTokensPlacement = shouldPlacePerpsAboveTokens({
@@ -155,7 +153,7 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
       isActivePerpsTrader,
     });
     const showPerpsAboveTokens = perpsAboveTokensPlacement && shouldRenderPerps;
-    const isSocialV1PriorityEnabled = isTopTradersEnabled && hasSocialV1Access;
+    const isSocialV1PriorityEnabled = isTopTradersEnabled;
     const shouldHydrateSocialProfile =
       isSocialV1PriorityEnabled &&
       networkTierResolved &&

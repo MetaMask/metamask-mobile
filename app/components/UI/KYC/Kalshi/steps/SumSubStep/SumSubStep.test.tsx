@@ -26,6 +26,11 @@ jest.mock(
   }),
 );
 
+jest.mock('../../../../../../core/EngineService', () => ({
+  __esModule: true,
+  default: { flushState: jest.fn() },
+}));
+
 jest.mock('../../../../../../core/Engine', () => ({
   __esModule: true,
   default: {
@@ -49,12 +54,23 @@ interface AlertButton {
   onPress?: () => void;
 }
 
-const launch = (status?: KycStepStatus, reasons?: string[]) => {
+const launch = (
+  status?: KycStepStatus,
+  reasons?: string[],
+  skipRetryScreen?: boolean,
+) => {
   const onBack = jest.fn();
+  const onSubmitted = jest.fn();
   const screen = renderWithProvider(
-    <SumSubStep onBack={onBack} status={status} reasons={reasons} />,
+    <SumSubStep
+      onBack={onBack}
+      onSubmitted={onSubmitted}
+      status={status}
+      reasons={reasons}
+      skipRetryScreen={skipRetryScreen}
+    />,
   );
-  return { ...screen, onBack };
+  return { ...screen, onBack, onSubmitted };
 };
 
 const pendingLaunch = () => {
@@ -105,6 +121,7 @@ describe('SumSubStep', () => {
     jest.clearAllMocks();
     jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     flow.launchProviderFlow.mockResolvedValue('submitted');
+    flow.refreshStep.mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -133,6 +150,28 @@ describe('SumSubStep', () => {
     await waitFor(() => expect(flow.launchProviderFlow).toHaveBeenCalled());
     expect(flow.refreshStep).not.toHaveBeenCalled();
   });
+
+  it('hands a submission back to the router', async () => {
+    const screen = launch();
+
+    await waitFor(() => expect(screen.onSubmitted).toHaveBeenCalledTimes(1));
+    expect(screen.onBack).not.toHaveBeenCalled();
+    expect(Alert.alert).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['closed early', 'abandoned'],
+    ['unable to open', 'failed'],
+  ])(
+    'does not hand back to the router when SumSub is %s',
+    async (_name, outcome) => {
+      flow.launchProviderFlow.mockResolvedValue(outcome);
+      const screen = launch();
+
+      await waitFor(() => expect(flow.launchProviderFlow).toHaveBeenCalled());
+      expect(screen.onSubmitted).not.toHaveBeenCalled();
+    },
+  );
 
   it('offers another try when SumSub cannot open', async () => {
     flow.launchProviderFlow.mockResolvedValue('failed');
@@ -168,6 +207,27 @@ describe('SumSubStep', () => {
     await pressAlertButton(0);
 
     expect(screen.onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the step again and skips the dialog when SumSub cannot open because the step moved on', async () => {
+    flow.launchProviderFlow.mockResolvedValue('failed');
+    flow.refreshStep.mockResolvedValue({ id: 'decision' });
+    const screen = launch();
+
+    await waitFor(() =>
+      expect(flow.refreshStep).toHaveBeenCalledWith({ vendor: 'kalshi' }),
+    );
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(screen.onBack).not.toHaveBeenCalled();
+  });
+
+  it('offers another try when SumSub cannot open and the step is still SumSub', async () => {
+    flow.launchProviderFlow.mockResolvedValue('failed');
+    flow.refreshStep.mockResolvedValue({ id: 'sumsub' });
+    launch();
+
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
+    expect(flow.refreshStep).toHaveBeenCalledTimes(1);
   });
 
   it('leaves the flow when the user closes SumSub early', async () => {
@@ -222,7 +282,9 @@ describe('SumSubStep', () => {
     await waitFor(() =>
       expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1),
     );
-    screen.rerender(<SumSubStep onBack={jest.fn()} />);
+    screen.rerender(
+      <SumSubStep onBack={jest.fn()} onSubmitted={screen.onSubmitted} />,
+    );
 
     expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
   });
@@ -243,43 +305,155 @@ describe('SumSubStep', () => {
     await waitFor(() => expect(screen.onBack).toHaveBeenCalledTimes(1));
   });
 
+  describe('when the banner skips the retry screen', () => {
+    it.each([
+      ['a document', ['document_required']],
+      ['a step-up', ['edd_required', 'selfie_required']],
+      ['no reason', []],
+    ])(
+      'launches SumSub on a retry for %s without the retry screen',
+      async (_name, reasons) => {
+        pendingLaunch();
+        const screen = launch('retry', reasons, true);
+
+        expect(
+          screen.getByTestId(KalshiOnboardingTestIds.LOADER),
+        ).toBeOnTheScreen();
+        expect(
+          screen.queryByTestId(KalshiOnboardingTestIds.PRIMARY),
+        ).toBeNull();
+        await waitFor(() =>
+          expect(flow.launchProviderFlow).toHaveBeenCalledWith({
+            vendor: 'kalshi',
+            locale: 'en',
+          }),
+        );
+        expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('leaves the flow when the user closes SumSub early', async () => {
+      flow.launchProviderFlow.mockResolvedValue('abandoned');
+      const screen = launch('retry', ['document_required'], true);
+
+      await waitFor(() => expect(screen.onBack).toHaveBeenCalledTimes(1));
+      expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId(KalshiOnboardingTestIds.PRIMARY)).toBeNull();
+    });
+
+    it('offers another try when SumSub cannot open, and leaves from the dialog', async () => {
+      flow.launchProviderFlow.mockResolvedValue('failed');
+      const screen = launch('retry', ['document_required'], true);
+
+      await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
+      expect(screen.queryByTestId(KalshiOnboardingTestIds.PRIMARY)).toBeNull();
+      await pressAlertButton(0);
+
+      expect(screen.onBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('hands a submission back to the router without showing the retry screen', async () => {
+      const screen = launch('retry', ['document_resubmit'], true);
+
+      await waitFor(() => expect(screen.onSubmitted).toHaveBeenCalledTimes(1));
+      expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
+      expect(screen.onBack).not.toHaveBeenCalled();
+      expect(screen.queryByTestId(KalshiOnboardingTestIds.PRIMARY)).toBeNull();
+    });
+
+    it('shows the retry screen, without a second launch, once the router stops skipping it', async () => {
+      const screen = launch('retry', ['document_resubmit'], true);
+
+      await waitFor(() => expect(screen.onSubmitted).toHaveBeenCalledTimes(1));
+      screen.rerender(
+        <SumSubStep
+          onBack={screen.onBack}
+          onSubmitted={screen.onSubmitted}
+          status="retry"
+          reasons={['document_resubmit']}
+        />,
+      );
+
+      expect(
+        screen.getByTestId(KalshiOnboardingTestIds.PRIMARY),
+      ).toBeOnTheScreen();
+      expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not open SumSub by itself once the retry screen has shown', async () => {
+      const screen = launch('retry', ['document_resubmit', 'invalid_address']);
+
+      fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(KalshiOnboardingTestIds.PRIMARY),
+        ).toBeOnTheScreen(),
+      );
+      screen.rerender(
+        <SumSubStep
+          onBack={screen.onBack}
+          onSubmitted={screen.onSubmitted}
+          status="retry"
+          reasons={['document_resubmit']}
+          skipRetryScreen
+        />,
+      );
+
+      expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
+      expect(screen.onBack).not.toHaveBeenCalled();
+      expect(
+        screen.getByTestId(KalshiOnboardingTestIds.PRIMARY),
+      ).toBeOnTheScreen();
+    });
+  });
+
   describe('when SumSub still wants something', () => {
-    it('shows the reason-specific retry screen and does not launch SumSub (row 06a)', () => {
+    it('shows the retry screen for the reasons and does not launch SumSub', () => {
       const screen = launch('retry', ['document_required']);
 
-      expect(visibleText(screen)).toEqual([
-        'One more step to verify',
-        'Upload a photo of your ID to finish verifying.',
-        'Continue',
-        'Not now',
-      ]);
+      expect(visibleText(screen)).toMatchInlineSnapshot(`
+[
+  "One more step to verify",
+  "Take a photo of your ID and a selfie to finish verifying.",
+  "Continue",
+  "Not now",
+]
+`);
       expect(
         screen.getByTestId(KalshiOnboardingTestIds.HERO),
       ).toBeOnTheScreen();
       expect(flow.launchProviderFlow).not.toHaveBeenCalled();
     });
 
-    it('shows the universal retry screen for edd_required (row 05)', () => {
-      const screen = launch('retry', ['edd_required']);
+    it('frames a step-up as confirming it is still the user', () => {
+      const screen = launch('retry', ['edd_required', 'selfie_required']);
 
-      expect(visibleText(screen)).toEqual([
-        'One more step to verify',
-        'Something didn’t go through. Start verification again.',
-        'Try again',
-        'Not now',
-      ]);
+      expect(visibleText(screen)).toMatchInlineSnapshot(`
+[
+  "Kalshi needs to confirm it’s still you",
+  "Take a quick selfie to finish verifying.",
+  "Continue",
+  "Not now",
+]
+`);
       expect(flow.launchProviderFlow).not.toHaveBeenCalled();
     });
 
-    it('shows the generic retry screen for multiple retry reasons (row 11)', () => {
-      const screen = launch('retry', ['document_resubmit', 'selfie_resubmit']);
+    it('lists each thing to redo when the reasons need different things', () => {
+      const screen = launch('retry', ['document_resubmit', 'invalid_address']);
 
-      expect(visibleText(screen)).toEqual([
-        'Let’s fix a few details',
-        'Something didn’t go through. Start verification again.',
-        'Try again',
-        'Not now',
-      ]);
+      expect(visibleText(screen)).toMatchInlineSnapshot(`
+[
+  "Let’s fix a few things",
+  "Kalshi needs these before you can finish verifying.",
+  "ID and selfie",
+  "Retake the photo of your ID and your selfie to finish verifying.",
+  "Home address",
+  "Check your home address and enter it again. PO boxes aren’t accepted.",
+  "Continue",
+  "Not now",
+]
+`);
       expect(flow.launchProviderFlow).not.toHaveBeenCalled();
     });
 
@@ -314,12 +488,14 @@ describe('SumSubStep', () => {
       );
       expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
       expect(screen.onBack).not.toHaveBeenCalled();
-      expect(visibleText(screen)).toEqual([
-        'Let’s fix a few details',
-        'Redo your face scan to finish verifying.',
-        'Redo face scan',
-        'Not now',
-      ]);
+      expect(visibleText(screen)).toMatchInlineSnapshot(`
+[
+  "One more step to verify",
+  "Take your selfie again to finish verifying.",
+  "Continue",
+  "Not now",
+]
+`);
     });
 
     it('leaves the flow from Not now without launching', () => {
@@ -340,33 +516,32 @@ describe('SumSubStep', () => {
       expect(flow.launchProviderFlow).not.toHaveBeenCalled();
     });
 
-    it('shows the retry screen again, without a second launch, when SumSub still wants something after a submission', async () => {
-      const screen = launch('retry', ['poa_required']);
+    it('hands a submission from Continue back to the router without a second launch', async () => {
+      const screen = launch('retry', ['document_resubmit']);
 
       fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
 
-      await waitFor(() =>
-        expect(
-          screen.getByTestId(KalshiOnboardingTestIds.PRIMARY),
-        ).toBeOnTheScreen(),
-      );
+      await waitFor(() => expect(screen.onSubmitted).toHaveBeenCalledTimes(1));
       screen.rerender(
         <SumSubStep
           onBack={screen.onBack}
+          onSubmitted={screen.onSubmitted}
           status="retry"
-          reasons={['poa_required']}
+          reasons={['document_resubmit']}
         />,
       );
 
       expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
       expect(flow.refreshStep).not.toHaveBeenCalled();
       expect(screen.onBack).not.toHaveBeenCalled();
-      expect(visibleText(screen)).toEqual([
-        'One more step to verify',
-        'Upload proof of address to finish verifying.',
-        'Upload document',
-        'Not now',
-      ]);
+      expect(visibleText(screen)).toMatchInlineSnapshot(`
+[
+  "One more step to verify",
+  "Retake the photo of your ID and your selfie to finish verifying.",
+  "Continue",
+  "Not now",
+]
+`);
     });
 
     it('keeps the retry screen and offers another try when SumSub cannot open', async () => {
@@ -426,6 +601,20 @@ describe('SumSubStep', () => {
       await pressAlertButton(0);
 
       expect(screen.onBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('skips the dialog when SumSub cannot open because the step moved on', async () => {
+      flow.launchProviderFlow.mockResolvedValue('failed');
+      flow.refreshStep.mockResolvedValue({ id: 'decision' });
+      const screen = launch('retry', ['document_required']);
+
+      fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
+
+      await waitFor(() =>
+        expect(flow.refreshStep).toHaveBeenCalledWith({ vendor: 'kalshi' }),
+      );
+      expect(Alert.alert).not.toHaveBeenCalled();
+      expect(screen.onBack).not.toHaveBeenCalled();
     });
 
     it('returns to the retry screen after another try is closed early', async () => {

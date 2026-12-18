@@ -38,6 +38,15 @@ export interface PredictNextWithdrawParams {
   venueId: PredictVenueId;
 }
 
+export interface PredictNextKalshiOnboardingParams {
+  /**
+   * Go straight to SumSub when kyc-api is on a SumSub `retry`, instead of the
+   * retry screen that lists what to redo. A multi-group retry (the list
+   * screen) and every other step ignore it.
+   */
+  skipRetryScreen?: boolean;
+}
+
 // ParamListBase requires a type alias.
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type PredictNextStackParamList = {
@@ -46,7 +55,7 @@ export type PredictNextStackParamList = {
   PredictNextEvent: PredictNextEventParams;
   PredictNextPortfolio: PredictNextPortfolioParams;
   PredictNextSearch: PredictNextSearchParams;
-  PredictNextKalshiOnboarding: undefined;
+  PredictNextKalshiOnboarding: PredictNextKalshiOnboardingParams | undefined;
   PredictNextKalshiStepUp: undefined;
   PredictNextDeposit: PredictNextDepositParams;
   PredictNextWithdraw: PredictNextWithdrawParams;

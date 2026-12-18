@@ -41,6 +41,18 @@ const event = (): PredictEvent => ({
 });
 
 describe('EventCard.Root', () => {
+  it('grows to fill the height its container gives it', () => {
+    render(
+      <EventCard.Root testID="card-root" className="gap-3 py-4">
+        <EventCard.Title>Election winner</EventCard.Title>
+      </EventCard.Root>,
+    );
+
+    expect(
+      StyleSheet.flatten(screen.getByTestId('card-root').props.style),
+    ).toMatchObject({ flexGrow: 1 });
+  });
+
   it('uses the elevated1 surface, 20pt radius, muted border, and default padding', () => {
     render(
       <EventCard.Root testID="card-root">
@@ -127,7 +139,7 @@ describe('EventCard primitives', () => {
       <EventCard.Header>
         <EventCard.Title>Election winner</EventCard.Title>
         <EventCard.Subtitle testID="event-subtitle">
-          Closes Jul 2028 · $4.2M
+          Closes Jul 2028
         </EventCard.Subtitle>
       </EventCard.Header>,
     );
@@ -138,7 +150,7 @@ describe('EventCard primitives', () => {
       color: lightTheme.colors.text.default,
     });
     const subtitle = screen.getByTestId('event-subtitle');
-    expect(subtitle).toHaveTextContent('Closes Jul 2028 · $4.2M');
+    expect(subtitle).toHaveTextContent('Closes Jul 2028', { exact: true });
     expect(subtitle).toHaveStyle({
       fontSize: 12,
       lineHeight: 20,
@@ -159,7 +171,7 @@ describe('EventCard primitives', () => {
     );
 
     expect(screen.getByText('Politics')).toBeOnTheScreen();
-    expect(screen.getByText('$1.5M Vol')).toBeOnTheScreen();
+    expect(screen.getByText('$1.5M vol.')).toBeOnTheScreen();
     fireEvent.press(screen.getByLabelText('+2 more'));
     expect(onPress).toHaveBeenCalledTimes(1);
   });
@@ -174,8 +186,76 @@ describe('EventCard primitives', () => {
       </EventCard.Footer>,
     );
 
-    expect(screen.queryByText(/ Vol$/)).toBeNull();
+    expect(screen.queryByText(/vol\.$/)).toBeNull();
     expect(screen.queryByText(/more$/)).toBeNull();
+  });
+
+  it('shows the volume in the volume footer', () => {
+    render(
+      <EventCard.VolumeFooter
+        volume="4200000"
+        onPress={jest.fn()}
+        testID="volume-footer"
+        volumeTestID="volume-text"
+      />,
+    );
+
+    expect(screen.getByTestId('volume-text')).toHaveTextContent('$4.2M vol.', {
+      exact: true,
+    });
+  });
+
+  it('opens the Event when the volume footer is pressed', () => {
+    const onPress = jest.fn();
+    render(
+      <EventCard.VolumeFooter
+        volume="4200000"
+        onPress={onPress}
+        testID="volume-footer"
+      />,
+    );
+
+    fireEvent.press(screen.getByTestId('volume-footer'));
+
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('pins the volume footer to the bottom of the card with an auto top margin', () => {
+    render(
+      <EventCard.Root testID="card-root">
+        <EventCard.VolumeFooter
+          volume="4200000"
+          onPress={jest.fn()}
+          testID="volume-footer"
+          volumeTestID="volume-text"
+        />
+      </EventCard.Root>,
+    );
+
+    // The touch target's wrapper carries the margin, so walk up to the first ancestor that has one.
+    let node = screen.getByTestId('volume-footer').parent;
+    while (
+      node &&
+      StyleSheet.flatten(node.props.style)?.marginTop === undefined
+    ) {
+      node = node.parent;
+    }
+    expect(StyleSheet.flatten(node?.props.style)).toMatchObject({
+      marginTop: 'auto',
+    });
+  });
+
+  it('renders no volume footer without a volume', () => {
+    render(
+      <EventCard.VolumeFooter
+        onPress={jest.fn()}
+        testID="volume-footer"
+        volumeTestID="volume-text"
+      />,
+    );
+
+    expect(screen.queryByTestId('volume-footer')).not.toBeOnTheScreen();
+    expect(screen.queryByTestId('volume-text')).not.toBeOnTheScreen();
   });
 });
 
@@ -290,7 +370,7 @@ describe('EventCard.OutcomeRow', () => {
     expect(screen.getByLabelText('Election winner, Yes 42%')).toBeOnTheScreen();
   });
 
-  it.each([undefined, '0', '-0.1'])(
+  it.each([undefined, '0', '-0.1', '1'])(
     'shows a disabled neutral "-" pill and price unavailable label when Ask Price is %p',
     (askPrice) => {
       const onOrder = jest.fn();
@@ -315,6 +395,18 @@ describe('EventCard.OutcomeRow', () => {
 
       fireEvent.press(pill);
       expect(onOrder).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['0.003', '<1%'],
+    ['0.999', '>99%'],
+  ])(
+    'keeps a sub-cent or near-one Ask Price of %s open as %s',
+    (askPrice, expected) => {
+      renderRow({ askPrice });
+
+      expect(screen.getByText(expected)).toBeOnTheScreen();
     },
   );
 

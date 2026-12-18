@@ -1,5 +1,6 @@
 import { sha256 } from '@noble/hashes/sha2';
 
+import type { VenueSigningLane } from '../../auth/venueProfileContract';
 import {
   KalshiOnboardingClient,
   KalshiOnboardingHttpError,
@@ -37,6 +38,8 @@ const clientWith = (
   overrides: {
     getA2t?: () => Promise<string | undefined>;
     getDeviceKey?: () => Promise<{ publicKey: string; salt: string } | null>;
+    getAnalyticsEnabled?: () => boolean;
+    signingLane?: VenueSigningLane;
   } = {},
 ) => {
   const signDeviceProof = jest.fn(async (message: Uint8Array) =>
@@ -47,6 +50,7 @@ const clientWith = (
     baseUrl: 'https://predict.example',
     clientVersion: 'test',
     clientPlatform: 'ios',
+    getAnalyticsEnabled: overrides.getAnalyticsEnabled ?? (() => false),
     fetch: fetchImpl,
     getBearerToken: async () => 'mm-token',
     getA2t: overrides.getA2t ?? (async () => CONTEXT.a2t),
@@ -58,6 +62,7 @@ const clientWith = (
       })),
     signDeviceProof,
     invalidateA2t,
+    ...(overrides.signingLane ? { signingLane: overrides.signingLane } : {}),
   });
   return { client, signDeviceProof, invalidateA2t };
 };
@@ -95,6 +100,18 @@ const envelope = (fetchImpl: jest.Mock, index: number) =>
   };
 
 describe('KalshiOnboardingClient', () => {
+  const previousApiEnv = process.env.MM_API_ENV;
+  beforeAll(() => {
+    process.env.MM_API_ENV = 'dev';
+  });
+  afterAll(() => {
+    if (previousApiEnv === undefined) {
+      delete process.env.MM_API_ENV;
+    } else {
+      process.env.MM_API_ENV = previousApiEnv;
+    }
+  });
+
   it('sends the onboarded probe device-signed with an envelope', async () => {
     const fetchImpl = jest
       .fn()
@@ -110,6 +127,9 @@ describe('KalshiOnboardingClient', () => {
     );
     expect(sent(fetchImpl, 0).headers.Authorization).toBe('Bearer mm-token');
     expect(sent(fetchImpl, 0).headers['x-metamask-clientplatform']).toBe('ios');
+    expect(sent(fetchImpl, 0).headers['x-metamask-analyticsenabled']).toBe(
+      'false',
+    );
     const decoded = envelope(fetchImpl, 0);
     expect(decoded.v).toBe(2);
     expect(decoded.signingProfileId).toBe('kalshi-demo-signing-v2');
@@ -120,11 +140,129 @@ describe('KalshiOnboardingClient', () => {
     // The first signature must cover the enrollment-intent read: the
     // server's verifyOperation array is order-sensitive.
     const firstSignedMessage = Buffer.from(
-      signDeviceProof.mock.calls[0][0] as Uint8Array,
+      signDeviceProof.mock.calls[0][0],
     ).toString('utf8');
     expect(firstSignedMessage).toContain(
       '"@path": /trade-api/v2/isv/enrollment/intents/current',
     );
+    expect(firstSignedMessage).toContain('"@authority": demo-api.kalshi.co');
+  });
+
+  it('signs production onboarding against the production authority and v2 profile', async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce(json(200, { onboarded: true }));
+    const { client, signDeviceProof } = clientWith(fetchImpl, {
+      signingLane: 'production',
+    });
+
+    await expect(client.getStatus()).resolves.toEqual({ state: 'active' });
+
+    const decoded = envelope(fetchImpl, 0);
+    expect(decoded.v).toBe(2);
+    expect(decoded.signingProfileId).toBe('kalshi-prod-signing-v2');
+    const signedMessages = signDeviceProof.mock.calls.map(([message]) =>
+      Buffer.from(message).toString('utf8'),
+    );
+    expect(signedMessages).toHaveLength(2);
+    for (const message of signedMessages) {
+      expect(message).toContain('"@authority": api.elections.kalshi.com');
+      expect(message).not.toContain('demo-api.kalshi.co');
+    }
+  });
+
+  it('sends true when analytics is enabled', async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce(json(200, { onboarded: true }));
+    const { client } = clientWith(fetchImpl, {
+      getAnalyticsEnabled: () => true,
+    });
+
+    await client.getStatus();
+
+    expect(sent(fetchImpl, 0).headers['x-metamask-analyticsenabled']).toBe(
+      'true',
+    );
+  });
+
+  it('sends false when analytics is disabled', async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce(json(200, { onboarded: true }));
+    const { client } = clientWith(fetchImpl, {
+      getAnalyticsEnabled: () => false,
+    });
+
+    await client.getStatus();
+
+    expect(sent(fetchImpl, 0).headers['x-metamask-analyticsenabled']).toBe(
+      'false',
+    );
+  });
+
+  it('sends false when reading the analytics setting throws', async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce(json(200, { onboarded: true }));
+    const { client } = clientWith(fetchImpl, {
+      getAnalyticsEnabled: () => {
+        throw new Error('analytics state unavailable');
+      },
+    });
+
+    await client.getStatus();
+
+    expect(sent(fetchImpl, 0).headers['x-metamask-analyticsenabled']).toBe(
+      'false',
+    );
+  });
+
+  it('reads the analytics setting for each request', async () => {
+    let enabled = false;
+    const getAnalyticsEnabled = jest.fn(() => enabled);
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce(json(200, { onboarded: true }))
+      .mockResolvedValueOnce(json(200, { onboarded: true }));
+    const { client } = clientWith(fetchImpl, { getAnalyticsEnabled });
+
+    await client.getStatus();
+    enabled = true;
+    await client.getStatus();
+
+    expect(sent(fetchImpl, 0).headers['x-metamask-analyticsenabled']).toBe(
+      'false',
+    );
+    expect(sent(fetchImpl, 1).headers['x-metamask-analyticsenabled']).toBe(
+      'true',
+    );
+    expect(getAnalyticsEnabled).toHaveBeenCalledTimes(2);
+  });
+
+  it('hands the status read signal to fetch', async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce(json(200, { onboarded: true }));
+    const { client } = clientWith(fetchImpl);
+    const { signal } = new AbortController();
+
+    await client.getStatus({ signal });
+
+    const [, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
+    expect(init.signal).toBe(signal);
+  });
+
+  it('sends nothing for a status read already aborted', async () => {
+    const fetchImpl = jest.fn();
+    const { client } = clientWith(fetchImpl);
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(
+      client.getStatus({ signal: controller.signal }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it('passes the linked balance through when the server reports it', async () => {
@@ -197,7 +335,7 @@ describe('KalshiOnboardingClient', () => {
       // The phone signs the exact base it built; the mock input is those
       // raw bytes.
       const signedMessage = Buffer.from(
-        signDeviceProof.mock.calls[0][0] as Uint8Array,
+        signDeviceProof.mock.calls[0][0],
       ).toString('utf8');
       expect(signedMessage.startsWith('"@method": POST')).toBe(true);
       // The base carries the fixed upstream request bytes.
@@ -216,6 +354,25 @@ describe('KalshiOnboardingClient', () => {
     },
   );
 
+  it('sends the analytics header as true on a signed activation POST when enabled', async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce(json(200, { intentStatus: 'ACTIVATED' }));
+    const { client } = clientWith(fetchImpl, {
+      getAnalyticsEnabled: () => true,
+    });
+
+    await client.activate('0xabc', 'base', KEY);
+
+    expect(sent(fetchImpl, 0)).toMatchObject({
+      method: 'POST',
+      headers: {
+        [AUTH_HEADER]: expect.any(String),
+        'x-metamask-analyticsenabled': 'true',
+      },
+    });
+  });
+
   it('covers the GET component list without body components', async () => {
     const fetchImpl = jest
       .fn()
@@ -225,7 +382,7 @@ describe('KalshiOnboardingClient', () => {
     await client.getStatus();
 
     const signedMessage = Buffer.from(
-      signDeviceProof.mock.calls[0][0] as Uint8Array,
+      signDeviceProof.mock.calls[0][0],
     ).toString('utf8');
     expect(signedMessage.startsWith('"@method": GET')).toBe(true);
     expect(signedMessage).toContain('"@query": ?');
