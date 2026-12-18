@@ -9,7 +9,7 @@ import {
   isTraderDataUnavailable,
 } from '../client/SocialApiError';
 import type { FeedResponse } from '../client/types';
-import { getSocialScope, isSocialReady } from '../session';
+import { socialScopeKey, getSocialScope, isSocialReady } from '../session';
 import { socialApiClient } from '../client/instance';
 import { cachePolicy } from './cachePolicy';
 import { FEED_PAGE_LIMIT } from './feedConstants';
@@ -31,7 +31,7 @@ export * from './socialFeedRealtime';
 export { feedWindowContains } from './feedPagination';
 
 export const feedPrefix = (scope = getSocialScope()) =>
-  [...scope, 'feed'] as const;
+  [...socialScopeKey(scope), 'feed'] as const;
 
 export const buildSocialFeedQueryKey = (
   request: SocialFeedRequest,
@@ -67,7 +67,7 @@ export const sharedPostOptions = (
   scope = getSocialScope(),
 ) =>
   queryOptions({
-    queryKey: [...scope, 'sharedPost', { commentId }] as const,
+    queryKey: [...socialScopeKey(scope), 'sharedPost', { commentId }] as const,
     ...cachePolicy.sharedPost,
     ...socialRead(async (options) => {
       if (!isSocialReady() || getSocialScope() !== scope) {
@@ -138,7 +138,7 @@ export function socialFeedOptions(
 ) {
   const queryKey = request
     ? buildSocialFeedQueryKey(request, limit, scope)
-    : ([...scope, 'idleFeed'] as const);
+    : ([...socialScopeKey(scope), 'idleFeed'] as const);
   const { maxPages, ...policy } = cachePolicy.feed;
   return {
     queryKey,

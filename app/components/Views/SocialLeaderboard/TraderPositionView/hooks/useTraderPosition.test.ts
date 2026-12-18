@@ -9,12 +9,9 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { addBreadcrumb } from '@sentry/react-native';
+import { getSocialScope, positionByIdOptions } from '#app/core/Social';
 import {
-  getSocialScope,
-  positionByIdOptions,
   resetSocialSession,
-} from '#app/core/Social';
-import {
   clearSocialTestSession,
   createPosition,
   jsonResponse,
@@ -79,7 +76,7 @@ describe('Social useTraderPosition', () => {
 
     await expect(otherReader).resolves.toEqual(position);
     await waitFor(() => expect(result.current.position).toEqual(position));
-    expect(scope[2]).toBe('viewer');
+    expect(scope.profileId).toBe('viewer');
     expect(result.current.error).toBeNull();
     expect(request).toHaveBeenCalledTimes(1);
   });

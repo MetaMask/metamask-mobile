@@ -9,7 +9,7 @@ import {
   createTraderProfileResponse,
   jsonResponse,
 } from '../testUtils';
-import { getSocialScope, resetSocialSession } from '../session';
+import { socialScopeKey, getSocialScope, resetSocialSession } from '../session';
 import { traderProfileOptions } from './profiles';
 import {
   followMutationOptions,
@@ -51,22 +51,27 @@ describe('viewer-scoped follow writes', () => {
       followersOptions(target, true).queryKey,
       traderFollowingOptions(target).queryKey,
       [
-        ...scope,
+        ...socialScopeKey(scope),
         'feed',
         'fetchFeed',
         { scope: 'following', limit: 30 },
         'infinite',
       ],
       [
-        ...scope,
+        ...socialScopeKey(scope),
         'feed',
         'fetchFeed',
         { scope: 'following_v1', limit: 30 },
         'infinite',
       ],
-      [...scope, 'markers', 'asset'],
+      [...socialScopeKey(scope), 'markers', 'asset'],
     ];
-    const unrelated = [...scope, 'feed', 'fetchFeed', { scope: 'trending' }];
+    const unrelated = [
+      ...socialScopeKey(scope),
+      'feed',
+      'fetchFeed',
+      { scope: 'trending' },
+    ];
     for (const queryKey of [...affected, unrelated])
       queryClient.setQueryData(queryKey, {});
     queryClient.setQueryData(

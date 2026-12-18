@@ -2,7 +2,7 @@ import { buildSocialIntegrationHarness } from '../../../../tests/integration/har
 import { createDeferredPromise } from '@metamask/utils';
 import { CancelledError, QueryObserver } from '@tanstack/react-query';
 import { waitFor } from '@testing-library/react-native';
-import { getSocialScope, startSocialSession } from '../session';
+import { socialScopeKey, getSocialScope, startSocialSession } from '../session';
 import { createPosition, jsonResponse } from '../testUtils';
 import { tokenHoldersOptions } from '../queries/holders';
 import { positionByIdOptions } from '../queries/positions';
@@ -79,8 +79,11 @@ describe('Social query telemetry', () => {
     disabled.subscribe(jest.fn())();
     for (const queryKey of [
       ['other', 1, 'private-viewer', 'position'],
-      [...getSocialScope(), 'https://private.example.invalid/?id=secret'],
-      [...getSocialScope(), 'identity'],
+      [
+        ...socialScopeKey(getSocialScope()),
+        'https://private.example.invalid/?id=secret',
+      ],
+      [...socialScopeKey(getSocialScope()), 'identity'],
     ]) {
       queryClient.setQueryData(queryKey, position);
       new QueryObserver(queryClient, { queryKey }).subscribe(jest.fn())();

@@ -13,7 +13,7 @@ import { useNotificationStoragePreferences } from './useNotificationStoragePrefe
 
 jest.mock('@metamask/react-data-query');
 jest.mock('#app/core/Social', () => ({
-  getSocialScope: () => ['social', 2, 'viewer'],
+  getSocialScope: () => ({ generation: 2, profileId: 'viewer', ready: true }),
   refreshNotificationPreferencesCache: jest.fn(),
 }));
 

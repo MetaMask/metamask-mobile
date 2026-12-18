@@ -9,6 +9,7 @@ import { createDeferredPromise } from '@metamask/utils';
 import { createElement, type ReactNode } from 'react';
 import { CancelledError, QueryClientProvider } from '@tanstack/react-query';
 import {
+  socialScopeKey,
   ensureSocialSession,
   getSocialScope,
   isSocialReady,
@@ -130,7 +131,7 @@ describe('Social session', () => {
     }));
 
     expect(result.current.scope).toBe(anonymous);
-    expect(anonymous[2]).toBeNull();
+    expect(anonymous.profileId).toBeNull();
     expect(result.current.ready).toBe(false);
     expect(mockGetSessionProfile).not.toHaveBeenCalled();
   });
@@ -147,8 +148,16 @@ describe('Social session', () => {
       signIn('second');
     });
 
-    expect(first).toEqual(['social', anonymous[1], 'viewer']);
-    expect(result.current).toEqual(['social', first[1] + 1, 'second']);
+    expect(first).toEqual({
+      generation: anonymous.generation,
+      profileId: 'viewer',
+      ready: true,
+    });
+    expect(result.current).toEqual({
+      generation: first.generation + 1,
+      profileId: 'second',
+      ready: true,
+    });
     expect(result.current).toBe(getSocialScope());
     expect(mockGetSessionProfile).not.toHaveBeenCalled();
   });
@@ -156,19 +165,25 @@ describe('Social session', () => {
   it('preserves same-profile data through lock, unlock and a wallet switch', () => {
     signIn();
     const scope = getSocialScope();
-    mockClient.setQueryData([...scope, 'following'], ['trader']);
+    mockClient.setQueryData(
+      [...socialScopeKey(scope), 'following'],
+      ['trader'],
+    );
     const { result } = renderHook(useSocialReady);
 
     act(() => changeKeyring());
     const locked = result.current;
+    const paused = getSocialScope();
     act(() => changeKeyring('secondary'));
 
     expect(locked).toBe(false);
+    expect(paused).toEqual({ ...scope, ready: false });
+    expect(scope.ready).toBe(true);
     expect(result.current).toBe(true);
     expect(getSocialScope()).toBe(scope);
-    expect(mockClient.getQueryData([...scope, 'following'])).toEqual([
-      'trader',
-    ]);
+    expect(
+      mockClient.getQueryData([...socialScopeKey(scope), 'following']),
+    ).toEqual(['trader']);
   });
 
   it('retires before aborting HTTP and releasing leases, even on same-user reentry', async () => {
@@ -181,10 +196,10 @@ describe('Social session', () => {
     const release = jest.fn(getSocialScope);
     const detach = onSocialSessionReset(release);
     mockClient.setQueryData(['other'], 'unrelated');
-    mockClient.setQueryData([...old, 'following'], 'old');
+    mockClient.setQueryData([...socialScopeKey(old), 'following'], 'old');
     const read = mockClient
       .query({
-        queryKey: [...old, 'feed'],
+        queryKey: [...socialScopeKey(old), 'feed'],
         queryFn: async ({ signal }) => {
           signal.addEventListener('abort', onAbort);
           return data.promise;
@@ -199,9 +214,21 @@ describe('Social session', () => {
     const cancelled = await read;
 
     expect(cancelled).toBeInstanceOf(CancelledError);
-    expect(onAbort).toHaveReturnedWith(['social', old[1] + 1, null]);
-    expect(release).toHaveReturnedWith(['social', old[1] + 1, null]);
-    expect(getSocialScope()).toEqual(['social', old[1] + 1, 'viewer']);
+    expect(onAbort).toHaveReturnedWith({
+      generation: old.generation + 1,
+      profileId: null,
+      ready: false,
+    });
+    expect(release).toHaveReturnedWith({
+      generation: old.generation + 1,
+      profileId: null,
+      ready: false,
+    });
+    expect(getSocialScope()).toEqual({
+      generation: old.generation + 1,
+      profileId: 'viewer',
+      ready: true,
+    });
     expect(mockClient.getQueriesData({ queryKey: ['social'] })).toEqual([]);
     expect(mockClient.getQueryData(['other'])).toBe('unrelated');
   });
@@ -210,7 +237,10 @@ describe('Social session', () => {
     const release = jest.fn();
     const detach = onSocialSessionReset(release);
     detach();
-    mockClient.setQueryData([...getSocialScope(), 'holders'], ['holder']);
+    mockClient.setQueryData(
+      [...socialScopeKey(getSocialScope()), 'holders'],
+      ['holder'],
+    );
 
     resetSocialSession();
 
@@ -265,7 +295,7 @@ describe('Social session', () => {
     await expect(read).resolves.toBeInstanceOf(CancelledError);
     await waitFor(() => expect(result.current).toBe(false));
     expect(isSocialReady()).toBe(false);
-    expect(getSocialScope()[2]).toBeNull();
+    expect(getSocialScope().profileId).toBeNull();
   });
 
   it('rejects a profile result when shared auth has not established a session', async () => {
@@ -273,7 +303,7 @@ describe('Social session', () => {
 
     await expect(ensureSocialSession()).rejects.toThrow('identity unavailable');
 
-    expect(getSocialScope()[2]).toBeNull();
+    expect(getSocialScope().profileId).toBeNull();
     expect(isSocialReady()).toBe(false);
   });
 
@@ -284,7 +314,7 @@ describe('Social session', () => {
     await expect(ensureSocialSession()).rejects.toThrow();
     const scope = await ensureSocialSession();
 
-    expect(scope[2]).toBe('viewer');
+    expect(scope.profileId).toBe('viewer');
     expect(mockGetSessionProfile).toHaveBeenCalledTimes(2);
   });
 
@@ -298,11 +328,11 @@ describe('Social session', () => {
       jest.advanceTimersByTimeAsync(15_000),
     ]);
 
-    await expect(ensureSocialSession()).resolves.toEqual([
-      'social',
-      getSocialScope()[1],
-      'viewer',
-    ]);
+    await expect(ensureSocialSession()).resolves.toEqual({
+      generation: getSocialScope().generation,
+      profileId: 'viewer',
+      ready: true,
+    });
   });
 
   it('ignores a late identity result after wallet reset', async () => {
@@ -318,6 +348,6 @@ describe('Social session', () => {
     profile.resolve(session('old').profile);
 
     await expect(read).resolves.toBeInstanceOf(CancelledError);
-    expect(getSocialScope()[2]).toBe('new');
+    expect(getSocialScope().profileId).toBe('new');
   });
 });

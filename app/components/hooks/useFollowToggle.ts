@@ -71,7 +71,7 @@ export const useFollowToggleMany = (): UseFollowToggleManyResult => {
     filters: { mutationKey: followMutationKey(scope), status: 'pending' },
     select: (mutation) => ({
       ...(mutation.state.variables as FollowIntent),
-      generation: scope[1],
+      generation: scope.generation,
     }),
   });
   const isSocialV1Enabled = useSelector(selectSocialLeaderboardEnabled);
@@ -89,7 +89,8 @@ export const useFollowToggleMany = (): UseFollowToggleManyResult => {
   const isFollowing = useCallback(
     (target: string, knownFollowing = false) =>
       pending.find(
-        (intent) => intent.generation === scope[1] && intent.target === target,
+        (intent) =>
+          intent.generation === scope.generation && intent.target === target,
       )?.follow ??
       (knownFollowing || ids.has(target)),
     [ids, pending, scope],

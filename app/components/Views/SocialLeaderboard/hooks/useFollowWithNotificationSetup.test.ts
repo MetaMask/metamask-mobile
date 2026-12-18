@@ -1,7 +1,7 @@
 import { renderHook, waitFor } from '@testing-library/react-native';
 import { CancelledError } from '@tanstack/react-query';
 import { toast, ToastSeverity } from '@metamask/design-system-react-native';
-import { SocialApiError } from '#app/core/Social';
+import { SocialApiError } from '#app/core/Social/testUtils';
 import { useFollowWithNotificationSetup } from './useFollowWithNotificationSetup';
 import { useOpenTradingSignalsSetup } from './useOpenTradingSignalsSetup';
 
@@ -216,21 +216,23 @@ describe('useFollowWithNotificationSetup', () => {
     expect(openSetupIfNeeded).toHaveBeenCalledWith();
   });
 
-  it('propagates a failed follow without opening notification setup', async () => {
-    const openSetupIfNeeded = setGate(true);
-    const failure = new SocialApiError('transport', true, 0);
-    const performFollow = jest.fn().mockRejectedValue(failure);
-    const { result } = renderHook(() => useFollowWithNotificationSetup());
+  it.each([new SocialApiError('transport', true, 0), { kind: 'cancellation' }])(
+    'propagates %p without opening notification setup',
+    async (failure) => {
+      const openSetupIfNeeded = setGate(true);
+      const performFollow = jest.fn().mockRejectedValue(failure);
+      const { result } = renderHook(() => useFollowWithNotificationSetup());
 
-    await expect(
-      result.current.followWithSetup(false, performFollow),
-    ).rejects.toBe(failure);
+      await expect(
+        result.current.followWithSetup(false, performFollow),
+      ).rejects.toBe(failure);
 
-    expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({ severity: ToastSeverity.Danger }),
-    );
-    expect(openSetupIfNeeded).not.toHaveBeenCalled();
-  });
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({ severity: ToastSeverity.Danger }),
+      );
+      expect(openSetupIfNeeded).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([new CancelledError(), new SocialApiError('cancellation', true, 0)])(
     'ignores %s without opening notification setup',

@@ -34,13 +34,14 @@ export const useLivePosition = ({
 }: UseLivePositionParams): UseLivePositionResult => {
   const client = useQueryClient();
   const scope = useSocialScope();
-  const generation = useRef(scope[1]);
+  const generation = useRef(scope.generation);
   const focused = useIsFocused();
   const available = useSocialRealtimeActive();
   const offline = useNetworkTier() === 'NONE';
   const active = focused && available && !offline && Boolean(positionId);
   const tapped =
-    generation.current === scope[1] && snapshot?.positionId === positionId
+    generation.current === scope.generation &&
+    snapshot?.positionId === positionId
       ? snapshot
       : undefined;
   const liveSnapshot = Boolean(tapped && isSnapshotLive);
