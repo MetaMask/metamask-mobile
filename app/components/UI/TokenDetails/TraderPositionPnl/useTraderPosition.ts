@@ -7,7 +7,7 @@ import {
   useSocialReady,
   useSocialScope,
 } from '#app/core/Social';
-import { formatSocialQueryErrorMessage } from '#app/components/UI/SocialLeaderboard/errors/formatSocialQueryErrorMessage';
+import { ensureError } from '#app/util/errorUtils';
 import {
   toTraderPosition,
   TraderPositionMalformedError,
@@ -60,7 +60,7 @@ export const useTraderPosition = (
         ? (data ?? null)
         : null,
     isLoading: enabled && isLoading,
-    error: formatSocialQueryErrorMessage(error),
+    error: error ? ensureError(error).message : null,
     refetch: refetchPosition,
   };
 };
