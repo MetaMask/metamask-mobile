@@ -19,20 +19,11 @@ import { useFilledLimitOrders } from './hooks/useFilledLimitOrders';
 import { useRampActivityItems } from './hooks/useRampActivityItems';
 import { useUnifiedTxActions } from './useUnifiedTxActions';
 import { trackBlockExplorerLinkClicked } from '../../../util/analytics/externalLinkTracking';
-import { getHardwareTier } from '../../../util/deviceCapability';
-import { useNetworkTier } from '../../../hooks/useNetworkTier';
 import Routes from '../../../constants/navigation/Routes';
 import {
   FIAT_ORDER_PROVIDERS,
   FIAT_ORDER_STATES,
 } from '../../../constants/on-ramp';
-
-jest.mock('../../../util/deviceCapability', () => ({
-  getHardwareTier: jest.fn(),
-}));
-jest.mock('../../../hooks/useNetworkTier', () => ({
-  useNetworkTier: jest.fn(),
-}));
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
@@ -130,8 +121,7 @@ jest.mock('react-native-reanimated', () => {
   ) => Component;
   return {
     ...Reanimated,
-    // Exercise the native refresh control independently of the network tier.
-    useReducedMotion: () => true,
+    useReducedMotion: () => false,
   };
 });
 
@@ -201,14 +191,6 @@ jest.mock('@shopify/flash-list', () => {
                 ))
               : empty}
             {ListFooterComponent}
-            <TouchableOpacity
-              testID="mock-viewable-last"
-              onPress={() =>
-                onViewableItemsChanged?.({
-                  viewableItems: [{ index: data.length - 1 }],
-                })
-              }
-            />
             <TouchableOpacity
               testID="mock-refresh"
               onPress={() =>
@@ -691,8 +673,6 @@ const rampItem = {
 describe('ActivityList', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.mocked(getHardwareTier).mockReturnValue(null);
-    jest.mocked(useNetworkTier).mockReturnValue(null);
     selectorValues.enabledEvm = ['0x1'];
     selectorValues.enabledNonEvm = [];
     selectorValues.nonEvmState = { transactions: [] };
@@ -1459,27 +1439,6 @@ describe('ActivityList', () => {
 
     expect(perpsLoadMore).toHaveBeenCalled();
   });
-
-  it.each(['NONE', 'SLOW_CELLULAR'] as const)(
-    'avoids speculative history reads on %s',
-    (tier) => {
-      jest.mocked(useNetworkTier).mockReturnValue(tier);
-      selectorValues.perpsEnabled = true;
-      const loadMore = jest.fn().mockResolvedValue(undefined);
-      mockPerpsSourceState = {
-        items: [perpsItem, { ...perpsItem, hash: 'another-fill' }],
-        isLoading: false,
-        error: null,
-        hasMore: true,
-        loadMore,
-      };
-      render(<ActivityList typeFilter={ActivityTypeFilter.Perps} />);
-      fireEvent.press(screen.getByTestId('mock-viewable'));
-      expect(loadMore).not.toHaveBeenCalled();
-      fireEvent.press(screen.getByTestId('mock-viewable-last'));
-      expect(loadMore).toHaveBeenCalledTimes(tier === 'NONE' ? 0 : 1);
-    },
-  );
 
   it('does not advance a domain source whose load is already in flight', () => {
     selectorValues.perpsEnabled = true;

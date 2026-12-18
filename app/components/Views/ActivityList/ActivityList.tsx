@@ -65,8 +65,6 @@ import {
 } from '../../../util/networks';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import { trackBlockExplorerLinkClicked } from '../../../util/analytics/externalLinkTracking';
-import { getHardwareTier } from '../../../util/deviceCapability';
-import { useNetworkTier } from '../../../hooks/useNetworkTier';
 import { useTheme } from '../../../util/theme';
 import { useStyles } from '../../hooks/useStyles';
 import PriceChartContext, {
@@ -143,8 +141,7 @@ import { ActivityListItemRow } from '../../UI/ActivityListItemRow/ActivityListIt
 import ActivityListDateHeader from '../../UI/ActivityListItemRow/ActivityListDateHeader';
 import { PERPS_TRANSACTION_TYPES } from '../../../util/transactions/perps';
 
-const paginationOverscanRows = 5;
-const lowMemoryDrawDistance = 128;
+const confirmedEvmOverscan = 5;
 const visibilityConfig = { itemVisiblePercentThreshold: 1 };
 const NO_LIMIT_ORDERS: LimitOrder[] = [];
 
@@ -227,10 +224,6 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
     const { trackEvent, createEventBuilder } = useAnalytics();
     const { colors } = useTheme();
     const { styles } = useStyles(styleSheet, {});
-    const hardwareTier = useMemo(getHardwareTier, []);
-    const networkTier = useNetworkTier();
-    const overscanRows =
-      networkTier === 'SLOW_CELLULAR' ? 0 : paginationOverscanRows;
     const { bridgeHistoryItemsBySrcTxHash } = useBridgeHistoryItemBySrcTxHash();
 
     const getBridgeHistoryItemByHash = useCallback(
@@ -909,7 +902,6 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
       }: {
         viewableItems: ViewToken<GroupedActivityListItem>[];
       }) => {
-        if (networkTier === 'NONE') return;
         const maxVisibleIndex = viewableItems.reduce(
           (max, { index }) =>
             typeof index === 'number' && index > max ? index : max,
@@ -923,7 +915,8 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
           !isFetchingNextPage &&
           lastConfirmedEvmKey &&
           lastConfirmedEvmIndex >= 0 &&
-          maxVisibleIndex >= Math.max(lastConfirmedEvmIndex - overscanRows, 0)
+          maxVisibleIndex >=
+            Math.max(lastConfirmedEvmIndex - confirmedEvmOverscan, 0)
         ) {
           void fetchNextPage();
         }
@@ -932,7 +925,8 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
         // the bottom of the whole list. Each source guards its own in-flight
         // state, so a redundant call here is a no-op.
         const isNearListBottom =
-          maxVisibleIndex >= Math.max(groupedData.length - 1 - overscanRows, 0);
+          maxVisibleIndex >=
+          Math.max(groupedData.length - 1 - confirmedEvmOverscan, 0);
         if (!isNearListBottom) return;
 
         if (
@@ -958,8 +952,6 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
         isFetchingNextPage,
         lastConfirmedEvmIndex,
         lastConfirmedEvmKey,
-        networkTier,
-        overscanRows,
         groupedData.length,
         isPerpsEnabled,
         perpsRelevantForFilter,
@@ -1251,11 +1243,6 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
                     <AnimatedFlashList
                       ref={listRef}
                       data={items}
-                      drawDistance={
-                        hardwareTier === 'LOW'
-                          ? lowMemoryDrawDistance
-                          : undefined
-                      }
                       testID={ActivityListSelectorsIDs.CONTAINER}
                       renderItem={renderItem}
                       keyExtractor={generateGroupedKey}
