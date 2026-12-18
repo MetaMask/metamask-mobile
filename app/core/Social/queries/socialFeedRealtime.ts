@@ -1,6 +1,7 @@
 import type { AuthorComment, FeedItem } from '../client/types';
 import type { SocialFeedEvent } from '../realtime/normalizeFeedEvent';
 import { FEED_PAGE_LIMIT } from './feedConstants';
+
 /**
  * Most posts the realtime layer holds at once: socket-only rows in the list,
  * held-back new posts, and remembered socket-only evictions. Also the pill's
@@ -25,12 +26,6 @@ export const SOCIAL_FEED_WINDOW_EVICTED_SIZE = FEED_PAGE_LIMIT;
 export const SOCIAL_FEED_EVICTED_LEDGER_SIZE =
   SOCIAL_FEED_WINDOW_EVICTED_SIZE + SOCIAL_FEED_REALTIME_BUFFER_SIZE;
 
-/** Held-back events applied per drain tick while the list sits at the top. */
-export const SOCIAL_FEED_REVEAL_BATCH_SIZE = 2;
-
-/** Delay between two drain ticks. */
-export const SOCIAL_FEED_REVEAL_INTERVAL_MS = 16;
-
 export interface PendingRealtimeEvent {
   event: SocialFeedEvent;
   /** True when the event announced a post the list did not have yet. */
@@ -40,20 +35,15 @@ export interface PendingRealtimeEvent {
 /**
  * Records the highest revision of a post dropped from the list or the loaded
  * server window, so a later revision does not bring it back as a new row.
- * Holds at most `maxSize` posts, dropping the oldest insertion.
- *
- * @param maxSize - Ledger cap. The shared eviction ledger uses
- * {@link SOCIAL_FEED_EVICTED_LEDGER_SIZE} so a later socket write cannot
- * shrink a window eviction back down.
+ * A shared cap prevents later socket writes from truncating window evictions.
  */
 export const rememberEvictedRevision = (
   ledger: Map<string, number>,
   feedItemId: string,
   revision: number,
-  maxSize: number = SOCIAL_FEED_EVICTED_LEDGER_SIZE,
 ): void => {
   ledger.set(feedItemId, Math.max(ledger.get(feedItemId) ?? 0, revision));
-  while (ledger.size > maxSize) {
+  while (ledger.size > SOCIAL_FEED_EVICTED_LEDGER_SIZE) {
     const oldest = ledger.keys().next().value;
     if (oldest === undefined) {
       break;
@@ -73,12 +63,7 @@ export const rememberWindowEvictedRevisions = (
 ): void => {
   for (let index = dropped.length - 1; index >= 0; index--) {
     const entry = dropped[index];
-    rememberEvictedRevision(
-      ledger,
-      entry.feedItemId,
-      entry.revision,
-      SOCIAL_FEED_EVICTED_LEDGER_SIZE,
-    );
+    rememberEvictedRevision(ledger, entry.feedItemId, entry.revision);
   }
 };
 
@@ -146,12 +131,7 @@ export const mergeRealtimeFeedItem = (
   return merged;
 };
 
-/** A server row stays hidden while the same post waits behind the pill. */
-export const shouldDeferPendingNewRow = (
-  pending: Pick<PendingRealtimeEvent, 'isNew'> | undefined,
-): boolean => pending?.isNew === true;
-
-interface RevisionRow {
+export interface RevisionRow {
   core: FeedItem;
   feedItemId: string;
   revision?: number;
@@ -164,7 +144,7 @@ export const isNewerThanServer = (
   serverRow: { core: FeedItem },
 ): boolean => (socketRow.revision ?? -1) > (serverRow.core.revision ?? -1);
 
-export interface FoldedRealtimeRows<Row extends RevisionRow> {
+interface FoldedRealtimeRows<Row extends RevisionRow> {
   socketRows: Row[];
   revisedRows: Map<string, Row>;
   changed: boolean;

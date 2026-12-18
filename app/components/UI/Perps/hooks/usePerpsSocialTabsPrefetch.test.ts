@@ -27,7 +27,7 @@ jest.mock('../../SocialFeed/data/socialFeedQueries', () => ({
 }));
 jest.mock('#app/core/Social', () => ({
   ...jest.requireActual('#app/core/Social'),
-  useSocialScope: () => ['social', 1, 'viewer'],
+  useSocialScope: () => ({ generation: 1, profileId: 'viewer', ready: true }),
   useSocialReady: () => true,
   tokenHoldersOptions: () => ({ queryKey: ['holders-key'] }),
 }));

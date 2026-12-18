@@ -336,27 +336,35 @@ describe('usePerpsCanPostPosition', () => {
     expect(result.current.canPost(perpsPosition)).toBe(false);
   });
 
-  it('retries an unavailable session identity on remount instead of caching a missing profile', async () => {
-    jest
-      .mocked(Engine.context.AuthenticationController.getSessionProfile)
-      .mockResolvedValueOnce({
-        identifierId: 'identifier',
-        metaMetricsId: 'metrics',
-        profileId: '',
-        canonicalProfileId: '',
-      });
-    const first = renderCanPost({ hasSocialProfile: false });
-    await waitFor(() => expect(mockQueryClient.isFetching()).toBe(0));
-    first.unmount();
+  it.each([
+    ['unavailable', ''],
+    ['different', 'other-viewer'],
+  ])(
+    'retries on remount when the session identity is %s',
+    async (_, profileId) => {
+      jest
+        .mocked(Engine.context.AuthenticationController.getSessionProfile)
+        .mockResolvedValueOnce({
+          identifierId: 'identifier',
+          metaMetricsId: 'metrics',
+          profileId,
+          canonicalProfileId: profileId,
+        });
+      const controller = Engine.context.ProfileController;
 
-    renderCanPost({ hasSocialProfile: false });
+      const first = renderCanPost({ hasSocialProfile: false });
+      await waitFor(() => expect(mockQueryClient.isFetching()).toBe(0));
+      first.unmount();
+      renderCanPost({ hasSocialProfile: false });
 
-    await waitFor(() =>
-      expect(
-        Engine.context.ProfileController.fetchAndUpdateProfile,
-      ).toHaveBeenCalledWith('profile-1'),
-    );
-  });
+      await waitFor(() =>
+        expect(controller.fetchAndUpdateProfile).toHaveBeenCalledWith(
+          'profile-1',
+        ),
+      );
+      expect(controller.fetchAndUpdateProfile).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('cannot post when the indexed positions do not match', () => {
     mockTraderPositionsState.openPositions = [];

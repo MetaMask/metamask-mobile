@@ -22,14 +22,10 @@ const channels = {
 } as const;
 
 export type SocialFeedRealtimeScope = keyof typeof channels;
-export type SocialRealtimeLeaseStatus = 'live' | 'unavailable';
-export type SocialFeedEventListener = (
-  event: SocialFeedEvent,
-  scope: SocialFeedRealtimeScope,
-) => void;
+type SocialRealtimeLeaseStatus = 'live' | 'unavailable';
 
-export interface SocialRealtimeCallbacks {
-  onEvent?: SocialFeedEventListener;
+interface SocialRealtimeCallbacks {
+  onEvent?: (event: SocialFeedEvent, scope: SocialFeedRealtimeScope) => void;
   onPosition?: (event: SocialPositionEvent) => void;
   onStatus?: (status: SocialRealtimeLeaseStatus) => void;
   onReconnect?: () => void;
