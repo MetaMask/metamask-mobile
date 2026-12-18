@@ -9,7 +9,7 @@ import {
   createPackTypeItem,
 } from '#app/features/Collectibles/testUtils/packPartnerFixtures';
 import type { CataloguePack } from '#app/features/Collectibles/services/clients/CollectiblesApi.types';
-import { PackDetail } from '#app/features/Collectibles/routes/PackDetail';
+import { PackDetailView } from '#app/features/Collectibles/views/PackDetailView';
 
 const pack = createPack();
 const mockPackTypeItem = createPackTypeItem();
@@ -100,7 +100,7 @@ const cards = [
 ];
 
 async function renderPage() {
-  renderWithProvider(<PackDetail />);
+  renderWithProvider(<PackDetailView packType="pack_partner:pokemon_50" />);
   await act(async () => {
     await jest.advanceTimersByTimeAsync(0);
   });
@@ -110,7 +110,7 @@ function openButton() {
   return screen.getByTestId(collectiblesTestIds.packDetailOpenButton);
 }
 
-describe('PackDetail', () => {
+describe('PackDetailView', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     jest.clearAllMocks();

@@ -20,7 +20,7 @@ import {
 import { mockRevealedCard } from '#app/features/Collectibles/mocks/revealedCard';
 import { createPack } from '#app/features/Collectibles/testUtils/packPartnerFixtures';
 import { COLLECTIBLES_API_SCOPE as collectiblesApiScope } from '#app/features/Collectibles/services/clients/collectiblesApiScope';
-import { CollectiblesLayout } from './CollectiblesLayout';
+import { CollectiblesLayout } from './Layout';
 
 jest.mock('#app/features/Collectibles/hooks/usePacksCatalog', () => ({
   usePacksCatalog: () => ({ packs: [], categories: [], isLoading: true }),
