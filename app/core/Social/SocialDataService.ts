@@ -637,6 +637,7 @@ export class SocialDataService extends BaseDataService<
     const signal = this.#writeSignal(viewer);
     return this.executeMutation({
       mutationKey: [`${this.name}:follow`],
+      onSettled: async () => this.#invalidateConnections(viewer, targets),
       mutationFn: async () =>
         this.#request<FollowResponse>('/api/v1/users/me/follows', {
           signal,
@@ -653,12 +654,42 @@ export class SocialDataService extends BaseDataService<
     const signal = this.#writeSignal(viewer);
     return this.executeMutation({
       mutationKey: [`${this.name}:unfollow`],
+      onSettled: async () => this.#invalidateConnections(viewer, targets),
       mutationFn: async () =>
         this.#request<UnfollowResponse>(
           withQuery('/api/v1/users/me/follows', { targets }),
           { signal, method: 'DELETE' },
         ),
     });
+  }
+
+  // The UI and the service have separate in-flight reads. A late GET must
+  // not refill the service cache after the UI reconciles a follow write.
+  async #invalidateConnections(
+    viewer: SocialViewer,
+    targets: string[],
+  ): Promise<void> {
+    const profiles = viewer.profileId
+      ? [...targets, viewer.profileId]
+      : targets;
+    const prefixes = [
+      socialQueryKey('fetchFollowing', viewer),
+      socialQueryKey('fetchMyFollowers', viewer),
+      socialQueryKey('fetchFollowers', viewer),
+      socialQueryKey('fetchTraderFollowing', viewer),
+      ...profiles.map((addressOrId) =>
+        socialQueryKey('fetchTraderProfile', viewer, { addressOrId }),
+      ),
+      socialQueryKey('fetchFollowingTokenPositions', viewer),
+      socialQueryKey('fetchFeed', viewer, { scope: 'following' }),
+      socialQueryKey('fetchFeed', viewer, { scope: 'following_v1' }),
+    ];
+    await Promise.all(
+      prefixes.map(async (queryKey) => {
+        await this.cancelQueries({ queryKey });
+        await this.invalidateQueries({ queryKey, refetchType: 'none' });
+      }),
+    );
   }
 
   async refreshNotificationPreferencesCache(
