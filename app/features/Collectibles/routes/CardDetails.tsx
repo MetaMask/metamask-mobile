@@ -5,7 +5,10 @@ import {
   useRoute,
   type RouteProp,
 } from '@react-navigation/native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Button,
@@ -17,6 +20,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../locales/i18n';
+import { useHeaderGlassInset } from '#app/component-library/components-temp/HeaderGlass';
 import HeaderStandardGlass from '#app/component-library/components-temp/HeaderStandardGlass';
 import { useFormatters } from '#app/components/hooks/useFormatters';
 import { View } from '#app/components/UI/primitives/View';
@@ -147,6 +151,11 @@ export function CardDetailsScreen() {
     {},
     { enabled: Boolean(account?.address) },
   );
+  const { top: safeAreaTop } = useSafeAreaInsets();
+  const { inset: headerInset, onLayout: onHeaderLayout } = useHeaderGlassInset(
+    true,
+    safeAreaTop,
+  );
   const optionsSheetRef = useRef<SheetRef>(null);
 
   const isInWallet = Boolean(
@@ -163,12 +172,13 @@ export function CardDetailsScreen() {
 
   return (
     <SafeAreaView
+      edges={['bottom', 'left', 'right']}
       style={style('flex-1 bg-background-default')}
       testID={collectiblesTestIds.cardDetails}
     >
       <HeaderStandardGlass
-        isFloating={false}
-        backdrop="none"
+        onLayout={onHeaderLayout}
+        includesTopInset
         onBack={goBack}
         backButtonProps={{ accessibilityLabel: strings('navigation.back') }}
         endButtonIconProps={
@@ -193,7 +203,12 @@ export function CardDetailsScreen() {
         }
       />
 
-      <ScrollView contentContainerStyle={style('grow px-4 pb-6')}>
+      <ScrollView
+        contentContainerStyle={[
+          style('grow px-4 pb-6'),
+          { paddingTop: headerInset },
+        ]}
+      >
         {card && (
           <>
             <CardSummary card={card} />
