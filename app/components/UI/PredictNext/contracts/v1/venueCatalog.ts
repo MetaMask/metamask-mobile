@@ -121,7 +121,8 @@ const exploreSportSchema = type({
   id: kebabCase,
   title: refine(string(), 'SportTitle', (value) => value.trim().length > 0),
   feed: kebabCase,
-  screen: optional(kebabCase),
+  // Checked in parseExploreSports so an unusable reference doesn't drop the sport.
+  screen: optional(unknown()),
 });
 
 const gamesRowSectionSchema = type({
@@ -563,7 +564,7 @@ const parseExploreSports = (
   venueId: PredictVenueId,
 ): PredictExploreSport[] => {
   const sports: PredictExploreSport[] = [];
-  const missingScreens: string[] = [];
+  const missingScreens: unknown[] = [];
   const dropped: unknown[] = Array.isArray(value) ? [] : [value];
   const entries: unknown[] = Array.isArray(value) ? value : [];
   for (const entry of entries) {
@@ -577,10 +578,14 @@ const parseExploreSports = (
     }
     const { id, title, feed, screen } = entry;
     const sport = { id, title: title.trim(), feed };
-    if (screen && screens.some((item) => item.id === screen)) {
-      sports.push({ ...sport, screen });
+    const usableScreen =
+      typeof screen === 'string' && KEBAB_CASE.test(screen)
+        ? screen
+        : undefined;
+    if (usableScreen && screens.some((item) => item.id === usableScreen)) {
+      sports.push({ ...sport, screen: usableScreen });
     } else {
-      if (screen) {
+      if (screen !== undefined) {
         missingScreens.push(screen);
       }
       sports.push(sport);

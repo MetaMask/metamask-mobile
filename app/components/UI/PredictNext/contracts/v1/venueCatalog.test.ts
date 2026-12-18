@@ -1126,6 +1126,25 @@ describe('Explore sports', () => {
       },
     );
   });
+  it.each(['', null, 'Bad Screen'])(
+    'keeps the sport and drops its unusable screen reference: %j',
+    (screen) => {
+      const tennis = { id: 'tennis', title: 'Tennis', feed: 'tennis-games' };
+      const catalog = parsePredictVenueCatalog(
+        createCatalog({
+          feeds: { 'tennis-games': 'tennis-feed' },
+          exploreSports: [{ ...tennis, screen }],
+        }),
+        venueId,
+      );
+
+      expect(catalog.exploreSports).toEqual([tennis]);
+      expect(Logger.log).toHaveBeenCalledWith(
+        '[PredictNext] Dropped 1 Venue catalog Explore Sport screen reference for kalshi',
+        { dropped: [screen] },
+      );
+    },
+  );
   it('accepts older catalogs without Explore sports', () => {
     expect(
       parsePredictVenueCatalog(createCatalog(), venueId).exploreSports,
