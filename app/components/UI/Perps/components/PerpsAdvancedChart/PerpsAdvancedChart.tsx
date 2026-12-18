@@ -49,6 +49,8 @@ import {
 import performance from 'react-native-performance';
 
 export interface PerpsAdvancedChartProps {
+  /** Reuse one WebView across markets (see usePerpsAdvancedChartAdapter). */
+  persistentWebView?: boolean;
   symbol: string;
   /** Exchange whose candles are shown; default exchange when omitted. */
   providerId?: PerpsProviderType;
@@ -229,6 +231,7 @@ function getPerpsChartVisibilityTrace(
  * position-line mapping, and per-mount fallback to TradingViewChart on error.
  */
 const PerpsAdvancedChart: React.FC<PerpsAdvancedChartProps> = ({
+  persistentWebView = false,
   symbol,
   providerId,
   interval,
@@ -306,10 +309,17 @@ const PerpsAdvancedChart: React.FC<PerpsAdvancedChartProps> = ({
     visibleCandleCount,
     paginationDuration,
     providerId,
+    persistentWebView,
   });
 
   // Per-mount error fallback: once errored, stay on Lightweight until unmount.
   const [hasFailed, setHasFailed] = useState(false);
+  // A persistent chart never unmounts, so each market gets a fresh attempt.
+  useEffect(() => {
+    if (persistentWebView) {
+      setHasFailed(false);
+    }
+  }, [persistentWebView, symbol, providerId]);
   const reportedResolutionRef = useRef<string | null>(null);
   const reportedFallbackResolutionRef = useRef<string | null>(null);
   const reportedFallbackFreshResolutionRef = useRef<string | null>(null);

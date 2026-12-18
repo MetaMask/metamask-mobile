@@ -26,6 +26,7 @@ import React, {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSelector } from 'react-redux';
@@ -55,6 +56,9 @@ import {
   getChartLimitOrderLines,
 } from '../../utils/chartOverlayLines';
 import PerpsAdvancedChart from '../PerpsAdvancedChart/PerpsAdvancedChart';
+import PerpsChartSlot from '../PerpsChartPortal/PerpsChartSlot';
+import { perpsChartPortalStore } from '../PerpsChartPortal/perpsChartPortalStore';
+import { usePerpsPersistentChart } from '../PerpsChartPortal/usePerpsPersistentChart';
 import { CandlePeriodSelector } from '../../../Charts/CandlePeriodSelector';
 import PerpsChartFullscreenModal from '../PerpsChartFullscreenModal/PerpsChartFullscreenModal';
 import PerpsOHLCVBar from '../PerpsOHLCVBar';
@@ -185,6 +189,23 @@ const PerpsMarketChartSection = ({
   summaryHeader,
   onSummaryLayout,
 }: PerpsMarketChartSectionProps) => {
+  const isPersistentChart = usePerpsPersistentChart();
+  const persistentResolved = useSyncExternalStore(
+    perpsChartPortalStore.subscribe,
+    () => perpsChartPortalStore.get().resolved,
+  );
+  const persistentResetEpoch = useSyncExternalStore(
+    perpsChartPortalStore.subscribe,
+    () => perpsChartPortalStore.get().resetEpoch,
+  );
+  const hasPersistentChartCrashed = useSyncExternalStore(
+    perpsChartPortalStore.subscribe,
+    () => perpsChartPortalStore.get().hasCrashed,
+  );
+  // Shared by every market; only a reset, another exchange or market context,
+  // or an earlier crash (the boundary shows nothing until it remounts) gives a
+  // market its own chart.
+  const persistentChartKey = `persistent|${persistentResetEpoch}|${providerId ?? ''}|${marketContextKey}|${hasPersistentChartCrashed ? symbol : ''}`;
   const { track } = usePerpsEventTracking();
   const { playSelection } = useHaptics();
   const { isChartExpanded: isChartExpandedPreference, setChartExpanded } =
@@ -199,8 +220,9 @@ const PerpsMarketChartSection = ({
   const [inlineViewportRevision, setInlineViewportRevision] = useState(0);
   const [ohlcData, setOhlcData] = useState<OhlcData | null>(null);
 
-  // The Advanced Chart unmounts while collapsed, so drop its last
-  // reported close. Symbol/period resets are owned by
+  // The Advanced Chart leaves the screen while collapsed, so drop its last
+  // reported close. A persistent chart stays parked and keeps reporting the
+  // same candle close. Symbol/period resets are owned by
   // `usePerpsSyncedChartPrice` (same as Lite).
   useEffect(() => {
     if (!isChartExpanded) {
@@ -258,21 +280,83 @@ const PerpsMarketChartSection = ({
     symbol,
   ]);
 
+  const isExpectedSeries = useCallback(
+    (resolvedSeriesKey: string) => {
+      const expectedSeriesKey = `${symbol}|${selectedCandlePeriod}`;
+      return (
+        resolvedSeriesKey === expectedSeriesKey ||
+        resolvedSeriesKey.startsWith(`${expectedSeriesKey}|`)
+      );
+    },
+    [selectedCandlePeriod, symbol],
+  );
+  const reportResolved = useCallback(
+    (
+      resolvedSeriesKey: string,
+      state: Extract<PerpsMarketDetailSectionState, 'content' | 'empty'>,
+    ) => {
+      if (isExpectedSeries(resolvedSeriesKey)) {
+        onResolvedStateChange?.(symbol, state, chartContextKey);
+      }
+    },
+    [chartContextKey, isExpectedSeries, onResolvedStateChange, symbol],
+  );
   const handleAdvancedChartResolved = useCallback(
     (
       resolvedSeriesKey: string,
       state: Extract<PerpsMarketDetailSectionState, 'content' | 'empty'>,
     ) => {
-      const expectedSeriesKey = `${symbol}|${selectedCandlePeriod}`;
-      if (
-        resolvedSeriesKey === expectedSeriesKey ||
-        resolvedSeriesKey.startsWith(`${expectedSeriesKey}|`)
-      ) {
-        onResolvedStateChange?.(symbol, state, chartContextKey);
+      if (isPersistentChart) {
+        // The chart reports a series once. Going through the store lets any
+        // screen that takes the chart over report it too.
+        perpsChartPortalStore.set({
+          resolved: {
+            chartKey: persistentChartKey,
+            seriesKey: resolvedSeriesKey,
+            state,
+          },
+        });
+        return;
       }
+      reportResolved(resolvedSeriesKey, state);
     },
-    [chartContextKey, onResolvedStateChange, selectedCandlePeriod, symbol],
+    [isPersistentChart, persistentChartKey, reportResolved],
   );
+  const resolvedByCurrentChart =
+    persistentResolved?.chartKey === persistentChartKey
+      ? persistentResolved
+      : null;
+  useEffect(() => {
+    if (isPersistentChart && isChartExpanded && resolvedByCurrentChart) {
+      reportResolved(
+        resolvedByCurrentChart.seriesKey,
+        resolvedByCurrentChart.state,
+      );
+    }
+  }, [
+    isChartExpanded,
+    isPersistentChart,
+    reportResolved,
+    resolvedByCurrentChart,
+  ]);
+
+  // The chart is shared, so a reset on this screen resets it for every screen.
+  const previousResetRef = useRef({ inlineViewportRevision, chartResetKey });
+  useEffect(() => {
+    const previous = previousResetRef.current;
+    if (
+      previous.inlineViewportRevision === inlineViewportRevision &&
+      previous.chartResetKey === chartResetKey
+    ) {
+      return;
+    }
+    previousResetRef.current = { inlineViewportRevision, chartResetKey };
+    if (isPersistentChart) {
+      perpsChartPortalStore.set({
+        resetEpoch: perpsChartPortalStore.get().resetEpoch + 1,
+      });
+    }
+  }, [chartResetKey, inlineViewportRevision, isPersistentChart]);
   const { existingPosition } = useHasExistingPosition({
     asset: symbol,
     providerId,
@@ -369,13 +453,24 @@ const PerpsMarketChartSection = ({
     navigation,
   ]);
 
-  let chartContent: React.ReactNode = (
+  const handlePersistentChartError = useCallback(() => {
+    perpsChartPortalStore.set({ hasCrashed: true, resolved: null });
+    onChartError();
+  }, [onChartError]);
+
+  const chartSkeleton = (
     <ChartCandleSkeleton height={CHART_HEIGHT} testID={testIDs.skeleton} />
   );
+  let chartContent: React.ReactNode = chartSkeleton;
   if (isMarketContextReady) {
-    chartContent = (
+    const chart = (
       <PerpsAdvancedChart
-        key={`${symbol}|${providerId ?? ''}|${marketContextKey}|${inlineViewportRevision}|${chartResetKey}`}
+        key={
+          isPersistentChart
+            ? undefined
+            : `${symbol}|${providerId ?? ''}|${marketContextKey}|${inlineViewportRevision}|${chartResetKey}`
+        }
+        persistentWebView={isPersistentChart}
         symbol={symbol}
         providerId={providerId}
         interval={selectedCandlePeriod}
@@ -398,7 +493,34 @@ const PerpsMarketChartSection = ({
         fallbackFetchMoreHistory={fetchMoreHistory}
         paginationDuration={TimeDuration.YearToDate}
         showIndicatorBar
+        onIndicatorBarLayout={
+          isPersistentChart
+            ? (extraHeight) => perpsChartPortalStore.set({ extraHeight })
+            : undefined
+        }
       />
+    );
+    chartContent = isPersistentChart ? (
+      <PerpsChartSlot
+        chart={
+          // The chart renders outside this screen, so it needs its own boundary.
+          <ComponentErrorBoundary
+            key={persistentChartKey}
+            componentLabel={errorBoundaryLabel}
+            onError={handlePersistentChartError}
+          >
+            {chart}
+          </ComponentErrorBoundary>
+        }
+        height={CHART_HEIGHT}
+        isReady={Boolean(
+          resolvedByCurrentChart &&
+            isExpectedSeries(resolvedByCurrentChart.seriesKey),
+        )}
+        placeholder={chartSkeleton}
+      />
+    ) : (
+      chart
     );
   }
 
