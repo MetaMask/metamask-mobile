@@ -5,6 +5,7 @@ import { createDeferredPromise } from '@metamask/utils';
 import type { EngineContext } from '#app/core/Engine';
 import { resolveSocialProfileId } from './resolveSocialProfileId';
 import { SOCIAL_REQUEST_TIMEOUT_MS } from '../client/SocialApiClient';
+import { cleanupLegacySocialCaches } from './legacyCacheCleanup';
 import { cachePolicy } from '../queries/cachePolicy';
 import { observeSocialQueries } from '../telemetry/queries';
 
@@ -161,6 +162,7 @@ export async function startSocialSession(): Promise<void> {
     );
   };
   synchronize();
+  cleanupLegacySocialCaches().catch(() => undefined);
 }
 
 /** Shared auth has no AbortSignal. Limit our wait and never cache its raw errors. */

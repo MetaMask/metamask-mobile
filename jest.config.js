@@ -173,8 +173,6 @@ const DEPENDENCIES_TO_TRANSPILE = [
   '@metamask/seedless-onboarding-controller',
   '@metamask/snap-account-service',
   '@metamask/shield-controller',
-  // 3.x ships ESM-only under dist/*.js (2.x used dist/index.cjs).
-  '@metamask/social-controllers',
   '@signinwithethereum',
   '@metamask/design-system-twrnc-preset',
   '@metamask/design-system-react-native',

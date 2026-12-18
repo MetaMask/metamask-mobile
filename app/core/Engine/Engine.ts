@@ -162,10 +162,7 @@ import { proofOfOwnershipServiceInit } from './controllers/proof-of-ownership-se
 import { rampsServiceInit } from './controllers/ramps-controller/ramps-service-init';
 import { rampsControllerInit } from './controllers/ramps-controller/ramps-controller-init';
 import { aiDigestControllerInit } from './controllers/ai-digest-controller-init';
-import { socialServiceInit } from './controllers/social-service-init';
-import { socialRealtimeServiceInit } from './controllers/social-realtime-service-init';
 import { authenticatedUserStorageServiceInit } from './controllers/authenticated-user-storage-service-init';
-import { socialControllerInit } from './controllers/social-controller-init';
 import { profileServiceInit } from './controllers/profile-service-init';
 import { profileControllerInit } from './controllers/profile-controller-init';
 import { cardControllerInit } from './controllers/card-controller';
@@ -391,9 +388,6 @@ export class Engine {
         NeoBankService: neoBankServiceInit,
         RampsController: rampsControllerInit,
         AiDigestController: aiDigestControllerInit,
-        SocialService: socialServiceInit,
-        SocialRealtimeService: socialRealtimeServiceInit,
-        SocialController: socialControllerInit,
         ProfileService: profileServiceInit,
         ProfileController: profileControllerInit,
         AuthenticatedUserStorageService: authenticatedUserStorageServiceInit,
@@ -488,8 +482,6 @@ export class Engine {
     const neoBankService = messengerClientsByName.NeoBankService;
     const rampsController = messengerClientsByName.RampsController;
     const aiDigestController = messengerClientsByName.AiDigestController;
-    const socialService = messengerClientsByName.SocialService;
-    const socialController = messengerClientsByName.SocialController;
     const authenticatedUserStorageService =
       messengerClientsByName.AuthenticatedUserStorageService;
     const cardController = messengerClientsByName.CardController;
@@ -688,9 +680,6 @@ export class Engine {
       NeoBankService: neoBankService,
       RampsController: rampsController,
       AiDigestController: aiDigestController,
-      SocialService: socialService,
-      SocialRealtimeService: messengerClientsByName.SocialRealtimeService,
-      SocialController: socialController,
       ProfileService: messengerClientsByName.ProfileService,
       ProfileController: messengerClientsByName.ProfileController,
       AuthenticatedUserStorageService: authenticatedUserStorageService,
@@ -1691,7 +1680,6 @@ export default {
       RampsController,
       AiDigestController,
       ClientController,
-      SocialController,
       ProfileController,
       ComplianceController,
       KycController,
@@ -1769,7 +1757,6 @@ export default {
       TransactionPayController: TransactionPayController.state,
       RampsController: RampsController.state,
       AiDigestController: AiDigestController.state,
-      SocialController: SocialController.state,
       ProfileController: ProfileController.state,
       CardController: CardController.state,
       UiSlotsController: UiSlotsController.state,
