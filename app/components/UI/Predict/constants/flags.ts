@@ -182,17 +182,15 @@ export const DEFAULT_PREDICT_SPORTS_FEED_FLAG: PredictSportsFeedConfig = {
     }),
     createSportsFeedTab({
       id: 'soccer',
-      chips: createSportsFeedChips(
-        'mls',
-        'champions-league',
-        'EPL',
-        'uel',
-        'la-liga',
-        'serie-a',
-        'bundesliga',
-        'ligue-1',
-        'lib',
-      ),
+      chips: [
+        ...createSportsFeedChips('mls'),
+        // Polymarket tags UCL and Serie A matches with `ucl` and `sea`; the
+        // `champions-league` and `serie-a` tags only hold season futures.
+        createSportsFeedChip('champions-league', 'ucl'),
+        ...createSportsFeedChips('EPL', 'uel', 'la-liga'),
+        createSportsFeedChip('serie-a', 'sea'),
+        ...createSportsFeedChips('bundesliga', 'ligue-1', 'lib'),
+      ],
     }),
     createSportsFeedTab({
       id: 'baseball',
