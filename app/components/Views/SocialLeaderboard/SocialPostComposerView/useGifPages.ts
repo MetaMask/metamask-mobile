@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   useInfiniteQuery,
+  useQueryClient,
   type QueryKey,
   type UseInfiniteQueryOptions,
 } from '@tanstack/react-query';
@@ -50,12 +51,15 @@ export function useGifPages<TPage, TKey extends QueryKey, TCode extends string>(
   }, [enabled, search]);
 
   const ready = enabled && (!search || search === settled);
+  const client = useQueryClient();
   const result = useInfiniteQuery({ ...options, enabled: ready });
   const canPage = ready && !result.isFetching;
+  const isLoading =
+    enabled && (!ready || (result.isFetching && !result.data?.length));
   return {
     gifs: result.data ?? [],
-    isLoading: enabled && (!ready || result.isLoading),
-    error: result.error ? toErrorCode(result.error) : null,
+    isLoading,
+    error: !isLoading && result.error ? toErrorCode(result.error) : null,
     loadMore: () => {
       if (canPage && result.hasNextPage) {
         result.fetchNextPage({ cancelRefetch: false }).catch(() => undefined);
@@ -70,7 +74,11 @@ export function useGifPages<TPage, TKey extends QueryKey, TCode extends string>(
     },
     retry: () => {
       if (canPage) {
-        result.refetch().catch(() => undefined);
+        // Infinite refetch replays every retained page, possibly starting
+        // after an evicted page one. Retry only this provider/search.
+        client
+          .resetQueries({ queryKey: options.queryKey, exact: true })
+          .catch(() => undefined);
       }
     },
   };

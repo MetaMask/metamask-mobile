@@ -85,6 +85,8 @@ describe('Social useTraderPosition', () => {
   });
 
   it('does not fetch without an id', async () => {
+    mockClient.setQueryData(positionByIdOptions('').queryKey, null);
+
     const { result } = renderHook(() => useTraderPosition(undefined), {
       wrapper,
     });
@@ -93,6 +95,7 @@ describe('Social useTraderPosition', () => {
 
     expect(request).not.toHaveBeenCalled();
     expect(result.current.isLoading).toBe(false);
+    expect(result.current.error).toBeNull();
   });
 
   it('allows an explicit reconnect read when the live sheet disables automatic reads', async () => {

@@ -4,6 +4,7 @@ import {
   gifPagesOptions,
   useSocialReady,
   useSocialScope,
+  useSocialSessionPending,
   type GifPageResponse,
 } from '#app/core/Social';
 import I18n from '../../../../../locales/i18n';
@@ -23,6 +24,7 @@ export function useGifs(
 ): UseGifPagesResult<'request_failed'> {
   const scope = useSocialScope();
   const ready = useSocialReady();
+  const pending = useSocialSessionPending();
   const result = useGifPages(
     query,
     enabled && ready,
@@ -36,7 +38,8 @@ export function useGifs(
     return {
       ...result,
       gifs: [],
-      error: 'request_failed',
+      isLoading: pending,
+      error: pending ? null : 'request_failed',
       retry: () => {
         ensureSocialSession().catch(() => undefined);
       },

@@ -286,32 +286,39 @@ describe('useFeedPostReaction', () => {
   });
 
   it('puts a chip back in its old slot when the server keeps what the viewer removed', async () => {
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse({
-        reactions: [
-          { emotion: '🔥', count: 3, profiles: [] },
-          { emotion: '😂', count: 1, profiles: [] },
-          { emotion: '👀', count: 1, profiles: [] },
-        ],
-        userReaction: null,
-      }),
-    );
-    const { result } = renderHook(
-      () =>
+    const response = createDeferredPromise<Response>();
+    fetchMock.mockReturnValueOnce(response.promise);
+    const { result, rerender } = renderHook(
+      (removed: boolean) =>
         useFeedPostReaction(
           'comment-1',
           [
             { emotion: '🔥', count: 3 },
-            { emotion: '😂', count: 1 },
+            { emotion: '😂', count: removed ? 0 : 1 },
             { emotion: '👀', count: 1 },
           ],
-          '😂',
+          removed ? null : '😂',
         ),
-      { wrapper },
+      { wrapper, initialProps: false },
     );
 
+    let request: Promise<void>;
+    act(() => {
+      request = result.current.pickEmotion('😂');
+    });
+    rerender(true);
     await act(async () => {
-      await result.current.pickEmotion('😂');
+      response.resolve(
+        jsonResponse({
+          reactions: [
+            { emotion: '🔥', count: 3, profiles: [] },
+            { emotion: '😂', count: 1, profiles: [] },
+            { emotion: '👀', count: 1, profiles: [] },
+          ],
+          userReaction: null,
+        }),
+      );
+      await request;
     });
 
     expect(result.current.reactions).toStrictEqual([
@@ -415,6 +422,41 @@ describe('useFeedPostReaction', () => {
     });
     expect(result.current.isPending).toBe(false);
   });
+
+  it.each(['recycled', 'refreshed'])(
+    'keeps the confirmed reaction when the same comment is %s mid-request',
+    async (change) => {
+      const response = createDeferredPromise<Response>();
+      fetchMock.mockReturnValueOnce(response.promise);
+      const { result, rerender } = renderHook(
+        ({ id, count }: { id: string; count: number }) =>
+          useFeedPostReaction(id, [{ emotion: '🔥', count }], null),
+        { initialProps: { id: 'first', count: 1 }, wrapper },
+      );
+
+      let first: Promise<void>;
+      act(() => {
+        first = result.current.pickEmotion('🔥');
+      });
+      if (change === 'recycled') {
+        rerender({ id: 'second', count: 1 });
+      }
+      rerender({ id: 'first', count: 3 });
+      await act(async () => {
+        response.resolve(
+          jsonResponse({
+            reactions: [{ emotion: '🔥', count: 5, profiles: [] }],
+            userReaction: '🔥',
+          }),
+        );
+        await first;
+      });
+
+      expect(result.current.userReaction).toBe('🔥');
+      expect(result.current.reactions).toEqual([{ emotion: '🔥', count: 5 }]);
+      expect(result.current.isPending).toBe(false);
+    },
+  );
 
   it.each([200, 403])(
     'ignores a late %s after recycling the row for another comment',

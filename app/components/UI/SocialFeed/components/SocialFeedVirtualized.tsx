@@ -367,6 +367,7 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
   });
   // A disabled query (offline, locked) reports not loading and no error.
   // That is not an empty feed; wait until a fetch has settled.
+  const offlineWithoutData = isOffline && dataUpdatedAt === undefined;
   const awaitingResult =
     dataUpdatedAt === undefined && !error && posts.length === 0;
   useSocialFeedScreenView(
@@ -625,7 +626,11 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
           );
         case 'placeholder':
           return (
-            <SocialFeedPlaceholder state={state} emptyState={emptyState} />
+            <SocialFeedPlaceholder
+              state={state}
+              offline={offlineWithoutData}
+              emptyState={emptyState}
+            />
           );
         default:
           return item satisfies never;
@@ -637,6 +642,7 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
       isLowHardware,
       lastIndex,
       location,
+      offlineWithoutData,
       onAuthorPress,
       onCopyTrade,
       handlePositionPress,
@@ -756,7 +762,7 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
                     enabled ? (
                       <SocialFeedPlaceholder
                         state={state}
-                        offline={isOffline && dataUpdatedAt === undefined}
+                        offline={offlineWithoutData}
                         skeletonCount={
                           isLowHardware || networkTier === 'SLOW_CELLULAR'
                             ? CONSTRAINED_SKELETON_COUNT

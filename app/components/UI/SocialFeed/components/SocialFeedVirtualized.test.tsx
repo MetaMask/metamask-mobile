@@ -824,6 +824,21 @@ describe('SocialFeedVirtualized', () => {
     expect(screen.queryByTestId(getSocialFeedPostSkeletonTestId(0))).toBeNull();
   });
 
+  it('shows the offline message above inline rows after a failed first page', () => {
+    mockUseNetworkTier.mockReturnValue('NONE');
+    mockUseSocialFeed.mockReturnValue(
+      feedState({ dataUpdatedAt: undefined, error: 'feed down' }),
+    );
+
+    renderFeed({
+      inlineRows: [inlineRow('rail', 3)],
+      emptyState: <Text>nothing trending</Text>,
+    });
+
+    expect(screen.getByText(strings('offline_mode.title'))).toBeOnTheScreen();
+    expect(screen.queryByText('nothing trending')).not.toBeOnTheScreen();
+  });
+
   it('holds new posts on slow cellular', () => {
     mockUseNetworkTier.mockReturnValue('SLOW_CELLULAR');
 

@@ -43,6 +43,7 @@ export const useFeedPostReaction = (
     scope,
     commentId,
     seed,
+    latestSeed: seed,
     reactions: visibleReactions(initialReactions),
     userReaction: initialUserReaction,
   }));
@@ -52,12 +53,17 @@ export const useFeedPostReaction = (
       scope,
       commentId,
       seed,
+      latestSeed: seed,
       reactions: samePost
         ? keepReactionOrder(display.reactions, initialReactions)
         : visibleReactions(initialReactions),
       userReaction: initialUserReaction,
     });
     if (!samePost) setPending(null);
+  } else if (display.latestSeed !== seed) {
+    // Keep pre-tap chip slots while the cache updates optimistically. On
+    // success, don't replay these older props over the confirmed metrics.
+    setDisplay({ ...display, latestSeed: seed });
   }
 
   const pickEmotion = useCallback(
@@ -84,9 +90,10 @@ export const useFeedPostReaction = (
         );
         if (inFlight.current === request && scope === getSocialScope()) {
           setDisplay((current) =>
-            current === display
+            current.scope === scope && current.commentId === commentId
               ? {
                   ...current,
+                  seed: current.latestSeed,
                   reactions: keepReactionOrder(
                     current.reactions,
                     metrics.reactions,

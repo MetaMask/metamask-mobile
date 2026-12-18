@@ -1,6 +1,11 @@
 import { buildSocialIntegrationHarness } from '../../../../../tests/integration/harnesses/social';
 import { createDeferredPromise } from '@metamask/utils';
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
+import {
+  cachePolicy,
+  getSocialScope,
+  resetSocialSession,
+} from '#app/core/Social';
 import {
   createGifItem,
   createGifPageResponse,
@@ -16,6 +21,32 @@ describe('useGifs', () => {
   });
 
   afterEach(() => harness.destroy());
+
+  it('waits for the active identity lookup before offering retry', async () => {
+    resetSocialSession();
+    const profile = createDeferredPromise<never>();
+    const lookup = harness.queryClient.query({
+      ...cachePolicy.identity,
+      queryKey: [...getSocialScope(), 'identity'],
+      queryFn: async () => profile.promise,
+      retry: false,
+    });
+    const { result, unmount } = renderHook(() => useGifs('', true), {
+      wrapper: harness.wrapper,
+    });
+
+    expect(result.current.isLoading).toBe(true);
+    expect(result.current.error).toBeNull();
+    await act(async () => {
+      profile.reject(new Error('Sign-in failed'));
+      await expect(lookup).rejects.toThrow('Sign-in failed');
+    });
+
+    await waitFor(() => expect(result.current.error).toBe('request_failed'));
+    expect(result.current.isLoading).toBe(false);
+    expect(harness.fetchMock).not.toHaveBeenCalled();
+    unmount();
+  });
 
   it('aborts a superseded read and ignores a late response from the old query', async () => {
     const { fetchMock, wrapper } = harness;
