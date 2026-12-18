@@ -168,9 +168,11 @@ function mockPreferences(options: NotificationPrefsOptions = {}): () => void {
     return Promise.resolve(preferences);
   });
   return () => {
-    call.mockReset();
     if (previous) {
-      call.mockImplementation(previous);
+      call.mockClear().mockImplementation(previous);
+    } else {
+      // An initially empty mock must not retain the preferences handler.
+      call.mockReset();
     }
   };
 }
@@ -204,12 +206,12 @@ export function setupLeaderboardApiMock(
   restorePreferences = mockPreferences(options.notificationPrefs);
   const call = getLeaderboardMessengerSpy();
   const delegate = call.getMockImplementation();
-  let remainingFollowingFailures = options.followingFailuresBeforeSuccess ?? 0;
+  let followingFailures = options.followingFailuresBeforeSuccess ?? 0;
   call.mockImplementation((action, ...args) => {
-    if (action === 'SocialService:fetchFollowing' && options.following) {
-      return remainingFollowingFailures-- > 0
+    if (action === 'SocialService:fetchFollowing') {
+      return followingFailures-- > 0
         ? Promise.reject(new Error('Following unavailable'))
-        : Promise.resolve({ following: options.following });
+        : Promise.resolve({ following: options.following ?? [] });
     }
     if (
       action === 'SocialController:followTrader' ||
@@ -231,7 +233,6 @@ export function setupLeaderboardApiMock(
   } = options;
   let leaderboardFailures = options.leaderboardFailuresBeforeSuccess ?? 0;
   let feedFailures = options.feedFailuresBeforeSuccess ?? 0;
-  let followingFailures = options.followingFailuresBeforeSuccess ?? 0;
   let profileFailures = options.traderProfileFailuresBeforeSuccess ?? 0;
   let openPositionReads = 0;
   const follows = new Map(
@@ -404,8 +405,8 @@ export function getSocialRequestSpy(): SocialRequestSpy {
   return requestSpy;
 }
 
-/** For AUS preference assertions only. */
-export function getLeaderboardMessengerSpy(): jest.SpyInstance<
+/** The shared messenger used by preference and remaining controller calls. */
+export function getLeaderboardMessengerSpy(): jest.Mock<
   unknown,
   [string, ...unknown[]]
 > {
