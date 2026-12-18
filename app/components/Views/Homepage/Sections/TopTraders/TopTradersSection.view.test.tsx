@@ -159,9 +159,12 @@ describeForPlatforms('Homepage TopTradersSection', () => {
     expect(await findAlphaCard()).toBeOnTheScreen();
 
     // Homepage mirrors the leaderboard landing query: spot chains, P&L sort.
-    const [request] = leaderboardRequests();
-    expect(request.searchParams.getAll('chains')).toEqual(SPOT_CHAINS);
-    expect(request.searchParams.get('sort')).toBe(DEFAULT_LEADERBOARD_SORT);
+    expect(
+      leaderboardRequests().map(({ searchParams }) => ({
+        chains: searchParams.getAll('chains'),
+        sort: searchParams.get('sort'),
+      })),
+    ).toContainEqual({ chains: SPOT_CHAINS, sort: DEFAULT_LEADERBOARD_SORT });
     const carousel = screen.getByTestId(CAROUSEL_ID);
     const items = carousel.props.data as (
       | { kind: 'trader'; trader: { username: string } }
@@ -285,7 +288,10 @@ describeForPlatforms('Homepage TopTradersSection', () => {
       presetOptions: { featureEnabled: false },
     });
 
-    await act(async () => undefined);
+    // Let the visibility gate run before checking for an unwanted request.
+    await act(async () => {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    });
 
     expect(screen.queryByTestId(SECTION_ROOT_ID)).not.toBeOnTheScreen();
     expect(leaderboardRequests()).toHaveLength(0);

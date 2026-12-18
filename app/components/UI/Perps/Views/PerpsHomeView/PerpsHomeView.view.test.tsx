@@ -1756,6 +1756,7 @@ describe('PerpsHomeView', () => {
       const ranking = getSocialRequestSpy()
         .mock.calls.map(([{ url }]) => new URL(url))
         .find(({ pathname }) => pathname === '/api/v1/leaderboard');
+      expect(ranking).toBeDefined();
       expect(ranking?.searchParams.getAll('chains')).toEqual(['hyperliquid']);
       expect(ranking?.searchParams.get('limit')).toBe('50');
       expect(ranking?.searchParams.get('sort')).toBe('pnl');
