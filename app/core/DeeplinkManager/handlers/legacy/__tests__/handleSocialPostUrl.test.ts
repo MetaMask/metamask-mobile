@@ -1,4 +1,14 @@
 /* eslint-disable @typescript-eslint/no-deprecated */
+import { createDeferredPromise } from '@metamask/utils';
+import Engine from '#app/core/Engine';
+import { resetSocialSession } from '#app/core/Social';
+import {
+  clearSocialTestSession,
+  createPosition,
+  createTraderProfileResponse,
+  jsonResponse,
+  setupSocialTestSession,
+} from '#app/core/Social/testUtils';
 import Routes from '../../../../../constants/navigation/Routes';
 import NavigationService from '../../../../NavigationService';
 import ReactQueryService from '../../../../ReactQueryService';
@@ -20,14 +30,22 @@ jest.mock('../../../../SDKConnect/utils/DevLogger', () => ({
   log: jest.fn(),
 }));
 
-jest.mock('../../../../ReactQueryService', () => ({
+jest.mock('#app/core/Engine', () => ({
   __esModule: true,
-  default: {
-    queryClient: {
-      query: jest.fn(),
-    },
-  },
+  default: { context: {} },
 }));
+
+jest.mock('#app/core/ReactQueryService', () => {
+  const { QueryClient } = jest.requireActual<
+    typeof import('@tanstack/react-query')
+  >('@tanstack/react-query');
+  return {
+    __esModule: true,
+    default: {
+      queryClient: Object.assign(new QueryClient(), { query: jest.fn() }),
+    },
+  };
+});
 
 jest.mock('../../../../../util/analytics/analytics', () => ({
   analytics: {
@@ -46,40 +64,51 @@ jest.mock('../../../../../util/analytics/AnalyticsEventBuilder', () => ({
   },
 }));
 
-const POSITION = { positionId: 'position-1', tokenSymbol: 'PEPE' };
+const POSITION = createPosition({
+  positionId: 'position-1',
+  profileId: 'trader-1',
+});
 
-const PROFILE_RESPONSE = {
+const PROFILE_RESPONSE = createTraderProfileResponse({
   profile: {
     profileId: 'trader-1',
     address: '0xabc',
     name: 'satoshi',
     imageUrl: 'https://example.com/a.png',
+    allAddresses: [],
   },
   stats: { winRate30d: 0.92, pnl30d: 1200, tradeCount30d: 30 },
   followerCount: 7,
-};
+});
 
 // The handler fires its navigation from a floating promise.
-const flushAsync = () => new Promise(process.nextTick);
+const flushAsync = (): Promise<void> =>
+  new Promise((resolve) => process.nextTick(resolve));
 
 describe('handleSocialPostUrl', () => {
   const mockNavigate = NavigationService.navigation.navigate as jest.Mock;
-  const mockQuery = ReactQueryService.queryClient.query as jest.Mock;
+  const originalFetch = globalThis.fetch;
+  const request = jest.fn<Promise<Response>, Parameters<typeof fetch>>();
+  const profileQuery = ReactQueryService.queryClient.query as jest.Mock;
   const mockNavigateToProfile = jest.mocked(navigateToSocialV1Profile);
 
-  const resolveBothFetches = () => {
-    mockQuery.mockImplementation(async ({ queryKey }) =>
-      queryKey[0] === 'SocialService:fetchPositionById'
-        ? POSITION
-        : PROFILE_RESPONSE,
-    );
-  };
-
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
+    jest.useFakeTimers({ doNotFake: ['nextTick'] });
+    await setupSocialTestSession();
     mockBuild.mockReturnValue({ event: 'mocked' });
     mockAddProperties.mockReturnValue({ build: mockBuild });
-    resolveBothFetches();
+    profileQuery.mockReset().mockResolvedValue(PROFILE_RESPONSE);
+    globalThis.fetch = request
+      .mockReset()
+      .mockImplementation(async () => jsonResponse(POSITION));
+  });
+
+  afterEach(() => {
+    clearSocialTestSession();
+    ReactQueryService.queryClient.clear();
+    globalThis.fetch = originalFetch;
+    jest.useRealTimers();
   });
 
   it('opens the post detail sheet with the fetched position and author', async () => {
@@ -106,19 +135,29 @@ describe('handleSocialPostUrl', () => {
     expect(mockNavigateToProfile).not.toHaveBeenCalled();
   });
 
-  it('fetches the author in parallel with the post', () => {
-    mockQuery.mockReturnValue(new Promise(() => undefined));
+  it('starts both requests in parallel and discards late results from a retired session', async () => {
+    const pending = createDeferredPromise<Response>();
+    request.mockReturnValueOnce(pending.promise);
 
     handleSocialPostUrl({
       actionPath: '?positionId=position-1&traderId=trader-1',
     });
-
-    expect(mockQuery).toHaveBeenCalledWith({
+    await flushAsync();
+    expect(request).toHaveBeenCalledWith(
+      expect.stringContaining('/traders/position/position-1'),
+      expect.anything(),
+    );
+    expect(profileQuery).toHaveBeenCalledWith({
       queryKey: [
         'SocialService:fetchTraderProfile',
         { addressOrId: 'trader-1' },
       ],
     });
+    resetSocialSession();
+    pending.resolve(jsonResponse(POSITION));
+    await flushAsync();
+
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('attributes the post to its real owner when the link trader does not own it', async () => {
@@ -126,21 +165,16 @@ describe('handleSocialPostUrl', () => {
       ...POSITION,
       profileId: 'owner-1',
     };
-    mockQuery.mockImplementation(async ({ queryKey }) => {
-      if (queryKey[0] === 'SocialService:fetchPositionById') {
-        return ownedPosition;
-      }
-      return queryKey[1].addressOrId === 'owner-1'
-        ? {
-            ...PROFILE_RESPONSE,
-            profile: {
-              profileId: 'owner-1',
-              address: '0xowner',
-              name: 'bob',
-              imageUrl: null,
-            },
-          }
-        : PROFILE_RESPONSE;
+    request.mockImplementation(async () => jsonResponse(ownedPosition));
+    profileQuery.mockResolvedValueOnce(PROFILE_RESPONSE).mockResolvedValueOnce({
+      ...PROFILE_RESPONSE,
+      profile: {
+        ...PROFILE_RESPONSE.profile,
+        profileId: 'owner-1',
+        address: '0xowner',
+        name: 'bob',
+        imageUrl: null,
+      },
     });
 
     handleSocialPostUrl({
@@ -157,7 +191,7 @@ describe('handleSocialPostUrl', () => {
   });
 
   it('falls back to the profile when the post is hidden or removed', async () => {
-    mockQuery.mockRejectedValue(new Error('404'));
+    request.mockImplementation(async () => jsonResponse(null, 404));
 
     handleSocialPostUrl({
       actionPath: '?positionId=position-1&traderId=trader-1',
@@ -171,8 +205,24 @@ describe('handleSocialPostUrl', () => {
     );
   });
 
+  it('does not send either request when the wallet locks before link resolution', async () => {
+    Object.assign(Engine.context.KeyringController.state, {
+      isUnlocked: false,
+    });
+
+    handleSocialPostUrl({
+      actionPath: '?positionId=position-1&traderId=trader-1',
+    });
+    await flushAsync();
+
+    expect(request).not.toHaveBeenCalled();
+    expect(profileQuery).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(mockNavigateToProfile).toHaveBeenCalledTimes(1);
+  });
+
   it('falls back to the profile when the position resolves to nothing', async () => {
-    mockQuery.mockResolvedValue(undefined);
+    request.mockImplementation(async () => jsonResponse(null));
 
     handleSocialPostUrl({
       actionPath: '?positionId=position-1&traderId=trader-1',
@@ -187,16 +237,12 @@ describe('handleSocialPostUrl', () => {
     await flushAsync();
 
     expect(mockNavigateToProfile).toHaveBeenCalledTimes(1);
-    expect(mockQuery).not.toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalled();
+    expect(profileQuery).not.toHaveBeenCalled();
   });
 
   it('still opens the sheet with a degraded author when the profile fetch fails', async () => {
-    mockQuery.mockImplementation(async ({ queryKey }) => {
-      if (queryKey[0] === 'SocialService:fetchPositionById') {
-        return POSITION;
-      }
-      throw new Error('profile unavailable');
-    });
+    profileQuery.mockRejectedValueOnce(new Error('profile unavailable'));
 
     handleSocialPostUrl({
       actionPath: '?positionId=position-1&traderId=trader-1',
