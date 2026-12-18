@@ -13,7 +13,7 @@ import {
   useSocialScope,
   type TraderProfileResponse,
 } from '#app/core/Social';
-import { formatSocialQueryErrorMessage } from '#app/components/UI/SocialLeaderboard/errors/formatSocialQueryErrorMessage';
+import { ensureError } from '#app/util/errorUtils';
 import {
   useFollowToggle,
   type UseFollowToggleResult,
@@ -66,7 +66,7 @@ export const useTraderProfile = (
         ? { ...profile, followerCount: displayed }
         : profile,
     isLoading,
-    error: formatSocialQueryErrorMessage(error),
+    error: error ? ensureError(error).message : null,
     isFollowing,
     isFollowReady,
     toggleFollow,

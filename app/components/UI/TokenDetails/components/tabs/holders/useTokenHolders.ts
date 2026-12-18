@@ -10,7 +10,7 @@ import {
   useSocialScope,
 } from '#app/core/Social';
 import { selectIsUnlocked } from '#app/selectors/keyringController';
-import { formatSocialQueryErrorMessage } from '#app/components/UI/SocialLeaderboard/errors/formatSocialQueryErrorMessage';
+import { ensureError } from '#app/util/errorUtils';
 import type { TraderFeedRow } from '../../../../SocialFeed/types';
 import { mapFeedItem } from '../../../../SocialFeed/utils/mapFeedItem';
 
@@ -136,7 +136,7 @@ export const useTokenHolders = ({
     isFetchingNextPage,
     hasNextPage: active && hasNextPage && !isError,
     loadMore,
-    error: formatSocialQueryErrorMessage(query.error),
+    error: query.error ? ensureError(query.error).message : null,
     refresh,
   };
 };
