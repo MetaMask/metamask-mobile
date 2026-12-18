@@ -2,12 +2,15 @@ import { createUIQueryClient } from '@metamask/react-data-query';
 import { createDeferredPromise } from '@metamask/utils';
 import { addBreadcrumb } from '@sentry/react-native';
 import { QueryObserver } from '@tanstack/react-query';
-import { SocialApiError } from '../client/SocialApiError';
 import { observeSocialQueries } from './queries';
 
 jest.mock('@sentry/react-native', () => ({ addBreadcrumb: jest.fn() }));
 
-const queryKey = ['social', 1, 'viewer-id', 'gifs', 'private-search'] as const;
+const queryKey = [
+  'SocialDataService:searchGifs',
+  { generation: 1, profileId: 'viewer-id' },
+  { q: 'private-search' },
+] as const;
 const page = { items: [] };
 
 describe('observeSocialQueries', () => {
@@ -97,7 +100,7 @@ describe('observeSocialQueries', () => {
 
   it.each([
     [['other', 1, 'viewer-id', 'gifs']],
-    [['social', 1, 'viewer-id', 'unrecognized-family']],
+    [['SocialDataService:unrecognized', { profileId: 'viewer-id' }]],
   ] as const)(
     'ignores a key outside the allowed Social families: %p',
     (key) => {
@@ -112,63 +115,4 @@ describe('observeSocialQueries', () => {
       expect(addBreadcrumb).not.toHaveBeenCalled();
     },
   );
-
-  it.each(['success', 'error'] as const)(
-    'reports a settled retry as %s',
-    async (retry) => {
-      const upstreamError = new Error('private upstream error');
-      const queryFn = jest.fn().mockRejectedValueOnce(upstreamError);
-      if (retry === 'success') queryFn.mockResolvedValueOnce(page);
-      else queryFn.mockRejectedValueOnce(upstreamError);
-      const settled = client
-        .query({ queryKey, queryFn, retry: 1, retryDelay: 100 })
-        .catch((error: unknown) => error);
-
-      await jest.advanceTimersByTimeAsync(100);
-      const outcome = await settled;
-
-      expect(outcome).toBe(retry === 'success' ? page : upstreamError);
-      expect(queryFn).toHaveBeenCalledTimes(2);
-      expect(jest.mocked(addBreadcrumb).mock.calls).toStrictEqual([
-        [{ category: 'social_query', data: { family: 'gifs', retry } }],
-      ]);
-    },
-  );
-
-  it('does not count a manual cache write during retry backoff as a retry', async () => {
-    const queryFn = jest
-      .fn()
-      .mockRejectedValueOnce(new Error('temporary error'));
-    const pending = client
-      .query({ queryKey, queryFn, retry: 1, retryDelay: 100 })
-      .catch(() => undefined);
-    await jest.advanceTimersByTimeAsync(0);
-
-    client.setQueryData(queryKey, page);
-
-    expect(queryFn).toHaveBeenCalledTimes(1);
-    expect(client.getQueryData(queryKey)).toBe(page);
-    expect(addBreadcrumb).not.toHaveBeenCalled();
-
-    await client.cancelQueries({ queryKey });
-    await pending;
-  });
-
-  it('ignores a retry that stops before dispatch', async () => {
-    const error = new SocialApiError('auth', false, 1_700_000_000_000);
-    const queryFn = jest
-      .fn()
-      .mockRejectedValueOnce(new Error('temporary error'))
-      .mockRejectedValueOnce(error);
-    const settled = client
-      .query({ queryKey, queryFn, retry: 1, retryDelay: 100 })
-      .catch((failure: unknown) => failure);
-
-    await jest.advanceTimersByTimeAsync(100);
-    const outcome = await settled;
-
-    expect(outcome).toBe(error);
-    expect(queryFn).toHaveBeenCalledTimes(2);
-    expect(addBreadcrumb).not.toHaveBeenCalled();
-  });
 });

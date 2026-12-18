@@ -45,3 +45,13 @@ export interface ModerationStatusResponse {
   bannedAt: number | null;
   reason: string | null;
 }
+
+export interface SocialAppealRequest {
+  email: string;
+  description: string;
+  title?: string;
+}
+
+export interface SocialAppealResponse {
+  ticketId: string;
+}
