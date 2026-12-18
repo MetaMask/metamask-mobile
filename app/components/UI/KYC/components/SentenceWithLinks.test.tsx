@@ -1,6 +1,5 @@
 import React from 'react';
-import { Linking } from 'react-native';
-import { fireEvent } from '@testing-library/react-native';
+import { mockKycBrowser, pressKycLink } from '../kycLinkTestUtils';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import SentenceWithLinks from './SentenceWithLinks';
 
@@ -33,10 +32,8 @@ describe('SentenceWithLinks', () => {
     );
   });
 
-  it('opens each link URL independently', () => {
-    const openUrlSpy = jest
-      .spyOn(Linking, 'openURL')
-      .mockResolvedValue(undefined);
+  it('opens each link URL independently', async () => {
+    const openSheet = mockKycBrowser();
     const { getByTestId } = renderWithProvider(
       <SentenceWithLinks
         i18nKey={AGREEMENT_KEY}
@@ -55,10 +52,10 @@ describe('SentenceWithLinks', () => {
       />,
     );
 
-    fireEvent.press(getByTestId('privacy-link'));
-    fireEvent.press(getByTestId('terms-link'));
+    await pressKycLink(getByTestId('privacy-link'));
+    await pressKycLink(getByTestId('terms-link'));
 
-    expect(openUrlSpy.mock.calls).toEqual([
+    expect(openSheet.mock.calls).toEqual([
       ['https://mm.test/privacy'],
       ['https://mm.test/terms'],
     ]);

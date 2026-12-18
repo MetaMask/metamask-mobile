@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect } from 'react';
-import { Linking, ScrollView } from 'react-native';
+import { ScrollView } from 'react-native';
 import {
   AvatarIcon,
   AvatarIconSeverity,
@@ -30,6 +30,7 @@ import {
   KYC_SCREEN_PERFORMANCE_CONFIG,
 } from '../../kycScreenPerformance';
 import { fireImpact, ImpactMoment } from '../../../../../util/haptics';
+import { useOpenKycLink } from '../../hooks/useOpenKycLink';
 import {
   IDENTITY_VERIFICATION_LEARN_MORE_URL,
   METAMASK_PRIVACY_POLICY_URL,
@@ -137,9 +138,7 @@ const KycVerifyIdentityV2 = ({
     onContinue();
   }, [onContinue, onTermsProgress]);
 
-  const handleLearnMore = useCallback(() => {
-    void Linking.openURL(IDENTITY_VERIFICATION_LEARN_MORE_URL);
-  }, []);
+  const openKycLink = useOpenKycLink();
 
   return (
     <>
@@ -164,7 +163,9 @@ const KycVerifyIdentityV2 = ({
               </Text>{' '}
               <TextButton
                 variant={TextVariant.BodySm}
-                onPress={handleLearnMore}
+                onPress={() =>
+                  void openKycLink(IDENTITY_VERIFICATION_LEARN_MORE_URL)
+                }
                 testID={KycVerifyIdentityV2SelectorsIDs.LEARN_MORE_LINK}
               >
                 {strings('kyc.verify_identity.learn_more')}
