@@ -3508,7 +3508,13 @@ export class CardController extends BaseController<
     if (observation.kind !== 'pending') {
       const current = await this.#currentApprovalAllowance(fromAddress, target);
       if (current !== null && current > 0n) {
-        return observation.kind === 'confirmed' ? observation.hash : '';
+        if (observation.kind === 'confirmed') {
+          return observation.hash;
+        }
+        throw new CardProviderError(
+          CardProviderErrorCode.Unknown,
+          `Money Account approval ${target.tokenAddress} has an allowance with no confirmed hash`,
+        );
       }
     }
     const networkClientId = this.messenger.call(
