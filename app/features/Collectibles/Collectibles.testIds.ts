@@ -77,7 +77,6 @@ export const collectiblesTestIds = {
   packsTileArtPlaceholder: (code: string) =>
     `collectibles-packs-tile-art-placeholder-${code}`,
   epicHuntInfoSheet: 'collectibles-epic-hunt-info-sheet',
-  epicHuntInfoClose: 'collectibles-epic-hunt-info-close',
   epicHuntGauge: (code: string) => `collectibles-epic-hunt-gauge-${code}`,
   collectionValue: 'collectibles-collection-value',
   collectionSearch: 'collectibles-collection-search',

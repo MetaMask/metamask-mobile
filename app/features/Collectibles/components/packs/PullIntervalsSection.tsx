@@ -12,7 +12,7 @@ import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '#app/components/hooks/useFormatters';
 import { InlineInfo } from '#app/components/UI/InlineInfo/InlineInfo';
 import FireSvg from '#app/features/Collectibles/assets/fire.svg';
-import { EpicHuntInfoContent } from '#app/features/Collectibles/components/EpicHuntInfoContent';
+import { PackOddsContent } from '#app/features/Collectibles/components/PackOddsContent';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import { useCollectiblesPacks } from '#app/features/Collectibles/hooks/collectibles-api/useCollectiblesPacks';
 import { useCollectiblesPackTypeEpicIntervals } from '#app/features/Collectibles/hooks/collectibles-api/useCollectiblesPackTypeEpicIntervals';
@@ -117,7 +117,7 @@ export function PullIntervalsSection({ packType }: Props) {
         <InlineInfo
           title={strings('collectibles.epic_hunt.how_it_works')}
           ctaLabel={strings('collectibles.epic_hunt.got_it')}
-          content={<EpicHuntInfoContent />}
+          content={<PackOddsContent />}
         >
           {strings('collectibles.pack_detail.epic_hunt_since')}
         </InlineInfo>

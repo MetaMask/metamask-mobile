@@ -6,7 +6,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
-import { EpicHuntInfoContent } from '#app/features/Collectibles/components/EpicHuntInfoContent';
+import { PackOddsContent } from '#app/features/Collectibles/components/PackOddsContent';
 import {
   Sheet,
   type SheetRef,
@@ -20,18 +20,17 @@ export function EpicHuntInfoSheet({ ref }: Props) {
   const close = () => ref.current?.dismiss();
 
   return (
-    <Sheet ref={ref} testID={collectiblesTestIds.epicHuntInfoSheet}>
-      <BottomSheetHeader
-        onClose={close}
-        closeButtonProps={{
-          testID: collectiblesTestIds.epicHuntInfoClose,
-        }}
-      >
+    <Sheet
+      ref={ref}
+      testID={collectiblesTestIds.epicHuntInfoSheet}
+      className="gap-4"
+    >
+      <BottomSheetHeader onClose={close}>
         {strings('collectibles.epic_hunt.how_it_works')}
       </BottomSheetHeader>
 
-      <Box className="mb-4 px-4">
-        <EpicHuntInfoContent />
+      <Box className="px-4">
+        <PackOddsContent />
       </Box>
 
       <BottomSheetFooter

@@ -16,7 +16,7 @@ const examples = [
   { label: strings('collectibles.epic_hunt.far_past_average'), value: 50 },
 ];
 
-export function EpicHuntInfoContent() {
+export function PackOddsContent() {
   const { formatNumber } = useFormatters();
 
   return (
