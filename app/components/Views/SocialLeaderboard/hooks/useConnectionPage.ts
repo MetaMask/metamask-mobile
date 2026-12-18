@@ -27,9 +27,10 @@ export function useConnectionPage<
   const ready = useSocialReady();
   const pending = useSocialSessionPending();
   const online = useNetworkTier() !== 'NONE';
+  const canFetch = enabled && ready && online;
   const { data, isLoading, error, refetch } = useQuery({
     ...options,
-    enabled: enabled && ready && online,
+    enabled: canFetch,
   });
   const page = isTraderDataUnavailable(error) ? undefined : data;
   const rows = useMemo(() => {
@@ -57,7 +58,8 @@ export function useConnectionPage<
     }
   }, [enabled, online, refetch, scope]);
   const loading = enabled && online && !page && (pending || isLoading);
-  const unavailable = enabled && !loading && !complete && !rows.length;
+  // Only a returned, incomplete page with no usable rows warrants a retry.
+  const unavailable = canFetch && page && !complete && !rows.length;
   return {
     rows,
     count: page?.count,

@@ -239,6 +239,52 @@ describe('useSocialFeed with maxPages', () => {
     );
   });
 
+  it.each([1, 2, MAX_PAGES + 1])(
+    'reconciles a deferred invalidation once at the top (page count: %i)',
+    async (count) => {
+      const { client, wrapper } = createWrapper();
+      const { queryKey } = socialFeedOptions(
+        toSocialFeedRequest(liveSource),
+        ITEMS_PER_PAGE,
+      );
+      const { result, rerender } = renderHook(
+        (nearTop: boolean) =>
+          useSocialFeed(liveSource, {
+            nearTop,
+            realtime: true,
+            windowed: true,
+            pageSize: ITEMS_PER_PAGE,
+          }),
+        { wrapper, initialProps: false },
+      );
+      await waitFor(() => expect(result.current.posts).toHaveLength(2));
+
+      await act(async () => client.invalidateQueries({ queryKey }));
+      await loadPages(result, count);
+      if (count > MAX_PAGES) {
+        act(() => result.current.loadPrevious?.());
+        await waitFor(() =>
+          expect(positionIds(result.current.posts)[0]).toBe('p0-0'),
+        );
+        act(() => result.current.loadPrevious?.());
+        await waitFor(() => expect(result.current.hasPreviousPage).toBe(false));
+      }
+      expect(serve).toHaveBeenCalledTimes(
+        count > MAX_PAGES ? count + 2 : count,
+      );
+      serve.mockClear();
+      serve.mockResolvedValue(feedPage(-1));
+      rerender(true);
+
+      await waitFor(() =>
+        expect(positionIds(result.current.posts)[0]).toBe('p-1-0'),
+      );
+      expect(serve).toHaveBeenCalledTimes(1);
+      expect(serve.mock.calls[0][1]).not.toHaveProperty('olderThan');
+      expect(serve.mock.calls[0][1]).not.toHaveProperty('newerThan');
+    },
+  );
+
   it('retains usable rows on a failed refresh and discards them on denial', async () => {
     const { result, client } = renderBounded();
     await waitFor(() => expect(result.current.posts).toHaveLength(2));

@@ -373,7 +373,7 @@ const TopTradersSection = forwardRef<
             traderAvatarUri: trader.avatarUri,
           }),
         trader.username,
-      );
+      ).catch(() => undefined);
     },
     [traders, toggleFollow, followWithSetup, source],
   );

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { focusManager, useQuery } from '@tanstack/react-query';
+import { CancelledError, focusManager, useQuery } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import {
   PERPS_EVENT_PROPERTY,
@@ -196,7 +196,7 @@ export const usePerpsCanPostPosition = (
         await Engine.context.AuthenticationController.getSessionProfile(),
       );
       if (!profileId || scope !== getSocialScope() || !isSocialReady()) {
-        return null;
+        throw new CancelledError();
       }
       try {
         await fetchAndUpdateProfile(profileId);
@@ -275,6 +275,7 @@ export const usePerpsCanPostPosition = (
       return undefined;
     }
     let attempts = 0;
+    let nextPullAt = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let cancelled = false;
     const pull = (): void => {
@@ -293,12 +294,19 @@ export const usePerpsCanPostPosition = (
       if (attempts >= refresh.maxAttempts) {
         return;
       }
+      nextPullAt = Date.now() + refresh.intervalMs;
       timer = setTimeout(pull, refresh.intervalMs);
     };
     pull();
     const unsubscribe = focusManager.subscribe((focused) => {
       clearTimeout(timer);
-      if (focused) {
+      if (!focused) {
+        return;
+      }
+      const remaining = nextPullAt - Date.now();
+      if (remaining > 0) {
+        timer = setTimeout(pull, remaining);
+      } else {
         pull();
       }
     });

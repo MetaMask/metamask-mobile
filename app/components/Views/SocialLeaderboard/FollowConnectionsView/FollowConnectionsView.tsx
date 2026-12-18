@@ -355,6 +355,15 @@ const FollowConnectionsView: React.FC = () => {
     ],
   );
 
+  const unknownConnections =
+    network === 'NONE' ? (
+      <Box alignItems={BoxAlignItems.Center} paddingTop={12}>
+        <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
+          {strings('offline_mode.title')}
+        </Text>
+      </Box>
+    ) : null;
+
   const followingContent = (() => {
     if (isFollowingLoading && following.length === 0) {
       return (
@@ -399,6 +408,7 @@ const FollowConnectionsView: React.FC = () => {
       );
     }
     if (following.length === 0) {
+      if (followingCount !== 0) return unknownConnections;
       return (
         <Box
           className="flex-1"
@@ -472,6 +482,7 @@ const FollowConnectionsView: React.FC = () => {
       );
     }
     if (followers.length === 0) {
+      if (followerCount !== 0) return unknownConnections;
       return (
         <Box
           className="flex-1"
@@ -541,6 +552,7 @@ const FollowConnectionsView: React.FC = () => {
       );
     }
     if (mutualFollowers.followers.length === 0) {
+      if (mutualFollowers.count !== 0) return unknownConnections;
       return (
         <Box
           className="flex-1"

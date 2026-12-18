@@ -4753,6 +4753,35 @@ describe('Authentication', () => {
       ).toBeGreaterThan(lockAppSpy.mock.invocationCallOrder[0]);
     });
 
+    it('finishes wallet deletion when Social cleanup fails at both reset boundaries', async () => {
+      const { resetSocialSession } = await import('#app/core/Social');
+      const fail = (): never => {
+        throw new Error('Social unavailable');
+      };
+      jest
+        .mocked(resetSocialSession)
+        .mockImplementationOnce(fail)
+        .mockImplementationOnce(fail);
+      const { queryClient } = (await import('../ReactQueryService')).default;
+
+      await (
+        Authentication as unknown as { resetWalletState: () => Promise<void> }
+      ).resetWalletState();
+
+      expect(Authentication.newWalletAndKeychain).toHaveBeenCalledTimes(1);
+      expect(Authentication.lockApp).toHaveBeenCalledWith({
+        navigateToLogin: false,
+      });
+      expect(
+        Engine.context.AuthenticationController.clearState,
+      ).toHaveBeenCalledTimes(2);
+      expect(queryClient.clear).toHaveBeenCalled();
+      expect(EngineClass.disableAutomaticVaultBackup).toBe(false);
+      expect(
+        Engine.context.CardController.setResetInProgress,
+      ).toHaveBeenLastCalledWith(false);
+    });
+
     it('clears auth state before the throwaway vault and again after lock', async () => {
       const clearAuthStateSpy = jest.spyOn(
         Engine.context.AuthenticationController,

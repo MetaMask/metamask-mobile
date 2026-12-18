@@ -1932,6 +1932,16 @@ class AuthenticationService {
     });
   }
 
+  private async retireSocialSession(): Promise<void> {
+    try {
+      const { resetSocialSession } = await import('#app/core/Social');
+      resetSocialSession();
+    } catch {
+      // An optional module must not interrupt wallet deletion or the final query wipe.
+      Logger.log('Social session cleanup failed during wallet reset');
+    }
+  }
+
   /**
    * Resets the wallet state by creating a new wallet and clearing all related state.
    * This is used during wallet deletion/reset flows.
@@ -1941,7 +1951,6 @@ class AuthenticationService {
    */
   protected async resetWalletState(): Promise<void> {
     try {
-      const { resetSocialSession } = await import('#app/core/Social');
       // Clear vault backups BEFORE creating temporary wallet
       await clearAllVaultBackups();
 
@@ -1969,7 +1978,7 @@ class AuthenticationService {
       // Engine.resetState does not clear it (that path also recreates the
       // vault on password change for the same SRP).
       // Retire anonymous and pending work too, even if auth is already empty.
-      resetSocialSession();
+      await this.retireSocialSession();
       this.clearAuthSession();
       await clearSocialIdentityState(Engine.context);
 
@@ -2021,7 +2030,7 @@ class AuthenticationService {
         // previous social profile into controller state or the query cache.
         // Always wipe, including when a later step throws and resetWalletState
         // swallows it.
-        resetSocialSession();
+        await this.retireSocialSession();
         this.clearAuthSession();
         await clearSocialIdentityState(Engine.context);
         ReactQueryService.queryClient.clear();

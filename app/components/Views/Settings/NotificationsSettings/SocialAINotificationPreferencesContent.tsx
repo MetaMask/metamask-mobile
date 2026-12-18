@@ -230,6 +230,8 @@ const SocialAINotificationPreferencesContent = ({
     Boolean(followedError) && followedTraders.length === 0;
   const showFollowedLoading =
     !showFollowedError && isLoadingFollowed && followedTraders.length === 0;
+  const showFollowedOffline =
+    network === 'NONE' && !isFollowingComplete && followedTraders.length === 0;
   const showFollowedEmpty =
     isFollowingComplete &&
     !showFollowedError &&
@@ -343,19 +345,25 @@ const SocialAINotificationPreferencesContent = ({
         <View testID={NotificationPreferencesSelectorsIDs.TRADERS_LOADING}>
           <TradersFollowedSkeleton />
         </View>
-      ) : showFollowedEmpty ? (
+      ) : showFollowedEmpty || showFollowedOffline ? (
         <Box
           className={`${horizontalPaddingClassName} py-6`}
-          testID={NotificationPreferencesSelectorsIDs.TRADERS_EMPTY}
+          testID={
+            showFollowedEmpty
+              ? NotificationPreferencesSelectorsIDs.TRADERS_EMPTY
+              : undefined
+          }
         >
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
             className="text-center"
           >
-            {strings(
-              'social_leaderboard.notification_preferences.traders_you_follow_empty',
-            )}
+            {showFollowedOffline
+              ? strings('offline_mode.title')
+              : strings(
+                  'social_leaderboard.notification_preferences.traders_you_follow_empty',
+                )}
           </Text>
         </Box>
       ) : (

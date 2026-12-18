@@ -68,10 +68,19 @@ describe('legacy Social cache cleanup', () => {
     expect(StorageWrapper.getItem).not.toHaveBeenCalled();
   });
 
-  it('repeats safely and removes caches recreated by a rollback', async () => {
+  it('leaves unrelated state intact on repeated cleanup', async () => {
     files.set(controller, '{}');
     mmkv.set(snapshot, '{}');
+    mmkv.set('@MetaMask:socialTermsAccepted', 'true');
     await cleanupLegacySocialCaches();
+
+    await cleanupLegacySocialCaches();
+
+    expect(files.size).toBe(0);
+    expect([...mmkv.keys()]).toEqual(['@MetaMask:socialTermsAccepted']);
+  });
+
+  it('removes caches recreated by a rollback', async () => {
     await cleanupLegacySocialCaches();
     files.set(controller, '{"following":[]}');
     mmkv.set(otherSnapshot, '{}');

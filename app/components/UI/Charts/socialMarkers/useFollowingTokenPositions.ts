@@ -3,7 +3,9 @@ import { useSelector } from 'react-redux';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import {
   followingTokenPositionsOptions,
+  getSocialScope,
   isFeedUnavailable,
+  isSocialReady,
   selectFollowingTokenPositions,
   useSocialReady,
   useSocialScope,
@@ -38,11 +40,19 @@ export const useFollowingTokenPositions = (
   const ready = useSocialReady();
   const active = enabled && isUnlocked && ready && Boolean(assetId);
   const canPage = active && canFetch;
-  const { data, isLoading, error, hasNextPage, isFetching, fetchNextPage } =
-    useInfiniteQuery({
-      ...followingTokenPositionsOptions(assetId, maxPages, scope),
-      enabled: canPage,
-    });
+  const {
+    data,
+    isLoading,
+    error,
+    hasNextPage,
+    isFetching,
+    isFetchNextPageError,
+    fetchNextPage,
+  } = useInfiniteQuery({
+    ...followingTokenPositionsOptions(assetId, maxPages, scope),
+    enabled: canPage,
+  });
+  const unavailable = isFeedUnavailable(error);
   const positions = useMemo(
     () => data && selectFollowingTokenPositions(data),
     [data],
@@ -51,20 +61,30 @@ export const useFollowingTokenPositions = (
   // Each page is immediately usable. A fast request can finish in a single
   // batched notification, so advance even if isFetching never changed.
   useEffect(() => {
-    if (canPage && hasNextPage && !isFetching && !error) {
+    if (
+      canPage &&
+      hasNextPage &&
+      !isFetching &&
+      !isFetchNextPageError &&
+      !unavailable &&
+      scope === getSocialScope() &&
+      isSocialReady()
+    ) {
       fetchNextPage({ cancelRefetch: false }).catch(() => undefined);
     }
   }, [
     canPage,
     data?.pages.length,
-    error,
     fetchNextPage,
     hasNextPage,
     isFetching,
+    isFetchNextPageError,
+    unavailable,
+    scope,
   ]);
 
   return {
-    data: active && !isFeedUnavailable(error) ? positions : undefined,
+    data: active && !unavailable ? positions : undefined,
     isLoading: canPage && isLoading,
     error,
   };

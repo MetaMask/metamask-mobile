@@ -81,7 +81,7 @@ const PositionSheetHeader = ({
             traderAvatarUri: author.avatarUri,
           }),
         author.username,
-      ),
+      ).catch(() => undefined),
     [followWithSetup, isFollowing, toggleFollow, author],
   );
 

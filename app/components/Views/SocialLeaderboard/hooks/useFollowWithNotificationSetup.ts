@@ -1,4 +1,6 @@
 import { useCallback } from 'react';
+import { CancelledError } from '@tanstack/react-query';
+import { SocialApiError } from '#app/core/Social';
 import { SocialEvent, useTrackSocialActionBlocked } from '../analytics';
 import type { SocialScreenName } from '../analytics/socialEvents';
 import { useSocialTermsGate } from '../terms/useSocialTermsGate';
@@ -35,7 +37,8 @@ export interface UseFollowWithNotificationSetupResult {
   /**
    * Runs `performFollow` immediately. When the action is a *follow* (not an
    * unfollow) and trading-signal notifications are off, notification setup
-   * opens after the follow request settles. The follow is not handed to the
+   * opens after the follow succeeds. Cancelled intents are ignored; other
+   * failures reject the returned promise. The follow is not handed to the
    * sheet: `performFollow` is a toggle, so running it again after a successful
    * follow would unfollow the trader.
    *
@@ -105,10 +108,14 @@ export const useFollowWithNotificationSetup = ({
       }
       try {
         await performFollow();
-      } catch {
-        // Cancelled/duplicate intents and failed requests never open setup.
-        // The mutation already rolls back and the client records the attempt.
-        return;
+      } catch (error) {
+        if (
+          error instanceof CancelledError ||
+          (error instanceof SocialApiError && error.kind === 'cancellation')
+        ) {
+          return;
+        }
+        throw error;
       }
       // Setup has no deferred follow. Passing `performFollow` would toggle
       // again once a channel is enabled and unfollow the trader.

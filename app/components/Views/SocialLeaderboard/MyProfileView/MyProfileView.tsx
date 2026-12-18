@@ -728,7 +728,7 @@ const MyProfileView: React.FC = () => {
           traderAvatarUri: displayProfile?.imageUrl,
         }),
       displayProfile?.handle,
-    );
+    ).catch(() => undefined);
   }, [
     displayProfile,
     followWithSetup,
