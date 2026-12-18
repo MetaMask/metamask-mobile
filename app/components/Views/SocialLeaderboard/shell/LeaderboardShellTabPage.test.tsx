@@ -303,16 +303,8 @@ describe('LeaderboardShellTabPage', () => {
     expect(StyleSheet.flatten(scroll.props.contentContainerStyle)).toEqual(
       expect.objectContaining({ paddingTop: 148 }),
     );
-    expect(
-      StyleSheet.flatten(
-        screen.getByTestId(PullToRefreshTestIds.INDICATOR).props.style,
-      ),
-    ).toEqual(
-      expect.objectContaining({
-        top: 132,
-        height: Platform.OS === 'ios' ? 76 : 96,
-      }),
-    );
+    expect(scroll.props.refreshControl.props.indicatorTopInset).toBe(148);
+    expect(scroll.props.refreshControl.props.holdHeight).toBe(80);
     expect(typeof scroll.props.renderScrollComponent).toBe('function');
   });
 
@@ -321,7 +313,10 @@ describe('LeaderboardShellTabPage', () => {
       <LeaderboardShellTabPage isActive containerTestID="leaderboard-page" />,
     );
 
-    expect(screen.getByTestId(PullToRefreshTestIds.RIVE)).toBeTruthy();
+    const activeScroll = screen.getByTestId(
+      TopTradersViewSelectorsIDs.TRADER_LIST,
+    );
+    expect(activeScroll.props.refreshControl.props.children).toBeTruthy();
 
     rerender(
       <LeaderboardShellTabPage
@@ -330,6 +325,9 @@ describe('LeaderboardShellTabPage', () => {
       />,
     );
 
-    expect(screen.queryByTestId(PullToRefreshTestIds.RIVE)).toBeNull();
+    const inactiveScroll = screen.getByTestId(
+      TopTradersViewSelectorsIDs.TRADER_LIST,
+    );
+    expect(inactiveScroll.props.refreshControl.props.children).toBeNull();
   });
 });

@@ -649,9 +649,8 @@ describe('PredictFeed', () => {
       const testID = getPredictFeedSelector.marketList('trending');
       const { getByTestId, rerender } = render(<PredictFeed />);
       const getList = () => getByTestId(testID);
-      expect(getList().props.refreshControl.props.tintColor).toBe(
-        'transparent',
-      );
+      expect(getList().props.refreshControl.props.indicatorTopInset).toBe(154);
+      expect(getList().props.refreshControl.props.enabled).toBe(true);
       const startingOffset = getList().props.contentOffset;
       expect(startingOffset).toEqual({ x: 0, y: -154 });
 
