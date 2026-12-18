@@ -8,11 +8,11 @@ export {
 } from './session';
 
 // Errors and reporting
-export { isTraderDataUnavailable } from './client/SocialApiError';
+export { isTraderDataUnavailable } from './errors';
 
 // Positions
-export type { Trade } from './client/types/positions';
-export type { LargestPositionsResponse } from './client/endpoints/positions';
+export type { Trade } from './types/positions';
+export type { LargestPositionsResponse } from './types';
 
 // Rankings and holders
 export {
@@ -22,9 +22,9 @@ export {
 } from './queries/holders';
 
 // Reference data
-export type { SupportedNetworksResponse } from './client/types/reference';
+export type { SupportedNetworksResponse } from './types/reference';
 export { supportedNetworksOptions } from './queries/rankings';
 
 // Feed
-export type { FeedActorSummary, FeedItem } from './client/types/feed';
+export type { FeedActorSummary, FeedItem } from './types/feed';
 export { FEED_CAIP2_CHAINS } from './queries/feedConstants';

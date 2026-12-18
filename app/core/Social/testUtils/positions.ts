@@ -4,7 +4,7 @@ import type {
   Position,
   PositionsResponse,
   Trade,
-} from '../client/types';
+} from '../types';
 import { createProfileSummary } from './profiles';
 
 const openedAt = 1_735_819_200;
