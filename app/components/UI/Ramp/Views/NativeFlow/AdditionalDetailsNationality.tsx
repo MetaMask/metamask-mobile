@@ -16,6 +16,7 @@ import { useMicaSubmit } from '../../hooks/useMicaSubmit';
 import OptionSelectField from './components/OptionSelectField';
 import { KYC_STEP } from '../../utils/kycProgress';
 import MicaKycFormLayout from './MicaKycFormLayout';
+import { setAdditionalDetailsNationalityData } from '../../utils/micaFormSessionCache';
 
 interface AdditionalDetailsNationalityMetadata
   extends NonNullable<TransakAdditionalRequirement['metadata']> {
@@ -28,10 +29,11 @@ export interface AdditionalDetailsNationalityParams {
   quoteId: string;
   metadata: AdditionalDetailsNationalityMetadata;
   headlessSessionId?: string;
+  amount?: number;
 }
 
 const AdditionalDetailsNationality = (): React.JSX.Element => {
-  const { quote, quoteId, metadata, headlessSessionId } =
+  const { quote, quoteId, metadata, headlessSessionId, amount } =
     useParams<AdditionalDetailsNationalityParams>();
   const {
     submitAdditionalDetailsNationality,
@@ -43,6 +45,7 @@ const AdditionalDetailsNationality = (): React.JSX.Element => {
     quote,
     quoteId,
     headlessSessionId,
+    amount,
     getKycRequirement,
     getAdditionalRequirements,
     submitError: strings('deposit.additional_details_nationality.submitError'),
@@ -83,6 +86,11 @@ const AdditionalDetailsNationality = (): React.JSX.Element => {
       return;
     }
 
+    setAdditionalDetailsNationalityData(quoteId, {
+      employmentStatus,
+      countryOfCitizenship,
+    });
+
     await submit(async () =>
       submitAdditionalDetailsNationality(
         employmentStatus,
@@ -95,6 +103,7 @@ const AdditionalDetailsNationality = (): React.JSX.Element => {
     setError,
     submit,
     submitAdditionalDetailsNationality,
+    quoteId,
   ]);
 
   const isFormValid =
