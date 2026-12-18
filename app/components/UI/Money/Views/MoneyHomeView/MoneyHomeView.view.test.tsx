@@ -1,5 +1,6 @@
 import '../../../../../../tests/component-view/mocks';
 import NetInfo from '@react-native-community/netinfo';
+import { isLiquidGlassAvailable } from 'expo-glass-effect';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import Engine from '../../../../../core/Engine';
 import { createEngineStateHarness } from '../../../../../../tests/component-view/helpers/createEngineStateHarness';
@@ -504,3 +505,49 @@ describeForPlatforms('MoneyHomeView 2-step verification', () => {
     );
   });
 });
+
+describeForPlatforms(
+  'MoneyHomeView native 2-step verification header',
+  () => {
+    const originalMpcKeyringEnabled = process.env.MM_MONEY_MPC_KEYRING_ENABLED;
+
+    beforeEach(() => {
+      process.env.MM_MONEY_MPC_KEYRING_ENABLED = 'true';
+      jest.mocked(isLiquidGlassAvailable).mockReturnValue(true);
+      moneyMfaStore.reset();
+      moneyAccountMigration.reset();
+    });
+
+    afterEach(() => {
+      process.env.MM_MONEY_MPC_KEYRING_ENABLED = originalMpcKeyringEnabled;
+      jest.mocked(isLiquidGlassAvailable).mockReturnValue(false);
+      moneyMfaStore.reset();
+      moneyAccountMigration.reset();
+    });
+
+    it('reveals the native header badge when 2-step verification turns on and opens the enabled sheet', async () => {
+      const { getByTestId, queryByTestId } = renderMoneyHomeMfa({
+        moneyBrandRefreshEnabled: true,
+      });
+
+      await waitFor(() =>
+        expect(getByTestId(MoneyMfaTestIds.SETUP_CARD)).toBeOnTheScreen(),
+      );
+      expect(queryByTestId(MoneyMfaTestIds.HEADER_BADGE)).not.toBeOnTheScreen();
+
+      act(() => {
+        moneyMfaStore.setState({ isMoneyAccountMfaEnabled: true });
+      });
+
+      await waitFor(() =>
+        expect(getByTestId(MoneyMfaTestIds.HEADER_BADGE)).toBeOnTheScreen(),
+      );
+      fireEvent.press(getByTestId(MoneyMfaTestIds.HEADER_BADGE));
+
+      await waitFor(() =>
+        expect(getByTestId(MoneyMfaTestIds.ENABLED_SHEET)).toBeOnTheScreen(),
+      );
+    });
+  },
+  'ios',
+);
