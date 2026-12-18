@@ -8,6 +8,7 @@ import { CV_SOCIAL_PROFILE } from '../presets/socialLeaderboard';
 import { restoreFetchPath, stubFetchPath } from './fetchStub';
 import {
   clearLeaderboardApiMock,
+  getLeaderboardMessengerSpy,
   setupLeaderboardApiMock,
 } from './socialLeaderboard';
 
@@ -18,6 +19,33 @@ describe('Social HTTP fixtures', () => {
   afterEach(() => {
     clearLeaderboardApiMock();
     restoreFetchPath(origin, followingPath);
+  });
+
+  it('shares following failures across the messenger and HTTP without seeded follows', async () => {
+    setupLeaderboardApiMock({ followingFailuresBeforeSuccess: 1 });
+
+    const first = getLeaderboardMessengerSpy()('SocialService:fetchFollowing');
+    await expect(first).rejects.toThrow('Following unavailable');
+    const second = await fetch(origin + followingPath);
+
+    expect(second.status).toBe(200);
+  });
+
+  it('preserves pending one-off responses when restoring the shared messenger', () => {
+    const call = getLeaderboardMessengerSpy();
+    const original = call.getMockImplementation();
+    try {
+      call.mockImplementation(() => 'base').mockReturnValueOnce('queued');
+
+      setupLeaderboardApiMock();
+      clearLeaderboardApiMock();
+
+      expect(call('unrelated')).toBe('queued');
+      expect(call('unrelated')).toBe('base');
+    } finally {
+      call.mockReset();
+      if (original) call.mockImplementation(original);
+    }
   });
 
   it('keeps subsequent following reads consistent with writes for the test viewer', async () => {
