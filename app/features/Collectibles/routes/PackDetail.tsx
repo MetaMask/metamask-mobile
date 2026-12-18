@@ -154,7 +154,7 @@ function PackDetailContent({
 }) {
   const { style } = useTailwind();
   const { width } = useWindowDimensions();
-  const navigation =
+  const { navigate } =
     useNavigation<NativeStackNavigationProp<CollectiblesStackParamList>>();
   const { formatCurrency } = useFormatters();
   const [hardwareTier] = useState(() => getHardwareTier());
@@ -218,7 +218,7 @@ function PackDetailContent({
         <CardTile
           card={item}
           onPress={() =>
-            navigation.navigate(collectiblesRoutes.card, {
+            navigate(collectiblesRoutes.cardDetails, {
               cardId: item.cardId,
             })
           }
@@ -425,7 +425,7 @@ function PackDetailContent({
 
 export function PackDetail() {
   const { style } = useTailwind();
-  const navigation = useNavigation();
+  const { goBack } = useNavigation();
   const { params } =
     useRoute<
       RouteProp<
@@ -481,7 +481,7 @@ export function PackDetail() {
       <HeaderStandardGlass
         isFloating={false}
         backdrop="none"
-        onBack={() => navigation.goBack()}
+        onBack={goBack}
         backButtonProps={{ accessibilityLabel: strings('navigation.back') }}
         endAccessory={
           <CapsuleGlass className="size-10 justify-center">

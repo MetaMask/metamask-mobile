@@ -16,7 +16,7 @@
  * @see {@link https://client-config.api.cx.metamask.io/v1/flags?client=mobile&distribution=main&environment=prod}
  */
 
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 
 // ============================================================================
 // Types

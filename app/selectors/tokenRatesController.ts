@@ -3,7 +3,7 @@ import { createSelector, weakMapMemoize } from 'reselect';
 import { TokenRatesControllerState } from '@metamask/assets-controllers';
 import { RootState } from '../reducers';
 import { selectEvmChainId } from './networkController';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { createDeepEqualSelector } from './util';
 import { getTokenRatesControllerMarketData } from './assets/assets-migration';
 

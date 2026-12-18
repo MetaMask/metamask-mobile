@@ -15,7 +15,10 @@ import { PredictHomeTestIds } from '../PredictHome.testIds';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
 import { resetPredictAccountSetupForTesting } from '../../../analytics/accountSetup';
 import { resetPredictSessionForTesting } from '../../../analytics/predictSession';
-import type { KalshiActivationSetup } from '../../../walletActivation/useKalshiActivationSetup';
+import type {
+  KalshiActivationSetup,
+  useKalshiActivationSetup,
+} from '../../../walletActivation/useKalshiActivationSetup';
 import type { KalshiActivationStatusRead } from '../../../walletActivation/useKalshiActivationStatus';
 import { createEngineStateHarness } from '../../../../../../../tests/component-view/helpers/createEngineStateHarness';
 import { KALSHI_BANNER_FIRST_READ_TIMEOUT_MS } from '../../../../KYC/Kalshi/kalshiBannerState';
@@ -26,7 +29,10 @@ const mockNavigate = jest.fn();
 let mockSetup: KalshiActivationSetup | undefined;
 
 jest.mock('../../../walletActivation/useKalshiActivationSetup', () => ({
-  useKalshiActivationSetup: () => mockSetup,
+  useKalshiActivationSetup: (): ReturnType<typeof useKalshiActivationSetup> =>
+    mockSetup
+      ? { status: 'ready', setup: mockSetup }
+      : { status: 'unavailable' },
 }));
 
 // The activation card's own behaviour is covered on its own; here only which

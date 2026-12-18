@@ -1,4 +1,5 @@
-import { bytesToHex, sha256 } from '@metamask/utils';
+import { sha256 } from '@metamask/utils';
+import { bytesToHex } from '@metamask/byte-utils';
 import StorageWrapper from '../../../store/storage-wrapper';
 
 const STORAGE_KEY_PREFIX = 'MFA_RECOVERY_SECRET_HASH:';

@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 
 export interface AssetPollingProviderProps {
   chainIds?: Hex[];

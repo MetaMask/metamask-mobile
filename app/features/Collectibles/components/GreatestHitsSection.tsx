@@ -1,4 +1,10 @@
 import React from 'react';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import {
+  collectiblesRoutes,
+  type CollectiblesStackParamList,
+} from '#app/features/Collectibles/routeNames';
 import { strings } from '../../../../locales/i18n';
 import type { CollectiblesInventoryCard } from '../types/collectibles';
 import { useCollectiblesPacks } from '../hooks/collectibles-api/useCollectiblesPacks';
@@ -15,6 +21,8 @@ function keyExtractor(card: CollectiblesInventoryCard) {
 }
 
 export function GreatestHitsSection() {
+  const { navigate } =
+    useNavigation<NativeStackNavigationProp<CollectiblesStackParamList>>();
   const { data, isLoading } = useCollectiblesPacks({
     sort: 'insuredValue',
     order: 'desc',
@@ -33,11 +41,20 @@ export function GreatestHitsSection() {
     return null;
   }
 
-  const renderItem = ({ item }: { item: CollectiblesInventoryCard }) => (
-    <View style={{ width: packTileWidth }}>
-      <CardTile card={item} />
-    </View>
-  );
+  function renderItem({ item }: { item: CollectiblesInventoryCard }) {
+    return (
+      <View style={{ width: packTileWidth }}>
+        <CardTile
+          card={item}
+          onPress={() =>
+            navigate(collectiblesRoutes.cardDetails, {
+              cardId: item.cardId,
+            })
+          }
+        />
+      </View>
+    );
+  }
 
   return (
     <LandingSection

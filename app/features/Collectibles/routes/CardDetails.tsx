@@ -5,33 +5,34 @@ import {
   useRoute,
   type RouteProp,
 } from '@react-navigation/native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Button,
   ButtonSize,
-  ButtonVariant,
-  Icon,
-  IconColor,
   IconName,
-  IconSize,
   Skeleton,
   Text,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../locales/i18n';
+import { useHeaderGlassInset } from '#app/component-library/components-temp/HeaderGlass';
 import HeaderStandardGlass from '#app/component-library/components-temp/HeaderStandardGlass';
 import { useFormatters } from '#app/components/hooks/useFormatters';
 import { View } from '#app/components/UI/primitives/View';
 import {
-  CardDetails,
-  CardDetailsSkeleton,
-} from '#app/features/Collectibles/components/CardDetails';
+  CardSummary,
+  CardSummarySkeleton,
+} from '#app/features/Collectibles/components/cards/CardSummary';
 import {
   CardInfo,
   CardInfoSkeleton,
 } from '#app/features/Collectibles/components/cards/CardInfo';
+import { CardLoadError } from '#app/features/Collectibles/components/cards/CardLoadError';
 import { CardOptionsSheet } from '#app/features/Collectibles/components/cards/CardOptionsSheet';
 import type { SheetRef } from '#app/features/Collectibles/components/Sheet';
 import { SwipeToConfirmButton } from '#app/features/Collectibles/components/SwipeToConfirmButton';
@@ -41,13 +42,17 @@ import {
 } from '#app/features/Collectibles/Collectibles.constants';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import { useCollectiblesCard } from '#app/features/Collectibles/hooks/collectibles-api/useCollectiblesCard';
+import { useCollectiblesWalletCards } from '#app/features/Collectibles/hooks/collectibles-api/useCollectiblesWalletCards';
+import { usePackType } from '#app/features/Collectibles/hooks/collectibles-api/usePackType';
 import { useCurrentTime } from '#app/features/Collectibles/hooks/useCurrentTime';
 import { useShareCard } from '#app/features/Collectibles/hooks/useShareCard';
-import { usdFromBaseUnits } from '#app/features/Collectibles/providers/pack-partner/utils/format';
+import { usePackPartnerAccount } from '#app/features/Collectibles/providers/pack-partner/hooks/usePackPartnerAccount';
+import { getActiveBuybackUsd } from '#app/features/Collectibles/utils/collection';
 import type {
   collectiblesRoutes,
   CollectiblesStackParamList,
 } from '#app/features/Collectibles/routeNames';
+import { BuySheet } from '#app/features/Collectibles/routes/BuySheet';
 
 function getTimeLeftLabel(timeLeftMs: number) {
   if (timeLeftMs < hourMs) {
@@ -61,9 +66,66 @@ function getTimeLeftLabel(timeLeftMs: number) {
   });
 }
 
+interface OwnerFooterProps {
+  buybackAmount: string;
+  timeLeftMs?: number;
+}
+
+function OwnerFooter({ buybackAmount, timeLeftMs }: OwnerFooterProps) {
+  return (
+    <>
+      <SwipeToConfirmButton
+        label={strings('collectibles.revealed_card.confirm_buyback', {
+          amount: buybackAmount,
+        })}
+        testID={collectiblesTestIds.buybackSlider}
+        onConfirm={() => undefined}
+      />
+      {timeLeftMs !== undefined && (
+        <Text
+          variant={TextVariant.BodySm}
+          color={TextColor.TextAlternative}
+          className="text-center"
+        >
+          {getTimeLeftLabel(timeLeftMs)}
+        </Text>
+      )}
+    </>
+  );
+}
+
+interface OpenPackFooterProps {
+  packType?: string | null;
+}
+
+function OpenPackFooter({ packType }: OpenPackFooterProps) {
+  const buySheetRef = useRef<SheetRef>(null);
+  const { data: packDetails, isError } = usePackType(packType ?? '', {
+    enabled: Boolean(packType),
+  });
+
+  const isSoldOut = packDetails?.availableCount === 0;
+  const canOpen = Boolean(packType && packDetails && !isError && !isSoldOut);
+
+  return (
+    <>
+      <Button
+        isFullWidth
+        size={ButtonSize.Lg}
+        isDisabled={!canOpen}
+        onPress={() => buySheetRef.current?.present()}
+      >
+        {strings('collectibles.card_details.open_pack')}
+      </Button>
+
+      <BuySheet ref={buySheetRef} packType={packType ?? undefined} />
+    </>
+  );
+}
+
 export function CardDetailsScreen() {
   const { style } = useTailwind();
-  const navigation = useNavigation();
+  const { goBack } = useNavigation();
   const { params } =
     useRoute<
       RouteProp<
@@ -83,31 +145,44 @@ export function CardDetailsScreen() {
   const handleShare = useShareCard(
     card ? { name: card.name, imageUrl: card.imageUrl } : undefined,
   );
+  const account = usePackPartnerAccount();
+  const { data: walletCards } = useCollectiblesWalletCards(
+    account?.address ?? '',
+    {},
+    { enabled: Boolean(account?.address) },
+  );
+  const { top: safeAreaTop } = useSafeAreaInsets();
+  const { inset: headerInset, onLayout: onHeaderLayout } = useHeaderGlassInset(
+    true,
+    safeAreaTop,
+  );
   const optionsSheetRef = useRef<SheetRef>(null);
 
+  const isInWallet = Boolean(
+    card && walletCards?.items.some((item) => item.cardId === card.cardId),
+  );
+  const isOwner = card?.owner ? card.owner === account?.address : isInWallet;
   const offer = card?.buyback;
   const timeLeftMs =
     offer?.expiresAt === undefined ? undefined : offer.expiresAt - now;
+  const buybackUsd = getActiveBuybackUsd(offer, now);
   const buybackAmount =
-    offer?.status === 'available' &&
-    offer.amount !== undefined &&
-    (timeLeftMs === undefined || timeLeftMs > 0)
-      ? formatCurrency(usdFromBaseUnits(offer.amount), 'USD')
-      : undefined;
+    buybackUsd === undefined ? undefined : formatCurrency(buybackUsd, 'USD');
   const isPulled = Boolean(card?.memoId);
 
   return (
     <SafeAreaView
+      edges={['bottom', 'left', 'right']}
       style={style('flex-1 bg-background-default')}
       testID={collectiblesTestIds.cardDetails}
     >
       <HeaderStandardGlass
-        isFloating={false}
-        backdrop="none"
-        onBack={() => navigation.goBack()}
+        onLayout={onHeaderLayout}
+        includesTopInset
+        onBack={goBack}
         backButtonProps={{ accessibilityLabel: strings('navigation.back') }}
         endButtonIconProps={
-          card
+          card && isOwner
             ? [
                 {
                   iconName: IconName.MoreHorizontal,
@@ -128,93 +203,58 @@ export function CardDetailsScreen() {
         }
       />
 
-      <ScrollView contentContainerStyle={style('grow px-4 pb-6')}>
+      <ScrollView
+        contentContainerStyle={[
+          style('grow px-4 pb-6'),
+          { paddingTop: headerInset },
+        ]}
+      >
         {card && (
           <>
-            <CardDetails card={card} />
+            <CardSummary card={card} />
             <CardInfo card={card} />
           </>
         )}
 
         {isLoading && (
           <>
-            <CardDetailsSkeleton />
+            <CardSummarySkeleton />
             <CardInfoSkeleton />
           </>
         )}
 
         {!card && !isLoading && (
-          <View className="items-center gap-3 rounded-xl bg-muted p-5">
-            <Icon
-              name={IconName.Danger}
-              size={IconSize.Lg}
-              color={IconColor.IconAlternative}
-            />
-            <Text variant={TextVariant.BodyMd} className="text-center">
-              {strings('collectibles.revealed_card.load_error')}
-            </Text>
-            <Text
-              variant={TextVariant.BodySm}
-              color={TextColor.TextAlternative}
-              className="text-center"
-            >
-              {strings('collectibles.revealed_card.card_safe')}
-            </Text>
-            <Button
-              variant={ButtonVariant.Secondary}
-              onPress={() => {
-                refetch().catch(() => undefined);
-              }}
-              isDisabled={!isEnabled || isPaused}
-            >
-              {strings('collectibles.revealed_card.retry')}
-            </Button>
-          </View>
+          <CardLoadError
+            onRetry={() => {
+              refetch().catch(() => undefined);
+            }}
+            isDisabled={!isEnabled || isPaused}
+          />
         )}
       </ScrollView>
 
-      <View className="gap-3 p-4">
-        {isLoading && <Skeleton className="h-12 w-full rounded-full" />}
+      {(isLoading || (card && (!isOwner || buybackAmount))) && (
+        <View className="gap-3 p-4">
+          {isLoading && <Skeleton className="h-12 w-full rounded-full" />}
 
-        {card && buybackAmount && (
-          <SwipeToConfirmButton
-            label={strings('collectibles.revealed_card.confirm_buyback', {
-              amount: buybackAmount,
-            })}
-            testID={collectiblesTestIds.buybackSlider}
-            onConfirm={() => undefined}
-          />
-        )}
+          {card && isOwner && buybackAmount && (
+            <OwnerFooter
+              buybackAmount={buybackAmount}
+              timeLeftMs={timeLeftMs}
+            />
+          )}
 
-        {card && !buybackAmount && (
-          <Button
-            isFullWidth
-            size={ButtonSize.Lg}
-            variant={ButtonVariant.Secondary}
-            startIconName={isPulled ? IconName.Refresh : IconName.Send}
-          >
-            {isPulled
-              ? strings('collectibles.card_details.replay_reveal')
-              : strings('collectibles.card_details.transfer')}
-          </Button>
-        )}
+          {card && !isOwner && (
+            <OpenPackFooter packType={card.sourcePackType} />
+          )}
+        </View>
+      )}
 
-        {buybackAmount && timeLeftMs !== undefined && (
-          <Text
-            variant={TextVariant.BodySm}
-            color={TextColor.TextAlternative}
-            className="text-center"
-          >
-            {getTimeLeftLabel(timeLeftMs)}
-          </Text>
-        )}
-      </View>
-
-      {card && (
+      {card && isOwner && (
         <CardOptionsSheet
           ref={optionsSheetRef}
-          showTransfer={Boolean(buybackAmount) || isPulled}
-          showReplay={Boolean(buybackAmount) && isPulled}
+          showTransfer
+          showReplay={isPulled}
         />
       )}
     </SafeAreaView>

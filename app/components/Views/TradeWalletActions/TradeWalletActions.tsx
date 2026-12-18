@@ -510,7 +510,7 @@ function TradeWalletActions() {
             <CollectiblesMenuIcon
               name="collectibles-menu"
               fill="currentColor"
-              style={tw.style(IconColor.IconDefault, 'h-5 w-5')}
+              style={tw.style(IconColor.IconDefault, 'h-5 w-5 mt-0.5')}
             />
           }
           onPress={onCollectibles}

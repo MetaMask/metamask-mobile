@@ -8,6 +8,7 @@ import { backgroundState } from '#app/util/test/initial-root-state';
 import { strings } from '../../../../locales/i18n';
 import ClipboardManager from '../../../core/ClipboardManager';
 import { getFormatters } from '#app/components/hooks/useFormatters';
+import { renderShortAddress } from '#app/util/address';
 import { hourMs, minuteMs } from '../Collectibles.constants';
 import { mockRevealedCard } from '../mocks/revealedCard';
 import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
@@ -35,6 +36,26 @@ jest.mock('#app/components/UI/primitives/Image', () => ({
   Image: jest.requireActual('react-native').View,
 }));
 
+const ownerAddress = 'Owner111111111111111111111111111111111111111';
+
+let mockWalletItems: { cardId: string }[] = [];
+
+jest.mock(
+  '#app/features/Collectibles/providers/pack-partner/hooks/usePackPartnerAccount',
+  () => ({
+    usePackPartnerAccount: () => ({ id: 'acc-1', address: ownerAddress }),
+  }),
+);
+
+jest.mock(
+  '#app/features/Collectibles/hooks/collectibles-api/useCollectiblesWalletCards',
+  () => ({
+    useCollectiblesWalletCards: () => ({
+      data: { items: mockWalletItems },
+    }),
+  }),
+);
+
 const { formatCurrency } = getFormatters();
 
 const tokenId = 'CbyTyVeJ9NAQ9yEmYsHwcndaeyyWmi2Gq5QsgToAGh2u';
@@ -47,6 +68,7 @@ function buildCard(overrides: Partial<ApiCard> = {}): ApiCard {
     gradingId: '9991115392',
     nftStandard: 'pnft',
     memoId: 'cc-memo',
+    owner: ownerAddress,
     buyback: {
       status: 'available',
       amount: '31450000',
@@ -101,6 +123,7 @@ function render(card?: ApiCard) {
 
 describe('CardDetailsScreen', () => {
   beforeEach(() => {
+    mockWalletItems = [];
     mockGetCard.mockReset().mockResolvedValue(buildCard());
     mockGoBack.mockClear();
   });
@@ -123,7 +146,7 @@ describe('CardDetailsScreen', () => {
     expect(
       screen.getByText(strings('collectibles.card_details.token_details')),
     ).toBeOnTheScreen();
-    expect(screen.getByText(tokenId)).toBeOnTheScreen();
+    expect(screen.getByText(renderShortAddress(tokenId))).toBeOnTheScreen();
     expect(screen.getByText('pnft')).toBeOnTheScreen();
   });
 
@@ -170,7 +193,7 @@ describe('CardDetailsScreen', () => {
     ).toBeOnTheScreen();
   });
 
-  it('shows Replay reveal once the window has closed on a pulled card', () => {
+  it('shows Replay reveal in options once the buyback window has closed on a pulled card', () => {
     render(
       buildCard({
         buyback: {
@@ -181,20 +204,24 @@ describe('CardDetailsScreen', () => {
       }),
     );
 
+    fireEvent.press(
+      screen.getByLabelText(strings('collectibles.card_details.more_actions')),
+    );
+
     expect(
-      screen.getByRole('button', {
-        name: strings('collectibles.card_details.replay_reveal'),
-      }),
+      screen.getByText(strings('collectibles.card_details.replay_reveal')),
     ).toBeOnTheScreen();
   });
 
-  it('shows Transfer when the buyback is unavailable on a card not pulled', () => {
+  it('shows Transfer in options when the buyback is unavailable on a card not pulled', () => {
     render(buildCard({ memoId: null, buyback: { status: 'unavailable' } }));
 
+    fireEvent.press(
+      screen.getByLabelText(strings('collectibles.card_details.more_actions')),
+    );
+
     expect(
-      screen.getByRole('button', {
-        name: strings('collectibles.card_details.transfer'),
-      }),
+      screen.getByText(strings('collectibles.card_details.transfer')),
     ).toBeOnTheScreen();
   });
 
@@ -275,6 +302,41 @@ describe('CardDetailsScreen', () => {
     ).toBeOnTheScreen();
     expect(
       screen.getByText(strings('collectibles.revealed_card.card_safe')),
+    ).toBeOnTheScreen();
+  });
+
+  it('treats a card in the wallet as owned even when owner is missing', () => {
+    mockWalletItems = [{ cardId: 'card-1' }];
+    render(buildCard({ owner: undefined }));
+
+    expect(
+      screen.getByText(
+        strings('collectibles.revealed_card.confirm_buyback', {
+          amount: formatCurrency(31.45, 'USD'),
+        }),
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it('shows Open pack when the card has no owner', () => {
+    render(buildCard({ owner: undefined, sourcePackType: 'pokemon-50' }));
+
+    expect(
+      screen.getByRole('button', {
+        name: strings('collectibles.card_details.open_pack'),
+      }),
+    ).toBeOnTheScreen();
+  });
+
+  it('shows the owner address in card details for another owners card', () => {
+    const otherOwner = 'Other222222222222222222222222222222222222222';
+    render(buildCard({ owner: otherOwner, sourcePackType: 'pokemon-50' }));
+
+    expect(screen.getByText(renderShortAddress(otherOwner))).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', {
+        name: strings('collectibles.card_details.open_pack'),
+      }),
     ).toBeOnTheScreen();
   });
 });

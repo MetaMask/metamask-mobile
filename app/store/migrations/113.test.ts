@@ -3,7 +3,7 @@ import { cloneDeep } from 'lodash';
 
 import { ensureValidState } from './util';
 import migrate, { migrationVersion, MEGAETH_MAINNET_CHAIN_ID } from './113';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 
 jest.mock('@sentry/react-native', () => ({
   captureException: jest.fn(),

@@ -438,7 +438,7 @@ import {
 } from '@metamask/seedless-onboarding-controller';
 import { EncryptionKey } from '../Encryptor/types';
 
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 
 import { MESSENGER_FACTORIES } from './messengers';
 import type { RootState } from '../../reducers';
