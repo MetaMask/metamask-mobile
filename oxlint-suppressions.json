@@ -21796,11 +21796,6 @@
       "count": 1
     }
   },
-  "app/multichain-accounts/discovery.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/reducers/fiatOrders/index.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 10

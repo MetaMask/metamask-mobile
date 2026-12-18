@@ -90,6 +90,10 @@ const DEPENDENCIES_TO_TRANSPILE = [
   '@noble/.*',
   // 10.x nests ESM-only @noble/hashes under @metamask/transaction-controller.
   '@ethereumjs/util',
+  // keyring-sdk 5.x pulls @ethereumjs/common and @ethereumjs/tx, which nest
+  // ESM-only @noble/* sources.
+  '@ethereumjs/common',
+  '@ethereumjs/tx',
   '@nktkas/hyperliquid',
   '@metamask/abi-utils',
   '@metamask/account-tree-controller',
@@ -132,6 +136,9 @@ const DEPENDENCIES_TO_TRANSPILE = [
   '@metamask/eip-5792-middleware',
   // ESM-only; the Money MPC keyring V2 adapter.
   '@metamask/eth-money-mpc-keyring',
+  // 5.x nests ESM-only @noble/curves and keyring-sdk 5.x.
+  '@metamask/eth-money-keyring',
+  '@metamask/keyring-sdk',
   '@metamask/gas-fee-controller',
   // 2.x ships ESM-only under dist/*.js.
   '@metamask/geolocation-controller',
