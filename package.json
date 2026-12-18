@@ -1009,23 +1009,23 @@
   "previewBuilds": {
     "@metamask/account-tree-controller": {
       "type": "non-breaking",
-      "previewVersion": "11.2.0-preview-88351e58e"
+      "previewVersion": "11.2.0-preview-bee5b240a"
     },
     "@metamask/json-rpc-engine": {
       "type": "non-breaking",
-      "previewVersion": "11.1.0-preview-17e19457e"
+      "previewVersion": "11.1.0-preview-bee5b240a"
     },
     "@metamask/chain-agnostic-permission": {
       "type": "non-breaking",
-      "previewVersion": "3.1.0-preview-88351e58e"
+      "previewVersion": "3.1.0-preview-bee5b240a"
     },
     "@metamask/multichain-api-middleware": {
       "type": "non-breaking",
-      "previewVersion": "5.2.0-preview-88351e58e"
+      "previewVersion": "5.2.0-preview-bee5b240a"
     },
     "@metamask/wallet": {
       "type": "non-breaking",
-      "previewVersion": "25.0.0-preview-88351e58e"
+      "previewVersion": "25.0.0-preview-bee5b240a"
     }
   }
 }

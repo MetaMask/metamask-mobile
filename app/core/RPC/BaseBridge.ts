@@ -60,6 +60,7 @@ import {
 import type { MessengerActions } from '@metamask/messenger';
 import type { TransactionMeta } from '@metamask/transaction-controller';
 import { SnapId } from '@metamask/snaps-sdk';
+import type { InjectedEngines, RpcConnection } from '@metamask/wallet';
 
 type GetRPCMethodMiddleware = ({
   hostname,
@@ -67,11 +68,6 @@ type GetRPCMethodMiddleware = ({
   hostname: RPCMethodsMiddleParameters['hostname'];
 }) => JsonRpcMiddleware<JsonRpcParams, Json>;
 
-type RpcOptions = NonNullable<
-  Parameters<typeof Engine.wallet.connectProviderRpc>[0]['rpcOptions']
->;
-type CreateEngines = NonNullable<RpcOptions['createEngines']>;
-type RpcConnection = Parameters<CreateEngines>[0];
 export enum TransportType {
   /** A dapp in the in-app browser, or a Snap. */
   Browser = 'browser',
@@ -82,8 +78,6 @@ export enum TransportType {
   /** A dapp connected over the MetaMask SDK, v2. */
   SdkV2 = 'sdk-v2',
 }
-
-type InjectedEngines = ReturnType<CreateEngines>;
 
 interface BaseBridgeOptions {
   connectionStream: Duplex;

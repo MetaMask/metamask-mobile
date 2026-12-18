@@ -46,6 +46,7 @@ export function getAccountTreeControllerMessenger(
       // account-tree-controller ^8.0.0: required for :{import,export}State
       'MultichainAccountService:createMultichainAccountWallet',
       'MultichainAccountService:removeMultichainAccountWallet',
+      'MultichainAccountService:getMultichainAccountWallets',
       'KeyringController:removeAccount',
       'SnapController:getSnap',
       'KeyringController:getState',
