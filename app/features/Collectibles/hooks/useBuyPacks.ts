@@ -1,17 +1,22 @@
 import { useSelector, useStore } from 'react-redux';
-import Engine from '../../../core/Engine';
-import type { RootState } from '../../../reducers';
-import { usePackPartnerCommand } from '../providers/pack-partner/hooks/usePackPartnerCommands';
-import { selectPackPartnerInternalAccount } from '../providers/pack-partner/selectors/account';
-import { selectPackPartnerOperations } from '../providers/pack-partner/selectors/packPartner';
+import Engine from '#app/core/Engine';
+import type { RootState } from '#app/reducers';
+import { usePackPartnerCommand } from '#app/features/Collectibles/providers/pack-partner/hooks/usePackPartnerCommands';
+import { selectPackPartnerInternalAccount } from '#app/features/Collectibles/providers/pack-partner/selectors/account';
+import { selectPackPartnerOperations } from '#app/features/Collectibles/providers/pack-partner/selectors/packPartner';
 import {
   createPackPartnerError,
   isPackPartnerError,
   toPackPartnerError,
-} from '../providers/pack-partner/services/errors';
-import type { PackPartnerPackOperation } from '../providers/pack-partner/types/packPartner';
-import { getPackPartnerSettlement } from '../providers/pack-partner/utils/network';
-import type { CataloguePack } from '../services/clients/CollectiblesApi.types';
+} from '#app/features/Collectibles/providers/pack-partner/services/errors';
+import type { PackPartnerPackOperation } from '#app/features/Collectibles/providers/pack-partner/types/packPartner';
+import { getPackPartnerSettlement } from '#app/features/Collectibles/providers/pack-partner/utils/network';
+import type { CataloguePack } from '#app/features/Collectibles/services/clients/CollectiblesApi.types';
+import { mockRevealedCard } from '#app/features/Collectibles/mocks/revealedCard';
+import {
+  getCollectiblesMockPurchaseMode,
+  mockPurchaseDelayMs,
+} from '#app/features/Collectibles/utils/mockPurchase';
 
 type PurchaseRequest = { quantity: number } | { memo: string };
 
@@ -62,6 +67,10 @@ function findPendingOperation(
   );
 }
 
+async function wait(ms: number) {
+  await new Promise<void>((resolve) => setTimeout(resolve, ms));
+}
+
 export function useBuyPacks(pack: CataloguePack, paymentAssetId?: string) {
   const store = useStore<RootState>();
   const settlement = getPackPartnerSettlement(pack.assetId);
@@ -79,6 +88,17 @@ export function useBuyPacks(pack: CataloguePack, paymentAssetId?: string) {
   });
 
   const mutation = usePackPartnerCommand(async (request: PurchaseRequest) => {
+    const mockMode = getCollectiblesMockPurchaseMode();
+    if (mockMode === 'success') {
+      await wait(mockPurchaseDelayMs);
+      return { cardId: mockRevealedCard.cardId };
+    }
+
+    if (mockMode === 'failure') {
+      await wait(mockPurchaseDelayMs);
+      throw createPackPartnerError({ code: 'NOT_FOUND' });
+    }
+
     const internalAccount = settlement
       ? selectPackPartnerInternalAccount(store.getState(), settlement.chainId)
       : undefined;

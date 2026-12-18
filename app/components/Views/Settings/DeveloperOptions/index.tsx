@@ -38,6 +38,8 @@ import NewWalletDeveloperOptionsSection from './NewWalletDeveloperOptionsSection
 import WatchOnlyDeveloperOptionsSection from './WatchOnlyDeveloperOptionsSection';
 import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
+import { selectCollectiblesEnabled } from '#app/features/Collectibles/selectors/featureFlags';
+import { CollectiblesDeveloperOptionsSection } from '#app/features/Collectibles/components/CollectiblesDeveloperOptionsSection';
 
 /**
  * Only enabled when bundled with `INCLUDE_SAMPLE_FEATURE=true` (a local
@@ -68,6 +70,7 @@ const DeveloperOptions = () => {
   const isSocialLeaderboardEnabled = useSelector(
     selectSocialLeaderboardEnabled,
   );
+  const isCollectiblesEnabled = useSelector(selectCollectiblesEnabled);
 
   const handleBack = useCallback(() => {
     navigation.goBack();
@@ -119,6 +122,7 @@ const DeveloperOptions = () => {
         {isSocialLeaderboardEnabled && (
           <SocialLeaderboardDeveloperOptionsSection />
         )}
+        {isCollectiblesEnabled && <CollectiblesDeveloperOptionsSection />}
         {isWatchOnlyAccountsBuildEnabled() && (
           <WatchOnlyDeveloperOptionsSection />
         )}
