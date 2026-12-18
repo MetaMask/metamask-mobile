@@ -9,7 +9,7 @@ import {
   createPackTypeItem,
 } from '#app/features/Collectibles/testUtils/packPartnerFixtures';
 import type { CataloguePack } from '#app/features/Collectibles/services/clients/CollectiblesApi.types';
-import { PackDetail } from '#app/features/Collectibles/routes/PackDetail';
+import { PackDetailView } from '#app/features/Collectibles/views/PackDetailView';
 
 const pack = createPack();
 const mockPackTypeItem = createPackTypeItem();
@@ -68,22 +68,19 @@ jest.mock(
   () => ({ useCollectiblesPacks: () => ({ data: undefined }) }),
 );
 
-jest.mock(
-  '#app/features/Collectibles/hooks/presentation/useJustOpened',
-  () => ({
-    useJustOpened: () => ({
-      data: [],
-      isPending: false,
-      isRefetching: false,
-      isError: false,
-      isPaused: false,
-      pendingCount: 0,
-      pause: jest.fn(),
-      resume: jest.fn(),
-      refresh: jest.fn(),
-    }),
+jest.mock('#app/features/Collectibles/hooks/useJustOpened', () => ({
+  useJustOpened: () => ({
+    data: [],
+    isPending: false,
+    isRefetching: false,
+    isError: false,
+    isPaused: false,
+    pendingCount: 0,
+    pause: jest.fn(),
+    resume: jest.fn(),
+    refresh: jest.fn(),
   }),
-);
+}));
 
 jest.mock('#app/features/Collectibles/routes/BuySheet', () => ({
   BuySheet: () => null,
@@ -103,7 +100,7 @@ const cards = [
 ];
 
 async function renderPage() {
-  renderWithProvider(<PackDetail />);
+  renderWithProvider(<PackDetailView packType="pack_partner:pokemon_50" />);
   await act(async () => {
     await jest.advanceTimersByTimeAsync(0);
   });
@@ -113,7 +110,7 @@ function openButton() {
   return screen.getByTestId(collectiblesTestIds.packDetailOpenButton);
 }
 
-describe('PackDetail', () => {
+describe('PackDetailView', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     jest.clearAllMocks();

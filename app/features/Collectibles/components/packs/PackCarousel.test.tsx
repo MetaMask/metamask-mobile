@@ -3,14 +3,14 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { Carousel } from 'react-native-reanimated-carousel';
 import Routes from '#app/constants/navigation/Routes';
 import renderWithProvider from '#app/util/test/renderWithProvider';
-import { strings } from '../../../../locales/i18n';
+import { strings } from '../../../../../locales/i18n';
 import { collectorCryptUrl } from '#app/features/Collectibles/Collectibles.constants';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import type { HomePack } from '#app/features/Collectibles/types/packs';
 import { getFormatters } from '#app/components/hooks/useFormatters';
 import { createPackTypeItem } from '#app/features/Collectibles/testUtils/packPartnerFixtures';
 import { homePackFrom } from '#app/features/Collectibles/utils/packTypes';
-import { PackCarousel } from '#app/features/Collectibles/components/PackCarousel';
+import { PackCarousel } from '#app/features/Collectibles/components/packs/PackCarousel';
 import { collectiblesRoutes } from '#app/features/Collectibles/routeNames';
 
 let mockQuery: { data?: HomePack[] };

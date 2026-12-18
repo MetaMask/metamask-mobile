@@ -1,7 +1,7 @@
 import { createSelector } from 'reselect';
-import { isCollectiblesBuildEnabled } from '../../../constants/featureFlags';
-import { selectRemoteFeatureFlags } from '../../../selectors/featureFlagController';
-import { validatedVersionGatedFeatureFlag } from '../../../util/remoteFeatureFlag';
+import { isCollectiblesBuildEnabled } from '#app/constants/featureFlags';
+import { selectRemoteFeatureFlags } from '#app/selectors/featureFlagController';
+import { validatedVersionGatedFeatureFlag } from '#app/util/remoteFeatureFlag';
 
 export const selectCollectiblesEnabled = createSelector(
   selectRemoteFeatureFlags,

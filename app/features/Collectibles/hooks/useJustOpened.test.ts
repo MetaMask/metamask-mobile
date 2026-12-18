@@ -1,4 +1,4 @@
-import { createEngineStateHarness } from '../../../../../tests/component-view/helpers/createEngineStateHarness';
+import { createEngineStateHarness } from '../../../../tests/component-view/helpers/createEngineStateHarness';
 import { createOpening } from '#app/features/Collectibles/testUtils/packPartnerFixtures';
 import { AppState, type AppStateStatus } from 'react-native';
 import { act } from '@testing-library/react-native';
@@ -16,7 +16,7 @@ import {
 import {
   useJustOpened,
   type JustOpenedOptions,
-} from '#app/features/Collectibles/hooks/presentation/useJustOpened';
+} from '#app/features/Collectibles/hooks/useJustOpened';
 
 // Fake timers belong here: CV tests cover content/navigation, not polling clocks.
 const initialAppState = Object.getOwnPropertyDescriptor(

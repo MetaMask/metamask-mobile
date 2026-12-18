@@ -13,7 +13,7 @@ import {
   hourMs,
   minuteMs,
 } from '#app/features/Collectibles/Collectibles.constants';
-import { mockRevealedCard } from '#app/features/Collectibles/mocks/revealedCard';
+import { mockRevealedCard } from '#app/features/Collectibles/services/clients/fixtures/revealedCard';
 import type { ApiCard } from '#app/features/Collectibles/services/clients/CollectiblesApiCard.schema';
 import { COLLECTIBLES_API_SCOPE as collectiblesApiScope } from '#app/features/Collectibles/services/clients/collectiblesApiScope';
 import { CardDetailsScreen } from '#app/features/Collectibles/routes/CardDetails';

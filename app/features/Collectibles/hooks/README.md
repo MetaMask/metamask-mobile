@@ -56,7 +56,7 @@ the transport and Devnet support are resolved.
 
 ## Recent openings presentation
 
-`presentation/useJustOpened` wraps `useCollectiblesPacks` with a bounded
+`useJustOpened` wraps `useCollectiblesPacks` with a bounded
 queue for Just opened (GAC-83). It requests newest-first openings across all packs
 and rarities by default, including Turbo commons. Filters pass through to the API.
 The first non-empty snapshot displays immediately, even while insertion is

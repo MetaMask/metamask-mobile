@@ -7,16 +7,16 @@ import {
   Text,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import { strings } from '../../../../locales/i18n';
+import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '#app/components/hooks/useFormatters';
-import type { ListedPack } from '../types/packs';
-import { collectiblesTestIds } from '../Collectibles.testIds';
-import CapsuleGlass from '../../../component-library/components-temp/CapsuleGlass';
+import type { ListedPack } from '#app/features/Collectibles/types/packs';
+import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
+import CapsuleGlass from '#app/component-library/components-temp/CapsuleGlass';
 import { Pressable } from '#app/components/UI/primitives/Pressable';
 import { View } from '#app/components/UI/primitives/View';
-import { FlameCounter } from './FlameCounter';
-import { PackArt } from './PackArt';
-import { trendingPackOpensThreshold } from '../Collectibles.constants';
+import { FlameCounter } from '#app/features/Collectibles/components/FlameCounter';
+import { PackArt } from '#app/features/Collectibles/components/packs/PackArt';
+import { trendingPackOpensThreshold } from '#app/features/Collectibles/Collectibles.constants';
 
 interface Props {
   pack: ListedPack;

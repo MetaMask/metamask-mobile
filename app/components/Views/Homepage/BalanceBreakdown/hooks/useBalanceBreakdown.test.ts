@@ -133,6 +133,32 @@ describe('useBalanceBreakdown', () => {
     expect(result.current.hero.totalFiat).toBe(80000);
   });
 
+  it.each([0, 50])(
+    'keeps the $%i wallet total usable and flags only genuine Predictions failures',
+    (amount) => {
+      mockUseTokensSlice.mockReturnValue(makeSlice('tokens', amount));
+      mockUsePerpsSlice.mockReturnValue(makeSlice('perps', 0));
+      mockUseDefiSlice.mockReturnValue(makeSlice('defi', 0));
+      mockUsePredictSlice.mockReturnValue(
+        makeSlice('predict', 0, 'ineligible'),
+      );
+      const { result, rerender } = renderHook(() => useBalanceBreakdown());
+      expect(result.current.hero).toMatchObject({
+        status: 'ready',
+        totalFiat: amount,
+        hasErroredSlice: false,
+      });
+
+      mockUsePredictSlice.mockReturnValue(makeSlice('predict', 0, 'error'));
+      rerender();
+      expect(result.current.hero).toMatchObject({
+        status: 'ready',
+        totalFiat: amount,
+        hasErroredSlice: true,
+      });
+    },
+  );
+
   it('keeps a zero-value hero loading while an eligible slice is unresolved', () => {
     mockUseTokensSlice.mockReturnValue(makeSlice('tokens', 0));
     mockUseMoneySlice.mockReturnValue(makeSlice('money', 0, 'ineligible'));

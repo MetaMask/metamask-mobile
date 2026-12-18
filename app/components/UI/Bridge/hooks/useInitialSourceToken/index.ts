@@ -22,7 +22,8 @@ import {
 } from '../../../../../selectors/multichainNetworkController';
 import { useEffect, useCallback, useRef } from 'react';
 import { getNativeSourceToken } from '../../utils/tokenUtils';
-import { CaipChainId, Hex } from '@metamask/utils';
+import { CaipChainId } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { NetworkConfiguration } from '@metamask/network-controller';
 
 /**
