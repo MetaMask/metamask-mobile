@@ -22,6 +22,7 @@ import { focusManager, onlineManager } from '@tanstack/react-query';
 import Engine from '../../../../../core/Engine';
 import { BASE_DEPOSIT_NETWORK } from '../../config/depositEnvironment';
 import Routes from '../../../../../constants/navigation/Routes';
+import { KalshiOnboardingClient } from '../../adapters/remote/KalshiOnboardingClient';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
 import { formatGameStartShort } from '../../events/game';
 import { PredictVenueSelectorTestIds } from '../../venueSelection';
@@ -297,6 +298,20 @@ const watchedEventIds = () =>
   callsTo('PredictLiveDataService:watchEvents').flatMap(
     ([, , ids]: [string, string, PredictEntityId[]]) => ids,
   );
+
+const renderTradingHome = () => {
+  jest
+    .spyOn(KalshiOnboardingClient.prototype, 'getStatus')
+    .mockResolvedValue({ state: 'active' });
+  return renderPredictNext(false, {
+    kalshiAccount: {
+      step: 'decision',
+      status: 'approved',
+      canReadStatus: true,
+      onboardingStatus: 'active',
+    },
+  });
+};
 
 describe('PredictHome', () => {
   beforeEach(() => {
@@ -1102,7 +1117,7 @@ describe('PredictHome', () => {
         nfl: [threeWayGame, ...nflEvents.slice(1), ...MORE_NFL_EVENTS],
         ncaa: [...ncaaEvents, ...MORE_NCAA_EVENTS],
       });
-      const view = renderPredictNext();
+      const view = renderTradingHome();
 
       const trending = await view.findByTestId(
         PredictHomeTestIds.HOME_TRENDING,
@@ -2175,7 +2190,7 @@ describe('PredictHome', () => {
   });
 
   it('opens the Order flow when a Home game quote is pressed', async () => {
-    const view = renderPredictNext();
+    const view = renderTradingHome();
     const card = await view.findByTestId(
       PredictHomeTestIds.event('kalshi', 'nfl-1'),
     );

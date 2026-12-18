@@ -82,6 +82,18 @@ describe('usePredictAccountReadiness', () => {
     },
   );
 
+  it.each(['failed', 'unavailable'] as const)(
+    'does not authorize a buy from a cached active status after a %s read',
+    (read) => {
+      recordKalshiOnboardingStatus(OWNER, 'active');
+      recordKalshiOnboardingRead(OWNER, read);
+
+      const { result } = renderReadiness('kalshi' as PredictVenueId);
+
+      expect(result.current).toEqual({ readiness: 'ready', check: read });
+    },
+  );
+
   it('stays settled when a refresh fails after an approved read', () => {
     recordKalshiOnboardingStatus(OWNER, 'approved');
     recordKalshiOnboardingRead(OWNER, 'failed');

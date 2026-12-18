@@ -158,6 +158,7 @@ interface PredictOrderFlowSheetProps {
   /** Asked on the Buy or Cash out tap, before anything is committed. False
    * stops the Commit; the caller shows why. */
   guardCommit?: () => boolean;
+  onSetupRequired?: () => void;
 }
 
 /** The explicit Order Flow phases: enter the amount, commit, and read the
@@ -224,6 +225,7 @@ export const PredictOrderFlowSheet = ({
   onClose,
   onAddFunds,
   guardCommit,
+  onSetupRequired,
 }: PredictOrderFlowSheetProps) => {
   const tw = useTailwind();
   const orderAnalytics = useOrderSheetAnalytics(analytics);
@@ -237,6 +239,11 @@ export const PredictOrderFlowSheet = ({
   const [isKeypadOpen, setIsKeypadOpen] = useState(false);
   const [preview, setPreview] = useState<PredictOrderPreview | null>(null);
   const [quoteError, setQuoteError] = useState<PredictError | null>(null);
+  useEffect(() => {
+    if (quoteError?.code === PredictErrorCode.VENUE_ACCOUNT_NOT_ENABLED) {
+      onSetupRequired?.();
+    }
+  }, [quoteError, onSetupRequired]);
   const [isQuoting, setIsQuoting] = useState(false);
   const [isBreakdownVisible, setIsBreakdownVisible] = useState(false);
   const [phase, setPhase] = useState<SubmitPhase>('input');

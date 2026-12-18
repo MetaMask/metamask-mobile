@@ -27,6 +27,7 @@ import {
   getGameMoneylineMarkets,
   isTennisEvent,
 } from '../../events/game';
+import { isOutcomeTradeable } from '../../events/shared/tradeable';
 import { useEvent } from '../../hooks/useEvent';
 import { useEventWithLiveData } from '../../hooks/useEventWithLiveData';
 import type { LiveMarketWatchScope } from '../../hooks/useEventsWithLiveData';
@@ -455,11 +456,32 @@ const StandardEventContent = ({
 const PredictEventRoute = (): React.ReactElement => {
   const navigation =
     useNavigation<NativeStackNavigationProp<PredictNextStackParamList>>();
-  const { venueId, eventId, titleSnapshot } =
+  const { venueId, eventId, titleSnapshot, resumeBuy } =
     useRoute<RouteProp<PredictNextStackParamList, 'PredictNextEvent'>>().params;
   // "Go to the next round" changes `eventId` on this screen: keep the round
   // on screen until the next one arrives instead of the loading state.
   const query = useEvent(venueId, eventId, { keepPreviousEvent: true });
+  const { openBuyOrder } = usePredictOrderFlow();
+  useEffect(() => {
+    const event = query.data;
+    if (
+      !resumeBuy ||
+      event?.id !== eventId ||
+      event.venueId !== venueId ||
+      !navigation.isFocused()
+    ) {
+      return;
+    }
+    // Consume the selection once. Never quote from the pre-KYC snapshot.
+    navigation.setParams({ resumeBuy: undefined });
+    const market = event.markets.find(({ id }) => id === resumeBuy.marketId);
+    const outcome = market?.outcomes.find(
+      ({ side }) => side === resumeBuy.side,
+    );
+    if (market && outcome && isOutcomeTradeable(market, outcome)) {
+      openBuyOrder(event, market, outcome, 'event_market_card');
+    }
+  }, [eventId, navigation, openBuyOrder, query.data, resumeBuy, venueId]);
   const [hasBlockingError, setHasBlockingError] = useState(false);
   const upDownWindow = useEventWindow(query.data);
   usePredictNextMeasurement({

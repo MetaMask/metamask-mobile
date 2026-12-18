@@ -29,6 +29,8 @@ export interface KalshiOnboardingStateView {
   status: KycStepStatus | null | undefined;
   /** The onboarding state the KYC step and Predict's own read stand for. */
   onboardingState: KalshiOnboardingState | undefined;
+  /** Predict's last answer, which can lag a KYC approval. */
+  recordedState: KalshiOnboardingState | undefined;
   /** Where Predict's own onboarding read is. */
   read: KalshiOnboardingStatusReadPhase;
   /** Whether Predict's read has returned a state, including one KYC disagrees with. */
@@ -57,6 +59,7 @@ export const useKalshiOnboardingState = (): KalshiOnboardingStateView => {
       kyc?.status,
       recorded.state,
     ),
+    recordedState: recorded.state,
     read: recorded.read,
     hasRecordedStatus: recorded.state !== undefined,
   };
@@ -109,8 +112,7 @@ const toCheck = (
  * never follow a balance read failing. A Venue without Account Setup is
  * ready.
  *
- * It only reads. Predict's onboarding read runs where Home owns it
- * (`useKalshiActivationStatus`) and records its answer for every reader.
+ * Home and buy setup record their onboarding reads for every reader.
  *
  * @param venueId - The Venue Home shows.
  * @returns The readiness and whether it is final for now.
@@ -130,6 +132,12 @@ export const usePredictAccountReadiness = (
     readiness === 'unknown' && step?.id === 'decision' && status === 'approved';
   return {
     readiness,
-    check: awaitsOnboardingRead ? toCheck(read, hasRecordedStatus) : 'settled',
+    // Home may keep showing the last balance, but a failed refresh cannot
+    // authorize a new buy from a stale active status.
+    check:
+      awaitsOnboardingRead ||
+      (readiness === 'ready' && (read === 'failed' || read === 'unavailable'))
+        ? toCheck(read, hasRecordedStatus)
+        : 'settled',
   };
 };

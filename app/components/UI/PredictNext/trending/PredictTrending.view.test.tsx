@@ -1,4 +1,8 @@
 import '../../../../../tests/component-view/mocks';
+import {
+  readyKalshiAccountOverrides,
+  recordKalshiOnboardingFor,
+} from '../../../../../tests/component-view/renderers/predictNext';
 import { renderTrendingViewWithRoutes } from '../../../../../tests/component-view/renderers/trending';
 import { describeForPlatforms } from '../../../../../tests/component-view/platform';
 import {
@@ -104,14 +108,19 @@ const [NFL_1, NFL_2] = nflEvents;
 const renderExplore = ({
   predictConfig,
   venueSelectionPreference = null,
+  ready = true,
 }: {
+  ready?: boolean;
   predictConfig: PredictConfig;
   venueSelectionPreference?: PredictVenueControllerState['venueSelectionPreference'];
-}) =>
-  renderTrendingViewWithRoutes({
+}) => {
+  const account = ready ? readyKalshiAccountOverrides() : {};
+  if (ready) recordKalshiOnboardingFor(account);
+  return renderTrendingViewWithRoutes({
     overrides: {
       engine: {
         backgroundState: {
+          ...account.engine?.backgroundState,
           RemoteFeatureFlagController: {
             remoteFeatureFlags: {
               predictTradingEnabled: {
@@ -139,6 +148,7 @@ const renderExplore = ({
       },
     } as never,
   });
+};
 
 const engine = Engine as unknown as { state: Record<string, unknown> };
 const originalEngineState = engine.state;
@@ -539,6 +549,24 @@ describeForPlatforms('Explore prediction sections', () => {
           section_name: 'predictions_sports',
         },
       ]);
+    });
+
+    it('routes a cold Explore quote through Kalshi onboarding', async () => {
+      const view = renderExplore({
+        predictConfig: BOTH_VENUES,
+        venueSelectionPreference: 'kalshi',
+        ready: false,
+      });
+      const card = await openKalshiSports(view);
+      fireEvent.press(
+        within(card).getByTestId(
+          PredictHomeTestIds.gameQuote(NFL_1.id, 'away'),
+        ),
+      );
+      expect(await predictRouteParams(view)).toMatchObject({
+        screen: PredictNextRoutes.KALSHI_ONBOARDING,
+        params: { returnTo: { eventId: NFL_1.id } },
+      });
     });
 
     it('opens the PredictNext Order Flow from a buy button without navigating, and tracks the vote', async () => {
