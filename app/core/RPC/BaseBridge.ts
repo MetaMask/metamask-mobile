@@ -8,7 +8,10 @@ import {
   sessionCapabilities,
 } from '../RPCMethods/getSessionCapabilities';
 import { JsonRpcEngine, JsonRpcMiddleware } from '@metamask/json-rpc-engine';
-import { asLegacyMiddleware } from '@metamask/json-rpc-engine/v2';
+import {
+  asLegacyMiddleware,
+  type JsonRpcMiddleware as JsonRpcMiddlewareV2,
+} from '@metamask/json-rpc-engine/v2';
 import {
   createPreinstalledSnapsMiddleware,
   createWalletSnapPermissionMiddleware,
@@ -26,7 +29,12 @@ import {
   getSessionScopes,
 } from '@metamask/chain-agnostic-permission';
 import type { InternalAccount } from '@metamask/keyring-internal-api';
-import type { CaipChainId, Json, JsonRpcParams } from '@metamask/utils';
+import type {
+  CaipChainId,
+  Json,
+  JsonRpcParams,
+  JsonRpcRequest,
+} from '@metamask/utils';
 import snapMethodMiddlewareBuilder from '../Snaps/SnapsMethodMiddleware';
 import { isSnapPreinstalled } from '../SnapKeyring/utils/snaps';
 import { createLoggerMiddleware } from '../../util/middlewares';
@@ -46,7 +54,11 @@ import {
   getCallsStatus,
   getCapabilities,
   processSendCalls,
+  type EIP5792Messenger,
+  type ProcessSendCallsRequest,
 } from '@metamask/eip-5792-middleware';
+import type { MessengerActions } from '@metamask/messenger';
+import type { TransactionMeta } from '@metamask/transaction-controller';
 import { SnapId } from '@metamask/snaps-sdk';
 
 type GetRPCMethodMiddleware = ({
@@ -227,7 +239,9 @@ export class BaseBridge extends EventEmitter {
     }
 
     prePermissions.push(
-      asLegacyMiddleware(createWalletSnapPermissionMiddleware()),
+      asLegacyMiddleware(
+        createWalletSnapPermissionMiddleware() as JsonRpcMiddlewareV2<JsonRpcRequest>,
+      ),
     );
 
     // The Snaps RPC methods are disabled in WalletConnect and SDK for now.
@@ -261,7 +275,9 @@ export class BaseBridge extends EventEmitter {
         // add new notification subscriptions for changed authorizations
         const sessionScopes = getSessionScopes(
           caip25Caveat,
-          controllerMessenger,
+          controllerMessenger as unknown as Parameters<
+            typeof getSessionScopes
+          >[1],
         );
 
         // if the eth_subscription notification is in the scope and eth_subscribe is in the methods
@@ -295,7 +311,7 @@ export class BaseBridge extends EventEmitter {
       postPermissions.push(
         this.multichainMiddlewareManager.generateMultichainMiddlewareForOriginAndTabId(
           origin,
-        ),
+        ) as JsonRpcMiddleware<JsonRpcParams, Json>,
       );
     }
 
@@ -366,65 +382,86 @@ export class BaseBridge extends EventEmitter {
   }
 
   #createEip5792Middleware(origin: string) {
-    const { controllerMessenger, context } = Engine;
+    const { context } = Engine;
+    const controllerMessenger = Engine.controllerMessenger.buildChild<
+      'EIP5792',
+      MessengerActions<EIP5792Messenger>,
+      never
+    >({
+      namespace: 'EIP5792',
+      actions: [
+        'AccountsController:getState',
+        'AccountsController:getSelectedAccount',
+        'NetworkController:getNetworkClientById',
+        'NetworkController:getState',
+        'PreferencesController:getState',
+        'SentinelApiService:getNetworks',
+        'TransactionController:getState',
+        'TransactionController:isAtomicBatchSupported',
+      ],
+    });
 
     return createEip5792Middleware({
-      processSendCalls: processSendCalls.bind(
-        null,
-        {
-          addTransaction: async (txParams, options) =>
-            context.TransactionController.addTransaction(txParams, {
-              ...options,
-              ...(await getAddTransactionSendCallExtraOptions({
-                keyringController: context.KeyringController,
-                networkController: context.NetworkController,
-                networkClientId: options.networkClientId,
-                from: txParams.from,
-              })),
-            }),
-          addTransactionBatch: async (request) =>
-            context.TransactionController.addTransactionBatch({
-              ...request,
-              ...(await getAddTransactionSendCallExtraOptions({
-                keyringController: context.KeyringController,
-                networkController: context.NetworkController,
-                networkClientId: request.networkClientId,
-                from: request.from,
-              })),
-            }),
-          getDismissSmartAccountSuggestionEnabled: () =>
-            context.PreferencesController.state
-              .dismissSmartAccountSuggestionEnabled,
-          isAtomicBatchSupported:
-            context.TransactionController.isAtomicBatchSupported.bind(
-              context.TransactionController,
-            ),
-          validateSecurity: async (securityAlertId, request, chainId) =>
-            PPOMUtil.validateRequest(
-              // For remote transports (WalletConnect / SDK v1 / MetaMask
-              // Connect) the request origin is self-reported by the dapp and
-              // unverifiable, so it must never influence the security scan.
-              this.transportType !== TransportType.Browser
-                ? { ...request, origin: undefined }
-                : request,
-              {
-                transactionMeta: { chainId },
-                securityAlertId,
-              },
-            ),
-          isAuxiliaryFundsSupported: (chainId) =>
-            ALLOWED_BRIDGE_CHAIN_IDS.includes(chainId),
-          getPermittedAccountsForOrigin: async () =>
-            getPermittedAccounts(origin),
-        },
-        controllerMessenger,
-      ),
-      getCallsStatus: getCallsStatus.bind(null, controllerMessenger),
-      getCapabilities: getCapabilities.bind(
-        null,
-        buildGetCapabilitiesHooks(),
-        controllerMessenger,
-      ),
+      processSendCalls: async (params, req) =>
+        processSendCalls(
+          {
+            addTransaction: async (txParams, options) =>
+              context.TransactionController.addTransaction(txParams, {
+                ...options,
+                ...(await getAddTransactionSendCallExtraOptions({
+                  keyringController: context.KeyringController,
+                  networkController: context.NetworkController,
+                  networkClientId: options.networkClientId,
+                  from: txParams.from,
+                })),
+              }),
+            addTransactionBatch: async (request) =>
+              context.TransactionController.addTransactionBatch({
+                ...request,
+                ...(await getAddTransactionSendCallExtraOptions({
+                  keyringController: context.KeyringController,
+                  networkController: context.NetworkController,
+                  networkClientId: request.networkClientId,
+                  from: request.from,
+                })),
+              }),
+            getDismissSmartAccountSuggestionEnabled: () =>
+              context.PreferencesController.state
+                .dismissSmartAccountSuggestionEnabled,
+            isAtomicBatchSupported:
+              context.TransactionController.isAtomicBatchSupported.bind(
+                context.TransactionController,
+              ),
+            validateSecurity: async (securityAlertId, request, chainId) =>
+              PPOMUtil.validateRequest(
+                // For remote transports (WalletConnect / SDK v1 / MetaMask
+                // Connect) the request origin is self-reported by the dapp and
+                // unverifiable, so it must never influence the security scan.
+                this.transportType !== TransportType.Browser
+                  ? { ...request, origin: undefined }
+                  : request,
+                {
+                  transactionMeta: { chainId } as TransactionMeta,
+                  securityAlertId,
+                },
+              ),
+            isAuxiliaryFundsSupported: (chainId) =>
+              (ALLOWED_BRIDGE_CHAIN_IDS as readonly string[]).includes(chainId),
+            getPermittedAccountsForOrigin: async () =>
+              getPermittedAccounts(origin),
+          },
+          controllerMessenger,
+          params,
+          req as ProcessSendCallsRequest,
+        ),
+      getCallsStatus: async (id) => getCallsStatus(controllerMessenger, id),
+      getCapabilities: async (address, chainIds) =>
+        getCapabilities(
+          buildGetCapabilitiesHooks(),
+          controllerMessenger,
+          address,
+          chainIds,
+        ),
     });
   }
 }

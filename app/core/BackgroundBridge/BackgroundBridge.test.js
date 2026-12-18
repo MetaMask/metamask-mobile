@@ -8,7 +8,6 @@ import {
   KnownSessionProperties,
   getSessionProperties,
 } from '@metamask/chain-agnostic-permission';
-import { createMultichainApiMethodMiddleware } from '../RPCMethods/utils';
 import Logger from '../../util/Logger';
 import {
   EthAccountType,
@@ -131,19 +130,6 @@ jest.mock('../RPCMethods/getSessionCapabilities', () => ({
     })),
   },
 }));
-
-// Wrap the real createMultichainApiMethodMiddleware so we can inspect the
-// options object (and its getCapabilities hook) that BackgroundBridge wires up,
-// while preserving the actual middleware behaviour for every other test.
-jest.mock('../RPCMethods/utils', () => {
-  const actual = jest.requireActual('../RPCMethods/utils');
-  return {
-    ...actual,
-    createMultichainApiMethodMiddleware: jest.fn(
-      actual.createMultichainApiMethodMiddleware,
-    ),
-  };
-});
 
 // Wrap the real getSessionProperties so individual tests can force it to throw
 // and exercise the scopes-only fallback path in notifyCaipAuthorizationChange.

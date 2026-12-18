@@ -19547,14 +19547,6 @@
       "count": 1
     }
   },
-  "app/core/BackgroundBridge/createDupeReqFilterStream.test.ts": {
-    "typescript/prefer-promise-reject-errors": {
-      "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/core/Batcher/Batcher.ts": {
     "typescript/prefer-nullish-coalescing": {
       "count": 1
@@ -19874,9 +19866,6 @@
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 2
-    },
-    "typescript/prefer-readonly": {
-      "count": 1
     },
     "typescript/promise-function-async": {
       "count": 1
@@ -21448,22 +21437,6 @@
   "app/core/SnapKeyring/utils/showDialog.ts": {
     "typescript/restrict-template-expressions": {
       "count": 1
-    }
-  },
-  "app/core/Snaps/SnapBridge.test.ts": {
-    "typescript/promise-function-async": {
-      "count": 2
-    }
-  },
-  "app/core/Snaps/SnapBridge.ts": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    },
-    "typescript/prefer-readonly": {
-      "count": 3
-    },
-    "typescript/promise-function-async": {
-      "count": 2
     }
   },
   "app/core/Snaps/location/npm.test.ts": {
