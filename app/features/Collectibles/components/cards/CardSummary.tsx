@@ -19,16 +19,16 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import { strings } from '../../../../locales/i18n';
+import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '#app/components/hooks/useFormatters';
-import { getHardwareTier } from '../../../util/deviceCapability';
-import { useNetworkTier } from '../../../hooks/useNetworkTier';
+import { getHardwareTier } from '#app/util/deviceCapability';
+import { useNetworkTier } from '#app/hooks/useNetworkTier';
 import { Image } from '#app/components/UI/primitives/Image';
 import { View } from '#app/components/UI/primitives/View';
-import { collectiblesTestIds } from '../Collectibles.testIds';
-import { CardRarityGlow } from './CardRarityGlow';
-import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
-import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
+import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
+import { CardRarityGlow } from '#app/features/Collectibles/components/CardRarityGlow';
+import type { ApiCard } from '#app/features/Collectibles/services/clients/CollectiblesApiCard.schema';
+import { usdFromBaseUnits } from '#app/features/Collectibles/providers/pack-partner/utils/format';
 import { StatsRow } from '#app/features/Collectibles/components/StatsRow';
 
 const styles = StyleSheet.create({
@@ -36,7 +36,7 @@ const styles = StyleSheet.create({
   saturationBlend: { mixBlendMode: 'saturation' },
 });
 
-type CardDetailsData = Pick<
+type CardSummaryData = Pick<
   ApiCard,
   | 'name'
   | 'year'
@@ -300,11 +300,11 @@ function Slab({
   );
 }
 
-export function CardDetails({
+export function CardSummary({
   card,
   isSold,
 }: {
-  card: CardDetailsData;
+  card: CardSummaryData;
   isSold?: boolean;
 }) {
   const { formatCurrency } = useFormatters();
@@ -390,7 +390,7 @@ export function CardDetails({
   );
 }
 
-export function CardDetailsSkeleton() {
+export function CardSummarySkeleton() {
   return (
     <View
       className="items-center gap-4"

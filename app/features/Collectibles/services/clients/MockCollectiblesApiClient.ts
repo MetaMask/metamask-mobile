@@ -92,6 +92,10 @@ export class MockCollectiblesApiClient implements CollectiblesApiClient {
     if (cardId === mockRevealedCard.cardId) {
       return { ...mockRevealedCard, external_id: cardId };
     }
+    const ownedCard = walletCards.items.find((card) => card.cardId === cardId);
+    if (ownedCard) {
+      return ownedCard as ApiCard;
+    }
     const opening = fixture.openedPacks.find(
       ({ card }) => card.cardId === cardId,
     );

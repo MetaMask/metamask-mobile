@@ -39,6 +39,7 @@ const storedCardStruct = struct({
   set: optional(nullable(string())),
   memoId: optional(nullable(string())),
   sourcePackType: optional(nullable(string())),
+  owner: optional(nullable(string())),
   buyback: optional(
     struct({
       status: enums(['unknown', 'available', 'unavailable']),

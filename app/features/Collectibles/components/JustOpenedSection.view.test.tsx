@@ -33,8 +33,10 @@ const renderJustOpenedWithRoutes = (
     { name: collectiblesRoutes.home },
     [
       {
-        name: collectiblesRoutes.card,
-        Component: createRouteNameAndParamsProbe(collectiblesRoutes.card),
+        name: collectiblesRoutes.cardDetails,
+        Component: createRouteNameAndParamsProbe(
+          collectiblesRoutes.cardDetails,
+        ),
       },
     ],
     {
@@ -107,7 +109,9 @@ describeForPlatforms('JustOpenedSection', () => {
 
     await waitFor(() =>
       expect(
-        screen.getByTestId(getRouteParamsProbeTestId(collectiblesRoutes.card)),
+        screen.getByTestId(
+          getRouteParamsProbeTestId(collectiblesRoutes.cardDetails),
+        ),
       ).toHaveTextContent(JSON.stringify({ cardId: card.cardId })),
     );
   });
