@@ -36,6 +36,7 @@ export const useBridgeQuoteEvents = ({
   isPriceImpactWarningVisible,
   hasDestAssetRequireActivate,
   hasUsableQuote,
+  isQuoteDetailsDeferred,
 }: {
   enabled: boolean;
   eventName:
@@ -51,6 +52,8 @@ export const useBridgeQuoteEvents = ({
   isPriceImpactWarningVisible: boolean;
   hasDestAssetRequireActivate: boolean;
   hasUsableQuote?: boolean;
+  // Warning inputs are placeholders while true, so the event waits for them.
+  isQuoteDetailsDeferred?: boolean;
 }) => {
   const { quoteFetchError, quotesRefreshCount } = useSelector(
     selectBridgeControllerState,
@@ -105,6 +108,9 @@ export const useBridgeQuoteEvents = ({
 
   // Emit QuotesReceived event each time quotes are fetched successfully
   useEffect(() => {
+    if (isQuoteDetailsDeferred) {
+      return;
+    }
     const hasNewQuoteRefresh =
       quotesRefreshCount > lastObservedRefreshCountRef.current;
     lastObservedRefreshCountRef.current = quotesRefreshCount;
@@ -141,6 +147,7 @@ export const useBridgeQuoteEvents = ({
     fromTokenBalanceInUsd,
     hasSufficientGasForQuote,
     isLoading,
+    isQuoteDetailsDeferred,
     isSubmitDisabled,
     quoteFetchError,
     quotesRefreshCount,
