@@ -12,7 +12,7 @@ import { useNetworkTier } from '#app/hooks/useNetworkTier';
 import { getHardwareTier } from '#app/util/deviceCapability';
 import { FlashList } from '#app/components/UI/primitives/FlashList';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
-import { useJustOpened } from '#app/features/Collectibles/hooks/presentation/useJustOpened';
+import { useJustOpened } from '#app/features/Collectibles/hooks/useJustOpened';
 import {
   collectiblesRoutes,
   type CollectiblesStackParamList,

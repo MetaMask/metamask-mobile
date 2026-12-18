@@ -1,18 +1,18 @@
-import { createEngineStateHarness } from '../../../../../tests/component-view/helpers/createEngineStateHarness';
-import { createOpening } from '../../testUtils/packPartnerFixtures';
+import { createEngineStateHarness } from '../../../../tests/component-view/helpers/createEngineStateHarness';
+import { createOpening } from '#app/features/Collectibles/testUtils/packPartnerFixtures';
 import { AppState, type AppStateStatus } from 'react-native';
 import { act } from '@testing-library/react-native';
 import { createUIQueryClient } from '@metamask/react-data-query';
-import { __setMockNetInfo } from '../../../../__mocks__/@react-native-community/netinfo';
-import { collectiblesQueryScope } from '../../services/data-services/collectiblesQueryScope';
+import { __setMockNetInfo } from '#app/__mocks__/@react-native-community/netinfo';
+import { collectiblesQueryScope } from '#app/features/Collectibles/services/data-services/collectiblesQueryScope';
 import type {
   OpenedPack,
   RecentOpeningsRequest,
-} from '../../services/clients/CollectiblesApi.types';
+} from '#app/features/Collectibles/services/clients/CollectiblesApi.types';
 import {
   renderHookWithQueryClient,
   type DataHookResult,
-} from '../../testUtils/renderPackPartnerHook';
+} from '#app/features/Collectibles/testUtils/renderPackPartnerHook';
 import { useJustOpened, type JustOpenedOptions } from './useJustOpened';
 
 // Fake timers belong here: CV tests cover content/navigation, not polling clocks.

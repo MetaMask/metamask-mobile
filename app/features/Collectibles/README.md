@@ -106,7 +106,7 @@ add a named export to that file rather than reaching inside.
 These rules follow from it:
 
 - **`index.ts` is a boundary, never a file name.** A module carries its own
-  name (`routes/CollectiblesLayout.tsx`, `selectors/featureFlags.ts`): a lone file does not
+  name (`routes/CollectiblesLayout.tsx`, `featureFlag.ts`): a lone file does not
   become `index.ts` just because it sits in its own directory, because that
   makes it unsearchable by name. `index.ts` is reserved for the module entry
   point above and for component directories, where the

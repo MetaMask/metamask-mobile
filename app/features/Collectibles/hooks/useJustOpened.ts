@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import { AppState } from 'react-native';
-import { useCollectiblesPacks } from '../collectibles-api/useCollectiblesPacks';
-import { useCollectiblesQueryOptions } from '../collectibles-api/useCollectiblesQueryOptions';
+import { useCollectiblesPacks } from '#app/features/Collectibles/hooks/collectibles-api/useCollectiblesPacks';
+import { useCollectiblesQueryOptions } from '#app/features/Collectibles/hooks/collectibles-api/useCollectiblesQueryOptions';
 import { hashKey } from '@tanstack/react-query';
-import { useNetworkTier } from '../../../../hooks/useNetworkTier';
-import { openingsFrom } from '../../utils/packOpenings';
-import { openedPacksQuery } from '../../services/data-services/collectiblesQueryKeys';
+import { useNetworkTier } from '#app/hooks/useNetworkTier';
+import { openingsFrom } from '#app/features/Collectibles/utils/packOpenings';
+import { openedPacksQuery } from '#app/features/Collectibles/services/data-services/collectiblesQueryKeys';
 import type {
   OpenedPack,
   RecentOpeningsRequest,
-} from '../../services/clients/CollectiblesApi.types';
+} from '#app/features/Collectibles/services/clients/CollectiblesApi.types';
 
 export interface JustOpenedOptions {
   /** Only enable while the screen/section is visible. */

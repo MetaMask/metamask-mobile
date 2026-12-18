@@ -38,7 +38,7 @@ import TradeWalletActions, {
   TRADE_FOCUSED_BORDER_OPACITY,
 } from './TradeWalletActions';
 import { springboardEnter } from './TradeWalletActions.animations';
-import { selectCollectiblesEnabled } from '#app/features/Collectibles/selectors/featureFlags';
+import { selectCollectiblesEnabled } from '#app/features/Collectibles/featureFlag';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import { collectiblesRoutes } from '#app/features/Collectibles/routeNames';
 import {
@@ -143,7 +143,7 @@ jest.mock('react-native-reanimated', () => {
   };
 });
 
-jest.mock('#app/features/Collectibles/selectors/featureFlags', () => ({
+jest.mock('#app/features/Collectibles/featureFlag', () => ({
   selectCollectiblesEnabled: jest.fn(),
 }));
 

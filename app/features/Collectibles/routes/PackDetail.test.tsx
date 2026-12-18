@@ -68,22 +68,19 @@ jest.mock(
   () => ({ useCollectiblesPacks: () => ({ data: undefined }) }),
 );
 
-jest.mock(
-  '#app/features/Collectibles/hooks/presentation/useJustOpened',
-  () => ({
-    useJustOpened: () => ({
-      data: [],
-      isPending: false,
-      isRefetching: false,
-      isError: false,
-      isPaused: false,
-      pendingCount: 0,
-      pause: jest.fn(),
-      resume: jest.fn(),
-      refresh: jest.fn(),
-    }),
+jest.mock('#app/features/Collectibles/hooks/useJustOpened', () => ({
+  useJustOpened: () => ({
+    data: [],
+    isPending: false,
+    isRefetching: false,
+    isError: false,
+    isPaused: false,
+    pendingCount: 0,
+    pause: jest.fn(),
+    resume: jest.fn(),
+    refresh: jest.fn(),
   }),
-);
+}));
 
 jest.mock('#app/features/Collectibles/routes/BuySheet', () => ({
   BuySheet: () => null,

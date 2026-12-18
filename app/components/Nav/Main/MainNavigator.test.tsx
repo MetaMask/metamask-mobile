@@ -199,8 +199,8 @@ jest.mock(
   }),
 );
 
-jest.mock('#app/features/Collectibles/selectors/featureFlags', () => ({
-  ...jest.requireActual('#app/features/Collectibles/selectors/featureFlags'),
+jest.mock('#app/features/Collectibles/featureFlag', () => ({
+  ...jest.requireActual('#app/features/Collectibles/featureFlag'),
   selectCollectiblesEnabled: (state: unknown) =>
     mockSelectCollectiblesEnabled(state),
 }));
