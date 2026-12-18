@@ -51,7 +51,7 @@ export function CollectibleCard() {
     useRoute<
       RouteProp<CollectiblesStackParamList, typeof collectiblesRoutes.card>
     >();
-  const { goBack, popTo } =
+  const navigation =
     useNavigation<NativeStackNavigationProp<CollectiblesStackParamList>>();
   const { formatCurrency } = useFormatters();
   const {
@@ -110,7 +110,7 @@ export function CollectibleCard() {
         onLayout={onHeaderLayout}
         includesTopInset
         title={isSold ? <SoldBalancePill /> : undefined}
-        onClose={isSold ? goBack : undefined}
+        onClose={isSold ? () => navigation.goBack() : undefined}
         closeButtonProps={
           isSold
             ? {
@@ -187,7 +187,7 @@ export function CollectibleCard() {
               isFullWidth
               variant={ButtonVariant.Secondary}
               onPress={() =>
-                popTo(
+                navigation.popTo(
                   collectiblesRoutes.home,
                   { tab: 'collection' },
                   { merge: true },
