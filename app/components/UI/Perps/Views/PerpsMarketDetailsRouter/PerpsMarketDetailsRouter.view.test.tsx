@@ -6,13 +6,19 @@
  */
 import '../../../../../../tests/component-view/mocks';
 
-import { screen } from '@testing-library/react-native';
+import { cleanup, screen } from '@testing-library/react-native';
+import Engine from '../../../../../core/Engine';
 import { renderPerpsView } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
 import {
   PerpsMarketDetailsViewSelectorsIDs,
   PerpsProMarketViewSelectorsIDs,
 } from '../../Perps.testIds';
+import { PerpsOutreachBannerSelectorsIDs } from '../../components/PerpsOutreachBanner';
 import Routes from '../../../../../constants/navigation/Routes';
+import {
+  clearPerpsOutreachApiMocks,
+  setupPerpsOutreachApiMock,
+} from '../../../../../../tests/component-view/api-mocking/perpsOutreach';
 import PerpsMarketDetailsRouter from './PerpsMarketDetailsRouter';
 
 const defaultMarket = {
@@ -30,6 +36,13 @@ const defaultMarket = {
 describe('PerpsMarketDetailsRouter', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.mocked(Engine.context.PerpsController.switchProvider).mockReset();
+    setupPerpsOutreachApiMock();
+  });
+
+  afterEach(() => {
+    cleanup();
+    clearPerpsOutreachApiMocks();
   });
 
   it('renders the lite market details layout in the default (non-pro) mode', async () => {
@@ -45,6 +58,9 @@ describe('PerpsMarketDetailsRouter', () => {
     // PerpsMarketDetailsView has a distinct container testId vs PerpsProMarketView
     expect(
       await screen.findByTestId(PerpsMarketDetailsViewSelectorsIDs.CONTAINER),
+    ).toBeOnTheScreen();
+    expect(
+      await screen.findByTestId(PerpsOutreachBannerSelectorsIDs.BANNER),
     ).toBeOnTheScreen();
   });
 
@@ -83,5 +99,46 @@ describe('PerpsMarketDetailsRouter', () => {
     expect(
       await screen.findByTestId(PerpsProMarketViewSelectorsIDs.CONTAINER),
     ).toBeOnTheScreen();
+    expect(
+      await screen.findByTestId(PerpsOutreachBannerSelectorsIDs.BANNER),
+    ).toBeOnTheScreen();
+  });
+  const aggregatedLighterOptions = {
+    mode: 'pro' as const,
+    initialParams: {
+      market: {
+        ...defaultMarket,
+        providerId: 'lighter' as const,
+        maxLeverage: '20x',
+        szDecimals: 3,
+      },
+    },
+    overrides: {
+      engine: {
+        backgroundState: {
+          PerpsController: { activeProvider: 'aggregated' as const },
+          RemoteFeatureFlagController: {
+            remoteFeatureFlags: {
+              perpsProModeEnabled: { enabled: true, minimumVersion: '0.0.0' },
+            },
+          },
+        },
+      },
+    },
+  };
+
+  it('renders the Pro form for a Lighter market without switching provider', async () => {
+    renderPerpsView(
+      PerpsMarketDetailsRouter,
+      Routes.PERPS.MARKET_DETAILS,
+      aggregatedLighterOptions,
+    );
+
+    expect(
+      await screen.findByTestId(PerpsProMarketViewSelectorsIDs.CONTAINER),
+    ).toBeOnTheScreen();
+    expect(
+      Engine.context.PerpsController.switchProvider,
+    ).not.toHaveBeenCalled();
   });
 });

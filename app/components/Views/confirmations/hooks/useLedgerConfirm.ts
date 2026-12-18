@@ -4,6 +4,7 @@ import {
   useHardwareWallet,
   isUserCancellation,
 } from '../../../../core/HardwareWallet';
+import type { EnsureDeviceReadyOptions } from '../../../../core/HardwareWallet/types';
 import Engine from '../../../../core/Engine';
 import { getDeviceIdForAddress } from '../../../../core/HardwareWallet/helpers';
 import { type TransactionMeta } from '@metamask/transaction-controller';
@@ -29,6 +30,16 @@ function getExpectedQuoteCount(transactionId: string): number {
   );
 }
 
+/**
+ * On Android, closing a screen before its last update is drawn can crash the
+ * app, so wait two frames for pending updates to mount.
+ */
+function waitForPendingUpdates(): Promise<void> {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  });
+}
+
 interface UseLedgerConfirmOptions {
   fromAddress: string;
   onReject: () => void;
@@ -39,6 +50,7 @@ interface UseLedgerConfirmOptions {
   onSigningComplete?: () => void;
   executeApproval: () => Promise<void>;
   isTransactionReq: boolean;
+  ensureDeviceReadyOptions?: EnsureDeviceReadyOptions;
   /** Parent transaction whose `requiredTransactionIds` are batch funding legs. */
   transactionId?: string;
 }
@@ -55,6 +67,7 @@ export function useLedgerConfirm({
   onSigningComplete,
   executeApproval,
   isTransactionReq,
+  ensureDeviceReadyOptions,
   transactionId,
 }: UseLedgerConfirmOptions) {
   const {
@@ -108,7 +121,10 @@ export function useLedgerConfirm({
 
     try {
       const deviceId = await getDeviceIdForAddress(fromAddress);
-      const isReady = await ensureDeviceReady(deviceId);
+      const isReady = await ensureDeviceReady(
+        deviceId,
+        ensureDeviceReadyOptions,
+      );
 
       if (!isReady) {
         rejectOnce();
@@ -182,6 +198,7 @@ export function useLedgerConfirm({
         showHardwareWalletError(err);
       }
 
+      await waitForPendingUpdates();
       rejectOnce();
     } finally {
       stopWatchingSignedTransactions();
@@ -193,6 +210,7 @@ export function useLedgerConfirm({
     onTransactionConfirm,
     onSigningComplete,
     executeApproval,
+    ensureDeviceReadyOptions,
     ensureDeviceReady,
     showAwaitingConfirmation,
     hideAwaitingConfirmation,

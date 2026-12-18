@@ -15,12 +15,14 @@ import { METAMASK_SUPPORT_URL } from '../../../constants/urls';
 import {
   confirmSupportConsent,
   navigateToSupportConsent,
+  openSupportWithSavedPreference,
   rejectSupportConsent,
 } from '../../../util/support';
 
 jest.mock('../../../util/support', () => ({
   navigateToSupportConsent: jest.fn(),
   confirmSupportConsent: jest.fn(),
+  openSupportWithSavedPreference: jest.fn().mockReturnValue(false),
   rejectSupportConsent: jest.fn(),
 }));
 
@@ -290,6 +292,24 @@ describe('ErrorBoundary', () => {
     ).toBeOnTheScreen();
   });
 
+  it('opens support directly when a saved preference is available', async () => {
+    jest.mocked(openSupportWithSavedPreference).mockReturnValueOnce(true);
+    const { getByText, queryByTestId } = renderWithProvider(
+      <Fallback {...mockProps} />,
+      { state: initialState },
+    );
+
+    await act(async () => {
+      fireEvent.press(getByText(strings('error_screen.contact_support')));
+    });
+
+    expect(openSupportWithSavedPreference).toHaveBeenCalledWith(
+      expect.any(Function),
+      METAMASK_SUPPORT_URL,
+    );
+    expect(queryByTestId('standalone-support-consent-modal')).toBeNull();
+  });
+
   it('confirms via the standalone consent modal, opening the enriched URL', async () => {
     const { getByText, getByTestId } = renderWithProvider(
       <Fallback {...mockProps} />,
@@ -347,9 +367,9 @@ describe('ErrorBoundary', () => {
 
       const [, open] = jest.mocked(navigateToSupportConsent).mock.calls[0];
       const spyOpenURL = jest.spyOn(Linking, 'openURL');
-      open('https://support.metamask.io/?customer_service_token=jwt-token');
+      open('https://support.metamask.com/?customer_service_token=jwt-token');
       expect(spyOpenURL).toHaveBeenCalledWith(
-        'https://support.metamask.io/?customer_service_token=jwt-token',
+        'https://support.metamask.com/?customer_service_token=jwt-token',
       );
     });
 

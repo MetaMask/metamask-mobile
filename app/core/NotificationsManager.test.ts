@@ -14,6 +14,7 @@ import {
   TransactionController,
   TransactionControllerState,
   TransactionMeta,
+  TransactionStatus,
   TransactionType,
 } from '@metamask/transaction-controller';
 import { Hex } from '@metamask/utils';
@@ -227,23 +228,13 @@ describe('NotificationManager', () => {
       findNetworkClientIdByChainId: jest.fn(),
     };
 
-    const mockAccountTrackerController = {
-      refresh: jest.fn(),
-    };
-
-    const mockTokenBalancesController = {
-      updateBalances: jest.fn(),
-    };
-
     let showNotificationSpy: jest.SpyInstance;
 
     beforeAll(() => {
       // Set up spies and mocks once before all tests
       Object.defineProperty(Engine, 'context', {
         value: {
-          AccountTrackerController: mockAccountTrackerController,
           NetworkController: mockNetworkController,
-          TokenBalancesController: mockTokenBalancesController,
           TransactionController: mockTransactionController,
         },
         writable: true,
@@ -432,7 +423,7 @@ describe('NotificationManager', () => {
     it('shows a confirm notification for a transaction with nonce', async () => {
       const transactionMeta = {
         id: '0x123',
-        txParams: { nonce: '0x1' },
+        txParams: { nonce: '0x1', from: '0xSender' },
         chainId: '0x1',
         time: 123,
         status: 'confirmed' as TransactionMeta['status'],
@@ -590,6 +581,34 @@ describe('NotificationManager', () => {
       );
     });
 
+    it.each([undefined, TransactionStatus.confirmed, TransactionStatus.failed])(
+      'shows a regular send notification with Kalshi deposit status %s',
+      (status) => {
+        const [send] = mockTransactionController.state.transactions;
+        send.type = TransactionType.simpleSend;
+        if (status) {
+          mockTransactionController.state.transactions.push({
+            ...send,
+            id: 'kalshi-deposit',
+            type: TransactionType.predictKalshiDeposit,
+            status,
+          });
+        }
+
+        notificationManager.watchSubmittedTransaction({
+          ...send,
+          silent: false,
+        });
+
+        expect(showNotificationSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            type: 'pending',
+            transaction: expect.objectContaining({ id: send.id }),
+          }),
+        );
+      },
+    );
+
     describe.each(SKIP_NOTIFICATION_TRANSACTION_TYPES)(
       'if transaction type is %s',
       (transactionType) => {
@@ -646,7 +665,7 @@ describe('NotificationManager', () => {
           });
 
           const subscribeCallback =
-            mockControllerMessenger.subscribeOnceIf.mock.calls[0][1];
+            mockControllerMessenger.subscribeOnceIf.mock.calls[1][1];
 
           subscribeCallback({
             id: '0x123',
@@ -664,6 +683,36 @@ describe('NotificationManager', () => {
         });
       },
     );
+
+    it('does not show submit or confirm notifications for batch-wrapped perpsLighterWithdraw', () => {
+      const batchTx = {
+        id: '0x123',
+        txParams: {
+          nonce: '0x1',
+        },
+        silent: false,
+        type: TransactionType.batch,
+        nestedTransactions: [{ type: TransactionType.perpsLighterWithdraw }],
+      } as unknown as TransactionMeta;
+
+      mockTransactionController.state.transactions[0] = batchTx;
+
+      notificationManager.watchSubmittedTransaction(batchTx);
+
+      expect(showNotificationSpy).not.toHaveBeenCalled();
+
+      const subscribeCallback =
+        mockControllerMessenger.subscribeOnceIf.mock.calls[0][1];
+
+      subscribeCallback(batchTx);
+      jest.advanceTimersByTime(2000);
+
+      expect(showNotificationSpy).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'success',
+        }),
+      );
+    });
 
     describe.each(IN_PROGRESS_SKIP_STATUS)(
       'if perps deposit transaction exists with status of %s',

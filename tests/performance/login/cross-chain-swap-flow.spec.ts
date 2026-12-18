@@ -6,6 +6,7 @@ import { AppiumAssertions } from '../../framework';
 import WalletView from '../../page-objects/wallet/WalletView.js';
 import QuoteView from '../../page-objects/swaps/QuoteView.js';
 import { checkSwapActivity } from '../../helpers/swap/swap-unified-ui';
+import { enableHermesAppProfiling } from '../helpers/appProfiling';
 
 /* Scenario 7: Cross-chain swap flow - ETH to SOL - 50+ accounts, SRP 1 + SRP 2 + SRP 3 */
 test.describe(`${Performance} ${PerformanceSwaps}`, () => {
@@ -19,9 +20,10 @@ test.describe(`${Performance} ${PerformanceSwaps}`, () => {
       );
 
       await loginToAppPlaywright();
+      await enableHermesAppProfiling();
 
       const timer1 = new TimerHelper(
-        'Time since the user clicks on the "Swap" button until the swap page is loaded',
+        'Swap tap → Swap screen',
         { ios: 1100, android: 2200 },
         currentDeviceDetails.platform,
       );
@@ -35,17 +37,28 @@ test.describe(`${Performance} ${PerformanceSwaps}`, () => {
       });
 
       await QuoteView.selectNetworkAndTokenTo('BNB', 'USDC');
+
+      // Window-only: attributes the quote request, which fires while typing,
+      // before the thresholded timer below starts.
+      const quoteRequestWindow = new TimerHelper(
+        'Type amount → Quote shown',
+        undefined,
+        currentDeviceDetails.platform,
+        { networkOnly: true },
+      );
+      quoteRequestWindow.start();
       await QuoteView.enterSourceTokenAmount('0.1');
 
       const timer2 = new TimerHelper(
-        'Time since the user enters the amount until the quote is displayed',
+        'Amount entered → Quote shown',
         { ios: 9000, android: 7000 },
         currentDeviceDetails.platform,
       );
 
       await timer2.measure(() => QuoteView.isQuoteDisplayed());
+      quoteRequestWindow.stop();
 
-      performanceTracker.addTimers(timer1, timer2);
+      performanceTracker.addTimers(timer1, timer2, quoteRequestWindow);
 
       if (process.env.SUBMIT_SWAP === 'true') {
         await QuoteView.dismissKeypad();

@@ -8,7 +8,6 @@ import { strings } from '../../../../../../locales/i18n';
 import { BridgeViewSelectorsIDs } from '../../Views/BridgeView/BridgeView.testIds';
 import { useSelector, useStore } from 'react-redux';
 import {
-  selectBridgeFeatureFlags,
   selectIsSolanaSourced,
   selectIsSubmittingTx,
   selectIsSlippageUserOverride,
@@ -23,11 +22,9 @@ import { isNegativeSecurityType } from '../../utils/tokenSecurityUtils';
 import useIsInsufficientBalance from '../../hooks/useInsufficientBalance';
 import { useHasSufficientGas } from '../../hooks/useHasSufficientGas';
 import { useBridgeQuoteDataContext } from '../../hooks/useBridgeQuoteData/BridgeQuoteDataContext';
-import { useBridgeQuoteRequest } from '../../hooks/useBridgeQuoteRequest';
 import { selectSourceWalletAddress } from '../../../../../selectors/bridge';
 import { selectSelectedInternalAccountFormattedAddress } from '../../../../../selectors/accountsController';
 import { isHardwareAccount } from '../../../../../util/address';
-import Engine from '../../../../../core/Engine';
 import { calcTokenValue } from '../../../../../util/transactions';
 import { useBridgeConfirm } from '../../hooks/useBridgeConfirm';
 import { MetaMetricsSwapsEventSource } from '@metamask/bridge-controller';
@@ -35,10 +32,6 @@ import Routes from '../../../../../constants/navigation/Routes';
 import { PriceImpactModalType } from '../PriceImpactModal/constants';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
-import {
-  exceedsPriceImpactErrorThreshold,
-  parsePriceImpact,
-} from '../../utils/getPriceImpactViewData';
 import { hasMissingPriceData } from '../../utils/hasMissingPriceData';
 import type { TokenWarningModalParams } from '../TokenWarningModal';
 import { TokenWarningModalMode } from '../TokenWarningModal/constants';
@@ -53,17 +46,23 @@ interface Props {
   testID?: string;
   location: MetaMetricsSwapsEventSource;
   transactionActiveAbTests?: TransactionActiveAbTestEntry[];
+  /**
+   * Requests a fresh quote once the current one has expired. Must be owned by a
+   * component that outlives this button: resetting the quotes can unmount it
+   * before the new request is sent.
+   */
+  onGetNewQuote: () => void;
 }
 
 export const SwapsMarketOrderConfirmButton = ({
   testID,
   location,
   transactionActiveAbTests,
+  onGetNewQuote,
 }: Props) => {
   const navigation = useNavigation<AppNavigationProp>();
   const store = useStore<RootState>();
 
-  const bridgeFeatureFlags = useSelector(selectBridgeFeatureFlags);
   const destToken = useSelector(selectDestToken);
   const sourceAmount = useSelector(selectSourceAmount);
   const sourceToken = useSelector(selectSourceToken);
@@ -84,9 +83,6 @@ export const SwapsMarketOrderConfirmButton = ({
   const { isStockMarketClosed } = useStockMarketHours();
 
   const { latestSourceBalance } = useBridgeSession();
-  const updateQuoteParams = useBridgeQuoteRequest({
-    latestSourceAtomicBalance: latestSourceBalance?.atomicBalance,
-  });
 
   const hasInsufficientBalance = useIsInsufficientBalance({
     amount: sourceAmount,
@@ -102,6 +98,7 @@ export const SwapsMarketOrderConfirmButton = ({
     quoteFetchError,
     isNoQuotesAvailable,
     isActiveQuoteForCurrentTokenPair,
+    shouldShowPriceImpactError,
   } = useBridgeQuoteDataContext();
 
   const insufficientNativeReserveError = useInsufficientNativeReserveError({
@@ -200,6 +197,8 @@ export const SwapsMarketOrderConfirmButton = ({
     hasInsufficientNativeReserveError ||
     isNetworkFeeUnavailable ||
     isSubmittingTx ||
+    // withdraw tx requires delegation, which is not supported for HW accounts
+    (isHardwareAddress && sourceToken?.isMoneyToken) ||
     (isHardwareAddress && isSolanaSourced) ||
     hasError ||
     hasInsufficientGas ||
@@ -223,6 +222,7 @@ export const SwapsMarketOrderConfirmButton = ({
         features: securityData.metadata?.features ?? [],
         mode: TokenWarningModalMode.Execution,
         location,
+        transactionActiveAbTests,
       };
       navigation.navigate(Routes.BRIDGE.MODALS.ROOT, {
         screen: Routes.BRIDGE.MODALS.TOKEN_WARNING_MODAL,
@@ -236,43 +236,25 @@ export const SwapsMarketOrderConfirmButton = ({
         screen: Routes.BRIDGE.MODALS.MISSING_PRICE_MODAL,
         params: {
           location,
+          transactionActiveAbTests,
         },
       });
       return;
     }
 
-    // Default to zero to bypass swap friction.
-    // This callback is always called when active quote exists,
-    // thus this check is not expected to be used, but we introduce
-    // it regardless as a defensive mechanism.
-    const priceImpact = parsePriceImpact(
-      activeQuote?.quote.priceData?.priceImpact?.amount,
-    );
-
-    if (
-      exceedsPriceImpactErrorThreshold(
-        priceImpact,
-        bridgeFeatureFlags?.priceImpactThreshold?.error,
-      )
-    ) {
+    if (shouldShowPriceImpactError) {
       navigation.navigate(Routes.BRIDGE.MODALS.ROOT, {
         screen: Routes.BRIDGE.MODALS.PRICE_IMPACT_MODAL,
         params: {
           type: PriceImpactModalType.Execution,
           location,
+          transactionActiveAbTests,
         },
       });
       return;
     }
 
     await handleConfirm();
-  };
-
-  const handleGetNewQuote = () => {
-    if (Engine.context.BridgeController?.resetState) {
-      Engine.context.BridgeController.resetState();
-    }
-    updateQuoteParams({ isRefresh: true });
   };
 
   const buttonIsInLoadingState =
@@ -327,7 +309,7 @@ export const SwapsMarketOrderConfirmButton = ({
       variant={ButtonVariant.Primary}
       size={ButtonBaseSize.Lg}
       isLoading={buttonIsInLoadingState}
-      onPress={needsNewQuote ? handleGetNewQuote : handleContinue}
+      onPress={needsNewQuote ? onGetNewQuote : handleContinue}
       isFullWidth
       testID={testID ?? BridgeViewSelectorsIDs.CONFIRM_BUTTON}
       isDisabled={

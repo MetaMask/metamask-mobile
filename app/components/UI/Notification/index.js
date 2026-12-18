@@ -11,7 +11,6 @@ import SimpleNotification from './SimpleNotification';
 import { currentNotificationSelector } from '../../../reducers/notification';
 
 import usePrevious from '../../hooks/usePrevious';
-import { withTiming, Easing, runOnJS } from 'react-native-reanimated';
 
 const { TRANSACTION, SIMPLE } = NotificationTypes;
 
@@ -37,14 +36,6 @@ function Notification({
     dismissCompleteRef.current = false;
   }, [currentNotification?.id]);
 
-  const animatedTimingStart = useCallback((animatedRef, toValue, callback) => {
-    animatedRef.value = withTiming(
-      toValue,
-      { duration: 500, easing: Easing.linear },
-      () => callback && runOnJS(callback)(),
-    );
-  }, []);
-
   useEffect(
     () => () => {
       hideCurrentNotification();
@@ -69,10 +60,12 @@ function Notification({
     }
 
     const dismissDuration = currentNotification.autodismiss || 5000;
-    // BaseNotification normally dequeues via onDismissComplete after its exit
-    // animation. Keep this fallback so the Redux queue still advances if that
-    // callback never fires (for example, interrupted animations or unmount edge
-    // cases). The extra second gives the animation time to finish first.
+    // The notification toast normally dequeues via onDismissComplete once it
+    // has been dismissed. Keep this fallback so the Redux queue still advances
+    // if that callback never fires (for example, a toast replaced by another
+    // feature's toast or an unmount edge case). It also bounds how long a
+    // pending toast, which has no timeout of its own, can stay on screen. The
+    // extra second gives the exit animation time to finish first.
     const timeoutId = setTimeout(() => {
       handleDismissComplete();
     }, dismissDuration + 1000);
@@ -90,8 +83,6 @@ function Notification({
       <TransactionNotification
         onClose={hideCurrentNotification}
         onDismissComplete={handleDismissComplete}
-        dismissDuration={currentNotification.autodismiss}
-        animatedTimingStart={animatedTimingStart}
         currentNotification={currentNotification}
       />
     );
@@ -99,8 +90,6 @@ function Notification({
     return (
       <SimpleNotification
         onDismissComplete={handleDismissComplete}
-        dismissDuration={currentNotification.autodismiss}
-        hideCurrentNotification={hideCurrentNotification}
         currentNotification={currentNotification}
       />
     );

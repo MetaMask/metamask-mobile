@@ -45,7 +45,20 @@ const selectPredictClaimablePositionsByAddress = createSelector(
     selectPredictClaimablePositions,
     (_state: RootState, address: string) => address,
   ],
-  (claimablePositions, address) => claimablePositions[address] || [],
+  (claimablePositions, address) => {
+    // Controller keys by signer address; confirmation reads by
+    // `txParams.from`, which TransactionController lowercases. The controller
+    // collapses casings on write, but if two ever coexist, prefer the one
+    // that has positions over an exact-case empty leftover.
+    const normalizedAddress = address.toLowerCase();
+    const matches = Object.keys(claimablePositions).filter(
+      (addressKey) => addressKey.toLowerCase() === normalizedAddress,
+    );
+    const matchedAddress =
+      matches.find((addressKey) => claimablePositions[addressKey]?.length) ??
+      matches[0];
+    return matchedAddress ? claimablePositions[matchedAddress] : [];
+  },
   weakMapMemoizeOptions,
 );
 
@@ -77,7 +90,12 @@ const selectPredictBalances = createSelector(
 
 const selectPredictBalanceByAddress = createSelector(
   [selectPredictBalances, (_state: RootState, address: string) => address],
-  (balances, address) => balances[address]?.balance || 0,
+  (balances, address) => {
+    const balance = balances[address]?.balance;
+    return typeof balance === 'number' && Number.isFinite(balance)
+      ? balance
+      : 0;
+  },
   weakMapMemoizeOptions,
 );
 

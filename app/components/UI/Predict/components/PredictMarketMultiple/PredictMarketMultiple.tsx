@@ -3,6 +3,7 @@ import {
   BoxAlignItems,
   BoxFlexDirection,
   BoxJustifyContent,
+  FontWeight,
   Text,
   TextColor,
   TextVariant,
@@ -186,17 +187,17 @@ const PredictMarketMultiple: React.FC<PredictMarketMultipleProps> = ({
       }}
     >
       <View style={styles.marketContainer}>
-        <Box twClassName={isCarousel ? 'flex-1' : ''}>
+        <Box className={isCarousel ? 'flex-1' : ''}>
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName={isCarousel ? 'mb-2 gap-2' : 'mb-3 gap-4'}
+            className={isCarousel ? 'mb-2 gap-2' : 'mb-3 gap-4'}
           >
             <Box
-              twClassName={`${isCarousel ? 'w-8 h-8' : 'w-10 h-10'} rounded-lg bg-muted overflow-hidden`}
+              className={`${isCarousel ? 'size-8' : 'size-10'} overflow-hidden rounded-lg bg-muted`}
             >
-              {market.image && (
-                <Box twClassName="w-full h-full">
+              {market.image ? (
+                <Box className="size-full">
                   <Image
                     source={{ uri: market.image }}
                     style={tw.style('w-full h-full')}
@@ -204,18 +205,17 @@ const PredictMarketMultiple: React.FC<PredictMarketMultipleProps> = ({
                     recyclingKey={market.image}
                   />
                 </Box>
-              )}
+              ) : null}
             </Box>
-            <Box twClassName="flex-1">
+            <Box className="flex-1">
               <Text
                 variant={
                   isCarousel ? TextVariant.BodyMd : TextVariant.HeadingSm
                 }
                 color={TextColor.TextDefault}
+                fontWeight={FontWeight.Medium}
                 style={tw.style(
-                  isCarousel
-                    ? 'font-medium leading-[20px]'
-                    : 'font-medium leading-[24px]',
+                  isCarousel ? 'leading-[20px]' : 'leading-[24px]',
                 )}
                 numberOfLines={isCarousel ? 2 : undefined}
               >
@@ -230,15 +230,15 @@ const PredictMarketMultiple: React.FC<PredictMarketMultipleProps> = ({
                 key={`${outcome.id}`}
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
-                twClassName={isCarousel ? 'py-0.5 gap-2' : 'py-1 gap-4'}
+                className={isCarousel ? 'gap-2 py-0.5' : 'gap-4 py-1'}
               >
-                <Box twClassName="flex-1">
+                <Box className="flex-1">
                   <Text
                     variant={TextVariant.BodySm}
                     color={TextColor.TextDefault}
+                    fontWeight={FontWeight.Medium}
                     numberOfLines={1}
                     style={tw.style(
-                      'font-medium',
                       isCarousel ? 'leading-[16px]' : 'leading-[18px]',
                     )}
                   >
@@ -250,7 +250,7 @@ const PredictMarketMultiple: React.FC<PredictMarketMultipleProps> = ({
                   <Text
                     variant={TextVariant.BodySm}
                     color={TextColor.TextAlternative}
-                    twClassName="font-medium"
+                    fontWeight={FontWeight.Medium}
                   >
                     {getOutcomePercentage(
                       outcome.tokens.map((token) => token.price),
@@ -260,7 +260,7 @@ const PredictMarketMultiple: React.FC<PredictMarketMultipleProps> = ({
 
                 <Box
                   flexDirection={BoxFlexDirection.Row}
-                  twClassName={isCarousel ? 'gap-1' : 'gap-2'}
+                  className={isCarousel ? 'gap-1' : 'gap-2'}
                 >
                   <Button
                     variant={ButtonVariants.Secondary}
@@ -270,7 +270,7 @@ const PredictMarketMultiple: React.FC<PredictMarketMultipleProps> = ({
                         variant={
                           isCarousel ? TextVariant.BodyXs : TextVariant.BodyMd
                         }
-                        style={tw.style('font-medium')}
+                        fontWeight={FontWeight.Medium}
                         color={TextColor.SuccessDefault}
                         numberOfLines={1}
                         ellipsizeMode="clip"
@@ -290,7 +290,7 @@ const PredictMarketMultiple: React.FC<PredictMarketMultipleProps> = ({
                         variant={
                           isCarousel ? TextVariant.BodyXs : TextVariant.BodyMd
                         }
-                        style={tw.style('font-medium')}
+                        fontWeight={FontWeight.Medium}
                         color={TextColor.ErrorDefault}
                         numberOfLines={1}
                         ellipsizeMode="clip"
@@ -311,11 +311,12 @@ const PredictMarketMultiple: React.FC<PredictMarketMultipleProps> = ({
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Between}
-          twClassName={isCarousel ? '' : 'mt-3'}
+          className={isCarousel ? '' : 'mt-3'}
         >
           <Text
             variant={TextVariant.BodySm}
             color={TextColor.TextAlternative}
+            fontWeight={FontWeight.Medium}
             numberOfLines={1}
             style={tw.style('flex-shrink min-w-0')}
           >
@@ -330,11 +331,12 @@ const PredictMarketMultiple: React.FC<PredictMarketMultipleProps> = ({
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="gap-4 flex-shrink min-w-0 ml-2"
+            className="ml-2 min-w-0 flex-shrink gap-4"
           >
             <Text
               variant={TextVariant.BodySm}
               color={TextColor.TextAlternative}
+              fontWeight={FontWeight.Medium}
               numberOfLines={1}
               style={tw.style('flex-shrink min-w-0')}
             >
@@ -344,7 +346,7 @@ const PredictMarketMultiple: React.FC<PredictMarketMultipleProps> = ({
               <Box
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
-                twClassName="flex-shrink min-w-0"
+                className="min-w-0 flex-shrink"
               >
                 <Icon
                   name={IconName.Refresh}
@@ -355,6 +357,7 @@ const PredictMarketMultiple: React.FC<PredictMarketMultipleProps> = ({
                 <Text
                   variant={TextVariant.BodySm}
                   color={TextColor.TextAlternative}
+                  fontWeight={FontWeight.Medium}
                   numberOfLines={1}
                   style={tw.style('flex-shrink min-w-0')}
                 >

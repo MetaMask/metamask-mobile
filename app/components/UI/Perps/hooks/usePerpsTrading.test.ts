@@ -1,9 +1,9 @@
 import { CaipAssetId } from '@metamask/utils';
 import { renderHook } from '@testing-library/react-native';
 import type { Hex } from 'viem';
-import { useSelector } from 'react-redux';
 import Engine from '../../../../core/Engine';
 import {
+  PERPS_ERROR_CODES,
   type AccountState,
   type CancelOrderParams,
   type CancelOrderResult,
@@ -21,7 +21,6 @@ import {
   type WithdrawResult,
 } from '@metamask/perps-controller';
 import { usePerpsTrading } from './usePerpsTrading';
-import { selectPerpsTerminalBackendEnabledFlag } from '../selectors/featureFlags';
 import { PERPS_CUF_TAG } from '../constants/perpsCufTags';
 import {
   acceptPerpsCufRequest,
@@ -50,17 +49,17 @@ const mockAcceptPerpsCufRequest = acceptPerpsCufRequest as jest.Mock;
 
 const mockEnsureArbitrumNetworkExists = jest.fn().mockResolvedValue(undefined);
 jest.mock('./usePerpsNetworkManagement', () => ({
-  usePerpsNetworkManagement: () => ({
+  usePerpsNetworkManagement: (): {
+    ensureArbitrumNetworkExists: typeof mockEnsureArbitrumNetworkExists;
+    enableArbitrumNetwork: jest.Mock;
+    getArbitrumChainId: jest.Mock;
+    currentNetwork: string;
+  } => ({
     ensureArbitrumNetworkExists: mockEnsureArbitrumNetworkExists,
     enableArbitrumNetwork: jest.fn(),
     getArbitrumChainId: jest.fn(),
     currentNetwork: 'mainnet',
   }),
-}));
-
-jest.mock('react-redux', () => ({
-  ...jest.requireActual('react-redux'),
-  useSelector: jest.fn(),
 }));
 
 // Mock Engine
@@ -78,6 +77,7 @@ jest.mock('../../../../core/Engine', () => ({
       subscribeToPositions: jest.fn(),
       subscribeToOrderFills: jest.fn(),
       depositWithConfirmation: jest.fn(),
+      depositWithOrder: jest.fn(),
       clearDepositResult: jest.fn(),
       withdraw: jest.fn(),
       calculateLiquidationPrice: jest.fn(),
@@ -103,10 +103,6 @@ jest.mock('../../../../../locales/i18n', () => ({
 describe('usePerpsTrading', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (useSelector as jest.Mock).mockImplementation((selector) => {
-      if (selector === selectPerpsTerminalBackendEnabledFlag) return true;
-      return undefined;
-    });
   });
 
   describe('placeOrder', () => {
@@ -283,6 +279,92 @@ describe('usePerpsTrading', () => {
         editParams,
       );
       expect(response).toEqual(mockEditResult);
+    });
+
+    it.each([
+      [
+        'a cancelled original for a post-only would-cross modify',
+        PERPS_ERROR_CODES.ORDER_POST_ONLY_WOULD_CROSS,
+        { reason: 'post_only_would_cross', originalOrder: 'cancelled' },
+      ],
+      [
+        'a retained original for any other refusal',
+        'Insufficient margin',
+        { reason: 'other', originalOrder: 'retained' },
+      ],
+    ])('reports %s', async (_label, error, expected) => {
+      // Arrange
+      (Engine.context.PerpsController.editOrder as jest.Mock).mockResolvedValue(
+        { success: false, error },
+      );
+      const { result } = renderHook(() => usePerpsTrading());
+
+      // Act
+      const response = await result.current.editOrder({
+        orderId: 'order123',
+        newOrder: {
+          symbol: 'BTC',
+          isBuy: true,
+          size: '1',
+          orderType: 'limit',
+          price: '51000',
+        },
+      });
+
+      // Assert
+      expect(response).toEqual({
+        success: false,
+        error,
+        rejection: { ...expected, error },
+      });
+    });
+
+    it.each([
+      [
+        'a cancelled original for a normalized post-only would-cross result',
+        'ORDER_POST_ONLY_WOULD_CROSS',
+        { reason: 'post_only_would_cross', originalOrder: 'cancelled' },
+      ],
+      [
+        'a retained original for a normalized post-only window result',
+        'ORDER_POST_ONLY_WINDOW',
+        { reason: 'other', originalOrder: 'retained' },
+      ],
+      [
+        'a retained original for a normalized unknown result',
+        'UNKNOWN_ERROR',
+        { reason: 'other', originalOrder: 'retained' },
+      ],
+    ])('reports %s', async (_label, code, expected) => {
+      // Arrange: the exact shape Core's createErrorResult returns
+      const providerResult = {
+        success: false,
+        error: code,
+        errorCode: code,
+        errorDetails: { code, provider: 'hyperliquid' },
+      };
+      (Engine.context.PerpsController.editOrder as jest.Mock).mockResolvedValue(
+        providerResult,
+      );
+      const { result } = renderHook(() => usePerpsTrading());
+
+      // Act
+      const response = await result.current.editOrder({
+        orderId: 'order123',
+        newOrder: {
+          symbol: 'BTC',
+          isBuy: true,
+          size: '1',
+          orderType: 'limit',
+          price: '51000',
+        },
+      });
+
+      // Assert
+      expect(response).toEqual({
+        ...providerResult,
+        rejection: { ...expected, error: code },
+      });
     });
 
     it('strips watchPriceUpdate before calling the controller', async () => {
@@ -579,8 +661,18 @@ describe('usePerpsTrading', () => {
 
       expect(
         Engine.context.PerpsController.subscribeToPrices,
-      ).toHaveBeenCalledWith(subscription);
+      ).toHaveBeenCalledWith({
+        ...subscription,
+        callback: expect.any(Function),
+      });
       expect(typeof unsubscribe).toBe('function');
+
+      // Rows still reach the caller's callback unchanged.
+      const rows = [{ symbol: 'BTC', price: '50000' }];
+      (
+        Engine.context.PerpsController.subscribeToPrices as jest.Mock
+      ).mock.calls[0][0].callback(rows);
+      expect(subscription.callback).toHaveBeenCalledWith(rows);
 
       // Test unsubscribe
       unsubscribe();
@@ -653,6 +745,70 @@ describe('usePerpsTrading', () => {
       expect(
         Engine.context.PerpsController.depositWithConfirmation,
       ).toHaveBeenCalled();
+      expect(response).toEqual(mockResult);
+    });
+
+    it('passes the chosen venue to depositWithConfirmation', async () => {
+      const { result } = renderHook(() => usePerpsTrading());
+
+      await result.current.depositWithConfirmation('100', {
+        providerId: 'lighter',
+      });
+
+      expect(
+        Engine.context.PerpsController.depositWithConfirmation,
+      ).toHaveBeenCalledWith({
+        amount: '100',
+        placeOrder: false,
+        providerId: 'lighter',
+      });
+    });
+
+    it('omits providerId from depositWithConfirmation when no venue is chosen', async () => {
+      const { result } = renderHook(() => usePerpsTrading());
+
+      await result.current.depositWithConfirmation('100');
+
+      const [args] = (
+        Engine.context.PerpsController.depositWithConfirmation as jest.Mock
+      ).mock.calls[0];
+      expect(args).not.toHaveProperty('providerId');
+    });
+
+    it('calls depositWithOrder when no provider is given', async () => {
+      const mockResult = { result: Promise.resolve('0xdef456') };
+      (
+        Engine.context.PerpsController.depositWithOrder as jest.Mock
+      ).mockResolvedValue(mockResult);
+
+      const { result } = renderHook(() => usePerpsTrading());
+
+      const response = await result.current.depositWithOrder();
+
+      expect(
+        Engine.context.PerpsController.depositWithOrder,
+      ).toHaveBeenCalled();
+      expect(
+        Engine.context.PerpsController.depositWithConfirmation,
+      ).not.toHaveBeenCalled();
+      expect(response).toEqual(mockResult);
+    });
+
+    it('routes the deposit and order to an explicit provider', async () => {
+      const mockResult = { result: Promise.resolve('0x789abc') };
+      (
+        Engine.context.PerpsController.depositWithConfirmation as jest.Mock
+      ).mockResolvedValue(mockResult);
+
+      const { result } = renderHook(() => usePerpsTrading());
+
+      const response = await result.current.depositWithOrder({
+        providerId: 'lighter',
+      });
+
+      expect(
+        Engine.context.PerpsController.depositWithConfirmation,
+      ).toHaveBeenCalledWith({ placeOrder: true, providerId: 'lighter' });
       expect(response).toEqual(mockResult);
     });
 

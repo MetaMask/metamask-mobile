@@ -27,6 +27,10 @@ import {
 } from '../../../../../util/trace';
 import { swapQuoteFetchTrace } from '../../utils/swapQuoteFetchTrace';
 import { useSwapsFeatureId } from '../useSwapsFeatureId';
+import { useSwapQuotes } from '../useSwapQuotes';
+import { useUnifiedSwapBridgeContext } from '../useUnifiedSwapBridgeContext';
+import type { TraceContext, TraceRequest } from '@metamask/controller-utils';
+import useMoneyAccountInfo from '../../../Money/hooks/useMoneyAccountInfo';
 
 const spyUpdateBridgeQuoteRequestParams = jest.spyOn(
   Engine.context.BridgeController,
@@ -36,10 +40,16 @@ const spyUpdateBridgeQuoteRequestParams = jest.spyOn(
 const mockUseIsInsufficientBalance = jest.mocked(useIsInsufficientBalance);
 const mockUseLatestBalance = jest.mocked(useLatestBalance);
 const mockUseSwapsFeatureId = jest.mocked(useSwapsFeatureId);
+const mockUseUnifiedSwapBridgeContext = jest.mocked(
+  useUnifiedSwapBridgeContext,
+);
 const mockUseInsufficientNativeReserveError = jest.mocked(
   useInsufficientNativeReserveError,
 );
-const mockTrace = jest.mocked(trace);
+const mockUseMoneyAccountInfo = jest.mocked(useMoneyAccountInfo);
+const mockTrace = trace as jest.MockedFunction<
+  (request: TraceRequest) => TraceContext
+>;
 const mockEndTrace = jest.mocked(endTrace);
 
 const defaultWalletAddress = '0x1234567890123456789012345678901234567890';
@@ -65,13 +75,15 @@ const gasParamsFromBridgeState = (bridge: BridgeState) => {
 };
 
 export const mockContext = {
-  feature_id: 'unified_swap_bridge',
+  feature_id: FeatureId.UNIFIED_SWAP_BRIDGE,
   security_warnings: [],
   stx_enabled: false,
   token_security_type_destination: null,
   token_symbol_destination: 'USDC',
   token_symbol_source: 'ETH',
   usd_amount_source: 0,
+  custom_slippage: false,
+  operation: undefined,
   warnings: [],
 };
 
@@ -165,9 +177,15 @@ export const runQuoteRequestCases = ({
       });
 
       mockUseSwapsFeatureId.mockReturnValue(featureId);
+      mockUseUnifiedSwapBridgeContext.mockReturnValue(mockContext);
 
       mockUseIsInsufficientBalance.mockReturnValue(false);
       mockUseInsufficientNativeReserveError.mockReturnValue(undefined);
+      mockUseMoneyAccountInfo.mockReturnValue({
+        isMoneyAccountFeatureEnabled: false,
+        hasMoneyAccount: false,
+        primaryMoneyAccount: undefined,
+      });
     });
 
     afterEach(() => {
@@ -180,6 +198,39 @@ export const runQuoteRequestCases = ({
 
       expect(typeof result.current).toBe('function');
     });
+
+    it('builds the quote metrics context for the active feature', () => {
+      renderUseBridgeQuoteRequest();
+
+      expect(mockUseUnifiedSwapBridgeContext).toHaveBeenCalledWith(featureId);
+    });
+
+    if (!isCombinedQuoteHook) {
+      it('passes recurring-order context into quote requests', () => {
+        const recurringContext = {
+          ...mockContext,
+          feature_id: FeatureId.RECURRING_ORDER,
+        };
+        mockUseSwapsFeatureId.mockReturnValue(FeatureId.RECURRING_ORDER);
+        mockUseUnifiedSwapBridgeContext.mockReturnValue(recurringContext);
+        const { result } = renderUseBridgeQuoteRequest();
+
+        act(() => {
+          void result.current();
+          jest.advanceTimersByTime(debounceMs);
+        });
+
+        expect(mockUseUnifiedSwapBridgeContext).toHaveBeenCalledWith(
+          FeatureId.RECURRING_ORDER,
+        );
+        expect(spyUpdateBridgeQuoteRequestParams).toHaveBeenCalledWith(
+          expect.any(Object),
+          recurringContext,
+          0,
+          1,
+        );
+      });
+    }
 
     it('updates quote parameters with valid input', async () => {
       const sourceToken = mockBridgeReducerState.sourceToken;
@@ -224,14 +275,20 @@ export const runQuoteRequestCases = ({
       }
     });
 
-    it('starts the quote trace before the debounce delay', async () => {
+    it('starts the quote trace after the debounce delay', async () => {
       const { result } = renderUseBridgeQuoteRequest();
 
       act(() => {
         result.current();
       });
 
-      const started = mockTrace.mock.calls[0][0];
+      expect(mockTrace).not.toHaveBeenCalled();
+
+      await act(async () => {
+        jest.advanceTimersByTime(debounceMs);
+      });
+
+      const started: TraceRequest = mockTrace.mock.calls[0][0];
 
       expect(started).toEqual({
         name: TraceName.SwapQuoteFetch,
@@ -245,34 +302,28 @@ export const runQuoteRequestCases = ({
         },
         id: started.id,
         startTime: Date.now(),
-      });
-
-      await act(async () => {
-        jest.advanceTimersByTime(debounceMs);
+        tags: {
+          feature: 'swap',
+        },
       });
 
       expect(spyUpdateBridgeQuoteRequestParams).toHaveBeenCalled();
     });
 
-    it('cancels the quote fetch trace when cancel is called', () => {
+    it('does not start the quote trace when canceled before the debounce delay', () => {
       const { result } = renderUseBridgeQuoteRequest();
 
       act(() => {
         result.current();
       });
 
-      const startedTraceId = mockTrace.mock.calls[0][0].id as string;
-
       act(() => {
         result.current.cancel?.();
+        jest.advanceTimersByTime(debounceMs);
       });
 
-      expect(mockEndTrace).toHaveBeenCalledWith({
-        name: TraceName.SwapQuoteFetch,
-        id: startedTraceId,
-        timestamp: Date.now(),
-        data: { result: 'cancelled' },
-      });
+      expect(mockTrace).not.toHaveBeenCalled();
+      expect(mockEndTrace).not.toHaveBeenCalled();
     });
 
     it('preserves a no-quote result when an unused hook instance unmounts', async () => {
@@ -354,6 +405,45 @@ export const runQuoteRequestCases = ({
         }),
       );
     });
+
+    it('does not end a quote trace on unmount when the quote source is inactive', async () => {
+      if (isCombinedQuoteHook) {
+        mockUseSwapsFeatureId
+          .mockReturnValueOnce(FeatureId.UNIFIED_SWAP_BRIDGE)
+          .mockReturnValueOnce(FeatureId.UNIFIED_SWAP_BRIDGE);
+
+        const { result, unmount } = renderUseBridgeQuoteRequest();
+
+        expect(result.current).toBeUndefined();
+        expect(mockTrace).not.toHaveBeenCalled();
+
+        mockEndTrace.mockClear();
+        unmount();
+
+        expect(mockUseSwapsFeatureId).toHaveBeenCalledTimes(2);
+      } else {
+        const mockUseSwapQuotes = jest.mocked(useSwapQuotes);
+        mockUseSwapQuotes.mockReturnValueOnce(
+          {} as NonNullable<ReturnType<typeof useSwapQuotes>>,
+        );
+
+        const { result, unmount } = renderUseBridgeQuoteRequest();
+        await act(async () => {
+          result.current();
+          await result.current.flush?.();
+        });
+
+        expect(mockTrace).toHaveBeenCalled();
+
+        mockEndTrace.mockClear();
+        unmount();
+
+        expect(mockUseSwapQuotes).toHaveBeenCalledTimes(1);
+      }
+
+      expect(mockEndTrace).not.toHaveBeenCalled();
+    });
+
     it('marks manually requested quote refreshes in the quote trace', async () => {
       const { result } = renderUseBridgeQuoteRequest();
 
@@ -371,6 +461,9 @@ export const runQuoteRequestCases = ({
         }),
         id: expect.any(String),
         startTime: expect.any(Number),
+        tags: {
+          feature: 'swap',
+        },
       });
     });
 
@@ -385,6 +478,7 @@ export const runQuoteRequestCases = ({
 
       act(() => {
         refreshQuotes();
+        jest.advanceTimersByTime(debounceMs);
       });
 
       expect(mockTrace).toHaveBeenCalledWith({
@@ -396,6 +490,9 @@ export const runQuoteRequestCases = ({
         }),
         id: expect.any(String),
         startTime: expect.any(Number),
+        tags: {
+          feature: 'swap',
+        },
       });
     });
 
@@ -599,7 +696,18 @@ export const runQuoteRequestCases = ({
         jest.advanceTimersByTime(debounceMs);
       });
 
-      expect(spyUpdateBridgeQuoteRequestParams).not.toHaveBeenCalled();
+      if (isCombinedQuoteHook) {
+        expect(spyUpdateBridgeQuoteRequestParams).toHaveBeenCalledWith(
+          expect.objectContaining({
+            srcTokenAmount: '0',
+          }),
+          mockContext,
+          0,
+          1,
+        );
+      } else {
+        expect(spyUpdateBridgeQuoteRequestParams).not.toHaveBeenCalled();
+      }
       expect(mockTrace).not.toHaveBeenCalled();
     });
 
@@ -729,7 +837,11 @@ export const runQuoteRequestCases = ({
           await result.current.flush?.();
         });
 
-        expect(spyUpdateBridgeQuoteRequestParams).not.toHaveBeenCalled();
+        if (isCombinedQuoteHook && !omitWallet) {
+          expect(spyUpdateBridgeQuoteRequestParams).toHaveBeenCalledTimes(1);
+        } else {
+          expect(spyUpdateBridgeQuoteRequestParams).not.toHaveBeenCalled();
+        }
       },
     );
 
@@ -743,15 +855,64 @@ export const runQuoteRequestCases = ({
         jest.advanceTimersByTime(debounceMs);
       });
 
-      expect(mockTrace).toHaveBeenCalled();
       expect(spyUpdateBridgeQuoteRequestParams).toHaveBeenCalled();
-      expect(mockEndTrace).toHaveBeenCalledWith({
-        name: TraceName.SwapQuoteFetch,
-        id: expect.any(String),
-        timestamp: expect.any(Number),
-        data: { result: 'cancelled' },
-      });
+      if (isCombinedQuoteHook) {
+        expect(mockTrace).not.toHaveBeenCalled();
+        expect(mockEndTrace).not.toHaveBeenCalled();
+      } else {
+        expect(mockTrace).toHaveBeenCalled();
+        expect(mockEndTrace).toHaveBeenCalledWith({
+          name: TraceName.SwapQuoteFetch,
+          id: expect.any(String),
+          timestamp: expect.any(Number),
+          data: { result: 'cancelled' },
+        });
+      }
     });
+
+    it.each(['0', ''])(
+      'cancels an in-flight quote trace when source amount becomes %s',
+      async (clearedSourceAmount) => {
+        const { result, rerender } = renderUseBridgeQuoteRequest({
+          sourceAmount: '1',
+        });
+
+        await act(async () => {
+          result.current();
+          await result.current.flush?.();
+        });
+
+        const startedTraceId = mockTrace.mock.calls[0][0].id as string;
+        mockEndTrace.mockClear();
+        spyUpdateBridgeQuoteRequestParams.mockClear();
+
+        jest
+          .spyOn(bridgeSlice, 'selectSourceAmount')
+          .mockReturnValue(clearedSourceAmount);
+        rerender?.(undefined);
+
+        await act(async () => {
+          result.current();
+          jest.advanceTimersByTime(debounceMs);
+        });
+
+        expect(spyUpdateBridgeQuoteRequestParams).toHaveBeenCalledWith(
+          expect.objectContaining({
+            srcTokenAmount: '0',
+          }),
+          mockContext,
+          0,
+          1,
+        );
+        expect(mockEndTrace).toHaveBeenCalledWith(
+          expect.objectContaining({
+            name: TraceName.SwapQuoteFetch,
+            id: startedTraceId,
+            data: { result: 'cancelled' },
+          }),
+        );
+      },
+    );
 
     it('converts source amount to wei with 18 decimals', async () => {
       const { result } = renderUseBridgeQuoteRequest({
@@ -885,19 +1046,12 @@ export const runQuoteRequestCases = ({
       const { result } = renderUseBridgeQuoteRequest();
 
       await act(async () => {
-        // Make multiple rapid calls
+        // Make multiple rapid calls before the debounce delay
         result.current();
-        const firstTraceId = mockTrace.mock.calls[0][0].id as string;
         result.current();
         result.current();
 
-        // Advance timer by less than debounce time
-        expect(mockEndTrace).toHaveBeenCalledWith({
-          name: TraceName.SwapQuoteFetch,
-          id: firstTraceId,
-          timestamp: Date.now(),
-          data: { result: 'cancelled' },
-        });
+        expect(mockTrace).not.toHaveBeenCalled();
         jest.advanceTimersByTime(debounceMs - 100);
 
         // Should not have been called yet
@@ -908,6 +1062,7 @@ export const runQuoteRequestCases = ({
 
         // Should have been called exactly once
         expect(spyUpdateBridgeQuoteRequestParams).toHaveBeenCalledTimes(1);
+        expect(mockTrace).toHaveBeenCalledTimes(1);
       });
     });
 
@@ -1174,6 +1329,7 @@ export const runQuoteRequestCases = ({
           decimals: testState.bridge.sourceToken?.decimals,
           chainId: testState.bridge.sourceToken?.chainId,
           balance: testState.bridge.sourceToken?.balance,
+          isMoneyToken: testState.bridge.sourceToken?.isMoneyToken,
         });
       });
 
@@ -1231,6 +1387,7 @@ export const runQuoteRequestCases = ({
           decimals: testState.bridge.sourceToken?.decimals,
           chainId: testState.bridge.sourceToken?.chainId,
           balance: testState.bridge.sourceToken?.balance,
+          isMoneyToken: testState.bridge.sourceToken?.isMoneyToken,
         });
         expect(mockUseIsInsufficientBalance).toHaveBeenCalledWith({
           amount: '5.5',
@@ -1244,6 +1401,178 @@ export const runQuoteRequestCases = ({
           token: testState.bridge.sourceToken,
           latestAtomicBalance: latestBalance,
           ignoreGasFees: true,
+        });
+      });
+    });
+
+    describe('money account quote params', () => {
+      const moneyAccountAddress = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+      const moneyToken = {
+        address: '0xacA92E438df0B2401fF60dA7E4337B687a2435DA',
+        symbol: 'MUSD',
+        decimals: 6,
+        chainId: '0x8f' as const,
+        name: 'MetaMask Money',
+        isMoneyToken: true,
+        balance: '10000000000000000000',
+      };
+
+      beforeEach(() => {
+        mockUseMoneyAccountInfo.mockReturnValue({
+          isMoneyAccountFeatureEnabled: true,
+          hasMoneyAccount: true,
+          primaryMoneyAccount: { address: moneyAccountAddress },
+        } as ReturnType<typeof useMoneyAccountInfo>);
+      });
+
+      it('uses the money account as walletAddress and forces insufficientBal when source is money', async () => {
+        const { result } = renderUseBridgeQuoteRequest({
+          sourceToken: moneyToken,
+          sourceAmount: '4.5',
+        });
+
+        await act(async () => {
+          await result.current();
+          jest.advanceTimersByTime(debounceMs);
+        });
+
+        expect(spyUpdateBridgeQuoteRequestParams).toHaveBeenCalledWith(
+          expect.objectContaining({
+            walletAddress: defaultWalletAddress,
+            destWalletAddress: defaultWalletAddress,
+            insufficientBal: true,
+            isMoneyAccount: true,
+          }),
+          mockContext,
+          0,
+          1,
+        );
+      });
+
+      it('uses the money account as destWalletAddress when dest is money', async () => {
+        const { result } = renderUseBridgeQuoteRequest({
+          destToken: moneyToken,
+          destAddress: '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+          sourceAmount: '1.0',
+        });
+
+        await act(async () => {
+          await result.current();
+          jest.advanceTimersByTime(debounceMs);
+        });
+
+        expect(spyUpdateBridgeQuoteRequestParams).toHaveBeenCalledWith(
+          expect.objectContaining({
+            walletAddress: defaultWalletAddress,
+            destWalletAddress: moneyAccountAddress,
+            isMoneyAccount: true,
+          }),
+          mockContext,
+          0,
+          1,
+        );
+      });
+
+      it('uses destAddress as destWalletAddress when dest is money but the money account has no address', async () => {
+        const destAddress = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+        mockUseMoneyAccountInfo.mockReturnValue({
+          isMoneyAccountFeatureEnabled: true,
+          hasMoneyAccount: false,
+          primaryMoneyAccount: undefined,
+        });
+
+        const { result } = renderUseBridgeQuoteRequest({
+          destToken: moneyToken,
+          destAddress,
+          sourceAmount: '1.0',
+        });
+
+        await act(async () => {
+          await result.current();
+          jest.advanceTimersByTime(debounceMs);
+        });
+
+        expect(spyUpdateBridgeQuoteRequestParams).toHaveBeenCalledWith(
+          expect.objectContaining({
+            walletAddress: defaultWalletAddress,
+            destWalletAddress: destAddress,
+            isMoneyAccount: true,
+          }),
+          mockContext,
+          0,
+          1,
+        );
+      });
+
+      it('uses the source wallet as destWalletAddress when dest is money and destAddress is missing', async () => {
+        mockUseMoneyAccountInfo.mockReturnValue({
+          isMoneyAccountFeatureEnabled: true,
+          hasMoneyAccount: false,
+          primaryMoneyAccount: undefined,
+        });
+
+        const { result } = renderUseBridgeQuoteRequest({
+          destToken: moneyToken,
+          sourceAmount: '1.0',
+        });
+
+        await act(async () => {
+          await result.current();
+          jest.advanceTimersByTime(debounceMs);
+        });
+
+        expect(spyUpdateBridgeQuoteRequestParams).toHaveBeenCalledWith(
+          expect.objectContaining({
+            walletAddress: defaultWalletAddress,
+            destWalletAddress: defaultWalletAddress,
+            isMoneyAccount: true,
+          }),
+          mockContext,
+          0,
+          1,
+        );
+      });
+
+      it('keeps the source wallet when source is money but the money account has no address', async () => {
+        mockUseMoneyAccountInfo.mockReturnValue({
+          isMoneyAccountFeatureEnabled: true,
+          hasMoneyAccount: false,
+          primaryMoneyAccount: undefined,
+        });
+
+        const { result } = renderUseBridgeQuoteRequest({
+          sourceToken: moneyToken,
+          sourceAmount: '4.5',
+        });
+
+        await act(async () => {
+          await result.current();
+          jest.advanceTimersByTime(debounceMs);
+        });
+
+        expect(spyUpdateBridgeQuoteRequestParams).toHaveBeenCalledWith(
+          expect.objectContaining({
+            walletAddress: defaultWalletAddress,
+            insufficientBal: true,
+            isMoneyAccount: true,
+          }),
+          mockContext,
+          0,
+          1,
+        );
+      });
+
+      it('passes isMoneyToken into useLatestBalance for a money source token', () => {
+        renderUseBridgeQuoteRequest({
+          sourceToken: moneyToken,
+        });
+
+        expect(mockUseLatestBalance).toHaveBeenCalledWith({
+          address: moneyToken.address,
+          decimals: moneyToken.decimals,
+          chainId: moneyToken.chainId,
+          balance: moneyToken.balance,
+          isMoneyToken: true,
         });
       });
     });

@@ -2,20 +2,16 @@ import React, { useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
-  Box,
-  BoxAlignItems,
-  BoxFlexDirection,
+  FilterButton,
+  FilterButtonSize,
   FontWeight,
-  Text,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { strings } from '../../../../../../locales/i18n';
-import ButtonToggle from '../../../../../component-library/components-temp/Buttons/ButtonToggle';
-import { ButtonSize } from '../../../../../component-library/components/Buttons/Button';
 import { selectPerpsEnabledFlag } from '../../../../UI/Perps/selectors/featureFlags';
-import { selectPredictEnabledFlag } from '../../../../UI/Predict/selectors/featureFlags';
+import { selectPredictAvailability } from '../../../../UI/PredictNext';
 import HomepageDiscoveryPillIcon from './HomepageDiscoveryPillIcon';
 import {
   HOMEPAGE_DISCOVERY_PILL_IDS,
@@ -47,7 +43,7 @@ const HomepageDiscoveryPills: React.FC<HomepageDiscoveryPillsProps> = ({
   const { navigateToPill } = useHomepageDiscoveryPillsNavigation();
   const { trackPillTapped } = usePillViewedEvent();
   const isPerpsEnabled = useSelector(selectPerpsEnabledFlag);
-  const isPredictEnabled = useSelector(selectPredictEnabledFlag);
+  const isPredictEnabled = useSelector(selectPredictAvailability);
 
   const visiblePillIds = useMemo(
     () =>
@@ -85,36 +81,28 @@ const HomepageDiscoveryPills: React.FC<HomepageDiscoveryPillsProps> = ({
       testID={HomepageDiscoveryPillsTestIds.CONTAINER}
     >
       {visiblePillIds.map((pillId) => (
-        <ButtonToggle
+        <FilterButton
           key={pillId}
-          label={
-            <Box
-              flexDirection={BoxFlexDirection.Row}
-              alignItems={BoxAlignItems.Center}
-              gap={2}
-            >
-              <HomepageDiscoveryPillIcon
-                pillId={pillId}
-                iconStyle={iconStyle}
-              />
-              <Text
-                variant={TextVariant.BodyMd}
-                fontWeight={FontWeight.Medium}
-                color={TextColor.TextDefault}
-              >
-                {strings(PILL_LABEL_KEYS[pillId])}
-              </Text>
-            </Box>
+          startAccessory={
+            <HomepageDiscoveryPillIcon pillId={pillId} iconStyle={iconStyle} />
           }
-          isActive={false}
+          textProps={{
+            variant: TextVariant.BodyMd,
+            fontWeight: FontWeight.Medium,
+            color: TextColor.TextDefault,
+            className: TextColor.TextDefault,
+          }}
+          isSelected={false}
           onPress={() =>
             handlePillPress(pillId, HOMEPAGE_DISCOVERY_PILL_IDS.indexOf(pillId))
           }
-          size={ButtonSize.Md}
-          style={tw.style('rounded-xl py-2 pl-2 pr-3')}
+          size={FilterButtonSize.Md}
+          className="rounded-xl py-2 pl-2 pr-3"
           testID={HomepageDiscoveryPillsTestIds.pill(pillId)}
           accessibilityLabel={strings(PILL_LABEL_KEYS[pillId])}
-        />
+        >
+          {strings(PILL_LABEL_KEYS[pillId])}
+        </FilterButton>
       ))}
     </ScrollView>
   );

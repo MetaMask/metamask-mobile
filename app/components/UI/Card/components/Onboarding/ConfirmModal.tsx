@@ -5,6 +5,8 @@ import {
   BoxAlignItems,
   BoxFlexDirection,
   BoxJustifyContent,
+  BottomSheet,
+  BottomSheetRef,
   ButtonIcon,
   Icon,
   IconColor,
@@ -14,13 +16,19 @@ import {
   ButtonVariant,
   ButtonSize,
 } from '@metamask/design-system-react-native';
-import BottomSheet, {
-  BottomSheetRef,
-} from '../../../../../component-library/components/BottomSheets/BottomSheet';
+import { useNavigation } from '@react-navigation/native';
 import React, { useCallback, useRef } from 'react';
-import { ModalAction } from '../../../Rewards/components/RewardsBottomSheetModal';
 import { strings } from '../../../../../../locales/i18n';
 import { useParams } from '../../../../../util/navigation/navUtils';
+
+interface ModalAction {
+  label: string;
+  onPress: () => void | Promise<void>;
+  variant?: ButtonVariant;
+  disabled?: boolean;
+  isLoading?: boolean;
+  loadOnPress?: boolean;
+}
 
 export interface ConfirmModalParams {
   title: string;
@@ -33,6 +41,7 @@ export interface ConfirmModalParams {
 const ConfirmModal = () => {
   const { title, description, icon, confirmAction, onClose } =
     useParams<ConfirmModalParams>();
+  const navigation = useNavigation();
   const sheetRef = useRef<BottomSheetRef>(null);
 
   const handleCancel = useCallback(() => {
@@ -55,7 +64,7 @@ const ConfirmModal = () => {
   const renderTitle = () => (
     <Text
       variant={TextVariant.HeadingMd}
-      twClassName="text-center text-default"
+      className="text-center"
       testID="confirm-modal-title"
     >
       {title}
@@ -65,7 +74,7 @@ const ConfirmModal = () => {
   const renderDescription = () => (
     <Text
       variant={TextVariant.BodyMd}
-      twClassName="text-center text-alternative px-6"
+      className="text-center text-alternative"
       testID="confirm-modal-description"
     >
       {description}
@@ -73,12 +82,12 @@ const ConfirmModal = () => {
   );
 
   const renderActions = () => (
-    <Box twClassName="w-full mt-2" testID="confirm-modal-actions">
+    <Box className="mt-2 w-full" testID="confirm-modal-actions">
       <Button
         onPress={handleConfirm}
         variant={confirmAction.variant || ButtonVariant.Primary}
         size={ButtonSize.Lg}
-        twClassName="w-full"
+        className="w-full"
       >
         {confirmAction.label || strings('card.card_onboarding.confirm_button')}
       </Button>
@@ -86,14 +95,19 @@ const ConfirmModal = () => {
   );
 
   return (
-    <BottomSheet ref={sheetRef} onClose={onClose} testID="confirm-modal">
+    <BottomSheet
+      ref={sheetRef}
+      goBack={navigation.goBack}
+      onClose={onClose}
+      testID="confirm-modal"
+    >
       <Box
         flexDirection={BoxFlexDirection.Column}
         alignItems={BoxAlignItems.Center}
         justifyContent={BoxJustifyContent.Center}
-        twClassName="py-2 px-4 flex flex-col gap-3"
+        className="flex flex-col gap-3 px-4 py-2"
       >
-        <Box twClassName="w-full flex-row justify-end -mt-2">
+        <Box className="-mt-2 w-full flex-row justify-end">
           <ButtonIcon
             onPress={handleCancel}
             iconName={IconName.Close}

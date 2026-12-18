@@ -8,7 +8,7 @@ const styleSheet = (params: { theme: Theme }) => {
 
   const baseRowStyle = {
     display: 'flex',
-    marginBottom: 2,
+    marginBottom: 1,
     paddingTop: 16,
     paddingBottom: 16,
     paddingLeft: 16,
@@ -40,7 +40,6 @@ const styleSheet = (params: { theme: Theme }) => {
       alignItems: 'center',
       justifyContent: 'center',
       marginTop: 16,
-      marginHorizontal: 16,
       // Spacing below the header comes from the container padding alone.
       marginBottom: 0,
     },

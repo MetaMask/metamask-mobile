@@ -3,7 +3,12 @@ import {
   PERPS_EVENT_PROPERTY,
   PERPS_EVENT_VALUE,
 } from '@metamask/perps-controller/constants';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import React from 'react';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import Routes from '../../../../../constants/navigation/Routes';
@@ -44,6 +49,13 @@ let mockIsProModeEnabled = true;
 let mockPerpsMode = PerpsMode.Lite;
 let mockRouteParams: { entry?: string; source?: string } = {};
 
+jest.mock(
+  '../../../../../selectors/featureFlagController/glassHeaders',
+  () => ({
+    selectGlassHeadersEnabled: jest.fn(() => false),
+  }),
+);
+
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({
@@ -67,10 +79,13 @@ jest.mock('react-redux', () => ({
 
 jest.mock('../../selectors/perpsController', () => ({
   selectPerpsLastViewedMarketSymbol: () => 'BTC',
+  selectPerpsWatchlistMarkets: () => [],
+  selectPerpsMode: () => mockPerpsMode,
 }));
 
 jest.mock('../../selectors/featureFlags', () => ({
   selectPerpsProModeEnabledFlag: () => mockIsProModeEnabled,
+  selectPerpsWatchlistEnabledFlag: () => true,
 }));
 
 jest.mock('../../hooks/usePerpsMode', () => ({
@@ -99,7 +114,6 @@ jest.mock('../../utils/perpsModeSelectionStorage', () => ({
 }));
 
 jest.mock('../../utils/perpsModeSwitch', () => ({
-  buildDefaultProMarket: () => ({ symbol: 'BTC', name: 'Bitcoin' }),
   toPerpsNavigatorScreenParams: (target: unknown) => target,
   resolvePerpsHomeNavigationTarget: jest.requireActual(
     '../../utils/perpsModeSwitch',
@@ -107,8 +121,8 @@ jest.mock('../../utils/perpsModeSwitch', () => ({
   dropPerpsHomeFromStackHistory: jest.requireActual(
     '../../utils/perpsModeSwitch',
   ).dropPerpsHomeFromStackHistory,
-  withHomeDroppedFromHistory: jest.requireActual('../../utils/perpsModeSwitch')
-    .withHomeDroppedFromHistory,
+  useIsPerpsProModeActive: jest.requireActual('../../utils/perpsModeSwitch')
+    .useIsPerpsProModeActive,
 }));
 
 jest.mock('../../../../../../locales/i18n', () => ({
@@ -153,8 +167,8 @@ describe('PerpsModeSelectionView', () => {
 
   it('emits a chooser impression on mount with source and entry', () => {
     mockRouteParams = {
-      entry: 'home',
-      source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
+      entry: 'market',
+      source: PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
     };
 
     render(<PerpsModeSelectionView />);
@@ -163,8 +177,9 @@ describe('PerpsModeSelectionView', () => {
       MetaMetricsEvents.PERPS_SCREEN_VIEWED,
       {
         [PERPS_EVENT_PROPERTY.SCREEN_TYPE]: PERPS_MODE_SELECTION_SCREEN_TYPE,
-        [PERPS_EVENT_PROPERTY.SOURCE]: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
-        entry: 'home',
+        [PERPS_EVENT_PROPERTY.SOURCE]:
+          PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
+        entry: 'market',
       },
     );
   });
@@ -231,117 +246,6 @@ describe('PerpsModeSelectionView', () => {
     );
   });
 
-  it('persists Pro and continues to the default Pro market for first-time users', async () => {
-    render(<PerpsModeSelectionView />);
-
-    fireEvent.press(
-      screen.getByTestId(PerpsModeSelectionBottomSheetSelectorsIDs.PRO_OPTION),
-    );
-
-    await Promise.resolve();
-
-    expect(mockSetMode).toHaveBeenCalledWith(PerpsMode.Pro);
-    expect(mockMarkPerpsModeSelectionCompleted).toHaveBeenCalledTimes(1);
-    expect(mockGoBack).toHaveBeenCalledTimes(1);
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
-      screen: Routes.PERPS.MARKET_DETAILS,
-      params: {
-        market: expect.objectContaining({ symbol: 'BTC' }),
-        source: PERPS_EVENT_VALUE.SOURCE.TRADE_MENU_ACTION,
-      },
-    });
-    expect(mockNavigate).not.toHaveBeenCalledWith(
-      Routes.PERPS.TUTORIAL,
-      expect.anything(),
-    );
-  });
-
-  it('continues to Perps Home when a returning Trade-entry user selects Lite', async () => {
-    render(<PerpsModeSelectionView />);
-
-    fireEvent.press(
-      screen.getByTestId(PerpsModeSelectionBottomSheetSelectorsIDs.LITE_OPTION),
-    );
-
-    await Promise.resolve();
-
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
-      screen: Routes.PERPS.PERPS_HOME,
-      params: { source: PERPS_EVENT_VALUE.SOURCE.TRADE_MENU_ACTION },
-    });
-  });
-
-  it('continues to the default Pro market when a returning Trade-entry user selects Pro', async () => {
-    // Regression: the destination must come from the selected mode, not from the
-    // Pro-mode selector, which still reads Lite at this point.
-    mockPerpsMode = PerpsMode.Lite;
-
-    render(<PerpsModeSelectionView />);
-
-    fireEvent.press(
-      screen.getByTestId(PerpsModeSelectionBottomSheetSelectorsIDs.PRO_OPTION),
-    );
-
-    await Promise.resolve();
-
-    expect(mockSetMode).toHaveBeenCalledWith(PerpsMode.Pro);
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
-      screen: Routes.PERPS.MARKET_DETAILS,
-      params: {
-        market: expect.objectContaining({ symbol: 'BTC' }),
-        source: PERPS_EVENT_VALUE.SOURCE.TRADE_MENU_ACTION,
-      },
-    });
-  });
-
-  it('continues to Perps Home when Pro is selected but the Pro-mode flag is off', async () => {
-    mockIsProModeEnabled = false;
-
-    render(<PerpsModeSelectionView />);
-
-    fireEvent.press(
-      screen.getByTestId(PerpsModeSelectionBottomSheetSelectorsIDs.PRO_OPTION),
-    );
-
-    await Promise.resolve();
-
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
-      screen: Routes.PERPS.PERPS_HOME,
-      params: { source: PERPS_EVENT_VALUE.SOURCE.TRADE_MENU_ACTION },
-    });
-  });
-
-  it('resets onto the default Pro market when selecting Pro from home', async () => {
-    mockRouteParams = {
-      entry: 'home',
-      source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
-    };
-
-    render(<PerpsModeSelectionView />);
-
-    fireEvent.press(
-      screen.getByTestId(PerpsModeSelectionBottomSheetSelectorsIDs.PRO_OPTION),
-    );
-
-    await Promise.resolve();
-
-    expect(mockSetMode).toHaveBeenCalledWith(PerpsMode.Pro);
-    expect(mockGetParentReset).toHaveBeenCalledWith({
-      index: 0,
-      routes: [
-        {
-          name: Routes.PERPS.MARKET_DETAILS,
-          params: {
-            market: { symbol: 'BTC', name: 'Bitcoin' },
-            source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
-            homeDroppedFromHistory: true,
-          },
-        },
-      ],
-    });
-    expect(mockGoBack).not.toHaveBeenCalled();
-  });
-
   it('drops Perps Home from the parent stack when selecting Pro from a market', async () => {
     mockRouteParams = {
       entry: 'market',
@@ -401,8 +305,8 @@ describe('PerpsModeSelectionView', () => {
   it('emits mode_selection_dismissed on beforeRemove without a selection', () => {
     jest.spyOn(Date, 'now').mockReturnValue(5_000);
     mockRouteParams = {
-      entry: 'home',
-      source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
+      entry: 'market',
+      source: PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
     };
 
     render(<PerpsModeSelectionView />);
@@ -416,9 +320,10 @@ describe('PerpsModeSelectionView', () => {
       MetaMetricsEvents.PERPS_UI_INTERACTION,
       {
         [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]: PERPS_MODE_SELECTION_DISMISSED,
-        [PERPS_EVENT_PROPERTY.SOURCE]: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
+        [PERPS_EVENT_PROPERTY.SOURCE]:
+          PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
         [PERPS_EVENT_PROPERTY.TIME_ON_SCREEN_MS]: 250,
-        entry: 'home',
+        entry: 'market',
       },
     );
   });
@@ -529,10 +434,11 @@ describe('PerpsModeSelectionView', () => {
     fireNavigationEvent('beforeRemove');
 
     expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
-      screen: Routes.PERPS.MARKET_DETAILS,
+      screen: Routes.PERPS.MARKET_LIST,
       params: {
-        market: expect.objectContaining({ symbol: 'BTC' }),
         source: PERPS_EVENT_VALUE.SOURCE.TRADE_MENU_ACTION,
+        showWatchlistOnly: false,
+        defaultMarketTypeFilter: 'all',
       },
     });
   });
@@ -545,21 +451,6 @@ describe('PerpsModeSelectionView', () => {
 
     expect(mockMarkPerpsModeSelectionCompleted).toHaveBeenCalledTimes(1);
     expect(mockNavigate).toHaveBeenCalledTimes(1);
-  });
-
-  it('stays put when the chooser is dismissed from the Perps home header', () => {
-    mockRouteParams = {
-      entry: 'home',
-      source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
-    };
-
-    render(<PerpsModeSelectionView />);
-
-    fireNavigationEvent('beforeRemove');
-
-    expect(mockMarkPerpsModeSelectionCompleted).not.toHaveBeenCalled();
-    expect(mockNavigate).not.toHaveBeenCalled();
-    expect(mockGetParentReset).not.toHaveBeenCalled();
   });
 
   it('stays put when the chooser is dismissed from a market header', () => {

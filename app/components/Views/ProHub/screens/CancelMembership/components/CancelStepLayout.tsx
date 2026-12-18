@@ -1,0 +1,120 @@
+import React, { type ReactNode } from 'react';
+import { ScrollView } from 'react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
+import {
+  Box,
+  Button,
+  ButtonVariant,
+  ButtonSize,
+  IconName,
+  Text,
+  TextColor,
+  TextVariant,
+  FontWeight,
+} from '@metamask/design-system-react-native';
+import { strings } from '../../../../../../../locales/i18n';
+import { CancelMembershipTestIds } from '../CancelMembership.testIds';
+import HeaderBaseGlass from '../../../../../../component-library/components-temp/HeaderBaseGlass';
+import { useProHubDeviceProfile } from '../../../hooks/useProHubDeviceProfile';
+
+export interface CancelStepLayoutProps {
+  title: string;
+  titleTestId: string;
+  children: ReactNode;
+  onBack: () => void;
+  onKeepMembership: () => void;
+  onCancelConfirm: () => void;
+  isSubmitting: boolean;
+  errorMessage: string | null;
+}
+
+/**
+ * Shared chrome for the cancel survey steps: back header, scrollable title +
+ * content, and the Keep / Cancel membership actions pinned to the bottom.
+ */
+const CancelStepLayout = ({
+  title,
+  titleTestId,
+  children,
+  onBack,
+  onKeepMembership,
+  onCancelConfirm,
+  isSubmitting,
+  errorMessage,
+}: CancelStepLayoutProps) => {
+  const tw = useTailwind();
+  const { isGlassHeader } = useProHubDeviceProfile();
+
+  return (
+    <>
+      <HeaderBaseGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
+        className="px-4"
+        startButtonIconProps={{
+          iconName: IconName.ArrowLeft,
+          onPress: onBack,
+          accessibilityLabel: strings('navigation.back'),
+          testID: CancelMembershipTestIds.BACK_BUTTON,
+          isDisabled: isSubmitting,
+        }}
+      />
+
+      <ScrollView
+        style={tw.style('flex-1')}
+        contentContainerStyle={tw.style('px-4 pt-2 pb-6')}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text
+          variant={TextVariant.HeadingLg}
+          fontWeight={FontWeight.Bold}
+          color={TextColor.TextDefault}
+          className="mb-6"
+          testID={titleTestId}
+        >
+          {title}
+        </Text>
+
+        {children}
+      </ScrollView>
+
+      {/* ── Bottom actions ─────────────────────────────────────────────────── */}
+      <Box className="w-full gap-y-4 px-4 pb-2">
+        <Button
+          variant={ButtonVariant.Primary}
+          size={ButtonSize.Lg}
+          onPress={onKeepMembership}
+          testID={CancelMembershipTestIds.KEEP_BUTTON}
+          isFullWidth
+          isDisabled={isSubmitting}
+        >
+          {strings('pro_hub.cancel_membership.keep_membership')}
+        </Button>
+        <Button
+          variant={ButtonVariant.Secondary}
+          size={ButtonSize.Lg}
+          onPress={onCancelConfirm}
+          testID={CancelMembershipTestIds.CANCEL_BUTTON}
+          isFullWidth
+          isDisabled={isSubmitting}
+          isLoading={isSubmitting}
+        >
+          {strings('pro_hub.cancel_membership.cancel')}
+        </Button>
+        {errorMessage && (
+          <Text
+            variant={TextVariant.BodySm}
+            color={TextColor.ErrorDefault}
+            className="text-center"
+            testID={CancelMembershipTestIds.ERROR_MESSAGE}
+          >
+            {errorMessage}
+          </Text>
+        )}
+      </Box>
+    </>
+  );
+};
+
+export default CancelStepLayout;

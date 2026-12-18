@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Engine from '../../../../core/Engine';
+import { LIVE_GAME_CACHE_TTL_MS } from '../constants/sports';
 import { predictQueries } from '../queries';
 import type { GameUpdate, PredictMarket, PredictMarketGame } from '../types';
 import { parseScore } from '../utils/gameParser';
 import { isGameEnded } from '../utils/scoreboard';
+import { usePredictEdgeBlocked } from './usePredictEdgeBlocked';
 
 export interface UsePredictGameOptions {
   live?: boolean;
@@ -43,7 +45,12 @@ const mergeCachedGame = (
     return incomingGame;
   }
 
-  if (!liveGameUpdateTimes.has(incomingGame.id)) {
+  // Only trust the cached live state while the last WebSocket update is
+  // fresh; once it ages past the TTL (e.g. the sports socket died), the
+  // incoming REST snapshot wins so the scoreboard recovers on the next
+  // market refetch instead of freezing forever.
+  const lastLiveUpdate = liveGameUpdateTimes.get(incomingGame.id);
+  if (!lastLiveUpdate || Date.now() - lastLiveUpdate > LIVE_GAME_CACHE_TTL_MS) {
     return incomingGame;
   }
 
@@ -73,6 +80,8 @@ export const usePredictGame = (
   market: PredictMarket | null | undefined,
   { live = false }: UsePredictGameOptions = {},
 ): UsePredictGameResult => {
+  const isEdgeBlocked = usePredictEdgeBlocked();
+  const effectiveLive = live && !isEdgeBlocked;
   const queryClient = useQueryClient();
   const initialGame = market?.game;
   const [isConnected, setIsConnected] = useState(false);
@@ -146,7 +155,7 @@ export const usePredictGame = (
   useEffect(() => {
     isMountedRef.current = true;
 
-    if (!live || !gameId) {
+    if (!effectiveLive || !gameId) {
       setIsConnected(false);
       return;
     }
@@ -169,7 +178,7 @@ export const usePredictGame = (
       unsubscribe();
       unsubscribeStatus();
     };
-  }, [gameId, handleGameUpdate, live]);
+  }, [effectiveLive, gameId, handleGameUpdate]);
 
   return {
     game: query.data ?? undefined,

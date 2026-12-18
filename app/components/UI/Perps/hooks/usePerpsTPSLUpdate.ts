@@ -1,5 +1,4 @@
 import { useCallback, useState } from 'react';
-import { strings } from '../../../../../locales/i18n';
 import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
 import Logger from '../../../../util/Logger';
 import { ensureError } from '../../../../util/errorUtils';
@@ -10,7 +9,11 @@ import {
   type TPSLTrackingData,
 } from '@metamask/perps-controller';
 import usePerpsToasts from './usePerpsToasts';
-import { isNoPositionFoundError } from '../utils/translatePerpsError';
+import { useWatchOnlyGuard } from '../../../hooks/useWatchOnlyGuard';
+import {
+  isNoPositionFoundError,
+  translatePerpsError,
+} from '../utils/translatePerpsError';
 import { PerpsCacheInvalidator } from '../services/PerpsCacheInvalidator';
 import { usePerpsStream } from '../providers/PerpsStreamManager';
 import { TraceName } from '../../../../util/trace';
@@ -43,6 +46,7 @@ export function usePerpsTPSLUpdate(options?: UseTPSLUpdateOptions) {
   const stream = usePerpsStream();
 
   const { showToast, PerpsToastOptions } = usePerpsToasts();
+  const { guard: guardWatchOnly } = useWatchOnlyGuard();
 
   const handleUpdateTPSL = useCallback(
     async (
@@ -51,6 +55,9 @@ export function usePerpsTPSLUpdate(options?: UseTPSLUpdateOptions) {
       stopLossPrice: string | undefined,
       trackingData?: TPSLTrackingData,
     ): Promise<{ success: boolean }> => {
+      if (guardWatchOnly()) {
+        return { success: false };
+      }
       setIsUpdating(true);
       DevLogger.log('usePerpsTPSLUpdate: Setting isUpdating to true');
 
@@ -100,7 +107,14 @@ export function usePerpsTPSLUpdate(options?: UseTPSLUpdateOptions) {
           takeProfitPrice,
           stopLossPrice,
           trackingData,
-          position, // Pass live WebSocket position to avoid REST API fetch (prevents rate limiting)
+          position,
+          ...(position.providerId ? { providerId: position.providerId } : {}),
+          // Bind the mutation to the position the user edited. The provider
+          // rechecks it against authoritative data before protection writes.
+          expectedPosition: {
+            size: position.size,
+            entryPrice: position.entryPrice,
+          },
         });
         controllerSettled = true;
 
@@ -118,6 +132,10 @@ export function usePerpsTPSLUpdate(options?: UseTPSLUpdateOptions) {
             position.symbol,
             takeProfitPrice,
             stopLossPrice,
+            // Scope the optimistic paint to the venue the user edited
+            // (TAT-4407): a same-symbol position on the other venue keeps its
+            // own TP/SL until its venue confirms.
+            position.providerId,
           );
 
           showToast(
@@ -131,7 +149,7 @@ export function usePerpsTPSLUpdate(options?: UseTPSLUpdateOptions) {
         }
         DevLogger.log('Failed to update position TP/SL:', result.error);
 
-        if (isNoPositionFoundError(result.error)) {
+        if (isNoPositionFoundError(result)) {
           reconcileAlreadyClosed();
           return { success: false };
         }
@@ -144,7 +162,7 @@ export function usePerpsTPSLUpdate(options?: UseTPSLUpdateOptions) {
           },
         });
 
-        const errorMessage = result.error || strings('perps.errors.unknown');
+        const errorMessage = translatePerpsError(result);
 
         showToast(
           PerpsToastOptions.positionManagement.tpsl.updateTPSLError(
@@ -198,10 +216,7 @@ export function usePerpsTPSLUpdate(options?: UseTPSLUpdateOptions) {
           },
         });
 
-        const errorMessage =
-          error instanceof Error
-            ? error.message
-            : strings('perps.errors.unknown');
+        const errorMessage = translatePerpsError(error);
 
         showToast(
           PerpsToastOptions.positionManagement.tpsl.updateTPSLError(
@@ -220,6 +235,7 @@ export function usePerpsTPSLUpdate(options?: UseTPSLUpdateOptions) {
     },
     [
       updatePositionTPSL,
+      guardWatchOnly,
       showToast,
       PerpsToastOptions.positionManagement.tpsl,
       PerpsToastOptions.positionManagement.closePosition,

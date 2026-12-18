@@ -10,6 +10,42 @@ export function isBftcConsolidationBuildEnabled(): boolean {
 }
 
 /**
+ * Build-time gate for the Money MPC keyring. When enabled, the Money MPC
+ * keyring builders are registered with the `KeyringController`.
+ *
+ * The variable is inlined from `.js.env` at build time; restart Metro after
+ * changing it. Registration stays fenced while no released build can hold a
+ * Money MPC keyring in its vault.
+ */
+export function isMpcMoneyKeyringBuildEnabled(): boolean {
+  return process.env.MM_MONEY_MPC_KEYRING_ENABLED === 'true';
+}
+
+/**
+ * Build-time gate for the Collectibles development fallback. A valid remote
+ * `collectiblesEnabled` flag always wins; this flag only decides what a
+ * development build does when the remote flag is missing or invalid.
+ *
+ * The variable is inlined from `.js.env` at build time; restart Metro after
+ * changing it. Read it through this function so callers stay testable: an
+ * inlined `process.env` lookup cannot be changed at runtime.
+ */
+export function isCollectiblesBuildEnabled(): boolean {
+  return process.env.MM_COLLECTIBLES_ENABLED === 'true';
+}
+
+/**
+ * Build-time gate for development-only watch-only accounts. Always false
+ * outside dev builds. Inlined from `.js.env`; restart Metro after changing.
+ */
+export function isWatchOnlyAccountsBuildEnabled(): boolean {
+  return (
+    process.env.METAMASK_ENVIRONMENT === 'dev' &&
+    process.env.MM_WATCH_ONLY_ACCOUNTS_ENABLED === 'true'
+  );
+}
+
+/**
  * Feature flag names that can be overridden in development tools.
  * These correspond to remote feature flags that have selector implementations
  * in app/selectors/featureFlagController/
@@ -18,6 +54,7 @@ export enum FeatureFlagNames {
   otaUpdatesEnabled = 'otaUpdatesEnabled',
   fullPageAccountList = 'fullPageAccountList',
   assetsDefiPositionsEnabled = 'assetsDefiPositionsEnabled',
+  assetsMemecoinTdpV1 = 'assetsMemecoinTdpV1',
   defiControllerV2 = 'defiControllerV2',
   tokenDetailsV2Buttons = 'tokenDetailsV2Buttons',
   tokenDetailsV2ButtonLayout = 'tokenDetailsV2ButtonLayout',
@@ -26,15 +63,30 @@ export enum FeatureFlagNames {
   googleLoginIosUnsupportedBlockingEnabled = 'googleLoginIosUnsupportedBlockingEnabled',
   telegramLoginEnabled = 'telegram_login_enabled',
   tronClaimUnstakedTrxButtonEnabled = 'tronClaimUnstakedTrxButtonEnabled',
-  addDeviceSyncEnabled = 'addDeviceSyncEnabled',
+  qrSyncEnabled = 'mobileQRUi',
   hapticsKillSwitch = 'hapticsKillSwitch',
   ledgerDmk = 'ledgerDmk',
+  tokenDetailsBrandRefresh = 'tokenDetailsBrandRefresh',
   crossmintApplePayCheckout = 'crossmintApplePayCheckout',
+  rampsProvidersAheadOfHistory = 'rampsProvidersAheadOfHistory',
   nativeTabBarEnabled = 'nativeTabBarEnabled',
+  predictBrandRefresh = 'predictBrandRefresh',
+  homeInterimHeaderNavBar = 'homeInterimHeaderNavBar',
+  homeBrandRefreshSurfaces = 'homeBrandRefreshSurfaces',
+  moneyBrandRefresh = 'moneyBrandRefresh',
+  moneyVbaPendingActivityEnabled = 'moneyVbaPendingActivityEnabled',
+  moneyVbaCompletedActivityEnabled = 'moneyVbaCompletedActivityEnabled',
+  perpsBrandRefresh = 'perpsBrandRefresh',
+  exploreBrandRefresh = 'exploreBrandRefresh',
+  glassHeaders = 'glassHeaders',
+  mfaUiKit = 'mfaUiKit',
+  mfaRecovery = 'mfaRecovery',
+  slowNetworkBanner = 'slowNetworkBanner',
+  tokenDetailsChartSocialMarkers = 'tokenDetailsChartSocialMarkers',
 }
 
 /** Minimum expected app version required for QR add-device account sync. Will update if extends */
-export const ADD_DEVICE_SYNC_MINIMUM_VERSION = '9.0.0';
+export const QR_SYNC_MINIMUM_VERSION = '9.0.0';
 
 /** Minimum expected app version required for Ledger DMK (Device Management Key). */
 export const LEDGER_DMK_MINIMUM_VERSION = '8.2.0';
@@ -43,18 +95,31 @@ export const DEFAULT_FEATURE_FLAG_VALUES: Partial<
   Record<FeatureFlagNames, Json>
 > = {
   [FeatureFlagNames.assetsDefiPositionsEnabled]: true,
+  [FeatureFlagNames.assetsMemecoinTdpV1]: { enabled: false },
   [FeatureFlagNames.defiControllerV2]: { enabled: false },
   [FeatureFlagNames.tokenDetailsV2Buttons]: false,
   [FeatureFlagNames.tokenDetailsV2ButtonLayout]: false,
   [FeatureFlagNames.tronClaimUnstakedTrxButtonEnabled]: false,
   [FeatureFlagNames.googleLoginIosUnsupportedBlockingEnabled]: false,
-  [FeatureFlagNames.addDeviceSyncEnabled]: {
+  [FeatureFlagNames.qrSyncEnabled]: {
     enabled: false,
-    minimumVersion: ADD_DEVICE_SYNC_MINIMUM_VERSION,
+    minimumVersion: QR_SYNC_MINIMUM_VERSION,
   },
   [FeatureFlagNames.ledgerDmk]: {
     enabled: false,
     minimumVersion: null,
   },
   [FeatureFlagNames.telegramLoginEnabled]: false,
+  [FeatureFlagNames.moneyVbaPendingActivityEnabled]: {
+    enabled: false,
+    minimumVersion: null,
+  },
+  [FeatureFlagNames.moneyVbaCompletedActivityEnabled]: {
+    enabled: false,
+    minimumVersion: null,
+  },
+  [FeatureFlagNames.tokenDetailsChartSocialMarkers]: {
+    enabled: false,
+    minimumVersion: null,
+  },
 };

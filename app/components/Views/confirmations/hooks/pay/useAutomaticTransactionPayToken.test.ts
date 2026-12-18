@@ -39,7 +39,25 @@ import { selectPaymentOverrideByTransactionId } from '../../../../../selectors/t
 import { useIsFiatPaymentAvailable } from './useIsFiatPaymentAvailable';
 import { useMMPayFiatConfig } from './useMMPayFiatConfig';
 import { useAutomaticMoneyAccountPayToken } from './useAutomaticMoneyAccountPayToken';
+import { useIsMoneyAccountFlagDefault } from './useIsMoneyAccountFlagDefault';
+import {
+  buildPaymentTokenMock,
+  evmAssetId,
+} from '../../__mocks__/pay-token.mock';
+import Engine from '../../../../../core/Engine';
 
+jest.mock('../../../../../core/Engine', () => ({
+  __esModule: true,
+  default: {
+    context: {
+      TransactionPayController: {
+        updateFiatPayment: jest.fn(),
+      },
+    },
+  },
+}));
+
+jest.mock('./useIsMoneyAccountFlagDefault');
 jest.mock('../transactions/useTransactionMetadataRequest');
 jest.mock('../transactions/useTransactionAccountOverride');
 jest.mock('./useTransactionPayToken');
@@ -169,6 +187,7 @@ describe('useAutomaticTransactionPayToken', () => {
     selectMetaMaskPayTokensFlagsMock.mockReturnValue({
       preferredTokens: { default: [], overrides: {} },
       minimumRequiredTokenBalance: 0,
+      minimumUsableTokenBalance: 0,
       blockedTokens: {
         default: {
           chainIds: [],
@@ -176,7 +195,7 @@ describe('useAutomaticTransactionPayToken', () => {
         },
         overrides: {},
       },
-    } as MetaMaskPayTokensFlags);
+    });
 
     selectRelayFixedSpreadMock.mockReturnValue({ routes: [] });
 
@@ -211,6 +230,7 @@ describe('useAutomaticTransactionPayToken', () => {
       isPending: false,
       shouldSelect: false,
     });
+    jest.mocked(useIsMoneyAccountFlagDefault).mockReturnValue(false);
   });
 
   it('selects first token', () => {
@@ -235,8 +255,7 @@ describe('useAutomaticTransactionPayToken', () => {
     runHook();
 
     expect(setPayTokenMock).toHaveBeenCalledWith({
-      address: TOKEN_ADDRESS_2_MOCK,
-      chainId: CHAIN_ID_2_MOCK,
+      assetId: evmAssetId(TOKEN_ADDRESS_2_MOCK, CHAIN_ID_2_MOCK),
     });
   });
 
@@ -263,7 +282,12 @@ describe('useAutomaticTransactionPayToken', () => {
     expect(setPayTokenMock).not.toHaveBeenCalled();
   });
 
-  it('selects target token if hardware wallet', () => {
+  it('selects the first EVM target token if hardware wallet', () => {
+    useTransactionPayRequiredTokensMock.mockReturnValue([
+      { address: '0xabc', assetId: 'solana:mainnet/token:abc' },
+      { address: TOKEN_ADDRESS_1_MOCK, chainId: CHAIN_ID_1_MOCK },
+    ] as never);
+
     useTransactionPayAvailableTokensMock.mockReturnValue({
       availableTokens: [
         {
@@ -287,8 +311,7 @@ describe('useAutomaticTransactionPayToken', () => {
     runHook();
 
     expect(setPayTokenMock).toHaveBeenCalledWith({
-      address: TOKEN_ADDRESS_1_MOCK,
-      chainId: CHAIN_ID_1_MOCK,
+      assetId: evmAssetId(TOKEN_ADDRESS_1_MOCK, CHAIN_ID_1_MOCK),
     });
   });
 
@@ -329,14 +352,16 @@ describe('useAutomaticTransactionPayToken', () => {
 
     runHook({
       preferredToken: {
-        address: PREFERRED_TOKEN_ADDRESS_MOCK as Hex,
-        chainId: PREFERRED_CHAIN_ID_MOCK as Hex,
+        address: PREFERRED_TOKEN_ADDRESS_MOCK,
+        chainId: PREFERRED_CHAIN_ID_MOCK,
       },
     });
 
     expect(setPayTokenMock).toHaveBeenCalledWith({
-      address: PREFERRED_TOKEN_ADDRESS_MOCK,
-      chainId: PREFERRED_CHAIN_ID_MOCK,
+      assetId: evmAssetId(
+        PREFERRED_TOKEN_ADDRESS_MOCK,
+        PREFERRED_CHAIN_ID_MOCK,
+      ),
     });
   });
 
@@ -359,14 +384,13 @@ describe('useAutomaticTransactionPayToken', () => {
 
     runHook({
       preferredToken: {
-        address: PREFERRED_TOKEN_ADDRESS_MOCK as Hex,
-        chainId: PREFERRED_CHAIN_ID_MOCK as Hex,
+        address: PREFERRED_TOKEN_ADDRESS_MOCK,
+        chainId: PREFERRED_CHAIN_ID_MOCK,
       },
     });
 
     expect(setPayTokenMock).toHaveBeenCalledWith({
-      address: TOKEN_ADDRESS_1_MOCK,
-      chainId: CHAIN_ID_1_MOCK,
+      assetId: evmAssetId(TOKEN_ADDRESS_1_MOCK, CHAIN_ID_1_MOCK),
     });
   });
 
@@ -378,8 +402,8 @@ describe('useAutomaticTransactionPayToken', () => {
 
     runHook({
       preferredToken: {
-        address: PREFERRED_TOKEN_ADDRESS_MOCK as Hex,
-        chainId: PREFERRED_CHAIN_ID_MOCK as Hex,
+        address: PREFERRED_TOKEN_ADDRESS_MOCK,
+        chainId: PREFERRED_CHAIN_ID_MOCK,
       },
     });
 
@@ -403,14 +427,13 @@ describe('useAutomaticTransactionPayToken', () => {
 
     runHook({
       preferredToken: {
-        address: PREFERRED_TOKEN_ADDRESS_MOCK as Hex,
-        chainId: PREFERRED_CHAIN_ID_MOCK as Hex,
+        address: PREFERRED_TOKEN_ADDRESS_MOCK,
+        chainId: PREFERRED_CHAIN_ID_MOCK,
       },
     });
 
     expect(setPayTokenMock).toHaveBeenCalledWith({
-      address: TOKEN_ADDRESS_1_MOCK,
-      chainId: CHAIN_ID_1_MOCK,
+      assetId: evmAssetId(TOKEN_ADDRESS_1_MOCK, CHAIN_ID_1_MOCK),
     });
   });
 
@@ -434,6 +457,7 @@ describe('useAutomaticTransactionPayToken', () => {
         },
       },
       minimumRequiredTokenBalance: 5,
+      minimumUsableTokenBalance: 0,
       blockedTokens: {
         default: {
           chainIds: [],
@@ -441,7 +465,7 @@ describe('useAutomaticTransactionPayToken', () => {
         },
         overrides: {},
       },
-    } as MetaMaskPayTokensFlags);
+    });
 
     useTransactionPayAvailableTokensMock.mockReturnValue({
       availableTokens: [
@@ -462,8 +486,7 @@ describe('useAutomaticTransactionPayToken', () => {
     runHook();
 
     expect(setPayTokenMock).toHaveBeenCalledWith({
-      address: TOKEN_ADDRESS_1_MOCK,
-      chainId: CHAIN_ID_1_MOCK,
+      assetId: evmAssetId(TOKEN_ADDRESS_1_MOCK, CHAIN_ID_1_MOCK),
     });
   });
 
@@ -487,6 +510,7 @@ describe('useAutomaticTransactionPayToken', () => {
         },
       },
       minimumRequiredTokenBalance: 10,
+      minimumUsableTokenBalance: 0,
       blockedTokens: {
         default: {
           chainIds: [],
@@ -494,7 +518,7 @@ describe('useAutomaticTransactionPayToken', () => {
         },
         overrides: {},
       },
-    } as MetaMaskPayTokensFlags);
+    });
 
     useTransactionPayAvailableTokensMock.mockReturnValue({
       availableTokens: [
@@ -515,8 +539,7 @@ describe('useAutomaticTransactionPayToken', () => {
     runHook();
 
     expect(setPayTokenMock).toHaveBeenCalledWith({
-      address: TOKEN_ADDRESS_2_MOCK,
-      chainId: CHAIN_ID_2_MOCK,
+      assetId: evmAssetId(TOKEN_ADDRESS_2_MOCK, CHAIN_ID_2_MOCK),
     });
   });
 
@@ -540,6 +563,7 @@ describe('useAutomaticTransactionPayToken', () => {
         },
       },
       minimumRequiredTokenBalance: 15,
+      minimumUsableTokenBalance: 0,
       blockedTokens: {
         default: {
           chainIds: [],
@@ -547,7 +571,7 @@ describe('useAutomaticTransactionPayToken', () => {
         },
         overrides: {},
       },
-    } as MetaMaskPayTokensFlags);
+    });
 
     useTransactionPayAvailableTokensMock.mockReturnValue({
       availableTokens: [
@@ -568,8 +592,7 @@ describe('useAutomaticTransactionPayToken', () => {
     runHook();
 
     expect(setPayTokenMock).toHaveBeenCalledWith({
-      address: TOKEN_ADDRESS_2_MOCK,
-      chainId: CHAIN_ID_2_MOCK,
+      assetId: evmAssetId(TOKEN_ADDRESS_2_MOCK, CHAIN_ID_2_MOCK),
     });
   });
 
@@ -588,6 +611,7 @@ describe('useAutomaticTransactionPayToken', () => {
         },
       },
       minimumRequiredTokenBalance: 100,
+      minimumUsableTokenBalance: 0,
       blockedTokens: {
         default: {
           chainIds: [],
@@ -595,7 +619,7 @@ describe('useAutomaticTransactionPayToken', () => {
         },
         overrides: {},
       },
-    } as MetaMaskPayTokensFlags);
+    });
 
     useTransactionPayAvailableTokensMock.mockReturnValue({
       availableTokens: [
@@ -616,8 +640,7 @@ describe('useAutomaticTransactionPayToken', () => {
     runHook();
 
     expect(setPayTokenMock).toHaveBeenCalledWith({
-      address: TOKEN_ADDRESS_1_MOCK,
-      chainId: CHAIN_ID_1_MOCK,
+      assetId: evmAssetId(TOKEN_ADDRESS_1_MOCK, CHAIN_ID_1_MOCK),
     });
   });
 
@@ -662,6 +685,7 @@ describe('useAutomaticTransactionPayToken', () => {
         },
       },
       minimumRequiredTokenBalance: 0,
+      minimumUsableTokenBalance: 0,
       blockedTokens: {
         default: {
           chainIds: [],
@@ -669,7 +693,7 @@ describe('useAutomaticTransactionPayToken', () => {
         },
         overrides: {},
       },
-    } as MetaMaskPayTokensFlags);
+    });
 
     useTransactionPayAvailableTokensMock.mockReturnValue({
       availableTokens: [
@@ -698,8 +722,7 @@ describe('useAutomaticTransactionPayToken', () => {
     });
 
     expect(setPayTokenMock).toHaveBeenCalledWith({
-      address: TOKEN_ADDRESS_2_MOCK,
-      chainId: CHAIN_ID_2_MOCK,
+      assetId: evmAssetId(TOKEN_ADDRESS_2_MOCK, CHAIN_ID_2_MOCK),
     });
   });
 
@@ -729,20 +752,22 @@ describe('useAutomaticTransactionPayToken', () => {
     } as never);
 
     jest.mocked(selectLastWithdrawTokenByType).mockReturnValue({
-      address: TOKEN_ADDRESS_2_MOCK as Hex,
-      chainId: CHAIN_ID_2_MOCK as Hex,
+      address: TOKEN_ADDRESS_2_MOCK,
+      chainId: CHAIN_ID_2_MOCK,
     });
 
     runHook({
       preferredToken: {
-        address: PREFERRED_TOKEN_ADDRESS_MOCK as Hex,
-        chainId: PREFERRED_CHAIN_ID_MOCK as Hex,
+        address: PREFERRED_TOKEN_ADDRESS_MOCK,
+        chainId: PREFERRED_CHAIN_ID_MOCK,
       },
     });
 
     expect(setPayTokenMock).toHaveBeenCalledWith({
-      address: PREFERRED_TOKEN_ADDRESS_MOCK,
-      chainId: PREFERRED_CHAIN_ID_MOCK,
+      assetId: evmAssetId(
+        PREFERRED_TOKEN_ADDRESS_MOCK,
+        PREFERRED_CHAIN_ID_MOCK,
+      ),
     });
   });
 
@@ -766,20 +791,19 @@ describe('useAutomaticTransactionPayToken', () => {
     } as never);
 
     jest.mocked(selectLastWithdrawTokenByType).mockReturnValue({
-      address: TOKEN_ADDRESS_2_MOCK as Hex,
-      chainId: CHAIN_ID_2_MOCK as Hex,
+      address: TOKEN_ADDRESS_2_MOCK,
+      chainId: CHAIN_ID_2_MOCK,
     });
 
     runHook({
       preferredToken: {
-        address: PREFERRED_TOKEN_ADDRESS_MOCK as Hex,
-        chainId: PREFERRED_CHAIN_ID_MOCK as Hex,
+        address: PREFERRED_TOKEN_ADDRESS_MOCK,
+        chainId: PREFERRED_CHAIN_ID_MOCK,
       },
     });
 
     expect(setPayTokenMock).toHaveBeenCalledWith({
-      address: TOKEN_ADDRESS_2_MOCK,
-      chainId: CHAIN_ID_2_MOCK,
+      assetId: evmAssetId(TOKEN_ADDRESS_2_MOCK, CHAIN_ID_2_MOCK),
     });
   });
 
@@ -811,8 +835,7 @@ describe('useAutomaticTransactionPayToken', () => {
     runHook();
 
     expect(setPayTokenMock).toHaveBeenCalledWith({
-      address: TOKEN_ADDRESS_1_MOCK,
-      chainId: CHAIN_ID_1_MOCK,
+      assetId: evmAssetId(TOKEN_ADDRESS_1_MOCK, CHAIN_ID_1_MOCK),
     });
   });
 
@@ -913,6 +936,7 @@ describe('useAutomaticTransactionPayToken', () => {
         },
       },
       minimumRequiredTokenBalance: 0,
+      minimumUsableTokenBalance: 0,
       blockedTokens: {
         default: {
           chainIds: [],
@@ -920,7 +944,7 @@ describe('useAutomaticTransactionPayToken', () => {
         },
         overrides: {},
       },
-    } as MetaMaskPayTokensFlags);
+    });
 
     useTransactionMetadataRequestMock.mockReturnValue({
       id: transactionIdMock,
@@ -930,8 +954,8 @@ describe('useAutomaticTransactionPayToken', () => {
     } as never);
 
     jest.mocked(selectLastWithdrawTokenByType).mockReturnValue({
-      address: TOKEN_ADDRESS_2_MOCK as Hex,
-      chainId: CHAIN_ID_2_MOCK as Hex,
+      address: TOKEN_ADDRESS_2_MOCK,
+      chainId: CHAIN_ID_2_MOCK,
     });
 
     renderHookWithProvider(() => useAutomaticTransactionPayToken(), {
@@ -939,8 +963,7 @@ describe('useAutomaticTransactionPayToken', () => {
     });
 
     expect(setPayTokenMock).toHaveBeenCalledWith({
-      address: TOKEN_ADDRESS_2_MOCK,
-      chainId: CHAIN_ID_2_MOCK,
+      assetId: evmAssetId(TOKEN_ADDRESS_2_MOCK, CHAIN_ID_2_MOCK),
     });
   });
 
@@ -964,6 +987,7 @@ describe('useAutomaticTransactionPayToken', () => {
         },
       },
       minimumRequiredTokenBalance: 5,
+      minimumUsableTokenBalance: 0,
       blockedTokens: {
         default: {
           chainIds: [],
@@ -971,7 +995,7 @@ describe('useAutomaticTransactionPayToken', () => {
         },
         overrides: {},
       },
-    } as MetaMaskPayTokensFlags);
+    });
 
     useTransactionPayAvailableTokensMock.mockReturnValue({
       availableTokens: [
@@ -991,8 +1015,7 @@ describe('useAutomaticTransactionPayToken', () => {
     runHook();
 
     expect(setPayTokenMock).toHaveBeenCalledWith({
-      address: TOKEN_ADDRESS_2_MOCK,
-      chainId: CHAIN_ID_2_MOCK,
+      assetId: evmAssetId(TOKEN_ADDRESS_2_MOCK, CHAIN_ID_2_MOCK),
     });
   });
 
@@ -1008,10 +1031,10 @@ describe('useAutomaticTransactionPayToken', () => {
     });
 
     useTransactionPayTokenMock.mockReturnValue({
-      payToken: {
+      payToken: buildPaymentTokenMock({
         address: TOKEN_ADDRESS_1_MOCK,
         chainId: CHAIN_ID_1_MOCK,
-      } as unknown as ReturnType<typeof useTransactionPayToken>['payToken'],
+      }),
       setPayToken: setPayTokenMock,
     });
 
@@ -1055,8 +1078,7 @@ describe('useAutomaticTransactionPayToken', () => {
     rerender(undefined);
 
     expect(setPayTokenMock).toHaveBeenCalledWith({
-      address: TOKEN_ADDRESS_2_MOCK,
-      chainId: CHAIN_ID_2_MOCK,
+      assetId: evmAssetId(TOKEN_ADDRESS_2_MOCK, CHAIN_ID_2_MOCK),
     });
   });
 
@@ -1081,7 +1103,7 @@ describe('useAutomaticTransactionPayToken', () => {
 
     setPayTokenMock.mockClear();
 
-    useTransactionAccountOverrideMock.mockReturnValue('0xOverrideA' as Hex);
+    useTransactionAccountOverrideMock.mockReturnValue('0xOverrideA');
 
     rerender(undefined);
 
@@ -1101,12 +1123,12 @@ describe('useAutomaticTransactionPayToken', () => {
     });
 
     useTransactionPayTokenMock.mockReturnValue({
-      payToken: {
+      payToken: buildPaymentTokenMock({
         address: TOKEN_ADDRESS_2_MOCK,
         chainId: CHAIN_ID_2_MOCK,
-      },
+      }),
       setPayToken: setPayTokenMock,
-    } as never);
+    });
 
     useTransactionMetadataRequestMock.mockReturnValue({
       id: transactionIdMock,
@@ -1124,13 +1146,12 @@ describe('useAutomaticTransactionPayToken', () => {
       payToken: undefined,
       setPayToken: setPayTokenMock,
     });
-    useTransactionAccountOverrideMock.mockReturnValue('0xOverrideA' as Hex);
+    useTransactionAccountOverrideMock.mockReturnValue('0xOverrideA');
 
     rerender(undefined);
 
     expect(setPayTokenMock).toHaveBeenCalledWith({
-      address: TOKEN_ADDRESS_1_MOCK,
-      chainId: CHAIN_ID_1_MOCK,
+      assetId: evmAssetId(TOKEN_ADDRESS_1_MOCK, CHAIN_ID_1_MOCK),
     });
   });
 
@@ -1156,14 +1177,145 @@ describe('useAutomaticTransactionPayToken', () => {
 
     setPayTokenMock.mockClear();
 
-    useTransactionAccountOverrideMock.mockReturnValue('0xOverrideA' as Hex);
+    useTransactionAccountOverrideMock.mockReturnValue('0xOverrideA');
 
     rerender(undefined);
 
     expect(setPayTokenMock).toHaveBeenCalledWith({
-      address: TOKEN_ADDRESS_1_MOCK,
-      chainId: CHAIN_ID_1_MOCK,
+      assetId: evmAssetId(TOKEN_ADDRESS_1_MOCK, CHAIN_ID_1_MOCK),
     });
+  });
+
+  it('re-selects pay token once tokens load for a newly selected accountOverride', () => {
+    const fundedTokens = {
+      availableTokens: [
+        {
+          address: TOKEN_ADDRESS_1_MOCK,
+          chainId: CHAIN_ID_1_MOCK,
+          fiat: { balance: 10 },
+        },
+      ] as AssetType[],
+      hasTokens: true,
+    };
+
+    useTransactionPayAvailableTokensMock.mockReturnValue(fundedTokens);
+
+    useTransactionMetadataRequestMock.mockReturnValue({
+      id: transactionIdMock,
+      type: TransactionType.moneyAccountDeposit,
+      txParams: { from: '0xAddress1' },
+    } as never);
+
+    const { rerender } = runHook();
+
+    setPayTokenMock.mockClear();
+
+    useTransactionAccountOverrideMock.mockReturnValue('0xOverrideA');
+    useTransactionPayAvailableTokensMock.mockReturnValue({
+      availableTokens: [],
+      hasTokens: false,
+    });
+
+    rerender(undefined);
+
+    expect(setPayTokenMock).not.toHaveBeenCalled();
+
+    useTransactionPayAvailableTokensMock.mockReturnValue(fundedTokens);
+
+    rerender(undefined);
+
+    expect(setPayTokenMock).toHaveBeenCalledTimes(1);
+    expect(setPayTokenMock).toHaveBeenCalledWith({
+      assetId: evmAssetId(TOKEN_ADDRESS_1_MOCK, CHAIN_ID_1_MOCK),
+    });
+  });
+
+  it('re-selects pay token when switching back from an unfunded accountOverride', () => {
+    const fundedTokens = {
+      availableTokens: [
+        {
+          address: TOKEN_ADDRESS_1_MOCK,
+          chainId: CHAIN_ID_1_MOCK,
+          fiat: { balance: 10 },
+        },
+      ] as AssetType[],
+      hasTokens: true,
+    };
+
+    useTransactionPayAvailableTokensMock.mockReturnValue(fundedTokens);
+
+    useTransactionMetadataRequestMock.mockReturnValue({
+      id: transactionIdMock,
+      type: TransactionType.moneyAccountDeposit,
+      txParams: { from: '0xAddress1' },
+    } as never);
+
+    useTransactionAccountOverrideMock.mockReturnValue('0xOverrideA');
+
+    const { rerender } = runHook();
+
+    useTransactionAccountOverrideMock.mockReturnValue('0xOverrideB');
+    rerender(undefined);
+
+    setPayTokenMock.mockClear();
+
+    useTransactionAccountOverrideMock.mockReturnValue('0xOverrideC');
+    useTransactionPayAvailableTokensMock.mockReturnValue({
+      availableTokens: [],
+      hasTokens: false,
+    });
+    rerender(undefined);
+
+    expect(setPayTokenMock).not.toHaveBeenCalled();
+
+    useTransactionAccountOverrideMock.mockReturnValue('0xOverrideB');
+    useTransactionPayAvailableTokensMock.mockReturnValue(fundedTokens);
+    rerender(undefined);
+
+    expect(setPayTokenMock).toHaveBeenCalledTimes(1);
+    expect(setPayTokenMock).toHaveBeenCalledWith({
+      assetId: evmAssetId(TOKEN_ADDRESS_1_MOCK, CHAIN_ID_1_MOCK),
+    });
+  });
+
+  it('does not re-select pay token again after the pending account change is handled', () => {
+    useTransactionPayAvailableTokensMock.mockReturnValue({
+      availableTokens: [
+        {
+          address: TOKEN_ADDRESS_1_MOCK,
+          chainId: CHAIN_ID_1_MOCK,
+          fiat: { balance: 10 },
+        },
+      ] as AssetType[],
+      hasTokens: true,
+    });
+
+    useTransactionMetadataRequestMock.mockReturnValue({
+      id: transactionIdMock,
+      type: TransactionType.moneyAccountDeposit,
+      txParams: { from: '0xAddress1' },
+    } as never);
+
+    const { rerender } = runHook();
+
+    setPayTokenMock.mockClear();
+
+    useTransactionAccountOverrideMock.mockReturnValue('0xOverrideA');
+    rerender(undefined);
+
+    useTransactionPayAvailableTokensMock.mockReturnValue({
+      availableTokens: [
+        {
+          address: TOKEN_ADDRESS_2_MOCK,
+          chainId: CHAIN_ID_2_MOCK,
+          fiat: { balance: 20 },
+        },
+      ] as AssetType[],
+      hasTokens: true,
+    });
+    rerender(undefined);
+
+    expect(setPayTokenMock).toHaveBeenCalledTimes(1);
   });
 
   it('does not re-select pay token when accountOverride changes for post-quote withdraws', () => {
@@ -1189,15 +1341,15 @@ describe('useAutomaticTransactionPayToken', () => {
 
     const { rerender } = runHook({
       preferredToken: {
-        address: PREFERRED_TOKEN_ADDRESS_MOCK as Hex,
-        chainId: PREFERRED_CHAIN_ID_MOCK as Hex,
+        address: PREFERRED_TOKEN_ADDRESS_MOCK,
+        chainId: PREFERRED_CHAIN_ID_MOCK,
       },
     });
 
     expect(setPayTokenMock).toHaveBeenCalledTimes(1);
     setPayTokenMock.mockClear();
 
-    useTransactionAccountOverrideMock.mockReturnValue('0xOverrideA' as Hex);
+    useTransactionAccountOverrideMock.mockReturnValue('0xOverrideA');
 
     rerender(undefined);
 
@@ -1220,10 +1372,10 @@ describe('useAutomaticTransactionPayToken', () => {
     });
 
     useTransactionPayTokenMock.mockReturnValue({
-      payToken: {
+      payToken: buildPaymentTokenMock({
         address: TOKEN_ADDRESS_1_MOCK,
         chainId: CHAIN_ID_1_MOCK,
-      } as unknown as ReturnType<typeof useTransactionPayToken>['payToken'],
+      }),
       setPayToken: setPayTokenMock,
     });
 
@@ -1309,8 +1461,7 @@ describe('useAutomaticTransactionPayToken', () => {
     rerender(undefined);
 
     expect(setPayTokenMock).toHaveBeenCalledWith({
-      address: MUSD_TOKEN_ADDRESS,
-      chainId: CHAIN_IDS.MONAD,
+      assetId: evmAssetId(MUSD_TOKEN_ADDRESS, CHAIN_IDS.MONAD),
     });
   });
 
@@ -1357,10 +1508,10 @@ describe('useAutomaticTransactionPayToken', () => {
     } as never);
 
     useTransactionPayTokenMock.mockReturnValue({
-      payToken: {
+      payToken: buildPaymentTokenMock({
         address: TOKEN_ADDRESS_2_MOCK,
         chainId: CHAIN_ID_2_MOCK,
-      } as unknown as ReturnType<typeof useTransactionPayToken>['payToken'],
+      }),
       setPayToken: setPayTokenMock,
     });
 
@@ -1376,8 +1527,7 @@ describe('useAutomaticTransactionPayToken', () => {
     rerender(undefined);
 
     expect(setPayTokenMock).toHaveBeenCalledWith({
-      address: MUSD_TOKEN_ADDRESS,
-      chainId: CHAIN_IDS.MONAD,
+      assetId: evmAssetId(MUSD_TOKEN_ADDRESS, CHAIN_IDS.MONAD),
     });
   });
 
@@ -1401,8 +1551,7 @@ describe('useAutomaticTransactionPayToken', () => {
     // Initial selection + money-override detection both fire on first render
     expect(setPayTokenMock).toHaveBeenCalledTimes(2);
     expect(setPayTokenMock).toHaveBeenCalledWith({
-      address: MUSD_TOKEN_ADDRESS,
-      chainId: CHAIN_IDS.MONAD,
+      assetId: evmAssetId(MUSD_TOKEN_ADDRESS, CHAIN_IDS.MONAD),
     });
     setPayTokenMock.mockClear();
 
@@ -1434,8 +1583,7 @@ describe('useAutomaticTransactionPayToken', () => {
     runHook();
 
     expect(setPayTokenMock).toHaveBeenCalledWith({
-      address: MUSD_TOKEN_ADDRESS,
-      chainId: CHAIN_IDS.MONAD,
+      assetId: evmAssetId(MUSD_TOKEN_ADDRESS, CHAIN_IDS.MONAD),
     });
   });
 
@@ -1462,16 +1610,15 @@ describe('useAutomaticTransactionPayToken', () => {
 
     runHook({
       preferredToken: {
-        address: PREFERRED_TOKEN_ADDRESS_MOCK as Hex,
-        chainId: PREFERRED_CHAIN_ID_MOCK as Hex,
+        address: PREFERRED_TOKEN_ADDRESS_MOCK,
+        chainId: PREFERRED_CHAIN_ID_MOCK,
       },
     });
 
     // MoneyAccount override takes priority over preferredToken —
     // getBestToken returns MUSD unconditionally when isMoneyPaymentOverride is true
     expect(setPayTokenMock).toHaveBeenCalledWith({
-      address: MUSD_TOKEN_ADDRESS,
-      chainId: CHAIN_IDS.MONAD,
+      assetId: evmAssetId(MUSD_TOKEN_ADDRESS, CHAIN_IDS.MONAD),
     });
   });
 
@@ -1490,6 +1637,7 @@ describe('useAutomaticTransactionPayToken', () => {
         },
       },
       minimumRequiredTokenBalance: 0,
+      minimumUsableTokenBalance: 0,
       blockedTokens: {
         default: {
           chainIds: [],
@@ -1530,8 +1678,7 @@ describe('useAutomaticTransactionPayToken', () => {
       runHook();
 
       expect(setPayTokenMock).toHaveBeenCalledWith({
-        address: TOKEN_ADDRESS_1_MOCK,
-        chainId: CHAIN_ID_1_MOCK,
+        assetId: evmAssetId(TOKEN_ADDRESS_1_MOCK, CHAIN_ID_1_MOCK),
       });
     });
 
@@ -1557,8 +1704,7 @@ describe('useAutomaticTransactionPayToken', () => {
       runHook();
 
       expect(setPayTokenMock).toHaveBeenCalledWith({
-        address: MUSD_TOKEN_ADDRESS,
-        chainId: CHAIN_IDS.MONAD,
+        assetId: evmAssetId(MUSD_TOKEN_ADDRESS, CHAIN_IDS.MONAD),
       });
     });
 
@@ -1566,6 +1712,7 @@ describe('useAutomaticTransactionPayToken', () => {
       selectMetaMaskPayTokensFlagsMock.mockReturnValue({
         preferredTokens: { default: [], overrides: {} },
         minimumRequiredTokenBalance: 0,
+        minimumUsableTokenBalance: 0,
         blockedTokens: {
           default: {
             chainIds: [],
@@ -1573,7 +1720,7 @@ describe('useAutomaticTransactionPayToken', () => {
           },
           overrides: {},
         },
-      } as MetaMaskPayTokensFlags);
+      });
 
       selectRelayFixedSpreadMock.mockReturnValue({
         routes: [
@@ -1584,7 +1731,7 @@ describe('useAutomaticTransactionPayToken', () => {
             targetToken: TOKEN_ADDRESS_2_MOCK,
           },
         ],
-      } as RelayFixedSpreadConfig);
+      });
 
       useTransactionPayAvailableTokensMock.mockReturnValue({
         availableTokens: [
@@ -1605,8 +1752,7 @@ describe('useAutomaticTransactionPayToken', () => {
       runHook();
 
       expect(setPayTokenMock).toHaveBeenCalledWith({
-        address: TOKEN_ADDRESS_1_MOCK,
-        chainId: CHAIN_ID_1_MOCK,
+        assetId: evmAssetId(TOKEN_ADDRESS_1_MOCK, CHAIN_ID_1_MOCK),
       });
     });
 
@@ -1635,8 +1781,38 @@ describe('useAutomaticTransactionPayToken', () => {
       });
 
       expect(setPayTokenMock).toHaveBeenCalledWith({
-        address: TOKEN_ADDRESS_1_MOCK,
-        chainId: CHAIN_ID_1_MOCK,
+        assetId: evmAssetId(TOKEN_ADDRESS_1_MOCK, CHAIN_ID_1_MOCK),
+      });
+    });
+
+    it('selects the highest balance token over a zero-balance preferred token for membership subscription deposits', () => {
+      useTransactionMetadataRequestMock.mockReturnValue({
+        id: transactionIdMock,
+        type: TransactionType.membershipSubscription,
+        txParams: { from: '0xdc47789de4ceff0e8fe9d15d728af7f17550c164' },
+      } as never);
+      selectMetaMaskPayTokensFlagsMock.mockReturnValue(musdPreferredFlags);
+
+      useTransactionPayAvailableTokensMock.mockReturnValue({
+        availableTokens: [
+          {
+            address: TOKEN_ADDRESS_1_MOCK,
+            chainId: CHAIN_ID_1_MOCK,
+            fiat: { balance: 50 },
+          },
+          {
+            address: MUSD_TOKEN_ADDRESS,
+            chainId: CHAIN_IDS.MONAD,
+            fiat: { balance: 0 },
+          },
+        ] as AssetType[],
+        hasTokens: true,
+      });
+
+      runHook();
+
+      expect(setPayTokenMock).toHaveBeenCalledWith({
+        assetId: evmAssetId(TOKEN_ADDRESS_1_MOCK, CHAIN_ID_1_MOCK),
       });
     });
 
@@ -1680,7 +1856,7 @@ describe('useAutomaticTransactionPayToken', () => {
               musdPreferredFlags.preferredTokens.overrides.moneyAccountDeposit,
           },
         },
-      } as MetaMaskPayTokensFlags);
+      });
 
       useTransactionPayAvailableTokensMock.mockReturnValue({
         availableTokens: [
@@ -1701,8 +1877,7 @@ describe('useAutomaticTransactionPayToken', () => {
       runHook();
 
       expect(setPayTokenMock).toHaveBeenCalledWith({
-        address: MUSD_TOKEN_ADDRESS,
-        chainId: CHAIN_IDS.MONAD,
+        assetId: evmAssetId(MUSD_TOKEN_ADDRESS, CHAIN_IDS.MONAD),
       });
     });
   });
@@ -1712,6 +1887,7 @@ describe('useAutomaticTransactionPayToken', () => {
       selectMetaMaskPayTokensFlagsMock.mockReturnValue({
         preferredTokens: { default: [], overrides: {} },
         minimumRequiredTokenBalance: 5,
+        minimumUsableTokenBalance: 0,
         blockedTokens: {
           default: {
             chainIds: [],
@@ -1719,7 +1895,7 @@ describe('useAutomaticTransactionPayToken', () => {
           },
           overrides: {},
         },
-      } as MetaMaskPayTokensFlags);
+      });
 
       selectRelayFixedSpreadMock.mockReturnValue({
         routes: [
@@ -1730,7 +1906,7 @@ describe('useAutomaticTransactionPayToken', () => {
             targetToken: TOKEN_ADDRESS_2_MOCK,
           },
         ],
-      } as RelayFixedSpreadConfig);
+      });
 
       useTransactionPayAvailableTokensMock.mockReturnValue({
         availableTokens: [
@@ -1753,8 +1929,7 @@ describe('useAutomaticTransactionPayToken', () => {
       runHook();
 
       expect(setPayTokenMock).toHaveBeenCalledWith({
-        address: TOKEN_ADDRESS_2_MOCK,
-        chainId: CHAIN_ID_2_MOCK,
+        assetId: evmAssetId(TOKEN_ADDRESS_2_MOCK, CHAIN_ID_2_MOCK),
       });
     });
 
@@ -1762,6 +1937,7 @@ describe('useAutomaticTransactionPayToken', () => {
       selectMetaMaskPayTokensFlagsMock.mockReturnValue({
         preferredTokens: { default: [], overrides: {} },
         minimumRequiredTokenBalance: 15,
+        minimumUsableTokenBalance: 0,
         blockedTokens: {
           default: {
             chainIds: [],
@@ -1769,7 +1945,7 @@ describe('useAutomaticTransactionPayToken', () => {
           },
           overrides: {},
         },
-      } as MetaMaskPayTokensFlags);
+      });
 
       selectRelayFixedSpreadMock.mockReturnValue({
         routes: [
@@ -1780,7 +1956,7 @@ describe('useAutomaticTransactionPayToken', () => {
             targetToken: TOKEN_ADDRESS_2_MOCK,
           },
         ],
-      } as RelayFixedSpreadConfig);
+      });
 
       useTransactionPayAvailableTokensMock.mockReturnValue({
         availableTokens: [
@@ -1803,8 +1979,7 @@ describe('useAutomaticTransactionPayToken', () => {
       runHook();
 
       expect(setPayTokenMock).toHaveBeenCalledWith({
-        address: TOKEN_ADDRESS_1_MOCK,
-        chainId: CHAIN_ID_1_MOCK,
+        assetId: evmAssetId(TOKEN_ADDRESS_1_MOCK, CHAIN_ID_1_MOCK),
       });
     });
 
@@ -1823,6 +1998,7 @@ describe('useAutomaticTransactionPayToken', () => {
           },
         },
         minimumRequiredTokenBalance: 5,
+        minimumUsableTokenBalance: 0,
         blockedTokens: {
           default: {
             chainIds: [],
@@ -1830,7 +2006,7 @@ describe('useAutomaticTransactionPayToken', () => {
           },
           overrides: {},
         },
-      } as MetaMaskPayTokensFlags);
+      });
 
       selectRelayFixedSpreadMock.mockReturnValue({
         routes: [
@@ -1841,7 +2017,7 @@ describe('useAutomaticTransactionPayToken', () => {
             targetToken: TOKEN_ADDRESS_2_MOCK,
           },
         ],
-      } as RelayFixedSpreadConfig);
+      });
 
       useTransactionPayAvailableTokensMock.mockReturnValue({
         availableTokens: [
@@ -1864,8 +2040,7 @@ describe('useAutomaticTransactionPayToken', () => {
       runHook();
 
       expect(setPayTokenMock).toHaveBeenCalledWith({
-        address: TOKEN_ADDRESS_1_MOCK,
-        chainId: CHAIN_ID_1_MOCK,
+        assetId: evmAssetId(TOKEN_ADDRESS_1_MOCK, CHAIN_ID_1_MOCK),
       });
     });
 
@@ -1879,6 +2054,7 @@ describe('useAutomaticTransactionPayToken', () => {
         selectMetaMaskPayTokensFlagsMock.mockReturnValue({
           preferredTokens: { default: [], overrides: {} },
           minimumRequiredTokenBalance: 5,
+          minimumUsableTokenBalance: 0,
           blockedTokens: {
             default: {
               chainIds: [],
@@ -1886,7 +2062,7 @@ describe('useAutomaticTransactionPayToken', () => {
             },
             overrides: {},
           },
-        } as MetaMaskPayTokensFlags);
+        });
 
         selectRelayFixedSpreadMock.mockReturnValue({
           routes: [
@@ -1897,7 +2073,7 @@ describe('useAutomaticTransactionPayToken', () => {
               targetToken: TOKEN_ADDRESS_2_MOCK,
             },
           ],
-        } as RelayFixedSpreadConfig);
+        });
 
         useTransactionMetadataRequestMock.mockReturnValue({
           id: transactionIdMock,
@@ -1923,12 +2099,10 @@ describe('useAutomaticTransactionPayToken', () => {
         // (TOKEN_ADDRESS_2); they resolve to the required destination token
         // (TOKEN_ADDRESS_1) so quotes can be fetched.
         expect(setPayTokenMock).not.toHaveBeenCalledWith({
-          address: TOKEN_ADDRESS_2_MOCK,
-          chainId: CHAIN_ID_2_MOCK,
+          assetId: evmAssetId(TOKEN_ADDRESS_2_MOCK, CHAIN_ID_2_MOCK),
         });
         expect(setPayTokenMock).toHaveBeenCalledWith({
-          address: TOKEN_ADDRESS_1_MOCK,
-          chainId: CHAIN_ID_1_MOCK,
+          assetId: evmAssetId(TOKEN_ADDRESS_1_MOCK, CHAIN_ID_1_MOCK),
         });
       },
     );
@@ -1968,6 +2142,128 @@ describe('useAutomaticTransactionPayToken', () => {
       runHook();
 
       expect(setPayTokenMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('money account flag default', () => {
+    beforeEach(() => {
+      jest.mocked(useIsMoneyAccountFlagDefault).mockReturnValue(true);
+      useTransactionPayAvailableTokensMock.mockReturnValue({
+        availableTokens: [
+          {
+            address: TOKEN_ADDRESS_1_MOCK,
+            chainId: CHAIN_ID_1_MOCK,
+          },
+        ] as AssetType[],
+        hasTokens: true,
+      });
+    });
+
+    it('waits for the money account override instead of selecting a token', () => {
+      runHook();
+
+      expect(setPayTokenMock).not.toHaveBeenCalled();
+    });
+
+    it('selects MUSD once the money account override is applied', () => {
+      const { rerender } = runHook();
+
+      jest
+        .mocked(selectPaymentOverrideByTransactionId)
+        .mockReturnValue(PaymentOverride.MoneyAccount);
+
+      rerender(undefined);
+
+      expect(setPayTokenMock).toHaveBeenCalledWith({
+        assetId: evmAssetId(MUSD_TOKEN_ADDRESS, CHAIN_IDS.MONAD),
+      });
+    });
+  });
+
+  describe('disabled dust tokens', () => {
+    it('skips disabled dust token and selects the enabled token', () => {
+      useTransactionPayAvailableTokensMock.mockReturnValue({
+        availableTokens: [
+          {
+            address: TOKEN_ADDRESS_1_MOCK,
+            chainId: CHAIN_ID_1_MOCK,
+            disabled: true,
+            fiat: { balance: 0.005 },
+          },
+          {
+            address: TOKEN_ADDRESS_2_MOCK,
+            chainId: CHAIN_ID_2_MOCK,
+            disabled: false,
+            fiat: { balance: 5 },
+          },
+        ] as AssetType[],
+        hasTokens: true,
+      });
+
+      runHook();
+
+      expect(setPayTokenMock).toHaveBeenCalledWith({
+        assetId: evmAssetId(TOKEN_ADDRESS_2_MOCK, CHAIN_ID_2_MOCK),
+      });
+    });
+
+    it('falls back to fiat payment when all tokens are disabled and fiat is available', () => {
+      useTransactionPayAvailableTokensMock.mockReturnValue({
+        availableTokens: [
+          {
+            address: TOKEN_ADDRESS_1_MOCK,
+            chainId: CHAIN_ID_1_MOCK,
+            disabled: true,
+            fiat: { balance: 0.005 },
+          },
+        ] as AssetType[],
+        hasTokens: false,
+      });
+
+      jest.mocked(useIsFiatPaymentAvailable).mockReturnValue(true);
+      jest.mocked(useRampsPaymentMethods).mockReturnValue({
+        paymentMethods: [{ id: 'pm-card', name: 'Card' }] as never,
+        selectedPaymentMethod: null,
+        setSelectedPaymentMethod: jest.fn(),
+        isLoading: false,
+        isFetching: false,
+        status: 'success',
+        isSuccess: true,
+        error: null,
+      });
+
+      runHook();
+
+      expect(setPayTokenMock).not.toHaveBeenCalled();
+      expect(
+        Engine.context.TransactionPayController.updateFiatPayment,
+      ).toHaveBeenCalledWith({
+        transactionId: transactionIdMock,
+        callback: expect.any(Function),
+      });
+    });
+
+    it('selects no token when all tokens are disabled and fiat is unavailable', () => {
+      useTransactionPayAvailableTokensMock.mockReturnValue({
+        availableTokens: [
+          {
+            address: TOKEN_ADDRESS_1_MOCK,
+            chainId: CHAIN_ID_1_MOCK,
+            disabled: true,
+            fiat: { balance: 0.005 },
+          },
+        ] as AssetType[],
+        hasTokens: false,
+      });
+
+      jest.mocked(useIsFiatPaymentAvailable).mockReturnValue(false);
+
+      runHook();
+
+      expect(setPayTokenMock).not.toHaveBeenCalled();
+      expect(
+        Engine.context.TransactionPayController.updateFiatPayment,
+      ).not.toHaveBeenCalled();
     });
   });
 });

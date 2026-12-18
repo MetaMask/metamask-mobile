@@ -20,17 +20,19 @@ import {
   FontWeight,
   AvatarNetwork,
   AvatarNetworkSize,
+  Tag,
 } from '@metamask/design-system-react-native';
 import { formatAddress } from '../../../../util/address';
 import { getNetworkImageSource } from '../../../../util/networks';
+import { ACCOUNT_TYPE_LABELS } from '../../../../constants/account-type-labels';
 import type {
-  CopyToastOptions,
   Icon,
   MultichainAddressRowProps,
 } from './MultichainAddressRow.types';
 import {
   MULTICHAIN_ADDRESS_ROW_NETWORK_ICON_TEST_ID,
   MULTICHAIN_ADDRESS_ROW_NETWORK_NAME_TEST_ID,
+  MULTICHAIN_ADDRESS_ROW_ACCOUNT_TYPE_LABEL_TEST_ID,
   MULTICHAIN_ADDRESS_ROW_ADDRESS_TEST_ID,
   MULTICHAIN_ADDRESS_ROW_TEST_ID,
   MULTICHAIN_ADDRESS_ROW_COPY_BUTTON_TEST_ID,
@@ -40,12 +42,16 @@ const MultichainAddressRow = ({
   chainId,
   networkName,
   address,
+  accountType,
   icons,
   copyParams,
   testID = MULTICHAIN_ADDRESS_ROW_TEST_ID,
   ...viewProps
 }: MultichainAddressRowProps) => {
   const networkImageSource = getNetworkImageSource({ chainId });
+  const accountTypeLabel = accountType
+    ? ACCOUNT_TYPE_LABELS[accountType]
+    : undefined;
   const truncatedAddress = useMemo(
     () => formatAddress(address, 'short'),
     [address],
@@ -68,23 +74,6 @@ const MultichainAddressRow = ({
     iconTimerRef.current = setTimeout(() => {
       setIconState('copy');
     }, 400);
-
-    if (copyParams.toastRef?.current && copyParams.toastMessage) {
-      const toastOptions: CopyToastOptions = {
-        variant: 'Plain',
-        labelOptions: [{ label: copyParams.toastMessage ?? '' }],
-        hasNoTimeout: false,
-        closeButtonOptions: {
-          variant: 'Icon',
-          iconName: IconName.Close,
-          onPress: () => copyParams.toastRef?.current?.closeToast(),
-        },
-      };
-      const showToast = copyParams.toastRef.current.showToast as (
-        toastOptions: CopyToastOptions,
-      ) => void;
-      showToast(toastOptions);
-    }
   }, [copyParams]);
 
   // Cleanup effect for icon timer
@@ -117,7 +106,7 @@ const MultichainAddressRow = ({
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       justifyContent={BoxJustifyContent.Between}
-      twClassName="p-4 gap-4"
+      className="gap-4 p-4"
       testID={testID}
       {...viewProps}
     >
@@ -130,17 +119,32 @@ const MultichainAddressRow = ({
       <Box
         flexDirection={BoxFlexDirection.Column}
         alignItems={BoxAlignItems.Start}
-        twClassName="flex-1"
+        className="flex-1"
       >
-        <Text
-          variant={TextVariant.BodyMd}
-          fontWeight={FontWeight.Medium}
-          color={TextColor.TextDefault}
-          numberOfLines={1}
-          testID={MULTICHAIN_ADDRESS_ROW_NETWORK_NAME_TEST_ID}
+        <Box
+          flexDirection={BoxFlexDirection.Row}
+          alignItems={BoxAlignItems.Center}
+          className="gap-1"
         >
-          {networkName}
-        </Text>
+          <Text
+            variant={TextVariant.BodyMd}
+            fontWeight={FontWeight.Medium}
+            color={TextColor.TextDefault}
+            numberOfLines={1}
+            className="shrink"
+            testID={MULTICHAIN_ADDRESS_ROW_NETWORK_NAME_TEST_ID}
+          >
+            {networkName}
+          </Text>
+          {accountTypeLabel && (
+            <Tag
+              testID={MULTICHAIN_ADDRESS_ROW_ACCOUNT_TYPE_LABEL_TEST_ID}
+              className="self-center"
+            >
+              {accountTypeLabel}
+            </Tag>
+          )}
+        </Box>
         <Text
           variant={TextVariant.BodySm}
           color={TextColor.TextAlternative}
@@ -153,7 +157,7 @@ const MultichainAddressRow = ({
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
-        twClassName="gap-4"
+        className="gap-4"
       >
         {copyParams && (
           <ButtonIcon

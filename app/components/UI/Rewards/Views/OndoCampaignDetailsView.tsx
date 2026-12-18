@@ -21,7 +21,6 @@ import {
   BoxAlignItems,
   BoxFlexDirection,
   BoxJustifyContent,
-  HeaderStandard,
   Icon,
   IconColor,
   IconName,
@@ -68,6 +67,8 @@ import {
 } from '../components/Campaigns/OndoLeaderboard.utils';
 import { isCampaignIneligible } from '../utils/ondoCampaignConstants';
 import useTrackRewardsPageView from '../hooks/useTrackRewardsPageView';
+import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
 // ParamListBase requires an index signature, which interfaces don't support
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
@@ -87,6 +88,7 @@ export function resetOndoCampaignDetailsSessionAutoNavigationForTests(): void {
 }
 
 const OndoCampaignDetailsView: React.FC = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
   const route =
@@ -298,7 +300,9 @@ const OndoCampaignDetailsView: React.FC = () => {
         style={tw.style('flex-1 bg-default')}
         testID={CAMPAIGN_DETAILS_TEST_IDS.CONTAINER}
       >
-        <HeaderStandard
+        <HeaderStandardGlass
+          isGlass={isGlassHeader}
+          isFloating={false}
           title={campaign?.name ?? ''}
           onBack={() => navigation.goBack()}
           backButtonProps={{ testID: 'campaign-details-back-button' }}
@@ -324,14 +328,14 @@ const OndoCampaignDetailsView: React.FC = () => {
           contentContainerStyle={tw.style('pb-4')}
         >
           {isCampaignsLoading && !campaign && (
-            <Box twClassName="px-4 pt-4 gap-4">
+            <Box className="gap-4 px-4 pt-4">
               <Skeleton style={tw.style('h-48 rounded-xl')} />
               <Skeleton style={tw.style('h-32 rounded-xl')} />
             </Box>
           )}
 
           {!isCampaignsLoading && hasCampaignsError && !campaign && (
-            <Box twClassName="px-4 pt-4">
+            <Box className="px-4 pt-4">
               <RewardsErrorBanner
                 title={strings('rewards.campaigns_view.error_title')}
                 description={strings(
@@ -352,7 +356,7 @@ const OndoCampaignDetailsView: React.FC = () => {
               {/* Phase 1: Not opted in, show how it works section */}
               {showHowItWorksSection && (
                 <>
-                  <Box twClassName="p-4">
+                  <Box className="p-4">
                     <CampaignHowItWorks
                       howItWorks={
                         campaign.details?.howItWorks as CampaignHowItWorksData
@@ -363,7 +367,7 @@ const OndoCampaignDetailsView: React.FC = () => {
               )}
 
               {showCampaignEndedStats && (
-                <Box twClassName="p-4">
+                <Box className="p-4">
                   <OndoCampaignEndedStats
                     leaderboard={leaderboard}
                     totalUsdDeposited={deposits?.totalUsdDeposited ?? null}
@@ -379,7 +383,7 @@ const OndoCampaignDetailsView: React.FC = () => {
 
               {showStatsSummarySection && (
                 <>
-                  <Box twClassName="p-4">
+                  <Box className="p-4">
                     <Pressable
                       testID="ondo-campaign-details-stats-pressable"
                       onPress={() =>
@@ -395,7 +399,7 @@ const OndoCampaignDetailsView: React.FC = () => {
                       <Box
                         flexDirection={BoxFlexDirection.Row}
                         alignItems={BoxAlignItems.Center}
-                        twClassName="gap-2 mb-3"
+                        className="mb-3 gap-2"
                       >
                         <Text variant={TextVariant.HeadingMd}>
                           {strings('rewards.ondo_campaign_stats.title')}
@@ -437,12 +441,12 @@ const OndoCampaignDetailsView: React.FC = () => {
 
               {showPortfolioSection && (
                 <>
-                  <Box twClassName="p-4">
+                  <Box className="p-4">
                     <Box
                       flexDirection={BoxFlexDirection.Row}
                       alignItems={BoxAlignItems.Center}
                       justifyContent={BoxJustifyContent.Between}
-                      twClassName="mb-4"
+                      className="mb-4"
                     >
                       <Text variant={TextVariant.HeadingMd}>
                         {strings(
@@ -491,8 +495,8 @@ const OndoCampaignDetailsView: React.FC = () => {
 
               {showLeaderboardSection && (
                 <>
-                  <Box twClassName="my-1 border-b border-border-muted" />
-                  <Box twClassName="py-4">
+                  <Box className="my-1 border-b border-border-muted" />
+                  <Box className="py-4">
                     <Pressable
                       onPress={() =>
                         navigation.navigate(
@@ -504,7 +508,7 @@ const OndoCampaignDetailsView: React.FC = () => {
                       <Box
                         flexDirection={BoxFlexDirection.Row}
                         alignItems={BoxAlignItems.Center}
-                        twClassName="gap-2 px-4 mb-1"
+                        className="mb-1 gap-2 px-4"
                       >
                         <Text variant={TextVariant.HeadingMd}>
                           {strings('rewards.ondo_campaign_leaderboard.title')}

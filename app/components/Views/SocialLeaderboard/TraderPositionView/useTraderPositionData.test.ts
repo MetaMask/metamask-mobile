@@ -19,7 +19,7 @@ jest.mock('../../../../selectors/currencyRateController', () => ({
   selectCurrentCurrency: jest.fn(() => 'usd'),
 }));
 
-jest.mock('../utils/chainMapping', () => ({
+jest.mock('../../../UI/SocialFeed/utils/chainMapping', () => ({
   chainNameToId: jest.fn((chain: string) =>
     chain === 'hyperliquid' ? undefined : 'eip155:8453',
   ),
@@ -31,6 +31,7 @@ jest.mock('../../../UI/Bridge/hooks/useAssetMetadata/utils', () => ({
 }));
 
 jest.mock('@metamask/controller-utils', () => ({
+  ...jest.requireActual('@metamask/controller-utils'),
   handleFetch: jest.fn().mockResolvedValue({}),
 }));
 
@@ -173,6 +174,22 @@ describe('useTraderPositionData — facade', () => {
     expect(result.current.isClosed).toBe(true);
     expect(result.current.pnlValue).toBe(200);
     expect(result.current.pnlPercent).toBe(20);
+  });
+
+  it('returns null closed PnL percent when realizedPnl is null', () => {
+    const closedSpot = {
+      ...baseSpotPosition,
+      positionAmount: 0,
+      soldUsd: 1200,
+      realizedPnl: null,
+      pnlValueUsd: null,
+      pnlPercent: null,
+    } as unknown as Position;
+
+    const { result } = renderHook(() => useTraderPositionData(closedSpot));
+
+    expect(result.current.isClosed).toBe(true);
+    expect(result.current.pnlPercent).toBeNull();
   });
 
   it('prefers pnlValueUsd for perp positions', () => {

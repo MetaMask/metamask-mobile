@@ -7,7 +7,9 @@ import {
   PERFORMANCE_CONFIG,
   isAbortError,
   type CandleData,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
+import { buildVenueSymbolKey, parseVenueSymbolKey } from '../venueKeys';
 import DevLogger from '../../../../../core/SDKConnect/utils/DevLogger';
 import Logger from '../../../../../util/Logger';
 import { ensureError } from '../../../../../util/errorUtils';
@@ -154,6 +156,12 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
   private generation = 0;
   private contextGeneration = 0;
   private readonly activeSubscriptionGenerations = new Map<string, number>();
+  // Keys whose controller subscription reported an error with no candles
+  // delivered since.
+  private readonly failedSubscriptions = new Set<string>();
+  // Duration each controller subscription was opened with; the controller
+  // keys its sources on it.
+  private readonly subscriptionDurations = new Map<string, TimeDuration>();
   private static readonly MAX_CONNECT_RETRIES = 50;
   // Upper bound on cached candles per cacheKey. Matches fetchHistoricalCandles
   // so merge-on-update can't cause unbounded memory growth.
@@ -238,6 +246,17 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
   }
 
   /**
+   * Whether a cached candle series is still the live chart price.
+   * Allows one missed candle plus transport jitter before treating it as stale.
+   *
+   * Intervals without an `INTERVAL_MS` entry (currently `1M`) have no fixed
+   * duration, so they are never fresh and callers fall back to the live mid.
+   */
+  public isChartCacheFresh(data: CandleData, nowMs = Date.now()): boolean {
+    return CandleStreamChannel.isCacheFresh(data, nowMs);
+  }
+
+  /**
    * @param getIsInitialized - Getter for connection initialized state.
    * Injected to avoid circular dependency:
    * CandleStreamChannel → PerpsConnectionManager → PerpsStreamManager → CandleStreamChannel
@@ -250,6 +269,8 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
   public override clearCache(): void {
     this.contextGeneration = ++this.generation;
     this.activeSubscriptionGenerations.clear();
+    this.failedSubscriptions.clear();
+    this.subscriptionDurations.clear();
     this.prewarmGeneration += 1;
     this.deferConnectTimers.forEach((timer) => {
       clearTimeout(timer);
@@ -289,6 +310,7 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
     interval: CandlePeriod,
     cacheKey: string,
     delayMs: number,
+    providerId?: PerpsProviderType,
   ): void {
     const hasActiveSubscribers = Array.from(this.subscribers.values()).some(
       (sub) => sub.cacheKey === cacheKey,
@@ -317,7 +339,7 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
       cacheKey,
       setTimeout(() => {
         this.deferConnectTimers.delete(cacheKey);
-        this.connectNow(symbol, interval, cacheKey);
+        this.connectNow(symbol, interval, cacheKey, providerId);
       }, delayMs),
     );
   }
@@ -325,8 +347,14 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
   /**
    * Get cache key for a specific symbol and interval
    */
-  private getCacheKey(symbol: string, interval: CandlePeriod): string {
-    return `${symbol}-${interval}`;
+  private getCacheKey(
+    symbol: string,
+    interval: CandlePeriod,
+    providerId?: PerpsProviderType,
+  ): string {
+    // Venue-scoped cache key (TAT-4407): candles for the same symbol from two
+    // venues are different data. Untagged keys keep the legacy format.
+    return `${buildVenueSymbolKey(symbol, providerId)}-${interval}`;
   }
 
   /**
@@ -338,14 +366,22 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
     symbol: string;
     interval: CandlePeriod;
     duration: TimeDuration;
+    providerId?: PerpsProviderType;
     callback: (data: CandleData) => void;
     onDelivery?: (source: CandleDeliverySource) => void;
     throttleMs?: number;
     onError?: (error: Error) => void;
   }): () => void {
-    const { symbol, interval, callback, onDelivery, throttleMs, onError } =
-      params;
-    const cacheKey = this.getCacheKey(symbol, interval);
+    const {
+      symbol,
+      interval,
+      providerId,
+      callback,
+      onDelivery,
+      throttleMs,
+      onError,
+    } = params;
+    const cacheKey = this.getCacheKey(symbol, interval, providerId);
     const id = Math.random().toString(36);
 
     const subscription: StreamSubscription<CandleData> = {
@@ -376,7 +412,13 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
       onDelivery?.('cache');
       subscription.hasReceivedFirstUpdate = true;
     } else if (cached) {
-      this.prewarmCandles(symbol, interval, params.duration).catch((error) => {
+      this.prewarmCandles(
+        symbol,
+        interval,
+        params.duration,
+        false,
+        providerId,
+      ).catch((error) => {
         DevLogger.log('CandleStreamChannel: Failed to refresh stale cache', {
           symbol,
           interval,
@@ -386,7 +428,7 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
     }
 
     // Ensure WebSocket connected for this symbol+interval
-    this.connect(symbol, interval, cacheKey);
+    this.connect(symbol, interval, cacheKey, providerId);
 
     // Return unsubscribe function
     return () => {
@@ -440,7 +482,29 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
     symbol: string,
     interval: CandlePeriod,
     cacheKey: string,
+    providerId?: PerpsProviderType,
   ): void {
+    const failedUnsubscribe = this.failedSubscriptions.has(cacheKey)
+      ? this.wsSubscriptions.get(cacheKey)
+      : undefined;
+    if (failedUnsubscribe && this.isReadyToSubscribe()) {
+      // New demand on a failed key: the controller may have spent its
+      // retries, and a new reader is what makes it reopen the source.
+      // Join the same source (same duration) before releasing the old
+      // reader. When not ready, the old reader stays until a reconnect.
+      this.wsSubscriptions.delete(cacheKey);
+      this.failedSubscriptions.delete(cacheKey);
+      this.connectNow(
+        symbol,
+        interval,
+        cacheKey,
+        providerId,
+        this.subscriptionDurations.get(cacheKey),
+      );
+      failedUnsubscribe();
+      return;
+    }
+
     // Skip if already connected for this symbol+interval
     if (this.wsSubscriptions.has(cacheKey)) {
       return;
@@ -453,32 +517,39 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
       delay = PERFORMANCE_CONFIG.NavigationParamsDelayMs;
     }
 
-    this.deferConnect(symbol, interval, cacheKey, delay);
+    this.deferConnect(symbol, interval, cacheKey, delay, providerId);
   }
 
   /**
    * Execute the actual WebSocket subscription (called after debounce/defer).
    * Always uses YEAR_TO_DATE duration to fetch maximum candles (500) on initial load.
    */
+  private isReadyToSubscribe(): boolean {
+    return (
+      this.getIsInitialized() &&
+      !Engine.context.PerpsController.isCurrentlyReinitializing()
+    );
+  }
+
   private connectNow(
     symbol: string,
     interval: CandlePeriod,
     cacheKey: string,
+    providerId?: PerpsProviderType,
+    durationOverride?: TimeDuration,
   ): void {
     // Re-check guards: state may have changed during the debounce window
     if (this.wsSubscriptions.has(cacheKey)) {
       return;
     }
-    if (
-      !this.getIsInitialized() ||
-      Engine.context.PerpsController.isCurrentlyReinitializing()
-    ) {
+    if (!this.isReadyToSubscribe()) {
       // Not ready yet — re-defer
       this.deferConnect(
         symbol,
         interval,
         cacheKey,
         PERPS_CONSTANTS.ConnectRetryDelayMs,
+        providerId,
       );
       return;
     }
@@ -490,7 +561,10 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
     // can lazy-load more history via fetchHistoricalCandles on scroll.
     // When cache already has data (revisit), use an even lighter fetch.
     const hasCachedData = this.cache.has(cacheKey);
-    const duration = hasCachedData ? TimeDuration.OneDay : TimeDuration.OneWeek;
+    const duration =
+      durationOverride ??
+      (hasCachedData ? TimeDuration.OneDay : TimeDuration.OneWeek);
+    this.subscriptionDurations.set(cacheKey, duration);
     let deliveryCount = 0;
     const subscribedNetwork = Engine.context.PerpsController.state?.isTestnet
       ? 'testnet'
@@ -502,6 +576,9 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
       symbol,
       interval,
       duration,
+      // Pin an explicit route to its venue (TAT-4407): without this the stream
+      // follows the default provider and rebinds if it changes.
+      ...(providerId ? { providerId } : {}),
       callback: (candleData: CandleData) => {
         if (
           this.activeSubscriptionGenerations.get(cacheKey) !==
@@ -509,6 +586,7 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
         ) {
           return;
         }
+        this.failedSubscriptions.delete(cacheKey);
 
         if (__DEV__) {
           deliveryCount += 1;
@@ -552,6 +630,14 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
           },
         );
 
+        // The controller reports every failed retry; subscribers hear one
+        // error until candles arrive again. Any delivery counts, so a source
+        // whose history loads but whose socket fails reports each attempt.
+        if (this.failedSubscriptions.has(cacheKey)) {
+          return;
+        }
+        this.failedSubscriptions.add(cacheKey);
+
         // Notify all subscribers for this cacheKey of the error
         const matchingSubscribers = Array.from(
           this.subscribers.values(),
@@ -560,9 +646,9 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
           subscriber.onError?.(error);
         });
 
-        // Clean up failed subscription
-        this.activeSubscriptionGenerations.delete(cacheKey);
-        this.wsSubscriptions.delete(cacheKey);
+        // Keep the subscription: the controller keeps this reader attached
+        // and retries the source, so the candles it delivers next must still
+        // reach the chart. Explicit disconnects release it.
       },
     });
 
@@ -588,6 +674,8 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
       return;
     }
     this.activeSubscriptionGenerations.delete(cacheKey);
+    this.failedSubscriptions.delete(cacheKey);
+    this.subscriptionDurations.delete(cacheKey);
     // Cancel any pending deferred connect for this cacheKey
     const timer = this.deferConnectTimers.get(cacheKey);
     if (timer) {
@@ -611,8 +699,9 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
   public getCachedData(
     symbol: string,
     interval: CandlePeriod,
+    providerId?: PerpsProviderType,
   ): CandleData | null {
-    const cacheKey = this.getCacheKey(symbol, interval);
+    const cacheKey = this.getCacheKey(symbol, interval, providerId);
     return this.cache.get(cacheKey) || null;
   }
 
@@ -640,8 +729,9 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
     symbol: string,
     interval: CandlePeriod,
     duration: TimeDuration,
+    providerId?: PerpsProviderType,
   ): Promise<void> {
-    const cacheKey = this.getCacheKey(symbol, interval);
+    const cacheKey = this.getCacheKey(symbol, interval, providerId);
     const cachedData = this.cache.get(cacheKey);
     const contextGeneration = this.contextGeneration;
 
@@ -698,6 +788,7 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
           interval,
           limit,
           endTime,
+          ...(providerId ? { providerId } : {}),
         });
 
       if (contextGeneration !== this.contextGeneration) {
@@ -798,8 +889,9 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
     interval: CandlePeriod,
     duration: TimeDuration,
     force = false,
+    providerId?: PerpsProviderType,
   ): Promise<void> {
-    const cacheKey = this.getCacheKey(symbol, interval);
+    const cacheKey = this.getCacheKey(symbol, interval, providerId);
     const cachedData = this.cache.get(cacheKey);
     const generation = this.prewarmGeneration;
     const requestKey = `${generation}:${cacheKey}`;
@@ -826,7 +918,7 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
         if (this.prewarmRequests.get(requestKey) === pendingRequest) {
           this.prewarmRequests.delete(requestKey);
         }
-        await this.prewarmCandles(symbol, interval, duration, true);
+        await this.prewarmCandles(symbol, interval, duration, true, providerId);
       }
       return;
     }
@@ -843,6 +935,7 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
             interval,
             limit,
             endTime,
+            ...(providerId ? { providerId } : {}),
           });
 
         if (generation !== this.prewarmGeneration) {
@@ -888,6 +981,8 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
    */
   public disconnectAll(): void {
     this.activeSubscriptionGenerations.clear();
+    this.failedSubscriptions.clear();
+    this.subscriptionDurations.clear();
     // Cancel all deferred connect timers
     this.deferConnectTimers.forEach((timer) => {
       clearTimeout(timer);
@@ -932,18 +1027,22 @@ export class CandleStreamChannel extends StreamChannel<CandleData> {
 
     // Re-establish connections for each active cache key
     activeCacheKeys.forEach((cacheKey) => {
-      // Parse coin and interval from cacheKey (format: "coin-interval")
-      // Since coin symbols can contain hyphens (e.g., "ETH-USD"), we need to
-      // split from the right. The interval is always the last segment after the final hyphen.
-      const lastHyphenIndex = cacheKey.lastIndexOf('-');
+      // Strip the optional venue prefix (TAT-4407, format
+      // "venue-scoped symbol + interval"), then parse coin and interval from the
+      // remainder (format: "coin-interval"). Coin symbols can contain hyphens
+      // (e.g., "ETH-USD"), so split from the right — the interval is always
+      // the last segment after the final hyphen.
+      const { symbol: scopedSymbol, providerId } =
+        parseVenueSymbolKey(cacheKey);
+      const lastHyphenIndex = scopedSymbol.lastIndexOf('-');
       if (lastHyphenIndex === -1 || lastHyphenIndex === 0) {
         // Invalid cache key format - skip
         return;
       }
-      const coin = cacheKey.substring(0, lastHyphenIndex);
-      const interval = cacheKey.substring(lastHyphenIndex + 1);
+      const coin = scopedSymbol.substring(0, lastHyphenIndex);
+      const interval = scopedSymbol.substring(lastHyphenIndex + 1);
       if (coin && interval) {
-        this.connect(coin, interval as CandlePeriod, cacheKey);
+        this.connect(coin, interval as CandlePeriod, cacheKey, providerId);
       }
     });
   }

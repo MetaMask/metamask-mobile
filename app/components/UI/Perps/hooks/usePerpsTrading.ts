@@ -1,7 +1,17 @@
 import { useCallback } from 'react';
-import { useSelector } from 'react-redux';
+import { getSelectedEvmAccountFromMessenger } from '@metamask/perps-controller/utils/accountUtils';
 import Engine from '../../../../core/Engine';
-import { selectPerpsTerminalBackendEnabledFlag } from '../selectors/featureFlags';
+import {
+  beginPerpsUiSubmission,
+  settlePerpsUiSubmission,
+  beginPerpsUiCancellation,
+  settlePerpsUiCancellation,
+  type PerpsUiScope,
+} from '../utils/perpsUiObservations';
+import {
+  normalizeOrderEditRejection,
+  type OrderEditRejection,
+} from '../utils/translatePerpsError';
 import { usePerpsNetworkManagement } from './usePerpsNetworkManagement';
 import {
   type AccountState,
@@ -35,6 +45,7 @@ import {
   type SubscribePositionsParams,
   type UpdateMarginParams,
   type UpdatePositionTPSLParams,
+  type PerpsProviderType,
   type WithdrawParams,
   type WithdrawResult,
 } from '@metamask/perps-controller';
@@ -52,20 +63,48 @@ import {
   PERPS_CUF_END_REASON,
   PERPS_CUF_STREAM_TIMEOUT_MS,
 } from '../constants/perpsCufTags';
+import {
+  claimPriceRows,
+  getPriceRegistrationKey,
+} from '../providers/priceRowSource';
 
 /**
  * UI-facing params for fetching markets.
  *
  * `useTerminalApi` is source-selection policy, not market-query intent, so it is
- * intentionally hidden from callers. The hook injects the source flag, and the
- * controller owns Terminal-first fetching with HyperLiquid fallback. Callers
+ * intentionally hidden from callers. The hook always requests the Terminal
+ * source, and the controller owns Terminal-first fetching with HyperLiquid fallback. Callers
  * should only describe query intent (symbols, dex, standalone, filters, etc.).
  */
 export type MobileGetMarketsParams = Omit<GetMarketsParams, 'useTerminalApi'>;
 
+/** A controller edit result, with a refused edit's outcome normalized for the UI. */
+export type EditOrderResult = OrderResult & { rejection?: OrderEditRejection };
+
 type MobileCancelOrderParams = CancelOrderParams & {
   skipCufConfirmationTrace?: boolean;
 };
+
+/** Read public issuing identity synchronously inside the diagnostic capture guard. */
+function getIssuingPerpsUiScope(
+  controller: typeof Engine.context.PerpsController,
+  params: Pick<CancelOrderParams, 'symbol' | 'providerId'>,
+): PerpsUiScope {
+  return {
+    account:
+      getSelectedEvmAccountFromMessenger(
+        Engine.controllerMessenger,
+      )?.address.toLowerCase() ?? null,
+    provider: params.providerId ?? controller.state?.activeProvider ?? null,
+    network:
+      controller.state?.isTestnet === undefined
+        ? null
+        : controller.state.isTestnet
+          ? 'testnet'
+          : 'mainnet',
+    market: params.symbol,
+  };
+}
 
 /**
  * Hook for trading operations
@@ -73,12 +112,24 @@ type MobileCancelOrderParams = CancelOrderParams & {
  */
 export function usePerpsTrading() {
   const { ensureArbitrumNetworkExists } = usePerpsNetworkManagement();
-  const useTerminalApi = useSelector(selectPerpsTerminalBackendEnabledFlag);
 
   const placeOrder = useCallback(
     async (params: OrderParams): Promise<OrderResult> => {
       const controller = Engine.context.PerpsController;
-      return controller.placeOrder(params);
+      const requestId = __DEV__
+        ? beginPerpsUiSubmission(
+            () => getIssuingPerpsUiScope(controller, params),
+            params,
+          )
+        : undefined;
+      try {
+        const result = await controller.placeOrder(params);
+        settlePerpsUiSubmission(requestId, result);
+        return result;
+      } catch (error) {
+        settlePerpsUiSubmission(requestId);
+        throw error;
+      }
     },
     [],
   );
@@ -89,8 +140,26 @@ export function usePerpsTrading() {
       ...params
     }: MobileCancelOrderParams): Promise<CancelOrderResult> => {
       const controller = Engine.context.PerpsController;
+      const requestId = __DEV__
+        ? beginPerpsUiCancellation(
+            () => getIssuingPerpsUiScope(controller, params),
+            params,
+          )
+        : undefined;
+      const dispatch = async (): Promise<CancelOrderResult> => {
+        let result: CancelOrderResult;
+        try {
+          result = await controller.cancelOrder(params);
+        } catch (error) {
+          settlePerpsUiCancellation(requestId);
+          throw error;
+        }
+        // Diagnostic sanitization is nonthrowing and cannot change this outcome.
+        settlePerpsUiCancellation(requestId, result);
+        return result;
+      };
       if (skipCufConfirmationTrace) {
-        return controller.cancelOrder(params);
+        return dispatch();
       }
       // Confirmation CUF: every cancel UI path funnels through here; the span
       // ends when the stream no longer lists the order.
@@ -105,7 +174,7 @@ export function usePerpsTrading() {
         PERPS_CUF_STREAM_TIMEOUT_MS,
       );
       try {
-        const result = await controller.cancelOrder(params);
+        const result = await dispatch();
         controllerSettled = true;
         if (!result?.success) {
           endPerpsCufTrace({
@@ -147,7 +216,7 @@ export function usePerpsTrading() {
          */
         watchPriceUpdate?: boolean;
       },
-    ): Promise<OrderResult> => {
+    ): Promise<EditOrderResult> => {
       const { watchPriceUpdate, ...controllerParams } = params;
       const controller = Engine.context.PerpsController;
       const editCufOpId = startPerpsCufTrace({
@@ -189,7 +258,13 @@ export function usePerpsTrading() {
             },
           });
         }
-        return result;
+        return result?.success
+          ? result
+          : {
+              ...result,
+              success: false,
+              rejection: normalizeOrderEditRejection(result),
+            };
       } catch (error) {
         endPerpsCufTrace({
           id: editCufOpId,
@@ -217,10 +292,10 @@ export function usePerpsTrading() {
       const controller = Engine.context.PerpsController;
       return controller.getMarkets({
         ...params,
-        useTerminalApi,
+        useTerminalApi: true,
       });
     },
-    [useTerminalApi],
+    [],
   );
 
   const getPositions = useCallback(
@@ -242,7 +317,16 @@ export function usePerpsTrading() {
   const subscribeToPrices = useCallback(
     (subscription: SubscribePricesParams): (() => void) => {
       const controller = Engine.context.PerpsController;
-      return controller.subscribeToPrices(subscription);
+      // Record which stream each row came from, so a focused stream that shares
+      // the aggregated cache cannot treat this stream's rows as its own ticks.
+      const registrationKey = getPriceRegistrationKey(subscription);
+      return controller.subscribeToPrices({
+        ...subscription,
+        callback: (updates) => {
+          claimPriceRows(registrationKey, updates);
+          subscription.callback(updates);
+        },
+      });
     },
     [],
   );
@@ -266,23 +350,41 @@ export function usePerpsTrading() {
   const depositWithConfirmation = useCallback(
     async (
       amount?: string,
+      options?: { providerId?: PerpsProviderType },
     ): Promise<{
       result: Promise<string>;
     }> => {
       await ensureArbitrumNetworkExists();
       const controller = Engine.context.PerpsController;
-      return controller.depositWithConfirmation({ amount, placeOrder: false });
+      return controller.depositWithConfirmation({
+        amount,
+        placeOrder: false,
+        ...(options?.providerId ? { providerId: options.providerId } : {}),
+      });
     },
     [ensureArbitrumNetworkExists],
   );
 
-  const depositWithOrder = useCallback(async (): Promise<{
-    result: Promise<string>;
-  }> => {
-    await ensureArbitrumNetworkExists();
-    const controller = Engine.context.PerpsController;
-    return controller.depositWithOrder();
-  }, [ensureArbitrumNetworkExists]);
+  const depositWithOrder = useCallback(
+    async (options?: {
+      providerId?: PerpsProviderType;
+    }): Promise<{
+      result: Promise<string>;
+    }> => {
+      await ensureArbitrumNetworkExists();
+      const controller = Engine.context.PerpsController;
+      // An explicit venue goes through depositWithConfirmation; otherwise keep
+      // the controller's default-routed depositWithOrder.
+      if (options?.providerId) {
+        return controller.depositWithConfirmation({
+          placeOrder: true,
+          providerId: options.providerId,
+        });
+      }
+      return controller.depositWithOrder();
+    },
+    [ensureArbitrumNetworkExists],
+  );
 
   const clearDepositResult = useCallback((): void => {
     const controller = Engine.context.PerpsController;

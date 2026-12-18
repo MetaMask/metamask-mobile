@@ -95,7 +95,7 @@ describe('usePerpsActions', () => {
     result.current.handlePerpsAction?.('long');
 
     // Assert
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.MODALS.ROOT, {
       screen: Routes.PERPS.ORDER_REDIRECT,
       params: expect.objectContaining({
         direction: 'long',
@@ -127,12 +127,46 @@ describe('usePerpsActions', () => {
     result.current.handlePerpsAction?.('short');
 
     // Assert
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.MODALS.ROOT, {
       screen: Routes.PERPS.ORDER_REDIRECT,
       params: expect.objectContaining({
         direction: 'short',
         asset: 'BTC',
       }),
+    });
+  });
+
+  it('opens the Trade sheet over Token Details', () => {
+    // Arrange
+    mockUsePerpsMarketForAsset.mockReturnValue({
+      hasPerpsMarket: true,
+      marketData: {
+        symbol: 'ETH',
+        name: 'ETH',
+        maxLeverage: '50x',
+        price: '',
+        change24h: '',
+        change24hPercent: '',
+        volume: '',
+      },
+      isLoading: false,
+      error: null,
+    });
+
+    const { result } = renderHook(() => usePerpsActions({ symbol: 'ETH' }));
+
+    // Act
+    result.current.handlePerpsAction?.('long');
+
+    // Assert
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.MODALS.ROOT, {
+      screen: Routes.PERPS.ORDER_REDIRECT,
+      params: {
+        direction: 'long',
+        asset: 'ETH',
+        stayOnCurrentScreen: true,
+      },
     });
   });
 
@@ -170,7 +204,7 @@ describe('usePerpsActions', () => {
     });
   });
 
-  it('passes null symbol through to usePerpsMarketForAsset', () => {
+  it('passes an empty symbol to usePerpsMarketForAsset when symbol is null', () => {
     // Arrange
     mockUsePerpsMarketForAsset.mockReturnValue({
       hasPerpsMarket: false,
@@ -183,7 +217,7 @@ describe('usePerpsActions', () => {
     renderHook(() => usePerpsActions({ symbol: null }));
 
     // Assert
-    expect(mockUsePerpsMarketForAsset).toHaveBeenCalledWith(null);
+    expect(mockUsePerpsMarketForAsset).toHaveBeenCalledWith('', false);
   });
 
   it('does not navigate when marketData is null even if called', () => {
@@ -222,5 +256,49 @@ describe('usePerpsActions', () => {
     // Assert
     expect(result.current.isLoading).toBe(true);
     expect(result.current.error).toBe('Network error');
+  });
+  describe('RWA tokens', () => {
+    beforeEach(() => {
+      mockUsePerpsMarketForAsset.mockReturnValue({
+        hasPerpsMarket: false,
+        marketData: null,
+        isLoading: false,
+        error: null,
+      });
+    });
+
+    it('matches HIP-3 markets by the token rwaData ticker', () => {
+      renderHook(() =>
+        usePerpsActions({
+          symbol: 'MSFT',
+          token: { rwaData: { ticker: 'MSFT' } },
+        }),
+      );
+
+      expect(mockUsePerpsMarketForAsset).toHaveBeenLastCalledWith('MSFT', true);
+    });
+
+    it('falls back to the symbol when the rwaData ticker is empty', () => {
+      renderHook(() =>
+        usePerpsActions({
+          symbol: 'MSFT',
+          token: { rwaData: { ticker: '' } },
+        }),
+      );
+
+      expect(mockUsePerpsMarketForAsset).toHaveBeenLastCalledWith(
+        'MSFT',
+        false,
+      );
+    });
+
+    it('uses exact symbol matching when the token has no rwaData', () => {
+      renderHook(() => usePerpsActions({ symbol: 'AAPL', token: {} }));
+
+      expect(mockUsePerpsMarketForAsset).toHaveBeenLastCalledWith(
+        'AAPL',
+        false,
+      );
+    });
   });
 });

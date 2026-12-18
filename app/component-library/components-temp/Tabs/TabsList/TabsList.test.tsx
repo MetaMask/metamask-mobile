@@ -1,6 +1,6 @@
 // Third party dependencies.
 import React from 'react';
-import { render, fireEvent, act } from '@testing-library/react-native';
+import { render, fireEvent, act, screen } from '@testing-library/react-native';
 import { View, InteractionManager } from 'react-native';
 
 // External dependencies.
@@ -368,7 +368,7 @@ describe('TabsList', () => {
 
     // Act
     const { getByText } = render(
-      <TabsList twClassName="bg-background-alternative" padding={4}>
+      <TabsList className="bg-background-alternative" padding={4}>
         {tabs.map((label, index) => (
           <View key={`tab${index}`} {...({ tabLabel: label } as TabViewProps)}>
             <Text>{label} Content</Text>
@@ -750,6 +750,30 @@ describe('TabsList', () => {
     });
   });
 
+  describe('End Accessory', () => {
+    it('passes endAccessory from child props to the tab', () => {
+      const { getByTestId, queryByTestId } = render(
+        <TabsList testID="tabs-list">
+          <View key="tab1" {...({ tabLabel: 'Tab 1' } as TabViewProps)}>
+            <Text>Tab 1 Content</Text>
+          </View>
+          <View
+            key="tab2"
+            {...({
+              tabLabel: 'Tab 2',
+              endAccessory: <View testID="tab-2-end-accessory" />,
+            } as TabViewProps)}
+          >
+            <Text>Tab 2 Content</Text>
+          </View>
+        </TabsList>,
+      );
+
+      expect(getByTestId('tab-2-end-accessory')).toBeOnTheScreen();
+      expect(queryByTestId('tab-1-end-accessory')).toBeNull();
+    });
+  });
+
   describe('Gesture Detection', () => {
     it('renders with GestureDetector wrapper', () => {
       // Arrange & Act
@@ -877,5 +901,24 @@ describe('TabsList', () => {
       expect(getByText('Tab 3 Content')).toBeOnTheScreen();
       expect(ref.current?.getCurrentIndex()).toBe(2);
     });
+  });
+
+  it('applies tabsListContentClassName to the tab content container', () => {
+    // Arrange
+    const contentClassName = 'mt-2 flex-1 px-4 bg-muted';
+
+    // Act
+    render(
+      <TabsList tabsListContentClassName="bg-muted">
+        <View {...({ tabLabel: 'Tab 1' } as TabViewProps)}>
+          <Text>Tab 1 Content</Text>
+        </View>
+      </TabsList>,
+    );
+
+    // Assert
+    expect(
+      screen.UNSAFE_getAllByProps({ className: contentClassName }).length,
+    ).toBeGreaterThan(0);
   });
 });

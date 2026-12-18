@@ -8,12 +8,13 @@ import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import Routes from '../../../../../constants/navigation/Routes';
 import { strings } from '../../../../../../locales/i18n';
 import { flushPromises } from '../../../../../util/test/utils';
+import { mockTheme } from '../../../../../util/theme';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { createMockUseAnalyticsHook } from '../../../../../util/test/analyticsMock';
 
 import usePoolStakedDeposit from '../../hooks/usePoolStakedDeposit';
 import { GasImpactModalRouteParams } from './GasImpactModal.types';
-import GasImpactModal from './index';
+import GasImpactModal, { GAS_IMPACT_MODAL_CLOSE_BUTTON_TEST_ID } from './index';
 
 const MOCK_SELECTED_INTERNAL_ACCOUNT = {
   address: '0x123',
@@ -29,6 +30,13 @@ const mockRouteParams: GasImpactModalRouteParams = {
   estimatedGasFeePercentage: '35%',
   chainId: '1',
 };
+
+jest.mock(
+  '../../../../../selectors/featureFlagController/glassHeaders',
+  () => ({
+    selectGlassHeadersEnabled: jest.fn(() => false),
+  }),
+);
 
 jest.mock('@react-navigation/native', () => {
   const actualReactNavigation = jest.requireActual('@react-navigation/native');
@@ -107,6 +115,26 @@ describe('GasImpactModal', () => {
     expect(getByText(strings('stake.proceed_anyway'))).toBeOnTheScreen();
   });
 
+  it('uses the standard sheet title size and centers the warning', () => {
+    const { getByText, getByTestId } = renderGasImpactModal();
+
+    expect(getByText(strings('stake.gas_cost_impact'))).toHaveStyle({
+      fontSize: mockTheme.typography.sHeadingSM.fontSize,
+    });
+    // The legacy BottomSheetHeader hardcoded this one size up.
+    expect(getByTestId(GAS_IMPACT_MODAL_CLOSE_BUTTON_TEST_ID)).toHaveStyle({
+      height: 32,
+      width: 32,
+    });
+    expect(
+      getByText(
+        strings('stake.gas_cost_impact_warning', {
+          percentOverDeposit: 30,
+        }),
+      ),
+    ).toHaveStyle({ textAlign: 'center' });
+  });
+
   it('closes gas impact modal on cancel', () => {
     const { getByText } = renderGasImpactModal();
 
@@ -135,11 +163,11 @@ describe('GasImpactModal', () => {
 
       expect(mockNavigate).toHaveBeenCalledTimes(1);
       expect(mockNavigate).toHaveBeenCalledWith('StakeScreens', {
-        screen: Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+        screen: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
       });
     });
 
-    it('redesigned stake deposit confirmation view', async () => {
+    it('stake deposit confirmation view', async () => {
       const attemptDepositTransactionMock = jest.fn().mockResolvedValue({});
 
       usePoolStakedDepositMock.mockReturnValue({
@@ -157,7 +185,7 @@ describe('GasImpactModal', () => {
 
       expect(mockNavigate).toHaveBeenCalledTimes(1);
       expect(mockNavigate).toHaveBeenCalledWith('StakeScreens', {
-        screen: Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+        screen: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
       });
 
       expect(attemptDepositTransactionMock).toHaveBeenCalledTimes(1);
@@ -191,7 +219,7 @@ describe('GasImpactModal', () => {
     });
   });
 
-  describe('redesigned stake deposit flow', () => {
+  describe('stake deposit flow', () => {
     it('handles case when attemptDepositTransaction is undefined', async () => {
       usePoolStakedDepositMock.mockReturnValue({
         attemptDepositTransaction: undefined,

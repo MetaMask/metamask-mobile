@@ -7,12 +7,7 @@ import {
   InfuraNetworkType,
   BUILT_IN_NETWORKS,
 } from '@metamask/controller-utils';
-import {
-  ///: BEGIN:ONLY_INCLUDE_IF(keyring-snaps)
-  CaipChainId,
-  ///: END:ONLY_INCLUDE_IF
-  Hex,
-} from '@metamask/utils';
+import { CaipChainId, Hex } from '@metamask/utils';
 import { POPULAR_NETWORK_CHAIN_IDS } from '../../../constants/popular-networks';
 import {
   selectEvmNetworkConfigurationsByChainId,
@@ -42,9 +37,7 @@ interface UseSwitchNetworksProps {
 interface UseSwitchNetworksReturn {
   onSetRpcTarget: (networkConfiguration: NetworkConfiguration) => Promise<void>;
   onNetworkChange: (type: InfuraNetworkType) => Promise<void>;
-  ///: BEGIN:ONLY_INCLUDE_IF(keyring-snaps)
   onNonEvmNetworkChange: (chainId: CaipChainId) => Promise<void>;
-  ///: END:ONLY_INCLUDE_IF
 }
 
 /**
@@ -104,15 +97,6 @@ export function useSwitchNetworks({
           origin,
           networkConfigurationId,
         );
-        (
-          SelectedNetworkController as typeof SelectedNetworkController & {
-            update: (
-              fn: (state: { activeDappNetwork: string | null }) => void,
-            ) => void;
-          }
-        ).update((state: { activeDappNetwork: string | null }) => {
-          state.activeDappNetwork = networkConfigurationId;
-        });
         dismissModal?.();
       } else {
         trace({
@@ -164,23 +148,11 @@ export function useSwitchNetworks({
         op: TraceOperation.SwitchBuiltInNetwork,
       });
 
-      const {
-        MultichainNetworkController,
-        AccountTrackerController,
-        SelectedNetworkController,
-      } = Engine.context;
+      const { MultichainNetworkController, SelectedNetworkController } =
+        Engine.context;
 
       if (domainIsConnectedDapp) {
         SelectedNetworkController.setNetworkClientIdForDomain(origin, type);
-        (
-          SelectedNetworkController as typeof SelectedNetworkController & {
-            update: (
-              fn: (state: { activeDappNetwork: string | null }) => void,
-            ) => void;
-          }
-        ).update((state: { activeDappNetwork: string | null }) => {
-          state.activeDappNetwork = type;
-        });
         dismissModal?.();
       } else {
         const networkConfiguration =
@@ -195,8 +167,6 @@ export function useSwitchNetworks({
         await MultichainNetworkController.setActiveNetwork(clientId);
 
         closeRpcModal?.();
-        AccountTrackerController.refresh([clientId]);
-
         dismissModal?.();
       }
       endTrace({ name: TraceName.SwitchBuiltInNetwork });
@@ -228,8 +198,6 @@ export function useSwitchNetworks({
     ],
   );
 
-  ///: BEGIN:ONLY_INCLUDE_IF(keyring-snaps)
-
   const onNonEvmNetworkChange = useCallback(
     async (chainId: CaipChainId) => {
       await Engine.context.MultichainNetworkController.setActiveNetwork(
@@ -239,13 +207,10 @@ export function useSwitchNetworks({
     },
     [dismissModal],
   );
-  ///: END:ONLY_INCLUDE_IF
 
   return {
     onSetRpcTarget,
     onNetworkChange,
-    ///: BEGIN:ONLY_INCLUDE_IF(keyring-snaps)
     onNonEvmNetworkChange,
-    ///: END:ONLY_INCLUDE_IF
   };
 }

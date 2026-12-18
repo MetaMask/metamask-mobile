@@ -151,8 +151,6 @@ jest.mock('../../../core/Engine', () => ({
         '0x64': true,
       },
     },
-    CurrencyRateController: { updateExchangeRate: jest.fn() },
-    AccountTrackerController: { refresh: jest.fn() },
     SelectedNetworkController: {
       setNetworkClientIdForDomain: jest.fn(),
       update: jest.fn(),

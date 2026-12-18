@@ -1,11 +1,14 @@
 import React from 'react';
-import BigNumber from 'bignumber.js';
 import {
   Box,
   BoxAlignItems,
   Button,
   ButtonVariant,
   FontWeight,
+  Icon,
+  IconColor,
+  IconName,
+  IconSize,
   SensitiveText,
   SensitiveTextLength,
   Skeleton,
@@ -14,64 +17,179 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../../locales/i18n';
-import type { PredictBalance } from '../../../types';
+import type { PredictPortfolioSummary } from '../../../types';
 import { PredictPortfolioScreenTestIds } from '../PredictPortfolioScreen.testIds';
-
-const formatUsd = (value: string): string =>
-  `$${new BigNumber(value).toFixed(2, BigNumber.ROUND_HALF_UP)}`;
+import {
+  formatUnrealizedPnl,
+  formatUsdAmount,
+  pnlToneClassName,
+} from '../../../utils/portfolioFormatting';
 
 interface PortfolioSummaryCardProps {
-  balance?: PredictBalance;
+  summary?: PredictPortfolioSummary;
   isLoading: boolean;
   isPrivacyMode: boolean;
   onRetry: () => void;
+  depositStatus?: React.ReactNode;
 }
 
+const RowDivider = () => <Box className="h-px bg-default" />;
+
+const SummaryRow = ({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) => (
+  <Box className="flex-row items-center justify-between px-4 py-3">
+    <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
+      {label}
+    </Text>
+    {children}
+  </Box>
+);
+
+interface SummaryValueProps {
+  value: string;
+  isPrivacyMode: boolean;
+  testID: string;
+  length?: SensitiveTextLength;
+  className?: string;
+}
+
+const SummaryValue = ({
+  value,
+  isPrivacyMode,
+  testID,
+  length = SensitiveTextLength.Short,
+  className,
+}: SummaryValueProps) => (
+  <SensitiveText
+    variant={TextVariant.BodyMd}
+    fontWeight={FontWeight.Medium}
+    color={TextColor.TextDefault}
+    isHidden={isPrivacyMode}
+    length={length}
+    className={className}
+    testID={testID}
+  >
+    {value}
+  </SensitiveText>
+);
+
+const SummarySkeleton = ({ width }: { width: number }) => (
+  <Skeleton height={20} width={width} className="rounded-md" />
+);
+
+const SummaryLoadingRows = () => (
+  <Box testID={PredictPortfolioScreenTestIds.SUMMARY_LOADING}>
+    <SummaryRow label={strings('predict_next.available_balance')}>
+      <SummarySkeleton width={80} />
+    </SummaryRow>
+    <RowDivider />
+    <SummaryRow label={strings('predict_next.portfolio.unrealized_pnl')}>
+      <SummarySkeleton width={120} />
+    </SummaryRow>
+  </Box>
+);
+
+const SummaryUnavailable = ({ onRetry }: { onRetry: () => void }) => (
+  <Box alignItems={BoxAlignItems.Start} className="gap-1 px-4 py-3">
+    <Text
+      variant={TextVariant.BodyMd}
+      color={TextColor.TextAlternative}
+      testID={PredictPortfolioScreenTestIds.SUMMARY_ERROR}
+    >
+      {strings('predict_next.portfolio.summary_unavailable')}
+    </Text>
+    <Button
+      variant={ButtonVariant.Tertiary}
+      onPress={onRetry}
+      testID={PredictPortfolioScreenTestIds.SUMMARY_RETRY}
+    >
+      {strings('predict_next.balance_unavailable.retry')}
+    </Button>
+  </Box>
+);
+
+const SummaryRows = ({
+  summary,
+  isPrivacyMode,
+}: {
+  summary: PredictPortfolioSummary;
+  isPrivacyMode: boolean;
+}) => (
+  <>
+    <SummaryRow label={strings('predict_next.available_balance')}>
+      <SummaryValue
+        value={formatUsdAmount(summary.availableBalance)}
+        isPrivacyMode={isPrivacyMode}
+        testID={PredictPortfolioScreenTestIds.BALANCE_VALUE}
+      />
+    </SummaryRow>
+    <RowDivider />
+    <SummaryRow label={strings('predict_next.portfolio.unrealized_pnl')}>
+      <SummaryValue
+        value={formatUnrealizedPnl(summary)}
+        isPrivacyMode={isPrivacyMode}
+        className={pnlToneClassName(summary.unrealizedPnl)}
+        testID={PredictPortfolioScreenTestIds.UNREALIZED_PNL}
+      />
+    </SummaryRow>
+    {summary.complete ? null : (
+      <Box
+        className="flex-row items-start gap-1.5 px-4 pb-3"
+        testID={PredictPortfolioScreenTestIds.SUMMARY_INCOMPLETE}
+      >
+        <Icon
+          name={IconName.Info}
+          size={IconSize.Sm}
+          color={IconColor.WarningDefault}
+          className="mt-0.5 shrink-0"
+        />
+        <Text
+          variant={TextVariant.BodyXs}
+          color={TextColor.WarningDefault}
+          className="min-w-0 flex-1"
+        >
+          {strings('predict_next.portfolio.summary_incomplete')}
+        </Text>
+      </Box>
+    )}
+  </>
+);
+
+/**
+ * Renders the backend-computed Portfolio Summary. Every figure is formatted
+ * from the Summary as served; nothing is summed from loaded rows. An
+ * incomplete Summary keeps its values and says that it is partial.
+ */
 export const PortfolioSummaryCard = ({
-  balance,
+  summary,
   isLoading,
   isPrivacyMode,
   onRetry,
-}: PortfolioSummaryCardProps) => (
-  <Box
-    twClassName="my-4 flex-row items-center justify-between rounded-xl bg-muted px-4 py-3"
-    testID={PredictPortfolioScreenTestIds.SUMMARY_CARD}
-  >
-    <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
-      {strings('predict_next.available_balance')}
-    </Text>
-    {isLoading ? (
-      <Skeleton
-        height={20}
-        width={80}
-        testID={PredictPortfolioScreenTestIds.BALANCE_LOADING}
-      />
-    ) : !balance ? (
-      <Box alignItems={BoxAlignItems.End} gap={1}>
-        <Text
-          variant={TextVariant.BodyMd}
-          testID={PredictPortfolioScreenTestIds.BALANCE_ERROR}
-        >
-          —
-        </Text>
-        <Button
-          variant={ButtonVariant.Tertiary}
-          onPress={onRetry}
-          testID={PredictPortfolioScreenTestIds.BALANCE_RETRY}
-        >
-          {strings('predict_next.balance_unavailable.retry')}
-        </Button>
-      </Box>
-    ) : (
-      <SensitiveText
-        variant={TextVariant.BodyMd}
-        fontWeight={FontWeight.Medium}
-        isHidden={isPrivacyMode}
-        length={SensitiveTextLength.Medium}
-        testID={PredictPortfolioScreenTestIds.BALANCE_VALUE}
+  depositStatus,
+}: PortfolioSummaryCardProps) => {
+  let content: React.ReactNode;
+  if (isLoading) {
+    content = <SummaryLoadingRows />;
+  } else if (!summary) {
+    content = <SummaryUnavailable onRetry={onRetry} />;
+  } else {
+    content = <SummaryRows summary={summary} isPrivacyMode={isPrivacyMode} />;
+  }
+
+  return (
+    <Box className="gap-3 py-4">
+      <Box
+        className="rounded-xl bg-muted"
+        testID={PredictPortfolioScreenTestIds.SUMMARY_CARD}
       >
-        {formatUsd(balance.available)}
-      </SensitiveText>
-    )}
-  </Box>
-);
+        {content}
+      </Box>
+      {depositStatus}
+    </Box>
+  );
+};

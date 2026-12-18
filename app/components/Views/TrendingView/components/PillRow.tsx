@@ -43,7 +43,7 @@ const PillRow: React.FC<PillRowProps> = ({
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="gap-2"
+          className="gap-2"
         >
           {pills.map((pill) => {
             const isSelected = activeKey === pill.key;
@@ -55,7 +55,7 @@ const PillRow: React.FC<PillRowProps> = ({
                 onPress={() => onSelect(pill.key)}
                 testID={`${testIdPrefix}-pill-${pill.key}`}
                 style={tw.style(
-                  'rounded-xl px-[12px] py-2',
+                  'rounded-full px-[12px] py-2',
                   isSelected ? 'bg-icon-default' : 'bg-muted',
                 )}
               >

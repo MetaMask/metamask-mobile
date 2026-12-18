@@ -333,6 +333,19 @@ export type PredictControllerSelectPaymentTokenAction = {
   handler: PredictController['selectPaymentToken'];
 };
 
+/**
+ * Moves an active buy order from `PREVIEW` to `PAY_WITH_ANY_TOKEN` without
+ * setting an ERC-20 `selectedPaymentToken` (used when funding from Money
+ * Account, whose pay token lives on `TransactionPayController`).
+ *
+ * Also clears any stale ERC-20 `selectedPaymentToken` so subsequent order
+ * analytics and failure banners do not attribute the buy to a previous token.
+ */
+export type PredictControllerEnterPayWithAnyTokenAction = {
+  type: `PredictController:enterPayWithAnyToken`;
+  handler: PredictController['enterPayWithAnyToken'];
+};
+
 export type PredictControllerClearActiveOrderAction = {
   type: `PredictController:clearActiveOrder`;
   handler: PredictController['clearActiveOrder'];
@@ -376,6 +389,25 @@ export type PredictControllerGetAccountStateAction = {
 export type PredictControllerGetBalanceAction = {
   type: `PredictController:getBalance`;
   handler: PredictController['getBalance'];
+};
+
+/**
+ * Checks whether the gas station can pay a withdraw of `amountRaw` in pUSD.
+ *
+ * The withdraw confirmation simulates an unsigned `pUSD.transfer` from the
+ * EOA, which holds no pUSD, so its gas fee token list is always empty before
+ * `beforeSign` swaps in the Safe call. This quotes gas fee tokens for the
+ * real Safe call instead. Deposit-wallet withdraws always return `true`
+ * because the relayer pays their gas.
+ *
+ * @param params - The parameters.
+ * @param params.address - The EOA that owns the Predict account.
+ * @param params.amountRaw - The pUSD amount to withdraw, in raw units.
+ * @returns `true` when pUSD can pay the withdraw gas.
+ */
+export type PredictControllerIsWithdrawGasFeeTokenAvailableAction = {
+  type: `PredictController:isWithdrawGasFeeTokenAvailable`;
+  handler: PredictController['isWithdrawGasFeeTokenAvailable'];
 };
 
 export type PredictControllerPrepareWithdrawAction = {
@@ -454,6 +486,7 @@ export type PredictControllerMethodActions =
   | PredictControllerOnPlaceOrderSuccessAction
   | PredictControllerClearActiveOrderTransactionIdAction
   | PredictControllerSelectPaymentTokenAction
+  | PredictControllerEnterPayWithAnyTokenAction
   | PredictControllerClearActiveOrderAction
   | PredictControllerSetSelectedPaymentTokenAction
   | PredictControllerDepositWithConfirmationAction
@@ -461,6 +494,7 @@ export type PredictControllerMethodActions =
   | PredictControllerClearPendingDepositAction
   | PredictControllerGetAccountStateAction
   | PredictControllerGetBalanceAction
+  | PredictControllerIsWithdrawGasFeeTokenAvailableAction
   | PredictControllerPrepareWithdrawAction
   | PredictControllerBeforePublishAction
   | PredictControllerBeforeSignAction

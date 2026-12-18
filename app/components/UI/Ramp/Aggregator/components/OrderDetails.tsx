@@ -6,21 +6,27 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useSelector } from 'react-redux';
-import { Order, OrderStatusEnum } from '@consensys/on-ramp-sdk';
-import { OrderOrderTypeEnum } from '@consensys/on-ramp-sdk/dist/API';
+import {
+  Order,
+  OrderStatusEnum,
+  OrderOrderTypeEnum,
+} from '@metamask/money-mvmt-sdk';
 import Feather from 'react-native-vector-icons/Feather';
 import Box from './Box';
 import { toDateFormat } from '../../../../../util/date';
 import { useTheme } from '../../../../../util/theme';
 import { strings } from '../../../../../../locales/i18n';
 import {
-  renderFiat,
   renderFromTokenMinimalUnit,
   toTokenMinimalUnit,
 } from '../../../../../util/number/bigint';
+import { useFormatters } from '../../../../hooks/useFormatters';
 import { FiatOrder, getProviderName } from '../../../../../reducers/fiatOrders';
-import { useLegacySwapsBlockExplorer } from '../../../Bridge/hooks/useLegacySwapsBlockExplorer';
+import { useActivityBlockExplorer } from '../../../../Views/ActivityDetails/hooks/useActivityBlockExplorer';
+import {
+  getRampOrderTransactionHash,
+  toFiatOrderCaipChainId,
+} from '../../../../../util/activity-adapters/adapters/ramp-order-helpers';
 import Spinner from '../../../AnimatedSpinner';
 import useAnalytics from '../../hooks/useAnalytics';
 import { analytics } from '../../../../../util/analytics/analytics';
@@ -29,8 +35,7 @@ import { trackBlockExplorerLinkClicked } from '../../../../../util/analytics/ext
 import { PROVIDER_LINKS } from '../types';
 import Account from './Account';
 import { FIAT_ORDER_STATES } from '../../../../../constants/on-ramp';
-import { getOrderAmount } from '../utils';
-import { selectEvmNetworkConfigurationsByChainId } from '../../../../../selectors/networkController';
+import { getOrderAmount, isSellFiatOrder } from '../utils';
 import ListItem from '../../../../../component-library/components/List/ListItem';
 import ListItemColumn, {
   WidthType,
@@ -40,6 +45,7 @@ import Text, {
   TextVariant,
 } from '../../../../../component-library/components/Texts/Text';
 import ListItemColumnEnd from './ListItemColumnEnd';
+import { AggregatorOrderDetailsSelectorsIDs } from '../Views/OrderDetails/OrderDetails.testIds';
 
 /* eslint-disable-next-line import-x/no-commonjs, @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports */
 const failedIcon = require('./images/TransactionIcon_Failed.png');
@@ -53,7 +59,7 @@ const createStyles = (colors: any) =>
     },
     seperationBottom: {
       paddingVertical: 4,
-      paddingBottom: 18,
+      paddingBottom: 16,
     },
     transactionIdFlex: {
       textAlign: 'right',
@@ -110,6 +116,39 @@ const Stage: React.FC<PropsStage> = ({ order, isTransacted }: PropsStage) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
   const orderData = order.data as Order;
+
+  if (
+    order.providerRemoved &&
+    (order.state === FIAT_ORDER_STATES.CREATED ||
+      order.state === FIAT_ORDER_STATES.PENDING)
+  ) {
+    return (
+      <View style={styles.stage}>
+        <Feather name="alert-circle" size={32} color={colors.warning.default} />
+        <Group>
+          <Text
+            variant={TextVariant.BodyLGMedium}
+            style={styles.textCenter}
+            testID={AggregatorOrderDetailsSelectorsIDs.PROVIDER_REMOVED_TITLE}
+          >
+            {strings('fiat_on_ramp_aggregator.order_details.provider_removed')}
+          </Text>
+          {order.statusDescription ? (
+            <Text
+              variant={TextVariant.BodySM}
+              color={TextColor.Alternative}
+              style={styles.textCenter}
+              testID={
+                AggregatorOrderDetailsSelectorsIDs.PROVIDER_REMOVED_DESCRIPTION
+              }
+            >
+              {order.statusDescription}
+            </Text>
+          ) : null}
+        </Group>
+      </View>
+    );
+  }
 
   switch (order.state) {
     case FIAT_ORDER_STATES.COMPLETED: {
@@ -238,17 +277,19 @@ const OrderDetails: React.FC<Props> = ({ order }: Props) => {
     amount,
     cryptoFee,
     cryptoAmount,
-    currencySymbol,
     currency,
-    txHash,
     cryptocurrency,
   } = order;
   const { colors } = useTheme();
   const trackEvent = useAnalytics();
-  const networkConfigurations = useSelector(
-    selectEvmNetworkConfigurationsByChainId,
+  const transactionHash = getRampOrderTransactionHash(
+    order,
+    isSellFiatOrder(order) ? 'sell' : 'buy',
   );
-  const explorer = useLegacySwapsBlockExplorer(networkConfigurations);
+  const explorerLink = useActivityBlockExplorer(
+    toFiatOrderCaipChainId(order) ?? undefined,
+    transactionHash,
+  );
   const styles = createStyles(colors);
   const date = createdAt && toDateFormat(createdAt);
   const renderAmount = getOrderAmount(order);
@@ -258,6 +299,13 @@ const OrderDetails: React.FC<Props> = ({ order }: Props) => {
     (order.data as Order)?.exchangeRate ??
     Number(amountOut) / Number(cryptoAmount);
   const providerName = getProviderName(order.provider, data);
+  const { formatCurrency, formatCurrencyWithMinThreshold } = useFormatters();
+  // An empty string would become 0 through Number(), so treat it as missing.
+  const formatFiat = (value: number | string | undefined) =>
+    (currency && value !== '' && formatCurrency(Number(value), currency)) ||
+    '...';
+  const formatRate = (value: number) =>
+    (currency && formatCurrencyWithMinThreshold(value, currency)) || '...';
 
   const handleExplorerLinkPress = useCallback(
     (url: string) => {
@@ -270,7 +318,8 @@ const OrderDetails: React.FC<Props> = ({ order }: Props) => {
           url,
         },
       );
-      Linking.openURL(url);
+      // eslint-disable-next-line no-void -- URL open stays fire-and-forget.
+      void Linking.openURL(url);
       trackEvent('ONRAMP_EXTERNAL_LINK_CLICKED', {
         location: 'Order Details Screen',
         text: 'Etherscan Transaction',
@@ -282,7 +331,8 @@ const OrderDetails: React.FC<Props> = ({ order }: Props) => {
 
   const handleProviderLinkPress = useCallback(
     (url: string) => {
-      Linking.openURL(url);
+      // eslint-disable-next-line no-void -- URL open stays fire-and-forget.
+      void Linking.openURL(url);
       trackEvent('ONRAMP_EXTERNAL_LINK_CLICKED', {
         location: 'Order Details Screen',
         text: 'Provider Order Tracking',
@@ -313,24 +363,13 @@ const OrderDetails: React.FC<Props> = ({ order }: Props) => {
           >
             {renderAmount} {cryptocurrency}
           </Text>
-          {orderData?.fiatCurrency?.decimals !== undefined && currencySymbol ? (
-            <Text
-              variant={TextVariant.BodySM}
-              color={TextColor.Alternative}
-              style={styles.textCenter}
-            >
-              {currencySymbol}
-              {renderFiat(amountOut, currency, orderData.fiatCurrency.decimals)}
-            </Text>
-          ) : (
-            <Text
-              variant={TextVariant.BodySM}
-              color={TextColor.Alternative}
-              style={styles.textCenter}
-            >
-              ... {currency}
-            </Text>
-          )}
+          <Text
+            variant={TextVariant.BodySM}
+            color={TextColor.Alternative}
+            style={styles.textCenter}
+          >
+            {formatFiat(amountOut)}
+          </Text>
         </Group>
 
         {Boolean(orderLink) && (
@@ -476,12 +515,9 @@ const OrderDetails: React.FC<Props> = ({ order }: Props) => {
                   </Text>
                 </ListItemColumn>
                 <ListItemColumn style={styles.flexZero}>
-                  {order.cryptocurrency &&
-                  isFinite(exchangeRate) &&
-                  currency ? (
+                  {order.cryptocurrency && isFinite(exchangeRate) ? (
                     <Text variant={TextVariant.BodySMBold}>
-                      1 {order.cryptocurrency} @{' '}
-                      {renderFiat(exchangeRate, currency)}
+                      1 {order.cryptocurrency} @ {formatRate(exchangeRate)}
                     </Text>
                   ) : (
                     <Text variant={TextVariant.BodySMBold}>...</Text>
@@ -502,17 +538,12 @@ const OrderDetails: React.FC<Props> = ({ order }: Props) => {
                   </Text>
                 </ListItemColumn>
                 <ListItemColumn>
-                  {orderData?.fiatCurrency?.decimals !== undefined &&
-                  amountOut &&
-                  currency ? (
+                  {amountOut ? (
                     <Text variant={TextVariant.BodySMBold}>
-                      {currencySymbol}
-                      {renderFiat(
+                      {formatFiat(
                         order.orderType === OrderOrderTypeEnum.Buy
                           ? amountOut
-                          : (amount as number),
-                        currency,
-                        orderData.fiatCurrency.decimals,
+                          : amount,
                       )}
                     </Text>
                   ) : (
@@ -530,22 +561,14 @@ const OrderDetails: React.FC<Props> = ({ order }: Props) => {
                 </Text>
               </ListItemColumn>
               <ListItemColumn>
-                {cryptoFee &&
-                currency &&
-                orderData?.fiatCurrency?.decimals !== undefined ? (
-                  <Text variant={TextVariant.BodySMBold}>
-                    {currencySymbol}
-                    {renderFiat(
-                      order.orderType === OrderOrderTypeEnum.Buy
-                        ? (cryptoFee as number)
-                        : orderData.totalFeesFiat,
-                      currency,
-                      orderData.fiatCurrency.decimals,
-                    )}
-                  </Text>
-                ) : (
-                  <Text variant={TextVariant.BodySMBold}>...</Text>
-                )}
+                {/* No truthy check: a 0 fee is real, and formatFiat shows "..." when the fee is missing. */}
+                <Text variant={TextVariant.BodySMBold}>
+                  {formatFiat(
+                    order.orderType === OrderOrderTypeEnum.Buy
+                      ? cryptoFee
+                      : orderData?.totalFeesFiat,
+                  )}
+                </Text>
               </ListItemColumn>
             </ListItem>
           </Row>
@@ -563,18 +586,12 @@ const OrderDetails: React.FC<Props> = ({ order }: Props) => {
                 </Text>
               </ListItemColumn>
               <ListItemColumn>
-                {currencySymbol &&
-                amount &&
-                currency &&
-                orderData?.fiatCurrency?.decimals !== undefined ? (
+                {amount ? (
                   <Text variant={TextVariant.BodySMBold}>
-                    {currencySymbol}
-                    {renderFiat(
+                    {formatFiat(
                       order.orderType === OrderOrderTypeEnum.Buy
-                        ? (amount as number)
+                        ? amount
                         : amountOut,
-                      currency,
-                      orderData.fiatCurrency.decimals,
                     )}
                   </Text>
                 ) : (
@@ -583,10 +600,16 @@ const OrderDetails: React.FC<Props> = ({ order }: Props) => {
               </ListItemColumn>
             </ListItem>
           </Row>
-          {Boolean(order.state === OrderStatusEnum.Completed && txHash) && (
+          {Boolean(
+            order.state === OrderStatusEnum.Completed &&
+              transactionHash &&
+              explorerLink,
+          ) && (
             <Group>
               <TouchableOpacity
-                onPress={() => handleExplorerLinkPress(explorer.tx(txHash))}
+                onPress={() =>
+                  explorerLink && handleExplorerLinkPress(explorerLink.url)
+                }
               >
                 <Text
                   variant={TextVariant.BodySM}
@@ -594,11 +617,10 @@ const OrderDetails: React.FC<Props> = ({ order }: Props) => {
                   style={styles.textCenter}
                 >
                   {strings('fiat_on_ramp_aggregator.order_details.etherscan')}{' '}
-                  {explorer.isValid
-                    ? explorer.name
-                    : strings(
-                        'fiat_on_ramp_aggregator.order_details.a_block_explorer',
-                      )}
+                  {explorerLink?.title ||
+                    strings(
+                      'fiat_on_ramp_aggregator.order_details.a_block_explorer',
+                    )}
                 </Text>
               </TouchableOpacity>
             </Group>

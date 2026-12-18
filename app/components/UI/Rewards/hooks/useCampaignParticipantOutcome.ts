@@ -1,5 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
+import {
+  runAfterFocusedTransition,
+  type FocusedTransitionNavigation,
+} from '../utils/runAfterFocusedTransition';
 import Engine from '../../../../core/Engine';
 import { selectRewardsSubscriptionId } from '../../../../selectors/rewards';
 import { selectCampaignParticipantOptedIn } from '../../../../reducers/rewards/selectors';
@@ -31,36 +36,66 @@ export function useCampaignParticipantOutcome<
   const [isLoading, setIsLoading] = useState(false);
   const [hasError, setHasError] = useState(false);
 
-  const fetchOutcome = useCallback(async (): Promise<void> => {
-    if (!subscriptionId || !campaignId || !isOptedIn) {
-      setOutcome(null);
-      setIsLoading(false);
-      setHasError(false);
-      return;
-    }
+  const navigation = useNavigation<FocusedTransitionNavigation>();
+  const navigationRef = useRef(navigation);
+  navigationRef.current = navigation;
 
-    try {
-      setIsLoading(true);
-      setHasError(false);
-      const result = await Engine.controllerMessenger.call(
-        config.messengerAction as Parameters<
-          typeof Engine.controllerMessenger.call
-        >[0],
-        campaignId,
-        subscriptionId,
-      );
-      setOutcome(result as T);
-    } catch {
-      setOutcome(null);
-      setHasError(true);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [campaignId, subscriptionId, isOptedIn, config.messengerAction]);
+  const fetchOutcome = useCallback(
+    async (isCancelled: () => boolean): Promise<void> => {
+      if (!subscriptionId || !campaignId || !isOptedIn) {
+        if (isCancelled()) {
+          return;
+        }
+        setOutcome(null);
+        setIsLoading(false);
+        setHasError(false);
+        return;
+      }
 
-  useEffect(() => {
-    fetchOutcome();
-  }, [fetchOutcome]);
+      try {
+        setIsLoading(true);
+        setHasError(false);
+        const result = await Engine.controllerMessenger.call(
+          config.messengerAction as Parameters<
+            typeof Engine.controllerMessenger.call
+          >[0],
+          campaignId,
+          subscriptionId,
+        );
+        if (isCancelled()) {
+          return;
+        }
+        setOutcome(result as T);
+      } catch {
+        if (isCancelled()) {
+          return;
+        }
+        setOutcome(null);
+        setHasError(true);
+      } finally {
+        if (!isCancelled()) {
+          setIsLoading(false);
+        }
+      }
+    },
+    [campaignId, subscriptionId, isOptedIn, config.messengerAction],
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      const handle = runAfterFocusedTransition(navigationRef.current, () => {
+        if (!active || !navigationRef.current.isFocused()) {
+          return;
+        }
+        void fetchOutcome(() => !active);
+      });
+      return () => {
+        active = false;
+        handle.cancel();
+      };
+    }, [fetchOutcome]),
+  );
 
   return { outcome, isLoading, hasError };
 }

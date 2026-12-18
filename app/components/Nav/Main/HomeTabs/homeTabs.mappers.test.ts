@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 
 import Routes from '../../../../constants/navigation/Routes';
+import { strings } from '../../../../../locales/i18n';
 import { TabBarIconKey } from '../../../../component-library/components/Navigation/TabBar/TabBar.types';
 import {
   isNativeTabBarSupported,
@@ -65,7 +66,7 @@ describe('shouldHideRewardsTabBar', () => {
   it.each([
     [undefined, false],
     [Routes.REWARDS_DASHBOARD, false],
-    [Routes.REWARDS_ONBOARDING_FLOW, false],
+    [Routes.REWARDS_MONEY_DASHBOARD, false],
     ['OndoCampaignDetails', true],
   ])('with active route %s hides: %s', (activeRouteName, expected) => {
     expect(shouldHideRewardsTabBar(rewardsRoute(activeRouteName))).toBe(
@@ -84,6 +85,7 @@ describe('toJsTabOptions', () => {
       isSelected,
       isHidden: true,
       freezeOnBlur: false,
+      showNewBadge: true,
     });
 
     expect(options).toMatchObject({
@@ -93,6 +95,7 @@ describe('toJsTabOptions', () => {
       isSelected,
       isHidden: true,
       freezeOnBlur: false,
+      showNewBadge: true,
     });
   });
 
@@ -142,6 +145,28 @@ describe('toNativeTabOptions', () => {
     });
   });
 
+  it('adds a new-state accessibility label to the Social tab', () => {
+    const options = toNativeTabOptions({
+      ...homeTab,
+      iconKey: TabBarIconKey.Social,
+      showNewBadge: true,
+    });
+
+    expect(options).toHaveProperty(
+      'tabBarAccessibilityLabel',
+      `${strings('bottom_nav.social')}, ${strings('bridge.tabs.new_badge')}`,
+    );
+  });
+
+  it('leaves the Social tab accessibility label unchanged without a new badge', () => {
+    const options = toNativeTabOptions({
+      ...homeTab,
+      iconKey: TabBarIconKey.Social,
+    });
+
+    expect(options).not.toHaveProperty('tabBarAccessibilityLabel');
+  });
+
   it('does not touch the bar style unless the tab asks to hide it', () => {
     const rewardsTab: HomeTabDefinition = {
       ...homeTab,
@@ -156,5 +181,27 @@ describe('toNativeTabOptions', () => {
       toNativeTabOptions(rewardsTab, rewardsRoute('OndoCampaignDetails'))
         .tabBarStyle,
     ).toBe(TAB_BAR_HIDDEN_STYLE);
+  });
+
+  it('turns off native selection when the tab asks the listener to decide', () => {
+    const options = toNativeTabOptions({
+      ...homeTab,
+      tabBarSelectionEnabled: false,
+    });
+
+    expect(options.tabBarSelectionEnabled).toBe(false);
+  });
+
+  it('leaves native selection on when the tab does not opt out', () => {
+    const options = toNativeTabOptions(homeTab);
+
+    expect(options.tabBarSelectionEnabled).toBeUndefined();
+  });
+
+  it('leaves native badge rendering to the overlay', () => {
+    const options = toNativeTabOptions({ ...homeTab, showNewBadge: true });
+
+    expect(options).not.toHaveProperty('tabBarBadge');
+    expect(options).not.toHaveProperty('tabBarBadgeStyle');
   });
 });

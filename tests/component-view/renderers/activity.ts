@@ -9,6 +9,7 @@ import Routes from '../../../app/constants/navigation/Routes';
 import ActivityScreen from '../../../app/components/Views/ActivityScreen/ActivityScreen';
 import ActivityList from '../../../app/components/Views/ActivityList';
 import ActivityDetails from '../../../app/components/Views/ActivityDetails';
+import { TemplateLoader } from '../../../app/components/Views/ActivityDetails/templates/TemplateLoader';
 import ActivityTypeFilterSheet from '../../../app/components/Views/ActivityScreen/components/ActivityTypeFilterSheet';
 import PerpsActivityFilterSheet from '../../../app/components/Views/ActivityScreen/components/PerpsActivityFilterSheet';
 import ActivityNetworkFilterSheet from '../../../app/components/Views/ActivityScreen/components/ActivityNetworkFilterSheet';
@@ -16,6 +17,7 @@ import { HardwareWalletProvider } from '../../../app/core/HardwareWallet/Hardwar
 import {
   createRouteParamsProbe,
   getRouteProbeTestId,
+  QueryClientBoundary,
   renderComponentViewScreen,
   renderScreenWithRoutes,
 } from '../render';
@@ -23,52 +25,7 @@ import { initialStateActivityWithRedesignEnabled } from '../presets/activity';
 import type { ActivityDetailsParams } from '../../../app/components/Views/ActivityDetails/ActivityDetails.types';
 import type { ActivityListItem } from '../../../app/util/activity-adapters';
 import { getActivityDetailsRoute } from '../../../app/components/Views/ActivityList/getActivityDetailsRoute';
-import { QueryClientProvider } from '@tanstack/react-query';
-import { notifyManager } from '@tanstack/query-core';
-import { createUIQueryClient } from '@metamask/react-data-query';
-import type { Json } from '@metamask/utils';
-import type { DataServiceGranularCacheUpdatedPayload } from '@metamask/base-data-service';
-import Engine from '../../../app/core/Engine';
-import { DATA_SERVICES } from '../../../app/constants/data-services';
 import { Text } from 'react-native';
-
-notifyManager.setBatchNotifyFunction((callback) => callback());
-
-type JsonSubscriptionCallback = (
-  data: DataServiceGranularCacheUpdatedPayload,
-) => void;
-
-const dataServiceMessenger = {
-  call: async (method: string, ...params: Json[]) =>
-    (
-      Engine.controllerMessenger.call as unknown as (
-        method: string,
-        ...params: Json[]
-      ) => Promise<void | Json>
-    )(method, ...params),
-  subscribe: (event: string, callback: JsonSubscriptionCallback) => {
-    (
-      Engine.controllerMessenger.subscribe as unknown as (
-        event: string,
-        callback: JsonSubscriptionCallback,
-      ) => void
-    )(event, callback);
-  },
-  unsubscribe: (event: string, callback: JsonSubscriptionCallback) => {
-    (
-      Engine.controllerMessenger.unsubscribe as unknown as (
-        event: string,
-        callback: JsonSubscriptionCallback,
-      ) => void
-    )(event, callback);
-  },
-};
-
-function createQueryClient() {
-  return createUIQueryClient(DATA_SERVICES, dataServiceMessenger, {
-    defaultOptions: { queries: { retry: false } },
-  });
-}
 
 interface RenderActivityScreenViewOptions {
   overrides?: DeepPartial<RootState>;
@@ -192,8 +149,8 @@ function renderActivityScreenWithFilterModals(
       );
 
   const stackTree = React.createElement(
-    QueryClientProvider,
-    { client: createQueryClient() },
+    QueryClientBoundary,
+    null,
     React.createElement(
       RootNavigator,
       { screenOptions: { headerShown: false } },
@@ -279,6 +236,31 @@ export function renderActivityDetailsView(
     ],
     { state },
     options.params as unknown as Record<string, unknown>,
+  );
+}
+
+interface RenderActivityDetailsTemplateViewOptions {
+  overrides?: DeepPartial<RootState>;
+  state?: DeepPartial<RootState>;
+  item: ActivityListItem;
+}
+
+/**
+ * Renders the details template for `item` through `TemplateLoader`, without
+ * resolving it from a data source. For kinds whose details lookup does not
+ * exist yet.
+ */
+export function renderActivityDetailsTemplateView(
+  options: RenderActivityDetailsTemplateViewOptions,
+): ReturnType<typeof renderComponentViewScreen> {
+  const state = buildActivityState(options);
+  const TemplateScreen = () =>
+    React.createElement(TemplateLoader, { item: options.item });
+
+  return renderComponentViewScreen(
+    TemplateScreen,
+    { name: Routes.ACTIVITY_DETAILS },
+    { state },
   );
 }
 

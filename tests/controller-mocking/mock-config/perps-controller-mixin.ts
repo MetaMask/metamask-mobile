@@ -22,6 +22,10 @@ import {
   type PerpsControllerState,
   type GetMarketsParams,
   type MarketInfo,
+  type MarginAdjustmentLimits,
+  type OrderBookData,
+  type OrderBookLevel,
+  TRADING_DEFAULTS,
   WebSocketConnectionState,
 } from '@metamask/perps-controller';
 
@@ -42,6 +46,11 @@ type AddTransactionMessengerResult =
   | undefined;
 
 const PERPS_DEPOSIT_ADD_TRANSACTION_TIMEOUT_MS = 1200;
+
+/** Deep mock book: 1 bp between levels, $10M per level. */
+const E2E_ORDER_BOOK_LEVELS = 10;
+const E2E_ORDER_BOOK_STEP = 0.0001;
+const E2E_ORDER_BOOK_LEVEL_NOTIONAL_USD = 10_000_000;
 
 /** Size decimals aligned with typical HyperLiquid main-DEX markets (used by order form). */
 const E2E_MARKET_SZ_DECIMALS: Record<string, number> = {
@@ -204,6 +213,7 @@ export class E2EControllerOverrides {
       szDecimals: E2E_MARKET_SZ_DECIMALS[m.symbol] ?? 4,
       maxLeverage: parseMockMaxLeverageFormatted(m.maxLeverage),
       marginTableId: 1,
+      minimumOrderSize: TRADING_DEFAULTS.amount.mainnet,
     }));
 
     const symbols = params?.symbols;
@@ -223,8 +233,13 @@ export class E2EControllerOverrides {
     });
   }
 
-  // Mock generic deposit initialization used by add-funds flows
-  async depositWithConfirmation(): Promise<{ result: Promise<string> }> {
+  // Mock deposit initialization; placeOrder mirrors the controller's deposit-and-order route
+  async depositWithConfirmation(
+    params: { placeOrder?: boolean } = {},
+  ): Promise<{ result: Promise<string> }> {
+    if (params.placeOrder) {
+      return this.depositWithOrder();
+    }
     return this.mockPerpsDepositTransaction({
       fallbackTxId: `0xmock_perps_deposit_with_confirmation_${Date.now()}`,
       transactionType: 'perpsDeposit',
@@ -445,6 +460,57 @@ export class E2EControllerOverrides {
     setTimeout(() => params.callback(filteredPrices), 0);
     return () => undefined;
   }
+
+  // Mock L2 order book subscription. Market-order liquidity checks block
+  // submission on an empty book, so E2E needs depth that fills any test size
+  // well within the default slippage cap.
+  subscribeToOrderBook(params: {
+    symbol: string;
+    levels?: number;
+    callback: (data: OrderBookData) => void;
+  }): () => void {
+    console.log('E2E Mock: Intercepted subscribeToOrderBook:', params.symbol);
+    const midPrice = Number(
+      this.mockService.getMockPrices()[params.symbol]?.price,
+    );
+    if (!(midPrice > 0)) {
+      return () => undefined;
+    }
+
+    const levelCount = params.levels ?? E2E_ORDER_BOOK_LEVELS;
+    const sizePerLevel = E2E_ORDER_BOOK_LEVEL_NOTIONAL_USD / midPrice;
+    const buildSide = (direction: 1 | -1): OrderBookLevel[] => {
+      let totalNotional = 0;
+      return Array.from({ length: levelCount }, (_, index) => {
+        const price =
+          midPrice * (1 + direction * (index + 1) * E2E_ORDER_BOOK_STEP);
+        const notional = sizePerLevel * price;
+        totalNotional += notional;
+        return {
+          price: price.toPrecision(8),
+          size: sizePerLevel.toString(),
+          total: (sizePerLevel * (index + 1)).toString(),
+          notional: notional.toString(),
+          totalNotional: totalNotional.toString(),
+        };
+      });
+    };
+    const bids = buildSide(-1);
+    const asks = buildSide(1);
+    const spread = Number(asks[0].price) - Number(bids[0].price);
+    const orderBook: OrderBookData = {
+      bids,
+      asks,
+      spread: spread.toString(),
+      spreadPercentage: ((spread / midPrice) * 100).toString(),
+      midPrice: midPrice.toString(),
+      lastUpdated: Date.now(),
+      maxTotal: (sizePerLevel * levelCount).toString(),
+    };
+
+    setTimeout(() => params.callback(orderBook), 0);
+    return () => undefined;
+  }
 }
 
 /**
@@ -476,6 +542,7 @@ export function applyE2EPerpsControllerMocks(controller: unknown): void {
     'subscribeToOrders',
     'subscribeToOrderFills',
     'subscribeToPrices',
+    'subscribeToOrderBook',
   ];
 
   methodsToOverride.forEach((method) => {
@@ -620,7 +687,71 @@ export function applyE2EPerpsControllerMocks(controller: unknown): void {
     );
   }
 
+  keepMockAccountStateOnController(controller, mockService);
+
   console.log('✅ E2E PerpsController mocks applied with initial state');
+}
+
+/**
+ * `@metamask/perps-controller` >= 25 clears `state.accountState` (and
+ * `perpsBalances`) whenever the selected trading account changes, which
+ * happens right after login once the account tree resolves the selected
+ * account. The E2E stream mocks never write account data back to the
+ * controller (the real `subscribeToAccount` does), so the seeded mock account
+ * is lost. Redux consumers such as
+ * `useDefaultPayWithTokenWhenNoPerpsBalance` then see a zero spendable
+ * balance and default the order sheet to a pay-with token (ETH). That puts
+ * Transaction Pay in the critical path of order entry and withdrawals, where
+ * no quotes are mocked, so the fees row never resolves and the CTA /
+ * Continue button stays disabled.
+ *
+ * Re-seed the mock account whenever the controller clears it.
+ */
+function keepMockAccountStateOnController(
+  controller: unknown,
+  mockService: PerpsE2EMockService,
+): void {
+  const messenger = (
+    controller as {
+      messenger?: {
+        subscribe: (event: string, handler: () => void) => void;
+      };
+    }
+  ).messenger;
+
+  if (typeof messenger?.subscribe !== 'function') {
+    console.warn(
+      'E2E Mock: controller messenger unavailable — cannot protect mock accountState from being cleared',
+    );
+    return;
+  }
+
+  const reseedWhenCleared = (): void => {
+    // Read the live state rather than the event payload: `BaseController`
+    // publishes both events for one update, each carrying that update's
+    // (cleared) payload, so the payload would trigger a redundant re-seed.
+    const currentState = (controller as { state?: PerpsControllerState }).state;
+    if (currentState?.accountState) {
+      return;
+    }
+    try {
+      (controller as ControllerWithUpdate).update(
+        (draft: PerpsControllerState) => {
+          draft.accountState = mockService.getMockAccountState();
+          draft.lastUpdateTimestamp = Date.now();
+        },
+      );
+    } catch (e) {
+      console.error('E2E Mock: failed to re-seed mock accountState:', e);
+    }
+  };
+
+  // `BaseController` publishes `stateChange` (legacy name, still used by the
+  // Engine allowlist) and `stateChanged` (its replacement) on every update.
+  // Listen to both so this keeps working whichever one a future
+  // `@metamask/base-controller` stops publishing; the handler is idempotent.
+  messenger.subscribe('PerpsController:stateChange', reseedWhenCleared);
+  messenger.subscribe('PerpsController:stateChanged', reseedWhenCleared);
 }
 
 /**
@@ -634,6 +765,14 @@ export function buildE2EMockStreamManagerPlain(): Record<
   const mockService = PerpsE2EMockService.getInstance();
   const mockMarkets = mockService.getMockMarkets();
   const mockPrices = mockService.getMockPrices();
+  const subscribeToEmptyCaps = ({
+    callback,
+  }: {
+    callback: (data: string[]) => void;
+  }) => {
+    const timer = setTimeout(() => callback([]), 0);
+    return () => clearTimeout(timer);
+  };
 
   /**
    * Production stream channels expose sync `getSnapshot()` for cold-start reads.
@@ -644,6 +783,8 @@ export function buildE2EMockStreamManagerPlain(): Record<
   return {
     prices: {
       getSnapshot: (): Record<string, PriceUpdate> => mockPrices,
+      getSnapshotForSymbol: (symbol: string): PriceUpdate | null =>
+        mockPrices[symbol] ?? null,
       subscribe: (params: {
         callback: (data: Record<string, PriceUpdate>) => void;
       }) => {
@@ -672,6 +813,7 @@ export function buildE2EMockStreamManagerPlain(): Record<
      */
     focusedPrice: {
       getSnapshot: (): PriceUpdate | undefined | null => null,
+      getError: (): Error | null => null,
       clearCache: (): void => undefined,
       subscribeToSymbol: (params: {
         symbol: string;
@@ -709,6 +851,7 @@ export function buildE2EMockStreamManagerPlain(): Record<
       },
     },
     account: {
+      getAggregateMetadata: (): null => null,
       getSnapshot: () => mockService.getMockAccountState(),
       // Production StreamChannel API — place-order CUF ends read this after
       // a successful submit. Missing → TypeError → "Order failed" toast even
@@ -726,6 +869,7 @@ export function buildE2EMockStreamManagerPlain(): Record<
     },
     orders: {
       getSnapshot: () => mockService.getMockOrders(),
+      getError: (): Error | null => null,
       getLastDeliveredAt: (): number | null => Date.now(),
       subscribe: (params: { callback: (data: Order[]) => void }) => {
         // Register for live updates
@@ -755,17 +899,15 @@ export function buildE2EMockStreamManagerPlain(): Record<
     },
     fills: {
       getSnapshot: () => mockService.getMockOrderFills(),
+      getError: (): Error | null => null,
       subscribe: (params: { callback: (data: OrderFill[]) => void }) => {
         setTimeout(() => params.callback(mockService.getMockOrderFills()), 0);
         return () => undefined;
       },
     },
     oiCaps: {
-      subscribe: (params: { callback: (data: string[]) => void }) => {
-        // Return empty array - no markets at OI cap in E2E tests by default
-        setTimeout(() => params.callback([]), 0);
-        return () => undefined;
-      },
+      subscribe: subscribeToEmptyCaps,
+      subscribeToSymbol: subscribeToEmptyCaps,
     },
     topOfBook: {
       subscribeToSymbol: (params: {
@@ -781,6 +923,15 @@ export function buildE2EMockStreamManagerPlain(): Record<
         return () => undefined;
       },
     },
+    marginLimits: {
+      subscribeToSymbol: (params: {
+        callback: (limits: MarginAdjustmentLimits) => void;
+      }) => {
+        params.callback({ status: 'unavailable', reason: 'provider' });
+        return () => undefined;
+      },
+      reopenFailed: (): void => undefined,
+    },
     candles: {
       subscribe: (params: { callback: (data: unknown) => void }) => {
         // Return CandleData-like payload to match consumers that access
@@ -788,6 +939,10 @@ export function buildE2EMockStreamManagerPlain(): Record<
         setTimeout(() => params.callback({ candles: [] }), 0);
         return () => undefined;
       },
+      // PerpsOrderView reads the cached chart close synchronously for the
+      // trade sheet header; no cached chart exists in E2E mocks.
+      getCachedData: (): null => null,
+      isChartCacheFresh: (): boolean => false,
       fetchHistoricalCandles: async (
         _symbol: string,
         _interval: unknown,

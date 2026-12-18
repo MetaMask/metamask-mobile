@@ -19,12 +19,14 @@ interface RewardsThemeImageComponentProps {
   themeImage: ThemeImage;
   style?: StyleProp<ImageStyle>;
   resizeMode?: ImageResizeMode;
+  accessibilityLabel?: string;
 }
 
 const RewardsThemeImageComponent: React.FC<RewardsThemeImageComponentProps> = ({
   themeImage,
   style,
   resizeMode = 'contain',
+  accessibilityLabel,
 }) => {
   const theme = useTheme();
 
@@ -39,9 +41,9 @@ const RewardsThemeImageComponent: React.FC<RewardsThemeImageComponentProps> = ({
   );
 
   return (
-    <Box twClassName="relative">
+    <Box className="relative">
       {imgLoading === true && (
-        <Box twClassName="absolute inset-0 justify-center items-center">
+        <Box className="absolute inset-0 items-center justify-center">
           <ActivityIndicator
             size="small"
             color={theme.colors.primary.default}
@@ -53,7 +55,7 @@ const RewardsThemeImageComponent: React.FC<RewardsThemeImageComponentProps> = ({
         <Icon
           name={IconName.Image}
           size={IconSize.Lg}
-          twClassName="text-icon-muted"
+          className="text-icon-muted"
           testID="fallback-icon"
         />
       ) : (
@@ -61,6 +63,7 @@ const RewardsThemeImageComponent: React.FC<RewardsThemeImageComponentProps> = ({
           source={{ uri: imageSource }}
           resizeMode={resizeMode}
           style={style}
+          accessibilityLabel={accessibilityLabel}
           onLoad={() => setImgLoading(false)}
           onError={() => setImgLoading('error')}
           testID="theme-image"

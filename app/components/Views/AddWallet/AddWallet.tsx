@@ -1,23 +1,33 @@
-import React, { useCallback, useMemo } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { Alert } from 'react-native';
 import { useSelector } from 'react-redux';
 import { useNavigation, StackActions } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
-import { Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
+  AvatarIcon,
+  AvatarIconSeverity,
+  AvatarIconSize,
+  BottomSheet,
+  BottomSheetHeader,
   Box,
-  BoxAlignItems,
-  BoxFlexDirection,
-  BoxJustifyContent,
-  FontWeight,
-  HeaderStandard,
   Icon,
   IconColor,
   IconName,
   IconSize,
+  ListItem,
+  ListItemVariant,
+  Spinner,
   Text,
-  TextColor,
   TextVariant,
+  TitleStandard,
+  type BottomSheetRef,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 
@@ -27,13 +37,23 @@ import { navigateWithDetails } from '../../../util/navigation/navUtils';
 import { MetaMetricsEvents } from '../../../core/Analytics';
 import { IMetaMetricsEvent } from '../../../core/Analytics/MetaMetrics.types';
 import { useAnalytics } from '../../../components/hooks/useAnalytics/useAnalytics';
-import { selectAddDeviceSyncEnabled } from '../../../selectors/featureFlagController/addDeviceSync';
+import { selectQrSyncEnabled } from '../../../selectors/featureFlagController/qrSync';
+import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
+import { createNewSecretRecoveryPhrase } from '../../../actions/multiSrp';
+import Logger from '../../../util/Logger';
 import { AddWalletTestIds } from './AddWallet.testIds';
+
 interface ActionConfig {
-  analyticsEvent: IMetaMetricsEvent;
+  analyticsEvent?: IMetaMetricsEvent;
   description: string;
   iconName: IconName;
-  routeName: string;
+  /** Route to navigate to when the row only performs a simple navigation. */
+  routeName?: string;
+  /**
+   * Custom handler for rows that need to run custom or async work
+   * (e.g. "Create a new wallet" or opening the import options sheet).
+   */
+  onPress?: () => void | Promise<void>;
   testID: string;
   title: string;
 }
@@ -42,18 +62,100 @@ const AddWallet = () => {
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
   const { trackEvent, createEventBuilder } = useAnalytics();
-  const isAddDeviceSyncEnabled = useSelector(selectAddDeviceSyncEnabled);
+  const isQrSyncEnabled = useSelector(selectQrSyncEnabled);
+  const importOptionsSheetRef = useRef<BottomSheetRef>(null);
+  const isCreatingWalletRef = useRef(false);
+  const isMountedRef = useRef(true);
+  const [showImportOptions, setShowImportOptions] = useState(false);
+  const [isCreatingWallet, setIsCreatingWallet] = useState(false);
+
+  useEffect(
+    () => () => {
+      isMountedRef.current = false;
+    },
+    [],
+  );
+
+  const openImportOptions = useCallback(() => {
+    setShowImportOptions(true);
+  }, []);
+
+  const handleCreateWallet = useCallback(async () => {
+    if (isCreatingWalletRef.current) {
+      return;
+    }
+    isCreatingWalletRef.current = true;
+    setIsCreatingWallet(true);
+    try {
+      const { words, entropySource } = await createNewSecretRecoveryPhrase();
+      trackEvent(
+        createEventBuilder(
+          MetaMetricsEvents.CREATE_SECRET_RECOVERY_PHRASE_COMPLETED,
+        ).build(),
+      );
+      if (!isMountedRef.current) {
+        return;
+      }
+      // Replace AddWallet with the backup flow (mirrors the hardware-wallet row
+      // below) so the backup screens don't stack on top of this entry screen.
+      // Swiping back or completing the flow then returns to the wallet instead
+      // of this screen, and avoids the double transition of pushing onto it.
+      navigation.dispatch(
+        StackActions.replace(Routes.SET_PASSWORD_FLOW.MANUAL_BACKUP_STEP_1, {
+          seedPhrase: words,
+          keyringId: entropySource,
+          isNewWallet: true,
+        }),
+      );
+    } catch (error) {
+      Logger.error(error as Error, 'AddWallet: failed to create a new wallet');
+      isCreatingWalletRef.current = false;
+      trackEvent(
+        createEventBuilder(
+          MetaMetricsEvents.CREATE_SECRET_RECOVERY_PHRASE_FAILED,
+        )
+          .addProperties({
+            error_message:
+              error instanceof Error ? error.message : String(error),
+          })
+          .build(),
+      );
+      if (!isMountedRef.current) {
+        return;
+      }
+      setIsCreatingWallet(false);
+      Alert.alert(
+        strings('multichain_accounts.create_wallet_error_title'),
+        strings('multichain_accounts.create_wallet_error_message'),
+      );
+    }
+  }, [createEventBuilder, navigation, trackEvent]);
+
+  const hasMultipleImportMethods = isQrSyncEnabled;
 
   const actionConfigs = useMemo<ActionConfig[]>(
     () => [
-      {
-        analyticsEvent: MetaMetricsEvents.IMPORT_SECRET_RECOVERY_PHRASE_CLICKED,
-        description: strings('multichain_accounts.add_wallet_srp_description'),
-        iconName: IconName.Wallet,
-        routeName: Routes.MULTI_SRP.IMPORT,
-        testID: AddWalletTestIds.IMPORT_WALLET_BUTTON,
-        title: strings('account_actions.import_wallet'),
-      },
+      hasMultipleImportMethods
+        ? {
+            description: strings(
+              'multichain_accounts.import_wallet_description',
+            ),
+            iconName: IconName.Wallet,
+            onPress: openImportOptions,
+            testID: AddWalletTestIds.IMPORT_WALLET_BUTTON,
+            title: strings('account_actions.import_wallet'),
+          }
+        : {
+            analyticsEvent:
+              MetaMetricsEvents.IMPORT_SECRET_RECOVERY_PHRASE_CLICKED,
+            description: strings(
+              'multichain_accounts.add_wallet_srp_description',
+            ),
+            iconName: IconName.Wallet,
+            routeName: Routes.MULTI_SRP.IMPORT,
+            testID: AddWalletTestIds.IMPORT_WALLET_BUTTON,
+            title: strings('account_actions.import_wallet'),
+          },
       {
         analyticsEvent: MetaMetricsEvents.ACCOUNTS_IMPORTED_NEW_ACCOUNT,
         description: strings(
@@ -65,6 +167,16 @@ const AddWallet = () => {
         title: strings('accounts.import_account'),
       },
       {
+        analyticsEvent: MetaMetricsEvents.CREATE_SECRET_RECOVERY_PHRASE_CLICKED,
+        description: strings(
+          'multichain_accounts.add_wallet_create_description',
+        ),
+        iconName: IconName.Add,
+        onPress: handleCreateWallet,
+        testID: AddWalletTestIds.CREATE_WALLET_BUTTON,
+        title: strings('multichain_accounts.add_wallet_create'),
+      },
+      {
         analyticsEvent: MetaMetricsEvents.ADD_HARDWARE_WALLET,
         description: strings(
           'multichain_accounts.add_wallet_hardware_description',
@@ -74,29 +186,24 @@ const AddWallet = () => {
         testID: AddWalletTestIds.CONNECT_HARDWARE_BUTTON,
         title: strings('connect_hardware.title_select_hardware'),
       },
-      ...(isAddDeviceSyncEnabled
-        ? [
-            {
-              // TODO: This is a temporary event for the add device to wallet. Event will be updated after the add device to wallet is implemented.
-              analyticsEvent: MetaMetricsEvents.ADD_HARDWARE_WALLET,
-              description: strings(
-                'multichain_accounts.link_metamask_extension_description',
-              ),
-              iconName: IconName.Extension,
-              routeName: Routes.ONBOARDING.ADD_DEVICE_TO_WALLET,
-              testID: AddWalletTestIds.LINK_METAMASK_EXTENSION_BUTTON,
-              title: strings('multichain_accounts.link_metamask_extension'),
-            },
-          ]
-        : []),
     ],
-    [isAddDeviceSyncEnabled],
+    [handleCreateWallet, hasMultipleImportMethods, openImportOptions],
   );
 
   const handleBack = useCallback(() => navigation.goBack(), [navigation]);
 
   const handleActionPress = useCallback(
     (config: ActionConfig) => {
+      if (config.onPress) {
+        if (config.analyticsEvent) {
+          trackEvent(createEventBuilder(config.analyticsEvent).build());
+        }
+        void config.onPress();
+        return;
+      }
+      if (!config.routeName || !config.analyticsEvent) {
+        return;
+      }
       if (config.routeName === Routes.HW.CONNECT) {
         // Replace AddWallet with the hardware wallet flow so completion
         // (pop(2) in the HW screens) lands on AccountSelector instead of
@@ -112,79 +219,145 @@ const AddWallet = () => {
     [createEventBuilder, navigation, trackEvent],
   );
 
+  const handleImportOptionPress = useCallback(
+    (routeName: string, analyticsEvent?: IMetaMetricsEvent) => {
+      importOptionsSheetRef.current?.onCloseBottomSheet(() => {
+        navigateWithDetails(navigation, [routeName]);
+        if (analyticsEvent) {
+          trackEvent(createEventBuilder(analyticsEvent).build());
+        }
+      });
+    },
+    [createEventBuilder, navigation, trackEvent],
+  );
+
+  if (isCreatingWallet) {
+    return (
+      <SafeAreaView
+        edges={['bottom', 'left', 'right']}
+        style={tw.style('flex-1 items-center justify-center bg-default')}
+      >
+        <Spinner />
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView
       edges={['bottom', 'left', 'right']}
-      style={tw`flex-1 bg-default`}
+      style={tw.style('flex-1 bg-default')}
     >
-      <Box testID={AddWalletTestIds.SCREEN} twClassName="flex-1 bg-default">
-        <HeaderStandard
-          includesTopInset
-          backButtonProps={{
-            accessibilityLabel: strings('navigation.back'),
-            onPress: handleBack,
-            testID: AddWalletTestIds.BACK_BUTTON,
-          }}
+      <HeaderStandardGlass
+        isFloating={false}
+        isNativeHeaderEnabled
+        includesTopInset
+        onBack={handleBack}
+        backButtonProps={{
+          accessibilityLabel: strings('navigation.back'),
+          testID: AddWalletTestIds.BACK_BUTTON,
+        }}
+      />
+      <Box testID={AddWalletTestIds.SCREEN} className="flex-1 pt-3">
+        <TitleStandard
+          className="mb-2 px-4"
+          title={strings('multichain_accounts.add_wallet')}
         />
 
-        <Box gap={6} paddingHorizontal={4}>
-          <Text color={TextColor.TextDefault} variant={TextVariant.HeadingLg}>
-            {strings('multichain_accounts.add_wallet')}
-          </Text>
-
-          <Box gap={3}>
-            {actionConfigs.map((config) => (
-              <Pressable
-                key={config.testID}
-                onPress={() => handleActionPress(config)}
-                testID={config.testID}
-                accessibilityRole="button"
-                style={({ pressed }) =>
-                  tw.style(
-                    'w-full rounded-xl bg-background-muted px-4 py-3',
-                    pressed && 'opacity-80',
-                  )
-                }
-              >
-                <Box
-                  alignItems={BoxAlignItems.Center}
-                  flexDirection={BoxFlexDirection.Row}
-                  gap={4}
-                >
-                  <Box
-                    alignItems={BoxAlignItems.Center}
-                    justifyContent={BoxJustifyContent.Center}
-                    twClassName="h-10 w-10 rounded-xl bg-muted"
-                  >
-                    <Icon
-                      color={IconColor.IconAlternative}
-                      name={config.iconName}
-                      size={IconSize.Md}
-                    />
-                  </Box>
-
-                  <Box twClassName="flex-1">
-                    <Text
-                      color={TextColor.TextDefault}
-                      fontWeight={FontWeight.Medium}
-                      variant={TextVariant.BodyMd}
-                    >
-                      {config.title}
-                    </Text>
-                    <Text
-                      color={TextColor.TextAlternative}
-                      fontWeight={FontWeight.Medium}
-                      variant={TextVariant.BodySm}
-                    >
-                      {config.description}
-                    </Text>
-                  </Box>
-                </Box>
-              </Pressable>
-            ))}
-          </Box>
-        </Box>
+        {actionConfigs.map((config) => (
+          <ListItem
+            key={config.testID}
+            isInteractive
+            variant={ListItemVariant.TwoLines}
+            onPress={() => handleActionPress(config)}
+            testID={config.testID}
+            avatar={
+              <AvatarIcon
+                iconName={config.iconName}
+                severity={AvatarIconSeverity.Neutral}
+                size={AvatarIconSize.Lg}
+              />
+            }
+            title={config.title}
+            description={config.description}
+            endAccessory={
+              <Icon
+                name={IconName.ArrowRight}
+                size={IconSize.Md}
+                color={IconColor.IconAlternative}
+                accessible={false}
+                importantForAccessibility="no"
+                testID={AddWalletTestIds.ROW_ARROW}
+              />
+            }
+          />
+        ))}
       </Box>
+      {hasMultipleImportMethods && showImportOptions ? (
+        <BottomSheet
+          ref={importOptionsSheetRef}
+          goBack={() => setShowImportOptions(false)}
+          testID={AddWalletTestIds.IMPORT_OPTIONS_SHEET}
+        >
+          <BottomSheetHeader>
+            <Text variant={TextVariant.HeadingSm} accessibilityRole="header">
+              {strings('onboarding.import_wallet_options_title')}
+            </Text>
+          </BottomSheetHeader>
+          <ListItem
+            isInteractive
+            variant={ListItemVariant.OneLine}
+            onPress={() =>
+              handleImportOptionPress(Routes.ONBOARDING.ADD_DEVICE_TO_WALLET)
+            }
+            testID={AddWalletTestIds.IMPORT_FROM_EXTENSION_BUTTON}
+            avatar={
+              <AvatarIcon
+                iconName={IconName.Monitor}
+                severity={AvatarIconSeverity.Neutral}
+                size={AvatarIconSize.Lg}
+              />
+            }
+            title={strings('onboarding.metamask_extension')}
+            endAccessory={
+              <Icon
+                name={IconName.ArrowRight}
+                size={IconSize.Md}
+                color={IconColor.IconAlternative}
+                accessible={false}
+                importantForAccessibility="no"
+              />
+            }
+          />
+          <ListItem
+            isInteractive
+            variant={ListItemVariant.OneLine}
+            onPress={() =>
+              handleImportOptionPress(
+                Routes.MULTI_SRP.IMPORT,
+                MetaMetricsEvents.IMPORT_SECRET_RECOVERY_PHRASE_CLICKED,
+              )
+            }
+            testID={AddWalletTestIds.IMPORT_FROM_SRP_BUTTON}
+            avatar={
+              <AvatarIcon
+                iconName={IconName.Key}
+                severity={AvatarIconSeverity.Neutral}
+                size={AvatarIconSize.Lg}
+              />
+            }
+            title={strings('onboarding.using_secret_recovery_phrase')}
+            endAccessory={
+              <Icon
+                name={IconName.ArrowRight}
+                size={IconSize.Md}
+                color={IconColor.IconAlternative}
+                accessible={false}
+                importantForAccessibility="no"
+              />
+            }
+          />
+        </BottomSheet>
+      ) : null}
     </SafeAreaView>
   );
 };

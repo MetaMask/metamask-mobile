@@ -1,20 +1,39 @@
 import React from 'react';
+import { View as RNView } from 'react-native';
 import { useSelector } from 'react-redux';
 import { render } from '@testing-library/react-native';
 import Price from './Price';
+import { usePriceChartContext } from './Price.context';
+import {
+  PRICE_CHART_BASIC_FUNCTIONALITY_OFF_TEST_ID,
+  PRICE_CHART_INDICATOR_BAR_SPACER_TEST_ID,
+} from './Price.Chart';
+import { selectBasicFunctionalityEnabled } from '../../../../selectors/settings';
 import type { TokenI } from '../../Tokens/types';
 import { PriceChartProvider } from '../PriceChart/PriceChart.context';
 import {
+  selectTokenOverviewChartInterval,
   selectTokenOverviewChartType,
   selectTokenIndicators,
 } from '../../../../reducers/user/selectors';
 import { selectTokenDetailsOhlcvWsEnabled } from '../../../../selectors/featureFlagController/tokenDetailsOhlcvWsIntegration';
-import { selectTokenDetailsTechnicalIndicatorsEnabled } from '../../../../selectors/featureFlagController/tokenDetailsTechnicalIndicators';
 import { ChartType } from '../../Charts/AdvancedChart/AdvancedChart.types';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { createMockUseAnalyticsHook } from '../../../../util/test/analyticsMock';
 
 jest.mock('../../../hooks/useAnalytics/useAnalytics');
+
+jest.mock('../../Charts/socialMarkers', () => ({
+  useFollowingTokenCandleAvatarMarkers: () => ({
+    markers: [],
+    avatars: {},
+    byId: {},
+  }),
+}));
+
+jest.mock('../../../../hooks/assets/market-stats', () => ({
+  useLiveQuote: () => undefined,
+}));
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
@@ -47,15 +66,14 @@ jest.mock('react-redux', () => {
 });
 
 jest.mock('../../Charts/AdvancedChart/AdvancedChart', () => {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
-  const { View } = require('react-native');
+  const { View } = jest.requireActual('react-native');
   return {
     __esModule: true,
     default: () => <View testID="mock-advanced-chart" />,
   };
 });
 
-const mockUseOHLCVChart = jest.fn().mockReturnValue({
+const defaultOhlcvChartResult = {
   ohlcvData: [
     { time: 1000, open: 100, high: 101, low: 99, close: 100, volume: 1 },
     { time: 2000, open: 100, high: 106, low: 100, close: 105, volume: 1 },
@@ -68,7 +86,9 @@ const mockUseOHLCVChart = jest.fn().mockReturnValue({
   hasMore: false,
   nextCursor: null,
   hasEmptyData: false,
-});
+};
+
+const mockUseOHLCVChart = jest.fn().mockReturnValue(defaultOhlcvChartResult);
 
 jest.mock('../../Charts/AdvancedChart/useOHLCVChart', () => ({
   useOHLCVChart: (...args: unknown[]) => mockUseOHLCVChart(...args),
@@ -79,13 +99,28 @@ jest.mock('../../Charts/AdvancedChart/useOHLCVRealtime', () => ({
 }));
 
 jest.mock('../PriceChart/PriceChart', () => {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
-  const { View } = require('react-native');
+  const { View } = jest.requireActual('react-native');
   return {
     __esModule: true,
     default: () => <View testID="mock-legacy-price-chart" />,
   };
 });
+
+jest.mock('../NoDataOverlay/NoDataOverlay', () => {
+  const { View, Text } = jest.requireActual('react-native');
+  return {
+    __esModule: true,
+    default: () => (
+      <View testID="price-chart-no-data">
+        <Text>No chart data</Text>
+      </View>
+    ),
+  };
+});
+
+jest.mock('../../Charts/AdvancedChart/OHLCVBar/ohlcvBarVolumeFormat', () => ({
+  formatVolume: jest.fn(() => '0'),
+}));
 
 const mockUseSelector = jest.mocked(useSelector);
 
@@ -129,7 +164,7 @@ describe('Price Component', () => {
     jest.mocked(useAnalytics).mockReturnValue(createMockUseAnalyticsHook());
     mockUseSelector.mockImplementation((selector: unknown) => {
       if (selector === selectTokenOverviewChartType) {
-        return ChartType.Line;
+        return ChartType.Candles;
       }
       if (selector === selectTokenIndicators) {
         return [];
@@ -137,23 +172,15 @@ describe('Price Component', () => {
       if (selector === selectTokenDetailsOhlcvWsEnabled) {
         return false;
       }
-      if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-        return false;
+      if (selector === selectBasicFunctionalityEnabled) {
+        return true;
       }
       return undefined;
     });
   });
 
-  it('shows loading state when isLoading prop is true', () => {
-    const { getByTestId } = renderWithProviders(
-      <Price {...unifiedProps} isLoading />,
-    );
-
-    expect(getByTestId('loading-price-diff')).toBeTruthy();
-  });
-
-  it('does not show header skeletons when only chart is loading', () => {
-    mockUseOHLCVChart.mockReturnValueOnce({
+  it('shows the change loading state while the chart is loading', () => {
+    mockUseOHLCVChart.mockReturnValue({
       ohlcvData: [],
       isLoading: true,
       error: undefined,
@@ -161,8 +188,15 @@ describe('Price Component', () => {
       nextCursor: null,
       hasEmptyData: false,
     });
+    const { getByTestId } = renderWithProviders(<Price {...unifiedProps} />);
+
+    expect(getByTestId('loading-price-diff')).toBeTruthy();
+    mockUseOHLCVChart.mockReturnValue(defaultOhlcvChartResult);
+  });
+
+  it('does not show the change loading state once the chart has loaded', () => {
     const { queryByTestId } = renderWithProviders(
-      <Price {...unifiedProps} isLoading={false} />,
+      <Price {...unifiedProps} isLoading />,
     );
 
     expect(queryByTestId('loading-price-diff')).toBeNull();
@@ -174,8 +208,8 @@ describe('Price Component', () => {
     expect(getByTestId('mock-advanced-chart')).toBeTruthy();
   });
 
-  describe('shouldFallbackToLegacy logic', () => {
-    it('falls back to legacy when OHLCV data length is below threshold (< 5)', () => {
+  describe('showCandleEmptyState logic', () => {
+    it('shows empty state when OHLCV data length is below threshold (< 3)', () => {
       mockUseOHLCVChart.mockReturnValueOnce({
         ohlcvData: [
           { time: 1000, open: 100, high: 101, low: 99, close: 100, volume: 1 },
@@ -188,12 +222,16 @@ describe('Price Component', () => {
         hasEmptyData: false,
       });
 
-      const { getByTestId } = renderWithProviders(<Price {...unifiedProps} />);
+      const { getByTestId, getByText } = renderWithProviders(
+        <Price {...unifiedProps} />,
+      );
 
-      expect(getByTestId('mock-legacy-price-chart')).toBeTruthy();
+      expect(getByText('No chart data')).toBeTruthy();
+      // Advanced chart is still mounted but hidden (opacity: 0)
+      expect(getByTestId('mock-advanced-chart')).toBeTruthy();
     });
 
-    it('falls back to legacy when hasEmptyData is true', () => {
+    it('shows empty state when hasEmptyData is true', () => {
       mockUseOHLCVChart.mockReturnValueOnce({
         ohlcvData: [
           { time: 1000, open: 100, high: 101, low: 99, close: 100, volume: 1 },
@@ -209,12 +247,15 @@ describe('Price Component', () => {
         hasEmptyData: true,
       });
 
-      const { getByTestId } = renderWithProviders(<Price {...unifiedProps} />);
+      const { getByTestId, getByText } = renderWithProviders(
+        <Price {...unifiedProps} />,
+      );
 
-      expect(getByTestId('mock-legacy-price-chart')).toBeTruthy();
+      expect(getByText('No chart data')).toBeTruthy();
+      expect(getByTestId('mock-advanced-chart')).toBeTruthy();
     });
 
-    it('falls back to legacy when chartError is present', () => {
+    it('shows empty state when chartError is present', () => {
       mockUseOHLCVChart.mockReturnValueOnce({
         ohlcvData: [
           { time: 1000, open: 100, high: 101, low: 99, close: 100, volume: 1 },
@@ -230,12 +271,15 @@ describe('Price Component', () => {
         hasEmptyData: false,
       });
 
-      const { getByTestId } = renderWithProviders(<Price {...unifiedProps} />);
+      const { getByTestId, getByText } = renderWithProviders(
+        <Price {...unifiedProps} />,
+      );
 
-      expect(getByTestId('mock-legacy-price-chart')).toBeTruthy();
+      expect(getByText('No chart data')).toBeTruthy();
+      expect(getByTestId('mock-advanced-chart')).toBeTruthy();
     });
 
-    it('does NOT fall back to legacy when chart is still loading', () => {
+    it('does NOT show empty state when chart is still loading', () => {
       mockUseOHLCVChart.mockReturnValueOnce({
         ohlcvData: [],
         isLoading: true,
@@ -245,22 +289,24 @@ describe('Price Component', () => {
         hasEmptyData: false,
       });
 
-      const { getByTestId, queryByTestId } = renderWithProviders(
+      const { getByTestId, queryByText } = renderWithProviders(
         <Price {...unifiedProps} isLoading={false} />,
       );
 
-      // Should show advanced chart loading state, not fallback to legacy
-      expect(queryByTestId('mock-legacy-price-chart')).toBeNull();
+      expect(queryByText('No chart data')).toBeNull();
       expect(getByTestId('token-price')).toBeTruthy();
     });
 
-    it('does NOT fall back to legacy when OHLCV data is sufficient (>= 5)', () => {
-      const { getByTestId } = renderWithProviders(<Price {...unifiedProps} />);
+    it('does NOT show empty state when OHLCV data is sufficient (>= 5)', () => {
+      const { getByTestId, queryByText } = renderWithProviders(
+        <Price {...unifiedProps} />,
+      );
 
       expect(getByTestId('mock-advanced-chart')).toBeTruthy();
+      expect(queryByText('No chart data')).toBeNull();
     });
 
-    it('falls back to legacy when OHLCV data is exactly at threshold (5) but hasEmptyData is true', () => {
+    it('shows empty state when OHLCV data is exactly at threshold (5) but hasEmptyData is true', () => {
       mockUseOHLCVChart.mockReturnValueOnce({
         ohlcvData: [
           { time: 1000, open: 100, high: 101, low: 99, close: 100, volume: 1 },
@@ -276,9 +322,181 @@ describe('Price Component', () => {
         hasEmptyData: true,
       });
 
-      const { getByTestId } = renderWithProviders(<Price {...unifiedProps} />);
+      const { getByTestId, getByText } = renderWithProviders(
+        <Price {...unifiedProps} />,
+      );
 
-      expect(getByTestId('mock-legacy-price-chart')).toBeTruthy();
+      expect(getByText('No chart data')).toBeTruthy();
+      expect(getByTestId('mock-advanced-chart')).toBeTruthy();
+    });
+  });
+
+  describe('compound composition', () => {
+    it('renders caller content between the header and the chart', () => {
+      const { getByTestId } = renderWithProviders(
+        <Price.Provider {...unifiedProps}>
+          <Price.Header />
+          <RNView testID="interleaved-section" />
+          <Price.Chart />
+        </Price.Provider>,
+      );
+
+      expect(getByTestId('token-price')).toBeTruthy();
+      expect(getByTestId('interleaved-section')).toBeTruthy();
+      expect(getByTestId('mock-advanced-chart')).toBeTruthy();
+    });
+
+    describe('bottom spacing in the candle empty state', () => {
+      beforeEach(() => {
+        mockUseSelector.mockImplementation((selector: unknown) => {
+          if (selector === selectTokenOverviewChartType) {
+            return ChartType.Candles;
+          }
+          if (selector === selectTokenIndicators) {
+            return [];
+          }
+          if (selector === selectTokenDetailsOhlcvWsEnabled) {
+            return false;
+          }
+          if (selector === selectBasicFunctionalityEnabled) {
+            return true;
+          }
+          return undefined;
+        });
+        mockUseOHLCVChart.mockReturnValue({
+          ohlcvData: [],
+          isLoading: false,
+          error: undefined,
+          hasMore: false,
+          nextCursor: null,
+          hasEmptyData: true,
+        });
+      });
+
+      afterEach(() => {
+        mockUseOHLCVChart.mockReturnValue(defaultOhlcvChartResult);
+      });
+
+      it('reserves the indicator bar height by default', () => {
+        const { getByTestId } = renderWithProviders(
+          <Price.Provider {...unifiedProps}>
+            <Price.Chart />
+          </Price.Provider>,
+        );
+
+        expect(
+          getByTestId(PRICE_CHART_INDICATOR_BAR_SPACER_TEST_ID),
+        ).toBeOnTheScreen();
+      });
+
+      it('drops the reserved height with uniformSpacing', () => {
+        const { queryByTestId } = renderWithProviders(
+          <Price.Provider {...unifiedProps}>
+            <Price.Chart uniformSpacing />
+          </Price.Provider>,
+        );
+
+        expect(
+          queryByTestId(PRICE_CHART_INDICATOR_BAR_SPACER_TEST_ID),
+        ).not.toBeOnTheScreen();
+      });
+    });
+
+    describe('when Basic Functionality is off', () => {
+      beforeEach(() => {
+        mockUseSelector.mockImplementation((selector: unknown) => {
+          if (selector === selectBasicFunctionalityEnabled) {
+            return false;
+          }
+          if (selector === selectTokenOverviewChartType) {
+            return ChartType.Line;
+          }
+          if (selector === selectTokenIndicators) {
+            return [];
+          }
+          if (selector === selectTokenOverviewChartInterval) {
+            return '15m';
+          }
+          return false;
+        });
+      });
+
+      it('shows the no chart data overlay instead of the chart and its controls', () => {
+        const { getByTestId, queryByTestId, getByText, queryByText } =
+          renderWithProviders(
+            <Price.Provider {...unifiedProps}>
+              <Price.Header />
+              <Price.Chart uniformSpacing />
+            </Price.Provider>,
+          );
+
+        expect(
+          getByTestId(PRICE_CHART_BASIC_FUNCTIONALITY_OFF_TEST_ID),
+        ).toBeOnTheScreen();
+        expect(getByText('No chart data')).toBeOnTheScreen();
+        expect(queryByTestId('mock-advanced-chart')).not.toBeOnTheScreen();
+        expect(queryByTestId('mock-legacy-price-chart')).not.toBeOnTheScreen();
+        // Neither the time-range row (1H…1Y) nor the interval bar renders
+        expect(queryByText('1W')).not.toBeOnTheScreen();
+        expect(queryByTestId('interval-bar-scroll')).not.toBeOnTheScreen();
+      });
+    });
+
+    it('renders the chart when Basic Functionality is on', () => {
+      mockUseSelector.mockImplementation((selector: unknown) => {
+        if (selector === selectBasicFunctionalityEnabled) {
+          return true;
+        }
+        if (selector === selectTokenOverviewChartType) {
+          return ChartType.Candles;
+        }
+        if (selector === selectTokenIndicators) {
+          return [];
+        }
+        if (selector === selectTokenOverviewChartInterval) {
+          return '15m';
+        }
+        return false;
+      });
+
+      const { getByTestId, queryByTestId } = renderWithProviders(
+        <Price.Provider {...unifiedProps}>
+          <Price.Chart />
+        </Price.Provider>,
+      );
+
+      expect(getByTestId('mock-advanced-chart')).toBeOnTheScreen();
+      expect(getByTestId('interval-bar-scroll')).toBeOnTheScreen();
+      expect(
+        queryByTestId(PRICE_CHART_BASIC_FUNCTIONALITY_OFF_TEST_ID),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('renders a single chart when the parts share one provider', () => {
+      const { getAllByTestId } = renderWithProviders(
+        <Price.Provider {...unifiedProps}>
+          <Price.Header />
+          <Price.Chart />
+        </Price.Provider>,
+      );
+
+      expect(getAllByTestId('mock-advanced-chart')).toHaveLength(1);
+    });
+
+    it('throws when a part is rendered outside Price.Provider', () => {
+      const consoleError = jest
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+      const Orphan = () => {
+        usePriceChartContext();
+        return null;
+      };
+
+      expect(() => render(<Orphan />)).toThrow(
+        'usePriceChartContext must be used within a Price.Provider',
+      );
+
+      consoleError.mockRestore();
     });
   });
 });

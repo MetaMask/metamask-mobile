@@ -325,4 +325,149 @@ describe('mergeMarketQuote', () => {
 
     expect(result.outcomes).toEqual(currentMarket.outcomes);
   });
+
+  it('returns the current Market when the quote already matches', () => {
+    const result = mergeMarketQuote(currentMarket, {
+      outcomes: [
+        {
+          id: id('KXTEST-A:yes'),
+          side: 'yes',
+          bidPrice: price('0.40'),
+          askPrice: price('0.45'),
+        },
+        {
+          id: id('KXTEST-A:no'),
+          side: 'no',
+          bidPrice: price('0.55'),
+          askPrice: price('0.60'),
+        },
+      ],
+      volume: '100.00',
+      updatedAt: at('2026-09-08T12:00:00.000Z'),
+    });
+
+    expect(result).toBe(currentMarket);
+  });
+});
+
+describe('tennis live updates', () => {
+  const tennis: NonNullable<PredictGame['tennis']> = {
+    tournamentName: 'M25 Monastir',
+    sets: [
+      { home: 6, away: 4 },
+      { home: 2, away: 3 },
+    ],
+    currentGame: { home: '15', away: '30' },
+    server: 'away',
+  };
+  const nextTennis: NonNullable<PredictGame['tennis']> = {
+    ...tennis,
+    sets: [
+      { home: 6, away: 4 },
+      { home: 3, away: 3 },
+    ],
+    currentGame: { home: '0', away: '0' },
+    server: 'home',
+  };
+  const tennisGame: PredictGame = {
+    ...currentGame,
+    status: 'in_progress',
+    score: { home: '1', away: '0' },
+    tennis,
+  };
+  const base: PredictGameLive = {
+    venueId: 'kalshi' as PredictVenueId,
+    eventId: id('KXITFMATCH-26DEC15SMIJON'),
+    type: 'tennis_tournament_singles',
+    observedAt: at('2026-09-08T13:00:00.000Z'),
+  };
+
+  it('replaces the whole tennis block on the current Game', () => {
+    const result = mergeGameLiveUpdate(tennisGame, {
+      tennis: nextTennis,
+      observedAt: at('2026-09-08T13:00:00.000Z'),
+    });
+
+    expect(result).toEqual({
+      ...tennisGame,
+      tennis: nextTennis,
+      observedAt: '2026-09-08T13:00:00.000Z',
+    });
+  });
+
+  it('clears the server and game points when the new block omits them', () => {
+    const betweenSets: NonNullable<PredictGame['tennis']> = {
+      sets: [
+        { home: 6, away: 4 },
+        { home: 0, away: 0 },
+      ],
+    };
+
+    const result = mergeGameLiveUpdate(tennisGame, {
+      tennis: betweenSets,
+      observedAt: at('2026-09-08T13:00:00.000Z'),
+    });
+
+    expect(result?.tennis).toEqual(betweenSets);
+    expect(result?.tennis).not.toHaveProperty('server');
+    expect(result?.tennis).not.toHaveProperty('currentGame');
+  });
+
+  it('keeps the tennis block when a frame omits it', () => {
+    const result = mergeGameLiveUpdate(tennisGame, {
+      status: 'completed',
+      observedAt: at('2026-09-08T13:00:00.000Z'),
+    });
+
+    expect(result?.tennis).toBe(tennis);
+  });
+
+  it('keeps a newer REST tennis block over an older live one', () => {
+    const result = mergeGameLiveUpdate(
+      { ...tennisGame, observedAt: at('2026-09-08T14:00:00.000Z') },
+      { tennis: nextTennis, observedAt: at('2026-09-08T13:00:00.000Z') },
+    );
+
+    expect(result).toBeUndefined();
+  });
+
+  it('does not add a tennis key to a Game of another sport', () => {
+    const result = mergeGameLiveUpdate(currentGame, {
+      status: 'in_progress',
+      observedAt: at('2026-09-08T13:00:00.000Z'),
+    });
+
+    expect(result).not.toHaveProperty('tennis');
+  });
+
+  it('carries the tennis block across frames that omit it', () => {
+    const previous = mergeGameLiveFrames(undefined, { ...base, tennis });
+
+    const result = mergeGameLiveFrames(previous, {
+      ...base,
+      score: { home: '1', away: '1' },
+      observedAt: at('2026-09-08T13:01:00.000Z'),
+    });
+
+    expect(result).toMatchObject({
+      tennis,
+      score: { home: '1', away: '1' },
+      observedAtByField: {
+        tennis: '2026-09-08T13:00:00.000Z',
+        score: '2026-09-08T13:01:00.000Z',
+      },
+    });
+  });
+
+  it('takes the newer tennis block across frames', () => {
+    const previous = mergeGameLiveFrames(undefined, { ...base, tennis });
+
+    const result = mergeGameLiveFrames(previous, {
+      ...base,
+      tennis: nextTennis,
+      observedAt: at('2026-09-08T13:01:00.000Z'),
+    });
+
+    expect(result?.tennis).toBe(nextTennis);
+  });
 });

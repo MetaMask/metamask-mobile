@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react-hooks';
 import { useSelector } from 'react-redux';
-import { OrderOrderTypeEnum } from '@consensys/on-ramp-sdk/dist/API';
+import { OrderOrderTypeEnum } from '@metamask/money-mvmt-sdk';
 import { RampsOrderStatus, type RampsOrder } from '@metamask/ramps-controller';
 import {
   FIAT_ORDER_PROVIDERS,
@@ -87,7 +87,6 @@ describe('useRampActivityItems', () => {
       type: 'buy',
       chainId: 'eip155:1',
       hash: '0xbuyhash',
-      raw: { type: 'rampOrder', data: buyOrder },
       data: { token: { amount: '5.01', symbol: 'mUSD', direction: 'in' } },
     });
   });
@@ -135,13 +134,8 @@ describe('useRampActivityItems', () => {
     expect(result.current[0]).toMatchObject({
       type: 'buy',
       hash: '0xbuyhash',
-      raw: { type: 'rampOrder', data: v2Order },
       data: { token: { amount: '5.01', symbol: 'mUSD', direction: 'in' } },
     });
-    expect(result.current[0].raw?.data).not.toHaveProperty(
-      'provider',
-      FIAT_ORDER_PROVIDERS.RAMPS_V2,
-    );
   });
 
   it('includes v2 orders with non-EVM CAIP-2 network metadata', () => {
@@ -171,7 +165,32 @@ describe('useRampActivityItems', () => {
       type: 'buy',
       chainId: solanaChainId,
       hash: '0xbuyhash',
-      raw: { type: 'rampOrder', data: v2Order },
     });
+  });
+
+  it('resolves a v2 order by controller id when no provider order id matches', () => {
+    const v2Order = createV2Order({
+      id: 'controller-id-only',
+      providerOrderId: 'unrelated-provider-id',
+      cryptoCurrency: { symbol: 'mUSD', decimals: 6 },
+    });
+    // mergeDisplayOrders surfaces the controller id here, so the lookup has to
+    // find the order by its `id` field rather than only `providerOrderId`.
+    mockedUseRampsOrders.mockReturnValue({
+      orders: [v2Order],
+    } as ReturnType<typeof useRampsOrders>);
+    (useSelector as unknown as jest.Mock).mockImplementation((selector) => {
+      switch (selector) {
+        case getOrders:
+          return [];
+        default:
+          return undefined;
+      }
+    });
+
+    const { result } = renderHook(() => useRampActivityItems());
+
+    expect(result.current).toHaveLength(1);
+    expect(result.current[0].hash).toBe('0xbuyhash');
   });
 });

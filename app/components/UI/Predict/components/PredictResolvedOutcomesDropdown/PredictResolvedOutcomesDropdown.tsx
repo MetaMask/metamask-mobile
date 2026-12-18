@@ -10,6 +10,8 @@ import {
   IconColor,
   IconName,
   IconSize,
+  Tag,
+  TagSeverity,
   Text,
   TextColor,
   TextVariant,
@@ -62,29 +64,29 @@ const PredictResolvedOutcomesDropdown = memo(
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Between}
-          twClassName="gap-3"
+          className="gap-3"
         >
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="gap-2"
+            className="gap-2"
           >
             <Text
               variant={TextVariant.BodyMd}
-              twClassName="font-medium"
+              className="font-medium"
               color={TextColor.TextDefault}
             >
               {strings('predict.resolved_outcomes')}
             </Text>
-            <Box twClassName="px-2 py-0.5 rounded bg-muted">
-              <Text
-                variant={TextVariant.BodySm}
-                color={TextColor.TextAlternative}
-                testID={countTestID}
-              >
-                {count}
-              </Text>
-            </Box>
+            <Tag
+              severity={TagSeverity.Neutral}
+              // Tag defaults to `self-start`, which opts it out of the row's
+              // centering and leaves it sitting above the label.
+              className="self-center"
+              testID={countTestID}
+            >
+              {String(count)}
+            </Tag>
           </Box>
           <Icon
             name={isExpanded ? IconName.ArrowUp : IconName.ArrowDown}

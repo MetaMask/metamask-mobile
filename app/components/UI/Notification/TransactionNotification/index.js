@@ -1,23 +1,15 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { StyleSheet, View, Text, Dimensions } from 'react-native';
-import { connect } from 'react-redux';
+import { connect, useStore } from 'react-redux';
 import PropTypes from 'prop-types';
-import { useSharedValue } from 'react-native-reanimated';
-import { strings } from '../../../../../locales/i18n';
-import Engine from '../../../../core/Engine';
-import { renderFromWei, fastSplit } from '../../../../util/number';
-import { validateTransactionActionBalance } from '../../../../util/transactions';
-import { fontStyles } from '../../../../styles/common';
+import { useNavigation } from '@react-navigation/native';
+import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
+import { isStrictHexString } from '@metamask/utils';
+import NavigationService from '../../../../core/NavigationService';
+import Routes from '../../../../constants/navigation/Routes';
+import { selectLocalActivityItemsByIdentifier } from '../../../../selectors/activity';
 import decodeTransaction from '../../TransactionElement/utils';
-import TransactionActionContent from '../../TransactionActionModal/TransactionActionContent';
-import ActionContent from '../../ActionModal/ActionContent';
-import Ionicons from 'react-native-vector-icons/Ionicons';
-import TransactionDetails from '../../TransactionElement/TransactionDetails';
-import BaseNotification from '../../../../component-library/components-temp/BaseNotification';
-import { CANCEL_RATE, SPEED_UP_RATE } from '@metamask/transaction-controller';
-import BigNumber from 'bignumber.js';
+import useNotificationToast from '../useNotificationToast';
 import { collectibleContractsSelector } from '../../../../reducers/collectibles';
-import { useTheme } from '../../../../util/theme';
 import {
   selectChainId,
   selectTickerByChainId,
@@ -28,185 +20,106 @@ import {
 } from '../../../../selectors/currencyRateController';
 import { selectTokensByAddress } from '../../../../selectors/tokensController';
 import { selectContractExchangeRates } from '../../../../selectors/tokenRatesController';
-import { selectAccounts } from '../../../../selectors/accountTrackerController';
-import { speedUpTransaction } from '../../../../util/transaction-controller';
 import { selectSelectedInternalAccountFormattedAddress } from '../../../../selectors/accountsController';
+import { navigateToTransactionDetails } from '../../../../util/navigation/navigateToTransactionDetails';
+import Logger from '../../../../util/Logger';
 
-const WINDOW_WIDTH = Dimensions.get('window').width;
-const ACTION_CANCEL = 'cancel';
-const ACTION_SPEEDUP = 'speedup';
+// After this long without a decoded transaction, the toast shows the status title.
+export const DECODE_FALLBACK_MS = 1000;
 
-const createStyles = (theme) => {
-  const { colors } = theme;
-
-  return StyleSheet.create({
-    absoluteFill: {
-      ...StyleSheet.absoluteFill,
-    },
-    titleWrapper: {
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border.default,
-      flexDirection: 'row',
-    },
-    title: {
-      flex: 1,
-      textAlign: 'center',
-      fontSize: 18,
-      marginVertical: 12,
-      marginHorizontal: 24,
-      color: colors.text.default,
-      ...fontStyles.bold,
-    },
-    closeIcon: {
-      paddingTop: 4,
-      position: 'absolute',
-      right: 16,
-      color: colors.icon.default,
-    },
-    modalsContainer: {
-      position: 'absolute',
-      left: 0,
-      top: 0,
-      bottom: 0,
-      width: '200%',
-      flexDirection: 'row',
-      backgroundColor: colors.overlay.default,
-    },
-    modalOverlay: {
-      justifyContent: 'center',
-      alignItems: 'center',
-      flex: 1,
-    },
-    modalContainer: {
-      width: '90%',
-      borderRadius: 10,
-      backgroundColor: theme.colors.background.elevated1,
-      borderWidth: 1,
-      borderColor: colors.border.alternative,
-    },
-  });
+const getOpenTransactionIdentifier = (route) => {
+  if (route?.name === Routes.ACTIVITY_DETAILS) {
+    return route.params?.txIdentifier;
+  }
+  if (route?.name === Routes.TRANSACTION_DETAILS) {
+    return route.params?.transactionId;
+  }
+  return undefined;
 };
 
 function TransactionNotification(props) {
   const {
-    accounts,
     currentNotification,
     onClose,
     onDismissComplete,
-    dismissDuration,
     transactions,
-    animatedTimingStart,
     smartTransactions,
   } = props;
 
-  const [transactionDetails, setTransactionDetails] = useState(undefined);
-  const [transactionElement, setTransactionElement] = useState(undefined);
+  const navigation = useNavigation();
+  const store = useStore();
   const [tx, setTx] = useState({});
-  const [transactionDetailsIsVisible, setTransactionDetailsIsVisible] =
-    useState(false);
-  const [transactionAction, setTransactionAction] = useState(undefined);
-  const [transactionActionDisabled, setTransactionActionDisabled] =
-    useState(false);
-  const [gasFee, setGasFee] = useState('0x0');
+  // What the toast shows. It only changes once the current notification is
+  // decoded (or the decode fallback elapses), so a toast already on screen
+  // stays until its replacement is ready.
+  const [displayed, setDisplayed] = useState(null);
 
-  const detailsYAnimated = useSharedValue(0);
-  const actionXAnimated = useSharedValue(0);
-  const detailsAnimated = useSharedValue(0);
+  const onPressNotification = useCallback(() => {
+    onDismissComplete?.();
 
-  const theme = useTheme();
-  const styles = createStyles(theme);
+    const transactionId = currentNotification.transaction.id;
+    const transaction = transactions.find(({ id }) => id === transactionId);
 
-  const detailsFadeIn = useCallback(async () => {
-    setTransactionDetailsIsVisible(true);
-    setTimeout(() => animatedTimingStart(detailsAnimated, 1), 500);
-  }, [setTransactionDetailsIsVisible, animatedTimingStart, detailsAnimated]);
+    const openIdentifier = getOpenTransactionIdentifier(
+      NavigationService.navigation.getCurrentRoute(),
+    )?.toLowerCase();
+    if (
+      openIdentifier &&
+      [transactionId, transaction?.hash].some(
+        (identifier) => identifier?.toLowerCase() === openIdentifier,
+      )
+    ) {
+      return;
+    }
 
-  const animateActionTo = useCallback(
-    (position) => {
-      animatedTimingStart(detailsYAnimated, position);
-      animatedTimingStart(actionXAnimated, position);
-    },
-    [animatedTimingStart, actionXAnimated, detailsYAnimated],
-  );
+    // The redesigned details only resolve the selected account's local activity;
+    // anything else falls back to the confirmations details screen.
+    const localActivityItem = selectLocalActivityItemsByIdentifier(
+      store.getState(),
+    ).get(transactionId.toLowerCase());
+    const canOpenActivityDetails =
+      isStrictHexString(transaction?.chainId) && Boolean(localActivityItem);
 
-  const onCloseDetails = useCallback(() => {
-    animatedTimingStart(detailsAnimated, 0);
-    setTimeout(() => setTransactionDetailsIsVisible(false), 1000);
-  }, [animatedTimingStart, setTransactionDetailsIsVisible, detailsAnimated]);
+    navigateToTransactionDetails(navigation, {
+      transactionId,
+      ...(canOpenActivityDetails
+        ? {
+            activityKind: localActivityItem.type,
+            chainId: toEvmCaipChainId(transaction.chainId),
+          }
+        : {}),
+    });
+  }, [
+    currentNotification.transaction.id,
+    navigation,
+    onDismissComplete,
+    store,
+    transactions,
+  ]);
+
+  const currentNotificationKey = `${currentNotification.transaction.id}:${currentNotification.status}`;
 
   const onCloseNotification = useCallback(() => {
-    onCloseDetails();
     setTimeout(() => onClose(), 1000);
-  }, [onCloseDetails, onClose]);
-
-  const onSpeedUpPress = useCallback(() => {
-    const transactionActionDisabled = validateTransactionActionBalance(
-      tx,
-      SPEED_UP_RATE,
-      accounts,
-    );
-    setTransactionAction(ACTION_SPEEDUP);
-    setTransactionActionDisabled(transactionActionDisabled);
-    animateActionTo(-WINDOW_WIDTH);
-  }, [
-    setTransactionAction,
-    setTransactionActionDisabled,
-    animateActionTo,
-    tx,
-    accounts,
-  ]);
-
-  const onCancelPress = useCallback(() => {
-    const transactionActionDisabled = validateTransactionActionBalance(
-      tx,
-      CANCEL_RATE,
-      accounts,
-    );
-    setTransactionAction(ACTION_CANCEL);
-    setTransactionActionDisabled(transactionActionDisabled);
-    animateActionTo(-WINDOW_WIDTH);
-  }, [
-    setTransactionAction,
-    setTransactionActionDisabled,
-    animateActionTo,
-    tx,
-    accounts,
-  ]);
-
-  const onActionFinish = useCallback(
-    () => animateActionTo(0),
-    [animateActionTo],
-  );
-
-  const safelyExecute = useCallback(
-    (callback) => {
-      try {
-        callback();
-      } catch (e) {
-        // ignore because transaction already went through
-      }
-      onActionFinish();
-    },
-    [onActionFinish],
-  );
-
-  const speedUpTx = useCallback(() => {
-    safelyExecute(() => speedUpTransaction(tx?.id));
-  }, [safelyExecute, tx]);
-
-  const stopTransaction = useCallback(() => {
-    safelyExecute(() =>
-      Engine.context.TransactionController.stopTransaction(tx?.id),
-    );
-  }, [safelyExecute, tx]);
+  }, [onClose]);
 
   useEffect(() => {
+    let isCurrent = true;
+    const show = (title, txParams) =>
+      setDisplayed({
+        key: currentNotificationKey,
+        status: currentNotification.status,
+        title,
+        txParams,
+      });
+
     async function getTransactionInfo() {
       const tx = transactions.find(
         ({ id }) => id === currentNotification.transaction.id,
       );
 
-      if (!tx) return;
+      if (!tx) return show();
+      setTx(tx);
 
       const {
         selectedAddress,
@@ -222,7 +135,7 @@ function TransactionNotification(props) {
         swapsTransactions,
       } = props;
 
-      const [transactionElement, transactionDetails] = await decodeTransaction({
+      const [transactionElement] = await decodeTransaction({
         ...props,
         tx,
         selectedAddress,
@@ -236,28 +149,35 @@ function TransactionNotification(props) {
         tokens,
         primaryCurrency,
         swapsTransactions,
+      }).catch((error) => {
+        Logger.error(error, 'TransactionNotification: failed to decode');
+        return [];
       });
-      const existingGasPrice = new BigNumber(tx?.txParams?.gasPrice || '0x0');
-      const gasFeeValue = fastSplit(
-        existingGasPrice
-          .times(
-            transactionAction === ACTION_CANCEL ? CANCEL_RATE : SPEED_UP_RATE,
-          )
-          .toString(),
-      ); // strips decimals if any, coming from the 'times' operation
-      setGasFee(gasFeeValue);
-      setTx(tx);
-      setTransactionElement(transactionElement);
-      setTransactionDetails(transactionDetails);
+      if (isCurrent) show(transactionElement?.notificationKey, tx.txParams);
     }
     getTransactionInfo();
+    return () => {
+      isCurrent = false;
+    };
   }, [
     transactions,
     smartTransactions,
     currentNotification.transaction.id,
-    transactionAction,
+    currentNotification.status,
+    currentNotificationKey,
     props,
   ]);
+
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      setDisplayed((previous) =>
+        previous?.key === currentNotificationKey
+          ? previous
+          : { key: currentNotificationKey, status: currentNotification.status },
+      );
+    }, DECODE_FALLBACK_MS);
+    return () => clearTimeout(timeoutId);
+  }, [currentNotificationKey, currentNotification.status]);
 
   useEffect(() => onCloseNotification(), [onCloseNotification]);
 
@@ -273,95 +193,27 @@ function TransactionNotification(props) {
 
   // Don't show submitted notification for STX b/c we only know when it's confirmed,
   // o/w a submitted notification will show up after it's confirmed, then a confirmed notification will show up immediately after
-  if (shouldSkipSubmittedSmartTransaction) {
-    return null;
-  }
+  useNotificationToast({
+    id: displayed?.key,
+    status: displayed?.status,
+    data: {
+      ...displayed?.txParams,
+      ...currentNotification.transaction,
+      title: displayed?.title,
+    },
+    enabled: !shouldSkipSubmittedSmartTransaction && Boolean(displayed),
+    onPress: onPressNotification,
+    onDismissComplete,
+  });
 
-  return (
-    <>
-      <BaseNotification
-        status={currentNotification.status}
-        data={{
-          ...tx?.txParams,
-          ...currentNotification.transaction,
-          title: transactionElement?.notificationKey,
-        }}
-        onPress={detailsFadeIn}
-        onHide={onCloseNotification}
-        onDismissComplete={onDismissComplete}
-        dismissDuration={dismissDuration}
-      />
-      {transactionDetailsIsVisible && (
-        <View style={styles.modalsContainer}>
-          <View style={[styles.modalOverlay]}>
-            <View style={styles.modalContainer}>
-              <View style={styles.titleWrapper}>
-                <Text style={styles.title} onPress={onCloseDetails}>
-                  {transactionElement?.actionKey}
-                </Text>
-                <Ionicons
-                  onPress={onCloseDetails}
-                  name={'close'}
-                  size={38}
-                  style={styles.closeIcon}
-                />
-              </View>
-              <TransactionDetails
-                transactionObject={tx}
-                transactionDetails={transactionDetails}
-                close={onCloseDetails}
-                showSpeedUpModal={onSpeedUpPress}
-                showCancelModal={onCancelPress}
-              />
-            </View>
-          </View>
-          <View style={[styles.modalOverlay]}>
-            <View style={styles.modalContainer}>
-              <ActionContent
-                onCancelPress={onActionFinish}
-                onConfirmPress={
-                  transactionAction === ACTION_CANCEL
-                    ? stopTransaction
-                    : speedUpTx
-                }
-                confirmText={strings('transaction.lets_try')}
-                confirmButtonMode={'confirm'}
-                cancelText={strings('transaction.nevermind')}
-                confirmDisabled={transactionActionDisabled}
-              >
-                <TransactionActionContent
-                  confirmDisabled={transactionActionDisabled}
-                  feeText={`${renderFromWei(gasFee)} ${strings('unit.eth')}`}
-                  titleText={strings(
-                    `transaction.${transactionAction}_tx_title`,
-                  )}
-                  gasTitleText={strings(
-                    `transaction.gas_${transactionAction}_fee`,
-                  )}
-                  descriptionText={strings(
-                    `transaction.${transactionAction}_tx_message`,
-                  )}
-                />
-              </ActionContent>
-            </View>
-          </View>
-        </View>
-      )}
-    </>
-  );
+  return null;
 }
 
 TransactionNotification.propTypes = {
   onClose: PropTypes.func,
   onDismissComplete: PropTypes.func,
-  dismissDuration: PropTypes.number,
-  animatedTimingStart: PropTypes.func,
   currentNotification: PropTypes.object,
   swapsTransactions: PropTypes.object,
-  /**
-   * Map of accounts to information objects including balances
-   */
-  accounts: PropTypes.object,
   /**
    * An array that represents the user transactions on chain
    */
@@ -431,7 +283,6 @@ const mapStateToProps = (state, ownProps) => {
 
   const ticker = selectTickerByChainId(state, tx?.chainId);
   return {
-    accounts: selectAccounts(state),
     selectedAddress: selectSelectedInternalAccountFormattedAddress(state),
     transactions: TransactionController.transactions,
     ticker,

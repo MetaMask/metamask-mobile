@@ -18,21 +18,21 @@ import {
   TransactionStatus,
   TransactionType,
 } from '@metamask/transaction-controller';
+import { PREDICT_DEPOSIT_TYPES } from '../constants/predict-transactions';
 import { endTrace, trace, TraceName } from '../util/trace';
 import { hasTransactionType } from '../components/Views/confirmations/utils/transaction';
+import { PERPS_TRANSACTION_TYPES } from '../util/transactions/perps';
 import TransactionTypes from './TransactionTypes';
 import { getNotificationSkipPredicates } from './notificationSkipPredicates';
 
 export const SKIP_NOTIFICATION_TRANSACTION_TYPES = [
   TransactionType.moneyAccountDeposit,
   TransactionType.moneyAccountWithdraw,
+  TransactionType.membershipSubscription,
   TransactionType.musdClaim,
   TransactionType.musdConversion,
-  TransactionType.perpsDeposit,
-  TransactionType.perpsDepositAndOrder,
-  TransactionType.perpsWithdraw,
-  TransactionType.predictDeposit,
-  TransactionType.predictDepositAndOrder,
+  ...PERPS_TRANSACTION_TYPES,
+  ...PREDICT_DEPOSIT_TYPES,
   TransactionType.predictClaim,
   TransactionType.predictWithdraw,
 ];
@@ -284,39 +284,6 @@ class NotificationManager {
             assetType: originalTransaction.assetType,
           },
         });
-        const {
-          TokenBalancesController,
-          TokenDetectionController,
-          AccountTrackerController,
-          NetworkController,
-        } = Engine.context;
-
-        const networkClientId = NetworkController.findNetworkClientIdByChainId(
-          transactionMeta.chainId,
-        );
-        // account balances for ETH txs
-        // Detect assets and tokens for ERC20 txs
-        // Detect assets for ERC721 txs
-        // right after a transaction was confirmed
-        const pollPromises = [
-          AccountTrackerController.refresh([networkClientId]),
-          TokenBalancesController.updateBalances({
-            chainIds: [transactionMeta.chainId],
-          }),
-        ];
-        switch (originalTransaction.assetType) {
-          case 'ERC20': {
-            pollPromises.push(
-              ...[
-                TokenDetectionController.detectTokens({
-                  chainIds: [transactionMeta.chainId],
-                }),
-              ],
-            );
-            break;
-          }
-        }
-        Promise.all(pollPromises);
         endTrace({
           name: TraceName.TransactionConfirmed,
           data: {

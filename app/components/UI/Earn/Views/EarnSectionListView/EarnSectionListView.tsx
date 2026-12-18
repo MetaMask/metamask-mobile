@@ -12,6 +12,9 @@ import {
   BannerAlert,
   BannerAlertSeverity,
   Box,
+  BoxAlignItems,
+  BoxFlexDirection,
+  BoxFlexWrap,
   FontWeight,
   SectionDivider,
   SensitiveText,
@@ -21,26 +24,27 @@ import {
   Text,
   TextColor,
   TextVariant,
-  HeaderStandard,
 } from '@metamask/design-system-react-native';
+import { Pressable } from 'react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import type { Asset } from '@metamask/assets-controllers';
 import { strings } from '../../../../../../locales/i18n';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import Logger from '../../../../../util/Logger';
+import { useTheme } from '../../../../../util/theme';
 import Routes from '../../../../../constants/navigation/Routes';
+import InlineTextFlow from '../../../InlineTextFlow';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
 import { selectIsMoneyAccountVisible } from '../../../Money/selectors/visibility';
+import { selectMoneyEntryContext } from '../../../Money/selectors/entry';
+import { getMoneyEntryDecision } from '../../../Money/navigation/moneyEntryDecision';
 import useMoneyAccountBalance from '../../../Money/hooks/useMoneyAccountBalance';
-import { useMoneyAccountDeposit } from '../../../Money/hooks/useMoneyAccount';
 import { useMoneyAnalytics } from '../../../Money/hooks/useMoneyAnalytics';
 import useMountEffect from '../../../Money/hooks/useMountEffect';
 import { useProjectedEarnings } from '../../../Money/hooks/useProjectedEarnings';
 import type { MoneyDepositAsset } from '../../../Money/selectors/depositTokens';
 import PotentialEarningsTokenRow from '../../../Money/components/MoneyPotentialEarnings/PotentialEarningsTokenRow';
-import {
-  useMoneyNavigation,
-  useMoneyOnboardingNavigation,
-} from '../../../Money/hooks/useMoneyNavigation';
+import { useMoneyDepositNavigation } from '../../../Money/hooks/useMoneyDepositNavigation';
 import { moneyFormatFiat } from '../../../Money/utils/moneyFormatFiat';
 import { isPositiveNumber } from '../../../Money/utils/number';
 import useEarnOpportunityNavigation, {
@@ -60,7 +64,6 @@ import { TokenDetailsSource } from '../../../TokenDetails/constants/constants';
 import type { EarnScreensStackParamList } from '../../types/navigation';
 import {
   COMPONENT_NAMES as MONEY_COMPONENT_NAMES,
-  MONEY_BUTTON_INTENTS,
   MONEY_BUTTON_TYPES,
   MONEY_TOOLTIP_NAMES,
   MONEY_TOOLTIP_TYPES,
@@ -75,18 +78,20 @@ import {
 } from '../../constants/earnModuleEvents';
 import { useEarnAnalytics } from '../../hooks/useEarnAnalytics';
 import { getEarnModuleAssetProperties } from '../../utils/earnModuleAnalytics';
-import { MoneyPostOnboardingRedirectType } from '../../../Money/types/navigation';
 import { EARN_SECTION_LIST_TEST_IDS } from './EarnSectionListView.testIds';
+import DottedUnderline from '../../../DottedUnderline';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 const EarnSectionListSkeleton = () => (
-  <Box testID={EARN_SECTION_LIST_TEST_IDS.LIST_LOADING} twClassName="px-4">
+  <Box testID={EARN_SECTION_LIST_TEST_IDS.LIST_LOADING} className="px-4">
     {Array.from({ length: 8 }, (_, index) => (
       <Box
         key={`earn-section-list-skeleton-${index}`}
-        twClassName="flex-row items-center gap-3 py-3"
+        className="flex-row items-center gap-3 py-3"
       >
-        <Skeleton height={40} width={40} twClassName="rounded-full" />
-        <Box twClassName="flex-1 gap-2">
+        <Skeleton height={40} width={40} className="rounded-full" />
+        <Box className="flex-1 gap-2">
           <Skeleton height={16} width={112} />
           <Skeleton height={20} width={88} />
         </Box>
@@ -101,7 +106,7 @@ const EarnSectionListSubtitle = ({ testID }: { testID?: string }) => (
     testID={testID}
     variant={TextVariant.BodyMd}
     color={TextColor.TextAlternative}
-    twClassName="pt-2 pb-1"
+    className="pb-1 pt-2"
   >
     {strings('earn_module.stake_or_lend_description')}
   </Text>
@@ -122,6 +127,8 @@ const MoneyProjection = ({
   isLoading: boolean;
   onProjectionPress: () => void;
 }) => {
+  const { colors } = useTheme();
+  const tw = useTailwind();
   const hasPositiveProjection =
     isPositiveNumber(projectedAmount) && isPositiveNumber(totalAssetsFiat);
 
@@ -129,9 +136,9 @@ const MoneyProjection = ({
     return (
       <Box
         testID={EARN_SECTION_LIST_TEST_IDS.MONEY_PROJECTION_SKELETON}
-        twClassName="px-4 py-3 gap-3"
+        className="gap-3 px-4 py-3"
       >
-        <Skeleton height={40} width="100%" twClassName="rounded-lg" />
+        <Skeleton height={40} width="100%" className="rounded-lg" />
       </Box>
     );
   }
@@ -139,17 +146,24 @@ const MoneyProjection = ({
   return (
     <Box
       testID={EARN_SECTION_LIST_TEST_IDS.MONEY_PROJECTION}
-      twClassName="px-4 py-3 gap-3"
+      className="gap-3 px-4 py-3"
     >
       {hasPositiveProjection ? (
-        <Text
-          variant={TextVariant.BodyMd}
-          fontWeight={FontWeight.Regular}
-          color={TextColor.TextAlternative}
+        <Box
+          flexDirection={BoxFlexDirection.Row}
+          flexWrap={BoxFlexWrap.Wrap}
+          alignItems={BoxAlignItems.Center}
         >
-          {`${strings(
-            'money.potential_earnings.description_with_amounts_prefix',
-          )} `}
+          <Text
+            variant={TextVariant.BodyMd}
+            fontWeight={FontWeight.Regular}
+            color={TextColor.TextAlternative}
+            className="shrink-0"
+          >
+            {`${strings(
+              'money.potential_earnings.description_with_amounts_prefix',
+            )} `}
+          </Text>
           <SensitiveText
             variant={TextVariant.BodyMd}
             fontWeight={FontWeight.Regular}
@@ -160,24 +174,50 @@ const MoneyProjection = ({
           >
             {moneyFormatFiat(new BigNumber(totalAssetsFiat), currency)}
           </SensitiveText>
-          {` ${strings(
-            'money.potential_earnings.description_with_amounts_middle',
-          )} `}
-          <SensitiveText
+          <InlineTextFlow
+            text={strings(
+              'money.potential_earnings.description_with_amounts_middle',
+            )}
+            keyPrefix="earn-projection-middle"
+            color={TextColor.TextAlternative}
+            fontWeight={FontWeight.Regular}
             variant={TextVariant.BodyMd}
-            fontWeight={FontWeight.Medium}
-            color={TextColor.SuccessDefault}
-            twClassName="underline"
-            isHidden={privacyMode}
-            length={SensitiveTextLength.Short}
-            testID={EARN_SECTION_LIST_TEST_IDS.MONEY_PROJECTION_PROJECTED}
+            leadingSpace
+          />
+          <Pressable
+            testID={
+              EARN_SECTION_LIST_TEST_IDS.MONEY_PROJECTION_PROJECTED_BUTTON
+            }
+            style={({ pressed }) => tw.style(pressed && 'opacity-50')}
             onPress={onProjectionPress}
           >
-            {`+${moneyFormatFiat(new BigNumber(projectedAmount), currency)}`}
-          </SensitiveText>
-
-          {` ${strings('money.potential_earnings.description_with_amounts_suffix')}`}
-        </Text>
+            <DottedUnderline
+              color={colors.success.default}
+              className="shrink-0"
+            >
+              <SensitiveText
+                variant={TextVariant.BodyMd}
+                fontWeight={FontWeight.Medium}
+                color={TextColor.SuccessDefault}
+                isHidden={privacyMode}
+                length={SensitiveTextLength.Short}
+                testID={EARN_SECTION_LIST_TEST_IDS.MONEY_PROJECTION_PROJECTED}
+              >
+                {`+${moneyFormatFiat(new BigNumber(projectedAmount), currency)}`}
+              </SensitiveText>
+            </DottedUnderline>
+          </Pressable>
+          <InlineTextFlow
+            text={strings(
+              'money.potential_earnings.description_with_amounts_suffix',
+            )}
+            keyPrefix="earn-projection-suffix"
+            color={TextColor.TextAlternative}
+            fontWeight={FontWeight.Regular}
+            variant={TextVariant.BodyMd}
+            leadingSpace
+          />
+        </Box>
       ) : (
         <Text
           variant={TextVariant.BodyMd}
@@ -195,6 +235,7 @@ const MoneyProjection = ({
  * Displays the Earn eligible assets and Money projections.
  */
 const EarnSectionListView = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const { params } =
     useRoute<RouteProp<EarnScreensStackParamList, 'EarnSearchList'>>();
@@ -217,11 +258,14 @@ const EarnSectionListView = () => {
     isBalanceLoading: isMoneyAccountBalanceLoading,
     refetchBalance: refetchMoneyAccountBalance,
   } = useMoneyAccountBalance({ enabled: isMoneyAccountVisible });
-  const { isOnboardingRedirectNeeded, navigateToMoneyHome } =
-    useMoneyNavigation();
-  const { redirectToOnboardingIfNeeded } = useMoneyOnboardingNavigation();
+  const { navigateToMoneyDeposit } = useMoneyDepositNavigation();
+  const moneyEntryContext = useSelector(selectMoneyEntryContext);
+  const { destination: moneyDepositDestination } = getMoneyEntryDecision(
+    'deposit',
+    moneyEntryContext,
+  );
+  const isMoneyFtueRedirectNeeded = moneyDepositDestination === 'splash';
   const { navigateFromEarnAsset } = useEarnOpportunityNavigation();
-  const { initiateDeposit } = useMoneyAccountDeposit();
   const {
     trackSurfaceClicked: trackMoneySurfaceClicked,
     trackTokenButtonClicked,
@@ -322,8 +366,7 @@ const EarnSectionListView = () => {
         ),
         redirect_target: getEarnAssetSelectionRedirectTarget(
           item.asset,
-          // isMoneyOnboardingRedirectNeeded is always false here since this handler is for non-Money deposit experiences.
-          false,
+          moneyEntryContext,
         ),
       });
       navigateFromEarnAsset(item.asset, TokenDetailsSource.ExploreEarn, {
@@ -340,30 +383,26 @@ const EarnSectionListView = () => {
       navigateFromEarnAsset,
       params?.analyticsContext?.entry_point,
       trackEarnSurfaceClicked,
+      moneyEntryContext,
     ],
   );
 
   const handleDeposit = useCallback(
-    async (token: MoneyDepositAsset) => {
+    async (
+      token: MoneyDepositAsset,
+      track?: NonNullable<
+        Parameters<typeof navigateToMoneyDeposit>[0]
+      >['track'],
+    ) => {
       try {
         const preferredPaymentToken = {
           address: token.address,
           chainId: token.chainId,
         };
 
-        const redirectedToOnboarding = redirectToOnboardingIfNeeded({
-          postOnboardingRedirect: {
-            type: MoneyPostOnboardingRedirectType.DEPOSIT,
-            preferredPaymentToken,
-          },
-        });
-
-        if (redirectedToOnboarding) {
-          return;
-        }
-
-        await initiateDeposit({
+        await navigateToMoneyDeposit({
           preferredPaymentToken,
+          track,
         });
       } catch (error: unknown) {
         Logger.error(
@@ -372,72 +411,62 @@ const EarnSectionListView = () => {
         );
       }
     },
-    [initiateDeposit, redirectToOnboardingIfNeeded],
+    [navigateToMoneyDeposit],
   );
 
   const handleMoneyAccountPress = useCallback(() => {
-    trackMoneySurfaceClicked({
-      component_name: MONEY_COMPONENT_NAMES.MONEY_ACCOUNT_ROW,
-      redirect_target: isOnboardingRedirectNeeded
-        ? SCREEN_NAMES.MONEY_ONBOARDING
-        : SCREEN_NAMES.MONEY_HOME,
+    navigateToMoneyDeposit({
+      track: ({ redirect_target }) => {
+        trackMoneySurfaceClicked({
+          component_name: MONEY_COMPONENT_NAMES.MONEY_ACCOUNT_ROW,
+          redirect_target,
+        });
+      },
+    }).catch((error) => {
+      Logger.error(
+        error as Error,
+        '[EarnSectionListView] Failed to initiate Money deposit',
+      );
     });
-    navigateToMoneyHome({ pop: false });
-  }, [
-    isOnboardingRedirectNeeded,
-    navigateToMoneyHome,
-    trackMoneySurfaceClicked,
-  ]);
+  }, [navigateToMoneyDeposit, trackMoneySurfaceClicked]);
 
   const handleTokenCardPress = useCallback(
     async (token: MoneyDepositAsset, tokenIndex: number) => {
-      trackTokenSurfaceClicked({
-        component_name:
-          MONEY_COMPONENT_NAMES.MONEY_POTENTIAL_EARNINGS_TOKEN_ROW,
-        redirect_target: isOnboardingRedirectNeeded
-          ? SCREEN_NAMES.MONEY_ONBOARDING
-          : SCREEN_NAMES.MONEY_DEPOSIT,
-        token_symbol: token.symbol,
-        token_position_in_list: tokenIndex + 1,
-        token_chain_id: token.chainId ?? '',
-        tokens_in_list: moneyAssets.length,
-        token_has_balance: new BigNumber(token.balance).gt(0),
+      await handleDeposit(token, ({ redirect_target }) => {
+        trackTokenSurfaceClicked({
+          component_name:
+            MONEY_COMPONENT_NAMES.MONEY_POTENTIAL_EARNINGS_TOKEN_ROW,
+          redirect_target,
+          token_symbol: token.symbol,
+          token_position_in_list: tokenIndex + 1,
+          token_chain_id: token.chainId ?? '',
+          tokens_in_list: moneyAssets.length,
+          token_has_balance: new BigNumber(token.balance).gt(0),
+        });
       });
-      await handleDeposit(token);
     },
-    [
-      handleDeposit,
-      isOnboardingRedirectNeeded,
-      moneyAssets.length,
-      trackTokenSurfaceClicked,
-    ],
+    [handleDeposit, moneyAssets.length, trackTokenSurfaceClicked],
   );
 
   const handleTokenButtonPress = useCallback(
     async (token: MoneyDepositAsset, tokenIndex: number) => {
-      trackTokenButtonClicked({
-        button_type: MONEY_BUTTON_TYPES.TEXT,
-        button_intent: MONEY_BUTTON_INTENTS.ADD_MONEY,
-        component_name:
-          MONEY_COMPONENT_NAMES.MONEY_POTENTIAL_EARNINGS_TOKEN_ROW,
-        label_key: 'money.potential_earnings.add',
-        redirect_target: isOnboardingRedirectNeeded
-          ? SCREEN_NAMES.MONEY_ONBOARDING
-          : SCREEN_NAMES.MONEY_DEPOSIT,
-        token_symbol: token.symbol,
-        token_position_in_list: tokenIndex + 1,
-        token_chain_id: token.chainId ?? '',
-        tokens_in_list: moneyAssets.length,
-        token_has_balance: new BigNumber(token.balance).gt(0),
+      await handleDeposit(token, ({ button_intent, redirect_target }) => {
+        trackTokenButtonClicked({
+          button_type: MONEY_BUTTON_TYPES.TEXT,
+          button_intent,
+          component_name:
+            MONEY_COMPONENT_NAMES.MONEY_POTENTIAL_EARNINGS_TOKEN_ROW,
+          label_key: 'money.potential_earnings.add',
+          redirect_target,
+          token_symbol: token.symbol,
+          token_position_in_list: tokenIndex + 1,
+          token_chain_id: token.chainId ?? '',
+          tokens_in_list: moneyAssets.length,
+          token_has_balance: new BigNumber(token.balance).gt(0),
+        });
       });
-      await handleDeposit(token);
     },
-    [
-      handleDeposit,
-      isOnboardingRedirectNeeded,
-      moneyAssets.length,
-      trackTokenButtonClicked,
-    ],
+    [handleDeposit, moneyAssets.length, trackTokenButtonClicked],
   );
 
   const handleRetry = useCallback(async () => {
@@ -483,7 +512,8 @@ const EarnSectionListView = () => {
     trackTooltipClicked({
       tooltip_name: MONEY_TOOLTIP_NAMES.EARN_ON_YOUR_CRYPTO,
       tooltip_type: MONEY_TOOLTIP_TYPES.INFO,
-      component_name: MONEY_COMPONENT_NAMES.MONEY_BALANCE_PROJECTION,
+      component_name:
+        MONEY_COMPONENT_NAMES.MONEY_POTENTIAL_EARNINGS_PROJECTED_AMOUNT,
     });
     navigation.navigate(Routes.MONEY.MODALS.ROOT, {
       screen: Routes.MONEY.MODALS.EARN_CRYPTO_INFO_SHEET,
@@ -492,7 +522,7 @@ const EarnSectionListView = () => {
 
   const listHeader = useMemo(() => {
     const errorBanner = hasError ? (
-      <Box twClassName="px-4">
+      <Box className="px-4">
         <BannerAlert
           severity={BannerAlertSeverity.Warning}
           description={strings('earn_module.assets_unavailable')}
@@ -511,10 +541,10 @@ const EarnSectionListView = () => {
     if (!isMoneyAccountVisible) {
       return (
         <Box>
-          <Text variant={TextVariant.HeadingLg} twClassName="px-4 pt-2">
+          <Text variant={TextVariant.HeadingLg} className="px-4 pt-2">
             {strings('money.potential_earnings.title')}
           </Text>
-          <Box twClassName="px-4 py-2">
+          <Box className="px-4 py-2">
             <EarnSectionListSubtitle />
             {errorBanner}
           </Box>
@@ -526,7 +556,7 @@ const EarnSectionListView = () => {
 
     return (
       <>
-        <Text variant={TextVariant.HeadingLg} twClassName="px-4 pt-2">
+        <Text variant={TextVariant.HeadingLg} className="px-4 pt-2">
           {strings('money.potential_earnings.title')}
         </Text>
         <MoneyProjection
@@ -540,7 +570,7 @@ const EarnSectionListView = () => {
         <EarnMoneyAccountRow
           item={moneyAccountItem}
           onPress={handleMoneyAccountPress}
-          isOnboardingRedirectNeeded={isOnboardingRedirectNeeded}
+          isFtueRedirectNeeded={isMoneyFtueRedirectNeeded}
           privacyMode={privacyMode}
         />
         {visibleMoneyAssets.map((token, index) => (
@@ -560,7 +590,7 @@ const EarnSectionListView = () => {
         {!isLoading && moreWaysAssets.length > 0 && (
           <>
             <SectionDivider testID={EARN_SECTION_LIST_TEST_IDS.DIVIDER} />
-            <Box twClassName="px-4 py-3 gap-1">
+            <Box className="gap-1 px-4 py-3">
               <Text
                 variant={TextVariant.HeadingLg}
                 testID={EARN_SECTION_LIST_TEST_IDS.MORE_WAYS_TITLE}
@@ -584,7 +614,7 @@ const EarnSectionListView = () => {
     handleTokenButtonPress,
     hasError,
     isLoading,
-    isOnboardingRedirectNeeded,
+    isMoneyFtueRedirectNeeded,
     isMoneyAccountVisible,
     isNoFeeToken,
     isRetrying,
@@ -604,7 +634,7 @@ const EarnSectionListView = () => {
       ) : isMoneyAccountVisible ? null : (
         <Box
           testID={EARN_SECTION_LIST_TEST_IDS.EMPTY}
-          twClassName="flex-1 items-center justify-center pt-4"
+          className="flex-1 items-center justify-center pt-4"
         >
           <TabEmptyState
             description={strings('earn_module.empty_state_description')}
@@ -615,12 +645,14 @@ const EarnSectionListView = () => {
   );
 
   return (
-    <Box twClassName="flex-1 bg-default">
+    <Box className="flex-1 bg-default">
       <Box
         style={{ paddingTop: insets.top }}
         testID={EARN_SECTION_LIST_TEST_IDS.HEADER}
       >
-        <HeaderStandard
+        <HeaderStandardGlass
+          isGlass={isGlassHeader}
+          isFloating={false}
           onBack={handleBack}
           backButtonProps={{
             testID: EARN_SECTION_LIST_TEST_IDS.HEADER_BACK_BUTTON,

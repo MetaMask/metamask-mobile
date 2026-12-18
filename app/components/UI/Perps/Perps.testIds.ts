@@ -72,6 +72,7 @@ export const PerpsPositionCardSelectorsIDs = {
   CARD: 'PerpsPositionCard',
   HEADER: 'position-card-header',
   SHARE_BUTTON: 'position-card-share',
+  POST_TO_FEED_BUTTON: 'position-card-post-to-feed',
   PNL_CARD: 'position-card-pnl',
   PNL_VALUE: 'position-card-pnl-value',
   RETURN_CARD: 'position-card-return',
@@ -97,10 +98,24 @@ export const getPerpsCrossMarginTagSelector = (
   symbol: string,
 ) => `cross-margin-tag-${mode}-${symbol}`;
 
+export const getPerpsIsolatedMarginTagSelector = (
+  mode: 'lite' | 'pro',
+  symbol: string,
+) => `isolated-margin-tag-${mode}-${symbol}`;
+
 export const getPerpsCrossLiquidationInfoSelector = (
   mode: 'lite' | 'pro',
   symbol: string,
 ) => `cross-liquidation-info-${mode}-${symbol}`;
+
+export const getPerpsMarketDetailsTabSelector = (tab: string) =>
+  `perps-market-details-tab-${tab}`;
+
+export const getPerpsLiveTradeRowSelector = (postId: string) =>
+  `perps-home-live-trade-${postId}`;
+
+export const getPerpsLiveTradeVerifiedBadgeSelector = (postId: string) =>
+  `perps-home-live-trade-verified-${postId}`;
 
 // ========================================
 // PERPS LOADER SELECTORS
@@ -151,7 +166,6 @@ export const getPerpsPayWithRowSelector = {
 export const PerpsMarketListViewSelectorsIDs = {
   SEARCH_TOGGLE_BUTTON: 'perps-market-list-search-toggle-button',
   CLOSE_BUTTON: 'perps-market-list-close-button',
-  BACK_HEADER_BUTTON: 'perps-market-header-back-button',
   BACK_LIST_BUTTON: 'perps-market-list-back-button',
   BACK_BUTTON: 'perps-market-list-back-button',
   SEARCH_CLEAR_BUTTON: 'perps-market-list-search-bar-clear',
@@ -183,6 +197,15 @@ export const PerpsWatchlistSelectorsIDs = {
   SHOW_LESS_BUTTON: 'perps-watchlist-show-less-button',
   SUGGESTED_SECTION: 'perps-watchlist-suggested-section',
   SUGGESTED_HEADER: 'perps-watchlist-suggested-header',
+  INLINE_ROWS: 'perps-watchlist-inline-rows',
+} as const;
+
+export const PerpsTabSelectorsIDs = {
+  FILTERS: 'perps-tab-filters',
+  LOADING: 'perps-tab-loading',
+  MARKET_LIST: 'perps-tab-market-list',
+  SORT_SHEET: 'perps-tab-sort-sheet',
+  TRENDING_LISTS_HEADER: 'section-header-perps-trending-lists',
 } as const;
 
 // ========================================
@@ -207,6 +230,8 @@ export const getPerpsMarketRowItemSelector = {
     `${PerpsMarketRowItemSelectorsIDs.ROW_ITEM}-${symbol}-badge`,
   addButton: (symbol: string) =>
     `${PerpsMarketRowItemSelectorsIDs.ROW_ITEM}-${symbol}-add-button`,
+  removeButton: (symbol: string) =>
+    `${PerpsMarketRowItemSelectorsIDs.ROW_ITEM}-${symbol}-remove-button`,
 };
 
 // ========================================
@@ -233,17 +258,6 @@ export const PerpsRecentlyViewedRailSelectorsIDs = {
 };
 
 // ========================================
-// PERPS ORDER HEADER SELECTORS
-// ========================================
-
-export const PerpsOrderHeaderSelectorsIDs = {
-  HEADER: 'perps-order-header',
-  BACK_BUTTON: 'perps-order-header-back-button',
-  ASSET_TITLE: 'perps-order-header-asset-title',
-  ORDER_TYPE_BUTTON: 'perps-order-header-order-type-button',
-};
-
-// ========================================
 // PERPS TOKEN SELECTOR SELECTORS
 // ========================================
 
@@ -260,7 +274,10 @@ export const PerpsTokenSelectorSelectorsIDs = {
 
 export const PerpsAmountDisplaySelectorsIDs = {
   CONTAINER: 'perps-amount-display',
+  AMOUNT_ROW: 'perps-amount-display-amount-row',
   AMOUNT_LABEL: 'perps-amount-display-amount',
+  AMOUNT_UNIT_LABEL: 'perps-amount-display-amount-unit',
+  SECONDARY_LABEL: 'perps-amount-display-secondary',
   MAX_LABEL: 'perps-amount-display-max',
   TOUCHABLE: 'perps-amount-display-touchable',
 };
@@ -270,11 +287,17 @@ export const PerpsAmountDisplaySelectorsIDs = {
 // ========================================
 
 export const PerpsHomeViewSelectorsIDs = {
+  SETTINGS_BUTTON: 'perps-home-settings-button',
+  AVAILABLE_BALANCE_BUTTON: 'perps-home-available-balance-button',
+  BALANCE_BUTTON: 'perps-home-balance-button',
+  AVAILABLE_BALANCE_CHEVRON: 'perps-home-available-balance-chevron',
+  CROSS_MARGIN_RATIO_BANNER: 'perps-home-cross-margin-ratio-banner',
   SUPPORT_BUTTON: 'perps-home-support-button',
   LEARN_MORE_BUTTON: 'perps-home-learn-more-button',
   FEEDBACK_BUTTON: 'perps-home-feedback-button',
   BACK_BUTTON: 'back-button',
   BACK_HOME_BUTTON: 'perps-home-back-button',
+  ACTIVITY_BUTTON: 'perps-home-activity-button',
   SEARCH_TOGGLE: 'perps-home-search-toggle',
   SEARCH_INPUT: 'perps-home-search',
   HOME_HEADING: 'perps-home-heading',
@@ -288,9 +311,16 @@ export const PerpsHomeViewSelectorsIDs = {
   POSITION_CARD: 'perps-home-position-card',
   /** Per-order card; suffixed with the list index, e.g. `perps-home-order-card-0` */
   ORDER_CARD: 'perps-home-order-card',
+  ORDERS_ERROR: 'perps-orders-error',
+  ORDERS_RETRY: 'perps-orders-retry',
   SERVICE_INTERRUPTION_BANNER: 'perps-service-interruption-banner',
   COMPETITION_BANNER: 'perps-home-competition-banner',
   PRODUCTS_SECTION: 'perps-products',
+  /**
+   * Treatment Explore section. Header, tabs, list, and See more derive
+   * `perps-home-explore-section-header`, `-tab-{id}`, `-list`, and `-see-more`.
+   */
+  EXPLORE_SECTION: 'perps-home-explore-section',
   /**
    * Explore crypto section container; PerpsMarketTypeSection derives `-header` and
    * `-list` from it, and PerpsMarketList derives `-list-empty` from the list ID, e.g.
@@ -299,11 +329,21 @@ export const PerpsHomeViewSelectorsIDs = {
    * `perps-home-explore-crypto-section-list-empty`
    */
   EXPLORE_CRYPTO_SECTION: 'perps-home-explore-crypto-section',
+  EXPLORE_COMMODITIES_SECTION: 'perps-home-explore-commodities-section',
+  EXPLORE_STOCKS_SECTION: 'perps-home-explore-stocks-section',
+  EXPLORE_FOREX_SECTION: 'perps-home-explore-forex-section',
   TOP_MOVERS_SECTION: 'perps-home-top-movers-section',
   TOP_MOVERS_HEADER: 'perps-home-top-movers-header',
   TOP_MOVERS_GAINERS_PILL: 'perps-home-top-movers-gainers',
   TOP_MOVERS_LOSERS_PILL: 'perps-home-top-movers-losers',
   TOP_MOVERS_LIST: 'perps-home-top-movers-list',
+  SOCIAL_FEED_SECTION: 'perps-home-social-feed-section',
+  SOCIAL_FEED_HEADER: 'perps-home-social-feed-header',
+  SOCIAL_FEED_LIVE_TRADES_PILL: 'perps-home-social-feed-live-trades',
+  SOCIAL_FEED_TRENDING_PILL: 'perps-home-social-feed-trending',
+  SOCIAL_FEED_TOP_TRADERS_PILL: 'perps-home-social-feed-top-traders',
+  SOCIAL_FEED_SEE_MORE: 'perps-home-social-feed-see-more',
+  LIVE_TRADES_LIST: 'perps-home-live-trades-list',
   RECENTLY_ADDED_SECTION: 'perps-home-recently-added-section',
   RECENTLY_ADDED_HEADER: 'perps-home-recently-added-header',
   RECENTLY_ADDED_SCROLL: 'perps-home-recently-added-scroll',
@@ -338,6 +378,10 @@ export const PerpsCloseAllPositionsViewSelectorsIDs = {
   CLOSING_STATE: 'perps-close-all-positions-closing-state',
   KEEP_BUTTON: 'perps-close-all-positions-keep-button',
   CLOSE_ALL_BUTTON: 'perps-close-all-positions-close-all-button',
+  MARGIN_VALUE: 'perps-close-all-positions-margin-value',
+  RECEIVE_VALUE: 'perps-close-all-positions-receive-value',
+  PNL_VALUE: 'perps-close-all-positions-pnl-value',
+  PNL_ROW: 'perps-close-all-positions-pnl-row',
 } as const;
 
 export const PerpsCancelAllOrdersViewSelectorsIDs = {
@@ -353,7 +397,6 @@ export const PerpsPositionDetailsViewSelectorsIDs = {
   TRADINGVIEW_CHART: 'tradingview-chart',
   // Bottom sheets
   TPSL_BOTTOMSHEET: 'perps-tpsl-bottomsheet',
-  CLOSE_POSITION_BOTTOMSHEET: 'perps-close-position-bottomsheet',
   CONFIRM_CLOSE_POSITION: 'confirm-close-position',
   CANDLE_PERIOD_BOTTOMSHEET: 'perps-candle-period-bottom-sheet',
   // Chart component mocks (for tests)
@@ -370,19 +413,24 @@ export const PerpsPositionDetailsViewSelectorsIDs = {
 export const PerpsTPSLViewSelectorsIDs = {
   BACK_BUTTON: 'back-button',
   BOTTOM_SHEET: 'perps-tpsl-bottomsheet',
-  CANCEL_BUTTON: 'perps-tpsl-cancel-button',
   DONE_BUTTON: 'perps-tpsl-done-button',
   SET_BUTTON: 'perps-tpsl-set-button',
+  RECOVERY_REVIEW_EXPIRED: 'perps-tpsl-recovery-review-expired',
   TAKE_PROFIT_CLEAR_BUTTON: 'perps-tpsl-tp-clear-button',
   STOP_LOSS_CLEAR_BUTTON: 'perps-tpsl-sl-clear-button',
   TAKE_PROFIT_PRICE_INPUT: 'perps-tpsl-tp-input',
   TAKE_PROFIT_PERCENTAGE_INPUT: 'perps-tpsl-tp-percentage-input',
   STOP_LOSS_PRICE_INPUT: 'perps-tpsl-sl-input',
   STOP_LOSS_PERCENTAGE_INPUT: 'perps-tpsl-sl-percentage-input',
+  LIQUIDATION_DISTANCE: 'perps-tpsl-liquidation-distance',
   TAKE_PROFIT_ERROR: 'perps-tpsl-tp-error',
   STOP_LOSS_ERROR: 'perps-tpsl-sl-error',
   TAKE_PROFIT_ROE_SIGN_BADGE: 'perps-tpsl-tp-roe-sign-badge',
   STOP_LOSS_ROE_SIGN_BADGE: 'perps-tpsl-sl-roe-sign-badge',
+  LIQUIDATION_PRICE_ROW: 'perps-tpsl-liquidation-price-row',
+  LIQUIDATION_PRICE_VALUE: 'perps-tpsl-liquidation-price-value',
+  LIQUIDATION_DISTANCE_VALUE: 'perps-tpsl-liquidation-distance-value',
+  LIQUIDATION_TREND_ICON: 'perps-tpsl-liquidation-trend-icon',
 } as const;
 
 export const getPerpsTPSLViewSelector = {
@@ -436,11 +484,14 @@ export const PerpsWithdrawViewSelectorsIDs = {
 export const PerpsMarketDetailsViewSelectorsIDs = {
   CONTAINER: 'perps-market-details-view',
   SCROLL_VIEW: 'perps-market-details-scroll-view',
+  HEADER_SPACER: 'perps-market-details-header-spacer',
+  BOTTOM_INSET_SPACER: 'perps-market-details-bottom-inset-spacer',
   LOADING: 'perps-market-details-loading',
   ERROR: 'perps-market-details-error',
   HEADER: 'perps-market-header',
   MARKET_SUMMARY: 'perps-market-details-market-summary',
   FULLSCREEN_CHART_BUTTON: 'perps-market-details-fullscreen-chart-button',
+  PRICE_ALERTS_BUTTON: 'perps-market-details-price-alerts-button',
   CHART_EDGE_GUARD: 'perps-market-details-chart-edge-guard',
   STATISTICS_HIGH_24H: 'perps-statistics-high-24h',
   STATISTICS_LOW_24H: 'perps-statistics-low-24h',
@@ -463,6 +514,9 @@ export const PerpsMarketDetailsViewSelectorsIDs = {
   FUNDING_RATE_INFO_ICON: 'perps-market-details-funding-rate-info-icon',
   BOTTOM_SHEET_TOOLTIP: 'perps-market-details-bottom-sheet-tooltip',
   MORE_SECTION: 'perps-market-details-more-section',
+  SOCIAL_TABS: 'perps-market-details-social-tabs',
+  RISK_DISCLAIMER: 'perps-market-details-risk-disclaimer',
+  TOP_TRADERS_TAB_CONTENT: 'perps-market-details-top-traders-tab-content',
   ABOUT_SECTION: 'perps-market-details-about-section',
   ABOUT_DESCRIPTION: 'perps-market-details-about-description',
   ABOUT_READ_MORE: 'perps-market-details-about-read-more',
@@ -473,6 +527,8 @@ export const PerpsMarketDetailsViewSelectorsIDs = {
   MARKET_HOURS_BOTTOM_SHEET_TOOLTIP:
     'perps-market-details-market-hours-bottom-sheet-tooltip',
   STOP_LOSS_PROMPT_BANNER: 'perps-market-details-stop-loss-prompt-banner',
+  OTHER_EXCHANGE_POSITION_BANNER:
+    'perps-market-details-other-exchange-position-banner',
   SERVICE_INTERRUPTION_BANNER:
     'perps-market-details-service-interruption-banner',
 };
@@ -485,6 +541,8 @@ export const PerpsProMarketViewSelectorsIDs = {
   CONTAINER: 'perps-pro-market-view',
   ERROR: 'perps-pro-market-error',
   SCROLL_VIEW: 'perps-pro-market-scroll-view',
+  HEADER_SPACER: 'perps-pro-market-header-spacer',
+  BOTTOM_INSET_SPACER: 'perps-pro-market-bottom-inset-spacer',
   HEADER: 'perps-pro-market-header',
   HEADER_SYMBOL: 'perps-pro-market-header-symbol',
   HEADER_BACK_BUTTON: 'perps-pro-market-header-back-button',
@@ -499,19 +557,19 @@ export const PerpsProMarketViewSelectorsIDs = {
   MARKET_PRICE: 'perps-pro-market-price',
   MARKET_PRICE_CHANGE: 'perps-pro-market-price-change',
   CHART_PANEL: 'perps-pro-market-chart-panel',
+  CHART_EDGE_GUARD: 'perps-pro-market-chart-edge-guard',
   CHART_CONTENT: 'perps-pro-market-chart-content',
   CHART_OHLCV: 'perps-pro-market-chart-ohlcv',
   CHART_SKELETON: 'perps-pro-market-chart-skeleton',
-  CHART_LIGHTWEIGHT: 'perps-pro-market-chart-lightweight',
   CHART_NAV: 'perps-pro-market-chart-nav',
   CHART_PERIOD_SELECTOR: 'perps-pro-market-chart-period-selector',
   CHART_MORE_PERIODS_SHEET: 'perps-pro-market-chart-more-periods-sheet',
   CHART_FULLSCREEN_BUTTON: 'perps-pro-market-chart-fullscreen-button',
+  CHART_PRICE_ALERTS_BUTTON: 'perps-pro-market-chart-price-alerts-button',
   CHART_TOGGLE_BUTTON: 'perps-pro-market-chart-toggle-button',
   CHART_PRICE_DEVIATION_WARNING:
     'perps-pro-market-chart-price-deviation-warning',
-  CHART_SERVICE_INTERRUPTION_BANNER:
-    'perps-pro-market-chart-service-interruption-banner',
+  SERVICE_INTERRUPTION_BANNER: 'perps-pro-market-service-interruption-banner',
   STATS_BAR: 'perps-pro-market-stats-bar',
   STATS_BAR_SCROLL: 'perps-pro-market-stats-bar-scroll',
   STATS_BAR_FUNDING_RATE: 'perps-pro-market-stats-funding-rate',
@@ -528,6 +586,8 @@ export const PerpsProMarketViewSelectorsIDs = {
   ORDER_BOOK_PANEL: 'perps-pro-market-order-book-panel',
   ORDER_BOOK_COLLAPSE_BUTTON: 'perps-pro-market-order-book-collapse',
   ORDER_BOOK_EXPAND_BUTTON: 'perps-pro-market-order-book-expand',
+  ORDER_BOOK_SIZE_ON_CLICK_SWITCH:
+    'perps-pro-market-order-book-panel-config-sheet-size-on-click',
   POSITIONS_PANEL: 'perps-pro-market-positions-panel',
   POSITIONS_PANEL_TABS: 'perps-pro-market-positions-panel-tabs',
   POSITIONS_HISTORY_BUTTON: 'perps-pro-market-positions-history',
@@ -544,6 +604,7 @@ export const PerpsProMarketViewSelectorsIDs = {
   POSITIONS_SIDE_FILTER_BUTTON: 'perps-pro-market-positions-side-filter-button',
   POSITIONS_SIDE_FILTER_SHEET: 'perps-pro-market-positions-side-filter-sheet',
   POSITIONS_FILTER_ROW: 'perps-pro-market-positions-filter-row',
+  HIDDEN_BY_FILTERS_CAPTION: 'perps-pro-market-hidden-by-filters-caption',
   POSITIONS_SORT_BUTTON: 'perps-pro-market-positions-sort-button',
   POSITIONS_SORT_SHEET: 'perps-pro-market-positions-sort-sheet',
   ORDERS_SORT_SHEET: 'perps-pro-market-orders-sort-sheet',
@@ -557,6 +618,8 @@ export const PerpsProMarketViewSelectorsIDs = {
   POSITION_EDIT_MARGIN: 'perps-pro-market-position-edit-margin',
   POSITION_PNL_TEXT: 'perps-pro-market-position-pnl-text',
   POSITION_LIQ_PRICE: 'perps-pro-market-position-liq-price',
+  POSITION_LIQ_DISTANCE: 'perps-pro-market-position-liq-distance',
+  POSITION_LIQ_TREND: 'perps-pro-market-position-liq-trend',
   POSITION_ROW: 'perps-pro-market-position-row',
   ORDERS_LIST: 'perps-pro-market-orders-list',
   ORDERS_SUMMARY: 'perps-pro-market-orders-summary',
@@ -572,6 +635,7 @@ export const PerpsProMarketViewSelectorsIDs = {
   POSITIONS_PANEL_TAB_TWAP: 'perps-pro-market-positions-panel-tab-twap',
   TWAP_LIST: 'perps-pro-market-twap-list',
   TWAP_TAB_BODY: 'perps-pro-market-twap-tab-body',
+  TWAP_EMPTY_STATE: 'perps-pro-market-twap-empty-state',
   ACTIVITY_VIEW_TOGGLE: 'perps-pro-market-activity-view-toggle',
   ACTIVITY_FILTER_SHEET: 'perps-pro-market-activity-filter-sheet',
   TWAP_SIDE_FILTER_BUTTON: 'perps-pro-market-twap-side-filter-button',
@@ -612,9 +676,15 @@ export const PerpsProMarketViewSelectorsIDs = {
   TWAP_HISTORY_PAGE_LABEL: 'perps-pro-market-twap-history-page-label',
 };
 
-// Helper for dynamic Pro position row test IDs
-export const getPerpsProPositionRowSelector = (symbol: string) =>
-  `${PerpsProMarketViewSelectorsIDs.POSITION_ROW}-${symbol}`;
+// Helper for dynamic Pro position row test IDs. Two venues can hold the same
+// symbol, so a row tagged with a venue carries it in its ID.
+export const getPerpsProPositionRowSelector = (
+  symbol: string,
+  providerId?: string,
+) =>
+  `${PerpsProMarketViewSelectorsIDs.POSITION_ROW}-${symbol}${
+    providerId ? `-${providerId}` : ''
+  }`;
 
 export const getPerpsProOrderRowSelector = (symbol: string, index: number) =>
   `${PerpsProMarketViewSelectorsIDs.ORDER_ROW}-${symbol}-${index}`;
@@ -671,6 +741,12 @@ export const getPerpsProChaseTerminateSelector = (
 ) =>
   `perps-chase-terminate-${status}-${symbol}${isPrimary ? '' : `-${handle}`}`;
 
+/** Exact row identity, including the primary row's compatible market-only controls. */
+export const getPerpsProChaseHandleSelector = (
+  symbol: string,
+  handle: string,
+) => `perps-chase-handle-${symbol}-${handle}`;
+
 const getPerpsProTwapIdentitySelectorSuffix = (
   providerId: string,
   orderId: string,
@@ -726,6 +802,11 @@ export const getPerpsProTwapFillRowSelector = (
     fillId,
   );
 
+// Retired panel identifiers retained to guard the established layout.
+export const PerpsScaleOrderGroupsSelectorsIDs = {
+  PANEL: 'perps-scale-groups',
+} as const;
+
 export const PerpsProOrderFormSelectorsIDs = {
   CONTAINER: 'perps-pro-order-form',
   DIRECTION_CONTROL: 'perps-pro-order-form-direction-control',
@@ -733,6 +814,7 @@ export const PerpsProOrderFormSelectorsIDs = {
   DIRECTION_SHORT: 'perps-pro-order-form-direction-short',
   LEVERAGE_BUTTON: 'perps-pro-order-form-leverage',
   MARGIN_MODE_BUTTON: 'perps-pro-order-form-margin-mode',
+  MARGIN_MODE_TAG: 'perps-pro-order-form-margin-mode-tag',
   ORDER_TYPE_CARD: 'perps-pro-order-form-order-type-card',
   ORDER_TYPE_BUTTON: 'perps-pro-order-form-order-type',
   LIMIT_PRICE_INPUT: 'perps-pro-order-form-limit-price-input',
@@ -773,11 +855,16 @@ export const PerpsProOrderFormSelectorsIDs = {
   SUMMARY: 'perps-pro-order-form-summary',
   SUMMARY_MARGIN: 'perps-pro-order-form-summary-margin',
   SUMMARY_LIQUIDATION: 'perps-pro-order-form-summary-liquidation',
+  SUMMARY_LIQUIDATION_VALUE: 'perps-pro-order-form-summary-liquidation-value',
   SUMMARY_SLIPPAGE: 'perps-pro-order-form-summary-slippage',
   SUMMARY_SLIPPAGE_BUTTON: 'perps-pro-order-form-summary-slippage-button',
   SUMMARY_FEES: 'perps-pro-order-form-summary-fees',
   SUMMARY_FEES_BUTTON: 'perps-pro-order-form-summary-fees-button',
   SUMMARY_FEES_VALUE: 'perps-pro-order-form-summary-fees-value',
+  // Percentage mode: `PerpsFeesDisplay` derives these as
+  // `${SUMMARY_FEES_VALUE}-taker`/`-maker`.
+  SUMMARY_FEES_VALUE_TAKER: 'perps-pro-order-form-summary-fees-value-taker',
+  SUMMARY_FEES_VALUE_MAKER: 'perps-pro-order-form-summary-fees-value-maker',
   SUMMARY_TWAP_RUNTIME: 'perps-pro-order-form-summary-twap-runtime',
   SUMMARY_TWAP_RUNTIME_VALUE: 'perps-pro-order-form-summary-twap-runtime-value',
   SUMMARY_TWAP_SIZE_PER_SUBORDER:
@@ -803,6 +890,16 @@ export const PerpsProOrderFormSelectorsIDs = {
   CHASE_MAX_DISTANCE_UNIT: 'perps-pro-chase-max-distance-unit',
   CHASE_REFERENCE_PRICE: 'perps-pro-chase-reference-price',
 };
+
+export const getPerpsProOrderFormNoticeTestId = (noticeId: string): string =>
+  `${PerpsProOrderFormSelectorsIDs.NOTICE}-${noticeId}`;
+
+export const getPerpsProCompactInputLabelContainerTestId = (
+  testID: string,
+): string => `${testID}-label-container`;
+
+export const getPerpsProCompactInputRowTestId = (testID: string): string =>
+  `${testID}-input-row`;
 
 // ========================================
 // PERPS MARKET HEADER SELECTORS
@@ -835,16 +932,6 @@ export const PerpsTestnetToggleSelectorsIDs = {
 };
 
 // ========================================
-// PERPS PROVIDER TOGGLE SELECTORS
-// ========================================
-
-export const PerpsProviderToggleSelectorsIDs = {
-  ROOT: 'perps-provider-toggle-root',
-  SWITCH: 'perps-provider-toggle-switch',
-  LOADING_INDICATOR: 'perps-provider-toggle-loading-indicator',
-};
-
-// ========================================
 // PERPS TRANSACTION SELECTORS
 // ========================================
 
@@ -858,6 +945,7 @@ export const PerpsTransactionSelectorsIDs = {
   TRANSACTION_ITEM_AVATAR: 'transaction-item-avatar',
 
   // Transaction Views
+  POSITION_TRANSACTION_VIEW: 'perps-position-transaction-view',
   FUNDING_TRANSACTION_VIEW: 'perps-funding-transaction-view',
   ORDER_TRANSACTION_VIEW: 'perps-order-transaction-view',
 
@@ -889,11 +977,19 @@ export const PerpsChartGridLinesSelectorsIDs = {
 // PERPS MARKET BALANCE ACTIONS SELECTORS
 // ========================================
 
+export const PerpsProviderLogosSelectorsIDs = {
+  CONTAINER: 'perps-provider-logos',
+  HYPERLIQUID: 'perps-provider-logos-hyperliquid',
+  LIGHTER: 'perps-provider-logos-lighter',
+};
+
 export const PerpsMarketBalanceActionsSelectorsIDs = {
   CONTAINER: 'perps-market-balance-actions',
   TITLE_SECTION: 'perps-market-balance-title-section',
   BALANCE_VALUE: 'perps-market-balance-value',
+  AVAILABLE_BALANCE_ROW: 'perps-market-available-balance-row',
   AVAILABLE_BALANCE_TEXT: 'perps-market-available-balance-text',
+  AVAILABLE_BALANCE_SUFFIX: 'perps-market-available-balance-suffix',
   PNL_VALUE: 'perps-market-pnl-value',
   ADD_FUNDS_BUTTON: 'perps-market-add-funds-button',
   WITHDRAW_BUTTON: 'perps-market-withdraw-button',
@@ -918,7 +1014,35 @@ export const PerpsBalanceBottomSheetSelectorsIDs = {
   ADD_FUNDS_BUTTON: 'perps-balance-bottom-sheet-add-funds-button',
   GEO_BLOCK_BOTTOM_SHEET_TOOLTIP:
     'perps-balance-bottom-sheet-geo-block-tooltip',
+  CROSS_MARGIN_SUMMARY: 'perps-balance-bottom-sheet-cross-margin-summary',
+  CROSS_MARGIN_VENUE: 'perps-balance-bottom-sheet-cross-margin-venue',
+  ACCOUNT_RATIO_VALUE: 'perps-balance-bottom-sheet-account-ratio-value',
+  MAINTENANCE_MARGIN_VALUE:
+    'perps-balance-bottom-sheet-maintenance-margin-value',
+  ACCOUNT_LEVERAGE_VALUE: 'perps-balance-bottom-sheet-account-leverage-value',
+  CROSS_MARGIN_USAGE_VALUE:
+    'perps-balance-bottom-sheet-cross-margin-usage-value',
 };
+
+/** Per-exchange row of the balance breakdown sheet, keyed by provider id. */
+export const getPerpsBalanceVenueSelector = {
+  row: (providerId: string) => `perps-balance-venue-row-${providerId}`,
+  defaultTag: (providerId: string) =>
+    `perps-balance-venue-default-${providerId}`,
+  balance: (providerId: string) => `perps-balance-venue-balance-${providerId}`,
+  error: (providerId: string) => `perps-balance-venue-error-${providerId}`,
+  withdraw: (providerId: string) =>
+    `perps-balance-venue-withdraw-${providerId}`,
+  deposit: (providerId: string) => `perps-balance-venue-deposit-${providerId}`,
+};
+
+/** Venue badge on the Perps home position card at `index`. */
+export const getPerpsHomePositionCardVenueBadgeSelector = (index: number) =>
+  `${PerpsHomeViewSelectorsIDs.POSITION_CARD}-${index}-logo-venue-badge`;
+
+/** Tappable label of a cross margin summary row, keyed by its tooltip key. */
+export const getPerpsCrossMarginSummaryLabelSelector = (tooltipKey: string) =>
+  `perps-balance-bottom-sheet-${tooltipKey}-label`;
 
 export const PerpsChartAuxiliaryLinesSelectorsIDs = {
   // Auxiliary lines container (TP/SL lines)
@@ -938,6 +1062,7 @@ export const PerpsChartAdditionalSelectorsIDs = {
 export const PerpsBottomSheetTooltipSelectorsIDs = {
   TOOLTIP: 'perps-bottom-sheet-tooltip',
   TITLE: 'perps-bottom-sheet-tooltip-title',
+  TITLE_TAG: 'perps-bottom-sheet-tooltip-title-tag',
   CONTENT: 'perps-bottom-sheet-tooltip-content',
   GOT_IT_BUTTON: 'perps-bottom-sheet-tooltip-got-it-button',
 };
@@ -950,6 +1075,8 @@ export const PerpsTutorialSelectorsIDs = {
   CONTINUE_BUTTON: 'perps-tutorial-continue-button',
   SKIP_BUTTON: 'perps-tutorial-skip-button',
   LEARN_MORE_BUTTON: 'perps-tutorial-learn-more-button',
+  SELECT_DEFAULT_EXCHANGE: 'perps-tutorial-select-default-exchange',
+  NOT_NOW: 'perps-tutorial-not-now',
   CAROUSEL: 'perps-tutorial-carousel',
   CHARACTER_IMAGE: 'perps-tutorial-character-image',
   TUTORIAL_CARD: 'perps-tutorial-card',
@@ -968,11 +1095,24 @@ export const PerpsStopLossPromptSelectorsIDs = {
 } as const;
 
 // ========================================
+// PERPS OTHER EXCHANGE POSITION BANNER SELECTORS
+// ========================================
+
+export const PerpsOtherExchangePositionBannerSelectorsIDs = {
+  CONTAINER: 'perps-other-exchange-position-banner',
+  VIEW_POSITION: 'perps-other-exchange-position-banner-view-position',
+  CLOSE_BUTTON: 'perps-other-exchange-position-banner-close-button',
+} as const;
+
+// ========================================
 // PERPS GTM MODAL SELECTORS
 // ========================================
 
 export const PerpsGTMModalSelectorsIDs = {
   PERPS_GTM_MODAL: 'perps-gtm-modal',
+  PERPS_GTM_TITLE: 'perps-gtm-title',
+  PERPS_GTM_DESCRIPTION: 'perps-gtm-description',
+  PERPS_GTM_IMAGE: 'perps-gtm-image',
   PERPS_LEARN_MORE_BUTTON: 'perps-learn-more-button',
   PERPS_TRY_NOW_BUTTON: 'perps-try-now-button',
   PERPS_NOT_NOW_BUTTON: 'perps-not-now-button',
@@ -987,46 +1127,83 @@ export const PerpsOrderViewSelectorsIDs = {
   NOTIFICATION_TOOLTIP: 'perps-order-view-notification-tooltip',
   TURN_ON_NOTIFICATION_BUTTON:
     'perps-order-view-notification-tooltip-turn-on-button',
-  LEVERAGE_INFO_ICON: 'perps-order-view-leverage-info-icon',
   LIMIT_PRICE_INFO_ICON: 'perps-order-view-limit-price-info-icon',
-  MARGIN_INFO_ICON: 'perps-order-view-margin-info-icon',
-  LIQUIDATION_PRICE_INFO_ICON: 'perps-order-view-liquidation-price-info-icon',
-  FEES_INFO_ICON: 'perps-order-view-fees-info-icon',
   MARGIN_VALUE: 'perps-order-view-margin-value',
   LIQUIDATION_PRICE_VALUE: 'perps-order-view-liquidation-price-value',
   FEES_VALUE: 'perps-order-view-fees-value',
-  TP_SL_INFO_ICON: 'perps-order-view-tp-sl-info-icon',
+  // Percentage mode: `PerpsFeesDisplay` derives these as
+  // `${FEES_VALUE}-taker`/`-maker`.
   // Buttons present in PerpsOrderView (TouchableOpacity with testID)
   TAKE_PROFIT_BUTTON: 'perps-order-view-take-profit-button',
-  STOP_LOSS_BUTTON: 'perps-order-view-stop-loss-button',
   PLACE_ORDER_BUTTON: 'perps-order-view-place-order-button',
+  FOOTER: 'perps-order-view-footer',
   SCROLL_VIEW: 'perps-order-view-scroll-view',
   AMOUNT_SLIDER: 'perps-order-view-amount-slider',
+  AMOUNT_SLIDER_LAYOUT: 'perps-order-view-amount-slider-layout',
   KEYPAD: 'perps-order-view-keypad',
   // Keypad action buttons
-  KEYPAD_25_PCT: 'perps-order-view-keypad-25pct',
-  KEYPAD_50_PCT: 'perps-order-view-keypad-50pct',
-  KEYPAD_MAX: 'perps-order-view-keypad-max',
-  KEYPAD_DONE: 'perps-order-view-keypad-done',
   // Row touchables that open bottom sheets
   LEVERAGE_ROW: 'perps-order-view-leverage-row',
   LIMIT_PRICE_ROW: 'perps-order-view-limit-price-row',
   // Slippage
-  SLIPPAGE_ROW: 'perps-order-view-slippage-row',
-  SLIPPAGE_VALUE: 'perps-order-view-slippage-value',
   SERVICE_INTERRUPTION_BANNER: 'perps-order-view-service-interruption-banner',
 };
 
 export const PerpsTradeSheetSelectorsIDs = {
   SHEET: 'perps-trade-sheet',
   CONTENT: 'perps-trade-sheet-content',
-  SETTINGS_BUTTON: 'perps-trade-sheet-settings-button',
-  CLOSE_BUTTON: 'perps-trade-sheet-close-button',
+  CONTENT_SCROLL: 'perps-trade-sheet-content-scroll',
+  PLACEHOLDER: 'perps-trade-sheet-placeholder',
+  HEADER_PRICE: 'perps-trade-sheet-header-price',
+  HEADER_CHANGE: 'perps-trade-sheet-header-change',
+  HEADER_SKELETON: 'perps-trade-sheet-header-skeleton',
+  PAY_WITH_SKELETON: 'perps-trade-sheet-pay-with-skeleton',
+  MARGIN_SKELETON: 'perps-trade-sheet-margin-skeleton',
+  FEE_SKELETON: 'perps-trade-sheet-fee-skeleton',
+  FEE_TEXT: 'perps-trade-sheet-fee-text',
+  ORDER_TYPE_BUTTON: 'perps-trade-sheet-order-type-button',
+  MAX_LEVERAGE_TAG: 'perps-trade-sheet-max-leverage-tag',
   AMOUNT_TOGGLE: 'perps-trade-sheet-amount-toggle',
+  AMOUNT_SLIDER: 'perps-trade-sheet-amount-slider',
+  AMOUNT_SLIDER_LAYOUT: 'perps-trade-sheet-amount-slider-layout',
   LEVERAGE_ROW: 'perps-trade-sheet-leverage-row',
-  LIQUIDATION_ROW: 'perps-trade-sheet-liquidation-row',
+  LIMIT_PRICE_ROW: 'perps-trade-sheet-limit-price-row',
+  AUTO_CLOSE_ROW: 'perps-trade-sheet-auto-close-row',
+  PAY_WITH_ROW: 'perps-trade-sheet-pay-with-row',
+  MARGIN_ROW: 'perps-trade-sheet-margin-row',
+  MARGIN_MODE_TAG: 'perps-trade-sheet-margin-mode-tag',
+  LIQUIDATION_PRICE_ROW: 'perps-trade-sheet-liquidation-price-row',
+  LIQUIDATION_PRICE_SKELETON: 'perps-trade-sheet-liquidation-price-skeleton',
+  LIQUIDATION_PRICE_VALUE: 'perps-trade-sheet-liquidation-price-value',
+  LIQUIDATION_DISTANCE_VALUE: 'perps-trade-sheet-liquidation-distance-value',
+  LIQUIDATION_TREND_ICON: 'perps-trade-sheet-liquidation-trend-icon',
+  INFO_SCREEN: 'perps-trade-sheet-info-screen',
+  INFO_BACK_BUTTON: 'perps-trade-sheet-info-back-button',
+  INFO_GOT_IT_BUTTON: 'perps-trade-sheet-info-got-it-button',
+  PAY_WITH_SCREEN: 'perps-trade-sheet-pay-with-screen',
+  PAY_WITH_BACK_BUTTON: 'perps-trade-sheet-pay-with-back-button',
+  LIMIT_PRICE_PRESET_MID: 'perps-trade-sheet-limit-price-preset-mid',
+  LIMIT_PRICE_PRESET_BOOK: 'perps-trade-sheet-limit-price-preset-book',
+  LIMIT_PRICE_PRESET_PERCENTAGE_1:
+    'perps-trade-sheet-limit-price-preset-percentage-1',
+  LIMIT_PRICE_PRESET_PERCENTAGE_2:
+    'perps-trade-sheet-limit-price-preset-percentage-2',
+  KEYPAD_25_PERCENT_BUTTON: 'perps-trade-sheet-keypad-25-percent-button',
+  KEYPAD_50_PERCENT_BUTTON: 'perps-trade-sheet-keypad-50-percent-button',
+  KEYPAD_MAX_BUTTON: 'perps-trade-sheet-keypad-max-button',
+  AMOUNT_KEYPAD_DONE_BUTTON: 'perps-trade-sheet-amount-keypad-done-button',
+  KEYPAD_DONE_BUTTON: 'perps-trade-sheet-keypad-done-button',
   PLACE_ORDER_BUTTON: 'perps-trade-sheet-place-order-button',
+  AMOUNT_SECTION_DISABLED: 'perps-trade-sheet-amount-section-disabled',
 };
+
+export const PerpsFeeDiscountLabelSelectorsIDs = {
+  LABEL: 'perps-fee-discount-label',
+} as const;
+
+export const PerpsFeesTooltipSelectorsIDs = {
+  PROMOTIONAL_BANNER_SEAL: 'perps-fees-tooltip-promotional-banner-seal',
+} as const;
 
 // ========================================
 // PERPS SLIPPAGE CONFIG BOTTOM SHEET SELECTORS
@@ -1075,21 +1252,33 @@ export const PerpsOrderSizeBottomSheetSelectorsIDs = {
   CONFIRM_BUTTON: 'perps-order-size-confirm-button',
 };
 
-// ========================================
-// PERPS CLOSE POSITION VIEW SELECTORS
-// ========================================
-
-export const PerpsClosePositionViewSelectorsIDs = {
-  DISPLAY_TOGGLE_BUTTON: 'display-toggle-button',
-  CLOSE_POSITION_CONFIRM_BUTTON: 'close-position-confirm-button',
-  CLOSE_POSITION_CANCEL_BUTTON: 'close-position-cancel-button',
-  LIMIT_PRICE_ROW: 'close-position-limit-price-row',
-  FEES_TOOLTIP_BUTTON: 'close-position-fees-tooltip-button',
-  POINTS_TOOLTIP_BUTTON: 'close-position-points-tooltip-button',
-  YOU_RECEIVE_TOOLTIP_BUTTON: 'close-position-you-receive-tooltip-button',
-  MARGIN_VALUE: 'close-position-margin-value',
-  FEES_VALUE: 'close-position-fees-value',
-  RECEIVE_VALUE: 'close-position-receive-value',
+export const PerpsClosePositionBottomSheetSelectorsIDs = {
+  CONTAINER: 'close-position-bottom-sheet',
+  HEADER_TITLE: 'close-position-bottom-sheet-header-title',
+  AMOUNT_DISPLAY_TOGGLE: 'close-position-bottom-sheet-amount-display-toggle',
+  ORDER_TYPE_CONTROL: 'close-position-bottom-sheet-order-type',
+  ORDER_TYPE_MARKET: 'close-position-bottom-sheet-order-type-market',
+  ORDER_TYPE_LIMIT: 'close-position-bottom-sheet-order-type-limit',
+  LIMIT_PRICE_INPUT: 'close-position-bottom-sheet-limit-price-input',
+  LIMIT_PRICE_CURRENCY: 'close-position-bottom-sheet-limit-price-currency',
+  LIMIT_PRICE_ROW: 'close-position-bottom-sheet-limit-price-row',
+  LIMIT_PRICE_CURSOR: 'close-position-bottom-sheet-limit-price-cursor',
+  LIMIT_PRESET_MID: 'close-position-bottom-sheet-limit-preset-mid',
+  LIMIT_PRESET_TOP_OF_BOOK:
+    'close-position-bottom-sheet-limit-preset-top-of-book',
+  LIMIT_PRESET_PERCENT: 'close-position-bottom-sheet-limit-preset-percent-',
+  HEADER_LEVERAGE: 'close-position-bottom-sheet-header-leverage',
+  HEADER_PRICE: 'close-position-bottom-sheet-header-price',
+  HEADER_CHANGE: 'close-position-bottom-sheet-header-change',
+  ORDER_TYPE_BUTTON: 'close-position-bottom-sheet-order-type-button',
+  MARGIN_VALUE: 'close-position-bottom-sheet-margin-value',
+  MARGIN_MODE_TAG: 'close-position-bottom-sheet-margin-mode-tag',
+  TOTAL_VALUE: 'close-position-bottom-sheet-total-value',
+  TOTAL_PNL: 'close-position-bottom-sheet-total-pnl',
+  TOTAL_PNL_ROW: 'close-position-bottom-sheet-total-pnl-row',
+  TOTAL_TOOLTIP_BUTTON: 'close-position-bottom-sheet-total-tooltip-button',
+  CONFIRM_BUTTON: 'close-position-bottom-sheet-confirm-button',
+  FEE_DISCLAIMER: 'close-position-bottom-sheet-fee-disclaimer',
 };
 
 // ========================================
@@ -1119,6 +1308,18 @@ export const PerpsMarginModeBottomSheetSelectorsIDs = {
   CLOSE_BUTTON: 'perps-margin-mode-bottom-sheet-close',
   ISOLATED_OPTION: 'perps-margin-mode-isolated',
   CROSS_OPTION: 'perps-margin-mode-cross',
+  LOCK_NOTICE: 'perps-margin-mode-lock-notice',
+  RATIO_BANNER: 'perps-margin-mode-ratio-banner',
+} as const;
+
+export const PerpsCrossMarginConfirmBottomSheetSelectorsIDs = {
+  CONTAINER: 'perps-cross-margin-confirm-bottom-sheet',
+  CLOSE_BUTTON: 'perps-cross-margin-confirm-bottom-sheet-close',
+  COLLATERAL_ITEM: 'perps-cross-margin-confirm-collateral',
+  LIQUIDATION_ITEM: 'perps-cross-margin-confirm-liquidation',
+  MARGIN_ITEM: 'perps-cross-margin-confirm-margin',
+  GO_BACK_BUTTON: 'perps-cross-margin-confirm-go-back',
+  CONFIRM_BUTTON: 'perps-cross-margin-confirm-confirm',
 } as const;
 
 export const PerpsLeverageBottomSheetSelectorsIDs = {
@@ -1129,21 +1330,40 @@ export const PerpsLeverageBottomSheetSelectorsIDs = {
   LIQUIDATION_PRICE_SKELETON: 'perps-leverage-liquidation-price-skeleton',
   LIQUIDATION_DISTANCE_VALUE: 'perps-leverage-liquidation-distance-value',
   LIQUIDATION_TREND_ICON: 'perps-leverage-liquidation-trend-icon',
+  DESCRIPTION: 'perps-leverage-description',
   SET_BUTTON: 'perps-leverage-set-button',
 } as const;
 
-export const PerpsAdjustMarginActionSheetSelectorsIDs = {
-  ADD_MARGIN_OPTION: 'perps-adjust-margin-add-btn',
-  REDUCE_MARGIN_OPTION: 'perps-adjust-margin-reduce-btn',
-} as const;
+export const getPerpsLeveragePickerItemTestId = (leverage: number): string =>
+  `${PerpsLeverageBottomSheetSelectorsIDs.PICKER_ITEM}-${leverage}`;
 
-export const PerpsAdjustMarginViewSelectorsIDs = {
-  CONFIRM_BUTTON: 'perps-adjust-margin-confirm-button',
-  DONE_BUTTON: 'perps-adjust-margin-done-button',
-  SLIDER: 'perps-adjust-margin-slider',
-  AVAILABLE_VALUE: 'perps-adjust-margin-available-value',
-  LIQUIDATION_PRICE_VALUE: 'perps-adjust-margin-liquidation-price-value',
-  LIQUIDATION_DISTANCE_VALUE: 'perps-adjust-margin-liquidation-distance-value',
+export const PerpsAdjustMarginBottomSheetSelectorsIDs = {
+  CONTAINER: 'perps-adjust-margin-bottom-sheet',
+  HEADER_PRICE: 'perps-adjust-margin-bottom-sheet-header-price',
+  HEADER_CHANGE: 'perps-adjust-margin-bottom-sheet-header-change',
+  HEADER_SKELETON: 'perps-adjust-margin-bottom-sheet-header-skeleton',
+  MODE_TOGGLE: 'perps-adjust-margin-bottom-sheet-mode-toggle',
+  ADD_MODE_BUTTON: 'perps-adjust-margin-bottom-sheet-add-mode',
+  REMOVE_MODE_BUTTON: 'perps-adjust-margin-bottom-sheet-remove-mode',
+  CONFIRM_BUTTON: 'perps-adjust-margin-bottom-sheet-confirm-button',
+  DONE_BUTTON: 'perps-adjust-margin-bottom-sheet-done-button',
+  SLIDER: 'perps-adjust-margin-bottom-sheet-slider',
+  ERROR: 'perps-adjust-margin-bottom-sheet-error',
+  MARGIN_VALUE: 'perps-adjust-margin-bottom-sheet-margin-value',
+  MARGIN_MODE_TAG: 'perps-adjust-margin-bottom-sheet-margin-mode-tag',
+  AVAILABLE_VALUE: 'perps-adjust-margin-bottom-sheet-available-value',
+  ADD_FUNDS_BUTTON: 'perps-adjust-margin-bottom-sheet-add-funds-button',
+  GEO_BLOCK_BOTTOM_SHEET_TOOLTIP:
+    'perps-adjust-margin-bottom-sheet-geo-block-tooltip',
+  LIQUIDATION_PRICE_VALUE:
+    'perps-adjust-margin-bottom-sheet-liquidation-price-value',
+  LIQUIDATION_PRICE_INFO:
+    'perps-adjust-margin-bottom-sheet-liquidation-price-info',
+  LIQUIDATION_DISTANCE_VALUE:
+    'perps-adjust-margin-bottom-sheet-liquidation-distance-value',
+  LIQUIDATION_DISTANCE_INFO:
+    'perps-adjust-margin-bottom-sheet-liquidation-distance-info',
+  NO_REMOVABLE_MARGIN: 'perps-adjust-margin-bottom-sheet-no-removable-margin',
 } as const;
 
 // ========================================
@@ -1158,7 +1378,6 @@ export const PerpsHeroCardViewSelectorsIDs = {
   CAROUSEL_WRAPPER: 'perps-hero-card-view-carousel-wrapper',
   CAROUSEL: 'perps-hero-card-view-carousel',
   CARD_CONTAINER: 'perps-hero-card-view-card-container',
-  REFERRAL_CODE_TAG: 'perps-hero-card-view-referral-code-tag',
   QR_CODE: 'perps-hero-card-view-qr-code',
   ASSET_SYMBOL: 'perps-hero-card-view-asset-symbol',
   DIRECTION_BADGE: 'perps-hero-card-view-direction-badge',
@@ -1172,8 +1391,6 @@ export const PerpsHeroCardViewSelectorsIDs = {
 export const getPerpsHeroCardViewSelector = {
   cardContainer: (index: number) =>
     `${PerpsHeroCardViewSelectorsIDs.CARD_CONTAINER}-${index}`,
-  referralCodeTag: (index: number) =>
-    `${PerpsHeroCardViewSelectorsIDs.REFERRAL_CODE_TAG}-${index}`,
   qrCode: (index: number) =>
     `${PerpsHeroCardViewSelectorsIDs.QR_CODE}-${index}`,
   assetSymbol: (index: number) =>
@@ -1191,11 +1408,6 @@ export const getPerpsHeroCardViewSelector = {
 // ========================================
 
 export const PerpsGeneralSelectorsIDs = {
-  // TPSL screen primary action ("Set" / "Updating"); same id as PerpsTPSLViewSelectorsIDs.SET_BUTTON
-  BOTTOM_SHEET_FOOTER_BUTTON: 'perps-tpsl-set-button',
-  // Order success toast dismiss button on PerpsOrderView
-  ORDER_SUCCESS_TOAST_DISMISS_BUTTON:
-    'perps-order-success-toast-dismiss-button',
   // Common action buttons that may appear in flows (keep for E2E compatibility)
   CONTINUE_BUTTON: 'continue-button',
   DONE_BUTTON: 'done-button',
@@ -1262,6 +1474,8 @@ export const PerpsWebSocketHealthToastSelectorsIDs = {
 
 export const PerpsOrderDetailsViewSelectorsIDs = {
   CANCEL_BUTTON: 'perps-order-details-cancel-button',
+  SCROLL_VIEW: 'perps-order-details-scroll-view',
+  FOOTER: 'perps-order-details-footer',
 } as const;
 
 // ========================================
@@ -1277,6 +1491,7 @@ export const PerpsTransactionsViewSelectorsIDs = {
   TAB_ORDERS: 'perps-transactions-tab-orders',
   TAB_FUNDING: 'perps-transactions-tab-funding',
   TAB_DEPOSITS: 'perps-transactions-tab-deposits',
+  AGGREGATED_CHECKBOX: 'perps-transactions-aggregated-checkbox',
   FUNDING_LOAD_MORE_SPINNER: 'perps-transactions-funding-load-more-spinner',
 } as const;
 
@@ -1292,6 +1507,16 @@ export const PerpsModifyActionSheetSelectorsIDs = {
 } as const;
 
 // ========================================
+// PERPS SHARE POSITION SHEET SELECTORS
+// ========================================
+
+export const PerpsSharePositionSheetSelectorsIDs = {
+  SHEET: 'perps-share-position-sheet',
+  POST_TO_METAMASK: 'perps-share-position-sheet-post_to_metamask',
+  SHARE_EXTERNALLY: 'perps-share-position-sheet-share_externally',
+} as const;
+
+// ========================================
 // PERPS FLIP POSITION CONFIRM SHEET SELECTORS
 // ========================================
 
@@ -1301,6 +1526,7 @@ export const PerpsFlipPositionConfirmSheetSelectorsIDs = {
   FLIP_BUTTON: 'perps-flip-position-flip-button',
   EST_SIZE_VALUE: 'perps-flip-position-est-size-value',
   FEES_VALUE: 'perps-flip-position-fees-value',
+  MINIMUM_ERROR: 'perps-flip-position-minimum-error',
 } as const;
 
 // ========================================
@@ -1308,7 +1534,6 @@ export const PerpsFlipPositionConfirmSheetSelectorsIDs = {
 // ========================================
 
 export const PerpsModeToggleSelectorsIDs = {
-  CONTAINER: 'perps-mode-toggle',
   LITE_SEGMENT: 'perps-mode-toggle-lite',
   PRO_SEGMENT: 'perps-mode-toggle-pro',
 } as const;
@@ -1323,11 +1548,6 @@ export const PerpsModeSelectionBottomSheetSelectorsIDs = {
   PRO_ICON: 'perps-mode-selection-pro-icon',
   PRO_ICON_TILE: 'perps-mode-selection-pro-icon-tile',
   SELECTED_INDICATOR: 'perps-mode-selection-selected-indicator',
-} as const;
-
-export const PerpsSelectProviderViewSelectorsIDs = {
-  SHEET: 'perps-select-provider-sheet',
-  CLOSE_BUTTON: 'perps-select-provider-sheet-close-button',
 } as const;
 
 export const PerpsTooltipViewSelectorsIDs = {
@@ -1350,7 +1570,37 @@ export const PerpsMarketTradesListSelectorsIDs = {
   ROW: (index: number) => `perps-market-trades-row-${index}`,
 } as const;
 
-export const PerpsRecentActivityListSelectorsIDs = {
-  LIST: 'perps-recent-activity-list',
-  ROW: (index: number) => `perps-recent-activity-row-${index}`,
+export const PerpsRecoveryPanelTestIds = {
+  PANEL: 'perps-recovery-panel',
+} as const;
+
+// ========================================
+// PERPS TRADE ON SELECTOR SELECTORS
+// ========================================
+
+export const PerpsTradeOnSelectorsIDs = {
+  /** "Trade on" trigger row on the Lite market page. */
+  ROW: 'perps-trade-on-row',
+  SHEET: 'perps-trade-on-sheet',
+  SHEET_OPTION: 'perps-trade-on-sheet-option',
+} as const;
+
+export const PerpsSettingsViewSelectorsIDs = {
+  CONTAINER: 'perps-settings',
+  BACK: 'perps-settings-back',
+  DEFAULT_EXCHANGE: 'perps-settings-default-exchange',
+  DEFAULT_EXCHANGE_CHEVRON: 'perps-settings-default-exchange-chevron',
+  SUPPORT_BUTTON: 'perps-settings-support-button',
+  FEEDBACK_BUTTON: 'perps-settings-feedback-button',
+  LEARN_MORE_BUTTON: 'perps-settings-learn-more-button',
+} as const;
+
+export const PerpsDefaultExchangeSheetSelectorsIDs = {
+  SHEET: 'perps-default-exchange-sheet',
+  CLOSE: 'perps-default-exchange-close',
+  TABLE: 'perps-default-exchange-table',
+  COLUMN: 'perps-default-exchange-column',
+  RADIO: 'perps-default-exchange-radio',
+  STAT: 'perps-default-exchange-stat',
+  SAVE: 'perps-default-exchange-save',
 } as const;

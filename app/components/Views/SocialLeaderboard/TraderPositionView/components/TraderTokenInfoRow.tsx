@@ -24,9 +24,15 @@ import {
 } from '../../../../UI/Perps/utils/formatUtils';
 import { formatCompactUsd } from '../../../../UI/Rewards/utils/formatUtils';
 import PerpBadges from '../../components/PerpBadges';
-import PositionTokenAvatar from '../../components/PositionTokenAvatar';
-import { EM_DASH, formatPercent } from '../../utils/formatters';
-import { getPerpPositionDirection, isPerpPosition } from '../../utils/perp';
+import PositionTokenAvatar from '../../../../UI/SocialFeed/components/PositionTokenAvatar';
+import {
+  EM_DASH,
+  formatPercent,
+} from '../../../../UI/SocialFeed/utils/formatters';
+import {
+  getPerpPositionDirection,
+  isPerpPosition,
+} from '../../../../UI/SocialFeed/utils/perp';
 
 export interface TraderTokenInfoRowProps {
   symbol: string;
@@ -77,7 +83,7 @@ const TraderTokenIdentity: React.FC<TraderTokenIdentityProps> = ({
       ) : (
         <AvatarToken name={symbol} size={AvatarTokenSize.Lg} />
       )}
-      <Box twClassName="flex-1 min-w-0">
+      <Box className="min-w-0 flex-1">
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
@@ -88,7 +94,8 @@ const TraderTokenIdentity: React.FC<TraderTokenIdentityProps> = ({
             fontWeight={FontWeight.Medium}
             color={TextColor.TextDefault}
             numberOfLines={1}
-            twClassName="shrink leading-none"
+            // eslint-disable-next-line tailwindcss/no-custom-classname
+            className="leading-none shrink"
           >
             {symbol}
           </Text>
@@ -100,7 +107,7 @@ const TraderTokenIdentity: React.FC<TraderTokenIdentityProps> = ({
             />
           ) : null}
           {canCopyTokenAddress ? (
-            <Box twClassName="translate-y-0.5">
+            <Box className="translate-y-0.5">
               <Icon
                 name={IconName.Copy}
                 size={IconSize.Sm}
@@ -112,7 +119,7 @@ const TraderTokenIdentity: React.FC<TraderTokenIdentityProps> = ({
         {pricePercentChange != null ? (
           <Text
             variant={TextVariant.BodySm}
-            twClassName={
+            className={
               pricePercentChange >= 0
                 ? 'text-success-default'
                 : 'text-error-default'
@@ -137,7 +144,7 @@ const TraderTokenIdentity: React.FC<TraderTokenIdentityProps> = ({
   );
 
   if (!canCopyTokenAddress) {
-    return <Box twClassName="flex-1 min-w-0 mr-3">{content}</Box>;
+    return <Box className="mr-3 min-w-0 flex-1">{content}</Box>;
   }
 
   return (
@@ -210,7 +217,7 @@ const TraderTokenInfoRow: React.FC<TraderTokenInfoRowProps> = ({
   <Box
     flexDirection={BoxFlexDirection.Row}
     alignItems={BoxAlignItems.Center}
-    twClassName="px-4 py-3"
+    className="px-4 py-3"
   >
     <TraderTokenIdentity
       symbol={symbol}

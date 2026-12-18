@@ -1,5 +1,6 @@
 import AppConstants from '../../core/AppConstants';
 import { AvatarAccountType } from '../../component-library/components/Avatars/Avatar/variants/AvatarAccount/AvatarAccount.types';
+import { CLEAR_ONBOARDING } from '../../actions/onboarding';
 
 const initialState = {
   searchEngine: AppConstants.DEFAULT_SEARCH_ENGINE,
@@ -9,13 +10,11 @@ const initialState = {
   hideZeroBalanceTokens: true,
   basicFunctionalityEnabled: true,
   isBasicFunctionalityConsolidatedEnabled: false,
+  hasLinkedSocialLoginProfile: false,
   basicFunctionalityMigrationNotification: null,
   basicFunctionalityMigrationNotificationDismissed: false,
   deepLinkModalDisabled: false,
   hapticsEnabled: true,
-  // Whether this account is shown on the Top Traders leaderboard. Local mirror
-  // of the backend opt-in/out state; defaults to shown. Not persisted to AUS.
-  showAccountOnLeaderboard: true,
   // Perps chart preferences
   perpsChartPreferences: {
     preferredCandlePeriod: '15m', // Default to 15 minutes
@@ -25,6 +24,9 @@ const initialState = {
     marketTypeFilter: 'all',
     showFavoritesOnly: false,
   },
+  // Lowercase EVM addresses of accounts that already acknowledged the
+  // first-time cross margin risks (acknowledged once per account, not market).
+  perpsCrossMarginConfirmedAccounts: {},
 };
 
 const settingsReducer = (state = initialState, action) => {
@@ -75,6 +77,11 @@ const settingsReducer = (state = initialState, action) => {
         isBasicFunctionalityConsolidatedEnabled:
           action.isBasicFunctionalityConsolidatedEnabled,
       };
+    case 'SET_HAS_LINKED_SOCIAL_LOGIN_PROFILE':
+      return {
+        ...state,
+        hasLinkedSocialLoginProfile: action.hasLinkedSocialLoginProfile,
+      };
     case 'SET_BASIC_FUNCTIONALITY_MIGRATION_NOTIFICATION':
       return {
         ...state,
@@ -86,6 +93,23 @@ const settingsReducer = (state = initialState, action) => {
         ...state,
         basicFunctionalityMigrationNotification: null,
         basicFunctionalityMigrationNotificationDismissed: true,
+      };
+    // Cohort membership and its notice belong to the wallet that migrated, but
+    // this slice outlives it: deleting a wallet leaves them behind, so the next
+    // wallet restored on this install reads as already migrated and is never
+    // offered the notice. `CLEAR_ONBOARDING` is the wallet-delete signal.
+    case CLEAR_ONBOARDING:
+      return {
+        ...state,
+        isBasicFunctionalityConsolidatedEnabled:
+          initialState.isBasicFunctionalityConsolidatedEnabled,
+        hasLinkedSocialLoginProfile: initialState.hasLinkedSocialLoginProfile,
+        basicFunctionalityMigrationNotification:
+          initialState.basicFunctionalityMigrationNotification,
+        basicFunctionalityMigrationNotificationDismissed:
+          initialState.basicFunctionalityMigrationNotificationDismissed,
+        perpsCrossMarginConfirmedAccounts:
+          initialState.perpsCrossMarginConfirmedAccounts,
       };
     case 'TOGGLE_DEVICE_NOTIFICATIONS':
       return {
@@ -102,17 +126,28 @@ const settingsReducer = (state = initialState, action) => {
         ...state,
         hapticsEnabled: action.hapticsEnabled,
       };
-    case 'SET_SHOW_ACCOUNT_ON_LEADERBOARD':
-      return {
-        ...state,
-        showAccountOnLeaderboard: action.showAccountOnLeaderboard,
-      };
     case 'SET_PERPS_CHART_PREFERRED_CANDLE_PERIOD':
       return {
         ...state,
         perpsChartPreferences: {
           ...state.perpsChartPreferences,
           preferredCandlePeriod: action.preferredCandlePeriod,
+        },
+      };
+    case 'SET_PERPS_CHART_INDICATORS':
+      return {
+        ...state,
+        perpsChartPreferences: {
+          ...state.perpsChartPreferences,
+          indicators: action.indicators,
+        },
+      };
+    case 'SET_PERPS_CHART_SHOW_FILLS':
+      return {
+        ...state,
+        perpsChartPreferences: {
+          ...state.perpsChartPreferences,
+          showFills: action.showFills,
         },
       };
     case 'SET_PERPS_MARKET_LIST_PREFERENCES': {
@@ -128,6 +163,19 @@ const settingsReducer = (state = initialState, action) => {
             typeof next.showFavoritesOnly === 'boolean'
               ? next.showFavoritesOnly
               : (state.perpsMarketListPreferences?.showFavoritesOnly ?? false),
+        },
+      };
+    }
+    case 'SET_PERPS_CROSS_MARGIN_CONFIRMED': {
+      const address = action.address?.toLowerCase();
+      if (!address) {
+        return state;
+      }
+      return {
+        ...state,
+        perpsCrossMarginConfirmedAccounts: {
+          ...state.perpsCrossMarginConfirmedAccounts,
+          [address]: true,
         },
       };
     }

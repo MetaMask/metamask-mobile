@@ -7,6 +7,10 @@
  * Event property keys - ensures consistent property naming
  */
 export const PredictEventProperties = {
+  // Venue identity
+  VENUE: 'venue',
+  PREDICT_IMPLEMENTATION: 'predict_implementation',
+
   // Common properties
   TIMESTAMP: 'timestamp',
   MARKET_ID: 'market_id',
@@ -19,6 +23,7 @@ export const PredictEventProperties = {
   LIQUIDITY: 'liquidity',
   VOLUME: 'volume',
   FAILURE_REASON: 'failure_reason',
+  ERROR_MESSAGE: 'error_message',
   SURFACE: 'surface',
   VARIANT: 'variant',
   CTA_NAME: 'cta_name',
@@ -27,6 +32,7 @@ export const PredictEventProperties = {
   // Trade specific
   MARKET_TYPE: 'market_type',
   OUTCOME: 'outcome',
+  OUTCOME_VERSION: 'outcome_version',
   ORDER_TYPE: 'order_type',
   TRADE_TYPE: 'trade_type',
   IMPLEMENTATION_TYPE: 'implementation_type',
@@ -86,6 +92,19 @@ export const PredictEventProperties = {
   FAILURE_STAGE: 'failure_stage',
   FAILURE_CATEGORY: 'failure_category',
 
+  // Order retry (bounded-retry flow)
+  RETRY_REASON: 'retry_reason',
+  RETRY_COUNT: 'retry_count',
+  ONE_TICK_DECISION: 'one_tick_decision',
+  SLIPPAGE_BAND: 'slippage_band',
+  RETRY_OUTCOME: 'retry_outcome',
+
+  // Cash Out price check before submit (PRED-484)
+  PRESUBMIT_OUTCOME: 'presubmit_outcome',
+  APPROVED_PRICE: 'approved_price',
+  WORST_FILL_PRICE: 'worst_fill_price',
+  RECONFIRMED: 'reconfirmed',
+
   // Betslip dismissal
   DISMISSAL_METHOD: 'dismissal_method',
   HAD_ENTERED_AMOUNT: 'had_entered_amount',
@@ -116,6 +135,13 @@ export const PredictEventProperties = {
  * Property value constants
  */
 export const PredictEventValues = {
+  VENUE: {
+    POLYMARKET: 'polymarket',
+  },
+  PREDICT_IMPLEMENTATION: {
+    LEGACY: 'legacy',
+  },
+  // Frozen until PRED-1356. Add new entry points to PredictNext only.
   ENTRY_POINT: {
     CAROUSEL: 'carousel',
     PREDICT_FEED: 'predict_feed',
@@ -137,6 +163,7 @@ export const PredictEventValues = {
     BUY_PREVIEW: 'buy_preview',
     HOME_SECTION: 'home_section',
     EXPLORE: 'explore',
+    EXPLORE_SEARCH: 'explore_search',
   },
   TRANSACTION_TYPE: {
     MM_PREDICT_BUY: 'mm_predict_buy',
@@ -156,13 +183,16 @@ export const PredictEventValues = {
   CLAIM_FAILURE_REASON: {
     PENDING_RESOLUTION: 'pending_resolution',
     INSUFFICIENT_GAS: 'insufficient_gas',
+    GAS_FEE_TOKEN_UNAVAILABLE: 'gas_fee_token_unavailable',
     NETWORK_ERROR: 'network_error',
     USER_REJECTED: 'user_rejected',
+    MARKET_UNAVAILABLE: 'market_unavailable',
     UNKNOWN: 'unknown',
   },
   PAYMENT_METHOD: {
     PAY_WITH_ANY_TOKEN: 'pay_with_any_token',
     PREDICT_BALANCE: 'predict_balance',
+    MONEY_ACCOUNT: 'money_account',
   },
   FAILURE_STAGE: {
     SWAP: 'swap',
@@ -178,9 +208,35 @@ export const PredictEventValues = {
     USER_REJECTED: 'user_rejected',
     OTHER: 'other',
   },
+  RETRY_REASON: {
+    ORDER_NOT_FILLED: 'order_not_filled',
+  },
+  ONE_TICK_DECISION: {
+    // Fresh quote at most 1 tick worse: single confirmation suffices.
+    WITHIN_ONE_TICK: 'within_one_tick',
+    // Fresh quote more than 1 tick worse: explicit re-confirmation shown.
+    BEYOND_ONE_TICK: 'beyond_one_tick',
+  },
+  RETRY_OUTCOME: {
+    SUCCESS: 'success',
+    NOT_FILLED: 'not_filled',
+    FAILED: 'failed',
+  },
+  PRESUBMIT_OUTCOME: {
+    SUBMITTED: 'submitted',
+    PRICE_MOVED: 'price_moved',
+    NO_MATCH: 'no_match',
+    QUOTE_UNAVAILABLE: 'quote_unavailable',
+    TIMEOUT: 'timeout',
+  },
   MARKET_TYPE: {
     BINARY: 'binary',
     MULTI_OUTCOME: 'multi-outcome',
+  },
+  OUTCOME_VERSION: {
+    V1: 'v1',
+    V2: 'v2',
+    MIXED: 'mixed',
   },
   MARKET_DETAILS_TAB: {
     ABOUT: 'about',
@@ -246,6 +302,8 @@ export const PredictTradeStatus = {
   SWAP_FAILED: 'swap_failed',
   RETRY_PROMPTED: 'retry_prompted',
   RETRY_SUBMITTED: 'retry_submitted',
+  RETRY_COMPLETED: 'retry_completed',
+  PRESUBMIT_CHECKED: 'presubmit_checked',
   PAYMENT_FAILURE_PROMPTED: 'payment_failure_prompted',
   ADD_FUNDS_SUBMITTED: 'add_funds_submitted',
   ATTEMPT_STARTED: 'attempt_started',
@@ -270,6 +328,21 @@ export type PredictFailureStageValue =
 
 export type PredictFailureCategoryValue =
   (typeof PredictEventValues.FAILURE_CATEGORY)[keyof typeof PredictEventValues.FAILURE_CATEGORY];
+
+export type PredictRetryReasonValue =
+  (typeof PredictEventValues.RETRY_REASON)[keyof typeof PredictEventValues.RETRY_REASON];
+
+export type PredictOneTickDecisionValue =
+  (typeof PredictEventValues.ONE_TICK_DECISION)[keyof typeof PredictEventValues.ONE_TICK_DECISION];
+
+export type PredictRetryOutcomeValue =
+  (typeof PredictEventValues.RETRY_OUTCOME)[keyof typeof PredictEventValues.RETRY_OUTCOME];
+
+export type PredictPresubmitOutcomeValue =
+  (typeof PredictEventValues.PRESUBMIT_OUTCOME)[keyof typeof PredictEventValues.PRESUBMIT_OUTCOME];
+
+export type PredictOutcomeVersionValue =
+  (typeof PredictEventValues.OUTCOME_VERSION)[keyof typeof PredictEventValues.OUTCOME_VERSION];
 
 /**
  * Dismissal method values for the Predict Betslip Dismissed event

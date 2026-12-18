@@ -1,5 +1,7 @@
 # tests/ — AGENTS.md
 
+> Bugbot reviews with a condensed copy of these rules in [`tests/.cursor/BUGBOT.md`](.cursor/BUGBOT.md). When you change a rule here, update that copy in the same PR.
+
 Single agent index for **tests/**. Pointers only; details live in the canonical sources below.
 
 ## Scope
@@ -27,7 +29,7 @@ Single agent index for **tests/**. Pointers only; details live in the canonical 
 
 ## Dual-framework imports
 
-ESLint **errors** on dual-framework debt in POs, flows, and Appium specs (no warn allowlist):
+Do not use these in POs, flows, or Appium specs. ESLint **errors** on `FrameworkDetector` only; the `Appium*` classes are not linted, so reviewers and Bugbot flag them:
 
 | Banned                                                                         | Prefer                                             |
 | ------------------------------------------------------------------------------ | -------------------------------------------------- |
@@ -42,6 +44,7 @@ Page objects use `AppiumElement` from `tests/framework`. Shared Appium helpers m
 - [tests/docs/appium-smoke-testing.md](docs/appium-smoke-testing.md) — Appium smoke tests: builds, run commands, local/CI setup.
 - [docs/readme/e2e-testing.md](../docs/readme/e2e-testing.md) — Setup, run commands, build types, Metro; Appium smoke quick start.
 - [.github/guidelines/E2E_DECISION_TREE.md](../.github/guidelines/E2E_DECISION_TREE.md) — CI decision flow: when E2E runs, which labels gate it, AI test selection logic.
+- [.ai-pr-analyzer/modes/smart-e2e/README.md](../.ai-pr-analyzer/modes/smart-e2e/README.md) — Smart E2E Selection implementation (shared `MetaMask/ai-analyzer` mode): model, prompts, hard rules. Not `tests/tools/e2e-ai-analyzer`, which only backs RC test-plan generation.
 - [tests/docs/README.md](docs/README.md) — Framework structure, withFixtures, FixtureBuilder, anti-patterns, checklist.
 - [tests/docs/UNIFIED_E2E_ARCHITECTURE.md](docs/UNIFIED_E2E_ARCHITECTURE.md) — Appium layered architecture.
 - [tests/docs/PLAYWRIGHT_LOCAL_EMULATOR.md](docs/PLAYWRIGHT_LOCAL_EMULATOR.md) — Local `buildPath` vs pre-installed app, `fullReset` / `noReset` for `EmulatorConfigBuilder`.
@@ -59,7 +62,7 @@ Unit tests under `tests/` (e.g. framework tests): [docs/testing/unit-testing.md]
 
 ## Before working
 
-- **E2E** — Appium smoke (`tests/smoke-appium/`). Use `withFixtures` + `FixtureBuilder`; Page Object methods only; wait with Assertions (not fixed delays); selectors in `tests/selectors/` or page folder; import `Gestures` / `Assertions` / `Matchers` from `tests/framework/index.ts`. **Do not** import `FrameworkDetector` or `Playwright*` dual APIs. Runbook: [tests/docs/appium-smoke-testing.md](docs/appium-smoke-testing.md).
+- **E2E** — Appium smoke (`tests/smoke-appium/`). Use `withFixtures` + `FixtureBuilder`; Page Object methods only; wait with Assertions (not fixed delays); selectors in `tests/selectors/` or page folder; import `Gestures` / `Assertions` / `Matchers` from `tests/framework/index.ts`. **Do not** import `FrameworkDetector` or the `Appium*` classes (`AppiumMatchers`, `AppiumGestures`, `AppiumAssertions`, `AppiumWebMatchers`). Runbook: [tests/docs/appium-smoke-testing.md](docs/appium-smoke-testing.md).
 - **tests/framework** — Framework/mocking: read tests/docs/README and MOCKING; keep exports in `tests/framework/index.ts`. Yarn only.
-- **component view tests** — No fake timers (`jest.useFakeTimers` / `advanceTimersByTime`); use `waitFor` or real delays. See [docs/testing/component-view-tests.md](../docs/testing/component-view-tests.md).
+- **component view tests** — No fake timers (`jest.useFakeTimers` / `advanceTimersByTime`) and no fixed sleeps; await the outcome with `waitFor` / `findBy*`. See [docs/testing/component-view-tests.md](../docs/testing/component-view-tests.md).
 - **integration tests** — Use `tests/integration/harnesses/<domain>.ts`; no test-local `jest.mock(...)`; run with `yarn jest -c jest.config.integration.js`. See [tests/integration/AGENTS.md](integration/AGENTS.md).

@@ -6,8 +6,8 @@ import { selectCanSignTransactions } from '../../../../../../selectors/accountsC
 import { selectPerpsEnabledFlag } from '../../../../../UI/Perps';
 import {
   selectIsFirstTimePerpsUser,
-  selectPerpsLastViewedMarketSymbol,
   selectPerpsMode,
+  selectPerpsWatchlistMarkets,
 } from '../../../../../UI/Perps/selectors/perpsController';
 import { selectPerpsProModeEnabledFlag } from '../../../../../UI/Perps/selectors/featureFlags';
 import { ActionPosition } from '../../../../../../util/analytics/actionButtonTracking';
@@ -43,7 +43,7 @@ interface SelectorOverrides {
   isFirstTimePerpsUser?: boolean;
   isProModeEnabled?: boolean;
   perpsMode?: PerpsMode;
-  lastViewedMarketSymbol?: string;
+  watchlist?: string[];
 }
 
 const mockSelectorState = (overrides: SelectorOverrides = {}) => {
@@ -53,7 +53,7 @@ const mockSelectorState = (overrides: SelectorOverrides = {}) => {
     isFirstTimePerpsUser = false,
     isProModeEnabled = false,
     perpsMode = PerpsMode.Lite,
-    lastViewedMarketSymbol = 'BTC',
+    watchlist = [],
   } = overrides;
 
   mockUseSelector.mockImplementation((selector: unknown) => {
@@ -62,8 +62,7 @@ const mockSelectorState = (overrides: SelectorOverrides = {}) => {
     if (selector === selectIsFirstTimePerpsUser) return isFirstTimePerpsUser;
     if (selector === selectPerpsProModeEnabledFlag) return isProModeEnabled;
     if (selector === selectPerpsMode) return perpsMode;
-    if (selector === selectPerpsLastViewedMarketSymbol)
-      return lastViewedMarketSymbol;
+    if (selector === selectPerpsWatchlistMarkets) return watchlist;
     return undefined;
   });
 };
@@ -87,7 +86,7 @@ describe('PerpsButton', () => {
     });
   });
 
-  it('navigates to the default Pro market instead of Perps home when Pro mode is active', () => {
+  it('navigates to the market list instead of Perps home when Pro mode is active', () => {
     mockSelectorState({ isProModeEnabled: true, perpsMode: PerpsMode.Pro });
 
     const { getByTestId } = render(
@@ -97,31 +96,11 @@ describe('PerpsButton', () => {
     fireEvent.press(getByTestId(HomepageActionButtonsGridTestIds.PERPS_BUTTON));
 
     expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
-      screen: Routes.PERPS.MARKET_DETAILS,
-      params: expect.objectContaining({
-        market: expect.objectContaining({ symbol: 'BTC' }),
-      }),
-    });
-  });
-
-  it('navigates to the last viewed Pro market when one has been recorded', () => {
-    mockSelectorState({
-      isProModeEnabled: true,
-      perpsMode: PerpsMode.Pro,
-      lastViewedMarketSymbol: 'ETH',
-    });
-
-    const { getByTestId } = render(
-      <PerpsButton actionPosition={ActionPosition.FIRST_POSITION} />,
-    );
-
-    fireEvent.press(getByTestId(HomepageActionButtonsGridTestIds.PERPS_BUTTON));
-
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
-      screen: Routes.PERPS.MARKET_DETAILS,
-      params: expect.objectContaining({
-        market: expect.objectContaining({ symbol: 'ETH' }),
-      }),
+      screen: Routes.PERPS.MARKET_LIST,
+      params: {
+        showWatchlistOnly: false,
+        defaultMarketTypeFilter: 'all',
+      },
     });
   });
 

@@ -1,13 +1,6 @@
 /* eslint-disable react/prop-types */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Switch,
-  ScrollView,
-  View,
-  Keyboard,
-  Linking,
-  InteractionManager,
-} from 'react-native';
+import { Switch, ScrollView, View, Keyboard, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import StorageWrapper from '../../../../store/storage-wrapper';
 import { useDispatch, useSelector } from 'react-redux';
@@ -28,16 +21,20 @@ import {
   ProtectYourWallet,
   DeviceSecurityToggle,
   ChangePassword,
+  MfaSection,
   AutoLock,
   ClearPrivacy,
   BlockaidSettings,
+  SupportConsentPreferenceSection,
+  DeleteIdentityData,
 } from './Sections';
 import { selectProviderType } from '../../../../selectors/networkController';
 import { selectUseTransactionSimulations } from '../../../../selectors/preferencesController';
 import { SecurityPrivacyViewSelectorsIDs } from './SecurityPrivacyView.testIds';
 import createStyles from './SecuritySettings.styles';
 import { SecuritySettingsParams } from './SecuritySettings.types';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
+import { useDeferredSectionScroll } from '../../../hooks/useDeferredSectionScroll';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { useParams } from '../../../../util/navigation/navUtils';
 import { CLEAR_BROWSER_HISTORY_SECTION } from './SecuritySettings.constants';
@@ -45,7 +42,6 @@ import {
   Button,
   ButtonVariant,
   ButtonSize,
-  HeaderStandard,
   FontWeight,
   Text,
   TextColor,
@@ -59,8 +55,8 @@ import { TextVariant as LibraryTextVariant } from '../../../../component-library
 import BasicFunctionalityComponent from '../../../UI/BasicFunctionality/BasicFunctionality';
 import Routes from '../../../../constants/navigation/Routes';
 import MetaMetricsAndDataCollectionSection from './Sections/MetaMetricsAndDataCollectionSection/MetaMetricsAndDataCollectionSection';
-import TopTradersSection from './Sections/TopTradersSection';
 import { selectIsMetamaskNotificationsEnabled } from '../../../../selectors/notifications';
+import { selectMultichainWallets } from '../../../../selectors/multichainAccounts/wallets';
 import SwitchLoadingModal from '../../../../components/UI/Notification/SwitchLoadingModal';
 import { RootState } from '../../../../reducers';
 import { useDisableNotifications } from '../../../../util/notifications/hooks/useNotifications';
@@ -76,8 +72,11 @@ import {
   selectIsBasicFunctionalityConsolidationEnabled,
   selectIsSocialLoginBasicFunctionalityLocked,
 } from '../../../../selectors/featureFlagController/basicFunctionalityConsolidation';
+import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
 const Settings: React.FC = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const { trackEvent, isEnabled, createEventBuilder } = useAnalytics();
   const {
     styles,
@@ -124,6 +123,36 @@ const Settings: React.FC = () => {
   const seedphraseBackedUp = useSelector(
     (state: RootState) => state.user.seedphraseBackedUp,
   );
+  const srpBackupState = useSelector(
+    (state: RootState) => state.user.srpBackupState,
+  );
+  const multichainWallets = useSelector(selectMultichainWallets);
+
+  const unbackedUpWallets: { keyringId?: string; name?: string }[] = [];
+  const primaryWallet = multichainWallets[0];
+  const primaryKeyringId = primaryWallet?.id.replace(/^entropy:/, '');
+  if (!seedphraseBackedUp) {
+    unbackedUpWallets.push({
+      name: primaryWallet?.metadata?.name,
+    });
+  }
+  for (const wallet of multichainWallets) {
+    const keyringId = wallet.id.replace(/^entropy:/, '');
+    if (
+      keyringId !== primaryKeyringId &&
+      Object.prototype.hasOwnProperty.call(srpBackupState ?? {}, keyringId) &&
+      !srpBackupState?.[keyringId]
+    ) {
+      unbackedUpWallets.push({
+        keyringId,
+        name: wallet.metadata?.name,
+      });
+    }
+  }
+
+  const unbackedUpCount = unbackedUpWallets.length;
+  const firstUnbackedUpWallet = unbackedUpWallets[0];
+  const allSrpsBackedUp = unbackedUpCount === 0;
 
   const isDataCollectionForMarketingEnabled = useSelector(
     (state: RootState) => state.security.dataCollectionForMarketing,
@@ -154,7 +183,7 @@ const Settings: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    handleHintText();
+    handleHintText().catch(() => undefined);
     setAnalyticsEnabled(isEnabled());
   }, [handleHintText, setAnalyticsEnabled, isEnabled]);
 
@@ -171,35 +200,15 @@ const Settings: React.FC = () => {
     isNotificationEnabled,
   ]);
 
-  const scrollToSection = useCallback(() => {
-    const scrollHost = scrollViewRef.current?.getNativeScrollRef();
-    if (!scrollHost) return;
-
-    const sectionRef =
-      params?.scrollToSection === 'data-collection'
+  const target = params?.scrollToSection;
+  const { onSectionLayout } = useDeferredSectionScroll({
+    scrollViewRef,
+    sectionRef:
+      target === 'data-collection'
         ? dataCollectionSectionRef
-        : metaMetricsSectionRef;
-
-    sectionRef.current?.measureLayout(
-      scrollHost,
-      (_, y) => {
-        scrollViewRef.current?.scrollTo({
-          y,
-          animated: true,
-        });
-      },
-      () => null,
-    );
-  }, [params?.scrollToSection]);
-
-  useFocusEffect(
-    useCallback(() => {
-      if (!params?.scrollToSection) return;
-
-      const task = InteractionManager.runAfterInteractions(scrollToSection);
-      return () => task.cancel();
-    }, [scrollToSection, params?.scrollToSection]),
-  );
+        : metaMetricsSectionRef,
+    enabled: Boolean(target),
+  });
 
   const toggleHint = () => {
     setShowHint(!showHint);
@@ -317,7 +326,9 @@ const Settings: React.FC = () => {
             size={OldButtonSize.Auto}
             labelTextVariant={LibraryTextVariant.BodySMMedium}
             onPress={() => {
-              Linking.openURL(SIMULATION_DETALS_ARTICLE_URL);
+              Linking.openURL(SIMULATION_DETALS_ARTICLE_URL).catch(
+                () => undefined,
+              );
               trackExternalLinkClicked(trackEvent, createEventBuilder, {
                 location: 'app_settings',
                 text: strings('app_settings.simulation_details_learn_more'),
@@ -366,7 +377,9 @@ const Settings: React.FC = () => {
 
   return (
     <SafeAreaView edges={{ bottom: 'additive' }} style={styles.wrapper}>
-      <HeaderStandard
+      <HeaderStandardGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
         testID="header"
         title={strings('app_settings.security_title')}
         onBack={() => navigation.goBack()}
@@ -385,11 +398,15 @@ const Settings: React.FC = () => {
             </Text>
           </View>
           <ProtectYourWallet
-            srpBackedup={seedphraseBackedUp}
+            srpBackedup={allSrpsBackedUp}
+            unbackedUpCount={unbackedUpCount}
+            unbackedUpKeyringId={firstUnbackedUpWallet?.keyringId}
+            unbackedUpWalletName={firstUnbackedUpWallet?.name}
             hintText={hintText}
             toggleHint={toggleHint}
           />
           <ChangePassword />
+          <MfaSection />
           <AutoLock />
           <DeviceSecurityToggle />
           {!isBasicFunctionalityConsolidationEnabled && <BlockaidSettings />}
@@ -440,10 +457,19 @@ const Settings: React.FC = () => {
           <MetaMetricsAndDataCollectionSection
             metaMetricsRef={metaMetricsSectionRef}
             dataCollectionRef={dataCollectionSectionRef}
+            onMetaMetricsLayout={
+              target === 'metametrics' ? onSectionLayout : undefined
+            }
+            onDataCollectionLayout={
+              target === 'data-collection' ? onSectionLayout : undefined
+            }
           />
           <DeleteMetaMetricsData metricsOptin={analyticsEnabled} />
+          <View style={styles.setting}>
+            <SupportConsentPreferenceSection />
+          </View>
           <DeleteWalletData />
-          <TopTradersSection />
+          <DeleteIdentityData />
           {renderHint()}
         </View>
       </ScrollView>

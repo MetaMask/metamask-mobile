@@ -1,28 +1,44 @@
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import type { TransactionMeta } from '@metamask/transaction-controller';
 import {
   accountsApiItem,
   cardProviderItem,
+  cashbackClaimItem,
+  microdepositItem,
+  neobankItem,
   onchainItem,
   type AccountsApiActivity,
+  type MicrodepositActivity,
   type MoneyActivityItem,
+  type NeobankBankTransferActivity,
 } from '../types/moneyActivity';
-import {
-  MoneyActivityFilter,
-  MOCK_API_ACTIVITY,
-} from '../constants/mockActivityData';
+import { MoneyActivityFilter } from '../constants/moneyActivity';
 import { useMoneyAccountTransactions } from './useMoneyAccountTransactions';
 import { useMoneyAccountApiActivity } from './useMoneyAccountApiActivity';
-import { useCardTransactionIndex } from '../../Card/hooks/useCardTransactionIndex';
-import { useCardCapabilities } from '../../Card/hooks/useCardCapabilities';
-import { selectCardTransactionHistoryEnabled } from '../../../../selectors/featureFlagController/card';
+import { useMoneyVbaTransfers } from './useMoneyVbaTransfers';
+import { useMoneyMicrodeposits } from './useMoneyMicrodeposits';
 import {
   selectMoneyEnableCardActivityEnrichmentFlag,
   selectMoneyEnableMoneyAccountFlag,
+  selectMoneyVbaCompletedActivityEnabled,
+  selectMoneyVbaPendingActivityEnabled,
 } from '../selectors/featureFlags';
+import { useCardTransactionIndex } from '../../Card/hooks/useCardTransactionIndex';
+import { useCardCapabilities } from '../../Card/hooks/useCardCapabilities';
+import { selectIsImmersveCardHistoryInMoney } from '../../Card/hooks/useCardTransactionHistoryDestination';
+import { selectCardTransactionHistoryEnabled } from '../../../../selectors/featureFlagController/card';
 import { selectIsMoneyAccountGeoEligible } from '../selectors/eligibility';
 import type { CardTransaction } from '../../../../core/Engine/controllers/card-controller/provider-types';
+import type { CardCashbackClaim } from '../../../../core/Engine/controllers/card-controller/types';
+import { selectCardCashbackClaim } from '../../../../selectors/cardController';
+import Engine from '../../../../core/Engine';
+import { resolveCashbackClaim } from '../utils/cashbackClaim';
+import {
+  isNeobankPendingStatus,
+  isNeobankVisibleActivityStatus,
+} from '../utils/neobankActivity';
+import { mapMoneyVbaTransfers } from '../utils/moneyVbaTransfers';
 
 /** The list shown for each activity filter tab. */
 export type MoneyActivityBuckets = Record<
@@ -51,9 +67,9 @@ export interface UseMoneyActivityItemsResult {
    * merchant enrichment land in place once the index catches up.
    */
   isSettling: boolean;
+  /** True while historical card valuations are resolving. */
+  isValuationSettling: boolean;
   moneyAddress: string | undefined;
-  /** When true, the list shows curated demo data and rows aren't pressable. */
-  mockDataEnabled: boolean;
   cardEnrichmentByHash: Map<string, CardTransaction>;
 }
 
@@ -66,17 +82,24 @@ export interface UseMoneyActivityItemsResult {
  */
 export const AUTO_FILL_MAX_PAGES = 10;
 
+const EMPTY_API_ACTIVITY: AccountsApiActivity[] = [];
+const EMPTY_NEOBANK_ACTIVITY: NeobankBankTransferActivity[] = [];
+
 export interface UseMoneyActivityItemsOptions {
   /**
    * Keep fetching pages until `bucket` holds at least `count` safe
-   * (above-watermark) rows, the activity is exhausted, or the
-   * {@link AUTO_FILL_MAX_PAGES} budget is spent. The home preview fills the
-   * "All" bucket to its preview size; the full activity view fills the active
-   * tab's bucket to a screenful so `onEndReached` pagination can take over.
+   * (above-watermark) rows, the activity is exhausted, or `maxPages`
+   * is spent. While the bucket is empty, `maxPages` is ignored and the budget
+   * falls back to {@link AUTO_FILL_MAX_PAGES}, so a first page that parses to
+   * no rows cannot strand the list. The home preview fills the "All" bucket to
+   * its preview size; the full activity view fills the active tab's bucket to
+   * a screenful so `onEndReached` pagination can take over.
    */
   fill?: {
     bucket: MoneyActivityFilter;
     count: number;
+    /** Defaults to {@link AUTO_FILL_MAX_PAGES}. */
+    maxPages?: number;
   };
 }
 
@@ -86,7 +109,12 @@ export interface UseMoneyActivityItemsOptions {
  * rows now would let older activity pop in above them on the next page load.
  * The gate is strict (`>`): timestamps are second-resolution, so the next
  * un-fetched page can open with rows at exactly the watermark whose id
- * tiebreak would sort them above an already-rendered row.
+ * tiebreak would sort them above an already-rendered row. In-flight VBA rows
+ * are exempt: they are pinned at the top of the list, so the gate cannot
+ * reorder them, and withholding one would hide a deposit already known to be
+ * in progress. Pending cashback claims are exempt for the same reason.
+ * Microdeposits are exempt too: their list is fetched whole, so there is no
+ * un-fetched page they could pop in above.
  */
 function safeItems(
   items: MoneyActivityItem[],
@@ -95,7 +123,13 @@ function safeItems(
   if (watermark === Number.NEGATIVE_INFINITY) {
     return items;
   }
-  return items.filter((item) => item.time > watermark);
+  return items.filter(
+    (item) =>
+      item.time > watermark ||
+      (item.kind === 'neobank' && isNeobankPendingStatus(item.tx.status)) ||
+      (item.kind === 'cashbackClaim' && item.claim.status === 'pending') ||
+      item.kind === 'microdeposit',
+  );
 }
 
 /** Drops Accounts-API rows, keeping only locally-known on-chain activity. */
@@ -103,20 +137,50 @@ function onchainOnly(items: MoneyActivityItem[]): MoneyActivityItem[] {
   return items.filter((item) => item.kind === 'onchain');
 }
 
+const byTimeDescending = (a: MoneyActivityItem, b: MoneyActivityItem): number =>
+  b.time - a.time || a.id.localeCompare(b.id);
+
 /**
- * Merge local on-chain Money transactions with Accounts-API activity (card
- * spends and cashback) into a single source-tagged, time-descending list.
+ * Merge local on-chain Money transactions with Accounts-API activity,
+ * completed/in-flight VBA API transfers, and bank microdeposits into a single
+ * source-tagged, time-descending list.
  */
 export function mergeMoneyActivity(
   onchainTransactions: TransactionMeta[],
   apiActivity: AccountsApiActivity[],
   declinedCardTxs: CardTransaction[] = [],
+  neobankActivity: NeobankBankTransferActivity[] = [],
+  microdeposits: readonly MicrodepositActivity[] = [],
 ): MoneyActivityItem[] {
   const apiHashes = new Set(apiActivity.map((a) => a.hash.toLowerCase()));
+  const onchainHashes = new Set(
+    onchainTransactions
+      .map((tx) => tx.hash?.toLowerCase())
+      .filter((hash): hash is string => Boolean(hash)),
+  );
   const onchain = onchainTransactions
-    // we ignore any on chain data that exists in the accounts API response.
-    .filter((tx) => !(tx.hash && apiHashes.has(tx.hash.toLowerCase())))
+    // Any API match is rendered from its richer data-service activity row.
+    .filter((tx) => !tx.hash || !apiHashes.has(tx.hash.toLowerCase()))
     .map(onchainItem);
+  const seenNeoBankIds = new Set<string>();
+  const neobank = neobankActivity
+    .filter((item) => isNeobankVisibleActivityStatus(item.status))
+    // A settlement hash can already be rendered from the richer Accounts-API
+    // row (including a completed VBA transfer), so dedupe against both sets.
+    .filter(
+      (item) =>
+        !item.transactionHash ||
+        (!onchainHashes.has(item.transactionHash.toLowerCase()) &&
+          !apiHashes.has(item.transactionHash.toLowerCase())),
+    )
+    .filter((item) => {
+      if (seenNeoBankIds.has(item.id)) {
+        return false;
+      }
+      seenNeoBankIds.add(item.id);
+      return true;
+    })
+    .map(neobankItem);
   // Time-descending, with `id` as a stable tiebreak so rows sharing a timestamp
   // (e.g. a spend and its cashback in the same second) keep a deterministic
   // order across renders/refetches and across the two merged sources.
@@ -124,7 +188,9 @@ export function mergeMoneyActivity(
     ...onchain,
     ...apiActivity.map(accountsApiItem),
     ...declinedCardTxs.map(cardProviderItem),
-  ].sort((a, b) => b.time - a.time || a.id.localeCompare(b.id));
+    ...neobank,
+    ...microdeposits.map(microdepositItem),
+  ].sort(byTimeDescending);
 }
 
 export function buildMoneyActivityBuckets(
@@ -136,46 +202,71 @@ export function buildMoneyActivityBuckets(
   apiActivity: AccountsApiActivity[],
   watermark: number = Number.NEGATIVE_INFINITY,
   declinedCardTxs: CardTransaction[] = [],
+  neobankActivity: NeobankBankTransferActivity[] = [],
+  microdeposits: readonly MicrodepositActivity[] = [],
+  cashbackClaim: CardCashbackClaim | null = null,
 ): MoneyActivityBuckets {
+  const withCashbackClaim = (
+    items: MoneyActivityItem[],
+  ): MoneyActivityItem[] =>
+    cashbackClaim
+      ? [...items, cashbackClaimItem(cashbackClaim)].sort(byTimeDescending)
+      : items;
   return {
     [MoneyActivityFilter.All]: safeItems(
-      mergeMoneyActivity(onchain.all, apiActivity, declinedCardTxs),
+      withCashbackClaim(
+        mergeMoneyActivity(
+          onchain.all,
+          apiActivity,
+          declinedCardTxs,
+          neobankActivity,
+          microdeposits,
+        ),
+      ),
       watermark,
     ),
-    // Deposits and Sends are on-chain only. API rows are still merged in so
-    // their hashes dedupe any on-chain twin, then dropped from the rendered
-    // rows. Declined card txs are omitted here so they only surface in All /
-    // Purchases.
-    [MoneyActivityFilter.Deposits]: onchainOnly(
-      safeItems(mergeMoneyActivity(onchain.deposits, apiActivity), watermark),
+    // Deposits: on-chain deposits plus completed or in-flight VBA transfers
+    // and bank microdeposits. Other API kinds are merged only to dedupe
+    // hashes, then dropped. Declined card txs stay on All / Purchases.
+    [MoneyActivityFilter.Deposits]: safeItems(
+      mergeMoneyActivity(
+        onchain.deposits,
+        apiActivity,
+        [],
+        neobankActivity,
+        microdeposits,
+      ).filter(
+        (item) =>
+          item.kind === 'onchain' ||
+          item.kind === 'neobank' ||
+          item.kind === 'microdeposit' ||
+          (item.kind === 'accountsApi' && item.tx.kind === 'bank_transfer'),
+      ),
+      watermark,
     ),
     [MoneyActivityFilter.Transfers]: onchainOnly(
       safeItems(mergeMoneyActivity(onchain.transfers, apiActivity), watermark),
     ),
-    // Purchases is API-only (+ declined card rows); the watermark gate still
-    // applies for same-timestamp siblings on the next page.
+    // Purchases is API-only (+ declined card rows and the pending cashback
+    // claim); the watermark gate still applies for same-timestamp siblings on
+    // the next page.
     [MoneyActivityFilter.Purchases]: safeItems(
-      mergeMoneyActivity([], apiActivity, declinedCardTxs),
+      withCashbackClaim(mergeMoneyActivity([], apiActivity, declinedCardTxs)),
       watermark,
     ),
   };
 }
 
 /**
- * Assembles the Money activity list from its two sources (local on-chain txns +
- * Accounts-API activity), bucketed by filter tab. In mock-data mode it merges
- * curated demo activity instead and never surfaces the API loading state.
+ * Assembles the Money activity list from local on-chain transactions and API
+ * activity, bucketed by filter tab.
  */
 export function useMoneyActivityItems({
   fill,
 }: UseMoneyActivityItemsOptions = {}): UseMoneyActivityItemsResult {
-  const {
-    allTransactions,
-    deposits,
-    transfers,
-    moneyAddress,
-    mockDataEnabled,
-  } = useMoneyAccountTransactions();
+  const { allTransactions, deposits, transfers, moneyAddress } =
+    useMoneyAccountTransactions();
+  const cashbackClaim = useSelector(selectCardCashbackClaim);
   const {
     activity,
     isLoading,
@@ -184,9 +275,77 @@ export function useMoneyActivityItems({
     loadMore,
     isLoadingMore,
     pageCount,
+    isValuationSettling,
     error,
-    refetch,
-  } = useMoneyAccountApiActivity();
+    refetch: refetchApiActivity,
+  } = useMoneyAccountApiActivity({
+    refetchIntervalMs: cashbackClaim ? 30_000 : false,
+  });
+  const pendingActivityEnabled = useSelector(
+    selectMoneyVbaPendingActivityEnabled,
+  );
+  const completedActivityEnabled = useSelector(
+    selectMoneyVbaCompletedActivityEnabled,
+  );
+  const {
+    data: vbaTransfersResponse,
+    isLoading: isVbaTransfersLoading,
+    refetch: refetchVbaTransfers,
+  } = useMoneyVbaTransfers();
+  const {
+    microdeposits,
+    isLoading: isMicrodepositsLoading,
+    refetch: refetchMicrodeposits,
+  } = useMoneyMicrodeposits(moneyAddress);
+  const mappedVbaTransfers = useMemo(
+    () =>
+      moneyAddress
+        ? mapMoneyVbaTransfers(
+            vbaTransfersResponse?.transfers ?? [],
+            moneyAddress,
+          )
+        : { completed: [], pending: [], failed: [] },
+    [moneyAddress, vbaTransfersResponse],
+  );
+  const completedVbaActivity = useMemo(
+    () =>
+      completedActivityEnabled
+        ? mappedVbaTransfers.completed
+        : EMPTY_API_ACTIVITY,
+    [completedActivityEnabled, mappedVbaTransfers.completed],
+  );
+  // A completed VBA row is stamped with its event time, which can sit below the
+  // Accounts-API watermark while its on-chain settlement is newer. Merging it
+  // would drop that local row as a duplicate, and `safeItems` would then
+  // withhold the VBA row too, hiding the deposit from every bucket.
+  const mergeableCompletedVbaActivity = useMemo(
+    () => completedVbaActivity.filter((item) => item.time > watermark),
+    [completedVbaActivity, watermark],
+  );
+  const visibleVbaActivity = useMemo(
+    () =>
+      pendingActivityEnabled
+        ? [...mappedVbaTransfers.pending, ...mappedVbaTransfers.failed].filter(
+            (item) => isNeobankVisibleActivityStatus(item.status),
+          )
+        : EMPTY_NEOBANK_ACTIVITY,
+    [
+      mappedVbaTransfers.failed,
+      mappedVbaTransfers.pending,
+      pendingActivityEnabled,
+    ],
+  );
+
+  const {
+    visibleClaim: visibleCashbackClaim,
+    shouldClear: shouldClearCashbackClaim,
+  } = resolveCashbackClaim(cashbackClaim, activity, moneyAddress);
+
+  useEffect(() => {
+    if (shouldClearCashbackClaim) {
+      Engine.context.CardController.clearCashbackClaim();
+    }
+  }, [shouldClearCashbackClaim]);
 
   const isCardTxHistoryEnabled = useSelector(
     selectCardTransactionHistoryEnabled,
@@ -199,20 +358,16 @@ export function useMoneyActivityItems({
   const capabilities = useCardCapabilities();
 
   const enrichmentEnabled =
-    !mockDataEnabled &&
     isCardTxHistoryEnabled &&
     isCardActivityEnrichmentEnabled &&
     isMoneyAccountEnabled &&
     isGeoEligible &&
     (capabilities?.supportsTransactionHistory ?? false) &&
     (capabilities?.supportsMoneyAccountLinking ?? false);
-
-  const apiActivity = mockDataEnabled ? MOCK_API_ACTIVITY : activity;
-  // Mock data is exhaustive and unpaginated: ignore the real watermark so every
-  // curated row renders and `loadMore` is inert.
-  const effectiveWatermark = mockDataEnabled
-    ? Number.NEGATIVE_INFINITY
-    : watermark;
+  const isImmersveCardHistoryInMoney = useSelector(
+    selectIsImmersveCardHistoryInMoney,
+  );
+  const cardIndexEnabled = enrichmentEnabled || isImmersveCardHistoryInMoney;
 
   // While Accounts API still has pages, stop the Card index at the oldest
   // fetched API row — declines below the watermark would be withheld anyway.
@@ -223,12 +378,12 @@ export function useMoneyActivityItems({
     if (!hasMore) {
       return undefined;
     }
-    const times = apiActivity.map((a) => a.time);
+    const times = activity.map((a) => a.time);
     if (times.length === 0) {
       return undefined;
     }
     return Math.min(...times);
-  }, [apiActivity, hasMore]);
+  }, [activity, hasMore]);
 
   const {
     bySettlementHash,
@@ -237,10 +392,10 @@ export function useMoneyActivityItems({
     isError: isEnrichmentError,
   } = useCardTransactionIndex({
     oldestVisibleTime,
-    enabled: enrichmentEnabled,
+    enabled: cardIndexEnabled,
   });
 
-  const enrichmentReady = enrichmentEnabled && !isEnrichmentError;
+  const enrichmentReady = cardIndexEnabled && !isEnrichmentError;
 
   const declinedForFeed = useMemo(
     () => (enrichmentReady ? declined : []),
@@ -256,31 +411,55 @@ export function useMoneyActivityItems({
     () =>
       buildMoneyActivityBuckets(
         { all: allTransactions, deposits, transfers },
-        apiActivity,
-        effectiveWatermark,
+        [...activity, ...mergeableCompletedVbaActivity],
+        watermark,
         declinedForFeed,
+        visibleVbaActivity,
+        microdeposits,
+        visibleCashbackClaim,
       ),
     [
       allTransactions,
       deposits,
       transfers,
-      apiActivity,
-      effectiveWatermark,
+      activity,
+      mergeableCompletedVbaActivity,
+      watermark,
       declinedForFeed,
+      visibleVbaActivity,
+      microdeposits,
+      visibleCashbackClaim,
     ],
   );
+
+  const refetch = useCallback(() => {
+    refetchApiActivity();
+    if (completedActivityEnabled || pendingActivityEnabled) {
+      refetchVbaTransfers().catch(() => undefined);
+    }
+    refetchMicrodeposits();
+  }, [
+    completedActivityEnabled,
+    pendingActivityEnabled,
+    refetchApiActivity,
+    refetchVbaTransfers,
+    refetchMicrodeposits,
+  ]);
 
   // Minimum-viable upfront fetch: pull more pages until the target bucket
   // holds `fill.count` safe rows, the activity is exhausted, or the page
   // budget is spent. `loadMore` already guards against concurrent fetches and
   // errored queries.
   const fillCount = buckets[fill?.bucket ?? MoneyActivityFilter.All].length;
+  const pageBudget =
+    fillCount === 0
+      ? AUTO_FILL_MAX_PAGES
+      : (fill?.maxPages ?? AUTO_FILL_MAX_PAGES);
   const wantsMorePages =
     fill !== undefined &&
-    !mockDataEnabled &&
     hasMore &&
     fillCount < fill.count &&
-    pageCount < AUTO_FILL_MAX_PAGES;
+    pageCount < pageBudget;
   useEffect(() => {
     if (wantsMorePages && !isLoadingMore) {
       loadMore();
@@ -292,24 +471,25 @@ export function useMoneyActivityItems({
   // still inject a declined row. Once any row is on screen, leave the feed
   // visible — enrichment updates land in place.
   const isSettling =
-    !mockDataEnabled &&
-    (isLoading ||
-      (fillCount === 0 &&
-        ((enrichmentEnabled && isEnrichmentSettling) ||
-          wantsMorePages ||
-          isLoadingMore)));
+    isLoading ||
+    (fillCount === 0 &&
+      ((cardIndexEnabled && isEnrichmentSettling) ||
+        ((completedActivityEnabled || pendingActivityEnabled) &&
+          isVbaTransfersLoading) ||
+        isMicrodepositsLoading ||
+        wantsMorePages ||
+        isLoadingMore));
 
   return {
     buckets,
     loadMore,
-    // Mock data is exhaustive and unpaginated — mask the live query's state.
-    hasMore: hasMore && !mockDataEnabled,
-    isLoadingMore: isLoadingMore && !mockDataEnabled,
-    error: error && !mockDataEnabled,
+    hasMore,
+    isLoadingMore,
+    error,
     refetch,
     isSettling,
+    isValuationSettling,
     moneyAddress,
-    mockDataEnabled,
     cardEnrichmentByHash: enrichmentReady
       ? bySettlementHash
       : emptyEnrichmentMap,

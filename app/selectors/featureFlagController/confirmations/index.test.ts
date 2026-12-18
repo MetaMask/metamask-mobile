@@ -1,5 +1,8 @@
 import { cloneDeep } from 'lodash';
-import { TransactionType } from '@metamask/transaction-controller';
+import {
+  TransactionMeta,
+  TransactionType,
+} from '@metamask/transaction-controller';
 import {
   selectMetaMaskPayFlags,
   selectMetaMaskPayTokensFlags,
@@ -19,13 +22,14 @@ import {
   PAY_ENABLE_MONEY_ACCOUNT_TRANSACTIONS_DEFAULT,
   PAY_DEFAULT_PAY_SELECTED_SECTION_DEFAULT,
   PAY_HARDWARE_ENABLED_DEFAULT,
-  selectDepositLimits,
-  PAY_DEPOSIT_LIMITS_DEFAULT,
   PAY_PREFILLED_AMOUNT_DEFAULT,
   selectPrefilledAmountConfig,
   PreferredToken,
   getPreferredTokensForTransactionType,
+  getPreferredTokenOverride,
   selectRelayFixedSpread,
+  selectRelayAtomicMaxEnabled,
+  selectPerpsMoneyAccountNoFeeRouteEnabled,
 } from '.';
 import mockedEngine from '../../../core/__mocks__/MockedEngine';
 import { mockedEmptyFlagsState, mockedUndefinedFlagsState } from '../mocks';
@@ -34,6 +38,77 @@ import { RootState } from '../../../reducers';
 jest.mock('../../../core/Engine', () => ({
   init: () => mockedEngine.init(),
 }));
+
+describe('selectRelayAtomicMaxEnabled', () => {
+  it.each([
+    [undefined, false],
+    [{}, false],
+    [{ default: true }, true],
+    [{ default: false }, false],
+    [
+      {
+        default: true,
+        transactionTypes: { [TransactionType.moneyAccountDeposit]: false },
+      },
+      false,
+    ],
+    [
+      { transactionTypes: { [TransactionType.moneyAccountDeposit]: true } },
+      true,
+    ],
+    [{ transactionTypes: { [TransactionType.perpsDeposit]: true } }, false],
+  ])('resolves %j to %s', (atomicMaxEnabled, expected) => {
+    const state = mergeStateForAtomicMax(atomicMaxEnabled);
+
+    const result = selectRelayAtomicMaxEnabled(state, {
+      type: TransactionType.moneyAccountDeposit,
+    } as TransactionMeta);
+
+    expect(result).toBe(expected);
+  });
+
+  it('matches nested transaction types', () => {
+    const state = mergeStateForAtomicMax({
+      transactionTypes: { [TransactionType.moneyAccountDeposit]: true },
+    });
+
+    const result = selectRelayAtomicMaxEnabled(state, {
+      type: TransactionType.batch,
+      nestedTransactions: [{ type: TransactionType.moneyAccountDeposit }],
+    } as TransactionMeta);
+
+    expect(result).toBe(true);
+  });
+
+  it('uses the default without a transaction', () => {
+    const state = mergeStateForAtomicMax({ default: true });
+
+    expect(selectRelayAtomicMaxEnabled(state)).toBe(true);
+  });
+
+  function mergeStateForAtomicMax(
+    atomicMaxEnabled:
+      | {
+          default?: boolean;
+          transactionTypes?: Partial<Record<TransactionType, boolean>>;
+        }
+      | undefined,
+  ): RootState {
+    return {
+      engine: {
+        backgroundState: {
+          RemoteFeatureFlagController: {
+            remoteFeatureFlags: {
+              confirmations_pay_extended: {
+                payStrategies: { relay: { atomicMaxEnabled } },
+              },
+            },
+          },
+        },
+      },
+    } as unknown as RootState;
+  }
+});
 
 describe('MetaMask Pay Feature Flags', () => {
   it('returns default buffer step if not in feature flags', () => {
@@ -395,6 +470,50 @@ describe('selectMetaMaskPayTokensFlags (confirmations_pay_tokens)', () => {
     const result = selectMetaMaskPayTokensFlags(state);
     expect(result.minimumRequiredTokenBalance).toBe(10);
   });
+
+  it('returns default minimumUsableTokenBalance of 0 when not in feature flags', () => {
+    const result = selectMetaMaskPayTokensFlags(mockedEmptyFlagsState);
+
+    expect(result.minimumUsableTokenBalance).toBe(0);
+  });
+
+  it('returns minimumUsableTokenBalance from feature flag', () => {
+    const state = cloneDeep(mockedEmptyFlagsState);
+    state.engine.backgroundState.RemoteFeatureFlagController.remoteFeatureFlags =
+      {
+        confirmations_pay_tokens: {
+          minimumUsableTokenBalance: 0.01,
+        },
+      };
+
+    const result = selectMetaMaskPayTokensFlags(state);
+    expect(result.minimumUsableTokenBalance).toBe(0.01);
+  });
+
+  it('falls back to 0 when minimumUsableTokenBalance is negative or invalid', () => {
+    const state = cloneDeep(mockedEmptyFlagsState);
+    state.engine.backgroundState.RemoteFeatureFlagController.remoteFeatureFlags =
+      {
+        confirmations_pay_tokens: {
+          minimumUsableTokenBalance: -1,
+        },
+      };
+
+    expect(selectMetaMaskPayTokensFlags(state).minimumUsableTokenBalance).toBe(
+      0,
+    );
+
+    state.engine.backgroundState.RemoteFeatureFlagController.remoteFeatureFlags =
+      {
+        confirmations_pay_tokens: {
+          minimumUsableTokenBalance: '0.01',
+        },
+      };
+
+    expect(selectMetaMaskPayTokensFlags(state).minimumUsableTokenBalance).toBe(
+      0,
+    );
+  });
 });
 
 describe('getPreferredTokensForTransactionType', () => {
@@ -430,6 +549,33 @@ describe('getPreferredTokensForTransactionType', () => {
     expect(getPreferredTokensForTransactionType(config, undefined)).toEqual(
       defaultTokens,
     );
+  });
+});
+
+describe('getPreferredTokenOverride', () => {
+  const defaultTokens: PreferredToken[] = [
+    { address: '0xdefault', chainId: '0x1', successRate: 90 },
+  ];
+
+  const perpsTokens: PreferredToken[] = [
+    { address: '0xperps1', chainId: '0x1', successRate: 95 },
+  ];
+
+  const config = {
+    default: defaultTokens,
+    overrides: {
+      perpsDeposit: perpsTokens,
+    },
+  };
+
+  it('returns override tokens when transaction type has an override', () => {
+    expect(getPreferredTokenOverride(config, 'perpsDeposit')).toEqual(
+      perpsTokens,
+    );
+  });
+
+  it('returns an empty list when transaction type has no override', () => {
+    expect(getPreferredTokenOverride(config, 'predictDeposit')).toEqual([]);
   });
 });
 
@@ -635,49 +781,74 @@ describe('selectMetaMaskPayFlags extended flags', () => {
       });
     });
   });
+});
 
-  describe('selectDepositLimits', () => {
-    it('returns default empty map when remote flag is absent', () => {
-      const state = cloneDeep(mockedEmptyFlagsState);
+describe('selectPerpsMoneyAccountNoFeeRouteEnabled', () => {
+  const perpsRoute = ['monad', 'musd', 'hyperliquid', 'hypercore_usdc'];
 
-      expect(selectDepositLimits(state as unknown as RootState)).toEqual(
-        PAY_DEPOSIT_LIMITS_DEFAULT,
-      );
-    });
+  function stateWithFixedSpread(flag: unknown) {
+    const state = cloneDeep(mockedEmptyFlagsState);
+    state.engine.backgroundState.RemoteFeatureFlagController.remoteFeatureFlags =
+      {
+        confirmations_relay_fixed_spread: flag,
+      };
 
-    it('returns all deposit limits from flag value', () => {
-      const state = cloneDeep(mockedEmptyFlagsState);
-      state.engine.backgroundState.RemoteFeatureFlagController.remoteFeatureFlags =
-        {
-          confirmations_pay_extended: {
-            depositLimit: {
-              moneyAccountDeposit: 100000,
-            },
+    return state as unknown as RootState;
+  }
+
+  it('returns true when the perps route is listed', () => {
+    expect(
+      selectPerpsMoneyAccountNoFeeRouteEnabled(
+        stateWithFixedSpread({
+          chains: { monad: '0x8f', hyperliquid: '0x539' },
+          tokens: {
+            musd: '0xaca92e438df0b2401ff60da7e4337b687a2435da',
+            hypercore_usdc: '0x00000000000000000000000000000000',
           },
-        };
+          routes: [['eth', 'eth_usdc', 'monad', 'musd'], perpsRoute],
+        }),
+      ),
+    ).toBe(true);
+  });
 
-      expect(selectDepositLimits(state as unknown as RootState)).toEqual({
-        moneyAccountDeposit: 100000,
-      });
-    });
+  it('returns true when the flag is a JSON string containing the route', () => {
+    expect(
+      selectPerpsMoneyAccountNoFeeRouteEnabled(
+        stateWithFixedSpread(
+          JSON.stringify({
+            routes: [perpsRoute],
+          }),
+        ),
+      ),
+    ).toBe(true);
+  });
 
-    it('returns multiple deposit type limits', () => {
-      const state = cloneDeep(mockedEmptyFlagsState);
-      state.engine.backgroundState.RemoteFeatureFlagController.remoteFeatureFlags =
-        {
-          confirmations_pay_extended: {
-            depositLimit: {
-              moneyAccountDeposit: 100000,
-              perpsDeposit: 25000,
-            },
-          },
-        };
+  it('returns false when the flag is absent', () => {
+    expect(
+      selectPerpsMoneyAccountNoFeeRouteEnabled(
+        mockedEmptyFlagsState as unknown as RootState,
+      ),
+    ).toBe(false);
+  });
 
-      expect(selectDepositLimits(state as unknown as RootState)).toEqual({
-        moneyAccountDeposit: 100000,
-        perpsDeposit: 25000,
-      });
-    });
+  it('returns false when other routes are listed without the perps route', () => {
+    expect(
+      selectPerpsMoneyAccountNoFeeRouteEnabled(
+        stateWithFixedSpread({
+          routes: [['eth', 'eth_usdc', 'monad', 'musd']],
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it('returns false when the route aliases do not match exactly', () => {
+    expect(
+      selectPerpsMoneyAccountNoFeeRouteEnabled(
+        stateWithFixedSpread({
+          routes: [['monad', 'musd', 'hyperliquid', 'hypercore_usdt']],
+        }),
+      ),
+    ).toBe(false);
   });
 });
 

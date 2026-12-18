@@ -1,10 +1,13 @@
 import {
+  BannerBaseActionButtonLayout,
   Box,
   BoxAlignItems,
   BoxFlexDirection,
   Text,
   TextColor,
   TextVariant,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import React, {
@@ -22,11 +25,6 @@ import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
-import { IconName } from '../../../../component-library/components/Icons/Icon';
-import { ToastVariants } from '../../../../component-library/components/Toast';
-import { ButtonVariants } from '../../../../component-library/components/Buttons/Button';
-import ToastService from '../../../../core/ToastService';
-import { useAppThemeFromContext } from '../../../../util/theme';
 import {
   PredictEventValues,
   PredictTradeStatus,
@@ -35,6 +33,7 @@ import {
 import {
   selectPredictWithAnyTokenEnabledFlag,
   selectPredictBottomSheetEnabledFlag,
+  selectPredictDisablePolymarketV2MarketsFlag,
 } from '../selectors/featureFlags';
 import {
   PredictBuyPreviewParams,
@@ -59,7 +58,12 @@ import { PREDICT_BUY_CANCELLATION_REASONS } from '../constants/errors';
 import { parseAnalyticsProperties } from '../utils/analytics';
 import PredictRegTimeTag from '../components/PredictRegTimeTag';
 import { getBuyOutcomeImage } from '../utils/sports';
+import {
+  getPredictOutcomeVersion,
+  isPolymarketV2Outcome,
+} from '../utils/marketVersion';
 import { usePredictRegTimeBuyAccessory } from '../hooks/usePredictRegTimeBuyAccessory';
+import { buildPredictInlineToastAction } from '../utils/predictToasts';
 
 // Registration stack of sheet-mode providers — multiple providers can be
 // mounted simultaneously (e.g. HomeTabs + PredictScreenStack when the user
@@ -132,7 +136,7 @@ const SellSheetHeader: React.FC<{ params: PredictSellPreviewParams }> = ({
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      twClassName="gap-3 flex-1 min-w-0"
+      className="min-w-0 flex-1 gap-3"
     >
       {position?.icon && (
         <Image
@@ -140,7 +144,7 @@ const SellSheetHeader: React.FC<{ params: PredictSellPreviewParams }> = ({
           style={tw.style('w-10 h-10 rounded')}
         />
       )}
-      <Box twClassName="flex-1 min-w-0">
+      <Box className="min-w-0 flex-1">
         <Text
           variant={TextVariant.HeadingSm}
           numberOfLines={1}
@@ -153,7 +157,7 @@ const SellSheetHeader: React.FC<{ params: PredictSellPreviewParams }> = ({
           numberOfLines={1}
           ellipsizeMode="tail"
           variant={TextVariant.BodySm}
-          twClassName="font-medium"
+          className="font-medium"
           color={TextColor.TextAlternative}
         >
           {getCashoutInfoText({
@@ -220,8 +224,43 @@ export const usePredictPreviewSheet = (): PredictPreviewSheetContextValue => {
     }),
     [navigation],
   );
+  const sheet = ctx ?? fallback;
+  const isV2MarketsDisabled = useSelector(
+    selectPredictDisablePolymarketV2MarketsFlag,
+  );
 
-  return ctx ?? fallback;
+  // While the Protocol V2 kill switch is on, buy and cash out on a v2 outcome
+  // open the Market unavailable sheet instead. Every other outcome — and every
+  // outcome while the switch is off — goes through unchanged.
+  return useMemo(() => {
+    if (!isV2MarketsDisabled) {
+      return sheet;
+    }
+
+    const showMarketUnavailable = () => {
+      navigation.navigate(Routes.PREDICT.MODALS.ROOT, {
+        screen: Routes.PREDICT.MODALS.MARKET_UNAVAILABLE,
+      });
+    };
+
+    return {
+      ...sheet,
+      openBuySheet: (params: PredictBuyPreviewParams) => {
+        if (isPolymarketV2Outcome(params.outcome)) {
+          showMarketUnavailable();
+          return;
+        }
+        sheet.openBuySheet(params);
+      },
+      openSellSheet: (params: PredictSellPreviewParams) => {
+        if (isPolymarketV2Outcome(params.outcome)) {
+          showMarketUnavailable();
+          return;
+        }
+        sheet.openSellSheet(params);
+      },
+    };
+  }, [isV2MarketsDisabled, navigation, sheet]);
 };
 
 interface PredictPreviewSheetProviderProps {
@@ -237,7 +276,6 @@ export const PredictPreviewSheetProvider: React.FC<
     selectPredictWithAnyTokenEnabledFlag,
   );
   const { activeOrder, clearOrderError } = usePredictActiveOrder();
-  const theme = useAppThemeFromContext();
 
   const buySheetRef = useRef<PredictPreviewSheetRef>(null);
   const sellSheetRef = useRef<PredictPreviewSheetRef>(null);
@@ -257,14 +295,6 @@ export const PredictPreviewSheetProvider: React.FC<
    * "Try again" action can reopen the sheet with the same market context.
    */
   const lastBuyParamsRef = useRef<PredictBuyPreviewParams | null>(null);
-
-  /**
-   * Holds the latest theme so the failure-toast effect can read its colors
-   * without listing them as deps (which would re-run the effect on theme
-   * changes and risk re-firing the toast for a still-truthy error).
-   */
-  const themeRef = useRef(theme);
-  themeRef.current = theme;
 
   /**
    * Pending timer that auto-clears `activeOrder.error` after the failure
@@ -417,6 +447,7 @@ export const PredictPreviewSheetProvider: React.FC<
       marketCategory: lastParams.market?.category,
       entryPoint: lastParams.entryPoint,
       transactionType: PredictEventValues.TRANSACTION_TYPE.MM_PREDICT_BUY,
+      outcomeVersion: getPredictOutcomeVersion(lastParams.outcome),
     };
 
     if (isPaymentFailure) {
@@ -428,37 +459,18 @@ export const PredictPreviewSheetProvider: React.FC<
       });
     }
 
-    // Use `closeButtonOptions` (with `ButtonVariants.Link`) rather than
-    // `linkButtonOptions` so the Retry / Add funds sits inline on the right of
-    // the row (`[icon] [label] [action]`) instead of stacked below the label.
-    // This matches the deposit "Adding funds / Track" toast convention.
-    ToastService.showToast({
-      variant: ToastVariants.Icon,
-      labelOptions: [
-        {
-          label: strings('predict.order.prediction_failed'),
-          isBold: true,
-        },
-      ],
-      // The description provides useful context AND makes the labels
-      // container two lines tall — same height as the action Primary
-      // button — so the row's `alignItems: flex-start` produces a
-      // visually-balanced layout (matches the deposit/Track toast).
-      descriptionOptions: {
-        description: isPaymentFailure
-          ? strings('predict.order.payment_failed_body_generic')
-          : strings('predict.order.order_failed_generic'),
-      },
-      iconName: IconName.Error,
-      iconColor: themeRef.current.colors.error.default,
-      backgroundColor: themeRef.current.colors.error.muted,
+    toast({
+      title: strings('predict.order.prediction_failed'),
+      description: isPaymentFailure
+        ? strings('predict.order.payment_failed_body_generic')
+        : strings('predict.order.order_failed_generic'),
+      severity: ToastSeverity.Danger,
       hasNoTimeout: false,
-      closeButtonOptions: {
-        label: isPaymentFailure
+      ...buildPredictInlineToastAction(
+        isPaymentFailure
           ? strings('predict.deposit.add_funds')
           : strings('predict.order.retry'),
-        variant: ButtonVariants.Link,
-        onPress: () => {
+        () => {
           if (isPaymentFailure) {
             Engine.context.PredictController.trackPredictOrderEvent({
               status: PredictTradeStatus.ADD_FUNDS_SUBMITTED,
@@ -474,11 +486,16 @@ export const PredictPreviewSheetProvider: React.FC<
           }
           openBuySheet(lastParams);
         },
-      },
+      ),
+      // The payment failure copy is longer, so its Add funds action sits below
+      // the text instead of inline on the trailing edge.
+      ...(isPaymentFailure
+        ? { actionButtonLayout: BannerBaseActionButtonLayout.Below }
+        : {}),
     });
 
-    // Toast auto-dismisses on the platform default (~2.75s visibility +
-    // ~250ms exit anim). When that finishes without the user tapping
+    // Toast auto-dismisses on the design-system default (~2.75s visibility +
+    // ~200ms exit anim). When that finishes without the user tapping
     // Retry, clear order-stage errors so the next slip open is clean.
     // Payment-stage errors persist so reopening the slip still explains
     // what happened. Reopening the sheet by any path cancels this timer

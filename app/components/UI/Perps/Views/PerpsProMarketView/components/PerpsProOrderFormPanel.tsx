@@ -1,29 +1,45 @@
-import { Box } from '@metamask/design-system-react-native';
-import { PERPS_EVENT_VALUE } from '@metamask/perps-controller/constants';
-import type {
-  OrderType,
-  PerpsMarketData,
-  PerpsProviderType,
+import { Box, TagSeverity } from '@metamask/design-system-react-native';
+import {
+  PERPS_EVENT_PROPERTY,
+  PERPS_EVENT_VALUE,
+} from '@metamask/perps-controller/constants';
+import {
+  getPerpsDisplaySymbol,
+  getStrategyRules,
+  type OrderType,
+  type PerpsMarketData,
+  type TriggerOrderType,
 } from '@metamask/perps-controller';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ScrollView } from 'react-native';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../../locales/i18n';
 import { useStyles } from '../../../../../../component-library/hooks';
+import { selectPrivacyMode } from '../../../../../../selectors/preferencesController';
+import { usePerpsOrderContext } from '../../../contexts/PerpsOrderContext';
 import { PerpsProMarketViewSelectorsIDs } from '../../../Perps.testIds';
 import PerpsBottomSheetTooltip from '../../../components/PerpsBottomSheetTooltip';
 import PerpsLeverageBottomSheet from '../../../components/PerpsLeverageBottomSheet';
 import PerpsMarginModeBottomSheet from '../../../components/PerpsMarginModeBottomSheet';
+import PerpsCrossMarginConfirmBottomSheet from '../../../components/PerpsCrossMarginConfirmBottomSheet';
+import { usePerpsCrossMarginSummary } from '../../../hooks/usePerpsCrossMarginSummary';
+import { usePerpsEventTracking } from '../../../hooks/usePerpsEventTracking';
+import { MetaMetricsEvents } from '../../../../../../core/Analytics';
+import { formatLeverage } from '../../../utils/formatUtils';
+import {
+  getCrossMarginRatioAlert,
+  getCrossMarginRatioAlertLabel,
+} from '../../../utils/crossMarginSummary';
 import PerpsOrderTypeBottomSheet from '../../../components/PerpsOrderTypeBottomSheet';
 import PerpsSlippageBottomSheet from '../../../components/PerpsSlippageBottomSheet';
-import { PROVIDER_CONFIG } from '../../../constants/perpsConfig';
 import {
+  selectPerpsCrossMarginEnabledFlag,
   selectPerpsMobileScaleEnabledFlag,
   selectPerpsMobileChaseEnabledFlag,
   selectPerpsProTriggeredOrdersEnabledFlag,
   selectPerpsProTwapEnabledFlag,
 } from '../../../selectors/featureFlags';
-import { selectPerpsProvider } from '../../../selectors/perpsController';
+import { selectPerpsOrderProvider } from '../../../selectors/perpsController';
 import { usePerpsProvider } from '../../../hooks/usePerpsProvider';
 import { useIsPerpsProModeActive } from '../../../utils/perpsModeSwitch';
 import PerpsProModalPortal from './PerpsProModalPortal';
@@ -31,10 +47,11 @@ import PerpsProOrderForm from './PerpsProOrderForm/PerpsProOrderForm';
 import PerpsProTwapDurationBottomSheet from './PerpsProOrderForm/PerpsProTwapDurationBottomSheet';
 import { createStyles } from './PerpsProOrderFormPanel.styles';
 import { usePerpsProOrderForm } from './PerpsProOrderForm/usePerpsProOrderForm';
+import { usePerpsProCrossMarginConfirm } from './PerpsProOrderForm/usePerpsProCrossMarginConfirm';
 import { usePerpsProKeyboardScroll } from './PerpsProOrderForm/usePerpsProKeyboardScroll';
 
 const BASIC_ORDER_TYPES: readonly OrderType[] = ['market', 'limit'];
-const TRIGGERED_ORDER_TYPES: readonly OrderType[] = [
+const TRIGGERED_ORDER_TYPES: readonly TriggerOrderType[] = [
   'stop_limit',
   'stop_market',
   'take_profit_limit',
@@ -42,10 +59,6 @@ const TRIGGERED_ORDER_TYPES: readonly OrderType[] = [
 ];
 const TWAP_ORDER_TYPES: readonly OrderType[] = ['twap'];
 const SCALE_ORDER_TYPES: readonly OrderType[] = ['scale'];
-const TWAP_SUPPORTED_PROVIDER: PerpsProviderType =
-  PROVIDER_CONFIG.DefaultProvider;
-const SCALE_SUPPORTED_PROVIDER: PerpsProviderType =
-  PROVIDER_CONFIG.DefaultProvider;
 const CHASE_ORDER_TYPES: readonly OrderType[] = ['chase'];
 
 export interface PerpsProOrderFormPanelProps {
@@ -55,6 +68,8 @@ export interface PerpsProOrderFormPanelProps {
   onExpandOrderBook?: () => void;
   onRequestScrollBy?: (delta: number) => void;
   scrollViewRef?: React.RefObject<ScrollView | null>;
+  /** Height covered by a header floating over the scroll view's top edge. */
+  scrollViewTopInset?: number;
 }
 
 /**
@@ -71,6 +86,7 @@ const PerpsProOrderFormPanel = ({
   onExpandOrderBook,
   onRequestScrollBy,
   scrollViewRef,
+  scrollViewTopInset,
 }: PerpsProOrderFormPanelProps) => {
   const isProModeActive = useIsPerpsProModeActive();
   const isTriggeredOrdersEnabled = useSelector(
@@ -79,22 +95,31 @@ const PerpsProOrderFormPanel = ({
   const isTwapFlagEnabled = useSelector(selectPerpsProTwapEnabledFlag);
   const isScaleFlagEnabled = useSelector(selectPerpsMobileScaleEnabledFlag);
   const isChaseFlagEnabled = useSelector(selectPerpsMobileChaseEnabledFlag);
-  const activeProvider = useSelector(selectPerpsProvider);
+  const isCrossMarginFlagEnabled = useSelector(
+    selectPerpsCrossMarginEnabledFlag,
+  );
+  const defaultProviderId = useSelector(selectPerpsOrderProvider);
   const selectedProviderId =
-    market.providerId ??
-    (activeProvider === 'aggregated' ? undefined : activeProvider);
+    market.providerId ?? defaultProviderId ?? undefined;
+  const isCrossMarginAvailable = isProModeActive && isCrossMarginFlagEnabled;
   const isScaleBaseEnabled = isProModeActive && isScaleFlagEnabled;
   const isChaseBaseEnabled = isProModeActive && isChaseFlagEnabled;
   const isTwapRolloutEnabled = isProModeActive && isTwapFlagEnabled;
+  const areTriggeredOrdersEnabled = isProModeActive && isTriggeredOrdersEnabled;
   const {
     isLoadingOrderCapabilities,
     orderCapabilities,
-    supportsTwapOrders,
     supportsScaleOrders,
     supportsChaseOrders,
     checkOrderCapability,
+    supportedTriggerOrderTypes,
+    checkTriggerOrderSupport,
   } = usePerpsProvider(
-    isScaleBaseEnabled || isTwapRolloutEnabled || isChaseBaseEnabled
+    isCrossMarginAvailable ||
+      isScaleBaseEnabled ||
+      isTwapRolloutEnabled ||
+      isChaseBaseEnabled ||
+      areTriggeredOrdersEnabled
       ? {
           symbol: market.symbol,
           providerId: selectedProviderId,
@@ -105,19 +130,11 @@ const PerpsProOrderFormPanel = ({
     orderCapabilities?.status === 'ready'
       ? orderCapabilities.providerId
       : undefined;
-  // Controller v13 exposes executable TWAP limits for Hyperliquid only.
-  // Keep other providers undiscoverable until the capability contract owns
-  // each provider's complete placement limits.
-  const isTwapEnabled =
-    isTwapRolloutEnabled &&
-    supportsTwapOrders &&
-    resolvedProviderId === TWAP_SUPPORTED_PROVIDER;
+  const twapRules = getStrategyRules(orderCapabilities ?? undefined, 'twap');
+  const isTwapEnabled = isTwapRolloutEnabled && twapRules !== undefined;
   const isTwapAvailabilityPending =
     isTwapRolloutEnabled && isLoadingOrderCapabilities;
-  const resolvedScaleProviderId =
-    resolvedProviderId === SCALE_SUPPORTED_PROVIDER
-      ? resolvedProviderId
-      : undefined;
+  const resolvedScaleProviderId = resolvedProviderId;
   const isScaleOrdersEnabled =
     isScaleBaseEnabled &&
     supportsScaleOrders &&
@@ -135,7 +152,13 @@ const PerpsProOrderFormPanel = ({
     () => checkOrderCapability('twap', resolvedProviderId),
     [checkOrderCapability, resolvedProviderId],
   );
-  const areTriggeredOrdersEnabled = isProModeActive && isTriggeredOrdersEnabled;
+  const checkSelectedTriggerOrderSupport = useCallback(
+    (type: TriggerOrderType) =>
+      resolvedProviderId
+        ? checkTriggerOrderSupport(type, resolvedProviderId)
+        : Promise.resolve(false),
+    [checkTriggerOrderSupport, resolvedProviderId],
+  );
   const chaseProviderId =
     isChaseBaseEnabled && supportsChaseOrders
       ? (resolvedProviderId ?? null)
@@ -156,7 +179,11 @@ const PerpsProOrderFormPanel = ({
   const availableOrderTypes = useMemo<readonly OrderType[]>(
     () => [
       ...BASIC_ORDER_TYPES,
-      ...(areTriggeredOrdersEnabled ? TRIGGERED_ORDER_TYPES : []),
+      ...(areTriggeredOrdersEnabled
+        ? TRIGGERED_ORDER_TYPES.filter((type) =>
+            supportedTriggerOrderTypes.includes(type),
+          )
+        : []),
       ...(isTwapEnabled ? TWAP_ORDER_TYPES : []),
       ...(isScaleOrdersEnabled ? SCALE_ORDER_TYPES : []),
       ...(isChaseOrderEnabled ? CHASE_ORDER_TYPES : []),
@@ -166,6 +193,7 @@ const PerpsProOrderFormPanel = ({
       isChaseOrderEnabled,
       isScaleOrdersEnabled,
       isTwapEnabled,
+      supportedTriggerOrderTypes,
     ],
   );
   const {
@@ -200,6 +228,7 @@ const PerpsProOrderFormPanel = ({
     onTPSLPress,
     notices,
     summary,
+    rebateQuote,
     scaleOrder,
     isPlaceOrderDisabled,
     isPlaceOrderLoading,
@@ -225,10 +254,25 @@ const PerpsProOrderFormPanel = ({
     feeProtocolFeeRate,
     feeOriginalMetamaskFeeRate,
     feeDiscountPercentage,
+    feeDiscountKind,
+    marginMode,
+    positionSize,
+    isCrossMarginAvailableForMarket,
+    isMarginModeLocked,
+    marginModeLockReason,
+    refreshMarginModeLock,
+    onMarginModeSelect,
+    onLockedMarginModePress,
   } = usePerpsProOrderForm({
     market,
     isTriggeredOrdersEnabled: areTriggeredOrdersEnabled,
+    isTriggerAvailabilityPending:
+      areTriggeredOrdersEnabled && isLoadingOrderCapabilities,
+    supportedTriggerOrderTypes,
+    resolvedTriggerProviderId: resolvedProviderId,
+    checkTriggerOrderSupport: checkSelectedTriggerOrderSupport,
     isTwapEnabled,
+    twapRules,
     isTwapAvailabilityPending,
     resolvedTwapProviderId: resolvedProviderId,
     checkTwapOrderSupport,
@@ -241,13 +285,71 @@ const PerpsProOrderFormPanel = ({
     refreshChaseCapability,
     chaseProviderId,
     isScreenFocused,
+    isCrossMarginAvailable,
+    isLoadingOrderCapabilities,
+    supportsCrossMargin:
+      orderCapabilities?.status === 'ready'
+        ? orderCapabilities.supportedMarginModes?.includes('cross') === true
+        : undefined,
+    resolvedMarketProviderId: resolvedProviderId ?? selectedProviderId,
   });
+
+  // The order book and form share one provider, so a focused field can be
+  // filled by an order-book tap without switching order type.
+  const { setActivePriceField } = usePerpsOrderContext();
 
   const { styles } = useStyles(createStyles, {});
 
+  const { track } = usePerpsEventTracking();
   const [isMarginModeVisible, setIsMarginModeVisible] = useState(false);
-  const openMarginMode = useCallback(() => setIsMarginModeVisible(true), []);
-  const closeMarginMode = useCallback(() => setIsMarginModeVisible(false), []);
+  const openMarginMode = useCallback(() => {
+    refreshMarginModeLock();
+    setIsMarginModeVisible(true);
+    track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
+      [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+        PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_MODE_SHEET_OPENED,
+      [PERPS_EVENT_PROPERTY.ASSET]: market.symbol,
+      [PERPS_EVENT_PROPERTY.MARGIN_TYPE]: marginMode,
+    });
+  }, [marginMode, market.symbol, refreshMarginModeLock, track]);
+  const {
+    isCrossConfirmVisible,
+    onMarginModeSelect: handleMarginModeSelect,
+    onMarginModeSheetClosed,
+    closeCrossConfirm,
+    confirmCrossMargin,
+  } = usePerpsProCrossMarginConfirm({
+    marginMode,
+    onMarginModeSelect,
+    symbol: market.symbol,
+  });
+  const closeMarginMode = useCallback(() => {
+    setIsMarginModeVisible(false);
+    onMarginModeSheetClosed();
+  }, [onMarginModeSheetClosed]);
+
+  const { accountRatio: crossMarginRatio, tone: crossMarginTone } =
+    usePerpsCrossMarginSummary({
+      enabled: isCrossMarginAvailableForMarket,
+      providerId: resolvedProviderId ?? selectedProviderId,
+    });
+  const privacyMode = useSelector(selectPrivacyMode);
+  const crossMarginAlert = getCrossMarginRatioAlert(crossMarginTone);
+  const marginModeTag = useMemo(
+    () =>
+      marginMode === 'cross' &&
+      crossMarginRatio !== undefined &&
+      crossMarginAlert
+        ? {
+            label: getCrossMarginRatioAlertLabel(crossMarginRatio, privacyMode),
+            severity:
+              crossMarginAlert === 'danger'
+                ? TagSeverity.Danger
+                : TagSeverity.Warning,
+          }
+        : undefined,
+    [crossMarginAlert, crossMarginRatio, marginMode, privacyMode],
+  );
   const [isTwapDurationVisible, setIsTwapDurationVisible] = useState(false);
   const openTwapDuration = useCallback(
     () => setIsTwapDurationVisible(true),
@@ -264,39 +366,56 @@ const PerpsProOrderFormPanel = ({
     }
   }, [orderType]);
 
+  const keyboardScrollOptions = {
+    onRequestScrollBy,
+    scrollViewRef,
+    viewportTopInset: scrollViewTopInset,
+  };
   const {
     cardRef: sizeCardRef,
     onFocus: onSizeCardFocus,
     onBlur: onSizeCardBlur,
     realign: onSizeFieldPress,
-  } = usePerpsProKeyboardScroll({ onRequestScrollBy, scrollViewRef });
+  } = usePerpsProKeyboardScroll(keyboardScrollOptions);
 
   // Each Scale row owns its measurement so focus navigation can realign the
   // newly focused row instead of measuring the full four-row card.
-  const scaleStartKeyboardScroll = usePerpsProKeyboardScroll({
-    onRequestScrollBy,
-    scrollViewRef,
-  });
-  const scaleEndKeyboardScroll = usePerpsProKeyboardScroll({
-    onRequestScrollBy,
-    scrollViewRef,
-  });
-  const scaleTotalOrdersKeyboardScroll = usePerpsProKeyboardScroll({
-    onRequestScrollBy,
-    scrollViewRef,
-  });
-  const scaleSizeSkewKeyboardScroll = usePerpsProKeyboardScroll({
-    onRequestScrollBy,
-    scrollViewRef,
-  });
+  const scaleStartKeyboardScroll = usePerpsProKeyboardScroll(
+    keyboardScrollOptions,
+  );
+  const scaleEndKeyboardScroll = usePerpsProKeyboardScroll(
+    keyboardScrollOptions,
+  );
+  const scaleTotalOrdersKeyboardScroll = usePerpsProKeyboardScroll(
+    keyboardScrollOptions,
+  );
+  const scaleSizeSkewKeyboardScroll = usePerpsProKeyboardScroll(
+    keyboardScrollOptions,
+  );
 
   // Limit and trigger share the order-type card because only one is visible.
   const {
     cardRef: orderTypeCardRef,
-    onFocus: onLimitPriceFocus,
+    onFocus: onPriceCardFocus,
     onBlur: onLimitPriceCardBlur,
     realign: onLimitPriceFieldPress,
-  } = usePerpsProKeyboardScroll({ onRequestScrollBy, scrollViewRef });
+  } = usePerpsProKeyboardScroll(keyboardScrollOptions);
+
+  // Each price field records itself as the order-book target. Limit and
+  // trigger share one keyboard-scroll instance; stop-limit shows both.
+  const onLimitPriceFocus = useCallback(() => {
+    setActivePriceField('limit');
+    onPriceCardFocus();
+  }, [onPriceCardFocus, setActivePriceField]);
+
+  const onTriggerPriceFocus = useCallback(() => {
+    setActivePriceField('trigger');
+    onPriceCardFocus();
+  }, [onPriceCardFocus, setActivePriceField]);
+
+  const onChaseMaxDistanceFocus = useCallback(() => {
+    setActivePriceField('chaseMaxDistance');
+  }, [setActivePriceField]);
 
   // Composed, not replaced: the form's own handlers clear the slider preview
   // and drive the focused-size styling.
@@ -337,16 +456,33 @@ const PerpsProOrderFormPanel = ({
         onDirectionChange={onDirectionChange}
         isOrderBookCollapsed={isOrderBookCollapsed}
         onExpandOrderBook={onExpandOrderBook}
-        marginModeLabel={strings('perps.pro_order_form.isolated')}
+        marginModeLabel={strings(
+          marginMode === 'cross'
+            ? 'perps.margin_mode.cross_title'
+            : 'perps.pro_order_form.isolated',
+        )}
+        marginModeTag={marginModeTag}
         onMarginModePress={openMarginMode}
-        leverageLabel={`${leverage}x`}
+        leverageLabel={formatLeverage(leverage)}
         onLeveragePress={onLeveragePress}
         orderType={orderType}
         scaleOrder={scaleOrder}
         activeChaseCount={activeChaseCount}
         scaleKeyboardScroll={{
-          startPrice: scaleStartKeyboardScroll,
-          endPrice: scaleEndKeyboardScroll,
+          startPrice: {
+            ...scaleStartKeyboardScroll,
+            onFocus: () => {
+              setActivePriceField('scaleStart');
+              scaleStartKeyboardScroll.onFocus();
+            },
+          },
+          endPrice: {
+            ...scaleEndKeyboardScroll,
+            onFocus: () => {
+              setActivePriceField('scaleEnd');
+              scaleEndKeyboardScroll.onFocus();
+            },
+          },
           totalOrders: scaleTotalOrdersKeyboardScroll,
           sizeSkew: scaleSizeSkewKeyboardScroll,
         }}
@@ -357,6 +493,7 @@ const PerpsProOrderFormPanel = ({
         onChaseMaxDistanceUnitChange={onChaseMaxDistanceUnitChange}
         chaseReferencePrice={chaseReferencePrice}
         onChaseMaxDistanceChange={onChaseMaxDistanceChange}
+        onChaseMaxDistanceFocus={onChaseMaxDistanceFocus}
         onLimitPriceChange={onLimitPriceChange}
         onLimitPriceFocus={onLimitPriceFocus}
         onLimitPriceBlur={onLimitPriceBlurWithKeyboardScroll}
@@ -365,7 +502,7 @@ const PerpsProOrderFormPanel = ({
         onUseMidPricePress={onUseMidPricePress}
         triggerPrice={triggerPrice}
         onTriggerPriceChange={onTriggerPriceChange}
-        onTriggerPriceFocus={onLimitPriceFocus}
+        onTriggerPriceFocus={onTriggerPriceFocus}
         onTriggerPriceBlur={onTriggerPriceBlurWithKeyboardScroll}
         onTriggerPriceFieldPress={onLimitPriceFieldPress}
         priceCardMessage={priceCardMessage}
@@ -383,6 +520,7 @@ const PerpsProOrderFormPanel = ({
         onTPSLPress={onTPSLPress}
         notices={notices}
         summary={summary}
+        rebateQuote={rebateQuote}
         placeOrderLabel={strings('perps.pro_order_form.place_order')}
         placeOrderIntent={direction}
         isPlaceOrderDisabled={isPlaceOrderDisabled}
@@ -433,10 +571,13 @@ const PerpsProOrderFormPanel = ({
           onRequestClose={closeLeverage}
         >
           <PerpsLeverageBottomSheet
+            providerId={market.providerId}
             isVisible
             onClose={closeLeverage}
             onConfirm={onLeverageConfirm}
             leverage={leverage}
+            marginMode={marginMode}
+            orderSize={positionSize}
             minLeverage={minLeverage}
             maxLeverage={maxLeverage}
             currentPrice={currentPrice}
@@ -479,6 +620,7 @@ const PerpsProOrderFormPanel = ({
                     protocolFeeRate: feeProtocolFeeRate,
                     originalMetamaskFeeRate: feeOriginalMetamaskFeeRate,
                     feeDiscountPercentage,
+                    feeDiscountKind,
                   }
                 : undefined
             }
@@ -499,7 +641,30 @@ const PerpsProOrderFormPanel = ({
           animationType="fade"
           onRequestClose={closeMarginMode}
         >
-          <PerpsMarginModeBottomSheet isVisible onClose={closeMarginMode} />
+          <PerpsMarginModeBottomSheet
+            isVisible
+            marketLabel={`${getPerpsDisplaySymbol(market.symbol)}-USDC`}
+            onClose={closeMarginMode}
+            selectedMarginMode={marginMode}
+            isCrossMarginAvailable={isCrossMarginAvailableForMarket}
+            isMarginModeLocked={isMarginModeLocked}
+            lockReason={marginModeLockReason}
+            onLockedOptionPress={onLockedMarginModePress}
+            crossMarginRatio={crossMarginRatio}
+            onMarginModeSelect={handleMarginModeSelect}
+          />
+        </PerpsProModalPortal>
+      )}
+      {isCrossConfirmVisible && (
+        <PerpsProModalPortal
+          animationType="fade"
+          onRequestClose={closeCrossConfirm}
+        >
+          <PerpsCrossMarginConfirmBottomSheet
+            isVisible
+            onClose={closeCrossConfirm}
+            onConfirm={confirmCrossMargin}
+          />
         </PerpsProModalPortal>
       )}
     </Box>

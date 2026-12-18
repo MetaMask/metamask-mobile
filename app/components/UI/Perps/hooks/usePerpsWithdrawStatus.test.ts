@@ -5,21 +5,32 @@ import usePerpsToasts, {
   PerpsToastOptions,
   PerpsToastOptionsConfig,
 } from './usePerpsToasts';
+import type { AssetRoute, PerpsProviderType } from '@metamask/perps-controller';
 import Engine from '../../../../core/Engine';
 import type { RootState } from '../../../../reducers';
-import { ToastVariants } from '../../../../component-library/components/Toast/Toast.types';
-import { IconName } from '../../../../component-library/components/Icons/Icon';
+import { ToastSeverity } from '@metamask/design-system-react-native';
 import { NotificationMoment } from '../../../../util/haptics';
 
 jest.mock('react-redux', () => ({
   useSelector: jest.fn(),
 }));
 
+let mockWithdrawalRoutes: AssetRoute[] = [];
+let mockWithdrawalRequests: {
+  id: string;
+  txHash?: string;
+  providerId?: PerpsProviderType;
+}[] = [];
+
 jest.mock('./usePerpsToasts');
 jest.mock('../../../../core/Engine', () => ({
   context: {
     PerpsController: {
       clearWithdrawResult: jest.fn(),
+      getWithdrawalRoutes: () => mockWithdrawalRoutes,
+      get state() {
+        return { withdrawalRequests: mockWithdrawalRequests };
+      },
     },
   },
   controllerMessenger: {
@@ -56,6 +67,7 @@ describe('usePerpsWithdrawStatus', () => {
           inProgress: jest.fn(() => ({}) as PerpsToastOptions),
           takingLonger: {} as PerpsToastOptions,
           tradeCanceled: {} as PerpsToastOptions,
+          orderNotPlaced: {} as PerpsToastOptions,
           error: {} as PerpsToastOptions,
         },
         oneClickTrade: {
@@ -63,34 +75,28 @@ describe('usePerpsWithdrawStatus', () => {
         },
         withdrawal: {
           withdrawalInProgress: {
-            variant: ToastVariants.Icon,
-            iconName: IconName.Loading,
+            severity: ToastSeverity.Default,
             hasNoTimeout: false,
-            labelOptions: [{ label: 'Withdrawal in progress', isBold: true }],
+            title: 'Withdrawal in progress',
             hapticsType: NotificationMoment.Warning,
-          } as PerpsToastOptions,
+          },
           withdrawalSuccess: jest.fn(() => ({
-            variant: ToastVariants.Icon,
-            iconName: IconName.CheckBold,
+            severity: ToastSeverity.Success,
             hasNoTimeout: false,
-            labelOptions: [{ label: 'Withdrawal successful', isBold: true }],
+            title: 'Withdrawal successful',
             hapticsType: NotificationMoment.Success,
           })),
           withdrawalFailed: jest.fn(() => ({
-            variant: ToastVariants.Icon,
-            iconName: IconName.Warning,
+            severity: ToastSeverity.Danger,
             hasNoTimeout: false,
-            labelOptions: [{ label: 'Withdrawal failed', isBold: true }],
+            title: 'Withdrawal failed',
             hapticsType: NotificationMoment.Error,
           })),
           withdrawalStartFailed: jest.fn(() => ({
-            variant: ToastVariants.Icon,
-            iconName: IconName.Warning,
+            severity: ToastSeverity.Danger,
             hasNoTimeout: false,
-            labelOptions: [
-              { label: 'Something went wrong', isBold: true },
-              { label: 'Your withdrawal was not started' },
-            ],
+            title: 'Something went wrong',
+            description: 'Your withdrawal was not started',
             hapticsType: NotificationMoment.Error,
           })),
         },
@@ -124,7 +130,7 @@ describe('usePerpsWithdrawStatus', () => {
           },
         },
       };
-      return selector(state as RootState);
+      return selector(state);
     });
   });
 
@@ -156,14 +162,58 @@ describe('usePerpsWithdrawStatus', () => {
             },
           },
         };
-        return selector(state as RootState);
+        return selector(state);
       });
 
       renderHook(() => usePerpsWithdrawStatus());
 
       expect(
         mockPerpsToastOptions.accountManagement.withdrawal.withdrawalSuccess,
-      ).toHaveBeenCalledWith('50', 'USDC');
+      ).toHaveBeenCalledWith('50', 'USDC', undefined);
+    });
+
+    it('passes the route of the venue that signed the withdrawal', () => {
+      const hyperliquidRoute: AssetRoute = {
+        assetId: 'eip155:42161/erc20:0x1/default',
+        chainId: 'eip155:42161',
+        contractAddress: '0x1',
+        providerId: 'hyperliquid',
+        constraints: { fees: { fixed: 1, token: 'USDC' } },
+      };
+      const lighterRoute: AssetRoute = {
+        ...hyperliquidRoute,
+        chainId: 'eip155:1',
+        providerId: 'lighter',
+        constraints: { fees: { fixed: 0, token: 'USDC' } },
+      };
+      mockWithdrawalRoutes = [hyperliquidRoute, lighterRoute];
+      mockWithdrawalRequests = [
+        { id: 'w1', txHash: '0xdef', providerId: 'lighter' },
+      ];
+      mockUseSelector.mockImplementation((selector) => {
+        const state = {
+          engine: {
+            backgroundState: {
+              PerpsController: {
+                lastWithdrawResult: {
+                  success: true,
+                  txHash: '0xdef',
+                  amount: '50',
+                },
+              },
+            },
+          },
+        };
+        return selector(state);
+      });
+
+      renderHook(() => usePerpsWithdrawStatus());
+
+      expect(
+        mockPerpsToastOptions.accountManagement.withdrawal.withdrawalSuccess,
+      ).toHaveBeenCalledWith('50', 'USDC', lighterRoute);
+      mockWithdrawalRoutes = [];
+      mockWithdrawalRequests = [];
     });
 
     it('shows error toast when withdrawal fails', () => {
@@ -181,7 +231,7 @@ describe('usePerpsWithdrawStatus', () => {
             },
           },
         };
-        return selector(state as RootState);
+        return selector(state);
       });
 
       renderHook(() => usePerpsWithdrawStatus());
@@ -206,7 +256,7 @@ describe('usePerpsWithdrawStatus', () => {
             },
           },
         };
-        return selector(state as RootState);
+        return selector(state);
       });
 
       renderHook(() => usePerpsWithdrawStatus());
@@ -232,7 +282,7 @@ describe('usePerpsWithdrawStatus', () => {
             },
           },
         };
-        return selector(state as RootState);
+        return selector(state);
       });
 
       renderHook(() => usePerpsWithdrawStatus());

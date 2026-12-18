@@ -12,7 +12,8 @@ import { createAsyncBatcher } from '../utils/createAsyncBatcher';
 import type { WatchlistTokenMetadata } from '../utils/getTokens';
 import { tokenWatchlistQueryKeys } from './watchlist-query-keys';
 
-export type WatchlistAddInput = CaipAssetType | CaipAssetType[];
+export type WatchlistAddEntry = CaipAssetType | WatchlistTokenMetadata;
+export type WatchlistAddInput = WatchlistAddEntry | WatchlistAddEntry[];
 export type WatchlistRemoveInput = CaipAssetType | CaipAssetType[];
 export type WatchlistUpdateListInput = CaipAssetType[];
 
@@ -37,6 +38,16 @@ const toStrings = (input: readonly CaipAssetType[]): string[] =>
 
 const asArray = <T>(value: T | T[]): T[] =>
   Array.isArray(value) ? value : [value];
+
+const toAddedAssetIds = (input: WatchlistAddInput): string[] =>
+  asArray<WatchlistAddEntry>(input).map((entry) =>
+    typeof entry === 'string' ? entry : String(entry.assetId),
+  );
+
+const toAddedTokens = (input: WatchlistAddInput): WatchlistTokenMetadata[] =>
+  asArray<WatchlistAddEntry>(input).filter(
+    (entry): entry is WatchlistTokenMetadata => typeof entry !== 'string',
+  );
 
 const mergeAssets = (
   base: readonly string[],
@@ -76,13 +87,9 @@ const resolveOptimisticBaseAssets = (
  * asset before `getTokens` resolves) are omitted until the settled refetch.
  */
 const applyOptimisticToHydrated = (
-  hydrated: WatchlistTokenMetadata[] | undefined,
+  hydrated: readonly WatchlistTokenMetadata[],
   newAssetIds: readonly string[],
-): WatchlistTokenMetadata[] | undefined => {
-  if (hydrated === undefined) {
-    return undefined;
-  }
-
+): WatchlistTokenMetadata[] => {
   const byId = new Map(
     hydrated.map((token) => [String(token.assetId).toLowerCase(), token]),
   );
@@ -108,7 +115,9 @@ const applyOp = (acc: string[], op: WatchlistOp): string[] => {
  */
 export const tokenWatchlistBatcher = createAsyncBatcher<WatchlistOp>(
   async (ops) => {
-    const current = await readFromTokenWatchList();
+    // Always ask the server: the "no watchlist" device marker may be stale if
+    // the user saved a watchlist on another device since our last check.
+    const current = await readFromTokenWatchList({ bypassNotFoundCache: true });
     const nextAssets = ops.reduce<string[]>(
       (acc, op) => applyOp(acc, op),
       [...current.assets],
@@ -129,22 +138,29 @@ interface InvalidateOnSettledOptions {
   hydrated?: boolean;
 }
 
+export interface WatchlistMutationHookOptions<TInput> {
+  /**
+   * Hook-level success callback wired into React Query's `useMutation`
+   * options. Unlike mutate-level callbacks, this still fires if the calling
+   * component unmounts before the batched write settles.
+   */
+  onSuccess?: (input: TInput) => void;
+}
+
 const useWatchlistMutation = <TInput>({
   applyOptimistic,
+  optimisticTokens,
   toOp,
   invalidateOnSettled = { blob: true, hydrated: true },
   shouldInvalidateHydrated,
+  onSuccess,
 }: {
   applyOptimistic: (current: readonly string[], input: TInput) => string[];
+  optimisticTokens?: (input: TInput) => readonly WatchlistTokenMetadata[];
   toOp: (input: TInput) => WatchlistOp;
   invalidateOnSettled?: InvalidateOnSettledOptions;
-  /**
-   * Optional gate for hydrated invalidation. Used by add to skip refetch when
-   * the added IDs were already removed before the mutation settled (quick
-   * watch→unwatch), which would otherwise race a late getTokens result back
-   * into the list.
-   */
   shouldInvalidateHydrated?: (input: TInput) => boolean;
+  onSuccess?: (input: TInput) => void;
 }) => {
   const queryClient = useQueryClient();
 
@@ -178,10 +194,19 @@ const useWatchlistMutation = <TInput>({
       );
       queryClient.setQueryData<WatchlistTokenMetadata[]>(
         tokenWatchlistQueryKeys.hydrated,
-        (old) => applyOptimisticToHydrated(old, nextAssets) ?? old,
+        (old) => {
+          if (old === undefined) {
+            return old;
+          }
+          const tokens = [...(optimisticTokens?.(input) ?? []), ...old];
+          return applyOptimisticToHydrated(tokens, nextAssets);
+        },
       );
 
       return { prevBlob, prevHydrated };
+    },
+    onSuccess: (_data, input) => {
+      onSuccess?.(input);
     },
     onError: (_err, _vars, ctx) => {
       if (ctx?.prevBlob !== undefined) {
@@ -199,7 +224,7 @@ const useWatchlistMutation = <TInput>({
     },
     onSettled: (_data, _error, input) => {
       if (invalidateOnSettled.blob !== false) {
-        queryClient.invalidateQueries({
+        void queryClient.invalidateQueries({
           queryKey: tokenWatchlistQueryKeys.blob,
         });
       }
@@ -207,7 +232,7 @@ const useWatchlistMutation = <TInput>({
         invalidateOnSettled.hydrated !== false &&
         (shouldInvalidateHydrated?.(input) ?? true);
       if (shouldInvalidate) {
-        queryClient.invalidateQueries({
+        void queryClient.invalidateQueries({
           queryKey: tokenWatchlistQueryKeys.hydrated,
         });
       }
@@ -216,17 +241,22 @@ const useWatchlistMutation = <TInput>({
 };
 
 /**
- * Append one or more `CaipAssetType` ids to the watchlist. Performs
+ * Append one or more {@link WatchlistAddEntry} to the watchlist. Performs
  * optimistic cache updates with rollback and enqueues an `add` op into
  * the shared {@link tokenWatchlistBatcher}.
  */
-export const useTokenWatchlistAddItemMutation = () => {
+export const useTokenWatchlistAddItemMutation = <
+  TInput extends WatchlistAddInput = WatchlistAddInput,
+>(
+  options?: WatchlistMutationHookOptions<TInput>,
+) => {
   const queryClient = useQueryClient();
 
-  return useWatchlistMutation<WatchlistAddInput>({
+  return useWatchlistMutation<TInput>({
     applyOptimistic: (current, input) =>
-      mergeAssets(current, toStrings(asArray(input))),
-    toOp: (input) => ({ kind: 'add', ids: toStrings(asArray(input)) }),
+      mergeAssets(current, toAddedAssetIds(input)),
+    optimisticTokens: toAddedTokens,
+    toOp: (input) => ({ kind: 'add', ids: toAddedAssetIds(input) }),
     // Blob is already correct after onMutate; hydrated needs getTokens for metadata.
     invalidateOnSettled: { blob: false, hydrated: true },
     shouldInvalidateHydrated: (input) => {
@@ -237,12 +267,13 @@ export const useTokenWatchlistAddItemMutation = () => {
       if (blob === undefined) {
         return true;
       }
-      const addedIds = toStrings(asArray(input));
+      const addedIds = toAddedAssetIds(input);
       // Skip refetch if every added id was already removed (quick toggle).
       return addedIds.some((id) =>
         blob.assets.some((asset) => asset.toLowerCase() === id.toLowerCase()),
       );
     },
+    onSuccess: options?.onSuccess,
   });
 };
 
@@ -250,13 +281,21 @@ export const useTokenWatchlistAddItemMutation = () => {
  * Remove one or more `CaipAssetType` ids from the watchlist. Mirrors
  * {@link useTokenWatchlistAddItemMutation} but enqueues a `remove` op.
  */
-export const useTokenWatchlistRemoveItemMutation = () =>
-  useWatchlistMutation<WatchlistRemoveInput>({
+export const useTokenWatchlistRemoveItemMutation = <
+  TInput extends WatchlistRemoveInput = WatchlistRemoveInput,
+>(
+  options?: WatchlistMutationHookOptions<TInput>,
+) =>
+  useWatchlistMutation<TInput>({
     applyOptimistic: (current, input) =>
-      filterAssets(current, toStrings(asArray(input))),
-    toOp: (input) => ({ kind: 'remove', ids: toStrings(asArray(input)) }),
+      filterAssets(current, toStrings(asArray<CaipAssetType>(input))),
+    toOp: (input) => ({
+      kind: 'remove',
+      ids: toStrings(asArray<CaipAssetType>(input)),
+    }),
     // Optimistic blob + hydrated updates are sufficient; no Token API refetch.
     invalidateOnSettled: { blob: false, hydrated: false },
+    onSuccess: options?.onSuccess,
   });
 
 /**

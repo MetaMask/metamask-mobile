@@ -3,7 +3,8 @@ import type { AppNavigationProp } from '../../../../../core/NavigationService/ty
 import React, { useMemo, useEffect } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
-import { strings } from '../../../../../../locales/i18n';
+import I18n, { strings } from '../../../../../../locales/i18n';
+import { getIntlDateTimeFormatter } from '../../../../../util/intl';
 import Text, {
   TextColor,
   TextVariant,
@@ -12,6 +13,8 @@ import SensitiveText, {
   SensitiveTextLength,
 } from '../../../../../component-library/components/Texts/SensitiveText';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
+import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/predictBrandRefresh';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import Routes from '../../../../../constants/navigation/Routes';
 import Engine from '../../../../../core/Engine';
 import { PredictNavigationParamList } from '../../types/navigation';
@@ -28,7 +31,9 @@ import {
   BoxFlexDirection,
   BoxAlignItems,
   BoxJustifyContent,
-  HeaderStandard,
+  Text as DesignSystemText,
+  TextColor as DesignSystemTextColor,
+  TextVariant as DesignSystemTextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import UsdcIcon from './usdc.svg';
@@ -42,6 +47,7 @@ const PredictActivityDetails: React.FC<PredictActivityDetailProps> = () => {
   const { activity } = route.params || {};
   const tw = useTailwind();
   const privacyMode = useSelector(selectPrivacyMode);
+  const isBrandRefresh = useSelector(selectPredictBrandRefreshEnabled) === true;
 
   // Determine activity type for analytics
   const activityType = useMemo(() => {
@@ -81,6 +87,7 @@ const PredictActivityDetails: React.FC<PredictActivityDetailProps> = () => {
     value: string;
     color?: TextColor;
     isMonetary?: boolean;
+    isMarket?: boolean;
   }
 
   const activityDetails = useMemo(() => {
@@ -120,21 +127,16 @@ const PredictActivityDetails: React.FC<PredictActivityDetailProps> = () => {
           : rawTimestamp * 1000
         : undefined;
     const formattedDate = timestampMs
-      ? new Date(timestampMs).toLocaleDateString(undefined, {
+      ? getIntlDateTimeFormatter(I18n.locale, {
           month: 'short',
           day: 'numeric',
           year: 'numeric',
-        })
+        }).format(new Date(timestampMs))
       : strings('predict.transactions.not_available');
 
-    const MARKET_TITLE_MAX_LENGTH = 40;
     const marketTitleRaw =
       activity.marketTitle?.trim() ||
       strings('predict.transactions.not_available');
-    const marketTitleDisplay =
-      marketTitleRaw.length > MARKET_TITLE_MAX_LENGTH
-        ? `${marketTitleRaw.slice(0, MARKET_TITLE_MAX_LENGTH - 3)}...`
-        : marketTitleRaw;
     const outcomeTitle =
       activity.outcome ?? strings('predict.transactions.not_available');
 
@@ -143,7 +145,11 @@ const PredictActivityDetails: React.FC<PredictActivityDetailProps> = () => {
     ];
 
     if (!isClaim) {
-      marketRows.push({ label: 'Market', value: marketTitleDisplay });
+      marketRows.push({
+        label: strings('predict.transactions.market'),
+        value: marketTitleRaw,
+        isMarket: true,
+      });
       marketRows.push({ label: 'Outcome', value: outcomeTitle });
     }
 
@@ -321,7 +327,7 @@ const PredictActivityDetails: React.FC<PredictActivityDetailProps> = () => {
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       justifyContent={BoxJustifyContent.Between}
-      twClassName="py-3 gap-2"
+      className="gap-2 py-3"
     >
       <Text
         variant={TextVariant.BodyMD}
@@ -350,21 +356,52 @@ const PredictActivityDetails: React.FC<PredictActivityDetailProps> = () => {
     </Box>
   );
 
+  const renderMarketDetailRow = (label: string, value: string) => (
+    <Box
+      flexDirection={BoxFlexDirection.Row}
+      alignItems={BoxAlignItems.Start}
+      justifyContent={BoxJustifyContent.Between}
+      className="gap-2 py-3"
+    >
+      <DesignSystemText
+        variant={DesignSystemTextVariant.BodyMd}
+        color={DesignSystemTextColor.TextAlternative}
+        numberOfLines={1}
+        className="shrink-0"
+        testID={PredictActivityDetailsSelectorsIDs.MARKET_LABEL}
+      >
+        {label}
+      </DesignSystemText>
+      <DesignSystemText
+        variant={DesignSystemTextVariant.BodySm}
+        color={DesignSystemTextColor.TextDefault}
+        className="flex-1 text-right"
+        testID={PredictActivityDetailsSelectorsIDs.MARKET_VALUE}
+      >
+        {value}
+      </DesignSystemText>
+    </Box>
+  );
+
   const renderAmountDisplay = () => {
     if (!activityDetails?.showAmountBadge || !activityDetails.amountDisplay) {
       return null;
     }
 
     return (
-      <Box twClassName="items-center my-12">
-        <Box twClassName="w-20 h-20 rounded-full items-center justify-center">
-          <UsdcIcon
-            name="Usdc"
-            width={48}
-            height={48}
-            accessibilityLabel="USDC"
-          />
-        </Box>
+      // The icon is sized directly rather than centred inside a larger circle,
+      // so the section's top margin is the only space above it and the block
+      // sits evenly between the header and the first detail row.
+      <Box
+        className="my-12 items-center gap-4"
+        testID={PredictActivityDetailsSelectorsIDs.AMOUNT_SECTION}
+      >
+        <UsdcIcon
+          name="Usdc"
+          width={48}
+          height={48}
+          accessibilityLabel="USDC"
+        />
         <SensitiveText
           variant={TextVariant.HeadingLG}
           color={TextColor.Default}
@@ -383,25 +420,39 @@ const PredictActivityDetails: React.FC<PredictActivityDetailProps> = () => {
       return null;
     }
 
+    const hasSectionDivider =
+      activity?.type === PredictActivityType.BUY ||
+      activity?.type === PredictActivityType.SELL;
+
     return (
-      <Box twClassName="mb-6">
+      // When the divider is shown, the bottom margin matches the divider's top
+      // margin so the rule sits evenly between the last market row and the
+      // first transaction row.
+      <Box
+        className={hasSectionDivider ? 'mb-3' : 'mb-6'}
+        testID={PredictActivityDetailsSelectorsIDs.MARKET_SECTION}
+      >
         {activityDetails.marketRows.map((row, index) => (
           <React.Fragment key={`${row.label}-${index}`}>
-            {renderDetailRow(
-              row.label,
-              row.value,
-              row.color,
-              undefined,
-              row.isMonetary,
-            )}
+            {row.isMarket
+              ? renderMarketDetailRow(row.label, row.value)
+              : renderDetailRow(
+                  row.label,
+                  row.value,
+                  row.color,
+                  undefined,
+                  row.isMonetary,
+                )}
             {index < activityDetails.marketRows.length - 1 ? (
-              <Box twClassName="w-full h-px" />
+              <Box className="h-px w-full" />
             ) : null}
           </React.Fragment>
         ))}
-        {activity?.type === PredictActivityType.BUY ||
-        activity?.type === PredictActivityType.SELL ? (
-          <Box twClassName="w-full border-t border-muted mt-3" />
+        {hasSectionDivider ? (
+          <Box
+            className="mt-3 w-full border-t border-muted"
+            testID={PredictActivityDetailsSelectorsIDs.SECTION_DIVIDER}
+          />
         ) : null}
       </Box>
     );
@@ -412,8 +463,15 @@ const PredictActivityDetails: React.FC<PredictActivityDetailProps> = () => {
       return null;
     }
 
+    const hasNetPnlDivider = activityDetails.netPnlRows.length > 0;
+
     return (
-      <Box twClassName="mb-6">
+      // When Net P&L follows, the rule's top margin matches the section's
+      // bottom margin so both sides of the rule are 24px (same as Outcome/Fees).
+      <Box
+        className={hasNetPnlDivider ? 'mb-3' : 'mb-6'}
+        testID={PredictActivityDetailsSelectorsIDs.TRANSACTION_SECTION}
+      >
         {activityDetails.transactionRows.map((row, index) => {
           const key = `${row.label}-${index}`;
           const rowNode = renderDetailRow(
@@ -425,6 +483,12 @@ const PredictActivityDetails: React.FC<PredictActivityDetailProps> = () => {
           );
           return <React.Fragment key={key}>{rowNode}</React.Fragment>;
         })}
+        {hasNetPnlDivider ? (
+          <Box
+            className="mt-3 w-full border-t border-muted"
+            testID={PredictActivityDetailsSelectorsIDs.NET_PNL_DIVIDER}
+          />
+        ) : null}
       </Box>
     );
   };
@@ -435,7 +499,7 @@ const PredictActivityDetails: React.FC<PredictActivityDetailProps> = () => {
     }
 
     return (
-      <Box twClassName="mt-4 border-t border-muted pt-4">
+      <Box>
         {activityDetails.netPnlRows.map((row, index) =>
           renderDetailRow(
             row.label,
@@ -455,8 +519,10 @@ const PredictActivityDetails: React.FC<PredictActivityDetailProps> = () => {
       edges={['left', 'right', 'bottom']}
       testID={PredictActivityDetailsSelectorsIDs.CONTAINER}
     >
-      <Box twClassName="flex-1">
-        <HeaderStandard
+      <Box className="flex-1">
+        <HeaderStandardGlass
+          isGlass={isBrandRefresh}
+          isFloating={false}
           title={
             activityDetails?.headerTitle ??
             strings('predict.transactions.activity_details')
@@ -467,7 +533,7 @@ const PredictActivityDetails: React.FC<PredictActivityDetailProps> = () => {
           }}
           includesTopInset
         />
-        <Box twClassName="px-4">
+        <Box className="px-4">
           {renderAmountDisplay()}
           {renderPredictionMarketDetails()}
           {renderTransactionDetails()}

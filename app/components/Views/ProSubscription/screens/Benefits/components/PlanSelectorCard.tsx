@@ -1,11 +1,11 @@
 import React from 'react';
 import { TouchableOpacity } from 'react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Box,
   BoxAlignItems,
   BoxFlexDirection,
   Icon,
-  IconColor,
   IconName,
   IconSize,
   Text,
@@ -15,90 +15,142 @@ import {
   TagSeverity,
   FontWeight,
 } from '@metamask/design-system-react-native';
-import type { PlanOption } from '../Benefits.constants';
+import { ORANGE_LIME, type PlanOption } from '../Benefits.constants';
 import { BenefitsTestIds } from '../Benefits.testIds';
 import { strings } from '../../../../../../../locales/i18n';
-import { useTheme } from '../../../../../../util/theme';
-import { AppThemeKey } from '../../../../../../util/theme/models';
+import type { PlanSelectorCardCopy } from '../utils/getMoneyAccountPlusPricingCopy';
 
 interface PlanSelectorCardProps {
   plan: PlanOption;
+  copy: PlanSelectorCardCopy;
   isSelected: boolean;
-  onPress: (planLabel: string) => void;
+  isDisabled?: boolean;
+  onPress: (planId: PlanOption['id']) => void;
 }
+
+interface PlanSelectorDetailsProps {
+  plan: PlanOption;
+  copy: PlanSelectorCardCopy;
+  isSelected: boolean;
+}
+
+interface PlanSelectorRadioProps {
+  planId: PlanOption['id'];
+}
+
+const getPlanCardAccessibilityLabel = (
+  plan: PlanOption,
+  copy: PlanSelectorCardCopy,
+) =>
+  [strings(plan.label), copy.savingsBadge, copy.price, copy.subPrice]
+    .filter((part): part is string => part !== undefined && part.length > 0)
+    .join(', ');
+
+const PlanSelectorDetails = ({
+  plan,
+  copy,
+  isSelected,
+}: PlanSelectorDetailsProps) => {
+  const primaryTextColor = isSelected
+    ? TextColor.TextDefault
+    : TextColor.TextAlternative;
+
+  return (
+    <Box className="flex min-w-0 flex-1 flex-col gap-y-1">
+      <Box className="flex flex-row flex-wrap items-center gap-x-2 gap-y-1">
+        <Text
+          variant={TextVariant.BodyMd}
+          fontWeight={FontWeight.Bold}
+          color={primaryTextColor}
+        >
+          {strings(plan.label)}
+        </Text>
+
+        {copy.savingsBadge ? (
+          <Tag
+            severity={TagSeverity.Info}
+            startIconName={IconName.Tag}
+            className="self-center"
+            testID={BenefitsTestIds.PLAN_CARD_SAVINGS_BADGE(plan.id)}
+          >
+            {copy.savingsBadge}
+          </Tag>
+        ) : null}
+      </Box>
+
+      <Box className="flex flex-row flex-wrap items-center gap-1">
+        <Text
+          variant={TextVariant.BodyMd}
+          fontWeight={FontWeight.Medium}
+          color={primaryTextColor}
+          className="shrink"
+          testID={BenefitsTestIds.PLAN_CARD_PRICE(plan.id)}
+        >
+          {copy.price}
+        </Text>
+        {copy.subPrice ? (
+          <Text
+            variant={TextVariant.BodyMd}
+            color={TextColor.TextAlternative}
+            className="shrink"
+            testID={BenefitsTestIds.PLAN_CARD_SUB_PRICE(plan.id)}
+          >
+            {copy.subPrice}
+          </Text>
+        ) : null}
+      </Box>
+    </Box>
+  );
+};
+
+const PlanSelectorRadio = ({ planId }: PlanSelectorRadioProps) => (
+  <Box
+    className="size-8 shrink-0 items-center justify-center rounded-full"
+    style={{ backgroundColor: ORANGE_LIME }}
+    testID={BenefitsTestIds.PLAN_CARD_RADIO(planId)}
+  >
+    <Icon name={IconName.CheckBold} size={IconSize.Sm} className="text-black" />
+  </Box>
+);
 
 const PlanSelectorCard = ({
   plan,
+  copy,
   isSelected,
+  isDisabled = false,
   onPress,
 }: PlanSelectorCardProps) => {
-  const { themeAppearance } = useTheme();
-  const isDark = themeAppearance === AppThemeKey.dark;
-
-  let radioIndicatorBgClass = 'bg-background-section border';
-  if (isSelected) {
-    radioIndicatorBgClass = isDark ? 'bg-white' : 'bg-black';
-  }
+  const tw = useTailwind();
 
   return (
     <TouchableOpacity
       onPress={() => onPress(plan.id)}
+      disabled={isDisabled}
+      style={tw.style(isDisabled && 'opacity-50')}
       accessibilityRole="radio"
-      accessibilityState={{ checked: isSelected }}
-      accessibilityLabel={plan.id}
+      accessibilityState={{ checked: isSelected, disabled: isDisabled }}
+      accessibilityLabel={getPlanCardAccessibilityLabel(plan, copy)}
       testID={BenefitsTestIds.PLAN_CARD(plan.id)}
       activeOpacity={1}
     >
       <Box
-        flexDirection={BoxFlexDirection.Row}
-        alignItems={BoxAlignItems.Center}
-        twClassName={`rounded-2xl p-4 bg-background-section flex flex-row items-center justify-between border ${isSelected ? 'border-border-default' : 'border-transparent'}`}
+        className={`rounded-2xl border ${
+          isSelected
+            ? 'border-transparent bg-background-muted shadow-lg'
+            : 'border-border-muted bg-transparent'
+        }`}
       >
-        {/* Plan details */}
-        <Box twClassName="flex flex-col gap-y-1">
-          {/* Label + save badge */}
-          <Box twClassName="flex flex-row gap-x-2 items-center">
-            <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Bold}>
-              {strings(plan.label)}
-            </Text>
-            {plan.savingsBadge && (
-              <Tag
-                severity={TagSeverity.Info}
-                startIconName={IconName.Tag}
-                twClassName="self-center"
-              >
-                {strings(plan.savingsBadge)}
-              </Tag>
-            )}
-          </Box>
-
-          {/* Price row */}
-          <Box twClassName="flex flex-row gap-x-1 items-center">
-            <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Bold}>
-              {strings(plan.price)}
-            </Text>
-            {plan.subPrice && (
-              <Text
-                variant={TextVariant.BodyMd}
-                color={TextColor.TextAlternative}
-              >
-                {strings(plan.subPrice)}
-              </Text>
-            )}
-          </Box>
-        </Box>
-
-        {/* Radio indicator */}
         <Box
-          twClassName={`w-8 h-8 shrink-0 rounded-full items-center justify-center ${radioIndicatorBgClass} border-border-muted`}
+          flexDirection={BoxFlexDirection.Row}
+          alignItems={BoxAlignItems.Center}
+          className="flex flex-row items-center justify-between gap-3 p-4"
         >
-          {isSelected && (
-            <Icon
-              name={IconName.CheckBold}
-              size={IconSize.Sm}
-              color={IconColor.IconInverse}
-            />
-          )}
+          <PlanSelectorDetails
+            plan={plan}
+            copy={copy}
+            isSelected={isSelected}
+          />
+          {isSelected ? <PlanSelectorRadio planId={plan.id} /> : null}
         </Box>
       </Box>
     </TouchableOpacity>

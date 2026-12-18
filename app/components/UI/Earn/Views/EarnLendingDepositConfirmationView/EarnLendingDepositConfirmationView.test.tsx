@@ -5,7 +5,7 @@ import {
   type TransactionMeta,
 } from '@metamask/transaction-controller';
 import { useRoute } from '@react-navigation/native';
-import { act, fireEvent } from '@testing-library/react-native';
+import { act, fireEvent, within } from '@testing-library/react-native';
 import React from 'react';
 import EarnLendingDepositConfirmationView, {
   EarnLendingDepositConfirmationViewProps,
@@ -44,6 +44,7 @@ type TxCallback = (event: {
 
 jest.mock('../../../../../selectors/multichainAccounts/accounts', () => ({
   selectSelectedInternalAccountByScope: jest.fn(() => () => ({
+    id: 'mock-account-id',
     address: MOCK_ADDRESS_2,
   })),
 }));
@@ -193,8 +194,8 @@ jest.mock('../../../../../core/Engine', () => ({
       executeLendingDeposit: jest.fn(),
       executeLendingTokenApprove: jest.fn(),
     },
-    TokensController: {
-      addToken: jest.fn().mockResolvedValue([]),
+    AssetsController: {
+      addCustomAsset: jest.fn().mockResolvedValue(undefined),
     },
   },
   controllerMessenger: {
@@ -307,6 +308,22 @@ describe('EarnLendingDepositConfirmationView', () => {
     ).toBeOnTheScreen();
     expect(
       getByTestId(CONFIRMATION_FOOTER_BUTTON_TEST_IDS.CONFIRM_BUTTON),
+    ).toBeOnTheScreen();
+  });
+
+  it('shows a zero fiat amount when the fiat route param is not a number', () => {
+    (useRoute as jest.Mock).mockReturnValue({
+      ...defaultRouteParams,
+      params: { ...defaultRouteParams.params, amountFiat: 'abc' },
+    });
+
+    const { getByTestId } = renderWithProvider(
+      <EarnLendingDepositConfirmationView />,
+      { state: mockInitialState },
+    );
+
+    expect(
+      within(getByTestId(DEPOSIT_RECEIVE_SECTION_TEST_ID)).getByText('$0.00'),
     ).toBeOnTheScreen();
   });
 
@@ -1687,10 +1704,12 @@ describe('EarnLendingDepositConfirmationView', () => {
       },
     });
 
-    expect(Engine.context.TokensController.addToken).toHaveBeenCalledTimes(1);
+    expect(
+      Engine.context.AssetsController.addCustomAsset,
+    ).toHaveBeenCalledTimes(1);
   });
 
-  it('should handle error adding counter-token on confirmation', async () => {
+  it('should handle error adding output token on confirmation', async () => {
     // Update the mock to return earnToken but no outputToken
     (useEarnToken as jest.Mock).mockReturnValueOnce({
       earnTokenPair: {
@@ -1734,9 +1753,10 @@ describe('EarnLendingDepositConfirmationView', () => {
         // Do nothing
       });
 
-    // Mock the findNetworkClientIdByChainId to throw an error
-    mockFindNetworkClientIdByChainId.mockImplementationOnce(() => 'mainnet');
-    mockFindNetworkClientIdByChainId.mockImplementationOnce(() => {
+    // Mock addCustomAsset to throw an error
+    (
+      Engine.context.AssetsController.addCustomAsset as jest.Mock
+    ).mockImplementationOnce(() => {
       throw new Error('Invalid chain ID');
     });
 

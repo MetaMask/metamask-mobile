@@ -1,8 +1,10 @@
-import { capitalize } from 'lodash';
 import {
+  adaptTriggerOrderTypeFromSDK,
+  buildTriggerOrderType,
   isLimitExecutionOrderType,
   isTPSLOrder,
   isTriggerOrderType,
+  PERPS_ORDER_TYPE_LABELS,
   type OrderParams,
   type Order,
   type OrderDirection,
@@ -36,13 +38,14 @@ const TRIGGER_CONDITION_PRICE_BELOW = 'perps.order_details.price_below';
 export const getValidPerpsPrice = (
   price: string | number | null | undefined,
 ): number | null => {
-  const parsed = typeof price === 'number' ? price : parseFloat(price ?? '');
+  const parsed =
+    typeof price === 'number' ? price : Number.parseFloat(price ?? '');
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 };
 
 /**
  * Parses the trigger price from an order, returning null when absent or invalid.
- * Use this instead of inline `parseFloat(order.triggerPrice ?? '')` + validity checks.
+ * Use this instead of inline `Number.parseFloat(order.triggerPrice ?? '')` + validity checks.
  */
 export const getValidTriggerPrice = (order: Order): number | null =>
   getValidPerpsPrice(order.triggerPrice);
@@ -54,40 +57,44 @@ export const getValidOrderPrice = (order: Order): number | null =>
   getValidPerpsPrice(order.price);
 
 /**
- * Whether an order price is outside HyperLiquid's allowed band relative to a
- * reference (oracle/mark) price. HyperLiquid rejects orders whose price is more
- * than `maxDeviation` away from the reference price ("oracleRejected").
- *
- * The check is ratio-based: the smaller of the order price and the reference
- * price must be at least `(1 - maxDeviation)` of the larger one. Equivalently,
- * the reference price can't be lower than `(1 - maxDeviation)` of the order
- * price (blocks fat-fingered highs), and the order price can't be lower than
- * `(1 - maxDeviation)` of the reference price (blocks fat-fingered lows).
- *
- * Returns false when either price is missing/invalid so callers don't block on
- * incomplete data.
- *
- * @param price - The order (limit) price
- * @param referencePrice - The reference price to compare against (oracle/mark)
- * @param maxDeviation - Max allowed deviation as a decimal (e.g. 0.95 = 95%)
- * @returns True when the order price is outside the allowed band
+ * The oracle price is the venue's reference for the limit-price deviation
+ * band. Falls back to the mid price when it is missing or does not parse to a
+ * finite positive number, so a NaN reference cannot silently skip the check.
  */
-export const isPriceOutsideDeviationBand = (
-  price: number,
-  referencePrice: number,
-  maxDeviation: number,
-): boolean => {
-  if (
-    !referencePrice ||
-    referencePrice <= 0 ||
-    !Number.isFinite(price) ||
-    price <= 0
-  ) {
-    return false;
+export const resolveOracleReferencePrice = (
+  oraclePrice: string | undefined,
+  currentPrice: number,
+): number => {
+  const parsedOraclePrice = oraclePrice
+    ? Number.parseFloat(oraclePrice)
+    : Number.NaN;
+  return Number.isFinite(parsedOraclePrice) && parsedOraclePrice > 0
+    ? parsedOraclePrice
+    : currentPrice;
+};
+
+/**
+ * Applies a percentage offset to the current limit price, falling back to the
+ * market price when no limit price is set yet. Returns '' when there is no
+ * usable base price.
+ */
+export const calculateLimitPriceForPercentage = (
+  limitPrice: string,
+  currentPrice: number,
+  percentage: number,
+): string => {
+  const parsedLimitPrice = limitPrice
+    ? Number.parseFloat(limitPrice.replace(/[$,]/g, ''))
+    : 0;
+  const basePrice = parsedLimitPrice > 0 ? parsedLimitPrice : currentPrice;
+
+  if (!basePrice || basePrice === 0) {
+    return '';
   }
-  const minPrice = Math.min(price, referencePrice);
-  const maxPrice = Math.max(price, referencePrice);
-  return minPrice < (1 - maxDeviation) * maxPrice;
+
+  return BigNumber(basePrice)
+    .multipliedBy(1 + percentage / 100)
+    .toString();
 };
 
 type OrderPriceLabelKey =
@@ -122,19 +129,11 @@ export const resolvePerpsTransactionOrderType = (
     return order.orderType;
   }
 
-  const detailedOrderType = order.detailedOrderType?.toLowerCase() ?? '';
-
-  if (detailedOrderType.includes('take profit')) {
-    return detailedOrderType.includes('limit')
-      ? 'take_profit_limit'
-      : 'take_profit_market';
-  }
-
-  if (detailedOrderType.includes('stop')) {
-    return detailedOrderType.includes('limit') ? 'stop_limit' : 'stop_market';
-  }
-
-  return order.orderType ?? order.type;
+  return (
+    adaptTriggerOrderTypeFromSDK(order.detailedOrderType) ??
+    order.orderType ??
+    order.type
+  );
 };
 
 export interface PerpsOrderPriceRowVisibility {
@@ -473,13 +472,17 @@ export const isLimitOrderEditable = (order: Order): boolean => {
     return false;
   }
 
-  const filledSize = parseFloat(order.filledSize ?? '0');
+  const filledSize = Number.parseFloat(order.filledSize ?? '0');
   if (Number.isFinite(filledSize) && filledSize > 0) {
     return false;
   }
 
-  const originalSize = parseFloat(order.originalSize ?? order.size ?? '0');
-  const remainingSize = parseFloat(order.remainingSize ?? order.size ?? '0');
+  const originalSize = Number.parseFloat(
+    order.originalSize ?? order.size ?? '0',
+  );
+  const remainingSize = Number.parseFloat(
+    order.remainingSize ?? order.size ?? '0',
+  );
   if (
     Number.isFinite(originalSize) &&
     Number.isFinite(remainingSize) &&
@@ -554,6 +557,10 @@ const buildSyntheticTriggerOrder = (
     status: 'open',
     timestamp: parentOrder.timestamp,
     detailedOrderType: syntheticDetailedType,
+    triggerOrderType: buildTriggerOrderType({
+      direction: triggerType === 'tp' ? 'take_profit' : 'stop',
+      execution: syntheticOrderType,
+    }),
     isTrigger: true,
     reduceOnly: true,
     triggerPrice: normalizedTriggerPrice,
@@ -630,7 +637,7 @@ export const getOrderDirection = (
   }
 
   // Existing position → infer direction based on position size
-  if (positionSize && parseFloat(positionSize) > 0) {
+  if (positionSize && Number.parseFloat(positionSize) > 0) {
     return 'long';
   }
 
@@ -641,10 +648,10 @@ export const willFlipPosition = (
   currentPosition: Position,
   orderParams: OrderParams,
 ): boolean => {
-  const currentPositionSize = parseFloat(currentPosition.size);
+  const currentPositionSize = Number.parseFloat(currentPosition.size);
   const positionDirection = currentPositionSize > 0 ? 'long' : 'short';
   const orderDirection = orderParams.isBuy ? 'long' : 'short';
-  const orderSize = parseFloat(orderParams.size);
+  const orderSize = Number.parseFloat(orderParams.size);
 
   if (orderParams.reduceOnly === true) {
     return false;
@@ -680,46 +687,18 @@ export const getOrderPositionDirection = (order: Order): OrderDirection =>
   resolveOrderDirection(order.side, isClosingOrder(order));
 
 /**
- * Resolves the raw order type token from provider data before i18n or
- * title-casing. Prefers `detailedOrderType` when present; otherwise maps
- * `orderType` to canonical limit/market tokens shared by label formatters.
+ * Format just the order type portion of an order label (no direction/close),
+ * using the trigger placement type when present, otherwise `orderType`.
+ *
+ * Examples: "Limit", "Stop market", "Take limit"
+ *
+ * @param order - The order object
+ * @returns Formatted order type string for compact UI pills
  */
-const resolveOrderTypeString = (order: Order): string => {
-  const detailedType = order.detailedOrderType?.trim();
-  if (detailedType) {
-    return detailedType;
-  }
-
-  return order.orderType === 'limit' ? 'limit' : 'market';
-};
-
-/**
- * Formats a resolved order type token for compact UI pills with i18n for
- * canonical limit/market types and title-casing for provider-specific names.
- */
-const formatOrderTypeString = (typeString: string): string => {
-  const normalized = typeString.toLowerCase();
-  if (normalized === 'limit') {
-    return strings('perps.order.limit');
-  }
-  if (normalized === 'market') {
-    return strings('perps.order.market');
-  }
-  if (normalized === 'stop limit') {
-    return strings('perps.order.type.stop_limit.title');
-  }
-  if (normalized === 'stop market') {
-    return strings('perps.order.type.stop_market.title');
-  }
-  if (normalized === 'take profit limit') {
-    return strings('perps.order.type.take_profit_limit.title');
-  }
-  if (normalized === 'take profit market') {
-    return strings('perps.order.type.take_profit_market.title');
-  }
-
-  return capitalize(typeString);
-};
+export const formatOrderTypeLabel = (order: Order): string =>
+  strings(
+    PERPS_ORDER_TYPE_LABELS[order.triggerOrderType ?? order.orderType].key,
+  );
 
 const getLocalizedOrderDirectionLabel = (
   order: Order,
@@ -744,53 +723,23 @@ const getLocalizedOrderDirectionLabel = (
 
 /**
  * Format an order label following the pattern: [Type] [Close?] [Direction]
+ * from Core `PERPS_ORDER_TYPE_LABELS` and localized direction copy.
  *
- * Examples:
- * - Market Long
- * - Market Close Long
- * - Limit Short
- * - Limit Close Short
- * - Stop Market Close Long
- * - Take Limit Close Short
+ * Examples (English):
+ * - Market long
+ * - Market close long
+ * - Limit short
+ * - Stop market close long
+ * - Take limit close short
  *
  * @param order - The order object
  * @returns Formatted order label string
  */
-export const formatOrderLabel = (order: Order): string => {
-  const { side } = order;
-
-  const isClosing = isClosingOrder(order);
-  const direction = resolveOrderDirection(side, isClosing);
-  const resolvedTypeString = resolveOrderTypeString(order);
-  const isTrigger = isTriggerOrder(order);
-  const typeString = isTrigger
-    ? formatOrderTypeString(resolvedTypeString)
-    : resolvedTypeString;
-  const localizedDirection = isTrigger
-    ? getLocalizedOrderDirectionLabel(order, isClosing)
-    : direction;
-
-  // Build the label: [Type] [Close?] [Direction]
-  const label = isTrigger
-    ? `${typeString} ${localizedDirection}`
-    : isClosing
-      ? `${typeString} close ${direction}`
-      : `${typeString} ${direction}`;
-
-  // Preserve the legacy Lite label path for ordinary market/limit orders.
-  return isTrigger ? label : capitalize(label);
-};
-
-/**
- * Format just the order type portion of an order label (no direction/close).
- *
- * Examples: "Limit", "Stop market", "Take limit"
- *
- * @param order - The order object
- * @returns Formatted order type string for compact UI pills
- */
-export const formatOrderTypeLabel = (order: Order): string =>
-  formatOrderTypeString(resolveOrderTypeString(order));
+export const formatOrderLabel = (order: Order): string =>
+  `${formatOrderTypeLabel(order)} ${getLocalizedOrderDirectionLabel(
+    order,
+    isClosingOrder(order),
+  )}`;
 
 /**
  * Get just the direction portion of an order label

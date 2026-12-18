@@ -24,6 +24,19 @@ const runAfterInteractionsMockImpl: typeof InteractionManager.runAfterInteractio
     } as ReturnType<typeof InteractionManager.runAfterInteractions>;
   };
 
+jest.mock('react-redux', () => ({
+  ...jest.requireActual('react-redux'),
+  useSelector: jest.fn(() => false),
+}));
+
+jest.mock('../../../PredictNext/venueSelection', () => ({
+  useVenueSelection: () => ({
+    selectableVenues: ['polymarket'],
+    activeVenue: 'polymarket',
+    selectVenue: jest.fn(),
+  }),
+}));
+
 jest.mock('../../../../../../locales/i18n', () => ({
   strings: jest.fn((key: string) => {
     const mockStrings: Record<string, string> = {

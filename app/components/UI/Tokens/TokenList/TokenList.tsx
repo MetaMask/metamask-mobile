@@ -1,9 +1,9 @@
 import React, { useCallback, useRef, useMemo, useEffect } from 'react';
-import { DeviceEventEmitter, RefreshControl } from 'react-native';
+import { DeviceEventEmitter } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlashList, FlashListRef } from '@shopify/flash-list';
 import { useSelector } from 'react-redux';
-import { useTheme } from '../../../../util/theme';
+import { PullToRefresh } from '../../../../component-library/components-temp/PullToRefresh';
 import {
   selectIsTokenNetworkFilterEqualCurrentNetwork,
   selectPrivacyMode,
@@ -46,12 +46,6 @@ interface TokenListProps {
   listHeaderComponent?: React.ReactElement;
   listFooterComponent?: React.ReactElement;
   /**
-   * Optional external RefreshControl. When provided, overrides the internal
-   * one wired via `refreshing` + `onRefresh` so callers can compose their own
-   * refresh orchestrator (e.g. Money Hub).
-   */
-  refreshControl?: React.ReactElement;
-  /**
    * When true, mUSD rows render only the native balance on the secondary row
    * (no token price / 24h change). Used by the Money Hub.
    */
@@ -61,7 +55,7 @@ interface TokenListProps {
 const wrapEdgeNode = (
   node: React.ReactElement | undefined,
   isFullView: boolean,
-) => (isFullView && node ? <Box twClassName="-mx-4">{node}</Box> : node);
+) => (isFullView && node ? <Box className="-mx-4">{node}</Box> : node);
 
 const TokenListComponent = ({
   tokenKeys,
@@ -74,10 +68,8 @@ const TokenListComponent = ({
   isFullView = false,
   listHeaderComponent,
   listFooterComponent,
-  refreshControl,
   hideSecondaryPriceRow = false,
 }: TokenListProps) => {
-  const { colors } = useTheme();
   const tw = useTailwind();
   const { bottom: bottomInset } = useSafeAreaInsets();
   const privacyMode = useSelector(selectPrivacyMode);
@@ -101,7 +93,6 @@ const TokenListComponent = ({
     () => (tokenKeys || []).slice(0, maxItems || undefined),
     [tokenKeys, maxItems],
   );
-
   // Determine if we should show the "View all tokens" button
   const shouldShowViewAllButton = useMemo(
     () => maxItems !== undefined && tokenKeys && tokenKeys.length > maxItems,
@@ -114,9 +105,10 @@ const TokenListComponent = ({
       SCROLL_TO_TOKEN_EVENT,
       ({ address, chainId }: { address: string; chainId: string }) => {
         // Find the index of the token in the display list
+        const eventAddress = address?.toLowerCase();
         const tokenIndex = displayTokenKeys.findIndex(
           (item) =>
-            item.address?.toLowerCase() === address?.toLowerCase() &&
+            item.address?.toLowerCase() === eventAddress &&
             item.chainId === chainId,
         );
 
@@ -127,11 +119,13 @@ const TokenListComponent = ({
         // For FlashList mode, use scrollToIndex
         if (isFullView) {
           if (listRef.current) {
-            listRef.current.scrollToIndex({
-              index: tokenIndex,
-              animated: true,
-              viewPosition: 0.5, // Center the item in the viewport
-            });
+            listRef.current
+              .scrollToIndex({
+                index: tokenIndex,
+                animated: true,
+                viewPosition: 0.5, // Center the item in the viewport
+              })
+              .catch(() => undefined);
           }
         } else {
           // For .map() mode, emit event with index for parent ScrollView to handle
@@ -194,7 +188,7 @@ const TokenListComponent = ({
 
   const tokenList = !isFullView ? (
     <Box
-      twClassName={'bg-default'}
+      className={'bg-default'}
       testID={WalletViewSelectorsIDs.TOKENS_CONTAINER_LIST}
       accessible={false}
     >
@@ -215,7 +209,7 @@ const TokenListComponent = ({
         />
       ))}
       {shouldShowViewAllButton && (
-        <Box twClassName="pt-3 pb-9">
+        <Box className="pb-9 pt-3">
           <Button
             variant={ButtonVariant.Secondary}
             onPress={handleViewAllTokens}
@@ -229,34 +223,39 @@ const TokenListComponent = ({
       {listFooterComponent}
     </Box>
   ) : (
-    <Box twClassName={'flex-1 bg-default'}>
-      <FlashList
-        showsVerticalScrollIndicator={false}
-        ref={listRef}
-        testID={WalletViewSelectorsIDs.TOKENS_CONTAINER_LIST}
-        data={displayTokenKeys}
-        removeClippedSubviews={false}
-        renderItem={renderTokenListItem}
-        keyExtractor={(item, idx) => `${getTokenKey(item)}-${idx}`}
-        refreshControl={
-          refreshControl ?? (
-            <RefreshControl
-              colors={[colors.primary.default]}
-              tintColor={colors.icon.default}
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-            />
-          )
-        }
-        extraData={{ isTokenNetworkFilterEqualCurrentNetwork }}
-        contentContainerStyle={
-          isFullView
-            ? tw.style('px-4', { paddingBottom: bottomInset })
-            : undefined
-        }
-        ListHeaderComponent={wrapEdgeNode(listHeaderComponent, isFullView)}
-        ListFooterComponent={wrapEdgeNode(listFooterComponent, isFullView)}
-      />
+    <Box className={'flex-1 bg-default'}>
+      <PullToRefresh refreshing={refreshing} onRefresh={onRefresh}>
+        {({
+          scrollProps,
+          refreshControl: fallbackRefreshControl,
+          renderScrollComponent,
+        }) => (
+          <FlashList
+            showsVerticalScrollIndicator={false}
+            ref={listRef}
+            style={tw.style('flex-1')}
+            alwaysBounceVertical
+            testID={WalletViewSelectorsIDs.TOKENS_CONTAINER_LIST}
+            data={displayTokenKeys}
+            removeClippedSubviews={false}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            renderItem={renderTokenListItem}
+            keyExtractor={(item, idx) => `${getTokenKey(item)}-${idx}`}
+            {...scrollProps}
+            renderScrollComponent={renderScrollComponent}
+            refreshControl={fallbackRefreshControl}
+            extraData={{ isTokenNetworkFilterEqualCurrentNetwork }}
+            contentContainerStyle={
+              isFullView
+                ? tw.style('px-4', { paddingBottom: bottomInset })
+                : undefined
+            }
+            ListHeaderComponent={wrapEdgeNode(listHeaderComponent, isFullView)}
+            ListFooterComponent={wrapEdgeNode(listFooterComponent, isFullView)}
+          />
+        )}
+      </PullToRefresh>
     </Box>
   );
 

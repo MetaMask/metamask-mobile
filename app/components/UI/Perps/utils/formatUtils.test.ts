@@ -2,35 +2,58 @@
  * Unit tests for formatting utilities
  */
 
+import { BigNumber } from 'bignumber.js';
+import { createFormatters } from '@metamask/client-utils';
+import I18n from '../../../../../locales/i18n';
+import { getFormatters } from '../../../hooks/useFormatters';
 import {
   formatPerpsBalance,
   formatPerpsFiat,
   formatPnl,
   formatPercentage,
-  formatLargeNumber,
   formatVolume,
-  formatCoinVolume,
+  formatPerpsCompact,
   formatPositionSize,
+  formatFundingPayment,
   formatLeverage,
+  formatMaxSlippageNumber,
+  formatPerpsDuration,
+  formatPositionFunding,
+  formatCrossMarginRatio,
+  formatLiquidationDistance,
   parseCurrencyString,
   truncateToTwoDecimals,
-  parsePercentageString,
   formatTransactionDate,
   formatProOrderCardTimestamp,
   formatDateSection,
   formatFundingRate,
   PRICE_RANGES_UNIVERSAL,
   PRICE_RANGES_MINIMAL_VIEW,
-  formatPositiveFiat,
+  formatPercentageNumber,
+  formatPerpsUsdCents,
+  formatLimitPriceInput,
   formatPerpsPrice,
   formatPositionTriggerSummary,
+  getUniversalPriceFractionDigits,
+  formatPerpsInput,
+  getPerpsFormattedInputSelection,
+  normalizePerpsNumericInput,
 } from './formatUtils';
 import {
   countSignificantFigures,
+  FUNDING_RATE_CONFIG,
   hasExceededSignificantFigures,
+  PERPS_CONSTANTS,
   roundToSignificantFigures,
 } from '@metamask/perps-controller';
-import { FUNDING_RATE_CONFIG } from '../constants/perpsConfig';
+
+const mockActualGetFormatters = jest.requireActual<
+  typeof import('../../../hooks/useFormatters')
+>('../../../hooks/useFormatters').getFormatters;
+jest.mock('../../../hooks/useFormatters', () => ({
+  ...jest.requireActual('../../../hooks/useFormatters'),
+  getFormatters: jest.fn((...args) => mockActualGetFormatters(...args)),
+}));
 
 // Mock the formatWithThreshold utility
 jest.mock('../../../../util/assets', () => ({
@@ -47,6 +70,8 @@ jest.mock('../../../../util/assets', () => ({
 
 // Mock the strings function
 jest.mock('../../../../../locales/i18n', () => ({
+  __esModule: true,
+  default: { locale: 'en-US', translations: { en: {}, de: {} } },
   strings: (key: string, params?: { count?: number }) => {
     const mockStrings: Record<string, string> = {
       today: 'Today',
@@ -64,26 +89,26 @@ jest.mock('../../../../../locales/i18n', () => ({
 
 describe('formatUtils', () => {
   describe('formatFundingRate', () => {
-    it('displays zero display value when input is undefined', () => {
+    it('displays the missing-rate placeholder when input is undefined', () => {
       // Given an undefined funding rate value
       const value = undefined;
 
       // When formatting the funding rate
       const result = formatFundingRate(value);
 
-      // Then it should return the zero display constant
-      expect(result).toBe(FUNDING_RATE_CONFIG.ZeroDisplay);
+      // Then it shows that the rate is unavailable
+      expect(result).toBe(PERPS_CONSTANTS.FallbackPercentageDisplay);
     });
 
-    it('displays zero display value when input is null', () => {
+    it('displays the missing-rate placeholder when input is null', () => {
       // Given a null funding rate value
       const value = null;
 
       // When formatting the funding rate
       const result = formatFundingRate(value);
 
-      // Then it should return the zero display constant
-      expect(result).toBe(FUNDING_RATE_CONFIG.ZeroDisplay);
+      // Then it shows that the rate is unavailable
+      expect(result).toBe(PERPS_CONSTANTS.FallbackPercentageDisplay);
     });
 
     it('formats positive funding rate correctly', () => {
@@ -207,137 +232,80 @@ describe('formatUtils', () => {
     });
   });
 
-  describe('formatPositiveFiat', () => {
-    it('returns "$0" when fee is exactly zero', () => {
-      // Given a fee of exactly zero
-      const fee = 0;
-
-      // When formatting the fee
-      const result = formatPositiveFiat(fee);
-
-      // Then it returns "$0"
-      expect(result).toBe('$0');
+  describe('app-language formatters', () => {
+    afterEach(() => {
+      I18n.locale = 'en-US';
     });
 
-    it('returns "< $0.01" when fee is below threshold', () => {
-      // Given a fee below the 0.01 threshold
-      const fee = 0.005;
+    it('formats every Core display formatter in the app language', () => {
+      // Arrange
+      I18n.locale = 'de';
 
-      // When formatting the fee
-      const result = formatPositiveFiat(fee);
+      // Act
+      const formatted = {
+        pnl: formatPnl(1234.5),
+        percentage: formatPercentage(-1234.56),
+        funding: formatFundingRate(0.0005),
+        size: formatPositionSize(1234.5),
+        fiat: formatPerpsFiat(1234.56, { ranges: PRICE_RANGES_MINIMAL_VIEW }),
+      };
 
-      // Then it returns "< $0.01"
-      expect(result).toBe('< $0.01');
+      // Assert
+      expect(formatted).toEqual({
+        pnl: '+1.234,50\u00a0$',
+        percentage: '-1.234,56%',
+        funding: '0,0500%',
+        size: '1234,5',
+        fiat: '1.234,56\u00a0$',
+      });
     });
 
-    it('formats fee normally when exactly at 0.01 threshold', () => {
-      // Given a fee at exactly the 0.01 threshold
-      const fee = 0.01;
+    it('keeps the en-US output for an English app language', () => {
+      const pnl = formatPnl(1234.5);
+      const roe = formatPercentage(10.25, 1);
 
-      // When formatting the fee
-      const result = formatPositiveFiat(fee);
+      expect(pnl).toBe('+$1,234.50');
+      expect(roe).toBe('+10.3%');
+    });
+  });
 
-      // Then it formats normally
-      expect(result).toBe('$0.01');
+  describe('formatPerpsUsdCents', () => {
+    it.each([
+      [1234.5, 'auto', '$1,234.50'],
+      [1234.5, 'always', '+$1,234.50'],
+      [-0.05, 'always', '-$0.05'],
+      [12, 'auto', '$12.00'],
+      [0, 'always', '+$0.00'],
+      [0.01, 'auto', '$0.01'],
+      [0.004, 'auto', '<$0.01'],
+      [0.004, 'always', '+<$0.01'],
+      [-0.004, 'auto', '-<$0.01'],
+      [0.005, 'auto', '<$0.01'],
+      [0.0099, 'auto', '<$0.01'],
+    ] as const)('formats %p with sign %p as %p', (amount, sign, expected) => {
+      const formatted = formatPerpsUsdCents(amount, sign);
+
+      expect(formatted).toBe(expected);
     });
 
-    it('formats fee normally when above threshold', () => {
-      // Given a fee above the 0.01 threshold
-      const fee = 1.5;
+    it('accepts a BigNumber', () => {
+      const formatted = formatPerpsUsdCents(new BigNumber('1234.5'), 'always');
 
-      // When formatting the fee
-      const result = formatPositiveFiat(fee);
+      expect(formatted).toBe('+$1,234.50');
+    });
+  });
 
-      // Then it formats normally
-      expect(result).toBe('$1.50');
+  describe('formatPercentageNumber', () => {
+    it('drops the % so a locale template can place it', () => {
+      const formatted = formatPercentageNumber(0.04567, { decimals: 2 });
+
+      expect(formatted).toBe('0.05');
     });
 
-    it('returns "< $0.01" for very small positive fees', () => {
-      // Given a very small positive fee
-      const fee = 0.0001;
+    it('returns the bare placeholder for an unknown value', () => {
+      const formatted = formatPercentageNumber(undefined);
 
-      // When formatting the fee
-      const result = formatPositiveFiat(fee);
-
-      // Then it returns "< $0.01"
-      expect(result).toBe('< $0.01');
-    });
-
-    it('returns "< $0.01" for fee just below threshold', () => {
-      // Given a fee just below the 0.01 threshold
-      const fee = 0.0099;
-
-      // When formatting the fee
-      const result = formatPositiveFiat(fee);
-
-      // Then it returns "< $0.01"
-      expect(result).toBe('< $0.01');
-    });
-
-    it('formats fee normally when just above threshold', () => {
-      // Given a fee just above the 0.01 threshold
-      const fee = 0.0101;
-
-      // When formatting the fee
-      const result = formatPositiveFiat(fee);
-
-      // Then it formats normally (rounded to $0.01)
-      expect(result).toBe('$0.01');
-    });
-
-    it('formats large fees with proper decimals', () => {
-      // Given a large fee value
-      const fee = 123.45;
-
-      // When formatting the fee
-      const result = formatPositiveFiat(fee);
-
-      // Then it formats with proper decimals
-      expect(result).toBe('$123.45');
-    });
-
-    it('strips trailing zeros for whole number fees', () => {
-      // Given a whole number fee
-      const fee = 100;
-
-      // When formatting the fee
-      const result = formatPositiveFiat(fee);
-
-      // Then trailing zeros are stripped
-      expect(result).toBe('$100');
-    });
-
-    it('handles fees with many decimal places', () => {
-      // Given a fee with many decimal places
-      const fee = 1.23456789;
-
-      // When formatting the fee
-      const result = formatPositiveFiat(fee);
-
-      // Then it rounds appropriately
-      expect(result).toBe('$1.23');
-    });
-
-    it('returns "$0" for negative zero', () => {
-      // Given a negative zero value
-      const fee = -0;
-
-      // When formatting the fee
-      const result = formatPositiveFiat(fee);
-
-      // Then it returns "$0"
-      expect(result).toBe('$0');
-    });
-
-    it('returns "< $0.01" for smallest representable positive fee', () => {
-      // Given the smallest positive fee
-      const fee = 0.00000001;
-
-      // When formatting the fee
-      const result = formatPositiveFiat(fee);
-
-      // Then it returns "< $0.01"
-      expect(result).toBe('< $0.01');
+      expect(formatted).toBe('--');
     });
   });
 
@@ -480,6 +448,630 @@ describe('formatUtils', () => {
             // stripTrailingZeros not set at options level
           }),
         ).toBe('$1,250.00'); // Range config applied: preserves .00
+      });
+    });
+  });
+
+  describe('locale-aware input formatting', () => {
+    it('preserves locale decimal separators and trailing zeros', () => {
+      expect(formatPerpsInput('1200.50', 'en-US')).toBe('1,200.50');
+      expect(formatPerpsInput('1200.50', 'de-DE')).toBe('1.200,50');
+      expect(formatPerpsInput('1200.50', 'fr-FR')).toBe('1\u202f200,50');
+    });
+
+    it('uses primary and secondary locale grouping widths', () => {
+      const value = '1234567890123.125';
+
+      const formattedValue = formatPerpsInput(value, 'hi-IN');
+
+      expect(formattedValue).toBe('12,34,56,78,90,123.125');
+    });
+
+    it('localizes integer digits for Arabic locales', () => {
+      const value = '1200.50';
+      const locale = 'ar-EG';
+      const numberFormatter = new Intl.NumberFormat(locale, {
+        useGrouping: true,
+        maximumFractionDigits: 0,
+      });
+      const decimalFormatter = new Intl.NumberFormat(locale, {
+        useGrouping: false,
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      });
+      const decimalSeparator = Array.from(decimalFormatter.format(1.1))
+        .slice(1, -1)
+        .join('');
+
+      const formattedValue = formatPerpsInput(value, locale);
+
+      expect(formattedValue).toBe(
+        `${numberFormatter.format(1200)}${decimalSeparator}50`,
+      );
+    });
+
+    it('normalizes localized Arabic digits from editable input', () => {
+      const formattedValue = formatPerpsInput('1200.50', 'ar-EG');
+
+      expect(normalizePerpsNumericInput(formattedValue, 'ar-EG')).toBe(
+        '1200.50',
+      );
+    });
+
+    it('preserves integer digits beyond the safe integer range', () => {
+      expect(formatPerpsInput('9007199254740993.125', 'en-US')).toBe(
+        '9,007,199,254,740,993.125',
+      );
+      expect(formatPerpsInput('9007199254740993.125', 'de-DE')).toBe(
+        '9.007.199.254.740.993,125',
+      );
+    });
+
+    it('formats editable values without BigInt support', () => {
+      const bigIntDescriptor = Object.getOwnPropertyDescriptor(
+        globalThis,
+        'BigInt',
+      );
+      Object.defineProperty(globalThis, 'BigInt', {
+        configurable: true,
+        value: undefined,
+      });
+      let formattedValue = '';
+
+      try {
+        formattedValue = formatPerpsInput('9007199254740993.125', 'en-US');
+      } finally {
+        if (bigIntDescriptor) {
+          Object.defineProperty(globalThis, 'BigInt', bigIntDescriptor);
+        } else {
+          Reflect.deleteProperty(globalThis, 'BigInt');
+        }
+      }
+
+      expect(formattedValue).toBe('9,007,199,254,740,993.125');
+    });
+
+    it('formats and normalizes input without formatToParts support', () => {
+      const numberFormatPrototype = Intl.NumberFormat.prototype;
+      const formatToPartsDescriptor = Object.getOwnPropertyDescriptor(
+        numberFormatPrototype,
+        'formatToParts',
+      );
+
+      Object.defineProperty(numberFormatPrototype, 'formatToParts', {
+        configurable: true,
+        value: undefined,
+      });
+
+      try {
+        const formattedEnglishInput = formatPerpsInput('1200.50', 'en-US');
+        const formattedGermanInput = formatPerpsInput('1200.50', 'de-DE');
+        const formattedFrenchInput = formatPerpsInput('1200.50', 'fr-FR');
+        const normalizedGermanInput = normalizePerpsNumericInput(
+          formattedGermanInput,
+          'de-DE',
+        );
+        const formattedPartialInput = formatPerpsInput('1000.', 'en-US');
+
+        expect(formattedEnglishInput).toBe('1,200.50');
+        expect(formattedGermanInput).toBe('1.200,50');
+        expect(formattedFrenchInput).toBe('1\u202f200,50');
+        expect(normalizedGermanInput).toBe('1200.50');
+        expect(formattedPartialInput).toBe('1,000.');
+      } finally {
+        if (formatToPartsDescriptor) {
+          Object.defineProperty(
+            numberFormatPrototype,
+            'formatToParts',
+            formatToPartsDescriptor,
+          );
+        } else {
+          Reflect.deleteProperty(numberFormatPrototype, 'formatToParts');
+        }
+      }
+    });
+
+    it('normalizes grouped values to canonical decimal input', () => {
+      expect(normalizePerpsNumericInput('1,200.50', 'en-US')).toBe('1200.50');
+      expect(normalizePerpsNumericInput('1.200,50', 'de-DE')).toBe('1200.50');
+      expect(normalizePerpsNumericInput('1200,50', 'de-DE')).toBe('1200.50');
+      expect(normalizePerpsNumericInput('1200,', 'de-DE')).toBe('1200.');
+      expect(normalizePerpsNumericInput('$1,200.50', 'de-DE')).toBe('1200.50');
+      expect(normalizePerpsNumericInput('1\u202f200,50', 'fr-FR')).toBe(
+        '1200.50',
+      );
+    });
+
+    it.each([
+      ['en-US', '1,200', '1200'],
+      ['en-US', '1.200', '1.200'],
+      ['de-DE', '1,200', '1.200'],
+      ['de-DE', '1.200', '1200'],
+      ['de-DE', '1.5', '1.5'],
+      ['fr-FR', '1,200', '1.200'],
+      ['fr-FR', '1.5', '1.5'],
+      ['fr-FR', '1\u202f200', '1200'],
+    ])('normalizes %s input "%s" to "%s"', (locale, input, expected) => {
+      expect(normalizePerpsNumericInput(input, locale)).toBe(expected);
+    });
+
+    it.each([
+      ['appending', '1.2000', '12000'],
+      ['backspacing', '1.20', '120'],
+    ])(
+      'preserves a German grouping period while %s a live-formatted integer',
+      (_operation, nextValue, expected) => {
+        const context = {
+          previousDisplayValue: '1.200',
+          previousSelection: { start: 5, end: 5 },
+        };
+
+        const normalizedValue = normalizePerpsNumericInput(
+          nextValue,
+          'de-DE',
+          context,
+        );
+
+        expect(normalizedValue).toBe(expected);
+      },
+    );
+
+    it.each([
+      ['appending', '1.2000', '12000'],
+      ['backspacing', '1.20', '120'],
+    ])(
+      'infers an end edit when %s a German grouped integer without selection context',
+      (_operation, nextValue, expected) => {
+        const context = {
+          previousDisplayValue: '1.200',
+        };
+
+        const normalizedValue = normalizePerpsNumericInput(
+          nextValue,
+          'de-DE',
+          context,
+        );
+
+        expect(normalizedValue).toBe(expected);
+      },
+    );
+
+    it('parses a whole German replacement independently when selection context is missing', () => {
+      const context = {
+        previousDisplayValue: '1.234,50',
+      };
+
+      const normalizedValue = normalizePerpsNumericInput(
+        '1.234.567',
+        'de-DE',
+        context,
+      );
+
+      expect(normalizedValue).toBe('1234567');
+    });
+
+    it('falls back to standalone parsing when the reported selection cannot explain the edit', () => {
+      const nextValue = '1.234.50';
+      const context = {
+        previousDisplayValue: '1.234,50',
+        previousSelection: { start: 0, end: 0 },
+      };
+
+      const normalizedValue = normalizePerpsNumericInput(
+        nextValue,
+        'de-DE',
+        context,
+      );
+
+      expect(normalizedValue).toBe(
+        normalizePerpsNumericInput(nextValue, 'de-DE'),
+      );
+      expect(normalizedValue).toBe('1.23450');
+    });
+
+    it('treats a selected German grouped value replaced with a period as decimal input', () => {
+      const context = {
+        previousDisplayValue: '1.200',
+        previousSelection: { start: 0, end: 5 },
+      };
+
+      const normalizedValue = normalizePerpsNumericInput(
+        '1.5',
+        'de-DE',
+        context,
+      );
+
+      expect(normalizedValue).toBe('1.5');
+    });
+
+    it('treats a new period after a German grouped integer as a decimal', () => {
+      const context = {
+        previousDisplayValue: '1.000',
+        previousSelection: { start: 5, end: 5 },
+      };
+
+      const normalizedValue = normalizePerpsNumericInput(
+        '1.000.',
+        'de-DE',
+        context,
+      );
+
+      expect(normalizedValue).toBe('1000.');
+    });
+
+    it.each([
+      ['backspacing', { start: 6, end: 6 }],
+      ['forward deleting', { start: 5, end: 5 }],
+    ])(
+      'preserves German grouping when %s a decimal separator',
+      (_operation, previousSelection) => {
+        const context = {
+          previousDisplayValue: '1.234,50',
+          previousSelection,
+        };
+
+        const normalizedValue = normalizePerpsNumericInput(
+          '1.23450',
+          'de-DE',
+          context,
+        );
+
+        expect(normalizedValue).toBe('123450');
+      },
+    );
+
+    it('treats a period replacing a German decimal separator as decimal input', () => {
+      const context = {
+        previousDisplayValue: '1.234,50',
+        previousSelection: { start: 5, end: 6 },
+      };
+
+      const normalizedValue = normalizePerpsNumericInput(
+        '1.234.50',
+        'de-DE',
+        context,
+      );
+
+      expect(normalizedValue).toBe('1234.50');
+    });
+
+    it('preserves a German grouped integer that replaces the full decimal value', () => {
+      const context = {
+        previousDisplayValue: '1.234,50',
+        previousSelection: { start: 0, end: 8 },
+      };
+
+      const normalizedValue = normalizePerpsNumericInput(
+        '1.234.567',
+        'de-DE',
+        context,
+      );
+
+      expect(normalizedValue).toBe('1234567');
+    });
+
+    it('preserves remaining German grouping after deleting a selected decimal span', () => {
+      const context = {
+        previousDisplayValue: '1.234.567,89',
+        previousSelection: { start: 5, end: 11 },
+      };
+
+      const normalizedValue = normalizePerpsNumericInput(
+        '1.2349',
+        'de-DE',
+        context,
+      );
+
+      expect(normalizedValue).toBe('12349');
+    });
+
+    it('concatenates digits when a selection removes a German decimal and adjacent digit', () => {
+      const context = {
+        previousDisplayValue: '1.234,50',
+        previousSelection: { start: 5, end: 7 },
+      };
+
+      const normalizedValue = normalizePerpsNumericInput(
+        '1.2340',
+        'de-DE',
+        context,
+      );
+
+      expect(normalizedValue).toBe('12340');
+    });
+
+    it('keeps a replacement period as decimal when the result resembles grouping', () => {
+      const context = {
+        previousDisplayValue: '1.234,500',
+        previousSelection: { start: 5, end: 6 },
+      };
+
+      const normalizedValue = normalizePerpsNumericInput(
+        '1.234.500',
+        'de-DE',
+        context,
+      );
+
+      expect(normalizedValue).toBe('1234.500');
+    });
+
+    it('keeps grouping when a selected separator is replaced with itself', () => {
+      const context = {
+        previousDisplayValue: '1.234',
+        previousSelection: { start: 1, end: 2 },
+      };
+
+      const normalizedValue = normalizePerpsNumericInput(
+        '1.234',
+        'de-DE',
+        context,
+      );
+
+      expect(normalizedValue).toBe('1234');
+    });
+
+    it.each([
+      ['en-US', '1.5', '1.5,'],
+      ['de-DE', '1,5', '1,5.'],
+    ])(
+      'ignores an alternate repeated decimal separator in %s',
+      (locale, previousDisplayValue, nextValue) => {
+        const context = {
+          previousDisplayValue,
+          previousSelection: {
+            start: previousDisplayValue.length,
+            end: previousDisplayValue.length,
+          },
+        };
+
+        const normalizedValue = normalizePerpsNumericInput(
+          nextValue,
+          locale,
+          context,
+        );
+
+        expect(normalizedValue).toBe('1.5');
+      },
+    );
+
+    it('treats an inserted comma as a decimal key in an English input', () => {
+      const context = {
+        previousDisplayValue: '1',
+        previousSelection: { start: 1, end: 1 },
+      };
+
+      const normalizedValue = normalizePerpsNumericInput(
+        '1,',
+        'en-US',
+        context,
+      );
+
+      expect(normalizedValue).toBe('1.');
+    });
+
+    it('applies contextual edits to localized Arabic digits', () => {
+      const previousDisplayValue = formatPerpsInput('1200.5', 'ar-EG');
+      const localizedZero = formatPerpsInput('0', 'ar-EG');
+      const context = {
+        previousDisplayValue,
+        previousSelection: {
+          start: previousDisplayValue.length,
+          end: previousDisplayValue.length,
+        },
+      };
+
+      const normalizedValue = normalizePerpsNumericInput(
+        `${previousDisplayValue}${localizedZero}`,
+        'ar-EG',
+        context,
+      );
+
+      expect(normalizedValue).toBe('1200.50');
+    });
+
+    it('applies and maps an appended digit with Indian grouping', () => {
+      const previousDisplayValue = formatPerpsInput('1234567', 'hi-IN');
+      const nextDisplayValue = `${previousDisplayValue}8`;
+      const context = {
+        previousDisplayValue,
+        previousSelection: {
+          start: previousDisplayValue.length,
+          end: previousDisplayValue.length,
+        },
+      };
+
+      const normalizedValue = normalizePerpsNumericInput(
+        nextDisplayValue,
+        'hi-IN',
+        context,
+      );
+      const formattedValue = formatPerpsInput(normalizedValue, 'hi-IN');
+      const selection = getPerpsFormattedInputSelection({
+        ...context,
+        nextDisplayValue,
+        nextFormattedValue: formattedValue,
+        locale: 'hi-IN',
+      });
+
+      expect(normalizedValue).toBe('12345678');
+      expect(formattedValue).toBe('1,23,45,678');
+      expect(selection).toEqual({
+        start: formattedValue.length,
+        end: formattedValue.length,
+      });
+    });
+
+    it('preserves French grouping when deleting a decimal separator', () => {
+      const context = {
+        previousDisplayValue: '1\u202f234,50',
+        previousSelection: { start: 6, end: 6 },
+      };
+
+      const normalizedValue = normalizePerpsNumericInput(
+        '1\u202f23450',
+        'fr-FR',
+        context,
+      );
+
+      expect(normalizedValue).toBe('123450');
+    });
+
+    it.each([
+      ['en-US', '1.5.', '1.5'],
+      ['de-DE', '1,5,', '1.5'],
+      ['en-US', '1,200.5.', '1200.5'],
+      ['de-DE', '1.200,5,', '1200.5'],
+    ])(
+      'ignores a repeated decimal separator in %s input "%s"',
+      (locale, input, expected) => {
+        const normalizedValue = normalizePerpsNumericInput(input, locale);
+
+        expect(normalizedValue).toBe(expected);
+      },
+    );
+
+    it('preserves partial decimal input', () => {
+      expect(normalizePerpsNumericInput('1000.', 'en-US')).toBe('1000.');
+      expect(normalizePerpsNumericInput('1000,', 'de-DE')).toBe('1000.');
+      expect(normalizePerpsNumericInput('1000.', 'de-DE')).toBe('1000.');
+      expect(formatPerpsInput('1000.', 'en-US')).toBe('1,000.');
+      expect(formatPerpsInput('1000.', 'de-DE')).toBe('1.000,');
+    });
+
+    it('returns non-numeric input unchanged', () => {
+      expect(normalizePerpsNumericInput('12abc.3', 'en-US')).toBe('12abc.3');
+      expect(formatPerpsInput('12abc.3', 'en-US')).toBe('12abc.3');
+    });
+
+    it('keeps the cursor at the end when live grouping inserts a separator', () => {
+      expect(
+        getPerpsFormattedInputSelection({
+          previousDisplayValue: '7,600',
+          nextDisplayValue: '7,6000',
+          nextFormattedValue: '76,000',
+          previousSelection: { start: 5, end: 5 },
+          locale: 'en-US',
+        }),
+      ).toEqual({ start: 6, end: 6 });
+    });
+
+    it('keeps the cursor at the end when live grouping removes a separator', () => {
+      expect(
+        getPerpsFormattedInputSelection({
+          previousDisplayValue: '76,000',
+          nextDisplayValue: '76,00',
+          nextFormattedValue: '7,600',
+          previousSelection: { start: 6, end: 6 },
+          locale: 'en-US',
+        }),
+      ).toEqual({ start: 5, end: 5 });
+    });
+
+    it('preserves the cursor when editing before a grouping separator', () => {
+      expect(
+        getPerpsFormattedInputSelection({
+          previousDisplayValue: '76,000',
+          nextDisplayValue: '765,000',
+          nextFormattedValue: '765,000',
+          previousSelection: { start: 2, end: 2 },
+          locale: 'en-US',
+        }),
+      ).toEqual({ start: 3, end: 3 });
+    });
+
+    it('preserves the cursor when inserting within repeated digits', () => {
+      expect(
+        getPerpsFormattedInputSelection({
+          previousDisplayValue: '111',
+          nextDisplayValue: '1111',
+          nextFormattedValue: '1,111',
+          previousSelection: { start: 1, end: 1 },
+          locale: 'en-US',
+        }),
+      ).toEqual({ start: 3, end: 3 });
+    });
+
+    it('preserves the cursor when backspacing within repeated digits', () => {
+      expect(
+        getPerpsFormattedInputSelection({
+          previousDisplayValue: '1,111',
+          nextDisplayValue: '1,11',
+          nextFormattedValue: '111',
+          previousSelection: { start: 3, end: 3 },
+          locale: 'en-US',
+        }),
+      ).toEqual({ start: 1, end: 1 });
+    });
+
+    it('maps selected text replacement to the formatted cursor position', () => {
+      expect(
+        getPerpsFormattedInputSelection({
+          previousDisplayValue: '76,000',
+          nextDisplayValue: '1200',
+          nextFormattedValue: '1,200',
+          previousSelection: { start: 0, end: 6 },
+          locale: 'en-US',
+        }),
+      ).toEqual({ start: 5, end: 5 });
+    });
+
+    it('maps a German grouped replacement cursor to the end of the field', () => {
+      expect(
+        getPerpsFormattedInputSelection({
+          previousDisplayValue: '1.234,50',
+          nextDisplayValue: '1.234.567',
+          nextFormattedValue: '1.234.567',
+          previousSelection: { start: 0, end: 8 },
+          locale: 'de-DE',
+        }),
+      ).toEqual({ start: 9, end: 9 });
+    });
+
+    it('maps the cursor after deleting a selected German decimal span', () => {
+      expect(
+        getPerpsFormattedInputSelection({
+          previousDisplayValue: '1.234.567,89',
+          nextDisplayValue: '1.2349',
+          nextFormattedValue: '12.349',
+          previousSelection: { start: 5, end: 11 },
+          locale: 'de-DE',
+        }),
+      ).toEqual({ start: 5, end: 5 });
+    });
+
+    it('uses locale-specific grouping when mapping live cursor position', () => {
+      expect(
+        getPerpsFormattedInputSelection({
+          previousDisplayValue: '7.600',
+          nextDisplayValue: '7.6000',
+          nextFormattedValue: '76.000',
+          previousSelection: { start: 5, end: 5 },
+          locale: 'de-DE',
+        }),
+      ).toEqual({ start: 6, end: 6 });
+    });
+
+    it('maps the cursor across localized Arabic digits', () => {
+      const locale = 'ar-EG';
+      const previousDisplayValue = formatPerpsInput('1200.5', locale);
+      const localizedZero = formatPerpsInput('0', locale);
+      const nextDisplayValue = `${previousDisplayValue}${localizedZero}`;
+      const nextFormattedValue = formatPerpsInput('1200.50', locale);
+
+      expect(
+        getPerpsFormattedInputSelection({
+          previousDisplayValue,
+          nextDisplayValue,
+          nextFormattedValue,
+          previousSelection: {
+            start: previousDisplayValue.length,
+            end: previousDisplayValue.length,
+          },
+          locale,
+        }),
+      ).toEqual({
+        start: nextFormattedValue.length,
+        end: nextFormattedValue.length,
       });
     });
   });
@@ -635,6 +1227,68 @@ describe('formatUtils', () => {
     });
   });
 
+  describe('getUniversalPriceFractionDigits', () => {
+    it('matches the decimals shown for a mid-range price like HYPE', () => {
+      expect(getUniversalPriceFractionDigits(84.491)).toBe(3);
+    });
+
+    it('matches the decimals shown for a hundreds price like ZEC', () => {
+      expect(getUniversalPriceFractionDigits(983.81)).toBe(2);
+    });
+
+    it('uses 1 decimal for prices between $1k and $10k', () => {
+      expect(getUniversalPriceFractionDigits(3000)).toBe(1);
+    });
+
+    it('uses 0 decimals for prices above $10k', () => {
+      expect(getUniversalPriceFractionDigits(123456)).toBe(0);
+    });
+
+    it('returns 0 for zero and non-finite prices', () => {
+      expect(getUniversalPriceFractionDigits(0)).toBe(0);
+      expect(getUniversalPriceFractionDigits(Number.NaN)).toBe(0);
+      expect(getUniversalPriceFractionDigits(Number.POSITIVE_INFINITY)).toBe(0);
+    });
+
+    it('returns 2 when no universal price range matches', () => {
+      const originalRanges = [...PRICE_RANGES_UNIVERSAL];
+      PRICE_RANGES_UNIVERSAL.splice(0, PRICE_RANGES_UNIVERSAL.length, {
+        condition: () => false,
+        minimumDecimals: 0,
+        maximumDecimals: 4,
+      });
+
+      try {
+        expect(getUniversalPriceFractionDigits(12.34)).toBe(2);
+      } finally {
+        PRICE_RANGES_UNIVERSAL.splice(
+          0,
+          PRICE_RANGES_UNIVERSAL.length,
+          ...originalRanges,
+        );
+      }
+    });
+
+    it('uses maximum decimals when the matching range has no significant digits', () => {
+      const originalRanges = [...PRICE_RANGES_UNIVERSAL];
+      PRICE_RANGES_UNIVERSAL.splice(0, PRICE_RANGES_UNIVERSAL.length, {
+        condition: () => true,
+        minimumDecimals: 0,
+        maximumDecimals: 4,
+      });
+
+      try {
+        expect(getUniversalPriceFractionDigits(12.34)).toBe(4);
+      } finally {
+        PRICE_RANGES_UNIVERSAL.splice(
+          0,
+          PRICE_RANGES_UNIVERSAL.length,
+          ...originalRanges,
+        );
+      }
+    });
+  });
+
   describe('formatPnl', () => {
     it('should format positive PnL with + prefix', () => {
       expect(formatPnl(100)).toBe('+$100.00');
@@ -652,10 +1306,10 @@ describe('formatUtils', () => {
       expect(formatPnl(-987654.32)).toBe('-$987,654.32');
     });
 
-    it('should handle invalid inputs', () => {
-      expect(formatPnl('invalid')).toBe('$0.00');
-      expect(formatPnl(NaN)).toBe('$0.00');
-      expect(formatPnl('')).toBe('$0.00');
+    it('returns the missing-value placeholder for non-numeric PnL', () => {
+      expect(formatPnl('invalid')).toBe(PERPS_CONSTANTS.FallbackPriceDisplay);
+      expect(formatPnl(NaN)).toBe(PERPS_CONSTANTS.FallbackPriceDisplay);
+      expect(formatPnl('')).toBe(PERPS_CONSTANTS.FallbackPriceDisplay);
     });
 
     it('should round to 2 decimal places', () => {
@@ -681,10 +1335,16 @@ describe('formatUtils', () => {
       expect(formatPercentage(-99.999)).toBe('-100.00%');
     });
 
-    it('should handle invalid inputs', () => {
-      expect(formatPercentage('invalid')).toBe('0.00%');
-      expect(formatPercentage(NaN)).toBe('0.00%');
-      expect(formatPercentage('')).toBe('0.00%');
+    it('returns the missing-value placeholder for non-numeric percentages', () => {
+      expect(formatPercentage('invalid')).toBe(
+        PERPS_CONSTANTS.FallbackPercentageDisplay,
+      );
+      expect(formatPercentage(NaN)).toBe(
+        PERPS_CONSTANTS.FallbackPercentageDisplay,
+      );
+      expect(formatPercentage('')).toBe(
+        PERPS_CONSTANTS.FallbackPercentageDisplay,
+      );
     });
 
     it('should round to 2 decimal places', () => {
@@ -693,142 +1353,55 @@ describe('formatUtils', () => {
     });
   });
 
-  describe('formatLargeNumber', () => {
-    it('should format billions with B suffix (default no decimals)', () => {
-      expect(formatLargeNumber(1000000000)).toBe('1B');
-      expect(formatLargeNumber('2500000000')).toBe('3B');
-      expect(formatLargeNumber(12300000000)).toBe('12B');
-    });
-
-    it('should format billions with configured decimals', () => {
-      expect(formatLargeNumber(1000000000, { decimals: 1 })).toBe('1.0B');
-      expect(formatLargeNumber('2500000000', { decimals: 1 })).toBe('2.5B');
-      expect(formatLargeNumber(12300000000, { decimals: 2 })).toBe('12.30B');
-    });
-
-    it('should format millions with M suffix (default no decimals)', () => {
-      expect(formatLargeNumber(1000000)).toBe('1M');
-      expect(formatLargeNumber('2500000')).toBe('3M');
-      expect(formatLargeNumber(123456789)).toBe('123M');
-    });
-
-    it('should format millions with configured decimals', () => {
-      expect(formatLargeNumber(1000000, { decimals: 1 })).toBe('1.0M');
-      expect(formatLargeNumber('2500000', { decimals: 1 })).toBe('2.5M');
-      expect(formatLargeNumber(123456789, { decimals: 2 })).toBe('123.46M');
-    });
-
-    it('should format thousands with K suffix (default no decimals)', () => {
-      expect(formatLargeNumber(1000)).toBe('1K');
-      expect(formatLargeNumber('2500')).toBe('3K');
-      expect(formatLargeNumber(123456)).toBe('123K');
-    });
-
-    it('should format thousands with configured decimals', () => {
-      expect(formatLargeNumber(1000, { decimals: 1 })).toBe('1.0K');
-      expect(formatLargeNumber('2500', { decimals: 2 })).toBe('2.50K');
-      expect(formatLargeNumber(123456, { decimals: 1 })).toBe('123.5K');
-    });
-
-    it('should format numbers < 1000 with 2 decimal places by default', () => {
-      expect(formatLargeNumber(999)).toBe('999.00');
-      expect(formatLargeNumber('123.45')).toBe('123.45');
-      expect(formatLargeNumber(0)).toBe('0.00');
-    });
-
-    it('should format numbers < 1000 with configured raw decimals', () => {
-      expect(formatLargeNumber(999, { rawDecimals: 0 })).toBe('999');
-      expect(formatLargeNumber('123.45', { rawDecimals: 3 })).toBe('123.450');
-      expect(formatLargeNumber(0, { rawDecimals: 1 })).toBe('0.0');
-    });
-
-    it('should handle invalid inputs', () => {
-      expect(formatLargeNumber('invalid')).toBe('0');
-      expect(formatLargeNumber(NaN)).toBe('0');
-      expect(formatLargeNumber('')).toBe('0');
-    });
-
-    it('should handle negative numbers', () => {
-      expect(formatLargeNumber(-1000000)).toBe('-1M');
-      expect(formatLargeNumber(-2500)).toBe('-3K');
-      expect(formatLargeNumber(-999)).toBe('-999.00');
-    });
-
-    it('should handle negative numbers with decimals', () => {
-      expect(formatLargeNumber(-1000000, { decimals: 1 })).toBe('-1.0M');
-      expect(formatLargeNumber(-2500, { decimals: 2 })).toBe('-2.50K');
-      expect(formatLargeNumber(-999, { rawDecimals: 0 })).toBe('-999');
-    });
-
-    it('should handle edge cases at boundaries', () => {
-      expect(formatLargeNumber(999999999)).toBe('1000M');
-      expect(formatLargeNumber(999999)).toBe('1000K');
-      expect(formatLargeNumber(999.99)).toBe('999.99');
-    });
-  });
-
   describe('formatVolume', () => {
-    it('should format volume with appropriate decimals by default', () => {
-      expect(formatVolume(1234567890)).toBe('$1.23B'); // B: 2 decimals
-      expect(formatVolume(12345678)).toBe('$12.35M'); // M: 2 decimals
-      expect(formatVolume(123456)).toBe('$123K'); // K: 0 decimals
-      expect(formatVolume(999)).toBe('$999.00'); // Under 1K: 2 decimals
+    it('formats USD volume through Core compact volume', () => {
+      const volumes = [1234567890, 12345678, 123456, 999.5, 0];
+
+      const results = volumes.map((volume) => formatVolume(volume));
+
+      expect(results).toStrictEqual([
+        '$1.23B',
+        '$12.35M',
+        '$123K',
+        '$999.50',
+        '$0.00',
+      ]);
     });
 
-    it('should allow configurable decimals', () => {
-      expect(formatVolume(1234567890, 0)).toBe('$1B');
-      expect(formatVolume(12345678, 1)).toBe('$12.3M');
-      expect(formatVolume(123456, 3)).toBe('$123.456K');
+    it('moves a volume that rounds up to 1,000 to the next scale', () => {
+      const result = formatVolume(999999);
+
+      expect(result).toBe('$1.00M');
     });
 
-    it('should handle zero volume', () => {
-      expect(formatVolume(0)).toBe('$0.00');
-      expect(formatVolume('0')).toBe('$0.00');
-      expect(formatVolume(0, 0)).toBe('$0');
+    it('returns the price placeholder for a missing volume', () => {
+      const values = ['invalid', NaN, Infinity, undefined];
+
+      const results = values.map((value) => formatVolume(value));
+
+      expect(results).toStrictEqual(['$---', '$---', '$---', '$---']);
     });
 
-    it('should handle invalid inputs', () => {
-      expect(formatVolume('invalid')).toBe('$---');
-      expect(formatVolume(NaN)).toBe('$---');
-      expect(formatVolume(Infinity)).toBe('$---');
-    });
+    it('follows the app language', () => {
+      const originalLocale = I18n.locale;
+      I18n.locale = 'de';
 
-    it('should handle negative volume', () => {
-      expect(formatVolume(-1000000)).toBe('-$1.00M'); // M: 2 decimals
-      expect(formatVolume(-1234)).toBe('-$1K'); // K: 0 decimals by default
-      expect(formatVolume(-1234, 0)).toBe('-$1K'); // Explicit 0 decimals
-    });
+      const result = formatVolume(1234567);
 
-    it('should handle very large volumes', () => {
-      expect(formatVolume(1000000000000)).toBe('$1.00T');
-      expect(formatVolume(2500000000000)).toBe('$2.50T');
-      expect(formatVolume(2500000000000, 0)).toBe('$3T');
+      I18n.locale = originalLocale;
+      expect(result).toBe('1,23M\u00a0$');
     });
   });
 
-  describe('formatCoinVolume', () => {
-    it('formats candle volume without a USD prefix', () => {
-      const volume = 0.33;
+  describe('formatPerpsCompact', () => {
+    it('formats base-asset sizes without a currency symbol', () => {
+      const sizes = [0.33, 123456, -1000000];
 
-      const result = formatCoinVolume(volume);
+      const results = sizes.map((size) =>
+        formatPerpsCompact(size, { field: 'orderBookSize' }),
+      );
 
-      expect(result).toBe('0.33');
-    });
-
-    it('keeps magnitude suffixes without a dollar sign', () => {
-      const volume = 123456;
-
-      const result = formatCoinVolume(volume);
-
-      expect(result).toBe('123K');
-    });
-
-    it('keeps the minus sign in front of negative coin volume', () => {
-      const volume = -1000000;
-
-      const result = formatCoinVolume(volume);
-
-      expect(result).toBe('-1.00M');
+      expect(results).toStrictEqual(['0.33', '123.5K', '-1.0M']);
     });
   });
 
@@ -860,10 +1433,12 @@ describe('formatUtils', () => {
       expect(formatPositionSize(1)).toBe('1'); // exactly at threshold
     });
 
-    it('should handle invalid inputs', () => {
-      expect(formatPositionSize('invalid')).toBe('0');
-      expect(formatPositionSize(NaN)).toBe('0');
-      expect(formatPositionSize('')).toBe('0');
+    it('returns the missing-value placeholder for non-numeric sizes', () => {
+      expect(formatPositionSize('invalid')).toBe(
+        PERPS_CONSTANTS.FallbackDataDisplay,
+      );
+      expect(formatPositionSize(NaN)).toBe(PERPS_CONSTANTS.FallbackDataDisplay);
+      expect(formatPositionSize('')).toBe(PERPS_CONSTANTS.FallbackDataDisplay);
     });
 
     it('should handle zero', () => {
@@ -917,37 +1492,126 @@ describe('formatUtils', () => {
     });
   });
 
+  describe('formatLiquidationDistance', () => {
+    it('formats the distance from entry to liquidation as a percentage', () => {
+      expect(formatLiquidationDistance(100, 70)).toBe('30.00%');
+      expect(formatLiquidationDistance(100, 130)).toBe('30.00%');
+      expect(formatLiquidationDistance('103.02', '70.45')).toBe('31.62%');
+    });
+
+    it('follows the app language', () => {
+      const originalLocale = I18n.locale;
+      I18n.locale = 'de';
+
+      const result = formatLiquidationDistance(100, 70);
+
+      I18n.locale = originalLocale;
+      expect(result).toBe('30,00%');
+    });
+
+    it('returns undefined when either price is unusable', () => {
+      expect(formatLiquidationDistance(100, undefined)).toBeUndefined();
+      expect(formatLiquidationDistance(null, 70)).toBeUndefined();
+      expect(formatLiquidationDistance(100, '0')).toBeUndefined();
+      expect(formatLiquidationDistance(0, 70)).toBeUndefined();
+      expect(formatLiquidationDistance(100, 'abc')).toBeUndefined();
+      expect(formatLiquidationDistance(100, Infinity)).toBeUndefined();
+    });
+  });
+
+  describe('formatCrossMarginRatio', () => {
+    it.each([
+      [0.174, '17.4%'],
+      [0.634, '63.4%'],
+      [0.63, '63%'],
+      [0.30004, '30%'],
+      [0, '0%'],
+      [0.0255, '2.6%'],
+      [0.1245, '12.5%'],
+    ])('formats %s as an unsigned percentage (%s)', (ratio, expected) => {
+      expect(formatCrossMarginRatio(ratio, 'en-US')).toBe(expected);
+    });
+
+    it('follows the locale decimal separator', () => {
+      expect(formatCrossMarginRatio(0.174, 'de-DE')).toMatch(/^17,4\s?%$/u);
+    });
+  });
+
+  describe('wrappers bound to the app language', () => {
+    const originalLocale = I18n.locale;
+
+    afterEach(() => {
+      I18n.locale = originalLocale;
+    });
+
+    it.each([
+      {
+        locale: 'en',
+        slippage: '0.5',
+        funding: '-$1,234.50',
+        payment: '-$0.50',
+        duration: '1 hr 30 min',
+        leverage: '2.53x',
+      },
+      {
+        locale: 'de',
+        slippage: '0,5',
+        funding: '-1.234,50 $',
+        payment: '-0,50 $',
+        duration: '1 Std. 30 Min.',
+        leverage: '2,53x',
+      },
+    ])(
+      'formats in $locale',
+      ({ locale, slippage, funding, payment, duration, leverage }) => {
+        I18n.locale = locale;
+
+        expect(formatMaxSlippageNumber(300)).toBe('3');
+        expect(formatMaxSlippageNumber(50)).toBe(slippage);
+        expect(formatPositionFunding(1234.5).replace(/\s/g, ' ')).toBe(funding);
+        expect(formatFundingPayment(-0.5).replace(/\s/g, ' ')).toBe(payment);
+        expect(formatPerpsDuration(5_400_000).replace(/\s/g, ' ')).toBe(
+          duration,
+        );
+        expect(formatLeverage(2.53)).toBe(leverage);
+      },
+    );
+
+    it.each(['en', 'de'])(
+      'shows placeholders for missing values in %s',
+      (locale) => {
+        I18n.locale = locale;
+
+        expect(formatPositionFunding(undefined)).toBe('$---');
+        expect(formatPositionFunding('')).toBe('$---');
+        expect(formatFundingPayment(undefined)).toBe('$---');
+        expect(formatPerpsDuration(undefined)).toBe('--');
+      },
+    );
+  });
+
   describe('formatLeverage', () => {
-    it('should format leverage with x suffix', () => {
-      expect(formatLeverage(2)).toBe('2.0x');
-      expect(formatLeverage('5.5')).toBe('5.5x');
-      expect(formatLeverage(10.25)).toBe('10.3x');
+    it.each([
+      [2, '2x'],
+      ['5.5', '5.5x'],
+      [2.789, '2.79x'],
+      [0.2, '0.2x'],
+      [1000, '1,000x'],
+    ])('formats %s as %s', (leverage, expected) => {
+      expect(formatLeverage(leverage)).toBe(expected);
     });
 
-    it('should handle edge cases', () => {
-      expect(formatLeverage(0)).toBe('0.0x');
-      expect(formatLeverage('1')).toBe('1.0x');
-      expect(formatLeverage(100.999)).toBe('101.0x');
-    });
+    it.each([undefined, null, '', 'invalid', NaN, -2.5])(
+      'shows the placeholder for %s',
+      (leverage) => {
+        expect(formatLeverage(leverage)).toBe(
+          PERPS_CONSTANTS.FallbackDataDisplay,
+        );
+      },
+    );
 
-    it('should handle invalid inputs', () => {
-      expect(formatLeverage('invalid')).toBe('1x');
-      expect(formatLeverage(NaN)).toBe('1x');
-      expect(formatLeverage('')).toBe('1x');
-    });
-
-    it('should handle negative leverage', () => {
-      expect(formatLeverage(-2.5)).toBe('-2.5x');
-    });
-
-    it('should round to 1 decimal place', () => {
-      expect(formatLeverage(2.789)).toBe('2.8x');
-      expect(formatLeverage(15.123)).toBe('15.1x');
-    });
-
-    it('should handle very large leverage values', () => {
-      expect(formatLeverage(999.9)).toBe('999.9x');
-      expect(formatLeverage('1000')).toBe('1000.0x');
+    it('keeps a requested fixed precision', () => {
+      expect(formatLeverage(2, { minimumFractionDigits: 2 })).toBe('2.00x');
     });
   });
 
@@ -971,6 +1635,22 @@ describe('formatUtils', () => {
       expect(parseCurrencyString(null as any)).toBe(0);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       expect(parseCurrencyString(undefined as any)).toBe(0);
+    });
+
+    // A dust balance below 1e-6 serializes to exponential notation, whose
+    // exponent sign was being read as a negative amount.
+    it('reads exponential dust balances as small positives, not negatives', () => {
+      expect(parseCurrencyString('1.1e-7')).toBe(1.1e-7);
+      expect(parseCurrencyString('1e-7')).toBe(1e-7);
+      expect(parseCurrencyString('2.5e-8')).toBe(2.5e-8);
+    });
+
+    it('keeps a genuinely negative exponential negative', () => {
+      expect(parseCurrencyString('-1.1e-7')).toBe(-1.1e-7);
+    });
+
+    it('formats an exponential dust balance as zero rather than a negative', () => {
+      expect(formatPerpsBalance('1.1e-7')).toBe('$0');
     });
   });
 
@@ -1023,41 +1703,14 @@ describe('formatUtils', () => {
       expect(formatPerpsBalance('$50.389')).toBe('$50.38');
     });
 
-    it('returns zero for null, undefined, or empty input', () => {
-      expect(formatPerpsBalance(null)).toBe('$0');
-      expect(formatPerpsBalance(undefined)).toBe('$0');
-      expect(formatPerpsBalance('')).toBe('$0');
-    });
-  });
-
-  describe('parsePercentageString', () => {
-    it('should parse formatted percentage strings', () => {
-      expect(parsePercentageString('+2.50%')).toBe(2.5);
-      expect(parsePercentageString('-10.75%')).toBe(-10.75);
-      expect(parsePercentageString('5%')).toBe(5);
-      expect(parsePercentageString('0%')).toBe(0);
-      expect(parsePercentageString('+0.00%')).toBe(0);
-    });
-
-    it('should handle strings without percentage symbols', () => {
-      expect(parsePercentageString('2.5')).toBe(2.5);
-      expect(parsePercentageString('-10.75')).toBe(-10.75);
-      expect(parsePercentageString('+5')).toBe(5);
-    });
-
-    it('should handle spaces in the string', () => {
-      expect(parsePercentageString('+ 2.50 %')).toBe(2.5);
-      expect(parsePercentageString(' -10.75% ')).toBe(-10.75);
-    });
-
-    it('should handle invalid inputs', () => {
-      expect(parsePercentageString('')).toBe(0);
-      expect(parsePercentageString('abc')).toBe(0);
-      expect(parsePercentageString('%')).toBe(0);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      expect(parsePercentageString(undefined as any)).toBe(0);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      expect(parsePercentageString(null as any)).toBe(0);
+    it('returns the placeholder for null, undefined, or empty input', () => {
+      expect(formatPerpsBalance(null)).toBe(
+        PERPS_CONSTANTS.FallbackPriceDisplay,
+      );
+      expect(formatPerpsBalance(undefined)).toBe(
+        PERPS_CONSTANTS.FallbackPriceDisplay,
+      );
+      expect(formatPerpsBalance('')).toBe(PERPS_CONSTANTS.FallbackPriceDisplay);
     });
   });
 
@@ -1467,6 +2120,21 @@ describe('formatUtils', () => {
               includeCurrencySymbol: false,
             }),
           ).toBe('2.1946');
+        });
+
+        it('groups thousands in a venue-precision price', () => {
+          const formatted = formatPerpsPrice(75231, { szDecimals: 5 });
+
+          expect(formatted).toBe('$75,231');
+        });
+
+        it('formats a venue-precision price in the app language', () => {
+          I18n.locale = 'de';
+
+          const formatted = formatPerpsPrice(1234.5, { szDecimals: 2 });
+          I18n.locale = 'en-US';
+
+          expect(formatted).toBe('1.234,5\u00a0$');
         });
 
         it('falls back to universal price ranges when szDecimals is null', () => {
@@ -2145,5 +2813,72 @@ describe('formatUtils', () => {
       expect(formatPositionTriggerSummary({ count: 0 })).toBeNull();
       expect(formatPositionTriggerSummary({ price: '0' })).toBeNull();
     });
+  });
+
+  describe('formatLimitPriceInput', () => {
+    it('returns empty for absent or zero input', () => {
+      expect(formatLimitPriceInput('')).toBe('');
+      expect(formatLimitPriceInput('0')).toBe('');
+    });
+
+    it('preserves a trailing decimal point while typing', () => {
+      expect(formatLimitPriceInput('12.')).toBe('$12.');
+    });
+
+    it('preserves trailing zeros after the decimal while typing', () => {
+      expect(formatLimitPriceInput('12.50')).toBe('$12.50');
+    });
+
+    it('formats a complete number', () => {
+      expect(formatLimitPriceInput('3000')).toBe('$3,000');
+    });
+
+    it('caps the draft at DECIMAL_PRECISION_CONFIG.MaxPriceDecimals, as the input mask does', () => {
+      expect(formatLimitPriceInput('0.1234567')).toBe('$0.123456');
+    });
+
+    it.each([
+      ['1234.', '1.234,\u00a0$'],
+      ['1234.50', '1.234,50\u00a0$'],
+      ['1234.5', '1.234,5\u00a0$'],
+    ])('keeps the draft %s in German number order', (draft, expected) => {
+      // Arrange
+      I18n.locale = 'de';
+
+      // Act
+      const formatted = formatLimitPriceInput(draft);
+      I18n.locale = 'en-US';
+
+      // Assert
+      expect(formatted).toBe(expected);
+    });
+
+    it.each([
+      ['before', (money: string) => money.replace('$', '1US$'), '1US$1,234.5'],
+      [
+        'after',
+        (money: string) => `${money.replace('$', '')}\u00a0US$1`,
+        '1,234.5\u00a0US$1',
+      ],
+    ])(
+      'keeps a currency symbol %s the amount whole when it contains the digit 1',
+      (_position, decorate, expected) => {
+        // Arrange
+        const en = createFormatters({ locale: 'en' });
+        jest.mocked(getFormatters).mockReturnValue({
+          ...en,
+          formatCurrency: (...args) => decorate(en.formatCurrency(...args)),
+        });
+
+        // Act
+        const formatted = formatLimitPriceInput('1234.5');
+        jest
+          .mocked(getFormatters)
+          .mockImplementation((...args) => mockActualGetFormatters(...args));
+
+        // Assert
+        expect(formatted).toBe(expected);
+      },
+    );
   });
 });

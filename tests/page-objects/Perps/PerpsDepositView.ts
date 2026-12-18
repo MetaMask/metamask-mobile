@@ -1,11 +1,20 @@
+import { TransactionPayComponentIDs } from '../../../app/components/Views/confirmations/ConfirmationView.testIds';
 import Matchers from '../../framework/Matchers';
 import Gestures from '../../framework/Gestures';
 import Assertions from '../../framework/Assertions';
+import Utilities from '../../framework/Utilities';
 import { type AppiumElement, PlatformDetector } from '../../framework';
 
 const TIMEOUT = {
   KEYPAD_DIGIT: 10000,
+  KEYPAD_INITIAL_PROBE: 2000,
+  CLEAR_AMOUNT: 15000,
 } as const;
+
+export function isZeroAmountLabel(label: string): boolean {
+  const trimmed = label.trim();
+  return trimmed === '0' || trimmed === '$0' || trimmed === '$0.00';
+}
 
 class PerpsDepositView {
   // Custom deposit keypad container
@@ -16,6 +25,14 @@ class PerpsDepositView {
   /** Amount input - wdio PerpsDepositScreen uses 'custom-amount-input' for isAmountInputVisible */
   get amountInput(): Promise<AppiumElement> {
     return Matchers.getElementByID('custom-amount-input');
+  }
+
+  get amountValue(): Promise<AppiumElement> {
+    return Matchers.getElementByID(TransactionPayComponentIDs.AMOUNT_VALUE);
+  }
+
+  get keypadDeleteButton(): Promise<AppiumElement> {
+    return Matchers.getElementByID('keypad-delete-button');
   }
 
   /** Add funds button - wdio uses getElementByText('Add funds') for isAddFundsVisible */
@@ -53,11 +70,80 @@ class PerpsDepositView {
     return Matchers.getElementByText('USDC');
   }
 
-  async expectLoaded(): Promise<void> {
+  async expectLoaded(timeout = 15000): Promise<void> {
     await Assertions.expectElementToBeVisible(this.keypad, {
       description: 'Deposit keyboard is visible',
-      timeout: 15000,
+      timeout,
     });
+  }
+
+  /**
+   * Ensures the deposit keypad is open. When deposit prefill auto-submits a
+   * prefilled amount (e.g. 50% of USDC balance), the screen lands in Review
+   * stage with `deposit-keyboard` collapsed. Uses a non-recovering short probe
+   * first so InterruptingScreenGuard is not triggered when the keypad is simply
+   * closed, then taps `custom-amount-input` to open the keypad.
+   */
+  async ensureKeypadOpen(timeout = 20000): Promise<void> {
+    const isOpen = await Utilities.isElementVisible(
+      this.keypad,
+      TIMEOUT.KEYPAD_INITIAL_PROBE,
+    );
+    if (isOpen) {
+      return;
+    }
+
+    await Gestures.waitAndTap(this.amountInput, {
+      elemDescription: 'Custom amount display (open keypad)',
+      timeout,
+    });
+    await Assertions.expectElementToBeVisible(this.keypad, {
+      description: 'Deposit keyboard is visible after tapping amount',
+      timeout,
+    });
+  }
+
+  private async readAmountLabel(): Promise<string> {
+    const el = await this.amountValue;
+    const attr = PlatformDetector.isAndroid() ? 'content-desc' : 'label';
+    const attrValue = (await el.getAttribute(attr))?.trim();
+    if (attrValue) {
+      return attrValue;
+    }
+    return (await el.textContent()).trim();
+  }
+
+  /**
+   * Clears any prefilled amount (e.g. "$7.03") via long-press on the keypad
+   * delete button until the amount reads "0". No-op when already "0".
+   */
+  async clearAmountIfPrefilled(
+    timeout: number = TIMEOUT.CLEAR_AMOUNT,
+  ): Promise<void> {
+    const current = await this.readAmountLabel();
+    if (isZeroAmountLabel(current)) {
+      return;
+    }
+
+    await Utilities.executeWithRetry(
+      async () => {
+        await Gestures.longPress(this.keypadDeleteButton, {
+          duration: 600,
+          elemDescription: 'Keypad delete button (clear prefilled amount)',
+          timeout,
+        });
+        await Assertions.expectElementToHaveLabel(this.amountValue, '0', {
+          description: 'Amount should be 0 after clearing prefilled value',
+          exact: true,
+          timeout: 2000,
+        });
+      },
+      {
+        timeout,
+        interval: 400,
+        description: 'Clear prefilled Perps deposit amount until 0',
+      },
+    );
   }
 
   async selectUSDC(): Promise<void> {
@@ -81,13 +167,21 @@ class PerpsDepositView {
     });
   }
 
+  // Match by testID, not text: the digit also appears elsewhere on screen
+  // (e.g. the user's USDC balance), so a text match can tap the wrong element.
+  getKeypadKey(digit: string): Promise<AppiumElement> {
+    const keyName = digit === '.' ? 'keypad-key-dot' : `keypad-key-${digit}`;
+    if (PlatformDetector.isAndroid()) {
+      return Matchers.getElementByID(keyName);
+    }
+    return Matchers.getElementByNativeXPath(
+      `//*[contains(@name,'${keyName}')]`,
+    );
+  }
+
   async typeUSD(amount: string): Promise<void> {
-    const isAndroid = PlatformDetector.isAndroid();
     for (const digit of amount) {
-      const keyName = digit === '.' ? 'keypad-key-dot' : `keypad-key-${digit}`;
-      const digitEl = isAndroid
-        ? Matchers.getElementByText(digit)
-        : Matchers.getElementByNativeXPath(`//*[contains(@name,'${keyName}')]`);
+      const digitEl = this.getKeypadKey(digit);
       await Assertions.expectElementToBeVisible(digitEl, {
         timeout: TIMEOUT.KEYPAD_DIGIT,
         description: `Keypad digit ${digit} should be visible`,

@@ -75,6 +75,7 @@ describe('deriveNextImmersveAction', () => {
       type: 'kyc',
       url: 'https://verify.immersve.com',
       ctaHint: undefined,
+      reasons: [],
     });
   });
 
@@ -87,6 +88,7 @@ describe('deriveNextImmersveAction', () => {
       type: 'kyc',
       url: 'https://verify.immersve.com',
       ctaHint,
+      reasons: [],
     });
   });
 
@@ -102,6 +104,27 @@ describe('deriveNextImmersveAction', () => {
       type: 'kyc',
       url: 'https://verify.immersve.com',
       ctaHint: 'KYC_INFORMATION_NEEDED',
+      reasons: [],
+    });
+  });
+
+  it('carries reason codes on a KYC action', () => {
+    expect(
+      deriveNextImmersveAction([
+        {
+          ...kycUrl,
+          ctaHint: 'KYC_INFORMATION_NEEDED',
+          params: {
+            ...kycUrl.params,
+            reasons: [{ code: 'ID_DOCUMENT_EXPIRED', description: 'partner' }],
+          },
+        },
+      ]),
+    ).toStrictEqual({
+      type: 'kyc',
+      url: 'https://verify.immersve.com',
+      ctaHint: 'KYC_INFORMATION_NEEDED',
+      reasons: ['ID_DOCUMENT_EXPIRED'],
     });
   });
 
@@ -111,13 +134,36 @@ describe('deriveNextImmersveAction', () => {
     );
   });
 
-  it('returns funding with the smart_contract_write params', () => {
-    const result = deriveNextImmersveAction([funding, amlPending]);
+  it('returns funding with the smart_contract_write params once identity is ok', () => {
+    const result = deriveNextImmersveAction([funding, ok('kyc'), ok('aml')]);
     expect(result.type).toBe('funding');
     if (result.type === 'funding') {
       expect(result.write.method).toBe('approve');
       expect(result.write.params._spender).toBe('0xSpender');
     }
+  });
+
+  it('holds on pending while KYC is outstanding even if funding is ready', () => {
+    expect(
+      deriveNextImmersveAction([
+        funding,
+        { stage: 'kyc', status: 'pending' },
+        ok('aml'),
+      ]).type,
+    ).toBe('pending');
+  });
+
+  it('holds on pending while AML is outstanding even if funding is ready', () => {
+    expect(
+      deriveNextImmersveAction([funding, amlPending, ok('kyc')]).type,
+    ).toBe('pending');
+  });
+
+  it('returns rejected over funding when KYC is blocked', () => {
+    expect(
+      deriveNextImmersveAction([funding, { stage: 'kyc', status: 'blocked' }])
+        .type,
+    ).toBe('rejected');
   });
 
   it('returns pending when only pending stages remain', () => {
@@ -139,22 +185,67 @@ describe('deriveNextImmersveAction', () => {
   it('returns rejected when a KYC stage is permanently blocked', () => {
     expect(
       deriveNextImmersveAction([{ stage: 'kyc', status: 'blocked' }]),
-    ).toStrictEqual({ type: 'rejected', retryUrl: undefined });
+    ).toStrictEqual({ type: 'rejected', reasons: [] });
   });
 
-  it('returns rejected with the retry url on a failed KYC check', () => {
+  it('keeps the final reason code of a blocked check', () => {
     expect(
       deriveNextImmersveAction([
         {
           stage: 'kyc',
-          status: 'kyc_check_failed',
+          status: 'blocked',
+          params: { reasons: [{ code: 'INELIGIBLE', description: 'x' }] },
+        },
+      ]),
+    ).toStrictEqual({ type: 'rejected', reasons: ['INELIGIBLE'] });
+  });
+
+  it('does not retry a blocked check even when a new KYC link is present', () => {
+    expect(
+      deriveNextImmersveAction([
+        { stage: 'kyc', status: 'blocked' },
+        {
+          stage: 'kyc',
+          status: 'action-required',
+          actionType: 'follow_kyc_url',
           params: { kycUrl: 'https://verify.immersve.com/retry' },
         },
       ]),
+    ).toStrictEqual({ type: 'rejected', reasons: [] });
+  });
+
+  it('returns kyc, not rejected, for a failed check Immersve allows to retry', () => {
+    expect(
+      deriveNextImmersveAction([
+        {
+          stage: 'kyc',
+          status: 'action-required',
+          actionType: 'follow_kyc_url',
+          params: {
+            kycUrl: 'https://verify.immersve.com/retry',
+            ctaHint: 'KYC_INFORMATION_NEEDED',
+            reasons: [
+              { code: 'ID_DOCUMENT_EXPIRED', description: 'x' },
+              { code: 'BIOMETRICS_FAILED', description: 'y' },
+            ],
+          },
+        },
+      ]),
     ).toStrictEqual({
-      type: 'rejected',
-      retryUrl: 'https://verify.immersve.com/retry',
+      type: 'kyc',
+      url: 'https://verify.immersve.com/retry',
+      ctaHint: 'KYC_INFORMATION_NEEDED',
+      reasons: ['ID_DOCUMENT_EXPIRED', 'BIOMETRICS_FAILED'],
     });
+  });
+
+  it('prefers a rejection over expected spend', () => {
+    expect(
+      deriveNextImmersveAction([
+        expectedSpend,
+        { stage: 'kyc', status: 'blocked' },
+      ]).type,
+    ).toBe('rejected');
   });
 
   it('prioritises rejected over pending', () => {

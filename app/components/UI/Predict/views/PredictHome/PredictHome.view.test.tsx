@@ -12,9 +12,25 @@ import '../../../../../../tests/component-view/mocks';
 import Engine from '../../../../../../app/core/Engine';
 import {
   renderPredictHomeView,
+  renderPredictHomeViewWithRoutes,
   renderPredictMarketListRoute,
 } from '../../../../../../tests/component-view/renderers/predictHome';
-import { cleanup, fireEvent, waitFor } from '@testing-library/react-native';
+import {
+  getRouteParamsProbeTestId,
+  getRouteProbeTestId,
+} from '../../../../../../tests/component-view/render';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
+import Routes from '../../../../../constants/navigation/Routes';
+import NetInfo from '@react-native-community/netinfo';
+import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
+import { strings } from '../../../../../../locales/i18n';
+import { PredictVenueSelectorTestIds } from '../../../PredictNext/venueSelection';
 import {
   PredictHomeSelectorsIDs,
   PredictMarketListSelectorsIDs,
@@ -24,10 +40,18 @@ import { PREDICT_HEADER_STACKED_TEST_IDS } from '../../components/PredictHeaderS
 import { MOCK_PREDICT_LIVE_SPORT_MARKET } from '../../../../../../tests/component-view/fixtures/predict';
 import { PredictEventValues } from '../../constants/eventNames';
 import { PredictFeedBannerSelectorsIDs } from '../../components/PredictFeedBanner';
+import { FLOATING_HEADER_FADE_TEST_ID } from '../../../../../component-library/components-temp/HeaderGlass';
 import {
   PredictFeedBannerPosition,
   PredictFeedBannerSeverity,
 } from '../../constants/feedBanner';
+
+import {
+  setPolymarketUnavailable,
+  resetPolymarketEdgeBlockedForTesting,
+} from '../../providers/polymarket/edgeBlock';
+import { PREDICT_OFFLINE_TEST_IDS } from '../../components/PredictOffline/PredictOffline.testIds';
+import { PREDICT_TRENDING_SECTION_TEST_IDS } from './components/PredictTrendingSection/PredictTrendingSection.testIds';
 
 const SEARCH_PLACEHOLDER = 'Search prediction markets';
 const PREDICTIONS_TITLE = 'Predictions';
@@ -68,6 +92,40 @@ const feedBannerEnabledOverrides = {
     },
   },
 };
+
+const brandRefreshOverrides = {
+  engine: {
+    backgroundState: {
+      RemoteFeatureFlagController: {
+        remoteFeatureFlags: {
+          predictBrandRefresh: { enabled: true, minimumVersion: '0.0.1' },
+        },
+      },
+    },
+  },
+};
+
+const brandRefreshWithBothVenuesOverrides = {
+  engine: {
+    backgroundState: {
+      RemoteFeatureFlagController: {
+        remoteFeatureFlags: {
+          predictBrandRefresh: { enabled: true, minimumVersion: '0.0.1' },
+          predictConfig: {
+            enabled: true,
+            venues: {
+              polymarket: { enabled: true },
+              kalshi: { enabled: true },
+            },
+            venueSelection: { enabled: true },
+          },
+        },
+      },
+    },
+  },
+};
+
+const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
 
 describe('PredictHome', () => {
   beforeEach(() => {
@@ -130,6 +188,24 @@ describe('PredictHome', () => {
     });
   });
 
+  describe('navigation', () => {
+    it('returns to Wallet home with an empty flat payload when the back stack is empty', async () => {
+      const view = renderPredictHomeViewWithRoutes();
+
+      fireEvent.press(
+        await view.findByTestId(PredictMarketListSelectorsIDs.BACK_BUTTON),
+      );
+
+      expect(
+        await view.findByTestId(getRouteProbeTestId(Routes.WALLET.HOME)),
+      ).toBeOnTheScreen();
+      expect(
+        (await view.findByTestId(getRouteParamsProbeTestId(Routes.WALLET.HOME)))
+          .props.children,
+      ).toBeUndefined();
+    });
+  });
+
   describe('shell composition', () => {
     it('renders the large "Predictions" title', async () => {
       const { getByTestId } = renderPredictHomeView();
@@ -172,6 +248,101 @@ describe('PredictHome', () => {
       expect(
         queryByTestId(PredictFeedBannerSelectorsIDs.BANNER),
       ).not.toBeOnTheScreen();
+    });
+
+    it('omits the Live Now divider and impression wrapper when the section hides itself', async () => {
+      // Live Now returns null when no sports/crypto markets survive filtering.
+      (
+        Engine.context.PredictController.listMarkets as jest.Mock
+      ).mockResolvedValue({ markets: [], nextCursor: null });
+
+      const { findByTestId, queryByTestId } = renderPredictHomeView();
+
+      // Wait for the rest of the shell to settle so we know the Live Now query
+      // has completed (empty) and the section has had a chance to hide.
+      await findByTestId(PredictHomeSelectorsIDs.CATEGORIES_SECTION);
+      await findByTestId(PredictHomeSelectorsIDs.TRENDING_SECTION);
+
+      await waitFor(() => {
+        expect(
+          queryByTestId(PredictHomeSelectorsIDs.LIVE_NOW_SECTION),
+        ).not.toBeOnTheScreen();
+        expect(
+          queryByTestId(PredictHomeSelectorsIDs.LIVE_NOW_IMPRESSION),
+        ).not.toBeOnTheScreen();
+      });
+    });
+
+    it('omits the Popular Today divider and impression wrapper when the section hides itself', async () => {
+      // Popular Today returns null when the related-tags request yields no chips.
+      (
+        Engine.context.PredictController.listFilterOptions as jest.Mock
+      ).mockResolvedValue([]);
+
+      const { findByTestId, queryByTestId } = renderPredictHomeView();
+
+      await findByTestId(PredictHomeSelectorsIDs.LIVE_NOW_SECTION);
+      await findByTestId(PredictHomeSelectorsIDs.TRENDING_SECTION);
+
+      await waitFor(() => {
+        expect(
+          queryByTestId(PredictHomeSelectorsIDs.POPULAR_TODAY_SECTION),
+        ).not.toBeOnTheScreen();
+        expect(
+          queryByTestId(PredictHomeSelectorsIDs.POPULAR_TODAY_IMPRESSION),
+        ).not.toBeOnTheScreen();
+      });
+    });
+  });
+
+  describe('Polymarket outage', () => {
+    beforeEach(() => {
+      netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    });
+    afterEach(() => {
+      resetPolymarketEdgeBlockedForTesting();
+      netInfoMock.__resetMockNetInfo();
+    });
+
+    it('keeps loaded Trending cards and offers an inline eligibility retry', async () => {
+      const { findByTestId, getByTestId } = renderPredictHomeView();
+      const card = `${PREDICT_TRENDING_SECTION_TEST_IDS.CARD_PREFIX}-${MOCK_PREDICT_LIVE_SPORT_MARKET.id}`;
+      await findByTestId(card);
+      act(() => setPolymarketUnavailable(true));
+      const trending = within(
+        getByTestId(PredictHomeSelectorsIDs.TRENDING_SECTION),
+      );
+      expect(trending.getByTestId(card)).toBeOnTheScreen();
+      jest
+        .mocked(Engine.context.PredictController.refreshEligibility)
+        .mockClear();
+      fireEvent.press(trending.getByText(strings('predict.error.retry')));
+      expect(
+        Engine.context.PredictController.refreshEligibility,
+      ).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers retry instead of no matches for a search that could not run', async () => {
+      const { getByTestId, findByPlaceholderText, findByTestId, queryByText } =
+        renderPredictHomeView();
+      fireEvent.press(getByTestId(PredictSearchSelectorsIDs.SEARCH_BUTTON));
+      const input = await findByPlaceholderText(SEARCH_PLACEHOLDER);
+      act(() => setPolymarketUnavailable(true));
+      fireEvent.changeText(input, 'election');
+      const offline = await findByTestId(PREDICT_OFFLINE_TEST_IDS.ERROR_STATE);
+      const button = within(offline).getByText(strings('predict.error.retry'));
+      jest
+        .mocked(Engine.context.PredictController.refreshEligibility)
+        .mockClear();
+      expect(
+        queryByText(
+          strings('predict.search_no_markets_found', { q: 'election' }),
+        ),
+      ).toBeNull();
+      fireEvent.press(button);
+      expect(
+        Engine.context.PredictController.refreshEligibility,
+      ).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -277,18 +448,15 @@ describe('PredictHome', () => {
       });
 
       // After the dwell period the impression fires exactly once.
-      await waitFor(
-        () => {
-          expect(
-            Engine.context.PredictController.trackHomeSectionInteraction,
-          ).toHaveBeenCalledWith({
-            sectionId: PredictEventValues.SECTION_ID.TRENDING,
-            actionType: PredictEventValues.ACTION_TYPE.VIEWED,
-            entryPoint: undefined,
-          });
-        },
-        { timeout: 2000 },
-      );
+      await waitFor(() => {
+        expect(
+          Engine.context.PredictController.trackHomeSectionInteraction,
+        ).toHaveBeenCalledWith({
+          sectionId: PredictEventValues.SECTION_ID.TRENDING,
+          actionType: PredictEventValues.ACTION_TYPE.VIEWED,
+          entryPoint: undefined,
+        });
+      });
     });
   });
 
@@ -317,6 +485,128 @@ describe('PredictHome', () => {
           getByTestId(PREDICT_HEADER_STACKED_TEST_IDS.COMPACT_TITLE),
         ).toBeOnTheScreen();
       });
+    });
+  });
+
+  describe('brand refresh', () => {
+    beforeEach(() => {
+      netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    });
+
+    afterEach(() => {
+      netInfoMock.__resetMockNetInfo();
+    });
+
+    it('groups the venue selector and search in one header capsule, in that order', async () => {
+      const view = renderPredictHomeView({
+        overrides: brandRefreshWithBothVenuesOverrides,
+      });
+
+      const actions = within(
+        await view.findByTestId(PREDICT_HEADER_STACKED_TEST_IDS.ACTIONS),
+      );
+
+      expect(
+        actions.getAllByRole('button').map((button) => button.props.testID),
+      ).toEqual([
+        PredictVenueSelectorTestIds.BUTTON,
+        PredictSearchSelectorsIDs.SEARCH_BUTTON,
+      ]);
+      expect(
+        actions.getByLabelText(
+          strings('predict_next.venue_selector.button_label'),
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        actions.getByLabelText(strings('predict.search_placeholder')),
+      ).toBeOnTheScreen();
+    });
+
+    it('keeps each grouped icon its own tap target', async () => {
+      const view = renderPredictHomeView({
+        overrides: brandRefreshWithBothVenuesOverrides,
+      });
+      const actions = within(
+        await view.findByTestId(PREDICT_HEADER_STACKED_TEST_IDS.ACTIONS),
+      );
+
+      fireEvent.press(actions.getByTestId(PredictVenueSelectorTestIds.BUTTON));
+
+      expect(
+        await view.findByTestId(PredictVenueSelectorTestIds.SHEET),
+      ).toBeOnTheScreen();
+      expect(
+        view.queryByPlaceholderText(SEARCH_PLACEHOLDER),
+      ).not.toBeOnTheScreen();
+
+      fireEvent.press(
+        view.getByTestId(PredictVenueSelectorTestIds.CLOSE_BUTTON),
+      );
+      await waitFor(() =>
+        expect(
+          view.queryByTestId(PredictVenueSelectorTestIds.SHEET),
+        ).not.toBeOnTheScreen(),
+      );
+      fireEvent.press(
+        actions.getByTestId(PredictSearchSelectorsIDs.SEARCH_BUTTON),
+      );
+
+      expect(
+        await view.findByPlaceholderText(SEARCH_PLACEHOLDER),
+      ).toBeOnTheScreen();
+    });
+
+    it('keeps the plain header while the device is offline', async () => {
+      netInfoMock.__resetMockNetInfo();
+      const view = renderPredictHomeView({
+        overrides: brandRefreshWithBothVenuesOverrides,
+      });
+
+      await view.findByTestId(PredictHomeSelectorsIDs.TITLE);
+
+      expect(
+        view.queryByTestId(FLOATING_HEADER_FADE_TEST_ID),
+      ).not.toBeOnTheScreen();
+      expect(
+        view.queryByTestId(PREDICT_HEADER_STACKED_TEST_IDS.ACTIONS),
+      ).not.toBeOnTheScreen();
+      expect(
+        view.getByTestId(PredictVenueSelectorTestIds.BUTTON),
+      ).toBeOnTheScreen();
+    });
+
+    it('keeps the glass header while the network is unknown', async () => {
+      netInfoMock.__setMockNetInfo({
+        type: 'unknown',
+        isInternetReachable: null,
+      });
+      const view = renderPredictHomeView({ overrides: brandRefreshOverrides });
+
+      expect(
+        await view.findByTestId(PREDICT_HEADER_STACKED_TEST_IDS.ACTIONS),
+      ).toBeOnTheScreen();
+      expect(view.getByTestId(FLOATING_HEADER_FADE_TEST_ID)).toBeOnTheScreen();
+    });
+
+    it('floats the header on the scroll edge fade and still opens search', async () => {
+      const { findByTestId, getByTestId, findByPlaceholderText } =
+        renderPredictHomeView({ overrides: brandRefreshOverrides });
+
+      expect(
+        await findByTestId(FLOATING_HEADER_FADE_TEST_ID),
+      ).toBeOnTheScreen();
+
+      fireEvent.press(getByTestId(PredictSearchSelectorsIDs.SEARCH_BUTTON));
+
+      expect(await findByPlaceholderText(SEARCH_PLACEHOLDER)).toBeOnTheScreen();
+    });
+
+    it('keeps the inline header when the flag is off', async () => {
+      const { queryByTestId, findByTestId } = renderPredictHomeView();
+
+      await findByTestId(PredictHomeSelectorsIDs.TITLE);
+
+      expect(queryByTestId(FLOATING_HEADER_FADE_TEST_ID)).not.toBeOnTheScreen();
     });
   });
 });

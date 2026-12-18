@@ -1,4 +1,5 @@
 import type { CaipChainId, Json } from '@metamask/utils';
+import type { ImmersveFundingSourceType } from '../../../../selectors/featureFlagController/card/types';
 import {
   CardStatus,
   CardType,
@@ -20,10 +21,15 @@ export enum CardProviderErrorCode {
   Forbidden = 'forbidden',
   NotFound = 'not_found',
   NoCard = 'no_card',
+  InvalidRequest = 'invalid_request',
   ServerError = 'server_error',
   Timeout = 'timeout',
   Network = 'network',
   Unknown = 'unknown',
+  /** Full phone or email did not match a verified MFA option. */
+  MfaDestinationMismatch = 'mfa_destination_mismatch',
+  /** Login challenge or MFA code can no longer continue. Start sign-in again. */
+  AuthRestartRequired = 'auth_restart_required',
 }
 
 export class CardProviderError extends Error {
@@ -104,6 +110,56 @@ export type CardProviderId =
 
 export type CardAuthMethod = 'email_password' | 'siwe';
 
+export type CardAccountLookupResult = 'found' | 'not_found' | 'unknown';
+
+export interface CardSignInOption {
+  providerId: CardProviderId;
+  method: CardAuthMethod;
+}
+
+export type CardSignInLinkStatus = 'started' | 'completed' | 'linked';
+
+export type CardSignInLinkStage = 'identity' | 'spending';
+
+export interface CardSignInLink {
+  providerId: CardProviderId;
+  status: CardSignInLinkStatus;
+  address: string;
+  providerUserId?: string;
+  stage?: CardSignInLinkStage;
+  updatedAt: number;
+}
+
+export type CardSignInResolution =
+  | {
+      kind: 'wallet';
+      option: CardSignInOption;
+      address: string;
+      source: 'record' | 'lookup' | 'card_link';
+    }
+  | {
+      kind: 'wallet_account_missing';
+      option: CardSignInOption;
+      address: string;
+    }
+  | {
+      kind: 'resume';
+      option: CardSignInOption;
+      address: string;
+      stage: CardSignInLinkStage | null;
+    }
+  | { kind: 'email'; option: CardSignInOption }
+  | {
+      kind: 'unresolved';
+      options: CardSignInOption[];
+      reason: 'no_match' | 'check_failed';
+    };
+
+export interface CardInitiateAuthOptions {
+  address?: string;
+  autoSignup?: boolean;
+}
+
 // -- Auth Tokens --
 
 export interface CardAuthTokens {
@@ -117,6 +173,8 @@ export interface CardAuthTokens {
   cardholderAccountId?: string;
   accountAddress?: string;
   keyringId?: string;
+  /** MetaMask profile the session was signed in under (card-link bearer `sub`). */
+  profileId?: string;
 }
 
 export type AuthTokenValidity = 'valid' | 'needs_refresh' | 'expired';
@@ -125,6 +183,11 @@ export interface CardAuthResult {
   done: boolean;
   tokenSet?: CardAuthTokens;
   nextStep?: CardAuthStep;
+  /**
+   * Login id from an MFA step response. The controller uses it for the next
+   * post when the provider issues a new id per step.
+   */
+  nextSessionId?: string;
   onboardingRequired?: {
     sessionId: string;
     phase: string;
@@ -133,10 +196,28 @@ export interface CardAuthResult {
 
 // -- Auth Flow --
 
+export type CardOtpMode = 'SMS' | 'TOTP';
+
+export type CardMfaMethod = 'phone' | 'email';
+
+export interface CardMfaOption {
+  method: CardMfaMethod;
+  /** Provider-masked contact, for example "+64 *****1234" or "j***@example.com". */
+  maskedDestination: string;
+}
+
 export type CardAuthStep =
   | { type: 'email_password' }
-  | { type: 'otp'; destination: string }
+  | { type: 'otp'; destination: string; mode?: CardOtpMode }
   | { type: 'siwe'; message: string }
+  | { type: 'mfa_select'; options: CardMfaOption[] }
+  | {
+      type: 'mfa_code';
+      method: CardMfaMethod;
+      maskedDestination: string;
+      /** Epoch ms when the one-time code expires, or null when the provider omits it. */
+      expiresAt: number | null;
+    }
   | { type: 'complete' };
 
 export interface CardAuthSession {
@@ -152,7 +233,15 @@ export type CardCredentials =
       password: string;
       otpCode?: string;
     }
-  | { type: 'siwe'; signature: string };
+  | {
+      type: 'email_code';
+      email: string;
+      code: string;
+      otpCode?: string;
+    }
+  | { type: 'siwe'; signature: string }
+  | { type: 'mfa_method'; method: CardMfaMethod; destination: string }
+  | { type: 'mfa_code'; code: string };
 
 // -- Capabilities --
 
@@ -168,7 +257,7 @@ export interface CardProviderCapabilities {
   supportsFundingLimits: boolean;
   fundingChains: CaipChainId[];
   supportsFreeze: boolean;
-  supportsPushProvisioning: boolean;
+  pushProvisioning: { applePay: boolean; googlePay: boolean };
   onboarding: CardOnboardingCapability;
   supportsPinView: boolean;
   supportsPinSet: boolean;
@@ -179,6 +268,19 @@ export interface CardProviderCapabilities {
   supportsTransactionHistory: boolean;
   supportsContactDetails: boolean;
   supportsMoneyAccountLinking: boolean;
+  /**
+   * True when linking a Money account spends the Veda token described by
+   * persisted delegation settings. Baanx refetches those settings when the
+   * token is missing. Providers that ignore them leave this false so a
+   * home-data fetch cannot block the link.
+   */
+  usesMoneyAccountDelegationSettings: boolean;
+  /**
+   * True when card home data includes a Baanx-style `verificationStatus`.
+   * Providers that verify through their own flow (Immersve spending
+   * prerequisites) leave this false.
+   */
+  reportsVerificationStatus: boolean;
 }
 
 // -- Funding Asset (provider-agnostic) --
@@ -205,6 +307,11 @@ export interface CardFundingAsset {
   externalId?: number;
   delegationContract?: string;
   assumeUsdParity?: boolean;
+  /**
+   * Immersve funding channel source. Set only by ImmersveProvider, from the
+   * channel that matches the funding source's own id.
+   */
+  fundingSourceType?: ImmersveFundingSourceType;
 }
 
 // -- Card Details --
@@ -231,6 +338,17 @@ export interface CardSecureView {
   token: string;
 }
 
+/**
+ * Result of POST /v1/card/details/token.
+ * `hostedPageUrl` and `imageUrl` share one single-use token when both are set,
+ * so callers open only the hosted page.
+ */
+export interface CardDetailsView {
+  token: string;
+  imageUrl?: string;
+  hostedPageUrl?: string;
+}
+
 export interface CardSensitiveDetails {
   pan: string;
   cvv2: string;
@@ -251,7 +369,6 @@ export interface CardShippingAddress {
 
 export interface CardAccountStatus {
   verificationStatus: string | null;
-  provisioningEligible: boolean;
   holderName: string | null;
   shippingAddress: CardShippingAddress | null;
   countryOfResidence: string | null;
@@ -266,6 +383,8 @@ export type CardAlertType =
   | 'card_provisioning'
   /** Cardholder zeroed their on-chain allowance; the card needs re-approval. */
   | 'allowance_revoked'
+  /** Cardholder has a card, but Immersve asks them to verify their identity again. */
+  | 'kyc_action_required'
   | 'close_to_spending_limit'
   | 'limited_allowance';
 
@@ -287,16 +406,36 @@ export type CardAction =
 
 // -- Card Home Data --
 
+export interface CardWalletProvisioningInfo {
+  eligible: boolean;
+  cardholderName: string;
+  lastFour: string;
+  network: 'MASTERCARD';
+  /** Opaque issuer id. Immersve seriesId. Absent for Baanx. */
+  primaryAccountIdentifier?: string;
+  /** ISO 3166-1 alpha-2 country the provisioning flag is resolved against. */
+  countryCode?: string;
+  /**
+   * Baanx `UserResponse.cardProvider`. Not a persisted field of its own:
+   * it rides on the home payload and is re-read on the next Card Home fetch.
+   * Absent for Immersve and when the user response omits it.
+   */
+  cardProcessor?: string;
+}
+
 export interface CardHomeData {
   primaryFundingAsset: CardFundingAsset | null;
   fundingAssets: CardFundingAsset[];
   availableFundingAssets: CardFundingAsset[];
   card: CardDetails | null;
   account: CardAccountStatus | null;
+  walletProvisioning: CardWalletProvisioningInfo | null;
   alerts: CardAlert[];
   actions: CardAction[];
   delegationSettings: DelegationSettingsResponse | null;
   externalWalletPriority?: CardWalletExternalPriorityResponse[];
+  /** Region for support routing. Not account.countryOfResidence, which drives residency geo-blocking. */
+  supportRegion?: string | null;
 }
 
 export function emptyCardHomeData(): CardHomeData {
@@ -306,9 +445,11 @@ export function emptyCardHomeData(): CardHomeData {
     availableFundingAssets: [],
     card: null,
     account: null,
+    walletProvisioning: null,
     alerts: [],
     actions: [],
     delegationSettings: null,
+    supportRegion: null,
   };
 }
 
@@ -330,6 +471,42 @@ export interface DelegationChallengeResponse {
   delegationToken: string;
   nonce: string;
   expiresAt: string;
+}
+
+/**
+ * Provider-specific bag carried from {@link ICardProvider.prepareMoneyAccountLink}
+ * to {@link ICardProvider.completeMoneyAccountLink}. When `signatureMessage`
+ * is set, the controller SIWE-signs it before the approve and passes `sigHash`
+ * back on completion.
+ */
+export interface MoneyAccountLinkContext {
+  signatureMessage?: string;
+  delegationToken?: string;
+  network?: string;
+  currency?: string;
+  fundingSourceId?: string;
+}
+
+export interface MoneyAccountLinkPreparation {
+  tokenAddress: string;
+  spender: string;
+  decimals: number;
+  caipChainId: CaipChainId;
+  context: MoneyAccountLinkContext;
+}
+
+export interface PrepareMoneyAccountLinkParams {
+  moneyAccountAddress: string;
+  amountHuman: string;
+  delegationSettings?: DelegationSettingsResponse | null;
+}
+
+export interface CompleteMoneyAccountLinkParams {
+  moneyAccountAddress: string;
+  amountHuman: string;
+  txHash: string;
+  sigHash?: string;
+  context: MoneyAccountLinkContext;
 }
 
 // -- Cashback --
@@ -360,10 +537,12 @@ export interface GoogleWalletProvisioningResponse {
 }
 
 export interface ApplePayProvisioningParams {
-  leafCertificate: string;
-  intermediateCertificate: string;
+  /** Base64, as delivered by PassKit. */
   nonce: string;
+  /** Base64. */
   nonceSignature: string;
+  /** Base64 certificate chain, leaf first. */
+  certificates: string[];
 }
 
 export interface ApplePayProvisioningResponse {
@@ -409,6 +588,8 @@ export interface CardFundingSourceResult {
   balance?: string;
   balanceCurrency?: string;
   fundingChannelId?: string;
+  /** On-chain address Immersve debits, when the provider reports one. */
+  fundingAddress?: string;
 }
 
 export type CardPrerequisiteStage = 'funding' | 'kyc' | 'aml';
@@ -416,8 +597,7 @@ export type CardPrerequisiteStatus =
   | 'action-required'
   | 'pending'
   | 'ok'
-  | 'blocked'
-  | 'kyc_check_failed';
+  | 'blocked';
 
 export type CardKycCtaHint =
   | 'KYC_NOT_STARTED'
@@ -574,12 +754,14 @@ export interface ICardProvider {
 
   initiateAuth(
     country: string,
-    options?: { address?: string },
+    options?: CardInitiateAuthOptions,
   ): Promise<CardAuthSession>;
+  lookupAccount?(address: string): Promise<CardAccountLookupResult>;
   submitCredentials(
     session: CardAuthSession,
     credentials: CardCredentials,
   ): Promise<CardAuthResult>;
+  requestEmailLoginCode?(email: string): Promise<void>;
   executeStepAction?(session: CardAuthSession): Promise<void>;
   refreshTokens(tokens: CardAuthTokens): Promise<CardAuthTokens>;
   validateTokens(tokens: CardAuthTokens): AuthTokenValidity;
@@ -595,7 +777,7 @@ export interface ICardProvider {
   getCardDetailsView?(
     tokens: CardAuthTokens,
     params: CardSecureViewParams,
-  ): Promise<CardSecureView>;
+  ): Promise<CardDetailsView>;
   getCardPinView?(
     tokens: CardAuthTokens,
     params: CardSecureViewParams,
@@ -626,6 +808,19 @@ export interface ICardProvider {
   }): string;
   approveFunding?(
     params: FundingApprovalParams,
+    tokens: CardAuthTokens,
+  ): Promise<void>;
+  /**
+   * Resolves the token, spender, and chain for a Money account card link,
+   * plus any provider work that must happen before the sponsored approve.
+   */
+  prepareMoneyAccountLink?(
+    params: PrepareMoneyAccountLinkParams,
+    tokens: CardAuthTokens,
+  ): Promise<MoneyAccountLinkPreparation>;
+  /** Registers the confirmed approve with the provider (and creates a card when ready). */
+  completeMoneyAccountLink?(
+    params: CompleteMoneyAccountLinkParams,
     tokens: CardAuthTokens,
   ): Promise<void>;
 
@@ -662,6 +857,14 @@ export interface ICardProvider {
   ): Promise<RegistrationStatus>;
   submitOnboardingStep?(step: OnboardingStep): Promise<OnboardingStepResult>;
 
+  /**
+   * Finds or creates the funding source for a Money account address on the
+   * provider's current channel.
+   */
+  resolveMoneyAccountFundingSource?(
+    moneyAccountAddress: string,
+    tokens: CardAuthTokens,
+  ): Promise<CardFundingSourceResult>;
   createFundingSource?(
     tokens: CardAuthTokens,
   ): Promise<CardFundingSourceResult>;
@@ -673,11 +876,8 @@ export interface ICardProvider {
     details: CardContactDetails,
     tokens: CardAuthTokens,
   ): Promise<void>;
-  /**
-   * Authenticated Baanx profile (`GET /v1/user`). Used for contact prefill
-   * (e.g. UK migration SignUp) while a Baanx session is still active.
-   */
   getUserDetails?(tokens: CardAuthTokens): Promise<UserResponse>;
+  requestAccountClosure?(tokens: CardAuthTokens): Promise<void>;
   getSpendingPrerequisites?(
     fundingSourceId: string,
     params: CardSpendingPrerequisitesParams,
@@ -696,6 +896,4 @@ export interface ICardProvider {
     id: string,
     tokens: CardAuthTokens,
   ): Promise<CardTransactionDetails>;
-
-  getOnChainAssets?(address: string): Promise<CardHomeData>;
 }

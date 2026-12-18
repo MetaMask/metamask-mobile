@@ -56,6 +56,35 @@ const createStyles = (theme: Theme) =>
       width: '100%',
       top: -40,
     },
+    requesterLabel: {
+      position: 'absolute',
+      bottom: '100%',
+      width: '100%',
+      paddingHorizontal: 16,
+      paddingBottom: 16,
+    },
+    requesterLabelText: {
+      ...(theme.typography.sBodyMDMedium as TextStyle),
+      color: theme.brandColors.white,
+      textAlign: 'center',
+    },
+    cameraNotAvailableContainer: {
+      justifyContent: 'center',
+      alignItems: 'center',
+      zIndex: 3,
+    },
+    cameraNotAvailableHeader: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      width: '100%',
+      zIndex: 2,
+    },
+    cameraNotAvailableText: {
+      ...(theme.typography.sBodyMDMedium as TextStyle),
+      color: theme.brandColors.white,
+      textAlign: 'center',
+    },
   });
 
 export default createStyles;

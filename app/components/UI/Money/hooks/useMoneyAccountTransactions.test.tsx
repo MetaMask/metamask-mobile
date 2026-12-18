@@ -16,12 +16,12 @@ import {
   MOCK_HD_KEYRING_METADATA,
   MOCK_KEYRING_CONTROLLER,
 } from '../../../../selectors/keyringController/testUtils';
-import MOCK_MONEY_TRANSACTIONS from '../constants/mockActivityData';
-import {
-  isMoneyActivityDeposit,
-  isMoneyActivityTransfer,
-} from '../constants/moneyActivityFilters';
 import { useMoneyAccountTransactions } from './useMoneyAccountTransactions';
+
+jest.mock('../../../../lib/Money/feature-flags', () => ({
+  ...jest.requireActual('../../../../lib/Money/feature-flags'),
+  isMoneyMfaEnabled: () => true,
+}));
 
 const MOCK_MONEY_ACCOUNT: MoneyAccount = {
   id: 'account-1',
@@ -98,19 +98,14 @@ const MOCK_MONEY_ACCOUNTS = {
   [MOCK_MONEY_ACCOUNT.id]: MOCK_MONEY_ACCOUNT,
 };
 
-const MOCK_DEPOSITS = MOCK_MONEY_TRANSACTIONS.filter(isMoneyActivityDeposit);
-const MOCK_TRANSFERS = MOCK_MONEY_TRANSACTIONS.filter(isMoneyActivityTransfer);
-
 function engineState(
-  remoteFeatureFlags: Record<string, unknown>,
   transactions: Partial<TransactionMeta>[] = [],
+  extraBackgroundState: Record<string, unknown> = {},
 ): ProviderValues['state'] {
   return {
     engine: {
       backgroundState: {
-        RemoteFeatureFlagController: {
-          remoteFeatureFlags,
-        },
+        ...extraBackgroundState,
         MoneyAccountController: {
           moneyAccounts: MOCK_MONEY_ACCOUNTS,
         },
@@ -138,22 +133,15 @@ function makeTx(
 }
 
 describe('useMoneyAccountTransactions', () => {
-  const originalEnv = process.env;
-
   beforeEach(() => {
     jest.clearAllMocks();
-    process.env = { ...originalEnv };
   });
 
-  afterEach(() => {
-    process.env = originalEnv;
-  });
-
-  it('returns empty lists when mock data flag is off', () => {
+  it('returns empty lists when there are no money transactions', () => {
     const { result } = renderHookWithProvider(
       () => useMoneyAccountTransactions(),
       {
-        state: engineState({ moneyActivityMockDataEnabled: false }),
+        state: engineState(),
       },
     );
 
@@ -163,40 +151,11 @@ describe('useMoneyAccountTransactions', () => {
     expect(result.current.submittedTransactions).toEqual([]);
   });
 
-  it('returns mock activity when remote mock flag is true', () => {
-    const { result } = renderHookWithProvider(
-      () => useMoneyAccountTransactions(),
-      {
-        state: engineState({ moneyActivityMockDataEnabled: true }),
-      },
-    );
-
-    expect(result.current.allTransactions).toEqual(MOCK_MONEY_TRANSACTIONS);
-    expect(result.current.deposits).toEqual(MOCK_DEPOSITS);
-    expect(result.current.transfers).toEqual(MOCK_TRANSFERS);
-    expect(result.current.submittedTransactions).toEqual([]);
-  });
-
-  it('falls back to env when remote flag is not a boolean', () => {
-    process.env.MM_MONEY_ACTIVITY_MOCK_DATA_ENABLED = 'true';
-
-    const { result } = renderHookWithProvider(
-      () => useMoneyAccountTransactions(),
-      {
-        state: engineState({ moneyActivityMockDataEnabled: 'invalid' }),
-      },
-    );
-
-    expect(result.current.allTransactions.length).toBe(
-      MOCK_MONEY_TRANSACTIONS.length,
-    );
-  });
-
   it('exposes checksummed money address from the primary Money account', () => {
     const { result } = renderHookWithProvider(
       () => useMoneyAccountTransactions(),
       {
-        state: engineState({ moneyActivityMockDataEnabled: false }),
+        state: engineState(),
       },
     );
 
@@ -204,12 +163,38 @@ describe('useMoneyAccountTransactions', () => {
     expect(result.current.moneyAddress).toMatch(/^0x[a-fA-F0-9]{40}$/);
   });
 
-  describe('real transaction filtering (mock flag off)', () => {
+  it('exposes the MFA address when the MFA account is not restored on this device', () => {
+    const mfaAddress: Hex = '0x0000000000000000000000000000000000000002';
+    const state = engineState([], {
+      MoneyAccountLifecycleController: {
+        moneyAccounts: {
+          [MONEY_ADDRESS]: {
+            type: 'mfa',
+            identity: {
+              currentAddress: mfaAddress,
+              previousAddresses: [MONEY_ADDRESS],
+              status: 'DONE',
+              migration: null,
+            },
+          },
+        },
+      },
+    });
+
+    const { result } = renderHookWithProvider(
+      () => useMoneyAccountTransactions(),
+      { state },
+    );
+
+    expect(result.current.moneyAddress).toBe(mfaAddress);
+  });
+
+  describe('transaction filtering', () => {
     it('includes direct moneyAccountDeposit transactions', () => {
       const tx = makeTx(TransactionType.moneyAccountDeposit);
       const { result } = renderHookWithProvider(
         () => useMoneyAccountTransactions(),
-        { state: engineState({ moneyActivityMockDataEnabled: false }, [tx]) },
+        { state: engineState([tx]) },
       );
       expect(result.current.allTransactions).toHaveLength(1);
       expect(result.current.deposits).toHaveLength(1);
@@ -220,7 +205,7 @@ describe('useMoneyAccountTransactions', () => {
       const tx = makeTx(TransactionType.moneyAccountWithdraw);
       const { result } = renderHookWithProvider(
         () => useMoneyAccountTransactions(),
-        { state: engineState({ moneyActivityMockDataEnabled: false }, [tx]) },
+        { state: engineState([tx]) },
       );
       expect(result.current.allTransactions).toHaveLength(1);
       expect(result.current.transfers).toHaveLength(1);
@@ -235,7 +220,7 @@ describe('useMoneyAccountTransactions', () => {
       });
       const { result } = renderHookWithProvider(
         () => useMoneyAccountTransactions(),
-        { state: engineState({ moneyActivityMockDataEnabled: false }, [tx]) },
+        { state: engineState([tx]) },
       );
       expect(result.current.allTransactions).toHaveLength(1);
       expect(result.current.deposits).toHaveLength(1);
@@ -249,7 +234,7 @@ describe('useMoneyAccountTransactions', () => {
       });
       const { result } = renderHookWithProvider(
         () => useMoneyAccountTransactions(),
-        { state: engineState({ moneyActivityMockDataEnabled: false }, [tx]) },
+        { state: engineState([tx]) },
       );
       expect(result.current.allTransactions).toHaveLength(1);
       expect(result.current.transfers).toHaveLength(1);
@@ -265,7 +250,7 @@ describe('useMoneyAccountTransactions', () => {
         const tx = makeTx(TransactionType.moneyAccountDeposit, { status });
         const { result } = renderHookWithProvider(
           () => useMoneyAccountTransactions(),
-          { state: engineState({ moneyActivityMockDataEnabled: false }, [tx]) },
+          { state: engineState([tx]) },
         );
         expect(result.current.allTransactions).toHaveLength(0);
       });
@@ -274,7 +259,7 @@ describe('useMoneyAccountTransactions', () => {
         const tx = makeTx(TransactionType.moneyAccountWithdraw, { status });
         const { result } = renderHookWithProvider(
           () => useMoneyAccountTransactions(),
-          { state: engineState({ moneyActivityMockDataEnabled: false }, [tx]) },
+          { state: engineState([tx]) },
         );
         expect(result.current.allTransactions).toHaveLength(0);
       });
@@ -288,7 +273,7 @@ describe('useMoneyAccountTransactions', () => {
         });
         const { result } = renderHookWithProvider(
           () => useMoneyAccountTransactions(),
-          { state: engineState({ moneyActivityMockDataEnabled: false }, [tx]) },
+          { state: engineState([tx]) },
         );
         expect(result.current.allTransactions).toHaveLength(0);
       });
@@ -309,7 +294,7 @@ describe('useMoneyAccountTransactions', () => {
         const tx = makeTx(TransactionType.moneyAccountDeposit, { status });
         const { result } = renderHookWithProvider(
           () => useMoneyAccountTransactions(),
-          { state: engineState({ moneyActivityMockDataEnabled: false }, [tx]) },
+          { state: engineState([tx]) },
         );
         expect(result.current.allTransactions).toHaveLength(1);
         expect(result.current.deposits).toHaveLength(1);
@@ -333,7 +318,7 @@ describe('useMoneyAccountTransactions', () => {
         });
         const { result } = renderHookWithProvider(
           () => useMoneyAccountTransactions(),
-          { state: engineState({ moneyActivityMockDataEnabled: false }, [tx]) },
+          { state: engineState([tx]) },
         );
         expect(result.current.allTransactions).toHaveLength(1);
         expect(result.current.deposits).toHaveLength(1);
@@ -350,7 +335,7 @@ describe('useMoneyAccountTransactions', () => {
         const tx = makeTx(TransactionType.moneyAccountDeposit, { status });
         const { result } = renderHookWithProvider(
           () => useMoneyAccountTransactions(),
-          { state: engineState({ moneyActivityMockDataEnabled: false }, [tx]) },
+          { state: engineState([tx]) },
         );
         expect(result.current.submittedTransactions).toHaveLength(1);
       },
@@ -360,7 +345,7 @@ describe('useMoneyAccountTransactions', () => {
       const tx = makeTx(TransactionType.swap);
       const { result } = renderHookWithProvider(
         () => useMoneyAccountTransactions(),
-        { state: engineState({ moneyActivityMockDataEnabled: false }, [tx]) },
+        { state: engineState([tx]) },
       );
       expect(result.current.allTransactions).toHaveLength(0);
     });
@@ -376,7 +361,7 @@ describe('useMoneyAccountTransactions', () => {
       });
       const { result } = renderHookWithProvider(
         () => useMoneyAccountTransactions(),
-        { state: engineState({ moneyActivityMockDataEnabled: false }, [tx]) },
+        { state: engineState([tx]) },
       );
       expect(result.current.allTransactions).toHaveLength(1);
       expect(result.current.transfers).toHaveLength(1);
@@ -392,7 +377,7 @@ describe('useMoneyAccountTransactions', () => {
       });
       const { result } = renderHookWithProvider(
         () => useMoneyAccountTransactions(),
-        { state: engineState({ moneyActivityMockDataEnabled: false }, [tx]) },
+        { state: engineState([tx]) },
       );
       expect(result.current.allTransactions).toHaveLength(1);
       expect(result.current.deposits).toHaveLength(1);
@@ -408,7 +393,7 @@ describe('useMoneyAccountTransactions', () => {
       });
       const { result } = renderHookWithProvider(
         () => useMoneyAccountTransactions(),
-        { state: engineState({ moneyActivityMockDataEnabled: false }, [tx]) },
+        { state: engineState([tx]) },
       );
       expect(result.current.allTransactions).toHaveLength(0);
     });
@@ -420,7 +405,7 @@ describe('useMoneyAccountTransactions', () => {
       });
       const { result } = renderHookWithProvider(
         () => useMoneyAccountTransactions(),
-        { state: engineState({ moneyActivityMockDataEnabled: false }, [tx]) },
+        { state: engineState([tx]) },
       );
       expect(result.current.allTransactions).toHaveLength(1);
       expect(result.current.deposits).toHaveLength(1);
@@ -440,7 +425,7 @@ describe('useMoneyAccountTransactions', () => {
         });
         const { result } = renderHookWithProvider(
           () => useMoneyAccountTransactions(),
-          { state: engineState({ moneyActivityMockDataEnabled: false }, [tx]) },
+          { state: engineState([tx]) },
         );
         expect(result.current.allTransactions).toHaveLength(0);
       }
@@ -453,7 +438,7 @@ describe('useMoneyAccountTransactions', () => {
       });
       const { result } = renderHookWithProvider(
         () => useMoneyAccountTransactions(),
-        { state: engineState({ moneyActivityMockDataEnabled: false }, [tx]) },
+        { state: engineState([tx]) },
       );
       expect(result.current.allTransactions).toHaveLength(0);
     });
@@ -465,7 +450,7 @@ describe('useMoneyAccountTransactions', () => {
       });
       const { result } = renderHookWithProvider(
         () => useMoneyAccountTransactions(),
-        { state: engineState({ moneyActivityMockDataEnabled: false }, [tx]) },
+        { state: engineState([tx]) },
       );
       expect(result.current.allTransactions).toHaveLength(0);
     });
@@ -480,7 +465,7 @@ describe('useMoneyAccountTransactions', () => {
       });
       const { result } = renderHookWithProvider(
         () => useMoneyAccountTransactions(),
-        { state: engineState({ moneyActivityMockDataEnabled: false }, [tx]) },
+        { state: engineState([tx]) },
       );
       expect(result.current.allTransactions).toHaveLength(1);
       expect(result.current.deposits).toHaveLength(1);
@@ -496,7 +481,7 @@ describe('useMoneyAccountTransactions', () => {
       });
       const { result } = renderHookWithProvider(
         () => useMoneyAccountTransactions(),
-        { state: engineState({ moneyActivityMockDataEnabled: false }, [tx]) },
+        { state: engineState([tx]) },
       );
       expect(result.current.allTransactions).toHaveLength(0);
     });
@@ -511,7 +496,7 @@ describe('useMoneyAccountTransactions', () => {
       });
       const { result } = renderHookWithProvider(
         () => useMoneyAccountTransactions(),
-        { state: engineState({ moneyActivityMockDataEnabled: false }, [tx]) },
+        { state: engineState([tx]) },
       );
       expect(result.current.allTransactions).toHaveLength(0);
     });
@@ -526,7 +511,7 @@ describe('useMoneyAccountTransactions', () => {
       });
       const { result } = renderHookWithProvider(
         () => useMoneyAccountTransactions(),
-        { state: engineState({ moneyActivityMockDataEnabled: false }, [tx]) },
+        { state: engineState([tx]) },
       );
       expect(result.current.allTransactions).toHaveLength(0);
     });
@@ -541,7 +526,7 @@ describe('useMoneyAccountTransactions', () => {
       });
       const { result } = renderHookWithProvider(
         () => useMoneyAccountTransactions(),
-        { state: engineState({ moneyActivityMockDataEnabled: false }, [tx]) },
+        { state: engineState([tx]) },
       );
       expect(result.current.allTransactions).toHaveLength(1);
       expect(result.current.deposits).toHaveLength(1);
@@ -557,7 +542,7 @@ describe('useMoneyAccountTransactions', () => {
       });
       const { result } = renderHookWithProvider(
         () => useMoneyAccountTransactions(),
-        { state: engineState({ moneyActivityMockDataEnabled: false }, [tx]) },
+        { state: engineState([tx]) },
       );
       expect(result.current.allTransactions).toHaveLength(0);
     });
@@ -574,7 +559,7 @@ describe('useMoneyAccountTransactions', () => {
       });
       const { result } = renderHookWithProvider(
         () => useMoneyAccountTransactions(),
-        { state: engineState({ moneyActivityMockDataEnabled: false }, [tx]) },
+        { state: engineState([tx]) },
       );
       expect(result.current.allTransactions).toHaveLength(0);
     });
@@ -595,7 +580,7 @@ describe('useMoneyAccountTransactions', () => {
         });
         const { result } = renderHookWithProvider(
           () => useMoneyAccountTransactions(),
-          { state: engineState({ moneyActivityMockDataEnabled: false }, [tx]) },
+          { state: engineState([tx]) },
         );
         expect(result.current.allTransactions).toHaveLength(0);
       });
@@ -611,7 +596,7 @@ describe('useMoneyAccountTransactions', () => {
         });
         const { result } = renderHookWithProvider(
           () => useMoneyAccountTransactions(),
-          { state: engineState({ moneyActivityMockDataEnabled: false }, [tx]) },
+          { state: engineState([tx]) },
         );
         expect(result.current.allTransactions).toHaveLength(0);
       });
@@ -634,7 +619,7 @@ describe('useMoneyAccountTransactions', () => {
         });
         const { result } = renderHookWithProvider(
           () => useMoneyAccountTransactions(),
-          { state: engineState({ moneyActivityMockDataEnabled: false }, [tx]) },
+          { state: engineState([tx]) },
         );
         expect(result.current.allTransactions).toHaveLength(1);
       },
@@ -652,10 +637,7 @@ describe('useMoneyAccountTransactions', () => {
       const { result } = renderHookWithProvider(
         () => useMoneyAccountTransactions(),
         {
-          state: engineState({ moneyActivityMockDataEnabled: false }, [
-            noTime,
-            older,
-          ]),
+          state: engineState([noTime, older]),
         },
       );
       // Both transactions should be included; the one with a real timestamp

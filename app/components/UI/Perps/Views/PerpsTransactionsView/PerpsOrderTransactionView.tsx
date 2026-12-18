@@ -1,7 +1,7 @@
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 
-import React, { useLayoutEffect } from 'react';
+import React from 'react';
 import { ScrollView, View } from 'react-native';
 import { strings } from '../../../../../../locales/i18n';
 
@@ -11,7 +11,6 @@ import {
   Button,
   ButtonSize,
   ButtonVariant,
-  HeaderStandard,
   Text,
   TextColor,
   TextVariant,
@@ -35,11 +34,14 @@ import {
   getValidPerpsPrice,
   resolvePerpsTransactionOrderType,
 } from '../../utils/orderUtils';
+import { PERPS_CONSTANTS } from '@metamask/perps-controller';
 import { styleSheet } from './PerpsOrderTransactionView.styles';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { trackBlockExplorerLinkClicked } from '../../../../../util/analytics/externalLinkTracking';
 import { PerpsConnectionProvider } from '../../providers/PerpsConnectionProvider';
 import { PerpsStreamProvider } from '../../providers/PerpsStreamManager';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
 
 interface PerpsOrderDetailRow {
   key: string;
@@ -49,6 +51,7 @@ interface PerpsOrderDetailRow {
 }
 
 const PerpsOrderTransactionViewContent: React.FC = () => {
+  const isBrandRefresh = useSelector(selectPerpsBrandRefreshEnabled) === true;
   const { styles } = useStyles(styleSheet, {});
   const navigation = useNavigation<AppNavigationProp>();
   const { trackEvent, createEventBuilder } = useAnalytics();
@@ -71,16 +74,15 @@ const PerpsOrderTransactionViewContent: React.FC = () => {
     transaction?.timestamp,
   );
 
-  useLayoutEffect(() => {
-    navigation.setOptions({
-      headerShown: false,
-    });
-  }, [navigation]);
-
   if (!transaction) {
     return (
       <ScreenView>
-        <HeaderStandard includesTopInset onBack={() => navigation.goBack()} />
+        <HeaderStandardGlass
+          isGlass={isBrandRefresh}
+          isFloating={false}
+          includesTopInset
+          onBack={() => navigation.goBack()}
+        />
         <View style={styles.content}>
           <Text>{strings('perps.transactions.not_found')}</Text>
         </View>
@@ -153,7 +155,7 @@ const PerpsOrderTransactionViewContent: React.FC = () => {
     {
       key: 'size',
       label: strings('perps.transactions.order.size'),
-      value: formatPerpsFiat(transaction.order?.size ?? 0),
+      value: formatPerpsFiat(transaction.order?.size),
     },
     ...priceRows,
     {
@@ -164,13 +166,10 @@ const PerpsOrderTransactionViewContent: React.FC = () => {
   ];
 
   // Use universal ranges to show the exact recorded fee instead of "< $0.01".
-  const formatFee = (fee: number) =>
-    formatPerpsFiat(fee, { ranges: PRICE_RANGES_UNIVERSAL });
-
   const feeValue =
     isFeeLoading || hasFeeError || totalFee === undefined
-      ? '—'
-      : formatFee(totalFee);
+      ? PERPS_CONSTANTS.FallbackDataDisplay
+      : formatPerpsFiat(totalFee, { ranges: PRICE_RANGES_UNIVERSAL });
 
   const feeRows = [
     {
@@ -181,7 +180,9 @@ const PerpsOrderTransactionViewContent: React.FC = () => {
 
   return (
     <ScreenView>
-      <HeaderStandard
+      <HeaderStandardGlass
+        isGlass={isBrandRefresh}
+        isFloating={false}
         includesTopInset
         title={transaction.title}
         onBack={() => navigation.goBack()}

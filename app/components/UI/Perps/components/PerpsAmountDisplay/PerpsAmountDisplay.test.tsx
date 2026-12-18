@@ -1,8 +1,20 @@
 import React from 'react';
-import { render, fireEvent, screen } from '@testing-library/react-native';
+import { View } from 'react-native';
+import {
+  render,
+  fireEvent,
+  screen,
+  within,
+} from '@testing-library/react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { PerpsAmountDisplaySelectorsIDs } from '../../Perps.testIds';
 import PerpsAmountDisplay from './PerpsAmountDisplay';
 import { formatPositionSize } from '../../utils/formatUtils';
+
+jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual('react-native-reanimated/mock'),
+  useReducedMotion: jest.fn(() => false),
+}));
 
 jest.mock('../../../../../util/theme', () => {
   const { mockTheme } = jest.requireActual('../../../../../util/theme');
@@ -19,9 +31,12 @@ jest.mock('../../utils/formatUtils', () => {
   };
 });
 
+const mockUseReducedMotion = jest.mocked(useReducedMotion);
+
 describe('PerpsAmountDisplay', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockUseReducedMotion.mockReturnValue(false);
   });
 
   describe('Rendering', () => {
@@ -30,10 +45,12 @@ describe('PerpsAmountDisplay', () => {
       const amount = '1000';
 
       // Act
-      const { getByText } = render(<PerpsAmountDisplay amount={amount} />);
+      const { getByTestId } = render(<PerpsAmountDisplay amount={amount} />);
 
       // Assert - Uses formatPerpsFiat with PRICE_RANGES_MINIMAL_VIEW (fixed 2 decimals), trailing zeros removed
-      expect(getByText('$1,000')).toBeTruthy();
+      expect(
+        getByTestId(PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL),
+      ).toHaveTextContent('$1,000');
     });
 
     it('displays $0 when amount is empty', () => {
@@ -41,10 +58,25 @@ describe('PerpsAmountDisplay', () => {
       const emptyAmount = '';
 
       // Act
-      const { getByText } = render(<PerpsAmountDisplay amount={emptyAmount} />);
+      const { getByTestId } = render(
+        <PerpsAmountDisplay amount={emptyAmount} />,
+      );
 
       // Assert
-      expect(getByText('$0')).toBeTruthy();
+      expect(
+        getByTestId(PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL),
+      ).toHaveTextContent('$0');
+    });
+
+    it('replaces the amount while loading', () => {
+      render(<PerpsAmountDisplay amount="1000" isLoading />);
+
+      expect(
+        screen.queryByTestId(PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.getByTestId(PerpsAmountDisplaySelectorsIDs.CONTAINER),
+      ).not.toHaveTextContent('$1,000');
     });
 
     it('displays label when provided', () => {
@@ -78,12 +110,32 @@ describe('PerpsAmountDisplay', () => {
       );
 
       // Assert
-      // There will be 2 elements: one in the main display and one in the token amount section
-      const tokenElements = screen.getAllByText(
-        `${tokenAmount} ${tokenSymbol}`,
-      );
-      expect(tokenElements.length).toBe(2);
+      // The amount and the max row are separate nodes that show the same value.
+      expect(
+        screen.getByTestId(PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL),
+      ).toHaveTextContent(`${tokenAmount} ${tokenSymbol}`);
+      expect(
+        screen.getByTestId(PerpsAmountDisplaySelectorsIDs.MAX_LABEL),
+      ).toHaveTextContent(`${tokenAmount} ${tokenSymbol}`);
       expect(formatPositionSize).toHaveBeenCalledWith(tokenAmount);
+    });
+
+    it('renders the trade-sheet amount with 64px typography', () => {
+      // Arrange
+      const amount = '1000';
+
+      // Act
+      const { getByTestId } = render(
+        <PerpsAmountDisplay amount={amount} variant="tradeSheet" />,
+      );
+
+      // Assert
+      expect(
+        getByTestId(PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL),
+      ).toHaveStyle({
+        fontSize: 64,
+        lineHeight: 64,
+      });
     });
   });
 
@@ -131,10 +183,10 @@ describe('PerpsAmountDisplay', () => {
       const amount = '1000';
 
       // Act
-      const { getByText } = render(
+      const { getByTestId } = render(
         <PerpsAmountDisplay amount={amount} onPress={onPressMock} />,
       );
-      fireEvent.press(getByText('$1,000'));
+      fireEvent.press(getByTestId(PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL));
 
       // Assert
       expect(onPressMock).toHaveBeenCalledTimes(1);
@@ -144,6 +196,61 @@ describe('PerpsAmountDisplay', () => {
       render(
         <PerpsAmountDisplay
           amount="1000"
+          onPress={jest.fn()}
+          accessibilityLabel="Order amount, 1000"
+        />,
+      );
+
+      expect(
+        screen.getByRole('button', { name: 'Order amount, 1000' }),
+      ).toBeOnTheScreen();
+    });
+
+    it('announces the displayed token size instead of the caller label', () => {
+      render(
+        <PerpsAmountDisplay
+          amount="10"
+          tokenAmount="0.5"
+          tokenSymbol="ETH"
+          showTokenAmount
+          variant="tradeSheet"
+          onPress={jest.fn()}
+          accessibilityLabel="Order amount, 10"
+        />,
+      );
+
+      expect(screen.getByRole('button', { name: '0.5 ETH' })).toBeOnTheScreen();
+      expect(
+        screen.queryByRole('button', { name: 'Order amount, 10 ETH' }),
+      ).toBeNull();
+      expect(screen.queryByRole('text', { name: '0.5' })).toBeNull();
+    });
+
+    it('announces the displayed token size for a generic amount action', () => {
+      render(
+        <PerpsAmountDisplay
+          amount="4500"
+          tokenAmount="1.5"
+          tokenSymbol="ETH"
+          showTokenAmount
+          variant="tradeSheet"
+          accessibilityLabel="Select amount to close"
+        />,
+      );
+
+      expect(screen.getByRole('text', { name: '1.5 ETH' })).toBeOnTheScreen();
+      expect(
+        screen.queryByRole('text', { name: 'Select amount to close ETH' }),
+      ).toBeNull();
+    });
+
+    it('keeps the caller label when the trade sheet shows fiat', () => {
+      render(
+        <PerpsAmountDisplay
+          amount="1000"
+          tokenAmount="0.5"
+          tokenSymbol="ETH"
+          variant="tradeSheet"
           onPress={jest.fn()}
           accessibilityLabel="Order amount, 1000"
         />,
@@ -183,8 +290,157 @@ describe('PerpsAmountDisplay', () => {
 
       expect(
         screen.getByTestId(PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL),
-      ).toHaveTextContent('0.5 ETH');
+      ).toHaveTextContent('0.5');
+      expect(
+        screen.getByTestId(PerpsAmountDisplaySelectorsIDs.AMOUNT_UNIT_LABEL),
+      ).toHaveTextContent('ETH');
       expect(screen.getByLabelText('Show fiat value')).toBeOnTheScreen();
+    });
+
+    it('keeps a trailing decimal on an in-progress coin amount', () => {
+      render(
+        <PerpsAmountDisplay
+          amount="10"
+          tokenAmount="1."
+          tokenSymbol="ETH"
+          showTokenAmount
+          variant="tradeSheet"
+          isActive
+        />,
+      );
+
+      expect(
+        screen.getByTestId(PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL),
+      ).toHaveTextContent(/^1\.$/);
+    });
+
+    it('shows each typed coin digit while the amount is being edited', () => {
+      render(
+        <PerpsAmountDisplay
+          amount="10"
+          tokenAmount="1.234"
+          tokenSymbol="PEOPLE"
+          showTokenAmount
+          variant="tradeSheet"
+          isActive
+        />,
+      );
+
+      expect(
+        screen.getByTestId(PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL),
+      ).toHaveTextContent(/^1\.234$/);
+    });
+
+    it('formats an idle coin amount for display', () => {
+      render(
+        <PerpsAmountDisplay
+          amount="10"
+          tokenAmount="1.234"
+          tokenSymbol="PEOPLE"
+          showTokenAmount
+          variant="tradeSheet"
+        />,
+      );
+
+      expect(
+        screen.getByTestId(PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL),
+      ).toHaveTextContent(/^1\.23$/);
+    });
+
+    it('omits the unit label when the trade sheet shows the fiat value', () => {
+      render(
+        <PerpsAmountDisplay
+          amount="1000"
+          tokenAmount="0.5"
+          tokenSymbol="ETH"
+          variant="tradeSheet"
+        />,
+      );
+
+      expect(
+        screen.getByTestId(PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL),
+      ).toHaveTextContent('$1,000');
+      expect(
+        screen.queryByTestId(PerpsAmountDisplaySelectorsIDs.AMOUNT_UNIT_LABEL),
+      ).toBeNull();
+    });
+
+    it('places the cursor between the token amount and its unit in the trade sheet', () => {
+      render(
+        <PerpsAmountDisplay
+          amount="1000"
+          tokenAmount="0.5"
+          tokenSymbol="ETH"
+          variant="tradeSheet"
+          showTokenAmount
+          isActive
+        />,
+      );
+
+      const row = screen.getByTestId(PerpsAmountDisplaySelectorsIDs.AMOUNT_ROW);
+      const childTestIDs = row.children.map((child) =>
+        typeof child === 'string' ? child : child.props.testID,
+      );
+
+      expect(childTestIDs).toStrictEqual([
+        PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL,
+        'cursor',
+        PerpsAmountDisplaySelectorsIDs.AMOUNT_UNIT_LABEL,
+      ]);
+    });
+
+    it('uses the MMDS swap icon for the toggle unless a glyph is injected', () => {
+      const onDisplayToggle = jest.fn();
+
+      render(
+        <PerpsAmountDisplay
+          amount="1000"
+          tokenAmount="0.5"
+          tokenSymbol="ETH"
+          variant="tradeSheet"
+          onDisplayToggle={onDisplayToggle}
+          displayToggleAccessibilityLabel="Show asset value"
+          displayToggleTestID="amount-toggle"
+        />,
+      );
+      fireEvent.press(screen.getByTestId('amount-toggle'));
+
+      expect(onDisplayToggle).toHaveBeenCalledTimes(1);
+      expect(screen.getByLabelText('Show asset value')).toBeOnTheScreen();
+      expect(screen.queryByTestId('custom-toggle-glyph')).toBeNull();
+    });
+
+    it('wraps an injected glyph in the toggle button', () => {
+      const onDisplayToggle = jest.fn();
+
+      render(
+        <PerpsAmountDisplay
+          amount="1000"
+          tokenAmount="0.5"
+          tokenSymbol="ETH"
+          variant="tradeSheet"
+          onDisplayToggle={onDisplayToggle}
+          displayToggleAccessibilityLabel="Show asset value"
+          displayToggleTestID="amount-toggle"
+          displayToggleIcon={<View testID="custom-toggle-glyph" />}
+        />,
+      );
+      fireEvent.press(screen.getByTestId('amount-toggle'));
+
+      expect(onDisplayToggle).toHaveBeenCalledTimes(1);
+      expect(
+        within(screen.getByTestId('amount-toggle')).getByTestId(
+          'custom-toggle-glyph',
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        within(screen.getByTestId('amount-toggle')).getByTestId(
+          PerpsAmountDisplaySelectorsIDs.SECONDARY_LABEL,
+        ),
+      ).toHaveTextContent('0.5 ETH');
+      expect(
+        screen.getByRole('button', { name: '0.5 ETH, Show asset value' }),
+      ).toBeOnTheScreen();
     });
 
     it('handles press gracefully when onPress is not provided', () => {
@@ -192,10 +448,14 @@ describe('PerpsAmountDisplay', () => {
       const amount = '1000';
 
       // Act
-      const { getByText } = render(<PerpsAmountDisplay amount={amount} />);
+      const { getByTestId } = render(<PerpsAmountDisplay amount={amount} />);
 
       // Assert - This should not throw an error
-      expect(() => fireEvent.press(getByText('$1,000'))).not.toThrow();
+      expect(() =>
+        fireEvent.press(
+          getByTestId(PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL),
+        ),
+      ).not.toThrow();
     });
   });
 
@@ -210,7 +470,7 @@ describe('PerpsAmountDisplay', () => {
       );
 
       // Assert
-      expect(getByTestId('cursor')).toBeTruthy();
+      expect(getByTestId('cursor')).toBeOnTheScreen();
     });
 
     it('hides cursor when isActive is false', () => {
@@ -224,6 +484,23 @@ describe('PerpsAmountDisplay', () => {
 
       // Assert
       expect(queryByTestId('cursor')).toBeNull();
+    });
+
+    it('renders a static cursor without animated opacity when reduced motion is enabled', () => {
+      // Arrange
+      mockUseReducedMotion.mockReturnValue(true);
+
+      // Act
+      const { getByTestId } = render(
+        <PerpsAmountDisplay amount="1000" isActive variant="tradeSheet" />,
+      );
+
+      // Assert
+      const cursor = getByTestId('cursor');
+      expect(cursor).toBeOnTheScreen();
+      expect(cursor.props.style).not.toContainEqual(
+        expect.objectContaining({ opacity: expect.anything() }),
+      );
     });
   });
 
@@ -305,8 +582,12 @@ describe('PerpsAmountDisplay', () => {
       );
 
       // Assert
-      const tokenElements = screen.getAllByText('1.5 BTC');
-      expect(tokenElements.length).toBe(2); // Main display and token amount section
+      expect(
+        screen.getByTestId(PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL),
+      ).toHaveTextContent('1.5 BTC');
+      expect(
+        screen.getByTestId(PerpsAmountDisplaySelectorsIDs.MAX_LABEL),
+      ).toHaveTextContent('1.5 BTC');
     });
 
     it('strips DEX prefix from token symbol when showing max amount', () => {
@@ -316,7 +597,7 @@ describe('PerpsAmountDisplay', () => {
       const tokenSymbol = 'xyz:TSLA';
 
       // Act
-      const { getByText } = render(
+      const { getByTestId } = render(
         <PerpsAmountDisplay
           amount={amount}
           showMaxAmount
@@ -326,7 +607,9 @@ describe('PerpsAmountDisplay', () => {
       );
 
       // Assert
-      expect(getByText('100 TSLA')).toBeTruthy();
+      expect(
+        getByTestId(PerpsAmountDisplaySelectorsIDs.MAX_LABEL),
+      ).toHaveTextContent('100 TSLA');
     });
 
     it('keeps regular token symbols unchanged', () => {
@@ -346,8 +629,12 @@ describe('PerpsAmountDisplay', () => {
       );
 
       // Assert
-      const tokenElements = screen.getAllByText('2.5 SOL');
-      expect(tokenElements.length).toBe(2);
+      expect(
+        screen.getByTestId(PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL),
+      ).toHaveTextContent('2.5 SOL');
+      expect(
+        screen.getByTestId(PerpsAmountDisplaySelectorsIDs.MAX_LABEL),
+      ).toHaveTextContent('2.5 SOL');
     });
   });
 
@@ -357,10 +644,12 @@ describe('PerpsAmountDisplay', () => {
       const amount = '1234.56';
 
       // Act
-      const { getByText } = render(<PerpsAmountDisplay amount={amount} />);
+      const { getByTestId } = render(<PerpsAmountDisplay amount={amount} />);
 
       // Assert - Now uses formatPerpsFiat with PRICE_RANGES_MINIMAL_VIEW (fixed 2 decimals)
-      expect(getByText('$1,234.56')).toBeTruthy();
+      expect(
+        getByTestId(PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL),
+      ).toHaveTextContent('$1,234.56');
     });
 
     it('formats USD amounts with maximum 2 decimal places', () => {
@@ -368,10 +657,12 @@ describe('PerpsAmountDisplay', () => {
       const amount = '1234.5678';
 
       // Act
-      const { getByText } = render(<PerpsAmountDisplay amount={amount} />);
+      const { getByTestId } = render(<PerpsAmountDisplay amount={amount} />);
 
       // Assert - Verify USD amounts are limited to 2 decimal places
-      expect(getByText('$1,234.57')).toBeTruthy(); // Rounded to 2 decimals
+      expect(
+        getByTestId(PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL),
+      ).toHaveTextContent('$1,234.57'); // Rounded to 2 decimals
     });
   });
 });

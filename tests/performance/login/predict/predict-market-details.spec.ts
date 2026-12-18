@@ -4,10 +4,13 @@ import { loginToAppPlaywright } from '../../../flows/wallet.flow';
 import { AppiumAssertions } from '../../../framework';
 import TabBarComponent from '../../../page-objects/wallet/TabBarComponent';
 import WalletActionsBottomSheet from '../../../page-objects/wallet/WalletActionsBottomSheet';
-import PredictMarketList from '../../../page-objects/Predict/PredictMarketList';
+import PredictHome from '../../../page-objects/Predict/PredictHome';
+import PredictFeedView from '../../../page-objects/Predict/PredictFeedView';
 import PredictDetailsPage from '../../../page-objects/Predict/PredictDetailsPage';
 import { Performance, PerformancePredict } from '../../../tags.performance.js';
 import ToastModal from '../../../page-objects/wallet/ToastModal.js';
+import WalletView from '../../../page-objects/wallet/WalletView.js';
+import { enableHermesAppProfiling } from '../../helpers/appProfiling';
 
 /*
  * Scenario: Predict Market Details Performance Test
@@ -36,27 +39,30 @@ perfTest.describe(`${Performance} ${PerformancePredict}`, () => {
 
       // Timer 1: Navigate to Predict tab
       const timer1 = new TimerHelper(
-        'Time since user taps Predict button until Predict Market List is displayed',
+        'Predict tap → Predict home',
         { ios: 8000, android: 5000 },
         currentDeviceDetails.platform,
       );
       await ToastModal.waitForToastToDismiss();
-      await TabBarComponent.tapActions();
-      await WalletActionsBottomSheet.tapPredictButton();
+      await enableHermesAppProfiling();
+      await WalletView.scrollAndTapPredictionsSection();
       await timer1.measure(async () => {
-        await AppiumAssertions.expectElementToBeVisible(
-          PredictMarketList.container,
-        );
+        await AppiumAssertions.expectElementToBeVisible(PredictHome.container);
+      });
+
+      await PredictHome.tapCategoryTile('politics');
+      await PredictFeedView.waitForScreenToDisplay({
+        description: 'Predict politics feed should be visible',
       });
 
       // Timer 2: Open market details
       const timer2 = new TimerHelper(
-        'Time since user taps market card until Market Detail screen is visible',
-        { ios: 1500, android: 6500 },
+        'Market card tap → Market details',
+        { ios: 1500, android: 1800 },
         currentDeviceDetails.platform,
       );
 
-      await PredictMarketList.tapMarketCard('trending', 1);
+      await PredictFeedView.tapMarketCard(1);
       await timer2.measure(async () => {
         await AppiumAssertions.expectElementToBeVisible(
           PredictDetailsPage.container,
@@ -65,7 +71,7 @@ perfTest.describe(`${Performance} ${PerformancePredict}`, () => {
 
       // Timer 3: Open About tab
       const timer3 = new TimerHelper(
-        'Time since user taps About tab until About tab is visible',
+        'About tab tap → About content',
         { ios: 750, android: 2500 },
         currentDeviceDetails.platform,
       );
@@ -87,7 +93,7 @@ perfTest.describe(`${Performance} ${PerformancePredict}`, () => {
       if (hasOutcomesTab) {
         // Timer 4: Open Outcomes tab
         timer4 = new TimerHelper(
-          'Time since user taps Outcomes tab until Outcomes tab is visible',
+          'Outcomes tab tap → Outcomes content',
           { ios: 750, android: 4000 },
           currentDeviceDetails.platform,
         );

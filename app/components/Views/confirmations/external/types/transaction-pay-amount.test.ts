@@ -3,6 +3,7 @@ import {
   TransactionType,
 } from '@metamask/transaction-controller';
 import { Hex } from '@metamask/utils';
+import { TEST_NON_EVM_TRANSACTION_TYPE } from '../../constants/confirmations';
 import { getTransactionPayAmountCalls } from './transaction-pay-amount';
 import {
   updateMoneyAccountDepositTokenAmount,
@@ -28,6 +29,8 @@ function buildTransactionMeta(type: TransactionType): TransactionMeta {
 }
 
 describe('getTransactionPayAmountCalls', () => {
+  const MEMBERSHIP_SUBSCRIPTION_TRANSACTION_TYPE =
+    TransactionType.membershipSubscription;
   const updateMoneyAccountDepositTokenAmountMock = jest.mocked(
     updateMoneyAccountDepositTokenAmount,
   );
@@ -50,12 +53,34 @@ describe('getTransactionPayAmountCalls', () => {
     expect(updateMoneyAccountWithdrawTokenAmountMock).not.toHaveBeenCalled();
   });
 
-  describe('money account deposit', () => {
-    const transactionMeta = buildTransactionMeta(
-      TransactionType.moneyAccountDeposit,
+  it('returns no calls for a Lighter withdraw so only the required asset amount is committed', async () => {
+    const result = await getTransactionPayAmountCalls(
+      {
+        id: 'test-id',
+        type: TransactionType.batch,
+        nestedTransactions: [{ type: TransactionType.perpsLighterWithdraw }],
+      } as TransactionMeta,
+      AMOUNT_MOCK,
     );
 
-    it('returns the calls from the deposit util', async () => {
+    expect(result).toStrictEqual([]);
+  });
+
+  it('returns no calls for a test non-EVM transaction so only the required asset amount is committed', async () => {
+    const result = await getTransactionPayAmountCalls(
+      buildTransactionMeta(TEST_NON_EVM_TRANSACTION_TYPE),
+      AMOUNT_MOCK,
+    );
+
+    expect(result).toStrictEqual([]);
+  });
+
+  describe('money account deposit', () => {
+    it.each([
+      TransactionType.moneyAccountDeposit,
+      MEMBERSHIP_SUBSCRIPTION_TRANSACTION_TYPE,
+    ])('returns the calls from the deposit util for %s', async (type) => {
+      const transactionMeta = buildTransactionMeta(type);
       updateMoneyAccountDepositTokenAmountMock.mockResolvedValue(
         DEPOSIT_CALLS_MOCK,
       );
@@ -73,6 +98,9 @@ describe('getTransactionPayAmountCalls', () => {
     });
 
     it('returns an empty array when the deposit util produces no calls', async () => {
+      const transactionMeta = buildTransactionMeta(
+        TransactionType.moneyAccountDeposit,
+      );
       updateMoneyAccountDepositTokenAmountMock.mockResolvedValue([]);
 
       const result = await getTransactionPayAmountCalls(
@@ -84,6 +112,9 @@ describe('getTransactionPayAmountCalls', () => {
     });
 
     it('prefixes deposit errors', async () => {
+      const transactionMeta = buildTransactionMeta(
+        TransactionType.moneyAccountDeposit,
+      );
       updateMoneyAccountDepositTokenAmountMock.mockRejectedValue(
         new Error('rpc failure'),
       );

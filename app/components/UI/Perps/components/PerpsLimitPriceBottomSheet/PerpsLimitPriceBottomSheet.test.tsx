@@ -2,23 +2,16 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import React from 'react';
 import PerpsLimitPriceBottomSheet from './PerpsLimitPriceBottomSheet';
 import { PerpsLimitPriceBottomSheetSelectorsIDs } from '../../Perps.testIds';
+import { usePerpsLiveAvailableToTrade } from '../../hooks/stream/usePerpsLiveAvailableToTrade';
+
+jest.mock('react-redux', () => ({
+  ...jest.requireActual('react-redux'),
+  useSelector: jest.fn(() => false),
+}));
 
 jest.mock('../../../../../../locales/i18n', () => ({
   strings: jest.fn((key) => key),
 }));
-
-// Mock BigNumber so percentage-preset tests can assert the base price passed in
-jest.mock('bignumber.js', () => {
-  const MockBigNumber = jest.fn().mockImplementation((value) => ({
-    multipliedBy: jest.fn().mockReturnThis(),
-    toString: jest.fn(() => value.toString()),
-  }));
-  return {
-    __esModule: true,
-    default: MockBigNumber,
-    BigNumber: MockBigNumber,
-  };
-});
 
 jest.mock('../../hooks/stream', () => ({
   usePerpsLivePrices: jest.fn(() => ({})),
@@ -29,6 +22,24 @@ jest.mock('../../hooks/stream', () => ({
   usePerpsLiveAccount: jest.fn(() => ({
     account: { spendableBalance: '1000' },
     isInitialLoading: false,
+  })),
+}));
+
+jest.mock('../../hooks/usePerpsProvider', () => ({
+  usePerpsProvider: () => ({
+    orderCapabilities: {
+      status: 'ready',
+      orderLimits: { sizeDecimals: 4, maxOraclePriceDeviation: 0.95 },
+    },
+  }),
+}));
+
+jest.mock('../../hooks/stream/usePerpsLiveAvailableToTrade', () => ({
+  ...jest.requireActual('../../hooks/stream/usePerpsLiveAvailableToTrade'),
+  usePerpsLiveAvailableToTrade: jest.fn(() => ({
+    availableToTrade: null,
+    isInitialLoading: false,
+    isUnavailable: false,
   })),
 }));
 
@@ -88,10 +99,19 @@ describe('PerpsLimitPriceBottomSheet', () => {
   beforeEach(() => {
     jest.clearAllMocks();
 
-    const { usePerpsLivePrices, usePerpsTopOfBook } =
+    const { usePerpsLivePrices, usePerpsTopOfBook, usePerpsLiveAccount } =
       jest.requireMock('../../hooks/stream');
     usePerpsLivePrices.mockReturnValue({});
     usePerpsTopOfBook.mockReturnValue({ bestBid: '2995', bestAsk: '3005' });
+    usePerpsLiveAccount.mockReturnValue({
+      account: { spendableBalance: '1000' },
+      isInitialLoading: false,
+    });
+    jest.mocked(usePerpsLiveAvailableToTrade).mockReturnValue({
+      availableToTrade: null,
+      isInitialLoading: false,
+      isUnavailable: false,
+    });
   });
 
   describe('Component Rendering', () => {
@@ -295,8 +315,7 @@ describe('PerpsLimitPriceBottomSheet', () => {
         ),
       );
 
-      // Verify limit price was updated (BigNumber mock returns base price)
-      expect(screen.getByTestId('keypad-value')).toHaveTextContent('3000');
+      expect(screen.getByTestId('keypad-value')).toHaveTextContent('2970');
     });
 
     it('sets price when percentage button is pressed for short orders', () => {
@@ -310,8 +329,7 @@ describe('PerpsLimitPriceBottomSheet', () => {
         ),
       );
 
-      // Verify limit price was updated (BigNumber mock returns base price)
-      expect(screen.getByTestId('keypad-value')).toHaveTextContent('3000');
+      expect(screen.getByTestId('keypad-value')).toHaveTextContent('3030');
     });
   });
 
@@ -319,8 +337,6 @@ describe('PerpsLimitPriceBottomSheet', () => {
     it('uses limitPrice as base (not currentPrice) when limitPrice is already set', () => {
       // Regression: old code always used currentPrice, so repeated presses had no effect
       // because the calculated value never changed.
-      const { BigNumber: MockBigNumber } = jest.requireMock('bignumber.js');
-
       render(
         <PerpsLimitPriceBottomSheet
           {...defaultProps}
@@ -330,23 +346,14 @@ describe('PerpsLimitPriceBottomSheet', () => {
         />,
       );
 
-      // Clear constructor calls that may have occurred during rendering
-      MockBigNumber.mockClear();
-
       fireEvent.press(
         screen.getByTestId(
           `${PerpsLimitPriceBottomSheetSelectorsIDs.PRESET_PERCENT}-1`,
         ),
       );
 
-      // BigNumber must be called with the limitPrice (3100), not currentPrice (3000).
-      // The mock's toString() returns its constructor argument, so this assertion
-      // would fail on the pre-fix code that always passed currentPrice.
-      const constructorArgs = MockBigNumber.mock.calls.map(
-        ([arg]: [number]) => arg,
-      );
-      expect(constructorArgs).toContain(3100);
-      expect(constructorArgs).not.toContain(3000);
+      // 1% below the limit price (3100), not below the market price (3000).
+      expect(screen.getByTestId('keypad-value')).toHaveTextContent('3069');
     });
   });
 
@@ -407,8 +414,8 @@ describe('PerpsLimitPriceBottomSheet', () => {
       );
       fireEvent.press(pctButton);
 
-      // BigNumber mock returns base price (2.3418) → 5 sig figs → 4 decimals
-      expect(screen.getByTestId('keypad-value')).toHaveTextContent('2.3418');
+      // 2.3418 × 0.99 = 2.318382 → 5 sig figs → 4 decimals
+      expect(screen.getByTestId('keypad-value')).toHaveTextContent('2.3184');
     });
   });
 
@@ -487,6 +494,93 @@ describe('PerpsLimitPriceBottomSheet', () => {
       // Assert - the button is disabled and confirm is not called
       expect(confirmButton).toBeDisabled();
       expect(mockOnConfirm).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Open order price edit', () => {
+    const openOrderProps = {
+      ...defaultProps,
+      limitPrice: '3100',
+      restingOrderSize: '1',
+      leverage: 10,
+    };
+
+    const mockAvailableToTrade = (
+      value: Partial<ReturnType<typeof usePerpsLiveAvailableToTrade>>,
+    ) => {
+      jest.mocked(usePerpsLiveAvailableToTrade).mockReturnValue({
+        availableToTrade: null,
+        isInitialLoading: false,
+        isUnavailable: false,
+        ...value,
+      });
+    };
+
+    it('enables Set once the venue reports available to trade', () => {
+      mockAvailableToTrade({
+        availableToTrade: {
+          providerId: 'hyperliquid',
+          symbol: 'ETH',
+          long: '1000',
+          short: '0',
+        },
+      });
+
+      render(<PerpsLimitPriceBottomSheet {...openOrderProps} />);
+
+      expect(
+        screen.getByTestId(
+          PerpsLimitPriceBottomSheetSelectorsIDs.CONFIRM_BUTTON,
+        ),
+      ).toBeEnabled();
+    });
+
+    it('holds Set while available to trade is loading', () => {
+      mockAvailableToTrade({ isInitialLoading: true });
+
+      render(<PerpsLimitPriceBottomSheet {...openOrderProps} />);
+
+      expect(
+        screen.getByTestId(
+          PerpsLimitPriceBottomSheetSelectorsIDs.CONFIRM_BUTTON,
+        ),
+      ).toBeDisabled();
+    });
+
+    it('falls back to the account spendable balance when the available-to-trade stream fails', () => {
+      mockAvailableToTrade({ isUnavailable: true });
+      const mockOnConfirm = jest.fn();
+
+      render(
+        <PerpsLimitPriceBottomSheet
+          {...openOrderProps}
+          onConfirm={mockOnConfirm}
+        />,
+      );
+      fireEvent.press(
+        screen.getByTestId(
+          PerpsLimitPriceBottomSheetSelectorsIDs.CONFIRM_BUTTON,
+        ),
+      );
+
+      expect(mockOnConfirm).toHaveBeenCalledWith('3100');
+    });
+
+    it('holds Set when the stream fails and the account balance is unknown', () => {
+      mockAvailableToTrade({ isUnavailable: true });
+      const { usePerpsLiveAccount } = jest.requireMock('../../hooks/stream');
+      usePerpsLiveAccount.mockReturnValue({
+        account: null,
+        isInitialLoading: true,
+      });
+
+      render(<PerpsLimitPriceBottomSheet {...openOrderProps} />);
+
+      expect(
+        screen.getByTestId(
+          PerpsLimitPriceBottomSheetSelectorsIDs.CONFIRM_BUTTON,
+        ),
+      ).toBeDisabled();
     });
   });
 
@@ -821,7 +915,9 @@ describe('PerpsLimitPriceBottomSheet', () => {
 
       // Assert - the too-far warning is shown, market price is hidden, and Set is disabled
       expect(
-        screen.getByText('perps.order.limit_price_modal.limit_price_too_far'),
+        screen.getByText(
+          /perps\.order\.limit_price_modal\.limit_price_too_far/,
+        ),
       ).toBeOnTheScreen();
       expect(screen.queryByText(/ETH-USD/)).toBeNull();
       expect(
@@ -844,7 +940,9 @@ describe('PerpsLimitPriceBottomSheet', () => {
 
       // Assert
       expect(
-        screen.getByText('perps.order.limit_price_modal.limit_price_too_far'),
+        screen.getByText(
+          /perps\.order\.limit_price_modal\.limit_price_too_far/,
+        ),
       ).toBeOnTheScreen();
       expect(screen.queryByText(/ETH-USD/)).toBeNull();
       expect(
@@ -876,16 +974,13 @@ describe('PerpsLimitPriceBottomSheet', () => {
       ).toBeEnabled();
     });
 
-    it('keeps Set enabled for a high limit price still within the ratio band', () => {
-      // Arrange - 30000 is 10x the 3000 market price. The reference price (3000)
-      // is 10% of the limit price, above the 5% floor, so it is allowed. This
-      // guards against a purely additive deviation check that would wrongly
-      // block anything above ~2x the market price.
+    it('keeps Set enabled for a high limit price still within the band', () => {
+      // Arrange - the venue accepts up to 3000 × 1.95 = 5850.
       render(
         <PerpsLimitPriceBottomSheet
           {...defaultProps}
           isClosingPosition
-          limitPrice="30000"
+          limitPrice="5800"
           currentPrice={3000}
         />,
       );
@@ -901,9 +996,7 @@ describe('PerpsLimitPriceBottomSheet', () => {
       ).toBeEnabled();
     });
 
-    it('does not apply the deviation block when opening a normal limit order', () => {
-      // Arrange - same far-off price, but not closing a position. Opening a
-      // normal limit order must not be blocked by this close-only validation.
+    it('blocks an opening price outside the venue deviation band', () => {
       render(
         <PerpsLimitPriceBottomSheet
           {...defaultProps}
@@ -912,15 +1005,16 @@ describe('PerpsLimitPriceBottomSheet', () => {
         />,
       );
 
-      // Assert - no too-far warning and Set is enabled
       expect(
-        screen.queryByText('perps.order.limit_price_modal.limit_price_too_far'),
-      ).toBeNull();
+        screen.getByText(
+          /perps\.order\.limit_price_modal\.limit_price_too_far/,
+        ),
+      ).toBeOnTheScreen();
       expect(
         screen.getByTestId(
           PerpsLimitPriceBottomSheetSelectorsIDs.CONFIRM_BUTTON,
         ),
-      ).toBeEnabled();
+      ).toBeDisabled();
     });
   });
 });

@@ -255,8 +255,12 @@ jest.mock('../../../core/Engine', () => ({
           metadata: { id: '1234' },
         }),
     },
-    AccountTrackerController: {
-      syncBalanceWithAddresses: jest.fn(),
+    NetworkController: {
+      state: { selectedNetworkClientId: 'mainnet' },
+      getNetworkClientById: jest.fn(() => ({ provider: {} })),
+      getSelectedNetworkClient: jest.fn(() => ({
+        provider: { request: jest.fn().mockResolvedValue('0x0') },
+      })),
     },
   },
   controllerMessenger: {
@@ -267,6 +271,11 @@ jest.mock('../../../core/Engine', () => ({
   setSelectedAddress: jest.fn(),
 }));
 const MockEngine = jest.mocked(Engine);
+
+jest.mock('@metamask/controller-utils', () => ({
+  ...jest.requireActual('@metamask/controller-utils'),
+  query: jest.fn().mockResolvedValue('0x0'),
+}));
 
 const mockInitialState = {
   engine: {
@@ -304,14 +313,11 @@ const mockForgetDeviceRejected = (reason: unknown = MOCK_FORGET_DEVICE_ERROR) =>
 
 describe('ConnectQRHardware', () => {
   const mockKeyringController = MockEngine.context.KeyringController;
-  const mockAccountTrackerController =
-    MockEngine.context.AccountTrackerController;
 
   beforeEach(() => {
     jest.clearAllMocks();
     mockTrackEvent.mockClear();
     mockCreateEventBuilder.mockClear();
-    mockedNavigate.getParent.mockReturnValue(undefined);
     mockKeyringController.state.keyrings = [mockQrHardwareKeyring];
     MockEngine.setSelectedAddress.mockReset();
 
@@ -343,21 +349,6 @@ describe('ConnectQRHardware', () => {
         address: '0x4678901234567890123456789012345678901210',
       } as unknown as KeyringAccount,
     ]);
-
-    mockAccountTrackerController.syncBalanceWithAddresses.mockImplementation(
-      (addresses) =>
-        Promise.resolve(
-          addresses.reduce(
-            (acc: { [key: string]: { balance: string } }, address) => {
-              acc[address] = {
-                balance: '0x0',
-              };
-              return acc;
-            },
-            {},
-          ),
-        ),
-    );
   });
 
   it('adds header top margin for the top inset', async () => {
@@ -628,7 +619,7 @@ describe('ConnectQRHardware', () => {
     expect(mockTrackEvent).toHaveBeenCalled();
   });
 
-  it('resets to the home screen after forgetting the QR device', async () => {
+  it('resets AppFlow to HomeNav after forgetting the QR device', async () => {
     mockKeyringController.getAccounts.mockResolvedValue([]);
 
     const { getByTestId } = renderWithProvider(
@@ -646,12 +637,14 @@ describe('ConnectQRHardware', () => {
       fireEvent.press(getByTestId(AccountSelectorSelectorsIDs.FORGET_BUTTON));
     });
 
+    expect(mockedNavigate.dispatch).toHaveBeenCalledTimes(1);
     expect(mockedNavigate.dispatch).toHaveBeenCalledWith(
       CommonActions.reset({
         index: 0,
         routes: [{ name: Routes.ONBOARDING.HOME_NAV }],
       }),
     );
+    expect(mockedNavigate.getParent).not.toHaveBeenCalled();
     expect(mockedNavigate.navigate).not.toHaveBeenCalled();
     expect(mockedNavigate.goBack).not.toHaveBeenCalled();
     expect(mockedNavigate.pop).not.toHaveBeenCalled();
@@ -820,34 +813,6 @@ describe('ConnectQRHardware', () => {
     });
 
     expect(mockQrKeyring.forgetDevice).toHaveBeenCalled();
-  });
-
-  it('resets the parent navigator to the home screen after forgetting the QR device', async () => {
-    mockKeyringController.getAccounts.mockResolvedValue([]);
-    const parentNavigation = { dispatch: jest.fn() };
-    mockedNavigate.getParent.mockReturnValue(parentNavigation);
-
-    const { getByTestId } = renderWithProvider(
-      <ConnectQRHardware navigation={mockedNavigate} />,
-      { state: mockInitialState },
-    );
-
-    await act(async () => {
-      fireEvent.press(
-        getByTestId(ConnectQRHardwareSelectorsIDs.CONTINUE_BUTTON),
-      );
-    });
-    await act(async () => {
-      fireEvent.press(getByTestId(AccountSelectorSelectorsIDs.FORGET_BUTTON));
-    });
-
-    expect(parentNavigation.dispatch).toHaveBeenCalledWith(
-      CommonActions.reset({
-        index: 0,
-        routes: [{ name: Routes.ONBOARDING.HOME_NAV }],
-      }),
-    );
-    expect(mockedNavigate.dispatch).not.toHaveBeenCalled();
   });
 
   it('includes device type property in continue connection event', async () => {

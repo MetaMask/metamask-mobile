@@ -68,6 +68,7 @@
 let mockDelegateController: Record<string, unknown> | null = null;
 const mockRewardsController = {
   getPerpsDiscountForAccount: jest.fn().mockResolvedValue(undefined),
+  getPerpsTradingFeeGrant: jest.fn().mockResolvedValue(null),
   estimatePoints: jest.fn().mockResolvedValue({
     pointsEstimate: 0,
     bonusBips: 0,
@@ -100,9 +101,6 @@ const mockGasFeeController = {
   fetchGasFeeEstimates: jest.fn().mockResolvedValue(undefined),
   startPolling: jest.fn().mockReturnValue('perps-gas-poll-token'),
   stopPollingByPollingToken: jest.fn(),
-};
-const mockTokensController = {
-  addToken: jest.fn().mockResolvedValue(undefined),
 };
 const mockTransactionPayController = {
   updatePaymentToken: jest.fn(),
@@ -188,7 +186,6 @@ function installMockEngineContext() {
     NetworkController: mockNetworkController,
     NetworkEnablementController: mockNetworkEnablementController,
     GasFeeController: mockGasFeeController,
-    TokensController: mockTokensController,
     TransactionPayController: mockTransactionPayController,
     TransactionController: mockTransactionController,
   });
@@ -347,6 +344,14 @@ export function buildPerpsFlowHarness(
         context: buildServiceContext('closePosition'),
         reportOrderToDataLake,
       }),
+    closePositions: (
+      params: Parameters<typeof harness.provider.closePositions>[0],
+    ) =>
+      tradingService.closePositions({
+        provider: harness.provider,
+        params,
+        context: buildServiceContext('closePositions'),
+      }),
     flipPosition: (params: FlipPositionParams) =>
       tradingService.flipPosition({
         provider: harness.provider,
@@ -375,6 +380,14 @@ export function buildPerpsFlowHarness(
     subscribeToPrices: (
       params: Parameters<typeof harness.provider.subscribeToPrices>[0],
     ) => harness.provider.subscribeToPrices(params),
+    subscribeToOrderBook: (
+      params: Parameters<typeof harness.provider.subscribeToOrderBook>[0],
+    ) => harness.provider.subscribeToOrderBook(params),
+    subscribeToAvailableToTrade: (
+      params: Parameters<
+        typeof harness.provider.subscribeToAvailableToTrade
+      >[0],
+    ) => harness.provider.subscribeToAvailableToTrade(params),
     updatePositionTPSL: (
       params: Parameters<typeof harness.provider.updatePositionTPSL>[0],
     ) =>

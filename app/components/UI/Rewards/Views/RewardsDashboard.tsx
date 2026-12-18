@@ -1,535 +1,155 @@
-import React, { useEffect, useCallback, useMemo, useRef } from 'react';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import React, { useEffect, useCallback, useRef } from 'react';
+import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { useFloatingTabBarInset } from '../../../../component-library/components/Navigation/TabBarFloating';
 import {
+  AvatarIcon,
+  AvatarIconSeverity,
+  AvatarIconSize,
   Box,
-  ButtonIcon,
-  ButtonIconSize,
-  HeaderStandardAnimated,
+  ButtonSize,
+  ButtonVariant,
+  IconColor,
   IconName,
+  SectionHeader,
+  TabEmptyState,
   Text,
+  TextColor,
   TextVariant,
   useHeaderStandardAnimated,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useDispatch, useSelector } from 'react-redux';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
+import { useSelector } from 'react-redux';
 import { strings } from '../../../../../locales/i18n';
-import HeaderRoot from '../../../../component-library/components-temp/HeaderRoot';
+import { useHeaderGlassInset } from '../../../../component-library/components-temp/HeaderGlass';
+import HeaderStandardAnimatedGlass from '../../../../component-library/components-temp/HeaderStandardAnimatedGlass';
+import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
+import HeaderRootGlass from '../../../../component-library/components-temp/HeaderRootGlass';
 import ErrorBoundary from '../../../Views/ErrorBoundary';
 import { REWARDS_VIEW_SELECTORS } from './RewardsView.constants';
 import Routes from '../../../../constants/navigation/Routes';
-import {
-  selectActiveTab,
-  selectHasAcceptedVipInvite,
-  selectHasAcceptedVipRefereeInvite,
-  selectIsVipReferee,
-  selectHideUnlinkedAccountsBanner,
-  selectHideCurrentAccountNotOptedInBannerArray,
-  selectPendingDeeplink,
-  selectCampaignsFetching,
-} from '../../../../reducers/rewards/selectors';
-import { setPendingDeeplink } from '../../../../reducers/rewards';
-import {
-  selectIsCurrentSubscriptionVipEnabled,
-  selectRewardsSubscriptionId,
-} from '../../../../selectors/rewards';
-import { selectVipProgramEnabled } from '../../../../selectors/featureFlagController/vipProgram';
-import { useRewardOptinSummary } from '../hooks/useRewardOptinSummary';
-import {
-  useRewardDashboardModals,
-  RewardsDashboardModalType,
-} from '../hooks/useRewardDashboardModals';
-import { useBulkLinkState } from '../hooks/useBulkLinkState';
-import { useResumePendingMasSeriesOptIn } from '../hooks/useMoneyAccountSweepstakesOptIn';
-import { MetaMetricsEvents } from '../../../../core/Analytics';
+import { selectRewardsSubscriptionId } from '../../../../selectors/rewards';
+import { useRewardsDashboardEffects } from '../hooks/useRewardsDashboardEffects';
+import { useRewardsVipHeader } from '../hooks/useRewardsVipHeader';
+import RewardsHeaderActions from '../components/RewardsHeaderActions';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
-import useTrackRewardsPageView from '../hooks/useTrackRewardsPageView';
-import { selectSelectedAccountGroup } from '../../../../selectors/multichainAccounts/accountTreeController';
-import { useGeoRewardsMetadata } from '../hooks/useGeoRewardsMetadata';
-import { useReferralDetails } from '../hooks/useReferralDetails';
-import { useRewardCampaigns } from '../hooks/useRewardCampaigns';
-import { useMoneyAccountSweepstakesSeries } from '../hooks/useMoneyAccountSweepstakesSeries';
-import { resolveMoneyAccountSweepstakesEntryRoute } from '../utils/moneyAccountSweepstakesSeries';
+import { selectSessionProfileId } from '../../../../selectors/identity';
+import type { RootState } from '../../../../reducers';
+import {
+  selectReferralMeEntry,
+  selectSettingsReferralAvailable,
+} from '../../../../reducers/rewardsMoney/selectors';
+import {
+  RewardsDashboardKind,
+  trackRewardsDashboardViewed,
+} from '../utils/rewardsDashboardViewedTracking';
 import { navigateToRewardsRoute } from '../utils';
-import { getLatestActiveCampaignOfType } from '../components/Campaigns/CampaignTile.utils';
-import { CampaignType } from '../../../../core/Engine/controllers/rewards-controller/types';
+import { useOpenSocialPostComposer } from '../../../Views/SocialLeaderboard/hooks/useOpenSocialPostComposer';
+import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import CampaignsPreview from '../components/Campaigns/CampaignsPreview';
 import EarnRewardsPreview from '../components/EarnRewards/EarnRewardsPreview';
 import BenefitsPreview from '../components/Benefits/BenefitsPreview.tsx';
+import RewardsOptInSection from '../components/Money/RewardsOptInSection';
 import { Pressable } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { useOndoOutcomeToast } from '../hooks/useOndoOutcomeToast';
-import { usePerpsTradingCampaignEndedOutcomeToast } from '../hooks/usePerpsTradingCampaignEndedOutcomeToast';
-import { useGetPredictThePitchOutcomeToast } from '../hooks/useGetPredictThePitchOutcomeToast';
-import { useMoneyAccountSweepstakesOutcomeToast } from '../hooks/useMoneyAccountSweepstakesOutcomeToast';
-import VipIcon from '../../../../images/rewards/vip.svg';
-import Engine from '../../../../core/Engine';
-import { handleDeeplink } from '../../../../core/DeeplinkManager';
 
-const VIP_UNLOCK_TAP_COUNT = 5;
-const VIP_UNLOCK_TAP_WINDOW_MS = 3000;
-const MUSD_MONEY_URL = 'metamask://money';
+function selectRewardsDashboardReferralMe(state: RootState) {
+  const profileId = selectSessionProfileId(state);
+  return selectReferralMeEntry(state, profileId)?.data;
+}
 
 const RewardsDashboard: React.FC = () => {
   const tw = useTailwind();
   const floatingTabBarInset = useFloatingTabBarInset();
   const navigation = useNavigation<AppNavigationProp>();
-  const dispatch = useDispatch();
-  const pendingDeeplink = useSelector(selectPendingDeeplink);
   const subscriptionId = useSelector(selectRewardsSubscriptionId);
-  const isVipProgramEnabled = useSelector(selectVipProgramEnabled);
-  const isVipEnabled = useSelector(selectIsCurrentSubscriptionVipEnabled);
-  const hasAcceptedVipInvite = useSelector(
-    selectHasAcceptedVipInvite(subscriptionId),
+  const settingsReferralAvailable = useSelector(
+    selectSettingsReferralAvailable,
   );
-  const isVipReferee = useSelector(selectIsVipReferee);
-  const hasAcceptedVipRefereeInvite = useSelector(
-    selectHasAcceptedVipRefereeInvite(subscriptionId),
-  );
-  const activeTab = useSelector(selectActiveTab);
-  const { trackEvent, createEventBuilder } = useAnalytics();
+  const settingsDisabled = !subscriptionId && !settingsReferralAvailable;
+  const {
+    showVip,
+    showVipReferee,
+    onVipPress: handleVipPress,
+    onVipRefereePress: handleVipRefereePress,
+    onTitlePress: handleTitlePress,
+  } = useRewardsVipHeader(subscriptionId);
+  const referralMe = useSelector(selectRewardsDashboardReferralMe);
+  const isSocialV1Enabled = useSelector(selectSocialLeaderboardEnabled);
+  const { createEventBuilder } = useAnalytics();
   const hasTrackedDashboardViewed = useRef(false);
 
-  const {
-    campaigns,
-    hasLoaded: campaignsHasLoaded,
-    hasError: campaignsHasError,
-    isLoading: isCampaignsLoading,
-  } = useRewardCampaigns();
-  const isCampaignsFetching = useSelector(selectCampaignsFetching);
-  // `campaignsFetching` is dispatched by the focus effect, so it only becomes
-  // readable one render later — on the first commit after a (re)mount the
-  // deeplink effect below always sees `false`, even though a fetch is already
-  // under way. Waiting until a fetch has actually been *observed* closes that
-  // window without depending on the order the two effects happen to run in.
-  const hasObservedCampaignsFetchRef = useRef(false);
-  useEffect(() => {
-    if (isCampaignsFetching) {
-      hasObservedCampaignsFetchRef.current = true;
-    }
-  }, [isCampaignsFetching]);
-  const moneyAccountSeries = useMoneyAccountSweepstakesSeries();
-
-  useTrackRewardsPageView({ page_type: 'home' });
-  useOndoOutcomeToast();
-  usePerpsTradingCampaignEndedOutcomeToast();
-  useGetPredictThePitchOutcomeToast();
-  useMoneyAccountSweepstakesOutcomeToast();
-
-  // Data hooks that populate Redux for the dashboard and its pushed sub-pages.
-  // The version guard and candidate-subscription fetch live one level up in
-  // RewardsHome (MainNavigator) so they also cover the onboarding entry path for
-  // non-enrolled users; only dashboard-specific hooks remain here.
-  useGeoRewardsMetadata({});
-  useReferralDetails();
-
-  // Handle deeplink-driven navigation into a rewards sub-page. The dashboard is
-  // what mounts on a rewards deeplink (the Rewards tab); the sub-pages are
-  // registered as a group at the root MainNavigator level, so a direct
-  // navigate(<screen>) resolves them. We read the pending deeplink from Redux —
-  // rather than navigation params — because the Rewards tab is UnmountOnBlur, so
-  // params would be lost while on another tab. Once handled, the pending deeplink
-  // is cleared so it doesn't re-fire on subsequent mounts.
-  useEffect(() => {
-    if (!pendingDeeplink) {
-      return;
-    }
-
-    let handled = true;
-    if (pendingDeeplink.page === 'campaigns') {
-      navigateToRewardsRoute(navigation, Routes.REWARDS_CAMPAIGNS_VIEW);
-    } else if (pendingDeeplink.campaign === 'ondo') {
-      navigateToRewardsRoute(
-        navigation,
-        Routes.REWARDS_ONDO_CAMPAIGN_DETAILS_VIEW,
-      );
-    } else if (pendingDeeplink.campaign === 'season1') {
-      navigateToRewardsRoute(
-        navigation,
-        Routes.REWARDS_SEASON_ONE_CAMPAIGN_DETAILS_VIEW,
-      );
-    } else if (pendingDeeplink.campaign === 'perps-comp') {
-      // The deeplink carries no campaign id, so it has to be resolved against
-      // the campaign list — and resolving against a list that is not yet
-      // authoritative would drop the deeplink for good, because a null result
-      // still counts as handled. The list is only authoritative once every one
-      // of these is false:
-      //  - no subscription yet: fetchCampaigns short-circuits to an empty list
-      //    and still marks it loaded, so "no campaigns" means "not signed in",
-      //    not "no campaigns exist".
-      //  - no fetch observed yet this mount: the list in Redux survives the
-      //    tab unmounting, so it can be a previous fetch's result that the
-      //    in-flight refresh has not replaced yet.
-      //  - a fetch is in flight: campaignsLoading is suppressed once campaigns
-      //    exist, so only campaignsFetching catches a refresh over a stale list.
-      //  - never loaded, or failed/in-flight with nothing cached.
-      const waitingForCampaigns =
-        !subscriptionId ||
-        !hasObservedCampaignsFetchRef.current ||
-        isCampaignsFetching ||
-        !campaignsHasLoaded ||
-        (campaigns.length === 0 && (campaignsHasError || isCampaignsLoading));
-
-      if (waitingForCampaigns) {
-        handled = false;
-      } else {
-        const perpsCampaign = getLatestActiveCampaignOfType(
-          campaigns,
-          CampaignType.PERPS_TRADING,
-        );
-        if (perpsCampaign) {
-          navigateToRewardsRoute(
-            navigation,
-            Routes.REWARDS_PERPS_TRADING_CAMPAIGN_DETAILS_VIEW,
-            { campaignId: perpsCampaign.id },
-          );
-        }
-        // No running perps campaign: stay on the dashboard, which is rewards
-        // home. Navigating would surface a past campaign, or an upcoming one
-        // whose details page has nothing to show yet.
-      }
-    } else if (pendingDeeplink.campaign === 'predict-the-pitch') {
-      navigateToRewardsRoute(
-        navigation,
-        Routes.REWARDS_PREDICT_THE_PITCH_CAMPAIGN_DETAILS_VIEW,
-      );
-    } else if (pendingDeeplink.campaign === 'money') {
-      // Failed and in-flight fetches also flip campaignsHasLoaded, so an empty
-      // series is only trustworthy once a successful fetch has settled.
-      const waitingForCampaigns =
-        !campaignsHasLoaded ||
-        (moneyAccountSeries.campaigns.length === 0 &&
-          (campaignsHasError || isCampaignsLoading));
-
-      if (waitingForCampaigns) {
-        handled = false;
-      } else {
-        const entry = resolveMoneyAccountSweepstakesEntryRoute({
-          series: moneyAccountSeries,
-        });
-
-        if (entry.kind === 'details') {
-          navigateToRewardsRoute(
-            navigation,
-            Routes.REWARDS_MONEY_ACCOUNT_SWEEPSTAKES_CAMPAIGN_DETAILS_VIEW,
-            { campaignId: entry.campaignId },
-          );
-        }
-        // entry.kind === 'dashboard': stay on dashboard (upcoming / empty)
-      }
-    } else if (pendingDeeplink.page === 'musd') {
-      handleDeeplink({ uri: MUSD_MONEY_URL });
-    } else if (pendingDeeplink.page === 'benefits') {
-      // Benefits full view is registered at the root MainNavigator level.
-      navigation.navigate(Routes.REWARD_BENEFITS_FULL_VIEW);
-    } else {
-      // Unrecognized page/campaign: do not clear the pending deeplink so the
-      // intent is preserved and can be retried, rather than silently dropped.
-      handled = false;
-    }
-
-    if (handled) {
-      dispatch(setPendingDeeplink(null));
-    }
-  }, [
-    navigation,
-    dispatch,
-    pendingDeeplink,
-    subscriptionId,
-    campaigns,
-    campaignsHasLoaded,
-    campaignsHasError,
-    isCampaignsLoading,
-    isCampaignsFetching,
-    moneyAccountSeries,
-  ]);
-
-  const hideUnlinkedAccountsBanner = useSelector(
-    selectHideUnlinkedAccountsBanner,
-  );
-  const hideCurrentAccountNotOptedInBannerMap = useSelector(
-    selectHideCurrentAccountNotOptedInBannerArray,
-  );
-  const selectedAccountGroup = useSelector(selectSelectedAccountGroup);
-  const hideCurrentAccountNotOptedInBanner = useMemo((): boolean => {
-    if (hideCurrentAccountNotOptedInBannerMap && selectedAccountGroup?.id) {
-      return (
-        hideCurrentAccountNotOptedInBannerMap.find(
-          (item) => item.accountGroupId === selectedAccountGroup?.id,
-        )?.hide || false
-      );
-    }
-    return false;
-  }, [selectedAccountGroup?.id, hideCurrentAccountNotOptedInBannerMap]);
-
-  // Use the reward dashboard modals hook
-  const {
-    showUnlinkedAccountsModal,
-    showNotOptedInModal,
-    showNotSupportedModal,
-    hasShownModal,
-  } = useRewardDashboardModals();
-
-  // Use the opt-in summary hook to check for unlinked accounts
-  const {
-    byWallet: optInByWallet,
-    bySelectedAccountGroup: optInBySelectedAccountGroup,
-    currentAccountGroupPartiallySupported,
-    currentAccountGroupOptedInStatus,
-  } = useRewardOptinSummary();
-
-  // Use the bulk link state hook for resuming interrupted opt-in processes
-  const { wasInterrupted, isRunning, resumeBulkLink } = useBulkLinkState();
-
-  // Quietly finish incomplete Money Account Sweepstakes series opt-ins
-  useResumePendingMasSeriesOptIn();
-
-  const totalOptedInAccountsSelectedGroup = useMemo(
-    () => optInBySelectedAccountGroup?.optedInAccounts?.length,
-    [optInBySelectedAccountGroup],
-  );
-
-  const totalAccountGroupsWithOptedOutAccounts = useMemo(
-    () =>
-      optInByWallet.reduce(
-        (accWallet, wallet) =>
-          accWallet +
-          wallet.groups.reduce(
-            (accGroup, group) => accGroup + group.optedOutAccounts.length,
-            0,
-          ),
-        0,
-      ),
-    [optInByWallet],
-  );
-
-  // Auto-resume interrupted bulk link process when screen comes into focus.
-  // This handles the case where the app was closed during a bulk opt-in process.
-  // The saga is idempotent - it re-fetches opt-in status to skip already-linked accounts.
-  useFocusEffect(
-    useCallback(() => {
-      if (wasInterrupted && !isRunning) {
-        resumeBulkLink();
-      }
-    }, [wasInterrupted, isRunning, resumeBulkLink]),
-  );
-
-  // Auto-trigger dashboard modals based on account/rewards state (session-aware)
-  // This effect runs whenever key dependencies change and determines which informational
-  // modal should be shown to guide the user. Each modal type is only shown once per app session.
-  useFocusEffect(
-    useCallback(() => {
-      if (
-        (totalOptedInAccountsSelectedGroup === 0 ||
-          currentAccountGroupPartiallySupported === false) &&
-        !hideCurrentAccountNotOptedInBanner &&
-        selectedAccountGroup?.id
-      ) {
-        if (currentAccountGroupPartiallySupported === false) {
-          // Account group entirely not not supported (e.g. hardware wallet account group)
-          if (!hasShownModal('not-supported' as RewardsDashboardModalType)) {
-            showNotSupportedModal();
-          }
-        } else if (
-          !hasShownModal('not-opted-in' as RewardsDashboardModalType)
-        ) {
-          // Account can be opted in but hasn't been yet
-          showNotOptedInModal();
-        }
-        return; // Don't check for unlinked accounts if current account has issues
-      }
-
-      // Priority 2: Check for unlinked accounts (only if current account is good)
-      if (
-        subscriptionId &&
-        (currentAccountGroupOptedInStatus === 'fullyOptedIn' ||
-          currentAccountGroupOptedInStatus === 'partiallyOptedIn' ||
-          hideCurrentAccountNotOptedInBanner) &&
-        totalAccountGroupsWithOptedOutAccounts > 0 &&
-        !hideUnlinkedAccountsBanner
-      ) {
-        // User has other accounts that could be earning rewards
-        if (!hasShownModal('unlinked-accounts' as RewardsDashboardModalType)) {
-          showUnlinkedAccountsModal();
-        }
-      }
-    }, [
-      totalOptedInAccountsSelectedGroup,
-      currentAccountGroupPartiallySupported,
-      hideCurrentAccountNotOptedInBanner,
-      selectedAccountGroup?.id,
-      subscriptionId,
-      currentAccountGroupOptedInStatus,
-      totalAccountGroupsWithOptedOutAccounts,
-      hideUnlinkedAccountsBanner,
-      hasShownModal,
-      showNotSupportedModal,
-      showNotOptedInModal,
-      showUnlinkedAccountsModal,
-    ]),
-  );
-
-  useEffect(() => {
-    if (!hasTrackedDashboardViewed.current) {
-      trackEvent(
-        createEventBuilder(MetaMetricsEvents.REWARDS_DASHBOARD_VIEWED).build(),
-      );
-      hasTrackedDashboardViewed.current = true;
-    }
-  }, [trackEvent, createEventBuilder]);
-
-  // Hidden VIP unlock: 5 taps on the title within 3s, once per dashboard visit,
-  // only attempted when the user isn't already VIP. A non-null
-  // getVIPDashboard response means the backend considers them VIP-eligible,
-  // so we flip the cached subscription flag locally.
-  const vipUnlockTapCountRef = useRef(0);
-  const vipUnlockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const vipUnlockTriggeredRef = useRef(false);
-
-  useFocusEffect(
-    useCallback(() => {
-      vipUnlockTapCountRef.current = 0;
-      vipUnlockTriggeredRef.current = false;
-      return () => {
-        if (vipUnlockTimerRef.current) {
-          clearTimeout(vipUnlockTimerRef.current);
-          vipUnlockTimerRef.current = null;
-        }
-        vipUnlockTapCountRef.current = 0;
-      };
-    }, []),
-  );
+  useRewardsDashboardEffects();
 
   const isPushedScreen = navigation.getParent()?.getState()?.type !== 'tab';
   const { scrollY, titleSectionHeightSv, setTitleSectionHeight, onScroll } =
     useHeaderStandardAnimated();
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
+  const { top: topInset } = useSafeAreaInsets();
+  const { inset: headerInset, onLayout: handleHeaderLayout } =
+    useHeaderGlassInset(isGlassHeader, topInset);
 
   const handleBackPress = useCallback(() => {
     navigation.goBack();
   }, [navigation]);
 
-  const handleTitlePress = useCallback(() => {
-    if (isVipEnabled || vipUnlockTriggeredRef.current || !subscriptionId) {
-      return;
-    }
-
-    vipUnlockTapCountRef.current += 1;
-
-    if (vipUnlockTimerRef.current) {
-      clearTimeout(vipUnlockTimerRef.current);
-    }
-    vipUnlockTimerRef.current = setTimeout(() => {
-      vipUnlockTapCountRef.current = 0;
-      vipUnlockTimerRef.current = null;
-    }, VIP_UNLOCK_TAP_WINDOW_MS);
-
-    if (vipUnlockTapCountRef.current < VIP_UNLOCK_TAP_COUNT) {
-      return;
-    }
-
-    vipUnlockTriggeredRef.current = true;
-    vipUnlockTapCountRef.current = 0;
-    if (vipUnlockTimerRef.current) {
-      clearTimeout(vipUnlockTimerRef.current);
-      vipUnlockTimerRef.current = null;
-    }
-
-    (async () => {
-      try {
-        // The controller flips `subscription.features.vip.enabled` as a side
-        // effect when the VIP dashboard fetch returns a non-null payload, so
-        // calling this is enough to update the icon visibility.
-        await Engine.controllerMessenger.call(
-          'RewardsController:getVIPDashboard',
-          subscriptionId,
-        );
-      } catch {
-        // Network/other error — leave the flag as-is. The easter-egg can be
-        // retried by re-entering the dashboard.
-        vipUnlockTriggeredRef.current = false;
-      }
-    })();
-  }, [isVipEnabled, subscriptionId]);
-
-  const handleVipPress = useCallback(() => {
-    navigateToRewardsRoute(
-      navigation,
-      hasAcceptedVipInvite
-        ? Routes.REWARDS_VIP_VIEW
-        : Routes.REWARDS_VIP_SPLASH_VIEW,
-    );
-  }, [hasAcceptedVipInvite, navigation]);
-
-  const handleVipRefereePress = useCallback(() => {
-    navigateToRewardsRoute(
-      navigation,
-      hasAcceptedVipRefereeInvite
-        ? Routes.REWARDS_VIP_REFEREE_VIEW
-        : Routes.REWARDS_VIP_REFEREE_SPLASH_VIEW,
-    );
-  }, [hasAcceptedVipRefereeInvite, navigation]);
-
   useEffect(() => {
-    trackEvent(
-      createEventBuilder(MetaMetricsEvents.REWARDS_DASHBOARD_TAB_VIEWED)
-        .addProperties({ tab: activeTab })
-        .build(),
-    );
-  }, [activeTab, trackEvent, createEventBuilder]);
+    if (!hasTrackedDashboardViewed.current) {
+      trackRewardsDashboardViewed(createEventBuilder, {
+        dashboard: RewardsDashboardKind.REWARDS,
+        hasSubscription: Boolean(subscriptionId),
+        referralMe,
+      });
+      hasTrackedDashboardViewed.current = true;
+    }
+  }, [createEventBuilder, referralMe, subscriptionId]);
+
+  const { openComposer } = useOpenSocialPostComposer();
+  const openComposerPress = useCallback(() => {
+    openComposer();
+  }, [openComposer]);
+
+  const copyTradingText = referralMe?.localized_text;
+  const showCopyTrading = Boolean(
+    isSocialV1Enabled &&
+      copyTradingText?.tradingCommissionsSection &&
+      copyTradingText.copyTradingEmptyDescription &&
+      copyTradingText.copyTradingEmptyAction,
+  );
 
   const headerEndAccessory = (
-    <Box twClassName="flex-row gap-2">
-      {isVipProgramEnabled && isVipReferee && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={handleVipRefereePress}
-          style={tw.style('h-8 w-8 items-center justify-center')}
-          testID={REWARDS_VIEW_SELECTORS.VIP_REFEREE_BUTTON}
-        >
-          <VipIcon width={24} height={24} name="VipIcon" />
-        </Pressable>
-      )}
-      {isVipProgramEnabled && isVipEnabled && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={handleVipPress}
-          style={tw.style('h-8 w-8 items-center justify-center')}
-          testID={REWARDS_VIEW_SELECTORS.VIP_BUTTON}
-        >
-          <VipIcon width={24} height={24} name="VipIcon" />
-        </Pressable>
-      )}
-      <ButtonIcon
-        iconName={IconName.UserCircleAdd}
-        onPress={() =>
-          navigateToRewardsRoute(navigation, Routes.REFERRAL_REWARDS_VIEW)
-        }
-        size={ButtonIconSize.Md}
-        testID={REWARDS_VIEW_SELECTORS.REFERRAL_BUTTON}
-      />
-      <ButtonIcon
-        disabled={!subscriptionId}
-        iconName={IconName.Setting}
-        onPress={() =>
-          navigateToRewardsRoute(navigation, Routes.REWARDS_SETTINGS_VIEW)
-        }
-        size={ButtonIconSize.Md}
-        testID={REWARDS_VIEW_SELECTORS.SETTINGS_BUTTON}
-      />
-    </Box>
+    <RewardsHeaderActions
+      isGlass={isGlassHeader}
+      showVipReferee={showVipReferee}
+      onVipRefereePress={handleVipRefereePress}
+      showVip={showVip}
+      onVipPress={handleVipPress}
+      showShare={false}
+      showSettings={!settingsDisabled}
+      onSettingsPress={() =>
+        navigateToRewardsRoute(navigation, Routes.REWARDS_SETTINGS_VIEW)
+      }
+      settingsTestID={REWARDS_VIEW_SELECTORS.SETTINGS_BUTTON}
+    />
   );
 
   return (
     <ErrorBoundary navigation={navigation} view="RewardsView">
       <SafeAreaView
-        edges={{ top: 'additive' }}
+        // A floating header pads the status bar itself, so content scrolls under both.
+        edges={isGlassHeader ? {} : { top: 'additive' }}
         style={tw.style('flex-1 bg-default')}
         testID={REWARDS_VIEW_SELECTORS.SAFE_AREA_VIEW}
       >
         {isPushedScreen ? (
-          <HeaderStandardAnimated
+          <HeaderStandardAnimatedGlass
+            isGlass={isGlassHeader}
+            onLayout={handleHeaderLayout}
+            includesTopInset={isGlassHeader}
             title={strings('rewards.main_title')}
             titleProps={{
               onPress: handleTitlePress,
@@ -543,7 +163,13 @@ const RewardsDashboard: React.FC = () => {
             endAccessory={headerEndAccessory}
           />
         ) : (
-          <HeaderRoot endAccessory={headerEndAccessory}>
+          <HeaderRootGlass
+            isGlass={isGlassHeader}
+            onLayout={handleHeaderLayout}
+            includesTopInset={isGlassHeader}
+            scrollY={scrollY}
+            endAccessory={headerEndAccessory}
+          >
             <Pressable
               accessibilityRole="header"
               onPress={handleTitlePress}
@@ -553,21 +179,24 @@ const RewardsDashboard: React.FC = () => {
                 {strings('rewards.main_title')}
               </Text>
             </Pressable>
-          </HeaderRoot>
+          </HeaderRootGlass>
         )}
         <Animated.ScrollView
           onScroll={onScroll}
           scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}
           style={tw.style('flex-1')}
-          contentContainerStyle={tw.style(`pb-[${floatingTabBarInset}px]`)}
+          contentContainerStyle={[
+            tw.style(`pb-[${floatingTabBarInset}px]`),
+            { paddingTop: headerInset },
+          ]}
         >
           {/* Pushed only: the large title lives in the content and collapses
               into the header on scroll, as on Activity and the home redesign.
               As a tab it stays in HeaderRoot, unchanged. */}
           {isPushedScreen ? (
             <Box
-              twClassName="px-4 pb-3"
+              className="px-4 py-3"
               onLayout={(event) =>
                 setTitleSectionHeight(event.nativeEvent.layout.height)
               }
@@ -583,10 +212,59 @@ const RewardsDashboard: React.FC = () => {
               </Pressable>
             </Box>
           ) : null}
-          <Box twClassName="gap-3">
-            <CampaignsPreview />
-            <EarnRewardsPreview />
-            <BenefitsPreview />
+          <Box className="gap-3">
+            {subscriptionId ? (
+              <CampaignsPreview />
+            ) : (
+              <RewardsOptInSection
+                localizedText={{
+                  invitedOptInDescription:
+                    referralMe?.localized_text.invitedOptInDescription ||
+                    strings('rewards.onboarding.description'),
+                  invitedOptInAction:
+                    referralMe?.localized_text.invitedOptInAction ||
+                    strings('rewards.campaign.opt_in_cta'),
+                  invitedOptInLegal:
+                    referralMe?.localized_text.invitedOptInLegal,
+                }}
+              />
+            )}
+            {showCopyTrading && copyTradingText ? (
+              <Box testID={REWARDS_VIEW_SELECTORS.COPY_TRADING_SECTION}>
+                <SectionHeader
+                  title={copyTradingText.tradingCommissionsSection}
+                />
+                <Box className="items-center p-4">
+                  <TabEmptyState
+                    icon={
+                      <AvatarIcon
+                        iconName={IconName.People}
+                        size={AvatarIconSize.Xl}
+                        severity={AvatarIconSeverity.Neutral}
+                        iconProps={{ color: IconColor.IconDefault }}
+                      />
+                    }
+                    description={copyTradingText.copyTradingEmptyDescription}
+                    descriptionProps={{
+                      variant: TextVariant.BodyMd,
+                      color: TextColor.TextAlternative,
+                    }}
+                    actionButtonText={copyTradingText.copyTradingEmptyAction}
+                    actionButtonProps={{
+                      variant: ButtonVariant.Primary,
+                      size: ButtonSize.Lg,
+                      className: 'mt-3 self-stretch',
+                      testID: REWARDS_VIEW_SELECTORS.COPY_TRADING_ACTION,
+                    }}
+                    onAction={openComposerPress}
+                    testID={REWARDS_VIEW_SELECTORS.COPY_TRADING_EMPTY}
+                  />
+                </Box>
+              </Box>
+            ) : (
+              <EarnRewardsPreview />
+            )}
+            {subscriptionId ? <BenefitsPreview /> : null}
           </Box>
         </Animated.ScrollView>
       </SafeAreaView>

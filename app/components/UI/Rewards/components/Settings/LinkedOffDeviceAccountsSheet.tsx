@@ -10,7 +10,6 @@ import {
   BoxFlexDirection,
   BoxAlignItems,
   ButtonIcon,
-  HeaderStandard,
   IconName,
   IconSize,
   FontWeight,
@@ -32,6 +31,10 @@ import type { OffDeviceAccount } from '../../hooks/useLinkedOffDeviceAccounts';
 import { METAMASK_SUPPORT_URL } from '../../../../../constants/urls';
 import { useSupportConsent } from '../../../../hooks/useSupportConsent';
 import { getBetaSupportUrl } from '../../utils';
+import { openContactSupportWebview } from '../../utils/openContactSupportWebview';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { useSelector } from 'react-redux';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 const styles = StyleSheet.create({
   list: {
@@ -66,6 +69,7 @@ interface LinkedOffDeviceAccountsSheetProps {
 const LinkedOffDeviceAccountsSheet: React.FC<
   LinkedOffDeviceAccountsSheetProps
 > = ({ accounts, onClose }) => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const { openSupportWithConsent } = useSupportConsent();
 
@@ -73,13 +77,7 @@ const LinkedOffDeviceAccountsSheet: React.FC<
     const betaSupportUrl = getBetaSupportUrl();
 
     const openWebview = (url: string) =>
-      navigation.navigate('Webview', {
-        screen: 'SimpleWebview',
-        params: {
-          url,
-          title: strings('app_settings.contact_support'),
-        },
-      });
+      openContactSupportWebview(navigation, url);
 
     if (betaSupportUrl) {
       openWebview(betaSupportUrl);
@@ -119,7 +117,7 @@ const LinkedOffDeviceAccountsSheet: React.FC<
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="py-3 gap-3"
+          className="gap-3 py-3"
         >
           {/* Network icon */}
           <Avatar
@@ -130,11 +128,11 @@ const LinkedOffDeviceAccountsSheet: React.FC<
           />
 
           {/* Chain name + shortened address */}
-          <Box twClassName="flex-1">
+          <Box className="flex-1">
             <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
               {chainName}
             </Text>
-            <Text variant={TextVariant.BodySm} twClassName="text-alternative">
+            <Text variant={TextVariant.BodySm} className="text-alternative">
               {formatAddress(item.address, 'short')}
             </Text>
           </Box>
@@ -153,18 +151,20 @@ const LinkedOffDeviceAccountsSheet: React.FC<
 
   return (
     <BottomSheet shouldNavigateBack={false} onClose={onClose}>
-      <HeaderStandard
+      <HeaderStandardGlass
+        isFloating={false}
+        isGlass={isGlassHeader}
         testID="header-compact-standard"
         title={strings('rewards.settings.off_device_accounts_sheet_title')}
         onClose={onClose}
       />
 
-      <Box twClassName="px-4 gap-4">
-        <Text variant={TextVariant.BodyMd} twClassName="text-alternative">
+      <Box className="gap-4 px-4">
+        <Text variant={TextVariant.BodyMd} className="text-alternative">
           {strings('rewards.settings.off_device_accounts_sheet_description')}{' '}
           <Text
             variant={TextVariant.BodyMd}
-            twClassName="text-primary-default"
+            className="text-primary-default"
             onPress={handleContactSupport}
           >
             {strings('rewards.settings.off_device_accounts_sheet_let_us_know')}

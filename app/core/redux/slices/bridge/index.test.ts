@@ -13,6 +13,9 @@ import reducer, {
   setSlippageUserOverride,
   setLimitOrderCostTolerance,
   selectLimitOrderCostTolerance,
+  setLimitOrderExpirationMinutes,
+  selectLimitOrderExpirationMinutes,
+  setLimitOrderMarketComparison,
   setBridgeViewMode,
   selectBridgeViewMode,
   setSourceToken,
@@ -56,8 +59,10 @@ import reducer, {
   setRecurringRepeatCount,
   setRecurringEveryUnit,
   setRecurringPriceRange,
+  setRecurringPriceTolerance,
   selectRecurring,
   selectRecurringPriceRange,
+  selectRecurringPriceTolerance,
   selectRecurringScheduleValidation,
 } from '.';
 import { FEATURE_FLAG_NAME } from '../../../../selectors/featureFlagController/rwa';
@@ -75,6 +80,7 @@ import { RootState } from '../../../../reducers';
 import { cloneDeep } from 'lodash';
 import { BridgeTokenMetadata } from '../../../../components/UI/Bridge/constants/tokens';
 import { RecurringScheduleErrorCode } from '../../../../components/UI/Bridge/utils/recurringSchedule';
+import type { SwapsLimitOrderExpirationMinutes } from '../../../../components/UI/Bridge/constants/limitOrders';
 import {
   HardwareWalletsSwapsEventType,
   HardwareWalletsSwapsStatus,
@@ -138,6 +144,7 @@ describe('bridge slice', () => {
         destToken: undefined,
         isGasIncludedSTXSendBundleSupported: false,
         isGasIncluded7702Supported: false,
+        isNativeGasIncludedSupported: false,
         destAddress: undefined,
         selectedSourceChainIds: undefined,
         selectedDestChainId: undefined,
@@ -319,6 +326,100 @@ describe('bridge slice', () => {
     });
   });
 
+  describe('setLimitOrderExpirationMinutes', () => {
+    it('sets the expiration preset without touching the cost tolerance', () => {
+      const stateWithTolerance = reducer(
+        initialState,
+        setLimitOrderCostTolerance('0.5'),
+      );
+
+      const state = reducer(
+        stateWithTolerance,
+        setLimitOrderExpirationMinutes(10080),
+      );
+
+      expect(state.limitOrderCostTolerance).toBe('0.5');
+      expect(state.limitOrderExpirationMinutes).toBe(10080);
+    });
+  });
+
+  describe('selectLimitOrderExpirationMinutes', () => {
+    it('returns the stored limit order expiration preset', () => {
+      const state = {
+        ...mockRootState,
+        bridge: {
+          ...mockRootState.bridge,
+          limitOrderExpirationMinutes: 10080,
+        },
+      } as RootState;
+
+      expect(selectLimitOrderExpirationMinutes(state)).toBe(10080);
+    });
+
+    it('returns undefined when no expiration preset is stored', () => {
+      expect(selectLimitOrderExpirationMinutes(mockRootState)).toBeUndefined();
+    });
+  });
+
+  describe('setLimitOrderMarketComparison', () => {
+    it('keeps the stored comparison when the next object has the same values', () => {
+      const first = reducer(
+        initialState,
+        setLimitOrderMarketComparison({
+          label: '(-1.00% from market)',
+          isNegative: true,
+        }),
+      );
+      const second = reducer(
+        first,
+        setLimitOrderMarketComparison({
+          label: '(-1.00% from market)',
+          isNegative: true,
+        }),
+      );
+
+      expect(second).toBe(first);
+      expect(second.limitOrderMarketComparison).toBe(
+        first.limitOrderMarketComparison,
+      );
+    });
+
+    it('replaces the stored comparison when the displayed label changes', () => {
+      const first = reducer(
+        initialState,
+        setLimitOrderMarketComparison({
+          label: '(-1.00% from market)',
+          isNegative: true,
+        }),
+      );
+      const second = reducer(
+        first,
+        setLimitOrderMarketComparison({
+          label: '(+2.00% from market)',
+          isNegative: false,
+        }),
+      );
+
+      expect(second.limitOrderMarketComparison).toEqual({
+        label: '(+2.00% from market)',
+        isNegative: false,
+      });
+    });
+
+    it('clears the stored comparison when undefined is set', () => {
+      const first = reducer(
+        initialState,
+        setLimitOrderMarketComparison({
+          label: '(-1.00% from market)',
+          isNegative: true,
+        }),
+      );
+      const second = reducer(first, setLimitOrderMarketComparison(undefined));
+
+      expect(second.limitOrderMarketComparison).toBeUndefined();
+    });
+  });
+
   describe('setDestAmount', () => {
     it('should set the destination amount', () => {
       const amount = '100';
@@ -422,6 +523,29 @@ describe('bridge slice', () => {
           ...mockToken,
           chainId: '0x89',
         }),
+      );
+
+      expect(state.slippage).toBeUndefined();
+      expect(state.isSlippageUserOverride).toBe(false);
+    });
+
+    it('clears slippage when switching dest from wallet mUSD to Money account', () => {
+      const walletMusd: BridgeToken = {
+        ...mockToken,
+        symbol: 'MUSD',
+      };
+      const moneyMusd: BridgeToken = {
+        ...walletMusd,
+        isMoneyToken: true,
+      };
+      const state = reducer(
+        {
+          ...initialState,
+          destToken: walletMusd,
+          slippage: '2',
+          isSlippageUserOverride: true,
+        },
+        setDestToken(moneyMusd),
       );
 
       expect(state.slippage).toBeUndefined();
@@ -663,6 +787,26 @@ describe('bridge slice', () => {
 
       expect(newState.visiblePillChainIds).toBeUndefined();
     });
+
+    it('keeps advanced order settings for the rest of the app session', () => {
+      const stateWithAdvancedOrderSettings = {
+        ...initialState,
+        limitOrderCostTolerance: '3',
+        limitOrderExpirationMinutes: 10080 as SwapsLimitOrderExpirationMinutes,
+        recurringPriceTolerance: '2',
+        sourceAmount: '1.5',
+      };
+
+      const newState = reducer(
+        stateWithAdvancedOrderSettings,
+        resetBridgeState(),
+      );
+
+      expect(newState.sourceAmount).toBeUndefined();
+      expect(newState.limitOrderCostTolerance).toBe('3');
+      expect(newState.limitOrderExpirationMinutes).toBe(10080);
+      expect(newState.recurringPriceTolerance).toBe('2');
+    });
   });
 
   describe('resetBridgeDestToken', () => {
@@ -673,6 +817,7 @@ describe('bridge slice', () => {
       destToken: mockDestToken,
       selectedDestChainId: '0x89' as Hex,
       isDestTokenManuallySet: true,
+      destAddress: 'pXwSggYaFeUryz86UoCs9ugZ4VWoZ7R1U5CVhxYjL61',
       slippage: '3.5',
       isSlippageUserOverride: true,
     };
@@ -690,6 +835,12 @@ describe('bridge slice', () => {
 
       expect(newState.slippage).toBeUndefined();
       expect(newState.isSlippageUserOverride).toBe(false);
+    });
+
+    it('clears the recipient since it was chosen for the cleared destination', () => {
+      const newState = reducer(stateWithDestSelection, resetBridgeDestToken());
+
+      expect(newState.destAddress).toBeUndefined();
     });
 
     it('leaves the source selection and amount untouched', () => {
@@ -1831,6 +1982,35 @@ describe('bridge slice', () => {
   });
 
   describe('recurring', () => {
+    it('stores a recurring price tolerance override independently', () => {
+      const state = reducer(
+        {
+          ...initialState,
+          slippage: '1',
+          limitOrderCostTolerance: '2',
+        },
+        setRecurringPriceTolerance('0.5'),
+      );
+
+      expect(state.recurringPriceTolerance).toBe('0.5');
+      expect(state.slippage).toBe('1');
+      expect(state.limitOrderCostTolerance).toBe('2');
+    });
+
+    it('selects the recurring price tolerance override', () => {
+      const state = {
+        ...mockRootState,
+        bridge: {
+          ...initialState,
+          recurringPriceTolerance: '2.5',
+        },
+      } as RootState;
+
+      const result = selectRecurringPriceTolerance(state);
+
+      expect(result).toBe('2.5');
+    });
+
     it('sets the every value', () => {
       const action = setRecurringEveryValue('6');
 
@@ -1850,7 +2030,7 @@ describe('bridge slice', () => {
     it('sets the price range', () => {
       const priceRange = {
         tokenSide: 'dest' as const,
-        currency: 'usd',
+        currency: 'USD' as const,
         min: '1800',
         max: '2200',
       };
@@ -1866,7 +2046,7 @@ describe('bridge slice', () => {
     it('selects the price range from state', () => {
       const priceRange = {
         tokenSide: 'source' as const,
-        currency: 'usd',
+        currency: 'USD' as const,
         min: '0.9',
         max: '1.1',
       };
@@ -1895,7 +2075,7 @@ describe('bridge slice', () => {
             ...initialState.recurring,
             priceRange: {
               tokenSide: 'dest',
-              currency: 'usd',
+              currency: 'USD',
               min: '1800',
               max: '2200',
             },
@@ -1910,7 +2090,7 @@ describe('bridge slice', () => {
     it('keeps the price range when the source token identity is unchanged', () => {
       const priceRange = {
         tokenSide: 'dest' as const,
-        currency: 'usd',
+        currency: 'USD' as const,
         min: '1800',
         max: '2200',
       };
@@ -1938,7 +2118,7 @@ describe('bridge slice', () => {
             ...initialState.recurring,
             priceRange: {
               tokenSide: 'dest',
-              currency: 'usd',
+              currency: 'USD',
               min: '1800',
               max: '2200',
             },

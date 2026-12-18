@@ -19,6 +19,7 @@ import type { BridgeToken, IncludeAsset, PopularToken } from '../types';
 import { getSwapDestToken } from './getSwapDestToken';
 import { POLYGON_NATIVE_TOKEN } from '../constants/assets';
 import { areAddressesEqual } from '../../../../util/address';
+import { filterOutRwaTokens } from './filterOutRwaTokens';
 
 export interface ApiTokenForBridgeToken {
   assetId: string;
@@ -243,10 +244,12 @@ export const tokenToIncludeAsset = (
 };
 
 /**
- * Returns true when two bridge tokens reference the same on-chain asset.
+ * Returns true when two bridge tokens are the same selectable asset.
  * Addresses are normalized (e.g. Polygon native 0x…1010 → 0x0) and compared
  * case-insensitively for EVM; chain IDs are normalized to CAIP format, so
  * same-address tokens on different chains are NOT considered identical.
+ * Wallet mUSD and the Money account row share an on-chain address but differ
+ * when `isMoneyToken` does not match.
  */
 export const isSameBridgeToken = (
   tokenA: BridgeToken | undefined,
@@ -265,7 +268,48 @@ export const isSameBridgeToken = (
     return false;
   }
 
-  return (
-    formatChainIdToCaip(tokenA.chainId) === formatChainIdToCaip(tokenB.chainId)
-  );
+  if (
+    formatChainIdToCaip(tokenA.chainId) !== formatChainIdToCaip(tokenB.chainId)
+  ) {
+    return false;
+  }
+
+  return Boolean(tokenA.isMoneyToken) === Boolean(tokenB.isMoneyToken);
 };
+
+export const isNetworkSupportedForNonMarketSwapTab = (
+  chainId: BridgeToken['chainId'] | undefined,
+  enabledChainIds: CaipChainId[],
+): chainId is BridgeToken['chainId'] => {
+  if (!chainId) {
+    return false;
+  }
+
+  const caipChainId = formatChainIdToCaip(chainId);
+  return !isNonEvmChainId(caipChainId) && enabledChainIds.includes(caipChainId);
+};
+
+export const isTokenSupportedForNonMarketSwapTab = (
+  token: BridgeToken | undefined,
+  enabledChainIds: CaipChainId[],
+): token is BridgeToken =>
+  Boolean(
+    token &&
+      isNetworkSupportedForNonMarketSwapTab(token.chainId, enabledChainIds) &&
+      filterOutRwaTokens([token]).length === 1,
+  );
+
+/**
+ * Returns true when a non-market swap tab (Limit or Recurring) supports both
+ * tokens and can trade one for the other on a single network.
+ */
+export const isPairSupportedForNonMarketSwapTab = (
+  sourceToken: BridgeToken | undefined,
+  destToken: BridgeToken | undefined,
+  enabledChainIds: CaipChainId[],
+): boolean =>
+  isTokenSupportedForNonMarketSwapTab(sourceToken, enabledChainIds) &&
+  isTokenSupportedForNonMarketSwapTab(destToken, enabledChainIds) &&
+  formatChainIdToCaip(sourceToken.chainId) ===
+    formatChainIdToCaip(destToken.chainId) &&
+  !isSameBridgeToken(sourceToken, destToken);

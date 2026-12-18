@@ -1,3 +1,4 @@
+import { fullGameMoneylineMetadata } from '../../contracts/v1/fixtures/fullGameMoneyline';
 import type {
   PredictEntityId,
   PredictEvent,
@@ -7,7 +8,10 @@ import type {
   PredictTimestamp,
   PredictVenueId,
 } from '../../types';
-import { findWinnerMarketQuotes } from './findWinnerMarketQuotes';
+import {
+  findGameTradingQuote,
+  findWinnerMarketQuotes,
+} from './findWinnerMarketQuotes';
 
 const createOutcome = (
   id: string,
@@ -29,7 +33,7 @@ const createMarket = (
   question: id,
   status: 'active',
   outcomes,
-  ...(group ? { group } : {}),
+  ...(group ? { group } : fullGameMoneylineMetadata()),
 });
 
 const createEvent = (markets: readonly PredictMarket[]): PredictEvent => ({
@@ -48,20 +52,6 @@ const spreadGroup: PredictMarketGroup = {
 };
 
 describe('findWinnerMarketQuotes', () => {
-  it('returns unique ungrouped home and away quotes', () => {
-    const awayYes = createOutcome('away-yes', 'yes', 'away');
-    const homeYes = createOutcome('home-yes', 'yes', 'home');
-    const event = createEvent([
-      createMarket('away', [awayYes, createOutcome('away-no', 'no')]),
-      createMarket('home', [homeYes, createOutcome('home-no', 'no')]),
-    ]);
-
-    expect(findWinnerMarketQuotes(event)).toEqual({
-      away: { market: event.markets[0], outcome: awayYes },
-      home: { market: event.markets[1], outcome: homeYes },
-    });
-  });
-
   it('includes a unique draw quote when present', () => {
     const awayYes = createOutcome('away-yes', 'yes', 'away');
     const homeYes = createOutcome('home-yes', 'yes', 'home');
@@ -129,6 +119,45 @@ describe('findWinnerMarketQuotes', () => {
       away: { market: event.markets[0], outcome: awayYes },
       home: { market: event.markets[1], outcome: homeYes },
     });
+  });
+
+  it('keeps the tagged Outcome for the chart even when it is the No side', () => {
+    // The catalog may tag a Game Selection on a No Outcome; the winner quote
+    // carries that tagged Outcome for chart association, while trading-side
+    // selection is separate (findGameTradingQuote resolves the Yes side).
+    const awayYes = createOutcome('away-yes', 'yes');
+    const awayNo = createOutcome('away-no', 'no', 'away');
+    const homeYes = createOutcome('home-yes', 'yes', 'home');
+    const event = createEvent([
+      createMarket('away', [awayYes, awayNo]),
+      createMarket('home', [homeYes, createOutcome('home-no', 'no')]),
+    ]);
+
+    expect(findWinnerMarketQuotes(event)).toEqual({
+      away: { market: event.markets[0], outcome: awayNo },
+      home: { market: event.markets[1], outcome: homeYes },
+    });
+    expect(findGameTradingQuote(event, 'away')).toEqual({
+      market: event.markets[0],
+      outcome: awayYes,
+    });
+  });
+
+  it('yields no trading quote when the winner Market has no Yes Outcome', () => {
+    const event = createEvent([
+      createMarket('away', [
+        createOutcome('away-no', 'no', 'away'),
+        createOutcome('away-other', 'no'),
+      ]),
+      createMarket('home', [
+        createOutcome('home-yes', 'yes', 'home'),
+        createOutcome('home-no', 'no'),
+      ]),
+    ]);
+
+    expect(findGameTradingQuote(event, 'away')).toBeUndefined();
+    // The tagged quote itself still resolves for chart association.
+    expect(findWinnerMarketQuotes(event)?.away.outcome.id).toBe('away-no');
   });
 
   it('does not treat grouped spread Game Selections as winner quotes', () => {

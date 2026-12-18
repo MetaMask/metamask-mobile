@@ -17,17 +17,18 @@ import {
   ButtonVariant,
   ButtonIcon,
   ButtonIconSize,
+  FontFamily,
+  FontWeight,
   IconName,
   Skeleton,
   Text,
   TextColor,
   TextVariant,
-  FontWeight,
 } from '@metamask/design-system-react-native';
 import ErrorBoundary from '../../../Views/ErrorBoundary';
 import useTrackRewardsPageView from '../hooks/useTrackRewardsPageView';
 import { strings } from '../../../../../locales/i18n';
-import CopyableField from '../components/ReferralDetails/CopyableField';
+import CopyableField from '../components/CopyableField';
 import { RewardsMetricsButtons } from '../utils';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
@@ -145,7 +146,7 @@ const CampaignWinningView: React.FC<CampaignWinningViewProps> = ({
         >
           <Box
             flexDirection={BoxFlexDirection.Column}
-            twClassName="relative w-full overflow-hidden"
+            className="relative w-full overflow-hidden"
             style={{ height: heroHeight }}
           >
             <Image
@@ -156,7 +157,7 @@ const CampaignWinningView: React.FC<CampaignWinningViewProps> = ({
             />
             <Box
               style={{ paddingTop: insets.top + 8 }}
-              twClassName="absolute right-4 top-0 z-10"
+              className="absolute right-4 top-0 z-10"
             >
               <ButtonIcon
                 iconName={IconName.Close}
@@ -165,44 +166,45 @@ const CampaignWinningView: React.FC<CampaignWinningViewProps> = ({
                 accessibilityLabel={strings(
                   'rewards.campaign_winning.close_a11y',
                 )}
-                twClassName="bg-default-muted rounded-full"
+                // eslint-disable-next-line tailwindcss/no-custom-classname
+                className="bg-default-muted rounded-full"
               />
             </Box>
           </Box>
 
           <Box
             flexDirection={BoxFlexDirection.Column}
-            twClassName="w-full flex-1 gap-2 items-center px-4"
+            className="w-full flex-1 items-center gap-2 px-4"
           >
             <Box
               flexDirection={BoxFlexDirection.Column}
-              twClassName="w-full flex-1 items-center justify-center gap-4 px-4"
+              className="w-full flex-1 items-center justify-center gap-4 px-4"
             >
               <Text
                 variant={TextVariant.HeadingMd}
                 fontWeight={FontWeight.Medium}
                 color={TextColor.TextAlternative}
-                twClassName="text-center"
+                className="text-center"
               >
                 {strings('rewards.campaign_winning.you_won')}
               </Text>
 
               <Box
                 flexDirection={BoxFlexDirection.Column}
-                twClassName="items-center w-full"
+                className="w-full items-center"
               >
                 {rankDisplay !== null ? (
                   <Text
-                    variant={TextVariant.HeadingMd}
-                    fontWeight={FontWeight.Medium}
+                    variant={TextVariant.AmountDisplayLg}
+                    fontFamily={FontFamily.Hero}
                     color={TextColor.TextDefault}
-                    style={tw.style('text-[64px] leading-[72px]')}
-                    twClassName="text-center"
+                    className="text-center"
+                    testID={`${testID}-rank`}
                   >
                     {rankDisplay}
                   </Text>
                 ) : isRankLoading ? (
-                  <Skeleton style={tw.style('h-8 w-36 rounded-lg')} />
+                  <Skeleton style={tw.style('h-14 w-36 rounded-lg')} />
                 ) : null}
 
                 {resultDisplay !== null ? (
@@ -210,7 +212,7 @@ const CampaignWinningView: React.FC<CampaignWinningViewProps> = ({
                     variant={TextVariant.HeadingMd}
                     fontWeight={FontWeight.Medium}
                     color={TextColor.SuccessDefault}
-                    twClassName="text-center"
+                    className="text-center"
                   >
                     {resultDisplay}
                   </Text>
@@ -222,7 +224,7 @@ const CampaignWinningView: React.FC<CampaignWinningViewProps> = ({
               <Text
                 variant={TextVariant.BodySm}
                 color={TextColor.TextAlternative}
-                twClassName="text-center px-8"
+                className="px-8 text-center"
               >
                 {strings('rewards.campaign_winning.email_instructions', {
                   email: prizeEmail,
@@ -230,7 +232,7 @@ const CampaignWinningView: React.FC<CampaignWinningViewProps> = ({
               </Text>
             </Box>
 
-            <Box twClassName="w-full max-w-md">
+            <Box className="w-full max-w-md">
               <CopyableField
                 value={winningCode}
                 valueLoading={isLoading}
@@ -238,7 +240,7 @@ const CampaignWinningView: React.FC<CampaignWinningViewProps> = ({
               />
             </Box>
 
-            <Box twClassName="w-full max-w-md pt-2">
+            <Box className="w-full max-w-md pt-2">
               <Button
                 variant={ButtonVariant.Primary}
                 size={ButtonSize.Lg}

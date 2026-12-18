@@ -14,10 +14,12 @@ export const ImportFromSeedSelectorsIDs = {
     'import-from-seed-screen-confirm-password-visibility-id',
   BACK_BUTTON_ID: 'import-from-seed-screen-back-button-id',
   QR_CODE_BUTTON_ID: 'import-from-seed-screen-qr-code-button-id',
-  LEARN_MORE_LINK_ID: 'import-from-seed-screen-learn-more-link-id',
   CONTINUE_BUTTON_ID: 'import-from-seed-screen-continue-button-id',
-  CHECKBOX_TEXT_ID: 'import-from-seed-screen-checkbox-text-id',
   WHAT_IS_SEEDPHRASE_LINK_ID: 'import-from-seed-screen-seedphrase-link-id',
-  IMPORT_FROM_EXTENSION_LINK_ID:
-    'import-from-seed-screen-import-from-extension-link-id',
+  QR_SYNC_SUMMARY_ID: 'qr-sync-import-summary',
+  QR_SYNC_SUMMARY_LIST_ID: 'qr-sync-import-summary-list',
+  QR_SYNC_SUMMARY_WALLET_ID: 'qr-sync-import-summary-wallet',
+  QR_SYNC_SUMMARY_DIVIDER_ID: 'qr-sync-import-summary-divider',
+  QR_SYNC_SUMMARY_ACCOUNT_ID: 'qr-sync-import-summary-account',
+  QR_SYNC_SUMMARY_CREATE_PASSWORD_ID: 'qr-sync-import-summary-create-password',
 };

@@ -1,22 +1,37 @@
 import { createFormatters, type Formatters } from '@metamask/client-utils';
 import I18n from '../../../locales/i18n';
 
-export const getLocaleLanguageCode = () => I18n.locale.split('-')[0];
-
-let cachedFormatters: Formatters | undefined;
-let cachedLocale: string | undefined;
+const FALLBACK_LOCALE = 'en';
 
 /**
- * Returns the app-language formatters, memoized per locale. Safe to call
- * outside React; prefer {@link useFormatters} in components.
+ * The locale for numbers and dates: the app language, or English when the app
+ * has no translation for it. Text falls back the same way, so a device set to
+ * an unsupported language (Persian, say) never shows Persian digits on English
+ * screens.
  */
-export function getFormatters(): Formatters {
-  const locale = getLocaleLanguageCode();
-  if (!cachedFormatters || cachedLocale !== locale) {
-    cachedLocale = locale;
-    cachedFormatters = createFormatters({ locale });
+export const getAppLocale = (locale: string = I18n.locale): string =>
+  I18n.translations?.[locale.split('-')[0]] ? locale : FALLBACK_LOCALE;
+
+export const getLocaleLanguageCode = (locale?: string) =>
+  getAppLocale(locale).split('-')[0];
+
+const formattersByLocale = new Map<string, Formatters>();
+
+/**
+ * Returns formatters memoized per locale. Safe to call outside React; prefer
+ * {@link useFormatters} in components.
+ *
+ * @param locale - Defaults to the app language ("es"). Pass `getAppLocale()` to keep the region's number layout ("es-MX").
+ */
+export function getFormatters(
+  locale: string = getLocaleLanguageCode(),
+): Formatters {
+  let formatters = formattersByLocale.get(locale);
+  if (!formatters) {
+    formatters = createFormatters({ locale });
+    formattersByLocale.set(locale, formatters);
   }
-  return cachedFormatters;
+  return formatters;
 }
 
 export function useFormatters(): Formatters {

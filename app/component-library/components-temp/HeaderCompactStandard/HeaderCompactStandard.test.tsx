@@ -1,7 +1,7 @@
 // Third party dependencies.
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
 // External dependencies.
 import { IconName } from '@metamask/design-system-react-native';
@@ -19,6 +19,22 @@ const END_ACCESSORY_TEST_ID = 'end-accessory-wrapper';
 describe('HeaderCompactStandard', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  describe('classes', () => {
+    it('keeps caller padding over the default px-2', () => {
+      const { getByTestId } = render(
+        <HeaderCompactStandard
+          title="Test Title"
+          testID={CONTAINER_TEST_ID}
+          className="px-4"
+        />,
+      );
+
+      expect(
+        StyleSheet.flatten(getByTestId(CONTAINER_TEST_ID).props.style),
+      ).toEqual(expect.objectContaining({ paddingLeft: 16, paddingRight: 16 }));
+    });
   });
 
   describe('rendering', () => {
@@ -106,6 +122,48 @@ describe('HeaderCompactStandard', () => {
 
       expect(getByText('Main Title')).toBeOnTheScreen();
       expect(getByText('Supporting Text')).toBeOnTheScreen();
+    });
+
+    it('centers the title text so it stays centered when it wraps', () => {
+      const { getByTestId } = render(
+        <HeaderCompactStandard
+          title="A title long enough to wrap onto a second line"
+          titleProps={{ testID: TITLE_TEST_ID }}
+          onBack={jest.fn()}
+        />,
+      );
+
+      expect(
+        StyleSheet.flatten(getByTestId(TITLE_TEST_ID).props.style),
+      ).toEqual(expect.objectContaining({ textAlign: 'center' }));
+    });
+
+    it('centers the subtitle text so it stays centered when it wraps', () => {
+      const SUBTITLE_TEST_ID = 'subtitle-test-id';
+      const { getByTestId } = render(
+        <HeaderCompactStandard
+          title="Test Title"
+          subtitle="A subtitle long enough to wrap onto a second line"
+          subtitleProps={{ testID: SUBTITLE_TEST_ID }}
+        />,
+      );
+
+      expect(
+        StyleSheet.flatten(getByTestId(SUBTITLE_TEST_ID).props.style),
+      ).toEqual(expect.objectContaining({ textAlign: 'center' }));
+    });
+
+    it('lets titleProps override the default centering', () => {
+      const { getByTestId } = render(
+        <HeaderCompactStandard
+          title="Test Title"
+          titleProps={{ testID: TITLE_TEST_ID, className: 'text-left' }}
+        />,
+      );
+
+      expect(
+        StyleSheet.flatten(getByTestId(TITLE_TEST_ID).props.style),
+      ).toEqual(expect.objectContaining({ textAlign: 'left' }));
     });
 
     it('renders title when passed as React node', () => {

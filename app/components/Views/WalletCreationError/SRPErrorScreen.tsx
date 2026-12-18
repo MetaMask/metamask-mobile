@@ -11,9 +11,7 @@ import { Dispatch } from 'redux';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Box,
-  Button,
   ButtonSize,
-  ButtonVariant,
   Text,
   TextVariant,
   TextColor,
@@ -37,6 +35,7 @@ import OldButton, {
   ButtonSize as OldButtonSize,
 } from '../../../component-library/components/Buttons/Button';
 import { IconName as CLibIconName } from '../../../component-library/components/Icons/Icon';
+import FooterGlass from '../../../component-library/components-temp/FooterGlass';
 
 import { strings } from '../../../../locales/i18n';
 import Routes from '../../../constants/navigation/Routes';
@@ -179,29 +178,29 @@ const SRPErrorScreen = ({
         contentContainerStyle={tw.style('flex-grow p-4')}
         showsVerticalScrollIndicator={false}
       >
-        <Box twClassName="items-center pt-12">
+        <Box className="items-center pt-12">
           <Icon
             name={IconName.Danger}
             size={IconSize.Xl}
             color={IconColor.ErrorDefault}
-            twClassName="mb-4"
+            className="mb-4"
           />
 
-          <Text variant={TextVariant.HeadingMd} twClassName="text-center mb-4">
+          <Text variant={TextVariant.HeadingMd} className="mb-4 text-center">
             {strings('wallet_creation_error.title')}
           </Text>
 
-          <Box twClassName="flex-row bg-info-muted rounded-lg p-3 mb-6 w-full">
+          <Box className="mb-6 w-full flex-row rounded-lg bg-info-muted p-3">
             <Icon
               name={IconName.Info}
               size={IconSize.Sm}
               color={IconColor.InfoDefault}
-              twClassName="mr-2 mt-0.5"
+              className="mr-2 mt-0.5"
             />
             <Text
               variant={TextVariant.BodySm}
               color={TextColor.TextAlternative}
-              twClassName="flex-1"
+              className="flex-1"
             >
               {strings('wallet_creation_error.srp_description_part1')}{' '}
               <Text
@@ -215,7 +214,7 @@ const SRPErrorScreen = ({
             </Text>
           </Box>
 
-          <Box twClassName="flex-row justify-between items-center mb-2 w-full">
+          <Box className="mb-2 w-full flex-row items-center justify-between">
             <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
               {strings('wallet_creation_error.error_report')}
             </Text>
@@ -243,28 +242,20 @@ const SRPErrorScreen = ({
             </Text>
           </ScrollView>
         </Box>
-
-        <Box twClassName="w-full pt-4 pb-6">
-          <Button
-            variant={ButtonVariant.Primary}
-            size={ButtonSize.Lg}
-            isFullWidth
-            onPress={handleSendErrorReport}
-            style={tw.style('mb-4')}
-          >
-            {strings('wallet_creation_error.send_error_report')}
-          </Button>
-
-          <Button
-            variant={ButtonVariant.Secondary}
-            size={ButtonSize.Lg}
-            isFullWidth
-            onPress={handleTryAgain}
-          >
-            {strings('wallet_creation_error.try_again')}
-          </Button>
-        </Box>
       </ScrollView>
+      <FooterGlass
+        className="py-2"
+        primaryButtonProps={{
+          children: strings('wallet_creation_error.send_error_report'),
+          size: ButtonSize.Lg,
+          onPress: handleSendErrorReport,
+        }}
+        secondaryButtonProps={{
+          children: strings('wallet_creation_error.try_again'),
+          size: ButtonSize.Lg,
+          onPress: handleTryAgain,
+        }}
+      />
     </SafeAreaView>
   );
 };

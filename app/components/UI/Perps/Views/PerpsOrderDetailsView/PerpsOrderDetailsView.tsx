@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { View, ScrollView } from 'react-native';
+import { Platform, View, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
@@ -22,8 +22,10 @@ import {
 } from '../../../../../component-library/components/Icons/Icon';
 import { strings } from '../../../../../../locales/i18n';
 import { usePerpsTrading } from '../../hooks/usePerpsTrading';
+import { useWatchOnlyGuard } from '../../../../hooks/useWatchOnlyGuard';
 import { usePerpsMeasurement } from '../../hooks/usePerpsMeasurement';
 import { usePerpsOrderFees } from '../../hooks/usePerpsOrderFees';
+import { useBottomSafeAreaInset } from '../../../../hooks/useBottomSafeAreaInset';
 import usePerpsToasts from '../../hooks/usePerpsToasts';
 import { TraceName } from '../../../../../util/trace';
 import {
@@ -35,6 +37,7 @@ import {
 import styleSheet from './PerpsOrderDetailsView.styles';
 import { PerpsOrderDetailsViewSelectorsIDs } from '../../Perps.testIds';
 import PerpsTokenLogo from '../../components/PerpsTokenLogo';
+import { usePerpsVenueBadgeProviderId } from '../../hooks/usePerpsVenueBadgeProviderId';
 import {
   formatPerpsFiat,
   formatPositionSize,
@@ -50,6 +53,10 @@ import {
   inferTriggerConditionKey,
   isSyntheticOrderCancelable,
 } from '../../utils/orderUtils';
+import {
+  NO_ORDER_ACTION_FEE_USD,
+  toCoreTrackingData,
+} from '../../utils/orderParams';
 
 interface OrderDetailsRouteParams {
   order: Order;
@@ -66,8 +73,11 @@ const PerpsOrderDetailsView: React.FC = () => {
   const route =
     useRoute<RouteProp<{ params: OrderDetailsRouteParams }, 'params'>>();
   const { order } = route.params ?? {};
+  const venueBadgeProviderId = usePerpsVenueBadgeProviderId(order?.providerId);
   const { styles } = useStyles(styleSheet, {});
+  const bottomSafeAreaInset = useBottomSafeAreaInset();
   const { cancelOrder } = usePerpsTrading();
+  const { guard: guardWatchOnly } = useWatchOnlyGuard();
   const { showToast, PerpsToastOptions } = usePerpsToasts();
 
   const [isCanceling, setIsCanceling] = useState(false);
@@ -194,7 +204,7 @@ const PerpsOrderDetailsView: React.FC = () => {
   }, [order, priceMetrics]);
 
   const handleCancelOrder = useCallback(async () => {
-    if (!order || !canCancel) return;
+    if (!order || !canCancel || guardWatchOnly()) return;
 
     setIsCanceling(true);
 
@@ -209,7 +219,7 @@ const PerpsOrderDetailsView: React.FC = () => {
         orderDirection,
         order.size,
         order.symbol,
-        order.orderType,
+        order.triggerOrderType ?? order.orderType,
       ),
     );
 
@@ -217,14 +227,17 @@ const PerpsOrderDetailsView: React.FC = () => {
       const result = await cancelOrder({
         orderId: order.orderId,
         symbol: order.symbol,
-        trackingData: {
-          totalFee,
-          marketPrice: priceMetrics.effectivePrice ?? 0,
+        ...(order.providerId !== undefined
+          ? { providerId: order.providerId }
+          : {}),
+        trackingData: toCoreTrackingData({
+          totalFee: NO_ORDER_ACTION_FEE_USD,
+          marketPrice: priceMetrics.effectivePrice,
           source: PERPS_EVENT_VALUE.SOURCE.TRADE_SCREEN,
           ...toPerpsEntryAttribution({
             source: PERPS_EVENT_VALUE.SOURCE.TRADE_SCREEN,
           }),
-        },
+        }),
       });
 
       // Show success/failure toast
@@ -232,7 +245,7 @@ const PerpsOrderDetailsView: React.FC = () => {
         showToast(
           PerpsToastOptions.orderManagement.shared.cancellationSuccess(
             order.reduceOnly,
-            order.orderType,
+            order.triggerOrderType ?? order.orderType,
             orderDirection,
             order.size,
             order.symbol,
@@ -250,11 +263,11 @@ const PerpsOrderDetailsView: React.FC = () => {
   }, [
     order,
     canCancel,
+    guardWatchOnly,
     cancelOrder,
     navigation,
     showToast,
     PerpsToastOptions,
-    totalFee,
     priceMetrics.effectivePrice,
   ]);
 
@@ -365,14 +378,26 @@ const PerpsOrderDetailsView: React.FC = () => {
         </View>
       </View>
       <ScrollView
+        testID={PerpsOrderDetailsViewSelectorsIDs.SCROLL_VIEW}
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          // The footer overlays the list, so it has to clear the taller
+          // navigation-bar-aware footer too.
+          Platform.OS === 'android' && {
+            paddingBottom: 100 + bottomSafeAreaInset,
+          },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         {/* Header Section */}
         <View style={styles.headerSection}>
           <View style={styles.assetLogoContainer}>
-            <PerpsTokenLogo symbol={order.symbol} size={48} />
+            <PerpsTokenLogo
+              symbol={order.symbol}
+              size={48}
+              providerId={venueBadgeProviderId}
+            />
           </View>
           <Text variant={TextVariant.HeadingLg} style={styles.assetName}>
             {displaySymbol}
@@ -402,7 +427,15 @@ const PerpsOrderDetailsView: React.FC = () => {
 
       {/* Footer Actions */}
       {canCancel ? (
-        <View style={styles.footer}>
+        <View
+          testID={PerpsOrderDetailsViewSelectorsIDs.FOOTER}
+          style={[
+            styles.footer,
+            Platform.OS === 'android' && {
+              paddingBottom: 24 + bottomSafeAreaInset,
+            },
+          ]}
+        >
           <Button
             variant={ButtonVariant.Secondary}
             size={ButtonSize.Lg}

@@ -1,5 +1,6 @@
 import QuickCrypto from 'react-native-quick-crypto';
 import { Side, type OrderPreview, type PredictFees } from '../types';
+import { getMinAmountReceivedWithSlippage } from '../providers/polymarket/protocol/slippage';
 
 const CENTS_PER_UNIT = 100;
 const CENT_ROUNDING_TOLERANCE = 1e-8;
@@ -37,8 +38,11 @@ export function roundUpToCents(amount: number): number {
     return 0;
   }
 
-  const amountInCents = amount * CENTS_PER_UNIT;
+  if (amount === 0) {
+    return 0;
+  }
 
+  const amountInCents = amount * CENTS_PER_UNIT;
   return Math.ceil(amountInCents - CENT_ROUNDING_TOLERANCE) / CENTS_PER_UNIT;
 }
 
@@ -83,29 +87,53 @@ export function getPredictSellNetProceeds(
 }
 
 /**
- * Derives display value and P&L from a net (after-fee) position value so P&L
- * never reads positive on a position that loses money after fees.
+ * Worst-case cash-out proceeds net of fees: the signed order's slippage floor
+ * applied to the book proceeds, minus fees. This is the smallest amount the
+ * user can receive if the book fills at the slippage band limit, so it is the
+ * number disclosed before a sell retry is confirmed.
+ */
+export function getPredictSellWorstCaseProceeds(
+  preview?: OrderPreview | null,
+): number {
+  if (!preview) {
+    return 0;
+  }
+  const fees = preview.fees;
+  const worstCaseGross = getMinAmountReceivedWithSlippage(preview);
+  return roundDownToCents(
+    worstCaseGross - (fees?.metamaskFee ?? 0) - getPredictExchangeFee(fees),
+  );
+}
+
+/**
+ * Derives display value and P&L from a position value against its cost basis.
+ * Open positions pass their gross mark-to-market value, so unrealized P&L
+ * excludes fees; the cash-out sheet passes net proceeds instead.
+ *
+ * P&L is rounded to the precision it is displayed at (cents, two-decimal
+ * percent) so sign-based colours never disagree with a label like "0%".
  */
 export function getPredictPositionDisplay(args: {
   initialValue: number;
-  netValue: number;
+  value: number;
 }): { value: number; cashPnl: number; percentPnl: number } {
-  const cashPnl = args.netValue - args.initialValue;
-  const percentPnl =
-    args.initialValue > 0 ? (cashPnl / args.initialValue) * 100 : 0;
+  const rawCashPnl = args.value - args.initialValue;
+  const rawPercentPnl =
+    args.initialValue > 0 ? (rawCashPnl / args.initialValue) * 100 : 0;
 
+  // `|| 0` turns -0 into 0 so a rounded-away loss reads as non-negative.
   return {
-    value: args.netValue,
-    cashPnl,
-    percentPnl,
+    value: args.value,
+    cashPnl: Math.round(rawCashPnl * CENTS_PER_UNIT) / CENTS_PER_UNIT || 0,
+    percentPnl: Number(rawPercentPnl.toFixed(2)) || 0,
   };
 }
 
 /**
  * Estimates cash-out proceeds net of service fees from a gross position value.
- * Used where no SELL order preview exists (list rows); omits the order-book
- * market fee and per-market fee waivers, so it can differ from an actual
- * preview by a small amount.
+ * Used by the cash-out sheet until its SELL order preview loads; omits the
+ * order-book market fee and per-market fee waivers, so it can differ from an
+ * actual preview by a small amount.
  */
 export function estimatePredictSellNetValue(args: {
   grossValue: number;
@@ -122,46 +150,26 @@ export function estimatePredictSellNetValue(args: {
 }
 
 /**
- * Open (sellable) positions show cash-out proceeds. Resolved positions redeem
- * the gross value — selling fees do not apply to claims.
- */
-export function getPredictPositionNetValue(args: {
-  sellable: boolean;
-  grossValue: number;
-  preview?: OrderPreview | null;
-  feeCollection: { enabled: boolean; metamaskFee: number; providerFee: number };
-}): number {
-  if (!args.sellable) {
-    return roundDownToCents(args.grossValue);
-  }
-
-  return args.preview
-    ? getPredictSellNetProceeds(args.preview)
-    : estimatePredictSellNetValue({
-        grossValue: args.grossValue,
-        feeCollection: args.feeCollection,
-      });
-}
-
-/**
  * Builds fee breakdown sheet amounts whose itemized rows sum exactly to the
  * displayed total: each row is snapped to cents, and the exchange fee absorbs
  * the rounding remainder. BUY rows add up to the total; SELL rows subtract
  * down to it.
  */
+export interface PredictFeeBreakdownAmounts {
+  order: number;
+  metamaskFee: number;
+  exchangeFee: number;
+  depositFee?: number;
+  total: number;
+}
+
 export function buildPredictFeeBreakdownAmounts(args: {
   side: Side;
   order: number;
   metamaskFee: number;
   depositFee?: number;
   total: number;
-}): {
-  order: number;
-  metamaskFee: number;
-  exchangeFee: number;
-  depositFee?: number;
-  total: number;
-} {
+}): PredictFeeBreakdownAmounts {
   const { side, order, metamaskFee, total, depositFee } = args;
   const snap = side === Side.BUY ? roundUpToCents : roundDownToCents;
   const snappedOrder = snap(order);
@@ -233,4 +241,71 @@ export function getPredictBuyAllInCost(preview?: OrderPreview | null): number {
       (fees?.providerFee ?? 0) +
       getPredictMarketFee(fees),
   );
+}
+
+/**
+ * Builds the effective fee breakdown and, when applicable, the standard
+ * breakdown before the membership fee waiver.
+ */
+export function buildPredictFeeBreakdowns({
+  preview,
+  side,
+  order,
+  metamaskFee,
+  depositFee,
+  total,
+}: {
+  preview?: OrderPreview | null;
+  side: Side;
+  order: number;
+  metamaskFee: number;
+  depositFee?: number;
+  total: number;
+}): {
+  feeBreakdown: PredictFeeBreakdownAmounts;
+  originalFeeBreakdown?: PredictFeeBreakdownAmounts;
+} {
+  const feeBreakdown = buildPredictFeeBreakdownAmounts({
+    side,
+    order,
+    metamaskFee,
+    depositFee,
+    total,
+  });
+
+  if (!preview?.feePolicy) {
+    return { feeBreakdown };
+  }
+
+  if (!preview?.originalFees) {
+    return { feeBreakdown };
+  }
+
+  // if a fee policy and originalFees are provided,
+  // we need to calculate the original fee breakdown
+  // this is just to show the original total fee in the UI
+  // beside the waived membership total fee
+
+  const originalFees = preview.originalFees;
+  const previewWithOriginalFees = {
+    ...preview,
+    fees: originalFees,
+  };
+  const originalTotal =
+    side === Side.BUY
+      ? getPredictBuyAllInCost(previewWithOriginalFees) + (depositFee ?? 0)
+      : getPredictSellNetProceeds(previewWithOriginalFees);
+
+  const originalFeeBreakdown = buildPredictFeeBreakdownAmounts({
+    side,
+    order,
+    metamaskFee: originalFees.metamaskFee,
+    depositFee,
+    total: originalTotal,
+  });
+
+  return {
+    feeBreakdown,
+    originalFeeBreakdown,
+  };
 }

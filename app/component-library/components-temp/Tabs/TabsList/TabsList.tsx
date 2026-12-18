@@ -26,7 +26,7 @@ const TabsList = forwardRef<TabsListRef, TabsListProps>(
       onChangeTab,
       testID,
       tabsBarProps,
-      tabsListContentTwClassName,
+      tabsListContentClassName,
       ...boxProps
     },
     ref,
@@ -40,6 +40,7 @@ const TabsList = forwardRef<TabsListRef, TabsListProps>(
               tabLabel?: string;
               isDisabled?: boolean;
               testID?: string;
+              endAccessory?: React.ReactNode;
             };
             const tabLabel = props.tabLabel || `Tab ${index + 1}`;
             const isDisabled = props.isDisabled || false;
@@ -51,6 +52,7 @@ const TabsList = forwardRef<TabsListRef, TabsListProps>(
               isDisabled,
               isLoaded: false,
               testID: props.testID,
+              endAccessory: props.endAccessory,
             };
           }),
       [children],
@@ -244,12 +246,12 @@ const TabsList = forwardRef<TabsListRef, TabsListProps>(
     );
 
     return (
-      <Box twClassName="flex-1" testID={testID} {...boxProps}>
+      <Box className="flex-1" testID={testID} {...boxProps}>
         <TabsBar {...tabBarPropsComputed} />
 
         <GestureDetector gesture={swipeGesture}>
           <Box
-            twClassName={`flex-1 mt-2 px-4 ${tabsListContentTwClassName || ''}`}
+            className={`mt-2 flex-1 px-4 ${tabsListContentClassName || ''}`}
             testID={testID ? `${testID}-content` : undefined}
           >
             {tabs.map((tab, index) => {
@@ -261,7 +263,7 @@ const TabsList = forwardRef<TabsListRef, TabsListProps>(
               return (
                 <Box
                   key={tab.key}
-                  twClassName={isActive ? 'flex-1' : 'hidden'}
+                  className={isActive ? 'flex-1' : 'hidden'}
                   pointerEvents={!isActive ? 'none' : 'auto'}
                 >
                   {tab.content}

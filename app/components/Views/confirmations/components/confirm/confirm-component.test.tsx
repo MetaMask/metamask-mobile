@@ -1,26 +1,52 @@
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cloneDeep } from 'lodash';
-import { fireEvent } from '@testing-library/react-native';
-import { BackHandler, ScrollView } from 'react-native';
+import { act, fireEvent } from '@testing-library/react-native';
+import { BackHandler, ScrollView, StyleSheet } from 'react-native';
+import { BottomSheet } from '@metamask/design-system-react-native';
+import { Severity } from '../../types/alerts';
+import {
+  useSafeAreaFrame,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import {
   generateContractInteractionState,
+  batchApprovalConfirmation,
+  getAppStateForConfirmation,
   mockTxId,
   personalSignatureConfirmationState,
+  securityAlertResponse,
   stakingClaimConfirmationState,
   stakingDepositConfirmationState,
   stakingWithdrawalConfirmationState,
   typedSignV1ConfirmationState,
+  typedSignV4ConfirmationState,
+  typedSignV4SignatureRequest,
 } from '../../../../../util/test/confirm-data-helpers';
+import { useAnalytics } from '../../../../../components/hooks/useAnalytics/useAnalytics';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import { updateConfirmationMetric } from '../../../../../core/redux/slices/confirmationMetrics';
+import { setSecurityAlertResponse } from '../../../../../reducers/security-alerts';
+import { AnalyticsEventBuilder } from '../../../../../util/analytics/AnalyticsEventBuilder';
+import { createMockUseAnalyticsHook } from '../../../../../util/test/analyticsMock';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { ConfirmationUIType } from '../../ConfirmationView.testIds';
 import { TraceName, endTrace, trace } from '../../../../../util/trace';
 import { Confirm, ConfirmationLoader } from './confirm-component';
+import {
+  TransactionStatus,
+  TransactionType,
+  type TransactionMeta,
+} from '@metamask/transaction-controller';
 import { useTokensWithBalance } from '../../../../UI/Bridge/hooks/useTokensWithBalance';
 import { useConfirmActions } from '../../hooks/useConfirmActions';
 import { useConfirmReject } from '../../hooks/useConfirmReject';
 import { useParams } from '../../../../../util/navigation/navUtils';
 import useConfirmationAlerts from '../../hooks/alerts/useConfirmationAlerts';
 import { useFullScreenConfirmation } from '../../hooks/ui/useFullScreenConfirmation';
+import styleSheet from './confirm-component.styles';
+import { mockTheme } from '../../../../../util/theme';
+import Engine from '../../../../../core/Engine';
 
 jest.mock('../../hooks/useConfirmReject');
 // Confirm renders the footer, which still depends on the full useConfirmActions
@@ -59,6 +85,10 @@ jest.mock('../../../../hooks/useRefreshSmartTransactionsLiveness', () => ({
   useRefreshSmartTransactionsLiveness: jest.fn(),
 }));
 
+jest.mock('../info/money-account-deposit-info', () => ({
+  MoneyAccountDepositInfo: () => null,
+}));
+
 const mockSetOptions = jest.fn();
 const mockNavigation = {
   addListener: jest.fn(),
@@ -90,6 +120,7 @@ jest.mock('react-native-safe-area-context', () => {
 });
 
 jest.mock('../../../../../core/Engine', () => ({
+  state: {},
   getTotalEvmFiatAccountBalance: () => ({ tokenFiat: 10 }),
   context: {
     KeyringController: {
@@ -169,8 +200,21 @@ describe('Confirm', () => {
   const useConfirmRejectMock = jest.mocked(useConfirmReject);
   const mockOnReject = jest.fn();
   const useParamsMock = jest.mocked(useParams);
+  const MEMBERSHIP_SUBSCRIPTION_TRANSACTION_TYPE =
+    TransactionType.membershipSubscription;
+
+  const mockGeneralAlert = [
+    {
+      key: 'membership-alert',
+      title: 'Membership alert',
+      severity: Severity.Danger,
+      message: 'Generic membership alert',
+    },
+  ];
 
   beforeEach(() => {
+    jest.mocked(useAnalytics).mockReturnValue(createMockUseAnalyticsHook());
+    useParamsMock.mockReturnValue({});
     useConfirmRejectMock.mockReturnValue({
       onReject: mockOnReject,
     });
@@ -197,6 +241,294 @@ describe('Confirm', () => {
       state: typedSignV1ConfirmationState,
     });
     expect(getByTestId('modal-confirmation-container')).toBeDefined();
+  });
+
+  it('hides the generic alert banner for nested membership batch confirmations', () => {
+    jest.mocked(useConfirmationAlerts).mockReturnValue(mockGeneralAlert);
+
+    const membershipBatchConfirmation = cloneDeep(batchApprovalConfirmation);
+    membershipBatchConfirmation.nestedTransactions = [
+      ...(membershipBatchConfirmation.nestedTransactions ?? []),
+      {
+        type: MEMBERSHIP_SUBSCRIPTION_TRANSACTION_TYPE,
+        to: '0x0000000000000000000000000000000000000001',
+        data: '0x',
+        value: '0x0',
+      },
+    ];
+
+    const { queryByTestId } = renderWithProvider(<Confirm />, {
+      state: getAppStateForConfirmation(membershipBatchConfirmation),
+    });
+
+    expect(queryByTestId('security-alert-banner-0')).toBeNull();
+  });
+
+  it('keeps the generic alert banner eligible for regular transaction controls', () => {
+    jest.mocked(useConfirmationAlerts).mockReturnValue(mockGeneralAlert);
+
+    const { getByTestId } = renderWithProvider(<Confirm />, {
+      state: generateContractInteractionState,
+    });
+
+    expect(getByTestId('security-alert-banner-0')).toBeOnTheScreen();
+  });
+
+  it('hides the generic alert banner for a predictKalshiDeposit confirmation', () => {
+    jest.mocked(useConfirmationAlerts).mockReturnValue(mockGeneralAlert);
+    const kalshiDepositConfirmation: TransactionMeta = {
+      chainId: '0x2105',
+      id: 'predict-kalshi-deposit-alert-banner-id',
+      networkClientId: 'base-mainnet',
+      origin: 'metamask',
+      status: TransactionStatus.unapproved,
+      time: 1733143817088,
+      txParams: {
+        from: '0x935e73edb9ff52e23bac7f7e043a1ecd06d05477',
+        to: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+        value: '0x0',
+      },
+      type: TransactionType.predictKalshiDeposit,
+    };
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { gcTime: 0, retry: false } },
+    });
+    const { queryByTestId, unmount } = renderWithProvider(
+      <QueryClientProvider client={queryClient}>
+        <Confirm />
+      </QueryClientProvider>,
+      {
+        state: getAppStateForConfirmation(kalshiDepositConfirmation),
+      },
+    );
+
+    expect(queryByTestId('security-alert-banner-0')).toBeNull();
+    unmount();
+    queryClient.clear();
+  });
+
+  describe('first-frame deferral', () => {
+    let frames: FrameRequestCallback[];
+
+    beforeEach(() => {
+      frames = [];
+      jest
+        .spyOn(global, 'requestAnimationFrame')
+        .mockImplementation((callback) => {
+          frames.push(callback);
+          return frames.length;
+        });
+      jest.spyOn(global, 'cancelAnimationFrame').mockImplementation(jest.fn());
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    function renderMoneyDepositConfirm(
+      type: TransactionType = TransactionType.moneyAccountDeposit,
+    ) {
+      const moneyDepositConfirmation = {
+        chainId: '0x1',
+        id: 'money-deposit-confirmation',
+        networkClientId: '1',
+        origin: 'metamask.github.io',
+        status: 'unapproved',
+        time: 1733143817088,
+        txParams: {
+          from: '0x935e73edb9ff52e23bac7f7e043a1ecd06d05477',
+        },
+        type,
+      } as never;
+
+      return renderWithProvider(<Confirm />, {
+        state: getAppStateForConfirmation(moneyDepositConfirmation),
+      });
+    }
+
+    it('defers useConfirmationAlerts until after the first two frames for money deposits', () => {
+      renderMoneyDepositConfirm();
+
+      expect(useConfirmationAlerts).not.toHaveBeenCalled();
+
+      act(() => frames[0](16));
+      expect(useConfirmationAlerts).not.toHaveBeenCalled();
+
+      act(() => frames[1](32));
+      expect(useConfirmationAlerts).toHaveBeenCalled();
+    });
+
+    it('defers useConfirmationAlerts until after the first two frames for membership subscription deposits', () => {
+      renderMoneyDepositConfirm(TransactionType.membershipSubscription);
+
+      expect(useConfirmationAlerts).not.toHaveBeenCalled();
+
+      act(() => frames[0](16));
+      expect(useConfirmationAlerts).not.toHaveBeenCalled();
+
+      act(() => frames[1](32));
+      expect(useConfirmationAlerts).toHaveBeenCalled();
+    });
+
+    it('calls useConfirmationAlerts immediately for non-deposit confirmations', () => {
+      renderWithProvider(<Confirm />, { state: typedSignV1ConfirmationState });
+
+      expect(useConfirmationAlerts).toHaveBeenCalled();
+    });
+  });
+
+  describe('forced bottom sheet', () => {
+    beforeEach(() => {
+      jest.mocked(useSafeAreaFrame).mockReturnValue({
+        width: 400,
+        height: 800,
+        x: 0,
+        y: 0,
+      });
+      jest.mocked(useSafeAreaInsets).mockReturnValue({
+        top: 40,
+        bottom: 20,
+        left: 0,
+        right: 0,
+      });
+    });
+
+    it.each([
+      [ConfirmationLoader.CustomAmount, 'custom-amount-skeleton'],
+      [
+        ConfirmationLoader.AdvancedCustomAmount,
+        'advanced-custom-amount-info-skeleton',
+      ],
+      [
+        ConfirmationLoader.PrefillCustomAmount,
+        'prefill-custom-amount-info-skeleton',
+      ],
+    ])(
+      'renders %s skeleton inside the non-dismissible sheet',
+      (loader, skeletonTestId) => {
+        useParamsMock.mockReturnValue({ forceBottomSheet: true, loader });
+        const initialState = cloneDeep(typedSignV1ConfirmationState);
+        const state = {
+          ...initialState,
+          engine: {
+            ...initialState.engine,
+            backgroundState: {
+              ...initialState.engine.backgroundState,
+              ApprovalController: {
+                ...initialState.engine.backgroundState.ApprovalController,
+                pendingApprovals: {},
+                pendingApprovalCount: 0,
+              },
+            },
+          },
+        };
+
+        const { getByTestId, UNSAFE_getByType } = renderWithProvider(
+          <Confirm />,
+          { state },
+        );
+
+        expect(getByTestId(skeletonTestId)).toBeOnTheScreen();
+        expect(UNSAFE_getByType(BottomSheet).props.isInteractable).toBe(false);
+        expect(mockSetOptions).not.toHaveBeenCalledWith(
+          expect.objectContaining({ gestureEnabled: true }),
+        );
+        expect(
+          StyleSheet.flatten(
+            getByTestId('confirm-loader-bottom-sheet').props
+              .contentContainerStyle,
+          ),
+        ).toMatchObject({ minHeight: 444, flexGrow: 1 });
+        expect(
+          StyleSheet.flatten(
+            getByTestId('confirm-loader-bottom-sheet').props.style,
+          ),
+        ).not.toHaveProperty('height');
+      },
+    );
+
+    it.each([
+      [undefined, 480],
+      [70, 560],
+      [100, 760],
+    ])(
+      'uses percentage %s as a minimum bounded by the safe area',
+      (percentage, height) => {
+        useParamsMock.mockReturnValue({
+          forceBottomSheet: true,
+          bottomSheetHeightPercentage: percentage,
+        });
+
+        const { UNSAFE_getByType } = renderWithProvider(<Confirm />, {
+          state: typedSignV1ConfirmationState,
+        });
+
+        expect(UNSAFE_getByType(BottomSheet).props.className).toBe(
+          `min-h-[${height}px]`,
+        );
+      },
+    );
+
+    it('keeps the same sheet mounted when an approval arrives', async () => {
+      useParamsMock.mockReturnValue({
+        forceBottomSheet: true,
+        loader: ConfirmationLoader.CustomAmount,
+      });
+      const initialState = cloneDeep(typedSignV1ConfirmationState);
+      const approvals = initialState.engine.backgroundState.ApprovalController;
+      const state = {
+        ...initialState,
+        engine: {
+          ...initialState.engine,
+          backgroundState: {
+            ...initialState.engine.backgroundState,
+            ApprovalController: {
+              ...approvals,
+              pendingApprovals: {},
+              pendingApprovalCount: 0,
+            },
+          },
+        },
+      };
+      const { store, UNSAFE_getByType, queryByTestId } = renderWithProvider(
+        <Confirm />,
+        { state },
+      );
+      const sheet = UNSAFE_getByType(BottomSheet);
+
+      await act(async () => {
+        Object.assign(Engine.state, { ApprovalController: approvals });
+        store.dispatch({
+          type: 'UPDATE_BG_STATE',
+          payload: { key: 'ApprovalController' },
+        });
+      });
+
+      expect(UNSAFE_getByType(BottomSheet)).toBe(sheet);
+      expect(sheet.props.isInteractable).toBe(true);
+      expect(queryByTestId('confirm-loader-bottom-sheet')).toBeNull();
+      fireEvent(sheet, 'close');
+      expect(mockOnReject).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('leaves native ScrollView flex defaults intact for fullscreen and sheets', () => {
+    const fullscreen = styleSheet({
+      theme: mockTheme,
+      vars: { isFullScreenConfirmation: true },
+    });
+    const sheet = styleSheet({
+      theme: mockTheme,
+      vars: { isFullScreenConfirmation: false, expandToSheetHeight: true },
+    });
+
+    expect(fullscreen.scrollView).not.toHaveProperty('flexGrow');
+    expect(sheet.scrollView).not.toHaveProperty('flexGrow');
+    expect(fullscreen.scrollViewContent.flexGrow).toBe(1);
+    expect(sheet.scrollViewContent.flexGrow).toBe(1);
+    expect(fullscreen.confirmContainer).not.toHaveProperty('flexGrow');
+    expect(sheet.confirmContainer.flexGrow).toBe(1);
   });
 
   it('renders a flat confirmation for specified type(s): staking deposit', () => {
@@ -344,7 +676,9 @@ describe('Confirm', () => {
     const backHandlerCallback = jest.mocked(BackHandler.addEventListener).mock
       .calls[0][1];
 
-    expect(backHandlerCallback()).toBe(true);
+    expect(
+      backHandlerCallback({ type: 'hardwareBackPress', timeStamp: 0 }),
+    ).toBe(true);
   });
 
   it('displays alternate loader if specified', () => {
@@ -695,5 +1029,59 @@ describe('Confirm', () => {
       expect(traceMock).not.toHaveBeenCalled();
       expect(endTraceMock).not.toHaveBeenCalled();
     });
+  });
+
+  it('tracks SIGNATURE_REQUESTED once for a signature confirmation even after async updates', () => {
+    const mockTrackEvent = jest.fn();
+    jest.mocked(useAnalytics).mockReturnValue(
+      createMockUseAnalyticsHook({
+        createEventBuilder: AnalyticsEventBuilder.createEventBuilder,
+        trackEvent: mockTrackEvent,
+      }),
+    );
+
+    const requestId =
+      typedSignV4SignatureRequest.messageParams.requestId?.toString() ?? '';
+    const { store } = renderWithProvider(<Confirm />, {
+      state: typedSignV4ConfirmationState,
+    });
+
+    act(() => {
+      store.dispatch(
+        setSecurityAlertResponse(requestId, securityAlertResponse),
+      );
+      store.dispatch(
+        updateConfirmationMetric({
+          id: typedSignV4SignatureRequest.id,
+          params: { properties: { alert_trigger_count: 1 } },
+        }),
+      );
+    });
+
+    const signatureRequestedCalls = mockTrackEvent.mock.calls.filter(
+      ([event]) =>
+        event?.name === MetaMetricsEvents.SIGNATURE_REQUESTED.category,
+    );
+    expect(signatureRequestedCalls).toHaveLength(1);
+  });
+
+  it('does not track SIGNATURE_REQUESTED for a non-signature confirmation', () => {
+    const mockTrackEvent = jest.fn();
+    jest.mocked(useAnalytics).mockReturnValue(
+      createMockUseAnalyticsHook({
+        createEventBuilder: AnalyticsEventBuilder.createEventBuilder,
+        trackEvent: mockTrackEvent,
+      }),
+    );
+
+    renderWithProvider(<Confirm />, {
+      state: generateContractInteractionState,
+    });
+
+    const signatureRequestedCalls = mockTrackEvent.mock.calls.filter(
+      ([event]) =>
+        event?.name === MetaMetricsEvents.SIGNATURE_REQUESTED.category,
+    );
+    expect(signatureRequestedCalls).toHaveLength(0);
   });
 });

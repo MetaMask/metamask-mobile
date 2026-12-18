@@ -134,7 +134,7 @@ jest.mock('../../../Views/confirmations/hooks/useSendNavigation', () => ({
   }),
 }));
 
-const mockGoToBuy = jest.fn();
+const mockGoToBuy = jest.fn().mockResolvedValue(undefined);
 jest.mock('../../Ramp/hooks/useRampNavigation', () => ({
   useRampNavigation: () => ({
     goToBuy: mockGoToBuy,
@@ -417,6 +417,56 @@ describe('useTokenAtomicActions - useHandleOnBuy', () => {
       is_authenticated: false,
     });
   });
+
+  it('includes tdp_version on ACTION_BUTTON_CLICKED when tdpVersion is provided', async () => {
+    const { result } = await renderOnBuy({
+      token: defaultToken,
+      tdpVersion: 'v3',
+    });
+
+    await act(async () => {
+      await result.current();
+    });
+
+    assertAnalyticsEvent(MetaMetricsEvents.ACTION_BUTTON_CLICKED, {
+      action_name: ActionButtonType.BUY,
+      tdp_version: 'v3',
+    });
+  });
+
+  it('omits tdp_version on ACTION_BUTTON_CLICKED when tdpVersion is not provided', async () => {
+    const { result } = await renderOnBuy();
+
+    await act(async () => {
+      await result.current();
+    });
+
+    expect(mockAddProperties).toHaveBeenCalledWith(
+      expect.objectContaining({ action_name: ActionButtonType.BUY }),
+    );
+    expect(mockAddProperties).not.toHaveBeenCalledWith(
+      expect.objectContaining({ tdp_version: expect.anything() }),
+    );
+  });
+
+  it('does not add tdp_version to RAMPS_BUTTON_CLICKED even when tdpVersion is provided', async () => {
+    const { result } = await renderOnBuy({
+      token: defaultToken,
+      tdpVersion: 'v2',
+    });
+
+    await act(async () => {
+      await result.current();
+    });
+
+    // RAMPS_BUTTON_CLICKED payload (asset_symbol present) must not carry tdp_version.
+    expect(mockAddProperties).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        asset_symbol: 'DAI',
+        tdp_version: expect.anything(),
+      }),
+    );
+  });
 });
 
 describe('useTokenAtomicActions - useHandleOnSend', () => {
@@ -445,12 +495,7 @@ describe('useTokenAtomicActions - useHandleOnSend', () => {
     });
     expect(mockNavigateToSendPage).toHaveBeenCalledTimes(1);
     expect(mockNavigate).toHaveBeenCalledTimes(1);
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME, {
-      screen: Routes.WALLET.TAB_STACK_FLOW,
-      params: {
-        screen: Routes.WALLET_VIEW,
-      },
-    });
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
     expect(mockSetActiveNetwork).not.toHaveBeenCalled();
   });
 
@@ -482,12 +527,7 @@ describe('useTokenAtomicActions - useHandleOnSend', () => {
     });
 
     expect(mockNavigate).toHaveBeenCalledTimes(1);
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME, {
-      screen: Routes.WALLET.TAB_STACK_FLOW,
-      params: {
-        screen: Routes.WALLET_VIEW,
-      },
-    });
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
     expect(mockGetNetworkConfigurationByChainId).toHaveBeenCalledWith('0x89');
     expect(mockSetActiveNetwork).toHaveBeenCalledTimes(1);
     expect(mockSetActiveNetwork).toHaveBeenCalledWith('polygon-mainnet');
@@ -520,6 +560,35 @@ describe('useTokenAtomicActions - useHandleOnSend', () => {
 
     expect(mockNavigateToSendPage).not.toHaveBeenCalled();
     expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('includes tdp_version on ACTION_BUTTON_CLICKED when tdpVersion is provided', async () => {
+    const { result } = renderHook(() =>
+      useHandleOnSend({ token: defaultToken, tdpVersion: 'v2' }),
+    );
+
+    await act(async () => {
+      await result.current();
+    });
+
+    assertAnalyticsEvent(MetaMetricsEvents.ACTION_BUTTON_CLICKED, {
+      action_name: ActionButtonType.SEND,
+      tdp_version: 'v2',
+    });
+  });
+
+  it('omits tdp_version on ACTION_BUTTON_CLICKED when tdpVersion is not provided', async () => {
+    const { result } = renderHook(() =>
+      useHandleOnSend({ token: defaultToken }),
+    );
+
+    await act(async () => {
+      await result.current();
+    });
+
+    expect(mockAddProperties).not.toHaveBeenCalledWith(
+      expect.objectContaining({ tdp_version: expect.anything() }),
+    );
   });
 });
 
@@ -677,6 +746,38 @@ describe('useTokenAtomicActions - useHandleOnReceive', () => {
         hasAccountGroup: true,
         hasChainId: true,
       }),
+    );
+  });
+
+  it('includes tdp_version on ACTION_BUTTON_CLICKED when tdpVersion is provided', () => {
+    const { result } = renderHook(() =>
+      useHandleOnReceive({
+        token: defaultToken,
+        networkName: 'Ethereum Mainnet',
+        tdpVersion: 'v3',
+      }),
+    );
+
+    result.current();
+
+    assertAnalyticsEvent(MetaMetricsEvents.ACTION_BUTTON_CLICKED, {
+      action_name: ActionButtonType.RECEIVE,
+      tdp_version: 'v3',
+    });
+  });
+
+  it('omits tdp_version on ACTION_BUTTON_CLICKED when tdpVersion is not provided', () => {
+    const { result } = renderHook(() =>
+      useHandleOnReceive({
+        token: defaultToken,
+        networkName: 'Ethereum Mainnet',
+      }),
+    );
+
+    result.current();
+
+    expect(mockAddProperties).not.toHaveBeenCalledWith(
+      expect.objectContaining({ tdp_version: expect.anything() }),
     );
   });
 });
@@ -922,12 +1023,12 @@ describe('useTokenAtomicActions - useHandleOnSwap explore swap location', () => 
       }),
     );
 
-    expect(mockUseSwapBridgeNavigation).toHaveBeenCalledWith(
-      expect.objectContaining({
-        location: 'TrendingExplore',
-        skipLocationUpdate: false,
-      }),
-    );
+    expect(mockUseSwapBridgeNavigation).toHaveBeenCalledWith({
+      location: 'TrendingExplore',
+      skipLocationUpdate: false,
+      sourcePage: 'MainView',
+      transactionActiveAbTests: undefined,
+    });
   });
 
   it('uses TrendingExplore location when token.source is ExploreSearch', () => {
@@ -941,12 +1042,12 @@ describe('useTokenAtomicActions - useHandleOnSwap explore swap location', () => 
       }),
     );
 
-    expect(mockUseSwapBridgeNavigation).toHaveBeenCalledWith(
-      expect.objectContaining({
-        location: 'TrendingExplore',
-        skipLocationUpdate: false,
-      }),
-    );
+    expect(mockUseSwapBridgeNavigation).toHaveBeenCalledWith({
+      location: 'TrendingExplore',
+      skipLocationUpdate: false,
+      sourcePage: 'MainView',
+      transactionActiveAbTests: undefined,
+    });
   });
 
   it('uses TokenView location when token.source is not from Explore', () => {
@@ -960,12 +1061,12 @@ describe('useTokenAtomicActions - useHandleOnSwap explore swap location', () => 
       }),
     );
 
-    expect(mockUseSwapBridgeNavigation).toHaveBeenCalledWith(
-      expect.objectContaining({
-        location: 'TokenView',
-        skipLocationUpdate: false,
-      }),
-    );
+    expect(mockUseSwapBridgeNavigation).toHaveBeenCalledWith({
+      location: 'TokenView',
+      skipLocationUpdate: false,
+      sourcePage: 'MainView',
+      transactionActiveAbTests: undefined,
+    });
   });
 
   it('skips location update when opened from the bridge asset picker', () => {
@@ -979,12 +1080,12 @@ describe('useTokenAtomicActions - useHandleOnSwap explore swap location', () => 
       }),
     );
 
-    expect(mockUseSwapBridgeNavigation).toHaveBeenCalledWith(
-      expect.objectContaining({
-        location: 'TokenView',
-        skipLocationUpdate: true,
-      }),
-    );
+    expect(mockUseSwapBridgeNavigation).toHaveBeenCalledWith({
+      location: 'TokenView',
+      skipLocationUpdate: true,
+      sourcePage: 'MainView',
+      transactionActiveAbTests: undefined,
+    });
   });
 });
 

@@ -5,8 +5,10 @@ import { AppiumAssertions } from '../../../framework';
 import TabBarComponent from '../../../page-objects/wallet/TabBarComponent';
 import WalletActionsBottomSheet from '../../../page-objects/wallet/WalletActionsBottomSheet';
 import TransactionPayConfirmation from '../../../page-objects/Confirmation/TransactionPayConfirmation';
-import PredictMarketList from '../../../page-objects/Predict/PredictMarketList';
+import PredictHome from '../../../page-objects/Predict/PredictHome';
 import { Performance, PerformancePredict } from '../../../tags.performance.js';
+import WalletView from '../../../page-objects/wallet/WalletView.js';
+import { enableHermesAppProfiling } from '../../helpers/appProfiling';
 
 /*
  * Scenario: Predict Deposit Performance Test
@@ -33,27 +35,25 @@ perfTest.describe(`${Performance} ${PerformancePredict}`, () => {
 
       // Timer 1: Navigate to Predict tab
       const timer1 = new TimerHelper(
-        'Time since user taps Predict button until Predict Market List is displayed',
-        { ios: 8000, android: 8000 },
+        'Predict tap → Predict home',
+        { ios: 8000, android: 3600 },
         currentDeviceDetails.platform,
       );
 
-      await TabBarComponent.tapActions();
-      await WalletActionsBottomSheet.tapPredictButton();
+      await enableHermesAppProfiling();
+      await WalletView.scrollAndTapPredictionsSection();
       await timer1.measure(async () => {
-        await AppiumAssertions.expectElementToBeVisible(
-          PredictMarketList.container,
-        );
+        await AppiumAssertions.expectElementToBeVisible(PredictHome.container);
       });
 
       // Timer 2: Open deposit screen
       const timer2 = new TimerHelper(
-        'Time since user taps Add Funds button until Predict Deposit screen is visible',
+        'Add funds tap → Deposit screen',
         { ios: 1000, android: 6000 },
         currentDeviceDetails.platform,
       );
 
-      await PredictMarketList.tapAddFundsButton();
+      await PredictHome.tapAddFunds();
       await timer2.measure(async () => {
         await AppiumAssertions.expectElementToBeVisible(
           TransactionPayConfirmation.keyboardContainer,
@@ -64,7 +64,7 @@ perfTest.describe(`${Performance} ${PerformancePredict}`, () => {
 
       // Timer 4: Proceed to confirmation screen
       const timer4 = new TimerHelper(
-        'Time since user taps Continue button until quote is displayed on confirmation page',
+        'Continue tap → Deposit quote',
         { ios: 4000, android: 12000 },
         currentDeviceDetails.platform,
       );

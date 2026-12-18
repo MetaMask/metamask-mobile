@@ -1,4 +1,5 @@
 import ImportedEngine from '../Engine';
+import AppConstants from '../AppConstants';
 import TransactionTypes from '../TransactionTypes';
 import {
   CaipAccountId,
@@ -16,14 +17,12 @@ import {
   getAllScopesFromCaip25CaveatValue,
   getCaipAccountIdsFromCaip25CaveatValue,
   getEthAccounts,
+  getEthAccountsForScope,
   isInternalAccountInPermittedAccountIds,
   setChainIdsInCaip25CaveatValue,
   setNonSCACaipAccountIdsInCaip25CaveatValue,
 } from '@metamask/chain-agnostic-permission';
-import {
-  CaveatConstraint,
-  PermissionDoesNotExistError,
-} from '@metamask/permission-controller';
+import { CaveatConstraint } from '@metamask/permission-controller';
 import { getNetworkConfigurationsByCaipChainId } from '../../selectors/networkController';
 import Logger from '../../util/Logger';
 
@@ -235,24 +234,12 @@ export const getDefaultCaip25CaveatValue = (): Caip25CaveatValue => ({
 });
 
 // Returns the CAIP-25 caveat or undefined if it does not exist
-export const getCaip25Caveat = (origin: string) => {
-  let caip25Caveat;
-  try {
-    caip25Caveat = Engine.context.PermissionController.getCaveat(
-      origin,
-      Caip25EndowmentPermissionName,
-      Caip25CaveatType,
-    );
-  } catch (err) {
-    if (err instanceof PermissionDoesNotExistError) {
-      // suppress expected error in case that the origin
-      // does not have the target permission yet
-    } else {
-      throw err;
-    }
-  }
-  return caip25Caveat;
-};
+export const getCaip25Caveat = (origin: string) =>
+  Engine.context.PermissionController.getCaveat(
+    origin,
+    Caip25EndowmentPermissionName,
+    Caip25CaveatType,
+  );
 
 export const addPermittedAccounts = (
   origin: string,
@@ -506,44 +493,46 @@ export const removePermittedChain = (
  * @param {string} origin - The origin whose exposed accounts to retrieve.
  * @param {object} [options] - The options object
  * @param {boolean} [options.ignoreLock] - If accounts should be returned even if the wallet is locked.
+ * @param {CaipChainId} [options.scope] - If specified, only the accounts permitted for this CAIP-2 scope are returned.
  * @returns {string[]} The origin's permitted accounts, or an empty
  * array.
  */
 export const getPermittedAccounts = (
   origin: string,
-  { ignoreLock }: { ignoreLock?: boolean } = {},
+  { ignoreLock, scope }: { ignoreLock?: boolean; scope?: CaipChainId } = {},
 ) => {
   const { AccountsController, PermissionController, KeyringController } =
     Engine.context;
 
-  let caveat;
-  try {
-    if (INTERNAL_ORIGINS.includes(origin)) {
-      const selectedAccountAddress =
-        AccountsController.getSelectedAccount().address;
+  // Reserved placeholder for unattributed in-app browser requests; never resolves to accounts.
+  if (origin === AppConstants.DEEPLINKS.ORIGIN_IN_APP_BROWSER) {
+    return [];
+  }
 
-      return [selectedAccountAddress];
-    }
+  if (INTERNAL_ORIGINS.includes(origin)) {
+    const selectedAccountAddress =
+      AccountsController.getSelectedAccount().address;
 
-    caveat = PermissionController.getCaveat(
-      origin,
-      Caip25EndowmentPermissionName,
-      Caip25CaveatType,
-    );
-  } catch (err) {
-    if (err instanceof PermissionDoesNotExistError) {
-      // suppress expected error in case that the origin
-      // does not have the target permission yet
-      return [];
-    }
-    throw err;
+    return [selectedAccountAddress];
+  }
+
+  const caveat = PermissionController.getCaveat(
+    origin,
+    Caip25EndowmentPermissionName,
+    Caip25CaveatType,
+  );
+
+  if (!caveat) {
+    return [];
   }
 
   if (!KeyringController.isUnlocked() && !ignoreLock) {
     return [];
   }
 
-  const ethAccounts = getEthAccounts(caveat.value);
+  const ethAccounts = scope
+    ? getEthAccountsForScope(caveat.value, scope)
+    : getEthAccounts(caveat.value);
   return sortAddressesByLastSelected(ethAccounts);
 };
 
@@ -559,21 +548,11 @@ export const getPermittedCaipChainIds = async (
 ): Promise<CaipChainId[]> => {
   const { PermissionController } = Engine.context;
 
-  let caveat;
-  try {
-    caveat = PermissionController.getCaveat(
-      hostname,
-      Caip25EndowmentPermissionName,
-      Caip25CaveatType,
-    );
-  } catch (err) {
-    if (err instanceof PermissionDoesNotExistError) {
-      // suppress expected error in case that the origin
-      // does not have the target permission yet
-      return [];
-    }
-    throw err;
-  }
+  const caveat = PermissionController.getCaveat(
+    hostname,
+    Caip25EndowmentPermissionName,
+    Caip25CaveatType,
+  );
 
   if (caveat) {
     return getAllScopesFromCaip25CaveatValue(caveat.value).filter(

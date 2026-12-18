@@ -12,7 +12,11 @@ import {
   PredictEventValues,
   PredictFailureCategoryValue,
   PredictFailureStageValue,
+  PredictOneTickDecisionValue,
   PredictPaymentMethodValue,
+  PredictPresubmitOutcomeValue,
+  PredictRetryOutcomeValue,
+  PredictRetryReasonValue,
   PredictShareStatusValue,
   PredictTradeStatus,
   PredictTradeStatusValue,
@@ -23,6 +27,7 @@ import {
   PredictEligibility,
   PredictOrderType,
 } from '../types';
+import { withLegacyPredictVenue } from '../utils/legacyVenueAnalytics';
 import { PREDICT_ANALYTICS_EVENTS } from './utils/predictAnalyticsEvents';
 
 export interface PredictAnalyticsContext {
@@ -36,6 +41,8 @@ export interface TrackPredictOrderEventArgs {
   analyticsProperties?: PlaceOrderParams['analyticsProperties'];
   completionDuration?: number;
   failureReason?: string;
+  /** Sanitized raw error message; only sent on failed claim events. */
+  errorMessage?: string;
   sharePrice?: number;
   pnl?: number;
   orderType?: PredictOrderType;
@@ -45,6 +52,24 @@ export interface TrackPredictOrderEventArgs {
   paymentMethod?: PredictPaymentMethodValue;
   failureStage?: PredictFailureStageValue;
   failureCategory?: PredictFailureCategoryValue;
+  /** Why the retry exists — always the not-filled failure for now. */
+  retryReason?: PredictRetryReasonValue;
+  /** User-initiated retry submission number within this not-filled episode. */
+  retryCount?: number;
+  /** How the 1-tick rule classified the fresh quote. */
+  oneTickDecision?: PredictOneTickDecisionValue;
+  /** Applied band as a percentage string, e.g. '5%' (sell) / '3%' (buy). */
+  slippageBand?: string;
+  /** Terminal outcome of a retry submission. */
+  retryOutcome?: PredictRetryOutcomeValue;
+  /** What the Cash Out price check decided before submitting. */
+  presubmitOutcome?: PredictPresubmitOutcomeValue;
+  /** Price the Cash Out price check compared the fresh book against. */
+  approvedPrice?: number;
+  /** Lowest bid used to fill the full size in the fresh book. */
+  worstFillPrice?: number;
+  /** True when the check follows a confirmation of a moved price. */
+  reconfirmed?: boolean;
   activeAbTests?: TransactionActiveAbTestEntry[];
 }
 
@@ -229,6 +254,7 @@ export class PredictAnalytics {
     analyticsProperties,
     completionDuration,
     failureReason,
+    errorMessage,
     sharePrice,
     pnl,
     orderType,
@@ -238,13 +264,22 @@ export class PredictAnalytics {
     paymentMethod,
     failureStage,
     failureCategory,
+    retryReason,
+    retryCount,
+    oneTickDecision,
+    slippageBand,
+    retryOutcome,
+    presubmitOutcome,
+    approvedPrice,
+    worstFillPrice,
+    reconfirmed,
     activeAbTests,
   }: TrackPredictOrderEventArgs): Promise<void> {
     if (!analyticsProperties) {
       return;
     }
 
-    const regularProperties = {
+    const regularProperties = withLegacyPredictVenue({
       [PredictEventProperties.STATUS]: status,
       [PredictEventProperties.MARKET_ID]: analyticsProperties.marketId,
       [PredictEventProperties.MARKET_TITLE]: analyticsProperties.marketTitle,
@@ -294,11 +329,18 @@ export class PredictAnalytics {
       ...(analyticsProperties.outcome && {
         [PredictEventProperties.OUTCOME]: analyticsProperties.outcome,
       }),
+      ...(analyticsProperties.outcomeVersion && {
+        [PredictEventProperties.OUTCOME_VERSION]:
+          analyticsProperties.outcomeVersion,
+      }),
       ...(completionDuration !== undefined && {
         [PredictEventProperties.COMPLETION_DURATION]: completionDuration,
       }),
       ...(failureReason && {
         [PredictEventProperties.FAILURE_REASON]: failureReason,
+      }),
+      ...(errorMessage && {
+        [PredictEventProperties.ERROR_MESSAGE]: errorMessage,
       }),
       ...(analyticsProperties.marketSlug && {
         [PredictEventProperties.MARKET_SLUG]: analyticsProperties.marketSlug,
@@ -343,11 +385,38 @@ export class PredictAnalytics {
       ...(failureCategory && {
         [PredictEventProperties.FAILURE_CATEGORY]: failureCategory,
       }),
+      ...(retryReason && {
+        [PredictEventProperties.RETRY_REASON]: retryReason,
+      }),
+      ...(retryCount !== undefined && {
+        [PredictEventProperties.RETRY_COUNT]: retryCount,
+      }),
+      ...(oneTickDecision && {
+        [PredictEventProperties.ONE_TICK_DECISION]: oneTickDecision,
+      }),
+      ...(slippageBand && {
+        [PredictEventProperties.SLIPPAGE_BAND]: slippageBand,
+      }),
+      ...(retryOutcome && {
+        [PredictEventProperties.RETRY_OUTCOME]: retryOutcome,
+      }),
+      ...(presubmitOutcome && {
+        [PredictEventProperties.PRESUBMIT_OUTCOME]: presubmitOutcome,
+      }),
+      ...(approvedPrice !== undefined && {
+        [PredictEventProperties.APPROVED_PRICE]: approvedPrice,
+      }),
+      ...(worstFillPrice !== undefined && {
+        [PredictEventProperties.WORST_FILL_PRICE]: worstFillPrice,
+      }),
+      ...(reconfirmed !== undefined && {
+        [PredictEventProperties.RECONFIRMED]: reconfirmed,
+      }),
       ...(activeAbTests &&
         activeAbTests.length > 0 && {
           [PredictEventProperties.ACTIVE_AB_TESTS]: activeAbTests,
         }),
-    };
+    });
 
     const sensitiveProperties = {
       ...(amountUsd !== undefined && {
@@ -415,12 +484,14 @@ export class PredictAnalytics {
       AnalyticsEventBuilder.createEventBuilder(
         MetaMetricsEvents.TRADE_CONSIDERED,
       )
-        .addProperties({
-          [PredictEventProperties.TRADE_TYPE]:
-            PredictEventValues.TRADE_TYPE.PREDICT,
-          [PredictEventProperties.IMPLEMENTATION_TYPE]:
-            PredictEventValues.IMPLEMENTATION_TYPE.NATIVE,
-        })
+        .addProperties(
+          withLegacyPredictVenue({
+            [PredictEventProperties.TRADE_TYPE]:
+              PredictEventValues.TRADE_TYPE.PREDICT,
+            [PredictEventProperties.IMPLEMENTATION_TYPE]:
+              PredictEventValues.IMPLEMENTATION_TYPE.NATIVE,
+          }),
+        )
         .build(),
     );
   }
@@ -436,7 +507,7 @@ export class PredictAnalytics {
       return;
     }
 
-    const regularProperties = {
+    const regularProperties = withLegacyPredictVenue({
       [PredictEventProperties.MARKET_ID]: analyticsProperties.marketId,
       [PredictEventProperties.MARKET_TITLE]: analyticsProperties.marketTitle,
       [PredictEventProperties.MARKET_CATEGORY]:
@@ -449,7 +520,7 @@ export class PredictAnalytics {
         activeAbTests.length > 0 && {
           [PredictEventProperties.ACTIVE_AB_TESTS]: activeAbTests,
         }),
-    };
+    });
 
     DevLogger.log('📊 [Analytics] PREDICT_BETSLIP_DISMISSED', {
       regularProperties,
@@ -630,7 +701,9 @@ export class PredictAnalytics {
   ): void {
     const config = PREDICT_ANALYTICS_EVENTS[configKey];
     const eventArgs = args as Record<string, unknown>;
-    const analyticsProperties = config.mapProperties(eventArgs);
+    const analyticsProperties = withLegacyPredictVenue(
+      config.mapProperties(eventArgs),
+    );
     const sensitiveProperties = config.mapSensitiveProperties?.(eventArgs);
 
     DevLogger.log(config.logLabel, {

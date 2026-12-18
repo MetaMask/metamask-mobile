@@ -10,7 +10,6 @@ import { ScrollView } from 'react-native-gesture-handler';
 import {
   BottomSheet,
   BottomSheetFooter,
-  BottomSheetHeader,
   Box,
   BoxAlignItems,
   BoxFlexDirection,
@@ -37,20 +36,24 @@ import {
   DEFAULT_PRICE_RANGE_TOKEN_SIDE,
   formatExchangeRate,
   formatTokenPrice,
+  getPriceRangeDecimals,
+  isInvertedPriceRange,
   isValidPriceRange,
+  PRICE_RANGE_MAX_DECIMALS,
   PRICE_RANGE_MAX_PERCENTS,
   PRICE_RANGE_MIN_PERCENTS,
   tokenPairRateFromFiatRates,
   type PriceRangeTokenSide,
 } from '../../utils/priceRange';
-import {
-  FIAT_INPUT_DECIMALS,
-  FIAT_KEYPAD_CURRENCY,
-} from '../../utils/sourceAmountInputMode';
+import { FIAT_KEYPAD_CURRENCY } from '../../utils/sourceAmountInputMode';
 import { SwapsKeypad } from '../SwapsKeypad';
 import type { SwapsKeypadRef } from '../SwapsKeypad/types';
 import { PriceRangeSheetSelectorsIDs } from './PriceRangeSheet.testIds';
 import type { PriceRangeSheetProps } from './PriceRangeSheet.types';
+import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { useSelector } from 'react-redux';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import { playSelection } from '../../../../../util/haptics';
 
 type PriceRangeField = 'min' | 'max';
 
@@ -71,38 +74,26 @@ function PricePercentRow({
   isDisabled: boolean;
   onSelect: (percent: number) => void;
 }) {
-  const tw = useTailwind();
-
   return (
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       gap={2}
-      twClassName="w-full"
+      className="w-full"
     >
       {percents.map((percent) => (
-        <Pressable
+        <Button
           key={percent}
-          accessibilityRole="button"
-          disabled={isDisabled}
+          variant={ButtonVariant.Secondary}
+          size={ButtonSize.Md}
+          isDisabled={isDisabled}
           onPress={() => onSelect(percent)}
           testID={PriceRangeSheetSelectorsIDs.PERCENT(bound, percent)}
-          style={({ pressed }) =>
-            tw.style(
-              'h-12 min-w-0 flex-1 items-center justify-center rounded-xl bg-muted',
-              isDisabled && 'opacity-50',
-              pressed && !isDisabled && 'bg-muted-pressed',
-            )
-          }
+          className="min-w-0 flex-1 px-0"
+          textProps={{ fontWeight: FontWeight.Medium }}
         >
-          <Text
-            variant={TextVariant.BodyMd}
-            fontWeight={FontWeight.Medium}
-            numberOfLines={1}
-          >
-            {formatPercentLabel(percent)}
-          </Text>
-        </Pressable>
+          {formatPercentLabel(percent)}
+        </Button>
       ))}
     </Box>
   );
@@ -138,7 +129,7 @@ function PriceRangeAmountField({
         accessibilityLabel: placeholder,
         onPressIn: onPress,
       }}
-      twClassName="w-full bg-default border-default"
+      className="w-full border-default bg-default"
     />
   );
 }
@@ -146,15 +137,16 @@ function PriceRangeAmountField({
 const PriceRangeSheet = ({
   sourceToken,
   destToken,
+  currency,
   sourceFiatRate,
   destFiatRate,
-  currentCurrency,
   initialTokenSide,
   initialMin,
   initialMax,
   onConfirm,
   goBack,
 }: PriceRangeSheetProps) => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const sheetRef = useRef<BottomSheetRef>(null);
   const scrollViewRef = useRef<ScrollView>(null);
@@ -183,22 +175,19 @@ const PriceRangeSheet = ({
   const selectedToken = pendingTokenSide === 'source' ? sourceToken : destToken;
   const selectedFiatRate =
     pendingTokenSide === 'source' ? sourceFiatRate : destFiatRate;
+  const priceDecimals = getPriceRangeDecimals(selectedFiatRate);
   const hasLivePrice =
     selectedFiatRate !== undefined && Number.isFinite(selectedFiatRate);
   const isClearedRange = pendingMin === '' && pendingMax === '';
   const canConfirm =
     isClearedRange || isValidPriceRange(pendingMin, pendingMax);
-  const currencySymbol = getCurrencySymbol(currentCurrency);
+  const showInvertedRangeError = isInvertedPriceRange(pendingMin, pendingMax);
+  const currencySymbol = getCurrencySymbol(currency);
   const isKeypadOpen = focusedField !== null;
 
   const priceLabel = useMemo(
-    () =>
-      formatTokenPrice(
-        selectedToken?.symbol,
-        selectedFiatRate,
-        currentCurrency,
-      ),
-    [currentCurrency, selectedFiatRate, selectedToken?.symbol],
+    () => formatTokenPrice(selectedToken?.symbol, selectedFiatRate, currency),
+    [currency, selectedToken?.symbol, selectedFiatRate],
   );
   const exchangeRateLabel = useMemo(
     () =>
@@ -238,6 +227,7 @@ const PriceRangeSheet = ({
       if (nextSide === pendingTokenSide) {
         return;
       }
+      playSelection().catch(() => undefined);
       closeKeypad();
       setPendingTokenSide(nextSide);
       setPendingMin('');
@@ -251,9 +241,18 @@ const PriceRangeSheet = ({
       if (selectedFiatRate === undefined) {
         return;
       }
-      setPendingMin(applyPercentToPrice(selectedFiatRate, percent));
+      const nextMin = applyPercentToPrice(
+        selectedFiatRate,
+        percent,
+        priceDecimals,
+      );
+      if (nextMin === pendingMin) {
+        return;
+      }
+      playSelection().catch(() => undefined);
+      setPendingMin(nextMin);
     },
-    [selectedFiatRate],
+    [pendingMin, priceDecimals, selectedFiatRate],
   );
 
   const handleMaxPercentPress = useCallback(
@@ -261,9 +260,18 @@ const PriceRangeSheet = ({
       if (selectedFiatRate === undefined) {
         return;
       }
-      setPendingMax(applyPercentToPrice(selectedFiatRate, percent));
+      const nextMax = applyPercentToPrice(
+        selectedFiatRate,
+        percent,
+        priceDecimals,
+      );
+      if (nextMax === pendingMax) {
+        return;
+      }
+      playSelection().catch(() => undefined);
+      setPendingMax(nextMax);
     },
-    [selectedFiatRate],
+    [pendingMax, priceDecimals, selectedFiatRate],
   );
 
   const handleKeypadChange = useCallback(
@@ -296,7 +304,7 @@ const PriceRangeSheet = ({
       isValidPriceRange(pendingMin, pendingMax)
         ? {
             tokenSide: pendingTokenSide,
-            currency: currentCurrency,
+            currency,
             min: pendingMin,
             max: pendingMax,
           }
@@ -306,7 +314,7 @@ const PriceRangeSheet = ({
   }, [
     canConfirm,
     closeSheet,
-    currentCurrency,
+    currency,
     onConfirm,
     pendingMax,
     pendingMin,
@@ -320,15 +328,16 @@ const PriceRangeSheet = ({
       goBack={goBack}
       onClose={closeKeypad}
     >
-      <BottomSheetHeader
+      <BottomSheetHeaderGlass
+        isGlass={isGlassHeader}
         onClose={closeSheet}
         closeButtonProps={{
           testID: PriceRangeSheetSelectorsIDs.CLOSE_BUTTON,
         }}
       >
         {strings('bridge.recurring.price_range.label')}
-      </BottomSheetHeader>
-      <Box twClassName="relative">
+      </BottomSheetHeaderGlass>
+      <Box className="relative">
         <ScrollView
           ref={scrollViewRef}
           keyboardShouldPersistTaps="handled"
@@ -345,7 +354,7 @@ const PriceRangeSheet = ({
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
                 justifyContent={BoxJustifyContent.Between}
-                twClassName="py-2"
+                className="py-2"
               >
                 <Text
                   variant={TextVariant.BodyMd}
@@ -377,7 +386,7 @@ const PriceRangeSheet = ({
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
                 justifyContent={BoxJustifyContent.Between}
-                twClassName="py-2"
+                className="py-2"
               >
                 <Text
                   variant={TextVariant.BodyMd}
@@ -397,7 +406,7 @@ const PriceRangeSheet = ({
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
                 justifyContent={BoxJustifyContent.Between}
-                twClassName="py-2"
+                className="py-2"
               >
                 <Text
                   variant={TextVariant.BodyMd}
@@ -420,7 +429,7 @@ const PriceRangeSheet = ({
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
                 justifyContent={BoxJustifyContent.Between}
-                twClassName="-mr-3 min-h-8"
+                className="-mr-3 min-h-8"
               >
                 <Text
                   variant={TextVariant.BodyMd}
@@ -463,7 +472,7 @@ const PriceRangeSheet = ({
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
                 justifyContent={BoxJustifyContent.Between}
-                twClassName="-mr-3 min-h-8"
+                className="-mr-3 min-h-8"
               >
                 <Text
                   variant={TextVariant.BodyMd}
@@ -499,6 +508,15 @@ const PriceRangeSheet = ({
                 testID={PriceRangeSheetSelectorsIDs.MAX_INPUT}
                 onPress={() => focusField('max')}
               />
+              {showInvertedRangeError ? (
+                <Text
+                  variant={TextVariant.BodySm}
+                  color={TextColor.ErrorDefault}
+                  testID={PriceRangeSheetSelectorsIDs.MAX_ERROR}
+                >
+                  {strings('bridge.recurring.price_range.max_must_exceed_min')}
+                </Text>
+              ) : null}
             </Box>
           </Box>
         </ScrollView>
@@ -525,7 +543,7 @@ const PriceRangeSheet = ({
         ref={keypadRef}
         value={focusedField === 'max' ? pendingMax : pendingMin}
         currency={FIAT_KEYPAD_CURRENCY}
-        decimals={FIAT_INPUT_DECIMALS}
+        decimals={PRICE_RANGE_MAX_DECIMALS}
         isInteractable
         onChange={handleKeypadChange}
         onClose={() => setFocusedField(null)}

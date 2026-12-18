@@ -9,6 +9,7 @@ import {
   CHAIN_IDS,
 } from '@metamask/transaction-controller';
 import { useIsMoneyAccountContext } from '../../../hooks/activity/useIsMoneyAccountContext';
+import { selectPrimaryMoneyAccount } from '../../../../../../selectors/moneyAccountController';
 import {
   TransactionDetails,
   SUMMARY_SECTION_TYPES,
@@ -24,6 +25,9 @@ import { TransactionDetailsDateRow } from '../transaction-details-date-row';
 jest.mock('../../../hooks/activity/useTransactionDetails');
 jest.mock('../../../hooks/activity/useIsMoneyAccountContext', () => ({
   useIsMoneyAccountContext: jest.fn().mockReturnValue(false),
+}));
+jest.mock('../../../../../../selectors/moneyAccountController', () => ({
+  selectPrimaryMoneyAccount: jest.fn(),
 }));
 jest.mock('../transaction-details-hero', () => ({
   TransactionDetailsHero: jest.fn(() => null),
@@ -126,11 +130,15 @@ describe('TransactionDetails', () => {
       expect(mockTransactionDetailsRetry).toHaveBeenCalledTimes(1);
     });
 
-    it('renders summary section exactly once for perpsDeposit transactions', () => {
+    it.each([
+      TransactionType.perpsDeposit,
+      TransactionType.perpsLighterDeposit,
+      TransactionType.perpsLighterWithdraw,
+    ])('renders summary section exactly once for %s transactions', (type) => {
       useTransactionDetailsMock.mockReturnValue({
         transactionMeta: {
           ...TRANSACTION_META_MOCK,
-          type: TransactionType.perpsDeposit,
+          type,
         } as unknown as TransactionMeta,
       });
 
@@ -190,7 +198,15 @@ describe('TransactionDetails', () => {
         'transaction_details.title.musd_conversion',
       ],
       [TransactionType.perpsDeposit, 'transaction_details.title.perps_deposit'],
+      [
+        TransactionType.perpsLighterDeposit,
+        'transaction_details.title.perps_deposit',
+      ],
       [TransactionType.musdClaim, 'transaction_details.title.musd_claim'],
+      [
+        TransactionType.predictKalshiDeposit,
+        'transaction_details.title.predict_deposit',
+      ],
     ])('renders title for %s type', (type, titleKey) => {
       useTransactionDetailsMock.mockReturnValue({
         transactionMeta: {
@@ -216,6 +232,10 @@ describe('TransactionDetails', () => {
       ],
       [
         TransactionType.perpsWithdraw,
+        'transaction_details.title.perps_withdraw',
+      ],
+      [
+        TransactionType.perpsLighterWithdraw,
         'transaction_details.title.perps_withdraw',
       ],
     ])('renders title for nested %s type', (type, titleKey) => {
@@ -573,6 +593,59 @@ describe('TransactionDetails', () => {
       });
     });
 
+    it('incoming confirmed mUSD transfer returns received', () => {
+      const sender = '0x000000000000000000000000000000000000000a';
+      const recipient = '0x000000000000000000000000000000000000000b';
+      const state = merge({}, otherControllersMock, {
+        engine: {
+          backgroundState: {
+            RemoteFeatureFlagController: {
+              remoteFeatureFlags: {},
+            },
+            MoneyAccountController: {
+              moneyAccounts: {
+                account: {
+                  address: recipient,
+                  options: {
+                    entropy: { type: 'mnemonic', id: 'primary-keyring' },
+                  },
+                },
+              },
+            },
+            KeyringController: {
+              keyrings: [
+                {
+                  type: 'HD Key Tree',
+                  accounts: [],
+                  metadata: { id: 'primary-keyring', name: '' },
+                },
+              ],
+            },
+          },
+        },
+      });
+      useTransactionDetailsMock.mockReturnValue({
+        transactionMeta: {
+          ...TRANSACTION_META_MOCK,
+          type: TransactionType.incoming,
+          status: TransactionStatus.confirmed,
+          chainId: CHAIN_IDS.MONAD,
+          txParams: { from: sender, to: recipient },
+          transferInformation: {
+            amount: '1000000',
+            symbol: 'mUSD',
+            decimals: 6,
+            contractAddress: MUSD_TOKEN_ADDRESS,
+          },
+        } as unknown as TransactionMeta,
+      });
+
+      const { getByText } = renderWithProvider(<TransactionDetails />, {
+        state,
+      });
+      expect(getByText(strings('money.transaction.received'))).toBeTruthy();
+    });
+
     it('incoming transfer returns received', () => {
       useTransactionDetailsMock.mockReturnValue({
         transactionMeta: {
@@ -615,6 +688,8 @@ describe('TransactionDetails', () => {
       TransactionType.moneyAccountDeposit,
       TransactionType.moneyAccountWithdraw,
       TransactionType.perpsDeposit,
+      TransactionType.perpsLighterDeposit,
+      TransactionType.perpsLighterWithdraw,
       TransactionType.perpsWithdraw,
       TransactionType.predictDeposit,
       TransactionType.predictWithdraw,
@@ -622,8 +697,8 @@ describe('TransactionDetails', () => {
       expect(SUMMARY_SECTION_TYPES).toContain(type);
     });
 
-    it('contains exactly 8 transaction types', () => {
-      expect(SUMMARY_SECTION_TYPES).toHaveLength(8);
+    it('contains exactly 10 transaction types', () => {
+      expect(SUMMARY_SECTION_TYPES).toHaveLength(10);
     });
   });
 });

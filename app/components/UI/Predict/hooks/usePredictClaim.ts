@@ -1,27 +1,29 @@
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
-import { useCallback, useContext } from 'react';
+import { useCallback } from 'react';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../locales/i18n';
-import { IconName } from '../../../../component-library/components/Icons/Icon';
-import { ToastVariants } from '../../../../component-library/components/Toast';
-import { ToastContext } from '../../../../component-library/components/Toast/Toast.context';
 import Engine from '../../../../core/Engine';
 import Logger from '../../../../util/Logger';
-import { useAppThemeFromContext } from '../../../../util/theme';
 import { selectSelectedAccountGroupId } from '../../../../selectors/multichainAccounts/accountTreeController';
 import { useConfirmNavigation } from '../../../Views/confirmations/hooks/useConfirmNavigation';
 import {
   PredictEventValues,
   PredictTradeStatus,
 } from '../constants/eventNames';
-import { PREDICT_CONSTANTS } from '../constants/errors';
+import { PREDICT_CONSTANTS, PREDICT_ERROR_CODES } from '../constants/errors';
 import { selectPredictPendingClaimByAddress } from '../selectors/predictController';
 import type { PredictTradeAnalyticsProperties } from '../types';
 import { getEvmAccountFromSelectedAccountGroup } from '../utils/accounts';
-import { mapClaimFailureReason } from '../utils/analytics';
+import {
+  getClaimErrorMessage,
+  mapClaimFailureReason,
+  sanitizePredictFailureReason,
+} from '../utils/analytics';
 import { ensureError } from '../utils/predictErrorHandler';
 import { usePredictTrading } from './usePredictTrading';
+import { PREDICT_INFO_TOAST_ACCESSORY } from '../utils/predictToasts';
 import { ConfirmationLoader } from '../../../Views/confirmations/components/confirm/confirm-component';
 import Routes from '../../../../constants/navigation/Routes';
 import { RootState } from '../../../../reducers';
@@ -29,8 +31,6 @@ import { RootState } from '../../../../reducers';
 export const usePredictClaim = () => {
   const { navigateToConfirmation } = useConfirmNavigation();
   const { claim: claimWinnings } = usePredictTrading();
-  const theme = useAppThemeFromContext();
-  const { toastRef } = useContext(ToastContext);
   const navigation = useNavigation<AppNavigationProp>();
 
   useSelector(selectSelectedAccountGroupId);
@@ -50,17 +50,11 @@ export const usePredictClaim = () => {
       };
 
       if (isClaimPending) {
-        toastRef?.current?.showToast({
-          variant: ToastVariants.Icon,
-          labelOptions: [
-            {
-              label: strings('predict.claim.toasts.in_progress.title'),
-              isBold: true,
-            },
-          ],
-          iconName: IconName.Info,
-          iconColor: theme.colors.primary.default,
+        toast({
+          title: strings('predict.claim.toasts.in_progress.title'),
+          startAccessory: PREDICT_INFO_TOAST_ACCESSORY,
           hasNoTimeout: false,
+          showCloseButton: false,
         });
         return;
       }
@@ -83,10 +77,14 @@ export const usePredictClaim = () => {
         // Synchronous/submission failures occur before any on-chain
         // transaction is created, so the controller's terminal-status handler
         // never runs. Track the failure here so pre-tx failures are measured.
+        const rawErrorMessage = getClaimErrorMessage(err);
         Engine.context.PredictController.trackPredictOrderEvent({
           status: PredictTradeStatus.FAILED,
           analyticsProperties,
           failureReason: mapClaimFailureReason(err),
+          ...(rawErrorMessage.length > 0 && {
+            errorMessage: sanitizePredictFailureReason(rawErrorMessage),
+          }),
         });
 
         Logger.error(ensureError(err), {
@@ -106,42 +104,31 @@ export const usePredictClaim = () => {
 
         navigation.goBack();
 
-        toastRef?.current?.showToast({
-          variant: ToastVariants.Icon,
-          labelOptions: [
-            {
-              label: strings('predict.claim.toasts.error.title'),
-              isBold: true,
-            },
-            { label: '\n', isBold: false },
-            {
-              label: strings('predict.claim.toasts.error.description'),
-              isBold: false,
-            },
-          ],
-          iconName: IconName.Error,
-          iconColor: theme.colors.error.default,
-          backgroundColor: theme.colors.accent04.normal,
+        // The Protocol V2 kill switch left nothing to claim: explain it with
+        // the Market unavailable sheet instead of a retryable error toast.
+        if (
+          ensureError(err).message === PREDICT_ERROR_CODES.MARKET_UNAVAILABLE
+        ) {
+          navigation.navigate(Routes.PREDICT.MODALS.ROOT, {
+            screen: Routes.PREDICT.MODALS.MARKET_UNAVAILABLE,
+          });
+          return;
+        }
+
+        toast({
+          title: strings('predict.claim.toasts.error.title'),
+          description: strings('predict.claim.toasts.error.description'),
+          severity: ToastSeverity.Danger,
           hasNoTimeout: false,
-          linkButtonOptions: {
-            label: strings('predict.claim.toasts.error.try_again'),
-            onPress: () => {
-              claim(analyticsContext);
-            },
+          showCloseButton: false,
+          actionButtonLabel: strings('predict.claim.toasts.error.try_again'),
+          actionButtonOnPress: () => {
+            void claim(analyticsContext);
           },
         });
       }
     },
-    [
-      isClaimPending,
-      toastRef,
-      theme.colors.primary.default,
-      theme.colors.error.default,
-      theme.colors.accent04.normal,
-      navigateToConfirmation,
-      claimWinnings,
-      navigation,
-    ],
+    [isClaimPending, navigateToConfirmation, claimWinnings, navigation],
   );
 
   return {

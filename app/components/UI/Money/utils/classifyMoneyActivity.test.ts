@@ -54,6 +54,14 @@ describe('classifyMoneyActivity', () => {
     expect(classifyMoneyActivity(tx)).toBe('deposited');
   });
 
+  it('classifies a fiat-strategy deposit as a deposit before order metadata exists', () => {
+    const tx = makeTx({
+      type: TransactionType.moneyAccountDeposit,
+      metamaskPay: { strategy: 'fiat', targetFiat: '4.96' },
+    });
+    expect(classifyMoneyActivity(tx)).toBe('deposited');
+  });
+
   it('classifies an mUSD-funded moneyAccountDeposit as a deposit (top-up, not conversion)', () => {
     const tx = makeTx({
       type: TransactionType.moneyAccountDeposit,
@@ -74,6 +82,26 @@ describe('classifyMoneyActivity', () => {
     TransactionType.tokenMethodTransferFrom,
   ])('classifies %s as received', (type) => {
     expect(classifyMoneyActivity(makeTx({ type }))).toBe('received');
+  });
+
+  it('classifies incoming mUSD as received; completed VBA comes from API rows', () => {
+    const transaction = makeTx({
+      type: TransactionType.incoming,
+      status: TransactionStatus.confirmed,
+      chainId: CHAIN_IDS.MONAD,
+      txParams: {
+        from: '0x000000000000000000000000000000000000000a',
+        to: '0x000000000000000000000000000000000000000b',
+      },
+      transferInformation: {
+        amount: '1230000',
+        symbol: 'mUSD',
+        decimals: 6,
+        contractAddress: MUSD_TOKEN_ADDRESS,
+      },
+    });
+
+    expect(classifyMoneyActivity(transaction)).toBe('received');
   });
 
   it.each([TransactionType.moneyAccountWithdraw, TransactionType.simpleSend])(

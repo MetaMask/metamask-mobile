@@ -1,6 +1,9 @@
-import { PERPS_ERROR_CODES } from '@metamask/perps-controller';
-import { ERROR_CODE_TO_I18N_KEY } from './translatePerpsError';
+import {
+  PERPS_ERROR_CODES,
+  PERPS_ERROR_COPY,
+} from '@metamask/perps-controller';
 import enTranslations from '../../../../../locales/languages/en.json';
+import { translatePerpsError } from './translatePerpsError';
 
 /**
  * Lives apart from `translatePerpsError.test.ts` on purpose: that file mocks
@@ -26,11 +29,22 @@ const resolveTranslation = (i18nKey: string): string | undefined => {
   return typeof node === 'string' ? node : undefined;
 };
 
-describe('ERROR_CODE_TO_I18N_KEY', () => {
+describe('Perps error translations', () => {
+  it('maps IOC cancellation to user-facing slippage copy', () => {
+    const key = PERPS_ERROR_COPY[PERPS_ERROR_CODES.IOC_CANCEL].key;
+
+    const message = resolveTranslation(key);
+
+    expect(key).toBe('perps.errors.iocCancel');
+    expect(message).not.toContain(PERPS_ERROR_CODES.IOC_CANCEL);
+    expect(message).toContain('slippage tolerance');
+    expect(message).toContain('limit order');
+  });
+
   const errorCodes = Object.values(PERPS_ERROR_CODES);
 
   it('maps every error code the controller exports', () => {
-    const unmapped = errorCodes.filter((code) => !ERROR_CODE_TO_I18N_KEY[code]);
+    const unmapped = errorCodes.filter((code) => !PERPS_ERROR_COPY[code].key);
 
     expect(unmapped).toStrictEqual([]);
   });
@@ -53,7 +67,7 @@ describe('ERROR_CODE_TO_I18N_KEY', () => {
       PERPS_ERROR_CODES.EXCHANGE_INVALID_NONCE,
     ];
 
-    const unmapped = v11Codes.filter((code) => !ERROR_CODE_TO_I18N_KEY[code]);
+    const unmapped = v11Codes.filter((code) => !PERPS_ERROR_COPY[code].key);
 
     expect(unmapped).toStrictEqual([]);
   });
@@ -81,7 +95,7 @@ describe('ERROR_CODE_TO_I18N_KEY', () => {
       PERPS_ERROR_CODES.ORDER_CHASE_TOUCH_UNAVAILABLE,
     ];
 
-    const unmapped = v12Codes.filter((code) => !ERROR_CODE_TO_I18N_KEY[code]);
+    const unmapped = v12Codes.filter((code) => !PERPS_ERROR_COPY[code].key);
 
     expect(unmapped).toStrictEqual([]);
   });
@@ -95,7 +109,7 @@ describe('ERROR_CODE_TO_I18N_KEY', () => {
       PERPS_ERROR_CODES.TPSL_PROTECTION_LOST,
     ];
 
-    const unmapped = v13Codes.filter((code) => !ERROR_CODE_TO_I18N_KEY[code]);
+    const unmapped = v13Codes.filter((code) => !PERPS_ERROR_COPY[code].key);
 
     expect(unmapped).toStrictEqual([]);
   });
@@ -108,14 +122,56 @@ describe('ERROR_CODE_TO_I18N_KEY', () => {
       PERPS_ERROR_CODES.ORDER_MARGIN_MODE_ORDER_OPEN,
     ];
 
-    const unmapped = v16Codes.filter((code) => !ERROR_CODE_TO_I18N_KEY[code]);
+    const unmapped = v16Codes.filter((code) => !PERPS_ERROR_COPY[code].key);
 
     expect(unmapped).toStrictEqual([]);
   });
 
+  it('maps the v23 and v24 provider-route and TP/SL leg codes', () => {
+    const routeKey =
+      PERPS_ERROR_COPY[PERPS_ERROR_CODES.PROVIDER_ROUTE_REQUIRED].key;
+    const legReplaceCopy = resolveTranslation(
+      PERPS_ERROR_COPY[PERPS_ERROR_CODES.TPSL_LEG_REPLACE_UNSUPPORTED].key,
+    );
+
+    expect(
+      PERPS_ERROR_COPY[PERPS_ERROR_CODES.TPSL_LEG_REPLACE_UNSUPPORTED].key,
+    ).toBe('perps.errors.tpslLegReplaceUnsupported');
+    expect(legReplaceCopy).toContain('together instead');
+    expect(legReplaceCopy).not.toContain('Try again');
+    expect(routeKey).toBe('perps.errors.providerRouteRequired');
+    expect(resolveTranslation(routeKey)).toBe(
+      'No exchange selected. Select one and try again.',
+    );
+  });
+
+  it('maps the v20 price-moved code to detailed price movement copy', () => {
+    expect(PERPS_ERROR_COPY[PERPS_ERROR_CODES.PRICE_MOVED].key).toBe(
+      'perps.errors.priceMoved',
+    );
+  });
+
+  it('maps post-only codes to the existing post-only copy', () => {
+    expect(
+      PERPS_ERROR_COPY[PERPS_ERROR_CODES.ORDER_POST_ONLY_WOULD_CROSS].key,
+    ).toBe('perps.errors.postOnlyWouldCross');
+    expect(PERPS_ERROR_COPY[PERPS_ERROR_CODES.ORDER_POST_ONLY_WINDOW].key).toBe(
+      'perps.errors.postOnlyWindow',
+    );
+  });
+
+  it.each([
+    PERPS_ERROR_CODES.ORDER_SCALE_SIZE_CONSERVATION_FAILED,
+    PERPS_ERROR_CODES.ORDER_SCALE_EXPOSURE_EXCEEDS_INTENT,
+  ])('keeps the scale order copy for %s', (errorCode) => {
+    expect(translatePerpsError({ error: errorCode, errorCode })).toBe(
+      "We couldn't place your scale order. Try again.",
+    );
+  });
+
   it('resolves every mapped i18n key to English copy', () => {
     const unresolved = errorCodes
-      .map((code) => ERROR_CODE_TO_I18N_KEY[code])
+      .map((code) => PERPS_ERROR_COPY[code].key)
       .filter((i18nKey) => i18nKey && !resolveTranslation(i18nKey));
 
     expect(unresolved).toStrictEqual([]);

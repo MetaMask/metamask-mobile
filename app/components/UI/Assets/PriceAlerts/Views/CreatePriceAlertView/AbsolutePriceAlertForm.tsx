@@ -22,8 +22,15 @@ import {
   PriceAlertAnalytics,
 } from '../../constants';
 import { useSubmitPriceAlert } from '../../api';
+import { useSubmitPerpAlert } from '../../perpApi';
 import { type SaveAlert } from '../../hooks/useAlertSaveFlow';
-import { getKeypadDecimalPlaces, KEYPAD_EMPTY, toKeypadString } from './utils';
+import { getUniversalPriceFractionDigits } from '../../../../Perps/utils/formatUtils';
+import {
+  formatKeypadDisplay,
+  getKeypadDecimalPlaces,
+  KEYPAD_EMPTY,
+  toKeypadString,
+} from './utils';
 
 interface AbsolutePriceAlertFormProps {
   assetId: string;
@@ -33,6 +40,17 @@ interface AbsolutePriceAlertFormProps {
   saveAlert: SaveAlert;
   editingAlert?: AbsolutePriceAlert;
   existingAbsoluteAlerts?: AbsolutePriceAlert[];
+  /**
+   * When provided the form submits to the perpetuals price-alerts endpoint
+   * using this market identifier instead of the CAIP-19 `assetId`.
+   */
+  marketId?: string;
+  /**
+   * Perps mode. Keypad decimals then follow the perps price-display
+   * sig-dig rules — the same decimals the market header shows — so entry
+   * cannot be finer than what the app displays.
+   */
+  isPerps?: boolean;
 }
 
 const AbsolutePriceAlertForm: React.FC<AbsolutePriceAlertFormProps> = ({
@@ -43,12 +61,24 @@ const AbsolutePriceAlertForm: React.FC<AbsolutePriceAlertFormProps> = ({
   saveAlert,
   editingAlert,
   existingAbsoluteAlerts,
+  marketId,
+  isPerps,
 }) => {
   const isEditing = Boolean(editingAlert);
+  // Perps targets use the display sig-dig rules, not the Hyperliquid tick
+  // size (`MaxPriceDecimals - szDecimals`), which allowed finer entry than
+  // the price the user sees (ETH 2 decimals vs 1 shown).
+  const keypadDecimals = isPerps
+    ? getUniversalPriceFractionDigits(currentPrice)
+    : getKeypadDecimalPlaces(currentPrice);
   const [targetAmount, setTargetAmount] = useState(() =>
     editingAlert
-      ? toKeypadString(editingAlert.threshold)
-      : toKeypadString(currentPrice),
+      ? // Prefill the stored threshold unrounded: opening an edit is not a
+        // change, and rounding here would enable a no-op save that silently
+        // rewrites the stored target. The keypad cap still applies once the
+        // user edits the amount.
+        toKeypadString(editingAlert.threshold)
+      : toKeypadString(currentPrice, keypadDecimals),
   );
   const [isRecurring, setIsRecurring] = useState(
     editingAlert?.recurring ?? true,
@@ -91,37 +121,67 @@ const AbsolutePriceAlertForm: React.FC<AbsolutePriceAlertFormProps> = ({
 
   const currencySymbol = CURRENCY_SYMBOLS[currentCurrency.toLowerCase()] ?? '';
   const isEmpty = targetAmount === KEYPAD_EMPTY;
+  const formattedTargetAmount = marketId
+    ? formatKeypadDisplay(targetAmount)
+    : targetAmount;
   const displayText = isEmpty
     ? currencySymbol
-    : `${currencySymbol}${targetAmount}`;
+    : `${currencySymbol}${formattedTargetAmount}`;
 
-  const { submit, isSubmitting } = useSubmitPriceAlert(editingAlert);
+  // Always call both hooks; only one will be active depending on mode.
+  const { submit: spotSubmit, isSubmitting: isSpotSubmitting } =
+    useSubmitPriceAlert(editingAlert);
+  const { submit: perpSubmit, isSubmitting: isPerpSubmitting } =
+    useSubmitPerpAlert(editingAlert);
+  const isSubmitting = marketId ? isPerpSubmitting : isSpotSubmitting;
 
   const handleSave = useCallback(async () => {
     if (!hasValidTarget) return;
 
-    await saveAlert({
-      submit: () =>
-        submit({
-          asset: assetId,
-          threshold: targetPrice,
-          recurring: isRecurring,
-        }),
-      editingAlert,
-      patch: { threshold: targetPrice, recurring: isRecurring },
-      analyticsProperties: {
-        alert_type: PriceAlertAnalytics.TYPE.THRESHOLD,
-        alert_value: targetPrice,
-        alert_recurring: isRecurring,
-      },
-    });
+    const analyticsProperties = {
+      alert_type: PriceAlertAnalytics.TYPE.THRESHOLD,
+      alert_value: targetPrice,
+      alert_recurring: isRecurring,
+      alert_market_type: marketId
+        ? PriceAlertAnalytics.MARKET_TYPE.PERPS
+        : PriceAlertAnalytics.MARKET_TYPE.SPOT,
+    };
+    const patch = { threshold: targetPrice, recurring: isRecurring };
+
+    if (marketId) {
+      await saveAlert({
+        submit: () =>
+          perpSubmit({
+            marketId,
+            threshold: targetPrice,
+            recurring: isRecurring,
+          }),
+        editingAlert,
+        patch,
+        analyticsProperties,
+      });
+    } else {
+      await saveAlert({
+        submit: () =>
+          spotSubmit({
+            asset: assetId,
+            threshold: targetPrice,
+            recurring: isRecurring,
+          }),
+        editingAlert,
+        patch,
+        analyticsProperties,
+      });
+    }
   }, [
     assetId,
+    marketId,
     editingAlert,
     hasValidTarget,
     isRecurring,
     saveAlert,
-    submit,
+    spotSubmit,
+    perpSubmit,
     targetPrice,
   ]);
 
@@ -132,9 +192,11 @@ const AbsolutePriceAlertForm: React.FC<AbsolutePriceAlertFormProps> = ({
   const handleQuickPercentagePress = useCallback(
     (percentage: number) => {
       if (currentPrice <= 0) return;
-      setTargetAmount(toKeypadString(currentPrice * (1 + percentage / 100)));
+      setTargetAmount(
+        toKeypadString(currentPrice * (1 + percentage / 100), keypadDecimals),
+      );
     },
-    [currentPrice],
+    [currentPrice, keypadDecimals],
   );
 
   const saveButtonLabel = isDuplicateThreshold
@@ -146,14 +208,14 @@ const AbsolutePriceAlertForm: React.FC<AbsolutePriceAlertFormProps> = ({
       );
 
   const quickPercentagePills = (
-    <Box flexDirection={BoxFlexDirection.Row} twClassName="mb-3 gap-2">
+    <Box flexDirection={BoxFlexDirection.Row} className="mb-3 gap-2">
       {PRICE_ALERT_QUICK_PERCENTAGES.map((percentage) => (
         <Button
           key={percentage}
           variant={ButtonVariant.Secondary}
           onPress={() => handleQuickPercentagePress(percentage)}
           testID={`${CreatePriceAlertTestIds.QUICK_PERCENTAGE_PREFIX}-${percentage}`}
-          twClassName="flex-1 rounded-xl"
+          className="flex-1 rounded-xl"
         >
           {strings('price_alerts.quick_percentage', {
             percentage: percentage > 0 ? `+${percentage}` : percentage,
@@ -169,7 +231,7 @@ const AbsolutePriceAlertForm: React.FC<AbsolutePriceAlertFormProps> = ({
       onRecurringChange={setIsRecurring}
       keypadValue={targetAmount}
       onKeypadChange={handleKeypadChange}
-      keypadDecimals={getKeypadDecimalPlaces(currentPrice)}
+      keypadDecimals={keypadDecimals}
       saveButtonLabel={saveButtonLabel}
       onSave={handleSave}
       isSubmitting={isSubmitting}
@@ -180,7 +242,7 @@ const AbsolutePriceAlertForm: React.FC<AbsolutePriceAlertFormProps> = ({
         <Text
           variant={TextVariant.BodySm}
           color={TextColor.TextAlternative}
-          twClassName="mb-2"
+          className="mb-3"
         >
           {strings('price_alerts.enter_target_price')}
         </Text>
@@ -195,7 +257,7 @@ const AbsolutePriceAlertForm: React.FC<AbsolutePriceAlertFormProps> = ({
           variant={TextVariant.BodySm}
           color={TextColor.TextAlternative}
           testID={CreatePriceAlertTestIds.PERCENT_DIFF}
-          twClassName="mt-2"
+          className="mt-2"
         >
           {percentDiff.direction === 'none' ? (
             strings('price_alerts.approx_percent', { percent: '0' })

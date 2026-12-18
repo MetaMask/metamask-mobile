@@ -16,19 +16,33 @@ import { BridgeModalStack } from '../../../app/components/UI/Bridge/routes';
 import RecurringOrderDetailsView from '../../../app/components/UI/Bridge/Views/RecurringOrderDetailsView';
 import { RecurringOrderDetailsViewSelectorsIDs } from '../../../app/components/UI/Bridge/Views/RecurringOrderDetailsView/RecurringOrderDetailsView.testIds';
 import type { RecurringOrderDetailsRouteParams } from '../../../app/components/UI/Bridge/Views/RecurringOrderDetailsView/RecurringOrderDetailsView.types';
+import RecurringSwapDetailsView from '../../../app/components/UI/Bridge/Views/RecurringSwapDetailsView';
+import SwapsLimitOrderActivityPage from '../../../app/components/UI/Bridge/Views/SwapsLimitOrderActivityPage';
 import type { AppNavigationProp } from '../../../app/core/NavigationService/types';
 import BlockExplorersModal from '../../../app/components/UI/Bridge/components/TransactionDetails/BlockExplorersModal';
+import { OpenLimitOrderDetailsModalScreen } from '../../../app/components/UI/Bridge/components/OpenLimitOrderDetailsModal/OpenLimitOrderDetailsModalScreen';
+import { LimitOrderTabRow } from '../../../app/components/UI/Bridge/components/LimitOrderTabRow';
+import type { LimitOrder } from '../../../app/components/UI/Bridge/api/limitOrders/getLimitOrders/types';
 import { initialStateBridge } from '../presets/bridge';
 import type { TransactionMeta } from '@metamask/transaction-controller';
 import type { Transaction } from '@metamask/keyring-api';
 import { BridgeSessionProvider } from '../../../app/components/UI/Bridge/providers/BridgeSessionProvider';
 import { BridgeQuoteDataProvider } from '../../../app/components/UI/Bridge/hooks/useBridgeQuoteData/BridgeQuoteDataContext';
 import { BridgeTokenSelector } from '../../../app/components/UI/Bridge/components/BridgeTokenSelector/BridgeTokenSelector';
+import { HardwareWalletProvider } from '../../../app/core/HardwareWallet/HardwareWalletProvider';
 
 const BridgeSessionTree = ({ children }: { children: React.ReactNode }) => (
-  <BridgeSessionProvider>
-    <BridgeQuoteDataProvider>{children}</BridgeQuoteDataProvider>
-  </BridgeSessionProvider>
+  <HardwareWalletProvider>
+    <BridgeSessionProvider>
+      <BridgeQuoteDataProvider>{children}</BridgeQuoteDataProvider>
+    </BridgeSessionProvider>
+  </HardwareWalletProvider>
+);
+
+const RecurringOrderDetailsWithSession = () => (
+  <BridgeSessionTree>
+    <RecurringOrderDetailsView />
+  </BridgeSessionTree>
 );
 
 export const withBridgeSession = (Component: React.ComponentType) =>
@@ -41,8 +55,36 @@ export const withBridgeSession = (Component: React.ComponentType) =>
   };
 
 export const BridgeViewWithSession = withBridgeSession(BridgeView);
+const RecurringSwapDetailsViewWithSession = withBridgeSession(
+  RecurringSwapDetailsView,
+);
 
 const ScreensStack = createNativeStackNavigator();
+const BridgeProbeStack = createNativeStackNavigator();
+const LimitOrderActivityStack = createNativeStackNavigator();
+const BridgeViewParamsProbe = createRouteParamsProbe(Routes.BRIDGE.BRIDGE_VIEW);
+
+export function BridgeLimitOrderActivityNavigator() {
+  return (
+    <LimitOrderActivityStack.Navigator screenOptions={{ headerShown: false }}>
+      <LimitOrderActivityStack.Screen
+        name={Routes.BRIDGE.SWAPS_LIMIT_ORDER_ACTIVITY}
+        component={SwapsLimitOrderActivityPage}
+      />
+    </LimitOrderActivityStack.Navigator>
+  );
+}
+
+function BridgeNavigatorProbe() {
+  return (
+    <BridgeProbeStack.Navigator screenOptions={{ headerShown: false }}>
+      <BridgeProbeStack.Screen
+        name={Routes.BRIDGE.BRIDGE_VIEW}
+        component={BridgeViewParamsProbe}
+      />
+    </BridgeProbeStack.Navigator>
+  );
+}
 
 const renderBridgeViewWithRoutes = (
   extraScreens: { name: string; Component: React.ComponentType<object> }[],
@@ -74,6 +116,12 @@ interface RenderBridgeViewOptions {
   deterministicFiat?: boolean;
 }
 
+interface RenderBridgeViewForMoneySwapOptions extends RenderBridgeViewOptions {
+  srcTokenAddress?: string;
+  destTokenAddress?: string;
+  srcAmount?: string;
+}
+
 interface RenderRecurringOrderDetailsViewOptions
   extends RenderBridgeViewOptions,
     RecurringOrderDetailsRouteParams {}
@@ -102,11 +150,48 @@ export function renderBridgeView(
   const state = builder.build();
 
   return renderComponentViewScreen(
-    BridgeViewWithSession as unknown as React.ComponentType,
+    BridgeViewWithSession,
     { name: Routes.BRIDGE.BRIDGE_VIEW },
     { state },
   );
 }
+
+/**
+ * BridgeView plus a post-trade probe so a money confirm press can assert the
+ * swap stayed on this page (or opened the failed sheet on pre-deposit fail).
+ */
+export const renderBridgeViewForMoneySwap = (
+  options: RenderBridgeViewForMoneySwapOptions = {},
+): ReturnType<typeof renderComponentViewScreen> => {
+  const {
+    overrides,
+    deterministicFiat,
+    srcTokenAddress,
+    destTokenAddress,
+    srcAmount,
+  } = options;
+
+  const builder = initialStateBridge({
+    deterministicFiat,
+  }).withBridgeRecommendedQuoteEvmSimple({
+    srcTokenAddress,
+    destTokenAddress,
+    srcAmount,
+  });
+  if (overrides) {
+    builder.withOverrides(overrides);
+  }
+
+  return renderBridgeViewWithRoutes(
+    [
+      {
+        name: Routes.BRIDGE.MODALS.ROOT,
+        Component: createRouteParamsProbe(Routes.BRIDGE.MODALS.ROOT),
+      },
+    ],
+    builder.build(),
+  );
+};
 
 export function renderBridgeViewWithModals(
   options: RenderBridgeViewOptions = {},
@@ -143,8 +228,11 @@ export function renderBridgeViewWithRecurringOrderDetails(
     [
       {
         name: Routes.BRIDGE.RECURRING_ORDER_DETAILS,
-        Component:
-          RecurringOrderDetailsView as unknown as React.ComponentType<object>,
+        Component: RecurringOrderDetailsView,
+      },
+      {
+        name: Routes.BRIDGE.RECURRING_SWAP_DETAILS,
+        Component: RecurringSwapDetailsView,
       },
     ],
     state,
@@ -158,8 +246,7 @@ export const renderBridgeViewWithTokenSelector = (
     [
       {
         name: Routes.BRIDGE.TOKEN_SELECTOR,
-        Component:
-          BridgeTokenSelector as unknown as React.ComponentType<object>,
+        Component: BridgeTokenSelector,
       },
     ],
     state,
@@ -200,8 +287,97 @@ export function renderRecurringOrderDetailsView({
     [
       {
         name: Routes.BRIDGE.RECURRING_ORDER_DETAILS,
-        Component:
-          RecurringOrderDetailsView as unknown as React.ComponentType<object>,
+        Component: RecurringOrderDetailsWithSession,
+      },
+      {
+        name: Routes.BRIDGE.RECURRING_SWAP_DETAILS,
+        Component: RecurringSwapDetailsViewWithSession,
+      },
+      {
+        name: Routes.BRIDGE.ROOT,
+        Component: BridgeNavigatorProbe,
+      },
+      {
+        name: Routes.WEBVIEW.MAIN,
+        Component: createRouteParamsProbe(
+          Routes.WEBVIEW.MAIN,
+        ) as React.ComponentType<object>,
+      },
+      {
+        name: Routes.RAMP.TOKEN_SELECTION,
+        Component: createRouteParamsProbe(
+          Routes.RAMP.TOKEN_SELECTION,
+        ) as React.ComponentType<object>,
+      },
+    ],
+    { state },
+  );
+}
+
+interface RenderOpenLimitOrderDetailsModalOptions
+  extends RenderBridgeViewOptions {
+  order: LimitOrder;
+}
+
+export function renderOpenLimitOrderDetailsModal({
+  order,
+  overrides,
+  deterministicFiat,
+}: RenderOpenLimitOrderDetailsModalOptions): ReturnType<
+  typeof renderScreenWithRoutes
+> {
+  const builder = initialStateBridge({ deterministicFiat });
+  if (overrides) {
+    builder.withOverrides(overrides);
+  }
+  const state = builder.build();
+
+  return renderScreenWithRoutes(
+    OpenLimitOrderDetailsModalScreen,
+    { name: Routes.BRIDGE.MODALS.OPEN_LIMIT_ORDER_DETAILS_MODAL },
+    [
+      {
+        name: Routes.BRIDGE.MODALS.ROOT,
+        Component: BridgeModalStack,
+      },
+    ],
+    { state },
+    { order },
+  );
+}
+
+interface RenderLimitOrderTabRowOptions extends RenderBridgeViewOptions {
+  order: LimitOrder;
+}
+
+export function renderLimitOrderTabRow({
+  order,
+  overrides,
+  deterministicFiat,
+}: RenderLimitOrderTabRowOptions): ReturnType<typeof renderScreenWithRoutes> {
+  const builder = initialStateBridge({ deterministicFiat });
+  if (overrides) {
+    builder.withOverrides(overrides);
+  }
+  const state = builder.build();
+
+  return renderScreenWithRoutes(
+    () => React.createElement(LimitOrderTabRow, { order }),
+    { name: Routes.BRIDGE.BRIDGE_VIEW },
+    [
+      {
+        name: Routes.BRIDGE.MODALS.ROOT,
+        Component: BridgeModalStack,
+      },
+      {
+        name: Routes.BRIDGE.ROOT,
+        Component: BridgeLimitOrderActivityNavigator,
+      },
+      {
+        name: Routes.WEBVIEW.MAIN,
+        Component: createRouteParamsProbe(
+          Routes.WEBVIEW.MAIN,
+        ) as React.ComponentType<object>,
       },
     ],
     { state },
@@ -216,7 +392,7 @@ export function renderBlockExplorersModal(
   options: RenderBlockExplorersModalOptions,
 ): ReturnType<typeof renderScreenWithRoutes> {
   return renderScreenWithRoutes(
-    BlockExplorersModal as unknown as React.ComponentType,
+    BlockExplorersModal,
     { name: Routes.BRIDGE.MODALS.TRANSACTION_DETAILS_BLOCK_EXPLORER },
     [
       {
@@ -225,6 +401,6 @@ export function renderBlockExplorersModal(
       },
     ],
     { state: options.state },
-    options.params as unknown as Record<string, unknown>,
+    options.params,
   );
 }

@@ -17,16 +17,25 @@ import {
   type ActivityListItem,
 } from '../../../../util/activity-adapters';
 
-function findV2Order(
-  v2Orders: RampsOrder[],
-  displayId: string,
-): RampsOrder | undefined {
-  return v2Orders.find(
-    (order) => order.providerOrderId === displayId || order.id === displayId,
-  );
+/**
+ * Indexes v2 orders by both `providerOrderId` and controller `id` once per
+ * list instead of scanning per display order. First match wins, matching the
+ * `.find(...)` scan this replaces.
+ */
+function indexV2OrdersById(v2Orders: RampsOrder[]): Map<string, RampsOrder> {
+  const byId = new Map<string, RampsOrder>();
+  for (const order of v2Orders) {
+    if (order.providerOrderId && !byId.has(order.providerOrderId)) {
+      byId.set(order.providerOrderId, order);
+    }
+    if (order.id && !byId.has(order.id)) {
+      byId.set(order.id, order);
+    }
+  }
+  return byId;
 }
 
-export function useRampActivityItems(): ActivityListItem[] {
+function useRampActivityItemPairs(): { id: string; item: ActivityListItem }[] {
   const legacyOrders = useSelector(getOrders);
   const { orders: v2Orders } = useRampsOrders();
 
@@ -35,7 +44,8 @@ export function useRampActivityItems(): ActivityListItem[] {
     const legacyById = new Map(
       legacyOrders.map((order: FiatOrder) => [order.id, order]),
     );
-    const result: ActivityListItem[] = [];
+    const v2OrdersById = indexV2OrdersById(v2Orders);
+    const result: { id: string; item: ActivityListItem }[] = [];
 
     for (const displayOrder of displayOrders) {
       if (displayOrder.source === 'legacy') {
@@ -45,21 +55,36 @@ export function useRampActivityItems(): ActivityListItem[] {
         }
         const item = mapRampOrder({ order: legacyOrder });
         if (item) {
-          result.push(item);
+          result.push({ id: legacyOrder.id, item });
         }
         continue;
       }
 
-      const v2Order = findV2Order(v2Orders, displayOrder.id);
+      const v2Order = v2OrdersById.get(displayOrder.id);
       if (!v2Order) {
         continue;
       }
       const item = mapRampsOrder({ order: v2Order });
       if (item) {
-        result.push(item);
+        result.push({ id: displayOrder.id, item });
       }
     }
 
     return result;
   }, [legacyOrders, v2Orders]);
+}
+
+// TODO: Replace these with @metamak/client-utils mapRampsOrder
+
+export function useRampActivityItems(): ActivityListItem[] {
+  const pairs = useRampActivityItemPairs();
+  return useMemo(() => pairs.map(({ item }) => item), [pairs]);
+}
+
+export function useRampActivityItemsById(): Map<string, ActivityListItem> {
+  const pairs = useRampActivityItemPairs();
+  return useMemo(
+    () => new Map(pairs.map(({ id, item }) => [id.toLowerCase(), item])),
+    [pairs],
+  );
 }

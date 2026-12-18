@@ -10,12 +10,16 @@ import { renderHookWithProvider } from '../../../../../util/test/renderWithProvi
 import { otherControllersMock } from '../../__mocks__/controllers/other-controllers-mock';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 import { usePredictBalance } from '../../../../UI/Predict/hooks/usePredictBalance';
+import { useLighterWithdrawableBalance } from '../../temp-lighter/useLighterWithdrawableBalance';
 import { usePayTokenAccountBalance } from './usePayTokenAccountBalance';
 import { useTransactionPayBalance } from './useTransactionPayBalance';
+import { useTransactionPayToken } from './useTransactionPayToken';
 
 jest.mock('../transactions/useTransactionMetadataRequest');
 jest.mock('../../../../UI/Predict/hooks/usePredictBalance');
 jest.mock('./usePayTokenAccountBalance');
+jest.mock('./useTransactionPayToken');
+jest.mock('../../temp-lighter/useLighterWithdrawableBalance');
 
 const MONEY_ACCOUNT_ADDRESS_MOCK = '0xabc123';
 const MONEY_ACCOUNT_KEYRING_ID_MOCK = 'mock-money-keyring-id';
@@ -51,7 +55,10 @@ function getMoneyAccountState(balanceRaw?: string) {
               address: MONEY_ACCOUNT_ADDRESS_MOCK,
               id: 'account1',
               options: {
-                entropy: { id: MONEY_ACCOUNT_KEYRING_ID_MOCK },
+                entropy: {
+                  type: 'mnemonic',
+                  id: MONEY_ACCOUNT_KEYRING_ID_MOCK,
+                },
               },
             },
           },
@@ -67,6 +74,14 @@ describe('useTransactionPayBalance', () => {
   );
   const usePredictBalanceMock = jest.mocked(usePredictBalance);
   const usePayTokenAccountBalanceMock = jest.mocked(usePayTokenAccountBalance);
+  const useTransactionPayTokenMock = jest.mocked(useTransactionPayToken);
+
+  function mockPayTokenAssetId(assetId: string | undefined) {
+    useTransactionPayTokenMock.mockReturnValue({
+      payToken: assetId ? { assetId } : undefined,
+      setPayToken: jest.fn(),
+    } as unknown as ReturnType<typeof useTransactionPayToken>);
+  }
 
   function mockTransaction(overrides: Partial<TransactionMeta> = {}) {
     useTransactionMetadataRequestMock.mockReturnValue({
@@ -80,6 +95,7 @@ describe('useTransactionPayBalance', () => {
     jest.resetAllMocks();
 
     mockTransaction();
+    mockPayTokenAssetId(undefined);
 
     usePredictBalanceMock.mockReturnValue({
       data: 0,
@@ -99,6 +115,43 @@ describe('useTransactionPayBalance', () => {
       balanceRaw: '12500000',
       balanceUsd: 25,
     });
+  });
+
+  it('returns the Lighter balance for a Lighter withdraw', () => {
+    mockTransaction({
+      type: TransactionType.batch,
+      nestedTransactions: [{ type: TransactionType.perpsLighterWithdraw }],
+      txParams: { from: '0xabc' },
+    });
+    jest.mocked(useLighterWithdrawableBalance).mockReturnValue('5.570887');
+
+    const { result } = runHook();
+
+    expect(result.current).toStrictEqual({
+      balanceRaw: '5570887',
+      balanceUsd: 5.570887,
+    });
+    expect(useLighterWithdrawableBalance).toHaveBeenCalledWith('0xabc', true);
+  });
+
+  it('returns zero for a Lighter withdraw until the balance loads', () => {
+    mockTransaction({
+      type: TransactionType.perpsLighterWithdraw,
+    });
+    jest.mocked(useLighterWithdrawableBalance).mockReturnValue(undefined);
+
+    const { result } = runHook();
+
+    expect(result.current).toStrictEqual({ balanceRaw: '0', balanceUsd: 0 });
+  });
+
+  it('does not enable the Lighter lookup for other flows', () => {
+    runHook();
+
+    expect(useLighterWithdrawableBalance).toHaveBeenCalledWith(
+      undefined,
+      false,
+    );
   });
 
   it('returns zero when the pay token is unset', () => {
@@ -160,6 +213,45 @@ describe('useTransactionPayBalance', () => {
         balanceRaw: '0',
         balanceUsd: 0,
       });
+    });
+  });
+
+  describe('perps deposit paid from a Perps balance', () => {
+    it('returns the Hyperliquid withdrawable balance', () => {
+      mockTransaction({ type: TransactionType.perpsLighterDeposit });
+      mockPayTokenAssetId('hyperliq:mainnet/perps:usdc');
+
+      const { result } = runHook({
+        engine: {
+          backgroundState: {
+            PerpsController: {
+              accountState: { withdrawableBalance: '2.05' },
+            },
+          },
+        },
+      });
+
+      expect(result.current).toStrictEqual({
+        balanceRaw: '205000000',
+        balanceUsd: 2.05,
+      });
+    });
+
+    it('returns the Lighter withdrawable balance', () => {
+      mockTransaction({
+        type: TransactionType.perpsDeposit,
+        txParams: { from: '0xabc' },
+      });
+      mockPayTokenAssetId('lighter:mainnet/perps:usdc');
+      jest.mocked(useLighterWithdrawableBalance).mockReturnValue('6.87305');
+
+      const { result } = runHook();
+
+      expect(result.current).toStrictEqual({
+        balanceRaw: '6873050',
+        balanceUsd: 6.87305,
+      });
+      expect(useLighterWithdrawableBalance).toHaveBeenCalledWith('0xabc', true);
     });
   });
 

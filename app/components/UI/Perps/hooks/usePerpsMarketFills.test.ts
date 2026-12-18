@@ -149,6 +149,7 @@ describe('usePerpsMarketFills', () => {
 
     // Default WebSocket mock - not loading, empty fills
     mockUsePerpsLiveFills.mockReturnValue({
+      retry: jest.fn(),
       fills: [],
       isInitialLoading: false,
     });
@@ -158,6 +159,7 @@ describe('usePerpsMarketFills', () => {
     it('returns empty fills when WebSocket has no data', () => {
       // Arrange
       mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
         fills: [],
         isInitialLoading: false,
       });
@@ -177,6 +179,7 @@ describe('usePerpsMarketFills', () => {
     it('returns loading true when WebSocket is loading', () => {
       // Arrange
       mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
         fills: [],
         isInitialLoading: true,
       });
@@ -210,6 +213,7 @@ describe('usePerpsMarketFills', () => {
     it('filters WebSocket fills to only include requested symbol', () => {
       // Arrange
       mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
         fills: [mockBtcFill1, mockEthFill, mockBtcFill2],
         isInitialLoading: false,
       });
@@ -227,6 +231,7 @@ describe('usePerpsMarketFills', () => {
     it('returns empty array when no fills match symbol', () => {
       // Arrange
       mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
         fills: [mockBtcFill1, mockEthFill],
         isInitialLoading: false,
       });
@@ -240,9 +245,50 @@ describe('usePerpsMarketFills', () => {
       expect(result.current.fills).toEqual([]);
     });
 
+    it('excludes fills tagged to another venue and keeps untagged fills', async () => {
+      const lighterFill = createMockFill({
+        orderId: 'lt-1',
+        symbol: 'BTC',
+        providerId: 'lighter',
+        timestamp: 1640995300000,
+      });
+      const hyperliquidFill = createMockFill({
+        orderId: 'hl-1',
+        symbol: 'BTC',
+        providerId: 'hyperliquid',
+        timestamp: 1640995250000,
+      });
+      mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
+        fills: [lighterFill, hyperliquidFill, mockBtcFill1],
+        isInitialLoading: false,
+      });
+
+      const { result: lighter } = renderHook(() =>
+        usePerpsMarketFills({ symbol: 'BTC', providerId: 'lighter' }),
+      );
+      const { result: hyperliquid } = renderHook(() =>
+        usePerpsMarketFills({ symbol: 'BTC', providerId: 'hyperliquid' }),
+      );
+      const { result: unscoped } = renderHook(() =>
+        usePerpsMarketFills({ symbol: 'BTC' }),
+      );
+
+      expect(lighter.current.fills.map((f) => f.orderId)).toEqual([
+        'lt-1',
+        'btc-1',
+      ]);
+      expect(hyperliquid.current.fills.map((f) => f.orderId)).toEqual([
+        'hl-1',
+        'btc-1',
+      ]);
+      expect(unscoped.current.fills).toHaveLength(3);
+    });
+
     it('filters REST fills to only include requested symbol', async () => {
       // Arrange
       mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
         fills: [],
         isInitialLoading: false,
       });
@@ -275,6 +321,7 @@ describe('usePerpsMarketFills', () => {
       });
 
       mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
         fills: [sharedFill],
         isInitialLoading: false,
       });
@@ -309,6 +356,7 @@ describe('usePerpsMarketFills', () => {
       });
 
       mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
         fills: [wsFill],
         isInitialLoading: false,
       });
@@ -348,6 +396,7 @@ describe('usePerpsMarketFills', () => {
       });
 
       mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
         fills: [],
         isInitialLoading: false,
       });
@@ -381,6 +430,7 @@ describe('usePerpsMarketFills', () => {
       });
 
       mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
         fills: [wsFill],
         isInitialLoading: false,
       });
@@ -420,6 +470,7 @@ describe('usePerpsMarketFills', () => {
       });
 
       mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
         fills: [oldFill, newFill, middleFill],
         isInitialLoading: false,
       });
@@ -437,12 +488,28 @@ describe('usePerpsMarketFills', () => {
   });
 
   describe('REST API fetching', () => {
+    it('does not fetch REST fills when disabled', async () => {
+      mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
+        fills: [],
+        isInitialLoading: false,
+      });
+
+      renderHook(() => usePerpsMarketFills({ symbol: 'BTC', enabled: false }));
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(mockProvider.getOrderFills).not.toHaveBeenCalled();
+    });
+
     it('fetches REST fills on mount with 3-month lookback', async () => {
       // Arrange
       const mockNow = 1700000000000;
       jest.spyOn(Date, 'now').mockReturnValue(mockNow);
 
       mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
         fills: [],
         isInitialLoading: false,
       });
@@ -468,6 +535,7 @@ describe('usePerpsMarketFills', () => {
       jest.spyOn(Date, 'now').mockReturnValue(mockNow);
 
       mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
         fills: [],
         isInitialLoading: false,
       });
@@ -495,6 +563,7 @@ describe('usePerpsMarketFills', () => {
       // Arrange
       mockLoggerError.mockClear();
       mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
         fills: [mockBtcFill1],
         isInitialLoading: false,
       });
@@ -529,6 +598,7 @@ describe('usePerpsMarketFills', () => {
         >,
       );
       mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
         fills: [mockBtcFill1],
         isInitialLoading: false,
       });
@@ -548,6 +618,7 @@ describe('usePerpsMarketFills', () => {
     it('marks REST history complete after a successful backfill', async () => {
       // Arrange
       mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
         fills: [],
         isInitialLoading: false,
       });
@@ -578,6 +649,7 @@ describe('usePerpsMarketFills', () => {
         resetError: jest.fn(),
       } as never);
       mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
         fills: [mockBtcFill1],
         isInitialLoading: false,
       });
@@ -605,6 +677,7 @@ describe('usePerpsMarketFills', () => {
         resetError: jest.fn(),
       } as never);
       mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
         fills: [],
         isInitialLoading: false,
       });
@@ -652,6 +725,7 @@ describe('usePerpsMarketFills', () => {
         }),
       );
       mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
         fills: [],
         isInitialLoading: false,
       });
@@ -687,6 +761,7 @@ describe('usePerpsMarketFills', () => {
     it('refetches REST data on refresh', async () => {
       // Arrange
       mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
         fills: [],
         isInitialLoading: false,
       });
@@ -716,6 +791,7 @@ describe('usePerpsMarketFills', () => {
     it('sets isRefreshing during refresh', async () => {
       // Arrange
       mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
         fills: [],
         isInitialLoading: false,
       });
@@ -759,6 +835,7 @@ describe('usePerpsMarketFills', () => {
         .spyOn(console, 'error')
         .mockImplementation(jest.fn());
       mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
         fills: [],
         isInitialLoading: false,
       });
@@ -789,6 +866,7 @@ describe('usePerpsMarketFills', () => {
     it('marks history ready when refresh supersedes initial fetch', async () => {
       // Arrange
       mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
         fills: [],
         isInitialLoading: false,
       });
@@ -860,6 +938,7 @@ describe('usePerpsMarketFills', () => {
     it('updates fills when symbol prop changes', async () => {
       // Arrange
       mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
         fills: [mockBtcFill1, mockEthFill],
         isInitialLoading: false,
       });
@@ -886,6 +965,7 @@ describe('usePerpsMarketFills', () => {
     it('ignores stale fetch errors when a newer fetch succeeds', async () => {
       // Arrange
       mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
         fills: [],
         isInitialLoading: false,
       });
@@ -928,6 +1008,7 @@ describe('usePerpsMarketFills', () => {
     it('ignores stale fetch fills when the account changes', async () => {
       // Arrange
       mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
         fills: [],
         isInitialLoading: false,
       });
@@ -973,6 +1054,7 @@ describe('usePerpsMarketFills', () => {
     it('preserves loading while a superseding fetch is in flight', async () => {
       // Arrange
       mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
         fills: [],
         isInitialLoading: false,
       });

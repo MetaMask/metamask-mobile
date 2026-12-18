@@ -1,6 +1,7 @@
 import { TRIGGER_TYPES } from '@metamask/notification-services-controller/notification-services';
 import {
   enableNotifications,
+  getNotificationSetupBlocker,
   disableNotifications,
   fetchAccountNotificationSettings,
   disableAccounts,
@@ -12,9 +13,6 @@ import {
   disablePushNotifications,
   hasNotificationPreferences,
   setMarketingNotificationPreferencesEnabled,
-  type setContentPreviewToken as setContentPreviewTokenFn,
-  type getContentPreviewToken as getContentPreviewTokenFn,
-  type subscribeToContentPreviewToken as subscribeToContentPreviewTokenFn,
 } from '.';
 import Engine from '../../../core/Engine';
 import { unregisterBrazePush } from '../../../core/Braze/unregisterPush';
@@ -25,7 +23,10 @@ jest.mock('../../../util/notifications', () => ({
 
 jest.mock('../../../core/Engine', () => ({
   context: {
+    KeyringController: { state: { isUnlocked: true } },
+    AuthenticationController: { state: { isSignedIn: true } },
     NotificationServicesController: {
+      state: { isUpdatingMetamaskNotifications: false },
       enableMetamaskNotifications: jest.fn(),
       disableNotificationServices: jest.fn(),
       checkAccountsPresence: jest.fn(),
@@ -63,6 +64,46 @@ beforeEach(() => {
   jest.resetAllMocks();
   jest.mocked(unregisterBrazePush).mockResolvedValue(true);
   Engine.context.NotificationServicesPushController.state.fcmToken = '';
+  // Tests mutate Engine readiness flags; restore them so a failure or
+  // reordering cannot leak state into later cases.
+  Engine.context.KeyringController.state.isUnlocked = true;
+  Engine.context.AuthenticationController.state.isSignedIn = true;
+  Engine.context.NotificationServicesController.state.isUpdatingMetamaskNotifications = false;
+});
+
+describe('helpers - getNotificationSetupBlocker()', () => {
+  it('returns undefined when nothing blocks setup', () => {
+    expect(
+      getNotificationSetupBlocker({
+        requireUnlocked: true,
+        requireSignedIn: true,
+      }),
+    ).toBeUndefined();
+  });
+
+  it('reports a locked wallet only when unlock is required', () => {
+    Engine.context.KeyringController.state.isUnlocked = false;
+
+    expect(getNotificationSetupBlocker({ requireUnlocked: true })).toBe(
+      'locked',
+    );
+    expect(getNotificationSetupBlocker()).toBeUndefined();
+  });
+
+  it('reports a signed-out user only when sign-in is required', () => {
+    Engine.context.AuthenticationController.state.isSignedIn = false;
+
+    expect(getNotificationSetupBlocker({ requireSignedIn: true })).toBe(
+      'signed-out',
+    );
+    expect(getNotificationSetupBlocker()).toBeUndefined();
+  });
+
+  it('reports an in-flight update regardless of requirements', () => {
+    Engine.context.NotificationServicesController.state.isUpdatingMetamaskNotifications = true;
+
+    expect(getNotificationSetupBlocker()).toBe('updating');
+  });
 });
 
 describe('helpers - enableNotificationServices()', () => {
@@ -331,66 +372,5 @@ describe('helpers - disablePushNotifications()', () => {
     expect(
       Engine.context.NotificationServicesController.disablePushNotifications,
     ).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('Content Preview Token', () => {
-  let setContentPreviewToken: typeof setContentPreviewTokenFn;
-  let getContentPreviewToken: typeof getContentPreviewTokenFn;
-  let subscribeToContentPreviewToken: typeof subscribeToContentPreviewTokenFn;
-
-  beforeEach(() => {
-    // Reset module per test as we are modifying a local variable in this module
-    jest.isolateModules(() => {
-      const HelpersModule = jest.requireActual('./index');
-      setContentPreviewToken = HelpersModule.setContentPreviewToken;
-      getContentPreviewToken = HelpersModule.getContentPreviewToken;
-      subscribeToContentPreviewToken =
-        HelpersModule.subscribeToContentPreviewToken;
-    });
-  });
-
-  it('sets the preview token when given a valid string', () => {
-    const token = 'preview-token-123';
-    setContentPreviewToken(token);
-    expect(getContentPreviewToken()).toBe(token);
-  });
-
-  it('does not set the preview token when given null', () => {
-    setContentPreviewToken('initial-token');
-    setContentPreviewToken(null);
-    expect(getContentPreviewToken()).toBe('initial-token');
-  });
-
-  it('does not set the preview token when given undefined', () => {
-    setContentPreviewToken('initial-token');
-    setContentPreviewToken(undefined);
-    expect(getContentPreviewToken()).toBe('initial-token');
-  });
-
-  it('initial get token will return undefined', () => {
-    expect(getContentPreviewToken()).toBeUndefined();
-  });
-
-  it('emits event when token is updated, and event is not received when unsubscribing', () => {
-    const mockCallback = jest.fn();
-    const unsubscribe = subscribeToContentPreviewToken(mockCallback);
-
-    // Call 1 - assert token update
-    setContentPreviewToken('token1');
-    expect(mockCallback).toHaveBeenCalledWith('token1');
-
-    // Call 2 - assert no token update
-    mockCallback.mockClear();
-    setContentPreviewToken(null);
-    expect(getContentPreviewToken()).toBe('token1'); // previous token not removed
-    expect(mockCallback).not.toHaveBeenCalled();
-
-    // Call 2 - assert listener removed
-    mockCallback.mockClear();
-    unsubscribe();
-    setContentPreviewToken('token2');
-    expect(getContentPreviewToken()).toBe('token2'); // new token added
-    expect(mockCallback).not.toHaveBeenCalled();
   });
 });

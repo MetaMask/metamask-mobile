@@ -6,21 +6,20 @@ import { openE2EUrl } from '../framework/DeepLink';
 import Assertions from '../framework/Assertions';
 import OnboardingView from '../page-objects/Onboarding/OnboardingView';
 import OnboardingSheet from '../page-objects/Onboarding/OnboardingSheet';
-import ImportWalletView from '../page-objects/Onboarding/ImportWalletView';
 import CreatePasswordView from '../page-objects/Onboarding/CreatePasswordView';
 import MetaMetricsOptInView from '../page-objects/Onboarding/MetaMetricsOptInView';
 import AddDeviceToWalletView from '../page-objects/Onboarding/AddDeviceToWalletView';
 import AddWalletView from '../page-objects/Onboarding/AddWalletView';
+import QrSyncImportSummaryView from '../page-objects/Onboarding/QrSyncImportSummaryView';
 import AccountListBottomSheet from '../page-objects/wallet/AccountListBottomSheet';
 import type CommandQueueServer from '../framework/fixtures/CommandQueueServer';
 import { E2ECommandTypes } from '../framework/types';
 import { sleep } from '../framework/Utilities';
 import ExperienceEnhancerBottomSheet from '../page-objects/Onboarding/ExperienceEnhancerBottomSheet';
-import OnboardingSuccessView from '../page-objects/Onboarding/OnboardingSuccessView';
 import {
   closeOnboardingModals,
   dismissExperienceEnhancerModal,
-  dismissOnboardingInterestQuestionnaire,
+  dismissPostMetricsOnboardingSteps,
   dismissPushNotificationExistingUserSheet,
   ensureAccountListOpenPlaywright,
   loginToAppPlaywright,
@@ -87,8 +86,8 @@ export const applyQrSyncSrpReadyPayload = async ({
 };
 
 /**
- * New-user path: onboarding → Import SRP → extension link → inject sync-ready
- * → create password → MetaMetrics → wallet home.
+ * New-user path: onboarding → social import sheet → Import from MetaMask extension
+ * → inject sync-ready → import summary → create password → MetaMetrics → wallet home.
  */
 export const completeNewUserQrSyncSrp = async ({
   mnemonic = IDENTITY_TEAM_SEED_PHRASE,
@@ -110,13 +109,9 @@ export const completeNewUserQrSyncSrp = async ({
   await OnboardingView.tapHaveAnExistingWallet();
 
   if (SEEDLESS_ONBOARDING_ENABLED) {
-    await OnboardingSheet.tapImportSeedButton();
+    await OnboardingSheet.tapImportFromExtensionButton();
   }
 
-  await Assertions.expectElementToBeVisible(ImportWalletView.container, {
-    description: 'Import from seed screen should be visible',
-  });
-  await ImportWalletView.tapImportFromExtensionLink();
   await AddDeviceToWalletView.expectScreenVisible();
 
   await applyQrSyncSrpReadyPayload({
@@ -127,17 +122,21 @@ export const completeNewUserQrSyncSrp = async ({
     commandQueueServer,
   });
 
+  await QrSyncImportSummaryView.expectScreenVisible();
+  await QrSyncImportSummaryView.tapCreatePassword();
+
   await Assertions.expectElementToBeVisible(
     CreatePasswordView.newPasswordInput,
     {
-      description: 'Create password fields should open after QR sync inject',
+      description:
+        'Create password fields should open after import summary continues',
       timeout: 30_000,
     },
   );
   await CreatePasswordView.enterPassword(password);
   await CreatePasswordView.reEnterPassword(password);
-  await CreatePasswordView.tapIUnderstandCheckBox();
   await CreatePasswordView.tapCreatePasswordButton();
+  await CreatePasswordView.tapPasswordWarningConfirmButton();
 
   await Assertions.expectElementToBeVisible(MetaMetricsOptInView.container, {
     description: 'MetaMetrics Opt-In should be visible',
@@ -147,25 +146,14 @@ export const completeNewUserQrSyncSrp = async ({
   }
   await MetaMetricsOptInView.tapAgreeButton();
 
+  // Notification consent follows OptinMetrics whether or not metrics were
+  // accepted, so always advance past it (and the questionnaire when shown).
+  await dismissPostMetricsOnboardingSteps();
   if (optInToMetrics) {
-    await dismissOnboardingInterestQuestionnaire();
-
     try {
       await ExperienceEnhancerBottomSheet.tapIAgree();
     } catch {
       // Optional post-metrics sheet
-    }
-    try {
-      await Assertions.expectElementToBeVisible(
-        OnboardingSuccessView.container,
-        {
-          description: 'Onboarding success may appear after QR sync import',
-          timeout: 5_000,
-        },
-      );
-      await OnboardingSuccessView.tapDone();
-    } catch {
-      // Some builds go straight to wallet home
     }
     await dismissPushNotificationExistingUserSheet();
     await dismissExperienceEnhancerModal();

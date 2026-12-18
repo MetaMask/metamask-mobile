@@ -25,6 +25,7 @@ import {
 } from '../../../../tests/component-view/renderers/activity';
 import { getRouteProbeTestId } from '../../../../tests/component-view/render';
 import {
+  ActivityListSelectorsIDs,
   activityListRowItemTestId,
   activityListRowPendingSpinnerTestId,
   activityListRowSubtitleTestId,
@@ -33,7 +34,23 @@ import {
 
 const ACTIVITY_CV_RECIPIENT = '0x80181d3ba89220cdb80234fc7aa19d5cc56229cc';
 
+// Activity rows hydrate through a chain of adapter and template reads that
+// starts once the transactions land, so waiting for the loading indicator to
+// clear or a specific row to appear regularly outlasts the 5s default on a
+// loaded CV shard.
+const ACTIVITY_LOAD_TIMEOUT_MS = 10000;
+
 describeForPlatforms('ActivityList', () => {
+  beforeEach(() => {
+    // Configured EVM networks start the accounts history query. Local rows stay
+    // unmounted while that query is loading, so answer it before render.
+    setupAccountsTransactionsApiMock([]);
+  });
+
+  afterEach(() => {
+    clearAccountsTransactionsApiMocks();
+  });
+
   it('shows pending and confirmed local rows then opens transaction details from a confirmed row', async () => {
     const pendingRowIndex = 1;
     const confirmedRowIndex = 3;
@@ -43,10 +60,19 @@ describeForPlatforms('ActivityList', () => {
       pendingTransaction,
     ]).build();
 
-    const { findByTestId } = renderActivityListViewWithRoutes({
+    const { findByTestId, queryByTestId } = renderActivityListViewWithRoutes({
       state,
       extraRoutes: [{ name: Routes.ACTIVITY_DETAILS }],
     });
+
+    await waitFor(
+      () => {
+        expect(
+          queryByTestId(ActivityListSelectorsIDs.LOADING_INDICATOR),
+        ).toBeNull();
+      },
+      { timeout: ACTIVITY_LOAD_TIMEOUT_MS },
+    );
 
     const pendingRow = await findByTestId(
       activityListRowItemTestId(pendingRowIndex),
@@ -112,7 +138,7 @@ describeForPlatforms('ActivityList — accounts API transactions', () => {
 
     const incomingTitle = await waitFor(
       () => findByTestId(activityListRowTitleTestId(incomingHash)),
-      { timeout: 10000 },
+      { timeout: ACTIVITY_LOAD_TIMEOUT_MS },
     );
 
     expect(incomingTitle).toHaveTextContent('Received ETH');
@@ -142,7 +168,7 @@ describeForPlatforms('ActivityList — accounts API transactions', () => {
 
     const outgoingTitle = await waitFor(
       () => findByTestId(activityListRowTitleTestId(outgoingHash)),
-      { timeout: 10000 },
+      { timeout: ACTIVITY_LOAD_TIMEOUT_MS },
     );
 
     expect(outgoingTitle).toHaveTextContent('Sent ETH');

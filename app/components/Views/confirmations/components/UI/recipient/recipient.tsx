@@ -1,6 +1,5 @@
 import React, { useCallback } from 'react';
 import { Pressable } from 'react-native';
-import { KeyringAccountType } from '@metamask/keyring-api';
 import {
   Box,
   FontWeight,
@@ -17,8 +16,6 @@ import { AvatarAccountType } from '../../../../../../component-library/component
 import { formatAddress } from '../../../../../../util/address';
 import styleSheet from './recipient.styles';
 import { useStyles } from '../../../../../hooks/useStyles';
-import { AccountTypeLabel } from '../account-type-label';
-import { ACCOUNT_TYPE_LABELS } from '../../../../../../constants/account-type-labels';
 import { AccountGroupId } from '@metamask/account-api';
 import { useSelector } from 'react-redux';
 import { selectIconSeedAddressByAccountGroupId } from '../../../../../../selectors/multichainAccounts/accounts';
@@ -67,9 +64,6 @@ export function Recipient({
     onPress?.(recipient);
   }, [recipient, onPress]);
 
-  const typeLabel =
-    ACCOUNT_TYPE_LABELS[recipient.accountType as KeyringAccountType];
-
   return (
     <Pressable
       testID={
@@ -86,9 +80,9 @@ export function Recipient({
       onPress={handlePressRecipient}
       accessibilityRole="button"
     >
-      <Box twClassName="flex-row items-center">
+      <Box className="flex-row items-center">
         <Box
-          twClassName="h-12 justify-center"
+          className="h-12 justify-center"
           testID={`recipient-avatar-${recipient.address}`}
         >
           <Avatar
@@ -98,7 +92,7 @@ export function Recipient({
             size={AvatarSize.Md}
           />
         </Box>
-        <Box twClassName="ml-4 h-12 justify-center flex-1">
+        <Box className="ml-4 h-12 flex-1 justify-center">
           <Text
             testID={`recipient-name-${recipient.address}`}
             variant={TextVariant.BodyMd}
@@ -107,17 +101,14 @@ export function Recipient({
           >
             {recipient.accountGroupName || recipient.contactName}
           </Text>
-          <Box twClassName="flex-row items-center">
-            <Text
-              testID={`recipient-address-${recipient.address}`}
-              variant={TextVariant.BodyMd}
-              style={styles.recipientAddress}
-              numberOfLines={1}
-            >
-              {formatAddress(recipient.address, 'short')}
-            </Text>
-            <AccountTypeLabel label={typeLabel} />
-          </Box>
+          <Text
+            testID={`recipient-address-${recipient.address}`}
+            variant={TextVariant.BodyMd}
+            style={styles.recipientAddress}
+            numberOfLines={1}
+          >
+            {formatAddress(recipient.address, 'short')}
+          </Text>
         </Box>
       </Box>
     </Pressable>

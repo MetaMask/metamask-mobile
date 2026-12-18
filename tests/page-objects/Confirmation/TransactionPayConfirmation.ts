@@ -79,6 +79,10 @@ class TransactionPayConfirmation {
     );
   }
 
+  get amountValue(): Promise<AppiumElement> {
+    return Matchers.getElementByID(TransactionPayComponentIDs.AMOUNT_VALUE);
+  }
+
   get payWithRow(): Promise<AppiumElement> {
     return Matchers.getElementByID(ConfirmationRowComponentIDs.PAY_WITH);
   }
@@ -109,8 +113,20 @@ class TransactionPayConfirmation {
     return Matchers.getElementByID(ConfirmationRowComponentIDs.TOTAL);
   }
 
+  get totalRow(): Promise<AppiumElement> {
+    return Matchers.getElementByID('total-row');
+  }
+
   get receive(): Promise<AppiumElement> {
     return Matchers.getElementByID(ConfirmationRowComponentIDs.RECEIVE);
+  }
+
+  get receiveRow(): Promise<AppiumElement> {
+    return Matchers.getElementByID('receive-row');
+  }
+
+  get totalRowSkeleton(): Promise<AppiumElement> {
+    return Matchers.getElementByID('total-row-skeleton');
   }
 
   get availableBalance(): Promise<AppiumElement> {
@@ -300,8 +316,9 @@ class TransactionPayConfirmation {
   }
 
   // Wait until the continue button stays enabled across consecutive checks.
-  private async waitForKeyboardContinueButtonInteractive(): Promise<void> {
-    const timeout = 30_000;
+  private async waitForKeyboardContinueButtonInteractive(
+    timeout = 30_000,
+  ): Promise<void> {
     const pollIntervalMs = 250;
     const requiredStableReads = 4;
     const settleMs = 400;
@@ -327,15 +344,25 @@ class TransactionPayConfirmation {
     );
   }
 
-  async tapKeyboardContinueButton(): Promise<void> {
+  async tapKeyboardContinueButton(
+    options: { timeout?: number } = {},
+  ): Promise<void> {
+    const timeout = options.timeout ?? 30_000;
+    const hasCustomTimeout = options.timeout !== undefined;
+    const startedAt = Date.now();
+    const stepTimeout = (): number =>
+      hasCustomTimeout
+        ? Math.max(timeout - (Date.now() - startedAt), 1)
+        : timeout;
+
     await Assertions.expectElementToBeVisible(this.keyboardContinueButton, {
-      timeout: 30_000,
+      timeout: stepTimeout(),
       description: 'Keyboard Continue Button should be visible',
     });
-    await this.waitForKeyboardContinueButtonInteractive();
+    await this.waitForKeyboardContinueButtonInteractive(stepTimeout());
     await Gestures.waitAndTap(this.keyboardContinueButton, {
       elemDescription: 'Keyboard Continue Button',
-      timeout: 30_000,
+      timeout: stepTimeout(),
       checkForDisplayed: true,
       checkEnabled: false,
     });
@@ -347,7 +374,7 @@ class TransactionPayConfirmation {
 
   async clearAmount(): Promise<void> {
     // Long-press can miss on Android after a percentage tap. Re-issue the
-    // gesture until custom-amount-input is '0' (Keys.Initial). Short
+    // gesture until the animated amount value is '0' (Keys.Initial). Short
     // per-attempt assertion timeout; executeWithRetry owns the budget.
     await Utilities.executeWithRetry(
       async () => {
@@ -356,8 +383,9 @@ class TransactionPayConfirmation {
           elemDescription: 'Keypad delete button (long-press clears amount)',
           timeout: 15000,
         });
-        await Assertions.expectElementToHaveText(this.keyboardContainer, '0', {
+        await Assertions.expectElementToHaveLabel(this.amountValue, '0', {
           description: 'Amount should be 0 after keypad long-press clear',
+          exact: true,
           timeout: 2000,
         });
       },
@@ -459,8 +487,11 @@ class TransactionPayConfirmation {
   }
 
   async verifyCustomAmount(amount: string, description: string): Promise<void> {
-    await Assertions.expectElementToHaveText(this.keyboardContainer, amount, {
+    // Exact matching so "50" does not pass when the screen shows "500" or "0.5".
+    // Joined accessibility + visible labels ("50, 50") still match "50".
+    await Assertions.expectElementToHaveLabel(this.amountValue, amount, {
       description,
+      exact: true,
     });
   }
 

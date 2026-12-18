@@ -1,6 +1,6 @@
 import React, { useCallback } from 'react';
 import { ScrollView, View } from 'react-native';
-import { HeaderStandard } from '@metamask/design-system-react-native';
+
 import { Box } from '../../../../../UI/Box/Box';
 import { useStyles } from '../../../../../hooks/useStyles';
 import styleSheet from './transaction-details.styles';
@@ -18,6 +18,7 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
+import { PREDICT_STANDALONE_DEPOSIT_TYPES } from '../../../../../../constants/predict-transactions';
 import { useTransactionDetails } from '../../../hooks/activity/useTransactionDetails';
 import { useIsMoneyAccountContext } from '../../../hooks/activity/useIsMoneyAccountContext';
 import { strings } from '../../../../../../../locales/i18n';
@@ -31,19 +32,26 @@ import {
   getMoneyActivityStatus,
   moneyActivityLabel,
 } from '../../../../../UI/Money/utils/classifyMoneyActivity';
+import HeaderStandardGlass from '../../../../../../component-library/components-temp/HeaderStandardGlass';
+import {
+  PERPS_DEPOSIT_TYPES,
+  PERPS_WITHDRAW_TYPES,
+} from '../../../../../../util/transactions/perps';
+import { useIsGlassHeader } from '../../../../../hooks/useIsGlassHeader';
 
 export const SUMMARY_SECTION_TYPES = [
   TransactionType.musdClaim,
   TransactionType.musdConversion,
   TransactionType.moneyAccountDeposit,
   TransactionType.moneyAccountWithdraw,
-  TransactionType.perpsDeposit,
-  TransactionType.perpsWithdraw,
+  ...PERPS_DEPOSIT_TYPES,
+  ...PERPS_WITHDRAW_TYPES,
   TransactionType.predictDeposit,
   TransactionType.predictWithdraw,
 ];
 
 export function TransactionDetails() {
+  const isGlassHeader = useIsGlassHeader();
   const { styles } = useStyles(styleSheet, {});
   const navigation = useNavigation<AppNavigationProp>();
   const { transactionMeta } = useTransactionDetails();
@@ -61,7 +69,9 @@ export function TransactionDetails() {
 
   return (
     <View style={styles.wrapper}>
-      <HeaderStandard
+      <HeaderStandardGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
         title={title}
         onBack={handleBack}
         backButtonProps={{ testID: 'transaction-details-back-button' }}
@@ -129,7 +139,7 @@ function getTitle(
     return strings('transaction_details.title.predict_claim');
   }
 
-  if (hasTransactionType(transactionMeta, [TransactionType.predictDeposit])) {
+  if (hasTransactionType(transactionMeta, PREDICT_STANDALONE_DEPOSIT_TYPES)) {
     return strings('transaction_details.title.predict_deposit');
   }
 
@@ -137,8 +147,12 @@ function getTitle(
     return strings('transaction_details.title.predict_withdraw');
   }
 
-  if (hasTransactionType(transactionMeta, [TransactionType.perpsWithdraw])) {
+  if (hasTransactionType(transactionMeta, PERPS_WITHDRAW_TYPES)) {
     return strings('transaction_details.title.perps_withdraw');
+  }
+
+  if (hasTransactionType(transactionMeta, PERPS_DEPOSIT_TYPES)) {
+    return strings('transaction_details.title.perps_deposit');
   }
 
   switch (transactionMeta.type) {
@@ -146,8 +160,6 @@ function getTitle(
       return strings('transaction_details.title.musd_conversion');
     case TransactionType.musdClaim:
       return strings('transaction_details.title.musd_claim');
-    case TransactionType.perpsDeposit:
-      return strings('transaction_details.title.perps_deposit');
     default:
       return strings('transaction_details.title.default');
   }

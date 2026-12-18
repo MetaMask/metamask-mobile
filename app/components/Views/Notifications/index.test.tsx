@@ -1,4 +1,5 @@
 import React from 'react';
+import { Platform, StyleSheet } from 'react-native';
 import { renderHook, act, fireEvent } from '@testing-library/react-native';
 import { processNotification } from '@metamask/notification-services-controller/notification-services';
 import {
@@ -12,6 +13,7 @@ import NotificationsView, {
 } from './';
 import renderWithProvider, {
   DeepPartial,
+  renderHookWithProvider,
 } from '../../../util/test/renderWithProvider';
 import { NavigationProp, ParamListBase } from '@react-navigation/native';
 import { RootState } from '../../../reducers';
@@ -20,6 +22,7 @@ import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 // eslint-disable-next-line import-x/no-namespace
 import * as UseNotificationsModule from '../../../util/notifications/hooks/useNotifications';
 import NotificationsService from '../../../util/notifications/services/NotificationService';
+import Logger from '../../../util/Logger';
 import Routes from '../../../constants/navigation/Routes';
 import { strings } from '../../../../locales/i18n';
 import { NotificationsViewSelectorsIDs } from './NotificationsView.testIds';
@@ -32,9 +35,18 @@ const navigationMock = {
   canGoBack: jest.fn().mockReturnValue(true),
 } as unknown as NavigationProp<ParamListBase>;
 
+jest.mock('react-native-device-info', () => ({
+  getVersion: () => '99.0.0',
+}));
+
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: jest.fn().mockReturnValue({}),
+}));
+
+const mockUseBottomSafeAreaInset = jest.fn(() => 0);
+jest.mock('../../hooks/useBottomSafeAreaInset', () => ({
+  useBottomSafeAreaInset: () => mockUseBottomSafeAreaInset(),
 }));
 
 jest.mock('../../hooks/useAnalytics/useAnalytics', () => ({
@@ -201,9 +213,67 @@ describe('NotificationsView - content', () => {
   });
 });
 
+describe('NotificationsView - mark all as read button position', () => {
+  let platform: jest.ReplaceProperty<typeof Platform.OS> | undefined;
+
+  const unreadState: DeepPartial<RootState> = {
+    engine: {
+      backgroundState: {
+        ...backgroundState,
+        NotificationServicesController: {
+          isNotificationServicesEnabled: true,
+          metamaskNotificationsList: [
+            {
+              ...processNotification(createMockNotificationEthSent()),
+              isRead: false,
+            },
+          ],
+        },
+      },
+    },
+  };
+
+  const getButtonBottom = (
+    getByTestId: ReturnType<typeof renderWithProvider>['getByTestId'],
+  ) =>
+    StyleSheet.flatten(
+      getByTestId(NotificationsViewSelectorsIDs.MARK_ALL_AS_READ_BUTTON).props
+        .style,
+    ).bottom;
+
+  afterEach(() => {
+    platform?.restore();
+    mockUseBottomSafeAreaInset.mockReturnValue(0);
+  });
+
+  it('keeps the fixed bottom offset on iOS', () => {
+    platform = jest.replaceProperty(Platform, 'OS', 'ios');
+    mockUseBottomSafeAreaInset.mockReturnValue(34);
+
+    const { getByTestId } = renderWithProvider(
+      <NotificationsView navigation={navigationMock} />,
+      { state: unreadState },
+    );
+
+    expect(getButtonBottom(getByTestId)).toBe(40);
+  });
+
+  it('clears a three-button Android navigation bar', () => {
+    platform = jest.replaceProperty(Platform, 'OS', 'android');
+    mockUseBottomSafeAreaInset.mockReturnValue(48);
+
+    const { getByTestId } = renderWithProvider(
+      <NotificationsView navigation={navigationMock} />,
+      { state: unreadState },
+    );
+
+    expect(getButtonBottom(getByTestId)).toBe(72);
+  });
+});
+
 describe('useMarkAsReadCallback', () => {
   const arrangeMocks = () => {
-    const mockMarkNotificationsAsRead = jest.fn();
+    const mockMarkNotificationsAsRead = jest.fn().mockResolvedValue(undefined);
     jest
       .spyOn(UseNotificationsModule, 'useMarkNotificationAsRead')
       .mockReturnValue({
@@ -211,7 +281,9 @@ describe('useMarkAsReadCallback', () => {
         markNotificationAsRead: mockMarkNotificationsAsRead,
       });
 
-    const mockSetBadgeCount = jest.spyOn(NotificationsService, 'setBadgeCount');
+    const mockSetBadgeCount = jest
+      .spyOn(NotificationsService, 'setBadgeCount')
+      .mockResolvedValue(undefined);
 
     return {
       mockMetrics,
@@ -222,6 +294,11 @@ describe('useMarkAsReadCallback', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.spyOn(Logger, 'error').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   it('marks content as read and fires event', async () => {
@@ -229,17 +306,90 @@ describe('useMarkAsReadCallback', () => {
     const notifications = [
       processNotification(createMockNotificationEthSent()),
     ];
-    const hook = renderHook(() => useMarkAsReadCallback({ notifications }));
+    const hook = renderHookWithProvider(
+      () => useMarkAsReadCallback({ notifications }),
+      { state: mockInitialState },
+    );
 
     await act(() => hook.result.current.handleMarkAllAsRead());
 
-    // Assert - mark as read action called
     expect(mocks.mockMarkNotificationsAsRead).toHaveBeenCalled();
-
-    // Assert - badge count updated
     expect(mocks.mockSetBadgeCount).toHaveBeenCalled();
+    expect(mocks.mockMetrics.trackEvent).toHaveBeenCalled();
+    expect(Logger.error).not.toHaveBeenCalled();
+  });
 
-    // Assert - event fired
+  it('logs mark-all-as-read rejections when glass headers are off', async () => {
+    const mocks = arrangeMocks();
+    const markFailure = new Error('mark failed');
+    const badgeFailure = new Error('badge failed');
+    mocks.mockMarkNotificationsAsRead.mockRejectedValue(markFailure);
+    mocks.mockSetBadgeCount.mockRejectedValue(badgeFailure);
+    const notifications = [
+      processNotification(createMockNotificationEthSent()),
+    ];
+    const hook = renderHookWithProvider(
+      () => useMarkAsReadCallback({ notifications }),
+      { state: mockInitialState },
+    );
+
+    await act(async () => {
+      hook.result.current.handleMarkAllAsRead();
+    });
+
+    expect(Logger.error).toHaveBeenCalledWith(
+      markFailure,
+      'Failed to mark all notifications as read',
+    );
+    expect(Logger.error).toHaveBeenCalledWith(
+      badgeFailure,
+      'Failed to clear the notification badge',
+    );
+  });
+
+  it('logs when marking notifications as read rejects', async () => {
+    const mocks = arrangeMocks();
+    const failure = new Error('mark failed');
+    mocks.mockMarkNotificationsAsRead.mockRejectedValue(failure);
+    const notifications = [
+      processNotification(createMockNotificationEthSent()),
+    ];
+    const hook = renderHookWithProvider(
+      () => useMarkAsReadCallback({ notifications }),
+      { state: mockInitialState },
+    );
+
+    await act(async () => {
+      hook.result.current.handleMarkAllAsRead();
+    });
+
+    expect(Logger.error).toHaveBeenCalledWith(
+      failure,
+      'Failed to mark all notifications as read',
+    );
+    expect(mocks.mockMetrics.trackEvent).toHaveBeenCalled();
+  });
+
+  it('logs when clearing the notification badge rejects', async () => {
+    const mocks = arrangeMocks();
+    const failure = new Error('badge failed');
+    mocks.mockSetBadgeCount.mockRejectedValue(failure);
+    const notifications = [
+      processNotification(createMockNotificationEthSent()),
+    ];
+    const hook = renderHookWithProvider(
+      () => useMarkAsReadCallback({ notifications }),
+      { state: mockInitialState },
+    );
+
+    await act(async () => {
+      hook.result.current.handleMarkAllAsRead();
+    });
+
+    expect(Logger.error).toHaveBeenCalledWith(
+      failure,
+      'Failed to clear the notification badge',
+    );
     expect(mocks.mockMetrics.trackEvent).toHaveBeenCalled();
   });
 });

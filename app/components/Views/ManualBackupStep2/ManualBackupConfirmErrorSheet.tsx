@@ -1,8 +1,6 @@
 import React, { useCallback, useRef } from 'react';
 import {
   BottomSheet,
-  BottomSheetFooter,
-  BottomSheetHeader,
   Box,
   IconAlertSeverity,
   Text,
@@ -11,6 +9,7 @@ import {
   TitleAlert,
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
+import FooterGlass from '../../../component-library/components-temp/FooterGlass';
 import { strings } from '../../../../locales/i18n';
 import { ManualBackupConfirmErrorSheetSelectorsIDs } from './ManualBackupConfirmErrorSheet.testIds';
 
@@ -48,25 +47,19 @@ const ManualBackupConfirmErrorSheet = ({
       onClose={onDismiss}
       testID={ManualBackupConfirmErrorSheetSelectorsIDs.ERROR_SHEET}
     >
-      <BottomSheetHeader
-        onClose={handleClose}
-        closeButtonProps={{
-          testID:
-            ManualBackupConfirmErrorSheetSelectorsIDs.ERROR_SHEET_CLOSE_BUTTON,
-        }}
-      />
-      <Box twClassName="px-4 pb-6 gap-2">
+      <Box className="gap-4 px-4 pb-6">
         <TitleAlert
           severity={IconAlertSeverity.Danger}
           title={strings('manual_backup_step_2.error-title')}
           titleProps={{
             testID: ManualBackupConfirmErrorSheetSelectorsIDs.ERROR_SHEET_TITLE,
           }}
+          className="pt-6"
         />
         <Text
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
-          twClassName="text-left"
+          className="text-left"
           testID={
             ManualBackupConfirmErrorSheetSelectorsIDs.ERROR_SHEET_DESCRIPTION
           }
@@ -74,7 +67,7 @@ const ManualBackupConfirmErrorSheet = ({
           {strings('manual_backup_step_2.error-description')}
         </Text>
       </Box>
-      <BottomSheetFooter
+      <FooterGlass
         primaryButtonProps={{
           children: strings('manual_backup_step_2.error-button'),
           onPress: handleClose,

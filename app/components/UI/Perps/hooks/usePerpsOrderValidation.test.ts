@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import {
+  PERPS_CONSTANTS,
   PERPS_ERROR_CODES,
   PERFORMANCE_CONFIG,
   VALIDATION_THRESHOLDS,
@@ -9,6 +10,7 @@ import {
   usePerpsOrderValidation,
   type ValidationAttempt,
 } from './usePerpsOrderValidation';
+import I18n from '../../../../../locales/i18n';
 import { usePerpsTrading } from './usePerpsTrading';
 import { usePerpsNetwork } from './usePerpsNetwork';
 
@@ -27,6 +29,8 @@ jest.mock('../../../../core/SDKConnect/utils/DevLogger', () => ({
   },
 }));
 jest.mock('../../../../../locales/i18n', () => ({
+  __esModule: true,
+  default: { locale: 'en', translations: { en: {}, de: {} } },
   strings: jest.fn((key: string, values?: Record<string, unknown>) => {
     const translations: Record<string, string> = {
       'perps.order.validation.existing_position': `Existing position for ${values?.asset}`,
@@ -45,6 +49,9 @@ jest.mock('../../../../../locales/i18n', () => ({
         'Trigger price must be higher than mid price',
       'perps.order.validation.trigger_must_be_below_mid':
         'Trigger price must be lower than mid price',
+      'perps.order.validation.lighter_limit_tpsl_unsupported':
+        "Take profit and stop loss can't both be set on a limit order for this provider yet",
+      'perps.order.validation.invalid_leverage': `Leverage must be between ${values?.min}x and ${values?.max}x`,
     };
     return translations[key] || key;
   }),
@@ -131,6 +138,55 @@ describe('usePerpsOrderValidation', () => {
       );
     });
 
+    it.each([25, 40])(
+      'uses market max leverage %s in the leverage range error',
+      async (marketMaxLeverage) => {
+        mockValidateOrder.mockResolvedValue({
+          isValid: false,
+          error: PERPS_ERROR_CODES.ORDER_LEVERAGE_INVALID,
+        });
+
+        const { result } = renderHook(() =>
+          usePerpsOrderValidation({
+            ...defaultParams,
+            maxLeverage: marketMaxLeverage,
+          }),
+        );
+        await act(async () => {
+          await Promise.resolve();
+        });
+
+        await fastWaitFor(() => {
+          expect(result.current.errors).toContain(
+            `Leverage must be between 1x and ${marketMaxLeverage}x`,
+          );
+        });
+      },
+    );
+
+    it('uses the controller default max leverage in the leverage range error when market max is undefined', async () => {
+      mockValidateOrder.mockResolvedValue({
+        isValid: false,
+        error: PERPS_ERROR_CODES.ORDER_LEVERAGE_INVALID,
+      });
+
+      const { result } = renderHook(() =>
+        usePerpsOrderValidation({
+          ...defaultParams,
+          maxLeverage: undefined,
+        }),
+      );
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      await fastWaitFor(() => {
+        expect(result.current.errors).toContain(
+          `Leverage must be between 1x and ${PERPS_CONSTANTS.DefaultMaxLeverage}x`,
+        );
+      });
+    });
+
     it('suppresses protocol errors owned by the calling form by code', async () => {
       mockValidateOrder.mockResolvedValue({
         isValid: false,
@@ -161,22 +217,23 @@ describe('usePerpsOrderValidation', () => {
       // Arrange
       mockValidateOrder.mockResolvedValue({
         isValid: false,
-        error: 'Minimum order size is $10.00',
+        error: PERPS_ERROR_CODES.ORDER_SIZE_MIN,
       });
       const { result, rerender } = renderHook(
         (params) => usePerpsOrderValidation(params),
-        { initialProps: defaultParams },
+        { initialProps: { ...defaultParams, minimumOrderAmount: 10 } },
       );
       await act(async () => {
         await Promise.resolve();
       });
       await fastWaitFor(() => {
-        expect(result.current.errors).toContain('Minimum order size is $10.00');
+        expect(result.current.errors).toContain('Minimum order size is $10');
       });
 
       // Act
       rerender({
         ...defaultParams,
+        minimumOrderAmount: 10,
         positionSize: '0',
       });
 
@@ -213,14 +270,35 @@ describe('usePerpsOrderValidation', () => {
       expect(result.current.errors).toEqual([]);
     });
 
-    it('returns false when protocol validation fails', async () => {
-      mockValidateOrder.mockResolvedValue({
-        isValid: false,
-        error: 'Minimum order size is $10.00',
-      });
+    it.each([
+      'Limit order requires a price',
+      'Order size must be positive',
+      'Unknown Lighter market: BTC',
+    ])('uses validation fallback for unclassified text: %s', async (error) => {
+      mockValidateOrder.mockResolvedValue({ isValid: false, error });
 
       const { result } = renderHook(() =>
         usePerpsOrderValidation(defaultParams),
+      );
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+
+      await fastWaitFor(() => {
+        expect(result.current.isValidating).toBe(false);
+      });
+      expect(result.current.isValid).toBe(false);
+      expect(result.current.errors).toEqual(['Order validation failed']);
+    });
+
+    it('returns false when protocol validation fails', async () => {
+      mockValidateOrder.mockResolvedValue({
+        isValid: false,
+        error: PERPS_ERROR_CODES.ORDER_SIZE_MIN,
+      });
+
+      const { result } = renderHook(() =>
+        usePerpsOrderValidation({ ...defaultParams, minimumOrderAmount: 10 }),
       );
 
       // Wait a tick for initial validation
@@ -238,7 +316,7 @@ describe('usePerpsOrderValidation', () => {
       });
 
       expect(result.current.isValid).toBe(false);
-      expect(result.current.errors).toContain('Minimum order size is $10.00');
+      expect(result.current.errors).toContain('Minimum order size is $10');
     });
   });
 
@@ -291,6 +369,47 @@ describe('usePerpsOrderValidation', () => {
       });
     });
 
+    it('reports no insufficient balance while the balance is unknown', async () => {
+      mockValidateOrder.mockResolvedValue({ isValid: true });
+
+      const { result } = renderHook(() =>
+        usePerpsOrderValidation({
+          ...defaultParams,
+          spendableBalance: undefined,
+          marginRequired: '10.00',
+        }),
+      );
+
+      await fastWaitFor(() => {
+        expect(result.current.isValidating).toBe(false);
+      });
+
+      expect(result.current.insufficientBalanceErrors).toEqual([]);
+    });
+
+    it('blocks the order while the balance is unknown', async () => {
+      mockValidateOrder.mockResolvedValue({ isValid: true });
+
+      const { result } = renderHook(() =>
+        usePerpsOrderValidation({
+          ...defaultParams,
+          spendableBalance: undefined,
+          marginRequired: '10.00',
+        }),
+      );
+
+      await fastWaitFor(() => {
+        expect(result.current.isValidating).toBe(false);
+      });
+
+      expect(result.current.isValid).toBe(false);
+      let attempt: ValidationAttempt | undefined;
+      await act(async () => {
+        attempt = await result.current.validateNow();
+      });
+      expect(attempt?.isValid).toBe(false);
+    });
+
     it('excludes the minimum amount error from the insufficient balance errors', async () => {
       mockValidateOrder.mockResolvedValue({ isValid: true });
 
@@ -300,6 +419,7 @@ describe('usePerpsOrderValidation', () => {
           spendableBalance: 5,
           marginRequired: '10.00',
           originalUsdAmount: '3.59',
+          minimumOrderAmount: 10,
         }),
       );
 
@@ -477,6 +597,175 @@ describe('usePerpsOrderValidation', () => {
     });
   });
 
+  describe('Lighter limit TP/SL gate', () => {
+    const lighterTpSlError =
+      "Take profit and stop loss can't both be set on a limit order for this provider yet";
+
+    it('blocks a Lighter limit order with both TP and SL attached', async () => {
+      mockValidateOrder.mockResolvedValue({ isValid: true });
+
+      const { result } = renderHook(() =>
+        usePerpsOrderValidation({
+          ...defaultParams,
+          orderForm: {
+            ...defaultOrderForm,
+            type: 'limit',
+            limitPrice: '49500',
+            takeProfitPrice: '51000',
+            stopLossPrice: '48000',
+          },
+          providerId: 'lighter',
+        }),
+      );
+
+      await fastWaitFor(() => {
+        expect(result.current.isValidating).toBe(false);
+      });
+
+      expect(result.current.isValid).toBe(false);
+      expect(result.current.errors).toContain(lighterTpSlError);
+    });
+
+    it('allows a Lighter limit order with only a take profit attached', async () => {
+      mockValidateOrder.mockResolvedValue({ isValid: true });
+
+      const { result } = renderHook(() =>
+        usePerpsOrderValidation({
+          ...defaultParams,
+          orderForm: {
+            ...defaultOrderForm,
+            type: 'limit',
+            limitPrice: '49500',
+            takeProfitPrice: '51000',
+          },
+          providerId: 'lighter',
+        }),
+      );
+
+      await fastWaitFor(() => {
+        expect(result.current.isValidating).toBe(false);
+      });
+
+      expect(result.current.errors).not.toContain(lighterTpSlError);
+      expect(result.current.isValid).toBe(true);
+    });
+
+    it('allows a Lighter limit order with only a stop loss attached', async () => {
+      mockValidateOrder.mockResolvedValue({ isValid: true });
+
+      const { result } = renderHook(() =>
+        usePerpsOrderValidation({
+          ...defaultParams,
+          orderForm: {
+            ...defaultOrderForm,
+            type: 'limit',
+            limitPrice: '49500',
+            stopLossPrice: '48000',
+          },
+          providerId: 'lighter',
+        }),
+      );
+
+      await fastWaitFor(() => {
+        expect(result.current.isValidating).toBe(false);
+      });
+
+      expect(result.current.errors).not.toContain(lighterTpSlError);
+      expect(result.current.isValid).toBe(true);
+    });
+
+    it('allows a Lighter market order with both TP and SL attached', async () => {
+      mockValidateOrder.mockResolvedValue({ isValid: true });
+
+      const { result } = renderHook(() =>
+        usePerpsOrderValidation({
+          ...defaultParams,
+          orderForm: {
+            ...defaultOrderForm,
+            type: 'market',
+            takeProfitPrice: '51000',
+            stopLossPrice: '48000',
+          },
+          providerId: 'lighter',
+        }),
+      );
+
+      await fastWaitFor(() => {
+        expect(result.current.isValidating).toBe(false);
+      });
+
+      expect(result.current.errors).not.toContain(lighterTpSlError);
+      expect(result.current.isValid).toBe(true);
+    });
+
+    it('allows a Hyperliquid limit order with both TP and SL attached', async () => {
+      mockValidateOrder.mockResolvedValue({ isValid: true });
+
+      const { result } = renderHook(() =>
+        usePerpsOrderValidation({
+          ...defaultParams,
+          orderForm: {
+            ...defaultOrderForm,
+            type: 'limit',
+            limitPrice: '49500',
+            takeProfitPrice: '51000',
+            stopLossPrice: '48000',
+          },
+          providerId: 'hyperliquid',
+        }),
+      );
+
+      await fastWaitFor(() => {
+        expect(result.current.isValidating).toBe(false);
+      });
+
+      expect(result.current.errors).not.toContain(lighterTpSlError);
+      expect(result.current.isValid).toBe(true);
+    });
+
+    it('does not re-run protocol validation when editing a trigger price on an already-gated Lighter limit order', async () => {
+      mockValidateOrder.mockResolvedValue({ isValid: true });
+      const lighterLimitParams = {
+        ...defaultParams,
+        orderForm: {
+          ...defaultOrderForm,
+          type: 'limit' as const,
+          limitPrice: '49500',
+          takeProfitPrice: '51000',
+          stopLossPrice: '48000',
+        },
+        providerId: 'lighter' as const,
+      };
+      const { result, rerender } = renderHook(
+        (props) => usePerpsOrderValidation(props),
+        { initialProps: lighterLimitParams },
+      );
+
+      await fastWaitFor(() => {
+        expect(result.current.isValidating).toBe(false);
+      });
+      expect(result.current.errors).toContain(lighterTpSlError);
+      expect(mockValidateOrder).toHaveBeenCalledTimes(1);
+
+      rerender({
+        ...lighterLimitParams,
+        orderForm: {
+          ...lighterLimitParams.orderForm,
+          takeProfitPrice: '52000',
+        },
+      });
+
+      expect(result.current.errors).toContain(lighterTpSlError);
+      expect(mockValidateOrder).toHaveBeenCalledTimes(1);
+
+      act(() => {
+        jest.advanceTimersByTime(PERFORMANCE_CONFIG.ValidationDebounceMs);
+      });
+
+      expect(mockValidateOrder).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('error handling', () => {
     it('reports validation errors gracefully', async () => {
       mockValidateOrder.mockRejectedValue(new Error('Network error'));
@@ -606,6 +895,45 @@ describe('usePerpsOrderValidation', () => {
       expect(mockValidateOrder).toHaveBeenCalledTimes(2);
     });
 
+    it('keeps validity false until a value entered during suspended validation is checked', async () => {
+      const { result, rerender } = renderHook(
+        (props) => usePerpsOrderValidation(props),
+        {
+          initialProps: {
+            ...defaultParams,
+            skipValidation: false,
+          },
+        },
+      );
+
+      await fastWaitFor(() => {
+        expect(result.current.isValid).toBe(true);
+      });
+
+      rerender({
+        ...defaultParams,
+        positionSize: '0.003',
+        skipValidation: true,
+      });
+      expect(result.current.isValid).toBe(false);
+
+      rerender({
+        ...defaultParams,
+        positionSize: '0.003',
+        skipValidation: false,
+      });
+      expect(result.current.isValid).toBe(false);
+      expect(result.current.isValidating).toBe(true);
+
+      act(() => {
+        jest.advanceTimersByTime(1000);
+      });
+
+      await fastWaitFor(() => {
+        expect(result.current.isValid).toBe(true);
+      });
+    });
+
     it('reports a new local error while protocol validation remains debounced', async () => {
       mockValidateOrder.mockResolvedValue({ isValid: true });
       const { result, rerender } = renderHook(
@@ -638,11 +966,76 @@ describe('usePerpsOrderValidation', () => {
       expect(mockValidateOrder).toHaveBeenCalledTimes(2);
     });
 
+    it('shows the venue minimum in the app language', async () => {
+      mockValidateOrder.mockResolvedValue({ isValid: true });
+      I18n.locale = 'de';
+
+      const { result } = renderHook(() =>
+        usePerpsOrderValidation({
+          ...defaultParams,
+          originalUsdAmount: '1',
+          minimumOrderAmount: 10.5,
+        }),
+      );
+      I18n.locale = 'en';
+
+      await fastWaitFor(() => {
+        expect(result.current.errors).toContain('Minimum order size is $10,50');
+      });
+    });
+
+    it('skips the local minimum check while the minimum is unknown', async () => {
+      // Arrange
+      mockValidateOrder.mockResolvedValue({ isValid: true });
+
+      // Act
+      const { result } = renderHook(() =>
+        usePerpsOrderValidation({
+          ...defaultParams,
+          originalUsdAmount: '1',
+          minimumOrderAmount: undefined,
+        }),
+      );
+      await fastWaitFor(() => {
+        expect(result.current.isValidating).toBe(false);
+      });
+
+      // Assert: no Hyperliquid $10 fallback; protocol validation still runs
+      expect(result.current.errors).not.toContain('Minimum order size is $10');
+      expect(mockValidateOrder).toHaveBeenCalled();
+    });
+
+    it('shows the placeholder minimum in a protocol minimum error while the minimum is unknown', async () => {
+      // Arrange
+      mockValidateOrder.mockResolvedValue({
+        isValid: false,
+        error: PERPS_ERROR_CODES.ORDER_SIZE_MIN,
+      });
+
+      // Act
+      const { result } = renderHook(() =>
+        usePerpsOrderValidation({
+          ...defaultParams,
+          originalUsdAmount: '1',
+          minimumOrderAmount: undefined,
+        }),
+      );
+
+      // Assert
+      await fastWaitFor(() => {
+        expect(result.current.errors).toContain('Minimum order size is $---');
+      });
+      expect(result.current.errors).not.toContain(
+        'Minimum order size is $undefined',
+      );
+    });
+
     it('validates immediately when the amount crosses above the minimum', async () => {
       mockValidateOrder.mockResolvedValue({ isValid: true });
       const belowMinimumParams = {
         ...defaultParams,
         originalUsdAmount: '1',
+        minimumOrderAmount: 10,
       };
       const { result, rerender } = renderHook(
         (props) => usePerpsOrderValidation(props),
@@ -921,10 +1314,11 @@ describe('usePerpsOrderValidation', () => {
   });
 
   describe('multiple errors', () => {
-    it('combines multiple validation errors', async () => {
+    it('combines a local balance error with the validation fallback for unclassified protocol text', async () => {
+      const unclassifiedProtocolError = 'Order too small';
       mockValidateOrder.mockResolvedValue({
         isValid: false,
-        error: 'Order too small',
+        error: unclassifiedProtocolError,
       });
 
       const { result } = renderHook(() =>
@@ -946,7 +1340,8 @@ describe('usePerpsOrderValidation', () => {
 
       expect(result.current.isValid).toBe(false);
       expect(result.current.errors).toHaveLength(2);
-      expect(result.current.errors).toContain('Order too small');
+      expect(result.current.errors).toContain('Order validation failed');
+      expect(result.current.errors).not.toContain(unclassifiedProtocolError);
       expect(result.current.errors).toContain(
         'Insufficient balance: need 10.00, have 5',
       );
@@ -994,6 +1389,7 @@ describe('usePerpsOrderValidation', () => {
           ...defaultParams,
           orderForm: { ...defaultOrderForm, amount: '5' },
           originalUsdAmount: '5',
+          minimumOrderAmount: 10,
           reduceOnly: true,
           isFullClose: true,
           marginRequired: '0',
@@ -1149,7 +1545,9 @@ describe('usePerpsOrderValidation', () => {
           expect(result.current.isValidating).toBe(false);
         });
 
-        expect(result.current.isValid).toBe(false);
+        // A wrong-side trigger is advice, not a blocker: the user is told
+        // about it and can still place the order.
+        expect(result.current.isValid).toBe(true);
         expect(result.current.errors).toEqual([]);
         expect(result.current.fieldIssues).toEqual(
           expect.arrayContaining([

@@ -17,6 +17,7 @@ import {
   getPerpsDisplaySymbol,
   PERPS_CONSTANTS,
   PERPS_EVENT_VALUE,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
 import type { PerpsTransaction } from '../../types/transactionHistory';
 import PerpsTokenLogo from '../PerpsTokenLogo';
@@ -42,11 +43,13 @@ import { usePerpsNetwork } from '../../hooks/usePerpsNetwork';
 
 interface PerpsMarketTradesListProps {
   symbol: string; // Market symbol to filter trades
+  providerId?: PerpsProviderType; // Venue of the market; hides other venues' fills
   iconSize?: number;
 }
 
 const PerpsMarketTradesList: React.FC<PerpsMarketTradesListProps> = ({
   symbol,
+  providerId,
   iconSize = HOME_SCREEN_CONFIG.DefaultIconSize,
 }) => {
   const { styles } = useStyles(styleSheet, {});
@@ -59,6 +62,7 @@ const PerpsMarketTradesList: React.FC<PerpsMarketTradesListProps> = ({
   const { fills: marketFills, isInitialLoading: isLoading } =
     usePerpsMarketFills({
       symbol,
+      providerId,
       throttleMs: 0, // Instant updates for real-time activity
     });
 
@@ -101,9 +105,12 @@ const PerpsMarketTradesList: React.FC<PerpsMarketTradesListProps> = ({
   const renderRightContent = useCallback((transaction: PerpsTransaction) => {
     if (!transaction.fill) return null;
 
-    const pnlColor = transaction.fill.isPositive
-      ? TextColor.SuccessDefault
-      : TextColor.ErrorDefault;
+    const pnlColor =
+      transaction.fill.isPositive === undefined
+        ? TextColor.TextDefault
+        : transaction.fill.isPositive
+          ? TextColor.SuccessDefault
+          : TextColor.ErrorDefault;
     return (
       <Text
         variant={TextVariant.BodyMd}
@@ -132,6 +139,7 @@ const PerpsMarketTradesList: React.FC<PerpsMarketTradesListProps> = ({
                 symbol={item.asset}
                 size={iconSize}
                 recyclingKey={`${item.asset}-${item.id}`}
+                providerId={item.providerId}
               />
             </View>
             <View style={styles.tradeInfo}>

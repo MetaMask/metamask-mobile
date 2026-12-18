@@ -18,7 +18,6 @@ import {
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
 const mockFetchAccountsWithActivity = jest.fn();
-const mockCheckIsSeedlessPasswordOutdated = jest.fn();
 const mockImportAccountFromPrivateKey = jest.fn();
 
 jest.mock('@react-navigation/native', () => {
@@ -41,8 +40,6 @@ jest.mock('../../hooks/useAccountsWithNetworkActivitySync', () => ({
 jest.mock('../../../core', () => ({
   ...jest.requireActual('../../../core'),
   Authentication: {
-    checkIsSeedlessPasswordOutdated: () =>
-      mockCheckIsSeedlessPasswordOutdated(),
     importAccountFromPrivateKey: (privateKey: string) =>
       mockImportAccountFromPrivateKey(privateKey),
   },
@@ -88,7 +85,6 @@ describe('ImportPrivateKey', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockCheckIsSeedlessPasswordOutdated.mockResolvedValue(false);
   });
 
   it('calls dismiss function when close button is pressed', () => {
@@ -170,6 +166,34 @@ describe('ImportPrivateKey', () => {
   });
 
   describe('goNext function', () => {
+    it('submits the private key when the keyboard return key is pressed', async () => {
+      mockImportAccountFromPrivateKey.mockResolvedValue(true);
+
+      const { getByTestId } = renderScreen(
+        ImportPrivateKey,
+        { name: 'ImportPrivateKey' },
+        { state: initialState },
+      );
+
+      const privateKeyInput = getByTestId(
+        ImportAccountFromPrivateKeyIDs.PRIVATE_KEY_INPUT_BOX,
+      );
+
+      expect(privateKeyInput.props.submitBehavior).toBe('blurAndSubmit');
+
+      fireEvent.changeText(
+        privateKeyInput,
+        '0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef',
+      );
+      fireEvent(privateKeyInput, 'submitEditing');
+
+      await waitFor(() => {
+        expect(mockImportAccountFromPrivateKey).toHaveBeenCalledWith(
+          '0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef',
+        );
+      });
+    });
+
     it('shows error alert when private key is empty', async () => {
       const { getByTestId } = renderScreen(
         ImportPrivateKey,

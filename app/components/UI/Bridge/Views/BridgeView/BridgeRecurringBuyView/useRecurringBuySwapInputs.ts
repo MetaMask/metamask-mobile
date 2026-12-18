@@ -9,10 +9,8 @@ import {
   selectDestToken,
   selectSourceAmount,
   selectSourceToken,
-  setDestToken,
   setSourceAmount,
   setSourceAmountAsMax,
-  setSourceToken,
 } from '../../../../../../core/redux/slices/bridge';
 import { selectBridgeRecurringBuyFeatureFlags } from '../../../../../../selectors/bridge/featureFlags';
 import { selectRemoteFeatureFlags } from '../../../../../../selectors/featureFlagController';
@@ -23,11 +21,14 @@ import { useBridgeQuoteRequest } from '../../../hooks/useBridgeQuoteRequest';
 import { useIsHardwareWalletForBridge } from '../../../hooks/useIsHardwareWalletForBridge';
 import { useIsNetworkEnabled } from '../../../hooks/useIsNetworkEnabled';
 import { useIsNetworkGasSponsored } from '../../../hooks/useIsNetworkGasSponsored';
+import { useLiveTokenFiatRate } from '../../../hooks/useLiveTokenFiatRate';
 import { useSourceAmountInput } from '../../../hooks/useSourceAmountInput';
 import { useSwitchTokens } from '../../../hooks/useSwitchTokens';
 import { normalizeSourceAmountToMaxLength } from '../../../utils/normalizeSourceAmountToMaxLength';
-import { getDefaultTokenPairForChains } from '../../../utils/tokenUtils';
 import { useBridgeSession } from '../../../hooks/useBridgeSession';
+import { useEnsureSameChainDestToken } from '../../../hooks/useEnsureSameChainDestToken';
+import { useRecurringOrderMinAmount } from '../../../hooks/useRecurringOrderMinAmount';
+import { BridgeTabKey } from '../BridgeView.constants';
 
 export const useRecurringBuySwapInputs = () => {
   const dispatch = useDispatch();
@@ -46,30 +47,7 @@ export const useRecurringBuySwapInputs = () => {
       selectRemoteFeatureFlags(state).enableFiatToggle === true,
   );
 
-  // The view is unmounted/remounted each time its tab is switched away
-  // from/back to (see BridgeView's conditional rendering), so this effect runs
-  // exactly once per "switch into this tab" event as long as enabledChainIds is
-  // a stable reference (which is based on LD flags).
-  // sourceToken/destToken are shared bridge-wide Redux state and can be left
-  // over from another flow (e.g. Market order) whose chain isn't part of this
-  // flow's allowed chains, so always re-anchor both to this flow's default
-  // pair: Ethereum's ETH/mUSD when enabled, otherwise the default pair for the
-  // first enabled chain.
-  useEffect(() => {
-    if (!enabledChainIds) {
-      return;
-    }
-
-    const defaultPair = getDefaultTokenPairForChains(enabledChainIds);
-    if (!defaultPair) {
-      return;
-    }
-
-    dispatch(setSourceToken(defaultPair.sourceToken));
-    if (defaultPair.destToken) {
-      dispatch(setDestToken(defaultPair.destToken));
-    }
-  }, [enabledChainIds, dispatch]);
+  useEnsureSameChainDestToken({ sourceToken, destToken });
 
   const handleSourceAmountChange = useCallback(
     (value: string | undefined) => {
@@ -78,13 +56,21 @@ export const useRecurringBuySwapInputs = () => {
     [dispatch],
   );
 
+  // The API checks the order minimum at the live rate, so a fiat amount is
+  // converted at that same rate for the amount entered to be the one checked.
+  const sourceTokenFiatRate = useLiveTokenFiatRate(sourceToken);
   const sourceAmountInput = useSourceAmountInput({
     isFiatToggleEnabled,
     sourceAmount,
     sourceToken,
+    tokenFiatRate: sourceTokenFiatRate,
     onSourceAmountChange: handleSourceAmountChange,
   });
   const { resetToTokenMode, syncFiatAmountToTokenAmount } = sourceAmountInput;
+  const recurringOrderMinAmount = useRecurringOrderMinAmount({
+    sourceToken,
+    sourceAmount,
+  });
 
   const { destTokenAmount, isLoading } = useBridgeQuoteDataContext();
   const { handleSwitchTokens } = useSwitchTokens();
@@ -92,7 +78,8 @@ export const useRecurringBuySwapInputs = () => {
   const isSourceNetworkGasSponsored = useIsNetworkGasSponsored(
     sourceToken?.chainId,
   );
-  const { latestSourceBalance } = useBridgeSession();
+  const { latestSourceBalance, renderedTab } = useBridgeSession();
+  const isRenderedTab = renderedTab === BridgeTabKey.Recurring;
 
   // Gas sponsorship only covers trades that stay on a single sponsored chain.
   const isQuoteSponsored =
@@ -114,11 +101,13 @@ export const useRecurringBuySwapInputs = () => {
   // Both pickers are restricted to EVM chains, so no destination address is
   // needed: that is only required for bridges involving a non-EVM chain.
   const hasValidBridgeInputs =
+    isRenderedTab &&
     !isHardwareWallet &&
     sourceAmount !== undefined &&
     sourceAmount !== '.' &&
     Boolean(sourceToken?.decimals) &&
-    Boolean(destToken);
+    Boolean(destToken) &&
+    !recurringOrderMinAmount.isBelowMinAmount;
 
   useEffect(() => {
     if (hasValidBridgeInputs) {
@@ -191,9 +180,10 @@ export const useRecurringBuySwapInputs = () => {
     handleSourceMaxPress,
     handleSourcePresetAmountSelect,
     handleSourceTokenPress,
-    isDestAmountLoading: isLoading,
+    isDestAmountLoading: isLoading && !recurringOrderMinAmount.isBelowMinAmount,
     isFlipDisabled: !sourceToken || !destToken || !isDestNetworkEnabled,
     isQuoteSponsored,
+    recurringOrderMinAmount,
     sourceAmount,
     sourceAmountInput,
     sourceToken,

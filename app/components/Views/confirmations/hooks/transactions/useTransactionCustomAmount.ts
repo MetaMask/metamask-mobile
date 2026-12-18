@@ -1,3 +1,4 @@
+import type { Hex } from '@metamask/utils';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTokenFiatRate } from '../tokens/useTokenFiatRates';
 import { BigNumber } from 'bignumber.js';
@@ -13,20 +14,27 @@ import { useTransactionPayPrefetch } from '../pay/useTransactionPayPrefetch';
 import { useUpdateTransactionPayAmount } from '../pay/useUpdateTransactionPayAmount';
 import { getTokenAddress } from '../../utils/transaction-pay';
 import { useParams } from '../../../../../util/navigation/navUtils';
+import { dotAndCommaDecimalFormatter } from '../../../../../util/number/bigint';
+import { ConfirmationParams } from '../../components/confirm/confirm-component';
 import { debounce } from 'lodash';
 import Engine from '../../../../../core/Engine';
+import EngineService from '../../../../../core/EngineService';
 import {
   useIsTransactionPayQuoteLoading,
   useTransactionPayFiatPayment,
   useTransactionPayIsMaxAmount,
   useTransactionPayIsPostQuote,
+  useTransactionPayIsTrueExactOutput,
   useTransactionPayQuotesLastUpdated,
 } from '../pay/useTransactionPayData';
 import { useMMPayFiatConfig } from '../pay/useMMPayFiatConfig';
 import { useRampsBuyLimits } from '../../../../UI/Ramp/hooks/useRampsBuyLimits';
 import { useTransactionPayHasSourceAmount } from '../pay/useTransactionPayHasSourceAmount';
 import { useConfirmationMetricEvents } from '../metrics/useConfirmationMetricEvents';
-import { getMoneyAccountDepositIntent } from '../../../../UI/Money/utils/moneyAccountDepositIntent';
+import {
+  getMoneyAccountDepositIntent,
+  isFullBalanceDepositIntent,
+} from '../../../../UI/Money/utils/moneyAccountDepositIntent';
 import {
   getDepositPrefillAmountInputType,
   MM_PAY_AMOUNT_INPUT_PREFILL_PRESENTED_KEY,
@@ -35,12 +43,21 @@ import {
 } from '../../utils/pay-amount-input-metrics';
 import {
   DepositPrefillStatus,
+  MIN_FIAT_AMOUNT,
   useDepositPrefillAmount,
 } from './useDepositPrefillAmount';
+import { useMoneyAccountDepositAtomic } from '../../../../UI/Money/hooks/useMoneyAccountDepositAtomic';
+import {
+  MONEY_ACCOUNT_DEPOSIT_TYPES,
+  NO_PAY_MAX_BALANCE_TYPES,
+} from '../../constants/confirmations';
+import { decodePaymentTokenAssetId } from '../../../../../util/transactions/payment-token';
+import { useFirstDepositAmountClamp } from './useFirstDepositAmountClamp';
+import { useKeepAmountAfterReplacement } from './useKeepAmountAfterReplacement';
+import { MM_PAY_AMOUNT_INPUT_TYPE_MANUAL_SNAPPED_MAX } from '../custom-amount/useSnapAmountToMax';
 
 export const MAX_LENGTH = 28;
 const DEBOUNCE_DELAY = 300;
-const MIN_FIAT_AMOUNT = 0.01;
 
 interface DepositPrefetchQuoteRequest {
   amountHuman: string;
@@ -52,19 +69,52 @@ interface DepositPrefetchQuoteRequest {
 
 export function useTransactionCustomAmount({
   autoSelectFiatPayment,
+  commitAmount,
   currency,
-}: { autoSelectFiatPayment?: boolean; currency?: string } = {}) {
-  const transactionMeta = useTransactionMetadataRequest() as TransactionMeta;
-  const { chainId, id: transactionId } = transactionMeta;
+  disableDepositPrefill = false,
+  exactOutputAtPar = false,
+}: {
+  autoSelectFiatPayment?: boolean;
+  /**
+   * Writes the amount in place of `updateTransactionPayAmount`, and is the
+   * only writer: amount prefetch and the first deposit clamp stay off, so
+   * the amount is written only when the user commits it. Resolves `true`
+   * when it wrote the amount, `false` when a later commit replaced it.
+   */
+  commitAmount?: (amountHuman: string) => Promise<boolean>;
+  currency?: string;
+  /** Turns deposit prefill off. See `useDepositPrefillAmount`. */
+  disableDepositPrefill?: boolean;
+  /**
+   * When the transaction asks for exact output, the amount entered is the
+   * token amount at par: no fiat rate applies, and the amount is normalized
+   * (`10.` is `10`).
+   */
+  exactOutputAtPar?: boolean;
+} = {}) {
+  // Absent when the caller has no pending transaction.
+  const transactionMeta = useTransactionMetadataRequest();
+  const chainId = transactionMeta?.chainId as Hex;
+  const transactionId = transactionMeta?.id ?? '';
 
-  const isMoneyAccountDeposit = hasTransactionType(transactionMeta, [
-    TransactionType.moneyAccountDeposit,
-  ]);
-  const isAddMusdFlow =
+  const isMoneyAccountDeposit = hasTransactionType(
+    transactionMeta,
+    MONEY_ACCOUNT_DEPOSIT_TYPES,
+  );
+  const isFullBalanceDepositFlow =
     isMoneyAccountDeposit &&
-    getMoneyAccountDepositIntent(transactionMeta?.batchId) === 'addMusd';
+    isFullBalanceDepositIntent(
+      getMoneyAccountDepositIntent(transactionMeta?.batchId),
+    );
 
-  const { amount: defaultAmount } = useParams<{ amount?: string }>();
+  const isMembershipSubscription = hasTransactionType(transactionMeta, [
+    TransactionType.membershipSubscription,
+  ]);
+  const { amount: rawDefaultAmount } = useParams<ConfirmationParams>();
+  const defaultAmount =
+    rawDefaultAmount === undefined
+      ? undefined
+      : dotAndCommaDecimalFormatter(rawDefaultAmount);
   const [amountFiat, setAmountFiat] = useState(defaultAmount ?? '0');
   const [isInputChanged, setInputChanged] = useState(false);
   const [hasInput, setHasInput] = useState(false);
@@ -78,7 +128,9 @@ export function useTransactionCustomAmount({
   const quotesLastUpdated = useTransactionPayQuotesLastUpdated();
   const { setConfirmationMetric } = useConfirmationMetricEvents();
   const [isTokenAmountUpdated, setIsTokenAmountUpdated] = useState(false);
-  const [isPrefillPending, setIsPrefillPending] = useState(isAddMusdFlow);
+  const [isPrefillPending, setIsPrefillPending] = useState(
+    isFullBalanceDepositFlow,
+  );
   const hasPrefilled = useRef(false);
   const userHasEditedRef = useRef(false);
   // Dispatching the metric per keystroke triggers a store-wide selector sweep;
@@ -107,11 +159,15 @@ export function useTransactionCustomAmount({
       }, DEBOUNCE_DELAY),
     [],
   );
-
   const isMaxAmount = useTransactionPayIsMaxAmount();
+  const isTrueExactOutput = useTransactionPayIsTrueExactOutput();
   const isMoneyAccountWithdraw = hasTransactionType(transactionMeta, [
     TransactionType.moneyAccountWithdraw,
   ]);
+  const isPayMaxBalanceUnavailable = hasTransactionType(
+    transactionMeta,
+    NO_PAY_MAX_BALANCE_TYPES,
+  );
   const tokenAddress = getTokenAddress(transactionMeta);
   const tokenFiatRate = useTokenFiatRate(tokenAddress, chainId, currency);
   // Deposit/withdraw amounts are human mUSD and the input is already USD, so
@@ -121,28 +177,73 @@ export function useTransactionCustomAmount({
   // TransactionPayController values the committed `requiredAssets` from the
   // vault chain's, and Total came out short of amount + fee by that spread.
   // The money account itself counts 1 mUSD as $1, so par is the figure every
-  // other surface uses.
+  // other surface uses. A flow with `exactOutputAtPar` (the PredictNext
+  // deposit, USDC on Base) is entered in USD and must encode that amount
+  // exactly, so `$10` is 10.000000 USDC, not 10 divided by a market rate.
+  const isExactOutputAtPar = exactOutputAtPar && isTrueExactOutput;
   const skipFiatRateConversion =
-    isMoneyAccountDeposit || isMoneyAccountWithdraw;
+    isMoneyAccountDeposit || isMoneyAccountWithdraw || isExactOutputAtPar;
   const { balanceUsd } = useTransactionPayBalance({ currency });
   const { payToken } = useTransactionPayToken();
-  const payTokenKey = `${payToken?.chainId ?? ''}:${
-    payToken?.address.toLowerCase() ?? ''
-  }`;
+  const payTokenKey = payToken?.assetId.toLowerCase() ?? '';
+  const payTokenAsset = decodePaymentTokenAssetId(payToken);
 
-  useEffect(() => {
-    userHasEditedRef.current = false;
-    prefetchQuoteRequestRef.current = undefined;
-    prefetchedQuoteAmountHumanRef.current = undefined;
-    prefetchedQuotePayTokenKeyRef.current = undefined;
-    setPrefetchedQuoteAmountHuman(undefined);
-    setPrefetchedQuotePayTokenKey(undefined);
-  }, [payToken?.address, payToken?.chainId]);
+  const applyMoneyAccountAtomic = useMoneyAccountDepositAtomic({
+    payTokenAsset,
+    transactionMeta,
+  });
 
-  const { enabled: isAmountPrefetchEnabled } = useTransactionPayPrefetch();
+  const setIsMax = useCallback(
+    (value: boolean) => {
+      if (!transactionId) {
+        return;
+      }
+
+      const { TransactionPayController } = Engine.context;
+
+      TransactionPayController.setTransactionConfig(transactionId, (config) => {
+        config.isMaxAmount = value;
+        applyMoneyAccountAtomic(config, value);
+      });
+      // Flush synchronously so useUpdateTokenAmount sees isMaxAmount on the commit tick.
+      EngineService.flushState();
+    },
+    [applyMoneyAccountAtomic, transactionId],
+  );
+
+  const resetForTokenChange = useCallback(
+    (keptAcrossReplacement: boolean): void => {
+      if (!keptAcrossReplacement && userHasEditedRef.current && isMaxAmount) {
+        setIsMax(false);
+      }
+      prefetchQuoteRequestRef.current = undefined;
+      prefetchedQuoteAmountHumanRef.current = undefined;
+      prefetchedQuotePayTokenKeyRef.current = undefined;
+      setPrefetchedQuoteAmountHuman(undefined);
+      setPrefetchedQuotePayTokenKey(undefined);
+    },
+    [isMaxAmount, setIsMax],
+  );
+  const { ignoreNextAutomaticTokenChangeRef, keepAmountAfterReplacementRef } =
+    useKeepAmountAfterReplacement({
+      onGenuineTokenChange: resetForTokenChange,
+      payTokenAddress: payTokenAsset?.address,
+      payTokenChainId: payTokenAsset?.chainId,
+      payTokenKey,
+    });
+
+  const { enabled: isPrefetchEnabledForTransaction } =
+    useTransactionPayPrefetch();
+  // A flow with its own `commitAmount` writes the amount only on commit.
+  const hasCustomCommit = commitAmount !== undefined;
+  const isAmountPrefetchEnabled =
+    isPrefetchEnabledForTransaction && !hasCustomCommit;
   const { updateTransactionPayAmount } = useUpdateTransactionPayAmount();
 
-  const depositPrefill = useDepositPrefillAmount({ autoSelectFiatPayment });
+  const depositPrefill = useDepositPrefillAmount({
+    autoSelectFiatPayment,
+    disableDepositPrefill,
+  });
 
   useEffect(() => {
     if (!isAmountPrefetchEnabled) {
@@ -192,8 +293,13 @@ export function useTransactionCustomAmount({
 
   const amountHuman = useMemo(
     () =>
-      getAmountHumanFromFiat(amountFiat, tokenFiatRate, skipFiatRateConversion),
-    [amountFiat, skipFiatRateConversion, tokenFiatRate],
+      getAmountHumanFromFiat(
+        amountFiat,
+        tokenFiatRate,
+        skipFiatRateConversion,
+        isExactOutputAtPar,
+      ),
+    [amountFiat, isExactOutputAtPar, skipFiatRateConversion, tokenFiatRate],
   );
 
   useEffect(() => {
@@ -274,26 +380,15 @@ export function useTransactionCustomAmount({
     updateTransactionPayAmount,
   ]);
 
-  const setIsMax = useCallback(
-    (value: boolean) => {
-      const { TransactionPayController } = Engine.context;
-
-      TransactionPayController.setTransactionConfig(transactionId, (config) => {
-        config.isMaxAmount = value;
-
-        if (isMoneyAccountDeposit) {
-          config.atomic = value ? false : undefined;
-        }
-      });
-    },
-    [isMoneyAccountDeposit, transactionId],
-  );
-
   const updatePendingAmount = useCallback(
     (value: string) => {
-      let newAmount = value.replace(/^0+/, '') || '0';
+      if (isMembershipSubscription) {
+        return;
+      }
+      let newAmount =
+        dotAndCommaDecimalFormatter(value).replace(/^0+/, '') || '0';
 
-      if (newAmount.startsWith('.') || newAmount.startsWith(',')) {
+      if (newAmount.startsWith('.')) {
         newAmount = '0' + newAmount;
       }
 
@@ -313,7 +408,8 @@ export function useTransactionCustomAmount({
         setIsMax(false);
       }
 
-      userHasEditedRef.current = true;
+      userHasEditedRef.current = newAmount !== '0';
+      keepAmountAfterReplacementRef.current = false;
       amountChangeTimeRef.current = Date.now();
 
       if (lastAmountInputTypeRef.current !== 'manual') {
@@ -329,16 +425,21 @@ export function useTransactionCustomAmount({
       setAmountFiat(newAmount);
     },
     [
+      isMembershipSubscription,
       isFiatBuyLimited,
       fiatMaxAmount,
       isMaxAmount,
+      keepAmountAfterReplacementRef,
       setIsMax,
       setConfirmationMetric,
     ],
   );
 
   const updatePendingAmountPercentage = useCallback(
-    (percentage: number): boolean => {
+    (percentage: number, inputType = `${percentage}%`): boolean => {
+      if (isMembershipSubscription) {
+        return false;
+      }
       if (!balanceUsd) {
         // No balance to derive a percentage/Max amount from — signal the caller
         // that nothing was applied so it can avoid submitting the page.
@@ -375,16 +476,25 @@ export function useTransactionCustomAmount({
         return false;
       }
 
-      lastAmountInputTypeRef.current = `${percentage}%`;
+      if (inputType !== MM_PAY_AMOUNT_INPUT_TYPE_MANUAL_SNAPPED_MAX) {
+        userHasEditedRef.current = false;
+      }
+
+      lastAmountInputTypeRef.current = inputType;
       amountChangeTimeRef.current = Date.now();
 
       setConfirmationMetric({
         properties: {
-          mm_pay_amount_input_type: `${percentage}%`,
+          mm_pay_amount_input_type: inputType,
         },
       });
 
-      if (percentage === 100) {
+      // For types in `NO_PAY_MAX_BALANCE_TYPES` (e.g. Lighter withdraw) Pay
+      // does not resolve the source balance for Max, and fees are charged on
+      // top of the amount sent. So Max is requested as the entered balance net
+      // of the fee (see `useUpdateTransactionPayAmount`) rather than as
+      // `isMaxAmount`.
+      if (percentage === 100 && !isPayMaxBalanceUnavailable) {
         setIsMax(true);
       } else if (isMaxAmount) {
         setIsMax(false);
@@ -393,17 +503,55 @@ export function useTransactionCustomAmount({
       setAmountFiat(newAmount);
       return true;
     },
-    [balanceUsd, isMaxAmount, setIsMax, setConfirmationMetric],
+    [
+      balanceUsd,
+      isPayMaxBalanceUnavailable,
+      isMaxAmount,
+      isMembershipSubscription,
+      setIsMax,
+      setConfirmationMetric,
+    ],
   );
+
+  const amountHumanFromFiat = useCallback(
+    (value: string): string =>
+      getAmountHumanFromFiat(
+        value,
+        tokenFiatRate,
+        skipFiatRateConversion,
+        isExactOutputAtPar,
+      ),
+    [isExactOutputAtPar, skipFiatRateConversion, tokenFiatRate],
+  );
+
+  const { isClampCommitFailed, isClampCommitPending } =
+    useFirstDepositAmountClamp({
+      amountFiat,
+      amountHumanFromFiat,
+      balanceUsd,
+      disabled: hasCustomCommit,
+      ignoreNextAutomaticTokenChangeRef,
+      keepAmountAfterReplacementRef,
+      setAmountFiat,
+      skipFiatRateConversion,
+      tokenFiatRate,
+      transactionId,
+      transactionMeta,
+      updateTransactionPayAmount,
+    });
 
   const isDepositPrefilled =
     depositPrefill.status === DepositPrefillStatus.Prefilled;
   const prevHasPrefilled = useRef(isDepositPrefilled);
   useEffect(() => {
+    // Keep the original payment amount through token/account changes; prefill
+    // readiness still triggers quote preparation in CustomAmountInfo.
+    if (isMembershipSubscription) {
+      return;
+    }
     // Skip if the user has manually typed on the keypad — a transient
-    // hasPrefilled toggle (from tokenKey changes) must not overwrite
-    // their input. The ref resets when the pay token genuinely changes.
-    if (userHasEditedRef.current) {
+    // hasPrefilled toggle or pay token switch must not overwrite their input.
+    if (userHasEditedRef.current || keepAmountAfterReplacementRef.current) {
       prevHasPrefilled.current = isDepositPrefilled;
       return;
     }
@@ -412,14 +560,10 @@ export function useTransactionCustomAmount({
     // Clearing to $0 in that gap is what made the prefill disappear.
     if (isDepositPrefilled || depositPrefill.prefillAmount !== undefined) {
       amountChangeTimeRef.current = Date.now();
-      // Uncapped percentage prefills go through the same Max/percentage path
-      // as the keypad buttons so money-account Max gets isMaxAmount —
-      // matching other Max deposits. Limit-capped amounts are not a true Max
-      // and must use the literal value.
-      if (
-        depositPrefill.percentage !== undefined &&
-        !depositPrefill.isLimitCapped
-      ) {
+      // Percentage prefills go through the same Max/percentage path as the
+      // keypad buttons so money-account Max gets isMaxAmount — matching other
+      // Max deposits.
+      if (depositPrefill.percentage !== undefined) {
         updatePendingAmountPercentage(depositPrefill.percentage);
       } else {
         setAmountFiat(depositPrefill.prefillAmount ?? '0');
@@ -430,7 +574,6 @@ export function useTransactionCustomAmount({
       // prefill_presented survives later manual / % edits.
       const prefillInputType = getDepositPrefillAmountInputType({
         percentage: depositPrefill.percentage,
-        isLimitCapped: depositPrefill.isLimitCapped,
       });
       lastAmountInputTypeRef.current = prefillInputType;
       setConfirmationMetric({
@@ -450,11 +593,12 @@ export function useTransactionCustomAmount({
     // of waiting for hasPrefilled to toggle. Same-token balance updates do not
     // change payTokenKey, so the one-shot prefill is preserved.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDepositPrefilled, payTokenKey]);
+  }, [isDepositPrefilled, payTokenKey, isMembershipSubscription]);
 
   useEffect(() => {
     if (
-      isAddMusdFlow &&
+      isFullBalanceDepositFlow &&
+      !isMembershipSubscription &&
       balanceUsd &&
       balanceUsd > 0 &&
       !hasPrefilled.current
@@ -472,16 +616,29 @@ export function useTransactionCustomAmount({
       setIsPrefillPending(false);
     }
   }, [
-    isAddMusdFlow,
+    isFullBalanceDepositFlow,
+    isMembershipSubscription,
     balanceUsd,
     setConfirmationMetric,
     updatePendingAmountPercentage,
   ]);
 
-  const updateTokenAmount = useCallback(async () => {
-    await updateTransactionPayAmount(amountHuman);
+  /**
+   * Writes the current amount onto the confirmation.
+   *
+   * @returns `true` when the amount was written. Only a `commitAmount` can
+   * answer `false`, when a later commit replaced it.
+   */
+  const updateTokenAmount = useCallback(async (): Promise<boolean> => {
+    let isWritten = true;
+    if (commitAmount) {
+      isWritten = await commitAmount(amountHuman);
+    } else {
+      await updateTransactionPayAmount(amountHuman);
+    }
     setIsTokenAmountUpdated(true);
-  }, [amountHuman, updateTransactionPayAmount]);
+    return isWritten;
+  }, [amountHuman, commitAmount, updateTransactionPayAmount]);
 
   useEffect(() => {
     if (isTokenAmountUpdated && (hasSourceAmount || isPostQuote)) {
@@ -518,7 +675,7 @@ export function useTransactionCustomAmount({
     hasInput,
     hasPrefetchedQuote,
     // Exposed so callers can tell a keypad the user is typing on apart from
-    // one opened for them. Resets when the pay token changes.
+    // one opened for them. Resets when cleared to zero or replaced by a percentage preset.
     hasUserEditedAmountRef: userHasEditedRef,
     depositPrefillStatus: depositPrefill.status,
     isInputChanged,
@@ -526,6 +683,8 @@ export function useTransactionCustomAmount({
     updatePendingAmount,
     updatePendingAmountPercentage,
     updateTokenAmount,
+    isClampCommitPending,
+    isClampCommitFailed,
   };
 }
 
@@ -533,7 +692,13 @@ function getAmountHumanFromFiat(
   amountFiatValue: string,
   tokenFiatRate: number | undefined,
   skipFiatRateConversion: boolean,
+  isExactOutputAtPar: boolean,
 ): string {
+  if (isExactOutputAtPar) {
+    const amount = new BigNumber(amountFiatValue || '0');
+    return amount.isFinite() ? amount.toFixed() : '0';
+  }
+
   if (skipFiatRateConversion) {
     return amountFiatValue || '0';
   }

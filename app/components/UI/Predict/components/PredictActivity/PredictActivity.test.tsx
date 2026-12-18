@@ -22,6 +22,7 @@ jest.mock('../../../../hooks/useAnalytics/useAnalytics', () => ({
 }));
 
 jest.mock('../../../../../../locales/i18n', () => ({
+  locale: 'en',
   strings: jest.fn((key: string) => {
     const mockStrings: Record<string, string> = {
       'predict.transactions.buy_title': 'Buy',
@@ -76,6 +77,9 @@ describe('PredictActivity', () => {
       render(<PredictActivity item={item} />);
 
       expect(screen.getByText('Buy')).toBeOnTheScreen();
+      expect(screen.getByText('Buy')).toHaveStyle({
+        fontFamily: 'Inter-Medium',
+      });
       expect(screen.getByText('Will ETF be approved?')).toBeOnTheScreen();
       expect(screen.getByText('-$1,234.50')).toBeOnTheScreen();
       expect(screen.getByText('1.5%')).toBeOnTheScreen();
@@ -163,6 +167,8 @@ describe('PredictActivity', () => {
         expect.objectContaining({
           transaction_type: 'predict_buy',
           monetized_primitive: MonetizedPrimitive.Predict,
+          venue: 'polymarket',
+          predict_implementation: 'legacy',
         }),
       );
       expect(mockTrackEvent).toHaveBeenCalled();

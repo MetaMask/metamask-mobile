@@ -3,19 +3,10 @@ import React, {
   useState,
   useCallback,
   useRef,
-  useContext,
   useMemo,
 } from 'react';
-import {
-  Alert,
-  TouchableOpacity,
-  Animated,
-  Dimensions,
-  Keyboard,
-  Platform,
-  TextInput,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Alert, Animated, Dimensions, Keyboard, TextInput } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSelector, useDispatch } from 'react-redux';
 import {
   KeyboardAwareScrollView,
@@ -57,30 +48,30 @@ import { passwordSet, seedphraseBackedUp } from '../../../actions/user';
 import { QRTabSwitcherScreens } from '../../../components/Views/QRTabSwitcher';
 import { setLockTime } from '../../../actions/settings';
 import { strings } from '../../../../locales/i18n';
+import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
+import FooterGlass from '../../../component-library/components-temp/FooterGlass';
 import { ScreenshotDeterrent } from '../../UI/ScreenshotDeterrent';
 import Routes from '../../../constants/navigation/Routes';
 import { PREVIOUS_SCREEN, ONBOARDING } from '../../../constants/navigation';
-import { RESET_PASSWORD_GUIDE_URL } from '../../../constants/urls';
 import {
   Box,
   BoxAlignItems,
   BoxFlexDirection,
-  BoxJustifyContent,
-  Button,
+  ButtonIcon,
   ButtonSize,
-  ButtonVariant,
   FontWeight,
-  HeaderStandard,
+  HelpText,
+  HelpTextSeverity,
+  IconName,
+  IconColor,
   Label,
   Text,
   TextColor,
-  TextVariant,
-  Icon,
-  IconName,
-  IconSize,
-  IconColor,
-  Checkbox,
   TextField,
+  TextVariant,
+  TitleStandard,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { Authentication } from '../../../core';
@@ -90,17 +81,12 @@ import { passcodeType } from '../../../util/authentication';
 import { ImportFromSeedSelectorsIDs } from './ImportFromSeed.testIds';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { ChoosePasswordSelectorsIDs } from '../ChoosePassword/ChoosePassword.testIds';
+import PasswordResetWarningSheet from '../shared/PasswordResetWarningSheet/PasswordResetWarningSheet';
 import trackOnboarding from '../../../util/metrics/TrackOnboarding/trackOnboarding';
 import { useOnboardingLoadingStallTracker } from '../../../util/onboarding/hooks/useOnboardingLoadingStallTracker';
 import { ONBOARDING_LOADING_STALL_SCREEN } from '../../../util/onboarding/onboardingLoadingStallTracking';
 import { AnalyticsEventBuilder } from '../../../util/analytics/AnalyticsEventBuilder';
 import { selectWalletSetupCompletedAttributionAnalyticsProps } from '../../../selectors/attribution';
-import { ToastContext } from '../../../component-library/components/Toast/Toast.context';
-import { ToastVariants } from '../../../component-library/components/Toast/Toast.types';
-import {
-  IconName as ToastIconName,
-  IconColor as ToastIconColor,
-} from '../../../component-library/components/Icons/Icon';
 import { SRP_LENGTHS, SPACE_CHAR, PASSCODE_NOT_SET_ERROR } from './constant';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import {
@@ -121,14 +107,28 @@ import {
 import { v4 as uuidv4 } from 'uuid';
 import SrpInputGrid, { SrpInputGridRef } from '../../UI/SrpInputGrid';
 import SrpWordSuggestions from '../../UI/SrpWordSuggestions';
-import { selectAddDeviceSyncEnabled } from '../../../selectors/featureFlagController/addDeviceSync';
-import { selectQrSyncImportMnemonic } from '../../../selectors/qrSyncController';
+import { selectQrSyncEnabled } from '../../../selectors/featureFlagController/qrSync';
+import {
+  selectQrSyncImportMnemonic,
+  selectQrSyncImportSummary,
+} from '../../../selectors/qrSyncController';
 import { fetchImportedWalletFundingAmountRange } from '../../../util/analytics/fundingAmountRange';
 import { OnboardingScreenIds } from '../../../hooks/performance/onboardingPerformanceIds';
 import { useNavigationPerformance } from '../../../hooks/performance/useNavigationPerformance';
 import { useScreenPerformance } from '../../../hooks/performance/useScreenPerformance';
+import QrSyncImportSummary from './QrSyncImportSummary';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
+export const QR_SYNC_IMPORT_SUMMARY_STEP = 2;
+
+type StepTransitionDirection = 'auto' | 'forward' | 'backward';
+
+export const isForwardStepTransition = (
+  currentStep: number,
+  nextStep: number,
+  direction: StepTransitionDirection = 'auto',
+) =>
+  direction === 'forward' || (direction === 'auto' && nextStep > currentStep);
 
 type TrackFn = (
   event: IMetaMetricsEvent | ITrackingEvent,
@@ -216,13 +216,14 @@ const PasswordVisibilityToggle = ({
   onToggle,
   testID,
 }: PasswordVisibilityToggleProps) => (
-  <TouchableOpacity onPress={onToggle} testID={testID}>
-    <Icon
-      name={isVisible ? IconName.Eye : IconName.EyeSlash}
-      size={IconSize.Lg}
-      color={IconColor.IconAlternative}
-    />
-  </TouchableOpacity>
+  <ButtonIcon
+    iconName={isVisible ? IconName.Eye : IconName.EyeSlash}
+    iconProps={{
+      color: IconColor.IconAlternative,
+    }}
+    onPress={onToggle}
+    testID={testID}
+  />
 );
 
 /**
@@ -240,16 +241,17 @@ const ImportFromSecretRecoveryPhrase = () => {
   const dispatch = useDispatch();
   const isQrSyncImport = Boolean(route?.params?.qrSyncImport);
   const qrSyncMnemonic = useSelector(selectQrSyncImportMnemonic);
+  const qrSyncImportSummary = useSelector(selectQrSyncImportSummary);
   const walletSetupCompletedAttributionProps = useSelector(
     selectWalletSetupCompletedAttributionAnalyticsProps,
   );
   const { themeAppearance } = useTheme();
   const tw = useTailwind();
-  const isAddDeviceSyncEnabled = useSelector(selectAddDeviceSyncEnabled);
+  const { top: safeAreaTop, bottom: safeAreaBottom } = useSafeAreaInsets();
+  const isQrSyncEnabled = useSelector(selectQrSyncEnabled);
 
   const confirmPasswordInputRef = useRef<TextInput | null>(null);
 
-  const { toastRef } = useContext(ToastContext);
   const passwordSetupAttemptTraceCtxRef = useRef<TraceContext | null>(null);
 
   const [password, setPassword] = useState('');
@@ -272,9 +274,15 @@ const ImportFromSecretRecoveryPhrase = () => {
 
   const [error, setError] = useState('');
   const [hideSeedPhraseInput, setHideSeedPhraseInput] = useState(true);
-  const [seedPhrase, setSeedPhrase] = useState<string[]>(['']);
-  const [currentStep, setCurrentStep] = useState(0);
-  const [learnMore, setLearnMore] = useState(false);
+  // QR sync must not mount on the SRP step (flash) — start on summary and
+  // seed from Redux when the mnemonic is already present at navigate time.
+  const [seedPhrase, setSeedPhrase] = useState<string[]>(() =>
+    isQrSyncImport && qrSyncMnemonic ? qrSyncMnemonic.split(SPACE_CHAR) : [''],
+  );
+  const [currentStep, setCurrentStep] = useState(() =>
+    isQrSyncImport ? QR_SYNC_IMPORT_SUMMARY_STEP : 0,
+  );
+  const [isWarningSheetVisible, setIsWarningSheetVisible] = useState(false);
   const [showPasswordIndex, setShowPasswordIndex] = useState<number[]>([0, 1]);
   const [isPasswordFieldFocused, setIsPasswordFieldFocused] = useState(false);
 
@@ -312,11 +320,14 @@ const ImportFromSecretRecoveryPhrase = () => {
     setError('');
   }, [seedPhrase]);
 
+  // Late-arriving mnemonic (Redux lag behind navigate). Always take the
+  // extension payload — do not keep SRP words typed during the lag window.
   useEffect(() => {
-    if (isQrSyncImport && qrSyncMnemonic) {
-      setSeedPhrase(qrSyncMnemonic.split(SPACE_CHAR));
-      setCurrentStep(1);
+    if (!isQrSyncImport || !qrSyncMnemonic) {
+      return;
     }
+    setSeedPhrase(qrSyncMnemonic.split(SPACE_CHAR));
+    setCurrentStep((step) => (step === 0 ? QR_SYNC_IMPORT_SUMMARY_STEP : step));
   }, [isQrSyncImport, qrSyncMnemonic]);
 
   // Ownership marker: this screen is also reachable outside onboarding (e.g. the QR device-sync
@@ -404,13 +415,17 @@ const ImportFromSecretRecoveryPhrase = () => {
   }, [hideSeedPhraseInput, navigation]);
 
   const animateToStep = useCallback(
-    (nextStep: number) => {
+    (nextStep: number, direction: StepTransitionDirection = 'auto') => {
       if (isTestEnvironment) {
         setCurrentStep(nextStep);
         return;
       }
 
-      const isForward = nextStep > currentStep;
+      const isForward = isForwardStepTransition(
+        currentStep,
+        nextStep,
+        direction,
+      );
       const exitValue = isForward ? -SCREEN_WIDTH : SCREEN_WIDTH;
       const enterValue = isForward ? SCREEN_WIDTH : -SCREEN_WIDTH;
 
@@ -433,25 +448,29 @@ const ImportFromSecretRecoveryPhrase = () => {
 
   const onBackPress = () => {
     if (isQrSyncImport) {
-      Promise.resolve(messenger.call('QrSyncController:resetState')).catch(
-        () => undefined,
-      );
+      if (currentStep === 1) {
+        animateToStep(QR_SYNC_IMPORT_SUMMARY_STEP, 'backward');
+      }
+      return;
     }
-    if (currentStep === 0 || (isQrSyncImport && currentStep === 1)) {
+
+    if (currentStep === 0) {
       navigation.goBack();
-    } else {
-      animateToStep(currentStep - 1);
+      return;
     }
+
+    animateToStep(currentStep - 1);
   };
 
-  // The header is rendered in-screen via HeaderStandard, so hide the native one.
-  const updateNavBar = useCallback(() => {
-    navigation.setOptions({ headerShown: false });
-  }, [navigation]);
-
+  // QR sync uses the in-screen JS header (`isNativeHeaderEnabled={false}`).
+  // Regular SRP import hands the bar to HeaderStandardGlass — do not call
+  // setOptions({ headerShown: false }) there or the iOS 26 native bar stays hidden.
   useEffect(() => {
-    updateNavBar();
-  }, [updateNavBar, currentStep]);
+    if (!isQrSyncImport) {
+      return;
+    }
+    navigation.setOptions({ headerShown: false });
+  }, [isQrSyncImport, navigation]);
 
   useEffect(() => {
     let cancelled = false;
@@ -507,14 +526,11 @@ const ImportFromSecretRecoveryPhrase = () => {
       .filter((item) => item !== '');
     const phrase = trimmedWords.join(SPACE_CHAR);
     if (!SRP_LENGTHS.includes(trimmedWords.length)) {
-      toastRef?.current?.showToast({
-        variant: ToastVariants.Icon,
-        labelOptions: [
-          { label: strings('import_from_seed.seed_phrase_length_error') },
-        ],
+      toast({
+        title: strings('import_from_seed.seed_phrase_length_error'),
+        severity: ToastSeverity.Danger,
         hasNoTimeout: false,
-        iconName: ToastIconName.Error,
-        iconColor: ToastIconColor.Error,
+        showCloseButton: false,
       });
       return false;
     }
@@ -550,9 +566,8 @@ const ImportFromSecretRecoveryPhrase = () => {
       password === '' ||
       confirmPassword === '' ||
       password !== confirmPassword ||
-      !learnMore ||
       password.length < MIN_PASSWORD_LENGTH,
-    [password, confirmPassword, learnMore],
+    [password, confirmPassword],
   );
 
   const isPasswordTooShort = useMemo(
@@ -572,7 +587,7 @@ const ImportFromSecretRecoveryPhrase = () => {
     });
   };
 
-  const onPressImport = async () => {
+  const getParsedSeedForImport = async (): Promise<string | null> => {
     // Drop blank grid slots before parsing (e.g. trailing empty after Space)
     const trimmedSeedPhrase = seedPhrase
       .map((item) => item.trim())
@@ -581,9 +596,7 @@ const ImportFromSecretRecoveryPhrase = () => {
     const vaultSeed = await parseVaultValue(password, trimmedSeedPhrase);
     const parsedSeed = parseSeedPhrase(vaultSeed || trimmedSeedPhrase);
 
-    if (loading) return;
-    track(MetaMetricsEvents.WALLET_IMPORT_ATTEMPTED);
-    let setupError = null;
+    let setupError: string | null = null;
     if (!passwordRequirementsMet(password)) {
       setupError = strings('import_from_seed.password_length_error');
     } else if (password !== confirmPassword) {
@@ -601,8 +614,15 @@ const ImportFromSecretRecoveryPhrase = () => {
         wallet_setup_type: 'import',
         error_type: setupError,
       });
-      return;
+      return null;
     }
+
+    return parsedSeed;
+  };
+
+  const runWalletImport = async (parsedSeed: string) => {
+    if (loading) return;
+    track(MetaMetricsEvents.WALLET_IMPORT_ATTEMPTED);
 
     setLoading(true);
     // perf_fix: trace-registry-v1 — fetch parent from trace registry instead of route params
@@ -689,21 +709,75 @@ const ImportFromSecretRecoveryPhrase = () => {
         },
       ],
     });
+    const optinMetricsParams = {
+      accountType: AccountType.Imported,
+      successFlow: ONBOARDING_SUCCESS_FLOW.IMPORT_FROM_SEED_PHRASE,
+    };
     endTrace({ name: TraceName.OnboardingSRPAccountImportTime });
     endTrace({ name: TraceName.OnboardingExistingSrpImport });
     endTrace({ name: TraceName.OnboardingJourneyOverall });
 
-    if (isMetricsEnabled()) {
+    // QR sync opens Import SRP on AppFlow (alongside AddDevice / scanner).
+    // OptinMetrics and SuccessFlow live under OnboardingNav, so resetting this
+    // navigator to those names is a no-op and leaves the password screen up.
+    if (isQrSyncImport) {
+      navigation.reset({
+        index: 0,
+        routes: [
+          {
+            name: Routes.ONBOARDING.ROOT_NAV,
+            params: {
+              screen: Routes.ONBOARDING.NAV,
+              params: isMetricsEnabled()
+                ? {
+                    screen: Routes.ONBOARDING.SUCCESS_FLOW,
+                    params: {
+                      screen: Routes.ONBOARDING.SUCCESS,
+                      params: {
+                        successFlow:
+                          ONBOARDING_SUCCESS_FLOW.IMPORT_FROM_SEED_PHRASE,
+                      },
+                    },
+                  }
+                : {
+                    screen: Routes.ONBOARDING.OPTIN_METRICS,
+                    params: optinMetricsParams,
+                  },
+            },
+          },
+        ],
+      });
+    } else if (isMetricsEnabled()) {
       navigation.dispatch(resetAction);
     } else {
-      navigation.navigate('OptinMetrics', {
-        accountType: AccountType.Imported,
-        successFlow: ONBOARDING_SUCCESS_FLOW.IMPORT_FROM_SEED_PHRASE,
-      });
+      navigation.navigate('OptinMetrics', optinMetricsParams);
     }
   };
 
+  const onPressCreatePassword = async () => {
+    if (loading) return;
+
+    const parsedSeed = await getParsedSeedForImport();
+    if (!parsedSeed) return;
+
+    Keyboard.dismiss();
+    setIsWarningSheetVisible(true);
+  };
+
+  const onDismissWarningSheet = () => {
+    setIsWarningSheetVisible(false);
+  };
+
+  const onConfirmWarningSheet = async () => {
+    setIsWarningSheetVisible(false);
+    const parsedSeed = await getParsedSeedForImport();
+    if (!parsedSeed) return;
+    await runWalletImport(parsedSeed);
+  };
+
   const isError = shouldShowPasswordMismatchError(password, confirmPassword);
+  const isQrSyncSummaryStep =
+    isQrSyncImport && currentStep === QR_SYNC_IMPORT_SUMMARY_STEP;
 
   const showWhatIsSeedPhrase = () => {
     track(MetaMetricsEvents.SRP_DEFINITION_CLICKED, {
@@ -714,45 +788,50 @@ const ImportFromSecretRecoveryPhrase = () => {
     });
   };
 
-  const learnMoreLink = () => {
-    navigation.push('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url: RESET_PASSWORD_GUIDE_URL,
-        title: 'support.metamask.io',
-      },
-    });
-  };
-
   const uniqueId = useMemo(() => uuidv4(), []);
 
   return (
-    <Box twClassName="flex-1 bg-default">
-      <HeaderStandard
-        includesTopInset
-        backButtonProps={{
-          accessibilityLabel: strings('navigation.back'),
-          onPress: onBackPress,
-          testID: ImportFromSeedSelectorsIDs.BACK_BUTTON_ID,
-        }}
-        endButtonIconProps={
-          currentStep === 0
-            ? [
-                {
-                  iconName: IconName.Scan,
-                  onPress: onQrCodePress,
-                  testID: ImportFromSeedSelectorsIDs.QR_CODE_BUTTON_ID,
-                },
-              ]
-            : undefined
-        }
-      />
+    <Box className="flex-1 bg-default">
+      {!isQrSyncSummaryStep ? (
+        <HeaderStandardGlass
+          isFloating={false}
+          // QR sync mounts this screen immediately after SYNC_READY; native bar
+          // setOptions nests with that Redux cascade on iOS 26.
+          isNativeHeaderEnabled={!isQrSyncImport}
+          includesTopInset
+          backButtonProps={{
+            accessibilityLabel: strings('navigation.back'),
+            onPress: onBackPress,
+            testID: ImportFromSeedSelectorsIDs.BACK_BUTTON_ID,
+          }}
+          endButtonIconProps={
+            currentStep === 0
+              ? [
+                  {
+                    iconName: IconName.Scan,
+                    accessibilityLabel: strings('qr_tab_switcher.scanner_tab'),
+                    onPress: onQrCodePress,
+                    testID: ImportFromSeedSelectorsIDs.QR_CODE_BUTTON_ID,
+                  },
+                ]
+              : undefined
+          }
+        />
+      ) : null}
       <KeyboardAwareScrollView
-        contentContainerStyle={tw.style('flex-grow px-4')}
+        style={tw.style('flex-1', {
+          marginTop: isQrSyncSummaryStep ? safeAreaTop : 0,
+        })}
+        contentContainerStyle={tw.style(
+          currentStep === QR_SYNC_IMPORT_SUMMARY_STEP
+            ? 'flex-1 px-4'
+            : 'flex-grow px-4',
+        )}
         testID={ImportFromSeedSelectorsIDs.CONTAINER_ID}
         keyboardShouldPersistTaps="always"
         keyboardDismissMode="none"
         showsVerticalScrollIndicator={false}
+        scrollEnabled={currentStep !== QR_SYNC_IMPORT_SUMMARY_STEP}
         enabled
       >
         <Animated.View
@@ -762,45 +841,17 @@ const ImportFromSecretRecoveryPhrase = () => {
           ]}
         >
           {currentStep === 0 && (
-            <Box twClassName="gap-y-2">
-              <Box twClassName="gap-y-1.5">
-                <Text
-                  variant={TextVariant.DisplayMd}
-                  color={TextColor.TextDefault}
-                  testID={ImportFromSeedSelectorsIDs.SCREEN_TITLE_ID}
-                >
-                  {strings('import_from_seed.title')}
-                </Text>
-                {isAddDeviceSyncEnabled ? (
-                  <Text
-                    variant={TextVariant.BodyMd}
-                    color={TextColor.TextAlternative}
-                  >
-                    {strings(
-                      'import_from_seed.enter_your_secret_recovery_phrase',
-                    )}{' '}
-                    {strings('import_from_seed.or')}{' '}
-                    <Text
-                      variant={TextVariant.BodyMd}
-                      color={TextColor.PrimaryDefault}
-                      accessibilityRole="link"
-                      onPress={() =>
-                        navigation.navigate(
-                          Routes.ONBOARDING.ADD_DEVICE_TO_WALLET,
-                        )
-                      }
-                      testID={
-                        ImportFromSeedSelectorsIDs.IMPORT_FROM_EXTENSION_LINK_ID
-                      }
-                    >
-                      {strings('import_from_seed.import_wallet_from_extension')}
-                    </Text>
-                  </Text>
-                ) : (
+            <Box className="gap-y-6 pt-3">
+              <TitleStandard
+                title={strings('import_from_seed.title')}
+                titleProps={{
+                  testID: ImportFromSeedSelectorsIDs.SCREEN_TITLE_ID,
+                }}
+                bottomAccessory={
                   <Box
                     flexDirection={BoxFlexDirection.Row}
                     alignItems={BoxAlignItems.Center}
-                    twClassName="gap-1"
+                    className="gap-1"
                   >
                     <Text
                       variant={TextVariant.BodyMd}
@@ -810,21 +861,21 @@ const ImportFromSecretRecoveryPhrase = () => {
                         'import_from_seed.enter_your_secret_recovery_phrase',
                       )}
                     </Text>
-                    <TouchableOpacity
-                      onPress={showWhatIsSeedPhrase}
-                      testID={
-                        ImportFromSeedSelectorsIDs.WHAT_IS_SEEDPHRASE_LINK_ID
-                      }
-                    >
-                      <Icon
-                        name={IconName.Info}
-                        size={IconSize.Md}
-                        color={IconColor.IconAlternative}
+                    {!isQrSyncEnabled && (
+                      <ButtonIcon
+                        iconName={IconName.Info}
+                        iconProps={{
+                          color: IconColor.IconAlternative,
+                        }}
+                        onPress={showWhatIsSeedPhrase}
+                        testID={
+                          ImportFromSeedSelectorsIDs.WHAT_IS_SEEDPHRASE_LINK_ID
+                        }
                       />
-                    </TouchableOpacity>
+                    )}
                   </Box>
-                )}
-              </Box>
+                }
+              />
               <SrpInputGrid
                 ref={srpInputGridRef}
                 seedPhrase={seedPhrase}
@@ -837,30 +888,30 @@ const ImportFromSecretRecoveryPhrase = () => {
                 onCurrentWordChange={setCurrentInputWord}
                 autoFocus={false}
                 includeTopMargin={false}
+                showPasteOnlyWithClipboard
               />
             </Box>
           )}
 
           {currentStep === 1 && (
-            <Box twClassName="gap-y-4 flex-grow">
-              <Box twClassName="gap-y-1">
-                <Text
-                  variant={TextVariant.DisplayMd}
-                  color={TextColor.TextDefault}
-                  testID={ChoosePasswordSelectorsIDs.TITLE_ID}
-                >
-                  {strings('import_from_seed.metamask_password')}
-                </Text>
-                <Text
-                  variant={TextVariant.BodyMd}
-                  color={TextColor.TextAlternative}
-                  testID={ChoosePasswordSelectorsIDs.DESCRIPTION_ID}
-                >
-                  {strings('import_from_seed.metamask_password_description')}
-                </Text>
-              </Box>
+            <Box className="flex-grow gap-y-4 pt-3">
+              <TitleStandard
+                title={strings('import_from_seed.metamask_password')}
+                titleProps={{
+                  testID: ChoosePasswordSelectorsIDs.TITLE_ID,
+                }}
+                bottomAccessory={
+                  <Text
+                    variant={TextVariant.BodyMd}
+                    color={TextColor.TextAlternative}
+                    testID={ChoosePasswordSelectorsIDs.DESCRIPTION_ID}
+                  >
+                    {strings('import_from_seed.metamask_password_description')}
+                  </Text>
+                }
+              />
 
-              <Box twClassName="relative gap-2">
+              <Box className="relative gap-2">
                 <Label
                   variant={TextVariant.BodyMd}
                   fontWeight={FontWeight.Medium}
@@ -896,21 +947,19 @@ const ImportFromSecretRecoveryPhrase = () => {
                     keyboardAppearance: themeAppearance,
                   }}
                 />
-                <Text
-                  variant={TextVariant.BodySm}
-                  color={
-                    isPasswordTooShort
-                      ? TextColor.ErrorDefault
-                      : TextColor.TextAlternative
+                <HelpText
+                  severity={
+                    isPasswordTooShort ? HelpTextSeverity.Danger : undefined
                   }
+                  color={TextColor.TextAlternative}
                 >
                   {strings('choose_password.must_be_at_least', {
                     number: MIN_PASSWORD_LENGTH,
                   })}
-                </Text>
+                </HelpText>
               </Box>
 
-              <Box twClassName="relative gap-2">
+              <Box className="relative gap-2">
                 <Label
                   variant={TextVariant.BodyMd}
                   fontWeight={FontWeight.Medium}
@@ -948,94 +997,60 @@ const ImportFromSecretRecoveryPhrase = () => {
                   }}
                 />
                 {isError && (
-                  <Text
-                    variant={TextVariant.BodySm}
-                    color={TextColor.ErrorDefault}
-                  >
+                  <HelpText severity={HelpTextSeverity.Danger}>
                     {strings('import_from_seed.password_error')}
-                  </Text>
+                  </HelpText>
                 )}
-              </Box>
-
-              <Box
-                flexDirection={BoxFlexDirection.Row}
-                alignItems={BoxAlignItems.Start}
-                justifyContent={BoxJustifyContent.Start}
-                twClassName="gap-2 mt-2 mb-4 bg-background-section rounded-lg p-4"
-              >
-                <Checkbox
-                  onChange={() => setLearnMore(!learnMore)}
-                  isSelected={learnMore}
-                  testID={ChoosePasswordSelectorsIDs.I_UNDERSTAND_CHECKBOX_ID}
-                  accessibilityLabel={
-                    ChoosePasswordSelectorsIDs.I_UNDERSTAND_CHECKBOX_ID
-                  }
-                />
-                <TouchableOpacity
-                  onPress={() => setLearnMore(!learnMore)}
-                  testID={ImportFromSeedSelectorsIDs.CHECKBOX_TEXT_ID}
-                  style={tw.style(
-                    'flex-row items-start justify-start flex-wrap w-[90%] -mt-1.5',
-                  )}
-                >
-                  <Text
-                    variant={TextVariant.BodyMd}
-                    color={TextColor.TextDefault}
-                  >
-                    {strings('import_from_seed.learn_more')}
-                    <Text
-                      variant={TextVariant.BodyMd}
-                      color={TextColor.PrimaryDefault}
-                      onPress={learnMoreLink}
-                      testID={ImportFromSeedSelectorsIDs.LEARN_MORE_LINK_ID}
-                    >
-                      {' ' + strings('reset_password.learn_more')}
-                    </Text>
-                  </Text>
-                </TouchableOpacity>
               </Box>
             </Box>
           )}
+
+          {currentStep === QR_SYNC_IMPORT_SUMMARY_STEP && (
+            <QrSyncImportSummary summary={qrSyncImportSummary} />
+          )}
         </Animated.View>
       </KeyboardAwareScrollView>
-      {currentStep === 1 && (
-        <SafeAreaView
-          edges={['bottom']}
-          style={tw.style(
-            'px-4 w-full gap-y-4',
-            Platform.OS === 'android' ? 'mb-6' : 'mb-4',
-          )}
-        >
-          <Button
-            isLoading={loading}
-            isFullWidth
-            variant={ButtonVariant.Primary}
-            onPress={onPressImport}
-            size={ButtonSize.Lg}
-            isDisabled={isContinueButtonDisabled}
-            testID={ChoosePasswordSelectorsIDs.SUBMIT_BUTTON_ID}
-          >
-            {strings('import_from_seed.import_create_password_cta')}
-          </Button>
-        </SafeAreaView>
-      )}
-      {currentStep === 0 && (
-        <SafeAreaView
-          edges={['bottom']}
-          style={tw.style('px-4 py-4 bg-default')}
-        >
-          <Button
-            variant={ButtonVariant.Primary}
-            onPress={handleContinueImportFlow}
-            isFullWidth
-            size={ButtonSize.Lg}
-            isDisabled={isSRPContinueButtonDisabled}
-            testID={ImportFromSeedSelectorsIDs.CONTINUE_BUTTON_ID}
-          >
-            {strings('import_from_seed.continue')}
-          </Button>
-        </SafeAreaView>
-      )}
+      {/*
+        Figma QR-sync import summary: 16px below the CTA, then the home-
+        indicator inset (WalletRecoveryPassword uses the same pattern).
+      */}
+      <Box
+        className="w-full bg-default pt-2"
+        style={{ paddingBottom: safeAreaBottom + 16 }}
+      >
+        <FooterGlass
+          primaryButtonProps={
+            currentStep === 1
+              ? {
+                  children: strings(
+                    'import_from_seed.import_create_password_cta',
+                  ),
+                  onPress: onPressCreatePassword,
+                  isLoading: loading,
+                  isDisabled: isContinueButtonDisabled,
+                  testID: ChoosePasswordSelectorsIDs.SUBMIT_BUTTON_ID,
+                  size: ButtonSize.Lg,
+                }
+              : currentStep === QR_SYNC_IMPORT_SUMMARY_STEP
+                ? {
+                    children: strings(
+                      'app_settings.add_device.import_summary.create_password',
+                    ),
+                    onPress: () => animateToStep(1, 'forward'),
+                    testID:
+                      ImportFromSeedSelectorsIDs.QR_SYNC_SUMMARY_CREATE_PASSWORD_ID,
+                    size: ButtonSize.Lg,
+                  }
+                : {
+                    children: strings('import_from_seed.continue'),
+                    onPress: handleContinueImportFlow,
+                    isDisabled: isSRPContinueButtonDisabled,
+                    testID: ImportFromSeedSelectorsIDs.CONTINUE_BUTTON_ID,
+                    size: ButtonSize.Lg,
+                  }
+          }
+        />
+      </Box>
       {currentStep === 0 && isKeyboardVisible && (
         <KeyboardStickyView
           offset={{ closed: 0, opened: 0 }}
@@ -1049,6 +1064,11 @@ const ImportFromSecretRecoveryPhrase = () => {
           />
         </KeyboardStickyView>
       )}
+      <PasswordResetWarningSheet
+        isVisible={isWarningSheetVisible}
+        onConfirm={onConfirmWarningSheet}
+        onDismiss={onDismissWarningSheet}
+      />
       <ScreenshotDeterrent enabled isSRP />
     </Box>
   );

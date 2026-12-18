@@ -3,6 +3,7 @@ import {
   Box,
   BoxAlignItems,
   BoxFlexDirection,
+  FontFamily,
   FontWeight,
   Icon,
   IconColor,
@@ -69,7 +70,7 @@ const LeaderboardPositionHeader: React.FC<LeaderboardPositionHeaderProps> = ({
 
   return (
     <Box
-      twClassName="gap-3"
+      className="gap-3"
       testID={LEADERBOARD_POSITION_HEADER_TEST_IDS.CONTAINER}
     >
       {/* Your rank heading + large rank value */}
@@ -77,7 +78,7 @@ const LeaderboardPositionHeader: React.FC<LeaderboardPositionHeaderProps> = ({
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="gap-2"
+          className="gap-2"
         >
           <Text variant={TextVariant.HeadingMd}>
             {strings('rewards.ondo_campaign_stats.label_your_rank')}
@@ -104,7 +105,7 @@ const LeaderboardPositionHeader: React.FC<LeaderboardPositionHeaderProps> = ({
 
         {isLoading ? (
           <>
-            <Skeleton style={tw.style('h-9 w-28 rounded')} />
+            <Skeleton style={tw.style('h-14 w-28 rounded')} />
             {showSubtextRow && (
               <Skeleton style={tw.style('mt-1 h-4 w-full max-w-xs rounded')} />
             )}
@@ -112,8 +113,8 @@ const LeaderboardPositionHeader: React.FC<LeaderboardPositionHeaderProps> = ({
         ) : (
           <>
             <Text
-              variant={TextVariant.DisplayLg}
-              fontWeight={FontWeight.Bold}
+              variant={TextVariant.AmountDisplayLg}
+              fontFamily={FontFamily.Hero}
               testID={LEADERBOARD_POSITION_HEADER_TEST_IDS.RANK_VALUE}
             >
               {rank}
@@ -122,9 +123,9 @@ const LeaderboardPositionHeader: React.FC<LeaderboardPositionHeaderProps> = ({
               <Box
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
-                twClassName="mt-1 w-full"
+                className="mt-1 w-full"
               >
-                <Box twClassName="min-w-0 flex-1">
+                <Box className="min-w-0 flex-1">
                   {showReturn && returnValue && (
                     <Text
                       variant={TextVariant.BodySm}
@@ -158,7 +159,7 @@ const LeaderboardPositionHeader: React.FC<LeaderboardPositionHeaderProps> = ({
             testID={LEADERBOARD_POSITION_HEADER_TEST_IDS.PRIZE_POOL_VALUE}
           />
         ) : (
-          <Box twClassName="flex-1" />
+          <Box className="flex-1" />
         )}
       </Box>
     </Box>

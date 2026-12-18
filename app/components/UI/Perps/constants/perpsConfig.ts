@@ -17,6 +17,7 @@ import {
 import { TokenI } from '../../Tokens/types';
 import {
   PERPS_ADL_URL,
+  PERPS_TROUBLESHOOT_URL,
   METAMASK_SUPPORT_URL,
 } from '../../../../constants/urls';
 import { DAY } from '../../../../constants/time';
@@ -76,14 +77,12 @@ export const isTokenTrustworthyForPerps = (asset: Partial<TokenI>): boolean => {
 // controller-layer consumers.
 
 /**
- * Redesigned confirmations screen header configuration (Perps)
+ * Confirmations screen header configuration (Perps)
  * Controls whether the Perps header is shown when navigating to the confirmation screen
  */
 export const CONFIRMATION_HEADER_CONFIG = {
   /** Default: show Perps header when opening confirmations from Perps flows */
   DefaultShowPerpsHeader: true,
-  /** Hide Perps header when navigating from deposit-and-trade flow */
-  ShowPerpsHeaderForDepositAndTrade: false,
 } as const;
 
 /**
@@ -118,31 +117,17 @@ const TWAP_FILL_HISTORY_PAGE_SIZE = 50;
 // Hyperliquid's `randomize` TWAP option varies individual suborder sizes by
 // up to 20%: https://hyperliquid.gitbook.io/hyperliquid-docs/trading/order-types#twap
 const TWAP_RANDOMIZE_VARIANCE_PERCENT = 20;
-// Hyperliquid submits one TWAP suborder every 30 seconds, so the suborder count
-// is the runtime divided by this interval:
-// https://hyperliquid.gitbook.io/hyperliquid-docs/trading/order-types#twap
-const TWAP_SUBORDER_INTERVAL_SECONDS = 30;
-
 /**
- * Mobile-only TWAP input and copy configuration derived from the controller's
- * executable Hyperliquid limits. Controller v13 caps duration at 1,440 minutes
- * and exposes neither TWAP trigger price nor max price, so Mobile intentionally
- * omits those venue-documented fields until Core owns executable contracts.
+ * Mobile TWAP input, history and copy configuration. The order form validates
+ * against the selected venue's strategy rules from the controller.
  */
 export const PERPS_TWAP_UI_CONFIG = {
   MinutesPerHour: MINUTES_PER_HOUR,
   HoursPerDay: HOURS_PER_DAY,
   SecondsPerMinute: SECONDS_PER_MINUTE,
   MillisecondsPerSecond: MILLISECONDS_PER_SECOND,
-  SuborderIntervalSeconds: TWAP_SUBORDER_INTERVAL_SECONDS,
-  MinimumDurationMinutes: HYPERLIQUID_TWAP_LIMITS.MinDurationMinutes,
   MaximumDurationMinutes: HYPERLIQUID_TWAP_LIMITS.MaxDurationMinutes,
-  MinimumNotionalUsd: HYPERLIQUID_TWAP_LIMITS.MinNotionalUsd,
   DefaultMinutes: String(TWAP_DEFAULT_DURATION_MINUTES),
-  MaximumDays: Math.floor(
-    HYPERLIQUID_TWAP_LIMITS.MaxDurationMinutes /
-      (HOURS_PER_DAY * MINUTES_PER_HOUR),
-  ),
   MaximumHours: HOURS_PER_DAY - 1,
   MaximumMinutes: MINUTES_PER_HOUR - 1,
   DurationRangeI18nValues: {
@@ -187,12 +172,63 @@ export const CHASE_HISTORY_STATUSES: ReadonlySet<ChaseOrder['status']> =
 export const CHASE_RETAINED_STATUSES: ReadonlySet<ChaseOrder['status']> =
   new Set([CHASE_ORDER_STATUS.Active, CHASE_ORDER_STATUS.TerminationPending]);
 
+/** Throttle for the cross margin summary's account and position streams. */
+export const CROSS_MARGIN_SUMMARY_THROTTLE_MS = 1000;
+
 /**
- * Decimal places used when displaying how far a position's current price sits
- * from its liquidation price, as a percentage. Whole-number rounding hid
- * meaningful headroom — a position 0.4% from liquidation displayed as 0%.
+ * Top-of-book throttle for the Pro order form. Best bid/ask classifies a limit
+ * order as maker or taker, which sets the fee estimate and the fee MAX reserves,
+ * and drives the far-price and Scale warnings. Every update re-renders the
+ * whole form, so one per second is enough: a limit the book crosses moves to
+ * the taker fee and reservation on the next update, and the venue prices the
+ * order it receives.
  */
-export const LIQUIDATION_DISTANCE_DECIMALS = 2;
+export const PRO_ORDER_FORM_TOP_OF_BOOK_THROTTLE_MS = 1000;
+
+/**
+ * Order book throttle for the Pro book panel. Lighter streams every book
+ * change, so a short throttle re-renders the ladder many times per second.
+ */
+export const PRO_ORDER_BOOK_THROTTLE_MS = 250;
+
+/** Pro order book throttle on a 2G or 3G connection. */
+export const PRO_ORDER_BOOK_SLOW_NETWORK_THROTTLE_MS = 500;
+
+/** Pro order book throttle on a 2G or 3G connection with low-end hardware. */
+export const PRO_ORDER_BOOK_SLOW_NETWORK_LOW_HARDWARE_THROTTLE_MS = 1000;
+
+/** Cross margin summary throttle on a 2G or 3G connection. */
+export const CROSS_MARGIN_SUMMARY_SLOW_NETWORK_THROTTLE_MS = 3000;
+
+/**
+ * Cross margin summary throttle on a 2G or 3G connection with low-end
+ * hardware, the UX matrix's "rare poll" cell.
+ */
+export const CROSS_MARGIN_SUMMARY_SLOW_NETWORK_LOW_HARDWARE_THROTTLE_MS = 5000;
+
+/**
+ * Hit slop for `ButtonIconSize.Xs` info buttons. The icon is a 20pt box, so
+ * 12pt on each side restores a 44pt target without growing the icon.
+ */
+export const PERPS_INFO_BUTTON_HIT_SLOP = 12;
+
+/**
+ * Decimal places for the take profit / stop loss percentages summarised on
+ * order forms, position rows and the stop-loss prompt (e.g. `TP 25%`).
+ * `PERPS_DISPLAY_PRECISION` in perps-controller 28.0.0 has no TP/SL percent
+ * key; replace this with Core's key once it adds one, so every client shares
+ * the precision. Core `formatRoePercent` is the locale-free input formatter
+ * (2 decimals), so the localized summary does not use it.
+ */
+export const PERPS_TPSL_PERCENT_DISPLAY_DECIMALS = 0;
+
+/**
+ * How long a remove-margin form trusts a fresh read that stopped a removal
+ * over the live stream. Later submissions are still re-checked before sending.
+ */
+export const MARGIN_REMOVAL_FRESH_LIMIT_HOLD_MS = 10_000;
+
+export const OTHER_EXCHANGE_POSITION_BANNER_RESHOW_MS = 24 * 60 * 60 * 1000;
 
 /**
  * TP/SL View UI configuration
@@ -223,6 +259,10 @@ export const TP_SL_VIEW_CONFIG = {
   // default USD configuration which only allows 2 decimal places
   KeypadCurrencyCode: 'USD_PERPS' as const,
   KeypadDecimals: 5,
+
+  // Longest wait for a sheet close animation before confirming anyway.
+  // Comfortably past the animation, short enough not to read as a hang.
+  DismissTimeoutMs: 1000,
 } as const;
 
 /**
@@ -241,17 +281,13 @@ export const LIMIT_PRICE_CONFIG = {
   LongPresets: [-1, -2], // Buy below market for long orders
   ShortPresets: [1, 2], // Sell above market for short orders
 
-  // Maximum allowed deviation of the order price from the reference (mark)
-  // price, as a decimal (0.95 = 95%). HyperLiquid rejects orders whose price is
-  // more than 95% away from the reference price ("oracleRejected"). The check is
-  // ratio-based: the smaller of the order price and the reference price must be
-  // at least (1 - 0.95) = 5% of the larger one. We block submission up front
-  // instead of letting the order fail at the exchange.
-  MaxDeviationFromMarket: 0.95,
-
   // Warn when a limit/scale price is more than 5% from the near-touch
   // (best bid long, best ask short). Equal to 5% does not warn.
   FarFromMarketThreshold: 0.05,
+
+  // Keypad decimal places for the shared USD_PERPS currency override used by
+  // both the full-screen limit-price sheet and the Trade sheet editor.
+  KeypadDecimals: 5,
 } as const;
 
 // Local warning-type literal. PERPS_EVENT_VALUE.WARNING_TYPE has no
@@ -259,8 +295,6 @@ export const LIMIT_PRICE_CONFIG = {
 export const FAR_FROM_MARKET_WARNING_INTERACTION =
   'far_from_market_warning_shown';
 export const FAR_FROM_MARKET_WARNING_TYPE = 'limit_price_far_from_market';
-
-export { FUNDING_RATE_CONFIG } from '@metamask/perps-controller';
 
 export const PAGE_WINDOW_MS = 30 * DAY;
 
@@ -286,6 +320,18 @@ export const MARKET_DATA_FETCH_RETRY_CONFIG = {
   RetryDelayMs: 1000,
 } as const;
 
+/**
+ * Longest a filled market close keeps its market locked while the positions
+ * stream catches up. Bounded so a stalled stream cannot block closing.
+ */
+export const PERPS_CLOSE_STREAM_CONFIRM_TIMEOUT_MS = 10_000;
+
+/**
+ * Longest a pay-with-token order waits, after its deposit confirms on-chain,
+ * for HyperLiquid to credit the Perps balance before giving up on the order.
+ */
+export const PERPS_PAY_WITH_TOKEN_CREDIT_TIMEOUT_MS = 90_000;
+
 /** Extra capability requests after transient provider unavailability. */
 export const PERPS_ORDER_CAPABILITIES_MAX_RETRIES = 2;
 
@@ -297,9 +343,6 @@ export const PERPS_ORDER_CAPABILITIES_RETRY_BASE_DELAY_MS = 500;
  * These constants are only active when __DEV__ is true
  */
 export const DEVELOPMENT_CONFIG = {
-  // Magic number to simulate fee discount state (20% discount)
-  SimulateFeeDiscountAmount: 41,
-
   // Magic number to simulate rewards error state (set order amount to this value)
   SimulateRewardsErrorAmount: 42,
 
@@ -322,7 +365,6 @@ export const HOME_SCREEN_CONFIG = {
   // Note: positions and orders are intentionally uncapped on the home screen —
   // they render in a vertical ScrollView and must show every open entry.
   TrendingMarketsLimit: 5,
-  RecentActivityLimit: 3,
 
   // Carousel display behavior
   CarouselSnapAlignment: 'start' as const,
@@ -351,6 +393,19 @@ export const SUPPORT_CONFIG = {
   Url: METAMASK_SUPPORT_URL,
   TitleKey: 'perps.support.title',
   DescriptionKey: 'perps.support.description',
+} as const;
+
+/**
+ * Service interruption (outage) banner configuration
+ * The FAQ link opens the Perps disruption article so users can manage
+ * positions while trading is degraded. The support link opens the MetaMask
+ * help center through the consent flow, the same destination as the general
+ * contact-support button.
+ */
+export const SERVICE_INTERRUPTION_CONFIG = {
+  FaqUrl: PERPS_TROUBLESHOOT_URL,
+  FaqTitleKey: 'perps.service_interruption.faq_title',
+  SupportUrl: METAMASK_SUPPORT_URL,
 } as const;
 
 /**
@@ -406,6 +461,12 @@ export const PROVIDER_CONFIG = {
   DefaultProvider: 'hyperliquid' as const,
   /** Controller mode that aggregates reads across active providers. */
   AggregatedProvider: 'aggregated' as const,
+  /** Provider whose Scale quantities are normalized by the venue. */
+  VenueSizedScaleProvider: 'lighter' as const,
+  /** Trades from its own balance, so it has no deposit-with-order route. */
+  LighterProvider: 'lighter' as const,
+  /** Only venue the dedicated server-aggregated order-book socket serves. */
+  AggregatedOrderBookProvider: 'hyperliquid' as const,
 } as const;
 
 /** Network mode for perps (testnet vs mainnet). */
@@ -474,3 +535,28 @@ export const MOBILE_PRO_LAYOUT_DEFAULTS = {
   orderBookExpanded: true,
   orderBookPosition: 'right',
 } as const;
+/** Maximum retained development submission/cancellation records and Scale form lifetimes. */
+export const PERPS_UI_OBSERVATION_LIMIT = 50;
+
+/** Perps home Live trades tab. */
+export const PERPS_LIVE_TRADES_CONFIG = {
+  MaxTrades: 5,
+  /** Only trades from traders above this win rate are shown. */
+  MinWinRatePercent: 50,
+  /** Win rates at or above this are highlighted. */
+  HighlightWinRatePercent: 70,
+  /** At most one new trade is added per interval. */
+  RevealIntervalMs: 1_000,
+  /** Live updates start this far before the section scrolls into view. */
+  NearViewportMarginPx: 200,
+  AvatarSize: 40,
+  AnimationDurationMs: 250,
+} as const;
+
+/**
+ * Headroom on the Pay With deposit quote for market orders, as a fraction of
+ * the deposit the order needs. That deposit follows the mark price, and each
+ * new amount makes Pay fetch a new quote and drop the current one. The quote
+ * is kept while it covers the deposit and the order inputs are unchanged.
+ */
+export const PAY_WITH_TOKEN_QUOTE_BUFFER = 0.01;

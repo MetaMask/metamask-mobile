@@ -7,6 +7,9 @@ import Routes from '../../../../../constants/navigation/Routes';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { CardType } from '../../types';
 import { CardActions, CardScreens } from '../../util/metrics';
+import { useSelector } from 'react-redux';
+import { selectCardSelectedCountry } from '../../../../../selectors/cardController';
+import { selectCardApplePayUnavailableCountries } from '../../../../../selectors/featureFlagController/card';
 
 const mockNavigate = jest.fn();
 const mockTrackEvent = jest.fn();
@@ -14,6 +17,11 @@ const mockBuild = jest.fn();
 const mockAddProperties = jest.fn(() => ({ build: mockBuild }));
 const mockCreateEventBuilder = jest.fn(() => ({
   addProperties: mockAddProperties,
+}));
+
+jest.mock('react-redux', () => ({
+  ...jest.requireActual('react-redux'),
+  useSelector: jest.fn(),
 }));
 
 jest.mock('@react-navigation/native', () => {
@@ -52,24 +60,19 @@ jest.mock('../../../../../../locales/i18n', () => ({
       'card.choose_your_card.virtual_card.price': 'Free',
       'card.choose_your_card.virtual_card.feature_1':
         'Virtual card for Apple Pay and Google Pay',
+      'card.choose_your_card.virtual_card.feature_1_google_pay':
+        'Virtual card for Google Pay',
       'card.choose_your_card.virtual_card.feature_2':
         'Pay with crypto (USDC, USDT, WETH, and more)',
-      'card.choose_your_card.virtual_card.feature_3':
-        '1% USDC cashback on every purchase',
       'card.choose_your_card.metal_card.name': 'Metal Card',
       'card.choose_your_card.metal_card.price': '$199/year',
       'card.choose_your_card.metal_card.everything_in_virtual':
         'Everything in virtual, plus:',
       'card.choose_your_card.metal_card.feature_1':
         'Premium engraved metal card',
-      'card.choose_your_card.metal_card.feature_2':
-        '3% cashback on first $10,000/year',
       'card.choose_your_card.metal_card.feature_3':
         'No foreign transaction fees',
-      'card.choose_your_card.earn_up_to_badge':
-        'Earn up to $300 in cashback annually',
-      'card.choose_your_card.upgrade_to_metal_label':
-        'Or upgrade to Metal for 3x rewards',
+      'card.choose_your_card.upgrade_to_metal_label': 'Or upgrade to Metal',
     };
     return map[key] || key;
   },
@@ -120,6 +123,10 @@ jest.mock('@metamask/design-system-react-native', () => {
   const { TouchableOpacity } = jest.requireActual('react-native');
 
   return {
+    // The glass header's ButtonIconGlass reads this enum at module load.
+
+    ButtonIconSize: jest.requireActual('@metamask/design-system-react-native')
+      .ButtonIconSize,
     HeaderStandard: () => null,
     Box: ({
       children,
@@ -235,7 +242,7 @@ describe('ChooseYourCard', () => {
     });
 
     it('displays virtual card features by default', () => {
-      const { getByText } = render(<ChooseYourCard />);
+      const { getByText, queryByText } = render(<ChooseYourCard />);
 
       expect(
         getByText(strings('card.choose_your_card.virtual_card.feature_1')),
@@ -244,8 +251,11 @@ describe('ChooseYourCard', () => {
         getByText(strings('card.choose_your_card.virtual_card.feature_2')),
       ).toBeOnTheScreen();
       expect(
-        getByText(strings('card.choose_your_card.virtual_card.feature_3')),
-      ).toBeOnTheScreen();
+        queryByText('1% mUSD back on every purchase'),
+      ).not.toBeOnTheScreen();
+      expect(
+        queryByText('Earn up to $300 in mUSD back annually'),
+      ).not.toBeOnTheScreen();
     });
   });
 
@@ -358,6 +368,31 @@ describe('ChooseYourCard', () => {
       });
     });
 
+    it('does not advertise cashback on the metal card', async () => {
+      const { getByTestId, getByText, queryByText } = render(
+        <ChooseYourCard />,
+      );
+
+      fireEvent.press(
+        getByTestId(ChooseYourCardSelectors.UPGRADE_TO_METAL_BUTTON),
+      );
+
+      await waitFor(() => {
+        expect(
+          getByText(strings('card.choose_your_card.metal_card.feature_3')),
+        ).toBeOnTheScreen();
+      });
+      expect(
+        queryByText('3% mUSD back on first $10,000/year'),
+      ).not.toBeOnTheScreen();
+      expect(
+        queryByText('Earn up to $300 in mUSD back annually'),
+      ).not.toBeOnTheScreen();
+      expect(
+        queryByText('Or upgrade to Metal for 3x rewards'),
+      ).not.toBeOnTheScreen();
+    });
+
     it('hides upgrade link after scrolling to metal card', async () => {
       const { getByTestId, queryByTestId } = render(<ChooseYourCard />);
 
@@ -370,6 +405,48 @@ describe('ChooseYourCard', () => {
           queryByTestId(ChooseYourCardSelectors.UPGRADE_TO_METAL_BUTTON),
         ).not.toBeOnTheScreen();
       });
+    });
+  });
+
+  describe('Apple Pay unavailable region', () => {
+    afterEach(() => {
+      (useSelector as jest.Mock).mockReset();
+    });
+
+    it('shows the Google Pay-only feature line when the card country is on the remote list', () => {
+      (useSelector as jest.Mock).mockImplementation(
+        (selector: Parameters<typeof useSelector>[0]) => {
+          if (selector === selectCardSelectedCountry) return 'TH';
+          if (selector === selectCardApplePayUnavailableCountries)
+            return ['TH'];
+          return undefined;
+        },
+      );
+
+      const { getByText, queryByText } = render(<ChooseYourCard />);
+
+      expect(getByText('Virtual card for Google Pay')).toBeOnTheScreen();
+      expect(
+        queryByText('Virtual card for Apple Pay and Google Pay'),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('keeps the default feature line when the card country is not on the remote list', () => {
+      (useSelector as jest.Mock).mockImplementation(
+        (selector: Parameters<typeof useSelector>[0]) => {
+          if (selector === selectCardSelectedCountry) return 'US';
+          if (selector === selectCardApplePayUnavailableCountries)
+            return ['TH'];
+          return undefined;
+        },
+      );
+
+      const { getByText, queryByText } = render(<ChooseYourCard />);
+
+      expect(
+        getByText('Virtual card for Apple Pay and Google Pay'),
+      ).toBeOnTheScreen();
+      expect(queryByText('Virtual card for Google Pay')).not.toBeOnTheScreen();
     });
   });
 });

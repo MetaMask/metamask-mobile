@@ -14,7 +14,7 @@ import {
 import { openPerpsWithdrawPayConfirmation } from '../../../flows/perps.flow.js';
 import { resolveE2EWaitTimeoutMs } from '../../../framework/Constants.js';
 import { Assertions, Utilities } from '../../../framework/index.js';
-import WalletView from '../../../page-objects/wallet/WalletView.js';
+import TabBarComponent from '../../../page-objects/wallet/TabBarComponent.js';
 import PerpsHomeView from '../../../page-objects/Perps/PerpsHomeView.js';
 import TransactionPayConfirmation from '../../../page-objects/Confirmation/TransactionPayConfirmation.js';
 import PayWithModal from '../../../page-objects/Confirmation/PayWithModal.js';
@@ -38,7 +38,9 @@ const PERPS_MONEY_HOLDINGS: TokenHolding[] = [
 appiumTest.describe(
   SmokeConfirmations('MM Pay - Perps withdraw to Money account'),
   () => {
-    appiumTest.describe.configure({ timeout: 300_000 });
+    // Passing CI runs take ~270s (p90 ~295s): 3 emulators share one runner and
+    // UiAutomator2 calls stall under that contention, so 300s left no headroom.
+    appiumTest.describe.configure({ timeout: 420_000 });
 
     appiumTest.skip(
       'withdraws Perps balance directly to Money account',
@@ -94,7 +96,7 @@ appiumTest.describe(
             await PayWithModal.tapMoneyAccount();
 
             await TransactionPayConfirmation.verifyPayWithSymbol(
-              'Money account',
+              'MetaMask Money',
             );
 
             await TransactionPayConfirmation.verifyTransactionFeeVisible();
@@ -114,7 +116,7 @@ appiumTest.describe(
               await PerpsHomeView.tapBackHomeButton();
             }
             await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(20_000));
-            await WalletView.tapActivityButton();
+            await TabBarComponent.tapActivity();
 
             await ActivitiesView.tapTypeFilterChip();
             await ActivitiesView.tapTypeFilterOption('perps');

@@ -5,7 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { InteractionManager, RefreshControl, ScrollView } from 'react-native';
+import { InteractionManager } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,8 +16,6 @@ import {
   Button,
   ButtonSize,
   ButtonVariant,
-  HeaderBase,
-  ButtonIcon,
   ButtonIconSize,
   FontWeight,
   IconName,
@@ -47,12 +45,16 @@ import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../core/Analytics';
 import { MONEY_HUB_EVENTS_CONSTANTS } from '../../UI/Money/constants/moneyHubEvents';
 import { CashTokensFullViewTestIds } from './CashTokensFullView.testIds';
+import HeaderBaseGlass from '../../../component-library/components-temp/HeaderBaseGlass';
+import { PullToRefreshScrollView } from '../../../component-library/components-temp/PullToRefresh';
+import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
 
 const { EVENT_LOCATIONS: MONEY_EVENT_LOCATIONS } = MONEY_HUB_EVENTS_CONSTANTS;
 
 const CashTokensFullView = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const tw = useTailwind();
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const { trackEvent, createEventBuilder } = useAnalytics();
   const { hasMusdBalanceOnAnyChain, tokenBalanceByChain } = useMusdBalance();
 
@@ -120,7 +122,7 @@ const CashTokensFullView = () => {
         .build(),
     );
 
-    goToBuy(
+    void goToBuy(
       {
         assetId: MUSD_TOKEN_ASSET_ID_BY_CHAIN[MUSD_CONVERSION_DEFAULT_CHAIN_ID],
       },
@@ -130,7 +132,7 @@ const CashTokensFullView = () => {
 
   const balanceHeading = useMemo(
     () => (
-      <Box twClassName="px-4 pt-2 pb-3">
+      <Box className="px-4 pb-3 pt-2">
         <Text
           variant={TextVariant.HeadingLg}
           fontWeight={FontWeight.Bold}
@@ -145,20 +147,20 @@ const CashTokensFullView = () => {
 
   return (
     <SafeAreaView style={tw`flex-1 bg-default pb-4`}>
-      <HeaderBase
-        startAccessory={
-          <ButtonIcon
-            size={ButtonIconSize.Md}
-            onPress={handleBackPress}
-            iconName={IconName.ArrowLeft}
-            testID={CashTokensFullViewTestIds.BACK_BUTTON}
-          />
-        }
+      <HeaderBaseGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
+        startButtonIconProps={{
+          size: ButtonIconSize.Md,
+          onPress: handleBackPress,
+          iconName: IconName.ArrowLeft,
+          testID: CashTokensFullViewTestIds.BACK_BUTTON,
+        }}
         style={tw`p-4`}
-        twClassName="h-auto"
+        className="h-auto"
       >
         {strings('money.title')}
-      </HeaderBase>
+      </HeaderBaseGlass>
       {hasMusdBalanceOnAnyChain ? (
         isTokenListReady ? (
           <Tokens
@@ -171,9 +173,8 @@ const CashTokensFullView = () => {
             // entry under the new "Your balance" heading.
             hideSecondaryPriceRow={isMoneyHubEnabled}
             listHeaderComponent={isMoneyHubEnabled ? balanceHeading : undefined}
-            refreshControl={
-              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-            }
+            refreshing={refreshing}
+            onRefresh={onRefresh}
           />
         ) : (
           <CashTokensFullViewSkeleton
@@ -182,12 +183,13 @@ const CashTokensFullView = () => {
           />
         )
       ) : (
-        <ScrollView
-          style={tw`flex-1`}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-          }
+        <PullToRefreshScrollView
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          scrollViewProps={{
+            style: tw`flex-1`,
+            showsVerticalScrollIndicator: false,
+          }}
         >
           {isMoneyHubEnabled && balanceHeading}
           {/*
@@ -199,11 +201,11 @@ const CashTokensFullView = () => {
             row to keep the empty/funded structures visually consistent.
           */}
           <MoneyMusdEmptyBalanceRow onPress={handleEmptyMusdRowPress} />
-        </ScrollView>
+        </PullToRefreshScrollView>
       )}
       {isMoneyHubEnabled && (
-        <Box flexDirection={BoxFlexDirection.Row} twClassName="px-4 pt-4 gap-2">
-          <Box twClassName="flex-1">
+        <Box flexDirection={BoxFlexDirection.Row} className="gap-2 px-4 pt-4">
+          <Box className="flex-1">
             <Button
               testID={CashTokensFullViewTestIds.SWAP_BUTTON}
               variant={ButtonVariant.Primary}
@@ -214,7 +216,7 @@ const CashTokensFullView = () => {
               {strings('money.convert_stablecoins.swap')}
             </Button>
           </Box>
-          <Box twClassName="flex-1">
+          <Box className="flex-1">
             <Button
               testID={CashTokensFullViewTestIds.BUY_BUTTON}
               variant={ButtonVariant.Primary}

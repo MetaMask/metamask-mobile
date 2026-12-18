@@ -4,7 +4,7 @@ import {
   type TransactionMeta,
 } from '@metamask/transaction-controller';
 import type { CaipChainId } from '@metamask/utils';
-import { OrderOrderTypeEnum } from '@consensys/on-ramp-sdk/dist/API';
+import { OrderOrderTypeEnum } from '@metamask/money-mvmt-sdk';
 import {
   FIAT_ORDER_PROVIDERS,
   FIAT_ORDER_STATES,
@@ -28,9 +28,11 @@ import {
   type PerpsTransaction,
 } from '../../../app/components/UI/Perps/types/transactionHistory';
 import {
+  KALSHI_VENUE_CHAIN_ID,
   mapPerpsTransaction,
   type ActivityListItem,
 } from '../../../app/util/activity-adapters';
+import { transformFillsToTransactions } from '../../../app/components/UI/Perps/utils/transactionTransforms';
 
 export const ACTIVITY_CV_ACCOUNT = '0x0000000000000000000000000000000000000001';
 
@@ -1449,6 +1451,40 @@ export const buildPredictClaimActivity = (): PredictActivity => ({
   },
 });
 
+export const ACTIVITY_CV_PREDICT_SETTLEMENT_OUTCOME = 'Spain';
+export const ACTIVITY_CV_PREDICT_SETTLEMENT_TIME_MS = 1_784_505_600_000;
+
+type PredictSettlementListItem = Extract<
+  ActivityListItem,
+  { type: 'predictionSettled' }
+>;
+
+/**
+ * A Kalshi Settlement row as the PredictNext mapper (PRED-1410) will build it:
+ * a winning `yes` Position by default.
+ */
+export const buildPredictSettlementItem = (
+  data: Partial<PredictSettlementListItem['data']> = {},
+): PredictSettlementListItem => ({
+  type: 'predictionSettled',
+  chainId: KALSHI_VENUE_CHAIN_ID,
+  status: 'success',
+  timestamp: ACTIVITY_CV_PREDICT_SETTLEMENT_TIME_MS,
+  hash: 'kalshi-settlement-1',
+  data: {
+    token: { amount: '10', symbol: 'USD', direction: 'in' },
+    eventTitle: 'FIFA World Cup 2026',
+    marketQuestion: ACTIVITY_CV_PREDICT_MARKET_TITLE,
+    outcomeLabel: ACTIVITY_CV_PREDICT_SETTLEMENT_OUTCOME,
+    icon: ACTIVITY_CV_PREDICT_MARKET_ICON,
+    side: 'yes',
+    result: 'yes',
+    shares: '10',
+    realizedPnl: '4.2',
+    ...data,
+  },
+});
+
 /** Remote flag shape that enables PredictActivitySource on ActivityScreen CV. */
 export const activityPredictTradingEnabledFlag = {
   predictTradingEnabled: {
@@ -1531,6 +1567,7 @@ export const initialStateActivity = () =>
           },
           MoneyAccountController: {
             moneyAccounts: {},
+            defaultMoneyAccountId: null,
           },
           NetworkEnablementController: {
             enabledNetworkMap: {
@@ -2541,10 +2578,17 @@ export const buildActivityCvPerpsOverviewOrderFill = (
   };
 };
 
+/**
+ * The row's testID is its transaction id (`ActivityListItemRowLayout` keys on `item.hash`, which
+ * `mapPerpsTransaction` sets from the id). Run through the real transform rather than restated
+ * here, so the id format lives in one place - `transactionTransforms.test.ts` is where its shape
+ * is asserted.
+ */
 export const activityCvPerpsTradeRowHash = (
   kind: ActivityCvPerpsTradeKind,
 ): string =>
-  `${ACTIVITY_CV_PERPS_TRADE_SPECS[kind].id}-${ACTIVITY_CV_PERPS_TRADE_FILL_TIMESTAMPS[kind]}`;
+  transformFillsToTransactions([buildActivityCvPerpsOverviewOrderFill(kind)])[0]
+    .id;
 
 const ACTIVITY_CV_PERPS_ORDER_TIMESTAMP_MS =
   ACTIVITY_CV_PERPS_DEPOSIT_TIMESTAMP_MS + 6000;

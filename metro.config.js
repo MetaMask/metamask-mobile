@@ -53,6 +53,9 @@ const getPolyfills = () => [
 // We should replace path for react-native-fs
 // eslint-disable-next-line import-x/no-nodejs-modules
 const path = require('path');
+
+// Subpath import prefixes -> directories. Keep in sync with package.json "imports".
+const subpathImports = { '#app/': 'app/' };
 const {
   wrapWithReanimatedMetroConfig,
 } = require('react-native-reanimated/metro-config');
@@ -186,7 +189,7 @@ module.exports = function (baseConfig) {
             unstable_enablePackageExports: true,
             assetExts: [...assetExts.filter((ext) => ext !== 'svg'), 'riv'],
             sourceExts: [...sourceExts, 'svg', 'cjs', 'mjs'],
-            resolverMainFields: ['sbmodern', 'react-native', 'browser', 'main'],
+            resolverMainFields: ['react-native', 'browser', 'main'],
             extraNodeModules: {
               ...defaultConfig.resolver.extraNodeModules,
               'node:crypto': require.resolve('react-native-crypto'),
@@ -214,6 +217,22 @@ module.exports = function (baseConfig) {
               'node:buffer': '@craftzdog/react-native-buffer',
             },
             resolveRequest: (context, moduleName, platform) => {
+              if (moduleName[0] === '#') {
+                const prefix = Object.keys(subpathImports).find((p) =>
+                  moduleName.startsWith(p),
+                );
+                if (prefix) {
+                  return context.resolveRequest(
+                    context,
+                    path.join(
+                      __dirname,
+                      subpathImports[prefix],
+                      moduleName.slice(prefix.length),
+                    ),
+                    platform,
+                  );
+                }
+              }
               // Bare package only: subpaths (e.g. jest/mock) must resolve to node_modules.
               // Jest does not remap this package — mapping breaks jest/mock's requireActual().
               if (moduleName === 'react-native-safe-area-context') {
@@ -224,6 +243,19 @@ module.exports = function (baseConfig) {
                     'app/shims/react-native-safe-area-context.tsx',
                   ),
                 };
+              }
+              // WalletConnect relay auth: sign and derive keys with native
+              // ed25519 instead of relay-auth's bundled pure-JS curve (about
+              // 500 ms of JS thread at unlock). The shim re-exports the real
+              // package, so its own import must resolve to it.
+              if (moduleName === '@walletconnect/relay-auth') {
+                const relayAuthShim = path.resolve(
+                  __dirname,
+                  'app/shims/walletconnect-relay-auth.ts',
+                );
+                if (context.originModulePath !== relayAuthShim) {
+                  return { type: 'sourceFile', filePath: relayAuthShim };
+                }
               }
               // reflect-metadata's only job is to add metadata APIs
               // (Reflect.defineMetadata etc.) to the global Reflect object.

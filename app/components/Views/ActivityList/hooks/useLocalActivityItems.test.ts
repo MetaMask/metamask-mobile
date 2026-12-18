@@ -13,7 +13,7 @@ import {
 } from '../../../../selectors/transactionController';
 import { selectBridgeHistoryForAccount } from '../../../../selectors/bridgeStatusController';
 import { selectEvmNetworkConfigurationsByChainId } from '../../../../selectors/networkController';
-import { selectAllTokens } from '../../../../selectors/tokensController';
+import { selectErc20MetadataLookup } from '../../../../selectors/assets/assets-controller';
 import { selectSelectedAccountGroupEvmInternalAccount } from '../../../../selectors/multichainAccounts/accountTreeController';
 import { MUSD_TOKEN_ADDRESS_BY_CHAIN } from '../../../UI/Earn/constants/musd';
 import { selectTransactionPayTransactionData } from '../../../../selectors/transactionPayController';
@@ -23,11 +23,10 @@ const recipient = '0x80181d3ba89220cdb80234fc7aa19d5cc56229cc';
 const usdc = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
 
 const mockSelectorState = {
-  allTokens: {
-    '0x2105': {
-      [from.toLowerCase()]: [{ address: usdc, decimals: 6, symbol: 'USDC' }],
-    },
-  },
+  erc20Metadata: (chainId: string, address: string) =>
+    chainId === '0x2105' && address === usdc
+      ? { decimals: 6, symbol: 'USDC' }
+      : undefined,
   bridgeHistory: {},
   groupAccount: { address: from },
   localTransactions: [] as unknown[],
@@ -64,8 +63,9 @@ jest.mock('../../../../selectors/networkController', () => ({
   ),
 }));
 
-jest.mock('../../../../selectors/tokensController', () => ({
-  selectAllTokens: jest.fn(() => mockSelectorState.allTokens),
+jest.mock('../../../../selectors/assets/assets-controller', () => ({
+  ...jest.requireActual('../../../../selectors/assets/assets-controller'),
+  selectErc20MetadataLookup: jest.fn(() => mockSelectorState.erc20Metadata),
 }));
 
 jest.mock('../../../../selectors/transactionPayController', () => ({
@@ -77,6 +77,9 @@ jest.mock('../../../../selectors/transactionPayController', () => ({
 jest.mock(
   '../../../../selectors/multichainAccounts/accountTreeController',
   () => ({
+    ...jest.requireActual(
+      '../../../../selectors/multichainAccounts/accountTreeController',
+    ),
     selectSelectedAccountGroupEvmInternalAccount: jest.fn(
       () => mockSelectorState.groupAccount,
     ),
@@ -122,8 +125,8 @@ describe('useLocalActivityItems', () => {
           return selectorState.bridgeHistory;
         case selectEvmNetworkConfigurationsByChainId:
           return selectorState.networks;
-        case selectAllTokens:
-          return selectorState.allTokens;
+        case selectErc20MetadataLookup:
+          return selectorState.erc20Metadata;
         case selectSelectedAccountGroupEvmInternalAccount:
           return selectorState.groupAccount;
         default:
@@ -193,6 +196,99 @@ describe('useLocalActivityItems', () => {
     expect(
       result.current.find((item) => item.hash === '0xpendingnonce2'),
     ).toMatchObject({
+      isEarliestNonce: true,
+    });
+  });
+
+  it('scopes the earliest-nonce check to the sender and chain', () => {
+    const otherSender = '0x1111111111111111111111111111111111111111';
+    selectorState.localTransactions = [
+      // A lower nonce from a different sender must not queue this one.
+      makeTx({
+        id: 'other-sender-nonce-1',
+        hash: '0xothersender',
+        status: TransactionStatus.submitted,
+        time: 1,
+        txParams: { from: otherSender, nonce: '0x1', to: recipient },
+      }),
+      // A lower nonce on a different chain must not queue it either.
+      makeTx({
+        id: 'other-chain-nonce-1',
+        hash: '0xotherchain',
+        chainId: '0x1',
+        status: TransactionStatus.submitted,
+        time: 2,
+        txParams: { from, nonce: '0x1', to: recipient },
+      }),
+      makeTx({
+        id: 'same-sender-chain-nonce-5',
+        hash: '0xsamesenderchain',
+        status: TransactionStatus.submitted,
+        time: 3,
+        txParams: { from, nonce: '0x5', to: recipient },
+      }),
+    ];
+
+    const { result } = renderHook(() => useLocalActivityItems());
+
+    expect(
+      result.current.find((item) => item.hash === '0xsamesenderchain'),
+    ).toMatchObject({
+      isEarliestNonce: true,
+    });
+  });
+
+  it('treats the sender as case-insensitive when comparing nonces', () => {
+    selectorState.localTransactions = [
+      makeTx({
+        id: 'upper-case-sender',
+        hash: '0xuppercase',
+        status: TransactionStatus.submitted,
+        time: 1,
+        txParams: {
+          from: from.toUpperCase().replace('0X', '0x'),
+          nonce: '0x1',
+        },
+      }),
+      makeTx({
+        id: 'lower-case-sender',
+        hash: '0xlowercase',
+        status: TransactionStatus.submitted,
+        time: 2,
+        txParams: { from, nonce: '0x2' },
+      }),
+    ];
+
+    const { result } = renderHook(() => useLocalActivityItems());
+
+    expect(
+      result.current.find((item) => item.hash === '0xlowercase'),
+    ).toMatchObject({
+      isEarliestNonce: false,
+    });
+  });
+
+  it('treats a non-numeric nonce as earliest rather than queued', () => {
+    selectorState.localTransactions = [
+      makeTx({
+        id: 'blocking-nonce-1',
+        hash: '0xblocking',
+        status: TransactionStatus.submitted,
+        time: 1,
+        txParams: { from, nonce: '0x1' },
+      }),
+      makeTx({
+        id: 'nan-nonce',
+        hash: '0xnan',
+        status: TransactionStatus.submitted,
+        time: 2,
+        txParams: { from, nonce: 'not-a-nonce' },
+      }),
+    ];
+
+    const { result } = renderHook(() => useLocalActivityItems());
+
+    expect(result.current.find((item) => item.hash === '0xnan')).toMatchObject({
       isEarliestNonce: true,
     });
   });

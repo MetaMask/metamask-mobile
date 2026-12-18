@@ -6,11 +6,13 @@ import {
   MULTICHAIN_ADDRESS_ROW_TEST_ID,
   MULTICHAIN_ADDRESS_ROW_NETWORK_ICON_TEST_ID,
   MULTICHAIN_ADDRESS_ROW_NETWORK_NAME_TEST_ID,
+  MULTICHAIN_ADDRESS_ROW_ACCOUNT_TYPE_LABEL_TEST_ID,
   MULTICHAIN_ADDRESS_ROW_ADDRESS_TEST_ID,
   MULTICHAIN_ADDRESS_ROW_COPY_BUTTON_TEST_ID,
   MULTICHAIN_ADDRESS_ROW_QR_BUTTON_TEST_ID,
 } from './MultichainAddressRow.constants';
 import { IconName } from '@metamask/design-system-react-native';
+import { BtcAccountType, EthAccountType } from '@metamask/keyring-api';
 
 // Mock useCopyClipboard hook
 jest.mock(
@@ -45,6 +47,37 @@ describe('MultichainAddressRow', () => {
     expect(networkName.props.children).toBe('Ethereum Mainnet');
   });
 
+  it('renders the Bitcoin account type label beside the network name', () => {
+    const { getByTestId } = render(
+      <MultichainAddressRow
+        {...SAMPLE_MULTICHAIN_ADDRESS_ROW_PROPS}
+        chainId="bip122:000000000019d6689c085ae165831e93"
+        networkName="Bitcoin"
+        accountType={BtcAccountType.P2wpkh}
+      />,
+    );
+
+    expect(
+      getByTestId(MULTICHAIN_ADDRESS_ROW_NETWORK_NAME_TEST_ID).props.children,
+    ).toBe('Bitcoin');
+    expect(
+      getByTestId(MULTICHAIN_ADDRESS_ROW_ACCOUNT_TYPE_LABEL_TEST_ID),
+    ).toHaveTextContent('Native SegWit');
+  });
+
+  it('does not render an account type label for EVM accounts', () => {
+    const { queryByTestId } = render(
+      <MultichainAddressRow
+        {...SAMPLE_MULTICHAIN_ADDRESS_ROW_PROPS}
+        accountType={EthAccountType.Eoa}
+      />,
+    );
+
+    expect(
+      queryByTestId(MULTICHAIN_ADDRESS_ROW_ACCOUNT_TYPE_LABEL_TEST_ID),
+    ).toBeNull();
+  });
+
   it('renders the truncated address', () => {
     const { getByTestId } = render(
       <MultichainAddressRow {...SAMPLE_MULTICHAIN_ADDRESS_ROW_PROPS} />,
@@ -67,7 +100,6 @@ describe('MultichainAddressRow', () => {
     const mockCallback = jest.fn();
     const copyParams = {
       callback: mockCallback,
-      toastMessage: 'Address copied',
     };
 
     const { getByTestId } = render(
@@ -134,7 +166,6 @@ describe('MultichainAddressRow', () => {
     const mockCallback = jest.fn();
     const copyParams = {
       callback: mockCallback,
-      toastMessage: 'Address copied',
     };
 
     const { getByTestId } = render(
@@ -178,59 +209,6 @@ describe('MultichainAddressRow', () => {
 
     // Verify mock callback function is called
     expect(mockIconCallback).toHaveBeenCalled();
-  });
-
-  it('shows toast when copy button is pressed and toastRef is provided', async () => {
-    jest.useFakeTimers();
-    const mockCallback = jest.fn();
-    const mockShowToast = jest.fn();
-    const mockCloseToast = jest.fn();
-    const mockToastRef = {
-      current: {
-        showToast: mockShowToast,
-        closeToast: mockCloseToast,
-      },
-    };
-    const copyParams = {
-      callback: mockCallback,
-      toastRef: mockToastRef,
-      toastMessage: 'Address copied',
-    };
-
-    const { getByTestId } = render(
-      <MultichainAddressRow
-        {...SAMPLE_MULTICHAIN_ADDRESS_ROW_PROPS}
-        copyParams={copyParams}
-      />,
-    );
-
-    const copyButton = getByTestId(MULTICHAIN_ADDRESS_ROW_COPY_BUTTON_TEST_ID);
-
-    await act(async () => {
-      fireEvent.press(copyButton);
-    });
-
-    // Toast should be called with Plain variant (no icon)
-    expect(mockShowToast).toHaveBeenCalled();
-    expect(mockShowToast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        variant: expect.stringContaining('Plain'),
-        labelOptions: [{ label: 'Address copied' }],
-        closeButtonOptions: expect.objectContaining({
-          variant: 'Icon',
-          iconName: IconName.Close,
-        }),
-      }),
-    );
-
-    const toastOptions = mockShowToast.mock.calls[0][0];
-    toastOptions.closeButtonOptions.onPress();
-    expect(mockCloseToast).toHaveBeenCalled();
-
-    act(() => {
-      // Flush the fake timer that resets the copy feedback icon from check back to copy.
-      jest.advanceTimersByTime(400);
-    });
   });
 
   it('renders truncated address correctly when copyParams is missing', () => {

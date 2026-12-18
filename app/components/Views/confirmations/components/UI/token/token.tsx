@@ -9,7 +9,6 @@ import {
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { BigNumber } from 'bignumber.js';
-import { KeyringAccountType } from '@metamask/keyring-api';
 
 import I18n from '../../../../../../../locales/i18n';
 import NetworkAssetLogo from '../../../../../../components/UI/NetworkAssetLogo';
@@ -18,11 +17,9 @@ import BadgeWrapper from '../../../../../../component-library/components/Badges/
 import Badge from '../../../../../../component-library/components/Badges/Badge/Badge';
 import { BadgeVariant } from '../../../../../../component-library/components/Badges/Badge/Badge.types';
 import { BadgePosition } from '../../../../../../component-library/components/Badges/BadgeWrapper/BadgeWrapper.types';
-import { AccountTypeLabel } from '../account-type-label';
 import { AssetType } from '../../../types/token';
 import { getAssetTestId } from '../../../../../UI/AssetElement/AssetElement.testIds';
 import { formatAmount } from '../../../../../../components/UI/SimulationDetails/formatAmount';
-import { ACCOUNT_TYPE_LABELS } from '../../../../../../constants/account-type-labels';
 import AssetLogo from '../../../../../UI/Assets/components/AssetLogo/AssetLogo';
 
 export type TokenTagRenderer = (token: AssetType) => ReactNode;
@@ -40,9 +37,6 @@ export function Token({ asset, tagRenderers, onPress }: TokenProps) {
     onPress(asset);
   }, [asset, onPress]);
 
-  const typeLabel =
-    ACCOUNT_TYPE_LABELS[asset.accountType as KeyringAccountType];
-
   return (
     <Pressable
       testID={getAssetTestId(asset.symbol as string)}
@@ -57,7 +51,7 @@ export function Token({ asset, tagRenderers, onPress }: TokenProps) {
       onPress={handlePress}
     >
       <Box
-        twClassName="flex-row items-center px-4 flex-1 min-w-0"
+        className="min-w-0 flex-1 flex-row items-center px-4"
         {...(asset.chainId
           ? {
               testID: getAssetTestId(`${asset.chainId}-${asset.symbol}`),
@@ -65,7 +59,7 @@ export function Token({ asset, tagRenderers, onPress }: TokenProps) {
             }
           : {})}
       >
-        <Box twClassName="h-12 justify-center">
+        <Box className="h-12 justify-center">
           <BadgeWrapper
             badgePosition={BadgePosition.BottomRight}
             badgeElement={
@@ -93,13 +87,13 @@ export function Token({ asset, tagRenderers, onPress }: TokenProps) {
           </BadgeWrapper>
         </Box>
 
-        <Box twClassName="ml-4 h-12 justify-center flex-1 min-w-0">
-          <Box twClassName="flex-row items-center gap-2">
+        <Box className="ml-4 h-12 min-w-0 flex-1 justify-center">
+          <Box className="flex-row items-center gap-2">
             <Text
               variant={TextVariant.BodyMd}
               fontWeight={FontWeight.Medium}
               numberOfLines={1}
-              twClassName="shrink"
+              className="shrink"
             >
               {asset.name || asset.symbol || 'Unknown Token'}
             </Text>
@@ -107,7 +101,6 @@ export function Token({ asset, tagRenderers, onPress }: TokenProps) {
               (found, render) => found ?? render(asset),
               null,
             )}
-            <AccountTypeLabel label={typeLabel} />
           </Box>
           <Text
             variant={TextVariant.BodySm}
@@ -120,7 +113,7 @@ export function Token({ asset, tagRenderers, onPress }: TokenProps) {
           </Text>
         </Box>
       </Box>
-      <Box twClassName="px-4 h-12 justify-center items-end shrink-0">
+      <Box className="h-12 shrink-0 items-end justify-center px-4">
         <Text
           variant={TextVariant.BodyMd}
           fontWeight={FontWeight.Medium}

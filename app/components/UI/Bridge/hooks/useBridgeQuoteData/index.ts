@@ -22,20 +22,23 @@ import {
 } from '@metamask/bridge-controller';
 import { areAddressesEqual } from '../../../../../util/address';
 import { useCallback, useMemo, useEffect, useState, useRef } from 'react';
-import { fromTokenMinimalUnit } from '../../../../../util/number';
+import { fromTokenMinimalUnitString } from '../../../../../util/number/bigint';
 import {
   isQuoteExpired,
   getQuoteRefreshRate,
   shouldRefreshQuote,
 } from '../../utils/quoteUtils';
-import I18n from '../../../../../../locales/i18n';
 import useIsInsufficientBalance from '../useInsufficientBalance';
 import { BigNumber as EthersBigNumber } from 'ethers';
 import useValidateBridgeTx from '../../../../../util/bridge/hooks/useValidateBridgeTx';
-import { getIntlNumberFormatter } from '../../../../../util/intl';
+import { useFormatters } from '../../../../hooks/useFormatters';
 import { useFormattedNetworkFee } from '../useFormattedNetworkFee';
+import { formatSlippage } from '../../utils/formatSlippage';
 import AppConstants from '../../../../../core/AppConstants';
-import { parsePriceImpact } from '../../utils/getPriceImpactViewData';
+import {
+  exceedsPriceImpactErrorThreshold,
+  parsePriceImpact,
+} from '../../utils/getPriceImpactViewData';
 import { usePriceImpactFiat } from '../usePriceImpactFiat';
 import { parseCaipAssetType } from '@metamask/utils';
 
@@ -57,7 +60,7 @@ export const useBridgeQuoteData = ({
   const sourceAmount = useSelector(selectSourceAmount);
   const slippage = useSelector(selectSlippage);
   const isSubmittingTx = useSelector(selectIsSubmittingTx);
-  const locale = I18n.locale;
+  const { formatNumber, formatPercentWithMinThreshold } = useFormatters();
   const quotes = useSelector(selectBridgeQuotes);
   const bridgeFeatureFlags = useSelector(selectBridgeFeatureFlags);
   const isSolanaSwap = useSelector(selectIsSolanaSwap);
@@ -211,7 +214,10 @@ export const useBridgeQuoteData = ({
 
   const destTokenAmount =
     activeQuote && destToken && isQuoteSourceTokenMatch && isQuoteDestTokenMatch
-      ? fromTokenMinimalUnit(activeQuote.quote.dest.amount, destToken.decimals)
+      ? fromTokenMinimalUnitString(
+          activeQuote.quote.dest.amount,
+          destToken.decimals,
+        )
       : undefined;
 
   const quoteRate =
@@ -230,18 +236,20 @@ export const useBridgeQuoteData = ({
     let priceImpactPercentage;
 
     if (priceImpact) {
-      priceImpactPercentage = `${(Number(priceImpact) * 100).toFixed(2)}%`;
+      priceImpactPercentage = formatPercentWithMinThreshold(
+        Number(priceImpact),
+      );
     }
 
     // Formats quote rate to show an appropriate number of decimal places
     // For numbers greater than 1, we show 2 decimal places. Example: 1.23456 -> 1.23
     // For numbers less than 1, we show 3 significant digits. Example: 0.00012345 -> 0.000123
-    const quoteRateFormatter = getIntlNumberFormatter(locale, {
-      ...(quoteRate && quoteRate > 1
+    const formattedQuoteRate = formatNumber(
+      quoteRate ?? 0,
+      quoteRate && quoteRate > 1
         ? { minimumFractionDigits: 1, maximumFractionDigits: 2 }
-        : { minimumSignificantDigits: 2, maximumSignificantDigits: 3 }),
-    });
-    const formattedQuoteRate = quoteRateFormatter.format(quoteRate ?? 0);
+        : { minimumSignificantDigits: 2, maximumSignificantDigits: 3 },
+    );
     const rate = quoteRate
       ? `1 ${sourceToken?.symbol} = ${formattedQuoteRate} ${destToken?.symbol}`
       : '--';
@@ -259,7 +267,7 @@ export const useBridgeQuoteData = ({
       rate,
       priceImpact: priceImpactPercentage,
       priceImpactFiat,
-      slippage: slippage ? `${slippage}%` : 'Auto',
+      slippage: slippage ? formatSlippage(slippage) : 'Auto',
     };
   }, [
     activeQuote,
@@ -267,7 +275,8 @@ export const useBridgeQuoteData = ({
     sourceToken?.symbol,
     destToken?.symbol,
     slippage,
-    locale,
+    formatNumber,
+    formatPercentWithMinThreshold,
     networkFee,
     priceImpactFiat,
   ]);
@@ -286,6 +295,12 @@ export const useBridgeQuoteData = ({
       parsePriceImpact(activeQuote?.quote.priceData?.priceImpact?.amount) >=
         (bridgeFeatureFlags.priceImpactThreshold.warning ??
           AppConstants.BRIDGE.PRICE_IMPACT_WARNING_THRESHOLD),
+  );
+  const shouldShowPriceImpactError = Boolean(
+    exceedsPriceImpactErrorThreshold(
+      parsePriceImpact(activeQuote?.quote.priceData?.priceImpact?.amount),
+      bridgeFeatureFlags?.priceImpactThreshold?.error,
+    ),
   );
 
   const abortController = useRef<AbortController | null>(new AbortController());
@@ -374,7 +389,7 @@ export const useBridgeQuoteData = ({
 
   useEffect(() => {
     if (isActive) {
-      validateQuote();
+      void validateQuote();
     }
   }, [validateQuote, isActive]);
 
@@ -401,6 +416,7 @@ export const useBridgeQuoteData = ({
       isExpired,
       blockaidError,
       shouldShowPriceImpactWarning,
+      shouldShowPriceImpactError,
       validQuotes,
       needsNewQuote,
       isActiveQuoteForCurrentTokenPair,
@@ -418,6 +434,7 @@ export const useBridgeQuoteData = ({
       isExpired,
       blockaidError,
       shouldShowPriceImpactWarning,
+      shouldShowPriceImpactError,
       validQuotes,
       needsNewQuote,
       isActiveQuoteForCurrentTokenPair,

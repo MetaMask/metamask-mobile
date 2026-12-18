@@ -3,10 +3,7 @@ import {
   ScrollView,
   BackHandler,
   Alert,
-  Pressable,
   Platform,
-  Image,
-  StatusBar,
   NativeScrollEvent,
   NativeSyntheticEvent,
   LayoutChangeEvent,
@@ -15,17 +12,19 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Box,
-  Text,
-  Button,
-  BoxFlexDirection,
-  BoxAlignItems,
-  BoxJustifyContent,
-  TextVariant,
-  TextColor,
-  FontWeight,
-  ButtonVariant,
   ButtonSize,
+  Checkbox,
+  ContentVariant,
+  FontWeight,
+  ListItem,
+  Text,
+  TextButton,
+  TextColor,
+  TextVariant,
+  TitleStandard,
 } from '@metamask/design-system-react-native';
+import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
+import FooterGlass from '../../../component-library/components-temp/FooterGlass';
 import { strings } from '../../../../locales/i18n';
 import { useDispatch, useSelector } from 'react-redux';
 import { clearOnboardingEvents } from '../../../actions/onboarding';
@@ -38,7 +37,6 @@ import { MetaMetricsEvents } from '../../../core/Analytics';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import { markMetricsOptInUISeen } from '../../../util/metrics/metricsOptInUIUtils';
 import { MetaMetricsOptInSelectorsIDs } from './MetaMetricsOptIn.testIds';
-import Checkbox from '../../../component-library/components/Checkbox';
 import Routes from '../../../constants/navigation/Routes';
 import generateDeviceAnalyticsMetaData, {
   UserSettingsAnalyticsMetaData as generateUserSettingsAnalyticsMetaData,
@@ -51,8 +49,6 @@ import {
   discardBufferedTraces,
 } from '../../../util/trace';
 import { setupSentry } from '../../../util/sentry/utils';
-import PrivacyIllustration from '../../../images/privacy_metrics_illustration.png';
-import Device from '../../../util/device';
 import { HOWTO_MANAGE_METAMETRICS } from '../../../constants/urls';
 import type { OptinMetricsRouteParams } from './OptinMetrics.types';
 import {
@@ -88,6 +84,7 @@ const OptinMetrics = () => {
       >
     >();
   const tw = useTailwind();
+  const [headerInset, setHeaderInset] = useState(0);
   const metrics = useAnalytics();
 
   useScreenPerformance({
@@ -120,15 +117,6 @@ const OptinMetrics = () => {
 
   const { shouldShowQuestionnaire } =
     useOnboardingInterestQuestionnaireEligibility();
-
-  const isMediumDevice = useMemo(() => Device.isMediumDevice(), []);
-  const illustrationSize = useMemo(
-    () =>
-      isMediumDevice
-        ? { width: 160, height: 120 }
-        : { width: 200, height: 180 },
-    [isMediumDevice],
-  );
 
   /**
    * Temporary disabling the back button so users can't go back
@@ -236,25 +224,30 @@ const OptinMetrics = () => {
         .build(),
     );
 
-    metrics.trackEvent(
-      metrics
-        .createEventBuilder(MetaMetricsEvents.ANALYTICS_PREFERENCE_SELECTED)
-        .addProperties({
-          [UserProfileProperty.HAS_MARKETING_CONSENT]:
-            Boolean(isMarketingChecked),
-          is_metrics_opted_in: isBasicUsageChecked,
-          location: 'onboarding_metametrics',
-          updated_after_onboarding: false,
-          ...(accountType && { account_type: accountType }),
-        })
-        .build(),
-    );
+    // Marketing consent signals only go out while MetaMetrics is on, the same
+    // way the settings screen gates them. The marketing choice itself is kept
+    // in state above, whatever this toggle says.
+    if (isBasicUsageChecked) {
+      metrics.trackEvent(
+        metrics
+          .createEventBuilder(MetaMetricsEvents.ANALYTICS_PREFERENCE_SELECTED)
+          .addProperties({
+            [UserProfileProperty.HAS_MARKETING_CONSENT]:
+              Boolean(isMarketingChecked),
+            is_metrics_opted_in: isBasicUsageChecked,
+            location: 'onboarding_metametrics',
+            updated_after_onboarding: false,
+            ...(accountType && { account_type: accountType }),
+          })
+          .build(),
+      );
 
-    await metrics.identify({
-      ...generateDeviceAnalyticsMetaData(),
-      ...generateUserSettingsAnalyticsMetaData(),
-      [UserProfileProperty.CHAIN_IDS]: getConfiguredCaipChainIds(),
-    });
+      await metrics.identify({
+        ...generateDeviceAnalyticsMetaData(),
+        ...generateUserSettingsAnalyticsMetaData(),
+        [UserProfileProperty.CHAIN_IDS]: getConfiguredCaipChainIds(),
+      });
+    }
 
     // track onboarding events that were stored before user opted in
     // only if the user eventually opts in.
@@ -278,14 +271,11 @@ const OptinMetrics = () => {
 
     dispatch(clearOnboardingEvents());
 
-    if (isBasicUsageChecked && shouldShowQuestionnaire) {
-      navigation.navigate(Routes.ONBOARDING.INTEREST_QUESTIONNAIRE, {
-        onComplete: continueNavigation,
-        ...(accountType && { accountType }),
-      });
-    } else {
-      await continueNavigation();
-    }
+    navigation.navigate(Routes.ONBOARDING.NOTIFICATION_PERMISSION, {
+      onComplete: continueNavigation,
+      shouldShowQuestionnaire: isBasicUsageChecked && shouldShowQuestionnaire,
+      ...(accountType && { accountType }),
+    });
   }, [
     metrics,
     isBasicUsageChecked,
@@ -325,39 +315,12 @@ const OptinMetrics = () => {
   );
 
   const handleBasicUsageToggle = useCallback(() => {
-    setIsBasicUsageChecked((prevValue) => {
-      const newValue = !prevValue;
-      if (!newValue) {
-        setIsMarketingChecked(false);
-      }
-      return newValue;
-    });
+    setIsBasicUsageChecked((prev) => !prev);
   }, []);
 
   const handleMarketingToggle = useCallback(() => {
-    if (isBasicUsageChecked) {
-      setIsMarketingChecked((prev) => !prev);
-    }
-  }, [isBasicUsageChecked]);
-
-  const isMarketingDisabled = !isBasicUsageChecked;
-
-  const renderActionButtons = useCallback(
-    () => (
-      <Box flexDirection={BoxFlexDirection.Row} twClassName="px-4 py-2">
-        <Button
-          variant={ButtonVariant.Primary}
-          onPress={onConfirm}
-          testID={MetaMetricsOptInSelectorsIDs.OPTIN_METRICS_CONTINUE_BUTTON_ID}
-          style={tw.style('flex-1')}
-          size={ButtonSize.Lg}
-        >
-          {strings('privacy_policy.continue')}
-        </Button>
-      </Box>
-    ),
-    [onConfirm, tw],
-  );
+    setIsMarketingChecked((prev) => !prev);
+  }, []);
 
   /**
    * Content size change event for the ScrollView.
@@ -405,14 +368,7 @@ const OptinMetrics = () => {
     [isEndReached],
   );
 
-  const rootStyle = useMemo(
-    () =>
-      tw.style('flex-1 bg-default', {
-        paddingTop:
-          Platform.OS === 'android' ? StatusBar.currentHeight || 40 : 40,
-      }),
-    [tw],
-  );
+  const rootStyle = useMemo(() => tw.style('flex-1 bg-default'), [tw]);
 
   const goToDefaultSettings = () => {
     navigation.navigate(Routes.ONBOARDING.SUCCESS_FLOW, {
@@ -422,171 +378,130 @@ const OptinMetrics = () => {
 
   return (
     <SafeAreaView edges={{ bottom: 'additive' }} style={rootStyle}>
+      <HeaderStandardGlass
+        isFloating={false}
+        isNativeHeaderEnabled
+        onNativeHeaderInset={setHeaderInset}
+        includesTopInset
+        title=""
+      />
       <ScrollView
         style={tw.style('flex-1')}
+        contentContainerStyle={{ paddingTop: headerInset }}
         scrollEventThrottle={150}
         onContentSizeChange={onContentSizeChange}
         onLayout={onLayout}
         onScroll={onScroll}
         testID={MetaMetricsOptInSelectorsIDs.METAMETRICS_OPT_IN_CONTAINER_ID}
       >
-        <Box twClassName="mx-5 flex-1 gap-y-4 pb-20">
-          <Box
-            alignItems={BoxAlignItems.Center}
-            twClassName={isMediumDevice ? 'my-2' : 'my-3'}
-          >
-            <Image
-              source={PrivacyIllustration}
-              style={tw.style('self-center', {
-                width: illustrationSize.width,
-                height: illustrationSize.height,
-              })}
-              resizeMode="contain"
+        <Box className="flex-1 px-4 pb-6">
+          <Box marginBottom={6}>
+            <TitleStandard
+              title={strings('privacy_policy.description_title')}
+              bottomLabel={strings('privacy_policy.description_content_1')}
+              testID={MetaMetricsOptInSelectorsIDs.OPTIN_METRICS_TITLE_ID}
+              bottomLabelProps={{
+                testID:
+                  MetaMetricsOptInSelectorsIDs.OPTIN_METRICS_PRIVACY_POLICY_DESCRIPTION_CONTENT_1_ID,
+              }}
             />
           </Box>
-          <Text
-            variant={TextVariant.DisplayMd}
-            color={TextColor.TextDefault}
-            fontWeight={FontWeight.Bold}
-            twClassName="mt-2"
-            testID={MetaMetricsOptInSelectorsIDs.OPTIN_METRICS_TITLE_ID}
-          >
-            {strings('privacy_policy.description_title')}
-          </Text>
-          <Text
-            variant={TextVariant.BodyMd}
-            color={TextColor.TextAlternative}
-            testID={
-              MetaMetricsOptInSelectorsIDs.OPTIN_METRICS_PRIVACY_POLICY_DESCRIPTION_CONTENT_1_ID
-            }
-          >
-            {strings('privacy_policy.description_content_1')}
-          </Text>
-          <Box>
-            <Pressable
-              style={({ pressed }) =>
-                tw.style(
-                  'bg-background-alternative rounded-xl p-4 mb-4',
-                  pressed && 'opacity-70',
-                )
-              }
+          <Box className="gap-4">
+            <ListItem
+              variant={ContentVariant.MultiLine}
+              isInteractive
               onPress={handleBasicUsageToggle}
+              accessoryGap={3}
               testID={
                 MetaMetricsOptInSelectorsIDs.OPTIN_METRICS_METRICS_CHECKBOX
               }
-            >
-              <Box
-                flexDirection={BoxFlexDirection.Row}
-                alignItems={BoxAlignItems.Start}
-                justifyContent={BoxJustifyContent.Between}
-                gap={4}
-              >
-                <Box twClassName="flex-1">
-                  <Text
-                    variant={TextVariant.BodySm}
-                    fontWeight={FontWeight.Medium}
-                    color={TextColor.TextDefault}
-                  >
-                    {strings('privacy_policy.gather_basic_usage_title')}
-                  </Text>
-                </Box>
+              className={`rounded-xl border border-muted${
+                isBasicUsageChecked ? ' bg-background-muted' : ''
+              }`}
+              startAccessory={
                 <Checkbox
-                  onPress={handleBasicUsageToggle}
-                  isChecked={isBasicUsageChecked}
-                  accessibilityRole={'checkbox'}
-                  accessible
+                  isSelected={isBasicUsageChecked}
+                  onChange={handleBasicUsageToggle}
+                  pointerEvents="none"
+                  checkboxContainerProps={{ className: 'rounded' }}
                 />
-              </Box>
-              <Text
-                variant={TextVariant.BodySm}
-                color={TextColor.TextAlternative}
-                twClassName="mt-1"
-              >
-                {strings('privacy_policy.gather_basic_usage_description') + ' '}
+              }
+              title={strings('privacy_policy.gather_basic_usage_title')}
+              description={
                 <Text
-                  color={TextColor.PrimaryDefault}
                   variant={TextVariant.BodySm}
-                  onPress={(e) => {
-                    e?.stopPropagation?.();
-                    openLearnMore();
-                  }}
+                  fontWeight={FontWeight.Medium}
+                  color={TextColor.TextAlternative}
                 >
-                  {strings('privacy_policy.gather_basic_usage_learn_more')}
-                </Text>
-              </Text>
-            </Pressable>
-
-            <Pressable
-              style={({ pressed }) =>
-                tw.style(
-                  'bg-background-alternative rounded-xl p-4 mb-4',
-                  isMarketingDisabled && 'opacity-50',
-                  pressed && !isMarketingDisabled && 'opacity-70',
-                )
-              }
-              onPress={handleMarketingToggle}
-              disabled={isMarketingDisabled}
-              testID={
-                MetaMetricsOptInSelectorsIDs.OPTIN_METRICS_MARKETING_CHECKBOX
-              }
-            >
-              <Box
-                flexDirection={BoxFlexDirection.Row}
-                alignItems={BoxAlignItems.Start}
-                justifyContent={BoxJustifyContent.Between}
-                gap={4}
-              >
-                <Box twClassName="flex-1">
-                  <Text
+                  {strings('privacy_policy.gather_basic_usage_description') +
+                    ' '}
+                  <TextButton
                     variant={TextVariant.BodySm}
-                    fontWeight={FontWeight.Medium}
-                    color={
-                      isMarketingDisabled
-                        ? TextColor.TextMuted
-                        : TextColor.TextDefault
-                    }
+                    onPress={(e) => {
+                      e?.stopPropagation?.();
+                      openLearnMore();
+                    }}
                   >
-                    {strings('privacy_policy.checkbox_marketing')}
-                  </Text>
-                </Box>
-                <Checkbox
-                  onPress={handleMarketingToggle}
-                  isChecked={isMarketingChecked}
-                  accessibilityRole={'checkbox'}
-                  accessible
-                  disabled={isMarketingDisabled}
-                />
-              </Box>
+                    {strings('privacy_policy.gather_basic_usage_learn_more')}
+                  </TextButton>
+                </Text>
+              }
+            />
+            <Box className="gap-2">
               <Text
-                variant={TextVariant.BodySm}
-                color={
-                  isMarketingDisabled
-                    ? TextColor.TextMuted
-                    : TextColor.TextAlternative
-                }
-                twClassName="mt-1"
+                variant={TextVariant.BodyMd}
+                fontWeight={FontWeight.Medium}
+                color={TextColor.TextAlternative}
               >
-                {strings('privacy_policy.checkbox')}
+                {strings('privacy_policy.stay_informed')}
               </Text>
-            </Pressable>
-
+              <ListItem
+                variant={ContentVariant.MultiLine}
+                isInteractive
+                onPress={handleMarketingToggle}
+                accessoryGap={3}
+                testID={
+                  MetaMetricsOptInSelectorsIDs.OPTIN_METRICS_MARKETING_CHECKBOX
+                }
+                className={`rounded-xl border border-muted${
+                  isMarketingChecked ? ' bg-background-muted' : ''
+                }`}
+                startAccessory={
+                  <Checkbox
+                    isSelected={isMarketingChecked}
+                    onChange={handleMarketingToggle}
+                    pointerEvents="none"
+                    checkboxContainerProps={{ className: 'rounded' }}
+                  />
+                }
+                title={strings('privacy_policy.checkbox_marketing')}
+                description={strings('privacy_policy.checkbox')}
+              />
+            </Box>
             <Text
               variant={TextVariant.BodySm}
               color={TextColor.TextAlternative}
             >
               {strings('privacy_policy.settings')}{' '}
-              <Text
+              <TextButton
                 variant={TextVariant.BodySm}
-                color={TextColor.PrimaryDefault}
                 onPress={goToDefaultSettings}
               >
                 {strings('privacy_policy.settings_link')}
-              </Text>
+              </TextButton>
             </Text>
           </Box>
         </Box>
       </ScrollView>
-      {renderActionButtons()}
+      <FooterGlass
+        className="py-2"
+        primaryButtonProps={{
+          children: strings('privacy_policy.continue'),
+          onPress: onConfirm,
+          size: ButtonSize.Lg,
+          testID: MetaMetricsOptInSelectorsIDs.OPTIN_METRICS_CONTINUE_BUTTON_ID,
+        }}
+      />
     </SafeAreaView>
   );
 };

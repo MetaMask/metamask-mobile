@@ -1,8 +1,13 @@
 import {
   type PerpsMarketData,
+  type PerpsProviderType,
   type SortField,
 } from '@metamask/perps-controller';
-import type { StyleProp, ViewStyle } from 'react-native';
+import type { RefreshControlProps, StyleProp, ViewStyle } from 'react-native';
+import type {
+  PullToRefreshRenderProps,
+  PullToRefreshScrollProps,
+} from '../../../../../component-library/components-temp/PullToRefresh';
 
 /**
  * Props for PerpsMarketList component
@@ -37,6 +42,17 @@ export interface PerpsMarketListProps {
    */
   stickyHeader?: React.ReactElement | null;
   /**
+   * On filter change, scroll to just below {@link ListHeaderComponent} (only if
+   * scrolled past it) instead of offset 0. Requires `stickyHeader`.
+   * @default false
+   */
+  keepHeaderHiddenOnReset?: boolean;
+  /**
+   * Replaces the default "no markets" message when `markets` is empty (e.g. the
+   * watchlist block with suggestions).
+   */
+  emptyComponent?: React.ReactElement;
+  /**
    * Optional icon size for market row items
    * @default HOME_SCREEN_CONFIG.DefaultIconSize
    */
@@ -51,6 +67,16 @@ export interface PerpsMarketListProps {
    * @default true
    */
   showBadge?: boolean;
+  /**
+   * Venue mark shown on every row. Set it only when a single provider is
+   * selected; leave it undefined when all providers are shown.
+   */
+  venueBadgeProviderId?: PerpsProviderType;
+  /**
+   * Subscribe each visible row to its display symbol's live price.
+   * @default true
+   */
+  enableLivePrices?: boolean;
   /**
    * Optional style for the FlashList content container
    */
@@ -68,6 +94,18 @@ export interface PerpsMarketListProps {
    * view. Falls back to {@link filterKey} when omitted.
    */
   scrollResetKey?: string;
+  /**
+   * Optional pull-to-refresh control passed through to FlashList.
+   */
+  refreshControl?: React.ReactElement<RefreshControlProps>;
+  /**
+   * Optional scroll props from `PullToRefresh` passed through to FlashList.
+   */
+  scrollProps?: PullToRefreshScrollProps;
+  /**
+   * Optional `renderScrollComponent` from `PullToRefresh` passed through to FlashList.
+   */
+  renderScrollComponent?: PullToRefreshRenderProps['renderScrollComponent'];
   /**
    * Test ID for E2E testing
    */

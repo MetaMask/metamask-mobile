@@ -1,9 +1,19 @@
 import { renderHook, act, waitFor } from '@testing-library/react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
-import { ConfirmationLoader } from '../../../Views/confirmations/components/confirm/confirm-component';
+import {
+  ConfirmationLaunchSource,
+  ConfirmationLoader,
+} from '../../../Views/confirmations/components/confirm/confirm-component';
 import { playImpact, ImpactMoment } from '../../../../util/haptics';
 import { usePerpsHomeActions } from './usePerpsHomeActions';
+import { usePerpsLighterAvailable } from './usePerpsLighterAvailable';
+import {
+  selectPerpsDefaultProvider,
+  selectPerpsEligibility,
+  selectPerpsProvider,
+} from '../selectors/perpsController';
+import { selectSelectedInternalAccountAddress } from '../../../../selectors/accountsController';
 import { usePerpsTrading } from './usePerpsTrading';
 import { useConfirmNavigation } from '../../../Views/confirmations/hooks/useConfirmNavigation';
 import Routes from '../../../../constants/navigation/Routes';
@@ -15,20 +25,22 @@ import {
 } from '@metamask/perps-controller';
 
 // Mock dependencies
-jest.mock('@react-navigation/native', () => ({
-  useNavigation: jest.fn(() => ({
-    navigate: jest.fn(),
-    goBack: jest.fn(),
-    getState: jest.fn(() => ({
-      index: 1,
-      routes: [
-        { name: 'PerpsMarketListView' },
-        { name: 'RedesignedConfirmations' },
-      ],
+jest.mock('@react-navigation/native', () => {
+  const actual = jest.requireActual('@react-navigation/native');
+  return {
+    ...actual,
+    useNavigation: jest.fn(() => ({
+      navigate: jest.fn(),
+      dispatch: jest.fn(),
+      goBack: jest.fn(),
+      getState: jest.fn(() => ({
+        index: 1,
+        routes: [{ name: 'PerpsMarketListView' }, { name: 'Confirmations' }],
+      })),
+      addListener: jest.fn(() => jest.fn()),
     })),
-    addListener: jest.fn(() => jest.fn()),
-  })),
-}));
+  };
+});
 
 jest.mock('../../../../util/haptics', () => ({
   playImpact: jest.fn().mockResolvedValue(undefined),
@@ -41,6 +53,12 @@ jest.mock('react-redux', () => ({
 
 jest.mock('../selectors/perpsController', () => ({
   selectPerpsEligibility: jest.fn(),
+  selectPerpsProvider: jest.fn(),
+  selectPerpsDefaultProvider: jest.fn(),
+}));
+
+jest.mock('./usePerpsLighterAvailable', () => ({
+  usePerpsLighterAvailable: jest.fn(() => true),
 }));
 
 jest.mock('./usePerpsTrading', () => ({
@@ -82,6 +100,11 @@ const mockComplianceGate = jest.fn((action: () => Promise<unknown>) =>
   action(),
 );
 
+const mockGuardWatchOnly = jest.fn(() => false);
+jest.mock('../../../hooks/useWatchOnlyGuard', () => ({
+  useWatchOnlyGuard: () => ({ guard: mockGuardWatchOnly }),
+}));
+
 jest.mock('../../Compliance', () => ({
   useComplianceGate: () => ({
     gate: mockComplianceGate,
@@ -94,15 +117,15 @@ jest.mock('../../Compliance', () => ({
 describe('usePerpsHomeActions', () => {
   const mockNavigation = {
     navigate: jest.fn(),
+    dispatch: jest.fn(),
     goBack: jest.fn(),
     getState: jest.fn(() => ({
       index: 1,
-      routes: [
-        { name: 'PerpsMarketListView' },
-        { name: 'RedesignedConfirmations' },
-      ],
+      routes: [{ name: 'PerpsMarketListView' }, { name: 'Confirmations' }],
     })),
-    addListener: jest.fn(() => jest.fn()),
+    addListener: jest.fn<jest.Mock, [event: string, callback: () => void]>(() =>
+      jest.fn(),
+    ),
   };
 
   const mockDepositWithConfirmation = jest
@@ -121,7 +144,9 @@ describe('usePerpsHomeActions', () => {
       action(),
     );
     (useNavigation as jest.Mock).mockReturnValue(mockNavigation);
+    (useSelector as jest.Mock).mockReset();
     (useSelector as jest.Mock).mockReturnValue(true);
+    (usePerpsLighterAvailable as jest.Mock).mockReturnValue(true);
     (usePerpsTrading as jest.Mock).mockReturnValue({
       depositWithConfirmation: mockDepositWithConfirmation,
     });
@@ -197,6 +222,131 @@ describe('usePerpsHomeActions', () => {
       } finally {
         jest.useRealTimers();
       }
+    });
+
+    it('opens the deposit confirmation on the exchange named by the row', async () => {
+      jest.useFakeTimers();
+      try {
+        const { result } = renderHook(() => usePerpsHomeActions());
+
+        await act(async () => {
+          await result.current.handleDepositToProvider('lighter');
+        });
+
+        expect(mockNavigateToConfirmation).toHaveBeenCalledWith({
+          loader: ConfirmationLoader.CustomAmount,
+          stack: Routes.PERPS.ROOT,
+          perpsProvider: 'lighter',
+        });
+
+        await act(async () => {
+          await jest.runAllTimersAsync();
+        });
+
+        // Lighter has no deposit route, so the transaction is created on
+        // Hyperliquid and the confirmation switches it to the Lighter one.
+        expect(mockDepositWithConfirmation).toHaveBeenCalledWith(undefined, {
+          providerId: 'hyperliquid',
+        });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('pushes confirmation on the current stack when opened in place', async () => {
+      jest.useFakeTimers();
+      try {
+        const { result } = renderHook(() =>
+          usePerpsHomeActions({ openConfirmationInPlace: true }),
+        );
+
+        await act(async () => {
+          await result.current.handleAddFunds();
+        });
+
+        expect(mockNavigation.dispatch).not.toHaveBeenCalled();
+        expect(mockNavigateToConfirmation).toHaveBeenCalledWith({
+          loader: ConfirmationLoader.CustomAmount,
+          launchedFrom: ConfirmationLaunchSource.PerpsAdjustMargin,
+          pushOnCurrentStack: true,
+        });
+
+        await act(async () => {
+          await jest.runAllTimersAsync();
+        });
+
+        expect(mockDepositWithConfirmation).toHaveBeenCalledTimes(1);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('opens one in-place confirmation when add funds is pressed twice before it appears', async () => {
+      jest.useFakeTimers();
+      const onBeforeOpenConfirmation = jest.fn();
+      try {
+        const { result } = renderHook(() =>
+          usePerpsHomeActions({
+            openConfirmationInPlace: true,
+            onBeforeOpenConfirmation,
+          }),
+        );
+
+        let firstTap: Promise<void> = Promise.resolve();
+        let secondTap: Promise<void> = Promise.resolve();
+
+        act(() => {
+          firstTap = result.current.handleAddFunds();
+          secondTap = result.current.handleAddFunds();
+        });
+
+        expect(mockNavigateToConfirmation).not.toHaveBeenCalled();
+
+        await act(async () => {
+          await jest.runAllTimersAsync();
+          await Promise.all([firstTap, secondTap]);
+        });
+
+        expect(onBeforeOpenConfirmation).toHaveBeenCalledTimes(1);
+        expect(mockNavigateToConfirmation).toHaveBeenCalledTimes(1);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('opens another in-place confirmation after the sheet is focused again', async () => {
+      let focusListener: (() => void) | undefined;
+      mockNavigation.addListener.mockImplementation(
+        (event: string, callback: () => void) => {
+          if (event === 'focus') {
+            focusListener = callback;
+          }
+          return jest.fn();
+        },
+      );
+
+      const { result } = renderHook(() =>
+        usePerpsHomeActions({ openConfirmationInPlace: true }),
+      );
+
+      await act(async () => {
+        await result.current.handleAddFunds();
+      });
+      await act(async () => {
+        await result.current.handleAddFunds();
+      });
+
+      expect(mockNavigateToConfirmation).toHaveBeenCalledTimes(1);
+
+      act(() => {
+        focusListener?.();
+      });
+
+      await act(async () => {
+        await result.current.handleAddFunds();
+      });
+
+      expect(mockNavigateToConfirmation).toHaveBeenCalledTimes(2);
     });
 
     describe('deferred deposit prep', () => {
@@ -356,6 +506,28 @@ describe('usePerpsHomeActions', () => {
       expect(mockDepositWithConfirmation).not.toHaveBeenCalled();
     });
 
+    it('opens the eligibility modal again on a later in-place tap', async () => {
+      (useSelector as jest.Mock).mockReturnValue(false);
+
+      const { result } = renderHook(() =>
+        usePerpsHomeActions({ openConfirmationInPlace: true }),
+      );
+
+      await act(async () => {
+        await result.current.handleAddFunds();
+        await result.current.handleAddFunds();
+      });
+
+      expect(mockNavigateToConfirmation).not.toHaveBeenCalled();
+      const depositClicks = mockTrack.mock.calls.filter(
+        ([event, properties]) =>
+          event === MetaMetricsEvents.PERPS_UI_INTERACTION &&
+          properties?.[PERPS_EVENT_PROPERTY.BUTTON_CLICKED] ===
+            PERPS_EVENT_VALUE.BUTTON_CLICKED.DEPOSIT,
+      );
+      expect(depositClicks).toHaveLength(2);
+    });
+
     it('tracks geo-block screen viewed event for deposit action', async () => {
       (useSelector as jest.Mock).mockReturnValue(false);
 
@@ -418,6 +590,20 @@ describe('usePerpsHomeActions', () => {
       });
     });
 
+    it('withdraws from the chosen venue via confirmation instead of the legacy screen', async () => {
+      const { result } = renderHook(() => usePerpsHomeActions());
+
+      await act(async () => {
+        await result.current.handleWithdrawFromProvider('lighter');
+      });
+
+      expect(mockWithdrawWithConfirmation).toHaveBeenCalledWith('lighter');
+      expect(mockNavigation.navigate).not.toHaveBeenCalledWith(
+        Routes.PERPS.ROOT,
+        { screen: Routes.PERPS.WITHDRAW },
+      );
+    });
+
     it('triggers onWithdrawSuccess callback', async () => {
       const onWithdrawSuccess = jest.fn();
       const { result } = renderHook(() =>
@@ -432,6 +618,30 @@ describe('usePerpsHomeActions', () => {
         expect(onWithdrawSuccess).toHaveBeenCalledTimes(1);
       });
     });
+  });
+
+  it('refuses a watch-only withdrawal before any navigation or confirmation', async () => {
+    mockGuardWatchOnly.mockReturnValueOnce(true);
+    const { result } = renderHook(() => usePerpsHomeActions());
+
+    await act(async () => {
+      await result.current.handleWithdraw();
+    });
+
+    expect(mockNavigation.navigate).not.toHaveBeenCalled();
+    expect(mockWithdrawWithConfirmation).not.toHaveBeenCalled();
+  });
+
+  it('refuses a watch-only venue withdrawal before any navigation or confirmation', async () => {
+    mockGuardWatchOnly.mockReturnValueOnce(true);
+    const { result } = renderHook(() => usePerpsHomeActions());
+
+    await act(async () => {
+      await result.current.handleWithdrawFromProvider('lighter');
+    });
+
+    expect(mockNavigation.navigate).not.toHaveBeenCalled();
+    expect(mockWithdrawWithConfirmation).not.toHaveBeenCalled();
   });
 
   describe('handleWithdraw - ineligible user (TAT-2337: withdrawals not geo-blocked)', () => {
@@ -513,6 +723,40 @@ describe('usePerpsHomeActions', () => {
     });
   });
 
+  describe('default exchange', () => {
+    const mockSelectors = ({
+      activeProvider,
+      defaultProvider,
+    }: {
+      activeProvider: string;
+      defaultProvider?: string;
+    }) => {
+      (useSelector as jest.Mock).mockImplementation((selector: unknown) => {
+        if (selector === selectPerpsProvider) return activeProvider;
+        if (selector === selectPerpsDefaultProvider) return defaultProvider;
+        if (selector === selectPerpsEligibility) return true;
+        if (selector === selectSelectedInternalAccountAddress) {
+          return '0x1234567890abcdef1234567890abcdef12345678';
+        }
+        return { enabled: true };
+      });
+    };
+
+    it('prefers the venue named by the row over the default exchange', async () => {
+      mockSelectors({
+        activeProvider: 'aggregated',
+        defaultProvider: 'lighter',
+      });
+      const { result } = renderHook(() => usePerpsHomeActions());
+
+      await act(async () => {
+        await result.current.handleWithdrawFromProvider('hyperliquid');
+      });
+
+      expect(mockWithdrawWithConfirmation).toHaveBeenCalledWith('hyperliquid');
+    });
+  });
+
   describe('handleWithdraw - feature flag enabled (withdraw to any token)', () => {
     beforeEach(() => {
       // First call: selectPerpsEligibility → true
@@ -574,6 +818,34 @@ describe('usePerpsHomeActions', () => {
           operation: 'financial_operations',
         },
       });
+    });
+
+    it('does not report user-rejected withdrawals to Sentry', async () => {
+      mockWithdrawWithConfirmation.mockRejectedValueOnce(
+        new Error('MetaMask Tx Signature: User denied transaction signature.'),
+      );
+
+      const { result } = renderHook(() => usePerpsHomeActions());
+
+      await act(async () => {
+        await result.current.handleWithdraw();
+      });
+
+      expect(Logger.error).not.toHaveBeenCalled();
+    });
+
+    it('does not report user-rejected withdrawals (code 4001) to Sentry', async () => {
+      mockWithdrawWithConfirmation.mockRejectedValueOnce(
+        Object.assign(new Error('Rejected'), { code: 4001 }),
+      );
+
+      const { result } = renderHook(() => usePerpsHomeActions());
+
+      await act(async () => {
+        await result.current.handleWithdraw();
+      });
+
+      expect(Logger.error).not.toHaveBeenCalled();
     });
 
     it('resets isProcessing after completion', async () => {

@@ -18,6 +18,7 @@ import {
   CardType,
   FundingAssetStatus,
   type ICardProvider,
+  emptyCardHomeData,
   type CardAuthSession,
   type CardAuthTokens,
   type CardHomeData,
@@ -121,6 +122,11 @@ async function waitForCondition(
   }
 }
 
+const hostOptions = {
+  sha256: async () => new Uint8Array(32),
+  isBasicFunctionalityEnabled: () => true,
+};
+
 function buildMessenger() {
   return new Messenger<
     'CardController',
@@ -146,7 +152,9 @@ function buildMockMessenger(
 }
 
 function buildMockCardService(
-  overrides: Partial<{ getSupportedRegions: jest.Mock }> = {},
+  overrides: Partial<
+    Pick<CardService, 'getSupportedRegions' | 'getOrangeAdmission'>
+  > = {},
 ): CardService {
   return {
     getSupportedRegions: jest.fn(),
@@ -171,7 +179,6 @@ function buildMockProvider(
     freezeCard: jest.fn(),
     unfreezeCard: jest.fn(),
     updateAssetPriority: jest.fn(),
-    getOnChainAssets: jest.fn(),
     ...overrides,
   } as jest.Mocked<ICardProvider>;
 }
@@ -182,6 +189,7 @@ function buildController(
   cardService: CardService = buildMockCardService(),
 ) {
   return new CardController({
+    ...hostOptions,
     messenger: buildMessenger(),
     providers: { baanx: provider },
     cardService,
@@ -221,6 +229,7 @@ function buildControllerWithMockMessenger(
 ) {
   const messenger = buildMessengerWithEvmAccount(evmAddress);
   const controller = new CardController({
+    ...hostOptions,
     messenger,
     providers: { baanx: provider },
     cardService,
@@ -255,6 +264,7 @@ const mockCardHomeData: CardHomeData = {
   availableFundingAssets: [],
   card: mockCard,
   account: null,
+  walletProvisioning: null,
   alerts: [],
   actions: [],
   delegationSettings: null,
@@ -297,6 +307,7 @@ const mockRefreshRejectedError = new CardProviderError(
 describe('CardController', () => {
   it('initializes with default state when no state is provided', () => {
     const controller = new CardController({
+      ...hostOptions,
       cardService: buildMockCardService(),
       messenger: buildMessenger(),
       providers: {},
@@ -309,6 +320,7 @@ describe('CardController', () => {
 
   it('initializes with provided state merged over defaults', () => {
     const controller = new CardController({
+      ...hostOptions,
       cardService: buildMockCardService(),
       messenger: buildMessenger(),
       providers: {},
@@ -325,7 +337,6 @@ describe('CardController', () => {
       isAuthenticated: true,
       providerUserId: null,
       lastUnauthenticatedReason: null,
-      cardholderAccounts: [],
       providerData: {},
       cardHomeData: null,
       cardHomeDataAddress: null,
@@ -334,11 +345,18 @@ describe('CardController', () => {
       cardHomeDataFetchedThisSession: false,
       moneyAccountCardLinkInProgress: false,
       redeemWithdrawal: null,
+      cashbackClaim: null,
+      signInLink: null,
+      accountLookupCache: {},
+      cardLinks: null,
+      cardLinksFetchedAt: null,
+      cardLinkApiBlocked: false,
     });
   });
 
   it('preserves default values for fields not in partial state', () => {
     const controller = new CardController({
+      ...hostOptions,
       cardService: buildMockCardService(),
       messenger: buildMessenger(),
       providers: {},
@@ -350,12 +368,12 @@ describe('CardController', () => {
     expect(controller.state.selectedCountry).toBe('GB');
     expect(controller.state.activeProviderId).toBe('baanx');
     expect(controller.state.isAuthenticated).toBe(false);
-    expect(controller.state.cardholderAccounts).toStrictEqual([]);
     expect(controller.state.providerData).toStrictEqual({});
   });
 
   it('initializes with full persisted state including providerData', () => {
     const controller = new CardController({
+      ...hostOptions,
       cardService: buildMockCardService(),
       messenger: buildMessenger(),
       providers: {},
@@ -363,16 +381,12 @@ describe('CardController', () => {
         selectedCountry: 'US',
         activeProviderId: 'baanx',
         isAuthenticated: true,
-        cardholderAccounts: ['eip155:1:0xabc'],
         providerData: {
           baanx: { location: 'us' },
         },
       },
     });
 
-    expect(controller.state.cardholderAccounts).toStrictEqual([
-      'eip155:1:0xabc',
-    ]);
     expect(controller.state.providerData).toStrictEqual({
       baanx: { location: 'us' },
     });
@@ -392,6 +406,7 @@ describe('CardController — setSelectedCountry', () => {
       return undefined;
     });
     return new CardController({
+      ...hostOptions,
       cardService: buildMockCardService(),
       messenger,
       providers: {
@@ -455,7 +470,7 @@ describe('CardController — auth methods', () => {
 
       await controller.initiateAuth('US');
 
-      expect(provider.initiateAuth).toHaveBeenCalledWith('US', undefined);
+      expect(provider.initiateAuth).toHaveBeenCalledWith('US', {});
       expect(controller.getCurrentAuthStep()).toStrictEqual(
         mockSession.currentStep,
       );
@@ -463,6 +478,7 @@ describe('CardController — auth methods', () => {
 
     it('throws CardProviderError when there is no active provider', async () => {
       const controller = new CardController({
+        ...hostOptions,
         cardService: buildMockCardService(),
         messenger: buildMessenger(),
         providers: {},
@@ -515,6 +531,38 @@ describe('CardController — auth methods', () => {
       expect(result.done).toBe(true);
     });
 
+    it('tags the stored session with the profile it was signed in under', async () => {
+      const provider = buildMockProvider();
+      provider.initiateAuth.mockResolvedValue(mockSession);
+      provider.submitCredentials.mockResolvedValue({
+        done: true,
+        tokenSet: mockTokenSet,
+      });
+      mockTokenStore.set.mockResolvedValue(true);
+      const { controller, messenger } =
+        buildControllerWithMockMessenger(provider);
+      const base = (messenger.call as jest.Mock).getMockImplementation();
+      const bearer = `e30.${Buffer.from(JSON.stringify({ sub: 'profile-1' })).toString('base64url')}.sig`;
+      (messenger.call as jest.Mock).mockImplementation(
+        (action: string, ...args: unknown[]) =>
+          action === 'AuthenticationController:getBearerToken'
+            ? Promise.resolve(bearer)
+            : base?.(action, ...args),
+      );
+
+      await controller.initiateAuth('US');
+      await controller.submitCredentials({
+        type: 'email_password',
+        email: 'a@b.com',
+        password: 'pass',
+      });
+
+      expect(mockTokenStore.set).toHaveBeenCalledWith('baanx', {
+        ...mockTokenSet,
+        profileId: 'profile-1',
+      });
+    });
+
     it('clears restored card home data on connect so a persisted card cannot survive it', async () => {
       const provider = buildMockProvider();
       provider.initiateAuth.mockResolvedValue(mockSession);
@@ -541,36 +589,20 @@ describe('CardController — auth methods', () => {
       expect(controller.state.cardHomeData).not.toStrictEqual(mockCardHomeData);
     });
 
-    it('drops in-flight unauthenticated card home data after successful auth', async () => {
-      const staleAsset = { ...mockAsset, symbol: 'STALE' };
-      const staleHomeData = {
-        ...mockCardHomeData,
-        primaryFundingAsset: staleAsset,
-        fundingAssets: [staleAsset],
-      };
+    it('replaces the empty logged-out snapshot after successful auth', async () => {
       const authenticatedAsset = { ...mockAsset, symbol: 'AUTH' };
       const authenticatedHomeData = {
         ...mockCardHomeData,
         primaryFundingAsset: authenticatedAsset,
         fundingAssets: [authenticatedAsset],
       };
-      let resolveStaleFetch: (data: CardHomeData) => void = () => undefined;
 
       const provider = buildMockProvider();
-      const getOnChainAssetsMock =
-        provider.getOnChainAssets as jest.MockedFunction<
-          NonNullable<ICardProvider['getOnChainAssets']>
-        >;
       provider.initiateAuth.mockResolvedValue(mockSession);
       provider.submitCredentials.mockResolvedValue({
         done: true,
         tokenSet: mockTokenSet,
       });
-      getOnChainAssetsMock.mockReturnValue(
-        new Promise<CardHomeData>((resolve) => {
-          resolveStaleFetch = resolve;
-        }),
-      );
       provider.validateTokens.mockReturnValue('valid');
       provider.getCardHomeData.mockResolvedValue(authenticatedHomeData);
       mockTokenStore.get
@@ -579,10 +611,11 @@ describe('CardController — auth methods', () => {
       mockTokenStore.set.mockResolvedValue(true);
 
       const { controller } = buildControllerWithMockMessenger(provider);
-      const staleFetchPromise = controller.fetchCardHomeData();
-      await waitForCondition(
-        () => getOnChainAssetsMock.mock.calls.length === 1,
+      await controller.fetchCardHomeData();
+      expect(controller.state.cardHomeData).toStrictEqual(
+        emptyCardHomeData() as unknown as Record<string, Json>,
       );
+      expect(provider.getCardHomeData).not.toHaveBeenCalled();
 
       await controller.initiateAuth('US');
       await controller.submitCredentials({
@@ -596,13 +629,6 @@ describe('CardController — auth methods', () => {
             ?.primaryFundingAsset?.symbol === 'AUTH',
       );
 
-      expect(controller.state.cardHomeData).toStrictEqual(
-        authenticatedHomeData,
-      );
-
-      resolveStaleFetch(staleHomeData);
-      await staleFetchPromise;
-      // Stale resolve must not overwrite the authenticated paint already applied.
       expect(controller.state.cardHomeData).toStrictEqual(
         authenticatedHomeData,
       );
@@ -703,6 +729,30 @@ describe('CardController — auth methods', () => {
 
       await controller.initiateAuth('US');
       await expect(controller.executeStepAction()).resolves.toBeUndefined();
+    });
+  });
+
+  describe('requestEmailLoginCode', () => {
+    it('delegates to the active provider', async () => {
+      const provider = buildMockProvider();
+      provider.requestEmailLoginCode = jest.fn().mockResolvedValue(undefined);
+      provider.initiateAuth.mockResolvedValue(mockSession);
+      const controller = buildController(provider);
+
+      await controller.initiateAuth('US');
+      await controller.requestEmailLoginCode('user@example.com');
+
+      expect(provider.requestEmailLoginCode).toHaveBeenCalledWith(
+        'user@example.com',
+      );
+    });
+
+    it('throws when no session has been initiated', async () => {
+      const controller = buildController(buildMockProvider());
+
+      await expect(
+        controller.requestEmailLoginCode('user@example.com'),
+      ).rejects.toMatchObject({ code: CardProviderErrorCode.Unknown });
     });
   });
 
@@ -835,6 +885,7 @@ describe('CardController — auth methods', () => {
       const baanx = buildMockProvider();
       const other = buildMockProvider({ id: CardProviderIds.Immersve });
       const controller = new CardController({
+        ...hostOptions,
         cardService: buildMockCardService(),
         messenger: buildMessenger(),
         providers: { baanx, [CardProviderIds.Immersve]: other },
@@ -901,7 +952,6 @@ describe('CardController — auth methods', () => {
       const { controller } = buildMultiProviderController({
         isAuthenticated: true,
         selectedCountry: 'US',
-        cardholderAccounts: ['eip155:1:0xabc'],
         providerData: { baanx: { location: 'us' } },
       });
 
@@ -997,6 +1047,7 @@ describe('CardController — auth methods', () => {
       provider.validateTokens.mockReturnValue('valid');
       const messenger = buildMessengerWithEvmAccount('0xotheraccount');
       const controller = new CardController({
+        ...hostOptions,
         cardService: buildMockCardService(),
         messenger,
         providers: { immersve: provider },
@@ -1032,6 +1083,31 @@ describe('CardController — auth methods', () => {
         isAuthenticated: true,
         location: 'international',
       });
+    });
+
+    it('keeps the session profile tag across a refresh', async () => {
+      const provider = buildMockProvider();
+      mockTokenStore.get.mockResolvedValue({
+        ...mockTokenSet,
+        profileId: 'profile-1',
+      });
+      provider.validateTokens.mockReturnValue('needs_refresh');
+      provider.refreshTokens.mockResolvedValue({
+        ...mockTokenSet,
+        accessToken: 'new-at',
+      });
+      mockTokenStore.set.mockResolvedValue(true);
+      const controller = buildController(provider);
+
+      await controller.validateAndRefreshSession();
+
+      expect(mockTokenStore.set).toHaveBeenCalledWith(
+        'baanx',
+        expect.objectContaining({
+          accessToken: 'new-at',
+          profileId: 'profile-1',
+        }),
+      );
     });
 
     it('clears tokens and returns unauthenticated when the provider rejects the refresh token', async () => {
@@ -1163,8 +1239,8 @@ describe('CardController — auth methods', () => {
       await controller.syncSessionAfterExternalAuth();
 
       expect(fetchSpy).not.toHaveBeenCalled();
-      expect(controller.state.cardHomeData).toStrictEqual(mockCardHomeData);
-      expect(controller.state.cardHomeDataStatus).toBe('success');
+      expect(controller.state.cardHomeData).toBeNull();
+      expect(controller.state.cardHomeDataStatus).toBe('idle');
     });
 
     it('clears stale card home data and force-refetches when authenticated', async () => {
@@ -1362,9 +1438,6 @@ describe('CardController — 401 retry and forced logout', () => {
     (provider.getCashbackWallet as jest.Mock).mockRejectedValue(
       unauthorizedError,
     );
-    (provider.getOnChainAssets as jest.Mock).mockResolvedValue(
-      mockCardHomeData,
-    );
     const { controller } = buildControllerWithMockMessenger(provider, {
       isAuthenticated: true,
     });
@@ -1373,10 +1446,13 @@ describe('CardController — 401 retry and forced logout', () => {
       unauthorizedError,
     );
     await waitForCondition(
-      () => (provider.getOnChainAssets as jest.Mock).mock.calls.length === 1,
+      () => controller.state.cardHomeDataStatus === 'success',
     );
 
-    expect(provider.getOnChainAssets).toHaveBeenCalledWith('0xabc');
+    expect(controller.state.cardHomeData).toStrictEqual(
+      emptyCardHomeData() as unknown as Record<string, Json>,
+    );
+    expect(provider.getCardHomeData).not.toHaveBeenCalled();
     expect(controller.state.lastUnauthenticatedReason).toBe(
       'onboarding_token_revoked',
     );
@@ -1432,7 +1508,6 @@ describe('CardController — 401 retry and forced logout', () => {
       accessToken: 'newer-at',
     };
     // getValidTokens() sees the stale set; the #forceRefresh re-read sees
-    // the set another caller stored in the meantime.
     mockTokenStore.get
       .mockResolvedValueOnce(mockTokenSet)
       .mockResolvedValue(newerTokenSet);
@@ -1452,17 +1527,11 @@ describe('CardController — 401 retry and forced logout', () => {
     );
   });
 
-  it('repaints card home as the unauthenticated on-chain view after a forced logout', async () => {
+  it('repaints card home as empty after a forced logout', async () => {
     wireTokenStorage(mockTokenSet);
-    const onChainData: CardHomeData = {
-      ...mockCardHomeData,
-      card: null,
-      actions: [{ type: 'add_funds', enabled: true }],
-    };
     const provider = buildAuthedProvider();
     provider.getCardHomeData.mockRejectedValue(unauthorizedError);
     provider.refreshTokens.mockRejectedValue(refreshRejectedError);
-    (provider.getOnChainAssets as jest.Mock).mockResolvedValue(onChainData);
     const { controller } = buildControllerWithMockMessenger(provider, {
       isAuthenticated: true,
     });
@@ -1470,12 +1539,12 @@ describe('CardController — 401 retry and forced logout', () => {
     await controller.fetchCardHomeData();
     await waitForCondition(() => controller.state.isAuthenticated === false);
     await waitForCondition(
-      () => (provider.getOnChainAssets as jest.Mock).mock.calls.length === 1,
+      () => controller.state.cardHomeDataStatus === 'success',
     );
 
-    expect(provider.getOnChainAssets).toHaveBeenCalledWith('0xabc');
+    expect(provider.getCardHomeData).toHaveBeenCalled();
     expect(controller.state.cardHomeData).toStrictEqual(
-      onChainData as unknown as Record<string, Json>,
+      emptyCardHomeData() as unknown as Record<string, Json>,
     );
     expect(controller.state.cardHomeDataStatus).toBe('success');
   });
@@ -1493,6 +1562,7 @@ describe('CardController — event subscriptions', () => {
   it('subscribes to KeyringController:unlock on construction', () => {
     const mockMessenger = buildMockMessenger();
     new CardController({
+      ...hostOptions,
       cardService: buildMockCardService(),
       messenger: mockMessenger,
       providers: {},
@@ -1507,6 +1577,7 @@ describe('CardController — event subscriptions', () => {
   it('subscribes to AccountTreeController:stateChange on construction', () => {
     const mockMessenger = buildMockMessenger();
     new CardController({
+      ...hostOptions,
       cardService: buildMockCardService(),
       messenger: mockMessenger,
       providers: {},
@@ -1522,6 +1593,7 @@ describe('CardController — event subscriptions', () => {
   it('includes selectedAccountGroup in the AccountTreeController subscription key', () => {
     const mockMessenger = buildMockMessenger();
     new CardController({
+      ...hostOptions,
       cardService: buildMockCardService(),
       messenger: mockMessenger,
       providers: {},
@@ -1551,6 +1623,7 @@ describe('CardController — event subscriptions', () => {
   it('subscribes to RemoteFeatureFlagController:stateChange on construction', () => {
     const mockMessenger = buildMockMessenger();
     new CardController({
+      ...hostOptions,
       cardService: buildMockCardService(),
       messenger: mockMessenger,
       providers: {},
@@ -1568,6 +1641,7 @@ describe('CardController — event subscriptions', () => {
     const { controller, messenger } = buildControllerWithMockMessenger(
       provider,
       {
+        isAuthenticated: true,
         cardHomeData: mockCardHomeData as unknown as Record<string, null>,
         cardHomeDataStatus: 'success',
       },
@@ -1605,6 +1679,7 @@ describe('CardController — event subscriptions', () => {
     });
 
     const controller = new CardController({
+      ...hostOptions,
       cardService: buildMockCardService(),
       messenger: mockMessenger,
       providers: { baanx: provider },
@@ -1633,6 +1708,7 @@ describe('CardController — event subscriptions', () => {
     const provider = buildMockProvider();
     const mockMessenger = buildMessengerForUnlock();
     const controller = new CardController({
+      ...hostOptions,
       cardService: buildMockCardService(),
       messenger: mockMessenger,
       providers: { baanx: provider },
@@ -1677,6 +1753,7 @@ describe('CardController — event subscriptions', () => {
     mockTokenStore.get.mockResolvedValue(null);
     const mockMessenger = buildMessengerForUnlock();
     const controller = new CardController({
+      ...hostOptions,
       cardService: buildMockCardService(),
       messenger: mockMessenger,
       providers: { baanx: provider },
@@ -1711,6 +1788,7 @@ describe('CardController — event subscriptions', () => {
     const { controller, messenger } = buildControllerWithMockMessenger(
       provider,
       {
+        isAuthenticated: true,
         cardHomeData: mockCardHomeData as unknown as Record<string, null>,
         cardHomeDataStatus: 'success',
       },
@@ -1731,6 +1809,7 @@ describe('CardController — event subscriptions', () => {
     mockTokenStore.get.mockResolvedValue(null);
     const mockMessenger = buildMessengerForUnlock();
     const controller = new CardController({
+      ...hostOptions,
       cardService: buildMockCardService(),
       messenger: mockMessenger,
       providers: { baanx: provider },
@@ -1748,122 +1827,6 @@ describe('CardController — event subscriptions', () => {
   });
 });
 
-describe('CardController — checkCardholderAccounts', () => {
-  const accountsApiUrl = 'https://accounts.api.example.com/';
-
-  beforeEach(() => {
-    jest.clearAllMocks();
-    global.fetch = jest.fn();
-  });
-
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
-  it('stores cardholder accounts returned by the API', async () => {
-    const caipIds = [
-      'eip155:0:0xabc' as `${string}:${string}:${string}`,
-      'eip155:0:0xdef' as `${string}:${string}:${string}`,
-    ];
-    (global.fetch as jest.Mock).mockResolvedValue({
-      ok: true,
-      json: async () => ({ is: ['eip155:0:0xabc'] }),
-    });
-
-    const provider = buildMockProvider();
-    const controller = buildController(provider);
-
-    await controller.checkCardholderAccounts(caipIds, accountsApiUrl);
-
-    expect(controller.state.cardholderAccounts).toStrictEqual([
-      'eip155:0:0xabc',
-    ]);
-  });
-
-  it('stores empty array when API returns no cardholder accounts', async () => {
-    const caipIds = ['eip155:0:0xabc' as `${string}:${string}:${string}`];
-    (global.fetch as jest.Mock).mockResolvedValue({
-      ok: true,
-      json: async () => ({ is: [] }),
-    });
-
-    const provider = buildMockProvider();
-    const controller = buildController(provider);
-
-    await controller.checkCardholderAccounts(caipIds, accountsApiUrl);
-
-    expect(controller.state.cardholderAccounts).toStrictEqual([]);
-  });
-
-  it('is a no-op when caipAccountIds is empty', async () => {
-    const provider = buildMockProvider();
-    const controller = buildController(provider);
-
-    await controller.checkCardholderAccounts([], accountsApiUrl);
-
-    expect(global.fetch).not.toHaveBeenCalled();
-    expect(controller.state.cardholderAccounts).toStrictEqual([]);
-  });
-
-  it('leaves state unchanged and logs error when API call fails', async () => {
-    const caipIds = ['eip155:0:0xabc' as `${string}:${string}:${string}`];
-    (global.fetch as jest.Mock).mockResolvedValue({
-      ok: false,
-      status: 500,
-    });
-
-    const provider = buildMockProvider();
-    const controller = buildController(provider, {
-      cardholderAccounts: ['eip155:0:0xprev'],
-    });
-
-    await controller.checkCardholderAccounts(caipIds, accountsApiUrl);
-
-    expect(controller.state.cardholderAccounts).toStrictEqual([
-      'eip155:0:0xprev',
-    ]);
-  });
-
-  it('batches requests for more than BATCH_SIZE accounts', async () => {
-    const caipIds = Array.from(
-      { length: 55 },
-      (_, i) =>
-        `eip155:0:0x${i.toString(16).padStart(4, '0')}` as `${string}:${string}:${string}`,
-    );
-    (global.fetch as jest.Mock).mockResolvedValue({
-      ok: true,
-      json: async () => ({ is: [] }),
-    });
-
-    const provider = buildMockProvider();
-    const controller = buildController(provider);
-
-    await controller.checkCardholderAccounts(caipIds, accountsApiUrl);
-
-    // 55 accounts → 2 batches (50 + 5)
-    expect(global.fetch).toHaveBeenCalledTimes(2);
-  });
-
-  it('caps at MAX_BATCHES (3) even with more than 150 accounts', async () => {
-    const caipIds = Array.from(
-      { length: 160 },
-      (_, i) =>
-        `eip155:0:0x${i.toString(16).padStart(4, '0')}` as `${string}:${string}:${string}`,
-    );
-    (global.fetch as jest.Mock).mockResolvedValue({
-      ok: true,
-      json: async () => ({ is: [] }),
-    });
-
-    const provider = buildMockProvider();
-    const controller = buildController(provider);
-
-    await controller.checkCardholderAccounts(caipIds, accountsApiUrl);
-
-    expect(global.fetch).toHaveBeenCalledTimes(3);
-  });
-});
-
 describe('CardController — fetchCardHomeData', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -1871,6 +1834,36 @@ describe('CardController — fetchCardHomeData', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  it('clears a persisted logged-out card home snapshot at init', () => {
+    const provider = buildMockProvider();
+    const controller = buildController(provider, {
+      isAuthenticated: false,
+      cardHomeData: mockCardHomeData as unknown as Record<string, Json>,
+      cardHomeDataAddress: '0xabc',
+      cardHomeDataStatus: 'success',
+      cardHomeDataError: { reason: 'stale' } as unknown as Record<string, Json>,
+    });
+
+    expect(controller.state.cardHomeData).toBeNull();
+    expect(controller.state.cardHomeDataAddress).toBeNull();
+    expect(controller.state.cardHomeDataError).toBeNull();
+    expect(controller.state.cardHomeDataStatus).toBe('idle');
+  });
+
+  it('keeps a persisted card home snapshot when the session is authenticated', () => {
+    const provider = buildMockProvider();
+    const controller = buildController(provider, {
+      isAuthenticated: true,
+      cardHomeData: mockCardHomeData as unknown as Record<string, Json>,
+      cardHomeDataAddress: '0xabc',
+      cardHomeDataStatus: 'success',
+    });
+
+    expect(controller.state.cardHomeData).toStrictEqual(mockCardHomeData);
+    expect(controller.state.cardHomeDataAddress).toBe('0xabc');
+    expect(controller.state.cardHomeDataStatus).toBe('success');
   });
 
   it('sets cardHomeDataStatus to success and populates cardHomeData on happy path', async () => {
@@ -1885,6 +1878,25 @@ describe('CardController — fetchCardHomeData', () => {
     expect(controller.state.cardHomeDataStatus).toBe('success');
     expect(controller.state.cardHomeData).toStrictEqual(mockCardHomeData);
     expect(controller.state.cardHomeDataError).toBeNull();
+  });
+
+  it('keeps cardHomeData and records an error when a later fetch throws', async () => {
+    const provider = buildMockProvider();
+    mockTokenStore.get.mockResolvedValue(mockTokenSet);
+    provider.validateTokens.mockReturnValue('valid');
+    provider.getCardHomeData.mockResolvedValue(mockCardHomeData);
+    const { controller } = buildControllerWithMockMessenger(provider);
+
+    await controller.fetchCardHomeData();
+
+    provider.getCardHomeData.mockRejectedValue(new Error('API error'));
+    await controller.fetchCardHomeData({ force: true });
+
+    expect(controller.state.cardHomeDataStatus).toBe('error');
+    expect(controller.state.cardHomeData).toStrictEqual(mockCardHomeData);
+    expect(controller.state.cardHomeDataError).toEqual(
+      expect.objectContaining({ reason: 'unknown' }),
+    );
   });
 
   it('marks the session as fetched so persisted data is revalidated only once', async () => {
@@ -1924,6 +1936,7 @@ describe('CardController — fetchCardHomeData', () => {
       }),
     );
     const { controller } = buildControllerWithMockMessenger(provider, {
+      isAuthenticated: true,
       cardHomeData: mockCardHomeData as unknown as Record<string, Json>,
       cardHomeDataStatus: 'success',
       cardHomeDataAddress: '0xabc',
@@ -1946,6 +1959,7 @@ describe('CardController — fetchCardHomeData', () => {
     provider.validateTokens.mockReturnValue('valid');
     provider.getCardHomeData.mockRejectedValue(new Error('API error'));
     const { controller } = buildControllerWithMockMessenger(provider, {
+      isAuthenticated: true,
       cardHomeData: mockCardHomeData as unknown as Record<string, Json>,
       cardHomeDataStatus: 'success',
       cardHomeDataAddress: '0xabc',
@@ -1963,6 +1977,7 @@ describe('CardController — fetchCardHomeData', () => {
     provider.validateTokens.mockReturnValue('valid');
     provider.getCardHomeData.mockRejectedValue(new Error('API error'));
     const { controller } = buildControllerWithMockMessenger(provider, {
+      isAuthenticated: true,
       cardHomeData: mockCardHomeData as unknown as Record<string, Json>,
       cardHomeDataStatus: 'success',
       cardHomeDataAddress: '0xabc',
@@ -1992,6 +2007,7 @@ describe('CardController — fetchCardHomeData', () => {
       }),
     );
     const { controller } = buildControllerWithMockMessenger(provider, {
+      isAuthenticated: true,
       cardHomeData: mockCardHomeData as unknown as Record<string, Json>,
       cardHomeDataStatus: 'success',
       cardHomeDataAddress: '0xabc',
@@ -2035,6 +2051,7 @@ describe('CardController — fetchCardHomeData', () => {
       }),
     );
     const { controller } = buildControllerWithMockMessenger(provider, {
+      isAuthenticated: true,
       cardHomeData: mockCardHomeData as unknown as Record<string, Json>,
       cardHomeDataStatus: 'success',
       cardHomeDataAddress: '0xabc',
@@ -2177,6 +2194,7 @@ describe('CardController — fetchCardHomeData', () => {
       return undefined;
     });
     const controller = new CardController({
+      ...hostOptions,
       cardService: buildMockCardService(),
       messenger,
       providers: { baanx: provider },
@@ -2234,6 +2252,7 @@ describe('CardController — fetchCardHomeData', () => {
       return undefined;
     });
     const controller = new CardController({
+      ...hostOptions,
       cardService: buildMockCardService(),
       messenger,
       providers: { baanx: provider },
@@ -2253,9 +2272,6 @@ describe('CardController — fetchCardHomeData', () => {
   it('uses the group EVM account even when selectedAccount points at a Solana account in a different group', async () => {
     const provider = buildMockProvider();
     mockTokenStore.get.mockResolvedValue(null);
-    (provider.getOnChainAssets as jest.Mock).mockResolvedValue(
-      mockCardHomeData,
-    );
     const messenger = buildMockMessenger();
     const cardholderAddress = '0xfe0fc6e921ab1cce1ba40efd8ef63658583dc16d';
     (messenger.call as jest.Mock).mockImplementation((action: string) => {
@@ -2298,12 +2314,12 @@ describe('CardController — fetchCardHomeData', () => {
       return undefined;
     });
     const controller = new CardController({
+      ...hostOptions,
       cardService: buildMockCardService(),
       messenger,
       providers: { baanx: provider },
       state: {
         activeProviderId: 'baanx',
-        cardholderAccounts: [`eip155:59144:${cardholderAddress}`],
       },
     });
 
@@ -2311,7 +2327,8 @@ describe('CardController — fetchCardHomeData', () => {
 
     expect(controller.state.cardHomeDataStatus).toBe('success');
     expect(controller.state.cardHomeDataError).toBeNull();
-    expect(provider.getOnChainAssets).toHaveBeenCalledWith(cardholderAddress);
+    expect(controller.state.cardHomeDataAddress).toBe(cardholderAddress);
+    expect(provider.getCardHomeData).not.toHaveBeenCalled();
   });
 
   it('falls back to the legacy selectedAccount when the group action returns a non-EVM account', async () => {
@@ -2356,6 +2373,7 @@ describe('CardController — fetchCardHomeData', () => {
       return undefined;
     });
     const controller = new CardController({
+      ...hostOptions,
       cardService: buildMockCardService(),
       messenger,
       providers: { baanx: provider },
@@ -2461,12 +2479,13 @@ describe('CardController — freezeCard', () => {
         resolveFreeze = resolve;
       }),
     );
-    provider.getCardDetails.mockResolvedValue({
-      ...mockCard,
-      status: CardStatus.FROZEN,
+    provider.getCardHomeData.mockResolvedValue({
+      ...mockCardHomeData,
+      card: { ...mockCard, status: CardStatus.FROZEN },
     });
 
     const { controller } = buildControllerWithMockMessenger(provider, {
+      isAuthenticated: true,
       cardHomeData: mockCardHomeData as unknown as Record<string, null>,
       cardHomeDataStatus: 'success',
     });
@@ -2482,16 +2501,23 @@ describe('CardController — freezeCard', () => {
     await freezePromise;
   });
 
-  it('updates card with fresh data from getCardDetails after successful freeze', async () => {
+  it('replaces the home data with a fresh provider fetch after a successful freeze', async () => {
     const provider = buildMockProvider();
     mockTokenStore.get.mockResolvedValue(mockTokenSet);
     provider.validateTokens.mockReturnValue('valid');
     provider.freezeCard.mockResolvedValue(undefined);
-    const freshCard = { ...mockCard, status: CardStatus.FROZEN };
-    provider.getCardDetails.mockResolvedValue(freshCard);
+    provider.getCardHomeData.mockResolvedValue({
+      ...mockCardHomeData,
+      card: { ...mockCard, status: CardStatus.FROZEN },
+      actions: [],
+    });
 
     const { controller } = buildControllerWithMockMessenger(provider, {
-      cardHomeData: mockCardHomeData as unknown as Record<string, null>,
+      isAuthenticated: true,
+      cardHomeData: {
+        ...mockCardHomeData,
+        actions: [{ type: 'add_funds', enabled: true }],
+      } as unknown as Record<string, null>,
       cardHomeDataStatus: 'success',
     });
 
@@ -2500,6 +2526,7 @@ describe('CardController — freezeCard', () => {
     const finalData = controller.state
       .cardHomeData as unknown as typeof mockCardHomeData;
     expect(finalData?.card?.status).toBe(CardStatus.FROZEN);
+    expect(finalData?.actions).toEqual([]);
   });
 
   it('rolls back to previous state when API call fails', async () => {
@@ -2509,6 +2536,7 @@ describe('CardController — freezeCard', () => {
     provider.freezeCard.mockRejectedValue(new Error('freeze failed'));
 
     const { controller } = buildControllerWithMockMessenger(provider, {
+      isAuthenticated: true,
       cardHomeData: mockCardHomeData as unknown as Record<string, null>,
       cardHomeDataStatus: 'success',
     });
@@ -2548,9 +2576,9 @@ describe('CardController — freezeCard', () => {
     mockTokenStore.get.mockResolvedValue(mockTokenSet);
     provider.validateTokens.mockReturnValue('valid');
     provider.freezeCard.mockResolvedValue(undefined);
-    provider.getCardDetails.mockResolvedValue({
-      ...mockCard,
-      status: CardStatus.FROZEN,
+    provider.getCardHomeData.mockResolvedValue({
+      ...mockCardHomeData,
+      card: { ...mockCard, status: CardStatus.FROZEN },
     });
 
     const { controller } = buildControllerWithMockMessenger(provider);
@@ -2565,9 +2593,9 @@ describe('CardController — freezeCard', () => {
     mockTokenStore.get.mockResolvedValue(mockTokenSet);
     provider.validateTokens.mockReturnValue('valid');
     provider.freezeCard.mockResolvedValue(undefined);
-    // Freeze succeeds, but the follow-up getCardDetails 401s and the refresh is
+    // Freeze succeeds, but the follow-up getCardHomeData 401s and the refresh is
     // rejected, tearing down the session inside #withAuthRetry.
-    provider.getCardDetails.mockRejectedValue(mockUnauthorizedError);
+    provider.getCardHomeData.mockRejectedValue(mockUnauthorizedError);
     provider.refreshTokens.mockRejectedValue(mockRefreshRejectedError);
 
     const { controller } = buildControllerWithMockMessenger(provider, {
@@ -2592,8 +2620,7 @@ describe('CardController — freezeCard', () => {
     provider.validateTokens.mockReturnValue('valid');
     provider.freezeCard.mockResolvedValue(undefined);
     // Refresh fails for a non-auth (transient) reason: session stays intact and
-    // the mutation still counts as successful.
-    provider.getCardDetails.mockRejectedValue(new Error('network blip'));
+    provider.getCardHomeData.mockRejectedValue(new Error('network blip'));
 
     const { controller } = buildControllerWithMockMessenger(provider, {
       isAuthenticated: true,
@@ -2630,9 +2657,9 @@ describe('CardController — unfreezeCard', () => {
         resolveUnfreeze = resolve;
       }),
     );
-    provider.getCardDetails.mockResolvedValue({
-      ...mockCard,
-      status: CardStatus.ACTIVE,
+    provider.getCardHomeData.mockResolvedValue({
+      ...mockCardHomeData,
+      card: { ...mockCard, status: CardStatus.ACTIVE },
     });
 
     const frozenHomeData = {
@@ -2640,6 +2667,7 @@ describe('CardController — unfreezeCard', () => {
       card: { ...mockCard, status: CardStatus.FROZEN },
     };
     const { controller } = buildControllerWithMockMessenger(provider, {
+      isAuthenticated: true,
       cardHomeData: frozenHomeData as unknown as Record<string, null>,
       cardHomeDataStatus: 'success',
     });
@@ -2654,6 +2682,35 @@ describe('CardController — unfreezeCard', () => {
     await unfreezePromise;
   });
 
+  it('restores Add funds from a fresh provider fetch after a successful unfreeze', async () => {
+    const provider = buildMockProvider();
+    mockTokenStore.get.mockResolvedValue(mockTokenSet);
+    provider.validateTokens.mockReturnValue('valid');
+    provider.unfreezeCard.mockResolvedValue(undefined);
+    provider.getCardHomeData.mockResolvedValue({
+      ...mockCardHomeData,
+      card: { ...mockCard, status: CardStatus.ACTIVE },
+      actions: [{ type: 'add_funds', enabled: true }],
+    });
+
+    const { controller } = buildControllerWithMockMessenger(provider, {
+      isAuthenticated: true,
+      cardHomeData: {
+        ...mockCardHomeData,
+        card: { ...mockCard, status: CardStatus.FROZEN },
+        actions: [],
+      } as unknown as Record<string, null>,
+      cardHomeDataStatus: 'success',
+    });
+
+    await controller.unfreezeCard('card-1');
+
+    const finalData = controller.state
+      .cardHomeData as unknown as typeof mockCardHomeData;
+    expect(finalData?.card?.status).toBe(CardStatus.ACTIVE);
+    expect(finalData?.actions).toEqual([{ type: 'add_funds', enabled: true }]);
+  });
+
   it('rolls back to frozen status when unfreeze API call fails', async () => {
     const provider = buildMockProvider();
     mockTokenStore.get.mockResolvedValue(mockTokenSet);
@@ -2665,6 +2722,7 @@ describe('CardController — unfreezeCard', () => {
       card: { ...mockCard, status: CardStatus.FROZEN },
     };
     const { controller } = buildControllerWithMockMessenger(provider, {
+      isAuthenticated: true,
       cardHomeData: frozenHomeData as unknown as Record<string, null>,
       cardHomeDataStatus: 'success',
     });
@@ -2708,9 +2766,9 @@ describe('CardController — unfreezeCard', () => {
     mockTokenStore.get.mockResolvedValue(mockTokenSet);
     provider.validateTokens.mockReturnValue('valid');
     provider.unfreezeCard.mockResolvedValue(undefined);
-    // Unfreeze succeeds, but the follow-up getCardDetails 401s and the refresh
+    // Unfreeze succeeds, but the follow-up getCardHomeData 401s and the refresh
     // is rejected, tearing down the session inside #withAuthRetry.
-    provider.getCardDetails.mockRejectedValue(mockUnauthorizedError);
+    provider.getCardHomeData.mockRejectedValue(mockUnauthorizedError);
     provider.refreshTokens.mockRejectedValue(mockRefreshRejectedError);
 
     const frozenHomeData = {
@@ -2739,8 +2797,7 @@ describe('CardController — unfreezeCard', () => {
     provider.validateTokens.mockReturnValue('valid');
     provider.unfreezeCard.mockResolvedValue(undefined);
     // Refresh fails for a non-auth (transient) reason: session stays intact and
-    // the mutation still counts as successful.
-    provider.getCardDetails.mockRejectedValue(new Error('network blip'));
+    provider.getCardHomeData.mockRejectedValue(new Error('network blip'));
 
     const frozenHomeData = {
       ...mockCardHomeData,
@@ -2804,6 +2861,7 @@ describe('CardController — updateAssetPriority', () => {
 
     const homeData = { ...mockCardHomeData, fundingAssets: [assetA, assetB] };
     const { controller } = buildControllerWithMockMessenger(provider, {
+      isAuthenticated: true,
       cardHomeData: homeData as unknown as Record<string, null>,
       cardHomeDataStatus: 'success',
     });
@@ -2840,6 +2898,7 @@ describe('CardController — updateAssetPriority', () => {
       primaryFundingAsset: assetA,
     };
     const { controller } = buildControllerWithMockMessenger(provider, {
+      isAuthenticated: true,
       cardHomeData: homeData as unknown as Record<string, null>,
       cardHomeDataStatus: 'success',
     });
@@ -2865,6 +2924,7 @@ describe('CardController — updateAssetPriority', () => {
 
     const homeData = { ...mockCardHomeData, fundingAssets: [assetA, assetB] };
     const { controller } = buildControllerWithMockMessenger(provider, {
+      isAuthenticated: true,
       cardHomeData: homeData as unknown as Record<string, null>,
       cardHomeDataStatus: 'success',
     });
@@ -3030,6 +3090,7 @@ describe('CardController — account switch (#handleAccountSwitch)', () => {
     const { controller, messenger } = buildControllerWithMockMessenger(
       provider,
       {
+        isAuthenticated: true,
         cardHomeData: mockCardHomeData as unknown as Record<string, null>,
         cardHomeDataStatus: 'success',
       },
@@ -3099,7 +3160,7 @@ describe('CardController — getCapabilities', () => {
     supportsFundingLimits: true,
     fundingChains: ['eip155:59144'] as `${string}:${string}`[],
     supportsFreeze: true,
-    supportsPushProvisioning: true,
+    pushProvisioning: { applePay: true, googlePay: true },
     onboarding: {
       type: 'steps' as const,
       steps: [],
@@ -3112,6 +3173,8 @@ describe('CardController — getCapabilities', () => {
     supportsSensitiveDetailsView: false,
     supportsTravel: true,
     supportsMoneyAccountLinking: true,
+    usesMoneyAccountDelegationSettings: true,
+    reportsVerificationStatus: true,
     supportsTransactionHistory: true,
     supportsContactDetails: false,
   };
@@ -3123,6 +3186,32 @@ describe('CardController — getCapabilities', () => {
     const caps = controller.getCapabilities();
     expect(caps.supportsPinView).toBe(false);
     expect(caps.supportsCashback).toBe(true);
+  });
+
+  it('returns capabilities for a provider that is not active', () => {
+    const baanx = buildMockProvider({
+      capabilities: { ...baseCapabilities, supportsMoneyAccountLinking: true },
+    });
+    const immersve = buildMockProvider({
+      id: CardProviderIds.Immersve,
+      capabilities: {
+        ...baseCapabilities,
+        supportsMoneyAccountLinking: false,
+      },
+    });
+    const controller = new CardController({
+      ...hostOptions,
+      cardService: buildMockCardService(),
+      messenger: buildMessenger(),
+      providers: { baanx, [CardProviderIds.Immersve]: immersve },
+      state: { activeProviderId: 'baanx' },
+    });
+
+    expect(controller.getCapabilities().supportsMoneyAccountLinking).toBe(true);
+    expect(
+      controller.getCapabilities(CardProviderIds.Immersve)
+        .supportsMoneyAccountLinking,
+    ).toBe(false);
   });
 });
 
@@ -3534,27 +3623,60 @@ describe('CardController — data pass-throughs', () => {
       };
     }
 
+    const defaultLinkPreparation = {
+      tokenAddress: TOKEN_ADDRESS,
+      spender: DELEGATION_CONTRACT,
+      decimals: 6,
+      caipChainId: 'eip155:143' as const,
+      context: { signatureMessage: 'siwe-message-from-baanx' },
+    };
+
     function buildLinkController({
       provider,
       messenger,
       withDelegationSettings = true,
+      installLinkHooks = true,
+      cardHomeData,
     }: {
       provider: jest.Mocked<ICardProvider>;
       messenger: jest.Mocked<CardControllerMessenger>;
       withDelegationSettings?: boolean;
+      installLinkHooks?: boolean;
+      cardHomeData?: Record<string, unknown>;
     }) {
       mockTokenStore.get.mockResolvedValue(mockTokenSet);
       provider.validateTokens.mockReturnValue('valid');
+      Object.assign(provider, {
+        capabilities: {
+          ...provider.capabilities,
+          usesMoneyAccountDelegationSettings: true,
+        },
+      });
+      if (installLinkHooks && !provider.prepareMoneyAccountLink) {
+        provider.prepareMoneyAccountLink = jest
+          .fn()
+          .mockResolvedValue(defaultLinkPreparation);
+      }
+      if (installLinkHooks && !provider.completeMoneyAccountLink) {
+        provider.completeMoneyAccountLink = jest
+          .fn()
+          .mockResolvedValue(undefined);
+      }
+      const initialCardHomeData =
+        cardHomeData ??
+        (withDelegationSettings ? cardHomeDataWithMonadUsdc : null);
       return new CardController({
+        ...hostOptions,
         cardService: buildMockCardService(),
         messenger,
         providers: { baanx: provider },
         state: {
           activeProviderId: 'baanx',
           isAuthenticated: true,
-          cardHomeData: withDelegationSettings
-            ? (cardHomeDataWithMonadUsdc as unknown as Record<string, Json>)
-            : null,
+          cardHomeData: initialCardHomeData as unknown as Record<
+            string,
+            Json
+          > | null,
         },
       });
     }
@@ -3610,8 +3732,11 @@ describe('CardController — data pass-throughs', () => {
 
       await linkPromise;
 
-      expect(mockChallenge).toHaveBeenCalledWith(
-        { network: 'monad', address: MONEY_ACCOUNT_ADDRESS },
+      expect(provider.prepareMoneyAccountLink).toHaveBeenCalledWith(
+        expect.objectContaining({
+          moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
+          amountHuman: '2199023255551',
+        }),
         mockTokenSet,
       );
       expect(handle.signPersonalMessageCalls).toHaveLength(1);
@@ -3636,23 +3761,15 @@ describe('CardController — data pass-throughs', () => {
       expect(batchTransactions[0]).toMatchObject({
         params: { to: TOKEN_ADDRESS, value: '0x0' },
       });
-      expect(mockGenerateSiwe).toHaveBeenCalledWith(
+      expect(provider.completeMoneyAccountLink).toHaveBeenCalledWith(
         expect.objectContaining({
-          network: 'monad',
-          address: MONEY_ACCOUNT_ADDRESS,
-          nonce: 'nonce-1',
-        }),
-      );
-      expect(mockApproveFunding).toHaveBeenCalledWith(
-        expect.objectContaining({
-          address: MONEY_ACCOUNT_ADDRESS,
-          network: 'monad',
-          currency: 'veda',
-          amount: '2199023255551',
+          moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
+          amountHuman: '2199023255551',
           txHash: TX_HASH,
           sigHash: '0xsig',
-          sigMessage: 'siwe-message-from-baanx',
-          token: 'jwt-1',
+          context: expect.objectContaining({
+            signatureMessage: 'siwe-message-from-baanx',
+          }),
         }),
         mockTokenSet,
       );
@@ -3690,7 +3807,7 @@ describe('CardController — data pass-throughs', () => {
       handle.emitConfirmed();
 
       await expect(linkPromise).resolves.toBeUndefined();
-      expect(mockApproveFunding).toHaveBeenCalledTimes(1);
+      expect(provider.completeMoneyAccountLink).toHaveBeenCalledTimes(1);
     });
 
     it('subscribes to transactionConfirmed BEFORE submitting the transaction (closes the race)', async () => {
@@ -3726,12 +3843,12 @@ describe('CardController — data pass-throughs', () => {
           handle.subscribedHandlers.length > 0 &&
           handle.addTransactionBatchCalls.length > 0,
       );
-      expect(mockApproveFunding).not.toHaveBeenCalled();
+      expect(provider.completeMoneyAccountLink).not.toHaveBeenCalled();
 
       handle.emitConfirmed();
       await linkPromise;
 
-      expect(mockApproveFunding).toHaveBeenCalledTimes(1);
+      expect(provider.completeMoneyAccountLink).toHaveBeenCalledTimes(1);
     });
 
     it('rejects when the approval transaction fails on-chain', async () => {
@@ -3765,17 +3882,109 @@ describe('CardController — data pass-throughs', () => {
       handle.emitFailed('out of gas');
 
       await expect(linkPromise).rejects.toThrow('out of gas');
-      expect(mockApproveFunding).not.toHaveBeenCalled();
+      expect(provider.completeMoneyAccountLink).not.toHaveBeenCalled();
       // Refresh is only triggered on the success path — failed transactions
       // must NOT refresh card home data.
       expect(fetchCardHomeDataSpy).not.toHaveBeenCalled();
     });
 
+    it('refetches home data when persisted delegation settings have no Veda token', async () => {
+      const staleSettings = {
+        count: 0,
+        _links: { self: '/v1/delegation/chain/config' },
+        networks: [],
+      };
+      const provider = buildMockProvider({
+        prepareMoneyAccountLink: jest
+          .fn()
+          .mockResolvedValue(defaultLinkPreparation),
+        completeMoneyAccountLink: jest.fn().mockResolvedValue(undefined),
+        getCardHomeData: jest.fn().mockResolvedValue(cardHomeDataWithMonadUsdc),
+      });
+
+      const handle = buildLinkMessenger();
+      const controller = buildLinkController({
+        provider,
+        messenger: handle.messenger,
+        cardHomeData: {
+          ...cardHomeDataWithMonadUsdc,
+          delegationSettings: staleSettings,
+        },
+      });
+
+      const linkPromise = controller.linkMoneyAccountCard({
+        moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
+        delegationAmountHuman: '2199023255551',
+      });
+
+      await waitFor(() => handle.addTransactionBatchCalls.length > 0);
+      handle.emitConfirmed();
+      await linkPromise;
+
+      expect(provider.getCardHomeData).toHaveBeenCalled();
+      expect(provider.prepareMoneyAccountLink).toHaveBeenCalledWith(
+        expect.objectContaining({
+          delegationSettings: cardHomeDataWithMonadUsdc.delegationSettings,
+        }),
+        mockTokenSet,
+      );
+    });
+
+    it('does not block an Immersve link when home data has no delegation settings', async () => {
+      const provider = buildMockProvider({
+        id: CardProviderIds.Immersve,
+        prepareMoneyAccountLink: jest.fn().mockResolvedValue({
+          ...defaultLinkPreparation,
+          context: { fundingSourceId: 'fs-1' },
+        }),
+        completeMoneyAccountLink: jest.fn().mockResolvedValue(undefined),
+        getCardHomeData: jest
+          .fn()
+          .mockRejectedValue(new Error('home data down')),
+      });
+
+      const handle = buildLinkMessenger();
+      mockTokenStore.get.mockResolvedValue(mockTokenSet);
+      provider.validateTokens.mockReturnValue('valid');
+      const controller = new CardController({
+        ...hostOptions,
+        cardService: buildMockCardService(),
+        messenger: handle.messenger,
+        providers: { [CardProviderIds.Immersve]: provider },
+        state: {
+          activeProviderId: CardProviderIds.Immersve,
+          isAuthenticated: true,
+          cardHomeData: null,
+        },
+      });
+
+      const linkPromise = controller.linkMoneyAccountCard({
+        moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
+        delegationAmountHuman: '2199023255551',
+      });
+
+      await waitFor(() => handle.addTransactionBatchCalls.length > 0);
+      expect(provider.getCardHomeData).not.toHaveBeenCalled();
+      expect(provider.prepareMoneyAccountLink).toHaveBeenCalledWith(
+        expect.objectContaining({ delegationSettings: null }),
+        mockTokenSet,
+      );
+
+      handle.emitConfirmed();
+      await linkPromise;
+    });
+
     it('fails closed when Monad USDC is missing from delegation settings (after refetch)', async () => {
       const provider = buildMockProvider({
-        fetchDelegationChallenge: jest.fn(),
-        approveFunding: jest.fn(),
-        generateCardDelegationSignatureMessage: mockGenerateSiwe,
+        prepareMoneyAccountLink: jest
+          .fn()
+          .mockRejectedValue(
+            new CardProviderError(
+              CardProviderErrorCode.Unknown,
+              'Money Account Card spending token unavailable',
+            ),
+          ),
+        completeMoneyAccountLink: jest.fn(),
         getCardHomeData: jest.fn().mockResolvedValue({
           ...cardHomeDataWithMonadUsdc,
           delegationSettings: null,
@@ -3797,16 +4006,16 @@ describe('CardController — data pass-throughs', () => {
       ).rejects.toThrow('Money Account Card spending token unavailable');
     });
 
-    it('throws when provider lacks fetchDelegationChallenge, approveFunding, or generateCardDelegationSignatureMessage', async () => {
+    it('throws when provider lacks prepareMoneyAccountLink or completeMoneyAccountLink', async () => {
       const provider = buildMockProvider({
-        fetchDelegationChallenge: undefined,
-        approveFunding: undefined,
-        generateCardDelegationSignatureMessage: undefined,
+        prepareMoneyAccountLink: undefined,
+        completeMoneyAccountLink: undefined,
       });
       const handle = buildLinkMessenger();
       const controller = buildLinkController({
         provider,
         messenger: handle.messenger,
+        installLinkHooks: false,
       });
 
       await expect(
@@ -3887,14 +4096,52 @@ describe('CardController — data pass-throughs', () => {
               moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
               delegationAmountHuman: '2199023255551',
             }),
-          ).rejects.toThrow('Monad gas sponsorship unavailable');
+          ).rejects.toThrow('Gas sponsorship unavailable for chain 143');
         } finally {
           mockGasFeesSponsoredMap['0x8f'] = original;
         }
 
+        expect(provider.prepareMoneyAccountLink).toHaveBeenCalled();
         expect(handle.addTransactionBatchCalls).toHaveLength(0);
         expect(mockChallenge).not.toHaveBeenCalled();
-        expect(mockApproveFunding).not.toHaveBeenCalled();
+        expect(provider.completeMoneyAccountLink).not.toHaveBeenCalled();
+      });
+
+      it('submits the approve on the prepared chain when that chain is sponsored', async () => {
+        const provider = buildMockProvider({
+          prepareMoneyAccountLink: jest.fn().mockResolvedValue({
+            ...defaultLinkPreparation,
+            caipChainId: 'eip155:8453',
+          }),
+          completeMoneyAccountLink: jest.fn().mockResolvedValue(undefined),
+        });
+        const handle = buildLinkMessenger();
+        const controller = buildLinkController({
+          provider,
+          messenger: handle.messenger,
+        });
+
+        const originalMonad = mockGasFeesSponsoredMap['0x8f'];
+        mockGasFeesSponsoredMap['0x8f'] = false;
+        mockGasFeesSponsoredMap['0x2105'] = true;
+        try {
+          const linkPromise = controller.linkMoneyAccountCard({
+            moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
+            delegationAmountHuman: '2199023255551',
+          });
+          await waitFor(() => handle.addTransactionBatchCalls.length > 0);
+          handle.emitConfirmed();
+          await linkPromise;
+        } finally {
+          mockGasFeesSponsoredMap['0x8f'] = originalMonad;
+          delete mockGasFeesSponsoredMap['0x2105'];
+        }
+
+        expect(handle.addTransactionBatchCalls).toHaveLength(1);
+        expect(handle.messenger.call).toHaveBeenCalledWith(
+          'NetworkController:findNetworkClientIdByChainId',
+          '0x2105',
+        );
       });
 
       it('submits the approve via addTransactionBatch and lets Delegation7702PublishHook attach the upgrade authorization', async () => {
@@ -3935,7 +4182,7 @@ describe('CardController — data pass-throughs', () => {
           disableHook: true,
           disableSequential: true,
         });
-        expect(mockApproveFunding).toHaveBeenCalledTimes(1);
+        expect(provider.completeMoneyAccountLink).toHaveBeenCalledTimes(1);
       });
     });
 
@@ -3969,7 +4216,7 @@ describe('CardController — data pass-throughs', () => {
         await waitFor(() => handle.addTransactionBatchCalls.length > 0);
         handle.emitConfirmed();
         await expect(linkPromise).resolves.toBeUndefined();
-        expect(mockApproveFunding).toHaveBeenCalledTimes(1);
+        expect(provider.completeMoneyAccountLink).toHaveBeenCalledTimes(1);
       });
 
       it('retries the state read until the inner tx appears', async () => {
@@ -4021,15 +4268,12 @@ describe('CardController — data pass-throughs', () => {
         const mockApproveFunding = jest
           .fn()
           .mockImplementation(() => approveFundingGate);
-        const mockChallenge = jest.fn().mockResolvedValue({
-          delegationToken: 'jwt-1',
-          nonce: 'nonce-1',
-          expiresAt: '2099-01-01',
-        });
+        const mockChallenge = jest
+          .fn()
+          .mockResolvedValue(defaultLinkPreparation);
         const provider = buildMockProvider({
-          fetchDelegationChallenge: mockChallenge,
-          approveFunding: mockApproveFunding,
-          generateCardDelegationSignatureMessage: mockGenerateSiwe,
+          prepareMoneyAccountLink: mockChallenge,
+          completeMoneyAccountLink: mockApproveFunding,
         });
 
         const handle = buildLinkMessenger();
@@ -4267,12 +4511,13 @@ describe('CardController — data pass-throughs', () => {
       });
       const { controller } = buildAuthenticatedController(provider);
 
-      const result = await controller.createApplePayProvisioningRequest({
-        leafCertificate: 'leaf',
-        intermediateCertificate: 'inter',
+      const params = {
         nonce: 'n',
         nonceSignature: 'ns',
-      });
+        certificates: ['leaf', 'inter'],
+      };
+      const result = await controller.createApplePayProvisioningRequest(params);
+      expect(mockCreate).toHaveBeenCalledWith(params, expect.anything());
       expect(result.encryptedPassData).toBe('enc');
     });
 
@@ -4284,10 +4529,9 @@ describe('CardController — data pass-throughs', () => {
 
       await expect(
         controller.createApplePayProvisioningRequest({
-          leafCertificate: 'l',
-          intermediateCertificate: 'i',
           nonce: 'n',
           nonceSignature: 'ns',
+          certificates: ['l', 'i'],
         }),
       ).rejects.toThrow('Apple Pay provisioning not supported');
     });
@@ -4864,7 +5108,6 @@ describe('CardController — data pass-throughs', () => {
         });
         const { controller, messenger } =
           buildAuthenticatedController(provider);
-        // Hung receipt never resolves — raceWithTimeout fires.
         wireRedeemNetworkMessenger(
           messenger,
           jest.fn().mockReturnValue(new Promise(() => undefined)),
@@ -4939,6 +5182,98 @@ describe('CardController — data pass-throughs', () => {
           }),
         }),
       );
+    });
+    it('clears the cashback claim', async () => {
+      const provider = buildMockProvider({
+        withdrawCashback: jest.fn().mockResolvedValue({ txHash: '0xclaim' }),
+        getCashbackWithdrawEstimation: jest
+          .fn()
+          .mockResolvedValue(lineaEstimation),
+      });
+      const { controller, messenger } = buildAuthenticatedController(provider);
+      wireRedeemNetworkMessenger(messenger);
+      jest.spyOn(controller, 'fetchCardHomeData').mockResolvedValue();
+
+      await controller.withdrawRedeemable({
+        mode: 'cashback',
+        amount: '10.5',
+        moneyAccountAddress: '0xMoneyAccount',
+      });
+
+      expect(controller.state.cashbackClaim).toMatchObject({
+        status: 'pending',
+        amount: '10.5',
+        moneyAddress: '0xMoneyAccount',
+        txHash: '0xclaim',
+      });
+
+      controller.clearCashbackClaim();
+
+      expect(controller.state.cashbackClaim).toBeNull();
+    });
+
+    it('marks the cashback claim failed when the provider rejects', async () => {
+      const provider = buildMockProvider({
+        withdrawCashback: undefined,
+        getCashbackWithdrawEstimation: jest
+          .fn()
+          .mockResolvedValue(lineaEstimation),
+      });
+      const { controller, messenger } = buildAuthenticatedController(provider);
+      wireRedeemNetworkMessenger(messenger);
+
+      await expect(
+        controller.withdrawRedeemable({
+          mode: 'cashback',
+          amount: '10.5',
+          moneyAccountAddress: '0xMoneyAccount',
+        }),
+      ).rejects.toThrow('Cashback withdrawal not supported');
+
+      expect(controller.state.cashbackClaim).toMatchObject({
+        status: 'failed',
+        amount: '10.5',
+        moneyAddress: '0xMoneyAccount',
+      });
+    });
+
+    it('does not record a cashback claim for a credit withdrawal', async () => {
+      const provider = buildMockProvider({
+        withdrawCredit: jest.fn().mockResolvedValue({ txHash: '0xcredit' }),
+        getCreditWithdrawEstimation: jest
+          .fn()
+          .mockResolvedValue(lineaEstimation),
+      });
+      const { controller, messenger } = buildAuthenticatedController(provider);
+      wireRedeemNetworkMessenger(messenger);
+      jest.spyOn(controller, 'fetchCardHomeData').mockResolvedValue();
+
+      await controller.withdrawRedeemable({
+        mode: 'credit',
+        amount: '5',
+        moneyAccountAddress: '0xMoneyAccount',
+      });
+
+      expect(controller.state.cashbackClaim).toBeNull();
+    });
+
+    it('does not record a cashback claim without a Money account address', async () => {
+      const provider = buildMockProvider({
+        withdrawCashback: jest.fn().mockResolvedValue({ txHash: '0xexternal' }),
+        getCashbackWithdrawEstimation: jest
+          .fn()
+          .mockResolvedValue(lineaEstimation),
+      });
+      const { controller, messenger } = buildAuthenticatedController(provider);
+      wireRedeemNetworkMessenger(messenger);
+      jest.spyOn(controller, 'fetchCardHomeData').mockResolvedValue();
+
+      await controller.withdrawRedeemable({
+        mode: 'cashback',
+        amount: '5',
+      });
+
+      expect(controller.state.cashbackClaim).toBeNull();
     });
   });
 
@@ -5566,20 +5901,8 @@ describe('CardController — data pass-throughs', () => {
   });
 
   describe('getCardHomeData — unauthenticated path', () => {
-    it('falls back to getOnChainAssets when no valid tokens exist', async () => {
-      const onChainData: CardHomeData = {
-        primaryFundingAsset: mockAsset,
-        fundingAssets: [mockAsset],
-        availableFundingAssets: [mockAsset],
-        card: null,
-        account: null,
-        alerts: [],
-        actions: [{ type: 'add_funds', enabled: true }],
-        delegationSettings: null,
-      };
+    it('returns empty data when no valid tokens exist', async () => {
       const provider = buildMockProvider();
-      const mockGetOnChainAssets = provider.getOnChainAssets as jest.Mock;
-      mockGetOnChainAssets.mockResolvedValue(onChainData);
       mockTokenStore.get.mockResolvedValue(null);
 
       const { controller } = buildControllerWithMockMessenger(provider, {
@@ -5588,32 +5911,18 @@ describe('CardController — data pass-throughs', () => {
 
       const result = await controller.getCardHomeData('0xabc');
 
-      expect(provider.getOnChainAssets).toHaveBeenCalledWith('0xabc');
       expect(provider.getCardHomeData).not.toHaveBeenCalled();
-      expect(result).toStrictEqual(onChainData);
+      expect(result).toStrictEqual(emptyCardHomeData());
     });
 
-    it('falls back to baanx getOnChainAssets when active provider lacks it', async () => {
-      const onChainData: CardHomeData = {
-        primaryFundingAsset: mockAsset,
-        fundingAssets: [mockAsset],
-        availableFundingAssets: [mockAsset],
-        card: null,
-        account: null,
-        alerts: [],
-        actions: [{ type: 'add_funds', enabled: true }],
-        delegationSettings: null,
-      };
-      const immersve = buildMockProvider({
-        id: 'immersve',
-        getOnChainAssets: undefined,
-      });
+    it('returns empty data for a provider with no session', async () => {
+      const immersve = buildMockProvider({ id: 'immersve' });
       const baanx = buildMockProvider({ id: 'baanx' });
-      (baanx.getOnChainAssets as jest.Mock).mockResolvedValue(onChainData);
       mockTokenStore.get.mockResolvedValue(null);
 
       const messenger = buildMessengerWithEvmAccount();
       const controller = new CardController({
+        ...hostOptions,
         cardService: buildMockCardService(),
         messenger,
         providers: { immersve, baanx },
@@ -5625,9 +5934,9 @@ describe('CardController — data pass-throughs', () => {
 
       const result = await controller.getCardHomeData('0xabc');
 
-      expect(baanx.getOnChainAssets).toHaveBeenCalledWith('0xabc');
+      expect(baanx.getCardHomeData).not.toHaveBeenCalled();
       expect(immersve.getCardHomeData).not.toHaveBeenCalled();
-      expect(result).toStrictEqual(onChainData);
+      expect(result).toStrictEqual(emptyCardHomeData());
     });
   });
 });
@@ -5642,6 +5951,37 @@ describe('CardController — Immersve onboarding pass-throughs', () => {
     const controller = buildController(provider);
     return { controller, provider };
   };
+
+  it('resolveMoneyAccountFundingSourceId delegates to the active provider with valid tokens', async () => {
+    const resolveMoneyAccountFundingSource = jest
+      .fn()
+      .mockResolvedValue({ id: 'fs-money' });
+    const { controller } = withValidSession({
+      resolveMoneyAccountFundingSource,
+    });
+
+    const result = await controller.resolveMoneyAccountFundingSourceId(
+      '0x000000000000000000000000000000000000dEaD',
+    );
+
+    expect(resolveMoneyAccountFundingSource).toHaveBeenCalledWith(
+      '0x000000000000000000000000000000000000dEaD',
+      mockTokenSet,
+    );
+    expect(result).toBe('fs-money');
+  });
+
+  it('resolveMoneyAccountFundingSourceId throws when the provider does not support it', async () => {
+    const { controller } = withValidSession({
+      resolveMoneyAccountFundingSource: undefined,
+    });
+
+    await expect(
+      controller.resolveMoneyAccountFundingSourceId(
+        '0x000000000000000000000000000000000000dEaD',
+      ),
+    ).rejects.toThrow('Money account funding source resolution not supported');
+  });
 
   it('createFundingSource delegates to the active provider with valid tokens', async () => {
     const createFundingSource = jest.fn().mockResolvedValue({ id: 'fs-1' });
@@ -5689,6 +6029,7 @@ describe('CardController — Immersve onboarding pass-throughs', () => {
     baanx.validateTokens.mockReturnValue('valid');
     mockTokenStore.get.mockResolvedValue(mockTokenSet);
     const controller = new CardController({
+      ...hostOptions,
       cardService: buildMockCardService(),
       messenger: buildMessenger(),
       providers: { baanx, immersve },
@@ -5852,6 +6193,1101 @@ describe('CardController — Immersve onboarding pass-throughs', () => {
         code: CardProviderErrorCode.Network,
         statusCode: 0,
       });
+    });
+  });
+});
+
+describe('CardController — sign-in resolution and migration', () => {
+  const IMMERSVE_FLAGS = {
+    cardImmersve: { enabled: true, minimumVersion: '0.0.0' },
+    cardImmersveCountries: ['GB'],
+    cardUkMigrationSignInRouting: { enabled: true, minimumVersion: '0.0.0' },
+  };
+
+  const ADDR_A = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  const ADDR_B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+  const ADDR_C = '0xcccccccccccccccccccccccccccccccccccccccc';
+
+  function buildSignInController({
+    flags = IMMERSVE_FLAGS,
+    lookupAccount,
+    state = {},
+  }: {
+    flags?: Record<string, unknown>;
+    lookupAccount?: jest.Mock;
+    state?: Partial<typeof defaultCardControllerState>;
+  } = {}) {
+    const messenger = buildMockMessenger();
+    (messenger.call as jest.Mock).mockImplementation((action: string) => {
+      if (action === 'RemoteFeatureFlagController:getState') {
+        return { remoteFeatureFlags: flags };
+      }
+      if (action === 'AccountsController:getState') {
+        return {
+          internalAccounts: {
+            accounts: {
+              'id-1': {
+                address: ADDR_A,
+                type: 'eip155:eoa',
+                scopes: ['eip155:0'],
+              },
+            },
+            selectedAccount: 'id-1',
+          },
+        };
+      }
+      if (action === 'KeyringController:signPersonalMessage') {
+        return '0xsignature';
+      }
+      return undefined;
+    });
+
+    const immersve = buildMockProvider({
+      id: CardProviderIds.Immersve,
+      capabilities: { authMethod: 'siwe' } as ICardProvider['capabilities'],
+      lookupAccount: lookupAccount ?? jest.fn().mockResolvedValue('not_found'),
+      initiateAuth: jest.fn().mockResolvedValue({
+        id: 'sess-1',
+        currentStep: { type: 'siwe', message: 'Sign in' },
+        _metadata: { address: ADDR_A, country: 'GB' },
+      }),
+      submitCredentials: jest.fn().mockResolvedValue({
+        done: true,
+        tokenSet: {
+          ...mockTokenSet,
+          providerUserId: 'imv-user',
+          accountAddress: ADDR_A,
+        },
+      }),
+    });
+    const baanx = buildMockProvider({
+      id: CardProviderIds.Baanx,
+      capabilities: {
+        authMethod: 'email_password',
+      } as ICardProvider['capabilities'],
+    });
+
+    const controller = new CardController({
+      ...hostOptions,
+      cardService: buildMockCardService(),
+      messenger,
+      providers: {
+        [CardProviderIds.Immersve]: immersve,
+        [CardProviderIds.Baanx]: baanx,
+      },
+      state,
+    });
+
+    return { controller, immersve, baanx, messenger };
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockTokenStore.get.mockResolvedValue(null);
+    mockTokenStore.set.mockResolvedValue(true);
+    mockTokenStore.remove.mockResolvedValue(true);
+  });
+
+  it('includes signInLink and accountLookupCache in default state', () => {
+    const { controller } = buildSignInController();
+    expect(controller.state.signInLink).toBeNull();
+    expect(controller.state.accountLookupCache).toStrictEqual({});
+  });
+
+  describe('getSignInOptions', () => {
+    it('returns Immersve SIWE + Baanx email for GB when Immersve claims the country', () => {
+      const { controller } = buildSignInController();
+      expect(controller.getSignInOptions('GB')).toStrictEqual([
+        { providerId: CardProviderIds.Immersve, method: 'siwe' },
+        { providerId: CardProviderIds.Baanx, method: 'email_password' },
+      ]);
+    });
+
+    it('returns a single email option for US', () => {
+      const { controller } = buildSignInController();
+      expect(controller.getSignInOptions('US')).toStrictEqual([
+        { providerId: CardProviderIds.Baanx, method: 'email_password' },
+      ]);
+    });
+  });
+
+  describe('resolveSignIn', () => {
+    it('returns wallet from a completed record when the address is on device', async () => {
+      const { controller } = buildSignInController({
+        state: {
+          signInLink: {
+            providerId: CardProviderIds.Immersve,
+            status: 'completed',
+            address: ADDR_A,
+            updatedAt: Date.now(),
+          } as unknown as Record<string, Json>,
+        },
+      });
+
+      await expect(
+        controller.resolveSignIn({
+          country: 'GB',
+          candidateAddresses: [ADDR_A],
+          deviceAddresses: [ADDR_A],
+        }),
+      ).resolves.toMatchObject({
+        kind: 'wallet',
+        source: 'record',
+        address: ADDR_A,
+      });
+    });
+
+    it('returns wallet_account_missing when the record address is off-device', async () => {
+      const { controller } = buildSignInController({
+        state: {
+          signInLink: {
+            providerId: CardProviderIds.Immersve,
+            status: 'linked',
+            address: ADDR_B,
+            updatedAt: Date.now(),
+          } as unknown as Record<string, Json>,
+        },
+      });
+
+      await expect(
+        controller.resolveSignIn({
+          country: 'GB',
+          candidateAddresses: [ADDR_A],
+          deviceAddresses: [ADDR_A],
+        }),
+      ).resolves.toMatchObject({
+        kind: 'wallet_account_missing',
+        address: ADDR_B,
+      });
+    });
+
+    it('returns resume for a started record', async () => {
+      const { controller } = buildSignInController({
+        state: {
+          signInLink: {
+            providerId: CardProviderIds.Immersve,
+            status: 'started',
+            address: ADDR_A,
+            stage: 'identity',
+            updatedAt: Date.now(),
+          } as unknown as Record<string, Json>,
+        },
+      });
+
+      await expect(
+        controller.resolveSignIn({
+          country: 'GB',
+          candidateAddresses: [ADDR_A],
+          deviceAddresses: [ADDR_A],
+        }),
+      ).resolves.toMatchObject({
+        kind: 'resume',
+        address: ADDR_A,
+        stage: 'identity',
+      });
+    });
+
+    it('returns wallet_account_missing when a started record address is off-device', async () => {
+      const { controller } = buildSignInController({
+        state: {
+          signInLink: {
+            providerId: CardProviderIds.Immersve,
+            status: 'started',
+            address: ADDR_B,
+            stage: 'identity',
+            updatedAt: Date.now(),
+          } as unknown as Record<string, Json>,
+        },
+      });
+
+      await expect(
+        controller.resolveSignIn({
+          country: 'GB',
+          candidateAddresses: [ADDR_A],
+          deviceAddresses: [ADDR_A],
+        }),
+      ).resolves.toMatchObject({
+        kind: 'wallet_account_missing',
+        address: ADDR_B,
+      });
+    });
+
+    it('returns email for a single-option country without lookups', async () => {
+      const lookupAccount = jest.fn();
+      const { controller } = buildSignInController({ lookupAccount });
+
+      await expect(
+        controller.resolveSignIn({
+          country: 'US',
+          candidateAddresses: [ADDR_A],
+          deviceAddresses: [ADDR_A],
+        }),
+      ).resolves.toMatchObject({ kind: 'email' });
+      expect(lookupAccount).not.toHaveBeenCalled();
+    });
+
+    it('skips lookups and returns unresolved when routing flag is off', async () => {
+      const lookupAccount = jest.fn();
+      const { controller } = buildSignInController({
+        lookupAccount,
+        flags: {
+          cardImmersve: { enabled: true, minimumVersion: '0.0.0' },
+          cardImmersveCountries: ['GB'],
+          cardUkMigrationSignInRouting: {
+            enabled: false,
+            minimumVersion: '0.0.0',
+          },
+        },
+      });
+
+      await expect(
+        controller.resolveSignIn({
+          country: 'GB',
+          candidateAddresses: [ADDR_A, ADDR_B, ADDR_C],
+          deviceAddresses: [ADDR_A, ADDR_B, ADDR_C],
+        }),
+      ).resolves.toMatchObject({
+        kind: 'unresolved',
+        reason: 'no_match',
+      });
+      expect(lookupAccount).not.toHaveBeenCalled();
+    });
+
+    it('writes a linked record when a candidate is found', async () => {
+      const lookupAccount = jest
+        .fn()
+        .mockResolvedValueOnce('not_found')
+        .mockResolvedValueOnce('found')
+        .mockResolvedValueOnce('not_found');
+      const { controller } = buildSignInController({ lookupAccount });
+
+      await expect(
+        controller.resolveSignIn({
+          country: 'GB',
+          candidateAddresses: [ADDR_A, ADDR_B, ADDR_C],
+          deviceAddresses: [ADDR_A, ADDR_B, ADDR_C],
+        }),
+      ).resolves.toMatchObject({
+        kind: 'wallet',
+        source: 'lookup',
+        address: ADDR_B,
+      });
+      expect(controller.getSignInLink()).toMatchObject({
+        status: 'linked',
+        address: ADDR_B,
+        providerId: CardProviderIds.Immersve,
+      });
+    });
+
+    it('returns unresolved no_match when all candidates are not_found', async () => {
+      const lookupAccount = jest.fn().mockResolvedValue('not_found');
+      const { controller } = buildSignInController({ lookupAccount });
+
+      await expect(
+        controller.resolveSignIn({
+          country: 'GB',
+          candidateAddresses: [ADDR_A, ADDR_B],
+          deviceAddresses: [ADDR_A, ADDR_B],
+        }),
+      ).resolves.toMatchObject({
+        kind: 'unresolved',
+        reason: 'no_match',
+      });
+    });
+
+    it('returns unresolved check_failed when any lookup is unknown', async () => {
+      const lookupAccount = jest
+        .fn()
+        .mockResolvedValueOnce('not_found')
+        .mockResolvedValueOnce('unknown');
+      const { controller } = buildSignInController({ lookupAccount });
+
+      await expect(
+        controller.resolveSignIn({
+          country: 'GB',
+          candidateAddresses: [ADDR_A, ADDR_B],
+          deviceAddresses: [ADDR_A, ADDR_B],
+        }),
+      ).resolves.toMatchObject({
+        kind: 'unresolved',
+        reason: 'check_failed',
+      });
+    });
+
+    it('reuses a cached found result without calling lookup again', async () => {
+      const lookupAccount = jest.fn().mockResolvedValue('found');
+      const { controller } = buildSignInController({ lookupAccount });
+
+      await controller.resolveSignIn({
+        country: 'GB',
+        candidateAddresses: [ADDR_A],
+        deviceAddresses: [ADDR_A],
+      });
+      expect(lookupAccount).toHaveBeenCalledTimes(1);
+
+      const { controller: controller2 } = buildSignInController({
+        lookupAccount,
+        state: {
+          accountLookupCache: controller.state.accountLookupCache,
+          signInLink: null,
+        },
+      });
+
+      await controller2.resolveSignIn({
+        country: 'GB',
+        candidateAddresses: [ADDR_A],
+        deviceAddresses: [ADDR_A],
+      });
+      expect(lookupAccount).toHaveBeenCalledTimes(1);
+    });
+
+    it('reuses a cached not_found result within the 24h TTL', async () => {
+      const lookupAccount = jest.fn().mockResolvedValue('found');
+      const cacheKey = `${CardProviderIds.Immersve}:${ADDR_A.toLowerCase()}`;
+      const { controller } = buildSignInController({
+        lookupAccount,
+        state: {
+          accountLookupCache: {
+            [cacheKey]: { result: 'not_found', checkedAt: Date.now() },
+          },
+        },
+      });
+
+      await expect(
+        controller.resolveSignIn({
+          country: 'GB',
+          candidateAddresses: [ADDR_A],
+          deviceAddresses: [ADDR_A],
+        }),
+      ).resolves.toMatchObject({
+        kind: 'unresolved',
+        reason: 'no_match',
+      });
+      expect(lookupAccount).not.toHaveBeenCalled();
+    });
+
+    it('looks up again when a cached not_found result is older than 24h', async () => {
+      const lookupAccount = jest.fn().mockResolvedValue('found');
+      const cacheKey = `${CardProviderIds.Immersve}:${ADDR_A.toLowerCase()}`;
+      const { controller } = buildSignInController({
+        lookupAccount,
+        state: {
+          accountLookupCache: {
+            [cacheKey]: {
+              result: 'not_found',
+              checkedAt: Date.now() - 25 * 60 * 60 * 1000,
+            },
+          },
+        },
+      });
+
+      await expect(
+        controller.resolveSignIn({
+          country: 'GB',
+          candidateAddresses: [ADDR_A],
+          deviceAddresses: [ADDR_A],
+        }),
+      ).resolves.toMatchObject({
+        kind: 'wallet',
+        source: 'lookup',
+        address: ADDR_A,
+      });
+      expect(lookupAccount).toHaveBeenCalledTimes(1);
+    });
+
+    it('times out slow lookups after 2s as check_failed', async () => {
+      jest.useFakeTimers();
+      try {
+        const lookupAccount = jest.fn(
+          () =>
+            new Promise<'found' | 'not_found' | 'unknown'>(() => {
+              // hang
+            }),
+        );
+        const { controller } = buildSignInController({ lookupAccount });
+
+        const promise = controller.resolveSignIn({
+          country: 'GB',
+          candidateAddresses: [ADDR_A],
+          deviceAddresses: [ADDR_A],
+        });
+        await jest.advanceTimersByTimeAsync(2000);
+        await expect(promise).resolves.toMatchObject({
+          kind: 'unresolved',
+          reason: 'check_failed',
+        });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('keeps a found result when another candidate hangs past the timeout', async () => {
+      jest.useFakeTimers();
+      try {
+        const lookupAccount = jest.fn((address: string) => {
+          if (address === ADDR_A) {
+            return Promise.resolve('found' as const);
+          }
+          return new Promise<'found' | 'not_found' | 'unknown'>(() => {
+            // hang
+          });
+        });
+        const { controller } = buildSignInController({ lookupAccount });
+
+        const promise = controller.resolveSignIn({
+          country: 'GB',
+          candidateAddresses: [ADDR_A, ADDR_B],
+          deviceAddresses: [ADDR_A, ADDR_B],
+        });
+        await jest.advanceTimersByTimeAsync(2000);
+        await expect(promise).resolves.toMatchObject({
+          kind: 'wallet',
+          source: 'lookup',
+          address: ADDR_A,
+        });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+  });
+
+  describe('verifyAccountForSignIn', () => {
+    it('returns the live lookup result and caches found/not_found', async () => {
+      const lookupAccount = jest.fn().mockResolvedValue('found');
+      const { controller } = buildSignInController({ lookupAccount });
+      const option = {
+        providerId: CardProviderIds.Immersve,
+        method: 'siwe' as const,
+      };
+
+      await expect(
+        controller.verifyAccountForSignIn(ADDR_A, option),
+      ).resolves.toBe('found');
+      await expect(
+        controller.verifyAccountForSignIn(ADDR_A, option),
+      ).resolves.toBe('found');
+      expect(lookupAccount).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('authenticateWithWallet / migration', () => {
+    it('records started only when beginMigration was called', async () => {
+      const option = {
+        providerId: CardProviderIds.Immersve,
+        method: 'siwe' as const,
+      };
+
+      const { controller } = buildSignInController();
+      await controller.authenticateWithWallet({
+        option,
+        address: ADDR_A,
+        country: 'GB',
+      });
+      expect(controller.getSignInLink()?.status).toBe('linked');
+
+      const { controller: migrating } = buildSignInController();
+      migrating.beginMigration();
+      await migrating.authenticateWithWallet({
+        option,
+        address: ADDR_A,
+        country: 'GB',
+      });
+      expect(migrating.getSignInLink()?.status).toBe('started');
+    });
+
+    it('cancelMigration prevents writing started on the next SIWE auth', async () => {
+      const option = {
+        providerId: CardProviderIds.Immersve,
+        method: 'siwe' as const,
+      };
+      const { controller } = buildSignInController();
+
+      controller.beginMigration();
+      controller.cancelMigration();
+      await controller.authenticateWithWallet({
+        option,
+        address: ADDR_A,
+        country: 'GB',
+      });
+
+      expect(controller.getSignInLink()?.status).toBe('linked');
+    });
+
+    it('does not write started for email_password even if migration flag is set', async () => {
+      const { controller, baanx } = buildSignInController();
+      (baanx.initiateAuth as jest.Mock).mockResolvedValue({
+        id: 'sess-1',
+        currentStep: { type: 'email_password' },
+      });
+      (baanx.submitCredentials as jest.Mock).mockResolvedValue({
+        done: true,
+        tokenSet: mockTokenSet,
+      });
+
+      controller.beginMigration();
+      controller.selectSignInOption(
+        { providerId: CardProviderIds.Baanx, method: 'email_password' },
+        'GB',
+      );
+      await controller.initiateAuth('GB');
+      await controller.submitCredentials({
+        type: 'email_password',
+        email: 'a@b.com',
+        password: 'pass',
+      });
+
+      expect(controller.getSignInLink()).toBeNull();
+    });
+
+    it('markMigrationCompleted writes completed and logs out the previous provider', async () => {
+      mockTokenStore.get.mockResolvedValue(mockTokenSet);
+      const { controller, baanx } = buildSignInController({
+        state: {
+          activeProviderId: CardProviderIds.Immersve,
+          isAuthenticated: true,
+          signInLink: {
+            providerId: CardProviderIds.Immersve,
+            status: 'started',
+            address: ADDR_A,
+            updatedAt: Date.now(),
+          } as unknown as Record<string, Json>,
+        },
+      });
+
+      await controller.markMigrationCompleted();
+
+      expect(controller.getSignInLink()?.status).toBe('completed');
+      expect(baanx.logout).toHaveBeenCalled();
+      expect(mockTokenStore.remove).toHaveBeenCalledWith(CardProviderIds.Baanx);
+    });
+
+    it('keeps the session on an MFA step and links the wallet after the code', async () => {
+      const { controller, immersve } = buildSignInController();
+      const option = {
+        providerId: CardProviderIds.Immersve,
+        method: 'siwe' as const,
+      };
+      (immersve.submitCredentials as jest.Mock)
+        .mockResolvedValueOnce({
+          done: false,
+          nextStep: {
+            type: 'mfa_select',
+            options: [
+              { method: 'email', maskedDestination: 'j***@example.com' },
+            ],
+          },
+        })
+        .mockResolvedValueOnce({
+          done: true,
+          tokenSet: {
+            ...mockTokenSet,
+            providerUserId: 'imv-user',
+            accountAddress: ADDR_A,
+          },
+        });
+
+      const pending = await controller.authenticateWithWallet({
+        option,
+        address: ADDR_A,
+        country: 'GB',
+      });
+
+      expect(pending.nextStep).toMatchObject({ type: 'mfa_select' });
+      expect(controller.getCurrentAuthStep()).toMatchObject({
+        type: 'mfa_select',
+      });
+      expect(controller.getSignInLink()).toBeNull();
+
+      await controller.submitCredentials({ type: 'mfa_code', code: '123456' });
+
+      expect(controller.getSignInLink()).toMatchObject({
+        status: 'linked',
+        address: ADDR_A,
+        providerId: CardProviderIds.Immersve,
+        providerUserId: 'imv-user',
+      });
+      expect(controller.getCurrentAuthStep()).toBeNull();
+    });
+
+    it('clears the session when MFA requires a restart and keeps it for a bad code', async () => {
+      const { controller, immersve } = buildSignInController();
+      const option = {
+        providerId: CardProviderIds.Immersve,
+        method: 'siwe' as const,
+      };
+      (immersve.submitCredentials as jest.Mock).mockResolvedValueOnce({
+        done: false,
+        nextStep: {
+          type: 'mfa_select',
+          options: [{ method: 'phone', maskedDestination: '+64 *****1234' }],
+        },
+      });
+
+      await controller.authenticateWithWallet({
+        option,
+        address: ADDR_A,
+        country: 'GB',
+      });
+
+      (immersve.submitCredentials as jest.Mock).mockRejectedValueOnce(
+        new CardProviderError(
+          CardProviderErrorCode.InvalidOtp,
+          'Invalid MFA code',
+          403,
+          'MFA_CODE_INVALID',
+        ),
+      );
+      await expect(
+        controller.submitCredentials({ type: 'mfa_code', code: '000000' }),
+      ).rejects.toMatchObject({ code: CardProviderErrorCode.InvalidOtp });
+      expect(controller.getCurrentAuthStep()).toMatchObject({
+        type: 'mfa_select',
+      });
+
+      (immersve.submitCredentials as jest.Mock).mockRejectedValueOnce(
+        new CardProviderError(
+          CardProviderErrorCode.AuthRestartRequired,
+          'Login must be restarted (MFA_CODE_EXPIRED)',
+          403,
+          'MFA_CODE_EXPIRED',
+        ),
+      );
+      await expect(
+        controller.submitCredentials({ type: 'mfa_code', code: '000000' }),
+      ).rejects.toMatchObject({
+        code: CardProviderErrorCode.AuthRestartRequired,
+      });
+      expect(controller.getCurrentAuthStep()).toBeNull();
+    });
+
+    it('abandonAuth drops the in-progress MFA session', async () => {
+      const { controller, immersve } = buildSignInController();
+      (immersve.submitCredentials as jest.Mock).mockResolvedValueOnce({
+        done: false,
+        nextStep: {
+          type: 'mfa_select',
+          options: [{ method: 'email', maskedDestination: 'j***@example.com' }],
+        },
+      });
+
+      await controller.authenticateWithWallet({
+        option: {
+          providerId: CardProviderIds.Immersve,
+          method: 'siwe',
+        },
+        address: ADDR_A,
+        country: 'GB',
+      });
+
+      controller.abandonAuth();
+
+      expect(controller.getCurrentAuthStep()).toBeNull();
+      await expect(
+        controller.submitCredentials({ type: 'mfa_code', code: '123456' }),
+      ).rejects.toMatchObject({ code: CardProviderErrorCode.Unknown });
+    });
+
+    it('abandonAuth clears a migration so the next sign-in links the wallet', async () => {
+      const { controller, immersve } = buildSignInController();
+      const option = {
+        providerId: CardProviderIds.Immersve,
+        method: 'siwe' as const,
+      };
+      (immersve.submitCredentials as jest.Mock).mockResolvedValueOnce({
+        done: false,
+        nextStep: {
+          type: 'mfa_select',
+          options: [{ method: 'email', maskedDestination: 'j***@example.com' }],
+        },
+      });
+
+      controller.beginMigration();
+      await controller.authenticateWithWallet({
+        option,
+        address: ADDR_A,
+        country: 'GB',
+      });
+      controller.abandonAuth();
+
+      (immersve.submitCredentials as jest.Mock).mockResolvedValueOnce({
+        done: true,
+        tokenSet: {
+          ...mockTokenSet,
+          providerUserId: 'imv-user',
+          accountAddress: ADDR_A,
+        },
+      });
+      await controller.authenticateWithWallet({
+        option,
+        address: ADDR_A,
+        country: 'GB',
+      });
+
+      expect(controller.getSignInLink()?.status).toBe('linked');
+    });
+
+    it('uses nextSessionId for the following MFA post', async () => {
+      const { controller, immersve } = buildSignInController();
+      (immersve.submitCredentials as jest.Mock)
+        .mockResolvedValueOnce({
+          done: false,
+          nextSessionId: 'login-req-2',
+          nextStep: {
+            type: 'mfa_select',
+            options: [
+              { method: 'email', maskedDestination: 'j***@example.com' },
+            ],
+          },
+        })
+        .mockResolvedValueOnce({
+          done: false,
+          nextStep: {
+            type: 'mfa_code',
+            method: 'email',
+            maskedDestination: 'j***@example.com',
+            expiresAt: null,
+          },
+        });
+
+      await controller.authenticateWithWallet({
+        option: {
+          providerId: CardProviderIds.Immersve,
+          method: 'siwe',
+        },
+        address: ADDR_A,
+        country: 'GB',
+      });
+      await controller.submitCredentials({
+        type: 'mfa_method',
+        method: 'email',
+        destination: 'jane@example.com',
+      });
+
+      expect(immersve.submitCredentials).toHaveBeenLastCalledWith(
+        expect.objectContaining({ id: 'login-req-2' }),
+        expect.objectContaining({ type: 'mfa_method' }),
+      );
+    });
+
+    it('records a started link when migration finishes on the MFA code', async () => {
+      const { controller, immersve } = buildSignInController();
+      (immersve.submitCredentials as jest.Mock)
+        .mockResolvedValueOnce({
+          done: false,
+          nextStep: {
+            type: 'mfa_select',
+            options: [
+              { method: 'email', maskedDestination: 'j***@example.com' },
+            ],
+          },
+        })
+        .mockResolvedValueOnce({
+          done: true,
+          tokenSet: {
+            ...mockTokenSet,
+            providerUserId: 'imv-user',
+            accountAddress: ADDR_A,
+          },
+        });
+
+      controller.beginMigration();
+      await controller.authenticateWithWallet({
+        option: {
+          providerId: CardProviderIds.Immersve,
+          method: 'siwe',
+        },
+        address: ADDR_A,
+        country: 'GB',
+      });
+      await controller.submitCredentials({ type: 'mfa_code', code: '123456' });
+
+      expect(controller.getSignInLink()).toMatchObject({
+        status: 'started',
+        stage: 'identity',
+        address: ADDR_A,
+      });
+    });
+
+    it('logoutProvider clears tokens without touching the active session', async () => {
+      mockTokenStore.get.mockResolvedValue(mockTokenSet);
+      const { controller, baanx } = buildSignInController({
+        state: {
+          activeProviderId: CardProviderIds.Immersve,
+          isAuthenticated: true,
+        },
+      });
+
+      await controller.logoutProvider(CardProviderIds.Baanx);
+
+      expect(baanx.logout).toHaveBeenCalled();
+      expect(controller.state.activeProviderId).toBe(CardProviderIds.Immersve);
+      expect(controller.state.isAuthenticated).toBe(true);
+    });
+  });
+
+  describe('requestLegacyAccountClosure', () => {
+    it('calls the Baanx provider even when Immersve is the active provider', async () => {
+      mockTokenStore.get.mockResolvedValue(mockTokenSet);
+      const { controller, baanx } = buildSignInController({
+        state: {
+          activeProviderId: CardProviderIds.Immersve,
+          isAuthenticated: true,
+        },
+      });
+      baanx.validateTokens.mockReturnValue('valid');
+      baanx.requestAccountClosure = jest.fn().mockResolvedValue(undefined);
+
+      await controller.requestLegacyAccountClosure();
+
+      expect(mockTokenStore.get).toHaveBeenCalledWith(CardProviderIds.Baanx);
+      expect(baanx.requestAccountClosure).toHaveBeenCalledWith(mockTokenSet);
+    });
+
+    it('does nothing when there are no Baanx tokens', async () => {
+      mockTokenStore.get.mockResolvedValue(null);
+      const { controller, baanx } = buildSignInController();
+      baanx.requestAccountClosure = jest.fn();
+
+      await controller.requestLegacyAccountClosure();
+
+      expect(baanx.requestAccountClosure).not.toHaveBeenCalled();
+    });
+
+    it('does nothing when Baanx tokens are expired', async () => {
+      mockTokenStore.get.mockResolvedValue(mockTokenSet);
+      const { controller, baanx } = buildSignInController();
+      baanx.validateTokens.mockReturnValue('expired');
+      baanx.requestAccountClosure = jest.fn();
+
+      await controller.requestLegacyAccountClosure();
+
+      expect(baanx.requestAccountClosure).not.toHaveBeenCalled();
+    });
+
+    it('swallows and logs provider errors', async () => {
+      mockTokenStore.get.mockResolvedValue(mockTokenSet);
+      const { controller, baanx } = buildSignInController();
+      baanx.validateTokens.mockReturnValue('valid');
+      const error = new Error('closure failed');
+      baanx.requestAccountClosure = jest.fn().mockRejectedValue(error);
+      jest.mocked(Logger.error).mockClear();
+
+      await expect(
+        controller.requestLegacyAccountClosure(),
+      ).resolves.toBeUndefined();
+
+      expect(Logger.error).toHaveBeenCalledWith(
+        error,
+        expect.objectContaining({
+          tags: { feature: 'card', provider: CardProviderIds.Baanx },
+          context: expect.objectContaining({
+            name: 'CardController',
+            data: { method: 'requestLegacyAccountClosure' },
+          }),
+        }),
+      );
+    });
+  });
+
+  describe('selectSignInOption', () => {
+    it('pins activeProviderId without re-resolving from country', () => {
+      const { controller } = buildSignInController({
+        state: { activeProviderId: CardProviderIds.Immersve },
+      });
+
+      controller.selectSignInOption(
+        {
+          providerId: CardProviderIds.Baanx,
+          method: 'email_password',
+        },
+        'GB',
+      );
+
+      expect(controller.state.activeProviderId).toBe(CardProviderIds.Baanx);
+      expect(controller.state.selectedCountry).toBe('GB');
+    });
+  });
+
+  describe('resolveCardOrangeWork', () => {
+    const openFlags = {
+      subscriptionMoneyAccountOrangeEnabled: true,
+      cardOrangeEnabled: {
+        enabled: true,
+        minimumVersion: '0.0.0',
+        providers: { immersve: true, baanx: true },
+      },
+    };
+
+    function buildOrangeController(
+      remoteFeatureFlags: Record<string, Json> = openFlags,
+      options: {
+        isBasicFunctionalityEnabled?: () => boolean;
+        cardLinkApiBlocked?: boolean;
+      } = {},
+    ) {
+      const getOrangeAdmission: jest.MockedFunction<
+        CardService['getOrangeAdmission']
+      > = jest.fn();
+      const messenger = buildMessengerWithEvmAccount();
+      const base = (messenger.call as jest.Mock).getMockImplementation();
+      (messenger.call as jest.Mock).mockImplementation(
+        (action: string, ...args: unknown[]) => {
+          if (action === 'RemoteFeatureFlagController:getState') {
+            return { remoteFeatureFlags };
+          }
+          if (action === 'AuthenticationController:getBearerToken') {
+            return 'jwt';
+          }
+          return base?.(action, ...args);
+        },
+      );
+      const controller = new CardController({
+        ...hostOptions,
+        isBasicFunctionalityEnabled:
+          options.isBasicFunctionalityEnabled ??
+          hostOptions.isBasicFunctionalityEnabled,
+        messenger,
+        providers: { baanx: buildMockProvider() },
+        cardService: buildMockCardService({ getOrangeAdmission }),
+        state: {
+          activeProviderId: 'baanx',
+          cardLinkApiBlocked: options.cardLinkApiBlocked ?? false,
+        },
+      });
+      return { controller, getOrangeAdmission, messenger };
+    }
+
+    it('does not call card-api while the remote policy is closed', async () => {
+      const { controller, getOrangeAdmission } = buildOrangeController({});
+
+      const allowed = await controller.resolveCardOrangeWork({
+        work: 'new-link',
+      });
+
+      expect(allowed).toBe(false);
+      expect(getOrangeAdmission).not.toHaveBeenCalled();
+    });
+
+    it('defers the work when card-api does not answer', async () => {
+      const { controller, getOrangeAdmission } = buildOrangeController();
+      getOrangeAdmission.mockRejectedValue(new Error('offline'));
+
+      const allowed = await controller.resolveCardOrangeWork({
+        work: 'new-link',
+      });
+
+      expect(allowed).toBe(false);
+      expect(getOrangeAdmission).toHaveBeenCalledWith('baanx', 'jwt');
+    });
+
+    it('starts a new link when card-api admits it', async () => {
+      const { controller, getOrangeAdmission } = buildOrangeController();
+      getOrangeAdmission.mockResolvedValue({
+        admitNewIntegrations: true,
+        executeSwitches: false,
+        acceptBoostOptIns: false,
+      });
+
+      const allowed = await controller.resolveCardOrangeWork({
+        work: 'new-link',
+      });
+
+      expect(allowed).toBe(true);
+    });
+
+    it('skips promotions when card-api closes admission for an outdated client', async () => {
+      const { controller, getOrangeAdmission } = buildOrangeController();
+      getOrangeAdmission.mockResolvedValue({
+        admitNewIntegrations: false,
+        executeSwitches: false,
+        acceptBoostOptIns: false,
+      });
+
+      const allowed = await controller.resolveCardOrangeWork({
+        work: 'promotion',
+      });
+
+      expect(getOrangeAdmission).toHaveBeenCalledWith('baanx', 'jwt');
+      expect(allowed).toBe(false);
+    });
+
+    it('does not request admission when basic functionality is off', async () => {
+      const { controller, getOrangeAdmission, messenger } =
+        buildOrangeController(openFlags, {
+          isBasicFunctionalityEnabled: () => false,
+        });
+
+      const allowed = await controller.resolveCardOrangeWork({
+        work: 'new-link',
+      });
+
+      expect(allowed).toBe(false);
+      expect(getOrangeAdmission).not.toHaveBeenCalled();
+      expect(messenger.call).not.toHaveBeenCalledWith(
+        'AuthenticationController:getBearerToken',
+      );
+    });
+
+    it('does not request admission when basic functionality cannot be read', async () => {
+      const { controller, getOrangeAdmission, messenger } =
+        buildOrangeController(openFlags, {
+          isBasicFunctionalityEnabled: () => {
+            throw new Error('basic functionality unreadable');
+          },
+        });
+
+      const allowed = await controller.resolveCardOrangeWork({
+        work: 'new-link',
+      });
+
+      expect(allowed).toBe(false);
+      expect(getOrangeAdmission).not.toHaveBeenCalled();
+      expect(messenger.call).not.toHaveBeenCalledWith(
+        'AuthenticationController:getBearerToken',
+      );
+    });
+
+    it('still requests admission when the card-link switch is closed', async () => {
+      const { controller, getOrangeAdmission, messenger } =
+        buildOrangeController({
+          ...openFlags,
+          cardLinkApi: { enabled: false, minimumVersion: '0.0.0' },
+        });
+      getOrangeAdmission.mockResolvedValue({
+        admitNewIntegrations: true,
+        executeSwitches: false,
+        acceptBoostOptIns: false,
+      });
+
+      const allowed = await controller.resolveCardOrangeWork({
+        work: 'new-link',
+      });
+
+      expect(allowed).toBe(true);
+      expect(getOrangeAdmission).toHaveBeenCalledWith('baanx', 'jwt');
+      expect(messenger.call).toHaveBeenCalledWith(
+        'AuthenticationController:getBearerToken',
+      );
+    });
+
+    it('still requests admission when card links are blocked for this session', async () => {
+      const { controller, getOrangeAdmission, messenger } =
+        buildOrangeController(openFlags, { cardLinkApiBlocked: true });
+      getOrangeAdmission.mockResolvedValue({
+        admitNewIntegrations: true,
+        executeSwitches: false,
+        acceptBoostOptIns: false,
+      });
+
+      const allowed = await controller.resolveCardOrangeWork({
+        work: 'new-link',
+      });
+
+      expect(allowed).toBe(true);
+      expect(getOrangeAdmission).toHaveBeenCalledWith('baanx', 'jwt');
+      expect(messenger.call).toHaveBeenCalledWith(
+        'AuthenticationController:getBearerToken',
+      );
     });
   });
 });

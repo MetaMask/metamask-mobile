@@ -3,10 +3,12 @@ import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 
 import { Hex } from '@metamask/utils';
+import type { PerpsProviderType } from '@metamask/perps-controller';
 import { CHAIN_IDS, TransactionType } from '@metamask/transaction-controller';
 import { ORIGIN_METAMASK } from '@metamask/controller-utils';
 import { useSelector } from 'react-redux';
 import { addTransactionBatch } from '../../../../util/transaction-controller';
+import { isPerpsVenueId } from '../constants/venueIds';
 import { selectDefaultEndpointByChainId } from '../../../../selectors/networkController';
 import { selectSelectedInternalAccountByScope } from '../../../../selectors/multichainAccounts/accounts';
 import { generateTransferData } from '../../../../util/transactions';
@@ -16,46 +18,8 @@ import { ARBITRUM_USDC } from '../../../Views/confirmations/constants/perps';
 import { RootState } from '../../../../reducers';
 import Routes from '../../../../constants/navigation/Routes';
 import { ensureError } from '../../../../util/errorUtils';
-import { containsUserRejectedError } from '../../../../util/middlewares';
+import { isUserRejectedError } from '../utils/isUserRejectedError';
 import usePerpsToasts from './usePerpsToasts';
-
-interface ErrorLike {
-  code?: unknown;
-  message?: unknown;
-}
-
-function getErrorLike(error: unknown): ErrorLike | undefined {
-  return typeof error === 'object' && error !== null
-    ? (error as ErrorLike)
-    : undefined;
-}
-
-function getErrorCode(error: unknown): number | undefined {
-  const code = getErrorLike(error)?.code;
-
-  if (typeof code === 'number') {
-    return code;
-  }
-
-  if (typeof code === 'string') {
-    const numericCode = Number(code);
-    return Number.isNaN(numericCode) ? undefined : numericCode;
-  }
-
-  return undefined;
-}
-
-function getErrorMessage(error: unknown, fallbackMessage: string): string {
-  const message = getErrorLike(error)?.message;
-  return typeof message === 'string' ? message : fallbackMessage;
-}
-
-function isUserRejectedError(error: unknown, fallbackMessage: string): boolean {
-  return containsUserRejectedError(
-    getErrorMessage(error, fallbackMessage),
-    getErrorCode(error),
-  );
-}
 
 /**
  * Hook that triggers the Perps "withdraw to any token" confirmation flow.
@@ -85,10 +49,15 @@ export function usePerpsWithdrawConfirmation() {
   }) as Hex;
 
   const withdrawWithConfirmation = useCallback(
-    async function runWithdrawWithConfirmation() {
+    async function runWithdrawWithConfirmation(providerId?: PerpsProviderType) {
+      const transactionType =
+        providerId === 'lighter'
+          ? TransactionType.perpsLighterWithdraw
+          : TransactionType.perpsWithdraw;
       navigateToConfirmation({
         loader: ConfirmationLoader.CustomAmount,
         stack: Routes.PERPS.ROOT,
+        ...(isPerpsVenueId(providerId) ? { perpsProvider: providerId } : {}),
       });
 
       try {
@@ -106,7 +75,7 @@ export function usePerpsWithdrawConfirmation() {
                 to: ARBITRUM_USDC.address,
                 data: transferData,
               },
-              type: TransactionType.perpsWithdraw,
+              type: transactionType,
             },
           ],
         });
@@ -123,7 +92,8 @@ export function usePerpsWithdrawConfirmation() {
         navigation.goBack();
         showToast(
           PerpsToastOptions.accountManagement.withdrawal.withdrawalStartFailed(
-            () => runWithdrawWithConfirmation().catch(() => undefined),
+            () =>
+              runWithdrawWithConfirmation(providerId).catch(() => undefined),
           ),
         );
         throw errorObj;

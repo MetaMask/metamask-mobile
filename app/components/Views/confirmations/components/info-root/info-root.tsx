@@ -24,6 +24,8 @@ import QRInfo from '../qr-info';
 import ContractDeployment from '../info/contract-deployment';
 import { PerpsDepositInfo } from '../info/perps-deposit-info';
 import { PredictDepositInfo } from '../info/predict-deposit-info';
+import { PredictNextDepositInfo } from '../info/predict-next-deposit-info';
+import { NonEvmTargetInfo } from '../developer/non-evm-target';
 import { PredictClaimInfo } from '../info/predict-claim-info';
 import { PredictWithdrawInfo } from '../info/predict-withdraw-info';
 import { PerpsWithdrawInfo } from '../info/perps-withdraw-info';
@@ -33,6 +35,10 @@ import { MoneyAccountWithdrawInfo } from '../info/money-account-withdraw-info';
 import { useRefreshSmartTransactionsLiveness } from '../../../../hooks/useRefreshSmartTransactionsLiveness';
 import { useTransactionPayAutoFiatSubmission } from '../../hooks/pay/useTransactionPayAutoFiatSubmission';
 import PerpsOrderView from '../../../../UI/Perps/Views/PerpsOrderView';
+import {
+  MONEY_ACCOUNT_DEPOSIT_TYPES,
+  TEST_NON_EVM_TRANSACTION_TYPE,
+} from '../../constants/confirmations';
 
 interface ConfirmationInfoComponentRequest {
   signatureRequestVersion?: string;
@@ -124,8 +130,22 @@ const Info = ({ route }: InfoProps) => {
   if (
     transactionMetadata &&
     hasTransactionType(transactionMetadata, [
-      TransactionType.moneyAccountDeposit,
+      TransactionType.predictKalshiDeposit,
     ])
+  ) {
+    return <PredictNextDepositInfo />;
+  }
+
+  if (
+    transactionMetadata &&
+    hasTransactionType(transactionMetadata, [TEST_NON_EVM_TRANSACTION_TYPE])
+  ) {
+    return <NonEvmTargetInfo />;
+  }
+
+  if (
+    transactionMetadata &&
+    hasTransactionType(transactionMetadata, MONEY_ACCOUNT_DEPOSIT_TYPES)
   ) {
     return <MoneyAccountDepositInfo />;
   }
@@ -155,9 +175,30 @@ const Info = ({ route }: InfoProps) => {
 
   if (
     transactionMetadata &&
-    hasTransactionType(transactionMetadata, [TransactionType.perpsWithdraw])
+    hasTransactionType(transactionMetadata, [
+      TransactionType.perpsWithdraw,
+      TransactionType.perpsLighterWithdraw,
+    ])
   ) {
     return <PerpsWithdrawInfo />;
+  }
+
+  if (
+    transactionMetadata &&
+    hasTransactionType(transactionMetadata, [
+      TransactionType.perpsLighterDeposit,
+    ])
+  ) {
+    return <PerpsDepositInfo />;
+  }
+
+  if (
+    transactionMetadata &&
+    hasTransactionType(transactionMetadata, [
+      TransactionType.perpsLighterDepositAndOrder,
+    ])
+  ) {
+    return <PerpsOrderView />;
   }
 
   const { requestData } = approvalRequest ?? {

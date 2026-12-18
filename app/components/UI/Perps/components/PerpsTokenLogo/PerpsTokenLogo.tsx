@@ -1,14 +1,23 @@
 import { Image } from 'expo-image';
-import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { memo, useCallback, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 import {
   AvatarBase,
   AvatarBaseShape,
   AvatarBaseSize,
+  BadgeNetwork,
+  Box,
 } from '@metamask/design-system-react-native';
 import { getPerpsDisplaySymbol } from '@metamask/perps-controller';
+import { PROVIDER_DISPLAY_INFO } from '../PerpsProviderSelector/PerpsProviderSelector.constants';
+import { VENUE_DISPLAY } from '../PerpsProviderLogos/venueDisplay';
 import { useTheme } from '../../../../../util/theme';
 import { getAssetIconUrls } from '../../utils/marketUtils';
+import {
+  recordFailedPerpsIconUrl,
+  selectAvailablePerpsIconUrl,
+  useFailedPerpsIconUrlRevision,
+} from './failedPerpsIconUrls';
 import {
   ASSETS_REQUIRING_DARK_BG,
   ASSETS_REQUIRING_LIGHT_BG,
@@ -33,10 +42,15 @@ const PerpsTokenLogo: React.FC<PerpsTokenLogoProps> = ({
   size = 32,
   testID,
   recyclingKey,
+  marketKey,
+  iconProviderId,
+  providerId,
 }) => {
   const { colors, themeAppearance } = useTheme();
-  const [useFallbackUrl, setUseFallbackUrl] = useState(false);
-  const [hasError, setHasError] = useState(false);
+  // Pass this revision into the selector. React Compiler memoizes on the
+  // values it can see; discarding the snapshot and reading the module set
+  // would keep the previous URL after a miss.
+  const failedIconUrlRevision = useFailedPerpsIconUrlRevision();
 
   // Re-apply theme-aware background for tokens that need contrast in certain themes:
   // - Tokens with dark logos (e.g. ETH, XRP) need a white bg in dark mode
@@ -59,48 +73,50 @@ const PerpsTokenLogo: React.FC<PerpsTokenLogoProps> = ({
   }, [symbol, themeAppearance, colors.icon.default]);
 
   const iconUrls = useMemo(() => {
-    if (!symbol) return null;
-    return getAssetIconUrls(symbol, K_PREFIX_ASSETS);
-  }, [symbol]);
+    if (!symbol && !marketKey) return null;
+    return getAssetIconUrls(symbol, K_PREFIX_ASSETS, {
+      marketKey,
+      providerId: iconProviderId ?? providerId,
+    });
+  }, [symbol, marketKey, iconProviderId, providerId]);
 
-  useEffect(() => {
-    setUseFallbackUrl(false);
-    setHasError(false);
-  }, [symbol]);
-
-  const imageUri = iconUrls
-    ? useFallbackUrl
-      ? iconUrls.fallback
-      : iconUrls.primary
-    : null;
+  const imageUri = useMemo(
+    () => selectAvailablePerpsIconUrl(iconUrls, failedIconUrlRevision),
+    [iconUrls, failedIconUrlRevision],
+  );
 
   const fallbackText = useMemo(() => {
     const displaySymbol = getPerpsDisplaySymbol(symbol || '');
     return displaySymbol.substring(0, 2).toUpperCase();
   }, [symbol]);
 
-  // Handle image error with dual-URL fallback:
-  // 1. If primary URL fails, try the HyperLiquid fallback URL
-  // 2. If fallback URL also fails, show text fallback
+  // 1. Primary (MetaMask) fails → remember it and try the Hyperliquid URL.
+  // 2. Fallback fails → remember it and show the monogram.
+  // Do not log here. expo-image already reports the native failure; a JS log
+  // would add another Sentry breadcrumb for an expected miss.
   const handleImageError = useCallback(() => {
-    if (!useFallbackUrl && iconUrls?.fallback) {
-      setUseFallbackUrl(true);
-    } else {
-      setHasError(true);
+    if (!imageUri) {
+      return;
     }
-  }, [useFallbackUrl, iconUrls?.fallback]);
 
-  const showFallback = !symbol || !imageUri || hasError;
+    recordFailedPerpsIconUrl(imageUri);
+  }, [imageUri]);
 
-  const imageKey = `${recyclingKey || symbol}-${useFallbackUrl ? 'fallback' : 'primary'}`;
+  const showFallback = !symbol || !imageUri;
 
-  return (
+  const imageKey = `${recyclingKey || symbol}-${imageUri}`;
+
+  const avatar = (
     <AvatarBase
       size={mapToAvatarBaseSize(size)}
       shape={AvatarBaseShape.Circle}
       fallbackText={showFallback ? fallbackText : undefined}
+      fallbackTextProps={
+        showFallback && testID ? { testID: `${testID}-fallback` } : undefined
+      }
       testID={testID}
-      twClassName={`w-[${size}px] h-[${size}px]`}
+      // eslint-disable-next-line tailwindcss/no-custom-classname
+      className={`w-[${size}px] h-[${size}px]`}
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       style={backgroundColor ? ({ backgroundColor } as any) : undefined}
     >
@@ -121,6 +137,31 @@ const PerpsTokenLogo: React.FC<PerpsTokenLogoProps> = ({
         />
       ) : null}
     </AvatarBase>
+  );
+
+  if (!providerId) {
+    return avatar;
+  }
+  // Venue mark on the token: the design's BadgeNetwork with its
+  // background ring, overlapping the bottom-right corner. It names the
+  // exchange the trade goes to.
+  return (
+    <Box className="relative" testID={testID ? `${testID}-venue` : undefined}>
+      {avatar}
+      <Box
+        className="absolute -bottom-1 -right-1"
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={PROVIDER_DISPLAY_INFO[providerId].name}
+        testID={testID ? `${testID}-venue-badge` : undefined}
+      >
+        <BadgeNetwork
+          src={VENUE_DISPLAY[providerId].logo}
+          name={PROVIDER_DISPLAY_INFO[providerId].name}
+          accessible={false}
+        />
+      </Box>
+    </Box>
   );
 };
 

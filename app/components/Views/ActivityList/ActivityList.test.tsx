@@ -5,13 +5,17 @@ import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { TransactionType } from '@metamask/transaction-controller';
 import ActivityList, { type ActivityListHandle } from './ActivityList';
-import { ActivityListSelectorsIDs } from './ActivityList.testIds';
+import {
+  ActivityListSelectorsIDs,
+  activityListLimitOrderRowTestId,
+} from './ActivityList.testIds';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { ActivityTypeFilter } from '../ActivityScreen/types';
 import { useTransactionsQuery } from './useTransactionsQuery';
 import { useLocalActivityItems } from './hooks/useLocalActivityItems';
-import { usePerpsActivityItems } from './hooks/usePerpsActivityItems';
-import { usePredictActivityItems } from './hooks/usePredictActivityItems';
+import { usePerpsActivityItems } from './perps/usePerpsActivityItems';
+import { usePredictActivityItems } from '../../UI/PredictNext';
+import { useFilledLimitOrders } from './hooks/useFilledLimitOrders';
 import { useRampActivityItems } from './hooks/useRampActivityItems';
 import { useUnifiedTxActions } from './useUnifiedTxActions';
 import { trackBlockExplorerLinkClicked } from '../../../util/analytics/externalLinkTracking';
@@ -26,8 +30,21 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: jest.fn(),
 }));
 
+jest.mock(
+  '../../../component-library/components/Navigation/TabBarFloating',
+  () => ({
+    useFloatingTabBarInset: jest.fn(() => 0),
+  }),
+);
+
 jest.mock('react-redux', () => ({
   useSelector: jest.fn(),
+}));
+
+jest.mock('../../UI/Money/hooks/useMoneyHomeNavigation', () => ({
+  useMoneyHomeNavigation: jest.fn(() => ({
+    navigateToMoneyHome: jest.fn(),
+  })),
 }));
 
 jest.mock('../../../selectors/accountsController', () => ({
@@ -101,10 +118,17 @@ jest.mock('react-native-reanimated', () => {
   Reanimated.default.createAnimatedComponent = (
     Component: React.ComponentType,
   ) => Component;
-  return Reanimated;
+  return {
+    ...Reanimated,
+    useReducedMotion: () => false,
+  };
 });
 
 const mockScrollToOffset = jest.fn();
+
+// Counts FlashList mounts so a filter change can be asserted to re-render the
+// list rather than remount it (a `key` on the list tears down every cell).
+const mockFlashListMount = jest.fn();
 
 jest.mock('@shopify/flash-list', () => {
   const ReactActual = jest.requireActual('react');
@@ -140,6 +164,9 @@ jest.mock('@shopify/flash-list', () => {
         },
         ref: React.Ref<{ scrollToOffset: jest.Mock }>,
       ) => {
+        ReactActual.useEffect(() => {
+          mockFlashListMount();
+        }, []);
         ReactActual.useImperativeHandle(ref, () => ({
           scrollToOffset: mockScrollToOffset,
         }));
@@ -239,7 +266,6 @@ jest.mock('../../../util/analytics/externalLinkTracking', () => ({
 }));
 
 jest.mock('../../UI/AssetOverview/PriceChart/PriceChart.context', () => {
-  const ReactActual = jest.requireActual('react');
   const PriceChartContext = {
     Consumer: ({
       children,
@@ -271,6 +297,17 @@ jest.mock('./hooks/useRampActivityItems', () => ({
 const mockGoToBuy = jest.fn();
 jest.mock('../../UI/Ramp/hooks/useRampNavigation', () => ({
   useRampNavigation: jest.fn(() => ({ goToBuy: mockGoToBuy })),
+}));
+
+const mockRampsOrders: unknown[] = [];
+jest.mock('../../UI/Ramp/hooks/useRampsOrders', () => ({
+  useRampsOrders: jest.fn(() => ({ orders: mockRampsOrders })),
+}));
+
+jest.mock('../../../reducers/fiatOrders', () => ({
+  getOrders: jest.fn(
+    (state: { fiatOrders?: unknown[] }) => state.fiatOrders ?? [],
+  ),
 }));
 
 jest.mock('../../UI/Ramp/Aggregator/Views/OrderDetails/OrderDetails', () => {
@@ -337,7 +374,6 @@ jest.mock('../../UI/ActivityListItemRow/ActivityListItemRow', () => ({
       <TouchableOpacity testID={`row-${hash}`} onPress={() => onPress(item)}>
         <Text testID={`row-kind-${hash}`}>{item.type}</Text>
         <Text testID={`row-status-${hash}`}>{item.status}</Text>
-        <Text testID={`row-raw-${hash}`}>{item.raw?.type}</Text>
         <Text>{title ?? item.hash}</Text>
       </TouchableOpacity>
     );
@@ -500,12 +536,6 @@ jest.mock('../../UI/Perps', () => ({
   ),
 }));
 
-jest.mock('../../UI/Predict', () => ({
-  selectPredictEnabledFlag: jest.fn(
-    (state: { predictEnabled: boolean }) => state.predictEnabled,
-  ),
-}));
-
 let mockPerpsSourceState: {
   items: unknown[];
   isLoading: boolean;
@@ -526,16 +556,50 @@ let mockPredictSourceState: {
   isFetchingMore?: boolean;
 } = { items: [], isLoading: false, error: null };
 
-jest.mock('./hooks/usePerpsActivityItems', () => ({
+jest.mock('./perps/usePerpsActivityItems', () => ({
   usePerpsActivityItems: jest.fn(() => mockPerpsSourceState),
 }));
 
-jest.mock('./hooks/usePredictActivityItems', () => ({
-  usePredictActivityItems: jest.fn(() => mockPredictSourceState),
+const mockIsInactivePredictVenueItem = jest.fn((_item: unknown) => false);
+
+jest.mock('../../UI/PredictNext', () => ({
+  selectPredictAvailability: jest.fn(
+    (state: { predictEnabled: boolean }) => state.predictEnabled,
+  ),
+  usePredictActivityItems: jest.fn(() => ({
+    isInactiveVenueItem: mockIsInactivePredictVenueItem,
+    ...mockPredictSourceState,
+  })),
 }));
+
+const mockLimitOrdersRefetch = jest.fn(() => Promise.resolve());
+const mockLimitOrdersFetchNextPage = jest.fn();
+let mockFilledLimitOrdersState: {
+  orders: { id: string; timingData: { closedAt?: string } }[];
+  isLoading: boolean;
+  isFetchingNextPage: boolean;
+} = { orders: [], isLoading: false, isFetchingNextPage: false };
+
+jest.mock('./hooks/useFilledLimitOrders', () => ({
+  useFilledLimitOrders: jest.fn(() => ({
+    ...mockFilledLimitOrdersState,
+    refetch: mockLimitOrdersRefetch,
+    fetchNextPage: mockLimitOrdersFetchNextPage,
+  })),
+}));
+
+jest.mock('../../UI/Bridge/components/LimitOrderTabRow', () => {
+  const { Text } = jest.requireActual('react-native');
+  return {
+    LimitOrderTabRow: ({ order }: { order: { id: string } }) => (
+      <Text>{`limit-order-row-${order.id}`}</Text>
+    ),
+  };
+});
 
 const usePerpsActivityItemsMock = jest.mocked(usePerpsActivityItems);
 const usePredictActivityItemsMock = jest.mocked(usePredictActivityItems);
+const useFilledLimitOrdersMock = jest.mocked(useFilledLimitOrders);
 
 const mockUseActivityScreenViewed = jest.fn();
 jest.mock('../ActivityScreen/hooks/useActivityScreenViewed', () => ({
@@ -552,6 +616,7 @@ const selectorValues = {
     solanaBridge: { status: { srcChain: { txHash: 'solanaBridge' } } },
   } as Record<string, unknown>,
   currentCurrency: 'usd',
+  fiatOrders: [] as unknown[],
   enabledEvm: ['0x1'],
   enabledNonEvm: [] as string[],
   evmConfigs: {
@@ -581,10 +646,6 @@ const confirmedItem = {
     to: '0xto',
     token: { symbol: 'ETH' },
   },
-  raw: {
-    type: 'apiEvmTransaction',
-    data: { chainId: 1, from: '0xevm', hash: '0xconfirmed', nonce: 7 },
-  },
 };
 
 const localPendingItem = {
@@ -594,17 +655,6 @@ const localPendingItem = {
   timestamp: 4,
   hash: '0xlocal',
   data: {},
-  raw: {
-    type: 'localTransaction',
-    data: {
-      primaryTransaction: {
-        chainId: '0x1',
-        hash: '0xlocal',
-        id: 'local-id',
-        txParams: { from: '0xevm', nonce: '0x8' },
-      },
-    },
-  },
 };
 
 const rampItem = {
@@ -617,13 +667,6 @@ const rampItem = {
     from: '0xevm',
     token: { amount: '5.01', symbol: 'mUSD', direction: 'in' },
   },
-  raw: {
-    type: 'rampOrder',
-    data: {
-      id: 'ramp-order-id',
-      provider: FIAT_ORDER_PROVIDERS.AGGREGATOR,
-    },
-  },
 };
 
 describe('ActivityList', () => {
@@ -635,8 +678,14 @@ describe('ActivityList', () => {
     selectorValues.perpsEnabled = false;
     selectorValues.predictEnabled = false;
     selectorValues.localTransactions = [];
+    selectorValues.fiatOrders = [];
     mockPerpsSourceState = { items: [], isLoading: false, error: null };
     mockPredictSourceState = { items: [], isLoading: false, error: null };
+    mockFilledLimitOrdersState = {
+      orders: [],
+      isLoading: false,
+      isFetchingNextPage: false,
+    };
     selectorValues.selectedGroupAccounts = [
       { address: '0xevm', type: 'eip155:eoa' },
     ];
@@ -733,7 +782,9 @@ describe('ActivityList', () => {
     expect(screen.getByTestId('row-0xlocal')).toBeOnTheScreen();
     expect(screen.getByTestId('row-0xconfirmed')).toBeOnTheScreen();
 
-    fireEvent.press(screen.getByTestId('mock-refresh'));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('mock-refresh'));
+    });
     expect(mockRefetch).toHaveBeenCalledTimes(1);
 
     // Scrolling should not throw (drives the UI-thread scroll handler).
@@ -769,17 +820,6 @@ describe('ActivityList', () => {
       timestamp: 5,
       hash: stakingHash,
       data: { token: { symbol: 'ETH' } },
-      raw: {
-        type: 'localTransaction',
-        data: {
-          primaryTransaction: {
-            chainId: '0x1',
-            hash: stakingHash,
-            id: 'stake-id',
-            txParams: { from: '0xevm', nonce: '0x9' },
-          },
-        },
-      },
     };
     // Backend categorises the pooled-staking call as a generic contract call.
     const confirmedStakingContractCall = {
@@ -789,10 +829,6 @@ describe('ActivityList', () => {
       timestamp: 5,
       hash: stakingHash,
       data: { from: '0xevm', to: '0xpool' },
-      raw: {
-        type: 'apiEvmTransaction',
-        data: { chainId: 1, from: '0xevm', hash: stakingHash, nonce: 9 },
-      },
     };
     (useLocalActivityItems as jest.Mock).mockReturnValue([localStakingDeposit]);
     (useTransactionsQuery as jest.Mock).mockReturnValue({
@@ -859,19 +895,18 @@ describe('ActivityList', () => {
       timestamp: 9,
       hash: '0xperpsdep',
       data: { from: '0xevm', to: '0xusdc' },
-      raw: {
-        type: 'localTransaction',
-        data: {
-          primaryTransaction,
-          ...(initialTransaction ? { initialTransaction } : {}),
-        },
-      },
     };
   };
 
   it.each([
     ['perpsDeposit', TransactionType.perpsDeposit],
     ['perpsDepositAndOrder', TransactionType.perpsDepositAndOrder],
+    ['perpsLighterDeposit', TransactionType.perpsLighterDeposit],
+    [
+      'perpsLighterDepositAndOrder',
+      TransactionType.perpsLighterDepositAndOrder,
+    ],
+    ['perpsLighterWithdraw', TransactionType.perpsLighterWithdraw],
     ['perpsWithdraw', TransactionType.perpsWithdraw],
   ])(
     'suppresses the generic EVM copy of a %s tx when perps is enabled',
@@ -895,26 +930,32 @@ describe('ActivityList', () => {
     },
   );
 
-  it('suppresses the generic EVM copy of a batch-wrapped perps withdraw when perps is enabled', () => {
-    selectorValues.perpsEnabled = true;
-    (useLocalActivityItems as jest.Mock).mockReturnValue([
-      makePerpsLocalTx(TransactionType.batch, {
-        nestedTxTypes: [TransactionType.perpsWithdraw],
-      }),
-    ]);
-    (useTransactionsQuery as jest.Mock).mockReturnValue({
-      data: { pages: [{ data: [] }] },
-      fetchNextPage: mockFetchNextPage,
-      hasNextPage: false,
-      isFetchingNextPage: false,
-      isInitialLoading: false,
-      refetch: mockRefetch,
-    });
+  it.each([
+    TransactionType.perpsLighterWithdraw,
+    TransactionType.perpsWithdraw,
+  ])(
+    'suppresses the generic EVM copy of a batch-wrapped %s when perps is enabled',
+    (nestedType) => {
+      selectorValues.perpsEnabled = true;
+      (useLocalActivityItems as jest.Mock).mockReturnValue([
+        makePerpsLocalTx(TransactionType.batch, {
+          nestedTxTypes: [nestedType],
+        }),
+      ]);
+      (useTransactionsQuery as jest.Mock).mockReturnValue({
+        data: { pages: [{ data: [] }] },
+        fetchNextPage: mockFetchNextPage,
+        hasNextPage: false,
+        isFetchingNextPage: false,
+        isInitialLoading: false,
+        refetch: mockRefetch,
+      });
 
-    render(<ActivityList header={<></>} />);
+      render(<ActivityList header={<></>} />);
 
-    expect(screen.queryByTestId('row-0xperpsdep')).toBeNull();
-  });
+      expect(screen.queryByTestId('row-0xperpsdep')).toBeNull();
+    },
+  );
 
   // After a speed-up/cancel the group's primaryTransaction is the replacement
   // meta ('retry'/'cancel'); the perps type survives only on originalType and
@@ -977,17 +1018,6 @@ describe('ActivityList', () => {
       timestamp: 6,
       hash: upgradeHash,
       data: { from: '0xevm', to: '0xevm' },
-      raw: {
-        type: 'localTransaction',
-        data: {
-          primaryTransaction: {
-            chainId: '0x1',
-            hash: upgradeHash,
-            id: 'upgrade-id',
-            txParams: { from: '0xevm', nonce: '0xa' },
-          },
-        },
-      },
     };
     // Backend can't recognise a 7702 upgrade — the confirmed copy is a generic
     // contract call with the same hash.
@@ -998,10 +1028,6 @@ describe('ActivityList', () => {
       timestamp: 6,
       hash: upgradeHash,
       data: { from: '0xevm', to: '0xevm' },
-      raw: {
-        type: 'apiEvmTransaction',
-        data: { chainId: 1, from: '0xevm', hash: upgradeHash, nonce: 10 },
-      },
     };
     (useLocalActivityItems as jest.Mock).mockReturnValue([localUpgrade]);
     (useTransactionsQuery as jest.Mock).mockReturnValue({
@@ -1035,17 +1061,6 @@ describe('ActivityList', () => {
         sourceToken: { direction: 'out', symbol: 'POL', decimals: 18 },
         destinationToken: { direction: 'in', symbol: 'USDT', decimals: 6 },
       },
-      raw: {
-        type: 'localTransaction',
-        data: {
-          primaryTransaction: {
-            chainId: '0x1',
-            hash: swapHash,
-            id: 'swap-id',
-            txParams: { from: '0xevm', nonce: '0xb' },
-          },
-        },
-      },
     };
     // Indexer hasn't classified the swap yet — the confirmed copy is a bare
     // contract call with the same hash.
@@ -1056,10 +1071,6 @@ describe('ActivityList', () => {
       timestamp: 7,
       hash: swapHash,
       data: { from: '0xevm', to: '0xrouter' },
-      raw: {
-        type: 'apiEvmTransaction',
-        data: { chainId: 1, from: '0xevm', hash: swapHash, nonce: 11 },
-      },
     };
     (useLocalActivityItems as jest.Mock).mockReturnValue([localSwap]);
     (useTransactionsQuery as jest.Mock).mockReturnValue({
@@ -1097,17 +1108,6 @@ describe('ActivityList', () => {
           symbol: 'USDC',
         },
       },
-      raw: {
-        type: 'localTransaction',
-        data: {
-          primaryTransaction: {
-            chainId: '0x1',
-            hash: approveHash,
-            id: 'approve-id',
-            txParams: { from: '0xevm', nonce: '0xb' },
-          },
-        },
-      },
     };
     // The accounts API returns no calldata for an approve, so the confirmed
     // copy carries no cap amount.
@@ -1118,10 +1118,6 @@ describe('ActivityList', () => {
       timestamp: 7,
       hash: approveHash,
       data: {},
-      raw: {
-        type: 'apiEvmTransaction',
-        data: { chainId: 1, from: '0xevm', hash: approveHash, nonce: 11 },
-      },
     };
     (useLocalActivityItems as jest.Mock).mockReturnValue([localApprove]);
     (useTransactionsQuery as jest.Mock).mockReturnValue({
@@ -1138,8 +1134,8 @@ describe('ActivityList', () => {
     // One row, and it's the local copy (which carries the cap amount) — the
     // amount-less confirmed copy is deduped away, not the reverse.
     expect(screen.getAllByTestId(`row-${approveHash}`)).toHaveLength(1);
-    expect(screen.getByTestId(`row-raw-${approveHash}`)).toHaveTextContent(
-      'localTransaction',
+    expect(screen.getByTestId(`row-kind-${approveHash}`)).toHaveTextContent(
+      'approveSpendingCap',
     );
   });
 
@@ -1151,23 +1147,23 @@ describe('ActivityList', () => {
     expect(mockNavigate).toHaveBeenCalledWith(Routes.ACTIVITY_DETAILS, {
       chainId: 'eip155:1',
       txIdentifier: '0xconfirmed',
+      activityKind: 'send',
     });
   });
 
   it('routes Ramp sell rows to legacy OrderDetails', () => {
+    const sellOrder = {
+      id: 'ramp-sell-order-id',
+      sellTxHash: '0xramp-sell',
+      provider: FIAT_ORDER_PROVIDERS.AGGREGATOR,
+      orderType: 'SELL',
+    };
+    selectorValues.fiatOrders = [sellOrder];
     (useRampActivityItems as jest.Mock).mockReturnValue([
       {
         ...rampItem,
         type: 'sell',
         hash: '0xramp-sell',
-        raw: {
-          ...rampItem.raw,
-          data: {
-            ...rampItem.raw.data,
-            id: 'ramp-sell-order-id',
-            orderType: 'SELL',
-          },
-        },
       },
     ]);
 
@@ -1185,6 +1181,13 @@ describe('ActivityList', () => {
   });
 
   it('routes Ramp rows to the redesigned ActivityDetails screen when the transactions redesign flag is on', () => {
+    selectorValues.fiatOrders = [
+      {
+        id: 'ramp-order-id',
+        hash: '0xramp',
+        provider: FIAT_ORDER_PROVIDERS.AGGREGATOR,
+      },
+    ];
     (useRampActivityItems as jest.Mock).mockReturnValue([rampItem]);
 
     render(<ActivityList header={<></>} />);
@@ -1194,23 +1197,22 @@ describe('ActivityList', () => {
     expect(mockNavigate).toHaveBeenCalledWith(Routes.ACTIVITY_DETAILS, {
       chainId: 'eip155:59144',
       txIdentifier: '0xramp',
+      activityKind: 'buy',
     });
   });
 
   it('routes deposit CREATED rows to goToBuy', () => {
+    const depositCreatedOrder = {
+      id: 'deposit-created-id',
+      txHash: '0xdeposit-created',
+      provider: FIAT_ORDER_PROVIDERS.DEPOSIT,
+      state: FIAT_ORDER_STATES.CREATED,
+    };
+    selectorValues.fiatOrders = [depositCreatedOrder];
     (useRampActivityItems as jest.Mock).mockReturnValue([
       {
         ...rampItem,
         hash: '0xdeposit-created',
-        raw: {
-          ...rampItem.raw,
-          data: {
-            ...rampItem.raw.data,
-            id: 'deposit-created-id',
-            provider: FIAT_ORDER_PROVIDERS.DEPOSIT,
-            state: FIAT_ORDER_STATES.CREATED,
-          },
-        },
       },
     ]);
 
@@ -1232,14 +1234,12 @@ describe('ActivityList', () => {
                 ...confirmedItem,
                 chainId: 'eip155:1',
                 hash: undefined,
-                raw: undefined,
                 timestamp: 123,
               },
               {
                 ...confirmedItem,
                 chainId: 'eip155:137',
                 hash: undefined,
-                raw: undefined,
                 timestamp: 123,
               },
             ],
@@ -1298,6 +1298,39 @@ describe('ActivityList', () => {
       offset: 0,
       animated: false,
     });
+  });
+
+  it('resets the list on a filter change without remounting it', () => {
+    const { rerender } = render(
+      <ActivityList
+        header={<></>}
+        typeFilter={ActivityTypeFilter.Transactions}
+      />,
+    );
+    expect(mockFlashListMount).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <ActivityList header={<></>} typeFilter={ActivityTypeFilter.Perps} />,
+    );
+
+    // The reset goes through the list ref. It must not remount the list: a
+    // remount resets the offset the same way but rebuilds every mounted cell.
+    expect(mockScrollToOffset).toHaveBeenCalledWith({
+      offset: 0,
+      animated: false,
+    });
+    expect(mockFlashListMount).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not treat a new networkFilter array with the same content as a filter change', () => {
+    const { rerender } = render(
+      <ActivityList header={<></>} networkFilter={['eip155:1']} />,
+    );
+
+    rerender(<ActivityList header={<></>} networkFilter={['eip155:1']} />);
+
+    // Parents rebuild this array on each render; only its content is the filter.
+    expect(mockScrollToOffset).not.toHaveBeenCalled();
   });
 
   it('resets scrollY to 0 when the type filter changes so the pinned filter bar unpins', () => {
@@ -1695,6 +1728,46 @@ describe('ActivityList', () => {
     expect(usePredictActivityItemsMock).toHaveBeenCalledWith({ enabled: true });
   });
 
+  it.each([
+    [ActivityTypeFilter.Predictions, false],
+    [ActivityTypeFilter.All, true],
+  ])('under %s, shows an inactive Venue row: %s', (typeFilter, isShown) => {
+    selectorValues.predictEnabled = true;
+    mockPredictSourceState = {
+      items: [
+        {
+          type: 'predictionPlaced',
+          chainId: 'kalshi:mainnet',
+          status: 'success',
+          timestamp: 7,
+          hash: 'active-venue-row',
+          data: { token: { symbol: 'USD' } },
+        },
+        {
+          type: 'predictionPlaced',
+          chainId: 'eip155:137',
+          status: 'success',
+          timestamp: 6,
+          hash: 'inactive-venue-row',
+          data: { token: { symbol: 'USDC' } },
+        },
+      ],
+      isLoading: false,
+      error: null,
+    };
+    mockIsInactivePredictVenueItem.mockImplementation(
+      (item) => (item as { hash?: string }).hash === 'inactive-venue-row',
+    );
+
+    render(<ActivityList typeFilter={typeFilter} />);
+
+    expect(screen.getByTestId('row-active-venue-row')).toBeOnTheScreen();
+    expect(Boolean(screen.queryByTestId('row-inactive-venue-row'))).toBe(
+      isShown,
+    );
+    mockIsInactivePredictVenueItem.mockImplementation(() => false);
+  });
+
   it('does not enable the predict query on the Transactions tab', () => {
     selectorValues.predictEnabled = true;
 
@@ -1710,7 +1783,10 @@ describe('ActivityList', () => {
 
     render(<ActivityList typeFilter={ActivityTypeFilter.Transactions} />);
 
-    expect(usePerpsActivityItemsMock).toHaveBeenCalledWith({ enabled: false });
+    expect(usePerpsActivityItemsMock).toHaveBeenCalledWith({
+      enabled: false,
+      aggregateFills: true,
+    });
   });
 
   it('disables the perps query on the Transactions tab after leaving Perps', () => {
@@ -1719,11 +1795,15 @@ describe('ActivityList', () => {
     const { rerender } = render(
       <ActivityList typeFilter={ActivityTypeFilter.Perps} />,
     );
-    expect(usePerpsActivityItemsMock).toHaveBeenCalledWith({ enabled: true });
+    expect(usePerpsActivityItemsMock).toHaveBeenCalledWith({
+      enabled: true,
+      aggregateFills: true,
+    });
 
     rerender(<ActivityList typeFilter={ActivityTypeFilter.Transactions} />);
     expect(usePerpsActivityItemsMock).toHaveBeenLastCalledWith({
       enabled: false,
+      aggregateFills: true,
     });
   });
 
@@ -1751,13 +1831,11 @@ describe('ActivityList', () => {
 
   it('routes perps rows to ActivityDetails', () => {
     selectorValues.perpsEnabled = true;
-    const perpsTx = { id: 'fill-2', type: 'trade' };
     const perpsRedesignItem = {
       type: 'perpsOpenLong',
       chainId: 'eip155:42161',
       status: 'success',
       timestamp: 5,
-      raw: { type: 'perpsTransaction', data: perpsTx },
       hash: 'perps-fill-2',
       data: { token: { symbol: 'USD' } },
     };
@@ -1780,6 +1858,9 @@ describe('ActivityList', () => {
     expect(params).toEqual({
       chainId: 'eip155:42161',
       txIdentifier: 'perps-fill-2',
+      // The real kinds are the `PERPS_ORDER_KINDS` values, not this fixture's
+      // label, so assert shape without pinning the fixture type.
+      activityKind: 'perpsOpenLong',
     });
     expect(mockNavigate).not.toHaveBeenCalledWith(
       'PerpsPositionTransaction',
@@ -1789,19 +1870,11 @@ describe('ActivityList', () => {
 
   it('routes predict rows to ActivityDetails', () => {
     selectorValues.predictEnabled = true;
-    const predictActivity = {
-      id: 'p1',
-      providerId: 'polymarket',
-      title: 'Will Spain win the 2026 FIFA World Cup?',
-      outcome: 'Yes',
-      entry: { type: 'buy', timestamp: 1_700_000_000, amount: 3, price: 0.42 },
-    };
     const predictListItem = {
       type: 'predictionPlaced',
       chainId: 'eip155:137',
       status: 'success',
       timestamp: 1_700_000_000_000,
-      raw: { type: 'predictActivity', data: predictActivity },
       hash: 'predict-1',
       data: { token: { symbol: 'USDC' } },
     };
@@ -1823,6 +1896,7 @@ describe('ActivityList', () => {
     expect(params).toEqual({
       chainId: 'eip155:137',
       txIdentifier: 'predict-1',
+      activityKind: 'predictionPlaced',
     });
   });
 
@@ -1892,10 +1966,13 @@ describe('ActivityList', () => {
 
     fireEvent.press(screen.getByTestId('row-solanaCross'));
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.ACTIVITY_DETAILS, {
-      chainId: 'solana:mainnet',
-      txIdentifier: 'solanaCross',
-    });
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.ACTIVITY_DETAILS,
+      expect.objectContaining({
+        chainId: 'solana:mainnet',
+        txIdentifier: 'solanaCross',
+      }),
+    );
   });
 
   it('routes non-EVM same-chain swaps with bridge history to ActivityDetails', () => {
@@ -1910,10 +1987,13 @@ describe('ActivityList', () => {
 
     fireEvent.press(screen.getByTestId('row-solanaBridge'));
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.ACTIVITY_DETAILS, {
-      chainId: 'solana:mainnet',
-      txIdentifier: 'solanaBridge',
-    });
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.ACTIVITY_DETAILS,
+      expect.objectContaining({
+        chainId: 'solana:mainnet',
+        txIdentifier: 'solanaBridge',
+      }),
+    );
   });
 
   it('presents in-flight non-EVM cross-chain bridges as pending bridge rows', () => {
@@ -1997,5 +2077,195 @@ describe('ActivityList', () => {
     expect(screen.getByTestId('row-status-solanaCross')).toHaveTextContent(
       'failed',
     );
+  });
+
+  describe('Limit orders filter', () => {
+    const filledOrder = {
+      id: 'filled-1',
+      timingData: { closedAt: '2026-09-04T13:00:00.000Z' },
+    };
+
+    it('fetches filled limit orders only while the filter is active', () => {
+      const { rerender } = render(
+        <ActivityList
+          header={<></>}
+          typeFilter={ActivityTypeFilter.Transactions}
+        />,
+      );
+      expect(useFilledLimitOrdersMock).toHaveBeenLastCalledWith({
+        walletAddress: '0xevm',
+        chainId: undefined,
+        enabled: false,
+      });
+
+      rerender(
+        <ActivityList
+          header={<></>}
+          typeFilter={ActivityTypeFilter.LimitOrders}
+          networkFilter={['eip155:1']}
+        />,
+      );
+
+      expect(useFilledLimitOrdersMock).toHaveBeenLastCalledWith({
+        walletAddress: '0xevm',
+        chainId: 'eip155:1',
+        enabled: true,
+      });
+    });
+
+    it('renders filled limit orders in place of transaction rows', () => {
+      mockFilledLimitOrdersState.orders = [filledOrder];
+
+      render(
+        <ActivityList
+          header={<></>}
+          typeFilter={ActivityTypeFilter.LimitOrders}
+        />,
+      );
+
+      expect(
+        screen.getByTestId(ActivityListSelectorsIDs.LIMIT_ORDERS_CONTAINER),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByTestId(activityListLimitOrderRowTestId('filled-1')),
+      ).toHaveTextContent('limit-order-row-filled-1');
+      expect(screen.queryByTestId('row-kind-0xconfirmed')).toBeNull();
+      expect(
+        screen.queryByTestId(ActivityListSelectorsIDs.CONTAINER),
+      ).toBeNull();
+    });
+
+    it('shows the loading indicator while filled orders load', () => {
+      mockFilledLimitOrdersState = {
+        orders: [filledOrder],
+        isLoading: true,
+        isFetchingNextPage: false,
+      };
+
+      render(
+        <ActivityList
+          header={<></>}
+          typeFilter={ActivityTypeFilter.LimitOrders}
+        />,
+      );
+
+      expect(
+        screen.getByTestId(ActivityListSelectorsIDs.LOADING_INDICATOR),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(activityListLimitOrderRowTestId('filled-1')),
+      ).toBeNull();
+    });
+
+    it('shows the Limit orders empty state when there are no filled orders', () => {
+      render(
+        <ActivityList
+          header={<></>}
+          typeFilter={ActivityTypeFilter.LimitOrders}
+        />,
+      );
+
+      expect(screen.getByTestId('activity-empty-state')).toHaveTextContent(
+        `empty:${ActivityTypeFilter.LimitOrders}`,
+      );
+    });
+
+    it('shows the load-more indicator while the next page loads', () => {
+      mockFilledLimitOrdersState = {
+        orders: [filledOrder],
+        isLoading: false,
+        isFetchingNextPage: true,
+      };
+
+      render(
+        <ActivityList
+          header={<></>}
+          typeFilter={ActivityTypeFilter.LimitOrders}
+        />,
+      );
+
+      expect(
+        screen.getByTestId(ActivityListSelectorsIDs.LOAD_MORE_INDICATOR),
+      ).toBeOnTheScreen();
+    });
+
+    it('refetches filled orders on pull to refresh', async () => {
+      render(
+        <ActivityList
+          header={<></>}
+          typeFilter={ActivityTypeFilter.LimitOrders}
+        />,
+      );
+
+      await act(async () => {
+        fireEvent.press(screen.getByTestId('mock-refresh'));
+      });
+
+      expect(mockLimitOrdersRefetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not refetch filled orders on refresh under other filters', async () => {
+      render(
+        <ActivityList
+          header={<></>}
+          typeFilter={ActivityTypeFilter.Transactions}
+        />,
+      );
+
+      await act(async () => {
+        fireEvent.press(screen.getByTestId('mock-refresh'));
+      });
+
+      expect(mockRefetch).toHaveBeenCalled();
+      expect(mockLimitOrdersRefetch).not.toHaveBeenCalled();
+    });
+
+    it('reports screen viewed as empty or non-empty from the filled orders', () => {
+      const { rerender } = render(
+        <ActivityList
+          header={<></>}
+          trackScreenViewed
+          typeFilter={ActivityTypeFilter.LimitOrders}
+        />,
+      );
+      expect(mockUseActivityScreenViewed).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          isSettled: true,
+          isEmpty: true,
+          typeFilter: ActivityTypeFilter.LimitOrders,
+        }),
+      );
+
+      mockFilledLimitOrdersState.orders = [filledOrder];
+      rerender(
+        <ActivityList
+          header={<></>}
+          trackScreenViewed
+          typeFilter={ActivityTypeFilter.LimitOrders}
+        />,
+      );
+
+      expect(mockUseActivityScreenViewed).toHaveBeenLastCalledWith(
+        expect.objectContaining({ isSettled: true, isEmpty: false }),
+      );
+    });
+
+    it('scrolls the limit orders list to the top through the handle', () => {
+      const ref = React.createRef<ActivityListHandle>();
+      render(
+        <ActivityList
+          ref={ref}
+          header={<></>}
+          typeFilter={ActivityTypeFilter.LimitOrders}
+        />,
+      );
+
+      ref.current?.scrollToTop();
+
+      expect(mockScrollToOffset).toHaveBeenCalledWith({
+        offset: 0,
+        animated: true,
+      });
+    });
   });
 });

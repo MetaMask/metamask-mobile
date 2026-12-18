@@ -1,19 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import { ScrollView, BackHandler, Image, Platform } from 'react-native';
+import { ScrollView, BackHandler, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import PropTypes from 'prop-types';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Box,
   BoxAlignItems,
-  BoxJustifyContent,
-  Button,
-  ButtonVariant,
   ButtonSize,
   Text,
   TextVariant,
   TextColor,
 } from '@metamask/design-system-react-native';
+import FooterGlass from '../../../component-library/components-temp/FooterGlass';
 import { strings } from '../../../../locales/i18n';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import AndroidBackHandler from '../AndroidBackHandler';
@@ -149,18 +147,18 @@ const AccountBackupStep1 = (props) => {
         style={tw.style('flex-1 bg-default')}
         testID={ManualBackUpStepsSelectorsIDs.PROTECT_CONTAINER}
       >
-        <Box twClassName="flex-1 px-4 pt-2">
+        <Box className="flex-1 px-4 pt-2">
           <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
             {strings('manual_backup_step_1.steps', {
               currentStep: 2,
               totalSteps: 3,
             })}
           </Text>
-          <Box alignItems={BoxAlignItems.Center} twClassName="flex-1 mb-2.5">
+          <Box alignItems={BoxAlignItems.Center} className="mb-2.5 flex-1">
             <Text
               variant={TextVariant.DisplayMd}
               color={TextColor.TextDefault}
-              twClassName="text-left self-start mb-4"
+              className="mb-4 self-start text-left"
             >
               {strings('account_backup_step_1.title')}
             </Text>
@@ -175,7 +173,7 @@ const AccountBackupStep1 = (props) => {
             <Text
               variant={TextVariant.BodyMd}
               color={TextColor.TextAlternative}
-              twClassName="mt-8 self-start"
+              className="mt-8 self-start"
             >
               {strings('account_backup_step_1.info_text_1_1')}{' '}
               <Text
@@ -192,38 +190,31 @@ const AccountBackupStep1 = (props) => {
             <Text
               variant={TextVariant.BodyMd}
               color={TextColor.TextAlternative}
-              twClassName="self-start mt-4"
+              className="mt-4 self-start"
             >
               {strings('account_backup_step_1.info_text_1_4')}
             </Text>
           </Box>
 
-          <Box
-            justifyContent={BoxJustifyContent.FlexEnd}
-            twClassName={`mt-auto gap-y-4 ${
-              Platform.OS === 'android' ? 'mb-6' : 'mb-4'
-            }`}
-          >
-            <Button
-              variant={ButtonVariant.Primary}
-              onPress={goNext}
-              isFullWidth
-              size={ButtonSize.Lg}
-            >
-              {strings('account_backup_step_1.cta_text')}
-            </Button>
-            {!hasFunds && (
-              <Button
-                variant={ButtonVariant.Secondary}
-                onPress={showRemindLater}
-                isFullWidth
-                size={ButtonSize.Lg}
-                testID={ManualBackUpStepsSelectorsIDs.REMIND_ME_LATER_BUTTON}
-              >
-                {strings('account_backup_step_1.remind_me_later')}
-              </Button>
-            )}
-          </Box>
+          <FooterGlass
+            className="mt-auto justify-end px-0 py-2"
+            primaryButtonProps={{
+              children: strings('account_backup_step_1.cta_text'),
+              onPress: goNext,
+              size: ButtonSize.Lg,
+            }}
+            secondaryButtonProps={
+              !hasFunds
+                ? {
+                    children: strings('account_backup_step_1.remind_me_later'),
+                    onPress: showRemindLater,
+                    size: ButtonSize.Lg,
+                    testID:
+                      ManualBackUpStepsSelectorsIDs.REMIND_ME_LATER_BUTTON,
+                  }
+                : undefined
+            }
+          />
         </Box>
       </ScrollView>
       {Device.isAndroid() && (

@@ -1,4 +1,7 @@
+import type { TokenSecurityData } from '@metamask/assets-controllers';
+
 import type { WatchlistTokenWithBalance } from '../../Assets/watchlist/utils/addBalanceToTokens';
+import { SecurityDataType } from '../types';
 
 import {
   applyWatchlistBridgeTokenFiatDisplay,
@@ -24,6 +27,12 @@ const makeWatchlistToken = (
   isInWallet: true,
   ...overrides,
 });
+
+const makeSecurityData = (
+  resultType: string,
+  features: TokenSecurityData['features'] = [],
+): TokenSecurityData =>
+  ({ resultType, features }) as Partial<TokenSecurityData> as TokenSecurityData;
 
 describe('formatWatchlistBalanceFiat', () => {
   it('returns undefined when balance or currency is missing', () => {
@@ -61,6 +70,76 @@ describe('mapWatchlistTokenToBridgeToken', () => {
       tokenFiatAmount: 3000,
       balanceFiat: '$3,000.00',
     });
+  });
+
+  it('passes rwaData through so stock checks see the token as a stock', () => {
+    const rwaData = {
+      instrumentType: 'stock',
+      market: {
+        nextOpen: '2024-01-01T09:00:00.000Z',
+        nextClose: '2024-01-01T17:00:00.000Z',
+      },
+    };
+
+    const result = mapWatchlistTokenToBridgeToken(
+      makeWatchlistToken({
+        assetId: 'eip155:1/erc20:0x14c3abf95cb9c93a8b82c1cdcb76d72cb87b2d4c',
+        symbol: 'AAPLon',
+        name: 'Apple (Ondo Tokenized)',
+        rwaData,
+      }),
+    );
+
+    expect(result.rwaData).toStrictEqual(rwaData);
+  });
+
+  it('adapts securityData and marks Verified tokens as verified', () => {
+    const result = mapWatchlistTokenToBridgeToken(
+      makeWatchlistToken({
+        securityData: makeSecurityData('Verified'),
+      }),
+    );
+
+    expect(result.securityData).toStrictEqual({
+      type: SecurityDataType.Verified,
+      metadata: { features: [] },
+    });
+    expect(result.isVerified).toBe(true);
+  });
+
+  it('marks flagged tokens as not verified and keeps their warning features', () => {
+    const result = mapWatchlistTokenToBridgeToken(
+      makeWatchlistToken({
+        securityData: makeSecurityData('Warning', [
+          {
+            featureId: 'HIGH_TRANSFER_FEE',
+            type: 'Warning',
+            description: 'High transfer fee',
+          },
+        ]),
+      }),
+    );
+
+    expect(result.securityData).toStrictEqual({
+      type: SecurityDataType.Warning,
+      metadata: {
+        features: [
+          {
+            featureId: 'HIGH_TRANSFER_FEE',
+            type: SecurityDataType.Warning,
+            description: 'High transfer fee',
+          },
+        ],
+      },
+    });
+    expect(result.isVerified).toBe(false);
+  });
+
+  it('leaves securityData and isVerified undefined when the Token API returns no security data', () => {
+    const result = mapWatchlistTokenToBridgeToken(makeWatchlistToken());
+
+    expect(result.securityData).toBeUndefined();
+    expect(result.isVerified).toBeUndefined();
   });
 
   it('maps ERC-20 asset IDs to lowercase contract addresses', () => {

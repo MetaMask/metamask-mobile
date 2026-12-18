@@ -11,7 +11,6 @@ import {
   type SeasonTierState,
   type SeasonTierDto,
   type SubscriptionReferralDetailState,
-  type GeoRewardsMetadata,
   type SubscriptionDto,
   type PaginatedPointsEventsDto,
   type GetPointsEventsDto,
@@ -22,6 +21,7 @@ import {
   type RewardDto,
   type CampaignDto,
   type CampaignParticipantStatusDto,
+  type CampaignOptInBatchResult,
   type CampaignLeaderboardDto,
   type CampaignLeaderboardPositionDto,
   type OndoGmPortfolioDto,
@@ -41,6 +41,7 @@ import {
   type PredictThePitchPrizePoolDto,
   type MoneyAccountSweepstakesStatsMeDto,
   type MoneyAccountSweepstakesPrizePoolDto,
+  type MoneyAccountSweepstakesVolumeStatsDto,
   type MoneyAccountSweepstakesDrawProofDto,
   type MoneyAccountSweepstakesOutcomeDto,
   type OndoGmActivityState,
@@ -70,12 +71,16 @@ import {
   type PaginatedVipTransactionsDto,
   type VipTransactionDto,
   type VipTransactionsState,
+  type PerpsFeeResolverScope,
+  type PerpsTradingFeeGrant,
+  type TradingFeeGrantResponseDto,
   CampaignType,
 } from './types';
 import {
   defaultRewardsControllerState,
   getRewardsControllerDefaultState,
 } from './defaultState';
+import { getHyperliquidMainnetBuilderAddress } from './utils/hyperliquid-builder-address';
 import type { RewardsControllerMessenger } from '../../messengers/rewards-controller-messenger';
 import {
   storeSubscriptionToken,
@@ -108,13 +113,13 @@ import {
   InvalidTimestampError,
   AccountAlreadyRegisteredError,
   SeasonNotFoundError,
+  CampaignOptInError,
+  MAX_PERPS_TRADING_FEE_GRANT_BIPS,
 } from './services/rewards-data-service';
 import { sortAccounts } from './utils/sortAccounts';
 
 // Re-export the messenger type for convenience
 export type { RewardsControllerMessenger };
-
-export const DEFAULT_BLOCKED_REGIONS = ['UK', 'GB', 'GI'];
 
 const controllerName = 'RewardsController';
 
@@ -139,6 +144,10 @@ const VIP_EQUITY_MULTIPLIER_CACHE_THRESHOLD_MS = 1000 * 60 * 5;
 // VIP perps fees cache threshold — read on every perps trade UI render, so
 // cache for the same 5-minute window as the legacy public-discount path.
 const VIP_PERPS_FEES_CACHE_THRESHOLD_MS = 1000 * 60 * 5;
+
+const TRADING_FEE_GRANT_CACHE_TTL_MS = 30_000;
+const TRADING_FEE_GRANT_FAILURE_COOLDOWN_MS = 5_000;
+const TRADING_FEE_GRANT_CACHE_KEY = 'perps-trading-fee-grant';
 
 // VIP transactions cache threshold (first page only).
 // Disabled so each first-page read checks the backend last-updated timestamp.
@@ -392,6 +401,12 @@ const metadata: StateMetadata<RewardsControllerState> = {
     includeInDebugSnapshot: false,
     usedInUi: true,
   },
+  moneyAccountSweepstakesVolumeStats: {
+    includeInStateLogs: true,
+    persist: true,
+    includeInDebugSnapshot: false,
+    usedInUi: true,
+  },
   moneyAccountSweepstakesDrawProof: {
     includeInStateLogs: true,
     persist: true,
@@ -497,6 +512,73 @@ function deleteMatchingMapEntries<T>(
   });
 }
 
+interface OptInStatusEntry {
+  ois: boolean;
+  sid: string | null;
+  /**
+   * True when the address was invalidated (opt-in, reset, env switch, ...)
+   * after the request started, so the payload may predate newer state.
+   */
+  stale: boolean;
+}
+
+/**
+ * How many times `getOptInStatus` re-reads addresses whose in-flight read was
+ * invalidated before it settled.
+ */
+const MAX_OPT_IN_STATUS_STALE_RETRIES = 1;
+
+/**
+ * Per-address bookkeeping for `getOptInStatus`, following the
+ * `LatestReadTrackers` pattern in `RewardsMoneyController`:
+ * - Concurrent reads share one in-flight promise per normalized address.
+ * - Mutations bump `generation` and drop `inFlight` so an older read already in
+ * flight cannot overwrite newer opt-in / opt-out state when it settles.
+ */
+interface OptInStatusReadTrackers {
+  generation: Map<string, number>;
+  inFlight: Map<string, Promise<OptInStatusEntry>>;
+}
+
+const MAX_OPT_IN_STATUS_BATCH_SIZE = 500;
+
+function normalizeOptInStatusAddressKey(address: string): string {
+  return address.startsWith('0x') || address.startsWith('0X')
+    ? address.toLowerCase()
+    : address;
+}
+
+function bumpOptInStatusGeneration(
+  trackers: OptInStatusReadTrackers,
+  key: string,
+): number {
+  const generation = (trackers.generation.get(key) ?? 0) + 1;
+  trackers.generation.set(key, generation);
+  return generation;
+}
+
+function invalidateOptInStatusRead(
+  trackers: OptInStatusReadTrackers,
+  address: string,
+): void {
+  const key = normalizeOptInStatusAddressKey(address);
+  bumpOptInStatusGeneration(trackers, key);
+  trackers.inFlight.delete(key);
+}
+
+function invalidateAllOptInStatusReads(
+  trackers: OptInStatusReadTrackers,
+): void {
+  const keys = new Set([
+    ...trackers.generation.keys(),
+    ...trackers.inFlight.keys(),
+  ]);
+  keys.forEach((key) => {
+    bumpOptInStatusGeneration(trackers, key);
+  });
+  trackers.inFlight.clear();
+}
+
 /**
  * Get a value, from cache if exist
  */
@@ -561,8 +643,6 @@ export async function wrapWithCache<T>({
 
 const MESSENGER_EXPOSED_METHODS = [
   'addPointsEstimateToHistory',
-  'applyBonusCode',
-  'applyReferralCode',
   'calculateTierStatus',
   'canChangeRewardsEnvUrl',
   'checkOptInStatusAgainstCache',
@@ -581,7 +661,6 @@ const MESSENGER_EXPOSED_METHODS = [
   'getClientVersionRequirements',
   'getDefaultRewardsEnvUrl',
   'getFirstSubscriptionId',
-  'getGeoRewardsMetadata',
   'getHasAccountOptedIn',
   'getOffDeviceSubscriptionAccounts',
   'getOndoCampaignDeposits',
@@ -603,9 +682,11 @@ const MESSENGER_EXPOSED_METHODS = [
   'getPredictThePitchPrizePool',
   'getMoneyAccountSweepstakesStatsMe',
   'getMoneyAccountSweepstakesPrizePool',
+  'getMoneyAccountSweepstakesVolumeStats',
   'getMoneyAccountSweepstakesDrawProof',
   'getMoneyAccountSweepstakesParticipantOutcome',
   'getPerpsDiscountForAccount',
+  'getPerpsTradingFeeGrant',
   'getVipTierForAccount',
   'getVipTransactions',
   'getVipTransactionsIfChanged',
@@ -627,7 +708,6 @@ const MESSENGER_EXPOSED_METHODS = [
   'hasActivityChanged',
   'hasPointsEventsChanged',
   'hasVipTransactionsChanged',
-  'invalidateReferralDetailsCache',
   'invalidateSubscriptionAndAccounts',
   'invalidateSubscriptionCache',
   'isOptInSupported',
@@ -650,8 +730,6 @@ const MESSENGER_EXPOSED_METHODS = [
   'setRewardsEnvUrl',
   'shouldSkipSilentAuth',
   'signRewardsMessage',
-  'validateBonusCode',
-  'validateReferralCode',
 ] as const;
 
 /**
@@ -663,7 +741,6 @@ export class RewardsController extends BaseController<
   RewardsControllerState,
   RewardsControllerMessenger
 > {
-  #geoLocation: GeoRewardsMetadata | null = null;
   #participantOutcomeCache: Map<
     string,
     { payload: OndoGmCampaignParticipantOutcomeDto; lastFetched: number }
@@ -671,11 +748,25 @@ export class RewardsController extends BaseController<
   #isDisabled: () => boolean;
   #isVipDisabled: () => boolean;
   #reauthPromises: Map<string, Promise<void>> = new Map();
+  readonly #optInStatusReads: OptInStatusReadTrackers = {
+    generation: new Map(),
+    inFlight: new Map(),
+  };
 
   // Deduplicates concurrent /vip/fees fetches for the same subscriptionId.
   // Cleared when the promise settles (success or failure).
   #vipFeesFetchInFlight: Map<string, Promise<VipFeesResponseDto | 0>> =
     new Map();
+  #tradingFeeGrantCache: {
+    payload: TradingFeeGrantResponseDto;
+    lastFetched: number;
+  } | null = null;
+  #tradingFeeGrantRequest: Promise<TradingFeeGrantResponseDto> | null = null;
+  #tradingFeeGrantFailureCooldown: {
+    expiresAt: number;
+    errorMessage: string;
+  } | null = null;
+  #tradingFeeGrantCacheGeneration = 0;
   /**
    * In-memory display cache for equity multiplier. Keyed by
    * `${subscriptionId}::${holdingsUsd}`. Not Redux / not program truth.
@@ -932,6 +1023,17 @@ export class RewardsController extends BaseController<
     this.messenger.subscribe('KeyringController:unlock', () =>
       this.handleAuthenticationTrigger('KeyringController unlocked'),
     );
+
+    this.messenger.subscribe('AuthenticationController:stateChange', () => {
+      this.#resetTradingFeeGrantCache();
+    });
+  }
+
+  #resetTradingFeeGrantCache(): void {
+    this.#tradingFeeGrantCacheGeneration += 1;
+    this.#tradingFeeGrantCache = null;
+    this.#tradingFeeGrantRequest = null;
+    this.#tradingFeeGrantFailureCooldown = null;
   }
 
   /**
@@ -939,6 +1041,8 @@ export class RewardsController extends BaseController<
    */
   resetState(): void {
     const { rewardsEnvUrl } = this.state;
+    invalidateAllOptInStatusReads(this.#optInStatusReads);
+    this.#resetTradingFeeGrantCache();
     this.#participantOutcomeCache.clear();
     this.#perpsTradingParticipantOutcomeCache.clear();
     this.#predictThePitchParticipantOutcomeCache.clear();
@@ -985,6 +1089,8 @@ export class RewardsController extends BaseController<
     if (!this.canChangeRewardsEnvUrl()) {
       return;
     }
+    invalidateAllOptInStatusReads(this.#optInStatusReads);
+    this.#resetTradingFeeGrantCache();
     this.update((state) => {
       state.rewardsEnvUrl = url;
     });
@@ -1336,13 +1442,66 @@ export class RewardsController extends BaseController<
       } else {
         const sortedAccounts = sortAccounts(accounts as InternalAccount[]);
 
-        let bulkOptInStatus: boolean[] | null = null;
+        let bulkOptInByAddress: Map<string, boolean> | null = null;
         try {
-          // Prefer to get opt in status in bulk for sorted accounts.
-          const bulkOptInStatusResult = await this.getOptInStatus({
-            addresses: sortedAccounts.map((account) => account.address),
-          });
-          bulkOptInStatus = bulkOptInStatusResult.ois ?? null;
+          const addressesToCheck: string[] = [];
+          const seenAddressKeys = new Set<string>();
+          const pushSupportedAddress = (candidate: InternalAccount): void => {
+            if (addressesToCheck.length >= MAX_OPT_IN_STATUS_BATCH_SIZE) {
+              return;
+            }
+            if (!this.isOptInSupported(candidate)) {
+              return;
+            }
+            const key = normalizeOptInStatusAddressKey(candidate.address);
+            if (seenAddressKeys.has(key)) {
+              return;
+            }
+            seenAddressKeys.add(key);
+            addressesToCheck.push(candidate.address);
+          };
+
+          for (const account of sortedAccounts) {
+            pushSupportedAddress(account);
+          }
+
+          // When no subscription is stored yet, HomeNav's candidate lookup
+          // (`getCandidateSubscriptionId`) immediately checks all supported
+          // accounts across groups. Including them in this first batch shares
+          // one `/public/rewards/ois` call across launch and caches every
+          // supported account for subsequent account switches.
+          const hasStoredSubscription =
+            Boolean(this.state.activeAccount?.subscriptionId) ||
+            Object.keys(this.state.subscriptions).length > 0;
+          if (!hasStoredSubscription) {
+            const allAccounts = this.messenger.call(
+              'AccountsController:listMultichainAccounts',
+            );
+            if (Array.isArray(allAccounts)) {
+              for (const account of allAccounts) {
+                pushSupportedAddress(account);
+              }
+            }
+          }
+
+          if (addressesToCheck.length > 0) {
+            // Prefer to get opt in status in bulk for supported accounts.
+            const bulkOptInStatusResult = await this.getOptInStatus({
+              addresses: addressesToCheck,
+            });
+            if (Array.isArray(bulkOptInStatusResult.ois)) {
+              bulkOptInByAddress = new Map();
+              for (let i = 0; i < addressesToCheck.length; i++) {
+                const status = bulkOptInStatusResult.ois[i];
+                if (typeof status === 'boolean') {
+                  bulkOptInByAddress.set(
+                    normalizeOptInStatusAddressKey(addressesToCheck[i]),
+                    status,
+                  );
+                }
+              }
+            }
+          }
         } catch {
           // Failed to get opt in status in bulk for sorted accounts, let silent auth do it individually
         }
@@ -1353,9 +1512,11 @@ export class RewardsController extends BaseController<
         // opted in. This avoids spamming mobile-login with guaranteed-401
         // requests for non-enrolled accounts on every account switch.
         let successAccount: InternalAccount | null = null;
-        for (let i = 0; i < sortedAccounts.length; i++) {
-          const account = sortedAccounts[i];
-          if (bulkOptInStatus && bulkOptInStatus[i] === false) {
+        for (const account of sortedAccounts) {
+          const optInStatus = bulkOptInByAddress?.get(
+            normalizeOptInStatusAddressKey(account.address),
+          );
+          if (optInStatus === false) {
             // Known not opted in — skip session mint for this account.
             const skippedCaip = this.convertInternalAccountToCaipAccountId(
               account as InternalAccount,
@@ -1703,6 +1864,12 @@ export class RewardsController extends BaseController<
         });
       }
     } finally {
+      if (account && !authUnexpectedError) {
+        invalidateOptInStatusRead(
+          this.#optInStatusReads,
+          internalAccount.address,
+        );
+      }
       // Update state
       this.update((state) => {
         if (!account) {
@@ -1812,6 +1979,13 @@ export class RewardsController extends BaseController<
    * @returns Promise<OptInStatusDto> - The opt-in status response
    */
   async getOptInStatus(params: OptInStatusInputDto): Promise<OptInStatusDto> {
+    return this.#readOptInStatus(params, MAX_OPT_IN_STATUS_STALE_RETRIES);
+  }
+
+  async #readOptInStatus(
+    params: OptInStatusInputDto,
+    staleRetriesLeft: number,
+  ): Promise<OptInStatusDto> {
     const rewardsEnabled = this.isRewardsFeatureEnabled();
     if (!rewardsEnabled) {
       // Return empty arrays when feature flag is disabled
@@ -1843,71 +2017,170 @@ export class RewardsController extends BaseController<
         addressToAccountMap,
       );
 
-      // Make fresh API call only for addresses without cached data
-      let freshOptInResults: boolean[] = [];
-      let freshSubscriptionIds: (string | null)[] = [];
+      // Resolve uncached addresses via shared in-flight promises or a single
+      // fresh batch request for the addresses not yet in flight.
+      let freshEntries: OptInStatusEntry[] = [];
       if (addressesNeedingFresh.length > 0) {
-        Logger.log(
-          'RewardsController: Making fresh opt-in status API call for addresses without cached data',
-          {
-            cachedCount: cachedOptInResults.filter((result) => result !== null)
-              .length,
-            needFreshCount: addressesNeedingFresh.length,
-          },
-        );
+        const trackers = this.#optInStatusReads;
+        const entryPromisesByKey = new Map<string, Promise<OptInStatusEntry>>();
+        const addressesToFetch: string[] = [];
+        const keysToFetch: string[] = [];
 
-        const freshResponse = await this.messenger.call(
-          'RewardsDataService:getOptInStatus',
-          { addresses: addressesNeedingFresh },
-        );
-        freshOptInResults = freshResponse.ois;
-        freshSubscriptionIds = freshResponse.sids;
+        addressesNeedingFresh.forEach((address) => {
+          const key = normalizeOptInStatusAddressKey(address);
+          if (entryPromisesByKey.has(key)) {
+            return;
+          }
+          const existingInFlight = trackers.inFlight.get(key);
+          if (existingInFlight) {
+            entryPromisesByKey.set(key, existingInFlight);
+            return;
+          }
+          entryPromisesByKey.set(
+            key,
+            Promise.resolve({ ois: false, sid: null, stale: false }),
+          );
+          addressesToFetch.push(address);
+          keysToFetch.push(key);
+        });
 
-        // Update state with fresh results for future caching
-        for (let i = 0; i < addressesNeedingFresh.length; i++) {
-          const address = addressesNeedingFresh[i];
-          const hasOptedIn = freshOptInResults[i];
-          const subscriptionId =
-            Array.isArray(freshSubscriptionIds) &&
-            i < freshSubscriptionIds.length
-              ? freshSubscriptionIds[i]
-              : null;
-          const internalAccount = addressToAccountMap.get(
-            address.toLowerCase(),
+        if (addressesToFetch.length > 0) {
+          const requestGenerations = new Map<string, number>();
+          keysToFetch.forEach((key) => {
+            requestGenerations.set(
+              key,
+              bumpOptInStatusGeneration(trackers, key),
+            );
+          });
+
+          Logger.log(
+            'RewardsController: Making fresh opt-in status API call for addresses without cached data',
+            {
+              cachedCount: cachedOptInResults.filter(
+                (result) => result !== null,
+              ).length,
+              needFreshCount: addressesToFetch.length,
+            },
           );
 
-          if (internalAccount) {
-            const caipAccount =
-              this.convertInternalAccountToCaipAccountId(internalAccount);
-            if (caipAccount) {
-              const lastFreshOptInStatusCheck = Date.now();
-              this.update((state) => {
-                // Update or create account state with fresh opt-in status and subscription ID
-                if (!state.accounts[caipAccount]) {
-                  state.accounts[caipAccount] = {
-                    account: caipAccount,
-                    hasOptedIn,
-                    subscriptionId,
-                    perpsFeeDiscount: null,
-                    lastPerpsDiscountRateFetched: null,
-                    lastFreshOptInStatusCheck,
-                  };
-                } else {
-                  state.accounts[caipAccount].hasOptedIn = hasOptedIn;
-                  state.accounts[caipAccount].subscriptionId = subscriptionId;
-                  state.accounts[caipAccount].lastFreshOptInStatusCheck =
-                    lastFreshOptInStatusCheck;
+          const batchPromise = this.messenger
+            .call('RewardsDataService:getOptInStatus', {
+              addresses: addressesToFetch,
+            })
+            .then((freshResponse) => {
+              const freshOptInResults = freshResponse.ois;
+              const freshSubscriptionIds = freshResponse.sids;
+
+              addressesToFetch.forEach((address, i) => {
+                const key = keysToFetch[i];
+                if (
+                  trackers.generation.get(key) !== requestGenerations.get(key)
+                ) {
+                  return;
                 }
 
-                if (state.activeAccount?.account === caipAccount) {
-                  state.activeAccount.hasOptedIn = hasOptedIn;
-                  state.activeAccount.subscriptionId = subscriptionId;
-                  state.activeAccount.lastFreshOptInStatusCheck =
-                    lastFreshOptInStatusCheck;
+                const hasOptedIn = freshOptInResults[i];
+                const subscriptionId =
+                  Array.isArray(freshSubscriptionIds) &&
+                  i < freshSubscriptionIds.length
+                    ? freshSubscriptionIds[i]
+                    : null;
+                const internalAccount = addressToAccountMap.get(
+                  address.toLowerCase(),
+                );
+
+                if (internalAccount) {
+                  const caipAccount =
+                    this.convertInternalAccountToCaipAccountId(internalAccount);
+                  if (caipAccount) {
+                    const lastFreshOptInStatusCheck = Date.now();
+                    this.update((state) => {
+                      // Update or create account state with fresh opt-in status and subscription ID
+                      if (!state.accounts[caipAccount]) {
+                        state.accounts[caipAccount] = {
+                          account: caipAccount,
+                          hasOptedIn,
+                          subscriptionId,
+                          perpsFeeDiscount: null,
+                          lastPerpsDiscountRateFetched: null,
+                          lastFreshOptInStatusCheck,
+                        };
+                      } else {
+                        state.accounts[caipAccount].hasOptedIn = hasOptedIn;
+                        state.accounts[caipAccount].subscriptionId =
+                          subscriptionId;
+                        state.accounts[caipAccount].lastFreshOptInStatusCheck =
+                          lastFreshOptInStatusCheck;
+                      }
+
+                      if (state.activeAccount?.account === caipAccount) {
+                        state.activeAccount.hasOptedIn = hasOptedIn;
+                        state.activeAccount.subscriptionId = subscriptionId;
+                        state.activeAccount.lastFreshOptInStatusCheck =
+                          lastFreshOptInStatusCheck;
+                      }
+                    });
+                  }
                 }
               });
-            }
-          }
+
+              return freshResponse;
+            });
+
+          keysToFetch.forEach((key, index) => {
+            const entryPromise: Promise<OptInStatusEntry> = batchPromise
+              .then((freshResponse) => ({
+                ois: freshResponse.ois[index],
+                sid:
+                  Array.isArray(freshResponse.sids) &&
+                  index < freshResponse.sids.length
+                    ? freshResponse.sids[index]
+                    : null,
+                stale:
+                  trackers.generation.get(key) !== requestGenerations.get(key),
+              }))
+              .finally(() => {
+                if (trackers.inFlight.get(key) === entryPromise) {
+                  trackers.inFlight.delete(key);
+                }
+              });
+            entryPromise.catch(() => undefined);
+            trackers.inFlight.set(key, entryPromise);
+            entryPromisesByKey.set(key, entryPromise);
+          });
+        }
+
+        freshEntries = await Promise.all(
+          addressesNeedingFresh.map(
+            async (address): Promise<OptInStatusEntry> =>
+              entryPromisesByKey.get(
+                normalizeOptInStatusAddressKey(address),
+              ) as Promise<OptInStatusEntry>,
+          ),
+        );
+
+        // A mutation (opt-in, reset, env switch, ...) landed while the shared
+        // read was in flight. The state write was already skipped; also avoid
+        // handing the outdated payload to callers that act on it.
+        const staleIndexes = freshEntries.flatMap((entry, index) =>
+          entry.stale ? [index] : [],
+        );
+        if (staleIndexes.length > 0 && staleRetriesLeft > 0) {
+          const reread = await this.#readOptInStatus(
+            {
+              addresses: staleIndexes.map(
+                (index) => addressesNeedingFresh[index],
+              ),
+            },
+            staleRetriesLeft - 1,
+          );
+          staleIndexes.forEach((entryIndex, rereadIndex) => {
+            freshEntries[entryIndex] = {
+              ois: reread.ois[rereadIndex],
+              sid: reread.sids[rereadIndex] ?? null,
+              stale: false,
+            };
+          });
         }
       }
 
@@ -1923,8 +2196,8 @@ export class RewardsController extends BaseController<
           finalSubscriptionIds[i] = cachedSubscriptionIds[i];
         } else {
           // Use fresh result
-          finalOptInResults[i] = freshOptInResults[freshIndex];
-          finalSubscriptionIds[i] = freshSubscriptionIds[freshIndex];
+          finalOptInResults[i] = freshEntries[freshIndex].ois;
+          finalSubscriptionIds[i] = freshEntries[freshIndex].sid;
           freshIndex++;
         }
       }
@@ -2031,6 +2304,166 @@ export class RewardsController extends BaseController<
       baseFeeBips,
     );
     return vipDiscountBips;
+  }
+
+  async #requestTradingFeeGrant(
+    cacheGeneration: number,
+  ): Promise<TradingFeeGrantResponseDto> {
+    try {
+      const response = await this.messenger.call(
+        'RewardsDataService:getTradingFeeGrants',
+      );
+      if (cacheGeneration === this.#tradingFeeGrantCacheGeneration) {
+        this.#tradingFeeGrantFailureCooldown = null;
+      }
+      return response;
+    } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
+      if (cacheGeneration === this.#tradingFeeGrantCacheGeneration) {
+        this.#tradingFeeGrantFailureCooldown = {
+          expiresAt: Date.now() + TRADING_FEE_GRANT_FAILURE_COOLDOWN_MS,
+          errorMessage,
+        };
+      }
+      Logger.log(
+        'RewardsController: trading fee grant fetch failed; returning no grant:',
+        errorMessage,
+      );
+      throw error;
+    }
+  }
+
+  #fetchTradingFeeGrant(
+    cacheGeneration: number,
+  ): Promise<TradingFeeGrantResponseDto> {
+    const activeRequest = this.#tradingFeeGrantRequest;
+    if (activeRequest) {
+      return activeRequest;
+    }
+
+    const request = this.#requestTradingFeeGrant(cacheGeneration);
+    this.#tradingFeeGrantRequest = request;
+    request.then(
+      () => {
+        if (this.#tradingFeeGrantRequest === request) {
+          this.#tradingFeeGrantRequest = null;
+        }
+      },
+      () => {
+        if (this.#tradingFeeGrantRequest === request) {
+          this.#tradingFeeGrantRequest = null;
+        }
+      },
+    );
+    return request;
+  }
+
+  async #getTradingFeeGrantResponse(): Promise<TradingFeeGrantResponseDto | null> {
+    const failureCooldown = this.#tradingFeeGrantFailureCooldown;
+    if (failureCooldown) {
+      if (Date.now() < failureCooldown.expiresAt) {
+        Logger.log(
+          'RewardsController: trading fee grant request suppressed during failure cooldown:',
+          failureCooldown.errorMessage,
+        );
+        return null;
+      }
+      this.#tradingFeeGrantFailureCooldown = null;
+    }
+
+    const cacheGeneration = this.#tradingFeeGrantCacheGeneration;
+    try {
+      return await wrapWithCache({
+        key: TRADING_FEE_GRANT_CACHE_KEY,
+        ttl: TRADING_FEE_GRANT_CACHE_TTL_MS,
+        readCache: () => {
+          const cached = this.#tradingFeeGrantCache;
+          const grantExpiresAt = cached?.payload.grant
+            ? Date.parse(cached.payload.grant.expiresAt)
+            : null;
+          if (
+            grantExpiresAt !== null &&
+            (!Number.isFinite(grantExpiresAt) || grantExpiresAt <= Date.now())
+          ) {
+            this.#tradingFeeGrantCache = null;
+            return undefined;
+          }
+          return cached ?? undefined;
+        },
+        fetchFresh: () => this.#fetchTradingFeeGrant(cacheGeneration),
+        writeCache: (_key, response) => {
+          if (cacheGeneration !== this.#tradingFeeGrantCacheGeneration) {
+            return;
+          }
+          const grantExpiresAt = response.grant
+            ? Date.parse(response.grant.expiresAt)
+            : null;
+          if (
+            grantExpiresAt !== null &&
+            (!Number.isFinite(grantExpiresAt) || grantExpiresAt <= Date.now())
+          ) {
+            return;
+          }
+          this.#tradingFeeGrantCache = {
+            payload: response,
+            lastFetched: Date.now(),
+          };
+        },
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Fetch a trading-fee grant for the requested Perps route.
+   * Grant lookup respects Basic Functionality while remaining independent of
+   * Rewards opt-in, VIP feature state, and Rewards subscription state.
+   */
+  async getPerpsTradingFeeGrant(
+    scope: PerpsFeeResolverScope,
+  ): Promise<PerpsTradingFeeGrant | null> {
+    if (
+      this.#isDisabled() ||
+      scope.providerId !== 'hyperliquid' ||
+      scope.isTestnet
+    ) {
+      return null;
+    }
+
+    const response = await this.#getTradingFeeGrantResponse();
+    const grant = response?.grant;
+    if (!grant) {
+      return null;
+    }
+
+    const configuredBuilderAddress =
+      getHyperliquidMainnetBuilderAddress().toLowerCase();
+    if (
+      grant.hyperliquid.builderCode.toLowerCase() !== configuredBuilderAddress
+    ) {
+      return null;
+    }
+
+    const feeBips = Number(grant.hyperliquid.builderFeeBips);
+    const expiresAt = Date.parse(grant.expiresAt);
+    if (
+      !Number.isFinite(feeBips) ||
+      feeBips < 0 ||
+      feeBips > MAX_PERPS_TRADING_FEE_GRANT_BIPS ||
+      !Number.isFinite(expiresAt) ||
+      expiresAt <= Date.now()
+    ) {
+      return null;
+    }
+
+    return {
+      providerId: 'hyperliquid',
+      isTestnet: false,
+      feeBips,
+      expiresAt,
+    };
   }
 
   /**
@@ -2705,6 +3138,23 @@ export class RewardsController extends BaseController<
   async invalidateSubscriptionAndAccounts(
     subscriptionId: string,
   ): Promise<void> {
+    Object.entries(this.state.accounts).forEach(
+      ([caipAccount, accountState]) => {
+        if (accountState.subscriptionId === subscriptionId) {
+          const [, , address] = caipAccount.split(':');
+          if (address) {
+            invalidateOptInStatusRead(this.#optInStatusReads, address);
+          }
+        }
+      },
+    );
+    if (this.state.activeAccount?.subscriptionId === subscriptionId) {
+      const [, , activeAddress] = this.state.activeAccount.account.split(':');
+      if (activeAddress) {
+        invalidateOptInStatusRead(this.#optInStatusReads, activeAddress);
+      }
+    }
+
     this.update((state) => {
       delete state.subscriptions[subscriptionId];
 
@@ -2814,12 +3264,8 @@ export class RewardsController extends BaseController<
   /**
    * Perform the complete opt-in process for rewards
    * @param accounts - Array of internal accounts to opt in
-   * @param referralCode - Optional referral code
    */
-  async optIn(
-    accounts: InternalAccount[],
-    referralCode?: string,
-  ): Promise<string | null> {
+  async optIn(accounts: InternalAccount[]): Promise<string | null> {
     const rewardsEnabled = this.isRewardsFeatureEnabled();
     if (!rewardsEnabled) {
       Logger.log(
@@ -2857,7 +3303,7 @@ export class RewardsController extends BaseController<
       );
 
       try {
-        optinResult = await this.#optIn(accountToTry, referralCode);
+        optinResult = await this.#optIn(accountToTry);
       } catch {
         // Silent auth failed for this account
       }
@@ -2900,12 +3346,10 @@ export class RewardsController extends BaseController<
   /**
    * Private method to perform opt-in for a single internal account (using mobile opt-in logic)
    * @param account - The internal account to opt in
-   * @param referralCode - Optional referral code
    * @returns Promise with subscription data or null if failed
    */
   async #optIn(
     account: InternalAccount,
-    referralCode?: string,
   ): Promise<{ subscription: SubscriptionDto; sessionId: string } | null> {
     const rewardsEnabled = this.isRewardsFeatureEnabled();
     if (!rewardsEnabled) {
@@ -2934,7 +3378,6 @@ export class RewardsController extends BaseController<
           account: account.address,
           timestamp: ts,
           signature: sig as `0x${string}`,
-          referralCode,
         });
       } catch (error) {
         // Check if it's an InvalidTimestampError and we haven't exceeded retry attempts
@@ -2996,6 +3439,7 @@ export class RewardsController extends BaseController<
           );
         });
       }
+      invalidateOptInStatusRead(this.#optInStatusReads, account.address);
       // Update state with opt-in response data
       this.update((state) => {
         const caipAccount: CaipAccountId | null =
@@ -3122,142 +3566,6 @@ export class RewardsController extends BaseController<
     } catch (error) {
       Logger.log(
         'RewardsController: Logout failed to complete',
-        error instanceof Error ? error.message : String(error),
-      );
-      throw error;
-    }
-  }
-
-  /**
-   * Get geo rewards metadata including location and support status
-   * @returns Promise<GeoRewardsMetadata> - The geo rewards metadata
-   */
-  async getGeoRewardsMetadata(): Promise<GeoRewardsMetadata> {
-    const rewardsEnabled = this.isRewardsFeatureEnabled();
-    if (!rewardsEnabled) {
-      return {
-        geoLocation: 'UNKNOWN',
-        optinAllowedForGeo: false,
-      };
-    }
-
-    if (this.#geoLocation) {
-      return this.#geoLocation;
-    }
-
-    try {
-      Logger.log(
-        'RewardsController: Fetching geo location for rewards metadata',
-      );
-
-      const geoLocation = await this.messenger.call(
-        'GeolocationController:getGeolocation',
-      );
-
-      // Check if the location is supported (not in blocked regions)
-      const optinAllowedForGeo = !DEFAULT_BLOCKED_REGIONS.some(
-        (blockedRegion) => geoLocation.startsWith(blockedRegion),
-      );
-
-      const result: GeoRewardsMetadata = {
-        geoLocation,
-        optinAllowedForGeo,
-      };
-
-      Logger.log('RewardsController: Geo rewards metadata retrieved', result);
-      this.#geoLocation = result;
-      return result;
-    } catch (error) {
-      Logger.log(
-        'RewardsController: Failed to get geo rewards metadata:',
-        error instanceof Error ? error.message : String(error),
-      );
-
-      // Return fallback metadata on error
-      return {
-        geoLocation: 'UNKNOWN',
-        optinAllowedForGeo: true,
-      };
-    }
-  }
-
-  /**
-   * Validate a referral code
-   * @param code - The referral code to validate
-   * @returns Promise<{ valid: boolean; isVipCode: boolean }> - Validation result including VIP status
-   */
-  async validateReferralCode(
-    code: string,
-  ): Promise<{ valid: boolean; isVipCode: boolean }> {
-    const rewardsEnabled = this.isRewardsFeatureEnabled();
-    if (!rewardsEnabled) {
-      return { valid: false, isVipCode: false };
-    }
-
-    if (!code.trim()) {
-      return { valid: false, isVipCode: false };
-    }
-
-    try {
-      const response = await this.messenger.call(
-        'RewardsDataService:validateReferralCode',
-        code,
-      );
-      // A referral code is only treated as a VIP code when the backend says so
-      // AND the VIP feature is enabled locally (rewards on and VIP not disabled).
-      const isVipCode =
-        (response.isVipCode ?? false) && this.isVipFeatureEnabled();
-      return { valid: response.valid, isVipCode };
-    } catch (error) {
-      Logger.log(
-        'RewardsController: Failed to validate referral code:',
-        error instanceof Error ? error.message : String(error),
-      );
-      throw error;
-    }
-  }
-
-  /**
-   * Validate a bonus code
-   * @param code - The bonus code to validate
-   * @param subscriptionId - The subscription ID for authentication
-   * @returns Promise<boolean> - True if the code is valid, false otherwise
-   */
-  async validateBonusCode(
-    code: string,
-    subscriptionId: string,
-  ): Promise<boolean> {
-    const rewardsEnabled = this.isRewardsFeatureEnabled();
-    if (!rewardsEnabled) {
-      return false;
-    }
-
-    if (!code.trim()) {
-      return false;
-    }
-
-    if (code.length < 4 || code.length > 16) {
-      return false;
-    }
-
-    if (!/^[A-Za-z0-9]+$/.test(code)) {
-      return false;
-    }
-
-    try {
-      const response = await this.#withAuthRetry(
-        () =>
-          this.messenger.call(
-            'RewardsDataService:validateBonusCode',
-            code,
-            subscriptionId,
-          ),
-        subscriptionId,
-      );
-      return response.valid;
-    } catch (error) {
-      Logger.log(
-        'RewardsController: Failed to validate bonus code:',
         error instanceof Error ? error.message : String(error),
       );
       throw error;
@@ -3495,6 +3803,7 @@ export class RewardsController extends BaseController<
         signature,
       );
 
+      invalidateOptInStatusRead(this.#optInStatusReads, account.address);
       // Update store with accounts and subscriptions (but not activeAccount)
       this.update((state) => {
         // Update accounts state
@@ -3918,11 +4227,13 @@ export class RewardsController extends BaseController<
    * Opt a subscription into a campaign.
    * @param campaignId - The campaign ID to opt into.
    * @param subscriptionId - The subscription ID for authentication.
+   * @param profileUsername - Social profile username captured at opt-in, when the user has one.
    * @returns The participant status after opting in.
    */
   async optInToCampaign(
     campaignId: string,
     subscriptionId: string,
+    profileUsername?: string,
   ): Promise<CampaignParticipantStatusDto> {
     if (!this.isRewardsFeatureEnabled()) {
       return { optedIn: false, participantCount: 0 };
@@ -3935,11 +4246,20 @@ export class RewardsController extends BaseController<
       this.state.campaignParticipantStatus[key]?.optedIn === true;
     const result = await this.#withAuthRetry(async () => {
       Logger.log('RewardsController: Opting into campaign', campaignId);
-      return (await this.messenger.call(
-        'RewardsDataService:optInToCampaign',
-        subscriptionId,
-        campaignId,
-      )) as CampaignParticipantStatusDto;
+      return (
+        profileUsername
+          ? await this.messenger.call(
+              'RewardsDataService:optInToCampaign',
+              subscriptionId,
+              campaignId,
+              profileUsername,
+            )
+          : await this.messenger.call(
+              'RewardsDataService:optInToCampaign',
+              subscriptionId,
+              campaignId,
+            )
+      ) as CampaignParticipantStatusDto;
     }, subscriptionId);
     this.invalidateSubscriptionCache({ subscriptionId, campaignId });
     // Only emit if the user wasn't already opted in, to avoid redundant refetches
@@ -3973,12 +4293,14 @@ export class RewardsController extends BaseController<
    * post-event status fetches hit cache instead of the network.
    * @param campaignIds - Campaign IDs to opt into, in call order.
    * @param subscriptionId - The subscription ID for authentication.
+   * @param profileUsername - Social profile username captured at opt-in, when the user has one. Applied to every campaign in the batch.
    * @returns Per-campaign participant statuses after opting in.
    */
   async optInToCampaigns(
     campaignIds: string[],
     subscriptionId: string,
-  ): Promise<Record<string, CampaignParticipantStatusDto>> {
+    profileUsername?: string,
+  ): Promise<Record<string, CampaignOptInBatchResult>> {
     if (!this.isRewardsFeatureEnabled()) {
       return Object.fromEntries(
         campaignIds.map((campaignId) => [
@@ -3999,7 +4321,7 @@ export class RewardsController extends BaseController<
       participantCount: 0,
     };
 
-    const results: Record<string, CampaignParticipantStatusDto> = {};
+    const results: Record<string, CampaignOptInBatchResult> = {};
     const newlyOptedInIds: string[] = [];
 
     for (const campaignId of campaignIds) {
@@ -4010,7 +4332,7 @@ export class RewardsController extends BaseController<
       const wasAlreadyOptedIn =
         this.state.campaignParticipantStatus[key]?.optedIn === true;
 
-      let result: CampaignParticipantStatusDto = failedStatus;
+      let result: CampaignOptInBatchResult = failedStatus;
 
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
         try {
@@ -4020,11 +4342,20 @@ export class RewardsController extends BaseController<
               campaignId,
               `attempt ${attempt + 1}/${maxAttempts}`,
             );
-            return (await this.messenger.call(
-              'RewardsDataService:optInToCampaign',
-              subscriptionId,
-              campaignId,
-            )) as CampaignParticipantStatusDto;
+            return (
+              profileUsername
+                ? await this.messenger.call(
+                    'RewardsDataService:optInToCampaign',
+                    subscriptionId,
+                    campaignId,
+                    profileUsername,
+                  )
+                : await this.messenger.call(
+                    'RewardsDataService:optInToCampaign',
+                    subscriptionId,
+                    campaignId,
+                  )
+            ) as CampaignParticipantStatusDto;
           }, subscriptionId);
 
           if (attemptResult?.optedIn) {
@@ -4040,6 +4371,17 @@ export class RewardsController extends BaseController<
             error,
           );
           result = failedStatus;
+
+          // A 400 is a refusal the API will repeat (the social profile
+          // already joined, none is set up), so retrying cannot change it.
+          // Keep why it was refused so the caller can tell the user.
+          if (error instanceof CampaignOptInError && error.status === 400) {
+            result = {
+              ...failedStatus,
+              refusal: { status: error.status, code: error.code },
+            };
+            break;
+          }
         }
 
         if (attempt < maxAttempts - 1) {
@@ -4112,6 +4454,7 @@ export class RewardsController extends BaseController<
 
   /**
    * Register (or re-assert) the Money Account holder address for a subscription.
+   * The request carries a personal_sign signature from the Money Account.
    * Results are memoized in-session so repeated re-asserts do not re-POST, and
    * a discovered conflict is returned synchronously on subsequent calls.
    * @param moneyAccountAddress - The Money Account holder address to bind.
@@ -4132,14 +4475,53 @@ export class RewardsController extends BaseController<
       return cached;
     }
 
-    const result = await this.#withAuthRetry(async () => {
-      Logger.log('RewardsController: Registering Money Account binding');
-      return (await this.messenger.call(
-        'RewardsDataService:registerMoneyAccountBinding',
-        subscriptionId,
-        moneyAccountAddress,
-      )) as 'bound' | 'conflict';
-    }, subscriptionId);
+    const signBinding = async (ts: number): Promise<string> => {
+      const message = `metamask-rewards:money-account-binding:${subscriptionId}:${moneyAccountAddress.toLowerCase()}:${ts}`;
+      return this.messenger.call('KeyringController:signPersonalMessage', {
+        data: '0x' + Buffer.from(message, 'utf8').toString('hex'),
+        from: moneyAccountAddress,
+      });
+    };
+
+    let timestamp = Date.now();
+    let signature = await signBinding(timestamp);
+    let retryAttempt = 0;
+    const MAX_RETRY_ATTEMPTS = 1;
+
+    const executeBind = async (
+      ts: number,
+      sig: string,
+    ): Promise<'bound' | 'conflict'> => {
+      try {
+        return (await this.#withAuthRetry(async () => {
+          Logger.log('RewardsController: Registering Money Account binding');
+          return await this.messenger.call(
+            'RewardsDataService:registerMoneyAccountBinding',
+            subscriptionId,
+            moneyAccountAddress,
+            ts,
+            sig,
+          );
+        }, subscriptionId)) as 'bound' | 'conflict';
+      } catch (error) {
+        if (
+          error instanceof InvalidTimestampError &&
+          retryAttempt < MAX_RETRY_ATTEMPTS
+        ) {
+          retryAttempt++;
+          Logger.log(
+            'RewardsController: Retrying Money Account binding with server timestamp',
+            { originalTimestamp: ts, newTimestamp: error.timestamp },
+          );
+          timestamp = error.timestamp;
+          signature = await signBinding(timestamp);
+          return await executeBind(timestamp, signature);
+        }
+        throw error;
+      }
+    };
+
+    const result = await executeBind(timestamp, signature);
 
     this.#moneyAccountBindingResults.set(cacheKey, result);
     return result;
@@ -5256,91 +5638,6 @@ export class RewardsController extends BaseController<
   }
 
   /**
-   * Apply a referral code to an existing subscription.
-   * @param referralCode - The referral code to apply.
-   * @param subscriptionId - The subscription ID for authentication.
-   * @returns Promise that resolves when the referral code is applied successfully.
-   * @throws Error with the error message from the API response.
-   */
-  async applyReferralCode(
-    referralCode: string,
-    subscriptionId: string,
-  ): Promise<void> {
-    const rewardsEnabled = this.isRewardsFeatureEnabled();
-    if (!rewardsEnabled) {
-      throw new Error('Rewards are not enabled');
-    }
-
-    try {
-      await this.#withAuthRetry(
-        () =>
-          this.messenger.call(
-            'RewardsDataService:applyReferralCode',
-            { referralCode },
-            subscriptionId,
-          ),
-        subscriptionId,
-      );
-
-      // Invalidate referral details cache for this subscription
-      this.invalidateReferralDetailsCache(subscriptionId);
-
-      Logger.log(
-        'RewardsController: Successfully applied referral code',
-        subscriptionId,
-      );
-    } catch (error) {
-      Logger.log(
-        'RewardsController: Failed to apply referral code:',
-        error instanceof Error ? error.message : String(error),
-      );
-      throw error;
-    }
-  }
-
-  /**
-   * Apply a bonus code to a subscription.
-   * @param bonusCode - The bonus code to apply.
-   * @param subscriptionId - The subscription ID to apply the bonus code to.
-   * @returns Promise that resolves when the bonus code is applied successfully.
-   * @throws Error with the error message from the API response.
-   */
-  async applyBonusCode(
-    bonusCode: string,
-    subscriptionId: string,
-  ): Promise<void> {
-    const rewardsEnabled = this.isRewardsFeatureEnabled();
-    if (!rewardsEnabled) {
-      throw new Error('Rewards are not enabled');
-    }
-
-    try {
-      await this.#withAuthRetry(
-        () =>
-          this.messenger.call(
-            'RewardsDataService:applyBonusCode',
-            { bonusCode },
-            subscriptionId,
-          ),
-        subscriptionId,
-      );
-
-      this.#invalidatePointsEventsCache(subscriptionId);
-
-      Logger.log(
-        'RewardsController: Successfully applied bonus code',
-        subscriptionId,
-      );
-    } catch (error) {
-      Logger.log(
-        'RewardsController: Failed to apply bonus code:',
-        error instanceof Error ? error.message : String(error),
-      );
-      throw error;
-    }
-  }
-
-  /**
    * Fetch the minimum client version requirements from the public API.
    * Cached for 30 minutes using controller state, matching other endpoint caches.
    * This is a public (unauthenticated) endpoint that does not require
@@ -5372,21 +5669,6 @@ export class RewardsController extends BaseController<
     });
 
     return result;
-  }
-
-  /**
-   * Invalidate referral details cache for a subscription
-   * @param subscriptionId - The subscription ID to invalidate cache for
-   */
-  invalidateReferralDetailsCache(subscriptionId: string): void {
-    this.update((state) => {
-      delete state.subscriptionReferralDetails[subscriptionId];
-    });
-
-    Logger.log(
-      'RewardsController: Invalidated referral details cache for subscription',
-      subscriptionId,
-    );
   }
 
   /**
@@ -5885,6 +6167,58 @@ export class RewardsController extends BaseController<
       writeCache: (k, payload) => {
         this.update((state) => {
           state.moneyAccountSweepstakesPrizePool[k] = {
+            ...payload,
+            lastFetched: Date.now(),
+          };
+        });
+      },
+    });
+  }
+
+  /**
+   * Fetch the Money Account Sweepstakes aggregate volume stats.
+   * Public endpoint — results are cached for 5 minutes.
+   * @param campaignId - The campaign ID.
+   * @returns The volume stats DTO.
+   */
+  async getMoneyAccountSweepstakesVolumeStats(
+    campaignId: string,
+  ): Promise<MoneyAccountSweepstakesVolumeStatsDto> {
+    if (!this.isRewardsFeatureEnabled()) {
+      return {
+        totalVolumeUsd: 0,
+        eligibleParticipantCount: 0,
+        yieldEarnedUsd: 0,
+      };
+    }
+
+    return await wrapWithCache<MoneyAccountSweepstakesVolumeStatsDto>({
+      key: campaignId,
+      ttl: MONEY_ACCOUNT_SWEEPSTAKES_PRIZE_POOL_CACHE_THRESHOLD_MS,
+      readCache: (k) => {
+        const cached = this.state.moneyAccountSweepstakesVolumeStats[k];
+        if (!cached) return undefined;
+        return {
+          payload: {
+            totalVolumeUsd: cached.totalVolumeUsd,
+            eligibleParticipantCount: cached.eligibleParticipantCount,
+            yieldEarnedUsd: cached.yieldEarnedUsd,
+          },
+          lastFetched: cached.lastFetched,
+        };
+      },
+      fetchFresh: async () => {
+        Logger.log(
+          'RewardsController: Fetching fresh Money Account Sweepstakes volume stats via API call',
+        );
+        return (await this.messenger.call(
+          'RewardsDataService:getMoneyAccountSweepstakesVolumeStats',
+          campaignId,
+        )) as MoneyAccountSweepstakesVolumeStatsDto;
+      },
+      writeCache: (k, payload) => {
+        this.update((state) => {
+          state.moneyAccountSweepstakesVolumeStats[k] = {
             ...payload,
             lastFetched: Date.now(),
           };

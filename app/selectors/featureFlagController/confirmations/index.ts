@@ -2,9 +2,15 @@ import { createSelector } from 'reselect';
 import { selectRemoteFeatureFlags } from '..';
 import { Hex, Json } from '@metamask/utils';
 import { RootState } from '../../../reducers';
-import { TransactionType } from '@metamask/transaction-controller';
+import {
+  hasTransactionType,
+  TransactionMeta,
+  TransactionType,
+} from '@metamask/transaction-controller';
 import {
   getRelayFixedSpreadFromConfig,
+  hasRelayFixedSpreadAliasRoute,
+  PERPS_MONEY_ACCOUNT_NO_FEE_ROUTE,
   RelayFixedSpreadConfig,
 } from '../../../components/Views/confirmations/utils/relayFixedSpread';
 
@@ -23,7 +29,6 @@ export const PAY_ENABLE_MONEY_ACCOUNT_TRANSACTIONS_DEFAULT: Record<
 export const PAY_DEFAULT_PAY_SELECTED_SECTION_DEFAULT:
   | Record<string, string>
   | undefined = undefined;
-export const PAY_DEPOSIT_LIMITS_DEFAULT: Record<string, number> = {};
 export const PAY_PREFILLED_AMOUNT_DEFAULT: PrefilledAmountFlags = {
   default: { enabled: false },
   overrides: {},
@@ -34,6 +39,7 @@ export const STX_DISABLED_DEFAULT = false;
 export interface PreferredToken {
   address: string;
   chainId: string;
+  name?: string;
   successRate: number;
 }
 
@@ -86,6 +92,7 @@ export interface MetaMaskPayTokensFlags {
   preferredTokens: PreferredTokensConfig;
   blockedTokens: BlockedTokensConfig;
   minimumRequiredTokenBalance: number;
+  minimumUsableTokenBalance: number;
 }
 
 export interface PayPostQuoteConfig {
@@ -210,18 +217,19 @@ export function selectPrefilledAmountConfig(
   return prefilledAmount.default;
 }
 
-export function selectDepositLimits(state: RootState): Record<string, number> {
-  const featureFlags = selectRemoteFeatureFlags(state);
-
-  const metaMaskPayExtendedFlags = featureFlags?.confirmations_pay_extended as
-    | Record<string, Json>
-    | undefined;
-
-  return (
-    (metaMaskPayExtendedFlags?.depositLimit as Record<string, number>) ??
-    PAY_DEPOSIT_LIMITS_DEFAULT
-  );
-}
+/**
+ * True when `confirmations_relay_fixed_spread` lists the Monad mUSD →
+ * Hyperliquid perps route. That route gates the Money account "No fee" tag
+ * on perps deposits.
+ */
+export const selectPerpsMoneyAccountNoFeeRouteEnabled = createSelector(
+  selectRemoteFeatureFlags,
+  (featureFlags): boolean =>
+    hasRelayFixedSpreadAliasRoute(
+      featureFlags?.confirmations_relay_fixed_spread,
+      PERPS_MONEY_ACCOUNT_NO_FEE_ROUTE,
+    ),
+);
 
 export const selectMetaMaskPayTokensFlags = createSelector(
   selectRemoteFeatureFlags,
@@ -234,6 +242,15 @@ export const selectMetaMaskPayTokensFlags = createSelector(
     const rawBlockedTokens = payTokenFlags?.blockedTokens as
       | BlockedTokensConfig
       | undefined;
+
+    const rawMinimumUsableTokenBalance =
+      payTokenFlags?.minimumUsableTokenBalance;
+    const minimumUsableTokenBalance =
+      typeof rawMinimumUsableTokenBalance === 'number' &&
+      Number.isFinite(rawMinimumUsableTokenBalance) &&
+      rawMinimumUsableTokenBalance > 0
+        ? rawMinimumUsableTokenBalance
+        : 0;
 
     return {
       preferredTokens: {
@@ -253,6 +270,7 @@ export const selectMetaMaskPayTokensFlags = createSelector(
       },
       minimumRequiredTokenBalance:
         (payTokenFlags?.minimumRequiredTokenBalance as number) ?? 0,
+      minimumUsableTokenBalance,
     };
   },
 );
@@ -314,6 +332,14 @@ export function getPreferredTokensForTransactionType(
     return preferredTokens.overrides[transactionType];
   }
   return preferredTokens.default;
+}
+
+/** Resolves only the transaction-type override, without the default fallback. */
+export function getPreferredTokenOverride(
+  preferredTokens: PreferredTokensConfig,
+  transactionType: string,
+): PreferredToken[] {
+  return preferredTokens.overrides[transactionType] ?? [];
 }
 
 /**
@@ -399,3 +425,34 @@ export const selectRelayFixedSpread = createSelector(
       'confirmations_relay_fixed_spread',
     ),
 );
+
+/** Resolves the Core atomic-max gate, including nested transaction overrides. */
+export function selectRelayAtomicMaxEnabled(
+  state: RootState,
+  transaction?: TransactionMeta,
+): boolean {
+  const featureFlags = selectRemoteFeatureFlags(state);
+  const extended = featureFlags?.confirmations_pay_extended as
+    | {
+        payStrategies?: {
+          relay?: {
+            atomicMaxEnabled?: {
+              default?: boolean;
+              transactionTypes?: Partial<Record<TransactionType, boolean>>;
+            };
+          };
+        };
+      }
+    | undefined;
+  const config = extended?.payStrategies?.relay?.atomicMaxEnabled;
+
+  for (const [type, enabled] of Object.entries(
+    config?.transactionTypes ?? {},
+  )) {
+    if (hasTransactionType(transaction, [type as TransactionType])) {
+      return enabled;
+    }
+  }
+
+  return config?.default ?? false;
+}

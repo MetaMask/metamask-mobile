@@ -112,6 +112,8 @@ const mockAlerts = [
 ];
 
 describe('Footer', () => {
+  const MEMBERSHIP_SUBSCRIPTION_TRANSACTION_TYPE =
+    TransactionType.membershipSubscription;
   const mockUseConfirmationContext = jest.mocked(useConfirmationContext);
   const useIsTransactionPayLoadingMock = jest.mocked(
     useIsTransactionPayLoading,
@@ -138,10 +140,14 @@ describe('Footer', () => {
       isTransactionValueUpdating: false,
       setHeadlessBuyError: jest.fn(),
       setIsFooterVisible: jest.fn(),
+      pendingFiatAmount: undefined,
+      setPendingFiatAmount: jest.fn(),
       setIsConfirmationSubmitting: jest.fn(),
       setIsHeadlessBuyInProgress: jest.fn(),
       setIsTransactionDataUpdating: jest.fn(),
       setIsTransactionValueUpdating: jest.fn(),
+      isGasFeeModalVisible: false,
+      setIsGasFeeModalVisible: jest.fn(),
     });
 
     (useAlerts as jest.Mock).mockReturnValue({
@@ -263,10 +269,14 @@ describe('Footer', () => {
       isTransactionValueUpdating: true,
       setHeadlessBuyError: jest.fn(),
       setIsFooterVisible: jest.fn(),
+      pendingFiatAmount: undefined,
+      setPendingFiatAmount: jest.fn(),
       setIsConfirmationSubmitting: jest.fn(),
       setIsHeadlessBuyInProgress: jest.fn(),
       setIsTransactionDataUpdating: jest.fn(),
       setIsTransactionValueUpdating: jest.fn(),
+      isGasFeeModalVisible: false,
+      setIsGasFeeModalVisible: jest.fn(),
     });
     const { getByTestId } = renderWithProvider(<Footer />, {
       state: personalSignatureConfirmationState,
@@ -419,7 +429,10 @@ describe('Footer', () => {
     ).not.toBeDisabled();
   });
 
-  it('hides footer by default for moneyAccountDeposit transaction type', () => {
+  it.each([
+    TransactionType.moneyAccountDeposit,
+    MEMBERSHIP_SUBSCRIPTION_TRANSACTION_TYPE,
+  ])('hides footer by default for %s transaction type', (transactionType) => {
     mockUseConfirmationContext.mockReturnValue({
       mmPayRequestInProgressNavHandler: { current: false },
       headlessBuyError: undefined,
@@ -431,10 +444,14 @@ describe('Footer', () => {
       isTransactionValueUpdating: false,
       setHeadlessBuyError: jest.fn(),
       setIsFooterVisible: jest.fn(),
+      pendingFiatAmount: undefined,
+      setPendingFiatAmount: jest.fn(),
       setIsConfirmationSubmitting: jest.fn(),
       setIsHeadlessBuyInProgress: jest.fn(),
       setIsTransactionDataUpdating: jest.fn(),
       setIsTransactionValueUpdating: jest.fn(),
+      isGasFeeModalVisible: false,
+      setIsGasFeeModalVisible: jest.fn(),
     });
 
     const moneyAccountDepositConfirmation = {
@@ -447,7 +464,7 @@ describe('Footer', () => {
         to: '0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174',
         value: '0x0',
       },
-      type: TransactionType.moneyAccountDeposit,
+      type: transactionType,
     } as unknown as TransactionMeta;
 
     const { queryByTestId } = renderWithProvider(<Footer />, {
@@ -471,10 +488,14 @@ describe('Footer', () => {
       isTransactionValueUpdating: false,
       setHeadlessBuyError: jest.fn(),
       setIsFooterVisible: jest.fn(),
+      pendingFiatAmount: undefined,
+      setPendingFiatAmount: jest.fn(),
       setIsConfirmationSubmitting: jest.fn(),
       setIsHeadlessBuyInProgress: jest.fn(),
       setIsTransactionDataUpdating: jest.fn(),
       setIsTransactionValueUpdating: jest.fn(),
+      isGasFeeModalVisible: false,
+      setIsGasFeeModalVisible: jest.fn(),
     });
 
     const moneyAccountWithdrawConfirmation = {
@@ -499,6 +520,60 @@ describe('Footer', () => {
     ).toBeNull();
   });
 
+  it('hides footer by default for a predictKalshiDeposit transaction', () => {
+    mockUseConfirmationContext.mockReturnValue({
+      ...mockUseConfirmationContext(),
+      isFooterVisible: undefined,
+    });
+    const kalshiDepositConfirmation = {
+      chainId: '0x2105',
+      id: 'predict-next-deposit-footer-id',
+      networkClientId: 'base-mainnet',
+      origin: 'metamask',
+      txParams: {
+        from: '0x935e73edb9ff52e23bac7f7e043a1ecd06d05477',
+        to: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+        value: '0x0',
+      },
+      type: TransactionType.predictKalshiDeposit,
+    } as unknown as TransactionMeta;
+
+    const { queryByTestId } = renderWithProvider(<Footer />, {
+      state: getAppStateForConfirmation(kalshiDepositConfirmation),
+    });
+
+    expect(
+      queryByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
+    ).toBeNull();
+  });
+
+  it('shows footer for a token transfer opened from anywhere else', () => {
+    mockUseConfirmationContext.mockReturnValue({
+      ...mockUseConfirmationContext(),
+      isFooterVisible: undefined,
+    });
+    const tokenTransferConfirmation = {
+      chainId: '0x2105',
+      id: 'token-transfer-footer-id',
+      networkClientId: 'base-mainnet',
+      origin: 'metamask',
+      txParams: {
+        from: '0x935e73edb9ff52e23bac7f7e043a1ecd06d05477',
+        to: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+        value: '0x0',
+      },
+      type: TransactionType.tokenMethodTransfer,
+    } as unknown as TransactionMeta;
+
+    const { getByTestId } = renderWithProvider(<Footer />, {
+      state: getAppStateForConfirmation(tokenTransferConfirmation),
+    });
+
+    expect(
+      getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
+    ).toBeOnTheScreen();
+  });
+
   it('hides footer when isFooterVisible is false', () => {
     mockUseConfirmationContext.mockReturnValue({
       mmPayRequestInProgressNavHandler: { current: false },
@@ -511,10 +586,14 @@ describe('Footer', () => {
       isTransactionValueUpdating: false,
       setHeadlessBuyError: jest.fn(),
       setIsFooterVisible: jest.fn(),
+      pendingFiatAmount: undefined,
+      setPendingFiatAmount: jest.fn(),
       setIsConfirmationSubmitting: jest.fn(),
       setIsHeadlessBuyInProgress: jest.fn(),
       setIsTransactionDataUpdating: jest.fn(),
       setIsTransactionValueUpdating: jest.fn(),
+      isGasFeeModalVisible: false,
+      setIsGasFeeModalVisible: jest.fn(),
     });
 
     const { queryByTestId } = renderWithProvider(<Footer />, {
@@ -634,11 +713,15 @@ describe('Footer', () => {
       },
     );
 
-    it('calls trackAlertMetrics when alerts change', () => {
+    // Alert metrics are owned by `ConfirmationAlertMetrics`, mounted inside
+    // `ConfirmationAlerts`. The footer must not track them: it renders `null`
+    // for every type in HIDE_FOOTER_BY_DEFAULT_TYPES, which silently dropped
+    // alert metrics for those flows while this effect lived here.
+    it('does not track alert metrics', () => {
       renderWithProvider(<Footer />, {
         state: personalSignatureConfirmationState,
       });
-      expect(mockTrackAlertMetrics).toHaveBeenCalledTimes(1);
+      expect(mockTrackAlertMetrics).not.toHaveBeenCalled();
     });
 
     it('renders standard button label even if alerts if quotes loading', async () => {

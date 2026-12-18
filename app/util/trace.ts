@@ -2,7 +2,6 @@ import {
   startSpan as sentryStartSpan,
   startSpanManual,
   setMeasurement,
-  Scope,
 } from '@sentry/react-native';
 import {
   type StartSpanOptions,
@@ -10,12 +9,17 @@ import {
   withIsolationScope,
   startNewTrace,
   SPAN_STATUS_ERROR,
+  SPAN_STATUS_OK,
 } from '@sentry/core';
 import performance from 'react-native-performance';
 import { createModuleLogger, createProjectLogger } from '@metamask/utils';
 import { AGREED, METRICS_OPT_IN } from '../constants/storage';
 import StorageWrapper from '../store/storage-wrapper';
 import FilesystemStorage from 'redux-persist-filesystem-storage';
+import type {
+  SwapRelatedTraceName,
+  SwapTraceRequest,
+} from '@metamask/bridge-controller';
 
 // Cannot create this 'sentry' logger in Sentry util file because of circular dependency
 const projectLogger = createProjectLogger('sentry');
@@ -38,6 +42,36 @@ export enum TraceName {
   AppStartBiometricAuthentication = 'App start Biometrics Authentication',
   EngineInitialization = 'Engine Initialization',
   UIStartup = 'UI Startup',
+  /** Process start to the later of splash gone and the app waiting on the user. */
+  StartupColdStartToUnlockReady = 'Cold Start To Unlock Ready',
+  // Stages of Cold Start To Unlock Ready, see docs/performance/startup-telemetry.md
+  StartupNativeLaunch = 'Startup - Native Launch',
+  StartupHostSetup = 'Startup - Host Setup',
+  StartupJsBundleLoad = 'Startup - JS Bundle Load',
+  StartupPostBundleGap = 'Startup - Post Bundle Gap',
+  StartupStoreInitialization = 'Startup - Store Initialization',
+  StartupReduxPersistRehydration = 'Startup - Redux Persist Rehydration',
+  StartupPostStoreGap = 'Startup - Post Store Gap',
+  StartupNavigationInitialization = 'Startup - Navigation Initialization',
+  StartupControllerStateRehydration = 'Startup - Controller State Rehydration',
+  StartupEngineInitialization = 'Startup - Engine Initialization',
+  StartupPostInitGap = 'Startup - Post Init Gap',
+  StartupRootNavigatorFirstRender = 'Startup - Root Navigator First Render',
+  StartupSplashRevealTax = 'Startup - Splash Reveal Tax',
+  StartupUnlockPromptDelay = 'Startup - Unlock Prompt Delay',
+  /** The unlock has its password, to the homepage showing usable content. */
+  UnlockToHomepageReady = 'Unlock To Homepage Ready',
+  // Stages of Unlock To Homepage Ready, see docs/performance/startup-telemetry.md
+  UnlockSubmitToUnlock = 'Unlock - Submit To Unlock',
+  UnlockCredentialDecrypt = 'Unlock - Credential Decrypt',
+  UnlockSeedlessRehydrate = 'Unlock - Seedless Rehydrate',
+  UnlockSeedlessPasswordCheck = 'Unlock - Seedless Password Check',
+  UnlockSeedlessPasswordSync = 'Unlock - Seedless Password Sync',
+  UnlockVaultUnlock = 'Unlock - Vault Unlock',
+  UnlockFinalize = 'Unlock - Unlock Finalize',
+  UnlockBeforeNavigate = 'Unlock - Before Navigate',
+  UnlockHomeVisible = 'Unlock - Home Visible',
+  UnlockHomepageContent = 'Unlock - Homepage Content',
   HomepageReady = 'Homepage Ready',
   UiSlotsLoad = 'UI Slots Load',
   DeeplinkProcessed = 'Deeplink Processed',
@@ -71,6 +105,14 @@ export enum TraceName {
   RampBuyNativeToOrderCreated = 'Ramp Buy Native To Order Created',
   /** Buy quote fetch CUF; nests under RampBuyToOrderDetails when active. */
   RampBuyQuoteFetch = 'Ramp Buy Quote Fetch',
+  RampScreenLoad = 'Ramp Screen Load',
+  VbaScreenLoad = 'VBA Screen Load',
+  KycScreenLoad = 'KYC Screen Load',
+  KycProviderFlow = 'KYC Provider Flow',
+  VbaToPixInstructions = 'VBA To Pix Instructions',
+  VbaHydrate = 'VBA Hydrate',
+  VbaAutorampSetup = 'VBA Autoramp Setup',
+  VbaPixFetch = 'VBA Pix Fetch',
   RevealSrp = 'Reveal SRP',
   RevealPrivateKey = 'Reveal Private Key',
   EvmDiscoverAccounts = 'EVM Discover Accounts',
@@ -88,10 +130,8 @@ export enum TraceName {
   DisconnectAllAccountPermissions = 'Disconnect All Account Permissions',
   OnboardingCreateWallet = 'Onboarding Create Wallet',
   QRTabSwitcher = 'QR Tab Switcher',
-  ///: BEGIN:ONLY_INCLUDE_IF(sample-feature)
   SampleFeatureListPetNames = 'Sample Feature List Pet Names',
   SampleFeatureAddPetName = 'Sample Feature Add Pet Name',
-  ///: END:ONLY_INCLUDE_IF
   OnboardingNewSocialAccountExists = 'Onboarding - New Social Account Exists',
   OnboardingNewSocialCreateWallet = 'Onboarding - New Social Create Wallet',
   OnboardingNewSrpCreateWallet = 'Onboarding - New SRP Create Wallet',
@@ -129,9 +169,17 @@ export enum TraceName {
   OnboardingCtaNavigation = 'Onboarding CTA Navigation',
   SwapViewLoaded = 'Swap View Loaded',
   BridgeBalancesUpdated = 'Bridge Balances Updated',
+  BridgeTransactionApprovalCompleted = 'Bridge Transaction Approval Completed',
+  BridgeTransactionCompleted = 'Bridge Transaction Completed',
+  SwapOperationCompleted = 'Swap Operation Completed',
+  SwapTransactionApprovalCompleted = 'Swap Transaction Approval Completed',
+  SwapTransactionCompleted = 'Swap Transaction Completed',
   SwapQuoteFetch = 'Swap Quote Fetch',
   SwapTokenSearch = 'Swap Token Search',
   SwapPopularTokensFetch = 'Swap Popular Tokens Fetch',
+  RecurringOrdersListReady = 'Recurring Orders List Ready',
+  RecurringOrderCreate = 'Recurring Order Create',
+  RecurringOrderCancel = 'Recurring Order Cancel',
   Card = 'Card',
   // Earn
   EarnDepositScreen = 'Earn Deposit Screen',
@@ -217,6 +265,8 @@ export enum TraceName {
   PerpsMarketDetailLive = 'Perps Market Detail Live',
   /** Market detail -> order form ready with current price + account state. */
   PerpsTradePageRender = 'Perps Trade Page Render',
+  /** Trade action -> bottom sheet content laid out and interactive. */
+  PerpsTradeSheetInteractive = 'Perps Trade Sheet Interactive',
   /** Order submit tap -> matching position rendered from the live stream. */
   PerpsPlaceOrderToPositionRendered = 'Perps Place Order To Position Rendered',
   /** Limit order submit tap -> resting order rendered in the live orders stream. */
@@ -278,10 +328,17 @@ export enum TraceName {
   PredictNextGetBalance = 'PredictNext Get Balance',
   PredictNextGetPositions = 'PredictNext Get Positions',
   PredictNextGetActivity = 'PredictNext Get Activity',
+  PredictNextGetPortfolioSummary = 'PredictNext Get Portfolio Summary',
   PredictNextGetVenueStatus = 'PredictNext Get Venue Status',
   PredictNextGetFeed = 'PredictNext Get Feed',
   PredictNextGetEvent = 'PredictNext Get Event',
   PredictNextGetMarketHistory = 'PredictNext Get Market History',
+  PredictNextSearchEvents = 'PredictNext Search Events',
+  PredictNextOrderPreview = 'PredictNext Order Preview',
+  PredictNextOrderCommit = 'PredictNext Order Commit',
+  PredictNextWithdrawPreview = 'PredictNext Withdraw Preview',
+  PredictNextWithdrawCommit = 'PredictNext Withdraw Commit',
+  PredictNextLiveDataConnect = 'PredictNext Live Data Connect',
   // mUSD Conversion
   MusdConversionNavigation = 'mUSD Conversion Navigation',
   MusdConversionQuote = 'mUSD Conversion Quote',
@@ -298,14 +355,22 @@ export enum TraceName {
   // Homepage Section Performance
   HomepageSectionTimeToContent = 'Homepage Section Time To Content',
   HomepageSectionDataFetch = 'Homepage Section Data Fetch',
+  // Explore Search Performance
+  ExploreSearchQuery = 'Explore Search Query',
   // Money Home Performance
   MoneyHomeTimeToContent = 'Money Home Time To Content',
   MoneyHomeBalanceTimeToContent = 'Money Home Balance Time To Content',
   MoneyHomeActivityTimeToContent = 'Money Home Activity Time To Content',
+  MoneyHomeHistoricalActivityTimeToContent = 'Money Home Historical Activity Time To Content',
   MoneyHomeEarningsTimeToContent = 'Money Home Earnings Time To Content',
   MoneyHomeApyTimeToContent = 'Money Home APY Time To Content',
   // Money Home Data Fetches
   MoneyActivityFetch = 'Money Activity Fetch',
+  MoneyActivityVaultShareValuationsFetch = 'Money Activity Vault Share Valuations Fetch',
+  // Money 2-step verification setup
+  MoneyMfaSetup = 'Money MFA Setup',
+  MoneyMfaMigrationStart = 'Money MFA Migration Start',
+  MoneyMfaMigrationTransfer = 'Money MFA Migration Transfer',
   CardHomeDataFetch = 'Card Home Data Fetch',
   CardRedeemWithdraw = 'Card Redeem Withdraw',
   // Rewards
@@ -314,6 +379,9 @@ export enum TraceName {
   // Notifications & Braze Performance
   NotificationListTimeToContent = 'Notification List Time To Content',
   BrazeBannerTimeToContent = 'Braze Banner Time To Content',
+  // Social V1 Performance
+  SocialTabTimeToContent = 'Social Tab Time To Content',
+  SocialTabDataFetch = 'Social Tab Data Fetch',
 }
 
 export enum TraceOperation {
@@ -323,6 +391,10 @@ export enum TraceOperation {
   EngineInitialization = 'engine.initialization',
   StorageRehydration = 'storage.rehydration',
   UIStartup = 'ui.startup',
+  StartupColdStart = 'startup.cold_start',
+  StartupStage = 'startup.stage',
+  UnlockHomepageReady = 'unlock.homepage_ready',
+  UnlockStage = 'unlock.stage',
   HomepagePerformance = 'homepage.performance',
   DeeplinkPerformance = 'deeplink.performance',
   NavInit = 'navigation.initialization',
@@ -338,10 +410,8 @@ export enum TraceOperation {
   CreateSnapAccount = 'create.snap.account',
   RevealPrivateCredential = 'reveal.private.credential',
   DiscoverAccounts = 'discover.accounts',
-  ///: BEGIN:ONLY_INCLUDE_IF(sample-feature)
   SampleFeatureListPetNames = 'sample.feature.list.pet.names',
   SampleFeatureAddPetName = 'sample.feature.add.pet.name',
-  ///: END:ONLY_INCLUDE_IF
   CardGetSupportedTokensAllowances = 'card.get.supported.tokens.allowances',
   CardGetPriorityToken = 'card.get.priority.token',
   CardIdentifyCardholder = 'card.identify.cardholder',
@@ -355,6 +425,7 @@ export enum TraceOperation {
   // Swap/Bridge
   BridgeScreenPerformance = 'bridge.screen.performance',
   BridgeDataFetch = 'bridge.data_fetch',
+  BridgeExecution = 'bridge.execution',
   // Accounts
   AccountCreate = 'account.create',
   AccountDiscover = 'account.discover',
@@ -386,15 +457,22 @@ export enum TraceOperation {
   WhatsHappeningLoad = 'whats_happening.load',
   // Homepage Section Performance
   HomepageSectionPerformance = 'homepage.section.performance',
+  // Explore Search Performance
+  ExploreSearch = 'explore.search',
   // Money Home Performance
   MoneyHomePerformance = 'money.home.performance',
   MoneyAccountDataFetch = 'money.account.data_fetch',
+  MoneyMfaSetup = 'money.mfa.setup',
   // Rewards
   RewardsPerformance = 'rewards.performance',
   // Notifications & Braze Performance
   NotificationPerformance = 'notification.performance',
   BrazeBannerPerformance = 'braze_banner.performance',
+  SocialPerformance = 'social.performance',
+  SocialDataFetch = 'social.data_fetch',
   RampOperation = 'ramp.operation',
+  VbaOperation = 'vba.operation',
+  KycOperation = 'kyc.operation',
   /** Token overview OHLCV WebView: initial load or asset/currency change */
   TokenOverviewAdvancedChart = 'token_overview.advanced_chart',
   /** Token overview OHLCV WebView: time range change only */
@@ -408,6 +486,35 @@ export const TRACES_CLEANUP_INTERVAL = 5 * 60 * 1000; // 5 minutes
 const tracesByKey: Map<string, PendingTrace> = new Map();
 
 const localBufferedTraces: BufferedTrace[] = [];
+
+/**
+ * Track and group under which traces appear in a React Native DevTools
+ * Performance recording (or any Chrome trace of the app), next to React's own
+ * Scheduler and Components tracks.
+ */
+const TIMELINE_TRACK = 'Traces';
+const TIMELINE_TRACK_GROUP = 'MetaMask';
+
+/** Manual traces never ended are dropped from the timeline oldest first past this many. */
+const TIMELINE_MAX_OPEN_TRACES = 100;
+
+/** Start of each open manual trace on the runtime's clock, by trace key. */
+const timelineStartByKey: Map<string, number> = new Map();
+
+/**
+ * `console.timeStamp` with the extended arguments of the Chrome DevTools
+ * extensibility API, which React Native's runtime console implements.
+ */
+interface TimelineConsole {
+  timeStamp(
+    label: string,
+    start: number,
+    end: number,
+    trackName: string,
+    trackGroup: string,
+    color: string,
+  ): void;
+}
 
 /**
  * Summed machine/app wait time on `Onboarding - Overall Journey`, excluding human
@@ -498,6 +605,7 @@ function getSpanAttributes(
 
 export interface PendingTrace {
   end: (timestamp?: number) => void;
+  maxLifetimeMs: number;
   request: TraceRequest;
   startTime: number;
   timeoutId: NodeJS.Timeout;
@@ -542,7 +650,14 @@ export interface TraceRequest {
    * The parent context of the trace.
    * If provided, the trace will be nested under the parent trace.
    */
-  parentContext?: TraceContext;
+  parentContext?: Span;
+
+  /**
+   * Fallback parent trace name used to reconnect buffered child spans to their
+   * parent when {@link flushBufferedTraces} replays spans captured before
+   * metrics consent resolved (when `parentContext` was `undefined`).
+   */
+  parentTraceName?: TraceName;
 
   /** Root transaction; without parentContext also starts a fresh Sentry trace ID. */
   forceTransaction?: boolean;
@@ -563,6 +678,12 @@ export interface TraceRequest {
    * Custom operation name to associate with the trace.
    */
   op?: string;
+
+  /**
+   * Maximum lifetime for a manually-ended trace.
+   * Defaults to {@link TRACES_CLEANUP_INTERVAL}.
+   */
+  maxLifetimeMs?: number;
 }
 /**
  * A request to end a pending trace.
@@ -583,6 +704,11 @@ export interface EndTraceRequest {
    * Override the end time of the trace.
    */
   timestamp?: number;
+
+  /**
+   * Final status to record on the span.
+   */
+  status?: 'ok' | 'error' | 'cancelled';
 
   /**
    * Custom data to associate with the trace when ending it.
@@ -606,9 +732,26 @@ interface BufferedTrace<T = TraceRequest | EndTraceRequest> {
   }[];
 }
 
-export function trace<T>(request: TraceRequest, fn: TraceCallback<T>): T;
+type GenericTraceName = TraceRequest['name'];
 
-export function trace(request: TraceRequest): TraceContext;
+/**
+ * Overloads the {@link TraceRequest} type for swap-related trace names.
+ * The {@link SwapTraceRequest} type defines required properties for swap-related traces
+ */
+type TraceRequestFor<TName extends GenericTraceName> = [TName] extends [
+  SwapRelatedTraceName<TraceName>,
+]
+  ? Omit<SwapTraceRequest<TName>, 'op'> & { op?: TraceOperation }
+  : Omit<TraceRequest, 'name'> & { name: TName };
+
+export function trace<ResultType, TName extends GenericTraceName>(
+  request: TraceRequestFor<TName>,
+  fn: TraceCallback<ResultType>,
+): ResultType;
+
+export function trace<TName extends GenericTraceName>(
+  request: TraceRequestFor<TName>,
+): TraceContext;
 
 /**
  * Create a Sentry transaction to analyse the duration of a code flow.
@@ -625,65 +768,109 @@ export function trace<T>(
   fn?: TraceCallback<T>,
 ): T | TraceContext {
   if (!fn) {
+    startTimelineEntry(request);
     return startTrace(request);
   }
 
-  return traceCallback(request, fn);
+  const timelineStart = getTimelineNow();
+  if (timelineStart === undefined) {
+    return traceCallback(request, fn);
+  }
+
+  let failed = false;
+  return tryCatchMaybePromise(
+    () => traceCallback(request, fn),
+    (error) => {
+      failed = true;
+      throw error;
+    },
+    () => addTimelineEntry(request.name, timelineStart, failed),
+  ) as T;
+}
+
+interface EffectiveEndTime {
+  endTime: number;
+  timedOut: boolean;
+}
+
+/**
+ * Mark a span as timed out so `excludeEvents` drops it instead of recording a
+ * capped maximum-lifetime duration as a real metric.
+ *
+ * @param span - The Sentry span to flag, if available.
+ */
+function markSpanTimedOut(span?: Span): void {
+  span?.setStatus?.({
+    code: SPAN_STATUS_ERROR,
+    message: 'deadline_exceeded',
+  });
+  span?.setAttribute?.('trace.timed_out', true);
 }
 
 /**
  * Compute the effective end timestamp for a pending trace, capped at the
- * trace's maximum lifetime (startTime + TRACES_CLEANUP_INTERVAL).
+ * trace's maximum lifetime (startTime + maxLifetimeMs), and whether the trace
+ * reached or exceeded that maximum lifetime.
  *
  * JavaScript timers can execute hours late when the app is backgrounded, and
  * endTrace can likewise be invoked long after the app returns to the
  * foreground. Capping the end timestamp guarantees a manual trace governed by
- * the cleanup interval is never recorded with a duration exceeding it.
+ * the cleanup interval is never recorded with a duration exceeding it, and
+ * flagging timed-out spans ensures capped traces are dropped consistently with
+ * timer-based cleanups.
  *
  * @param pendingTrace - The pending trace being finished.
  * @param requestedEndTime - The requested end timestamp, if any.
- * @returns The capped end timestamp to record on the span.
+ * @returns The capped end timestamp and whether the maximum lifetime was reached.
  */
 function getEffectiveEndTime(
   pendingTrace: PendingTrace,
   requestedEndTime?: number,
-): number {
-  const maximumEndTime = pendingTrace.startTime + TRACES_CLEANUP_INTERVAL;
+): EffectiveEndTime {
+  const maximumEndTime = pendingTrace.startTime + pendingTrace.maxLifetimeMs;
   const endTime = requestedEndTime ?? getPerformanceTimestamp();
 
   // Guard against non-finite timestamps (e.g. environments without a
   // performance implementation) so NaN never propagates into span.end().
   if (!Number.isFinite(maximumEndTime)) {
-    return endTime;
+    return { endTime, timedOut: false };
   }
   if (!Number.isFinite(endTime)) {
-    return maximumEndTime;
+    return { endTime: maximumEndTime, timedOut: false };
   }
 
-  return Math.min(endTime, maximumEndTime);
+  if (endTime >= maximumEndTime) {
+    return { endTime: maximumEndTime, timedOut: true };
+  }
+
+  return { endTime, timedOut: false };
 }
 
 /**
  * Finish a pending trace and remove it from the pending map.
- * The recorded end timestamp is capped at the trace's maximum lifetime.
+ * The recorded end timestamp is capped at the trace's maximum lifetime; spans
+ * that reach or exceed that limit are marked timed out before ending so they
+ * are dropped consistently with timer-based cleanup.
  *
  * @param key - The trace key in the pending map.
  * @param pendingTrace - The pending trace to finish.
- * @param requestedEndTime - The requested end timestamp, if any.
+ * @param effectiveEnd - Pre-resolved effective end time, if already computed.
  * @returns The effective (capped) end timestamp that was recorded.
  */
 function finishPendingTrace(
   key: string,
   pendingTrace: PendingTrace,
-  requestedEndTime?: number,
+  effectiveEnd: EffectiveEndTime = getEffectiveEndTime(pendingTrace),
 ): number {
-  const effectiveEndTime = getEffectiveEndTime(pendingTrace, requestedEndTime);
+  if (effectiveEnd.timedOut) {
+    markSpanTimedOut(pendingTrace.span);
+  }
 
-  pendingTrace.end(effectiveEndTime);
+  pendingTrace.end(effectiveEnd.endTime);
   clearTimeout(pendingTrace.timeoutId);
   tracesByKey.delete(key);
 
-  return effectiveEndTime;
+  return effectiveEnd.endTime;
 }
 
 /**
@@ -886,6 +1073,11 @@ function finalizeOnboardingMachineTime(span?: Span): void {
 }
 
 export function endTrace(request: EndTraceRequest): void {
+  endTimelineEntry(request);
+  endSentryTrace(request);
+}
+
+function endSentryTrace(request: EndTraceRequest): void {
   const { name, timestamp } = request;
   const id = getTraceId(request);
   const key = getTraceKey(request);
@@ -912,18 +1104,29 @@ export function endTrace(request: EndTraceRequest): void {
     }
   }
 
-  let endTimeRequest = timestamp;
+  if (request.status && pendingTrace.span) {
+    if (request.status === 'ok') {
+      pendingTrace.span.setStatus({ code: SPAN_STATUS_OK });
+    } else if (request.status === 'cancelled') {
+      pendingTrace.span.setStatus({
+        code: SPAN_STATUS_ERROR,
+        message: 'cancelled',
+      });
+    } else {
+      pendingTrace.span.setStatus({ code: SPAN_STATUS_ERROR });
+    }
+  }
+
+  const effectiveEnd = getEffectiveEndTime(pendingTrace, timestamp);
 
   if (name === TraceName.OnboardingJourneyOverall) {
-    // Resolved here because the machine-time total needs the journey's end before
-    // the span is finished. Capping is idempotent, so handing the resolved value
-    // to finishPendingTrace records the same timestamp without re-reading the clock.
-    endTimeRequest = getEffectiveEndTime(pendingTrace, timestamp);
-    addOpenOnboardingMachineTime(request, endTimeRequest);
+    // Resolved before finishing because the machine-time total needs the
+    // journey's capped end time before the span is closed.
+    addOpenOnboardingMachineTime(request, effectiveEnd.endTime);
     finalizeOnboardingMachineTime(pendingTrace.span);
   }
 
-  const endTime = finishPendingTrace(key, pendingTrace, endTimeRequest);
+  const endTime = finishPendingTrace(key, pendingTrace, effectiveEnd);
 
   const { request: pendingRequest, startTime } = pendingTrace;
   const duration = endTime - startTime;
@@ -1009,9 +1212,13 @@ export async function flushBufferedTraces() {
             break;
           }
         }
+        parentSpan ??= getTraceContext({
+          name: bufferedItem.parentTraceName as TraceName,
+        });
       }
 
-      const span = trace({
+      // Replays skip the timeline: it already has these traces at their real times.
+      const span = startTrace({
         ...bufferedItem.request,
         parentContext: parentSpan,
       }) as Span;
@@ -1028,7 +1235,7 @@ export async function flushBufferedTraces() {
         activeSpans.set(traceKey, span);
       }
     } else if (bufferedItem.type === 'end') {
-      endTrace(bufferedItem.request);
+      endSentryTrace(bufferedItem.request);
       const traceKey = getTraceKey(bufferedItem.request);
       activeSpans.delete(traceKey);
     }
@@ -1076,7 +1283,7 @@ export async function hasMetricsConsent(): Promise<boolean> {
  * Get cached consent state synchronously
  * Note: When null, traces are buffered to ensure we don't accidentally send data before consent is checked
  */
-function getCachedConsent(): boolean | null {
+export function getCachedConsent(): boolean | null {
   return cachedConsent;
 }
 
@@ -1159,18 +1366,24 @@ export function discardBufferedTraces() {
   localBufferedTraces.length = 0;
 }
 
+function getBufferedParentTraceName(request: TraceRequest): string | undefined {
+  if (request.parentTraceName) {
+    return request.parentTraceName;
+  }
+
+  if (request.parentContext && typeof request.parentContext === 'object') {
+    const parentSpan = request.parentContext as SentrySpanWithName;
+    return parentSpan._name;
+  }
+
+  return undefined;
+}
+
 function traceCallback<T>(request: TraceRequest, fn: TraceCallback<T>): T {
   const { name } = request;
 
   if (getCachedConsent() !== true) {
-    // Extract parent trace name if parentContext exists
-    let parentTraceName: string | undefined;
-    if (request.parentContext && typeof request.parentContext === 'object') {
-      const parentSpan = request.parentContext as SentrySpanWithName;
-      parentTraceName = parentSpan._name;
-    }
-
-    bufferTraceStartCallLocal(request, parentTraceName);
+    bufferTraceStartCallLocal(request, getBufferedParentTraceName(request));
     const result = fn(undefined);
     bufferTraceEndCallLocal({
       name: request.name,
@@ -1223,14 +1436,7 @@ function startTrace(request: TraceRequest): TraceContext {
   }
 
   if (getCachedConsent() !== true) {
-    // Extract parent trace name if parentContext exists
-    let parentTraceName: string | undefined;
-    if (request.parentContext && typeof request.parentContext === 'object') {
-      const parentSpan = request.parentContext as SentrySpanWithName;
-      parentTraceName = parentSpan._name;
-    }
-
-    bufferTraceStartCallLocal(request, parentTraceName);
+    bufferTraceStartCallLocal(request, getBufferedParentTraceName(request));
     return undefined;
   }
 
@@ -1256,6 +1462,7 @@ function startTrace(request: TraceRequest): TraceContext {
       finishPendingTrace(key, previousTrace);
     }
 
+    const maxLifetimeMs = request.maxLifetimeMs ?? TRACES_CLEANUP_INTERVAL;
     const timeoutId = setTimeout(() => {
       // Defensive identity check: a stale timer must never touch a newer
       // trace registered under the same key.
@@ -1264,22 +1471,17 @@ function startTrace(request: TraceRequest): TraceContext {
       }
 
       log('Trace cleanup due to timeout', name, id);
-      if (span) {
-        span.setStatus({
-          code: SPAN_STATUS_ERROR,
-          message: 'deadline_exceeded',
-        });
-        span.setAttribute('trace.timed_out', true);
-      }
+      markSpanTimedOut(span);
       // The timer only fires at or after the maximum lifetime (possibly hours
       // late when the app was backgrounded), so record the capped timestamp
       // rather than the current time.
-      end(startTime + TRACES_CLEANUP_INTERVAL);
+      end(startTime + maxLifetimeMs);
       tracesByKey.delete(key);
-    }, TRACES_CLEANUP_INTERVAL);
+    }, maxLifetimeMs);
 
     const pendingTrace: PendingTrace = {
       end,
+      maxLifetimeMs,
       request,
       startTime,
       timeoutId,
@@ -1318,9 +1520,7 @@ function startSpan<T>(
     forceTransaction,
   };
 
-  return withIsolationScope((scope) => {
-    setScopeTags(scope, request);
-
+  return withIsolationScope(() => {
     if (forceTransaction && !parentSpan) {
       return startNewTrace(() => callback(spanOptions));
     }
@@ -1338,23 +1538,6 @@ function getTraceKey(request: TraceRequest | EndTraceRequest) {
   const id = getTraceId(request);
 
   return [name, id].join(':');
-}
-
-/**
- * Initialise the isolated Sentry scope created for each trace.
- * Includes setting all non-numeric tags.
- *
- * @param scope - The Sentry scope to initialise.
- * @param request - The trace request.
- */
-function setScopeTags(scope: Scope, request: TraceRequest) {
-  const tags = request.tags ?? {};
-
-  for (const [key, value] of Object.entries(tags)) {
-    if (typeof value !== 'number') {
-      scope.setTag(key, value);
-    }
-  }
 }
 
 /**
@@ -1394,6 +1577,112 @@ export function getPerformanceTimestamp(): number {
     return Date.now();
   }
   return performanceMs;
+}
+
+/**
+ * Offset that converts a raw `performance.now()` mark into the clock
+ * {@link getPerformanceTimestamp} returns: `mark + offset`.
+ *
+ * Read it when the span is created and reuse the converted values for its
+ * children. The monotonic clock stops while the device sleeps, so an offset
+ * read earlier can be off by the whole sleep.
+ */
+export function getPerformanceTimestampOffset(): number {
+  return getPerformanceTimestamp() - performance.now();
+}
+
+/**
+ * Current time on the runtime's own performance clock, or `undefined` when the
+ * runtime cannot add entries to its performance timeline.
+ *
+ * Uses the global `performance` and `console` rather than
+ * `react-native-performance`, whose marks stay in JS and never reach React
+ * Native's tracer.
+ */
+function getTimelineNow(): number | undefined {
+  try {
+    if (typeof globalThis.console?.timeStamp !== 'function') {
+      return undefined;
+    }
+    const now = globalThis.performance?.now();
+    return Number.isFinite(now) ? now : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Add a finished trace to the performance timeline, named by its trace name,
+ * on the "MetaMask › Traces" track. `console.timeStamp` returns at once unless
+ * a performance recording is running and keeps nothing in memory. Never
+ * throws, so the timeline can never break a trace.
+ *
+ * The entry spans the calls themselves; a `startTime` or `timestamp` override
+ * applies to Sentry only.
+ *
+ * @param name - The trace name, used as the entry's label.
+ * @param start - When the trace started, from {@link getTimelineNow}.
+ * @param failed - Whether the trace ended in an error.
+ */
+function addTimelineEntry(name: TraceName, start: number, failed: boolean) {
+  try {
+    const end = globalThis.performance.now();
+    (globalThis.console as unknown as TimelineConsole).timeStamp(
+      name,
+      start,
+      end,
+      TIMELINE_TRACK,
+      TIMELINE_TRACK_GROUP,
+      failed ? 'error' : 'tertiary',
+    );
+  } catch {
+    // The timeline is a development aid; a failure here must not reach the caller.
+  }
+}
+
+/**
+ * Remember when a manual trace started, for its timeline entry. A trace
+ * started again under the same key ends the previous entry, as it does the
+ * previous span.
+ *
+ * @param request - The trace request being started.
+ */
+function startTimelineEntry(request: TraceRequest) {
+  const start = getTimelineNow();
+  if (start === undefined) {
+    return;
+  }
+
+  const key = getTraceKey(request);
+  const previousStart = timelineStartByKey.get(key);
+  if (previousStart !== undefined) {
+    timelineStartByKey.delete(key);
+    addTimelineEntry(request.name, previousStart, false);
+  }
+
+  timelineStartByKey.set(key, start);
+  if (timelineStartByKey.size > TIMELINE_MAX_OPEN_TRACES) {
+    const oldestKey = timelineStartByKey.keys().next().value;
+    if (oldestKey !== undefined) {
+      timelineStartByKey.delete(oldestKey);
+    }
+  }
+}
+
+/**
+ * Add a manual trace to the timeline as it ends.
+ *
+ * @param request - The request ending the trace.
+ */
+function endTimelineEntry(request: EndTraceRequest) {
+  const key = getTraceKey(request);
+  const start = timelineStartByKey.get(key);
+  if (start === undefined) {
+    return;
+  }
+
+  timelineStartByKey.delete(key);
+  addTimelineEntry(request.name, start, request.status === 'error');
 }
 
 function tryCatchMaybePromise<T>(

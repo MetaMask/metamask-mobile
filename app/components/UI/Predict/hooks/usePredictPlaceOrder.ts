@@ -1,13 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useContext, useState } from 'react';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
+import { useCallback, useState } from 'react';
 import { strings } from '../../../../../locales/i18n';
-import { IconName } from '../../../../component-library/components/Icons/Icon';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../component-library/components/Toast';
 import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
-import { useTheme } from '../../../../util/theme';
 import {
   endTrace,
   trace,
@@ -17,13 +12,20 @@ import {
 import { PREDICT_CONSTANTS } from '../constants/errors';
 import { PredictEventValues } from '../constants/eventNames';
 import { predictQueries } from '../queries';
-import { PlaceOrderParams, Side, type Result } from '../types';
+import {
+  PlaceOrderParams,
+  Side,
+  type OrderPreview,
+  type PredictRetryOrderState,
+  type Result,
+} from '../types';
 import { formatPrice } from '../utils/format';
 import {
   getPredictBuyAllInCost,
   getPredictSellNetProceeds,
 } from '../utils/orders';
 import { checkPlaceOrderError } from '../utils/predictErrorHandler';
+import { PREDICT_PENDING_TOAST_ACCESSORY } from '../utils/predictToasts';
 import { usePredictBalance } from './usePredictBalance';
 import { usePredictDeposit } from './usePredictDeposit';
 import { usePredictTrading } from './usePredictTrading';
@@ -49,6 +51,14 @@ interface UsePredictPlaceOrderReturn {
   isLoading: boolean;
   result: Result | null;
   placeOrder: (params: PlaceOrderParams) => Promise<PlaceOrderOutcome>;
+  /**
+   * The preview behind the most recent submit attempt (original order or
+   * retry). The retry flow uses its price as the baseline for the 1-tick
+   * honesty rule: the last price the user actually confirmed.
+   */
+  lastSubmittedPreview: OrderPreview | null;
+  /** Retry-guard state derived from the submit lifecycle. */
+  retryOrderState: PredictRetryOrderState;
   isOrderNotFilled: boolean;
   resetOrderNotFilled: () => void;
   showOrderPlacedToast: () => void;
@@ -75,6 +85,27 @@ export type PlaceOrderOutcome =
     };
 
 /**
+ * Authoritative order state for the retry guard, derived from this hook's
+ * submit lifecycle. A canceled order surfaces as a plain error here, never
+ * as not-filled, so the retry path is never entered for it.
+ */
+function getPlaceOrderRetryState({
+  isLoading,
+  result,
+}: {
+  isLoading: boolean;
+  result: Result | null;
+}): PredictRetryOrderState {
+  if (isLoading) {
+    return 'pending';
+  }
+  if (result?.success) {
+    return 'filled';
+  }
+  return 'unknown';
+}
+
+/**
  * Hook for placing Predict orders with loading states and error handling
  * @param options Configuration options for the hook
  * @returns Order placement utilities and state
@@ -88,52 +119,40 @@ export function usePredictPlaceOrder(
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string>();
   const [result, setResult] = useState<Result | null>(null);
+  const [lastSubmittedPreview, setLastSubmittedPreview] =
+    useState<OrderPreview | null>(null);
   const [isOrderNotFilled, setIsOrderNotFilled] = useState(false);
-  const { toastRef } = useContext(ToastContext);
-  const { colors } = useTheme();
   const queryClient = useQueryClient();
   const { data: balance = 0, refetch: refetchBalance } = usePredictBalance();
   const { deposit, isDepositPending } = usePredictDeposit();
 
-  const showCashedOutToast = useCallback(
-    (amount: string) => {
-      // Track cashout confirmation toast display performance
-      const traceId = `cashout-toast-${Date.now()}`;
-      trace({
-        name: TraceName.PredictCashoutConfirmationToast,
-        op: TraceOperation.PredictOperation,
-        id: traceId,
-        tags: {
-          feature: PREDICT_CONSTANTS.FEATURE_NAME,
-        },
-      });
+  const showCashedOutToast = useCallback((amount: string) => {
+    // Track cashout confirmation toast display performance
+    const traceId = `cashout-toast-${Date.now()}`;
+    trace({
+      name: TraceName.PredictCashoutConfirmationToast,
+      op: TraceOperation.PredictOperation,
+      id: traceId,
+      tags: {
+        feature: PREDICT_CONSTANTS.FEATURE_NAME,
+      },
+    });
 
-      toastRef?.current?.showToast({
-        variant: ToastVariants.Icon,
-        iconName: IconName.Confirmation,
-        iconColor: colors.success.default,
-        labelOptions: [
-          { label: strings('predict.order.cashed_out'), isBold: true },
-          { label: '\n', isBold: false },
-          {
-            label: strings('predict.order.cashed_out_subtitle', {
-              amount,
-            }),
-            isBold: false,
-          },
-        ],
-        hasNoTimeout: false,
-      });
+    toast({
+      title: strings('predict.order.cashed_out'),
+      description: strings('predict.order.cashed_out_subtitle', { amount }),
+      severity: ToastSeverity.Success,
+      hasNoTimeout: false,
+      showCloseButton: false,
+    });
 
-      // End trace immediately after toast is shown
-      endTrace({
-        name: TraceName.PredictCashoutConfirmationToast,
-        id: traceId,
-        data: { success: true },
-      });
-    },
-    [colors.success.default, toastRef],
-  );
+    // End trace immediately after toast is shown
+    endTrace({
+      name: TraceName.PredictCashoutConfirmationToast,
+      id: traceId,
+      data: { success: true },
+    });
+  }, []);
 
   const showOrderPlacedToast = useCallback(() => {
     // Track order confirmation toast display performance
@@ -147,14 +166,11 @@ export function usePredictPlaceOrder(
       },
     });
 
-    toastRef?.current?.showToast({
-      variant: ToastVariants.Icon,
-      iconName: IconName.Confirmation,
-      iconColor: colors.success.default,
-      labelOptions: [
-        { label: strings('predict.order.prediction_placed'), isBold: true },
-      ],
+    toast({
+      title: strings('predict.order.prediction_placed'),
+      severity: ToastSeverity.Success,
       hasNoTimeout: false,
+      showCloseButton: false,
     });
 
     // End trace immediately after toast is shown
@@ -163,21 +179,23 @@ export function usePredictPlaceOrder(
       id: traceId,
       data: { success: true },
     });
-  }, [colors.success.default, toastRef]);
+  }, []);
 
   const invalidateOrderQueries = useCallback(() => {
-    queryClient.invalidateQueries({
-      queryKey: predictQueries.balance.keys.all(),
-    });
-    queryClient.invalidateQueries({
-      queryKey: predictQueries.positions.keys.all(),
-    });
-    queryClient.invalidateQueries({
-      queryKey: predictQueries.activity.keys.all(),
-    });
-    queryClient.invalidateQueries({
-      queryKey: predictQueries.unrealizedPnL.keys.all(),
-    });
+    Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: predictQueries.balance.keys.all(),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: predictQueries.positions.keys.all(),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: predictQueries.activity.keys.all(),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: predictQueries.unrealizedPnL.keys.all(),
+      }),
+    ]).catch(() => undefined);
   }, [queryClient]);
 
   const placeOrder = useCallback(
@@ -185,6 +203,7 @@ export function usePredictPlaceOrder(
       // Disable the CTA before the pre-submit balance refresh.
       setIsLoading(true);
       setError(undefined);
+      setLastSubmittedPreview(orderParams.preview);
 
       const { side } = orderParams.preview;
 
@@ -210,21 +229,12 @@ export function usePredictPlaceOrder(
       if (side === Side.BUY && latestBalance < buyTotalAmount) {
         setIsLoading(false);
         if (isDepositPending) {
-          toastRef?.current?.showToast({
-            variant: ToastVariants.Icon,
-            iconName: IconName.Loading,
-            labelOptions: [
-              {
-                label: strings('predict.deposit.in_progress'),
-                isBold: true,
-              },
-              { label: '\n', isBold: false },
-              {
-                label: strings('predict.deposit.in_progress_description'),
-                isBold: false,
-              },
-            ],
+          toast({
+            title: strings('predict.deposit.in_progress'),
+            description: strings('predict.deposit.in_progress_description'),
+            startAccessory: PREDICT_PENDING_TOAST_ACCESSORY,
             hasNoTimeout: false,
+            showCloseButton: false,
           });
           return { status: 'deposit_in_progress' };
         }
@@ -291,7 +301,6 @@ export function usePredictPlaceOrder(
       refetchBalance,
       isDepositPending,
       deposit,
-      toastRef,
       controllerPlaceOrder,
       onComplete,
       invalidateOrderQueries,
@@ -305,6 +314,7 @@ export function usePredictPlaceOrder(
   const resetOrderNotFilled = useCallback(() => {
     setIsOrderNotFilled(false);
     setError(undefined);
+    setLastSubmittedPreview(null);
   }, []);
 
   return {
@@ -312,6 +322,8 @@ export function usePredictPlaceOrder(
     isLoading,
     result,
     placeOrder,
+    lastSubmittedPreview,
+    retryOrderState: getPlaceOrderRetryState({ isLoading, result }),
     isOrderNotFilled,
     resetOrderNotFilled,
     showOrderPlacedToast,

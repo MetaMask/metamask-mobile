@@ -2,14 +2,13 @@ import {
   Order,
   QuoteResponse,
   SellQuoteResponse,
-} from '@consensys/on-ramp-sdk';
-import {
   AggregatorNetwork,
   CryptoCurrency,
   OrderOrderTypeEnum,
   Provider,
   QuoteSortMetadata,
-} from '@consensys/on-ramp-sdk/dist/API';
+  QuoteSortBy,
+} from '@metamask/money-mvmt-sdk';
 import {
   timeToDescription,
   TimeDescriptions,
@@ -31,7 +30,6 @@ import {
 } from '.';
 import { FIAT_ORDER_STATES } from '../../../../../constants/on-ramp';
 import { FiatOrder, RampType } from '../../../../../reducers/fiatOrders/types';
-import { QuoteSortBy } from '@consensys/on-ramp-sdk/dist/IOnRampSdk';
 // eslint-disable-next-line import-x/no-namespace
 import * as IntlModule from '../../../../../util/intl';
 
@@ -73,6 +71,20 @@ describe('formatAmount', () => {
     );
     expect(formatAmount(123123)).toBe('123,123');
     jest.spyOn(Intl, 'NumberFormat').mockClear();
+  });
+
+  it('preserves locale group separators when formatting integer parts', () => {
+    jest.spyOn(IntlModule, 'getIntlNumberFormatter').mockReturnValue({
+      formatToParts: jest.fn(() => [
+        { type: 'integer', value: '123' },
+        { type: 'group', value: ',' },
+        { type: 'integer', value: '456' },
+      ]),
+    } as unknown as Intl.NumberFormat);
+
+    const result = formatAmount(123456, true);
+
+    expect(result).toBe('123,456');
   });
 
   it('should return input amount as string if Intl throws', () => {

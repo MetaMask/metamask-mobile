@@ -14,7 +14,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback } from 'react';
 import { Platform, type TextInput, type View } from 'react-native';
 import { strings } from '../../../../../../../../locales/i18n';
 import { ImpactMoment, useHaptics } from '../../../../../../../util/haptics';
@@ -25,6 +25,7 @@ import type {
   PerpsProSizeDenomination,
   PerpsProSizeSliderModel,
 } from './PerpsProOrderForm.types';
+import usePerpsProInputDisplay from './usePerpsProInputDisplay';
 
 const ids = PerpsProOrderFormSelectorsIDs;
 
@@ -72,8 +73,14 @@ const PerpsProSizeInput = ({
 }: PerpsProSizeInputProps) => {
   const tw = useTailwind();
   const { playImpact, playSelection } = useHaptics();
-  const internalInputRef = useRef<TextInput>(null);
-  const inputRef = externalInputRef ?? internalInputRef;
+  const { captureInputLocale, inputProps, inputRef } = usePerpsProInputDisplay({
+    value,
+    onChangeText,
+    onFocus,
+    onBlur,
+    isDisabled,
+    inputRef: externalInputRef,
+  });
   const unitLabel = getUnitLabel(denomination);
   const showUsdPrefix = denomination.unit === 'usd';
   const label = strings('perps.pro_order_form.size_unit', {
@@ -90,9 +97,10 @@ const PerpsProSizeInput = ({
     if (isDisabled) {
       return;
     }
+    captureInputLocale();
     inputRef.current?.focus();
     onFieldPress?.();
-  }, [inputRef, isDisabled, onFieldPress]);
+  }, [captureInputLocale, inputRef, isDisabled, onFieldPress]);
 
   const handleToggleDenomination = useCallback(() => {
     if (!canPressDenominationToggle) {
@@ -102,27 +110,6 @@ const PerpsProSizeInput = ({
     playSelection().catch(() => undefined);
     onToggleDenomination?.();
   }, [canPressDenominationToggle, onToggleDenomination, playSelection]);
-
-  const handleChangeText = useCallback(
-    (nextValue: string) => {
-      if (!isDisabled) {
-        onChangeText(nextValue);
-      }
-    },
-    [isDisabled, onChangeText],
-  );
-
-  const handleFocus = useCallback(() => {
-    if (!isDisabled) {
-      onFocus?.();
-    }
-  }, [isDisabled, onFocus]);
-
-  const handleBlur = useCallback(() => {
-    if (!isDisabled) {
-      onBlur?.();
-    }
-  }, [isDisabled, onBlur]);
 
   const handleFieldPress = useCallback(() => {
     if (!isDisabled) {
@@ -166,16 +153,16 @@ const PerpsProSizeInput = ({
   return (
     <Box
       ref={containerRef}
-      twClassName="overflow-visible rounded-xl bg-muted"
+      className="overflow-visible rounded-xl bg-muted"
       testID={ids.SIZE_CARD}
     >
-      <Box twClassName="relative">
+      <Box className="relative">
         <ButtonBase
           onPress={focusInput}
           isDisabled={isDisabled}
-          twClassName="h-[78px] w-full bg-transparent p-0"
+          className="h-[78px] w-full bg-transparent p-0"
           contentWrapperProps={{
-            twClassName: 'w-full flex-col items-start',
+            className: 'w-full flex-col items-start',
           }}
           testID={ids.SIZE_FIELD}
           accessibilityLabel={label}
@@ -183,7 +170,7 @@ const PerpsProSizeInput = ({
             unit: unitLabel,
           })}
         >
-          <Box twClassName="h-[46px] w-full justify-center px-3 py-3">
+          <Box className="h-[46px] w-full justify-center p-3">
             <Text
               variant={TextVariant.BodySm}
               fontWeight={FontWeight.Medium}
@@ -192,11 +179,11 @@ const PerpsProSizeInput = ({
               {label}
             </Text>
           </Box>
-          <Box twClassName="h-8 w-full min-w-0 flex-row items-center gap-0.5 px-3 pr-8">
+          <Box className="h-8 w-full min-w-0 flex-row items-center gap-0.5 px-3 pr-8">
             {showUsdPrefix ? (
               <Text
                 variant={TextVariant.BodyLg}
-                twClassName="font-semibold"
+                className="font-semibold"
                 testID={ids.SIZE_PREFIX}
               >
                 {strings('perps.tpsl.usd_label')}
@@ -204,11 +191,7 @@ const PerpsProSizeInput = ({
             ) : null}
             <Input
               ref={inputRef}
-              value={value}
-              onChangeText={handleChangeText}
-              onFocus={handleFocus}
-              onBlur={handleBlur}
-              isDisabled={isDisabled}
+              {...inputProps}
               // A tap landing here is consumed by the input, so the wrapping
               // ButtonBase never fires.
               onPressIn={handleFieldPress}
@@ -218,7 +201,7 @@ const PerpsProSizeInput = ({
               placeholderTextColor={tw.color('text-muted')}
               textVariant={TextVariant.HeadingLg}
               isStateStylesDisabled
-              twClassName="h-8 min-w-0 flex-1 border-0 bg-transparent p-0 font-semibold"
+              className="h-8 min-w-0 flex-1 border-0 bg-transparent p-0 font-semibold"
               testID={ids.SIZE_INPUT}
               accessibilityLabel={label}
               accessibilityHint={strings(
@@ -230,7 +213,7 @@ const PerpsProSizeInput = ({
             />
           </Box>
         </ButtonBase>
-        <Box twClassName="absolute right-3 top-3 z-10">
+        <Box className="absolute right-3 top-3 z-10">
           <ButtonIcon
             iconName={IconName.SwapHorizontal}
             size={ButtonIconSize.Sm}
@@ -250,7 +233,7 @@ const PerpsProSizeInput = ({
         </Box>
       </Box>
       <Box
-        twClassName="overflow-visible px-3 pb-4 pt-6"
+        className="overflow-visible px-3 py-4"
         onTouchCancel={handleSliderDragCancel}
         testID={ids.SIZE_SLIDER_SECTION}
       >
@@ -264,7 +247,7 @@ const PerpsProSizeInput = ({
           showPercentageLabels={false}
           showPercentageMarkers
           variant="compact"
-          disabled={isDisabled}
+          disabled={isDisabled || sizeSlider.disabled}
           testID={ids.SIZE_SLIDER}
           accessibilityLabel={strings(
             'perps.pro_order_form.size_percentage_unit',
@@ -272,13 +255,13 @@ const PerpsProSizeInput = ({
           )}
         />
       </Box>
-      <Box twClassName="w-full border-t border-muted" />
+      <Box className="w-full border-t border-muted" />
       <ButtonBase
         onPress={handleAddFundsPress}
         isDisabled={isDisabled || !onAddFundsPress}
-        twClassName="h-[46px] w-full rounded-b-2xl bg-transparent px-3"
+        className="h-[46px] w-full rounded-b-2xl bg-transparent px-3"
         contentWrapperProps={{
-          twClassName: 'w-full flex-row items-center justify-start gap-1',
+          className: 'w-full flex-row items-center justify-start gap-1',
         }}
         testID={ids.ADD_FUNDS_BUTTON}
         accessibilityLabel={availableBalance}
@@ -301,4 +284,4 @@ const PerpsProSizeInput = ({
   );
 };
 
-export default PerpsProSizeInput;
+export default React.memo(PerpsProSizeInput);

@@ -28,11 +28,6 @@ export const createStyles = ({ theme }: { theme: Theme }) =>
       paddingBottom: 16, // Consistent bottom padding
     },
 
-    // Keeps the fullscreen button fixed while the price row shrinks
-    marketSummaryFullscreenButton: {
-      flexShrink: 0,
-    },
-
     // Container for error state
     container: {
       flex: 1,
@@ -48,25 +43,6 @@ export const createStyles = ({ theme }: { theme: Theme }) =>
     positionsOrdersContainer: {
       paddingHorizontal: 16,
     },
-    chartSection: {
-      paddingTop: 0,
-      marginTop: 16,
-      position: 'relative',
-    },
-    chartTouchContainer: {
-      width: '100%',
-      position: 'relative',
-    },
-    // Invisible strip over the chart's left edge. iOS starts its back swipe
-    // from screen-left, which otherwise steals horizontal chart gestures.
-    chartEdgeGuard: {
-      position: 'absolute',
-      left: 0,
-      top: 0,
-      bottom: 0,
-      width: 15,
-      zIndex: 10,
-    },
     tabsSection: {
       paddingVertical: 8,
       // No horizontal padding - TabsList provides its own
@@ -78,7 +54,7 @@ export const createStyles = ({ theme }: { theme: Theme }) =>
       borderTopColor: theme.colors.border.muted,
       paddingHorizontal: 16,
       paddingTop: 16,
-      paddingBottom: 26,
+      paddingBottom: 24,
     },
     // Action buttons container
     actionsContainer: {

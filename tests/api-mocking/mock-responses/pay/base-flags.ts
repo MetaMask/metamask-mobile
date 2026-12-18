@@ -577,8 +577,14 @@ const BASE_CONFIRMATIONS_FLAGS = [
             {
               name: 'USDC',
               successRate: 100,
-              address: '0xaf88d065e77c8cc2239327c5edb3a432268e5831',
+              address: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
               chainId: '0xa4b1',
+            },
+            {
+              name: 'USDC',
+              successRate: 100,
+              address: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eb48',
+              chainId: '0x1',
             },
           ],
         },
@@ -713,9 +719,22 @@ const BASE_HOME_FLAGS = [
     ],
   },
   {
-    homeTMCU1209AbtestHomepageBalanceBreakdown: {
-      enabled: false,
-    },
+    homeTMCU1209AbtestHomepageBalanceBreakdownV2: [
+      {
+        name: 'control',
+        scope: {
+          value: 0,
+          type: 'percentage_rollout',
+        },
+      },
+      {
+        name: 'treatment',
+        scope: {
+          value: 1,
+          type: 'percentage_rollout',
+        },
+      },
+    ],
   },
   {
     homeTMCU470AbtestTrendingSections: {
@@ -833,9 +852,6 @@ const BASE_MONEY_ACCOUNT_FLAGS = [
     },
   },
   {
-    moneyActivityMockDataEnabled: false,
-  },
-  {
     moneyEnableActivityDetails: {
       enabled: true,
       minimumVersion: '7.83.0',
@@ -851,12 +867,6 @@ const BASE_MONEY_ACCOUNT_FLAGS = [
     moneyEnableMoneyAccount: {
       enabled: true,
       minimumVersion: '0.0.0',
-    },
-  },
-  {
-    moneyEnableOnboardingStepperAnimation: {
-      minimumVersion: '8.0.0',
-      enabled: true,
     },
   },
   {
@@ -876,15 +886,6 @@ const BASE_MONEY_ACCOUNT_FLAGS = [
 const BASE_PERPS_FLAGS = [
   {
     perpsAbtestButtonColor: 'monochrome',
-  },
-  {
-    perpsAdvancedChartEnabled: false,
-  },
-  {
-    perpsAdvancedChartEnabledV2: {
-      minimumVersion: '8.3.0',
-      enabled: true,
-    },
   },
   {
     perpsDefaultPayTokenWhenNoBalanceEnabled: {
@@ -1032,6 +1033,12 @@ const BASE_PERPS_FLAGS = [
     },
   },
   {
+    perpsSocialEnabled: {
+      minimumVersion: '8.17.0',
+      enabled: false,
+    },
+  },
+  {
     perpsMobileChase: {
       minimumVersion: '8.10.0',
       enabled: false,
@@ -1053,12 +1060,6 @@ const BASE_PERPS_FLAGS = [
     perpsShowFullAssetNames: {
       minimumVersion: '8.3.0',
       enabled: true,
-    },
-  },
-  {
-    perpsTerminalBackendEnabled: {
-      enabled: true,
-      minimumVersion: '8.3.0',
     },
   },
 ];
@@ -1263,18 +1264,6 @@ const BASE_STX_FLAGS = [
 ];
 
 const BASE_TMCU_FLAGS = [
-  {
-    tmcuActivityRedesignEnabled: {
-      enabled: true,
-      minimumVersion: '8.5.0',
-    },
-  },
-  {
-    tmcuTransactionsRedesignEnabled: {
-      enabled: true,
-      minimumVersion: '8.5.0',
-    },
-  },
   {
     walletHomeOnboardingSteps: {
       enabled: true,

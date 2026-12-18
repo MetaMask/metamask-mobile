@@ -1,5 +1,6 @@
 import { CaipChainId } from '@metamask/utils';
 import { IconName } from '@metamask/design-system-react-native';
+import { KeyringAccountType } from '@metamask/keyring-api';
 
 export interface Icon {
   /**
@@ -18,23 +19,6 @@ export interface Icon {
   testId: string;
 }
 
-export interface CopyToastOptions {
-  variant: 'Plain';
-  labelOptions: { label: string }[];
-  hasNoTimeout: boolean;
-  closeButtonOptions: {
-    variant: 'Icon';
-    iconName: IconName;
-    onPress: () => void;
-  };
-}
-
-export interface CopyToastRef {
-  // Keep legacy ToastRef structurally assignable without importing deprecated Toast types.
-  showToast(toastOptions: never): void;
-  closeToast(): void;
-}
-
 /**
  * Parameters for the copy operation.
  */
@@ -43,14 +27,6 @@ export interface CopyParams {
    * Callback function to execute when the copy action is successful
    */
   callback: () => Promise<void>;
-  /**
-   * Optional toast ref for legacy callers that need the row to show a toast.
-   */
-  toastRef?: React.RefObject<CopyToastRef | null>;
-  /**
-   * Toast message used when toastRef is provided.
-   */
-  toastMessage?: string;
 }
 
 export interface MultichainAddressRowProps {
@@ -67,6 +43,11 @@ export interface MultichainAddressRowProps {
    */
   address: string;
   /**
+   * Keyring account type, used to show a label such as "Native SegWit"
+   * beside the network name
+   */
+  accountType?: KeyringAccountType;
+  /**
    * Copy operation parameters
    */
   copyParams?: CopyParams;
@@ -82,4 +63,10 @@ export interface MultichainAddressRowProps {
    * Optional test ID for testing purposes
    */
   testID?: string;
+
+  /**
+   * Optional Tailwind classes for the row container. Spread onto the root
+   * `Box` after the default `gap-4 p-4`, so it replaces those defaults.
+   */
+  className?: string;
 }

@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect, useCallback } from 'react';
+import React, { useMemo, useEffect, useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import {
   Box,
+  FontWeight,
   SensitiveText,
   SensitiveTextLength,
   Text,
@@ -18,6 +19,7 @@ import {
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { Image } from 'expo-image';
 import { useNavigation } from '@react-navigation/native';
+import { PullToRefresh } from '../../../../../component-library/components-temp/PullToRefresh';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import PredictActivity from '../../components/PredictActivity/PredictActivity';
 import {
@@ -29,8 +31,9 @@ import {
 import { usePredictActivity } from '../../hooks/usePredictActivity';
 import { formatCents, formatPrice } from '../../utils/format';
 import { isActionableClaimablePosition } from '../../utils/positions';
-import { strings } from '../../../../../../locales/i18n';
+import I18n, { strings } from '../../../../../../locales/i18n';
 import Engine from '../../../../../core/Engine';
+import { getIntlDateTimeFormatter } from '../../../../../util/intl';
 import { PredictEventValues } from '../../constants/eventNames';
 import { TraceName } from '../../../../../util/trace';
 import { usePredictMeasurement } from '../../hooks/usePredictMeasurement';
@@ -51,7 +54,7 @@ interface PredictTransactionsViewProps {
    */
   claimPendingPositions?: PredictPosition[];
   onClaimPendingPositionsRefresh?: () => Promise<unknown> | void;
-  emptyState?: React.ReactNode;
+  emptyState?: React.ReactElement | null;
   transactions?: unknown[];
   tabLabel?: string;
   isVisible?: boolean;
@@ -140,7 +143,7 @@ const ClaimPendingPositionRow = ({
         position.id,
       )}
     >
-      <Box twClassName="h-10 w-10 items-center justify-center rounded-full bg-muted mr-3 overflow-hidden mt-1">
+      <Box className="mr-3 mt-1 size-10 items-center justify-center overflow-hidden rounded-full bg-muted">
         {position.icon ? (
           <Image
             source={{ uri: position.icon }}
@@ -150,16 +153,20 @@ const ClaimPendingPositionRow = ({
         ) : null}
       </Box>
 
-      <Box twClassName="flex-1">
-        <Text variant={TextVariant.BodyMd} numberOfLines={1}>
+      <Box className="flex-1">
+        <Text
+          fontWeight={FontWeight.Medium}
+          numberOfLines={1}
+          variant={TextVariant.BodyMd}
+        >
           {positionTitle}
         </Text>
-        <Text variant={TextVariant.BodySm} twClassName="text-alternative">
+        <Text variant={TextVariant.BodySm} className="text-alternative">
           {position.title}
         </Text>
       </Box>
 
-      <Box twClassName="items-end ml-3">
+      <Box className="ml-3 items-end">
         <SensitiveText
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
@@ -200,7 +207,7 @@ const getDateGroupLabel = (
   }
 
   // Format all other dates as "MMM D" (e.g., "Jan 15") to match Perps
-  const formatter = new Intl.DateTimeFormat('en-US', {
+  const formatter = getIntlDateTimeFormatter(I18n.locale, {
     month: 'short',
     day: 'numeric',
   });
@@ -219,6 +226,8 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
   shouldTrackActivityViewed = true,
 }) => {
   const tw = useTailwind();
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const {
     activity,
     error,
@@ -432,23 +441,29 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
 
   const renderSectionHeader = useCallback(
     ({ section }: { section: ActivitySection }) => (
-      <Box twClassName="bg-default px-2 pt-3" testID={section.testID}>
+      // Horizontal padding follows the rows so the date label lines up with
+      // them. bg-default is required because the headers are sticky.
+      <Box
+        style={tw.style('bg-default px-2 pt-4 pb-1', activityContainerStyle)}
+        testID={section.testID}
+      >
         <Text
           variant={TextVariant.BodyMd}
-          twClassName="text-alternative font-semibold"
+          color={TextColor.TextAlternative}
+          fontWeight={FontWeight.Medium}
         >
           {section.title}
         </Text>
       </Box>
     ),
-    [],
+    [activityContainerStyle, tw],
   );
 
   const renderItem = useCallback(
     ({ item }: { item: HistoryItem }) => {
       if (item.kind === 'claimPending') {
         return (
-          <Box twClassName="py-1">
+          <Box className="py-1">
             <ClaimPendingPositionRow
               containerStyle={activityContainerStyle}
               isPrivacyMode={isPrivacyMode}
@@ -459,7 +474,7 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
       }
 
       return (
-        <Box twClassName="py-1">
+        <Box className="py-1">
           <PredictActivity
             item={item.activity}
             containerStyle={activityContainerStyle}
@@ -495,13 +510,32 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
   const hasFooterError =
     Boolean(error) && hasContentSections && (!hasActivityItems || hasNextPage);
 
-  const handleRefresh = useCallback(async () => {
-    await Promise.all([refetchActivity(), onClaimPendingPositionsRefresh?.()]);
+  const refreshAll = useCallback(async (): Promise<boolean> => {
+    const [activityResult, claimResult] = await Promise.allSettled([
+      (async () => refetchActivity())(),
+      (async () => onClaimPendingPositionsRefresh?.())(),
+    ]);
+    return (
+      activityResult.status === 'rejected' ||
+      activityResult.value.isError ||
+      claimResult.status === 'rejected'
+    );
   }, [onClaimPendingPositionsRefresh, refetchActivity]);
 
+  const handleRefresh = useCallback(async () => {
+    setRefreshFailed(false);
+    setIsRefreshing(true);
+    try {
+      const failed = await refreshAll();
+      setRefreshFailed(failed);
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [refreshAll]);
+
   const handleRetry = useCallback(() => {
-    void handleRefresh();
-  }, [handleRefresh]);
+    void refreshAll();
+  }, [refreshAll]);
 
   const renderFooter = useCallback(() => {
     if (
@@ -510,7 +544,7 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
       (hasFooterError && isRefetching)
     ) {
       return (
-        <Box twClassName="items-center justify-center py-4">
+        <Box className="items-center justify-center py-4">
           <ActivityIndicator
             size="small"
             testID={
@@ -527,10 +561,10 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
 
     return (
       <Box
-        twClassName="items-center justify-center gap-2 py-4"
+        className="items-center justify-center gap-2 py-4"
         testID={PREDICT_TRANSACTIONS_VIEW_TEST_IDS.FOOTER_ERROR_STATE}
       >
-        <Text variant={TextVariant.BodySm} twClassName="text-alternative">
+        <Text variant={TextVariant.BodySm} className="text-alternative">
           {strings('predict.error.description_short')}
         </Text>
         <Pressable
@@ -538,7 +572,7 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
           onPress={handleRetry}
           testID={PREDICT_TRANSACTIONS_VIEW_TEST_IDS.FOOTER_RETRY_BUTTON}
         >
-          <Text variant={TextVariant.BodyMd} twClassName="text-primary-default">
+          <Text variant={TextVariant.BodyMd} className="text-primary-default">
             {strings('predict.error.retry')}
           </Text>
         </Pressable>
@@ -556,8 +590,8 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
     (isLoading || (Boolean(error) && isFetching)) && !hasContentSections;
   const shouldShowErrorState = Boolean(error) && !hasContentSections;
 
-  const renderContent = shouldShowLoadingState ? (
-    <Box twClassName="items-center justify-center h-full">
+  const listEmptyContent = shouldShowLoadingState ? (
+    <Box className="flex-1 items-center justify-center">
       <ActivityIndicator
         size="small"
         testID={PREDICT_TRANSACTIONS_VIEW_TEST_IDS.ACTIVITY_INDICATOR}
@@ -568,38 +602,53 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
       onRetry={handleRetry}
       testID={PREDICT_TRANSACTIONS_VIEW_TEST_IDS.ERROR_STATE}
     />
-  ) : sections.length === 0 ? (
+  ) : !hasContentSections ? (
     (emptyState ?? (
-      <Box twClassName="items-center justify-center py-10">
+      <Box className="items-center justify-center py-10">
         <TabEmptyState
           description={strings('predict.transactions.no_transactions')}
         />
       </Box>
     ))
-  ) : (
-    <SectionList<HistoryItem, ActivitySection>
-      sections={sections}
-      keyExtractor={keyExtractor}
-      renderItem={renderItem}
-      renderSectionHeader={renderSectionHeader}
-      contentContainerStyle={tw.style('p-2', containerStyle)}
-      showsVerticalScrollIndicator={false}
-      style={tw.style('flex-1')}
-      stickySectionHeadersEnabled
-      refreshing={isRefetching}
-      onRefresh={() => {
-        void handleRefresh();
-      }}
-      onEndReached={handleEndReached}
-      onEndReachedThreshold={0.5}
-      ListFooterComponent={renderFooter}
-      maxToRenderPerBatch={20}
-      initialNumToRender={20}
-      windowSize={12}
-    />
-  );
+  ) : null;
 
-  return <Box twClassName="flex-1">{renderContent}</Box>;
+  return (
+    <PullToRefresh
+      refreshing={isRefreshing}
+      onRefresh={handleRefresh}
+      isActive={(isVisible ?? true) && (isRefreshing || hasContentSections)}
+      updatedAnnouncement={
+        refreshFailed ? strings('predict.error.description_short') : undefined
+      }
+    >
+      {({ scrollProps, refreshControl, renderScrollComponent }) => (
+        <SectionList<HistoryItem, ActivitySection>
+          sections={sections}
+          keyExtractor={keyExtractor}
+          renderItem={renderItem}
+          renderSectionHeader={renderSectionHeader}
+          contentContainerStyle={
+            hasContentSections
+              ? tw.style('p-2', containerStyle)
+              : tw.style('grow')
+          }
+          showsVerticalScrollIndicator={false}
+          style={tw.style('flex-1')}
+          stickySectionHeadersEnabled
+          {...scrollProps}
+          renderScrollComponent={renderScrollComponent}
+          refreshControl={refreshControl}
+          onEndReached={hasContentSections ? handleEndReached : undefined}
+          onEndReachedThreshold={0.5}
+          ListEmptyComponent={listEmptyContent}
+          ListFooterComponent={renderFooter}
+          maxToRenderPerBatch={20}
+          initialNumToRender={20}
+          windowSize={12}
+        />
+      )}
+    </PullToRefresh>
+  );
 };
 
 export default PredictTransactionsView;

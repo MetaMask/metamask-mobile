@@ -4,7 +4,6 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import { Image } from 'expo-image';
 import React from 'react';
 import { strings } from '../../../../../locales/i18n';
-import Routes from '../../../../constants/navigation/Routes';
 import {
   fireSwitchHaptic,
   ImpactFeedbackStyle,
@@ -21,9 +20,11 @@ import {
   type UseNotificationPreferencesResult,
 } from '../../SocialLeaderboard/NotificationPreferences/hooks';
 import { NotificationPreferencesSelectorsIDs } from '../../SocialLeaderboard/NotificationPreferences/NotificationPreferences.testIds';
+import { navigateToSocialV1Profile } from '../../SocialLeaderboard/navigation/navigateToSocialV1Profile';
 import SocialAINotificationPreferencesContent from './SocialAINotificationPreferencesContent';
 
 const mockNavigate = jest.fn();
+const mockNavigateToSocialV1Profile = jest.mocked(navigateToSocialV1Profile);
 let mockIsSocialLeaderboardEnabled = true;
 
 jest.mock('@react-navigation/native', () => {
@@ -42,6 +43,13 @@ jest.mock(
   '../../../../selectors/featureFlagController/socialLeaderboard',
   () => ({
     selectSocialLeaderboardEnabled: () => mockIsSocialLeaderboardEnabled,
+  }),
+);
+
+jest.mock(
+  '../../SocialLeaderboard/navigation/navigateToSocialV1Profile',
+  () => ({
+    navigateToSocialV1Profile: jest.fn(),
   }),
 );
 
@@ -381,7 +389,7 @@ describe('SocialAINotificationPreferencesContent', () => {
     ).toBe(true);
   });
 
-  it('navigates to the trader profile when a trader row is pressed', () => {
+  it('navigates to the Social V1 profile when a trader row is pressed', () => {
     mockUseFollowedTraders.mockReturnValue(
       makeFollowedTradersResult({ traders: followedTraders }),
     );
@@ -394,10 +402,16 @@ describe('SocialAINotificationPreferencesContent', () => {
       ),
     );
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.PROFILE, {
-      traderId: 'trader-1',
-      traderName: 'trader1',
-    });
+    expect(mockNavigateToSocialV1Profile).toHaveBeenCalledWith(
+      expect.any(Object),
+      {
+        traderId: 'trader-1',
+        traderName: 'trader1',
+        traderAddress: followedTraders[0].address,
+        traderAvatarUri: followedTraders[0].avatarUri,
+      },
+    );
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('omits the global push toggle when showPushToggle is false', () => {

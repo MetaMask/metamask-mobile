@@ -1,14 +1,17 @@
 import { Assertions, Gestures, Matchers, Utilities } from '../framework';
 import { computeProLimitPriceForPercentPreset } from '../helpers/perps/perps-smoke-helpers';
 import { PerpsOrderViewSelectorsIDs } from '../../app/components/UI/Perps/Perps.testIds';
+import { PostTradeShareBottomSheetSelectorsIDs } from '../../app/components/Views/SocialLeaderboard/PostTradeShareBottomSheet/PostTradeShareBottomSheet.testIds';
 import PerpsHomeView from '../page-objects/Perps/PerpsHomeView';
 import PerpsMarketDetailsView from '../page-objects/Perps/PerpsMarketDetailsView';
 import PerpsMarketListView from '../page-objects/Perps/PerpsMarketListView';
+import PerpsModeSelectionBottomSheet from '../page-objects/Perps/PerpsModeSelectionBottomSheet';
 import PerpsOnboarding from '../page-objects/Perps/PerpsOnboarding';
 import PerpsOrderView from '../page-objects/Perps/PerpsOrderView';
 import PerpsProMarketView from '../page-objects/Perps/PerpsProMarketView';
 import TransactionPayConfirmation from '../page-objects/Confirmation/TransactionPayConfirmation';
-import WalletView from '../page-objects/wallet/WalletView';
+import TabBarComponent from '../page-objects/wallet/TabBarComponent';
+import WalletActionsBottomSheet from '../page-objects/wallet/WalletActionsBottomSheet';
 
 /** Presence probe for optional Perps UI (tutorial / tooltip). Keep short — smoke fixtures pre-grant notifications and usually skip GTM. */
 const PERPS_OPTIONAL_UI_PROBE_MS = 1_000;
@@ -75,6 +78,27 @@ export const dismissPerpsOnboardingTutorialIfPresent =
   };
 
 /**
+ * Completes the one-time "Choose how you trade" chooser with Lite when shown.
+ * Trade → Perps opens it when perpsProModeEnabled is on and no selection is
+ * stored; app data is wiped per test, so this fires on every SmokePerps run.
+ * Pro specs select a market in Lite first, then switch via
+ * switchToPerpsProMode(). No-op (short probe) when pro mode is disabled.
+ */
+export const completePerpsModeSelectionIfPresent = async (): Promise<void> => {
+  if (
+    !(await PerpsModeSelectionBottomSheet.isChooserPresent(
+      PERPS_OPTIONAL_UI_PROBE_MS,
+    ))
+  ) {
+    return; // Chooser not shown.
+  }
+
+  // Throws on failure: callers run this inside executeWithRetry, which
+  // re-enters the whole Trade → Perps path for the next attempt.
+  await PerpsModeSelectionBottomSheet.selectLiteMode();
+};
+
+/**
  * Dismisses the post-order "Turn on notifications" bottom sheet when shown.
  * Blocks navigation until closed (first successful perps order with push disabled).
  * Smoke specs that set `PERPS_SMOKE_PERMISSIONS` should no-op within the short probe.
@@ -103,6 +127,31 @@ export const dismissPerpsNotificationTooltipIfPresent =
       // Tooltip shown but dismiss failed — leave for caller / next attempt.
     }
   };
+
+/**
+ * Social V1 opens the post-trade share sheet ("Order complete") over market
+ * details after a market order fills. Close it so the test continues on
+ * market details.
+ */
+export const dismissPostTradeShareSheetIfPresent = async (): Promise<void> => {
+  // Probe the close button: a probe on the sheet container did not find the
+  // open sheet on the Android emulator.
+  const closeButton = Matchers.getElementByID(
+    PostTradeShareBottomSheetSelectorsIDs.CLOSE_BUTTON,
+  );
+  if (
+    !(await Utilities.isElementVisible(closeButton, PERPS_OPTIONAL_UI_PROBE_MS))
+  ) {
+    return;
+  }
+  await Gestures.waitAndTap(closeButton, {
+    elemDescription: 'Post-trade share sheet close button',
+  });
+  await Assertions.expectElementToNotBeVisible(
+    Matchers.getElementByID(PostTradeShareBottomSheetSelectorsIDs.CLOSE_BUTTON),
+    { description: 'Post-trade share sheet should close' },
+  );
+};
 
 /**
  * Checks if the position is open by checking if the close button is visible.
@@ -148,6 +197,52 @@ export const waitForOrderScreenVisible = async (
   throw new Error(`Order screen not visible after ${timeout}ms`);
 };
 
+/**
+ * Opens Perps from the wallet and waits until the Perps home search control is
+ * visible.
+ *
+ * Uses Trade → Perps (same actions-sheet entry as Predict withdraw / deposit
+ * smokes). Unlike Predict, the Perps button is gated by the one-time Lite/Pro
+ * chooser when perpsProModeEnabled is on and no selection is stored — completed
+ * with Lite here; Pro callers switch afterwards via switchToPerpsProMode().
+ * Homepage Perps section scroll alone is insufficient: AB placement and
+ * deferred mount can leave the section below a short scroll budget, so #37617
+ * retries kept repeating the same 2-scroll miss
+ * (`Element not found within scroll limit of 2 scrolls`).
+ */
+export const openPerpsHomeFromWallet = async (): Promise<void> => {
+  await Utilities.executeWithRetry(
+    async () => {
+      if (
+        await Utilities.isElementVisible(
+          PerpsMarketListView.homeSearchToggle,
+          1_000,
+        )
+      ) {
+        return;
+      }
+
+      await TabBarComponent.tapActions();
+      await WalletActionsBottomSheet.tapPerpsButton();
+      await completePerpsModeSelectionIfPresent();
+      await dismissPerpsOnboardingTutorialIfPresent();
+      await Assertions.expectElementToBeVisible(
+        PerpsMarketListView.homeSearchToggle,
+        {
+          description: 'Perps home search control is visible',
+          timeout: 10_000,
+        },
+      );
+    },
+    {
+      timeout: 60_000,
+      interval: 1_000,
+      description: 'open Perps home from wallet',
+      elemDescription: 'Perps home search control',
+    },
+  );
+};
+
 export type PerpsPositionDirection = 'long' | 'short';
 
 export type PerpsLimitPricePreset = 'Mid' | 'Bid' | 'Ask' | number;
@@ -159,7 +254,7 @@ export const navigateToPerpsOrderEntry = async (
   symbol: string,
   direction: PerpsPositionDirection,
 ): Promise<void> => {
-  await WalletView.scrollAndTapPerpsSection();
+  await openPerpsHomeFromWallet();
   await PerpsMarketListView.selectMarketAndTapOrderSide(symbol, direction);
 };
 
@@ -172,9 +267,8 @@ export const navigateToPerpsOrderEntry = async (
  * Requires the `confirmations_pay_post_quote` → `perpsWithdraw` flag enabled.
  */
 export const openPerpsWithdrawPayConfirmation = async (): Promise<void> => {
-  await WalletView.scrollAndTapPerpsSection();
+  await openPerpsHomeFromWallet();
   await dismissPerpsOnboardingTutorialIfPresent();
-  await PerpsHomeView.tapExploreCryptoIfVisible();
   await PerpsHomeView.waitForWithdrawButton();
 
   await Utilities.executeWithRetry(
@@ -213,15 +307,13 @@ export const placeLimitOrderAtPreset = async (
 ): Promise<void> => {
   await navigateToPerpsOrderEntry(symbol, direction);
   await waitForOrderScreenVisible();
-  await PerpsOrderView.openOrderTypeSelector();
-  await PerpsOrderView.selectLimitOrderType();
+  await PerpsOrderView.toggleOrderTypeToLimit();
+  await PerpsOrderView.openLimitPriceEditor();
 
   if (typeof preset === 'number') {
     await PerpsOrderView.setLimitPricePresetPercent(preset);
-  } else if (preset === 'Mid') {
-    await PerpsOrderView.setLimitPricePreset(preset);
   } else {
-    await PerpsOrderView.setLimitPricePresetNamed(preset);
+    await PerpsOrderView.setLimitPricePreset(preset);
   }
 
   await PerpsOrderView.confirmLimitPrice();
@@ -229,6 +321,20 @@ export const placeLimitOrderAtPreset = async (
   await dismissPerpsNotificationTooltipIfPresent();
   await PerpsMarketDetailsView.waitForScreenReady();
   await PerpsMarketDetailsView.expectCompactOpenOrderVisible({ direction });
+};
+
+/**
+ * Taps Place order on the order screen, closes the optional post-order sheets
+ * and waits for market details to show the open position.
+ */
+export const placeOrderAndWaitForOpenPosition = async (): Promise<void> => {
+  await PerpsOrderView.tapPlaceOrderButton();
+  // The share sheet sits over the notification tooltip; a tooltip tap while
+  // the sheet is open can land on the sheet and open Activity instead.
+  await dismissPostTradeShareSheetIfPresent();
+  await dismissPerpsNotificationTooltipIfPresent();
+  await PerpsMarketDetailsView.waitForScreenReady();
+  await PerpsMarketDetailsView.expectClosePositionButtonVisible();
 };
 
 export const openPosition = async (
@@ -239,14 +345,11 @@ export const openPosition = async (
   // Wait for order screen + fees row before tap
   await waitForOrderScreenVisible();
   await PerpsOrderView.waitForFeesReady();
-  await PerpsOrderView.tapPlaceOrderButton();
-  await dismissPerpsNotificationTooltipIfPresent();
-  await PerpsMarketDetailsView.waitForScreenReady();
-  await PerpsMarketDetailsView.expectClosePositionButtonVisible();
+  await placeOrderAndWaitForOpenPosition();
 };
 
 /**
- * From Perps home (Lite mode), switches to Pro mode and waits for the Pro view.
+ * From a Lite market screen, switches to Pro mode and waits for the Pro view.
  * Handles the optional mode-selection bottom sheet confirmation.
  */
 export const switchToPerpsProMode = async (): Promise<void> => {
@@ -261,7 +364,7 @@ export const switchToPerpsProMode = async (): Promise<void> => {
 export const navigateToPerpsProEntry = async (
   symbol: string,
 ): Promise<void> => {
-  await WalletView.scrollAndTapPerpsSection();
+  await openPerpsHomeFromWallet();
   await dismissPerpsOnboardingTutorialIfPresent();
   await PerpsMarketListView.selectMarket(symbol);
   await switchToPerpsProMode();
@@ -275,13 +378,14 @@ export const navigateToPerpsProEntry = async (
 export const openPositionInPro = async (
   symbol: string,
   direction: PerpsPositionDirection,
+  providerId?: string,
 ): Promise<void> => {
   await PerpsProMarketView.selectDirection(direction);
   await PerpsProMarketView.enterSize('500');
   await PerpsProMarketView.waitForFeesReady();
   await PerpsProMarketView.tapPlaceOrderButton();
   await dismissPerpsNotificationTooltipIfPresent();
-  await PerpsProMarketView.waitForPositionRow(symbol);
+  await PerpsProMarketView.waitForPositionRow(symbol, undefined, providerId);
 };
 
 /**

@@ -9,15 +9,17 @@ import {
   formatCents,
   formatPositionSize,
   calculateNetAmount,
-  formatPriceWithSubscriptNotation,
   formatGameStartTime,
   formatMarketEndDate,
   formatPredictUnrealizedPnLStringParts,
   getCashoutInfoText,
 } from './format';
 import { Recurrence, PredictSeries } from '../types';
+import I18n from '../../../../../locales/i18n';
 
 jest.mock('../../../../../locales/i18n', () => ({
+  __esModule: true,
+  default: { locale: 'en', translations: { en: {}, de: {} } },
   strings: jest.fn(
     (key: string, params?: Record<string, string>) =>
       `${key}:${JSON.stringify(params)}`,
@@ -127,6 +129,15 @@ describe('format utils', () => {
         // Assert
         expect(result).toBe('0%');
       });
+
+      it.each([Infinity, -Infinity])(
+        'returns default value for %s',
+        (value) => {
+          const result = formatPercentage(value);
+
+          expect(result).toBe('0%');
+        },
+      );
 
       it('returns default value for empty string', () => {
         // Arrange & Act
@@ -467,6 +478,12 @@ describe('format utils', () => {
       const result = formatPrice('abc');
 
       // Assert
+      expect(result).toBe('$0.00');
+    });
+
+    it.each([Infinity, -Infinity])('returns default value for %s', (value) => {
+      const result = formatPrice(value);
+
       expect(result).toBe('$0.00');
     });
 
@@ -984,6 +1001,16 @@ describe('format utils', () => {
       expect(result).toBe('0');
     });
 
+    it('keeps the English format in other languages until callers drop the hard-coded $', () => {
+      const originalLocale = I18n.locale;
+      I18n.locale = 'de';
+
+      const results = [formatVolume(1500000), formatVolume(2500)];
+      I18n.locale = originalLocale;
+
+      expect(results).toEqual(['1.5M', '2.5k']);
+    });
+
     it('returns 0 for invalid string', () => {
       const result = formatVolume('abc');
 
@@ -1208,6 +1235,12 @@ describe('format utils', () => {
       expect(result).toBe('0¢');
     });
 
+    it.each([Infinity, -Infinity])('returns 0¢ for %s', (value) => {
+      const result = formatCents(value);
+
+      expect(result).toBe('0¢');
+    });
+
     it('returns 0¢ for empty string', () => {
       const result = formatCents('');
 
@@ -1292,6 +1325,12 @@ describe('format utils', () => {
 
     it('returns 0 for NaN input', () => {
       const result = formatPositionSize('not-a-number');
+
+      expect(result).toBe('0');
+    });
+
+    it.each([Infinity, -Infinity])('returns 0 for %s', (value) => {
+      const result = formatPositionSize(value);
 
       expect(result).toBe('0');
     });
@@ -1626,570 +1665,6 @@ describe('format utils', () => {
     });
   });
 
-  describe('formatPriceWithSubscriptNotation', () => {
-    describe('Regular price formatting', () => {
-      it('formats regular price with 2 decimals', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(1.99);
-
-        // Assert
-        expect(result).toBe('$1.99');
-      });
-
-      it('formats price with 4 decimals when needed', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.144566);
-
-        // Assert
-        expect(result).toBe('$0.1446');
-      });
-
-      it('formats large price correctly', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(1234.56);
-
-        // Assert
-        expect(result).toBe('$1,234.56');
-      });
-
-      it('formats whole number with 2 decimals', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(100);
-
-        // Assert
-        expect(result).toBe('$100.00');
-      });
-
-      it('formats price with minimum 2 decimals', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(5.5);
-
-        // Assert
-        expect(result).toBe('$5.50');
-      });
-
-      it('formats very large price correctly', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(1000000.99);
-
-        // Assert
-        expect(result).toBe('$1,000,000.99');
-      });
-
-      it('formats price between 0.0001 and 1', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.5678);
-
-        // Assert
-        expect(result).toBe('$0.5678');
-      });
-
-      it('truncates to 2 decimals for prices >= 1 with extra decimal places', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(2285.013);
-
-        // Assert
-        expect(result).toBe('$2,285.01');
-      });
-
-      it('truncates to 2 decimals for prices >= 1 with 4 decimal places', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(1.2345);
-
-        // Assert
-        expect(result).toBe('$1.23');
-      });
-    });
-
-    describe('Zero value', () => {
-      it('returns dash for zero number', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0);
-
-        // Assert
-        expect(result).toBe('—');
-      });
-
-      it('returns dash for zero string', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation('0');
-
-        // Assert
-        expect(result).toBe('—');
-      });
-
-      it('returns dash for 0.00', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation('0.00');
-
-        // Assert
-        expect(result).toBe('—');
-      });
-
-      it('returns dash for 0.0000', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.0);
-
-        // Assert
-        expect(result).toBe('—');
-      });
-    });
-
-    describe('Very small values with subscript notation', () => {
-      it('formats 0.00000614 with subscript notation (5 leading zeros)', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.00000614);
-
-        // Assert
-        expect(result).toBe('$0.0₅614');
-      });
-
-      it('formats 0.00001 with subscript notation (4 leading zeros)', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.00001);
-
-        // Assert
-        expect(result).toBe('$0.0₄1');
-      });
-
-      it('formats 0.000001 with subscript notation (5 leading zeros)', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.000001);
-
-        // Assert
-        expect(result).toBe('$0.0₅1');
-      });
-
-      it('formats 0.0000001234 with subscript notation (6 leading zeros)', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.0000001234);
-
-        // Assert
-        expect(result).toBe('$0.0₆1234');
-      });
-
-      it('formats 0.00000999 with subscript notation (5 leading zeros)', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.00000999);
-
-        // Assert
-        expect(result).toBe('$0.0₅999');
-      });
-
-      it('formats 0.000000001 with subscript notation (8 leading zeros)', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.000000001);
-
-        // Assert
-        expect(result).toBe('$0.0₈1');
-      });
-
-      it('formats 0.0000000123 with subscript notation (7 leading zeros)', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.0000000123);
-
-        // Assert
-        expect(result).toBe('$0.0₇123');
-      });
-
-      it('formats 0.00000005 with subscript notation (7 leading zeros)', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.00000005);
-
-        // Assert
-        expect(result).toBe('$0.0₇5');
-      });
-
-      it('formats 0.000000123456 with subscript notation showing 4 significant digits', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.000000123456);
-
-        // Assert
-        expect(result).toBe('$0.0₆1234');
-      });
-    });
-
-    describe('Boundary values', () => {
-      it('formats 0.0001 without subscript (at boundary)', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.0001);
-
-        // Assert
-        expect(result).toBe('$0.0001');
-      });
-
-      it('formats 0.00009 with subscript (4 leading zeros)', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.00009);
-
-        // Assert
-        expect(result).toBe('$0.0₄9');
-      });
-
-      it('formats 0.0000999 with subscript (4 leading zeros)', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.0000999);
-
-        // Assert
-        expect(result).toBe('$0.0₄999');
-      });
-
-      it('formats 0.00001 with subscript (4 leading zeros - at threshold)', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.00001);
-
-        // Assert
-        expect(result).toBe('$0.0₄1');
-      });
-
-      it('formats 0.001 without subscript', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.001);
-
-        // Assert
-        expect(result).toBe('$0.001');
-      });
-
-      it('formats 0.01 without subscript', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.01);
-
-        // Assert
-        expect(result).toBe('$0.01');
-      });
-
-      it('formats 0.1 without subscript', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.1);
-
-        // Assert
-        expect(result).toBe('$0.10');
-      });
-
-      it('formats 1 with 2 decimals', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(1);
-
-        // Assert
-        expect(result).toBe('$1.00');
-      });
-    });
-
-    describe('String input', () => {
-      it('handles string input for regular price', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation('1.99');
-
-        // Assert
-        expect(result).toBe('$1.99');
-      });
-
-      it('handles string input for very small value', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation('0.00000614');
-
-        // Assert
-        expect(result).toBe('$0.0₅614');
-      });
-
-      it('handles string input with many decimals', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation('0.144566');
-
-        // Assert
-        expect(result).toBe('$0.1446');
-      });
-
-      it('handles string input for large value', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation('1234.56');
-
-        // Assert
-        expect(result).toBe('$1,234.56');
-      });
-
-      it('handles string input for whole number', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation('100');
-
-        // Assert
-        expect(result).toBe('$100.00');
-      });
-    });
-
-    describe('Invalid input', () => {
-      it('returns $0.00 for NaN string', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation('not-a-number');
-
-        // Assert
-        expect(result).toBe('$0.00');
-      });
-
-      it('returns $0.00 for invalid string', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation('abc');
-
-        // Assert
-        expect(result).toBe('$0.00');
-      });
-
-      it('returns $0.00 for empty string', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation('');
-
-        // Assert
-        expect(result).toBe('$0.00');
-      });
-
-      it('returns $0.00 for NaN', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(NaN);
-
-        // Assert
-        expect(result).toBe('$0.00');
-      });
-
-      it('returns $0.00 for undefined converted to NaN', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(
-          undefined as unknown as number,
-        );
-
-        // Assert
-        expect(result).toBe('$0.00');
-      });
-    });
-
-    describe('Edge cases with trailing zeros', () => {
-      it('trims trailing zeros from significant digits', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.00001);
-
-        // Assert
-        expect(result).toBe('$0.0₄1');
-      });
-
-      it('handles value with all trailing zeros after first digit', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.00005);
-
-        // Assert
-        expect(result).toBe('$0.0₄5');
-      });
-
-      it('keeps at least 2 significant digits when all 4 are zeros', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.00001);
-
-        // Assert
-        expect(result).toBe('$0.0₄1');
-      });
-
-      it('handles value with 2 significant digits', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.000012);
-
-        // Assert
-        expect(result).toBe('$0.0₄12');
-      });
-
-      it('handles value with 3 significant digits', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.0000123);
-
-        // Assert
-        expect(result).toBe('$0.0₄123');
-      });
-
-      it('handles value with 4 significant digits and no trailing zeros', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.00001234);
-
-        // Assert
-        expect(result).toBe('$0.0₄1234');
-      });
-    });
-
-    describe('Subscript with different leading zero counts', () => {
-      it('uses subscript 4 for 4 leading zeros', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.00001);
-
-        // Assert
-        expect(result).toBe('$0.0₄1');
-      });
-
-      it('uses subscript 5 for 5 leading zeros', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.000001);
-
-        // Assert
-        expect(result).toBe('$0.0₅1');
-      });
-
-      it('uses subscript 6 for 6 leading zeros', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.0000001);
-
-        // Assert
-        expect(result).toBe('$0.0₆1');
-      });
-
-      it('uses subscript 7 for 7 leading zeros', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.00000001);
-
-        // Assert
-        expect(result).toBe('$0.0₇1');
-      });
-
-      it('uses subscript 8 for 8 leading zeros', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.000000001);
-
-        // Assert
-        expect(result).toBe('$0.0₈1');
-      });
-
-      it('uses subscript 10 for 10 leading zeros', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.00000000001);
-
-        // Assert
-        expect(result).toBe('$0.0₁₀1');
-      });
-    });
-
-    describe('with currencyCode param', () => {
-      it('defaults to USD when no currencyCode is provided', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(1.99);
-
-        // Assert
-        expect(result).toBe('$1.99');
-      });
-
-      it('formats regular price with EUR', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(1.99, 'EUR');
-
-        // Assert
-        expect(result).toBe('€1.99');
-      });
-
-      it('formats price with up to 4 decimal places with EUR', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.144566, 'EUR');
-
-        // Assert
-        expect(result).toBe('€0.1446');
-      });
-
-      it('formats large price with GBP (not in symbol map, uses suffix)', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(1234.56, 'GBP');
-
-        // Assert
-        expect(result).toBe('1,234.56 GBP');
-      });
-
-      it('accepts lowercase currency code', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(99.99, 'eur');
-
-        // Assert
-        expect(result).toBe('€99.99');
-      });
-
-      it('formats subscript value with EUR symbol', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.00000614, 'EUR');
-
-        // Assert
-        expect(result).toBe('€0.0₅614');
-      });
-
-      it('caps digits after the subscript when maxDigitsAfterSubscript is set', () => {
-        const result = formatPriceWithSubscriptNotation(0.00003415, 'USD', {
-          maxDigitsAfterSubscript: 2,
-        });
-        expect(result).toBe('$0.0₄34');
-      });
-
-      it('formats subscript value with GBP (not in symbol map, uses suffix)', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.00001, 'GBP');
-
-        // Assert
-        expect(result).toBe('0.0₄1 GBP');
-      });
-
-      it('returns dash for zero regardless of currency', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0, 'EUR');
-
-        // Assert
-        expect(result).toBe('—');
-      });
-
-      it('formats whole number with EUR showing 2 decimals', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(100, 'EUR');
-
-        // Assert
-        expect(result).toBe('€100.00');
-      });
-
-      it('uses currency code as suffix for currencies not in the symbol map (e.g. PLN)', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.00001263, 'PLN');
-
-        // Assert
-        expect(result).toBe('0.0₄1263 PLN');
-      });
-
-      it('uses currency code as suffix for subscript values with unknown currency', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.00000614, 'CHF');
-
-        // Assert
-        expect(result).toBe('0.0₅614 CHF');
-      });
-
-      it('accepts lowercase unknown currency code and uppercases it as suffix', () => {
-        // Arrange & Act
-        const result = formatPriceWithSubscriptNotation(0.00001, 'pln');
-
-        // Assert
-        expect(result).toBe('0.0₄1 PLN');
-      });
-    });
-
-    it.each([
-      [0, '—'],
-      [0.01, '$0.01'],
-      [0.1, '$0.10'],
-      [1, '$1.00'],
-      [1.99, '$1.99'],
-      [5.5, '$5.50'],
-      [10, '$10.00'],
-      [100, '$100.00'],
-      [1234.56, '$1,234.56'],
-      [0.144566, '$0.1446'],
-      [0.5678, '$0.5678'],
-      [0.001, '$0.001'],
-      [0.0001, '$0.0001'],
-      [0.00001, '$0.0₄1'],
-      [0.000001, '$0.0₅1'],
-      [0.00000614, '$0.0₅614'],
-      [0.0000001234, '$0.0₆1234'],
-      [0.000000001, '$0.0₈1'],
-    ])('formats %f as %s', (input, expected) => {
-      expect(formatPriceWithSubscriptNotation(input)).toBe(expected);
-    });
-  });
-
   describe('formatPredictUnrealizedPnLStringParts', () => {
     it('formats positive cash and percent with explicit + on percent', () => {
       expect(
@@ -2207,6 +1682,42 @@ describe('format utils', () => {
           percentUpnl: -3.25,
         }),
       ).toEqual({ amount: '-$10.50', percent: '-3.25%' });
+    });
+
+    it('leaves a percent that rounds to zero unsigned next to a cent loss', () => {
+      expect(
+        formatPredictUnrealizedPnLStringParts({
+          cashUpnl: -0.01,
+          percentUpnl: -0.002,
+        }),
+      ).toEqual({ amount: '-$0.01', percent: '0%' });
+    });
+
+    it('leaves an amount that rounds to zero unsigned next to a percent loss', () => {
+      expect(
+        formatPredictUnrealizedPnLStringParts({
+          cashUpnl: -0.004,
+          percentUpnl: -40,
+        }),
+      ).toEqual({ amount: '$0.00', percent: '-40%' });
+    });
+
+    it('keeps + on both zeros when nothing shows a loss', () => {
+      expect(
+        formatPredictUnrealizedPnLStringParts({
+          cashUpnl: 0.004,
+          percentUpnl: 0.001,
+        }),
+      ).toEqual({ amount: '+$0.00', percent: '+0%' });
+    });
+
+    it('never leaves a lone + when the percent is infinite', () => {
+      expect(
+        formatPredictUnrealizedPnLStringParts({
+          cashUpnl: 5,
+          percentUpnl: Infinity,
+        }),
+      ).toEqual({ amount: '+$5.00', percent: '+0%' });
     });
 
     it('formats zero with + on cash and percent (matches positions header)', () => {
@@ -2373,6 +1884,56 @@ describe('format utils', () => {
 
       expect(result).toContain('"amount":"$25.50"');
       expect(result).toContain('"initialPrice":"33¢"');
+    });
+  });
+
+  describe('in the app language', () => {
+    beforeEach(() => {
+      I18n.locale = 'de';
+    });
+
+    afterEach(() => {
+      I18n.locale = 'en';
+    });
+
+    it('formats prices', () => {
+      expect(formatPrice(1234.5678)).toBe('1.234,57\u00a0$');
+      expect(formatPrice(50000)).toBe('50.000\u00a0$');
+      expect(formatPrice('not-a-number')).toBe('0,00\u00a0$');
+      expect(formatCurrencyValue(-1234.56, { showSign: true })).toBe(
+        '-1.234,56\u00a0$',
+      );
+    });
+
+    it('formats percentages', () => {
+      expect(formatPercentage(5.25)).toBe('5,25\u00a0%');
+      expect(formatPercentage(-0.001)).toBe('0\u00a0%');
+      expect(formatPercentage(1500)).toBe('1500\u00a0%');
+      expect(formatPercentage(100, { truncate: true })).toBe('>99\u00a0%');
+      expect(formatPercentage(0.5, { truncate: true })).toBe('<1\u00a0%');
+    });
+
+    it('formats unrealized PnL parts', () => {
+      expect(
+        formatPredictUnrealizedPnLStringParts({
+          cashUpnl: -10.5,
+          percentUpnl: -3.25,
+        }),
+      ).toEqual({ amount: '-10,50\u00a0$', percent: '-3,25\u00a0%' });
+    });
+
+    it('formats cents and position sizes', () => {
+      expect(formatCents(0.456)).toBe('45,6¢');
+      expect(formatCents(-0.0001)).toBe('0¢');
+      expect(formatPositionSize(1234.567)).toBe('1234,57');
+      expect(formatPositionSize(0.5)).toBe('0,5000');
+      expect(formatPositionSize(-0.00001)).toBe('0');
+    });
+
+    it('formats the market end date', () => {
+      expect(formatMarketEndDate('2026-04-09T19:45:00Z')).toBe(
+        '9. April um 15:45',
+      );
     });
   });
 });

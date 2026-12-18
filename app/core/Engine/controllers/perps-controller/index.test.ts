@@ -128,9 +128,16 @@ describe('perps controller init', () => {
   it('controller state should be initial state when initial state is passed in', () => {
     const initialPerpsControllerState: PerpsControllerState = {
       activeProvider: 'hyperliquid',
+      defaultProvider: 'hyperliquid',
+      effectiveProvider: null,
+      hasExplicitDefaultProviderSelection: false,
+      hasExplicitProviderSelection: false,
+      hasMigratedToMultiProvider: false,
+      perpsAccess: null,
       isTestnet: true,
       accountState: null,
       perpsBalances: {},
+      exchangeAccountStatuses: {},
       depositInProgress: false,
       lastDepositTransactionId: null,
       lastDepositResult: null,
@@ -197,6 +204,27 @@ describe('perps controller init', () => {
       perpsControllerClassMock.mock.calls[0][0].state;
 
     expect(perpsControllerState).toStrictEqual(initialPerpsControllerState);
+  });
+
+  it('keeps a persisted single-provider mode but clears the explicit selection', () => {
+    const defaultPerpsControllerState = jest
+      .requireActual('@metamask/perps-controller/PerpsController')
+      .getDefaultPerpsControllerState();
+    initRequestMock.persistedState = {
+      ...initRequestMock.persistedState,
+      PerpsController: {
+        ...defaultPerpsControllerState,
+        activeProvider: 'lighter',
+        hasExplicitProviderSelection: true,
+      },
+    };
+
+    perpsControllerInit(initRequestMock);
+
+    const perpsControllerState =
+      perpsControllerClassMock.mock.calls[0][0].state;
+    expect(perpsControllerState?.activeProvider).toBe('lighter');
+    expect(perpsControllerState?.hasExplicitProviderSelection).toBe(false);
   });
 });
 
@@ -277,7 +305,10 @@ function buildTestInfrastructure(): PerpsPlatformDependencies {
       setMeasurement: jest.fn(),
       addBreadcrumb: jest.fn(),
     },
-    rewards: { getPerpsDiscountForAccount: jest.fn(() => Promise.resolve(0)) },
+    rewards: {
+      getPerpsDiscountForAccount: jest.fn(() => Promise.resolve(0)),
+      getPerpsTradingFeeGrant: jest.fn(() => Promise.resolve(null)),
+    },
   };
 }
 

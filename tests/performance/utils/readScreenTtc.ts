@@ -23,10 +23,24 @@ const DEFAULT_OPTIONAL_TIMEOUT_MS = 2_000;
 const DEFAULT_REQUIRED_TIMEOUT_MS = 20_000;
 const POLL_MS = 250;
 
-/** Generous until BrowserStack TTC baselines exist. */
+/** Generous until TestMu TTC baselines exist. */
 export const ONBOARDING_APP_TTC_THRESHOLD: PlatformThreshold = {
   ios: 15_000,
   android: 15_000,
+};
+
+const SCREEN_TTC_LABELS: Record<OnboardingScreenId, string> = {
+  onboarding_landing: 'Onboarding landing',
+  onboarding_sheet: 'Onboarding sheet',
+  choose_pw: 'Choose password',
+  import_srp: 'Import SRP',
+  account_backup: 'Account backup',
+  manual_backup_step1: 'Manual backup step 1',
+  manual_backup_step2: 'Manual backup step 2',
+  optin_metrics: 'MetaMetrics opt-in',
+  account_already_exists: 'Account already exists',
+  account_not_found: 'Account not found',
+  social_rehydrate: 'Social rehydrate',
 };
 
 async function readAttribute(el: AppiumElement, name: string): Promise<string> {
@@ -178,7 +192,7 @@ export async function addAppScreenTtcTimer(options: {
     });
 
     const timer = new TimerHelper(
-      `TTC [${options.screenId}]: in-app mount→contentReady`,
+      `${SCREEN_TTC_LABELS[options.screenId]} TTC`,
       options.threshold ?? ONBOARDING_APP_TTC_THRESHOLD,
       options.platform,
     );

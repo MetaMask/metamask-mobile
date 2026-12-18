@@ -27,36 +27,48 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
+import Logger from '../../../../../util/Logger';
 import Routes from '../../../../../constants/navigation/Routes';
-import { useStyles } from '../../../../../component-library/hooks';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
-import { selectMoneyOnboardingSeen } from '../../../../../reducers/user/selectors';
 import { selectHasWalletFundingPrimaryCta } from '../../selectors/homePrimaryCta';
 import useMoneyAccountBalance from '../../hooks/useMoneyAccountBalance';
 import useMoneyVaultApy from '../../hooks/useMoneyVaultApy';
-import useMoneyAccountInfo from '../../hooks/useMoneyAccountInfo';
-import styleSheet from './MoneyBalanceCard.styles';
-import { MoneyBalanceCardTestIds } from './MoneyBalanceCard.testIds';
-import { useMoneyNavigation } from '../../hooks/useMoneyNavigation';
-import { useMoneyAccountDeposit } from '../../hooks/useMoneyAccount';
-import Logger from '../../../../../util/Logger';
 import {
+  MONEY_BALANCE_POLL_DEADLINE,
+  MONEY_VAULT_POLL_DEADLINE,
+} from '../../utils/moneyPolling';
+import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
+import useMoneyAccountInfo from '../../hooks/useMoneyAccountInfo';
+import BoxGlass from '../../../../../component-library/components-temp/BoxGlass';
+import ButtonGlass from '../../../../../component-library/components-temp/ButtonGlass';
+import { MoneyBalanceCardTestIds } from './MoneyBalanceCard.testIds';
+import { useMoneyHomeNavigation } from '../../hooks/useMoneyHomeNavigation';
+import { useMoneyDepositNavigation } from '../../hooks/useMoneyDepositNavigation';
+import {
+  MONEY_BUTTON_TYPES,
   SCREEN_NAMES,
   COMPONENT_NAMES,
-  MONEY_BUTTON_INTENTS,
-  MONEY_BUTTON_TYPES,
   MONEY_TOOLTIP_NAMES,
   MONEY_TOOLTIP_TYPES,
 } from '../../constants/moneyEvents';
 import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
-import { selectMoneyOnboardingStepperAnimationEnabled } from '../../../../../selectors/featureFlagController/moneyAccount';
-import { MoneyPostOnboardingRedirectType } from '../../types/navigation';
+import { selectIsMoneyAccountGeoEligible } from '../../selectors/eligibility';
 
-const MoneyBalanceCard = () => {
+export interface MoneyBalanceCardProps {
+  isGlass?: boolean;
+  pollingEnabled?: boolean;
+}
+
+const MoneyBalanceCard = ({
+  isGlass = false,
+  pollingEnabled = true,
+}: MoneyBalanceCardProps) => {
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
   const hasSeenMoneyCardRef = useRef(false);
-  const { styles } = useStyles(styleSheet, {});
+  const networkTier = useNetworkTier();
+  const shouldPoll = pollingEnabled && networkTier !== 'NONE';
+  const vaultRefetchInterval = shouldPoll ? MONEY_VAULT_POLL_DEADLINE : false;
   const {
     totalFiatRaw,
     totalFiatFormatted,
@@ -64,19 +76,22 @@ const MoneyBalanceCard = () => {
     isBalanceFetchError,
     moneyBalanceQuery,
     refetchBalance,
-  } = useMoneyAccountBalance();
-  const { apyPercent, vaultApyQuery } = useMoneyVaultApy();
+  } = useMoneyAccountBalance({
+    refetchInterval: shouldPoll ? MONEY_BALANCE_POLL_DEADLINE : false,
+  });
+  const { apyPercent, vaultApyQuery } = useMoneyVaultApy({
+    baseVaultRefetchInterval: vaultRefetchInterval,
+    positionsRefetchInterval: vaultRefetchInterval,
+  });
   const { hasMoneyAccount } = useMoneyAccountInfo();
-  const { navigateToMoneyHome } = useMoneyNavigation();
-  const { initiateDeposit } = useMoneyAccountDeposit();
-  const hasSeenMoneyOnboarding = useSelector(selectMoneyOnboardingSeen);
-  const isOnboardingEnabled = useSelector(
-    selectMoneyOnboardingStepperAnimationEnabled,
-  );
+  const { navigateToMoneyHome } = useMoneyHomeNavigation();
   const hasOtherPrimaryCtaOnHome = useSelector(
     selectHasWalletFundingPrimaryCta,
   );
   const privacyMode = useSelector(selectPrivacyMode);
+  const isMoneyAccountGeoEligible = useSelector(
+    selectIsMoneyAccountGeoEligible,
+  );
 
   const {
     trackButtonClicked,
@@ -87,6 +102,26 @@ const MoneyBalanceCard = () => {
     screen_name: SCREEN_NAMES.WALLET_HOME,
     component_name: COMPONENT_NAMES.MONEY_BALANCE_CARD,
   });
+  const { navigateToMoneyDeposit } = useMoneyDepositNavigation();
+  const handleAddPress = useCallback(async () => {
+    try {
+      await navigateToMoneyDeposit({
+        track: ({ button_intent, redirect_target }) => {
+          trackButtonClicked({
+            button_type: MONEY_BUTTON_TYPES.TEXT,
+            button_intent,
+            label_key: 'money.balance_card.add',
+            redirect_target,
+          });
+        },
+      });
+    } catch (error) {
+      Logger.error(
+        error as Error,
+        '[MoneyBalanceCard] Failed to initiate deposit',
+      );
+    }
+  }, [navigateToMoneyDeposit, trackButtonClicked]);
 
   const isBalanceFetching = isBalanceFetchError && moneyBalanceQuery.isFetching;
 
@@ -108,6 +143,14 @@ const MoneyBalanceCard = () => {
     !isBalanceFetchError &&
     !isUnavailable &&
     totalFiatRaw === '0';
+  const hasResolvedNonZeroBalance =
+    hasMoneyAccount &&
+    !isBalanceLoading &&
+    !isBalanceFetchError &&
+    totalFiatRaw !== undefined &&
+    totalFiatRaw !== '0';
+  const shouldRenderCard =
+    isMoneyAccountGeoEligible || hasResolvedNonZeroBalance;
 
   const balanceText = totalFiatFormatted ?? '';
 
@@ -136,66 +179,20 @@ const MoneyBalanceCard = () => {
   }
 
   useEffect(() => {
-    if (hasSeenMoneyCardRef.current) {
+    if (!shouldRenderCard || hasSeenMoneyCardRef.current) {
       return;
     }
     hasSeenMoneyCardRef.current = true;
     trackComponentViewed();
-  }, [trackComponentViewed]);
+  }, [shouldRenderCard, trackComponentViewed]);
 
   const handleCardPress = useCallback(() => {
-    trackSurfaceClicked({
-      redirect_target:
-        hasSeenMoneyOnboarding || !isOnboardingEnabled
-          ? SCREEN_NAMES.MONEY_HOME
-          : SCREEN_NAMES.MONEY_ONBOARDING,
+    navigateToMoneyHome({
+      track: ({ redirect_target }) => {
+        trackSurfaceClicked({ redirect_target });
+      },
     });
-    navigateToMoneyHome();
-  }, [
-    hasSeenMoneyOnboarding,
-    isOnboardingEnabled,
-    navigateToMoneyHome,
-    trackSurfaceClicked,
-  ]);
-
-  const handleAddPress = useCallback(async () => {
-    const redirectedToOnboarding =
-      !hasSeenMoneyOnboarding && isOnboardingEnabled;
-
-    trackButtonClicked({
-      button_type: MONEY_BUTTON_TYPES.TEXT,
-      button_intent: redirectedToOnboarding
-        ? MONEY_BUTTON_INTENTS.GO_TO_MONEY_ONBOARDING
-        : MONEY_BUTTON_INTENTS.ADD_MONEY,
-      label_key: buttonLabelKey,
-      redirect_target: redirectedToOnboarding
-        ? SCREEN_NAMES.MONEY_ONBOARDING
-        : SCREEN_NAMES.MONEY_DEPOSIT,
-    });
-
-    if (redirectedToOnboarding) {
-      navigation.navigate(Routes.MONEY.ONBOARDING, {
-        postOnboardingRedirect: {
-          type: MoneyPostOnboardingRedirectType.DEPOSIT,
-        },
-      });
-      return;
-    }
-
-    try {
-      await initiateDeposit();
-    } catch (error) {
-      Logger.error(error as Error, {
-        message: '[MoneyBalanceCard] Failed to initiate deposit',
-      });
-    }
-  }, [
-    hasSeenMoneyOnboarding,
-    initiateDeposit,
-    isOnboardingEnabled,
-    navigation,
-    trackButtonClicked,
-  ]);
+  }, [navigateToMoneyHome, trackSurfaceClicked]);
 
   const handleInfoPress = useCallback(() => {
     trackTooltipClicked({
@@ -206,6 +203,10 @@ const MoneyBalanceCard = () => {
       screen: Routes.MONEY.MODALS.MONEY_BALANCE_INFO_SHEET,
     });
   }, [navigation, trackTooltipClicked]);
+
+  if (!shouldRenderCard) {
+    return null;
+  }
 
   const renderBalanceSlot = () => {
     if (!hasMoneyAccount || isBalanceLoading || isRetrying) {
@@ -222,7 +223,7 @@ const MoneyBalanceCard = () => {
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="gap-1"
+          className="gap-1"
           testID={MoneyBalanceCardTestIds.BALANCE_ERROR}
         >
           <Text
@@ -263,7 +264,7 @@ const MoneyBalanceCard = () => {
         isHidden={privacyMode}
         length={SensitiveTextLength.Medium}
         numberOfLines={1}
-        twClassName="shrink"
+        className="shrink"
         testID={MoneyBalanceCardTestIds.BALANCE}
       >
         {balanceText}
@@ -271,30 +272,20 @@ const MoneyBalanceCard = () => {
     );
   };
 
-  return (
-    <Pressable
-      testID={containerTestId}
-      onPress={handleCardPress}
-      style={({ pressed }) => [
-        styles.container,
-        tw.style(
-          'flex-row items-center justify-between gap-3 bg-muted',
-          pressed && 'opacity-80',
-        ),
-      ]}
-    >
-      <Box twClassName="w-0 min-w-0 flex-1 gap-1 pr-3">
+  const content = (
+    <>
+      <Box className="w-0 min-w-0 flex-1 gap-1 pr-3">
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
           flexWrap={BoxFlexWrap.Wrap}
-          twClassName="w-full min-w-0"
+          className="w-full min-w-0"
         >
           <Text
             variant={TextVariant.BodySm}
             fontWeight={FontWeight.Medium}
             color={TextColor.TextDefault}
-            twClassName="max-w-full"
+            className="max-w-full"
             testID={MoneyBalanceCardTestIds.LABEL}
           >
             {strings('money.balance_card.label')}
@@ -302,7 +293,7 @@ const MoneyBalanceCard = () => {
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="shrink-0"
+            className="shrink-0"
           >
             <Text
               variant={TextVariant.BodySm}
@@ -330,14 +321,14 @@ const MoneyBalanceCard = () => {
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.End}
-          twClassName="gap-2"
+          className="gap-2"
         >
           {renderBalanceSlot()}
           {vaultApyQuery.isLoading ? (
             <Skeleton
               height={20}
               width={60}
-              twClassName="shrink-0"
+              className="shrink-0"
               testID={MoneyBalanceCardTestIds.APY_TAG_SKELETON}
             />
           ) : (
@@ -345,7 +336,7 @@ const MoneyBalanceCard = () => {
               variant={TextVariant.BodySm}
               fontWeight={FontWeight.Medium}
               color={TextColor.SuccessDefault}
-              twClassName="shrink-0"
+              className="shrink-0"
               testID={MoneyBalanceCardTestIds.APY_TAG}
             >
               {strings('money.apy_label', { percentage: apyPercent ?? 0 })}
@@ -357,17 +348,52 @@ const MoneyBalanceCard = () => {
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
         justifyContent={BoxJustifyContent.End}
-        twClassName="shrink-0"
+        className="shrink-0"
       >
-        <Button
-          testID={buttonTestId}
-          variant={buttonVariant}
-          size={ButtonSize.Md}
-          onPress={handleAddPress}
-        >
-          {strings(buttonLabelKey)}
-        </Button>
+        {buttonVariant === ButtonVariant.Secondary ? (
+          <ButtonGlass
+            isGlass={isGlass}
+            testID={buttonTestId}
+            size={ButtonSize.Md}
+            onPress={handleAddPress}
+          >
+            {strings(buttonLabelKey)}
+          </ButtonGlass>
+        ) : (
+          <Button
+            testID={buttonTestId}
+            variant={buttonVariant}
+            size={ButtonSize.Md}
+            onPress={handleAddPress}
+          >
+            {strings(buttonLabelKey)}
+          </Button>
+        )}
       </Box>
+    </>
+  );
+
+  return (
+    <Pressable
+      testID={containerTestId}
+      onPress={handleCardPress}
+      style={({ pressed }) => [
+        tw.style('mx-4'),
+        !isGlass && pressed && tw.style('opacity-80'),
+      ]}
+    >
+      <BoxGlass
+        isGlass={isGlass}
+        radiusClassName="rounded-xl"
+        isInteractive
+        hasSheen
+        testID={MoneyBalanceCardTestIds.SURFACE}
+        style={tw.style(
+          'min-h-[82px] flex-row items-center justify-between gap-3 p-4',
+        )}
+      >
+        {content}
+      </BoxGlass>
     </Pressable>
   );
 };

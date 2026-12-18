@@ -34,6 +34,8 @@ import {
   type VipFeesResponseDto,
   type VipPerpsFeesState,
   type SubscriptionDto,
+  type TradingFeeGrantResponseDto,
+  type OptInStatusDto,
 } from './types';
 import type { CaipAccountId, Json } from '@metamask/utils';
 import { base58 } from 'ethers/lib/utils';
@@ -88,6 +90,7 @@ jest.mock('./services/rewards-data-service', () => {
     AuthorizationFailedError: actual.AuthorizationFailedError,
     AccountAlreadyRegisteredError: actual.AccountAlreadyRegisteredError,
     SeasonNotFoundError: actual.SeasonNotFoundError,
+    CampaignOptInError: actual.CampaignOptInError,
   };
 });
 // Mock base58 decode from ethers
@@ -123,6 +126,7 @@ import {
   InvalidTimestampError,
   AccountAlreadyRegisteredError,
   SeasonNotFoundError,
+  CampaignOptInError,
   RewardsDataService,
 } from './services/rewards-data-service';
 import { captureException } from '@sentry/react-native';
@@ -366,8 +370,6 @@ describe('RewardsController', () => {
       getSeasonStatus: jest.fn(),
       getReferralDetails: jest.fn(),
       optIn: jest.fn(),
-      validateReferralCode: jest.fn(),
-      validateBonusCode: jest.fn(),
       claimReward: jest.fn(),
       login: jest.fn(),
       getBenefits: jest.fn(),
@@ -416,6 +418,7 @@ describe('RewardsController', () => {
           'getPointsEvents',
           'estimatePoints',
           'getPerpsDiscountForAccount',
+          'getPerpsTradingFeeGrant',
           'isRewardsFeatureEnabled',
           'getSeasonStatus',
           'getReferralDetails',
@@ -441,6 +444,13 @@ describe('RewardsController', () => {
     it('subscribes to keyring unlock events', () => {
       expect(mockMessenger.subscribe).toHaveBeenCalledWith(
         'KeyringController:unlock',
+        expect.any(Function),
+      );
+    });
+
+    it('subscribes to authentication state changes', () => {
+      expect(mockMessenger.subscribe).toHaveBeenCalledWith(
+        'AuthenticationController:stateChange',
         expect.any(Function),
       );
     });
@@ -3877,6 +3887,307 @@ describe('RewardsController', () => {
           ),
         ).toHaveLength(1);
       });
+    });
+  });
+
+  describe('getPerpsTradingFeeGrant', () => {
+    const scope = {
+      providerId: 'hyperliquid',
+      isTestnet: false,
+    } as const;
+    const expiresAt = '2026-10-01T00:00:00.000Z';
+    const grant = {
+      programId: 'perps-builder-fee-experiment',
+      hyperliquid: {
+        builderCode: '0xe95a5e31904e005066614247d309e00d8ad753aa',
+        builderFeeBips: '2.5',
+      },
+      expiresAt,
+    };
+    const getGrantRequestCount = () =>
+      mockMessenger.call.mock.calls.filter(
+        ([method]) => method === 'RewardsDataService:getTradingFeeGrants',
+      ).length;
+
+    it('returns a Core-shaped mainnet Hyperliquid grant', async () => {
+      mockMessenger.call.mockResolvedValue({ grant });
+
+      await expect(controller.getPerpsTradingFeeGrant(scope)).resolves.toEqual({
+        providerId: 'hyperliquid',
+        isTestnet: false,
+        feeBips: 2.5,
+        expiresAt: Date.parse(expiresAt),
+      });
+      expect(mockMessenger.call).toHaveBeenCalledWith(
+        'RewardsDataService:getTradingFeeGrants',
+      );
+    });
+
+    it('caches a successful response for 30 seconds', async () => {
+      mockMessenger.call.mockResolvedValue({ grant });
+
+      await controller.getPerpsTradingFeeGrant(scope);
+      await controller.getPerpsTradingFeeGrant(scope);
+      jest.spyOn(Date, 'now').mockReturnValue(30_124);
+      await controller.getPerpsTradingFeeGrant(scope);
+
+      expect(getGrantRequestCount()).toBe(2);
+    });
+
+    it('caches a successful response with no grant', async () => {
+      mockMessenger.call.mockResolvedValue({ grant: null });
+
+      await expect(
+        controller.getPerpsTradingFeeGrant(scope),
+      ).resolves.toBeNull();
+      await expect(
+        controller.getPerpsTradingFeeGrant(scope),
+      ).resolves.toBeNull();
+
+      expect(getGrantRequestCount()).toBe(1);
+    });
+
+    it('does not serve a cached grant at its expiry boundary', async () => {
+      jest.spyOn(Date, 'now').mockReturnValue(500);
+      const expiringGrant = {
+        ...grant,
+        expiresAt: new Date(1_000).toISOString(),
+      };
+      mockMessenger.call.mockResolvedValue({ grant: expiringGrant });
+
+      await expect(controller.getPerpsTradingFeeGrant(scope)).resolves.toEqual(
+        expect.objectContaining({ expiresAt: 1_000 }),
+      );
+      jest.spyOn(Date, 'now').mockReturnValue(1_000);
+      await expect(
+        controller.getPerpsTradingFeeGrant(scope),
+      ).resolves.toBeNull();
+
+      expect(getGrantRequestCount()).toBe(2);
+    });
+
+    it('deduplicates concurrent grant requests', async () => {
+      let resolveRequest: (value: TradingFeeGrantResponseDto) => void = () => {
+        throw new Error('Grant request resolver was not initialized');
+      };
+      const pendingResponse = new Promise<TradingFeeGrantResponseDto>(
+        (resolve) => {
+          resolveRequest = resolve;
+        },
+      );
+      mockMessenger.call.mockReturnValue(pendingResponse);
+
+      const firstResult = controller.getPerpsTradingFeeGrant(scope);
+      const secondResult = controller.getPerpsTradingFeeGrant(scope);
+      resolveRequest({ grant });
+
+      await expect(Promise.all([firstResult, secondResult])).resolves.toEqual([
+        expect.objectContaining({ feeBips: 2.5 }),
+        expect.objectContaining({ feeBips: 2.5 }),
+      ]);
+      expect(getGrantRequestCount()).toBe(1);
+    });
+
+    it('suppresses retries for five seconds after logging a failed request', async () => {
+      const requestError = new Error('Grant endpoint unavailable');
+      mockMessenger.call.mockRejectedValue(requestError);
+
+      await expect(
+        controller.getPerpsTradingFeeGrant(scope),
+      ).resolves.toBeNull();
+      await expect(
+        controller.getPerpsTradingFeeGrant(scope),
+      ).resolves.toBeNull();
+
+      expect(getGrantRequestCount()).toBe(1);
+      expect(mockLogger.log).toHaveBeenCalledWith(
+        'RewardsController: trading fee grant fetch failed; returning no grant:',
+        requestError.message,
+      );
+      expect(mockLogger.log).toHaveBeenCalledWith(
+        'RewardsController: trading fee grant request suppressed during failure cooldown:',
+        requestError.message,
+      );
+
+      jest.spyOn(Date, 'now').mockReturnValue(5_124);
+      await expect(
+        controller.getPerpsTradingFeeGrant(scope),
+      ).resolves.toBeNull();
+
+      expect(getGrantRequestCount()).toBe(2);
+    });
+
+    it('invalidates the cache when authentication state changes', async () => {
+      mockMessenger.call.mockResolvedValue({ grant });
+      await controller.getPerpsTradingFeeGrant(scope);
+      const authenticationStateChangeSubscription = (
+        mockMessenger.subscribe.mock.calls as unknown as [string, () => void][]
+      ).find(
+        ([eventType]) => eventType === 'AuthenticationController:stateChange',
+      )?.[1];
+
+      expect(authenticationStateChangeSubscription).toBeDefined();
+      authenticationStateChangeSubscription?.();
+      await controller.getPerpsTradingFeeGrant(scope);
+
+      expect(getGrantRequestCount()).toBe(2);
+    });
+
+    it('invalidates the cache when controller state resets', async () => {
+      mockMessenger.call.mockResolvedValue({ grant });
+      await controller.getPerpsTradingFeeGrant(scope);
+
+      controller.resetState();
+      await controller.getPerpsTradingFeeGrant(scope);
+
+      expect(getGrantRequestCount()).toBe(2);
+    });
+
+    it('invalidates the cache when the rewards environment changes', async () => {
+      let rewardsDisabled = false;
+      controller = new RewardsController({
+        messenger: mockMessenger,
+        isDisabled: () => rewardsDisabled,
+      });
+      (mockMessenger.call as jest.Mock).mockImplementation((method: string) => {
+        if (method === 'RewardsDataService:getTradingFeeGrants') {
+          return Promise.resolve({ grant });
+        }
+        if (method === 'RewardsDataService:canChangeRewardsEnvUrl') {
+          return true;
+        }
+        return undefined;
+      });
+      await controller.getPerpsTradingFeeGrant(scope);
+
+      rewardsDisabled = true;
+      await controller.setRewardsEnvUrl('https://rewards.example.test');
+      rewardsDisabled = false;
+      await controller.getPerpsTradingFeeGrant(scope);
+
+      expect(getGrantRequestCount()).toBe(2);
+    });
+
+    it('preserves a zero fee', async () => {
+      mockMessenger.call.mockResolvedValue({
+        grant: {
+          ...grant,
+          hyperliquid: { ...grant.hyperliquid, builderFeeBips: '0' },
+        },
+      });
+
+      await expect(controller.getPerpsTradingFeeGrant(scope)).resolves.toEqual(
+        expect.objectContaining({ feeBips: 0 }),
+      );
+    });
+
+    it('is independent of rewards opt-in and VIP state when Basic Functionality is enabled', async () => {
+      const enabledController = new RewardsController({
+        messenger: mockMessenger,
+        state: getRewardsControllerDefaultState(),
+        isDisabled: () => false,
+        isVipDisabled: () => true,
+      });
+      mockMessenger.call.mockResolvedValue({ grant });
+
+      await expect(
+        enabledController.getPerpsTradingFeeGrant(scope),
+      ).resolves.toEqual(expect.objectContaining({ feeBips: 2.5 }));
+    });
+
+    it('returns null without a request when Basic Functionality is disabled', async () => {
+      const disabledController = new RewardsController({
+        messenger: mockMessenger,
+        state: getRewardsControllerDefaultState(),
+        isDisabled: () => true,
+        isVipDisabled: () => true,
+      });
+
+      await expect(
+        disabledController.getPerpsTradingFeeGrant(scope),
+      ).resolves.toBeNull();
+      expect(mockMessenger.call).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { providerId: 'lighter', isTestnet: false },
+      { providerId: 'hyperliquid', isTestnet: true },
+    ])(
+      'returns null without a request for unsupported scope %j',
+      async (input) => {
+        await expect(
+          controller.getPerpsTradingFeeGrant(input),
+        ).resolves.toBeNull();
+        expect(mockMessenger.call).not.toHaveBeenCalled();
+      },
+    );
+
+    it('returns null for a grant with the wrong builder code', async () => {
+      mockMessenger.call.mockResolvedValue({
+        grant: {
+          ...grant,
+          hyperliquid: {
+            ...grant.hyperliquid,
+            builderCode: '0x0000000000000000000000000000000000000000',
+          },
+        },
+      });
+
+      await expect(
+        controller.getPerpsTradingFeeGrant(scope),
+      ).resolves.toBeNull();
+    });
+
+    it('compares builder codes case-insensitively', async () => {
+      mockMessenger.call.mockResolvedValue({
+        grant: {
+          ...grant,
+          hyperliquid: {
+            ...grant.hyperliquid,
+            builderCode: grant.hyperliquid.builderCode.toUpperCase(),
+          },
+        },
+      });
+
+      await expect(controller.getPerpsTradingFeeGrant(scope)).resolves.toEqual(
+        expect.objectContaining({ feeBips: 2.5 }),
+      );
+    });
+
+    it('returns null at the exclusive expiry boundary', async () => {
+      jest.spyOn(Date, 'now').mockReturnValue(Date.parse(expiresAt));
+      mockMessenger.call.mockResolvedValue({ grant });
+
+      await expect(
+        controller.getPerpsTradingFeeGrant(scope),
+      ).resolves.toBeNull();
+    });
+
+    it.each([
+      ['a null grant', { grant: null }],
+      ['a profile switch', new Error('Profile changed during request')],
+      [
+        'a malformed conversion',
+        {
+          grant: {
+            ...grant,
+            hyperliquid: {
+              ...grant.hyperliquid,
+              builderFeeBips: 'not-a-number',
+            },
+          },
+        },
+      ],
+    ])('returns null for %s', async (_label, responseOrError) => {
+      if (responseOrError instanceof Error) {
+        mockMessenger.call.mockRejectedValue(responseOrError);
+      } else {
+        mockMessenger.call.mockResolvedValue(responseOrError);
+      }
+
+      await expect(
+        controller.getPerpsTradingFeeGrant(scope),
+      ).resolves.toBeNull();
     });
   });
 
@@ -8936,6 +9247,213 @@ describe('RewardsController', () => {
       getOptInStatusSpy.mockRestore();
       performSilentAuthSpy.mockRestore();
     });
+
+    it('shares one OIS batch across launch trigger, candidate lookup, and subsequent account switch when unsubscribed', async () => {
+      const group1Account: InternalAccount = {
+        address: '0x1111111111111111',
+        type: 'eip155:eoa',
+        id: 'group-1-account',
+        scopes: ['eip155:1'],
+        options: {},
+        methods: ['personal_sign'],
+        metadata: {
+          name: 'Group 1 Account',
+          keyring: { type: 'HD Key Tree' },
+          importTime: 0,
+        },
+      };
+      const group2Account: InternalAccount = {
+        address: '0x2222222222222222',
+        type: 'eip155:eoa',
+        id: 'group-2-account',
+        scopes: ['eip155:1'],
+        options: {},
+        methods: ['personal_sign'],
+        metadata: {
+          name: 'Group 2 Account',
+          keyring: { type: 'HD Key Tree' },
+          importTime: 0,
+        },
+      };
+
+      let selectedGroupAccounts: InternalAccount[] = [group1Account];
+      let resolveOis: (value: OptInStatusDto) => void = () => undefined;
+      const oisCalls: string[][] = [];
+
+      mockIsNonEvmAddress.mockReturnValue(false);
+      (mockMessenger.call as jest.Mock).mockImplementation(
+        (method: string, payload?: { addresses?: string[] }): unknown => {
+          if (
+            method ===
+            'AccountTreeController:getAccountsFromSelectedAccountGroup'
+          ) {
+            return selectedGroupAccounts;
+          }
+          if (method === 'AccountsController:listMultichainAccounts') {
+            return [group1Account, group2Account];
+          }
+          if (method === 'RewardsDataService:getOptInStatus') {
+            oisCalls.push(payload?.addresses ?? []);
+            return new Promise<OptInStatusDto>((resolve) => {
+              resolveOis = resolve;
+            });
+          }
+          return undefined;
+        },
+      );
+
+      const launchTrigger = controller.handleAuthenticationTrigger(
+        'KeyringController unlocked',
+      );
+      const homeNavCandidateLookup = controller.getCandidateSubscriptionId();
+
+      resolveOis({ ois: [false, false], sids: [null, null] });
+      const [, candidateId] = await Promise.all([
+        launchTrigger,
+        homeNavCandidateLookup,
+      ]);
+
+      selectedGroupAccounts = [group2Account];
+      await controller.handleAuthenticationTrigger('Account Group changed');
+
+      expect(candidateId).toBeNull();
+      expect(oisCalls).toEqual([['0x1111111111111111', '0x2222222222222222']]);
+      expect(controller.state.activeAccount?.account).toBe(
+        'eip155:1:0x2222222222222222',
+      );
+    });
+
+    it('checks only the selected account group when a subscription is already stored', async () => {
+      const selectedAccount: InternalAccount = {
+        address: '0x2222222222222222',
+        type: 'eip155:eoa',
+        id: 'selected-account',
+        scopes: ['eip155:1'],
+        options: {},
+        methods: ['personal_sign'],
+        metadata: {
+          name: 'Selected Account',
+          keyring: { type: 'HD Key Tree' },
+          importTime: 0,
+        },
+      };
+      const otherAccount: InternalAccount = {
+        address: '0x3333333333333333',
+        type: 'eip155:eoa',
+        id: 'other-account',
+        scopes: ['eip155:1'],
+        options: {},
+        methods: ['personal_sign'],
+        metadata: {
+          name: 'Other Account',
+          keyring: { type: 'HD Key Tree' },
+          importTime: 0,
+        },
+      };
+
+      const storedSubscription: SubscriptionDto = {
+        id: 'sub-existing',
+        referralCode: 'ref-existing',
+        accounts: [],
+        features: { vip: { enabled: false } },
+      };
+      controller = new RewardsController({
+        messenger: mockMessenger,
+        isDisabled: () => false,
+        state: {
+          ...getRewardsControllerDefaultState(),
+          subscriptions: {
+            'sub-existing': storedSubscription,
+          },
+        },
+      });
+
+      mockIsNonEvmAddress.mockReturnValue(false);
+      (mockMessenger.call as jest.Mock).mockImplementation(
+        (method: string): unknown => {
+          if (
+            method ===
+            'AccountTreeController:getAccountsFromSelectedAccountGroup'
+          ) {
+            return [selectedAccount];
+          }
+          if (method === 'AccountsController:listMultichainAccounts') {
+            return [selectedAccount, otherAccount];
+          }
+          if (method === 'RewardsDataService:getOptInStatus') {
+            return Promise.resolve({ ois: [false], sids: [null] });
+          }
+          return undefined;
+        },
+      );
+
+      await controller.handleAuthenticationTrigger('Account Group changed');
+
+      expect(mockMessenger.call).toHaveBeenCalledWith(
+        'RewardsDataService:getOptInStatus',
+        { addresses: ['0x2222222222222222'] },
+      );
+    });
+
+    it('excludes unsupported hardware accounts from the bulk OIS request', async () => {
+      const softwareAccount: InternalAccount = {
+        address: '0x1111111111111111',
+        type: 'eip155:eoa',
+        id: 'software-account',
+        scopes: ['eip155:1'],
+        options: {},
+        methods: ['personal_sign'],
+        metadata: {
+          name: 'Software Account',
+          keyring: { type: 'HD Key Tree' },
+          importTime: 0,
+        },
+      };
+      const hardwareAccount: InternalAccount = {
+        address: '0x9999999999999999',
+        type: 'eip155:eoa',
+        id: 'hardware-account',
+        scopes: ['eip155:1'],
+        options: {},
+        methods: ['personal_sign'],
+        metadata: {
+          name: 'Ledger Account',
+          keyring: { type: 'Ledger Hardware' },
+          importTime: 0,
+        },
+      };
+
+      mockIsNonEvmAddress.mockReturnValue(false);
+      mockIsHardwareAccount.mockImplementation(
+        (address: string): boolean => address === hardwareAccount.address,
+      );
+      (mockMessenger.call as jest.Mock).mockImplementation(
+        (method: string): unknown => {
+          if (
+            method ===
+            'AccountTreeController:getAccountsFromSelectedAccountGroup'
+          ) {
+            return [softwareAccount, hardwareAccount];
+          }
+          if (method === 'AccountsController:listMultichainAccounts') {
+            return [softwareAccount, hardwareAccount];
+          }
+          if (method === 'RewardsDataService:getOptInStatus') {
+            return Promise.resolve({ ois: [false], sids: [null] });
+          }
+          return undefined;
+        },
+      );
+
+      await controller.handleAuthenticationTrigger(
+        'KeyringController unlocked',
+      );
+
+      expect(mockMessenger.call).toHaveBeenCalledWith(
+        'RewardsDataService:getOptInStatus',
+        { addresses: ['0x1111111111111111'] },
+      );
+    });
   });
 
   describe('shouldSkipSilentAuth', () => {
@@ -9639,469 +10157,6 @@ describe('RewardsController', () => {
         'RewardsController: Reset failed to complete',
         'secure storage failure',
       );
-    });
-  });
-
-  describe('validateReferralCode', () => {
-    it('returns false when feature flag is disabled', async () => {
-      // Arrange
-      const disabledController = new RewardsController({
-        messenger: mockMessenger,
-        state: getRewardsControllerDefaultState(),
-        isDisabled: () => true,
-      });
-
-      // Act
-      const result = await disabledController.validateReferralCode('ABC123');
-
-      // Assert
-      expect(result).toEqual({ valid: false, isVipCode: false });
-      expect(mockMessenger.call).not.toHaveBeenCalledWith(
-        'RewardsDataService:validateReferralCode',
-        expect.anything(),
-      );
-    });
-
-    it('returns false for empty or whitespace-only codes and does not call data service', async () => {
-      // Act & Assert
-      expect((await controller.validateReferralCode('')).valid).toBe(false);
-      expect((await controller.validateReferralCode('   ')).valid).toBe(false);
-      expect((await controller.validateReferralCode('\t\n')).valid).toBe(false);
-      expect(mockMessenger.call).not.toHaveBeenCalledWith(
-        'RewardsDataService:validateReferralCode',
-        expect.anything(),
-      );
-    });
-
-    it('forwards non-empty vanity codes to the data service', async () => {
-      // Arrange
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      mockMessenger.call.mockImplementation((action, ..._args): any => {
-        if (action === 'RewardsDataService:validateReferralCode') {
-          return Promise.resolve({ valid: true });
-        }
-        return Promise.resolve();
-      });
-
-      // Act
-      const result = await controller.validateReferralCode('BANKLESS');
-
-      // Assert: vanity code is forwarded regardless of length or charset
-      expect(result.valid).toBe(true);
-      expect(mockMessenger.call).toHaveBeenCalledWith(
-        'RewardsDataService:validateReferralCode',
-        'BANKLESS',
-      );
-    });
-
-    it('forwards codes with characters outside Base32 alphabet to the data service', async () => {
-      // Arrange — backend decides validity, not the client
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      mockMessenger.call.mockImplementation((action, ..._args): any => {
-        if (action === 'RewardsDataService:validateReferralCode') {
-          return Promise.resolve({ valid: false });
-        }
-        return Promise.resolve();
-      });
-
-      // Act & Assert
-      expect((await controller.validateReferralCode('ABCIOU')).valid).toBe(
-        false,
-      );
-      expect(mockMessenger.call).toHaveBeenCalledWith(
-        'RewardsDataService:validateReferralCode',
-        'ABCIOU',
-      );
-    });
-
-    it('returns true for valid referral codes from service', async () => {
-      // Arrange
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      mockMessenger.call.mockImplementation((action, ..._args): any => {
-        if (action === 'RewardsDataService:validateReferralCode') {
-          return Promise.resolve({ valid: true });
-        }
-        return Promise.resolve();
-      });
-
-      // Act
-      const result = await controller.validateReferralCode('ABC234'); // Using valid Base32 code
-
-      // Assert
-      expect(result.valid).toBe(true);
-      expect(mockMessenger.call).toHaveBeenCalledWith(
-        'RewardsDataService:validateReferralCode',
-        'ABC234',
-      );
-    });
-
-    it('returns false for invalid referral codes from service', async () => {
-      // Arrange
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      mockMessenger.call.mockImplementation((action, ..._args): any => {
-        if (action === 'RewardsDataService:validateReferralCode') {
-          return Promise.resolve({ valid: false });
-        }
-        return Promise.resolve();
-      });
-
-      // Act
-      const result = await controller.validateReferralCode('XYZ567'); // Using valid Base32 code
-
-      // Assert
-      expect(result.valid).toBe(false);
-      expect(mockMessenger.call).toHaveBeenCalledWith(
-        'RewardsDataService:validateReferralCode',
-        'XYZ567',
-      );
-    });
-
-    it('accepts valid base32 characters', async () => {
-      // Act & Assert
-      const validCodes = ['ABCDEF', 'ABC234', 'XYZ567', 'DEF237'];
-
-      for (const code of validCodes) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        mockMessenger.call.mockImplementation((action, ..._args): any => {
-          if (action === 'RewardsDataService:validateReferralCode') {
-            return Promise.resolve({ valid: true });
-          }
-          return Promise.resolve();
-        });
-
-        const result = await controller.validateReferralCode(code);
-        expect(result.valid).toBe(true);
-        expect(mockMessenger.call).toHaveBeenCalledWith(
-          'RewardsDataService:validateReferralCode',
-          code,
-        );
-      }
-    });
-
-    it('returns isVipCode true when service marks code as VIP', async () => {
-      // Arrange
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      mockMessenger.call.mockImplementation((action, ..._args): any => {
-        if (action === 'RewardsDataService:validateReferralCode') {
-          return Promise.resolve({ valid: true, isVipCode: true });
-        }
-        return Promise.resolve();
-      });
-
-      // Act
-      const result = await controller.validateReferralCode('VIPREF');
-
-      // Assert
-      expect(result).toEqual({ valid: true, isVipCode: true });
-      expect(mockMessenger.call).toHaveBeenCalledWith(
-        'RewardsDataService:validateReferralCode',
-        'VIPREF',
-      );
-    });
-
-    it('returns isVipCode false when service marks code as VIP but VIP feature is disabled', async () => {
-      // Arrange — backend says VIP, but the VIP feature flag is disabled locally
-      const vipDisabledController = new RewardsController({
-        messenger: mockMessenger,
-        state: getRewardsControllerDefaultState(),
-        isVipDisabled: () => true,
-      });
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      mockMessenger.call.mockImplementation((action, ..._args): any => {
-        if (action === 'RewardsDataService:validateReferralCode') {
-          return Promise.resolve({ valid: true, isVipCode: true });
-        }
-        return Promise.resolve();
-      });
-
-      // Act
-      const result = await vipDisabledController.validateReferralCode('VIPREF');
-
-      // Assert — valid code is still honored, but VIP status is gated off
-      expect(result).toEqual({ valid: true, isVipCode: false });
-      expect(mockMessenger.call).toHaveBeenCalledWith(
-        'RewardsDataService:validateReferralCode',
-        'VIPREF',
-      );
-    });
-
-    it('handles service errors and throw error', async () => {
-      // Arrange
-      mockMessenger.call.mockRejectedValue(new Error('Service error'));
-
-      // Act & Assert
-      await expect(controller.validateReferralCode('ABC123')).rejects.toThrow(
-        'Service error',
-      );
-    });
-  });
-
-  describe('validateBonusCode', () => {
-    const mockSubscriptionId = 'test-subscription-123';
-
-    it('returns false when feature flag is disabled', async () => {
-      // Arrange
-      const disabledController = new RewardsController({
-        messenger: mockMessenger,
-        state: getRewardsControllerDefaultState(),
-        isDisabled: () => true,
-      });
-
-      // Act
-      const result = await disabledController.validateBonusCode(
-        'BNS123',
-        mockSubscriptionId,
-      );
-
-      // Assert
-      expect(result).toBe(false);
-      expect(mockMessenger.call).not.toHaveBeenCalledWith(
-        'RewardsDataService:validateBonusCode',
-        expect.anything(),
-        expect.anything(),
-      );
-    });
-
-    it('returns false for empty or whitespace-only codes', async () => {
-      // Act & Assert
-      expect(await controller.validateBonusCode('', mockSubscriptionId)).toBe(
-        false,
-      );
-      expect(
-        await controller.validateBonusCode('   ', mockSubscriptionId),
-      ).toBe(false);
-      expect(
-        await controller.validateBonusCode('\t\n', mockSubscriptionId),
-      ).toBe(false);
-    });
-
-    it('returns false for codes shorter than 4 characters', async () => {
-      // Act & Assert
-      expect(await controller.validateBonusCode('AB', mockSubscriptionId)).toBe(
-        false,
-      );
-      expect(
-        await controller.validateBonusCode('ABC', mockSubscriptionId),
-      ).toBe(false);
-    });
-
-    it('returns false for codes longer than 16 characters', async () => {
-      // Act & Assert
-      expect(
-        await controller.validateBonusCode(
-          'ABCDEFGHIJKLMNOPQ',
-          mockSubscriptionId,
-        ),
-      ).toBe(false);
-    });
-
-    it('accepts codes with any alphanumeric characters', async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      mockMessenger.call.mockImplementation((action, ..._args): any => {
-        if (action === 'RewardsDataService:validateBonusCode') {
-          return Promise.resolve({ valid: true });
-        }
-        return Promise.resolve();
-      });
-
-      expect(
-        await controller.validateBonusCode('AIOU', mockSubscriptionId),
-      ).toBe(true);
-      expect(
-        await controller.validateBonusCode('LION', mockSubscriptionId),
-      ).toBe(true);
-    });
-
-    it('returns false for codes with non-alphanumeric characters', async () => {
-      // Act & Assert
-      expect(
-        await controller.validateBonusCode('AB-C!', mockSubscriptionId),
-      ).toBe(false);
-      expect(
-        await controller.validateBonusCode('CODE@123', mockSubscriptionId),
-      ).toBe(false);
-      expect(
-        await controller.validateBonusCode('A B C D', mockSubscriptionId),
-      ).toBe(false);
-    });
-
-    it('returns true for valid bonus codes from service', async () => {
-      // Arrange
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      mockMessenger.call.mockImplementation((action, ..._args): any => {
-        if (action === 'RewardsDataService:validateBonusCode') {
-          return Promise.resolve({ valid: true });
-        }
-        return Promise.resolve();
-      });
-
-      // Act
-      const result = await controller.validateBonusCode(
-        'BNS234',
-        mockSubscriptionId,
-      );
-
-      // Assert
-      expect(result).toBe(true);
-      expect(mockMessenger.call).toHaveBeenCalledWith(
-        'RewardsDataService:validateBonusCode',
-        'BNS234',
-        mockSubscriptionId,
-      );
-    });
-
-    it('returns false for invalid bonus codes from service', async () => {
-      // Arrange
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      mockMessenger.call.mockImplementation((action, ..._args): any => {
-        if (action === 'RewardsDataService:validateBonusCode') {
-          return Promise.resolve({ valid: false });
-        }
-        return Promise.resolve();
-      });
-
-      // Act
-      const result = await controller.validateBonusCode(
-        'XYZ567',
-        mockSubscriptionId,
-      );
-
-      // Assert
-      expect(result).toBe(false);
-      expect(mockMessenger.call).toHaveBeenCalledWith(
-        'RewardsDataService:validateBonusCode',
-        'XYZ567',
-        mockSubscriptionId,
-      );
-    });
-
-    it('handles service errors and throw error', async () => {
-      // Arrange
-      mockMessenger.call.mockRejectedValue(new Error('Service error'));
-
-      // Act & Assert
-      await expect(
-        controller.validateBonusCode('BNS123', mockSubscriptionId),
-      ).rejects.toThrow('Service error');
-    });
-  });
-
-  describe('applyBonusCode', () => {
-    const mockSubscriptionId = 'test-subscription-123';
-    const mockBonusCode = 'BNS123';
-
-    it('throws error when feature flag is disabled', async () => {
-      // Arrange
-      const disabledController = new RewardsController({
-        messenger: mockMessenger,
-        state: getRewardsControllerDefaultState(),
-        isDisabled: () => true,
-      });
-
-      // Act & Assert
-      await expect(
-        disabledController.applyBonusCode(mockBonusCode, mockSubscriptionId),
-      ).rejects.toThrow('Rewards are not enabled');
-      expect(mockMessenger.call).not.toHaveBeenCalledWith(
-        'RewardsDataService:applyBonusCode',
-        expect.anything(),
-        expect.anything(),
-      );
-    });
-
-    it('successfully applies bonus code and invalidates points events cache', async () => {
-      // Arrange
-      const compositeKey = `current:${mockSubscriptionId}`;
-      const typedPointsEventsKey = `${compositeKey}:BONUS_CODE`;
-      const initialState = getRewardsControllerDefaultState();
-
-      initialState.pointsEvents[compositeKey] = {
-        results: [],
-        has_more: false,
-        cursor: null,
-        lastFetched: Date.now(),
-      };
-      initialState.pointsEvents[typedPointsEventsKey] = {
-        results: [],
-        has_more: false,
-        cursor: null,
-        lastFetched: Date.now(),
-      };
-      initialState.subscriptionBenefits[mockSubscriptionId] = {
-        benefits: [],
-        limit: 10,
-        lastFetched: Date.now(),
-      } as SubscriptionBenefitsState;
-      initialState.vipDashboard[mockSubscriptionId] = {
-        lastFetched: Date.now(),
-      } as VipDashboardState;
-      initialState.vipPerpsFees[mockSubscriptionId] = {
-        hyperliquidBuilderFeeBips: '4',
-        lastFetched: Date.now(),
-      } as VipPerpsFeesState;
-      initialState.offDeviceSubscriptionAccounts[mockSubscriptionId] = {
-        accounts: ['eip155:1:0x123'],
-        lastFetched: Date.now(),
-      } as OffDeviceSubscriptionAccountsState;
-
-      const testController = new RewardsController({
-        messenger: mockMessenger,
-        state: initialState,
-      });
-
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      mockMessenger.call.mockImplementation((action, ..._args): any => {
-        if (action === 'RewardsDataService:applyBonusCode') {
-          return Promise.resolve();
-        }
-        return Promise.resolve();
-      });
-
-      // Act
-      await testController.applyBonusCode(mockBonusCode, mockSubscriptionId);
-
-      // Assert
-      expect(mockMessenger.call).toHaveBeenCalledWith(
-        'RewardsDataService:applyBonusCode',
-        { bonusCode: mockBonusCode },
-        mockSubscriptionId,
-      );
-      expect(testController.state.pointsEvents[compositeKey]).toBeUndefined();
-      expect(
-        testController.state.pointsEvents[typedPointsEventsKey],
-      ).toBeUndefined();
-      expect(
-        testController.state.subscriptionBenefits[mockSubscriptionId],
-      ).toBeDefined();
-      expect(
-        testController.state.vipDashboard[mockSubscriptionId],
-      ).toBeDefined();
-      expect(
-        testController.state.vipPerpsFees[mockSubscriptionId],
-      ).toBeDefined();
-      expect(
-        testController.state.offDeviceSubscriptionAccounts[mockSubscriptionId],
-      ).toBeDefined();
-    });
-
-    it('throws error when service fails', async () => {
-      // Arrange
-      mockMessenger.call.mockRejectedValue(new Error('Invalid bonus code'));
-
-      // Act & Assert
-      await expect(
-        controller.applyBonusCode(mockBonusCode, mockSubscriptionId),
-      ).rejects.toThrow('Invalid bonus code');
-    });
-
-    it('throws error on network failure', async () => {
-      // Arrange
-      mockMessenger.call.mockRejectedValue(new Error('Network error'));
-
-      // Act & Assert
-      await expect(
-        controller.applyBonusCode(mockBonusCode, mockSubscriptionId),
-      ).rejects.toThrow('Network error');
     });
   });
 
@@ -11421,157 +11476,6 @@ describe('RewardsController', () => {
     });
   });
 
-  describe('getGeoRewardsMetadata', () => {
-    it('returns default metadata when rewards feature is disabled', async () => {
-      // Arrange
-      const disabledController = new RewardsController({
-        messenger: mockMessenger,
-        state: getRewardsControllerDefaultState(),
-        isDisabled: () => true,
-      });
-
-      // Act
-      const result = await disabledController.getGeoRewardsMetadata();
-
-      // Assert
-      expect(result).toEqual({
-        geoLocation: 'UNKNOWN',
-        optinAllowedForGeo: false,
-      });
-      expect(mockMessenger.call).not.toHaveBeenCalledWith(
-        'GeolocationController:getGeolocation',
-      );
-      expect(mockLogger.log).not.toHaveBeenCalledWith(
-        'RewardsController: Fetching geo location for rewards metadata',
-      );
-    });
-
-    it('returns cached geo location when available', async () => {
-      // Arrange
-      const mockCachedGeoData = {
-        geoLocation: 'US-NY',
-        optinAllowedForGeo: true,
-      };
-
-      // First call to populate cache
-      mockMessenger.call.mockResolvedValueOnce('US-NY');
-      const firstResult = await controller.getGeoRewardsMetadata();
-
-      // Clear messenger call mock to verify no additional calls are made
-      jest.clearAllMocks();
-
-      // Act - Second call should use cache
-      const secondResult = await controller.getGeoRewardsMetadata();
-
-      // Assert - Verify cached data is returned
-      expect(secondResult).toEqual(mockCachedGeoData);
-      expect(secondResult).toEqual(firstResult); // Should be the same as first call
-
-      // Assert - Verify no additional API calls were made
-      expect(mockMessenger.call).not.toHaveBeenCalledWith(
-        'GeolocationController:getGeolocation',
-      );
-
-      // Assert - Verify fetching log message was not called on cached access
-      expect(mockLogger.log).not.toHaveBeenCalledWith(
-        'RewardsController: Fetching geo location for rewards metadata',
-      );
-    });
-
-    it('successfully fetch geo location for allowed region', async () => {
-      // Arrange
-      const mockGeoLocation = 'US-CA';
-      mockMessenger.call.mockResolvedValueOnce(mockGeoLocation);
-
-      // Act
-      const result = await controller.getGeoRewardsMetadata();
-
-      // Assert
-      expect(mockMessenger.call).toHaveBeenCalledWith(
-        'GeolocationController:getGeolocation',
-      );
-      expect(mockLogger.log).toHaveBeenCalledWith(
-        'RewardsController: Fetching geo location for rewards metadata',
-      );
-      expect(mockLogger.log).toHaveBeenCalledWith(
-        'RewardsController: Geo rewards metadata retrieved',
-        {
-          geoLocation: mockGeoLocation,
-          optinAllowedForGeo: true,
-        },
-      );
-      expect(result).toEqual({
-        geoLocation: mockGeoLocation,
-        optinAllowedForGeo: true,
-      });
-    });
-
-    it('handles blocked regions correctly', async () => {
-      // Arrange
-      const mockGeoLocation = 'UK-ENG'; // UK is in DEFAULT_BLOCKED_REGIONS
-      mockMessenger.call.mockResolvedValueOnce(mockGeoLocation);
-
-      // Act
-      const result = await controller.getGeoRewardsMetadata();
-
-      // Assert
-      expect(mockMessenger.call).toHaveBeenCalledWith(
-        'GeolocationController:getGeolocation',
-      );
-      expect(result).toEqual({
-        geoLocation: mockGeoLocation,
-        optinAllowedForGeo: false,
-      });
-    });
-
-    it('handles geo location service errors with fallback', async () => {
-      // Arrange
-      const geoServiceError = new Error('Geo service unavailable');
-      mockMessenger.call.mockRejectedValueOnce(geoServiceError);
-
-      // Act
-      const result = await controller.getGeoRewardsMetadata();
-
-      // Assert
-      expect(mockMessenger.call).toHaveBeenCalledWith(
-        'GeolocationController:getGeolocation',
-      );
-      expect(mockLogger.log).toHaveBeenCalledWith(
-        'RewardsController: Fetching geo location for rewards metadata',
-      );
-      expect(mockLogger.log).toHaveBeenCalledWith(
-        'RewardsController: Failed to get geo rewards metadata:',
-        geoServiceError.message,
-      );
-      expect(result).toEqual({
-        geoLocation: 'UNKNOWN',
-        optinAllowedForGeo: true,
-      });
-    });
-
-    it('handles non-Error objects in catch block', async () => {
-      // Arrange
-      const nonErrorObject = 'String error';
-      mockMessenger.call.mockRejectedValueOnce(nonErrorObject);
-
-      // Act
-      const result = await controller.getGeoRewardsMetadata();
-
-      // Assert
-      expect(mockMessenger.call).toHaveBeenCalledWith(
-        'GeolocationController:getGeolocation',
-      );
-      expect(mockLogger.log).toHaveBeenCalledWith(
-        'RewardsController: Failed to get geo rewards metadata:',
-        String(nonErrorObject),
-      );
-      expect(result).toEqual({
-        geoLocation: 'UNKNOWN',
-        optinAllowedForGeo: true,
-      });
-    });
-  });
-
   describe('optIn (based on active account group)', () => {
     const mockEvmInternalAccount = {
       address: '0x123456789',
@@ -11652,41 +11556,6 @@ describe('RewardsController', () => {
         mockSubscriptionId,
       );
     });
-
-    it('successfully opt in with referral code', async () => {
-      // Arrange
-      const referralCode = 'REF123';
-      const mockAccounts = [mockEvmInternalAccount];
-      mockMessenger.call.mockImplementation((method, ..._args): any => {
-        if (method === 'KeyringController:signPersonalMessage') {
-          return Promise.resolve('0xsignature123');
-        } else if (method === 'RewardsDataService:mobileOptin') {
-          const params = _args[0] as any;
-          expect(params.referralCode).toBe(referralCode);
-          return Promise.resolve(mockOptinResponse);
-        }
-        return Promise.resolve();
-      });
-
-      // Mock sortAccounts
-      jest.doMock('./utils/sortAccounts', () => ({
-        sortAccounts: jest.fn().mockReturnValue(mockAccounts),
-      }));
-
-      // Act
-      const result = await controller.optIn(mockAccounts, referralCode);
-
-      // Assert
-      expect(result).toBe(mockSubscriptionId);
-      expect(mockMessenger.call).toHaveBeenCalledWith(
-        'RewardsDataService:mobileOptin',
-        expect.objectContaining({
-          account: mockEvmInternalAccount.address,
-          referralCode,
-        }),
-      );
-    });
-
     it('returns null when rewards feature is disabled', async () => {
       // Arrange
       const disabledController = new RewardsController({
@@ -12944,95 +12813,6 @@ describe('RewardsController', () => {
         await expect(controller.optIn(mockAccounts)).rejects.toThrow(
           'Failed to opt in any account from the account group',
         );
-      });
-
-      it('handles very long referral codes', async () => {
-        // Arrange
-        const longReferralCode = 'A'.repeat(1000); // Very long referral code
-        const mockEvmInternalAccount = {
-          address: '0x123456789',
-          type: 'eip155:eoa' as const,
-          id: 'test-id',
-          scopes: ['eip155:1' as const],
-          options: {},
-          methods: ['personal_sign'],
-          metadata: {
-            name: 'Test EVM Account',
-            keyring: { type: 'HD Key Tree' },
-            importTime: Date.now(),
-          },
-        } as InternalAccount;
-        const mockAccounts = [mockEvmInternalAccount];
-        mockMessenger.call.mockImplementation((method, ..._args): any => {
-          if (method === 'KeyringController:signPersonalMessage') {
-            return Promise.resolve('0xsignature123');
-          } else if (method === 'RewardsDataService:mobileOptin') {
-            const params = _args[0] as any;
-            expect(params.referralCode).toBe(longReferralCode);
-            return Promise.resolve({
-              subscription: { id: 'test-subscription-id' },
-              sessionId: 'test-session-id',
-            });
-          }
-          return Promise.resolve();
-        });
-
-        // Mock sortAccounts
-        jest.doMock('./utils/sortAccounts', () => ({
-          sortAccounts: jest.fn().mockReturnValue(mockAccounts),
-        }));
-
-        // Act
-        const result = await controller.optIn(mockAccounts, longReferralCode);
-
-        // Assert
-        expect(result).toBe('test-subscription-id');
-      });
-
-      it('handles special characters in referral codes', async () => {
-        // Arrange
-        const specialReferralCode = 'REF@#$%^&*()_+-=[]{}|;:,.<>?';
-        const mockEvmInternalAccount = {
-          address: '0x123456789',
-          type: 'eip155:eoa' as const,
-          id: 'test-id',
-          scopes: ['eip155:1' as const],
-          options: {},
-          methods: ['personal_sign'],
-          metadata: {
-            name: 'Test EVM Account',
-            keyring: { type: 'HD Key Tree' },
-            importTime: Date.now(),
-          },
-        } as InternalAccount;
-        const mockAccounts = [mockEvmInternalAccount];
-        mockMessenger.call.mockImplementation((method, ..._args): any => {
-          if (method === 'KeyringController:signPersonalMessage') {
-            return Promise.resolve('0xsignature123');
-          } else if (method === 'RewardsDataService:mobileOptin') {
-            const params = _args[0] as any;
-            expect(params.referralCode).toBe(specialReferralCode);
-            return Promise.resolve({
-              subscription: { id: 'test-subscription-id' },
-              sessionId: 'test-session-id',
-            });
-          }
-          return Promise.resolve();
-        });
-
-        // Mock sortAccounts
-        jest.doMock('./utils/sortAccounts', () => ({
-          sortAccounts: jest.fn().mockReturnValue(mockAccounts),
-        }));
-
-        // Act
-        const result = await controller.optIn(
-          mockAccounts,
-          specialReferralCode,
-        );
-
-        // Assert
-        expect(result).toBe('test-subscription-id');
       });
     });
 
@@ -15942,6 +15722,349 @@ describe('RewardsController', () => {
       expect(activeAccount?.hasOptedIn).toBe(true); // Original value preserved
       expect(activeAccount?.subscriptionId).toBe('old_sub'); // Original value preserved
     });
+
+    it('shares one in-flight request across concurrent calls for the same EVM addresses regardless of case', async () => {
+      const mockAccounts: InternalAccount[] = [
+        {
+          address: '0xAbCdEf',
+          type: 'eip155:eoa',
+          id: 'account1',
+          options: {},
+          metadata: {
+            name: 'Account 1',
+            importTime: 0,
+            keyring: { type: 'HD Key Tree' },
+          },
+          scopes: ['eip155:1'],
+          methods: [],
+        },
+      ];
+      let resolveOis: (value: OptInStatusDto) => void = (): void => undefined;
+      let oisCallCount = 0;
+
+      (mockMessenger.call as jest.Mock).mockImplementation(
+        (method: string): unknown => {
+          if (method === 'AccountsController:listMultichainAccounts') {
+            return mockAccounts;
+          }
+          if (method === 'RewardsDataService:getOptInStatus') {
+            oisCallCount += 1;
+            return new Promise<OptInStatusDto>((resolve) => {
+              resolveOis = resolve;
+            });
+          }
+          return undefined;
+        },
+      );
+
+      const first = controller.getOptInStatus({ addresses: ['0xAbCdEf'] });
+      const second = controller.getOptInStatus({ addresses: ['0xabcdef'] });
+
+      expect(oisCallCount).toBe(1);
+
+      resolveOis({ ois: [true], sids: ['sub_abc'] });
+      const [firstResult, secondResult] = await Promise.all([first, second]);
+
+      expect(firstResult).toEqual({ ois: [true], sids: ['sub_abc'] });
+      expect(secondResult).toEqual({ ois: [true], sids: ['sub_abc'] });
+    });
+
+    it('fetches only addresses not already in flight when concurrent calls partially overlap', async () => {
+      const mockAccounts: InternalAccount[] = [
+        {
+          address: '0x123',
+          type: 'eip155:eoa',
+          id: 'account1',
+          options: {},
+          metadata: {
+            name: 'Account 1',
+            importTime: 0,
+            keyring: { type: 'HD Key Tree' },
+          },
+          scopes: ['eip155:1'],
+          methods: [],
+        },
+        {
+          address: '0x456',
+          type: 'eip155:eoa',
+          id: 'account2',
+          options: {},
+          metadata: {
+            name: 'Account 2',
+            importTime: 0,
+            keyring: { type: 'HD Key Tree' },
+          },
+          scopes: ['eip155:1'],
+          methods: [],
+        },
+      ];
+      const oisBatches: string[][] = [];
+      const resolvers: ((value: OptInStatusDto) => void)[] = [];
+
+      (mockMessenger.call as jest.Mock).mockImplementation(
+        (method: string, payload?: { addresses?: string[] }): unknown => {
+          if (method === 'AccountsController:listMultichainAccounts') {
+            return mockAccounts;
+          }
+          if (method === 'RewardsDataService:getOptInStatus') {
+            oisBatches.push(payload?.addresses ?? []);
+            return new Promise<OptInStatusDto>((resolve) => {
+              resolvers.push(resolve);
+            });
+          }
+          return undefined;
+        },
+      );
+
+      const first = controller.getOptInStatus({ addresses: ['0x123'] });
+      const second = controller.getOptInStatus({
+        addresses: ['0x456', '0x123'],
+      });
+
+      expect(oisBatches).toEqual([['0x123'], ['0x456']]);
+
+      resolvers[0]({ ois: [true], sids: ['sub_123'] });
+      resolvers[1]({ ois: [false], sids: [null] });
+      const [firstResult, secondResult] = await Promise.all([first, second]);
+
+      expect(firstResult).toEqual({ ois: [true], sids: ['sub_123'] });
+      expect(secondResult).toEqual({
+        ois: [false, true],
+        sids: [null, 'sub_123'],
+      });
+    });
+
+    it('deduplicates repeated addresses within a single call while preserving output positions', async () => {
+      const mockAccounts: InternalAccount[] = [
+        {
+          address: '0x123',
+          type: 'eip155:eoa',
+          id: 'account1',
+          options: {},
+          metadata: {
+            name: 'Account 1',
+            importTime: 0,
+            keyring: { type: 'HD Key Tree' },
+          },
+          scopes: ['eip155:1'],
+          methods: [],
+        },
+      ];
+
+      (mockMessenger.call as jest.Mock).mockImplementation(
+        (method: string): unknown => {
+          if (method === 'AccountsController:listMultichainAccounts') {
+            return mockAccounts;
+          }
+          if (method === 'RewardsDataService:getOptInStatus') {
+            return Promise.resolve({ ois: [true], sids: ['sub_123'] });
+          }
+          return undefined;
+        },
+      );
+
+      const result = await controller.getOptInStatus({
+        addresses: ['0x123', '0x123'],
+      });
+
+      expect(mockMessenger.call).toHaveBeenCalledWith(
+        'RewardsDataService:getOptInStatus',
+        { addresses: ['0x123'] },
+      );
+      expect(result).toEqual({
+        ois: [true, true],
+        sids: ['sub_123', 'sub_123'],
+      });
+    });
+
+    it('clears in-flight tracking after a rejected request so a subsequent call retries', async () => {
+      const mockAccounts: InternalAccount[] = [
+        {
+          address: '0x123',
+          type: 'eip155:eoa',
+          id: 'account1',
+          options: {},
+          metadata: {
+            name: 'Account 1',
+            importTime: 0,
+            keyring: { type: 'HD Key Tree' },
+          },
+          scopes: ['eip155:1'],
+          methods: [],
+        },
+      ];
+      let attempt = 0;
+
+      (mockMessenger.call as jest.Mock).mockImplementation(
+        (method: string): unknown => {
+          if (method === 'AccountsController:listMultichainAccounts') {
+            return mockAccounts;
+          }
+          if (method === 'RewardsDataService:getOptInStatus') {
+            attempt += 1;
+            if (attempt === 1) {
+              return Promise.reject(new Error('Temporary network failure'));
+            }
+            return Promise.resolve({ ois: [true], sids: ['sub_123'] });
+          }
+          return undefined;
+        },
+      );
+
+      const first = controller.getOptInStatus({ addresses: ['0x123'] });
+      const joined = controller.getOptInStatus({ addresses: ['0x123'] });
+
+      await expect(first).rejects.toThrow('Temporary network failure');
+      await expect(joined).rejects.toThrow('Temporary network failure');
+      expect(attempt).toBe(1);
+
+      const retried = await controller.getOptInStatus({ addresses: ['0x123'] });
+
+      expect(attempt).toBe(2);
+      expect(retried).toEqual({ ois: [true], sids: ['sub_123'] });
+    });
+
+    it('re-reads instead of returning a stale payload when resetState runs before the read resolves', async () => {
+      const mockAccounts: InternalAccount[] = [
+        {
+          address: '0x123',
+          type: 'eip155:eoa',
+          id: 'account1',
+          options: {},
+          metadata: {
+            name: 'Account 1',
+            importTime: 0,
+            keyring: { type: 'HD Key Tree' },
+          },
+          scopes: ['eip155:1'],
+          methods: [],
+        },
+      ];
+      let resolveStaleOis: (value: OptInStatusDto) => void = (): void =>
+        undefined;
+      let oisCallCount = 0;
+
+      (mockMessenger.call as jest.Mock).mockImplementation(
+        (method: string): unknown => {
+          if (method === 'AccountsController:listMultichainAccounts') {
+            return mockAccounts;
+          }
+          if (method === 'RewardsDataService:getOptInStatus') {
+            oisCallCount += 1;
+            if (oisCallCount === 1) {
+              return new Promise<OptInStatusDto>((resolve) => {
+                resolveStaleOis = resolve;
+              });
+            }
+            return Promise.resolve({ ois: [false], sids: [null] });
+          }
+          return undefined;
+        },
+      );
+
+      const inFlightRead = controller.getOptInStatus({ addresses: ['0x123'] });
+      controller.resetState();
+
+      resolveStaleOis({ ois: [true], sids: ['stale_sub'] });
+      const result = await inFlightRead;
+
+      expect(result).toEqual({ ois: [false], sids: [null] });
+      expect(oisCallCount).toBe(2);
+      expect(controller.state.accounts['eip155:1:0x123']).toMatchObject({
+        hasOptedIn: false,
+        subscriptionId: null,
+      });
+    });
+
+    it('keeps the opted-in state and returns it when optIn completes before a stale false read resolves', async () => {
+      const account: InternalAccount = {
+        address: '0x123',
+        type: 'eip155:eoa',
+        id: 'account1',
+        options: {},
+        metadata: {
+          name: 'Account 1',
+          importTime: 0,
+          keyring: { type: 'HD Key Tree' },
+        },
+        scopes: ['eip155:1'],
+        methods: ['personal_sign'],
+      };
+      let resolveOis: (value: OptInStatusDto) => void = (): void => undefined;
+
+      mockIsNonEvmAddress.mockReturnValue(false);
+      mockStoreSubscriptionToken.mockResolvedValue({ success: true });
+      (mockMessenger.call as jest.Mock).mockImplementation(
+        (method: string): unknown => {
+          if (method === 'AccountsController:listMultichainAccounts') {
+            return [account];
+          }
+          if (method === 'RewardsDataService:getOptInStatus') {
+            return new Promise<OptInStatusDto>((resolve) => {
+              resolveOis = resolve;
+            });
+          }
+          if (method === 'KeyringController:signPersonalMessage') {
+            return Promise.resolve('0xsig');
+          }
+          if (method === 'RewardsDataService:mobileOptin') {
+            return Promise.resolve({
+              sessionId: 'session-new',
+              subscription: {
+                id: 'sub-new',
+                createdAt: new Date(FIXED_NOW_ISO),
+              },
+            });
+          }
+          return undefined;
+        },
+      );
+
+      const inFlightRead = controller.getOptInStatus({ addresses: ['0x123'] });
+      await controller.optIn([account]);
+
+      resolveOis({ ois: [false], sids: [null] });
+      const result = await inFlightRead;
+
+      expect(result.ois).toEqual([true]);
+      expect(result.sids).toEqual(['sub-new']);
+
+      expect(controller.state.accounts['eip155:1:0x123']).toMatchObject({
+        hasOptedIn: true,
+        subscriptionId: 'sub-new',
+      });
+    });
+
+    it('preserves case sensitivity for non-EVM addresses in in-flight tracking', async () => {
+      const solanaUpper = 'SolanaBase58AddressABC';
+      const solanaLower = 'solanabase58addressabc';
+      const oisBatches: string[][] = [];
+
+      (mockMessenger.call as jest.Mock).mockImplementation(
+        (method: string, payload?: { addresses?: string[] }): unknown => {
+          if (method === 'AccountsController:listMultichainAccounts') {
+            return [];
+          }
+          if (method === 'RewardsDataService:getOptInStatus') {
+            oisBatches.push(payload?.addresses ?? []);
+            return Promise.resolve({
+              ois: [payload?.addresses?.[0] === solanaUpper],
+              sids: [null],
+            });
+          }
+          return undefined;
+        },
+      );
+
+      const [upperResult, lowerResult] = await Promise.all([
+        controller.getOptInStatus({ addresses: [solanaUpper] }),
+        controller.getOptInStatus({ addresses: [solanaLower] }),
+      ]);
+
+      expect(oisBatches).toEqual([[solanaUpper], [solanaLower]]);
+      expect(upperResult.ois).toEqual([true]);
+      expect(lowerResult.ois).toEqual([false]);
+    });
   });
 
   describe('getActivePointsBoosts', () => {
@@ -17697,6 +17820,7 @@ describe('RewardsController', () => {
       moneyAccountSweepstakesDrawProof: {},
       moneyAccountSweepstakesPrizePool: {},
       moneyAccountSweepstakesStats: {},
+      moneyAccountSweepstakesVolumeStats: {},
       offDeviceSubscriptionAccounts: {},
       ondoCampaignActivity: {},
       ondoCampaignDeposits: {},
@@ -17739,6 +17863,7 @@ describe('RewardsController', () => {
       moneyAccountSweepstakesDrawProof: {},
       moneyAccountSweepstakesPrizePool: {},
       moneyAccountSweepstakesStats: {},
+      moneyAccountSweepstakesVolumeStats: {},
       offDeviceSubscriptionAccounts: {},
       ondoCampaignActivity: {},
       ondoCampaignDeposits: {},
@@ -17786,6 +17911,7 @@ describe('RewardsController', () => {
       moneyAccountSweepstakesDrawProof: {},
       moneyAccountSweepstakesPrizePool: {},
       moneyAccountSweepstakesStats: {},
+      moneyAccountSweepstakesVolumeStats: {},
       offDeviceSubscriptionAccounts: {},
       ondoCampaignActivity: {},
       ondoCampaignDeposits: {},
@@ -21238,6 +21364,24 @@ describe('RewardsController', () => {
       expect(result).toEqual(mockStatus);
     });
 
+    it('forwards a profile username to the data service', async () => {
+      const ctrl = new RewardsController({
+        messenger: optInToCampaignMessenger,
+        state: getRewardsControllerDefaultState(),
+      });
+
+      optInToCampaignMessenger.call.mockResolvedValue(mockStatus);
+
+      await ctrl.optInToCampaign(mockCampaignId, mockSubscriptionId, 'ada');
+
+      expect(optInToCampaignMessenger.call).toHaveBeenCalledWith(
+        'RewardsDataService:optInToCampaign',
+        mockSubscriptionId,
+        mockCampaignId,
+        'ada',
+      );
+    });
+
     it('logs when opting in', async () => {
       const ctrl = new RewardsController({
         messenger: optInToCampaignMessenger,
@@ -21414,6 +21558,35 @@ describe('RewardsController', () => {
       });
     });
 
+    it('forwards one profile username to every campaign opt-in', async () => {
+      const ctrl = new RewardsController({
+        messenger: batchMessenger,
+        state: getRewardsControllerDefaultState(),
+      });
+      batchMessenger.call.mockResolvedValue(mockStatus);
+
+      await ctrl.optInToCampaigns(
+        [campaignA, campaignB],
+        mockSubscriptionId,
+        'ada',
+      );
+
+      expect(batchMessenger.call).toHaveBeenNthCalledWith(
+        1,
+        'RewardsDataService:optInToCampaign',
+        mockSubscriptionId,
+        campaignA,
+        'ada',
+      );
+      expect(batchMessenger.call).toHaveBeenNthCalledWith(
+        2,
+        'RewardsDataService:optInToCampaign',
+        mockSubscriptionId,
+        campaignB,
+        'ada',
+      );
+    });
+
     it('re-seeds participant status cache so post-batch refetches hit cache', async () => {
       const ctrl = new RewardsController({
         messenger: batchMessenger,
@@ -21560,6 +21733,67 @@ describe('RewardsController', () => {
       jest.useRealTimers();
     });
 
+    it('does not retry a 400 refusal and returns why it was refused', async () => {
+      jest.useFakeTimers();
+      const ctrl = new RewardsController({
+        messenger: batchMessenger,
+        state: getRewardsControllerDefaultState(),
+      });
+      batchMessenger.call
+        .mockRejectedValueOnce(
+          new CampaignOptInError(400, 'SOCIAL_PROFILE_ALREADY_JOINED'),
+        )
+        .mockResolvedValueOnce(mockStatus);
+
+      const resultPromise = ctrl.optInToCampaigns(
+        [campaignA, campaignB],
+        mockSubscriptionId,
+      );
+      await jest.runAllTimersAsync();
+      const result = await resultPromise;
+
+      expect(result).toEqual({
+        [campaignA]: {
+          optedIn: false,
+          participantCount: 0,
+          refusal: { status: 400, code: 'SOCIAL_PROFILE_ALREADY_JOINED' },
+        },
+        [campaignB]: mockStatus,
+      });
+      // A once (not retried), B once
+      expect(batchMessenger.call).toHaveBeenCalledTimes(2);
+      expect(
+        ctrl.state.campaignParticipantStatus[
+          `${mockSubscriptionId}:${campaignA}`
+        ],
+      ).toEqual(expect.not.objectContaining({ refusal: expect.anything() }));
+      jest.useRealTimers();
+    });
+
+    it('still retries a non-400 opt-in error and returns no refusal', async () => {
+      jest.useFakeTimers();
+      const ctrl = new RewardsController({
+        messenger: batchMessenger,
+        state: getRewardsControllerDefaultState(),
+      });
+      batchMessenger.call.mockRejectedValue(
+        new CampaignOptInError(503, 'SOCIAL_PROFILE_UNAVAILABLE'),
+      );
+
+      const resultPromise = ctrl.optInToCampaigns(
+        [campaignA],
+        mockSubscriptionId,
+      );
+      await jest.runAllTimersAsync();
+      const result = await resultPromise;
+
+      expect(result).toEqual({
+        [campaignA]: { optedIn: false, participantCount: 0 },
+      });
+      expect(batchMessenger.call).toHaveBeenCalledTimes(3);
+      jest.useRealTimers();
+    });
+
     it('retries when a campaign returns optedIn false then succeeds', async () => {
       jest.useFakeTimers();
       const ctrl = new RewardsController({
@@ -21618,12 +21852,19 @@ describe('RewardsController', () => {
       expect(bindingMessenger.call).not.toHaveBeenCalled();
     });
 
-    it('delegates to the data service and caches the bound result', async () => {
+    it('signs the binding message with the money account and caches the bound result', async () => {
+      const mockTimestamp = 1758700000000;
+      const dateNowSpy = jest.spyOn(Date, 'now').mockReturnValue(mockTimestamp);
       const ctrl = new RewardsController({
         messenger: bindingMessenger,
         state: getRewardsControllerDefaultState(),
       });
-      bindingMessenger.call.mockResolvedValue('bound');
+      bindingMessenger.call.mockImplementation(((action: string) =>
+        Promise.resolve(
+          action === 'KeyringController:signPersonalMessage'
+            ? '0xsignature'
+            : 'bound',
+        )) as unknown as RewardsControllerMessenger['call']);
 
       const first = await ctrl.registerMoneyAccountBinding(
         mockAddress,
@@ -21634,14 +21875,118 @@ describe('RewardsController', () => {
         mockSubscriptionId,
       );
 
+      const expectedMessage = `metamask-rewards:money-account-binding:${mockSubscriptionId}:${mockAddress.toLowerCase()}:${mockTimestamp}`;
       expect(first).toBe('bound');
       expect(second).toBe('bound');
+      expect(bindingMessenger.call).toHaveBeenCalledTimes(2);
+      expect(bindingMessenger.call).toHaveBeenNthCalledWith(
+        1,
+        'KeyringController:signPersonalMessage',
+        {
+          data: '0x' + Buffer.from(expectedMessage, 'utf8').toString('hex'),
+          from: mockAddress,
+        },
+      );
+      expect(bindingMessenger.call).toHaveBeenNthCalledWith(
+        2,
+        'RewardsDataService:registerMoneyAccountBinding',
+        mockSubscriptionId,
+        mockAddress,
+        mockTimestamp,
+        '0xsignature',
+      );
+      dateNowSpy.mockRestore();
+    });
+
+    it('does not call the data service when signing fails', async () => {
+      const ctrl = new RewardsController({
+        messenger: bindingMessenger,
+        state: getRewardsControllerDefaultState(),
+      });
+      bindingMessenger.call.mockRejectedValue(new Error('sign failed'));
+
+      await expect(
+        ctrl.registerMoneyAccountBinding(mockAddress, mockSubscriptionId),
+      ).rejects.toThrow('sign failed');
+
       expect(bindingMessenger.call).toHaveBeenCalledTimes(1);
+      expect(bindingMessenger.call).toHaveBeenCalledWith(
+        'KeyringController:signPersonalMessage',
+        expect.objectContaining({ from: mockAddress }),
+      );
+    });
+
+    it('retries once with the server timestamp when the first bind is out of window', async () => {
+      const clientTimestamp = 1758700000000;
+      const serverTimestamp = 1758700800000;
+      const dateNowSpy = jest
+        .spyOn(Date, 'now')
+        .mockReturnValue(clientTimestamp);
+      const ctrl = new RewardsController({
+        messenger: bindingMessenger,
+        state: getRewardsControllerDefaultState(),
+      });
+      let bindCalls = 0;
+      bindingMessenger.call.mockImplementation(((action: string) => {
+        if (action === 'KeyringController:signPersonalMessage') {
+          return Promise.resolve('0xsignature');
+        }
+        bindCalls += 1;
+        if (bindCalls === 1) {
+          return Promise.reject(
+            new InvalidTimestampError('Invalid timestamp', serverTimestamp),
+          );
+        }
+        return Promise.resolve('bound');
+      }) as unknown as RewardsControllerMessenger['call']);
+
+      const result = await ctrl.registerMoneyAccountBinding(
+        mockAddress,
+        mockSubscriptionId,
+      );
+
+      const retryMessage = `metamask-rewards:money-account-binding:${mockSubscriptionId}:${mockAddress.toLowerCase()}:${serverTimestamp}`;
+      expect(result).toBe('bound');
+      expect(bindCalls).toBe(2);
+      expect(bindingMessenger.call).toHaveBeenCalledWith(
+        'KeyringController:signPersonalMessage',
+        {
+          data: '0x' + Buffer.from(retryMessage, 'utf8').toString('hex'),
+          from: mockAddress,
+        },
+      );
       expect(bindingMessenger.call).toHaveBeenCalledWith(
         'RewardsDataService:registerMoneyAccountBinding',
         mockSubscriptionId,
         mockAddress,
+        serverTimestamp,
+        '0xsignature',
       );
+      dateNowSpy.mockRestore();
+    });
+
+    it('does not retry InvalidTimestampError beyond one attempt', async () => {
+      const ctrl = new RewardsController({
+        messenger: bindingMessenger,
+        state: getRewardsControllerDefaultState(),
+      });
+      bindingMessenger.call.mockImplementation(((action: string) => {
+        if (action === 'KeyringController:signPersonalMessage') {
+          return Promise.resolve('0xsignature');
+        }
+        return Promise.reject(
+          new InvalidTimestampError('Invalid timestamp', 1758700800000),
+        );
+      }) as unknown as RewardsControllerMessenger['call']);
+
+      await expect(
+        ctrl.registerMoneyAccountBinding(mockAddress, mockSubscriptionId),
+      ).rejects.toThrow(InvalidTimestampError);
+
+      const bindCalls = bindingMessenger.call.mock.calls.filter(
+        (call) => call[0] === 'RewardsDataService:registerMoneyAccountBinding',
+      );
+      expect(bindCalls).toHaveLength(2);
     });
 
     it('caches conflict results so subsequent calls do not re-POST', async () => {
@@ -21649,7 +21994,12 @@ describe('RewardsController', () => {
         messenger: bindingMessenger,
         state: getRewardsControllerDefaultState(),
       });
-      bindingMessenger.call.mockResolvedValue('conflict');
+      bindingMessenger.call.mockImplementation(((action: string) =>
+        Promise.resolve(
+          action === 'KeyringController:signPersonalMessage'
+            ? '0xsignature'
+            : 'conflict',
+        )) as unknown as RewardsControllerMessenger['call']);
 
       const first = await ctrl.registerMoneyAccountBinding(
         mockAddress,
@@ -21662,7 +22012,7 @@ describe('RewardsController', () => {
 
       expect(first).toBe('conflict');
       expect(second).toBe('conflict');
-      expect(bindingMessenger.call).toHaveBeenCalledTimes(1);
+      expect(bindingMessenger.call).toHaveBeenCalledTimes(2);
     });
   });
 

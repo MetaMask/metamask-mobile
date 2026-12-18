@@ -8,6 +8,7 @@ import React, {
 import { StyleSheet, Text } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { CommonActions } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Engine from '../../../core/Engine';
 import AnimatedQRScannerModal from '../../UI/QRHardware/AnimatedQRScanner';
 import AccountSelector from '../../UI/HardwareWallet/AccountSelector';
@@ -37,15 +38,17 @@ import { useHardwareWallet } from '../../../core/HardwareWallet/contexts/Hardwar
 import { HardwareWalletType } from '@metamask/hw-wallet-sdk';
 import { useQrScanErrorForwarding } from '../../../core/HardwareWallet/hooks/useQrScanErrorForwarding';
 import Routes from '../../../constants/navigation/Routes';
-import { HeaderStandard } from '@metamask/design-system-react-native';
+import type { RootStackParamList } from '../../../core/NavigationService/types';
+import { useSelector } from 'react-redux';
+import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
 
 interface IConnectQRHardwareProps {
-  // TODO: Replace "any" with type
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  navigation: any;
-  // TODO: Replace "any" with type
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  route?: any;
+  navigation: Pick<
+    NativeStackNavigationProp<RootStackParamList>,
+    'dispatch' | 'goBack' | 'pop'
+  >;
+  route?: { params?: RootStackParamList[typeof Routes.HW.CONNECT_QR_DEVICE] };
 }
 
 const SAFE_AREA_EDGES: Edge[] = ['left', 'right'];
@@ -81,6 +84,7 @@ const createStyles = (colors: ThemeColors) =>
   });
 
 const ConnectQRHardware = ({ navigation, route }: IConnectQRHardwareProps) => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const { colors } = useTheme();
   const { trackEvent, createEventBuilder } = useAnalytics();
   const { setTargetWalletType, setQrScanRetryHandler } = useHardwareWallet();
@@ -115,7 +119,7 @@ const ConnectQRHardware = ({ navigation, route }: IConnectQRHardwareProps) => {
   }, [setQrScanRetryHandler, setTargetWalletType]);
 
   useEffect(() => {
-    KeyringController.getAccounts().then((value: string[]) => {
+    void KeyringController.getAccounts().then((value: string[]) => {
       setExistingAccounts(value);
     });
   }, [KeyringController]);
@@ -316,10 +320,7 @@ const ConnectQRHardware = ({ navigation, route }: IConnectQRHardwareProps) => {
         }
       }
 
-      // ConnectQRHardware is hosted in a nested native stack that does not
-      // contain HomeNav. Reset the parent AppFlow navigator when present.
-      const parentNavigation = navigation.getParent?.() ?? navigation;
-      parentNavigation.dispatch(
+      navigation.dispatch(
         CommonActions.reset({
           index: 0,
           routes: [{ name: Routes.ONBOARDING.HOME_NAV }],
@@ -355,10 +356,12 @@ const ConnectQRHardware = ({ navigation, route }: IConnectQRHardwareProps) => {
         edges={safeAreaEdges}
         testID={ConnectQRHardwareSelectorsIDs.CONTAINER}
       >
-        <HeaderStandard
+        <HeaderStandardGlass
+          isGlass={isGlassHeader}
+          isFloating={false}
           includesTopInset
           testID={ConnectQRHardwareSelectorsIDs.HEADER}
-          twClassName="px-4"
+          className="px-4"
           style={styles.header}
           startAccessory={
             <Icon

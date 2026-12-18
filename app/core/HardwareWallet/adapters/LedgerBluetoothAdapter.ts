@@ -6,9 +6,12 @@ import {
   DeviceEvent,
   DeviceEventPayload,
   ErrorCode,
+  HardwareWalletError,
 } from '@metamask/hw-wallet-sdk';
+import { createHardwareWalletError } from '../errors';
 import {
   DiscoveredDevice,
+  EnsureDeviceReadyOptions,
   HardwareWalletAdapter,
   HardwareWalletAdapterOptions,
 } from '../types';
@@ -16,6 +19,7 @@ import { connectLedgerHardware } from '../../Ledger/Ledger';
 import DevLogger from '../../SDKConnect/utils/DevLogger';
 import { BluetoothStateMonitor } from './shared/bluetooth-state-monitor';
 import { withLedgerTimeout } from './shared/with-timeout';
+import { withTransientRetry } from './shared/with-retry';
 import { handleWrongLedgerApp } from './shared/ledger-app-handlers';
 import {
   REQUIRED_APP_NAME,
@@ -23,12 +27,12 @@ import {
   LEDGER_OPERATION_TIMEOUT_MS,
   DEFAULT_SCAN_TIMEOUT_MS,
   MAX_DISCONNECT_RETRIES,
-  RETRY_DELAY_MS,
 } from './shared/ledger-constants';
 import { ensureLedgerPermissions } from './shared/ledger-permissions';
 import {
   TRANSIENT_BLE_ERROR_NAMES,
   isDeviceLockedError,
+  isLedgerTimeoutError,
   hasTransientBleMessage,
   toError,
 } from './shared/ledger-errors';
@@ -54,6 +58,7 @@ export class LedgerBluetoothAdapter implements HardwareWalletAdapter {
   readonly #bleMonitor: BluetoothStateMonitor;
   #scanSubscription: Subscription | null = null;
   #scanTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  #pendingClose: Promise<void> | null = null;
 
   constructor(options: HardwareWalletAdapterOptions) {
     this.#options = options;
@@ -97,7 +102,26 @@ export class LedgerBluetoothAdapter implements HardwareWalletAdapter {
 
   async #doConnect(deviceId: string): Promise<void> {
     try {
-      const transport = await TransportBLE.open(deviceId);
+      // Serialize with any in-flight teardown so TransportBLE.open can never
+      // race a pending disconnectDevice for the same peripheral.
+      if (this.#pendingClose) {
+        await this.#pendingClose.catch(() => undefined);
+        // Destroy may have run while awaiting the teardown.
+        this.#assertAdapterReady();
+      }
+
+      const transport = await withLedgerTimeout(
+        TransportBLE.open(deviceId),
+        LEDGER_OPERATION_TIMEOUT_MS,
+        'Device unresponsive while connecting',
+        () => {
+          // Clear any half-open native connection so the next attempt starts
+          // clean — queued so a subsequent open serializes behind it.
+          void this.#enqueueClose(() =>
+            TransportBLE.disconnectDevice(deviceId),
+          );
+        },
+      );
 
       if (transport == null) {
         this.#clearTransportState();
@@ -147,10 +171,15 @@ export class LedgerBluetoothAdapter implements HardwareWalletAdapter {
     } catch (error) {
       this.#clearTransportState();
 
-      this.#emitEvent({
-        event: DeviceEvent.ConnectionFailed,
-        error: toError(error),
-      });
+      // Timeout errors are re-routed by ensureDeviceReady to the
+      // "open the app" modal — emitting ConnectionFailed here would make
+      // the sheet flip Error → AwaitingApp.
+      if (!isLedgerTimeoutError(error)) {
+        this.#emitEvent({
+          event: DeviceEvent.ConnectionFailed,
+          error: toError(error),
+        });
+      }
 
       throw error;
     }
@@ -326,7 +355,10 @@ export class LedgerBluetoothAdapter implements HardwareWalletAdapter {
    * @param deviceId - The device ID to connect to
    * @returns true if device is ready, false otherwise
    */
-  async ensureDeviceReady(deviceId: string): Promise<boolean> {
+  async ensureDeviceReady(
+    deviceId: string,
+    options?: EnsureDeviceReadyOptions,
+  ): Promise<boolean> {
     this.#assertAdapterReady();
 
     DevLogger.log(
@@ -335,35 +367,42 @@ export class LedgerBluetoothAdapter implements HardwareWalletAdapter {
     );
 
     // Retry on transient BLE errors (e.g., device switching apps)
-    for (let attempt = 1; attempt <= MAX_DISCONNECT_RETRIES; attempt++) {
-      try {
-        return await this.#doEnsureDeviceReady(deviceId);
-      } catch (error) {
-        if (
-          this.#isTransientBleError(error) &&
-          attempt < MAX_DISCONNECT_RETRIES
-        ) {
+    return withTransientRetry(
+      async () => this.#doEnsureDeviceReady(deviceId, options),
+      {
+        isTransient: (error) => this.#isTransientBleError(error),
+        onRetry: async (_error, attempt) => {
           DevLogger.log(
             `[LedgerBluetoothAdapter] Transient BLE error during check (attempt ${attempt}/${MAX_DISCONNECT_RETRIES}), retrying...`,
           );
           await this.#closeTransport();
-          await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
-          continue;
-        }
-
-        // Non-transient error or max retries reached
-        throw error;
-      }
-    }
-
-    return false;
+        },
+      },
+    );
   }
 
   /** Internal readiness check, called by ensureDeviceReady's retry loop. */
-  async #doEnsureDeviceReady(deviceId: string): Promise<boolean> {
+  async #doEnsureDeviceReady(
+    deviceId: string,
+    options?: EnsureDeviceReadyOptions,
+  ): Promise<boolean> {
     if (!this.isConnected() || this.#deviceId !== deviceId) {
       DevLogger.log('[LedgerBluetoothAdapter] Connecting first...');
-      await this.connect(deviceId);
+      try {
+        await this.connect(deviceId);
+      } catch (error) {
+        if (isLedgerTimeoutError(error)) {
+          // Connect-phase stall (device mid app-switch or showing the
+          // open-app prompt). Return to the "open the app" modal rather
+          // than a fatal error screen.
+          this.#emitEvent({
+            event: DeviceEvent.AppNotOpen,
+            currentAppName: REQUIRED_APP_NAME,
+          });
+          return false;
+        }
+        throw error;
+      }
     }
 
     if (!this.#transport) {
@@ -390,7 +429,7 @@ export class LedgerBluetoothAdapter implements HardwareWalletAdapter {
       DevLogger.log('[LedgerBluetoothAdapter] Got app name:', currentAppName);
 
       if (currentAppName === REQUIRED_APP_NAME) {
-        return await this.#verifyEthereumAppUnlocked();
+        return await this.#verifyEthereumAppUnlocked(options);
       }
 
       await this.#handleWrongApp(currentAppName);
@@ -408,6 +447,17 @@ export class LedgerBluetoothAdapter implements HardwareWalletAdapter {
         });
       }
 
+      if (isLedgerTimeoutError(error)) {
+        // Device stalled during the app check (typically mid app-switch after
+        // the user tapped Continue). Return to the "open the app" modal
+        // instead of surfacing a fatal error screen.
+        this.#emitEvent({
+          event: DeviceEvent.AppNotOpen,
+          currentAppName: REQUIRED_APP_NAME,
+        });
+        return false;
+      }
+
       throw error;
     }
   }
@@ -416,7 +466,9 @@ export class LedgerBluetoothAdapter implements HardwareWalletAdapter {
    * Verify the Ethereum app is unlocked by requesting an address.
    * Rethrows transient BLE errors to allow retry in ensureDeviceReady.
    */
-  async #verifyEthereumAppUnlocked(): Promise<boolean> {
+  async #verifyEthereumAppUnlocked(
+    options?: EnsureDeviceReadyOptions,
+  ): Promise<boolean> {
     DevLogger.log(
       '[LedgerBluetoothAdapter] Ethereum app detected, verifying unlocked...',
     );
@@ -434,6 +486,28 @@ export class LedgerBluetoothAdapter implements HardwareWalletAdapter {
       );
       DevLogger.log('[LedgerBluetoothAdapter] Device verified unlocked!');
 
+      const requireBlindSigning = options?.requireBlindSigning ?? false;
+      if (requireBlindSigning) {
+        const { arbitraryDataEnabled } = await withLedgerTimeout(
+          eth.getAppConfiguration(),
+          LEDGER_OPERATION_TIMEOUT_MS,
+          'Device unresponsive during blind signing check',
+          async () => {
+            await this.#closeTransport();
+          },
+        );
+        // Ledger's hw-app-eth getAppConfiguration derives this from response[0] & 0x01:
+        // 1 means arbitrary data/blind signing is enabled, 0 means it is disabled.
+        // Source: https://github.com/LedgerHQ/ledgerjs/blob/main/packages/hw-app-eth/src/getAppConfiguration.ts
+        if (arbitraryDataEnabled !== 1) {
+          throw createHardwareWalletError(
+            ErrorCode.DeviceStateBlindSignNotSupported,
+            HardwareWalletType.Ledger,
+            'Blind signing is not enabled',
+          );
+        }
+      }
+
       this.#emitEvent({
         event: DeviceEvent.AppOpened,
         currentAppName: REQUIRED_APP_NAME,
@@ -449,11 +523,24 @@ export class LedgerBluetoothAdapter implements HardwareWalletAdapter {
         throw verifyError;
       }
 
+      if (verifyError instanceof HardwareWalletError) {
+        throw verifyError;
+      }
+
       if (this.#isDeviceLocked(verifyError)) {
         DevLogger.log('[LedgerBluetoothAdapter] Device is locked');
         this.#emitEvent({
           event: DeviceEvent.DeviceLocked,
           error: toError(verifyError),
+        });
+      }
+
+      if (isLedgerTimeoutError(verifyError)) {
+        // Device stalled mid verification (e.g. the user was switching apps).
+        // Return to the "open the app" modal instead of a silent spinner.
+        this.#emitEvent({
+          event: DeviceEvent.AppNotOpen,
+          currentAppName: REQUIRED_APP_NAME,
         });
       }
       return false;
@@ -506,12 +593,30 @@ export class LedgerBluetoothAdapter implements HardwareWalletAdapter {
     this.#options.onDeviceEvent(payload);
   }
 
+  /**
+   * Chain a close/disconnect operation onto the pending-close queue so
+   * subsequent connects serialize behind every in-flight teardown.
+   */
+  #enqueueClose(close: () => Promise<void>): Promise<void> {
+    const run = async (): Promise<void> => {
+      try {
+        await close();
+      } catch {
+        // Ignore close errors — device may already be disconnected
+      }
+    };
+    this.#pendingClose = this.#pendingClose
+      ? this.#pendingClose.then(run, run)
+      : run();
+    return this.#pendingClose;
+  }
+
   async #closeTransport(): Promise<void> {
     const transport = this.#transport;
     const deviceId = this.#deviceId;
     this.#transport = null;
 
-    try {
+    await this.#enqueueClose(async () => {
       if (transport) {
         if (deviceId) {
           // TransportBLE.close() queues a delayed disconnect (5s timeout).
@@ -527,9 +632,7 @@ export class LedgerBluetoothAdapter implements HardwareWalletAdapter {
         // stale connection that blocks the next TransportBLE.open() call.
         await TransportBLE.disconnectDevice(deviceId);
       }
-    } catch {
-      // Ignore close errors — device may already be disconnected
-    }
+    });
   }
 
   #clearTransportState(): void {

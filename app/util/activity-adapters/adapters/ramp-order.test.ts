@@ -1,4 +1,4 @@
-import { OrderOrderTypeEnum } from '@consensys/on-ramp-sdk/dist/API';
+import { OrderOrderTypeEnum } from '@metamask/money-mvmt-sdk';
 import {
   FIAT_ORDER_PROVIDERS,
   FIAT_ORDER_STATES,
@@ -34,7 +34,6 @@ describe('mapRampOrder', () => {
       status: 'success',
       timestamp: 1_700_000_000_000,
       hash: '0xbuyhash',
-      raw: { type: 'rampOrder', data: baseOrder },
       data: {
         from: baseOrder.account,
         token: {

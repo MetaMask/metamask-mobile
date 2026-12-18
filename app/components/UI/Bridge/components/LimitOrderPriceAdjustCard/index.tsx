@@ -19,11 +19,15 @@ export const LimitOrderPriceAdjustCard = ({
   onDismissKeypad,
   orderSide,
   quoteTokenSymbol,
+  quoteToken,
   isLimitFiatMode,
   priceUnitSymbol,
   onQuoteUnitPress,
   limitPrice,
+  isLimitPriceLoading,
+  isLimitPriceLoadingAnimated,
   onLimitPriceInputPress,
+  isLimitPriceInputPressDisabled,
   limitPriceSelection,
   onLimitPriceSelectionChange,
   secondaryLimitPrice,
@@ -45,23 +49,29 @@ export const LimitOrderPriceAdjustCard = ({
 }: LimitOrderPriceAdjustCardProps) => (
   <Box
     testID={LimitOrderPriceAdjustCardSelectorsIDs.CONTAINER}
-    twClassName={
-      hasVisibleBanner ? 'px-4 flex-grow-0 pb-3' : 'px-4 flex-grow-0'
+    className={
+      hasVisibleBanner
+        ? '-mt-1 flex-grow-0 px-4 pb-3'
+        : '-mt-1 flex-grow-0 px-4'
     }
     onStartShouldSetResponder={() => true}
     onResponderRelease={onDismissKeypad}
   >
-    <Box twClassName="relative flex-grow-0 rounded-lg bg-section p-3 gap-1">
+    <Box className="relative flex-grow-0 rounded-2xl bg-section p-3">
       <InputSection
         ref={limitPriceInputRef}
         executionType={orderSide}
         quotedSymbol={quoteTokenSymbol}
+        quotedToken={quoteToken}
         isLimitFiatMode={isLimitFiatMode}
         unitSymbol={priceUnitSymbol}
         value={limitPrice}
+        isLoading={isLimitPriceLoading}
+        isLoadingAnimated={isLimitPriceLoadingAnimated}
         selection={limitPriceSelection}
         onSelectionChange={onLimitPriceSelectionChange}
         onInputPress={onLimitPriceInputPress}
+        isInputPressDisabled={isLimitPriceInputPressDisabled}
         secondaryValue={secondaryLimitPrice}
         onAmountTypeTogglePress={onAmountTypeTogglePress}
         onQuoteUnitPress={onQuoteUnitPress}
@@ -94,7 +104,7 @@ export const LimitOrderPriceAdjustCard = ({
           variant: TextVariant.BodySm,
           color: TextColor.TextDefault,
         }}
-        twClassName="mt-3"
+        className="mt-3"
       />
     ) : null}
   </Box>

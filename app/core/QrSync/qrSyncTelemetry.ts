@@ -27,6 +27,7 @@ export type QrSyncSurface =
 /** Operation identifiers attached to `feature:qr-sync` Sentry events. */
 export const QrSyncOperations = {
   CLASSIFY_SCAN_CONTENT: 'classify_scan_content',
+  CAMERA_ERROR: 'camera_error',
   SUBMIT_SCANNED_PAYLOAD: 'submit_scanned_payload',
   IMPORT_REMAINING_SECRETS: 'import_remaining_secrets',
   EXISTING_USER_IMPORT_NAVIGATION: 'existing_user_import_navigation',
@@ -46,6 +47,7 @@ export type QrSyncOperation =
 export const QrSyncTelemetrySources = {
   QR_SCANNER_ADD_DEVICE: 'QRScanner.addDevice',
   ADD_DEVICE_ON_SCAN_SUCCESS: 'AddDeviceToWallet.onScanSuccess',
+  ADD_DEVICE_MANUAL_SUBMIT: 'AddDeviceToWallet.manualSubmit',
   QR_TAB_SWITCHER_ADD_DEVICE_SCAN: 'QRTabSwitcher.addDeviceScan',
   FINISH_EXISTING_USER_WITHOUT_MNEMONIC:
     'finishExistingUserSyncWithoutMnemonic',

@@ -104,3 +104,20 @@ export const appendLiveQuoteTrail = (
 
   return fresh.length === 0 ? points : [...points, ...fresh];
 };
+
+/**
+ * Moves a history series' end to the Market's last traded price as a single
+ * point, for ranges too wide for a trail to read as a line. An empty history
+ * stays empty: the last trade may predate the range, so it alone is no line.
+ */
+export const appendLiveEndpoint = (
+  points: readonly PredictMarketChartPoint[],
+  market: QuotedMarket | undefined,
+  side: PredictOutcome['side'] | undefined,
+): readonly PredictMarketChartPoint[] => {
+  if (points.length === 0) {
+    return points;
+  }
+  const point = toTrailPoint(market, side);
+  return point ? appendLiveQuoteTrail(points, [point]) : points;
+};

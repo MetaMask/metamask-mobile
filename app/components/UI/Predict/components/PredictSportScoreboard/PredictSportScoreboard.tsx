@@ -105,20 +105,25 @@ const PredictSportScoreboard: React.FC<PredictSportScoreboardProps> = ({
   const rightTeam = isHomeFirst ? game.awayTeam : game.homeTeam;
   const leftScore = isHomeFirst ? gameData.homeScore : gameData.awayScore;
   const rightScore = isHomeFirst ? gameData.awayScore : gameData.homeScore;
-  const leftLogoTestID = testID
-    ? `${testID}${
-        isHomeFirst
-          ? PREDICT_SPORT_SCOREBOARD_TEST_IDS.HOME_TEAM_LOGO
-          : PREDICT_SPORT_SCOREBOARD_TEST_IDS.AWAY_TEAM_LOGO
-      }`
-    : undefined;
-  const rightLogoTestID = testID
-    ? `${testID}${
-        isHomeFirst
-          ? PREDICT_SPORT_SCOREBOARD_TEST_IDS.AWAY_TEAM_LOGO
-          : PREDICT_SPORT_SCOREBOARD_TEST_IDS.HOME_TEAM_LOGO
-      }`
-    : undefined;
+  const getTestID = (suffix: string) =>
+    testID ? `${testID}${suffix}` : undefined;
+  const homeLogoTestID = getTestID(
+    PREDICT_SPORT_SCOREBOARD_TEST_IDS.HOME_TEAM_LOGO,
+  );
+  const awayLogoTestID = getTestID(
+    PREDICT_SPORT_SCOREBOARD_TEST_IDS.AWAY_TEAM_LOGO,
+  );
+  const homeScoreTestID = getTestID(
+    PREDICT_SPORT_SCOREBOARD_TEST_IDS.HOME_SCORE,
+  );
+  const awayScoreTestID = getTestID(
+    PREDICT_SPORT_SCOREBOARD_TEST_IDS.AWAY_SCORE,
+  );
+  const leftLogoTestID = isHomeFirst ? homeLogoTestID : awayLogoTestID;
+  const rightLogoTestID = isHomeFirst ? awayLogoTestID : homeLogoTestID;
+  const leftScoreTestID = isHomeFirst ? homeScoreTestID : awayScoreTestID;
+  const rightScoreTestID = isHomeFirst ? awayScoreTestID : homeScoreTestID;
+  const statusTestID = getTestID(PREDICT_SPORT_SCOREBOARD_TEST_IDS.STATUS);
 
   const renderTeamLogo = (
     team: PredictSportTeam,
@@ -141,11 +146,11 @@ const PredictSportScoreboard: React.FC<PredictSportScoreboardProps> = ({
     );
 
   return (
-    <Box twClassName={compact ? 'gap-1' : 'gap-2'} testID={testID}>
+    <Box className={compact ? 'gap-1' : 'gap-2'} testID={testID}>
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
-        twClassName="w-full"
+        className="w-full"
       >
         {renderTeamLogo(leftTeam, leftLogoTestID)}
 
@@ -154,8 +159,9 @@ const PredictSportScoreboard: React.FC<PredictSportScoreboardProps> = ({
             variant={TextVariant.DisplayMd}
             color={TextColor.TextDefault}
             fontWeight={FontWeight.Bold}
-            twClassName={`${compact ? 'pl-2' : 'pl-3'}`}
+            className={compact ? 'pl-2' : 'pl-3'}
             numberOfLines={1}
+            testID={leftScoreTestID}
           >
             {leftScore}
           </Text>
@@ -164,7 +170,7 @@ const PredictSportScoreboard: React.FC<PredictSportScoreboardProps> = ({
         <Box
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Center}
-          twClassName="flex-1"
+          className="flex-1"
         >
           {isScheduled ? (
             <>
@@ -172,7 +178,10 @@ const PredictSportScoreboard: React.FC<PredictSportScoreboardProps> = ({
                 variant={TextVariant.BodySm}
                 fontWeight={FontWeight.Medium}
                 color={TextColor.TextDefault}
-                twClassName="text-center"
+                className="text-center"
+                testID={getTestID(
+                  PREDICT_SPORT_SCOREBOARD_TEST_IDS.SCHEDULED_DATE,
+                )}
               >
                 {scheduledTime.date}
               </Text>
@@ -180,7 +189,10 @@ const PredictSportScoreboard: React.FC<PredictSportScoreboardProps> = ({
                 variant={TextVariant.BodySm}
                 fontWeight={FontWeight.Medium}
                 color={TextColor.TextAlternative}
-                twClassName="text-center"
+                className="text-center"
+                testID={getTestID(
+                  PREDICT_SPORT_SCOREBOARD_TEST_IDS.SCHEDULED_TIME,
+                )}
               >
                 {scheduledTime.time}
               </Text>
@@ -194,23 +206,29 @@ const PredictSportScoreboard: React.FC<PredictSportScoreboardProps> = ({
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
                 justifyContent={BoxJustifyContent.Center}
-                twClassName="gap-1"
+                className="gap-1"
               >
-                <PulsingLiveDot />
+                <PulsingLiveDot
+                  testID={getTestID(PREDICT_SPORT_SCOREBOARD_TEST_IDS.LIVE_DOT)}
+                />
                 <Text
                   variant={TextVariant.BodySm}
                   fontWeight={FontWeight.Medium}
                   color={TextColor.SuccessDefault}
+                  testID={getTestID(
+                    PREDICT_SPORT_SCOREBOARD_TEST_IDS.LIVE_LABEL,
+                  )}
                 >
                   LIVE
                 </Text>
-                <Box twClassName="w-3" />
+                <Box className="w-3" />
               </Box>
               <Text
                 variant={TextVariant.BodySm}
                 fontWeight={FontWeight.Medium}
                 color={TextColor.TextAlternative}
-                twClassName="text-center"
+                className="text-center"
+                testID={statusTestID}
               >
                 {statusText}
               </Text>
@@ -220,7 +238,8 @@ const PredictSportScoreboard: React.FC<PredictSportScoreboardProps> = ({
               variant={TextVariant.BodySm}
               fontWeight={FontWeight.Medium}
               color={TextColor.TextAlternative}
-              twClassName="text-center"
+              className="text-center"
+              testID={statusTestID}
             >
               {statusText}
             </Text>
@@ -232,8 +251,9 @@ const PredictSportScoreboard: React.FC<PredictSportScoreboardProps> = ({
             variant={TextVariant.DisplayMd}
             color={TextColor.TextDefault}
             fontWeight={FontWeight.Bold}
-            twClassName={`${compact ? 'pr-2' : 'pr-3'} text-right`}
+            className={compact ? 'pr-2 text-right' : 'pr-3 text-right'}
             numberOfLines={1}
+            testID={rightScoreTestID}
           >
             {rightScore}
           </Text>
@@ -247,14 +267,14 @@ const PredictSportScoreboard: React.FC<PredictSportScoreboardProps> = ({
       <Box
         flexDirection={BoxFlexDirection.Row}
         justifyContent={BoxJustifyContent.Between}
-        twClassName="w-full"
+        className="w-full"
       >
         <Text
           variant={TextVariant.BodySm}
           fontWeight={FontWeight.Medium}
           color={TextColor.TextAlternative}
           numberOfLines={1}
-          twClassName="flex-1"
+          className="flex-1"
         >
           {leftTeam.name}
         </Text>
@@ -263,7 +283,7 @@ const PredictSportScoreboard: React.FC<PredictSportScoreboardProps> = ({
           fontWeight={FontWeight.Medium}
           color={TextColor.TextAlternative}
           numberOfLines={1}
-          twClassName="flex-1 text-right"
+          className="flex-1 text-right"
         >
           {rightTeam.name}
         </Text>

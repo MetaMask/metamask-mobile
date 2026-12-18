@@ -21,7 +21,6 @@ import {
   Button,
   ButtonVariant,
   ButtonSize,
-  HeaderStandard,
 } from '@metamask/design-system-react-native';
 
 import { useTheme } from '../../../util/theme';
@@ -38,6 +37,8 @@ import {
 } from '../../../selectors/featureFlagController';
 import { useSelector } from 'react-redux';
 import SelectOptionSheet from '../../UI/SelectOptionSheet';
+import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
 interface FeatureFlagRowProps {
   flag: FeatureFlagInfo;
   onToggle: (key: string, newValue: unknown) => void;
@@ -114,7 +115,7 @@ const FeatureFlagRow: React.FC<FeatureFlagRowProps> = ({ flag, onToggle }) => {
     switch (flag.type) {
       case FeatureFlagType.FeatureFlagBooleanWithMinimumVersion:
         return (
-          <Box twClassName="items-end">
+          <Box className="items-end">
             <Switch
               testID={`feature-flag-override-switch-${flag.key}`}
               value={(localValue as MinimumVersionFlagValue).enabled}
@@ -137,10 +138,10 @@ const FeatureFlagRow: React.FC<FeatureFlagRowProps> = ({ flag, onToggle }) => {
             <Text
               variant={TextVariant.BodySm}
               color={TextColor.TextAlternative}
-              twClassName="text-right max-w-[100px] flex-wrap"
+              className="max-w-[100px] flex-wrap text-right"
             >
               <Box
-                twClassName={`w-2 h-2 rounded-full flex items-center justify-center ${
+                className={`flex size-2 items-center justify-center rounded-full ${
                   isVersionSupported ? 'bg-success-default' : 'bg-error-default'
                 }`}
               />{' '}
@@ -217,7 +218,7 @@ const FeatureFlagRow: React.FC<FeatureFlagRowProps> = ({ flag, onToggle }) => {
 
         return (
           <Box
-            twClassName="flex-1 ml-2 justify-center min-w-[160px]"
+            className="ml-2 min-w-[160px] flex-1 justify-center"
             pointerEvents={isOptionsAvailable ? 'auto' : 'none'}
           >
             <SelectOptionSheet
@@ -240,7 +241,7 @@ const FeatureFlagRow: React.FC<FeatureFlagRowProps> = ({ flag, onToggle }) => {
       case FeatureFlagType.FeatureFlagString:
       case FeatureFlagType.FeatureFlagNumber:
         return (
-          <Box twClassName="flex-1 ml-2">
+          <Box className="ml-2 flex-1">
             <TextInput
               value={String(localValue)}
               onFocus={() => {
@@ -285,7 +286,7 @@ const FeatureFlagRow: React.FC<FeatureFlagRowProps> = ({ flag, onToggle }) => {
       case FeatureFlagType.FeatureFlagObject:
       case FeatureFlagType.FeatureFlagArray:
         return (
-          <Box twClassName="flex-1 mt-2">
+          <Box className="mt-2 flex-1">
             <TextInput
               value={jsonText}
               multiline
@@ -332,7 +333,7 @@ const FeatureFlagRow: React.FC<FeatureFlagRowProps> = ({ flag, onToggle }) => {
               <Text
                 variant={TextVariant.BodyXs}
                 color={TextColor.ErrorDefault}
-                twClassName="mt-1"
+                className="mt-1"
               >
                 {jsonError}
               </Text>
@@ -350,18 +351,18 @@ const FeatureFlagRow: React.FC<FeatureFlagRowProps> = ({ flag, onToggle }) => {
   };
 
   return (
-    <Box twClassName="p-4 border-b border-border-muted">
+    <Box className="border-b border-border-muted p-4">
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
         justifyContent={BoxJustifyContent.Between}
-        twClassName="mb-2"
+        className="mb-2"
       >
-        <Box twClassName="flex-1">
+        <Box className="flex-1">
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="mb-1"
+            className="mb-1"
           >
             <Text variant={TextVariant.BodyMd}>{flag.key}</Text>
           </Box>
@@ -373,12 +374,12 @@ const FeatureFlagRow: React.FC<FeatureFlagRowProps> = ({ flag, onToggle }) => {
           {(flag.type === 'object' || flag.type === 'array') &&
             renderValueEditor()}
         </Box>
-        <Box twClassName="ml-4 items-end">
+        <Box className="ml-4 items-end">
           {flag.type !== 'object' &&
             flag.type !== 'array' &&
             renderValueEditor()}
           {flag.isOverridden && (
-            <Box twClassName="ml-2 px-2 py-1 my-2 bg-warning-muted rounded">
+            <Box className="my-2 ml-2 rounded bg-warning-muted px-2 py-1">
               <Text
                 variant={TextVariant.BodyXs}
                 color={TextColor.WarningDefault}
@@ -390,7 +391,7 @@ const FeatureFlagRow: React.FC<FeatureFlagRowProps> = ({ flag, onToggle }) => {
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="gap-2"
+            className="gap-2"
           >
             {flag.isOverridden && (
               <Button
@@ -409,6 +410,7 @@ const FeatureFlagRow: React.FC<FeatureFlagRowProps> = ({ flag, onToggle }) => {
 };
 
 const FeatureFlagOverride: React.FC = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const theme = useTheme();
   const tw = useTailwind();
@@ -508,20 +510,22 @@ const FeatureFlagOverride: React.FC = () => {
       testID="feature-flag-override-screen"
       edges={['top', 'left', 'right']}
     >
-      <HeaderStandard
+      <HeaderStandardGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
         title="Feature Flag Override"
         onBack={handleGoBack}
         includesTopInset={false}
         testID="feature-flag-override-header"
         backButtonProps={{ testID: 'feature-flag-override-header-back' }}
       />
-      <Box twClassName="flex-1 bg-background-default">
-        <Box twClassName="p-4 bg-background-alternative border-b border-border-muted">
+      <Box className="flex-1 bg-background-default">
+        <Box className="border-b border-border-muted bg-background-alternative p-4">
           <Box
             flexDirection={BoxFlexDirection.Row}
             justifyContent={BoxJustifyContent.Between}
             alignItems={BoxAlignItems.Center}
-            twClassName="mb-2"
+            className="mb-2"
           >
             <Text variant={TextVariant.BodyMd}>Feature Flag Statistics</Text>
             {(typeFilter !== 'all' || searchQuery) && (
@@ -533,10 +537,7 @@ const FeatureFlagOverride: React.FC = () => {
               </Text>
             )}
           </Box>
-          <Box
-            flexDirection={BoxFlexDirection.Row}
-            twClassName="flex-wrap gap-2"
-          >
+          <Box flexDirection={BoxFlexDirection.Row} className="flex-wrap gap-2">
             <Text
               variant={TextVariant.BodySm}
               color={TextColor.TextAlternative}
@@ -565,7 +566,7 @@ const FeatureFlagOverride: React.FC = () => {
         </Box>
 
         {/* Search and controls */}
-        <Box twClassName="p-4 border-b border-border-muted">
+        <Box className="border-b border-border-muted p-4">
           <TextInput
             testID="feature-flag-override-search"
             value={searchQuery}
@@ -582,11 +583,11 @@ const FeatureFlagOverride: React.FC = () => {
             ]}
           />
 
-          <Box twClassName="flex-row justify-between items-start">
+          <Box className="flex-row items-start justify-between">
             {/* Filter Buttons */}
             <Box
               flexDirection={BoxFlexDirection.Row}
-              twClassName="gap-2 flex-wrap"
+              className="flex-wrap gap-2"
             >
               <Button
                 variant={ButtonVariant.Secondary}
@@ -615,11 +616,11 @@ const FeatureFlagOverride: React.FC = () => {
         {/* Feature flags list */}
         <ScrollView style={tw.style('flex-1 bg-background-default')}>
           {filteredFlags.length === 0 ? (
-            <Box twClassName="p-8 items-center">
+            <Box className="items-center p-8">
               <Text
                 variant={TextVariant.BodyMd}
                 color={TextColor.TextAlternative}
-                twClassName="text-center"
+                className="text-center"
               >
                 {searchQuery && typeFilter !== 'all'
                   ? `No ${typeFilter} feature flags match your search.`

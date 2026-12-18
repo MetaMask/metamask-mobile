@@ -1,14 +1,14 @@
 import React from 'react';
-import { TouchableOpacity } from 'react-native';
+import { Pressable, TouchableOpacity } from 'react-native';
+import BigNumber from 'bignumber.js';
+import { Skeleton } from '../../../../../component-library/components-temp/Skeleton';
+import { AnimatedBalanceText } from '../../../../../component-library/components-temp/AnimatedNumericText';
 import {
   Box,
   BoxAlignItems,
   BoxFlexDirection,
-  ButtonIcon,
-  ButtonIconSize,
+  FontFamily,
   FontWeight,
-  IconColor,
-  IconName,
   IconSize,
   SensitiveText,
   SensitiveTextLength,
@@ -18,10 +18,20 @@ import {
   TitleHub,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
+import DottedUnderline from '../../../DottedUnderline';
+import { MembershipMemberBadge } from '../../../shared/MembershipVipBadge';
 import TextShimmer from '../TextShimmer';
+import PendingSpinner from '../PendingSpinner/PendingSpinner';
 import { MoneyBalanceSummaryTestIds } from './MoneyBalanceSummary.testIds';
+import { MoneyVaultStatus } from '../../utils/moneyVaultState';
+import { moneyFormatUsd } from '../../utils/moneyFormatFiat';
 import { isPositiveNumberOrZero } from '../../utils/number';
 import { MoneyBalanceDisplayState } from '../../types';
+import { useTheme } from '../../../../../util/theme';
+import usePrevious from '../../../../hooks/usePrevious';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
+
+const BALANCE_PLACEHOLDER = moneyFormatUsd(new BigNumber(0));
 
 interface MoneyBalanceSummaryProps {
   displayState: MoneyBalanceDisplayState;
@@ -38,6 +48,10 @@ interface MoneyBalanceSummaryProps {
    */
   privacyMode?: boolean;
   /**
+   * Money home only. Card home keeps the static balance.
+   */
+  animateBalance?: boolean;
+  /**
    * Handler for tapping the balance. Toggles privacy mode. When omitted, the
    * balance is not pressable.
    */
@@ -48,6 +62,17 @@ interface MoneyBalanceSummaryProps {
    * leaves this unset and keeps its title in the header.
    */
   showTitle?: boolean;
+  /**
+   * When true, shows the Member badge next to the APY (funds in premium vault).
+   */
+  isPremium?: boolean;
+  /**
+   * In-flight vault migration pill. Shown on balance and unavailable states
+   * even when the vault rate has not resolved. Only Money home should pass this.
+   */
+  pendingVaultTransition?:
+    | typeof MoneyVaultStatus.Upgrading
+    | typeof MoneyVaultStatus.Downgrading;
 }
 
 const MoneyBalanceSummary = ({
@@ -55,57 +80,113 @@ const MoneyBalanceSummary = ({
   apy,
   onApyInfoPress,
   privacyMode = false,
+  animateBalance = false,
   onBalancePress,
   showTitle = false,
+  isPremium = false,
+  pendingVaultTransition,
 }: MoneyBalanceSummaryProps) => {
+  const { colors } = useTheme();
+  const tw = useTailwind();
+  const previousPrivacyMode = usePrevious(privacyMode);
+  const previousDisplayKind = usePrevious(displayState.kind);
+  const skipBalanceAnimation =
+    (Boolean(previousPrivacyMode) && !privacyMode) ||
+    previousDisplayKind === 'unavailable';
+
   // APY + mUSD label stays visible alongside the balance and in the
   // unavailable states (dash / last known figure).
   const showApy =
-    displayState.kind === 'balance' || displayState.kind === 'unavailable';
+    displayState.kind === 'balance' ||
+    displayState.kind === 'unavailable' ||
+    displayState.kind === 'loading';
   const hasApy = showApy && isPositiveNumberOrZero(apy);
 
-  const apyLabel = hasApy ? (
-    <Box
-      flexDirection={BoxFlexDirection.Row}
-      alignItems={BoxAlignItems.Center}
-      testID={MoneyBalanceSummaryTestIds.APY}
-    >
-      <TextShimmer>
+  const pendingPill =
+    showApy && pendingVaultTransition ? (
+      <Box
+        flexDirection={BoxFlexDirection.Row}
+        alignItems={BoxAlignItems.Center}
+        className="gap-1"
+        testID={MoneyBalanceSummaryTestIds.UPGRADE_PILL}
+      >
+        <PendingSpinner size={IconSize.Xs} />
         <Text
-          variant={TextVariant.BodyMd}
-          fontWeight={FontWeight.Medium}
-          color={TextColor.SuccessDefault}
+          variant={TextVariant.BodySm}
+          color={TextColor.TextAlternative}
           numberOfLines={1}
         >
-          {strings('money.apy_label', { percentage: apy })}
+          {strings(
+            pendingVaultTransition === MoneyVaultStatus.Upgrading
+              ? 'money.apy_upgrading_pill'
+              : 'money.apy_downgrading_pill',
+          )}
         </Text>
-      </TextShimmer>
-      <Text
-        variant={TextVariant.BodyMd}
-        fontWeight={FontWeight.Medium}
-        color={TextColor.TextAlternative}
-      >
-        {strings('money.apy_currency_suffix')}
-      </Text>
-    </Box>
-  ) : undefined;
+      </Box>
+    ) : null;
 
-  const apyInfoButton =
-    hasApy && onApyInfoPress ? (
-      <ButtonIcon
-        iconName={IconName.Info}
-        iconProps={{ color: IconColor.IconAlternative, size: IconSize.Sm }}
-        size={ButtonIconSize.Sm}
-        onPress={onApyInfoPress}
-        accessibilityLabel={strings('money.apy_info_label')}
-        testID={MoneyBalanceSummaryTestIds.APY_INFO_BUTTON}
-      />
+  const apyLabel =
+    hasApy || pendingPill ? (
+      <Box className="gap-1">
+        {hasApy ? (
+          <Box
+            flexDirection={BoxFlexDirection.Row}
+            alignItems={BoxAlignItems.Center}
+            className="gap-2"
+            testID={MoneyBalanceSummaryTestIds.APY}
+          >
+            <Pressable
+              onPress={onApyInfoPress}
+              style={({ pressed }) => pressed && tw.style('opacity-50')}
+              testID={MoneyBalanceSummaryTestIds.APY_PRESSABLE}
+            >
+              <DottedUnderline color={colors.success.default}>
+                <TextShimmer>
+                  <Text
+                    variant={TextVariant.BodyMd}
+                    fontWeight={FontWeight.Medium}
+                    color={TextColor.SuccessDefault}
+                    numberOfLines={1}
+                  >
+                    {strings('money.apy_label', { percentage: apy })}
+                  </Text>
+                </TextShimmer>
+              </DottedUnderline>
+            </Pressable>
+            <Text
+              variant={TextVariant.BodyMd}
+              fontWeight={FontWeight.Medium}
+              color={TextColor.TextAlternative}
+            >
+              {strings('money.apy_currency_suffix')}
+            </Text>
+            {isPremium ? (
+              <MembershipMemberBadge
+                testID={MoneyBalanceSummaryTestIds.PREMIUM_TAG}
+              />
+            ) : null}
+          </Box>
+        ) : null}
+        {pendingPill}
+      </Box>
     ) : undefined;
 
-  const wrapPressable = (content: React.ReactNode) =>
+  const privacyHintKey = privacyMode
+    ? 'money.balance_show_hint'
+    : 'money.balance_hide_hint';
+
+  const wrapPressable = (
+    content: React.ReactNode,
+    accessibilityLabel?: string,
+    interactive = true,
+  ) =>
     onBalancePress ? (
       <TouchableOpacity
-        onPress={onBalancePress}
+        accessible={interactive}
+        onPress={interactive ? onBalancePress : undefined}
+        accessibilityLabel={interactive ? accessibilityLabel : undefined}
+        accessibilityRole={interactive ? 'button' : undefined}
+        accessibilityHint={interactive ? strings(privacyHintKey) : undefined}
         testID={MoneyBalanceSummaryTestIds.BALANCE_PRESSABLE}
       >
         {content}
@@ -115,18 +196,67 @@ const MoneyBalanceSummary = ({
     );
 
   const renderBalanceSlot = () => {
+    const isLoading = displayState.kind === 'loading';
+    let animatedValue: string | undefined;
+    if (displayState.kind === 'balance') {
+      animatedValue = displayState.value;
+    } else if (isLoading) {
+      animatedValue = BALANCE_PLACEHOLDER;
+    }
+
+    if (animateBalance && !privacyMode && animatedValue !== undefined) {
+      return wrapPressable(
+        <AnimatedBalanceText
+          accessible={!onBalancePress}
+          animated={!skipBalanceAnimation}
+          isLoading={isLoading}
+          loadingValue={BALANCE_PLACEHOLDER}
+          testID={
+            isLoading
+              ? MoneyBalanceSummaryTestIds.BALANCE_LOADING
+              : MoneyBalanceSummaryTestIds.BALANCE
+          }
+          value={animatedValue}
+        />,
+        animatedValue,
+        !isLoading,
+      );
+    }
+
     switch (displayState.kind) {
       case 'balance':
         return wrapPressable(
           <SensitiveText
-            variant={TextVariant.DisplayLg}
-            fontWeight={FontWeight.Bold}
+            variant={TextVariant.AmountDisplayLg}
+            fontFamily={FontFamily.Hero}
             isHidden={privacyMode}
             length={SensitiveTextLength.Long}
             testID={MoneyBalanceSummaryTestIds.BALANCE}
           >
             {displayState.value}
           </SensitiveText>,
+        );
+      case 'loading':
+        if (animateBalance) {
+          return (
+            <SensitiveText
+              variant={TextVariant.AmountDisplayLg}
+              fontFamily={FontFamily.Hero}
+              isHidden
+              length={SensitiveTextLength.Long}
+              testID={MoneyBalanceSummaryTestIds.BALANCE_LOADING}
+            >
+              {BALANCE_PLACEHOLDER}
+            </SensitiveText>
+          );
+        }
+        return (
+          <Skeleton
+            height={56}
+            width={160}
+            className="rounded-lg"
+            testID={MoneyBalanceSummaryTestIds.BALANCE_LOADING}
+          />
         );
       case 'noAccount':
         return (
@@ -143,8 +273,8 @@ const MoneyBalanceSummary = ({
         // with no cache the slot shows a dash. Both pair with the BannerAlert.
         return wrapPressable(
           <SensitiveText
-            variant={TextVariant.DisplayLg}
-            fontWeight={FontWeight.Bold}
+            variant={TextVariant.AmountDisplayLg}
+            fontFamily={FontFamily.Hero}
             color={TextColor.TextAlternative}
             isHidden={privacyMode}
             length={SensitiveTextLength.Long}
@@ -163,27 +293,31 @@ const MoneyBalanceSummary = ({
     return (
       <TitleHub
         testID={MoneyBalanceSummaryTestIds.CONTAINER}
-        twClassName="px-4 pb-3"
+        // TitleHub hardcodes gap-1. gap-0 is listed after it so the amount's
+        // 24px margin is the only space under the title.
+        className="gap-0 px-4 pb-3"
         title={strings('money.title')}
         titleProps={{ testID: MoneyBalanceSummaryTestIds.TITLE }}
         amount={renderBalanceSlot()}
+        amountWrapperProps={{
+          className: 'mt-6',
+          testID: MoneyBalanceSummaryTestIds.AMOUNT,
+        }}
         bottomLabel={apyLabel}
-        bottomLabelEndAccessory={apyInfoButton}
+        bottomLabelWrapperProps={{ className: 'mt-1' }}
       />
     );
   }
 
+  // The tab title lives in HeaderRoot, which centers a 32px line in a 56px
+  // bar and leaves 12px under "Money". 4px here makes that gap 16px.
   return (
-    <Box twClassName="px-4 gap-1" testID={MoneyBalanceSummaryTestIds.CONTAINER}>
+    <Box
+      className="gap-1 px-4 pt-1"
+      testID={MoneyBalanceSummaryTestIds.CONTAINER}
+    >
       {renderBalanceSlot()}
-      <Box
-        flexDirection={BoxFlexDirection.Row}
-        alignItems={BoxAlignItems.Center}
-        twClassName="gap-1"
-      >
-        {apyLabel}
-        {apyInfoButton}
-      </Box>
+      {apyLabel}
     </Box>
   );
 };

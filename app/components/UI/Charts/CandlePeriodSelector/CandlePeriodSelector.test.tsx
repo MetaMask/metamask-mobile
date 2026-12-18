@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { fireEvent } from '@testing-library/react-native';
 import {
   FilterButton,
@@ -37,10 +38,11 @@ describe('CandlePeriodSelector', () => {
       { state: { engine: { backgroundState: {} } } },
     );
 
-    expect(getByText('1min')).toBeOnTheScreen();
-    expect(getByText('3min')).toBeOnTheScreen();
-    expect(getByText('5min')).toBeOnTheScreen();
-    expect(getByText('15min')).toBeOnTheScreen();
+    expect(getByText('1m')).toBeOnTheScreen();
+    expect(getByText('5m')).toBeOnTheScreen();
+    expect(getByText('15m')).toBeOnTheScreen();
+    expect(getByText('1h')).toBeOnTheScreen();
+    expect(getByText('1d')).toBeOnTheScreen();
   });
 
   it('calls onPeriodChange when period button is pressed', () => {
@@ -53,9 +55,9 @@ describe('CandlePeriodSelector', () => {
       { state: { engine: { backgroundState: {} } } },
     );
 
-    fireEvent.press(getByText('3min'));
+    fireEvent.press(getByText('1h'));
 
-    expect(mockOnPeriodChange).toHaveBeenCalledWith(CandlePeriod.ThreeMinutes);
+    expect(mockOnPeriodChange).toHaveBeenCalledWith(CandlePeriod.OneHour);
   });
 
   it('calls onMorePress when more button is pressed', () => {
@@ -78,14 +80,14 @@ describe('CandlePeriodSelector', () => {
   it('displays selected period label in more button when non-default period is selected', () => {
     const { getByText } = renderWithProvider(
       <CandlePeriodSelector
-        selectedPeriod={CandlePeriod.OneHour}
+        selectedPeriod={CandlePeriod.ThreeMinutes}
         onPeriodChange={mockOnPeriodChange}
         onMorePress={mockOnMorePress}
       />,
       { state: { engine: { backgroundState: {} } } },
     );
 
-    expect(getByText('1h')).toBeOnTheScreen();
+    expect(getByText('3m')).toBeOnTheScreen();
   });
 
   it('renders the configured visible periods', () => {
@@ -131,7 +133,7 @@ describe('CandlePeriodSelector', () => {
       { state: { engine: { backgroundState: {} } } },
     );
 
-    expect(UNSAFE_getByType(FilterButtonGroup).props.twClassName).toBe(
+    expect(UNSAFE_getByType(FilterButtonGroup).props.className).toBe(
       'gap-1 grow justify-center',
     );
   });
@@ -141,13 +143,13 @@ describe('CandlePeriodSelector', () => {
     const { UNSAFE_getByType } = renderWithProvider(
       <CandlePeriodSelector
         selectedPeriod={CandlePeriod.OneMinute}
-        groupTwClassName="gap-1 grow justify-start"
+        groupClassName="gap-1 grow justify-start"
         testID={testID}
       />,
       { state: { engine: { backgroundState: {} } } },
     );
 
-    expect(UNSAFE_getByType(FilterButtonGroup).props.twClassName).toBe(
+    expect(UNSAFE_getByType(FilterButtonGroup).props.className).toBe(
       'gap-1 grow justify-start',
     );
   });
@@ -157,8 +159,8 @@ describe('CandlePeriodSelector', () => {
       <CandlePeriodSelector
         selectedPeriod={CandlePeriod.OneMinute}
         filterVariant={FilterButtonVariant.Secondary}
-        periodButtonTwClassName="h-7 rounded px-1"
-        moreButtonTwClassName="h-7 rounded px-1"
+        periodButtonClassName="h-7 rounded px-1"
+        moreButtonClassName="h-7 rounded px-1"
         textVariant={TextVariant.BodyXs}
       />,
       { state: { engine: { backgroundState: {} } } },
@@ -169,11 +171,11 @@ describe('CandlePeriodSelector', () => {
     const moreButton = UNSAFE_getByType(SelectButton);
 
     expect(periodGroup.props.variant).toBe(FilterButtonVariant.Secondary);
-    expect(periodButton.props.twClassName).toBe('h-7 rounded px-1');
+    expect(periodButton.props.className).toBe('h-7 rounded px-1');
     expect(periodButton.props.textProps).toEqual({
       variant: TextVariant.BodyXs,
     });
-    expect(moreButton.props.twClassName).toBe('h-7 rounded px-1');
+    expect(moreButton.props.className).toBe('h-7 rounded px-1');
     expect(moreButton.props.textProps).toEqual({
       variant: TextVariant.BodyXs,
     });
@@ -198,8 +200,8 @@ describe('CandlePeriodSelector', () => {
         <CandlePeriodSelector
           selectedPeriod={CandlePeriod.OneMinute}
           visiblePeriods={CUSTOM_CANDLE_PERIODS}
-          periodButtonTwClassName="h-8 rounded-lg px-1"
-          moreButtonTwClassName="h-8 rounded-lg px-1"
+          periodButtonClassName="h-8 rounded-lg px-1"
+          moreButtonClassName="h-8 rounded-lg px-1"
           fillWidth
         />,
         { state: { engine: { backgroundState: {} } } },
@@ -209,13 +211,36 @@ describe('CandlePeriodSelector', () => {
 
       expect(periodButtons).toHaveLength(CUSTOM_CANDLE_PERIODS.length);
       periodButtons.forEach((periodButton) => {
-        expect(periodButton.props.twClassName).toBe(
+        expect(periodButton.props.className).toBe(
           'min-w-0 flex-1 h-8 rounded-lg px-1',
         );
       });
-      expect(UNSAFE_getByType(SelectButton).props.twClassName).toBe(
+      expect(UNSAFE_getByType(SelectButton).props.className).toBe(
         'shrink-0 h-8 rounded-lg px-1',
       );
+    });
+
+    it('scales period labels so the unit stays visible in the shared row', () => {
+      const { UNSAFE_getAllByType } = renderWithProvider(
+        <CandlePeriodSelector
+          selectedPeriod={CandlePeriod.OneMinute}
+          visiblePeriods={CUSTOM_CANDLE_PERIODS}
+          textVariant={TextVariant.BodySm}
+          fillWidth
+        />,
+        { state: { engine: { backgroundState: {} } } },
+      );
+
+      UNSAFE_getAllByType(FilterButton).forEach((periodButton) => {
+        expect(periodButton.props.textProps).toEqual(
+          expect.objectContaining({
+            variant: TextVariant.BodySm,
+            adjustsFontSizeToFit: true,
+            minimumFontScale: 0.7,
+            numberOfLines: 1,
+          }),
+        );
+      });
     });
 
     it('marks the selected period as selected for assistive technology', () => {
@@ -297,5 +322,25 @@ describe('getCandlePeriodLabel', () => {
 
   it('falls back to the raw string for unknown periods', () => {
     expect(getCandlePeriodLabel('99z')).toBe('99z');
+  });
+
+  describe('className', () => {
+    const renderSelector = (props: Record<string, string>) =>
+      renderWithProvider(
+        <CandlePeriodSelector
+          selectedPeriod={CandlePeriod.OneMinute}
+          testID="selector"
+          {...props}
+        />,
+        { state: { engine: { backgroundState: {} } } },
+      );
+
+    it('replaces the default root classes with className', () => {
+      const { getByTestId } = renderSelector({ className: 'mb-3' });
+
+      const style = StyleSheet.flatten(getByTestId('selector').props.style);
+      expect(style).toEqual(expect.objectContaining({ marginBottom: 12 }));
+      expect(style).not.toHaveProperty('paddingVertical');
+    });
   });
 });

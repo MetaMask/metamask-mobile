@@ -28,6 +28,8 @@ import isUrlFn from 'is-url';
 // https://github.com/MetaMask/metamask-design-system/issues/1115
 type BoxComponentProps = React.ComponentProps<typeof Box>;
 
+export type SearchFooterAction = 'open_url' | 'engine_search';
+
 export interface SitesSearchFooterProps {
   searchQuery: string;
   /**
@@ -35,9 +37,10 @@ export interface SitesSearchFooterProps {
    * Defaults to browser navigation.
    * @default useSearchFooterBrowserNavigation - default to explore feature browser navigation
    * @param {string} url - Url to navigate
+   * @param {SearchFooterAction} action - Which footer link was pressed
    * @returns
    */
-  onPress?: (url: string) => void;
+  onPress?: (url: string, action: SearchFooterAction) => void;
   containerStyle?: BoxComponentProps['style'];
 }
 
@@ -57,12 +60,9 @@ export const useSearchFooterBrowserNavigation = () => {
   const onPress = useCallback(
     (url: string) => {
       navigation.navigate(Routes.BROWSER.HOME, {
-        screen: Routes.BROWSER.VIEW,
-        params: {
-          newTabUrl: url,
-          timestamp: Date.now(),
-          fromTrending: true,
-        },
+        newTabUrl: url,
+        timestamp: Date.now(),
+        fromTrending: true,
       });
     },
     [navigation],
@@ -104,60 +104,42 @@ const SitesSearchFooter: React.FC<SitesSearchFooterProps> = ({
       {isUrl && (
         <TouchableOpacity
           style={tw.style('flex-row items-center py-4')}
-          onPress={() => handlePress(searchQuery)}
+          onPress={() => handlePress(searchQuery, 'open_url')}
           testID="trending-search-footer-url-link"
         >
-          <Box twClassName="flex-1">
-            <Text
-              variant={TextVariant.BodyMd}
-              twClassName="text-primary"
-              numberOfLines={1}
-            >
+          <Box className="flex-1">
+            <Text variant={TextVariant.BodyMd} numberOfLines={1}>
               {searchQuery}
             </Text>
           </Box>
-          <Box twClassName="ml-3">
-            <Icon
-              name={IconName.Arrow2UpRight}
-              size={IconSize.Md}
-              twClassName="text-primary"
-            />
+          <Box className="ml-3">
+            <Icon name={IconName.Arrow2UpRight} size={IconSize.Md} />
           </Box>
         </TouchableOpacity>
       )}
 
       <TouchableOpacity
         style={tw.style('flex-row items-center py-4')}
-        onPress={() => handlePress(searchUrl)}
+        onPress={() => handlePress(searchUrl, 'engine_search')}
         testID="trending-search-footer-search-link"
       >
-        <Box twClassName="flex-1 flex-row items-center">
-          <Text
-            variant={TextVariant.BodyMd}
-            twClassName="text-primary shrink-0"
-          >
+        <Box className="flex-1 flex-row items-center">
+          <Text variant={TextVariant.BodyMd} className="shrink-0">
             Search for {'"'}
           </Text>
           <Text
             variant={TextVariant.BodyMd}
-            twClassName="text-primary shrink"
+            className="shrink"
             numberOfLines={1}
           >
             {searchQuery}
           </Text>
-          <Text
-            variant={TextVariant.BodyMd}
-            twClassName="text-primary shrink-0"
-          >
+          <Text variant={TextVariant.BodyMd} className="shrink-0">
             {'"'} on {searchEngineLabel}
           </Text>
         </Box>
-        <Box twClassName="ml-3">
-          <Icon
-            name={IconName.Arrow2UpRight}
-            size={IconSize.Md}
-            twClassName="text-primary"
-          />
+        <Box className="ml-3">
+          <Icon name={IconName.Arrow2UpRight} size={IconSize.Md} />
         </Box>
       </TouchableOpacity>
     </Box>

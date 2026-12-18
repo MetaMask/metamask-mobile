@@ -5,6 +5,8 @@ export const SecurityPrivacyViewSelectorsIDs = {
   REVEAL_SEED_BUTTON: 'reveal-seed-button',
   CHANGE_PASSWORD_CONTAINER: 'change-password-section',
   CHANGE_PASSWORD_BUTTON: 'change-password-button',
+  MFA_SECTION: 'mfa-section',
+  MFA_BUTTON: 'mfa-button',
   METAMETRICS_SWITCH: 'metametrics-switch',
   DATA_COLLECTION_SWITCH: 'data-collection-switch',
   AUTO_LOCK_SECTION: 'auto-lock-section',
@@ -14,8 +16,6 @@ export const SecurityPrivacyViewSelectorsIDs = {
   CLEAR_PRIVACY_DATA_BUTTON: 'clear-privacy-data-button',
   PROTECT_YOUR_WALLET: 'protect-your-wallet',
   DELETE_WALLET_BUTTON: 'security-settings-delete-wallet-buttons',
-  TOP_TRADERS_SECTION: 'top-traders-section',
-  SHOW_ACCOUNT_ON_LEADERBOARD_TOGGLE: 'show-account-on-leaderboard-toggle',
 };
 
 export const SecurityPrivacyViewSelectorsText = {

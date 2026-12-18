@@ -29,8 +29,9 @@ const TRANSACTION_ID_MOCK = 'tx-123';
 
 describe('useFiatConfirm', () => {
   const startHeadlessBuyMock = jest.fn();
-  const setIsHeadlessBuyInProgressMock = jest.fn();
   const setHeadlessBuyErrorMock = jest.fn();
+  const setIsConfirmationSubmittingMock = jest.fn();
+  const setIsHeadlessBuyInProgressMock = jest.fn();
 
   beforeEach(() => {
     jest.resetAllMocks();
@@ -40,8 +41,9 @@ describe('useFiatConfirm', () => {
     } as unknown as ReturnType<typeof useHeadlessBuy>);
 
     jest.mocked(useConfirmationContext).mockReturnValue({
-      setIsHeadlessBuyInProgress: setIsHeadlessBuyInProgressMock,
       setHeadlessBuyError: setHeadlessBuyErrorMock,
+      setIsConfirmationSubmitting: setIsConfirmationSubmittingMock,
+      setIsHeadlessBuyInProgress: setIsHeadlessBuyInProgressMock,
     } as unknown as ReturnType<typeof useConfirmationContext>);
 
     jest.mocked(useTransactionMetadataRequest).mockReturnValue({
@@ -143,6 +145,31 @@ describe('useFiatConfirm', () => {
       });
 
       expect(startHeadlessBuyMock).not.toHaveBeenCalled();
+    });
+
+    it('clears the preparing spinner when startHeadlessBuy throws before a session exists', () => {
+      startHeadlessBuyMock.mockImplementation(() => {
+        throw new Error(
+          'Token with asset ID "eip155:143/erc20:0xabc" not found',
+        );
+      });
+      jest.mocked(useTransactionPayFiatPayment).mockReturnValue({
+        selectedPaymentMethodId: 'pm-123',
+        amountFiat: '50.00',
+        rampsQuote: { id: 'quote-1' },
+        caipAssetId: 'eip155:143/erc20:0xabc',
+      } as never);
+
+      const { result } = renderHook(() => useFiatConfirm());
+
+      act(() => {
+        result.current.onFiatConfirm();
+      });
+
+      expect(setIsHeadlessBuyInProgressMock).toHaveBeenCalledWith(false);
+      expect(setHeadlessBuyErrorMock).toHaveBeenCalledWith(
+        expect.stringContaining('not found'),
+      );
     });
 
     it('calls startHeadlessBuy with correct params when all data present', () => {
@@ -384,6 +411,7 @@ describe('useFiatConfirm', () => {
         });
       });
 
+      expect(setIsConfirmationSubmittingMock).toHaveBeenCalledWith(false);
       expect(setIsHeadlessBuyInProgressMock).toHaveBeenCalledWith(false);
       expect(setHeadlessBuyErrorMock).toHaveBeenCalledWith(
         'Authentication failed',
@@ -490,8 +518,33 @@ describe('useFiatConfirm', () => {
         callbacks.onClose({ reason: 'user-closed' });
       });
 
+      expect(setIsConfirmationSubmittingMock).toHaveBeenCalledWith(false);
       expect(setIsHeadlessBuyInProgressMock).toHaveBeenCalledWith(false);
       expect(setHeadlessBuyErrorMock).toHaveBeenCalledWith(undefined);
+    });
+
+    it('does not reset confirmation submitting on close after order creation', () => {
+      jest.mocked(useTransactionPayFiatPayment).mockReturnValue({
+        selectedPaymentMethodId: 'pm-123',
+        amountFiat: '50.00',
+        rampsQuote: { id: 'quote-1' },
+        caipAssetId: 'eip155:1/erc20:0xabc',
+      } as never);
+
+      const { result } = renderHook(() => useFiatConfirm());
+
+      act(() => {
+        result.current.onFiatConfirm();
+      });
+
+      const callbacks = startHeadlessBuyMock.mock.calls[0][1];
+
+      act(() => {
+        callbacks.onOrderCreated('order-xyz');
+        callbacks.onClose({ reason: 'order-created' });
+      });
+
+      expect(setIsConfirmationSubmittingMock).not.toHaveBeenCalled();
     });
   });
 });

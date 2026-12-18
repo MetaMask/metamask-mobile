@@ -1,15 +1,21 @@
+import { AppState, type AppStateStatus } from 'react-native';
 import {
   trace,
   endTrace,
+  getPerformanceTimestamp,
   getTraceContext,
+  setTraceMeasurement,
   TraceName,
   TraceOperation,
 } from '../../../../util/trace';
+import { RampsOrderStatus } from '@metamask/ramps-controller';
 import {
   startRampsBuyCufTrace,
   endRampsBuyCufTrace,
   startRampsBuyCufChildTrace,
   endOpenRampsBuyCufChildrenByName,
+  isRampsNativeProviderId,
+  buildRampsBuyOrderDetailsCufEndData,
   startRampsBuyQuoteFetchTrace,
   endRampsBuyQuoteFetchTrace,
   buildRampsBuyQuoteFetchStartTags,
@@ -19,37 +25,65 @@ import {
   surfaceFromBuyFlowOrigin,
   resetRampsBuyCufTraceForTests,
 } from './rampsBuyCufTrace';
+import { resetRampsBuyLifecycleContextForTests } from './rampsBuyLifecycleContext';
 import {
   RAMPS_BUY_CUF_FEATURE,
   RAMPS_BUY_CUF_SURFACE,
   RAMPS_BUY_CUF_PATH,
   RAMPS_BUY_CUF_TAG,
+  RAMPS_BUY_CUF_BOUNDARY,
   RAMPS_BUY_CUF_END_REASON,
+  RAMPS_BUY_CUF_FOREGROUND_ACTIVE_MS,
   RAMPS_BUY_CUF_TIMEOUT_MS,
+  RAMPS_BUY_CUF_TRACE_MAX_LIFETIME_MS,
+  RAMPS_BUY_LIFECYCLE_CONTEXT,
 } from '../constants/rampsBuyCufTags';
 
 jest.mock('../../../../util/trace', () => ({
   ...jest.requireActual('../../../../util/trace'),
   trace: jest.fn(() => ({ mocked: 'parent-span' })),
   endTrace: jest.fn(),
+  getPerformanceTimestamp: jest.fn(() => 0),
   getTraceContext: jest.fn(() => ({ mocked: 'parent-span' })),
+  setTraceMeasurement: jest.fn(),
 }));
 
 const mockTrace = trace as jest.Mock;
 const mockEndTrace = endTrace as jest.Mock;
 const mockGetTraceContext = getTraceContext as jest.Mock;
+const mockGetPerformanceTimestamp = getPerformanceTimestamp as jest.Mock;
+const mockSetTraceMeasurement = setTraceMeasurement as jest.Mock;
 
 describe('rampsBuyCufTrace', () => {
+  let appState: AppStateStatus;
+  let appStateListener: (state: AppStateStatus) => void;
+  let now: number;
+
   beforeEach(() => {
     jest.clearAllMocks();
     jest.useFakeTimers();
     resetRampsBuyCufTraceForTests();
+    resetRampsBuyLifecycleContextForTests();
     mockTrace.mockReturnValue({ mocked: 'parent-span' });
     mockGetTraceContext.mockReturnValue({ mocked: 'parent-span' });
+    now = 0;
+    mockGetPerformanceTimestamp.mockImplementation(() => now);
+    appState = 'active';
+    Object.defineProperty(AppState, 'currentState', {
+      configurable: true,
+      get: () => appState,
+    });
+    jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation((_, listener) => {
+        appStateListener = listener;
+        return { remove: jest.fn() };
+      });
   });
 
   afterEach(() => {
     jest.useRealTimers();
+    jest.restoreAllMocks();
   });
 
   it.each([
@@ -64,6 +98,8 @@ describe('rampsBuyCufTrace', () => {
     const fields = {
       [RAMPS_BUY_CUF_TAG.FEATURE]: RAMPS_BUY_CUF_FEATURE,
       [RAMPS_BUY_CUF_TAG.RAMP_TYPE]: 'UNIFIED_BUY_2',
+      [RAMPS_BUY_CUF_TAG.LIFECYCLE_CONTEXT]:
+        RAMPS_BUY_LIFECYCLE_CONTEXT.COLD_PROCESS,
       [RAMPS_BUY_CUF_TAG.SURFACE]: RAMPS_BUY_CUF_SURFACE.FUND_MENU,
     };
 
@@ -80,6 +116,7 @@ describe('rampsBuyCufTrace', () => {
         id: opId,
         op: TraceOperation.RampOperation,
         forceTransaction: true,
+        maxLifetimeMs: RAMPS_BUY_CUF_TRACE_MAX_LIFETIME_MS,
         tags: fields,
         data: fields,
       }),
@@ -140,7 +177,9 @@ describe('rampsBuyCufTrace', () => {
       expect.objectContaining({
         name: TraceName.RampBuyToOrderDetails,
         id: opId,
-        data: { [RAMPS_BUY_CUF_TAG.SUCCESS]: true },
+        data: expect.objectContaining({
+          [RAMPS_BUY_CUF_TAG.SUCCESS]: true,
+        }),
       }),
     );
     expect(hasActiveRampsBuyCufTrace()).toBe(false);
@@ -195,12 +234,127 @@ describe('rampsBuyCufTrace', () => {
       expect.objectContaining({
         name: TraceName.RampBuyToOrderDetails,
         id: timedOutId,
-        data: {
+        data: expect.objectContaining({
           [RAMPS_BUY_CUF_TAG.SUCCESS]: false,
           [RAMPS_BUY_CUF_TAG.REASON]: RAMPS_BUY_CUF_END_REASON.TIMEOUT,
-        },
+        }),
       }),
     );
+  });
+
+  it('accumulates only foreground-active time across a background resume', () => {
+    const opId = startRampsBuyCufTrace({ startTime: 0 });
+    now = 1_000;
+    appState = 'background';
+    appStateListener('background');
+    now = 6_000;
+    appState = 'active';
+    appStateListener('active');
+    now = 8_000;
+
+    endRampsBuyCufTrace();
+
+    expect(mockSetTraceMeasurement).toHaveBeenCalledWith(
+      { name: TraceName.RampBuyToOrderDetails, id: opId },
+      RAMPS_BUY_CUF_FOREGROUND_ACTIVE_MS,
+      3_000,
+      'millisecond',
+    );
+    expect(mockEndTrace).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          [RAMPS_BUY_CUF_FOREGROUND_ACTIVE_MS]: 3_000,
+          [RAMPS_BUY_CUF_TAG.BACKGROUND_COUNT]: 1,
+          [RAMPS_BUY_CUF_TAG.RESUME_COUNT]: 1,
+        }),
+      }),
+    );
+  });
+
+  it('does not count the first active event as a resume when the journey starts inactive', () => {
+    appState = 'inactive';
+    const opId = startRampsBuyCufTrace({ startTime: 0 });
+    now = 1_000;
+    appState = 'active';
+    appStateListener('active');
+    now = 2_000;
+
+    endRampsBuyCufTrace();
+
+    expect(mockSetTraceMeasurement).toHaveBeenCalledWith(
+      { name: TraceName.RampBuyToOrderDetails, id: opId },
+      RAMPS_BUY_CUF_FOREGROUND_ACTIVE_MS,
+      2_000,
+      'millisecond',
+    );
+    expect(mockEndTrace).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          [RAMPS_BUY_CUF_TAG.BACKGROUND_COUNT]: 0,
+          [RAMPS_BUY_CUF_TAG.RESUME_COUNT]: 0,
+        }),
+      }),
+    );
+  });
+
+  it('does not treat iOS inactive as a backgrounded quote fetch', () => {
+    startRampsBuyCufTrace();
+    const quoteId = startRampsBuyQuoteFetchTrace();
+    mockEndTrace.mockClear();
+    now = 1_000;
+    appState = 'inactive';
+
+    appStateListener('inactive');
+
+    expect(mockEndTrace).not.toHaveBeenCalled();
+    expect(hasActiveRampsBuyCufTrace()).toBe(true);
+
+    now = 2_000;
+    appState = 'active';
+    appStateListener('active');
+    endRampsBuyQuoteFetchTrace({
+      id: quoteId,
+      data: { [RAMPS_BUY_CUF_TAG.SUCCESS]: true },
+    });
+
+    expect(mockEndTrace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: TraceName.RampBuyQuoteFetch,
+        id: quoteId,
+        data: { [RAMPS_BUY_CUF_TAG.SUCCESS]: true },
+      }),
+    );
+  });
+
+  it('keeps the Buy parent open when the app backgrounds', () => {
+    startRampsBuyCufTrace();
+    now = 1_000;
+    appState = 'background';
+
+    appStateListener('background');
+
+    expect(mockEndTrace).not.toHaveBeenCalled();
+    expect(hasActiveRampsBuyCufTrace()).toBe(true);
+  });
+
+  it('cancels an open quote fetch when the app backgrounds', () => {
+    startRampsBuyCufTrace();
+    const quoteId = startRampsBuyQuoteFetchTrace();
+    mockEndTrace.mockClear();
+    now = 1_000;
+    appState = 'background';
+
+    appStateListener('background');
+
+    expect(mockEndTrace).toHaveBeenCalledWith({
+      name: TraceName.RampBuyQuoteFetch,
+      id: quoteId,
+      data: {
+        [RAMPS_BUY_CUF_TAG.SUCCESS]: false,
+        [RAMPS_BUY_CUF_TAG.REASON]: RAMPS_BUY_CUF_END_REASON.APP_BACKGROUNDED,
+      },
+      timestamp: undefined,
+    });
   });
 
   it('does not end a parent from a stale timeout after a successful end', () => {
@@ -232,6 +386,7 @@ describe('rampsBuyCufTrace', () => {
         name: TraceName.RampBuyContinueToCheckout,
         id: childId,
         parentContext: { mocked: 'parent-span' },
+        maxLifetimeMs: RAMPS_BUY_CUF_TRACE_MAX_LIFETIME_MS,
       }),
     );
   });
@@ -271,6 +426,124 @@ describe('rampsBuyCufTrace', () => {
           [RAMPS_BUY_CUF_TAG.REASON]: RAMPS_BUY_CUF_END_REASON.ABANDONED,
         },
       }),
+    );
+  });
+
+  describe('Native To Order Created completion (TRAM-4173)', () => {
+    it.each([
+      ['transak-native', true],
+      ['transak-native-staging', true],
+      ['/providers/transak-native', true],
+      ['/providers/transak-native-staging', true],
+      ['moonpay', false],
+      ['/providers/transak', false],
+      ['', false],
+      [undefined, false],
+      [null, false],
+    ])('isRampsNativeProviderId(%p) is %p', (providerId, expected) => {
+      expect(isRampsNativeProviderId(providerId)).toBe(expected);
+    });
+
+    it('closes the native child as successful before the parent ends, so it is not abandoned', () => {
+      startRampsBuyCufTrace();
+      const nativeId = startRampsBuyCufChildTrace({
+        name: TraceName.RampBuyNativeToOrderCreated,
+      });
+      mockEndTrace.mockClear();
+
+      endOpenRampsBuyCufChildrenByName(TraceName.RampBuyNativeToOrderCreated, {
+        [RAMPS_BUY_CUF_TAG.SUCCESS]: true,
+        orderId: 'ord-1',
+      });
+      endRampsBuyCufTrace({ data: { [RAMPS_BUY_CUF_TAG.SUCCESS]: true } });
+
+      const childEnds = mockEndTrace.mock.calls.filter(
+        ([args]) => args.id === nativeId,
+      );
+      expect(childEnds).toHaveLength(1);
+      expect(childEnds[0][0]).toEqual(
+        expect.objectContaining({
+          name: TraceName.RampBuyNativeToOrderCreated,
+          data: { [RAMPS_BUY_CUF_TAG.SUCCESS]: true, orderId: 'ord-1' },
+        }),
+      );
+    });
+
+    it('abandons a native child that is still open when the parent ends', () => {
+      startRampsBuyCufTrace();
+      const nativeId = startRampsBuyCufChildTrace({
+        name: TraceName.RampBuyNativeToOrderCreated,
+      });
+      mockEndTrace.mockClear();
+
+      endRampsBuyCufTrace({ data: { [RAMPS_BUY_CUF_TAG.SUCCESS]: true } });
+
+      expect(mockEndTrace).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: nativeId,
+          data: {
+            [RAMPS_BUY_CUF_TAG.SUCCESS]: false,
+            [RAMPS_BUY_CUF_TAG.REASON]: RAMPS_BUY_CUF_END_REASON.ABANDONED,
+          },
+        }),
+      );
+    });
+
+    it('does not end the native child a second time', () => {
+      startRampsBuyCufTrace();
+      const nativeId = startRampsBuyCufChildTrace({
+        name: TraceName.RampBuyNativeToOrderCreated,
+      });
+      const completion = {
+        [RAMPS_BUY_CUF_TAG.SUCCESS]: true,
+        orderId: 'ord-1',
+      };
+      expect(
+        endOpenRampsBuyCufChildrenByName(
+          TraceName.RampBuyNativeToOrderCreated,
+          completion,
+        ),
+      ).toBe(1);
+      mockEndTrace.mockClear();
+
+      expect(
+        endOpenRampsBuyCufChildrenByName(
+          TraceName.RampBuyNativeToOrderCreated,
+          completion,
+        ),
+      ).toBe(0);
+      endRampsBuyCufTrace({ data: { [RAMPS_BUY_CUF_TAG.SUCCESS]: true } });
+
+      expect(mockEndTrace).not.toHaveBeenCalledWith(
+        expect.objectContaining({ id: nativeId }),
+      );
+    });
+  });
+
+  describe('Order Details parent end data (TRAM-4173)', () => {
+    it.each([
+      RampsOrderStatus.Created,
+      RampsOrderStatus.Pending,
+      RampsOrderStatus.Completed,
+      RampsOrderStatus.Cancelled,
+    ])('ends the parent as successful for a %s order', (status) => {
+      expect(buildRampsBuyOrderDetailsCufEndData(status, 'ord-1')).toEqual({
+        [RAMPS_BUY_CUF_TAG.SUCCESS]: true,
+        [RAMPS_BUY_CUF_TAG.BOUNDARY]: RAMPS_BUY_CUF_BOUNDARY.ORDER_DETAILS,
+        orderId: 'ord-1',
+      });
+    });
+
+    it.each([RampsOrderStatus.Failed, RampsOrderStatus.IdExpired])(
+      'ends the parent as an error for a %s order',
+      (status) => {
+        expect(buildRampsBuyOrderDetailsCufEndData(status, 'ord-1')).toEqual({
+          [RAMPS_BUY_CUF_TAG.SUCCESS]: false,
+          [RAMPS_BUY_CUF_TAG.REASON]: RAMPS_BUY_CUF_END_REASON.ERROR,
+          [RAMPS_BUY_CUF_TAG.BOUNDARY]: RAMPS_BUY_CUF_BOUNDARY.ORDER_DETAILS,
+          orderId: 'ord-1',
+        });
+      },
     );
   });
 

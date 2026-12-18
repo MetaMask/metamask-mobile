@@ -17,6 +17,10 @@ import {
   hasTransactionType,
 } from '@metamask/transaction-controller';
 import { RELAY_DEPOSIT_TYPES } from '../../../constants/confirmations';
+import {
+  PERPS_DEPOSIT_TYPES,
+  PERPS_WITHDRAW_TYPES,
+} from '../../../../../../util/transactions/perps';
 import { ProgressList } from '../../progress-list';
 import { SourceHashSummaryLine } from './source-hash-summary-line';
 import { DepositSummaryLine } from './deposit-summary-line';
@@ -63,8 +67,9 @@ export function TransactionDetailsSummary() {
 
   const transactions = allTransactions.filter(
     (transaction) =>
-      !isSkippedTransaction(transaction, transactionMeta) ||
-      transaction.id === transactionId,
+      (!isSkippedTransaction(transaction, transactionMeta) ||
+        transaction.id === transactionId) &&
+      !isDuplicateMoneyAccountDepositHash(transaction, transactionMeta),
   );
 
   const hasDepositTransactions =
@@ -155,8 +160,8 @@ function SummaryLine({
   if (
     hasTransactionType(transactionMeta, [
       TransactionType.moneyAccountDeposit,
-      TransactionType.perpsDeposit,
-      TransactionType.perpsWithdraw,
+      ...PERPS_DEPOSIT_TYPES,
+      ...PERPS_WITHDRAW_TYPES,
       TransactionType.predictDeposit,
       TransactionType.musdConversion,
       TransactionType.predictWithdraw,
@@ -176,4 +181,45 @@ function isSkippedTransaction(
     hasTransactionType(parentTransaction, [TransactionType.musdConversion]) &&
     !hasTransactionType(transaction, RELAY_DEPOSIT_TYPES)
   );
+}
+
+/**
+ * Money Account deposit publish copies the vault/relay hash onto the parent.
+ * The child is a separate transaction with that same hash and no step label,
+ * so it shows up as a second "Transaction" link to the same on-chain tx.
+ */
+function isDuplicateMoneyAccountDepositHash(
+  transaction: TransactionMeta,
+  parentTransaction: TransactionMeta,
+): boolean {
+  if (transaction.id === parentTransaction.id) {
+    return false;
+  }
+
+  if (
+    !hasTransactionType(parentTransaction, [
+      TransactionType.moneyAccountDeposit,
+    ])
+  ) {
+    return false;
+  }
+
+  const parentHash = getLinkableTransactionHash(parentTransaction.hash);
+  const transactionHash = getLinkableTransactionHash(transaction.hash);
+
+  return (
+    parentHash !== undefined &&
+    transactionHash !== undefined &&
+    parentHash === transactionHash
+  );
+}
+
+function getLinkableTransactionHash(
+  hash: string | undefined,
+): string | undefined {
+  if (!hash || hash === '0x' || hash === '0x0') {
+    return undefined;
+  }
+
+  return hash.toLowerCase();
 }

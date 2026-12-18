@@ -18,6 +18,11 @@ jest.mock('../../../../util/Logger', () => ({
   default: { error: jest.fn(), log: jest.fn() },
 }));
 
+jest.mock('../queries/retry', () => ({
+  ...jest.requireActual('../queries/retry'),
+  shouldRetryPredictQuery: () => false,
+}));
+
 const createWrapper = () => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity } },

@@ -1,8 +1,11 @@
+import { ethers } from 'ethers';
 import {
   POLYMARKET_V2_PROTOCOL,
   type PolymarketProtocolDefinition,
 } from '../protocol/definitions';
 import { PERMIT2_ADDRESS } from '../safe/constants';
+
+export const REQUIRED_ERC20_ALLOWANCE = ethers.constants.MaxUint256.toBigInt();
 
 export interface Erc20AllowanceRequirement {
   type: 'erc20-allowance';
@@ -16,6 +19,12 @@ export interface Erc1155OperatorRequirement {
   operator: string;
 }
 
+/**
+ * A required approval: an ERC-20 allowance or an ERC-1155 operator grant,
+ * checked on chain during preflight and compiled into transactions when
+ * missing. The shape is protocol-neutral — the positions-protocol builders
+ * in `positionsAllowanceRequirements.ts` reuse it.
+ */
 export type V2AllowanceRequirement =
   | Erc20AllowanceRequirement
   | Erc1155OperatorRequirement;

@@ -8,6 +8,7 @@ import {
   ButtonBaseSize,
   ButtonIcon,
   ButtonIconSize,
+  ButtonIconVariant,
   IconName,
   TextColor,
 } from '@metamask/design-system-react-native';
@@ -20,15 +21,14 @@ import { RecipientInputMethod } from '../../context/send-context/send-metrics-co
 import { useScanRecipientQrCode } from '../../hooks/send/useScanRecipientQrCode';
 
 const ScanRecipientButton = ({ onPress }: { onPress: () => void }) => (
-  <Box twClassName="h-[30px] items-center justify-center rounded-lg bg-muted px-1">
-    <ButtonIcon
-      iconName={IconName.ScanBarcode}
-      size={ButtonIconSize.Sm}
-      onPress={onPress}
-      accessibilityLabel={strings('send.scan_qr_code')}
-      testID="recipient-qr-scan-button"
-    />
-  </Box>
+  <ButtonIcon
+    iconName={IconName.ScanBarcode}
+    size={ButtonIconSize.Md}
+    variant={ButtonIconVariant.Filled}
+    onPress={onPress}
+    accessibilityLabel={strings('send.scan_qr_code')}
+    testID="recipient-qr-scan-button"
+  />
 );
 
 export const RecipientInput = ({
@@ -119,7 +119,7 @@ export const RecipientInput = ({
         <Button
           variant={ButtonVariant.Secondary}
           size={ButtonBaseSize.Sm}
-          twClassName="-mr-2"
+          className="-mr-2"
           onPress={handleClearInput}
         >
           {strings('send.clear')}
@@ -127,12 +127,12 @@ export const RecipientInput = ({
       );
     }
     return (
-      <Box twClassName="flex-row items-center gap-2.5">
+      <Box className="flex-row items-center gap-2.5">
         <ScanRecipientButton onPress={openScanner} />
         <Button
           variant={ButtonVariant.Secondary}
           size={ButtonBaseSize.Sm}
-          twClassName="-mr-2"
+          className="-mr-2"
           onPress={handlePaste}
         >
           {strings('send.paste')}
@@ -148,7 +148,7 @@ export const RecipientInput = ({
   ]);
 
   return (
-    <Box twClassName="w-full px-4 py-2">
+    <Box className="w-full px-4 py-2">
       <TextField
         ref={inputRef}
         endAccessory={renderEndAccessory}

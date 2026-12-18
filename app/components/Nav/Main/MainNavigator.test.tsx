@@ -1,24 +1,58 @@
 /* eslint-disable @typescript-eslint/no-deprecated -- Screen children are typed with react-test-renderer */
 import React from 'react';
 import MainNavigator from './MainNavigator';
+import { collectiblesRoutes } from '#app/features/Collectibles/routeNames';
 import renderWithProvider from '../../../util/test/renderWithProvider';
 import initialRootState from '../../../util/test/initial-root-state';
 import Routes from '../../../constants/navigation/Routes';
 import { ReactTestInstance } from 'react-test-renderer';
 import { mockTheme } from '../../../util/theme';
 import AddBookmark from '../../Views/AddBookmark';
-import SampleFeature from '../../../features/SampleFeature/components/views/SampleFeature';
 import NftDetails from '../../Views/NftDetails';
 import NftDetailsFullImage from '../../Views/NftDetails/NFtDetailsFullImage';
 import { ExploreFeed } from '../../Views/TrendingView/TrendingView';
+import Browser from '../../Views/Browser';
+import type { BrowserParams } from '../../Views/Browser/Browser.types';
+import { AssetLoader } from '../../Views/AssetLoader';
 import OfflineMode from '../../Views/OfflineMode';
 import {
-  clearNativeStackNavigatorOptions,
-  transparentModalScreenOptions,
+  slideFromRightNativeOptions,
+  transparentModalStackOptions,
+  fadeNativeOptions,
 } from '../../../constants/navigation/clearStackNavigatorOptions';
+import type { MoneyDashboardPersona } from '../../../reducers/rewardsMoney/selectors';
+import AcceptInviteSheet from '../../UI/Rewards/components/Money/AcceptInviteSheet';
+import RewardsMoneyReferralAcceptedSplashView from '../../UI/Rewards/Views/RewardsMoneyReferralAcceptedSplashView';
+import { REWARDS_TAB_SKELETON_TEST_IDS } from '../../UI/Rewards/components/RewardsTabSkeleton/RewardsTabSkeleton';
+import { QuickBuySheetHostProvider } from '../../UI/QuickBuy/QuickBuySheetHost';
+import { SOCIAL_TAB_BADGE_OVERLAY_TEST_ID } from './HomeTabs/NativeSocialTabBadge';
+
+interface BrowserTestProps {
+  route: { params: BrowserParams };
+  navigation: object;
+}
+
+const mockBrowserRender = jest.fn<null, [BrowserTestProps]>(() => null);
+jest.mock('../../Views/Browser', () => ({
+  __esModule: true,
+  default: (props: BrowserTestProps) => mockBrowserRender(props),
+}));
 
 jest.mock('react-native-device-info', () => ({
   getVersion: jest.fn(() => '7.72.0'),
+}));
+
+jest.mock('../../../util/deviceCapability', () => ({
+  getHardwareTier: jest.fn(() => 'MID'),
+}));
+
+jest.mock('../../../hooks/useNetworkTier', () => ({
+  useNetworkTier: jest.fn(() => 'WIFI'),
+}));
+
+jest.mock('../../../contexts/TabSelectionContext', () => ({
+  ...jest.requireActual('../../../contexts/TabSelectionContext'),
+  useIsTabRouteSelected: jest.fn(() => true),
 }));
 
 jest.mock('@react-navigation/native-stack', () => ({
@@ -36,9 +70,60 @@ jest.mock('@react-navigation/bottom-tabs', () => ({
   }),
 }));
 
-// RewardsHome resolves the candidate subscription id for both the dashboard and
-// onboarding branches. Mock it so the regression test can assert the call
-// without exercising the real async fetch.
+const NATIVE_TAB_INSET_PROBE_TEST_ID = 'native-tab-inset-probe';
+jest.mock('@react-navigation/bottom-tabs/unstable', () => {
+  const ReactActual = jest.requireActual('react');
+  const { Text, View } = jest.requireActual('react-native');
+  const { useFloatingTabBarInset } = jest.requireActual(
+    '../../../component-library/components/Navigation/TabBarFloating',
+  );
+  // Rendered inside the navigator, so it reads the inset the tab scenes get.
+  const InsetProbe = () =>
+    ReactActual.createElement(
+      Text,
+      { testID: 'native-tab-inset-probe' },
+      String(useFloatingTabBarInset()),
+    );
+  // A host view, so the render result's `root` spans every screen.
+  const Navigator = ({ children }: { children?: React.ReactNode }) =>
+    ReactActual.createElement(
+      View,
+      null,
+      children,
+      ReactActual.createElement(InsetProbe),
+    );
+  Navigator.displayName = 'NativeTabNavigator';
+  return {
+    createNativeBottomTabNavigator: jest.fn().mockReturnValue({
+      Navigator,
+      Screen: 'NativeTabScreen',
+    }),
+  };
+});
+
+let mockIsNativeTabBar = false;
+jest.mock('./HomeTabs/useIsNativeTabBar', () => ({
+  useIsNativeTabBar: () => mockIsNativeTabBar,
+}));
+
+const mockUseSocialTabNewBadge = jest.fn(() => ({
+  showSocialTabNewBadge: false,
+}));
+jest.mock('./HomeTabs/useSocialTabNewBadge', () => ({
+  useSocialTabNewBadge: () => mockUseSocialTabNewBadge(),
+}));
+
+jest.mock(
+  '../../Views/TrendingView/Views/ExploreSearchScreen/ExploreSearchScreen',
+  () => ({
+    __esModule: true,
+    default: () => null,
+  }),
+);
+
+// RewardsHome resolves the candidate subscription id before it opens a home.
+// Mock it so the regression test can assert the call without exercising the
+// real async fetch.
 const mockUseCandidateSubscriptionId = jest.fn();
 jest.mock('../../UI/Rewards/hooks/useCandidateSubscriptionId', () => ({
   useCandidateSubscriptionId: () => mockUseCandidateSubscriptionId(),
@@ -48,8 +133,30 @@ jest.mock('../../UI/Rewards/hooks/useRewardsTabPerformance', () => ({
   useRewardsTabPerformance: jest.fn(),
 }));
 
+// RewardsHome routes the tab from the Money referral persona. Mock the routing
+// hook so the navigator tests drive the persona directly instead of running the
+// real profile resolution and referral-me fetch.
+const mockUseRewardsMoneyTabRouting = jest.fn(() => ({
+  moneyEnabled: false,
+  moneyReferralResolved: false,
+  moneyPersona: undefined as MoneyDashboardPersona | undefined,
+  navigatorKey: 'disabled',
+}));
+jest.mock('../../UI/Rewards/hooks/useRewardsMoneyTabRouting', () => ({
+  useRewardsMoneyTabRouting: () => mockUseRewardsMoneyTabRouting(),
+}));
+
+jest.mock('../../UI/Rewards/hooks/usePrefetchRewardsIdentity', () => ({
+  usePrefetchRewardsIdentity: () => undefined,
+}));
+
+jest.mock('../../UI/Rewards/hooks/useRewardsPendingDeeplink', () => ({
+  useRewardsPendingDeeplink: jest.fn(),
+}));
+
 const mockSelectPerpsEnabledFlag = jest.fn();
 const mockSelectPredictEnabledFlag = jest.fn();
+const mockSelectCollectiblesEnabled = jest.fn();
 const mockSelectMarketInsightsEnabled = jest.fn();
 const mockSelectMarketInsightsPerpsEnabled = jest.fn();
 
@@ -63,7 +170,6 @@ jest.mock('../../UI/Perps', () => ({
 jest.mock('../../UI/Predict', () => {
   const { Fragment } = jest.requireActual('react');
   return {
-    PredictScreenStack: () => 'PredictScreenStack',
     PredictModalStack: () => 'PredictModalStack',
     PredictPreviewSheetProvider: ({
       children,
@@ -74,6 +180,30 @@ jest.mock('../../UI/Predict', () => {
       mockSelectPredictEnabledFlag(state),
   };
 });
+
+// Stub only PredictRoot so the entry point's other exports, which Wallet's
+// Homepage callers read, stay real.
+jest.mock('../../UI/PredictNext/navigation/root/PredictRoot', () => ({
+  __esModule: true,
+  default: () => 'PredictRoot',
+}));
+
+// On the legacy lane Predict availability is the legacy flag. Mock the
+// selector's own module: a factory spreading the PredictNext entry point
+// re-enters it mid-load through its import cycle with confirmations.
+jest.mock(
+  '../../UI/PredictNext/availability/selectPredictAvailability',
+  () => ({
+    selectPredictAvailability: (state: unknown) =>
+      mockSelectPredictEnabledFlag(state),
+  }),
+);
+
+jest.mock('#app/features/Collectibles/selectors/featureFlags', () => ({
+  ...jest.requireActual('#app/features/Collectibles/selectors/featureFlags'),
+  selectCollectiblesEnabled: (state: unknown) =>
+    mockSelectCollectiblesEnabled(state),
+}));
 
 jest.mock('../../UI/Trending/contexts', () => {
   const { Fragment } = jest.requireActual('react');
@@ -117,23 +247,47 @@ jest.mock('../../UI/Money/components/MoneyTabPressTracker', () => ({
 }));
 
 const mockSelectMoneyEnableMoneyAccountFlag = jest.fn().mockReturnValue(false);
+const mockSelectIsMoneyEarningsHistoryEnabledFlag = jest
+  .fn()
+  .mockReturnValue(false);
 jest.mock('../../UI/Money/selectors/featureFlags', () => ({
   ...jest.requireActual('../../UI/Money/selectors/featureFlags'),
+  selectIsMoneyEarningsHistoryEnabledFlag: (state: unknown) =>
+    mockSelectIsMoneyEarningsHistoryEnabledFlag(state),
   selectMoneyEnableMoneyAccountFlag: (state: unknown) =>
     mockSelectMoneyEnableMoneyAccountFlag(state),
 }));
 
 const mockSelectIsMoneyAccountVisible = jest.fn().mockReturnValue(false);
 jest.mock('../../UI/Money/selectors/visibility', () => ({
+  selectMoneyAccountAccessBlockReason: jest.fn(() => undefined),
   selectIsMoneyAccountVisible: (state: unknown) =>
     mockSelectIsMoneyAccountVisible(state),
 }));
 
 describe('MainNavigator', () => {
+  const rootStackScreenNames = (container: {
+    root: ReactTestInstance;
+  }): string[] =>
+    container.root
+      .findAll(
+        (child: ReactTestInstance) =>
+          child.type?.toString?.() === 'Screen' &&
+          typeof child.props?.name === 'string',
+      )
+      .map((child) => child.props.name);
+
   const originalEnv = process.env.METAMASK_ENVIRONMENT;
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockIsNativeTabBar = false;
+    mockUseSocialTabNewBadge.mockReturnValue({
+      showSocialTabNewBadge: false,
+    });
+    mockSelectMoneyEnableMoneyAccountFlag.mockReturnValue(false);
+    mockSelectIsMoneyEarningsHistoryEnabledFlag.mockReturnValue(true);
+    mockSelectIsMoneyAccountVisible.mockReturnValue(false);
   });
 
   afterEach(() => {
@@ -212,11 +366,30 @@ describe('MainNavigator', () => {
       expect(result).not.toBeNull();
     });
 
-    it('sets the wallet tab stack background to the theme background', () => {
+    it('hosts Quick Buy above the tab navigator', () => {
       // Given HomeTabs is rendered
       const HomeTabs = getHomeTabsComponent();
 
-      // When the wallet tab stack is rendered
+      // When the tabs mount
+      const { UNSAFE_root } = renderWithProvider(
+        <HomeTabs route={{ params: {} }} />,
+        { state: initialRootState },
+      );
+
+      // Then the Quick Buy host wraps the tab navigator
+      const host = UNSAFE_root.findByType(QuickBuySheetHostProvider);
+      expect(
+        host.findAll(
+          (node: ReactTestInstance) =>
+            node.type?.toString?.() === 'TabNavigator',
+        ),
+      ).toHaveLength(1);
+    });
+
+    it('keeps the Wallet tab background and hides the header', () => {
+      // Given HomeTabs is rendered
+      const HomeTabs = getHomeTabsComponent();
+
       const { root: homeRoot } = renderWithProvider(
         <HomeTabs route={{ params: {} }} />,
         { state: initialRootState },
@@ -226,84 +399,52 @@ describe('MainNavigator', () => {
           node.type?.toString?.() === 'TabScreen' &&
           node.props?.name === Routes.WALLET.HOME,
       )[0];
-      const WalletTabStack = homeTabScreen?.props?.component;
+      const tabNavigator = homeRoot.findAll(
+        (node: ReactTestInstance) => node.type?.toString?.() === 'TabNavigator',
+      )[0];
 
-      const { root: walletRoot } = renderWithProvider(<WalletTabStack />, {
-        state: initialRootState,
+      expect(homeTabScreen.props.options.sceneStyle).toEqual({
+        backgroundColor: mockTheme.colors.background.default,
       });
-
-      const stackNavigator = walletRoot.findAll(
-        (node: ReactTestInstance) =>
-          node.type?.toString?.() === 'Navigator' &&
-          node.props?.initialRouteName === 'WalletView',
-      )[0];
-      const revealPrivateCredentialScreen = walletRoot.findAll(
-        (node: ReactTestInstance) =>
-          node.type?.toString?.() === 'Screen' &&
-          node.props?.name === Routes.SETTINGS.REVEAL_PRIVATE_CREDENTIAL,
-      )[0];
-
-      // Then every screen in the wallet tab stack, including pushed screens,
-      // inherits the themed content background (native-stack uses contentStyle).
-      expect(stackNavigator?.props?.screenOptions).toEqual(
-        expect.objectContaining({
-          contentStyle: {
-            backgroundColor: mockTheme.colors.background.default,
-          },
-        }),
-      );
-      expect(revealPrivateCredentialScreen?.props?.options).toEqual(
-        expect.objectContaining({
-          headerShown: false,
-        }),
-      );
+      expect(tabNavigator.props.screenOptions.headerShown).toBe(false);
     });
 
     it.each([
       Routes.BROWSER.HOME,
       Routes.TRANSACTIONS_VIEW,
       Routes.REWARDS_VIEW,
-    ])(
-      'opts %s out of freeze-on-blur so its unmount-on-blur wrapper can commit',
-      (tabName) => {
-        // Given HomeTabs is rendered
-        const HomeTabs = getHomeTabsComponent();
+    ])('keeps freeze-on-blur off for %s', (tabName) => {
+      // Given HomeTabs is rendered
+      const HomeTabs = getHomeTabsComponent();
 
-        // When the tab screens are inspected
-        const { root: homeRoot } = renderWithProvider(
-          <HomeTabs route={{ params: {} }} />,
-          { state: initialRootState },
-        );
-        const tabScreen = homeRoot.findAll(
-          (node: ReactTestInstance) =>
-            node.type?.toString?.() === 'TabScreen' &&
-            node.props?.name === tabName,
-        )[0];
+      // When the tab screens are inspected
+      const { root: homeRoot } = renderWithProvider(
+        <HomeTabs route={{ params: {} }} />,
+        { state: initialRootState },
+      );
+      const tabScreen = homeRoot.findAll(
+        (node: ReactTestInstance) =>
+          node.type?.toString?.() === 'TabScreen' &&
+          node.props?.name === tabName,
+      )[0];
 
-        // Then tabs wrapped with withUnmountOnTabBlur are never frozen, since a
-        // frozen subtree suspends the wrapper's unmount and keeps the tab alive
-        expect(tabScreen?.props?.options?.freezeOnBlur).toBe(false);
-      },
-    );
+      // Then tabs wrapped with withUnmountOnTabBlur are never frozen, since a
+      // frozen subtree suspends the wrapper's unmount and keeps the tab alive
+      expect(tabScreen?.props?.options?.freezeOnBlur).toBe(false);
+    });
 
-    describe('Rewards sub-page tab bar visibility', () => {
-      // rewardsViewRoute is found via .find(r => r.name === Routes.REWARDS_VIEW),
-      // so the inner route that wraps the nested nav state must carry that name.
+    describe('Rewards tab bar visibility', () => {
+      // Only the Rewards home screens live under the tab; every sub-page
+      // is pushed as REWARDS_FLOW on the root stack, which covers the tab
+      // shell entirely. So the tab bar stays up for the whole tab.
       const buildRewardsState = (activeRouteName: string | undefined) => ({
         routes: [
           {
             name: Routes.REWARDS_VIEW,
             state: activeRouteName
               ? {
-                  routes: [
-                    {
-                      name: Routes.REWARDS_VIEW,
-                      state: {
-                        index: 0,
-                        routes: [{ name: activeRouteName }],
-                      },
-                    },
-                  ],
+                  index: 0,
+                  routes: [{ name: activeRouteName }],
                 }
               : undefined,
           },
@@ -311,103 +452,231 @@ describe('MainNavigator', () => {
         index: 0,
       });
 
-      it('hides tab bar when navigated to a rewards sub-page', () => {
-        // Given HomeTabs is rendered and the active route is a rewards sub-page
+      it.each([
+        Routes.REWARDS_DASHBOARD,
+        Routes.REWARDS_MONEY_DASHBOARD,
+        undefined,
+      ])('shows tab bar on the Rewards home screen %s', (activeRouteName) => {
+        // Given HomeTabs is rendered with the Rewards tab active
         const HomeTabs = getHomeTabsComponent();
         const renderTabBar = getTabBarFn(HomeTabs);
 
-        // When renderTabBar is called for a rewards sub-page
+        // When renderTabBar is called for that home screen
         const result = renderTabBar({
-          state: buildRewardsState('OndoCampaignDetails'),
+          state: buildRewardsState(activeRouteName),
           descriptors: {},
           navigation: {},
         });
 
-        // Then the tab bar should be hidden
-        expect(result).toBeNull();
-      });
-
-      it('shows tab bar when on the rewards dashboard', () => {
-        // Given HomeTabs is rendered and the active route is the rewards dashboard
-        const HomeTabs = getHomeTabsComponent();
-        const renderTabBar = getTabBarFn(HomeTabs);
-
-        // When renderTabBar is called for the rewards dashboard
-        const result = renderTabBar({
-          state: buildRewardsState(Routes.REWARDS_DASHBOARD),
-          descriptors: {},
-          navigation: {},
-        });
-
-        // Then the tab bar should be visible
-        expect(result).not.toBeNull();
-      });
-
-      it('shows tab bar when on the rewards onboarding flow', () => {
-        // Given HomeTabs is rendered and the active route is the onboarding flow
-        const HomeTabs = getHomeTabsComponent();
-        const renderTabBar = getTabBarFn(HomeTabs);
-
-        // When renderTabBar is called for the onboarding flow
-        const result = renderTabBar({
-          state: buildRewardsState(Routes.REWARDS_ONBOARDING_FLOW),
-          descriptors: {},
-          navigation: {},
-        });
-
-        // Then the tab bar should be visible
-        expect(result).not.toBeNull();
-      });
-
-      it('shows tab bar when rewards route has no nested navigation state yet', () => {
-        // Given HomeTabs is rendered and the rewards route has no nested state
-        const HomeTabs = getHomeTabsComponent();
-        const renderTabBar = getTabBarFn(HomeTabs);
-
-        // When renderTabBar is called with no nested rewards state (activeRouteName undefined)
-        const result = renderTabBar({
-          state: buildRewardsState(undefined),
-          descriptors: {},
-          navigation: {},
-        });
-
-        // Then the tab bar should be visible (default to home page)
+        // Then the tab bar is rendered
         expect(result).not.toBeNull();
       });
     });
   });
 
-  it('includes SampleFeature screen in the navigation stack', () => {
-    // Given the initial app state
+  describe('Native tab bar (iOS 26)', () => {
+    const renderHomeTabs = (state = initialRootState) => {
+      const { root: mainRoot } = renderWithProvider(<MainNavigator />, {
+        state,
+      });
+      const homeScreen = mainRoot.findAll(
+        (node: ReactTestInstance) =>
+          node.type?.toString?.() === 'Screen' && node.props?.name === 'Home',
+      )[0];
+      const HomeTabs = homeScreen?.props?.component as React.ComponentType<
+        Record<string, unknown>
+      >;
+      return renderWithProvider(<HomeTabs route={{ params: {} }} />, {
+        state,
+      });
+    };
+
+    const findNativeScreens = (root: ReactTestInstance) =>
+      root.findAll(
+        (node: ReactTestInstance) =>
+          node.type?.toString?.() === 'NativeTabScreen',
+      );
+
+    beforeEach(() => {
+      mockIsNativeTabBar = true;
+    });
+
+    it('hosts Quick Buy above the native tab screens', () => {
+      const { UNSAFE_root } = renderHomeTabs();
+
+      const host = UNSAFE_root.findByType(QuickBuySheetHostProvider);
+
+      expect(findNativeScreens(host).length).toBeGreaterThan(0);
+    });
+
+    it('renders native tab screens instead of the JS navigator', () => {
+      const { root } = renderHomeTabs();
+
+      expect(findNativeScreens(root).length).toBeGreaterThan(0);
+      expect(
+        root.findAll(
+          (node: ReactTestInstance) =>
+            node.type?.toString?.() === 'TabNavigator' ||
+            node.type?.toString?.() === 'TabScreen',
+        ),
+      ).toHaveLength(0);
+    });
+
+    it('renders the Social badge overlay when the native Social tab is available', () => {
+      mockUseSocialTabNewBadge.mockReturnValue({
+        showSocialTabNewBadge: true,
+      });
+      const stateWithSocialTab = {
+        ...initialRootState,
+        engine: {
+          ...initialRootState.engine,
+          backgroundState: {
+            ...initialRootState.engine.backgroundState,
+            RemoteFeatureFlagController: {
+              ...initialRootState.engine.backgroundState
+                .RemoteFeatureFlagController,
+              remoteFeatureFlags: {
+                ...initialRootState.engine.backgroundState
+                  .RemoteFeatureFlagController.remoteFeatureFlags,
+                aiSocialLeaderboardEnabled: {
+                  enabled: true,
+                  minimumVersion: '0.0.1',
+                },
+                homeTMCU1276AbtestHeaderNavBar: 'searchFocused',
+              },
+            },
+          },
+        },
+      };
+
+      const { root } = renderHomeTabs(stateWithSocialTab);
+
+      expect(
+        root.findAll(
+          (node: ReactTestInstance) =>
+            node.props?.testID === SOCIAL_TAB_BADGE_OVERLAY_TEST_ID,
+        ),
+      ).not.toHaveLength(0);
+    });
+
+    it('omits the Social badge overlay when the native Social tab is unavailable', () => {
+      mockUseSocialTabNewBadge.mockReturnValue({
+        showSocialTabNewBadge: true,
+      });
+
+      const { root } = renderHomeTabs();
+
+      expect(
+        root.findAll(
+          (node: ReactTestInstance) =>
+            node.props?.testID === SOCIAL_TAB_BADGE_OVERLAY_TEST_ID,
+        ),
+      ).toHaveLength(0);
+    });
+
+    it('registers the visible tabs plus the system search slot, not Browser or Trade', () => {
+      const { root } = renderHomeTabs();
+
+      expect(
+        findNativeScreens(root).map((screen) => screen.props.name),
+      ).toEqual([
+        Routes.WALLET.HOME,
+        Routes.TRENDING_VIEW,
+        Routes.TRANSACTIONS_VIEW,
+        Routes.REWARDS_VIEW,
+        'SearchTab',
+      ]);
+    });
+
+    it('gives every tab a title, an icon and press listeners', () => {
+      const { root } = renderHomeTabs();
+      const homeScreen = findNativeScreens(root).find(
+        (screen) => screen.props.name === Routes.WALLET.HOME,
+      );
+
+      expect(homeScreen?.props.options).toMatchObject({ title: 'Home' });
+      expect(typeof homeScreen?.props.options.tabBarIcon).toBe('function');
+      expect(typeof homeScreen?.props.listeners).toBe('function');
+    });
+
+    it('hides the bar on Rewards sub-pages through a stable style identity', () => {
+      const { root } = renderHomeTabs();
+      const rewardsScreen = findNativeScreens(root).find(
+        (screen) => screen.props.name === Routes.REWARDS_VIEW,
+      );
+      const resolveOptions = rewardsScreen?.props.options as (args: {
+        route: unknown;
+      }) => { tabBarStyle?: { display: string } };
+
+      const onDashboard = resolveOptions({
+        route: {
+          name: Routes.REWARDS_VIEW,
+          state: {
+            routes: [
+              {
+                name: Routes.REWARDS_VIEW,
+                state: {
+                  index: 0,
+                  routes: [{ name: Routes.REWARDS_DASHBOARD }],
+                },
+              },
+            ],
+          },
+        },
+      });
+      const onSubPage = resolveOptions({
+        route: {
+          name: Routes.REWARDS_VIEW,
+          state: {
+            routes: [
+              {
+                name: Routes.REWARDS_VIEW,
+                state: {
+                  index: 0,
+                  routes: [{ name: 'OndoCampaignDetails' }],
+                },
+              },
+            ],
+          },
+        },
+      });
+
+      expect(onDashboard.tabBarStyle).toBeUndefined();
+      expect(onSubPage.tabBarStyle).toEqual({ display: 'none' });
+    });
+
+    it('reports the native bar height so scroll views clear it', () => {
+      const { getByTestId } = renderHomeTabs();
+
+      // Mocked safe-area bottom is 0, so the padding floor (16) plus the bar (62).
+      expect(getByTestId(NATIVE_TAB_INSET_PROBE_TEST_ID)).toHaveTextContent(
+        '78',
+      );
+    });
+  });
+
+  // The SampleFeature screen is gated behind `INCLUDE_SAMPLE_FEATURE=true`,
+  // read once at module-load time (see MainNavigator.tsx) so that
+  // `app/features/SampleFeature` is dead-code-eliminated out of builds that
+  // don't set the flag. Re-requiring the module with the flag flipped would
+  // pull in a second React instance and break context, so only the default
+  // (flag unset) behavior is covered here; the enabled path is exercised by
+  // the SampleFeature feature's own component tests.
+  it('excludes the SampleFeature screen by default', () => {
+    // Given the initial app state, with INCLUDE_SAMPLE_FEATURE unset
     // When rendering the MainNavigator
     const container = renderWithProvider(<MainNavigator />, {
       state: initialRootState,
     });
 
-    // Then it should contain the SampleFeature screen with correct configuration
-    interface ScreenChild {
-      name: string;
-      component: React.ComponentType;
-    }
-    const screenProps: ScreenChild[] = container.root.children
-      .filter(
-        (child): child is ReactTestInstance =>
-          typeof child === 'object' &&
-          'type' in child &&
-          'props' in child &&
-          child.type?.toString() === 'Screen',
-      )
-      .map((child) => ({
-        name: child.props.name,
-        component: child.props.component,
-      }));
-
-    const sampleFeatureScreen = screenProps?.find(
-      (screen) => screen?.name === Routes.SAMPLE_FEATURE,
+    // Then it should not contain the SampleFeature screen
+    const sampleFeatureScreens = container.root.findAll(
+      (child: ReactTestInstance) =>
+        child.type?.toString?.() === 'Screen' &&
+        child.props?.name === Routes.SAMPLE_FEATURE,
     );
 
-    expect(sampleFeatureScreen).toBeDefined();
-    expect(sampleFeatureScreen?.component).toBe(SampleFeature);
+    expect(sampleFeatureScreens).toHaveLength(0);
   });
 
   it('includes FeatureFlagOverride screen when METAMASK_ENVIRONMENT is not production', () => {
@@ -424,13 +693,11 @@ describe('MainNavigator', () => {
       name: string;
       component: { name: string };
     }
-    const screenProps: ScreenChild[] = container.root.children
-      .filter(
-        (child): child is ReactTestInstance =>
-          typeof child === 'object' &&
-          'type' in child &&
-          'props' in child &&
-          child.type?.toString() === 'Screen',
+    const screenProps: ScreenChild[] = container.root
+      .findAll(
+        (child: ReactTestInstance) =>
+          child.type?.toString?.() === 'Screen' &&
+          typeof child.props?.name === 'string',
       )
       .map((child) => ({
         name: child.props.name,
@@ -458,15 +725,14 @@ describe('MainNavigator', () => {
           headerShown?: boolean;
           animation?: string;
           contentStyle?: unknown;
+          gestureEnabled?: boolean;
         };
       }
-      return container.root.children
-        .filter(
-          (child): child is ReactTestInstance =>
-            typeof child === 'object' &&
-            'type' in child &&
-            'props' in child &&
-            child.type?.toString() === 'Screen',
+      return container.root
+        .findAll(
+          (child: ReactTestInstance) =>
+            child.type?.toString?.() === 'Screen' &&
+            typeof child.props?.name === 'string',
         )
         .map((child) => ({
           name: child.props.name,
@@ -474,6 +740,28 @@ describe('MainNavigator', () => {
           options: child.props.options,
         })) as ScreenChild[];
     };
+
+    const groupedScreenNames = (group?: ReactTestInstance): string[] =>
+      (group?.children ?? [])
+        .filter(
+          (child): child is ReactTestInstance =>
+            typeof child === 'object' &&
+            'props' in child &&
+            typeof child.props?.name === 'string',
+        )
+        .map((child) => child.props.name as string);
+
+    // Look the Group up by a route it owns rather than by position, so adding
+    // another Group to MainNavigator does not silently repoint these tests.
+    const findGroupContaining = (
+      root: ReactTestInstance,
+      screenName: string,
+    ): ReactTestInstance | undefined =>
+      root
+        .findAll(
+          (node: ReactTestInstance) => node.type?.toString?.() === 'Group',
+        )
+        .find((group) => groupedScreenNames(group).includes(screenName));
 
     it('includes Home screen', () => {
       const container = renderWithProvider(<MainNavigator />, {
@@ -484,6 +772,20 @@ describe('MainNavigator', () => {
       const homeScreen = screenProps?.find((screen) => screen?.name === 'Home');
 
       expect(homeScreen).toBeDefined();
+    });
+
+    it('registers the Money modal gateway when the Money account feature is disabled', () => {
+      mockSelectMoneyEnableMoneyAccountFlag.mockReturnValue(false);
+      const container = renderWithProvider(<MainNavigator />, {
+        state: initialRootState,
+      });
+
+      const moneyModalScreen = getScreenProps(container).find(
+        (screen) => screen.name === Routes.MONEY.MODALS.ROOT,
+      );
+
+      expect(moneyModalScreen).toBeDefined();
+      expect(moneyModalScreen?.component.name).toBe('MoneyModalGateway');
     });
 
     it('includes TokensFullView screen', () => {
@@ -525,17 +827,408 @@ describe('MainNavigator', () => {
       expect(cashTokensScreen).toBeDefined();
     });
 
-    it('includes Bridge routes', () => {
+    it('shares slide-from-right options on one Group for wallet full views', () => {
+      const { root } = renderWithProvider(<MainNavigator />, {
+        state: initialRootState,
+      });
+
+      const group = findGroupContaining(root, Routes.WALLET.TOKENS_FULL_VIEW);
+
+      expect(group?.props?.screenOptions).toEqual(slideFromRightNativeOptions);
+      expect(groupedScreenNames(group)).toEqual([
+        Routes.WALLET.TOKENS_FULL_VIEW,
+        Routes.WALLET.DEFI_FULL_VIEW,
+        Routes.WALLET.CASH_TOKENS_FULL_VIEW,
+        Routes.WALLET.WATCHLIST_FULL_VIEW,
+      ]);
+    });
+
+    it('shares slide-from-right options on one Group for the explore pushes', () => {
+      const { root } = renderWithProvider(<MainNavigator />, {
+        state: initialRootState,
+      });
+
+      const group = findGroupContaining(root, Routes.EXPLORE_SEARCH);
+
+      expect(group?.props?.screenOptions).toEqual(slideFromRightNativeOptions);
+      expect(groupedScreenNames(group)).toEqual([
+        Routes.EXPLORE_SEARCH,
+        Routes.SITES_FULL_VIEW,
+        Routes.WHATS_HAPPENING_DETAIL,
+      ]);
+    });
+
+    it('shares slide-from-right options on one Group for the nft screens', () => {
+      const { root } = renderWithProvider(<MainNavigator />, {
+        state: initialRootState,
+      });
+
+      const group = findGroupContaining(root, 'NftDetails');
+
+      expect(group?.props?.screenOptions).toEqual(slideFromRightNativeOptions);
+      expect(groupedScreenNames(group)).toEqual([
+        'NftDetails',
+        'NftDetailsFullImage',
+        Routes.WALLET.NFTS_FULL_VIEW,
+      ]);
+    });
+
+    it('shares slide-from-right options on one Group for the reward benefits', () => {
+      const { root } = renderWithProvider(<MainNavigator />, {
+        state: initialRootState,
+      });
+
+      const group = findGroupContaining(root, Routes.REWARD_BENEFIT_FULL_VIEW);
+
+      expect(group?.props?.screenOptions).toEqual(slideFromRightNativeOptions);
+      expect(groupedScreenNames(group)).toEqual([
+        Routes.REWARD_BENEFIT_FULL_VIEW,
+        Routes.REWARD_BENEFITS_FULL_VIEW,
+      ]);
+    });
+
+    it('keeps the reward benefits out of the nft group', () => {
+      // The two clusters are adjacent and share options, but they are separate
+      // products and must not collapse into one group.
+      const { root } = renderWithProvider(<MainNavigator />, {
+        state: initialRootState,
+      });
+
+      const nftGroup = findGroupContaining(root, 'NftDetails');
+
+      expect(groupedScreenNames(nftGroup)).not.toContain(
+        Routes.REWARD_BENEFIT_FULL_VIEW,
+      );
+    });
+
+    it('keeps BROWSER.HOME out of the explore group', () => {
+      // BROWSER.HOME is also registered as a hidden tab in HomeTabs, so it is a
+      // duplicate route name rather than an Explore sub-page.
+      const { root } = renderWithProvider(<MainNavigator />, {
+        state: initialRootState,
+      });
+
+      const group = findGroupContaining(root, Routes.BROWSER.HOME);
+
+      expect(group).toBeUndefined();
+    });
+
+    it('shares slide-from-right options on one Group for Social V1 screens', () => {
+      const stateWithSocialV1 = {
+        ...initialRootState,
+        engine: {
+          ...initialRootState.engine,
+          backgroundState: {
+            ...initialRootState.engine.backgroundState,
+            RemoteFeatureFlagController: {
+              ...initialRootState.engine.backgroundState
+                .RemoteFeatureFlagController,
+              remoteFeatureFlags: {
+                ...initialRootState.engine.backgroundState
+                  .RemoteFeatureFlagController.remoteFeatureFlags,
+                aiSocialLeaderboardEnabled: {
+                  enabled: true,
+                  minimumVersion: '0.0.1',
+                },
+                aiSocialPostAppealEnabled: {
+                  enabled: true,
+                  minimumVersion: '0.0.1',
+                },
+              },
+            },
+          },
+        },
+      };
+      const { root } = renderWithProvider(<MainNavigator />, {
+        state: stateWithSocialV1,
+      });
+
+      const group = findGroupContaining(root, Routes.SOCIAL.V1);
+
+      expect(group?.props?.screenOptions).toEqual(slideFromRightNativeOptions);
+      expect(groupedScreenNames(group)).toEqual([
+        Routes.SOCIAL.V1,
+        Routes.SOCIAL.POST_COMPOSER,
+        Routes.SOCIAL.POST_PAGE,
+        Routes.SOCIAL.POST_DECISION,
+        Routes.SOCIAL.POST_APPEAL,
+        Routes.SOCIAL.MY_PROFILE,
+        Routes.SOCIAL.V1_PROFILE,
+        Routes.SOCIAL.FOLLOW_CONNECTIONS,
+        Routes.SOCIAL.PROFILES_TO_FOLLOW,
+        Routes.SOCIAL.TRADER_SEARCH,
+        Routes.SOCIAL.MANAGE_PROFILE,
+        Routes.SOCIAL.MANAGE_PROFILE_TEXT_EDITOR,
+        Routes.SOCIAL.MANAGE_PROFILE_TRADING_ACTIVITY,
+        Routes.SOCIAL.MANAGE_PROFILE_LINKED_ACCOUNT,
+        Routes.SOCIAL.EDIT_AVATAR,
+        Routes.SOCIAL.PROFILE_ONBOARDING,
+      ]);
+      const v1Screen = (group?.children ?? []).find(
+        (child): child is ReactTestInstance =>
+          typeof child === 'object' &&
+          'props' in child &&
+          child.props?.name === Routes.SOCIAL.V1,
+      );
+      expect(v1Screen?.props?.options?.freezeOnBlur).toBe(false);
+    });
+
+    it('leaves the decision and appeal screens out while the appeal flag is off', () => {
+      const stateWithoutAppealFlag = {
+        ...initialRootState,
+        engine: {
+          ...initialRootState.engine,
+          backgroundState: {
+            ...initialRootState.engine.backgroundState,
+            RemoteFeatureFlagController: {
+              ...initialRootState.engine.backgroundState
+                .RemoteFeatureFlagController,
+              remoteFeatureFlags: {
+                ...initialRootState.engine.backgroundState
+                  .RemoteFeatureFlagController.remoteFeatureFlags,
+                aiSocialLeaderboardEnabled: {
+                  enabled: true,
+                  minimumVersion: '0.0.1',
+                },
+              },
+            },
+          },
+        },
+      };
+      const { root } = renderWithProvider(<MainNavigator />, {
+        state: stateWithoutAppealFlag,
+      });
+
+      const group = findGroupContaining(root, Routes.SOCIAL.V1);
+
+      expect(groupedScreenNames(group)).toContain(Routes.SOCIAL.V1);
+      expect(groupedScreenNames(group)).not.toContain(
+        Routes.SOCIAL.POST_DECISION,
+      );
+      expect(groupedScreenNames(group)).not.toContain(
+        Routes.SOCIAL.POST_APPEAL,
+      );
+    });
+
+    it('shares slide-from-right options on one Group for Social leaderboard screens', () => {
+      const stateWithSocialLeaderboard = {
+        ...initialRootState,
+        engine: {
+          ...initialRootState.engine,
+          backgroundState: {
+            ...initialRootState.engine.backgroundState,
+            RemoteFeatureFlagController: {
+              ...initialRootState.engine.backgroundState
+                .RemoteFeatureFlagController,
+              remoteFeatureFlags: {
+                ...initialRootState.engine.backgroundState
+                  .RemoteFeatureFlagController.remoteFeatureFlags,
+                aiSocialLeaderboardEnabled: {
+                  enabled: true,
+                  minimumVersion: '0.0.1',
+                },
+              },
+            },
+          },
+        },
+      };
+      const { root } = renderWithProvider(<MainNavigator />, {
+        state: stateWithSocialLeaderboard,
+      });
+
+      const group = findGroupContaining(root, Routes.SOCIAL.POSITION);
+
+      expect(group?.props?.screenOptions).toEqual(slideFromRightNativeOptions);
+      expect(groupedScreenNames(group)).toEqual([Routes.SOCIAL.POSITION]);
+      expect(groupedScreenNames(group)).not.toContain(Routes.SOCIAL.V1);
+      expect(groupedScreenNames(group)).not.toContain(
+        Routes.SOCIAL.TRADING_SIGNALS_SETUP,
+      );
+    });
+
+    it('shares slide-from-right options on one Group for Money push screens', () => {
+      mockSelectMoneyEnableMoneyAccountFlag.mockReturnValue(true);
+
+      const { root } = renderWithProvider(<MainNavigator />, {
+        state: initialRootState,
+      });
+
+      const group = findGroupContaining(root, Routes.MONEY.ROOT);
+
+      expect(group?.props?.screenOptions).toEqual(slideFromRightNativeOptions);
+      expect(groupedScreenNames(group)).toEqual([
+        Routes.MONEY.ROOT,
+        Routes.MONEY.ACTIVITY,
+        Routes.MONEY.CONFIRMATIONS_ROOT,
+        Routes.MONEY.POTENTIAL_EARNINGS,
+        Routes.MONEY.EARNINGS,
+        Routes.MONEY.MUSD_RESCUE_SEND,
+        Routes.MONEY.MUSD_RESCUE_RECIPIENT,
+        Routes.MONEY.TRANSACTION_DETAILS,
+        Routes.MONEY.CARD_TRANSACTION_DETAILS,
+        Routes.MONEY.ACCOUNT_STATUS,
+      ]);
+      expect(groupedScreenNames(group)).not.toContain(
+        Routes.MONEY.FIRST_TIME_DEPOSIT,
+      );
+      expect(groupedScreenNames(group)).not.toContain(Routes.MONEY.MODALS.ROOT);
+      expect(groupedScreenNames(group)).not.toContain(Routes.TRANSACTIONS_VIEW);
+    });
+
+    it('disables the back gesture on the Earnings chart screen', () => {
+      mockSelectMoneyEnableMoneyAccountFlag.mockReturnValue(true);
+
+      const container = renderWithProvider(<MainNavigator />, {
+        state: initialRootState,
+      });
+      const earningsScreen = getScreenProps(container).find(
+        ({ name }) => name === Routes.MONEY.EARNINGS,
+      );
+
+      expect(earningsScreen?.options).toEqual(
+        expect.objectContaining({ gestureEnabled: false }),
+      );
+    });
+
+    it('does not register the Earnings route when history is disabled', () => {
+      mockSelectMoneyEnableMoneyAccountFlag.mockReturnValue(true);
+      mockSelectIsMoneyEarningsHistoryEnabledFlag.mockReturnValue(false);
+
+      const { root } = renderWithProvider(<MainNavigator />, {
+        state: initialRootState,
+      });
+
+      const group = findGroupContaining(root, Routes.MONEY.ROOT);
+
+      expect(groupedScreenNames(group)).not.toContain(Routes.MONEY.EARNINGS);
+    });
+
+    it('registers one feature-level VBA onboarding route', () => {
       const container = renderWithProvider(<MainNavigator />, {
         state: initialRootState,
       });
 
-      const screenProps = getScreenProps(container);
-      const bridgeScreen = screenProps?.find(
-        (screen) => screen?.name === Routes.BRIDGE.ROOT,
+      const vbaScreen = getScreenProps(container).find(
+        ({ name }) => name === Routes.RAMP.VBA_ONBOARDING,
       );
 
-      expect(bridgeScreen).toBeDefined();
+      expect(vbaScreen).toEqual(
+        expect.objectContaining({
+          name: Routes.RAMP.VBA_ONBOARDING,
+          options: expect.objectContaining({
+            headerShown: false,
+          }),
+        }),
+      );
+
+      const vbaDetailsScreen = getScreenProps(container).find(
+        ({ name }) => name === Routes.RAMP.VBA_DETAILS,
+      );
+
+      expect(vbaDetailsScreen).toEqual(
+        expect.objectContaining({
+          name: Routes.RAMP.VBA_DETAILS,
+          options: expect.objectContaining({
+            animation: 'ios_from_right',
+            headerShown: false,
+          }),
+        }),
+      );
+      expect(vbaDetailsScreen?.options).not.toHaveProperty(
+        'gestureEnabled',
+        false,
+      );
+    });
+
+    it('shares slide-from-right options on one Group for trending and RWA full views', () => {
+      const { root } = renderWithProvider(<MainNavigator />, {
+        state: initialRootState,
+      });
+
+      const group = findGroupContaining(
+        root,
+        Routes.WALLET.TRENDING_TOKENS_FULL_VIEW,
+      );
+
+      expect(group?.props?.screenOptions).toEqual(slideFromRightNativeOptions);
+      expect(groupedScreenNames(group)).toEqual([
+        Routes.WALLET.TRENDING_TOKENS_FULL_VIEW,
+        Routes.WALLET.RWA_TOKENS_FULL_VIEW,
+      ]);
+    });
+
+    describe('Bridge routes', () => {
+      const resolveBridgeRootOptions = (
+        route: Record<string, unknown>,
+      ): Record<string, unknown> => {
+        const container = renderWithProvider(<MainNavigator />, {
+          state: initialRootState,
+        });
+        const bridgeScreen = getScreenProps(container).find(
+          (screen) => screen?.name === Routes.BRIDGE.ROOT,
+        );
+        const resolveOptions = bridgeScreen?.options as unknown as (args: {
+          route: Record<string, unknown>;
+        }) => Record<string, unknown>;
+
+        return resolveOptions({
+          route: { key: 'bridge-root', name: Routes.BRIDGE.ROOT, ...route },
+        });
+      };
+
+      it('slides the Bridge stack in from the right', () => {
+        const options = resolveBridgeRootOptions({});
+
+        expect(options).toMatchObject(slideFromRightNativeOptions);
+        expect(options).not.toHaveProperty('gestureEnabled');
+      });
+
+      it('enables the full screen back gesture before the Bridge stack renders', () => {
+        const options = resolveBridgeRootOptions({});
+
+        expect(options.fullScreenGestureEnabled).toBe(true);
+      });
+
+      it('enables the full screen back gesture while BridgeView is focused', () => {
+        const options = resolveBridgeRootOptions({
+          state: {
+            index: 0,
+            routes: [{ name: Routes.BRIDGE.BRIDGE_VIEW }],
+          },
+        });
+
+        expect(options.fullScreenGestureEnabled).toBe(true);
+      });
+
+      it.each([
+        Routes.BRIDGE.RECURRING_ORDER_DETAILS,
+        Routes.BRIDGE.RECURRING_SWAP_DETAILS,
+        Routes.BRIDGE.SWAPS_LIMIT_ORDER_ACTIVITY,
+        Routes.BRIDGE.TOKEN_SELECTOR,
+      ])(
+        'leaves the back gesture to the Bridge stack while %s is pushed over BridgeView',
+        (nestedRouteName) => {
+          const options = resolveBridgeRootOptions({
+            state: {
+              index: 1,
+              routes: [
+                { name: Routes.BRIDGE.BRIDGE_VIEW },
+                { name: nestedRouteName },
+              ],
+            },
+          });
+
+          expect(options).not.toHaveProperty('fullScreenGestureEnabled');
+        },
+      );
+
+      it('leaves the back gesture to the platform default when a nested Bridge screen is opened directly', () => {
+        const options = resolveBridgeRootOptions({
+          params: { screen: Routes.BRIDGE.RECURRING_ORDER_DETAILS },
+        });
+
+        expect(options).not.toHaveProperty('fullScreenGestureEnabled');
+      });
     });
 
     it('includes Earn routes', () => {
@@ -603,17 +1296,23 @@ describe('MainNavigator', () => {
       expect(settingsScreen).toBeDefined();
     });
 
-    it('includes QRTabSwitcher route', () => {
+    it('leaves QR, add-device, and private-credential reveal to AppFlow', () => {
       const container = renderWithProvider(<MainNavigator />, {
         state: initialRootState,
       });
 
-      const screenProps = getScreenProps(container);
-      const qrScreen = screenProps?.find(
-        (screen) => screen?.name === Routes.QR_TAB_SWITCHER,
+      const screenNames = getScreenProps(container).map(
+        (screen) => screen.name,
       );
 
-      expect(qrScreen).toBeDefined();
+      expect(screenNames).not.toContain(Routes.QR_TAB_SWITCHER);
+      expect(screenNames).not.toContain(Routes.ONBOARDING.ADD_DEVICE_TO_WALLET);
+      expect(screenNames).not.toContain(
+        Routes.SHEET.ADD_DEVICE_VERIFICATION_CODE,
+      );
+      expect(screenNames).not.toContain(
+        Routes.SETTINGS.REVEAL_PRIVATE_CREDENTIAL,
+      );
     });
 
     it('includes Notifications view route', () => {
@@ -651,13 +1350,11 @@ describe('MainNavigator', () => {
         name: string;
         component: { name: string };
       }
-      return container.root.children
-        .filter(
-          (child): child is ReactTestInstance =>
-            typeof child === 'object' &&
-            'type' in child &&
-            'props' in child &&
-            child.type?.toString() === 'Screen',
+      return container.root
+        .findAll(
+          (child: ReactTestInstance) =>
+            child.type?.toString?.() === 'Screen' &&
+            typeof child.props?.name === 'string',
         )
         .map((child) => ({
           name: child.props.name,
@@ -668,6 +1365,7 @@ describe('MainNavigator', () => {
     beforeEach(() => {
       mockSelectPerpsEnabledFlag.mockReturnValue(false);
       mockSelectPredictEnabledFlag.mockReturnValue(false);
+      mockSelectCollectiblesEnabled.mockReturnValue(false);
       mockSelectMarketInsightsEnabled.mockReturnValue(false);
     });
 
@@ -767,6 +1465,32 @@ describe('MainNavigator', () => {
       );
 
       expect(predictRootScreen).toBeUndefined();
+    });
+
+    it('includes the Collectibles route when its feature flag is enabled', () => {
+      mockSelectCollectiblesEnabled.mockReturnValue(true);
+
+      const container = renderWithProvider(<MainNavigator />, {
+        state: initialRootState,
+      });
+
+      const collectiblesScreen = getScreenProps(container).find(
+        (screen) => screen?.name === collectiblesRoutes.root,
+      );
+      expect(collectiblesScreen).toBeDefined();
+    });
+
+    it('excludes the Collectibles route when its feature flag is disabled', () => {
+      mockSelectCollectiblesEnabled.mockReturnValue(false);
+
+      const container = renderWithProvider(<MainNavigator />, {
+        state: initialRootState,
+      });
+
+      const collectiblesScreen = getScreenProps(container).find(
+        (screen) => screen?.name === collectiblesRoutes.root,
+      );
+      expect(collectiblesScreen).toBeUndefined();
     });
 
     it('includes Market Insights view when feature flag is enabled', () => {
@@ -899,13 +1623,11 @@ describe('MainNavigator', () => {
           contentStyle?: unknown;
         };
       }
-      return container.root.children
-        .filter(
-          (child): child is ReactTestInstance =>
-            typeof child === 'object' &&
-            'type' in child &&
-            'props' in child &&
-            child.type?.toString() === 'Screen',
+      return container.root
+        .findAll(
+          (child: ReactTestInstance) =>
+            child.type?.toString?.() === 'Screen' &&
+            typeof child.props?.name === 'string',
         )
         .map((child) => ({
           name: child.props.name,
@@ -1039,7 +1761,6 @@ describe('MainNavigator', () => {
       const screen = screenProps?.find((s) => s?.name === 'ConfirmAddAsset');
 
       expect(screen).toBeDefined();
-      expect(screen?.options?.headerShown).toBe(false);
       expect(screen?.options?.animation).toBe('ios_from_right');
     });
 
@@ -1124,7 +1845,6 @@ describe('MainNavigator', () => {
       );
 
       expect(screen).toBeDefined();
-      expect(screen?.options?.headerShown).toBe(false);
       expect(screen?.options?.animation).toBe('ios_from_right');
     });
 
@@ -1165,7 +1885,7 @@ describe('MainNavigator', () => {
       expect(screen).toBeDefined();
     });
 
-    it('includes Browser home screen in main navigator', () => {
+    it('mounts Browser directly on the main stack', () => {
       const container = renderWithProvider(<MainNavigator />, {
         state: initialRootState,
       });
@@ -1173,7 +1893,34 @@ describe('MainNavigator', () => {
       const screenProps = getScreenProps(container);
       const screen = screenProps?.find((s) => s?.name === Routes.BROWSER.HOME);
 
-      expect(screen).toBeDefined();
+      expect(screen).toMatchObject({
+        component: Browser,
+        options: { ...slideFromRightNativeOptions, headerShown: false },
+      });
+    });
+
+    it('registers Browser assets as main-stack modals', () => {
+      const container = renderWithProvider(<MainNavigator />, {
+        state: initialRootState,
+      });
+
+      const screens = getScreenProps(container);
+
+      expect(
+        screens.find(({ name }) => name === Routes.BROWSER.ASSET_LOADER),
+      ).toMatchObject({
+        component: AssetLoader,
+        options: {
+          headerShown: false,
+          animation: 'none',
+          presentation: 'modal',
+        },
+      });
+      expect(
+        screens.find(({ name }) => name === Routes.BROWSER.ASSET_VIEW),
+      ).toMatchObject({
+        options: { headerShown: true, presentation: 'modal' },
+      });
     });
 
     it('includes Ramp processing info modal route', () => {
@@ -1237,8 +1984,6 @@ describe('MainNavigator', () => {
       );
 
       expect(screen).toBeDefined();
-      expect(screen?.options?.headerShown).toBe(false);
-      expect(screen?.options?.animation).toBe('ios_from_right');
     });
 
     it('includes Benefit detail full view route', () => {
@@ -1252,8 +1997,6 @@ describe('MainNavigator', () => {
       );
 
       expect(screen).toBeDefined();
-      expect(screen?.options?.headerShown).toBe(false);
-      expect(screen?.options?.animation).toBe('ios_from_right');
     });
   });
 
@@ -1274,7 +2017,6 @@ describe('MainNavigator', () => {
                 enabled: true,
                 minimumVersion: '0.0.1',
               },
-              socialAiTSA1122AbtestSocialBundleV1: 'treatment',
             },
           },
         },
@@ -1287,49 +2029,71 @@ describe('MainNavigator', () => {
 
     interface ScreenChild {
       name: string;
-      component: { name: string };
+      component: { name: string; displayName?: string };
     }
-    const screenProps: ScreenChild[] = container.root.children
-      .filter(
-        (child): child is ReactTestInstance =>
-          typeof child === 'object' &&
-          'type' in child &&
-          'props' in child &&
-          child.type?.toString() === 'Screen',
+    const screenProps: ScreenChild[] = container.root
+      .findAll(
+        (child: ReactTestInstance) =>
+          child.type?.toString?.() === 'Screen' &&
+          typeof child.props?.name === 'string',
       )
       .map((child) => ({
         name: child.props.name,
         component: child.props.component,
       }));
 
-    const topTradersScreen = screenProps?.find(
-      (screen) => screen?.name === Routes.SOCIAL.V0,
-    );
-
-    expect(topTradersScreen).toBeDefined();
-    expect(topTradersScreen?.component.name).toBe('SocialV0View');
-
     const bundleV1Screen = screenProps?.find(
       (screen) => screen?.name === Routes.SOCIAL.V1,
     );
 
     expect(bundleV1Screen).toBeDefined();
-    expect(bundleV1Screen?.component.name).toBe('SocialV1View');
+    expect(bundleV1Screen?.component.displayName).toBe(
+      'withSocialAccountGate(SocialV1View)',
+    );
 
     const myProfileScreen = screenProps?.find(
       (screen) => screen?.name === Routes.SOCIAL.MY_PROFILE,
     );
 
     expect(myProfileScreen).toBeDefined();
-    expect(myProfileScreen?.component.name).toBe('MyProfileView');
+    expect(myProfileScreen?.component.displayName).toBe(
+      'withSocialAccountGate(MyProfileView)',
+    );
+
+    const v1ProfileScreen = screenProps?.find(
+      (screen) => screen?.name === Routes.SOCIAL.V1_PROFILE,
+    );
+
+    expect(v1ProfileScreen).toBeDefined();
+    expect(v1ProfileScreen?.component.displayName).toBe(
+      'withSocialAccountGate(MyProfileView)',
+    );
 
     const followConnectionsScreen = screenProps?.find(
       (screen) => screen?.name === Routes.SOCIAL.FOLLOW_CONNECTIONS,
     );
 
     expect(followConnectionsScreen).toBeDefined();
-    expect(followConnectionsScreen?.component.name).toBe(
-      'FollowConnectionsView',
+    expect(followConnectionsScreen?.component.displayName).toBe(
+      'withSocialAccountGate(FollowConnectionsView)',
+    );
+
+    const profilesToFollowScreen = screenProps?.find(
+      (screen) => screen?.name === Routes.SOCIAL.PROFILES_TO_FOLLOW,
+    );
+
+    expect(profilesToFollowScreen).toBeDefined();
+    expect(profilesToFollowScreen?.component.displayName).toBe(
+      'withSocialAccountGate(ProfilesToFollowView)',
+    );
+
+    const traderSearchScreen = screenProps?.find(
+      (screen) => screen?.name === Routes.SOCIAL.TRADER_SEARCH,
+    );
+
+    expect(traderSearchScreen).toBeDefined();
+    expect(traderSearchScreen?.component.displayName).toBe(
+      'withSocialAccountGate(TraderSearchView)',
     );
 
     const postComposerScreen = screenProps?.find(
@@ -1337,18 +2101,41 @@ describe('MainNavigator', () => {
     );
 
     expect(postComposerScreen).toBeDefined();
-    expect(postComposerScreen?.component.name).toBe('SocialPostComposerView');
+    expect(postComposerScreen?.component.displayName).toBe(
+      'withSocialAccountGate(SocialPostComposerView)',
+    );
 
     const manageProfileScreen = screenProps?.find(
       (screen) => screen?.name === Routes.SOCIAL.MANAGE_PROFILE,
     );
 
     expect(manageProfileScreen).toBeDefined();
-    expect(manageProfileScreen?.component.name).toBe('ManageProfileView');
+    expect(manageProfileScreen?.component.displayName).toBe(
+      'withSocialAccountGate(withPortfolioBalanceProviders(ManageProfileView))',
+    );
   });
 
-  it('omits Social V1 screens for the control variant', () => {
-    const stateWithSocialV1Control = {
+  describe('Social V1 screen registration', () => {
+    const socialV1Screens = [
+      Routes.SOCIAL.V1,
+      Routes.SOCIAL.POST_COMPOSER,
+      Routes.SOCIAL.POST_PAGE,
+      Routes.SOCIAL.MY_PROFILE,
+      Routes.SOCIAL.V1_PROFILE,
+      Routes.SOCIAL.FOLLOW_CONNECTIONS,
+      Routes.SOCIAL.PROFILES_TO_FOLLOW,
+      Routes.SOCIAL.TRADER_SEARCH,
+      Routes.SOCIAL.MANAGE_PROFILE,
+      Routes.SOCIAL.MANAGE_PROFILE_TEXT_EDITOR,
+      Routes.SOCIAL.MANAGE_PROFILE_TRADING_ACTIVITY,
+      Routes.SOCIAL.MANAGE_PROFILE_LINKED_ACCOUNT,
+      Routes.SOCIAL.EDIT_AVATAR,
+      Routes.SOCIAL.PROFILE_ONBOARDING,
+      Routes.SOCIAL.TRADER_PREVIEW_SHEET,
+      Routes.SOCIAL.POSITION,
+    ];
+
+    const stateWithKillSwitch = (enabled: boolean) => ({
       ...initialRootState,
       engine: {
         ...initialRootState.engine,
@@ -1360,48 +2147,32 @@ describe('MainNavigator', () => {
             remoteFeatureFlags: {
               ...initialRootState.engine.backgroundState
                 .RemoteFeatureFlagController.remoteFeatureFlags,
-              aiSocialLeaderboardEnabled: {
-                enabled: true,
-                minimumVersion: '0.0.1',
-              },
-              socialAiTSA1122AbtestSocialBundleV1: 'control',
+              aiSocialLeaderboardEnabled: { enabled, minimumVersion: '0.0.1' },
             },
           },
         },
       },
-    };
-
-    const { root } = renderWithProvider(<MainNavigator />, {
-      state: stateWithSocialV1Control,
     });
 
-    const screenNames = root.children
-      .filter(
-        (child): child is ReactTestInstance =>
-          typeof child === 'object' &&
-          'type' in child &&
-          'props' in child &&
-          child.type?.toString() === 'Screen',
-      )
-      .map((child) => child.props.name);
+    it.each([true, false])(
+      'registers the full Social V1 screen list when the leaderboard kill switch is %s',
+      (killSwitchEnabled) => {
+        const container = renderWithProvider(<MainNavigator />, {
+          state: stateWithKillSwitch(killSwitchEnabled),
+        });
 
-    expect(screenNames).not.toContain(Routes.SOCIAL.V1);
-    expect(screenNames).not.toContain(Routes.SOCIAL.POST_COMPOSER);
-    expect(screenNames).not.toContain(Routes.SOCIAL.MY_PROFILE);
-    expect(screenNames).not.toContain(Routes.SOCIAL.FOLLOW_CONNECTIONS);
-    expect(screenNames).not.toContain(Routes.SOCIAL.MANAGE_PROFILE);
-    expect(screenNames).not.toContain(Routes.SOCIAL.MANAGE_PROFILE_TEXT_EDITOR);
-    expect(screenNames).not.toContain(
-      Routes.SOCIAL.MANAGE_PROFILE_TRADING_ACTIVITY,
+        expect(rootStackScreenNames(container)).toEqual(
+          expect.arrayContaining(socialV1Screens),
+        );
+      },
     );
-    expect(screenNames).not.toContain(
-      Routes.SOCIAL.MANAGE_PROFILE_LINKED_ACCOUNT,
-    );
-    expect(screenNames).toContain(Routes.SOCIAL.V0);
   });
 
   describe('Rewards route placement across the Header & NavBar arms', () => {
-    const stateForArm = (headerNavBarVariant?: string) => ({
+    const stateForArm = (
+      headerNavBarVariant?: string,
+      socialEnabled = true,
+    ) => ({
       ...initialRootState,
       engine: {
         ...initialRootState.engine,
@@ -1414,7 +2185,7 @@ describe('MainNavigator', () => {
               ...initialRootState.engine.backgroundState
                 .RemoteFeatureFlagController.remoteFeatureFlags,
               aiSocialLeaderboardEnabled: {
-                enabled: true,
+                enabled: socialEnabled,
                 minimumVersion: '0.0.1',
               },
               ...(headerNavBarVariant
@@ -1425,19 +2196,6 @@ describe('MainNavigator', () => {
         },
       },
     });
-
-    const rootStackScreenNames = (container: {
-      root: ReactTestInstance;
-    }): string[] =>
-      container.root.children
-        .filter(
-          (child): child is ReactTestInstance =>
-            typeof child === 'object' &&
-            'type' in child &&
-            'props' in child &&
-            child.type?.toString() === 'Screen',
-        )
-        .map((child) => child.props.name);
 
     const renderHomeTabs = (
       container: { root: ReactTestInstance },
@@ -1491,7 +2249,7 @@ describe('MainNavigator', () => {
     );
 
     it('keeps the root-stack fallback in control, where the nearer tab wins', () => {
-      const state = stateForArm('control');
+      const state = stateForArm('control', false);
       const container = renderWithProvider(<MainNavigator />, { state });
 
       // Registered in both arms so the route always resolves. Control also has
@@ -1504,18 +2262,124 @@ describe('MainNavigator', () => {
       expect(tabs).not.toContain(Routes.SOCIAL.TAB);
     });
 
+    it('lets Social V1 own the refreshed navigation from the header control arm', () => {
+      mockSelectIsMoneyAccountVisible.mockReturnValue(true);
+      const state = stateForArm('control');
+      const container = renderWithProvider(<MainNavigator />, { state });
+
+      const tabs = homeTabNames(container, state).filter(
+        (tab) => tab !== Routes.BROWSER.HOME,
+      );
+
+      expect(tabs).toEqual([
+        Routes.WALLET.HOME,
+        Routes.TRENDING_VIEW,
+        Routes.MONEY.ROOT,
+        Routes.SOCIAL.TAB,
+      ]);
+      expect(
+        renderedTabBar(renderHomeTabs(container, state)).props.trailingAction,
+      ).toBe('trade');
+    });
+
+    it('keeps Social users on the existing tab layout', () => {
+      mockSelectIsMoneyAccountVisible.mockReturnValue(true);
+      const state = stateForArm('tradeFocused');
+      const container = renderWithProvider(<MainNavigator />, { state });
+
+      expect(homeTabNames(container, state)).toEqual([
+        Routes.WALLET.HOME,
+        Routes.TRENDING_VIEW,
+        Routes.BROWSER.HOME,
+        Routes.MONEY.ROOT,
+        Routes.SOCIAL.TAB,
+      ]);
+      expect(rootStackScreenNames(container)).toContain(Routes.SOCIAL.V1);
+    });
+
     it.each([
-      ['searchFocused', 'search'],
-      ['tradeFocused', 'trade'],
+      ['searchFocused', 'search', false],
+      ['tradeFocused', 'trade', true],
     ])(
       'hands the %s arm trailing action to the floating bar',
-      (arm, trailingAction) => {
-        const state = stateForArm(arm);
+      (arm, trailingAction, socialEnabled) => {
+        const state = stateForArm(arm, socialEnabled);
         const container = renderWithProvider(<MainNavigator />, { state });
 
         expect(
           renderedTabBar(renderHomeTabs(container, state)).props.trailingAction,
         ).toBe(trailingAction);
+      },
+    );
+
+    const stateForInterim = (
+      headerNavBarVariant: string,
+      socialEnabled = true,
+    ) => {
+      const state = stateForArm(headerNavBarVariant, socialEnabled);
+      const { RemoteFeatureFlagController } = state.engine.backgroundState;
+      return {
+        ...state,
+        engine: {
+          ...state.engine,
+          backgroundState: {
+            ...state.engine.backgroundState,
+            RemoteFeatureFlagController: {
+              ...RemoteFeatureFlagController,
+              remoteFeatureFlags: {
+                ...RemoteFeatureFlagController.remoteFeatureFlags,
+                homeInterimHeaderNavBar: {
+                  enabled: true,
+                  minimumVersion: '0.0.1',
+                },
+              },
+            },
+          },
+        },
+      };
+    };
+
+    it.each(['control', 'searchFocused'])(
+      'keeps Rewards as a tab with no Social tab when the interim flag is on over %s',
+      (arm) => {
+        const state = stateForInterim(arm, false);
+        const container = renderWithProvider(<MainNavigator />, { state });
+
+        const tabs = homeTabNames(container, state);
+        expect(tabs).toContain(Routes.REWARDS_VIEW);
+        expect(tabs).not.toContain(Routes.SOCIAL.TAB);
+        expect(tabs).not.toContain(Routes.MODAL.TRADE_WALLET_ACTIONS);
+      },
+    );
+
+    it('hands the trade button to the floating bar when the interim flag is on', () => {
+      const state = stateForInterim('control');
+      const container = renderWithProvider(<MainNavigator />, { state });
+
+      expect(
+        renderedTabBar(renderHomeTabs(container, state)).props.trailingAction,
+      ).toBe('trade');
+    });
+
+    const socialTabComponentName = (
+      container: { root: ReactTestInstance },
+      state: ReturnType<typeof stateForArm>,
+    ): string | undefined =>
+      renderHomeTabs(container, state).findAll(
+        (node: ReactTestInstance) =>
+          node.type?.toString?.() === 'TabScreen' &&
+          node.props?.name === Routes.SOCIAL.TAB,
+      )[0]?.props?.component?.displayName;
+
+    it.each(['searchFocused', 'tradeFocused'])(
+      'mounts Social V1 as the Social tab in %s when the Social kill switch is on',
+      (arm) => {
+        const state = stateForArm(arm);
+        const container = renderWithProvider(<MainNavigator />, { state });
+
+        const componentName = socialTabComponentName(container, state);
+
+        expect(componentName).toBe('withSocialAccountGate(SocialV1View)');
       },
     );
   });
@@ -1543,9 +2407,14 @@ describe('MainNavigator', () => {
       Component: React.ComponentType<Record<string, unknown>>,
       props: Record<string, unknown> = {},
     ) =>
-      renderWithProvider(<Component route={{ params: {} }} {...props} />, {
-        state: initialRootState,
-      });
+      renderWithProvider(
+        <Component
+          route={{ params: {} }}
+          navigation={{ replaceParams: jest.fn() }}
+          {...props}
+        />,
+        { state: initialRootState },
+      );
 
     describe('MainNavigator top-level screens', () => {
       it('renders HomeTabs with tab navigation structure', () => {
@@ -1663,22 +2532,28 @@ describe('MainNavigator', () => {
         );
       });
 
-      it('hides the header for the root REWARDS_FLOW route', () => {
-        // The flow renders its own headers, so the outer root-stack screen must
-        // not draw one on top.
+      it('inherits the hidden header for the root REWARDS_FLOW route', () => {
+        // The flow renders its own headers. MainNavigator already defaults
+        // headerShown to false, so this screen does not need to repeat it.
         const { root } = renderWithProvider(<MainNavigator />, {
           state: initialRootState,
         });
 
+        const mainNavigator = root.findAll(
+          (node: ReactTestInstance) =>
+            node.type?.toString?.() === 'Navigator' &&
+            node.props?.initialRouteName === 'Home',
+        )[0];
         const rewardsFlowScreen = root.findAll(
           (node: ReactTestInstance) =>
             node.type?.toString?.() === 'Screen' &&
             node.props?.name === Routes.REWARDS_FLOW,
         )[0];
 
-        expect(rewardsFlowScreen?.props?.options).toEqual(
+        expect(mainNavigator?.props?.screenOptions).toEqual(
           expect.objectContaining({ headerShown: false }),
         );
+        expect(rewardsFlowScreen?.props?.options).toBeUndefined();
       });
     });
 
@@ -1686,6 +2561,14 @@ describe('MainNavigator', () => {
       let homeTabsRoot: ReactTestInstance;
 
       beforeEach(() => {
+        // jest.clearAllMocks() keeps queued return values, so restore the
+        // Money-off default each test rather than inheriting the last override.
+        mockUseRewardsMoneyTabRouting.mockReturnValue({
+          moneyEnabled: false,
+          moneyReferralResolved: false,
+          moneyPersona: undefined,
+          navigatorKey: 'disabled',
+        });
         const { root: mainRoot } = renderWithProvider(<MainNavigator />, {
           state: initialRootState,
         });
@@ -1694,28 +2577,29 @@ describe('MainNavigator', () => {
         homeTabsRoot = root;
       });
 
-      it('renders WalletTabModalFlow', () => {
-        const Component = getScreenComponent(
-          homeTabsRoot,
-          Routes.WALLET.HOME,
-          'TabScreen',
-        );
-        expect(renderInner(Component).toJSON()).toBeTruthy();
-      });
-
       it('points the TrendingView tab straight at the Explore feed', () => {
         expect(
           getScreenComponent(homeTabsRoot, Routes.TRENDING_VIEW, 'TabScreen'),
         ).toBe(ExploreFeed);
       });
 
-      it('renders BrowserFlow', () => {
+      it('wraps the Browser tab screen with unmount-on-tab-blur', () => {
         const Component = getScreenComponent(
           homeTabsRoot,
           Routes.BROWSER.HOME,
           'TabScreen',
         );
-        expect(renderInner(Component).toJSON()).toBeTruthy();
+        const params = { newTabUrl: 'https://browser.example', timestamp: 1 };
+        const navigation = {};
+        mockBrowserRender.mockClear();
+        renderInner(Component, {
+          route: { params },
+          navigation,
+        });
+        const [props] = mockBrowserRender.mock.calls[0];
+
+        expect(props.route.params).toBe(params);
+        expect(props.navigation).toBe(navigation);
       });
 
       it('renders TransactionsHome', () => {
@@ -1763,11 +2647,10 @@ describe('MainNavigator', () => {
       });
 
       it('fetches the candidate subscription id at the Rewards tab entry point', () => {
-        // Regression: non-opted-in users only ever mount RewardsHome ->
-        // RewardsOnboardingNavigator (never RewardsDashboard / RewardsNavigator),
-        // so the candidate-subscription fetch must run here. Otherwise
-        // candidateSubscriptionId stays 'pending' and OnboardingMainStep shows a
-        // full-screen skeleton indefinitely.
+        // Regression: users who have not joined only mount RewardsHome, so the
+        // candidate-subscription fetch must run here. Otherwise
+        // candidateSubscriptionId stays 'pending' and the tab skeleton never
+        // clears.
         mockUseCandidateSubscriptionId.mockClear();
         const RewardsHome = getScreenComponent(
           homeTabsRoot,
@@ -1781,9 +2664,20 @@ describe('MainNavigator', () => {
         expect(mockUseCandidateSubscriptionId).toHaveBeenCalled();
       });
 
-      const findRewardsHomeScreenNames = (
+      const renderRewardsHome = (
         subscriptionId: string | null,
-      ): string[] => {
+        money: {
+          moneyEnabled?: boolean;
+          moneyReferralResolved?: boolean;
+          moneyPersona?: MoneyDashboardPersona;
+        } = {},
+      ) => {
+        mockUseRewardsMoneyTabRouting.mockReturnValue({
+          moneyEnabled: money.moneyEnabled ?? false,
+          moneyReferralResolved: money.moneyReferralResolved ?? false,
+          moneyPersona: money.moneyPersona,
+          navigatorKey: 'test',
+        });
         const RewardsHome = getScreenComponent(
           homeTabsRoot,
           Routes.REWARDS_VIEW,
@@ -1803,30 +2697,59 @@ describe('MainNavigator', () => {
             },
           },
         );
+        return root;
+      };
 
-        return root
+      const findRewardsHomeScreenNames = (
+        subscriptionId: string | null,
+        money?: {
+          moneyEnabled?: boolean;
+          moneyReferralResolved?: boolean;
+          moneyPersona?: MoneyDashboardPersona;
+        },
+      ): string[] =>
+        renderRewardsHome(subscriptionId, money)
           .findAll(
             (node: ReactTestInstance) =>
               node.type?.toString?.() === 'Screen' &&
               typeof node.props?.name === 'string',
           )
           .map((node) => node.props.name as string);
-      };
 
-      it('registers onboarding and dashboard in the Rewards tab stack', () => {
-        // Both routes stay registered so opt-in can push the dashboard with a
-        // native slide transition; initialRouteName picks the entry screen.
+      const findRewardsHomeInitialRouteName = (
+        subscriptionId: string | null,
+        money?: {
+          moneyEnabled?: boolean;
+          moneyReferralResolved?: boolean;
+          moneyPersona?: MoneyDashboardPersona;
+        },
+      ): string | undefined =>
+        renderRewardsHome(subscriptionId, money).findAll(
+          (node: ReactTestInstance) => node.type?.toString?.() === 'Navigator',
+        )[0]?.props?.initialRouteName as string | undefined;
+
+      it('registers the two Rewards homes in the tab stack', () => {
         const screenNames = findRewardsHomeScreenNames('test-subscription-id');
 
-        expect(screenNames).toContain(Routes.REWARDS_DASHBOARD);
-        expect(screenNames).toContain(Routes.REWARDS_ONBOARDING_FLOW);
+        expect(screenNames).toEqual([
+          Routes.REWARDS_DASHBOARD,
+          Routes.REWARDS_MONEY_DASHBOARD,
+        ]);
       });
 
-      it('registers onboarding and dashboard when the user has no subscription', () => {
+      it('registers the same homes when the user has no subscription', () => {
         const screenNames = findRewardsHomeScreenNames(null);
 
-        expect(screenNames).toContain(Routes.REWARDS_ONBOARDING_FLOW);
-        expect(screenNames).toContain(Routes.REWARDS_DASHBOARD);
+        expect(screenNames).toEqual([
+          Routes.REWARDS_DASHBOARD,
+          Routes.REWARDS_MONEY_DASHBOARD,
+        ]);
+      });
+
+      it('opens the points dashboard when Money is off and the user has not joined', () => {
+        expect(findRewardsHomeInitialRouteName(null)).toBe(
+          Routes.REWARDS_DASHBOARD,
+        );
       });
 
       it('does not register rewards modal screens in the Rewards tab stack', () => {
@@ -1835,10 +2758,10 @@ describe('MainNavigator', () => {
         const screenNames = findRewardsHomeScreenNames('test-subscription-id');
 
         expect(screenNames).not.toContain(
-          Routes.MODAL.REWARDS_BOTTOM_SHEET_MODAL,
+          Routes.MODAL.REWARDS_INFO_SHEET_MODAL,
         );
         expect(screenNames).not.toContain(
-          Routes.MODAL.REWARDS_INFO_SHEET_MODAL,
+          Routes.MODAL.REWARDS_MONEY_CLAIMS_PAUSED_MODAL,
         );
         expect(screenNames).not.toContain(
           Routes.MODAL.REWARDS_CLAIM_BOTTOM_SHEET_MODAL,
@@ -1850,6 +2773,152 @@ describe('MainNavigator', () => {
           Routes.MODAL.REWARDS_END_OF_SEASON_CLAIM_BOTTOM_SHEET,
         );
         expect(screenNames).not.toContain(Routes.MODAL.REWARDS_SELECT_SHEET);
+        expect(screenNames).not.toContain(
+          Routes.MODAL.REWARDS_MONEY_INVITE_SHEET,
+        );
+      });
+
+      describe('Rewards Money routing', () => {
+        it('registers the Money dashboard alongside the points dashboard', () => {
+          const screenNames = findRewardsHomeScreenNames(null, {
+            moneyEnabled: true,
+            moneyReferralResolved: true,
+            moneyPersona: 'plain',
+          });
+
+          expect(screenNames).toEqual([
+            Routes.REWARDS_DASHBOARD,
+            Routes.REWARDS_MONEY_DASHBOARD,
+          ]);
+        });
+
+        it.each<MoneyDashboardPersona>(['referrer', 'referee'])(
+          'opens the Money dashboard for %s',
+          (moneyPersona) => {
+            expect(
+              findRewardsHomeInitialRouteName(null, {
+                moneyEnabled: true,
+                moneyReferralResolved: true,
+                moneyPersona,
+              }),
+            ).toBe(Routes.REWARDS_MONEY_DASHBOARD);
+          },
+        );
+
+        it('opens the Money dashboard for a plain user with a subscription', () => {
+          expect(
+            findRewardsHomeInitialRouteName('test-subscription-id', {
+              moneyEnabled: true,
+              moneyReferralResolved: true,
+              moneyPersona: 'plain',
+            }),
+          ).toBe(Routes.REWARDS_MONEY_DASHBOARD);
+        });
+
+        it('opens the Money dashboard for a plain user without a subscription', () => {
+          expect(
+            findRewardsHomeInitialRouteName(null, {
+              moneyEnabled: true,
+              moneyReferralResolved: true,
+              moneyPersona: 'plain',
+            }),
+          ).toBe(Routes.REWARDS_MONEY_DASHBOARD);
+        });
+
+        it('opens the Money dashboard when the referral fetch resolved with no persona', () => {
+          // The dashboard shows its own error banner with retry.
+          expect(
+            findRewardsHomeInitialRouteName(null, {
+              moneyEnabled: true,
+              moneyReferralResolved: true,
+              moneyPersona: undefined,
+            }),
+          ).toBe(Routes.REWARDS_MONEY_DASHBOARD);
+        });
+
+        it('keeps the points path when Money is disabled', () => {
+          expect(
+            findRewardsHomeInitialRouteName('test-subscription-id', {
+              moneyEnabled: false,
+              moneyReferralResolved: false,
+              moneyPersona: 'referrer',
+            }),
+          ).toBe(Routes.REWARDS_DASHBOARD);
+        });
+
+        it('mounts no home screen while the Money persona is unresolved', () => {
+          // Neither home may become active before the persona settles, or the
+          // tab flashes the wrong home and swaps under the user.
+          const screenNames = findRewardsHomeScreenNames(null, {
+            moneyEnabled: true,
+            moneyReferralResolved: false,
+          });
+
+          expect(screenNames).toEqual([]);
+        });
+
+        it('shows the Rewards tab skeleton while the Money persona is unresolved', () => {
+          const root = renderRewardsHome(null, {
+            moneyEnabled: true,
+            moneyReferralResolved: false,
+          });
+
+          expect(
+            root.findAll(
+              (node: ReactTestInstance) =>
+                node.props?.testID === REWARDS_TAB_SKELETON_TEST_IDS.CONTAINER,
+            ),
+          ).not.toHaveLength(0);
+        });
+
+        it('remounts the nested stack when the Money flag is turned off', () => {
+          // The key follows the flag, so turning Money off leaves the Money
+          // family and the stack opens the points dashboard.
+          const RewardsHome = getScreenComponent(
+            homeTabsRoot,
+            Routes.REWARDS_VIEW,
+            'TabScreen',
+          );
+          mockUseRewardsMoneyTabRouting.mockReturnValue({
+            moneyEnabled: true,
+            moneyReferralResolved: true,
+            moneyPersona: 'plain',
+            navigatorKey: 'profile-a:rewards-money',
+          });
+          const rendered = renderWithProvider(
+            <RewardsHome route={{ params: {} }} />,
+            {
+              state: {
+                ...initialRootState,
+                rewards: {
+                  ...initialRootState.rewards,
+                  candidateSubscriptionId: null,
+                },
+              },
+            },
+          );
+          const moneyNavigator = rendered.UNSAFE_root.findAll(
+            (node: ReactTestInstance) =>
+              node.type?.toString?.() === 'Navigator',
+          )[0];
+
+          mockUseRewardsMoneyTabRouting.mockReturnValue({
+            moneyEnabled: false,
+            moneyReferralResolved: false,
+            moneyPersona: undefined,
+            navigatorKey: 'profile-a:rewards',
+          });
+          rendered.rerender(<RewardsHome route={{ params: {} }} />);
+          const pointsNavigator = rendered.UNSAFE_root.findAll(
+            (node: ReactTestInstance) =>
+              node.type?.toString?.() === 'Navigator',
+          )[0];
+
+          expect(pointsNavigator).not.toBe(moneyNavigator);
+          expect(pointsNavigator.props.initialRouteName).toBe(
+            Routes.REWARDS_DASHBOARD,
+          );
+        });
       });
     });
 
@@ -1873,12 +2942,13 @@ describe('MainNavigator', () => {
 
         expect(screenNames).toEqual(
           expect.arrayContaining([
-            Routes.MODAL.REWARDS_BOTTOM_SHEET_MODAL,
             Routes.MODAL.REWARDS_INFO_SHEET_MODAL,
+            Routes.MODAL.REWARDS_MONEY_CLAIMS_PAUSED_MODAL,
             Routes.MODAL.REWARDS_CLAIM_BOTTOM_SHEET_MODAL,
             Routes.MODAL.REWARDS_OPTIN_ACCOUNT_GROUP_MODAL,
             Routes.MODAL.REWARDS_END_OF_SEASON_CLAIM_BOTTOM_SHEET,
             Routes.MODAL.REWARDS_SELECT_SHEET,
+            Routes.MODAL.REWARDS_MONEY_INVITE_SHEET,
           ]),
         );
       });
@@ -1887,74 +2957,137 @@ describe('MainNavigator', () => {
         const { root } = renderWithProvider(<MainNavigator />, {
           state: initialRootState,
         });
-        const group = root.findAll(
-          (node: ReactTestInstance) => node.type?.toString?.() === 'Group',
-        )[0];
-        const groupedScreenNames = (group?.children ?? [])
-          .filter(
-            (child): child is ReactTestInstance =>
-              typeof child === 'object' &&
-              'props' in child &&
-              typeof child.props?.name === 'string',
+        const screenNamesIn = (group?: ReactTestInstance): string[] =>
+          (group?.children ?? [])
+            .filter(
+              (child): child is ReactTestInstance =>
+                typeof child === 'object' &&
+                'props' in child &&
+                typeof child.props?.name === 'string',
+            )
+            .map((child) => child.props.name as string);
+        // Look the Group up by a route it owns rather than by position, so
+        // adding another Group to MainNavigator does not repoint this test.
+        const group = root
+          .findAll(
+            (node: ReactTestInstance) => node.type?.toString?.() === 'Group',
           )
-          .map((child) => child.props.name as string);
+          .find((candidate) =>
+            screenNamesIn(candidate).includes(
+              Routes.MODAL.REWARDS_INFO_SHEET_MODAL,
+            ),
+          );
 
-        expect(group?.props?.screenOptions).toEqual({
-          ...clearNativeStackNavigatorOptions,
-          ...transparentModalScreenOptions,
-        });
-        expect(groupedScreenNames).toEqual([
-          Routes.MODAL.REWARDS_BOTTOM_SHEET_MODAL,
+        expect(group?.props?.screenOptions).toEqual(
+          transparentModalStackOptions,
+        );
+        expect(screenNamesIn(group)).toEqual([
           Routes.MODAL.REWARDS_INFO_SHEET_MODAL,
+          Routes.MODAL.REWARDS_MONEY_CLAIMS_PAUSED_MODAL,
           Routes.MODAL.REWARDS_CLAIM_BOTTOM_SHEET_MODAL,
           Routes.MODAL.REWARDS_OPTIN_ACCOUNT_GROUP_MODAL,
           Routes.MODAL.REWARDS_END_OF_SEASON_CLAIM_BOTTOM_SHEET,
           Routes.MODAL.REWARDS_SELECT_SHEET,
+          Routes.MODAL.REWARDS_MONEY_INVITE_SHEET,
+          Routes.MODAL.REWARDS_TAX_QUESTION_SHEET,
+          Routes.MODAL.REWARDS_TAX_OPEN_FORM_SHEET,
+          Routes.MODAL.REWARDS_TAX_CONTACT_SHEET,
         ]);
+      });
+
+      it('presents the Money invite sheet with the shared rewards modal options', () => {
+        // The invite sheet opens from the Rewards tab, REWARDS_FLOW and
+        // non-tab callers, so it must be a root modal presented exactly like
+        // the other rewards sheets: transparent, with no stack animation so
+        // only the BottomSheet slides.
+        const { root } = renderWithProvider(<MainNavigator />, {
+          state: initialRootState,
+        });
+        const group = root.findAll(
+          (node: ReactTestInstance) => node.type?.toString?.() === 'Group',
+        )[0];
+        const inviteScreen = (group?.children ?? []).find(
+          (child): child is ReactTestInstance =>
+            typeof child === 'object' &&
+            'props' in child &&
+            child.props?.name === Routes.MODAL.REWARDS_MONEY_INVITE_SHEET,
+        );
+
+        expect(inviteScreen).toBeDefined();
+        expect(inviteScreen?.props?.component).toBe(AcceptInviteSheet);
+        expect(group?.props?.screenOptions).toEqual(
+          transparentModalStackOptions,
+        );
+      });
+
+      it('registers the Money referral-accepted splash with a fade transition', () => {
+        const { root } = renderWithProvider(<MainNavigator />, {
+          state: initialRootState,
+        });
+        const splashScreen = root
+          .findAll(
+            (node: ReactTestInstance) =>
+              typeof node?.props?.name === 'string' &&
+              node.props.name ===
+                Routes.REWARDS_MONEY_REFERRAL_ACCEPTED_SPLASH_VIEW,
+          )
+          .at(0);
+
+        expect(splashScreen?.props?.component).toBe(
+          RewardsMoneyReferralAcceptedSplashView,
+        );
+        expect(splashScreen?.props?.options).toEqual({
+          headerShown: false,
+          ...fadeNativeOptions,
+        });
       });
     });
 
     describe('Nested navigator components', () => {
-      it('renders WalletView inside WalletTabStackFlow', () => {
+      it('registers the same Wallet screen for Wallet and Trade', () => {
         const { root: mainRoot } = renderWithProvider(<MainNavigator />, {
           state: initialRootState,
         });
         const HomeTabs = getScreenComponent(mainRoot, 'Home');
         const { root: homeRoot } = renderInner(HomeTabs);
-        const WalletTabStackFlow = getScreenComponent(
+        const WalletTab = getScreenComponent(
           homeRoot,
           Routes.WALLET.HOME,
           'TabScreen',
         );
-        const { root: walletStackRoot } = renderInner(WalletTabStackFlow);
+        const TradeTab = getScreenComponent(
+          homeRoot,
+          Routes.MODAL.TRADE_WALLET_ACTIONS,
+          'TabScreen',
+        );
 
-        // WalletTabStackFlow now directly contains WalletView (Wallet component)
-        // instead of a nested modal navigator. Verify the screen exists without
-        // rendering Wallet itself (which has many unmocked dependencies).
-        const WalletView = getScreenComponent(walletStackRoot, 'WalletView');
-        expect(WalletView).toBeTruthy();
+        expect(TradeTab).toBe(WalletTab);
       });
 
-      it('renders RevealPrivateCredential inside WalletTabStackFlow', () => {
+      it('leaves Reveal Private Credential to AppFlow', () => {
         const { root: mainRoot } = renderWithProvider(<MainNavigator />, {
           state: initialRootState,
         });
         const HomeTabs = getScreenComponent(mainRoot, 'Home');
         const { root: homeRoot } = renderInner(HomeTabs);
-        const WalletTabStackFlow = getScreenComponent(
-          homeRoot,
-          Routes.WALLET.HOME,
-          'TabScreen',
-        );
-        const { root: walletStackRoot } = renderInner(WalletTabStackFlow);
+        const SettingsFlow = getScreenComponent(mainRoot, Routes.SETTINGS_VIEW);
+        const { root: settingsRoot } = renderInner(SettingsFlow);
 
-        // RevealPrivateCredential is now a sibling screen inside WalletTabStackFlow
-        // (previously it was nested inside WalletModalFlow).
-        const RevealPrivateCredential = getScreenComponent(
-          walletStackRoot,
+        const screenNames = (root: ReactTestInstance) =>
+          root
+            .findAll(
+              (node: ReactTestInstance) =>
+                ['Screen', 'TabScreen'].includes(node.type.toString()) &&
+                typeof node.props?.name === 'string',
+            )
+            .map((node) => node.props.name as string);
+
+        expect(screenNames(homeRoot)).not.toContain(
           Routes.SETTINGS.REVEAL_PRIVATE_CREDENTIAL,
         );
-        expect(RevealPrivateCredential).toBeTruthy();
+        expect(screenNames(settingsRoot)).not.toContain(
+          Routes.SETTINGS.REVEAL_PRIVATE_CREDENTIAL,
+        );
       });
 
       it('registers the asset detail screens directly under the Asset route', () => {
@@ -1969,6 +3102,9 @@ describe('MainNavigator', () => {
         expect(getScreenComponent(assetStackRoot, 'Asset')).toBeTruthy();
         expect(
           getScreenComponent(assetStackRoot, Routes.SECURITY_TRUST),
+        ).toBeTruthy();
+        expect(
+          getScreenComponent(assetStackRoot, Routes.CONTRACT_SECURITY),
         ).toBeTruthy();
       });
 

@@ -1,5 +1,12 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Text } from 'react-native';
+import { SensitiveText, TextColor } from '@metamask/design-system-react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { PerpsPositionCardSelectorsIDs } from '../../Perps.testIds';
 import {
   PERPS_CONSTANTS,
@@ -262,97 +269,6 @@ describe('PerpsPositionCard', () => {
     });
   });
 
-  it('falls back to the isolated presentation when the Cross margin flag is off', () => {
-    // Arrange - eligible and privacy off, but the Cross margin flag is off
-    const { useSelector } = jest.requireMock('react-redux');
-    const mockSelectPerpsEligibility = jest.requireMock(
-      '../../selectors/perpsController',
-    ).selectPerpsEligibility;
-    useSelector.mockImplementation((selector: unknown) => {
-      if (selector === mockSelectPerpsEligibility) {
-        return true;
-      }
-      if (selector === selectPerpsCrossMarginEnabledFlag) {
-        return false;
-      }
-      if (selector === selectPrivacyMode) {
-        return false;
-      }
-      return undefined;
-    });
-    const cross = {
-      ...mockPosition,
-      leverage: { type: 'cross' as const, value: 3 },
-      liquidationPrice: null,
-    };
-
-    // Act
-    render(<PerpsPositionCard position={cross} onMarginPress={jest.fn()} />);
-
-    // Assert - no Cross affordances, and margin editing is restored
-    expect(
-      screen.queryByTestId('cross-margin-tag-lite-ETH'),
-    ).not.toBeOnTheScreen();
-    expect(
-      screen.queryByTestId('cross-liquidation-info-lite-ETH'),
-    ).not.toBeOnTheScreen();
-    expect(
-      screen.getByTestId(PerpsPositionCardSelectorsIDs.MARGIN_CHEVRON),
-    ).toBeOnTheScreen();
-  });
-
-  it.each([null, '1800'])(
-    'renders Cross liquidation %s without a margin action',
-    (liquidationPrice) => {
-      const cross = {
-        ...mockPosition,
-        leverage: { type: 'cross' as const, value: 3 },
-        liquidationPrice,
-      };
-
-      render(<PerpsPositionCard position={cross} onMarginPress={jest.fn()} />);
-
-      expect(screen.getByTestId('cross-margin-tag-lite-ETH')).toBeOnTheScreen();
-      expect(
-        screen.getByTestId('cross-liquidation-info-lite-ETH'),
-      ).toBeOnTheScreen();
-      expect(
-        screen.getByTestId(
-          PerpsPositionCardSelectorsIDs.LIQUIDATION_PRICE_VALUE,
-        ),
-      ).toHaveTextContent(
-        liquidationPrice === null
-          ? 'perps.cross_position.no_liquidation_price'
-          : '$1,800',
-      );
-      expect(
-        screen.queryByTestId(PerpsPositionCardSelectorsIDs.MARGIN_CHEVRON),
-      ).not.toBeOnTheScreen();
-      expect(
-        screen.getByText('perps.cross_position.margin_used'),
-      ).toBeOnTheScreen();
-    },
-  );
-
-  it('retains the isolated margin edit action', () => {
-    const onMarginPress = jest.fn();
-    render(
-      <PerpsPositionCard
-        position={mockPosition}
-        onMarginPress={onMarginPress}
-      />,
-    );
-
-    fireEvent.press(
-      screen.getByTestId(PerpsPositionCardSelectorsIDs.MARGIN_CHEVRON),
-    );
-
-    expect(onMarginPress).toHaveBeenCalledTimes(1);
-    expect(
-      screen.queryByTestId('cross-liquidation-info-lite-ETH'),
-    ).not.toBeOnTheScreen();
-  });
-
   it.each([null, '1800'])(
     'masks Cross liquidation %s in privacy mode',
     (liquidationPrice) => {
@@ -387,6 +303,26 @@ describe('PerpsPositionCard', () => {
   );
 
   describe('Component Rendering', () => {
+    it('exposes P&L and Return as single accessible label/value groups', () => {
+      render(<PerpsPositionCard position={mockPosition} currentPrice={2000} />);
+
+      const pnlCard = screen.getByTestId(
+        PerpsPositionCardSelectorsIDs.PNL_CARD,
+      );
+      const returnCard = screen.getByTestId(
+        PerpsPositionCardSelectorsIDs.RETURN_CARD,
+      );
+
+      expect(pnlCard).toHaveProp('accessible', true);
+      expect(pnlCard).toHaveTextContent(
+        'perps.position.card.pnl_label+$250.00',
+      );
+      expect(returnCard).toHaveProp('accessible', true);
+      expect(returnCard).toHaveTextContent(
+        'perps.position.card.return_label+1,250.0%',
+      );
+    });
+
     it('renders position card with all sections', () => {
       // Arrange
       const currentPrice = 2000;
@@ -551,7 +487,24 @@ describe('PerpsPositionCard', () => {
       const returnValue = screen.getByTestId(
         PerpsPositionCardSelectorsIDs.RETURN_VALUE,
       );
-      expect(returnValue).toHaveTextContent(/\+1250\.00%/); // ROE is 12.5 * 100 = 1250%
+      expect(returnValue).toHaveTextContent(/\+1,250\.0%/); // ROE is 12.5 * 100 = 1250%, at RoE precision
+    });
+
+    it('shows a losing Return that rounds to zero as Core formats it', () => {
+      // Arrange - RoE -0.004% rounds to 0.0% beside a -$0.01 P&L; Core never shows -0.0%
+      const nearZeroLoss = {
+        ...mockPosition,
+        unrealizedPnl: '-0.01',
+        returnOnEquity: '-0.00004',
+      };
+
+      // Act
+      render(<PerpsPositionCard position={nearZeroLoss} />);
+
+      // Assert
+      expect(
+        screen.getByTestId(PerpsPositionCardSelectorsIDs.RETURN_VALUE),
+      ).toHaveTextContent('+0.0%');
     });
 
     it('handles missing PnL percentage data', () => {
@@ -564,11 +517,39 @@ describe('PerpsPositionCard', () => {
       // Act
       render(<PerpsPositionCard position={positionWithoutROE} />);
 
-      // Assert - Should show 0% when ROE is missing
+      // Assert - Shows the shared placeholder, not a formatted zero
       const returnValue = screen.getByTestId(
         PerpsPositionCardSelectorsIDs.RETURN_VALUE,
       );
-      expect(returnValue).toHaveTextContent(/\+0\.00%/);
+      expect(returnValue).toHaveTextContent('--%');
+      const returnText = screen
+        .UNSAFE_getAllByType(SensitiveText)
+        .find(
+          (element) =>
+            element.props.testID === PerpsPositionCardSelectorsIDs.RETURN_VALUE,
+        );
+      expect(returnText?.props.color).toBe(TextColor.TextDefault);
+    });
+
+    it('renders neutral placeholder when unrealized PnL is missing', () => {
+      const positionWithoutPnl = {
+        ...mockPosition,
+        unrealizedPnl: '',
+      };
+
+      render(<PerpsPositionCard position={positionWithoutPnl} />);
+
+      const pnlValue = screen.getByTestId(
+        PerpsPositionCardSelectorsIDs.PNL_VALUE,
+      );
+      expect(pnlValue).toHaveTextContent('$---');
+      const pnlText = screen
+        .UNSAFE_getAllByType(SensitiveText)
+        .find(
+          (element) =>
+            element.props.testID === PerpsPositionCardSelectorsIDs.PNL_VALUE,
+        );
+      expect(pnlText?.props.color).toBe(TextColor.TextDefault);
     });
 
     it('handles missing liquidation price', () => {
@@ -830,6 +811,32 @@ describe('PerpsPositionCard', () => {
       );
       expect(shareButton).toBeNull();
     });
+
+    it('renders the Post to feed button only when one is passed', () => {
+      const onSharePress = jest.fn();
+      const { rerender } = render(
+        <PerpsPositionCard
+          position={mockPosition}
+          onSharePress={onSharePress}
+        />,
+      );
+
+      expect(screen.queryByTestId('post-to-feed-slot')).toBeNull();
+
+      rerender(
+        <PerpsPositionCard
+          position={mockPosition}
+          postToFeedButton={<Text testID="post-to-feed-slot">Post</Text>}
+          onSharePress={onSharePress}
+        />,
+      );
+
+      expect(screen.getByTestId('post-to-feed-slot')).toBeOnTheScreen();
+      fireEvent.press(
+        screen.getByTestId(PerpsPositionCardSelectorsIDs.SHARE_BUTTON),
+      );
+      expect(onSharePress).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('Privacy Mode', () => {
@@ -873,6 +880,40 @@ describe('PerpsPositionCard', () => {
       expect(
         screen.getByTestId(PerpsPositionCardSelectorsIDs.RETURN_VALUE),
       ).toHaveTextContent(DOTS_SHORT);
+    });
+
+    it('keeps the Return accessibility group masked when privacy mode is enabled', () => {
+      enablePrivacyMode();
+
+      render(<PerpsPositionCard position={mockPosition} />);
+
+      const returnCard = screen.getByTestId(
+        PerpsPositionCardSelectorsIDs.RETURN_CARD,
+      );
+      expect(returnCard).toHaveTextContent(
+        `perps.position.card.return_label${DOTS_SHORT}`,
+      );
+      expect(returnCard).not.toHaveTextContent(/1250\.00%/);
+    });
+
+    it('shows the Hyperliquid display margin instead of raw marginUsed', () => {
+      render(
+        <PerpsPositionCard
+          position={{
+            ...mockPosition,
+            marginUsed: '15',
+            displayMarginUsed: '7.18',
+            leverage: { type: 'cross', value: 20 },
+          }}
+        />,
+      );
+
+      expect(
+        screen.getByTestId(PerpsPositionCardSelectorsIDs.MARGIN_VALUE),
+      ).toHaveTextContent('$7.18');
+      expect(
+        screen.getByTestId(PerpsPositionCardSelectorsIDs.MARGIN_VALUE),
+      ).not.toHaveTextContent('$15');
     });
 
     it('hides margin value when privacy mode is enabled', () => {

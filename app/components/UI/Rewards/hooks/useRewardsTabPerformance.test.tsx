@@ -51,6 +51,16 @@ const buildState = ({
   },
 });
 
+const buildConfig = ({
+  isVersionBlocked = false,
+  moneyEnabled = false,
+  moneyReferralResolved = false,
+} = {}) => ({
+  isVersionBlocked,
+  moneyEnabled,
+  moneyReferralResolved,
+});
+
 describe('useRewardsTabPerformance', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -59,7 +69,7 @@ describe('useRewardsTabPerformance', () => {
   it('starts the Rewards tab TTC span on mount without ending while pending', () => {
     const store = mockStore(buildState());
 
-    renderHook(() => useRewardsTabPerformance({ isVersionBlocked: false }), {
+    renderHook(() => useRewardsTabPerformance(buildConfig()), {
       wrapper: createWrapper(store),
     });
 
@@ -73,17 +83,17 @@ describe('useRewardsTabPerformance', () => {
     expect(mockEndTrace).not.toHaveBeenCalled();
   });
 
-  it('ends with onboarding when candidate is already resolved', () => {
+  it('ends with the points dashboard when candidate is already resolved', () => {
     const store = mockStore(buildState({ candidateSubscriptionId: 'error' }));
 
-    renderHook(() => useRewardsTabPerformance({ isVersionBlocked: false }), {
+    renderHook(() => useRewardsTabPerformance(buildConfig()), {
       wrapper: createWrapper(store),
     });
 
     expect(mockEndTrace).toHaveBeenCalledWith(
       expect.objectContaining({
         name: TraceName.RewardsTabTimeToContent,
-        data: { success: true, content_state: 'onboarding' },
+        data: { success: true, content_state: 'dashboard' },
       }),
     );
   });
@@ -91,7 +101,7 @@ describe('useRewardsTabPerformance', () => {
   it('ends with dashboard when subscription is present', () => {
     const store = mockStore(buildState({ subscriptionId: 'sub-1' }));
 
-    renderHook(() => useRewardsTabPerformance({ isVersionBlocked: false }), {
+    renderHook(() => useRewardsTabPerformance(buildConfig()), {
       wrapper: createWrapper(store),
     });
 
@@ -106,9 +116,12 @@ describe('useRewardsTabPerformance', () => {
   it('ends with update_required when version-blocked', () => {
     const store = mockStore(buildState());
 
-    renderHook(() => useRewardsTabPerformance({ isVersionBlocked: true }), {
-      wrapper: createWrapper(store),
-    });
+    renderHook(
+      () => useRewardsTabPerformance(buildConfig({ isVersionBlocked: true })),
+      {
+        wrapper: createWrapper(store),
+      },
+    );
 
     expect(mockEndTrace).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -118,11 +131,33 @@ describe('useRewardsTabPerformance', () => {
     );
   });
 
+  it('ends with money_dashboard once the money referral resolves, for a plain user', () => {
+    const store = mockStore(buildState({ candidateSubscriptionId: 'pending' }));
+
+    renderHook(
+      () =>
+        useRewardsTabPerformance(
+          buildConfig({ moneyEnabled: true, moneyReferralResolved: true }),
+        ),
+      { wrapper: createWrapper(store) },
+    );
+
+    expect(mockEndTrace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: TraceName.RewardsTabTimeToContent,
+        data: expect.objectContaining({
+          success: true,
+          content_state: 'money_dashboard',
+        }),
+      }),
+    );
+  });
+
   it('ends as failure when unmounted before content is ready', () => {
     const store = mockStore(buildState({ candidateSubscriptionId: 'pending' }));
 
     const { unmount } = renderHook(
-      () => useRewardsTabPerformance({ isVersionBlocked: false }),
+      () => useRewardsTabPerformance(buildConfig()),
       { wrapper: createWrapper(store) },
     );
 

@@ -16,6 +16,16 @@
 #   +1 week:   Apple approves x+2 → external testers receive it
 #              Next release cut fires (x+1 → release/x+1, main bumps to x+2)
 #
+# The side-by-side MetaMask Internal app (io.metamask.MetaMask-Internal, main-exp-internal) is
+# a separate App Store Connect app with its own Beta App Review, so the same x+2 version is
+# built and submitted to its "MetaMask Beta" external group in parallel. This runs regardless
+# of the builds.yml `distribution` map, so the version is already cleared whenever builds
+# start going to MetaMask Internal.
+#
+# Manual runs (workflow_dispatch from main) build and submit a given version, for example to
+# backfill a cut whose run failed or a version that predates the MetaMask Internal step. `app`
+# picks which apps are built; it defaults to internal so a backfill does not resubmit MetaMask.
+#
 # Follows up the version bump made by merge-version-bump-pr.yml.
 #
 # Triggered by push to main (not pull_request) so the run's OIDC subject is
@@ -31,10 +41,27 @@ on:
     branches: [main]
     paths:
       - 'package.json'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to build and submit for external review (e.g. 8.26.0)'
+        required: true
+        type: string
+      app:
+        description: 'Apps to build and submit'
+        required: true
+        type: choice
+        options:
+          - internal
+          - main
+          - both
+        default: internal
 
 permissions:
   contents: read
-  id-token: write
+
+# Builds from this workflow are signed with the UAT signers, so they must not restore caches.
+cache-mode: none
 
 jobs:
   compute-version:
@@ -51,7 +78,19 @@ jobs:
 
       - name: Compute x+2 version
         id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            if ! [[ "$INPUT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::version must be X.Y.Z, got '${INPUT_VERSION}'"
+              exit 1
+            fi
+            echo "bumped=true" >> "$GITHUB_OUTPUT"
+            echo "next=$INPUT_VERSION" >> "$GITHUB_OUTPUT"
+            echo "Manual run → TestFlight version: $INPUT_VERSION"
+            exit 0
+          fi
           CURRENT=$(node -p "require('./package.json').version")
           git show HEAD~1:package.json > /tmp/prev-package.json
           PREV=$(node -p "require('/tmp/prev-package.json').version")
@@ -70,22 +109,35 @@ jobs:
   generate-build-version:
     needs: [compute-version]
     if: needs.compute-version.outputs.bumped == 'true'
+    permissions:
+      id-token: write # AWS OIDC for the build number service in generate-build-version.yml
     uses: ./.github/workflows/generate-build-version.yml
 
   build:
     name: Build iOS (exp)
     needs: [compute-version, generate-build-version]
-    uses: ./.github/workflows/build.yml
+    # inputs.app is empty on push, which builds both apps.
+    if: inputs.app != 'internal'
+    permissions:
+      contents: read
+      id-token: write # AWS OIDC for code signing in build.yml
+    # build.yml reads ~50 app and signing secrets without declaring them, so it cannot take an explicit list.
+    uses: ./.github/workflows/build.yml # zizmor: ignore[secrets-inherit]
     with:
       build_name: main-exp
       platform: ios
-      source_branch: main
+      # The pushed commit, not the moving main tip, so both apps build the same code under
+      # one version and build number.
+      source_branch: ${{ github.sha }}
       version: ${{ needs.compute-version.outputs.next-version }}
       build_number: ${{ needs.generate-build-version.outputs.build-version }}
     secrets: inherit
 
   upload-ios-testflight:
     needs: [compute-version, build]
+    permissions:
+      contents: read
+      id-token: write # AWS OIDC for the TestFlight upload in upload-to-testflight.yml
     uses: ./.github/workflows/upload-to-testflight.yml
     with:
       environment: exp
@@ -96,4 +148,40 @@ jobs:
       build_version: ${{ needs.build.outputs.semantic_version }}
       build_number: ${{ needs.build.outputs.ios_version_code }}
       distribute_external: true
+    secrets:
+      AWS_ROLE_APPLE_TESTFLIGHT: ${{ secrets.AWS_ROLE_APPLE_TESTFLIGHT }}
+
+  build-internal:
+    name: Build iOS MetaMask Internal (exp)
+    needs: [compute-version, generate-build-version]
+    if: inputs.app != 'main'
+    permissions:
+      contents: read
+      id-token: write # AWS OIDC for code signing in build.yml
+    # build.yml reads ~50 app and signing secrets without declaring them, so it cannot take an explicit list.
+    uses: ./.github/workflows/build.yml # zizmor: ignore[secrets-inherit]
+    with:
+      build_name: main-exp-internal
+      platform: ios
+      source_branch: ${{ github.sha }}
+      version: ${{ needs.compute-version.outputs.next-version }}
+      build_number: ${{ needs.generate-build-version.outputs.build-version }}
     secrets: inherit
+
+  upload-ios-testflight-internal:
+    needs: [compute-version, build-internal]
+    permissions:
+      contents: read
+      id-token: write # AWS OIDC for the TestFlight upload in upload-to-testflight.yml
+    uses: ./.github/workflows/upload-to-testflight.yml
+    with:
+      environment: exp
+      testflight_group: 'MetaMask Beta'
+      source_branch: main
+      build_name: main-exp-internal
+      build_commit_sha: ${{ needs.build-internal.outputs.built_commit_sha }}
+      build_version: ${{ needs.build-internal.outputs.semantic_version }}
+      build_number: ${{ needs.build-internal.outputs.ios_version_code }}
+      distribute_external: true
+    secrets:
+      AWS_ROLE_APPLE_TESTFLIGHT: ${{ secrets.AWS_ROLE_APPLE_TESTFLIGHT }}

@@ -146,12 +146,12 @@ describe('AppInformation', () => {
       fireEvent.press(getByText(strings('app_information.contact_us')));
       const [, open] = jest.mocked(navigateToSupportConsent).mock.calls[0];
 
-      open('https://support.metamask.io/?customer_service_token=jwt-token');
+      open('https://support.metamask.com/?customer_service_token=jwt-token');
 
       expect(mockNavigate).toHaveBeenCalledWith('Webview', {
         screen: 'SimpleWebview',
         params: {
-          url: 'https://support.metamask.io/?customer_service_token=jwt-token',
+          url: 'https://support.metamask.com/?customer_service_token=jwt-token',
           title: strings('drawer.metamask_support'),
         },
       });
@@ -167,6 +167,19 @@ describe('AppInformation', () => {
       );
 
       expect(getByText(strings('app_settings.info_title'))).toBeOnTheScreen();
+    });
+
+    it('renders the header title on a single line', () => {
+      const { getByText } = renderScreen(
+        AppInformation,
+        { name: 'AppInformation' },
+        { state: MOCK_STATE },
+      );
+
+      expect(getByText(strings('app_settings.info_title'))).toHaveProp(
+        'numberOfLines',
+        1,
+      );
     });
 
     it('calls navigation.goBack when back button is pressed', () => {

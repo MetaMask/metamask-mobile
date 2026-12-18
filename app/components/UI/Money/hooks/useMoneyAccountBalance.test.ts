@@ -8,7 +8,7 @@ import {
   selectLastKnownMoneyBalance,
   setLastKnownMoneyBalance,
 } from '../../../../core/redux/slices/moneyBalance';
-import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
+import { selectMoneyAccountDisplayAddress } from '../../../../selectors/moneyAccountLifecycleController';
 import { selectCurrentCurrency } from '../../../../selectors/currencyRateController';
 import Engine from '../../../../core/Engine';
 
@@ -42,9 +42,8 @@ jest.mock('../../../../core/ReactQueryService', () => ({
   },
 }));
 
-jest.mock('../../../../selectors/moneyAccountController', () => ({
-  selectPrimaryMoneyAccount: jest.fn(),
-  selectMoneyAccounts: jest.fn(),
+jest.mock('../../../../selectors/moneyAccountLifecycleController', () => ({
+  selectMoneyAccountDisplayAddress: jest.fn(),
 }));
 jest.mock('../../../../selectors/currencyRateController', () => ({
   selectCurrentCurrency: jest.fn(),
@@ -71,8 +70,8 @@ function setupDefaultSelectors(
   const lastKnownBalance = options.lastKnownBalance ?? null;
 
   mockUseSelector.mockImplementation((selector) => {
-    if (selector === selectPrimaryMoneyAccount) {
-      return { address: MOCK_ADDRESS };
+    if (selector === selectMoneyAccountDisplayAddress) {
+      return MOCK_ADDRESS;
     }
     if (selector === selectCurrentCurrency) {
       return 'usd';
@@ -175,12 +174,53 @@ describe('useMoneyAccountBalance', () => {
     expect(result.current.isBalanceLoading).toBe(false);
   });
 
+  it('queries the balance for the MFA address when the display address is the MFA account', () => {
+    const mfaAddress = '0x0000000000000000000000000000000000000002';
+    setupDefaultSelectors();
+    mockUseSelector.mockImplementation((selector) => {
+      if (selector === selectMoneyAccountDisplayAddress) {
+        return mfaAddress;
+      }
+      if (selector === selectCurrentCurrency) {
+        return 'usd';
+      }
+      return undefined;
+    });
+
+    renderHook(() => useMoneyAccountBalance());
+
+    expect(mockUseQuery).toHaveBeenCalledWith(
+      expect.objectContaining({
+        queryKey: [
+          'MoneyAccountBalanceService:fetchBalanceWithFallback',
+          mfaAddress,
+        ],
+        enabled: true,
+      }),
+    );
+  });
+
   it('disables the balance query when disabled', () => {
     renderHook(() => useMoneyAccountBalance({ enabled: false }));
 
     expect(mockUseQuery).toHaveBeenCalledWith(
       expect.objectContaining({ enabled: false }),
     );
+  });
+
+  it('does not format a missing cache as $0.00', () => {
+    setupDefaultQueries({
+      data: undefined,
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+    });
+
+    const { result } = renderHook(() => useMoneyAccountBalance());
+
+    expect(result.current.tokenTotal).toBeUndefined();
+    expect(result.current.totalFiatFormatted).toBeUndefined();
+    expect(result.current.isBalanceUnavailable).toBe(true);
   });
 
   it('returns undefined tokenTotal when still loading', () => {
@@ -210,7 +250,32 @@ describe('useMoneyAccountBalance', () => {
     expect(result.current.withdrawableMusd?.toFixed(0)).toBe('2');
   });
 
-  it('returns undefined withdrawableMusd while loading', () => {
+  it('returns liquidMusd sourced only from musdBalance when loaded', () => {
+    // musdBalance '1000000' = 1 mUSD (6 decimals) — bare mUSD only, excluding
+    // the 2 mUSD of vmUSD-backed value and the 3 mUSD combined total.
+    const { result } = renderHook(() => useMoneyAccountBalance());
+
+    expect(result.current.liquidMusd?.toFixed(0)).toBe('1');
+  });
+
+  it('returns liquidMusd as a genuine zero when musdBalance is zero', () => {
+    setupDefaultQueries({
+      data: {
+        musdBalance: '0',
+        vmusdValueInMusd: '2000000',
+        totalBalance: '2000000',
+      },
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+    });
+
+    const { result } = renderHook(() => useMoneyAccountBalance());
+
+    expect(result.current.liquidMusd?.toFixed(0)).toBe('0');
+  });
+
+  it('returns undefined liquidMusd while loading', () => {
     setupDefaultQueries({
       data: undefined,
       isLoading: true,
@@ -220,7 +285,33 @@ describe('useMoneyAccountBalance', () => {
 
     const { result } = renderHook(() => useMoneyAccountBalance());
 
-    expect(result.current.withdrawableMusd).toBeUndefined();
+    expect(result.current.liquidMusd).toBeUndefined();
+  });
+
+  it('returns undefined liquidMusd on balance fetch error', () => {
+    setupDefaultQueries({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      isFetching: false,
+    });
+
+    const { result } = renderHook(() => useMoneyAccountBalance());
+
+    expect(result.current.liquidMusd).toBeUndefined();
+  });
+
+  it('returns undefined liquidMusd when no cached data exists', () => {
+    setupDefaultQueries({
+      data: undefined,
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+    });
+
+    const { result } = renderHook(() => useMoneyAccountBalance());
+
+    expect(result.current.liquidMusd).toBeUndefined();
   });
 
   it('returns $0.00 in USD when the balance is zero', () => {
@@ -247,7 +338,7 @@ describe('useMoneyAccountBalance', () => {
   it('disables moneyBalanceQuery when no account address', () => {
     setupDefaultSelectors();
     mockUseSelector.mockImplementation((selector) => {
-      if (selector === selectPrimaryMoneyAccount) {
+      if (selector === selectMoneyAccountDisplayAddress) {
         return undefined;
       }
       if (selector === selectCurrentCurrency) {
@@ -399,7 +490,7 @@ describe('useMoneyAccountBalance', () => {
     it('refetchBalance is a no-op when no primary Money Account exists', async () => {
       setupDefaultSelectors();
       mockUseSelector.mockImplementation((selector) => {
-        if (selector === selectPrimaryMoneyAccount) {
+        if (selector === selectMoneyAccountDisplayAddress) {
           return undefined;
         }
         if (selector === selectCurrentCurrency) {
@@ -529,5 +620,16 @@ describe('useMoneyAccountBalance', () => {
       expect(result.current.usedFallback).toBe(true);
       expect(result.current.isBalanceDegraded).toBe(true);
     });
+  });
+
+  it('keeps the balance query enabled when interval refetches are paused', () => {
+    renderHook(() => useMoneyAccountBalance({ refetchInterval: false }));
+
+    expect(mockUseQuery).toHaveBeenCalledWith(
+      expect.objectContaining({
+        enabled: true,
+        refetchInterval: false,
+      }),
+    );
   });
 });

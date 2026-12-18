@@ -1,6 +1,5 @@
 import React, { useCallback, useState, useMemo } from 'react';
 import {
-  HeaderStandard,
   Box,
   Text,
   TextVariant,
@@ -34,8 +33,12 @@ import { SECTION_KEYS } from './NetworksManagementView.constants';
 import { NetworkManagementItem } from './NetworksManagementView.types';
 
 import AdditionalNetworkItem from './components/AdditionalNetworkItem';
+import { useSelector } from 'react-redux';
+import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
 
 const NetworksManagementView = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const tw = useTailwind();
   const { addPopularNetwork } = useAddPopularNetwork();
@@ -120,13 +123,15 @@ const NetworksManagementView = () => {
       style={tw.style('flex-1 bg-background-default')}
       testID={NetworksManagementViewSelectorsIDs.CONTAINER}
     >
-      <HeaderStandard
+      <HeaderStandardGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
         title={strings('app_settings.networks_title')}
         onBack={handleBack}
         includesTopInset
       />
 
-      <Box twClassName="px-4 py-2">
+      <Box className="px-4 py-2">
         <TextFieldSearch
           value={searchQuery}
           onChangeText={setSearchQuery}
@@ -145,7 +150,7 @@ const NetworksManagementView = () => {
         {/* Empty state */}
         {hasNoResults && (
           <Box
-            twClassName="flex-1 items-center justify-center py-8"
+            className="flex-1 items-center justify-center py-8"
             testID={NetworksManagementViewSelectorsIDs.EMPTY_STATE}
           >
             <Text
@@ -160,7 +165,7 @@ const NetworksManagementView = () => {
         {/* Enabled Networks section */}
         {enabledNetworks.length > 0 && (
           <>
-            <Box twClassName="flex-row items-center justify-between px-4 my-4">
+            <Box className="my-4 flex-row items-center justify-between px-4">
               <Text
                 variant={TextVariant.BodyMd}
                 fontWeight={FontWeight.Medium}
@@ -176,7 +181,7 @@ const NetworksManagementView = () => {
         {/* Additional Networks section */}
         {availableNetworks.length > 0 && (
           <>
-            <Box twClassName="flex-row items-center justify-between px-4 my-4">
+            <Box className="my-4 flex-row items-center justify-between px-4">
               <Text
                 variant={TextVariant.BodyMd}
                 fontWeight={FontWeight.Medium}
@@ -198,7 +203,7 @@ const NetworksManagementView = () => {
         {/* Test Networks section */}
         {testNetworks.length > 0 && (
           <>
-            <Box twClassName="flex-row items-center justify-between px-4 my-4">
+            <Box className="my-4 flex-row items-center justify-between px-4">
               <Text
                 variant={TextVariant.BodyMd}
                 fontWeight={FontWeight.Medium}
@@ -213,7 +218,7 @@ const NetworksManagementView = () => {
       </ScrollView>
 
       {/* Sticky footer — Add network button */}
-      <Box twClassName="py-1 px-4">
+      <Box className="px-4 py-1">
         <Button
           variant={ButtonVariant.Secondary}
           size={ButtonSize.Lg}

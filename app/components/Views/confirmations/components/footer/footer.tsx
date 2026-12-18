@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { providerErrors } from '@metamask/rpc-errors';
 import { useNavigation } from '@react-navigation/native';
@@ -24,7 +24,6 @@ import { ResultType } from '../../constants/signatures';
 import { useAlerts } from '../../context/alert-system-context';
 import { useConfirmationContext } from '../../context/confirmation-context';
 import { useSecurityAlertResponse } from '../../hooks/alerts/useSecurityAlertResponse';
-import { useConfirmationAlertMetrics } from '../../hooks/metrics/useConfirmationAlertMetrics';
 import { useTransactionMetadataRequest } from '../../hooks/transactions/useTransactionMetadataRequest';
 import { useFullScreenConfirmation } from '../../hooks/ui/useFullScreenConfirmation';
 import { useConfirmActions } from '../../hooks/useConfirmActions';
@@ -35,10 +34,13 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
+import { PREDICT_STANDALONE_DEPOSIT_TYPES } from '../../../../../constants/predict-transactions';
 import {
   MMM_ORIGIN,
+  MONEY_ACCOUNT_DEPOSIT_TYPES,
   MM_PAY_TRANSACTION_TYPES,
   PAY_TOKEN_REQUIRED_TRANSACTION_TYPES,
+  TEST_TRANSACTION_TYPES,
   TRANSFER_TRANSACTION_TYPES,
 } from '../../constants/confirmations';
 import { PredictClaimFooter } from '../predict-confirmations/predict-claim-footer/predict-claim-footer';
@@ -53,13 +55,17 @@ import { useIsConfirmationFromQrAccount } from '../../../../../core/HardwareWall
 import { useIsGaslessLoading } from '../../hooks/gas/useIsGaslessLoading';
 
 const HIDE_FOOTER_BY_DEFAULT_TYPES = [
-  TransactionType.moneyAccountDeposit,
+  ...MONEY_ACCOUNT_DEPOSIT_TYPES,
   TransactionType.moneyAccountWithdraw,
   TransactionType.perpsDeposit,
+  TransactionType.perpsLighterDeposit,
   TransactionType.perpsDepositAndOrder,
+  TransactionType.perpsLighterDepositAndOrder,
   TransactionType.perpsWithdraw,
-  TransactionType.predictDeposit,
+  TransactionType.perpsLighterWithdraw,
+  ...PREDICT_STANDALONE_DEPOSIT_TYPES,
   TransactionType.predictWithdraw,
+  ...TEST_TRANSACTION_TYPES,
 ];
 
 export function Footer() {
@@ -79,7 +85,6 @@ export function Footer() {
 
 function FooterInternal() {
   const {
-    alerts,
     fieldAlerts,
     hasBlockingAlerts,
     hasDangerAlerts,
@@ -89,7 +94,6 @@ function FooterInternal() {
   const { needsCameraPermission } = useQRHardwareContext();
   const { securityAlertResponse } = useSecurityAlertResponse();
   const transactionMetadata = useTransactionMetadataRequest();
-  const { trackAlertMetrics } = useConfirmationAlertMetrics();
   const { isFullScreenConfirmation } = useFullScreenConfirmation();
   const transactionType = transactionMetadata?.type as TransactionType;
   const isStakingConfirmationBool = isStakingConfirmation(transactionType);
@@ -165,10 +169,6 @@ function FooterInternal() {
     onConfirm,
     showConfirmAlertModal,
   ]);
-
-  useEffect(() => {
-    trackAlertMetrics();
-  }, [alerts, trackAlertMetrics]);
 
   const { styles } = useStyles(styleSheet, {
     isStakingConfirmationBool,

@@ -1,22 +1,21 @@
 import type { Nft } from '@metamask/assets-controllers';
 import React, { createRef } from 'react';
 import { screen } from '@testing-library/react-native';
+import { strings } from '../../../../locales/i18n';
 import renderWithProvider from '../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../util/test/initial-root-state';
 import Homepage from './Homepage';
+import { TabSelectionContext } from '../../../contexts/TabSelectionContext';
+import { createPerpsCrossMarginSummaryMock } from '../../UI/Perps/__mocks__/perpsHooksMocks';
 import { SectionRefreshHandle } from './types';
 import {
-  HOMEPAGE_EARN_SECTION_AB_KEY,
-  HOMEPAGE_EARN_SECTION_VARIANTS,
   HOMEPAGE_PERPS_PILLS_EMPTY_AB_KEY,
   HOMEPAGE_PERPS_PILLS_EMPTY_VARIANTS,
-  HomepageEarnSectionVariant,
   HomepagePerpsPillsEmptyVariant,
   PERPS_SECTION_PRIORITY_AB_KEY,
   PERPS_SECTION_PRIORITY_VARIANTS,
   PerpsSectionPriorityVariant,
 } from './abTestConfig';
-
 interface MockABTestResult {
   variant: unknown;
   variantName: string;
@@ -56,7 +55,12 @@ jest.mock('@react-navigation/native', () => {
     ...actualNav,
     useNavigation: () => ({
       navigate: jest.fn(),
+      getState: (): { index: number; routes: { key: string }[] } => ({
+        index: 0,
+        routes: [{ key: 'WalletView-test' }],
+      }),
     }),
+    useRoute: (): { key: string } => ({ key: 'WalletView-test' }),
     useFocusEffect: (callback: () => void) => {
       const ReactLib = jest.requireActual('react');
       ReactLib.useEffect(callback, [callback]);
@@ -69,24 +73,6 @@ jest.mock('../../../hooks', () => ({
   useABTest: (...args: unknown[]) =>
     Reflect.apply(mockUseABTest, undefined, args),
 }));
-
-const mockHomepageEarnSection = jest.fn();
-jest.mock('./Sections/EarnSection', () => {
-  const ReactLib = jest.requireActual<typeof import('react')>('react');
-  const { View } =
-    jest.requireActual<typeof import('react-native')>('react-native');
-
-  return {
-    __esModule: true,
-    HomepageEarnSection: ReactLib.forwardRef(
-      (props: Record<string, unknown>, _ref: React.Ref<unknown>) => {
-        mockHomepageEarnSection(props);
-        return <View testID="homepage-earn-section-mock" />;
-      },
-    ),
-  };
-});
-
 const mockUseOwnedNfts = jest.fn((): Nft[] => []);
 jest.mock('./Sections/NFTs/hooks', () => ({
   useOwnedNfts: () => mockUseOwnedNfts(),
@@ -135,6 +121,14 @@ jest.mock('../../UI/Perps/providers/PerpsStreamManager', () => ({
   })),
 }));
 
+const mockUsePerpsCrossMarginSummary = jest.fn(() =>
+  createPerpsCrossMarginSummaryMock(),
+);
+
+jest.mock('../../UI/Perps/hooks/usePerpsCrossMarginSummary', () => ({
+  usePerpsCrossMarginSummary: () => mockUsePerpsCrossMarginSummary(),
+}));
+
 jest.mock('../../UI/Perps/hooks', () => ({
   useIsActivePerpsTrader: jest.fn(() => false),
   usePerpsLivePositions: jest.fn(() => ({
@@ -159,6 +153,32 @@ jest.mock('../../UI/Perps/hooks', () => ({
     refresh: jest.fn(),
     isRefreshing: false,
   })),
+}));
+
+const mockUseSocialTopTradersEligible = jest.fn(
+  (_enabled: boolean, _hydrateProfile: boolean) => false,
+);
+jest.mock('./hooks/useIsSocialTopTradersEligible', () => ({
+  useIsSocialTopTradersEligible: (enabled: boolean, hydrateProfile: boolean) =>
+    mockUseSocialTopTradersEligible(enabled, hydrateProfile),
+}));
+
+let mockHardwareTier: 'LOW' | 'MID' | 'HIGH' | null = 'MID';
+let mockNetworkTier:
+  | 'NONE'
+  | 'SLOW_CELLULAR'
+  | 'FAST_CELLULAR'
+  | 'WIFI'
+  | null = 'WIFI';
+jest.mock('../../../util/deviceCapability', () => ({
+  getHardwareTier: () => mockHardwareTier,
+}));
+jest.mock('../../../hooks/useNetworkTier', () => ({
+  useNetworkTier: () => mockNetworkTier,
+  useNetworkTierState: () => ({
+    tier: mockNetworkTier,
+    isResolved: mockNetworkTier !== null,
+  }),
 }));
 
 jest.mock('../../UI/Perps/hooks/usePerpsConnection', () => ({
@@ -201,12 +221,21 @@ jest.mock('../../UI/NftGrid/NftGridItemBottomSheet', () => () => null);
 
 jest.mock('../../UI/Predict/selectors/featureFlags', () => ({
   selectPredictEnabledFlag: jest.fn(() => true),
-  selectPredictFeeCollectionFlag: jest.fn(() => ({
-    enabled: true,
-    metamaskFee: 0.02,
-    providerFee: 0.02,
-  })),
 }));
+
+jest.mock('#app/features/Collectibles/hooks/useHomePacks', () => ({
+  useHomePacks: () => ({ isLoading: true, refetch: jest.fn() }),
+}));
+
+jest.mock('#app/features/Collectibles/selectors/featureFlags', () => ({
+  selectCollectiblesEnabled: jest.fn(() => false),
+}));
+
+const mockCollectiblesSection = (enabled: boolean) => {
+  jest
+    .requireMock('#app/features/Collectibles/selectors/featureFlags')
+    .selectCollectiblesEnabled.mockReturnValue(enabled);
+};
 
 jest.mock('../../UI/UiSlots/UiSlotRenderer', () => ({
   UiSlotRenderer: ({ fallback }: { fallback: React.ReactNode }) => fallback,
@@ -271,7 +300,9 @@ jest.mock('../../../selectors/featureFlagController/socialLeaderboard', () => ({
 }));
 
 jest.mock('../../UI/Assets/selectors/featureFlags', () => ({
+  selectIsUnifiedWatchlistActive: jest.fn(() => false),
   selectTokenWatchlistEnabled: jest.fn(() => false),
+  selectUnifiedWatchlistEnabled: jest.fn(() => false),
 }));
 
 jest.mock('../../UI/Assets/watchlist/hooks/useTokenWatchlistQuery', () => ({
@@ -281,6 +312,40 @@ jest.mock('../../UI/Assets/watchlist/hooks/useTokenWatchlistQuery', () => ({
     refetch: jest.fn().mockResolvedValue(undefined),
   })),
 }));
+
+jest.mock(
+  '../../UI/Assets/watchlist/hooks/useSuggestedWatchlistItemsQuery',
+  () => ({
+    useSuggestedWatchlistItemsQuery: jest.fn(() => ({
+      data: [],
+      isLoading: false,
+    })),
+  }),
+);
+
+jest.mock('../../UI/Assets/watchlist/hooks/useTokenWatchlistMutations', () => ({
+  useTokenWatchlistAddItemMutation: jest.fn(() => ({
+    mutate: jest.fn(),
+    isPending: false,
+  })),
+}));
+
+const mockHomepagePerpsHomeSlot = jest.fn();
+jest.mock('./Sections/Perpetuals/HomepagePerpsHomeSlot', () => {
+  const ReactLib = jest.requireActual('react');
+  const { default: ActualHomepagePerpsHomeSlot } = jest.requireActual(
+    './Sections/Perpetuals/HomepagePerpsHomeSlot',
+  );
+  return {
+    __esModule: true,
+    default: ReactLib.forwardRef(
+      (props: Record<string, unknown>, ref: unknown) => {
+        mockHomepagePerpsHomeSlot(props);
+        return <ActualHomepagePerpsHomeSlot {...props} ref={ref} />;
+      },
+    ),
+  };
+});
 
 const mockBalanceBreakdownSection = jest.fn();
 jest.mock('./Sections/BalanceBreakdown', () => {
@@ -341,6 +406,7 @@ jest.mock('./hooks/useHomeViewedEvent', () => ({
     DEFI: 'defi',
     PREDICT: 'predict',
     NFTS: 'nfts',
+    COLLECTIBLES: 'collectibles',
   },
 }));
 
@@ -349,12 +415,10 @@ function getUseHomeViewedEventCalls(): [UseHomeViewedEventParamsSnapshot][] {
   return mockUseHomeViewedEvent.mock.calls;
 }
 
-let mockHomepageEarnSectionVisible = false;
-jest.mock('../../UI/Earn/selectors/visibility', () => ({
-  selectIsHomepageEarnSectionVisible: jest.fn(
-    () => mockHomepageEarnSectionVisible,
-  ),
-}));
+const callBySectionName = (name: string) =>
+  getUseHomeViewedEventCalls().find(
+    ([params]) => params.sectionName === name,
+  )?.[0];
 
 const mockUseMusdConversionEligibility = jest.fn(() => ({ isEligible: false }));
 jest.mock('../../UI/Earn/hooks/useMusdConversionEligibility', () => ({
@@ -442,29 +506,16 @@ describe('Homepage', () => {
       .selectIsMusdConversionFlowEnabledFlag.mockReturnValue(false);
     mockUseMusdConversionEligibility.mockReturnValue({ isEligible: false });
     mockUseABTest.mockImplementation(defaultUseABTestImplementation);
+    mockUseSocialTopTradersEligible.mockReturnValue(false);
+    mockHardwareTier = 'MID';
+    mockNetworkTier = 'WIFI';
     mockUseOwnedNfts.mockReturnValue([]);
     mockPopularNetworks = [];
     mockIsNetworkEnabled.mockReturnValue(true);
-    mockHomepageEarnSectionVisible = false;
+    mockHardwareTier = 'MID';
+    mockNetworkTier = 'WIFI';
+    mockCollectiblesSection(false);
   });
-
-  const mockEarnSectionExperiment = (
-    enabled: boolean,
-    variantName: HomepageEarnSectionVariant,
-  ) => {
-    mockHomepageEarnSectionVisible = enabled;
-    mockUseABTest.mockImplementation((key: string) => {
-      if (key === HOMEPAGE_EARN_SECTION_AB_KEY) {
-        return {
-          variant: HOMEPAGE_EARN_SECTION_VARIANTS[variantName],
-          variantName,
-          isActive: true,
-        };
-      }
-
-      return defaultUseABTestImplementation(key);
-    });
-  };
 
   it('uses one enabled Perps connection provider for the homepage', () => {
     renderWithProvider(<Homepage />, { state: stateWithPreferences });
@@ -473,6 +524,32 @@ describe('Homepage', () => {
     expect(mockPerpsConnectionProvider).toHaveBeenCalledWith({
       isEnabled: true,
     });
+  });
+
+  it('pauses the Perps connection provider while another tab is selected', () => {
+    renderWithProvider(
+      <TabSelectionContext.Provider value={false}>
+        <Homepage />
+      </TabSelectionContext.Provider>,
+      { state: stateWithPreferences },
+    );
+
+    expect(mockPerpsConnectionProvider).toHaveBeenCalledWith({
+      isEnabled: false,
+    });
+  });
+
+  it('passes the device tiers to the Perps section', () => {
+    renderWithProvider(<Homepage />, { state: stateWithPreferences });
+
+    expect(mockHomepagePerpsHomeSlot).toHaveBeenCalledWith(
+      expect.objectContaining({
+        deviceCapability: expect.objectContaining({
+          hardwareTier: 'MID',
+          networkTier: 'WIFI',
+        }),
+      }),
+    );
   });
 
   it('keeps the shared provider inert when Perps is disabled', () => {
@@ -488,11 +565,32 @@ describe('Homepage', () => {
     });
   });
 
+  it('defers optional Homepage mounting on constrained devices', () => {
+    mockHardwareTier = 'LOW';
+    mockNetworkTier = 'WIFI';
+
+    renderWithProvider(<Homepage />, { state: stateWithPreferences });
+
+    expect(mockPerpsConnectionProvider).toHaveBeenNthCalledWith(1, {
+      isEnabled: false,
+    });
+  });
+
+  it('keeps optional Homepage mounting deferred while network capability is unknown', () => {
+    mockHardwareTier = 'LOW';
+    mockNetworkTier = null;
+
+    renderWithProvider(<Homepage />, { state: stateWithPreferences });
+
+    expect(mockPerpsConnectionProvider).toHaveBeenNthCalledWith(1, {
+      isEnabled: false,
+    });
+  });
+
   it('renders the treatment breakdown before homepage sections when provided', () => {
     const balanceBreakdownSectionProps = {
       accountGroupBalanceProps: {},
       hideRows: false,
-      layout: 'icons' as const,
     };
 
     renderWithProvider(
@@ -504,7 +602,14 @@ describe('Homepage', () => {
       screen.getByTestId('balance-breakdown-section-mock'),
     ).toBeOnTheScreen();
     expect(mockBalanceBreakdownSection).toHaveBeenCalledWith(
-      balanceBreakdownSectionProps,
+      expect.objectContaining({
+        ...balanceBreakdownSectionProps,
+        deviceCapability: expect.objectContaining({
+          hardwareTier: expect.anything(),
+          networkTier: expect.anything(),
+          networkTierResolved: expect.any(Boolean),
+        }),
+      }),
     );
   });
 
@@ -515,49 +620,6 @@ describe('Homepage', () => {
       screen.queryByTestId('balance-breakdown-section-mock'),
     ).not.toBeOnTheScreen();
     expect(mockBalanceBreakdownSection).not.toHaveBeenCalled();
-  });
-
-  describe('Earn section experiment', () => {
-    it('keeps the Earn section hidden for the control variant', () => {
-      mockEarnSectionExperiment(true, HomepageEarnSectionVariant.Control);
-
-      renderWithProvider(<Homepage />, { state: stateWithPreferences });
-
-      expect(
-        screen.queryByTestId('homepage-earn-section-mock'),
-      ).not.toBeOnTheScreen();
-    });
-
-    it('renders the Earn section for the treatment variant', () => {
-      mockEarnSectionExperiment(true, HomepageEarnSectionVariant.Treatment);
-
-      renderWithProvider(<Homepage />, { state: stateWithPreferences });
-
-      expect(
-        screen.getByTestId('homepage-earn-section-mock'),
-      ).toBeOnTheScreen();
-      expect(mockHomepageEarnSection).toHaveBeenCalledWith(
-        expect.objectContaining({
-          sectionIndex: 2,
-          totalSectionsLoaded: 6,
-        }),
-      );
-    });
-
-    it('keeps the Earn section hidden when its feature flag is disabled', () => {
-      mockEarnSectionExperiment(false, HomepageEarnSectionVariant.Treatment);
-
-      renderWithProvider(<Homepage />, { state: stateWithPreferences });
-
-      expect(
-        screen.queryByTestId('homepage-earn-section-mock'),
-      ).not.toBeOnTheScreen();
-      expect(mockUseABTest).toHaveBeenCalledWith(
-        HOMEPAGE_EARN_SECTION_AB_KEY,
-        HOMEPAGE_EARN_SECTION_VARIANTS,
-        expect.objectContaining({ trackExposure: false }),
-      );
-    });
   });
 
   it('calls enableAllPopularNetworks when Homepage is focused and a popular network is disabled', () => {
@@ -625,10 +687,6 @@ describe('Homepage', () => {
       renderWithProvider(<Homepage />, { state: stateWithPreferences });
 
       // Tokens=0, Perps=1, Predict=2, DeFi=3, NFTs=4 → total=5 (NFTs always present)
-      const calls = getUseHomeViewedEventCalls();
-      const callBySectionName = (name: string) =>
-        calls.find((c) => c[0]?.sectionName === name)?.[0];
-
       expect(callBySectionName('tokens')?.sectionIndex).toBe(0);
       expect(callBySectionName('perps')?.sectionIndex).toBe(1);
       expect(callBySectionName('predict')?.sectionIndex).toBe(2);
@@ -655,10 +713,6 @@ describe('Homepage', () => {
 
     it('shifts indices when Perps is disabled', () => {
       renderWithProvider(<Homepage />, { state: stateWithPreferences });
-
-      const calls = getUseHomeViewedEventCalls();
-      const callBySectionName = (name: string) =>
-        calls.find((c) => c[0]?.sectionName === name)?.[0];
 
       expect(callBySectionName('tokens')?.sectionIndex).toBe(0);
       expect(callBySectionName('predict')?.sectionIndex).toBe(1);
@@ -695,10 +749,6 @@ describe('Homepage', () => {
     it('passes totalSectionsLoaded=2 when only Tokens and NFTs are enabled', () => {
       renderWithProvider(<Homepage />, { state: stateWithPreferences });
 
-      const calls = getUseHomeViewedEventCalls();
-      const callBySectionName = (name: string) =>
-        calls.find((c) => c[0]?.sectionName === name)?.[0];
-
       expect(callBySectionName('tokens')?.sectionIndex).toBe(0);
       expect(callBySectionName('nfts')?.sectionIndex).toBe(1);
       expect(callBySectionName('tokens')?.totalSectionsLoaded).toBe(2);
@@ -717,10 +767,6 @@ describe('Homepage', () => {
     it('passes correct sectionIndex including top_traders and shifts following sections', () => {
       renderWithProvider(<Homepage />, { state: stateWithPreferences });
 
-      const calls = getUseHomeViewedEventCalls();
-      const callBySectionName = (name: string) =>
-        calls.find((c) => c[0]?.sectionName === name)?.[0];
-
       expect(callBySectionName('tokens')?.sectionIndex).toBe(0);
       expect(callBySectionName('perps')?.sectionIndex).toBe(1);
       expect(callBySectionName('predict')?.sectionIndex).toBe(2);
@@ -737,6 +783,114 @@ describe('Homepage', () => {
         expect(call[0]?.totalSectionsLoaded).toBe(6);
       });
     });
+
+    it('moves Top Traders before the Tokens and Perps sections for eligible users', () => {
+      mockUseSocialTopTradersEligible.mockReturnValue(true);
+
+      renderWithProvider(<Homepage />, { state: stateWithPreferences });
+
+      expect(callBySectionName('top_traders')?.sectionIndex).toBe(0);
+      expect(callBySectionName('tokens')?.sectionIndex).toBe(1);
+      expect(callBySectionName('perps')?.sectionIndex).toBe(2);
+      expect(callBySectionName('predict')?.sectionIndex).toBe(3);
+      expect(mockUseSocialTopTradersEligible).toHaveBeenCalledWith(true, true);
+    });
+
+    it('keeps Top Traders below allocation when network capability resolves after the first render', () => {
+      mockHardwareTier = 'MID';
+      mockNetworkTier = null;
+      mockUseSocialTopTradersEligible.mockReturnValue(true);
+
+      const rendered = renderWithProvider(<Homepage />, {
+        state: stateWithPreferences,
+      });
+
+      mockNetworkTier = 'WIFI';
+      rendered.rerender(<Homepage />);
+
+      expect(callBySectionName('tokens')?.sectionIndex).toBe(0);
+      expect(callBySectionName('top_traders')?.sectionIndex).toBe(3);
+    });
+
+    it('uses cached eligibility without profile hydration on low-end devices', () => {
+      mockHardwareTier = 'LOW';
+      mockUseSocialTopTradersEligible.mockReturnValue(true);
+
+      renderWithProvider(<Homepage />, { state: stateWithPreferences });
+
+      expect(mockUseSocialTopTradersEligible).toHaveBeenCalledWith(true, false);
+    });
+
+    it('skips profile hydration on low-end devices while network capability is unknown', () => {
+      mockHardwareTier = 'LOW';
+      mockNetworkTier = null;
+
+      renderWithProvider(<Homepage />, { state: stateWithPreferences });
+
+      expect(mockUseSocialTopTradersEligible).toHaveBeenCalledWith(true, false);
+    });
+
+    it('skips profile hydration on mid-tier devices while network capability is unresolved', () => {
+      mockHardwareTier = 'MID';
+      mockNetworkTier = null;
+
+      renderWithProvider(<Homepage />, { state: stateWithPreferences });
+
+      expect(mockUseSocialTopTradersEligible).toHaveBeenCalledWith(true, false);
+    });
+
+    it('keeps Top Traders below Tokens for ineligible users', () => {
+      renderWithProvider(<Homepage />, { state: stateWithPreferences });
+
+      expect(callBySectionName('tokens')?.sectionIndex).toBe(0);
+      expect(callBySectionName('top_traders')?.sectionIndex).toBe(3);
+    });
+
+    it('keeps Perps before Tokens below Top Traders when Perps priority also applies', () => {
+      mockUseSocialTopTradersEligible.mockReturnValue(true);
+      const perpsHooksMock = jest.mocked(
+        jest.requireMock<typeof import('../../UI/Perps/hooks')>(
+          '../../UI/Perps/hooks',
+        ),
+      );
+      perpsHooksMock.useIsActivePerpsTrader.mockReturnValue(true);
+      mockUseABTest.mockImplementation((key: string) => {
+        if (key === PERPS_SECTION_PRIORITY_AB_KEY) {
+          return {
+            variant:
+              PERPS_SECTION_PRIORITY_VARIANTS[
+                PerpsSectionPriorityVariant.Treatment
+              ],
+            variantName: PerpsSectionPriorityVariant.Treatment,
+            isActive: true,
+          };
+        }
+        return defaultUseABTestImplementation(key);
+      });
+
+      renderWithProvider(<Homepage />, { state: stateWithPreferences });
+
+      expect(callBySectionName('top_traders')?.sectionIndex).toBe(0);
+      expect(callBySectionName('perps')?.sectionIndex).toBe(1);
+      expect(callBySectionName('tokens')?.sectionIndex).toBe(2);
+
+      perpsHooksMock.useIsActivePerpsTrader.mockReturnValue(false);
+    });
+  });
+
+  describe('section indices — Social kill switch off', () => {
+    it('keeps Top Traders off the homepage and Tokens first, even for eligible users', () => {
+      mockUseSocialTopTradersEligible.mockReturnValue(true);
+
+      renderWithProvider(<Homepage />, { state: stateWithPreferences });
+
+      expect(callBySectionName('top_traders')).toBeUndefined();
+      expect(callBySectionName('tokens')?.sectionIndex).toBe(0);
+      expect(mockUseSocialTopTradersEligible).toHaveBeenCalledWith(
+        false,
+        false,
+      );
+    });
   });
 
   describe('section indices — Watchlist enabled', () => {
@@ -748,10 +902,6 @@ describe('Homepage', () => {
 
     it('places watchlist after Predictions when all core flags are on', () => {
       renderWithProvider(<Homepage />, { state: stateWithPreferences });
-
-      const calls = getUseHomeViewedEventCalls();
-      const callBySectionName = (name: string) =>
-        calls.find((c) => c[0]?.sectionName === name)?.[0];
 
       expect(callBySectionName('tokens')?.sectionIndex).toBe(0);
       expect(callBySectionName('perps')?.sectionIndex).toBe(1);
@@ -779,10 +929,6 @@ describe('Homepage', () => {
 
       renderWithProvider(<Homepage />, { state: stateWithPreferences });
 
-      const calls = getUseHomeViewedEventCalls();
-      const callBySectionName = (name: string) =>
-        calls.find((c) => c[0]?.sectionName === name)?.[0];
-
       expect(callBySectionName('tokens')?.sectionIndex).toBe(0);
       expect(callBySectionName('perps')?.sectionIndex).toBe(1);
       expect(callBySectionName('predict')?.sectionIndex).toBe(2);
@@ -791,9 +937,45 @@ describe('Homepage', () => {
       expect(callBySectionName('defi')?.sectionIndex).toBe(5);
       expect(callBySectionName('nfts')?.sectionIndex).toBe(6);
 
-      calls.forEach((call) => {
+      getUseHomeViewedEventCalls().forEach((call) => {
         expect(call[0]?.totalSectionsLoaded).toBe(7);
       });
+    });
+  });
+
+  describe('section indices — Collectibles enabled', () => {
+    it('places Collectibles right after Predictions when its flag is enabled', () => {
+      mockCollectiblesSection(true);
+
+      renderWithProvider(<Homepage />, { state: stateWithPreferences });
+
+      expect(callBySectionName('predict')?.sectionIndex).toBe(2);
+      expect(callBySectionName('collectibles')?.sectionIndex).toBe(3);
+      expect(callBySectionName('defi')?.sectionIndex).toBe(4);
+      expect(callBySectionName('nfts')?.sectionIndex).toBe(5);
+      getUseHomeViewedEventCalls().forEach((call) => {
+        expect(call[0]?.totalSectionsLoaded).toBe(6);
+      });
+    });
+
+    it('renders the Collectibles section when its flag is enabled', () => {
+      mockCollectiblesSection(true);
+
+      renderWithProvider(<Homepage />, { state: stateWithPreferences });
+
+      expect(screen.getByText(strings('collectibles.title'))).toBeOnTheScreen();
+    });
+
+    it('leaves Collectibles out of the sections when its flag is disabled', () => {
+      mockCollectiblesSection(false);
+
+      renderWithProvider(<Homepage />, { state: stateWithPreferences });
+
+      expect(callBySectionName('collectibles')).toBeUndefined();
+      expect(callBySectionName('nfts')?.sectionIndex).toBe(4);
+      expect(
+        screen.queryByText(strings('collectibles.title')),
+      ).not.toBeOnTheScreen();
     });
   });
 
@@ -820,6 +1002,10 @@ describe('Homepage', () => {
     const sectionIndexOf = (name: string) =>
       getUseHomeViewedEventCalls().find((c) => c[0]?.sectionName === name)?.[0]
         ?.sectionIndex;
+    const latestSectionIndexOf = (name: string) =>
+      getUseHomeViewedEventCalls()
+        .filter((c) => c[0]?.sectionName === name)
+        .at(-1)?.[0]?.sectionIndex;
 
     // `clearAllMocks` leaves `mockReturnValue` in place, so restore the default
     // rather than leaking eligibility into any later block.
@@ -845,6 +1031,40 @@ describe('Homepage', () => {
 
       expect(sectionIndexOf('perps')).toBe(0);
       expect(sectionIndexOf('tokens')).toBe(1);
+    });
+
+    it('moves Perps above Tokens when NetInfo resolves after the initial render', () => {
+      mockNetworkTier = null;
+      setVariant(PerpsSectionPriorityVariant.Treatment);
+      perpsHooksMock.useIsActivePerpsTrader.mockReturnValue(true);
+
+      const rendered = renderWithProvider(<Homepage />, {
+        state: stateWithPreferences,
+      });
+
+      expect(sectionIndexOf('perps')).toBeUndefined();
+
+      mockNetworkTier = 'WIFI';
+      rendered.rerender(<Homepage />);
+
+      expect(latestSectionIndexOf('perps')).toBe(0);
+      expect(latestSectionIndexOf('tokens')).toBe(1);
+    });
+
+    it('does not mount Perps before primary content is ready after offline recovery', () => {
+      mockNetworkTier = 'NONE';
+      setVariant(PerpsSectionPriorityVariant.Treatment);
+      perpsHooksMock.useIsActivePerpsTrader.mockReturnValue(true);
+
+      const rendered = renderWithProvider(<Homepage />, {
+        state: stateWithPreferences,
+      });
+
+      mockNetworkTier = 'WIFI';
+      rendered.rerender(<Homepage />);
+
+      expect(latestSectionIndexOf('tokens')).toBe(0);
+      expect(latestSectionIndexOf('perps')).toBeUndefined();
     });
 
     it('keeps Tokens above Perps for the treatment variant when the user is not an active trader', () => {
@@ -940,6 +1160,22 @@ describe('Homepage', () => {
 
       expect(sectionIndexOf('tokens')).toBe(0);
       expect(sectionIndexOf('perps')).toBeUndefined();
+    });
+  });
+
+  it('waits for primary content after recovering from an offline network', () => {
+    mockHardwareTier = 'MID';
+    mockNetworkTier = 'NONE';
+
+    const rendered = renderWithProvider(<Homepage />, {
+      state: stateWithPreferences,
+    });
+
+    mockNetworkTier = 'WIFI';
+    rendered.rerender(<Homepage />);
+
+    expect(mockPerpsConnectionProvider).not.toHaveBeenCalledWith({
+      isEnabled: true,
     });
   });
 });

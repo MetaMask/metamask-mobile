@@ -10,6 +10,7 @@ import {
   type OrderType,
 } from '@metamask/perps-controller';
 import { BigNumber } from 'bignumber.js';
+import { PAY_WITH_TOKEN_QUOTE_BUFFER } from '../constants/perpsConfig';
 
 export interface ProspectiveExecutionPriceInput {
   orderType: OrderType;
@@ -31,8 +32,8 @@ export interface DeriveOrderSizingInput {
   triggerPrice?: string;
   /** Mid/market price used for market orders and display. */
   marketPrice: number;
-  /** Oracle mark price used as the standard margin basis. */
-  markPrice: number;
+  /** Venue mark price (`PriceUpdate.markPrice`), the standard margin basis; undefined while unknown. */
+  markPrice?: number;
   leverage: number;
   /** Asset size decimals from market data; falls back when unknown. */
   szDecimals: number | null;
@@ -42,6 +43,8 @@ export interface DeriveOrderSizingInput {
   maxSlippageBps?: number;
   /** True while market data is still loading (defers derived values). */
   isLoadingMarketData: boolean;
+  /** Exact base size to use instead of deriving it from `amount`. */
+  size?: string;
 }
 
 export interface DeriveOrderSizingResult {
@@ -177,7 +180,7 @@ export const getProspectiveExecutionPrice = ({
  *
  * Priced placements (limit, trigger-limit with a limit, trigger-market with a
  * trigger) size and margin off that price; otherwise the mid is used for
- * sizing and the oracle mark price is used for margin.
+ * sizing and the venue mark price (the mid while it is unknown) for margin.
  *
  * @param input - Order sizing inputs.
  * @returns The effective price, position size, and margin required.
@@ -194,6 +197,7 @@ export const deriveOrderSizing = ({
   isBuy = true,
   maxSlippageBps,
   isLoadingMarketData,
+  size,
 }: DeriveOrderSizingInput): DeriveOrderSizingResult => {
   const parsedLimitPrice = isLimitExecutionOrderType(orderType)
     ? Number.parseFloat(limitPrice ?? '')
@@ -227,15 +231,18 @@ export const deriveOrderSizing = ({
       : undefined;
   const marginPrice =
     triggerMarketMarginPrice ??
-    (hasPricedReference ? effectivePrice : markPrice);
+    (hasPricedReference || markPrice === undefined
+      ? effectivePrice
+      : markPrice);
 
   const positionSize = isLoadingMarketData
     ? PERPS_CONSTANTS.FallbackDataDisplay
-    : calculatePositionSize({
+    : (size ??
+      calculatePositionSize({
         amount,
         price: effectivePrice,
         szDecimals: szDecimals ?? DECIMAL_PRECISION_CONFIG.FallbackSizeDecimals,
-      });
+      }));
 
   let marginRequired: string | undefined;
   if (!isLoadingMarketData && amount) {
@@ -278,4 +285,102 @@ export const getReduceOnlyMaxUsdAmount = ({
   }
 
   return new BigNumber(absSize).times(price).toNumber();
+};
+
+export interface PayWithTokenDepositAmountInput {
+  /** Margin from `deriveOrderSizing`, priced at mark for market orders. */
+  marginRequired: string | undefined;
+  /** Estimated taker + builder fees for the order, in USD; undefined while unknown. */
+  estimatedFeesUsd: number | undefined;
+  orderType: OrderType;
+  maxSlippageBps: number;
+}
+
+/**
+ * USD amount to deposit before a pay-with-token order. HyperLiquid reserves
+ * margin at the submitted price and charges fees on top, so depositing the
+ * bare mark-price margin fails with "Insufficient margin". Market orders are
+ * submitted up to `maxSlippageBps` away from mid, so their margin gets that
+ * buffer; limit and trigger orders already size margin at their own price.
+ * Rounded up to cents so rounding never eats the headroom.
+ *
+ * @param input - Margin, fees, order type, and max slippage.
+ * @returns The deposit amount in USD, or `''` while margin or fees are unknown.
+ */
+export const getPayWithTokenDepositAmount = ({
+  marginRequired,
+  estimatedFeesUsd,
+  orderType,
+  maxSlippageBps,
+}: PayWithTokenDepositAmountInput): string => {
+  if (
+    marginRequired == null ||
+    estimatedFeesUsd === undefined ||
+    !Number.isFinite(estimatedFeesUsd)
+  ) {
+    return '';
+  }
+
+  const isMarketOrder =
+    !isLimitExecutionOrderType(orderType) && !isTriggerOrderType(orderType);
+  const slippageBufferBps = isMarketOrder ? maxSlippageBps : 0;
+  return new BigNumber(marginRequired)
+    .times(1 + slippageBufferBps / 10_000)
+    .plus(estimatedFeesUsd)
+    .decimalPlaces(2, BigNumber.ROUND_UP)
+    .toString(10);
+};
+
+export interface PayWithTokenQuoteAmountInput {
+  /** Deposit the order needs now, from `getPayWithTokenDepositAmount`. */
+  requiredAmount: string;
+  /** Deposit amount already quoted, or `''` when nothing is quoted yet. */
+  quotedAmount: string;
+  /** Pay token balance in USD. The headroom never asks for more than this. */
+  balanceUsd?: string;
+  /** Quote the exact deposit without headroom, e.g. when Pay cannot fund it. */
+  isExact?: boolean;
+}
+
+/**
+ * Deposit amount to quote for a pay-with-token market order. Keeps the quoted
+ * amount while it covers the required deposit, so mark-price ticks and drops
+ * do not re-quote; the caller drops it when an order input changes or Pay
+ * rejects it as unfunded.
+ * Otherwise quotes the required deposit plus that headroom (none when
+ * `isExact`), capped at the pay token balance but never below the required
+ * deposit.
+ *
+ * @param input - Required deposit, current quoted amount, pay balance and exact mode.
+ * @returns The amount to quote in USD, or `''` while the deposit is unknown.
+ */
+export const getPayWithTokenQuoteAmount = ({
+  requiredAmount,
+  quotedAmount,
+  balanceUsd,
+  isExact = false,
+}: PayWithTokenQuoteAmountInput): string => {
+  if (!requiredAmount) {
+    return '';
+  }
+
+  const required = new BigNumber(requiredAmount);
+  if (quotedAmount && new BigNumber(quotedAmount).gte(required)) {
+    return quotedAmount;
+  }
+
+  if (isExact) {
+    return required.toString(10);
+  }
+  const buffered = required
+    .times(1 + PAY_WITH_TOKEN_QUOTE_BUFFER)
+    .decimalPlaces(2, BigNumber.ROUND_UP);
+  const balance = new BigNumber(balanceUsd ?? Number.NaN).decimalPlaces(
+    2,
+    BigNumber.ROUND_DOWN,
+  );
+  if (balance.isFinite() && buffered.gt(balance)) {
+    return BigNumber.max(required, balance).toString(10);
+  }
+  return buffered.toString(10);
 };

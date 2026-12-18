@@ -1,5 +1,9 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { Animated, StyleSheet } from 'react-native';
+import { AnimationDuration } from '@metamask/design-tokens';
+import { useNetworkTier } from '../../../../../../hooks/useNetworkTier';
+import { getHardwareTier } from '../../../../../../util/deviceCapability';
+import { useReducedMotion, withTiming } from 'react-native-reanimated';
 import { fireEvent, within } from '@testing-library/react-native';
 import { strings } from '../../../../../../../locales/i18n';
 import PerpsProOrderBookPanel from './PerpsProOrderBookPanel';
@@ -17,6 +21,30 @@ const mockSetOrderBookPosition = jest.fn();
 let mockOrderBookPosition: 'left' | 'right' = 'right';
 
 jest.mock('../../../../../../util/haptics');
+
+jest.mock('react-native-reanimated', () => {
+  const actual = jest.requireActual('react-native-reanimated');
+  return {
+    __esModule: true,
+    ...actual,
+    default: actual.default,
+    useReducedMotion: jest.fn(() => false),
+    withTiming: jest.fn(actual.withTiming),
+  };
+});
+const mockUseReducedMotion = jest.mocked(useReducedMotion);
+const mockWithTiming = jest.mocked(withTiming);
+
+jest.mock('../../../../../../hooks/useNetworkTier', () => ({
+  useNetworkTier: jest.fn(),
+}));
+const mockUseNetworkTier = jest.mocked(useNetworkTier);
+
+jest.mock('../../../../../../util/deviceCapability', () => ({
+  ...jest.requireActual('../../../../../../util/deviceCapability'),
+  getHardwareTier: jest.fn(),
+}));
+const mockGetHardwareTier = jest.mocked(getHardwareTier);
 
 jest.mock('../../../hooks/stream/usePerpsLiveOrderBook', () => ({
   usePerpsLiveOrderBook: (params: { symbol: string }) => {
@@ -51,6 +79,14 @@ jest.mock('../../../hooks/usePerpsOrderBookPreferences', () => ({
     preferences: { currency: 'usd', metric: mockOrderBookMetric },
     setOrderBookPreferences: mockSetOrderBookPreferences,
   }),
+}));
+
+const mockSetSizeOnClickPreference = jest.fn();
+let mockSizeOnClickPreference = false;
+jest.mock('../../../utils/perpsOrderBookSizeOnClickStorage', () => ({
+  getPerpsOrderBookSizeOnClickPreference: () => mockSizeOnClickPreference,
+  setPerpsOrderBookSizeOnClickPreference: (sizeOnClick: boolean) =>
+    mockSetSizeOnClickPreference(sizeOnClick),
 }));
 
 const mockOrderBook: OrderBookData = {
@@ -144,8 +180,12 @@ describe('PerpsProOrderBookPanel', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockUseReducedMotion.mockReturnValue(false);
+    mockUseNetworkTier.mockReturnValue('WIFI');
+    mockGetHardwareTier.mockReturnValue(null);
     mockOrderBookPosition = 'right';
     mockOrderBookMetric = 'total';
+    mockSizeOnClickPreference = false;
     Object.keys(mockSavedGroupingBySymbol).forEach((key) => {
       delete mockSavedGroupingBySymbol[key];
     });
@@ -184,6 +224,23 @@ describe('PerpsProOrderBookPanel', () => {
     expect(channels).toContain('orderBookAggregated');
   });
 
+  it('subscribes both order-book channels to the market venue', () => {
+    renderWithProvider(
+      <PerpsProOrderBookPanel
+        symbol="BTC"
+        providerId="lighter"
+        marketPrice={50000}
+      />,
+      { state: { engine: { backgroundState } } },
+    );
+
+    const venues = mockUsePerpsLiveOrderBook.mock.calls.map(
+      (call) => call[0].providerId,
+    );
+    expect(venues.length).toBeGreaterThan(0);
+    expect(venues.every((venue) => venue === 'lighter')).toBe(true);
+  });
+
   it('renders ask and bid ladder rows with a spread', () => {
     const { getByTestId } = renderWithProvider(
       <PerpsProOrderBookPanel symbol="BTC" marketPrice={50000} />,
@@ -195,6 +252,85 @@ describe('PerpsProOrderBookPanel', () => {
     expect(getByTestId(`${testID}-bid-row-0`)).toBeOnTheScreen();
     expect(getByTestId(`${testID}-spread`)).toBeOnTheScreen();
     expect(getByTestId(`${testID}-ratio`)).toBeOnTheScreen();
+  });
+
+  describe('ladder depth', () => {
+    const buildDeepLevels = (
+      side: 'bid' | 'ask',
+      count: number,
+    ): OrderBookData['bids'] => {
+      const step = side === 'bid' ? -1 : 1;
+      return Array.from({ length: count }, (_, index) => ({
+        price: String(50000 + step * (index + 1)),
+        size: '1',
+        total: String(index + 1),
+        notional: '50000',
+        totalNotional: String(50000 * (index + 1)),
+      }));
+    };
+
+    // Raw levels one tick (1) apart; Lighter serves as many as `levels` asks
+    // for, then the panel groups them client-side.
+    const deepOrderBook: OrderBookData = {
+      ...mockOrderBook,
+      bids: buildDeepLevels('bid', 20),
+      asks: buildDeepLevels('ask', 20),
+      midPrice: '50000',
+    };
+
+    beforeEach(() => {
+      mockUsePerpsLiveOrderBook.mockImplementation(
+        (params: { levels?: number }) => ({
+          orderBook: {
+            ...deepOrderBook,
+            bids: deepOrderBook.bids.slice(0, params.levels),
+            asks: deepOrderBook.asks.slice(0, params.levels),
+          },
+          isLoading: false,
+          error: null,
+          connectionStatus: 'connected',
+          reconnect: mockReconnect,
+        }),
+      );
+    });
+
+    it('renders at most five rows per side for a deep venue book', () => {
+      mockSavedGroupingBySymbol.BTC = 1;
+
+      const { getByTestId, queryByTestId } = renderWithProvider(
+        <PerpsProOrderBookPanel
+          symbol="BTC"
+          providerId="lighter"
+          marketPrice={50000}
+        />,
+        { state: { engine: { backgroundState } } },
+      );
+
+      expect(getByTestId(`${testID}-ask-row-4`)).toBeOnTheScreen();
+      expect(getByTestId(`${testID}-bid-row-4`)).toBeOnTheScreen();
+      expect(queryByTestId(`${testID}-ask-row-5`)).not.toBeOnTheScreen();
+      expect(queryByTestId(`${testID}-bid-row-5`)).not.toBeOnTheScreen();
+    });
+
+    it('still fills five rows per side when grouping merges raw levels', () => {
+      // Grouping by 2 merges every two raw levels, so filling five rows
+      // needs more than five raw levels from the venue.
+      mockSavedGroupingBySymbol.BTC = 2;
+
+      const { getByTestId, queryByTestId } = renderWithProvider(
+        <PerpsProOrderBookPanel
+          symbol="BTC"
+          providerId="lighter"
+          marketPrice={50000}
+        />,
+        { state: { engine: { backgroundState } } },
+      );
+
+      expect(getByTestId(`${testID}-ask-row-4`)).toBeOnTheScreen();
+      expect(getByTestId(`${testID}-bid-row-4`)).toBeOnTheScreen();
+      expect(queryByTestId(`${testID}-ask-row-5`)).not.toBeOnTheScreen();
+      expect(queryByTestId(`${testID}-bid-row-5`)).not.toBeOnTheScreen();
+    });
   });
 
   it('hides a prior-symbol raw spread beside the current ladder', () => {
@@ -472,6 +608,115 @@ describe('PerpsProOrderBookPanel', () => {
     expect(onSelectPrice).toHaveBeenLastCalledWith('64130');
   });
 
+  describe('size on click', () => {
+    it('reports only the price while the setting is off', () => {
+      const onSelectPrice = jest.fn();
+      const { getByTestId } = renderWithProvider(
+        <PerpsProOrderBookPanel
+          symbol="BTC"
+          marketPrice={50000}
+          onSelectPrice={onSelectPrice}
+        />,
+        { state: { engine: { backgroundState } } },
+      );
+
+      fireEvent.press(getByTestId(`${testID}-bid-row-0`));
+
+      expect(onSelectPrice.mock.calls).toEqual([['50000']]);
+    });
+
+    it('reports the tapped row size when the setting was saved on', () => {
+      mockSizeOnClickPreference = true;
+      const onSelectPrice = jest.fn();
+      const { getByTestId } = renderWithProvider(
+        <PerpsProOrderBookPanel
+          symbol="BTC"
+          marketPrice={50000}
+          onSelectPrice={onSelectPrice}
+        />,
+        { state: { engine: { backgroundState } } },
+      );
+
+      fireEvent.press(getByTestId(`${testID}-bid-row-0`));
+
+      expect(onSelectPrice).toHaveBeenCalledWith('50000', '1.5');
+
+      fireEvent.press(getByTestId(`${testID}-ask-row-0`));
+
+      expect(onSelectPrice).toHaveBeenLastCalledWith('50200', '1.8');
+    });
+
+    it('seeds the settings switch with the saved setting', () => {
+      mockSizeOnClickPreference = true;
+      const { getByTestId } = renderWithProvider(
+        <PerpsProOrderBookPanel symbol="BTC" marketPrice={50000} />,
+        { state: { engine: { backgroundState } } },
+      );
+
+      fireEvent.press(getByTestId(`${testID}-grouping-trigger`));
+
+      expect(
+        within(
+          getByTestId(
+            PerpsProMarketViewSelectorsIDs.ORDER_BOOK_SIZE_ON_CLICK_SWITCH,
+          ),
+        ).getByRole('switch'),
+      ).toHaveProp('value', true);
+    });
+
+    it('persists the setting on save and fills size on the next tap', () => {
+      const onSelectPrice = jest.fn();
+      const { getByTestId } = renderWithProvider(
+        <PerpsProOrderBookPanel
+          symbol="BTC"
+          marketPrice={50000}
+          onSelectPrice={onSelectPrice}
+        />,
+        { state: { engine: { backgroundState } } },
+      );
+
+      fireEvent.press(getByTestId(`${testID}-grouping-trigger`));
+      fireEvent(
+        getByTestId(
+          PerpsProMarketViewSelectorsIDs.ORDER_BOOK_SIZE_ON_CLICK_SWITCH,
+        ),
+        'valueChange',
+        true,
+      );
+      fireEvent.press(getByTestId(`${testID}-config-sheet-apply`));
+      fireEvent.press(getByTestId(`${testID}-bid-row-0`));
+
+      expect(mockSetSizeOnClickPreference).toHaveBeenCalledWith(true);
+      expect(onSelectPrice).toHaveBeenCalledWith('50000', '1.5');
+    });
+
+    it('leaves the setting untouched when the sheet is dismissed', () => {
+      const onSelectPrice = jest.fn();
+      const { getByTestId } = renderWithProvider(
+        <PerpsProOrderBookPanel
+          symbol="BTC"
+          marketPrice={50000}
+          onSelectPrice={onSelectPrice}
+        />,
+        { state: { engine: { backgroundState } } },
+      );
+
+      fireEvent.press(getByTestId(`${testID}-grouping-trigger`));
+      fireEvent(
+        getByTestId(
+          PerpsProMarketViewSelectorsIDs.ORDER_BOOK_SIZE_ON_CLICK_SWITCH,
+        ),
+        'valueChange',
+        true,
+      );
+      fireEvent.press(getByTestId(`${testID}-config-sheet-close`));
+      fireEvent.press(getByTestId(`${testID}-bid-row-0`));
+
+      expect(mockSetSizeOnClickPreference).not.toHaveBeenCalled();
+      expect(onSelectPrice.mock.calls).toEqual([['50000']]);
+    });
+  });
+
   it('renders static, non-interactive rows when onSelectPrice is omitted', () => {
     const { getByTestId } = renderWithProvider(
       <PerpsProOrderBookPanel symbol="BTC" marketPrice={50000} />,
@@ -554,6 +799,30 @@ describe('PerpsProOrderBookPanel', () => {
     fireEvent.press(getByTestId(`${testID}-config-sheet-apply`));
 
     expect(mockSaveGrouping).toHaveBeenCalledWith(100);
+  });
+
+  it('offers no grouping ladder while the mid price is unknown', () => {
+    mockUsePerpsLiveOrderBook.mockImplementation(() => ({
+      orderBook: { ...mockOrderBook, midPrice: '' },
+      isLoading: false,
+      error: null,
+      connectionStatus: 'connected',
+      reconnect: mockReconnect,
+    }));
+    const { getByTestId, queryByTestId } = renderWithProvider(
+      <PerpsProOrderBookPanel symbol="BTC" />,
+      { state: { engine: { backgroundState } } },
+    );
+
+    fireEvent.press(getByTestId(`${testID}-grouping-trigger`));
+
+    // No ladder derived from a 0 mid (the 0.01 / 0.1 / 1 fallback).
+    expect(
+      queryByTestId(`${testID}-config-sheet-grouping-0.01`),
+    ).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(`${testID}-config-sheet-grouping-1`),
+    ).not.toBeOnTheScreen();
   });
 
   it('persists the chosen order book side on save', () => {
@@ -650,11 +919,12 @@ describe('PerpsProOrderBookPanel', () => {
     view: ReturnType<typeof renderWithProvider>,
     rowTestID: string,
   ) => {
-    const { left, right } = StyleSheet.flatten(
+    // Bars span the row and scale from the pinned edge.
+    const { transformOrigin } = StyleSheet.flatten(
       view.getByTestId(`${rowTestID}-depth-bar`).props.style,
     );
 
-    return { left, right };
+    return transformOrigin;
   };
 
   const renderLadder = (position: 'left' | 'right') => {
@@ -698,35 +968,33 @@ describe('PerpsProOrderBookPanel', () => {
   it('grows the depth bars from the left edge when the book is pinned left', () => {
     const view = renderLadder('left');
 
-    expect(getDepthBarAnchor(view, `${testID}-ask-row-0`)).toEqual({
-      left: 0,
-      right: undefined,
-    });
-    expect(getDepthBarAnchor(view, `${testID}-bid-row-0`)).toEqual({
-      left: 0,
-      right: undefined,
-    });
+    expect(getDepthBarAnchor(view, `${testID}-ask-row-0`)).toBe('left');
+    expect(getDepthBarAnchor(view, `${testID}-bid-row-0`)).toBe('left');
   });
 
   it('grows the depth bars from the right edge when the book is pinned right', () => {
     const view = renderLadder('right');
 
-    expect(getDepthBarAnchor(view, `${testID}-ask-row-0`)).toEqual({
-      left: undefined,
-      right: 0,
-    });
-    expect(getDepthBarAnchor(view, `${testID}-bid-row-0`)).toEqual({
-      left: undefined,
-      right: 0,
-    });
+    expect(getDepthBarAnchor(view, `${testID}-ask-row-0`)).toBe('right');
+    expect(getDepthBarAnchor(view, `${testID}-bid-row-0`)).toBe('right');
   });
 
+  // The bar's share of the row: its horizontal scale.
   const getDepthBarWidth = (
     view: ReturnType<typeof renderWithProvider>,
     rowTestID: string,
-  ) =>
-    StyleSheet.flatten(view.getByTestId(`${rowTestID}-depth-bar`).props.style)
-      .width;
+  ): number | undefined => {
+    const { transform } = StyleSheet.flatten(
+      view.getByTestId(`${rowTestID}-depth-bar`).props.style,
+    );
+    const scale = Array.isArray(transform)
+      ? transform.find(
+          (entry): entry is { scaleX: number } =>
+            typeof entry === 'object' && entry !== null && 'scaleX' in entry,
+        )
+      : undefined;
+    return scale?.scaleX;
+  };
 
   // TAT-3966: the bar has to measure whatever the value column is showing.
   // The ask rows are the ones that can tell the two apart. Asks render
@@ -740,11 +1008,11 @@ describe('PerpsProOrderBookPanel', () => {
     const view = renderLadder('right');
 
     // Cumulative totals 3.0 and 1.2 against the ladder's 3.5 maximum total.
-    expect(getDepthBarWidth(view, `${testID}-ask-row-0`)).toBe(
-      `${(3.0 / 3.5) * 100}%`,
+    expect(getDepthBarWidth(view, `${testID}-ask-row-0`)).toBeCloseTo(
+      3.0 / 3.5,
     );
-    expect(getDepthBarWidth(view, `${testID}-ask-row-1`)).toBe(
-      `${(1.2 / 3.5) * 100}%`,
+    expect(getDepthBarWidth(view, `${testID}-ask-row-1`)).toBeCloseTo(
+      1.2 / 3.5,
     );
   });
 
@@ -754,11 +1022,11 @@ describe('PerpsProOrderBookPanel', () => {
 
     // Own sizes 1.8 and 1.2 against the largest single size, 2.0 — not the
     // 3.0/3.5 and 1.2/3.5 their cumulative totals would give.
-    expect(getDepthBarWidth(view, `${testID}-ask-row-0`)).toBe(
-      `${(1.8 / 2.0) * 100}%`,
+    expect(getDepthBarWidth(view, `${testID}-ask-row-0`)).toBeCloseTo(
+      1.8 / 2.0,
     );
-    expect(getDepthBarWidth(view, `${testID}-ask-row-1`)).toBe(
-      `${(1.2 / 2.0) * 100}%`,
+    expect(getDepthBarWidth(view, `${testID}-ask-row-1`)).toBeCloseTo(
+      1.2 / 2.0,
     );
   });
 
@@ -776,6 +1044,131 @@ describe('PerpsProOrderBookPanel', () => {
     );
 
     expect(bySize).not.toBe(byTotal);
+  });
+
+  it('animates depth bar changes when Reduce Motion is off', () => {
+    const timing = jest.spyOn(Animated, 'timing');
+
+    renderLadder('right');
+
+    expect(timing).toHaveBeenCalled();
+    expect(
+      timing.mock.calls.every(([, config]) => (config.duration ?? 0) > 0),
+    ).toBe(true);
+    timing.mockRestore();
+  });
+
+  it('animates depth bars on the native driver and stops each animation on cleanup', () => {
+    const stop = jest.fn();
+    const timing = jest.spyOn(Animated, 'timing').mockImplementation(() => ({
+      start: jest.fn(),
+      stop,
+      reset: jest.fn(),
+    }));
+
+    const view = renderLadder('right');
+    const started = timing.mock.calls.length;
+
+    expect(started).toBeGreaterThan(0);
+    expect(
+      timing.mock.calls.every(([, config]) => config.useNativeDriver),
+    ).toBe(true);
+    expect(stop).not.toHaveBeenCalled();
+
+    // A new depth target stops the running animation before starting the next.
+    const deeperBook: OrderBookData = {
+      ...mockOrderBook,
+      bids: [{ ...mockOrderBook.bids[0], total: '0.5' }, mockOrderBook.bids[1]],
+    };
+    mockUsePerpsLiveOrderBook.mockImplementation(() => ({
+      orderBook: deeperBook,
+      isLoading: false,
+      error: null,
+      connectionStatus: 'connected',
+      reconnect: mockReconnect,
+    }));
+    view.rerender(<PerpsProOrderBookPanel symbol="BTC" marketPrice={50000} />);
+    const retargeted = timing.mock.calls.length - started;
+
+    expect(retargeted).toBeGreaterThan(0);
+    expect(stop).toHaveBeenCalledTimes(retargeted);
+
+    view.unmount();
+
+    expect(stop).toHaveBeenCalledTimes(timing.mock.calls.length);
+    timing.mockRestore();
+  });
+
+  it('creates each depth bar animated value once across live ticks', () => {
+    const OriginalValue = Animated.Value;
+    const created = jest
+      .spyOn(Animated, 'Value')
+      .mockImplementation((value: number) => new OriginalValue(value));
+
+    const view = renderLadder('right');
+    const initial = created.mock.calls.length;
+    const deeperBook: OrderBookData = {
+      ...mockOrderBook,
+      bids: [{ ...mockOrderBook.bids[0], total: '0.5' }, mockOrderBook.bids[1]],
+    };
+    mockUsePerpsLiveOrderBook.mockImplementation(() => ({
+      orderBook: deeperBook,
+      isLoading: false,
+      error: null,
+      connectionStatus: 'connected',
+      reconnect: mockReconnect,
+    }));
+    view.rerender(<PerpsProOrderBookPanel symbol="BTC" marketPrice={50000} />);
+
+    expect(initial).toBeGreaterThan(0);
+    expect(created).toHaveBeenCalledTimes(initial);
+    created.mockRestore();
+  });
+
+  it('snaps depth bars while the device is offline', () => {
+    mockUseNetworkTier.mockReturnValue('NONE');
+    const timing = jest.spyOn(Animated, 'timing');
+
+    renderLadder('right');
+
+    expect(timing).toHaveBeenCalled();
+    expect(timing.mock.calls.every(([, config]) => config.duration === 0)).toBe(
+      true,
+    );
+    timing.mockRestore();
+  });
+
+  it.each([
+    ['snaps', 'LOW', 'SLOW_CELLULAR', 0],
+    ['animates', 'LOW', 'WIFI', AnimationDuration.Fast],
+    ['animates', 'HIGH', 'SLOW_CELLULAR', AnimationDuration.Fast],
+    ['snaps', 'HIGH', 'NONE', 0],
+  ] as const)(
+    '%s the depth ratio bars on %s hardware with a %s network',
+    (_, hardwareTier, networkTier, duration) => {
+      mockGetHardwareTier.mockReturnValue(hardwareTier);
+      mockUseNetworkTier.mockReturnValue(networkTier);
+
+      renderLadder('right');
+
+      expect(mockWithTiming.mock.calls).toEqual([
+        [54, { duration }],
+        [46, { duration }],
+      ]);
+    },
+  );
+
+  it('snaps depth bars when Reduce Motion is on', () => {
+    mockUseReducedMotion.mockReturnValue(true);
+    const timing = jest.spyOn(Animated, 'timing');
+
+    renderLadder('right');
+
+    expect(timing).toHaveBeenCalled();
+    expect(timing.mock.calls.every(([, config]) => config.duration === 0)).toBe(
+      true,
+    );
+    timing.mockRestore();
   });
 
   it('shows the spread value alone, keeping the label for screen readers', () => {

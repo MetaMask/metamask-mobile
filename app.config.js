@@ -22,6 +22,27 @@ const CODE_SIGNING_KEYIDS = {
   rc: 'rc',
 };
 
+const IS_FLASK = process.env.METAMASK_BUILD_TYPE === 'flask';
+const IS_PERF_OR_E2E_BUILD =
+  process.env.IS_PERFORMANCE_TEST === 'true' ||
+  process.env.METAMASK_ENVIRONMENT === 'e2e';
+const OTA_UPDATES_ENABLED = !IS_PERF_OR_E2E_BUILD && Boolean(PROJECT_ID);
+// MM_APP_VARIANT=internal is the side-by-side MetaMask Internal app (builds.yml *-internal builds)
+const IS_INTERNAL_VARIANT =
+  !IS_FLASK && process.env.MM_APP_VARIANT === 'internal';
+
+const ANDROID_PACKAGE = IS_FLASK
+  ? 'io.metamask.flask'
+  : IS_INTERNAL_VARIANT
+    ? 'io.metamask.internal'
+    : 'io.metamask';
+
+const IOS_BUNDLE_IDENTIFIER = IS_FLASK
+  ? 'io.metamask.MetaMask-Flask'
+  : IS_INTERNAL_VARIANT
+    ? 'io.metamask.MetaMask-Internal'
+    : 'io.metamask.MetaMask';
+
 module.exports = {
   name: 'MetaMask',
   displayName: 'MetaMask',
@@ -67,10 +88,7 @@ module.exports = {
           './app/fonts/Inter-RegularItalic.ttf',
           './app/fonts/Inter-MediumItalic.ttf',
           './app/fonts/Inter-SemiBoldItalic.ttf',
-          './app/fonts/MMSans-Regular.otf',
-          './app/fonts/MMSans-Medium.otf',
-          './app/fonts/MMSans-Bold.otf',
-          './app/fonts/MMPoly-Regular.otf',
+          './app/fonts/GrotzecCond/GrotzecCond-Bold.otf',
         ],
       },
     ],
@@ -78,16 +96,10 @@ module.exports = {
     '@react-native-community/datetimepicker',
   ],
   android: {
-    package:
-      process.env.METAMASK_BUILD_TYPE === 'flask'
-        ? 'io.metamask.flask'
-        : 'io.metamask', // Required for @expo/repack-app Android repacking
+    package: ANDROID_PACKAGE, // Required for @expo/repack-app Android repacking
   },
   ios: {
-    bundleIdentifier:
-      process.env.METAMASK_BUILD_TYPE === 'flask'
-        ? 'io.metamask.MetaMask-Flask'
-        : 'io.metamask.MetaMask', // Required for @expo/repack-app iOS repacking
+    bundleIdentifier: IOS_BUNDLE_IDENTIFIER, // Required for @expo/repack-app iOS repacking
     usesAppleSignIn: true,
     jsEngine: 'hermes',
   },
@@ -95,12 +107,13 @@ module.exports = {
     owner: 'metamask',
     runtimeVersion: RUNTIME_VERSION,
     updates: {
+      enabled: OTA_UPDATES_ENABLED,
       codeSigningCertificate: CODE_SIGNING_CERTS[OTA_ENV],
       codeSigningMetadata: {
         keyid: CODE_SIGNING_KEYIDS[OTA_ENV],
         alg: 'rsa-v1_5-sha256',
       },
-      url: UPDATE_URL,
+      ...(UPDATE_URL ? { url: UPDATE_URL } : {}),
     },
     extra: {
       eas: {

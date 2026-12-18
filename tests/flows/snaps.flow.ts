@@ -4,11 +4,15 @@ import BrowserView from '../page-objects/Browser/BrowserView';
 import TestSnaps from '../page-objects/Browser/TestSnaps';
 import SettingsView from '../page-objects/Settings/SettingsView';
 import SnapSettingsView from '../page-objects/Settings/SnapSettingsView';
+import SnapsSettingsListView from '../page-objects/Settings/SnapsSettingsListView';
 import TrendingView from '../page-objects/Trending/TrendingView';
 import TabBarComponent from '../page-objects/wallet/TabBarComponent';
 import WalletView from '../page-objects/wallet/WalletView';
 import { navigateToBrowserView, waitForTestSnapsToLoad } from './browser.flow';
-import { loginToAppPlaywright } from './wallet.flow';
+import {
+  loginToAppPlaywright,
+  waitForWalletHomePlaywright,
+} from './wallet.flow';
 import { TEST_SNAPS_URL } from '../selectors/Browser/TestSnaps.selectors';
 
 /**
@@ -17,6 +21,9 @@ import { TEST_SNAPS_URL } from '../selectors/Browser/TestSnaps.selectors';
  */
 export const loginAndOpenTestSnaps = async (): Promise<void> => {
   await loginToAppPlaywright({ scenarioType: 'e2e' });
+  // Explore/Trending tab taps flake when wallet chrome is still settling after
+  // login — wait for wallet-home readiness before leaving the Wallet tab.
+  await waitForWalletHomePlaywright();
   await navigateToBrowserView();
   await TestSnaps.navigateToTestSnap({ skipTabCleanup: true });
 };
@@ -40,6 +47,7 @@ export const navigateFromBrowserToSnapSettings = async (): Promise<void> => {
     description: 'Settings view title should be visible',
   });
   await SettingsView.tapSnaps();
+  await SnapsSettingsListView.expectVisible();
 };
 
 /**
@@ -49,7 +57,7 @@ export const navigateFromBrowserToSnapSettings = async (): Promise<void> => {
  */
 export const navigateFromSnapSettingsToBrowser = async (): Promise<void> => {
   await SnapSettingsView.tapBackButton();
-  await SnapSettingsView.tapListBackButton();
+  await SnapsSettingsListView.tapBackButton();
 
   await Assertions.expectElementToBeVisible(SettingsView.title, {
     timeout: 10_000,

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -15,11 +15,12 @@ import { RootState } from '../../../../reducers';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { HeaderStandard } from '@metamask/design-system-react-native';
+import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectIsSocialLoginBasicFunctionalityLocked } from '../../../../selectors/featureFlagController/basicFunctionalityConsolidation';
 
 const GeneralSettings = () => {
   const tw = useTailwind();
+  const [headerInset, setHeaderInset] = useState(0);
   const navigation = useNavigation<AppNavigationProp>();
   const { trackEvent, createEventBuilder } = useAnalytics();
   const isBasicFunctionalityEnabled = useSelector(
@@ -65,12 +66,18 @@ const GeneralSettings = () => {
 
   return (
     <SafeAreaView edges={{ bottom: 'additive' }} style={tw.style('flex-1')}>
-      <HeaderStandard
+      <HeaderStandardGlass
+        isFloating={false}
+        isNativeHeaderEnabled
+        onNativeHeaderInset={setHeaderInset}
         includesTopInset
         title={strings('default_settings.drawer_general_title')}
         onBack={() => navigation.goBack()}
       />
-      <ScrollView style={tw.style('flex-1 pt-4 px-4')}>
+      <ScrollView
+        style={tw.style('flex-1 pt-4 px-4')}
+        contentContainerStyle={{ paddingTop: headerInset }}
+      >
         <BasicFunctionalityComponent
           disabled={isSocialLoginBasicFunctionalityLocked}
           handleSwitchToggle={handleSwitchToggle}

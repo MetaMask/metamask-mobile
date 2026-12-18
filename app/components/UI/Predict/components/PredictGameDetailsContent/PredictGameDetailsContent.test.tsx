@@ -1,12 +1,42 @@
 import React from 'react';
 import { TEST_HEX_COLORS } from '../../testUtils/mockColors';
-import { render, fireEvent, act } from '@testing-library/react-native';
+import { render, fireEvent, act, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 import PredictGameDetailsContent from './PredictGameDetailsContent';
 import { PredictMarket, PredictMarketStatus } from '../../types';
 import { useGameDetailsTabs } from '../../hooks/useGameDetailsTabs';
 import { usePredictGame } from '../../hooks/usePredictGame';
-
+import { PredictMarketDetailsSelectorsIDs } from '../../Predict.testIds';
+import { PREDICT_GAME_DETAILS_CONTENT_TEST_IDS } from './PredictGameDetailsContent.testIds';
 import { POLYMARKET_PROVIDER_ID } from '../../providers/polymarket/constants';
+
+let mockPredictBrandRefreshEnabled = false;
+jest.mock('react-redux', () => {
+  const { selectPredictBrandRefreshEnabled } = jest.requireActual(
+    '../../../../../selectors/featureFlagController/predictBrandRefresh',
+  );
+  return {
+    ...jest.requireActual('react-redux'),
+    useSelector: (selector: unknown) =>
+      selector === selectPredictBrandRefreshEnabled
+        ? mockPredictBrandRefreshEnabled
+        : undefined,
+  };
+});
+
+jest.mock(
+  '../../../../../component-library/components-temp/CapsuleGlass',
+  () => {
+    const { View } = jest.requireActual('react-native');
+    return {
+      __esModule: true,
+      default: ({ children }: { children: React.ReactNode }) => (
+        <View testID="capsule">{children}</View>
+      ),
+    };
+  },
+);
+
 const mockGoBack = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
@@ -28,9 +58,15 @@ jest.mock('../../hooks/usePredictNavigation', () => ({
   }),
 }));
 
+const mockPredictShareButtonProps = jest.fn();
 jest.mock('../PredictShareButton/PredictShareButton', () => {
   const { View } = jest.requireActual('react-native');
-  return function MockPredictShareButton({ marketId }: { marketId?: string }) {
+  return function MockPredictShareButton(props: {
+    marketId?: string;
+    isCapsule?: boolean;
+  }) {
+    const { marketId } = props;
+    mockPredictShareButtonProps(props);
     return (
       <View
         testID="predict-share-button"
@@ -307,6 +343,7 @@ describe('PredictGameDetailsContent', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockPredictBrandRefreshEnabled = false;
     mockGetRefHandlers.mockReset();
     mockGetRefHandlers
       .mockReturnValueOnce({
@@ -389,6 +426,49 @@ describe('PredictGameDetailsContent', () => {
         'marketId:game-market-123',
       );
     });
+
+    it('renders plain back and share buttons when the brand refresh is off', () => {
+      const market = createMockMarket();
+
+      const { queryByTestId } = render(
+        <PredictGameDetailsContent
+          market={market}
+          onBack={mockOnBack}
+          onRefresh={mockOnRefresh}
+          onBetPress={mockOnBetPress}
+          refreshing={false}
+        />,
+      );
+
+      expect(queryByTestId('capsule')).toBeNull();
+      expect(mockPredictShareButtonProps).toHaveBeenLastCalledWith(
+        expect.objectContaining({ isCapsule: false }),
+      );
+    });
+
+    it('renders back and share in glass capsules when the brand refresh is on', () => {
+      mockPredictBrandRefreshEnabled = true;
+      const market = createMockMarket();
+
+      const { getByTestId } = render(
+        <PredictGameDetailsContent
+          market={market}
+          onBack={mockOnBack}
+          onRefresh={mockOnRefresh}
+          onBetPress={mockOnBetPress}
+          refreshing={false}
+        />,
+      );
+      fireEvent.press(
+        getByTestId(PredictMarketDetailsSelectorsIDs.BACK_BUTTON),
+      );
+
+      expect(getByTestId('capsule')).toBeOnTheScreen();
+      expect(mockPredictShareButtonProps).toHaveBeenLastCalledWith(
+        expect.objectContaining({ isCapsule: true }),
+      );
+      expect(mockOnBack).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('User Interactions', () => {
@@ -413,10 +493,13 @@ describe('PredictGameDetailsContent', () => {
   });
 
   describe('Refresh Control', () => {
-    it('passes refreshing state to RefreshControl', () => {
+    it('shows the native spinner while refreshing with a screen reader', async () => {
+      jest
+        .mocked(AccessibilityInfo.isScreenReaderEnabled)
+        .mockResolvedValueOnce(true);
       const market = createMockMarket();
 
-      const { UNSAFE_getByType } = render(
+      const { getByTestId } = render(
         <PredictGameDetailsContent
           market={market}
           onBack={mockOnBack}
@@ -426,16 +509,21 @@ describe('PredictGameDetailsContent', () => {
         />,
       );
 
-      const { ScrollView } = jest.requireActual('react-native');
-      const scrollView = UNSAFE_getByType(ScrollView);
-
-      expect(scrollView.props.refreshControl.props.refreshing).toBe(true);
+      await waitFor(() => {
+        const { refreshControl } = getByTestId(
+          PREDICT_GAME_DETAILS_CONTENT_TEST_IDS.SCROLL_VIEW,
+        ).props;
+        expect(refreshControl?.props.enabled).toBe(true);
+        expect(refreshControl.props.refreshing).toBe(true);
+      });
     });
 
-    it('passes onRefresh callback to RefreshControl', () => {
+    it('refreshes the game from the native control', async () => {
+      jest
+        .mocked(AccessibilityInfo.isScreenReaderEnabled)
+        .mockResolvedValueOnce(true);
       const market = createMockMarket();
-
-      const { UNSAFE_getByType } = render(
+      const { getByTestId } = render(
         <PredictGameDetailsContent
           market={market}
           onBack={mockOnBack}
@@ -444,13 +532,19 @@ describe('PredictGameDetailsContent', () => {
           refreshing={false}
         />,
       );
+      const getControl = () =>
+        getByTestId(PREDICT_GAME_DETAILS_CONTENT_TEST_IDS.SCROLL_VIEW).props
+          .refreshControl;
+      await waitFor(() => expect(getControl()?.props.enabled).toBe(true));
 
-      const { ScrollView } = jest.requireActual('react-native');
-      const scrollView = UNSAFE_getByType(ScrollView);
+      act(() => {
+        getControl().props.onRefresh();
+      });
 
-      expect(scrollView.props.refreshControl.props.onRefresh).toBe(
-        mockOnRefresh,
-      );
+      await waitFor(() => {
+        expect(mockOnRefresh).toHaveBeenCalledTimes(1);
+        expect(getControl().props.refreshing).toBe(false);
+      });
     });
   });
 

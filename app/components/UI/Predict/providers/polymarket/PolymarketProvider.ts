@@ -27,9 +27,13 @@ import {
   type PredictTradeStatusValue,
 } from '../../constants/eventNames';
 import { filterSupportedLeagues } from '../../constants/sports';
+import { reportPredictError } from '../../utils/predictErrorHandler';
 import { getPrimarySportsCardOutcomes } from '../../utils/sports';
+import { resolveReferencePriceWindow } from '../../utils/referencePriceWindow';
 import { PREDICT_ACTIVITY_PAGE_SIZE } from '../../constants/transactions';
 import { SERIES_MAX_EVENTS } from '../../utils/series';
+import { withLegacyPredictVenue } from '../../utils/legacyVenueAnalytics';
+import { isActionableClaimablePosition } from '../../utils/positions';
 import {
   CryptoPriceHistoryPoint,
   CryptoPriceSubscriptionOptions,
@@ -39,8 +43,9 @@ import {
   GetPriceParams,
   GetPriceResponse,
   GetSeriesParams,
-  PredictActivity,
+  PredictActivityPage,
   PredictCategory,
+  PredictFeePolicy,
   PredictMarket,
   PredictPosition,
   PredictPositionStatus,
@@ -89,6 +94,8 @@ import {
   Signer,
   SignWithdrawParams,
   SignWithdrawResponse,
+  GetWithdrawSimulationParams,
+  GetWithdrawSimulationResponse,
 } from '../types';
 import {
   COLLATERAL_TOKEN_DECIMALS,
@@ -96,6 +103,8 @@ import {
   POLYGON_MAINNET_CHAIN_ID,
   POLYMARKET_PROVIDER_ID,
   SAFE_EXEC_GAS_LIMIT,
+  V1_MARKET_VERSION,
+  V2_MARKET_VERSION,
 } from './constants';
 import {
   computeProxyAddress,
@@ -108,11 +117,14 @@ import {
   ApiKeyCreds,
   OrderType,
   SignatureType,
-  PolymarketApiActivity,
   PolymarketApiEvent,
   PolymarketApiEventsKeysetResponse,
+  PolymarketApiMarket,
   PolymarketApiTeam,
-  PolymarketPosition,
+  PolymarketDataApiV2Response,
+  PolymarketPositionV2,
+  PolymarketActivityV2,
+  PolymarketUserPnlV2Response,
 } from './types';
 import {
   createApiKey,
@@ -120,9 +132,12 @@ import {
   fetchEventsFromPolymarketApi,
   fetchMarketsFromPolymarketApi,
   fetchRelatedTagsFromPolymarketApi,
+  mapPolymarketActivityV2,
+  mapPolymarketPositionsV2,
   normalizeRelatedTagsToFilterOptions,
   fetchCarouselFromPolymarketApi,
   getBalance,
+  isPartialPayoutCandidate,
   getL2Headers,
   fetchChildEventsFromGammaApi,
   getMarketDetailsFromGammaApi,
@@ -132,6 +147,7 @@ import {
   mergeChildEventsIntoParent,
   parsePolymarketActivity,
   parsePolymarketEvents,
+  parseMarketOutcomeTokenIds,
   parsePolymarketPositions,
   previewOrder,
   previewMaxBuyOrder,
@@ -146,10 +162,14 @@ import {
 import { GameCache } from './GameCache';
 import { TeamsCache } from './TeamsCache';
 import { WebSocketManager } from './WebSocketManager';
+import type { PolyBoltCredentials } from './polyboltCryptoFeed';
 import {
+  getPolymarketProtocolForMarketVersion,
   getProtocolWithdrawTokenAddress,
+  POLYMARKET_POSITIONS_PROTOCOL,
   POLYMARKET_V2_PROTOCOL,
   type PolymarketProtocolDefinition,
+  type PolymarketTradeProtocol,
 } from './protocol/definitions';
 import {
   buildProtocolUnsignedOrder,
@@ -161,27 +181,132 @@ import {
 import { submitProtocolClobOrder } from './protocol/transport';
 import {
   buildClaimTransaction,
+  partitionClaimPositions,
   planDepositWalletClaim,
+  type ClaimMarketVersions,
 } from './preflight/claim';
 import { buildDepositMaintenanceTransaction } from './preflight/deposit';
 import { planDepositWalletPreflight } from './preflight/depositWallet';
 import { buildLegacySafeMigrationSweepTransaction } from './preflight/legacySafeMigration';
 import { buildTradeAllowancesTx } from './preflight/trade';
-import { buildWithdrawTransaction } from './preflight/withdraw';
 import {
+  buildUnsignedWithdrawTransaction,
+  buildWithdrawTransaction,
+} from './preflight/withdraw';
+import {
+  batchDepositWalletClaimCalls,
+  DEPOSIT_WALLET_TRANSACTION_POLL_INTERVAL_MS,
+  DepositWalletBatchSubmissionDeadlineError,
+  DepositWalletTransactionWaitTimeoutError,
   executeDepositWalletBatch,
   getDepositWalletRelayerTransactionId,
   requestDepositWalletCreate,
   resolveDepositWalletAddress,
   syncDepositWalletCollateralBalanceAllowance,
+  syncDepositWalletPositionBalanceAllowance,
   toDepositWalletCalls,
   waitForDepositWalletDeployed,
   waitForDepositWalletTransaction,
 } from './depositWallet';
 import {
   fetchWithTimeout,
+  POLYMARKET_GEOBLOCK_TIMEOUT_MS,
+  POLYMARKET_READ_TIMEOUT_MS,
   isExpectedPolymarketRequestAbort,
 } from './fetchWithTimeout';
+import {
+  clearPolymarketEdgeBlocked,
+  arePolymarketRequestsPaused,
+  isPolymarketPauseError,
+} from './edgeBlock';
+
+/** Page size for Data API v2 paginated reads (positions). */
+const PREDICT_POSITIONS_PAGE_SIZE = 100;
+/**
+ * Polls a claim batch waits for `STATE_CONFIRMED` before the next batch is
+ * submitted (one poll per second). Larger than the single-transaction default
+ * because a batch carries up to `CLAIM_MAX_CALLS_PER_BATCH` redeems.
+ */
+const CLAIM_BATCH_CONFIRMATION_MAX_POLLS = 60;
+const CLAIM_LOSER_SWEEP_BUDGET_MS = 60_000;
+/** Confirmation window a batch needs; start no batch that cannot finish. */
+const CLAIM_LOSER_SWEEP_MIN_REMAINING_MS = 15_000;
+/**
+ * Upper bound on empty-page cursor hops per activity read. Data API v2 has no
+ * server-side lost-redeem filter, so a fetched page can map to zero visible
+ * rows while its envelope still carries a `next_cursor`. The provider follows
+ * such cursors itself (see `fetchActivity`) so the UI never receives an empty
+ * page that would stall `onEndReached` paging; this cap bounds the work if a
+ * pathological upstream keeps returning cursors without any visible rows.
+ */
+const PREDICT_ACTIVITY_MAX_EMPTY_PAGE_HOPS = 5;
+/**
+ * Upper bound on cursor-followed pages per positions read, so a pathological
+ * response can never loop unbounded. 5 pages × 100 rows = 500 positions.
+ */
+const PREDICT_POSITIONS_MAX_PAGES = 5;
+/**
+ * Data API v2 `bucket_seconds` bounds. Callers pass `fidelity` in minutes (the
+ * unit of the retired CLOB `/prices-history` route); it is converted to
+ * seconds and clamped to this range at the request boundary.
+ */
+const PRICE_HISTORY_MIN_BUCKET_SECONDS = 60;
+const PRICE_HISTORY_MAX_BUCKET_SECONDS = 86_400;
+/**
+ * Upper bound on cursor-followed pages per price-history read. A page holds up
+ * to 10,000 points and the chart buckets keep series far below that, so more
+ * than one page is already unusual; the cap only guards against a runaway walk.
+ */
+const PRICE_HISTORY_MAX_PAGES = 5;
+
+/** Data API v2 `/prices-history` response envelope (fields the app reads). */
+interface PolymarketPriceHistoryPage {
+  data?: { timestamp?: unknown; price?: unknown }[];
+  pagination?: { next_cursor?: string | null };
+}
+
+/** Error for a non-2xx `/v2/prices-history` response. */
+class PolymarketPriceHistoryHttpError extends Error {
+  readonly status: number;
+
+  readonly retryAfter: string | null;
+
+  constructor(status: number, retryAfter: string | null) {
+    super(`Failed to get price history (HTTP ${status})`);
+    this.name = 'PolymarketPriceHistoryHttpError';
+    this.status = status;
+    this.retryAfter = retryAfter;
+  }
+}
+
+/**
+ * Normalizes a CLOB order fill amount (`makingAmount` / `takingAmount`) to a
+ * finite numeric string, falling back to `'0'` for missing, non-string,
+ * whitespace-only, or non-finite values.
+ */
+export function normalizeFillAmount(value: unknown): string {
+  if (typeof value !== 'string') {
+    return '0';
+  }
+
+  const trimmed = value.trim();
+  if (trimmed.length === 0) {
+    return '0';
+  }
+
+  const parsed = parseFloat(trimmed);
+  return Number.isFinite(parsed) ? trimmed : '0';
+}
+
+/** Converts a fidelity in minutes to a Data API v2 `bucket_seconds` value. */
+const fidelityToBucketSeconds = (fidelityMinutes: number): number =>
+  Math.min(
+    PRICE_HISTORY_MAX_BUCKET_SECONDS,
+    Math.max(
+      PRICE_HISTORY_MIN_BUCKET_SECONDS,
+      Math.round(fidelityMinutes * 60),
+    ),
+  );
 
 /**
  * Narrows the geoblock payload to the fields the app relies on. Returns `null`
@@ -213,21 +338,38 @@ enum OptimisticUpdateType {
   CREATE = 'CREATE',
   UPDATE = 'UPDATE',
   REMOVE = 'REMOVE',
+  // An order the API doesn't reflect yet, with no optimistic row to show
+  SETTLE = 'SETTLE',
 }
 
 interface OptimisticPositionUpdate {
   type: OptimisticUpdateType;
   outcomeTokenId: string;
+  outcomeId?: string;
   marketId: string;
   timestamp: number;
 
   // For CREATE and UPDATE types
   optimisticPosition?: PredictPosition;
   expectedSize: number; // The expected size after the operation (0 for REMOVE)
+  /** True when created from a deposit preview before `placeOrder` runs. */
+  fromPreview?: boolean;
 
   // For REMOVE type
   positionId?: string;
+  /** Consecutive complete unfiltered active reads that omitted this position. */
+  absentReadCount?: number;
+
+  // Set by placeOrder only: the order side and the API position size before
+  // the order. Claims leave them unset and never count as settling.
+  side?: Side;
+  baselineSize?: number;
 }
+
+const OPTIMISTIC_UPDATE_TIMEOUT_MS = 60_000;
+
+const isPositiveAmount = (amount: number): boolean =>
+  Number.isFinite(amount) && amount > 0;
 
 const ERC20_TRANSFER_INTERFACE = new Interface([
   'function transfer(address to, uint256 value)',
@@ -245,6 +387,32 @@ const isTransientPriceHistoryError = (error: Error): boolean =>
   /network request failed|failed to get crypto price history/i.test(
     error.message,
   );
+
+/**
+ * Polymarket's names for the Chainlink TWAP variants of its 1h and daily crypto
+ * windows. `hourly` and `daily` are the Binance variants: they return the
+ * Binance open even when the TWAP parameters are set. The other windows use one
+ * name for both.
+ */
+const TWAP_CRYPTO_PRICE_VARIANTS: Record<string, string> = {
+  hourly: 'onehour',
+  daily: 'oneday',
+};
+
+/**
+ * The `variant` to send to Polymarket's crypto price endpoints.
+ *
+ * @param variant - Variant derived from the series recurrence.
+ * @param referenceWindow - TWAP lookback window; undefined for a spot market.
+ * @returns The variant that matches the market's price source.
+ */
+const resolveCryptoPriceVariant = (
+  variant: string,
+  referenceWindow: number | undefined,
+): string =>
+  referenceWindow === undefined
+    ? variant
+    : (TWAP_CRYPTO_PRICE_VARIANTS[variant] ?? variant);
 
 /**
  * TTL for cached account states. Deployed wallets are stable, so a longer TTL
@@ -265,12 +433,35 @@ export class PolymarketProvider implements PredictProvider {
   readonly name = 'Polymarket';
   readonly chainId = POLYGON_MAINNET_CHAIN_ID;
   readonly #getFeatureFlags: () => PredictFeatureFlags;
+  readonly #getSelectedAddress: () => string | undefined;
 
-  #apiKeysByProtocolAddress: Map<string, ApiKeyCreds> = new Map();
+  /**
+   * One API key derivation per address, stored as soon as it starts. Live
+   * crypto cards subscribe together, so concurrent callers must share the
+   * pending request rather than each prompting a signature and creating a
+   * duplicate CLOB key. A failed derivation is dropped so the next call
+   * retries.
+   */
+  #apiKeysByProtocolAddress: Map<string, Promise<ApiKeyCreds>> = new Map();
   #accountStateByAddress: Map<string, CachedAccountState> = new Map();
   #safeAddressesWithZeroLegacyUsdceBalance = new Set<string>();
+  /**
+   * The Gamma market version of every outcome token this session has seen —
+   * populated whenever markets are parsed and by Gamma lookups for tokens
+   * no fetch has covered yet (sells). A market's version never changes, so
+   * entries are set-if-absent and never invalidated. The 'v1' default for
+   * markets whose Gamma payload omits the field is applied at population
+   * time, so a hit is always a resolved version.
+   */
+  #marketVersionsByOutcomeTokenId: Map<string, Promise<string>> = new Map();
   #lastBuyOrderTimestampByAddress: Map<string, number> = new Map();
   #buyOrderInProgressByAddress: Map<string, boolean> = new Map();
+  readonly #claimLoserSweepsInFlight = new Set<string>();
+  /**
+   * CLOB credentials the crypto price feed last authenticated with, kept so a
+   * Chainlink key that arrives or rotates later can reach PolyBolt.
+   */
+  #cryptoFeedClobCredentials: ApiKeyCreds | undefined;
   #optimisticPositionUpdatesByAddress = new Map<
     string,
     Map<string, OptimisticPositionUpdate>
@@ -280,10 +471,13 @@ export class PolymarketProvider implements PredictProvider {
 
   constructor({
     getFeatureFlags,
+    getSelectedAddress = () => undefined,
   }: {
     getFeatureFlags: () => PredictFeatureFlags;
+    getSelectedAddress?: () => string | undefined;
   }) {
     this.#getFeatureFlags = getFeatureFlags;
+    this.#getSelectedAddress = getSelectedAddress;
   }
 
   #getAccountStateCacheKey(ownerAddress: string): string {
@@ -345,6 +539,11 @@ export class PolymarketProvider implements PredictProvider {
     return this.#getFeatureFlags().enabledSportsMarketTypes;
   }
 
+  /** True while the Protocol V2 markets kill switch is on. */
+  #shouldHideV2Markets(): boolean {
+    return this.#getFeatureFlags().disablePolymarketV2Markets;
+  }
+
   #canGroupAllActiveMarkets(event: PolymarketApiEvent): boolean {
     const enabledMarketTypes = new Set(this.#getEnabledSportsMarketTypes());
 
@@ -404,12 +603,15 @@ export class PolymarketProvider implements PredictProvider {
 
     const teamLookup = this.#createTeamLookup(liveSportsEnabled);
 
+    this.#cacheMarketVersionsFromEvents(events);
+
     let markets = parsePolymarketEvents(events, {
       category,
       sortMarketsBy: 'price',
       teamLookup,
       extendedSportsMarketsLeagues: this.#getExtendedSportsMarketsLeagues(),
       enabledSportsMarketTypes: this.#getEnabledSportsMarketTypes(),
+      hideV2Markets: this.#shouldHideV2Markets(),
     });
 
     if (filterEmptyOutcomes) {
@@ -533,14 +735,18 @@ export class PolymarketProvider implements PredictProvider {
 
   #decorateOrderPreview({
     preview,
+    outcomeVersion,
     feeCollection,
     fakOrdersEnabled,
     signer,
+    feePolicy,
   }: {
     preview: OrderPreview;
+    outcomeVersion: string;
     feeCollection: PredictFeatureFlags['feeCollection'];
     fakOrdersEnabled: boolean;
     signer: Signer;
+    feePolicy?: PredictFeePolicy;
   }): OrderPreview {
     const orderType = this.#shouldUseFakOrderType({
       permit2Enabled: feeCollection.permit2Enabled,
@@ -552,8 +758,10 @@ export class PolymarketProvider implements PredictProvider {
 
     const decoratedPreview: OrderPreview = {
       ...preview,
+      outcomeVersion,
       feeRateBps: getPreviewFeeRateBpsForProtocol(),
       orderType,
+      ...(feePolicy ? { feePolicy } : {}),
     };
 
     return this.isRateLimited(signer.address)
@@ -664,15 +872,25 @@ export class PolymarketProvider implements PredictProvider {
     throw new Error(error ?? PREDICT_ERROR_CODES.PLACE_ORDER_FAILED);
   }
 
-  async #submitOrder({
+  /**
+   * Submits an order on the protocol its market version routes to (see
+   * {@link #resolveTradeProtocol}). Order build, signing, allowances, fee
+   * authorization, and submission use `protocol`. The deposit-wallet setup
+   * beyond allowances, the legacy USDC.e read, and the legacy-Safe sweep use
+   * the CTF definition on both paths, because they move CTF-era assets that
+   * no v2 market changes.
+   */
+  async #submitTradeOrder({
     signer,
     preview,
     protocol,
   }: {
     signer: Signer;
     preview: OrderPreview;
-    protocol: PolymarketProtocolDefinition;
+    protocol: PolymarketTradeProtocol;
   }) {
+    const ctfProtocol =
+      protocol.key === 'positions' ? POLYMARKET_V2_PROTOCOL : protocol;
     const accountState = await this.getAccountState({
       ownerAddress: signer.address,
     });
@@ -704,6 +922,7 @@ export class PolymarketProvider implements PredictProvider {
       signerAddress: isDepositWallet
         ? tradingWalletAddress
         : getAddress(signer.address),
+      builderCode: preview.feePolicy?.builderCode,
       signatureType: isDepositWallet
         ? SignatureType.POLY_1271
         : SignatureType.POLY_GNOSIS_SAFE,
@@ -724,12 +943,23 @@ export class PolymarketProvider implements PredictProvider {
       address: signer.address,
     });
 
-    if (isDepositWallet && depositWalletSetupUpdatedState) {
-      await this.syncDepositWalletBalanceAllowanceForOrderIfNeeded({
-        protocol,
-        signerAddress: signer.address,
-        apiKey: signerApiKey,
-      });
+    if (isDepositWallet) {
+      // A positions sell refreshes the CONDITIONAL-V2 position balance even
+      // when the wallet setup did not change — see the sync method.
+      if (protocol.key === 'positions' && preview.side === Side.SELL) {
+        await this.syncDepositWalletPositionBalanceAllowanceForSell({
+          protocol,
+          tokenId: preview.outcomeTokenId,
+          signerAddress: signer.address,
+          apiKey: signerApiKey,
+        });
+      } else if (depositWalletSetupUpdatedState) {
+        await this.syncDepositWalletBalanceAllowanceForOrderIfNeeded({
+          protocol: ctfProtocol,
+          signerAddress: signer.address,
+          apiKey: signerApiKey,
+        });
+      }
     }
 
     const { feeCollection, fakOrdersEnabled } = this.#getFeatureFlags();
@@ -744,11 +974,7 @@ export class PolymarketProvider implements PredictProvider {
     let executor: string | undefined;
     let permit2FeeReady = false;
 
-    if (
-      preview.fees !== undefined &&
-      preview.fees.totalFee > 0 &&
-      shouldUsePermit2
-    ) {
+    if (shouldUsePermit2 && preview.fees && preview.fees.totalFee > 0) {
       const feeAmount = BigInt(
         parseUnits(preview.fees.totalFee.toString(), 6).toString(),
       );
@@ -779,7 +1005,7 @@ export class PolymarketProvider implements PredictProvider {
             signer,
             legacySafeAddress,
             depositWalletAddress: tradingWalletAddress,
-            protocol,
+            protocol: ctfProtocol,
           },
         );
 
@@ -789,29 +1015,30 @@ export class PolymarketProvider implements PredictProvider {
       try {
         const safeLegacyUsdceBalance = await this.#getLegacyUsdceBalance({
           safeAddress: tradingWalletAddress,
-          protocol,
+          protocol: ctfProtocol,
         });
         allowancesTx = await buildTradeAllowancesTx({
           signer,
           safeAddress: tradingWalletAddress,
-          protocol,
+          protocol: ctfProtocol,
+          tradeProtocol: protocol,
           safeUsdceBalance: safeLegacyUsdceBalance,
         });
         permit2AllowanceReady = true;
       } catch (allowanceError) {
         DevLogger.log(
-          'PolymarketProvider: Failed to generate v2 allowances transaction',
+          `PolymarketProvider: Failed to generate ${protocol.key} allowances transaction`,
           { error: allowanceError },
         );
         Logger.error(
           allowanceError instanceof Error
             ? allowanceError
             : new Error(String(allowanceError)),
-          this.getErrorContext('placeOrder:v2AllowancesTx', {
-            operation: 'generate_allowances_tx_v2',
+          this.getErrorContext(`placeOrder:${protocol.key}AllowancesTx`, {
+            operation: `generate_allowances_tx_${protocol.key}`,
           }),
         );
-        throw new Error('Failed to prepare v2 trade preflight');
+        throw new Error(`Failed to prepare ${protocol.key} trade preflight`);
       }
     }
 
@@ -866,10 +1093,132 @@ export class PolymarketProvider implements PredictProvider {
     return orderResult.response;
   }
 
+  /**
+   * Caches the market version of every outcome token in the given raw Gamma
+   * events — the one version-resolution function, reused on both paths that
+   * learn about markets: regular market fetches (before parsing) and the
+   * Gamma lookup that backs {@link #ensureOutcomeVersion}. Set-if-absent: a
+   * market's version never changes, and a payload in hand can be an older
+   * snapshot than an already-cached read. Markets whose payload omits the
+   * field are v1 — the default is applied here, at population time. Returns
+   * the versions it saw, so a lookup in progress can read them without
+   * awaiting its own cache entry.
+   */
+  #cacheMarketVersionsFromEvents(
+    events: PolymarketApiEvent[],
+  ): Map<string, string> {
+    const versions = new Map<string, string>();
+    for (const event of events) {
+      for (const market of event.markets ?? []) {
+        try {
+          const version = market.version ?? V1_MARKET_VERSION;
+          for (const outcomeTokenId of parseMarketOutcomeTokenIds(market)) {
+            versions.set(outcomeTokenId, version);
+            if (!this.#marketVersionsByOutcomeTokenId.has(outcomeTokenId)) {
+              this.#marketVersionsByOutcomeTokenId.set(
+                outcomeTokenId,
+                Promise.resolve(version),
+              );
+            }
+          }
+        } catch (error) {
+          // Token-id payloads are untrusted wire data — a malformed value
+          // must skip this market, not fail the listing. Parsing skips the
+          // same markets, and order-time resolution retries through
+          // #ensureOutcomeVersion on a cache miss.
+          DevLogger.log(
+            'PolymarketProvider: Failed to cache market version from outcome token ids',
+            {
+              error: error instanceof Error ? error.message : 'Unknown error',
+              eventId: event.id,
+              conditionId: market.conditionId,
+            },
+          );
+        }
+      }
+    }
+    return versions;
+  }
+
+  /**
+   * Resolves the Gamma market version of an outcome token, used before an
+   * order preview is built so routing reads only from the cache. Market
+   * fetches usually cover this — a sell holds a position whose market the
+   * session may never have parsed, so a cache miss reads Gamma by market
+   * id (once per market; failures stay uncached and retry).
+   */
+  async #ensureOutcomeVersion({
+    marketId,
+    outcomeTokenId,
+  }: {
+    marketId: string;
+    outcomeTokenId: string;
+  }): Promise<string> {
+    const cached = this.#marketVersionsByOutcomeTokenId.get(outcomeTokenId);
+    if (cached) {
+      return cached;
+    }
+
+    const version = getMarketDetailsFromGammaApi({ marketId })
+      .then(
+        (event) =>
+          // A token the fetched event does not describe is unknown — the CTF
+          // path, same as a market whose payload omits the version.
+          this.#cacheMarketVersionsFromEvents([event]).get(outcomeTokenId) ??
+          V1_MARKET_VERSION,
+      )
+      .catch((error) => {
+        DevLogger.log('PolymarketProvider: Failed to resolve market version', {
+          error: error instanceof Error ? error.message : 'Unknown error',
+          marketId,
+          outcomeTokenId,
+        });
+        // Don't pin a failed lookup for the session — retry on the next
+        // preview.
+        this.#marketVersionsByOutcomeTokenId.delete(outcomeTokenId);
+        throw error;
+      });
+    this.#marketVersionsByOutcomeTokenId.set(outcomeTokenId, version);
+    return version;
+  }
+
+  /**
+   * Chooses the trade protocol for an order from the Gamma market version
+   * stamped on its preview — no resolution happens at order time. Every
+   * provider preview carries the version (see previewOrder and
+   * previewMaxBuyOrder), so a preview without one is a programming error.
+   */
+  #resolveTradeProtocol({
+    preview,
+  }: {
+    preview: OrderPreview;
+  }): PolymarketTradeProtocol {
+    if (preview.outcomeVersion === undefined) {
+      // A loud failure beats silently routing an unknown version down the
+      // CTF path.
+      throw new Error(
+        `No market version on the preview for outcome token ${preview.outcomeTokenId}`,
+      );
+    }
+    return getPolymarketProtocolForMarketVersion(preview.outcomeVersion);
+  }
+
   public async getMarketDetails({
     marketId,
   }: {
     marketId: string;
+  }): Promise<PredictMarket> {
+    // Details always include v2 markets, so a position or deeplink can still
+    // open one while the kill switch hides it from listings.
+    return this.#getMarketDetails({ marketId, hideV2Markets: false });
+  }
+
+  async #getMarketDetails({
+    marketId,
+    hideV2Markets,
+  }: {
+    marketId: string;
+    hideV2Markets: boolean;
   }): Promise<PredictMarket> {
     if (!marketId) {
       throw new Error('marketId is required');
@@ -909,11 +1258,14 @@ export class PolymarketProvider implements PredictProvider {
 
       const teamLookup = this.#createTeamLookup(isSportsEvent);
 
+      this.#cacheMarketVersionsFromEvents([mergedEvent]);
+
       const [parsedMarket] = parsePolymarketEvents([mergedEvent], {
         category: PolymarketProvider.FALLBACK_CATEGORY,
         teamLookup,
         extendedSportsMarketsLeagues,
         enabledSportsMarketTypes: this.#getEnabledSportsMarketTypes(),
+        hideV2Markets,
       });
 
       if (!parsedMarket) {
@@ -941,8 +1293,11 @@ export class PolymarketProvider implements PredictProvider {
     }
 
     try {
+      // Highlights are a listing: with the kill switch on, an all-v2 market
+      // fails to parse and is dropped like any other failed id.
+      const hideV2Markets = this.#shouldHideV2Markets();
       const marketPromises = marketIds.map((marketId) =>
-        this.getMarketDetails({ marketId }).catch((error) => {
+        this.#getMarketDetails({ marketId, hideV2Markets }).catch((error) => {
           DevLogger.log(
             `PolymarketProvider: Failed to fetch market ${marketId}`,
             error,
@@ -959,12 +1314,14 @@ export class PolymarketProvider implements PredictProvider {
     } catch (error) {
       DevLogger.log('Error fetching markets by IDs:', error);
 
-      Logger.error(
-        error instanceof Error ? error : new Error(String(error)),
-        this.getErrorContext('getMarketsByIds', {
-          marketIdsCount: marketIds.length,
-        }),
-      );
+      if (!isPolymarketPauseError(error)) {
+        Logger.error(
+          error instanceof Error ? error : new Error(String(error)),
+          this.getErrorContext('getMarketsByIds', {
+            marketIdsCount: marketIds.length,
+          }),
+        );
+      }
 
       return [];
     }
@@ -972,7 +1329,7 @@ export class PolymarketProvider implements PredictProvider {
 
   public getActivity(
     _params: GetActivityParams & { address: string },
-  ): Promise<PredictActivity[]> {
+  ): Promise<PredictActivityPage> {
     return this.fetchActivity(_params);
   }
 
@@ -991,8 +1348,11 @@ export class PolymarketProvider implements PredictProvider {
       return cachedApiKey;
     }
 
-    const apiKeyCreds = await createApiKey({
+    const apiKeyCreds = createApiKey({
       address,
+    }).catch((error: unknown) => {
+      this.#apiKeysByProtocolAddress.delete(cacheKey);
+      throw error;
     });
     this.#apiKeysByProtocolAddress.set(cacheKey, apiKeyCreds);
     return apiKeyCreds;
@@ -1038,10 +1398,7 @@ export class PolymarketProvider implements PredictProvider {
           errorContext,
         );
       } else {
-        Logger.error(
-          error instanceof Error ? error : new Error(String(error)),
-          errorContext,
-        );
+        reportPredictError(error, errorContext);
       }
 
       throw error;
@@ -1064,12 +1421,14 @@ export class PolymarketProvider implements PredictProvider {
     } catch (error) {
       DevLogger.log('Error listing markets via Polymarket API:', error);
 
-      Logger.error(
-        error instanceof Error ? error : new Error(String(error)),
-        this.getErrorContext('listMarkets', {
-          hasAfterCursor: Boolean(params?.afterCursor),
-        }),
-      );
+      if (!isPolymarketPauseError(error)) {
+        Logger.error(
+          error instanceof Error ? error : new Error(String(error)),
+          this.getErrorContext('listMarkets', {
+            hasAfterCursor: Boolean(params?.afterCursor),
+          }),
+        );
+      }
 
       throw error;
     }
@@ -1093,13 +1452,15 @@ export class PolymarketProvider implements PredictProvider {
       // an empty list so the UI can keep static filters and hide dynamic ones.
       DevLogger.log('Error listing filter options via Polymarket API:', error);
 
-      Logger.error(
-        error instanceof Error ? error : new Error(String(error)),
-        this.getErrorContext('listFilterOptions', {
-          source: params.source,
-          slug,
-        }),
-      );
+      if (!isPolymarketPauseError(error)) {
+        Logger.error(
+          error instanceof Error ? error : new Error(String(error)),
+          this.getErrorContext('listFilterOptions', {
+            source: params.source,
+            slug,
+          }),
+        );
+      }
 
       return [];
     }
@@ -1130,12 +1491,14 @@ export class PolymarketProvider implements PredictProvider {
     } catch (error) {
       DevLogger.log('Error searching markets via Polymarket API:', error);
 
-      Logger.error(
-        error instanceof Error ? error : new Error(String(error)),
-        this.getErrorContext('searchMarkets', {
-          hasSearchQuery: Boolean(query),
-        }),
-      );
+      if (!isPolymarketPauseError(error)) {
+        Logger.error(
+          error instanceof Error ? error : new Error(String(error)),
+          this.getErrorContext('searchMarkets', {
+            hasSearchQuery: Boolean(query),
+          }),
+        );
+      }
 
       throw error;
     }
@@ -1162,7 +1525,9 @@ export class PolymarketProvider implements PredictProvider {
       );
 
       if (!response.ok) {
-        throw new Error('Failed to fetch series events');
+        throw new Error(
+          `Failed to fetch series events, request failed: ${response.status}`,
+        );
       }
 
       const responseData =
@@ -1185,21 +1550,26 @@ export class PolymarketProvider implements PredictProvider {
 
       const teamLookup = this.#createTeamLookup(liveSportsEnabled);
 
+      this.#cacheMarketVersionsFromEvents(events);
+
       return parsePolymarketEvents(events, {
         category: PolymarketProvider.FALLBACK_CATEGORY,
         teamLookup,
         extendedSportsMarketsLeagues: this.#getExtendedSportsMarketsLeagues(),
         enabledSportsMarketTypes: this.#getEnabledSportsMarketTypes(),
+        hideV2Markets: this.#shouldHideV2Markets(),
       });
     } catch (error) {
       DevLogger.log('Error fetching series events via Polymarket API:', error);
 
-      Logger.error(
-        error instanceof Error ? error : new Error(String(error)),
-        this.getErrorContext('getMarketSeries', {
-          seriesId: params.seriesId,
-        }),
-      );
+      if (!isPolymarketPauseError(error)) {
+        Logger.error(
+          error instanceof Error ? error : new Error(String(error)),
+          this.getErrorContext('getMarketSeries', {
+            seriesId: params.seriesId,
+          }),
+        );
+      }
 
       throw error;
     }
@@ -1223,12 +1593,15 @@ export class PolymarketProvider implements PredictProvider {
 
       const teamLookup = this.#createTeamLookup(liveSportsEnabled);
 
+      this.#cacheMarketVersionsFromEvents(events);
+
       const parsedMarkets = parsePolymarketEvents(events, {
         category: 'trending',
         sortMarketsBy: 'price',
         teamLookup,
         extendedSportsMarketsLeagues: this.#getExtendedSportsMarketsLeagues(),
         enabledSportsMarketTypes: this.#getEnabledSportsMarketTypes(),
+        hideV2Markets: this.#shouldHideV2Markets(),
       })
         .filter((m) => m.status === 'open' && m.outcomes.length > 0)
         .map((market) => {
@@ -1253,10 +1626,12 @@ export class PolymarketProvider implements PredictProvider {
     } catch (error) {
       DevLogger.log('Error fetching carousel markets:', error);
 
-      Logger.error(
-        error instanceof Error ? error : new Error(String(error)),
-        this.getErrorContext('getCarouselMarkets', {}),
-      );
+      if (!isPolymarketPauseError(error)) {
+        Logger.error(
+          error instanceof Error ? error : new Error(String(error)),
+          this.getErrorContext('getCarouselMarkets', {}),
+        );
+      }
 
       return [];
     }
@@ -1273,62 +1648,100 @@ export class PolymarketProvider implements PredictProvider {
       throw new Error('marketId parameter is required');
     }
 
-    try {
-      const { CLOB_ENDPOINT } = getPolymarketEndpoints();
-      const searchParams = new URLSearchParams({ market: marketId });
+    const searchParams = new URLSearchParams({ token_id: marketId });
 
-      if (typeof fidelity === 'number') {
-        searchParams.set('fidelity', String(fidelity));
-      }
+    // Data API v2 takes exactly one window form. An explicit range wins, as it
+    // did on the CLOB route; it is capped at 15 days, so long ranges (MAX)
+    // must use an interval preset.
+    if (startTs !== undefined && endTs !== undefined) {
+      searchParams.set('start', String(startTs));
+      searchParams.set('end', String(endTs));
+    } else if (interval) {
+      searchParams.set('interval', interval);
+    } else {
+      // Without a window the endpoint answers 400, so skip the request.
+      return [];
+    }
 
-      if (startTs !== undefined && endTs !== undefined) {
-        searchParams.set('startTs', String(startTs));
-        searchParams.set('endTs', String(endTs));
-      } else if (interval) {
-        searchParams.set('interval', interval);
-      }
-
-      const response = await fetchWithTimeout(
-        `${CLOB_ENDPOINT}/prices-history?${searchParams.toString()}`,
-        {
-          method: 'GET',
-        },
+    // Omitting bucket_seconds lets the server size the bucket to the window.
+    if (
+      typeof fidelity === 'number' &&
+      Number.isFinite(fidelity) &&
+      fidelity > 0
+    ) {
+      searchParams.set(
+        'bucket_seconds',
+        String(fidelityToBucketSeconds(fidelity)),
       );
+    }
 
-      if (!response.ok) {
-        throw new Error('Failed to get price history');
-      }
+    try {
+      const { DATA_API_ENDPOINT } = getPolymarketEndpoints();
+      const points: PredictPriceHistoryPoint[] = [];
+      let cursor: string | null = null;
+      let pages = 0;
 
-      const data = (await response.json()) as {
-        history?: { t?: number; p?: number }[];
-      };
+      do {
+        // A cursor is only valid alongside the original query parameters.
+        const pageParams = new URLSearchParams(searchParams);
+        if (cursor) {
+          pageParams.set('cursor', cursor);
+        }
 
-      if (!Array.isArray(data?.history)) {
-        return [];
-      }
+        const response = await fetchWithTimeout(
+          `${DATA_API_ENDPOINT}/v2/prices-history?${pageParams.toString()}`,
+          { method: 'GET' },
+        );
 
-      return data.history
-        .filter(
-          (entry): entry is { t: number; p: number } =>
-            typeof entry?.t === 'number' && typeof entry?.p === 'number',
-        )
-        .map((entry) => ({
-          timestamp: entry.t,
-          price: entry.p,
-        }));
+        if (!response.ok) {
+          // 429 and 503 carry Retry-After. The call makes no further request;
+          // the next attempt comes from the UI (remount or timeframe change).
+          throw new PolymarketPriceHistoryHttpError(
+            response.status,
+            response.headers?.get('Retry-After') ?? null,
+          );
+        }
+
+        const page = (await response.json()) as PolymarketPriceHistoryPage;
+        if (!Array.isArray(page?.data)) {
+          break;
+        }
+
+        for (const entry of page.data) {
+          if (
+            typeof entry?.timestamp === 'number' &&
+            Number.isFinite(entry.timestamp) &&
+            typeof entry?.price === 'number' &&
+            Number.isFinite(entry.price)
+          ) {
+            points.push({ timestamp: entry.timestamp, price: entry.price });
+          }
+        }
+
+        cursor = page.pagination?.next_cursor ?? null;
+        pages += 1;
+      } while (cursor && pages < PRICE_HISTORY_MAX_PAGES);
+
+      return points;
     } catch (error) {
       DevLogger.log('Error getting price history via Polymarket API:', error);
 
-      Logger.error(
-        error instanceof Error ? error : new Error(String(error)),
-        this.getErrorContext('getPriceHistory', {
-          marketId,
-          fidelity,
-          interval,
-          startTs,
-          endTs,
-        }),
-      );
+      if (!isPolymarketPauseError(error)) {
+        Logger.error(
+          error instanceof Error ? error : new Error(String(error)),
+          this.getErrorContext('getPriceHistory', {
+            marketId,
+            fidelity,
+            interval,
+            startTs,
+            endTs,
+            ...(error instanceof PolymarketPriceHistoryHttpError && {
+              status: error.status,
+              retryAfter: error.retryAfter,
+            }),
+          }),
+        );
+      }
 
       return [];
     }
@@ -1337,8 +1750,9 @@ export class PolymarketProvider implements PredictProvider {
   public async getCryptoPriceHistory(
     params: GetCryptoPriceHistoryParams,
   ): Promise<CryptoPriceHistoryPoint[]> {
-    const { symbol, eventStartTime, variant, endDate, twapWindowSeconds } =
-      params;
+    const { symbol, eventStartTime, endDate, twapWindowSeconds } = params;
+    const referenceWindow = resolveReferencePriceWindow(twapWindowSeconds);
+    const variant = resolveCryptoPriceVariant(params.variant, referenceWindow);
 
     try {
       const normalizedSymbol = symbol.trim().toUpperCase();
@@ -1355,9 +1769,9 @@ export class PolymarketProvider implements PredictProvider {
       if (endDate) {
         searchParams.set('endDate', endDate);
       }
-      if (twapWindowSeconds !== undefined) {
+      if (referenceWindow !== undefined) {
         searchParams.set('twapEnabled', 'true');
-        searchParams.set('twapLookbackSeconds', twapWindowSeconds.toString());
+        searchParams.set('twapLookbackSeconds', referenceWindow.toString());
       }
 
       const response = await fetchWithTimeout(
@@ -1365,7 +1779,9 @@ export class PolymarketProvider implements PredictProvider {
         { method: 'GET' },
       );
       if (!response.ok) {
-        throw new Error('Failed to get crypto price history');
+        throw new Error(
+          `Failed to get crypto price history, request failed: ${response.status}`,
+        );
       }
 
       const data: unknown = await response.json();
@@ -1410,7 +1826,7 @@ export class PolymarketProvider implements PredictProvider {
           normalizedError.message,
           errorContext,
         );
-      } else {
+      } else if (!isPolymarketPauseError(normalizedError)) {
         Logger.error(normalizedError, errorContext);
       }
 
@@ -1421,20 +1837,21 @@ export class PolymarketProvider implements PredictProvider {
   public async getCryptoTargetPrice(
     params: GetCryptoTargetPriceParams,
   ): Promise<number | null> {
+    const referenceWindow = resolveReferencePriceWindow(
+      params.twapWindowSeconds,
+    );
+
     try {
       const { CRYPTO_PRICE_ENDPOINT } = getPolymarketEndpoints();
       const queryParams = new URLSearchParams({
         symbol: params.symbol,
         eventStartTime: params.eventStartTime,
-        variant: params.variant,
+        variant: resolveCryptoPriceVariant(params.variant, referenceWindow),
         endDate: params.endDate,
       });
-      if (params.twapWindowSeconds !== undefined) {
+      if (referenceWindow !== undefined) {
         queryParams.set('twapEnabled', 'true');
-        queryParams.set(
-          'twapLookbackSeconds',
-          params.twapWindowSeconds.toString(),
-        );
+        queryParams.set('twapLookbackSeconds', referenceWindow.toString());
       }
 
       const response = await fetchWithTimeout(
@@ -1537,8 +1954,8 @@ export class PolymarketProvider implements PredictProvider {
     } catch (error) {
       DevLogger.log('Error getting prices via Polymarket API:', error);
 
-      Logger.error(
-        error instanceof Error ? error : new Error(String(error)),
+      reportPredictError(
+        error,
         this.getErrorContext('getPrices', {
           queriesCount: queries.length,
         }),
@@ -1564,6 +1981,7 @@ export class PolymarketProvider implements PredictProvider {
     receivedAmount,
     existingPosition,
     preview,
+    fromPreview = false,
   }: {
     address: string;
     type: OptimisticUpdateType.CREATE | OptimisticUpdateType.UPDATE;
@@ -1574,6 +1992,7 @@ export class PolymarketProvider implements PredictProvider {
     receivedAmount: number;
     existingPosition?: PredictPosition;
     preview: OrderPreview;
+    fromPreview?: boolean;
   }): Promise<void> {
     // Defensive check: should never create optimistic updates for claimable positions
     if (existingPosition?.claimable) {
@@ -1667,24 +2086,16 @@ export class PolymarketProvider implements PredictProvider {
       };
     }
 
-    // Store the optimistic update
-    let addressMapForUpdate =
-      this.#optimisticPositionUpdatesByAddress.get(address);
-    if (!addressMapForUpdate) {
-      addressMapForUpdate = new Map();
-      this.#optimisticPositionUpdatesByAddress.set(
-        address,
-        addressMapForUpdate,
-      );
-    }
-
-    addressMapForUpdate.set(outcomeTokenId, {
+    this.#getOrCreateOptimisticUpdates(address).set(outcomeTokenId, {
       type,
       outcomeTokenId,
+      outcomeId,
       marketId,
       timestamp: Date.now(),
       optimisticPosition,
       expectedSize, // The size we expect to see when API confirms
+      baselineSize: currentSize,
+      fromPreview,
     });
 
     DevLogger.log('PolymarketProvider: Created optimistic position update', {
@@ -1702,25 +2113,25 @@ export class PolymarketProvider implements PredictProvider {
     positionId,
     outcomeTokenId,
     marketId,
+    side,
+    baselineSize,
   }: {
     address: string;
     positionId: string;
     outcomeTokenId: string;
     marketId: string;
+    side?: Side;
+    baselineSize?: number;
   }): void {
-    let addressMap = this.#optimisticPositionUpdatesByAddress.get(address);
-    if (!addressMap) {
-      addressMap = new Map();
-      this.#optimisticPositionUpdatesByAddress.set(address, addressMap);
-    }
-
-    addressMap.set(outcomeTokenId, {
+    this.#getOrCreateOptimisticUpdates(address).set(outcomeTokenId, {
       type: OptimisticUpdateType.REMOVE,
       outcomeTokenId,
       marketId,
       timestamp: Date.now(),
       positionId,
       expectedSize: 0, // For REMOVE, we expect size to be 0 (position gone)
+      side,
+      baselineSize,
     });
 
     DevLogger.log(
@@ -1730,6 +2141,143 @@ export class PolymarketProvider implements PredictProvider {
         outcomeTokenId,
       },
     );
+  }
+
+  /**
+   * Track an order the API doesn't reflect yet. Preserves any existing
+   * optimistic overlay (`CREATE`, `UPDATE`, or `REMOVE`) so preview rows stay
+   * visible and sold rows stay hidden while settling continues.
+   */
+  #markPositionSettling({
+    address,
+    outcomeTokenId,
+    marketId,
+    side,
+    baselineSize,
+  }: {
+    address: string;
+    outcomeTokenId: string;
+    marketId: string;
+    side: Side;
+    baselineSize: number | undefined;
+  }): void {
+    const updates = this.#getOrCreateOptimisticUpdates(address);
+    const existing = updates.get(outcomeTokenId);
+
+    if (existing) {
+      updates.set(outcomeTokenId, {
+        ...existing,
+        timestamp: Date.now(),
+        side,
+        baselineSize,
+        fromPreview: false,
+        absentReadCount: undefined,
+      });
+    } else {
+      updates.set(outcomeTokenId, {
+        type: OptimisticUpdateType.SETTLE,
+        outcomeTokenId,
+        marketId,
+        timestamp: Date.now(),
+        expectedSize: baselineSize ?? 0,
+        side,
+        baselineSize,
+      });
+    }
+
+    DevLogger.log('PolymarketProvider: Waiting for position to settle', {
+      outcomeTokenId,
+      side,
+      baselineSize,
+    });
+  }
+
+  /**
+   * The API size of a position before an order. Returns `undefined` when the
+   * pre-order lookup failed so settlement does not treat existing shares as a
+   * fresh fill. For a real in-flight overlay (not a deposit preview), uses
+   * `Math.max(storedBaseline, position.size)` so a second order waits for its
+   * own fill instead of settling on the first order's size.
+   */
+  #getApiPositionSize({
+    address,
+    outcomeTokenId,
+    position,
+    lookupSucceeded,
+  }: {
+    address: string;
+    outcomeTokenId: string;
+    position?: PredictPosition;
+    lookupSucceeded: boolean;
+  }): number | undefined {
+    if (!lookupSucceeded) {
+      return undefined;
+    }
+    if (!position?.optimistic) {
+      return position?.size ?? 0;
+    }
+    const existingUpdate =
+      this.#getOptimisticUpdates(address)?.get(outcomeTokenId);
+    if (!existingUpdate) {
+      return position.size;
+    }
+    if (existingUpdate.fromPreview) {
+      return existingUpdate.baselineSize;
+    }
+    if (existingUpdate.baselineSize === undefined) {
+      return undefined;
+    }
+    return Math.max(existingUpdate.baselineSize, position.size);
+  }
+
+  #getOptimisticUpdates(
+    address: string,
+  ): Map<string, OptimisticPositionUpdate> | undefined {
+    return this.#optimisticPositionUpdatesByAddress.get(address.toLowerCase());
+  }
+
+  #getOrCreateOptimisticUpdates(
+    address: string,
+  ): Map<string, OptimisticPositionUpdate> {
+    const key = address.toLowerCase();
+    let updates = this.#optimisticPositionUpdatesByAddress.get(key);
+    if (!updates) {
+      updates = new Map();
+      this.#optimisticPositionUpdatesByAddress.set(key, updates);
+    }
+    return updates;
+  }
+
+  #deleteOptimisticUpdatesIfEmpty(address: string): void {
+    const key = address.toLowerCase();
+    if (this.#optimisticPositionUpdatesByAddress.get(key)?.size === 0) {
+      this.#optimisticPositionUpdatesByAddress.delete(key);
+    }
+  }
+
+  /**
+   * Whether an order placed by `address` is still waiting for the positions
+   * API to reflect it. Ends when a positions read sees the change, or after
+   * `OPTIMISTIC_UPDATE_TIMEOUT_MS`. Strictly read-only so `refetchInterval`
+   * checks never drop timed-out overlays before `getPositions` runs.
+   */
+  public isPositionsSettling(address: string): boolean {
+    const updates = this.#getOptimisticUpdates(address);
+    if (!updates) {
+      return false;
+    }
+
+    const now = Date.now();
+    for (const update of updates.values()) {
+      if (
+        now - update.timestamp <= OPTIMISTIC_UPDATE_TIMEOUT_MS &&
+        update.side !== undefined
+      ) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   /**
@@ -1775,6 +2323,7 @@ export class PolymarketProvider implements PredictProvider {
       receivedAmount: preview.minAmountReceived,
       existingPosition,
       preview,
+      fromPreview: true,
     });
   }
 
@@ -1784,9 +2333,10 @@ export class PolymarketProvider implements PredictProvider {
    * when a deposit or order fails.
    */
   clearOptimisticPosition(address: string, outcomeTokenId: string): void {
-    const addressMap = this.#optimisticPositionUpdatesByAddress.get(address);
+    const addressMap = this.#getOptimisticUpdates(address);
     if (addressMap) {
       addressMap.delete(outcomeTokenId);
+      this.#deleteOptimisticUpdatesIfEmpty(address);
     }
   }
 
@@ -1816,7 +2366,7 @@ export class PolymarketProvider implements PredictProvider {
 
   /**
    * Apply optimistic position updates to the API positions
-   * Handles CREATE, UPDATE, and REMOVE operations
+   * Handles CREATE, UPDATE, REMOVE, and SETTLE operations
    */
   private applyOptimisticPositionUpdates({
     address,
@@ -1824,29 +2374,34 @@ export class PolymarketProvider implements PredictProvider {
     claimable,
     marketId,
     outcomeId,
+    isCompleteRead = true,
   }: {
     address: string;
     positions: PredictPosition[];
     claimable?: boolean;
     marketId?: string;
     outcomeId?: string;
+    isCompleteRead?: boolean;
   }): PredictPosition[] {
-    const optimisticUpdates =
-      this.#optimisticPositionUpdatesByAddress.get(address);
+    const optimisticUpdates = this.#getOptimisticUpdates(address);
 
     if (!optimisticUpdates || optimisticUpdates.size === 0) {
       return positions;
     }
 
     const now = Date.now();
-    const TIMEOUT_MS = 1 * 60 * 1000; // 1 minute
     const result: PredictPosition[] = [...positions];
     const updatesToRemove: string[] = [];
+    // Only a complete, unfiltered read of active positions can show that a
+    // sold position is gone; a filtered, claimable, or page-capped read may
+    // simply exclude it.
+    const isUnfilteredActiveRead =
+      isCompleteRead && !claimable && !marketId && !outcomeId;
 
     // Process each optimistic update
     optimisticUpdates.forEach((update, outcomeTokenId) => {
-      // Safety timeout: Remove updates older than TIMEOUT_MS
-      if (now - update.timestamp > TIMEOUT_MS) {
+      // Safety timeout: Remove updates older than OPTIMISTIC_UPDATE_TIMEOUT_MS
+      if (now - update.timestamp > OPTIMISTIC_UPDATE_TIMEOUT_MS) {
         updatesToRemove.push(outcomeTokenId);
         DevLogger.log(
           'PolymarketProvider: Removing optimistic update due to timeout',
@@ -1860,7 +2415,9 @@ export class PolymarketProvider implements PredictProvider {
 
       // Check if this update matches the query filters
       const matchesFilter =
-        (!outcomeId || update.outcomeTokenId === outcomeId) &&
+        (!outcomeId ||
+          update.outcomeId === outcomeId ||
+          update.outcomeTokenId === outcomeId) &&
         (!marketId || outcomeId || update.marketId === marketId);
 
       const apiPositionIndex = result.findIndex(
@@ -1870,9 +2427,43 @@ export class PolymarketProvider implements PredictProvider {
       switch (update.type) {
         case OptimisticUpdateType.CREATE:
         case OptimisticUpdateType.UPDATE: {
-          if (apiPositionIndex >= 0) {
-            const apiPosition = result[apiPositionIndex];
+          const apiPosition =
+            apiPositionIndex >= 0 ? result[apiPositionIndex] : undefined;
 
+          if (update.side === Side.BUY) {
+            const hasSettled =
+              update.baselineSize !== undefined &&
+              !claimable &&
+              apiPosition !== undefined &&
+              apiPosition.size > update.baselineSize;
+
+            if (hasSettled) {
+              updatesToRemove.push(outcomeTokenId);
+              DevLogger.log(
+                'PolymarketProvider: API position updated, removing optimistic update',
+                {
+                  outcomeTokenId,
+                  apiSize: apiPosition.size,
+                  baselineSize: update.baselineSize,
+                },
+              );
+            } else if (
+              update.optimisticPosition &&
+              !claimable &&
+              matchesFilter
+            ) {
+              if (apiPositionIndex >= 0 && apiPosition) {
+                if (apiPosition.size < update.optimisticPosition.size) {
+                  result[apiPositionIndex] = update.optimisticPosition;
+                }
+              } else {
+                result.push(update.optimisticPosition);
+              }
+            }
+            break;
+          }
+
+          if (apiPositionIndex >= 0 && apiPosition) {
             // Check if API position reflects our update
             if (this.isApiPositionUpdated(apiPosition, update)) {
               // API has been updated, remove optimistic update
@@ -1903,12 +2494,52 @@ export class PolymarketProvider implements PredictProvider {
         case OptimisticUpdateType.REMOVE: {
           if (apiPositionIndex >= 0) {
             // Position still exists in API, remove it from results (optimistic removal)
+            update.absentReadCount = 0;
             result.splice(apiPositionIndex, 1);
-          } else {
-            // Position not in this API response
-            // This is expected - the position should be gone!
-            // Keep the optimistic update active so it filters the position from other queries
-            // It will be cleaned up by the timeout (5 minutes)
+          } else if (update.side !== undefined && isUnfilteredActiveRead) {
+            // Require two consecutive complete unfiltered reads omitting the
+            // position so a stale lag between polls cannot re-expose it.
+            const absentReadCount = (update.absentReadCount ?? 0) + 1;
+            update.absentReadCount = absentReadCount;
+            if (absentReadCount >= 2) {
+              if (update.side === Side.BUY) {
+                optimisticUpdates.set(outcomeTokenId, {
+                  type: OptimisticUpdateType.SETTLE,
+                  outcomeTokenId,
+                  marketId: update.marketId,
+                  timestamp: update.timestamp,
+                  expectedSize: 0,
+                  side: Side.BUY,
+                  baselineSize: 0,
+                });
+              } else {
+                updatesToRemove.push(outcomeTokenId);
+              }
+            }
+          }
+          // Otherwise keep the update active so it filters the position from
+          // other queries until the timeout
+          break;
+        }
+
+        case OptimisticUpdateType.SETTLE: {
+          if (update.baselineSize === undefined) {
+            break;
+          }
+          const apiPosition =
+            apiPositionIndex >= 0 ? result[apiPositionIndex] : undefined;
+          const { baselineSize } = update;
+          const hasSettled =
+            update.side === Side.BUY
+              ? !claimable &&
+                apiPosition !== undefined &&
+                apiPosition.size > baselineSize
+              : update.side === Side.SELL &&
+                (apiPosition !== undefined
+                  ? !claimable && apiPosition.size < baselineSize
+                  : isUnfilteredActiveRead);
+          if (hasSettled) {
+            updatesToRemove.push(outcomeTokenId);
           }
           break;
         }
@@ -1921,18 +2552,114 @@ export class PolymarketProvider implements PredictProvider {
         optimisticUpdates.delete(tokenId);
       });
 
-      if (optimisticUpdates.size === 0) {
-        this.#optimisticPositionUpdatesByAddress.delete(address);
-      }
+      this.#deleteOptimisticUpdatesIfEmpty(address);
     }
 
     return result;
   }
 
+  /**
+   * Follows `/v2/positions` opaque `next_cursor` pages for a single status
+   * filter, up to `PREDICT_POSITIONS_MAX_PAGES` pages.
+   */
+  async #fetchPositionPages({
+    dataApiEndpoint,
+    predictAddress,
+    limit,
+    status,
+    outcomeId,
+    marketId,
+  }: {
+    dataApiEndpoint: string;
+    predictAddress: string;
+    limit: number;
+    status?: string;
+    outcomeId?: string;
+    marketId?: string;
+  }): Promise<{ positions: PolymarketPositionV2[]; isComplete: boolean }> {
+    const positions: PolymarketPositionV2[] = [];
+    let cursor: string | undefined;
+    let isComplete = true;
+    for (let page = 0; page < PREDICT_POSITIONS_MAX_PAGES; page += 1) {
+      const queryParams = new URLSearchParams({
+        limit: limit.toString(),
+        user: predictAddress,
+        sortBy: 'CURRENT_VALUE',
+      });
+
+      if (status) {
+        queryParams.set('status', status);
+      }
+
+      // Use condition (conditionId/outcomeId) if provided for targeted fetch.
+      // This is mutually exclusive with event_id (marketId).
+      if (outcomeId) {
+        queryParams.set('condition', outcomeId);
+      } else if (marketId) {
+        queryParams.set('event_id', marketId);
+      }
+
+      if (cursor) {
+        queryParams.set('cursor', cursor);
+      }
+
+      const positionsUrl = `${dataApiEndpoint}/v2/positions?${queryParams.toString()}`;
+      const response = await fetchWithTimeout(
+        positionsUrl,
+        {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+        },
+        { timeoutMs: POLYMARKET_READ_TIMEOUT_MS },
+      );
+
+      if (!response.ok) {
+        throw new Error(
+          `Failed to get positions, request failed: ${response.status}`,
+        );
+      }
+      const positionsText = await response.text();
+      let pageData: PolymarketDataApiV2Response<PolymarketPositionV2>;
+      try {
+        pageData = JSON.parse(
+          positionsText,
+        ) as PolymarketDataApiV2Response<PolymarketPositionV2>;
+      } catch (parseError) {
+        const snippet = positionsText.slice(0, 200).replace(/\s+/gu, ' ');
+        DevLogger.log('PolymarketProvider: non-JSON positions response', {
+          url: positionsUrl,
+          status: response.status,
+          contentType: response.headers.get('content-type'),
+          bodySnippet: snippet,
+        });
+        throw new Error(
+          `Polymarket positions returned non-JSON (status ${response.status}): ${snippet}`,
+        );
+      }
+
+      if (!pageData || !Array.isArray(pageData.data)) {
+        throw new Error('Invalid positions response');
+      }
+
+      positions.push(...pageData.data);
+
+      cursor = pageData.pagination?.next_cursor ?? undefined;
+      if (!cursor) {
+        break;
+      }
+      if (page === PREDICT_POSITIONS_MAX_PAGES - 1) {
+        isComplete = false;
+      }
+    }
+
+    return { positions, isComplete };
+  }
+
   public async getPositions({
     address,
-    limit = 100, // todo: reduce this once we've decided on the pagination approach
-    offset = 0,
+    limit = PREDICT_POSITIONS_PAGE_SIZE,
     claimable,
     marketId,
     outcomeId,
@@ -1947,59 +2674,108 @@ export class PolymarketProvider implements PredictProvider {
       this.#getCachedAccountState(address)?.address ??
       (await this.getAccountState({ ownerAddress: address })).address;
 
-    const queryParams = new URLSearchParams({
-      limit: limit.toString(),
-      offset: offset.toString(),
-      user: predictAddress,
-      sortBy: 'CURRENT',
-    });
-
-    if (claimable !== undefined) {
-      queryParams.set('redeemable', claimable.toString());
-    }
-
-    // Use market (conditionId/outcomeId) if provided for targeted fetch
-    // This is mutually exclusive with eventId (marketId)
-    if (outcomeId) {
-      queryParams.set('market', outcomeId);
-    } else if (marketId) {
-      queryParams.set('eventId', marketId);
-    }
-
-    const positionsUrl = `${DATA_API_ENDPOINT}/positions?${queryParams.toString()}`;
-    const response = await fetchWithTimeout(positionsUrl, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    });
-
-    if (!response.ok) {
-      throw new Error('Failed to get positions');
-    }
-    const positionsText = await response.text();
-    let positionsData: PolymarketPosition[];
-    try {
-      positionsData = JSON.parse(positionsText) as PolymarketPosition[];
-    } catch (parseError) {
-      const snippet = positionsText.slice(0, 200).replace(/\s+/gu, ' ');
-      DevLogger.log('PolymarketProvider: non-JSON positions response', {
-        url: positionsUrl,
-        status: response.status,
-        contentType: response.headers.get('content-type'),
-        bodySnippet: snippet,
-      });
-      throw new Error(
-        `Polymarket positions returned non-JSON (status ${response.status}): ${snippet}`,
-      );
-    }
-
     const teamLookup = this.#createTeamLookup(
       this.#getSupportedLeagues().length > 0,
     );
 
+    // A claimable read walks `REDEEMABLE` (every still-held settled position,
+    // losers included) and its `REDEEMABLE_LOST` subset (settled with no
+    // payout): the subset is the only per-row signal that tells a partial
+    // payout from a loser. Everything else keeps the v2 default (the OPEN
+    // superset) or the explicit OPEN filter.
+    const statusFilters = !claimable
+      ? [claimable === false ? 'OPEN' : undefined]
+      : ['REDEEMABLE', 'REDEEMABLE_LOST'];
+
+    const walks = await Promise.all(
+      statusFilters.map((status) =>
+        this.#fetchPositionPages({
+          dataApiEndpoint: DATA_API_ENDPOINT,
+          predictAddress,
+          limit,
+          status,
+          outcomeId,
+          marketId,
+        }),
+      ),
+    );
+    const isCompleteRead = walks.every((walk) => walk.isComplete);
+
+    // The lost walk overlaps the first; keep each token's first occurrence.
+    // Pages within a walk are trusted (keyset-ordered, distinct by contract).
+    const positions: PolymarketPositionV2[] = [];
+    const seenTokenIds = new Set<string>();
+    for (const walk of walks) {
+      for (const row of walk.positions) {
+        if (!seenTokenIds.has(row.token_id)) {
+          positions.push(row);
+        }
+      }
+      for (const row of walk.positions) {
+        seenTokenIds.add(row.token_id);
+      }
+    }
+
+    const mappedPositions = mapPolymarketPositionsV2(positions);
+
+    // Without a complete wallet-wide lost walk (default reads, or a claimable
+    // read capped at PREDICT_POSITIONS_MAX_PAGES), check each candidate's
+    // condition on its own: that returns at most one row per outcome token,
+    // so the page cap cannot hide it. A failed check fails the read, so a
+    // transient error is retried instead of being cached as LOST.
+    const walletLostWalk = claimable ? walks[1] : undefined;
+    const scopedConditionIds = walletLostWalk?.isComplete
+      ? []
+      : [
+          ...new Set(
+            mappedPositions
+              .filter((position) =>
+                isPartialPayoutCandidate({
+                  claimable: position.redeemable,
+                  cashPnl: position.cashPnl,
+                  currentValue: position.currentValue,
+                  curPrice: position.curPrice,
+                }),
+              )
+              .map((position) => position.conditionId),
+          ),
+        ];
+    const scopedLostWalks = await Promise.all(
+      scopedConditionIds.map(async (conditionId) =>
+        this.#fetchPositionPages({
+          dataApiEndpoint: DATA_API_ENDPOINT,
+          predictAddress,
+          limit,
+          status: 'REDEEMABLE_LOST',
+          outcomeId: conditionId,
+        }),
+      ),
+    );
+    const checkedConditionIds = new Set(
+      scopedConditionIds.filter(
+        (_, index) => scopedLostWalks[index].isComplete,
+      ),
+    );
+    const lostTokenIds = new Set(
+      [walletLostWalk, ...scopedLostWalks].flatMap(
+        (walk) => walk?.positions.map((row) => row.token_id) ?? [],
+      ),
+    );
+    const positionsWithSettledLoss = mappedPositions.map((position) => {
+      if (!position.redeemable) {
+        return position;
+      }
+      if (lostTokenIds.has(position.asset)) {
+        return { ...position, settledLoss: true };
+      }
+      return walletLostWalk?.isComplete ||
+        checkedConditionIds.has(position.conditionId)
+        ? { ...position, settledLoss: false }
+        : position;
+    });
+
     const parsedPositions = await parsePolymarketPositions({
-      positions: positionsData,
+      positions: positionsWithSettledLoss,
       teamLookup,
     });
 
@@ -2010,6 +2786,7 @@ export class PolymarketProvider implements PredictProvider {
       claimable,
       marketId,
       outcomeId,
+      isCompleteRead,
     });
 
     return positionsWithOptimisticUpdates;
@@ -2018,8 +2795,8 @@ export class PolymarketProvider implements PredictProvider {
   private async fetchActivity({
     address,
     limit = PREDICT_ACTIVITY_PAGE_SIZE,
-    offset = 0,
-  }: GetActivityParams & { address: string }): Promise<PredictActivity[]> {
+    cursor,
+  }: GetActivityParams & { address: string }): Promise<PredictActivityPage> {
     const { DATA_API_ENDPOINT } = getPolymarketEndpoints();
 
     if (!address) {
@@ -2031,49 +2808,88 @@ export class PolymarketProvider implements PredictProvider {
         this.#getCachedAccountState(address)?.address ??
         (await this.getAccountState({ ownerAddress: address })).address;
 
-      const queryParams = new URLSearchParams({
-        user: predictAddress,
-        excludeLostRedeems: 'true',
-        limit: String(limit),
-        offset: String(offset),
-      });
+      const fetchPage = async (
+        pageCursor?: string,
+      ): Promise<PredictActivityPage> => {
+        const queryParams = new URLSearchParams({
+          user: predictAddress,
+          limit: String(limit),
+        });
 
-      const response = await fetchWithTimeout(
-        `${DATA_API_ENDPOINT}/activity?${queryParams.toString()}`,
-        {
-          method: 'GET',
-          headers: {
-            'Content-Type': 'application/json',
+        if (pageCursor) {
+          queryParams.set('cursor', pageCursor);
+        }
+
+        const response = await fetchWithTimeout(
+          `${DATA_API_ENDPOINT}/v2/activity?${queryParams.toString()}`,
+          {
+            method: 'GET',
+            headers: {
+              'Content-Type': 'application/json',
+            },
           },
-        },
-      );
+        );
 
-      if (!response.ok) {
-        throw new Error('Failed to get activity');
+        if (!response.ok) {
+          throw new Error(
+            `Failed to get activity, request failed: ${response.status}`,
+          );
+        }
+
+        const activityRaw =
+          (await response.json()) as PolymarketDataApiV2Response<PolymarketActivityV2>;
+
+        if (!activityRaw || !Array.isArray(activityRaw.data)) {
+          throw new Error('Invalid activity response');
+        }
+
+        const parsedActivity = parsePolymarketActivity(
+          mapPolymarketActivityV2(activityRaw.data),
+        );
+
+        if (!Array.isArray(parsedActivity)) {
+          throw new Error('Invalid parsed activity response');
+        }
+
+        return {
+          activities: parsedActivity,
+          nextCursor: activityRaw.pagination?.next_cursor ?? undefined,
+        };
+      };
+
+      // Lost redeems are dropped client-side (mapPolymarketActivityV2), so a
+      // fetched page can filter down to zero rows while its envelope still
+      // carries a next_cursor. Returning that page as-is would report another
+      // page to useInfiniteQuery, but an empty list never trips FlatList
+      // onEndReached, so remaining history would never load. Keep following
+      // the cursor here until a page survives filtering or the API reports
+      // exhaustion, and return the last fetched page so the UI continues from
+      // its cursor. The hop count is capped (PREDICT_ACTIVITY_MAX_EMPTY_PAGE_HOPS)
+      // so a pathological upstream that always returns a cursor with no visible
+      // rows cannot loop unbounded; after the cap the last empty page is
+      // returned as-is rather than silently truncating history.
+      let page = await fetchPage(cursor);
+      let emptyPageHops = 0;
+
+      while (
+        page.activities.length === 0 &&
+        page.nextCursor !== undefined &&
+        emptyPageHops < PREDICT_ACTIVITY_MAX_EMPTY_PAGE_HOPS
+      ) {
+        emptyPageHops += 1;
+        page = await fetchPage(page.nextCursor);
       }
 
-      const activityRaw = (await response.json()) as unknown;
-
-      if (!Array.isArray(activityRaw)) {
-        throw new Error('Invalid activity response');
-      }
-
-      const parsedActivity = parsePolymarketActivity(
-        activityRaw as PolymarketApiActivity[],
-      );
-
-      if (!Array.isArray(parsedActivity)) {
-        throw new Error('Invalid parsed activity response');
-      }
-
-      return parsedActivity;
+      return page;
     } catch (error) {
       DevLogger.log('Error getting activity via Polymarket API:', error);
 
-      Logger.error(
-        error instanceof Error ? error : new Error(String(error)),
-        this.getErrorContext('fetchActivity'),
-      );
+      if (!isPolymarketPauseError(error)) {
+        Logger.error(
+          error instanceof Error ? error : new Error(String(error)),
+          this.getErrorContext('fetchActivity'),
+        );
+      }
 
       throw error;
     }
@@ -2090,8 +2906,8 @@ export class PolymarketProvider implements PredictProvider {
       this.#getCachedAccountState(address)?.address ??
       (await this.getAccountState({ ownerAddress: address })).address;
 
-    const response = await fetchWithTimeout(
-      `${DATA_API_ENDPOINT}/upnl?user=${predictAddress}`,
+    const pnlResponse = await fetchWithTimeout(
+      `${DATA_API_ENDPOINT}/v2/user-pnl?user=${predictAddress}`,
       {
         method: 'GET',
         headers: {
@@ -2100,17 +2916,53 @@ export class PolymarketProvider implements PredictProvider {
       },
     );
 
-    if (!response.ok) {
-      throw new Error('Failed to fetch unrealized P&L');
+    if (!pnlResponse.ok) {
+      throw new Error(
+        `Failed to fetch unrealized P&L, request failed: ${pnlResponse.status}`,
+      );
     }
 
-    const data = (await response.json()) as UnrealizedPnL[];
+    const pnlData = (await pnlResponse.json()) as PolymarketUserPnlV2Response;
 
-    if (!Array.isArray(data)) {
-      throw new Error('No unrealized P&L data found');
+    // Only a response that is not an object is unusable. A valid envelope
+    // whose series is missing (data: null, or points absent/not an array)
+    // simply means the user has no PnL history, so cashUpnl stays missing
+    // rather than the query erroring.
+    if (!pnlData || typeof pnlData !== 'object' || Array.isArray(pnlData)) {
+      throw new Error('Invalid unrealized P&L response');
     }
 
-    return data[0];
+    // cashUpnl is the latest point's unrealized_pnl; a null value stays
+    // missing — never coerce it to zero.
+    const latestPoint = Array.isArray(pnlData.data?.points)
+      ? pnlData.data.points.at(-1)
+      : undefined;
+    const cashUpnl = latestPoint?.unrealized_pnl ?? undefined;
+
+    // percentUpnl mirrors the portfolio header formula (getPositionsPnl):
+    // (Σ current_value − Σ entry_cost) / Σ entry_cost over open positions.
+    const openPositions = await this.getPositions({
+      address,
+      claimable: false,
+    });
+    const totals = openPositions.reduce(
+      (acc, position) => ({
+        currentValue: acc.currentValue + position.currentValue,
+        initialValue: acc.initialValue + position.initialValue,
+      }),
+      { currentValue: 0, initialValue: 0 },
+    );
+    const percentUpnl =
+      totals.initialValue > 0
+        ? ((totals.currentValue - totals.initialValue) / totals.initialValue) *
+          100
+        : undefined;
+
+    return {
+      user: predictAddress,
+      cashUpnl,
+      percentUpnl,
+    };
   }
 
   public async previewOrder(
@@ -2118,6 +2970,14 @@ export class PolymarketProvider implements PredictProvider {
       signer: Signer;
     },
   ): Promise<OrderPreview> {
+    // Fail fast on an unresolvable market version — before the CLOB round
+    // trip. Market fetches usually covered this; a sell's market may need
+    // one Gamma read (cached).
+    const outcomeVersion = await this.#ensureOutcomeVersion({
+      marketId: params.marketId,
+      outcomeTokenId: params.outcomeTokenId,
+    });
+
     const { feeCollection, fakOrdersEnabled } = this.#getFeatureFlags();
     const basePreview = await previewOrder({
       ...params,
@@ -2126,9 +2986,11 @@ export class PolymarketProvider implements PredictProvider {
 
     return this.#decorateOrderPreview({
       preview: basePreview,
+      outcomeVersion,
       feeCollection,
       fakOrdersEnabled,
       signer: params.signer,
+      feePolicy: params.feePolicy,
     });
   }
 
@@ -2138,6 +3000,10 @@ export class PolymarketProvider implements PredictProvider {
     },
   ): Promise<OrderPreview | null> {
     const { signer, ...previewParams } = params;
+    const outcomeVersion = await this.#ensureOutcomeVersion({
+      marketId: params.marketId,
+      outcomeTokenId: params.outcomeTokenId,
+    });
     const { feeCollection, fakOrdersEnabled } = this.#getFeatureFlags();
     const basePreview = await previewMaxBuyOrder({
       ...previewParams,
@@ -2150,9 +3016,11 @@ export class PolymarketProvider implements PredictProvider {
 
     return this.#decorateOrderPreview({
       preview: basePreview,
+      outcomeVersion,
       feeCollection,
       fakOrdersEnabled,
       signer,
+      feePolicy: params.feePolicy,
     });
   }
 
@@ -2164,6 +3032,7 @@ export class PolymarketProvider implements PredictProvider {
 
     // Check existing position for both BUY and SELL to validate claimable status
     let existingPosition: PredictPosition | undefined;
+    let positionLookupSucceeded = false;
     if (side === Side.BUY) {
       this.#buyOrderInProgressByAddress.set(signer.address, true);
     }
@@ -2175,6 +3044,7 @@ export class PolymarketProvider implements PredictProvider {
         outcomeId: preview.outcomeId,
         limit: 5,
       });
+      positionLookupSucceeded = true;
       existingPosition = positions.find(
         (p) => p.outcomeTokenId === outcomeTokenId,
       );
@@ -2211,21 +3081,28 @@ export class PolymarketProvider implements PredictProvider {
     }
 
     try {
-      const protocol = this.#getProtocol();
-      const orderResponse = await this.#submitOrder({
+      const protocol = this.#resolveTradeProtocol({ preview });
+      const orderResponse = await this.#submitTradeOrder({
         signer,
         preview,
         protocol,
       });
 
+      const normalizedSpentAmount = normalizeFillAmount(
+        orderResponse.makingAmount,
+      );
+      const normalizedReceivedAmount = normalizeFillAmount(
+        orderResponse.takingAmount,
+      );
+
       if (side === Side.BUY) {
         this.#lastBuyOrderTimestampByAddress.set(signer.address, Date.now());
 
-        if (orderResponse.makingAmount && orderResponse.takingAmount) {
-          try {
-            const spentAmount = parseFloat(orderResponse.makingAmount);
-            const receivedAmount = parseFloat(orderResponse.takingAmount);
+        const spentAmount = parseFloat(normalizedSpentAmount);
+        const receivedAmount = parseFloat(normalizedReceivedAmount);
 
+        if (isPositiveAmount(spentAmount) && isPositiveAmount(receivedAmount)) {
+          try {
             await this.createOrUpdateOptimisticPosition({
               address: signer.address,
               type: existingPosition
@@ -2255,6 +3132,21 @@ export class PolymarketProvider implements PredictProvider {
               }),
             );
           }
+        } else {
+          // The relayer accepted the order without fill amounts, so there is
+          // nothing reliable to show yet: wait for the API to report the fill.
+          this.#markPositionSettling({
+            address: signer.address,
+            outcomeTokenId,
+            marketId: preview.marketId,
+            side: Side.BUY,
+            baselineSize: this.#getApiPositionSize({
+              address: signer.address,
+              outcomeTokenId,
+              position: existingPosition,
+              lookupSucceeded: positionLookupSucceeded,
+            }),
+          });
         }
       } else if (positionId) {
         this.removeOptimisticPosition({
@@ -2262,6 +3154,16 @@ export class PolymarketProvider implements PredictProvider {
           positionId,
           outcomeTokenId,
           marketId: preview.marketId,
+          side: Side.SELL,
+          baselineSize: existingPosition?.size ?? 0,
+        });
+      } else if (existingPosition) {
+        this.#markPositionSettling({
+          address: signer.address,
+          outcomeTokenId,
+          marketId: preview.marketId,
+          side: Side.SELL,
+          baselineSize: existingPosition.size,
         });
       }
 
@@ -2269,8 +3171,8 @@ export class PolymarketProvider implements PredictProvider {
         success: true,
         response: {
           id: orderResponse.orderID ?? '',
-          spentAmount: orderResponse.makingAmount ?? '0',
-          receivedAmount: orderResponse.takingAmount ?? '0',
+          spentAmount: normalizedSpentAmount,
+          receivedAmount: normalizedReceivedAmount,
           txHashes: orderResponse.transactionsHashes,
         },
       } as OrderResult;
@@ -2295,15 +3197,95 @@ export class PolymarketProvider implements PredictProvider {
     }
   }
 
+  async #resolveClaimMarketVersions(
+    positions: PredictPosition[],
+  ): Promise<ClaimMarketVersions> {
+    // Gamma is fetched per event id (`position.marketId`) and shared across
+    // positions; versions are keyed by condition id because one event can
+    // hold several markets. A failed or unmatched lookup keeps the CTF claim.
+    const eventMarkets = new Map<string, Promise<PolymarketApiMarket[]>>();
+
+    const getMarketsForEvent = (
+      marketId: string,
+    ): Promise<PolymarketApiMarket[]> => {
+      const cached = eventMarkets.get(marketId);
+      if (cached) {
+        return cached;
+      }
+
+      const markets = getMarketDetailsFromGammaApi({ marketId })
+        .then((event) => event.markets ?? [])
+        .catch((error) => {
+          DevLogger.log('PolymarketProvider: claim version lookup failed', {
+            marketId,
+            error: error instanceof Error ? error.message : 'Unknown error',
+          });
+          return [];
+        });
+      eventMarkets.set(marketId, markets);
+      return markets;
+    };
+
+    const versions = await Promise.all(
+      positions.map(async (position) => {
+        const markets = await getMarketsForEvent(position.marketId);
+        const market = markets.find(
+          (candidate) => candidate.conditionId === position.outcomeId,
+        );
+
+        return [
+          position.outcomeId,
+          market?.version === V2_MARKET_VERSION ? V2_MARKET_VERSION : undefined,
+        ] as const;
+      }),
+    );
+
+    return Object.fromEntries(versions);
+  }
+
+  /**
+   * While the Protocol V2 kill switch is on, v2 positions stay unclaimed and
+   * the rest are claimed. Throws `MARKET_UNAVAILABLE` when no winning
+   * position is left, so the user is never sent a claim that pays nothing.
+   * With the switch off, every position is claimed.
+   */
+  #excludeV2ClaimPositions(
+    positions: PredictPosition[],
+    marketVersions: ClaimMarketVersions,
+  ): PredictPosition[] {
+    if (!this.#shouldHideV2Markets()) {
+      return positions;
+    }
+
+    const claimPositions = positions.filter(
+      (position) => marketVersions[position.outcomeId] !== V2_MARKET_VERSION,
+    );
+
+    if (!claimPositions.some(isActionableClaimablePosition)) {
+      throw new Error(PREDICT_ERROR_CODES.MARKET_UNAVAILABLE);
+    }
+
+    return claimPositions;
+  }
+
   public async prepareClaim(
     params: ClaimOrderParams,
   ): Promise<ClaimOrderResponse> {
     try {
-      const { positions, signer } = params;
+      const { positions: requestedPositions, signer } = params;
       const protocol = this.#getProtocol();
 
-      if (!positions || positions.length === 0) {
+      if (!requestedPositions || requestedPositions.length === 0) {
         throw new Error('No positions provided for claim');
+      }
+
+      // Settled losers add redeem calls but no payout. Plan only payable positions.
+      const positions = requestedPositions.filter(
+        isActionableClaimablePosition,
+      );
+
+      if (positions.length === 0) {
+        throw new Error('No payable positions provided for claim');
       }
 
       if (!signer?.address) {
@@ -2325,17 +3307,25 @@ export class PolymarketProvider implements PredictProvider {
         safeAddress,
         protocol,
       });
+      const marketVersions = await this.#resolveClaimMarketVersions(positions);
+      const claimPositions = this.#excludeV2ClaimPositions(
+        positions,
+        marketVersions,
+      );
       const claimTransaction = await buildClaimTransaction({
         signer,
-        positions,
+        positions: claimPositions,
         safeAddress,
         protocol,
+        marketVersions,
         safeLegacyUsdceBalance,
       });
 
       return {
         chainId: POLYGON_MAINNET_CHAIN_ID,
         transactions: [claimTransaction],
+        positions: claimPositions,
+        marketVersions,
       };
     } catch (error) {
       // Log error for debugging
@@ -2413,11 +3403,18 @@ export class PolymarketProvider implements PredictProvider {
       );
     }
 
+    let batchCount = 0;
+    let callCount = 0;
+    let confirmedBatchCount = 0;
+    let failedBatchIndex: number | null = null;
+
     try {
+      const marketVersions = await this.#resolveClaimMarketVersions(positions);
       const calls = await planDepositWalletClaim({
         positions,
         walletAddress: accountState.address,
         protocol,
+        marketVersions,
       });
 
       DevLogger.log(
@@ -2433,23 +3430,64 @@ export class PolymarketProvider implements PredictProvider {
         },
       );
 
-      const executeResponse = await executeDepositWalletBatch({
-        signer,
-        walletAddress: accountState.address,
-        calls,
-      });
-      const transactionID =
-        getDepositWalletRelayerTransactionId(executeResponse);
+      // CLAIM_MAX_CALLS_PER_BATCH stays below the relayer's request cap to
+      // leave room for redeem gas costs.
+      // CLAIM_MAX_ROUTER_CALLS_PER_BATCH covers the inferred limit on V2 redeems.
+      const batches = batchDepositWalletClaimCalls(calls);
+      batchCount = batches.length;
+      callCount = calls.length;
+      let transactionHash: Hex | undefined;
 
-      if (!transactionID) {
-        throw new Error(
-          'Polymarket deposit wallet claim response missing transactionID',
+      for (const [batchIndex, batchCalls] of batches.entries()) {
+        failedBatchIndex = batchIndex;
+        const isLastBatch = batchIndex === batches.length - 1;
+        const executeResponse = await executeDepositWalletBatch({
+          signer,
+          walletAddress: accountState.address,
+          calls: batchCalls,
+        });
+        const transactionID =
+          getDepositWalletRelayerTransactionId(executeResponse);
+
+        if (!transactionID) {
+          throw new Error(
+            'Polymarket deposit wallet claim response missing transactionID',
+          );
+        }
+
+        // A later batch signs a fresh relayer nonce and its redeems can depend
+        // on this batch's approvals, so every batch but the last has to reach
+        // STATE_CONFIRMED before the next one is submitted. The last one only
+        // needs a hash: the transaction record confirms it on its own.
+        transactionHash = await waitForDepositWalletTransaction({
+          transactionID,
+          requireCompletion: !isLastBatch,
+          ...(isLastBatch
+            ? {}
+            : { maxPolls: CLAIM_BATCH_CONFIRMATION_MAX_POLLS }),
+        });
+        if (!isLastBatch) {
+          confirmedBatchCount += 1;
+        }
+        failedBatchIndex = null;
+
+        DevLogger.log(
+          'PolymarketProvider: Deposit wallet claim batch submitted',
+          {
+            operation: 'deposit_wallet_claim_publish',
+            transactionId: transactionMeta.id,
+            relayerTransactionID: transactionID,
+            batchIndex,
+            batchCount: batches.length,
+            batchCallCount: batchCalls.length,
+            transactionHash,
+          },
         );
       }
 
-      const transactionHash = await waitForDepositWalletTransaction({
-        transactionID,
-      });
+      if (!transactionHash) {
+        throw new Error('Polymarket deposit wallet claim submitted no batches');
+      }
 
       DevLogger.log(
         'PolymarketProvider: Deposit wallet claim publish submitted',
@@ -2459,14 +3497,14 @@ export class PolymarketProvider implements PredictProvider {
           signerAddress: signer.address,
           depositWalletAddress: accountState.address,
           transactionId: transactionMeta.id,
-          relayerTransactionID: transactionID,
           positionCount: positions.length,
           callCount: calls.length,
+          batchCount: batches.length,
           transactionHash,
         },
       );
 
-      return { transactionHash };
+      return { transactionHash, batchCount };
     } catch (error) {
       DevLogger.log('PolymarketProvider: Deposit wallet claim publish failed', {
         operation: 'deposit_wallet_claim_publish',
@@ -2475,6 +3513,8 @@ export class PolymarketProvider implements PredictProvider {
         depositWalletAddress: accountState.address,
         transactionId: transactionMeta.id,
         positionCount: positions.length,
+        callCount,
+        batchCount,
         error: error instanceof Error ? error.message : 'Unknown error',
       });
 
@@ -2484,11 +3524,170 @@ export class PolymarketProvider implements PredictProvider {
           operation: 'deposit_wallet_claim_publish',
           walletType: 'deposit-wallet',
           positionCount: positions.length,
+          batchCount,
+          confirmedBatchCount,
+          failedBatchIndex,
+          batchWaitTimedOut:
+            error instanceof DepositWalletTransactionWaitTimeoutError,
         }),
       );
 
       throw error;
     }
+  }
+
+  public async sweepClaimLosers({
+    positions,
+    signer,
+  }: {
+    positions: PredictPosition[];
+    signer: Signer;
+  }): Promise<string[]> {
+    const addressKey = signer.address.toLowerCase();
+    if (this.#claimLoserSweepsInFlight.has(addressKey)) {
+      return [];
+    }
+
+    const deadlineMs = Date.now() + CLAIM_LOSER_SWEEP_BUDGET_MS;
+    const submitByMs = deadlineMs - CLAIM_LOSER_SWEEP_MIN_REMAINING_MS;
+    const losingPositions = positions.filter(
+      (position) => position.status === PredictPositionStatus.LOST,
+    );
+    if (losingPositions.length === 0) {
+      return [];
+    }
+
+    const sweptPositionIds: string[] = [];
+    let failedBatchIndex: number | null = null;
+    let batchCount = 0;
+    const operation = 'deposit_wallet_claim_loser_sweep';
+
+    this.#claimLoserSweepsInFlight.add(addressKey);
+    try {
+      const accountState = await this.getAccountState({
+        ownerAddress: signer.address,
+      });
+      if (accountState.walletType !== 'deposit-wallet') {
+        return [];
+      }
+
+      const marketVersions =
+        await this.#resolveClaimMarketVersions(losingPositions);
+      const sweepPositions = this.#shouldHideV2Markets()
+        ? losingPositions.filter(
+            ({ outcomeId }) => marketVersions[outcomeId] !== V2_MARKET_VERSION,
+          )
+        : losingPositions;
+
+      if (sweepPositions.length === 0) {
+        return sweptPositionIds;
+      }
+
+      const walletAddress = accountState.address;
+      const protocol = this.#getProtocol();
+      const calls = await planDepositWalletClaim({
+        positions: sweepPositions,
+        walletAddress,
+        protocol,
+        marketVersions,
+      });
+      const batches = batchDepositWalletClaimCalls(calls);
+      batchCount = batches.length;
+
+      const { ctfPositions, v2Positions } = partitionClaimPositions({
+        positions: sweepPositions,
+        marketVersions,
+      });
+      const redeemPositions = [...ctfPositions, ...v2Positions];
+      const isRedeemCall = (call: { target: string }) => {
+        const target = call.target.toLowerCase();
+        return [
+          protocol.claim.standardTarget,
+          protocol.claim.negRiskTarget,
+          POLYMARKET_POSITIONS_PROTOCOL.contracts.router,
+        ].some((redeemTarget) => redeemTarget.toLowerCase() === target);
+      };
+      // Count redeems from the calls so approvals or a later non-redeem call
+      // cannot shift the position-to-call mapping.
+      if (calls.filter(isRedeemCall).length !== redeemPositions.length) {
+        throw new Error('Loser sweep planned an unexpected redeem call count');
+      }
+      let redeemOffset = 0;
+
+      for (const [batchIndex, batchCalls] of batches.entries()) {
+        failedBatchIndex = batchIndex;
+        if (Date.now() > submitByMs) {
+          throw new DepositWalletBatchSubmissionDeadlineError();
+        }
+
+        const response = await executeDepositWalletBatch({
+          signer,
+          walletAddress,
+          calls: batchCalls,
+          submitByMs,
+        });
+        const transactionID = getDepositWalletRelayerTransactionId(response);
+        if (!transactionID) {
+          throw new Error(
+            'Polymarket deposit wallet loser sweep response missing transactionID',
+          );
+        }
+
+        await waitForDepositWalletTransaction({
+          transactionID,
+          requireCompletion: true,
+          deadlineMs,
+          maxPolls: Math.min(
+            CLAIM_BATCH_CONFIRMATION_MAX_POLLS,
+            Math.max(
+              0,
+              Math.ceil(
+                (deadlineMs - Date.now()) /
+                  DEPOSIT_WALLET_TRANSACTION_POLL_INTERVAL_MS,
+              ),
+            ),
+          ),
+        });
+        const redeemedCount = batchCalls.filter(isRedeemCall).length;
+        const confirmedPositions = redeemPositions.slice(
+          redeemOffset,
+          redeemOffset + redeemedCount,
+        );
+        for (const position of confirmedPositions) {
+          this.removeOptimisticPosition({
+            address: signer.address,
+            positionId: position.id,
+            outcomeTokenId: position.outcomeTokenId,
+            marketId: position.marketId,
+          });
+          sweptPositionIds.push(position.id);
+        }
+        redeemOffset += redeemedCount;
+      }
+    } catch (error) {
+      const errorContext = this.getErrorContext('sweepClaimLosers', {
+        operation,
+        walletType: 'deposit-wallet',
+        positionCount: losingPositions.length,
+        batchCount,
+        failedBatchIndex,
+      });
+      if (
+        error instanceof DepositWalletBatchSubmissionDeadlineError ||
+        error instanceof DepositWalletTransactionWaitTimeoutError
+      ) {
+        Logger.log(error.message, errorContext);
+      } else {
+        Logger.error(
+          error instanceof Error ? error : new Error(String(error)),
+          errorContext,
+        );
+      }
+    } finally {
+      this.#claimLoserSweepsInFlight.delete(addressKey);
+    }
+
+    return sweptPositionIds;
   }
 
   private async syncDepositWalletBalanceAllowanceForSignerIfNeeded({
@@ -2562,7 +3761,11 @@ export class PolymarketProvider implements PredictProvider {
   public async isEligible(): Promise<GeoBlockResponse> {
     const { GEOBLOCK_API_ENDPOINT } = getPolymarketEndpoints();
 
-    const response = await fetchWithTimeout(GEOBLOCK_API_ENDPOINT);
+    const response = await fetchWithTimeout(
+      GEOBLOCK_API_ENDPOINT,
+      {},
+      { timeoutMs: POLYMARKET_GEOBLOCK_TIMEOUT_MS },
+    );
     if (!response.ok) {
       throw new Error(
         `Polymarket geoblock check failed with status ${response.status}`,
@@ -2583,6 +3786,8 @@ export class PolymarketProvider implements PredictProvider {
       );
     }
 
+    clearPolymarketEdgeBlocked();
+
     return { isEligible: payload.blocked === false, country: payload.country };
   }
 
@@ -2602,7 +3807,7 @@ export class PolymarketProvider implements PredictProvider {
     status: PredictTradeStatusValue;
     failureReason?: string;
   }): void {
-    const properties = {
+    const properties = withLegacyPredictVenue({
       [PredictEventProperties.STATUS]: status,
       [PredictEventProperties.TRANSACTION_TYPE]:
         PredictEventValues.TRANSACTION_TYPE.MM_PREDICT_WALLET_CREATION,
@@ -2612,7 +3817,7 @@ export class PolymarketProvider implements PredictProvider {
         failureReason && {
           [PredictEventProperties.FAILURE_REASON]: failureReason,
         }),
-    };
+    });
 
     analytics.trackEvent(
       AnalyticsEventBuilder.createEventBuilder(
@@ -2743,20 +3948,31 @@ export class PolymarketProvider implements PredictProvider {
       limit: '1',
     });
     const response = await fetchWithTimeout(
-      `${DATA_API_ENDPOINT}/activity?${queryParams.toString()}`,
+      `${DATA_API_ENDPOINT}/v2/activity?${queryParams.toString()}`,
+      {},
+      { timeoutMs: POLYMARKET_READ_TIMEOUT_MS },
     );
 
     if (!response.ok) {
-      throw new Error('Failed to fetch Polymarket activity');
+      throw new Error(
+        `Failed to fetch Polymarket activity, request failed: ${response.status}`,
+      );
     }
 
     const activityRaw: unknown = await response.json();
 
-    if (!Array.isArray(activityRaw)) {
-      throw new Error('Polymarket activity response must be an array');
+    if (
+      !activityRaw ||
+      typeof activityRaw !== 'object' ||
+      !Array.isArray((activityRaw as PolymarketDataApiV2Response<unknown>).data)
+    ) {
+      throw new Error('Polymarket activity response must be a v2 envelope');
     }
 
-    return activityRaw.length > 0;
+    return (
+      ((activityRaw as PolymarketDataApiV2Response<unknown>).data?.length ??
+        0) > 0
+    );
   }
 
   public async getAccountState(
@@ -2869,11 +4085,22 @@ export class PolymarketProvider implements PredictProvider {
     }
 
     const protocol = this.#getProtocol();
-    const accountState =
-      this.#getCachedAccountState(address) ??
-      (await this.getAccountState({ ownerAddress: address }));
+    let accountState = this.#getCachedAccountState(address);
 
-    if (accountState.walletType === 'safe') {
+    if (!accountState) {
+      try {
+        accountState = await this.getAccountState({ ownerAddress: address });
+      } catch (error) {
+        if (!isPolymarketPauseError(error) && !arePolymarketRequestsPaused()) {
+          throw error;
+        }
+        // In an edge-blocked region getAccountState's Polymarket activity probe
+        // cannot decide between legacy Safe and deposit wallet. Fall through to
+        // reading both on-chain balances without caching an indeterminate state.
+      }
+    }
+
+    if (accountState?.walletType === 'safe') {
       const [pusdBalance, legacyUsdceBalance] = await Promise.all([
         getBalance({
           address: accountState.address,
@@ -2891,15 +4118,26 @@ export class PolymarketProvider implements PredictProvider {
       );
     }
 
-    const depositPusdRaw = await getRawBalance({
-      address: accountState.address,
-      tokenAddress: protocol.collateral.tradingToken,
-    });
+    const depositWalletAddress =
+      accountState?.address ??
+      (await resolveDepositWalletAddress({
+        ownerAddress: getAddress(address),
+      }));
+
+    // Deposit-wallet collateral and the legacy Safe code check share no data.
+    // Overlap them so the balance read waits for one round trip. Legacy
+    // collateral is read only after that Safe is known to exist.
     const legacySafeAddress = computeProxyAddress(address);
-    const legacySafeDeployed = await isSmartContractAddress(
-      legacySafeAddress,
-      numberToHex(POLYGON_MAINNET_CHAIN_ID),
-    );
+    const [depositPusdRaw, legacySafeDeployed] = await Promise.all([
+      getRawBalance({
+        address: depositWalletAddress,
+        tokenAddress: protocol.collateral.tradingToken,
+      }),
+      isSmartContractAddress(
+        legacySafeAddress,
+        numberToHex(POLYGON_MAINNET_CHAIN_ID),
+      ),
+    ]);
 
     let legacyPusdRaw = 0n;
     let legacyUsdceRaw = 0n;
@@ -3016,7 +4254,8 @@ export class PolymarketProvider implements PredictProvider {
   }: {
     ownerAddress: string;
     depositWalletAddress: Hex;
-    protocol: PolymarketProtocolDefinition;
+    /** Chooses the allowance requirements the preflight repairs. */
+    protocol: PolymarketTradeProtocol;
     getSigner: (address?: string) => Signer;
     operation?: string;
   }): Promise<boolean> {
@@ -3244,6 +4483,53 @@ export class PolymarketProvider implements PredictProvider {
     }
   }
 
+  /**
+   * Refreshes the CONDITIONAL-V2 position balance before a positions sell.
+   * Runs even when the wallet setup did not change — the position can move
+   * on chain without this order touching allowances, and a stale CLOB view
+   * makes the relayer reject the sell. Buys use the collateral sync in
+   * {@link syncDepositWalletBalanceAllowanceForOrderIfNeeded}, which is
+   * protocol-independent.
+   */
+  private async syncDepositWalletPositionBalanceAllowanceForSell({
+    protocol,
+    tokenId,
+    signerAddress,
+    apiKey,
+  }: {
+    protocol: typeof POLYMARKET_POSITIONS_PROTOCOL;
+    tokenId: string;
+    signerAddress: string;
+    apiKey: ApiKeyCreds;
+  }): Promise<void> {
+    try {
+      await syncDepositWalletPositionBalanceAllowance({
+        protocol,
+        signerAddress,
+        apiKey,
+        tokenId,
+      });
+    } catch (error) {
+      DevLogger.log(
+        'PolymarketProvider: Deposit wallet positions order balance-allowance sync failed',
+        {
+          operation: 'deposit_wallet_positions_order_balance_allowance_sync',
+          error: error instanceof Error ? error.message : 'Unknown error',
+        },
+      );
+      Logger.error(
+        error instanceof Error ? error : new Error(String(error)),
+        this.getErrorContext(
+          'placeOrder:depositWalletPositionsBalanceAllowanceSync',
+          {
+            operation: 'deposit_wallet_positions_order_balance_allowance_sync',
+            walletType: 'deposit-wallet',
+          },
+        ),
+      );
+    }
+  }
+
   public async syncDepositWalletBalanceAllowanceForDepositTransaction({
     transactionMeta,
     signerAddress,
@@ -3345,6 +4631,50 @@ export class PolymarketProvider implements PredictProvider {
     };
   }
 
+  /**
+   * Builds the Safe withdraw call that `signWithdraw` would sign, with a
+   * pre-validated owner signature, so gas fee tokens can be quoted before the
+   * user signs. Deposit-wallet withdraws return `undefined` because the
+   * relayer pays their gas.
+   *
+   * @param params - The parameters.
+   * @param params.amountRaw - The pUSD amount to withdraw, in raw units.
+   * @param params.signer - The Safe owner.
+   * @returns The call to simulate, or `undefined` for deposit wallets.
+   */
+  public async getWithdrawSimulation({
+    amountRaw,
+    signer,
+  }: GetWithdrawSimulationParams): Promise<GetWithdrawSimulationResponse> {
+    const protocol = this.#getProtocol();
+    const accountState =
+      this.#getCachedAccountState(signer.address) ??
+      (await this.getAccountState({ ownerAddress: signer.address }));
+
+    if (accountState.walletType === 'deposit-wallet') {
+      return undefined;
+    }
+
+    const safeLegacyUsdceBalance = await this.#getLegacyUsdceBalance({
+      safeAddress: accountState.address,
+      protocol,
+    });
+    const { to, data } = await buildUnsignedWithdrawTransaction({
+      signer,
+      safeAddress: accountState.address,
+      requestedAmountRaw: amountRaw,
+      protocol,
+      safeLegacyUsdceBalance,
+    });
+
+    return {
+      chainId: CHAIN_IDS.POLYGON,
+      from: signer.address as Hex,
+      to,
+      data,
+    };
+  }
+
   public subscribeToGameUpdates(
     gameId: string,
     callback: GameUpdateCallback,
@@ -3389,16 +4719,70 @@ export class PolymarketProvider implements PredictProvider {
     callback: CryptoPriceUpdateCallback,
     options?: CryptoPriceSubscriptionOptions,
   ): () => void {
-    return options
-      ? WebSocketManager.getInstance().subscribeToCryptoPrices(
-          symbols,
-          callback,
-          options,
-        )
-      : WebSocketManager.getInstance().subscribeToCryptoPrices(
-          symbols,
-          callback,
-        );
+    const websocketManager = WebSocketManager.getInstance();
+    let cancelled = false;
+    let unsubscribe = () => {
+      cancelled = true;
+    };
+    const address = this.#getSelectedAddress();
+    if (!address) {
+      DevLogger.log(
+        'PolymarketProvider: PolyBolt crypto prices need a selected account',
+      );
+      return unsubscribe;
+    }
+
+    this.getApiKey({ address })
+      .then((credentials) => {
+        if (cancelled) {
+          return;
+        }
+
+        this.#cryptoFeedClobCredentials = credentials;
+        websocketManager.useCryptoFeed({
+          mode: 'polybolt',
+          credentials: this.#withChainlinkApiKey(credentials),
+        });
+        unsubscribe = options
+          ? websocketManager.subscribeToCryptoPrices(symbols, callback, options)
+          : websocketManager.subscribeToCryptoPrices(symbols, callback);
+      })
+      .catch((error: unknown) => {
+        DevLogger.log('PolymarketProvider: PolyBolt API key request failed', {
+          error,
+        });
+      });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }
+
+  /**
+   * Hands the crypto price feed the current Chainlink key from remote flags.
+   * Call it when the flags change: PolyBolt reads the key only from a
+   * connection's first auth frame, so a key that arrives or rotates opens a
+   * new connection. An unchanged key does nothing.
+   */
+  public refreshCryptoPriceFeedCredentials(): void {
+    if (!this.#cryptoFeedClobCredentials) {
+      return;
+    }
+
+    WebSocketManager.getInstance().updateCryptoFeedCredentials(
+      this.#withChainlinkApiKey(this.#cryptoFeedClobCredentials),
+    );
+  }
+
+  #withChainlinkApiKey(credentials: ApiKeyCreds): PolyBoltCredentials {
+    const { chainlinkApiKey } = this.#getFeatureFlags();
+    return {
+      apiKey: credentials.apiKey,
+      secret: credentials.secret,
+      passphrase: credentials.passphrase,
+      ...(chainlinkApiKey && { chainlinkApiKey }),
+    };
   }
 
   public subscribeToConnectionStatus(

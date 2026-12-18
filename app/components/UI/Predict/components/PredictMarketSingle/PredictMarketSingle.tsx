@@ -2,6 +2,7 @@ import {
   Box,
   BoxAlignItems,
   BoxFlexDirection,
+  FontWeight,
   Text,
   TextColor,
   TextVariant,
@@ -71,7 +72,7 @@ const SemiCircleYesPercentage = ({
 
   return (
     <Box
-      twClassName="relative items-center justify-end"
+      className="relative items-center justify-end"
       style={{ width: size, height: size / 2 }}
     >
       <Svg width={size} height={size / 2} style={tw.style('absolute')}>
@@ -236,9 +237,9 @@ const PredictMarketSingle: React.FC<PredictMarketSingleProps> = ({
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="flex-1 gap-3"
+            className="flex-1 gap-3"
           >
-            <Box twClassName="w-10 h-10 rounded-lg bg-muted overflow-hidden">
+            <Box className="size-10 overflow-hidden rounded-lg bg-muted">
               {getImageUrl() ? (
                 <Image
                   source={{ uri: getImageUrl() }}
@@ -247,13 +248,14 @@ const PredictMarketSingle: React.FC<PredictMarketSingleProps> = ({
                   recyclingKey={getImageUrl()}
                 />
               ) : (
-                <Box twClassName="w-full h-full bg-muted" />
+                <Box className="size-full bg-muted" />
               )}
             </Box>
             <Text
               variant={TextVariant.BodyMd}
               color={TextColor.TextDefault}
-              style={tw.style('flex-1 font-medium')}
+              fontWeight={FontWeight.Medium}
+              style={tw.style('flex-1')}
               numberOfLines={2}
             >
               {getTitle()}

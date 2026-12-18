@@ -25,7 +25,7 @@ jest.mock('../sdk', () => ({
   },
 }));
 
-jest.mock('@consensys/on-ramp-sdk', () => ({
+jest.mock('@metamask/money-mvmt-sdk', () => ({
   RegionsService: {
     prototype: {
       getCountries: jest.fn(),

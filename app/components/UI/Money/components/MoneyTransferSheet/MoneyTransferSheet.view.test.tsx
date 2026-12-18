@@ -1,0 +1,292 @@
+import '../../../../../../tests/component-view/mocks';
+import { fireEvent, waitFor } from '@testing-library/react-native';
+import Engine from '../../../../../core/Engine';
+import Routes from '../../../../../constants/navigation/Routes';
+import { describeForPlatforms } from '../../../../../../tests/component-view/platform';
+import {
+  clearPendingTransactions,
+  pendingTransaction,
+  PREDICT_FUNDING_PENDING_TX_ID,
+  PredictFundingRendererTestIds,
+  renderMoneyTransferSheetView,
+  restorePredictFundingEngine,
+  seedEngineTransactions,
+  switchPredictVenue,
+  type PredictFundingVenue,
+} from '../../../../../../tests/component-view/renderers/predictFunding';
+import { MoneyTransferSheetTestIds } from './MoneyTransferSheet.testIds';
+import NavigationService from '../../../../../core/NavigationService';
+import { strings } from '../../../../../../locales/i18n';
+import {
+  subscribeToDesignSystemToast,
+  type DesignSystemToastCopy,
+} from '../../../../../../tests/component-view/designSystemToastBridge';
+import {
+  MONEY_TEST_EVM_ACCOUNT_ADDRESS,
+  withMoneyWithdrawState,
+} from '../../../../../../tests/component-view/presets/moneyAccount';
+
+const routeProbe = (routeName: string) => `route-${routeName}`;
+
+const mockDepositWithConfirmation = jest.mocked(
+  Engine.context.PredictController.depositWithConfirmation,
+);
+
+const openSheet = async (
+  venue: PredictFundingVenue,
+  options: { pending?: boolean; predictTradingEnabled?: boolean } = {},
+) => {
+  const transactions = options.pending ? [pendingTransaction()] : [];
+  const rejectRequest = seedEngineTransactions(transactions);
+  const view = renderMoneyTransferSheetView({
+    venue,
+    transactions,
+    predictTradingEnabled: options.predictTradingEnabled,
+  });
+  fireEvent.press(
+    await view.findByTestId(PredictFundingRendererTestIds.OPEN_SHEET),
+  );
+  await view.findByTestId(MoneyTransferSheetTestIds.CONTAINER);
+  return { ...view, rejectRequest };
+};
+
+describeForPlatforms('MoneyTransferSheet Predict funding gate', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    // Reset first so a previous test's queued mockResolvedValueOnce cannot
+    // pre-empt this test's base implementation.
+    mockDepositWithConfirmation
+      .mockReset()
+      .mockResolvedValue(undefined as never);
+  });
+
+  afterEach(() => {
+    restorePredictFundingEngine();
+  });
+
+  describe('while Polymarket is active', () => {
+    it('offers the Predictions account transfer', async () => {
+      const { getByTestId } = await openSheet('polymarket');
+
+      expect(
+        getByTestId(MoneyTransferSheetTestIds.PREDICTIONS_ACCOUNT_OPTION),
+      ).toBeEnabled();
+      expect(
+        getByTestId(MoneyTransferSheetTestIds.BETWEEN_ACCOUNTS_OPTION),
+      ).toBeOnTheScreen();
+    });
+
+    it('opens the Predict deposit confirmation and starts the deposit', async () => {
+      const { getByTestId, findByTestId } = await openSheet('polymarket');
+
+      fireEvent.press(
+        getByTestId(MoneyTransferSheetTestIds.PREDICTIONS_ACCOUNT_OPTION),
+      );
+
+      expect(
+        await findByTestId(routeProbe(Routes.PREDICT.ROOT)),
+      ).toBeOnTheScreen();
+      await waitFor(() =>
+        expect(mockDepositWithConfirmation).toHaveBeenCalledTimes(1),
+      );
+    });
+
+    it('still lands on the confirmation when the deposit fails to start', async () => {
+      mockDepositWithConfirmation.mockRejectedValueOnce(
+        new Error('deposit failed'),
+      );
+      const { getByTestId, findByTestId, queryByTestId } =
+        await openSheet('polymarket');
+
+      fireEvent.press(
+        getByTestId(MoneyTransferSheetTestIds.PREDICTIONS_ACCOUNT_OPTION),
+      );
+
+      expect(
+        await findByTestId(routeProbe(Routes.PREDICT.ROOT)),
+      ).toBeOnTheScreen();
+      await waitFor(() =>
+        expect(mockDepositWithConfirmation).toHaveBeenCalledTimes(1),
+      );
+      expect(queryByTestId(MoneyTransferSheetTestIds.CONTAINER)).toBeNull();
+    });
+
+    it('does not render the Predictions account transfer while Predict trading is off', async () => {
+      const { queryByTestId, getByTestId } = await openSheet('polymarket', {
+        predictTradingEnabled: false,
+      });
+
+      expect(
+        getByTestId(MoneyTransferSheetTestIds.BETWEEN_ACCOUNTS_OPTION),
+      ).toBeOnTheScreen();
+      expect(
+        queryByTestId(MoneyTransferSheetTestIds.PREDICTIONS_ACCOUNT_OPTION),
+      ).toBeNull();
+    });
+  });
+
+  describe('while Kalshi is active without a funding implementation', () => {
+    it('does not render the Predictions account transfer', async () => {
+      const { queryByTestId, getByTestId } = await openSheet('kalshi');
+
+      expect(
+        queryByTestId(MoneyTransferSheetTestIds.PREDICTIONS_ACCOUNT_OPTION),
+      ).toBeNull();
+      expect(
+        getByTestId(MoneyTransferSheetTestIds.BETWEEN_ACCOUNTS_OPTION),
+      ).toBeOnTheScreen();
+    });
+
+    it('removes the transfer when the Active Venue moves to Kalshi while the sheet is open', async () => {
+      const view = await openSheet('polymarket');
+      expect(
+        view.getByTestId(MoneyTransferSheetTestIds.PREDICTIONS_ACCOUNT_OPTION),
+      ).toBeOnTheScreen();
+
+      await switchPredictVenue(view, 'kalshi');
+
+      expect(
+        view.getByTestId(MoneyTransferSheetTestIds.BETWEEN_ACCOUNTS_OPTION),
+      ).toBeOnTheScreen();
+      expect(
+        view.queryByTestId(
+          MoneyTransferSheetTestIds.PREDICTIONS_ACCOUNT_OPTION,
+        ),
+      ).toBeNull();
+    });
+  });
+
+  describe('a transfer deferred behind a pending confirmation', () => {
+    it('starts the Polymarket deposit once the rejected confirmation clears', async () => {
+      const view = await openSheet('polymarket', { pending: true });
+
+      fireEvent.press(
+        view.getByTestId(MoneyTransferSheetTestIds.PREDICTIONS_ACCOUNT_OPTION),
+      );
+      expect(view.rejectRequest).toHaveBeenCalledWith(
+        PREDICT_FUNDING_PENDING_TX_ID,
+        expect.anything(),
+      );
+      expect(mockDepositWithConfirmation).not.toHaveBeenCalled();
+
+      await clearPendingTransactions(view);
+
+      expect(
+        await view.findByTestId(routeProbe(Routes.PREDICT.ROOT)),
+      ).toBeOnTheScreen();
+      await waitFor(() =>
+        expect(mockDepositWithConfirmation).toHaveBeenCalledTimes(1),
+      );
+    });
+
+    it('starts nothing when the Active Venue moves to Kalshi before the rejection clears', async () => {
+      const view = await openSheet('polymarket', { pending: true });
+
+      fireEvent.press(
+        view.getByTestId(MoneyTransferSheetTestIds.PREDICTIONS_ACCOUNT_OPTION),
+      );
+      expect(view.rejectRequest).toHaveBeenCalledWith(
+        PREDICT_FUNDING_PENDING_TX_ID,
+        expect.anything(),
+      );
+
+      await switchPredictVenue(view, 'kalshi');
+      await clearPendingTransactions(view);
+
+      expect(mockDepositWithConfirmation).not.toHaveBeenCalled();
+      expect(view.queryByTestId(routeProbe(Routes.PREDICT.ROOT))).toBeNull();
+      expect(
+        view.getByTestId(MoneyTransferSheetTestIds.CONTAINER),
+      ).toBeOnTheScreen();
+      expect(
+        view.queryByTestId(
+          MoneyTransferSheetTestIds.PREDICTIONS_ACCOUNT_OPTION,
+        ),
+      ).toBeNull();
+    });
+  });
+});
+
+describe('MoneyTransferSheet withdraw to accounts', () => {
+  let toasts: DesignSystemToastCopy[];
+  let unsubscribe: () => void;
+  let findNetworkClientIdSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    toasts = [];
+    unsubscribe = subscribeToDesignSystemToast((toast) => {
+      if (toast) toasts.push(toast);
+    });
+    NavigationService.navigation = {
+      navigate: jest.fn(),
+      getCurrentRoute: () => ({ name: Routes.MONEY.HOME }),
+    } as unknown as typeof NavigationService.navigation;
+    findNetworkClientIdSpy = jest
+      .spyOn(Engine.context.NetworkController, 'findNetworkClientIdByChainId')
+      .mockReturnValue('network-client-1');
+  });
+
+  afterEach(() => {
+    unsubscribe();
+    findNetworkClientIdSpy.mockRestore();
+    NavigationService.resetForTesting();
+  });
+
+  const openWithdrawSheet = async (
+    options: Parameters<typeof withMoneyWithdrawState>[0] = {},
+  ) => {
+    const view = renderMoneyTransferSheetView({
+      venue: 'polymarket',
+      overrides: withMoneyWithdrawState(options),
+    });
+    fireEvent.press(
+      await view.findByTestId(PredictFundingRendererTestIds.OPEN_SHEET),
+    );
+    await view.findByTestId(MoneyTransferSheetTestIds.CONTAINER);
+    fireEvent.press(
+      view.getByTestId(MoneyTransferSheetTestIds.BETWEEN_ACCOUNTS_OPTION),
+    );
+    return view;
+  };
+
+  it.each(['evm', 'bitcoin', 'solana'] as const)(
+    'opens the withdrawal confirmation with the group EVM recipient when %s is selected',
+    async (selection) => {
+      const view = await openWithdrawSheet({ selection });
+
+      await view.findByTestId(routeProbe(Routes.MONEY.CONFIRMATIONS_ROOT));
+      expect(
+        view.getByTestId(routeProbe(Routes.MONEY.CONFIRMATIONS_ROOT)),
+      ).toBeOnTheScreen();
+
+      const addTransactionBatch = jest.mocked(
+        Engine.context.TransactionController.addTransactionBatch,
+      );
+      await waitFor(() => expect(addTransactionBatch).toHaveBeenCalledTimes(1));
+
+      const [batch] = addTransactionBatch.mock.calls[0];
+      expect(batch.transactions[1]?.params.data?.toLowerCase()).toContain(
+        MONEY_TEST_EVM_ACCOUNT_ADDRESS.slice(2),
+      );
+      expect(toasts).toHaveLength(0);
+    },
+  );
+
+  it('shows the withdrawal failed toast when a pre-navigation check fails', async () => {
+    const view = await openWithdrawSheet({ vaultConfig: null });
+
+    expect(
+      view.queryByTestId(routeProbe(Routes.MONEY.CONFIRMATIONS_ROOT)),
+    ).toBeNull();
+
+    await waitFor(() => {
+      expect(toasts.at(-1)?.title).toBe(
+        strings('money.toasts.withdraw_failed_title'),
+      );
+      expect(toasts.at(-1)?.description).toBe(
+        strings('money.toasts.withdraw_failed_body'),
+      );
+    });
+  });
+});

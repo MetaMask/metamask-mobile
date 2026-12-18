@@ -1,6 +1,7 @@
 import { Side, type OrderPreview } from '../types';
 import {
   buildPredictFeeBreakdownAmounts,
+  buildPredictFeeBreakdowns,
   calculateMaxBetAmount,
   estimatePredictSellNetValue,
   generateOrderId,
@@ -8,7 +9,6 @@ import {
   getPredictExchangeFee,
   getPredictMarketFee,
   getPredictPositionDisplay,
-  getPredictPositionNetValue,
   getPredictSellNetProceeds,
   roundToFiveDecimals,
   roundUpToCents,
@@ -128,6 +128,11 @@ describe('orders utils', () => {
       expect(roundUpToCents(10.01)).toBe(10.01);
     });
 
+    it('returns positive zero for zero input', () => {
+      expect(Object.is(roundUpToCents(0), -0)).toBe(false);
+      expect(roundUpToCents(0)).toBe(0);
+    });
+
     it('keeps cent values with floating-point representation noise unchanged', () => {
       expect(roundUpToCents(10000.1 + 0.04)).toBe(10000.14);
     });
@@ -192,6 +197,184 @@ describe('orders utils', () => {
       expect(getPredictBuyAllInCost(preview)).toBe(10.34);
     });
 
+    it('builds effective and original membership BUY fee breakdowns', () => {
+      const result = buildPredictFeeBreakdowns({
+        preview: {
+          ...preview,
+          feePolicy: {
+            builderCode: 'predict-pro-builder',
+          },
+          originalFees: {
+            ...(preview.fees ?? {}),
+            metamaskFee: 0.2,
+            providerFee: 0.222,
+            marketFee: 0.003,
+            totalFee: 0.422,
+            totalFeePercentage: 4.22,
+            collector: '0x0',
+          },
+        },
+        side: Side.BUY,
+        order: 10,
+        metamaskFee: 0,
+        total: 10.23,
+      });
+
+      expect(result.feeBreakdown).toEqual({
+        order: 10,
+        metamaskFee: 0,
+        exchangeFee: 0.23,
+        total: 10.23,
+      });
+      expect(result.originalFeeBreakdown).toEqual({
+        order: 10,
+        metamaskFee: 0.2,
+        exchangeFee: 0.23,
+        total: 10.43,
+      });
+    });
+
+    it('keeps the deposit fee in the original BUY total for a membership preview', () => {
+      const result = buildPredictFeeBreakdowns({
+        preview: {
+          ...preview,
+          feePolicy: {
+            builderCode: 'predict-pro-builder',
+          },
+          originalFees: {
+            ...(preview.fees ?? {}),
+            metamaskFee: 0.2,
+            providerFee: 0.222,
+            marketFee: 0.003,
+            totalFee: 0.422,
+            totalFeePercentage: 4.22,
+            collector: '0x0',
+          },
+        },
+        side: Side.BUY,
+        order: 10,
+        metamaskFee: 0,
+        depositFee: 0.5,
+        total: 10.73,
+      });
+
+      expect(result.feeBreakdown).toEqual({
+        order: 10,
+        metamaskFee: 0,
+        exchangeFee: 0.23,
+        depositFee: 0.5,
+        total: 10.73,
+      });
+      expect(result.originalFeeBreakdown).toEqual({
+        order: 10,
+        metamaskFee: 0.2,
+        exchangeFee: 0.23,
+        depositFee: 0.5,
+        total: 10.93,
+      });
+    });
+
+    it('builds only the effective breakdown when a membership preview has no standard fees', () => {
+      expect(
+        buildPredictFeeBreakdowns({
+          preview: {
+            ...preview,
+            feePolicy: {
+              builderCode: 'predict-pro-builder',
+            },
+          },
+          side: Side.BUY,
+          order: 10,
+          metamaskFee: 0,
+          total: 10.23,
+        }),
+      ).toEqual({
+        feeBreakdown: {
+          order: 10,
+          metamaskFee: 0,
+          exchangeFee: 0.23,
+          total: 10.23,
+        },
+      });
+    });
+
+    it('builds only the effective breakdown for a standard preview', () => {
+      expect(
+        buildPredictFeeBreakdowns({
+          preview,
+          side: Side.BUY,
+          order: 10,
+          metamaskFee: preview.fees?.metamaskFee ?? 0,
+          total: 10.34,
+        }),
+      ).toEqual({
+        feeBreakdown: {
+          order: 10,
+          metamaskFee: 0.12,
+          exchangeFee: 0.22,
+          total: 10.34,
+        },
+        originalFeeBreakdown: undefined,
+      });
+    });
+
+    it('builds effective and original membership SELL fee breakdowns', () => {
+      const result = buildPredictFeeBreakdowns({
+        preview: {
+          ...preview,
+          side: Side.SELL,
+          feePolicy: {
+            builderCode: 'predict-pro-builder',
+          },
+          originalFees: {
+            ...(preview.fees ?? {}),
+            metamaskFee: 0.2,
+            providerFee: 0.222,
+            marketFee: 0.003,
+            totalFee: 0.422,
+            totalFeePercentage: 4.22,
+            collector: '0x0',
+          },
+        },
+        side: Side.SELL,
+        order: 20,
+        metamaskFee: 0,
+        total: 19.77,
+      });
+
+      expect(result.feeBreakdown).toEqual({
+        order: 20,
+        metamaskFee: 0,
+        exchangeFee: 0.23,
+        total: 19.77,
+      });
+      expect(result.originalFeeBreakdown).toEqual({
+        order: 20,
+        metamaskFee: 0.2,
+        exchangeFee: 0.23,
+        total: 19.57,
+      });
+    });
+
+    it('keeps provider and market fees in a membership all-in cost', () => {
+      expect(
+        getPredictBuyAllInCost({
+          ...preview,
+          feePolicy: {
+            builderCode: 'predict-pro-builder',
+          },
+          fees: {
+            ...(preview.fees ?? {}),
+            metamaskFee: 0,
+            providerFee: preview.fees?.providerFee ?? 0,
+            collector: preview.fees?.collector ?? '0x0',
+            totalFee: 0.222,
+            totalFeePercentage: 2.22,
+          },
+        }),
+      ).toBe(10.23);
+    });
+
     it('returns zero all-in cost when preview is missing', () => {
       expect(getPredictBuyAllInCost(null)).toBe(0);
     });
@@ -200,6 +383,26 @@ describe('orders utils', () => {
       const result = getPredictSellNetProceeds(preview);
 
       expect(result).toBe(19.66);
+    });
+
+    it('keeps provider and market fees in membership sell proceeds', () => {
+      expect(
+        getPredictSellNetProceeds({
+          ...preview,
+          side: Side.SELL,
+          feePolicy: {
+            builderCode: 'predict-pro-builder',
+          },
+          fees: {
+            ...(preview.fees ?? {}),
+            metamaskFee: 0,
+            providerFee: preview.fees?.providerFee ?? 0,
+            collector: preview.fees?.collector ?? '0x0',
+            totalFee: 0.222,
+            totalFeePercentage: 2.22,
+          },
+        }),
+      ).toBe(19.77);
     });
 
     it('returns zero proceeds when preview is missing', () => {
@@ -238,10 +441,10 @@ describe('orders utils', () => {
   });
 
   describe('getPredictPositionDisplay', () => {
-    it('returns negative cash PnL when net value is below cost', () => {
+    it('returns negative cash PnL when value is below cost', () => {
       const result = getPredictPositionDisplay({
         initialValue: 100,
-        netValue: 80,
+        value: 80,
       });
 
       expect(result).toEqual({
@@ -254,7 +457,7 @@ describe('orders utils', () => {
     it('returns zero percent PnL when initial value is not positive', () => {
       const result = getPredictPositionDisplay({
         initialValue: 0,
-        netValue: 50,
+        value: 50,
       });
 
       expect(result).toEqual({
@@ -263,68 +466,43 @@ describe('orders utils', () => {
         percentPnl: 0,
       });
     });
-  });
 
-  describe('getPredictPositionNetValue', () => {
-    const feeCollection = {
-      enabled: true,
-      metamaskFee: 0.02,
-      providerFee: 0.02,
-    };
-
-    it('returns floored gross value when the position is not sellable', () => {
-      const result = getPredictPositionNetValue({
-        sellable: false,
-        grossValue: 101.019,
-        preview: {
-          marketId: 'market-1',
-          outcomeId: 'outcome-1',
-          outcomeTokenId: 'token-1',
-          timestamp: 1,
-          side: Side.SELL,
-          sharePrice: 1,
-          maxAmountSpent: 0,
-          minAmountReceived: 80,
-          slippage: 0,
-          tickSize: 0.01,
-          minOrderSize: 1,
-          negRisk: false,
-        },
-        feeCollection,
+    it('rounds a sub-display-precision loss to non-negative zero', () => {
+      const result = getPredictPositionDisplay({
+        initialValue: 100,
+        value: 99.996,
       });
 
-      expect(result).toBe(101.01);
+      expect(result.cashPnl).toBe(0);
+      expect(result.percentPnl).toBe(0);
+      expect(Object.is(result.cashPnl, -0)).toBe(false);
+      expect(Object.is(result.percentPnl, -0)).toBe(false);
     });
 
-    it('returns preview proceeds when sellable and a preview exists', () => {
-      const result = getPredictPositionNetValue({
-        sellable: true,
-        grossValue: 100,
-        preview: {
-          marketId: 'market-1',
-          outcomeId: 'outcome-1',
-          outcomeTokenId: 'token-1',
-          timestamp: 1,
-          side: Side.SELL,
-          sharePrice: 0.5,
-          maxAmountSpent: 0,
-          minAmountReceived: 20,
-          slippage: 0,
-          tickSize: 0.01,
-          minOrderSize: 1,
-          negRisk: false,
-          fees: {
-            metamaskFee: 0.1,
-            providerFee: 0.1,
-            totalFee: 0.2,
-            totalFeePercentage: 1,
-            collector: '0x0',
-          },
-        },
-        feeCollection,
+    it('rounds PnL to cents and two-decimal percent', () => {
+      const result = getPredictPositionDisplay({
+        initialValue: 3,
+        value: 4,
       });
 
-      expect(result).toBe(19.8);
+      expect(result).toEqual({
+        value: 4,
+        cashPnl: 1,
+        percentPnl: 33.33,
+      });
+    });
+
+    it('returns zero PnL when value equals cost', () => {
+      const result = getPredictPositionDisplay({
+        initialValue: 25,
+        value: 25,
+      });
+
+      expect(result).toEqual({
+        value: 25,
+        cashPnl: 0,
+        percentPnl: 0,
+      });
     });
   });
 

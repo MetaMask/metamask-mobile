@@ -1,18 +1,18 @@
 import React, {
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
   useState,
+  type ReactNode,
 } from 'react';
 import { type LayoutChangeEvent, RefreshControl, View } from 'react-native';
 import Animated, {
-  runOnJS,
   useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useSelector } from 'react-redux';
 import {
   useNavigation,
@@ -37,6 +37,8 @@ import {
   Text,
   TextColor,
   TextVariant,
+  toast,
+  ToastSeverity,
   useHeaderStandardAnimated,
 } from '@metamask/design-system-react-native';
 import {
@@ -48,13 +50,17 @@ import {
 import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
 import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../component-library/components/Toast';
-import { IconName as ComponentLibraryIconName } from '../../../../component-library/components/Icons/Icon';
+  buildSocialPositionOpenGraph,
+  readTraderShareName,
+} from '../navigation/socialShareOpenGraph';
+import {
+  shareSocialTraderPosition,
+  type SocialShareCardContext,
+} from '../navigation/socialTraderDeeplink';
+import { useSocialShareInProgress } from '../navigation/useSocialShareInProgress';
+import { navigateToSocialV1Profile } from '../navigation/navigateToSocialV1Profile';
 import ClipboardManager from '../../../../core/ClipboardManager';
 import { TraderPositionViewSelectorsIDs } from './TraderPositionView.testIds';
-import { useTheme } from '../../../../util/theme';
 import TraderPositionBuyCta from './components/TraderPositionBuyCta';
 import {
   narrowQuickBuyOriginalEntryPoint,
@@ -90,17 +96,29 @@ import {
 } from './useTraderPositionData';
 import { useTraderPosition } from './hooks/useTraderPosition';
 import { useTraderProfile } from '../TraderProfileView/hooks/useTraderProfile';
+import { getPositionFlagLabelKey } from '../TraderProfileView/utils/positionFlags';
+import { resolvePositionAuthorProfileId } from '../../../../util/social/positionOwnership';
 import {
   buildFollowTradingTokenContext,
+  getSocialEventSource,
   pickFollowTradingDismissedProperties,
+  SocialEvent,
   SocialLeaderboardEventProperties,
   SocialLeaderboardEventValues,
+  useSocialAnalytics,
   useSocialLeaderboardAnalytics,
+  useTrackSocialActionBlocked,
   type FollowTradingTokenSource,
 } from '../analytics';
+import type { SocialGate } from '../analytics/socialEvents';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
-import { chainNameToId } from '../utils/chainMapping';
-import { getPerpPositionDirection, isPerpPosition } from '../utils/perp';
+import { resolvePerpsSocialOrderSource } from '../../../UI/Perps/utils/perpsAnalyticsAttribution';
+import { chainNameToId } from '../../../UI/SocialFeed/utils/chainMapping';
+import { isProfileVerified } from '../../../UI/SocialFeed/utils/profileVerified';
+import {
+  getPerpPositionDirection,
+  isPerpPosition,
+} from '../../../UI/SocialFeed/utils/perp';
 import PerpsTradeButton from './components/PerpsTradeButton';
 import { toAssetId } from '../../../UI/Bridge/hooks/useAssetMetadata/utils';
 import type { Trade } from '@metamask/social-controllers';
@@ -110,7 +128,24 @@ import {
   type PerpMetrics,
   type TradeFocusRequest,
 } from './components/TraderAdvancedChart';
-import { selectSocialLeaderboardPerpsEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
+import {
+  selectSocialLeaderboardPerpsEnabled,
+  selectSocialLeaderboardEnabled,
+} from '../../../../selectors/featureFlagController/socialLeaderboard';
+import { useSocialTermsGate } from '../terms/useSocialTermsGate';
+import { useRequireSocialProfileOnboarding } from '../hooks/useRequireSocialProfileOnboarding';
+import {
+  buildSocialTradeOgImageRequest,
+  fetchPerpOgSeries,
+  getEarliestTradeMs,
+} from '../navigation/socialOgImageCards';
+import { logSocialOgShare } from '../navigation/socialOgShareLog';
+
+/** The Trade CTA opens a perps market order. */
+const PERP_TRADE_GATE: SocialGate = {
+  trigger: SocialEvent.OnboardingTrigger.POSITION_TRADE,
+  tradeType: SocialEvent.Trade.PERPS,
+};
 
 // Estimate (chart + vertical margins + time selector) so the spacer and the
 // sticky-header math are close before onLayout measures the real height — avoids
@@ -122,8 +157,6 @@ const TraderPositionView = () => {
   const route = useRoute<RouteProp<RootStackParamList, 'TraderPositionView'>>();
   const tw = useTailwind();
   const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
-  const { toastRef } = useContext(ToastContext);
 
   const {
     traderId,
@@ -137,9 +170,19 @@ const TraderPositionView = () => {
     originalEntryPoint: originalEntryPointParam,
     isClosed: isClosedParam,
     notificationSubtype,
+    isSocialV1,
   } = route.params;
   const { track } = useSocialLeaderboardAnalytics();
+  const { trackInteraction: trackSocialPost } = useSocialAnalytics();
   const isPerpsEnabled = useSelector(selectSocialLeaderboardPerpsEnabled);
+  const hasSocialV1Access = useSelector(selectSocialLeaderboardEnabled);
+  const onBlocked = useTrackSocialActionBlocked(
+    SocialEvent.Screen.TRADER_POSITION,
+  );
+  const { ensureSocialTermsAccepted } = useSocialTermsGate({ onBlocked });
+  const { ensureSocialProfileOnboarding } = useRequireSocialProfileOnboarding({
+    onBlocked,
+  });
 
   const [isRefreshing, setIsRefreshing] = useState(false);
   const ctaClickedRef = useRef(false);
@@ -161,6 +204,10 @@ const TraderPositionView = () => {
     !isPerpsEnabled &&
     isPerpPosition(resolvedPosition);
   const displayPosition = isBlockedPerpPosition ? undefined : resolvedPosition;
+  // Any server flag excludes the position from P&L. Those positions must not
+  // be copy-traded, so the history view stays readable without Buy or Trade.
+  const isFlaggedPosition =
+    displayPosition != null && getPositionFlagLabelKey(displayPosition) != null;
 
   // Nav-param values win on first render to avoid a header flicker; once the
   // profile resolves it fills in any missing fields and powers pull-to-refresh.
@@ -169,11 +216,40 @@ const TraderPositionView = () => {
     isLoading: isProfileLoading,
     refresh: refreshProfile,
   } = useTraderProfile(traderId);
-  const traderName = traderNameParam ?? fetchedProfile?.profile?.name ?? '';
+
+  // `traderId` is a hint fetched alongside the position; once both settle,
+  // the position's owner confirms it or names who to show instead.
+  const authorProfileId =
+    resolvedPosition && !isProfileLoading
+      ? resolvePositionAuthorProfileId(
+          resolvedPosition,
+          traderId,
+          fetchedProfile?.profile,
+        )
+      : traderId;
+  const isOwnerMismatch = authorProfileId !== traderId;
+  // An owner that isn't the link's `traderId` verbatim can only be confirmed
+  // through the profile, so hold the position back until it settles.
+  const isOwnershipPending =
+    isProfileLoading &&
+    Boolean(resolvedPosition?.profileId) &&
+    resolvedPosition?.profileId !== traderId;
+  const { profile: ownerProfile, refresh: refreshOwnerProfile } =
+    useTraderProfile(isOwnerMismatch ? authorProfileId : '');
+  const authorProfile = isOwnerMismatch ? ownerProfile : fetchedProfile;
+  const authorParams = isOwnerMismatch
+    ? {}
+    : {
+        name: traderNameParam,
+        imageUrl: traderImageUrlParam,
+        address: traderAddressParam,
+      };
+  const traderName = authorParams.name ?? authorProfile?.profile?.name ?? '';
   const traderImageUrl =
-    traderImageUrlParam ?? fetchedProfile?.profile?.imageUrl ?? undefined;
+    authorParams.imageUrl ?? authorProfile?.profile?.imageUrl ?? undefined;
   const traderAddress =
-    traderAddressParam ?? fetchedProfile?.profile?.address ?? '';
+    authorParams.address ?? authorProfile?.profile?.address ?? '';
+  const isTraderVerified = isProfileVerified(authorProfile?.profile);
 
   const positionData = useTraderPositionData(
     displayPosition,
@@ -209,11 +285,15 @@ const TraderPositionView = () => {
       // Both hooks rethrow after logging; allSettled keeps one failure from
       // taking down the other refetch and prevents an unhandled rejection
       // from surfacing in the UI.
-      await Promise.allSettled([refetchPosition(), refreshProfile()]);
+      await Promise.allSettled([
+        refetchPosition(),
+        refreshProfile(),
+        ...(isOwnerMismatch ? [refreshOwnerProfile()] : []),
+      ]);
     } finally {
       setIsRefreshing(false);
     }
-  }, [refetchPosition, refreshProfile]);
+  }, [isOwnerMismatch, refetchPosition, refreshOwnerProfile, refreshProfile]);
 
   // Plain goBack: returns to whatever the user was on before opening this
   // screen — Profile (in-app row tap), Wallet Home (cold-start push), or the
@@ -223,12 +303,97 @@ const TraderPositionView = () => {
     navigation.goBack();
   }, [navigation]);
 
+  const { isSharing, runShare } = useSocialShareInProgress();
+  const handleSharePosition = useCallback(() => {
+    if (!effectivePositionId) {
+      return;
+    }
+    const source = getSocialEventSource(sourceParam);
+    const sharedPosition = displayPosition;
+    const buildOgImageRequest = sharedPosition
+      ? async ({ promoCode }: SocialShareCardContext) => {
+          const prices = positionData.isPerp
+            ? await fetchPerpOgSeries(
+                sharedPosition.tokenSymbol,
+                getEarliestTradeMs(sharedPosition.trades),
+                Date.now(),
+              )
+            : historicalPrices;
+          logSocialOgShare('Building trade card on the position screen', {
+            positionId: effectivePositionId,
+            isPerp: positionData.isPerp,
+            isClosed,
+            priceSource: positionData.isPerp
+              ? 'hyperliquid candles'
+              : 'on-screen chart',
+            pricePoints: prices.length,
+          });
+          return buildSocialTradeOgImageRequest({
+            traderId: authorProfileId,
+            positionId: effectivePositionId,
+            username: authorProfile?.profile?.name || traderName,
+            avatarUrl: traderImageUrl,
+            position: sharedPosition,
+            market: symbol,
+            marketIconUrl:
+              sharedPosition.tokenImageUrl ?? positionData.tokenImageUrl,
+            isPerp: positionData.isPerp,
+            isClosed,
+            pnlUsd: pnlValue,
+            pnlPct: pnlPercent,
+            markPrice: currentPrice,
+            prices,
+            promoCode,
+          });
+        }
+      : undefined;
+    runShare(() =>
+      shareSocialTraderPosition(
+        effectivePositionId,
+        authorProfileId,
+        () => {
+          trackSocialPost({
+            interaction_type: SocialEvent.Interaction.POST_SHARED,
+            screen_name: SocialEvent.Screen.SHARE_POSITION_SHEET,
+            share_destination: SocialEvent.ShareDestination.EXTERNAL,
+            ...(source ? { source } : {}),
+          });
+        },
+        buildSocialPositionOpenGraph({
+          traderName: readTraderShareName(authorProfile?.profile, traderName),
+          assetSymbol: symbol,
+        }),
+        buildOgImageRequest,
+      ),
+    );
+  }, [
+    authorProfile?.profile,
+    authorProfileId,
+    currentPrice,
+    displayPosition,
+    effectivePositionId,
+    historicalPrices,
+    isClosed,
+    pnlPercent,
+    pnlValue,
+    positionData.isPerp,
+    positionData.tokenImageUrl,
+    runShare,
+    sourceParam,
+    symbol,
+    trackSocialPost,
+    traderImageUrl,
+    traderName,
+  ]);
+
   const handleTraderPress = useCallback(() => {
-    navigation.navigate(Routes.SOCIAL.PROFILE, {
-      traderId,
+    navigateToSocialV1Profile(navigation, {
+      traderId: authorProfileId,
       traderName,
+      traderAddress,
+      traderAvatarUri: traderImageUrl,
     });
-  }, [navigation, traderId, traderName]);
+  }, [authorProfileId, navigation, traderAddress, traderImageUrl, traderName]);
 
   const handleCopyTokenAddress = useCallback(async () => {
     if (!displayPosition?.tokenAddress) {
@@ -236,16 +401,13 @@ const TraderPositionView = () => {
     }
 
     await ClipboardManager.setString(displayPosition.tokenAddress);
-    toastRef?.current?.showToast({
-      variant: ToastVariants.Icon,
-      iconName: ComponentLibraryIconName.Confirmation,
-      iconColor: colors.success.default,
-      labelOptions: [
-        { label: strings('detected_tokens.address_copied_to_clipboard') },
-      ],
+    toast({
+      title: strings('detected_tokens.address_copied_to_clipboard'),
+      severity: ToastSeverity.Success,
       hasNoTimeout: false,
+      showCloseButton: false,
     });
-  }, [colors.success.default, displayPosition?.tokenAddress, toastRef]);
+  }, [displayPosition?.tokenAddress]);
 
   // Quick Buy `source` is always the trade screen; upstream journey attribution
   // is carried separately on `original_entry_point`.
@@ -412,7 +574,15 @@ const TraderPositionView = () => {
   // PerpsMarketDetailsView enriches it from usePerpsMarkets (same pattern as
   // PerpsPositionTransactionView).
   const handlePerpTrade = useCallback(
-    (targetSymbol: string) => {
+    function perpTrade(targetSymbol: string): void {
+      const resume = () => perpTrade(targetSymbol);
+      if (
+        hasSocialV1Access &&
+        (!ensureSocialTermsAccepted(PERP_TRADE_GATE, resume) ||
+          !ensureSocialProfileOnboarding(PERP_TRADE_GATE, resume))
+      ) {
+        return;
+      }
       playImpact(ImpactMoment.PrimaryCTA);
       ctaClickedRef.current = true;
       trackFollowTradingCtaClicked(SocialLeaderboardEventValues.CTA_TYPE.TRADE);
@@ -423,10 +593,23 @@ const TraderPositionView = () => {
       } as PerpsMarketData;
       navigation.navigate(Routes.PERPS.ROOT, {
         screen: Routes.PERPS.MARKET_DETAILS,
-        params: { market, source: 'social_leaderboard' },
+        params: {
+          market,
+          source: resolvePerpsSocialOrderSource(
+            sourceParam,
+            'social_leaderboard',
+          ),
+        },
       });
     },
-    [navigation, trackFollowTradingCtaClicked],
+    [
+      ensureSocialProfileOnboarding,
+      ensureSocialTermsAccepted,
+      hasSocialV1Access,
+      navigation,
+      sourceParam,
+      trackFollowTradingCtaClicked,
+    ],
   );
 
   // Tapping a trade row slides the chart to center that trade. The nonce changes
@@ -513,9 +696,10 @@ const TraderPositionView = () => {
   );
 
   const isInitialLoading =
-    !displayPosition &&
-    !isBlockedPerpPosition &&
-    (isPositionLoading || isProfileLoading);
+    isOwnershipPending ||
+    (!displayPosition &&
+      !isBlockedPerpPosition &&
+      (isPositionLoading || isProfileLoading));
   const hasFailed =
     isBlockedPerpPosition ||
     (!displayPosition && !isPositionLoading && !isProfileLoading);
@@ -624,7 +808,7 @@ const TraderPositionView = () => {
     },
     (elevated, previous) => {
       if (elevated !== previous) {
-        runOnJS(setIsPinnedChartElevated)(elevated);
+        scheduleOnRN(setIsPinnedChartElevated, elevated);
       }
     },
   );
@@ -662,10 +846,42 @@ const TraderPositionView = () => {
     },
     (index, previous) => {
       if (index !== previous) {
-        runOnJS(setTopDayIndex)(index);
+        scheduleOnRN(setTopDayIndex, index);
       }
     },
   );
+
+  // Flagged positions stay on the history screen with Buy and Trade hidden.
+  let copyTradeAction: ReactNode;
+  if (isFlaggedPosition) {
+    copyTradeAction = null;
+  } else if (isPerp && displayPosition) {
+    copyTradeAction = (
+      <PerpsTradeButton
+        symbol={displayPosition.tokenSymbol}
+        onTrade={handlePerpTrade}
+        testID={TraderPositionViewSelectorsIDs.TRADE_BUTTON}
+      />
+    );
+  } else {
+    copyTradeAction = (
+      <TraderPositionBuyCta
+        position={displayPosition ?? null}
+        traderAddress={traderAddress}
+        marketCap={typeof marketCap === 'number' ? marketCap : undefined}
+        tokenPriceFiat={
+          typeof currentPrice === 'number' ? currentPrice : undefined
+        }
+        source={quickBuySource}
+        originalEntryPoint={quickBuyOriginalEntryPoint}
+        isTraderPositionClosed={isClosed}
+        onBuyCtaClicked={handleBuyCtaClicked}
+        postTradeShare={isSocialV1 === true}
+        requireSocialProfile={hasSocialV1Access}
+        buyButtonTestID={TraderPositionViewSelectorsIDs.BUY_BUTTON}
+      />
+    );
+  }
 
   const loadedPositionContent = (
     <>
@@ -681,6 +897,7 @@ const TraderPositionView = () => {
           tradeActions={tradeActions}
           traderImageUrl={traderImageUrl}
           traderAddress={traderAddress}
+          traderProfileId={authorProfileId}
           onTradePress={chartAssetId || isPerp ? handleTradePress : undefined}
           emphasizedTradeId={emphasizedTradeId}
           onScroll={onScroll}
@@ -772,15 +989,15 @@ const TraderPositionView = () => {
             <Box
               flexDirection={BoxFlexDirection.Row}
               alignItems={BoxAlignItems.Center}
-              twClassName="pr-4"
+              className="pr-4"
             >
-              <Box twClassName="min-w-0 flex-1">
+              <Box className="min-w-0 flex-1">
                 {isPerp ? (
                   <CandlePeriodSelector
                     selectedPeriod={selectedCandlePeriod}
                     onPeriodChange={setSelectedCandlePeriod}
                     onMorePress={() => setIsMoreCandlePeriodsVisible(true)}
-                    twClassName="px-4 pt-3 pb-3"
+                    className="px-4 py-3"
                   />
                 ) : (
                   <TraderTimePeriodSelector
@@ -806,10 +1023,10 @@ const TraderPositionView = () => {
           {stickyTopDayLabel ? (
             <View pointerEvents="none">
               <Box
-                twClassName="bg-default px-4 pt-3"
+                className="bg-default px-4 pt-3"
                 testID={TraderPositionViewSelectorsIDs.STICKY_DAY_HEADER}
               >
-                <Box twClassName="self-start pb-2">
+                <Box className="self-start pb-2">
                   <Text
                     variant={TextVariant.BodyMd}
                     fontWeight={FontWeight.Bold}
@@ -818,34 +1035,14 @@ const TraderPositionView = () => {
                     {stickyTopDayLabel}
                   </Text>
                 </Box>
-                <Box twClassName="h-px bg-muted" />
+                <Box className="h-px bg-muted" />
               </Box>
             </View>
           ) : null}
         </Animated.View>
       </View>
 
-      {isPerp && displayPosition ? (
-        <PerpsTradeButton
-          symbol={displayPosition.tokenSymbol}
-          onTrade={handlePerpTrade}
-          testID={TraderPositionViewSelectorsIDs.TRADE_BUTTON}
-        />
-      ) : (
-        <TraderPositionBuyCta
-          position={displayPosition ?? null}
-          traderAddress={traderAddress}
-          marketCap={typeof marketCap === 'number' ? marketCap : undefined}
-          tokenPriceFiat={
-            typeof currentPrice === 'number' ? currentPrice : undefined
-          }
-          source={quickBuySource}
-          originalEntryPoint={quickBuyOriginalEntryPoint}
-          isTraderPositionClosed={isClosed}
-          onBuyCtaClicked={handleBuyCtaClicked}
-          buyButtonTestID={TraderPositionViewSelectorsIDs.BUY_BUTTON}
-        />
-      )}
+      {copyTradeAction}
     </>
   );
 
@@ -870,9 +1067,18 @@ const TraderPositionView = () => {
             traderName={traderName}
             traderImageUrl={traderImageUrl}
             traderAddress={traderAddress}
+            traderProfileId={authorProfileId}
+            isTraderVerified={isTraderVerified}
             onBack={handleBack}
             onTraderPress={handleTraderPress}
+            onShare={
+              effectivePositionId && !isOwnershipPending
+                ? handleSharePosition
+                : undefined
+            }
+            isSharing={isSharing}
             backButtonTestID={TraderPositionViewSelectorsIDs.BACK_BUTTON}
+            shareButtonTestID={TraderPositionViewSelectorsIDs.SHARE_BUTTON}
             traderNameTestID={TraderPositionViewSelectorsIDs.TRADER_NAME_LINK}
           />
         ) : (
@@ -882,6 +1088,8 @@ const TraderPositionView = () => {
             traderName={traderName}
             traderImageUrl={traderImageUrl}
             traderAddress={traderAddress}
+            traderProfileId={authorProfileId}
+            isTraderVerified={isTraderVerified}
             symbol={symbol}
             pricePercentChange={displayPercentChange}
             activeTimePeriodLabel={periodLabel}
@@ -889,6 +1097,12 @@ const TraderPositionView = () => {
             perpLeverage={displayPosition?.perpLeverage}
             onBack={handleBack}
             onTraderPress={handleTraderPress}
+            onShare={
+              effectivePositionId && !isOwnershipPending
+                ? handleSharePosition
+                : undefined
+            }
+            isSharing={isSharing}
           />
         )}
       </Box>
@@ -896,7 +1110,10 @@ const TraderPositionView = () => {
       {isInitialLoading ? (
         <TraderPositionSkeleton />
       ) : hasFailed ? (
-        <TraderPositionFallback traderId={traderId} traderName={traderName} />
+        <TraderPositionFallback
+          traderId={authorProfileId}
+          traderName={traderName}
+        />
       ) : isPerp ? (
         <PerpsStreamProvider>
           {loadedPositionContent}

@@ -1,5 +1,6 @@
 import { renderHook, waitFor } from '@testing-library/react-native';
 import { strings } from '../../../../../locales/i18n';
+import { getLimitPriceTooFarMessage } from '../utils/triggerOrderValidation';
 import { usePerpsClosePositionValidation } from './usePerpsClosePositionValidation';
 import { usePerpsTrading } from './usePerpsTrading';
 import { VALIDATION_THRESHOLDS } from '@metamask/perps-controller';
@@ -23,6 +24,7 @@ describe('usePerpsClosePositionValidation', () => {
     orderType: 'market' as const,
     limitPrice: undefined,
     currentPrice: 50000,
+    maxOraclePriceDeviation: 0.95,
     positionSize: 1,
     positionValue: 50000,
     minimumOrderAmount: 10,
@@ -88,6 +90,28 @@ describe('usePerpsClosePositionValidation', () => {
 
     expect(result.current.isValid).toBe(true);
     expect(result.current.errors).toHaveLength(0);
+  });
+
+  it('skips the partial-close minimum checks while the minimum is unknown', async () => {
+    // Arrange
+    mockValidateClosePosition.mockResolvedValue({ isValid: true });
+
+    // Act
+    const { result } = renderHook(() =>
+      usePerpsClosePositionValidation({
+        ...defaultParams,
+        positionValue: 5,
+        closingValue: 2,
+        minimumOrderAmount: undefined,
+      }),
+    );
+    await waitFor(() => {
+      expect(result.current.isValidating).toBe(false);
+    });
+
+    // Assert
+    expect(result.current.errors).toEqual([]);
+    expect(mockValidateClosePosition).toHaveBeenCalled();
   });
 
   it('should allow partial close even if remaining position is below minimum', async () => {
@@ -271,7 +295,7 @@ describe('usePerpsClosePositionValidation', () => {
 
     expect(result.current.isValid).toBe(false);
     expect(result.current.errors).toContain(
-      strings('perps.order.limit_price_modal.limit_price_too_far'),
+      getLimitPriceTooFarMessage(50000, 0.95),
     );
   });
 
@@ -295,11 +319,11 @@ describe('usePerpsClosePositionValidation', () => {
 
     expect(result.current.isValid).toBe(false);
     expect(result.current.errors).toContain(
-      strings('perps.order.limit_price_modal.limit_price_too_far'),
+      getLimitPriceTooFarMessage(50000, 0.95),
     );
   });
 
-  it('uses the reference (mark) price, not the mid currentPrice, for the band', async () => {
+  it('uses the reference (oracle) price, not the mid currentPrice, for the band', async () => {
     // currentPrice (mid) equals the limit price, so a currentPrice-based check
     // would pass. The mark reference price is far away, which is what the
     // protocol's oracle band evaluates against, so the close must be blocked.
@@ -323,7 +347,7 @@ describe('usePerpsClosePositionValidation', () => {
 
     expect(result.current.isValid).toBe(false);
     expect(result.current.errors).toContain(
-      strings('perps.order.limit_price_modal.limit_price_too_far'),
+      getLimitPriceTooFarMessage(50000, 0.95),
     );
   });
 
@@ -351,7 +375,7 @@ describe('usePerpsClosePositionValidation', () => {
       expect(result.current.isValidating).toBe(false);
     });
     expect(result.current.errors).not.toContain(
-      strings('perps.order.limit_price_modal.limit_price_too_far'),
+      getLimitPriceTooFarMessage(50000, 0.95),
     );
 
     // Market crashes far below the resting limit price, pushing it out of band
@@ -359,7 +383,7 @@ describe('usePerpsClosePositionValidation', () => {
 
     await waitFor(() => {
       expect(result.current.errors).toContain(
-        strings('perps.order.limit_price_modal.limit_price_too_far'),
+        getLimitPriceTooFarMessage(2000, 0.95),
       );
     });
     expect(result.current.isValid).toBe(false);
@@ -389,7 +413,7 @@ describe('usePerpsClosePositionValidation', () => {
 
     expect(result.current.isValid).toBe(false);
     expect(result.current.errors).toContain(
-      strings('perps.order.limit_price_modal.limit_price_too_far'),
+      getLimitPriceTooFarMessage(1000, 0.95),
     );
   });
 

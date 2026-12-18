@@ -8,10 +8,14 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import React from 'react';
+import React, { memo } from 'react';
 import { strings } from '../../../../../../locales/i18n';
 import { formatPnl } from '../../../../UI/Perps/utils/formatUtils';
-import { EM_DASH, formatPercent, formatUsd } from '../../utils/formatters';
+import {
+  EM_DASH,
+  formatPercent,
+  formatUsd,
+} from '../../../../UI/SocialFeed/utils/formatters';
 
 export interface TraderPositionPnLCardProps {
   isClosed: boolean;
@@ -28,7 +32,7 @@ const TraderPositionPnLCard: React.FC<TraderPositionPnLCardProps> = ({
   pnlPercent,
   isPnlPositive,
 }) => (
-  <Box twClassName="mx-4 mt-3 mb-1 p-4 bg-muted rounded-2xl">
+  <Box className="mx-4 mb-1 mt-3 rounded-2xl bg-muted p-4">
     <Box
       flexDirection={BoxFlexDirection.Row}
       justifyContent={BoxJustifyContent.Between}
@@ -67,7 +71,7 @@ const TraderPositionPnLCard: React.FC<TraderPositionPnLCardProps> = ({
           variant={TextVariant.HeadingMd}
           fontWeight={FontWeight.Bold}
           color={pnlValue == null ? TextColor.TextDefault : undefined}
-          twClassName={
+          className={
             pnlValue == null
               ? undefined
               : isPnlPositive
@@ -89,4 +93,4 @@ const TraderPositionPnLCard: React.FC<TraderPositionPnLCardProps> = ({
   </Box>
 );
 
-export default TraderPositionPnLCard;
+export default memo(TraderPositionPnLCard);

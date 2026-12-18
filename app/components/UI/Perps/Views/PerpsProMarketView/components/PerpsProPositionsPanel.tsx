@@ -7,6 +7,8 @@ import {
   ButtonIconSize,
   ButtonSize,
   ButtonVariant,
+  SelectButton,
+  SelectButtonSize,
   Checkbox,
   FontWeight,
   IconName,
@@ -20,6 +22,7 @@ import {
   CHASE_ORDER_STATUS,
   getPerpsDisplaySymbol,
   PERPS_CONSTANTS,
+  PERPS_DISPLAY_PRECISION,
   PERPS_EVENT_PROPERTY,
   type ChaseOrder,
   type Order,
@@ -36,11 +39,10 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSelector } from 'react-redux';
-import I18n, { strings } from '../../../../../../../locales/i18n';
+import { strings } from '../../../../../../../locales/i18n';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
-import { getIntlNumberFormatter } from '../../../../../../util/intl';
 import Logger from '../../../../../../util/Logger';
 import { ensureError } from '../../../../../../util/errorUtils';
 import TabsBar from '../../../../../../component-library/components-temp/Tabs/TabsBar';
@@ -64,11 +66,14 @@ import {
   getPerpsProChaseRepriceSelector,
   getPerpsProChaseStatusSelector,
   getPerpsProChaseTerminateSelector,
+  getPerpsProChaseHandleSelector,
   getPerpsProPositionRowSelector,
   PerpsProMarketViewSelectorsIDs,
 } from '../../../Perps.testIds';
+import { getValidPerpsPrice } from '../../../utils/orderUtils';
 import { calculatePositionAggregateTotals } from '../../../utils/pnlCalculations';
 import {
+  formatPercentage,
   formatPerpsFiat,
   formatPositionSize,
   formatProOrderCardTimestamp,
@@ -97,9 +102,12 @@ import {
   CHASE_METAMETRICS_PROPERTY,
 } from '../../../constants/chaseAnalytics';
 import usePerpsToasts from '../../../hooks/usePerpsToasts';
+import { useWatchOnlyGuard } from '../../../../../hooks/useWatchOnlyGuard';
 import { registerVisibleChaseOrderHandles } from '../../../services/ChaseOrderVisibility';
 import PerpsTokenLogo from '../../../components/PerpsTokenLogo';
 import PerpsProActivityFilterSheet from './PerpsProActivityFilterSheet';
+import PerpsProHiddenByFiltersCaption from './PerpsProHiddenByFiltersCaption';
+import ProPositionSideFilterIcon from './ProPositionSideFilterIcon';
 import PerpsProOrderCard from './PerpsProOrderCard';
 import PerpsProOrdersEmptyState from './PerpsProOrdersEmptyState';
 import PerpsProOrdersSortSheet from './PerpsProOrdersSortSheet';
@@ -130,6 +138,7 @@ import {
   PRO_TWAP_VIEWS,
   type ProTwapView,
 } from '../utils/proTwapViews';
+import { buildVenueSymbolKey } from '../../../providers/venueKeys';
 
 type ProPositionsPanelTabKey = 'positions' | 'orders' | 'chase' | 'twap';
 type ProPositionsPanelTab = TabItem & { key: ProPositionsPanelTabKey };
@@ -160,6 +169,14 @@ const FILTER_ROW_CONTENT_STYLE = {
   paddingTop: 12,
 } as const;
 
+/** A Chase distance in basis points as a percent, e.g. `50` → `"0.5%"`. */
+const formatChaseDistance = (bps: number): string =>
+  formatPercentage(bps / 100, {
+    decimals: PERPS_DISPLAY_PRECISION.Percentage,
+    sign: 'never',
+    stripTrailingZeros: true,
+  });
+
 const isChaseHistoryOrder = (order: ChaseOrder) =>
   CHASE_HISTORY_STATUSES.has(order.status);
 
@@ -179,8 +196,42 @@ const CHASE_STATUS_I18N_KEYS: Record<ChaseOrder['status'], string> = {
   [CHASE_ORDER_STATUS.Failed]: 'perps.order.chase.status.failed',
 };
 
-const getChaseStatusLabel = (status: ChaseOrder['status']) =>
-  strings(CHASE_STATUS_I18N_KEYS[status]);
+const CHASE_CANCELED_REASON_I18N_KEYS: Partial<
+  Record<ChaseOrder['status'], string>
+> = {
+  [CHASE_ORDER_STATUS.Backgrounded]:
+    'perps.order.chase.status.canceled_backgrounded',
+  [CHASE_ORDER_STATUS.DurationReached]:
+    'perps.order.chase.status.canceled_duration_reached',
+  [CHASE_ORDER_STATUS.MaxDistanceReached]:
+    'perps.order.chase.status.canceled_max_distance_reached',
+};
+
+const getChaseStatusLabel = (
+  order: Pick<
+    ChaseOrder,
+    'status' | 'stopReason' | 'restingOrderId' | 'restingPrice'
+  >,
+) => {
+  if (order.status === CHASE_ORDER_STATUS.Canceled) {
+    const labelKey =
+      order.stopReason === undefined
+        ? undefined
+        : CHASE_CANCELED_REASON_I18N_KEYS[order.stopReason];
+    if (labelKey) {
+      return strings(labelKey);
+    }
+    return strings(CHASE_STATUS_I18N_KEYS[order.status]);
+  }
+  if (
+    order.status === CHASE_ORDER_STATUS.Active &&
+    order.restingOrderId === null &&
+    order.restingPrice === undefined
+  ) {
+    return strings('perps.order.chase.waiting');
+  }
+  return strings(CHASE_STATUS_I18N_KEYS[order.status]);
+};
 
 const ChaseKeyValueItem = ({
   label,
@@ -257,6 +308,7 @@ const PerpsProPositionsPanel = ({
   const { track } = usePerpsEventTracking();
   const { cancelOrder } = usePerpsTrading();
   const { showToast, PerpsToastOptions } = usePerpsToasts();
+  const { guard: guardWatchOnly } = useWatchOnlyGuard();
   const isChaseEnabled = useSelector(selectPerpsMobileChaseEnabledFlag);
   const isTwapPlacementEnabled = useSelector(selectPerpsProTwapEnabledFlag);
   const { chaseOrders, reconcileCanceledChaseOrder } = usePerpsChaseOrders({
@@ -308,6 +360,7 @@ const PerpsProPositionsPanel = ({
     positions,
     isInitialLoading,
     deliveryRevision: positionsDeliveryRevision = 0,
+    prices: positionPrices,
   } = usePerpsLivePositions({ throttleMs: 1000, useLivePnl: true });
   const {
     orders,
@@ -540,20 +593,26 @@ const PerpsProPositionsPanel = ({
     [selectMarketBySymbol],
   );
 
+  const handleSelectChaseMarket = useCallback(
+    (chaseOrder: ChaseOrder) =>
+      // Same attribution rationale as TWAP: the controller analytics contract
+      // has no Chase source section yet, and Chase is an order-management
+      // surface, so retain ORDERS attribution until Core adds a dedicated
+      // enum value that Mobile can emit safely.
+      selectMarketBySymbol(
+        chaseOrder.symbol,
+        PERPS_EVENT_VALUE.SOURCE_SECTION.ORDERS,
+        chaseOrder.providerId,
+      ),
+    [selectMarketBySymbol],
+  );
+
   const fundingRatesBySymbol = useMemo(
     () =>
       Object.fromEntries(
         markets.map((market) => [market.symbol, market.fundingRate]),
       ),
     [markets],
-  );
-  const locale = I18n.locale;
-  const chaseDistanceFormatter = useMemo(
-    () =>
-      getIntlNumberFormatter(locale, {
-        maximumFractionDigits: 2,
-      }),
-    [locale],
   );
 
   const visiblePositions = useMemo(
@@ -612,6 +671,12 @@ const PerpsProPositionsPanel = ({
     () => sortProOrders(sideFilteredOrders, orderSortConfig),
     [orderSortConfig, sideFilteredOrders],
   );
+
+  const hiddenByFiltersCount = isOrdersTab
+    ? orders.length - sideFilteredOrders.length
+    : positions.length - sideFilteredPositions.length;
+  const showHiddenByFiltersCaption =
+    !isChaseTab && !isTwapTab && hiddenByFiltersCount > 0;
 
   const visibleChaseOrders = useMemo(
     () =>
@@ -808,9 +873,17 @@ const PerpsProPositionsPanel = ({
           />
           {sortedVisiblePositions.map((position) => (
             <PerpsProPositionCard
-              key={position.symbol}
+              key={buildVenueSymbolKey(position.symbol, position.providerId)}
               position={position}
-              testID={getPerpsProPositionRowSelector(position.symbol)}
+              markPrice={
+                positionPrices?.[
+                  buildVenueSymbolKey(position.symbol, position.providerId)
+                ]?.markPrice
+              }
+              testID={getPerpsProPositionRowSelector(
+                position.symbol,
+                position.providerId,
+              )}
               onPress={onSelectMarket ? handleSelectPositionMarket : undefined}
               onClose={handleClosePosition}
               onReverse={handleReversePosition}
@@ -830,7 +903,7 @@ const PerpsProPositionsPanel = ({
     }
 
     return (
-      <Box twClassName="items-center justify-center px-2 pt-6">
+      <Box className="items-center justify-center px-2 pt-6">
         <PerpsProPositionsEmptyState
           filteredTicker={filteredTicker}
           filteredSideDescriptionKey={sideFilterEmptyDescriptionKey}
@@ -882,7 +955,7 @@ const PerpsProPositionsPanel = ({
     }
 
     return (
-      <Box twClassName="items-center justify-center px-2 pt-6">
+      <Box className="items-center justify-center px-2 pt-6">
         <PerpsProOrdersEmptyState
           filteredTicker={filteredOrdersTicker}
           filteredSideDescriptionKey={orderSideFilterEmptyDescriptionKey}
@@ -892,10 +965,7 @@ const PerpsProPositionsPanel = ({
   };
 
   const renderTwapTab = () => (
-    <Box
-      twClassName="pt-3"
-      testID={PerpsProMarketViewSelectorsIDs.TWAP_TAB_BODY}
-    >
+    <Box className="pt-3" testID={PerpsProMarketViewSelectorsIDs.TWAP_TAB_BODY}>
       <PerpsProTwapPanel
         view={twapView}
         activeTwapOrders={activeTwapOrders}
@@ -930,7 +1000,7 @@ const PerpsProPositionsPanel = ({
 
   const handleTerminateChase = useCallback(
     async (order: ChaseOrder) => {
-      if (terminatingChaseHandle) return;
+      if (terminatingChaseHandle || guardWatchOnly()) return;
       setTerminatingChaseHandle(order.handle);
       try {
         const result = await cancelOrder({
@@ -1008,6 +1078,7 @@ const PerpsProPositionsPanel = ({
     [
       activeProvider,
       cancelOrder,
+      guardWatchOnly,
       perpsNetwork,
       PerpsToastOptions.orderManagement.shared.cancellationFailed,
       reconcileAcceptedChaseCancellation,
@@ -1049,21 +1120,25 @@ const PerpsProPositionsPanel = ({
       .minus(order.remainingSize)
       .abs()
       .toString();
-    const statusLabel = getChaseStatusLabel(order.status);
+    const statusLabel = getChaseStatusLabel(order);
+    const price =
+      !isHistoryOrder && order.restingOrderId === null
+        ? null
+        : getValidPerpsPrice(order.restingPrice);
     const restingPrice =
-      Number.isFinite(Number.parseFloat(order.restingPrice)) &&
-      Number.parseFloat(order.restingPrice) > 0
-        ? formatPerpsFiat(order.restingPrice, {
+      price !== null
+        ? formatPerpsFiat(price, {
             ranges: PRICE_RANGES_UNIVERSAL,
           })
         : PERPS_CONSTANTS.FallbackPriceDisplay;
     const maxDistance =
       order.maxDistanceBps === undefined
         ? PERPS_CONSTANTS.FallbackPercentageDisplay
-        : `${chaseDistanceFormatter.format(order.maxDistanceBps / 100)}%`;
-    const distanceChased = `${chaseDistanceFormatter.format(
-      order.distanceChasedBps / 100,
-    )}%`;
+        : formatChaseDistance(order.maxDistanceBps);
+    const distanceChased =
+      order.distanceChasedBps === undefined
+        ? PERPS_CONSTANTS.FallbackPercentageDisplay
+        : formatChaseDistance(order.distanceChasedBps);
     const displayedDistanceLabel = isHistoryOrder
       ? strings('perps.order.chase.card.max_distance')
       : strings('perps.order.chase.card.distance_chased');
@@ -1077,6 +1152,7 @@ const PerpsProPositionsPanel = ({
           });
     const progressLabel =
       order.status === CHASE_ORDER_STATUS.Active &&
+      order.distanceChasedBps !== undefined &&
       order.maxDistanceBps !== undefined
         ? strings('perps.order.chase.running_with_progress', {
             progress: `${Math.min(
@@ -1088,80 +1164,109 @@ const PerpsProPositionsPanel = ({
           })
         : statusLabel;
     const isCanceling = terminatingChaseHandle === order.handle;
+    const handlePress = onSelectMarket
+      ? () => handleSelectChaseMarket(order)
+      : undefined;
 
     return (
-      <View
+      // The card owns a cancel button, so this wrapper stays out of the
+      // accessibility tree to avoid collapsing it into a single element. The
+      // header below repeats the handler as the labelled, screen-reader-reachable
+      // entry point for the same action.
+      <Pressable
         key={order.handle}
         collapsable={false}
+        onPress={handlePress}
+        disabled={!handlePress}
+        accessible={false}
         testID={getPerpsProChaseRowSelector(
           order.symbol,
           order.handle,
           index === 0,
         )}
       >
-        <Box twClassName="gap-3 py-3">
-          <Box
-            flexDirection={BoxFlexDirection.Row}
-            alignItems={BoxAlignItems.Center}
-            twClassName="gap-4 px-2 py-2"
+        <Box
+          className="gap-3 py-3"
+          testID={getPerpsProChaseHandleSelector(order.symbol, order.handle)}
+        >
+          <Pressable
+            onPress={handlePress}
+            disabled={!handlePress}
+            accessibilityRole={handlePress ? 'button' : undefined}
+            accessibilityLabel={
+              handlePress
+                ? strings(
+                    'perps.pro_positions_panel.view_market_accessibility',
+                    { symbol: displayOrderSymbol },
+                  )
+                : undefined
+            }
           >
-            <PerpsTokenLogo symbol={order.symbol} size={40} />
-            <Box twClassName="flex-1">
-              <Box
-                flexDirection={BoxFlexDirection.Row}
-                alignItems={BoxAlignItems.Center}
-                twClassName="gap-1"
-              >
-                <Text
-                  variant={TextVariant.BodyMd}
-                  fontWeight={FontWeight.Medium}
-                >
-                  {displayOrderSymbol}
-                </Text>
-                <Tag
-                  severity={
-                    order.side === 'buy'
-                      ? TagSeverity.Success
-                      : TagSeverity.Danger
-                  }
-                >
-                  {strings(
-                    order.side === 'buy'
-                      ? 'perps.market.long'
-                      : 'perps.market.short',
-                  )}
-                </Tag>
-              </Box>
-              <Text
-                variant={TextVariant.BodySm}
-                color={TextColor.TextAlternative}
-              >
-                {formatProOrderCardTimestamp(order.startedAt)}
-              </Text>
-            </Box>
-            <View
-              accessible
-              accessibilityLabel={progressLabel}
-              testID={getPerpsProChaseStatusSelector(
-                order.status,
-                order.symbol,
-                order.handle,
-                index === 0,
-              )}
-            >
-              <Tag
-                severity={isFilled ? TagSeverity.Success : TagSeverity.Neutral}
-              >
-                {progressLabel}
-              </Tag>
-            </View>
-          </Box>
-          <Box twClassName="px-2">
             <Box
               flexDirection={BoxFlexDirection.Row}
-              twClassName="gap-4 rounded-xl border border-muted px-4 py-3"
+              alignItems={BoxAlignItems.Center}
+              className="gap-4 p-2"
             >
-              <Box twClassName="flex-1 gap-3">
+              <PerpsTokenLogo symbol={order.symbol} size={40} />
+              <Box className="flex-1">
+                <Box
+                  flexDirection={BoxFlexDirection.Row}
+                  alignItems={BoxAlignItems.Center}
+                  className="gap-1"
+                >
+                  <Text
+                    variant={TextVariant.BodyMd}
+                    fontWeight={FontWeight.Medium}
+                  >
+                    {displayOrderSymbol}
+                  </Text>
+                  <Tag
+                    severity={
+                      order.side === 'buy'
+                        ? TagSeverity.Success
+                        : TagSeverity.Danger
+                    }
+                  >
+                    {strings(
+                      order.side === 'buy'
+                        ? 'perps.market.long'
+                        : 'perps.market.short',
+                    )}
+                  </Tag>
+                </Box>
+                <Text
+                  variant={TextVariant.BodySm}
+                  color={TextColor.TextAlternative}
+                >
+                  {formatProOrderCardTimestamp(order.startedAt)}
+                </Text>
+              </Box>
+              <View
+                accessible
+                accessibilityLabel={progressLabel}
+                testID={getPerpsProChaseStatusSelector(
+                  order.status,
+                  order.symbol,
+                  order.handle,
+                  index === 0,
+                )}
+              >
+                <Tag
+                  severity={
+                    isFilled ? TagSeverity.Success : TagSeverity.Neutral
+                  }
+                >
+                  {progressLabel}
+                </Tag>
+              </View>
+            </Box>
+          </Pressable>
+          <Box className="px-2">
+            <Box
+              flexDirection={BoxFlexDirection.Row}
+              className="gap-4 rounded-xl border border-muted px-4 py-3"
+            >
+              <Box className="flex-1 gap-3">
                 <ChaseKeyValueItem
                   label={strings('perps.order.chase.card.size')}
                   value={`${formatPositionSize(order.originalSize)} ${displayOrderSymbol}`}
@@ -1171,7 +1276,7 @@ const PerpsProPositionsPanel = ({
                   value={`${formatPositionSize(filledSize)} ${displayOrderSymbol}`}
                 />
               </Box>
-              <Box twClassName="flex-1 gap-3">
+              <Box className="flex-1 gap-3">
                 <ChaseKeyValueItem
                   label={strings('perps.order.limit_price')}
                   value={restingPrice}
@@ -1202,7 +1307,7 @@ const PerpsProPositionsPanel = ({
             </Box>
           </Box>
           {isCancelable ? (
-            <Box twClassName="px-2">
+            <Box className="px-2">
               <Button
                 variant={ButtonVariant.Secondary}
                 size={ButtonSize.Sm}
@@ -1223,16 +1328,16 @@ const PerpsProPositionsPanel = ({
             </Box>
           ) : null}
         </Box>
-      </View>
+      </Pressable>
     );
   };
 
   const renderChaseTab = () => (
-    <Box twClassName="gap-2 px-2 pt-3">
+    <Box className="gap-2 px-2 pt-3">
       {displayedChaseOrders.length === 0 ? (
         <Box
           testID={PerpsProMarketViewSelectorsIDs.CHASE_EMPTY_STATE}
-          twClassName="items-center justify-center pt-3"
+          className="items-center justify-center pt-3"
         >
           <PerpsProTabEmptyState
             filteredTicker={filteredChaseTicker}
@@ -1269,7 +1374,7 @@ const PerpsProPositionsPanel = ({
   return (
     <Box
       testID={PerpsProMarketViewSelectorsIDs.POSITIONS_PANEL}
-      twClassName="py-3"
+      className="py-3"
     >
       {/* TabsBar hardcodes its own px-4 (16px) internally — 8px more than
           the px-2 (8px) inset the rest of this panel's rows use below, which
@@ -1279,14 +1384,14 @@ const PerpsProPositionsPanel = ({
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
-        twClassName="pr-2"
+        className="pr-2"
       >
-        <Box twClassName="flex-1">
+        <Box className="flex-1">
           <TabsBar
             tabs={tabs}
             activeIndex={activeTabIndex}
             onTabPress={handleTabPress}
-            twClassName="-mx-2"
+            className="-mx-2"
             testID={PerpsProMarketViewSelectorsIDs.POSITIONS_PANEL_TABS}
           />
         </Box>
@@ -1315,7 +1420,7 @@ const PerpsProPositionsPanel = ({
         {/* TWAP schedules are venue-ordered. Chase has its own activity
             filters. The sort sheet only knows Positions and Orders. */}
         {!isChaseTab && !isTwapTab ? (
-          <Box twClassName="bg-muted rounded-full">
+          <Box className="rounded-full bg-muted">
             <ButtonIcon
               iconName={IconName.Customize}
               accessibilityLabel={strings(
@@ -1329,10 +1434,16 @@ const PerpsProPositionsPanel = ({
             />
           </Box>
         ) : null}
-        <Button
-          variant={ButtonVariant.Secondary}
-          size={ButtonSize.Sm}
-          endIconName={IconName.ArrowDown}
+        <SelectButton
+          size={SelectButtonSize.Sm}
+          value={strings(
+            getProPositionSideFilterButtonLabelKey(activeSideFilter),
+          )}
+          startAccessory={
+            activeSideFilter === 'all' ? undefined : (
+              <ProPositionSideFilterIcon sideFilter={activeSideFilter} />
+            )
+          }
           onPress={() => setIsSideFilterSheetOpen(true)}
           testID={
             isChaseTab
@@ -1341,10 +1452,8 @@ const PerpsProPositionsPanel = ({
                 ? PerpsProMarketViewSelectorsIDs.TWAP_SIDE_FILTER_BUTTON
                 : PerpsProMarketViewSelectorsIDs.POSITIONS_SIDE_FILTER_BUTTON
           }
-        >
-          {strings(getProPositionSideFilterButtonLabelKey(activeSideFilter))}
-        </Button>
-        <Box twClassName="bg-muted rounded-full px-2 py-1">
+        />
+        <Box className="rounded-full bg-muted px-2 py-1">
           {renderTickerOnlyCheckbox()}
         </Box>
         {/* Sits after the side and ticker filters, so those two keep the same
@@ -1377,7 +1486,7 @@ const PerpsProPositionsPanel = ({
           </Button>
         ) : null}
         {(isChaseTab || isTwapTab) && activityView === 'history' ? (
-          <Box twClassName="bg-muted rounded-full px-2 py-1">
+          <Box className="rounded-full bg-muted px-2 py-1">
             <Checkbox
               label={strings('perps.order.chase.filled_only')}
               labelProps={{ variant: TextVariant.BodySm }}
@@ -1388,6 +1497,16 @@ const PerpsProPositionsPanel = ({
           </Box>
         ) : null}
       </ScrollView>
+      {showHiddenByFiltersCaption ? (
+        <PerpsProHiddenByFiltersCaption
+          count={hiddenByFiltersCount}
+          messageKey={
+            isOrdersTab
+              ? 'perps.pro_positions_panel.orders_hidden_by_filters'
+              : 'perps.pro_positions_panel.positions_hidden_by_filters'
+          }
+        />
+      ) : null}
       {renderActiveTab()}
       {renderActionSheets(
         sideFilteredPositions,

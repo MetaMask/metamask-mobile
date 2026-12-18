@@ -29,6 +29,7 @@ const mockExpoAuthSessionPromptAsync = jest.fn().mockResolvedValue({
   type: 'success',
   params: {
     code: 'googleCode',
+    state: JSON.stringify({ nonce: 'mock-nonce' }),
   },
 });
 const mockOpenAuthSessionAsync = jest.fn().mockResolvedValue({
@@ -91,12 +92,14 @@ function createMintAuthSuccessResponse(): Response {
 }
 
 jest.mock('expo-auth-session', () => ({
-  AuthRequest: () => ({
+  // Must be constructable (`new AuthRequest(...)`): RN 0.85's babel preset no
+  // longer downlevels arrow functions, so a plain arrow mock throws under `new`.
+  AuthRequest: jest.fn(() => ({
     promptAsync: mockExpoAuthSessionPromptAsync,
     makeAuthUrlAsync: jest.fn().mockResolvedValue({
       url: 'https://example.com',
     }),
-  }),
+  })),
   CodeChallengeMethod: jest.fn(),
   ResponseType: jest.fn(),
   Prompt: {
@@ -124,7 +127,7 @@ jest.mock('expo-apple-authentication', () => ({
   },
 }));
 
-const mockRandomUUID = jest.fn();
+const mockRandomUUID = jest.fn().mockReturnValue('mock-nonce');
 jest.mock('react-native-quick-crypto', () => ({
   randomBytes: jest.fn().mockReturnValue(new Uint8Array(32)),
   createHash: jest.fn().mockReturnValue({

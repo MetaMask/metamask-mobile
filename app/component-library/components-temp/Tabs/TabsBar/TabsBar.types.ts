@@ -23,6 +23,10 @@ export interface TabItem {
   content: React.ReactNode;
   isDisabled?: boolean;
   testID?: string;
+  /**
+   * Optional content rendered after the label (indicator, tag, icon, etc.)
+   */
+  endAccessory?: React.ReactNode;
 }
 
 /**
@@ -45,8 +49,4 @@ export interface TabsBarProps extends BoxComponentProps {
    * Test ID for the component
    */
   testID?: string;
-  /**
-   * Tailwind CSS classes to apply to the main container
-   */
-  twClassName?: string;
 }

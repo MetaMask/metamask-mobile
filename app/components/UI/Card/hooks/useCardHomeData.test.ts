@@ -1,4 +1,8 @@
-import { renderHook } from '@testing-library/react-hooks';
+import {
+  act,
+  renderHook,
+  type RenderHookResult,
+} from '@testing-library/react-hooks';
 import { useSelector } from 'react-redux';
 import {
   selectCardHomeData,
@@ -7,10 +11,14 @@ import {
   selectCardAvailableTokens,
   selectCardFundingTokens,
   selectIsCardAuthenticated,
-  selectIsCardholder,
+  selectHasCard,
   selectCardHomeDataFetchedThisSession,
 } from '../../../../selectors/cardController';
-import { useCardHomeData } from './useCardHomeData';
+import {
+  cardMoneySyncSessionStartedAt,
+  resetMoneyFlowCardSyncForTests,
+  useCardHomeData,
+} from './useCardHomeData';
 import { useAssetBalances } from './useAssetBalances';
 import { getAssetBalanceKey } from '../util/getAssetBalanceKey';
 import Engine from '../../../../core/Engine';
@@ -19,6 +27,10 @@ import {
   type CardFundingAsset,
 } from '../../../../core/Engine/controllers/card-controller/provider-types';
 import { FundingStatus, type CardFundingToken } from '../types';
+import {
+  selectLastLocalMoneyFlow,
+  type PersistedLocalMoneyFlow,
+} from '../../../../core/redux/slices/moneyBalance';
 
 const mockFetchCardHomeData = jest.fn();
 
@@ -91,7 +103,7 @@ interface CardOwnership {
 
 const CARDHOLDER: CardOwnership = {
   isCardholder: true,
-  isCardAuthenticated: false,
+  isCardAuthenticated: true,
 };
 
 // Dispatch on selector identity, not call order: a positional mapping fails
@@ -105,6 +117,7 @@ function setupSelectors(
   ownership: CardOwnership = CARDHOLDER,
   // Defaults to already-fetched so only opt-in tests hit the revalidation path.
   fetchedThisSession: boolean = true,
+  lastLocalMoneyFlow: PersistedLocalMoneyFlow | number | null = null,
 ) {
   const valuesBySelector = new Map<unknown, unknown>([
     [selectCardHomeData, data],
@@ -112,9 +125,10 @@ function setupSelectors(
     [selectCardPrimaryToken, primaryToken],
     [selectCardAvailableTokens, availableTokens],
     [selectCardFundingTokens, fundingTokens],
-    [selectIsCardholder, ownership.isCardholder],
+    [selectHasCard, ownership.isCardholder],
     [selectIsCardAuthenticated, ownership.isCardAuthenticated],
     [selectCardHomeDataFetchedThisSession, fetchedThisSession],
+    [selectLastLocalMoneyFlow, lastLocalMoneyFlow],
   ]);
 
   mockUseSelector.mockImplementation((selector) => {
@@ -129,6 +143,7 @@ function setupSelectors(
 
 describe('useCardHomeData', () => {
   beforeEach(() => {
+    resetMoneyFlowCardSyncForTests();
     jest.clearAllMocks();
     (Engine.context.CardController.fetchCardHomeData as jest.Mock) =
       mockFetchCardHomeData;
@@ -171,6 +186,15 @@ describe('useCardHomeData', () => {
       rerender();
 
       expect(mockFetchCardHomeData).toHaveBeenCalledTimes(1);
+    });
+
+    it('does NOT trigger fetchCardHomeData for a logged-out cardholder', () => {
+      setupSelectors(null, 'idle', null, [], [], {
+        isCardholder: true,
+        isCardAuthenticated: false,
+      });
+      renderHook(() => useCardHomeData());
+      expect(mockFetchCardHomeData).not.toHaveBeenCalled();
     });
 
     it('does NOT trigger fetchCardHomeData when the user has no card', () => {
@@ -223,7 +247,7 @@ describe('useCardHomeData', () => {
       expect(mockFetchCardHomeData).not.toHaveBeenCalled();
     });
 
-    it('triggers fetchCardHomeData once the user becomes a cardholder', () => {
+    it('triggers fetchCardHomeData once the user is authenticated', () => {
       setupSelectors(null, 'idle', null, [], [], {
         isCardholder: false,
         isCardAuthenticated: false,
@@ -243,6 +267,15 @@ describe('useCardHomeData', () => {
       setupSelectors(null, 'idle');
       const { result } = renderHook(() => useCardHomeData());
       expect(result.current.isLoading).toBe(true);
+    });
+
+    it('is false when logged out and status is idle', () => {
+      setupSelectors(null, 'idle', null, [], [], {
+        isCardholder: true,
+        isCardAuthenticated: false,
+      });
+      const { result } = renderHook(() => useCardHomeData());
+      expect(result.current.isLoading).toBe(false);
     });
 
     it("is true when status is 'loading'", () => {
@@ -491,6 +524,143 @@ describe('useCardHomeData', () => {
       const { result } = renderHook(() => useCardHomeData());
 
       expect(result.current.balanceMap).toBe(mockMap);
+    });
+  });
+
+  describe('money flow refresh', () => {
+    const moneyToken: CardFundingToken = {
+      ...mockFundingToken,
+      isMoneyAccountEntry: true,
+    };
+
+    const flow = (
+      offsetMs: number,
+      address = '0xWalletAddr',
+    ): PersistedLocalMoneyFlow => ({
+      address,
+      confirmedAt: cardMoneySyncSessionStartedAt + offsetMs,
+    });
+
+    const renderWithFlow = (
+      lastLocalMoneyFlow: PersistedLocalMoneyFlow | number | null,
+      primaryToken: CardFundingToken | null = moneyToken,
+      ownership: CardOwnership = CARDHOLDER,
+    ): RenderHookResult<unknown, ReturnType<typeof useCardHomeData>> => {
+      setupSelectors(
+        { primaryFundingAsset: null },
+        'success',
+        primaryToken,
+        [],
+        [],
+        ownership,
+        true,
+        lastLocalMoneyFlow,
+      );
+      return renderHook(() => useCardHomeData());
+    };
+
+    it('forces one card refresh when a Money flow confirms for the funding account', () => {
+      renderWithFlow(flow(1_000));
+
+      expect(mockFetchCardHomeData).toHaveBeenCalledTimes(1);
+      expect(mockFetchCardHomeData).toHaveBeenCalledWith({ force: true });
+    });
+
+    it('does not refresh again for the same confirmation, including a surface mounted later', () => {
+      renderWithFlow(flow(1_000));
+      renderWithFlow(flow(1_000));
+
+      expect(mockFetchCardHomeData).toHaveBeenCalledTimes(1);
+    });
+
+    it('refreshes again when a newer Money flow confirms', () => {
+      const { rerender } = renderWithFlow(flow(1_000));
+
+      setupSelectors(
+        { primaryFundingAsset: null },
+        'success',
+        moneyToken,
+        [],
+        [],
+        CARDHOLDER,
+        true,
+        flow(2_000),
+      );
+      rerender();
+
+      expect(mockFetchCardHomeData).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not refresh for an older confirmation', () => {
+      const { rerender } = renderWithFlow(flow(2_000));
+
+      setupSelectors(
+        { primaryFundingAsset: null },
+        'success',
+        moneyToken,
+        [],
+        [],
+        CARDHOLDER,
+        true,
+        flow(1_000),
+      );
+      rerender();
+
+      expect(mockFetchCardHomeData).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not refresh when the flow belongs to another account', () => {
+      renderWithFlow(flow(1_000, '0xSomeoneElse'));
+
+      expect(mockFetchCardHomeData).not.toHaveBeenCalled();
+    });
+
+    it('does not refresh when the card session is logged out', () => {
+      renderWithFlow(flow(1_000), moneyToken, {
+        isCardholder: true,
+        isCardAuthenticated: false,
+      });
+
+      expect(mockFetchCardHomeData).not.toHaveBeenCalled();
+    });
+
+    it('does not refresh when the primary token is not a Money entry', () => {
+      renderWithFlow(flow(1_000), mockFundingToken);
+
+      expect(mockFetchCardHomeData).not.toHaveBeenCalled();
+    });
+
+    it('does not refresh for a legacy bare timestamp', () => {
+      renderWithFlow(1_000);
+
+      expect(mockFetchCardHomeData).not.toHaveBeenCalled();
+    });
+
+    it('does not force a refresh for a Money flow confirmed before this process', () => {
+      renderWithFlow(flow(-60_000));
+
+      expect(mockFetchCardHomeData).not.toHaveBeenCalled();
+    });
+
+    it('retries a failed refresh and only skips it once one succeeds', async () => {
+      mockFetchCardHomeData
+        .mockRejectedValueOnce(new Error('network'))
+        .mockResolvedValueOnce(undefined);
+
+      renderWithFlow(flow(1_000));
+
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      expect(mockFetchCardHomeData).toHaveBeenCalledTimes(2);
+      expect(mockFetchCardHomeData).toHaveBeenNthCalledWith(1, { force: true });
+      expect(mockFetchCardHomeData).toHaveBeenNthCalledWith(2, { force: true });
+
+      renderWithFlow(flow(1_000));
+
+      expect(mockFetchCardHomeData).toHaveBeenCalledTimes(2);
     });
   });
 });

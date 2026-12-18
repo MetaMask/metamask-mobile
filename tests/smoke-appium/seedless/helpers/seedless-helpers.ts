@@ -17,6 +17,7 @@ import { E2EOAuthHelpers } from '../../../module-mocking/oauth/index.js';
 import { resolveE2EWaitTimeoutMs } from '../../../framework/Constants.js';
 import {
   dismissExperienceEnhancerModal,
+  dismissPostMetricsOnboardingSteps,
   dismissPushNotificationExistingUserSheet,
   loginToAppPlaywright,
   waitForWalletHomePlaywright,
@@ -24,12 +25,9 @@ import {
 
 import OnboardingView from '../../../page-objects/Onboarding/OnboardingView.js';
 import OnboardingSheet from '../../../page-objects/Onboarding/OnboardingSheet.js';
-import SocialLoginView from '../../../page-objects/Onboarding/SocialLoginView.js';
 import CreatePasswordView from '../../../page-objects/Onboarding/CreatePasswordView.js';
-import OnboardingSuccessView from '../../../page-objects/Onboarding/OnboardingSuccessView.js';
 import MetaMetricsOptInView from '../../../page-objects/Onboarding/MetaMetricsOptInView.js';
 import ExperienceEnhancerBottomSheet from '../../../page-objects/Onboarding/ExperienceEnhancerBottomSheet.js';
-import OnboardingInterestQuestionnaireView from '../../../page-objects/Onboarding/OnboardingInterestQuestionnaireView.js';
 import TermsOfUseModal from '../../../page-objects/Onboarding/TermsOfUseModal.js';
 import TabBarComponent from '../../../page-objects/wallet/TabBarComponent.js';
 import LoginView from '../../../page-objects/wallet/LoginView.js';
@@ -207,8 +205,8 @@ type SocialLoginProvider = 'google' | 'apple' | 'telegram';
 
 /**
  * Social login new-user smoke.
- * Intermediate screen UI is covered by component-view / unit tests; this
- * helper only drives the device path.
+ * After OAuth, create-wallet new users go directly to create-password.
+ * This helper only drives the device path.
  */
 export const completeSocialLoginOnboarding = async (
   provider: SocialLoginProvider,
@@ -234,26 +232,6 @@ export const completeSocialLoginOnboarding = async (
       },
     );
     await OnboardingSheet.tapTelegramLoginButton();
-  }
-
-  if (PlatformDetector.isIOS()) {
-    if (provider === 'telegram') {
-      try {
-        await Assertions.expectElementToBeVisible(
-          SocialLoginView.iosNewUserTitle,
-          {
-            timeout: 8000,
-            description: 'iOS set-PIN screen may appear after Telegram login',
-          },
-        );
-        await SocialLoginView.tapIosNewUserSetPinButton();
-      } catch {
-        // Telegram can skip SocialLoginIosUser and land on create-password.
-      }
-    } else {
-      await SocialLoginView.isIosNewUserScreenVisible();
-      await SocialLoginView.tapIosNewUserSetPinButton();
-    }
   }
 
   await waitForCreatePasswordScreenPlaywright(resolveE2EWaitTimeoutMs(60_000));
@@ -288,28 +266,7 @@ export const completeSocialLoginOnboarding = async (
     // May not appear in all flows
   }
 
-  try {
-    await Assertions.expectElementToBeVisible(
-      OnboardingInterestQuestionnaireView.container,
-      {
-        description: 'Interest questionnaire may appear based on rollout',
-        timeout: 5000,
-      },
-    );
-    await OnboardingInterestQuestionnaireView.tapSkipButton();
-  } catch {
-    // Only appears for ~25% of users based on deterministic rollout
-  }
-
-  try {
-    await Assertions.expectElementToBeVisible(OnboardingSuccessView.container, {
-      description: 'Onboarding success screen should be visible',
-      timeout: 30000,
-    });
-    await OnboardingSuccessView.tapDone();
-  } catch {
-    // May go directly to home in some flows
-  }
+  await dismissPostMetricsOnboardingSteps();
 
   // iOS may have wallet-screen in the tree with displayed === false while child
   // indicators (wallet-header-root, etc.) are visible — same check as login flows.

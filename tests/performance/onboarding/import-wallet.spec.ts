@@ -14,10 +14,11 @@ import CreatePasswordView from '../../page-objects/Onboarding/CreatePasswordView
 import MetaMetricsOptInView from '../../page-objects/Onboarding/MetaMetricsOptInView';
 import {
   closePredictModal,
-  dismissOnboardingInterestQuestionnaire,
+  dismissPostMetricsOnboardingSteps,
   dismissPushNotificationExistingUserSheet,
 } from '../../flows/wallet.flow';
 import WalletView from '../../page-objects/wallet/WalletView.js';
+import { enableHermesAppProfiling } from '../helpers/appProfiling';
 
 /* Scenario 4: Imported wallet with +50 accounts */
 test.describe(`${Performance} ${PerformanceOnboarding}`, () => {
@@ -26,33 +27,34 @@ test.describe(`${Performance} ${PerformanceOnboarding}`, () => {
     { tag: '@metamask-onboarding-team' },
     async ({ currentDeviceDetails, driver, performanceTracker }) => {
       const timer1 = new TimerHelper(
-        'Time since the user clicks on "Create new wallet" button until "Social sign up" is visible',
+        'Existing wallet tap → Onboarding sheet',
         { ios: 1500, android: 1800 },
         currentDeviceDetails.platform,
       );
       const timer2 = new TimerHelper(
-        'Time since the user clicks on "Import using SRP" button until SRP field is displayed',
+        'Import SRP tap → Import SRP screen',
         { ios: 2000, android: 2000 },
         currentDeviceDetails.platform,
       );
       const timer3 = new TimerHelper(
-        'Time since the user clicks on "Continue" button on SRP screen until Password fields are visible',
+        'SRP continue tap → Password screen',
         { ios: 1000, android: 1500 },
         currentDeviceDetails.platform,
       );
       const timer4 = new TimerHelper(
-        'Time since the user clicks on "Create Password" button until Metrics screen is displayed',
+        'Create password → MetaMetrics screen',
         { ios: 2000, android: 3000 },
         currentDeviceDetails.platform,
       );
       const timer7 = new TimerHelper(
-        'Time since the user clicks on "Done" button until ETH and BTC are visible',
-        // +50 accounts on BrowserStack can take longer than local emulator.
-        { ios: 21000, android: 6000 },
+        'Prompts dismissed → Wallet home',
+        // +50 accounts on TestMu can take longer than local emulator.
+        { ios: 21000, android: 2400 },
         currentDeviceDetails.platform,
       );
       const walletTokenLoadTimeoutMs = 60_000;
 
+      await enableHermesAppProfiling();
       await OnboardingView.tapHaveAnExistingWallet();
       await timer1.measure(async () => {
         await AppiumAssertions.expectElementToBeVisible(
@@ -87,11 +89,11 @@ test.describe(`${Performance} ${PerformanceOnboarding}`, () => {
 
       await CreatePasswordView.tapPasswordVisibilityIcon();
       await CreatePasswordView.tapConfirmPasswordVisibilityIcon();
-      await CreatePasswordView.tapIUnderstandCheckBox();
       if (await PlatformDetector.isAndroid()) {
         await AppiumGestures.hideKeyboard();
       }
       await CreatePasswordView.tapCreatePasswordButton();
+      await CreatePasswordView.tapPasswordWarningConfirmButton();
 
       await timer4.measure(async () => {
         await AppiumAssertions.expectElementToBeVisible(
@@ -100,7 +102,7 @@ test.describe(`${Performance} ${PerformanceOnboarding}`, () => {
       });
 
       await MetaMetricsOptInView.tapIAgreeButton();
-      await dismissOnboardingInterestQuestionnaire();
+      await dismissPostMetricsOnboardingSteps();
       await dismissPushNotificationExistingUserSheet();
       await closePredictModal();
       await timer7.measure(async () => {

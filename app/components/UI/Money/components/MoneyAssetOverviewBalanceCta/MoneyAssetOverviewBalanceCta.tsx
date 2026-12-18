@@ -1,9 +1,15 @@
 import React, { useCallback } from 'react';
+import { Pressable } from 'react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Box,
+  BoxAlignItems,
+  BoxFlexDirection,
+  BoxFlexWrap,
   Button,
   ButtonSize,
   ButtonVariant,
+  FontWeight,
   SensitiveText,
   SensitiveTextLength,
   Text,
@@ -15,6 +21,9 @@ import type { AppNavigationProp } from '../../../../../core/NavigationService/ty
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import { Skeleton } from '../../../../../component-library/components-temp/Skeleton';
+import { useTheme } from '../../../../../util/theme';
+import DottedUnderline from '../../../DottedUnderline';
+import InlineTextFlow from '../../../InlineTextFlow';
 import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
 import useMountEffect from '../../hooks/useMountEffect';
 import {
@@ -37,6 +46,8 @@ export const MoneyAssetOverviewBalanceDescription = ({
   tokenSymbol,
 }: MoneyAssetOverviewBalanceDescriptionProps) => {
   const navigation = useNavigation<AppNavigationProp>();
+  const { colors } = useTheme();
+  const tw = useTailwind();
   const { trackComponentViewed, trackTooltipClicked } = useMoneyAnalytics({
     screen_name: SCREEN_NAMES.ASSET_DETAIL,
     component_name: COMPONENT_NAMES.MONEY_ASSET_OVERVIEW_BALANCE_CTA,
@@ -58,34 +69,51 @@ export const MoneyAssetOverviewBalanceDescription = ({
   return (
     <Box
       testID={MoneyAssetOverviewBalanceCtaTestIds.CONTAINER}
-      twClassName="mb-3 mt-2"
+      className="mb-3 mt-2"
     >
-      <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
-        {strings('money.asset_overview.balance_cta.description_prefix', {
-          symbol: tokenSymbol,
-        })}
-        <Text
+      <Box
+        flexDirection={BoxFlexDirection.Row}
+        flexWrap={BoxFlexWrap.Wrap}
+        alignItems={BoxAlignItems.Center}
+      >
+        <InlineTextFlow
+          text={strings('money.asset_overview.balance_cta.description_prefix', {
+            symbol: tokenSymbol,
+          })}
+          keyPrefix="money-asset-overview-balance-cta-prefix"
+          color={TextColor.TextAlternative}
+          variant={TextVariant.BodyMd}
+        />
+        <Pressable
           accessibilityRole="button"
           accessibilityLabel={strings(
             'money.asset_overview.balance_cta.earnings_tooltip_accessibility_label',
           )}
           onPress={handleProjectedEarningsPress}
           testID={MoneyAssetOverviewBalanceCtaTestIds.EARNINGS_TOOLTIP_BUTTON}
-          variant={TextVariant.BodyMd}
+          style={({ pressed }) => tw.style(pressed && 'opacity-50')}
         >
-          <SensitiveText
-            color={TextColor.SuccessDefault}
-            isHidden={privacyMode}
-            length={SensitiveTextLength.Short}
-            testID={MoneyAssetOverviewBalanceCtaTestIds.EARNINGS_AMOUNT}
-            twClassName="underline"
-            variant={TextVariant.BodyMd}
-          >
-            {projectedEarnings}
-          </SensitiveText>
-        </Text>
-        {strings('money.asset_overview.balance_cta.description_suffix')}
-      </Text>
+          <DottedUnderline color={colors.success.default} className="shrink-0">
+            <SensitiveText
+              color={TextColor.SuccessDefault}
+              fontWeight={FontWeight.Medium}
+              isHidden={privacyMode}
+              length={SensitiveTextLength.Short}
+              testID={MoneyAssetOverviewBalanceCtaTestIds.EARNINGS_AMOUNT}
+              variant={TextVariant.BodyMd}
+            >
+              {projectedEarnings}
+            </SensitiveText>
+          </DottedUnderline>
+        </Pressable>
+        <InlineTextFlow
+          text={strings('money.asset_overview.balance_cta.description_suffix')}
+          keyPrefix="money-asset-overview-balance-cta-suffix"
+          color={TextColor.TextAlternative}
+          variant={TextVariant.BodyMd}
+          leadingSpace
+        />
+      </Box>
     </Box>
   );
 };
@@ -97,7 +125,7 @@ export interface MoneyAssetOverviewBalanceCtaProps {
 export const MoneyAssetOverviewBalanceCta = ({
   onStartEarning,
 }: MoneyAssetOverviewBalanceCtaProps) => (
-  <Box twClassName="mt-3">
+  <Box className="mt-3">
     <Button
       isFullWidth
       onPress={onStartEarning}
@@ -111,13 +139,13 @@ export const MoneyAssetOverviewBalanceCta = ({
 );
 
 export const MoneyAssetOverviewBalanceDescriptionSkeleton = () => (
-  <Box twClassName="mb-3 mt-2">
-    <Skeleton height={30} width="100%" twClassName="rounded-lg" />
+  <Box className="mb-3 mt-2">
+    <Skeleton height={30} width="100%" className="rounded-lg" />
   </Box>
 );
 
 export const MoneyAssetOverviewBalanceCtaSkeleton = () => (
-  <Box testID="money-asset-overview-balance-cta-skeleton" twClassName="mt-3">
-    <Skeleton height={48} width="100%" twClassName="rounded-lg" />
+  <Box testID="money-asset-overview-balance-cta-skeleton" className="mt-3">
+    <Skeleton height={48} width="100%" className="rounded-lg" />
   </Box>
 );

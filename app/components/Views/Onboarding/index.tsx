@@ -7,23 +7,20 @@ import React, {
   useContext,
 } from 'react';
 import {
-  ActivityIndicator,
   AppState,
   BackHandler,
   ScrollView,
-  InteractionManager,
   Platform,
   StyleSheet,
   View,
 } from 'react-native';
-import { FullWindowOverlay } from 'react-native-screens';
 import { captureException } from '@sentry/react-native';
 import { colors as importedColors } from '../../../styles/common';
 import { strings } from '../../../../locales/i18n';
 import { useSelector, useDispatch } from 'react-redux';
 import FadeOutOverlay from '../../UI/FadeOutOverlay';
 import Device from '../../../util/device';
-import BaseNotification from '../../../component-library/components-temp/BaseNotification';
+import FooterGlass from '../../../component-library/components-temp/FooterGlass';
 import { loadingSet, loadingUnset } from '../../../actions/user';
 import {
   saveOnboardingEvent as saveEvent,
@@ -65,12 +62,7 @@ import trackOnboarding from '../../../util/metrics/TrackOnboarding/trackOnboardi
 import { useOnboardingLoadingStallTracker } from '../../../util/onboarding/hooks/useOnboardingLoadingStallTracker';
 import { ONBOARDING_LOADING_STALL_SCREEN } from '../../../util/onboarding/onboardingLoadingStallTracking';
 import { fetch as netInfoFetch } from '@react-native-community/netinfo';
-import {
-  useNavigation,
-  useRoute,
-  RouteProp,
-  StackActions,
-} from '@react-navigation/native';
+import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import {
   TraceName,
   TraceOperation,
@@ -99,6 +91,7 @@ import { OAuthError, OAuthErrorType } from '../../../core/OAuthService/error';
 import { createLoginHandler } from '../../../core/OAuthService/OAuthLoginHandlers';
 import {
   isPreOAuthSocialLoginFailure,
+  isUnexpectedEmptySocialLoginResult,
   shouldAttemptAndroidGoogleBrowserFallback,
   trackSocialLoginFailed,
 } from '../../../core/OAuthService/socialLoginAnalytics';
@@ -106,6 +99,7 @@ import {
   detectOAuthProcessRestart,
   finalizeOAuthLifecycle,
   getOAuthBackgroundAnalyticsProperties,
+  getOAuthBrowserFallbackAnalyticsProperties,
   getOAuthLifecycleAuthConnection,
   OAUTH_RESUME_OUTCOME,
   recordOAuthBackgrounded,
@@ -127,6 +121,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import FoxAnimation from '../../UI/FoxAnimation/FoxAnimation';
 import OnboardingAnimation from '../../UI/OnboardingAnimation/OnboardingAnimation';
+import OnboardingFoxLoader from '../../UI/OnboardingFoxLoader/OnboardingFoxLoader';
+import OnboardingSheet from './OnboardingSheet';
 import {
   OnboardingCtaIds,
   OnboardingScreenIds,
@@ -141,17 +137,11 @@ import {
   Box,
   BoxAlignItems,
   BoxJustifyContent,
-  Button,
   ButtonSize,
-  ButtonVariant,
-  Text,
-  TextVariant,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
-import {
-  Theme,
-  ThemeProvider,
-  useTailwind,
-} from '@metamask/design-system-twrnc-preset';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 
 import { getBuildNumber, getVersion } from 'react-native-device-info';
 import { AppNavigationProp } from '../../../core/NavigationService/types';
@@ -229,11 +219,26 @@ async function isDeviceOffline(): Promise<boolean> {
   return !netState.isConnected || netState.isInternetReachable === false;
 }
 
+interface IdleCallbackHost {
+  requestIdleCallback?: (callback: () => void) => number;
+}
+
+const scheduleIdleTask = (task: () => void): void => {
+  const idleHost = globalThis as unknown as IdleCallbackHost;
+
+  if (typeof idleHost.requestIdleCallback === 'function') {
+    idleHost.requestIdleCallback(task);
+    return;
+  }
+
+  setTimeout(task, 0);
+};
+
 const styles = StyleSheet.create({
-  androidNotificationOverlay: {
+  loaderOverlay: {
     ...StyleSheet.absoluteFill,
-    zIndex: 999,
-    elevation: 999,
+    zIndex: 1000,
+    elevation: 1000,
   },
 });
 
@@ -252,9 +257,6 @@ const Onboarding = () => {
   const passwordSet = useSelector((state: RootState) => state.user.passwordSet);
   const existingUserProp = useSelector(selectExistingUser);
   const loading = useSelector((state: RootState) => state.user.loadingSet);
-  const loadingMsg = useSelector(
-    (state: RootState) => state.user.loadingMsg || '',
-  );
   const isGoogleLoginIosUnsupportedBlockingEnabled = useSelector(
     selectGoogleLoginIosUnsupportedBlockingEnabled,
   );
@@ -268,6 +270,41 @@ const Onboarding = () => {
     [dispatch],
   );
   const unsetLoading = useCallback(() => dispatch(loadingUnset()), [dispatch]);
+  const socialLoginSurfaceRef = useRef<'sheet' | 'screen'>('screen');
+  const activeSocialLoginSurfaceRef = useRef<'sheet' | 'screen'>('screen');
+  const [sheetMode, setSheetMode] = useState<'create' | 'import' | null>(null);
+  const [sheetSocialProvider, setSheetSocialProvider] =
+    useState<AuthConnection | null>(null);
+  const closeOnboardingSheet = useCallback(() => {
+    setSheetMode(null);
+    setSheetSocialProvider(null);
+  }, []);
+  const beginSocialLoginLoading = useCallback(
+    (provider: AuthConnection) => {
+      if (activeSocialLoginSurfaceRef.current === 'sheet') {
+        setSheetSocialProvider(provider);
+        return;
+      }
+      setLoading();
+    },
+    [setLoading],
+  );
+  const endSocialLoginLoading = useCallback(
+    (options?: { delayMs?: number }) => {
+      if (activeSocialLoginSurfaceRef.current === 'sheet') {
+        setSheetSocialProvider(null);
+        return;
+      }
+      if (options?.delayMs) {
+        setTimeout(() => {
+          unsetLoading();
+        }, options.delayMs);
+        return;
+      }
+      unsetLoading();
+    },
+    [unsetLoading],
+  );
   const disableNewPrivacyPolicyToast = useCallback(
     () => dispatch(storePrivacyPolicyClickedOrClosedAction()),
     [dispatch],
@@ -299,11 +336,8 @@ const Onboarding = () => {
   const [onboardingContentReady, setOnboardingContentReady] =
     useState(hasTestOverrides);
 
-  const [onboardingNotificationVisible, setOnboardingNotificationVisible] =
-    useState(false);
-
   useOnboardingLoadingStallTracker({
-    isLoading: loading,
+    isLoading: loading || sheetSocialProvider !== null,
     screen: ONBOARDING_LOADING_STALL_SCREEN.ONBOARDING,
     properties: {
       ...(state.createWallet ? { wallet_setup_type: 'new' } : {}),
@@ -382,9 +416,26 @@ const Onboarding = () => {
   }, []);
 
   const showNotification = useCallback((): void => {
-    setOnboardingNotificationVisible(true);
+    const notificationData = route?.params?.showErrorReportSentToast
+      ? {
+          title: strings('wallet_creation_error.error_report_sent_title'),
+          description: strings(
+            'wallet_creation_error.error_report_sent_description',
+          ),
+        }
+      : {
+          title: strings('onboarding.success'),
+          description: strings('onboarding.your_wallet'),
+        };
+
+    toast({
+      ...notificationData,
+      severity: ToastSeverity.Success,
+      hasNoTimeout: false,
+      showCloseButton: false,
+    });
     disableBackPress();
-  }, [disableBackPress]);
+  }, [disableBackPress, route?.params?.showErrorReportSentToast]);
 
   const updateNavBar = useCallback((): void => {
     navigation.setOptions({
@@ -489,6 +540,7 @@ const Onboarding = () => {
   );
 
   const onPressCreate = useCallback(async (): Promise<void> => {
+    closeOnboardingSheet();
     if (SEEDLESS_ONBOARDING_ENABLED) {
       OAuthLoginService.resetOauthState();
     }
@@ -526,8 +578,9 @@ const Onboarding = () => {
       });
     };
 
-    handleExistingUser(action);
+    void handleExistingUser(action);
   }, [
+    closeOnboardingSheet,
     metrics,
     navigation,
     track,
@@ -537,6 +590,7 @@ const Onboarding = () => {
   ]);
 
   const onPressImport = useCallback(async (): Promise<void> => {
+    closeOnboardingSheet();
     if (SEEDLESS_ONBOARDING_ENABLED) {
       OAuthLoginService.resetOauthState();
     }
@@ -575,8 +629,9 @@ const Onboarding = () => {
         account_type: AccountType.Imported,
       });
     };
-    handleExistingUser(action);
+    void handleExistingUser(action);
   }, [
+    closeOnboardingSheet,
     metrics,
     navigation,
     track,
@@ -591,7 +646,6 @@ const Onboarding = () => {
       createWallet: boolean,
       provider: string,
     ): void => {
-      const isIOS = Platform.OS === 'ios';
       endSocialLoginAttemptTrace(true);
 
       // Error case (result.type !== 'success') is not handled here because
@@ -608,6 +662,7 @@ const Onboarding = () => {
 
       const backgroundProperties = {
         ...getOAuthBackgroundAnalyticsProperties(),
+        ...getOAuthBrowserFallbackAnalyticsProperties(),
         resume_outcome: OAUTH_RESUME_OUTCOME.SUCCESS,
       };
       finalizeOAuthLifecycle(OAUTH_RESUME_OUTCOME.SUCCESS).catch((error) => {
@@ -627,6 +682,8 @@ const Onboarding = () => {
       // Each destination below ends it via useNavigationPerformance.
       startOnboardingCtaNavigation(getSocialCtaId(provider));
 
+      // Create + existing always shows AccountAlreadyExists. Unlock wallet there
+      // navigates to OAuth rehydration, where highest enrolled MFA may start.
       if (createWallet) {
         if (result.existingUser) {
           navigation.navigate('AccountAlreadyExists', {
@@ -642,24 +699,11 @@ const Onboarding = () => {
             parentContext: onboardingTraceCtx.current,
           });
 
-          if (isIOS) {
-            // Navigate to SocialLoginSuccess screen first, then  ChoosePassword
-            navigation.navigate(
-              Routes.ONBOARDING.SOCIAL_LOGIN_SUCCESS_NEW_USER,
-              {
-                accountName: result.accountName,
-                oauthLoginSuccess: true,
-                provider,
-              },
-            );
-          } else {
-            // Direct navigation to ChoosePassword for Android
-            navigation.navigate('ChoosePassword', {
-              [PREVIOUS_SCREEN]: ONBOARDING,
-              oauthLoginSuccess: true,
-              provider,
-            });
-          }
+          navigation.navigate(Routes.ONBOARDING.CHOOSE_PASSWORD, {
+            [PREVIOUS_SCREEN]: ONBOARDING,
+            oauthLoginSuccess: true,
+            provider,
+          });
         }
       } else if (result.existingUser) {
         trace({
@@ -668,19 +712,10 @@ const Onboarding = () => {
           tags: getTraceTags(store.getState()),
           parentContext: onboardingTraceCtx.current,
         });
-        isIOS
-          ? navigation.navigate(
-              Routes.ONBOARDING.SOCIAL_LOGIN_SUCCESS_EXISTING_USER,
-              {
-                [PREVIOUS_SCREEN]: ONBOARDING,
-                oauthLoginSuccess: true,
-                provider,
-              },
-            )
-          : navigation.navigate(Routes.ONBOARDING.ONBOARDING_OAUTH_REHYDRATE, {
-              [PREVIOUS_SCREEN]: ONBOARDING,
-              oauthLoginSuccess: true,
-            });
+        navigation.navigate(Routes.ONBOARDING.ONBOARDING_OAUTH_REHYDRATE, {
+          [PREVIOUS_SCREEN]: ONBOARDING,
+          oauthLoginSuccess: true,
+        });
       } else {
         navigation.navigate('AccountNotFound', {
           accountName: result.accountName,
@@ -777,80 +812,24 @@ const Onboarding = () => {
             Platform.OS === 'android' &&
             socialConnectionType === 'google')
         ) {
-          // For Android Google, try browser fallback instead of showing error.
-          // Note: We intentionally call handleOAuthLoginError (not handleLoginError) in the
-          // fallback catch block to prevent nested fallback attempts. The browser-based
-          // fallback handler won't throw ACM-specific errors, but this pattern ensures
-          // we don't accidentally create infinite fallback loops if the code is refactored.
+          // The identifier-login provider already retried Android Google in the
+          // browser (social-identifier-auth-provider), so reaching here means
+          // that retry failed. Report it; do not start another native + browser
+          // round.
           if (
             shouldAttemptAndroidGoogleBrowserFallback(
               error,
               socialConnectionType,
             )
           ) {
-            try {
-              setLoading();
-              const fallbackHandler = createLoginHandler(
-                Platform.OS,
-                AuthConnection.Google,
-                true, // Use browser fallback
-                undefined,
-              );
-              const result = await OAuthLoginService.handleOAuthLogin(
-                fallbackHandler,
-                !createWallet,
-                // Nest the retry's auth spans under the still-open social-login attempt.
-                socialLoginTraceCtx.current,
-              );
-              handlePostSocialLogin(
-                result as OAuthLoginResult,
-                createWallet,
-                socialConnectionType,
-              );
-
-              // delay unset loading to avoid flash of loading state
-              setTimeout(() => {
-                unsetLoading();
-              }, 1000);
-              return;
-            } catch (fallbackError) {
-              unsetLoading();
-              finalizeOAuthLifecycle(
-                getOAuthResumeOutcomeForLoginError(fallbackError),
-              ).catch((finalizeError) => {
-                Logger.error(
-                  finalizeError as Error,
-                  'Failed to finalize OAuth lifecycle after browser fallback error',
-                );
-              });
-              if (
-                fallbackError instanceof OAuthError &&
-                (fallbackError.code === OAuthErrorType.UserCancelled ||
-                  fallbackError.code === OAuthErrorType.UserDismissed)
-              ) {
-                endSocialLoginAttemptTrace(false, 'user_cancelled');
-                return;
-              }
-              // Handle both OAuthError and unexpected errors from browser fallback
-              if (fallbackError instanceof OAuthError) {
-                handleOAuthLoginError(
-                  fallbackError,
-                  socialConnectionType,
-                  true,
-                );
-              } else {
-                // Wrap unexpected errors as OAuthError to ensure they're properly handled
-                const wrappedError = new OAuthError(
-                  fallbackError instanceof Error
-                    ? fallbackError.message
-                    : 'Browser fallback failed with unknown error',
-                  OAuthErrorType.UnknownError,
-                );
-                handleOAuthLoginError(wrappedError, socialConnectionType, true);
-              }
-              endSocialLoginAttemptTrace(false, 'social_login_failed');
-              return;
-            }
+            handleOAuthLoginError(error, socialConnectionType, true);
+          }
+          endSocialLoginAttemptTrace(false, 'social_login_failed');
+          return;
+        }
+        if (isUnexpectedEmptySocialLoginResult(error)) {
+          if (metrics.isEnabled()) {
+            handleOAuthLoginError(error, socialConnectionType, false);
           }
           endSocialLoginAttemptTrace(false, 'social_login_failed');
           return;
@@ -924,18 +903,18 @@ const Onboarding = () => {
         },
       });
     },
-    [
-      navigation,
-      handleOAuthLoginError,
-      setLoading,
-      unsetLoading,
-      handlePostSocialLogin,
-      endSocialLoginAttemptTrace,
-    ],
+    [navigation, handleOAuthLoginError, endSocialLoginAttemptTrace, metrics],
   );
 
   const onPressContinueWithSocialLogin = useCallback(
     async (createWallet: boolean, provider: AuthConnection): Promise<void> => {
+      const socialLoginSurface = socialLoginSurfaceRef.current;
+      socialLoginSurfaceRef.current = 'screen';
+      activeSocialLoginSurfaceRef.current = socialLoginSurface;
+      if (socialLoginSurface === 'sheet') {
+        beginSocialLoginLoading(provider);
+      }
+
       // check for internet connection
       let isOffline = false;
       try {
@@ -945,23 +924,22 @@ const Onboarding = () => {
       }
 
       if (isOffline) {
-        navigation.dispatch(
-          StackActions.replace(Routes.MODAL.ROOT_MODAL_FLOW, {
-            screen: Routes.SHEET.SUCCESS_ERROR_SHEET,
-            params: {
-              title: strings(`error_sheet.no_internet_connection_title`),
-              description: strings(
-                `error_sheet.no_internet_connection_description`,
-              ),
-              descriptionAlign: 'left',
-              primaryButtonLabel: strings(
-                `error_sheet.no_internet_connection_button`,
-              ),
-              closeOnPrimaryButtonPress: true,
-              type: 'error',
-            },
-          }),
-        );
+        endSocialLoginLoading();
+        navigation.navigate(Routes.MODAL.ROOT_MODAL_FLOW, {
+          screen: Routes.SHEET.SUCCESS_ERROR_SHEET,
+          params: {
+            title: strings(`error_sheet.no_internet_connection_title`),
+            description: strings(
+              `error_sheet.no_internet_connection_description`,
+            ),
+            descriptionAlign: 'left',
+            primaryButtonLabel: strings(
+              `error_sheet.no_internet_connection_button`,
+            ),
+            closeOnPrimaryButtonPress: true,
+            type: 'error',
+          },
+        });
         return;
       }
 
@@ -970,8 +948,12 @@ const Onboarding = () => {
       // would swamp the navigation latency this span measures. It is started in
       // handlePostSocialLogin, once the destination is known.
 
-      // Continue with the social login flow
-      navigation.navigate('Onboarding');
+      // The modal sheet used to be dismissed here so the fox loader, which
+      // lives on Onboarding, was the surface under the provider UI. The
+      // in-place sheet stays put and shows its own spinner instead.
+      if (activeSocialLoginSurfaceRef.current !== 'sheet') {
+        navigation.navigate('Onboarding');
+      }
 
       // Enable metrics for OAuth users. Social login opts in before any real Sentry
       // onboarding spans can be created. Order matters:
@@ -1074,6 +1056,7 @@ const Onboarding = () => {
                 OAuthErrorType.UnsupportedPlatform,
               ),
             });
+            endSocialLoginLoading();
             return;
           }
 
@@ -1095,6 +1078,7 @@ const Onboarding = () => {
             provider,
             createWallet,
           );
+          endSocialLoginLoading();
           return;
         }
 
@@ -1103,7 +1087,7 @@ const Onboarding = () => {
           createWallet,
           existingWallet: !createWallet,
         }));
-        setLoading();
+        beginSocialLoginLoading(provider);
         const loginHandlerOptions =
           provider === AuthConnection.Telegram
             ? { telegramLoginEnabled: true }
@@ -1150,30 +1134,32 @@ const Onboarding = () => {
               provider,
             );
 
+            const sheetLogin = activeSocialLoginSurfaceRef.current === 'sheet';
+            if (sheetLogin) {
+              endSocialLoginLoading();
+            }
+
             // Mark metrics opt-in UI as seen since OAuth users auto-consent to metrics.
             // Set AFTER OAuth succeeds to avoid marking as seen if the flow fails.
             await markMetricsOptInUISeen();
 
-            // delay unset loading to avoid flash of loading state
-            setTimeout(() => {
-              unsetLoading();
-            }, 1000);
-          } catch (error) {
-            unsetLoading();
-            if (!shouldAttemptAndroidGoogleBrowserFallback(error, provider)) {
-              finalizeOAuthLifecycle(
-                getOAuthResumeOutcomeForLoginError(error),
-              ).catch((finalizeError) => {
-                Logger.error(
-                  finalizeError as Error,
-                  'Failed to finalize OAuth lifecycle after login error',
-                );
-              });
+            if (!sheetLogin) {
+              endSocialLoginLoading({ delayMs: 1000 });
             }
+          } catch (error) {
+            endSocialLoginLoading();
+            finalizeOAuthLifecycle(
+              getOAuthResumeOutcomeForLoginError(error),
+            ).catch((finalizeError) => {
+              Logger.error(
+                finalizeError as Error,
+                'Failed to finalize OAuth lifecycle after login error',
+              );
+            });
             await handleLoginError(error as Error, provider, createWallet);
           }
         } catch (error) {
-          unsetLoading();
+          endSocialLoginLoading();
           if (!(error instanceof OAuthError)) {
             trackSocialLoginFailed({
               authConnection: provider,
@@ -1193,15 +1179,15 @@ const Onboarding = () => {
           await handleLoginError(error as Error, provider, createWallet);
         }
       };
-      handleExistingUser(action);
+      void handleExistingUser(action);
     },
     [
       navigation,
       metrics,
       track,
       dispatch,
-      setLoading,
-      unsetLoading,
+      beginSocialLoginLoading,
+      endSocialLoginLoading,
       handleLoginError,
       handlePostSocialLogin,
       handleExistingUser,
@@ -1228,6 +1214,59 @@ const Onboarding = () => {
     [onPressContinueWithSocialLogin],
   );
 
+  const onSheetContinueWithGoogle = useCallback(
+    (createWallet: boolean) => {
+      socialLoginSurfaceRef.current = 'sheet';
+      return onPressContinueWithGoogle(createWallet);
+    },
+    [onPressContinueWithGoogle],
+  );
+
+  const onSheetContinueWithApple = useCallback(
+    (createWallet: boolean) => {
+      socialLoginSurfaceRef.current = 'sheet';
+      return onPressContinueWithApple(createWallet);
+    },
+    [onPressContinueWithApple],
+  );
+
+  const onSheetContinueWithTelegram = useCallback(
+    (createWallet: boolean) => {
+      socialLoginSurfaceRef.current = 'sheet';
+      return onPressContinueWithTelegram(createWallet);
+    },
+    [onPressContinueWithTelegram],
+  );
+
+  useEffect(() => {
+    if (Platform.OS !== 'android' || sheetMode === null) {
+      return undefined;
+    }
+
+    // The sheet's own back handler is registered first and always consumes
+    // Android back. This listener is registered after it, so it runs first
+    // and pops the screen in front instead of closing the hidden sheet.
+    const subscription = BackHandler.addEventListener(
+      'hardwareBackPress',
+      () => {
+        if (navigation.isFocused()) {
+          return false;
+        }
+        if (navigation.canGoBack()) {
+          navigation.goBack();
+        }
+        return true;
+      },
+    );
+
+    return () => subscription.remove();
+  }, [navigation, sheetMode]);
+
+  const onPressImportFromExtension = useCallback(() => {
+    closeOnboardingSheet();
+    navigation.navigate(Routes.ONBOARDING.ADD_DEVICE_TO_WALLET);
+  }, [closeOnboardingSheet, navigation]);
+
   const handleCtaActions = useCallback(
     async (actionType: string): Promise<void> => {
       if (SEEDLESS_ONBOARDING_ENABLED) {
@@ -1240,107 +1279,49 @@ const Onboarding = () => {
             ? OnboardingCtaIds.CREATE_WALLET
             : OnboardingCtaIds.IMPORT_WALLET,
         );
-        navigation.navigate(Routes.MODAL.ROOT_MODAL_FLOW, {
-          screen: Routes.SHEET.ONBOARDING_SHEET,
-          params: {
-            onPressCreate,
-            onPressImport,
-            onPressContinueWithGoogle,
-            onPressContinueWithApple,
-            ...(isTelegramLoginEnabled ? { onPressContinueWithTelegram } : {}),
-            createWallet: actionType === 'create',
-          },
-        });
+        setSheetMode(actionType === 'create' ? 'create' : 'import');
       } else if (actionType === 'create') {
         await onPressCreate();
       } else {
         await onPressImport();
       }
     },
-    [
-      navigation,
-      onPressCreate,
-      onPressImport,
-      onPressContinueWithGoogle,
-      onPressContinueWithApple,
-      dispatch,
-      onPressContinueWithTelegram,
-      isTelegramLoginEnabled,
-    ],
+    [onPressCreate, onPressImport, dispatch],
   );
 
   const setStartFoxAnimation = useCallback((): void => {
     setState((prevState) => ({ ...prevState, startFoxAnimation: 'Start' }));
   }, []);
 
-  const renderLoader = useCallback(
-    (): React.ReactElement => (
-      <Box
-        alignItems={BoxAlignItems.Center}
-        justifyContent={BoxJustifyContent.Center}
-        twClassName="flex-1 gap-y-8 mb-40"
-      >
-        <Box justifyContent={BoxJustifyContent.Center}>
-          <ActivityIndicator size="small" />
-          <Text
-            variant={TextVariant.BodyMd}
-            style={tw.style('mt-[30px] text-center text-default')}
-          >
-            {loadingMsg}
-          </Text>
-        </Box>
-      </Box>
-    ),
-    [loadingMsg, tw],
-  );
-
   const renderContent = useCallback(
     (): React.ReactElement => (
       <Box
         justifyContent={BoxJustifyContent.Between}
         alignItems={BoxAlignItems.Center}
-        twClassName={`flex-1 w-full px-5 ${Device.isMediumDevice() ? 'gap-y-4' : 'gap-y-6'}`}
+        className={`w-full flex-1 px-5 ${Device.isMediumDevice() ? 'gap-y-4' : 'gap-y-6'}`}
       >
         <OnboardingAnimation
           startOnboardingAnimation={state.startOnboardingAnimation}
           setStartFoxAnimation={setStartFoxAnimation}
           onInteractiveContentReady={handleOnboardingInteractiveContentReady}
         >
-          {/*
-           * These onboarding buttons are intentionally pinned to specific themes regardless of the user's
-           * system theme setting: the "Create" button is always dark (black bg, white text) and the
-           * "Import" button is always light (white bg, black text). This design choice ensures both
-           * buttons remain visually distinct and accessible against the purple onboarding background
-           * in all theme contexts.
-           */}
-          <ThemeProvider
-            theme={Theme.Dark} // Keep this button in dark mode regardless of theme
-          >
-            <Button
-              variant={ButtonVariant.Primary}
-              onPress={() => handleCtaActions('create')}
-              testID={OnboardingSelectorIDs.NEW_WALLET_BUTTON}
-              isFullWidth
-              size={Device.isMediumDevice() ? ButtonSize.Md : ButtonSize.Lg}
-            >
-              {strings('onboarding.start_exploring_now')}
-            </Button>
-          </ThemeProvider>
-          <ThemeProvider
-            theme={Theme.Light} // Keep this button in light mode regardless of theme
-          >
-            <Button
-              variant={ButtonVariant.Primary}
-              onPress={() => handleCtaActions('existing')}
-              testID={OnboardingSelectorIDs.EXISTING_WALLET_BUTTON}
-              isFullWidth
-              size={Device.isMediumDevice() ? ButtonSize.Md : ButtonSize.Lg}
-            >
-              {SEEDLESS_ONBOARDING_ENABLED
+          <FooterGlass
+            className="px-0"
+            primaryButtonProps={{
+              children: strings('onboarding.start_exploring_now'),
+              onPress: () => handleCtaActions('create'),
+              size: Device.isMediumDevice() ? ButtonSize.Md : ButtonSize.Lg,
+              testID: OnboardingSelectorIDs.NEW_WALLET_BUTTON,
+            }}
+            tertiaryButtonProps={{
+              children: SEEDLESS_ONBOARDING_ENABLED
                 ? strings('onboarding.import_using_srp_social_login')
-                : strings('onboarding.import_using_srp')}
-            </Button>
-          </ThemeProvider>
+                : strings('onboarding.import_using_srp'),
+              onPress: () => handleCtaActions('existing'),
+              size: Device.isMediumDevice() ? ButtonSize.Md : ButtonSize.Lg,
+              testID: OnboardingSelectorIDs.EXISTING_WALLET_BUTTON,
+            }}
+          />
         </OnboardingAnimation>
       </Box>
     ),
@@ -1351,71 +1332,6 @@ const Onboarding = () => {
       handleOnboardingInteractiveContentReady,
     ],
   );
-
-  const handleSimpleNotification =
-    useCallback((): React.ReactElement | null => {
-      if (!route?.params?.delete && !route?.params?.showErrorReportSentToast) {
-        return null;
-      }
-
-      if (!onboardingNotificationVisible) {
-        return null;
-      }
-
-      const notificationData = route?.params?.showErrorReportSentToast
-        ? {
-            title: strings('wallet_creation_error.error_report_sent_title'),
-            description: strings(
-              'wallet_creation_error.error_report_sent_description',
-            ),
-          }
-        : {
-            title: strings('onboarding.success'),
-            description: strings('onboarding.your_wallet'),
-          };
-
-      const notificationContent = (
-        <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-          <BaseNotification
-            isVisible={onboardingNotificationVisible}
-            dismissDuration={4000}
-            onDismissComplete={() => setOnboardingNotificationVisible(false)}
-            status="success"
-            data={notificationData}
-          />
-        </View>
-      );
-
-      if (Platform.OS === 'ios') {
-        return (
-          <FullWindowOverlay>
-            {/*
-              iOS: portal to a UIWindow so top-anchored animation is not
-              affected by onboarding layout siblings lower in the tree.
-            */}
-            {notificationContent}
-          </FullWindowOverlay>
-        );
-      }
-
-      return (
-        <View
-          pointerEvents="box-none"
-          style={styles.androidNotificationOverlay}
-        >
-          {/*
-            Android: FullWindowOverlay stays in the normal view hierarchy, so
-            keep the toast as the last SafeAreaView child with absolute fill
-            and elevation to render above the ScrollView.
-          */}
-          {notificationContent}
-        </View>
-      );
-    }, [
-      route?.params?.delete,
-      route?.params?.showErrorReportSentToast,
-      onboardingNotificationVisible,
-    ]);
 
   useEffect(() => {
     if (hasInitializedOnboarding.current) {
@@ -1432,12 +1348,12 @@ const Onboarding = () => {
 
     unsetLoading();
     updateNavBar();
-    checkIfExistingUser();
+    void checkIfExistingUser();
     disableNewPrivacyPolicyToast();
 
-    InteractionManager.runAfterInteractions(() => {
-      checkForMigrationFailureAndVaultBackup();
-      PreventScreenshot.forbid(CAPTURE_KEYS.onboarding);
+    scheduleIdleTask(() => {
+      void checkForMigrationFailureAndVaultBackup();
+      void PreventScreenshot.forbid(CAPTURE_KEYS.onboarding);
       if (route?.params?.delete || route?.params?.showErrorReportSentToast) {
         showNotification();
       }
@@ -1480,9 +1396,9 @@ const Onboarding = () => {
       });
       onboardingTraceCtx.current = undefined;
       unsetLoading();
-      InteractionManager.runAfterInteractions(() =>
-        PreventScreenshot.allow(CAPTURE_KEYS.onboarding),
-      );
+      scheduleIdleTask(() => {
+        void PreventScreenshot.allow(CAPTURE_KEYS.onboarding);
+      });
     },
     [unsetLoading, finalizeInFlightOAuthTraces, endSocialLoginAttemptTrace],
   );
@@ -1604,10 +1520,11 @@ const Onboarding = () => {
   }, [storePna25Acknowledged]);
 
   const { errorToThrow, startFoxAnimation } = state;
+  const isOnboardingSheetOpen = sheetMode !== null;
 
   const onboardingCanvasColor =
     themeContext.themeAppearance === 'dark'
-      ? importedColors.gettingStartedTextColor
+      ? themeContext.colors.background.default
       : importedColors.gettingStartedPageBackgroundColorLightMode;
 
   const ThrowErrorIfNeeded = () => {
@@ -1633,54 +1550,77 @@ const Onboarding = () => {
         style={tw.style('flex-1', { backgroundColor: onboardingCanvasColor })}
         testID={OnboardingSelectorIDs.CONTAINER_ID}
       >
-        <SafeAreaView edges={['top']} style={tw.style('flex-1')}>
-          <ScrollView
-            style={tw.style('flex-1')}
-            contentContainerStyle={tw.style('flex-1')}
-          >
-            <Box
-              alignItems={BoxAlignItems.Center}
-              justifyContent={BoxJustifyContent.Center}
-              twClassName="flex-1 py-4"
-            >
-              {renderContent()}
-
-              {loading && (
-                <Box
-                  alignItems={BoxAlignItems.Center}
-                  justifyContent={BoxJustifyContent.Center}
-                  twClassName="absolute top-0 left-0 right-0 bottom-0"
-                  style={tw.style(
-                    { zIndex: 1000 },
-                    { backgroundColor: onboardingCanvasColor },
-                  )}
-                >
-                  {renderLoader()}
-                </Box>
-              )}
-            </Box>
-          </ScrollView>
-
-          <FadeOutOverlay />
-
+        {/*
+          The sheet is inline on this screen, not a modal route. Hide the
+          landing content from assistive tech so VoiceOver and TalkBack stay
+          inside the sheet instead of the Create and Import buttons behind it.
+        */}
+        <Box
+          className="flex-1"
+          testID={OnboardingSelectorIDs.LANDING_CONTENT_ID}
+          accessibilityElementsHidden={isOnboardingSheetOpen}
+          importantForAccessibility={
+            isOnboardingSheetOpen ? 'no-hide-descendants' : 'auto'
+          }
+        >
           <FastOnboarding
             onPressContinueWithGoogle={onPressContinueWithGoogle}
             onPressContinueWithApple={onPressContinueWithApple}
             onPressImport={onPressImport}
             onPressCreate={onPressCreate}
           />
+          <SafeAreaView edges={['top']} style={tw.style('flex-1')}>
+            <ScrollView
+              style={tw.style('flex-1')}
+              contentContainerStyle={tw.style('flex-1')}
+            >
+              <Box
+                alignItems={BoxAlignItems.Center}
+                justifyContent={BoxJustifyContent.Center}
+                className="flex-1 py-4"
+              >
+                {renderContent()}
+              </Box>
+            </ScrollView>
 
-          {handleSimpleNotification()}
-        </SafeAreaView>
+            <FadeOutOverlay />
+          </SafeAreaView>
 
-        {/* Fox on the full-bleed root canvas */}
-        {!hasTestOverrides && (
-          <FoxAnimation
-            hasFooter={false}
-            trigger={startFoxAnimation}
-            fullBleedBottom
+          {!hasTestOverrides && (
+            <FoxAnimation
+              hasFooter={false}
+              trigger={startFoxAnimation}
+              fullBleedBottom
+            />
+          )}
+
+          {/*
+            The loader overlays the landing content instead of replacing it so
+            FadeOutOverlay, the onboarding animations and the toast keep their
+            mounted state (and do not replay) when loading is unset after a
+            failed or cancelled OAuth attempt.
+          */}
+          {loading && (
+            <View style={styles.loaderOverlay}>
+              <OnboardingFoxLoader />
+            </View>
+          )}
+        </Box>
+        {sheetMode !== null ? (
+          <OnboardingSheet
+            createWallet={sheetMode === 'create'}
+            onDismiss={closeOnboardingSheet}
+            onPressCreate={onPressCreate}
+            onPressImport={onPressImport}
+            onPressContinueWithGoogle={onSheetContinueWithGoogle}
+            onPressContinueWithApple={onSheetContinueWithApple}
+            onPressContinueWithTelegram={
+              isTelegramLoginEnabled ? onSheetContinueWithTelegram : undefined
+            }
+            onPressImportFromExtension={onPressImportFromExtension}
+            loadingProvider={sheetSocialProvider}
           />
-        )}
+        ) : null}
       </View>
     </ErrorBoundary>
   );

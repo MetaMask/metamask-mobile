@@ -10,15 +10,14 @@ import {
   Text,
   TextVariant,
   TextColor,
-  Button,
   ButtonSize,
-  ButtonVariant,
   Icon,
   IconName,
   IconSize,
   IconColor,
 } from '@metamask/design-system-react-native';
 
+import FooterGlass from '../../../component-library/components-temp/FooterGlass';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import { useSupportConsent } from '../../hooks/useSupportConsent';
 import { MetaMetricsEvents } from '../../../core/Analytics';
@@ -104,21 +103,21 @@ const SocialLoginErrorSheet = ({
         resizeMode="contain"
       />
 
-      <Box twClassName="bg-default rounded-t-2xl p-4 pb-10 items-center">
-        <Box twClassName="w-10 h-1 bg-border-muted rounded-full self-center mb-4" />
+      <Box className="items-center rounded-t-2xl bg-default p-4 pb-10">
+        <Box className="mb-4 h-1 w-10 self-center rounded-full bg-border-muted" />
 
         <Icon
           name={IconName.Danger}
           size={IconSize.Xl}
           color={IconColor.ErrorDefault}
-          twClassName="mb-4"
+          className="mb-4"
         />
 
-        <Text variant={TextVariant.HeadingMd} twClassName="text-center mb-2">
+        <Text variant={TextVariant.HeadingMd} className="mb-2 text-center">
           {strings('wallet_creation_error.title')}
         </Text>
 
-        <Text variant={TextVariant.BodyMd} twClassName="text-left mb-6 w-full">
+        <Text variant={TextVariant.BodyMd} className="mb-6 w-full text-left">
           {strings('wallet_creation_error.social_login_description_part1')}{' '}
           <Text
             variant={TextVariant.BodyMd}
@@ -130,14 +129,14 @@ const SocialLoginErrorSheet = ({
           {'.'}
         </Text>
 
-        <Button
-          variant={ButtonVariant.Primary}
-          size={ButtonSize.Lg}
-          isFullWidth
-          onPress={handleTryAgain}
-        >
-          {strings('wallet_creation_error.try_again')}
-        </Button>
+        <FooterGlass
+          className="w-full px-0"
+          primaryButtonProps={{
+            children: strings('wallet_creation_error.try_again'),
+            size: ButtonSize.Lg,
+            onPress: handleTryAgain,
+          }}
+        />
       </Box>
     </SafeAreaView>
   );

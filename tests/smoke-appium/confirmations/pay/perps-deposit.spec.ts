@@ -11,9 +11,10 @@ import {
   loginToAppPlaywright,
   waitForWalletHomePlaywright,
 } from '../../../flows/wallet.flow.js';
+import { openPerpsHomeFromWallet } from '../../../flows/perps.flow.js';
 import { resolveE2EWaitTimeoutMs } from '../../../framework/Constants.js';
 import { Assertions } from '../../../framework/index.js';
-import WalletView from '../../../page-objects/wallet/WalletView.js';
+import TabBarComponent from '../../../page-objects/wallet/TabBarComponent.js';
 import PerpsHomeView from '../../../page-objects/Perps/PerpsHomeView.js';
 import TransactionPayConfirmation from '../../../page-objects/Confirmation/TransactionPayConfirmation.js';
 import PayWithModal from '../../../page-objects/Confirmation/PayWithModal.js';
@@ -37,7 +38,9 @@ const PERPS_HOLDINGS: TokenHolding[] = [
 ];
 
 appiumTest.describe(SmokeConfirmations('MM Pay - Perps deposit'), () => {
-  appiumTest.describe.configure({ timeout: 250_000 });
+  // Passing CI runs take ~270s (p90 ~295s): 3 emulators share one runner and
+  // UiAutomator2 calls stall under that contention, so 300s left no headroom.
+  appiumTest.describe.configure({ timeout: 420_000 });
 
   appiumTest(
     'deposits $50 with Mainnet USDC, verifies the MM Pay quote, confirms the transaction, and sees it in perps activity',
@@ -70,7 +73,7 @@ appiumTest.describe(SmokeConfirmations('MM Pay - Perps deposit'), () => {
         async () => {
           await loginToAppPlaywright({ scenarioType: 'e2e' });
 
-          await WalletView.scrollAndTapPerpsSection();
+          await openPerpsHomeFromWallet();
           await PerpsHomeView.tapExploreCryptoIfVisible();
           await PerpsHomeView.tapAddFundsButton();
 
@@ -88,7 +91,7 @@ appiumTest.describe(SmokeConfirmations('MM Pay - Perps deposit'), () => {
 
           await PerpsHomeView.tapBackHomeButton();
           await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(20_000));
-          await WalletView.tapActivityButton();
+          await TabBarComponent.tapActivity();
 
           await ActivitiesView.tapTypeFilterChip();
           await ActivitiesView.tapTypeFilterOption('perps');

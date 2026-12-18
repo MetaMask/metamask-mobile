@@ -1,32 +1,10 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { InteractionManager } from 'react-native';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { AppStackNavigationProp } from '../../../../core/NavigationService/types';
 import Routes from '../../../../constants/navigation/Routes';
-import NotificationService, {
-  isPushPermissionGranted,
-  isPushPermissionPromptable,
-  requestPushPermissions,
-} from '../../../../util/notifications/services/NotificationService';
 import { useFeatureNotificationsStatus } from './hooks/useFeatureNotificationsStatus';
 import type { FeatureNotificationsGateFeature } from './featureNotificationsGateConfig';
-
-/**
- * When the feature push channel is on but the OS has not granted push, prompt
- * the user: OS dialog if still promptable, otherwise the Settings alert.
- */
-async function promptOsPushPermissionIfNeeded(): Promise<void> {
-  if (await isPushPermissionGranted()) {
-    return;
-  }
-
-  if (await isPushPermissionPromptable()) {
-    await requestPushPermissions();
-    return;
-  }
-
-  await NotificationService.requestPushNotificationsPermission();
-}
+import { promptOsPushPermissionIfNeeded } from './promptOsPushPermission';
 
 interface FeatureNotificationsGateStatus {
   isFeatureBlocked: boolean;
@@ -118,20 +96,29 @@ function useOsPushPermissionPrompt({
   const hasPromptedRef = useRef(false);
 
   useEffect(() => {
+    // Only a settled preference can start or end a push activation.
+    if (!isPreferencesReady) {
+      return undefined;
+    }
     if (!isPushEnabled) {
       hasPromptedRef.current = false;
-      return;
+      return undefined;
     }
 
-    if (!isPreferencesReady || hasPromptedRef.current) {
-      return;
+    if (hasPromptedRef.current) {
+      return undefined;
     }
 
-    hasPromptedRef.current = true;
-    // Defer so the sheet's open animation does not swallow the OS Alert.
-    InteractionManager.runAfterInteractions(() => {
+    // Give gate navigation the first turn. Count only checks that actually start.
+    const promptId = setImmediate(() => {
+      hasPromptedRef.current = true;
       void promptOsPushPermissionIfNeeded();
     });
+    return (): void => {
+      if (!hasPromptedRef.current) {
+        clearImmediate(promptId);
+      }
+    };
   }, [isPushEnabled, isPreferencesReady]);
 }
 

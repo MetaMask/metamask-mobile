@@ -16,7 +16,6 @@ import {
   Button,
   ButtonSize,
   ButtonVariant,
-  HeaderStandard,
   Text,
   TextColor,
   TextField,
@@ -24,15 +23,15 @@ import {
   FontWeight,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useBottomSafeAreaInset } from '../../../../hooks/useBottomSafeAreaInset';
 import { EditAccountNameIds } from '../EditAccountName.testIds';
 import { AccountGroupObject } from '@metamask/account-tree-controller';
 import { RootState } from '../../../../../reducers';
 import { selectAccountGroupById } from '../../../../../selectors/multichainAccounts/accountTreeController';
 import { useTheme } from '../../../../../util/theme';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 interface RootNavigationParamList extends ParamListBase {
   EditMultichainAccountName: {
@@ -46,12 +45,13 @@ type EditMultichainAccountNameRouteProp = RouteProp<
 >;
 
 export const EditMultichainAccountName = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const { themeAppearance } = useTheme();
   const route = useRoute<EditMultichainAccountNameRouteProp>();
   const { accountGroup: initialAccountGroup } = route.params;
   const navigation = useNavigation<AppNavigationProp>();
-  const insets = useSafeAreaInsets();
+  const bottomSafeAreaInset = useBottomSafeAreaInset();
 
   const accountGroupFromSelector = useSelector((state: RootState) =>
     initialAccountGroup
@@ -74,10 +74,15 @@ export const EditMultichainAccountName = () => {
           ? { paddingTop: StatusBar.currentHeight }
           : undefined,
         {
-          paddingBottom: Platform.OS === 'android' ? 10 : insets.bottom,
+          // Android draws edge-to-edge, so the confirm button has to clear the
+          // system navigation bar. 10dp stays the minimum visual gap.
+          paddingBottom:
+            Platform.OS === 'android'
+              ? Math.max(bottomSafeAreaInset, 10)
+              : bottomSafeAreaInset,
         },
       ),
-    [insets.bottom, tw],
+    [bottomSafeAreaInset, tw],
   );
 
   const handleAccountNameChange = useCallback(() => {
@@ -109,7 +114,9 @@ export const EditMultichainAccountName = () => {
 
   return (
     <SafeAreaView edges={['left', 'right']} style={containerStyle}>
-      <HeaderStandard
+      <HeaderStandardGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
         includesTopInset
         title={accountGroup?.metadata?.name || 'Account Group'}
         onBack={() => navigation.goBack()}
@@ -123,7 +130,7 @@ export const EditMultichainAccountName = () => {
       >
         <Box
           flexDirection={BoxFlexDirection.Column}
-          twClassName="mt-4 gap-4 px-6"
+          className="mt-4 gap-4 px-6"
           testID={EditAccountNameIds.EDIT_ACCOUNT_NAME_CONTAINER}
         >
           <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
@@ -149,7 +156,7 @@ export const EditMultichainAccountName = () => {
           />
           {error ? <Text color={TextColor.ErrorDefault}>{error}</Text> : null}
         </Box>
-        <Box twClassName="mt-4 w-full px-6 py-2.5">
+        <Box className="mt-4 w-full px-6 py-2.5">
           <Button
             isFullWidth
             variant={ButtonVariant.Primary}

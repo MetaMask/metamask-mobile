@@ -6,11 +6,29 @@ import {
   CampaignType,
   type CampaignDto,
 } from '../../../../../../core/Engine/controllers/rewards-controller/types';
+import { CampaignOptInError } from '../../../../../../core/Engine/controllers/rewards-controller/services/rewards-data-service';
 import Routes from '../../../../../../constants/navigation/Routes';
 import { ConfirmationLaunchSource } from '../../../../../Views/confirmations/components/confirm/confirm-component';
 import { createMoneyAccountSweepstakesLocalizedText } from './testUtils';
+import { selectSocialLeaderboardEnabled } from '../../../../../../selectors/featureFlagController/socialLeaderboard';
+import { selectProfileControllerProfile } from '../../../../../../selectors/profileController';
 
 const mockNavigate = jest.fn();
+const mockOpenComposer = jest.fn();
+const mockUseSelector = jest.fn();
+let mockIsSocialV1Enabled = false;
+let mockProfile: { profileId?: string } | undefined;
+
+jest.mock('react-redux', () => ({
+  useSelector: (selector: unknown) => mockUseSelector(selector),
+}));
+
+jest.mock(
+  '../../../../../Views/SocialLeaderboard/hooks/useOpenSocialPostComposer',
+  () => ({
+    useOpenSocialPostComposer: () => ({ openComposer: mockOpenComposer }),
+  }),
+);
 let mockFocusEffectCallback: (() => void) | null;
 let mockIsGeoRestricted: boolean;
 let mockIsGeoLoading: boolean;
@@ -21,7 +39,8 @@ let mockHasActionableAddMoneyOptions: boolean;
 const mockEnsureOptedIn = jest.fn(
   async (): Promise<{
     success: boolean;
-    reason?: 'binding-conflict';
+    reason?: 'binding-conflict' | 'refused';
+    refusal?: { status: number; code?: string };
   }> => ({ success: true }),
 );
 const mockEnsureBound = jest.fn(
@@ -36,6 +55,7 @@ let latestOptInSheetProps: {
 } | null;
 
 jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({
     navigate: mockNavigate,
   }),
@@ -154,6 +174,17 @@ describe('MoneyAccountSweepstakesCampaignCTA', () => {
     mockIsParticipationLoading = false;
     mockBindingConflict = false;
     mockHasActionableAddMoneyOptions = true;
+    mockIsSocialV1Enabled = false;
+    mockProfile = undefined;
+    mockUseSelector.mockImplementation((selector: unknown) => {
+      if (selector === selectSocialLeaderboardEnabled) {
+        return mockIsSocialV1Enabled;
+      }
+      if (selector === selectProfileControllerProfile) {
+        return mockProfile;
+      }
+      return undefined;
+    });
     latestOptInSheetProps = null;
     mockEnsureOptedIn.mockResolvedValue({ success: true });
     mockEnsureBound.mockResolvedValue('bound');
@@ -309,6 +340,39 @@ describe('MoneyAccountSweepstakesCampaignCTA', () => {
     });
   });
 
+  it('opens the Social tab instead of the sheet when a profile is required and missing', () => {
+    mockIsSocialV1Enabled = true;
+    const { getByTestId, queryByTestId } = render(
+      <MoneyAccountSweepstakesCampaignCTA
+        campaign={buildCampaign({ socialProfileRequired: true })}
+        seriesStatus="active"
+        localizedText={localizedText}
+      />,
+    );
+
+    fireEvent.press(getByTestId(CAMPAIGN_CTA_TEST_IDS.CTA_BUTTON));
+
+    expect(mockOpenComposer).toHaveBeenCalledTimes(1);
+    expect(queryByTestId('campaign-opt-in-sheet')).toBeNull();
+  });
+
+  it('opens the opt-in sheet when Social V1 is on and the user already has a profile', () => {
+    mockIsSocialV1Enabled = true;
+    mockProfile = { profileId: 'profile-1' };
+    const { getByTestId } = render(
+      <MoneyAccountSweepstakesCampaignCTA
+        campaign={buildCampaign({ socialProfileRequired: true })}
+        seriesStatus="active"
+        localizedText={localizedText}
+      />,
+    );
+
+    fireEvent.press(getByTestId(CAMPAIGN_CTA_TEST_IDS.CTA_BUTTON));
+
+    expect(getByTestId('campaign-opt-in-sheet')).toBeOnTheScreen();
+    expect(mockOpenComposer).not.toHaveBeenCalled();
+  });
+
   it('opens the opt-in sheet when not yet opted in', () => {
     const { getByTestId, queryByTestId } = render(
       <MoneyAccountSweepstakesCampaignCTA
@@ -392,6 +456,82 @@ describe('MoneyAccountSweepstakesCampaignCTA', () => {
     );
     expect(mockShowToast).toHaveBeenCalledTimes(1);
     expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('rejects the sheet opt-in with the refusal so the sheet can explain it', async () => {
+    mockEnsureOptedIn.mockResolvedValue({
+      success: false,
+      reason: 'refused',
+      refusal: { status: 400, code: 'SOCIAL_PROFILE_ALREADY_JOINED' },
+    });
+
+    const { getByTestId } = render(
+      <MoneyAccountSweepstakesCampaignCTA
+        campaign={buildCampaign()}
+        seriesStatus="active"
+        localizedText={localizedText}
+      />,
+    );
+
+    fireEvent.press(getByTestId(CAMPAIGN_CTA_TEST_IDS.CTA_BUTTON));
+    let error: unknown;
+    await act(async () => {
+      error = await latestOptInSheetProps?.onOptIn?.().catch((e: unknown) => e);
+    });
+
+    expect(error).toBeInstanceOf(CampaignOptInError);
+    expect(error).toMatchObject({
+      status: 400,
+      code: 'SOCIAL_PROFILE_ALREADY_JOINED',
+    });
+  });
+
+  it('returns false, so the sheet keeps the generic banner, when the refusal code is unknown', async () => {
+    mockEnsureOptedIn.mockResolvedValue({
+      success: false,
+      reason: 'refused',
+      refusal: { status: 400, code: 'SOMETHING_NEW' },
+    });
+
+    const { getByTestId } = render(
+      <MoneyAccountSweepstakesCampaignCTA
+        campaign={buildCampaign()}
+        seriesStatus="active"
+        localizedText={localizedText}
+      />,
+    );
+
+    fireEvent.press(getByTestId(CAMPAIGN_CTA_TEST_IDS.CTA_BUTTON));
+    let optInResult: boolean | undefined;
+    await act(async () => {
+      optInResult = await latestOptInSheetProps?.onOptIn?.();
+    });
+
+    expect(optInResult).toBe(false);
+  });
+
+  it('returns false, so the sheet keeps the generic banner, when the refusal has no code', async () => {
+    mockEnsureOptedIn.mockResolvedValue({
+      success: false,
+      reason: 'refused',
+      refusal: { status: 400 },
+    });
+
+    const { getByTestId } = render(
+      <MoneyAccountSweepstakesCampaignCTA
+        campaign={buildCampaign()}
+        seriesStatus="active"
+        localizedText={localizedText}
+      />,
+    );
+
+    fireEvent.press(getByTestId(CAMPAIGN_CTA_TEST_IDS.CTA_BUTTON));
+    let optInResult: boolean | undefined;
+    await act(async () => {
+      optInResult = await latestOptInSheetProps?.onOptIn?.();
+    });
+
+    expect(optInResult).toBe(false);
   });
 
   it('does not navigate when opt-in fails before sheet close', async () => {

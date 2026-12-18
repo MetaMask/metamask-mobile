@@ -1,12 +1,13 @@
 import { type AppThemeKey } from '../../util/theme/models';
 import { type ChartType } from '../../components/UI/Charts/AdvancedChart/AdvancedChart.types';
 import {
-  type LockAppAction,
   type CheckForDeeplinkAction,
   type PasswordSetAction,
   type PasswordUnsetAction,
   type SeedphraseBackedUpAction,
   type SeedphraseNotBackedUpAction,
+  type SrpBackedUpAction,
+  type SrpNotBackedUpAction,
   type BackUpSeedphraseVisibleAction,
   type BackUpSeedphraseNotVisibleAction,
   type ProtectModalVisibleAction,
@@ -26,7 +27,9 @@ import {
   type SetMusdConversionEducationSeenAction,
   type SetMusdConversionAssetDetailCtaSeenAction,
   type ClearMusdConversionAssetDetailCtasSeenAction,
-  type SetMoneyOnboardingSeenAction,
+  type SetMoneySplashSeenAction,
+  type SetVbaSplashSeenAction,
+  type SetMoneyAccountSrpBackupBannerDismissedAction,
   type SetMoneyEarnBannerDismissedAction,
   type ClearMoneyEarnBannerDismissedTokensAction,
   type SetTokenOverviewChartTypeAction,
@@ -36,17 +39,13 @@ import {
   type SetAppInstallEventFiredAction,
   type SetPendingAppInstallAction,
   type ClearPendingAppInstallAction,
+  type SetBridgeLimitTabSeenAction,
+  type SetBridgeRecurringTabSeenAction,
   UserActionType,
 } from './types';
 import { type PendingAppInstall } from '../../reducers/user/types';
 
 export * from './types';
-
-export function lockApp(): LockAppAction {
-  return {
-    type: UserActionType.LOCKED_APP,
-  };
-}
 
 export function checkForDeeplink(): CheckForDeeplinkAction {
   return {
@@ -75,6 +74,32 @@ export function seedphraseBackedUp(): SeedphraseBackedUpAction {
 export function seedphraseNotBackedUp(): SeedphraseNotBackedUpAction {
   return {
     type: UserActionType.SEEDPHRASE_NOT_BACKED_UP,
+  };
+}
+
+/**
+ * Marks a specific (generated) SRP as backed up, keyed by its keyring id.
+ *
+ * @param keyringId - The keyring id (entropy source) of the backed-up SRP.
+ */
+export function srpBackedUp(keyringId: string): SrpBackedUpAction {
+  return {
+    type: UserActionType.SRP_BACKED_UP,
+    payload: { keyringId },
+  };
+}
+
+/**
+ * Marks a specific (generated) SRP as not yet backed up, keyed by its keyring
+ * id. Only generated SRPs should be tracked here; imported SRPs are never
+ * recorded.
+ *
+ * @param keyringId - The keyring id (entropy source) of the generated SRP.
+ */
+export function srpNotBackedUp(keyringId: string): SrpNotBackedUpAction {
+  return {
+    type: UserActionType.SRP_NOT_BACKED_UP,
+    payload: { keyringId },
   };
 }
 
@@ -236,15 +261,26 @@ export function clearMusdConversionAssetDetailCtasSeen(): ClearMusdConversionAss
   };
 }
 
-/**
- * Action to set Money onboarding as seen
- */
-export function setMoneyOnboardingSeen(
-  seen: boolean,
-): SetMoneyOnboardingSeenAction {
+export function setMoneySplashSeen(seen: boolean): SetMoneySplashSeenAction {
   return {
-    type: UserActionType.SET_MONEY_ONBOARDING_SEEN,
+    type: UserActionType.SET_MONEY_SPLASH_SEEN,
     payload: { seen },
+  };
+}
+
+export function setVbaSplashSeen(seen: boolean): SetVbaSplashSeenAction {
+  return {
+    type: UserActionType.SET_VBA_SPLASH_SEEN,
+    payload: { seen },
+  };
+}
+
+export function setMoneyAccountSrpBackupBannerDismissed(
+  dismissed: boolean,
+): SetMoneyAccountSrpBackupBannerDismissedAction {
+  return {
+    type: UserActionType.SET_MONEY_ACCOUNT_SRP_BACKUP_BANNER_DISMISSED,
+    payload: { dismissed },
   };
 }
 
@@ -341,5 +377,23 @@ export function setPendingAppInstall(
 export function clearPendingAppInstall(): ClearPendingAppInstallAction {
   return {
     type: UserActionType.CLEAR_PENDING_APP_INSTALL,
+  };
+}
+
+/**
+ * Action to mark the Swaps Limit tab as opened, dismissing its discovery dot.
+ */
+export function setBridgeLimitTabSeen(): SetBridgeLimitTabSeenAction {
+  return {
+    type: UserActionType.SET_BRIDGE_LIMIT_TAB_SEEN,
+  };
+}
+
+/**
+ * Action to mark the Swaps Recurring tab as opened, dismissing its discovery dot.
+ */
+export function setBridgeRecurringTabSeen(): SetBridgeRecurringTabSeenAction {
+  return {
+    type: UserActionType.SET_BRIDGE_RECURRING_TAB_SEEN,
   };
 }

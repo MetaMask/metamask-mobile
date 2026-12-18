@@ -1,9 +1,12 @@
-import React, { ReactNode, useMemo } from 'react';
+import React, { ReactNode, useCallback, useMemo, useState } from 'react';
+import { Pressable } from 'react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useTransactionMetadataOrThrow } from '../../../hooks/transactions/useTransactionMetadataRequest';
 import { strings } from '../../../../../../../locales/i18n';
 import {
   TransactionMeta,
   TransactionType,
+  hasTransactionType,
 } from '@metamask/transaction-controller';
 import { Box } from '../../../../../UI/Box/Box';
 import {
@@ -27,10 +30,11 @@ import { BigNumber } from 'bignumber.js';
 import { InfoRowSkeleton, InfoRowVariant } from '../../UI/info-row/info-row';
 import AlertRow from '../../UI/info-row/alert-row';
 import { RowAlertKey } from '../../UI/info-row/alert-row/constants';
+import { TooltipModal } from '../../UI/Tooltip/Tooltip';
 import { useAlerts } from '../../../context/alert-system-context';
 import useFiatFormatter from '../../../../../UI/SimulationDetails/FiatDisplay/useFiatFormatter';
 import { ConfirmationRowComponentIDs } from '../../../ConfirmationView.testIds';
-import { Json } from '@metamask/utils';
+import { Hex, Json } from '@metamask/utils';
 import { useConfirmationContext } from '../../../context/confirmation-context';
 import Icon, {
   IconColor,
@@ -43,6 +47,17 @@ import {
   TextVariant,
   TextColor,
 } from '@metamask/design-system-react-native';
+import { getNativeTokenAddress } from '@metamask/assets-controllers';
+import { TokenIcon, TokenIconVariant } from '../../token-icon';
+import DottedUnderline from '../../../../../UI/DottedUnderline';
+import { useTheme } from '../../../../../../util/theme';
+import { decodeEvmAssetId } from '../../../../../../util/transactions/payment-token';
+import { useTokenWithBalance } from '../../../hooks/tokens/useTokenWithBalance';
+
+interface FeeToken {
+  address: Hex;
+  chainId: Hex;
+}
 
 export function BridgeFeeRow() {
   const transactionMetadata = useTransactionMetadataOrThrow();
@@ -97,8 +112,30 @@ function TransactionFeeRow({
   isDisabled?: boolean;
 }) {
   const formatFiat = useFiatFormatter({ currency: 'usd' });
+  const tw = useTailwind();
+  const { colors } = useTheme();
+  const [isFeeTooltipOpen, setIsFeeTooltipOpen] = useState(false);
 
   const hasQuotes = Boolean(quotes?.length);
+  const isMoneyAccountDeposit = hasTransactionType(transactionMeta, [
+    TransactionType.moneyAccountDeposit,
+  ]);
+  // Only offer the fee tooltip when there is copy to show, so the sheet never
+  // opens with an empty body.
+  const hasFeeTooltip = Boolean(
+    !paidByMetaMask &&
+      hasQuotes &&
+      totals &&
+      getTooltipMessageKey(transactionMeta),
+  );
+  const useDottedFeeTooltip = isMoneyAccountDeposit && hasFeeTooltip;
+
+  const handleOpenFeeTooltip = useCallback(() => {
+    if (tooltipDisabled) {
+      return;
+    }
+    setIsFeeTooltipOpen(true);
+  }, [tooltipDisabled]);
 
   const feeTotalUsd = useMemo(() => {
     if (
@@ -139,34 +176,77 @@ function TransactionFeeRow({
       ? TextColor.ErrorDefault
       : TextColor.TextAlternative;
 
+  const underlineColor = isDisabled
+    ? colors.text.muted
+    : hasAlert
+      ? colors.error.default
+      : colors.text.alternative;
+  const tooltipTitle = strings('confirm.tooltip.title.transaction_fee');
+  const tooltipContent =
+    hasFeeTooltip && totals ? (
+      <Tooltip
+        isFiatPayment={isFiatPayment}
+        quotes={quotes}
+        transactionMeta={transactionMeta}
+        totals={totals}
+      />
+    ) : undefined;
+
   return (
-    <AlertRow
-      testID="bridge-fee-row"
-      alertField={RowAlertKey.PayWithFee}
-      label={strings('confirm.label.transaction_fees')}
-      tooltip={
-        !paidByMetaMask && hasQuotes && totals ? (
-          <Tooltip transactionMeta={transactionMeta} totals={totals} />
-        ) : undefined
-      }
-      tooltipTitle={strings('confirm.tooltip.title.transaction_fee')}
-      tooltipDisabled={tooltipDisabled}
-      tooltipColor={isDisabled ? IconColor.Muted : undefined}
-      rowVariant={InfoRowVariant.Small}
-      variant={labelColor}
-    >
-      {paidByMetaMask ? (
-        <PaidByLabel />
-      ) : (
-        <Text
-          variant={TextVariant.BodyMd}
-          color={valueColor}
-          testID={ConfirmationRowComponentIDs.TRANSACTION_FEE}
-        >
-          {feeTotalUsd}
-        </Text>
-      )}
-    </AlertRow>
+    <>
+      <AlertRow
+        testID="bridge-fee-row"
+        alertField={RowAlertKey.PayWithFee}
+        label={strings('confirm.label.transaction_fees')}
+        tooltip={useDottedFeeTooltip ? undefined : tooltipContent}
+        tooltipTitle={tooltipTitle}
+        tooltipDisabled={tooltipDisabled}
+        tooltipColor={isDisabled ? IconColor.Muted : undefined}
+        rowVariant={InfoRowVariant.Small}
+        variant={labelColor}
+      >
+        {paidByMetaMask ? (
+          <PaidByLabel />
+        ) : useDottedFeeTooltip ? (
+          <Pressable
+            onPress={handleOpenFeeTooltip}
+            disabled={tooltipDisabled}
+            accessibilityRole="button"
+            accessibilityLabel={`${tooltipTitle} ${feeTotalUsd}`}
+            hitSlop={8}
+            style={({ pressed }) => tw.style('pb-px', pressed && 'opacity-50')}
+            testID={ConfirmationRowComponentIDs.TRANSACTION_FEE_PRESSABLE}
+          >
+            <DottedUnderline color={underlineColor}>
+              <Text
+                variant={TextVariant.BodyMd}
+                color={valueColor}
+                testID={ConfirmationRowComponentIDs.TRANSACTION_FEE}
+              >
+                {feeTotalUsd}
+              </Text>
+            </DottedUnderline>
+          </Pressable>
+        ) : (
+          <Text
+            variant={TextVariant.BodyMd}
+            color={valueColor}
+            testID={ConfirmationRowComponentIDs.TRANSACTION_FEE}
+          >
+            {feeTotalUsd}
+          </Text>
+        )}
+      </AlertRow>
+      {useDottedFeeTooltip && tooltipContent ? (
+        <TooltipModal
+          open={isFeeTooltipOpen}
+          setOpen={setIsFeeTooltipOpen}
+          content={tooltipContent}
+          title={tooltipTitle}
+          tooltipTestId="info-row-tooltip"
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -180,10 +260,10 @@ function PaidByLabel() {
     >
       <Icon
         name={IconName.CheckBold}
-        color={IconColor.Success}
+        color={IconColor.Alternative}
         size={IconSize.Sm}
       />
-      <Text variant={TextVariant.BodyMd} color={TextColor.SuccessDefault}>
+      <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
         {strings('transactions.paid_by_metamask')}
       </Text>
     </Box>
@@ -205,54 +285,162 @@ function getNetworkFeeUsdBN({
 
 const TOOLTIP_MESSAGE_KEY: Partial<Record<TransactionType, string>> = {
   [TransactionType.perpsWithdraw]:
-    'confirm.tooltip.perps_withdraw.transaction_fee',
+    'confirm.tooltip.perps_withdraw.swap_to_token',
   [TransactionType.predictWithdraw]:
-    'confirm.tooltip.predict_withdraw.transaction_fee',
+    'confirm.tooltip.predict_withdraw.swap_to_token',
   [TransactionType.predictDeposit]:
     'confirm.tooltip.predict_deposit.transaction_fee',
+  [TransactionType.predictKalshiDeposit]:
+    'confirm.tooltip.predict_kalshi_deposit.transaction_fee',
   [TransactionType.moneyAccountWithdraw]:
     'confirm.tooltip.money_account_withdraw.transaction_fee',
   [TransactionType.moneyAccountDeposit]:
     'confirm.tooltip.money_account_deposit.transaction_fee',
+  [TransactionType.membershipSubscription]:
+    'confirm.tooltip.money_account_deposit.transaction_fee',
   [TransactionType.perpsDeposit]:
     'confirm.tooltip.perps_deposit.transaction_fee',
+  [TransactionType.perpsLighterDeposit]:
+    'confirm.tooltip.perps_lighter_deposit.transaction_fee',
+  [TransactionType.perpsLighterDepositAndOrder]:
+    'confirm.tooltip.perps_lighter_deposit.transaction_fee',
+  [TransactionType.perpsLighterWithdraw]:
+    'confirm.tooltip.perps_withdraw.swap_to_token',
 };
 
-function Tooltip({
-  transactionMeta,
-  totals,
-}: {
-  transactionMeta: TransactionMeta;
-  totals: TransactionPayTotals;
-}): ReactNode {
+function getTooltipMessageKey(
+  transactionMeta: TransactionMeta,
+): string | undefined {
   const transactionType = resolveTransactionType(
     transactionMeta,
     Object.keys(TOOLTIP_MESSAGE_KEY) as TransactionType[],
   );
 
-  const key =
-    transactionType !== undefined
-      ? TOOLTIP_MESSAGE_KEY[transactionType]
-      : undefined;
+  return transactionType !== undefined
+    ? TOOLTIP_MESSAGE_KEY[transactionType]
+    : undefined;
+}
+
+function Tooltip({
+  isFiatPayment,
+  quotes,
+  transactionMeta,
+  totals,
+}: {
+  isFiatPayment: boolean;
+  quotes?: TransactionPayQuote<Json>[];
+  transactionMeta: TransactionMeta;
+  totals: TransactionPayTotals;
+}): ReactNode {
+  const key = getTooltipMessageKey(transactionMeta);
 
   if (!key) return null;
 
-  return <FeesTooltip message={strings(key)} totals={totals} />;
+  return (
+    <FeesTooltip
+      isFiatPayment={isFiatPayment}
+      message={strings(key)}
+      quotes={quotes}
+      totals={totals}
+      transactionMeta={transactionMeta}
+    />
+  );
+}
+
+/**
+ * Resolve the token the quote is paid from, which covers the provider and
+ * MetaMask fees.
+ *
+ * The source is read from the quote request rather than the payment token,
+ * since post-quote flows (withdrawals) treat the payment token as the
+ * destination.
+ */
+function getSourceToken(
+  quotes?: TransactionPayQuote<Json>[],
+): FeeToken | undefined {
+  const request = quotes?.[0]?.request;
+
+  return request && decodeEvmAssetId(request.sourceAssetId);
+}
+
+/**
+ * Resolve the token that pays the source network fee.
+ *
+ * Defaults to the native token of the source chain, unless a gas fee token is
+ * used, which the gas station always prices in the source token. A network fee
+ * with a value but no token amount is covered by the provider and recovered
+ * within the quote, so it is also paid in the source token, as is a zero fee.
+ */
+function getNetworkFeeToken({
+  networkFeeUsd,
+  sourceToken,
+  totals,
+  transactionMeta,
+}: {
+  networkFeeUsd: BigNumber;
+  sourceToken?: FeeToken;
+  totals: TransactionPayTotals;
+  transactionMeta: TransactionMeta;
+}): FeeToken {
+  const chainId = sourceToken?.chainId ?? transactionMeta.chainId;
+
+  const isPaidInSourceToken =
+    totals.fees.isSourceGasFeeToken === true ||
+    isNetworkFeeInQuote(totals) ||
+    networkFeeUsd.isZero();
+
+  const address =
+    isPaidInSourceToken && sourceToken
+      ? sourceToken.address
+      : getNativeTokenAddress(chainId);
+
+  return { address, chainId };
+}
+
+function isNetworkFeeInQuote(totals: TransactionPayTotals): boolean {
+  const { raw, usd } = totals.fees.sourceNetwork?.estimate ?? {};
+
+  return raw === '0' && new BigNumber(usd ?? 0).isGreaterThan(0);
 }
 
 function FeesTooltip({
+  isFiatPayment,
   message,
+  quotes,
   totals,
+  transactionMeta,
 }: {
+  isFiatPayment: boolean;
   message: string;
+  quotes?: TransactionPayQuote<Json>[];
   totals: TransactionPayTotals;
+  transactionMeta: TransactionMeta;
 }) {
   const formatFiat = useFiatFormatter({ currency: 'usd' });
 
-  const networkFeeUsd = useMemo(() => {
-    const networkFeeUsdBN = getNetworkFeeUsdBN({ totals });
-    return networkFeeUsdBN ? formatFiat(networkFeeUsdBN) : '';
-  }, [totals, formatFiat]);
+  // Fiat payments fund the quote through an on-ramp, so no token held by the
+  // user pays the fees.
+  const sourceToken = isFiatPayment ? undefined : getSourceToken(quotes);
+
+  const networkFeeUsdBN = useMemo(
+    () => getNetworkFeeUsdBN({ totals }),
+    [totals],
+  );
+
+  const networkFeeToken =
+    networkFeeUsdBN && !isFiatPayment
+      ? getNetworkFeeToken({
+          networkFeeUsd: networkFeeUsdBN,
+          sourceToken,
+          totals,
+          transactionMeta,
+        })
+      : undefined;
+
+  const networkFeeUsd = useMemo(
+    () => (networkFeeUsdBN ? formatFiat(networkFeeUsdBN) : ''),
+    [networkFeeUsdBN, formatFiat],
+  );
 
   const providerFeeUsd = useMemo(
     () => formatFiat(new BigNumber(totals.fees.provider.usd)),
@@ -267,33 +455,65 @@ function FeesTooltip({
   return (
     <Box gap={14}>
       <Text>{message}</Text>
+      <FeeRow
+        label={strings('confirm.label.network_fee')}
+        token={networkFeeToken}
+        value={networkFeeUsd}
+      />
+      <FeeRow
+        label={strings('confirm.label.provider_fee')}
+        token={sourceToken}
+        value={providerFeeUsd}
+      />
+      <FeeRow
+        label={strings('confirm.label.metamask_fee')}
+        token={sourceToken}
+        value={metaMaskFeeUsd}
+      />
+    </Box>
+  );
+}
+
+function FeeRow({
+  label,
+  token,
+  value,
+}: {
+  label: string;
+  token?: FeeToken;
+  value: string;
+}) {
+  return (
+    <Box
+      flexDirection={FlexDirection.Row}
+      justifyContent={JustifyContent.spaceBetween}
+      alignItems={AlignItems.center}
+    >
+      <Text color={TextColor.TextAlternative}>{label}</Text>
       <Box
         flexDirection={FlexDirection.Row}
-        justifyContent={JustifyContent.spaceBetween}
+        alignItems={AlignItems.center}
+        gap={6}
       >
-        <Text color={TextColor.TextAlternative}>
-          {strings('confirm.label.network_fee')}
-        </Text>
-        <Text color={TextColor.TextAlternative}>{networkFeeUsd}</Text>
-      </Box>
-      <Box
-        flexDirection={FlexDirection.Row}
-        justifyContent={JustifyContent.spaceBetween}
-      >
-        <Text color={TextColor.TextAlternative}>
-          {strings('confirm.label.provider_fee')}
-        </Text>
-        <Text color={TextColor.TextAlternative}>{providerFeeUsd}</Text>
-      </Box>
-      <Box
-        flexDirection={FlexDirection.Row}
-        justifyContent={JustifyContent.spaceBetween}
-      >
-        <Text color={TextColor.TextAlternative}>
-          {strings('confirm.label.metamask_fee')}
-        </Text>
-        <Text color={TextColor.TextAlternative}>{metaMaskFeeUsd}</Text>
+        <Text color={TextColor.TextAlternative}>{value}</Text>
+        {token && <FeeTokenLabel token={token} />}
       </Box>
     </Box>
+  );
+}
+
+function FeeTokenLabel({ token }: { token: FeeToken }) {
+  const { address, chainId } = token;
+  const symbol = useTokenWithBalance(address, chainId)?.symbol;
+
+  return (
+    <>
+      <TokenIcon
+        address={address}
+        chainId={chainId}
+        variant={TokenIconVariant.Row}
+      />
+      {symbol && <Text color={TextColor.TextAlternative}>{symbol}</Text>}
+    </>
   );
 }

@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { InteractionManager, UIManager } from 'react-native';
+import { UIManager } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { Authentication } from '../../../core';
@@ -14,6 +14,7 @@ import CookieManager from '@react-native-cookies/cookies';
 import { RootState } from '../../../reducers';
 import { AnalyticsEventBuilder } from '../../../util/analytics/AnalyticsEventBuilder';
 import trackOnboarding from '../../../util/metrics/TrackOnboarding/trackOnboarding';
+import { runWhenSheetCloses } from '../../../util/navigation/runWhenSheetCloses';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import {
   AvatarIcon,
@@ -21,29 +22,29 @@ import {
   AvatarIconSize,
   BottomSheet,
   BottomSheetFooter,
-  BottomSheetHeader,
   type BottomSheetRef,
   Box,
   ButtonSize,
   ButtonsAlignment,
   FontWeight,
-  HeaderStandard,
   IconAlertSeverity,
   IconName,
   ListItem,
   ListItemVariant,
-  SectionDivider,
   Text,
   TextColor,
   TextVariant,
   TitleAlert,
 } from '@metamask/design-system-react-native';
+import BottomSheetHeaderGlass from '../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
 
 if (Device.isAndroid() && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
 const DeleteWalletModal: React.FC = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const route = useRoute();
   const { isEnabled } = useAnalytics();
@@ -110,14 +111,15 @@ const DeleteWalletModal: React.FC = () => {
       await Authentication.deleteWallet();
       // Track analytics for successful deletion
       track(MetaMetricsEvents.RESET_WALLET_CONFIRMED, {});
-      InteractionManager.runAfterInteractions(() => {
-        navigateOnboardingRoot();
-      });
+      runWhenSheetCloses(
+        modalRef.current?.onCloseBottomSheet,
+        navigateOnboardingRoot,
+      );
     } catch (error) {
       console.error('Error during wallet deletion:', error);
+      setIsDeletingWallet(false);
       triggerClose();
     }
-    setIsDeletingWallet(false);
   };
 
   const showForgotPassword = !isResetWallet && !isResetWalletFromParams;
@@ -130,7 +132,8 @@ const DeleteWalletModal: React.FC = () => {
     >
       {showForgotPassword ? (
         <>
-          <BottomSheetHeader
+          <BottomSheetHeaderGlass
+            isGlass={isGlassHeader}
             onClose={triggerClose}
             testID={ForgotPasswordModalSelectorsIDs.TITLE}
             closeButtonProps={{
@@ -138,10 +141,11 @@ const DeleteWalletModal: React.FC = () => {
             }}
           >
             {strings('login.forgot_password_desc')}
-          </BottomSheetHeader>
+          </BottomSheetHeaderGlass>
           <Box
             testID={ForgotPasswordModalSelectorsIDs.CONTAINER}
             paddingHorizontal={4}
+            paddingBottom={4}
           >
             <Text
               variant={TextVariant.BodyMd}
@@ -151,53 +155,62 @@ const DeleteWalletModal: React.FC = () => {
               {strings('login.forgot_password_desc_2')}
             </Text>
           </Box>
-          <ListItem
-            variant={ListItemVariant.MultiLine}
-            avatar={
-              <AvatarIcon
-                iconName={IconName.FaceId}
-                size={AvatarIconSize.Md}
-                severity={AvatarIconSeverity.Neutral}
-              />
-            }
-            title={
-              <Text variant={TextVariant.BodyMd} color={TextColor.TextDefault}>
-                {strings('login.forgot_password_point_1')}{' '}
+          <Box gap={4}>
+            <ListItem
+              variant={ListItemVariant.MultiLine}
+              className="min-h-0 py-0"
+              avatar={
+                <AvatarIcon
+                  iconName={IconName.FaceId}
+                  size={AvatarIconSize.Md}
+                  severity={AvatarIconSeverity.Neutral}
+                />
+              }
+              title={
                 <Text
                   variant={TextVariant.BodyMd}
                   color={TextColor.TextDefault}
-                  fontWeight={FontWeight.Bold}
                 >
-                  {strings('login.forgot_password_point_1_bold')}
-                </Text>{' '}
-                {strings('login.forgot_password_point_1_1')}
-              </Text>
-            }
-          />
-          <SectionDivider marginVertical={0} marginHorizontal={4} />
-          <ListItem
-            variant={ListItemVariant.MultiLine}
-            avatar={
-              <AvatarIcon
-                iconName={IconName.ShieldLock}
-                size={AvatarIconSize.Md}
-                severity={AvatarIconSeverity.Neutral}
-              />
-            }
-            title={
-              <Text variant={TextVariant.BodyMd} color={TextColor.TextDefault}>
-                {strings('login.forgot_password_point_2')}{' '}
-                <Text
-                  variant={TextVariant.BodyMd}
-                  color={TextColor.TextDefault}
-                  fontWeight={FontWeight.Bold}
-                >
-                  {strings('login.forgot_password_point_2_bold')}{' '}
+                  {strings('login.forgot_password_point_1')}{' '}
+                  <Text
+                    variant={TextVariant.BodyMd}
+                    color={TextColor.TextDefault}
+                    fontWeight={FontWeight.Bold}
+                  >
+                    {strings('login.forgot_password_point_1_bold')}
+                  </Text>{' '}
+                  {strings('login.forgot_password_point_1_1')}
                 </Text>
-                {strings('login.forgot_password_point_2_1')}
-              </Text>
-            }
-          />
+              }
+            />
+            <ListItem
+              variant={ListItemVariant.MultiLine}
+              className="min-h-0 pb-2 pt-0"
+              avatar={
+                <AvatarIcon
+                  iconName={IconName.ShieldLock}
+                  size={AvatarIconSize.Md}
+                  severity={AvatarIconSeverity.Neutral}
+                />
+              }
+              title={
+                <Text
+                  variant={TextVariant.BodyMd}
+                  color={TextColor.TextDefault}
+                >
+                  {strings('login.forgot_password_point_2')}{' '}
+                  <Text
+                    variant={TextVariant.BodyMd}
+                    color={TextColor.TextDefault}
+                    fontWeight={FontWeight.Bold}
+                  >
+                    {strings('login.forgot_password_point_2_bold')}{' '}
+                  </Text>
+                  {strings('login.forgot_password_point_2_1')}
+                </Text>
+              }
+            />
+          </Box>
           <BottomSheetFooter
             primaryButtonProps={{
               children: strings('login.reset_wallet'),
@@ -211,31 +224,11 @@ const DeleteWalletModal: React.FC = () => {
               },
               testID: ForgotPasswordModalSelectorsIDs.RESET_WALLET_BUTTON,
             }}
-            twClassName="pt-4"
+            className="pt-4"
           />
         </>
       ) : (
         <>
-          <HeaderStandard
-            onBack={
-              !isResetWalletFromParams
-                ? () => setIsResetWallet(false)
-                : undefined
-            }
-            onClose={triggerClose}
-            backButtonProps={
-              !isResetWalletFromParams
-                ? {
-                    testID: ForgotPasswordModalSelectorsIDs.BACK_BUTTON,
-                    isDisabled: isDeletingWallet,
-                  }
-                : undefined
-            }
-            closeButtonProps={{
-              testID: ForgotPasswordModalSelectorsIDs.CLOSE_BUTTON,
-              isDisabled: isDeletingWallet,
-            }}
-          />
           <Box
             testID={ForgotPasswordModalSelectorsIDs.CONTAINER}
             paddingHorizontal={4}
@@ -247,36 +240,31 @@ const DeleteWalletModal: React.FC = () => {
               titleProps={{
                 testID: ForgotPasswordModalSelectorsIDs.WARNING_TEXT,
               }}
+              className="pt-6"
             />
-            <Text
-              variant={TextVariant.BodyMd}
-              color={TextColor.TextAlternative}
-            >
-              {strings('login.reset_wallet_desc')}{' '}
+            <Box gap={4}>
               <Text
                 variant={TextVariant.BodyMd}
-                color={TextColor.TextDefault}
-                fontWeight={FontWeight.Bold}
+                color={TextColor.TextAlternative}
               >
-                {strings('login.reset_wallet_desc_bold')}
-              </Text>{' '}
-              {strings('login.reset_wallet_desc_2')}
-            </Text>
-            <Text
-              variant={TextVariant.BodyMd}
-              color={TextColor.TextAlternative}
-            >
-              {strings('login.reset_wallet_desc_srp_1')}{' '}
-              <Text
-                variant={TextVariant.BodyMd}
-                color={TextColor.TextDefault}
-                fontWeight={FontWeight.Bold}
-              >
-                {strings('login.reset_wallet_desc_srp_bold')}
+                {strings('login.reset_wallet_desc')}
               </Text>
-              {'. '}
-              {strings('login.reset_wallet_desc_srp_2')}
-            </Text>
+              <Text
+                variant={TextVariant.BodyMd}
+                color={TextColor.TextAlternative}
+              >
+                {strings('login.reset_wallet_desc_srp_1')}{' '}
+                <Text
+                  variant={TextVariant.BodyMd}
+                  color={TextColor.TextDefault}
+                  fontWeight={FontWeight.Bold}
+                >
+                  {strings('login.reset_wallet_desc_srp_bold')}
+                </Text>
+                {'. '}
+                {strings('login.reset_wallet_desc_srp_2')}
+              </Text>
+            </Box>
           </Box>
           <BottomSheetFooter
             buttonsAlignment={ButtonsAlignment.Vertical}
@@ -296,9 +284,9 @@ const DeleteWalletModal: React.FC = () => {
               size: ButtonSize.Lg,
               isDisabled: isDeletingWallet,
               testID: ForgotPasswordModalSelectorsIDs.CANCEL_BUTTON,
-              twClassName: 'mt-4',
+              className: 'mt-4',
             }}
-            twClassName="pt-4 flex-col-reverse"
+            className="flex-col-reverse pt-6"
           />
         </>
       )}

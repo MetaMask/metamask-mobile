@@ -261,6 +261,17 @@ describe('BaseWalletDetails', () => {
     expect(getByTestId(WalletDetailsIds.ACCOUNTS_LIST)).toBeTruthy();
   });
 
+  it('separates the detail rows with a 1px divider', () => {
+    const { getByTestId } = renderWithProvider(
+      <BaseWalletDetails wallet={mockWallet} />,
+      { state: mockInitialState },
+    );
+
+    expect(getByTestId(WalletDetailsIds.WALLET_BALANCE)).toHaveStyle({
+      marginBottom: 1,
+    });
+  });
+
   it('spaces the details section 8px below the header', () => {
     const { getByTestId } = renderWithProvider(
       <BaseWalletDetails wallet={mockWallet} />,
@@ -522,6 +533,7 @@ describe('BaseWalletDetails', () => {
         mockUseWalletInfo.mockReturnValue({
           accounts: [mockAccount1, mockAccount2],
           keyringId: 'keyring:1',
+          srpIndex: 1,
           isSRPBackedUp: false,
         });
       });
@@ -568,10 +580,38 @@ describe('BaseWalletDetails', () => {
         expect(mockNavigate).toHaveBeenCalledWith(
           Routes.SETTINGS.REVEAL_PRIVATE_CREDENTIAL,
           {
-            popToTopOnDone: true,
             keyringId: 'keyring:1',
+            returnToWalletHomeOnDone: true,
           },
         );
+      });
+    });
+
+    describe('when a secondary (generated) SRP is not backed up', () => {
+      beforeEach(() => {
+        mockUseWalletInfo.mockReturnValue({
+          accounts: [mockAccount1, mockAccount2],
+          keyringId: 'keyring:2',
+          srpIndex: 2,
+          isSRPBackedUp: false,
+        });
+      });
+
+      it('navigates to the manual backup flow for that SRP when backup text is pressed', () => {
+        const { getByText } = renderWithProvider(
+          <BaseWalletDetails wallet={mockWallet} />,
+          { state: mockInitialState },
+        );
+
+        const backupText = getByText('Back up');
+        fireEvent.press(backupText);
+
+        expect(mockNavigate).toHaveBeenCalledTimes(1);
+        expect(mockNavigate).toHaveBeenCalledWith('ManualBackupStep1', {
+          isNewWallet: true,
+          backupFlow: true,
+          keyringId: 'keyring:2',
+        });
       });
     });
 
@@ -616,7 +656,7 @@ describe('BaseWalletDetails', () => {
         expect(mockNavigate).toHaveBeenCalledWith(
           Routes.SETTINGS.REVEAL_PRIVATE_CREDENTIAL,
           expect.objectContaining({
-            popToTopOnDone: true,
+            returnToWalletHomeOnDone: true,
           }),
         );
       });
@@ -663,7 +703,7 @@ describe('BaseWalletDetails', () => {
         expect(mockNavigate).toHaveBeenCalledWith(
           Routes.SETTINGS.REVEAL_PRIVATE_CREDENTIAL,
           expect.objectContaining({
-            popToTopOnDone: true,
+            returnToWalletHomeOnDone: true,
           }),
         );
       });

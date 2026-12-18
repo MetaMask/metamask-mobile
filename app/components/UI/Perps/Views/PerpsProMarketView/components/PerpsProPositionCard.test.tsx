@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { IconName } from '@metamask/design-system-react-native';
 import type { Position } from '@metamask/perps-controller';
 import React from 'react';
 import { useSelector } from 'react-redux';
@@ -7,6 +8,10 @@ import { selectPerpsCrossMarginEnabledFlag } from '../../../selectors/featureFla
 import PerpsProPositionCard from './PerpsProPositionCard';
 
 jest.mock('../../../components/PerpsTokenLogo', () => 'PerpsTokenLogo');
+
+jest.mock('../../../hooks/usePerpsVenueBadgeProviderId', () => ({
+  usePerpsVenueBadgeProviderId: jest.fn((id?: string) => id),
+}));
 
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
@@ -51,19 +56,35 @@ describe('PerpsProPositionCard', () => {
       };
 
       render(
-        <PerpsProPositionCard position={cross} onEditMargin={jest.fn()} />,
+        <PerpsProPositionCard
+          position={cross}
+          markPrice="2900"
+          onEditMargin={jest.fn()}
+        />,
       );
 
       expect(screen.getByTestId('cross-margin-tag-pro-ETH')).toBeOnTheScreen();
       expect(
         screen.getByTestId('cross-liquidation-info-pro-ETH'),
       ).toBeOnTheScreen();
-      expect(
-        screen.getByTestId(PerpsProMarketViewSelectorsIDs.POSITION_LIQ_PRICE),
-      ).toHaveTextContent(
-        liquidationPrice === null ? 'No liquidation price' : '$2,500 (13.79%)',
+      const liquidationValue = screen.getByTestId(
+        PerpsProMarketViewSelectorsIDs.POSITION_LIQ_PRICE,
       );
-      expect(screen.getByText('Position margin used')).toBeOnTheScreen();
+      if (liquidationPrice === null) {
+        expect(liquidationValue).toHaveTextContent('N/A');
+      } else {
+        expect(liquidationValue).toHaveTextContent('$2,500');
+        expect(
+          screen.getByTestId(
+            PerpsProMarketViewSelectorsIDs.POSITION_LIQ_DISTANCE,
+          ),
+        ).toHaveTextContent('13.79%');
+        expect(
+          screen.getByTestId(PerpsProMarketViewSelectorsIDs.POSITION_LIQ_TREND),
+        ).toBeOnTheScreen();
+      }
+      expect(screen.getByText('Margin')).toBeOnTheScreen();
+      expect(screen.getByText('$1,450')).toBeOnTheScreen();
       expect(
         screen.queryByTestId(
           PerpsProMarketViewSelectorsIDs.POSITION_EDIT_MARGIN,
@@ -72,7 +93,23 @@ describe('PerpsProPositionCard', () => {
     },
   );
 
-  it('falls back to the isolated presentation when the Cross margin flag is off', () => {
+  it('shows the scaled cross margin Hyperliquid displays', () => {
+    render(
+      <PerpsProPositionCard
+        position={{
+          ...position,
+          marginUsed: '15',
+          displayMarginUsed: '7.18',
+          leverage: { type: 'cross', value: 20 },
+        }}
+      />,
+    );
+
+    expect(screen.getByText('$7.18')).toBeOnTheScreen();
+    expect(screen.queryByText('$15')).toBeNull();
+  });
+
+  it('keeps the venue margin tag but drops the Cross liquidation info when the Cross margin flag is off', () => {
     // Arrange - every selector false, including the Cross margin flag
     (useSelector as jest.Mock).mockReturnValue(false);
     const onEditMargin = jest.fn();
@@ -89,16 +126,17 @@ describe('PerpsProPositionCard', () => {
       />,
     );
 
-    // Assert - none of this PR's Cross affordances render.
-    // Margin stays non-editable because canEditMargin already keyed off
-    // leverage.type === 'isolated' before this PR; the flag does not change that.
-    expect(
-      screen.queryByTestId('cross-margin-tag-pro-ETH'),
-    ).not.toBeOnTheScreen();
+    // Assert - the tag shows the venue's margin mode, and the margin stays
+    // read-only because the venue only adjusts isolated margin.
+    expect(screen.getByTestId('cross-margin-tag-pro-ETH')).toHaveTextContent(
+      'Cross',
+    );
     expect(
       screen.queryByTestId('cross-liquidation-info-pro-ETH'),
     ).not.toBeOnTheScreen();
-    expect(screen.queryByText('Position margin used')).not.toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(PerpsProMarketViewSelectorsIDs.POSITION_EDIT_MARGIN),
+    ).not.toBeOnTheScreen();
   });
 
   it.each([null, '2500'])(
@@ -119,11 +157,22 @@ describe('PerpsProPositionCard', () => {
       expect(
         screen.getByTestId(PerpsProMarketViewSelectorsIDs.POSITION_LIQ_PRICE),
       ).toHaveTextContent(DOTS_SHORT);
-      expect(
-        screen.getByTestId(PerpsProMarketViewSelectorsIDs.POSITION_LIQ_PRICE),
-      ).not.toHaveTextContent(
-        liquidationPrice === null ? 'No liquidation price' : '$2,500 (13.79%)',
+      const liquidationValue = screen.getByTestId(
+        PerpsProMarketViewSelectorsIDs.POSITION_LIQ_PRICE,
       );
+      if (liquidationPrice === null) {
+        expect(liquidationValue).not.toHaveTextContent('N/A');
+      } else {
+        expect(liquidationValue).not.toHaveTextContent('$2,500');
+      }
+      expect(
+        screen.queryByTestId(
+          PerpsProMarketViewSelectorsIDs.POSITION_LIQ_DISTANCE,
+        ),
+      ).toBeNull();
+      expect(
+        screen.queryByTestId(PerpsProMarketViewSelectorsIDs.POSITION_LIQ_TREND),
+      ).toBeNull();
     },
   );
 
@@ -136,11 +185,19 @@ describe('PerpsProPositionCard', () => {
     expect(screen.getByText(/^\+\$150/)).toBeOnTheScreen();
     expect(screen.getByText('Close')).toBeOnTheScreen();
     expect(screen.getByText('Reverse')).toBeOnTheScreen();
-    expect(screen.queryByText('Share')).toBeNull();
+    expect(screen.getByText('Share')).toBeOnTheScreen();
     expect(
       screen.getByTestId(PerpsProMarketViewSelectorsIDs.POSITION_SHARE),
     ).toBeOnTheScreen();
-    expect(screen.getByLabelText('Share')).toBeOnTheScreen();
+  });
+
+  it('calls onShare when the labeled Share button is pressed', () => {
+    const onShare = jest.fn();
+    render(<PerpsProPositionCard position={position} onShare={onShare} />);
+
+    fireEvent.press(screen.getByText('Share'));
+
+    expect(onShare).toHaveBeenCalledWith(position);
   });
 
   it('renders all six summary labels', () => {
@@ -154,52 +211,81 @@ describe('PerpsProPositionCard', () => {
     expect(screen.getByText('TP / SL')).toBeOnTheScreen();
   });
 
-  it('derives mark price and notional from positionValue', () => {
+  it('shows the stream mark price, not positionValue / size, as the mark price', () => {
     render(
       <PerpsProPositionCard
         position={{
           ...position,
-          // Live-enriched notional at mark $3,000 → mark display + header value
+          // Notional priced at mid $3,000; the venue mark is $2,950
           positionValue: '4500',
           size: '1.5',
         }}
+        markPrice="2950"
       />,
     );
 
     expect(screen.getByText(/1\.5 ETH • \$4,500/)).toBeOnTheScreen();
-    expect(screen.getByText('$3,000')).toBeOnTheScreen();
+    expect(screen.getByText('$2,950')).toBeOnTheScreen();
+    expect(screen.queryByText('$3,000')).toBeNull();
   });
 
-  it('appends the liquidation distance in parentheses to the liquidation price', () => {
-    // Mark 4350 / 1.5 = 2900, liq 2500 → (2900 - 2500) / 2900 = 13.79%
+  it('renders the placeholder mark price and no liquidation distance while the mark is unknown', () => {
     render(<PerpsProPositionCard position={position} />);
 
+    expect(screen.getByText('$---')).toBeOnTheScreen();
     expect(
-      screen.getByTestId(PerpsProMarketViewSelectorsIDs.POSITION_LIQ_PRICE),
-    ).toBeOnTheScreen();
-    expect(screen.getByText('$2,500 (13.79%)')).toBeOnTheScreen();
+      screen.queryByTestId(
+        PerpsProMarketViewSelectorsIDs.POSITION_LIQ_DISTANCE,
+      ),
+    ).toBeNull();
+  });
+
+  it('renders liquidation price, distance, and long trend separately', () => {
+    // Mark 2900, liq 2500 → (2900 - 2500) / 2900 = 13.79%
+    render(<PerpsProPositionCard position={position} markPrice="2900" />);
+
+    const liquidationValue = screen.getByTestId(
+      PerpsProMarketViewSelectorsIDs.POSITION_LIQ_PRICE,
+    );
+    const liquidationDistance = screen.getByTestId(
+      PerpsProMarketViewSelectorsIDs.POSITION_LIQ_DISTANCE,
+    );
+    const liquidationTrend = screen.getByTestId(
+      PerpsProMarketViewSelectorsIDs.POSITION_LIQ_TREND,
+    );
+    expect(liquidationValue).toHaveTextContent('$2,500');
+    expect(liquidationDistance).toHaveTextContent('13.79%');
+    expect(liquidationValue).not.toHaveTextContent('(');
+    expect(liquidationTrend.props.name).toBe(IconName.TrendDown);
   });
 
   it('measures the liquidation distance against the live mark price', () => {
-    // Mark moves to 5000 / 1.5 = 3333.33, liq 2500 → 25.00%
-    render(
-      <PerpsProPositionCard
-        position={{ ...position, positionValue: '5000' }}
-      />,
-    );
+    // Mark moves to 3333.33, liq 2500 → 25.00%
+    render(<PerpsProPositionCard position={position} markPrice="3333.33" />);
 
-    expect(screen.getByText('$2,500 (25.00%)')).toBeOnTheScreen();
+    expect(screen.getByText('$2,500')).toBeOnTheScreen();
+    expect(screen.getByText('25.00%')).toBeOnTheScreen();
   });
 
   it('reports the distance as a positive value for a short position', () => {
-    // Short: mark 4350 / 1.5 = 2900, liq 3200 → |2900 - 3200| / 2900 = 10.34%
+    // Short: mark 2900, liq 3200 → |2900 - 3200| / 2900 = 10.34%
     render(
       <PerpsProPositionCard
         position={{ ...position, size: '-1.5', liquidationPrice: '3200' }}
+        markPrice="2900"
       />,
     );
 
-    expect(screen.getByText('$3,200 (10.34%)')).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(PerpsProMarketViewSelectorsIDs.POSITION_LIQ_PRICE),
+    ).toHaveTextContent('$3,200');
+    expect(
+      screen.getByTestId(PerpsProMarketViewSelectorsIDs.POSITION_LIQ_DISTANCE),
+    ).toHaveTextContent('10.34%');
+    expect(
+      screen.getByTestId(PerpsProMarketViewSelectorsIDs.POSITION_LIQ_TREND)
+        .props.name,
+    ).toBe(IconName.TrendUp);
   });
 
   it('renders the fallback when the position has no liquidation price', () => {
@@ -209,14 +295,24 @@ describe('PerpsProPositionCard', () => {
       />,
     );
 
-    expect(screen.getByText('$---')).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(PerpsProMarketViewSelectorsIDs.POSITION_LIQ_PRICE),
+    ).toHaveTextContent('$---');
   });
 
   it('renders the liquidation price without a distance when size is zero', () => {
-    // No size means no derivable mark price, so no distance can be shown.
+    // No mark price from the stream, so no distance can be shown.
     render(<PerpsProPositionCard position={{ ...position, size: '0' }} />);
 
     expect(screen.getByText('$2,500')).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(
+        PerpsProMarketViewSelectorsIDs.POSITION_LIQ_DISTANCE,
+      ),
+    ).toBeNull();
+    expect(
+      screen.queryByTestId(PerpsProMarketViewSelectorsIDs.POSITION_LIQ_TREND),
+    ).toBeNull();
   });
 
   it('renders a zero-size position with a short direction', () => {
@@ -235,6 +331,14 @@ describe('PerpsProPositionCard', () => {
     expect(
       screen.getByTestId(PerpsProMarketViewSelectorsIDs.POSITION_EDIT_TPSL),
     ).toBeOnTheScreen();
+  });
+
+  it('tags an isolated position with its symbol-scoped Isolated tag', () => {
+    render(<PerpsProPositionCard position={position} />);
+
+    expect(screen.getByTestId('isolated-margin-tag-pro-ETH')).toHaveTextContent(
+      'Isolated',
+    );
   });
 
   it('renders margin edit control for isolated positions when handler is provided', () => {
@@ -401,5 +505,17 @@ describe('PerpsProPositionCard', () => {
     expect(screen.queryByText(/^\+\$150/)).toBeNull();
     expect(screen.queryByText('$2,900')).toBeNull();
     expect(screen.getAllByText(DOTS_SHORT).length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('passes the venue to the token logo for the badge', () => {
+    render(
+      <PerpsProPositionCard
+        position={{ ...position, providerId: 'lighter' }}
+      />,
+    );
+
+    expect(
+      screen.UNSAFE_getByType('PerpsTokenLogo' as never).props.providerId,
+    ).toBe('lighter');
   });
 });

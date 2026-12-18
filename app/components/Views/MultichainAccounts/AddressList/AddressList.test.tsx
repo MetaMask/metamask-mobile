@@ -1,7 +1,13 @@
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { fireEvent, waitFor } from '@testing-library/react-native';
 import { AccountGroupId, AccountWalletId } from '@metamask/account-api';
-import { SolAccountType, EthScope, SolScope } from '@metamask/keyring-api';
+import {
+  BtcAccountType,
+  BtcScope,
+  SolAccountType,
+  EthScope,
+  SolScope,
+} from '@metamask/keyring-api';
 import { IconName, toast } from '@metamask/design-system-react-native';
 import { FlashList } from '@shopify/flash-list';
 
@@ -10,7 +16,10 @@ import renderWithProvider from '../../../../util/test/renderWithProvider';
 
 import { AddressList } from './AddressList';
 import { MULTICHAIN_ADDRESS_ROW_QR_BUTTON_TEST_ID } from '../../../../component-library/components-temp/MultichainAccounts/MultichainAddressRow';
-import { toFormattedAddress } from '../../../../util/address';
+import {
+  renderShortAddress,
+  toFormattedAddress,
+} from '../../../../util/address';
 import { EVENT_NAME } from '../../../../core/Analytics/MetaMetrics.events';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { strings } from '../../../../../locales/i18n';
@@ -89,7 +98,7 @@ const mockEthEoaAccount = {
   scopes: [EthScope.Eoa],
   groupId: 'entropy:wallet-id-1/1"',
 };
-const shortenedEthAddress = '0x4FeC2...fdcB5';
+const shortenedEthAddress = renderShortAddress(mockEthEoaAccount.address);
 
 const mockSolAccount = {
   ...createMockInternalAccount(
@@ -100,14 +109,29 @@ const mockSolAccount = {
   scopes: [SolScope.Mainnet, SolScope.Testnet, SolScope.Devnet],
   type: SolAccountType.DataAccount,
 };
-const shortenedSolAddress = 'FcdCd3m...GPZgj';
+const shortenedSolAddress = renderShortAddress(mockSolAccount.address);
 
-const renderWithAddressList = () => {
+const mockBtcAccount = {
+  ...createMockInternalAccount(
+    'bc1qwl8399fz829uqvqly9tcatgrgtwp3udnhxfq4k',
+    'Btc Account 1',
+  ),
+  id: 'mock-btc-account-1',
+  scopes: [BtcScope.Mainnet],
+  type: BtcAccountType.P2wpkh,
+};
+
+const renderWithAddressList = ({ includeBtcAccount = false } = {}) => {
+  const btcAccounts = includeBtcAccount ? [mockBtcAccount] : [];
+
   const mockAccountsControllerState = {
     internalAccounts: {
       accounts: {
         [mockEthEoaAccount.id]: mockEthEoaAccount,
         [mockSolAccount.id]: mockSolAccount,
+        ...Object.fromEntries(
+          btcAccounts.map((account) => [account.id, account]),
+        ),
       },
     },
   };
@@ -120,7 +144,11 @@ const renderWithAddressList = () => {
           metadata: { name: 'Mock Wallet' },
           groups: {
             [ACCOUNT_GROUP_ID]: {
-              accounts: [mockEthEoaAccount.id, mockSolAccount.id],
+              accounts: [
+                mockEthEoaAccount.id,
+                mockSolAccount.id,
+                ...btcAccounts.map((account) => account.id),
+              ],
               id: ACCOUNT_GROUP_ID,
             },
           },
@@ -152,6 +180,11 @@ const renderWithAddressList = () => {
 
   const mockMultichainNetworkController = {
     multichainNetworkConfigurationsByChainId: {
+      [BtcScope.Mainnet]: {
+        name: 'Bitcoin',
+        chainId: BtcScope.Mainnet,
+        isTestnet: false,
+      },
       [SolScope.Mainnet]: {
         name: 'Solana Mainnet',
         chainId: SolScope.Mainnet,
@@ -219,6 +252,15 @@ describe('AddressList', () => {
     expect(getByText('Solana Mainnet')).toBeDefined();
   });
 
+  it('shows the Bitcoin account type label beside the plain network name', () => {
+    const { getByText, getAllByText } = renderWithAddressList({
+      includeBtcAccount: true,
+    });
+
+    expect(getByText('Bitcoin')).toBeDefined();
+    expect(getAllByText('Native SegWit')).toHaveLength(1);
+  });
+
   it('sets navigation options when title is provided', () => {
     renderWithAddressList();
 
@@ -242,7 +284,9 @@ describe('AddressList', () => {
 
     expect(navOptionsWithHeader).toBeDefined();
 
-    const { getByTestId, unmount } = render(navOptionsWithHeader.header());
+    const { getByTestId, unmount } = renderWithProvider(
+      navOptionsWithHeader.header(),
+    );
     fireEvent.press(getByTestId(AddressListIds.GO_BACK));
 
     expect(mockGoBack).toHaveBeenCalled();
@@ -283,6 +327,7 @@ describe('AddressList', () => {
           chainId: 'eip155:1',
           groupId: ACCOUNT_GROUP_ID,
           location: 'address-list',
+          source: 'copy_button',
           account: expect.objectContaining({ id: mockEthEoaAccount.id }),
         },
       },
@@ -387,6 +432,7 @@ describe('AddressList', () => {
       expect(mockAddProperties).toHaveBeenCalledWith({
         location: 'address-list',
         chain_id_caip: 'eip155:1', // CAIP format chain ID
+        source: 'copy_button',
       });
 
       // Verify build was called
@@ -414,6 +460,44 @@ describe('AddressList', () => {
       expect(mockAddProperties).toHaveBeenCalledWith({
         location: 'address-list',
         chain_id_caip: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', // Solana Mainnet
+        source: 'copy_button',
+      });
+    });
+
+    it('forwards the onboarding checklist source on the copy event', async () => {
+      const { useParams } = jest.requireMock(
+        '../../../../util/navigation/navUtils',
+      );
+      useParams.mockReturnValue({
+        title: TITLE,
+        groupId: ACCOUNT_GROUP_ID,
+        source: 'onboarding_checklist',
+      });
+      const { getAllByTestId } = renderWithAddressList();
+
+      fireEvent.press(getAllByTestId('multichain-address-row-copy-button')[0]);
+      await new Promise(process.nextTick);
+
+      expect(mockAddProperties).toHaveBeenCalledWith({
+        location: 'address-list',
+        chain_id_caip: 'eip155:1',
+        source: 'onboarding_checklist',
+      });
+    });
+
+    it('omits source from the copy event when the screen has no source', async () => {
+      const { useParams } = jest.requireMock(
+        '../../../../util/navigation/navUtils',
+      );
+      useParams.mockReturnValue({ title: TITLE, groupId: ACCOUNT_GROUP_ID });
+      const { getAllByTestId } = renderWithAddressList();
+
+      fireEvent.press(getAllByTestId('multichain-address-row-copy-button')[0]);
+      await new Promise(process.nextTick);
+
+      expect(mockAddProperties).toHaveBeenCalledWith({
+        location: 'address-list',
+        chain_id_caip: 'eip155:1',
       });
     });
 
@@ -447,6 +531,7 @@ describe('AddressList', () => {
         expect(toast).toHaveBeenCalledWith({
           title: strings('notifications.address_copied_to_clipboard'),
           hasNoTimeout: false,
+          showCloseButton: false,
         });
       });
     });

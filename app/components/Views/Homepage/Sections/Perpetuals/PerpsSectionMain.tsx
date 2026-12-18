@@ -1,6 +1,7 @@
 import React, {
   forwardRef,
   useCallback,
+  useContext,
   useEffect,
   useImperativeHandle,
   useMemo,
@@ -15,6 +16,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { useSelector } from 'react-redux';
 import { useIsFocused } from '@react-navigation/native';
+import { TabSelectionContext } from '../../../../../contexts/TabSelectionContext';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
 import {
   type PerpsMarketData,
@@ -32,12 +34,18 @@ import {
 } from '../../../../UI/Perps/hooks';
 
 import {
+  formatCrossMarginRatio,
   formatPnl,
   formatPercentage,
 } from '../../../../UI/Perps/utils/formatUtils';
 import { calculatePositionAggregateTotals } from '../../../../UI/Perps/utils/pnlCalculations';
 import { usePerpsConnection } from '../../../../UI/Perps/hooks/usePerpsConnection';
 import PerpsCard from '../../../../UI/Perps/components/PerpsCard';
+import PerpsServiceInterruptionBanner from '../../../../UI/Perps/components/PerpsServiceInterruptionBanner';
+import PerpsCrossMarginRatioBanner from '../../../../UI/Perps/components/PerpsCrossMarginRatioBanner';
+import { usePerpsCrossMarginSummary } from '../../../../UI/Perps/hooks/usePerpsCrossMarginSummary';
+import { getCrossMarginRatioAlert } from '../../../../UI/Perps/utils/crossMarginSummary';
+import { selectPerpsServiceInterruptionBannerEnabledFlag } from '../../../../UI/Perps/selectors/featureFlags';
 import PerpsPositionSkeleton from './components/PerpsPositionSkeleton';
 import PerpsTrendingCarousel from './components/PerpsTrendingCarousel';
 import PerpsPillsRail from './components/PerpsPillsRail';
@@ -50,13 +58,19 @@ import { MetaMetricsEvents } from '../../../../../core/Analytics/MetaMetrics.eve
 import useHomeViewedEvent, {
   HomeSectionNames,
 } from '../../hooks/useHomeViewedEvent';
-import { useSectionPerformance } from '../../hooks/useSectionPerformance';
+import {
+  type HomepageSectionCacheState,
+  useSectionPerformance,
+} from '../../hooks/useSectionPerformance';
 import useSectionViewportVisible from '../../hooks/useSectionViewportVisible';
 import type { PerpsSectionProps } from './PerpsSectionWithProvider';
 import HomepageSectionUnrealizedPnlRow, {
   type HomepageUnrealizedPnlTone,
 } from '../../components/HomepageSectionUnrealizedPnlRow';
-import { homepageSectionTitleTestId } from '../../Homepage.testIds';
+import {
+  HomepagePerpsSelectorsIDs,
+  homepageSectionTitleTestId,
+} from '../../Homepage.testIds';
 import { usePerpsNavigationHandlers } from './hooks/usePerpsNavigationHandlers';
 import { useHomepagePerpsPillsEmptyTransactionActiveAbTests } from '../../hooks/useHomepagePerpsPillsEmptyTransactionActiveAbTests';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
@@ -70,6 +84,11 @@ import {
   finishPerpsLoadingSession,
   resolvePerpsMarketSource,
 } from '../../../../UI/Perps/utils/perpsLoadingSession';
+import {
+  PERPS_LOADING_CACHE_SOURCES,
+  type PerpsSessionAccountSource,
+  type PerpsSessionMarketSource,
+} from '../../../../UI/Perps/utils/perpsLoadingSessionModel';
 import { usePerpsHomepageLoadingSession } from './hooks/usePerpsHomepageLoadingSession';
 import { useHomepagePerpsSurfaceMetrics } from './hooks/useHomepagePerpsSurfaceMetrics';
 
@@ -96,6 +115,22 @@ const resolveContentState = (hasError: boolean, hasItems: boolean) => {
   return hasItems ? 'filled' : 'empty';
 };
 
+const resolveHomepagePerpsCacheState = (
+  sectionDataSource: PerpsSessionMarketSource | PerpsSessionAccountSource,
+  requiresFreshData: boolean,
+): HomepageSectionCacheState => {
+  if (sectionDataSource === 'unknown') {
+    if (requiresFreshData) return 'cold';
+    return 'unknown';
+  }
+  if (
+    (PERPS_LOADING_CACHE_SOURCES as ReadonlySet<string>).has(sectionDataSource)
+  ) {
+    return 'warm';
+  }
+  return 'cold';
+};
+
 /**
  * PerpsSection — single "Perps" section on the homepage.
  *
@@ -111,10 +146,12 @@ const PerpsSectionMain = forwardRef<SectionRefreshHandle, PerpsSectionProps>(
       totalSectionsLoaded,
       emptyStateContent = 'tiles',
       emptyStateTitleOverride,
+      deviceCapability,
     },
     ref,
   ) => {
     const isHomepageFocused = useIsFocused();
+    const isHomepageTabSelected = useContext(TabSelectionContext) ?? true;
     const { proposedLifecycle, sessionContext, sessionReady } =
       usePerpsHomepageLoadingSession(isHomepageFocused);
     const sectionViewRef = useRef<View>(null);
@@ -124,13 +161,16 @@ const PerpsSectionMain = forwardRef<SectionRefreshHandle, PerpsSectionProps>(
       usePerpsConnection();
     const { track } = usePerpsEventTracking();
     const privacyMode = useSelector(selectPrivacyMode);
+    const isServiceInterruptionBannerEnabled = useSelector(
+      selectPerpsServiceInterruptionBannerEnabledFlag,
+    );
 
     const { positions, isInitialLoading: positionsLoading } =
       usePerpsLivePositions({
         throttleMs: HOMEPAGE_THROTTLE_MS,
         // Recompute value and PnL from live mark prices, matching PerpsPositionsView
         // and PerpsProPositionsPanel, so the row moves between socket pushes.
-        useLivePnl: true,
+        useLivePnl: isHomepageTabSelected,
       });
 
     // Only the initial-load flag is consumed here; the account value itself is not
@@ -257,6 +297,14 @@ const PerpsSectionMain = forwardRef<SectionRefreshHandle, PerpsSectionProps>(
     const showHomepageUnrealizedPnl =
       !showSkeleton && !pendingTrending && hasFilledPositions && !privacyMode;
 
+    const { accountRatio: crossMarginRatio, tone: crossMarginTone } =
+      usePerpsCrossMarginSummary({
+        throttleMs: HOMEPAGE_ACCOUNT_THROTTLE_MS,
+      });
+    const crossMarginBannerSeverity = showSkeleton
+      ? undefined
+      : getCrossMarginRatioAlert(crossMarginTone);
+
     // Aggregated over every live-enriched position, not just the MAX_ITEMS the rows
     // below display, so this stays the account-wide total it has always been. It
     // reads the same live source as those rows: taking the account snapshot instead
@@ -268,11 +316,21 @@ const PerpsSectionMain = forwardRef<SectionRefreshHandle, PerpsSectionProps>(
         return null;
       }
       const totals = calculatePositionAggregateTotals(positions);
-      const roe = parseFloat(totals.returnOnEquity);
-      const pnlNum = parseFloat(totals.unrealizedPnl);
+      // An unknown position leaves the totals unknown: placeholder, neutral tone.
+      const roe = totals.returnOnEquity;
+      const pnlNum =
+        totals.unrealizedPnl === undefined
+          ? undefined
+          : parseFloat(totals.unrealizedPnl);
       const valueText = `${formatPnl(pnlNum)} (${formatPercentage(roe, 1)})`;
       const tone: HomepageUnrealizedPnlTone =
-        pnlNum > 0 ? 'positive' : pnlNum < 0 ? 'negative' : 'neutral';
+        pnlNum === undefined
+          ? 'neutral'
+          : pnlNum > 0
+            ? 'positive'
+            : pnlNum < 0
+              ? 'negative'
+              : 'neutral';
       return { valueText, tone };
     }, [positions, showHomepageUnrealizedPnl]);
 
@@ -322,6 +380,7 @@ const PerpsSectionMain = forwardRef<SectionRefreshHandle, PerpsSectionProps>(
           }) as PerpsMarketData,
           initialTab: 'position',
           source: 'section_position',
+          ...(position.providerId && { providerId: position.providerId }),
         });
       },
       [navigateToTutorialOrScreen, markets, perpsPillsData, track],
@@ -401,6 +460,18 @@ const PerpsSectionMain = forwardRef<SectionRefreshHandle, PerpsSectionProps>(
           : hasItems;
     const marketSource = resolvePerpsMarketSource(sessionContext?.marketSource);
     const accountSource = sessionContext?.accountSource ?? 'unknown';
+    const sectionDataSource = isAccountBackedContent
+      ? accountSource
+      : marketSource;
+    const requiresFreshData =
+      lifecycle === 'cold_no_cache' ||
+      lifecycle === 'background_reconnect' ||
+      lifecycle === 'account_switch' ||
+      lifecycle === 'network_switch';
+    const sectionCacheState = resolveHomepagePerpsCacheState(
+      sectionDataSource,
+      requiresFreshData,
+    );
     const cohortTags = useMemo(
       () => ({
         content_variant: surfaceContentVariant,
@@ -425,7 +496,7 @@ const PerpsSectionMain = forwardRef<SectionRefreshHandle, PerpsSectionProps>(
       contentReady,
       hasError: Boolean(connectionError),
       marketSource,
-      resolvedSource: isAccountBackedContent ? accountSource : marketSource,
+      resolvedSource: sectionDataSource,
     });
     useSectionPerformance({
       sectionId: HomeSectionNames.PERPS,
@@ -436,6 +507,8 @@ const PerpsSectionMain = forwardRef<SectionRefreshHandle, PerpsSectionProps>(
         lifecycle !== 'network_switch' &&
         lifecycle !== 'background_reconnect',
       contentReady,
+      demandStarted: Boolean(sessionId),
+      cacheState: sectionCacheState,
       isEmpty: !hasItems,
       contentStateForTrace: connectionError ? 'error' : undefined,
       isLoading: isLoadingSection,
@@ -533,6 +606,25 @@ const PerpsSectionMain = forwardRef<SectionRefreshHandle, PerpsSectionProps>(
               testID="homepage-perps-unrealized-pnl"
             />
           )}
+          {crossMarginBannerSeverity && crossMarginRatio !== undefined && (
+            <SectionRow>
+              <PerpsCrossMarginRatioBanner
+                ratio={formatCrossMarginRatio(crossMarginRatio)}
+                severity={crossMarginBannerSeverity}
+                isRatioHidden={privacyMode}
+                testID={HomepagePerpsSelectorsIDs.CROSS_MARGIN_RATIO_BANNER}
+              />
+            </SectionRow>
+          )}
+          {/* Outer flag guard avoids mounting the padded wrapper (and banner
+              hooks) when disabled, so `gap` does not reserve space for it. */}
+          {isServiceInterruptionBannerEnabled && (
+            <SectionRow>
+              <PerpsServiceInterruptionBanner
+                testID={HomepagePerpsSelectorsIDs.SERVICE_INTERRUPTION_BANNER}
+              />
+            </SectionRow>
+          )}
           {showSkeleton || pendingTrending || hasItems ? (
             showSkeleton || pendingTrending ? (
               <SectionRow>
@@ -546,6 +638,7 @@ const PerpsSectionMain = forwardRef<SectionRefreshHandle, PerpsSectionProps>(
                     position={position}
                     onPress={() => handlePositionPress(position)}
                     testID={`perps-position-row-${position.symbol}`}
+                    showMarginModeTag={false}
                   />
                 ))}
                 {displayOrders.map((order) => (
@@ -570,6 +663,7 @@ const PerpsSectionMain = forwardRef<SectionRefreshHandle, PerpsSectionProps>(
               sparklines={sparklines}
               onPressMarket={handleTrendingMarketPress}
               onPressViewMore={handleViewMorePerps}
+              deviceCapability={deviceCapability}
             />
           )}
         </Box>

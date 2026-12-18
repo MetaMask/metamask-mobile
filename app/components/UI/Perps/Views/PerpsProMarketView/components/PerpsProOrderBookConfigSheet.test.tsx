@@ -1,10 +1,13 @@
 import React from 'react';
 import { Modal, StyleSheet } from 'react-native';
-import { fireEvent, render } from '@testing-library/react-native';
+import { fireEvent, render, within } from '@testing-library/react-native';
 import PerpsProOrderBookConfigSheet from './PerpsProOrderBookConfigSheet';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../../../../util/test/initial-root-state';
+import { mockTheme } from '../../../../../../util/theme';
 import { PERPS_PRO_MODAL_GESTURE_ROOT_TEST_ID } from './PerpsProModalPortal';
+import { strings } from '../../../../../../../locales/i18n';
+import { PerpsProMarketViewSelectorsIDs } from '../../../Perps.testIds';
 import {
   ImpactMoment,
   playImpact,
@@ -13,6 +16,11 @@ import {
 
 const mockOnOpenBottomSheet = jest.fn();
 const mockOnCloseBottomSheet = jest.fn();
+
+jest.mock('react-redux', () => ({
+  ...jest.requireActual('react-redux'),
+  useSelector: jest.fn(() => false),
+}));
 
 jest.mock('../../../../../../util/haptics');
 
@@ -117,6 +125,7 @@ const defaultProps = {
   grouping: 1,
   groupingOptions: [0.1, 1, 10, 100, 1000],
   layout: 'left' as const,
+  sizeOnClick: false,
   onApply: jest.fn(),
   onClose: jest.fn(),
   testID: 'config-sheet',
@@ -185,6 +194,51 @@ describe('PerpsProOrderBookConfigSheet', () => {
     );
   });
 
+  it('renders the FilterButton chips at the design size', () => {
+    const { getByTestId } = renderSheet();
+
+    const chipStyle = (id: string) =>
+      StyleSheet.flatten(getByTestId(id).props.style);
+
+    for (const id of [
+      'config-sheet-currency-base',
+      'config-sheet-currency-usd',
+      'config-sheet-metric-size',
+      'config-sheet-grouping-1',
+    ]) {
+      expect(chipStyle(id).height).toBe(40);
+    }
+  });
+
+  it('renders section titles in the default text colour', () => {
+    const { getByText } = renderSheet();
+
+    const titleColor = (label: string) =>
+      StyleSheet.flatten(getByText(label).props.style).color;
+
+    expect(titleColor('Listed by')).toBe(mockTheme.colors.text.default);
+    expect(titleColor('Group by')).toBe(mockTheme.colors.text.default);
+    expect(titleColor('Listed by')).not.toBe(mockTheme.colors.text.alternative);
+  });
+
+  it('outlines only the unselected FilterButtons', () => {
+    const { getByTestId } = renderSheet({ currency: 'base' });
+
+    const selectedStyle = StyleSheet.flatten(
+      getByTestId('config-sheet-currency-base').props.style,
+    );
+    const unselectedStyle = StyleSheet.flatten(
+      getByTestId('config-sheet-currency-usd').props.style,
+    );
+
+    expect(unselectedStyle.borderWidth).toBe(1);
+    expect(unselectedStyle.borderColor).toBe(mockTheme.colors.border.muted);
+
+    // Selected is a muted fill only — no visible outline.
+    expect(selectedStyle.borderColor).toBe('transparent');
+    expect(selectedStyle.backgroundColor).toBeTruthy();
+  });
+
   it('renders the order-book layout options with the current side selected', () => {
     const { getByTestId, getByText } = renderSheet({ layout: 'right' });
 
@@ -225,6 +279,7 @@ describe('PerpsProOrderBookConfigSheet', () => {
       metric: 'total',
       grouping: 1,
       layout: 'right',
+      sizeOnClick: false,
     });
     expect(playSelection).toHaveBeenCalledTimes(1);
   });
@@ -301,6 +356,7 @@ describe('PerpsProOrderBookConfigSheet', () => {
       metric: 'size',
       grouping: 10,
       layout: 'left',
+      sizeOnClick: false,
     });
     expect(onClose).toHaveBeenCalled();
     // Three changed chip picks + the primary save commit.
@@ -377,6 +433,7 @@ describe('PerpsProOrderBookConfigSheet', () => {
       metric: 'total',
       grouping: 100,
       layout: 'left',
+      sizeOnClick: false,
     });
   });
 
@@ -417,6 +474,87 @@ describe('PerpsProOrderBookConfigSheet', () => {
       metric: 'total',
       grouping: 1,
       layout: 'left',
+      sizeOnClick: false,
+    });
+  });
+
+  describe('size on click', () => {
+    const SIZE_ON_CLICK_SWITCH =
+      PerpsProMarketViewSelectorsIDs.ORDER_BOOK_SIZE_ON_CLICK_SWITCH;
+
+    it('renders the switch with its label, off when the setting is off', () => {
+      const label = strings('perps.order_book.size_on_click');
+      const { getByTestId } = renderSheet({ sizeOnClick: false });
+
+      expect(label).not.toMatch(/missing/i);
+      expect(
+        within(getByTestId(SIZE_ON_CLICK_SWITCH)).getByText(label),
+      ).toBeOnTheScreen();
+      expect(
+        within(getByTestId(SIZE_ON_CLICK_SWITCH)).getByRole('switch'),
+      ).toHaveProp('value', false);
+    });
+
+    it('renders the switch on when the setting is on', () => {
+      const { getByTestId } = renderSheet({ sizeOnClick: true });
+
+      expect(
+        within(getByTestId(SIZE_ON_CLICK_SWITCH)).getByRole('switch'),
+      ).toHaveProp('value', true);
+    });
+
+    it('applies the drafted setting on Save', () => {
+      const onApply = jest.fn();
+      const { getByTestId } = renderSheet({ onApply });
+
+      fireEvent(getByTestId(SIZE_ON_CLICK_SWITCH), 'valueChange', true);
+      fireEvent.press(getByTestId('config-sheet-apply'));
+
+      expect(onApply).toHaveBeenCalledWith(
+        expect.objectContaining({ sizeOnClick: true }),
+      );
+      expect(playSelection).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not apply the drafted setting when dismissed', () => {
+      const onApply = jest.fn();
+      const { getByTestId } = renderSheet({ onApply });
+
+      fireEvent(getByTestId(SIZE_ON_CLICK_SWITCH), 'valueChange', true);
+      fireEvent.press(getByTestId('config-sheet-close'));
+
+      expect(onApply).not.toHaveBeenCalled();
+    });
+
+    it('resets the drafted setting when the sheet reopens', () => {
+      const onApply = jest.fn();
+      const { getByTestId, rerender } = renderWithProvider(
+        <PerpsProOrderBookConfigSheet {...defaultProps} onApply={onApply} />,
+        { state: { engine: { backgroundState } } },
+      );
+
+      fireEvent(getByTestId(SIZE_ON_CLICK_SWITCH), 'valueChange', true);
+
+      rerender(
+        <PerpsProOrderBookConfigSheet
+          {...defaultProps}
+          isVisible={false}
+          onApply={onApply}
+        />,
+      );
+      rerender(
+        <PerpsProOrderBookConfigSheet
+          {...defaultProps}
+          isVisible
+          onApply={onApply}
+        />,
+      );
+
+      fireEvent.press(getByTestId('config-sheet-apply'));
+
+      expect(onApply).toHaveBeenCalledWith(
+        expect.objectContaining({ sizeOnClick: false }),
+      );
     });
   });
 });

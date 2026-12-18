@@ -12,7 +12,7 @@ import TestDApp from '../page-objects/Browser/TestDApp';
 import NetworkListModal from '../page-objects/Network/NetworkListModal';
 import AccountDetails from '../page-objects/MultichainAccounts/AccountDetails';
 import SmartAccount from '../page-objects/MultichainAccounts/SmartAccount';
-import SendView from '../page-objects/Send/RedesignedSendView';
+import SendView from '../page-objects/Send/SendView';
 import AccountListBottomSheet from '../page-objects/wallet/AccountListBottomSheet';
 import NetworkManager from '../page-objects/wallet/NetworkManager';
 import SwitchAccountModal from '../page-objects/wallet/SwitchAccountModal';
@@ -23,6 +23,8 @@ import { navigateToBrowserView, waitForTestDappToLoad } from './browser.flow';
 import {
   dismissPushNotificationExistingUserSheet,
   ensureAccountListOpenPlaywright,
+  navigateBackFromTokensFullView,
+  navigateToTokensFullView,
   waitForWalletHomePlaywright,
 } from './wallet.flow';
 
@@ -32,6 +34,10 @@ const SMART_ACCOUNT_UPGRADED_ACTIVITY = 'Smart account upgraded';
 const SMART_ACCOUNT_UPGRADING_ACTIVITY = 'Upgrading smart account';
 const ANDROID_CONFIRM_SHEET_TIMEOUT_MS = 60_000;
 const ANDROID_CONFIRM_POLL_MS = 3_000;
+// Transaction flows (gas estimation via Anvil) can take >3s on loaded CI
+// runners — use a longer poll window to avoid false Android retries that fire
+// a duplicate eth_sendTransaction and create a phantom queued confirmation.
+const TRANSACTION_CONFIRM_POLL_MS = 10_000;
 const DAPP_BUTTON_READY_TIMEOUT_MS = 20_000;
 const DAPP_BUTTON_READY_POLL_MS = 500;
 /** Re-run the dapp's contract binding if it is still missing after this long. */
@@ -162,10 +168,11 @@ export {
 /**
  * Tap a test-dapp WebView button and wait for the confirmation sheet.
  */
-const tapTestDappButtonAndWaitForConfirm = async (
+export const tapTestDappButtonAndWaitForConfirm = async (
   buttonId: string,
   description: string,
   expectedUrl?: string,
+  confirmPollTimeoutMs: number = ANDROID_CONFIRM_POLL_MS,
 ): Promise<void> => {
   const pageUrl = getDappUrl(0);
   const confirmTimeoutMs = 30_000;
@@ -195,7 +202,7 @@ const tapTestDappButtonAndWaitForConfirm = async (
             description,
           });
           try {
-            await FooterActions.waitForConfirmButton(ANDROID_CONFIRM_POLL_MS);
+            await FooterActions.waitForConfirmButton(confirmPollTimeoutMs);
           } catch (error) {
             if (!dismissedPushSheet) {
               dismissedPushSheet = true;
@@ -217,6 +224,19 @@ const tapTestDappButtonAndWaitForConfirm = async (
     return;
   }
 
+  // Apply the same contract-bound readiness gate as Android — without it,
+  // a tap issued before the dapp binds the contract succeeds silently and
+  // no confirmation sheet opens, causing waitForConfirmButton to time out.
+  const iosState = await waitForTestDappButtonReady(
+    pageUrl,
+    buttonId,
+    expectedUrl,
+  );
+  if (!isTestDappButtonReady(iosState)) {
+    throw new Error(
+      `Test dapp #${buttonId} not ready before tap; state=${JSON.stringify(iosState)}`,
+    );
+  }
   await WebView.tapById(buttonId, {
     pageUrl,
     description,
@@ -230,17 +250,21 @@ export const navigateToContractAndTap = async (
   description: string,
 ): Promise<void> => {
   await navigateToBrowserView();
+  const params = new URLSearchParams({ contract: contractAddress });
+  params.set('scrollTo', buttonId);
+  const pageUrl = `${getDappUrl(0)}/?${params.toString()}`;
   await TestDApp.navigateToTestDappWithContract({
     contractAddress,
     scrollTo: buttonId,
   });
-  await waitForTestDappToLoad();
-  const params = new URLSearchParams({ contract: contractAddress });
-  params.set('scrollTo', buttonId);
+  // Pass the contract URL so Android heading recovery re-navigates with
+  // `?contract=` / `scrollTo=` intact (bare reload cannot leave ERR_CONNECTION_REFUSED).
+  await waitForTestDappToLoad(pageUrl);
   await tapTestDappButtonAndWaitForConfirm(
     buttonId,
     description,
-    `${getDappUrl(0)}/?${params.toString()}`,
+    pageUrl,
+    TRANSACTION_CONFIRM_POLL_MS,
   );
 };
 
@@ -277,11 +301,11 @@ export const confirmCloseAndAssertActivity = async (
 
 export const switchToLocalNetworkFromNetworkManager =
   async (): Promise<void> => {
-    await NetworkManager.navigateToTokensFullView();
+    await navigateToTokensFullView();
     await NetworkManager.openNetworkManager();
     await NetworkListModal.tapOnCustomTab();
     await NetworkListModal.changeNetworkTo(LOCAL_CHAIN_NAME);
-    await NetworkManager.navigateBackFromTokensFullView();
+    await navigateBackFromTokensFullView();
   };
 
 /**
@@ -291,10 +315,10 @@ export const changeNetworkFromNetworkManager = async (
   networkName: string,
 ): Promise<void> => {
   await TabBarComponent.tapWallet();
-  await NetworkManager.navigateToTokensFullView();
+  await navigateToTokensFullView();
   await NetworkManager.openNetworkManager();
   await NetworkListModal.changeNetworkTo(networkName);
-  await NetworkManager.navigateBackFromTokensFullView();
+  await navigateBackFromTokensFullView();
 };
 
 /**
@@ -304,17 +328,17 @@ export const selectCustomNetworkFromNetworkManager = async (
   networkName: string,
 ): Promise<void> => {
   await TabBarComponent.tapWallet();
-  await NetworkManager.navigateToTokensFullView();
+  await navigateToTokensFullView();
   await NetworkManager.openNetworkManager();
   await NetworkListModal.tapOnCustomTab();
   await NetworkListModal.selectNetworkInCustomTab(networkName);
-  await NetworkManager.navigateBackFromTokensFullView();
+  await navigateBackFromTokensFullView();
 };
 
 /**
- * Starts a redesigned Send of native ETH amount "5" through the review screen.
+ * Starts a Send of native ETH amount "5" through the review screen.
  */
-export const startRedesignedNativeSendFiveEthToReview = async (
+export const startNativeSendFiveEthToReview = async (
   recipientAddress: string,
 ): Promise<void> => {
   await WalletView.tapWalletSendButton();

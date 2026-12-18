@@ -6,6 +6,7 @@ import React, { useCallback, useMemo } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../../../reducers';
+import { fireImpact, ImpactMoment } from '../../../../../util/haptics';
 import { isTestNet } from '../../../../../util/networks';
 import { useTheme } from '../../../../../util/theme';
 import { TraceName, trace } from '../../../../../util/trace';
@@ -19,7 +20,6 @@ import { useTokenPricePercentageChange } from '../../hooks/useTokenPricePercenta
 import { selectAsset } from '../../../../../selectors/assets/assets-list';
 import { NetworkBadgeSource } from '../../../AssetOverview/Balance/Balance';
 import AssetLogo from '../../../Assets/components/AssetLogo/AssetLogo';
-import { ACCOUNT_TYPE_LABELS } from '../../../../../constants/account-type-labels';
 
 import { selectIsStakeableToken } from '../../../Stake/selectors/stakeableTokens';
 import { Colors } from '../../../../../util/theme/models';
@@ -49,7 +49,15 @@ import {
   getNativeTokenAddress,
   type TokenSecurityData,
 } from '@metamask/assets-controllers';
-import { formatPriceWithSubscriptNotation } from '../../../Predict/utils/format';
+import { formatPriceWithSubscriptNotation } from '../../../../../util/number/subscriptNotation';
+import { formatWithThreshold } from '../../../../../util/assets';
+import { getLocaleLanguageCode } from '../../../../hooks/useFormatters';
+import { formatSignedPercent } from '../../../AssetOverview/Price/liveBalanceFormat';
+import {
+  liveHoldingFiat,
+  readLiveQuotes,
+  useMarketStats,
+} from '../../../../../hooks/assets/market-stats';
 import { safeToChecksumAddress } from '../../../../../util/address';
 import { getAssetTestId } from '../../../../../../tests/selectors/Wallet/WalletView.selectors';
 import SkeletonText from '../../../Ramp/Aggregator/components/SkeletonText';
@@ -74,7 +82,6 @@ import {
   FontWeight,
   SensitiveText,
   SensitiveTextLength,
-  Tag,
   Text,
   TextColor,
   TextVariant,
@@ -84,8 +91,6 @@ import { tokenListSecurityBadgeKeys } from '../../queries/tokenSecurityBadgeKeys
 import { getCaipAssetIdForToken } from '../../util/getCaipAssetIdForToken';
 import { AssetInactiveBadge } from '../../../AssetActivation/AssetInactiveBadge';
 import { getIsAssetRequireActivate } from '../../../../../selectors/stellar/stellar-assets';
-
-export const ACCOUNT_TYPE_LABEL_TEST_ID = 'account-type-label';
 
 export interface TokenListItemCtaPressContext {
   tokenPositionInList: number;
@@ -182,9 +187,7 @@ export const TokenListItem = React.memo(
     const tokenMarketData = useSelector(selectTokenMarketData);
     const currencyRates = useSelector(selectCurrencyRates);
 
-    ///: BEGIN:ONLY_INCLUDE_IF(keyring-snaps)
     const multichainAssetsRates = useSelector(selectMultichainAssetsRates);
-    ///: END:ONLY_INCLUDE_IF
 
     const asset = useSelector((state: RootState) =>
       selectAsset(state, {
@@ -220,7 +223,9 @@ export const TokenListItem = React.memo(
       isTokenListSecurityBadgesEnabled &&
       !skipTokenListSecurityBadge;
 
-    const { data: caipAssetIdForSecurity } = useQuery({
+    // Market stats and the security badge both key on CAIP-19. A hex address
+    // (native ETH is the zero address) misses the streamed quote.
+    const { data: caipAssetId } = useQuery({
       queryKey: tokenListSecurityBadgeKeys.caipFromToken({
         chainId: asset?.chainId,
         address: asset?.address,
@@ -228,10 +233,18 @@ export const TokenListItem = React.memo(
         isETH: asset?.isETH,
       }),
       queryFn: () => getCaipAssetIdForToken(asset),
-      enabled: shouldResolveCaipForSecurityBadge && Boolean(asset?.chainId),
+      enabled: Boolean(asset?.chainId),
       staleTime: Infinity,
       gcTime: Infinity,
     });
+    // This row reads only its own quote, so a tick for another asset leaves it
+    // alone. Absent until the id resolves, the first tick, or while not streaming.
+    const selectLiveQuote = useCallback(
+      (quotes: Parameters<typeof readLiveQuotes>[0]) =>
+        readLiveQuotes(quotes, [caipAssetId ?? undefined]),
+      [caipAssetId],
+    );
+    const [liveQuote] = useMarketStats(selectLiveQuote);
 
     const chainId = asset?.chainId as Hex;
 
@@ -268,22 +281,27 @@ export const TokenListItem = React.memo(
 
     const isMusdAsset = !!asset && isMusdToken(asset.address);
 
-    const pricePercentChange1d = useTokenPricePercentageChange(asset);
+    const polledPricePercentChange1d = useTokenPricePercentageChange(asset);
+    const pricePercentChange1d =
+      liveQuote?.pricePercentChange1d ?? polledPricePercentChange1d;
 
-    // Calculate token price in fiat currency
+    // Calculate token price in fiat currency. A streamed quote is already
+    // in the selected currency, so it replaces the polled native-to-fiat path.
     const tokenPriceInFiat = useMemo(() => {
       if (!asset?.address || !asset?.chainId) {
         return undefined;
       }
 
-      ///: BEGIN:ONLY_INCLUDE_IF(keyring-snaps)
+      if (liveQuote && !(isTestNet(asset.chainId) && !showFiatOnTestnets)) {
+        return liveQuote.price;
+      }
+
       // Non-EVM: use MultichainAssetsRatesController (rate is already in fiat)
       const multichainRate =
         multichainAssetsRates?.[asset.address as CaipAssetType]?.rate;
       if (multichainRate !== undefined) {
         return multichainRate;
       }
-      ///: END:ONLY_INCLUDE_IF
 
       // EVM: convert token price from native currency to fiat
       if (!nativeCurrency) {
@@ -326,9 +344,8 @@ export const TokenListItem = React.memo(
       currencyRates,
       nativeCurrency,
       showFiatOnTestnets,
-      ///: BEGIN:ONLY_INCLUDE_IF(keyring-snaps)
       multichainAssetsRates,
-      ///: END:ONLY_INCLUDE_IF
+      liveQuote,
     ]);
 
     const handleTokenListItemCtaPress = useCallback(async () => {
@@ -353,10 +370,10 @@ export const TokenListItem = React.memo(
         trace({ name: TraceName.AssetDetails });
 
         let securityData: TokenSecurityData | undefined;
-        if (shouldResolveCaipForSecurityBadge && caipAssetIdForSecurity) {
+        if (shouldResolveCaipForSecurityBadge && caipAssetId) {
           securityData =
             queryClient.getQueryData<TokenSecurityData | null>(
-              tokenListSecurityBadgeKeys.byAsset(caipAssetIdForSecurity),
+              tokenListSecurityBadgeKeys.byAsset(caipAssetId),
             ) ?? undefined;
         }
 
@@ -372,7 +389,7 @@ export const TokenListItem = React.memo(
         isFullView,
         navigation,
         shouldResolveCaipForSecurityBadge,
-        caipAssetIdForSecurity,
+        caipAssetId,
         queryClient,
       ],
     );
@@ -410,9 +427,7 @@ export const TokenListItem = React.memo(
         };
       }
 
-      const text = `${pricePercentChange1d >= 0 ? '+' : ''}${pricePercentChange1d.toFixed(
-        2,
-      )}%`;
+      const text = formatSignedPercent(pricePercentChange1d);
 
       let color: TextColor = TextColor.TextAlternative;
       if (pricePercentChange1d > 0) {
@@ -459,14 +474,18 @@ export const TokenListItem = React.memo(
       return null;
     }
 
-    const label = asset.accountType
-      ? ACCOUNT_TYPE_LABELS[asset.accountType]
-      : undefined;
-
     const hideFiatForTestnet =
       asset?.chainId != null && isTestNet(asset.chainId) && !showFiatOnTestnets;
     const hideFiatForScamWarning = showScamWarningIcon;
-    const fiatBalance = asset.balanceFiat || '—';
+    const liveHolding = liveHoldingFiat(asset.balanceAmount, liveQuote?.price);
+    const liveFiatBalance =
+      liveHolding !== undefined && !hideFiatForTestnet && currentCurrency
+        ? formatWithThreshold(liveHolding, 0.01, getLocaleLanguageCode(), {
+            style: 'currency',
+            currency: currentCurrency,
+          })
+        : undefined;
+    const fiatBalance = liveFiatBalance ?? (asset.balanceFiat || '—');
     const tokenBalance = `${asset.balance} ${asset.symbol}`;
 
     const isFiatBalanceLoading =
@@ -499,7 +518,7 @@ export const TokenListItem = React.memo(
         variant={TextVariant.BodySm}
         fontWeight={FontWeight.Medium}
         color={TextColor.TextAlternative}
-        twClassName="uppercase"
+        className="uppercase"
       >
         {'-'}
       </Text>
@@ -524,7 +543,7 @@ export const TokenListItem = React.memo(
         position={BadgeWrapperPosition.BottomRight}
         badge={
           networkBadgeSource && (
-            <BadgeNetwork src={networkBadgeSource} twClassName="h-5 w-5" />
+            <BadgeNetwork src={networkBadgeSource} className="size-5" />
           )
         }
       >
@@ -546,7 +565,7 @@ export const TokenListItem = React.memo(
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
             justifyContent={BoxJustifyContent.Between}
-            twClassName="flex-1 ml-5 gap-2.5"
+            className="ml-5 flex-1 gap-2.5"
           >
             <Text
               variant={TextVariant.BodyMd}
@@ -556,7 +575,7 @@ export const TokenListItem = React.memo(
             >
               {asset.name || asset.symbol}
             </Text>
-            <Box twClassName="items-end">
+            <Box className="items-end">
               <SensitiveText
                 variant={TextVariant.BodyMd}
                 fontWeight={FontWeight.Medium}
@@ -591,7 +610,10 @@ export const TokenListItem = React.memo(
         onLongPress={() => {
           const onLongPress =
             asset.isNative || isMusdAsset ? null : showRemoveMenu;
-          onLongPress?.(asset);
+          if (onLongPress) {
+            fireImpact(ImpactMoment.SecondaryCTA);
+            onLongPress(asset);
+          }
         }}
         activeOpacity={0.7}
         style={styles.itemWrapper}
@@ -601,12 +623,12 @@ export const TokenListItem = React.memo(
         {assetLogoWithNetworkBadge}
 
         {/* Column 2*/}
-        <Box twClassName="flex-1 ml-5">
+        <Box className="ml-5 flex-1">
           {/* Row: 1 - Token name, label, earn CTA, stock badge */}
           <Box
             flexDirection={BoxFlexDirection.Row}
             justifyContent={BoxJustifyContent.Between}
-            twClassName="gap-2.5"
+            className="gap-2.5"
           >
             {/*
              * Token name and label
@@ -624,15 +646,9 @@ export const TokenListItem = React.memo(
                 >
                   {asset.name || asset.symbol}
                 </Text>
-                {label && (
-                  <Tag testID={ACCOUNT_TYPE_LABEL_TEST_ID}>{label}</Tag>
+                {shouldResolveCaipForSecurityBadge && caipAssetId && (
+                  <TokenListSecurityBadge caipAssetId={caipAssetId} />
                 )}
-                {shouldResolveCaipForSecurityBadge &&
-                  caipAssetIdForSecurity && (
-                    <TokenListSecurityBadge
-                      caipAssetId={caipAssetIdForSecurity}
-                    />
-                  )}
                 {isAssetInactive ? <AssetInactiveBadge /> : null}
               </View>
 
@@ -681,7 +697,7 @@ export const TokenListItem = React.memo(
           <Box
             flexDirection={BoxFlexDirection.Row}
             justifyContent={BoxJustifyContent.Between}
-            twClassName="gap-2.5"
+            className="gap-2.5"
           >
             {/* Token price and percentage change */}
             <View style={styles.percentageChange}>
@@ -689,7 +705,7 @@ export const TokenListItem = React.memo(
                 variant={TextVariant.BodySm}
                 fontWeight={FontWeight.Medium}
                 color={TextColor.TextAlternative}
-                twClassName="uppercase"
+                className="uppercase"
               >
                 {tokenPriceInFiat && !hideFiatForScamWarning
                   ? formatPriceWithSubscriptNotation(
@@ -704,7 +720,7 @@ export const TokenListItem = React.memo(
             </View>
 
             {/* Token balance */}
-            <Box twClassName="shrink">
+            <Box className="shrink">
               <SensitiveText
                 variant={TextVariant.BodySm}
                 fontWeight={FontWeight.Medium}

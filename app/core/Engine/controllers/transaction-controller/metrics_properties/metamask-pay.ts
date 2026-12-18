@@ -3,6 +3,7 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
+import { PREDICT_DEPOSIT_TYPES } from '../../../../../constants/predict-transactions';
 import { TransactionMetrics, TransactionMetricsBuilder } from '../types';
 import { JsonMap } from '../../../../../util/analytics/analytics.types';
 import { NATIVE_TOKEN_ADDRESS } from '../../../../../components/Views/confirmations/constants/tokens';
@@ -23,6 +24,7 @@ import { selectRampsOrders } from '../../../../../selectors/rampsController';
 import { selectSingleTokenByAddressAndChainId } from '../../../../../selectors/tokensController';
 import { Hex } from '@metamask/utils';
 import { TRANSACTION_EVENTS } from '../../../../Analytics/events/confirmations';
+import { getMoneyAccountDepositIntent } from '../../../../../components/UI/Money/utils/moneyAccountDepositIntent';
 import { BigNumber } from 'bignumber.js';
 
 const FOUR_BYTE_SAFE_PROXY_CREATE = '0xa1884d2c';
@@ -32,8 +34,7 @@ const PAY_TYPES = [
   TransactionType.moneyAccountWithdraw,
   TransactionType.perpsDeposit,
   TransactionType.perpsWithdraw,
-  TransactionType.predictDeposit,
-  TransactionType.predictDepositAndOrder,
+  ...PREDICT_DEPOSIT_TYPES,
   TransactionType.predictWithdraw,
 ];
 
@@ -41,6 +42,7 @@ const USE_CASE_MAP: [TransactionType[], string][] = [
   [[TransactionType.predictWithdraw], 'predict_withdraw'],
   [[TransactionType.predictDeposit], 'predict_deposit'],
   [[TransactionType.predictDepositAndOrder], 'predict_deposit_and_order'],
+  [[TransactionType.predictKalshiDeposit], 'predict_kalshi_deposit'],
   [[TransactionType.perpsDeposit], 'perps_deposit'],
   [[TransactionType.perpsWithdraw], 'perps_withdraw'],
   [[TransactionType.moneyAccountDeposit], 'money_account_deposit'],
@@ -146,6 +148,14 @@ export const getMetaMaskPayProperties: TransactionMetricsBuilder = ({
   } else {
     // mm_pay_time_to_complete_s
     addTimeToComplete(properties, eventType, transactionMeta, allTransactions);
+  }
+
+  const depositIntent = getMoneyAccountDepositIntent(payTransaction.batchId);
+  if (
+    depositIntent &&
+    hasTransactionType(payTransaction, [TransactionType.moneyAccountDeposit])
+  ) {
+    properties.mm_pay_deposit_intent = depositIntent;
   }
 
   return { properties, sensitiveProperties };
@@ -529,7 +539,13 @@ function addAmountInputProperties(
     state: RootState;
   },
 ) {
-  if (!hasTransactionType(transaction, [TransactionType.moneyAccountDeposit])) {
+  if (
+    !hasTransactionType(transaction, [
+      TransactionType.moneyAccountDeposit,
+      TransactionType.perpsDeposit,
+      ...PREDICT_DEPOSIT_TYPES,
+    ])
+  ) {
     return;
   }
 
@@ -557,6 +573,10 @@ function addAmountInputProperties(
     eventType !== TRANSACTION_EVENTS.TRANSACTION_ADDED ||
     uiPresented !== undefined
   ) {
+    return;
+  }
+
+  if (!hasTransactionType(transaction, [TransactionType.moneyAccountDeposit])) {
     return;
   }
 

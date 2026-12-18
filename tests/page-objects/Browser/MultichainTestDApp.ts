@@ -80,18 +80,137 @@ class MultichainTestDApp {
     ).catch(() => undefined);
   }
 
-  async useAutoConnectButton(): Promise<boolean> {
-    if (this.connected) return true;
-    const clicked = await ChromeCdpHelpers.clickByIdInWebView(
+  /**
+   * True when `#auto-connect-postmessage-button` exists and is DOM-enabled.
+   */
+  private async isAutoConnectButtonEnabled(): Promise<boolean> {
+    // Short target wait: cold/post-reload WebView churn must not spend the
+    // full enable budget inside a single CDP target lookup.
+    const ready = await ChromeCdpHelpers.evaluateInWebView<boolean>(
       getMultichainTestDappBaseUrl(),
-      SELECTORS.AUTO_CONNECT_BUTTON,
+      `(() => {
+        const el = document.getElementById(${JSON.stringify(
+          SELECTORS.AUTO_CONNECT_BUTTON,
+        )});
+        if (!el) return false;
+        if ('disabled' in el && Boolean(el.disabled)) return false;
+        if (el.getAttribute('aria-disabled') === 'true') return false;
+        return true;
+      })()`,
+      { targetTimeoutMs: 3_000 },
     );
-    if (!clicked) {
-      logger.warn(`could not click #${SELECTORS.AUTO_CONNECT_BUTTON}`);
+    return ready === true;
+  }
+
+  private async waitForAutoConnectButtonEnabled(): Promise<boolean> {
+    const deadline = Date.now() + CONNECT_TIMEOUT_MS;
+    while (Date.now() < deadline) {
+      if (await this.isAutoConnectButtonEnabled()) {
+        return true;
+      }
+      await wait(POLL_INTERVAL_MS);
+    }
+    return false;
+  }
+
+  /**
+   * Reloads the multichain test dapp and waits until the auto-connect control
+   * is back in the DOM. Returns false when the page does not recover in time
+   * (Bitcoin/Solana `reloadDappWithin` shape) so callers can keep recovering
+   * instead of aborting on a brittle PerformanceNavigationTiming check.
+   */
+  private async reloadMultichainDappWithin(
+    timeoutMs: number = CONNECT_TIMEOUT_MS,
+  ): Promise<boolean> {
+    if (timeoutMs <= 0) {
       return false;
     }
-    this.connected = await this.waitForDappConnected();
-    return this.connected;
+
+    const reloaded = await ChromeCdpHelpers.evaluateInWebView(
+      getMultichainTestDappBaseUrl(),
+      '(() => { location.reload(); return true; })()',
+      { targetTimeoutMs: 5_000 },
+    );
+    if (reloaded !== true) {
+      return false;
+    }
+    ChromeCdpHelpers.resetMetaMaskWebViewCache();
+
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      // Short CDP target wait: post-reload target churn must not burn the full
+      // outer budget inside a single evaluateInWebView poll.
+      const loaded = await ChromeCdpHelpers.evaluateInWebView<boolean>(
+        getMultichainTestDappBaseUrl(),
+        `(() => {
+          return document.readyState === 'complete' &&
+            Boolean(document.getElementById(${JSON.stringify(
+              SELECTORS.AUTO_CONNECT_BUTTON,
+            )}));
+        })()`,
+        { targetTimeoutMs: 3_000 },
+      );
+      if (loaded) {
+        return true;
+      }
+      await wait(POLL_INTERVAL_MS);
+    }
+
+    logger.warn(
+      `Multichain test dapp did not finish reloading within ${timeoutMs}ms`,
+    );
+    return false;
+  }
+
+  /**
+   * Click `#auto-connect-postmessage-button` once the postMessage handshake
+   * enables it. On Android CI the provider can register after the first enable
+   * wait — reload once and retry (same recovery shape as BitcoinTestDapp).
+   */
+  async useAutoConnectButton(): Promise<boolean> {
+    if (this.connected) return true;
+
+    const maxAttempts = 2;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      if (attempt > 1) {
+        logger.warn(
+          `auto-connect attempt ${attempt}/${maxAttempts}: reloading dapp after enable/connect miss`,
+        );
+        const reloaded = await this.reloadMultichainDappWithin();
+        if (!reloaded) {
+          logger.warn(
+            `auto-connect attempt ${attempt}/${maxAttempts}: reload did not confirm ready; continuing enable wait`,
+          );
+        }
+      }
+
+      const enabled = await this.waitForAutoConnectButtonEnabled();
+      if (!enabled) {
+        logger.warn(
+          `#${SELECTORS.AUTO_CONNECT_BUTTON} not enabled within ${CONNECT_TIMEOUT_MS}ms (attempt ${attempt})`,
+        );
+        continue;
+      }
+
+      const clicked = await ChromeCdpHelpers.clickByIdInWebView(
+        getMultichainTestDappBaseUrl(),
+        SELECTORS.AUTO_CONNECT_BUTTON,
+        5_000,
+      );
+      if (!clicked) {
+        logger.warn(
+          `could not click #${SELECTORS.AUTO_CONNECT_BUTTON} (attempt ${attempt})`,
+        );
+        continue;
+      }
+
+      this.connected = await this.waitForDappConnected();
+      if (this.connected) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   async createSessionWithNetworks(chainIds: string[]): Promise<void> {
@@ -337,6 +456,7 @@ class MultichainTestDApp {
     await Gestures.waitAndTap(
       Matchers.getElementByID(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
       {
+        timeout: 30_000,
         checkForDisplayed: true,
         checkEnabled: true,
         elemDescription: 'MultichainTestDApp confirm button',

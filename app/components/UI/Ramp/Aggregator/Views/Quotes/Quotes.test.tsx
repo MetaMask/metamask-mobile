@@ -5,7 +5,8 @@ import {
   ProviderBuyFeatureBrowserEnum,
   QuoteError,
   QuoteResponse,
-} from '@consensys/on-ramp-sdk';
+  PaymentCustomAction,
+} from '@metamask/money-mvmt-sdk';
 import {
   act,
   fireEvent,
@@ -29,7 +30,6 @@ import useQuotesAndCustomActions from '../../hooks/useQuotesAndCustomActions';
 import Routes from '../../../../../../constants/navigation/Routes';
 import { backgroundState } from '../../../../../../util/test/initial-root-state';
 import { RampType, Region } from '../../types';
-import { PaymentCustomAction } from '@consensys/on-ramp-sdk/dist/API';
 import { endTrace, TraceName } from '../../../../../../util/trace';
 
 function render(Component: React.ComponentType) {
@@ -413,7 +413,7 @@ describe('Quotes', () => {
 
     backHandlerMock.mockImplementation((event, handler) => {
       if (event === 'hardwareBackPress') {
-        handler();
+        handler({ type: 'hardwareBackPress', timeStamp: 0 });
         return { remove: removeMock } as NativeEventSubscription;
       }
       return { remove: jest.fn() } as NativeEventSubscription;
@@ -423,7 +423,10 @@ describe('Quotes', () => {
     fireEvent.press(
       screen.getByRole('button', { name: 'Explore more options' }),
     );
-    backHandlerMock.mock.calls[0][1]();
+    backHandlerMock.mock.calls[0][1]({
+      type: 'hardwareBackPress',
+      timeStamp: 0,
+    });
     unmount();
     expect(removeMock).toHaveBeenCalled();
     backHandlerMock.mockRestore();

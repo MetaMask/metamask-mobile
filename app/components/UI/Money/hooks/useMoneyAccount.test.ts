@@ -1,6 +1,7 @@
 import { renderHook, act } from '@testing-library/react-hooks';
 import { useNavigation } from '@react-navigation/native';
-import { providerErrors } from '@metamask/rpc-errors';
+import { providerErrors, rpcErrors } from '@metamask/rpc-errors';
+import { TransactionType } from '@metamask/transaction-controller';
 import { isUserRejectedError } from '../../../../util/errorHandling/isUserRejectedError';
 import { useSelector } from 'react-redux';
 import { useConfirmNavigation } from '../../../Views/confirmations/hooks/useConfirmNavigation';
@@ -16,9 +17,12 @@ import {
   ConfirmationLoader,
   type ConfirmationLaunchSource,
 } from '../../../Views/confirmations/components/confirm/confirm-component';
-import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
+import {
+  selectMoneyAccountPremiumVaultConfig,
+  selectMoneyAccountVaultConfig,
+} from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
-import { selectEvmAddress } from '../../../../selectors/accountsController';
+import { selectSelectedAccountGroupEvmInternalAccount } from '../../../../selectors/multichainAccounts/accountTreeController';
 import {
   buildMoneyAccountDepositBatch,
   buildMoneyAccountWithdrawBatch,
@@ -27,15 +31,19 @@ import {
 import {
   getMoneyAccountDepositIntent,
   clearMoneyAccountDepositIntent,
+  type MoneyAccountDepositIntent,
+  DEPOSIT_CONFIRMATION_LOAD_TIMEOUT_MS,
   useMoneyAccountDeposit,
   useMoneyAccountWithdrawal,
 } from './useMoneyAccount';
+import { useMoneyAccountAvailability } from './useMoneyAccountAvailability';
 import { showDevErrorAlert } from '../utils/devErrorAlert';
 import useMoneyToasts from './useMoneyToasts';
 import { useMoneyAccountDepositPrefillEnabled } from '../../../Views/confirmations/hooks/transactions/useMoneyAccountDepositPrefillEnabled';
 
 jest.mock('react-redux');
 jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
   useNavigation: jest.fn(),
 }));
 jest.mock('../../../../util/errorHandling/isUserRejectedError', () => ({
@@ -67,6 +75,7 @@ jest.mock('../../../../core/NavigationService/NavigationService', () => ({
   default: {
     navigation: {
       getCurrentRoute: jest.fn(),
+      goBack: jest.fn(),
     },
   },
 }));
@@ -77,7 +86,18 @@ jest.mock('../../../../core/Engine', () => ({
       NetworkController: {
         findNetworkClientIdByChainId: jest.fn(),
       },
+      TransactionController: {
+        state: { transactions: [] },
+      },
+      ApprovalController: {
+        hasRequest: jest.fn(),
+      },
     },
+    controllerMessenger: {
+      subscribe: jest.fn(),
+      unsubscribe: jest.fn(),
+    },
+    rejectPendingApproval: jest.fn(),
   },
 }));
 jest.mock('../utils/moneyAccountTransactions');
@@ -104,6 +124,10 @@ jest.mock(
     useMoneyAccountDepositPrefillEnabled: jest.fn(),
   }),
 );
+jest.mock('./useMoneyAccountAvailability', () => ({
+  ...jest.requireActual('./useMoneyAccountAvailability'),
+  useMoneyAccountAvailability: jest.fn(),
+}));
 
 const mockUseConfirmNavigation = useConfirmNavigation as jest.MockedFunction<
   typeof useConfirmNavigation
@@ -152,17 +176,21 @@ const mockFindNetworkClientIdByChainId = Engine.context.NetworkController
 const mockUseMoneyAccountDepositPrefillEnabled = jest.mocked(
   useMoneyAccountDepositPrefillEnabled,
 );
+const mockUseMoneyAccountAvailability = jest.mocked(
+  useMoneyAccountAvailability,
+);
+const mockAssertMoneyAccountAccessible = jest.fn();
 const mockIsDepositPrefillEnabled = jest.fn(
-  (intent?: 'convert' | 'addMusd' | 'card') => intent === 'addMusd',
+  (intent?: MoneyAccountDepositIntent) => intent === 'addMusd',
 );
 
 function mockDepositPrefillEnabled(
-  isEnabled: boolean | ((intent?: 'convert' | 'addMusd' | 'card') => boolean),
+  isEnabled: boolean | ((intent?: MoneyAccountDepositIntent) => boolean),
 ) {
   mockIsDepositPrefillEnabled.mockImplementation(
     typeof isEnabled === 'function'
       ? isEnabled
-      : (intent?: 'convert' | 'addMusd' | 'card') =>
+      : (intent?: MoneyAccountDepositIntent) =>
           intent === 'addMusd' ? true : isEnabled,
   );
   mockUseMoneyAccountDepositPrefillEnabled.mockReturnValue(
@@ -185,12 +213,22 @@ const MOCK_MONEY_ACCOUNT = {
 const MOCK_RECIPIENT = '0xrecipient';
 
 const MOCK_PROVIDER = {} as ReturnType<typeof getProviderByChainId>;
+// TransactionController rethrows it as an internal error, with no 4001 code.
+const createLedgerDeviceRejection = (): Error =>
+  rpcErrors.internal(
+    'MetaMask Pay: Relay: Ledger: User rejected action on device',
+  );
+const { isUserRejectedError: actualIsUserRejectedError } = jest.requireActual<
+  typeof import('../../../../util/errorHandling/isUserRejectedError')
+>('../../../../util/errorHandling/isUserRejectedError');
 const mockGoBack = jest.fn();
 const mockShowToast = jest.fn();
 const mockDepositFailed = jest.fn();
 const mockWithdrawFailed = jest.fn();
 const MOCK_DEPOSIT_FAILED_TOAST = { type: 'deposit-failed' };
 const MOCK_WITHDRAW_FAILED_TOAST = { type: 'withdraw-failed' };
+const MEMBERSHIP_SUBSCRIPTION_TRANSACTION_TYPE =
+  TransactionType.membershipSubscription;
 
 // 'key' in options is used instead of destructuring defaults so that
 // an explicit { vaultConfig: undefined } is treated as "use undefined",
@@ -211,8 +249,11 @@ function setupSelectors(options: SelectorOptions = {}) {
   const recipient = 'recipient' in options ? options.recipient : MOCK_RECIPIENT;
   mockUseSelector.mockImplementation((selector) => {
     if (selector === selectMoneyAccountVaultConfig) return vaultConfig;
+    if (selector === selectMoneyAccountPremiumVaultConfig) return undefined;
     if (selector === selectPrimaryMoneyAccount) return primaryMoneyAccount;
-    if (selector === selectEvmAddress) return recipient;
+    if (selector === selectSelectedAccountGroupEvmInternalAccount) {
+      return recipient ? { address: recipient } : null;
+    }
     // Invoke inline selectors so module-level mocks resolve correctly.
     if (typeof selector === 'function') return selector(undefined);
     return undefined;
@@ -226,7 +267,7 @@ describe('useMoneyAccountDeposit', () => {
     mockIsUserRejectedError.mockReturnValue(false);
     mockUseNavigation.mockReturnValue({ goBack: mockGoBack } as never);
     mockGetCurrentRoute.mockReturnValue({
-      name: Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+      name: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
     } as never);
     mockDepositFailed.mockReturnValue(MOCK_DEPOSIT_FAILED_TOAST);
     mockWithdrawFailed.mockReturnValue(MOCK_WITHDRAW_FAILED_TOAST);
@@ -238,6 +279,7 @@ describe('useMoneyAccountDeposit', () => {
           inProgress: jest.fn(),
           success: jest.fn(),
           failed: mockDepositFailed,
+          declined: jest.fn(),
         },
         withdraw: {
           inProgress: jest.fn(),
@@ -249,6 +291,11 @@ describe('useMoneyAccountDeposit', () => {
           success: jest.fn(),
           failed: jest.fn(),
         },
+        rescue: {
+          inProgress: jest.fn(),
+          success: jest.fn(),
+          failed: jest.fn(),
+        },
       },
     });
     global.requestAnimationFrame = jest.fn((callback) => {
@@ -256,6 +303,12 @@ describe('useMoneyAccountDeposit', () => {
       return 0;
     });
     setupSelectors();
+    mockAssertMoneyAccountAccessible.mockImplementation(() => undefined);
+    mockUseMoneyAccountAvailability.mockReturnValue({
+      accessBlockReason: undefined,
+      isMoneyAccountAccessible: true,
+      assertMoneyAccountAccessible: mockAssertMoneyAccountAccessible,
+    });
     mockGetProviderByChainId.mockReturnValue(MOCK_PROVIDER);
     mockFindNetworkClientIdByChainId.mockReturnValue('arbitrum-one');
     mockGetMoneyAccountDepositAssetAddress.mockReturnValue('0xmusd' as Hex);
@@ -300,6 +353,37 @@ describe('useMoneyAccountDeposit', () => {
       }),
     );
   });
+
+  it.each([
+    ['feature disabled', 'feature_disabled'],
+    ['geo-blocked', 'geo_blocked'],
+  ] as const)(
+    'rejects a deposit when Money is %s before navigation or submission',
+    async (_label, reason) => {
+      mockAssertMoneyAccountAccessible.mockImplementation(() => {
+        throw Object.assign(new Error('Money account access blocked'), {
+          reason,
+        });
+      });
+      mockUseMoneyAccountAvailability.mockReturnValue({
+        accessBlockReason: reason,
+        isMoneyAccountAccessible: false,
+        assertMoneyAccountAccessible: mockAssertMoneyAccountAccessible,
+      });
+
+      const { result } = renderHook(() => useMoneyAccountDeposit());
+
+      await expect(
+        act(async () => {
+          await result.current.initiateDeposit();
+        }),
+      ).rejects.toMatchObject({ reason });
+
+      expect(getNavigateToConfirmation()).not.toHaveBeenCalled();
+      expect(mockBuildDepositBatch).not.toHaveBeenCalled();
+      expect(mockAddTransactionBatch).not.toHaveBeenCalled();
+    },
+  );
 
   it('throws when the primary money account is missing', async () => {
     setupSelectors({ primaryMoneyAccount: undefined });
@@ -356,11 +440,15 @@ describe('useMoneyAccountDeposit', () => {
     );
 
     expect(getNavigateToConfirmation()).toHaveBeenCalledWith({
-      loader: ConfirmationLoader.AdvancedCustomAmount,
-      stack: Routes.MONEY.CONFIRMATIONS_ROOT,
-      preferredPaymentToken: undefined,
+      amount: undefined,
       autoSelectFiatPayment: undefined,
+      bottomSheetHeightPercentage: undefined,
+      forceBottomSheet: undefined,
+      launchedFrom: undefined,
+      loader: ConfirmationLoader.AdvancedCustomAmount,
+      preferredPaymentToken: undefined,
       replace: undefined,
+      stack: Routes.MONEY.CONFIRMATIONS_ROOT,
     });
     expect(
       getNavigateToConfirmation().mock.invocationCallOrder[0],
@@ -379,6 +467,31 @@ describe('useMoneyAccountDeposit', () => {
     );
   });
 
+  it('forwards explicit amount and uses prefill loader without balance prefill enabled', async () => {
+    mockDepositPrefillEnabled(false);
+
+    const { result } = renderHook(() => useMoneyAccountDeposit());
+
+    await act(async () => {
+      await result.current.initiateDeposit({ amount: '5' });
+    });
+
+    expect(getNavigateToConfirmation()).toHaveBeenCalledWith({
+      amount: '5',
+      autoSelectFiatPayment: undefined,
+      bottomSheetHeightPercentage: undefined,
+      forceBottomSheet: undefined,
+      launchedFrom: undefined,
+      loader: ConfirmationLoader.PrefillCustomAmount,
+      preferredPaymentToken: undefined,
+      replace: undefined,
+      stack: Routes.MONEY.CONFIRMATIONS_ROOT,
+    });
+    expect(mockBuildDepositBatch).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: BigInt(0) }),
+    );
+  });
+
   it('passes launchedFrom to navigateToConfirmation so it can pick the landing screen', async () => {
     const { result } = renderHook(() => useMoneyAccountDeposit());
 
@@ -388,8 +501,32 @@ describe('useMoneyAccountDeposit', () => {
       });
     });
 
+    expect(getNavigateToConfirmation()).toHaveBeenCalledWith({
+      amount: undefined,
+      autoSelectFiatPayment: undefined,
+      bottomSheetHeightPercentage: undefined,
+      forceBottomSheet: undefined,
+      launchedFrom: 'rewards',
+      loader: ConfirmationLoader.AdvancedCustomAmount,
+      preferredPaymentToken: undefined,
+      replace: undefined,
+      stack: Routes.MONEY.CONFIRMATIONS_ROOT,
+    });
+  });
+
+  it('keeps a zero initial amount on the editable amount loader', async () => {
+    mockDepositPrefillEnabled(true);
+    const { result } = renderHook(() => useMoneyAccountDeposit());
+
+    await act(async () => {
+      await result.current.initiateDeposit({ amount: '0' });
+    });
+
     expect(getNavigateToConfirmation()).toHaveBeenCalledWith(
-      expect.objectContaining({ launchedFrom: 'rewards' }),
+      expect.objectContaining({
+        amount: '0',
+        loader: ConfirmationLoader.AdvancedCustomAmount,
+      }),
     );
   });
 
@@ -401,11 +538,15 @@ describe('useMoneyAccountDeposit', () => {
     });
 
     expect(getNavigateToConfirmation()).toHaveBeenCalledWith({
-      loader: ConfirmationLoader.AdvancedCustomAmount,
-      stack: Routes.MONEY.CONFIRMATIONS_ROOT,
-      preferredPaymentToken: undefined,
+      amount: undefined,
       autoSelectFiatPayment: true,
+      bottomSheetHeightPercentage: undefined,
+      forceBottomSheet: undefined,
+      launchedFrom: undefined,
+      loader: ConfirmationLoader.AdvancedCustomAmount,
+      preferredPaymentToken: undefined,
       replace: undefined,
+      stack: Routes.MONEY.CONFIRMATIONS_ROOT,
     });
   });
 
@@ -433,15 +574,35 @@ describe('useMoneyAccountDeposit', () => {
     });
 
     expect(getNavigateToConfirmation()).toHaveBeenCalledWith({
-      loader: ConfirmationLoader.PrefillCustomAmount,
-      stack: Routes.MONEY.CONFIRMATIONS_ROOT,
-      preferredPaymentToken,
+      amount: undefined,
       autoSelectFiatPayment: undefined,
+      bottomSheetHeightPercentage: undefined,
+      forceBottomSheet: undefined,
+      launchedFrom: undefined,
+      depositIntent: 'addMusd',
+      loader: ConfirmationLoader.PrefillCustomAmount,
+      preferredPaymentToken,
       replace: undefined,
+      stack: Routes.MONEY.CONFIRMATIONS_ROOT,
     });
     expect(observedBatchId).toMatch(/^0x[0-9a-f]+$/);
     expect(intentAtCallTime).toBe('addMusd');
     clearMoneyAccountDepositIntent(observedBatchId);
+  });
+
+  it('forwards a caller-provided batchId to addTransactionBatch', async () => {
+    const batchId =
+      '0x1111111111111111111111111111111111111111111111111111111111111111' as Hex;
+
+    const { result } = renderHook(() => useMoneyAccountDeposit());
+
+    await act(async () => {
+      await result.current.initiateDeposit({ batchId });
+    });
+
+    expect(mockAddTransactionBatch).toHaveBeenCalledWith(
+      expect.objectContaining({ batchId }),
+    );
   });
 
   it('uses PrefillCustomAmount loader when deposit prefill is enabled', async () => {
@@ -453,12 +614,43 @@ describe('useMoneyAccountDeposit', () => {
       await result.current.initiateDeposit();
     });
 
-    expect(getNavigateToConfirmation()).toHaveBeenCalledWith(
-      expect.objectContaining({
-        loader: ConfirmationLoader.PrefillCustomAmount,
-      }),
-    );
+    expect(getNavigateToConfirmation()).toHaveBeenCalledWith({
+      amount: undefined,
+      autoSelectFiatPayment: undefined,
+      bottomSheetHeightPercentage: undefined,
+      forceBottomSheet: undefined,
+      launchedFrom: undefined,
+      loader: ConfirmationLoader.PrefillCustomAmount,
+      preferredPaymentToken: undefined,
+      replace: undefined,
+      stack: Routes.MONEY.CONFIRMATIONS_ROOT,
+    });
   });
+
+  it.each([
+    TransactionType.moneyAccountDeposit,
+    MEMBERSHIP_SUBSCRIPTION_TRANSACTION_TYPE,
+  ])(
+    'forwards %s through the explicit transactionType option',
+    async (transactionType) => {
+      const { result } = renderHook(() => useMoneyAccountDeposit());
+
+      await act(async () => {
+        await result.current.initiateDeposit({
+          transactionType,
+        });
+      });
+
+      expect(mockAddTransactionBatch).toHaveBeenCalledWith(
+        expect.objectContaining({
+          transactions: [
+            expect.objectContaining({ type: 'tokenMethodApprove' }),
+            expect.objectContaining({ type: transactionType }),
+          ],
+        }),
+      );
+    },
+  );
 
   it('uses AdvancedCustomAmount loader when deposit prefill is disabled', async () => {
     mockDepositPrefillEnabled(false);
@@ -469,11 +661,17 @@ describe('useMoneyAccountDeposit', () => {
       await result.current.initiateDeposit();
     });
 
-    expect(getNavigateToConfirmation()).toHaveBeenCalledWith(
-      expect.objectContaining({
-        loader: ConfirmationLoader.AdvancedCustomAmount,
-      }),
-    );
+    expect(getNavigateToConfirmation()).toHaveBeenCalledWith({
+      amount: undefined,
+      autoSelectFiatPayment: undefined,
+      bottomSheetHeightPercentage: undefined,
+      forceBottomSheet: undefined,
+      launchedFrom: undefined,
+      loader: ConfirmationLoader.AdvancedCustomAmount,
+      preferredPaymentToken: undefined,
+      replace: undefined,
+      stack: Routes.MONEY.CONFIRMATIONS_ROOT,
+    });
   });
 
   it('uses AdvancedCustomAmount loader for card intent even when prefill is enabled', async () => {
@@ -488,11 +686,18 @@ describe('useMoneyAccountDeposit', () => {
       });
     });
 
-    expect(getNavigateToConfirmation()).toHaveBeenCalledWith(
-      expect.objectContaining({
-        loader: ConfirmationLoader.AdvancedCustomAmount,
-      }),
-    );
+    expect(getNavigateToConfirmation()).toHaveBeenCalledWith({
+      amount: undefined,
+      autoSelectFiatPayment: true,
+      bottomSheetHeightPercentage: undefined,
+      forceBottomSheet: undefined,
+      launchedFrom: undefined,
+      depositIntent: 'card',
+      loader: ConfirmationLoader.AdvancedCustomAmount,
+      preferredPaymentToken: undefined,
+      replace: undefined,
+      stack: Routes.MONEY.CONFIRMATIONS_ROOT,
+    });
   });
 
   it('registers no intent when omitted, leaving it to be derived from the transaction', async () => {
@@ -532,6 +737,52 @@ describe('useMoneyAccountDeposit', () => {
     expect(getMoneyAccountDepositIntent(observedBatchId)).toBeUndefined();
   });
 
+  it.each(['build', 'add'] as const)(
+    'targets the root modal on %s failure without going back in the caller stack',
+    async (failureStage) => {
+      const error = new Error('deposit setup failed');
+      if (failureStage === 'build') {
+        mockBuildDepositBatch.mockRejectedValueOnce(error);
+      } else {
+        mockAddTransactionBatch.mockRejectedValueOnce(error);
+      }
+      mockGetCurrentRoute.mockReturnValue({
+        key: 'confirmation-modal',
+        name: Routes.CONFIRMATION_REQUEST_MODAL,
+      });
+      const { result } = renderHook(() => useMoneyAccountDeposit());
+
+      await act(async () => {
+        await expect(
+          result.current.initiateDeposit({ forceBottomSheet: true }),
+        ).rejects.toBe(error);
+      });
+
+      expect(NavigationService.navigation.goBack).toHaveBeenCalledTimes(1);
+      expect(mockGoBack).not.toHaveBeenCalled();
+      expect(mockShowToast).toHaveBeenCalledWith(MOCK_DEPOSIT_FAILED_TOAST);
+    },
+  );
+
+  it('does not dismiss another route when forced-sheet setup fails', async () => {
+    const error = new Error('deposit setup failed');
+    mockBuildDepositBatch.mockRejectedValueOnce(error);
+    mockGetCurrentRoute.mockReturnValue({
+      key: 'settings',
+      name: Routes.SETTINGS_VIEW,
+    });
+    const { result } = renderHook(() => useMoneyAccountDeposit());
+
+    await act(async () => {
+      await expect(
+        result.current.initiateDeposit({ forceBottomSheet: true }),
+      ).rejects.toBe(error);
+    });
+
+    expect(NavigationService.navigation.goBack).not.toHaveBeenCalled();
+    expect(mockGoBack).not.toHaveBeenCalled();
+  });
+
   it('logs and rethrows when addTransactionBatch fails', async () => {
     const txError = new Error('batch submission failed');
     mockAddTransactionBatch.mockRejectedValue(txError);
@@ -559,6 +810,217 @@ describe('useMoneyAccountDeposit', () => {
     expect(mockGoBack).toHaveBeenCalledTimes(1);
     expect(mockDepositFailed).toHaveBeenCalledWith({ intent: undefined });
     expect(mockShowToast).toHaveBeenCalledWith(MOCK_DEPOSIT_FAILED_TOAST);
+  });
+
+  it('skips the generic failure toast and dev alert for a declined card', async () => {
+    const declineError = new Error('MetaMask Pay: Fiat: Fiat order failed');
+    mockAddTransactionBatch.mockRejectedValue(declineError);
+
+    const { result } = renderHook(() => useMoneyAccountDeposit());
+
+    let caught: Error | undefined;
+    await act(async () => {
+      try {
+        await result.current.initiateDeposit({ intent: 'card' });
+      } catch (error) {
+        caught = error as Error;
+      }
+    });
+
+    expect(caught).toBe(declineError);
+    expect(Logger.error).toHaveBeenCalledWith(
+      declineError,
+      '[Money Account] Deposit setup failed',
+    );
+    expect(mockDepositFailed).not.toHaveBeenCalled();
+    expect(mockShowToast).not.toHaveBeenCalled();
+    expect(showDevErrorAlert).not.toHaveBeenCalled();
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
+  });
+
+  describe('confirmation load timeout', () => {
+    const BATCH_ID = '0xbatch' as Hex;
+    const TIMEOUT_ERROR = new Error(
+      `[Money Account] Deposit confirmation did not load within ${DEPOSIT_CONFIRMATION_LOAD_TIMEOUT_MS}ms`,
+    );
+    const transactionControllerState = Engine.context.TransactionController
+      .state as unknown as { transactions: { id?: string; batchId?: Hex }[] };
+    const mockHasApprovalRequest = Engine.context.ApprovalController
+      .hasRequest as jest.Mock;
+    const mockSubscribe = Engine.controllerMessenger.subscribe as jest.Mock;
+    const mockUnsubscribe = Engine.controllerMessenger.unsubscribe as jest.Mock;
+    const mockRejectPendingApproval = Engine.rejectPendingApproval as jest.Mock;
+
+    const startDepositAndReachTimeout = async (): Promise<{
+      settled: Promise<{ error: Error | undefined }>;
+    }> => {
+      const { result } = renderHook(() => useMoneyAccountDeposit());
+      const deposit = result.current.initiateDeposit({ batchId: BATCH_ID });
+      const settled = deposit.then(
+        () => ({ error: undefined }),
+        (error: Error) => ({ error }),
+      );
+
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(
+          DEPOSIT_CONFIRMATION_LOAD_TIMEOUT_MS,
+        );
+      });
+
+      return { settled };
+    };
+
+    const publishApprovalStateChange = (): void => {
+      const [, handler] = mockSubscribe.mock.calls.find(
+        ([event]) => event === 'ApprovalController:stateChange',
+      );
+      handler();
+    };
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      transactionControllerState.transactions = [];
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('backs out with a failure toast when the batch never reaches the transaction list', async () => {
+      mockAddTransactionBatch.mockReturnValue(new Promise(() => undefined));
+
+      await startDepositAndReachTimeout();
+
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+      expect(mockShowToast).toHaveBeenCalledWith(MOCK_DEPOSIT_FAILED_TOAST);
+      expect(Logger.error).toHaveBeenCalledWith(
+        TIMEOUT_ERROR,
+        '[Money Account] Deposit setup failed',
+      );
+    });
+
+    it('rejects the deposit with the timeout error even though the batch never settles', async () => {
+      mockAddTransactionBatch.mockReturnValue(new Promise(() => undefined));
+
+      const { settled } = await startDepositAndReachTimeout();
+      const { error } = await settled;
+
+      expect(error).toEqual(TIMEOUT_ERROR);
+    });
+
+    it('rejects the batch approval when it is requested after the timeout', async () => {
+      mockAddTransactionBatch.mockReturnValue(new Promise(() => undefined));
+      await startDepositAndReachTimeout();
+      transactionControllerState.transactions = [
+        { id: 'late-batch', batchId: BATCH_ID },
+      ];
+      mockHasApprovalRequest.mockReturnValue(true);
+
+      publishApprovalStateChange();
+
+      expect(mockRejectPendingApproval).toHaveBeenCalledWith(
+        'late-batch',
+        expect.objectContaining({ code: 4001 }),
+        { ignoreMissing: true, logErrors: false },
+      );
+      expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
+    });
+
+    it('waits for the approval request before rejecting a late batch', async () => {
+      mockAddTransactionBatch.mockReturnValue(new Promise(() => undefined));
+      await startDepositAndReachTimeout();
+      transactionControllerState.transactions = [
+        { id: 'late-batch', batchId: BATCH_ID },
+      ];
+      mockHasApprovalRequest.mockReturnValue(false);
+
+      publishApprovalStateChange();
+
+      expect(mockRejectPendingApproval).not.toHaveBeenCalled();
+      expect(mockUnsubscribe).not.toHaveBeenCalled();
+    });
+
+    it('stops watching for a late batch once the batch settles', async () => {
+      let rejectBatch: (error: Error) => void = () => undefined;
+      mockAddTransactionBatch.mockReturnValue(
+        new Promise((_resolve, reject) => {
+          rejectBatch = reject;
+        }),
+      );
+      await startDepositAndReachTimeout();
+
+      await act(async () => {
+        rejectBatch(new Error('late failure'));
+        await jest.advanceTimersByTimeAsync(0);
+      });
+
+      expect(mockUnsubscribe).toHaveBeenCalledWith(
+        'ApprovalController:stateChange',
+        expect.any(Function),
+      );
+    });
+
+    it('does not add the batch when the timeout fires while it is being built', async () => {
+      let resolveBuild: (
+        batch: Awaited<ReturnType<typeof buildMoneyAccountDepositBatch>>,
+      ) => void = () => undefined;
+      mockBuildDepositBatch.mockReturnValue(
+        new Promise((resolve) => {
+          resolveBuild = resolve;
+        }),
+      );
+      await startDepositAndReachTimeout();
+
+      await act(async () => {
+        resolveBuild({
+          approveTx: { data: '0xapprove' as Hex, to: '0xmusd' as Hex },
+          depositTx: { data: '0xdeposit' as Hex, to: '0xteller' as Hex },
+        } as never);
+        await jest.advanceTimersByTimeAsync(0);
+      });
+
+      expect(mockAddTransactionBatch).not.toHaveBeenCalled();
+      expect(mockShowToast).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the confirmation open when the batch is awaiting approval', async () => {
+      mockAddTransactionBatch.mockReturnValue(new Promise(() => undefined));
+      transactionControllerState.transactions = [{ batchId: BATCH_ID }];
+
+      await startDepositAndReachTimeout();
+
+      expect(mockGoBack).not.toHaveBeenCalled();
+      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(Logger.error).not.toHaveBeenCalled();
+    });
+
+    it('reports the failure only once when the batch rejects after the timeout', async () => {
+      let rejectBatch: (error: Error) => void = () => undefined;
+      mockAddTransactionBatch.mockReturnValue(
+        new Promise((_resolve, reject) => {
+          rejectBatch = reject;
+        }),
+      );
+
+      await startDepositAndReachTimeout();
+      await act(async () => {
+        rejectBatch(new Error('late failure'));
+        await jest.advanceTimersByTimeAsync(0);
+      });
+
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+      expect(mockShowToast).toHaveBeenCalledTimes(1);
+      expect(Logger.error).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not fire after the batch has already failed', async () => {
+      mockAddTransactionBatch.mockRejectedValue(new Error('fast failure'));
+
+      await startDepositAndReachTimeout();
+
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+      expect(mockShowToast).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('backs out and shows a failure toast when deposit batch building fails', async () => {
@@ -613,6 +1075,31 @@ describe('useMoneyAccountDeposit', () => {
     expect(mockGoBack).not.toHaveBeenCalled();
     expect(mockDepositFailed).not.toHaveBeenCalled();
     expect(mockShowToast).not.toHaveBeenCalled();
+    expect(Logger.error).not.toHaveBeenCalled();
+    expect(showDevErrorAlert).not.toHaveBeenCalled();
+  });
+
+  it('rethrows a Ledger device rejection without reporting an error', async () => {
+    const ledgerRejection = createLedgerDeviceRejection();
+    mockIsUserRejectedError.mockImplementation(actualIsUserRejectedError);
+    mockAddTransactionBatch.mockRejectedValue(ledgerRejection);
+
+    const { result } = renderHook(() => useMoneyAccountDeposit());
+
+    let caught: unknown;
+    await act(async () => {
+      try {
+        await result.current.initiateDeposit();
+      } catch (error) {
+        caught = error;
+      }
+    });
+
+    expect(caught).toBe(ledgerRejection);
+    expect(Logger.error).not.toHaveBeenCalled();
+    expect(showDevErrorAlert).not.toHaveBeenCalled();
+    expect(mockGoBack).not.toHaveBeenCalled();
+    expect(mockShowToast).not.toHaveBeenCalled();
   });
 
   it('forwards replaceConfirmation to confirmation navigation', async () => {
@@ -622,11 +1109,65 @@ describe('useMoneyAccountDeposit', () => {
       await result.current.initiateDeposit({ replaceConfirmation: true });
     });
 
-    expect(getNavigateToConfirmation()).toHaveBeenCalledWith(
-      expect.objectContaining({
-        replace: true,
-      }),
-    );
+    expect(getNavigateToConfirmation()).toHaveBeenCalledWith({
+      amount: undefined,
+      autoSelectFiatPayment: undefined,
+      bottomSheetHeightPercentage: undefined,
+      forceBottomSheet: undefined,
+      launchedFrom: undefined,
+      loader: ConfirmationLoader.AdvancedCustomAmount,
+      preferredPaymentToken: undefined,
+      replace: true,
+      stack: Routes.MONEY.CONFIRMATIONS_ROOT,
+    });
+  });
+
+  it('forwards forced bottom sheet options to confirmation navigation', async () => {
+    const { result } = renderHook(() => useMoneyAccountDeposit());
+
+    await act(async () => {
+      await result.current.initiateDeposit({
+        forceBottomSheet: true,
+        bottomSheetHeightPercentage: 84,
+      });
+    });
+
+    expect(getNavigateToConfirmation()).toHaveBeenCalledWith({
+      amount: undefined,
+      autoSelectFiatPayment: undefined,
+      bottomSheetHeightPercentage: 84,
+      forceBottomSheet: true,
+      launchedFrom: undefined,
+      loader: ConfirmationLoader.AdvancedCustomAmount,
+      preferredPaymentToken: undefined,
+      replace: undefined,
+      stack: Routes.MONEY.CONFIRMATIONS_ROOT,
+    });
+  });
+
+  it('backs out forced bottom sheet when deposit setup fails on the modal route', async () => {
+    const buildError = new Error('deposit batch build failed');
+    mockBuildDepositBatch.mockRejectedValue(buildError);
+    mockGetCurrentRoute.mockReturnValue({
+      name: Routes.CONFIRMATION_REQUEST_MODAL,
+    } as never);
+
+    const { result } = renderHook(() => useMoneyAccountDeposit());
+
+    let caught: Error | undefined;
+    await act(async () => {
+      try {
+        await result.current.initiateDeposit({ forceBottomSheet: true });
+      } catch (error) {
+        caught = error as Error;
+      }
+    });
+
+    expect(caught).toBe(buildError);
+    expect(NavigationService.navigation.goBack).toHaveBeenCalledTimes(1);
+    expect(mockGoBack).not.toHaveBeenCalled();
+    expect(mockDepositFailed).toHaveBeenCalledWith({ intent: undefined });
+    expect(mockShowToast).toHaveBeenCalledWith(MOCK_DEPOSIT_FAILED_TOAST);
   });
 
   it('always sets skipInitialGasEstimate to true regardless of chain', async () => {
@@ -672,7 +1213,7 @@ describe('useMoneyAccountWithdrawal', () => {
     mockIsUserRejectedError.mockReturnValue(false);
     mockUseNavigation.mockReturnValue({ goBack: mockGoBack } as never);
     mockGetCurrentRoute.mockReturnValue({
-      name: Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
+      name: Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
     } as never);
     mockDepositFailed.mockReturnValue(MOCK_DEPOSIT_FAILED_TOAST);
     mockWithdrawFailed.mockReturnValue(MOCK_WITHDRAW_FAILED_TOAST);
@@ -684,6 +1225,7 @@ describe('useMoneyAccountWithdrawal', () => {
           inProgress: jest.fn(),
           success: jest.fn(),
           failed: mockDepositFailed,
+          declined: jest.fn(),
         },
         withdraw: {
           inProgress: jest.fn(),
@@ -695,6 +1237,11 @@ describe('useMoneyAccountWithdrawal', () => {
           success: jest.fn(),
           failed: jest.fn(),
         },
+        rescue: {
+          inProgress: jest.fn(),
+          success: jest.fn(),
+          failed: jest.fn(),
+        },
       },
     });
     global.requestAnimationFrame = jest.fn((callback) => {
@@ -702,6 +1249,12 @@ describe('useMoneyAccountWithdrawal', () => {
       return 0;
     });
     setupSelectors();
+    mockAssertMoneyAccountAccessible.mockImplementation(() => undefined);
+    mockUseMoneyAccountAvailability.mockReturnValue({
+      accessBlockReason: undefined,
+      isMoneyAccountAccessible: true,
+      assertMoneyAccountAccessible: mockAssertMoneyAccountAccessible,
+    });
     mockGetProviderByChainId.mockReturnValue(MOCK_PROVIDER);
     mockFindNetworkClientIdByChainId.mockReturnValue('arbitrum-one');
     mockBuildWithdrawBatch.mockResolvedValue({
@@ -727,6 +1280,7 @@ describe('useMoneyAccountWithdrawal', () => {
 
   it('throws when vault config is missing', async () => {
     setupSelectors({ vaultConfig: undefined });
+    mockGetCurrentRoute.mockReturnValue({ name: Routes.MONEY.HOME } as never);
 
     const { result } = renderHook(() => useMoneyAccountWithdrawal());
 
@@ -738,10 +1292,45 @@ describe('useMoneyAccountWithdrawal', () => {
 
     expect(mockBuildWithdrawBatch).not.toHaveBeenCalled();
     expect(getNavigateToConfirmation()).not.toHaveBeenCalled();
+    expect(mockGoBack).not.toHaveBeenCalled();
+    expect(mockShowToast).toHaveBeenCalledWith(MOCK_WITHDRAW_FAILED_TOAST);
   });
+
+  it.each([
+    ['feature disabled', 'feature_disabled'],
+    ['geo-blocked', 'geo_blocked'],
+  ] as const)(
+    'rejects a withdrawal when Money is %s before navigation or submission',
+    async (_label, reason) => {
+      mockAssertMoneyAccountAccessible.mockImplementation(() => {
+        throw Object.assign(new Error('Money account access blocked'), {
+          reason,
+        });
+      });
+      mockUseMoneyAccountAvailability.mockReturnValue({
+        accessBlockReason: reason,
+        isMoneyAccountAccessible: false,
+        assertMoneyAccountAccessible: mockAssertMoneyAccountAccessible,
+      });
+
+      const { result } = renderHook(() => useMoneyAccountWithdrawal());
+
+      await expect(
+        act(async () => {
+          await result.current.initiateWithdrawal();
+        }),
+      ).rejects.toMatchObject({ reason });
+
+      expect(getNavigateToConfirmation()).not.toHaveBeenCalled();
+      expect(mockBuildWithdrawBatch).not.toHaveBeenCalled();
+      expect(mockAddTransactionBatch).not.toHaveBeenCalled();
+      expect(mockShowToast).not.toHaveBeenCalled();
+    },
+  );
 
   it('throws when the primary money account is missing', async () => {
     setupSelectors({ primaryMoneyAccount: undefined });
+    mockGetCurrentRoute.mockReturnValue({ name: Routes.MONEY.HOME } as never);
 
     const { result } = renderHook(() => useMoneyAccountWithdrawal());
 
@@ -755,11 +1344,12 @@ describe('useMoneyAccountWithdrawal', () => {
     expect(mockAddTransactionBatch).not.toHaveBeenCalled();
     expect(getNavigateToConfirmation()).not.toHaveBeenCalled();
     expect(mockGoBack).not.toHaveBeenCalled();
-    expect(mockShowToast).not.toHaveBeenCalled();
+    expect(mockShowToast).toHaveBeenCalledWith(MOCK_WITHDRAW_FAILED_TOAST);
   });
 
   it('throws when recipient EVM address is missing', async () => {
     setupSelectors({ recipient: undefined });
+    mockGetCurrentRoute.mockReturnValue({ name: Routes.MONEY.HOME } as never);
 
     const { result } = renderHook(() => useMoneyAccountWithdrawal());
 
@@ -771,10 +1361,13 @@ describe('useMoneyAccountWithdrawal', () => {
 
     expect(mockBuildWithdrawBatch).not.toHaveBeenCalled();
     expect(getNavigateToConfirmation()).not.toHaveBeenCalled();
+    expect(mockGoBack).not.toHaveBeenCalled();
+    expect(mockShowToast).toHaveBeenCalledWith(MOCK_WITHDRAW_FAILED_TOAST);
   });
 
   it('throws when provider is unavailable', async () => {
     mockGetProviderByChainId.mockReturnValue(undefined as never);
+    mockGetCurrentRoute.mockReturnValue({ name: Routes.MONEY.HOME } as never);
 
     const { result } = renderHook(() => useMoneyAccountWithdrawal());
 
@@ -785,6 +1378,9 @@ describe('useMoneyAccountWithdrawal', () => {
     ).rejects.toThrow('No provider available');
 
     expect(mockBuildWithdrawBatch).not.toHaveBeenCalled();
+    expect(getNavigateToConfirmation()).not.toHaveBeenCalled();
+    expect(mockGoBack).not.toHaveBeenCalled();
+    expect(mockShowToast).toHaveBeenCalledWith(MOCK_WITHDRAW_FAILED_TOAST);
   });
 
   it('builds withdraw batch, navigates, and submits transaction batch', async () => {
@@ -940,12 +1536,38 @@ describe('useMoneyAccountWithdrawal', () => {
     expect(mockGoBack).not.toHaveBeenCalled();
     expect(mockWithdrawFailed).not.toHaveBeenCalled();
     expect(mockShowToast).not.toHaveBeenCalled();
+    expect(Logger.error).not.toHaveBeenCalled();
+    expect(showDevErrorAlert).not.toHaveBeenCalled();
+  });
+
+  it('rethrows a Ledger device rejection without reporting an error', async () => {
+    const ledgerRejection = createLedgerDeviceRejection();
+    mockIsUserRejectedError.mockImplementation(actualIsUserRejectedError);
+    mockAddTransactionBatch.mockRejectedValue(ledgerRejection);
+
+    const { result } = renderHook(() => useMoneyAccountWithdrawal());
+
+    let caught: unknown;
+    await act(async () => {
+      try {
+        await result.current.initiateWithdrawal();
+      } catch (error) {
+        caught = error;
+      }
+    });
+
+    expect(caught).toBe(ledgerRejection);
+    expect(Logger.error).not.toHaveBeenCalled();
+    expect(showDevErrorAlert).not.toHaveBeenCalled();
+    expect(mockGoBack).not.toHaveBeenCalled();
+    expect(mockShowToast).not.toHaveBeenCalled();
   });
 
   it('throws when networkClientId cannot be resolved', async () => {
     mockFindNetworkClientIdByChainId.mockReturnValue(
       undefined as unknown as string,
     );
+    mockGetCurrentRoute.mockReturnValue({ name: Routes.MONEY.HOME } as never);
 
     const { result } = renderHook(() => useMoneyAccountWithdrawal());
 
@@ -957,5 +1579,7 @@ describe('useMoneyAccountWithdrawal', () => {
 
     expect(mockBuildWithdrawBatch).not.toHaveBeenCalled();
     expect(getNavigateToConfirmation()).not.toHaveBeenCalled();
+    expect(mockGoBack).not.toHaveBeenCalled();
+    expect(mockShowToast).toHaveBeenCalledWith(MOCK_WITHDRAW_FAILED_TOAST);
   });
 });

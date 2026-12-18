@@ -4,4 +4,6 @@ export const InitSendLocation = {
   NftDetails: 'nft_details',
   WalletActions: 'wallet_actions',
   QRScanner: 'qr_scanner',
+  Deeplink: 'deeplink',
+  MoneyAddSheet: 'money_add_sheet',
 };

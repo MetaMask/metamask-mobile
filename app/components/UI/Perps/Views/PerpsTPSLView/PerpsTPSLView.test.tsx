@@ -1,11 +1,12 @@
 import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
-import PerpsTPSLView from './PerpsTPSLView';
+import PerpsTPSLView, { waitForDismissal } from './PerpsTPSLView';
 import { PERPS_EVENT_VALUE, type Position } from '@metamask/perps-controller';
 import {
   getPerpsTPSLViewSelector,
   PerpsTPSLViewSelectorsIDs,
 } from '../../Perps.testIds';
+import { TP_SL_VIEW_CONFIG } from '../../constants/perpsConfig';
 import {
   ImpactMoment,
   playImpact,
@@ -23,6 +24,7 @@ jest.mock('../../utils/perpsAnalyticsAttribution', () => ({
 
 jest.mock('react-native-gesture-handler', () => ({
   GestureHandlerRootView: 'View',
+  RectButton: 'RectButton',
   GestureDetector: 'View',
   Gesture: {
     Pan: jest.fn().mockReturnValue({
@@ -76,6 +78,15 @@ jest.mock('../../utils/formatUtils', () => ({
           maximumFractionDigits: 2,
         })}`;
   }),
+  formatLiquidationDistance: jest.fn(
+    (entryPrice: unknown, liquidationPrice: unknown) => {
+      const entry = Number(entryPrice);
+      const liquidation = Number(liquidationPrice);
+      return entry > 0 && liquidation > 0
+        ? `${((Math.abs(entry - liquidation) / entry) * 100).toFixed(2)}%`
+        : undefined;
+    },
+  ),
   PRICE_RANGES_UNIVERSAL: {},
   PRICE_RANGES_MINIMAL_VIEW: {},
 }));
@@ -111,6 +122,10 @@ jest.mock('@react-navigation/native', () => ({
     name: 'PerpsTPSL',
   }),
   useIsFocused: () => true,
+}));
+
+jest.mock('react-redux', () => ({
+  useSelector: jest.fn(),
 }));
 
 jest.mock('../../../../../../locales/i18n', () => ({
@@ -314,7 +329,7 @@ describe('PerpsTPSLView', () => {
       expect(mockHandler).toHaveBeenCalled();
     });
 
-    it('dismisses keyboard before clearing take profit when input is focused', async () => {
+    it('clears take profit while an input is focused', async () => {
       const mockHandler = jest.fn();
       renderView({
         formState: {
@@ -344,7 +359,7 @@ describe('PerpsTPSLView', () => {
       expect(mockHandler).toHaveBeenCalled();
     });
 
-    it('dismisses keyboard before clearing stop loss when input is focused', async () => {
+    it('clears stop loss while an input is focused', async () => {
       const mockHandler = jest.fn();
       renderView({
         formState: {
@@ -372,25 +387,6 @@ describe('PerpsTPSLView', () => {
       });
 
       expect(mockHandler).toHaveBeenCalled();
-    });
-
-    it('does not show Clear button when no value is set', () => {
-      renderView({
-        formState: {
-          ...defaultMockReturn.formState,
-          takeProfitPrice: '',
-          stopLossPrice: '',
-        },
-      });
-
-      expect(
-        screen.queryByTestId(
-          PerpsTPSLViewSelectorsIDs.TAKE_PROFIT_CLEAR_BUTTON,
-        ),
-      ).toBeNull();
-      expect(
-        screen.queryByTestId(PerpsTPSLViewSelectorsIDs.STOP_LOSS_CLEAR_BUTTON),
-      ).toBeNull();
     });
 
     it.each([
@@ -601,49 +597,10 @@ describe('PerpsTPSLView', () => {
   // ==================== Navigation and Actions ====================
 
   describe('Navigation and Actions', () => {
-    it('navigates back when back button pressed', async () => {
-      renderView();
-
-      const backButton = screen.getByTestId(
-        PerpsTPSLViewSelectorsIDs.BACK_BUTTON,
-      );
-      await act(async () => {
-        fireEvent.press(backButton);
-      });
-
-      expect(mockNavigation.goBack).toHaveBeenCalled();
-    });
-
-    it('plays PageNavigation on back when enableHaptics is true', async () => {
-      mockRouteParams = { ...defaultRouteParams, enableHaptics: true };
-      renderView();
-
-      await act(async () => {
-        fireEvent.press(
-          screen.getByTestId(PerpsTPSLViewSelectorsIDs.BACK_BUTTON),
-        );
-      });
-
-      expect(playImpact).toHaveBeenCalledWith(ImpactMoment.PageNavigation);
-      expect(mockNavigation.goBack).toHaveBeenCalled();
-    });
-
-    it('does not play a haptic on back when enableHaptics is omitted', async () => {
-      renderView();
-
-      await act(async () => {
-        fireEvent.press(
-          screen.getByTestId(PerpsTPSLViewSelectorsIDs.BACK_BUTTON),
-        );
-      });
-
-      expect(playImpact).not.toHaveBeenCalled();
-      expect(playSelection).not.toHaveBeenCalled();
-    });
-
     it('plays selection when a take-profit preset is pressed with enableHaptics', async () => {
       mockRouteParams = { ...defaultRouteParams, enableHaptics: true };
       renderView();
+      fireEvent(getTakeProfitPriceInput(), 'focus');
 
       await act(async () => {
         fireEvent.press(
@@ -839,9 +796,6 @@ describe('PerpsTPSLView', () => {
       renderView();
 
       expect(
-        screen.getByTestId(PerpsTPSLViewSelectorsIDs.CANCEL_BUTTON),
-      ).toBeOnTheScreen();
-      expect(
         screen.getByTestId(PerpsTPSLViewSelectorsIDs.SET_BUTTON),
       ).toBeOnTheScreen();
     });
@@ -990,7 +944,178 @@ describe('PerpsTPSLView', () => {
       renderView();
 
       expect(
-        screen.getByTestId(PerpsTPSLViewSelectorsIDs.BACK_BUTTON),
+        screen.getByTestId(PerpsTPSLViewSelectorsIDs.SET_BUTTON),
+      ).toBeOnTheScreen();
+    });
+  });
+
+  describe('Sheet layout', () => {
+    const takeProfitPresetId =
+      getPerpsTPSLViewSelector.takeProfitPercentageButton(
+        TP_SL_VIEW_CONFIG.TakeProfitRoePresets[0],
+      );
+    const stopLossPresetId = getPerpsTPSLViewSelector.stopLossPercentageButton(
+      TP_SL_VIEW_CONFIG.StopLossRoePresets[0],
+    );
+
+    // The liquidation distance needs a real liquidation price to derive from.
+    const positionWithLiquidation: Position = {
+      symbol: 'ETH',
+      entryPrice: '2800.00',
+      size: '0.5',
+      positionValue: '1400.00',
+      unrealizedPnl: '100.00',
+      marginUsed: '140.00',
+      leverage: { type: 'isolated', value: 10 },
+      liquidationPrice: '2500.00',
+      maxLeverage: 50,
+      returnOnEquity: '0.71',
+      cumulativeFunding: {
+        allTime: '0.00',
+        sinceOpen: '0.00',
+        sinceChange: '0.00',
+      },
+      takeProfitCount: 0,
+      stopLossCount: 0,
+    };
+
+    it('does not show the RoE presets until a field is focused', () => {
+      renderView();
+
+      expect(screen.queryByTestId(takeProfitPresetId)).toBeNull();
+      expect(screen.queryByTestId(stopLossPresetId)).toBeNull();
+    });
+
+    it('reveals take profit presets above the keypad when that field is focused', () => {
+      renderView();
+
+      fireEvent(getTakeProfitPriceInput(), 'focus');
+
+      expect(screen.getByTestId(takeProfitPresetId)).toBeOnTheScreen();
+      expect(screen.queryByTestId(stopLossPresetId)).toBeNull();
+    });
+
+    it('swaps to stop loss presets when that field is focused', () => {
+      renderView();
+
+      fireEvent(getStopLossPercentageInput(), 'focus');
+
+      expect(screen.getByTestId(stopLossPresetId)).toBeOnTheScreen();
+      expect(screen.queryByTestId(takeProfitPresetId)).toBeNull();
+    });
+
+    it('keeps only Save visible with the keypad controls', () => {
+      renderView();
+
+      fireEvent(getTakeProfitPriceInput(), 'focus');
+
+      expect(
+        screen.getByTestId(PerpsTPSLViewSelectorsIDs.SET_BUTTON),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByTestId(PerpsTPSLViewSelectorsIDs.DONE_BUTTON),
+      ).toBeOnTheScreen();
+    });
+
+    it('does not show a back button', () => {
+      renderView();
+
+      expect(
+        screen.queryByTestId(PerpsTPSLViewSelectorsIDs.BACK_BUTTON),
+      ).toBeNull();
+    });
+
+    // `strings` is mocked to echo the key, so this asserts the key resolved
+    // rather than the rendered copy.
+    it('labels the confirm action Save rather than Set', () => {
+      renderView();
+
+      expect(
+        screen.getByTestId(PerpsTPSLViewSelectorsIDs.SET_BUTTON),
+      ).toHaveTextContent('perps.order.tpsl_modal.save');
+    });
+
+    it('keeps the keypad open when a section is cleared', () => {
+      renderView();
+
+      fireEvent(getTakeProfitPriceInput(), 'focus');
+      fireEvent.press(
+        screen.getByTestId(PerpsTPSLViewSelectorsIDs.TAKE_PROFIT_CLEAR_BUTTON),
+      );
+
+      expect(
+        screen.getByTestId(PerpsTPSLViewSelectorsIDs.DONE_BUTTON),
+      ).toBeOnTheScreen();
+    });
+
+    // The sheet pops from its close-animation callback, so Save has to run
+    // from there. If that callback ever stops firing this hangs instead of
+    // racing the transition, which is why it is pinned.
+    it('still confirms after the sheet finishes dismissing', async () => {
+      const mockOnConfirm = jest.fn().mockResolvedValue(undefined);
+      mockRouteParams = { ...defaultRouteParams, onConfirm: mockOnConfirm };
+
+      renderView({
+        formState: {
+          ...defaultMockReturn.formState,
+          takeProfitPrice: '$3,150.00',
+        },
+        validation: { ...defaultMockReturn.validation, hasChanges: true },
+      });
+
+      await act(async () => {
+        fireEvent.press(
+          screen.getByTestId(PerpsTPSLViewSelectorsIDs.SET_BUTTON),
+        );
+      });
+
+      expect(mockOnConfirm).toHaveBeenCalled();
+    });
+
+    // The real sheet drops its close callback when a close is already in
+    // flight, and returns before storing it. Neither BottomSheet mock
+    // reproduces that, so the guarantee is asserted on the helper directly.
+    describe('waitForDismissal', () => {
+      it('resolves once the dismissal calls back', async () => {
+        await expect(
+          waitForDismissal((afterDismiss) => afterDismiss()),
+        ).resolves.toBeUndefined();
+      });
+
+      it('resolves when the dismissal never calls back', async () => {
+        jest.useFakeTimers();
+
+        const pending = waitForDismissal(() => undefined);
+        jest.advanceTimersByTime(5000);
+
+        await expect(pending).resolves.toBeUndefined();
+        jest.useRealTimers();
+      });
+
+      it('resolves once when the callback and the timeout both fire', async () => {
+        jest.useFakeTimers();
+        let afterDismiss = () => undefined as void;
+
+        const pending = waitForDismissal((callback) => {
+          afterDismiss = callback;
+        });
+        afterDismiss();
+        jest.advanceTimersByTime(5000);
+
+        await expect(pending).resolves.toBeUndefined();
+        jest.useRealTimers();
+      });
+    });
+
+    it('shows liquidation distance and a trend icon', () => {
+      mockRouteParams = {
+        ...defaultRouteParams,
+        position: positionWithLiquidation,
+      };
+      renderView();
+
+      expect(
+        screen.getByTestId(PerpsTPSLViewSelectorsIDs.LIQUIDATION_DISTANCE),
       ).toBeOnTheScreen();
     });
   });

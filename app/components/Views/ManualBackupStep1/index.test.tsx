@@ -1,9 +1,14 @@
 import React from 'react';
 import ManualBackupStep1 from './';
+import Routes from '../../../constants/navigation/Routes';
 import configureMockStore from 'redux-mock-store';
 import { Provider } from 'react-redux';
 import renderWithProvider from '../../../util/test/renderWithProvider';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import {
+  StackActions,
+  useNavigation,
+  useRoute,
+} from '@react-navigation/native';
 import { fireEvent, waitFor, act } from '@testing-library/react-native';
 import { ManualBackUpStepsSelectorsIDs } from './ManualBackUpSteps.testIds';
 import { AppThemeKey } from '../../../util/theme/models';
@@ -13,6 +18,7 @@ import {
   AccountType,
   ONBOARDING_SUCCESS_FLOW,
 } from '../../../constants/onboarding';
+import type { BackupFlowContext } from '../../../util/onboarding/backupFlow.types';
 
 const mockStore = configureMockStore();
 const store = mockStore({ user: { appTheme: AppThemeKey.light } });
@@ -120,7 +126,12 @@ jest.mock('../../../core', () => ({
 jest.mock('../../../util/Logger', () => ({ error: jest.fn(), log: jest.fn() }));
 const Logger = jest.requireMock('../../../util/Logger');
 
+jest.mock('../../UI/OnboardingFoxLoader/OnboardingFoxLoader');
+
 jest.mock('../../../util/metrics/TrackError/trackErrorAsAnalytics', () =>
+  jest.fn(),
+);
+jest.mock('../../../util/metrics/TrackOnboarding/trackOnboarding', () =>
   jest.fn(),
 );
 const trackErrorAsAnalytics = jest.requireMock(
@@ -156,6 +167,9 @@ interface SetupOptions {
   seedPhrase?: string[];
   backupFlow?: boolean;
   settingsBackup?: boolean;
+  isNewWallet?: boolean;
+  keyringId?: string;
+  backupFlowContext?: BackupFlowContext;
 }
 
 const renderComponent = (routeParams: SetupOptions = {}) => {
@@ -181,18 +195,14 @@ const renderComponent = (routeParams: SetupOptions = {}) => {
   return { wrapper, ...nav };
 };
 
-const revealSeedPhrase = async (
-  wrapper: ReturnType<typeof renderWithProvider>,
-) => {
-  // Wrap in act so the seedPhraseHidden state update flushes before assert.
-  // waitFor is unsafe here: testSetup mocks Date.now to a constant, so
-  // waitFor's timeout never elapses and a missed update hangs until Jest's
-  // test timeout (seen as flaky 15s failures in CI).
-  await act(async () => {
-    fireEvent.press(
-      wrapper.getByTestId(ManualBackUpStepsSelectorsIDs.BLUR_BUTTON),
-    );
-  });
+const revealSeedPhrase = (wrapper: ReturnType<typeof renderWithProvider>) => {
+  // fireEvent flushes the seedPhraseHidden update before it returns.
+  // Do not wrap this in `await act(async () => ...)` or waitFor: testSetup
+  // freezes Date.now, so those waits never elapse and the test hits Jest's
+  // timeout.
+  fireEvent.press(
+    wrapper.getByTestId(ManualBackUpStepsSelectorsIDs.BLUR_BUTTON),
+  );
   expect(
     wrapper.getByTestId(`${ManualBackUpStepsSelectorsIDs.WORD_ITEM}-0`),
   ).toBeOnTheScreen();
@@ -243,7 +253,7 @@ describe('ManualBackupStep1', () => {
   });
 
   describe('seed phrase reveal', () => {
-    it('reveals seed phrase words after pressing the blur overlay', async () => {
+    it('reveals seed phrase words after pressing the blur overlay', () => {
       const { wrapper } = renderComponent();
 
       expect(
@@ -253,7 +263,7 @@ describe('ManualBackupStep1', () => {
         wrapper.getByText(strings('manual_backup_step_1.reveal')),
       ).toBeOnTheScreen();
 
-      await revealSeedPhrase(wrapper);
+      revealSeedPhrase(wrapper);
     });
 
     it('displays the concealer with blur overlay before reveal', () => {
@@ -263,7 +273,9 @@ describe('ManualBackupStep1', () => {
         wrapper.getByText(strings('manual_backup_step_1.action')),
       ).toBeOnTheScreen();
       expect(
-        wrapper.getByText(strings('manual_backup_step_1.description')),
+        wrapper.getByText(strings('manual_backup_step_1.description'), {
+          exact: false,
+        }),
       ).toBeOnTheScreen();
       expect(
         wrapper.getByText(strings('manual_backup_step_1.what_is_srp')),
@@ -286,9 +298,22 @@ describe('ManualBackupStep1', () => {
     });
 
     it('navigates to ManualBackupStep2 after reveal and continue', async () => {
-      const { wrapper, navigate } = renderComponent();
+      const backupFlowContext = {
+        analytics: {
+          referrer: 'money_backup_srp_banner',
+          hdEntropyIndex: 0,
+        },
+        completionRoute: {
+          name: Routes.HOME_TABS,
+        },
+      };
+      const { wrapper, navigate } = renderComponent({
+        backupFlow: true,
+        settingsBackup: false,
+        backupFlowContext,
+      });
 
-      await revealSeedPhrase(wrapper);
+      revealSeedPhrase(wrapper);
 
       fireEvent.press(
         wrapper.getByText(strings('manual_backup_step_1.continue')),
@@ -303,7 +328,10 @@ describe('ManualBackupStep1', () => {
             'Confirm Secret Recovery Phrase',
           ],
           backupFlow: true,
-          settingsBackup: true,
+          settingsBackup: false,
+          isNewWallet: false,
+          keyringId: undefined,
+          backupFlowContext,
         });
       });
     });
@@ -521,11 +549,11 @@ describe('ManualBackupStep1', () => {
       );
     });
 
-    it('navigates to ManualBackupStep2 after revealing and pressing continue', async () => {
+    it('navigates to ManualBackupStep2 after revealing and pressing continue', () => {
       mockHasFunds.mockReturnValue(false);
       const { wrapper, navigate } = renderOnboarding();
 
-      await revealSeedPhrase(wrapper);
+      revealSeedPhrase(wrapper);
 
       fireEvent.press(
         wrapper.getByTestId(ManualBackUpStepsSelectorsIDs.CONTINUE_BUTTON),
@@ -536,11 +564,33 @@ describe('ManualBackupStep1', () => {
         steps: expect.any(Array),
         backupFlow: false,
         settingsBackup: false,
+        isNewWallet: false,
+        keyringId: undefined,
+        backupFlowContext: undefined,
       });
     });
   });
 
   describe('seed phrase recovery (no seed phrase in route params)', () => {
+    it('shows the onboarding fox loader while recovering the seed phrase', () => {
+      mockGetPassword.mockReturnValue(new Promise(() => undefined));
+
+      const { wrapper } = renderComponent({
+        seedPhrase: undefined,
+        backupFlow: false,
+        settingsBackup: false,
+      });
+
+      expect(
+        wrapper.getByTestId('fox-rive-loader-animation'),
+      ).toBeOnTheScreen();
+      expect(
+        wrapper.queryByTestId(
+          ManualBackUpStepsSelectorsIDs.CONFIRM_PASSWORD_INPUT,
+        ),
+      ).not.toBeOnTheScreen();
+    });
+
     it('shows password view when Authentication.getPassword returns null', async () => {
       const { wrapper } = await renderPasswordView();
 
@@ -763,6 +813,80 @@ describe('ManualBackupStep1', () => {
       });
 
       expect(mockExportSeedPhrase).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('post-onboarding new wallet flow (isNewWallet / keyringId)', () => {
+    it('passes keyringId to exportSeedPhrase when recovering a specific SRP', async () => {
+      mockGetPassword.mockResolvedValue({ password: 'test-password' });
+      mockExportSeedPhrase.mockResolvedValue(new Uint8Array([1, 2, 3]));
+
+      const { wrapper } = renderComponent({
+        seedPhrase: undefined,
+        backupFlow: false,
+        settingsBackup: false,
+        isNewWallet: true,
+        keyringId: 'keyring-2',
+      });
+
+      await waitFor(() => {
+        expect(mockExportSeedPhrase).toHaveBeenCalledWith(
+          { password: 'test-password' },
+          'keyring-2',
+        );
+      });
+
+      expect(
+        wrapper.getByTestId(ManualBackUpStepsSelectorsIDs.BLUR_BUTTON),
+      ).toBeOnTheScreen();
+    });
+
+    it('refuses to export the primary SRP when isNewWallet is true without keyringId', async () => {
+      mockGetPassword.mockResolvedValue({ password: 'test-password' });
+      mockExportSeedPhrase.mockClear();
+
+      const { wrapper } = renderComponent({
+        seedPhrase: undefined,
+        backupFlow: false,
+        settingsBackup: false,
+        isNewWallet: true,
+        keyringId: undefined,
+      });
+
+      await waitFor(() => {
+        expect(
+          wrapper.getByTestId(
+            ManualBackUpStepsSelectorsIDs.CONFIRM_PASSWORD_INPUT,
+          ),
+        ).toBeOnTheScreen();
+      });
+
+      expect(mockExportSeedPhrase).not.toHaveBeenCalled();
+    });
+
+    it('shows Remind me later and pops to HomeNav even when another account has funds', async () => {
+      mockHasFunds.mockReturnValue(true);
+
+      const { wrapper, dispatch } = renderComponent({
+        seedPhrase: MOCK_WORDS,
+        backupFlow: false,
+        settingsBackup: false,
+        isNewWallet: true,
+        keyringId: 'keyring-2',
+      });
+
+      const remindLaterButton = wrapper.getByTestId(
+        ManualBackUpStepsSelectorsIDs.REMIND_ME_LATER_BUTTON,
+      );
+      expect(remindLaterButton).toBeOnTheScreen();
+
+      await act(async () => {
+        fireEvent.press(remindLaterButton);
+      });
+
+      expect(dispatch).toHaveBeenCalledWith(
+        StackActions.popTo(Routes.ONBOARDING.HOME_NAV),
+      );
     });
   });
 });

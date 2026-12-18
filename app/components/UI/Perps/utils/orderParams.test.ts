@@ -3,6 +3,7 @@ import {
   buildPerpsOrderParams,
   buildPerpsOrderTrackingData,
   buildEditOrderParamsFromOrder,
+  toCoreTrackingData,
 } from './orderParams';
 
 const trackingData = buildPerpsOrderTrackingData({
@@ -16,6 +17,7 @@ const trackingData = buildPerpsOrderTrackingData({
   },
   marketPrice: 90000,
   inputMethod: 'default' as const,
+  orderType: 'market',
   direction: 'long',
   chartLibrary: 'lightweight',
 });
@@ -31,6 +33,45 @@ describe('buildPerpsOrderParams', () => {
     maxSlippageBps: 100,
     trackingData,
   };
+
+  it.each([false, true])(
+    'omits unsupported fields from venue-sized Scale with reduce-only %s',
+    (reduceOnly) => {
+      const params = buildPerpsOrderParams({
+        ...base,
+        orderType: 'scale',
+        providerId: 'lighter',
+        reduceOnly,
+        isFullClose: reduceOnly,
+      });
+
+      expect(params).toEqual({
+        symbol: 'BTC',
+        isBuy: true,
+        size: '0.001',
+        orderType: 'scale',
+        providerId: 'lighter',
+        currentPrice: 90000,
+        leverage: 5,
+        usdAmount: '100',
+        reduceOnly,
+        trackingData,
+      });
+    },
+  );
+
+  it('retains Hyperliquid Scale calculation and full-close fields', () => {
+    const params = buildPerpsOrderParams({
+      ...base,
+      orderType: 'scale',
+      providerId: 'hyperliquid',
+      reduceOnly: true,
+      isFullClose: true,
+    });
+
+    expect(params.priceAtCalculation).toBe(90000);
+    expect(params.isFullClose).toBe(true);
+  });
 
   it('builds a market order without a price and with the user max slippage', () => {
     // Arrange / Act
@@ -246,6 +287,22 @@ describe('buildPerpsOrderParams', () => {
     expect(params).not.toHaveProperty('takeProfitPrice');
     expect(params).not.toHaveProperty('stopLossPrice');
   });
+
+  it('passes the margin mode through when provided', () => {
+    const params = buildPerpsOrderParams({
+      ...base,
+      orderType: 'market',
+      marginMode: 'cross',
+    });
+
+    expect(params.marginMode).toBe('cross');
+  });
+
+  it('omits the margin mode when not provided', () => {
+    const params = buildPerpsOrderParams({ ...base, orderType: 'market' });
+
+    expect(params).not.toHaveProperty('marginMode');
+  });
 });
 
 describe('buildPerpsOrderTrackingData', () => {
@@ -260,9 +317,45 @@ describe('buildPerpsOrderTrackingData', () => {
     },
     marketPrice: 90000,
     inputMethod: 'default' as const,
+    orderType: 'market' as const,
     direction: 'long' as const,
     chartLibrary: 'lightweight',
   };
+
+  it('puts the order source on entryPoint and omits it when unset', () => {
+    expect(
+      buildPerpsOrderTrackingData({ ...base, source: 'notification' }),
+    ).toMatchObject({ source: 'notification', entryPoint: 'notification' });
+    expect(
+      buildPerpsOrderTrackingData({ ...base, source: 'social_live_trades' }),
+    ).toMatchObject({
+      source: 'social_live_trades',
+      entryPoint: 'social_live_trades',
+    });
+    expect(buildPerpsOrderTrackingData(base)).not.toHaveProperty('entryPoint');
+  });
+
+  it('leaves an unknown fee out of the tracking data, never sending 0', () => {
+    const result = buildPerpsOrderTrackingData({
+      ...base,
+      feeResults: { ...base.feeResults, totalFee: undefined },
+    });
+
+    expect(result).not.toHaveProperty('totalFee');
+    expect(result).toHaveProperty('marketPrice', base.marketPrice);
+  });
+
+  it('keeps known figures, including a real zero, and drops unknown ones', () => {
+    expect(
+      toCoreTrackingData({ totalFee: 5, marketPrice: 90000, source: 'x' }),
+    ).toEqual({ totalFee: 5, marketPrice: 90000, source: 'x' });
+    expect(
+      toCoreTrackingData({ totalFee: undefined, marketPrice: 90000 }),
+    ).toEqual({ marketPrice: 90000 });
+    expect(toCoreTrackingData({ totalFee: 0, marketPrice: undefined })).toEqual(
+      { totalFee: 0 },
+    );
+  });
 
   it('marks trades without a custom token and omits pay-token fields', () => {
     // Arrange / Act
@@ -303,6 +396,36 @@ describe('buildPerpsOrderTrackingData', () => {
     expect(withRate.hlFeeRate).toBe(0.02);
     expect(withoutRate).not.toHaveProperty('hlFeeRate');
   });
+
+  it('only includes slippage analytics for market-executing orders', () => {
+    const slippage = {
+      maxSlippageBps: 300,
+      maxSlippageSource: 'user_configured' as const,
+      estimatedSlippageBps: 125,
+    };
+
+    const market = buildPerpsOrderTrackingData({
+      ...base,
+      orderType: 'market',
+      ...slippage,
+    });
+    const limit = buildPerpsOrderTrackingData({
+      ...base,
+      orderType: 'limit',
+      ...slippage,
+    });
+    const scale = buildPerpsOrderTrackingData({
+      ...base,
+      orderType: 'scale',
+      ...slippage,
+    });
+
+    expect(market).toMatchObject(slippage);
+    expect(limit).not.toHaveProperty('maxSlippageBps');
+    expect(limit).not.toHaveProperty('maxSlippageSource');
+    expect(limit).not.toHaveProperty('estimatedSlippageBps');
+    expect(scale).not.toHaveProperty('maxSlippageBps');
+  });
 });
 
 describe('buildEditOrderParamsFromOrder', () => {
@@ -342,6 +465,18 @@ describe('buildEditOrderParamsFromOrder', () => {
         trackingData: expect.objectContaining({ source: 'test' }),
       }),
     );
+  });
+
+  it("edits on the order's venue", () => {
+    // Arrange / Act
+    const params = buildEditOrderParamsFromOrder({
+      order: { ...order, providerId: 'lighter' as const },
+      newLimitPrice: '3100',
+      trackingData: { totalFee: 0, marketPrice: 3100, source: 'test' },
+    });
+
+    // Assert: without it Core edits on the default venue
+    expect(params.providerId).toBe('lighter');
   });
 
   it('builds limit edit params with updated size', () => {

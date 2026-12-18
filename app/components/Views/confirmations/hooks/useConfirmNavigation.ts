@@ -19,7 +19,7 @@ import { selectTransactions } from '../../../../selectors/transactionController'
 
 const log = createProjectLogger('confirm-navigation');
 
-const ROUTE = Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS;
+const ROUTE = Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS;
 const ROUTE_NO_HEADER = Routes.FULL_SCREEN_CONFIRMATIONS.NO_HEADER;
 
 export type ConfirmNavigateOptions = {
@@ -27,6 +27,12 @@ export type ConfirmNavigateOptions = {
   headerShown?: boolean;
   replace?: boolean;
   stack?: string;
+  /**
+   * Push the confirmation on the navigator that called this hook.
+   * `navigate()` from a transparent modal is handled by a parent and comes
+   * back as a page sheet. Pending custom-amount rejections still run first.
+   */
+  pushOnCurrentStack?: boolean;
 } & ConfirmationParams;
 
 export function useConfirmNavigation() {
@@ -45,7 +51,13 @@ export function useConfirmNavigation() {
 
   const navigateToConfirmation = useCallback(
     (options: ConfirmNavigateOptions) => {
-      const { headerShown, replace = false, stack, ...params } = options;
+      const {
+        headerShown,
+        replace = false,
+        stack,
+        pushOnCurrentStack = false,
+        ...params
+      } = options;
       const { loader } = params;
 
       if (!loader && stack === Routes.PERPS.ROOT) {
@@ -65,15 +77,34 @@ export function useConfirmNavigation() {
         return;
       }
 
-      const route = headerShown === false ? ROUTE_NO_HEADER : ROUTE;
+      const isForceBottomSheet = params.forceBottomSheet === true;
+      const route = isForceBottomSheet
+        ? Routes.CONFIRMATION_REQUEST_MODAL
+        : headerShown === false
+          ? ROUTE_NO_HEADER
+          : ROUTE;
 
-      log('Navigating', { route, params, stack });
+      log('Navigating', { route, params, stack, pushOnCurrentStack });
 
-      if (stack) {
+      if (pushOnCurrentStack) {
+        navigation.dispatch(StackActions.push(route, params));
+        return;
+      }
+
+      if (stack && !isForceBottomSheet) {
         if (replace) {
-          navigation.dispatch(
-            StackActions.replace(stack, { screen: route, params }),
-          );
+          // Targeting the navigator that owns the route makes the router
+          // replace the calling route (`source`) rather than the focused one.
+          // Otherwise leave it untargeted so it bubbles to a parent.
+          navigation.dispatch((state) => {
+            const action = StackActions.replace(stack, {
+              screen: route,
+              params,
+            });
+            return state.routeNames.some((name) => name === stack)
+              ? { ...action, target: state.key }
+              : action;
+          });
           return;
         }
 
@@ -84,7 +115,12 @@ export function useConfirmNavigation() {
       }
 
       if (replace) {
-        navigation.dispatch(StackActions.replace(route, params));
+        navigation.dispatch((state) => {
+          const action = StackActions.replace(route, params);
+          return state.routeNames.includes(route)
+            ? { ...action, target: state.key }
+            : action;
+        });
         return;
       }
 

@@ -1,7 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { useContext } from 'react';
-import { IconName } from '../../../../component-library/components/Icons/Icon';
-import { ToastVariants } from '../../../../component-library/components/Toast';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
 import { type OrderPreview, Result, Side } from '../types';
 import {
@@ -13,19 +11,8 @@ import { usePredictBalance } from './usePredictBalance';
 import { usePredictDeposit } from './usePredictDeposit';
 
 import { POLYMARKET_PROVIDER_ID } from '../providers/polymarket/constants';
-import { mockTheme } from '../../../../util/theme';
 // Mock dependencies
-jest.mock('../../../../component-library/components/Toast');
 jest.mock('../../../../core/SDKConnect/utils/DevLogger');
-jest.mock('../../../../util/theme', () => {
-  const actual = jest.requireActual('../../../../util/theme');
-  return {
-    ...actual,
-    // useContext is stubbed below for ToastContext only; keep useTheme on
-    // mockTheme so colors.success.default is defined in toast callbacks.
-    useTheme: () => actual.mockTheme,
-  };
-});
 jest.mock('./usePredictTrading');
 jest.mock('./usePredictBalance');
 jest.mock('./usePredictDeposit');
@@ -59,12 +46,7 @@ jest.mock('../../../../../locales/i18n', () => ({
 jest.mock('../utils/format', () => ({
   formatPrice: (value: number) => value.toFixed(2),
 }));
-jest.mock('react', () => ({
-  ...jest.requireActual('react'),
-  useContext: jest.fn(),
-}));
-
-const mockUseContext = useContext as jest.MockedFunction<typeof useContext>;
+const mockToast = jest.mocked(toast);
 const mockUsePredictTrading = usePredictTrading as jest.MockedFunction<
   typeof usePredictTrading
 >;
@@ -75,13 +57,6 @@ const mockUsePredictDeposit = usePredictDeposit as jest.MockedFunction<
 const mockDevLoggerLog = DevLogger.log as jest.MockedFunction<
   typeof DevLogger.log
 >;
-const mockCloseToast = jest.fn();
-const mockToastRef = {
-  current: {
-    showToast: jest.fn(),
-    closeToast: mockCloseToast,
-  },
-};
 
 describe('usePredictPlaceOrder', () => {
   const mockPlaceOrder = jest.fn();
@@ -145,7 +120,6 @@ describe('usePredictPlaceOrder', () => {
       deposit: mockDeposit,
       isDepositPending: false,
     });
-    mockUseContext.mockReturnValue({ toastRef: mockToastRef });
   });
 
   afterEach(() => {
@@ -161,6 +135,62 @@ describe('usePredictPlaceOrder', () => {
       expect(result.current.result).toBeNull();
       expect(typeof result.current.placeOrder).toBe('function');
       expect(typeof result.current.invalidateOrderQueries).toBe('function');
+    });
+
+    it('starts in the unknown retry order state', () => {
+      const { result } = renderHook(() => usePredictPlaceOrder());
+
+      expect(result.current.retryOrderState).toBe('unknown');
+    });
+  });
+
+  describe('retryOrderState', () => {
+    it("returns 'pending' while a submission is in flight", async () => {
+      type MockOrderResult = Result<{ transactionHash: string }>;
+      let resolvePlaceOrder!: (result: MockOrderResult) => void;
+      mockPlaceOrder.mockImplementation(
+        () =>
+          new Promise<MockOrderResult>((resolve) => {
+            resolvePlaceOrder = resolve;
+          }),
+      );
+      const { result } = renderHook(() => usePredictPlaceOrder());
+
+      let placing!: Promise<PlaceOrderOutcome>;
+      await act(async () => {
+        placing = result.current.placeOrder(mockOrderParams);
+      });
+
+      expect(result.current.retryOrderState).toBe('pending');
+
+      await act(async () => {
+        resolvePlaceOrder(mockSuccessResult);
+        await placing;
+      });
+
+      expect(result.current.retryOrderState).toBe('filled');
+    });
+
+    it("returns 'filled' after a successful submission", async () => {
+      mockPlaceOrder.mockResolvedValue(mockSuccessResult);
+      const { result } = renderHook(() => usePredictPlaceOrder());
+
+      await act(async () => {
+        await result.current.placeOrder(mockOrderParams);
+      });
+
+      expect(result.current.retryOrderState).toBe('filled');
+    });
+
+    it("returns 'unknown' after a failed submission", async () => {
+      mockPlaceOrder.mockRejectedValue(new Error('Order not fully filled'));
+      const { result } = renderHook(() => usePredictPlaceOrder());
+
+      await act(async () => {
+        await result.current.placeOrder(mockOrderParams);
+      });
+
+      expect(result.current.retryOrderState).toBe('unknown');
     });
   });
 
@@ -188,19 +218,12 @@ describe('usePredictPlaceOrder', () => {
         await result.current.placeOrder(mockOrderParams);
       });
 
-      expect(mockToastRef.current?.showToast).toHaveBeenCalledTimes(1);
+      expect(mockToast).toHaveBeenCalledTimes(1);
 
-      expect(mockToastRef.current?.showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          variant: ToastVariants.Icon,
-          iconName: IconName.Confirmation,
-          iconColor: mockTheme.colors.success.default,
-          labelOptions: expect.arrayContaining([
-            expect.objectContaining({
-              label: expect.stringContaining('Prediction placed'),
-              isBold: true,
-            }),
-          ]),
+          title: 'Prediction placed',
+          severity: ToastSeverity.Success,
           hasNoTimeout: false,
         }),
       );
@@ -250,23 +273,13 @@ describe('usePredictPlaceOrder', () => {
         await result.current.placeOrder(sellOrderParams);
       });
 
-      expect(mockToastRef.current?.showToast).toHaveBeenCalledTimes(1);
+      expect(mockToast).toHaveBeenCalledTimes(1);
 
-      expect(mockToastRef.current?.showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          variant: ToastVariants.Icon,
-          iconName: IconName.Confirmation,
-          iconColor: mockTheme.colors.success.default,
-          labelOptions: expect.arrayContaining([
-            expect.objectContaining({
-              label: expect.stringContaining('Cashed out'),
-              isBold: true,
-            }),
-            expect.objectContaining({
-              label: '143.00 added to your balance',
-              isBold: false,
-            }),
-          ]),
+          title: 'Cashed out',
+          description: '143.00 added to your balance',
+          severity: ToastSeverity.Success,
           hasNoTimeout: false,
         }),
       );
@@ -355,7 +368,7 @@ describe('usePredictPlaceOrder', () => {
         await result.current.placeOrder(mockOrderParams);
       });
 
-      expect(mockToastRef.current?.showToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('calls onError callback when provided and order fails', async () => {
@@ -397,7 +410,7 @@ describe('usePredictPlaceOrder', () => {
         await result.current.placeOrder(mockOrderParams);
       });
 
-      expect(mockToastRef.current?.showToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('provides default error message for non-Error thrown values', async () => {
@@ -570,7 +583,7 @@ describe('usePredictPlaceOrder', () => {
         },
       });
       expect(mockPlaceOrder).not.toHaveBeenCalled();
-      expect(mockToastRef.current?.showToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('uses rounded BUY all-in cost including market fee for balance check and deposit', async () => {
@@ -721,10 +734,10 @@ describe('usePredictPlaceOrder', () => {
       expect(outcome).toEqual({ status: 'deposit_in_progress' });
       expect(mockDeposit).not.toHaveBeenCalled();
       expect(mockPlaceOrder).not.toHaveBeenCalled();
-      expect(mockToastRef.current?.showToast).toHaveBeenCalledWith(
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          variant: ToastVariants.Icon,
-          iconName: IconName.Loading,
+          title: 'predict.deposit.in_progress',
+          startAccessory: expect.anything(),
           hasNoTimeout: false,
         }),
       );
@@ -784,6 +797,9 @@ describe('usePredictPlaceOrder', () => {
       let pendingOrder: Promise<PlaceOrderOutcome> | undefined;
       act(() => {
         pendingOrder = result.current.placeOrder(mockOrderParams);
+      });
+      await act(async () => {
+        await Promise.resolve();
       });
       const isLoadingDuringRefetch = result.current.isLoading;
       const refetchCallsDuringRefetch = mockRefetchBalance.mock.calls.length;
@@ -858,6 +874,23 @@ describe('usePredictPlaceOrder', () => {
       });
 
       expect(mockOnError).not.toHaveBeenCalled();
+    });
+
+    it('keeps the submitted preview recorded when the order is not filled', async () => {
+      mockPlaceOrder.mockRejectedValue(
+        new Error('PREDICT_BUY_ORDER_NOT_FULLY_FILLED'),
+      );
+      const { result } = renderHook(() => usePredictPlaceOrder());
+
+      await act(async () => {
+        await result.current.placeOrder(mockOrderParams);
+      });
+
+      // The recorded preview is the 1-tick baseline for the retry flow: it
+      // must be written before the submit attempt and survive a not-filled
+      // failure. Without it, a retry treats the fresh quote as zero ticks
+      // worse and submits on a single confirmation.
+      expect(result.current.lastSubmittedPreview).toBe(mockOrderParams.preview);
     });
 
     it('resets isOrderNotFilled and error when resetOrderNotFilled is called', async () => {

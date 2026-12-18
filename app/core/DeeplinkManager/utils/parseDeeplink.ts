@@ -16,6 +16,8 @@ import { strings } from '../../../../locales/i18n';
 import AppConstants from '../../AppConstants';
 import handleEthereumUrl from '../handlers/handleEthereumUrl';
 import handleSolanaUrl from '../handlers/handleSolanaUrl';
+import { handleWalletActivityPush } from '../handlers/intent/handleActivityDetailsUrl';
+import { WALLET_ACTIVITY_DETAILS_HOST } from '../../../util/notifications/pushNotificationDeeplink';
 import type { DeeplinkIntent } from '../types/DeeplinkIntent';
 import {
   cancelDeeplinkProcessedTrace,
@@ -31,6 +33,7 @@ async function parseDeeplink({
   origin,
   browserCallBack,
   onHandled,
+  isColdStart,
   mode = 'execute',
   processedTraceToken = null,
 }: {
@@ -39,6 +42,7 @@ async function parseDeeplink({
   origin: string;
   browserCallBack?: (url: string) => void;
   onHandled?: () => void;
+  isColdStart?: boolean;
   mode?: DeeplinkParseMode;
   processedTraceToken?: DeeplinkTraceToken | null;
 }): Promise<boolean | DeeplinkIntent | null> {
@@ -60,9 +64,21 @@ async function parseDeeplink({
 
     const wcURL = params?.uri || urlObj.href;
 
-    switch (urlObj.protocol.replace(':', '')) {
+    switch (protocol) {
       /* eslint-disable no-fallthrough */
       case PROTOCOLS.METAMASK:
+        if (
+          origin === AppConstants.DEEPLINKS.ORIGIN_PUSH_NOTIFICATION &&
+          urlObj.hostname === WALLET_ACTIVITY_DETAILS_HOST
+        ) {
+          return handleWalletActivityPush({
+            activityDetailsPath: urlObj.query,
+            mode,
+            handled,
+            processedTraceToken,
+          });
+        }
+      // Intentional fallthrough: other metamask:// links rewrite to https:// and route via handleUniversalLink.
       case PROTOCOLS.HTTP:
       case PROTOCOLS.HTTPS: {
         // Attempts to replace the metamask protocol with the https protocol so that it is compatible with handleUniversalLink
@@ -78,6 +94,7 @@ async function parseDeeplink({
           browserCallBack,
           url: mappedUrl,
           source: origin,
+          isColdStart,
           mode,
         });
 
@@ -142,7 +159,7 @@ async function parseDeeplink({
           return null;
         }
         handled();
-        handleSolanaUrl({ url }).catch((err) => {
+        handleSolanaUrl({ url, origin }).catch((err) => {
           Logger.error(err, 'Error handling solana url');
         });
         endDeeplinkProcessedTrace({

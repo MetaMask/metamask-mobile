@@ -13,10 +13,8 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
-import { useTailwind } from '@metamask/design-system-twrnc-preset';
 
 import { strings } from '../../../../../../locales/i18n';
 import {
@@ -24,19 +22,26 @@ import {
   BoxAlignItems,
   BoxFlexDirection,
   BoxJustifyContent,
+  BottomSheet,
   BottomSheetFooter,
-  ButtonsAlignment,
+  type BottomSheetRef,
   Button,
-  ButtonBase,
-  ButtonBaseSize,
+  ButtonIcon,
+  ButtonIconSize,
+  ButtonIconVariant,
   ButtonSize,
   ButtonVariant,
-  HeaderStandard,
+  FontWeight,
   HelpText,
   HelpTextSeverity,
+  Icon,
+  IconColor,
+  IconName,
+  IconSize,
   KeyValueRow,
   KeyValueRowVariant,
   Label,
+  SectionDivider,
   Text,
   TextColor,
   TextField,
@@ -62,50 +67,106 @@ import {
 import { usePerpsTPSLForm } from '../../hooks/usePerpsTPSLForm';
 import { usePerpsLiquidationPrice } from '../../hooks/usePerpsLiquidationPrice';
 import {
+  formatLiquidationDistance,
   formatPerpsFiat,
   PRICE_RANGES_UNIVERSAL,
   PRICE_RANGES_MINIMAL_VIEW,
 } from '../../utils/formatUtils';
 import { toPerpsEntryAttribution } from '../../utils/perpsAnalyticsAttribution';
 import { TP_SL_VIEW_CONFIG } from '../../constants/perpsConfig';
+import { useSelector } from 'react-redux';
+import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+
+/**
+ * Await a dismissal that may never call back.
+ *
+ * Resolves on the dismissal callback, or on
+ * {@link TP_SL_VIEW_CONFIG.DismissTimeoutMs}, whichever lands first, and only
+ * ever once. The timer is cleared when the dismissal wins so a confirmed edit
+ * does not leave it pending.
+ *
+ * @param dismiss - Dismissal that takes a post-dismiss callback.
+ * @returns Resolves once the route has dismissed, or the wait has expired.
+ */
+export function waitForDismissal(dismiss: (afterDismiss: () => void) => void) {
+  let expiryTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const dismissed = new Promise<void>((resolve) => {
+    dismiss(resolve);
+  });
+  const expired = new Promise<void>((resolve) => {
+    expiryTimer = setTimeout(resolve, TP_SL_VIEW_CONFIG.DismissTimeoutMs);
+  });
+
+  return Promise.race([dismissed, expired]).finally(() => {
+    clearTimeout(expiryTimer);
+  });
+}
+
+/** Button tertiary text color must resolve per press state. */
+const getClearTextClassName = () => 'text-primary-default';
+
+const PRICE_PLACEHOLDER = '0.00';
+const PERCENTAGE_PLACEHOLDER = '0';
 
 const priceKeyTextProps = {
-  variant: TextVariant.BodyMd,
+  variant: TextVariant.BodySm,
+  fontWeight: FontWeight.Medium,
   color: TextColor.TextAlternative,
 } as const;
 
 const priceValueTextProps = {
   variant: TextVariant.BodyMd,
+  fontWeight: FontWeight.Medium,
   color: TextColor.TextDefault,
 } as const;
 
 /**
- * Compact +/− control for %RoE fields. ButtonBase defaults to `self-start`,
- * which pins the chip to the top of TextField's 48px row; force center so it
- * lines up with the $ prefix, input text, and % suffix.
+ * Compact +/− control for %RoE fields. Force center so it lines up with the
+ * $ prefix, input text, and % suffix.
  */
+const getRoeSignIconColor = (
+  sign: '+' | '-',
+  isNeutral: boolean,
+): IconColor => {
+  if (isNeutral) {
+    return IconColor.IconDefault;
+  }
+
+  return sign === '+' ? IconColor.SuccessDefault : IconColor.ErrorDefault;
+};
+
 const RoeSignBadge: React.FC<{
   sign: '+' | '-';
   onPress: () => void;
   testID: string;
   accessibilityLabel: string;
   isDisabled: boolean;
-}> = ({ sign, onPress, testID, accessibilityLabel, isDisabled }) => (
-  <ButtonBase
-    size={ButtonBaseSize.Sm}
+  isNeutral?: boolean;
+}> = ({
+  sign,
+  onPress,
+  testID,
+  accessibilityLabel,
+  isDisabled,
+  isNeutral = false,
+}) => (
+  <ButtonIcon
+    size={ButtonIconSize.Sm}
+    variant={ButtonIconVariant.Filled}
+    iconName={sign === '+' ? IconName.Add : IconName.Minus}
+    iconProps={{
+      size: IconSize.Sm,
+      color: getRoeSignIconColor(sign, isNeutral),
+    }}
     isDisabled={isDisabled}
     onPress={onPress}
     testID={testID}
-    accessibilityRole="button"
     accessibilityLabel={accessibilityLabel}
-    twClassName="h-6 min-w-6 shrink-0 self-center rounded-md bg-muted px-1"
-    textProps={{
-      variant: TextVariant.BodyMd,
-      color: sign === '+' ? TextColor.SuccessDefault : TextColor.ErrorDefault,
-    }}
-  >
-    {sign}
-  </ButtonBase>
+    accessibilityValue={{ text: sign }}
+    className="shrink-0 self-center"
+  />
 );
 
 /**
@@ -117,40 +178,73 @@ const SectionHelpText: React.FC<{
   errorMessage?: string;
   expectedMessage?: string;
   errorTestID?: string;
-}> = ({ errorMessage, expectedMessage, errorTestID }) => (
-  <Box>
-    <HelpText
-      severity={HelpTextSeverity.Danger}
-      showIcon
-      twClassName="opacity-0"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
-      {errorMessage ?? '\u00A0'}
-    </HelpText>
-    {errorMessage ? (
-      <Box twClassName="absolute inset-x-0 top-0">
-        <HelpText
-          severity={HelpTextSeverity.Danger}
-          showIcon
-          testID={errorTestID}
-        >
-          {errorMessage}
-        </HelpText>
-      </Box>
-    ) : expectedMessage ? (
-      <Box twClassName="absolute inset-x-0 top-0">
-        <HelpText>{expectedMessage}</HelpText>
-      </Box>
-    ) : null}
-  </Box>
-);
+}> = ({ errorMessage, expectedMessage, errorTestID }) => {
+  // Renders nothing while both messages are absent, trading a shift when one
+  // appears for the vertical space the sheet does not have.
+  if (!errorMessage && !expectedMessage) {
+    return null;
+  }
+
+  return (
+    <Box>
+      <HelpText
+        severity={HelpTextSeverity.Danger}
+        showIcon
+        className="opacity-0"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        {errorMessage ?? '\u00A0'}
+      </HelpText>
+      {errorMessage ? (
+        <Box className="absolute inset-x-0 top-0">
+          <HelpText
+            severity={HelpTextSeverity.Danger}
+            showIcon
+            testID={errorTestID}
+          >
+            {errorMessage}
+          </HelpText>
+        </Box>
+      ) : expectedMessage ? (
+        <Box className="absolute inset-x-0 top-0">
+          <HelpText>{expectedMessage}</HelpText>
+        </Box>
+      ) : null}
+    </Box>
+  );
+};
 
 const PerpsTPSLView: React.FC = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const route = useRoute<RouteProp<PerpsNavigationParamList, 'PerpsTPSL'>>();
-  const tw = useTailwind();
   const { playImpact, playSelection } = useHaptics();
+
+  const sheetRef = useRef<BottomSheetRef>(null);
+  // A close already in flight makes BottomSheet drop any later close callback,
+  // so a second dismissal would never settle and would fall through to the
+  // timeout. Tracked here so Save cannot submit an edit Cancel already discarded.
+  const closingRef = useRef(false);
+
+  // The sheet plays its close animation before the route pops. It must dismiss
+  // before `onConfirm` runs — see the Android Fabric note in handleConfirm.
+  const dismiss = useCallback(
+    (afterDismiss?: () => void) => {
+      closingRef.current = true;
+      // The sheet pops the route from its close-animation callback, so work
+      // that must not race the transition has to run from there rather than
+      // beside it. With no ref attached there is no animation to wait on, so
+      // pop the route directly rather than dropping the callback.
+      if (sheetRef.current) {
+        sheetRef.current.onCloseBottomSheet(afterDismiss);
+        return;
+      }
+      navigation.goBack();
+      afterDismiss?.();
+    },
+    [navigation],
+  );
 
   // Extract params from navigation route
   const {
@@ -161,11 +255,14 @@ const PerpsTPSLView: React.FC = () => {
     initialTakeProfitPrice,
     initialStopLossPrice,
     leverage: propLeverage,
+    marginMode = 'isolated',
     orderType,
     limitPrice,
     amount,
     szDecimals,
     enableHaptics = false,
+    onBeforeConfirm,
+    isPositionReviewCurrent,
     onConfirm,
   } = route.params;
 
@@ -188,6 +285,7 @@ const PerpsTPSLView: React.FC = () => {
   // Subscribe to real-time price only when we have an asset
   // Use throttle for TP/SL screen to reduce re-renders
   const priceData = usePerpsLivePrices({
+    providerId: position?.providerId,
     symbols: asset ? [asset] : [],
     throttleMs: TP_SL_VIEW_CONFIG.PriceThrottleMs,
   });
@@ -252,7 +350,12 @@ const PerpsTPSLView: React.FC = () => {
 
   // Calculate liquidation price for new orders (when there's no existing position)
   const shouldCalculateLiquidation =
-    !position && currentPrice > 0 && propLeverage && actualDirection && asset;
+    marginMode !== 'cross' &&
+    !position &&
+    currentPrice > 0 &&
+    propLeverage &&
+    actualDirection &&
+    asset;
   const { liquidationPrice: calculatedLiquidationPrice } =
     usePerpsLiquidationPrice({
       entryPrice: shouldCalculateLiquidation ? currentPrice : 0,
@@ -341,10 +444,16 @@ const PerpsTPSLView: React.FC = () => {
     usePerpsLivePositions({
       throttleMs: TP_SL_VIEW_CONFIG.PositionThrottleMs,
     });
+  const isPositionReviewUnavailable =
+    position !== undefined &&
+    isPositionReviewCurrent !== undefined &&
+    isPositionReviewCurrent(position) !== true;
   const isPositionGone =
     isEditingExistingPosition &&
-    !isPositionsLoading &&
-    !livePositions.some((p) => p.symbol === position.symbol);
+    (isPositionReviewCurrent !== undefined
+      ? isPositionReviewUnavailable
+      : !isPositionsLoading &&
+        !livePositions.some((p) => p.symbol === position.symbol));
   const tpslScreenType = isEditingExistingPosition
     ? PERPS_EVENT_VALUE.SCREEN_TYPE.EDIT_TPSL
     : PERPS_EVENT_VALUE.SCREEN_TYPE.CREATE_TPSL;
@@ -366,14 +475,6 @@ const PerpsTPSLView: React.FC = () => {
         : PERPS_EVENT_VALUE.SOURCE.TRADE_SCREEN,
     },
   });
-
-  // Handle back button press
-  const handleBack = useCallback(() => {
-    if (enableHaptics) {
-      playImpact(ImpactMoment.PageNavigation).catch(() => undefined);
-    }
-    navigation.goBack();
-  }, [enableHaptics, navigation, playImpact]);
 
   const scrollFocusedSectionIntoView = useCallback((inputType: string) => {
     const sectionRef =
@@ -542,7 +643,25 @@ const PerpsTPSLView: React.FC = () => {
   }, [focusedInput]);
 
   const handleConfirm = useCallback(async () => {
-    if (!hasChanges || !isValid || isUpdating || isPositionGone) {
+    if (
+      closingRef.current ||
+      !hasChanges ||
+      !isValid ||
+      isUpdating ||
+      isPositionGone
+    ) {
+      return;
+    }
+
+    if (
+      position !== undefined &&
+      isPositionReviewCurrent !== undefined &&
+      isPositionReviewCurrent(position) !== true
+    ) {
+      return;
+    }
+
+    if (onBeforeConfirm !== undefined && onBeforeConfirm() !== true) {
       return;
     }
 
@@ -592,7 +711,12 @@ const PerpsTPSLView: React.FC = () => {
     // Dismiss first (same as PerpsClosePositionView). Updating while this
     // screen is still dismissing crashes Android Fabric under nav v7 —
     // optimistic parent re-render races react-native-screens' transition.
-    navigation.goBack();
+    //
+    // The sheet can drop its close callback — a close already in flight returns
+    // before storing it — so this settles on a timer too. Waiting forever would
+    // strand the update behind a spinner, which is worse than confirming a beat
+    // early.
+    await waitForDismissal(dismiss);
 
     // Pass position from route params so the callback always has the correct position (avoids "No position found" when parent ref is stale)
     await onConfirm(
@@ -605,9 +729,11 @@ const PerpsTPSLView: React.FC = () => {
     focusedInput,
     takeProfitPrice,
     stopLossPrice,
+    onBeforeConfirm,
+    isPositionReviewCurrent,
     onConfirm,
     dismissKeypad,
-    navigation,
+    dismiss,
     actualDirection,
     position,
     takeProfitPercentage,
@@ -712,52 +838,25 @@ const PerpsTPSLView: React.FC = () => {
     ],
   );
 
-  // Wrapper handlers to dismiss keyboard before clearing
+  // Clear responds on the first tap, so it keeps the keypad open and the
+  // keypad closes only via Done.
   const handleTakeProfitClear = useCallback(() => {
-    if (focusedInput) {
-      dismissKeypad();
-    }
     if (enableHaptics) {
       playSelection().catch(() => undefined);
     }
     handleTakeProfitOff();
-  }, [
-    focusedInput,
-    dismissKeypad,
-    enableHaptics,
-    handleTakeProfitOff,
-    playSelection,
-  ]);
+  }, [enableHaptics, handleTakeProfitOff, playSelection]);
 
   const handleStopLossClear = useCallback(() => {
-    if (focusedInput) {
-      dismissKeypad();
-    }
     if (enableHaptics) {
       playSelection().catch(() => undefined);
     }
     handleStopLossOff();
-  }, [
-    focusedInput,
-    dismissKeypad,
-    enableHaptics,
-    handleStopLossOff,
-    playSelection,
-  ]);
-
-  const cancelButtonProps = useMemo(
-    () => ({
-      children: strings('perps.tpsl.cancel'),
-      onPress: handleBack,
-      size: ButtonSize.Lg,
-      testID: PerpsTPSLViewSelectorsIDs.CANCEL_BUTTON,
-    }),
-    [handleBack],
-  );
+  }, [enableHaptics, handleStopLossOff, playSelection]);
 
   const setButtonProps = useMemo(
     () => ({
-      children: strings('perps.tpsl.set'),
+      children: strings('perps.order.tpsl_modal.save'),
       onPress: handleConfirm,
       size: ButtonSize.Lg,
       isDisabled: confirmDisabled,
@@ -767,15 +866,32 @@ const PerpsTPSLView: React.FC = () => {
     [handleConfirm, confirmDisabled, isUpdating],
   );
 
-  const doneButtonProps = useMemo(
-    () => ({
-      children: strings('perps.tpsl.done'),
-      onPress: dismissKeypad,
-      size: ButtonSize.Lg,
-      testID: PerpsTPSLViewSelectorsIDs.DONE_BUTTON,
-    }),
-    [dismissKeypad],
-  );
+  const keypadPresets = useMemo(() => {
+    if (!focusedInput) {
+      return [];
+    }
+
+    const isTakeProfit =
+      focusedInput === 'takeProfitPrice' ||
+      focusedInput === 'takeProfitPercentage';
+
+    if (isTakeProfit) {
+      return TP_SL_VIEW_CONFIG.TakeProfitRoePresets.map((percentage) => ({
+        key: `take-profit-${percentage}`,
+        // Take profit presets are stored unsigned, stop loss presets negative.
+        label: `+${percentage}%`,
+        testID: getPerpsTPSLViewSelector.takeProfitPercentageButton(percentage),
+        onPress: () => handleTakeProfitPresetPress(percentage),
+      }));
+    }
+
+    return TP_SL_VIEW_CONFIG.StopLossRoePresets.map((percentage) => ({
+      key: `stop-loss-${percentage}`,
+      label: `${percentage}%`,
+      testID: getPerpsTPSLViewSelector.stopLossPercentageButton(percentage),
+      onPress: () => handleStopLossPresetPress(percentage),
+    }));
+  }, [focusedInput, handleStopLossPresetPress, handleTakeProfitPresetPress]);
 
   const entryPriceDisplay =
     position &&
@@ -795,15 +911,25 @@ const PerpsTPSLView: React.FC = () => {
         })
       : PERPS_CONSTANTS.FallbackPriceDisplay;
 
-  const liquidationPriceDisplay =
+  const hasLiquidationPrice =
     displayLiquidationPrice !== undefined &&
     displayLiquidationPrice !== null &&
     displayLiquidationPrice !== 'null' &&
-    displayLiquidationPrice !== '0.00'
-      ? formatPerpsFiat(displayLiquidationPrice, {
-          ranges: PRICE_RANGES_UNIVERSAL,
-        })
-      : PERPS_CONSTANTS.FallbackPriceDisplay;
+    displayLiquidationPrice !== '0.00';
+
+  const liquidationPriceDisplay = hasLiquidationPrice
+    ? formatPerpsFiat(displayLiquidationPrice, {
+        ranges: PRICE_RANGES_UNIVERSAL,
+      })
+    : PERPS_CONSTANTS.FallbackPriceDisplay;
+
+  const liquidationDistanceDisplay = useMemo(() => {
+    if (!hasLiquidationPrice) {
+      return undefined;
+    }
+    // Core distance; undefined while either price is unknown.
+    return formatLiquidationDistance(currentPrice, displayLiquidationPrice);
+  }, [currentPrice, displayLiquidationPrice, hasLiquidationPrice]);
 
   const takeProfitHasError = !isValid && Boolean(takeProfitError);
   const stopLossHasError = !isValid && Boolean(stopLossError);
@@ -825,33 +951,105 @@ const PerpsTPSLView: React.FC = () => {
           }),
         });
 
-  return (
-    <SafeAreaView
-      style={tw.style('flex-1 bg-default')}
-      edges={['bottom']}
-      testID={PerpsTPSLViewSelectorsIDs.BOTTOM_SHEET}
-    >
-      <HeaderStandard
-        includesTopInset
-        title={strings('perps.tpsl.title')}
-        onBack={handleBack}
-        backButtonProps={{ testID: PerpsTPSLViewSelectorsIDs.BACK_BUTTON }}
+  // ButtonTertiary hardcodes `text-default` through `textClassName`, which
+  // beats `textProps.color`, so the blue has to come through that same prop.
+  const clearColorProps = { textClassName: getClearTextClassName };
+
+  // Spread rather than pass `undefined`, which would wipe out Label's own
+  // BodyMd default instead of falling back to it.
+  const sectionLabelProps = {
+    color: TextColor.TextAlternative,
+    variant: TextVariant.BodySm,
+    fontWeight: FontWeight.Medium,
+  };
+
+  const reviewFooter = (
+    <BottomSheetFooter primaryButtonProps={setButtonProps} />
+  );
+
+  const keypad = (
+    <Box className="bg-default px-4 pt-2">
+      <Keypad
+        value={(() => {
+          if (focusedInput === 'takeProfitPrice') return takeProfitPrice;
+          if (focusedInput === 'takeProfitPercentage')
+            return formattedTakeProfitPercentage;
+          if (focusedInput === 'stopLossPrice') return stopLossPrice;
+          return formattedStopLossPercentage;
+        })()}
+        onChange={handleKeypadChange}
+        currency={TP_SL_VIEW_CONFIG.KeypadCurrencyCode}
+        decimals={
+          focusedInput === 'takeProfitPercentage' ||
+          focusedInput === 'stopLossPercentage'
+            ? TP_SL_VIEW_CONFIG.KeypadDecimals
+            : keypadDecimals
+        }
       />
+    </Box>
+  );
+
+  let footerContent: React.ReactNode = reviewFooter;
+  if (focusedInput) {
+    footerContent = (
+      <>
+        {reviewFooter}
+        <Box className="flex-row gap-2 px-4 pt-3">
+          {keypadPresets.map((preset) => (
+            <Button
+              key={preset.key}
+              variant={ButtonVariant.Secondary}
+              size={ButtonSize.Sm}
+              // ButtonBase hardcodes px-4, which clips these labels once five
+              // buttons share the row. Trim the padding so the text governs.
+              className="flex-1 px-2"
+              onPress={preset.onPress}
+              testID={preset.testID}
+              isDisabled={inputsDisabled}
+            >
+              {preset.label}
+            </Button>
+          ))}
+          <Button
+            variant={ButtonVariant.Secondary}
+            size={ButtonSize.Sm}
+            className="px-3"
+            onPress={dismissKeypad}
+            testID={PerpsTPSLViewSelectorsIDs.DONE_BUTTON}
+          >
+            {strings('perps.tpsl.done')}
+          </Button>
+        </Box>
+        {keypad}
+      </>
+    );
+  }
+
+  const body = (
+    <>
       <ScrollView
         ref={scrollViewRef}
-        style={tw.style('flex-1')}
-        contentContainerStyle={tw.style('grow')}
         onScroll={handleScroll}
         scrollEventThrottle={16}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Box twClassName="flex-1" testID="scroll-content">
+        <Box testID="scroll-content">
+          {isPositionReviewUnavailable && (
+            <HelpText
+              severity={HelpTextSeverity.Warning}
+              showIcon
+              testID={PerpsTPSLViewSelectorsIDs.RECOVERY_REVIEW_EXPIRED}
+            >
+              {strings('perps.recovery.review_expired')}
+            </HelpText>
+          )}
           {/* Current price and liquidation price info */}
-          <Box twClassName="mb-6 gap-2">
+          <Box>
             {position && (
               <KeyValueRow
                 variant={KeyValueRowVariant.Summary}
+                className="h-8"
                 keyLabel={strings('perps.tpsl.entry_price')}
                 value={entryPriceDisplay}
                 keyTextProps={priceKeyTextProps}
@@ -860,6 +1058,7 @@ const PerpsTPSLView: React.FC = () => {
             )}
             <KeyValueRow
               variant={KeyValueRowVariant.Summary}
+              className="h-8"
               keyLabel={
                 orderType === 'limit' &&
                 limitPrice &&
@@ -873,67 +1072,79 @@ const PerpsTPSLView: React.FC = () => {
             />
             <KeyValueRow
               variant={KeyValueRowVariant.Summary}
+              className="h-8"
               keyLabel={strings('perps.tpsl.liquidation_price')}
-              value={liquidationPriceDisplay}
+              value={
+                liquidationDistanceDisplay ? (
+                  <Box
+                    flexDirection={BoxFlexDirection.Row}
+                    alignItems={BoxAlignItems.Center}
+                    gap={1}
+                    accessible={false}
+                    testID={PerpsTPSLViewSelectorsIDs.LIQUIDATION_DISTANCE}
+                  >
+                    <Text {...priceValueTextProps}>
+                      {liquidationPriceDisplay}
+                    </Text>
+                    <Icon
+                      name={
+                        actualDirection === 'long'
+                          ? IconName.TrendDown
+                          : IconName.TrendUp
+                      }
+                      size={IconSize.Sm}
+                      color={IconColor.IconAlternative}
+                    />
+                    <Text
+                      variant={TextVariant.BodyMd}
+                      fontWeight={FontWeight.Medium}
+                      color={TextColor.TextAlternative}
+                    >
+                      {liquidationDistanceDisplay}
+                    </Text>
+                  </Box>
+                ) : (
+                  liquidationPriceDisplay
+                )
+              }
               keyTextProps={priceKeyTextProps}
               valueTextProps={priceValueTextProps}
             />
           </Box>
 
+          {/* Spacing lives on the divider so it sits equidistant from the
+              rows either side of it. */}
+          <SectionDivider className="my-4" />
+
           {/* Take Profit Section */}
           <View ref={takeProfitSectionRef} collapsable={false}>
-            <Box twClassName="mb-6 px-4">
+            <Box className="mb-2 px-4">
               <Box
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
                 justifyContent={BoxJustifyContent.Between}
-                twClassName="mb-2 -mr-3 min-h-8"
+                className="-mr-3 mb-2 min-h-8"
               >
-                <Label>
+                <Label {...sectionLabelProps}>
                   {actualDirection === 'short'
                     ? strings('perps.tpsl.take_profit_short')
                     : strings('perps.tpsl.take_profit_long')}
                 </Label>
-                {Boolean(takeProfitPrice) && (
-                  <Button
-                    variant={ButtonVariant.Tertiary}
-                    size={ButtonSize.Sm}
-                    onPress={handleTakeProfitClear}
-                    isDisabled={inputsDisabled}
-                    testID={PerpsTPSLViewSelectorsIDs.TAKE_PROFIT_CLEAR_BUTTON}
-                  >
-                    {strings('perps.tpsl.clear')}
-                  </Button>
-                )}
+                <Button
+                  variant={ButtonVariant.Tertiary}
+                  size={ButtonSize.Sm}
+                  onPress={handleTakeProfitClear}
+                  isDisabled={inputsDisabled}
+                  {...clearColorProps}
+                  testID={PerpsTPSLViewSelectorsIDs.TAKE_PROFIT_CLEAR_BUTTON}
+                >
+                  {strings('perps.tpsl.clear')}
+                </Button>
               </Box>
 
-              <Box
-                flexDirection={BoxFlexDirection.Row}
-                twClassName="mb-3 gap-2"
-              >
-                {TP_SL_VIEW_CONFIG.TakeProfitRoePresets.map((percentage) => (
-                  <Button
-                    key={percentage}
-                    variant={ButtonVariant.Secondary}
-                    size={ButtonSize.Md}
-                    twClassName="flex-1"
-                    onPress={() => handleTakeProfitPresetPress(percentage)}
-                    testID={getPerpsTPSLViewSelector.takeProfitPercentageButton(
-                      percentage,
-                    )}
-                    isDisabled={inputsDisabled}
-                  >
-                    {`+${percentage}%`}
-                  </Button>
-                ))}
-              </Box>
-
-              <Box
-                flexDirection={BoxFlexDirection.Row}
-                twClassName="mb-2 gap-2"
-              >
+              <Box flexDirection={BoxFlexDirection.Row} className="mb-2 gap-2">
                 <TextField
-                  twClassName="flex-1"
+                  className="flex-1"
                   inputRef={takeProfitPriceRef}
                   isError={takeProfitHasError}
                   value={takeProfitPrice}
@@ -942,7 +1153,7 @@ const PerpsTPSLView: React.FC = () => {
                     if (digitCount > TP_SL_VIEW_CONFIG.MaxInputDigits) return;
                     handleTakeProfitPriceChange(text);
                   }}
-                  placeholder={strings('perps.tpsl.trigger_price_placeholder')}
+                  placeholder={PRICE_PLACEHOLDER}
                   isDisabled={inputsDisabled}
                   onFocus={() => {
                     handleInputFocus('takeProfitPrice');
@@ -962,7 +1173,7 @@ const PerpsTPSLView: React.FC = () => {
                   }}
                 />
                 <TextField
-                  twClassName="flex-1"
+                  className="flex-1"
                   inputRef={takeProfitPercentageRef}
                   isError={takeProfitHasError}
                   value={formattedTakeProfitPercentage}
@@ -971,11 +1182,7 @@ const PerpsTPSLView: React.FC = () => {
                     if (digitCount > TP_SL_VIEW_CONFIG.MaxInputDigits) return;
                     handleTakeProfitPercentageChange(text);
                   }}
-                  placeholder={
-                    takeProfitSign === '-'
-                      ? strings('perps.tpsl.loss_roe_placeholder')
-                      : strings('perps.tpsl.profit_roe_placeholder')
-                  }
+                  placeholder={PERCENTAGE_PLACEHOLDER}
                   isDisabled={inputsDisabled}
                   onFocus={() => {
                     handleInputFocus('takeProfitPercentage');
@@ -992,6 +1199,7 @@ const PerpsTPSLView: React.FC = () => {
                         'perps.tpsl.toggle_take_profit_sign',
                       )}
                       isDisabled={inputsDisabled}
+                      isNeutral
                     />
                   }
                   endAccessory={
@@ -1028,58 +1236,33 @@ const PerpsTPSLView: React.FC = () => {
 
           {/* Stop Loss Section */}
           <View ref={stopLossSectionRef} collapsable={false}>
-            <Box twClassName="mb-6 px-4">
+            <Box className="mb-2 px-4">
               <Box
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
                 justifyContent={BoxJustifyContent.Between}
-                twClassName="mb-2 -mr-3 min-h-8"
+                className="-mr-3 mb-2 min-h-8"
               >
-                <Label>
+                <Label {...sectionLabelProps}>
                   {actualDirection === 'short'
                     ? strings('perps.tpsl.stop_loss_short')
                     : strings('perps.tpsl.stop_loss_long')}
                 </Label>
-                {Boolean(stopLossPrice) && (
-                  <Button
-                    variant={ButtonVariant.Tertiary}
-                    size={ButtonSize.Sm}
-                    onPress={handleStopLossClear}
-                    isDisabled={inputsDisabled}
-                    testID={PerpsTPSLViewSelectorsIDs.STOP_LOSS_CLEAR_BUTTON}
-                  >
-                    {strings('perps.tpsl.clear')}
-                  </Button>
-                )}
+                <Button
+                  variant={ButtonVariant.Tertiary}
+                  size={ButtonSize.Sm}
+                  onPress={handleStopLossClear}
+                  isDisabled={inputsDisabled}
+                  {...clearColorProps}
+                  testID={PerpsTPSLViewSelectorsIDs.STOP_LOSS_CLEAR_BUTTON}
+                >
+                  {strings('perps.tpsl.clear')}
+                </Button>
               </Box>
 
-              <Box
-                flexDirection={BoxFlexDirection.Row}
-                twClassName="mb-3 gap-2"
-              >
-                {TP_SL_VIEW_CONFIG.StopLossRoePresets.map((percentage) => (
-                  <Button
-                    key={percentage}
-                    variant={ButtonVariant.Secondary}
-                    size={ButtonSize.Md}
-                    twClassName="flex-1"
-                    onPress={() => handleStopLossPresetPress(percentage)}
-                    testID={getPerpsTPSLViewSelector.stopLossPercentageButton(
-                      percentage,
-                    )}
-                    isDisabled={inputsDisabled}
-                  >
-                    {`${percentage}%`}
-                  </Button>
-                ))}
-              </Box>
-
-              <Box
-                flexDirection={BoxFlexDirection.Row}
-                twClassName="mb-2 gap-2"
-              >
+              <Box flexDirection={BoxFlexDirection.Row} className="mb-2 gap-2">
                 <TextField
-                  twClassName="flex-1"
+                  className="flex-1"
                   inputRef={stopLossPriceRef}
                   isError={stopLossHasError}
                   value={stopLossPrice}
@@ -1088,7 +1271,7 @@ const PerpsTPSLView: React.FC = () => {
                     if (digitCount > TP_SL_VIEW_CONFIG.MaxInputDigits) return;
                     handleStopLossPriceChange(text);
                   }}
-                  placeholder={strings('perps.tpsl.trigger_price_placeholder')}
+                  placeholder={PRICE_PLACEHOLDER}
                   isDisabled={inputsDisabled}
                   onFocus={() => {
                     handleInputFocus('stopLossPrice');
@@ -1108,7 +1291,7 @@ const PerpsTPSLView: React.FC = () => {
                   }}
                 />
                 <TextField
-                  twClassName="flex-1"
+                  className="flex-1"
                   inputRef={stopLossPercentageRef}
                   isError={stopLossHasError}
                   value={formattedStopLossPercentage}
@@ -1117,11 +1300,7 @@ const PerpsTPSLView: React.FC = () => {
                     if (digitCount > TP_SL_VIEW_CONFIG.MaxInputDigits) return;
                     handleStopLossPercentageChange(text);
                   }}
-                  placeholder={
-                    stopLossSign === '+'
-                      ? strings('perps.tpsl.gain_roe_placeholder')
-                      : strings('perps.tpsl.loss_roe_placeholder')
-                  }
+                  placeholder={PERCENTAGE_PLACEHOLDER}
                   isDisabled={inputsDisabled}
                   onFocus={() => {
                     handleInputFocus('stopLossPercentage');
@@ -1138,6 +1317,7 @@ const PerpsTPSLView: React.FC = () => {
                         'perps.tpsl.toggle_stop_loss_sign',
                       )}
                       isDisabled={inputsDisabled}
+                      isNeutral
                     />
                   }
                   endAccessory={
@@ -1172,40 +1352,26 @@ const PerpsTPSLView: React.FC = () => {
         </Box>
       </ScrollView>
 
-      <Box twClassName="px-0 pb-4 w-full" onLayout={handleKeypadFooterLayout}>
-        {focusedInput ? (
-          <>
-            <BottomSheetFooter primaryButtonProps={doneButtonProps} />
-            <Box twClassName="px-4 pt-2 bg-default">
-              <Keypad
-                value={(() => {
-                  if (focusedInput === 'takeProfitPrice')
-                    return takeProfitPrice;
-                  if (focusedInput === 'takeProfitPercentage')
-                    return formattedTakeProfitPercentage;
-                  if (focusedInput === 'stopLossPrice') return stopLossPrice;
-                  return formattedStopLossPercentage;
-                })()}
-                onChange={handleKeypadChange}
-                currency={TP_SL_VIEW_CONFIG.KeypadCurrencyCode}
-                decimals={
-                  focusedInput === 'takeProfitPercentage' ||
-                  focusedInput === 'stopLossPercentage'
-                    ? TP_SL_VIEW_CONFIG.KeypadDecimals
-                    : keypadDecimals
-                }
-              />
-            </Box>
-          </>
-        ) : (
-          <BottomSheetFooter
-            buttonsAlignment={ButtonsAlignment.Horizontal}
-            secondaryButtonProps={cancelButtonProps}
-            primaryButtonProps={setButtonProps}
-          />
-        )}
+      <Box className="w-full px-0 pb-4" onLayout={handleKeypadFooterLayout}>
+        {footerContent}
       </Box>
-    </SafeAreaView>
+    </>
+  );
+
+  return (
+    <BottomSheet
+      ref={sheetRef}
+      goBack={navigation.goBack}
+      // The dialog surface defaults to `bg-elevated1`; this sheet sits on
+      // `background.default`.
+      className="bg-default"
+      testID={PerpsTPSLViewSelectorsIDs.BOTTOM_SHEET}
+    >
+      <BottomSheetHeaderGlass isGlass={isGlassHeader}>
+        {strings('perps.tpsl.title')}
+      </BottomSheetHeaderGlass>
+      {body}
+    </BottomSheet>
   );
 };
 

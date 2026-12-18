@@ -67,7 +67,7 @@ function TokenNetworkFilterBar({
         isActive={isAllSelected}
         onPress={handleAllPress}
         size={ButtonSize.Md}
-        style={tw.style('rounded-xl py-2 px-3')}
+        style={tw.style('rounded-full py-2 px-4')}
         accessibilityLabel={allNetworksLabel}
       />
       {networks.map((chainId) => {
@@ -94,7 +94,7 @@ function TokenNetworkFilterBar({
                   size={AvatarNetworkSize.Xs}
                   name={displayName}
                   shape={AvatarBaseShape.Square}
-                  twClassName="rounded translate-y-px"
+                  className="translate-y-px rounded"
                 />
                 <Text
                   variant={TextVariant.BodyMd}
@@ -112,7 +112,7 @@ function TokenNetworkFilterBar({
             isActive={isSelected}
             onPress={() => handleNetworkPress(chainId)}
             size={ButtonSize.Md}
-            style={tw.style('rounded-xl py-2 px-3')}
+            style={tw.style('rounded-full py-2 px-4')}
             accessibilityLabel={displayName}
           />
         );

@@ -3,20 +3,25 @@
  */
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
-import type { ReactTestInstance } from 'react-test-renderer';
-import { StyleSheet as ReactNativeStyleSheet } from 'react-native';
+import {
+  StyleSheet as ReactNativeStyleSheet,
+  type StyleProp,
+  type TextStyle,
+} from 'react-native';
 import {
   TransactionStatus,
   TransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
 import { SolScope } from '@metamask/keyring-api';
-import type { ActivityListItem, Status } from '../../../util/activity-adapters';
+import {
+  KALSHI_VENUE_CHAIN_ID,
+  type ActivityListItem,
+  type Status,
+} from '../../../util/activity-adapters';
 import { ActivityListItemRow } from './ActivityListItemRow';
-import { ActivityListItemRowPendingActions } from './ActivityListItemRowPendingActions';
 import { strings } from '../../../../locales/i18n';
 import { getNetworkImageSource } from '../../../util/networks';
-import { hasGasFeeTokenSelected } from '../../Views/confirmations/utils/transaction';
 import {
   selectConversionRateByChainId,
   selectCurrentCurrency,
@@ -180,6 +185,51 @@ jest.mock('../../hooks/useTokensData/useTokensData', () => ({
   useTokensData: jest.fn(() => ({})),
 }));
 
+const mockCachedEvmTransactions = new Map<
+  string,
+  { transactionProtocol?: string }
+>();
+
+jest.mock(
+  '../../Views/ActivityList/hooks/activity/useCachedEvmTransaction',
+  () => ({
+    useCachedEvmTransaction: ({
+      txHash,
+      chainId,
+    }: {
+      txHash?: string;
+      chainId?: string;
+    }) => {
+      const cached = txHash
+        ? mockCachedEvmTransactions.get(txHash.toLowerCase())
+        : undefined;
+      const transactionProtocol = cached?.transactionProtocol;
+      if (!transactionProtocol) {
+        return undefined;
+      }
+
+      return {
+        accountId: 'eip155:0:0x0000000000000000000000000000000000000001',
+        tx: {
+          id: txHash,
+          chainId: chainId ?? 'eip155:1',
+          status: 'confirmed',
+          timestamp: 1,
+          date: new Date(0).toISOString(),
+          from: '0xfrom',
+          to: '0xto',
+          blockNumber: '1',
+          blockHash: '0xblock',
+          value: '0',
+          transactionProtocol,
+        },
+        valueTransfers: [],
+        fee: null,
+      };
+    },
+  }),
+);
+
 jest.mock('../Earn/constants/musd', () => ({
   MUSD_DECIMALS: 6,
   MUSD_TOKEN: { symbol: 'mUSD' },
@@ -326,18 +376,6 @@ jest.mock('@metamask/design-system-react-native', () => {
   };
 });
 
-jest.mock('../StyledButton', () => {
-  const ReactActual = jest.requireActual('react');
-  const { Text: TextActual } = jest.requireActual('react-native');
-  return ({
-    children,
-    onPress,
-  }: {
-    children: React.ReactNode;
-    onPress?: () => void;
-  }) => ReactActual.createElement(TextActual, { onPress }, children);
-});
-
 jest.mock('../../Base/StatusText', () => {
   const ReactActual = jest.requireActual('react');
   const { Text: TextActual } = jest.requireActual('react-native');
@@ -413,6 +451,12 @@ const makeItem = (
     isEarliestNonce: overrides.isEarliestNonce,
   };
 
+  if (overrides.transactionProtocol) {
+    mockCachedEvmTransactions.set(base.hash.toLowerCase(), {
+      transactionProtocol: overrides.transactionProtocol,
+    });
+  }
+
   if (type === 'send' || type === 'receive') {
     return {
       ...base,
@@ -437,14 +481,6 @@ const makeItem = (
     return {
       ...base,
       type,
-      raw: overrides.transactionProtocol
-        ? {
-            type: 'apiEvmTransaction',
-            data: {
-              transactionProtocol: overrides.transactionProtocol,
-            },
-          }
-        : undefined,
       data: {
         sourceToken: overrides.sourceToken as never,
         destinationToken: overrides.destinationToken as never,
@@ -455,14 +491,6 @@ const makeItem = (
   return {
     ...base,
     type,
-    raw: overrides.transactionProtocol
-      ? {
-          type: 'apiEvmTransaction',
-          data: {
-            transactionProtocol: overrides.transactionProtocol,
-          },
-        }
-      : undefined,
     data: {
       from: overrides.from ?? '0xfrom',
       to: overrides.to ?? '0xto',
@@ -473,6 +501,7 @@ const makeItem = (
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockCachedEvmTransactions.clear();
   jest.mocked(selectCurrentCurrency).mockReturnValue('usd');
   jest.mocked(selectConversionRateByChainId).mockReturnValue(2500);
   jest.mocked(selectUSDConversionRateByChainId).mockReturnValue(2500);
@@ -703,7 +732,7 @@ describe('ActivityListItemRow — row content', () => {
     );
 
     expect(getByTestId('activity-title-0xabc').props.children).toBe(
-      'Deposited mUSD',
+      'Added mUSD',
     );
     expect(getByTestId('activity-subtitle-0xabc').props.children).toBe(
       `To: ${strings('transaction_details.label.money_account')}`,
@@ -713,7 +742,29 @@ describe('ActivityListItemRow — row content', () => {
     );
   });
 
-  it('uses deposit copy and hides amounts for a cancelled EOA transfer to Money', () => {
+  it('shows "Adding mUSD" for a pending EOA transfer to Money', () => {
+    const item = makeItem({
+      type: 'send',
+      status: 'pending',
+      from: OWNED_ACCOUNT_ADDRESS,
+      to: MOCK_MONEY_ACCOUNT_ADDRESS,
+      token: {
+        amount: '2500000',
+        decimals: 6,
+        direction: 'out',
+        symbol: 'mUSD',
+      },
+    });
+    const { getByTestId } = render(
+      <ActivityListItemRow item={item} index={0} />,
+    );
+
+    expect(getByTestId('activity-title-0xabc').props.children).toBe(
+      'Adding mUSD',
+    );
+  });
+
+  it('shows "Funding cancelled" and hides amounts for a cancelled EOA transfer to Money', () => {
     const item = makeItem({
       type: 'send',
       status: 'cancelled',
@@ -731,7 +782,7 @@ describe('ActivityListItemRow — row content', () => {
     );
 
     expect(getByTestId('activity-title-0xabc').props.children).toBe(
-      'Deposit cancelled',
+      'Funding cancelled',
     );
     expect(queryByTestId('activity-primary-amount-0xabc')).toBeNull();
     expect(queryByTestId('activity-secondary-amount-0xabc')).toBeNull();
@@ -904,6 +955,52 @@ describe('ActivityListItemRow — row content', () => {
     expect(queryByTestId('activity-secondary-amount-0xlong')).toBeNull();
   });
 
+  it.each(['perpsCloseLong', 'perpsCloseShortStopLoss'] as const)(
+    'displays Unknown for %s without a reported amount',
+    (type) => {
+      const item = {
+        type,
+        chainId: 'eip155:421614',
+        status: 'success',
+        timestamp: 1_700_000_000_000,
+        hash: 'missing-pnl',
+        data: {
+          sourceToken: { amount: '0.008', symbol: 'ETH', direction: 'out' },
+        },
+      } as ActivityListItem;
+
+      const { getByTestId } = render(
+        <ActivityListItemRow item={item} index={0} />,
+      );
+
+      expect(
+        getByTestId('activity-primary-amount-missing-pnl'),
+      ).toHaveTextContent(strings('perps.transactions.unknown_pnl'));
+    },
+  );
+
+  it('preserves a reported zero closing PnL in the activity row', () => {
+    const item = {
+      type: 'perpsCloseLong',
+      chainId: 'eip155:421614',
+      status: 'success',
+      timestamp: 1_700_000_000_000,
+      hash: 'zero-pnl',
+      data: {
+        token: { amount: '0', symbol: 'USD', direction: 'in' },
+        sourceToken: { amount: '0.008', symbol: 'ETH', direction: 'out' },
+      },
+    } as ActivityListItem;
+
+    const { getByTestId } = render(
+      <ActivityListItemRow item={item} index={0} />,
+    );
+
+    expect(getByTestId('activity-primary-amount-zero-pnl')).toHaveTextContent(
+      '+$0.00',
+    );
+  });
+
   it('uses PerpsTokenLogo for market avatars', () => {
     const openLong = {
       type: 'perpsOpenLong',
@@ -1011,7 +1108,7 @@ describe('ActivityListItemRow — row content', () => {
       },
     }) as unknown as ActivityListItem;
 
-  const flattenColor = (node: ReactTestInstance) => {
+  const flattenColor = (node: { props: { style?: StyleProp<TextStyle> } }) => {
     const { StyleSheet } = jest.requireActual('react-native');
     return StyleSheet.flatten(node.props.style).color;
   };
@@ -1309,19 +1406,11 @@ describe('ActivityListItemRow — row content', () => {
       chainId: 'eip155:137',
       status: 'success',
       timestamp: 1_700_000_000_000,
-      raw: {
-        type: 'predictActivity',
-        data: {
-          id: 'p1',
-          providerId: 'polymarket',
-          title: 'Will Spain win the 2026 FIFA World Cup?',
-          icon: 'https://example.com/spain.png',
-          entry: { type: 'buy', timestamp: 1, amount: 3 },
-        },
-      },
       hash: 'predict-1',
       data: {
         token: { amount: '3', symbol: 'USDC', direction: 'out' },
+        eventTitle: 'Will Spain win the 2026 FIFA World Cup?',
+        icon: 'https://example.com/spain.png',
       },
     } as unknown as ActivityListItem;
 
@@ -1339,6 +1428,60 @@ describe('ActivityListItemRow — row content', () => {
       .children as string;
     expect(primary.startsWith('-')).toBe(true);
     expect(primary).toContain('$');
+  });
+
+  describe('Settlement rows', () => {
+    const makeSettlement = (proceeds: string, hash: string) =>
+      ({
+        type: 'predictionSettled',
+        chainId: KALSHI_VENUE_CHAIN_ID,
+        status: 'success',
+        timestamp: 1_700_000_000_000,
+        hash,
+        data: {
+          token: { amount: proceeds, symbol: 'USD', direction: 'in' },
+          eventTitle: 'FIFA World Cup 2026',
+          marketQuestion: 'Will Spain win the 2026 FIFA World Cup?',
+          outcomeLabel: 'Spain',
+          side: 'yes',
+          result: 'yes',
+          shares: '10',
+          icon: 'https://example.com/spain.png',
+        },
+      }) as ActivityListItem;
+
+    it('renders Settled with the market question, signed proceeds, and no network badge', () => {
+      const { getByTestId } = render(
+        <ActivityListItemRow
+          item={makeSettlement('10', 'settled-1')}
+          index={0}
+        />,
+      );
+
+      expect(getByTestId('activity-title-settled-1').props.children).toBe(
+        strings('predict.transactions.settled_title'),
+      );
+      expect(getByTestId('activity-subtitle-settled-1').props.children).toBe(
+        'Will Spain win the 2026 FIFA World Cup?',
+      );
+      expect(
+        getByTestId('activity-primary-amount-settled-1').props.children,
+      ).toBe('+$10.00');
+      expect(getNetworkImageSource).not.toHaveBeenCalled();
+    });
+
+    it('renders zero proceeds of a losing Settlement like other zero domain amounts', () => {
+      const { getByTestId } = render(
+        <ActivityListItemRow
+          item={makeSettlement('0', 'settled-0')}
+          index={0}
+        />,
+      );
+
+      expect(
+        getByTestId('activity-primary-amount-settled-0').props.children,
+      ).toBe('+$0.00');
+    });
   });
 
   it('renders very small funding fees in subscript notation', () => {
@@ -1411,8 +1554,8 @@ describe('ActivityListItemRow — row content', () => {
       type: 'approveSpendingCap',
       status: 'success',
       token: {
-        amount: '115792089237316195423570985.639935',
-        isUnlimitedApproval: true,
+        amount:
+          '115792089237316195423570985008687907853269984665640564039457584007913129639935',
         symbol: 'USDT',
         direction: 'out',
       },
@@ -1795,6 +1938,26 @@ describe('ActivityListItemRow — row content', () => {
     expect(queryByTestId('activity-primary-amount-0xabc')).toBeNull();
   });
 
+  it('renders an NFT send without inventing a zero amount', () => {
+    const item = makeItem({
+      type: 'send',
+      status: 'success',
+      token: {
+        direction: 'out',
+        symbol: 'I Love FLUF',
+        assetType: 'erc1155',
+      },
+    });
+    const { getByTestId, queryByTestId } = render(
+      <ActivityListItemRow item={item} index={0} />,
+    );
+
+    expect(getByTestId('activity-title-0xabc').props.children).toBe(
+      'Sent I Love FLUF',
+    );
+    expect(queryByTestId('activity-primary-amount-0xabc')).toBeNull();
+  });
+
   it('renders a named NFT buy with the collection name and the amount paid', () => {
     const item: ActivityListItem = {
       type: 'nftBuy',
@@ -1959,6 +2122,48 @@ describe('ActivityListItemRow — display currency conversion', () => {
     // 1 USD × (2300 / 2500) = 0.92 in the user's currency, not the raw $1.
     expect(primary).toContain('0.92');
     expect(primary).not.toContain('$');
+  });
+
+  it('converts a Kalshi row, which has no chain, through mainnet rates', () => {
+    mockCurrency.mockReturnValue('eur');
+    mockConversionRate.mockReturnValue(2300);
+    mockUsdConversionRate.mockReturnValue(2500);
+    const placed = {
+      type: 'predictionPlaced',
+      chainId: KALSHI_VENUE_CHAIN_ID,
+      status: 'success',
+      timestamp: 1_700_000_000_000,
+      hash: 'kalshi-trade-1',
+      data: {
+        token: {
+          amount: '10',
+          symbol: 'USD',
+          direction: 'out',
+          amountIsHumanReadable: true,
+        },
+        eventTitle: 'Kansas City at Buffalo',
+      },
+    } as ActivityListItem;
+
+    const { getByTestId } = render(
+      <ActivityListItemRow item={placed} index={0} />,
+    );
+
+    expect(mockConversionRate).toHaveBeenCalledWith(
+      expect.anything(),
+      '0x1',
+      true,
+    );
+    expect(mockUsdConversionRate).toHaveBeenCalledWith(
+      expect.anything(),
+      '0x1',
+    );
+    const primary = getByTestId('activity-primary-amount-kalshi-trade-1').props
+      .children as string;
+    expect(primary.startsWith('-')).toBe(true);
+    // 10 USD × (2300 / 2500) = 9.20 in the user's currency, not "-10 USD".
+    expect(primary).toContain('9.20');
+    expect(primary).not.toContain('USD');
   });
 
   it('omits the domain fiat for a non-USD user when rates are unavailable', () => {
@@ -2182,6 +2387,7 @@ const ALL_KINDS: ActivityListItem['type'][] = [
   'predictionsAddFunds',
   'predictionsWithdrawFunds',
   'predictionClaimWinnings',
+  'predictionSettled',
   'predictionCashedOut',
   'predictionPlaced',
   'perpsAddFunds',
@@ -2247,6 +2453,7 @@ const EXPECTED_TITLES = {
     'transactions.activity_prediction_withdrawal',
   ),
   predictionClaimWinnings: strings('predict.transactions.claim_title'),
+  predictionSettled: strings('predict.transactions.settled_title'),
   predictionCashedOut: strings('predict.transactions.sell_title'),
   predictionPlaced: strings('transactions.activity_prediction_placed'),
   perpsAddFunds: strings('transactions.activity_perps_account_funded'),
@@ -2415,9 +2622,6 @@ describe('ActivityListItemRow — title display for all ActivityKind values', ()
 describe('getLocalTransactionStatus — all local transaction status paths', () => {
   const { getLocalTransactionStatus } = jest.requireActual(
     '../../../util/activity-adapters/adapters/helpers',
-  );
-  const { TransactionStatus } = jest.requireActual(
-    '@metamask/transaction-controller',
   );
 
   const makeGroup = (overrides: Record<string, unknown>) => ({
@@ -2689,156 +2893,6 @@ describe('ActivityListItemRow — pending rows', () => {
     expect(getByTestId('activity-subtitle-0xdef').props.children).toBe(
       'From: 0xfrom...',
     );
-    expect(queryByText(strings('transaction.speedup'))).toBeNull();
-    expect(queryByText(strings('transaction.cancel'))).toBeNull();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Pending row actions — speed-up/cancel and hardware signing gates
-// ---------------------------------------------------------------------------
-
-type PendingActionsProps = React.ComponentProps<
-  typeof ActivityListItemRowPendingActions
->;
-
-const pendingActionStyles = {
-  pendingActions: {},
-  actionContainerStyle: {},
-  speedupActionContainerStyle: {},
-  actionStyle: {},
-} as PendingActionsProps['styles'];
-
-const makePendingActionTx = (
-  overrides: Partial<TransactionMeta & { isSmartTransaction?: boolean }> = {},
-) =>
-  ({
-    id: 'tx-1',
-    status: TransactionStatus.submitted,
-    type: TransactionType.simpleSend,
-    ...overrides,
-  }) as unknown as TransactionMeta;
-
-const makePendingActionProps = (
-  overrides: Partial<PendingActionsProps> = {},
-): PendingActionsProps => ({
-  tx: makePendingActionTx(),
-  styles: pendingActionStyles,
-  isQRHardwareAccount: false,
-  isLedgerAccount: false,
-  onSpeedUpAction: jest.fn(),
-  onCancelAction: jest.fn(),
-  signQRTransaction: jest.fn(),
-  signLedgerTransaction: jest.fn(),
-  cancelUnsignedQRTransaction: jest.fn(),
-  ...overrides,
-});
-
-describe('ActivityListItemRowPendingActions', () => {
-  const mockHasGasFeeTokenSelected = jest.mocked(hasGasFeeTokenSelected);
-
-  beforeEach(() => {
-    jest.clearAllMocks();
-    mockHasGasFeeTokenSelected.mockReturnValue(false);
-  });
-
-  it('renders speed-up and cancel actions for submitted transactions', () => {
-    const props = makePendingActionProps();
-    const { getByText } = render(
-      <ActivityListItemRowPendingActions {...props} />,
-    );
-
-    fireEvent.press(getByText(strings('transaction.speedup')));
-    fireEvent.press(getByText(strings('transaction.cancel')));
-
-    expect(props.onSpeedUpAction).toHaveBeenCalledWith(true, props.tx);
-    expect(props.onCancelAction).toHaveBeenCalledWith(true, props.tx);
-  });
-
-  it('renders normal actions for approved software-account transactions', () => {
-    const props = makePendingActionProps({
-      tx: makePendingActionTx({ status: TransactionStatus.approved }),
-    });
-    const { getByText } = render(
-      <ActivityListItemRowPendingActions {...props} />,
-    );
-
-    expect(getByText(strings('transaction.speedup'))).toBeOnTheScreen();
-    expect(getByText(strings('transaction.cancel'))).toBeOnTheScreen();
-  });
-
-  it('renders QR signing and QR cancel actions for approved QR hardware transactions', () => {
-    const props = makePendingActionProps({
-      isQRHardwareAccount: true,
-      tx: makePendingActionTx({ status: TransactionStatus.approved }),
-    });
-    const { getByText, queryByText } = render(
-      <ActivityListItemRowPendingActions {...props} />,
-    );
-
-    expect(queryByText(strings('transaction.speedup'))).toBeNull();
-
-    fireEvent.press(getByText(strings('transaction.sign_with_keystone')));
-    fireEvent.press(getByText(strings('transaction.cancel')));
-
-    expect(props.signQRTransaction).toHaveBeenCalledWith(props.tx);
-    expect(props.cancelUnsignedQRTransaction).toHaveBeenCalledWith(props.tx);
-  });
-
-  it('renders Ledger signing action for approved Ledger transactions', () => {
-    const props = makePendingActionProps({
-      isLedgerAccount: true,
-      tx: makePendingActionTx({
-        id: 'ledger-tx',
-        status: TransactionStatus.approved,
-      }),
-    });
-    const { getByText, queryByText } = render(
-      <ActivityListItemRowPendingActions {...props} />,
-    );
-
-    expect(queryByText(strings('transaction.speedup'))).toBeNull();
-    expect(queryByText(strings('transaction.cancel'))).toBeNull();
-
-    fireEvent.press(getByText(strings('transaction.sign_with_ledger')));
-
-    expect(props.signLedgerTransaction).toHaveBeenCalledWith({
-      id: 'ledger-tx',
-    });
-  });
-
-  it.each([
-    ['smart transaction', makePendingActionTx({ isSmartTransaction: true })],
-    [
-      'bridge transaction',
-      makePendingActionTx({ type: TransactionType.bridge }),
-    ],
-    [
-      'unapproved transaction',
-      makePendingActionTx({ status: TransactionStatus.unapproved }),
-    ],
-  ])('renders nothing for %s', (_description, tx) => {
-    const { queryByText } = render(
-      <ActivityListItemRowPendingActions
-        {...makePendingActionProps({
-          tx,
-        })}
-      />,
-    );
-
-    expect(queryByText(strings('transaction.speedup'))).toBeNull();
-    expect(queryByText(strings('transaction.cancel'))).toBeNull();
-    expect(queryByText(strings('transaction.sign_with_keystone'))).toBeNull();
-    expect(queryByText(strings('transaction.sign_with_ledger'))).toBeNull();
-  });
-
-  it('renders nothing when a gas fee token is selected', () => {
-    mockHasGasFeeTokenSelected.mockReturnValue(true);
-
-    const { queryByText } = render(
-      <ActivityListItemRowPendingActions {...makePendingActionProps()} />,
-    );
-
     expect(queryByText(strings('transaction.speedup'))).toBeNull();
     expect(queryByText(strings('transaction.cancel'))).toBeNull();
   });

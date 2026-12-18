@@ -46,7 +46,7 @@ const TabsBar: React.FC<TabsBarProps> = ({
   activeIndex,
   onTabPress,
   testID,
-  twClassName,
+  className,
   ...boxProps
 }) => {
   const tw = useTailwind();
@@ -288,7 +288,7 @@ const TabsBar: React.FC<TabsBarProps> = ({
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      twClassName="relative gap-6"
+      className="relative gap-6"
     >
       {tabs.map((tab, index) => (
         <Tab
@@ -296,6 +296,7 @@ const TabsBar: React.FC<TabsBarProps> = ({
           label={tab.label}
           isActive={index === activeIndex}
           isDisabled={tab.isDisabled}
+          endAccessory={tab.endAccessory}
           onPress={() => handleTabPress(index)}
           onLayout={(layoutEvent) => handleTabLayout(index, layoutEvent)}
           testID={tab.testID ?? `${testID}-tab-${index}`}
@@ -316,7 +317,9 @@ const TabsBar: React.FC<TabsBarProps> = ({
 
   return (
     <Box
-      twClassName={`relative overflow-hidden ${twClassName || ''}`}
+      className={['relative overflow-hidden', className]
+        .filter(Boolean)
+        .join(' ')}
       testID={testID}
       onLayout={handleContainerLayout as (layoutEvent: unknown) => void}
       {...boxProps}
@@ -333,7 +336,7 @@ const TabsBar: React.FC<TabsBarProps> = ({
           {tabRow}
         </ScrollView>
       ) : (
-        <Box twClassName="px-4">{tabRow}</Box>
+        <Box className="px-4">{tabRow}</Box>
       )}
     </Box>
   );

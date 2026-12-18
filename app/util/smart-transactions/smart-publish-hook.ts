@@ -5,6 +5,7 @@ import {
   type PublishBatchHookTransaction,
 } from '@metamask/transaction-controller';
 import {
+  getErrorData,
   SignedTransactionWithMetadata,
   SmartTransactionsController,
   SmartTransactionsControllerSmartTransactionEvent,
@@ -30,6 +31,12 @@ type AllowedActions = never;
 
 type AllowedEvents = SmartTransactionsControllerSmartTransactionEvent;
 
+type GetAccountHardwareType = (address?: string) => string | undefined;
+
+type SmartTransactionSentinelMeta = NonNullable<
+  SignedTransactionWithMetadata['metadata']
+>;
+
 export interface SubmitSmartTransactionRequest {
   transactionMeta: TransactionMeta;
   signedTransactionInHex?: Hex;
@@ -43,12 +50,11 @@ export interface SubmitSmartTransactionRequest {
   shouldUseSmartTransaction: boolean;
   featureFlags: SmartTransactionsNetworkConfig;
   transactions?: PublishBatchHookTransaction[];
+  getAccountHardwareType?: GetAccountHardwareType;
 }
 
 const DEFAULT_BATCH_STATUS_POLLING_INTERVAL = 1000;
 const LOG_PREFIX = 'STX publishHook';
-// It has to be 21000 for cancel transactions, otherwise the API would reject it.
-const CANCEL_GAS = 21000;
 export const STX_NO_HASH_ERROR =
   'Smart Transaction does not have a transaction hash, there was a problem';
 
@@ -65,6 +71,7 @@ class SmartTransactionHook {
 
   #mobileReturnTxHashAsap: boolean;
   #transactions?: PublishBatchHookTransaction[];
+  readonly #getAccountHardwareType?: GetAccountHardwareType;
 
   constructor(request: SubmitSmartTransactionRequest) {
     const {
@@ -76,6 +83,7 @@ class SmartTransactionHook {
       shouldUseSmartTransaction,
       featureFlags,
       transactions,
+      getAccountHardwareType,
     } = request;
     this.#transactionMeta = transactionMeta;
     this.#signedTransactionInHex = signedTransactionInHex;
@@ -89,9 +97,44 @@ class SmartTransactionHook {
     this.#mobileReturnTxHashAsap =
       this.#featureFlags?.mobileReturnTxHashAsap ?? false;
     this.#transactions = transactions;
+    this.#getAccountHardwareType = getAccountHardwareType;
   }
 
-  async submit() {
+  #getSentinelMetadata(
+    transactionMeta: TransactionMeta,
+  ): SmartTransactionSentinelMeta {
+    const metadata: SmartTransactionSentinelMeta = {
+      txType: transactionMeta.type,
+      client: getClientForTransactionMetadata(),
+      clientVersion: getClientVersionForTransactionMetadata(),
+      origin: sanitizeOrigin(transactionMeta.origin),
+    };
+    const accountHardwareType = this.#lookupAccountHardwareType(
+      transactionMeta.txParams?.from,
+    );
+    if (accountHardwareType) {
+      metadata.accountHardwareType = accountHardwareType;
+    }
+    return metadata;
+  }
+
+  #lookupAccountHardwareType(from?: string): string | undefined {
+    if (!from || !this.#getAccountHardwareType) {
+      return undefined;
+    }
+
+    try {
+      return this.#getAccountHardwareType(from);
+    } catch (error) {
+      Logger.error(
+        error instanceof Error ? error : new Error(String(error)),
+        `${LOG_PREFIX} failed to read signer hardware type`,
+      );
+      return undefined;
+    }
+  }
+
+  async submit(): Promise<{ transactionHash?: string; getFeesError?: string }> {
     // Will cause TransactionController to publish to the RPC provider as normal.
     Logger.log(
       LOG_PREFIX,
@@ -115,13 +158,18 @@ class SmartTransactionHook {
       this.#transactionMeta.type,
     );
 
+    let getFeesResponse: Fees | undefined;
     try {
-      const getFeesResponse = await this.#getFees();
+      getFeesResponse = await this.#getFees();
+    } catch (error) {
       // In the event that STX health check passes, but for some reason /getFees fails, we fallback to a regular transaction
-      if (!getFeesResponse) {
-        return useRegularTransactionSubmit;
-      }
+      return {
+        ...useRegularTransactionSubmit,
+        getFeesError: getErrorData(error),
+      };
+    }
 
+    try {
       const batchStatusPollingInterval =
         this.#featureFlags?.batchStatusPollingInterval ??
         DEFAULT_BATCH_STATUS_POLLING_INTERVAL;
@@ -211,8 +259,8 @@ class SmartTransactionHook {
       let submitBatchResponse;
       if (submitTransactionResponse?.txHashes) {
         submitBatchResponse = {
-          results: submitTransactionResponse.txHashes.map((txHash: Hex) => ({
-            transactionHash: txHash,
+          results: submitTransactionResponse.txHashes.map((txHash: string) => ({
+            transactionHash: txHash as Hex,
           })),
         };
       } else {
@@ -232,17 +280,12 @@ class SmartTransactionHook {
     }
   }
 
-  #getFees = async () => {
-    try {
-      return await this.#smartTransactionsController.getFees(
-        { ...this.#txParams, chainId: this.#chainId },
-        undefined,
-        { networkClientId: this.#transactionMeta.networkClientId },
-      );
-    } catch (error) {
-      return undefined;
-    }
-  };
+  #getFees = async () =>
+    await this.#smartTransactionsController.getFees(
+      { ...this.#txParams, chainId: this.#chainId },
+      undefined,
+      { networkClientId: this.#transactionMeta.networkClientId },
+    );
 
   #getTransactionHash = async (
     // TODO: Replace "any" with type
@@ -266,30 +309,17 @@ class SmartTransactionHook {
     return transactionHash;
   };
 
-  #applyFeeToTransaction = (fee: Fee, isCancel: boolean): TransactionParams => {
-    const unsignedTransactionWithFees = {
-      ...this.#txParams,
-      maxFeePerGas: `0x${decimalToHex(fee.maxFeePerGas)}`,
-      maxPriorityFeePerGas: `0x${decimalToHex(fee.maxPriorityFeePerGas)}`,
-      gas: isCancel
-        ? `0x${decimalToHex(CANCEL_GAS)}`
-        : this.#txParams.gas?.toString(),
-      value: this.#txParams.value,
-    };
-    if (isCancel) {
-      unsignedTransactionWithFees.to = unsignedTransactionWithFees.from;
-      unsignedTransactionWithFees.data = '0x';
-    }
+  #applyFeeToTransaction = (fee: Fee): TransactionParams => ({
+    ...this.#txParams,
+    maxFeePerGas: `0x${decimalToHex(fee.maxFeePerGas)}`,
+    maxPriorityFeePerGas: `0x${decimalToHex(fee.maxPriorityFeePerGas)}`,
+    gas: this.#txParams.gas?.toString(),
+    value: this.#txParams.value,
+  });
 
-    return unsignedTransactionWithFees;
-  };
-
-  #createSignedTransactions = async (
-    fees: Fee[],
-    isCancel: boolean,
-  ): Promise<string[]> => {
+  #createSignedTransactions = async (fees: Fee[]): Promise<Hex[]> => {
     const unsignedTransactions = fees.map((fee) =>
-      this.#applyFeeToTransaction(fee, isCancel),
+      this.#applyFeeToTransaction(fee),
     );
     const transactionsWithChainId = unsignedTransactions.map((tx) => ({
       ...tx,
@@ -298,7 +328,7 @@ class SmartTransactionHook {
     return (await this.#transactionController.approveTransactionsWithSameNonce(
       transactionsWithChainId,
       { hasNonce: true },
-    )) as string[];
+    )) as Hex[];
   };
 
   #signAndSubmitTransactions = async ({
@@ -307,7 +337,7 @@ class SmartTransactionHook {
     getFeesResponse?: Fees;
   } = {}) => {
     let signedTransactionsWithMetadata: SignedTransactionWithMetadata[] = [];
-    let signedTransactions: string[] = [];
+    let signedTransactions: Hex[] = [];
     if (
       this.#transactions &&
       Array.isArray(this.#transactions) &&
@@ -323,12 +353,7 @@ class SmartTransactionHook {
           );
           const signedTx: SignedTransactionWithMetadata = { tx: tx.signedTx };
           if (transactionMeta) {
-            signedTx.metadata = {
-              txType: transactionMeta.type,
-              client: getClientForTransactionMetadata(),
-              clientVersion: getClientVersionForTransactionMetadata(),
-              origin: sanitizeOrigin(transactionMeta.origin),
-            };
+            signedTx.metadata = this.#getSentinelMetadata(transactionMeta);
           }
           return signedTx;
         });
@@ -337,34 +362,23 @@ class SmartTransactionHook {
       signedTransactionsWithMetadata = [
         {
           tx: this.#signedTransactionInHex,
-          metadata: {
-            txType: this.#transactionMeta.type,
-            client: getClientForTransactionMetadata(),
-            clientVersion: getClientVersionForTransactionMetadata(),
-            origin: sanitizeOrigin(this.#transactionMeta.origin),
-          },
+          metadata: this.#getSentinelMetadata(this.#transactionMeta),
         },
       ];
     } else if (getFeesResponse) {
       const signed = await this.#createSignedTransactions(
         getFeesResponse.tradeTxFees?.fees ?? [],
-        false,
       );
+      const metadata = this.#getSentinelMetadata(this.#transactionMeta);
       signedTransactionsWithMetadata = signed.map((signedTx) => ({
         tx: signedTx,
-        metadata: {
-          txType: this.#transactionMeta.type,
-          client: getClientForTransactionMetadata(),
-          clientVersion: getClientVersionForTransactionMetadata(),
-          origin: sanitizeOrigin(this.#transactionMeta.origin),
-        },
+        metadata,
       }));
     }
     signedTransactions = signedTransactionsWithMetadata.map((tx) => tx.tx);
     return await this.#smartTransactionsController.submitSignedTransactions({
       signedTransactions,
       signedTransactionsWithMetadata,
-      signedCanceledTransactions: [],
       txParams: this.#txParams,
       transactionMeta: this.#transactionMeta,
       networkClientId: this.#transactionMeta.networkClientId,

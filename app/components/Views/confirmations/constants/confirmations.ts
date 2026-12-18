@@ -1,7 +1,24 @@
 import { ApprovalType } from '@metamask/controller-utils';
 import { TransactionType } from '@metamask/transaction-controller';
+import { PREDICT_DEPOSIT_TYPES } from '../../../../constants/predict-transactions';
+import {
+  PERPS_DEPOSIT_AND_ORDER_TYPES,
+  PERPS_DEPOSIT_TYPES,
+  PERPS_WITHDRAW_TYPES,
+} from '../../../../util/transactions/perps';
+
+export {
+  PERPS_DEPOSIT_AND_ORDER_TYPES,
+  PERPS_DEPOSIT_TYPES,
+  PERPS_WITHDRAW_TYPES,
+};
 
 export const MMM_ORIGIN = 'metamask';
+
+// Placeholder transaction types only created by the developer options.
+export const TEST_NON_EVM_TRANSACTION_TYPE = 'testNonEvm' as TransactionType;
+export const TEST_TRANSACTION_TYPES = [TEST_NON_EVM_TRANSACTION_TYPE];
+
 export const MM_MOBILE_ORIGIN = 'Metamask Mobile';
 
 export const SIGNATURE_APPROVAL_TYPES = [
@@ -9,18 +26,45 @@ export const SIGNATURE_APPROVAL_TYPES = [
   ApprovalType.PersonalSign,
 ];
 
-export const REDESIGNED_TRANSACTION_TYPES = [
+// Buy crypto when a skipped prefill means nothing can fund the deposit.
+// Money account deposit is excluded (CONF-2285, PRED-1533).
+export const BUY_FALLBACK_PAY_TYPES: TransactionType[] = [
+  TransactionType.perpsDeposit,
+  TransactionType.perpsLighterDeposit,
+  TransactionType.predictDeposit,
+];
+
+export const MONEY_ACCOUNT_DEPOSIT_TYPES = [
+  TransactionType.moneyAccountDeposit,
+  TransactionType.membershipSubscription,
+];
+
+/**
+ * Transaction types where Pay cannot resolve the source balance for Max, so
+ * Max is requested as the entered balance net of fees instead of `isMaxAmount`.
+ */
+export const NO_PAY_MAX_BALANCE_TYPES = [TransactionType.perpsLighterWithdraw];
+
+export const CONVERT_DEPOSIT_TYPES = [
+  TransactionType.moneyAccountDeposit,
+  TransactionType.perpsDeposit,
+  TransactionType.predictDeposit,
+];
+
+export const CONFIRMATION_TRANSACTION_TYPES = [
   TransactionType.batch,
   TransactionType.contractInteraction,
   TransactionType.deployContract,
-  TransactionType.moneyAccountDeposit,
+  ...MONEY_ACCOUNT_DEPOSIT_TYPES,
   TransactionType.moneyAccountWithdraw,
   TransactionType.musdClaim,
-  TransactionType.perpsDeposit,
-  TransactionType.perpsDepositAndOrder,
+  ...PERPS_DEPOSIT_TYPES,
+  ...PERPS_DEPOSIT_AND_ORDER_TYPES,
   TransactionType.predictDepositAndOrder,
+  TransactionType.predictKalshiDeposit,
   TransactionType.revokeDelegation,
   TransactionType.simpleSend,
+  ...TEST_TRANSACTION_TYPES,
   TransactionType.stakingClaim,
   TransactionType.stakingDeposit,
   TransactionType.stakingUnstake,
@@ -48,16 +92,16 @@ export const TRANSFER_TRANSACTION_TYPES = [
 ];
 
 export const FULL_SCREEN_CONFIRMATIONS = [
-  TransactionType.moneyAccountDeposit,
+  ...MONEY_ACCOUNT_DEPOSIT_TYPES,
   TransactionType.moneyAccountWithdraw,
-  TransactionType.perpsDeposit,
-  TransactionType.perpsDepositAndOrder,
-  TransactionType.perpsWithdraw,
-  TransactionType.predictDepositAndOrder,
-  TransactionType.predictDeposit,
+  ...PERPS_DEPOSIT_TYPES,
+  ...PERPS_DEPOSIT_AND_ORDER_TYPES,
+  ...PERPS_WITHDRAW_TYPES,
+  ...PREDICT_DEPOSIT_TYPES,
   TransactionType.predictClaim,
   TransactionType.predictWithdraw,
   TransactionType.simpleSend,
+  ...TEST_TRANSACTION_TYPES,
   TransactionType.stakingClaim,
   TransactionType.stakingDeposit,
   TransactionType.stakingUnstake,
@@ -76,7 +120,7 @@ export const EARN_CONTRACT_INTERACTION_TYPES = [
  * Used when pay token selection is constrained to a single network (e.g. Perps).
  */
 export const HIDE_NETWORK_FILTER_TYPES = [
-  TransactionType.perpsDepositAndOrder,
+  ...PERPS_DEPOSIT_AND_ORDER_TYPES,
   TransactionType.predictDepositAndOrder,
 ];
 
@@ -87,6 +131,7 @@ export const HIDE_NETWORK_FILTER_TYPES = [
 export const POST_QUOTE_TRANSACTION_TYPES = [
   TransactionType.predictWithdraw,
   TransactionType.perpsWithdraw,
+  TransactionType.perpsLighterWithdraw,
   TransactionType.moneyAccountWithdraw,
 ] as const;
 
@@ -110,13 +155,12 @@ export const ACTIVITY_FIAT_FRACTION_DIGITS = 2;
  * are priced in USD unless the type is also in {@link USER_CURRENCY_TYPES}.
  */
 export const PAY_TRANSACTION_TYPES = [
-  TransactionType.moneyAccountDeposit,
+  ...MONEY_ACCOUNT_DEPOSIT_TYPES,
   TransactionType.moneyAccountWithdraw,
-  TransactionType.perpsDeposit,
-  TransactionType.perpsDepositAndOrder,
-  TransactionType.perpsWithdraw,
-  TransactionType.predictDeposit,
-  TransactionType.predictDepositAndOrder,
+  ...PERPS_DEPOSIT_TYPES,
+  ...PERPS_DEPOSIT_AND_ORDER_TYPES,
+  ...PERPS_WITHDRAW_TYPES,
+  ...PREDICT_DEPOSIT_TYPES,
   TransactionType.predictWithdraw,
 ] as const;
 
@@ -128,16 +172,16 @@ export const RELAY_DEPOSIT_TYPES = [
 ];
 
 export const MM_PAY_TRANSACTION_TYPES = [
-  TransactionType.moneyAccountDeposit,
+  ...MONEY_ACCOUNT_DEPOSIT_TYPES,
   TransactionType.moneyAccountWithdraw,
   TransactionType.musdClaim,
-  TransactionType.perpsDeposit,
-  TransactionType.perpsDepositAndOrder,
-  TransactionType.perpsWithdraw,
+  ...PERPS_DEPOSIT_TYPES,
+  ...PERPS_DEPOSIT_AND_ORDER_TYPES,
+  ...PERPS_WITHDRAW_TYPES,
   TransactionType.predictClaim,
-  TransactionType.predictDeposit,
-  TransactionType.predictDepositAndOrder,
+  ...PREDICT_DEPOSIT_TYPES,
   TransactionType.predictWithdraw,
+  ...TEST_TRANSACTION_TYPES,
 ];
 
 /**
@@ -145,7 +189,8 @@ export const MM_PAY_TRANSACTION_TYPES = [
  * These transactions will fail if no quotes are available.
  */
 export const QUOTE_REQUIRED_TRANSACTION_TYPES = [
-  TransactionType.moneyAccountDeposit,
+  ...MONEY_ACCOUNT_DEPOSIT_TYPES,
+  ...TEST_TRANSACTION_TYPES,
 ] as const;
 
 /**
@@ -155,8 +200,8 @@ export const QUOTE_REQUIRED_TRANSACTION_TYPES = [
  * legitimately submit without engaging MetaMask Pay.
  */
 export const PAY_TOKEN_REQUIRED_TRANSACTION_TYPES = [
-  TransactionType.perpsDeposit,
-  TransactionType.perpsDepositAndOrder,
-  TransactionType.predictDeposit,
-  TransactionType.predictDepositAndOrder,
+  ...PERPS_DEPOSIT_TYPES,
+  ...PERPS_DEPOSIT_AND_ORDER_TYPES,
+  ...PREDICT_DEPOSIT_TYPES,
+  ...TEST_TRANSACTION_TYPES,
 ] as const;

@@ -19,11 +19,6 @@ on:
         required: false
         type: string
         default: 'e2e'
-      runner_provider:
-        description: 'Runner provider (namespace or current)'
-        required: false
-        type: string
-        default: 'namespace'
       selected_tags:
         description: 'JSON array of tags from smart E2E selector (e.g. ["SmokeAccounts"] or ["ALL"])'
         required: false
@@ -51,11 +46,6 @@ on:
         required: false
         type: string
         default: 'e2e'
-      runner_provider:
-        description: 'Runner provider (namespace or current)'
-        required: false
-        type: string
-        default: 'namespace'
       selected_tags:
         description: 'JSON array of tags from smart E2E selector'
         required: false
@@ -74,9 +64,6 @@ on:
 
 permissions:
   contents: read
-  checks: write
-  actions: read
-  pull-requests: read
 
 jobs:
   compute-matrix:
@@ -89,6 +76,8 @@ jobs:
       - name: Filter suites by selected_tags
         id: filter
         shell: bash
+        env:
+          SELECTED: ${{ inputs.selected_tags }}
         run: |
           # Full suite list — one entry per shard: {tag, slug, split, total_splits}.
           # Suites with N shards appear N times with split: 1..N.
@@ -115,15 +104,15 @@ jobs:
             {"tag":"SmokeStake",              "slug":"stake",               "split":1,"total_splits":1},
             {"tag":"SmokeMoney",              "slug":"money",               "split":1,"total_splits":1},
             {"tag":"SmokeBrowser",            "slug":"browser",             "split":1,"total_splits":1},
-            {"tag":"SmokeConfirmations",      "slug":"confirmations",       "split":1,"total_splits":3},
-            {"tag":"SmokeConfirmations",      "slug":"confirmations",       "split":2,"total_splits":3},
-            {"tag":"SmokeConfirmations",      "slug":"confirmations",       "split":3,"total_splits":3},
+            {"tag":"SmokeConfirmations",      "slug":"confirmations",       "split":1,"total_splits":4},
+            {"tag":"SmokeConfirmations",      "slug":"confirmations",       "split":2,"total_splits":4},
+            {"tag":"SmokeConfirmations",      "slug":"confirmations",       "split":3,"total_splits":4},
+            {"tag":"SmokeConfirmations",      "slug":"confirmations",       "split":4,"total_splits":4},
             {"tag":"SmokeMultiChainAPI",      "slug":"multichain-api",      "split":1,"total_splits":2},
             {"tag":"SmokeMultiChainAPI",      "slug":"multichain-api",      "split":2,"total_splits":2},
             {"tag":"SmokeNetworkExpansion",   "slug":"network-expansion",   "split":1,"total_splits":2},
             {"tag":"SmokeNetworkExpansion",   "slug":"network-expansion",   "split":2,"total_splits":2}
           ]'
-          SELECTED='${{ inputs.selected_tags }}'
           if echo "$SELECTED" | jq -e 'contains(["ALL"])' > /dev/null; then
             INCLUDE="$SUITES"
           else
@@ -145,6 +134,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.compute-matrix.outputs.matrix) }}
+    permissions:
+      contents: read
+      checks: write
+      actions: read
+      pull-requests: read
     uses: ./.github/workflows/run-appium-e2e-workflow.yml
     with:
       test-suite-name: appium-${{ matrix.slug }}-ios-smoke-${{ matrix.split }}
@@ -155,7 +149,6 @@ jobs:
       test-timeout-minutes: 25
       build_type: ${{ inputs.build_type || 'main' }}
       metamask_environment: ${{ inputs.metamask_environment || 'e2e' }}
-      runner_provider: ${{ inputs.runner_provider || 'current' }}
       ios-device-pool-size: ${{ inputs.ios-device-pool-size }}
       changed_spec_files: ${{ inputs.changed_spec_files }}
     secrets: inherit

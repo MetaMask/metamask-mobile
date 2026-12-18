@@ -25,14 +25,9 @@ import RemotePort from './RemotePort';
 import WalletConnectPort from './WalletConnectPort';
 import Port from './Port';
 import { store } from '../../store';
-///: BEGIN:ONLY_INCLUDE_IF(snaps)
 import { rpcErrors } from '@metamask/rpc-errors';
 import snapMethodMiddlewareBuilder from '../Snaps/SnapsMethodMiddleware';
-///: END:ONLY_INCLUDE_IF
-import {
-  PermissionDoesNotExistError,
-  SubjectType,
-} from '@metamask/permission-controller';
+import { SubjectType } from '@metamask/permission-controller';
 
 import {
   multichainMethodCallValidatorMiddleware,
@@ -64,7 +59,6 @@ import {
   Caip25CaveatType,
   Caip25EndowmentPermissionName,
   getPermittedAccountsForScopes,
-  getPermittedEthChainIds,
   getSessionProperties,
   getSessionScopes,
   KnownSessionProperties,
@@ -81,18 +75,15 @@ import {
 import { createEip5792Middleware } from '../RPCMethods/createEip5792Middleware';
 import {
   buildGetCapabilitiesHooks,
-  getPermittedEip155ChainIds,
-  getSessionCapabilities,
+  sessionCapabilities,
 } from '../RPCMethods/getSessionCapabilities';
 import { createOriginThrottlingMiddleware } from '../RPCMethods/OriginThrottlingMiddleware';
 import { getAuthorizedScopes } from '../../selectors/permissions';
 import {
   SolAccountType,
   SolScope,
-  ///: BEGIN:ONLY_INCLUDE_IF(tron)
   TrxScope,
   TrxAccountType,
-  ///: END:ONLY_INCLUDE_IF
 } from '@metamask/keyring-api';
 import { parseCaipAccountId } from '@metamask/utils';
 import { toFormattedAddress, areAddressesEqual } from '../../util/address';
@@ -163,9 +154,7 @@ export class BackgroundBridge extends EventEmitter {
     this.multichainMiddlewareManager = null;
 
     this.lastSelectedSolanaAccountAddress = null;
-    ///: BEGIN:ONLY_INCLUDE_IF(tron)
     this.lastSelectedTronAccountAddress = null;
-    ///: END:ONLY_INCLUDE_IF
 
     const networkClientId = Engine.controllerMessenger.call(
       'SelectedNetworkController:getNetworkClientIdForDomain',
@@ -541,7 +530,6 @@ export class BackgroundBridge extends EventEmitter {
         `${AccountTreeController.name}:selectedAccountGroupChange`,
         this.handleSolanaAccountChangedFromSelectedAccountGroupChanges,
       );
-      ///: BEGIN:ONLY_INCLUDE_IF(tron)
       controllerMessenger.tryUnsubscribe(
         `${PermissionController.name}:stateChange`,
         this.handleTronAccountChangedFromScopeChanges,
@@ -554,7 +542,6 @@ export class BackgroundBridge extends EventEmitter {
         `${AccountTreeController.name}:selectedAccountGroupChange`,
         this.handleTronAccountChangedFromSelectedAccountGroupChanges,
       );
-      ///: END:ONLY_INCLUDE_IF
 
       controllerMessenger.tryUnsubscribe(
         `${AccountTreeController.name}:selectedAccountGroupChange`,
@@ -604,9 +591,7 @@ export class BackgroundBridge extends EventEmitter {
     // messages before attempting to establish the connection meaning that it will
     // have listeners ready for this Solana and Tron accountChanged event below.
     this.notifySolanaAccountChangedForCurrentAccount();
-    ///: BEGIN:ONLY_INCLUDE_IF(tron)
     this.notifyTronAccountChangedForCurrentAccount();
-    ///: END:ONLY_INCLUDE_IF
 
     const filterStream = createDupeReqFilterStream();
 
@@ -658,7 +643,6 @@ export class BackgroundBridge extends EventEmitter {
     // Sentry tracing middleware
     engine.push(createTracingMiddleware());
 
-    ///: BEGIN:ONLY_INCLUDE_IF(snaps)
     // These Snaps RPC methods are disabled in WalletConnect and SDK for now
     if (this.isMMSDK || this.isWalletConnect) {
       engine.push((req, _res, next, end) => {
@@ -670,9 +654,7 @@ export class BackgroundBridge extends EventEmitter {
         return next();
       });
     }
-    ///: END:ONLY_INCLUDE_IF
 
-    ///: BEGIN:ONLY_INCLUDE_IF(snaps)
     // The Snaps middleware is disabled in WalletConnect and SDK for now.
     if (!this.isMMSDK && !this.isWalletConnect) {
       engine.push(
@@ -684,7 +666,6 @@ export class BackgroundBridge extends EventEmitter {
         ),
       );
     }
-    ///: END:ONLY_INCLUDE_IF
 
     // Origin throttling middleware for spam filtering
     engine.push(createOriginThrottlingMiddleware(this.navigation));
@@ -796,14 +777,7 @@ export class BackgroundBridge extends EventEmitter {
         ),
         sortAccountIdsByLastSelected: sortMultichainAccountsByLastSelected,
         trackSessionCreatedEvent: () => undefined,
-        // Resolve the caveat at call time: wallet_createSession grants the
-        // permission before hydrating session properties, so the fresh
-        // caveat is visible here.
-        getCapabilities: ({ address }) =>
-          getSessionCapabilities(
-            address,
-            getPermittedEip155ChainIds(this.channelIdOrOrigin),
-          ),
+        getCapabilities: sessionCapabilities.getCapabilities,
       }),
     );
 
@@ -965,7 +939,6 @@ export class BackgroundBridge extends EventEmitter {
     } catch {
       // noop
     }
-    ///: BEGIN:ONLY_INCLUDE_IF(tron)
     try {
       this.lastSelectedTronAccountAddress =
         AccountsController.getSelectedMultichainAccount(
@@ -974,7 +947,6 @@ export class BackgroundBridge extends EventEmitter {
     } catch {
       // noop
     }
-    ///: END:ONLY_INCLUDE_IF
 
     // wallet_sessionChanged and eth_subscription setup/teardown
     controllerMessenger.subscribe(
@@ -1001,7 +973,6 @@ export class BackgroundBridge extends EventEmitter {
       this.handleSolanaAccountChangedFromSelectedAccountGroupChanges,
     );
 
-    ///: BEGIN:ONLY_INCLUDE_IF(tron)
     // wallet_notify for Tron accountChanged when permission changes
     controllerMessenger.subscribe(
       `${PermissionController.name}:stateChange`,
@@ -1019,7 +990,6 @@ export class BackgroundBridge extends EventEmitter {
       `${AccountTreeController.name}:selectedAccountGroupChange`,
       this.handleTronAccountChangedFromSelectedAccountGroupChanges,
     );
-    ///: END:ONLY_INCLUDE_IF
 
     // wallet_sessionChanged when selected account group changes (account ordering update)
     controllerMessenger.subscribe(
@@ -1165,16 +1135,12 @@ export class BackgroundBridge extends EventEmitter {
     ) {
       this.lastSelectedSolanaAccountAddress = account.address;
 
-      let caip25Caveat;
-      try {
-        caip25Caveat = Engine.context.PermissionController.getCaveat(
-          this.channelIdOrOrigin,
-          Caip25EndowmentPermissionName,
-          Caip25CaveatType,
-        );
-      } catch {
-        // noop
-      }
+      const caip25Caveat = Engine.context.PermissionController.getCaveat(
+        this.channelIdOrOrigin,
+        Caip25EndowmentPermissionName,
+        Caip25CaveatType,
+      );
+
       if (!caip25Caveat) {
         return;
       }
@@ -1219,28 +1185,22 @@ export class BackgroundBridge extends EventEmitter {
    * changes, to update the account ordering for the current origin's session.
    */
   handleSessionChangedFromSelectedAccountGroupChanges = () => {
-    try {
-      const caip25Caveat = Engine.context.PermissionController.getCaveat(
-        this.channelIdOrOrigin,
-        Caip25EndowmentPermissionName,
-        Caip25CaveatType,
-      );
-      if (caip25Caveat) {
-        this.notifyCaipAuthorizationChange(caip25Caveat.value).catch((err) => {
-          Logger.error(
-            err,
-            'BackgroundBridge: failed to notify CAIP authorization change',
-          );
-        });
-      }
-    } catch (err) {
-      if (err instanceof PermissionDoesNotExistError) {
-        // suppress expected error in case that the origin
-        // does not have the target permission yet
-      } else {
-        throw err;
-      }
+    const caip25Caveat = Engine.context.PermissionController.getCaveat(
+      this.channelIdOrOrigin,
+      Caip25EndowmentPermissionName,
+      Caip25CaveatType,
+    );
+
+    if (!caip25Caveat) {
+      return;
     }
+
+    this.notifyCaipAuthorizationChange(caip25Caveat.value).catch((err) => {
+      Logger.error(
+        err,
+        'BackgroundBridge: failed to notify CAIP authorization change',
+      );
+    });
   };
 
   getSolanaAccountFromSelectedAccountGroup() {
@@ -1253,7 +1213,6 @@ export class BackgroundBridge extends EventEmitter {
     return solanaAccount;
   }
 
-  ///: BEGIN:ONLY_INCLUDE_IF(tron)
   handleTronAccountChangedFromScopeChanges = (currentValue, previousValue) => {
     const previousTronAccountChangedNotificationsEnabled = Boolean(
       previousValue?.sessionProperties?.[
@@ -1320,16 +1279,12 @@ export class BackgroundBridge extends EventEmitter {
     ) {
       this.lastSelectedTronAccountAddress = account.address;
 
-      let caip25Caveat;
-      try {
-        caip25Caveat = Engine.context.PermissionController.getCaveat(
-          this.channelIdOrOrigin,
-          Caip25EndowmentPermissionName,
-          Caip25CaveatType,
-        );
-      } catch {
-        // noop
-      }
+      const caip25Caveat = Engine.context.PermissionController.getCaveat(
+        this.channelIdOrOrigin,
+        Caip25EndowmentPermissionName,
+        Caip25CaveatType,
+      );
+
       if (!caip25Caveat) {
         return;
       }
@@ -1378,7 +1333,6 @@ export class BackgroundBridge extends EventEmitter {
     );
     return tronAccount;
   }
-  ///: END:ONLY_INCLUDE_IF
 
   sendNotificationEip1193(payload) {
     DevLogger.log(`BackgroundBridge::sendNotificationEip1193: `, payload);
@@ -1492,14 +1446,8 @@ export class BackgroundBridge extends EventEmitter {
     // drop the sessionScopes update, so fall back to emitting scopes only.
     let sessionProperties;
     try {
-      // Scope hydration to the authorization's own permitted eip155 chains:
-      // avoids fanning out capability RPCs to (and disclosing) networks the
-      // dapp was not granted. Derived from newAuthorization directly since
-      // the updated caveat may not be persisted yet.
-      const permittedChainIds = getPermittedEthChainIds(newAuthorization);
       sessionProperties = await getSessionProperties(newAuthorization, {
-        getCapabilities: ({ address }) =>
-          getSessionCapabilities(address, permittedChainIds),
+        getCapabilities: sessionCapabilities.getCapabilities,
       });
     } catch (err) {
       Logger.error(
@@ -1534,21 +1482,11 @@ export class BackgroundBridge extends EventEmitter {
    * @param {string} origin - The origin to notify with the current Solana account
    */
   notifySolanaAccountChangedForCurrentAccount() {
-    let caip25Caveat;
-    try {
-      caip25Caveat = Engine.context.PermissionController.getCaveat(
-        this.channelIdOrOrigin,
-        Caip25EndowmentPermissionName,
-        Caip25CaveatType,
-      );
-    } catch (err) {
-      if (err instanceof PermissionDoesNotExistError) {
-        // suppress expected error in case that the origin
-        // does not have the target permission yet
-        return;
-      }
-      throw err;
-    }
+    const caip25Caveat = Engine.context.PermissionController.getCaveat(
+      this.channelIdOrOrigin,
+      Caip25EndowmentPermissionName,
+      Caip25CaveatType,
+    );
     if (!caip25Caveat) {
       return;
     }
@@ -1593,7 +1531,6 @@ export class BackgroundBridge extends EventEmitter {
     }
   }
 
-  ///: BEGIN:ONLY_INCLUDE_IF(tron)
   /**
    * For origins with a Tron scope permitted, sends a wallet_notify -> metamask_accountChanged
    * event to fire for the Tron scope with the currently selected Tron account if any are
@@ -1602,21 +1539,12 @@ export class BackgroundBridge extends EventEmitter {
    * @param {string} origin - The origin to notify with the current Tron account
    */
   notifyTronAccountChangedForCurrentAccount() {
-    let caip25Caveat;
-    try {
-      caip25Caveat = Engine.context.PermissionController.getCaveat(
-        this.channelIdOrOrigin,
-        Caip25EndowmentPermissionName,
-        Caip25CaveatType,
-      );
-    } catch (err) {
-      if (err instanceof PermissionDoesNotExistError) {
-        // suppress expected error in case that the origin
-        // does not have the target permission yet
-        return;
-      }
-      throw err;
-    }
+    const caip25Caveat = Engine.context.PermissionController.getCaveat(
+      this.channelIdOrOrigin,
+      Caip25EndowmentPermissionName,
+      Caip25CaveatType,
+    );
+
     if (!caip25Caveat) {
       return;
     }
@@ -1660,7 +1588,6 @@ export class BackgroundBridge extends EventEmitter {
       }
     }
   }
-  ///: END:ONLY_INCLUDE_IF
 
   _notifyMultichainAccountChange(value, scope) {
     this.sendNotificationMultichain({

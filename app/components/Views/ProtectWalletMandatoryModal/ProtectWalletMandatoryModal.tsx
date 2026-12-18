@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, InteractionManager } from 'react-native';
+import { View, Text } from 'react-native';
 import Modal from 'react-native-modal';
 import FeatherIcon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../../../util/theme';
@@ -21,7 +21,6 @@ import { selectSelectedInternalAccountAddress } from '../../../selectors/account
 
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
-import Routes from '../../../constants/navigation/Routes';
 import { findRouteNameFromNavigatorState } from '../../../util/general';
 import { selectSeedlessOnboardingLoginFlow } from '../../../selectors/seedlessOnboardingController';
 
@@ -63,7 +62,6 @@ const ProtectWalletMandatoryModal = () => {
           'ManualBackupStep2',
           'ManualBackupStep3',
           'Webview',
-          Routes.LOCK_SCREEN,
         ].includes(route)
       ) {
         setShowProtectWalletModal(false);
@@ -112,17 +110,15 @@ const ProtectWalletMandatoryModal = () => {
       'SetPasswordFlow',
       passwordSet ? { screen: 'AccountBackupStep1' } : undefined,
     );
-    InteractionManager.runAfterInteractions(() => {
-      metrics.trackEvent(
-        metrics
-          .createEventBuilder(MetaMetricsEvents.WALLET_SECURITY_PROTECT_ENGAGED)
-          .addProperties({
-            wallet_protection_required: true,
-            source: 'Modal',
-          })
-          .build(),
-      );
-    });
+    metrics.trackEvent(
+      metrics
+        .createEventBuilder(MetaMetricsEvents.WALLET_SECURITY_PROTECT_ENGAGED)
+        .addProperties({
+          wallet_protection_required: true,
+          source: 'Modal',
+        })
+        .build(),
+    );
   };
 
   return (

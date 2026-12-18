@@ -1,7 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import React from 'react';
 import { IconName } from '@metamask/design-system-react-native';
-import { PERFORMANCE_CONFIG } from '@metamask/perps-controller';
+import {
+  PERFORMANCE_CONFIG,
+  PERPS_CONSTANTS,
+} from '@metamask/perps-controller';
 import {
   ImpactMoment,
   playImpact,
@@ -9,6 +12,11 @@ import {
 } from '../../../../../util/haptics';
 import { PerpsLeverageBottomSheetSelectorsIDs } from '../../Perps.testIds';
 import PerpsLeverageBottomSheet from './PerpsLeverageBottomSheet';
+
+jest.mock('react-redux', () => ({
+  ...jest.requireActual('react-redux'),
+  useSelector: jest.fn(() => false),
+}));
 
 jest.mock('react-native-reanimated', () =>
   jest.requireActual('react-native-reanimated/mock'),
@@ -86,7 +94,14 @@ jest.mock('../../hooks/usePerpsLiquidationPrice', () => ({
     entryPrice: number;
     leverage: number;
     direction: string;
+    providerId?: string;
   }) => mockUsePerpsLiquidationPrice(params),
+}));
+
+const mockUsePerpsCrossLiquidationEstimate = jest.fn();
+jest.mock('../../hooks/usePerpsCrossLiquidationEstimate', () => ({
+  usePerpsCrossLiquidationEstimate: (params: unknown) =>
+    mockUsePerpsCrossLiquidationEstimate(params),
 }));
 
 jest.mock('../../hooks/usePerpsEventTracking', () => ({
@@ -130,6 +145,10 @@ describe('PerpsLeverageBottomSheet', () => {
     mockUsePerpsLivePrices.mockReturnValue({
       'BTC-USD': { price: '3000' },
     });
+    mockUsePerpsCrossLiquidationEstimate.mockReturnValue({
+      estimate: undefined,
+      isCalculating: false,
+    });
     mockUsePerpsLiquidationPrice.mockImplementation(
       (params: { entryPrice: number; leverage: number; direction: string }) => {
         const { entryPrice, leverage, direction } = params;
@@ -155,6 +174,14 @@ describe('PerpsLeverageBottomSheet', () => {
     jest.useRealTimers();
   });
 
+  it('estimates the liquidation price on the order venue', () => {
+    render(<PerpsLeverageBottomSheet {...defaultProps} providerId="lighter" />);
+
+    expect(mockUsePerpsLiquidationPrice).toHaveBeenCalledWith(
+      expect.objectContaining({ providerId: 'lighter' }),
+    );
+  });
+
   describe('layout', () => {
     it('renders the redesigned content when visible', () => {
       render(<PerpsLeverageBottomSheet {...defaultProps} />);
@@ -174,6 +201,41 @@ describe('PerpsLeverageBottomSheet', () => {
       expect(
         screen.getByTestId(PerpsLeverageBottomSheetSelectorsIDs.SET_BUTTON),
       ).toHaveTextContent('Set');
+    });
+
+    it('keeps the close button and hides the inline explainer as a standalone sheet', () => {
+      render(<PerpsLeverageBottomSheet {...defaultProps} />);
+
+      // The MMDS header renders one ButtonIcon per action; standalone it is
+      // the close button only.
+      const headerButtons = screen.getAllByTestId('button-icon');
+      expect(headerButtons).toHaveLength(1);
+      fireEvent.press(headerButtons[0]);
+      expect(defaultProps.onClose).toHaveBeenCalledTimes(1);
+      expect(
+        screen.queryByTestId(PerpsLeverageBottomSheetSelectorsIDs.DESCRIPTION),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('shows only a back button and the inline explainer as a nested Trade sheet screen', () => {
+      const onBack = jest.fn();
+
+      render(
+        <PerpsLeverageBottomSheet
+          {...defaultProps}
+          presentation="screen"
+          onBack={onBack}
+        />,
+      );
+
+      const headerButtons = screen.getAllByTestId('button-icon');
+      expect(headerButtons).toHaveLength(1);
+      fireEvent.press(headerButtons[0]);
+      expect(onBack).toHaveBeenCalledTimes(1);
+      expect(defaultProps.onClose).not.toHaveBeenCalled();
+      expect(
+        screen.getByTestId(PerpsLeverageBottomSheetSelectorsIDs.DESCRIPTION),
+      ).toHaveTextContent('perps.order.leverage_modal.description');
     });
 
     it('returns null when hidden', () => {
@@ -419,17 +481,22 @@ describe('PerpsLeverageBottomSheet', () => {
       ).toBe(IconName.TrendUp);
     });
 
-    it('displays 100.00% liquidation distance at 1x leverage', () => {
+    it('hides the distance at 1x leverage without a liquidation quote', () => {
       render(<PerpsLeverageBottomSheet {...defaultProps} leverage={1} />);
 
       expect(
         screen.getByTestId(
+          PerpsLeverageBottomSheetSelectorsIDs.LIQUIDATION_PRICE_VALUE,
+        ),
+      ).toHaveTextContent(PERPS_CONSTANTS.FallbackDataDisplay);
+      expect(
+        screen.queryByTestId(
           PerpsLeverageBottomSheetSelectorsIDs.LIQUIDATION_DISTANCE_VALUE,
         ),
-      ).toHaveTextContent('100.00%');
+      ).not.toBeOnTheScreen();
     });
 
-    it('caps liquidation distance at 100.00%', () => {
+    it('formats a near-total distance with Core formatLiquidationDistance', () => {
       mockUsePerpsLivePrices.mockReturnValue({
         'BTC-USD': { price: '100' },
       });
@@ -444,7 +511,7 @@ describe('PerpsLeverageBottomSheet', () => {
         screen.getByTestId(
           PerpsLeverageBottomSheetSelectorsIDs.LIQUIDATION_DISTANCE_VALUE,
         ),
-      ).toHaveTextContent('100.00%');
+      ).toHaveTextContent('99.99%');
     });
 
     it('hides the distance when the API price is unavailable', () => {
@@ -546,6 +613,208 @@ describe('PerpsLeverageBottomSheet', () => {
       expect(mockUsePerpsLiquidationPrice).toHaveBeenCalledWith(
         expect.objectContaining({ entryPrice: 3000 }),
       );
+    });
+  });
+
+  describe('cross margin liquidation price', () => {
+    it('requests the cross estimate only for a cross order with a size', () => {
+      render(
+        <PerpsLeverageBottomSheet
+          {...defaultProps}
+          marginMode="cross"
+          providerId="hyperliquid"
+          orderSize="1.5"
+        />,
+      );
+
+      expect(mockUsePerpsCrossLiquidationEstimate).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          enabled: true,
+          symbol: 'BTC-USD',
+          direction: 'long',
+          size: '1.5',
+          leverage: 5,
+        }),
+      );
+    });
+
+    it('keeps the cross estimate disabled without an order size', () => {
+      render(
+        <PerpsLeverageBottomSheet
+          {...defaultProps}
+          marginMode="cross"
+          providerId="hyperliquid"
+        />,
+      );
+
+      expect(mockUsePerpsCrossLiquidationEstimate).toHaveBeenLastCalledWith(
+        expect.objectContaining({ enabled: false }),
+      );
+    });
+
+    it('shows the liquidation price from the cross estimate', () => {
+      mockUsePerpsCrossLiquidationEstimate.mockReturnValue({
+        estimate: { status: 'price', price: '2750' },
+        isCalculating: false,
+      });
+
+      render(
+        <PerpsLeverageBottomSheet
+          {...defaultProps}
+          marginMode="cross"
+          providerId="hyperliquid"
+          orderSize="1.5"
+        />,
+      );
+
+      expect(
+        screen.getByTestId(
+          PerpsLeverageBottomSheetSelectorsIDs.LIQUIDATION_PRICE_VALUE,
+        ),
+      ).toHaveTextContent('$2,750');
+    });
+
+    it('shows the fallback when the cross estimate is unavailable', () => {
+      mockUsePerpsCrossLiquidationEstimate.mockReturnValue({
+        estimate: { status: 'unavailable', reason: 'provider' },
+        isCalculating: false,
+      });
+
+      render(
+        <PerpsLeverageBottomSheet
+          {...defaultProps}
+          marginMode="cross"
+          providerId="hyperliquid"
+          orderSize="1.5"
+        />,
+      );
+
+      expect(
+        screen.getByTestId(
+          PerpsLeverageBottomSheetSelectorsIDs.LIQUIDATION_PRICE_VALUE,
+        ),
+      ).toHaveTextContent('--');
+    });
+
+    it('shows the no-liquidation label when the account covers the position', () => {
+      mockUsePerpsCrossLiquidationEstimate.mockReturnValue({
+        estimate: { status: 'none' },
+        isCalculating: false,
+      });
+
+      render(
+        <PerpsLeverageBottomSheet
+          {...defaultProps}
+          marginMode="cross"
+          providerId="hyperliquid"
+          orderSize="1.5"
+        />,
+      );
+
+      expect(
+        screen.getByTestId(
+          PerpsLeverageBottomSheetSelectorsIDs.LIQUIDATION_PRICE_VALUE,
+        ),
+      ).toHaveTextContent('perps.cross_position.no_liquidation_price');
+    });
+
+    it('does not feed the isolated calculation an entry price in cross mode', () => {
+      render(
+        <PerpsLeverageBottomSheet
+          {...defaultProps}
+          marginMode="cross"
+          providerId="hyperliquid"
+          orderSize="1.5"
+        />,
+      );
+
+      expect(mockUsePerpsLiquidationPrice).toHaveBeenCalledWith(
+        expect.objectContaining({ entryPrice: 0 }),
+      );
+    });
+
+    it('keeps the cross estimate disabled without a known venue', () => {
+      render(
+        <PerpsLeverageBottomSheet
+          {...defaultProps}
+          marginMode="cross"
+          orderSize="1.5"
+        />,
+      );
+
+      expect(mockUsePerpsCrossLiquidationEstimate).toHaveBeenLastCalledWith(
+        expect.objectContaining({ enabled: false }),
+      );
+    });
+
+    it('keeps the cross price on screen while a price refresh re-runs the estimate', () => {
+      mockUsePerpsCrossLiquidationEstimate.mockReturnValue({
+        estimate: { status: 'price', price: '2750' },
+        // A live price tick re-arms the request without any leverage change.
+        isCalculating: true,
+      });
+      render(
+        <PerpsLeverageBottomSheet
+          {...defaultProps}
+          marginMode="cross"
+          providerId="hyperliquid"
+          orderSize="1.5"
+        />,
+      );
+
+      expect(
+        screen.getByTestId(
+          PerpsLeverageBottomSheetSelectorsIDs.LIQUIDATION_PRICE_VALUE,
+        ),
+      ).toHaveTextContent('$2,750');
+      expect(
+        screen.queryByTestId(
+          PerpsLeverageBottomSheetSelectorsIDs.LIQUIDATION_PRICE_SKELETON,
+        ),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('shows the skeleton while the estimate for a new leverage is pending', () => {
+      mockUsePerpsCrossLiquidationEstimate.mockImplementation(
+        (params: { leverage: number }) => ({
+          // The hook keeps the previous estimate until the next one resolves.
+          estimate: { status: 'price', price: '2750' },
+          isCalculating: params.leverage !== 5,
+        }),
+      );
+      render(
+        <PerpsLeverageBottomSheet
+          {...defaultProps}
+          marginMode="cross"
+          providerId="hyperliquid"
+          orderSize="1.5"
+        />,
+      );
+      expect(
+        screen.getByTestId(
+          PerpsLeverageBottomSheetSelectorsIDs.LIQUIDATION_PRICE_VALUE,
+        ),
+      ).toHaveTextContent('$2,750');
+
+      fireEvent.press(
+        screen.getByTestId(
+          `${PerpsLeverageBottomSheetSelectorsIDs.PICKER_ITEM}-10`,
+        ),
+      );
+
+      expect(mockUsePerpsCrossLiquidationEstimate).toHaveBeenLastCalledWith(
+        expect.objectContaining({ leverage: 10 }),
+      );
+      expect(
+        screen.getByTestId(
+          PerpsLeverageBottomSheetSelectorsIDs.LIQUIDATION_PRICE_SKELETON,
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(
+          PerpsLeverageBottomSheetSelectorsIDs.LIQUIDATION_PRICE_VALUE,
+        ),
+      ).not.toBeOnTheScreen();
     });
   });
 

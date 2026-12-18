@@ -59,6 +59,7 @@ const baseAnalyticsProperties = {
   alert_type: PriceAlertAnalytics.TYPE.THRESHOLD,
   alert_value: 1500,
   alert_recurring: true,
+  alert_market_type: PriceAlertAnalytics.MARKET_TYPE.SPOT,
 };
 
 const renderSaveFlow = (
@@ -169,7 +170,7 @@ describe('useAlertSaveFlow', () => {
     expect(mockGoBack).not.toHaveBeenCalled();
     expect(mockPop).not.toHaveBeenCalled();
     expect(toast).toHaveBeenCalledWith({
-      title: 'Failed to save price alert. Please try again.',
+      title: 'Failed to save price alert. Try again.',
       severity: ToastSeverity.Danger,
       hasNoTimeout: false,
       showCloseButton: false,
@@ -217,6 +218,46 @@ describe('useAlertSaveFlow', () => {
         recurring: false,
       }),
     ]);
+  });
+
+  it('skips the cache patch when an edit has no patch', async () => {
+    const { result } = renderSaveFlow();
+
+    await act(async () => {
+      await result.current.saveAlert({
+        submit: mockSubmit,
+        editingAlert,
+        analyticsProperties: baseAnalyticsProperties,
+      });
+    });
+
+    expect(mockSetQueryData).not.toHaveBeenCalled();
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows an error toast and does not navigate when analytics tracking throws after submit', async () => {
+    const analytics = mockAnalytics();
+    jest.mocked(analytics.trackEvent).mockImplementation(() => {
+      throw new Error('analytics failed');
+    });
+    const { result } = renderSaveFlow();
+
+    await act(async () => {
+      await result.current.saveAlert({
+        submit: mockSubmit,
+        analyticsProperties: baseAnalyticsProperties,
+      });
+    });
+
+    expect(mockSubmit).toHaveBeenCalledTimes(1);
+    expect(mockGoBack).not.toHaveBeenCalled();
+    expect(mockPop).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith({
+      title: 'Failed to save price alert. Try again.',
+      severity: ToastSeverity.Danger,
+      hasNoTimeout: false,
+      showCloseButton: false,
+    });
   });
 
   it('skips the cache patch on create', async () => {
@@ -338,6 +379,7 @@ describe('useAlertSaveFlow', () => {
       alert_value: 1500,
       alert_recurring: true,
       alert_active: true,
+      alert_market_type: 'spot',
     });
   });
 
@@ -373,6 +415,7 @@ describe('useAlertSaveFlow', () => {
       prev_alert_value: 1500,
       prev_alert_recurring: true,
       prev_alert_active: true,
+      alert_market_type: 'spot',
     });
   });
 
@@ -389,6 +432,7 @@ describe('useAlertSaveFlow', () => {
           alert_recurring: true,
           alert_period: '24h',
           alert_direction: 'up',
+          alert_market_type: PriceAlertAnalytics.MARKET_TYPE.SPOT,
         },
       });
     });

@@ -1,12 +1,15 @@
 import { createSelector } from 'reselect';
 import { selectRemoteFeatureFlags } from '../../../../../selectors/featureFlagController';
+import { selectSocialLeaderboardEnabled } from '../../../../../selectors/featureFlagController/socialLeaderboard';
 import {
   VersionGatedFeatureFlag,
+  hasVersionGatedFeatureFlagMinimumVersion,
   validatedVersionGatedFeatureFlag,
 } from '../../../../../util/remoteFeatureFlag';
 import type { RootState } from '../../../../../reducers';
 import { hasProperty } from '@metamask/utils';
 import { parseAllowlistAssets } from '../../utils/parseAllowlistAssets';
+import { isLighterProviderEnabled } from '../../utils/lighterFeatureFlags';
 
 export const selectPerpsEnabledFlag = createSelector(
   selectRemoteFeatureFlags,
@@ -75,31 +78,6 @@ export const selectPerpsMobileChaseEnabledFlag = createSelector(
   (remoteFeatureFlags) => {
     const remoteFlag = remoteFeatureFlags?.[
       PERPS_MOBILE_CHASE_FLAG_KEY
-    ] as unknown as VersionGatedFeatureFlag;
-
-    return validatedVersionGatedFeatureFlag(remoteFlag) ?? false;
-  },
-);
-
-/**
- * Client-config / Redux key for the Perps advanced chart feature flag.
- * LaunchDarkly key (kebab-case): `perps-advanced-chart-enabled-v2`
- */
-export const PERPS_ADVANCED_CHART_ENABLED_FLAG_KEY =
-  'perpsAdvancedChartEnabledV2' as const;
-
-/**
- * Selector for Perps advanced chart feature flag.
- * Controls whether market detail and fullscreen charts use the shared AdvancedChart
- * (TradingView) instead of the Lightweight Charts WebView.
- *
- * @returns boolean - true if advanced chart should be shown, false otherwise
- */
-export const selectPerpsAdvancedChartEnabledFlag = createSelector(
-  selectRemoteFeatureFlags,
-  (remoteFeatureFlags) => {
-    const remoteFlag = remoteFeatureFlags?.[
-      PERPS_ADVANCED_CHART_ENABLED_FLAG_KEY
     ] as unknown as VersionGatedFeatureFlag;
 
     return validatedVersionGatedFeatureFlag(remoteFlag) ?? false;
@@ -268,33 +246,6 @@ export const selectPerpsPayWithAnyTokenAllowlistAssets = createSelector(
 );
 
 /**
- * Selector for Rewards Referral Code feature flag
- * Controls visibility of referral code in PnL hero card
- * Supports both boolean and version-gated JSON flag formats
- *
- * @returns boolean - true if referral code should be shown, false otherwise
- */
-export const selectPerpsRewardsReferralCodeEnabledFlag = createSelector(
-  selectRemoteFeatureFlags,
-  (remoteFeatureFlags): boolean => {
-    const remoteFlag = remoteFeatureFlags?.rewardsReferralCodeEnabled;
-
-    if (remoteFlag === undefined || remoteFlag === null) {
-      return false;
-    }
-
-    // Handle simple boolean flag
-    if (typeof remoteFlag === 'boolean') {
-      return remoteFlag;
-    }
-
-    // Handle version-gated JSON flag
-    const versionGatedFlag = remoteFlag as unknown as VersionGatedFeatureFlag;
-    return validatedVersionGatedFeatureFlag(versionGatedFlag) ?? false;
-  },
-);
-
-/**
  * Selector for Perps Products section feature flag
  * Controls visibility of the category pills grid on Perps home screen
  *
@@ -344,8 +295,7 @@ export const selectPerpsTopMoversEnabledFlag = createSelector(
 
 /**
  * Selector for Perps Recently Added feature flag.
- * Controls visibility of the Recently Added section on the Perps home screen,
- * independently of the Terminal backend flag that supplies `listedAt` data.
+ * Controls visibility of the Recently Added section on the Perps home screen.
  *
  * @returns boolean - true if the Recently Added section should be shown, false otherwise
  */
@@ -438,6 +388,43 @@ export const selectPerpsPositionModifyPreviewEnabledFlag = createSelector(
 );
 
 /**
+ * Client-config / Redux key for social features inside Perps.
+ * LaunchDarkly key (camelCase, same as the client key): `perpsSocialEnabled`.
+ */
+export const PERPS_SOCIAL_ENABLED_FLAG_KEY = 'perpsSocialEnabled' as const;
+
+export const selectPerpsSocialEnabledFlag = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags) => {
+    const remoteFlag = remoteFeatureFlags?.[
+      PERPS_SOCIAL_ENABLED_FLAG_KEY
+    ] as unknown as VersionGatedFeatureFlag;
+
+    return validatedVersionGatedFeatureFlag(remoteFlag) ?? false;
+  },
+);
+
+/** True when the app meets `perpsSocialEnabled.minimumVersion`, whatever `enabled` says. */
+export const selectPerpsSocialVersionSupported = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags) =>
+    hasVersionGatedFeatureFlagMinimumVersion(
+      remoteFeatureFlags?.[PERPS_SOCIAL_ENABLED_FLAG_KEY],
+    ),
+);
+
+/**
+ * Perps Social follows the Social kill switch (`aiSocialLeaderboardEnabled`).
+ * `perpsSocialEnabled` contributes only its `minimumVersion` floor.
+ */
+export const selectIsPerpsSocialEnabled = createSelector(
+  selectPerpsSocialVersionSupported,
+  selectSocialLeaderboardEnabled,
+  (isVersionSupported, isSocialLeaderboardEnabled) =>
+    isVersionSupported && isSocialLeaderboardEnabled,
+);
+
+/**
  * Client-config / Redux key for the Pro Scale order feature flag.
  * LaunchDarkly key (kebab-case): `perps-mobile-scale`.
  */
@@ -483,23 +470,6 @@ export const selectPerpsProTwapEnabledFlag = createSelector(
 );
 
 /**
- * Selector for Terminal Backend feature flag.
- * Controls whether market-data calls route through the MetaMask Terminal API
- * (with HyperLiquid fallback) or go directly to HyperLiquid.
- *
- * @returns boolean - true if Terminal API should be used, false otherwise
- */
-export const selectPerpsTerminalBackendEnabledFlag = createSelector(
-  selectRemoteFeatureFlags,
-  (remoteFeatureFlags) => {
-    const remoteFlag =
-      remoteFeatureFlags?.perpsTerminalBackendEnabled as unknown as VersionGatedFeatureFlag;
-
-    return validatedVersionGatedFeatureFlag(remoteFlag) ?? false;
-  },
-);
-
-/**
  * Selector for default pay token when no perps balance feature flag.
  * When enabled: preselect allowlist token with highest balance in Pay row when user has no perps balance,
  * and show "Add funds" CTA on market details when no token can be preselected.
@@ -526,7 +496,7 @@ export const PERPS_CROSS_MARGIN_ENABLED_FLAG_KEY =
 /**
  * Selector for Cross margin support on existing positions.
  * When enabled: Cross positions show the Cross badge, the shared-collateral
- * liquidation explanation and a non-editable "Position margin used" label.
+ * liquidation explanation and a non-editable margin.
  * When disabled: Cross positions fall back to the isolated presentation.
  * Defaults to false so Cross margin can be rolled out and rolled back
  * independently of Pro mode.
@@ -538,6 +508,58 @@ export const selectPerpsCrossMarginEnabledFlag = createSelector(
   (remoteFeatureFlags) => {
     const remoteFlag =
       remoteFeatureFlags?.[PERPS_CROSS_MARGIN_ENABLED_FLAG_KEY];
+
+    return validatedVersionGatedFeatureFlag(remoteFlag) ?? false;
+  },
+);
+
+/**
+ * Selector for the Lighter venue provider (TAT-3766 POC).
+ * Controls whether Lighter appears in the provider/network selector.
+ *
+ * Remote flag wins when valid; falls back to the local env gate so the POC
+ * stays switchable on a dev machine without a LaunchDarkly entry.
+ *
+ * LaunchDarkly key (kebab-case): `perps-lighter-provider-enabled`.
+ *
+ * @returns boolean - true if the Lighter provider should be selectable
+ */
+export const selectPerpsLighterProviderEnabledFlag = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags) => {
+    // Default to false if no flag is set (disabled by default)
+    const localFlag = isLighterProviderEnabled();
+    const remoteFlag =
+      remoteFeatureFlags?.perpsLighterProviderEnabled as unknown as VersionGatedFeatureFlag;
+
+    return validatedVersionGatedFeatureFlag(remoteFlag) ?? localFlag;
+  },
+);
+
+export const selectPerpsPriceAlertsEnabledFlag = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags) => {
+    const remoteFlag =
+      remoteFeatureFlags?.perpsPriceAlertsEnabled as unknown as VersionGatedFeatureFlag;
+
+    return validatedVersionGatedFeatureFlag(remoteFlag) ?? false;
+  },
+);
+
+/**
+ * Client-config key for perps percent-change price alerts.
+ * Defaults to false so percent-change alerts can be rolled out independently
+ * from threshold price alerts.
+ */
+export const PERPS_PRICE_ALERTS_PERCENT_CHANGE_ENABLED_FLAG_KEY =
+  'perpsPriceAlertsPercentChangeEnabled' as const;
+
+export const selectPerpsPriceAlertsPercentChangeEnabledFlag = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags) => {
+    const remoteFlag = remoteFeatureFlags?.[
+      PERPS_PRICE_ALERTS_PERCENT_CHANGE_ENABLED_FLAG_KEY
+    ] as unknown as VersionGatedFeatureFlag;
 
     return validatedVersionGatedFeatureFlag(remoteFlag) ?? false;
   },

@@ -5,7 +5,6 @@ import {
   PERFORMANCE_CONFIG,
   PERPS_CONSTANTS,
   VALIDATION_THRESHOLDS,
-  TRADING_DEFAULTS,
   PERPS_ERROR_CODES,
   getMaxOrderValue,
   isLimitExecutionOrderType,
@@ -15,14 +14,15 @@ import {
   type PerpsProviderType,
   type PerpsProvider,
 } from '@metamask/perps-controller';
+import { PROVIDER_CONFIG } from '../constants/perpsConfig';
 import { formatPerpsFiat } from '../utils/formatUtils';
-import { translatePerpsError } from '../utils/translatePerpsError';
+import { handlePerpsError } from '../utils/translatePerpsError';
 import {
   getOrderFormFieldIssues,
+  isAdvisoryOrderFormFieldIssue,
   canonicalizeOrderPrice,
   type OrderFormFieldIssue,
 } from '../utils/triggerOrderValidation';
-import { usePerpsNetwork } from './usePerpsNetwork';
 import { usePerpsTrading } from './usePerpsTrading';
 import { useStableArray } from './useStableArray';
 
@@ -30,12 +30,21 @@ interface UsePerpsOrderValidationParams {
   orderForm: OrderFormState;
   positionSize: string;
   assetPrice: number;
-  /** Max USD that can collateralize a new position (mirrors AccountState.spendableBalance). */
-  spendableBalance: number;
+  /**
+   * Max USD that can collateralize a new position (mirrors
+   * AccountState.spendableBalance); undefined while the account is unresolved,
+   * which skips the balance check instead of reporting insufficient balance.
+   */
+  spendableBalance: number | undefined;
   marginRequired: string;
   existingPositionLeverage?: number;
   skipValidation?: boolean;
   originalUsdAmount?: string; // Original USD input for validation (prevents precision loss from recalculation)
+  /**
+   * The venue's minimum order value in USD (`useMinimumOrderAmount`); omitted
+   * while unknown, which skips the local minimum check.
+   */
+  minimumOrderAmount?: number;
   /** When true, passes reduceOnly through to protocol validation. */
   reduceOnly?: boolean;
   /**
@@ -47,6 +56,10 @@ interface UsePerpsOrderValidationParams {
   triggerPrice?: string;
   /** Live mid price used for trigger placement-side validation. */
   midPrice?: number;
+  /** Oracle price the deviation band is measured from; the mid while unknown. */
+  referencePrice?: number;
+  /** The venue's deviation limit; no band check while unknown. */
+  maxOraclePriceDeviation?: number;
   /** Asset size decimals used to canonicalize venue prices. */
   szDecimals?: number;
   /** TWAP running time in whole minutes. */
@@ -57,6 +70,7 @@ interface UsePerpsOrderValidationParams {
   providerId?: PerpsProviderType;
   /** Protocol error codes whose UI is owned by the calling form. */
   suppressedProtocolErrorCodes?: readonly string[];
+  maxLeverage?: number;
 }
 
 interface ValidationState {
@@ -122,9 +136,9 @@ interface BuildOrderParamsInput {
 
 interface ImmediateValidationInput {
   marginRequired: string;
-  spendableBalance: number;
+  spendableBalance: number | undefined;
   originalUsdAmount?: string;
-  minimumOrderSize: number;
+  minimumOrderSize?: number;
   reduceOnly?: boolean;
   isFullClose?: boolean;
 }
@@ -139,8 +153,9 @@ interface ProtocolValidationErrorsInput {
   requestFieldIssues: OrderFormFieldIssue[];
   orderForm: OrderFormValidationData;
   existingPositionLeverage?: number;
-  minimumOrderSize: number;
+  minimumOrderSize?: number;
   suppressedProtocolErrors: ReadonlySet<string>;
+  maxLeverage?: number;
 }
 
 interface BuildValidationOutcomeInput {
@@ -162,11 +177,6 @@ interface ValidationOutcome {
   attempt: ValidationAttempt;
   state: ValidationState;
 }
-
-const getMinimumOrderSize = (network: 'mainnet' | 'testnet'): number =>
-  network === 'mainnet'
-    ? TRADING_DEFAULTS.amount.mainnet
-    : TRADING_DEFAULTS.amount.testnet;
 
 const isValidationReady = ({
   assetPrice,
@@ -195,7 +205,7 @@ const getImmediateValidationErrors = ({
   const insufficientBalanceErrors: string[] = [];
   const requiredMargin = Number.parseFloat(marginRequired);
 
-  if (requiredMargin > spendableBalance) {
+  if (spendableBalance !== undefined && requiredMargin > spendableBalance) {
     const insufficientBalanceError = strings(
       'perps.order.validation.insufficient_balance',
       {
@@ -209,10 +219,15 @@ const getImmediateValidationErrors = ({
 
   const usdAmount = Number.parseFloat(originalUsdAmount || '0');
   const skipMinimumAmount = Boolean(reduceOnly && isFullClose);
-  if (!skipMinimumAmount && usdAmount > 0 && usdAmount < minimumOrderSize) {
+  if (
+    !skipMinimumAmount &&
+    minimumOrderSize !== undefined &&
+    usdAmount > 0 &&
+    usdAmount < minimumOrderSize
+  ) {
     errors.push(
       strings('perps.order.validation.minimum_amount', {
-        amount: minimumOrderSize.toString(),
+        amount: formatPerpsFiat(minimumOrderSize, { symbol: false }),
       }),
     );
   }
@@ -264,17 +279,19 @@ const getProtocolErrorContext = ({
   orderForm,
   existingPositionLeverage,
   minimumOrderSize,
+  maxLeverage,
 }: {
   error?: string;
   orderForm: OrderFormValidationData;
   existingPositionLeverage?: number;
-  minimumOrderSize: number;
+  minimumOrderSize?: number;
+  maxLeverage?: number;
 }): Record<string, unknown> => {
   switch (error) {
     case PERPS_ERROR_CODES.ORDER_LEVERAGE_INVALID:
       return {
         min: 1,
-        max: PERPS_CONSTANTS.DefaultMaxLeverage,
+        max: maxLeverage ?? PERPS_CONSTANTS.DefaultMaxLeverage,
       };
     case PERPS_ERROR_CODES.ORDER_LEVERAGE_BELOW_POSITION:
       return {
@@ -294,7 +311,13 @@ const getProtocolErrorContext = ({
       };
     }
     case PERPS_ERROR_CODES.ORDER_SIZE_MIN:
-      return { amount: minimumOrderSize.toString() };
+      // The copy has a literal `$`: an unknown minimum reads `$---`.
+      return {
+        amount:
+          minimumOrderSize === undefined
+            ? PERPS_CONSTANTS.FallbackPriceDisplay.replace('$', '')
+            : formatPerpsFiat(minimumOrderSize, { symbol: false }),
+      };
     case PERPS_ERROR_CODES.ORDER_UNKNOWN_COIN:
       return { symbol: orderForm.asset };
     default:
@@ -310,6 +333,7 @@ const getProtocolValidationErrors = ({
   existingPositionLeverage,
   minimumOrderSize,
   suppressedProtocolErrors,
+  maxLeverage,
 }: ProtocolValidationErrorsInput): ErrorsWithInsufficientBalance => {
   const errors: string[] = [];
   const insufficientBalanceErrors: string[] = [];
@@ -325,15 +349,17 @@ const getProtocolValidationErrors = ({
     !isFieldOwnedError &&
     !suppressedProtocolErrors.has(error)
   ) {
-    const translatedError = translatePerpsError(
+    const translatedError = handlePerpsError({
       error,
-      getProtocolErrorContext({
+      context: getProtocolErrorContext({
         error,
         orderForm,
         existingPositionLeverage,
         minimumOrderSize,
+        maxLeverage,
       }),
-    );
+      fallbackMessage: strings('perps.order.validation.failed'),
+    });
     const isDuplicate = localErrors.some((existingError) =>
       existingError.includes(translatedError),
     );
@@ -351,6 +377,25 @@ const getProtocolValidationErrors = ({
 
   return { errors, insufficientBalanceErrors };
 };
+
+/**
+ * Mobile's Lighter signer only supports two-order groups, but a Lighter limit
+ * order with both TP and SL set signs as a group of three (entry + TP + SL).
+ */
+const getLighterLimitTpSlErrors = ({
+  providerId,
+  orderType,
+  hasTakeProfitAndStopLoss,
+}: {
+  providerId?: PerpsProviderType;
+  orderType: OrderFormState['type'];
+  hasTakeProfitAndStopLoss: boolean;
+}): string[] =>
+  providerId === PROVIDER_CONFIG.LighterProvider &&
+  orderType === 'limit' &&
+  hasTakeProfitAndStopLoss
+    ? [strings('perps.order.validation.lighter_limit_tpsl_unsupported')]
+    : EMPTY_ERRORS;
 
 const getValidationWarnings = (leverage: number): string[] => {
   if (leverage <= VALIDATION_THRESHOLDS.HighLeverageWarning) {
@@ -382,7 +427,9 @@ const buildValidationOutcome = ({
     isValid:
       protocolValid &&
       requestLocalErrors.length === 0 &&
-      requestFieldIssues.length === 0,
+      !requestFieldIssues.some(
+        (issue) => !isAdvisoryOrderFormFieldIssue(issue),
+      ),
   };
 
   return {
@@ -419,19 +466,22 @@ export function usePerpsOrderValidation(
     existingPositionLeverage,
     skipValidation,
     originalUsdAmount,
+    minimumOrderAmount,
     reduceOnly,
     isFullClose,
     triggerPrice,
     midPrice = assetPrice,
+    referencePrice = midPrice,
+    maxOraclePriceDeviation,
     szDecimals,
     twapDuration,
     twapRandomize,
     providerId,
     suppressedProtocolErrorCodes = EMPTY_ERRORS,
+    maxLeverage,
   } = params;
 
   const { validateOrder } = usePerpsTrading();
-  const network = usePerpsNetwork();
   const orderFormValidationData = useMemo<OrderFormValidationData>(
     () => ({
       asset: orderForm.asset,
@@ -472,10 +522,14 @@ export function usePerpsOrderValidation(
         triggerPrice,
         limitPrice: orderForm.limitPrice,
         midPrice,
+        referencePrice,
+        maxDeviation: maxOraclePriceDeviation,
         szDecimals,
       }),
     [
+      maxOraclePriceDeviation,
       midPrice,
+      referencePrice,
       orderForm.direction,
       orderForm.limitPrice,
       orderForm.type,
@@ -484,7 +538,8 @@ export function usePerpsOrderValidation(
     ],
   );
 
-  const minimumOrderSize = getMinimumOrderSize(network);
+  // Unknown minimum: skip the local check; protocol validation still runs.
+  const minimumOrderSize = minimumOrderAmount;
   const immediateValidation = useMemo(
     () =>
       getImmediateValidationErrors({
@@ -504,11 +559,32 @@ export function usePerpsOrderValidation(
       spendableBalance,
     ],
   );
-  const localErrors = immediateValidation.errors;
+  const hasLighterLimitTakeProfitAndStopLoss = Boolean(
+    orderForm.takeProfitPrice && orderForm.stopLossPrice,
+  );
+  const lighterLimitTpSlErrors = useMemo(
+    () =>
+      getLighterLimitTpSlErrors({
+        providerId,
+        orderType: orderForm.type,
+        hasTakeProfitAndStopLoss: hasLighterLimitTakeProfitAndStopLoss,
+      }),
+    [providerId, orderForm.type, hasLighterLimitTakeProfitAndStopLoss],
+  );
+  const localErrors = useMemo(
+    () => [...immediateValidation.errors, ...lighterLimitTpSlErrors],
+    [immediateValidation.errors, lighterLimitTpSlErrors],
+  );
   const localInsufficientBalanceErrors =
     immediateValidation.insufficientBalanceErrors;
 
-  const isLocallyValid = localErrors.length === 0 && fieldIssues.length === 0;
+  // An unresolved account has no known balance: no insufficient-balance copy,
+  // but the order stays blocked until the balance is known.
+  const isBalanceKnown = spendableBalance !== undefined;
+  const isLocallyValid =
+    isBalanceKnown &&
+    localErrors.length === 0 &&
+    !fieldIssues.some((issue) => !isAdvisoryOrderFormFieldIssue(issue));
 
   const combinedErrors = useMemo(
     () =>
@@ -626,6 +702,7 @@ export function usePerpsOrderValidation(
           existingPositionLeverage,
           minimumOrderSize,
           suppressedProtocolErrors,
+          maxLeverage,
         });
 
         return finalizeValidation({
@@ -664,6 +741,7 @@ export function usePerpsOrderValidation(
       triggerPrice,
       twapDuration,
       twapRandomize,
+      maxLeverage,
       providerId,
       suppressedProtocolErrors,
       validateOrder,
@@ -681,6 +759,10 @@ export function usePerpsOrderValidation(
     // Pro intentionally maps its CTA spinner only to active placement.
     setValidation((prev) => ({
       ...prev,
+      // Values typed while validation is suspended have never been checked.
+      // Invalidate the previous result synchronously so the CTA cannot submit
+      // one render with stale validity when the keypad closes.
+      protocolValid: skipValidation ? false : prev.protocolValid,
       isValidating: !skipValidation,
     }));
 
@@ -695,20 +777,34 @@ export function usePerpsOrderValidation(
     if (!hasValidatedOnceRef.current || becameLocallyValid) {
       hasValidatedOnceRef.current = true;
       if (requestId === validationRequestIdRef.current) {
-        performValidation(requestId, fieldIssues, localErrors);
+        performValidation(requestId, fieldIssues, localErrors).catch(
+          (error: unknown) => {
+            DevLogger.log(
+              'usePerpsOrderValidation: Unexpected validation failure',
+              error,
+            );
+          },
+        );
       }
       return;
     }
 
     validationTimerRef.current = setTimeout(() => {
       if (requestId === validationRequestIdRef.current) {
-        performValidation(requestId, fieldIssues, localErrors);
+        performValidation(requestId, fieldIssues, localErrors).catch(
+          (error: unknown) => {
+            DevLogger.log(
+              'usePerpsOrderValidation: Unexpected validation failure',
+              error,
+            );
+          },
+        );
       }
       validationTimerRef.current = null;
     }, PERFORMANCE_CONFIG.ValidationDebounceMs);
 
     // Cleanup
-    return () => {
+    return (): void => {
       clearValidationTimer();
     };
   }, [
@@ -742,9 +838,15 @@ export function usePerpsOrderValidation(
       };
     }
 
-    return performValidation(requestId, fieldIssues, localErrors);
+    const attempt = await performValidation(
+      requestId,
+      fieldIssues,
+      localErrors,
+    );
+    return isBalanceKnown ? attempt : { ...attempt, isValid: false };
   }, [
     clearValidationTimer,
+    isBalanceKnown,
     fieldIssues,
     localErrors,
     performValidation,

@@ -30,8 +30,14 @@ import {
   selectIsCardAuthenticated,
 } from '../../../../selectors/cardController';
 import { cardQueries } from '../queries';
+import { selectIsImmersveCardHistoryInMoney } from './useCardTransactionHistoryDestination';
 
 notifyManager.setBatchNotifyFunction((callback: () => void) => {
+  callback();
+});
+// The default scheduler is setTimeout(0). A remount refetch notifies after
+// the test's act() has finished, which warns and leaves the worker open.
+notifyManager.setScheduler((callback: () => void) => {
   callback();
 });
 
@@ -52,12 +58,14 @@ const mockUseSelector = useSelector as jest.MockedFunction<typeof useSelector>;
 let mockIsAuthenticated = true;
 let mockProviderId: string | null = 'baanx';
 let mockProviderUserId: string | null = 'user-1';
+let mockImmersveCardHistoryInMoney = false;
 let activeQueryClient: QueryClient | null = null;
 
 beforeEach(() => {
   mockIsAuthenticated = true;
   mockProviderId = 'baanx';
   mockProviderUserId = 'user-1';
+  mockImmersveCardHistoryInMoney = false;
 });
 
 const createWrapper = () => {
@@ -315,6 +323,9 @@ describe('useCardTransactionIndex', () => {
       if (selector === selectCardProviderUserId) {
         return mockProviderUserId;
       }
+      if (selector === selectIsImmersveCardHistoryInMoney) {
+        return mockImmersveCardHistoryInMoney;
+      }
       return undefined;
     });
     mockListTransactions.mockResolvedValue(
@@ -376,6 +387,44 @@ describe('useCardTransactionIndex', () => {
     expect(result.current.bySettlementHash.get('0xabc')?.id).toBe('ma-settled');
     expect(result.current.bySettlementHash.has('0xother')).toBe(false);
     expect(result.current.isError).toBe(false);
+  });
+
+  describe('for Immersve, which sends no funding sources', () => {
+    const immersveDecline = createTx({
+      id: 'immersve-declined',
+      providerId: 'immersve',
+      status: CardTransactionStatus.Failed,
+    });
+
+    beforeEach(() => {
+      mockProviderId = 'immersve';
+      mockListTransactions.mockResolvedValue(buildPage([immersveDecline]));
+    });
+
+    it('lists declines once card history has moved to Money', async () => {
+      mockImmersveCardHistoryInMoney = true;
+      const { Wrapper } = createWrapper();
+
+      const { result } = renderHook(() => useCardTransactionIndex(), {
+        wrapper: Wrapper,
+      });
+      await waitFor(() => expect(result.current.isSettling).toBe(false));
+
+      expect(result.current.declined.map((tx) => tx.id)).toEqual([
+        'immersve-declined',
+      ]);
+    });
+
+    it('skips declines while another funding source can pay', async () => {
+      const { Wrapper } = createWrapper();
+
+      const { result } = renderHook(() => useCardTransactionIndex(), {
+        wrapper: Wrapper,
+      });
+      await waitFor(() => expect(result.current.isSettling).toBe(false));
+
+      expect(result.current.declined).toEqual([]);
+    });
   });
 
   it('auto-paginates while oldest fetched time is above the visible floor', async () => {
@@ -513,6 +562,63 @@ describe('useCardTransactionIndex', () => {
     expect(mockListTransactions).not.toHaveBeenCalled();
     expect(result.current.isFetching).toBe(false);
     expect(result.current.isSettling).toBe(false);
+  });
+
+  it('refetches on remount even when the app cache still considers the index fresh', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, staleTime: 1000 * 60 * 5 },
+        mutations: { retry: false },
+      },
+    });
+    activeQueryClient = queryClient;
+    const Wrapper = ({ children }: { children: React.ReactNode }) =>
+      React.createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        children,
+      );
+
+    let resolveRefetch: (page: CardTransactionPage) => void = () => undefined;
+    const settled = createTx({
+      id: 'ma-settled',
+      fundingSources: [moneyAccountFunding],
+    });
+    mockListTransactions
+      .mockResolvedValueOnce(buildPage([settled]))
+      .mockReturnValueOnce(
+        new Promise<CardTransactionPage>((resolve) => {
+          resolveRefetch = resolve;
+        }),
+      );
+
+    const { result, unmount } = renderHook(() => useCardTransactionIndex(), {
+      wrapper: Wrapper,
+    });
+    await waitFor(() => expect(result.current.isSettling).toBe(false));
+    expect(result.current.bySettlementHash.get('0xabc')?.id).toBe('ma-settled');
+    expect(mockListTransactions).toHaveBeenCalledTimes(1);
+
+    unmount();
+
+    const { result: remounted } = renderHook(() => useCardTransactionIndex(), {
+      wrapper: Wrapper,
+    });
+
+    expect(remounted.current.bySettlementHash.get('0xabc')?.id).toBe(
+      'ma-settled',
+    );
+    await waitFor(() => expect(mockListTransactions).toHaveBeenCalledTimes(2));
+    expect(remounted.current.bySettlementHash.get('0xabc')?.id).toBe(
+      'ma-settled',
+    );
+
+    await act(async () => {
+      resolveRefetch(buildPage([]));
+    });
+    await waitFor(() =>
+      expect(remounted.current.bySettlementHash.has('0xabc')).toBe(false),
+    );
   });
 
   it('returns negative infinity oldestFetchedTime when there are no items', async () => {

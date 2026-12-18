@@ -3,10 +3,38 @@ import {
   isMetaMaskSDKDeeplinkAction,
   isMetaMaskUniversalLink,
   isSDKServiceDeeplink,
+  isTransactionDeepLink,
 } from './index';
 import { ACTIONS } from '../../../../constants/deeplinks';
 
 describe('deeplinks utils', () => {
+  describe('isTransactionDeepLink', () => {
+    it.each([
+      'ethereum:0x0000000000000000000000000000000000000000',
+      'ETHEREUM:0x0000000000000000000000000000000000000000@1?value=1',
+      'ethereum:0x0000000000000000000000000000000000000000/approve?address=0x1&uint256=1',
+      'https://link.metamask.io/send/0x0000000000000000000000000000000000000000@1?value=1',
+      'https://metamask.app.link/send/0x0000000000000000000000000000000000000000',
+      'metamask://send/0x0000000000000000000000000000000000000000@1?value=1',
+    ])('returns true for %s', (url) => {
+      expect(isTransactionDeepLink(url)).toBe(true);
+    });
+
+    it.each([
+      'https://link.metamask.io/swap',
+      'https://link.metamask.io/buy',
+      'metamask://connect?channelId=1',
+      'https://example.com/send/0x0000000000000000000000000000000000000000',
+      'dapp://app.uniswap.org',
+      'solana:7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU',
+      '',
+      null,
+      undefined,
+    ])('returns false for %s', (url) => {
+      expect(isTransactionDeepLink(url)).toBe(false);
+    });
+  });
+
   describe('isMetaMaskUniversalLink', () => {
     it('identifies MetaMask universal links by host', () => {
       expect(isMetaMaskUniversalLink('https://link.metamask.io/swap')).toBe(
@@ -28,6 +56,15 @@ describe('deeplinks utils', () => {
       ).toBe(true);
       expect(
         isMetaMaskUniversalLink('https://link-test.metamask.io/send'),
+      ).toBe(true);
+      expect(isMetaMaskUniversalLink('https://link.metamask.com/perps')).toBe(
+        true,
+      );
+      expect(
+        isMetaMaskUniversalLink('https://link.metamask.com/swap?from=ETH'),
+      ).toBe(true);
+      expect(
+        isMetaMaskUniversalLink('https://link-test.metamask.com/send'),
       ).toBe(true);
     });
 
@@ -85,11 +122,22 @@ describe('deeplinks utils', () => {
       ).toBe(true);
     });
 
+    it('identifies MetaMask .com universal links', () => {
+      expect(isInternalDeepLink('https://link.metamask.com/swap')).toBe(true);
+      expect(isInternalDeepLink('https://link.metamask.com/perps')).toBe(true);
+    });
+
     it('identifies MetaMask test universal links', () => {
       expect(isInternalDeepLink('https://link-test.metamask.io/swap')).toBe(
         true,
       );
       expect(isInternalDeepLink('https://link-test.metamask.io/send')).toBe(
+        true,
+      );
+      expect(isInternalDeepLink('https://link-test.metamask.com/swap')).toBe(
+        true,
+      );
+      expect(isInternalDeepLink('https://link-test.metamask.com/send')).toBe(
         true,
       );
     });
@@ -168,6 +216,8 @@ describe('deeplinks utils', () => {
       'https://link.metamask.io/connect?channelId=test-channel-id',
       'https://link.metamask.io/mmsdk?message=test-message',
       'https://link.metamask.io/bind?channelId=test-channel-id',
+      'https://link.metamask.com/wc?uri=wc%3Asession-topic',
+      'https://link.metamask.com/connect?channelId=test-channel-id',
     ])('returns true for %s', (deeplink) => {
       expect(isSDKServiceDeeplink(deeplink)).toBe(true);
     });

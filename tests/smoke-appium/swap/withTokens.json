@@ -22,5 +22,19 @@
         "0xedbb04c35a80924dcc61dc9d7de972b03f552ebf361830d44f1ab79e3cde446c": "0x00000000000000000000000000000000000000000000003635c9adc5dea00000"
       }
     }
-  }
+  },
+  "block": {
+    "number": "0x4",
+    "coinbase": "0x0000000000000000000000000000000000000000",
+    "timestamp": "0x67e150f4",
+    "gas_limit": "0x1c9c380",
+    "basefee": "0x2d81f0ba",
+    "difficulty": "0x0",
+    "prevrandao": "0x76d5ccfe10566cec19b4cb071969bfb3b3f7ae18b8f5e23d9c3056505c8128a2",
+    "blob_excess_gas_and_price": {
+      "excess_blob_gas": 0,
+      "blob_gasprice": 1
+    }
+  },
+  "best_block_number": "0x0"
 }

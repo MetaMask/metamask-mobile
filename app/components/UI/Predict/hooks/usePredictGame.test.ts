@@ -14,6 +14,11 @@ import {
   __resetPredictGameCacheForTest,
   usePredictGame,
 } from './usePredictGame';
+import {
+  clearPolymarketEdgeBlocked,
+  markPolymarketEdgeBlocked,
+  resetPolymarketEdgeBlockedForTesting,
+} from '../providers/polymarket/edgeBlock';
 
 jest.mock('../../../../core/Engine', () => ({
   context: {
@@ -129,6 +134,7 @@ describe('usePredictGame', () => {
   });
 
   afterEach(() => {
+    resetPolymarketEdgeBlockedForTesting();
     jest.restoreAllMocks();
   });
 
@@ -350,6 +356,61 @@ describe('usePredictGame', () => {
     );
   });
 
+  it('falls back to newer REST data once the live cache ages past the TTL', async () => {
+    const { Wrapper } = createWrapper();
+    let capturedCallback: (update: GameUpdate) => void = jest.fn();
+    mockSubscribeToGameUpdates.mockImplementation((_, callback) => {
+      capturedCallback = callback;
+      return mockUnsubscribe;
+    });
+
+    const { result, rerender } = renderHook(
+      ({ market }) => usePredictGame(market, { live: true }),
+      {
+        initialProps: { market: createMarket() },
+        wrapper: Wrapper,
+      },
+    );
+
+    act(() => {
+      capturedCallback(createUpdate({ score: '21-14', elapsed: '06:30' }));
+    });
+
+    await waitFor(() => {
+      expect(result.current.game?.elapsed).toBe('06:30');
+    });
+
+    // Simulate the sports socket dying: no further updates arrive while the
+    // REST market refetches with a newer snapshot.
+    const originalNow = Date.now;
+    Date.now = jest.fn(() => originalNow() + 120_000);
+    try {
+      rerender({
+        market: createMarket({
+          game: createGame({
+            status: 'ongoing',
+            elapsed: '10:00',
+            period: 'Q3',
+            score: { away: 28, home: 21, raw: '28-21' },
+          }),
+        }),
+      });
+
+      await waitFor(() => {
+        expect(result.current.game).toEqual(
+          expect.objectContaining({
+            status: 'ongoing',
+            elapsed: '10:00',
+            period: 'Q3',
+            score: { away: 28, home: 21, raw: '28-21' },
+          }),
+        );
+      });
+    } finally {
+      Date.now = originalNow;
+    }
+  });
+
   it('allows terminal REST state to replace an older ongoing cache entry', async () => {
     const { Wrapper } = createWrapper();
     let capturedCallback: (update: GameUpdate) => void = jest.fn();
@@ -452,5 +513,22 @@ describe('usePredictGame', () => {
 
     expect(mockUnsubscribe).toHaveBeenCalled();
     expect(mockUnsubscribeStatus).toHaveBeenCalled();
+  });
+
+  it('skips game socket subscription while edge blocked and connects once cleared', () => {
+    markPolymarketEdgeBlocked();
+    const { Wrapper } = createWrapper();
+
+    renderHook(() => usePredictGame(createMarket(), { live: true }), {
+      wrapper: Wrapper,
+    });
+
+    expect(mockSubscribeToGameUpdates).not.toHaveBeenCalled();
+
+    act(() => {
+      clearPolymarketEdgeBlocked();
+    });
+
+    expect(mockSubscribeToGameUpdates).toHaveBeenCalledTimes(1);
   });
 });

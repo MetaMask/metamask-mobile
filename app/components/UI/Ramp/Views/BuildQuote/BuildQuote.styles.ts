@@ -3,6 +3,7 @@ import { Theme } from '../../../../../util/theme/models';
 
 const styleSheet = (params: { theme: Theme }) => {
   const { theme } = params;
+
   return StyleSheet.create({
     content: {
       flex: 1,
@@ -20,12 +21,6 @@ const styleSheet = (params: { theme: Theme }) => {
     amountRow: {
       flexDirection: 'row',
       alignItems: 'center',
-    },
-    cursor: {
-      width: 2,
-      marginHorizontal: 1,
-      alignSelf: 'center',
-      backgroundColor: theme.colors.primary.default,
     },
     actionSection: {
       paddingBottom: 16,

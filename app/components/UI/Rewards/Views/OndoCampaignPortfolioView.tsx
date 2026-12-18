@@ -1,11 +1,10 @@
 import React, { useCallback, useMemo } from 'react';
-import { FlatList, RefreshControl, ActivityIndicator } from 'react-native';
+import { FlatList, ActivityIndicator } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 
 import {
   Box,
-  HeaderStandard,
   IconName,
   Skeleton,
   Text,
@@ -24,6 +23,10 @@ import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
 import type { OndoGmActivityEntryDto } from '../../../../core/Engine/controllers/rewards-controller/types';
 import useTrackRewardsPageView from '../hooks/useTrackRewardsPageView';
+import { useSelector } from 'react-redux';
+import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
+import { PullToRefresh } from '../../../../component-library/components-temp/PullToRefresh';
+import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
 type ActivityListItem =
   | { kind: 'date-header'; dateKey: string; label: string }
@@ -39,6 +42,7 @@ export const CAMPAIGN_PORTFOLIO_TEST_IDS = {
 } as const;
 
 const OndoCampaignPortfolioView: React.FC = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
   const route = useRoute<RouteProp<PortfolioRouteParams>>();
@@ -82,7 +86,7 @@ const OndoCampaignPortfolioView: React.FC = () => {
   const renderItem = useCallback(({ item }: { item: ActivityListItem }) => {
     if (item.kind === 'date-header') {
       return (
-        <Box twClassName="px-4 pt-4 pb-1">
+        <Box className="px-4 pb-1 pt-4">
           <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
             {item.label}
           </Text>
@@ -90,7 +94,7 @@ const OndoCampaignPortfolioView: React.FC = () => {
       );
     }
     return (
-      <Box twClassName="px-4">
+      <Box className="px-4">
         <OndoActivityRow
           entry={item.entry}
           timeOnly
@@ -117,7 +121,7 @@ const OndoCampaignPortfolioView: React.FC = () => {
   const renderFooter = useCallback(() => {
     if (!isLoadingMore) return null;
     return (
-      <Box twClassName="py-4 items-center">
+      <Box className="items-center py-4">
         <ActivityIndicator />
       </Box>
     );
@@ -128,7 +132,7 @@ const OndoCampaignPortfolioView: React.FC = () => {
 
     if (activityError) {
       return (
-        <Box twClassName="px-4 pt-2">
+        <Box className="px-4 pt-2">
           <RewardsErrorBanner
             title={strings('rewards.ondo_campaign_activity.error_title')}
             description={strings(
@@ -144,7 +148,7 @@ const OndoCampaignPortfolioView: React.FC = () => {
     }
 
     return (
-      <Box twClassName="px-4 pt-2">
+      <Box className="px-4 pt-2">
         <RewardsInfoBanner
           title={strings('rewards.ondo_campaign_activity.empty_title')}
           description={strings(
@@ -162,7 +166,7 @@ const OndoCampaignPortfolioView: React.FC = () => {
     if (!showActivitySkeletons) return null;
 
     return (
-      <Box twClassName="px-4 pb-2 gap-3">
+      <Box className="gap-3 px-4 pb-2">
         {Array.from({ length: 5 }).map((_, i) => (
           <Skeleton key={i} style={tw.style('h-12 rounded-lg')} />
         ))}
@@ -177,7 +181,9 @@ const OndoCampaignPortfolioView: React.FC = () => {
         style={tw.style('flex-1 bg-default')}
         testID={CAMPAIGN_PORTFOLIO_TEST_IDS.CONTAINER}
       >
-        <HeaderStandard
+        <HeaderStandardGlass
+          isGlass={isGlassHeader}
+          isFloating={false}
           title={strings('rewards.ondo_campaign_portfolio.activity_title')}
           titleProps={{ variant: TextVariant.HeadingSm }}
           onBack={() => navigation.goBack()}
@@ -195,23 +201,24 @@ const OndoCampaignPortfolioView: React.FC = () => {
           includesTopInset
         />
 
-        <FlatList<ActivityListItem>
-          data={groupedItems}
-          renderItem={renderItem}
-          keyExtractor={keyExtractor}
-          onEndReached={onEndReached}
-          onEndReachedThreshold={0.3}
-          ListHeaderComponent={renderHeader}
-          ListFooterComponent={renderFooter}
-          ListEmptyComponent={renderEmpty}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefreshing}
-              onRefresh={refreshActivity}
+        <PullToRefresh refreshing={isRefreshing} onRefresh={refreshActivity}>
+          {({ scrollProps, refreshControl, renderScrollComponent }) => (
+            <FlatList<ActivityListItem>
+              data={groupedItems}
+              renderItem={renderItem}
+              keyExtractor={keyExtractor}
+              onEndReached={onEndReached}
+              onEndReachedThreshold={0.3}
+              ListHeaderComponent={renderHeader}
+              ListFooterComponent={renderFooter}
+              ListEmptyComponent={renderEmpty}
+              {...scrollProps}
+              renderScrollComponent={renderScrollComponent}
+              refreshControl={refreshControl}
+              showsVerticalScrollIndicator={false}
             />
-          }
-          showsVerticalScrollIndicator={false}
-        />
+          )}
+        </PullToRefresh>
       </SafeAreaView>
     </ErrorBoundary>
   );

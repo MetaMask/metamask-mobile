@@ -9,10 +9,10 @@ import React, {
 import {
   Box,
   Text,
+  TextColor,
   TextVariant,
   BoxAlignItems,
   BoxJustifyContent,
-  HeaderStandard,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { InteractionManager, TouchableOpacity } from 'react-native';
@@ -26,6 +26,10 @@ import { BottomSheetRef } from '../../../../../component-library/components/Bott
 import BottomSheetFooter from '../../../../../component-library/components/BottomSheets/BottomSheetFooter/BottomSheetFooter';
 import { ButtonVariants } from '../../../../../component-library/components/Buttons/Button/Button.types';
 import { PREDICT_UNAVAILABLE_TEST_IDS } from './PredictUnavailable.testIds';
+import { useSelector } from 'react-redux';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { useVenueSelection } from '../../../PredictNext/venueSelection';
 
 interface PredictUnavailableProps {
   onDismiss?: () => void;
@@ -41,26 +45,37 @@ const PredictUnavailable = forwardRef<
   PredictUnavailableProps
 >(({ onDismiss }, ref) => {
   const sheetRef = useRef<BottomSheetRef>(null);
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const [isVisible, setIsVisible] = useState(false);
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
+  const { selectableVenues, selectVenue } = useVenueSelection({
+    component: 'region_block',
+    entryPoint: 'region_block',
+  });
+  const canSwitchToKalshi = selectableVenues.includes('kalshi');
 
   const handleSheetClosed = useCallback(() => {
     setIsVisible(false);
     onDismiss?.();
   }, [onDismiss]);
 
-  const closeSheet = useCallback(() => {
-    if (!sheetRef.current) {
-      setIsVisible(false);
-      onDismiss?.();
-      return;
-    }
+  const closeSheet = useCallback(
+    (afterClose?: () => void) => {
+      if (!sheetRef.current) {
+        setIsVisible(false);
+        onDismiss?.();
+        afterClose?.();
+        return;
+      }
 
-    sheetRef.current.onCloseBottomSheet(() => {
-      setIsVisible(false);
-    });
-  }, [onDismiss]);
+      sheetRef.current.onCloseBottomSheet(() => {
+        setIsVisible(false);
+        afterClose?.();
+      });
+    },
+    [onDismiss],
+  );
 
   const handleClose = () => {
     closeSheet();
@@ -69,6 +84,12 @@ const PredictUnavailable = forwardRef<
   const handleGotItPress = () => {
     handleClose();
   };
+
+  const handleSwitchToKalshiPress = useCallback(() => {
+    closeSheet(() => {
+      selectVenue('kalshi');
+    });
+  }, [closeSheet, selectVenue]);
 
   const handlePolymarketTermsPress = useCallback(() => {
     InteractionManager.runAfterInteractions(() => {
@@ -110,6 +131,13 @@ const PredictUnavailable = forwardRef<
     return null;
   }
 
+  const description = canSwitchToKalshi
+    ? strings('predict.unavailable.description_with_kalshi')
+    : strings('predict.unavailable.description');
+  const bodyVariant = canSwitchToKalshi
+    ? TextVariant.BodySm
+    : TextVariant.BodyMd;
+
   return (
     <BottomSheet
       ref={sheetRef}
@@ -117,7 +145,9 @@ const PredictUnavailable = forwardRef<
       isInteractable
       onClose={handleSheetClosed}
     >
-      <HeaderStandard
+      <HeaderStandardGlass
+        isFloating={false}
+        isGlass={isGlassHeader}
         testID="header"
         title={strings('predict.unavailable.title')}
         onClose={handleClose}
@@ -131,14 +161,15 @@ const PredictUnavailable = forwardRef<
         <Box
           alignItems={BoxAlignItems.Start}
           justifyContent={BoxJustifyContent.Start}
-          twClassName="px-4 pb-4"
+          className="px-4 pb-4"
         >
-          <Text variant={TextVariant.BodyMd} twClassName="text-alternative">
-            {strings('predict.unavailable.description')}{' '}
-            <Text
-              variant={TextVariant.BodyMd}
-              twClassName="text-primary text-primary-default"
-            >
+          <Text
+            variant={bodyVariant}
+            color={TextColor.TextAlternative}
+            testID={PREDICT_UNAVAILABLE_TEST_IDS.DESCRIPTION}
+          >
+            {description}{' '}
+            <Text variant={bodyVariant} color={TextColor.PrimaryDefault}>
               {strings('predict.unavailable.link')}
             </Text>
             .
@@ -148,11 +179,18 @@ const PredictUnavailable = forwardRef<
 
       <BottomSheetFooter
         buttonPropsArray={[
-          {
-            variant: ButtonVariants.Primary,
-            label: strings('predict.unavailable.button'),
-            onPress: handleGotItPress,
-          },
+          canSwitchToKalshi
+            ? {
+                variant: ButtonVariants.Primary,
+                label: strings('predict.unavailable.switch_button'),
+                onPress: handleSwitchToKalshiPress,
+                testID: PREDICT_UNAVAILABLE_TEST_IDS.SWITCH_TO_KALSHI_BUTTON,
+              }
+            : {
+                variant: ButtonVariants.Primary,
+                label: strings('predict.unavailable.button'),
+                onPress: handleGotItPress,
+              },
         ]}
         style={tw.style('px-4')}
       />

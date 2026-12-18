@@ -4,11 +4,19 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import {
+  HYPERLIQUID_TWAP_LIMITS,
   PERPS_CONSTANTS,
+  TRIGGER_ORDER_TYPES,
   type OrderType,
   type PerpsMarketData,
 } from '@metamask/perps-controller';
 import PerpsProOrderFormPanel from './PerpsProOrderFormPanel';
+import { createPerpsCrossMarginSummaryMock } from '../../../__mocks__/perpsHooksMocks';
+
+jest.mock('../../../components/PerpsRebateBanner', () => ({
+  __esModule: true,
+  default: () => null,
+}));
 import type {
   PerpsProScaleOrderModel,
   PerpsProSizeInputModel,
@@ -26,8 +34,9 @@ import {
   selectPerpsProTwapEnabledFlag,
 } from '../../../selectors/featureFlags';
 import { selectPerpsProvider } from '../../../selectors/perpsController';
-
+import { selectPrivacyMode } from '../../../../../../selectors/preferencesController';
 const mockUseSelector = jest.fn();
+const mockDispatch = jest.fn();
 const selectorValues = new Map<unknown, unknown>();
 const mockUsePerpsProvider = jest.fn();
 const mockUseIsPerpsProModeActive = jest.fn();
@@ -37,6 +46,7 @@ const mockCheckOrderCapability = jest.fn().mockResolvedValue(true);
 
 jest.mock('react-redux', () => ({
   useSelector: (selector: unknown) => mockUseSelector(selector),
+  useDispatch: () => mockDispatch,
 }));
 
 jest.mock('../../../utils/perpsModeSwitch', () => ({
@@ -47,6 +57,10 @@ jest.mock('../../../hooks/usePerpsProvider', () => ({
   usePerpsProvider: (params: unknown) => mockUsePerpsProvider(params),
 }));
 
+const mockCrossMarginSummary = createPerpsCrossMarginSummaryMock();
+jest.mock('../../../hooks/usePerpsCrossMarginSummary', () => ({
+  usePerpsCrossMarginSummary: () => mockCrossMarginSummary,
+}));
 jest.mock('../../../components/PerpsSlider', () => 'PerpsSlider');
 jest.mock('../../../components/PerpsFeesDisplay', () => 'PerpsFeesDisplay');
 jest.mock('../../../../../../util/haptics');
@@ -54,9 +68,15 @@ jest.mock('../../../../../../util/haptics');
 const host = (name: string) => name as unknown as React.ComponentType<unknown>;
 
 // Provider is a passthrough; the orchestration hook is mocked below so the
-// container test focuses purely on prop/sheet wiring.
+// container test focuses purely on prop/sheet wiring. `setActivePriceField`
+// is captured so the panel's focus-composition wiring can be
+// asserted without needing a real PerpsOrderProvider.
+const mockSetActivePriceField = jest.fn();
 jest.mock('../../../contexts/PerpsOrderContext', () => ({
   PerpsOrderProvider: ({ children }: { children: React.ReactNode }) => children,
+  usePerpsOrderContext: () => ({
+    setActivePriceField: mockSetActivePriceField,
+  }),
 }));
 
 const DEFAULT_SIZE_INPUT: PerpsProSizeInputModel = {
@@ -156,13 +176,20 @@ const DEFAULT_MOCK_HOOK_RESULT = {
   feeProtocolFeeRate: 0.02,
   feeOriginalMetamaskFeeRate: 0.01,
   feeDiscountPercentage: 10,
+  marginMode: 'isolated' as 'isolated' | 'cross',
+  isMarginModeLocked: false,
+  isCrossMarginAvailableForMarket: false,
+  refreshMarginModeLock: jest.fn(),
+  onMarginModeSelect: jest.fn(),
+  marginModeLockReason: undefined,
+  positionSize: '3.725',
+  onLockedMarginModePress: jest.fn(),
 };
 
 // Mutated in place by tests; fully restored in beforeEach via Object.assign so
 // no property mutation leaks across tests. The mock closure below captures this
 // reference, so it must never be reassigned.
 const mockHookResult = { ...DEFAULT_MOCK_HOOK_RESULT };
-
 jest.mock('./PerpsProOrderForm/usePerpsProOrderForm', () => ({
   usePerpsProOrderForm: (params: unknown) => {
     mockUsePerpsProOrderForm(params);
@@ -192,21 +219,20 @@ jest.mock('../../../components/PerpsOrderTypeBottomSheet', () => {
   };
 });
 
+const mockLeverageSheetProps = jest.fn();
 jest.mock('../../../components/PerpsLeverageBottomSheet', () => {
   const { Pressable: P } = jest.requireActual('react-native');
   const ReactActual = jest.requireActual('react');
   return {
     __esModule: true,
-    default: ({
-      isVisible,
-      onConfirm,
-      enableConfirmHaptics,
-    }: {
+    default: (props: {
       isVisible: boolean;
       onConfirm: (leverage: number) => void;
       enableConfirmHaptics?: boolean;
-    }) =>
-      isVisible
+    }) => {
+      mockLeverageSheetProps(props);
+      const { isVisible, onConfirm, enableConfirmHaptics } = props;
+      return isVisible
         ? ReactActual.createElement(P, {
             testID: 'mock-leverage-confirm',
             accessibilityLabel: enableConfirmHaptics
@@ -214,7 +240,8 @@ jest.mock('../../../components/PerpsLeverageBottomSheet', () => {
               : 'confirm-haptics-off',
             onPress: () => onConfirm(10),
           })
-        : null,
+        : null;
+    },
   };
 });
 
@@ -259,6 +286,13 @@ const renderPanel = (
   props: Partial<React.ComponentProps<typeof PerpsProOrderFormPanel>> = {},
 ) => render(<PerpsProOrderFormPanel market={market} {...props} />);
 
+const hyperliquidTwapRules = {
+  minDurationMinutes: HYPERLIQUID_TWAP_LIMITS.MinDurationMinutes,
+  maxDurationMinutes: HYPERLIQUID_TWAP_LIMITS.MaxDurationMinutes,
+  minNotionalUsd: HYPERLIQUID_TWAP_LIMITS.MinNotionalUsd,
+  sliceIntervalSeconds: HYPERLIQUID_TWAP_LIMITS.SliceIntervalSeconds,
+};
+
 describe('PerpsProOrderFormPanel', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -276,17 +310,68 @@ describe('PerpsProOrderFormPanel', () => {
       orderCapabilities: {
         status: 'ready',
         providerId: 'hyperliquid',
+        strategyRules: { twap: hyperliquidTwapRules },
         supportedStrategies: ['twap', 'scale', 'chase'],
       },
       supportsTwapOrders: true,
       supportsScaleOrders: true,
       supportsChaseOrders: true,
       checkOrderCapability: mockCheckOrderCapability,
+      supportedTriggerOrderTypes: TRIGGER_ORDER_TYPES,
+      checkTriggerOrderSupport: mockCheckOrderCapability,
     });
     mockUseIsPerpsProModeActive.mockReturnValue(true);
     // Fully restore every property (not just the few tests currently mutate) so
     // added tests can safely set any field without bleeding into later tests.
     Object.assign(mockHookResult, DEFAULT_MOCK_HOOK_RESULT);
+    Object.assign(mockCrossMarginSummary, {
+      accountRatio: undefined,
+      tone: undefined,
+    });
+  });
+
+  describe('leverage sheet wiring', () => {
+    it('passes the cross margin mode and order size to the leverage sheet', () => {
+      mockHookResult.marginMode = 'cross';
+      mockHookResult.isLeverageVisible = true;
+
+      renderPanel();
+
+      expect(mockLeverageSheetProps).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          marginMode: 'cross',
+          orderSize: '3.725',
+        }),
+      );
+    });
+  });
+
+  describe('cross margin ratio tag', () => {
+    beforeEach(() => {
+      Object.assign(mockHookResult, {
+        marginMode: 'cross',
+        isCrossMarginAvailableForMarket: true,
+      });
+      Object.assign(mockCrossMarginSummary, {
+        accountRatio: 0.8,
+        tone: 'danger',
+      });
+    });
+
+    it('shows the critical ratio on the margin mode tag', () => {
+      renderPanel();
+
+      expect(screen.getByText('80%')).toBeOnTheScreen();
+    });
+
+    it('masks the ratio while privacy mode is on', () => {
+      selectorValues.set(selectPrivacyMode, true);
+
+      renderPanel();
+
+      expect(screen.getByText('••••••')).toBeOnTheScreen();
+      expect(screen.queryByText('80%')).not.toBeOnTheScreen();
+    });
   });
 
   it('renders the order form panel and presentational form', () => {
@@ -316,7 +401,8 @@ describe('PerpsProOrderFormPanel', () => {
     });
   });
 
-  it('skips capability discovery when all strategy flags are disabled', () => {
+  it('skips capability discovery when all advanced order flags are disabled', () => {
+    selectorValues.set(selectPerpsProTriggeredOrdersEnabledFlag, false);
     selectorValues.set(selectPerpsProTwapEnabledFlag, false);
     selectorValues.set(selectPerpsMobileScaleEnabledFlag, false);
     selectorValues.set(selectPerpsMobileChaseEnabledFlag, false);
@@ -324,6 +410,19 @@ describe('PerpsProOrderFormPanel', () => {
     renderPanel();
 
     expect(mockUsePerpsProvider).toHaveBeenCalledWith(undefined);
+  });
+
+  it('loads shared capabilities when only triggered orders are enabled', () => {
+    selectorValues.set(selectPerpsProTwapEnabledFlag, false);
+    selectorValues.set(selectPerpsMobileScaleEnabledFlag, false);
+    selectorValues.set(selectPerpsMobileChaseEnabledFlag, false);
+
+    renderPanel();
+
+    expect(mockUsePerpsProvider).toHaveBeenCalledWith({
+      symbol: 'BTC',
+      providerId: 'hyperliquid',
+    });
   });
 
   it('loads shared capabilities when only Chase is enabled', () => {
@@ -393,12 +492,15 @@ describe('PerpsProOrderFormPanel', () => {
       orderCapabilities: {
         status: 'ready',
         providerId: 'hyperliquid',
+        strategyRules: { twap: hyperliquidTwapRules },
         supportedStrategies: ['twap', 'scale'],
       },
       supportsTwapOrders: true,
       supportsScaleOrders: true,
       supportsChaseOrders: false,
       checkOrderCapability: mockCheckOrderCapability,
+      supportedTriggerOrderTypes: TRIGGER_ORDER_TYPES,
+      checkTriggerOrderSupport: mockCheckOrderCapability,
     });
 
     renderPanel();
@@ -693,6 +795,8 @@ describe('PerpsProOrderFormPanel', () => {
       supportsScaleOrders: true,
       supportsChaseOrders: true,
       checkOrderCapability: mockCheckOrderCapability,
+      supportedTriggerOrderTypes: TRIGGER_ORDER_TYPES,
+      checkTriggerOrderSupport: mockCheckOrderCapability,
     });
     mockHookResult.isOrderTypeVisible = true;
 
@@ -714,7 +818,7 @@ describe('PerpsProOrderFormPanel', () => {
     );
   });
 
-  it('omits TWAP and Scale when the controller resolves a Lighter route', () => {
+  it('offers supported Lighter Scale while TWAP awaits its form limits', () => {
     mockUsePerpsProvider.mockReturnValue({
       isLoadingOrderCapabilities: false,
       orderCapabilities: {
@@ -726,6 +830,8 @@ describe('PerpsProOrderFormPanel', () => {
       supportsScaleOrders: true,
       supportsChaseOrders: false,
       checkOrderCapability: mockCheckOrderCapability,
+      supportedTriggerOrderTypes: [],
+      checkTriggerOrderSupport: mockCheckOrderCapability,
     });
     mockHookResult.isOrderTypeVisible = true;
 
@@ -733,20 +839,13 @@ describe('PerpsProOrderFormPanel', () => {
 
     expect(mockOrderTypeBottomSheet).toHaveBeenCalledWith(
       expect.objectContaining({
-        availableOrderTypes: [
-          'market',
-          'limit',
-          'stop_limit',
-          'stop_market',
-          'take_profit_limit',
-          'take_profit_market',
-        ],
+        availableOrderTypes: ['market', 'limit', 'scale'],
       }),
     );
     expect(mockUsePerpsProOrderForm).toHaveBeenCalledWith(
       expect.objectContaining({
-        isScaleOrdersEnabled: false,
-        scaleProviderId: undefined,
+        isScaleOrdersEnabled: true,
+        scaleProviderId: 'lighter',
       }),
     );
   });
@@ -793,5 +892,70 @@ describe('PerpsProOrderFormPanel', () => {
 
     // Assert
     expect(screen.getByTestId('mock-tooltip-geo_block')).toBeOnTheScreen();
+  });
+
+  describe('focused price field composition', () => {
+    const getMountedInput = (testID: string) =>
+      screen.getByTestId(testID, { includeHiddenElements: true });
+
+    it('marks the limit price as the active field on focus', () => {
+      mockHookResult.orderType = 'limit';
+      renderPanel();
+
+      fireEvent(
+        getMountedInput(PerpsProOrderFormSelectorsIDs.LIMIT_PRICE_INPUT),
+        'focus',
+      );
+
+      expect(mockSetActivePriceField).toHaveBeenCalledWith('limit');
+    });
+
+    it('marks the trigger price as the active field on focus', () => {
+      mockHookResult.orderType = 'stop_market';
+      renderPanel();
+
+      fireEvent(
+        getMountedInput(PerpsProOrderFormSelectorsIDs.TRIGGER_PRICE_INPUT),
+        'focus',
+      );
+
+      expect(mockSetActivePriceField).toHaveBeenCalledWith('trigger');
+    });
+
+    it('marks the Scale start price as the active field on focus', () => {
+      mockHookResult.orderType = 'scale';
+      renderPanel();
+
+      fireEvent(
+        getMountedInput(PerpsProOrderFormSelectorsIDs.SCALE_START_PRICE),
+        'focus',
+      );
+
+      expect(mockSetActivePriceField).toHaveBeenCalledWith('scaleStart');
+    });
+
+    it('marks the Scale end price as the active field on focus', () => {
+      mockHookResult.orderType = 'scale';
+      renderPanel();
+
+      fireEvent(
+        getMountedInput(PerpsProOrderFormSelectorsIDs.SCALE_END_PRICE),
+        'focus',
+      );
+
+      expect(mockSetActivePriceField).toHaveBeenCalledWith('scaleEnd');
+    });
+
+    it('marks Chase max distance as the active field on focus', () => {
+      mockHookResult.orderType = 'chase';
+      renderPanel();
+
+      fireEvent(
+        getMountedInput(PerpsProOrderFormSelectorsIDs.CHASE_MAX_DISTANCE_INPUT),
+        'focus',
+      );
+
+      expect(mockSetActivePriceField).toHaveBeenCalledWith('chaseMaxDistance');
+    });
   });
 });

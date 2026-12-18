@@ -1,6 +1,5 @@
 import type { Theme } from '@metamask/design-tokens';
 import { StyleSheet, ViewStyle } from 'react-native';
-import { TOKEN_OVERVIEW_TIME_RANGE_ROW_HEIGHT } from './tokenOverviewChart.constants';
 
 const styleSheet = (params: { theme: Theme }) =>
   StyleSheet.create({
@@ -30,16 +29,7 @@ const styleSheet = (params: { theme: Theme }) =>
       width: 15,
       zIndex: 10,
     } as ViewStyle,
-    timeRangeContainer: {
-      width: '100%',
-      alignSelf: 'stretch',
-      paddingTop: 12,
-      paddingBottom: 24,
-      flexDirection: 'column',
-      alignItems: 'flex-start',
-      gap: 10,
-    } as ViewStyle,
-    /** Container for IntervalBar above chart (technical indicators flag ON) - exactly 16px spacing to chart */
+    /** Container for IntervalBar above chart - exactly 16px spacing to chart */
     intervalBarContainer: {
       width: '100%',
       alignSelf: 'stretch',
@@ -54,24 +44,15 @@ const styleSheet = (params: { theme: Theme }) =>
       width: '100%',
       alignSelf: 'stretch',
     } as ViewStyle,
-    noDataOverlay: {
-      ...StyleSheet.absoluteFill,
-      justifyContent: 'center',
-      alignItems: 'center',
-      zIndex: 2,
+    /** Used to keep WebView mounted but invisible when line chart is shown */
+    hiddenChartContainer: {
+      position: 'absolute',
+      opacity: 0,
+      pointerEvents: 'none',
     } as ViewStyle,
-    /**
-     * Segment row for legacy chart periods; matches {@link TimeRangeSelector} segment padding (`py-1` / `px-4`).
-     * Vertical spacing chart→selector and selector→actions comes from the parent `timeRangeContainer`
-     * (same as `Price.advanced`).
-     */
-    chartNavigationWrapper: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      width: '100%',
-      borderRadius: 8,
-      minHeight: TOKEN_OVERVIEW_TIME_RANGE_ROW_HEIGHT,
+    /** Spacer matching IndicatorBar / Skeleton height so mode switches don't shift buttons */
+    indicatorBarSpacer: {
+      height: 37,
     } as ViewStyle,
   });
 

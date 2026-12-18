@@ -24,6 +24,9 @@ import {
 } from '@metamask/perps-controller/constants';
 
 jest.mock('expo-screen-orientation');
+jest.mock('react-redux', () => ({
+  useSelector: jest.fn(),
+}));
 jest.mock('../../../../../util/Logger');
 
 const mockTrack = jest.fn();
@@ -36,8 +39,9 @@ jest.mock('../../hooks/usePerpsEventTracking', () => ({
 
 const mockLockAsync = lockAsync as jest.MockedFunction<typeof lockAsync>;
 const mockUnlockAsync = unlockAsync as jest.MockedFunction<typeof unlockAsync>;
-const mockTradingViewChart = jest.fn();
 const mockPerpsAdvancedChart = jest.fn();
+const getLatestAdvancedChartProps = () =>
+  mockPerpsAdvancedChart.mock.lastCall?.[0];
 
 jest.mock('react-native-modal', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
@@ -71,29 +75,6 @@ jest.mock('../../../../../component-library/hooks', () => ({
     },
   }),
 }));
-
-jest.mock('../TradingViewChart', () => {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
-  const ReactMock = require('react');
-  // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
-  const { View } = require('react-native');
-  return ReactMock.forwardRef(
-    (
-      {
-        testID,
-        onOhlcDataChange: _onOhlcDataChange,
-      }: { testID: string; onOhlcDataChange?: (data: unknown) => void },
-      ref: unknown,
-    ) => {
-      mockTradingViewChart({ testID, onOhlcDataChange: _onOhlcDataChange });
-      ReactMock.useImperativeHandle(ref, () => ({
-        zoomToLatestCandle: jest.fn(),
-        resetToDefault: jest.fn(),
-      }));
-      return <View testID={testID} />;
-    },
-  );
-});
 
 jest.mock('../PerpsAdvancedChart/PerpsAdvancedChart', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
@@ -171,6 +152,7 @@ describe('PerpsChartFullscreenModal', () => {
 
   const defaultProps = {
     isVisible: false,
+    symbol: 'BTC',
     candleData: null,
     selectedInterval: CandlePeriod.OneHour,
     onClose: mockOnClose,
@@ -233,9 +215,7 @@ describe('PerpsChartFullscreenModal', () => {
         />,
       );
 
-      expect(
-        getByTestId(PerpsChartFullscreenModalSelectorsIDs.CHART),
-      ).toBeDefined();
+      expect(getByTestId('perps-advanced-chart')).toBeDefined();
     });
   });
 
@@ -359,12 +339,7 @@ describe('PerpsChartFullscreenModal', () => {
       );
 
       render(
-        <PerpsChartFullscreenModal
-          {...defaultProps}
-          isVisible
-          isAdvancedChartEnabled
-          symbol="BTC"
-        />,
+        <PerpsChartFullscreenModal {...defaultProps} isVisible symbol="BTC" />,
       );
 
       await act(async () => {
@@ -455,25 +430,6 @@ describe('PerpsChartFullscreenModal', () => {
   });
 
   describe('Chart Rendering', () => {
-    it('renders TradingViewChart with correct props', () => {
-      const { getByTestId } = render(
-        <PerpsChartFullscreenModal
-          {...defaultProps}
-          isVisible
-          candleData={mockCandleData}
-        />,
-      );
-
-      expect(
-        getByTestId(PerpsChartFullscreenModalSelectorsIDs.CHART),
-      ).toBeDefined();
-      expect(mockTradingViewChart).toHaveBeenCalledWith(
-        expect.objectContaining({
-          testID: PerpsChartFullscreenModalSelectorsIDs.CHART,
-        }),
-      );
-    });
-
     it('passes tpslLines to chart when provided', () => {
       const mockTpslLines: TPSLLines = {
         takeProfitPrice: '110',
@@ -489,12 +445,10 @@ describe('PerpsChartFullscreenModal', () => {
         />,
       );
 
-      expect(
-        getByTestId(PerpsChartFullscreenModalSelectorsIDs.CHART),
-      ).toBeDefined();
+      expect(getByTestId('perps-advanced-chart')).toBeDefined();
     });
 
-    it('renders PerpsAdvancedChart when advanced charts are enabled with a symbol', () => {
+    it('renders PerpsAdvancedChart with the market props', () => {
       const mockTpslLines: TPSLLines = {
         takeProfitPrice: '110',
         stopLossPrice: '90',
@@ -507,7 +461,6 @@ describe('PerpsChartFullscreenModal', () => {
           {...defaultProps}
           isVisible
           candleData={mockCandleData}
-          isAdvancedChartEnabled
           symbol="BTC"
           tpslLines={mockTpslLines}
           positionSize="0.5"
@@ -530,24 +483,45 @@ describe('PerpsChartFullscreenModal', () => {
           fallbackFetchMoreHistory: mockFallbackFetchMoreHistory,
         }),
       );
-      expect(mockTradingViewChart).not.toHaveBeenCalled();
     });
 
-    it('keeps TradingViewChart when advanced charts are enabled without a symbol', () => {
-      const { getByTestId } = render(
+    it('enables the indicator bar without the MA picker and subtracts its height', () => {
+      render(
         <PerpsChartFullscreenModal
           {...defaultProps}
           isVisible
           candleData={mockCandleData}
-          isAdvancedChartEnabled
+          symbol="BTC"
+        />,
+      );
+      const lastProps = getLatestAdvancedChartProps;
+      expect(lastProps()).toEqual(
+        expect.objectContaining({
+          showIndicatorBar: true,
+          inlineMAPicker: true,
+        }),
+      );
+      const heightBefore = lastProps().height as number;
+
+      act(() => {
+        lastProps().onIndicatorBarLayout(40);
+      });
+
+      expect(lastProps().height).toBe(Math.max(heightBefore - 40, 100));
+    });
+
+    it('renders no chart without a symbol', () => {
+      const { queryByTestId } = render(
+        <PerpsChartFullscreenModal
+          {...defaultProps}
+          symbol={undefined}
+          isVisible
+          candleData={mockCandleData}
         />,
       );
 
-      expect(
-        getByTestId(PerpsChartFullscreenModalSelectorsIDs.CHART),
-      ).toBeDefined();
+      expect(queryByTestId('perps-advanced-chart')).toBeNull();
       expect(mockPerpsAdvancedChart).not.toHaveBeenCalled();
-      expect(mockTradingViewChart).toHaveBeenCalled();
     });
 
     it('wires AdvancedChart crosshair data into the fullscreen OHLCV bar', () => {
@@ -556,7 +530,6 @@ describe('PerpsChartFullscreenModal', () => {
           {...defaultProps}
           isVisible
           candleData={mockCandleData}
-          isAdvancedChartEnabled
           symbol="BTC"
         />,
       );
@@ -568,18 +541,10 @@ describe('PerpsChartFullscreenModal', () => {
 
     it('tracks screen view when advanced chart skeleton hides', () => {
       render(
-        <PerpsChartFullscreenModal
-          {...defaultProps}
-          isVisible
-          isAdvancedChartEnabled
-          symbol="BTC"
-        />,
+        <PerpsChartFullscreenModal {...defaultProps} isVisible symbol="BTC" />,
       );
 
-      const latestAdvancedChartProps =
-        mockPerpsAdvancedChart.mock.calls[
-          mockPerpsAdvancedChart.mock.calls.length - 1
-        ][0];
+      const latestAdvancedChartProps = getLatestAdvancedChartProps();
       latestAdvancedChartProps.onSkeletonHidden();
 
       expect(mockTrack).toHaveBeenCalledWith(
@@ -598,74 +563,11 @@ describe('PerpsChartFullscreenModal', () => {
 
     it('tracks advanced when a fullscreen advanced render succeeds after parent fallback', () => {
       render(
-        <PerpsChartFullscreenModal
-          {...defaultProps}
-          isVisible
-          isAdvancedChartEnabled
-          symbol="BTC"
-        />,
+        <PerpsChartFullscreenModal {...defaultProps} isVisible symbol="BTC" />,
       );
 
-      const latestAdvancedChartProps =
-        mockPerpsAdvancedChart.mock.calls[
-          mockPerpsAdvancedChart.mock.calls.length - 1
-        ][0];
+      const latestAdvancedChartProps = getLatestAdvancedChartProps();
       latestAdvancedChartProps.onSkeletonHidden();
-
-      expect(mockTrack).toHaveBeenCalledWith(
-        MetaMetricsEvents.PERPS_SCREEN_VIEWED,
-        expect.objectContaining({
-          [PERPS_EVENT_PROPERTY.SCREEN_TYPE]:
-            PERPS_EVENT_VALUE.SCREEN_TYPE.FULL_SCREEN_CHART,
-          [PERPS_EVENT_PROPERTY.ASSET]: 'BTC',
-          [PERPS_CHART_EVENT_PROPERTY.CHART_LIBRARY]:
-            PERPS_CHART_EVENT_VALUE.CHART_LIBRARY.ADVANCED,
-          [PERPS_CHART_EVENT_PROPERTY.ASSET_TYPE]:
-            PERPS_CHART_EVENT_VALUE.ASSET_TYPE.PERP,
-        }),
-      );
-    });
-
-    it('resets fullscreen screen-view tracking when the fullscreen render library changes', () => {
-      const { rerender } = render(
-        <PerpsChartFullscreenModal
-          {...defaultProps}
-          isVisible
-          candleData={mockCandleData}
-          isAdvancedChartEnabled={false}
-          symbol="BTC"
-        />,
-      );
-
-      expect(mockTrack).toHaveBeenCalledWith(
-        MetaMetricsEvents.PERPS_SCREEN_VIEWED,
-        expect.objectContaining({
-          [PERPS_EVENT_PROPERTY.SCREEN_TYPE]:
-            PERPS_EVENT_VALUE.SCREEN_TYPE.FULL_SCREEN_CHART,
-          [PERPS_EVENT_PROPERTY.ASSET]: 'BTC',
-          [PERPS_CHART_EVENT_PROPERTY.CHART_LIBRARY]:
-            PERPS_CHART_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT,
-          [PERPS_CHART_EVENT_PROPERTY.ASSET_TYPE]:
-            PERPS_CHART_EVENT_VALUE.ASSET_TYPE.PERP,
-        }),
-      );
-      mockTrack.mockClear();
-
-      rerender(
-        <PerpsChartFullscreenModal
-          {...defaultProps}
-          isVisible
-          candleData={mockCandleData}
-          isAdvancedChartEnabled
-          symbol="BTC"
-        />,
-      );
-
-      const updatedAdvancedChartProps =
-        mockPerpsAdvancedChart.mock.calls[
-          mockPerpsAdvancedChart.mock.calls.length - 1
-        ][0];
-      updatedAdvancedChartProps.onSkeletonHidden();
 
       expect(mockTrack).toHaveBeenCalledWith(
         MetaMetricsEvents.PERPS_SCREEN_VIEWED,
@@ -683,18 +585,10 @@ describe('PerpsChartFullscreenModal', () => {
 
     it('tracks error and keeps modal open when advanced chart reports an error', async () => {
       render(
-        <PerpsChartFullscreenModal
-          {...defaultProps}
-          isVisible
-          isAdvancedChartEnabled
-          symbol="BTC"
-        />,
+        <PerpsChartFullscreenModal {...defaultProps} isVisible symbol="BTC" />,
       );
 
-      const latestAdvancedChartProps =
-        mockPerpsAdvancedChart.mock.calls[
-          mockPerpsAdvancedChart.mock.calls.length - 1
-        ][0];
+      const latestAdvancedChartProps = getLatestAdvancedChartProps();
       await act(async () => {
         latestAdvancedChartProps.onError();
       });
@@ -730,10 +624,7 @@ describe('PerpsChartFullscreenModal', () => {
       expect(mockOnClose).not.toHaveBeenCalled();
 
       mockTrack.mockClear();
-      const latestFallbackChartProps =
-        mockPerpsAdvancedChart.mock.calls[
-          mockPerpsAdvancedChart.mock.calls.length - 1
-        ][0];
+      const latestFallbackChartProps = getLatestAdvancedChartProps();
       await act(async () => {
         latestFallbackChartProps.onError();
       });
@@ -758,18 +649,10 @@ describe('PerpsChartFullscreenModal', () => {
 
     it('tracks lightweight fallback view after advanced screen view was already tracked', async () => {
       render(
-        <PerpsChartFullscreenModal
-          {...defaultProps}
-          isVisible
-          isAdvancedChartEnabled
-          symbol="BTC"
-        />,
+        <PerpsChartFullscreenModal {...defaultProps} isVisible symbol="BTC" />,
       );
 
-      const latestAdvancedChartProps =
-        mockPerpsAdvancedChart.mock.calls[
-          mockPerpsAdvancedChart.mock.calls.length - 1
-        ][0];
+      const latestAdvancedChartProps = getLatestAdvancedChartProps();
       latestAdvancedChartProps.onSkeletonHidden();
 
       await act(async () => {
@@ -804,18 +687,10 @@ describe('PerpsChartFullscreenModal', () => {
 
     it('does not reset fallback chart attribution after an interval change', async () => {
       const { rerender } = render(
-        <PerpsChartFullscreenModal
-          {...defaultProps}
-          isVisible
-          isAdvancedChartEnabled
-          symbol="BTC"
-        />,
+        <PerpsChartFullscreenModal {...defaultProps} isVisible symbol="BTC" />,
       );
 
-      const latestAdvancedChartProps =
-        mockPerpsAdvancedChart.mock.calls[
-          mockPerpsAdvancedChart.mock.calls.length - 1
-        ][0];
+      const latestAdvancedChartProps = getLatestAdvancedChartProps();
 
       await act(async () => {
         latestAdvancedChartProps.onError();
@@ -826,16 +701,12 @@ describe('PerpsChartFullscreenModal', () => {
         <PerpsChartFullscreenModal
           {...defaultProps}
           isVisible
-          isAdvancedChartEnabled
           selectedInterval={CandlePeriod.FifteenMinutes}
           symbol="BTC"
         />,
       );
 
-      const latestAfterIntervalChangeProps =
-        mockPerpsAdvancedChart.mock.calls[
-          mockPerpsAdvancedChart.mock.calls.length - 1
-        ][0];
+      const latestAfterIntervalChangeProps = getLatestAdvancedChartProps();
       latestAfterIntervalChangeProps.onSkeletonHidden();
 
       expect(mockTrack).not.toHaveBeenCalled();
@@ -894,9 +765,7 @@ describe('PerpsChartFullscreenModal', () => {
         />,
       );
 
-      expect(
-        getByTestId(PerpsChartFullscreenModalSelectorsIDs.CHART),
-      ).toBeDefined();
+      expect(getByTestId('perps-advanced-chart')).toBeDefined();
     });
 
     it('renders without tpslLines', () => {
@@ -909,9 +778,7 @@ describe('PerpsChartFullscreenModal', () => {
         />,
       );
 
-      expect(
-        getByTestId(PerpsChartFullscreenModalSelectorsIDs.CHART),
-      ).toBeDefined();
+      expect(getByTestId('perps-advanced-chart')).toBeDefined();
     });
 
     it('handles rapid open and close transitions', async () => {
@@ -943,9 +810,7 @@ describe('PerpsChartFullscreenModal', () => {
         />,
       );
 
-      expect(
-        getByTestId(PerpsChartFullscreenModalSelectorsIDs.CHART),
-      ).toBeDefined();
+      expect(getByTestId('perps-advanced-chart')).toBeDefined();
     });
 
     it('renders with all optional props undefined', () => {
@@ -959,9 +824,7 @@ describe('PerpsChartFullscreenModal', () => {
         />,
       );
 
-      expect(
-        getByTestId(PerpsChartFullscreenModalSelectorsIDs.CHART),
-      ).toBeDefined();
+      expect(getByTestId('perps-advanced-chart')).toBeDefined();
     });
   });
 
@@ -971,7 +834,7 @@ describe('PerpsChartFullscreenModal', () => {
         <PerpsChartFullscreenModal {...defaultProps} isVisible />,
       );
 
-      const chart = getByTestId(PerpsChartFullscreenModalSelectorsIDs.CHART);
+      const chart = getByTestId('perps-advanced-chart');
       expect(chart).toBeDefined();
       // Chart should use full available height when no OHLCV bar
     });
@@ -981,7 +844,7 @@ describe('PerpsChartFullscreenModal', () => {
         <PerpsChartFullscreenModal {...defaultProps} isVisible />,
       );
 
-      const chart = getByTestId(PerpsChartFullscreenModalSelectorsIDs.CHART);
+      const chart = getByTestId('perps-advanced-chart');
       expect(chart).toBeDefined();
       // When OHLCV data is set, chart height should subtract OHLCV bar height
     });

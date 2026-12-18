@@ -4,28 +4,23 @@ import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
 import { useSelector } from 'react-redux';
 import {
+  BannerAlert,
+  BannerAlertSeverity,
   Button,
   ButtonVariant,
   ButtonSize,
   FontWeight,
   Text,
+  TextButton,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import OldButton, {
-  ButtonVariants,
-} from '../../../../../../component-library/components/Buttons/Button';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
-import { useTheme } from '../../../../../../util/theme';
 import { strings } from '../../../../../../../locales/i18n';
 import { LEARN_MORE_URL } from '../../../../../../constants/urls';
 import { SecurityPrivacyViewSelectorsIDs } from '../../SecurityPrivacyView.testIds';
 import { createStyles } from './styles';
 import Routes from '../../../../../../constants/navigation/Routes';
-import Banner, {
-  BannerVariant,
-  BannerAlertSeverity,
-} from '../../../../../../component-library/components/Banners/Banner';
 import { useAnalytics } from '../../../../../../components/hooks/useAnalytics/useAnalytics';
 import { hasMultipleHDKeyrings } from '../../../../../../selectors/keyringController';
 import {
@@ -36,18 +31,23 @@ import { capitalize } from '../../../../../../util/general';
 
 interface IProtectYourWalletProps {
   srpBackedup: boolean;
+  unbackedUpCount?: number;
+  unbackedUpKeyringId?: string;
+  unbackedUpWalletName?: string;
   hintText: string;
   toggleHint: () => void;
 }
 
 const ProtectYourWallet = ({
   srpBackedup,
+  unbackedUpCount = srpBackedup ? 0 : 1,
+  unbackedUpKeyringId,
+  unbackedUpWalletName,
   hintText,
   toggleHint,
 }: IProtectYourWalletProps) => {
-  const { colors } = useTheme();
   const { trackEvent, createEventBuilder } = useAnalytics();
-  const styles = createStyles(colors);
+  const styles = createStyles();
   const navigation = useNavigation<AppNavigationProp>();
   const shouldShowSRPList = useSelector(hasMultipleHDKeyrings);
   const authConnection = useSelector(selectSeedlessOnboardingAuthConnection);
@@ -74,7 +74,15 @@ const ProtectYourWallet = ({
   };
 
   const goToBackup = (): void => {
-    navigation.navigate(Routes.ACCOUNT_BACKUP.STEP_1_B);
+    if (unbackedUpKeyringId) {
+      navigation.navigate(Routes.SET_PASSWORD_FLOW.MANUAL_BACKUP_STEP_1, {
+        isNewWallet: true,
+        settingsBackup: true,
+        keyringId: unbackedUpKeyringId,
+      });
+    } else {
+      navigation.navigate(Routes.ACCOUNT_BACKUP.STEP_1_B);
+    }
 
     trackEvent(
       createEventBuilder(MetaMetricsEvents.WALLET_SECURITY_STARTED)
@@ -128,62 +136,66 @@ const ProtectYourWallet = ({
 
       {!oauthFlow &&
         (srpBackedup ? (
-          <Banner
-            variant={BannerVariant.Alert}
+          <BannerAlert
             severity={BannerAlertSeverity.Success}
             title={strings('app_settings.seedphrase_backed_up')}
             description={
               hintText ? (
-                <OldButton
-                  variant={ButtonVariants.Link}
-                  style={styles.viewHint}
-                  onPress={toggleHint}
-                  label={strings('app_settings.view_hint')}
-                />
+                <TextButton variant={TextVariant.BodySm} onPress={toggleHint}>
+                  {strings('app_settings.view_hint')}
+                </TextButton>
               ) : null
             }
-            style={styles.accessory}
+            className="mt-4"
           />
         ) : (
-          <Banner
-            variant={BannerVariant.Alert}
-            severity={BannerAlertSeverity.Error}
-            title={strings('app_settings.seedphrase_not_backed_up')}
-            style={styles.accessory}
+          <BannerAlert
+            severity={BannerAlertSeverity.Danger}
+            title={
+              unbackedUpCount >= 2
+                ? strings('app_settings.wallets_not_backed_up', {
+                    count: unbackedUpCount,
+                  })
+                : unbackedUpWalletName
+                  ? strings('app_settings.wallet_not_backed_up', {
+                      walletName: unbackedUpWalletName,
+                    })
+                  : strings('app_settings.seedphrase_not_backed_up')
+            }
+            className="mt-4"
           />
         ))}
 
-      {!oauthFlow &&
-        (!srpBackedup ? (
-          <Button
-            isFullWidth
-            variant={ButtonVariant.Primary}
-            size={ButtonSize.Lg}
-            onPress={goToBackup}
-            style={styles.accessory}
-          >
-            {strings('app_settings.back_up_now')}
-          </Button>
-        ) : (
-          <Button
-            isFullWidth
-            variant={ButtonVariant.Secondary}
-            size={ButtonSize.Lg}
-            onPress={onRevealPressed}
-            style={styles.accessory}
-            testID={SecurityPrivacyViewSelectorsIDs.REVEAL_SEED_BUTTON}
-          >
-            {strings('reveal_credential.seed_phrase_title')}
-          </Button>
-        ))}
+      {!oauthFlow && !srpBackedup && (
+        <Button
+          isFullWidth
+          variant={ButtonVariant.Primary}
+          size={ButtonSize.Lg}
+          onPress={goToBackup}
+          style={styles.accessory}
+        >
+          {strings('app_settings.back_up_now')}
+        </Button>
+      )}
+      {!oauthFlow && (srpBackedup || shouldShowSRPList) && (
+        <Button
+          isFullWidth
+          variant={ButtonVariant.Secondary}
+          size={ButtonSize.Lg}
+          onPress={onRevealPressed}
+          style={styles.accessory}
+          testID={SecurityPrivacyViewSelectorsIDs.REVEAL_SEED_BUTTON}
+        >
+          {strings('reveal_credential.seed_phrase_title')}
+        </Button>
+      )}
       {oauthFlow && authConnection && (
-        <Banner
-          variant={BannerVariant.Alert}
+        <BannerAlert
           severity={BannerAlertSeverity.Success}
           title={strings('app_settings.banner_social_login_enabled', {
             authConnection: capitalize(authConnection),
           })}
-          style={styles.accessory}
+          className="mt-4"
         />
       )}
       {oauthFlow && (

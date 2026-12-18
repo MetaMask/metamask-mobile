@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BigNumber } from 'bignumber.js';
+import { Hex } from '@metamask/utils';
 import {
   TransactionMeta,
   TransactionType,
@@ -7,11 +8,10 @@ import {
 } from '@metamask/transaction-controller';
 import { useSelector } from 'react-redux';
 import {
-  selectDepositLimits,
   selectMetaMaskPayFlags,
-  selectRelayFixedSpread,
   PrefilledAmountConfig,
 } from '../../../../../selectors/featureFlagController/confirmations';
+import { selectStablecoins } from '../../../../../selectors/featureFlagController/stableTokens';
 import {
   selectFeatureFlagThresholdGroups,
   selectRemoteFeatureFlags,
@@ -19,8 +19,10 @@ import {
 import { selectAccountOverrideByTransactionId } from '../../../../../selectors/transactionPayController';
 import { RootState } from '../../../../../reducers';
 import { resolveABTestAssignment } from '../../../../../util/abTest';
-import { isRouteToken } from '../../utils/relayFixedSpread';
-import { getMoneyAccountDepositIntent } from '../../../../UI/Money/utils/moneyAccountDepositIntent';
+import {
+  getMoneyAccountDepositIntent,
+  isFullBalanceDepositIntent,
+} from '../../../../UI/Money/utils/moneyAccountDepositIntent';
 import {
   MONEY_ACCOUNT_DEPOSIT_PREFILL_AB_KEY,
   MONEY_ACCOUNT_DEPOSIT_PREFILL_VARIANTS,
@@ -32,23 +34,47 @@ import { useTransactionPayToken } from '../pay/useTransactionPayToken';
 import { useTransactionPayBalance } from '../pay/useTransactionPayBalance';
 import { useTransactionPayFiatPayment } from '../pay/useTransactionPayData';
 import { useTransactionPayAvailableTokens } from '../pay/useTransactionPayAvailableTokens';
+import { useParams } from '../../../../../util/navigation/navUtils';
+import { dotAndCommaDecimalFormatter } from '../../../../../util/number/bigint';
+import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
+import { decodePaymentTokenAssetId } from '../../../../../util/transactions/payment-token';
+
+/** Smallest fiat amount the input can display and a quote can be built for. */
+export const MIN_FIAT_AMOUNT = 0.01;
 
 function formatFiatAmount(value: BigNumber): string {
   return value.isInteger() ? value.toString(10) : value.toFixed(2);
 }
 
+/**
+ * True when the pay token is listed for its chain in the `stableTokens` flag.
+ * Addresses and chain ids are compared case-insensitively because the flag
+ * stores them lowercased.
+ */
+function isListedStablecoin(
+  stablecoins: Record<Hex, Hex[]>,
+  chainId: string,
+  address: string,
+): boolean {
+  const listed = stablecoins[chainId.toLowerCase() as Hex];
+  if (!listed) {
+    return false;
+  }
+
+  const normalizedAddress = address.toLowerCase();
+  return listed.some(
+    (listedAddress) => listedAddress.toLowerCase() === normalizedAddress,
+  );
+}
+
 export interface DepositPrefillResult {
   prefillAmount: string | undefined;
   /**
-   * Percentage of balance used for the prefill (100 for stablecoins, 50
-   * otherwise). Undefined when there is no prefill amount.
+   * Percentage of balance used for the prefill. Money account deposits use
+   * 100 when the pay token is in the stableTokens flag, and 50 otherwise.
+   * Undefined when there is no prefill amount.
    */
   percentage: number | undefined;
-  /**
-   * True when the computed percentage amount was reduced by a deposit limit.
-   * Limit-capped prefills must not go through the Max/percentage path.
-   */
-  isLimitCapped: boolean;
   status: DepositPrefillStatus;
 }
 
@@ -61,17 +87,27 @@ export enum DepositPrefillStatus {
 
 export function useDepositPrefillAmount({
   autoSelectFiatPayment = false,
+  disableDepositPrefill = false,
 }: {
+  /**
+   * Turns prefill off. A prefill submits Continue on its own, so a flow whose
+   * Continue only a user's tap may run sets this.
+   */
+  disableDepositPrefill?: boolean;
   autoSelectFiatPayment?: boolean;
 } = {}): DepositPrefillResult {
   const transactionMeta = useTransactionMetadataRequest() as TransactionMeta;
+  const { amount: rawAmount } = useParams<{ amount?: string }>();
+  const amount =
+    rawAmount === undefined
+      ? undefined
+      : dotAndCommaDecimalFormatter(rawAmount);
   const { payToken } = useTransactionPayToken();
   const fiatPayment = useTransactionPayFiatPayment();
   const { availableTokens } = useTransactionPayAvailableTokens();
 
   const { prefilledAmount } = useSelector(selectMetaMaskPayFlags);
-  const depositLimits = useSelector(selectDepositLimits);
-  const relayFixedSpread = useSelector(selectRelayFixedSpread);
+  const stablecoins = useSelector(selectStablecoins);
 
   const prefilledAmountConfig = useMemo((): PrefilledAmountConfig => {
     for (const [type, config] of Object.entries(prefilledAmount.overrides)) {
@@ -82,18 +118,10 @@ export function useDepositPrefillAmount({
     return prefilledAmount.default;
   }, [transactionMeta, prefilledAmount]);
 
-  const depositLimit = useMemo(() => {
-    for (const [type, limit] of Object.entries(depositLimits)) {
-      if (hasTransactionType(transactionMeta, [type as TransactionType])) {
-        return limit;
-      }
-    }
-    return undefined;
-  }, [transactionMeta, depositLimits]);
-
-  const isMoneyAccountDeposit = hasTransactionType(transactionMeta, [
-    TransactionType.moneyAccountDeposit,
-  ]);
+  const isMoneyAccountDeposit = hasTransactionType(
+    transactionMeta,
+    MONEY_ACCOUNT_DEPOSIT_TYPES,
+  );
   const depositIntent = getMoneyAccountDepositIntent(transactionMeta?.batchId);
 
   const remoteFeatureFlags = useSelector(selectRemoteFeatureFlags);
@@ -103,8 +131,28 @@ export function useDepositPrefillAmount({
   // CustomAmountInfo flows (perps/predict/withdraw) must not read or apply it.
   // Experiment Viewed is emitted from MoneyAccountDepositInfo via useABTest.
   const enabled = useMemo(() => {
+    if (disableDepositPrefill) {
+      return false;
+    }
+
     if (!isMoneyAccountDeposit) {
       return prefilledAmountConfig.enabled;
+    }
+
+    // Full-balance intents own their 100% prefill in useTransactionCustomAmount.
+    if (isFullBalanceDepositIntent(depositIntent)) {
+      return false;
+    }
+
+    // Explicit amounts use the same quote preparation flow without opting into
+    // balance-based prefill or changing card funding behavior.
+    if (amount !== undefined) {
+      const explicitAmount = new BigNumber(amount);
+      return (
+        depositIntent !== 'card' &&
+        explicitAmount.isFinite() &&
+        explicitAmount.gt(0)
+      );
     }
 
     const { variantName } = resolveABTestAssignment(
@@ -127,7 +175,9 @@ export function useDepositPrefillAmount({
       intent: depositIntent,
     });
   }, [
+    amount,
     depositIntent,
+    disableDepositPrefill,
     isMoneyAccountDeposit,
     prefilledAmountConfig.enabled,
     remoteFeatureFlags,
@@ -145,40 +195,61 @@ export function useDepositPrefillAmount({
   // same source `updatePendingAmountPercentage` applies the amount from.
   const { balanceUsd } = useTransactionPayBalance();
 
-  const tokenKey = `${payToken?.address}:${payToken?.chainId}:${accountOverride}`;
+  const tokenKey = `${payToken?.assetId}:${accountOverride}`;
   const [committedKey, setCommittedKey] = useState<string | null>(null);
 
-  const { prefillAmount, percentage, isLimitCapped } = useMemo(() => {
+  const { prefillAmount, percentage } = useMemo(() => {
     if (!enabled || !balanceUsd || balanceUsd <= 0 || !payToken) {
       return {
         prefillAmount: undefined,
         percentage: undefined,
-        isLimitCapped: false,
       };
     }
 
-    const stable = isRouteToken(relayFixedSpread, {
-      chainId: payToken.chainId,
-      address: payToken.address,
-    });
-    const nextPercentage = stable ? 100 : 50;
+    if (isMoneyAccountDeposit && amount !== undefined) {
+      return {
+        prefillAmount: amount,
+        percentage: undefined,
+      };
+    }
+
+    const payTokenAsset = decodePaymentTokenAssetId(payToken);
+    const stable =
+      payTokenAsset !== undefined &&
+      isListedStablecoin(
+        stablecoins,
+        payTokenAsset.chainId,
+        payTokenAsset.address,
+      );
+    const nextPercentage = isMoneyAccountDeposit && stable ? 100 : 50;
 
     const raw = new BigNumber(nextPercentage)
       .dividedBy(100)
       .multipliedBy(balanceUsd)
       .decimalPlaces(2, BigNumber.ROUND_DOWN);
 
-    const capped =
-      depositLimit !== undefined && raw.isGreaterThan(depositLimit);
+    // Sub-cent dust renders as $0.00 and cannot produce a usable quote.
+    // `updatePendingAmountPercentage` refuses to apply it, which left the
+    // previous token's amount in place and quoted it against the new token.
+    if (raw.lt(MIN_FIAT_AMOUNT)) {
+      return {
+        prefillAmount: undefined,
+        percentage: undefined,
+      };
+    }
 
     return {
-      prefillAmount: formatFiatAmount(
-        capped ? new BigNumber(depositLimit) : raw,
-      ),
+      prefillAmount: formatFiatAmount(raw),
       percentage: nextPercentage,
-      isLimitCapped: capped,
     };
-  }, [enabled, balanceUsd, payToken, depositLimit, relayFixedSpread]);
+  }, [
+    amount,
+    isMoneyAccountDeposit,
+    enabled,
+    balanceUsd,
+    payToken,
+    stablecoins,
+  ]);
 
   useEffect(() => {
     if (!enabled) {
@@ -198,16 +269,27 @@ export function useDepositPrefillAmount({
   }, [enabled, tokenKey, prefillAmount, committedKey]);
 
   const hasPrefilled = committedKey === tokenKey;
+  // Disabled tokens are excluded from automatic pay-token selection, so a
+  // funded-but-disabled token would leave this waiting on a pay token that can
+  // never arrive.
   const hasFundedToken = availableTokens.some(
-    (token) => (token.fiat?.balance ?? 0) > 0,
+    (token) => !token.disabled && (token.fiat?.balance ?? 0) > 0,
   );
   const isFiatPrefillSkipped =
     autoSelectFiatPayment ||
     (Boolean(fiatPayment?.selectedPaymentMethodId) && !payToken);
+  // `NaN` produces no prefill amount and is not `<= 0`, so treating it as a
+  // skip rather than waiting prevents an unbounded loader.
+  const hasUsableBalance = Number.isFinite(balanceUsd) && balanceUsd > 0;
+  // With a pay token and a usable balance, the only way to have no prefill
+  // amount is a sub-cent dust balance, which is skipped like no balance.
+  const isDustBalance =
+    Boolean(payToken) && hasUsableBalance && prefillAmount === undefined;
   const isSkipped =
     enabled &&
     (isFiatPrefillSkipped ||
-      (Boolean(payToken) && balanceUsd <= 0) ||
+      (Boolean(payToken) && !hasUsableBalance) ||
+      isDustBalance ||
       (!payToken && !hasFundedToken));
 
   let status = DepositPrefillStatus.Loading;
@@ -226,7 +308,6 @@ export function useDepositPrefillAmount({
   return {
     prefillAmount,
     percentage,
-    isLimitCapped,
     status,
   };
 }

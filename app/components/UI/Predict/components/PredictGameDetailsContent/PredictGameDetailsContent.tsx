@@ -13,12 +13,16 @@ import {
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import React, { memo, useCallback, useMemo } from 'react';
-import { Pressable, RefreshControl, ScrollView } from 'react-native';
+import { Pressable } from 'react-native';
+import { PullToRefreshScrollView } from '../../../../../component-library/components-temp/PullToRefresh';
+import { useSelector } from 'react-redux';
 import {
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { strings } from '../../../../../../locales/i18n';
+import ButtonIconGlass from '../../../../../component-library/components-temp/ButtonIconGlass';
+import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/predictBrandRefresh';
 import { usePredictBottomSheet } from '../../hooks/usePredictBottomSheet';
 import { usePredictPositions } from '../../hooks/usePredictPositions';
 import PredictChipList from '../PredictChipList';
@@ -33,7 +37,6 @@ import PredictRegTimeInfoSheet from './PredictRegTimeInfoSheet';
 import { useGameDetailsTabs } from '../../hooks/useGameDetailsTabs';
 import { usePredictGame } from '../../hooks/usePredictGame';
 import { PredictGameDetailsContentProps } from './PredictGameDetailsContent.types';
-import { useTheme } from '../../../../../util/theme';
 import { PredictMarketDetailsSelectorsIDs } from '../../Predict.testIds';
 import { PREDICT_GAME_DETAILS_CONTENT_TEST_IDS } from './PredictGameDetailsContent.testIds';
 
@@ -46,6 +49,7 @@ const PredictGameDetailsContentComponent: React.FC<
   onBack,
   onRefresh,
   refreshing,
+  updatedAnnouncement,
   onBetPress,
   onClaimPress,
   claimableAmount = 0,
@@ -54,8 +58,8 @@ const PredictGameDetailsContentComponent: React.FC<
   nonRegTimeSportsMarketTypes = [],
 }) => {
   const tw = useTailwind();
-  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const isBrandRefresh = useSelector(selectPredictBrandRefreshEnabled) === true;
 
   const { sheetRef, isVisible, handleSheetClosed, getRefHandlers } =
     usePredictBottomSheet();
@@ -137,24 +141,35 @@ const PredictGameDetailsContentComponent: React.FC<
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
         justifyContent={BoxJustifyContent.Between}
-        twClassName="px-4 py-3"
-        style={{ paddingTop: insets.top + 12 }}
+        // Trimmed on glass so the 40px capsules keep the standard 56px header.
+        className={isBrandRefresh ? 'px-4 py-2' : 'px-4 py-3'}
+        style={{ paddingTop: insets.top + (isBrandRefresh ? 8 : 12) }}
       >
-        <Pressable
-          onPress={onBack}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          accessibilityRole="button"
-          accessibilityLabel={strings('predict.buttons.back')}
-          testID={PredictMarketDetailsSelectorsIDs.BACK_BUTTON}
-        >
-          <Icon
-            name={IconName.ArrowLeft}
-            size={IconSize.Lg}
-            color={IconColor.IconDefault}
+        {isBrandRefresh ? (
+          <ButtonIconGlass
+            isCapsule
+            iconName={IconName.ArrowLeft}
+            onPress={onBack}
+            accessibilityLabel={strings('predict.buttons.back')}
+            testID={PredictMarketDetailsSelectorsIDs.BACK_BUTTON}
           />
-        </Pressable>
+        ) : (
+          <Pressable
+            onPress={onBack}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            accessibilityRole="button"
+            accessibilityLabel={strings('predict.buttons.back')}
+            testID={PredictMarketDetailsSelectorsIDs.BACK_BUTTON}
+          >
+            <Icon
+              name={IconName.ArrowLeft}
+              size={IconSize.Lg}
+              color={IconColor.IconDefault}
+            />
+          </Pressable>
+        )}
 
-        <Box twClassName="flex-1 mx-4">
+        <Box className="mx-4 flex-1">
           <Text
             variant={TextVariant.HeadingMd}
             color={TextColor.TextDefault}
@@ -165,31 +180,32 @@ const PredictGameDetailsContentComponent: React.FC<
           </Text>
         </Box>
 
-        <PredictShareButton marketId={market.id} marketSlug={market.slug} />
+        <PredictShareButton
+          marketId={market.id}
+          marketSlug={market.slug}
+          isCapsule={isBrandRefresh}
+        />
       </Box>
 
-      <ScrollView
-        testID={PREDICT_GAME_DETAILS_CONTENT_TEST_IDS.SCROLL_VIEW}
-        style={tw.style('flex-1')}
-        contentContainerStyle={tw.style('pb-4')}
-        stickyHeaderIndices={stickyHeaderIndices}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={colors.primary.default}
-            colors={[colors.primary.default]}
-          />
-        }
+      <PullToRefreshScrollView
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        updatedAnnouncement={updatedAnnouncement}
+        scrollViewProps={{
+          testID: PREDICT_GAME_DETAILS_CONTENT_TEST_IDS.SCROLL_VIEW,
+          style: tw.style('flex-1'),
+          contentContainerStyle: tw.style('pb-4'),
+          stickyHeaderIndices,
+        }}
       >
-        <Box twClassName="px-4 py-2">
+        <Box className="px-4 py-2">
           <PredictSportScoreboard
             game={game}
             testID={PREDICT_GAME_DETAILS_CONTENT_TEST_IDS.GAME_SCOREBOARD}
           />
         </Box>
 
-        <Box twClassName="mt-4">
+        <Box className="mt-4">
           <PredictGameChart
             market={market}
             testID={PREDICT_GAME_DETAILS_CONTENT_TEST_IDS.GAME_CHART}
@@ -197,7 +213,7 @@ const PredictGameDetailsContentComponent: React.FC<
         </Box>
 
         {showStickyHeader && (
-          <Box twClassName="bg-default">
+          <Box className="bg-default">
             {showTabBar && (
               <PredictMarketDetailsTabBar
                 tabs={tabs}
@@ -230,7 +246,7 @@ const PredictGameDetailsContentComponent: React.FC<
           nonRegTimeSportsMarketTypes={nonRegTimeSportsMarketTypes}
           onRegTimeInfoPress={handleRegTimeInfoPress}
         />
-      </ScrollView>
+      </PullToRefreshScrollView>
 
       {showFooter && (
         <PredictGameDetailsFooter

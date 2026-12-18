@@ -1,11 +1,15 @@
 import {
   Box,
-  ButtonSize as ButtonSizeHero,
+  Button,
+  ButtonSize,
+  ButtonVariant,
+  FontFamily,
   Text,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
+import { typography } from '@metamask/design-tokens';
 import {
   RouteProp,
   StackActions,
@@ -14,19 +18,13 @@ import {
 } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { useSelector } from 'react-redux';
 import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { PredictCashOutSelectorsIDs } from '../../Predict.testIds';
 import { strings } from '../../../../../../locales/i18n';
-import ButtonHero from '../../../../../component-library/components-temp/Buttons/ButtonHero';
 import BottomSheetHeader from '../../../../../component-library/components/BottomSheets/BottomSheetHeader';
-import Button, {
-  ButtonSize,
-  ButtonVariants,
-  ButtonWidthTypes,
-} from '../../../../../component-library/components/Buttons/Button';
 import { Skeleton } from '../../../../../component-library/components-temp/Skeleton';
 import { useStyles } from '../../../../../component-library/hooks/useStyles';
 import Engine from '../../../../../core/Engine';
@@ -52,15 +50,17 @@ import {
 } from '../../utils/format';
 import { selectPredictFeeCollectionFlag } from '../../selectors/featureFlags';
 import {
-  buildPredictFeeBreakdownAmounts,
+  buildPredictFeeBreakdowns,
   estimatePredictSellNetValue,
   getPredictPositionDisplay,
   getPredictSellNetProceeds,
 } from '../../utils/orders';
+import { getPredictOutcomeVersion } from '../../utils/marketVersion';
 import { SLIPPAGE_SELL } from '../../providers/polymarket/constants';
 import PredictOrderRetrySheet from '../../components/PredictOrderRetrySheet';
 import PredictFeeBreakdownSheet from '../../components/PredictFeeBreakdownSheet';
 import { usePredictOrderRetry } from '../../hooks/usePredictOrderRetry';
+import { usePredictCashOutSubmit } from '../../hooks/usePredictCashOutSubmit';
 import PredictFeeSummary from '../PredictBuyWithAnyToken/components/PredictFeeSummary/PredictFeeSummary';
 import styleSheet from './PredictSellPreview.styles';
 import { PREDICT_SELL_PREVIEW_TEST_IDS } from './PredictSellPreview.testIds';
@@ -68,7 +68,8 @@ import { PREDICT_SELL_PREVIEW_TEST_IDS } from './PredictSellPreview.testIds';
 const PredictSellPreview = (props: PredictSellPreviewProps) => {
   const tw = useTailwind();
   const { styles } = useStyles(styleSheet, {});
-  const { goBack, dispatch } = useNavigation<AppNavigationProp>();
+  const navigation = useNavigation<AppNavigationProp>();
+  const { goBack, dispatch } = navigation;
   const route =
     useRoute<RouteProp<PredictNavigationParamList, 'PredictSellPreview'>>();
 
@@ -105,6 +106,7 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
           ? PredictEventValues.MARKET_TYPE.BINARY
           : PredictEventValues.MARKET_TYPE.MULTI_OUTCOME,
       outcome: position?.outcome?.toLowerCase(),
+      outcomeVersion: getPredictOutcomeVersion(outcome),
       marketSlug: market?.slug,
       gameId: market?.game?.id,
       gameStartTime: market?.game?.startTime,
@@ -121,6 +123,8 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
     isLoading,
     result,
     error: placeOrderError,
+    lastSubmittedPreview,
+    retryOrderState,
     isOrderNotFilled,
     resetOrderNotFilled,
   } = usePredictPlaceOrder();
@@ -129,6 +133,7 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
     preview,
     error: previewError,
     isLoading: isPreviewLoading,
+    refetchPreview,
   } = usePredictOrderPreview({
     marketId: position.marketId,
     outcomeId: position.outcomeId,
@@ -142,14 +147,38 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
   const {
     retrySheetRef,
     retrySheetVariant,
+    retryQuote,
+    retryPreviousPrice,
     isRetrying,
-    handleRetryWithBestPrice,
+    handleRetry,
+    handleRetryConfirm,
+    cancelRetry,
   } = usePredictOrderRetry({
     preview,
+    refetchPreview,
+    lastSubmittedPreview,
     placeOrder,
     analyticsProperties,
     isOrderNotFilled,
     resetOrderNotFilled,
+    orderState: retryOrderState,
+  });
+
+  const {
+    cashOut,
+    isCheckingPrice,
+    sheetRef: cashOutSheetRef,
+    sheetVariant: cashOutSheetVariant,
+    sheetQuote: cashOutSheetQuote,
+    sheetPreviousPrice: cashOutSheetPreviousPrice,
+    retryCashOut,
+    confirmCashOut,
+    dismissCashOut,
+  } = usePredictCashOutSubmit({
+    preview,
+    refetchPreview,
+    placeOrder,
+    analyticsProperties,
   });
 
   // Track screen load performance (position data + preview)
@@ -162,6 +191,10 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
       hasPreview: !!preview,
     },
   });
+
+  // The sell went through; the screen is about to be dismissed. Keep the CTA
+  // in its loading state so it cannot be tapped again in the meantime.
+  const hasSold = result?.success === true;
 
   const errorMessage = isOrderNotFilled
     ? undefined
@@ -186,11 +219,36 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
     if (result?.success) {
       if (isSheetMode) {
         onClose?.();
-      } else {
-        dispatch(StackActions.pop());
+        return;
       }
+
+      // Workaround, not a guarantee that the result has mounted natively:
+      // popping inside the commit that carries `result` can make Fabric mount
+      // the removal of this screen and its re-render in one batch. On Android
+      // that batch can fail with "addViewAt: cannot insert view ... View
+      // already has a parent", which destroys the React host. Deferring the pop
+      // by one tick avoids it in practice (see PredictBuyPreview).
+      //
+      // The pop is aimed at this route in its own stack. A bare pop() acts on
+      // the stack's current index, so if Back already removed this screen, or
+      // another route was pushed meanwhile, it would pop the wrong screen. With
+      // `source` and `target` the router removes only this route, and does
+      // nothing if it is already gone.
+      // No stack state means there is nothing safe to target, so do not pop.
+      const stackKey = navigation.getState()?.key;
+      if (!stackKey) {
+        return;
+      }
+      const popTimer = setTimeout(() => {
+        dispatch({
+          ...StackActions.pop(),
+          source: route.key,
+          target: stackKey,
+        });
+      }, 0);
+      return () => clearTimeout(popTimer);
     }
-  }, [dispatch, result, isSheetMode, onClose]);
+  }, [dispatch, navigation, route.key, result, isSheetMode, onClose]);
 
   const [isFeeBreakdownVisible, setIsFeeBreakdownVisible] = useState(false);
 
@@ -222,14 +280,15 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
     percentPnl,
   } = getPredictPositionDisplay({
     initialValue,
-    netValue,
+    value: netValue,
   });
   const currentPrice = preview?.sharePrice ?? 0;
   const { avgPrice } = position;
 
   const metamaskFee = preview?.fees?.metamaskFee ?? 0;
   const total = currentValue;
-  const feeBreakdown = buildPredictFeeBreakdownAmounts({
+  const { feeBreakdown, originalFeeBreakdown } = buildPredictFeeBreakdowns({
+    preview,
     side: Side.SELL,
     order: preview?.minAmountReceived ?? 0,
     metamaskFee,
@@ -243,65 +302,24 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
     return cashPnl > 0 ? '+' : '-';
   }, [cashPnl]);
 
-  const onCashOut = useCallback(async () => {
-    if (!preview) return;
-
-    await placeOrder({
-      analyticsProperties,
-      preview,
-    });
-  }, [preview, placeOrder, analyticsProperties]);
-
-  const renderCashOutButton = () => {
-    if (isLoading) {
-      return (
-        <Button
-          label={
-            <Box twClassName="flex-row items-center gap-1">
-              <ActivityIndicator size="small" />
-              <Text
-                variant={TextVariant.BodyLg}
-                twClassName="font-medium"
-                color={TextColor.PrimaryInverse}
-              >
-                {`${strings('predict.order.cashing_out_loading')}`}
-              </Text>
-            </Box>
-          }
-          variant={ButtonVariants.Primary}
-          size={ButtonSize.Lg}
-          onPress={onCashOut}
-          width={ButtonWidthTypes.Full}
-          style={tw.style('opacity-50')}
-          disabled
-        />
-      );
-    }
-
-    return (
-      <ButtonHero
-        testID={PredictCashOutSelectorsIDs.SELL_PREVIEW_CASH_OUT_BUTTON}
-        disabled={!preview || isLoading}
-        onPress={onCashOut}
-        style={{
-          ...styles.cashOutButton,
-        }}
-        isLoading={isLoading}
-        size={ButtonSizeHero.Lg}
-      >
-        <Text
-          variant={TextVariant.BodyMd}
-          style={tw.style('text-white font-medium')}
-        >
-          {strings('predict.cash_out')}
-        </Text>
-      </ButtonHero>
-    );
-  };
+  const renderCashOutButton = () => (
+    <Button
+      testID={PredictCashOutSelectorsIDs.SELL_PREVIEW_CASH_OUT_BUTTON}
+      variant={ButtonVariant.Primary}
+      size={ButtonSize.Lg}
+      isFullWidth
+      isDisabled={!preview || isLoading || isCheckingPrice || hasSold}
+      isLoading={isLoading || isCheckingPrice || hasSold}
+      loadingText={strings('predict.order.cashing_out_loading')}
+      onPress={cashOut}
+    >
+      {strings('predict.cash_out')}
+    </Button>
+  );
 
   const Wrapper = isSheetMode ? Box : SafeAreaView;
   const wrapperProps = isSheetMode
-    ? { twClassName: 'bg-background-default' }
+    ? {}
     : { style: tw.style('flex-1 bg-background-default') };
 
   return (
@@ -320,7 +338,7 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
         {!isSheetMode && (
           <View style={styles.cashOutContainer}>
             {isPreviewLoading ? (
-              <Box twClassName="items-center gap-2">
+              <Box className="items-center gap-2">
                 <Skeleton
                   width={200}
                   height={74}
@@ -345,13 +363,13 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
                 <Text
                   style={styles.currentValue}
                   variant={TextVariant.BodyMd}
-                  twClassName="font-medium"
+                  className="font-medium"
                 >
                   {formatPrice(currentValue, { maximumDecimals: 2 })}
                 </Text>
                 <Text
                   variant={TextVariant.BodyMd}
-                  twClassName="font-medium"
+                  className="font-medium"
                   color={TextColor.TextAlternative}
                 >
                   {strings('predict.at_price_per_share', {
@@ -364,9 +382,9 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
                 </Text>
                 <Text
                   style={styles.percentPnl}
-                  twClassName="font-medium"
+                  className="font-medium"
                   color={
-                    percentPnl > 0
+                    percentPnl >= 0
                       ? TextColor.SuccessDefault
                       : TextColor.ErrorDefault
                   }
@@ -396,17 +414,17 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
             </Text>
           )}
           {!isSheetMode && (
-            <Box twClassName="flex-row items-center gap-4">
-              <Box twClassName="w-10 h-10 self-start mt-1">
+            <Box className="flex-row items-center gap-4">
+              <Box className="mt-1 size-10 self-start">
                 <Image source={{ uri: icon }} style={styles.positionIcon} />
               </Box>
-              <Box twClassName="flex-col gap-1 flex-1">
+              <Box className="flex-1 flex-col gap-1">
                 <Text variant={TextVariant.HeadingSm}>{outcomeTitle}</Text>
                 <Text
                   numberOfLines={1}
                   ellipsizeMode="tail"
                   variant={TextVariant.BodySm}
-                  twClassName="font-medium"
+                  className="font-medium"
                   color={TextColor.TextAlternative}
                 >
                   {getCashoutInfoText({
@@ -420,12 +438,14 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
             </Box>
           )}
           {isSheetMode && (
-            <Box twClassName="items-center gap-2 py-4">
+            // Fee summary below adds pt-4, so keep more space above than below
+            // using spacing-scale tokens.
+            <Box className="items-center gap-2 pb-2 pt-6">
               {isPreviewLoading ? (
                 <>
                   <Skeleton
                     width={160}
-                    height={48}
+                    height={typography.sAmountDisplayLg.lineHeight}
                     style={tw.style('rounded-lg')}
                   />
                   <Skeleton
@@ -442,14 +462,14 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
               ) : (
                 <>
                   <Text
-                    variant={TextVariant.HeadingLg}
-                    twClassName="font-medium"
+                    variant={TextVariant.AmountDisplayLg}
+                    fontFamily={FontFamily.Hero}
                   >
                     {formatPrice(currentValue, { maximumDecimals: 2 })}
                   </Text>
                   <Text
                     variant={TextVariant.BodyMd}
-                    twClassName="font-medium"
+                    className="font-medium"
                     color={TextColor.TextAlternative}
                   >
                     {strings('predict.at_price_per_share', {
@@ -461,13 +481,13 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
                     })}
                   </Text>
                   <Text
-                    twClassName="font-bold"
+                    variant={TextVariant.BodyLg}
+                    className="font-medium"
                     color={
-                      percentPnl > 0
+                      percentPnl >= 0
                         ? TextColor.SuccessDefault
                         : TextColor.ErrorDefault
                     }
-                    variant={TextVariant.BodyMd}
                   >
                     {`${signal}${formatPrice(Math.abs(cashPnl), {
                       maximumDecimals: 2,
@@ -477,25 +497,35 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
               )}
             </Box>
           )}
-          {/* rewardsFeeAmountUsd intentionally omitted: sell orders do not earn rewards points */}
-          <PredictFeeSummary
-            disabled={!preview}
-            loading={isPreviewLoading}
-            total={total}
-            handleFeesInfoPress={handleFeesInfoPress}
-          />
-          <View style={styles.cashOutButtonContainer}>
-            {renderCashOutButton()}
-            <Text variant={TextVariant.BodyXs} style={styles.cashOutButtonText}>
-              {strings('predict.cash_out_info')}
-            </Text>
-          </View>
+          {/* Grouped so the container gap does not separate them, matching the buy sheet */}
+          <Box className="w-full">
+            {/* rewardsFeeAmountUsd intentionally omitted: sell orders do not earn rewards points */}
+            <PredictFeeSummary
+              disabled={!preview}
+              loading={isPreviewLoading}
+              total={total}
+              originalTotal={originalFeeBreakdown?.total}
+              feePolicy={preview?.feePolicy}
+              handleFeesInfoPress={handleFeesInfoPress}
+            />
+            <View style={styles.cashOutButtonContainer}>
+              {renderCashOutButton()}
+              <Text
+                variant={TextVariant.BodyXs}
+                style={styles.cashOutButtonText}
+              >
+                {strings('predict.cash_out_info')}
+              </Text>
+            </View>
+          </Box>
         </View>
       </View>
       {isFeeBreakdownVisible && (
         <PredictFeeBreakdownSheet
           providerFee={feeBreakdown.exchangeFee}
           metamaskFee={feeBreakdown.metamaskFee}
+          originalTotal={originalFeeBreakdown?.total}
+          feePolicy={preview?.feePolicy}
           sharePrice={currentPrice}
           contractCount={preview?.maxAmountSpent ?? 0}
           betAmount={feeBreakdown.order}
@@ -507,11 +537,25 @@ const PredictSellPreview = (props: PredictSellPreviewProps) => {
       <PredictOrderRetrySheet
         ref={retrySheetRef}
         variant={retrySheetVariant}
-        sharePrice={preview?.sharePrice ?? position?.price ?? 0}
+        preview={retryQuote}
+        previousPrice={retryPreviousPrice}
         side={Side.SELL}
-        onRetry={handleRetryWithBestPrice}
+        onRetry={handleRetry}
+        onConfirm={handleRetryConfirm}
         onDismiss={resetOrderNotFilled}
+        onCancel={cancelRetry}
         isRetrying={isRetrying}
+      />
+      <PredictOrderRetrySheet
+        ref={cashOutSheetRef}
+        variant={cashOutSheetVariant}
+        preview={cashOutSheetQuote}
+        previousPrice={cashOutSheetPreviousPrice}
+        side={Side.SELL}
+        onRetry={retryCashOut}
+        onConfirm={confirmCashOut}
+        onCancel={dismissCashOut}
+        isRetrying={isCheckingPrice}
       />
     </Wrapper>
   );

@@ -1,5 +1,5 @@
 // Third party dependencies
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   useRoute,
   useNavigation,
@@ -8,16 +8,13 @@ import {
 } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { useSelector } from 'react-redux';
-import { InteractionManager } from 'react-native';
+import { Keyboard } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 // External dependencies
 import { InternalAccount } from '@metamask/keyring-internal-api';
-import Text from '../../../component-library/components/Texts/Text/Text';
 import { View } from 'react-native-animatable';
-import { TextVariant } from '../../../component-library/components/Texts/Text';
 import { strings } from '../../../../locales/i18n';
-import TextField from '../../../component-library/components/Form/TextField/TextField';
 import { formatAddress, getAddressAccountType } from '../../../util/address';
 import { EditAccountNameSelectorIDs } from './EditAccountName.testIds';
 
@@ -25,6 +22,10 @@ import {
   Button,
   ButtonVariant,
   ButtonSize,
+  FontWeight,
+  Text,
+  TextField,
+  TextVariant,
 } from '@metamask/design-system-react-native';
 import { useStyles } from '../../../component-library/hooks';
 import { getEditAccountNameNavBarOptions } from '../../../components/UI/Navbar';
@@ -42,6 +43,7 @@ import { toChecksumHexAddress } from '@metamask/controller-utils';
 import styleSheet from './EditAccountName.styles';
 import { getDecimalChainId } from '../../../util/networks';
 import { useAnalytics } from '../../../components/hooks/useAnalytics/useAnalytics';
+import Routes from '../../../constants/navigation/Routes';
 
 interface RootNavigationParamList extends ParamListBase {
   EditAccountName: {
@@ -54,15 +56,19 @@ type EditAccountNameRouteProp = RouteProp<
   'EditAccountName'
 >;
 
+const KEYBOARD_HIDE_TIMEOUT_MS = 500;
+
 const EditAccountName = () => {
   const route = useRoute<EditAccountNameRouteProp>();
   const { selectedAccount } = route.params;
   const { colors } = useTheme();
   const { trackEvent, createEventBuilder } = useAnalytics();
   const { styles } = useStyles(styleSheet, {});
-  const { setOptions, goBack, navigate } = useNavigation<AppNavigationProp>();
+  const navigation = useNavigation<AppNavigationProp>();
+  const { setOptions, goBack, navigate } = navigation;
   const [accountName, setAccountName] = useState<string>();
   const [ens, setEns] = useState<string>();
+  const pendingSaveRef = useRef<(() => void) | null>(null);
 
   const selectedChecksummedAddress = selectedAccount?.address
     ? toChecksumHexAddress(selectedAccount.address)
@@ -85,7 +91,7 @@ const EditAccountName = () => {
   }, [selectedChecksummedAddress, chainId]);
 
   useEffect(() => {
-    lookupEns();
+    void lookupEns();
   }, [lookupEns]);
 
   const updateNavBar = useCallback(() => {
@@ -105,56 +111,110 @@ const EditAccountName = () => {
     setAccountName(name);
   };
 
-  const saveAccountName = async () => {
-    InteractionManager.runAfterInteractions(async () => {
-      if (accountName && accountName.length > 0 && selectedAccount?.address) {
-        Engine.setAccountLabel(selectedAccount?.address, accountName);
-        navigate('WalletView');
+  useEffect(() => {
+    const cancelPendingSave = (): void => pendingSaveRef.current?.();
+    const unsubscribe = navigation.addListener?.('blur', cancelPendingSave);
+    return (): void => {
+      unsubscribe?.();
+      cancelPendingSave();
+    };
+  }, [navigation]);
 
-        try {
-          const analyticsProperties = async () => {
-            const accountType = getAddressAccountType(selectedAccount?.address);
-            const account_type =
-              accountType === 'QR Hardware' ? 'hardware' : accountType;
-            return { account_type, chain_id: getDecimalChainId(chainId) };
-          };
-          const analyticsProps = await analyticsProperties();
-          trackEvent(
-            createEventBuilder(MetaMetricsEvents.ACCOUNT_RENAMED)
-              .addProperties({ ...analyticsProps })
-              .build(),
-          );
-        } catch {
-          return {};
-        }
+  const saveAccountName = (): void => {
+    if (pendingSaveRef.current || !accountName || !selectedAccount?.address) {
+      return;
+    }
+
+    const address = selectedAccount.address;
+    let hideSubscription: ReturnType<typeof Keyboard.addListener> | undefined;
+    let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const cancel = (): void => {
+      if (pendingSaveRef.current !== cancel) {
+        return;
       }
-    });
+      pendingSaveRef.current = null;
+      hideSubscription?.remove();
+      clearTimeout(fallbackTimer);
+    };
+
+    const completeSave = (): void => {
+      if (pendingSaveRef.current !== cancel) {
+        return;
+      }
+      cancel();
+      navigate(Routes.WALLET.HOME);
+
+      try {
+        const accountType = getAddressAccountType(address);
+        const account_type =
+          accountType === 'QR Hardware' ? 'hardware' : accountType;
+        trackEvent(
+          createEventBuilder(MetaMetricsEvents.ACCOUNT_RENAMED)
+            .addProperties({
+              account_type,
+              chain_id: getDecimalChainId(chainId),
+            })
+            .build(),
+        );
+      } catch {
+        return;
+      }
+    };
+
+    pendingSaveRef.current = cancel;
+    try {
+      Engine.setAccountLabel(address, accountName);
+      if (pendingSaveRef.current !== cancel) {
+        return;
+      }
+
+      const keyboardIsVisible = Keyboard.isVisible?.();
+      if (keyboardIsVisible) {
+        hideSubscription = Keyboard.addListener(
+          'keyboardDidHide',
+          completeSave,
+        );
+        // Native keyboard events can be omitted even when visibility is cached.
+        fallbackTimer = setTimeout(completeSave, KEYBOARD_HIDE_TIMEOUT_MS);
+      }
+      Keyboard.dismiss();
+      if (!keyboardIsVisible) {
+        completeSave();
+      }
+    } catch (error) {
+      cancel();
+      throw error;
+    }
   };
 
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.inputsContainer}>
         <View style={styles.inputContainer}>
-          <Text variant={TextVariant.BodyLGMedium}>
+          <Text variant={TextVariant.BodyLg} fontWeight={FontWeight.Medium}>
             {strings('address_book.name')}
           </Text>
           <TextField
-            value={accountName}
+            value={accountName ?? ''}
             onChangeText={onChangeName}
-            testID={EditAccountNameSelectorIDs.ACCOUNT_NAME_INPUT}
+            inputProps={{
+              testID: EditAccountNameSelectorIDs.ACCOUNT_NAME_INPUT,
+            }}
             autoFocus
           />
         </View>
         <View style={styles.inputContainer}>
-          <Text variant={TextVariant.BodyLGMedium}>
+          <Text variant={TextVariant.BodyLg} fontWeight={FontWeight.Medium}>
             {strings('address_book.address')}
           </Text>
           {selectedAccount?.address ? (
             <TextField
+              value=""
               isDisabled
               placeholder={formatAddress(selectedAccount?.address, 'mid')}
               autoFocus
-              testID="input"
+              inputProps={{ testID: 'input' }}
             />
           ) : null}
         </View>

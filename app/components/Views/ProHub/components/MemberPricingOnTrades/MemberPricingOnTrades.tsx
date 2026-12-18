@@ -1,31 +1,155 @@
 import React from 'react';
 import {
   Box,
+  Button,
+  ButtonSize,
+  ButtonVariant,
+  Skeleton,
   Text,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import { useReducedMotion } from 'react-native-reanimated';
+import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { strings } from '../../../../../../locales/i18n';
-import { MOCK_TRADE_ALLOWANCES } from '../../ProHub.constants';
+import { getHardwareTier } from '../../../../../util/deviceCapability';
+import {
+  MoneyAccountPlusBenefitsStatus,
+  useMoneyAccountPlusBenefits,
+} from '../../hooks/useMoneyAccountPlusBenefits';
+import type { TradeAllowanceId } from '../../ProHub.constants';
 import { MemberPricingOnTradesTestIds } from './MemberPricingOnTrades.testIds';
 import TradeAllowanceRow from './TradeAllowanceRow';
 
-const MemberPricingOnTrades = () => (
-  <Box twClassName="gap-y-6" testID={MemberPricingOnTradesTestIds.SECTION}>
-    <Text
-      variant={TextVariant.SectionHeading}
-      color={TextColor.TextDefault}
-      testID={MemberPricingOnTradesTestIds.TITLE}
-    >
-      {strings('pro_hub.member_pricing.title')}
-    </Text>
+const LoadingSkeletons = () => {
+  const hardwareTier = getHardwareTier();
+  const networkTier = useNetworkTier();
+  const prefersReducedMotion = useReducedMotion();
+  // LOW memory, a known offline network, or the system Reduce Motion
+  // setting gets a static bar. Unknown hardware or network keeps the
+  // animated skeleton.
+  const pauseSkeleton =
+    hardwareTier === 'LOW' ||
+    networkTier === 'NONE' ||
+    prefersReducedMotion === true;
 
-    <Box twClassName="gap-y-3">
-      {MOCK_TRADE_ALLOWANCES.map((item) => (
-        <TradeAllowanceRow key={item.id} item={item} />
-      ))}
+  return (
+    <Box
+      className="gap-y-3"
+      testID={MemberPricingOnTradesTestIds.LOADING_SKELETON}
+    >
+      <Skeleton
+        height={72}
+        className="w-full rounded-xl"
+        {...(pauseSkeleton ? { autoPlay: false } : {})}
+      />
+      <Skeleton
+        height={72}
+        className="w-full rounded-xl"
+        {...(pauseSkeleton ? { autoPlay: false } : {})}
+      />
+      <Skeleton
+        height={72}
+        className="w-full rounded-xl"
+        {...(pauseSkeleton ? { autoPlay: false } : {})}
+      />
     </Box>
-  </Box>
-);
+  );
+};
+
+interface MemberPricingOnTradesProps {
+  /** Opens the savings screen for the tapped allowance. */
+  onItemPress?: (id: TradeAllowanceId) => void;
+}
+
+const MemberPricingOnTrades = ({ onItemPress }: MemberPricingOnTradesProps) => {
+  const {
+    status,
+    items,
+    retry,
+    benefitsPaused = false,
+    isRefreshing,
+  } = useMoneyAccountPlusBenefits();
+
+  const showError = status === MoneyAccountPlusBenefitsStatus.Failed;
+  const showPending = status === MoneyAccountPlusBenefitsStatus.Pending;
+  const showUnavailable = status === MoneyAccountPlusBenefitsStatus.Unavailable;
+  const showLoading =
+    status === MoneyAccountPlusBenefitsStatus.Loading || isRefreshing;
+  const showPaused = benefitsPaused && !showLoading;
+  const showRows =
+    !showLoading &&
+    (status === MoneyAccountPlusBenefitsStatus.Ready ||
+      status === MoneyAccountPlusBenefitsStatus.Incomplete);
+
+  if (status === MoneyAccountPlusBenefitsStatus.Empty) {
+    return null;
+  }
+
+  return (
+    <Box className="gap-y-6" testID={MemberPricingOnTradesTestIds.SECTION}>
+      {showLoading ? <LoadingSkeletons /> : null}
+
+      {showError ? (
+        <Box className="gap-y-4" testID={MemberPricingOnTradesTestIds.ERROR}>
+          <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
+            {strings('pro_hub.member_pricing.load_error')}
+          </Text>
+          <Button
+            variant={ButtonVariant.Secondary}
+            size={ButtonSize.Md}
+            onPress={retry}
+            testID={MemberPricingOnTradesTestIds.RETRY_BUTTON}
+          >
+            {strings('pro_hub.member_pricing.retry')}
+          </Button>
+        </Box>
+      ) : null}
+
+      {showPending ? (
+        <Text
+          variant={TextVariant.BodyMd}
+          color={TextColor.TextAlternative}
+          testID={MemberPricingOnTradesTestIds.PENDING}
+        >
+          {strings('pro_hub.member_pricing.pending_confirmation')}
+        </Text>
+      ) : null}
+
+      {showUnavailable ? (
+        <Text
+          variant={TextVariant.BodyMd}
+          color={TextColor.TextAlternative}
+          testID={MemberPricingOnTradesTestIds.UNAVAILABLE}
+        >
+          {strings('pro_hub.member_pricing.unavailable')}
+        </Text>
+      ) : null}
+
+      {showPaused ? (
+        <Text
+          variant={TextVariant.BodyMd}
+          color={TextColor.TextAlternative}
+          testID={MemberPricingOnTradesTestIds.PAUSED}
+        >
+          {strings('pro_hub.member_pricing.paused')}
+        </Text>
+      ) : null}
+
+      {showRows ? (
+        <Box className="gap-y-8">
+          {items.map((item) => (
+            <TradeAllowanceRow
+              key={item.id}
+              item={item}
+              onPress={onItemPress}
+              benefitsPaused={benefitsPaused}
+            />
+          ))}
+        </Box>
+      ) : null}
+    </Box>
+  );
+};
 
 export default MemberPricingOnTrades;

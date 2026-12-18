@@ -22,6 +22,7 @@ import {
   selectSortedAssetsBySelectedAccountGroup,
   selectSortedAssetsBySelectedAccountGroupForChainIds,
   selectSortedAssetsBySelectedAccountGroupForChainIdsByBalance,
+  selectStakedAssets,
   selectTronSpecialAssetsBySelectedAccountGroup,
 } from './assets-list';
 import { NETWORKS_CHAIN_ID } from '../../constants/network';
@@ -668,6 +669,101 @@ describe('selectAssetsBySelectedAccountGroup', () => {
   });
 });
 
+describe('selectAssetsBySelectedAccountGroup memoization', () => {
+  const resetCache = () => {
+    selectAssetsBySelectedAccountGroup.memoizedResultFunc.clearCache();
+    selectAssetsBySelectedAccountGroup.clearCache();
+  };
+
+  beforeEach(() => {
+    resetCache();
+  });
+
+  it('does not recompute when NetworkController metadata unrelated to assets changes', () => {
+    const state = mockState();
+
+    selectAssetsBySelectedAccountGroup(state);
+    const recomputations = selectAssetsBySelectedAccountGroup.recomputations();
+    const nextState = {
+      ...state,
+      engine: {
+        ...state.engine,
+        backgroundState: {
+          ...state.engine.backgroundState,
+          NetworkController: {
+            ...state.engine.backgroundState.NetworkController,
+            networksMetadata: {
+              '0x1': { status: 'available', EIPS: { 1559: true } },
+            },
+            selectedNetworkClientId: 'other-network-client',
+          },
+        },
+      },
+    } as unknown as RootState;
+
+    selectAssetsBySelectedAccountGroup(nextState);
+
+    expect(selectAssetsBySelectedAccountGroup.recomputations()).toBe(
+      recomputations,
+    );
+  });
+
+  it('does not recompute when AccountTreeController sync flags change', () => {
+    const state = mockState();
+
+    selectAssetsBySelectedAccountGroup(state);
+    const recomputations = selectAssetsBySelectedAccountGroup.recomputations();
+    const nextState = {
+      ...state,
+      engine: {
+        ...state.engine,
+        backgroundState: {
+          ...state.engine.backgroundState,
+          AccountTreeController: {
+            ...state.engine.backgroundState.AccountTreeController,
+            isAccountTreeSyncingInProgress: true,
+            hasAccountTreeSyncingSyncedAtLeastOnce: true,
+            accountGroupsMetadata: { churn: true },
+            accountWalletsMetadata: { churn: true },
+          },
+        },
+      },
+    } as unknown as RootState;
+
+    selectAssetsBySelectedAccountGroup(nextState);
+
+    expect(selectAssetsBySelectedAccountGroup.recomputations()).toBe(
+      recomputations,
+    );
+  });
+
+  it('recomputes when the selected account group changes', () => {
+    const state = mockState();
+
+    selectAssetsBySelectedAccountGroup(state);
+    const recomputations = selectAssetsBySelectedAccountGroup.recomputations();
+    const nextState = {
+      ...state,
+      engine: {
+        ...state.engine,
+        backgroundState: {
+          ...state.engine.backgroundState,
+          AccountTreeController: {
+            ...state.engine.backgroundState.AccountTreeController,
+            selectedAccountGroup: 'entropy:01K1TJY9QPSCKNBSVGZNG510GJ/1',
+          },
+        },
+      },
+    } as unknown as RootState;
+
+    selectAssetsBySelectedAccountGroup(nextState);
+
+    expect(selectAssetsBySelectedAccountGroup.recomputations()).toBe(
+      recomputations + 1,
+    );
+  });
+});
+
 describe('selectSortedAssetsBySelectedAccountGroup', () => {
   it('returns all assets sorted by fiat amount when all networks are selected', () => {
     const state = mockState();
@@ -847,6 +943,101 @@ describe('selectSortedAssetsBySelectedAccountGroup', () => {
     expect(addresses).toContain('0x6B175474E89094C44Da98b954EedeAC495271d0F');
     // USDC (non-zero balance) should remain
     expect(addresses).toContain('0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85');
+  });
+
+  it('keeps zero-balance non-native tokens imported as custom assets when hideZeroBalanceTokens is true', () => {
+    const state = {
+      ...mockState(),
+      settings: { hideZeroBalanceTokens: true },
+      engine: {
+        ...mockState().engine,
+        backgroundState: {
+          ...mockState().engine.backgroundState,
+          TokenBalancesController: {
+            tokenBalances: {
+              '0x2bd63233fe369b0f13eaf25292af5a9b63d2b7ab': {
+                '0x1': {
+                  '0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84': '0x0',
+                },
+              },
+            },
+          },
+          AssetsController: {
+            ...mockState().engine.backgroundState.AssetsController,
+            assetsBalance: {
+              ...mockState().engine.backgroundState.AssetsController
+                .assetsBalance,
+              'd7f11451-9d79-4df4-a012-afd253443639': {
+                ...mockState().engine.backgroundState.AssetsController
+                  .assetsBalance['d7f11451-9d79-4df4-a012-afd253443639'],
+                'eip155:1/erc20:0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84': {
+                  amount: '0',
+                },
+              },
+            },
+            customAssets: {
+              'd7f11451-9d79-4df4-a012-afd253443639': [
+                'eip155:1/erc20:0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84',
+              ],
+            },
+          },
+        },
+      },
+    } as unknown as RootState;
+
+    const result = selectSortedAssetsBySelectedAccountGroup(state);
+    const addresses = result.map((r) => r.address);
+
+    // stETH was imported by the user, so it stays listed despite zero balance
+    expect(addresses).toContain('0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84');
+  });
+
+  it('filters out zero-balance non-native tokens imported as custom assets for another account when hideZeroBalanceTokens is true', () => {
+    const state = {
+      ...mockState(),
+      settings: { hideZeroBalanceTokens: true },
+      engine: {
+        ...mockState().engine,
+        backgroundState: {
+          ...mockState().engine.backgroundState,
+          TokenBalancesController: {
+            tokenBalances: {
+              '0x2bd63233fe369b0f13eaf25292af5a9b63d2b7ab': {
+                '0x1': {
+                  '0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84': '0x0',
+                },
+              },
+            },
+          },
+          AssetsController: {
+            ...mockState().engine.backgroundState.AssetsController,
+            assetsBalance: {
+              ...mockState().engine.backgroundState.AssetsController
+                .assetsBalance,
+              'd7f11451-9d79-4df4-a012-afd253443639': {
+                ...mockState().engine.backgroundState.AssetsController
+                  .assetsBalance['d7f11451-9d79-4df4-a012-afd253443639'],
+                'eip155:1/erc20:0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84': {
+                  amount: '0',
+                },
+              },
+            },
+            customAssets: {
+              'other-account-id': [
+                'eip155:1/erc20:0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84',
+              ],
+            },
+          },
+        },
+      },
+    } as unknown as RootState;
+
+    const result = selectSortedAssetsBySelectedAccountGroup(state);
+    const addresses = result.map((r) => r.address);
+
+    expect(addresses).not.toContain(
+      '0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84',
+    );
   });
 
   it('keeps native tokens with zero balance when hideZeroBalanceTokens is true', () => {
@@ -1447,6 +1638,82 @@ describe('selectSortedAssetsBySelectedAccountGroupForChainIdsByBalance', () => {
     ).toBeDefined();
   });
 
+  it('keeps zero-balance tokens imported as custom assets when hideZeroBalanceTokens is true', () => {
+    const stETH = 'eip155:1/erc20:0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84';
+    const state = {
+      ...mockState(),
+      settings: { hideZeroBalanceTokens: true },
+      engine: {
+        ...mockState().engine,
+        backgroundState: {
+          ...mockState().engine.backgroundState,
+          AssetsController: {
+            ...mockState().engine.backgroundState.AssetsController,
+            assetsBalance: {
+              ...mockState().engine.backgroundState.AssetsController
+                .assetsBalance,
+              'd7f11451-9d79-4df4-a012-afd253443639': {
+                ...mockState().engine.backgroundState.AssetsController
+                  .assetsBalance['d7f11451-9d79-4df4-a012-afd253443639'],
+                [stETH]: { amount: '0' },
+              },
+            },
+            customAssets: {
+              'd7f11451-9d79-4df4-a012-afd253443639': [stETH],
+            },
+          },
+        },
+      },
+    } as unknown as RootState;
+
+    const result = selectSortedAssetsBySelectedAccountGroupForChainIdsByBalance(
+      state,
+      ['eip155:1', '0xa'],
+    );
+
+    expect(result.map((r) => r.address)).toContain(
+      '0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84',
+    );
+  });
+
+  it('filters out zero-balance tokens imported as custom assets for another account when hideZeroBalanceTokens is true', () => {
+    const stETH = 'eip155:1/erc20:0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84';
+    const state = {
+      ...mockState(),
+      settings: { hideZeroBalanceTokens: true },
+      engine: {
+        ...mockState().engine,
+        backgroundState: {
+          ...mockState().engine.backgroundState,
+          AssetsController: {
+            ...mockState().engine.backgroundState.AssetsController,
+            assetsBalance: {
+              ...mockState().engine.backgroundState.AssetsController
+                .assetsBalance,
+              'd7f11451-9d79-4df4-a012-afd253443639': {
+                ...mockState().engine.backgroundState.AssetsController
+                  .assetsBalance['d7f11451-9d79-4df4-a012-afd253443639'],
+                [stETH]: { amount: '0' },
+              },
+            },
+            customAssets: {
+              'other-account-id': [stETH],
+            },
+          },
+        },
+      },
+    } as unknown as RootState;
+
+    const result = selectSortedAssetsBySelectedAccountGroupForChainIdsByBalance(
+      state,
+      ['eip155:1', '0xa'],
+    );
+
+    expect(result.map((r) => r.address)).not.toContain(
+      '0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84',
+    );
+  });
+
   it('keeps all tokens when hideZeroBalanceTokens is true but all have non-zero balances', () => {
     const state = {
       ...mockState(),
@@ -1530,6 +1797,7 @@ describe('selectAsset', () => {
       name: 'Ethereum',
       decimals: 18,
       balance: '10',
+      balanceAmount: 10,
       balanceFiat: '$24,000.00',
       isETH: true,
       isNative: true,
@@ -1539,6 +1807,20 @@ describe('selectAsset', () => {
       aggregators: [],
       accountType: EthAccountType.Eoa,
     });
+  });
+
+  it('formats the balance and fiat balance in English when the app has no translation for the device language', () => {
+    mockI18n.locale = 'fa-IR';
+    const state = mockState();
+    const result = selectAsset(state, {
+      address: '0x0000000000000000000000000000000000000000',
+      chainId: '0x1',
+      isStaked: false,
+    });
+
+    expect(result).toEqual(
+      expect.objectContaining({ balance: '10', balanceFiat: '$24,000.00' }),
+    );
   });
 
   it('returns formatted staked evm native asset based on filter criteria', () => {
@@ -1557,6 +1839,7 @@ describe('selectAsset', () => {
       name: 'Staked Ethereum',
       decimals: 18,
       balance: '100',
+      balanceAmount: 100,
       balanceFiat: '$240,000.00',
       isETH: true,
       isNative: true,
@@ -1711,6 +1994,7 @@ describe('selectAsset', () => {
       name: 'Dai Stablecoin',
       decimals: 18,
       balance: '200',
+      balanceAmount: 200,
       balanceFiat: '$960.00',
       isETH: false,
       isNative: false,
@@ -1739,6 +2023,7 @@ describe('selectAsset', () => {
       name: 'Solana',
       decimals: 9,
       balance: '10',
+      balanceAmount: 10,
       balanceFiat: '$1,635.50',
       isETH: false,
       isNative: true,
@@ -1770,6 +2055,7 @@ describe('selectAsset', () => {
       name: 'Lido Staked Ether',
       decimals: 18,
       balance: '100',
+      balanceAmount: 100,
       balanceFiat: '$21.60',
       isETH: false,
       isNative: false,
@@ -1837,6 +2123,72 @@ describe('selectAsset', () => {
       },
     );
   });
+
+  describe('input selector caching A/B test', () => {
+    const withInputCacheVariant = (variant?: string) => {
+      const state = mockState();
+      if (!variant) {
+        return state;
+      }
+      return {
+        ...state,
+        engine: {
+          backgroundState: {
+            ...state.engine.backgroundState,
+            RemoteFeatureFlagController: {
+              remoteFeatureFlags: {
+                swapsAbtestSelectAssetInputCache: { name: variant },
+              },
+            },
+          },
+        },
+        settings: { ...state.settings, basicFunctionalityEnabled: true },
+      } as unknown as RootState;
+    };
+
+    it.each([
+      [
+        'selectAssetsBySelectedAccountGroup',
+        'treatment',
+        1,
+        selectAssetsBySelectedAccountGroup,
+      ],
+      ['selectStakedAssets', 'treatment', 1, selectStakedAssets],
+      [
+        'selectAssetsBySelectedAccountGroup',
+        'control',
+        2,
+        selectAssetsBySelectedAccountGroup,
+      ],
+      ['selectStakedAssets', 'control', 2, selectStakedAssets],
+      [
+        'selectAssetsBySelectedAccountGroup',
+        undefined,
+        2,
+        selectAssetsBySelectedAccountGroup,
+      ],
+      ['selectStakedAssets', undefined, 2, selectStakedAssets],
+    ])(
+      '%s with variant %s evaluates its inputs %d time(s) for different params on the same state',
+      (_name, variant, expected, inputSelector) => {
+        const state = withInputCacheVariant(variant);
+        inputSelector.resetDependencyRecomputations();
+
+        selectAsset(state, {
+          address: '0x0000000000000000000000000000000000000000',
+          chainId: '0x1',
+          isStaked: false,
+        });
+        selectAsset(state, {
+          address: '0x0000000000000000000000000000000000000000',
+          chainId: '0x1',
+          isStaked: true,
+        });
+
+        expect(inputSelector.dependencyRecomputations()).toBe(expected);
+      },
+    );
+  });
 });
 
 describe('selectTronSpecialAssetsBySelectedAccountGroup', () => {
@@ -1886,6 +2238,7 @@ describe('selectTronSpecialAssetsBySelectedAccountGroup', () => {
     expect(result.maxBandwidth).toBeUndefined();
     expect(result.stakedTrxForEnergy).toBeUndefined();
     expect(result.stakedTrxForBandwidth).toBeUndefined();
+    expect(result.status).toBe('ready');
   });
 
   it('maps all resource types and computes totalStakedTrx with BigNumber precision', () => {
@@ -1971,6 +2324,7 @@ describe('selectTronSpecialAssetsBySelectedAccountGroup', () => {
     // totalStakedTrx computed via BigNumber avoids floating-point errors
     // 65.48463 + 65.48463 = 130.96926 (not 130.96926000000002)
     expect(result.totalStakedTrx).toBe(130.96926);
+    expect(result.status).toBe('ready');
   });
 
   it('returns empty object when Tron network is disabled', () => {
@@ -2007,6 +2361,7 @@ describe('selectTronSpecialAssetsBySelectedAccountGroup', () => {
 
     // When Tron is disabled, all asset properties should be undefined and total should be 0
     expect(result).toEqual({
+      status: 'ready',
       energy: undefined,
       bandwidth: undefined,
       maxEnergy: undefined,
@@ -2055,6 +2410,314 @@ describe('selectTronSpecialAssetsBySelectedAccountGroup', () => {
 
     expect(result.energy?.assetId).toBe('tron:728126428/slip44:energy');
     expect(result.energy?.balance).toBe('400');
+  });
+
+  describe('when TRX balance metadata is present (migration data source)', () => {
+    const metadataMockState = ({
+      balances,
+      prices = {},
+    }: {
+      balances: Record<string, unknown>;
+      prices?: Record<string, unknown>;
+    }) => {
+      const base = mockState();
+      return {
+        ...base,
+        engine: {
+          ...base.engine,
+          backgroundState: {
+            ...base.engine.backgroundState,
+            AssetsController: {
+              selectedCurrency: 'USD',
+              assetsBalance: {
+                '2d89e6a0-b4e6-45a8-a707-f10cef143b42': balances,
+              },
+              assetsPrice: prices,
+            },
+            NetworkEnablementController: {
+              enabledNetworkMap: {
+                [KnownCaipNamespace.Tron]: {
+                  [TrxScope.Mainnet]: true,
+                },
+              },
+            },
+          },
+        },
+      } as unknown as RootState;
+    };
+
+    it('builds special assets from the TRX native asset balance metadata', () => {
+      const state = metadataMockState({
+        balances: {
+          'tron:728126428/slip44:195': {
+            amount: '583379269',
+            metadata: {
+              staking: {
+                bandwidth: '6000000',
+                energy: '5000000',
+                inLockPeriod: '0',
+                readyForWithdrawal: '0',
+                rewards: '0',
+              },
+              bandwidth: { limit: '34851', available: '34851' },
+              energy: { limit: '422103', available: '422103' },
+            },
+          },
+        },
+        prices: {
+          'tron:728126428/slip44:195': {
+            assetPriceType: 'fungible',
+            price: 0.12,
+            usdPrice: 0.12,
+            lastUpdated: 0,
+          },
+        },
+      });
+
+      const result = selectTronSpecialAssetsBySelectedAccountGroup(state);
+
+      expect(result.energy?.balance).toBe('422103');
+      expect(result.maxEnergy?.balance).toBe('422103');
+      expect(result.bandwidth?.balance).toBe('34851');
+      expect(result.maxBandwidth?.balance).toBe('34851');
+      // Staking values are TRX-denominated raw amounts (SUN) converted to TRX
+      expect(result.stakedTrxForEnergy?.balance).toBe('5');
+      expect(result.stakedTrxForBandwidth?.balance).toBe('6');
+      expect(result.trxStakingRewards?.balance).toBe('0');
+      expect(result.trxInLockPeriod?.balance).toBe('0');
+      expect(result.trxReadyForWithdrawal?.balance).toBe('0');
+      expect(result.totalStakedTrx).toBe(11);
+      expect(result.status).toBe('ready');
+      expect(result.stakedTrxForEnergy?.fiat?.balance).toBeCloseTo(5 * 0.12);
+    });
+
+    it('metadata values win over legacy special-asset entries', () => {
+      const state = metadataMockState({
+        balances: {
+          'tron:728126428/slip44:195': {
+            amount: '583379269',
+            metadata: {
+              energy: { limit: '422103', available: '422103' },
+            },
+          },
+          'tron:728126428/slip44:energy': { amount: '1' },
+          'tron:728126428/slip44:maximum-energy': { amount: '2' },
+        },
+      });
+
+      const result = selectTronSpecialAssetsBySelectedAccountGroup(state);
+
+      expect(result.energy?.balance).toBe('422103');
+      expect(result.maxEnergy?.balance).toBe('422103');
+    });
+
+    it('falls back to legacy special-asset entries for values the metadata does not provide', () => {
+      const state = metadataMockState({
+        balances: {
+          'tron:728126428/slip44:195': {
+            amount: '583379269',
+            metadata: {
+              energy: { limit: '422103', available: null },
+            },
+          },
+          'tron:728126428/slip44:energy': { amount: '400' },
+        },
+      });
+
+      const result = selectTronSpecialAssetsBySelectedAccountGroup(state);
+
+      // Metadata provides the max; the null `available` falls back to the
+      // legacy special-asset entry.
+      expect(result.maxEnergy?.balance).toBe('422103');
+      expect(result.energy?.assetId).toBe('tron:728126428/slip44:energy');
+      expect(result.energy?.balance).toBe('400');
+      expect(result.energy?.unknown).toBeFalsy();
+    });
+
+    it('flags metadata values arriving as null as unknown instead of zero when no legacy entry exists', () => {
+      const state = metadataMockState({
+        balances: {
+          'tron:728126428/slip44:195': {
+            amount: '115000004',
+            metadata: {
+              staking: {
+                bandwidth: '0',
+                energy: '0',
+                inLockPeriod: '0',
+                readyForWithdrawal: '0',
+                rewards: null,
+              },
+              bandwidth: { limit: '600', available: '600' },
+              energy: { limit: null, available: null },
+            },
+          },
+        },
+      });
+
+      const result = selectTronSpecialAssetsBySelectedAccountGroup(state);
+
+      expect(result.trxStakingRewards?.unknown).toBe(true);
+      expect(result.energy?.unknown).toBe(true);
+      expect(result.maxEnergy?.unknown).toBe(true);
+      expect(result.bandwidth?.unknown).toBeFalsy();
+      expect(result.bandwidth?.balance).toBe('600');
+      expect(result.stakedTrxForEnergy?.unknown).toBeFalsy();
+      expect(result.stakedTrxForBandwidth?.unknown).toBeFalsy();
+      expect(result.status).toBe('ready');
+    });
+
+    it('flags staking metadata as unknown for totalStakedTrx when staked values are null', () => {
+      const state = metadataMockState({
+        balances: {
+          'tron:728126428/slip44:195': {
+            amount: '115000004',
+            metadata: {
+              staking: {
+                bandwidth: null,
+                energy: '5000000',
+                inLockPeriod: '0',
+                readyForWithdrawal: '0',
+                rewards: '0',
+              },
+            },
+          },
+        },
+      });
+
+      const result = selectTronSpecialAssetsBySelectedAccountGroup(state);
+
+      expect(result.stakedTrxForBandwidth?.unknown).toBe(true);
+      expect(result.stakedTrxForEnergy?.balance).toBe('5');
+      expect(result.stakedTrxForEnergy?.unknown).toBeFalsy();
+      expect(result.totalStakedTrx).toBe(5);
+      expect(result.status).toBe('ready');
+    });
+
+    it('leaves entries unset when the TRX balance has no Tron metadata', () => {
+      const state = metadataMockState({
+        balances: {
+          'tron:728126428/slip44:195': { amount: '115000004' },
+        },
+      });
+
+      const result = selectTronSpecialAssetsBySelectedAccountGroup(state);
+
+      expect(result).toEqual({
+        status: 'ready',
+        energy: undefined,
+        bandwidth: undefined,
+        maxEnergy: undefined,
+        maxBandwidth: undefined,
+        stakedTrxForEnergy: undefined,
+        stakedTrxForBandwidth: undefined,
+        totalStakedTrx: 0,
+        trxReadyForWithdrawal: undefined,
+        trxStakingRewards: undefined,
+        trxInLockPeriod: undefined,
+      });
+    });
+
+    it('reports loading while the balance request has not completed', () => {
+      const state = metadataMockState({ balances: {} });
+
+      const result = selectTronSpecialAssetsBySelectedAccountGroup(state);
+
+      expect(result.status).toBe('loading');
+      expect(result.energy).toBeUndefined();
+      expect(result.stakedTrxForEnergy).toBeUndefined();
+      expect(result.totalStakedTrx).toBe(0);
+    });
+
+    it('leaves the legacy entry untouched when the metadata energy section is absent', () => {
+      const state = metadataMockState({
+        balances: {
+          'tron:728126428/slip44:195': {
+            amount: '583379269',
+            metadata: {
+              bandwidth: { limit: '600', available: '34851' },
+            },
+          },
+          'tron:728126428/slip44:energy': { amount: '400' },
+        },
+      });
+
+      const result = selectTronSpecialAssetsBySelectedAccountGroup(state);
+
+      expect(result.energy?.assetId).toBe('tron:728126428/slip44:energy');
+      expect(result.energy?.balance).toBe('400');
+      expect(result.energy?.unknown).toBeFalsy();
+      expect(result.bandwidth?.balance).toBe('34851');
+      expect(result.status).toBe('ready');
+    });
+
+    it('keeps an available value readable while flagging only the null limit as unknown', () => {
+      const state = metadataMockState({
+        balances: {
+          'tron:728126428/slip44:195': {
+            amount: '115000004',
+            metadata: {
+              energy: { limit: null, available: '422103' },
+            },
+          },
+        },
+      });
+
+      const result = selectTronSpecialAssetsBySelectedAccountGroup(state);
+
+      expect(result.energy?.balance).toBe('422103');
+      expect(result.energy?.unknown).toBeFalsy();
+      expect(result.maxEnergy?.unknown).toBe(true);
+    });
+
+    it('still surfaces the legacy energy entry while the balance request has not completed', () => {
+      const state = metadataMockState({
+        balances: {
+          'tron:728126428/slip44:energy': { amount: '400' },
+        },
+      });
+
+      const result = selectTronSpecialAssetsBySelectedAccountGroup(state);
+
+      expect(result.status).toBe('loading');
+      expect(result.energy?.balance).toBe('400');
+      expect(result.totalStakedTrx).toBe(0);
+    });
+
+    it('flags malformed metadata strings as unknown instead of rendering zero', () => {
+      const state = metadataMockState({
+        balances: {
+          'tron:728126428/slip44:195': {
+            amount: '115000004',
+            metadata: {
+              energy: { limit: '600', available: 'not-a-number' },
+              staking: { rewards: '42', energy: 42 },
+            },
+          },
+        },
+      });
+
+      const result = selectTronSpecialAssetsBySelectedAccountGroup(state);
+
+      expect(result.energy?.unknown).toBe(true);
+      expect(result.maxEnergy?.balance).toBe('600');
+      expect(result.maxEnergy?.unknown).toBeFalsy();
+      expect(result.stakedTrxForEnergy?.unknown).toBe(true);
+      expect(result.status).toBe('ready');
+    });
+
+    it('treats a legacy entry without a readable amount as absent', () => {
+      const state = metadataMockState({
+        balances: {
+          'tron:728126428/slip44:195': { amount: '115000004' },
+          'tron:728126428/slip44:energy': {},
+        },
+      });
+
+      const result = selectTronSpecialAssetsBySelectedAccountGroup(state);
+
+      expect(result.energy).toBeUndefined();
+      expect(result.status).toBe('ready');
+    });
   });
 });
 

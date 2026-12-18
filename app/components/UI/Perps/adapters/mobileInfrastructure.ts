@@ -7,6 +7,8 @@
 
 import Logger from '../../../../util/Logger';
 import StorageWrapper from '../../../../store/storage-wrapper';
+import { lighterSignerBridge } from '../Lighter/lighterSignerBridge';
+import { isLighterProviderEnabled } from '../utils/lighterFeatureFlags';
 import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { AnalyticsEventBuilder } from '../../../../util/analytics/AnalyticsEventBuilder';
@@ -27,6 +29,7 @@ import { getStreamManagerInstance } from '../providers/PerpsStreamManager';
 import Engine from '../../../../core/Engine';
 import {
   PERPS_CONSTANTS,
+  PRICE_RANGES_UNIVERSAL,
   parseCommaSeparatedString,
   type PerpsPlatformDependencies,
   type PerpsControllerConfig,
@@ -36,44 +39,27 @@ import {
   type PerpsAnalyticsEvent,
   type PerpsAnalyticsProperties,
   type VersionGatedFeatureFlag,
-  type MarketDataFormatters,
   type InvalidateCacheParams,
 } from '@metamask/perps-controller';
 import { PerpsCacheInvalidator } from '../services/PerpsCacheInvalidator';
 import { validatedVersionGatedFeatureFlag } from '../../../../util/remoteFeatureFlag';
-import { store } from '../../../../store';
-import { selectVipProgramEnabled } from '../../../../selectors/featureFlagController/vipProgram';
+import { getHyperliquidMainnetBuilderAddress } from '../../../../core/Engine/controllers/rewards-controller/utils/hyperliquid-builder-address';
 import {
+  formatPercentage,
   formatVolume,
   formatPerpsFiat,
-  PRICE_RANGES_UNIVERSAL,
 } from '../utils/formatUtils';
-import { getIntlNumberFormatter } from '../../../../util/intl';
 
 import {
+  getTerminalApiUrl as buildTerminalMarketDataUrl,
   getTerminalGlobalSnapshotUrl,
-  resolveTerminalApiUrl,
+  resolveTerminalApiHost,
 } from '../constants/terminalApi';
+import { LIGHTER_FEE_COLLECTOR_ACCOUNT_INDEXES } from '@metamask/perps-controller/constants/lighterConfig';
 import {
   getActivePerpsLoadingSessionTraceData,
   recordPerpsControllerConstructedAt,
 } from '../utils/perpsLoadingSession';
-
-/**
- * Resolves the Terminal API base URL based on build environment.
- *
- * Mapping:
- * - dev / test / e2e → DEV (takes priority over beta build type)
- * - beta build type (non-dev envs) → UAT
- * - production / rc → PRD
- * - all other environments (local, undefined, etc.) → UAT
- */
-export function getTerminalApiUrl(): string {
-  return resolveTerminalApiUrl(
-    process.env.METAMASK_ENVIRONMENT,
-    process.env.METAMASK_BUILD_TYPE,
-  );
-}
 
 /**
  * Type conversion helper - isolated cast for platform bridge.
@@ -205,11 +191,30 @@ function createCacheInvalidatorAdapter() {
   };
 }
 
+/** Parse optional decimal signer indices without selecting a fallback on malformed input. */
+function parseLighterIndex(
+  value: string | undefined,
+  name: string,
+  maximum: number,
+): number | undefined {
+  if (value === undefined || value === '') return undefined;
+  if (
+    !/^\d+$/u.test(value) ||
+    !Number.isSafeInteger(Number(value)) ||
+    Number(value) > maximum
+  ) {
+    throw new Error(`${name} must be an integer between 0 and ${maximum}`);
+  }
+  return Number(value);
+}
+
 /**
  * Creates mobile-specific client config from environment variables.
  * Centralizes all process.env reads so the Engine init file stays pure wiring.
  */
 export function createMobileClientConfig(): PerpsControllerConfig {
+  const lighterProviderEnabled = isLighterProviderEnabled();
+
   return {
     fallbackBlockedRegions: parseCommaSeparatedString(
       process.env.MM_PERPS_BLOCKED_REGIONS ?? '',
@@ -225,8 +230,58 @@ export function createMobileClientConfig(): PerpsControllerConfig {
       hyperliquid: {
         builderAddressTestnet:
           process.env.MM_PERPS_HL_BUILDER_ADDRESS_TESTNET ?? '',
-        builderAddressMainnet:
-          process.env.MM_PERPS_HL_BUILDER_ADDRESS_MAINNET ?? '',
+        builderAddressMainnet: getHyperliquidMainnetBuilderAddress(),
+      },
+      lighter: {
+        enabled: lighterProviderEnabled,
+        // This explicit probe config reaches only Core's actual testnet provider.
+        // Pro mode and the version-gated Chase rollout still control UI entry.
+        chaseTestnetProbe:
+          lighterProviderEnabled &&
+          process.env.MM_PERPS_LIGHTER_CHASE_TESTNET_PROBE === 'true',
+        // Lighter Go/WASM signer transport (hidden WebView). Handed to the
+        // controller before the WebView mounts; calls queue behind the
+        // bridge's readiness promise (see lighterSignerBridge.ts). Only
+        // supplied under the same enablement rule that mounts the WebView, so
+        // the controller's enablement gate and the client's signer mount
+        // can never disagree (remote flag alone cannot register a trading
+        // provider whose signer was never mounted).
+        ...(lighterProviderEnabled
+          ? { signerBridge: lighterSignerBridge }
+          : {}),
+        accountIndexTestnet: lighterProviderEnabled
+          ? parseLighterIndex(
+              process.env.MM_PERPS_LIGHTER_ACCOUNT_INDEX_TESTNET,
+              'MM_PERPS_LIGHTER_ACCOUNT_INDEX_TESTNET',
+              Number.MAX_SAFE_INTEGER,
+            )
+          : undefined,
+        // MetaMask's fee collector (integrator attribution, 10 bps on
+        // MetaMask-tier accounts). Mainnet uses the wallet core records for
+        // this client (LIGHTER_FEE_COLLECTOR_ACCOUNT_INDEXES.mobile); testnet
+        // has no known collector, so it stays unset unless an override
+        // supplies one — without an index the provider charges no fee.
+        integratorAccountIndexMainnet: lighterProviderEnabled
+          ? (parseLighterIndex(
+              process.env.MM_PERPS_LIGHTER_INTEGRATOR_ACCOUNT_INDEX_MAINNET,
+              'MM_PERPS_LIGHTER_INTEGRATOR_ACCOUNT_INDEX_MAINNET',
+              Number.MAX_SAFE_INTEGER,
+            ) ?? LIGHTER_FEE_COLLECTOR_ACCOUNT_INDEXES.mobile)
+          : undefined,
+        integratorAccountIndexTestnet: lighterProviderEnabled
+          ? parseLighterIndex(
+              process.env.MM_PERPS_LIGHTER_INTEGRATOR_ACCOUNT_INDEX_TESTNET,
+              'MM_PERPS_LIGHTER_INTEGRATOR_ACCOUNT_INDEX_TESTNET',
+              Number.MAX_SAFE_INTEGER,
+            )
+          : undefined,
+        apiKeyIndex: lighterProviderEnabled
+          ? parseLighterIndex(
+              process.env.MM_PERPS_LIGHTER_API_KEY_INDEX,
+              'MM_PERPS_LIGHTER_API_KEY_INDEX',
+              254,
+            )
+          : undefined,
       },
     },
   };
@@ -237,10 +292,12 @@ export function createMobileClientConfig(): PerpsControllerConfig {
  * Controller access uses messenger pattern (messenger.call()).
  */
 export function createMobileInfrastructure(): PerpsPlatformDependencies {
-  const terminalMarketDataUrl = getTerminalApiUrl();
-  const terminalGlobalSnapshotUrl = getTerminalGlobalSnapshotUrl(
-    terminalMarketDataUrl,
+  const terminalHost = resolveTerminalApiHost(
+    process.env.METAMASK_ENVIRONMENT,
+    process.env.METAMASK_BUILD_TYPE,
   );
+  const terminalMarketDataUrl = buildTerminalMarketDataUrl(terminalHost);
+  const terminalGlobalSnapshotUrl = getTerminalGlobalSnapshotUrl(terminalHost);
   const traceNamesById = new Map<string, TraceName>();
 
   return {
@@ -311,11 +368,13 @@ export function createMobileInfrastructure(): PerpsPlatformDependencies {
       endTrace(params: {
         name: PerpsTraceName;
         id: string;
+        status?: 'ok' | 'error';
         data?: Record<string, PerpsTraceValue>;
       }): void {
         endTrace({
           name: toTraceName(params.name),
           id: params.id,
+          status: params.status,
           data: params.data,
         });
         traceNamesById.delete(params.id);
@@ -369,7 +428,14 @@ export function createMobileInfrastructure(): PerpsPlatformDependencies {
     },
 
     // === Market Data Formatting ===
-    marketDataFormatters: createMobileMarketDataFormatters(),
+    marketDataFormatters: {
+      formatVolume,
+      formatPerpsFiat,
+      // A flat market shows 0.00% without a sign.
+      formatPercentage: (percent: number): string =>
+        formatPercentage(percent, { sign: 'exceptZero' }),
+      priceRangesUniversal: PRICE_RANGES_UNIVERSAL,
+    },
 
     // === Cache Invalidation ===
     cacheInvalidator: createCacheInvalidatorAdapter(),
@@ -384,11 +450,16 @@ export function createMobileInfrastructure(): PerpsPlatformDependencies {
         StorageWrapper.removeItem(key).then(() => undefined),
     },
 
-    // v1 remains available for legacy metadata enrichment; v2 provides the
+    // v1 remains available for legacy metadata enrichment; v4 provides the
     // atomic bootstrap snapshot. Both routes use the same environment host.
     terminalApi: {
       marketDataUrl: terminalMarketDataUrl,
       globalSnapshotUrl: terminalGlobalSnapshotUrl,
+    },
+
+    // Core enrolls the Lighter account here after each Lighter order.
+    notifyPerpsApi: {
+      baseUrl: process.env.NOTIFY_PERPS_API_URL,
     },
 
     // === Rewards (DI — no RewardsController in Core yet) ===
@@ -397,39 +468,14 @@ export function createMobileInfrastructure(): PerpsPlatformDependencies {
         caipAccountId: `${string}:${string}:${string}`,
         baseFeeBips: number,
       ) {
-        const isVipEnabled = selectVipProgramEnabled(store.getState());
-        if (!isVipEnabled) {
-          return Promise.resolve(0);
-        }
         return Engine.context.RewardsController.getPerpsDiscountForAccount(
           caipAccountId,
           baseFeeBips,
         );
       },
+      getPerpsTradingFeeGrant(scope) {
+        return Engine.context.RewardsController.getPerpsTradingFeeGrant(scope);
+      },
     },
-  };
-}
-
-/**
- * Creates mobile-specific market data formatters.
- * Wires up platform dependencies (intl, formatUtils) for portable market data transformation.
- */
-function createMobileMarketDataFormatters(): MarketDataFormatters {
-  return {
-    formatVolume,
-    formatPerpsFiat,
-    formatPercentage: (percent: number): string => {
-      if (isNaN(percent) || !isFinite(percent)) return '0.00%';
-      if (percent === 0) return '0.00%';
-
-      const formatted = getIntlNumberFormatter('en-US', {
-        style: 'percent',
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      }).format(percent / 100);
-
-      return percent > 0 ? `+${formatted}` : formatted;
-    },
-    priceRangesUniversal: PRICE_RANGES_UNIVERSAL,
   };
 }

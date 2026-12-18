@@ -1,8 +1,7 @@
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 
-import { BigNumber } from 'bignumber.js';
-import React, { useLayoutEffect } from 'react';
+import React from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSelector } from 'react-redux';
 import { PerpsTransactionSelectorsIDs } from '../../Perps.testIds';
@@ -11,7 +10,6 @@ import {
   Button,
   ButtonSize,
   ButtonVariant,
-  HeaderStandard,
   Text,
   TextColor,
   TextVariant,
@@ -26,14 +24,17 @@ import {
   PerpsTransaction,
 } from '../../types/transactionHistory';
 import {
-  formatPerpsFiat,
+  formatFundingPayment,
   formatTransactionDate,
 } from '../../utils/formatUtils';
 import { styleSheet } from './PerpsFundingTransactionView.styles';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { trackBlockExplorerLinkClicked } from '../../../../../util/analytics/externalLinkTracking';
+import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
 
 const PerpsFundingTransactionView: React.FC = () => {
+  const isBrandRefresh = useSelector(selectPerpsBrandRefreshEnabled) === true;
   const { styles } = useStyles(styleSheet, {});
 
   const navigation = useNavigation<AppNavigationProp>();
@@ -48,17 +49,16 @@ const PerpsFundingTransactionView: React.FC = () => {
   // Get transaction from route params
   const transaction = route.params?.transaction as PerpsTransaction;
 
-  useLayoutEffect(() => {
-    navigation.setOptions({
-      headerShown: false,
-    });
-  }, [navigation]);
-
   // Check if transaction exists before proceeding
   if (!transaction) {
     return (
       <ScreenView>
-        <HeaderStandard includesTopInset onBack={() => navigation.goBack()} />
+        <HeaderStandardGlass
+          isGlass={isBrandRefresh}
+          isFloating={false}
+          includesTopInset
+          onBack={() => navigation.goBack()}
+        />
         <View style={styles.content}>
           <Text>{strings('perps.transactions.not_found')}</Text>
         </View>
@@ -87,8 +87,6 @@ const PerpsFundingTransactionView: React.FC = () => {
     });
   };
 
-  const feeNumber = transaction.fundingAmount?.feeNumber || 0;
-
   // Funding detail rows based on design
   const detailRows = [
     {
@@ -97,15 +95,7 @@ const PerpsFundingTransactionView: React.FC = () => {
     },
     {
       label: strings('perps.transactions.funding.fee'),
-      value:
-        BigNumber(feeNumber).isLessThan(0.01) &&
-        BigNumber(feeNumber).isGreaterThan(-0.01)
-          ? `${transaction.fundingAmount?.isPositive ? '+' : '-'}$${Math.abs(
-              feeNumber,
-            )}`
-          : `${
-              transaction.fundingAmount?.isPositive ? '+' : '-'
-            }${formatPerpsFiat(Math.abs(feeNumber))}`,
+      value: formatFundingPayment(transaction.fundingAmount?.feeNumber),
     },
     {
       label: strings('perps.transactions.funding.rate'),
@@ -115,7 +105,9 @@ const PerpsFundingTransactionView: React.FC = () => {
 
   return (
     <ScreenView>
-      <HeaderStandard
+      <HeaderStandardGlass
+        isGlass={isBrandRefresh}
+        isFloating={false}
         includesTopInset
         title={transaction.title}
         onBack={() => navigation.goBack()}

@@ -53,10 +53,12 @@ jest.mock('@ledgerhq/react-native-hw-transport-ble', () => ({
 
 // Mock the Eth app
 const mockGetAddress = jest.fn();
+const mockGetAppConfiguration = jest.fn();
 jest.mock('@ledgerhq/hw-app-eth', () => ({
   __esModule: true,
   default: jest.fn().mockImplementation(() => ({
     getAddress: mockGetAddress,
+    getAppConfiguration: mockGetAppConfiguration,
   })),
 }));
 
@@ -108,6 +110,7 @@ describe('LedgerBluetoothAdapter', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.useRealTimers();
 
     onDisconnect = jest.fn();
     onDeviceEvent = jest.fn();
@@ -126,6 +129,7 @@ describe('LedgerBluetoothAdapter', () => {
   });
 
   afterEach(() => {
+    jest.useRealTimers();
     adapter.destroy();
   });
 
@@ -239,6 +243,117 @@ describe('LedgerBluetoothAdapter', () => {
       );
 
       expect(adapter.isConnected()).toBe(false);
+    });
+
+    it('waits for a pending transport teardown before reopening the connection', async () => {
+      await adapter.connect('device-123');
+
+      let resolveDisconnect!: () => void;
+      const disconnectPromise = new Promise<void>((resolve) => {
+        resolveDisconnect = resolve;
+      });
+      mockedTransportBLE.disconnectDevice.mockReturnValueOnce(
+        disconnectPromise,
+      );
+      mockedTransportBLE.open.mockClear();
+
+      // Fire-and-forget teardown (as retryEnsureDeviceReady does), then
+      // immediately reconnect without awaiting the close.
+      adapter.resetFlowState();
+      const connectPromise = adapter.connect('device-123');
+
+      // Flush microtasks so #doConnect reaches the pending-close await.
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(mockedTransportBLE.open).not.toHaveBeenCalled();
+
+      resolveDisconnect();
+      await connectPromise;
+
+      expect(mockedTransportBLE.open).toHaveBeenCalledTimes(1);
+    });
+
+    it('times out and cleans up when TransportBLE.open stalls', async () => {
+      jest.useFakeTimers();
+      try {
+        mockedTransportBLE.open.mockImplementationOnce(
+          // eslint-disable-next-line no-empty-function
+          () => new Promise(() => {}),
+        );
+
+        const connectPromise = adapter.connect('device-123');
+        connectPromise.catch(() => undefined);
+        await jest.advanceTimersByTimeAsync(11000);
+
+        // Rejection surfaces via ensureDeviceReady (routed to AppNotOpen);
+        // a bare connect() only rejects and cleans up.
+        await expect(connectPromise).rejects.toMatchObject({
+          name: 'LedgerTimeoutError',
+          message: 'Device unresponsive while connecting',
+        });
+        expect(mockedTransportBLE.disconnectDevice).toHaveBeenCalledWith(
+          'device-123',
+        );
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('serializes the connect-timeout cleanup disconnect before the next open', async () => {
+      jest.useFakeTimers();
+      try {
+        mockedTransportBLE.open.mockImplementationOnce(
+          // eslint-disable-next-line no-empty-function
+          () => new Promise(() => {}),
+        );
+
+        // The timeout cleanup's disconnect is deferred: the next connect
+        // must serialize behind it instead of racing it.
+        let resolveCleanupDisconnect!: () => void;
+        mockedTransportBLE.disconnectDevice.mockReturnValueOnce(
+          new Promise<void>((resolve) => {
+            resolveCleanupDisconnect = resolve;
+          }),
+        );
+
+        const firstConnect = adapter.connect('device-123');
+        firstConnect.catch(() => undefined);
+        await jest.advanceTimersByTimeAsync(11000);
+
+        // Timeout fired and queued the (still pending) cleanup disconnect.
+        mockedTransportBLE.open.mockClear();
+        const secondConnect = adapter.connect('device-123');
+
+        // Flush microtasks so #doConnect reaches the pending-close await.
+        await Promise.resolve();
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(mockedTransportBLE.open).not.toHaveBeenCalled();
+
+        resolveCleanupDisconnect();
+        await expect(firstConnect).rejects.toMatchObject({
+          name: 'LedgerTimeoutError',
+        });
+        await secondConnect;
+
+        expect(mockedTransportBLE.open).toHaveBeenCalledTimes(1);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('emits ConnectionFailed when connect fails with a non-timeout error', async () => {
+      const error = new Error('BLE connection failed');
+      mockedTransportBLE.open.mockRejectedValueOnce(error);
+
+      await expect(adapter.connect('device-123')).rejects.toThrow(error);
+
+      expect(onDeviceEvent).toHaveBeenCalledWith(
+        expect.objectContaining({ event: DeviceEvent.ConnectionFailed }),
+      );
     });
 
     it('ignores transport error event when flow is complete', async () => {
@@ -385,6 +500,10 @@ describe('LedgerBluetoothAdapter', () => {
     beforeEach(async () => {
       jest.mocked(connectLedgerHardware).mockResolvedValue('Ethereum');
       mockGetAddress.mockResolvedValue({ address: '0x1234' });
+      mockGetAppConfiguration.mockResolvedValue({
+        arbitraryDataEnabled: 1,
+        version: '1.0.0',
+      });
     });
 
     it('throws when adapter is destroyed', async () => {
@@ -677,31 +796,127 @@ describe('LedgerBluetoothAdapter', () => {
       );
     });
 
-    it('throws LedgerTimeoutError when device unresponsive during app check', async () => {
+    it('returns false and emits AppNotOpen (not ConnectionFailed) when the connect phase times out', async () => {
       jest.useFakeTimers();
-      jest.mocked(connectLedgerHardware).mockImplementation(
-        // eslint-disable-next-line no-empty-function
-        () => new Promise(() => {}),
+      try {
+        mockedTransportBLE.open.mockImplementation(
+          // eslint-disable-next-line no-empty-function
+          () => new Promise(() => {}),
+        );
+
+        const resultPromise = adapter.ensureDeviceReady('device-123');
+        await jest.advanceTimersByTimeAsync(11000);
+
+        await expect(resultPromise).resolves.toBe(false);
+        expect(onDeviceEvent).toHaveBeenCalledWith(
+          expect.objectContaining({
+            event: DeviceEvent.AppNotOpen,
+            currentAppName: 'Ethereum',
+          }),
+        );
+        expect(onDeviceEvent).not.toHaveBeenCalledWith(
+          expect.objectContaining({ event: DeviceEvent.ConnectionFailed }),
+        );
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('recovers with a successful ensureDeviceReady after a connect timeout', async () => {
+      jest.useFakeTimers();
+      try {
+        // First attempt: open never resolves (device stuck on the open-app
+        // prompt) — connect times out and routes to AwaitingApp.
+        mockedTransportBLE.open.mockImplementationOnce(
+          // eslint-disable-next-line no-empty-function
+          () => new Promise(() => {}),
+        );
+
+        const firstAttempt = adapter.ensureDeviceReady('device-123');
+        await jest.advanceTimersByTimeAsync(11000);
+
+        await expect(firstAttempt).resolves.toBe(false);
+        expect(onDeviceEvent).toHaveBeenCalledWith(
+          expect.objectContaining({
+            event: DeviceEvent.AppNotOpen,
+            currentAppName: 'Ethereum',
+          }),
+        );
+
+        // Second attempt (user opened the ETH app): full success.
+        onDeviceEvent.mockClear();
+        await expect(adapter.ensureDeviceReady('device-123')).resolves.toBe(
+          true,
+        );
+        expect(onDeviceEvent).toHaveBeenCalledWith(
+          expect.objectContaining({
+            event: DeviceEvent.AppOpened,
+            currentAppName: 'Ethereum',
+          }),
+        );
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('returns false and emits AppNotOpen when device unresponsive during app check', async () => {
+      jest.useFakeTimers();
+      try {
+        jest.mocked(connectLedgerHardware).mockImplementation(
+          // eslint-disable-next-line no-empty-function
+          () => new Promise(() => {}),
+        );
+
+        const resultPromise = adapter.ensureDeviceReady('device-123');
+        await jest.advanceTimersByTimeAsync(11000);
+
+        await expect(resultPromise).resolves.toBe(false);
+        expect(onDeviceEvent).toHaveBeenCalledWith(
+          expect.objectContaining({
+            event: DeviceEvent.AppNotOpen,
+            currentAppName: 'Ethereum',
+          }),
+        );
+        expect(mockedTransportBLE.disconnectDevice).toHaveBeenCalledWith(
+          'device-123',
+        );
+        expect(adapter.isConnected()).toBe(false);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('returns false and emits AppNotOpen when the app check fails with a timeout error', async () => {
+      const timeoutError = new Error('Device unresponsive');
+      timeoutError.name = 'LedgerTimeoutError';
+      jest.mocked(connectLedgerHardware).mockRejectedValueOnce(timeoutError);
+
+      const result = await adapter.ensureDeviceReady('device-123');
+
+      expect(result).toBe(false);
+      expect(onDeviceEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: DeviceEvent.AppNotOpen,
+          currentAppName: 'Ethereum',
+        }),
       );
+    });
 
-      const resultPromise = adapter.ensureDeviceReady('device-123').then(
-        () => undefined,
-        (err: Error) => err,
+    it('returns false and emits AppNotOpen when verification fails with a timeout error', async () => {
+      jest.mocked(connectLedgerHardware).mockResolvedValue('Ethereum');
+      const timeoutError = new Error('Device unresponsive during verification');
+      timeoutError.name = 'LedgerTimeoutError';
+      mockGetAddress.mockRejectedValueOnce(timeoutError);
+
+      const result = await adapter.ensureDeviceReady('device-123');
+
+      expect(result).toBe(false);
+      expect(onDeviceEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: DeviceEvent.AppNotOpen,
+          currentAppName: 'Ethereum',
+        }),
       );
-
-      await jest.advanceTimersByTimeAsync(11000);
-      const result = await resultPromise;
-
-      expect(result).toMatchObject({
-        name: 'LedgerTimeoutError',
-        message: 'Device unresponsive',
-      });
-      expect(mockedTransportBLE.disconnectDevice).toHaveBeenCalledWith(
-        'device-123',
-      );
-      expect(adapter.isConnected()).toBe(false);
-
-      jest.useRealTimers();
     });
 
     it('closes transport when device verification times out', async () => {
@@ -877,8 +1092,54 @@ describe('LedgerBluetoothAdapter', () => {
         'device-123',
       );
     });
-  });
 
+    describe('blind signing', () => {
+      it('checks blind signing when requireBlindSigning is true', async () => {
+        const result = await adapter.ensureDeviceReady('device-123', {
+          requireBlindSigning: true,
+        });
+
+        expect(result).toBe(true);
+        expect(mockGetAppConfiguration).toHaveBeenCalledTimes(1);
+      });
+
+      it('throws HardwareWalletError when blind signing is required but not enabled', async () => {
+        mockGetAppConfiguration.mockResolvedValue({
+          arbitraryDataEnabled: 0,
+          version: '1.0.0',
+        });
+
+        await expect(
+          adapter.ensureDeviceReady('device-123', {
+            requireBlindSigning: true,
+          }),
+        ).rejects.toThrow('Blind signing is not enabled');
+      });
+
+      it('skips blind signing check when requireBlindSigning is false', async () => {
+        const result = await adapter.ensureDeviceReady('device-123', {
+          requireBlindSigning: false,
+        });
+
+        expect(result).toBe(true);
+        expect(mockGetAppConfiguration).not.toHaveBeenCalled();
+      });
+
+      it('skips blind signing check by default', async () => {
+        const result = await adapter.ensureDeviceReady('device-123');
+
+        expect(result).toBe(true);
+        expect(mockGetAppConfiguration).not.toHaveBeenCalled();
+      });
+
+      it('skips blind signing check when options object is empty', async () => {
+        const result = await adapter.ensureDeviceReady('device-123', {});
+
+        expect(result).toBe(true);
+        expect(mockGetAppConfiguration).not.toHaveBeenCalled();
+      });
+    });
+  });
   describe('reset', () => {
     it('resets adapter state', async () => {
       await adapter.connect('device-123');
@@ -1153,6 +1414,7 @@ describe('LedgerBluetoothAdapter', () => {
 
     afterEach(() => {
       Platform.OS = originalOS;
+      jest.restoreAllMocks();
     });
 
     it('returns true on iOS without requesting permissions', async () => {

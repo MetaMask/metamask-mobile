@@ -16,9 +16,7 @@ import {
   BoxAlignItems,
   BoxFlexDirection,
   BoxJustifyContent,
-  ButtonIcon,
   ButtonIconSize,
-  HeaderStandard,
   IconName,
   MainActionButton,
   Text,
@@ -35,6 +33,7 @@ import { strings } from '../../../../locales/i18n';
 import Engine from '../../../core/Engine';
 import { MetaMetricsEvents } from '../../../core/Analytics';
 import { EVENT_NAME } from '../../../core/Analytics/MetaMetrics.events';
+import { ManageAccountsViewedSource } from '../../../core/Analytics/events/accounts';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import { useQRScanner } from '../../hooks/useQRScanner';
 import { useSyncSRPs } from '../../hooks/useSyncSRPs';
@@ -52,9 +51,14 @@ import {
   selectIsMetamaskNotificationsEnabled,
 } from '../../../selectors/notifications';
 import { isNotificationsFeatureEnabled } from '../../../util/notifications';
+import AccountListBalanceProviders from '../../hooks/AccountListBalanceProviders';
 import { AccountHubSelectorsIDs } from './AccountHub.testIds';
+import ButtonIconGlass from '../../../component-library/components-temp/ButtonIconGlass';
+import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
 
 const AccountHub = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
   const { trackEvent, createEventBuilder } = useAnalytics();
@@ -124,6 +128,12 @@ const AccountHub = () => {
     navigation.navigate(Routes.SETTINGS_VIEW);
   }, [navigation, trackEvent, createEventBuilder]);
 
+  const handleManageAccountsPress = useCallback(() => {
+    navigation.navigate(Routes.MANAGE_ACCOUNTS_VIEW, {
+      source: ManageAccountsViewedSource.AccountList,
+    });
+  }, [navigation]);
+
   const handleInfoPress = useCallback(() => {
     if (!selectedAccountGroup) {
       return;
@@ -168,7 +178,7 @@ const AccountHub = () => {
         <Box
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Center}
-          twClassName="px-4 pt-8 pb-6 gap-3"
+          className="gap-3 px-4 pb-6 pt-8"
         >
           {selectedInternalAccount ? (
             <AvatarAccount
@@ -189,10 +199,10 @@ const AccountHub = () => {
 
         <Box
           flexDirection={BoxFlexDirection.Row}
-          twClassName="px-4 pb-4 gap-2 justify-between"
+          className="justify-between gap-2 px-4 pb-4"
         >
           <MainActionButton
-            twClassName="flex-1"
+            className="flex-1"
             iconName={IconName.Info}
             label={strings('account_hub.info')}
             onPress={handleInfoPress}
@@ -200,14 +210,14 @@ const AccountHub = () => {
             testID={AccountHubSelectorsIDs.INFO_BUTTON}
           />
           <MainActionButton
-            twClassName="flex-1"
+            className="flex-1"
             iconName={IconName.QrCode}
             label={strings('account_hub.scan')}
             onPress={openQRScanner}
             testID={AccountHubSelectorsIDs.SCAN_BUTTON}
           />
           <MainActionButton
-            twClassName="flex-1"
+            className="flex-1"
             iconName={IconName.Clock}
             label={strings('account_hub.activity')}
             onPress={handleActivityPress}
@@ -232,11 +242,13 @@ const AccountHub = () => {
       style={tw.style('flex-1 bg-default')}
       testID={AccountHubSelectorsIDs.CONTAINER}
     >
-      <HeaderStandard
+      <HeaderStandardGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
         onBack={handleBack}
         backButtonProps={{ testID: AccountHubSelectorsIDs.BACK_BUTTON }}
         endAccessory={
-          <Box flexDirection={BoxFlexDirection.Row} twClassName="gap-2">
+          <Box flexDirection={BoxFlexDirection.Row} className="gap-2">
             {isNotificationsFeatureEnabled() && (
               <BadgeWrapper
                 position={BadgeWrapperPosition.TopRight}
@@ -250,7 +262,8 @@ const AccountHub = () => {
                   ) : null
                 }
               >
-                <ButtonIcon
+                <ButtonIconGlass
+                  isCapsule={isGlassHeader}
                   iconName={IconName.Notification}
                   size={ButtonIconSize.Md}
                   onPress={handleNotificationsPress}
@@ -258,6 +271,14 @@ const AccountHub = () => {
                 />
               </BadgeWrapper>
             )}
+            <ButtonIconGlass
+              isCapsule={isGlassHeader}
+              iconName={IconName.Setting}
+              size={ButtonIconSize.Md}
+              onPress={handleManageAccountsPress}
+              testID={AccountHubSelectorsIDs.MANAGE_ACCOUNTS_BUTTON}
+            />
+
             <BadgeWrapper
               position={BadgeWrapperPosition.TopRight}
               positionAnchorShape={BadgeWrapperPositionAnchorShape.Circular}
@@ -270,7 +291,8 @@ const AccountHub = () => {
                 ) : null
               }
             >
-              <ButtonIcon
+              <ButtonIconGlass
+                isCapsule={isGlassHeader}
                 iconName={IconName.Menu}
                 size={ButtonIconSize.Md}
                 onPress={handleMenuPress}
@@ -283,13 +305,15 @@ const AccountHub = () => {
       />
 
       {selectedAccountGroup ? (
-        <MultichainAccountSelectorList
-          onSelectAccount={handleSelectAccount}
-          selectedAccountGroups={selectedAccountGroups}
-          hideSearch
-          ListHeaderComponent={listHeader}
-          testID={AccountHubSelectorsIDs.ACCOUNT_LIST}
-        />
+        <AccountListBalanceProviders>
+          <MultichainAccountSelectorList
+            onSelectAccount={handleSelectAccount}
+            selectedAccountGroups={selectedAccountGroups}
+            hideSearch
+            ListHeaderComponent={listHeader}
+            testID={AccountHubSelectorsIDs.ACCOUNT_LIST}
+          />
+        </AccountListBalanceProviders>
       ) : (
         <ScrollView style={tw.style('flex-1')}>{listHeader}</ScrollView>
       )}

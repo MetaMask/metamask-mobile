@@ -18,19 +18,17 @@ import { QuickBuySheetSelectorsIDs } from '../QuickBuySheet.testIds';
 interface QuickBuySubScreenHeaderProps {
   title: string;
   onBack: () => void;
-  onClose: () => void;
 }
 
 const QuickBuySubScreenHeader: React.FC<QuickBuySubScreenHeaderProps> = ({
   title,
   onBack,
-  onClose,
 }) => (
   <Box
     flexDirection={BoxFlexDirection.Row}
     alignItems={BoxAlignItems.Center}
     justifyContent={BoxJustifyContent.Between}
-    twClassName="h-14 px-2"
+    className="h-14 px-2"
   >
     <ButtonIcon
       iconName={DsIconName.ArrowLeft}
@@ -45,12 +43,8 @@ const QuickBuySubScreenHeader: React.FC<QuickBuySubScreenHeaderProps> = ({
     >
       {title}
     </Text>
-    <ButtonIcon
-      iconName={DsIconName.Close}
-      size={ButtonIconSize.Md}
-      onPress={onClose}
-      testID={QuickBuySheetSelectorsIDs.SUB_SCREEN_CLOSE}
-    />
+    {/* Same size as the back button so the title stays centered. */}
+    <Box className="size-8" />
   </Box>
 );
 

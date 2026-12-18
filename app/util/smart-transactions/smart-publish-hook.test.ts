@@ -169,7 +169,9 @@ function withRequest<ReturnValue>(
     .spyOn(smartTransactionsController, 'getFees')
     .mockResolvedValue({
       tradeTxFees: {
-        cancelFees: [],
+        cancelFees: [
+          { maxFeePerGas: 25687273902, maxPriorityFeePerGas: 5706290472 },
+        ],
         feeEstimate: 42000000000000,
         fees: [{ maxFeePerGas: 12843636951, maxPriorityFeePerGas: 2853145236 }],
         gasLimit: 21000,
@@ -182,6 +184,7 @@ function withRequest<ReturnValue>(
     .mockResolvedValue({
       uuid: stxUuid,
       txHash: transactionHash,
+      txHashes: [],
     });
 
   const request: SubmitSmartTransactionRequestMocked = {
@@ -313,6 +316,9 @@ describe('submitSmartTransactionHook', () => {
         const { txParams, chainId } = request.transactionMeta;
         expect(
           request.transactionController.approveTransactionsWithSameNonce,
+        ).toHaveBeenCalledTimes(1);
+        expect(
+          request.transactionController.approveTransactionsWithSameNonce,
         ).toHaveBeenCalledWith(
           [
             {
@@ -328,11 +334,294 @@ describe('submitSmartTransactionHook', () => {
         expect(submitSignedTransactionsSpy).toHaveBeenCalledWith(
           expect.objectContaining({
             signedTransactions: [createSignedTransaction()],
-            signedCanceledTransactions: [],
             txParams,
             transactionMeta: request.transactionMeta,
           }),
         );
+        expect(submitSignedTransactionsSpy.mock.calls[0][0]).not.toHaveProperty(
+          'signedCanceledTransactions',
+        );
+      },
+    );
+  });
+
+  it('sends the signer hardware type on sentinel metadata', async () => {
+    const getAccountHardwareType = jest.fn().mockReturnValue('Ledger');
+    const signedTransactionInHex = createSignedTransaction();
+    await withRequest(
+      {
+        signedTransactionInHex,
+        getAccountHardwareType,
+      },
+      async ({ request, controllerMessenger, submitSignedTransactionsSpy }) => {
+        setImmediate(() => {
+          controllerMessenger.publish(
+            'SmartTransactionsController:smartTransaction',
+            {
+              status: 'pending',
+              statusMetadata: {
+                minedHash: '',
+              },
+              uuid: stxUuid,
+            } as SmartTransaction,
+          );
+          controllerMessenger.publish(
+            'SmartTransactionsController:smartTransaction',
+            {
+              status: 'success',
+              statusMetadata: {
+                minedHash: transactionHash,
+              },
+              uuid: stxUuid,
+            } as SmartTransaction,
+          );
+        });
+
+        await submitSmartTransactionHook(request);
+
+        expect(getAccountHardwareType).toHaveBeenCalledWith(addressFrom);
+        expect(submitSignedTransactionsSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            signedTransactionsWithMetadata: [
+              expect.objectContaining({
+                tx: signedTransactionInHex,
+                metadata: expect.objectContaining({
+                  accountHardwareType: 'Ledger',
+                }),
+              }),
+            ],
+          }),
+        );
+      },
+    );
+  });
+
+  it('omits account hardware type when lookup returns undefined', async () => {
+    const signedTransactionInHex = createSignedTransaction();
+    await withRequest(
+      {
+        signedTransactionInHex,
+        getAccountHardwareType: jest.fn().mockReturnValue(undefined),
+      },
+      async ({ request, controllerMessenger, submitSignedTransactionsSpy }) => {
+        setImmediate(() => {
+          controllerMessenger.publish(
+            'SmartTransactionsController:smartTransaction',
+            {
+              status: 'success',
+              statusMetadata: {
+                minedHash: transactionHash,
+              },
+              uuid: stxUuid,
+            } as SmartTransaction,
+          );
+        });
+
+        await submitSmartTransactionHook(request);
+
+        const { metadata } =
+          submitSignedTransactionsSpy.mock.calls[0][0]
+            .signedTransactionsWithMetadata[0];
+        expect(metadata).not.toHaveProperty('accountHardwareType');
+      },
+    );
+  });
+
+  it('still submits when the hardware type lookup throws', async () => {
+    const signedTransactionInHex = createSignedTransaction();
+    await withRequest(
+      {
+        signedTransactionInHex,
+        getAccountHardwareType: jest.fn().mockImplementation(() => {
+          throw new Error('keyring down');
+        }),
+      },
+      async ({ request, controllerMessenger, submitSignedTransactionsSpy }) => {
+        setImmediate(() => {
+          controllerMessenger.publish(
+            'SmartTransactionsController:smartTransaction',
+            {
+              status: 'success',
+              statusMetadata: {
+                minedHash: transactionHash,
+              },
+              uuid: stxUuid,
+            } as SmartTransaction,
+          );
+        });
+
+        const result = await submitSmartTransactionHook(request);
+
+        expect(result).toEqual({ transactionHash });
+        const { metadata } =
+          submitSignedTransactionsSpy.mock.calls[0][0]
+            .signedTransactionsWithMetadata[0];
+        expect(metadata).not.toHaveProperty('accountHardwareType');
+      },
+    );
+  });
+
+  it('attaches hardware type across multiple fee tiers', async () => {
+    const getAccountHardwareType = jest.fn().mockReturnValue('Trezor');
+    await withRequest(
+      {
+        signedTransactionInHex: undefined,
+        getAccountHardwareType,
+      },
+      async ({ request, controllerMessenger, submitSignedTransactionsSpy }) => {
+        jest
+          .spyOn(request.smartTransactionsController, 'getFees')
+          .mockResolvedValue({
+            tradeTxFees: {
+              cancelFees: [],
+              feeEstimate: 42000000000000,
+              fees: [
+                { maxFeePerGas: 12843636951, maxPriorityFeePerGas: 2853145236 },
+                { maxFeePerGas: 15843636951, maxPriorityFeePerGas: 3853145236 },
+              ],
+              gasLimit: 21000,
+              gasUsed: 21000,
+            },
+            approvalTxFees: null,
+          });
+        request.transactionController.approveTransactionsWithSameNonce.mockResolvedValue(
+          ['0xsigned1', '0xsigned2'],
+        );
+
+        setImmediate(() => {
+          controllerMessenger.publish(
+            'SmartTransactionsController:smartTransaction',
+            {
+              status: 'success',
+              statusMetadata: {
+                minedHash: transactionHash,
+              },
+              uuid: stxUuid,
+            } as SmartTransaction,
+          );
+        });
+
+        await submitSmartTransactionHook(request);
+
+        expect(getAccountHardwareType).toHaveBeenCalledTimes(1);
+        expect(getAccountHardwareType).toHaveBeenCalledWith(addressFrom);
+        expect(submitSignedTransactionsSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            signedTransactionsWithMetadata: [
+              expect.objectContaining({
+                tx: '0xsigned1',
+                metadata: expect.objectContaining({
+                  accountHardwareType: 'Trezor',
+                }),
+              }),
+              expect.objectContaining({
+                tx: '0xsigned2',
+                metadata: expect.objectContaining({
+                  accountHardwareType: 'Trezor',
+                }),
+              }),
+            ],
+          }),
+        );
+      },
+    );
+  });
+
+  it('falls back to regular transaction submit if the getFees call fails', async () => {
+    withRequest(
+      async ({ request, controllerMessenger, submitSignedTransactionsSpy }) => {
+        jest
+          .spyOn(request.smartTransactionsController, 'getFees')
+          .mockRejectedValue(
+            Object.assign(new Error('Failed to get fees'), {
+              data: { error: 'INTERNAL_SERVER_ERROR' },
+            }),
+          );
+
+        setImmediate(() => {
+          controllerMessenger.publish(
+            'SmartTransactionsController:smartTransaction',
+            {
+              status: 'pending',
+              statusMetadata: {
+                minedHash: '',
+              },
+              uuid: 'uuid',
+            } as SmartTransaction,
+          );
+
+          controllerMessenger.publish(
+            'SmartTransactionsController:smartTransaction',
+            {
+              status: 'success',
+              statusMetadata: {
+                minedHash: transactionHash,
+              },
+              uuid: 'uuid',
+            } as SmartTransaction,
+          );
+        });
+        const result = await submitSmartTransactionHook(request);
+
+        expect(result).toEqual({
+          transactionHash: undefined,
+          getFeesError: 'INTERNAL_SERVER_ERROR',
+        });
+        expect(
+          request.transactionController.approveTransactionsWithSameNonce,
+        ).toHaveBeenCalledTimes(0);
+        expect(submitSignedTransactionsSpy).not.toHaveBeenCalled();
+      },
+    );
+  });
+
+  it('falls back to regular transaction submit if the getFees call fails with a string error', async () => {
+    withRequest(
+      async ({ request, controllerMessenger, submitSignedTransactionsSpy }) => {
+        jest
+          .spyOn(request.smartTransactionsController, 'getFees')
+          .mockRejectedValue(
+            Object.assign(new Error('Failed to get fees'), {
+              data: 'INTERNAL_SERVER_ERROR',
+            }),
+          );
+
+        setImmediate(() => {
+          controllerMessenger.publish(
+            'SmartTransactionsController:smartTransaction',
+            {
+              status: 'pending',
+              statusMetadata: {
+                minedHash: '',
+              },
+              uuid: 'uuid',
+            } as SmartTransaction,
+          );
+
+          controllerMessenger.publish(
+            'SmartTransactionsController:smartTransaction',
+            {
+              status: 'success',
+              statusMetadata: {
+                minedHash: transactionHash,
+              },
+              uuid: 'uuid',
+            } as SmartTransaction,
+          );
+        });
+        const result = await submitSmartTransactionHook(request);
+
+        expect(result).toEqual({
+          transactionHash: undefined,
+          getFeesError: 'Failed to get fees',
+        });
+        expect(
+          request.transactionController.approveTransactionsWithSameNonce,
+        ).toHaveBeenCalledTimes(0);
+        expect(
+          request.transactionController.approveTransactionsWithSameNonce,
+        ).not.toHaveBeenCalled();
+        expect(submitSignedTransactionsSpy).not.toHaveBeenCalled();
       },
     );
   });
@@ -509,8 +798,65 @@ describe('submitBatchSmartTransactionHook', () => {
         expect(submitSignedTransactionsSpy).toHaveBeenCalledWith(
           expect.objectContaining({
             signedTransactions: [mockSignedTx, mockSignedTx],
-            signedCanceledTransactions: [],
             transactionMeta: request.transactionMeta,
+          }),
+        );
+        expect(submitSignedTransactionsSpy.mock.calls[0][0]).not.toHaveProperty(
+          'signedCanceledTransactions',
+        );
+      },
+    );
+  });
+
+  it('attaches hardware type across batch transactions', async () => {
+    const getAccountHardwareType = jest.fn().mockReturnValue('OneKey');
+    await withRequest(
+      {
+        getAccountHardwareType,
+        transactions: [
+          {
+            id: '1',
+            signedTx: '0x1234',
+            params: { to: '0x1', value: '0x0' },
+          },
+          {
+            id: '2',
+            signedTx: '0x5678',
+            params: { to: '0x2', value: '0x0' },
+          },
+        ],
+      },
+      async ({ request, submitSignedTransactionsSpy }) => {
+        request.featureFlags.mobileReturnTxHashAsap = true;
+        request.transactionController.state.transactions = [
+          { ...request.transactionMeta, id: '1' },
+          { ...request.transactionMeta, id: '2' },
+        ];
+        submitSignedTransactionsSpy.mockResolvedValue({
+          uuid: stxUuid,
+          txHash: transactionHash,
+          txHashes: ['hash1', 'hash2'],
+        });
+
+        await submitBatchSmartTransactionHook(request);
+
+        expect(getAccountHardwareType).toHaveBeenCalledWith(addressFrom);
+        expect(submitSignedTransactionsSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            signedTransactionsWithMetadata: [
+              expect.objectContaining({
+                tx: '0x1234',
+                metadata: expect.objectContaining({
+                  accountHardwareType: 'OneKey',
+                }),
+              }),
+              expect.objectContaining({
+                tx: '0x5678',
+                metadata: expect.objectContaining({
+                  accountHardwareType: 'OneKey',
+                }),
+              }),
+            ],
           }),
         );
       },
