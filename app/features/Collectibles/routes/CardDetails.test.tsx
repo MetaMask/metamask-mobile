@@ -192,7 +192,7 @@ describe('CardDetailsScreen', () => {
     ).toBeOnTheScreen();
   });
 
-  it('shows Replay reveal once the window has closed on a pulled card', () => {
+  it('shows Replay reveal in options once the buyback window has closed on a pulled card', () => {
     render(
       buildCard({
         buyback: {
@@ -203,20 +203,24 @@ describe('CardDetailsScreen', () => {
       }),
     );
 
+    fireEvent.press(
+      screen.getByLabelText(strings('collectibles.card_details.more_actions')),
+    );
+
     expect(
-      screen.getByRole('button', {
-        name: strings('collectibles.card_details.replay_reveal'),
-      }),
+      screen.getByText(strings('collectibles.card_details.replay_reveal')),
     ).toBeOnTheScreen();
   });
 
-  it('shows Transfer when the buyback is unavailable on a card not pulled', () => {
+  it('shows Transfer in options when the buyback is unavailable on a card not pulled', () => {
     render(buildCard({ memoId: null, buyback: { status: 'unavailable' } }));
 
+    fireEvent.press(
+      screen.getByLabelText(strings('collectibles.card_details.more_actions')),
+    );
+
     expect(
-      screen.getByRole('button', {
-        name: strings('collectibles.card_details.transfer'),
-      }),
+      screen.getByText(strings('collectibles.card_details.transfer')),
     ).toBeOnTheScreen();
   });
 
@@ -323,7 +327,7 @@ describe('CardDetailsScreen', () => {
     ).toBeOnTheScreen();
   });
 
-  it('shows the owner address in token details for another owners card', () => {
+  it('shows the owner address in card details for another owners card', () => {
     const otherOwner = 'Other222222222222222222222222222222222222222';
     render(buildCard({ owner: otherOwner, sourcePackType: 'pokemon-50' }));
 

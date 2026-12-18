@@ -133,6 +133,13 @@ export function CardInfo({ card }: Props) {
           label={strings('collectibles.card_details.set')}
           value={card.set}
         />
+        {card.owner && (
+          <CopyRow
+            label={strings('collectibles.card_details.owner')}
+            value={card.owner}
+            copyLabel={strings('collectibles.card_details.copy_owner')}
+          />
+        )}
       </InfoSection>
 
       <InfoSection title={strings('collectibles.card_details.grading')}>
@@ -164,13 +171,6 @@ export function CardInfo({ card }: Props) {
           label={strings('collectibles.card_details.token_standard')}
           value={card.nftStandard}
         />
-        {card.owner && (
-          <CopyRow
-            label={strings('collectibles.card_details.owner')}
-            value={card.owner}
-            copyLabel={strings('collectibles.card_details.copy_owner')}
-          />
-        )}
       </InfoSection>
     </View>
   );

@@ -10,7 +10,6 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Button,
   ButtonSize,
-  ButtonVariant,
   IconName,
   Skeleton,
   Text,
@@ -64,50 +63,30 @@ function getTimeLeftLabel(timeLeftMs: number) {
 }
 
 interface OwnerFooterProps {
-  buybackAmount?: string;
+  buybackAmount: string;
   timeLeftMs?: number;
-  isPulled: boolean;
 }
 
-function OwnerFooter({
-  buybackAmount,
-  timeLeftMs,
-  isPulled,
-}: OwnerFooterProps) {
-  if (buybackAmount) {
-    return (
-      <>
-        <SwipeToConfirmButton
-          label={strings('collectibles.revealed_card.confirm_buyback', {
-            amount: buybackAmount,
-          })}
-          testID={collectiblesTestIds.buybackSlider}
-          onConfirm={() => undefined}
-        />
-        {timeLeftMs !== undefined && (
-          <Text
-            variant={TextVariant.BodySm}
-            color={TextColor.TextAlternative}
-            className="text-center"
-          >
-            {getTimeLeftLabel(timeLeftMs)}
-          </Text>
-        )}
-      </>
-    );
-  }
-
+function OwnerFooter({ buybackAmount, timeLeftMs }: OwnerFooterProps) {
   return (
-    <Button
-      isFullWidth
-      size={ButtonSize.Lg}
-      variant={ButtonVariant.Secondary}
-      startIconName={isPulled ? IconName.Refresh : IconName.Send}
-    >
-      {isPulled
-        ? strings('collectibles.card_details.replay_reveal')
-        : strings('collectibles.card_details.transfer')}
-    </Button>
+    <>
+      <SwipeToConfirmButton
+        label={strings('collectibles.revealed_card.confirm_buyback', {
+          amount: buybackAmount,
+        })}
+        testID={collectiblesTestIds.buybackSlider}
+        onConfirm={() => undefined}
+      />
+      {timeLeftMs !== undefined && (
+        <Text
+          variant={TextVariant.BodySm}
+          color={TextColor.TextAlternative}
+          className="text-center"
+        >
+          {getTimeLeftLabel(timeLeftMs)}
+        </Text>
+      )}
+    </>
   );
 }
 
@@ -241,26 +220,28 @@ export function CardDetailsScreen() {
         )}
       </ScrollView>
 
-      <View className="gap-3 p-4">
-        {isLoading && <Skeleton className="h-12 w-full rounded-full" />}
+      {(isLoading || (card && (!isOwner || buybackAmount))) && (
+        <View className="gap-3 p-4">
+          {isLoading && <Skeleton className="h-12 w-full rounded-full" />}
 
-        {card &&
-          (isOwner ? (
+          {card && isOwner && buybackAmount && (
             <OwnerFooter
               buybackAmount={buybackAmount}
               timeLeftMs={timeLeftMs}
-              isPulled={isPulled}
             />
-          ) : (
+          )}
+
+          {card && !isOwner && (
             <OpenPackFooter packType={card.sourcePackType} />
-          ))}
-      </View>
+          )}
+        </View>
+      )}
 
       {card && isOwner && (
         <CardOptionsSheet
           ref={optionsSheetRef}
-          showTransfer={Boolean(buybackAmount) || isPulled}
-          showReplay={Boolean(buybackAmount) && isPulled}
+          showTransfer
+          showReplay={isPulled}
         />
       )}
     </SafeAreaView>
