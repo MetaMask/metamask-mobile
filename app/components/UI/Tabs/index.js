@@ -1,12 +1,6 @@
 import PropTypes from 'prop-types';
 import React, { PureComponent } from 'react';
-import {
-  Dimensions,
-  InteractionManager,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Text, {
   TextVariant,
 } from '../../../component-library/components/Texts/Text';
@@ -15,7 +9,6 @@ import { strings } from '../../../../locales/i18n';
 import { BrowserViewSelectorsIDs } from '../../Views/BrowserTab/BrowserView.testIds';
 import { MetaMetricsEvents } from '../../../core/Analytics';
 import { fontStyles, colors as importedColors } from '../../../styles/common';
-import Device from '../../../util/device';
 import { ThemeContext, mockTheme } from '../../../util/theme';
 import { analytics } from '../../../util/analytics/analytics';
 import { AnalyticsEventBuilder } from '../../../util/analytics/AnalyticsEventBuilder';
@@ -24,20 +17,11 @@ import ButtonIcon, {
   ButtonIconSizes,
 } from '../../../component-library/components/Buttons/ButtonIcon';
 import { IconName } from '../../../component-library/components/Icons/Icon';
+import { GRID_GAP, GRID_PADDING } from './Tabs.constants';
 import {
-  GRID_GAP,
-  GRID_COLUMNS,
-  GRID_PADDING,
-  THUMB_HEIGHT,
-} from './Tabs.constants';
-
-// Calculate visible rows for scroll positioning
-const NAVBAR_SIZE = Device.isIphoneX() ? 88 : 64;
-const ROWS_VISIBLE = Math.floor(
-  (Dimensions.get('window').height - NAVBAR_SIZE - GRID_PADDING) /
-    (THUMB_HEIGHT + GRID_GAP),
-);
-const TABS_VISIBLE = ROWS_VISIBLE * GRID_COLUMNS;
+  BROWSER_TABS_VISIBLE,
+  getActiveTabScrollOffset,
+} from './getActiveTabScrollOffset';
 
 const createStyles = (colors) =>
   StyleSheet.create({
@@ -137,33 +121,38 @@ class Tabs extends PureComponent {
 
   scrollview = React.createRef();
 
+  hasScrolledToActiveRow = false;
+
   constructor(props) {
     super(props);
     this.createTabsRef(props.tabs);
   }
 
-  componentDidMount() {
-    if (this.props.tabs.length > TABS_VISIBLE) {
-      // Find the selected index
-      let index = 0;
-      this.props.tabs.forEach((tab, i) => {
-        if (tab.id === this.props.activeTab) {
-          index = i;
-        }
-      });
-
-      // Calculate the row (2 columns per row in grid layout)
-      const row = Math.floor(index / GRID_COLUMNS);
-
-      // Scroll if needed (account for grid gap between rows)
-      const pos = row * (THUMB_HEIGHT + GRID_GAP);
-
-      InteractionManager.runAfterInteractions(() => {
-        this.scrollview.current &&
-          this.scrollview.current.scrollTo({ x: 0, y: pos, animated: true });
-      });
+  /**
+   * Scroll once the grid reports a content height, so the active row offset
+   * is applied after layout. A later size change keeps that position.
+   */
+  handleTabsContentSizeChange = (_contentWidth, contentHeight) => {
+    if (this.hasScrolledToActiveRow || contentHeight <= 0) {
+      return;
     }
-  }
+
+    const scrollOffset = getActiveTabScrollOffset(
+      this.props.tabs,
+      this.props.activeTab,
+      BROWSER_TABS_VISIBLE,
+    );
+    if (scrollOffset === null || !this.scrollview.current?.scrollTo) {
+      return;
+    }
+
+    this.hasScrolledToActiveRow = true;
+    this.scrollview.current.scrollTo({
+      x: 0,
+      y: scrollOffset,
+      animated: true,
+    });
+  };
 
   createTabsRef(tabs) {
     tabs.forEach((tab) => {
@@ -209,6 +198,7 @@ class Tabs extends PureComponent {
         style={styles.tabs}
         contentContainerStyle={styles.tabsContent}
         ref={this.scrollview}
+        onContentSizeChange={this.handleTabsContentSizeChange}
         testID={BrowserViewSelectorsIDs.TABS_COMPONENT}
       >
         {tabs.map((tab) => (
