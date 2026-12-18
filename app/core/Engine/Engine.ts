@@ -163,6 +163,7 @@ import { rampsServiceInit } from './controllers/ramps-controller/ramps-service-i
 import { rampsControllerInit } from './controllers/ramps-controller/ramps-controller-init';
 import { aiDigestControllerInit } from './controllers/ai-digest-controller-init';
 import { socialServiceInit } from './controllers/social-service-init';
+import { socialDataServiceInit } from './controllers/social-data-service-init';
 import { socialRealtimeServiceInit } from './controllers/social-realtime-service-init';
 import { authenticatedUserStorageServiceInit } from './controllers/authenticated-user-storage-service-init';
 import { socialControllerInit } from './controllers/social-controller-init';
@@ -392,6 +393,7 @@ export class Engine {
         RampsController: rampsControllerInit,
         AiDigestController: aiDigestControllerInit,
         SocialService: socialServiceInit,
+        SocialDataService: socialDataServiceInit,
         SocialRealtimeService: socialRealtimeServiceInit,
         SocialController: socialControllerInit,
         ProfileService: profileServiceInit,
@@ -689,6 +691,7 @@ export class Engine {
       RampsController: rampsController,
       AiDigestController: aiDigestController,
       SocialService: socialService,
+      SocialDataService: messengerClientsByName.SocialDataService,
       SocialRealtimeService: messengerClientsByName.SocialRealtimeService,
       SocialController: socialController,
       ProfileService: messengerClientsByName.ProfileService,

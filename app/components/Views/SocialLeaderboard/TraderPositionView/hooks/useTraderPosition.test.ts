@@ -1,5 +1,5 @@
 import { createElement, type ReactElement, type ReactNode } from 'react';
-import { createUIQueryClient } from '@metamask/react-data-query';
+import ReactQueryService from '#app/core/ReactQueryService';
 import { createDeferredPromise } from '@metamask/utils';
 import { QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -19,21 +19,16 @@ import {
 } from '#app/core/Social/testUtils';
 import { useTraderPosition } from './useTraderPosition';
 
-const mockClient = createUIQueryClient([], {
-  call: jest.fn(),
-  subscribe: jest.fn(),
-  unsubscribe: jest.fn(),
-});
+const { queryClient: mockClient } = ReactQueryService;
 
 jest.mock('#app/core/Engine', () => ({
   __esModule: true,
   default: { context: {} },
 }));
 
-jest.mock('#app/core/ReactQueryService', () => ({
-  __esModule: true,
-  default: { queryClient: mockClient },
-}));
+jest.mock('#app/core/Engine/Engine', () =>
+  jest.requireMock('#app/core/Engine'),
+);
 
 jest.mock('@sentry/react-native', () => ({ addBreadcrumb: jest.fn() }));
 
@@ -139,12 +134,14 @@ describe('Social useTraderPosition', () => {
     ).toBeNull();
   });
 
-  it('rejects a denied refresh and records the attempt only once', async () => {
-    mockClient.setQueryData(positionByIdOptions(positionId).queryKey, position);
-    request.mockResolvedValue(jsonResponse(null, 403));
+  it('rejects a denied refresh and hides cached data without recording HTTP attempts', async () => {
+    request
+      .mockResolvedValueOnce(jsonResponse(position))
+      .mockResolvedValueOnce(jsonResponse(null, 403));
     const { result } = renderHook(() => useTraderPosition(positionId), {
       wrapper,
     });
+    await waitFor(() => expect(result.current.position).toEqual(position));
 
     await act(async () => {
       await expect(result.current.refetch()).rejects.toMatchObject({
@@ -154,19 +151,14 @@ describe('Social useTraderPosition', () => {
 
     await waitFor(() => expect(result.current.error).not.toBeNull());
     expect(result.current.position).toBeUndefined();
-    expect(
-      jest
-        .mocked(addBreadcrumb)
-        .mock.calls.filter(([entry]) => entry.category === 'social_service'),
-    ).toHaveLength(1);
-    expect(addBreadcrumb).toHaveBeenCalledWith({
-      category: 'social_service',
-      data: {
-        operation: 'fetchPositionById',
-        durationMs: expect.any(Number),
-        outcome: 'http',
-        httpStatus: 403,
-      },
-    });
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(jest.mocked(addBreadcrumb).mock.calls).toEqual([
+      [
+        {
+          category: 'social_query',
+          data: { family: 'position', cache: 'miss' },
+        },
+      ],
+    ]);
   });
 });
