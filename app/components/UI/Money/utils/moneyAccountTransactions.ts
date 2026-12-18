@@ -420,12 +420,18 @@ export async function updateMoneyAccountWithdrawTokenAmount(
     recipientOverride ??
     selectSelectedAccountGroupEvmInternalAccount(state)?.address;
   const chainIdHex = transactionMeta.chainId as Hex;
+  // Core requires the base vault config. Throw so a missing or wrong-chain
+  // config is not read as "no override" and silently skipped.
   if (
     !baseVaultConfig ||
-    baseVaultConfig.chainId.toLowerCase() !== chainIdHex.toLowerCase() ||
-    !primaryMoneyAccount?.address ||
-    !recipient
+    baseVaultConfig.chainId.toLowerCase() !== chainIdHex.toLowerCase()
   ) {
+    throw new Error(
+      'Money Account base vault config is missing or on another chain',
+    );
+  }
+
+  if (!primaryMoneyAccount?.address || !recipient) {
     return [];
   }
 
@@ -437,7 +443,9 @@ export async function updateMoneyAccountWithdrawTokenAmount(
       .decimalPlaces(0, BigNumber.ROUND_UP)
       .toFixed(0),
   );
-  if (amount < 0n) return [];
+  if (amount < 0n) {
+    throw new Error('Money Account withdrawal amount must not be negative');
+  }
 
   // Core's multi-vault builder throws on 0n, so the zero-amount placeholder uses the single-vault builder.
   const { withdrawTxs, transferTx } =

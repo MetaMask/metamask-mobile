@@ -226,24 +226,27 @@ describe('getPaymentOverrideData', () => {
     expect(result).toStrictEqual({ calls: [] });
   });
 
-  it('returns empty array when vault config is missing', async () => {
+  it('rejects when base vault config is missing, even if a premium config exists', async () => {
     selectMoneyAccountVaultConfigMock.mockReturnValue(undefined as never);
+    selectMoneyAccountPremiumVaultConfigMock.mockReturnValue(
+      MOCK_VAULT_CONFIG as never,
+    );
 
-    const result = await getPaymentOverrideData(buildRequest(), mockMessenger);
-
-    expect(result).toStrictEqual({ calls: [] });
+    await expect(
+      getPaymentOverrideData(buildRequest(), mockMessenger),
+    ).rejects.toThrow('base vault config is missing');
     expect(buildMoneyAccountMultiVaultWithdrawBatchMock).not.toHaveBeenCalled();
   });
 
-  it('returns empty array when base vault config is for another chain', async () => {
+  it('rejects when base vault config is for another chain', async () => {
     selectMoneyAccountVaultConfigMock.mockReturnValue({
       ...MOCK_VAULT_CONFIG,
       chainId: '0x1',
     } as never);
 
-    const result = await getPaymentOverrideData(buildRequest(), mockMessenger);
-
-    expect(result).toStrictEqual({ calls: [] });
+    await expect(
+      getPaymentOverrideData(buildRequest(), mockMessenger),
+    ).rejects.toThrow('base vault config is missing');
     expect(buildMoneyAccountMultiVaultWithdrawBatchMock).not.toHaveBeenCalled();
   });
 

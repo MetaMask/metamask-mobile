@@ -43,12 +43,18 @@ async function getMoneyAccountWithdrawPaymentOverrideData<
   const baseVaultConfig = selectMoneyAccountVaultConfig(state);
   const premiumVaultConfig = selectMoneyAccountPremiumVaultConfig(state);
   const monadChainId = CHAIN_IDS.MONAD as Hex;
+  if (!primaryMoneyAccount?.address) return [];
+
+  // Core requires the base vault config. Returning [] here would be read as
+  // "no override" and the deposit would be submitted without the withdraw.
   if (
-    !primaryMoneyAccount?.address ||
     !baseVaultConfig ||
     baseVaultConfig.chainId.toLowerCase() !== monadChainId.toLowerCase()
-  )
-    return [];
+  ) {
+    throw new Error(
+      'Money Account base vault config is missing or not on Monad',
+    );
+  }
 
   const moneyAccountAddress = primaryMoneyAccount.address as Hex;
 

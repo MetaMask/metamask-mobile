@@ -706,13 +706,10 @@ describe('moneyAccountTransactions', () => {
       ]);
     });
 
-    it('returns empty array for a negative amount without calling Core builder', async () => {
-      const result = await updateMoneyAccountWithdrawTokenAmount(
-        MOCK_TX_META,
-        '-1',
-      );
-
-      expect(result).toEqual([]);
+    it('throws for a negative amount without calling Core builder', async () => {
+      await expect(
+        updateMoneyAccountWithdrawTokenAmount(MOCK_TX_META, '-1'),
+      ).rejects.toThrow('must not be negative');
       expect(mockBuildMultiVaultWithdrawBatch).not.toHaveBeenCalled();
     });
 
@@ -778,30 +775,27 @@ describe('moneyAccountTransactions', () => {
       expect(mockGetRate).not.toHaveBeenCalled();
     });
 
-    it('returns empty array when vaultConfig is missing', async () => {
+    it('throws when baseVaultConfig is missing, even if a premium config exists', async () => {
       mockSelectVaultConfig.mockReturnValue(undefined);
+      jest
+        .mocked(selectMoneyAccountPremiumVaultConfig)
+        .mockReturnValue(MOCK_VAULT_CONFIG);
 
-      const result = await updateMoneyAccountWithdrawTokenAmount(
-        MOCK_TX_META,
-        '1',
-      );
-
-      expect(result).toEqual([]);
+      await expect(
+        updateMoneyAccountWithdrawTokenAmount(MOCK_TX_META, '1'),
+      ).rejects.toThrow('base vault config is missing');
       expect(mockBuildMultiVaultWithdrawBatch).not.toHaveBeenCalled();
     });
 
-    it('returns empty array when baseVaultConfig chainId does not match the transaction chain', async () => {
+    it('throws when baseVaultConfig chainId does not match the transaction chain', async () => {
       mockSelectVaultConfig.mockReturnValue({
         ...MOCK_VAULT_CONFIG,
         chainId: '0x1',
       });
 
-      const result = await updateMoneyAccountWithdrawTokenAmount(
-        MOCK_TX_META,
-        '1',
-      );
-
-      expect(result).toEqual([]);
+      await expect(
+        updateMoneyAccountWithdrawTokenAmount(MOCK_TX_META, '1'),
+      ).rejects.toThrow('base vault config is missing');
       expect(mockBuildMultiVaultWithdrawBatch).not.toHaveBeenCalled();
     });
 
