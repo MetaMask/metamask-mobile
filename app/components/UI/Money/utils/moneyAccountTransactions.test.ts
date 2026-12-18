@@ -934,6 +934,27 @@ describe('moneyAccountTransactions', () => {
         encodeTransfer(MOCK_MONEY_ACCOUNT_ADDRESS, 1000000n),
       );
     });
+
+    it('throws when a withdraw transaction is missing calldata', async () => {
+      mockBuildMultiVaultWithdrawBatch.mockResolvedValue({
+        ...MOCK_MULTI_VAULT_WITHDRAW_BATCH,
+        withdrawTxs: [
+          {
+            ...MOCK_MULTI_VAULT_WITHDRAW_BATCH.withdrawTxs[0],
+            params: {
+              ...MOCK_MULTI_VAULT_WITHDRAW_BATCH.withdrawTxs[0].params,
+              data: undefined as unknown as Hex,
+            },
+          },
+        ],
+      });
+
+      await expect(
+        updateMoneyAccountWithdrawTokenAmount(MOCK_TX_META, '1'),
+      ).rejects.toThrow(
+        'Money Account withdraw transaction is missing calldata',
+      );
+    });
   });
 
   describe('syncMoneyAccountWithdrawTransfer', () => {

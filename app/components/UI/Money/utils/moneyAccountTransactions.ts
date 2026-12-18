@@ -448,7 +448,9 @@ export async function updateMoneyAccountWithdrawTokenAmount(
     throw new Error('Money Account withdrawal amount must not be negative');
   }
 
-  // Core's multi-vault builder throws on 0n, so the zero-amount placeholder uses the single-vault builder.
+  // When the user clears the amount to 0, reset to a 2-call zero-amount placeholder
+  // without RPC reads. Core's multi-vault builder throws on 0n, and Core's placeholder
+  // builder omits `data` while `UpdateTransactionPayAmountCall` requires `transactionData`.
   const { withdrawTxs, transferTx } =
     amount === 0n
       ? await buildMoneyAccountWithdrawBatch({
@@ -485,13 +487,20 @@ export async function updateMoneyAccountWithdrawTokenAmount(
   );
 
   return [
-    ...withdrawTxs.map((tx, index) => ({
-      nestedTransactionIndex: index,
-      type: tx.type,
-      to: tx.params.to,
-      transactionData: tx.params.data ?? '0x',
-      value: tx.params.value,
-    })),
+    ...withdrawTxs.map((tx, index) => {
+      if (!tx.params.data) {
+        throw new Error(
+          'Money Account withdraw transaction is missing calldata',
+        );
+      }
+      return {
+        nestedTransactionIndex: index,
+        type: tx.type,
+        to: tx.params.to,
+        transactionData: tx.params.data,
+        value: tx.params.value,
+      };
+    }),
     {
       nestedTransactionIndex: withdrawTxs.length,
       type: transferTx.type,
