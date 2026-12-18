@@ -4,10 +4,17 @@ import { createDeferredPromise } from '@metamask/utils';
 import { waitFor } from '@testing-library/react-native';
 import { resetSocialSession } from '../session';
 import { createCopyTradeIntentResponse, jsonResponse } from '../testUtils';
-import { createCopyTradeIntent, createSocialOgImage } from './sharing';
+import { createCopyTradeIntent } from './copyTradeIntent';
+import { createSocialOgImage } from './sharing';
 
 describe('Social sharing', () => {
   let harness: Awaited<ReturnType<typeof buildSocialIntegrationHarness>>;
+  const copyResponse = createCopyTradeIntentResponse();
+  const copyIntent = {
+    origin: { commentId: copyResponse.origin.id },
+    caip10: copyResponse.copierAccount.caip10,
+    execution: copyResponse.execution,
+  };
 
   beforeEach(async () => {
     harness = await buildSocialIntegrationHarness();
@@ -61,50 +68,52 @@ describe('Social sharing', () => {
   it.each([200, 201])(
     'accepts a copy intent response with status %i',
     async (status) => {
-      const response = createCopyTradeIntentResponse();
-      const {
-        origin,
-        execution,
-        copierAccount: { caip10 },
-      } = response;
-      const request = { origin, execution, copierAccount: { caip10 } };
-      harness.fetchMock.mockResolvedValue(jsonResponse(response, status));
+      harness.fetchMock.mockResolvedValueOnce(
+        jsonResponse(copyResponse, status),
+      );
 
-      const result = await createCopyTradeIntent(request);
+      const result = await createCopyTradeIntent(copyIntent);
 
-      expect(result).toEqual(response);
+      expect(result).toEqual(copyResponse);
       expect(harness.fetchMock).toHaveBeenCalledWith(
         expect.stringMatching(/\/api\/v1\/copy-trade-intents$/u),
         expect.objectContaining({
           method: 'POST',
-          body: JSON.stringify(request),
+          body: JSON.stringify({
+            origin: copyResponse.origin,
+            copierAccount: { caip10: copyIntent.caip10 },
+            execution: copyIntent.execution,
+          }),
         }),
       );
     },
   );
 
-  it('never queues or replays a rejected write on reconnect', async () => {
-    onlineManager.setOnline(false);
-    harness.fetchMock.mockResolvedValue(jsonResponse({}, 503));
+  it.each(['image', 'copy intent'])(
+    'never queues or replays a rejected %s write on reconnect',
+    async (kind) => {
+      onlineManager.setOnline(false);
+      harness.fetchMock.mockResolvedValueOnce(jsonResponse({}, 503));
 
-    await expect(
-      createSocialOgImage({ kind: 'generic' }),
-    ).rejects.toMatchObject({ httpStatus: 503 });
-    onlineManager.setOnline(true);
+      const pending =
+        kind === 'image'
+          ? createSocialOgImage({ kind: 'generic' })
+          : createCopyTradeIntent(copyIntent);
+      await expect(pending).rejects.toMatchObject({ httpStatus: 503 });
+      onlineManager.setOnline(true);
 
-    expect(harness.fetchMock).toHaveBeenCalledTimes(1);
-  });
+      expect(harness.fetchMock).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('cancels a pending write on viewer retirement and refuses new writes', async () => {
-    const { origin, execution, copierAccount } =
-      createCopyTradeIntentResponse();
     const response = createDeferredPromise<Response>();
-    harness.fetchMock.mockReturnValue(response.promise);
-    const pending = createCopyTradeIntent({ origin, execution, copierAccount });
+    harness.fetchMock.mockReturnValueOnce(response.promise);
+    const pending = createCopyTradeIntent(copyIntent);
     await waitFor(() => expect(harness.fetchMock).toHaveBeenCalledTimes(1));
 
     resetSocialSession();
-    response.resolve(jsonResponse(createCopyTradeIntentResponse()));
+    response.resolve(jsonResponse(copyResponse));
 
     await expect(pending).rejects.toMatchObject({ kind: 'cancellation' });
     await expect(createSocialOgImage({ kind: 'generic' })).rejects.toThrow(

@@ -6,8 +6,10 @@
 
 Branch suffixes below follow `refactor/social-mobile-`. Each feature owns its query definitions, consumer hooks, invalidations, fixtures and regression tests. Check these boxes on `main` as changes land, not on parallel branches. The route inventory below records the target contracts; it is not a claim that every caller has already switched.
 
-- [ ] **Foundation** (`01-foundation` → `main`): CODEOWNERS, client and contracts for all 35 HTTP operations, session primitives, error and retry policy, cache lifetimes, telemetry and opt-in test harnesses only. No production import, startup work, socket subscription or legacy removal.
-- [ ] **Activation** (`activation`, after foundation): observe the viewer after Engine starts and before deeplinks; enable shared HTTP fixtures alongside messenger fixtures. No legacy cache deletion.
+The public surface grows with production callers. Each feature adds its own explicit exports to `#app/core/Social` and removes any it stops using. When combining parallel branches, keep the union of **live** contracts, not every export from either branch. In particular, the composer retires `feedPrefix` and `invalidateModerationStatus`. Tests use `#app/core/Social/testUtils` for anything not needed by production.
+
+- [ ] **Foundation** (`01-foundation` → `main`): CODEOWNERS, client and contracts for all 35 HTTP operations, session primitives, error and retry policy, cache lifetimes, telemetry and opt-in test harnesses only. No public `index.ts`, production import, startup work, socket subscription or legacy removal.
+- [ ] **Activation** (`activation`, after foundation): expose only `startSocialSession`, observe the viewer after Engine starts and before deeplinks; enable shared HTTP fixtures alongside messenger fixtures. No legacy cache deletion.
 
 After activation, positions, holders, media and realtime can start in parallel. Profiles and rankings follow the position path:
 
@@ -92,13 +94,19 @@ Backend `follow/dto` and `follow.service.ts` return `{ following | followers, co
 - [ ] `unfollow` — `DELETE /users/me/follows` with repeated `targets`, **no body** → `unfollowed`. `followMutationOptions` also replaces `SocialController:unfollowTrader`. `useFollowToggle`, `useFollowWithNotificationSetup`, count and integration tests cover duplicate taps, overlapping targets, stale GETs and rollback of only the failure. Both writes reconcile the viewer list, profile counts across stacked screens, connections, both Following feeds and markers without global overrides or `optimisticFollowerCount`.
 - [ ] `refreshNotificationPreferencesCache` — `POST /notifications/preferences/cache-refresh` → `queries/following.ts`'s `refreshNotificationPreferencesCache`. `useNotificationStoragePreferences` makes a best-effort request **after** a successful Authenticated User Storage write. Bodyless 204; no preference rollback on refresh failure.
 
-### Comments, copying, GIFs and sharing
+### Comments
 
 - [ ] `reactToComment` — `PUT /swap-comment/:id/reaction` with `{ emotion }` → `changeCommentReaction`. `useFeedPostReaction` replaces the viewer reaction and reconciles returned counts and profiles by comment ID across all loaded feeds and the shared post.
 - [ ] `removeCommentReaction` — `DELETE /swap-comment/:id/reaction` → `changeCommentReaction` for idempotent removal, `userReaction: null`. `useFeedPostReaction` and `engagement.integration` carry the old `commentReactionApi` and `patchFeedCommentEngagementInCache` cases for replacement, removal, failure rollback and unaffected rows.
 - [ ] `createSwapComment` — `POST /swap-comments` → `queries/comments.ts`'s `createSwapComment`. `SocialPostComposerView` replaces `createSwapCommentApi` with a single submission: `commentText`, optional `source` and exactly one of `positionUid` or `tradeInFlight` (chain, token, hash **or** Hyperliquid order ID). Cases: 201 `uid`, optional/nullable `positionUid` and `feedItem` missing from Core's response type, in-flight indexing vs explicit null, `buildPendingPost` and `pendingPostsLoop`. Confirmation invalidates global, trader and token feeds. `isCommentSubmissionUnconfirmed` replaces the 7s `createSwapCommentTimeout` race: unconfirmed dispatch keeps the draft, shows “Couldn’t confirm submission,” and requires an explicit retry. A conflict is not proof of the original ID. Only confirmed creations enter pending posts.
 - [ ] `translateComment` — `POST /swap-comment/:commentId/translate` with `{ targetLanguage }` → `requestCommentTranslation` via `SocialFeedPostTranslation` / `translateComment`, without a controller hop. Route exists despite Core's comment. Cases: normalized language, nullable `text`/`sourceLanguage`, `translations`, same-language and failure/429 UI states.
-- [ ] `createCopyTradeIntent` — `POST /copy-trade-intents` → `queries/sharing.ts`'s nonblocking `createCopyTradeIntent` via `copyTradeIntent.postCopyTradeIntent`. Cases: `useQuickBuyController` before swap submission (quote ID), `PerpsOrderView` immediately after order submission (`oid`), origin + copier account, 201 created vs 200 existing and failure isolation.
+
+### Copy trading
+
+- [ ] `createCopyTradeIntent` — `POST /copy-trade-intents` lives in `client/endpoints/copyTrade.ts`, with contracts in `client/types/copyTrade.ts` and fixtures in `testUtils/copyTrade.ts`. `queries/copyTradeIntent.ts` dispatches the write without blocking the trade. Cases: `useQuickBuyController` before swap submission (quote ID), `PerpsOrderView` immediately after order submission (`oid`), origin + copier account, 201 created vs 200 existing and failure isolation.
+
+### GIFs and sharing
+
 - [ ] `fetchTrendingGifs` — `GET /gifs/trending` → `gifPagesOptions` with empty search for `GifPickerSheet` / `useGifs`. Former `gifPage` and `gifClient` contracts: `page`, `per_page=16`, locale, content and format filters.
 - [ ] `searchGifs` — `GET /gifs/search` with trimmed `q` → `gifPagesOptions` with distinct provider/locale/search keys. `useGifPages`, `useGifs`, `gifs.integration` and `GifPickerSheet.view` cover 300ms debounce, superseded queries and numbered paging after eviction. The separate direct Klipy provider is not a Social API request.
 - [ ] **Direct** `socialOgImageService.createSocialOgImage` — `POST /og-images` → `createSocialOgImage` in `queries/sharing.ts` for `socialTraderDeeplink`. `socialOgImageCards`, sharing and deeplink suites cover trade/profile/generic bodies, 201 `{ id, imageUrl, width, height }`, HTTPS-only URL and fallback. The 6s share wait is distinct from the request budget; payloads stay out of logs. `socialShareOpenGraph`'s `/og-images/default.jpg` and generated image URLs are static links, not JSON operations.

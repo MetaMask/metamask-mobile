@@ -73,11 +73,10 @@ describe('Social comment engagement', () => {
       reconciledAt: 37,
     };
     const data = { pages: [first, second], pageParams: [undefined, 'next'] };
-    const otherViewer = buildSocialFeedQueryKey(requests[0], 30, [
-      'social',
-      getSocialScope()[1],
-      'other',
-    ]);
+    const otherViewer = buildSocialFeedQueryKey(requests[0], 30, {
+      ...getSocialScope(),
+      profileId: 'other',
+    });
     for (const key of [...keys, otherViewer]) {
       queryClient.setQueryData(key, data, { updatedAt: 37 });
     }

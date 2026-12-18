@@ -788,11 +788,11 @@ const SocialPostComposerEditor: React.FC<{ scope: SocialScope }> = ({
       },
       { isTradeInFlight: tradeInFlightParams != null },
     );
-    if (pendingPost && scope[2]) {
+    if (pendingPost && scope.profileId) {
       addPendingPost(
         client,
         {
-          ownerProfileId: scope[2],
+          ownerProfileId: scope.profileId,
           post: pendingPost,
         },
         scope,
@@ -1044,7 +1044,7 @@ const SocialPostComposerView: React.FC = () => {
   return isPrivate ? (
     <PrivateComposerContent />
   ) : (
-    <SocialPostComposerEditor key={scope[1]} scope={scope} />
+    <SocialPostComposerEditor key={scope.generation} scope={scope} />
   );
 };
 

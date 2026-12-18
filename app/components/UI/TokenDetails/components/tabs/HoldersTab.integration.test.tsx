@@ -2,8 +2,8 @@ import { buildSocialIntegrationHarness } from '../../../../../../tests/integrati
 import { cleanup, screen, waitFor } from '@testing-library/react-native';
 import type { CaipAssetType } from '@metamask/utils';
 import React from 'react';
-import { resetSocialSession } from '#app/core/Social';
 import {
+  resetSocialSession,
   createTokenHoldersPage,
   jsonResponse,
 } from '#app/core/Social/testUtils';

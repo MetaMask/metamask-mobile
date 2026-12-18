@@ -1,11 +1,10 @@
 import { QueryClient } from '@tanstack/react-query';
 import {
-  cachePolicy,
   getSocialScope,
-  pendingPostsKey,
-  resetSocialSession,
+  pendingPostsOptions,
   type Position,
 } from '#app/core/Social';
+import { resetSocialSession, cachePolicy } from '#app/core/Social/testUtils';
 import type { SocialV1FeedPost } from '../../../UI/SocialFeed/types';
 import { mockOpenPerpsFeedItem } from '../../../UI/SocialFeed/mocks/socialV1Feed.mock';
 import {
@@ -89,6 +88,7 @@ describe('pendingPostsStore', () => {
     });
 
     it('caps active cards and installs the pending retention policy before a feed mounts', () => {
+      const { queryKey } = pendingPostsOptions();
       for (let i = 0; i < 25; i++) {
         addPendingPost({ ownerProfileId: OWNER, post: buildPost(String(i)) });
       }
@@ -97,10 +97,10 @@ describe('pendingPostsStore', () => {
 
       expect(entries).toHaveLength(20);
       expect(entries[0].commentId).toBe('24');
-      expect(client.getQueryData(pendingPostsKey())).toHaveLength(20);
-      expect(
-        client.getQueryCache().find({ queryKey: pendingPostsKey() })?.gcTime,
-      ).toBe(cachePolicy.pendingPosts.gcTime);
+      expect(client.getQueryData(queryKey)).toHaveLength(20);
+      expect(client.getQueryCache().find({ queryKey })?.gcTime).toBe(
+        cachePolicy.pendingPosts.gcTime,
+      );
     });
 
     it('isolates generations and rejects late pins from a retired viewer', () => {
@@ -111,7 +111,9 @@ describe('pendingPostsStore', () => {
       add(client, { ownerProfileId: OWNER, post: buildPost('late') }, previous);
 
       expect(getPendingPostsSnapshot()).toEqual([]);
-      expect(client.getQueryData(pendingPostsKey(previous))).toHaveLength(1);
+      expect(
+        client.getQueryData(pendingPostsOptions(previous).queryKey),
+      ).toHaveLength(1);
     });
   });
 
@@ -127,11 +129,12 @@ describe('pendingPostsStore', () => {
 
     it('leaves the snapshot alone when nothing new is returned', () => {
       addPendingPost({ ownerProfileId: OWNER, post: buildPost('a') });
-      const before = client.getQueryData(pendingPostsKey());
+      const { queryKey } = pendingPostsOptions();
+      const before = client.getQueryData(queryKey);
 
       confirmPendingPosts([buildPost('other')]);
 
-      expect(client.getQueryData(pendingPostsKey())).toBe(before);
+      expect(client.getQueryData(queryKey)).toBe(before);
     });
   });
 

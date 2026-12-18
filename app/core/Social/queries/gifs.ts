@@ -1,5 +1,5 @@
 import { infiniteQueryOptions } from '@tanstack/react-query';
-import { getSocialScope } from '../session';
+import { getSocialScope, socialScopeKey } from '../session';
 import { socialApiClient } from '../client/instance';
 import { assertCurrent } from './assertCurrent';
 import { cachePolicy } from './cachePolicy';
@@ -20,7 +20,7 @@ export function gifPagesOptions(
     ...(q && { q }),
   };
   return infiniteQueryOptions({
-    queryKey: [...scope, 'gifs', 'infinite', params] as const,
+    queryKey: [...socialScopeKey(scope), 'gifs', 'infinite', params] as const,
     ...cachePolicy.gifs,
     ...socialRequestPolicy,
     initialPageParam: 1,
@@ -33,6 +33,38 @@ export function gifPagesOptions(
     },
     getNextPageParam: (last, _pages, page) =>
       last.data?.has_next ? page + 1 : undefined,
+    getPreviousPageParam: (_first, _pages, page) =>
+      page > 1 ? page - 1 : undefined,
+  });
+}
+
+/** Direct Klipy reads need no Social auth, but search history is viewer-scoped. */
+export function klipyGifPagesOptions<TPage extends { hasNext: boolean }>(
+  query: string,
+  country: string,
+  fetchPage: (params: {
+    query: string;
+    page: number;
+    signal: AbortSignal;
+  }) => Promise<TPage>,
+  scope = getSocialScope(),
+) {
+  const search = query.trim();
+  return infiniteQueryOptions({
+    queryKey: [
+      ...socialScopeKey(scope),
+      'klipy',
+      'gifs',
+      country,
+      search,
+    ] as const,
+    ...cachePolicy.gifs,
+    retry: false,
+    initialPageParam: 1,
+    queryFn: async ({ pageParam, signal }) =>
+      fetchPage({ query: search, page: pageParam, signal }),
+    getNextPageParam: (last, _pages, page) =>
+      last.hasNext ? page + 1 : undefined,
     getPreviousPageParam: (_first, _pages, page) =>
       page > 1 ? page - 1 : undefined,
   });

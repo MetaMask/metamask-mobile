@@ -1,4 +1,7 @@
-import type { CreateCopyTradeIntentOptions } from '../client/types';
+import type {
+  CopyTradeExecution,
+  CreateCopyTradeIntentOptions,
+} from '../client/types/copyTrade';
 
 /**
  * Social post a trade is being copied from. Threaded from the feed into the
@@ -16,11 +19,17 @@ export interface CopyTradeOrigin {
   authorId?: string;
 }
 
-export const buildCopyTradeIntentOptions = (
-  origin: CopyTradeOrigin,
-  caip10: string,
-  execution: CreateCopyTradeIntentOptions['execution'],
-): CreateCopyTradeIntentOptions => ({
+export interface CopyTradeIntent {
+  origin: CopyTradeOrigin;
+  caip10: string;
+  execution: CopyTradeExecution;
+}
+
+export const buildCopyTradeIntentOptions = ({
+  origin,
+  caip10,
+  execution,
+}: CopyTradeIntent): CreateCopyTradeIntentOptions => ({
   origin: { kind: 'comment', id: origin.commentId },
   copierAccount: { caip10 },
   execution,

@@ -187,11 +187,11 @@ describe('trader profiles and positions through Mobile React Query', () => {
 
   it('invalidates only this viewer and trader, sharing the prefix across single and infinite lists', async () => {
     const { queryClient, fetchMock } = harness;
-    const otherViewer = traderPositionsOptions('closed', trader, [
-      'social',
-      9,
-      'other',
-    ]);
+    const otherViewer = traderPositionsOptions('closed', trader, {
+      generation: 9,
+      profileId: 'other',
+      ready: true,
+    });
     const otherTrader = traderPositionsOptions('open', 'another');
     queryClient.setQueryData(otherViewer.queryKey, closed);
     await queryClient.query(otherTrader);

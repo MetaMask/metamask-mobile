@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-query';
 import type { FollowingResponse, TraderProfileResponse } from '../client/types';
 import {
+  socialScopeKey,
   getSocialScope,
   isSocialReady,
   onSocialSessionReset,
@@ -20,7 +21,7 @@ import { markerPrefix } from './rankings';
 import { socialRead, socialWritePolicy } from './requestPolicy';
 
 export const followingKey = (scope = getSocialScope()) =>
-  [...scope, 'following'] as const;
+  [...socialScopeKey(scope), 'following'] as const;
 
 export const followingOptions = (scope = getSocialScope()) =>
   queryOptions({
@@ -41,7 +42,12 @@ export const followersOptions = (
     ? { addressOrId, ...(mutuals && { mutuals }) }
     : null;
   return queryOptions({
-    queryKey: [...scope, 'connections', 'followers', params] as const,
+    queryKey: [
+      ...socialScopeKey(scope),
+      'connections',
+      'followers',
+      params,
+    ] as const,
     ...cachePolicy.followers,
     ...socialRead(async (options) => {
       assertCurrent(scope);
@@ -57,7 +63,12 @@ export const traderFollowingOptions = (
   scope = getSocialScope(),
 ) =>
   queryOptions({
-    queryKey: [...scope, 'connections', 'following', { addressOrId }] as const,
+    queryKey: [
+      ...socialScopeKey(scope),
+      'connections',
+      'following',
+      { addressOrId },
+    ] as const,
     ...cachePolicy.following,
     ...socialRead(async (options) => {
       assertCurrent(scope);
@@ -78,7 +89,7 @@ export interface FollowIntent {
 }
 
 export const followMutationKey = (scope = getSocialScope()) =>
-  [...scope, 'changeFollow'] as const;
+  [...socialScopeKey(scope), 'changeFollow'] as const;
 
 export function isFollowPending(
   client: QueryClient,
@@ -99,7 +110,7 @@ function profileKeys(client: QueryClient, scope: SocialScope, id: string) {
   const canonical = traderProfileOptions(id, scope).queryKey;
   const aliases = client
     .getQueriesData<TraderProfileResponse>({
-      queryKey: [...scope, 'traderProfile'],
+      queryKey: [...socialScopeKey(scope), 'traderProfile'],
     })
     .filter(
       ([key, data]) =>
@@ -169,8 +180,8 @@ export const followMutationOptions = (
       const keys = [
         listKey,
         ...profileKeys(client, scope, target),
-        ...(scope[2] ? profileKeys(client, scope, scope[2]) : []),
-        [...scope, 'connections'],
+        ...(scope.profileId ? profileKeys(client, scope, scope.profileId) : []),
+        [...socialScopeKey(scope), 'connections'],
         ...followingFeedPrefixes(scope),
         markerPrefix(scope),
       ];

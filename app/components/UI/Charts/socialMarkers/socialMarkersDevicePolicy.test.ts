@@ -12,7 +12,7 @@ import {
 
 const DEFAULT_POLICY: SocialMarkersDevicePolicy = {
   canFetch: true,
-  maxPages: 25,
+  maxPages: undefined,
   canDownloadAvatars: true,
   maxAvatarImages: DEFAULT_MAX_AVATAR_IMAGES,
 };

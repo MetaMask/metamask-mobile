@@ -6,9 +6,9 @@ import {
   followingOptions,
   getSocialScope,
   refreshNotificationPreferencesCache,
-  resetSocialSession,
 } from '#app/core/Social';
 import {
+  resetSocialSession,
   createFollowersResponse,
   createFollowingResponse,
   createProfileSummary,

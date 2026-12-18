@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { CancelledError } from '@tanstack/react-query';
 import { toast, ToastSeverity } from '@metamask/design-system-react-native';
-import { getSocialScope, SocialApiError } from '#app/core/Social';
+import { getSocialScope, isSocialCancellation } from '#app/core/Social';
 import { strings } from '../../../../../locales/i18n';
 import { SocialEvent, useTrackSocialActionBlocked } from '../analytics';
 import type { SocialScreenName } from '../analytics/socialEvents';
@@ -115,7 +115,7 @@ export const useFollowWithNotificationSetup = ({
         if (
           scope !== getSocialScope() ||
           error instanceof CancelledError ||
-          (error instanceof SocialApiError && error.kind === 'cancellation')
+          isSocialCancellation(error)
         ) {
           return;
         }

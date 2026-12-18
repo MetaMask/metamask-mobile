@@ -2,6 +2,7 @@ import { createElement, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, renderHook } from '@testing-library/react-native';
 import {
+  resetSocialSession,
   createGifItem,
   createGifPageResponse,
 } from '#app/core/Social/testUtils';
@@ -64,6 +65,23 @@ describe('useGifPages with the direct provider', () => {
     expect(mockPage).toHaveBeenLastCalledWith(
       expect.objectContaining({ query: 'fold', page: 1, locale: 'en' }),
     );
+  });
+
+  it('fetches fresh Klipy results after a viewer reset without Social sign-in', async () => {
+    mockPage
+      .mockResolvedValueOnce(page(['previous']))
+      .mockResolvedValueOnce(page(['current']));
+    const { result } = renderHook(() => useKlipyGifs('fold', true), {
+      wrapper,
+    });
+    await act(async () => jest.advanceTimersByTimeAsync(300));
+    await act(async () => jest.advanceTimersByTimeAsync(1));
+    expect(result.current.gifs.map(({ id }) => id)).toEqual(['previous']);
+
+    act(() => resetSocialSession());
+    await act(async () => jest.advanceTimersByTimeAsync(1));
+
+    expect(result.current.gifs.map(({ id }) => id)).toEqual(['current']);
   });
 
   it('skips both initial and manual requests while disabled', async () => {

@@ -2,11 +2,9 @@ import { buildSocialIntegrationHarness } from '../../../../../tests/integration/
 import { createDeferredPromise } from '@metamask/utils';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import {
-  cachePolicy,
-  getSocialScope,
   resetSocialSession,
-} from '#app/core/Social';
-import {
+  getSocialScope,
+  cachePolicy,
   createGifItem,
   createGifPageResponse,
   jsonResponse,
@@ -24,10 +22,11 @@ describe('useGifs', () => {
 
   it('waits for the active identity lookup before offering retry', async () => {
     resetSocialSession();
+    const { generation, profileId } = getSocialScope();
     const profile = createDeferredPromise<never>();
     const lookup = harness.queryClient.query({
       ...cachePolicy.identity,
-      queryKey: [...getSocialScope(), 'identity'],
+      queryKey: ['social', generation, profileId, 'identity'],
       queryFn: async () => profile.promise,
       retry: false,
     });

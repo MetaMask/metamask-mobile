@@ -8,13 +8,21 @@ import { SOCIAL_REQUEST_TIMEOUT_MS } from '../client/SocialApiClient';
 import { cachePolicy } from '../queries/cachePolicy';
 import { observeSocialQueries } from '../telemetry/queries';
 
-export type SocialScope = readonly ['social', number, string | null];
+export interface SocialScope {
+  readonly generation: number;
+  readonly profileId: string | null;
+  readonly ready: boolean;
+}
+
+// Readiness pauses work, but does not partition a viewer's cached data.
+export const socialScopeKey = ({ generation, profileId }: SocialScope) =>
+  ['social', generation, profileId] as const;
 
 const socialQueries = { queryKey: ['social'] as const };
 const listeners = new Set<() => void>();
 const resetHandlers = new Set<() => void>();
-let scope: SocialScope = ['social', 0, null];
-let ready = false;
+let scope: SocialScope = { generation: 0, profileId: null, ready: false };
+let pausedViewer: SocialScope | undefined;
 let signedIn = false;
 let queryClient: QueryClient | undefined;
 let controllers:
@@ -23,7 +31,7 @@ let controllers:
 let unsubscribe: (() => void) | undefined;
 
 export const getSocialScope = (): SocialScope => scope;
-export const isSocialReady = (): boolean => ready;
+export const isSocialReady = (): boolean => scope.ready;
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
@@ -39,7 +47,8 @@ export function useSocialReady(): boolean {
 }
 
 export function useSocialSessionPending(): boolean {
-  return useIsFetching({ queryKey: [...useSocialScope(), 'identity'] }) > 0;
+  const key = socialScopeKey(useSocialScope());
+  return useIsFetching({ queryKey: [...key, 'identity'] }) > 0;
 }
 
 export function onSocialSessionReset(handler: () => void): () => void {
@@ -58,9 +67,9 @@ function cancelReads(): void {
 
 /** Retire first: cancellation, lease disposal and removal can all run callbacks. */
 export function resetSocialSession(): void {
-  scope = ['social', scope[1] + 1, null];
+  scope = { generation: scope.generation + 1, profileId: null, ready: false };
+  pausedViewer = undefined;
   signedIn = false;
-  ready = false;
   cancelReads();
   resetHandlers.forEach((release) => {
     try {
@@ -97,25 +106,30 @@ function synchronize(): void {
   const id = primary
     ? resolveSocialProfileId(auth.srpSessionData?.[primary]?.profile)
     : undefined;
-  if (id && scope[2] && id !== scope[2]) {
+  if (id && scope.profileId && id !== scope.profileId) {
     resetSocialSession();
   }
   signedIn = true;
   if (!id) {
     // Lock clears keyrings, and recreating the same vault changes their IDs.
     // Pause until the primary identity is known, preserving same-viewer data.
-    if (ready || !keyring.isUnlocked) {
-      ready = false;
+    if (scope.ready || !keyring.isUnlocked) {
+      if (scope.ready) {
+        pausedViewer = scope;
+        scope = { ...scope, ready: false };
+      }
       cancelReads();
       notify();
     }
     return;
   }
-  if (id !== scope[2] || !ready) {
-    if (id !== scope[2]) {
-      scope = ['social', scope[1], id];
-    }
-    ready = true;
+  if (id !== scope.profileId || !scope.ready) {
+    scope = pausedViewer ?? {
+      generation: scope.generation,
+      profileId: id,
+      ready: true,
+    };
+    pausedViewer = undefined;
     notify();
   }
 }
@@ -185,7 +199,7 @@ async function resolveIdentity({
       interrupted.promise,
     ]);
     const id = resolveSocialProfileId(profile);
-    if (!id || signal.aborted || !ready || scope[2] !== id) {
+    if (!id || signal.aborted || !scope.ready || scope.profileId !== id) {
       throw new Error('Social identity unavailable');
     }
     return id;
@@ -204,7 +218,7 @@ export async function ensureSocialSession(): Promise<SocialScope> {
   if (!controllers?.KeyringController.state.isUnlocked || !queryClient) {
     throw new Error('Social requires an unlocked wallet');
   }
-  if (ready && startingScope[1] === scope[1]) {
+  if (scope.ready && startingScope.generation === scope.generation) {
     return scope;
   }
 
@@ -216,20 +230,20 @@ export async function ensureSocialSession(): Promise<SocialScope> {
   if (
     !selectBasicFunctionalityEnabled(redux.store.getState()) ||
     !controllers.KeyringController.state.isUnlocked ||
-    startingScope[1] !== scope[1]
+    startingScope.generation !== scope.generation
   ) {
     throw new Error('Social sign-in unavailable');
   }
-  if (!ready) {
+  if (!scope.ready) {
     await queryClient.query({
       ...cachePolicy.identity,
-      queryKey: [...startingScope, 'identity'],
+      queryKey: [...socialScopeKey(startingScope), 'identity'],
       retry: false,
       networkMode: 'always',
       queryFn: resolveIdentity,
     });
   }
-  if (!ready || startingScope[1] !== scope[1]) {
+  if (!scope.ready || startingScope.generation !== scope.generation) {
     throw new Error('Social session unavailable');
   }
   return scope;

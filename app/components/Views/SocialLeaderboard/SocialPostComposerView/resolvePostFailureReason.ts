@@ -1,14 +1,13 @@
-import { SocialApiError, SocialHttpError } from '#app/core/Social';
+import { extractSocialHttpStatus, isSocialTimeout } from '#app/core/Social';
 import type { SocialPostFailureReason } from '../analytics/socialEvents';
 
 export const resolvePostFailureReason = (
   error: unknown,
 ): SocialPostFailureReason => {
-  if (error instanceof SocialApiError && error.kind === 'timeout') {
+  if (isSocialTimeout(error)) {
     return 'timeout';
   }
-  const status =
-    error instanceof SocialHttpError ? error.httpStatus : undefined;
+  const status = extractSocialHttpStatus(error);
   if (status === 403) {
     return 'ban';
   }

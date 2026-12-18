@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import React from 'react';
 import { AccessibilityInfo, StyleSheet } from 'react-native';
-import { resetSocialSession } from '#app/core/Social';
+import { resetSocialSession } from '#app/core/Social/testUtils';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { mockOpenPerpsFeedItem } from '../mocks/socialV1Feed.mock';
 import {

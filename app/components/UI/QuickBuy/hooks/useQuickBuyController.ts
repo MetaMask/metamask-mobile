@@ -115,7 +115,6 @@ import { selectSourceWalletAddress } from '../../../../selectors/bridge';
 import { isHardwareAccount } from '../../../../util/address';
 import {
   reportSocialFailure,
-  buildCopyTradeIntentOptions,
   postCopyTradeIntent,
   type CopyTradeOrigin,
 } from '#app/core/Social';
@@ -1914,14 +1913,11 @@ export function useQuickBuyController(
       if (copyTradeOrigin) {
         postCopyTradeIntent(() =>
           sourceToken && activeQuote.quoteId
-            ? buildCopyTradeIntentOptions(
-                copyTradeOrigin,
-                `${formatChainIdToCaip(sourceToken.chainId)}:${walletAddress}`,
-                {
-                  product: 'swaps',
-                  quoteId: activeQuote.quoteId,
-                },
-              )
+            ? {
+                origin: copyTradeOrigin,
+                caip10: `${formatChainIdToCaip(sourceToken.chainId)}:${walletAddress}`,
+                execution: { product: 'swaps', quoteId: activeQuote.quoteId },
+              }
             : undefined,
         );
       }

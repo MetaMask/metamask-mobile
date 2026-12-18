@@ -13,7 +13,9 @@ import { PaymentOverride } from '@metamask/transaction-pay-controller';
 import { SafeAreaProvider, Metrics } from 'react-native-safe-area-context';
 import type { ReactTestInstance } from 'react-test-renderer';
 import {
+  clearSocialTestSession,
   createCopyTradeIntentResponse,
+  setupSocialTestSession,
   spyOnCopyTradeIntent,
 } from '#app/core/Social/testUtils';
 import {
@@ -826,20 +828,23 @@ jest.mock('../../../../../components/hooks/useAnalytics/useAnalytics');
 
 // Mock Engine context to prevent accessing real PerpsController
 jest.mock('../../../../../core/Engine', () => ({
-  context: {
-    PerpsController: {
-      subscribeToPrices: jest.fn(() => jest.fn()),
-      subscribeToAvailableToTrade: jest.fn(() => jest.fn()),
-      getAccountState: jest.fn().mockResolvedValue({
-        totalBalance: '1000',
-        spendableBalance: '1000',
-        withdrawableBalance: '1000',
-        marginUsed: '0',
-        unrealizedPnl: '0',
-      }),
-      placeOrder: jest.fn().mockResolvedValue({ success: true }),
-      savePendingTradeConfiguration: jest.fn(),
-      clearPendingTradeConfiguration: jest.fn(),
+  __esModule: true,
+  default: {
+    context: {
+      PerpsController: {
+        subscribeToPrices: jest.fn(() => jest.fn()),
+        subscribeToAvailableToTrade: jest.fn(() => jest.fn()),
+        getAccountState: jest.fn().mockResolvedValue({
+          totalBalance: '1000',
+          spendableBalance: '1000',
+          withdrawableBalance: '1000',
+          marginUsed: '0',
+          unrealizedPnl: '0',
+        }),
+        placeOrder: jest.fn().mockResolvedValue({ success: true }),
+        savePendingTradeConfiguration: jest.fn(),
+        clearPendingTradeConfiguration: jest.fn(),
+      },
     },
   },
 }));
@@ -4167,7 +4172,8 @@ describe('PerpsOrderView', () => {
       });
     };
 
-    beforeEach(() => {
+    beforeEach(async () => {
+      await setupSocialTestSession();
       mockSelectedEvmAccount = { address: '0xTRADER' };
       mockCreateCopyTradeIntent = spyOnCopyTradeIntent().mockResolvedValue(
         createCopyTradeIntentResponse(),
@@ -4177,6 +4183,8 @@ describe('PerpsOrderView', () => {
     });
 
     afterEach(() => {
+      mockCreateCopyTradeIntent.mockRestore();
+      clearSocialTestSession();
       clearPostTradeShareSession();
       mockCanShareCopyTrade.mockReturnValue(true);
       applyDefaultHookMocks();
@@ -4194,11 +4202,14 @@ describe('PerpsOrderView', () => {
       });
 
       expect(mockCreateCopyTradeIntent).toHaveBeenCalledTimes(1);
-      expect(mockCreateCopyTradeIntent).toHaveBeenCalledWith({
-        origin: { kind: 'comment', id: 'comment-1' },
-        copierAccount: { caip10: 'eip155:42161:0xTRADER' },
-        execution: { product: 'perps', oid: '42' },
-      });
+      expect(mockCreateCopyTradeIntent).toHaveBeenCalledWith(
+        {
+          origin: { kind: 'comment', id: 'comment-1' },
+          copierAccount: { caip10: 'eip155:42161:0xTRADER' },
+          execution: { product: 'perps', oid: '42' },
+        },
+        expect.any(Object),
+      );
     });
 
     it('posts no intent for an order opened outside a social post', async () => {
