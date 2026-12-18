@@ -40,7 +40,7 @@ function scaleStep(value: number) {
 }
 
 export function PullIntervalsSection({ packType }: Props) {
-  const tw = useTailwind();
+  const { color } = useTailwind();
   const { formatCurrency, formatNumber } = useFormatters();
   const [avgLabelWidth, setAvgLabelWidth] = useState(0);
 
@@ -74,7 +74,7 @@ export function PullIntervalsSection({ packType }: Props) {
   if (completed.length) {
     const total = completed.reduce((sum, { pullCount }) => sum + pullCount, 0);
     average = Math.round(total / completed.length);
-  } else if (packDetails?.odds.epic) {
+  } else if (packDetails?.odds?.epic) {
     average = getAveragePullsPerEpic(packDetails.odds.epic);
   }
 
@@ -106,7 +106,7 @@ export function PullIntervalsSection({ packType }: Props) {
           <FireSvg
             width={flameSize}
             height={flameSize}
-            color={tw.color('accent01-normal')}
+            color={color('accent01-normal')}
             name="fire"
           />
           <Text variant={TextVariant.DisplayLg}>
