@@ -14593,7 +14593,7 @@
   },
   "app/components/Views/Homepage/Sections/TopTraders/hooks/usePrefetchTraderProfiles.ts": {
     "typescript/promise-function-async": {
-      "count": 2
+      "count": 1
     }
   },
   "app/components/Views/Homepage/Sections/TopTraders/hooks/useTopTraders.test.ts": {
@@ -16854,11 +16854,6 @@
       "count": 2
     }
   },
-  "app/components/Views/SocialLeaderboard/TraderPreviewSheet/TraderPreviewSheet.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 3
-    }
-  },
   "app/components/Views/SocialLeaderboard/TraderPreviewSheet/TraderPreviewSheet.tsx": {
     "typescript/unbound-method": {
       "count": 2
@@ -16887,27 +16882,6 @@
   "app/components/Views/SocialLeaderboard/TraderProfileView/hooks/useTraderBlock.ts": {
     "typescript/promise-function-async": {
       "count": 2
-    }
-  },
-  "app/components/Views/SocialLeaderboard/TraderProfileView/hooks/useTraderPositions.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 6
-    }
-  },
-  "app/components/Views/SocialLeaderboard/TraderProfileView/hooks/useTraderPositions.ts": {
-    "typescript/promise-function-async": {
-      "count": 2
-    }
-  },
-  "app/components/Views/SocialLeaderboard/TraderProfileView/hooks/useTraderProfile.test.ts": {
-    "typescript/no-floating-promises": {
-      "count": 5
-    },
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 10
-    },
-    "typescript/promise-function-async": {
-      "count": 4
     }
   },
   "app/components/Views/SocialLeaderboard/TraderProfileView/traderBlockApi.ts": {
@@ -23257,11 +23231,6 @@
       "count": 1
     }
   },
-  "app/util/social/getSocialProfileId.ts": {
-    "typescript/prefer-nullish-coalescing": {
-      "count": 2
-    }
-  },
   "app/util/social/postTradePromptStorage.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -23280,16 +23249,6 @@
   "app/util/social/socialServiceTelemetry.ts": {
     "typescript/no-base-to-string": {
       "count": 5
-    }
-  },
-  "app/util/social/traderPositionsPagination.ts": {
-    "typescript/promise-function-async": {
-      "count": 3
-    }
-  },
-  "app/util/social/traderProfileQueries.ts": {
-    "typescript/promise-function-async": {
-      "count": 1
     }
   },
   "app/util/support/index.ts": {

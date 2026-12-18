@@ -1,5 +1,5 @@
 import { XAuthError, XAuthErrorType } from '../../../../../core/XAuthService';
-import { createProfileApiErrorCopy } from '../../../../../util/social/profileApiErrorCopy';
+import { createProfileApiErrorCopy } from '#app/components/UI/SocialLeaderboard/errors/profileApiErrorCopy';
 import { X_CONNECT_ERROR_MESSAGE_KEYS } from '../errors/profileApiErrorMessageKeys';
 
 /** The copy for a mapped X connect code, or the generic connect copy. */

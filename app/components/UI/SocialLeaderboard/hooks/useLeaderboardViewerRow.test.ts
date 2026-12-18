@@ -1,12 +1,19 @@
-import { renderHook } from '@testing-library/react-native';
-import type { TraderProfileResponse } from '@metamask/social-controllers';
+import { act, renderHook } from '@testing-library/react-native';
+import {
+  traderProfileOptions,
+  type TraderProfileResponse,
+} from '#app/core/Social';
+import {
+  clearSocialTestSession,
+  setupSocialTestSession,
+  SocialHttpError,
+} from '#app/core/Social/testUtils';
 import { ALL_CHAINS } from '../../../Views/shared/top-traders-constants';
 import type { RankedTrader } from '../types';
 import { useLeaderboardViewerRow } from './useLeaderboardViewerRow';
 
 const mockUseQuery = jest.fn();
-const mockRefetchViewerProfile = jest.fn();
-let mockIsUnlocked = true;
+const mockInvalidateQueries = jest.fn();
 let mockProfile: {
   profileId: string;
   displayName: string;
@@ -18,12 +25,24 @@ jest.mock('../../../Views/SocialLeaderboard/MyProfileView/hooks', () => ({
   useMyProfile: () => ({ profile: mockProfile }),
 }));
 
-jest.mock('@metamask/react-data-query', () => ({
+jest.mock('@tanstack/react-query', () => ({
+  ...jest.requireActual('@tanstack/react-query'),
   useQuery: (options: unknown) => mockUseQuery(options),
+  useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries }),
 }));
 
-jest.mock('react-redux', () => ({
-  useSelector: () => mockIsUnlocked,
+jest.mock('#app/core/Engine', () => ({
+  __esModule: true,
+  default: { context: {} },
+}));
+jest.mock('#app/core/ReactQueryService', () => ({
+  __esModule: true,
+  default: {
+    queryClient: {
+      cancelQueries: jest.fn().mockResolvedValue(undefined),
+      removeQueries: jest.fn(),
+    },
+  },
 }));
 
 const trader = (overrides: Partial<RankedTrader>): RankedTrader => ({
@@ -69,7 +88,6 @@ const queryResult = (overrides: Record<string, unknown> = {}) => ({
   data: undefined,
   error: null,
   isLoading: false,
-  refetch: mockRefetchViewerProfile,
   ...overrides,
 });
 
@@ -86,14 +104,14 @@ const enabledProfileQuery = {
 };
 
 describe('useLeaderboardViewerRow', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
+    await setupSocialTestSession('viewer');
     mockProfile = null;
-    mockIsUnlocked = true;
-    mockRefetchViewerProfile.mockReset();
-    mockRefetchViewerProfile.mockResolvedValue(undefined);
+    mockInvalidateQueries.mockResolvedValue(undefined);
     mockUseQuery.mockReturnValue(queryResult());
   });
+  afterEach(clearSocialTestSession);
 
   it('returns the matched row and does not fetch a profile', () => {
     mockProfile = {
@@ -128,16 +146,19 @@ describe('useLeaderboardViewerRow', () => {
     );
 
     expect(mockUseQuery).toHaveBeenCalledWith(
-      expect.objectContaining(enabledProfileQuery),
+      expect.objectContaining({
+        ...enabledProfileQuery,
+        queryKey: traderProfileOptions('viewer').queryKey,
+      }),
     );
     expect(result.current.viewerRow).toBeNull();
     expect(result.current.rowsWithoutViewer).toHaveLength(1);
   });
 
-  it('returns null when the off-page profile request fails', () => {
+  it('returns null when access to the off-page profile is denied', () => {
     mockProfile = { profileId: 'viewer', displayName: 'Wen', handle: 'wen' };
     mockUseQuery.mockReturnValue(
-      queryResult({ error: new Error('profile failed'), data: liveProfile() }),
+      queryResult({ error: new SocialHttpError(403), data: liveProfile() }),
     );
 
     const { result } = renderHook(() =>
@@ -166,7 +187,7 @@ describe('useLeaderboardViewerRow', () => {
   });
 
   it('does not fetch the profile while the wallet is locked', () => {
-    mockIsUnlocked = false;
+    clearSocialTestSession();
     mockProfile = { profileId: 'viewer', displayName: 'Wen', handle: 'wen' };
 
     const { result } = renderHook(() =>
@@ -183,28 +204,21 @@ describe('useLeaderboardViewerRow', () => {
     mockProfile = { profileId: 'viewer', displayName: 'Wen', handle: 'wen' };
     mockUseQuery.mockReturnValue(queryResult({ data: liveProfile() }));
 
-    const { result, rerender } = renderHook(
-      ({ unlocked }: { unlocked: boolean }) => {
-        mockIsUnlocked = unlocked;
-        return useLeaderboardViewerRow(
-          [trader({ id: 'other' })],
-          'pnl',
-          true,
-          scope,
-        );
-      },
-      { initialProps: { unlocked: true } },
+    const { result } = renderHook(() =>
+      useLeaderboardViewerRow([trader({ id: 'other' })], 'pnl', true, scope),
     );
 
     await result.current.refreshViewerProfile();
 
-    expect(mockRefetchViewerProfile).toHaveBeenCalledTimes(1);
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({
+      queryKey: traderProfileOptions('viewer').queryKey,
+      exact: true,
+    });
 
-    mockIsUnlocked = false;
-    rerender({ unlocked: false });
+    act(() => clearSocialTestSession());
     await result.current.refreshViewerProfile();
 
-    expect(mockRefetchViewerProfile).toHaveBeenCalledTimes(1);
+    expect(mockInvalidateQueries).toHaveBeenCalledTimes(1);
   });
 
   it('returns null when the viewer row is disabled', () => {

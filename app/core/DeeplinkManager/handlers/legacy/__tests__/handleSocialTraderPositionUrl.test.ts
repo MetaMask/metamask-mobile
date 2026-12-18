@@ -1,7 +1,18 @@
 /* eslint-disable @typescript-eslint/no-deprecated */
+import { hashKey, partialMatchKey } from '@tanstack/react-query';
 import Routes from '../../../../../constants/navigation/Routes';
 import NavigationService from '../../../../NavigationService';
 import ReactQueryService from '../../../../ReactQueryService';
+import {
+  paginatedTraderPositionsOptions,
+  positionByIdOptions,
+  traderPositionsOptions,
+  traderProfileOptions,
+} from '#app/core/Social';
+import {
+  clearSocialTestSession,
+  setupSocialTestSession,
+} from '#app/core/Social/testUtils';
 import DevLogger from '../../../../SDKConnect/utils/DevLogger';
 import { handleSocialTraderPositionUrl } from '../handleSocialTraderPositionUrl';
 import { popToSocialTab } from '../../../../../components/Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
@@ -24,12 +35,18 @@ jest.mock('../../../../SDKConnect/utils/DevLogger', () => ({
   log: jest.fn(),
 }));
 
+jest.mock('#app/core/Engine', () => ({
+  __esModule: true,
+  default: { context: {} },
+}));
 jest.mock('../../../../ReactQueryService', () => ({
   __esModule: true,
   default: {
     queryClient: {
       invalidateQueries: jest.fn(),
-      query: jest.fn(),
+      fetchQuery: jest.fn(),
+      cancelQueries: jest.fn().mockResolvedValue(undefined),
+      removeQueries: jest.fn(),
     },
   },
 }));
@@ -67,16 +84,20 @@ describe('handleSocialTraderPositionUrl', () => {
   const mockNavigate = NavigationService.navigation.navigate as jest.Mock;
   const mockInvalidateQueries = ReactQueryService.queryClient
     .invalidateQueries as jest.Mock;
-  const mockQuery = ReactQueryService.queryClient.query as jest.Mock;
+  const mockQuery = ReactQueryService.queryClient.fetchQuery as jest.Mock;
   const mockNavigateToSocialV1Profile = jest.mocked(navigateToSocialV1Profile);
 
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
+    await setupSocialTestSession();
+    mockQuery.mockReset().mockResolvedValue(null);
     mockInvalidateQueries.mockResolvedValue(undefined);
     mockBuild.mockReturnValue({ event: 'mocked' });
     mockAddProperties.mockReturnValue({ build: mockBuild });
     jest.mocked(openSocialTraderPreviewIfNotJoined).mockReturnValue(false);
   });
+
+  afterEach(clearSocialTestSession);
 
   it('opens the trader preview for a shared link when the user has not joined Social', () => {
     jest.mocked(openSocialTraderPreviewIfNotJoined).mockReturnValue(true);
@@ -173,6 +194,9 @@ describe('handleSocialTraderPositionUrl', () => {
 
   describe('shared position link on Social V1', () => {
     const position = { positionId: 'position-1', tokenSymbol: 'PEPE' };
+    const isPositionRead = (queryKey: unknown[]) =>
+      hashKey(queryKey) ===
+      hashKey(positionByIdOptions(position.positionId).queryKey);
     const profileResponse = {
       profile: {
         profileId: 'trader-1',
@@ -192,7 +216,7 @@ describe('handleSocialTraderPositionUrl', () => {
       positionError?: Error;
     } = {}) => {
       mockQuery.mockImplementation(({ queryKey }: { queryKey: unknown[] }) => {
-        if (queryKey[0] === 'SocialService:fetchPositionById') {
+        if (isPositionRead(queryKey)) {
           return positionError
             ? Promise.reject(positionError)
             : Promise.resolve(positionResult);
@@ -243,19 +267,15 @@ describe('handleSocialTraderPositionUrl', () => {
         actionPath: '?positionId=position-1&traderId=trader-1',
       });
 
-      await waitFor(() =>
-        expect(DevLogger.log).toHaveBeenCalledWith(
-          '[socialPositionSheetDeeplink] Failed to fetch the position:',
-          expect.any(Error),
-        ),
-      );
+      await new Promise(process.nextTick);
+      expect(mockQuery).toHaveBeenCalledTimes(2);
       expect(mockNavigateToSocialV1Profile).toHaveBeenCalledTimes(1);
       expect(mockNavigate).not.toHaveBeenCalled();
     });
 
     it('opens the sheet with a fallback author when the profile lookup fails', async () => {
       mockQuery.mockImplementation(({ queryKey }: { queryKey: unknown[] }) =>
-        queryKey[0] === 'SocialService:fetchPositionById'
+        isPositionRead(queryKey)
           ? Promise.resolve(position)
           : Promise.reject(new Error('profile failure')),
       );
@@ -290,12 +310,12 @@ describe('handleSocialTraderPositionUrl', () => {
         const ownedPosition = { ...position, profileId: ownerProfileId };
         mockQuery.mockImplementation(
           ({ queryKey }: { queryKey: unknown[] }) => {
-            if (queryKey[0] === 'SocialService:fetchPositionById') {
+            if (isPositionRead(queryKey)) {
               return Promise.resolve(ownedPosition);
             }
-            const { addressOrId } = queryKey[1] as { addressOrId: string };
+            const ownerKey = traderProfileOptions('owner-1').queryKey;
             return Promise.resolve(
-              addressOrId === 'owner-1'
+              hashKey(queryKey) === hashKey(ownerKey)
                 ? ownerProfileResponse
                 : profileResponse,
             );
@@ -304,25 +324,24 @@ describe('handleSocialTraderPositionUrl', () => {
         return ownedPosition;
       };
 
-      it('fetches the trader profile in parallel with the position', () => {
-        mockQueries();
+      it('fetches the trader profile while the position is still pending', async () => {
+        mockQuery.mockReturnValue(new Promise(() => undefined));
 
         handleSocialTraderPositionUrl({
           actionPath: '?positionId=position-1&traderId=trader-1',
         });
 
-        expect(mockQuery).toHaveBeenCalledWith({
-          queryKey: [
-            'SocialService:fetchPositionById',
-            { positionId: 'position-1' },
-          ],
-        });
-        expect(mockQuery).toHaveBeenCalledWith({
-          queryKey: [
-            'SocialService:fetchTraderProfile',
-            { addressOrId: 'trader-1' },
-          ],
-        });
+        await waitFor(() => expect(mockQuery).toHaveBeenCalledTimes(2));
+        expect(mockQuery).toHaveBeenCalledWith(
+          expect.objectContaining({
+            queryKey: positionByIdOptions('position-1').queryKey,
+          }),
+        );
+        expect(mockQuery).toHaveBeenCalledWith(
+          expect.objectContaining({
+            queryKey: traderProfileOptions('trader-1').queryKey,
+          }),
+        );
       });
 
       it('shows the position under the link trader when its resolved profile owns it', async () => {
@@ -401,16 +420,7 @@ describe('handleSocialTraderPositionUrl', () => {
       notificationTemplateVariant: undefined,
       isSocialV1: true,
     });
-    expect(DevLogger.log).toHaveBeenCalledWith(
-      '[handleSocialTraderPositionUrl] Parsed navigation parameters:',
-      {
-        positionId: 'position id/with reserved?chars',
-        traderId: 'trader id/with reserved?chars',
-        deduplicationId: 'dedup id/with reserved?chars',
-        notificationSubtype: 'follow newtrade/buy',
-        notificationTemplateVariant: undefined,
-      },
-    );
+    expect(DevLogger.log).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -459,19 +469,20 @@ describe('handleSocialTraderPositionUrl', () => {
       actionPath: '?positionId=position-1&traderId=trader-1',
     });
 
-    expect(mockInvalidateQueries).toHaveBeenCalledTimes(2);
-    expect(mockInvalidateQueries).toHaveBeenNthCalledWith(1, {
-      queryKey: [
-        'SocialService:fetchOpenPositions',
-        { addressOrId: 'trader-1' },
-      ],
-    });
-    expect(mockInvalidateQueries).toHaveBeenNthCalledWith(2, {
-      queryKey: [
-        'SocialService:fetchClosedPositions',
-        { addressOrId: 'trader-1' },
-      ],
-    });
+    for (const status of ['open', 'closed'] as const) {
+      for (const { queryKey } of [
+        traderPositionsOptions(status, 'trader-1'),
+        paginatedTraderPositionsOptions(status, 'trader-1'),
+      ]) {
+        expect(
+          mockInvalidateQueries.mock.calls.some(
+            ([filters]) =>
+              filters.refetchType === 'none' &&
+              partialMatchKey(queryKey, filters.queryKey),
+          ),
+        ).toBe(true);
+      }
+    }
 
     const firstInvalidationOrder =
       mockInvalidateQueries.mock.invocationCallOrder[0];
@@ -510,11 +521,10 @@ describe('handleSocialTraderPositionUrl', () => {
       { traderId: 'trader-1', source: 'deep_link' },
     );
 
-    await Promise.resolve();
-
-    expect(DevLogger.log).toHaveBeenCalledWith(
-      '[handleSocialTraderPositionUrl] Failed to invalidate position queries:',
-      expect.any(Error),
+    await waitFor(() =>
+      expect(DevLogger.log).toHaveBeenCalledWith(
+        '[handleSocialTraderPositionUrl] Failed to invalidate position queries',
+      ),
     );
   });
 

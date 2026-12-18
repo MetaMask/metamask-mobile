@@ -1,4 +1,8 @@
-import type { Position } from '@metamask/social-controllers';
+import {
+  FEED_CAIP2_CHAINS,
+  HYPERLIQUID_CAIP2_CHAIN_ID,
+  type Position,
+} from '#app/core/Social';
 import {
   filterPositionsByAsset,
   getFilteredPositionSections,
@@ -7,10 +11,6 @@ import {
   profileAssetFilterChains,
   splitPositionsByType,
 } from './splitPositionsByType';
-import {
-  FEED_CAIP2_CHAINS,
-  HYPERLIQUID_CAIP2_CHAIN_ID,
-} from '../../../../UI/SocialFeed/data/feed-constants';
 
 const spotPosition = (positionId: string): Position => ({
   positionId,

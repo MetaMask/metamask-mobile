@@ -55,6 +55,7 @@ export interface FollowToggleAnalyticsContext {
 }
 
 export interface UseFollowToggleManyResult {
+  isFollowReady: (target: string, knownFollowing?: boolean) => boolean;
   /**
    * @param knownFollowing - Pass true when the caller already knows the viewer
    * follows this trader (e.g. a row from the server's following list), so a
@@ -387,10 +388,15 @@ export const useFollowToggleMany = (): UseFollowToggleManyResult => {
     pruneSettledOverrides(followingProfileIds);
   }, [followingProfileIds]);
 
-  return { isFollowing, toggleFollow };
+  const isFollowReady = useCallback(
+    (target: string) => isUnlocked && Boolean(target),
+    [isUnlocked],
+  );
+  return { isFollowing, isFollowReady, toggleFollow };
 };
 
 export interface UseFollowToggleResult {
+  isFollowReady: boolean;
   isFollowing: boolean;
   toggleFollow: (
     analyticsContext?: FollowToggleAnalyticsContext,
@@ -401,7 +407,7 @@ export interface UseFollowToggleResult {
  * Single-trader convenience wrapper around {@link useFollowToggleMany}.
  */
 export const useFollowToggle = (addressOrId: string): UseFollowToggleResult => {
-  const { isFollowing, toggleFollow } = useFollowToggleMany();
+  const { isFollowing, isFollowReady, toggleFollow } = useFollowToggleMany();
   const toggle = useCallback(
     (analyticsContext?: FollowToggleAnalyticsContext) =>
       toggleFollow(addressOrId, analyticsContext),
@@ -409,6 +415,7 @@ export const useFollowToggle = (addressOrId: string): UseFollowToggleResult => {
   );
   return {
     isFollowing: isFollowing(addressOrId),
+    isFollowReady: isFollowReady(addressOrId),
     toggleFollow: toggle,
   };
 };

@@ -3,7 +3,7 @@ import { useSelector } from 'react-redux';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { selectProfileControllerLinkedEvmAddress } from '../../../../selectors/profileController';
-import { hasSocialProfileFromLinkedAddress } from '../../../../util/social/socialProfileAnalytics';
+import { hasSocialProfileFromLinkedAddress } from '#app/components/UI/SocialLeaderboard/socialProfileAnalytics';
 
 /**
  * Imperative analytics hook for the social leaderboard / follow-trading

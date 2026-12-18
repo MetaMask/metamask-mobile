@@ -1,6 +1,10 @@
 import Routes from '../../../../constants/navigation/Routes';
 import ReactQueryService from '../../../../core/ReactQueryService';
-import { buildTraderProfileQueryKey } from '../../../../util/social/traderProfileQueries';
+import { traderProfileOptions } from '#app/core/Social';
+import {
+  clearSocialTestSession,
+  setupSocialTestSession,
+} from '#app/core/Social/testUtils';
 import {
   hasAcceptedSocialTerms,
   recordSocialTermsAcceptanceForExistingProfile,
@@ -11,9 +15,19 @@ import {
   setPendingSocialPreviewTarget,
 } from './pendingSocialPreviewTarget';
 
+jest.mock('#app/core/Engine', () => ({
+  __esModule: true,
+  default: { context: {} },
+}));
 jest.mock('../../../../core/ReactQueryService', () => ({
   __esModule: true,
-  default: { queryClient: { prefetchQuery: jest.fn() } },
+  default: {
+    queryClient: {
+      prefetchQuery: jest.fn(),
+      cancelQueries: jest.fn().mockResolvedValue(undefined),
+      removeQueries: jest.fn(),
+    },
+  },
 }));
 
 jest.mock('./useSharedPositionPreview', () => ({
@@ -33,11 +47,13 @@ describe('openSocialTraderPreviewIfNotJoined', () => {
   const prefetchQuery = ReactQueryService.queryClient
     .prefetchQuery as jest.Mock;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
+    await setupSocialTestSession();
     prefetchQuery.mockResolvedValue(undefined);
     setPendingSocialPreviewTarget(null);
   });
+  afterEach(clearSocialTestSession);
 
   it('opens the preview over Home and keeps the link when the user has not joined Social', () => {
     jest.mocked(hasAcceptedSocialTerms).mockReturnValue(false);
@@ -71,9 +87,9 @@ describe('openSocialTraderPreviewIfNotJoined', () => {
       { kind: 'position', traderId: 'trader-1', positionId: 'position-1' },
     );
 
-    expect(prefetchQuery).toHaveBeenCalledWith({
-      queryKey: buildTraderProfileQueryKey('trader-1'),
-    });
+    expect(prefetchQuery).toHaveBeenCalledWith(
+      traderProfileOptions('trader-1'),
+    );
     expect(prefetchQuery).toHaveBeenCalledWith({
       queryKey: [
         'SocialTraderPreview:sharedPosition',

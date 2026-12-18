@@ -5,6 +5,7 @@
  * Run with: yarn test:view --testPathPattern="PerpsMarketDetailsView.view.test"
  */
 import '../../../../../../tests/component-view/mocks';
+import '../../../../../../tests/component-view/api-mocking/socialSession';
 import React, { type ComponentType } from 'react';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
@@ -60,7 +61,7 @@ import { analytics } from '../../../../../util/analytics/analytics';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import {
   clearLeaderboardApiMock,
-  getLeaderboardMessengerSpy,
+  getSocialRequestSpy,
   setupLeaderboardApiMock,
 } from '../../../../../../tests/component-view/api-mocking/socialLeaderboard';
 import {
@@ -109,7 +110,7 @@ import type { RootState } from '../../../../../reducers';
 import type { DeepPartial } from '../../../../../util/test/renderWithProvider';
 import { PERPS_SHARE_POSITION_INTERACTION_TYPE } from '../PerpsSharePositionView/PerpsSharePositionView.constants';
 import { AdvancedChartSelectorsIDs } from '../../../Charts/AdvancedChart/AdvancedChart.testIds';
-import { mockSocialOpenPosition } from '../../../../../util/social/testUtils/mockSocialOpenPosition';
+import { mockSocialOpenPosition } from '#app/core/Social/testUtils';
 
 const CANDLE_SELECTOR_BASE =
   `${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-candle-period-selector` as const;
@@ -1919,6 +1920,7 @@ describe('PerpsMarketDetailsView', () => {
     const canPostOverrides: DeepPartial<RootState> = {
       engine: {
         backgroundState: {
+          AuthenticationController: { isSignedIn: true },
           PerpsController: { isEligible: true },
           KeyringController: { isUnlocked: true },
           RemoteFeatureFlagController: {
@@ -1985,9 +1987,11 @@ describe('PerpsMarketDetailsView', () => {
 
       await screen.findByTestId(PerpsPositionCardSelectorsIDs.SHARE_BUTTON);
       await waitFor(() =>
-        expect(getLeaderboardMessengerSpy()).toHaveBeenCalledWith(
-          'SocialService:fetchOpenPositions',
-          expect.anything(),
+        expect(getSocialRequestSpy()).toHaveBeenCalledWith(
+          expect.objectContaining({
+            method: 'GET',
+            url: expect.stringContaining('/positions/open?'),
+          }),
         ),
       );
       // Retry the press until the modal route opens: the open-positions query
@@ -2018,9 +2022,11 @@ describe('PerpsMarketDetailsView', () => {
 
       await screen.findByTestId(PerpsPositionCardSelectorsIDs.SHARE_BUTTON);
       await waitFor(() =>
-        expect(getLeaderboardMessengerSpy()).toHaveBeenCalledWith(
-          'SocialService:fetchOpenPositions',
-          expect.anything(),
+        expect(getSocialRequestSpy()).toHaveBeenCalledWith(
+          expect.objectContaining({
+            method: 'GET',
+            url: expect.stringContaining('/positions/open?'),
+          }),
         ),
       );
       await act(async () => {
@@ -2044,15 +2050,17 @@ describe('PerpsMarketDetailsView', () => {
     describe('when the social index lags the live position', () => {
       const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
       const countOpenPositionFetches = () =>
-        getLeaderboardMessengerSpy().mock.calls.filter(
-          ([action]) => action === 'SocialService:fetchOpenPositions',
+        getSocialRequestSpy().mock.calls.filter(([{ url }]) =>
+          new URL(url).pathname.endsWith(
+            '/traders/0x0000000000000000000000000000000000000001/positions/open',
+          ),
         ).length;
 
       afterEach(() => {
         netInfoMock.__resetMockNetInfo();
       });
 
-      it('shows Post to feed when a later social index includes the position', async () => {
+      it('refreshes the linked account index when a new live position arrives', async () => {
         netInfoMock.__setMockNetInfo({
           type: 'wifi',
           isInternetReachable: true,
@@ -2061,8 +2069,19 @@ describe('PerpsMarketDetailsView', () => {
           openPositionsByFetch: [[], [indexedEthLong]],
         });
 
-        renderPerpsMarketDetailsView({
+        const { stream } = renderPerpsMarketDetailsView({
           overrides: canPostOverrides,
+          streamOverrides: { positions: [] },
+        });
+        await waitFor(() => expect(countOpenPositionFetches()).toBe(1));
+        expect(
+          screen.queryByTestId(
+            PerpsPositionCardSelectorsIDs.POST_TO_FEED_BUTTON,
+          ),
+        ).not.toBeOnTheScreen();
+
+        act(() => {
+          stream.emitPositions([createLongPositionForViews()]);
         });
 
         await waitFor(() =>
@@ -2072,16 +2091,7 @@ describe('PerpsMarketDetailsView', () => {
             ),
           ).toBeOnTheScreen(),
         );
-        expect(countOpenPositionFetches()).toBeGreaterThanOrEqual(2);
-        expect(
-          Engine.context.SocialService.invalidateQueries,
-        ).toHaveBeenCalledWith({
-          queryKey: [
-            'SocialService:fetchOpenPositions',
-            '0x0000000000000000000000000000000000000001',
-          ],
-          refetchType: 'none',
-        });
+        expect(countOpenPositionFetches()).toBe(2);
       });
 
       it('keeps Post to feed hidden and does not reload the social index while offline', async () => {

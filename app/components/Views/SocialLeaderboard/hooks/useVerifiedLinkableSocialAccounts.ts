@@ -2,13 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { selectIsUnlocked } from '../../../../selectors/keyringController';
-import { useLogSocialQueryError } from '../../../../util/social/socialServiceTelemetry';
-import { useSocialProfileId } from '../../../../util/social/useSocialProfileId';
+import { useLogSocialQueryError } from './useLogSocialQueryError';
+import { useSocialProfileId } from '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId';
 import {
   deriveVerifiedRows,
   toVerifiedAccountsSource,
   type VerifiedRows,
-} from '../../../../util/social/verifiedAddresses';
+} from './verifiedAccountRows';
 import {
   fetchVerifiedAccounts,
   VERIFIED_ACCOUNTS_STALE_TIME_MS,
@@ -66,10 +66,7 @@ export const useVerifiedLinkableSocialAccounts = ({
 
   // Every row stays selectable when the list cannot be read, so report it.
   useLogSocialQueryError(error, {
-    surface: 'profile_onboarding',
     operation: 'fetch_profile_accounts',
-    extraMessage: 'Verified accounts fetch failed, showing all accounts',
-    source: 'useVerifiedLinkableSocialAccounts',
     endpoint: 'profile_accounts',
   });
 

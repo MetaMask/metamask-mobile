@@ -1,30 +1,20 @@
 import { useFocusEffect } from '@react-navigation/native';
+import { focusManager } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 import { InteractionManager } from 'react-native';
 import { useSelector } from 'react-redux';
 import ReactQueryService from '../../../../../../core/ReactQueryService';
 import { selectSocialLeaderboardEnabled } from '../../../../../../selectors/featureFlagController/socialLeaderboard';
-import { selectIsUnlocked } from '../../../../../../selectors/keyringController';
-import { prefetchPaginatedTraderPositions } from '../../../../../../util/social/traderPositionsPagination';
-import { prefetchTraderProfileData } from '../../../../../../util/social/traderProfileQueries';
+import {
+  getSocialScope,
+  isSocialReady,
+  prefetchTraderProfileData,
+  useSocialReady,
+  useSocialScope,
+} from '#app/core/Social';
 
 const PREFETCH_INTERVAL_MS = 30_000;
 const VISIBILITY_DEBOUNCE_MS = 300;
-
-const prefetchTrader = (traderId: string, isSocialV1: boolean) => {
-  const { queryClient } = ReactQueryService;
-
-  if (!isSocialV1) {
-    return prefetchTraderProfileData(queryClient, traderId);
-  }
-
-  return Promise.allSettled([
-    prefetchTraderProfileData(queryClient, traderId, {
-      includePositions: false,
-    }),
-    prefetchPaginatedTraderPositions(queryClient, traderId),
-  ]);
-};
 
 export interface UsePrefetchTraderProfilesOptions {
   enabled: boolean;
@@ -35,7 +25,8 @@ export const usePrefetchTraderProfiles = (
   visibleTraderIds: string[],
   options: UsePrefetchTraderProfilesOptions,
 ) => {
-  const isUnlocked = useSelector(selectIsUnlocked);
+  const scope = useSocialScope();
+  const ready = useSocialReady();
   const isSocialV1 = useSelector(selectSocialLeaderboardEnabled);
   const isSocialV1Ref = useRef(isSocialV1);
   isSocialV1Ref.current = isSocialV1;
@@ -45,8 +36,7 @@ export const usePrefetchTraderProfiles = (
   const visibleTraderIdsRef = useRef(visibleTraderIds);
   visibleTraderIdsRef.current = visibleTraderIds;
 
-  const shouldPrefetch =
-    options.enabled && options.isSectionVisible && isUnlocked;
+  const shouldPrefetch = options.enabled && options.isSectionVisible && ready;
   const shouldPrefetchRef = useRef(shouldPrefetch);
   shouldPrefetchRef.current = shouldPrefetch;
 
@@ -60,24 +50,41 @@ export const usePrefetchTraderProfiles = (
     interactionTaskRef.current = null;
   }, []);
 
-  const runPrefetch = useCallback((traderIds: string[]) => {
-    if (traderIds.length === 0) {
-      return;
-    }
-
-    interactionTaskRef.current?.cancel();
-    interactionTaskRef.current = InteractionManager.runAfterInteractions(() => {
-      interactionTaskRef.current = null;
-
-      if (!shouldPrefetchRef.current) {
+  const runPrefetch = useCallback(
+    (traderIds: string[]) => {
+      if (traderIds.length === 0) {
         return;
       }
 
-      Promise.allSettled(
-        traderIds.map((id) => prefetchTrader(id, isSocialV1Ref.current)),
-      ).catch(() => undefined);
-    });
-  }, []);
+      interactionTaskRef.current?.cancel();
+      interactionTaskRef.current = InteractionManager.runAfterInteractions(
+        () => {
+          interactionTaskRef.current = null;
+
+          if (
+            !shouldPrefetchRef.current ||
+            !focusManager.isFocused() ||
+            !isSocialReady() ||
+            scope !== getSocialScope()
+          ) {
+            return;
+          }
+
+          Promise.allSettled(
+            traderIds.map((id) =>
+              prefetchTraderProfileData(
+                ReactQueryService.queryClient,
+                id,
+                isSocialV1Ref.current,
+                scope,
+              ),
+            ),
+          ).catch(() => undefined);
+        },
+      );
+    },
+    [scope],
+  );
 
   const prefetchVisible = useCallback(() => {
     runPrefetch(visibleTraderIdsRef.current);

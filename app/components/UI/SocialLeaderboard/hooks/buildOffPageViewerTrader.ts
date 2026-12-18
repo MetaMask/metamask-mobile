@@ -1,4 +1,4 @@
-import type { TraderProfileResponse } from '@metamask/social-controllers';
+import type { TraderProfileResponse } from '#app/core/Social';
 import type { TopTrader } from '../../../Views/Homepage/Sections/TopTraders/types';
 import type {
   LeaderboardSort,
@@ -139,7 +139,11 @@ export const buildOffPageViewerTrader = ({
   );
   const synthetic: TopTrader = {
     id: identity.profileId,
-    address: live.profile.address || identity.linkedAccountAddress || '',
+    address:
+      (live.profile.address !== live.profile.profileId &&
+        live.profile.address) ||
+      identity.linkedAccountAddress ||
+      '',
     rank: 0,
     overallRank: 0,
     // Handle first, like every other leaderboard row. `live.profile.name` is

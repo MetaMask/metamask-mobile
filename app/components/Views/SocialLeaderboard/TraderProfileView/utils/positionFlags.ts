@@ -2,7 +2,7 @@ import {
   DEVELOPER_POSITION_FLAG,
   INSIDER_POSITION_FLAG,
   type Position,
-} from '@metamask/social-controllers';
+} from '#app/core/Social';
 import { strings } from '../../../../../../locales/i18n';
 
 /**

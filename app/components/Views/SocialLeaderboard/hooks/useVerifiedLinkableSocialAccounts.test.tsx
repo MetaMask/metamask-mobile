@@ -48,12 +48,15 @@ jest.mock('../../../../core/Engine', () => ({
     call: (...args: unknown[]): unknown => mockMessengerCall(...args),
   },
 }));
-jest.mock('../../../../util/social/useSocialProfileId', () => ({
-  useSocialProfileId: (): unknown => ({
-    profileId: mockProfileId,
-    isLoading: false,
+jest.mock(
+  '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId',
+  () => ({
+    useSocialProfileId: (): unknown => ({
+      profileId: mockProfileId,
+      isLoading: false,
+    }),
   }),
-}));
+);
 jest.mock('../../../../util/Logger', () => ({
   error: (...args: unknown[]): unknown => mockLoggerError(...args),
 }));
@@ -174,8 +177,8 @@ describe('useVerifiedLinkableSocialAccounts', () => {
     expect(result.current.accounts).toEqual(mockRows);
   });
 
-  it('reports the failure to Sentry as a profile_accounts error', async () => {
-    mockMessengerCall.mockRejectedValue(new Error('boom'));
+  it('reports the failed operation without the raw account error', async () => {
+    mockMessengerCall.mockRejectedValue(new Error(`Cannot verify ${EVM_A}`));
 
     const { result } = renderHook(() => useVerifiedLinkableSocialAccounts(), {
       wrapper,
@@ -186,10 +189,14 @@ describe('useVerifiedLinkableSocialAccounts', () => {
     });
     await waitFor(() =>
       expect(mockLoggerError).toHaveBeenCalledWith(
-        expect.any(Error),
-        expect.objectContaining({
-          tags: expect.objectContaining({ endpoint: 'profile_accounts' }),
-        }),
+        new Error('Social operation failed'),
+        {
+          tags: {
+            feature: 'social',
+            operation: 'fetch_profile_accounts',
+            kind: 'unknown',
+          },
+        },
       ),
     );
   });

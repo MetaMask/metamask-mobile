@@ -68,11 +68,7 @@ import {
   XAuthError,
   XAuthErrorType,
 } from '../../../../core/XAuthService';
-import { getSocialProfileId } from '../../../../util/social/getSocialProfileId';
-import {
-  reportSocialServiceFailure,
-  type SocialEndpoint,
-} from '../../../../util/social/socialServiceTelemetry';
+import { getSocialProfileId, reportSocialFailure } from '#app/core/Social';
 import { finishProfileOnboardingToSocialTab } from '../Onboarding/socialLeaderboardOnboardingNavigation';
 import MarketingMoment from '../../../UI/MarketingMoment';
 import MarketingMomentTitle from '../../../UI/MarketingMomentTitle';
@@ -88,7 +84,7 @@ import { UserProfileProperty } from '../../../../util/metrics/UserSettingsAnalyt
 import {
   getSocialProfileCreatedAt,
   recordSocialProfileCreatedAt,
-} from '../../../../util/social/socialProfileAnalytics';
+} from '#app/components/UI/SocialLeaderboard/socialProfileAnalytics';
 import { SCROLLABLE_SCREEN_SAFE_AREA_EDGES } from '../shared/scrollableScreenSafeArea';
 import {
   applyXOnboardingProfile,
@@ -179,43 +175,6 @@ const EXISTING_PROFILE_LOOKUP_QUERY_KEY = [
   'social',
   'profileOnboardingExistingProfile',
 ] as const;
-
-const PROFILE_ONBOARDING_SOURCE = 'SocialProfileOnboardingView';
-
-/**
- * Report a profile-onboarding failure with `feature:social` tags. Attaches
- * `profileId` on context/extras when the session has one (not as a Sentry tag).
- *
- * Fire and forget: the profile id lookup runs in the background and nothing
- * here can throw into, or delay, the flow that failed.
- */
-const reportProfileOnboardingFailure = (
-  error: unknown,
-  {
-    operation,
-    extraMessage,
-    endpoint,
-  }: {
-    operation: string;
-    extraMessage: string;
-    endpoint?: SocialEndpoint;
-  },
-): void => {
-  const report = (profileId?: string) => {
-    reportSocialServiceFailure(error, {
-      surface: 'profile_onboarding',
-      operation,
-      extraMessage,
-      source: PROFILE_ONBOARDING_SOURCE,
-      ...(endpoint !== undefined && { endpoint }),
-      ...(profileId ? { profileId } : {}),
-    });
-  };
-
-  getSocialProfileId()
-    .then(report, () => report())
-    .catch(() => undefined);
-};
 
 /**
  * `superseded` means a newer check started before this one finished. That is
@@ -1074,9 +1033,8 @@ const SocialProfileOnboardingView: React.FC = () => {
             };
         }
       } catch (error) {
-        reportProfileOnboardingFailure(error, {
+        reportSocialFailure(error, {
           operation: 'check_username',
-          extraMessage: 'Profile onboarding username availability check failed',
           endpoint: 'check_username',
         });
         return {
@@ -1272,9 +1230,8 @@ const SocialProfileOnboardingView: React.FC = () => {
           step: entryAnalyticsStep,
           failure_reason: getXSignInFailureReason(error),
         });
-        reportProfileOnboardingFailure(error, {
+        reportSocialFailure(error, {
           operation: 'connect_x',
-          extraMessage: 'Profile onboarding X connect failed',
           endpoint: 'connect_x',
         });
         setConnectXError(
@@ -1790,15 +1747,7 @@ const SocialProfileOnboardingView: React.FC = () => {
         writeResult = await writeOnboardingProfile(currentDraft);
       } catch (error) {
         const operation = hadProfile ? 'update_profile' : 'create_profile';
-        // Not awaited: the reporter looks up the profile id in the background
-        // so the error UI below is never delayed by logging.
-        reportProfileOnboardingFailure(error, {
-          operation,
-          extraMessage: hadProfile
-            ? 'Profile onboarding update profile failed'
-            : 'Profile onboarding create profile failed',
-          endpoint: operation,
-        });
+        reportSocialFailure(error, { operation, endpoint: operation });
         if (!hadProfile) {
           trackInteractionRef.current(Interaction.USERNAME_CLAIMED, {
             outcome: Outcome.FAILED,

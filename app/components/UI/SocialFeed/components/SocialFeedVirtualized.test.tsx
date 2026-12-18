@@ -77,12 +77,15 @@ jest.mock('@shopify/flash-list', () => {
   };
 });
 
-jest.mock('../../../../util/social/useSocialProfileId', () => ({
-  useSocialProfileId: () => ({
-    profileId: mockViewerProfileId,
-    isLoading: false,
+jest.mock(
+  '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId',
+  () => ({
+    useSocialProfileId: () => ({
+      profileId: mockViewerProfileId,
+      isLoading: false,
+    }),
   }),
-}));
+);
 
 jest.mock('react-redux', () => ({ useSelector: jest.fn(() => true) }));
 

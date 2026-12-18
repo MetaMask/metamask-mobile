@@ -1,8 +1,15 @@
-import type {
-  Position,
-  TraderProfileResponse,
-} from '@metamask/social-controllers';
-import ReactQueryService from '../../../ReactQueryService';
+import {
+  ensureSocialSession,
+  getSocialScope,
+  isSocialReady,
+  positionByIdOptions,
+  traderProfileOptions,
+  type Position,
+  type SocialScope,
+  type TraderProfileResponse,
+  resolvePositionAuthorProfileId,
+} from '#app/core/Social';
+import ReactQueryService from '#app/core/ReactQueryService';
 import NavigationService from '../../../NavigationService';
 import Routes from '../../../../constants/navigation/Routes';
 import { navigateToSocialV1Profile } from '../../../../components/Views/SocialLeaderboard/navigation/navigateToSocialV1Profile';
@@ -10,20 +17,18 @@ import DevLogger from '../../../SDKConnect/utils/DevLogger';
 import type { SocialV1FeedAuthor } from '../../../../components/UI/SocialFeed/types';
 import { toWholePercent } from '../../../../components/UI/SocialFeed/utils/feedCardStats';
 import { isProfileVerified } from '../../../../components/UI/SocialFeed/utils/profileVerified';
-import { buildTraderProfileQueryKey } from '../../../../util/social/traderProfileQueries';
-import { resolvePositionAuthorProfileId } from '#app/core/Social';
 
 const LOG_PREFIX = '[socialPositionSheetDeeplink]';
 
 const fetchSocialTraderProfile = async (
   traderId: string,
+  scope: SocialScope,
 ): Promise<TraderProfileResponse | undefined> => {
   try {
-    return await ReactQueryService.queryClient.query<TraderProfileResponse>({
-      queryKey: buildTraderProfileQueryKey(traderId),
-    });
-  } catch (error) {
-    DevLogger.log(`${LOG_PREFIX} Failed to resolve the post author:`, error);
+    return await ReactQueryService.queryClient.fetchQuery(
+      traderProfileOptions(traderId, scope),
+    );
+  } catch {
     return undefined;
   }
 };
@@ -54,27 +59,8 @@ const toSocialPositionAuthor = (
   };
 };
 
-const resolveSocialPositionAuthor = async (
-  traderId: string,
-): Promise<SocialV1FeedAuthor> =>
-  toSocialPositionAuthor(traderId, await fetchSocialTraderProfile(traderId));
-
-/**
- * Fetches the position a link names. A hidden, removed or moderated position
- * resolves to `undefined`, as does a failed request.
- */
-const fetchSocialPosition = async (
-  positionId: string,
-): Promise<Position | undefined> => {
-  try {
-    return await ReactQueryService.queryClient.query<Position>({
-      queryKey: ['SocialService:fetchPositionById', { positionId }],
-    });
-  } catch (error) {
-    DevLogger.log(`${LOG_PREFIX} Failed to fetch the position:`, error);
-    return undefined;
-  }
-};
+const isCurrent = (scope: SocialScope): boolean =>
+  isSocialReady() && getSocialScope() === scope;
 
 export interface SharedSocialPosition {
   position: Position;
@@ -92,11 +78,17 @@ export const resolveSharedSocialPosition = async (
   positionId: string,
   traderId: string,
 ): Promise<SharedSocialPosition | undefined> => {
+  const scope = await ensureSocialSession().catch(() => undefined);
+  if (!scope || !isCurrent(scope)) {
+    return undefined;
+  }
   const [position, traderProfile] = await Promise.all([
-    fetchSocialPosition(positionId),
-    fetchSocialTraderProfile(traderId),
+    ReactQueryService.queryClient
+      .fetchQuery(positionByIdOptions(positionId, scope))
+      .catch(() => undefined),
+    fetchSocialTraderProfile(traderId, scope),
   ]);
-  if (!position) {
+  if (!position || !isCurrent(scope)) {
     return undefined;
   }
 
@@ -113,12 +105,13 @@ export const resolveSharedSocialPosition = async (
     };
   }
 
-  DevLogger.log(
-    `${LOG_PREFIX} The link's trader does not own the position; showing its owner`,
-  );
+  const ownerProfile = await fetchSocialTraderProfile(authorProfileId, scope);
+  if (!isCurrent(scope)) {
+    return undefined;
+  }
   return {
     position,
-    author: await resolveSocialPositionAuthor(authorProfileId),
+    author: toSocialPositionAuthor(authorProfileId, ownerProfile),
     isOwnerMismatch: true,
   };
 };
@@ -159,7 +152,7 @@ export const openSharedPositionOnProfile = (
         shareSource: 'deep_link',
       });
     })
-    .catch((error: unknown) => {
-      DevLogger.log(`${LOG_PREFIX} Failed to open the position sheet:`, error);
+    .catch(() => {
+      DevLogger.log(`${LOG_PREFIX} Failed to open the position sheet`);
     });
 };

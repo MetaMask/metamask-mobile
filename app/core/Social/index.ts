@@ -1,16 +1,49 @@
 // Session
 export {
+  ensureSocialSession,
   getSocialScope,
   isSocialReady,
   startSocialSession,
   useSocialReady,
   useSocialScope,
+  useSocialSessionPending,
 } from './session';
+export type { SocialScope } from './session';
+export { getSocialProfileId } from './session/getSocialProfileId';
 
 // Errors and reporting
 export { isTraderDataUnavailable } from './errors';
+export { extractHttpStatus, reportSocialFailure } from './telemetry/requests';
+export type { SocialFailureContext } from './telemetry/requests';
+
+// Profiles
+export type { TraderProfileResponse } from './types/profiles';
+export {
+  buildVerifiedAddressMatcher,
+  partitionVerifiedRows,
+} from './domain/verifiedAddresses';
+export type { VerifiableRow } from './domain/verifiedAddresses';
+export {
+  flattenTraderPositionPages,
+  getTraderPositionKey,
+  invalidateTraderPositions,
+  paginatedTraderPositionsOptions,
+  perpsShareProfileOptions,
+  prefetchTraderProfileData,
+  replaceFirstTraderPositionsPage,
+  traderPositionsOptions,
+  traderProfileOptions,
+} from './queries/profiles';
+export type {
+  TraderPositionsInfiniteData,
+  TraderPositionsStatus,
+} from './queries/profiles';
 
 // Positions
+export {
+  DEVELOPER_POSITION_FLAG,
+  INSIDER_POSITION_FLAG,
+} from './types/positions';
 export type { Position, Trade } from './types/positions';
 export type { OpenPositionPnl } from './types';
 export { resolvePositionAuthorProfileId } from './domain/positionOwnership';
@@ -20,4 +53,7 @@ export {
 } from './queries/positions';
 
 // Feed
-export { FEED_CAIP2_CHAINS } from './queries/feedConstants';
+export {
+  FEED_CAIP2_CHAINS,
+  HYPERLIQUID_CAIP2_CHAIN_ID,
+} from './queries/feedConstants';

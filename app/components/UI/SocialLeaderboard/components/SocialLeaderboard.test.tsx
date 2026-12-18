@@ -1,5 +1,6 @@
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { traderProfileOptions } from '#app/core/Social';
 import type { FeedItem } from '@metamask/social-controllers';
 import { Text } from 'react-native';
 import { mockPerpFeedItem } from '../../SocialFeed/mocks/coreFeed.mock';
@@ -100,9 +101,19 @@ jest.mock('../../../../selectors/keyringController', () => ({
   selectIsUnlocked: () => mockIsUnlocked,
 }));
 
+jest.mock('#app/core/Social', () => ({
+  ...jest.requireActual('#app/core/Social'),
+  useSocialReady: () => mockIsUnlocked,
+  isSocialReady: () => mockIsUnlocked,
+}));
+
 const mockUseQuery = jest.fn();
-const mockRefetchViewerProfile = jest.fn();
-jest.mock('@metamask/react-data-query', () => ({
+const mockClient = {
+  invalidateQueries: jest.fn().mockResolvedValue(undefined),
+};
+jest.mock('@tanstack/react-query', () => ({
+  ...jest.requireActual('@tanstack/react-query'),
+  useQueryClient: () => mockClient,
   useQuery: (options: unknown) => mockUseQuery(options),
 }));
 
@@ -217,13 +228,10 @@ describe('SocialLeaderboard', () => {
     mockProfile = null;
     mockQueryResult();
     mockHoldersResult();
-    mockRefetchViewerProfile.mockReset();
-    mockRefetchViewerProfile.mockResolvedValue(undefined);
     mockUseQuery.mockReturnValue({
       data: undefined,
       error: null,
       isLoading: false,
-      refetch: mockRefetchViewerProfile,
     });
   });
 
@@ -738,7 +746,7 @@ describe('SocialLeaderboard', () => {
     });
 
     expect(mockRefresh).toHaveBeenCalledTimes(1);
-    expect(mockRefetchViewerProfile).not.toHaveBeenCalled();
+    expect(mockClient.invalidateQueries).not.toHaveBeenCalled();
   });
 
   it('refreshes the off-page viewer profile with the leaderboard', async () => {
@@ -755,7 +763,10 @@ describe('SocialLeaderboard', () => {
     });
 
     expect(mockRefresh).toHaveBeenCalledTimes(1);
-    expect(mockRefetchViewerProfile).toHaveBeenCalledTimes(1);
+    expect(mockClient.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: traderProfileOptions('viewer').queryKey,
+      exact: true,
+    });
   });
 
   it('does not fetch the viewer profile while the wallet is locked', async () => {
@@ -775,7 +786,7 @@ describe('SocialLeaderboard', () => {
     expect(mockUseQuery).toHaveBeenCalledWith(
       expect.objectContaining({ enabled: false }),
     );
-    expect(mockRefetchViewerProfile).not.toHaveBeenCalled();
+    expect(mockClient.invalidateQueries).not.toHaveBeenCalled();
   });
 
   it('renders the title when given', () => {
