@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import Logger from '#app/util/Logger';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import LeaderboardShellTabPage from './LeaderboardShellTabPage';
@@ -257,24 +258,75 @@ describe('LeaderboardShellTabPage', () => {
     ).toEqual(expect.objectContaining({ paddingBottom: 16 }));
   });
 
-  it('refreshes the leaderboard on pull to refresh', async () => {
-    jest.useFakeTimers();
-    renderWithProvider(
-      <LeaderboardShellTabPage containerTestID="leaderboard-page" />,
-    );
-    const scroll = screen.getByTestId(TopTradersViewSelectorsIDs.TRADER_LIST);
-
-    await act(async () => {
-      scroll.props.onAccessibilityAction({
-        nativeEvent: { actionName: 'activate' },
-      });
-      await Promise.resolve();
-      jest.advanceTimersByTime(1000);
-      await Promise.resolve();
+  describe('pull to refresh', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+      jest.spyOn(Logger, 'error').mockImplementation(() => undefined);
     });
 
-    expect(mockRefresh).toHaveBeenCalledTimes(1);
-    jest.useRealTimers();
+    afterEach(() => {
+      jest.restoreAllMocks();
+      jest.useRealTimers();
+    });
+
+    const refresh = async (): Promise<void> => {
+      renderWithProvider(
+        <LeaderboardShellTabPage containerTestID="leaderboard-page" />,
+      );
+      const scroll = screen.getByTestId(TopTradersViewSelectorsIDs.TRADER_LIST);
+      await act(async () => {
+        scroll.props.onAccessibilityAction({
+          nativeEvent: { actionName: 'activate' },
+        });
+        await Promise.resolve();
+        jest.advanceTimersByTime(1000);
+        await Promise.resolve();
+      });
+    };
+
+    it('refreshes the leaderboard', async () => {
+      await refresh();
+
+      expect(mockRefresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('redacts refresh errors before reporting them', async () => {
+      mockRefresh.mockRejectedValueOnce(new Error('private leaderboard URL'));
+
+      await refresh();
+
+      expect(Logger.error).toHaveBeenCalledTimes(1);
+      expect(Logger.error).toHaveBeenCalledWith(
+        new Error('Social operation failed'),
+        {
+          tags: {
+            feature: 'social',
+            operation: 'pull_to_refresh',
+            kind: 'unknown',
+          },
+        },
+      );
+    });
+
+    it('reports a final refresh failure once with its HTTP status', async () => {
+      mockRefresh.mockRejectedValueOnce({ httpStatus: 503 });
+
+      await refresh();
+
+      expect(mockRefresh).toHaveBeenCalledTimes(1);
+      expect(Logger.error).toHaveBeenCalledTimes(1);
+      expect(Logger.error).toHaveBeenCalledWith(
+        new Error('Social operation failed'),
+        {
+          tags: {
+            feature: 'social',
+            operation: 'pull_to_refresh',
+            kind: 'http',
+            httpStatus: 503,
+          },
+        },
+      );
+    });
   });
 
   it('forwards imperative scrolling to the virtualized leaderboard', () => {

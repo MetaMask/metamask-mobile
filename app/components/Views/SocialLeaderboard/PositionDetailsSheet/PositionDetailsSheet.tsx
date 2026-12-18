@@ -35,7 +35,7 @@ import { useIsCopyTradeAllowed } from '../../../UI/SocialFeed/hooks/useIsCopyTra
 import type { TokenPrice } from '../../../hooks/useTokenHistoricalPrices';
 import { toAssetId } from '../../../UI/Bridge/hooks/useAssetMetadata/utils';
 import { useIsMemeToken } from '../../../UI/TokenDetails/hooks/useIsMemeToken';
-import { toFeedAssetId } from '../../../UI/SocialFeed/data/socialFeedSource';
+import { toFeedAssetId } from '#app/core/Social';
 import TraderPositionQuickBuy, {
   positionToQuickBuyTarget,
 } from '../../../UI/QuickBuy';
@@ -56,7 +56,6 @@ import {
   fetchPerpOgSeries,
   getEarliestTradeMs,
 } from '../navigation/socialOgImageCards';
-import { logSocialOgShare } from '../navigation/socialOgShareLog';
 import { buildSocialPositionOpenGraph } from '../navigation/socialShareOpenGraph';
 import {
   shareSocialTraderPosition,
@@ -448,13 +447,6 @@ const PositionDetailsSheet = () => {
                 Date.now(),
               )
             : data.prices;
-          logSocialOgShare('Building trade card on the position sheet', {
-            positionId: sharedPositionId,
-            isPerp: data.isPerp,
-            isClosed: data.isClosed,
-            priceSource: data.isPerp ? 'hyperliquid candles' : 'sheet chart',
-            pricePoints: prices.length,
-          });
           return buildSocialTradeOgImageRequest({
             traderId: author.id,
             positionId: sharedPositionId,

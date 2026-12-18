@@ -4,7 +4,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import Routes from '../../../../constants/navigation/Routes';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { SocialFeedRealtimeSelectorsIDs } from '../../../UI/SocialFeed/components/SocialFeedRealtime';
-import { mockPerpFeedItem } from '../../../UI/SocialFeed/mocks/coreFeed.mock';
+import { createPerpPosition } from '#app/core/Social/testUtils';
 import {
   mockOpenPerpsFeedItem,
   mockOpenSpotFeedItem,
@@ -134,16 +134,8 @@ const otherPerp = post({
     id: 'other-perp-item',
     author: author('other-trader'),
   }),
-  position: mockPerpFeedItem({ positionId: 'other-perp-position' }),
+  position: createPerpPosition({ positionId: 'other-perp-position' }),
 });
-
-const state = {
-  engine: {
-    backgroundState: {
-      SocialController: { followingProfileIds: ['followed-trader'] },
-    },
-  },
-};
 
 const lastFeedProps = (): MockSocialFeedProps => {
   const props = mockSocialFeed.mock.lastCall?.[0];
@@ -169,7 +161,7 @@ describe('LiveView', () => {
   });
 
   it('pads the Live filter bar 16px below the tabs and 8px above the feed', () => {
-    renderWithProvider(<LiveView />, { state });
+    renderWithProvider(<LiveView />);
 
     expect(
       StyleSheet.flatten(
@@ -179,7 +171,7 @@ describe('LiveView', () => {
   });
 
   it('renders the all-traders feed in virtualized realtime mode', () => {
-    renderWithProvider(<LiveView />, { state });
+    renderWithProvider(<LiveView />);
 
     expect(lastFeedProps()).toEqual(
       expect.objectContaining({
@@ -196,14 +188,14 @@ describe('LiveView', () => {
   });
 
   it('turns realtime off while the tab is inactive', () => {
-    renderWithProvider(<LiveView isActive={false} />, { state });
+    renderWithProvider(<LiveView isActive={false} />);
 
     expect(lastFeedProps().realtime).toBe(false);
     expect(lastFeedProps().enabled).toBe(false);
   });
 
   it('keeps every post with the default filters', () => {
-    renderWithProvider(<LiveView />, { state });
+    renderWithProvider(<LiveView />);
 
     const { filterPost } = lastFeedProps();
 
@@ -214,7 +206,6 @@ describe('LiveView', () => {
   it('keeps every post when a leftover trader cohort is set', () => {
     renderWithProvider(
       <LiveView appliedFilters={filters({ traderCohort: 'following' })} />,
-      { state },
     );
 
     const { filterPost } = lastFeedProps();
@@ -226,7 +217,6 @@ describe('LiveView', () => {
   it('keeps only matching asset types for the type chip', () => {
     renderWithProvider(
       <LiveView appliedFilters={filters({ type: 'perps' })} />,
-      { state },
     );
 
     const { filterPost } = lastFeedProps();
@@ -238,7 +228,6 @@ describe('LiveView', () => {
   it('scrolls to the top when the applied filters change', () => {
     const { rerender } = renderWithProvider(
       <LiveView appliedFilters={DEFAULT_FILTERS} />,
-      { state },
     );
 
     rerender(<LiveView appliedFilters={filters({ type: 'tokens' })} />);
@@ -250,7 +239,6 @@ describe('LiveView', () => {
   it('keeps the scroll position when the filters are unchanged', () => {
     const { rerender } = renderWithProvider(
       <LiveView appliedFilters={DEFAULT_FILTERS} />,
-      { state },
     );
 
     rerender(<LiveView appliedFilters={DEFAULT_FILTERS} isFilterActive />);
@@ -260,7 +248,7 @@ describe('LiveView', () => {
 
   it('forwards page scrolls from the shell to the feed', () => {
     const pageRef = React.createRef<SocialTabPageHandle>();
-    renderWithProvider(<LiveView pageRef={pageRef} />, { state });
+    renderWithProvider(<LiveView pageRef={pageRef} />);
 
     act(() => {
       pageRef.current?.scrollToOffset(0, true);
@@ -270,7 +258,7 @@ describe('LiveView', () => {
   });
 
   it('pauses the feed, then resumes it', () => {
-    renderWithProvider(<LiveView />, { state });
+    renderWithProvider(<LiveView />);
 
     pressStreamButton();
     const pausedProps = lastFeedProps();
@@ -281,7 +269,7 @@ describe('LiveView', () => {
   });
 
   it('tracks each stream toggle with the previous state', () => {
-    renderWithProvider(<LiveView />, { state });
+    renderWithProvider(<LiveView />);
 
     pressStreamButton();
     pressStreamButton();
@@ -307,7 +295,7 @@ describe('LiveView', () => {
   });
 
   it('opens the author profile', () => {
-    renderWithProvider(<LiveView />, { state });
+    renderWithProvider(<LiveView />);
 
     act(() => {
       lastFeedProps().onAuthorPress?.(otherPerp);
@@ -323,7 +311,7 @@ describe('LiveView', () => {
   });
 
   it('opens the position sheet for posts with a position', () => {
-    renderWithProvider(<LiveView />, { state });
+    renderWithProvider(<LiveView />);
 
     act(() => {
       lastFeedProps().onPositionPress?.(otherPerp);
@@ -343,7 +331,7 @@ describe('LiveView', () => {
   });
 
   it('marks the snapshot live when the feed was streaming it', () => {
-    renderWithProvider(<LiveView />, { state });
+    renderWithProvider(<LiveView />);
 
     act(() => {
       lastFeedProps().onPositionPress?.(otherPerp, { isSnapshotLive: true });
@@ -358,7 +346,6 @@ describe('LiveView', () => {
   it('forwards header insets to the virtualized feed', () => {
     renderWithProvider(
       <LiveView contentTopInset={144} pendingPostsTopOffset={96} />,
-      { state },
     );
 
     expect(lastFeedProps()).toEqual(

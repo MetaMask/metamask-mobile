@@ -29,7 +29,7 @@ import CapsuleGlass from '../../../../../component-library/components-temp/Capsu
 import { useLiquidGlass } from '../../../../../component-library/hooks/useLiquidGlass';
 import { playSelection } from '../../../../../util/haptics';
 import { useTheme } from '../../../../../util/theme';
-import { SOCIAL_FEED_REALTIME_BUFFER_SIZE } from '../../data/socialFeedRealtime';
+import { SOCIAL_FEED_REALTIME_BUFFER_SIZE } from '#app/core/Social';
 
 const PENDING_POSTS_ZOOM_SPRING = { damping: 14, stiffness: 560, mass: 0.4 };
 const PENDING_POSTS_ZOOM_IN = ZoomIn.springify()

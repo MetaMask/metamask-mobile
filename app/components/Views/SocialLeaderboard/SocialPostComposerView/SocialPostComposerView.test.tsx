@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query';
 import {
   Icon,
   IconSize,
@@ -25,10 +26,7 @@ import renderWithProvider from '../../../../util/test/renderWithProvider';
 import SocialPostComposerView from './SocialPostComposerView';
 import { SocialPostComposerViewSelectorsIDs } from './SocialPostComposerView.testIds';
 import { AddPositionBottomSheetSelectorsIDs } from './AddPositionBottomSheet.testIds';
-import {
-  getPendingPostsSnapshot,
-  resetPendingPosts,
-} from '../pendingPosts/pendingPostsStore';
+import { getPendingPostsSnapshot as readPins } from '../pendingPosts/pendingPostsStore';
 import { isComposerCommentValid } from './commentValidation';
 import { KLIPY_STATIC_GIF_EXAMPLE } from '../../../UI/SocialFeed/utils/klipyGifComment';
 import type { HardwareTier } from '../../../../util/deviceCapability';
@@ -149,6 +147,8 @@ const OPENED_FROM_OWN_PROFILE = {
 let mockNavigationState: unknown;
 const mockRefetch = jest.fn().mockResolvedValue(undefined);
 const mockCreateSwapComment = jest.fn();
+let mockClient: QueryClient;
+const getPendingPostsSnapshot = () => readPins(mockClient);
 const mockInvalidateQueries = jest.fn().mockResolvedValue(undefined);
 const mockUseMyProfile = jest.fn();
 const linkedProfile = {
@@ -277,8 +277,8 @@ jest.mock('../../../UI/SocialFeed/moderationApi', () => ({
 jest.mock('../../../../core/ReactQueryService', () => ({
   __esModule: true,
   default: {
-    queryClient: {
-      invalidateQueries: (...args: unknown[]) => mockInvalidateQueries(...args),
+    get queryClient() {
+      return mockClient;
     },
   },
 }));
@@ -297,7 +297,8 @@ describe('SocialPostComposerView', () => {
       refresh: jest.fn(),
     });
     jest.useFakeTimers();
-    resetPendingPosts();
+    mockClient = new QueryClient();
+    mockClient.invalidateQueries = mockInvalidateQueries;
     mockCreateSwapComment.mockResolvedValue({
       uid: 'comment-1',
       commentText: 'this is alpha',
@@ -317,7 +318,7 @@ describe('SocialPostComposerView', () => {
   });
 
   afterEach(() => {
-    resetPendingPosts();
+    mockClient.clear();
     jest.useRealTimers();
   });
 
@@ -880,10 +881,7 @@ describe('SocialPostComposerView', () => {
     });
 
     expect(mockInvalidateQueries).toHaveBeenCalledWith({
-      queryKey: ['SocialService:fetchFeed'],
-    });
-    expect(mockInvalidateQueries).toHaveBeenCalledWith({
-      queryKey: ['SocialService:fetchTraderFeed'],
+      queryKey: ['social', expect.any(Number), null, 'feed'],
     });
     expect(mockNavigate).toHaveBeenCalledWith(
       Routes.HOME_TABS,

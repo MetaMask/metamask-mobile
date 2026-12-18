@@ -36,13 +36,13 @@ export const toSocialFeedPosts = (
         ? { translations: authorComment.translations }
         : {}),
       ...(gifUrl ? { gifUri: gifUrl } : {}),
-      reactions: (authorComment?.engagement.reactions ?? []).map(
+      reactions: (authorComment?.engagement?.reactions ?? []).map(
         (reaction) => ({
           emotion: reaction.emotion,
           count: reaction.count,
         }),
       ),
-      userReaction: authorComment?.engagement.userReaction ?? null,
+      userReaction: authorComment?.engagement?.userReaction ?? null,
       ...(row.core.copyCount !== undefined
         ? { copyCount: row.core.copyCount }
         : {}),

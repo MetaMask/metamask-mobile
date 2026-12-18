@@ -2,19 +2,21 @@ import { QueryClient } from '@tanstack/react-query';
 import type { FeedResponse } from '@metamask/social-controllers';
 import { mockPerpFeedItem } from '../mocks/coreFeed.mock';
 import {
-  buildSocialFeedQueryKey,
+  socialFeedOptions,
   FEED_PAGE_LIMIT,
-} from '../data/socialFeedQueries';
-import { toSocialFeedRequest, type FeedScope } from '../data/socialFeedSource';
+  toSocialFeedRequest,
+  type SocialFeedQuery,
+  feedPrefix,
+} from '#app/core/Social';
 import { readAuthorComment } from '../reactions';
 import { patchFeedCommentEngagementInCache } from './patchFeedCommentEngagementInCache';
 
-const globalFeedKey = (scope: FeedScope) => {
+const globalFeedKey = (scope: SocialFeedQuery['scope']) => {
   const request = toSocialFeedRequest({ scope });
   if (!request) {
     throw new Error('expected a global feed request');
   }
-  return buildSocialFeedQueryKey(request, FEED_PAGE_LIMIT);
+  return socialFeedOptions(request, FEED_PAGE_LIMIT).queryKey;
 };
 
 const feedItem = (commentId: string, count: number) =>
@@ -62,7 +64,8 @@ describe('patchFeedCommentEngagementInCache', () => {
   it('updates authorComment engagement on the owner self-feed cache', () => {
     const queryClient = new QueryClient();
     const queryKey = [
-      'SocialService:fetchTraderFeed',
+      ...feedPrefix(),
+      'fetchTraderFeed',
       { addressOrId: '0xabc', commentedOnly: true, limit: 30 },
     ];
     queryClient.setQueryData(queryKey, {
@@ -90,7 +93,8 @@ describe('patchFeedCommentEngagementInCache', () => {
   it('updates authorComment engagement on token and perp feed caches', () => {
     const queryClient = new QueryClient();
     const queryKey = [
-      'SocialService:fetchTokenFeed',
+      ...feedPrefix(),
+      'fetchTokenFeed',
       { chain: 'hyperliquid', contractAddress: 'BTC', limit: 3 },
     ];
     queryClient.setQueryData(queryKey, {

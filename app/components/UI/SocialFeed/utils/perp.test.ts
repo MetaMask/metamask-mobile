@@ -1,4 +1,4 @@
-import type { Position, Trade } from '@metamask/social-controllers';
+import type { Position, Trade } from '#app/core/Social';
 import {
   getPerpPositionDirection,
   getPerpTradeDirection,

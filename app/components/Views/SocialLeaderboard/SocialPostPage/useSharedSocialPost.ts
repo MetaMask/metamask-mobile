@@ -1,12 +1,16 @@
-import { useQuery } from '@metamask/react-data-query';
-import type { FeedItem } from '@metamask/social-controllers';
+import { useQuery } from '@tanstack/react-query';
+import { useIsFocused } from '@react-navigation/native';
+import {
+  sharedPostOptions,
+  useSocialRealtimeActive,
+  useSocialScope,
+} from '#app/core/Social';
 import { useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { selectIsUnlocked } from '../../../../selectors/keyringController';
 import type { SocialV1FeedPost } from '../../../UI/SocialFeed/types';
 import { mapFeedItem } from '../../../UI/SocialFeed/utils/mapFeedItem';
 import { toSocialFeedPosts } from '../../../UI/SocialFeed/utils/toSocialFeedPosts';
-import { extractHttpStatus } from '../../../../util/social/socialServiceTelemetry';
 
 interface SharedSocialPostResult {
   post: SocialV1FeedPost | undefined;
@@ -24,10 +28,15 @@ export const useSharedSocialPost = (
   isOnline: boolean,
 ): SharedSocialPostResult => {
   const isUnlocked = useSelector(selectIsUnlocked);
-  const { data, error, isFetching, refetch } = useQuery<FeedItem>({
-    queryKey: ['SocialService:fetchFeedItemByCommentId', { commentId }],
-    enabled: isUnlocked && isOnline && Boolean(commentId),
-    retry: false,
+  const focused = useIsFocused();
+  const active = useSocialRealtimeActive();
+  const enabled =
+    active && focused && isUnlocked && isOnline && Boolean(commentId);
+  const { data, isFetching, refetch } = useQuery({
+    ...sharedPostOptions(commentId, useSocialScope()),
+    enabled,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
   const post = useMemo((): SocialV1FeedPost | undefined => {
@@ -38,14 +47,14 @@ export const useSharedSocialPost = (
     return item ? toSocialFeedPosts([{ item, core: data }])[0] : undefined;
   }, [data]);
 
-  // Social errors are not always `Error` instances, so read the status from any value.
-  const isUnavailable = extractHttpStatus(error) === 404;
+  const isUnavailable = data === null;
 
   const retry = useCallback((): void => {
-    refetch().catch(() => {
-      // The query exposes failures through its error state.
-    });
-  }, [refetch]);
+    if (enabled)
+      refetch().catch(() => {
+        // The query exposes failures through its error state.
+      });
+  }, [enabled, refetch]);
 
   return {
     post: isUnavailable ? undefined : post,

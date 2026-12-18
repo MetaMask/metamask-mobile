@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable } from 'react-native';
-import type { Position } from '@metamask/social-controllers';
+import type { Position } from '#app/core/Social';
 import {
   AvatarTokenSize,
   Box,

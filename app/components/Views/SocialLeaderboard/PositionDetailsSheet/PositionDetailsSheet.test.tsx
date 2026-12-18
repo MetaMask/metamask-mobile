@@ -79,6 +79,7 @@ let mockParams: PositionDetailsSheetParams;
 let mockSheetData: PositionSheetData;
 let mockProfile: { profileId: string; linkedAccountAddress?: string } | null;
 let mockIsFollowing = false;
+let mockIsFollowReady = true;
 let mockHeldBalance: object | undefined;
 let mockIsMemeToken: { isMeme: boolean; isLoading: boolean };
 
@@ -132,6 +133,7 @@ jest.mock('../MyProfileView/hooks', () => ({
 jest.mock('../../../hooks/useFollowToggle', () => ({
   useFollowToggle: () => ({
     isFollowing: mockIsFollowing,
+    isFollowReady: mockIsFollowReady,
     toggleFollow: mockToggleFollow,
   }),
 }));
@@ -397,6 +399,7 @@ describe('PositionDetailsSheet', () => {
     mockSheetData = buildSheetData();
     mockProfile = { profileId: 'viewer-1', linkedAccountAddress: '0xViewer' };
     mockIsFollowing = false;
+    mockIsFollowReady = true;
     mockHeldBalance = undefined;
     mockHeldPerpsPosition = null;
     mockIsCopyTradeAllowed.mockReturnValue(true);
@@ -957,6 +960,16 @@ describe('PositionDetailsSheet', () => {
   });
 
   describe('follow button', () => {
+    it('hides the action until membership is known', () => {
+      mockIsFollowReady = false;
+
+      render(<PositionDetailsSheet />);
+
+      expect(
+        screen.queryByTestId(PositionDetailsSheetSelectorsIDs.FOLLOW_BUTTON),
+      ).toBeNull();
+    });
+
     it('follows the trader from the feed', () => {
       render(<PositionDetailsSheet />);
 

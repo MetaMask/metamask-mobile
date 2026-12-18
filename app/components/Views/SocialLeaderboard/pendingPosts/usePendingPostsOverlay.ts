@@ -1,16 +1,14 @@
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useSyncExternalStore,
-} from 'react';
-import { useSelector } from 'react-redux';
+  getSocialScope,
+  useSocialRealtimeActive,
+  useSocialScope,
+} from '#app/core/Social';
 import {
   type NetworkTier,
   useNetworkTier,
 } from '../../../../hooks/useNetworkTier';
-import { selectIsUnlocked } from '../../../../selectors/keyringController';
 import {
   getHardwareTier,
   type HardwareTier,
@@ -19,12 +17,10 @@ import type { SocialV1FeedPost } from '../../../UI/SocialFeed/types';
 import {
   confirmPendingPosts,
   dismissSettledPendingPosts,
-  getPendingPostsSnapshot,
+  usePendingPosts,
   PENDING_POST_CONFIRM_WINDOW_MS,
   type PendingPostEntry,
   type PendingPostSurface,
-  resetPendingPosts,
-  subscribePendingPosts,
 } from './pendingPostsStore';
 
 /**
@@ -119,7 +115,9 @@ export const overlayPendingPosts = (
     pinnedPosts: pinned.map((entry) => {
       const serverPost =
         servedByCommentId.get(entry.commentId) ??
-        (keepsServedPins ? null : entry.confirmedPost);
+        (keepsServedPins && !entry.confirmedOnTrending
+          ? null
+          : entry.confirmedPost);
       return serverPost
         ? { ...serverPost, id: entry.post.id, realtimeEventId: undefined }
         : entry.post;
@@ -169,12 +167,10 @@ export const usePendingPostsOverlay = ({
   isActive = true,
   refetchUntilServed = true,
 }: UsePendingPostsOverlayOptions): UsePendingPostsOverlayResult => {
-  const entries = useSyncExternalStore(
-    subscribePendingPosts,
-    getPendingPostsSnapshot,
-    getPendingPostsSnapshot,
-  );
-  const isUnlocked = useSelector(selectIsUnlocked);
+  const scope = useSocialScope();
+  const client = useQueryClient();
+  const entries = usePendingPosts(scope);
+  const active = useSocialRealtimeActive() && isActive;
   const networkTier = useNetworkTier();
   const refetchRef = useRef(refetch);
 
@@ -183,20 +179,27 @@ export const usePendingPostsOverlay = ({
   }, [refetch]);
 
   useEffect(() => {
-    if (!isUnlocked) {
-      resetPendingPosts();
+    if (
+      serverPosts.length &&
+      entries.some((entry) =>
+        surface === 'trending'
+          ? !entry.confirmedOnTrending
+          : !entry.confirmedPost,
+      )
+    ) {
+      confirmPendingPosts(client, serverPosts, scope, surface);
     }
-  }, [isUnlocked]);
-
-  useEffect(() => {
-    if (entries.some((entry) => entry.confirmedPost === null)) {
-      confirmPendingPosts(serverPosts);
-    }
-  }, [entries, serverPosts]);
+  }, [client, entries, scope, serverPosts, surface]);
 
   const servedCommentIds = useMemo(
-    () => getServedCommentIds(serverPosts),
-    [serverPosts],
+    () =>
+      getServedCommentIds([
+        ...serverPosts,
+        ...entries.flatMap((entry) =>
+          entry.confirmedOnTrending ? [entry.post] : [],
+        ),
+      ]),
+    [entries, serverPosts],
   );
 
   // What is awaited, as primitives, so the refetch loop restarts only when
@@ -226,7 +229,7 @@ export const usePendingPostsOverlay = ({
   useEffect(() => {
     if (
       !refetchUntilServed ||
-      !isActive ||
+      !active ||
       !awaitingKey ||
       schedule.length === 0 ||
       Date.now() - newestAwaitingAtMs >= PENDING_POST_CONFIRM_WINDOW_MS
@@ -245,6 +248,7 @@ export const usePendingPostsOverlay = ({
         return;
       }
       timer = setTimeout(() => {
+        if (cancelled || scope !== getSocialScope()) return;
         attempt += 1;
         refetchRef
           .current()
@@ -257,7 +261,14 @@ export const usePendingPostsOverlay = ({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [awaitingKey, isActive, newestAwaitingAtMs, refetchUntilServed, schedule]);
+  }, [
+    active,
+    awaitingKey,
+    newestAwaitingAtMs,
+    refetchUntilServed,
+    schedule,
+    scope,
+  ]);
 
   const overlay = useMemo(
     () => overlayPendingPosts(surface, entries, ownerProfileId, serverPosts),
@@ -270,15 +281,18 @@ export const usePendingPostsOverlay = ({
   // Trending releases only what it already serves, so a refresh never drops a
   // pin for a post the feed does not show yet.
   const refresh = useCallback(async () => {
+    if (scope !== getSocialScope() || networkTier === 'NONE') return;
     if (ownerProfileId) {
       dismissSettledPendingPosts(
+        client,
         surface,
         Date.now(),
         surface === 'trending' ? servedCommentIds : undefined,
+        scope,
       );
     }
     await refetchRef.current();
-  }, [ownerProfileId, servedCommentIds, surface]);
+  }, [client, networkTier, ownerProfileId, scope, servedCommentIds, surface]);
 
   return { ...overlay, refresh };
 };

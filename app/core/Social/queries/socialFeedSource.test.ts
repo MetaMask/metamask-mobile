@@ -1,11 +1,16 @@
 import type { CaipAssetType } from '@metamask/utils';
-import {
-  SOCIAL_FEED_CHANNELS,
-  type FeedItem as CoreFeedItem,
-  type SocialFeedRealtimeScope,
-} from '@metamask/social-controllers';
-import { mockPerpFeedItem, mockSpotFeedItem } from '../mocks/coreFeed.mock';
-import { FEED_CAIP2_CHAINS } from './feed-constants';
+import type { FeedItem } from '../types';
+import type { SocialFeedRealtimeScope } from '../realtime/SocialRealtime';
+import { createTraderFeedItem, createFeedActor } from '../testUtils';
+import { FEED_CAIP2_CHAINS } from './feedConstants';
+const mockSpotFeedItem = (overrides: Partial<FeedItem> = {}) =>
+  createTraderFeedItem({
+    chain: 'ethereum',
+    actor: createFeedActor({ profileId: 'profile-1' }),
+    ...overrides,
+  });
+const mockPerpFeedItem = (overrides: Partial<FeedItem> = {}) =>
+  createTraderFeedItem({ chain: 'hyperliquid', ...overrides });
 import {
   socialFeedSourceFromAsset,
   toFeedAssetId,
@@ -26,7 +31,7 @@ describe('toSocialFeedRequest', () => {
     'sends the %s scope with every feed chain',
     (scope) => {
       expect(toSocialFeedRequest({ scope })).toStrictEqual({
-        action: 'SocialService:fetchFeed',
+        action: 'fetchFeed',
         options: { scope, chains: FEED_CAIP2_CHAINS },
       });
     },
@@ -36,7 +41,7 @@ describe('toSocialFeedRequest', () => {
     expect(
       toSocialFeedRequest({ scope: 'all', chains: ['eip155:999'] }),
     ).toStrictEqual({
-      action: 'SocialService:fetchFeed',
+      action: 'fetchFeed',
       options: { scope: 'all', chains: ['eip155:999'] },
     });
   });
@@ -48,7 +53,7 @@ describe('toSocialFeedRequest', () => {
     ];
 
     expect(toSocialFeedRequest({ scope: 'trending', assetIds })).toStrictEqual({
-      action: 'SocialService:fetchFeed',
+      action: 'fetchFeed',
       options: { scope: 'trending', chains: FEED_CAIP2_CHAINS, assetIds },
     });
   });
@@ -57,7 +62,7 @@ describe('toSocialFeedRequest', () => {
     expect(
       toSocialFeedRequest({ scope: 'trending', assetIds: [] }),
     ).toStrictEqual({
-      action: 'SocialService:fetchFeed',
+      action: 'fetchFeed',
       options: { scope: 'trending', chains: FEED_CAIP2_CHAINS },
     });
   });
@@ -142,7 +147,7 @@ describe('toSocialFeedRequest', () => {
         commentedOnly: true,
       }),
     ).toStrictEqual({
-      action: 'SocialService:fetchFeed',
+      action: 'fetchFeed',
       options: {
         scope: 'all',
         chains: FEED_CAIP2_CHAINS,
@@ -159,7 +164,7 @@ describe('toSocialFeedRequest', () => {
     });
 
     expect(request).toStrictEqual({
-      action: 'SocialService:fetchTokenFeed',
+      action: 'fetchTokenFeed',
       options: {
         chain: 'ethereum',
         contractAddress: '0x910037dc20fbdf3a347979a9553f3b8100b5efeb',
@@ -174,7 +179,7 @@ describe('toSocialFeedRequest', () => {
     });
 
     expect(request).toStrictEqual({
-      action: 'SocialService:fetchTokenFeed',
+      action: 'fetchTokenFeed',
       options: { chain: 'solana', contractAddress: SOLANA_MINT },
     });
   });
@@ -187,7 +192,7 @@ describe('toSocialFeedRequest', () => {
     expect(
       toSocialFeedRequest({ kind: 'token', assetId: assetId as CaipAssetType }),
     ).toStrictEqual({
-      action: 'SocialService:fetchTokenFeed',
+      action: 'fetchTokenFeed',
       options: { chain, contractAddress: '0xabc' },
     });
   });
@@ -205,7 +210,7 @@ describe('toSocialFeedRequest', () => {
           assetId: assetId as CaipAssetType,
         }),
       ).toStrictEqual({
-        action: 'SocialService:fetchFeed',
+        action: 'fetchFeed',
         options: { scope: 'leaderboard', chains: [chainId] },
       });
     },
@@ -230,7 +235,7 @@ describe('toSocialFeedRequest', () => {
     expect(
       toSocialFeedRequest({ kind: 'perp', symbol: 'xyz:NVDA' }),
     ).toStrictEqual({
-      action: 'SocialService:fetchTokenFeed',
+      action: 'fetchTokenFeed',
       options: { chain: 'hyperliquid', contractAddress: 'xyz:NVDA' },
     });
   });
@@ -243,7 +248,7 @@ describe('toSocialFeedRequest', () => {
     expect(
       toSocialFeedRequest({ kind: 'trader', addressOrId: 'profile-1' }),
     ).toStrictEqual({
-      action: 'SocialService:fetchTraderFeed',
+      action: 'fetchTraderFeed',
       options: { addressOrId: 'profile-1' },
     });
     expect(
@@ -253,7 +258,7 @@ describe('toSocialFeedRequest', () => {
         commentedOnly: true,
       }),
     ).toStrictEqual({
-      action: 'SocialService:fetchTraderFeed',
+      action: 'fetchTraderFeed',
       options: { addressOrId: '0xabc', commentedOnly: true },
     });
   });
@@ -267,7 +272,7 @@ describe('toSocialFeedRealtimeScope', () => {
   const realtimeScopeOf = (source: SocialFeedSource) =>
     toSocialFeedRealtimeScope(toSocialFeedRequest(source));
 
-  it.each(Object.keys(SOCIAL_FEED_CHANNELS) as SocialFeedRealtimeScope[])(
+  it.each(['all', 'trending'] as const)(
     'streams the %s scope, which has a channel',
     (scope) => {
       expect(realtimeScopeOf({ scope })).toBe(scope);
@@ -338,31 +343,13 @@ describe('toSocialFeedRealtimeScope', () => {
   it('does not stream without a request', () => {
     expect(toSocialFeedRealtimeScope(null)).toBeNull();
   });
-
-  it('streams whichever scopes the realtime service has channels for', () => {
-    jest.isolateModules(() => {
-      jest.doMock('@metamask/social-controllers', () => ({
-        ...jest.requireActual('@metamask/social-controllers'),
-        SOCIAL_FEED_CHANNELS: { following: 'social.v1.feed.following' },
-      }));
-      // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
-      const isolated = require('./socialFeedSource');
-      const scopeOf = (query: SocialFeedQuery) =>
-        isolated.toSocialFeedRealtimeScope(isolated.toSocialFeedRequest(query));
-
-      expect(scopeOf({ scope: 'following', profileId: 'profile-1' })).toBe(
-        'following',
-      );
-      expect(scopeOf({ scope: 'all' })).toBeNull();
-    });
-  });
 });
 
 describe('toSocialFeedItemMatcher', () => {
   const PEPE = 'eip155:1/erc20:0x6982508145454ce325ddbe47a25d4ec3d2311933';
   const matcherOf = (source: SocialFeedSource) =>
     toSocialFeedItemMatcher(toSocialFeedRequest(source));
-  const matches = (source: SocialFeedSource, item: CoreFeedItem) => {
+  const matches = (source: SocialFeedSource, item: FeedItem) => {
     const matcher = matcherOf(source);
     if (!matcher) {
       throw new Error('Expected a matcher');
@@ -549,7 +536,7 @@ describe('socialFeedSourceFromAsset', () => {
     });
 
     expect(source && toSocialFeedRequest(source)).toStrictEqual({
-      action: 'SocialService:fetchTokenFeed',
+      action: 'fetchTokenFeed',
       options: { chain: 'solana', contractAddress: SOLANA_MINT },
     });
   });

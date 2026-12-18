@@ -1,22 +1,8 @@
-export {
-  socialFeedSourceFromAsset,
-  toFeedAssetId,
-  toSocialFeedRequest,
-} from './data/socialFeedSource';
-export type {
-  FeedScope,
-  SocialFeedAssetRef,
-  SocialFeedQuery,
-  SocialFeedRequest,
-  SocialFeedSource,
-} from './data/socialFeedSource';
-export { HYPERLIQUID_CAIP2_CHAIN_ID } from './data/feed-constants';
 export { useSocialFeed } from './data/useSocialFeed';
 export type {
   SocialFeedState,
   UseSocialFeedOptions,
 } from './data/useSocialFeed';
-export { SOCIAL_FEED_REALTIME_BUFFER_SIZE } from './data/socialFeedRealtime';
 export type { SocialFeedRealtimeState } from './data/useSocialFeedRealtime';
 
 export { default as SocialFeedPostShell } from './components/SocialFeedPostShell';

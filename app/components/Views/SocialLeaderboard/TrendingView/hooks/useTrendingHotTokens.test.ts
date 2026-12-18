@@ -6,7 +6,7 @@ import {
   type SocialFeedState,
 } from '../../../../UI/SocialFeed/data/useSocialFeed';
 import { mockOpenPerpsFeedItem } from '../../../../UI/SocialFeed/mocks/socialV1Feed.mock';
-import type { SocialFeedQuery } from '../../../../UI/SocialFeed/data/socialFeedSource';
+import type { SocialFeedQuery } from '#app/core/Social';
 import type { SocialV1FeedPost } from '../../../../UI/SocialFeed/types';
 import { useTrendingHotTokens } from './useTrendingHotTokens';
 
@@ -71,10 +71,11 @@ const feedState = (
   ...overrides,
 });
 
-const renderHotTokens = (hasBeenActive = true) =>
-  renderHook(() =>
-    useTrendingHotTokens(query, { hasBeenActive, selectedTokenId: null }),
-  );
+const renderHotTokens = (
+  isActive = true,
+  selectedTokenId: string | null = null,
+) =>
+  renderHook(() => useTrendingHotTokens(query, { isActive, selectedTokenId }));
 
 describe('useTrendingHotTokens', () => {
   beforeEach(() => {
@@ -85,27 +86,28 @@ describe('useTrendingHotTokens', () => {
     mockIsEntryHidden.mockReturnValue(false);
   });
 
-  it('reads the given query with the fetch gate and pages that never go stale', () => {
+  it('reads the given query with the fetch gate and the same bounded pages', () => {
     renderHotTokens();
 
     expect(mockUseSocialFeed).toHaveBeenCalledWith(query, {
-      enabled: true,
-      staleTime: Infinity,
+      enabled: false,
+      windowed: true,
     });
     expect(mockUseSocialFeed.mock.lastCall?.[0]).toBe(query);
   });
 
   it.each([
+    ['while a token filters the visible list', true, true, null, true],
     ['before the tab is first opened', false, true, null, false],
     ['while unfocused', true, false, null, false],
     ['offline', true, true, 'NONE', false],
   ] as const)(
     'gates the fetch %s',
-    (_label, hasBeenActive, isFocused, networkTier, expected) => {
+    (_label, isActive, isFocused, networkTier, expected) => {
       mockUseIsFocused.mockReturnValue(isFocused);
       mockUseNetworkTier.mockReturnValue(networkTier);
 
-      renderHotTokens(hasBeenActive);
+      renderHotTokens(isActive, 'asset:BTC');
 
       expect(mockUseSocialFeed.mock.lastCall?.[1]?.enabled).toBe(expected);
     },

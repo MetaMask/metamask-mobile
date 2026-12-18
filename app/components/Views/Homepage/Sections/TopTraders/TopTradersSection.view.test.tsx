@@ -29,6 +29,7 @@ import { TopTradersSectionSelectorsIDs } from './TopTradersSection.testIds';
 import { getTopTraderCardTestId } from './components/TopTraderCard.testIds';
 import {
   act,
+  cleanup,
   fireEvent,
   screen,
   waitFor,
@@ -121,6 +122,7 @@ describeForPlatforms('Homepage TopTradersSection', () => {
   });
 
   afterEach(() => {
+    cleanup();
     __resetMockNetInfo();
     restoreHomeTopTradersSectionStore();
     disposeHomeTopTradersSectionQueryClient();

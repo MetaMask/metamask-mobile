@@ -8,7 +8,7 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import type { Position } from '@metamask/social-controllers';
+import type { Position } from '#app/core/Social';
 import { strings } from '../../../../../../locales/i18n';
 import TabsBar from '../../../../../component-library/components-temp/Tabs/TabsBar';
 import type { TabItem } from '../../../../../component-library/components-temp/Tabs/TabsBar/TabsBar.types';

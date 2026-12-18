@@ -4,27 +4,26 @@ import {
   type CaipAssetType,
   type CaipChainId,
 } from '@metamask/utils';
-import {
-  SOCIAL_FEED_CHANNELS,
-  type FeedItem as CoreFeedItem,
-  type FeedScope,
-  type FetchFeedOptions,
-  type FetchTokenFeedOptions,
-  type FetchTraderFeedOptions,
-  type SocialFeedRealtimeScope,
-  type TokenFeedChain,
-} from '@metamask/social-controllers';
+import type {
+  FeedItem,
+  FeedScope,
+  FetchFeedOptions,
+  FetchTokenFeedOptions,
+  FetchTraderFeedOptions,
+  TokenFeedChain,
+} from '../types';
+import type { SocialFeedRealtimeScope } from '../realtime/SocialRealtime';
 import {
   FEED_CAIP2_CHAINS,
   HYPERLIQUID_CAIP2_CHAIN_ID,
-} from './feed-constants';
-import { chainNameToId } from '../utils/chainMapping';
-import { HYPERLIQUID_CHAIN_NAME } from '../utils/perp';
+  chainNameToId,
+  HYPERLIQUID_CHAIN_NAME,
+} from './feedConstants';
 
 export type { FeedScope };
 
 /**
- * A slice of the social feed, as `SocialService:fetchFeed` filters it. Plain
+ * A slice of the social feed, as `fetchFeed` filters it. Plain
  * JSON, so it can also be a query key input and a navigation param.
  */
 export interface SocialFeedQuery {
@@ -68,13 +67,13 @@ export const isSocialFeedQuery = (
 type Paged = 'limit' | 'olderThan' | 'newerThan';
 
 /**
- * The messenger call a source resolves to, minus paging. `options` is also
+ * The endpoint a source resolves to, minus paging. `options` is also
  * what the query key is built from, so two sources that normalise to the same
  * request share one cache entry.
  */
 export type SocialFeedRequest =
   | {
-      action: 'SocialService:fetchFeed';
+      action: 'fetchFeed';
       options: { scope: FeedScope } & Pick<
         FetchFeedOptions,
         'profileId' | 'commentedOnly'
@@ -84,17 +83,17 @@ export type SocialFeedRequest =
         };
     }
   | {
-      action: 'SocialService:fetchTokenFeed';
+      action: 'fetchTokenFeed';
       options: Omit<FetchTokenFeedOptions, Paged>;
     }
   | {
-      action: 'SocialService:fetchTraderFeed';
+      action: 'fetchTraderFeed';
       options: Omit<FetchTraderFeedOptions, Paged>;
     };
 
 type FetchFeedRequestOptions = Extract<
   SocialFeedRequest,
-  { action: 'SocialService:fetchFeed' }
+  { action: 'fetchFeed' }
 >['options'];
 
 /** Token-route chains that list spot tokens. Hyperliquid is perp-only. */
@@ -186,7 +185,7 @@ const toQueryRequest = ({
   if (commentedOnly) {
     options.commentedOnly = true;
   }
-  return { action: 'SocialService:fetchFeed', options };
+  return { action: 'fetchFeed', options };
 };
 
 const toAssetFeedRequest = (assetId: string): SocialFeedRequest | null => {
@@ -201,7 +200,7 @@ const toAssetFeedRequest = (assetId: string): SocialFeedRequest | null => {
   if (assetNamespace === NATIVE_ASSET_NAMESPACE) {
     return FEED_CAIP2_CHAINS.includes(chainId)
       ? {
-          action: 'SocialService:fetchFeed',
+          action: 'fetchFeed',
           options: { scope: 'leaderboard', chains: [chainId] },
         }
       : null;
@@ -216,7 +215,7 @@ const toAssetFeedRequest = (assetId: string): SocialFeedRequest | null => {
     return null;
   }
   return {
-    action: 'SocialService:fetchTokenFeed',
+    action: 'fetchTokenFeed',
     options: {
       chain: tokenFeedChain,
       contractAddress: normaliseContractAddress(
@@ -239,7 +238,7 @@ const toLegacyRequest = (
       const symbol = source.symbol.trim();
       return symbol
         ? {
-            action: 'SocialService:fetchTokenFeed',
+            action: 'fetchTokenFeed',
             options: { chain: HYPERLIQUID_CHAIN_NAME, contractAddress: symbol },
           }
         : null;
@@ -250,7 +249,7 @@ const toLegacyRequest = (
         return null;
       }
       return {
-        action: 'SocialService:fetchTraderFeed',
+        action: 'fetchTraderFeed',
         options: source.commentedOnly
           ? { addressOrId, commentedOnly: true }
           : { addressOrId },
@@ -278,7 +277,7 @@ const coversEveryFeedChain = (chains: readonly CaipChainId[]): boolean =>
 const hasRealtimeChannel = (
   scope: FeedScope,
 ): scope is FeedScope & SocialFeedRealtimeScope =>
-  Object.prototype.hasOwnProperty.call(SOCIAL_FEED_CHANNELS, scope);
+  scope === 'all' || scope === 'trending';
 
 /**
  * The socket channel that streams a request, or `null` when none does. A feed
@@ -289,7 +288,7 @@ const hasRealtimeChannel = (
 export const toSocialFeedRealtimeScope = (
   request: SocialFeedRequest | null,
 ): SocialFeedRealtimeScope | null => {
-  if (request?.action !== 'SocialService:fetchFeed') {
+  if (request?.action !== 'fetchFeed') {
     return null;
   }
   const { scope } = request.options;
@@ -314,8 +313,13 @@ const isHyperliquidAsset = (chainName: string): boolean =>
  * The market id of a Hyperliquid row. Global-feed perp rows can arrive with an
  * empty `tokenAddress`, so the symbol wins.
  */
-const perpMarketOf = ({ tokenAddress, tokenSymbol }: SocialFeedAssetRef) =>
-  tokenSymbol?.trim() || tokenAddress.trim();
+const perpMarketOf = ({
+  tokenAddress,
+  tokenSymbol,
+}: SocialFeedAssetRef): string => {
+  const symbol = tokenSymbol?.trim();
+  return symbol?.length ? symbol : tokenAddress.trim();
+};
 
 /**
  * The CAIP-19 asset type a feed row is about, as the feed's `assetIds` filter
@@ -388,8 +392,8 @@ const toFeedChainId = (chainName: string): CaipChainId | undefined =>
  */
 export const toSocialFeedItemMatcher = (
   request: SocialFeedRequest | null,
-): ((item: CoreFeedItem) => boolean) | null => {
-  if (request?.action !== 'SocialService:fetchFeed') {
+): ((item: FeedItem) => boolean) | null => {
+  if (request?.action !== 'fetchFeed') {
     return null;
   }
   const { chains, assetIds, profileId, commentedOnly } = request.options;

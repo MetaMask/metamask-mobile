@@ -1,4 +1,4 @@
-import type { Position, Trade } from '@metamask/social-controllers';
+import type { Position, Trade, TradeAction } from '#app/core/Social';
 
 /**
  * Where a fill sits in its position's lifecycle.
@@ -12,7 +12,7 @@ import type { Position, Trade } from '@metamask/social-controllers';
  * shrank the position — `intent: 'exit'` covers both a partial trim and a full
  * close, which is why the feed used to announce "closed" for a 10% reduction.
  */
-export type TradeAction = 'opened' | 'added' | 'reduced' | 'closed';
+export type { TradeAction };
 
 /** True when the fill grows the position rather than shrinking it. */
 export const isEntryAction = (action: TradeAction): boolean =>
@@ -60,20 +60,13 @@ export function getTradeActionI18nKey(
 }
 
 /**
- * Client contract for responses from the live social API. The action is
- * optional because older responses can omit the presentation metadata.
- */
-type TradeWithAction = Trade & { action?: TradeAction };
-
-/**
  * Lifecycle stage for each of a position's fills, in the same order as
  * `position.trades`.
  */
 export function resolveTradeActions(
   position: Position,
 ): (TradeAction | undefined)[] {
-  const trades = position.trades as TradeWithAction[];
-  return trades.map((trade) => trade.action);
+  return position.trades.map((trade) => trade.action);
 }
 
 /**
@@ -91,5 +84,5 @@ export function resolveTradeAction(
   if (index === -1) {
     return undefined;
   }
-  return (position.trades[index] as TradeWithAction).action;
+  return position.trades[index].action;
 }

@@ -1,12 +1,15 @@
+import { strings } from '../../../../../locales/i18n';
 import {
   act,
+  cleanup,
   fireEvent,
-  render,
+  render as renderComponent,
   screen,
   waitFor,
 } from '@testing-library/react-native';
 import { useIsFocused } from '@react-navigation/native';
-import type { Position } from '@metamask/social-controllers';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { Position, SocialFeedQuery } from '#app/core/Social';
 import type { FlashListProps, ViewToken } from '@shopify/flash-list';
 import React from 'react';
 import { FlatList, StyleSheet, Text } from 'react-native';
@@ -20,7 +23,6 @@ import {
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../../util/deviceCapability';
 import { createSocialFeedEntrances } from '../data/socialFeedEntrances';
-import type { SocialFeedQuery } from '../data/socialFeedSource';
 import { useSocialFeed, type SocialFeedState } from '../data/useSocialFeed';
 import { useSocialLivePrices } from '../live/SocialLivePricesContext';
 import { mockOpenPerpsFeedItem } from '../mocks/socialV1Feed.mock';
@@ -28,10 +30,7 @@ import type { SocialFeedPageHandle, SocialV1FeedPost } from '../types';
 import FeedItemEntryAnimation from './FeedItemEntryAnimation';
 import type { SocialFeedInlineRow } from './SocialFeed.types';
 import { useSocialFeedRealtime } from './SocialFeedRealtime/SocialFeedRealtimeContext';
-import {
-  addPendingPost,
-  resetPendingPosts,
-} from '../../../Views/SocialLeaderboard/pendingPosts/pendingPostsStore';
+import { addPendingPost } from '../../../Views/SocialLeaderboard/pendingPosts/pendingPostsStore';
 import SocialFeedVirtualized, {
   REFRESH_MIN_DURATION_MS,
   getSocialFeedListItemType,
@@ -255,6 +254,13 @@ const realtimeState = (
   entrances: createSocialFeedEntrances(),
 });
 
+let client: QueryClient;
+const QueryWrapper = ({ children }: { children: React.ReactNode }) => (
+  <QueryClientProvider client={client}>{children}</QueryClientProvider>
+);
+const render = (view: React.ReactElement) =>
+  renderComponent(view, { wrapper: QueryWrapper });
+
 const renderFeed = (
   props: Partial<React.ComponentProps<typeof SocialFeedVirtualized>> = {},
 ) =>
@@ -296,10 +302,12 @@ describe('SocialFeedVirtualized', () => {
     mockUseSocialLivePrices.mockReturnValue(null);
     mockIsEntryHidden.mockReturnValue(false);
     mockViewerProfileId = undefined;
-    resetPendingPosts();
+    client = new QueryClient();
   });
 
   afterEach(() => {
+    cleanup();
+    client.clear();
     jest.useRealTimers();
     jest.restoreAllMocks();
   });
@@ -413,22 +421,22 @@ describe('SocialFeedVirtualized', () => {
       nearTop: true,
       holdNewPosts: false,
       filterPost,
-      maxPages: 10,
+      windowed: true,
     });
   });
 
   it('bounds loaded pages on global feeds while keeping profile and following unbounded', () => {
     renderFeed();
-    expect(lastFeedOptions()?.maxPages).toBe(10);
+    expect(lastFeedOptions()?.windowed).toBe(true);
 
     renderFeed({ scope: 'trending' });
-    expect(lastFeedOptions()?.maxPages).toBe(10);
+    expect(lastFeedOptions()?.windowed).toBe(true);
 
     renderFeed({ profileId: 'profile-1' });
-    expect(lastFeedOptions()?.maxPages).toBeUndefined();
+    expect(lastFeedOptions()?.windowed).toBe(false);
 
     renderFeed({ scope: 'following_v1' });
-    expect(lastFeedOptions()?.maxPages).toBeUndefined();
+    expect(lastFeedOptions()?.windowed).toBe(false);
   });
 
   it('restores the anchor post with its viewport offset when a page is evicted', async () => {
@@ -783,7 +791,23 @@ describe('SocialFeedVirtualized', () => {
     expect(lastFeedOptions()?.enabled).toBe(false);
   });
 
-  it('stops fetching offline and shows two placeholder posts', () => {
+  it('pauses an inactive pager tab even after its first activation', () => {
+    renderFeed({ enabled: true, isActive: false });
+
+    expect(lastFeedOptions()?.enabled).toBe(false);
+  });
+
+  it('reads the visible Perps feed with its native refresh control', () => {
+    renderFeed({
+      location: 'perps_market_details',
+      enabled: true,
+      isActive: false,
+    });
+
+    expect(lastFeedOptions()?.enabled).toBe(true);
+  });
+
+  it('stops fetching offline and replaces the cold skeleton with an offline state', () => {
     mockUseNetworkTier.mockReturnValue('NONE');
     mockUseSocialFeed.mockReturnValue(feedState({ dataUpdatedAt: undefined }));
 
@@ -796,10 +820,23 @@ describe('SocialFeedVirtualized', () => {
       [true, false, false],
       undefined,
     );
-    expect(
-      screen.getByTestId(getSocialFeedPostSkeletonTestId(1)),
-    ).toBeOnTheScreen();
-    expect(screen.queryByTestId(getSocialFeedPostSkeletonTestId(2))).toBeNull();
+    expect(screen.getByText(strings('offline_mode.title'))).toBeOnTheScreen();
+    expect(screen.queryByTestId(getSocialFeedPostSkeletonTestId(0))).toBeNull();
+  });
+
+  it('shows the offline message above inline rows after a failed first page', () => {
+    mockUseNetworkTier.mockReturnValue('NONE');
+    mockUseSocialFeed.mockReturnValue(
+      feedState({ dataUpdatedAt: undefined, error: 'feed down' }),
+    );
+
+    renderFeed({
+      inlineRows: [inlineRow('rail', 3)],
+      emptyState: <Text>nothing trending</Text>,
+    });
+
+    expect(screen.getByText(strings('offline_mode.title'))).toBeOnTheScreen();
+    expect(screen.queryByText('nothing trending')).not.toBeOnTheScreen();
   });
 
   it('holds new posts on slow cellular', () => {
@@ -1353,7 +1390,7 @@ describe('SocialFeedVirtualized', () => {
 
     const arrangePendingPost = () => {
       mockViewerProfileId = VIEWER;
-      addPendingPost({ ownerProfileId: VIEWER, post: pendingPost() });
+      addPendingPost(client, { ownerProfileId: VIEWER, post: pendingPost() });
     };
 
     it('pins the viewer’s pending post above the feed', () => {

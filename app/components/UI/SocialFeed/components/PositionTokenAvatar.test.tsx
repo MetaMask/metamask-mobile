@@ -6,7 +6,7 @@ import {
 } from '@metamask/design-system-react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import PositionTokenAvatar from './PositionTokenAvatar';
-import type { Position } from '@metamask/social-controllers';
+import type { Position } from '#app/core/Social';
 import BadgeWrapper from '../../../../component-library/components/Badges/BadgeWrapper';
 import BadgeNetwork from '../../../../component-library/components/Badges/Badge/variants/BadgeNetwork';
 import PerpsTokenLogo from '../../Perps/components/PerpsTokenLogo';

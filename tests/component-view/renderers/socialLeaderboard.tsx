@@ -671,7 +671,6 @@ function GifPickerSheetHarness() {
 
 /**
  * Renders the composer GIF picker through real Redux flag state.
- * Tests spy on Engine.controllerMessenger for the social GIF actions.
  */
 export function renderGifPickerSheet(
   options: RenderSocialLeaderboardOptions = {},

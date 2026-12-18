@@ -1,5 +1,5 @@
 import { formatAddressToAssetId } from '@metamask/bridge-controller';
-import type { Position } from '@metamask/social-controllers';
+import type { Position } from '#app/core/Social';
 import type { CaipAssetType } from '@metamask/utils';
 import { chainNameToId } from '../utils/chainMapping';
 import {

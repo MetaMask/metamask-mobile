@@ -1,7 +1,4 @@
-import type {
-  FeedItem as CoreFeedItem,
-  Trade,
-} from '@metamask/social-controllers';
+import type { FeedItem as CoreFeedItem, Trade } from '#app/core/Social';
 import { getPerpsDisplaySymbol } from '@metamask/perps-controller';
 import { caipChainIdToHex } from '../../Rewards/utils/formatUtils';
 import {
@@ -328,7 +325,7 @@ export function isFeedItemClosed(coreItem: CoreFeedItem): boolean {
 }
 
 /**
- * Maps a core `SocialService` feed item (`Position` + `actor` + `timestamp`)
+ * Maps a Social API feed item (`Position` + `actor` + `timestamp`)
  * into the presentation `FeedItem` consumed by `FeedItemRow`.
  *
  * Returns `null` for spot trades whose chain we can't map to a CAIP id — the
