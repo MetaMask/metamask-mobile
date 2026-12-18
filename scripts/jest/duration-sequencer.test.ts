@@ -16,6 +16,11 @@ interface TestLike {
   };
 }
 
+interface SequencerWithCache {
+  hasFailed: (test: TestLike) => boolean;
+  time: (test: TestLike) => number | undefined;
+}
+
 const makeTests = (relativePaths: string[]): TestLike[] =>
   relativePaths.map((relativePath) => ({
     path: path.join(REPO_ROOT, relativePath),
@@ -143,8 +148,8 @@ describe('DurationWeightedSequencer', () => {
     const unordered = makeTests([heaviest, lighter, failedSuite]);
     const failedPath = path.join(REPO_ROOT, failedSuite);
     jest
-      .spyOn(sequencer, 'hasFailed')
-      .mockImplementation((test: TestLike) => test.path === failedPath);
+      .spyOn(sequencer as unknown as SequencerWithCache, 'hasFailed')
+      .mockImplementation((test) => test.path === failedPath);
 
     const sorted = sequencer
       .sort(unordered)
@@ -160,8 +165,8 @@ describe('DurationWeightedSequencer', () => {
     const unordered = makeTests([heaviest, cachedSuite]);
     const cachedPath = path.join(REPO_ROOT, cachedSuite);
     jest
-      .spyOn(sequencer, 'time')
-      .mockImplementation((test: TestLike) =>
+      .spyOn(sequencer as unknown as SequencerWithCache, 'time')
+      .mockImplementation((test) =>
         test.path === cachedPath ? 999_999 : undefined,
       );
 
@@ -192,24 +197,24 @@ describe('DurationWeightedSequencer', () => {
         },
       }));
 
-    it('falls back to TestSequencer when the snapshot file is missing', () => {
+    it('falls back to TestSequencer when the snapshot file is missing', async () => {
       const sequencer = new DurationWeightedSequencer();
       const baseSequencer = new TestSequencer();
       const tempTests = makeTempTests(tempDir);
+      const expected = await baseSequencer.shard(tempTests as never, {
+        shardIndex: 1,
+        shardCount: 2,
+      });
 
       expect(
         sequencer
           .shard(tempTests, { shardIndex: 1, shardCount: 2 })
           .map((suite: TestLike) => suite.path),
-      ).toEqual(
-        baseSequencer
-          .shard(tempTests as never, { shardIndex: 1, shardCount: 2 })
-          .map((suite: { path: string }) => suite.path),
-      );
+      ).toEqual(expected.map((suite) => suite.path));
       expect(sequencer.sort([...tempTests])).toHaveLength(tempTests.length);
     });
 
-    it('falls back to TestSequencer when the snapshot file contains invalid JSON', () => {
+    it('falls back to TestSequencer when the snapshot file contains invalid JSON', async () => {
       const snapshotDir = path.join(tempDir, 'scripts', 'jest');
       fs.mkdirSync(snapshotDir, { recursive: true });
       fs.writeFileSync(
@@ -219,16 +224,16 @@ describe('DurationWeightedSequencer', () => {
       const sequencer = new DurationWeightedSequencer();
       const baseSequencer = new TestSequencer();
       const tempTests = makeTempTests(tempDir);
+      const expected = await baseSequencer.shard(tempTests as never, {
+        shardIndex: 2,
+        shardCount: 2,
+      });
 
       expect(
         sequencer
           .shard(tempTests, { shardIndex: 2, shardCount: 2 })
           .map((suite: TestLike) => suite.path),
-      ).toEqual(
-        baseSequencer
-          .shard(tempTests as never, { shardIndex: 2, shardCount: 2 })
-          .map((suite: { path: string }) => suite.path),
-      );
+      ).toEqual(expected.map((suite) => suite.path));
       expect(sequencer.sort([...tempTests])).toHaveLength(tempTests.length);
     });
   });
