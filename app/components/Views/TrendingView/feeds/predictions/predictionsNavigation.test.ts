@@ -3,6 +3,7 @@ import {
   type PredictEntryActions,
 } from '../../../../UI/PredictNext';
 import {
+  navigateToExploreSport,
   navigateToExplorePredictionsList,
   navigateToPredictionsList,
 } from './predictionsNavigation';
@@ -100,5 +101,14 @@ describe('navigateToPredictionsList', () => {
       category: 'trending',
       entryPoint: PredictEventValues.ENTRY_POINT.EXPLORE,
     });
+  });
+});
+it('attributes a sport entry to Explore', () => {
+  const openPredict = createOpenPredict();
+  navigateToExploreSport(openPredict, { id: 'tennis' });
+  expect(openPredict).toHaveBeenCalledWith({
+    type: 'sport',
+    sport: { id: 'tennis' },
+    entryPoint: 'explore',
   });
 });

@@ -1050,3 +1050,45 @@ describe('parsePredictVenueCatalog', () => {
     expectInvalidCatalog(createCatalog({ venueId: 'polymarket' }));
   });
 });
+
+describe('Explore sports', () => {
+  it('keeps the first usable sport per id in server order and resolves only available screens', () => {
+    const tennis = { id: 'tennis', title: 'Tennis', feed: 'tennis-games' };
+    const football = {
+      id: 'football',
+      title: 'Football',
+      feed: 'football-games',
+      screen: 'football',
+    };
+    const catalog = parsePredictVenueCatalog(
+      createCatalog({
+        feeds: {
+          'football-games': 'football-feed',
+          'tennis-games': 'tennis-feed',
+        },
+        screens: [
+          {
+            id: 'football',
+            title: 'Football',
+            tabs: [{ id: 'games', title: 'Games', feed: 'football-games' }],
+          },
+        ],
+        exploreSports: [
+          null,
+          { ...tennis, title: ' ' },
+          { ...football, feed: 'missing' },
+          { ...tennis, screen: 'missing' },
+          football,
+          { ...football, title: 'Duplicate' },
+        ],
+      }),
+      venueId,
+    );
+    expect(catalog.exploreSports).toEqual([tennis, football]);
+  });
+  it('accepts older catalogs without Explore sports', () => {
+    expect(
+      parsePredictVenueCatalog(createCatalog(), venueId).exploreSports,
+    ).toBeUndefined();
+  });
+});
