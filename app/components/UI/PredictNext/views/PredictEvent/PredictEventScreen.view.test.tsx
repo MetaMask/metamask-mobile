@@ -1514,7 +1514,7 @@ describe('PredictEventScreen', () => {
     const view = renderPredictEventScreen(routeParams);
 
     expect(
-      await view.findByTestId(EventMarketListTestIds.MARKETS_TAB),
+      await view.findByTestId(MarketStandardCardTestIds.card('dodgers')),
     ).toBeOnTheScreen();
     const list = within(view.getByTestId(EventMarketListTestIds.ROOT));
     const titles = list.getAllByTestId(MarketStandardCardTestIds.TITLE_PATTERN);
@@ -1561,7 +1561,9 @@ describe('PredictEventScreen', () => {
     const view = renderPredictEventScreen(routeParams);
 
     await view.findByTestId(PredictEventScreenTestIds.GAME_HEADER);
-    await view.findByTestId(EventMarketListTestIds.MARKETS_TAB);
+    await view.findByTestId(
+      MarketStandardCardTestIds.card('nfl-composite-away-market'),
+    );
 
     expect(
       view.getByTestId(
@@ -2004,7 +2006,7 @@ describe('PredictEventScreen', () => {
     });
     const view = renderPredictEventScreen(routeParams);
 
-    await view.findByTestId(EventMarketListTestIds.MARKETS_TAB);
+    await view.findByTestId(MarketStandardCardTestIds.title('dodgers'));
     fireEvent.press(
       view.getByTestId(MarketStandardCardTestIds.title('dodgers')),
     );
@@ -2191,7 +2193,7 @@ describe('PredictEventScreen', () => {
     });
     const view = renderPredictEventScreen(routeParams);
 
-    await view.findByTestId(EventMarketListTestIds.MARKETS_TAB);
+    await view.findByTestId(MarketStandardCardTestIds.title('dodgers'));
     fireEvent.press(
       view.getByTestId(MarketStandardCardTestIds.title('dodgers')),
     );
@@ -2216,7 +2218,7 @@ describe('PredictEventScreen', () => {
     });
     const view = renderPredictEventScreen(routeParams);
 
-    await view.findByTestId(EventMarketListTestIds.MARKETS_TAB);
+    await view.findByTestId(MarketStandardCardTestIds.title('dodgers'));
     fireEvent.press(
       view.getByTestId(MarketStandardCardTestIds.title('dodgers')),
     );
@@ -2232,7 +2234,7 @@ describe('PredictEventScreen', () => {
     resolveEvent(createMultiMarketEvent());
     const view = renderPredictEventScreen(routeParams);
 
-    await view.findByTestId(EventMarketListTestIds.MARKETS_TAB);
+    await view.findByTestId(MarketStandardCardTestIds.title('dodgers'));
 
     expect(
       view.queryByTestId(PredictEventScreenTestIds.EVENT_RULES_BUTTON),
@@ -2248,7 +2250,7 @@ describe('PredictEventScreen', () => {
   it('keeps Outcome presses inside the Event Screen', async () => {
     resolveEvent(createMultiMarketEvent());
     const view = renderPredictEventScreen(routeParams);
-    await view.findByTestId(EventMarketListTestIds.MARKETS_TAB);
+    await view.findByTestId(MarketStandardCardTestIds.title('dodgers'));
     const serviceCallCount = messengerCall.mock.calls.length;
 
     fireEvent.press(

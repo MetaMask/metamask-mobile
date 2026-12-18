@@ -1,4 +1,5 @@
 import { RouteProp, type NavigationProp } from '@react-navigation/native';
+import type { BackupFlowContext } from '../../../util/onboarding/backupFlow.types';
 
 /**
  * Route params for ManualBackupStep1
@@ -23,6 +24,7 @@ export interface ManualBackupStep1Params {
    * the correct SRP from the keyring and to record per-SRP backup status.
    */
   keyringId?: string;
+  backupFlowContext?: BackupFlowContext;
 }
 
 /**
@@ -37,6 +39,7 @@ export interface ManualBackupStep2Params {
   isNewWallet?: boolean;
   /** See {@link ManualBackupStep1Params.keyringId}. */
   keyringId?: string;
+  backupFlowContext?: BackupFlowContext;
 }
 
 /**

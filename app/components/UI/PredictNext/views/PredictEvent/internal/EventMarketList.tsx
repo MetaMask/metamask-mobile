@@ -16,7 +16,6 @@ import {
   ButtonVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import TabsBar from '../../../../../../component-library/components-temp/Tabs/TabsBar';
 import { useNetworkTier } from '../../../../../../hooks/useNetworkTier';
 import { selectPrivacyMode } from '../../../../../../selectors/preferencesController';
 import { getHardwareTier } from '../../../../../../util/deviceCapability';
@@ -63,6 +62,7 @@ import {
 } from './EventMarketLayoutSectionHeader';
 import { getMarketLayoutTitle } from './marketLayoutTitles';
 import { EventMarketListTestIds } from './EventMarketList.testIds';
+import { EventMarketTabsBar } from './EventMarketTabsBar';
 import { useEventPositions } from './useEventPositions';
 import { TOP_CHART_MARKET_LIMIT } from './selectTopChartMarkets';
 import {
@@ -430,7 +430,7 @@ const toMarketTabs = (
 
   return tabs.map((tab, tabIndex) => ({
     key: `${LAYOUT_TAB_PREFIX}${tab.key}`,
-    label: getMarketLayoutTitle(tab.key),
+    label: getMarketLayoutTitle(tab.key, event.sports?.sport.id),
     testID: EventMarketListTestIds.layoutTab(tab.key),
     sections: tab.sections.map((section, index) => ({
       stateKey: JSON.stringify([tab.key, section.key]),
@@ -452,6 +452,7 @@ const useMarketTabs = (event: PredictEvent): MarketTab[] => {
     projection: MarketLayoutProjection;
     flatRows: readonly MarketGroupProjection[];
     isGame: boolean;
+    sportId?: string;
     tabs: MarketTab[];
   } | null>(null);
 
@@ -475,10 +476,12 @@ const useMarketTabs = (event: PredictEvent): MarketTab[] => {
               projection.remainingMarkets,
             );
     const isGame = Boolean(getEventGame(event));
+    const sportId = event.sports?.sport.id;
     const reuseTabs =
       cached?.projection === projection &&
       cached?.flatRows === flatRows &&
-      cached?.isGame === isGame;
+      cached?.isGame === isGame &&
+      cached?.sportId === sportId;
     const tabs =
       reuseTabs && cached
         ? cached.tabs
@@ -488,6 +491,7 @@ const useMarketTabs = (event: PredictEvent): MarketTab[] => {
       projection,
       flatRows,
       isGame,
+      sportId,
       tabs,
     };
     return tabs;
@@ -823,6 +827,7 @@ const EventMarketListContent = ({
     [],
   );
   const game = getEventGame(event);
+  const sportId = event.sports?.sport.id;
   const logoVariant = getEventTeamLogoVariant(event);
   const renderMarket = useCallback(
     (projection: Exclude<ContentRow, { type: 'position' }>) => {
@@ -831,6 +836,7 @@ const EventMarketListContent = ({
           <EventMarketLayoutSectionHeader
             stateKey={projection.stateKey}
             section={projection.section}
+            sportId={sportId}
             showDivider={projection.index > 0}
             open={projection.open}
             onToggle={handleSectionToggle}
@@ -933,15 +939,16 @@ const EventMarketListContent = ({
     },
     [
       game,
-      logoVariant,
       handleGroupMarketSelect,
       handlePeriodSelect,
       handleSectionToggle,
       handleViewAll,
+      logoVariant,
       onOrder,
       onRulesPress,
       onSelectMarketInGroup,
       selectedMarketIds,
+      sportId,
     ],
   );
   const renderRow = useCallback(
@@ -978,14 +985,17 @@ const EventMarketListContent = ({
       ListHeaderComponent={
         <Box>
           {children}
-          {tabs.length > 0 ? (
-            <TabsBar
-              testID={EventMarketListTestIds.TABS}
-              className="-mx-4 mb-4"
+          {/* One tab needs no bar; it still takes the bar's 16px gap, as the
+              first section has no divider above it. No tabs means no
+              content, so there is nothing to space. */}
+          {tabs.length > 1 ? (
+            <EventMarketTabsBar
               tabs={tabs}
               activeIndex={tabs.findIndex((tab) => tab.key === activeTab)}
               onTabPress={(index) => setSelectedTab(tabs[index].key)}
             />
+          ) : tabs.length === 1 ? (
+            <Box testID={EventMarketListTestIds.TABS_GAP} className="mb-4" />
           ) : null}
         </Box>
       }

@@ -11547,7 +11547,6 @@
       "network_fee": "Netzwerk-Gebühr",
       "bridge_fee": "Gebühr für Bridge-Anbieter",
       "provider_fee": "Anbietergebühr",
-      "lighter_fee": "Lighter-Gebühr",
       "sending": "Senden"
     },
     "title": {

@@ -127,7 +127,7 @@ describe('BridgeController Init', () => {
         get hasProperties(): boolean {
           return false;
         },
-      } as unknown as AnalyticsTrackingEvent),
+      }),
     });
   });
 
@@ -368,7 +368,7 @@ describe('BridgeController Init', () => {
       const url = new URL('http://localhost:3000/getBatchQuoteStream');
       const options = { headers: { 'Content-Type': 'application/json' } };
 
-      handleBridgeFetch(url, options);
+      await handleBridgeFetch(url, options);
       expect(expoFetch).toHaveBeenCalledWith(url.toString(), options);
       expect(swapQuoteFetchTrace.mark).not.toHaveBeenCalled();
       expect(swapQuoteFetchTrace.markStreamRequest).not.toHaveBeenCalled();
@@ -414,8 +414,8 @@ describe('BridgeController Init', () => {
         'http://localhost:3000/getTokens',
         { headers: { 'Content-Type': 'application/json' } },
       ],
-    ])('should use handleFetch if the url is %s', (url, options) => {
-      handleBridgeFetch(url, options);
+    ])('should use handleFetch if the url is %s', async (url, options) => {
+      await handleBridgeFetch(url, options);
       expect(handleFetch).toHaveBeenCalledWith(url.toString(), options);
     });
 
