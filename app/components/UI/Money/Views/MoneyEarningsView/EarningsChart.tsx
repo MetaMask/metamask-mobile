@@ -144,9 +144,7 @@ const EarningsChart = ({
     if (isError) {
       return (
         <Box
-          alignItems={BoxAlignItems.Center}
-          justifyContent={BoxJustifyContent.Center}
-          className="h-40 gap-3 px-4"
+          className="h-40 items-center justify-center gap-3 px-4"
           testID={MoneyEarningsViewTestIds.ERROR}
         >
           <Text
@@ -161,6 +159,7 @@ const EarningsChart = ({
             variant={ButtonVariant.Secondary}
             size={ButtonSize.Sm}
             onPress={onRetry}
+            className="justify-center self-center"
           >
             {strings('money.earnings.retry')}
           </Button>

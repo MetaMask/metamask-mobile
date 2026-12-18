@@ -93,12 +93,12 @@ jest.mock('../../../hooks/useSwitchTokens', () => ({
 }));
 
 jest.mock('../../../hooks/useBridgeSession', () => ({
-  useBridgeSession: jest.fn().mockReturnValue({
-    latestSourceBalance: undefined,
-  }),
+  useBridgeSession: jest.fn(),
 }));
 
 import { useSelector } from 'react-redux';
+import { useBridgeSession } from '../../../hooks/useBridgeSession';
+import { BridgeTabKey } from '../BridgeView.constants';
 import { useLiveTokenFiatRate } from '../../../hooks/useLiveTokenFiatRate';
 const mockUseSelector = jest.mocked(useSelector);
 
@@ -145,6 +145,10 @@ describe('useRecurringBuySwapInputs', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockIsHardwareWallet = false;
+    jest.mocked(useBridgeSession).mockReturnValue({
+      latestSourceBalance: undefined,
+      renderedTab: BridgeTabKey.Recurring,
+    } as unknown as ReturnType<typeof useBridgeSession>);
     jest.mocked(useRecurringOrderMinAmount).mockReturnValue({
       formattedMinAmountInSelectedCurrency: '$50.00',
       hasError: false,
@@ -290,6 +294,17 @@ describe('useRecurringBuySwapInputs', () => {
 
     it('never requests a quote for a hardware wallet account', () => {
       mockIsHardwareWallet = true;
+
+      renderRecurringBuySwapInputsHook(validInputs, ENABLED_CHAIN_IDS);
+
+      expect(mockUpdateQuoteParams).not.toHaveBeenCalled();
+    });
+
+    it('does not request a quote while another tab is rendered', () => {
+      jest.mocked(useBridgeSession).mockReturnValue({
+        latestSourceBalance: undefined,
+        renderedTab: BridgeTabKey.Limit,
+      } as unknown as ReturnType<typeof useBridgeSession>);
 
       renderRecurringBuySwapInputsHook(validInputs, ENABLED_CHAIN_IDS);
 

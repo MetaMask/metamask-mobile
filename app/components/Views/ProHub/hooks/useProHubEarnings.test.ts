@@ -1,10 +1,13 @@
 import { renderHook } from '@testing-library/react-native';
-import { MOCK_BENEFIT_EARNINGS } from '../ProHub.constants';
 import { useMoneyAccountPlusBenefits } from './useMoneyAccountPlusBenefits';
 import { useProHubEarnings } from './useProHubEarnings';
 
 jest.mock('./useProHubTotalEarnings', () => ({
   useProHubTotalEarnings: () => ({ amount: '$192.34', isLoading: false }),
+}));
+
+jest.mock('./useProHubCardEarnings', () => ({
+  useProHubCardEarnings: () => ({ amount: '$14.25', isLoading: false }),
 }));
 
 jest.mock('./useMoneyAccountPlusBenefits', () => ({
@@ -33,7 +36,7 @@ describe('useProHubEarnings', () => {
 
     expect(result.current).toEqual({
       money: '$192.34',
-      card: MOCK_BENEFIT_EARNINGS.card,
+      card: '$14.25',
       swaps: '$1.23',
       perps: '$50.01',
       predict: '$0.25',
@@ -49,7 +52,7 @@ describe('useProHubEarnings', () => {
 
     expect(result.current).toEqual({
       money: '$192.34',
-      card: MOCK_BENEFIT_EARNINGS.card,
+      card: '$14.25',
       swaps: '$0.00',
       perps: '$0.00',
       predict: '$0.00',

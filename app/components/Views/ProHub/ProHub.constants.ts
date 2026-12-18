@@ -2,8 +2,6 @@ import { IconName } from '@metamask/design-system-react-native';
 import Routes from '../../../constants/navigation/Routes';
 
 export interface ProHubStats {
-  /** Formatted currency string for mUSD back earnings. */
-  musdBack: string;
   /** Share of spend returned as mUSD, as a percentage. */
   musdBackRate: number;
 }
@@ -28,14 +26,11 @@ export interface AlsoIncludedItem {
 
 // TODO: replace with real API data once the membership endpoint is available.
 export const MOCK_PRO_HUB_STATS: ProHubStats = {
-  musdBack: '$0.00',
   musdBackRate: 3,
 };
 
-// Card earnings use the same mock as the hub row until cashback data is available.
-export const MOCK_BENEFIT_EARNINGS = {
-  card: MOCK_PRO_HUB_STATS.musdBack,
-} as const;
+/** mUSD cashback rate label for Pro Hub screens, for example `3%`. */
+export const MUSD_BACK_RATE_LABEL = `${MOCK_PRO_HUB_STATS.musdBackRate}%`;
 
 // TODO: replace with real data. Interest earned this month on Money, and card
 // spend so far this month in USD.

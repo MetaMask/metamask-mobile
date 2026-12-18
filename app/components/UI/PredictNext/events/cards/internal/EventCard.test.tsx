@@ -41,6 +41,18 @@ const event = (): PredictEvent => ({
 });
 
 describe('EventCard.Root', () => {
+  it('grows to fill the height its container gives it', () => {
+    render(
+      <EventCard.Root testID="card-root" className="gap-3 py-4">
+        <EventCard.Title>Election winner</EventCard.Title>
+      </EventCard.Root>,
+    );
+
+    expect(
+      StyleSheet.flatten(screen.getByTestId('card-root').props.style),
+    ).toMatchObject({ flexGrow: 1 });
+  });
+
   it('uses the elevated1 surface, 20pt radius, muted border, and default padding', () => {
     render(
       <EventCard.Root testID="card-root">
@@ -208,6 +220,31 @@ describe('EventCard primitives', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
+  it('pins the volume footer to the bottom of the card with an auto top margin', () => {
+    render(
+      <EventCard.Root testID="card-root">
+        <EventCard.VolumeFooter
+          volume="4200000"
+          onPress={jest.fn()}
+          testID="volume-footer"
+          volumeTestID="volume-text"
+        />
+      </EventCard.Root>,
+    );
+
+    // The touch target's wrapper carries the margin, so walk up to the first ancestor that has one.
+    let node = screen.getByTestId('volume-footer').parent;
+    while (
+      node &&
+      StyleSheet.flatten(node.props.style)?.marginTop === undefined
+    ) {
+      node = node.parent;
+    }
+    expect(StyleSheet.flatten(node?.props.style)).toMatchObject({
+      marginTop: 'auto',
+    });
+  });
+
   it('renders no volume footer without a volume', () => {
     render(
       <EventCard.VolumeFooter
@@ -333,7 +370,7 @@ describe('EventCard.OutcomeRow', () => {
     expect(screen.getByLabelText('Election winner, Yes 42%')).toBeOnTheScreen();
   });
 
-  it.each([undefined, '0', '-0.1'])(
+  it.each([undefined, '0', '-0.1', '1'])(
     'shows a disabled neutral "-" pill and price unavailable label when Ask Price is %p',
     (askPrice) => {
       const onOrder = jest.fn();
@@ -358,6 +395,18 @@ describe('EventCard.OutcomeRow', () => {
 
       fireEvent.press(pill);
       expect(onOrder).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['0.003', '<1%'],
+    ['0.999', '>99%'],
+  ])(
+    'keeps a sub-cent or near-one Ask Price of %s open as %s',
+    (askPrice, expected) => {
+      renderRow({ askPrice });
+
+      expect(screen.getByText(expected)).toBeOnTheScreen();
     },
   );
 

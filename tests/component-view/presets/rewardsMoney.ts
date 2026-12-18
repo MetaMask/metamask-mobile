@@ -13,10 +13,6 @@ import type {
 import { initialState as pointsRewardsInitialState } from '../../../app/reducers/rewards';
 import { initialState as rewardsMoneyInitialState } from '../../../app/reducers/rewardsMoney';
 import type { MoneyDashboardPersona } from '../../../app/reducers/rewardsMoney/selectors';
-import {
-  SOCIAL_V1_AB_KEY,
-  SocialV1Variant,
-} from '../../../app/constants/socialV1';
 import { createStateFixture } from '../stateFixture';
 import {
   MONAD_MAINNET_CHAIN_ID,
@@ -464,6 +460,13 @@ export function earningRow(index: number): LedgerEarningEntryDto {
   };
 }
 
+export function referralEarningRow(index: number): LedgerEarningEntryDto {
+  return {
+    ...earningRow(index),
+    earning_origin_type: 'REFERRAL_REV_SHARE',
+  };
+}
+
 export const EARNINGS_HISTORY_ROW: LedgerEntryDto = earningRow(0);
 
 export const CASHBACK_LEDGER_FIXTURE: LedgerEarningEntryDto[] = Array.from(
@@ -689,6 +692,8 @@ export interface RewardsMoneyViewStateOptions {
    * is still running.
    */
   claimWaitUntil?: number;
+  /** Cached `GET /earnings/ledger` referral earnings first page. */
+  referralEarningsLedger?: LedgerEarningEntryDto[];
 }
 
 /**
@@ -717,6 +722,7 @@ export function rewardsMoneyViewState({
   vipSubscription = false,
   socialV1 = true,
   supportPreferenceSaved = false,
+  referralEarningsLedger,
 }: RewardsMoneyViewStateOptions = {}) {
   const profileId = REWARDS_MONEY_PROFILE_ID;
   const referralMe = seedReferralMe
@@ -764,7 +770,6 @@ export function rewardsMoneyViewState({
       enabled: true,
       minimumVersion: '1.0.0',
     };
-    remoteFeatureFlags[SOCIAL_V1_AB_KEY] = SocialV1Variant.Treatment;
   }
 
   return createStateFixture()
@@ -806,6 +811,13 @@ export function rewardsMoneyViewState({
         pendingReferralCode,
         answeredReferralCode,
         isReferralLinkPending,
+        ...(referralEarningsLedger === undefined
+          ? {}
+          : {
+              referralEarningsLedger: {
+                [profileId]: referralEarningsLedger,
+              },
+            }),
         ...(claimWaitUntil === undefined
           ? {}
           : {

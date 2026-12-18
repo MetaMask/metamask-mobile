@@ -4054,7 +4054,7 @@
         "no_transactions": "Bisher noch keine {{type}}-Transaktionen. Ihre Handelshistorie wird hier angezeigt"
       }
     },
-    "risk_disclaimer": "Perp-Kontrakte bergen erhebliche Risiken, und es besteht die Möglichkeit, dass Sie plötzlich und ohne Vorwarnung Ihre gesamte Investition verlieren. Der Handel erfolgt vollständig auf Ihr eigenes Risiko. Bereitgestellt von {{source}}. Kurschart bereitgestellt von",
+    "risk_disclaimer": "Perp-Kontrakte bergen erhebliche Risiken, und es besteht die Möglichkeit, dass Sie plötzlich und ohne Vorwarnung Ihre gesamte Investition verlieren. Der Handel erfolgt vollständig auf Ihr eigenes Risiko. Kurschart bereitgestellt von",
     "order_book": {
       "title": "Order-Buch",
       "bids": "Geldkurse",
@@ -11547,7 +11547,6 @@
       "network_fee": "Netzwerk-Gebühr",
       "bridge_fee": "Gebühr für Bridge-Anbieter",
       "provider_fee": "Anbietergebühr",
-      "lighter_fee": "Lighter-Gebühr",
       "sending": "Senden"
     },
     "title": {

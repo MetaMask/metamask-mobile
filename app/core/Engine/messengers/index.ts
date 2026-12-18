@@ -18,6 +18,7 @@ import {
   getBackendWebSocketServiceInitMessenger,
   getAccountActivityServiceMessenger,
   getOHLCVServiceMessenger,
+  getLaunchpadTokenDetailsServiceMessenger,
 } from './core-backend';
 import {
   getCronjobControllerMessenger,
@@ -430,6 +431,10 @@ export const MESSENGER_FACTORIES = {
   },
   OHLCVService: {
     getMessenger: getOHLCVServiceMessenger,
+    getInitMessenger: noop,
+  },
+  LaunchpadTokenDetailsService: {
+    getMessenger: getLaunchpadTokenDetailsServiceMessenger,
     getInitMessenger: noop,
   },
   ProfileMetricsController: {

@@ -2,6 +2,7 @@ import type {
   ApyHistoryDailyApy,
   ApyHistoryResponse,
   InterestHistoryResponse,
+  PositionResponse,
   VaultCompositionResponse,
 } from '@metamask/money-account-api-data-service';
 import Engine from '../../../app/core/Engine';
@@ -27,6 +28,18 @@ const messengerCall = (
 const pristineMessengerImplementation = messengerCall.getMockImplementation();
 let earningsMessengerMockActive = false;
 let allocationMessengerMockActive = false;
+
+const STANDARD_POSITIONS_RESPONSE = {
+  positions: [
+    {
+      vault_key: 'standard',
+      current_value_usd: '100',
+    },
+  ],
+} as PositionResponse;
+
+let positionsResponse: PositionResponse | Promise<PositionResponse> =
+  STANDARD_POSITIONS_RESPONSE;
 
 const moneyHistoricalVaultApyDailyPoints: ApyHistoryDailyApy[] = [
   {
@@ -172,6 +185,7 @@ export const withHistoricalApyVaultOverride = (
 
 interface SetupMoneyEarningsApiMockOptions {
   response?: InterestHistoryResponse | Record<string, unknown>;
+  positionsResponse?: PositionResponse | Promise<PositionResponse>;
   status?: number;
   onRequest?: (url: string) => void;
 }
@@ -180,8 +194,12 @@ interface SetupMoneyAllocationApiMockOptions {
   compositionResponse?:
     | VaultCompositionResponse
     | Record<string, unknown>
-    | null;
-  historicalApyResponse?: ApyHistoryResponse | Record<string, unknown>;
+    | null
+    | Promise<VaultCompositionResponse | Record<string, unknown> | null>;
+  historicalApyResponse?:
+    | ApyHistoryResponse
+    | Record<string, unknown>
+    | Promise<ApyHistoryResponse | Record<string, unknown>>;
   status?: number;
   compositionStatus?: number;
   historicalApyStatus?: number;
@@ -200,6 +218,10 @@ const callPristineMessenger = async (
 const setupMoneyApiMessengerMock = (): void => {
   messengerCall.mockImplementation(
     async (action: string, ...args: unknown[]) => {
+      if (action === 'MoneyAccountApiDataService:fetchPositions') {
+        return await positionsResponse;
+      }
+
       if (action === 'MoneyAccountApiDataService:fetchVaultComposition') {
         const [address, options] = args as [
           string | undefined,
@@ -300,9 +322,11 @@ const restoreMoneyApiMessengerMockIfUnused = (): void => {
 
 export const setupMoneyEarningsApiMock = ({
   response = moneyHistoricalEarningsResponse,
+  positionsResponse: nextPositionsResponse = STANDARD_POSITIONS_RESPONSE,
   status = 200,
   onRequest,
 }: SetupMoneyEarningsApiMockOptions = {}): void => {
+  positionsResponse = nextPositionsResponse;
   earningsMessengerMockActive = true;
   setupMoneyApiMessengerMock();
   MONEY_EARNINGS_ORIGINS.forEach((origin) => {
@@ -314,6 +338,7 @@ export const setupMoneyEarningsApiMock = ({
 };
 
 export const clearMoneyEarningsApiMocks = (): void => {
+  positionsResponse = STANDARD_POSITIONS_RESPONSE;
   earningsMessengerMockActive = false;
   restoreMoneyApiMessengerMockIfUnused();
   MONEY_EARNINGS_ORIGINS.forEach((origin) => {

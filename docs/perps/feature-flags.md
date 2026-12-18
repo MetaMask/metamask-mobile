@@ -59,12 +59,12 @@ Redux key, selector, env fallback and default (flag missing, a field of the wron
 | `perpsDefaultPayTokenWhenNoBalanceEnabled`         | `selectPerpsDefaultPayTokenWhenNoBalanceEnabledFlag` | none                                           | true    |
 
 - Scale, TWAP, Chase, position-modify preview and cross margin are independent. Enabling one enables no other.
-- Social UI gates on `usePerpsSocialEnabled`, never on the flag. It is true only when `perpsSocialEnabled` is on and the user is in the Social V1 treatment (`socialAiTSA1122AbtestSocialBundleV1`). Non-React code uses `selectIsPerpsSocialEnabled`.
+- Social UI gates on `usePerpsSocialEnabled`, never on the flag. It is true only when `perpsSocialEnabled` is on and the Social kill switch (`aiSocialLeaderboardEnabled`) is on. Non-React code uses `selectIsPerpsSocialEnabled`.
 - Lighter is selectable only when `MM_PERPS_LIGHTER_PROVIDER_ENABLED` is `true` at build time and `selectPerpsLighterProviderEnabledFlag` is true. See [lighter-api-keys.md](./lighter-api-keys.md). Core reads the same remote flag; see Core [contracts/feature-flags.md](https://github.com/MetaMask/core/blob/main/packages/perps-controller/docs/contracts/feature-flags.md).
 - Mobile always passes `useTerminalApi: true` on market and price fetches; the former `perpsTerminalBackendEnabled` flag is retired. The schema-v4 snapshot is not a flag; see [Env passed to Core](#env-passed-to-core).
 - `vipProgramEnabled` is not a Perps selector. `selectVipProgramEnabled` drives `RewardsController`'s `isVipDisabled`, which changes the Perps fee discount indirectly.
 
-Code: `app/components/UI/Perps/selectors/featureFlags/index.ts`; `app/components/UI/Perps/hooks/usePerpsSocialEnabled.ts`; `app/constants/socialV1.ts` `SOCIAL_V1_AB_KEY`; `app/components/UI/Perps/hooks/usePerpsProvider.ts`; `app/selectors/featureFlagController/vipProgram/index.ts` `selectVipProgramEnabled`; `app/core/Engine/controllers/rewards-controller/index.ts`.
+Code: `app/components/UI/Perps/selectors/featureFlags/index.ts`; `app/components/UI/Perps/hooks/usePerpsSocialEnabled.ts`; `app/selectors/featureFlagController/socialLeaderboard/index.ts` `selectSocialLeaderboardEnabled`; `app/components/UI/Perps/hooks/usePerpsProvider.ts`; `app/selectors/featureFlagController/vipProgram/index.ts` `selectVipProgramEnabled`; `app/core/Engine/controllers/rewards-controller/index.ts`.
 
 ## Other Mobile-read values
 
@@ -95,17 +95,16 @@ Code: `app/components/UI/Perps/adapters/mobileInfrastructure.ts` `createMobileCl
 
 A/B flags are JSON variant flags read through `useABTest`; the LaunchDarkly key equals the Redux key. Consume each one only through its hook. The events each test tags are in [instrumentation.md](./instrumentation.md#ab-registry).
 
-| Flag key                                  | Hook                            | Control                             | Treatment                                              |
-| ----------------------------------------- | ------------------------------- | ----------------------------------- | ------------------------------------------------------ |
-| `perpsTAT4021AbtestPerpsHeaderMarketList` | `usePerpsHeaderEntryNavigation` | Header opens the last viewed market | Header opens the market list                           |
-| `perpsTAT3793AbtestPerpsHomeExplore`      | `usePerpsHomeExploreAbTest`     | Stacked sections                    | Explore table                                          |
-| `perpsTAT4046AbtestFeeDisplayFormat`      | `usePerpsFeeDisplayAbTest`      | Dollar fee                          | Taker and maker percentage                             |
-| `perpsTAT4267AbtestLiveTrades`            | `usePerpsLiveTradesAbTest`      | Trending first                      | Live trades first                                      |
-| `perpsTAT3597AbtestPerpsSectionPriority`  | `useABTest` in `Homepage`       | Perps section in its usual place    | Perps section may move above tokens for active traders |
+| Flag key                                 | Hook                        | Control                          | Treatment                                              |
+| ---------------------------------------- | --------------------------- | -------------------------------- | ------------------------------------------------------ |
+| `perpsTAT3793AbtestPerpsHomeExplore`     | `usePerpsHomeExploreAbTest` | Stacked sections                 | Explore table                                          |
+| `perpsTAT4046AbtestFeeDisplayFormat`     | `usePerpsFeeDisplayAbTest`  | Dollar fee                       | Taker and maker percentage                             |
+| `perpsTAT4267AbtestLiveTrades`           | `usePerpsLiveTradesAbTest`  | Trending first                   | Live trades first                                      |
+| `perpsTAT3597AbtestPerpsSectionPriority` | `useABTest` in `Homepage`   | Perps section in its usual place | Perps section may move above tokens for active traders |
 
 The button-colour test `perpsTAT1937AbtestButtonColor` has concluded. Long and Short use the success and error palettes. See [ab-testing.md](./ab-testing.md) for the framework.
 
-Code: `app/components/UI/Perps/abTestConfig.ts`; `app/components/UI/Perps/hooks/usePerpsHeaderEntryNavigation.ts`; `app/components/UI/Perps/hooks/usePerpsHomeExploreAbTest.ts`; `app/components/UI/Perps/hooks/usePerpsFeeDisplayAbTest.ts`; `app/components/UI/Perps/hooks/usePerpsLiveTradesAbTest.ts`; `app/components/Views/Homepage/abTestConfig.ts` `PERPS_SECTION_PRIORITY_AB_KEY`; `app/components/Views/Homepage/Homepage.tsx`; `app/hooks/useABTest.ts`.
+Code: `app/components/UI/Perps/abTestConfig.ts`; `app/components/UI/Perps/hooks/usePerpsHomeExploreAbTest.ts`; `app/components/UI/Perps/hooks/usePerpsFeeDisplayAbTest.ts`; `app/components/UI/Perps/hooks/usePerpsLiveTradesAbTest.ts`; `app/components/Views/Homepage/abTestConfig.ts` `PERPS_SECTION_PRIORITY_AB_KEY`; `app/components/Views/Homepage/Homepage.tsx`; `app/hooks/useABTest.ts`.
 
 ## Adding a flag
 

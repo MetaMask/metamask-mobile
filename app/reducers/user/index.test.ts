@@ -16,6 +16,8 @@ import {
 } from '../../actions/user/types';
 import { ChartType } from '../../components/UI/Charts/AdvancedChart/AdvancedChart.types';
 import { DEFAULT_TOKEN_OVERVIEW_CHART_INTERVAL } from '../../components/UI/AssetOverview/Price/tokenOverviewChart.constants';
+import { setMoneyAccountSrpBackupBannerDismissed } from '../../actions/user';
+import { clearOnboarding } from '../../actions/onboarding';
 
 describe('user reducer', () => {
   describe('initial state', () => {
@@ -55,6 +57,52 @@ describe('user reducer', () => {
 
     it('has srpBackupState as empty object', () => {
       expect(userInitialState.srpBackupState).toEqual({});
+    });
+
+    it('has moneyAccountSrpBackupBannerDismissed as false', () => {
+      expect(userInitialState.moneyAccountSrpBackupBannerDismissed).toBe(false);
+    });
+  });
+
+  describe('SET_MONEY_ACCOUNT_SRP_BACKUP_BANNER_DISMISSED', () => {
+    it('creates a typed dismissal action', () => {
+      const action = setMoneyAccountSrpBackupBannerDismissed(true);
+
+      expect(action).toEqual({
+        type: UserActionType.SET_MONEY_ACCOUNT_SRP_BACKUP_BANNER_DISMISSED,
+        payload: { dismissed: true },
+      });
+    });
+
+    it.each([true, false])(
+      'sets moneyAccountSrpBackupBannerDismissed to %s',
+      (dismissed) => {
+        const action = setMoneyAccountSrpBackupBannerDismissed(dismissed);
+
+        const newState = userReducer(userInitialState, action);
+
+        expect(newState.moneyAccountSrpBackupBannerDismissed).toBe(dismissed);
+      },
+    );
+  });
+
+  describe('CLEAR_ONBOARDING', () => {
+    it('resets wallet-scoped Money state', () => {
+      const currentState = {
+        ...userInitialState,
+        moneySplashSeen: true,
+        vbaSplashSeen: true,
+        moneyAccountSrpBackupBannerDismissed: true,
+      };
+
+      const newState = userReducer(currentState, clearOnboarding());
+
+      expect(newState).toEqual({
+        ...currentState,
+        moneySplashSeen: false,
+        vbaSplashSeen: false,
+        moneyAccountSrpBackupBannerDismissed: false,
+      });
     });
   });
 

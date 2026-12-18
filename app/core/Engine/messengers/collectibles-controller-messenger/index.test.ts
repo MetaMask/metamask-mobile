@@ -11,7 +11,7 @@ import type { SnapControllerHandleRequestAction } from '@metamask/snaps-controll
 import {
   getDefaultCollectiblesControllerState,
   type CollectiblesControllerMessenger,
-} from '../../../../components/UI/Collectibles/controllers/CollectiblesController';
+} from '#app/features/Collectibles/controllers/CollectiblesController';
 import { getCollectiblesControllerMessenger } from '.';
 
 type RootMessenger = Messenger<
