@@ -6226,7 +6226,11 @@
       "epic_hunt": "Epic hunt",
       "epic_hunt_since": "packs opened since last Epic",
       "epic_hunt_average": "Avg. {{count}}",
-      "epic_hunt_chart_title": "Packs between the last {{count}} Epics",
+      "epic_hunt_chart_title": {
+        "one": "Packs between the last Epic",
+        "other": "Packs between the last {{count}} Epics"
+      },
+      "epic_hunt_chart_summary": "{{current}} packs opened since last Epic, average {{average}}",
       "epic_hunt_chart_start": {
         "one": "{{count}} Epic ago",
         "other": "{{count}} Epics ago"

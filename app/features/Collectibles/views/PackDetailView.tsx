@@ -30,7 +30,7 @@ import { View } from '#app/components/UI/primitives/View';
 import { CardTile } from '#app/features/Collectibles/components/cards/CardTile';
 import { JustOpenedSection } from '#app/features/Collectibles/components/JustOpenedSection';
 import { StatsRow } from '#app/features/Collectibles/components/StatsRow';
-import { PackEpicHuntSection } from '#app/features/Collectibles/components/packs/PackEpicHuntSection';
+import { PullIntervalsSection } from '#app/features/Collectibles/components/packs/PullIntervalsSection';
 import { CardTileSkeleton } from '#app/features/Collectibles/components/cards/CardTileSkeleton';
 import { PackDetailSkeleton } from '#app/features/Collectibles/components/packs/PackDetailSkeleton';
 import { PackOddsSheet } from '#app/features/Collectibles/components/packs/PackOddsSheet';
@@ -408,10 +408,7 @@ function PackDetailContent({
 
       <JustOpenedSection packType={pack.code} />
 
-      <PackEpicHuntSection
-        packType={pack.code}
-        epicOdds={packDetails?.odds.epic}
-      />
+      <PullIntervalsSection packType={pack.code} />
 
       <LandingSection
         name="in-this-pack"
