@@ -31,3 +31,4 @@ export * from './domain/positionOwnership';
 export * from './queries/positions';
 export * from './domain/verifiedAddresses';
 export * from './queries/profiles';
+export * from './queries/leaderboard';

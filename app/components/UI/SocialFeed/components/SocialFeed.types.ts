@@ -11,7 +11,7 @@ import type { PendingPostSurface } from '../../../Views/SocialLeaderboard/pendin
 import type {
   SocialDataFetchTab,
   SocialPerformanceContext,
-} from '../../../../util/social/socialPerformance';
+} from '#app/components/UI/SocialLeaderboard/socialPerformance';
 import type { SocialFeedListState } from '../utils/getSocialFeedListState';
 import type { SocialFeedPostShellProps } from './SocialFeedPostShell';
 

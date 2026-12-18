@@ -22,7 +22,7 @@ import {
   type SocialLeaderboardSource,
 } from './socialLeaderboardSource';
 import type { RankedTrader, SocialLeaderboardFilters } from '../types';
-import type { SocialDataFetchTab } from '../../../../util/social/socialPerformance';
+import type { SocialDataFetchTab } from '#app/components/UI/SocialLeaderboard/socialPerformance';
 
 /**
  * Rows fetched per ranking. Fixed rather than taken from the host's `limit`,
@@ -65,7 +65,7 @@ export const useSocialLeaderboard = (
 ): SocialLeaderboardState => {
   const isEnabled = useSelector(selectSocialLeaderboardEnabled);
   const isPerpsEnabled = useSelector(selectSocialLeaderboardPerpsEnabled);
-  const { isFollowing } = useFollowToggleMany();
+  const { isFollowing, isFollowReady } = useFollowToggleMany();
 
   const resolution = useMemo(
     (): SocialLeaderboardResolution =>
@@ -99,6 +99,7 @@ export const useSocialLeaderboard = (
       return mapHoldersToRankedTraders(
         holderRows.map((row) => row.core),
         isFollowing,
+        isFollowReady,
       );
     }
     return isReady
@@ -107,14 +108,23 @@ export const useSocialLeaderboard = (
           displayMetric: getTraderMetricDisplay(trader, sort),
         }))
       : [];
-  }, [holderRows, isFollowing, isHolders, isReady, loadedTraders, sort]);
+  }, [
+    holderRows,
+    isFollowing,
+    isFollowReady,
+    isHolders,
+    isReady,
+    loadedTraders,
+    sort,
+  ]);
 
   // `refetch` ignores `enabled`, so a source with no request must not reach it.
   const refresh = useCallback(() => {
+    if (!isEnabled || !enabled) return Promise.resolve();
     if (isReady) return refetch();
     if (isHolders) return refetchHolders();
     return Promise.resolve();
-  }, [isHolders, isReady, refetch, refetchHolders]);
+  }, [enabled, isEnabled, isHolders, isReady, refetch, refetchHolders]);
 
   if (isHolders) {
     return {

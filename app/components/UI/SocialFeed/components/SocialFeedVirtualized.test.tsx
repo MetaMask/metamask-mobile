@@ -109,7 +109,7 @@ import {
   useSocialFeedSurface,
 } from '../SocialFeedSurface';
 import { useSocialTabFirstContentTrace } from '../../../Views/SocialLeaderboard/SocialV1View/performance/useSocialTabFirstContentTrace';
-import type { SocialPerformanceContext } from '../../../../util/social/socialPerformance';
+import type { SocialPerformanceContext } from '#app/components/UI/SocialLeaderboard/socialPerformance';
 
 jest.mock(
   '../../../Views/SocialLeaderboard/SocialV1View/performance/useSocialTabFirstContentTrace',

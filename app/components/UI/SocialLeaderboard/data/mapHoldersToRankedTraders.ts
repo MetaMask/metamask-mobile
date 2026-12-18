@@ -1,4 +1,4 @@
-import type { FeedItem } from '@metamask/social-controllers';
+import type { FeedItem } from '#app/core/Social';
 import { strings } from '../../../../../locales/i18n';
 import type { TraderRowMetric } from '../../../Views/Homepage/Sections/TopTraders/types';
 import {
@@ -69,6 +69,7 @@ const buildSideTag = (holder: FeedItem): TraderRowMetric | undefined => {
 export const mapHoldersToRankedTraders = (
   holders: FeedItem[],
   isFollowing: (profileId: string) => boolean,
+  isFollowReady: (profileId: string) => boolean,
 ): RankedTrader[] => {
   const seen = new Set<string>();
   const rows: RankedTrader[] = [];
@@ -93,6 +94,7 @@ export const mapHoldersToRankedTraders = (
       pnlPerChain: {},
       followerCount: actor.followerCount ?? 0,
       isFollowing: isFollowing(actor.profileId),
+      isFollowReady: isFollowReady(actor.profileId),
       verified: isProfileVerified(actor),
       displayMetric: {
         label: formatAbbreviatedUsd(holder.positionValueUSD),

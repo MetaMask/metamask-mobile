@@ -9,7 +9,7 @@ import React from 'react';
 import {
   measureSocialDataFetch,
   type SocialPerformanceContext,
-} from '../../../../../util/social/socialPerformance';
+} from '#app/components/UI/SocialLeaderboard/socialPerformance';
 import {
   mockFeedResponse,
   mockPerpFeedItem,
@@ -34,8 +34,10 @@ jest.mock('react-redux', () => ({
   useSelector: jest.fn(() => true),
 }));
 
-jest.mock('../../../../../util/social/socialPerformance', () => ({
-  ...jest.requireActual('../../../../../util/social/socialPerformance'),
+jest.mock('#app/components/UI/SocialLeaderboard/socialPerformance', () => ({
+  ...jest.requireActual(
+    '#app/components/UI/SocialLeaderboard/socialPerformance',
+  ),
   measureSocialDataFetch: jest.fn(
     ({ request }: { request: () => Promise<unknown> }) => request(),
   ),

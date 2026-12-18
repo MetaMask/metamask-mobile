@@ -123,7 +123,7 @@ import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFla
 import { selectSocialTraderSearchEnabled } from '../../../../selectors/featureFlagController/socialTraderSearch';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../../util/deviceCapability';
-import type { SocialPerformanceContext } from '../../../../util/social/socialPerformance';
+import type { SocialPerformanceContext } from '#app/components/UI/SocialLeaderboard/socialPerformance';
 
 const { Filter, Interaction, Screen, Tab } = SocialEvent;
 const LANDING_INDEX = 0;

@@ -1,23 +1,21 @@
 import { useMemo, useCallback, useEffect, useRef } from 'react';
-import { useSelector } from 'react-redux';
-import { useQuery } from '@metamask/react-data-query';
-import { keepPreviousData, useQueryClient } from '@tanstack/react-query';
-import type {
-  LeaderboardResponse,
-  FetchLeaderboardOptions,
-} from '@metamask/social-controllers';
+import { hashKey, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  getSocialScope,
+  isSocialReady,
+  isTraderDataUnavailable,
+  leaderboardOptions,
+  useSocialReady,
+  useSocialScope,
+  type FetchLeaderboardOptions,
+} from '#app/core/Social';
+import { useNetworkTier } from '#app/hooks/useNetworkTier';
 import {
   useFollowToggleMany,
   type FollowToggleAnalyticsContext,
 } from '../../../../../hooks/useFollowToggle';
-import { selectIsUnlocked } from '../../../../../../selectors/keyringController';
 import type { TopTrader } from '../types';
-import {
-  formatSocialQueryErrorMessage,
-  reportSocialServiceFailure,
-  useLogSocialQueryError,
-} from '../../../../../../util/social/socialServiceTelemetry';
-import Engine from '../../../../../../core/Engine';
+import { formatSocialQueryErrorMessage } from '#app/components/UI/SocialLeaderboard/errors/formatSocialQueryErrorMessage';
 import { useSocialBlockLists } from '../../../../../UI/SocialFeed/hooks/useSocialBlockLists';
 import { readXHandle } from '../../../../../UI/SocialFeed/utils/xHandle';
 import { isProfileVerified } from '../../../../../UI/SocialFeed/utils/profileVerified';
@@ -25,7 +23,7 @@ import {
   measureSocialDataFetch,
   type SocialCacheState,
   type SocialDataFetchTab,
-} from '../../../../../../util/social/socialPerformance';
+} from '#app/components/UI/SocialLeaderboard/socialPerformance';
 
 export interface UseTopTradersResult {
   traders: TopTrader[];
@@ -70,87 +68,31 @@ interface UseTopTradersOptions {
 export const useTopTraders = (
   options?: UseTopTradersOptions,
 ): UseTopTradersResult => {
-  const isUnlocked = useSelector(selectIsUnlocked);
+  const scope = useSocialScope();
+  const ready = useSocialReady();
+  const offline = useNetworkTier() === 'NONE';
   const queryClient = useQueryClient();
   const initialRequestAccountedForRef = useRef(false);
 
-  const hasLimit = options?.limit !== undefined;
-  const hasChains = options?.chains !== undefined;
-  const hasSort = options?.sort !== undefined;
-  const timeframe = options?.timeframe ?? '7d';
-  const fetchOptions = useMemo<FetchLeaderboardOptions | null>(
-    () =>
-      hasLimit || hasChains || hasSort
-        ? {
-            ...(hasLimit && { limit: options?.limit }),
-            ...(hasChains && { chains: options?.chains }),
-            ...(hasSort && { sort: options?.sort }),
-          }
-        : null,
-    [
-      hasChains,
-      hasLimit,
-      hasSort,
-      options?.chains,
-      options?.limit,
-      options?.sort,
-    ],
-  );
-
-  const queryKey = useMemo<[string, FetchLeaderboardOptions | null]>(
-    () => ['SocialService:fetchLeaderboard', fetchOptions],
-    [fetchOptions],
-  );
-  const isQueryEnabled = (options?.enabled ?? true) && isUnlocked;
+  const { limit, chains, sort, timeframe = '7d', performance } = options ?? {};
+  const query = leaderboardOptions({ limit, chains, sort }, scope);
+  const queryHash = hashKey(query.queryKey);
+  const isQueryEnabled = (options?.enabled ?? true) && ready && !offline;
   const resolveCacheState = (): SocialCacheState =>
-    queryClient.getQueryData<LeaderboardResponse>(queryKey) === undefined
-      ? 'cold'
-      : 'warm';
+    queryClient.getQueryData(query.queryKey) === undefined ? 'cold' : 'warm';
   const cacheStateRef = useRef<SocialCacheState>('cold');
-  const cacheStateQueryKeyRef = useRef<typeof queryKey | undefined>(undefined);
+  const cacheStateQueryKeyRef = useRef<string | undefined>(undefined);
   const wasQueryEnabledRef = useRef(isQueryEnabled);
   const shouldResolveCacheState =
     isQueryEnabled &&
-    (cacheStateQueryKeyRef.current !== queryKey || !wasQueryEnabledRef.current);
+    (cacheStateQueryKeyRef.current !== queryHash ||
+      !wasQueryEnabledRef.current);
   if (shouldResolveCacheState) {
     cacheStateRef.current = resolveCacheState();
-    cacheStateQueryKeyRef.current = queryKey;
+    cacheStateQueryKeyRef.current = queryHash;
   }
   wasQueryEnabledRef.current = isQueryEnabled;
   const cacheState = cacheStateRef.current;
-  const performance = options?.performance;
-  const tracedQueryFn =
-    performance && fetchOptions
-      ? () => {
-          const fetchLeaderboard = () =>
-            Engine.controllerMessenger.call(
-              'SocialService:fetchLeaderboard',
-              fetchOptions,
-            );
-
-          if (initialRequestAccountedForRef.current) {
-            return fetchLeaderboard();
-          }
-
-          initialRequestAccountedForRef.current = true;
-          return measureSocialDataFetch({
-            tab: performance.tab,
-            cacheState:
-              queryClient.getQueryData<LeaderboardResponse>(queryKey) ===
-              undefined
-                ? 'cold'
-                : 'warm',
-            request: fetchLeaderboard,
-          });
-        }
-      : undefined;
-
-  // Pause while locked so queryFn never reaches SocialService.#getAuthHeaders →
-  // AuthenticationController.getBearerToken (throws "wallet is locked").
-  // Also disable automatic focus/reconnect refetches: ReactQueryService wires
-  // AppState → focusManager, and react-data-query uses staleTime: 0, so a
-  // foreground/reconnect can otherwise run queryFn before React commits
-  // enabled:false after background auto-lock. Unlock flips enabled true and fetches.
   const {
     data,
     isLoading,
@@ -159,15 +101,28 @@ export const useTopTraders = (
     error,
     refetch,
     dataUpdatedAt,
-  } = useQuery<LeaderboardResponse>({
-    queryKey,
-    ...(tracedQueryFn ? { queryFn: tracedQueryFn } : {}),
+  } = useQuery({
+    ...query,
+    queryFn: async (context) => {
+      if (!performance || initialRequestAccountedForRef.current) {
+        return query.queryFn(context);
+      }
+      initialRequestAccountedForRef.current = true;
+      return measureSocialDataFetch({
+        tab: performance.tab,
+        cacheState: resolveCacheState(),
+        request: async () => query.queryFn(context),
+      });
+    },
     enabled: isQueryEnabled,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    placeholderData: options?.keepPreviousRanking
-      ? keepPreviousData
-      : undefined,
+    // A mounted observer can retain previous data even after removeQueries.
+    placeholderData: (previous, previousQuery) =>
+      options?.keepPreviousRanking &&
+      ready &&
+      scope.every((part, index) => previousQuery?.queryKey[index] === part) &&
+      !isTraderDataUnavailable(previousQuery?.state.error)
+        ? previous
+        : undefined,
   });
 
   useEffect(() => {
@@ -181,29 +136,11 @@ export const useTopTraders = (
     }
   }, [data, isFetching, performance]);
 
-  const leaderboardQueryParams = useMemo(
-    () => ({
-      limit: options?.limit ?? 0,
-      ...(hasChains && { chains: (options?.chains ?? []).join(',') }),
-      ...(hasSort && { sort: options?.sort }),
-    }),
-    [options?.limit, options?.chains, options?.sort, hasChains, hasSort],
-  );
-
-  useLogSocialQueryError(error, {
-    surface: 'top_traders',
-    operation: 'fetch_leaderboard',
-    extraMessage: 'Top traders leaderboard fetch failed',
-    source: 'useTopTraders',
-    endpoint: 'leaderboard',
-    queryParams: leaderboardQueryParams,
-  });
-
-  const { isFollowing, toggleFollow } = useFollowToggleMany();
+  const { isFollowing, isFollowReady, toggleFollow } = useFollowToggleMany();
   const { blockedProfileIds } = useSocialBlockLists();
 
   const traders: TopTrader[] = useMemo(() => {
-    if (!data?.traders) {
+    if (!data?.traders || isTraderDataUnavailable(error)) {
       return [];
     }
 
@@ -234,30 +171,17 @@ export const useTopTraders = (
         pnlPerChain: entry.pnlPerChain ?? {},
         followerCount: entry.followerCount ?? 0,
         isFollowing: isFollowing(entry.profileId),
+        isFollowReady: isFollowReady(entry.profileId),
         xHandle: readXHandle(entry.socialHandles),
         verified: isProfileVerified(entry),
       }));
-  }, [blockedProfileIds, data, isFollowing, timeframe]);
+  }, [blockedProfileIds, data, error, isFollowing, isFollowReady, timeframe]);
 
   const refresh = useCallback(async () => {
-    try {
+    if (isQueryEnabled && isSocialReady() && scope === getSocialScope()) {
       await refetch();
-    } catch (err) {
-      reportSocialServiceFailure(
-        err,
-        {
-          surface: 'top_traders',
-          operation: 'refresh',
-          extraMessage: 'Top traders leaderboard refresh failed',
-          source: 'useTopTraders',
-          endpoint: 'leaderboard',
-          queryParams: leaderboardQueryParams,
-        },
-        { breadcrumb: false },
-      );
-      throw err;
     }
-  }, [refetch, leaderboardQueryParams]);
+  }, [isQueryEnabled, refetch, scope]);
 
   return useMemo(
     () => ({

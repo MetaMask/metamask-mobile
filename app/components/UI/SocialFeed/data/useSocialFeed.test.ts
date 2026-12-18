@@ -29,7 +29,7 @@ import { createSocialFeedEntrances } from './socialFeedEntrances';
 import type { SocialV1FeedPost } from '../types';
 import { mapFeedItem } from '../utils/mapFeedItem';
 import { toSocialFeedPosts } from '../utils/toSocialFeedPosts';
-import { measureSocialDataFetch } from '../../../../util/social/socialPerformance';
+import { measureSocialDataFetch } from '#app/components/UI/SocialLeaderboard/socialPerformance';
 
 const mockCall = jest.fn();
 
@@ -66,7 +66,7 @@ jest.mock('../../../../util/social/socialServiceTelemetry', () => ({
     error ? (error instanceof Error ? error.message : String(error)) : null,
 }));
 
-jest.mock('../../../../util/social/socialPerformance', () => ({
+jest.mock('#app/components/UI/SocialLeaderboard/socialPerformance', () => ({
   measureSocialDataFetch: jest.fn(
     ({ request }: { request: () => Promise<unknown> }) => request(),
   ),

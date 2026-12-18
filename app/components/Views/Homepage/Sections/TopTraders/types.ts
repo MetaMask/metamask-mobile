@@ -1,7 +1,7 @@
 /**
  * Represents a single top trader in the social leaderboard.
  *
- * Mapped from `LeaderboardEntry` returned by SocialService.
+ * Mapped from a Social leaderboard entry or an embedded ranking.
  */
 export interface TopTrader {
   /** Clicker profile ID. */
@@ -41,6 +41,8 @@ export interface TopTrader {
   followerCount: number;
   /** Whether the current user is following this trader. */
   isFollowing: boolean;
+  /** Follow controls require explicit membership evidence for this trader. */
+  isFollowReady?: boolean;
   /**
    * X (Twitter) username without `@`, when this trader is connected to X.
    * Absent or null hides the trust mark.

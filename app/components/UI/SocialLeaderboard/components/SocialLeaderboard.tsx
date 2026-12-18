@@ -6,6 +6,7 @@ import {
   type FlashListRef,
   type ListRenderItemInfo,
 } from '@shopify/flash-list';
+import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import React, {
   useCallback,
   useEffect,
@@ -16,13 +17,13 @@ import React, {
 import { useWindowDimensions } from 'react-native';
 import Animated, { Easing, LinearTransition } from 'react-native-reanimated';
 import { useSelector } from 'react-redux';
+import { useSocialReady } from '#app/core/Social';
 import { strings } from '../../../../../locales/i18n';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { getHardwareTier } from '../../../../util/deviceCapability';
-import type { TopTrader } from '../../../Views/Homepage/Sections/TopTraders/types';
 import {
   SocialEvent,
   SocialLeaderboardEventProperties,
@@ -38,9 +39,7 @@ import {
   SocialV1TraderRow,
   SocialV1TraderRowSkeleton,
 } from '../../../Views/SocialLeaderboard/TopTradersView/components';
-import { useLeaderboardReveal } from '../../../Views/SocialLeaderboard/TopTradersView/components/useLeaderboardReveal';
 import { RANK_CHANGE_DURATION } from '../../../Views/SocialLeaderboard/TopTradersView/components/useRankChangeAnimation';
-import { getTraderMetricDisplay } from '../../../Views/SocialLeaderboard/TopTradersView/traderMetric';
 import {
   SocialFeedSurfaceProvider,
   type SocialSurfaceLocation,
@@ -65,7 +64,7 @@ import { SocialLeaderboardSelectorsIDs } from './SocialLeaderboard.testIds';
 import {
   SOCIAL_TRACE_TABS,
   type SocialPerformanceContext,
-} from '../../../../util/social/socialPerformance';
+} from '#app/components/UI/SocialLeaderboard/socialPerformance';
 import { useSocialTabFirstContentTrace } from '../../../Views/SocialLeaderboard/SocialV1View/performance/useSocialTabFirstContentTrace';
 
 /**
@@ -167,8 +166,7 @@ export interface SocialLeaderboardProps {
 /**
  * Ranked trader list for one source. Renders inside the host's scroll:
  * skeleton, rows, or an empty, unavailable or error message. Rows slide to
- * their new position when the ranking changes, and the first paint replays
- * the order the user last saw.
+ * their new position when a warm ranking changes.
  */
 const SocialLeaderboard: React.FC<SocialLeaderboardProps> = ({
   source,
@@ -197,9 +195,13 @@ const SocialLeaderboard: React.FC<SocialLeaderboardProps> = ({
     requireSocialProfile: requireSocialProfile ?? isEnabled,
   });
   const networkTier = useNetworkTier();
-  // Low-RAM devices skip the reveal and the reorder slide.
+  // Low-RAM devices skip the reorder slide.
   const canAnimate = getHardwareTier() !== 'LOW';
   const isOffline = networkTier === 'NONE';
+  const ready = useSocialReady();
+  const client = useQueryClient();
+  const fetchingFollowing =
+    useIsFetching({ queryKey: ['SocialService:fetchFollowing'] }) > 0;
   const listRef = useRef<FlashListRef<RankedTrader>>(null);
 
   const { timeframe, ranking, cohort } = filters;
@@ -207,7 +209,7 @@ const SocialLeaderboard: React.FC<SocialLeaderboardProps> = ({
   const assetClass = getLeaderboardAssetClass(source);
 
   const {
-    traders: freshTraders,
+    traders,
     isLoading,
     hasFetched,
     error,
@@ -221,25 +223,6 @@ const SocialLeaderboard: React.FC<SocialLeaderboardProps> = ({
     performance: performance?.enabled
       ? { tab: SOCIAL_TRACE_TABS.Leaderboard }
       : undefined,
-  });
-
-  const hydrateSnapshotRow = useCallback(
-    (trader: TopTrader): RankedTrader => ({
-      ...trader,
-      displayMetric: getTraderMetricDisplay(trader, sort),
-    }),
-    [sort],
-  );
-  const snapshotKeyParts = useMemo(
-    () => ({ type: assetClass, sort, timeframe }),
-    [assetClass, sort, timeframe],
-  );
-  const { rows: traders, isShowingSnapshot } = useLeaderboardReveal({
-    freshTraders,
-    hasFetched,
-    keyParts: snapshotKeyParts,
-    enabled: canAnimate && resolution.status === 'ready',
-    hydrateRow: hydrateSnapshotRow,
   });
 
   const {
@@ -262,8 +245,17 @@ const SocialLeaderboard: React.FC<SocialLeaderboardProps> = ({
   );
 
   const refreshAll = useCallback(async () => {
-    await Promise.all([refresh(), refreshViewerProfile()]);
-  }, [refresh, refreshViewerProfile]);
+    if (isOffline || !ready) return;
+    await Promise.all([
+      refresh(),
+      refreshViewerProfile(),
+      cohort === 'following' &&
+        client.refetchQueries({
+          queryKey: ['SocialService:fetchFollowing'],
+          type: 'active',
+        }),
+    ]);
+  }, [client, cohort, isOffline, ready, refresh, refreshViewerProfile]);
 
   useImperativeHandle(
     ref,
@@ -301,17 +293,18 @@ const SocialLeaderboard: React.FC<SocialLeaderboardProps> = ({
   const handleFollowPress = useCallback(
     async (traderId: string) => {
       const trader = traders.find((t) => t.id === traderId);
+      if (!trader?.isFollowReady) return;
       await followWithSetup(
-        trader?.isFollowing ?? false,
+        trader.isFollowing,
         () =>
           toggleFollow(traderId, {
             source: 'leaderboard',
-            traderAddress: trader?.address ?? '',
-            traderUsername: trader?.username,
-            traderRank: trader?.rank,
-            traderAvatarUri: trader?.avatarUri,
+            traderAddress: trader.address,
+            traderUsername: trader.username,
+            traderRank: trader.rank,
+            traderAvatarUri: trader.avatarUri,
           }),
-        trader?.username,
+        trader.username,
       );
     },
     [followWithSetup, toggleFollow, traders],
@@ -393,6 +386,18 @@ const SocialLeaderboard: React.FC<SocialLeaderboardProps> = ({
       />
     ) : null;
 
+  // A cold or incomplete following list cannot establish an empty cohort.
+  const unknownMembership =
+    cohort === 'following' &&
+    rows.length === 0 &&
+    rowsWithoutViewer.some((trader) => !trader.isFollowReady);
+  const showSkeleton =
+    (isLoading && traders.length === 0) ||
+    (unknownMembership && fetchingFollowing);
+  const unavailable =
+    Boolean(error) ||
+    ((!ready || isOffline) && !hasFetched) ||
+    unknownMembership;
   const firstContentState =
     !isEnabled || resolution.status === 'hidden'
       ? null
@@ -400,15 +405,17 @@ const SocialLeaderboard: React.FC<SocialLeaderboardProps> = ({
         ? 'empty'
         : rows.length > 0 || viewerRow
           ? 'content'
-          : error || (isOffline && !hasFetched)
-            ? 'error'
-            : hasFetched
-              ? 'empty'
-              : null;
+          : showSkeleton
+            ? null
+            : unavailable
+              ? 'error'
+              : hasFetched
+                ? 'empty'
+                : null;
   const outcome =
     resolution.status === 'unavailable'
       ? 'empty'
-      : isLoading && traders.length === 0 && !isShowingSnapshot
+      : showSkeleton
         ? null
         : firstContentState;
 
@@ -419,7 +426,7 @@ const SocialLeaderboard: React.FC<SocialLeaderboardProps> = ({
   useSocialTabFirstContentTrace({
     tab: SOCIAL_TRACE_TABS.Leaderboard,
     contentState: firstContentState,
-    hasUsableData: hasFetched || isShowingSnapshot || freshTraders.length > 0,
+    hasUsableData: traders.length > 0 || (hasFetched && !error),
     performance,
   });
 
@@ -436,7 +443,7 @@ const SocialLeaderboard: React.FC<SocialLeaderboardProps> = ({
         />
       );
     }
-    if (isLoading && traders.length === 0 && !isShowingSnapshot) {
+    if (showSkeleton) {
       return (
         <Box testID={SocialLeaderboardSelectorsIDs.SKELETON}>
           {skeletonKeys.map((key) => (
@@ -450,12 +457,12 @@ const SocialLeaderboard: React.FC<SocialLeaderboardProps> = ({
       );
     }
     if (rows.length > 0) return null;
-    if (error || (isOffline && !hasFetched)) {
+    if (unavailable) {
       return (
         <SocialLeaderboardMessage
           message={strings('perps.errors.unknown.title')}
           testID={SocialLeaderboardSelectorsIDs.ERROR}
-          onRetry={isOffline ? undefined : handleRetry}
+          onRetry={isOffline || !ready ? undefined : handleRetry}
         />
       );
     }

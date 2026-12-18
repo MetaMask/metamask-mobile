@@ -19,7 +19,7 @@ import { getHardwareTier } from '../../../../util/deviceCapability';
 import {
   SOCIAL_TRACE_TABS,
   type SocialPerformanceContext,
-} from '../../../../util/social/socialPerformance';
+} from '#app/components/UI/SocialLeaderboard/socialPerformance';
 import { reportSocialServiceFailure } from '../../../../util/social/socialServiceTelemetry';
 import SocialFeed, {
   type SocialFeedProps,

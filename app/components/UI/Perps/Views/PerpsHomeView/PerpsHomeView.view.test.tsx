@@ -3,6 +3,7 @@
  * State-driven via Redux and stream overrides; no hook mocks.
  */
 import '../../../../../../tests/component-view/mocks';
+import '../../../../../../tests/component-view/api-mocking/socialSession';
 
 import React, { type ComponentType } from 'react';
 import NetInfo from '@react-native-community/netinfo';
@@ -77,6 +78,7 @@ import {
 import {
   clearLeaderboardApiMock,
   getLeaderboardMessengerSpy,
+  getSocialRequestSpy,
   mockLeaderboardTraders,
   setupLeaderboardApiMock,
   type MockLeaderboardEntry,
@@ -1386,6 +1388,7 @@ describe('PerpsHomeView', () => {
       engine: {
         backgroundState: {
           ...eligibleOverrides.engine.backgroundState,
+          KeyringController: { isUnlocked: true },
           RemoteFeatureFlagController: {
             remoteFeatureFlags: {
               aiSocialLeaderboardEnabled: {
@@ -1489,9 +1492,10 @@ describe('PerpsHomeView', () => {
           limit: 3,
         }),
       );
-      expect(getLeaderboardMessengerSpy()).not.toHaveBeenCalledWith(
-        'SocialService:fetchLeaderboard',
-        expect.anything(),
+      expect(getSocialRequestSpy()).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          url: expect.stringContaining('/api/v1/leaderboard'),
+        }),
       );
     });
 
@@ -1744,10 +1748,13 @@ describe('PerpsHomeView', () => {
         screen.queryByTestId(getTraderRowTestId('trader-6')),
       ).not.toBeOnTheScreen();
       expect(screen.queryByTestId(firstPostId)).not.toBeOnTheScreen();
-      expect(getLeaderboardMessengerSpy()).toHaveBeenCalledWith(
-        'SocialService:fetchLeaderboard',
-        { limit: 50, chains: ['hyperliquid'], sort: 'pnl' },
-      );
+      const ranking = getSocialRequestSpy()
+        .mock.calls.map(([{ url }]) => new URL(url))
+        .find(({ pathname }) => pathname === '/api/v1/leaderboard');
+      expect(ranking).toBeDefined();
+      expect(ranking?.searchParams.getAll('chains')).toEqual(['hyperliquid']);
+      expect(ranking?.searchParams.get('limit')).toBe('50');
+      expect(ranking?.searchParams.get('sort')).toBe('pnl');
     });
 
     it('switches to the Social tab on Leaderboard from Top traders See more with the perps_home source', async () => {
