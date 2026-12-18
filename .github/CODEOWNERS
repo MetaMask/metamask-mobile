@@ -5,8 +5,8 @@
 # Keep test-specific rules after the corresponding owner rule (last match wins).
 *.test.*                                                    @MetaMask/mobile-platform @MetaMask/qa
 
-# Common UI component and shared hook tests stay unowned, so anyone can approve them. Team-owned rules below take precedence.
-app/components/UI/**/*.test.*
+# Common component and shared hook tests stay unowned, so anyone can approve them. Team-owned rules below take precedence.
+app/components/**/*.test.*
 app/hooks/**/*.test.*
 
 # Design System Team
