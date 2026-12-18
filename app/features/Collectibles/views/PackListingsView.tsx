@@ -1,4 +1,8 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
+import {
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import { FlashList } from '@shopify/flash-list';
 import {
@@ -25,6 +29,7 @@ import { PackListingTile } from '../components/PackListingTile';
 import { PackListingsSkeleton } from '../components/PackListingsSkeleton';
 import { BuySheet } from '../routes/BuySheet';
 import type { SheetRef } from '../components/Sheet';
+import { setTradeScrollOffset } from '#app/components/Nav/Main/HomeTabs/tradeScrollOffset';
 
 const keyExtractor = (pack: ListedPack) => pack.code;
 
@@ -67,6 +72,13 @@ export function PackListingsView() {
         onBuyPress={openBuySheet}
       />
     </View>
+  );
+
+  const handleScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      setTradeScrollOffset(event.nativeEvent.contentOffset.y);
+    },
+    [],
   );
 
   if (isLoading) {
@@ -141,6 +153,8 @@ export function PackListingsView() {
         numColumns={2}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
         testID={collectiblesTestIds.packsGrid}
       />
 

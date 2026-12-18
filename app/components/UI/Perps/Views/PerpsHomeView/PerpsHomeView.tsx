@@ -147,6 +147,7 @@ import {
 import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
 import { usePerpsMoreItems } from '../../hooks/usePerpsMoreItems';
 import { usePerpsOutreachCampaign } from '../../hooks/usePerpsOutreachCampaign';
+import { setTradeScrollOffset } from '#app/components/Nav/Main/HomeTabs/tradeScrollOffset';
 import {
   PerpsHomeViewSelectorsIDs,
   PerpsMarketBalanceActionsSelectorsIDs,
@@ -411,6 +412,7 @@ const PerpsHomeView = () => {
       'worklet';
       // eslint-disable-next-line react-compiler/react-compiler -- Reanimated shared values are intentionally mutated from worklets.
       headerScrollY.value = event.contentOffset.y;
+      setTradeScrollOffset(event.contentOffset.y);
       scheduleOnRN(
         scheduleScrollEventOnRN,
         event.contentOffset.y,

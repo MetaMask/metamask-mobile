@@ -1,4 +1,8 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
+import {
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import { FlashList } from '@shopify/flash-list';
 import {
@@ -34,6 +38,7 @@ import { PackCategoryFilter } from '../components/PackCategoryFilter';
 import { CardTile } from '../components/CardTile';
 import { CollectionSkeleton } from '../components/CollectionSkeleton';
 import { View } from '#app/components/UI/primitives/View';
+import { setTradeScrollOffset } from '#app/components/Nav/Main/HomeTabs/tradeScrollOffset';
 
 interface Props {
   jumpTo?: (tab: CollectiblesTab) => void;
@@ -147,6 +152,13 @@ export function CollectionView({ jumpTo }: Props) {
     );
   }
 
+  const handleScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      setTradeScrollOffset(event.nativeEvent.contentOffset.y);
+    },
+    [],
+  );
+
   if (isPending) {
     return <CollectionSkeleton />;
   }
@@ -211,6 +223,8 @@ export function CollectionView({ jumpTo }: Props) {
       maintainVisibleContentPosition={{ disabled: true }}
       ListHeaderComponent={header}
       ListEmptyComponent={renderEmpty()}
+      onScroll={handleScroll}
+      scrollEventThrottle={16}
       testID={collectiblesTestIds.collectionView}
     />
   );
