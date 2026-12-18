@@ -3,7 +3,7 @@
  * the real `TrendingView` and `useSocialFeed`, so they prove the feed, not the
  * rail, starts the shared fetch with the initial data-fetch trace.
  */
-import { act, render, waitFor } from '@testing-library/react-native';
+import { act, cleanup, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import {
@@ -138,21 +138,18 @@ const performance: SocialPerformanceContext = {
   networkTier: 'WIFI',
 };
 
-const createClient = () =>
-  new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: 0 } },
-  });
-
-const renderWithClient = (ui: React.ReactElement, client = createClient()) => {
-  const view = render(
-    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
-  );
-  return { client, view };
-};
-
 describe('useTrendingHotTokens with the Trending feed mounted', () => {
+  let client: QueryClient;
+  const renderWithClient = (
+    ui: React.ReactElement,
+  ): ReturnType<typeof render> =>
+    render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+
   beforeEach(async () => {
     jest.clearAllMocks();
+    client = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    });
     await setupSocialTestSession();
     jest
       .spyOn(globalThis, 'fetch')
@@ -162,6 +159,8 @@ describe('useTrendingHotTokens with the Trending feed mounted', () => {
   });
 
   afterEach(() => {
+    cleanup();
+    client.clear();
     clearSocialTestSession();
     jest.restoreAllMocks();
   });
@@ -177,10 +176,8 @@ describe('useTrendingHotTokens with the Trending feed mounted', () => {
   });
 
   it('records it once when Trending is opened after the app lands elsewhere', async () => {
-    const client = createClient();
-    const { view } = renderWithClient(
+    const view = renderWithClient(
       <TrendingView isActive={false} performance={performance} />,
-      client,
     );
     const callsWhileClosed = jest.mocked(fetch).mock.calls.length;
 

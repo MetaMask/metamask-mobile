@@ -1,4 +1,5 @@
 import { buildSocialIntegrationHarness } from '../../../../../../tests/integration/harnesses/social';
+import { createDeferredPromise } from '@metamask/utils';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import {
   getSocialScope,
@@ -155,37 +156,37 @@ describe('trader profiles and positions through Mobile React Query', () => {
     );
   });
 
-  it('cancels an older load-more when pull-to-refresh replaces the list', async () => {
-    const { fetchMock, queryClient, wrapper } = harness;
+  it('discards a late load-more after pull-to-refresh without cancelling a shared service read', async () => {
+    const { fetchMock, queryClient, wrapper, messenger } = harness;
     const { result } = renderHook(
       () => useTraderPositions(trader, { paginated: true }),
       { wrapper },
     );
     await waitFor(() => expect(result.current.hasMoreOpen).toBe(true));
-    const aborted = jest.fn();
-    fetchMock.mockImplementationOnce(
-      async (_input, init) =>
-        new Promise<Response>((resolve) => {
-          init?.signal?.addEventListener('abort', () => {
-            aborted();
-            resolve(jsonResponse(last));
-          });
-        }),
-    );
+    const pending = createDeferredPromise<Response>();
+    fetchMock.mockReturnValueOnce(pending.promise);
     act(() => result.current.loadMoreOpen?.());
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    const sharedPage = messenger.call(
+      'SocialDataService:fetchOpenPositions',
+      getSocialScope(),
+      { addressOrId: trader, limit: 100, page: 3 },
+    );
 
     await act(async () => {
       await result.current.refetch();
+      pending.resolve(jsonResponse(last));
+      await sharedPage;
     });
 
     const { queryKey } = paginatedTraderPositionsOptions('open', trader);
-    expect(aborted).toHaveBeenCalledTimes(1);
+    await expect(sharedPage).resolves.toEqual(last);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
     expect(queryClient.getQueryData(queryKey)?.pageParams).toEqual([1]);
     expect(result.current.openPositions).toEqual(open.positions);
   });
 
-  it('invalidates only this viewer and trader, sharing the prefix across single and infinite lists', async () => {
+  it('invalidates only this viewer and trader across single and infinite lists', async () => {
     const { queryClient, fetchMock } = harness;
     const otherViewer = traderPositionsOptions('closed', trader, {
       generation: 9,

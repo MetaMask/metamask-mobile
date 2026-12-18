@@ -151,7 +151,7 @@ describe('asset rankings', () => {
     await expect(Promise.allSettled(reads)).resolves.toEqual(
       reads.map(() => ({
         status: 'rejected',
-        reason: expect.objectContaining({ kind: 'auth' }),
+        reason: expect.objectContaining({ kind: 'cancellation' }),
       })),
     );
     expect(auth.getBearerToken).not.toHaveBeenCalled();
