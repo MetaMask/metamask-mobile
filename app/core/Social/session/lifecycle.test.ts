@@ -370,7 +370,8 @@ describe('Social session', () => {
     const profile = createDeferredPromise<Profile>();
     mockGetSessionProfile.mockReturnValue(profile.promise);
     const read = ensureSocialSession().catch((error: unknown) => error);
-    await waitFor(() => expect(mockGetSessionProfile).toHaveBeenCalledTimes(1));
+    await jest.advanceTimersByTimeAsync(0);
+    expect(mockGetSessionProfile).toHaveBeenCalledTimes(1);
 
     resetSocialSession();
     signIn('new');

@@ -208,7 +208,11 @@ export class SocialDataService extends BaseDataService<
         isServiceFailure: isTransient,
       },
     });
-    this.#baseUrl = baseUrl.replace(/\/+$/u, '');
+    let end = baseUrl.length;
+    while (baseUrl[end - 1] === '/') {
+      end -= 1;
+    }
+    this.#baseUrl = baseUrl.slice(0, end);
     this.#fetch = fetchResponse;
     this.#getScope = getScope;
     this.#cache = queryCache;
@@ -220,7 +224,7 @@ export class SocialDataService extends BaseDataService<
 
   /** Lock pauses reads without discarding the same viewer's data. */
   async cancelReads(): Promise<void> {
-    return this.cancelQueries({}, { revert: false });
+    await this.cancelQueries({}, { revert: false });
   }
 
   /** Retire both pending commands and cached reads before the next viewer. */
@@ -239,7 +243,7 @@ export class SocialDataService extends BaseDataService<
     viewer: Viewer,
     input: FetchPositionByIdOptions,
   ): Promise<Position | null> {
-    return this.fetchQuery({
+    return await this.fetchQuery({
       ...this.#readOptions('fetchPositionById', viewer, input),
       queryFn: async ({ signal }) =>
         this.#request<Position>(
@@ -254,7 +258,7 @@ export class SocialDataService extends BaseDataService<
     input: FetchOpenPositionForAssetOptions,
   ): Promise<OpenPositionPnl | null> {
     const { walletAddress, assetId } = input;
-    return this.fetchQuery({
+    return await this.fetchQuery({
       ...this.#readOptions('fetchOpenPositionForAsset', viewer, input),
       queryFn: async ({ signal }) =>
         this.#request<OpenPositionPnl>(
@@ -271,7 +275,7 @@ export class SocialDataService extends BaseDataService<
     input: FetchPositionsOptions,
   ): Promise<PositionsResponse> {
     const { addressOrId, chain, limit, page } = input;
-    return this.fetchQuery({
+    return await this.fetchQuery({
       ...this.#readOptions('fetchOpenPositions', viewer, input),
       queryFn: async ({ signal }) =>
         this.#request<PositionsResponse>(
@@ -289,7 +293,7 @@ export class SocialDataService extends BaseDataService<
     input: FetchPositionsOptions,
   ): Promise<PositionsResponse> {
     const { addressOrId, chain, sort, limit, page } = input;
-    return this.fetchQuery({
+    return await this.fetchQuery({
       ...this.#readOptions('fetchClosedPositions', viewer, input),
       queryFn: async ({ signal }) =>
         this.#request<PositionsResponse>(
@@ -306,7 +310,7 @@ export class SocialDataService extends BaseDataService<
     viewer: Viewer,
     input: FetchTokenPositionsOptions & { anonymous?: boolean },
   ): Promise<LargestPositionsResponse> {
-    return this.fetchQuery({
+    return await this.fetchQuery({
       ...this.#readOptions(
         'fetchTokenHoldersPage',
         viewer,
@@ -322,7 +326,7 @@ export class SocialDataService extends BaseDataService<
     viewer: Viewer,
     input: FetchTokenPositionsOptions,
   ): Promise<LargestPositionsResponse> {
-    return this.fetchQuery({
+    return await this.fetchQuery({
       ...this.#readOptions('fetchFollowingTokenPositions', viewer, input),
       queryFn: async ({ signal }) => this.#ranking(input, signal, 'required'),
     });
@@ -350,7 +354,7 @@ export class SocialDataService extends BaseDataService<
     input: FetchLeaderboardOptions,
   ): Promise<LeaderboardResponse> {
     const { sort, chains, limit } = input;
-    return this.fetchQuery({
+    return await this.fetchQuery({
       ...this.#readOptions('fetchLeaderboard', viewer, input),
       queryFn: async ({ signal }) =>
         this.#request<LeaderboardResponse>(
@@ -364,7 +368,7 @@ export class SocialDataService extends BaseDataService<
     viewer: Viewer,
     input: FetchTraderProfileOptions,
   ): Promise<TraderProfileResponse> {
-    return this.fetchQuery({
+    return await this.fetchQuery({
       ...this.#readOptions('fetchTraderProfile', viewer, input),
       queryFn: async ({ signal }) =>
         this.#request<TraderProfileResponse>(
@@ -388,7 +392,7 @@ export class SocialDataService extends BaseDataService<
       olderThan,
       newerThan,
     } = input;
-    return this.fetchQuery({
+    return await this.fetchQuery({
       ...this.#readOptions('fetchFeed', viewer, input),
       queryFn: async ({ signal }) =>
         this.#request<FeedResponse>(
@@ -413,7 +417,7 @@ export class SocialDataService extends BaseDataService<
     input: FetchTraderFeedOptions,
   ): Promise<FeedResponse> {
     const { addressOrId, commentedOnly, limit, olderThan, newerThan } = input;
-    return this.fetchQuery({
+    return await this.fetchQuery({
       ...this.#readOptions('fetchTraderFeed', viewer, input),
       queryFn: async ({ signal }) =>
         this.#request<FeedResponse>(
@@ -434,7 +438,7 @@ export class SocialDataService extends BaseDataService<
   ): Promise<FeedResponse> {
     const { chain, contractAddress, status, limit, olderThan, newerThan } =
       input;
-    return this.fetchQuery({
+    return await this.fetchQuery({
       ...this.#readOptions('fetchTokenFeed', viewer, input),
       queryFn: async ({ signal }) =>
         this.#request<FeedResponse>(
@@ -451,7 +455,7 @@ export class SocialDataService extends BaseDataService<
     viewer: Viewer,
     input: FetchFeedItemByCommentIdOptions,
   ): Promise<FeedItem> {
-    return this.fetchQuery({
+    return await this.fetchQuery({
       ...this.#readOptions('fetchFeedItemByCommentId', viewer, input),
       queryFn: async ({ signal }) =>
         this.#request<FeedItem>(
@@ -462,7 +466,7 @@ export class SocialDataService extends BaseDataService<
   }
 
   async fetchFollowing(viewer: Viewer): Promise<FollowingResponse> {
-    return this.fetchQuery({
+    return await this.fetchQuery({
       ...this.#readOptions('fetchFollowing', viewer),
       queryFn: async ({ signal }) =>
         this.#request<FollowingResponse>('/api/v1/users/me/following', {
@@ -472,7 +476,7 @@ export class SocialDataService extends BaseDataService<
   }
 
   async fetchMyFollowers(viewer: Viewer): Promise<FollowersResponse> {
-    return this.fetchQuery({
+    return await this.fetchQuery({
       ...this.#readOptions('fetchMyFollowers', viewer),
       queryFn: async ({ signal }) =>
         this.#request<FollowersResponse>('/api/v1/users/me/followers', {
@@ -485,7 +489,7 @@ export class SocialDataService extends BaseDataService<
     viewer: Viewer,
     input: FetchFollowersOptions,
   ): Promise<FollowersResponse> {
-    return this.fetchQuery({
+    return await this.fetchQuery({
       ...this.#readOptions('fetchFollowers', viewer, input),
       queryFn: async ({ signal }) =>
         this.#request<FollowersResponse>(
@@ -502,7 +506,7 @@ export class SocialDataService extends BaseDataService<
     viewer: Viewer,
     input: FetchTraderFollowingOptions,
   ): Promise<FollowingResponse> {
-    return this.fetchQuery({
+    return await this.fetchQuery({
       ...this.#readOptions('fetchTraderFollowing', viewer, input),
       queryFn: async ({ signal }) =>
         this.#request<FollowingResponse>(
@@ -516,7 +520,7 @@ export class SocialDataService extends BaseDataService<
     viewer: Viewer,
     input: FetchBlockedListOptions,
   ): Promise<BlockedProfilesResponse> {
-    return this.fetchQuery({
+    return await this.fetchQuery({
       ...this.#readOptions('fetchBlockedProfiles', viewer, input),
       queryFn: async ({ signal }) =>
         this.#request<BlockedProfilesResponse>(
@@ -532,7 +536,7 @@ export class SocialDataService extends BaseDataService<
     viewer: Viewer,
     input: FetchBlockedListOptions,
   ): Promise<BlockedContentResponse> {
-    return this.fetchQuery({
+    return await this.fetchQuery({
       ...this.#readOptions('fetchBlockedContent', viewer, input),
       queryFn: async ({ signal }) =>
         this.#request<BlockedContentResponse>(
@@ -547,7 +551,7 @@ export class SocialDataService extends BaseDataService<
   async fetchModerationStatus(
     viewer: Viewer,
   ): Promise<ModerationStatusResponse> {
-    return this.fetchQuery({
+    return await this.fetchQuery({
       ...this.#readOptions('fetchModerationStatus', viewer),
       queryFn: async ({ signal }) =>
         this.#request<ModerationStatusResponse>('/api/v1/moderation/status', {
@@ -557,7 +561,7 @@ export class SocialDataService extends BaseDataService<
   }
 
   async fetchQuoteTokens(viewer: Viewer): Promise<QuoteTokensResponse> {
-    return this.fetchQuery({
+    return await this.fetchQuery({
       ...this.#readOptions('fetchQuoteTokens', viewer),
       queryFn: async ({ signal }) =>
         this.#request<QuoteTokensResponse>('/api/v1/tokens/quote-tokens', {
@@ -569,7 +573,7 @@ export class SocialDataService extends BaseDataService<
   async fetchSupportedNetworks(
     viewer: Viewer,
   ): Promise<SupportedNetworksResponse> {
-    return this.fetchQuery({
+    return await this.fetchQuery({
       ...this.#readOptions('fetchSupportedNetworks', viewer),
       queryFn: async ({ signal }) =>
         this.#request<SupportedNetworksResponse>('/api/v1/supportedNetworks', {
@@ -582,7 +586,7 @@ export class SocialDataService extends BaseDataService<
     viewer: Viewer,
     input: GifQueryParams,
   ): Promise<GifPageResponse> {
-    return this.fetchQuery({
+    return await this.fetchQuery({
       ...this.#readOptions('fetchTrendingGifs', viewer, input),
       queryFn: async ({ signal }) =>
         this.#request<GifPageResponse>(
@@ -596,7 +600,7 @@ export class SocialDataService extends BaseDataService<
     viewer: Viewer,
     input: GifQueryParams,
   ): Promise<GifPageResponse> {
-    return this.fetchQuery({
+    return await this.fetchQuery({
       ...this.#readOptions('searchGifs', viewer, input),
       queryFn: async ({ signal }) =>
         this.#request<GifPageResponse>(
@@ -611,7 +615,7 @@ export class SocialDataService extends BaseDataService<
     { targets }: FollowOptions,
   ): Promise<FollowResponse> {
     const signal = this.#writeSignal(viewer);
-    return this.executeMutation({
+    return await this.executeMutation({
       mutationKey: [`${this.name}:follow`],
       mutationFn: async () =>
         this.#request<FollowResponse>('/api/v1/users/me/follows', {
@@ -627,7 +631,7 @@ export class SocialDataService extends BaseDataService<
     { targets }: UnfollowOptions,
   ): Promise<UnfollowResponse> {
     const signal = this.#writeSignal(viewer);
-    return this.executeMutation({
+    return await this.executeMutation({
       mutationKey: [`${this.name}:unfollow`],
       mutationFn: async () =>
         this.#request<UnfollowResponse>(
@@ -684,7 +688,7 @@ export class SocialDataService extends BaseDataService<
     { commentId, emotion }: ReactToCommentOptions,
   ): Promise<CommentEngagement> {
     const signal = this.#writeSignal(viewer);
-    return this.executeMutation({
+    return await this.executeMutation({
       mutationKey: [`${this.name}:reactToComment`],
       mutationFn: async () =>
         this.#request<CommentEngagement>(
@@ -699,7 +703,7 @@ export class SocialDataService extends BaseDataService<
     { commentId }: RemoveCommentReactionOptions,
   ): Promise<CommentEngagement> {
     const signal = this.#writeSignal(viewer);
-    return this.executeMutation({
+    return await this.executeMutation({
       mutationKey: [`${this.name}:removeCommentReaction`],
       mutationFn: async () =>
         this.#request<CommentEngagement>(
@@ -714,7 +718,7 @@ export class SocialDataService extends BaseDataService<
     body: CreateSwapCommentOptions,
   ): Promise<SwapCommentResponse> {
     const signal = this.#writeSignal(viewer);
-    return this.executeMutation({
+    return await this.executeMutation({
       mutationKey: [`${this.name}:createSwapComment`],
       mutationFn: async () =>
         this.#request<SwapCommentResponse>('/api/v1/swap-comments', {
@@ -730,7 +734,7 @@ export class SocialDataService extends BaseDataService<
     { commentId, targetLanguage }: TranslateCommentOptions,
   ): Promise<CommentTranslation> {
     const signal = this.#writeSignal(viewer);
-    return this.executeMutation({
+    return await this.executeMutation({
       mutationKey: [`${this.name}:translateComment`],
       mutationFn: async () =>
         this.#request<CommentTranslation>(
@@ -745,7 +749,7 @@ export class SocialDataService extends BaseDataService<
     body: CreateCopyTradeIntentOptions,
   ): Promise<CopyTradeIntentResponse> {
     const signal = this.#writeSignal(viewer);
-    return this.executeMutation({
+    return await this.executeMutation({
       mutationKey: [`${this.name}:createCopyTradeIntent`],
       mutationFn: async () =>
         this.#request<CopyTradeIntentResponse>('/api/v1/copy-trade-intents', {
@@ -830,6 +834,31 @@ export class SocialDataService extends BaseDataService<
     return this.#writes.signal;
   }
 
+  async #getBearer(
+    auth: 'optional' | 'required',
+    signal: AbortSignal,
+  ): Promise<string | undefined> {
+    let token: string | null | undefined;
+    try {
+      token = await this.messenger.call(
+        'AuthenticationController:getBearerToken',
+      );
+    } catch {
+      // Only public holder reads can proceed without a bearer.
+    }
+    // Auth ignores AbortSignal and can complete after a viewer change.
+    if (signal.aborted) {
+      throw new SocialApiError('cancellation', false);
+    }
+    if (token?.trim()) {
+      return token;
+    }
+    if (auth === 'required') {
+      throw new SocialApiError('auth', false);
+    }
+    return undefined;
+  }
+
   async #request<TResponse>(
     path: string,
     {
@@ -845,24 +874,13 @@ export class SocialDataService extends BaseDataService<
       throw new SocialApiError('cancellation', false);
     }
     const headers: Record<string, string> = { Accept: 'application/json' };
-    if (auth !== 'none') {
-      let token: string | null | undefined;
-      try {
-        token = await this.messenger.call(
-          'AuthenticationController:getBearerToken',
-        );
-      } catch {
-        // Only public holder reads can proceed without a bearer.
-      }
-      // Auth ignores AbortSignal and can complete after a viewer change.
-      if (signal.aborted) {
-        throw new SocialApiError('cancellation', false);
-      }
-      if (token?.trim()) {
-        headers.Authorization = `Bearer ${token}`;
-      } else if (auth === 'required') {
-        throw new SocialApiError('auth', false);
-      }
+    const token =
+      auth === 'none' ? undefined : await this.#getBearer(auth, signal);
+    if (signal.aborted) {
+      throw new SocialApiError('cancellation', false);
+    }
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
     }
     let payload: string | undefined;
     if (body !== undefined) {

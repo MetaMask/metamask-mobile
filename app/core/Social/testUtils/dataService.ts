@@ -42,7 +42,7 @@ export function buildTestService(): TestService {
   );
   const service = new SocialDataService({
     messenger: getSocialDataServiceMessenger(serviceRoot),
-    baseUrl: 'https://social.example.invalid/',
+    baseUrl: 'https://social.example.invalid///',
     fetch: request,
     getScope: (): SocialScope => ({ ...viewer, ready: true }),
   });

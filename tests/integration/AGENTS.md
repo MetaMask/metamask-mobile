@@ -36,7 +36,6 @@ Agent index for **integration tests** (`app/**/*.integration.test.ts`). Jest tes
 | Networks / Core UX | [`harnesses/networks/`](harnesses/networks/)                   | [`harnesses/networks/STRATEGY.md`](harnesses/networks/STRATEGY.md)                   | [`harnesses/networks/core-ux-use-cases.md`](harnesses/networks/core-ux-use-cases.md)                                       |
 | Notifications      | [`harnesses/notifications/`](harnesses/notifications/)         | [`harnesses/notifications/STRATEGY.md`](harnesses/notifications/STRATEGY.md)         | [`harnesses/notifications/notifications-use-cases.md`](harnesses/notifications/notifications-use-cases.md)                 |
 | Marketing consent  | [`harnesses/marketing-consent/`](harnesses/marketing-consent/) | [`harnesses/marketing-consent/STRATEGY.md`](harnesses/marketing-consent/STRATEGY.md) | [`harnesses/marketing-consent/marketing-consent-use-cases.md`](harnesses/marketing-consent/marketing-consent-use-cases.md) |
-| Social             | [`harnesses/social/`](harnesses/social/)                       | [`harnesses/social/STRATEGY.md`](harnesses/social/STRATEGY.md)                       | [`harnesses/social/social-use-cases.md`](harnesses/social/social-use-cases.md)                                             |
 
 ### PredictNext — [`harnesses/predict-next.ts`](harnesses/predict-next.ts)
 

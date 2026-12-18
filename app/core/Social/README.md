@@ -120,7 +120,8 @@ do not treat absence from page one alone as a deletion.
 
 Use synthetic factories in `testUtils` and mocked I/O. No local credentials,
 real account data or backend checkout is required. Test encoding and pure
-merges next to the implementation, exercise service/query behavior with the
-Social integration harness, and test screen interactions in component views.
+merges next to the implementation and exercise service/query policy with the
+real service and UI query client against mocked I/O. Activation adds the
+shared integration harness; screen interactions belong in component views.
 Run `yarn jest app/core/Social --runInBand --coverage=false` and the affected
 feature suites. Run integration tests separately with `-c jest.config.integration.js`.

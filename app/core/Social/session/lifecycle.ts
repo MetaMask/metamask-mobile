@@ -81,6 +81,19 @@ export function resetSocialSession(): void {
   notify();
 }
 
+// Lock clears keyrings. Wait for the primary identity without losing same-viewer data.
+function pauseViewer(isUnlocked: boolean): void {
+  if (!scope.ready && isUnlocked) {
+    return;
+  }
+  if (scope.ready) {
+    pausedViewer = scope;
+    scope = { ...scope, ready: false };
+  }
+  cancelReads();
+  notify();
+}
+
 function synchronize(): void {
   if (!controllers) {
     return;
@@ -110,16 +123,7 @@ function synchronize(): void {
   }
   signedIn = true;
   if (!id) {
-    // Lock clears keyrings, and recreating the same vault changes their IDs.
-    // Pause until the primary identity is known, preserving same-viewer data.
-    if (scope.ready || !keyring.isUnlocked) {
-      if (scope.ready) {
-        pausedViewer = scope;
-        scope = { ...scope, ready: false };
-      }
-      cancelReads();
-      notify();
-    }
+    pauseViewer(keyring.isUnlocked);
     return;
   }
   if (id !== scope.profileId || !scope.ready) {

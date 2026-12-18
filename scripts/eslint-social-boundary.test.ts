@@ -24,7 +24,7 @@ const cases = [
   },
   {
     name: 'rejects a private import from test infrastructure',
-    filePath: 'tests/integration/harnesses/social/index.ts',
+    filePath: 'tests/integration/SocialBoundaryFixture.ts',
     source: privateImport,
     error: 'instead of its internal modules',
   },
@@ -51,7 +51,7 @@ const cases = [
   },
   {
     name: 'allows fixtures in test infrastructure',
-    filePath: 'tests/integration/harnesses/social/index.ts',
+    filePath: 'tests/integration/SocialBoundaryFixture.ts',
     source: fixtureImport,
   },
 ];
