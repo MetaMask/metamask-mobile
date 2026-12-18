@@ -62,7 +62,7 @@ describe('Social HTTP fixtures', () => {
     const removed = await fetch(origin + followingPath);
 
     expect(isSocialReady()).toBe(true);
-    expect(getSocialScope()[2]).toBe(CV_SOCIAL_PROFILE.profileId);
+    expect(getSocialScope().profileId).toBe(CV_SOCIAL_PROFILE.profileId);
     expect(observe).toHaveBeenCalledWith({
       method: 'PUT',
       url,

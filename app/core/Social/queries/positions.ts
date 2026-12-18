@@ -1,6 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 import type { FetchOpenPositionForAssetOptions } from '../client/endpoints';
-import { getSocialScope } from '../session';
+import { socialScopeKey, getSocialScope } from '../session';
 import { socialApiClient } from '../client/instance';
 import { assertCurrent } from './assertCurrent';
 import { cachePolicy } from './cachePolicy';
@@ -12,7 +12,7 @@ export const positionByIdOptions = (
   scope = getSocialScope(),
 ) =>
   queryOptions({
-    queryKey: [...scope, 'position', positionId] as const,
+    queryKey: [...socialScopeKey(scope), 'position', positionId] as const,
     ...cachePolicy.position,
     ...socialRead(async (options) => {
       assertCurrent(scope);
@@ -25,7 +25,11 @@ export const openPositionForAssetOptions = (
   scope = getSocialScope(),
 ) =>
   queryOptions({
-    queryKey: [...scope, 'openPositionForAsset', params] as const,
+    queryKey: [
+      ...socialScopeKey(scope),
+      'openPositionForAsset',
+      params,
+    ] as const,
     ...cachePolicy.position,
     ...socialRead(async (options) => {
       assertCurrent(scope);

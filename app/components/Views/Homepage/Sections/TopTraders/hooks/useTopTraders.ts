@@ -75,7 +75,9 @@ export const useTopTraders = (
   const initialRequestAccountedForRef = useRef(false);
 
   const { limit, chains, sort, timeframe = '7d', performance } = options ?? {};
-  const query = leaderboardOptions({ limit, chains, sort }, scope);
+  const query = leaderboardOptions({ limit, chains, sort }, scope, {
+    keepPreviousRanking: options?.keepPreviousRanking,
+  });
   const queryHash = hashKey(query.queryKey);
   const isQueryEnabled = (options?.enabled ?? true) && ready && !offline;
   const resolveCacheState = (): SocialCacheState =>
@@ -101,7 +103,7 @@ export const useTopTraders = (
     error,
     refetch,
     dataUpdatedAt,
-  } = useQuery({
+  } = useQuery<Awaited<ReturnType<typeof query.queryFn>>>({
     ...query,
     queryFn: async (context) => {
       if (!performance || initialRequestAccountedForRef.current) {
@@ -115,14 +117,6 @@ export const useTopTraders = (
       });
     },
     enabled: isQueryEnabled,
-    // A mounted observer can retain previous data even after removeQueries.
-    placeholderData: (previous, previousQuery) =>
-      options?.keepPreviousRanking &&
-      ready &&
-      scope.every((part, index) => previousQuery?.queryKey[index] === part) &&
-      !isTraderDataUnavailable(previousQuery?.state.error)
-        ? previous
-        : undefined,
   });
 
   useEffect(() => {

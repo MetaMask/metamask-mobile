@@ -12,7 +12,7 @@ import {
 import {
   createSwapComment,
   isCommentSubmissionUnconfirmed,
-  pendingPostsKey,
+  pendingPostsOptions,
 } from './comments';
 import {
   socialFeedOptions,
@@ -49,12 +49,11 @@ describe('comment creation', () => {
     const keys = sources.map(
       (source) => socialFeedOptions(toSocialFeedRequest(source)).queryKey,
     );
-    const [, generation, viewer] = getSocialScope();
-    const otherKey = socialFeedOptions(toSocialFeedRequest(sources[0]), 30, [
-      'social',
-      generation + 1,
-      viewer,
-    ]).queryKey;
+    const viewer = getSocialScope();
+    const otherKey = socialFeedOptions(toSocialFeedRequest(sources[0]), 30, {
+      ...viewer,
+      generation: viewer.generation + 1,
+    }).queryKey;
     for (const key of [...keys, otherKey])
       queryClient.setQueryData(key, { pages: [], pageParams: [] });
     const response = createSwapCommentResponse(body);
@@ -112,7 +111,9 @@ describe('comment creation', () => {
 
       expect(isCommentSubmissionUnconfirmed(result)).toBe(true);
       expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(queryClient.getQueryData(pendingPostsKey())).toBeUndefined();
+      expect(
+        queryClient.getQueryData(pendingPostsOptions().queryKey),
+      ).toBeUndefined();
       expect(queryClient.getMutationCache().getAll()).toHaveLength(0);
     },
   );
@@ -144,6 +145,8 @@ describe('comment creation', () => {
 
     await expect(submission).rejects.toMatchObject({ kind: 'cancellation' });
     expect(queryClient.getMutationCache().getAll()).toHaveLength(0);
-    expect(queryClient.getQueryData(pendingPostsKey())).toBeUndefined();
+    expect(
+      queryClient.getQueryData(pendingPostsOptions().queryKey),
+    ).toBeUndefined();
   });
 });

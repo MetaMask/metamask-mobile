@@ -17,7 +17,8 @@ import {
 import { StackActions } from '@react-navigation/native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createDeferredPromise } from '@metamask/utils';
-import { SocialApiError, type Position } from '#app/core/Social';
+import type { Position } from '#app/core/Social';
+import { SocialApiError } from '#app/core/Social/testUtils';
 import Routes from '../../../../constants/navigation/Routes';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import Composer from './SocialPostComposerView';
@@ -257,7 +258,11 @@ jest.mock('../../../../../locales/i18n', () => ({
     vars ? `${key}:${JSON.stringify(vars)}` : key,
 }));
 
-const mockScope = ['social', 1, 'current-user'] as const;
+const mockScope = {
+  generation: 1,
+  profileId: 'current-user',
+  ready: true,
+} as const;
 jest.mock('#app/core/Social', () => ({
   ...jest.requireActual('#app/core/Social'),
   useSocialScope: () => mockScope,

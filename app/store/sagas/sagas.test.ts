@@ -31,6 +31,7 @@ import {
 } from '../../actions/navigation';
 import EngineService from '../../core/EngineService';
 import { startSocialSession } from '#app/core/Social';
+import Logger from '#app/util/Logger';
 import { AppStateEventProcessor } from '../../core/AppStateEventListener';
 import {
   markNextParseAsUnlockSession,
@@ -365,6 +366,7 @@ describe('startAppServices', () => {
       .run();
 
     // Verify startup services are started without locked keychain-dependent work.
+    expect(startSocialSession).toHaveBeenCalledTimes(1);
     const viewerStart =
       jest.mocked(startSocialSession).mock.invocationCallOrder[0];
     expect(
@@ -377,6 +379,25 @@ describe('startAppServices', () => {
     expect(hydrateSocialTermsAcceptance).toHaveBeenCalled();
     expect(WC2Manager.init).not.toHaveBeenCalled();
     expect(SDKConnect.init).not.toHaveBeenCalled();
+  });
+
+  it('continues startup without reporting raw Social session errors', async () => {
+    jest.mocked(startSocialSession).mockRejectedValueOnce(new Error('private'));
+
+    await expectSaga(startAppServices)
+      .withState({
+        onboarding: { completedOnboarding: false },
+        user: { existingUser: true },
+      })
+      .dispatch({ type: UserActionType.ON_PERSISTED_DATA_LOADED })
+      .dispatch({ type: NavigationActionType.ON_NAVIGATION_READY })
+      .put(setAppServicesReady())
+      .run();
+
+    expect(Logger.error).toHaveBeenCalledWith(
+      new Error('Social session initialization failed at startup'),
+    );
+    expect(SharedDeeplinkManager.start).toHaveBeenCalledTimes(1);
   });
 
   it('does not start app services if persisted data is not loaded', async () => {

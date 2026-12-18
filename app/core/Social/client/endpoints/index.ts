@@ -1,4 +1,5 @@
 import { commentEndpoints, type CommentEndpoints } from './comments';
+import { copyTradeEndpoints, type CopyTradeEndpoints } from './copyTrade';
 import { feedEndpoints, type FeedEndpoints } from './feed';
 import { followingEndpoints, type FollowingEndpoints } from './following';
 import { gifEndpoints, type GifEndpoints } from './gifs';
@@ -26,6 +27,7 @@ export type {
 } from './positions';
 
 export type SocialEndpoints = CommentEndpoints &
+  CopyTradeEndpoints &
   FeedEndpoints &
   FollowingEndpoints &
   GifEndpoints &
@@ -37,6 +39,7 @@ export type SocialEndpoints = CommentEndpoints &
 
 export const createEndpoints = (request: SocialRequest): SocialEndpoints => ({
   ...commentEndpoints(request),
+  ...copyTradeEndpoints(request),
   ...feedEndpoints(request),
   ...followingEndpoints(request),
   ...gifEndpoints(request),

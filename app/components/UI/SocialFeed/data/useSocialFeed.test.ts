@@ -7,11 +7,10 @@ import {
 } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import {
-  cachePolicy,
   sharedPostOptions,
   FEED_CAIP2_CHAINS,
   FEED_PAGE_LIMIT,
-  buildSocialFeedQueryKey,
+  socialFeedOptions,
   toSocialFeedRequest,
   type SocialFeedQuery,
   type SocialFeedSource,
@@ -33,6 +32,7 @@ import { toSocialFeedPosts } from '../utils/toSocialFeedPosts';
 import { measureSocialDataFetch } from '#app/components/UI/SocialLeaderboard/socialPerformance';
 
 import {
+  cachePolicy,
   clearSocialTestSession,
   setupSocialTestSession,
   jsonResponse,
@@ -348,7 +348,8 @@ describe('useSocialFeed', () => {
       }
       expect(
         client.getQueryCache().find({
-          queryKey: buildSocialFeedQueryKey(filteredRequest, FEED_PAGE_LIMIT),
+          queryKey: socialFeedOptions(filteredRequest, FEED_PAGE_LIMIT)
+            .queryKey,
           exact: true,
         }),
       ).toBeDefined();
@@ -372,13 +373,13 @@ describe('useSocialFeed', () => {
       );
       expect(client.getQueryCache().getAll()[0]?.queryHash).toBe(
         hashKey(
-          buildSocialFeedQueryKey(
+          socialFeedOptions(
             {
               action: 'fetchFeed',
               options: { scope: 'trending', chains: FEED_CAIP2_CHAINS },
             },
             FEED_PAGE_LIMIT,
-          ),
+          ).queryKey,
         ),
       );
     });
@@ -700,7 +701,7 @@ describe('useSocialFeed', () => {
     }
     const { client, wrapper } = createWrapper();
     client.setQueryData(
-      buildSocialFeedQueryKey(request, FEED_PAGE_LIMIT),
+      socialFeedOptions(request, FEED_PAGE_LIMIT).queryKey,
       {
         pages: [mockFeedResponse([mockSpotFeedItem()])],
         pageParams: [undefined],
@@ -733,7 +734,7 @@ describe('useSocialFeed', () => {
       throw new Error('following source did not resolve to a feed request');
     }
     const { client, wrapper } = createWrapper(60_000);
-    client.setQueryData(buildSocialFeedQueryKey(request, FEED_PAGE_LIMIT), {
+    client.setQueryData(socialFeedOptions(request, FEED_PAGE_LIMIT).queryKey, {
       pages: [mockFeedResponse([mockSpotFeedItem()])],
       pageParams: [undefined],
     });
