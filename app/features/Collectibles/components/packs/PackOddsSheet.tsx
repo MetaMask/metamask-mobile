@@ -30,6 +30,7 @@ interface Props {
 export function PackOddsSheet({ ref, pack }: Props) {
   const { formatCurrency, formatNumber } = useFormatters();
 
+  const odds = pack?.odds;
   const tierRanges = pack?.tierRanges;
 
   function close() {
@@ -46,42 +47,52 @@ export function PackOddsSheet({ ref, pack }: Props) {
     <Sheet ref={ref} testID={collectiblesTestIds.packOddsSheet}>
       <BottomSheetHeader
         onClose={close}
-        closeButtonProps={{ testID: collectiblesTestIds.packOddsClose }}
+        closeButtonProps={{
+          testID: collectiblesTestIds.packOddsClose,
+          accessibilityLabel: strings('navigation.close'),
+        }}
+        textProps={{ accessibilityRole: 'header' }}
       >
         {strings('collectibles.pack_detail.odds_by_rarity')}
       </BottomSheetHeader>
 
       <View className="gap-6 px-4 pb-4 pt-2">
-        {pack && tierRanges
-          ? rarities.map((rarity) => (
-              <View
-                key={rarity}
-                className="flex-row items-center justify-between"
-                testID={`${collectiblesTestIds.packOddsRow}-${rarity}`}
-              >
-                <View className="flex-row items-center gap-2">
-                  <View
-                    className="size-2 rounded-full"
-                    style={{ backgroundColor: rarityColors[rarity] }}
-                  />
-                  <Text>
-                    {strings(`collectibles.revealed_card.rarity.${rarity}`)}
-                  </Text>
-                  <Text color={TextColor.TextAlternative}>
-                    {'· ' +
-                      formatNumber(pack.odds[rarity], {
-                        style: 'percent',
-                        maximumFractionDigits: 0,
-                      })}
+        {odds && tierRanges
+          ? rarities
+              .filter(
+                (rarity) =>
+                  odds[rarity] !== undefined &&
+                  tierRanges[rarity] !== undefined,
+              )
+              .map((rarity) => (
+                <View
+                  key={rarity}
+                  className="flex-row items-center justify-between"
+                  testID={`${collectiblesTestIds.packOddsRow}-${rarity}`}
+                >
+                  <View className="flex-row items-center gap-2">
+                    <View
+                      className="size-2 rounded-full"
+                      style={{ backgroundColor: rarityColors[rarity] }}
+                    />
+                    <Text>
+                      {strings(`collectibles.revealed_card.rarity.${rarity}`)}
+                    </Text>
+                    <Text color={TextColor.TextAlternative}>
+                      {'· ' +
+                        formatNumber(odds[rarity], {
+                          style: 'percent',
+                          maximumFractionDigits: 2,
+                        })}
+                    </Text>
+                  </View>
+                  <Text fontWeight={FontWeight.Bold}>
+                    {formatUsd(tierRanges[rarity].start) +
+                      '–' +
+                      formatUsd(tierRanges[rarity].end)}
                   </Text>
                 </View>
-                <Text fontWeight={FontWeight.Bold}>
-                  {formatUsd(tierRanges[rarity].start) +
-                    '–' +
-                    formatUsd(tierRanges[rarity].end)}
-                </Text>
-              </View>
-            ))
+              ))
           : null}
       </View>
     </Sheet>
