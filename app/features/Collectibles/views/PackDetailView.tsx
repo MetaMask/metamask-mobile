@@ -152,10 +152,9 @@ function PacksSinceLastEpic({ packType }: { packType: string }) {
 
 interface HeaderProps {
   onOpenOdds?: () => void;
-  canOpenOdds?: boolean;
 }
 
-function PackDetailHeader({ onOpenOdds, canOpenOdds = false }: HeaderProps) {
+function PackDetailHeader({ onOpenOdds }: HeaderProps) {
   const { goBack } = useNavigation();
 
   return (
@@ -171,7 +170,6 @@ function PackDetailHeader({ onOpenOdds, canOpenOdds = false }: HeaderProps) {
             accessibilityLabel={strings(
               'collectibles.pack_detail.odds_by_rarity',
             )}
-            isDisabled={!canOpenOdds}
             onPress={onOpenOdds}
             testID={collectiblesTestIds.packDetailOddsButton}
           />
@@ -221,7 +219,6 @@ function PackDetailContent({
   } = useCollectiblesPackTypeCards(pack?.code ?? '');
 
   const isSoldOut = packDetails?.availableCount === 0;
-  const hasOdds = Boolean(packDetails?.odds && packDetails.tierRanges);
   const canOpen = Boolean(packDetails) && !isPackError && !isSoldOut;
   const isLowHardware = hardwareTier === 'LOW';
   const slot = width * slotRatio;
@@ -425,7 +422,7 @@ function PackDetailContent({
 
   return (
     <View className="flex-1">
-      <PackDetailHeader onOpenOdds={openOddsSheet} canOpenOdds={hasOdds} />
+      <PackDetailHeader onOpenOdds={openOddsSheet} />
 
       <FlashList
         data={cards}

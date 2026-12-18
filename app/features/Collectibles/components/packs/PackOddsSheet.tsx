@@ -13,14 +13,12 @@ import {
   type SheetRef,
 } from '#app/features/Collectibles/components/Sheet';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
-import { rarityColors } from '#app/features/Collectibles/Collectibles.constants';
+import {
+  rarities,
+  rarityColors,
+} from '#app/features/Collectibles/Collectibles.constants';
 import { usdFromBaseUnits } from '#app/features/Collectibles/providers/pack-partner/utils/format';
-import type {
-  CataloguePack,
-  CollectiblesRarity,
-} from '#app/features/Collectibles/services/clients/CollectiblesApi.types';
-
-const rarities: CollectiblesRarity[] = ['epic', 'rare', 'uncommon', 'common'];
+import type { CataloguePack } from '#app/features/Collectibles/services/clients/CollectiblesApi.types';
 
 interface Props {
   ref: RefObject<SheetRef | null>;

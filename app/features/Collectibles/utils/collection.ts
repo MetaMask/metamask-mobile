@@ -1,5 +1,10 @@
 import { strings } from '../../../../locales/i18n';
-import { buybackWindowMs, hourMs, minuteMs } from '../Collectibles.constants';
+import {
+  buybackWindowMs,
+  hourMs,
+  minuteMs,
+  rarityRank,
+} from '#app/features/Collectibles/Collectibles.constants';
 import {
   parseBaseUnits,
   usdFromBaseUnits,
@@ -26,8 +31,6 @@ export const defaultCollectionFilters: CollectionFilters = {
   priceRange: 'all',
   sort: 'newest',
 };
-
-const rarityRank = { epic: 0, rare: 1, uncommon: 2, common: 3 };
 
 const getAcquiredAtMs = (card: CollectiblesCard) =>
   card.acquiredAt ? Date.parse(card.acquiredAt) || 0 : 0;

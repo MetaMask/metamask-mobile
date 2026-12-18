@@ -9,6 +9,12 @@ export const rarityColors = {
   epic: brandColor.lime100,
 };
 
+export const rarityRank = { epic: 0, rare: 1, uncommon: 2, common: 3 };
+
+export const rarities = (
+  Object.keys(rarityRank) as (keyof typeof rarityRank)[]
+).sort((a, b) => rarityRank[a] - rarityRank[b]);
+
 export const flameColors = {
   [Theme.Light]: {
     warm: lightTheme.colors.warning.default,
