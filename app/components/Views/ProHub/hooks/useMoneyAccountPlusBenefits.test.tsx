@@ -414,6 +414,48 @@ describe('useMoneyAccountPlusBenefits', () => {
     expect(result.current.benefitsPaused).toBe(false);
   });
 
+  it('keeps lifetime savings when a paused membership has no benefit window', async () => {
+    mockGetPausedBenefits.mockResolvedValue({
+      eligible: false,
+      benefitPeriodId: null,
+      billingPeriodId: null,
+      products: {
+        swaps: {
+          feeBips: null,
+          remainingMicroUsd: null,
+          exhausted: false,
+          lifetimeWaivedFeeMicroUsd: 1_500_000,
+        },
+        perps: {
+          builderFeeBips: null,
+          remainingMicroUsd: null,
+          exhausted: false,
+          lifetimeWaivedFeeMicroUsd: 800_000,
+        },
+        predict: {
+          builderCode: null,
+          remainingTxCount: null,
+          exhausted: false,
+          lifetimeWaivedFeeMicroUsd: 250_000,
+        },
+      },
+    });
+
+    const { result } = renderBenefits(
+      createState({ subscriptionStatus: SUBSCRIPTION_STATUSES.paused }),
+    );
+
+    await waitFor(() =>
+      expect(result.current.status).toBe(MoneyAccountPlusBenefitsStatus.Empty),
+    );
+
+    expect(result.current.lifetimeEarnings).toEqual({
+      swaps: 1_500_000,
+      perps: 800_000,
+      predict: 250_000,
+    });
+  });
+
   it('shows paused usage for an unpaid membership that is not a hub subscriber', async () => {
     mockAccess(MoneyAccountPlusAccess.Eligible);
     mockGetPausedBenefits.mockResolvedValue(PAUSED_BENEFITS_RESPONSE);

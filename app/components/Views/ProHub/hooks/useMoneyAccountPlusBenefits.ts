@@ -85,16 +85,18 @@ const EMPTY_LIFETIME_EARNINGS: MoneyAccountPlusBenefits['lifetimeEarnings'] = {
 };
 
 const getLifetimeEarnings = (
-  benefits: SubscriptionBenefitsState | undefined,
+  products:
+    | Pick<SubscriptionBenefitsState, 'swaps' | 'perps' | 'predict'>
+    | undefined,
 ): MoneyAccountPlusBenefits['lifetimeEarnings'] => {
-  if (!benefits) {
+  if (!products) {
     return EMPTY_LIFETIME_EARNINGS;
   }
 
   return {
-    swaps: benefits.swaps.lifetimeWaivedFeeMicroUsd ?? 0,
-    perps: benefits.perps.lifetimeWaivedFeeMicroUsd ?? 0,
-    predict: benefits.predict.lifetimeWaivedFeeMicroUsd ?? 0,
+    swaps: products.swaps.lifetimeWaivedFeeMicroUsd ?? 0,
+    perps: products.perps.lifetimeWaivedFeeMicroUsd ?? 0,
+    predict: products.predict.lifetimeWaivedFeeMicroUsd ?? 0,
   };
 };
 
@@ -281,7 +283,9 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
     () => mapPlusBenefitsToTradeAllowances(benefitsForDisplay),
     [benefitsForDisplay],
   );
-  const lifetimeEarnings = getLifetimeEarnings(benefitsForDisplay);
+  const lifetimeEarnings = getLifetimeEarnings(
+    isDeactivatedMembership ? data?.products : benefits,
+  );
   const benefitPeriodEnd = benefitsForDisplay?.benefitPeriodEnd ?? undefined;
   const isCancellationEndingBeforeReset = ((): boolean => {
     if (!plusSubscription?.cancelAtPeriodEnd) {

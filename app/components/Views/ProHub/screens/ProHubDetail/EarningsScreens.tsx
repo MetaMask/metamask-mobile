@@ -17,6 +17,7 @@ import useMoneyPremiumVaultRate from '../../../../UI/Money/hooks/useMoneyPremium
 import useMoneyAccountBalance from '../../../../UI/Money/hooks/useMoneyAccountBalance';
 import { useProHubBenefitDetails } from '../../hooks/useProHubBenefitDetails';
 import { useProHubEarnings } from '../../hooks/useProHubEarnings';
+import { useProHubTotalEarnings } from '../../hooks/useProHubTotalEarnings';
 import {
   formatUsd,
   formatWholeUsd,
@@ -260,7 +261,7 @@ const getCardOfferBody = (earned: boolean, rateLabel: string | undefined) => {
 
 export const MoneyEarnings = () => {
   const navigation = useNavigation<AppNavigationProp>();
-  const { money } = useProHubEarnings();
+  const { amount: money } = useProHubTotalEarnings();
   // The Pro Hub screen under this one already polls the rate.
   const { ratePercentFormatted: rate, vaultRateQuery } =
     useMoneyPremiumVaultRate({
