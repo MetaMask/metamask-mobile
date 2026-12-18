@@ -28,6 +28,8 @@ import {
   renderActivityScreenView,
   renderActivityScreenViewWithRoutes,
   ActivityDetailsWithProviders,
+  restorePerpsOverviewEngine,
+  stubPerpsOverviewEngine,
 } from '../../../../tests/component-view/renderers/activity';
 import {
   ACTIVITY_CV_ACCOUNT,
@@ -1478,43 +1480,6 @@ describeForPlatforms('ActivityScreen — prediction rows', () => {
     ).toBeOnTheScreen();
   });
 });
-
-interface PerpsControllerOverviewStubs {
-  getActiveProvider: jest.Mock;
-  getActiveProviderOrNull: jest.Mock;
-  getOrderFills: jest.Mock;
-  getOrders: jest.Mock;
-  getFunding: jest.Mock;
-}
-
-const stubPerpsOverviewEngine = () => {
-  const seed = buildActivityCvPerpsOverviewEngineSeed();
-  const perpsController = Engine.context
-    .PerpsController as unknown as PerpsControllerOverviewStubs;
-  const provider = {
-    ping: jest.fn().mockResolvedValue(true),
-    getUserHistory: jest.fn().mockResolvedValue(seed.userHistory),
-    getFunding: jest.fn().mockResolvedValue(seed.funding),
-    getOrderFills: jest.fn().mockResolvedValue(seed.fills),
-  };
-
-  perpsController.getActiveProvider.mockReturnValue(provider);
-  perpsController.getActiveProviderOrNull.mockReturnValue(provider);
-  perpsController.getOrderFills.mockResolvedValue(seed.fills);
-  perpsController.getOrders.mockResolvedValue(seed.orders);
-  perpsController.getFunding.mockResolvedValue(seed.funding);
-
-  return { perpsController, provider, seed };
-};
-
-const restorePerpsOverviewEngine = (
-  perpsController: PerpsControllerOverviewStubs,
-) => {
-  perpsController.getActiveProviderOrNull.mockReturnValue(null);
-  perpsController.getOrderFills.mockResolvedValue([]);
-  perpsController.getOrders.mockResolvedValue([]);
-  perpsController.getFunding.mockResolvedValue([]);
-};
 
 const renderPerpsOverview = (
   initialPerpsFilter?: PerpsActivityFilter,

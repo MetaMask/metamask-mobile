@@ -23,12 +23,16 @@ import {
   renderComponentViewScreen,
   renderScreenWithRoutes,
 } from '../render';
-import { initialStateActivityWithRedesignEnabled } from '../presets/activity';
+import {
+  buildActivityCvPerpsOverviewEngineSeed,
+  initialStateActivityWithRedesignEnabled,
+} from '../presets/activity';
 import type { ActivityDetailsParams } from '../../../app/components/Views/ActivityDetails/ActivityDetails.types';
 import type { ActivityListItem } from '../../../app/util/activity-adapters';
 import type { ActivityTypeFilter } from '../../../app/components/Views/ActivityScreen/types';
 import { getActivityDetailsRoute } from '../../../app/components/Views/ActivityList/getActivityDetailsRoute';
 import { Text } from 'react-native';
+import Engine from '../../../app/core/Engine';
 
 interface RenderActivityScreenViewOptions {
   overrides?: DeepPartial<RootState>;
@@ -292,3 +296,45 @@ export function getActivityDetailsViewParams(
   }
   return params;
 }
+
+interface PerpsOverviewControllerStubs {
+  getActiveProvider: jest.Mock;
+  getActiveProviderOrNull: jest.Mock;
+  getOrderFills: jest.Mock;
+  getOrders: jest.Mock;
+  getFunding: jest.Mock;
+}
+
+/**
+ * Stubs `Engine.context.PerpsController` with the Activity CV perps overview
+ * seed so activity tests can render ledger deposit/trade/funding rows.
+ * Call `restorePerpsOverviewEngine` in `finally`.
+ */
+export const stubPerpsOverviewEngine = () => {
+  const seed = buildActivityCvPerpsOverviewEngineSeed();
+  const perpsController = Engine.context
+    .PerpsController as unknown as PerpsOverviewControllerStubs;
+  const provider = {
+    ping: jest.fn().mockResolvedValue(true),
+    getUserHistory: jest.fn().mockResolvedValue(seed.userHistory),
+    getFunding: jest.fn().mockResolvedValue(seed.funding),
+    getOrderFills: jest.fn().mockResolvedValue(seed.fills),
+  };
+
+  perpsController.getActiveProvider.mockReturnValue(provider);
+  perpsController.getActiveProviderOrNull.mockReturnValue(provider);
+  perpsController.getOrderFills.mockResolvedValue(seed.fills);
+  perpsController.getOrders.mockResolvedValue(seed.orders);
+  perpsController.getFunding.mockResolvedValue(seed.funding);
+
+  return { perpsController, provider, seed };
+};
+
+export const restorePerpsOverviewEngine = (
+  perpsController: PerpsOverviewControllerStubs,
+) => {
+  perpsController.getActiveProviderOrNull.mockReturnValue(null);
+  perpsController.getOrderFills.mockResolvedValue([]);
+  perpsController.getOrders.mockResolvedValue([]);
+  perpsController.getFunding.mockResolvedValue([]);
+};

@@ -9,7 +9,6 @@ import { fireEvent, waitFor, within } from '@testing-library/react-native';
 import Routes from '../../../constants/navigation/Routes';
 import { describeForPlatforms } from '../../../../tests/component-view/platform';
 import {
-  buildActivityCvPerpsOverviewEngineSeed,
   buildConfirmedLocalSendTransaction,
   buildPendingLocalSendTransaction,
   initialStateActivityWithLocalTransactions,
@@ -21,7 +20,6 @@ import {
   ActivityTypeFilter,
   // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 } from '../ActivityScreen/types';
-import Engine from '../../../core/Engine';
 import { strings } from '../../../../locales/i18n';
 import {
   setupAccountsTransactionsApiMock,
@@ -30,6 +28,8 @@ import {
 import {
   renderActivityListView,
   renderActivityListViewWithRoutes,
+  restorePerpsOverviewEngine,
+  stubPerpsOverviewEngine,
 } from '../../../../tests/component-view/renderers/activity';
 import { getRouteProbeTestId } from '../../../../tests/component-view/render';
 import {
@@ -193,30 +193,13 @@ describeForPlatforms('ActivityList — perps and EVM dedup', () => {
 
   it('shows one row under the All filter when an Accounts API tx shares the ledger deposit hash', async () => {
     const hash = `0x${'b'.repeat(64)}`;
-    const seed = buildActivityCvPerpsOverviewEngineSeed();
+    const { perpsController, provider, seed } = stubPerpsOverviewEngine();
     const deposit = {
       ...seed.userHistory[0],
       txHash: hash,
       providerId: 'hyperliquid',
     };
-    const perpsController = Engine.context.PerpsController as unknown as {
-      getActiveProvider: jest.Mock;
-      getActiveProviderOrNull: jest.Mock;
-      getOrderFills: jest.Mock;
-      getOrders: jest.Mock;
-      getFunding: jest.Mock;
-    };
-    const provider = {
-      ping: jest.fn().mockResolvedValue(true),
-      getUserHistory: jest.fn().mockResolvedValue([deposit]),
-      getFunding: jest.fn().mockResolvedValue(seed.funding),
-      getOrderFills: jest.fn().mockResolvedValue(seed.fills),
-    };
-    perpsController.getActiveProvider.mockReturnValue(provider);
-    perpsController.getActiveProviderOrNull.mockReturnValue(provider);
-    perpsController.getOrderFills.mockResolvedValue(seed.fills);
-    perpsController.getOrders.mockResolvedValue(seed.orders);
-    perpsController.getFunding.mockResolvedValue(seed.funding);
+    provider.getUserHistory.mockResolvedValue([deposit]);
 
     setupAccountsTransactionsApiMock([
       {
@@ -249,10 +232,7 @@ describeForPlatforms('ActivityList — perps and EVM dedup', () => {
         ),
       ).toBeNull();
     } finally {
-      perpsController.getActiveProviderOrNull.mockReturnValue(null);
-      perpsController.getOrderFills.mockResolvedValue([]);
-      perpsController.getOrders.mockResolvedValue([]);
-      perpsController.getFunding.mockResolvedValue([]);
+      restorePerpsOverviewEngine(perpsController);
     }
   });
 });
