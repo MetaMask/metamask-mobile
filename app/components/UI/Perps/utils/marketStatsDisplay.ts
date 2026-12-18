@@ -6,6 +6,9 @@ import {
   PRICE_RANGES_UNIVERSAL,
 } from './formatUtils';
 
+/** Shown when a live mark or oracle price is missing or invalid. */
+const STAT_PRICE_PLACEHOLDER = '-';
+
 export interface FundingRateDisplay {
   /** Text to show: the formatted rate, or the unknown-rate placeholder. */
   text: string;
@@ -72,11 +75,11 @@ export const getFundingRateDisplay = (
  */
 export const formatStatPrice = (rawPrice: string | undefined): string => {
   if (!rawPrice) {
-    return '-';
+    return STAT_PRICE_PLACEHOLDER;
   }
   const parsed = Number.parseFloat(rawPrice);
   if (!Number.isFinite(parsed) || parsed <= 0) {
-    return '-';
+    return STAT_PRICE_PLACEHOLDER;
   }
   return formatPerpsFiat(parsed, { ranges: PRICE_RANGES_UNIVERSAL });
 };
