@@ -12,7 +12,6 @@ import type { AppNavigationProp } from '../../../../core/NavigationService/types
 import { ensureError } from '../../../../util/errorUtils';
 import Logger from '../../../../util/Logger';
 import { useMoneyAccountDeposit } from '../../../UI/Money/hooks/useMoneyAccount';
-import { navigateToMoneyAccountAccessNotice } from '../../../UI/Money/hooks/useMoneyAccountAvailability';
 import {
   MoneyAccountAccessBlockedError,
   type MoneyAccountAccessBlockReason,
@@ -30,7 +29,8 @@ function openBlockedAccessNotice(
     return;
   }
 
-  navigateToMoneyAccountAccessNotice(navigation, reason);
+  // The Pro Hub Money gateway shows the feature-disabled notice itself.
+  navigation.navigate(Routes.PRO_HUB.MONEY_MODALS);
 }
 
 /**

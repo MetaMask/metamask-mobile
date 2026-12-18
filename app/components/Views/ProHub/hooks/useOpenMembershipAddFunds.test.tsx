@@ -113,13 +113,7 @@ describe('useOpenMembershipAddFunds', () => {
 
     await act(async () => result.current.openAddFunds(subscription));
 
-    expect(mockNavigate).toHaveBeenCalledWith(
-      Routes.MONEY.MODALS.DEEPLINK_MODAL,
-      expect.objectContaining({
-        title: expect.any(String),
-        description: expect.any(String),
-      }),
-    );
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.PRO_HUB.MONEY_MODALS);
   });
 
   it('opens the generic sheet when the balance covers the charge', async () => {
