@@ -4,7 +4,7 @@ import render from '#app/util/test/renderWithProvider';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import walletCards from '#app/features/Collectibles/services/clients/fixtures/walletCards.json';
 import type { CollectiblesCard } from '#app/features/Collectibles/types/collectibles';
-import { CardTile } from '#app/features/Collectibles/components/CardTile';
+import { CardTile } from '#app/features/Collectibles/components/cards/CardTile';
 
 const card: CollectiblesCard = {
   ...(walletCards.items[0] as CollectiblesCard),

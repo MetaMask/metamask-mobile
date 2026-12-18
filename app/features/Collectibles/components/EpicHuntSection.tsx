@@ -19,7 +19,7 @@ import { EpicHuntInfoSheet } from './EpicHuntInfoSheet';
 import { FlameCounter } from './FlameCounter';
 import type { SheetRef } from './Sheet';
 import { LandingSection } from './LandingSection';
-import { PackTile } from './PackTile';
+import { PackTile } from '#app/features/Collectibles/components/packs/PackTile';
 
 function EpicHuntPackTile({
   pack,

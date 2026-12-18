@@ -44,7 +44,7 @@ import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.tes
 import { useCollectiblesCard } from '#app/features/Collectibles/hooks/collectibles-api/useCollectiblesCard';
 import { useCollectiblesWalletCards } from '#app/features/Collectibles/hooks/collectibles-api/useCollectiblesWalletCards';
 import { usePackType } from '#app/features/Collectibles/hooks/collectibles-api/usePackType';
-import { useCurrentTime } from '#app/features/Collectibles/hooks/useCurrentTime';
+import { useCurrentTime } from '#app/hooks/useCurrentTime';
 import { useShareCard } from '#app/features/Collectibles/hooks/useShareCard';
 import { usePackPartnerAccount } from '#app/features/Collectibles/providers/pack-partner/hooks/usePackPartnerAccount';
 import { getActiveBuybackUsd } from '#app/features/Collectibles/utils/collection';

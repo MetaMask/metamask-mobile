@@ -5,7 +5,7 @@ import { View } from '#app/components/UI/primitives/View';
 import { EpicHuntSection } from '../components/EpicHuntSection';
 import { JustOpenedSection } from '../components/JustOpenedSection';
 import { GreatestHitsSection } from '../components/GreatestHitsSection';
-import { PackCarousel } from '../components/PackCarousel';
+import { PackCarousel } from '#app/features/Collectibles/components/packs/PackCarousel';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 
 export function PopularView({

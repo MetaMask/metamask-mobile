@@ -5,18 +5,18 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import { strings } from '../../../../locales/i18n';
+import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '#app/components/hooks/useFormatters';
-import { collectiblesTestIds } from '../Collectibles.testIds';
-import type { CollectiblesInventoryCard } from '../types/collectibles';
-import CapsuleGlass from '../../../component-library/components-temp/CapsuleGlass';
+import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
+import type { CollectiblesInventoryCard } from '#app/features/Collectibles/types/collectibles';
+import CapsuleGlass from '#app/component-library/components-temp/CapsuleGlass';
 import { Image } from '#app/components/UI/primitives/Image';
 import { Pressable } from '#app/components/UI/primitives/Pressable';
 import { View } from '#app/components/UI/primitives/View';
-import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
-import { slabAspectRatio } from '../Collectibles.constants';
-import { ArtworkFallback } from './ArtworkFallback';
-import { CardRarityGlow } from './CardRarityGlow';
+import { usdFromBaseUnits } from '#app/features/Collectibles/providers/pack-partner/utils/format';
+import { slabAspectRatio } from '#app/features/Collectibles/Collectibles.constants';
+import { ArtworkFallback } from '#app/features/Collectibles/components/ArtworkFallback';
+import { CardRarityGlow } from '#app/features/Collectibles/components/cards/CardRarityGlow';
 
 interface Props {
   card: CollectiblesInventoryCard;

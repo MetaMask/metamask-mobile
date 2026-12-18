@@ -1,9 +1,9 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { strings } from '../../../../locales/i18n';
+import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import type { ListedPack } from '#app/features/Collectibles/types/packs';
-import { PackListingTile } from '#app/features/Collectibles/components/PackListingTile';
+import { PackListingTile } from '#app/features/Collectibles/components/packs/PackListingTile';
 
 const pack: ListedPack = {
   code: 'pack-1',

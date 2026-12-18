@@ -17,10 +17,10 @@ import {
   collectiblesRoutes,
   type CollectiblesParamList,
 } from '#app/features/Collectibles/routeNames';
-import { mockRevealedCard } from '#app/features/Collectibles/mocks/revealedCard';
+import { mockRevealedCard } from '#app/features/Collectibles/services/clients/fixtures/revealedCard';
 import { createPack } from '#app/features/Collectibles/testUtils/packPartnerFixtures';
 import { COLLECTIBLES_API_SCOPE as collectiblesApiScope } from '#app/features/Collectibles/services/clients/collectiblesApiScope';
-import { CollectiblesLayout } from './CollectiblesLayout';
+import { CollectiblesLayout } from './Layout';
 
 jest.mock('#app/features/Collectibles/hooks/usePacksCatalog', () => ({
   usePacksCatalog: () => ({ packs: [], categories: [], isLoading: true }),
@@ -61,12 +61,9 @@ jest.mock('#app/features/Collectibles/hooks/useEpicHuntPacks', () => ({
   useEpicHuntPacks: () => ({ data: [], isLoading: true }),
 }));
 
-jest.mock(
-  '#app/features/Collectibles/hooks/presentation/useJustOpened',
-  () => ({
-    useJustOpened: (): { data: undefined } => ({ data: undefined }),
-  }),
-);
+jest.mock('#app/features/Collectibles/hooks/useJustOpened', () => ({
+  useJustOpened: (): { data: undefined } => ({ data: undefined }),
+}));
 
 jest.mock(
   '#app/features/Collectibles/hooks/collectibles-api/useCollectiblesPacks',

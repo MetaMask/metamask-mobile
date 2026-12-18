@@ -1,4 +1,4 @@
-import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
+import type { ApiCard } from '#app/features/Collectibles/services/clients/CollectiblesApiCard.schema';
 
 // Slab photo and metadata from the Pack Partner capture in api.fixtures.ts.
 export const mockRevealedCard = {

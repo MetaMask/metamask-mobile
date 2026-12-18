@@ -1,9 +1,9 @@
 import type { FeatureFlags } from '@metamask/remote-feature-flag-controller';
-import { isCollectiblesBuildEnabled } from '../../../constants/featureFlags';
-import { selectCollectiblesEnabled } from './featureFlags';
+import { isCollectiblesBuildEnabled } from '#app/constants/featureFlags';
+import { selectCollectiblesEnabled } from './featureFlag';
 
-jest.mock('../../../constants/featureFlags', () => ({
-  ...jest.requireActual('../../../constants/featureFlags'),
+jest.mock('#app/constants/featureFlags', () => ({
+  ...jest.requireActual('#app/constants/featureFlags'),
   isCollectiblesBuildEnabled: jest.fn(() => false),
 }));
 

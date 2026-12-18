@@ -1,8 +1,8 @@
 import React, { useState, type ReactNode } from 'react';
-import { collectiblesTestIds } from '../Collectibles.testIds';
+import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import { Image } from '#app/components/UI/primitives/Image';
 import { View } from '#app/components/UI/primitives/View';
-import { ArtworkFallback } from './ArtworkFallback';
+import { ArtworkFallback } from '#app/features/Collectibles/components/ArtworkFallback';
 
 interface Props {
   code: string;

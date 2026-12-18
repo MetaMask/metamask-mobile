@@ -38,28 +38,28 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import { strings } from '../../../../locales/i18n';
+import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '#app/components/hooks/useFormatters';
-import { useNetworkTier } from '../../../hooks/useNetworkTier';
-import { getHardwareTier } from '../../../util/deviceCapability';
+import { useNetworkTier } from '#app/hooks/useNetworkTier';
+import { getHardwareTier } from '#app/util/deviceCapability';
 import { View } from '#app/components/UI/primitives/View';
 import { Pressable } from '#app/components/UI/primitives/Pressable';
-import { useHomePacks } from '../hooks/useHomePacks';
-import type { HomePack } from '../types/packs';
+import { useHomePacks } from '#app/features/Collectibles/hooks/useHomePacks';
+import type { HomePack } from '#app/features/Collectibles/types/packs';
 import {
   collectiblesRoutes,
   type CollectiblesParamList,
   type CollectiblesStackParamList,
-} from '../routeNames';
-import { collectiblesTestIds } from '../Collectibles.testIds';
-import { BuySheet } from '../routes/BuySheet';
-import type { SheetRef } from './Sheet';
+} from '#app/features/Collectibles/routeNames';
+import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
+import { BuySheet } from '#app/features/Collectibles/routes/BuySheet';
+import type { SheetRef } from '#app/features/Collectibles/components/Sheet';
 import {
   collectorCryptUrl,
   homeCarouselPacksLimit,
-} from '../Collectibles.constants';
-import Routes from '../../../constants/navigation/Routes';
-import { ArtworkFallback } from './ArtworkFallback';
+} from '#app/features/Collectibles/Collectibles.constants';
+import Routes from '#app/constants/navigation/Routes';
+import { ArtworkFallback } from '#app/features/Collectibles/components/ArtworkFallback';
 
 export const slotRatio = 0.62;
 

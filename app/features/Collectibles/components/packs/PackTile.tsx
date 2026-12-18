@@ -5,13 +5,13 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import { strings } from '../../../../locales/i18n';
+import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '#app/components/hooks/useFormatters';
-import type { HomePack } from '../types/packs';
-import { collectiblesTestIds } from '../Collectibles.testIds';
+import type { HomePack } from '#app/features/Collectibles/types/packs';
+import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import { Pressable } from '#app/components/UI/primitives/Pressable';
 import { View } from '#app/components/UI/primitives/View';
-import { PackArt } from './PackArt';
+import { PackArt } from '#app/features/Collectibles/components/packs/PackArt';
 
 export const packTileWidth = 192;
 

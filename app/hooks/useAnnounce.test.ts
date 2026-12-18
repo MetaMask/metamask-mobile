@@ -1,6 +1,6 @@
 import { AccessibilityInfo } from 'react-native';
 import { renderHook } from '@testing-library/react-native';
-import { useAnnounce } from '#app/features/Collectibles/hooks/useAnnounce';
+import { useAnnounce } from '#app/hooks/useAnnounce';
 
 describe('useAnnounce', () => {
   afterEach(() => {

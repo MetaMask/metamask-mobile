@@ -1,7 +1,7 @@
 import React, { useId } from 'react';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { View } from '#app/components/UI/primitives/View';
-import { rarityColors } from '../Collectibles.constants';
+import { rarityColors } from '#app/features/Collectibles/Collectibles.constants';
 
 type Rarity = keyof typeof rarityColors;
 

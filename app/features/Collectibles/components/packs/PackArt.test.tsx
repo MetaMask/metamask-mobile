@@ -3,10 +3,10 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import render from '#app/util/test/renderWithProvider';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import { trendingPackOpensThreshold } from '#app/features/Collectibles/Collectibles.constants';
-import { PackArt } from '#app/features/Collectibles/components/PackArt';
+import { PackArt } from '#app/features/Collectibles/components/packs/PackArt';
 import { FlameCounter } from '#app/features/Collectibles/components/FlameCounter';
 import CapsuleGlass from '#app/component-library/components-temp/CapsuleGlass';
-import { strings } from '../../../../locales/i18n';
+import { strings } from '../../../../../locales/i18n';
 
 const mockUseLiquidGlass = jest.fn();
 jest.mock('#app/component-library/hooks/useLiquidGlass', () => ({
