@@ -160,12 +160,17 @@ export const useSocialFeed = (
     ...feed,
     // Allow a cold load anywhere. Once loaded, defer automatic reads (including
     // invalidation) until replacing the newest window cannot move the reader.
+    // After paging back to the top the first param is still a newerThan cursor.
     enabled: ({ state }) =>
       active &&
       (!state.data?.pages.length ||
         (!paused &&
           nearTop &&
-          (!windowed || state.data.pageParams[0] === undefined))),
+          feed.getPreviousPageParam?.(
+            state.data.pages[0],
+            state.data.pages,
+            state.data.pageParams[0],
+          ) === undefined)),
     refetchOnMount: !realtimeScope,
     queryFn: (context) => {
       const fetchPage = () => feed.queryFn(context);
@@ -259,11 +264,35 @@ export const useSocialFeed = (
   } = query;
   const isWindowedBelowTop = windowed && hasPreviousPage;
 
+  // TanStack clears invalidation on any successful page. A cursor read does
+  // not reconcile the head, so leave it invalidated until a reader can do so.
+  const pageWithDeferredRefresh = useCallback(
+    async (fetchPage: typeof fetchNextPage) => {
+      const state = queryClient.getQueryState(queryKey);
+      const deferred = state?.isInvalidated && state.fetchStatus === 'idle';
+      const result = await fetchPage({ cancelRefetch: false });
+      if (deferred && result.isSuccess && scope === getSocialScope()) {
+        await queryClient.invalidateQueries(
+          { queryKey, exact: true },
+          { cancelRefetch: false },
+        );
+      }
+    },
+    [queryClient, queryKey, scope],
+  );
+
   const loadMore = useCallback(() => {
     if (active && hasNextPage && !isFetchingNextPage && !isError) {
-      fetchNextPage({ cancelRefetch: false }).catch(() => undefined);
+      pageWithDeferredRefresh(fetchNextPage).catch(() => undefined);
     }
-  }, [active, fetchNextPage, hasNextPage, isError, isFetchingNextPage]);
+  }, [
+    active,
+    fetchNextPage,
+    hasNextPage,
+    isError,
+    isFetchingNextPage,
+    pageWithDeferredRefresh,
+  ]);
 
   const loadPrevious = useCallback(() => {
     if (
@@ -273,7 +302,7 @@ export const useSocialFeed = (
       !isFetchingNextPage &&
       !isError
     ) {
-      fetchPreviousPage({ cancelRefetch: false }).catch(() => undefined);
+      pageWithDeferredRefresh(fetchPreviousPage).catch(() => undefined);
     }
   }, [
     active,
@@ -282,6 +311,7 @@ export const useSocialFeed = (
     isFetchingNextPage,
     isFetchingPreviousPage,
     isWindowedBelowTop,
+    pageWithDeferredRefresh,
   ]);
 
   const refresh = useCallback(async () => {
