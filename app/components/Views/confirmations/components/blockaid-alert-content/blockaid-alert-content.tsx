@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { useSelector } from 'react-redux';
 import { deflate } from 'react-native-gzip';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import {
   Text,
   TextButton,

@@ -6,7 +6,7 @@ import {
   Box,
 } from '@metamask/design-system-react-native';
 import { GasFeeToken } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 
 import { updateSelectedGasFeeToken } from '../../../../../../util/transaction-controller';
 import { strings } from '../../../../../../../locales/i18n';

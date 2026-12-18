@@ -3,7 +3,7 @@ import {
   TransactionPayQuote,
   TransactionPayStrategy,
 } from '@metamask/transaction-pay-controller';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { createSelector } from 'reselect';
 import { RootState } from '../reducers';
 import { decodePaymentTokenAssetId } from '../util/transactions/payment-token';

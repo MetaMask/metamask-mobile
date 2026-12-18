@@ -1,5 +1,6 @@
 import React, { memo } from 'react';
-import { Hex, isValidHexAddress } from '@metamask/utils';
+import { isValidHexAddress } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { StyleSheet, View } from 'react-native';
 import { startCase } from 'lodash';
 

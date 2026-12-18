@@ -1,4 +1,4 @@
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 
 import useBalanceChanges from '../../../../UI/SimulationDetails/useBalanceChanges';
 import { calculateTotalFiat } from '../../../../UI/SimulationDetails/FiatDisplay/FiatDisplay';

@@ -3,7 +3,7 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { prefixError } from '../../../../../util/transactions/error-prefix';
 import {
   updateMoneyAccountDepositTokenAmount,

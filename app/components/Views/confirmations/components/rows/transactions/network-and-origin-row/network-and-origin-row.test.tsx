@@ -1,6 +1,6 @@
 import React from 'react';
 import { merge } from 'lodash';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 
 import renderWithProvider from '../../../../../../../util/test/renderWithProvider';
 import {

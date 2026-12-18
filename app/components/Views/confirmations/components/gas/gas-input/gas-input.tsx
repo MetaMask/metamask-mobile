@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { add0x, Hex } from '@metamask/utils';
+import { add0x, Hex } from '@metamask/byte-utils';
 
 import { useStyles } from '../../../../../../component-library/hooks';
 import { hexToDecimal, decimalToHex } from '../../../../../../util/conversions';

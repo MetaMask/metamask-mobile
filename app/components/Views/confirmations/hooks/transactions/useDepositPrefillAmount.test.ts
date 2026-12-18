@@ -3,7 +3,8 @@ import {
   TransactionMeta,
   TransactionType,
 } from '@metamask/transaction-controller';
-import { Hex, type Json } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
+import type { Json } from '@metamask/type-utils';
 import type { TransactionPaymentToken } from '@metamask/transaction-pay-controller';
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
 import {

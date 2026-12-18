@@ -1,4 +1,4 @@
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { TokenI } from '../../../UI/Tokens/types';
 import { getNativeTokenAddress } from '@metamask/assets-controllers';
 

@@ -23,7 +23,7 @@ import { isSendBundleSupported } from '../../../../../util/transactions/sentinel
 import { act } from '@testing-library/react-hooks';
 import { useTransactionPayQuotes } from '../pay/useTransactionPayData';
 import { TransactionPayQuote } from '@metamask/transaction-pay-controller';
-import { Json } from '@metamask/utils';
+import { Json } from '@metamask/type-utils';
 import { useIsGaslessSupported } from '../gas/useIsGaslessSupported';
 import { useGaslessSupportedSmartTransactions } from '../gas/useGaslessSupportedSmartTransactions';
 import {

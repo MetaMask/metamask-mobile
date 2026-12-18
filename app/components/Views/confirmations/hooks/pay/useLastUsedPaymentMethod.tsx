@@ -1,5 +1,5 @@
 import React, { ReactNode, useCallback, useMemo } from 'react';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../../../reducers';
 import { selectLastUsedPaymentMethod } from '../../../../../selectors/transactionController';
