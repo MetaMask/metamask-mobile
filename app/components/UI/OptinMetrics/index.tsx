@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
+import { createWebviewNavDetails } from '../../../util/navigation/webviewNavigation';
 import {
   ScrollView,
   BackHandler,
@@ -297,10 +298,7 @@ const OptinMetrics = () => {
    */
   const onPressLink = useCallback(
     (linkParams: { url: string; title: string }) => {
-      navigation.navigate('Webview', {
-        screen: 'SimpleWebview',
-        params: linkParams,
-      });
+      navigation.navigate(...createWebviewNavDetails(linkParams));
     },
     [navigation],
   );
