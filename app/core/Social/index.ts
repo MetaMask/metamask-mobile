@@ -1,34 +1,66 @@
-export * from './client/types';
-export type {
-  FetchOpenPositionForAssetOptions,
-  FetchTokenPositionsOptions,
-  LargestPositionsResponse,
-  OpenPositionPnl,
-  SocialAppealRequest,
-  SocialAppealResponse,
-  SocialOgImageRequest,
-  SocialOgImageResponse,
-  SocialOgImageTheme,
-  SocialOgProfileCard,
-  SocialOgTradeCard,
-} from './client/endpoints';
+// Session
 export {
-  SocialApiError,
-  SocialHttpError,
-  isTraderDataUnavailable,
-} from './client/SocialApiError';
+  ensureSocialSession,
+  getSocialScope,
+  isSocialReady,
+  startSocialSession,
+  useSocialReady,
+  useSocialScope,
+  useSocialSessionPending,
+} from './session';
+export type { SocialScope } from './session';
 export { getSocialProfileId } from './session/getSocialProfileId';
-export { resolveSocialProfileId } from './session/resolveSocialProfileId';
+
+// Errors and reporting
+export { isTraderDataUnavailable } from './client/SocialApiError';
+export { extractHttpStatus, reportSocialFailure } from './telemetry/requests';
+export type { SocialFailureContext } from './telemetry/requests';
+
+// Profiles
+export type {
+  FetchLeaderboardOptions,
+  TraderProfileResponse,
+} from './client/types/profiles';
 export {
-  extractHttpStatus,
-  reportSocialFailure,
-  type SocialFailureContext,
-} from './telemetry/requests';
-export * from './session';
-export { cachePolicy } from './queries/cachePolicy';
-export * from './queries/feedConstants';
-export * from './domain/positionOwnership';
-export * from './queries/positions';
-export * from './domain/verifiedAddresses';
-export * from './queries/profiles';
-export * from './queries/leaderboard';
+  buildVerifiedAddressMatcher,
+  partitionVerifiedRows,
+} from './domain/verifiedAddresses';
+export type { VerifiableRow } from './domain/verifiedAddresses';
+export {
+  flattenTraderPositionPages,
+  getTraderPositionKey,
+  invalidateTraderPositions,
+  paginatedTraderPositionsOptions,
+  perpsShareProfileOptions,
+  prefetchTraderProfileData,
+  replaceFirstTraderPositionsPage,
+  traderPositionsOptions,
+  traderProfileOptions,
+} from './queries/profiles';
+export type {
+  TraderPositionsInfiniteData,
+  TraderPositionsStatus,
+} from './queries/profiles';
+
+// Positions
+export {
+  DEVELOPER_POSITION_FLAG,
+  INSIDER_POSITION_FLAG,
+} from './client/types/positions';
+export type { Position, Trade } from './client/types/positions';
+export type { OpenPositionPnl } from './client/endpoints/positions';
+export { resolvePositionAuthorProfileId } from './domain/positionOwnership';
+export {
+  openPositionForAssetOptions,
+  positionByIdOptions,
+} from './queries/positions';
+
+// Rankings and holders
+export { leaderboardOptions } from './queries/leaderboard';
+
+// Feed
+export type { FeedItem } from './client/types/feed';
+export {
+  FEED_CAIP2_CHAINS,
+  HYPERLIQUID_CAIP2_CHAIN_ID,
+} from './queries/feedConstants';
