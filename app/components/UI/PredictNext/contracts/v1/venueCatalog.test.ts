@@ -1130,6 +1130,7 @@ describe('Explore sports', () => {
     'keeps the sport and drops its unusable screen reference: %j',
     (screen) => {
       const tennis = { id: 'tennis', title: 'Tennis', feed: 'tennis-games' };
+
       const catalog = parsePredictVenueCatalog(
         createCatalog({
           feeds: { 'tennis-games': 'tennis-feed' },
