@@ -65,7 +65,7 @@ export function containsUserRejectedError(errorMessage, errorCode) {
 /**
  * Returns a middleware that logs RPC activity
  * @param {{ origin: string }} opts - The middleware options
- * @returns {Function}
+ * @returns {import('@metamask/json-rpc-engine').JsonRpcMiddleware<import('@metamask/utils').JsonRpcParams, import('@metamask/utils').Json>}
  */
 export function createLoggerMiddleware(opts) {
   return function loggerMiddleware(

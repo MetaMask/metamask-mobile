@@ -13,6 +13,7 @@ import { useSharedValue } from 'react-native-reanimated';
 import BrowserBottomBar from '../../UI/BrowserBottomBar';
 import { connect, useSelector } from 'react-redux';
 import BackgroundBridge from '../../../core/BackgroundBridge/BackgroundBridge';
+import { TransportType } from '../../../core/RPC/BaseBridge';
 import Engine from '../../../core/Engine';
 import WebviewProgressBar from '../../UI/WebviewProgressBar';
 import Logger from '../../../util/Logger';
@@ -736,6 +737,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
         //@ts-expect-error - We should type bacgkround bridge js file
         const newBridge = new BackgroundBridge({
           webview: webviewRef,
+          transportType: TransportType.Browser,
           url: urlBridge,
           getRpcMethodMiddleware: ({
             getProviderState,

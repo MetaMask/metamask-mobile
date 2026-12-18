@@ -1,5 +1,6 @@
 import EventEmitter from 'eventemitter2';
 import BackgroundBridge from '../../BackgroundBridge/BackgroundBridge';
+import { TransportType as BridgeTransportType } from '../../RPC/BaseBridge';
 import { IRPCBridgeAdapter } from '../types/rpc-bridge-adapter';
 import Engine, { RootExtendedMessenger } from '../../Engine';
 import AppConstants from '../../AppConstants';
@@ -141,9 +142,7 @@ export class RPCBridgeAdapter
 
     return new BackgroundBridge({
       webview: null,
-      isMMSDK: true,
-      sdkVersion: 'v2',
-      isRemoteConn: true,
+      transportType: BridgeTransportType.SdkV2,
       channelId: this.connInfo.id,
       url: selfReportedDappUrl,
       sendMessage: (response: unknown) => {
@@ -183,7 +182,6 @@ export class RPCBridgeAdapter
       getApprovedHosts: () => ({
         [selfReportedDappUrl]: true,
       }),
-      isWalletConnect: false,
       wcRequestActions: undefined,
     });
   }

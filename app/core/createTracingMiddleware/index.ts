@@ -1,3 +1,4 @@
+import { createAsyncMiddleware } from '@metamask/json-rpc-engine';
 import type {
   JsonRpcParams,
   JsonRpcRequest,
@@ -32,28 +33,30 @@ const METHOD_TYPE_TO_TRACE_NAME: Record<string, TraceName> = {
 };
 
 export default function createTracingMiddleware() {
-  return async function tracingMiddleware(
-    req: JsonRpcRequest<JsonRpcParams> & { traceContext?: TraceContext },
-    _res: PendingJsonRpcResponse<Json>,
-    next: () => void,
-  ) {
-    const { id, method } = req;
+  return createAsyncMiddleware(
+    async (
+      req: JsonRpcRequest<JsonRpcParams> & { traceContext?: TraceContext },
+      _res: PendingJsonRpcResponse<Json>,
+      next: () => Promise<void>,
+    ) => {
+      const { id, method } = req;
 
-    const traceName = METHOD_TYPE_TO_TRACE_NAME[method];
+      const traceName = METHOD_TYPE_TO_TRACE_NAME[method];
 
-    if (traceName) {
-      req.traceContext = await trace({
-        name: traceName,
-        id: id as string,
-      });
+      if (traceName) {
+        req.traceContext = await trace({
+          name: traceName,
+          id: id as string,
+        });
 
-      await trace({
-        name: TraceName.Middleware,
-        id: id as string,
-        parentContext: req.traceContext,
-      });
-    }
+        await trace({
+          name: TraceName.Middleware,
+          id: id as string,
+          parentContext: req.traceContext,
+        });
+      }
 
-    next();
-  };
+      await next();
+    },
+  );
 }

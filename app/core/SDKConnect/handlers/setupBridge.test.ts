@@ -8,6 +8,7 @@ import {
 } from '../../OriginProvenance';
 import DevLogger from '../utils/DevLogger';
 import getRpcMethodMiddleware from '../../RPCMethods/RPCMethodMiddleware';
+import { TransportType } from '../../RPC/BaseBridge';
 import setupBridge from './setupBridge';
 
 jest.mock('../../BackgroundBridge/BackgroundBridge');
@@ -64,14 +65,14 @@ describe('setupBridge', () => {
     expect(BackgroundBridge).toHaveBeenCalledWith(expect.any(Object));
   });
 
-  it('should setup backgroundBridge with correct url and isRemoteConn', () => {
+  it('should setup backgroundBridge with correct url and transportType', () => {
     connection.backgroundBridge = undefined;
     const expectedUrl = originatorInfo.url;
     setupBridge({ originatorInfo, connection });
     expect(BackgroundBridge).toHaveBeenCalledWith(
       expect.objectContaining({
         url: expectedUrl,
-        isRemoteConn: true,
+        transportType: TransportType.SdkV1,
       }),
     );
   });
@@ -155,7 +156,7 @@ describe('setupBridge', () => {
     expect(BackgroundBridge).toHaveBeenCalledWith(
       expect.objectContaining({
         webview: null,
-        isMMSDK: true,
+        transportType: TransportType.SdkV1,
       }),
     );
   });

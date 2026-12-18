@@ -12,6 +12,7 @@ import AppConstants from '../../../core/AppConstants';
 import Engine from '../../../core/Engine';
 import Logger from '../../../util/Logger';
 import BackgroundBridge from '../../BackgroundBridge/BackgroundBridge';
+import { TransportType } from '../../RPC/BaseBridge';
 import { DappClient, DappConnections } from '../dapp-sdk-types';
 import getDefaultBridgeParams from '../getDefaultBridgeParams';
 import BatchRPCManager from '../BatchRPCManager';
@@ -138,9 +139,8 @@ export default class DeeplinkProtocolService {
     const bridge = new BackgroundBridge({
       webview: null,
       channelId: clientInfo.clientId,
-      isMMSDK: true,
+      transportType: TransportType.SdkV1,
       url: PROTOCOLS.METAMASK + '://' + AppConstants.MM_SDK.SDK_REMOTE_ORIGIN,
-      isRemoteConn: true,
       // TODO: Replace "any" with type
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       sendMessage: (msg: any) => this.sendMessage(msg),

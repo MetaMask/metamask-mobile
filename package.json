@@ -418,7 +418,6 @@
     "@metamask/ens-resolver-snap": "^1.2.0",
     "@metamask/error-utils": "^0.1.0",
     "@metamask/eth-hd-keyring": "^16.0.1",
-    "@metamask/eth-json-rpc-filters": "^9.0.0",
     "@metamask/eth-json-rpc-middleware": "^26.1.0",
     "@metamask/eth-ledger-bridge-keyring": "^13.2.1",
     "@metamask/eth-money-keyring": "^5.0.0",
@@ -437,7 +436,6 @@
     "@metamask/geolocation-controller": "^2.0.0",
     "@metamask/hw-wallet-sdk": "^1.0.0",
     "@metamask/json-rpc-engine": "^11.0.0",
-    "@metamask/json-rpc-middleware-stream": "^9.0.0",
     "@metamask/key-tree": "^11.0.0",
     "@metamask/keyring-api": "^24.4.0",
     "@metamask/keyring-controller": "^28.3.0",
@@ -1007,5 +1005,27 @@
       }
     },
     "version": "v1.10.1"
+  },
+  "previewBuilds": {
+    "@metamask/account-tree-controller": {
+      "type": "non-breaking",
+      "previewVersion": "11.2.0-preview-bee5b240a"
+    },
+    "@metamask/json-rpc-engine": {
+      "type": "non-breaking",
+      "previewVersion": "11.1.0-preview-bee5b240a"
+    },
+    "@metamask/chain-agnostic-permission": {
+      "type": "non-breaking",
+      "previewVersion": "3.1.0-preview-bee5b240a"
+    },
+    "@metamask/multichain-api-middleware": {
+      "type": "non-breaking",
+      "previewVersion": "5.2.0-preview-bee5b240a"
+    },
+    "@metamask/wallet": {
+      "type": "non-breaking",
+      "previewVersion": "25.0.0-preview-bee5b240a"
+    }
   }
 }

@@ -152,6 +152,17 @@ export const DEFAULT_MOCKS = {
       responseCode: 200,
       response: [],
     },
+    // Trust signals address scan. Only requested on chains the Security Alerts
+    // API supports (e.g. Ethereum mainnet), never on the local test chain.
+    {
+      urlEndpoint:
+        'https://security-alerts.api.cx.metamask.io/address/evm/scan',
+      responseCode: 200,
+      response: {
+        result_type: 'Benign',
+        label: '',
+      },
+    },
     // Proof-of-ownership nonce batch — fetched by `ProfileMetricsController`
     // before each `submitMetrics` call. Returning an empty map causes
     // `#attachProofs` to fall through to submitting without a proof, which

@@ -279,7 +279,7 @@ export class Engine {
     CaveatSpecificationConstraint
   >;
 
-  #wallet: Wallet;
+  wallet: Wallet;
 
   /**
    * Wires the wallet, Mobile controllers and their subscriptions. Keeping this
@@ -301,7 +301,7 @@ export class Engine {
       KeyringController: initialKeyringState ?? initialState.KeyringController,
     };
 
-    this.#wallet = initializeWallet({
+    this.wallet = initializeWallet({
       messenger: this.controllerMessenger,
       state: mergedInitialState,
       analyticsId,
@@ -317,7 +317,7 @@ export class Engine {
       codefiTokenApiV2,
     };
     const { messengerClientsByName } = initMessengerClients({
-      wallet: this.#wallet,
+      wallet: this.wallet,
       initFunctions: {
         PreferencesController: preferencesControllerInit,
         AccountTreeController: accountTreeControllerInit,
@@ -418,27 +418,27 @@ export class Engine {
       ...initRequest,
     });
 
-    const analyticsController = this.#wallet.getInstance('AnalyticsController');
-    const loggingController = this.#wallet.getInstance('LoggingController');
-    const remoteFeatureFlagController = this.#wallet.getInstance(
+    const analyticsController = this.wallet.getInstance('AnalyticsController');
+    const loggingController = this.wallet.getInstance('LoggingController');
+    const remoteFeatureFlagController = this.wallet.getInstance(
       'RemoteFeatureFlagController',
     );
-    const accountsController = this.#wallet.getInstance('AccountsController');
+    const accountsController = this.wallet.getInstance('AccountsController');
     const accountTreeController = messengerClientsByName.AccountTreeController;
-    const approvalController = this.#wallet.getInstance('ApprovalController');
+    const approvalController = this.wallet.getInstance('ApprovalController');
     const assetsContractController =
       messengerClientsByName.AssetsContractController;
-    const gasFeeController = this.#wallet.getInstance('GasFeeController');
-    const signatureController = this.#wallet.getInstance('SignatureController');
+    const gasFeeController = this.wallet.getInstance('GasFeeController');
+    const signatureController = this.wallet.getInstance('SignatureController');
     const smartTransactionsController =
       messengerClientsByName.SmartTransactionsController;
-    const transactionController = this.#wallet.getInstance(
+    const transactionController = this.wallet.getInstance(
       'TransactionController',
     );
-    const seedlessOnboardingController = this.#wallet.getInstance(
+    const seedlessOnboardingController = this.wallet.getInstance(
       'SeedlessOnboardingController',
     );
-    const geolocationController = this.#wallet.getInstance(
+    const geolocationController = this.wallet.getInstance(
       'GeolocationController',
     );
     const perpsController = messengerClientsByName.PerpsController;
@@ -451,32 +451,32 @@ export class Engine {
       messengerClientsByName.RewardsMoneyController;
     const gatorPermissionsController =
       messengerClientsByName.GatorPermissionsController;
-    const selectedNetworkController = this.#wallet.getInstance(
+    const selectedNetworkController = this.wallet.getInstance(
       'SelectedNetworkController',
     );
     const preferencesController = messengerClientsByName.PreferencesController;
     const delegationController = messengerClientsByName.DelegationController;
-    const addressBookController = this.#wallet.getInstance(
+    const addressBookController = this.wallet.getInstance(
       'AddressBookController',
     );
-    const connectivityController = this.#wallet.getInstance(
+    const connectivityController = this.wallet.getInstance(
       'ConnectivityController',
     );
     const networkConnectionBannerController =
       messengerClientsByName.NetworkConnectionBannerController;
-    const subscriptionController = this.#wallet.getInstance(
+    const subscriptionController = this.wallet.getInstance(
       'SubscriptionController',
     );
-    const subscriptionDelegationService = this.#wallet.getInstance(
+    const subscriptionDelegationService = this.wallet.getInstance(
       'SubscriptionDelegationService',
     );
-    const subscriptionService = this.#wallet.getInstance('SubscriptionService');
-    const shieldController = this.#wallet.getInstance('ShieldController');
-    const claimsController = this.#wallet.getInstance('ClaimsController');
-    const configRegistryController = this.#wallet.getInstance(
+    const subscriptionService = this.wallet.getInstance('SubscriptionService');
+    const shieldController = this.wallet.getInstance('ShieldController');
+    const claimsController = this.wallet.getInstance('ClaimsController');
+    const configRegistryController = this.wallet.getInstance(
       'ConfigRegistryController',
     );
-    const configRegistryApiService = this.#wallet.getInstance(
+    const configRegistryApiService = this.wallet.getInstance(
       'ConfigRegistryApiService',
     );
     const profileMetricsController =
@@ -495,7 +495,7 @@ export class Engine {
       messengerClientsByName.AuthenticatedUserStorageService;
     const cardController = messengerClientsByName.CardController;
     const uiSlotsController = messengerClientsByName.UiSlotsController;
-    const clientController = this.#wallet.getInstance('ClientController');
+    const clientController = this.wallet.getInstance('ClientController');
     const complianceService = messengerClientsByName.ComplianceService;
     const complianceController = messengerClientsByName.ComplianceController;
     const kycService = messengerClientsByName.KycService;
@@ -511,11 +511,9 @@ export class Engine {
     this.gatorPermissionsController = gatorPermissionsController;
     this.transactionController = transactionController;
     this.smartTransactionsController = smartTransactionsController;
-    this.permissionController = this.#wallet.getInstance(
-      'PermissionController',
-    );
+    this.permissionController = this.wallet.getInstance('PermissionController');
     this.preferencesController = preferencesController;
-    this.keyringController = this.#wallet.getInstance('KeyringController');
+    this.keyringController = this.wallet.getInstance('KeyringController');
 
     const multichainNetworkController =
       messengerClientsByName.MultichainNetworkController;
@@ -528,7 +526,7 @@ export class Engine {
     const nftController = messengerClientsByName.NftController;
     const nftDetectionController =
       messengerClientsByName.NftDetectionController;
-    const networkController = this.#wallet.getInstance('NetworkController');
+    const networkController = this.wallet.getInstance('NetworkController');
 
     const cronjobController = messengerClientsByName.CronjobController;
     const executionService = messengerClientsByName.ExecutionService;
@@ -542,7 +540,7 @@ export class Engine {
       messengerClientsByName.NotificationServicesController;
     const notificationServicesPushController =
       messengerClientsByName.NotificationServicesPushController;
-    this.subjectMetadataController = this.#wallet.getInstance(
+    this.subjectMetadataController = this.wallet.getInstance(
       'SubjectMetadataController',
     );
     const authenticationController =
@@ -567,7 +565,7 @@ export class Engine {
       messengerClientsByName.MultichainAccountService;
     const snapAccountService = messengerClientsByName.SnapAccountService;
 
-    const networkEnablementController = this.#wallet.getInstance(
+    const networkEnablementController = this.wallet.getInstance(
       'NetworkEnablementController',
     );
 
@@ -1637,6 +1635,11 @@ export default {
   get controllerMessenger() {
     assertEngineExists(instance);
     return instance.controllerMessenger;
+  },
+
+  get wallet() {
+    assertEngineExists(instance);
+    return instance.wallet;
   },
 
   get state() {

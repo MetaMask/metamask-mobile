@@ -71,14 +71,13 @@ app/core/Engine/README.md                                   @MetaMask/mobile-pla
 app/core/Engine/types.ts                                    @MetaMask/mobile-platform
 app/core/Engine/controllers/remote-feature-flag-controller/ @MetaMask/mobile-platform
 app/core/DeeplinkManager                                    @MetaMask/mobile-platform
-# SDK / WalletConnect / BackgroundBridge
+# SDK / WalletConnect
 app/actions/sdk/                                            @MetaMask/mobile-platform
 app/reducers/sdk/                                           @MetaMask/mobile-platform
 app/core/SDKConnect/                                        @MetaMask/mobile-platform
 app/core/SDKConnectV2/                                      @MetaMask/mobile-platform
 app/core/WalletConnect/                                     @MetaMask/mobile-platform
 app/util/walletconnect.js                                   @MetaMask/mobile-platform
-app/core/BackgroundBridge/                                  @MetaMask/mobile-platform
 # Deprecated BN.js helpers. Gated to discourage adding new exports; consumers
 # should migrate to app/util/number/bigint. See .eslintrc.js for the import
 # fence and bigint-migration-reference.test.ts for migration patterns.
@@ -261,9 +260,11 @@ patches/react-native+0.*.patch       @MetaMask/supply-chain
 **/Snaps/**                          @MetaMask/core-platform
 **/Snaps/**/*.test.*                                         @MetaMask/core-platform @MetaMask/qa
 ## RPC methods / permissions
+app/core/RPC/                        @MetaMask/core-platform
 app/core/RPCMethods/                 @MetaMask/core-platform
 app/core/RPCMethods/**/*.test.*                              @MetaMask/core-platform @MetaMask/qa
 app/util/permissions/                @MetaMask/core-platform
+app/core/BackgroundBridge/           @MetaMask/core-platform @MetaMask/mobile-platform
 ## UI-level messengers
 app/contexts/route-messenger.tsx                          @MetaMask/core-platform
 app/contexts/route-messenger.test.tsx                     @MetaMask/core-platform @MetaMask/qa

@@ -215,6 +215,7 @@ const DEPENDENCIES_TO_TRANSPILE = [
   '@open-rpc/.*',
   '@metamask/json-rpc-engine',
   '@metamask/json-rpc-middleware-stream',
+  '@metamask/snaps-controllers',
   '@metamask/eip1193-permission-middleware',
   '@metamask/ai-controllers',
   '@metamask/app-metadata-controller',

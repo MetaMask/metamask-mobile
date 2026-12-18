@@ -1,7 +1,8 @@
+import { JsonRpcEngine } from '@metamask/json-rpc-engine';
 import type {
   JsonRpcParams,
   JsonRpcRequest,
-  PendingJsonRpcResponse,
+  JsonRpcSuccess,
 } from '@metamask/utils';
 import type { Json } from '@metamask/type-utils';
 import { default as createTracingMiddleware, MESSAGE_TYPE } from './index';
@@ -9,10 +10,10 @@ import { TraceContext, trace, TraceName } from '../../util/trace';
 import type { Span } from '@sentry/core';
 
 const REQUEST_MOCK = {
+  jsonrpc: '2.0',
   id: 'testId',
   method: MESSAGE_TYPE.PERSONAL_SIGN,
 } as JsonRpcRequest<JsonRpcParams>;
-const RESPONSE_MOCK = {} as PendingJsonRpcResponse<Json>;
 const NEXT_MOCK = jest.fn();
 
 jest.mock('../../util/trace', () => ({
@@ -27,28 +28,43 @@ describe('createTracingMiddleware', () => {
     request = { ...REQUEST_MOCK };
   });
 
+  const handle = async (req: typeof request): Promise<Record<string, Json>> => {
+    const engine = new JsonRpcEngine();
+    engine.push(createTracingMiddleware());
+    engine.push((downstreamReq, res, _next, end) => {
+      NEXT_MOCK();
+      res.result = downstreamReq;
+      end();
+    });
+    const response = await engine.handle(req);
+    return (response as JsonRpcSuccess<Record<string, Json>>).result;
+  };
+
   it('adds trace context to request if method is send transaction', async () => {
     const mockTraceContext = { traceId: 'test-trace-id' } as unknown as Span;
     (trace as jest.Mock).mockResolvedValueOnce(mockTraceContext);
 
-    await createTracingMiddleware()(request, RESPONSE_MOCK, NEXT_MOCK);
+    const handledRequest = await handle(request);
 
     expect(trace).toHaveBeenCalledWith({
       name: TraceName.Signature,
       id: 'testId',
     });
-    expect(request.traceContext).toBe(mockTraceContext);
+
+    expect(handledRequest.traceContext).toBe(mockTraceContext);
   });
 
   it('does not add trace context to request if method not supported', async () => {
     request.method = 'unsupportedMethod';
 
-    await createTracingMiddleware()(request, RESPONSE_MOCK, NEXT_MOCK);
+    const handledRequest = await handle(request);
 
-    expect(request.traceContext).toBeUndefined();
+    expect(handledRequest.traceContext).toBeUndefined();
   });
+
   it('calls next', async () => {
-    await createTracingMiddleware()(request, RESPONSE_MOCK, NEXT_MOCK);
+    await handle(request);
+
     expect(NEXT_MOCK).toHaveBeenCalledTimes(1);
   });
 });
