@@ -1,4 +1,4 @@
-import type { CommentTranslation, SwapCommentResponse } from '../client/types';
+import type { CommentTranslation, SwapCommentResponse } from '../types';
 import { createTraderFeedItem } from './feed';
 import {
   createAuthorComment,

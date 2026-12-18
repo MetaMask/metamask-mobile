@@ -12,7 +12,7 @@ export type { SocialScope } from './session';
 export { getSocialProfileId } from './session/getSocialProfileId';
 
 // Errors and reporting
-export { isTraderDataUnavailable } from './client/SocialApiError';
+export { isTraderDataUnavailable } from './errors';
 export { extractHttpStatus, reportSocialFailure } from './telemetry/requests';
 export type { SocialFailureContext } from './telemetry/requests';
 
@@ -20,7 +20,7 @@ export type { SocialFailureContext } from './telemetry/requests';
 export type {
   FetchLeaderboardOptions,
   TraderProfileResponse,
-} from './client/types/profiles';
+} from './types/profiles';
 export {
   buildVerifiedAddressMatcher,
   partitionVerifiedRows,
@@ -46,9 +46,9 @@ export type {
 export {
   DEVELOPER_POSITION_FLAG,
   INSIDER_POSITION_FLAG,
-} from './client/types/positions';
-export type { Position, Trade } from './client/types/positions';
-export type { OpenPositionPnl } from './client/endpoints/positions';
+} from './types/positions';
+export type { Position, Trade } from './types/positions';
+export type { OpenPositionPnl } from './types';
 export { resolvePositionAuthorProfileId } from './domain/positionOwnership';
 export {
   openPositionForAssetOptions,
@@ -59,7 +59,7 @@ export {
 export { leaderboardOptions } from './queries/leaderboard';
 
 // Feed
-export type { FeedItem } from './client/types/feed';
+export type { FeedItem } from './types/feed';
 export {
   FEED_CAIP2_CHAINS,
   HYPERLIQUID_CAIP2_CHAIN_ID,
