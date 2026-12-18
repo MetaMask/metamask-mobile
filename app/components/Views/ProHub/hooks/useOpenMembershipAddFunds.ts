@@ -13,8 +13,25 @@ import { ensureError } from '../../../../util/errorUtils';
 import Logger from '../../../../util/Logger';
 import { useMoneyAccountDeposit } from '../../../UI/Money/hooks/useMoneyAccount';
 import { navigateToMoneyAccountAccessNotice } from '../../../UI/Money/hooks/useMoneyAccountAvailability';
-import { MoneyAccountAccessBlockedError } from '../../../UI/Money/utils/moneyAccountAccess';
+import {
+  MoneyAccountAccessBlockedError,
+  type MoneyAccountAccessBlockReason,
+} from '../../../UI/Money/utils/moneyAccountAccess';
 import { getMembershipTopUpAmountUsd } from '../../shared/pro/membershipFundingAmount';
+
+function openBlockedAccessNotice(
+  navigation: AppNavigationProp,
+  reason: MoneyAccountAccessBlockReason,
+): void {
+  if (reason === 'geo_blocked') {
+    navigation.navigate(Routes.PRO_HUB.MONEY_MODALS, {
+      screen: Routes.MONEY.MODALS.GEO_BLOCK_SHEET,
+    });
+    return;
+  }
+
+  navigateToMoneyAccountAccessNotice(navigation, reason);
+}
 
 /**
  * Opens a membership top-up for the billed account's shortfall, the same
@@ -89,13 +106,7 @@ export function useOpenMembershipAddFunds() {
         } catch (error) {
           // Other failures already show a toast and are logged by initiateDeposit.
           if (error instanceof MoneyAccountAccessBlockedError) {
-            if (error.reason === 'geo_blocked') {
-              navigation.navigate(Routes.PRO_HUB.MONEY_MODALS, {
-                screen: Routes.MONEY.MODALS.GEO_BLOCK_SHEET,
-              });
-            } else {
-              navigateToMoneyAccountAccessNotice(navigation, error.reason);
-            }
+            openBlockedAccessNotice(navigation, error.reason);
           }
         }
       } finally {
