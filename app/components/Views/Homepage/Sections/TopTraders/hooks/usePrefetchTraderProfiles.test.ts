@@ -4,7 +4,7 @@ import { useSelector } from 'react-redux';
 import { useNetworkLatency } from '../../../../../../hooks/useNetworkLatency';
 import { useNetworkTier } from '../../../../../../hooks/useNetworkTier';
 import ReactQueryService from '../../../../../../core/ReactQueryService';
-import { selectIsSocialV1Enabled } from '../../../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../../../selectors/featureFlagController/socialLeaderboard';
 import { selectIsUnlocked } from '../../../../../../selectors/keyringController';
 import { getHardwareTier } from '../../../../../../util/deviceCapability';
 import type {
@@ -212,7 +212,8 @@ describe('usePrefetchTraderProfiles', () => {
 
   it('warms the profile and paginated positions when SocialV1 is enabled', () => {
     mockUseSelector.mockImplementation((selector) =>
-      selector === selectIsUnlocked || selector === selectIsSocialV1Enabled
+      selector === selectIsUnlocked ||
+      selector === selectSocialLeaderboardEnabled
         ? true
         : undefined,
     );

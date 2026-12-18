@@ -9,6 +9,7 @@ import React, {
 import {
   Box,
   Text,
+  TextColor,
   TextVariant,
   BoxAlignItems,
   BoxJustifyContent,
@@ -28,6 +29,7 @@ import { PREDICT_UNAVAILABLE_TEST_IDS } from './PredictUnavailable.testIds';
 import { useSelector } from 'react-redux';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import { useVenueSelection } from '../../../PredictNext/venueSelection';
 
 interface PredictUnavailableProps {
   onDismiss?: () => void;
@@ -47,23 +49,33 @@ const PredictUnavailable = forwardRef<
   const [isVisible, setIsVisible] = useState(false);
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
+  const { selectableVenues, selectVenue } = useVenueSelection({
+    component: 'region_block',
+    entryPoint: 'region_block',
+  });
+  const canSwitchToKalshi = selectableVenues.includes('kalshi');
 
   const handleSheetClosed = useCallback(() => {
     setIsVisible(false);
     onDismiss?.();
   }, [onDismiss]);
 
-  const closeSheet = useCallback(() => {
-    if (!sheetRef.current) {
-      setIsVisible(false);
-      onDismiss?.();
-      return;
-    }
+  const closeSheet = useCallback(
+    (afterClose?: () => void) => {
+      if (!sheetRef.current) {
+        setIsVisible(false);
+        onDismiss?.();
+        afterClose?.();
+        return;
+      }
 
-    sheetRef.current.onCloseBottomSheet(() => {
-      setIsVisible(false);
-    });
-  }, [onDismiss]);
+      sheetRef.current.onCloseBottomSheet(() => {
+        setIsVisible(false);
+        afterClose?.();
+      });
+    },
+    [onDismiss],
+  );
 
   const handleClose = () => {
     closeSheet();
@@ -72,6 +84,12 @@ const PredictUnavailable = forwardRef<
   const handleGotItPress = () => {
     handleClose();
   };
+
+  const handleSwitchToKalshiPress = useCallback(() => {
+    closeSheet(() => {
+      selectVenue('kalshi');
+    });
+  }, [closeSheet, selectVenue]);
 
   const handlePolymarketTermsPress = useCallback(() => {
     navigation.navigate('Webview', {
@@ -111,6 +129,13 @@ const PredictUnavailable = forwardRef<
     return null;
   }
 
+  const description = canSwitchToKalshi
+    ? strings('predict.unavailable.description_with_kalshi')
+    : strings('predict.unavailable.description');
+  const bodyVariant = canSwitchToKalshi
+    ? TextVariant.BodySm
+    : TextVariant.BodyMd;
+
   return (
     <BottomSheet
       ref={sheetRef}
@@ -136,9 +161,13 @@ const PredictUnavailable = forwardRef<
           justifyContent={BoxJustifyContent.Start}
           className="px-4 pb-4"
         >
-          <Text variant={TextVariant.BodyMd} className="text-alternative">
-            {strings('predict.unavailable.description')}{' '}
-            <Text variant={TextVariant.BodyMd} className="text-primary-default">
+          <Text
+            variant={bodyVariant}
+            color={TextColor.TextAlternative}
+            testID={PREDICT_UNAVAILABLE_TEST_IDS.DESCRIPTION}
+          >
+            {description}{' '}
+            <Text variant={bodyVariant} color={TextColor.PrimaryDefault}>
               {strings('predict.unavailable.link')}
             </Text>
             .
@@ -148,11 +177,18 @@ const PredictUnavailable = forwardRef<
 
       <BottomSheetFooter
         buttonPropsArray={[
-          {
-            variant: ButtonVariants.Primary,
-            label: strings('predict.unavailable.button'),
-            onPress: handleGotItPress,
-          },
+          canSwitchToKalshi
+            ? {
+                variant: ButtonVariants.Primary,
+                label: strings('predict.unavailable.switch_button'),
+                onPress: handleSwitchToKalshiPress,
+                testID: PREDICT_UNAVAILABLE_TEST_IDS.SWITCH_TO_KALSHI_BUTTON,
+              }
+            : {
+                variant: ButtonVariants.Primary,
+                label: strings('predict.unavailable.button'),
+                onPress: handleGotItPress,
+              },
         ]}
         style={tw.style('px-4')}
       />

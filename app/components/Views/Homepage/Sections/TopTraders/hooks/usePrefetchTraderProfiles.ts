@@ -4,7 +4,7 @@ import { useSelector } from 'react-redux';
 import { useNetworkLatency } from '../../../../../../hooks/useNetworkLatency';
 import { useNetworkTier } from '../../../../../../hooks/useNetworkTier';
 import ReactQueryService from '../../../../../../core/ReactQueryService';
-import { selectIsSocialV1Enabled } from '../../../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../../../selectors/featureFlagController/socialLeaderboard';
 import { selectIsUnlocked } from '../../../../../../selectors/keyringController';
 import { getHardwareTier } from '../../../../../../util/deviceCapability';
 import type { HardwareTier } from '../../../../../../util/deviceCapability/types';
@@ -82,7 +82,7 @@ export const usePrefetchTraderProfiles = (
   options: UsePrefetchTraderProfilesOptions,
 ) => {
   const isUnlocked = useSelector(selectIsUnlocked);
-  const isSocialV1 = useSelector(selectIsSocialV1Enabled);
+  const isSocialV1 = useSelector(selectSocialLeaderboardEnabled);
   const networkTier = useNetworkTier();
   const latency = useNetworkLatency();
   const hardwareTierRef = useRef<HardwareTier | null | undefined>(undefined);

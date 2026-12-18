@@ -1,11 +1,11 @@
 import { useCallback } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { strings } from '../../../../../locales/i18n';
-import Routes from '../../../../constants/navigation/Routes';
 import { METAMASK_SUPPORT_URL } from '../../../../constants/urls';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { getBetaSupportUrl } from '../../../../util/support/betaSupportUrl';
 import { useSupportConsent } from '../../../hooks/useSupportConsent';
+import createWebviewNavDetails from '../../../Views/SimpleWebview/SimpleWebview.types';
 
 /**
  * Opens MetaMask customer support in the in-app browser, after the support
@@ -17,13 +17,12 @@ export const useOpenSocialSupport = (): (() => void) => {
 
   return useCallback(() => {
     const openWebview = (url: string): void =>
-      navigation.navigate(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: {
+      navigation.navigate(
+        ...createWebviewNavDetails({
           url,
           title: strings('app_settings.contact_support'),
-        },
-      });
+        }),
+      );
 
     const betaSupportUrl = getBetaSupportUrl();
     if (betaSupportUrl) {

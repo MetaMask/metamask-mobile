@@ -9,7 +9,7 @@ import {
   SubscriptionDelegationServiceErrorMessage,
 } from '@metamask/subscription-controller';
 import { TransactionType } from '@metamask/transaction-controller';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import Engine from '../../../../core/Engine';
 import { ApprovalTypes } from '../../../../core/RPCMethods/RPCMethodMiddleware';
 import Logger from '../../../../util/Logger';

@@ -5,7 +5,7 @@ import {
   type ControllerStateChangeEvent,
 } from '@metamask/base-controller';
 import { Messenger } from '@metamask/messenger';
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 import { parseVolume, type OrderBookData } from '@metamask/perps-controller';
 import { calculateMarketOrderLiquidity } from '../../../app/components/UI/Perps/utils/slippageCalculation';
 import {

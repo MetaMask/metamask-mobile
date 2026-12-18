@@ -402,6 +402,7 @@ export type SocialPostFailureReason =
   | 'ban'
   | 'timeout'
   | 'min_balance'
+  | 'closed_cutoff'
   | 'unknown';
 /** Coarse reason when profile onboarding X sign-in fails (TSA-1860). */
 export const SOCIAL_X_SIGN_IN_FAILURE_REASONS = [

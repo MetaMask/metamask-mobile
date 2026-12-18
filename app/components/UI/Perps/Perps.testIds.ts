@@ -527,6 +527,8 @@ export const PerpsMarketDetailsViewSelectorsIDs = {
   MARKET_HOURS_BOTTOM_SHEET_TOOLTIP:
     'perps-market-details-market-hours-bottom-sheet-tooltip',
   STOP_LOSS_PROMPT_BANNER: 'perps-market-details-stop-loss-prompt-banner',
+  OTHER_EXCHANGE_POSITION_BANNER:
+    'perps-market-details-other-exchange-position-banner',
   SERVICE_INTERRUPTION_BANNER:
     'perps-market-details-service-interruption-banner',
 };
@@ -555,6 +557,7 @@ export const PerpsProMarketViewSelectorsIDs = {
   MARKET_PRICE: 'perps-pro-market-price',
   MARKET_PRICE_CHANGE: 'perps-pro-market-price-change',
   CHART_PANEL: 'perps-pro-market-chart-panel',
+  CHART_EDGE_GUARD: 'perps-pro-market-chart-edge-guard',
   CHART_CONTENT: 'perps-pro-market-chart-content',
   CHART_OHLCV: 'perps-pro-market-chart-ohlcv',
   CHART_SKELETON: 'perps-pro-market-chart-skeleton',
@@ -1089,6 +1092,16 @@ export const PerpsStopLossPromptSelectorsIDs = {
   SET_STOP_LOSS_BUTTON: 'perps-stop-loss-prompt-set-button',
   SUCCESS_ICON: 'perps-stop-loss-prompt-success-icon',
   LOADING: 'perps-stop-loss-prompt-loading',
+} as const;
+
+// ========================================
+// PERPS OTHER EXCHANGE POSITION BANNER SELECTORS
+// ========================================
+
+export const PerpsOtherExchangePositionBannerSelectorsIDs = {
+  CONTAINER: 'perps-other-exchange-position-banner',
+  VIEW_POSITION: 'perps-other-exchange-position-banner-view-position',
+  CLOSE_BUTTON: 'perps-other-exchange-position-banner-close-button',
 } as const;
 
 // ========================================
