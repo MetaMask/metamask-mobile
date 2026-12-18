@@ -175,7 +175,7 @@ const TraderSearchView: React.FC = () => {
           isFollowing={item.isFollowing}
           followVariant={ButtonVariant.Secondary}
           onFollowPress={
-            isSelf
+            isSelf || !item.isFollowReady
               ? undefined
               : (): void => {
                   handleFollowPress(item).catch(() => undefined);

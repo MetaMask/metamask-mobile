@@ -20,6 +20,9 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
+import { useNetworkTier } from '#app/hooks/useNetworkTier';
+import { useNetworkLatency } from '#app/hooks/useNetworkLatency';
+import { getHardwareTier } from '#app/util/deviceCapability';
 import { strings } from '../../../../../locales/i18n';
 import {
   TabsBar,
@@ -89,6 +92,10 @@ const FollowConnectionsView: React.FC = () => {
   const addressOrId = route.params?.addressOrId;
   const isTraderList = Boolean(addressOrId);
   const initialTab = route.params?.initialTab ?? 'followers';
+  const [hardware] = useState(() => getHardwareTier());
+  const network = useNetworkTier();
+  const latency = useNetworkLatency();
+  const listWindow = hardware === 'LOW' ? 5 : undefined;
   const [activeIndex, setActiveIndex] = useState(
     tabIndexFor(initialTab, isTraderList),
   );
@@ -97,20 +104,24 @@ const FollowConnectionsView: React.FC = () => {
   useEffect(() => {
     setActiveIndex(tabIndexFor(initialTab, isTraderList));
   }, [addressOrId, initialTab, isTraderList]);
-  const myFollowers = useFollowers({ enabled: !isTraderList });
+  const preloadTabs =
+    hardware !== 'LOW' && network !== 'SLOW_CELLULAR' && latency !== 'SLOW';
+  const myFollowers = useFollowers({
+    enabled: !isTraderList && (preloadTabs || activeIndex === 0),
+  });
   const traderFollowers = useFollowers({
     addressOrId,
-    enabled: isTraderList,
+    enabled: isTraderList && (preloadTabs || activeIndex === 0),
   });
   const mutualFollowers = useFollowers({
     addressOrId,
     mutuals: true,
-    enabled: isTraderList,
+    enabled: isTraderList && (preloadTabs || activeIndex === 2),
   });
   const myFollowing = useFollowedTraders({ enabled: !isTraderList });
   const traderFollowing = useTraderFollowing({
     addressOrId: addressOrId ?? '',
-    enabled: isTraderList,
+    enabled: isTraderList && (preloadTabs || activeIndex === 1),
   });
   const followers = isTraderList
     ? traderFollowers.followers
@@ -132,7 +143,7 @@ const FollowConnectionsView: React.FC = () => {
     : myFollowing.traders;
   const followingCount = isTraderList
     ? traderFollowing.count
-    : myFollowing.traders.length;
+    : myFollowing.count;
   const isFollowingLoading = isTraderList
     ? traderFollowing.isLoading
     : myFollowing.isLoading;
@@ -142,7 +153,7 @@ const FollowConnectionsView: React.FC = () => {
   const refreshFollowing = isTraderList
     ? traderFollowing.refresh
     : myFollowing.refresh;
-  const { isFollowing, toggleFollow } = useFollowToggleMany();
+  const { isFollowing, isFollowReady, toggleFollow } = useFollowToggleMany();
   const { profileId: viewerProfileId } = useSocialProfileId();
   const viewerAddress = useSelector(selectSelectedInternalAccountAddress);
   const [activeLoading, activeError, activeCount] =
@@ -168,7 +179,7 @@ const FollowConnectionsView: React.FC = () => {
       {
         key: 'followers',
         label: strings('social_leaderboard.my_profile.followers_tab', {
-          count: followerCount,
+          count: followerCount ?? '—',
         }),
         content: null,
         testID: FollowConnectionsViewSelectorsIDs.FOLLOWERS_TAB,
@@ -176,7 +187,7 @@ const FollowConnectionsView: React.FC = () => {
       {
         key: 'following',
         label: strings('social_leaderboard.my_profile.following_tab', {
-          count: followingCount,
+          count: followingCount ?? '—',
         }),
         content: null,
         testID: FollowConnectionsViewSelectorsIDs.FOLLOWING_TAB,
@@ -186,7 +197,7 @@ const FollowConnectionsView: React.FC = () => {
       tabs.push({
         key: 'mutuals',
         label: strings('social_leaderboard.my_profile.mutuals_tab', {
-          count: mutualFollowers.count,
+          count: mutualFollowers.count ?? '—',
         }),
         content: null,
         testID: FollowConnectionsViewSelectorsIDs.MUTUALS_TAB,
@@ -295,7 +306,9 @@ const FollowConnectionsView: React.FC = () => {
           isVerified={item.verified}
           isFollowing={isFollowing(item.id, !isTraderList)}
           onFollowPress={
-            isSelf ? undefined : () => handleFollowingFollowPress(item)
+            isSelf || !isFollowReady(item.id, !isTraderList)
+              ? undefined
+              : () => handleFollowingFollowPress(item)
           }
           onRowPress={() => handleFollowingRowPress(item)}
         />
@@ -304,6 +317,7 @@ const FollowConnectionsView: React.FC = () => {
     [
       handleFollowingFollowPress,
       handleFollowingRowPress,
+      isFollowReady,
       isFollowing,
       isTraderList,
       viewerAddress,
@@ -323,7 +337,9 @@ const FollowConnectionsView: React.FC = () => {
           isVerified={item.verified}
           isFollowing={isFollowing(item.id)}
           onFollowPress={
-            isSelf ? undefined : () => handleFollowerFollowPress(item)
+            isSelf || !isFollowReady(item.id)
+              ? undefined
+              : () => handleFollowerFollowPress(item)
           }
           onRowPress={() => handleFollowerRowPress(item)}
         />
@@ -332,11 +348,21 @@ const FollowConnectionsView: React.FC = () => {
     [
       handleFollowerFollowPress,
       handleFollowerRowPress,
+      isFollowReady,
       isFollowing,
       viewerAddress,
       viewerProfileId,
     ],
   );
+
+  const unknownConnections =
+    network === 'NONE' ? (
+      <Box alignItems={BoxAlignItems.Center} paddingTop={12}>
+        <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
+          {strings('offline_mode.title')}
+        </Text>
+      </Box>
+    ) : null;
 
   const followingContent = (() => {
     if (isFollowingLoading && following.length === 0) {
@@ -382,6 +408,7 @@ const FollowConnectionsView: React.FC = () => {
       );
     }
     if (following.length === 0) {
+      if (followingCount !== 0) return unknownConnections;
       return (
         <Box
           className="flex-1"
@@ -402,6 +429,7 @@ const FollowConnectionsView: React.FC = () => {
     }
     return (
       <FlatList
+        windowSize={listWindow}
         data={following}
         keyExtractor={(item) => item.id}
         renderItem={renderFollowingItem}
@@ -454,6 +482,7 @@ const FollowConnectionsView: React.FC = () => {
       );
     }
     if (followers.length === 0) {
+      if (followerCount !== 0) return unknownConnections;
       return (
         <Box
           className="flex-1"
@@ -470,6 +499,7 @@ const FollowConnectionsView: React.FC = () => {
     }
     return (
       <FlatList
+        windowSize={listWindow}
         data={followers}
         keyExtractor={(item) => item.id}
         renderItem={renderFollowerItem}
@@ -522,6 +552,7 @@ const FollowConnectionsView: React.FC = () => {
       );
     }
     if (mutualFollowers.followers.length === 0) {
+      if (mutualFollowers.count !== 0) return unknownConnections;
       return (
         <Box
           className="flex-1"
@@ -538,6 +569,7 @@ const FollowConnectionsView: React.FC = () => {
     }
     return (
       <FlatList
+        windowSize={listWindow}
         data={mutualFollowers.followers}
         keyExtractor={(item) => item.id}
         renderItem={renderFollowerItem}

@@ -35,4 +35,5 @@ export * from './queries/profiles';
 export * from './queries/leaderboard';
 export * from './realtime';
 export * from './queries/feed';
+export * from './queries/following';
 export * from './queries/comments';

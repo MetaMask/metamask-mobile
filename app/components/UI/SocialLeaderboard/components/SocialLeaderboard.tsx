@@ -17,7 +17,7 @@ import React, {
 import { useWindowDimensions } from 'react-native';
 import Animated, { Easing, LinearTransition } from 'react-native-reanimated';
 import { useSelector } from 'react-redux';
-import { useSocialReady } from '#app/core/Social';
+import { followingKey, useSocialReady, useSocialScope } from '#app/core/Social';
 import { strings } from '../../../../../locales/i18n';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
@@ -198,10 +198,11 @@ const SocialLeaderboard: React.FC<SocialLeaderboardProps> = ({
   // Low-RAM devices skip the reorder slide.
   const canAnimate = getHardwareTier() !== 'LOW';
   const isOffline = networkTier === 'NONE';
+  const scope = useSocialScope();
   const ready = useSocialReady();
   const client = useQueryClient();
   const fetchingFollowing =
-    useIsFetching({ queryKey: ['SocialService:fetchFollowing'] }) > 0;
+    useIsFetching({ queryKey: followingKey(scope) }) > 0;
   const listRef = useRef<FlashListRef<RankedTrader>>(null);
 
   const { timeframe, ranking, cohort } = filters;
@@ -251,11 +252,11 @@ const SocialLeaderboard: React.FC<SocialLeaderboardProps> = ({
       refreshViewerProfile(),
       cohort === 'following' &&
         client.refetchQueries({
-          queryKey: ['SocialService:fetchFollowing'],
+          queryKey: followingKey(scope),
           type: 'active',
         }),
     ]);
-  }, [client, cohort, isOffline, ready, refresh, refreshViewerProfile]);
+  }, [client, cohort, isOffline, ready, refresh, refreshViewerProfile, scope]);
 
   useImperativeHandle(
     ref,
@@ -305,7 +306,7 @@ const SocialLeaderboard: React.FC<SocialLeaderboardProps> = ({
             traderAvatarUri: trader.avatarUri,
           }),
         trader.username,
-      );
+      ).catch(() => undefined);
     },
     [followWithSetup, toggleFollow, traders],
   );

@@ -82,6 +82,7 @@ const item = (overrides: Partial<TraderSearchItem> = {}): TraderSearchItem => ({
   displayName: 'Crypto Cat',
   avatarUrl: null,
   isFollowing: false,
+  isFollowReady: true,
   ...overrides,
 });
 
@@ -472,6 +473,24 @@ describe('TraderSearchView', () => {
       expect(
         screen.getByTestId(getConnectionFollowButtonTestId('trader-2')),
       ).toBeOnTheScreen();
+    });
+
+    it('hides the action for an unresolved search result', () => {
+      mockUseTraderSearch.mockReturnValue(
+        searchResult({
+          status: 'results',
+          items: [item({ isFollowReady: false })],
+        }),
+      );
+
+      renderWithProvider(<TraderSearchView />);
+
+      expect(
+        screen.getByTestId(getConnectionRowTestId('trader-1')),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(getConnectionFollowButtonTestId('trader-1')),
+      ).not.toBeOnTheScreen();
     });
 
     it('follows through the follow setup flow', () => {

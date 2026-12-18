@@ -28,7 +28,7 @@ import type { OverlayedMyProfileStats } from '../utils/overlayMyProfileLiveStats
 interface MyProfileHeaderProps {
   profile: MySocialProfile;
   overlayedStats: OverlayedMyProfileStats;
-  followingCount: number;
+  followingCount: number | '—';
   isOwner?: boolean;
   onEditAvatar?: () => void;
   onFollowersPress: () => void;

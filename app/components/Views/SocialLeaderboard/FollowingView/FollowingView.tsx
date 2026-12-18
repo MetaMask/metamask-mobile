@@ -7,27 +7,27 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { useSelector } from 'react-redux';
 import type {
   ScrollHandlerProcessed,
   SharedValue,
 } from 'react-native-reanimated';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
-import { selectIsUnlocked } from '../../../../selectors/keyringController';
-import { selectFollowingProfileIds } from '../../../../selectors/socialController';
 import { getHardwareTier } from '../../../../util/deviceCapability';
 import {
   SOCIAL_TRACE_TABS,
   type SocialPerformanceContext,
 } from '#app/components/UI/SocialLeaderboard/socialPerformance';
-import { reportSocialServiceFailure } from '../../../../util/social/socialServiceTelemetry';
+import {
+  reportSocialFailure,
+  invalidateFollowingFeed,
+  useSocialReady,
+  useSocialScope,
+  type SocialFeedQuery,
+  type SocialScope,
+} from '#app/core/Social';
 import SocialFeed, {
   type SocialFeedProps,
 } from '../../../UI/SocialFeed/components/SocialFeed';
-import {
-  invalidateFollowingFeed,
-  type SocialFeedQuery,
-} from '#app/core/Social';
 import type {
   SocialFeedPageHandle,
   SocialV1FeedPost,
@@ -122,7 +122,8 @@ const FollowingView: React.FC<FollowingViewProps> = ({
   const [isSortSheetOpen, setIsSortSheetOpen] = useState(false);
   const [isFeedEmpty, setIsFeedEmpty] = useState(false);
   // Suggestions stay up after a follow until the feed itself reloads.
-  const [holdSuggestions, setHoldSuggestions] = useState(false);
+  const scope = useSocialScope();
+  const [holdSuggestionsFor, setHoldSuggestionsFor] = useState<SocialScope>();
   const leftFollowingRef = useRef(false);
 
   useEffect(() => {
@@ -146,21 +147,13 @@ const FollowingView: React.FC<FollowingViewProps> = ({
     invalidateFollowingFeed()
       .then(() => {
         if (!cancelled) {
-          setHoldSuggestions(false);
+          setHoldSuggestionsFor(undefined);
         }
       })
       .catch((err: unknown) => {
-        reportSocialServiceFailure(
-          err,
-          {
-            surface: 'follow',
-            operation: 'invalidate_following_feed',
-            extraMessage: 'Following feed refresh failed',
-            source: 'FollowingView',
-            endpoint: 'feed',
-          },
-          { breadcrumb: false },
-        );
+        reportSocialFailure(err, {
+          operation: 'invalidate_following_feed',
+        });
       });
     return () => {
       cancelled = true;
@@ -178,40 +171,36 @@ const FollowingView: React.FC<FollowingViewProps> = ({
     [],
   );
 
-  const isUnlocked = useSelector(selectIsUnlocked);
-  const followingProfileIds = useSelector(selectFollowingProfileIds);
+  const ready = useSocialReady();
   const networkTier = useNetworkTier();
   const [hardwareTier] = useState(() => getHardwareTier());
-  // While the feed loads, start the follow list and suggestions for a viewer
-  // whose local follow list is empty. The feed's own state still decides what
-  // renders. The device tier decides whether the requests are worth making.
-  const prefetchSuggestions =
+  const prefetchFollows =
     isActive &&
-    isUnlocked &&
+    ready &&
     !isFilterActive &&
-    followingProfileIds.length === 0 &&
     canPrefetchFollowingSuggestions(hardwareTier, networkTier);
   const resolveFollows = hasBeenActive && isFeedEmpty && !isFilterActive;
   const {
-    traders: followedTraders,
+    count,
+    isComplete,
     isLoading: followsLoading,
     error: followsError,
-  } = useFollowedTraders({ enabled: resolveFollows || prefetchSuggestions });
-  const followsNobody =
-    resolveFollows &&
-    !followsLoading &&
-    !followsError &&
-    followedTraders.length === 0;
+  } = useFollowedTraders({ enabled: resolveFollows || prefetchFollows });
+  const canSuggest =
+    ready && networkTier !== 'NONE' && isComplete && !followsError;
+  const confirmedEmpty = canSuggest && count === 0;
+  const prefetchSuggestions = prefetchFollows && confirmedEmpty;
+  const followsNobody = resolveFollows && confirmedEmpty;
   const showSuggestions =
     resolveFollows &&
     !followsLoading &&
-    !followsError &&
-    (holdSuggestions || followedTraders.length === 0);
+    canSuggest &&
+    (holdSuggestionsFor === scope || confirmedEmpty);
   useEffect(() => {
     if (followsNobody) {
-      setHoldSuggestions(true);
+      setHoldSuggestionsFor(scope);
     }
-  }, [followsNobody]);
+  }, [followsNobody, scope]);
   const emptyMode: FollowingEmptyMode = (() => {
     if (!resolveFollows) {
       return 'no-posts';
@@ -253,7 +242,7 @@ const FollowingView: React.FC<FollowingViewProps> = ({
   );
   const handleRefresh = useCallback(() => {
     trackInteraction(Interaction.REFRESH);
-    setHoldSuggestions(false);
+    setHoldSuggestionsFor(undefined);
   }, [trackInteraction]);
   const handleFeedSortChange = useCallback(
     (nextSort: FeedSort) => {

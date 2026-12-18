@@ -63,7 +63,6 @@ const mockFeedListState = {
 const mockUseFollowedTraders = jest.fn();
 const mockSocialHints = {
   isUnlocked: true,
-  followingProfileIds: [] as string[],
 };
 const mockDeviceTiers: {
   hardware: HardwareTier | null;
@@ -89,6 +88,7 @@ const mockUsePopularTraders = jest.fn(
 
 jest.mock('#app/core/Social', () => ({
   ...jest.requireActual('#app/core/Social'),
+  useSocialReady: () => mockSocialHints.isUnlocked,
   invalidateFollowingFeed: (options?: { refetchType?: 'none' }) =>
     mockInvalidateFollowingFeed(options),
 }));
@@ -141,16 +141,6 @@ jest.mock('../NotificationPreferences/hooks/useFollowedTraders', () => ({
 
 jest.mock('../SocialV1View/feed/hooks/usePopularTraders', () => ({
   usePopularTraders: (enabled?: boolean) => mockUsePopularTraders(enabled),
-}));
-
-jest.mock('../../../../selectors/keyringController', () => ({
-  ...jest.requireActual('../../../../selectors/keyringController'),
-  selectIsUnlocked: () => mockSocialHints.isUnlocked,
-}));
-
-jest.mock('../../../../selectors/socialController', () => ({
-  ...jest.requireActual('../../../../selectors/socialController'),
-  selectFollowingProfileIds: () => mockSocialHints.followingProfileIds,
 }));
 
 jest.mock('../../../../hooks/useNetworkTier', () => ({
@@ -225,7 +215,6 @@ describe('FollowingView', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockSocialHints.isUnlocked = true;
-    mockSocialHints.followingProfileIds = [];
     mockDeviceTiers.hardware = 'MID';
     mockDeviceTiers.network = 'WIFI';
     mockFeedListState.current = {
@@ -235,6 +224,8 @@ describe('FollowingView', () => {
     };
     mockUseFollowedTraders.mockReturnValue({
       traders: [{ id: 'followed-1' }],
+      count: 1,
+      isComplete: true,
       isLoading: false,
       error: null,
       refresh: jest.fn(),
@@ -354,6 +345,8 @@ describe('FollowingView', () => {
     };
     mockUseFollowedTraders.mockReturnValue({
       traders: [],
+      count: 0,
+      isComplete: true,
       isLoading: false,
       error: null,
       refresh: jest.fn(),
@@ -383,6 +376,8 @@ describe('FollowingView', () => {
     };
     mockUseFollowedTraders.mockReturnValue({
       traders: [],
+      count: 0,
+      isComplete: true,
       isLoading: false,
       error: null,
       refresh: jest.fn(),
@@ -391,6 +386,8 @@ describe('FollowingView', () => {
 
     mockUseFollowedTraders.mockReturnValue({
       traders: [{ id: 'followed-1' }],
+      count: 1,
+      isComplete: true,
       isLoading: false,
       error: null,
       refresh: jest.fn(),
@@ -412,6 +409,8 @@ describe('FollowingView', () => {
     };
     mockUseFollowedTraders.mockReturnValue({
       traders: [],
+      count: 0,
+      isComplete: true,
       isLoading: false,
       error: null,
       refresh: jest.fn(),
@@ -419,6 +418,8 @@ describe('FollowingView', () => {
     const { rerender } = renderWithProvider(<FollowingView />);
     mockUseFollowedTraders.mockReturnValue({
       traders: [{ id: 'followed-1' }],
+      count: 1,
+      isComplete: true,
       isLoading: false,
       error: null,
       refresh: jest.fn(),
@@ -445,6 +446,8 @@ describe('FollowingView', () => {
     };
     mockUseFollowedTraders.mockReturnValue({
       traders: [],
+      count: 0,
+      isComplete: true,
       isLoading: false,
       error: null,
       refresh: jest.fn(),
@@ -452,6 +455,8 @@ describe('FollowingView', () => {
     const { rerender } = renderWithProvider(<FollowingView />);
     mockUseFollowedTraders.mockReturnValue({
       traders: [{ id: 'followed-1' }],
+      count: 1,
+      isComplete: true,
       isLoading: false,
       error: null,
       refresh: jest.fn(),
@@ -603,6 +608,8 @@ describe('FollowingView', () => {
   // requests may start early. What renders still follows the feed's empty state.
   describe('early suggestion requests', () => {
     it('starts the follow list and suggestions while the feed loads for a viewer who follows nobody', () => {
+      mockUseFollowedTraders.mockReturnValue({ count: 0, isComplete: true });
+
       renderWithProvider(<FollowingView />);
 
       expect(mockUseFollowedTraders).toHaveBeenLastCalledWith({
@@ -612,14 +619,23 @@ describe('FollowingView', () => {
       expect(screen.queryByTestId(FOLLOWING_SUGGESTIONS_TEST_ID)).toBeNull();
     });
 
-    it('does not start the requests while the viewer follows someone', () => {
-      mockSocialHints.followingProfileIds = ['id-1'];
+    it('does not start suggestions while the viewer follows someone', () => {
+      mockUseFollowedTraders.mockReturnValue({ count: 1, isComplete: true });
 
       renderWithProvider(<FollowingView />);
 
       expect(mockUseFollowedTraders).toHaveBeenLastCalledWith({
-        enabled: false,
+        enabled: true,
       });
+      expect(mockUsePopularTraders).not.toHaveBeenCalled();
+    });
+
+    it('keeps suggestions hidden when an empty page has a cursor', () => {
+      mockFeedListState.current.showEmpty = true;
+      mockUseFollowedTraders.mockReturnValue({ count: 0, isComplete: false });
+
+      renderWithProvider(<FollowingView />);
+
       expect(mockUsePopularTraders).not.toHaveBeenCalled();
     });
 
