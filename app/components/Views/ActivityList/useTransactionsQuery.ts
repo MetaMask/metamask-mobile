@@ -127,37 +127,43 @@ export const useFetchNextVisiblePage = ({
       const countVisibleItems =
         options?.countVisibleItems ??
         ((items: ActivityListItem[]) => items.length);
-      // A running refresh would be returned instead of a new page.
-      if (!hasNextPage || isFetching || minVisibleItems <= 0) {
+      if (!hasNextPage || minVisibleItems <= 0) {
         return;
       }
 
       async function fetchPages() {
+        let pages = data?.pages ?? [];
+        let canFetchMore = true;
+        if (isFetching) {
+          // A running fetch is returned instead of a new page, so wait for it
+          // and page from its result.
+          const settled = await fetchNextPage({ cancelRefetch: false });
+          pages = settled.data?.pages ?? [];
+          canFetchMore = settled.hasNextPage;
+        }
         let visibleItemCount = countVisibleItems(
-          data?.pages.flatMap((page) => page.data) ?? [],
+          pages.flatMap((page) => page.data),
         );
-        let pageCount = data?.pages.length ?? 0;
+        let pageCount = pages.length;
 
         for (
           let pagesFetched = 0;
+          canFetchMore &&
           pagesFetched < maxPagesPerVisibleFetch &&
           visibleItemCount < minVisibleItems;
           pagesFetched++
         ) {
           // Cancelling a running refresh would append older pages to stale data.
           const result = await fetchNextPage({ cancelRefetch: false });
-          const pages = result.data?.pages ?? [];
-          const nextPageCount = pages.length;
-          if (nextPageCount <= pageCount) {
+          const nextPages = result.data?.pages ?? [];
+          if (nextPages.length <= pageCount) {
             break;
           }
-          pageCount = nextPageCount;
+          pageCount = nextPages.length;
           visibleItemCount = countVisibleItems(
-            pages.flatMap((page) => page.data),
+            nextPages.flatMap((page) => page.data),
           );
-          if (!result.hasNextPage) {
-            break;
-          }
+          canFetchMore = result.hasNextPage;
         }
       }
 

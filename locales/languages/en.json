@@ -8088,6 +8088,7 @@
     "confirm_with_ledger_hardware": "Confirm with Ledger",
     "confirmed": "Confirmed",
     "pending": "Pending",
+    "loading_more_activity": "Loading more activity",
     "submitted": "Submitted",
     "queued": "Queued",
     "failed": "Failed",

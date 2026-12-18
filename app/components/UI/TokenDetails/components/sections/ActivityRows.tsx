@@ -5,7 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { ActivityIndicator } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator } from 'react-native';
 import {
   Box,
   BoxAlignItems,
@@ -416,6 +416,9 @@ const ActivityRows = ({
 
   const loadedRowCount = countActivityRows(finalGroupedItems);
   const [isFetchRoundFinished, setIsFetchRoundFinished] = useState(false);
+  // A tap during a background refresh waits for it, and isFetchingNextPage
+  // stays false meanwhile, so the round tracks its own spinner.
+  const [isShowMorePending, setIsShowMorePending] = useState(false);
 
   // Pull the visible count back to what actually loaded, so the next tap
   // starts from real rows.
@@ -438,6 +441,11 @@ const ActivityRows = ({
       return;
     }
     showRows(nextVisibleRowCount);
+    setIsShowMorePending(true);
+    // iOS ignores accessibilityLiveRegion, so announce on both platforms.
+    AccessibilityInfo.announceForAccessibility(
+      strings('transaction.loading_more_activity'),
+    );
     Promise.resolve(
       fetchNextVisiblePage({
         minVisibleItems:
@@ -445,7 +453,10 @@ const ActivityRows = ({
         countVisibleItems: countNewApiItems,
       }),
     )
-      .finally(() => setIsFetchRoundFinished(true))
+      .finally(() => {
+        setIsShowMorePending(false);
+        setIsFetchRoundFinished(true);
+      })
       .catch(() => undefined);
   }, [
     isSimpleMode,
@@ -473,7 +484,7 @@ const ActivityRows = ({
     : hasHiddenLoadedRows || (hasNextApiPage && !isInitialApiLoad);
   const isLoadingOlderPages =
     !isSimpleMode &&
-    isFetchingNextApiPage &&
+    (isFetchingNextApiPage || isShowMorePending) &&
     hasNextApiPage &&
     !hasHiddenLoadedRows;
 
@@ -488,6 +499,9 @@ const ActivityRows = ({
         alignItems={BoxAlignItems.Center}
         className="px-4 pt-2"
         testID={TOKEN_DETAILS_ACTIVITY_LOADING_MORE_TEST_ID}
+        accessible
+        accessibilityRole="progressbar"
+        accessibilityLabel={strings('transaction.loading_more_activity')}
       >
         <ActivityIndicator size="small" />
       </Box>

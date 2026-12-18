@@ -1,4 +1,5 @@
 import React from 'react';
+import { AccessibilityInfo } from 'react-native';
 import { act, render, fireEvent } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
@@ -301,10 +302,7 @@ describe('ActivitySection', () => {
   });
 
   it('hides the activity section while API history loads with no rows', () => {
-    const { useTransactionsQuery } = jest.requireMock(
-      '../../../../Views/ActivityList/useTransactionsQuery',
-    );
-    useTransactionsQuery.mockReturnValue({
+    mockUseTransactionsQuery.mockReturnValue({
       data: undefined,
       isLoading: true,
       isFetchingNextPage: false,
@@ -318,10 +316,7 @@ describe('ActivitySection', () => {
   });
 
   it('hides the activity section when API history fails and there are no items', () => {
-    const { useTransactionsQuery } = jest.requireMock(
-      '../../../../Views/ActivityList/useTransactionsQuery',
-    );
-    useTransactionsQuery.mockReturnValue({
+    mockUseTransactionsQuery.mockReturnValue({
       data: undefined,
       isLoading: false,
       isError: true,
@@ -388,33 +383,11 @@ describe('ActivitySection', () => {
   });
 
   it('renders API ERC-20 receives from useTransactionsQuery', () => {
-    const { useTransactionsQuery } = jest.requireMock(
-      '../../../../Views/ActivityList/useTransactionsQuery',
-    );
-    useTransactionsQuery.mockReturnValue({
+    mockUseTransactionsQuery.mockReturnValue({
       data: {
         pages: [
           {
-            data: [
-              {
-                chainId: 'eip155:1',
-                timestamp: NOW * 1000,
-                type: 'receive',
-                hash: '0xapiReceive',
-                status: 'confirmed',
-                data: {
-                  from: '0xSender',
-                  to: '0x123',
-                  token: {
-                    assetId: 'eip155:1/erc20:0xabc',
-                    decimals: 18,
-                    symbol: 'PEPE',
-                    amount: '100',
-                    direction: 'in',
-                  },
-                },
-              },
-            ],
+            data: [apiReceive('0xapiReceive')],
           },
         ],
       },
@@ -447,9 +420,6 @@ describe('ActivitySection', () => {
   });
 
   it('keeps local swap over API receive with same hash (collision precedence)', () => {
-    const { useTransactionsQuery } = jest.requireMock(
-      '../../../../Views/ActivityList/useTransactionsQuery',
-    );
     const utils = jest.requireMock(
       '../../../Transactions/AssetDetailsActivityListItem.utils',
     );
@@ -464,7 +434,7 @@ describe('ActivitySection', () => {
         status: 'confirmed',
       });
 
-    useTransactionsQuery.mockReturnValue({
+    mockUseTransactionsQuery.mockReturnValue({
       data: {
         pages: [
           {
@@ -513,7 +483,7 @@ describe('ActivitySection', () => {
       <ActivitySection token={polygonToken} />,
     );
 
-    expect(useTransactionsQuery).toHaveBeenCalledWith({
+    expect(mockUseTransactionsQuery).toHaveBeenCalledWith({
       assetId: 'eip155:137/erc20:0xabc',
     });
 
@@ -526,10 +496,7 @@ describe('ActivitySection', () => {
   });
 
   it('shows the API receive instead of a same-wallet native send', () => {
-    const { useTransactionsQuery } = jest.requireMock(
-      '../../../../Views/ActivityList/useTransactionsQuery',
-    );
-    useTransactionsQuery.mockReturnValue({
+    mockUseTransactionsQuery.mockReturnValue({
       data: {
         pages: [{ data: [apiReceive('0xSelfSend')] }],
       },
@@ -571,10 +538,7 @@ describe('ActivitySection', () => {
   });
 
   it('keeps a same-wallet native send when no API receive has that hash', () => {
-    const { useTransactionsQuery } = jest.requireMock(
-      '../../../../Views/ActivityList/useTransactionsQuery',
-    );
-    useTransactionsQuery.mockReturnValue({
+    mockUseTransactionsQuery.mockReturnValue({
       data: {
         pages: [{ data: [apiReceive('0xOther')] }],
       },
@@ -595,10 +559,7 @@ describe('ActivitySection', () => {
   });
 
   it('keeps a same-wallet native send while API history is loading', () => {
-    const { useTransactionsQuery } = jest.requireMock(
-      '../../../../Views/ActivityList/useTransactionsQuery',
-    );
-    useTransactionsQuery.mockReturnValue({
+    mockUseTransactionsQuery.mockReturnValue({
       data: undefined,
       isLoading: true,
       isError: false,
@@ -619,10 +580,7 @@ describe('ActivitySection', () => {
   });
 
   it('keeps a same-wallet native send when API history fails', () => {
-    const { useTransactionsQuery } = jest.requireMock(
-      '../../../../Views/ActivityList/useTransactionsQuery',
-    );
-    useTransactionsQuery.mockReturnValue({
+    mockUseTransactionsQuery.mockReturnValue({
       data: undefined,
       isLoading: false,
       isError: true,
@@ -640,11 +598,8 @@ describe('ActivitySection', () => {
   });
 
   it('keeps a same-wallet native send when API history is disabled', () => {
-    const { useTransactionsQuery } = jest.requireMock(
-      '../../../../Views/ActivityList/useTransactionsQuery',
-    );
     mockUseTokenCaipAssetId.mockReturnValue(null);
-    useTransactionsQuery.mockReturnValue({
+    mockUseTransactionsQuery.mockReturnValue({
       data: {
         pages: [{ data: [apiReceive('0xSelfSend')] }],
       },
@@ -665,36 +620,13 @@ describe('ActivitySection', () => {
   });
 
   it('does not render API rows when caipAssetId is null', () => {
-    const { useTransactionsQuery } = jest.requireMock(
-      '../../../../Views/ActivityList/useTransactionsQuery',
-    );
-
     mockUseTokenCaipAssetId.mockReturnValue(null);
 
-    useTransactionsQuery.mockReturnValue({
+    mockUseTransactionsQuery.mockReturnValue({
       data: {
         pages: [
           {
-            data: [
-              {
-                chainId: 'eip155:1',
-                timestamp: NOW * 1000,
-                type: 'receive',
-                hash: '0xShouldNotRender',
-                status: 'confirmed',
-                data: {
-                  from: '0xSender',
-                  to: '0x123',
-                  token: {
-                    assetId: 'eip155:1/erc20:0xabc',
-                    decimals: 18,
-                    symbol: 'PEPE',
-                    amount: '100',
-                    direction: 'in',
-                  },
-                },
-              },
-            ],
+            data: [apiReceive('0xShouldNotRender')],
           },
         ],
       },
@@ -704,20 +636,16 @@ describe('ActivitySection', () => {
 
     const { queryByTestId } = render(<ActivitySection token={token} />);
 
-    expect(useTransactionsQuery).toHaveBeenCalledWith({ enabled: false });
+    expect(mockUseTransactionsQuery).toHaveBeenCalledWith({ enabled: false });
     expect(
       queryByTestId('mock-api-activity-item-0xShouldNotRender'),
     ).not.toBeOnTheScreen();
   });
 
   it('fetches next page when first page has no matching rows', () => {
-    const { useTransactionsQuery } = jest.requireMock(
-      '../../../../Views/ActivityList/useTransactionsQuery',
-    );
-
     const mockFetchNextVisiblePage = jest.fn();
 
-    useTransactionsQuery.mockReturnValue({
+    mockUseTransactionsQuery.mockReturnValue({
       data: {
         pages: [
           {
@@ -847,13 +775,9 @@ describe('ActivitySection', () => {
   });
 
   it('does not fetch next page after a failed fetch', () => {
-    const { useTransactionsQuery } = jest.requireMock(
-      '../../../../Views/ActivityList/useTransactionsQuery',
-    );
-
     const mockFetchNextVisiblePage = jest.fn();
 
-    useTransactionsQuery.mockReturnValue({
+    mockUseTransactionsQuery.mockReturnValue({
       data: {
         pages: [
           {
@@ -875,11 +799,8 @@ describe('ActivitySection', () => {
   });
 
   it('does not auto-fetch again after a next page fails', () => {
-    const { useTransactionsQuery } = jest.requireMock(
-      '../../../../Views/ActivityList/useTransactionsQuery',
-    );
     const mockFetchNextVisiblePage = jest.fn();
-    useTransactionsQuery.mockReturnValue({
+    mockUseTransactionsQuery.mockReturnValue({
       data: {
         pages: [
           {
@@ -900,11 +821,8 @@ describe('ActivitySection', () => {
   });
 
   it('does not auto-fetch when the first page already fills the list', () => {
-    const { useTransactionsQuery } = jest.requireMock(
-      '../../../../Views/ActivityList/useTransactionsQuery',
-    );
     const mockFetchNextVisiblePage = jest.fn();
-    useTransactionsQuery.mockReturnValue({
+    mockUseTransactionsQuery.mockReturnValue({
       data: {
         pages: [
           {
@@ -931,11 +849,8 @@ describe('ActivitySection', () => {
   });
 
   it('requests older API pages when View more runs out of loaded rows', () => {
-    const { useTransactionsQuery } = jest.requireMock(
-      '../../../../Views/ActivityList/useTransactionsQuery',
-    );
     const mockFetchNextVisiblePage = jest.fn();
-    useTransactionsQuery.mockReturnValue({
+    mockUseTransactionsQuery.mockReturnValue({
       data: {
         pages: [
           {
@@ -1016,6 +931,47 @@ describe('ActivitySection', () => {
 
     expect(getByTestId('mock-api-activity-item-0xRow4')).toBeOnTheScreen();
     expect(queryByTestId('mock-api-activity-item-0xRow5')).toBeNull();
+  });
+
+  it('shows a labelled loading indicator while a View more round waits on a refresh', async () => {
+    const announceSpy = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => undefined);
+    let finishRound: () => void = () => undefined;
+    mockUseTransactionsQuery.mockReturnValue({
+      ...emptyTransactionsQueryResult(),
+      data: { pages: [{ data: [apiReceive('0xOnlyOne')] }] },
+      hasNextPage: true,
+      isFetching: true,
+      fetchNextVisiblePage: jest.fn(async () => {
+        await new Promise<void>((resolve) => {
+          finishRound = resolve;
+        });
+      }),
+    });
+
+    const { getByTestId, queryByTestId } = render(
+      <ActivitySection token={token} />,
+    );
+    fireEvent.press(getByTestId(TOKEN_DETAILS_ACTIVITY_SHOW_MORE_TEST_ID));
+
+    expect(getByTestId(TOKEN_DETAILS_ACTIVITY_LOADING_MORE_TEST_ID)).toHaveProp(
+      'accessibilityLabel',
+      'Loading more activity',
+    );
+    expect(announceSpy).toHaveBeenCalledWith('Loading more activity');
+
+    await act(async () => {
+      finishRound();
+    });
+
+    expect(
+      queryByTestId(TOKEN_DETAILS_ACTIVITY_LOADING_MORE_TEST_ID),
+    ).toBeNull();
+    expect(
+      getByTestId(TOKEN_DETAILS_ACTIVITY_SHOW_MORE_TEST_ID),
+    ).toBeOnTheScreen();
+    announceSpy.mockRestore();
   });
 
   it('shows a loading indicator while the next API page is fetching', () => {

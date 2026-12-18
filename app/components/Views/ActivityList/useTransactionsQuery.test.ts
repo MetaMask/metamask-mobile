@@ -240,13 +240,22 @@ describe('useTransactionsQuery', () => {
     expect(fetchNextPage).toHaveBeenCalledTimes(1);
   });
 
-  it('does not fetch while a background refresh is running', async () => {
-    const fetchNextPage = jest.fn();
+  it('waits for a running refresh, then loads the next page', async () => {
+    const refreshedPages = [{ data: [] }];
+    const fetchNextPage = jest
+      .fn()
+      .mockResolvedValueOnce({
+        hasNextPage: true,
+        data: { pages: refreshedPages },
+      })
+      .mockResolvedValueOnce({
+        hasNextPage: true,
+        data: { pages: [...refreshedPages, { data: [{ hash: '0x1' }] }] },
+      });
     const query = {
       data: { pages: [{ data: [] }] },
       hasNextPage: true,
       isFetching: true,
-      isFetchingNextPage: false,
       fetchNextPage,
     };
 
@@ -255,10 +264,35 @@ describe('useTransactionsQuery', () => {
     );
 
     await act(async () => {
-      await result.current({ minVisibleItems: 3 });
+      await result.current({ minVisibleItems: 1 });
     });
 
-    expect(fetchNextPage).not.toHaveBeenCalled();
+    // The first call joins the refresh, the second loads the older page.
+    expect(fetchNextPage).toHaveBeenCalledTimes(2);
+    expect(fetchNextPage).toHaveBeenNthCalledWith(1, { cancelRefetch: false });
+  });
+
+  it('stops after a running refresh that has no older pages', async () => {
+    const fetchNextPage = jest.fn().mockResolvedValue({
+      hasNextPage: false,
+      data: { pages: [{ data: [] }] },
+    });
+    const query = {
+      data: { pages: [{ data: [] }] },
+      hasNextPage: true,
+      isFetching: true,
+      fetchNextPage,
+    };
+
+    const { result } = renderHook(() =>
+      useFetchNextVisiblePage(asQueryResult(query)),
+    );
+
+    await act(async () => {
+      await result.current({ minVisibleItems: 1 });
+    });
+
+    expect(fetchNextPage).toHaveBeenCalledTimes(1);
   });
 
   it('counts visible items with the caller counter', async () => {
