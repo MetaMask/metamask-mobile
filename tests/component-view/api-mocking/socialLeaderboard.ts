@@ -204,7 +204,22 @@ export function setupLeaderboardApiMock(
   restorePreferences = mockPreferences(options.notificationPrefs);
   const call = getLeaderboardMessengerSpy();
   const delegate = call.getMockImplementation();
+  let remainingFollowingFailures = options.followingFailuresBeforeSuccess ?? 0;
   call.mockImplementation((action, ...args) => {
+    if (action === 'SocialService:fetchFollowing' && options.following) {
+      return remainingFollowingFailures-- > 0
+        ? Promise.reject(new Error('Following unavailable'))
+        : Promise.resolve({ following: options.following });
+    }
+    if (
+      action === 'SocialController:followTrader' ||
+      action === 'SocialController:unfollowTrader'
+    ) {
+      return Promise.resolve();
+    }
+    if (action === 'SocialService:createSwapComment' && options.swapComment) {
+      return Promise.resolve(options.swapComment);
+    }
     if (action === 'SocialService:fetchBlockedProfiles')
       return Promise.resolve({
         items:
