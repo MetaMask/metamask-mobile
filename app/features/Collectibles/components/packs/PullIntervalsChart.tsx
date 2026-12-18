@@ -1,4 +1,6 @@
 import React from 'react';
+import { View } from 'react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Box,
   Text,
@@ -25,6 +27,10 @@ export function PullIntervalsChart({
   currentCount,
   average,
 }: Props) {
+  const { style } = useTailwind();
+  const aboveAverageBarStyle = style('flex-1 rounded-t bg-success-default');
+  const belowAverageBarStyle = style('flex-1 rounded-t bg-icon-muted');
+
   const counts = intervals.map(({ pullCount }) => pullCount);
   const hasNow = currentCount != null;
   const maxCount = Math.max(average, currentCount ?? 0, ...counts, 1);
@@ -55,14 +61,12 @@ export function PullIntervalsChart({
         style={{ height: chartHeight }}
       >
         {counts.map((count, index) => (
-          <Box
+          <View
             key={intervals[index].startPackId}
-            className={
-              count >= average
-                ? 'flex-1 rounded-t bg-success-default'
-                : 'flex-1 rounded-t bg-icon-muted'
-            }
-            style={{ height: barHeight(count) }}
+            style={[
+              count >= average ? aboveAverageBarStyle : belowAverageBarStyle,
+              { height: barHeight(count) },
+            ]}
           />
         ))}
 

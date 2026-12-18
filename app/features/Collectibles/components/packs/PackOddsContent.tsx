@@ -1,6 +1,7 @@
 import React from 'react';
-import { Box, KeyValueRow, Text } from '@metamask/design-system-react-native';
+import { KeyValueRow, Text } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
+import { View } from '#app/components/UI/primitives/View';
 import { useFormatters } from '#app/components/hooks/useFormatters';
 import { gaugeRatioThresholds } from '#app/features/Collectibles/Collectibles.constants';
 import { FlameCounter } from '#app/features/Collectibles/components/FlameCounter';
@@ -20,14 +21,14 @@ export function PackOddsContent() {
   const { formatNumber } = useFormatters();
 
   return (
-    <Box className="gap-4">
+    <View className="gap-4">
       <Text>{strings('collectibles.epic_hunt.info_ranking')}</Text>
 
       <Text className="text-alternative">
         {strings('collectibles.epic_hunt.info_independent')}
       </Text>
 
-      <Box>
+      <View>
         {examples.map(({ label, value }) => (
           <KeyValueRow
             key={label}
@@ -44,7 +45,7 @@ export function PackOddsContent() {
             }
           />
         ))}
-      </Box>
-    </Box>
+      </View>
+    </View>
   );
 }
