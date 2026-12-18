@@ -20,10 +20,6 @@ import { useLiquidGlass } from '../../../../component-library/hooks/useLiquidGla
 import { colorWithOpacity } from '../../../../util/colors/colorWithOpacity';
 import { useTheme } from '../../../../util/theme';
 import { AppThemeKey } from '../../../../util/theme/models';
-import {
-  TAB_BAR_FLOATING_LABEL_FONT_SIZE,
-  TAB_BAR_FLOATING_LABEL_LINE_HEIGHT,
-} from '../../../../component-library/components/Navigation/TabBarFloating/TabBarFloating.constants';
 import { useFloatingActionsScrollHide } from '../../../hooks/useFloatingActionsScrollHide';
 import { useTabBarTop } from './PrototypeSearchBar';
 
@@ -35,9 +31,12 @@ const SHADOW_BLEED = 12;
 const SHADOW_HEADROOM = 24;
 const ACTIVE_GLASS_TINT_OPACITY_DARK = 0.22;
 const ACTIVE_GLASS_TINT_OPACITY_LIGHT = 0.1;
+/** Pill label size. Kept separate from the tab bar label constants so the tab bar is unaffected. */
+const PILL_LABEL_FONT_SIZE = 14;
+const PILL_LABEL_LINE_HEIGHT = 18;
 
 /** Height of the floating pill nav. */
-export const PROTOTYPE_TRADE_PILL_NAV_HEIGHT = 40;
+export const PROTOTYPE_TRADE_PILL_NAV_HEIGHT = 36;
 
 /** Height of the pill nav plus its gap above the tab bar. */
 export const PROTOTYPE_TRADE_PILL_NAV_SPACE =
@@ -138,7 +137,7 @@ const PrototypeTradePillNav = ({
         <CapsuleGlass
           key={surface.key}
           tintColor={isSelected ? activeTintColor : undefined}
-          className="h-10 px-0"
+          className="h-9 px-0"
         >
           <Pressable
             onPress={() => onSelectTab(surface.key)}
@@ -147,12 +146,12 @@ const PrototypeTradePillNav = ({
             accessibilityLabel={surface.label}
             testID={surface.testID}
             style={tw.style(
-              'h-10 flex-row items-center gap-2 self-stretch overflow-hidden rounded-full px-4',
+              'h-9 flex-row items-center gap-2 self-stretch overflow-hidden rounded-full px-4',
             )}
           >
             <Icon
               name={surface.icon}
-              size={IconSize.Sm}
+              size={IconSize.Md}
               color={
                 isSelected ? IconColor.IconDefault : IconColor.IconAlternative
               }
@@ -164,8 +163,8 @@ const PrototypeTradePillNav = ({
                 isSelected ? TextColor.TextDefault : TextColor.TextAlternative
               }
               style={{
-                fontSize: TAB_BAR_FLOATING_LABEL_FONT_SIZE,
-                lineHeight: TAB_BAR_FLOATING_LABEL_LINE_HEIGHT,
+                fontSize: PILL_LABEL_FONT_SIZE,
+                lineHeight: PILL_LABEL_LINE_HEIGHT,
               }}
               maxFontSizeMultiplier={1}
             >
