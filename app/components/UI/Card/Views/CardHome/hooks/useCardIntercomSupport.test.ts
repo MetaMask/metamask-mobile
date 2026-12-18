@@ -1,6 +1,6 @@
+import { expectedWebviewNavigation } from '../../../../../../util/test/expectedWebviewNavigation';
 import { renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
-import Routes from '../../../../../../constants/navigation/Routes';
 import { selectCardIntercomSupportEnabled } from '../../../../../../selectors/featureFlagController/card';
 import { appendCardSupportParams } from '../../../../../../util/support';
 import { getBetaSupportUrl } from '../../../../../../util/support/betaSupportUrl';
@@ -80,13 +80,12 @@ describe('useCardIntercomSupport', () => {
     const [openWebview] = mockOpenSupportWithConsent.mock.calls[0];
     openWebview('https://support.metamask.com/?provider_name=immersve');
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: 'https://support.metamask.com/?provider_name=immersve',
         title: 'card.card_home.contact_support',
-      },
-    });
+      }),
+    );
   });
 
   it('skips the consent sheet on beta builds and opens the beta Intercom space with card params', () => {
@@ -99,12 +98,11 @@ describe('useCardIntercomSupport', () => {
     result.current?.();
 
     expect(mockOpenSupportWithConsent).not.toHaveBeenCalled();
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: 'https://intercom.help/internal-beta-testing/en/?card=1',
         title: 'card.card_home.contact_support',
-      },
-    });
+      }),
+    );
   });
 });

@@ -2,12 +2,12 @@ import { useCallback } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../../locales/i18n';
-import Routes from '../../../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
 import { selectCardIntercomSupportEnabled } from '../../../../../../selectors/featureFlagController/card';
 import { appendCardSupportParams } from '../../../../../../util/support';
 import { getBetaSupportUrl } from '../../../../../../util/support/betaSupportUrl';
 import { useSupportConsent } from '../../../../../hooks/useSupportConsent';
+import createWebviewNavDetails from '../../../../../Views/SimpleWebview/SimpleWebview.types';
 
 export const useCardIntercomSupport = (): (() => void) | undefined => {
   const isIntercomSupportEnabled = useSelector(
@@ -18,13 +18,12 @@ export const useCardIntercomSupport = (): (() => void) | undefined => {
 
   const openIntercomSupport = useCallback(() => {
     const openWebview = (url: string) =>
-      navigation.navigate(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: {
+      navigation.navigate(
+        ...createWebviewNavDetails({
           url,
           title: strings('card.card_home.contact_support'),
-        },
-      });
+        }),
+      );
 
     const betaSupportUrl = getBetaSupportUrl();
 

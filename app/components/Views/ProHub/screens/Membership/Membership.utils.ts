@@ -3,12 +3,15 @@ import {
   PRODUCT_TYPES,
   RECURRING_INTERVALS,
   SUBSCRIPTION_STATUSES,
-  type Currency,
   type Subscription,
 } from '@metamask/subscription-controller';
 import { strings } from '../../../../../../locales/i18n';
 import { isMoneyAccountPlusFreeTrial } from '../../../../../selectors/subscriptionController';
 import { formatSubscriptionFiat } from '../../../../../util/subscription/formatSubscriptionFiat';
+import {
+  getMembershipBannerModel,
+  isActiveMembershipStatus,
+} from '../../components/MembershipBanner/MembershipBanner.utils';
 import {
   formatSubscriptionPeriodEnd,
   isMembershipPeriodEnded,
@@ -77,20 +80,10 @@ export const getRenewalRowLabelKey = (
   return 'pro_hub.membership.renews_on';
 };
 
-export interface MembershipPricing {
-  status: 'ready' | 'unavailable' | 'malformed';
-  monthly?: {
-    amount: number;
-    currency: Currency;
-  };
-}
-
 export interface MembershipDetails {
+  status: string;
   plan: string;
   total: string;
-  totalOriginal?: string;
-  savingsNote?: string;
-  trialLabel?: string;
   payingWith: string;
   renewsOn: string;
 }
@@ -135,38 +128,8 @@ const formatPaymentMethod = (
   return strings('pro_hub.membership.money_account');
 };
 
-const getAnnualSavings = (
-  subscription: Subscription,
-  plusPricing: MembershipPricing,
-  annualAmount: number,
-): Pick<MembershipDetails, 'totalOriginal' | 'savingsNote'> => {
-  if (
-    subscription.interval !== RECURRING_INTERVALS.year ||
-    plusPricing.status !== 'ready' ||
-    plusPricing.monthly === undefined
-  ) {
-    return {};
-  }
-
-  const originalAmount = plusPricing.monthly.amount * 12;
-  const savedAmount = originalAmount - annualAmount;
-  if (savedAmount <= 0) {
-    return {};
-  }
-
-  return {
-    totalOriginal: formatSubscriptionFiat(
-      originalAmount,
-      plusPricing.monthly.currency,
-    ),
-    savingsNote: strings('pro_hub.membership.saved_per_year', {
-      amount: formatSubscriptionFiat(savedAmount, plusPricing.monthly.currency),
-    }),
-  };
-};
-
 /**
- * Label for the free trial tag. Only a plan that is in its trial shows it.
+ * Label for the free trial plan value. Only a plan that is in its trial uses it.
  * A trial that is still `provisional` counts, the same as the hub banner.
  *
  * @param subscription - Active Money Account Plus subscription.
@@ -190,23 +153,31 @@ const getTrialLabel = (subscription: Subscription): string | undefined => {
  * screen. Earnings are not part of SubscriptionController state.
  *
  * @param subscription - Active Money Account Plus subscription.
- * @param plusPricing - Current Money Account Plus pricing.
  * @param now - Clock used to pick the date row label.
  * @returns Display-ready membership values.
  */
 export const getMembershipDetails = (
   subscription: Subscription | undefined,
-  plusPricing: MembershipPricing,
   now: Date = new Date(),
 ): MembershipDetails => {
   if (subscription === undefined) {
     return {
+      status: MEMBERSHIP_UNAVAILABLE_VALUE,
       plan: MEMBERSHIP_UNAVAILABLE_VALUE,
       total: MEMBERSHIP_UNAVAILABLE_VALUE,
       payingWith: MEMBERSHIP_UNAVAILABLE_VALUE,
       renewsOn: MEMBERSHIP_UNAVAILABLE_VALUE,
     };
   }
+
+  const isActive = isActiveMembershipStatus(
+    getMembershipBannerModel(subscription),
+  );
+  const status = strings(
+    isActive
+      ? 'pro_hub.membership_status.active'
+      : 'pro_hub.membership_status.deactivated',
+  );
 
   const plusProduct = subscription.products.find(
     (product) => product.name === PRODUCT_TYPES.MONEY_ACCOUNT_PLUS,
@@ -222,21 +193,12 @@ export const getMembershipDetails = (
           plusProduct.unitAmount / 10 ** plusProduct.unitDecimals,
           plusProduct.currency,
         );
-  const annualSavings =
-    plusProduct === undefined
-      ? {}
-      : getAnnualSavings(
-          subscription,
-          plusPricing,
-          plusProduct.unitAmount / 10 ** plusProduct.unitDecimals,
-        );
 
   return {
-    plan: intervalLabel,
+    status,
+    plan: getTrialLabel(subscription) ?? intervalLabel,
     total,
     payingWith: formatPaymentMethod(subscription),
     renewsOn: formatRenewalDate(subscription, now),
-    trialLabel: getTrialLabel(subscription),
-    ...annualSavings,
   };
 };

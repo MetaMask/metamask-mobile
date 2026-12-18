@@ -122,7 +122,7 @@ describe('kalshiOrderSigningInput', () => {
     expect(result?.inputs).toMatchObject({ amountCents: 2000 });
   });
 
-  it('renders the hundredths spend cap under the registry profile invariant', async () => {
+  it('renders the hundredths spend cap under the verified profile invariant', async () => {
     const feeCeiling = await loadFeeCeilingCentsPerContract();
     const profile = await loadVenueProfile();
     const payload = profile?.payloads.create_order;
@@ -159,11 +159,7 @@ describe('kalshiOrderSigningInput', () => {
   });
 
   it('downloads the first profile before sizing a buy', async () => {
-    const getSigningProfile = jest.fn(async () => ({
-      id: 'kalshi-demo-signing',
-      version: 1,
-    }));
-    installVenueProfileFixture({ cached: false, getSigningProfile });
+    installVenueProfileFixture({ cached: false });
 
     const feeCeiling = await loadFeeCeilingCentsPerContract();
     const signing = kalshiOrderSigningInput(
@@ -173,7 +169,6 @@ describe('kalshiOrderSigningInput', () => {
     );
 
     expect(signing?.values).toEqual({ count: '10.00', price: '0.4600' });
-    expect(getSigningProfile).toHaveBeenCalledTimes(1);
   });
 
   it('prices a NO buy against the NO limit when sizing', () => {
@@ -264,7 +259,7 @@ describe('kalshiOrderSigningInput', () => {
       expect(result?.values.count).toBe('1.29');
     });
 
-    it('renders under the registry profile invariant', async () => {
+    it('renders under the verified profile invariant', async () => {
       const feeCeiling = await loadFeeCeilingCentsPerContract();
       const profile = await loadVenueProfile();
       const payload = profile?.payloads.create_order;
@@ -503,9 +498,7 @@ describe('loadMinimumOrderContracts', () => {
   it('answers undefined when no profile can be acquired', async () => {
     installVenueProfileFixture({
       cached: false,
-      getSigningProfile: async () => {
-        throw new Error('offline');
-      },
+      getPin: () => undefined,
     });
 
     await expect(loadMinimumOrderContracts()).resolves.toBeUndefined();

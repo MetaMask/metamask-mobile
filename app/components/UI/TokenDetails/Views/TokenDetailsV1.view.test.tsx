@@ -548,7 +548,7 @@ describeForPlatforms('TokenDetailsV1', () => {
     expect(getByTestId(TokenDetailsIds.tabPage('overview'))).toBeOnTheScreen();
     expect(queryByTestId(TokenDetailsIds.tab('feed'))).not.toBeOnTheScreen();
     expect(queryByTestId(TokenDetailsIds.tab('holders'))).not.toBeOnTheScreen();
-    expect(queryByTestId(StatBarSelectors.BAR)).not.toBeOnTheScreen();
+    expect(getByTestId(StatBarSelectors.BAR)).toBeOnTheScreen();
 
     fireEvent(slot, 'layout', {
       nativeEvent: { layout: { x: 0, y: 420, width: 390, height: 48 } },

@@ -9,8 +9,8 @@ name: Nightly Build
 #
 # The side-by-side MetaMask Internal app is built for exp and beta when the builds.yml
 # `distribution` map lists `internal` for them. Internal exp builds in parallel with exp and
-# from the same build number: iOS inside build-and-upload-to-testflight.yml, Android in
-# android-exp-internal. There is no nightly main beta, so Internal beta has its own jobs,
+# from the same build number: iOS through build-and-upload-to-testflight.yml with app: both,
+# Android in android-exp-internal. There is no nightly main beta, so Internal beta has its own jobs,
 # which run after exp so that they get a higher build number than Internal exp.
 
 on:
@@ -37,6 +37,9 @@ cache-mode: none
 jobs:
   ios-exp:
     name: Nightly iOS exp
+    needs: [resolve-app-distribution]
+    # A failed resolver only drops Internal exp; MetaMask exp still builds.
+    if: ${{ !cancelled() }}
     permissions:
       contents: read
       id-token: write # AWS OIDC for signing and the TestFlight upload in build-and-upload-to-testflight.yml
@@ -44,6 +47,7 @@ jobs:
     with:
       source_branch: main
       environment: exp
+      app: ${{ contains(fromJSON(needs.resolve-app-distribution.outputs.internal_environments || '[]'), 'exp') && 'both' || 'main' }}
       testflight_group: 'MetaMask BETA & Release Candidates'
       distribute_external: true
       build_attribution: nightly
@@ -52,7 +56,7 @@ jobs:
 
   ios-rc:
     name: Nightly iOS rc
-    needs: [ios-exp]
+    needs: [ios-exp, resolve-app-distribution]
     # ios-exp also builds Internal exp, and its job result fails when only that build fails.
     if: ${{ !cancelled() && needs.ios-exp.outputs.main_result == 'success' }}
     permissions:
@@ -62,6 +66,7 @@ jobs:
     with:
       source_branch: main
       environment: rc
+      app: ${{ contains(fromJSON(needs.resolve-app-distribution.outputs.internal_environments || '[]'), 'rc') && 'both' || 'main' }}
       testflight_group: 'MetaMask BETA & Release Candidates'
       distribute_external: true
       build_attribution: nightly
