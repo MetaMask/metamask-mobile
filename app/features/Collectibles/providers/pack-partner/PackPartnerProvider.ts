@@ -1,30 +1,32 @@
 import {
   getPackPartnerCardIdentity,
   getPackPartnerSettlement,
-} from './utils/network';
+} from '#app/features/Collectibles/providers/pack-partner/utils/network';
 import type { Draft } from '@reduxjs/toolkit';
-import Logger from '../../../../util/Logger';
-import { collectiblesQueryFamilies } from '../../services/data-services/collectiblesQueryPolicies';
+import type { QueryKey } from '@metamask/base-data-service';
+import Logger from '#app/util/Logger';
+import {
+  buybackOfferQuery,
+  cardQuery,
+  walletCardsBalanceQuery,
+  walletCardsQuery,
+} from '#app/features/Collectibles/services/data-services/collectiblesQueryKeys';
 import type {
   CollectiblesApiCommands,
   PackPartnerReceipt,
-} from '../../services/clients/CollectiblesApi.types';
-import {
-  COLLECTIBLES_API_SCOPE,
-  type CollectiblesApiScope,
-} from '../../services/clients/collectiblesApiScope';
-import { PACK_PARTNER_TIMINGS } from './constants/packPartner';
+} from '#app/features/Collectibles/services/clients/CollectiblesApi.types';
+import { PACK_PARTNER_TIMINGS } from '#app/features/Collectibles/providers/pack-partner/constants/packPartner';
 import {
   type PackPartnerError,
   createPackPartnerError,
   toPackPartnerError,
   toErrorState,
-} from './services/errors';
+} from '#app/features/Collectibles/providers/pack-partner/services/errors';
 import {
   signPackPartnerBuy,
   signPackPartnerBuyback,
   type SnapRequestFn,
-} from './services/solanaSnap';
+} from '#app/features/Collectibles/providers/pack-partner/services/solanaSnap';
 import type {
   PackPartnerBuybackOperation,
   PackPartnerCard,
@@ -34,12 +36,16 @@ import type {
   PackPartnerPackOperation,
   PackPartnerPurchaseOptions,
   PackPartnerAccount,
-} from './types/packPartner';
-import { patchOperation, type OperationPatch } from './utils/operations';
-import { createLimiter, dedupe } from '../../utils/async';
-import { getDefaultPackPartnerState, type PackPartnerState } from './state';
-
-type QueryFamily = readonly [string, ...string[]];
+} from '#app/features/Collectibles/providers/pack-partner/types/packPartner';
+import {
+  patchOperation,
+  type OperationPatch,
+} from '#app/features/Collectibles/providers/pack-partner/utils/operations';
+import { createLimiter, dedupe } from '#app/features/Collectibles/utils/async';
+import {
+  getDefaultPackPartnerState,
+  type PackPartnerState,
+} from '#app/features/Collectibles/providers/pack-partner/state';
 
 export interface PackPartnerProviderOptions {
   getState: () => PackPartnerState;
@@ -47,8 +53,7 @@ export interface PackPartnerProviderOptions {
     recipe: (state: Draft<PackPartnerState>) => void | PackPartnerState,
   ) => void;
   requestSnap: SnapRequestFn;
-  invalidateQueries?: (queryKey: QueryFamily) => Promise<void>;
-  apiScope?: CollectiblesApiScope;
+  invalidateQueries?: (queryKey: QueryKey) => Promise<void>;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
 }
@@ -58,6 +63,12 @@ const openPending = (): PackPartnerError =>
 const salePending = (): PackPartnerError =>
   createPackPartnerError({ code: 'SALE_PENDING', retryable: true });
 const runKey = (address: string, id: string): string => address + ':' + id;
+function walletReads(address: string) {
+  return [
+    walletCardsQuery({ address }).queryKey,
+    walletCardsBalanceQuery(address).queryKey,
+  ];
+}
 const RECOVERABLE_STATUSES = new Set<PackPartnerPackOperation['status']>([
   'submitted',
   'paid',
@@ -71,7 +82,6 @@ const RECOVERABLE_STATUSES = new Set<PackPartnerPackOperation['status']>([
 export class PackPartnerProvider {
   readonly #api: CollectiblesApiCommands;
   readonly #opts: PackPartnerProviderOptions;
-  readonly #apiScope: CollectiblesApiScope;
   readonly #now: () => number;
   readonly #sleep: (ms: number) => Promise<void>;
   readonly #packRuns = new Map<string, Promise<PackPartnerCard | undefined>>();
@@ -86,7 +96,6 @@ export class PackPartnerProvider {
   ) {
     this.#api = api;
     this.#opts = options;
-    this.#apiScope = options.apiScope ?? COLLECTIBLES_API_SCOPE;
     this.#now = options.now ?? Date.now;
     this.#sleep =
       options.sleep ??
@@ -441,9 +450,11 @@ export class PackPartnerProvider {
       }
     });
     if (receipt.status === 'confirmed')
-      this.#refreshReads(
-        collectiblesQueryFamilies.sold(this.#apiScope, address, cardId),
-      );
+      this.#refreshReads([
+        ...walletReads(address),
+        buybackOfferQuery(cardId).queryKey,
+        cardQuery({ cardId }).queryKey,
+      ]);
   }
   // oxlint-disable-next-line typescript/promise-function-async -- Concurrent callers receive the same in-flight promise.
   sellCard({
@@ -485,7 +496,7 @@ export class PackPartnerProvider {
    *
    * @param families - Query families to refresh.
    */
-  #refreshReads(families: QueryFamily[]): void {
+  #refreshReads(families: QueryKey[]): void {
     const invalidate = this.#opts.invalidateQueries;
     if (!invalidate) return;
     families.forEach((family) => {
@@ -549,9 +560,7 @@ export class PackPartnerProvider {
           status: 'opened',
           turboPayoutAmount: result.amount,
         });
-        this.#refreshReads(
-          collectiblesQueryFamilies.opened(this.#apiScope, address),
-        );
+        this.#refreshReads(walletReads(address));
         return undefined;
       }
       const { metadata: _metadata, ...details } = await this.#api.getCard(
@@ -566,9 +575,7 @@ export class PackPartnerProvider {
         result: card,
         cardId: card.cardId,
       });
-      this.#refreshReads(
-        collectiblesQueryFamilies.opened(this.#apiScope, address),
-      );
+      this.#refreshReads(walletReads(address));
       return card;
     } catch (error) {
       const failure = toPackPartnerError(error);

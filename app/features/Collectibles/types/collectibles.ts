@@ -19,12 +19,9 @@ export type {
   PackPartnerPackOperationStatus as CollectiblesPackOperationStatus,
   PackPartnerPackOperation as CollectiblesPackOperation,
   PackPartnerBuybackOperation as CollectiblesBuybackOperation,
-} from '../providers/pack-partner/types/packPartner';
-import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
-import type {
-  IndexedCard,
-  Page,
-} from '../services/clients/CollectiblesApi.types';
+} from '#app/features/Collectibles/providers/pack-partner/types/packPartner';
+import type { ApiCard } from '#app/features/Collectibles/services/clients/CollectiblesApiCard.schema';
+import type { IndexedCard } from '#app/features/Collectibles/services/clients/CollectiblesApi.types';
 /** Live pool cards and historical previews share API names and base units. */
 export type CollectiblesInventoryCard = Pick<
   IndexedCard,
@@ -53,6 +50,4 @@ export type CollectiblesInventoryCard = Pick<
     >
   >;
 
-export type CollectiblesPackTypeCardsPage = Page<ApiCard>;
-
-export type { OpenedPack as CollectiblesOpening } from '../services/clients/CollectiblesApi.types';
+export type { OpenedPack as CollectiblesOpening } from '#app/features/Collectibles/services/clients/CollectiblesApi.types';

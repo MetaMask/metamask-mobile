@@ -42,7 +42,7 @@ import {
 } from '#app/features/Collectibles/Collectibles.constants';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import { useCollectiblesCard } from '#app/features/Collectibles/hooks/collectibles-api/useCollectiblesCard';
-import { useCollectiblesWalletCards } from '#app/features/Collectibles/hooks/collectibles-api/useCollectiblesWalletCards';
+import { useWalletCards } from '#app/features/Collectibles/hooks/collectibles-api/useWalletCards';
 import { usePackType } from '#app/features/Collectibles/hooks/collectibles-api/usePackType';
 import { useCurrentTime } from '#app/hooks/useCurrentTime';
 import { useShareCard } from '#app/features/Collectibles/hooks/useShareCard';
@@ -146,10 +146,12 @@ export function CardDetailsScreen() {
     card ? { name: card.name, imageUrl: card.imageUrl } : undefined,
   );
   const account = usePackPartnerAccount();
-  const { data: walletCards } = useCollectiblesWalletCards(
+  const { data: walletCards } = useWalletCards(
     account?.address ?? '',
     {},
-    { enabled: Boolean(account?.address) },
+    {
+      enabled: Boolean(account?.address),
+    },
   );
   const { top: safeAreaTop } = useSafeAreaInsets();
   const { inset: headerInset, onLayout: onHeaderLayout } = useHeaderGlassInset(

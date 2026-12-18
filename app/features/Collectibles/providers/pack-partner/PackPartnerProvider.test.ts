@@ -1,16 +1,19 @@
 import { HttpError } from '@metamask/controller-utils';
 import { createDeferredPromise } from '@metamask/utils';
 import { SolScope } from '@metamask/keyring-api';
-import type { ApiCard } from '../../services/clients/CollectiblesApiCard.schema';
+import type { ApiCard } from '#app/features/Collectibles/services/clients/CollectiblesApiCard.schema';
 import type {
   CollectiblesApiCommands,
   PackPartnerReceipt,
-} from '../../services/clients/CollectiblesApi.types';
+} from '#app/features/Collectibles/services/clients/CollectiblesApi.types';
 import {
   PackPartnerProvider,
   type PackPartnerProviderOptions,
-} from './PackPartnerProvider';
-import { getDefaultPackPartnerState, type PackPartnerState } from './state';
+} from '#app/features/Collectibles/providers/pack-partner/PackPartnerProvider';
+import {
+  getDefaultPackPartnerState,
+  type PackPartnerState,
+} from '#app/features/Collectibles/providers/pack-partner/state';
 
 const account = { id: 'account-id', address: 'buyer' };
 const pack = {
@@ -942,12 +945,12 @@ describe('PackPartnerProvider session lifecycle', () => {
     expect(invalidateQueries).toHaveBeenCalledWith([
       'CollectiblesApiDataService:getWalletCards',
       expect.any(String),
-      account.address,
+      { address: account.address },
     ]);
     expect(invalidateQueries).toHaveBeenCalledWith([
       'CollectiblesApiDataService:getWalletCardsBalance',
       expect.any(String),
-      account.address,
+      { address: account.address },
     ]);
   });
 

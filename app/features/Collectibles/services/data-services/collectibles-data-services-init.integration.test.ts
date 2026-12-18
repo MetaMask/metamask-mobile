@@ -1,4 +1,4 @@
-import { buildCollectiblesStorageHarness } from '../../testUtils/collectiblesStorage';
+import { buildCollectiblesStorageHarness } from '#app/features/Collectibles/testUtils/collectiblesStorage';
 import {
   Messenger,
   MOCK_ANY_NAMESPACE,
@@ -13,17 +13,17 @@ import {
   type StorageServiceActions,
   type StorageServiceEvents,
 } from '@metamask/storage-service';
-import { COLLECTIBLES_API_SCOPE } from '../clients/collectiblesApiScope';
-import walletCards from '../clients/fixtures/walletCards.json';
+import { COLLECTIBLES_API_SCOPE } from '#app/features/Collectibles/services/clients/collectiblesApiScope';
+import walletCards from '#app/features/Collectibles/services/clients/fixtures/walletCards.json';
 import {
   CollectiblesApiDataService,
   type CollectiblesApiDataServiceMessenger,
   type CollectiblesApiDataServiceEvents,
-} from './CollectiblesApiDataService';
-import { getCollectiblesApiDataServiceMessenger } from '../../../../core/Engine/messengers/collectibles-data-services-messenger';
-import type { RootExtendedMessenger } from '../../../../core/Engine/types';
-import { buildMessengerClientInitRequestMock } from '../../../../core/Engine/utils/test-utils';
-import { collectiblesApiDataServiceInit } from './collectibles-data-services-init';
+} from '#app/features/Collectibles/services/data-services/CollectiblesApiDataService';
+import { getCollectiblesApiDataServiceMessenger } from '#app/core/Engine/messengers/collectibles-data-services-messenger';
+import type { RootExtendedMessenger } from '#app/core/Engine/types';
+import { buildMessengerClientInitRequestMock } from '#app/core/Engine/utils/test-utils';
+import { collectiblesApiDataServiceInit } from '#app/features/Collectibles/services/data-services/collectibles-data-services-init';
 
 const buildRequest = <
   Actions extends ActionConstraint,
@@ -72,7 +72,7 @@ describe('collectiblesApiDataServiceInit owned collection', () => {
       rootMessenger.call(
         'CollectiblesApiDataService:getWalletCards',
         COLLECTIBLES_API_SCOPE,
-        'wallet',
+        { address: 'wallet' },
       ),
     ).resolves.toEqual(walletCards);
   });
@@ -82,8 +82,10 @@ describe('collectiblesApiDataServiceInit', () => {
   it('authenticates HTTP reads through the delegated messenger action', async () => {
     // Substitute build-time URL configuration; keep the HTTP client and token callback real.
     const apiClientFactory = jest.requireActual<
-      typeof import('../clients/createCollectiblesApiClient')
-    >('../clients/createCollectiblesApiClient');
+      typeof import('#app/features/Collectibles/services/clients/createCollectiblesApiClient')
+    >(
+      '#app/features/Collectibles/services/clients/createCollectiblesApiClient',
+    );
     const createClient = apiClientFactory.createCollectiblesApiClient;
     const clientFactory = jest
       .spyOn(apiClientFactory, 'createCollectiblesApiClient')
@@ -117,7 +119,7 @@ describe('collectiblesApiDataServiceInit', () => {
 
       await rootMessenger.call(
         'CollectiblesApiDataService:getPackTypeStats',
-        `${COLLECTIBLES_API_SCOPE}:public`,
+        COLLECTIBLES_API_SCOPE,
         { packType: 'pack_partner:pokemon_25' },
       );
 
@@ -154,7 +156,7 @@ describe('collectiblesApiDataServiceInit', () => {
 
     const read = rootMessenger.call(
       'CollectiblesApiDataService:getPackTypeStats',
-      `${COLLECTIBLES_API_SCOPE}:public`,
+      COLLECTIBLES_API_SCOPE,
       { packType: 'pack_partner:pokemon_25' },
     );
 

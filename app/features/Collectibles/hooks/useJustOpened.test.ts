@@ -4,7 +4,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 import { act } from '@testing-library/react-native';
 import { createUIQueryClient } from '@metamask/react-data-query';
 import { __setMockNetInfo } from '#app/__mocks__/@react-native-community/netinfo';
-import { collectiblesQueryScope } from '#app/features/Collectibles/services/data-services/collectiblesQueryScope';
+import { COLLECTIBLES_API_SCOPE } from '#app/features/Collectibles/services/clients/collectiblesApiScope';
 import type {
   OpenedPack,
   RecentOpeningsRequest,
@@ -13,7 +13,10 @@ import {
   renderHookWithQueryClient,
   type DataHookResult,
 } from '#app/features/Collectibles/testUtils/renderPackPartnerHook';
-import { useJustOpened, type JustOpenedOptions } from './useJustOpened';
+import {
+  useJustOpened,
+  type JustOpenedOptions,
+} from '#app/features/Collectibles/hooks/useJustOpened';
 
 // Fake timers belong here: CV tests cover content/navigation, not polling clocks.
 const initialAppState = Object.getOwnPropertyDescriptor(
@@ -109,7 +112,7 @@ describe('useJustOpened polling contract', () => {
     );
     expect(call).toHaveBeenCalledWith(
       'CollectiblesApiDataService:getPacks',
-      collectiblesQueryScope(),
+      COLLECTIBLES_API_SCOPE,
       { limit: 20, sort: 'openedAt', order: 'desc' },
     );
   });
@@ -214,7 +217,7 @@ describe('useJustOpened polling contract', () => {
     expect(result.current.data).toEqual(wins(6, 2));
     expect(call).toHaveBeenCalledWith(
       'CollectiblesApiDataService:getPacks',
-      collectiblesQueryScope(),
+      COLLECTIBLES_API_SCOPE,
       { limit: 2, sort: 'openedAt', order: 'desc' },
     );
   });
@@ -261,7 +264,7 @@ describe('useJustOpened polling contract', () => {
 
     expect(call).toHaveBeenCalledWith(
       'CollectiblesApiDataService:getPacks',
-      collectiblesQueryScope(),
+      COLLECTIBLES_API_SCOPE,
       { ...filters, sort: 'openedAt', order: 'desc' },
     );
   });

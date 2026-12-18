@@ -1,6 +1,6 @@
 import { brandColor, lightTheme } from '@metamask/design-tokens';
 import { Theme } from '@metamask/design-system-twrnc-preset';
-import type { PackCatalogueRequest } from './services/clients/CollectiblesApi.types';
+import type { PackCatalogueRequest } from '#app/features/Collectibles/services/clients/CollectiblesApi.types';
 
 export const rarityColors = {
   common: brandColor.grey400,

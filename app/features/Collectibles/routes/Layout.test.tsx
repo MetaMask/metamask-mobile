@@ -20,7 +20,7 @@ import {
 import { mockRevealedCard } from '#app/features/Collectibles/services/clients/fixtures/revealedCard';
 import { createPack } from '#app/features/Collectibles/testUtils/packPartnerFixtures';
 import { COLLECTIBLES_API_SCOPE as collectiblesApiScope } from '#app/features/Collectibles/services/clients/collectiblesApiScope';
-import { CollectiblesLayout } from './Layout';
+import { CollectiblesLayout } from '#app/features/Collectibles/routes/Layout';
 
 jest.mock('#app/features/Collectibles/hooks/usePacksCatalog', () => ({
   usePacksCatalog: () => ({ packs: [], categories: [], isLoading: true }),
@@ -158,8 +158,7 @@ function openFromEntry(button = 'open', mutationCache?: MutationCache) {
     [
       'CollectiblesApiDataService:getCard',
       collectiblesApiScope,
-      mockRevealedCard.cardId,
-      true,
+      { cardId: mockRevealedCard.cardId, includeOffer: true },
     ],
     mockRevealedCard,
   );

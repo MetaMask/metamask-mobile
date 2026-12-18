@@ -1,84 +1,52 @@
-import { useCollectiblesQueryOptions } from './useCollectiblesQueryOptions';
-import type { PageRequest } from '../../services/clients/CollectiblesApi.types';
-import {
-  getNextPackTypeCardsCursor,
-  collectiblesQueryPolicies,
-} from '../../services/data-services/collectiblesQueryPolicies';
-import { COLLECTIBLES_API_SCOPE } from '../../services/clients/collectiblesApiScope';
-import { useNetworkTier } from '../../../../hooks/useNetworkTier';
-import { useMemo, useCallback, useState } from 'react';
-import {
-  useQueryClient,
-  type InfiniteData,
-  type UseInfiniteQueryResult,
-} from '@tanstack/react-query';
+import { useState } from 'react';
+import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useInfiniteQuery } from '@metamask/react-data-query';
-import type { CollectiblesPackTypeCardsPage } from '../../types/collectibles';
-
-type PackTypeCardsResult = Omit<
-  UseInfiniteQueryResult<InfiniteData<CollectiblesPackTypeCardsPage>>,
-  'refetch'
-> & {
-  cards: CollectiblesPackTypeCardsPage['items'];
-  refetch: () => Promise<void>;
-};
+import { useNetworkTier } from '#app/hooks/useNetworkTier';
+import type {
+  Page,
+  PageRequest,
+} from '#app/features/Collectibles/services/clients/CollectiblesApi.types';
+import type { ApiCard } from '#app/features/Collectibles/services/clients/CollectiblesApiCard.schema';
+import { packTypeCardsQuery } from '#app/features/Collectibles/services/data-services/collectiblesQueryKeys';
+import { useCollectiblesQueryOptions } from '#app/features/Collectibles/hooks/collectibles-api/useCollectiblesQueryOptions';
 
 /** Public inventory is transient, paginated, and isolated by API pack type. */
-export const useCollectiblesPackTypeCards = (
+export function useCollectiblesPackTypeCards(
   packType: string,
   { cursor, limit }: PageRequest = {},
   { enabled = true }: { enabled?: boolean } = {},
-): PackTypeCardsResult => {
-  const networkTier = useNetworkTier();
-  const queryOptions = useCollectiblesQueryOptions(
-    enabled && networkTier !== 'NONE',
-  );
+) {
+  const online = useNetworkTier() !== 'NONE';
+  const options = useCollectiblesQueryOptions(enabled && online);
   const queryClient = useQueryClient();
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const descriptor = collectiblesQueryPolicies.getPackTypeCards(
-    COLLECTIBLES_API_SCOPE,
-    packType,
-    { limit, cursor },
-  );
-  const query = useInfiniteQuery<CollectiblesPackTypeCardsPage>({
-    queryKey: descriptor.queryKey,
-    initialPageParam: cursor ?? null,
-    getNextPageParam: getNextPackTypeCardsCursor,
-    ...queryOptions,
-  });
+  const descriptor = packTypeCardsQuery({ packType, limit, cursor });
+  const query = useInfiniteQuery({ ...descriptor, ...options });
   // A changing live pool can repeat a cardId between cursor pages.
-  const cards = useMemo(
-    () => [
-      ...new Map(
-        query.data?.pages
-          .flatMap((page) => page.items)
-          .map((card) => [card.cardId, card]),
-      ).values(),
-    ],
-    [query.data],
-  );
+  const pages: InfiniteData<Page<ApiCard>>['pages'] = query.data?.pages ?? [];
+  const cards = [
+    ...new Map(
+      pages.flatMap((page) => page.items).map((card) => [card.cardId, card]),
+    ).values(),
+  ];
   // Refetch must invalidate the background cache too, not only the UI observer.
-  const refetch = useCallback(async () => {
-    if (!queryOptions.enabled) return;
+  async function refetch() {
+    if (!options.enabled) return;
     setIsRefreshing(true);
     try {
       await queryClient.invalidateQueries({
-        queryKey: collectiblesQueryPolicies.getPackTypeCards(
-          COLLECTIBLES_API_SCOPE,
-          packType,
-          { limit, cursor },
-        ).queryKey,
+        queryKey: descriptor.queryKey,
         exact: true,
       });
     } finally {
       setIsRefreshing(false);
     }
-  }, [queryOptions.enabled, queryClient, packType, limit, cursor]);
-  // Background cache hydration does not set the UI observer’s fetching flag.
+  }
+  // Background cache hydration does not set the UI observer's fetching flag.
   return {
     ...query,
     cards,
     refetch,
     isRefetching: query.isRefetching || isRefreshing,
   };
-};
+}

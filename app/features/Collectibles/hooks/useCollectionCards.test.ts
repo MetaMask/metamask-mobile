@@ -3,7 +3,7 @@ import walletCards from '#app/features/Collectibles/services/clients/fixtures/wa
 import { useCollectionCards } from '#app/features/Collectibles/hooks/useCollectionCards';
 
 const mockUsePackPartnerAccount = jest.fn();
-const mockUseCollectiblesWalletCards = jest.fn();
+const mockUseWalletCards = jest.fn();
 
 jest.mock(
   '#app/features/Collectibles/providers/pack-partner/hooks/usePackPartnerAccount',
@@ -13,10 +13,9 @@ jest.mock(
 );
 
 jest.mock(
-  '#app/features/Collectibles/hooks/collectibles-api/useCollectiblesWalletCards',
+  '#app/features/Collectibles/hooks/collectibles-api/useWalletCards',
   () => ({
-    useCollectiblesWalletCards: (...args: unknown[]) =>
-      mockUseCollectiblesWalletCards(...args),
+    useWalletCards: (...args: unknown[]) => mockUseWalletCards(...args),
   }),
 );
 
@@ -27,7 +26,7 @@ describe('useCollectionCards', () => {
       id: 'account-1',
       address: 'solana-address-1',
     });
-    mockUseCollectiblesWalletCards.mockReturnValue({
+    mockUseWalletCards.mockReturnValue({
       data: undefined,
       isPending: true,
       isError: false,
@@ -36,7 +35,7 @@ describe('useCollectionCards', () => {
 
   it('queries wallet cards for the selected account', () => {
     const card = walletCards.items[0];
-    mockUseCollectiblesWalletCards.mockReturnValue({
+    mockUseWalletCards.mockReturnValue({
       data: {
         items: [card],
         nextCursor: null,
@@ -49,10 +48,12 @@ describe('useCollectionCards', () => {
 
     const { result } = renderHook(() => useCollectionCards());
 
-    expect(mockUseCollectiblesWalletCards).toHaveBeenCalledWith(
+    expect(mockUseWalletCards).toHaveBeenCalledWith(
       'solana-address-1',
       {},
-      { enabled: true },
+      {
+        enabled: true,
+      },
     );
     expect(result.current).toEqual({
       data: [card],
@@ -64,7 +65,7 @@ describe('useCollectionCards', () => {
 
   it('preserves the wallet category menu returned by the API', () => {
     const categories = [...walletCards.categories].reverse();
-    mockUseCollectiblesWalletCards.mockReturnValue({
+    mockUseWalletCards.mockReturnValue({
       data: { ...walletCards, categories },
       isPending: false,
       isError: false,
@@ -80,11 +81,7 @@ describe('useCollectionCards', () => {
 
     const { result } = renderHook(() => useCollectionCards());
 
-    expect(mockUseCollectiblesWalletCards).toHaveBeenCalledWith(
-      '',
-      {},
-      { enabled: false },
-    );
+    expect(mockUseWalletCards).toHaveBeenCalledWith('', {}, { enabled: false });
     expect(result.current).toEqual({
       data: [],
       categories: [],
@@ -94,7 +91,7 @@ describe('useCollectionCards', () => {
   });
 
   it('forwards loading and error states when an account is selected', () => {
-    mockUseCollectiblesWalletCards.mockReturnValue({
+    mockUseWalletCards.mockReturnValue({
       data: undefined,
       isPending: false,
       isError: true,

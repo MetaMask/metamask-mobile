@@ -1,20 +1,17 @@
 import { useQuery } from '@metamask/react-data-query';
-import { useNetworkTier } from '../../../hooks/useNetworkTier';
-import type { CardParams } from '../routeNames';
-import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
-import { COLLECTIBLES_API_SCOPE as collectiblesApiScope } from '../services/clients/collectiblesApiScope';
-import { collectiblesQueryKeys } from '../services/data-services/collectiblesQueryKeys';
+import { useNetworkTier } from '#app/hooks/useNetworkTier';
+import type { CardParams } from '#app/features/Collectibles/routeNames';
+import { cardQuery } from '#app/features/Collectibles/services/data-services/collectiblesQueryKeys';
 
 export function useRevealedCard(params?: CardParams) {
   const isOffline = useNetworkTier() === 'NONE';
   const cardId = params?.cardId ?? '';
 
   return useQuery({
-    queryKey: [
-      ...collectiblesQueryKeys.api('getCard', collectiblesApiScope, cardId),
-      true,
-    ],
+    ...cardQuery({ cardId, includeOffer: true }),
     enabled: Boolean(cardId) && !isOffline,
-    select: (card: ApiCard) => (card.cardId === cardId ? card : undefined),
+    select: (card) => (card.cardId === cardId ? card : undefined),
+    // ReactQueryService keeps unused queries for 24 hours; use react-query's default.
+    gcTime: 5 * 60_000,
   });
 }

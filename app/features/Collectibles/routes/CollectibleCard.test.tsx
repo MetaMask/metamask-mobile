@@ -13,11 +13,14 @@ import renderWithProvider from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../locales/i18n';
 import { getFormatters } from '#app/components/hooks/useFormatters';
 import { usdcSolana } from '#app/components/UI/PayWith/constants';
-import { collectiblesTestIds } from '../Collectibles.testIds';
+import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import { mockRevealedCard } from '#app/features/Collectibles/services/clients/fixtures/revealedCard';
-import { collectiblesRoutes, type CardParams } from '../routeNames';
-import { COLLECTIBLES_API_SCOPE as collectiblesApiScope } from '../services/clients/collectiblesApiScope';
-import { CollectibleCard } from './CollectibleCard';
+import {
+  collectiblesRoutes,
+  type CardParams,
+} from '#app/features/Collectibles/routeNames';
+import { COLLECTIBLES_API_SCOPE as collectiblesApiScope } from '#app/features/Collectibles/services/clients/collectiblesApiScope';
+import { CollectibleCard } from '#app/features/Collectibles/routes/CollectibleCard';
 
 const mockGoBack = jest.fn();
 const mockDispatch = jest.fn();
@@ -37,11 +40,11 @@ jest.mock('@react-navigation/native', () => ({
   useRoute: () => ({ params: mockParams }),
 }));
 
-jest.mock('../../../util/deviceCapability', () => ({
+jest.mock('#app/util/deviceCapability', () => ({
   getHardwareTier: () => null,
 }));
 
-jest.mock('../../../hooks/useNetworkTier', () => ({
+jest.mock('#app/hooks/useNetworkTier', () => ({
   useNetworkTier: () => mockNetworkTier,
 }));
 
@@ -69,8 +72,7 @@ function render(component: React.ReactElement) {
     [
       'CollectiblesApiDataService:getCard',
       collectiblesApiScope,
-      mockRevealedCard.cardId,
-      true,
+      { cardId: mockRevealedCard.cardId, includeOffer: true },
     ],
     mockRevealedCard,
   );
@@ -360,8 +362,7 @@ describe('CollectibleCard', () => {
       expect(mockGetRevealedCard).toHaveBeenCalledWith(
         'CollectiblesApiDataService:getCard',
         collectiblesApiScope,
-        'live-card',
-        true,
+        { cardId: 'live-card', includeOffer: true },
       ),
     );
   });
@@ -433,8 +434,7 @@ describe('CollectibleCard', () => {
       2,
       'CollectiblesApiDataService:getCard',
       collectiblesApiScope,
-      'live-card',
-      true,
+      { cardId: 'live-card', includeOffer: true },
     );
   });
 

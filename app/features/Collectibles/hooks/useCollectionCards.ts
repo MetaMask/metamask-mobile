@@ -1,16 +1,12 @@
-import { usePackPartnerAccount } from '../providers/pack-partner/hooks/usePackPartnerAccount';
-import { useCollectiblesWalletCards } from './collectibles-api/useCollectiblesWalletCards';
+import { usePackPartnerAccount } from '#app/features/Collectibles/providers/pack-partner/hooks/usePackPartnerAccount';
+import { useWalletCards } from '#app/features/Collectibles/hooks/collectibles-api/useWalletCards';
 
 export function useCollectionCards() {
   const account = usePackPartnerAccount();
   const address = account?.address ?? '';
   const hasAccount = Boolean(address);
 
-  const query = useCollectiblesWalletCards(
-    address,
-    {},
-    { enabled: hasAccount },
-  );
+  const query = useWalletCards(address, {}, { enabled: hasAccount });
 
   return {
     ...query,

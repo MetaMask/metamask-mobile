@@ -1,15 +1,21 @@
-import type { UseQueryResult } from '@tanstack/react-query';
-import { useCollectiblesApiQuery } from './useCollectiblesApiQuery';
-import type {
-  CollectiblesApiRequest,
-  CollectiblesApiResult,
-  CollectiblesQueryOptions,
-} from './collectiblesApiQuery.types';
+import { useQuery } from '@metamask/react-data-query';
+import type { CollectiblesApiClient } from '#app/features/Collectibles/services/clients/CollectiblesApi.types';
+import { packTypeEpicIntervalsQuery } from '#app/features/Collectibles/services/data-services/collectiblesQueryKeys';
+import { useCollectiblesQueryOptions } from '#app/features/Collectibles/hooks/collectibles-api/useCollectiblesQueryOptions';
 
-/** Read Epic intervals unchanged; the API owns ordering, counts and the default limit. */
 export function useCollectiblesPackTypeEpicIntervals(
-  request: CollectiblesApiRequest<'getPackTypeEpicIntervals'>,
-  options: CollectiblesQueryOptions & { refetchInterval?: number | false } = {},
-): UseQueryResult<CollectiblesApiResult<'getPackTypeEpicIntervals'>> {
-  return useCollectiblesApiQuery('getPackTypeEpicIntervals', request, options);
+  request: Parameters<CollectiblesApiClient['getPackTypeEpicIntervals']>[0],
+  {
+    enabled = true,
+    refetchInterval = false,
+  }: { enabled?: boolean; refetchInterval?: number | false } = {},
+) {
+  const options = useCollectiblesQueryOptions(enabled);
+
+  return useQuery({
+    ...packTypeEpicIntervalsQuery(request),
+    ...options,
+    refetchInterval: options.enabled ? refetchInterval : false,
+    refetchIntervalInBackground: false,
+  });
 }
