@@ -29,7 +29,10 @@ export interface KalshiOnboardingStateView {
   status: KycStepStatus | null | undefined;
   /** The onboarding state the KYC step and Predict's own read stand for. */
   onboardingState: KalshiOnboardingState | undefined;
-  /** Predict can confirm a Venue Account before KYC has loaded a step. */
+  /**
+   * Predict's last answer, which can lag a KYC approval. It can also confirm
+   * a Venue Account before KYC has loaded a step.
+   */
   recordedState: KalshiOnboardingState | undefined;
   /** Where Predict's own onboarding read is. */
   read: KalshiOnboardingStatusReadPhase;
@@ -59,20 +62,21 @@ export const useKalshiOnboardingState = (): KalshiOnboardingStateView => {
       kyc?.status,
       recorded.state,
     ),
-    read: recorded.read,
     recordedState: recorded.state,
+    read: recorded.read,
     hasRecordedStatus: recorded.state !== undefined,
   };
 };
 
 /**
- * Whether the readiness is final for now. `checking` while Predict's own
+ * `idle` before a read starts, `checking` while Predict's own
  * onboarding read, the only source that tells an approved KYC decision
  * apart, has not answered yet. `failed` when that read failed and can be
  * asked again, `unavailable` when it cannot run here.
  */
 export type PredictAccountReadinessCheck =
   | 'settled'
+  | 'idle'
   | 'checking'
   | 'failed'
   | 'unavailable';
@@ -96,7 +100,7 @@ const toCheck = (
       // A completed read can lag an approved KYC decision (it answered
       // `kyc_review`). Nothing failed: the banner speaks for the account
       // until the next read catches up.
-      return hasRecordedStatus ? 'settled' : 'checking';
+      return hasRecordedStatus ? 'settled' : 'idle';
     case 'reading':
       return 'checking';
     case 'failed':
@@ -112,8 +116,7 @@ const toCheck = (
  * never follow a balance read failing. A Venue without Account Setup is
  * ready.
  *
- * It only reads. Predict's onboarding read runs where Home owns it
- * (`useKalshiActivationStatus`) and records its answer for every reader.
+ * Home and buy setup record their onboarding reads for every reader.
  *
  * @param venueId - The Venue Home shows.
  * @returns The readiness and whether it is final for now.
@@ -133,6 +136,11 @@ export const usePredictAccountReadiness = (
     readiness === 'unknown' && step?.id === 'decision' && status === 'approved';
   return {
     readiness,
-    check: awaitsOnboardingRead ? toCheck(read, hasRecordedStatus) : 'settled',
+    // Home can keep the last balance, but buys must wait for a refresh
+    // even when the previous result was active.
+    check:
+      awaitsOnboardingRead || readiness === 'ready'
+        ? toCheck(read, hasRecordedStatus)
+        : 'settled',
   };
 };

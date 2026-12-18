@@ -7,7 +7,7 @@ import EarnMusdConversionEducationView from './index';
 import { strings } from '../../../../../../locales/i18n';
 import { fireEvent, act } from '@testing-library/react-native';
 import Routes from '../../../../../constants/navigation/Routes';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { MUSD_CONVERSION_APY } from '../../constants/musd';
 
 describeForPlatforms('EarnMusdConversionEducationView', () => {

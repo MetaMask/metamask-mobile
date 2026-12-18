@@ -5,11 +5,8 @@ import {
   type DataServiceInvalidateQueriesAction,
 } from '@metamask/base-data-service';
 import type { Messenger } from '@metamask/messenger';
-import {
-  KnownCaipNamespace,
-  toCaipAccountId,
-  type Json,
-} from '@metamask/utils';
+import { KnownCaipNamespace, toCaipAccountId } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 import {
   RecurringOrderState,
   type GetRecurringOrderResponse,

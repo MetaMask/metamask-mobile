@@ -1,6 +1,6 @@
 import { createSelector } from 'reselect';
 import { selectRemoteFeatureFlags } from '..';
-import { hasProperty } from '@metamask/utils';
+import { hasProperty } from '@metamask/type-utils';
 import {
   validatedVersionGatedFeatureFlag,
   VersionGatedFeatureFlag,

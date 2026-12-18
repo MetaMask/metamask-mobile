@@ -11,7 +11,7 @@ import { PostMessageEvent } from '@metamask/post-message-stream';
 // @ts-expect-error Types are currently broken for this.
 import WebViewHTML from '@metamask/snaps-execution-environments/dist/webpack/webview/index.html';
 import { EmptyObject } from '@metamask/snaps-sdk';
-import { assert, hasProperty } from '@metamask/utils';
+import { assert, hasProperty } from '@metamask/type-utils';
 import Logger from '../../util/Logger';
 import { isTestEnvironment } from '../../util/test/utils';
 

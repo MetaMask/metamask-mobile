@@ -12,7 +12,7 @@ import {
 import { initialStatePredict } from '../../../../../tests/component-view/presets/predict';
 import {
   readyKalshiAccountOverrides,
-  recordKalshiOnboardingFor,
+  withOrderAccount,
 } from '../../../../../tests/component-view/renderers/predictNext';
 import {
   PREDICT_NEXT_FEED_IDS,
@@ -121,43 +121,45 @@ const stateFor = ({
   predictConfig = KALSHI_ONLY,
   venueSelectionPreference = null,
   uiSlot,
+  ready = true,
 }: {
+  ready?: boolean;
   predictConfig?: PredictConfig;
   venueSelectionPreference?: PredictVenueControllerState['venueSelectionPreference'];
   uiSlot?: UiSlot;
-} = {}) => {
-  const state = initialStatePredict()
-    .withRemoteFeatureFlags({ predictConfig })
-    .withOverrides(readyKalshiAccountOverrides())
-    .withOverrides({
-      engine: {
-        backgroundState: {
-          PredictVenueController: {
-            venueSelectionPreference,
-            lastActiveVenue: null,
-            sessionDefault: null,
-          },
-          ...(uiSlot
-            ? {
-                UiSlotsController: {
-                  enabled: true,
-                  screenConfigurations: {},
-                  activeConfigurations: {
-                    'wallet-home': {
-                      configurationKey: 'wallet-home-key',
-                      slotsById: { [uiSlot.slotId]: uiSlot },
+} = {}) =>
+  withOrderAccount(
+    initialStatePredict()
+      .withRemoteFeatureFlags({ predictConfig })
+      // Ready accounts are unlocked so Home's own status read can run.
+      .withOverrides(ready ? readyKalshiAccountOverrides() : {})
+      .withOverrides({
+        engine: {
+          backgroundState: {
+            PredictVenueController: {
+              venueSelectionPreference,
+              lastActiveVenue: null,
+              sessionDefault: null,
+            },
+            ...(uiSlot
+              ? {
+                  UiSlotsController: {
+                    enabled: true,
+                    screenConfigurations: {},
+                    activeConfigurations: {
+                      'wallet-home': {
+                        configurationKey: 'wallet-home-key',
+                        slotsById: { [uiSlot.slotId]: uiSlot },
+                      },
                     },
                   },
-                },
-              }
-            : {}),
+                }
+              : {}),
+          },
         },
-      },
-    })
-    .build();
-  recordKalshiOnboardingFor(state);
-  return state;
-};
+      }),
+    ready ? undefined : { step: 'mfa', status: 'none' },
+  );
 
 const sectionRef = createRef<SectionRefreshHandle>();
 const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
@@ -202,7 +204,9 @@ const renderSection = (
 
 type View = ReturnType<typeof renderSection>;
 
-const renderWithRoutes = () =>
+const renderWithRoutes = (
+  ready = true,
+): ReturnType<typeof renderScreenWithRoutes> =>
   renderScreenWithRoutes(
     sectionProbe(),
     { name: 'PredictHomeSectionProbe' },
@@ -212,7 +216,7 @@ const renderWithRoutes = () =>
         Component: createRouteParamsProbe(Routes.PREDICT.ROOT),
       },
     ],
-    { state: stateFor() },
+    { state: stateFor({ ready }) },
   );
 
 const readRootParams = async (view: View) =>
@@ -639,6 +643,17 @@ describe('PredictHomeSection discovery (Kalshi)', () => {
       expect(
         view.queryByTestId(PredictOrderFlowTestIds.SHEET),
       ).not.toBeOnTheScreen();
+    });
+
+    it('routes an unverified Wallet quote to setup', async () => {
+      const view = renderWithRoutes(false);
+      fireEvent.press(
+        await view.findByTestId(PredictHomeTestIds.gameQuote('nfl-1', 'away')),
+      );
+      expect(await readRootParams(view)).toMatchObject({
+        screen: PredictNextRoutes.KALSHI_ONBOARDING,
+        params: { returnTo: { eventId: 'nfl-1' } },
+      });
     });
 
     it('opens the Kalshi Order flow over the Homepage when a quote is pressed', async () => {

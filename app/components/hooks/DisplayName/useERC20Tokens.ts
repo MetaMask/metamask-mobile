@@ -1,6 +1,6 @@
 import { NameType } from '../../UI/Name/Name.types';
 import { UseDisplayNameRequest } from './useDisplayName';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { useTokensData } from '../useTokensData/useTokensData';
 import { buildEvmCaip19AssetId } from '../../../util/multichain/buildEvmCaip19AssetId';
 

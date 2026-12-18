@@ -1,5 +1,6 @@
 import { captureException } from '@sentry/react-native';
-import { getErrorMessage, isObject } from '@metamask/utils';
+import { getErrorMessage } from '@metamask/error-utils';
+import { isObject } from '@metamask/type-utils';
 import { cloneDeep } from 'lodash';
 
 import { ensureValidState } from './util';
