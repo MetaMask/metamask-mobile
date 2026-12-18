@@ -10737,7 +10737,6 @@
       "lifetime": "全期間",
       "projected_in_1_year": "1年後の予想",
       "projection_disclaimer": "現在の残高とAPYに基づく",
-      "payouts_disclaimer": "利息は毎日発生し、MetaMask USDで支払われます",
       "chart_bucket_accessibility_label": "{{date}}、{{amount}}",
       "chart_bucket_unavailable_accessibility_label": "{{date}}、利用できません",
       "add_funds": "資金を追加",
@@ -11020,9 +11019,7 @@
       "how_it_works_title": "報酬獲得の仕組み",
       "how_it_works_body": "収益はリアルタイムで残高に加算され、複利で運用されるため、その収益からもさらに収益が生まれます。",
       "why_it_changes_title": "変動する理由",
-      "why_it_changes_body": "APYは変動制であり、保証されるものではありません。借入需要に応じて上下します。",
       "where_it_comes_from_title": "出所",
-      "where_it_comes_from_body": "お持ちの資金は、確立された市場間で融資を行うDeFiヴォールトに保管されます。Vedaがヴォールトを運用し、Steakhouse Financialがリスク管理を行います。",
       "paragraph_3": "MetaMaskカードをリンクさせると、購入金額がこの残高から引き落とされます。",
       "paragraph_4": "Money AccountはMonadにより運用されています。",
       "learn_more": "詳細"
@@ -11139,7 +11136,6 @@
     "how_it_works_page": {
       "header_title": "マネー",
       "section_title": "報酬獲得の仕組み",
-      "description_1": "Money AccountにmUSDを追加すると、最大{{percentage}}%のAPY (変動制) を自動的に獲得できます。資金はDeFiヴォールトに入金され、Steakhouse Financialのリスクモニタリングと共に、Vedaによって管理されます。レートは、ブロックチェーンプロトコルの資金を表示するサードパーティDeFiプラットフォームにより生成されています。ステーキングや請求は不要で、ロックアップされません。",
       "description_2": "マネー残高は使用可能な残高です。MetaMaskカードをリンクすれば、世界中の1億5千万以上のマーチャントで使用できます。資金は使うまで収益を生み続けます。",
       "description_3": "Money AccountはMonadにより運用されています。",
       "faq_title": "FAQ",
@@ -11161,7 +11157,6 @@
       "faq_a5": "最大{{percentage}}%のAPYが得られます。この利率は変動制であり、市場の状況に応じて変動します。現在のレートはMoney Account内に常に表示されます。",
       "faq_a5_no_apy": "この利率は変動制であり、市場の状況に応じて変動します。最新の利率はMoney Account内に常に表示されます。",
       "faq_q6": "利益はどこから生まれるのですか？",
-      "faq_a6": "資金を追加すると、その資金はAaveやMorphoといった定評のあるDeFiプロトコルに預け入れられ、実際の経済活動から収益が生み出されます。この収益は、APYという形でユーザーに還元されます。\n\nSteakhouse Financialというサードパーティのサービスプロバイダーが、プロトコル内での資金の配分状況を監視しています。また、サードパーティのインフラプロバイダーであるVedaが、ユーザーの資金を預かるヴォールトのスマートコントラクトのデプロイおよび保守を行っています。\n\nここで得られる収益は、MetaMaskやmUSDの発行元から支払われる利息ではなく、サードパーティのDeFiプロトコルにおけるポジションによって生成されたオンチェーンの収益です。",
       "faq_q7": "どのトークンをMoney Accountに追加できますか？",
       "faq_a7": "変換手数料なしでMoney Accountに追加できるステーブルコインおよびaTokenは以下のとおりです。\n\n{{tokenBullets}}\n\nその他のEVMトークンもすべてMoney Accountに追加できますが、標準の手数料がかかる場合があります。また、デビットカード、クレジットカード、銀行口座、PayPal、Apple Pay、Google Payなどを使用してMoney Accountに入金することも可能です。\n\n注：流動性を確保するため、トークンごとの初回上限額が10万ドルとなっています。",
       "faq_q8": "MetaMask Money Accountからいつでも引き出すことができますか？",
@@ -11724,9 +11719,7 @@
         "how_it_works_title": "報酬獲得の仕組み",
         "how_it_works_body": "収益はリアルタイムで残高に加算され、複利で運用されるため、その収益からもさらに収益が生まれます。",
         "why_it_changes_title": "変動する理由",
-        "why_it_changes_body": "APYは変動制であり、保証されるものではありません。借入需要に応じて上下します。",
-        "where_it_comes_from_title": "出所",
-        "where_it_comes_from_body": "お持ちの資金は、確立された市場間で融資を行うDeFiヴォールトに保管されます。Vedaがヴォールトを運用し、Steakhouse Financialがリスク管理を行います。"
+        "where_it_comes_from_title": "出所"
       },
       "musd_info_sheet": {
         "title": "{{amount}}のMetaMask USDを受け取ります",
