@@ -51,9 +51,10 @@ export const useTraderPosition = (
         ? (data ?? undefined)
         : undefined,
     isLoading: canFetch && enabled && isLoading,
-    error:
-      formatSocialQueryErrorMessage(error) ??
-      (data === null ? POSITION_NOT_FOUND : null),
+    error: canFetch
+      ? (formatSocialQueryErrorMessage(error) ??
+        (data === null ? POSITION_NOT_FOUND : null))
+      : null,
     refetch: refetchPosition,
   };
 };
