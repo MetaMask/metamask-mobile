@@ -12,6 +12,7 @@ import {
   type ParamListBase,
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createDeferredPromise } from '@metamask/utils';
 import type { Position } from '@metamask/perps-controller';
 import type { Position as SocialPosition } from '#app/core/Social';
 import {
@@ -340,62 +341,97 @@ describe('PerpsSharePositionView', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('keeps an unconfirmed draft through a conflict until the user posts again', async () => {
+  describe('posting a position draft', () => {
     const draft = 'Long ETH into the weekend';
-    let attempts = 0;
-    setupLeaderboardApiMock({
-      openPositions: [socialEthLong],
-      reply: ({ method, url }): Promise<Response> | undefined => {
-        if (method !== 'POST' || !url.endsWith('/swap-comments'))
-          return undefined;
-        attempts++;
-        return Promise.resolve(
-          attempts === 1
-            ? jsonResponse({}, 409)
-            : jsonResponse(
-                createSwapCommentResponse({ commentText: draft }),
-                201,
-              ),
-        );
-      },
-    });
-    renderSharePositionSheet({ withRealComposer: true });
-    fireEvent.press(
-      await screen.findByTestId(
-        PerpsSharePositionSheetSelectorsIDs.POST_TO_METAMASK,
-      ),
-    );
     const { INPUT, POST_BUTTON } = SocialPostComposerViewSelectorsIDs;
-    fireEvent.changeText(await screen.findByTestId(INPUT), draft);
+    const openDraft = async ({ offline = false } = {}) => {
+      if (!offline) {
+        network.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+      }
+      const submit = jest
+        .fn<Promise<Response>, []>()
+        .mockImplementation(async () => jsonResponse({}, 409));
+      setupLeaderboardApiMock({
+        openPositions: [socialEthLong],
+        reply: ({ method, url }): Promise<Response> | undefined =>
+          method === 'POST' && url.endsWith('/swap-comments')
+            ? submit()
+            : undefined,
+      });
+      renderSharePositionSheet({ withRealComposer: true });
+      fireEvent.press(
+        await screen.findByTestId(
+          PerpsSharePositionSheetSelectorsIDs.POST_TO_METAMASK,
+        ),
+      );
+      fireEvent.changeText(await screen.findByTestId(INPUT), draft);
+      return submit;
+    };
 
-    // The NetInfo fixture starts offline. Reconnection never resends a tap.
-    fireEvent.press(screen.getByTestId(POST_BUTTON));
-    act(() =>
-      network.__setMockNetInfo({ type: 'unknown', isInternetReachable: null }),
-    );
-    expect(attempts).toBe(0);
-    act(() => {
-      fireEvent.press(screen.getByTestId(POST_BUTTON));
-      fireEvent.press(screen.getByTestId(POST_BUTTON));
+    it('does not replay an offline tap after reconnection', async () => {
+      const submit = await openDraft({ offline: true });
+
+      await act(async () => {
+        fireEvent.press(screen.getByTestId(POST_BUTTON));
+      });
+      await act(async () => {
+        network.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+      });
+
+      expect(submit).not.toHaveBeenCalled();
+      expect(screen.getByTestId(INPUT)).toHaveDisplayValue(draft);
     });
 
-    await waitFor(() =>
+    it('sends one request for two taps while submission is pending', async () => {
+      const submit = await openDraft();
+      const pending = createDeferredPromise<Response>();
+      submit.mockReturnValue(pending.promise);
+
+      await act(async () => {
+        fireEvent.press(screen.getByTestId(POST_BUTTON));
+        fireEvent.press(screen.getByTestId(POST_BUTTON));
+      });
+
+      try {
+        expect(screen.getByTestId(POST_BUTTON)).toBeDisabled();
+        expect(submit).toHaveBeenCalledTimes(1);
+      } finally {
+        await act(async () => {
+          pending.resolve(jsonResponse({}, 409));
+        });
+      }
+    });
+
+    it('keeps the unconfirmed draft on screen after a conflict', async () => {
+      const submit = await openDraft();
+
+      fireEvent.press(screen.getByTestId(POST_BUTTON));
+
+      await screen.findByText(
+        strings('social_leaderboard.composer.unconfirmed'),
+      );
+      expect(screen.getByTestId(INPUT)).toHaveDisplayValue(draft);
+      expect(submit).toHaveBeenCalledTimes(1);
       expect(
-        screen.getByText(strings('social_leaderboard.composer.unconfirmed')),
-      ).toBeOnTheScreen(),
-    );
-    expect(screen.getByTestId(INPUT)).toHaveDisplayValue(draft);
-    expect(attempts).toBe(1);
-    expect(
-      screen.queryByTestId(getRouteProbeTestId(Routes.HOME_TABS)),
-    ).not.toBeOnTheScreen();
-    fireEvent.press(screen.getByTestId(POST_BUTTON));
-    await waitFor(() =>
-      expect(
-        screen.getByTestId(getRouteProbeTestId(Routes.HOME_TABS)),
-      ).toBeOnTheScreen(),
-    );
-    expect(attempts).toBe(2);
+        screen.queryByTestId(getRouteProbeTestId(Routes.HOME_TABS)),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('retries an unconfirmed submission on an explicit second press', async () => {
+      const submit = await openDraft();
+      fireEvent.press(screen.getByTestId(POST_BUTTON));
+      await screen.findByText(
+        strings('social_leaderboard.composer.unconfirmed'),
+      );
+      submit.mockResolvedValueOnce(
+        jsonResponse(createSwapCommentResponse({ commentText: draft }), 201),
+      );
+
+      fireEvent.press(screen.getByTestId(POST_BUTTON));
+
+      await screen.findByTestId(getRouteProbeTestId(Routes.HOME_TABS));
+      expect(submit).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('opens the PnL hero card from Share externally', async () => {
