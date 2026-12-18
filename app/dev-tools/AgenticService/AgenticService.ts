@@ -2269,7 +2269,7 @@ const AgenticService = {
           try {
             await withFixtureTimeout(
               'initialize multichain account service',
-              MultichainAccountService.init(),
+              MultichainAccountService.ensureReady(),
               60_000,
             );
           } catch (error) {
@@ -2381,7 +2381,7 @@ const AgenticService = {
           if (!usedLegacyVaultSetup) {
             try {
               await AccountTreeInitService.initializeAccountTree();
-              await MultichainAccountService.init();
+              await MultichainAccountService.ensureReady();
             } catch (error) {
               if (!isExpectedLegacyAccountTreeInitError(error)) {
                 throw error;
