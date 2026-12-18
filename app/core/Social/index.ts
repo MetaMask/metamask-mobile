@@ -1,4 +1,5 @@
 export * from './client/types';
+export { gifPagesOptions } from './queries/gifs';
 export type {
   FetchOpenPositionForAssetOptions,
   FetchTokenPositionsOptions,
