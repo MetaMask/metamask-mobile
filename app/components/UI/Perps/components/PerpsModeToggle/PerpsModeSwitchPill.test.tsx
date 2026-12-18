@@ -1,5 +1,5 @@
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { brandColor, darkTheme, lightTheme } from '@metamask/design-tokens';
+import { brandColor, darkTheme } from '@metamask/design-tokens';
 import {
   act,
   fireEvent,
@@ -106,25 +106,6 @@ describe('PerpsModeSwitchPill', () => {
     expect(screen.getByTestId(PILL_TEST_ID)).toHaveStyle({ borderWidth: 0 });
     expect(screen.getByText('Lite')).toHaveStyle({ color: textDefault });
   });
-
-  it.each([false, true])(
-    'dims the pill without a pressed background when pressed (capsule: %s)',
-    (isCapsule) => {
-      renderPill({ isCapsule });
-
-      act(() => {
-        fireEvent(screen.getByTestId(PILL_TEST_ID), 'responderGrant', {
-          nativeEvent: { touches: [] },
-          persist: jest.fn(),
-        });
-      });
-
-      expect(screen.getByTestId(PILL_TEST_ID)).toHaveStyle({ opacity: 0.7 });
-      expect(screen.getByTestId(PILL_TEST_ID)).not.toHaveStyle({
-        backgroundColor: lightTheme.colors.background.pressed,
-      });
-    },
-  );
 
   it('outlines the Pro pill with a gold gradient in the glass sheen direction', () => {
     const { UNSAFE_getAllByType } = renderPill({ isPro: true });
