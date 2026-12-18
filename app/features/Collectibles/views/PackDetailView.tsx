@@ -154,21 +154,15 @@ function PacksSinceLastEpic({ packType }: { packType: string }) {
 }
 
 interface HeaderProps {
-  isFloating?: boolean;
   onLayout?: (event: LayoutChangeEvent) => void;
   onOpenOdds?: () => void;
 }
 
-function PackDetailHeader({
-  isFloating = true,
-  onLayout,
-  onOpenOdds,
-}: HeaderProps) {
+function PackDetailHeader({ onLayout, onOpenOdds }: HeaderProps) {
   const { goBack } = useNavigation();
 
   return (
     <HeaderStandardGlass
-      isFloating={isFloating}
       onLayout={onLayout}
       includesTopInset
       onBack={goBack}
@@ -189,19 +183,24 @@ function PackDetailHeader({
   );
 }
 
+interface ContentProps {
+  packs: HomePack[];
+  selectedCode: string;
+  onSelectCode: (code: string) => void;
+  packDetails?: CataloguePack;
+  isPackError: boolean;
+  headerInset: number;
+}
+
 function PackDetailContent({
   packs,
-  initialPackType,
-}: {
-  packs: HomePack[];
-  initialPackType: string;
-}) {
+  selectedCode,
+  onSelectCode,
+  packDetails,
+  isPackError,
+  headerInset,
+}: ContentProps) {
   const { style } = useTailwind();
-  const { top: safeAreaTop } = useSafeAreaInsets();
-  const { inset: headerInset, onLayout: onHeaderLayout } = useHeaderGlassInset(
-    true,
-    safeAreaTop,
-  );
   const { width } = useWindowDimensions();
   const { navigate } =
     useNavigation<NativeStackNavigationProp<CollectiblesStackParamList>>();
@@ -209,19 +208,12 @@ function PackDetailContent({
   const [hardwareTier] = useState(() => getHardwareTier());
   const carouselRef = useRef<CarouselRef>(null);
   const buySheetRef = useRef<SheetRef>(null);
-  const oddsSheetRef = useRef<SheetRef>(null);
-
-  const [selectedCode, setSelectedCode] = useState(initialPackType);
 
   const selectedIndex = packs.findIndex(({ code }) => code === selectedCode);
   const pack = packs[selectedIndex];
-  const selectIndex = (index: number) => setSelectedCode(packs[index].code);
+  const selectIndex = (index: number) => onSelectCode(packs[index].code);
 
   const progress = useCarouselIndex(packs.length, selectIndex);
-
-  const { data: packDetails, isError: isPackError } = usePackType(
-    pack?.code ?? '',
-  );
   const {
     cards,
     isLoading: areCardsLoading,
@@ -288,10 +280,6 @@ function PackDetailContent({
 
   function openBuySheet() {
     buySheetRef.current?.present();
-  }
-
-  function openOddsSheet() {
-    oddsSheetRef.current?.present();
   }
 
   function renderCardsFooter() {
@@ -429,8 +417,6 @@ function PackDetailContent({
 
   return (
     <View className="flex-1">
-      <PackDetailHeader onLayout={onHeaderLayout} onOpenOdds={openOddsSheet} />
-
       <FlashList
         data={cards}
         numColumns={2}
@@ -472,13 +458,19 @@ function PackDetailContent({
       </View>
 
       <BuySheet ref={buySheetRef} packType={pack.code} />
-      <PackOddsSheet ref={oddsSheetRef} pack={packDetails} />
     </View>
   );
 }
 
 export function PackDetailView({ packType }: Props) {
   const { style } = useTailwind();
+  const { top: safeAreaTop } = useSafeAreaInsets();
+  const { inset: headerInset, onLayout: onHeaderLayout } = useHeaderGlassInset(
+    true,
+    safeAreaTop,
+  );
+  const oddsSheetRef = useRef<SheetRef>(null);
+  const [selectedCode, setSelectedCode] = useState(packType);
 
   const {
     data: catalogue,
@@ -494,8 +486,15 @@ export function PackDetailView({ packType }: Props) {
     .filter(({ pack }) => !categoryId || pack.categoryId === categoryId)
     .map(homePackFrom)
     .sort((a, b) => a.priceUsd - b.priceUsd);
+  const hasPack = Boolean(packs?.length && requestedPack);
 
-  function renderFallback() {
+  const { data: packDetails, isError: isPackError } = usePackType(
+    hasPack ? selectedCode : '',
+  );
+
+  const openOddsSheet = () => oddsSheetRef.current?.present();
+
+  const renderFallback = () => {
     if (isLoading) {
       return <PackDetailSkeleton />;
     }
@@ -517,7 +516,7 @@ export function PackDetailView({ packType }: Props) {
         testID={collectiblesTestIds.packDetailEmpty}
       />
     );
-  }
+  };
 
   return (
     <SafeAreaView
@@ -525,14 +524,27 @@ export function PackDetailView({ packType }: Props) {
       style={style('flex-1 bg-background-default')}
       testID={collectiblesTestIds.packDetail}
     >
-      {packs?.length && requestedPack ? (
-        <PackDetailContent packs={packs} initialPackType={packType} />
-      ) : (
-        <>
-          <PackDetailHeader isFloating={false} />
-          {catalogue && !isLoading && !isError ? null : renderFallback()}
-        </>
+      <PackDetailHeader
+        onLayout={onHeaderLayout}
+        onOpenOdds={hasPack ? openOddsSheet : undefined}
+      />
+
+      {hasPack && packs ? (
+        <PackDetailContent
+          packs={packs}
+          selectedCode={selectedCode}
+          onSelectCode={setSelectedCode}
+          packDetails={packDetails}
+          isPackError={isPackError}
+          headerInset={headerInset}
+        />
+      ) : catalogue && !isLoading && !isError ? null : (
+        <View className="flex-1" style={{ paddingTop: headerInset }}>
+          {renderFallback()}
+        </View>
       )}
+
+      <PackOddsSheet ref={oddsSheetRef} pack={packDetails} />
     </SafeAreaView>
   );
 }
