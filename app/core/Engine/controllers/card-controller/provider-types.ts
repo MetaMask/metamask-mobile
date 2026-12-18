@@ -8,8 +8,19 @@ import {
   type UserResponse,
 } from '../../../../components/UI/Card/types';
 
+import type {
+  ConfirmedMoneyAccountApproval,
+  MoneyAccountAllowanceReading,
+  MoneyAccountApprovalTarget,
+} from './utils/moneyAccountVaultApprovals';
+
 export { CardStatus, CardType };
 export type { UserResponse };
+export type {
+  ConfirmedMoneyAccountApproval,
+  MoneyAccountAllowanceReading,
+  MoneyAccountApprovalTarget,
+};
 
 // -- Provider Errors --
 
@@ -493,12 +504,21 @@ export interface MoneyAccountLinkPreparation {
   decimals: number;
   caipChainId: CaipChainId;
   context: MoneyAccountLinkContext;
+  /**
+   * Both vault approvals. Absent means the single token above, which is the
+   * existing Baanx and Immersve link.
+   */
+  approvals?: MoneyAccountApprovalTarget[];
 }
 
 export interface PrepareMoneyAccountLinkParams {
   moneyAccountAddress: string;
   amountHuman: string;
   delegationSettings?: DelegationSettingsResponse | null;
+  /** Ask for both vault approvals. Providers without a second token ignore it. */
+  approveBothVaults?: boolean;
+  /** Vault that should become the card's initial funding source. */
+  fundedVault?: 'standard' | 'premium';
 }
 
 export interface CompleteMoneyAccountLinkParams {
@@ -507,6 +527,7 @@ export interface CompleteMoneyAccountLinkParams {
   txHash: string;
   sigHash?: string;
   context: MoneyAccountLinkContext;
+  confirmedApprovals?: ConfirmedMoneyAccountApproval[];
 }
 
 // -- Cashback --
@@ -864,7 +885,12 @@ export interface ICardProvider {
   resolveMoneyAccountFundingSource?(
     moneyAccountAddress: string,
     tokens: CardAuthTokens,
+    options?: { existingId?: string; fundingChannelId?: string },
   ): Promise<CardFundingSourceResult>;
+  readMoneyAccountApprovalAllowances?(
+    owner: string,
+    targets: MoneyAccountApprovalTarget[],
+  ): Promise<MoneyAccountAllowanceReading[]>;
   createFundingSource?(
     tokens: CardAuthTokens,
   ): Promise<CardFundingSourceResult>;

@@ -322,6 +322,25 @@ describe('observeApprovalTransaction', () => {
     data: approveData,
   };
 
+  it('waits for an approve nested in its parent batch', () => {
+    expect(
+      observeApprovalTransaction(
+        [
+          {
+            id: 'batch',
+            status: TransactionStatus.submitted,
+            chainId: '0x8f',
+            to: PREMIUM,
+            from: PREMIUM,
+            data: '0xdeadbeef',
+            nestedTransactions: [{ to: STANDARD, data: approveData }],
+          },
+        ],
+        target,
+      ),
+    ).toEqual({ kind: 'pending', id: 'batch', amount: '100' });
+  });
+
   it('waits for the newest pending approve of the requested amount', () => {
     expect(
       observeApprovalTransaction(
