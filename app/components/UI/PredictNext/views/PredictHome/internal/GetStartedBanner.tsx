@@ -212,7 +212,9 @@ export const GetStartedBanner = ({
   activationStatus: KalshiActivationStatusRead;
 }) => {
   const { state: bannerState, isLoading } = useKalshiBannerState();
-  const setup = useKalshiActivationSetup();
+  const activationSetup = useKalshiActivationSetup();
+  const setup =
+    activationSetup.status === 'ready' ? activationSetup.setup : undefined;
   const navigation =
     useNavigation<NativeStackNavigationProp<PredictNextStackParamList>>();
   const dispatch = useDispatch();

@@ -31,7 +31,7 @@ const CompleteBuySetup = ({
   selection: NonNullable<PredictNextKalshiOnboardingParams['returnTo']>;
 }): React.JSX.Element => {
   const activation = useHomeKalshiActivationStatus(selection.venueId);
-  const setup = useKalshiActivationSetup();
+  const wallet = useKalshiActivationSetup();
   const guard = useVenueActionGuard(selection.venueId);
   const { read, recordedState } = useKalshiOnboardingState();
   const active =
@@ -64,16 +64,18 @@ const CompleteBuySetup = ({
   ) {
     return <KycPendingV2 onLeave={onBack} />;
   }
-  if (
+  const needsWallet =
     activation.status === 'approved' &&
-    setup &&
     read !== 'failed' &&
-    read !== 'unavailable'
-  ) {
+    read !== 'unavailable';
+  if (needsWallet && wallet.status === 'loading') {
+    return <KalshiStepLayout onBack={onBack} loading />;
+  }
+  if (needsWallet && wallet.status === 'ready') {
     return (
       <KalshiStepLayout onBack={onBack}>
         <KalshiWalletActivationCard
-          setup={setup}
+          setup={wallet.setup}
           setupGuard={guard}
           activationStatus={activation}
         />
@@ -86,22 +88,25 @@ const CompleteBuySetup = ({
     read === 'unavailable' ||
     activation.status === 'other' ||
     activation.status === 'unavailable' ||
-    activation.status === 'approved'
+    needsWallet
   ) {
+    const retry =
+      needsWallet && wallet.status === 'unavailable'
+        ? wallet.retry && {
+            label: strings('predict_next.wallet_activation.sheet.try_again'),
+            onPress: wallet.retry,
+          }
+        : {
+            label: strings('predict_next.account_status_unavailable.retry'),
+            onPress: () => {
+              activation.refresh().catch(() => undefined);
+            },
+          };
     return (
       <KalshiStepLayout
         onBack={onBack}
         body={strings('predict_next.account_status_unavailable.description')}
-        primary={
-          read === 'unavailable'
-            ? undefined
-            : {
-                label: strings('predict_next.account_status_unavailable.retry'),
-                onPress: () => {
-                  activation.refresh().catch(() => undefined);
-                },
-              }
-        }
+        primary={read === 'unavailable' ? undefined : retry}
       />
     );
   }

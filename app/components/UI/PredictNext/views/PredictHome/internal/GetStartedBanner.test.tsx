@@ -26,7 +26,10 @@ const mockNavigate = jest.fn();
 let mockSetup: KalshiActivationSetup | undefined;
 
 jest.mock('../../../walletActivation/useKalshiActivationSetup', () => ({
-  useKalshiActivationSetup: () => mockSetup,
+  useKalshiActivationSetup: () =>
+    mockSetup
+      ? { status: 'ready', setup: mockSetup }
+      : { status: 'unavailable' },
 }));
 
 // The activation card's own behaviour is covered on its own; here only which

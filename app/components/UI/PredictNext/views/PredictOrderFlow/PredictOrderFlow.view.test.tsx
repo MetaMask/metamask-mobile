@@ -2626,6 +2626,82 @@ describe('PredictOrderFlow', () => {
       expect(view.queryByTestId(PredictOrderFlowTestIds.SHEET)).toBeNull();
     });
 
+    const openApprovedSetup = () => {
+      const status = jest
+        .spyOn(KalshiOnboardingClient.prototype, 'getStatus')
+        .mockResolvedValue({ state: 'approved' });
+      const queryClient = createComponentViewQueryClient();
+      const view = renderPredictRoot({
+        queryClient,
+        predictConfig: BOTH_VENUES_PREDICT_CONFIG,
+        state: withOrderAccount(
+          initialStatePredict()
+            .withRemoteFeatureFlags({
+              predictConfig: BOTH_VENUES_PREDICT_CONFIG,
+            })
+            .withOverrides({
+              engine: {
+                backgroundState: {
+                  PredictVenueController: predictVenueState('kalshi'),
+                },
+              },
+            }),
+          {
+            step: 'decision',
+            status: 'approved',
+            canReadStatus: true,
+            onboardingStatus: 'approved',
+          },
+        ),
+        entryParams: {
+          screen: PredictNextRoutes.KALSHI_ONBOARDING,
+          params: {
+            returnTo: {
+              venueId: KALSHI_VENUE_ID,
+              eventId: orderEvent.id,
+              titleSnapshot: orderEvent.title,
+              marketId: orderMarket.id,
+              side: 'yes',
+            },
+          },
+        },
+      });
+      return { view, queryClient, status };
+    };
+
+    it('waits for the payout catalog before showing wallet activation', async () => {
+      configurePredictNextCatalog('pending');
+      const { view, queryClient, status } = openApprovedSetup();
+
+      await waitFor(() => expect(status).toHaveBeenCalled());
+      await view.findByTestId(KalshiOnboardingTestIds.LOADER);
+      expect(
+        view.queryByText(
+          strings('predict_next.account_status_unavailable.description'),
+        ),
+      ).toBeNull();
+
+      act(() => {
+        queryClient.setQueryData(
+          marketDataQueries.getVenueCatalog(KALSHI_VENUE_ID).queryKey,
+          KALSHI_STATIC_VENUE_CATALOG,
+        );
+      });
+      await view.findByTestId(KalshiWalletActivationTestIds.CARD);
+    });
+
+    it('retries the payout catalog without repeating the successful activation read', async () => {
+      configurePredictNextCatalog(new Error('catalog unavailable'));
+      const { view, status } = openApprovedSetup();
+      const retry = await view.findByTestId(KalshiOnboardingTestIds.PRIMARY);
+
+      resetPredictNextCatalog();
+      fireEvent.press(retry);
+
+      await view.findByTestId(KalshiWalletActivationTestIds.CARD);
+      expect(status).toHaveBeenCalledTimes(1);
+    });
+
     it('offers wallet activation rather than a betslip after approval', async () => {
       jest
         .spyOn(KalshiOnboardingClient.prototype, 'getStatus')
