@@ -1436,13 +1436,31 @@ describe('PullToRefresh', () => {
 
   it('falls back to native RefreshControl when pullToRefreshFoxKillSwitch is active', () => {
     mockUsePullToRefreshFoxKillSwitch.mockReturnValue(true);
+    const onScroll = jest.fn();
 
-    const { getByTestId, queryByTestId } = renderPullToRefreshScrollView();
+    const { getByTestId, queryByTestId } = render(
+      <PullToRefresh
+        refreshing={false}
+        onRefresh={jest.fn()}
+        onScroll={onScroll}
+      >
+        {({ scrollProps, refreshControl, renderScrollComponent }) =>
+          renderScrollComponent({
+            testID: 'pull-refresh-scroll-view',
+            refreshControl,
+            ...scrollProps,
+          })
+        }
+      </PullToRefresh>,
+    );
 
     expect(queryByTestId(PullToRefreshTestIds.RIVE)).toBeNull();
-    expect(
-      getByTestId('pull-refresh-scroll-view').props.refreshControl.props.testID,
-    ).toBe(PullToRefreshTestIds.FALLBACK);
+    const scrollView = getByTestId('pull-refresh-scroll-view');
+    expect(scrollView.props.refreshControl.props.testID).toBe(
+      PullToRefreshTestIds.FALLBACK,
+    );
+    expect(scrollView.props.onScroll).toBe(onScroll);
+    expect(scrollView.props.scrollEventThrottle).toBe(16);
   });
 
   it('unmounts Rive when the hosting navigation screen blurs and remounts on focus', () => {

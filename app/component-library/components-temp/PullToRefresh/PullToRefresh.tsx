@@ -196,7 +196,9 @@ const PullToRefresh = ({
     };
   }, [navigation]);
 
-  const isFoxKillSwitchActive = usePullToRefreshFoxKillSwitch();
+  // Latch on mount so a mid-session flag update never remounts the scroll subtree.
+  const liveFoxKillSwitchActive = usePullToRefreshFoxKillSwitch();
+  const [isFoxKillSwitchActive] = useState(liveFoxKillSwitchActive);
 
   const isRiveEligible =
     !isFoxKillSwitchActive &&
@@ -626,9 +628,13 @@ const PullToRefresh = ({
   );
 
   const scrollProps: PullToRefreshScrollProps = {
-    ...(externalScrollY || isFoxKillSwitchActive
+    ...(externalScrollY
       ? {}
-      : { onScroll: handleScroll, scrollEventThrottle: 16 }),
+      : isFoxKillSwitchActive
+        ? onScroll
+          ? { onScroll, scrollEventThrottle: 16 }
+          : {}
+        : { onScroll: handleScroll, scrollEventThrottle: 16 }),
     bounces:
       useCustomGesture || (Platform.OS === 'ios' && !nativeRefreshEnabled)
         ? false

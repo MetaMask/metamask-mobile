@@ -1,20 +1,13 @@
 import { selectPullToRefreshFoxKillSwitch } from './index';
 import { FeatureFlagNames } from '../../../constants/featureFlags';
-import { hasMinimumRequiredVersion } from '../../../util/remoteFeatureFlag';
 
 jest.mock('react-native-device-info', () => ({
   getVersion: jest.fn().mockReturnValue('1.0.0'),
 }));
 
-jest.mock('../../../util/remoteFeatureFlag', () => ({
-  ...jest.requireActual('../../../util/remoteFeatureFlag'),
-  hasMinimumRequiredVersion: jest.fn(),
-}));
-
 describe('selectPullToRefreshFoxKillSwitch', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.mocked(hasMinimumRequiredVersion).mockReturnValue(true);
   });
 
   it('defaults to false when the flag is absent', () => {
@@ -44,8 +37,6 @@ describe('selectPullToRefreshFoxKillSwitch', () => {
   });
 
   it('returns false when minimum version is not met', () => {
-    jest.mocked(hasMinimumRequiredVersion).mockReturnValue(false);
-
     const result = selectPullToRefreshFoxKillSwitch.resultFunc({
       [FeatureFlagNames.pullToRefreshFoxKillSwitch]: {
         enabled: true,
