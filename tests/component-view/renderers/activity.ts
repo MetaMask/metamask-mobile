@@ -16,6 +16,7 @@ import PerpsActivityFilterSheet from '../../../app/components/Views/ActivityScre
 import ActivityNetworkFilterSheet from '../../../app/components/Views/ActivityScreen/components/ActivityNetworkFilterSheet';
 import { HardwareWalletProvider } from '../../../app/core/HardwareWallet/HardwareWalletProvider';
 import {
+  createRouteNameAndParamsProbe,
   createRouteParamsProbe,
   getRouteProbeTestId,
   QueryClientBoundary,
@@ -241,7 +242,10 @@ export function renderActivityDetailsView(
       },
       { name: Routes.BRIDGE.MODALS.TRANSACTION_DETAILS_BLOCK_EXPLORER },
       { name: Routes.PERPS.ROOT },
-      { name: Routes.WEBVIEW.MAIN },
+      {
+        name: Routes.WEBVIEW.MAIN,
+        Component: createRouteNameAndParamsProbe(Routes.WEBVIEW.MAIN),
+      },
       ...(options.extraRoutes ?? []),
     ],
     { state },
