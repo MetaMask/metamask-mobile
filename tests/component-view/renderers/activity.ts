@@ -297,7 +297,7 @@ export function getActivityDetailsViewParams(
   return params;
 }
 
-interface PerpsOverviewControllerStubs {
+export interface PerpsControllerOverviewStubs {
   getActiveProvider: jest.Mock;
   getActiveProviderOrNull: jest.Mock;
   getOrderFills: jest.Mock;
@@ -313,7 +313,7 @@ interface PerpsOverviewControllerStubs {
 export const stubPerpsOverviewEngine = () => {
   const seed = buildActivityCvPerpsOverviewEngineSeed();
   const perpsController = Engine.context
-    .PerpsController as unknown as PerpsOverviewControllerStubs;
+    .PerpsController as unknown as PerpsControllerOverviewStubs;
   const provider = {
     ping: jest.fn().mockResolvedValue(true),
     getUserHistory: jest.fn().mockResolvedValue(seed.userHistory),
@@ -331,7 +331,7 @@ export const stubPerpsOverviewEngine = () => {
 };
 
 export const restorePerpsOverviewEngine = (
-  perpsController: PerpsOverviewControllerStubs,
+  perpsController: PerpsControllerOverviewStubs,
 ) => {
   perpsController.getActiveProviderOrNull.mockReturnValue(null);
   perpsController.getOrderFills.mockResolvedValue([]);

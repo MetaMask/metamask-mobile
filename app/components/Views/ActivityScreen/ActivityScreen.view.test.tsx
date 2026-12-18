@@ -30,6 +30,7 @@ import {
   ActivityDetailsWithProviders,
   restorePerpsOverviewEngine,
   stubPerpsOverviewEngine,
+  type PerpsControllerOverviewStubs,
 } from '../../../../tests/component-view/renderers/activity';
 import {
   ACTIVITY_CV_ACCOUNT,
