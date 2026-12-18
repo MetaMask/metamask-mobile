@@ -1,6 +1,6 @@
 import NavigationService from '../../../../NavigationService';
 import DevLogger from '../../../../SDKConnect/utils/DevLogger';
-import { navigateToSocialLeaderboardFromDeeplink } from '../../../../../components/Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
+import { navigateToSocialLeaderboard } from '../../../../../components/Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
 import { handleSocialLeaderboardUrl } from '../handleSocialLeaderboardUrl';
 
 jest.mock('../../../../NavigationService', () => ({
@@ -16,7 +16,7 @@ jest.mock('../../../../SDKConnect/utils/DevLogger', () => ({
 jest.mock(
   '../../../../../components/Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation',
   () => ({
-    navigateToSocialLeaderboardFromDeeplink: jest.fn(),
+    navigateToSocialLeaderboard: jest.fn(),
   }),
 );
 
@@ -28,8 +28,8 @@ describe('handleSocialLeaderboardUrl', () => {
   it('routes into Social home through the onboarding gate with the deep link source', () => {
     handleSocialLeaderboardUrl();
 
-    expect(navigateToSocialLeaderboardFromDeeplink).toHaveBeenCalledWith(
-      NavigationService.navigation,
+    expect(navigateToSocialLeaderboard).toHaveBeenCalledWith(
+      NavigationService.navigation.navigate,
       { source: 'deep_link' },
     );
   });
@@ -43,8 +43,8 @@ describe('handleSocialLeaderboardUrl', () => {
   ] as const)('forwards tab %s as initialTab %s', (tab, initialTab) => {
     handleSocialLeaderboardUrl({ actionPath: `?tab=${tab}` });
 
-    expect(navigateToSocialLeaderboardFromDeeplink).toHaveBeenCalledWith(
-      NavigationService.navigation,
+    expect(navigateToSocialLeaderboard).toHaveBeenCalledWith(
+      NavigationService.navigation.navigate,
       { source: 'deep_link', initialTab },
     );
   });
@@ -52,8 +52,8 @@ describe('handleSocialLeaderboardUrl', () => {
   it('drops an unknown tab so V1 stays on trending', () => {
     handleSocialLeaderboardUrl({ actionPath: '?tab=feed' });
 
-    expect(navigateToSocialLeaderboardFromDeeplink).toHaveBeenCalledWith(
-      NavigationService.navigation,
+    expect(navigateToSocialLeaderboard).toHaveBeenCalledWith(
+      NavigationService.navigation.navigate,
       { source: 'deep_link' },
     );
   });
@@ -61,33 +61,26 @@ describe('handleSocialLeaderboardUrl', () => {
   it('ignores unrelated query params', () => {
     handleSocialLeaderboardUrl({ actionPath: '?ignored=true' });
 
-    expect(navigateToSocialLeaderboardFromDeeplink).toHaveBeenCalledWith(
-      NavigationService.navigation,
+    expect(navigateToSocialLeaderboard).toHaveBeenCalledWith(
+      NavigationService.navigation.navigate,
       { source: 'deep_link' },
     );
   });
 
   it('falls back to Social home when parsing throws', () => {
-    const urlSearchParamsSpy = jest
-      .spyOn(globalThis, 'URLSearchParams')
-      .mockImplementationOnce(() => {
-        throw new Error('Parse failed');
-      });
+    (navigateToSocialLeaderboard as jest.Mock).mockImplementationOnce(() => {
+      throw new Error('Navigation failed');
+    });
 
-    try {
-      handleSocialLeaderboardUrl({ actionPath: '?tab=trending' });
+    handleSocialLeaderboardUrl({ actionPath: '?tab=trending' });
 
-      expect(navigateToSocialLeaderboardFromDeeplink).toHaveBeenCalledTimes(1);
-      expect(navigateToSocialLeaderboardFromDeeplink).toHaveBeenCalledWith(
-        NavigationService.navigation,
-        { source: 'deep_link' },
-      );
-      expect(DevLogger.log).toHaveBeenCalledWith(
-        '[handleSocialLeaderboardUrl] Failed to handle deeplink:',
-        expect.any(Error),
-      );
-    } finally {
-      urlSearchParamsSpy.mockRestore();
-    }
+    expect(navigateToSocialLeaderboard).toHaveBeenLastCalledWith(
+      NavigationService.navigation.navigate,
+      { source: 'deep_link' },
+    );
+    expect(DevLogger.log).toHaveBeenCalledWith(
+      '[handleSocialLeaderboardUrl] Failed to handle deeplink:',
+      expect.any(Error),
+    );
   });
 });

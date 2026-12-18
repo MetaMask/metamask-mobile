@@ -3,14 +3,10 @@ import React from 'react';
 import { Pressable, Text } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import {
-  NavigationContainer,
-  type ParamListBase,
-  createNavigationContainerRef,
   useIsFocused,
   useNavigation,
   useRoute,
 } from '@react-navigation/native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { toast } from '@metamask/design-system-react-native';
 import Engine from '../../../app/core/Engine';
 import type { AppNavigationProp } from '../../../app/core/NavigationService/types';
@@ -21,8 +17,6 @@ import TaxFormContactUsSheet from '../../../app/components/UI/Rewards/components
 import RewardsInfoSheetModal from '../../../app/components/UI/Rewards/components/RewardsInfoSheetModal';
 import WaysToEarnTab from '../../../app/components/UI/Rewards/components/Money/Tabs/WaysToEarnTab';
 import AcceptInviteSheet from '../../../app/components/UI/Rewards/components/Money/AcceptInviteSheet';
-import PendingMoneyReferralInvite from '../../../app/components/UI/Rewards/components/Money/PendingMoneyReferralInvite';
-import NavigationService from '../../../app/core/NavigationService';
 import RewardsMoneyClaimsPausedModal, {
   type RewardsMoneyClaimsPausedModalParams,
 } from '../../../app/components/UI/Rewards/components/Money/RewardsMoneyClaimsPausedModal';
@@ -50,11 +44,7 @@ import type {
   TaxFormSubmittedSnapshot,
 } from '../../../app/core/Engine/controllers/rewards-money-controller/types';
 import Routes from '../../../app/constants/navigation/Routes';
-import renderWithProvider from '../../../app/util/test/renderWithProvider';
 import {
-  QueryClientBoundary,
-  ToasterBoundary,
-  createRouteNameAndParamsProbe,
   createRouteParamsProbe,
   getRouteParamsProbeTestId,
   getRouteProbeTestId,
@@ -854,97 +844,4 @@ export function renderRewardsMoneyReferralAcceptedSplash(
     [{ name: Routes.REWARDS_VIEW }],
     { state },
   );
-}
-
-const SocialInviteRootStack = createNativeStackNavigator();
-const SocialInviteTabs = createBottomTabNavigator();
-const SocialTabProbe = createRouteNameAndParamsProbe(Routes.SOCIAL.TAB);
-const WalletTabProbe = createRouteNameAndParamsProbe(Routes.WALLET.HOME);
-
-function SocialInviteHomeTabs() {
-  return (
-    <SocialInviteTabs.Navigator
-      initialRouteName={Routes.SOCIAL.TAB}
-      screenOptions={{ headerShown: false }}
-    >
-      <SocialInviteTabs.Screen
-        name={Routes.WALLET.HOME}
-        component={WalletTabProbe}
-      />
-      <SocialInviteTabs.Screen
-        name={Routes.SOCIAL.TAB}
-        component={SocialTabProbe}
-      />
-    </SocialInviteTabs.Navigator>
-  );
-}
-
-export function restoreSocialInviteDeeplinkNavigator(): void {
-  restoreRewardsDashboardStore();
-  NavigationService.resetForTesting();
-}
-
-/**
- * Real NavigationContainer + MainNavigator-shaped HomeTabs/InviteSheet stack
- * wired to NavigationService, ReduxService, and PendingMoneyReferralInvite.
- */
-function SocialInviteSheetRouteScreen() {
-  const route = useRoute();
-  return <AcceptInviteSheet route={route} />;
-}
-
-export function renderSocialInviteDeeplinkNavigator() {
-  const referralMe = referralMeFixture('plain');
-  installRewardsMoneyEngine({
-    referralMe,
-    handlers: {
-      'AuthenticationController:getSessionProfile': async () => ({
-        profileId: REWARDS_MONEY_PROFILE_ID,
-      }),
-      'RewardsMoneyController:validateReferralCode': async () => ({
-        success: true,
-      }),
-      'RewardsMoneyController:registerReferee': async () => undefined,
-    },
-  });
-  const state = rewardsMoneyViewState({
-    persona: 'plain',
-    referralMe,
-    moneyControllerEnabled: true,
-  });
-  const navRef = createNavigationContainerRef<ParamListBase>();
-
-  const rendered = renderWithProvider(
-    <QueryClientBoundary>
-      <ToasterBoundary>
-        <NavigationContainer
-          ref={navRef}
-          onReady={() => {
-            NavigationService.navigation = navRef;
-          }}
-        >
-          <SocialInviteRootStack.Navigator
-            initialRouteName={Routes.HOME_TABS}
-            screenOptions={{ headerShown: false }}
-          >
-            <SocialInviteRootStack.Screen
-              name={Routes.HOME_TABS}
-              component={SocialInviteHomeTabs}
-            />
-            <SocialInviteRootStack.Screen
-              name={Routes.MODAL.REWARDS_MONEY_INVITE_SHEET}
-              component={SocialInviteSheetRouteScreen}
-            />
-          </SocialInviteRootStack.Navigator>
-          <PendingMoneyReferralInvite />
-        </NavigationContainer>
-      </ToasterBoundary>
-    </QueryClientBoundary>,
-    { state },
-    false,
-  );
-
-  shareStoreWithReduxService(rendered.store);
-
-  return { ...rendered, navRef };
 }

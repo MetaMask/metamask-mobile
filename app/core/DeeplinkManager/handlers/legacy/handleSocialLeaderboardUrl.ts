@@ -1,6 +1,6 @@
 import NavigationService from '../../../NavigationService';
 import DevLogger from '../../../SDKConnect/utils/DevLogger';
-import { navigateToSocialLeaderboardFromDeeplink } from '../../../../components/Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
+import { navigateToSocialLeaderboard } from '../../../../components/Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
 import type { SocialShellTab } from '../../../../components/Views/SocialLeaderboard/shell/types';
 import { SocialEvent } from '../../../../components/Views/SocialLeaderboard/analytics/socialEvents';
 
@@ -50,21 +50,23 @@ export const handleSocialLeaderboardUrl = ({
     actionPath,
   );
 
-  let initialTab: SocialShellTab | undefined;
   try {
-    initialTab = parseInitialTab(actionPath);
+    const initialTab = parseInitialTab(actionPath);
     DevLogger.log('[handleSocialLeaderboardUrl] Parsed parameters:', {
       initialTab,
+    });
+
+    navigateToSocialLeaderboard(NavigationService.navigation.navigate, {
+      source: SocialEvent.Source.DEEP_LINK,
+      ...(initialTab ? { initialTab } : null),
     });
   } catch (error) {
     DevLogger.log(
       '[handleSocialLeaderboardUrl] Failed to handle deeplink:',
       error,
     );
+    navigateToSocialLeaderboard(NavigationService.navigation.navigate, {
+      source: SocialEvent.Source.DEEP_LINK,
+    });
   }
-
-  navigateToSocialLeaderboardFromDeeplink(NavigationService.navigation, {
-    source: SocialEvent.Source.DEEP_LINK,
-    ...(initialTab ? { initialTab } : null),
-  });
 };

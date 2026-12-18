@@ -1,10 +1,3 @@
-import {
-  TabActions,
-  type NavigationContainerRef,
-  type NavigationState,
-  type ParamListBase,
-  type PartialState,
-} from '@react-navigation/native';
 import Routes from '../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import type { SocialLeaderboardTabParams } from '../../../Nav/Main/types/navigation';
@@ -27,40 +20,6 @@ interface SocialLeaderboardViewParams {
  */
 type SocialLeaderboardNavigate = AppNavigationProp['navigate'];
 
-type SocialLeaderboardDeeplinkNavigation = Pick<
-  NavigationContainerRef<ParamListBase>,
-  'dispatch' | 'getRootState'
-> & {
-  navigate: SocialLeaderboardNavigate;
-};
-
-type NavigationRouteState = NavigationState | PartialState<NavigationState>;
-
-const findHomeTabsTargetKey = (
-  state: NavigationRouteState | undefined,
-): string | undefined => {
-  if (!state?.routes) {
-    return undefined;
-  }
-  const activeIndex = state.index ?? 0;
-  const activeRoute = state.routes[activeIndex];
-  const underlyingRoute =
-    activeIndex > 0 ? state.routes[activeIndex - 1] : undefined;
-  if (
-    activeRoute?.name === Routes.MODAL.REWARDS_MONEY_INVITE_SHEET &&
-    underlyingRoute?.name === Routes.HOME_TABS
-  ) {
-    const homeTabsState = underlyingRoute.state;
-    if (
-      homeTabsState?.key &&
-      homeTabsState.routes?.some((route) => route.name === Routes.SOCIAL.TAB)
-    ) {
-      return homeTabsState.key;
-    }
-  }
-  return findHomeTabsTargetKey(activeRoute?.state);
-};
-
 /**
  * Entry point into the Social Leaderboard feature. Opens the Social tab under
  * Home with the caller's `source`, so the bottom tab bar stays visible.
@@ -77,31 +36,6 @@ export const navigateToSocialLeaderboard = (
     { screen: Routes.SOCIAL.TAB, params },
     { pop: true },
   );
-};
-
-/**
- * Deeplink entry into Social home. When the Money invite sheet is active over
- * the mounted HomeTabs with the Social tab, targets the existing tab navigator
- * in place so the sheet stays visible and HomeTabs is not duplicated. Falls
- * back to `navigateToSocialLeaderboard` otherwise.
- */
-export const navigateToSocialLeaderboardFromDeeplink = (
-  navigation: SocialLeaderboardDeeplinkNavigation,
-  params?: SocialLeaderboardViewParams,
-): void => {
-  const homeTabsTargetKey = findHomeTabsTargetKey(navigation.getRootState());
-
-  if (homeTabsTargetKey) {
-    // `jumpTo` switches tabs and updates params without triggering
-    // `shouldActionChangeFocus`, which would otherwise pop the invite sheet.
-    navigation.dispatch({
-      ...TabActions.jumpTo(Routes.SOCIAL.TAB, params),
-      target: homeTabsTargetKey,
-    });
-    return;
-  }
-
-  navigateToSocialLeaderboard(navigation.navigate, params);
 };
 
 /**
