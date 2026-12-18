@@ -52,12 +52,22 @@ export function collectMeasurements(reportPaths, root, repoDir) {
   for (const reportPath of reportPaths) {
     const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
     for (const suite of report.testResults ?? []) {
+      if (typeof suite.name !== 'string') {
+        continue;
+      }
+      if (suite.status && suite.status !== 'passed') {
+        continue;
+      }
+      const durationMs = suite.endTime - suite.startTime;
+      if (!Number.isFinite(durationMs) || durationMs < 0) {
+        continue;
+      }
       const key = path.relative(root, suite.name).split(path.sep).join('/');
-      if (key.startsWith('..')) {
+      if (!key || key.startsWith('..')) {
         continue;
       }
       const entry = totals.get(key) ?? { sumMs: 0, runs: 0 };
-      entry.sumMs += suite.endTime - suite.startTime;
+      entry.sumMs += durationMs;
       entry.runs += 1;
       totals.set(key, entry);
     }
@@ -71,7 +81,8 @@ export function collectMeasurements(reportPaths, root, repoDir) {
 
 function sizeOf(repoDir, relative) {
   try {
-    return fs.statSync(path.join(repoDir, relative)).size;
+    const stat = fs.statSync(path.join(repoDir, relative));
+    return stat.isFile() ? stat.size : 0;
   } catch {
     return 0;
   }

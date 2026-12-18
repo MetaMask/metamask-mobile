@@ -7,6 +7,7 @@ import {
   assignDurationShards,
   buildSuiteDurationSnapshot,
   estimateSuiteWeight,
+  getSuiteType,
 } from './duration-sharding.mjs';
 import {
   collectMeasurements,
@@ -95,9 +96,25 @@ describe('assignDurationShards', () => {
   );
 });
 
+describe('getSuiteType', () => {
+  it.each([
+    ['app/components/Foo.test.tsx', 'unit'],
+    ['app/components/Foo.view.test.tsx', 'view'],
+    ['app/components/Foo.view.ios.test.tsx', 'view'],
+    ['app/controllers/Foo.integration.test.ts', 'integration'],
+  ])('classifies %s as %s', (key, expected) => {
+    expect(getSuiteType(key)).toBe(expected);
+  });
+});
+
 describe('estimateSuiteWeight', () => {
   const snapshot = {
     fallbackMsPerKiB: 100,
+    fallbackMsPerKiBByType: {
+      unit: 80,
+      view: 400,
+      integration: 250,
+    },
     suiteMs: { 'app/known.test.ts': 4321 },
   };
 
@@ -110,10 +127,40 @@ describe('estimateSuiteWeight', () => {
     expect(weight).toBe(4321);
   });
 
-  it('estimates an unrecorded suite from its size', () => {
+  it('uses the per-suite-type fallback rate when available', () => {
+    expect(
+      estimateSuiteWeight(
+        { key: 'app/new.test.ts', sizeBytes: 10 * 1024 },
+        snapshot,
+      ),
+    ).toBe(800);
+    expect(
+      estimateSuiteWeight(
+        { key: 'app/new.view.test.tsx', sizeBytes: 10 * 1024 },
+        snapshot,
+      ),
+    ).toBe(4000);
+    expect(
+      estimateSuiteWeight(
+        { key: 'app/new.integration.test.ts', sizeBytes: 10 * 1024 },
+        snapshot,
+      ),
+    ).toBe(2500);
+  });
+
+  it('falls back to the global rate when the suite type has no dedicated rate', () => {
     const weight = estimateSuiteWeight(
       { key: 'app/new.test.ts', sizeBytes: 10 * 1024 },
-      snapshot,
+      { fallbackMsPerKiB: 100, suiteMs: {} },
+    );
+
+    expect(weight).toBe(1000);
+  });
+
+  it('ignores prototype properties when looking up recorded durations', () => {
+    const weight = estimateSuiteWeight(
+      { key: 'toString', sizeBytes: 10 * 1024 },
+      { fallbackMsPerKiB: 100, suiteMs: {} },
     );
 
     expect(weight).toBe(1000);
@@ -201,6 +248,24 @@ describe('buildSuiteDurationSnapshot', () => {
     expect(snapshot.suiteMs['app/z.test.ts']).toBe(MIN_RECORDED_SUITE_MS + 1);
   });
 
+  it('calibrates separate fallback rates per suite type', () => {
+    const snapshot = buildSuiteDurationSnapshot([
+      { key: 'app/a.test.ts', durationMs: 100, sizeBytes: 1024 },
+      { key: 'app/b.view.test.tsx', durationMs: 2000, sizeBytes: 2 * 1024 },
+      {
+        key: 'app/c.integration.test.ts',
+        durationMs: 1500,
+        sizeBytes: 3 * 1024,
+      },
+    ]);
+
+    expect(snapshot.fallbackMsPerKiBByType).toEqual({
+      integration: 500,
+      unit: 100,
+      view: 1000,
+    });
+  });
+
   it('reports a zero fallback when there is nothing to calibrate from', () => {
     expect(buildSuiteDurationSnapshot([])).toEqual({
       fallbackMsPerKiB: 0,
@@ -210,15 +275,21 @@ describe('buildSuiteDurationSnapshot', () => {
 });
 
 describe('collectMeasurements', () => {
-  it('averages a suite across reports and skips paths outside the root', () => {
+  it('averages a suite across reports and skips invalid, failed, or out-of-root entries', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jest-durations-'));
     const root = '/ci/checkout';
     const first = path.join(dir, 'first.json');
     const second = path.join(dir, 'second.json');
-    const suite = (name: string, startTime: number, endTime: number) => ({
+    const suite = (
+      name: string,
+      startTime: number,
+      endTime: number,
+      status = 'passed',
+    ) => ({
       name,
       startTime,
       endTime,
+      status,
     });
     fs.writeFileSync(
       first,
@@ -226,6 +297,10 @@ describe('collectMeasurements', () => {
         testResults: [
           suite(`${root}/app/a.test.ts`, 0, 1000),
           suite('/elsewhere/b.test.ts', 0, 5000),
+          suite(root, 0, 5000),
+          suite(`${root}/app/failed.test.ts`, 0, 30000, 'failed'),
+          suite(`${root}/app/negative.test.ts`, 5000, 1000),
+          { name: `${root}/app/missing-times.test.ts`, status: 'passed' },
         ],
       }),
     );

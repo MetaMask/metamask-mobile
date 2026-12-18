@@ -1,5 +1,10 @@
 {
-  "fallbackMsPerKiB": 70.791,
+  "fallbackMsPerKiB": 70.824,
+  "fallbackMsPerKiBByType": {
+    "integration": 81.965,
+    "unit": 67.401,
+    "view": 321.407
+  },
   "suiteMs": {
     ".github/scripts/qa-automation/cv-flakiness/cv-flakiness-detection.test.ts": 24764,
     ".github/scripts/qa-automation/cv-flakiness/cv-flakiness-local.test.ts": 7626,
@@ -18,7 +23,6 @@
     "app/components/UI/Bridge/Views/BridgeView/BridgeRecurringBuyView/BridgeRecurringBuyView.view.test.tsx": 68642,
     "app/components/UI/Bridge/Views/BridgeView/BridgeView.balanceFetch.view.test.tsx": 4836,
     "app/components/UI/Bridge/Views/BridgeView/BridgeView.money.view.test.tsx": 8261,
-    "app/components/UI/Bridge/Views/BridgeView/BridgeView.test.tsx": 45085,
     "app/components/UI/Bridge/Views/BridgeView/BridgeView.view.test.tsx": 41472,
     "app/components/UI/Bridge/Views/RecurringOrderDetailsView/RecurringOrderDetailsView.view.test.tsx": 17312,
     "app/components/UI/Bridge/Views/RecurringSwapDetailsView/RecurringSwapDetailsView.view.test.tsx": 14033,
@@ -39,12 +43,9 @@
     "app/components/UI/Card/components/Onboarding/SignUp.test.tsx": 8686,
     "app/components/UI/Card/hooks/useSpendingLimit.test.ts": 7147,
     "app/components/UI/Card/pushProvisioning/hooks/usePushProvisioning.test.ts": 3844,
-    "app/components/UI/Earn/Views/EarnInputView/EarnInputView.test.tsx": 9859,
     "app/components/UI/Earn/Views/EarnInputView/EarnInputView.view.test.tsx": 3530,
     "app/components/UI/Earn/Views/EarnLendingDepositConfirmationView/EarnLendingDepositConfirmationView.test.tsx": 4896,
-    "app/components/UI/Earn/Views/EarnLendingWithdrawalConfirmationView/EarnLendingWithdrawalConfirmationView.test.tsx": 3935,
     "app/components/UI/Earn/Views/EarnMusdConversionEducationView/index.test.tsx": 3741,
-    "app/components/UI/Earn/Views/EarnWithdrawInputView/EarnWithdrawInputView.test.tsx": 6344,
     "app/components/UI/Earn/components/Earnings/EarningsHistory/EarningsHistory.test.tsx": 8107,
     "app/components/UI/HardwareWallet/Swaps/HardwareWalletsSwaps.test.tsx": 6528,
     "app/components/UI/KYC/Kalshi/KalshiOnboarding.test.tsx": 6601,
@@ -75,7 +76,6 @@
     "app/components/UI/Perps/Views/PerpsMarketListView/PerpsMarketListView.view.test.tsx": 4896,
     "app/components/UI/Perps/Views/PerpsOrderRedirect.view.test.tsx": 14044,
     "app/components/UI/Perps/Views/PerpsOrderView/PerpsOrderView.test.tsx": 25699,
-    "app/components/UI/Perps/Views/PerpsOrderView/PerpsOrderView.view.test.tsx": 66125,
     "app/components/UI/Perps/Views/PerpsPositionFlow.view.test.tsx": 10050,
     "app/components/UI/Perps/Views/PerpsProMarketFlow.view.test.tsx": 7741,
     "app/components/UI/Perps/Views/PerpsProMarketView/PerpsOriginalLayout.view.test.tsx": 19998,

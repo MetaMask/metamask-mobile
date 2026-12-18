@@ -12,11 +12,32 @@ export const SNAPSHOT_RELATIVE_PATH = 'scripts/jest/suite-durations.json';
 
 /**
  * Suites faster than this are not stored in the snapshot. The file has one line
- * per recorded suite, so the threshold keeps it to a few hundred lines. The
- * recorded suites carry about 60% of the total duration. The rest are weighted
- * by size, and the unit spread across 10 shards stays under 8% in simulation (heaviest shard within 3% of the mean).
+ * per recorded suite, so the threshold keeps it to a few hundred lines while
+ * covering over half of total suite time; unrecorded suites fall back to a
+ * per-suite-type file-size rate calibrated on the same snapshot.
  */
 export const MIN_RECORDED_SUITE_MS = 3500;
+
+const VIEW_TEST_RE = /\.view(?:\.[^/]+)?\.test\.[^/]+$/i;
+const INTEGRATION_TEST_RE = /\.integration\.test\.[^/]+$/i;
+
+/**
+ * Classifies a repo-relative test path into its Jest runner bucket so size
+ * fallback rates are calibrated per suite type rather than letting fast unit
+ * tests pull down component-view or integration estimates.
+ *
+ * @param {string} key Repo-relative suite path.
+ * @returns {'unit' | 'view' | 'integration'}
+ */
+export function getSuiteType(key) {
+  if (VIEW_TEST_RE.test(key)) {
+    return 'view';
+  }
+  if (INTEGRATION_TEST_RE.test(key)) {
+    return 'integration';
+  }
+  return 'unit';
+}
 
 /**
  * Longest-processing-time greedy bin packing. The heaviest entry goes to the
@@ -59,6 +80,7 @@ export function assignDurationShards(entries, shardCount) {
 /**
  * @typedef {object} SuiteDurationSnapshot
  * @property {number} fallbackMsPerKiB Milliseconds per KiB of source, used for suites missing from `suiteMs`.
+ * @property {Partial<Record<'unit' | 'view' | 'integration', number>>} [fallbackMsPerKiBByType] Per-suite-type fallback rate in ms/KiB.
  * @property {Record<string, number>} suiteMs Recorded duration by repo-relative suite path.
  */
 
@@ -68,11 +90,34 @@ export function assignDurationShards(entries, shardCount) {
  * @returns {number}
  */
 export function estimateSuiteWeight(suite, snapshot) {
-  const recorded = snapshot.suiteMs[suite.key];
-  if (recorded !== undefined) {
-    return recorded;
+  if (Object.hasOwn(snapshot.suiteMs, suite.key)) {
+    const recorded = snapshot.suiteMs[suite.key];
+    if (Number.isFinite(recorded) && recorded > 0) {
+      return recorded;
+    }
   }
-  return Math.max(1, (suite.sizeBytes / 1024) * snapshot.fallbackMsPerKiB);
+  const suiteType = getSuiteType(suite.key);
+  const rate =
+    snapshot.fallbackMsPerKiBByType?.[suiteType] ?? snapshot.fallbackMsPerKiB;
+  if (!Number.isFinite(rate) || rate <= 0) {
+    return 1;
+  }
+  return Math.max(1, (suite.sizeBytes / 1024) * rate);
+}
+
+function calibrateFallbackRate({
+  totalMs,
+  totalKiB,
+  unrecordedMs,
+  unrecordedKiB,
+}) {
+  // The size fallback weights suites that are not recorded, so calibrate it on
+  // those suites. Fall back to every suite when all of them are recorded.
+  const calibrationMs = unrecordedKiB > 0 ? unrecordedMs : totalMs;
+  const calibrationKiB = unrecordedKiB > 0 ? unrecordedKiB : totalKiB;
+  return calibrationKiB > 0
+    ? Number((calibrationMs / calibrationKiB).toFixed(3))
+    : 0;
 }
 
 /**
@@ -82,23 +127,39 @@ export function estimateSuiteWeight(suite, snapshot) {
  * @returns {SuiteDurationSnapshot}
  */
 export function buildSuiteDurationSnapshot(measurements) {
-  let totalMs = 0;
-  let totalKiB = 0;
-  let unrecordedMs = 0;
-  let unrecordedKiB = 0;
-  for (const { durationMs, sizeBytes } of measurements) {
-    totalMs += durationMs;
-    totalKiB += sizeBytes / 1024;
+  const overall = { totalMs: 0, totalKiB: 0, unrecordedMs: 0, unrecordedKiB: 0 };
+  const byType = new Map();
+
+  for (const { key, durationMs, sizeBytes } of measurements) {
+    const sizeKiB = sizeBytes / 1024;
+    const type = getSuiteType(key);
+    const bucket = byType.get(type) ?? {
+      totalMs: 0,
+      totalKiB: 0,
+      unrecordedMs: 0,
+      unrecordedKiB: 0,
+    };
+
+    overall.totalMs += durationMs;
+    overall.totalKiB += sizeKiB;
+    bucket.totalMs += durationMs;
+    bucket.totalKiB += sizeKiB;
     if (durationMs < MIN_RECORDED_SUITE_MS) {
-      unrecordedMs += durationMs;
-      unrecordedKiB += sizeBytes / 1024;
+      overall.unrecordedMs += durationMs;
+      overall.unrecordedKiB += sizeKiB;
+      bucket.unrecordedMs += durationMs;
+      bucket.unrecordedKiB += sizeKiB;
     }
+    byType.set(type, bucket);
   }
 
-  // The size fallback weights suites that are not recorded, so calibrate it on
-  // those suites. Fall back to every suite when all of them are recorded.
-  const calibrationMs = unrecordedKiB > 0 ? unrecordedMs : totalMs;
-  const calibrationKiB = unrecordedKiB > 0 ? unrecordedKiB : totalKiB;
+  const fallbackMsPerKiBByType = {};
+  for (const type of [...byType.keys()].sort()) {
+    const rate = calibrateFallbackRate(byType.get(type));
+    if (rate > 0) {
+      fallbackMsPerKiBByType[type] = rate;
+    }
+  }
 
   const suiteMs = {};
   for (const { key, durationMs } of measurements) {
@@ -114,10 +175,10 @@ export function buildSuiteDurationSnapshot(measurements) {
   }
 
   return {
-    fallbackMsPerKiB:
-      calibrationKiB > 0
-        ? Number((calibrationMs / calibrationKiB).toFixed(3))
-        : 0,
+    fallbackMsPerKiB: calibrateFallbackRate(overall),
+    ...(Object.keys(fallbackMsPerKiBByType).length > 0 && {
+      fallbackMsPerKiBByType,
+    }),
     suiteMs: sortedSuiteMs,
   };
 }
