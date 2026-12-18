@@ -203,6 +203,24 @@ describe('follow connections through Mobile React Query', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('offers retry for a positive count without any usable rows', async () => {
+    const { wrapper, fetchMock } = harness;
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(createFollowingResponse({ following: [], count: 2 })),
+    );
+
+    const { result } = renderHook(() => useFollowedTraders(), { wrapper });
+
+    await waitFor(() =>
+      expect(result.current).toMatchObject({
+        traders: [],
+        count: 2,
+        isComplete: false,
+        error: 'Connections unavailable',
+      }),
+    );
+  });
+
   it('distinguishes cold failure from a confirmed empty list on retry', async () => {
     const { wrapper, fetchMock } = harness;
     fetchMock
