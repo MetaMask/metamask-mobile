@@ -144,3 +144,18 @@ export function getBuybackLabel(card: CollectiblesCard, now: number) {
     count: Math.floor(timeLeftMs / hourMs),
   });
 }
+
+export function getActiveBuybackUsd(
+  buyback: CollectiblesCard['buyback'],
+  now = Date.now(),
+) {
+  if (buyback?.status !== 'available' || buyback.amount === undefined) {
+    return undefined;
+  }
+
+  if (buyback.expiresAt !== undefined && buyback.expiresAt <= now) {
+    return undefined;
+  }
+
+  return usdFromBaseUnits(buyback.amount);
+}

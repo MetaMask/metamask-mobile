@@ -1,4 +1,5 @@
-import { brandColor } from '@metamask/design-tokens';
+import { brandColor, lightTheme } from '@metamask/design-tokens';
+import { Theme } from '@metamask/design-system-twrnc-preset';
 import type { PackCatalogueRequest } from '#app/features/Collectibles/services/clients/CollectiblesApi.types';
 
 export const rarityColors = {
@@ -9,9 +10,16 @@ export const rarityColors = {
 };
 
 export const flameColors = {
-  warm: brandColor.orange200,
-  hot: brandColor.orange300,
-  blazing: brandColor.orange500,
+  [Theme.Light]: {
+    warm: lightTheme.colors.warning.default,
+    hot: brandColor.orange500,
+    blazing: lightTheme.colors.error.default,
+  },
+  [Theme.Dark]: {
+    warm: brandColor.orange200,
+    hot: brandColor.orange300,
+    blazing: brandColor.orange500,
+  },
 };
 
 export const trendingPackOpensThreshold = 20_000;

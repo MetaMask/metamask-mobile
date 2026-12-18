@@ -1,5 +1,5 @@
 import type { QueryKey } from '@metamask/base-data-service';
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 import {
   infiniteQueryOptions,
   queryOptions,

@@ -7,8 +7,8 @@ import {
 } from '#app/features/Collectibles/services/data-services/collectiblesQueryKeys';
 import { useCollectiblesQueryOptions } from '#app/features/Collectibles/hooks/collectibles-api/useCollectiblesQueryOptions';
 
-export function usePackType(packType: string) {
-  const options = useCollectiblesQueryOptions();
+export function usePackType(packType: string, { enabled = true } = {}) {
+  const options = useCollectiblesQueryOptions(enabled);
   const queryClient = useQueryClient();
 
   const placeholderData = queryClient

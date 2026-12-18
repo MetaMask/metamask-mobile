@@ -9,7 +9,7 @@ import type { DataServiceInvalidateQueriesAction } from '@metamask/base-data-ser
 import type { KeyringControllerUnlockEvent } from '@metamask/keyring-controller';
 import type { Messenger } from '@metamask/messenger';
 import type { SnapControllerHandleRequestAction } from '@metamask/snaps-controllers';
-import { isObject } from '@metamask/utils';
+import { isObject } from '@metamask/type-utils';
 import {
   PackPartnerProvider,
   type PackPartnerProviderOptions,
