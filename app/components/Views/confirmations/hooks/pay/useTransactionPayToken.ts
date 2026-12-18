@@ -102,6 +102,7 @@ export function useTransactionPayToken(): {
       const isPredictDepositTransaction = hasTransactionType(transactionMeta, [
         TransactionType.predictDeposit,
         TransactionType.predictDepositAndOrder,
+        TransactionType.predictKalshiDeposit,
       ]);
 
       if (isPredictDepositTransaction && transactionMeta) {
