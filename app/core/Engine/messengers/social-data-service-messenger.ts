@@ -3,8 +3,8 @@ import {
   type MessengerActions,
   type MessengerEvents,
 } from '@metamask/messenger';
-import type { SocialDataServiceMessenger } from '#app/core/Social/SocialDataService';
-import { SOCIAL_DATA_SERVICE_NAME } from '#app/core/Social/queries/socialQuery';
+import type { SocialDataServiceMessenger } from '#app/core/Social';
+import { SOCIAL_DATA_SERVICE_NAME } from '#app/constants/data-services';
 import type { RootMessenger } from '../types';
 
 /** Delegate only the bearer lookup; Social never initiates sign-in. */

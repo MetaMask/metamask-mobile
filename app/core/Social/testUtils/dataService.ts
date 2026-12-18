@@ -10,7 +10,7 @@ import {
   SocialDataService,
   type SocialDataServiceMessenger,
 } from '../SocialDataService';
-import type { SocialScope } from '../session';
+import type { SocialScope } from '../session/viewer';
 
 export const viewer = { generation: 1, profileId: 'viewer' };
 
@@ -42,7 +42,7 @@ export function buildTestService(): TestService {
   );
   const service = new SocialDataService({
     messenger: getSocialDataServiceMessenger(serviceRoot),
-    baseUrl: 'https://social.example.invalid/',
+    baseUrl: 'https://social.example.invalid///',
     fetch: request,
     getScope: (): SocialScope => ({ ...viewer, ready: true }),
   });

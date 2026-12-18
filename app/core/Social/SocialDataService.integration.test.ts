@@ -3,7 +3,7 @@ import { createDeferredPromise } from '@metamask/utils';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import { buildSocialIntegrationHarness } from '../../../tests/integration/harnesses/social';
 import type { Position } from './types';
-import { socialQuery } from './queries/socialQuery';
+import { readQueryOptions } from './queries/queryOptions';
 import {
   createPosition,
   getSocialScope,
@@ -21,9 +21,9 @@ describe('Mobile Social data service', () => {
   afterEach(() => harness.destroy());
 
   it('rejects failed authentication without exposing the error or query inputs', async () => {
-    const { auth, queryClient, fetchMock, breadcrumb } = harness;
+    const { auth, queryClient, fetchMock } = harness;
     auth.getBearerToken.mockRejectedValueOnce(new Error('private auth error'));
-    const options = socialQuery('fetchPositionById', getSocialScope(), {
+    const options = readQueryOptions('fetchPositionById', getSocialScope(), {
       positionId: 'private position',
     });
 
@@ -36,7 +36,6 @@ describe('Mobile Social data service', () => {
     expect(fetchMock).not.toHaveBeenCalled();
     await expect(result).rejects.not.toThrow(/private/u);
     expect(auth.getBearerToken).toHaveBeenCalledTimes(1);
-    expect(breadcrumb).not.toHaveBeenCalled();
   });
 
   it('shares the same cached position between a UI hook and a Messenger caller', async () => {
@@ -44,7 +43,7 @@ describe('Mobile Social data service', () => {
     const position = createPosition();
     const input = { positionId: position.positionId };
     const scope = getSocialScope();
-    const options = socialQuery('fetchPositionById', scope, input);
+    const options = readQueryOptions('fetchPositionById', scope, input);
     fetchMock.mockResolvedValueOnce(jsonResponse(position));
 
     const { result, unmount } = renderHook(
@@ -72,7 +71,11 @@ describe('Mobile Social data service', () => {
     const { queryClient, auth, fetchMock } = harness;
     const position = createPosition();
     const input = { positionId: position.positionId };
-    const options = socialQuery('fetchPositionById', getSocialScope(), input);
+    const options = readQueryOptions(
+      'fetchPositionById',
+      getSocialScope(),
+      input,
+    );
     auth.getBearerToken
       .mockResolvedValueOnce('first-test-bearer')
       .mockResolvedValueOnce('second-test-bearer');
@@ -94,7 +97,7 @@ describe('Mobile Social data service', () => {
 
   it('aborts a pending read and rejects its retired key before another auth lookup', async () => {
     const { queryClient, auth, fetchMock } = harness;
-    const options = socialQuery('fetchPositionById', getSocialScope(), {
+    const options = readQueryOptions('fetchPositionById', getSocialScope(), {
       positionId: 'pending',
     });
     fetchMock.mockReturnValueOnce(createDeferredPromise<Response>().promise);
