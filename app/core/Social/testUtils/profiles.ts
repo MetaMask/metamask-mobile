@@ -10,7 +10,7 @@ import type {
   SwapCommentAuthor,
   TraderProfileResponse,
   UnfollowResponse,
-} from '../client/types';
+} from '../types';
 
 export const createProfileAccount = (
   account: string,

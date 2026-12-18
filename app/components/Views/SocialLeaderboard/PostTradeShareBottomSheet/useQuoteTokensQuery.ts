@@ -38,7 +38,7 @@ export const usePrefetchQuoteTokens = (enabled: boolean): void => {
   useEffect(() => {
     if (allowed && isSocialReady() && scope === getSocialScope()) {
       ReactQueryService.queryClient
-        .prefetchQuery(quoteTokensOptions(scope))
+        .query(quoteTokensOptions(scope))
         .catch(() => undefined);
     }
   }, [allowed, scope]);

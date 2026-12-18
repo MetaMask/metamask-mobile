@@ -1,16 +1,23 @@
 import { createElement, type ReactNode } from 'react';
-import { act, renderHook, waitFor } from '@testing-library/react-native';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  act,
+  cleanup,
+  renderHook,
+  waitFor,
+} from '@testing-library/react-native';
+import { QueryClientProvider } from '@tanstack/react-query';
+import ReactQueryService from '#app/core/ReactQueryService';
 import { traderProfileOptions } from '#app/core/Social';
 import {
   clearSocialTestSession,
   createTraderProfileResponse,
   jsonResponse,
+  resetSocialSession,
   setupSocialTestSession,
 } from '#app/core/Social/testUtils';
 import { useTraderProfile } from './useTraderProfile';
 
-const mockClient = new QueryClient();
+const { queryClient: mockClient } = ReactQueryService;
 const mockFollow = jest.fn();
 const mockToggle = jest.fn();
 jest.mock('#app/components/hooks/useFollowToggle', () => ({
@@ -20,14 +27,9 @@ jest.mock('#app/core/Engine', () => ({
   __esModule: true,
   default: { context: {} },
 }));
-jest.mock('#app/core/ReactQueryService', () => ({
-  __esModule: true,
-  default: {
-    get queryClient() {
-      return mockClient;
-    },
-  },
-}));
+jest.mock('#app/core/Engine/Engine', () =>
+  jest.requireMock('#app/core/Engine'),
+);
 
 const wrapper = ({ children }: { children: ReactNode }) =>
   createElement(QueryClientProvider, { client: mockClient }, children);
@@ -50,6 +52,7 @@ describe('useTraderProfile', () => {
   });
 
   afterEach(() => {
+    cleanup();
     clearSocialTestSession();
     mockClient.clear();
     jest.restoreAllMocks();
@@ -77,9 +80,9 @@ describe('useTraderProfile', () => {
 
   it('shows exactly the updated follower count on each stacked screen and reconciles on refresh', async () => {
     const { queryKey } = traderProfileOptions(id);
-    mockClient.setQueryData(queryKey, profile);
     const first = renderHook(() => useTraderProfile(id), { wrapper });
     const second = renderHook(() => useTraderProfile(id), { wrapper });
+    await waitFor(() => expect(second.result.current.profile).toEqual(profile));
 
     act(() => {
       mockClient.setQueryData(queryKey, { ...profile, followerCount: 2 });
@@ -89,22 +92,22 @@ describe('useTraderProfile', () => {
       expect(first.result.current.profile?.followerCount).toBe(2);
       expect(second.result.current.profile?.followerCount).toBe(2);
     });
-    expect(globalThis.fetch).not.toHaveBeenCalled();
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
     await act(async () => {
       await second.result.current.refresh();
     });
     await waitFor(() => expect(first.result.current.profile).toEqual(profile));
-    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    expect(globalThis.fetch).toHaveBeenCalledTimes(2);
   });
 
   it.each([401, 403, 404, 410, 429])(
     'reports HTTP %s and only retains a profile for temporary errors',
     async (status) => {
-      mockClient.setQueryData(traderProfileOptions(id).queryKey, profile);
+      const { result } = renderHook(() => useTraderProfile(id), { wrapper });
+      await waitFor(() => expect(result.current.profile).toEqual(profile));
       jest
         .mocked(globalThis.fetch)
         .mockResolvedValueOnce(jsonResponse({}, status));
-      const { result } = renderHook(() => useTraderProfile(id), { wrapper });
 
       await act(async () => {
         await result.current.refresh();
@@ -112,21 +115,27 @@ describe('useTraderProfile', () => {
 
       await waitFor(() => expect(result.current.error).not.toBeNull());
       expect(result.current.profile).toEqual(status === 429 ? profile : null);
-      expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+      expect(globalThis.fetch).toHaveBeenCalledTimes(2);
     },
   );
 
-  it('skips empty IDs and signed-out reads, including manual refresh', async () => {
-    const empty = renderHook(() => useTraderProfile(''), { wrapper });
-    act(() => clearSocialTestSession());
-    const signedOut = renderHook(() => useTraderProfile(id), { wrapper });
+  it.each([
+    { target: '', signedIn: true },
+    { target: id, signedIn: false },
+  ])(
+    'skips automatic and manual reads for %p',
+    async ({ target, signedIn }) => {
+      if (!signedIn) {
+        resetSocialSession();
+      }
+      const { result } = renderHook(() => useTraderProfile(target), {
+        wrapper,
+      });
 
-    await act(async () => {
-      await empty.result.current.refresh();
-      await signedOut.result.current.refresh();
-    });
+      await act(async () => result.current.refresh());
 
-    expect(globalThis.fetch).not.toHaveBeenCalled();
-    expect(signedOut.result.current.profile).toBeNull();
-  });
+      expect(globalThis.fetch).not.toHaveBeenCalled();
+      expect(result.current.profile).toBeNull();
+    },
+  );
 });

@@ -1,9 +1,12 @@
 import { createDeferredPromise } from '@metamask/utils';
+import { act, waitFor } from '@testing-library/react-native';
 import Logger from '#app/util/Logger';
 import type { CopyTradeIntent } from '../domain/copyTradeIntent';
 import {
   clearSocialTestSession,
   createCopyTradeIntentResponse,
+  getSocialScope,
+  SocialApiError,
   setupSocialTestSession,
   spyOnCopyTradeIntent,
 } from '../testUtils';
@@ -28,8 +31,8 @@ describe('postCopyTradeIntent', () => {
   let mockCreateIntent: ReturnType<typeof spyOnCopyTradeIntent>;
 
   beforeEach(async () => {
-    await setupSocialTestSession();
     mockCreateIntent = spyOnCopyTradeIntent();
+    await setupSocialTestSession();
     jest.mocked(Logger.error).mockReset();
   });
 
@@ -47,10 +50,11 @@ describe('postCopyTradeIntent', () => {
     pending.resolve(response);
 
     expect(result).toBeUndefined();
-    expect(mockCreateIntent).toHaveBeenCalledWith(
-      { origin, copierAccount: { caip10: copierAccount.caip10 }, execution },
-      { signal: expect.any(AbortSignal), deadline: expect.any(Number) },
-    );
+    expect(mockCreateIntent).toHaveBeenCalledWith(getSocialScope(), {
+      origin,
+      copierAccount: { caip10: copierAccount.caip10 },
+      execution,
+    });
   });
 
   it('skips an ineligible trade', () => {
@@ -59,18 +63,35 @@ describe('postCopyTradeIntent', () => {
     expect(mockCreateIntent).not.toHaveBeenCalled();
   });
 
-  it('isolates a rejected request without reporting the HTTP attempt twice', async () => {
+  it('reports a rejected command once without exposing private details', async () => {
     mockCreateIntent.mockRejectedValue(
-      Object.assign(new Error('private detail'), {
-        socialAttempt: true,
-        httpStatus: 503,
-      }),
+      Object.assign(new Error('private detail'), { httpStatus: 503 }),
     );
 
     postCopyTradeIntent(buildIntent);
-    await Promise.resolve();
 
+    await waitFor(() => expect(Logger.error).toHaveBeenCalledTimes(1));
+    expect(Logger.error).toHaveBeenCalledWith(
+      new Error('Social operation failed'),
+      {
+        tags: {
+          feature: 'social',
+          operation: 'create_copy_trade_intent',
+          kind: 'http',
+          httpStatus: 503,
+        },
+      },
+    );
     expect(mockCreateIntent).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a cancelled intent when the viewer retires', async () => {
+    mockCreateIntent.mockRejectedValue(
+      new SocialApiError('cancellation', true),
+    );
+
+    await act(async () => postCopyTradeIntent(buildIntent));
+
     expect(Logger.error).not.toHaveBeenCalled();
   });
 

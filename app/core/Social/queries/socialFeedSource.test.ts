@@ -1,5 +1,5 @@
 import type { CaipAssetType } from '@metamask/utils';
-import type { FeedItem } from '../client/types';
+import type { FeedItem } from '../types';
 import type { SocialFeedRealtimeScope } from '../realtime/SocialRealtime';
 import { createTraderFeedItem, createFeedActor } from '../testUtils';
 import { FEED_CAIP2_CHAINS } from './feedConstants';

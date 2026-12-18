@@ -41,12 +41,20 @@ describe('useLogSocialQueryError', () => {
     expect(addBreadcrumb).toHaveBeenCalledTimes(1);
   });
 
-  it('does not re-report an HTTP attempt surfaced by a query', () => {
-    const error = Object.assign(new HttpError(404), { socialAttempt: true });
+  it('reports HTTP failures once without exposing the error message', () => {
+    const error = new HttpError(404, 'private details');
 
     renderHook(() => useLogSocialQueryError(error, context));
 
-    expect(Logger.error).not.toHaveBeenCalled();
-    expect(addBreadcrumb).not.toHaveBeenCalled();
+    expect(Logger.error).toHaveBeenCalledTimes(1);
+    expect(addBreadcrumb).toHaveBeenCalledWith({
+      category: 'social_service',
+      level: 'error',
+      data: {
+        operation: context.operation,
+        kind: 'http',
+        httpStatus: 404,
+      },
+    });
   });
 });
