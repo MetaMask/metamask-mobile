@@ -1467,7 +1467,17 @@ describe('PredictOrderFlow', () => {
       await openSheet();
 
       await screen.findByText('Balance unavailable');
-      expect(screen.getByText('Try again')).toBeOnTheScreen();
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.QUICK_AMOUNT('max')),
+      ).toBeDisabled();
+      mockPredictNextMessenger(async (action: string) =>
+        action === 'PredictPortfolioService:getBalance'
+          ? new Promise(() => undefined)
+          : Promise.resolve(undefined),
+      );
+      fireEvent.press(screen.getByText('Try again'));
+      await screen.findByText('Loading balance…');
+      expect(screen.queryByText('Try again')).toBeNull();
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.QUICK_AMOUNT('max')),
       ).toBeDisabled();

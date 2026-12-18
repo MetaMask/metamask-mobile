@@ -1544,7 +1544,9 @@ export const PredictOrderFlowSheet = ({
                     <OrderSummaryRows
                       balance={balanceLabel}
                       onRetry={
-                        !balance && !balanceQuery.isPending
+                        !balance &&
+                        !balanceQuery.isPending &&
+                        !balanceQuery.isFetching
                           ? refreshBalance
                           : undefined
                       }
