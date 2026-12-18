@@ -100,9 +100,16 @@ jest.mock('../../../../selectors/keyringController', () => ({
   selectIsUnlocked: () => mockIsUnlocked,
 }));
 
+jest.mock('#app/core/Social', () => ({
+  ...jest.requireActual('#app/core/Social'),
+  useSocialReady: () => mockIsUnlocked,
+  isSocialReady: () => mockIsUnlocked,
+}));
+
 const mockUseQuery = jest.fn();
 const mockRefetchViewerProfile = jest.fn();
-jest.mock('@metamask/react-data-query', () => ({
+jest.mock('@tanstack/react-query', () => ({
+  ...jest.requireActual('@tanstack/react-query'),
   useQuery: (options: unknown) => mockUseQuery(options),
 }));
 
