@@ -81,6 +81,20 @@ const createWrapper =
 
 const summaryKey = ['PredictPortfolioService:getPortfolioSummary', KALSHI];
 
+const renderDisabled = (
+  cached?: PredictPortfolioSummary,
+  access: Partial<typeof mockAccess> = {},
+  queryClient = createClient(),
+) => {
+  if (cached) queryClient.setQueryData(summaryKey, cached);
+  mockAccess.enabled = false;
+  mockAccess.checking = access.checking ?? false;
+  mockAccess.canUseCachedSummary = access.canUseCachedSummary ?? true;
+  return renderHook(() => usePredictPortfolioValue({ venueId: KALSHI }), {
+    wrapper: createWrapper(queryClient),
+  }).result;
+};
+
 describe('next usePredictPortfolioValue', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -139,15 +153,7 @@ describe('next usePredictPortfolioValue', () => {
   });
 
   it('shows a cached positive Summary while access is disabled without reading', () => {
-    const queryClient = createClient();
-    queryClient.setQueryData(summaryKey, summary());
-    mockAccess.enabled = false;
-
-    const { result } = renderHook(
-      () => usePredictPortfolioValue({ venueId: KALSHI }),
-      { wrapper: createWrapper(queryClient) },
-    );
-
+    const result = renderDisabled(summary());
     expect(result.current).toEqual({ status: 'ready', valueUsd: 432.9 });
     expect(messengerCall).not.toHaveBeenCalled();
   });
@@ -166,16 +172,7 @@ describe('next usePredictPortfolioValue', () => {
   ] as const)(
     'hides a cached Summary for %s while access is disabled',
     (_case, canUseCachedSummary, cached) => {
-      const queryClient = createClient();
-      queryClient.setQueryData(summaryKey, cached);
-      mockAccess.enabled = false;
-      mockAccess.canUseCachedSummary = canUseCachedSummary;
-
-      const { result } = renderHook(
-        () => usePredictPortfolioValue({ venueId: KALSHI }),
-        { wrapper: createWrapper(queryClient) },
-      );
-
+      const result = renderDisabled(cached, { canUseCachedSummary });
       expect(result.current).toEqual({ status: 'unavailable' });
       expect(messengerCall).not.toHaveBeenCalled();
     },
@@ -188,28 +185,13 @@ describe('next usePredictPortfolioValue', () => {
       '503',
     );
     messengerCall.mockClear();
-    mockAccess.enabled = false;
-
-    const { result } = renderHook(
-      () => usePredictPortfolioValue({ venueId: KALSHI }),
-      { wrapper: createWrapper(queryClient) },
-    );
-
+    const result = renderDisabled(undefined, {}, queryClient);
     expect(result.current).toEqual({ status: 'unavailable' });
     expect(messengerCall).not.toHaveBeenCalled();
   });
 
   it('keeps loading precedence over a cached Summary while checking', () => {
-    const queryClient = createClient();
-    queryClient.setQueryData(summaryKey, summary());
-    mockAccess.enabled = false;
-    mockAccess.checking = true;
-
-    const { result } = renderHook(
-      () => usePredictPortfolioValue({ venueId: KALSHI }),
-      { wrapper: createWrapper(queryClient) },
-    );
-
+    const result = renderDisabled(summary(), { checking: true });
     expect(result.current).toEqual({ status: 'loading' });
     expect(messengerCall).not.toHaveBeenCalled();
   });

@@ -36,13 +36,11 @@ const usePortfolioOwner = (key: string, active: boolean) => {
     const current = client.getQueryData<string>(ownerKey);
     if (current === key) return;
     if (current) {
+      const cache = client.getQueryCache();
       for (const queryKey of portfolioQueryFamilies(KALSHI_VENUE_ID)) {
         // resetQueries would also refetch observers still detaching from the
         // previous wallet, before the new wallet has passed the check.
-        client
-          .getQueryCache()
-          .findAll({ queryKey })
-          .forEach((query) => query.reset());
+        cache.findAll({ queryKey }).forEach((query) => query.reset());
       }
     }
     client.setQueryData(ownerKey, key);
@@ -59,9 +57,8 @@ export const useWalletHomePortfolioAccess = (venueId?: PredictVenueId) => {
   const unlocked = useSelector(selectIsUnlocked);
   const { step, onboardingState, recordedState, read } =
     useKalshiOnboardingState();
-  const readiness = getKalshiAccountReadiness(
-    step ? onboardingState : recordedState,
-  );
+  const kycState = step ? onboardingState : recordedState;
+  const readiness = getKalshiAccountReadiness(kycState);
   const canCheck = Boolean(
     venueId === KALSHI_VENUE_ID &&
       owner &&
@@ -87,8 +84,8 @@ export const useWalletHomePortfolioAccess = (venueId?: PredictVenueId) => {
     retry: false,
     staleTime: 60_000,
     gcTime: 0,
-    // ReactQueryService can publish focus before React commits the locked
-    // tree; this authenticated read waits for unlock through `canCheck`.
+    // Authenticated reads wait for unlock through `canCheck`, including focus
+    // events published before React commits a lock.
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
@@ -140,11 +137,8 @@ export const useWalletHomePortfolioAccess = (venueId?: PredictVenueId) => {
     if (!canCheck) return;
     // Only an explicit account refusal contradicts a previous activation.
     // Dropping it enables the shared lookup for every mounted observer.
-    if (readiness === 'ready') {
-      recordKalshiOnboardingStatus(owner, undefined);
-    } else {
-      refreshAccount?.({ cancelRefetch: false }).catch(() => undefined);
-    }
+    if (readiness === 'ready') recordKalshiOnboardingStatus(owner, undefined);
+    else refreshAccount?.({ cancelRefetch: false }).catch(() => undefined);
   }, [canCheck, owner, readiness, refreshAccount]);
   return {
     enabled,

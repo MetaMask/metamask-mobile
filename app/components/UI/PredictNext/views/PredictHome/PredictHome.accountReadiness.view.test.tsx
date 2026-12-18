@@ -2,6 +2,7 @@ import '../../../../../../tests/component-view/mocks';
 import React from 'react';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { focusManager, onlineManager } from '@tanstack/react-query';
+import { createDeferredPromise } from '@metamask/utils';
 import { Text } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
@@ -330,16 +331,11 @@ describe('Predict Home account readiness', () => {
   });
 
   it('settles Predict Home after Wallet Home rechecks a refused account', async () => {
-    configurePredictNextFeeds({ summary: EMPTY_SUMMARY });
-    let resolveRecheck: (status: KalshiOnboardingStatus) => void = () =>
-      undefined;
-    const recheckStatus = new Promise<KalshiOnboardingStatus>((resolve) => {
-      resolveRecheck = resolve;
-    });
+    const recheck = createDeferredPromise<KalshiOnboardingStatus>();
     const lookup = jest
       .spyOn(KalshiOnboardingClient.prototype, 'getStatus')
       .mockResolvedValueOnce({ state: 'active' })
-      .mockReturnValueOnce(recheckStatus);
+      .mockReturnValueOnce(recheck.promise);
     const queryClient = createComponentViewQueryClient();
     const view = renderPredictNext(false, {
       queryClient,
@@ -347,12 +343,10 @@ describe('Predict Home account readiness', () => {
       extra: WalletHomeValueProbe,
     });
 
-    await waitFor(() =>
-      expect(view.getByTestId('wallet-home-value')).toHaveTextContent('ready'),
-    );
-    await waitFor(() =>
-      expect(view.getByTestId(Ids.BALANCE_AMOUNT)).toHaveTextContent('$0.00'),
-    );
+    await waitFor(() => {
+      expect(view.getByTestId('wallet-home-value')).toHaveTextContent('ready');
+      expect(view.getByTestId(Ids.BALANCE_AMOUNT)).toHaveTextContent('$0.00');
+    });
     expect(lookup).toHaveBeenCalledTimes(1);
 
     configurePredictNextFeeds({
@@ -368,14 +362,12 @@ describe('Predict Home account readiness', () => {
     expect(view.getByTestId(Ids.BALANCE_LOADING)).toBeOnTheScreen();
 
     configurePredictNextFeeds({ summary: EMPTY_SUMMARY });
-    await act(async () => resolveRecheck({ state: 'active' }));
+    await act(async () => recheck.resolve({ state: 'active' }));
 
-    await waitFor(() =>
-      expect(view.getByTestId('wallet-home-value')).toHaveTextContent('ready'),
-    );
-    await waitFor(() =>
-      expect(view.getByTestId(Ids.BALANCE_AMOUNT)).toHaveTextContent('$0.00'),
-    );
+    await waitFor(() => {
+      expect(view.getByTestId('wallet-home-value')).toHaveTextContent('ready');
+      expect(view.getByTestId(Ids.BALANCE_AMOUNT)).toHaveTextContent('$0.00');
+    });
     expect(view.queryByTestId(Ids.BALANCE_LOADING)).not.toBeOnTheScreen();
     expect(lookup).toHaveBeenCalledTimes(2);
   });
@@ -394,19 +386,14 @@ describe('Predict Home account readiness', () => {
     });
 
     await view.findByTestId(Ids.ACCOUNT_STATUS_UNAVAILABLE);
-    await waitFor(() =>
-      expect(readActions(READ_DEVICE_AUTH).length).toBeGreaterThan(0),
-    );
-    await waitFor(() =>
+    await waitFor(() => {
+      expect(readActions(READ_DEVICE_AUTH).length).toBeGreaterThan(0);
       expect(
         queryClient
           .getQueryCache()
           .findAll({ queryKey: ['predict.kalshi.account'] })
           .every((query) => query.state.fetchStatus === 'idle'),
-      ).toBe(true),
-    );
-    await act(async () => {
-      await Promise.resolve();
+      ).toBe(true);
     });
     const readsBefore = readActions(READ_DEVICE_AUTH).length;
     const keyring = createEngineStateHarness(view.store, 'KeyringController');
@@ -422,9 +409,7 @@ describe('Predict Home account readiness', () => {
         onlineManager.setOnline(false);
         onlineManager.setOnline(true);
       });
-      await act(async () => {
-        await Promise.resolve();
-      });
+      await act(async () => Promise.resolve());
     } finally {
       keyring.cleanup();
       focusManager.setFocused(wasFocused);

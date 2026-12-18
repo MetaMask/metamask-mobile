@@ -331,26 +331,22 @@ describe('PredictHomeSection', () => {
         .spyOn(KalshiOnboardingClient.prototype, 'getStatus')
         .mockResolvedValueOnce({ state: 'none' })
         .mockResolvedValueOnce({ state: 'active' });
-      try {
-        const view = renderSection({
-          predictConfig: KALSHI_ONLY,
-          unknownAccount: true,
-        });
-        await waitFor(() => expect(totalOf(view).status).toBe('unavailable'));
-        expect(lookup).toHaveBeenCalledTimes(1);
-        expect(portfolioReads()).toEqual([]);
-        await act(async () => {
-          await sectionRef.current?.refresh();
-        });
-        await waitFor(() => expect(totalOf(view).status).toBe('ready'));
-        expect(lookup).toHaveBeenCalledTimes(2);
-        expect(portfolioReads().sort()).toEqual([
-          'PredictPortfolioService:getPortfolioSummary',
-          'PredictPortfolioService:getPositions',
-        ]);
-      } finally {
-        lookup.mockRestore();
-      }
+      const view = renderSection({
+        predictConfig: KALSHI_ONLY,
+        unknownAccount: true,
+      });
+      await waitFor(() => expect(totalOf(view).status).toBe('unavailable'));
+      expect(lookup).toHaveBeenCalledTimes(1);
+      expect(portfolioReads()).toEqual([]);
+      await act(async () => {
+        await sectionRef.current?.refresh();
+      });
+      await waitFor(() => expect(totalOf(view).status).toBe('ready'));
+      expect(lookup).toHaveBeenCalledTimes(2);
+      expect(portfolioReads().sort()).toEqual([
+        'PredictPortfolioService:getPortfolioSummary',
+        'PredictPortfolioService:getPositions',
+      ]);
     });
 
     it('renders the open Positions and the Summary PnL, and totals the Summary exactly', async () => {
