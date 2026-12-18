@@ -12,7 +12,7 @@ import {
   type SocialScope,
 } from '#app/core/Social';
 import { useNetworkTier } from '#app/hooks/useNetworkTier';
-import { formatSocialQueryErrorMessage } from '#app/components/UI/SocialLeaderboard/errors/formatSocialQueryErrorMessage';
+import { ensureError } from '#app/util/errorUtils';
 import { isProfileVerified } from '#app/components/UI/SocialFeed/utils/profileVerified';
 
 /** Single-page connections share row presentation, never viewer membership. */
@@ -65,9 +65,11 @@ export function useConnectionPage<
     count: page?.count,
     complete,
     isLoading: loading,
-    error:
-      formatSocialQueryErrorMessage(error) ??
-      (unavailable ? 'Connections unavailable' : null),
+    error: error
+      ? ensureError(error).message
+      : unavailable
+        ? 'Connections unavailable'
+        : null,
     refresh,
   };
 }
