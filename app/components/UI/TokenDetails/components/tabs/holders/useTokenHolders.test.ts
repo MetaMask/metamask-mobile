@@ -1,47 +1,34 @@
 import React from 'react';
-import { act, renderHook, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  cleanup,
+  renderHook,
+  waitFor,
+} from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { FeedItem } from '@metamask/social-controllers';
+import { tokenHoldersOptions, type FeedItem } from '#app/core/Social';
+import {
+  createTokenHoldersPage,
+  jsonResponse,
+} from '#app/core/Social/testUtils';
 import type { CaipAssetType } from '@metamask/utils';
 import { useSelector } from 'react-redux';
-import { useLogSocialQueryError } from '../../../../../../util/social/socialServiceTelemetry';
-import { TOKEN_HOLDERS_FIXTURE } from './tokenHolders.fixture';
-import {
-  fetchTokenHoldersPage,
-  type TokenHoldersPage,
-} from './tokenHoldersQueries';
 import { useTokenHolders } from './useTokenHolders';
 
 jest.mock('react-redux', () => ({
   useSelector: jest.fn(() => true),
 }));
 
-jest.mock('../../../../../../util/social/socialServiceTelemetry', () => ({
-  useLogSocialQueryError: jest.fn(),
-  formatSocialQueryErrorMessage: (error: unknown) =>
-    error ? (error instanceof Error ? error.message : String(error)) : null,
-}));
-
-jest.mock('./tokenHoldersQueries', () => {
-  const actual = jest.requireActual('./tokenHoldersQueries');
-  return { ...actual, fetchTokenHoldersPage: jest.fn() };
-});
-
 const mockUseSelector = jest.mocked(useSelector);
-const mockUseLogSocialQueryError = jest.mocked(useLogSocialQueryError);
-const mockFetchPage = jest.mocked(fetchTokenHoldersPage);
+const TOKEN_HOLDERS_FIXTURE = createTokenHoldersPage();
+let mockFetchPage: jest.SpiedFunction<typeof fetch>;
 
-const assetId =
-  'eip155:1/erc20:0x6982508145454ce325ddbe47a25d4ec3d2311933' as CaipAssetType;
+const assetId: CaipAssetType =
+  'eip155:1/erc20:0x6982508145454ce325ddbe47a25d4ec3d2311933';
 
-const createWrapper = () => {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: 0 } },
-  });
-  const wrapper = ({ children }: { children: React.ReactNode }) =>
-    React.createElement(QueryClientProvider, { client }, children);
-  return { client, wrapper };
-};
+let client: QueryClient;
+const wrapper = ({ children }: { children: React.ReactNode }) =>
+  React.createElement(QueryClientProvider, { client }, children);
 
 /** A fixture row, optionally reshaped to exercise one field. */
 const holder = (
@@ -52,23 +39,30 @@ const holder = (
   ...overrides,
 });
 
-const page = (items: FeedItem[], hasMore = false): TokenHoldersPage => ({
-  items,
-  pagination: { hasMore },
-});
+const page = (items: FeedItem[], hasMore = false): Response =>
+  jsonResponse({
+    items,
+    pagination: { hasMore },
+  });
 
 const renderTokenHolders = (
   options: Parameters<typeof useTokenHolders>[0] = { assetId },
-) =>
-  renderHook(() => useTokenHolders(options), {
-    wrapper: createWrapper().wrapper,
-  });
+) => renderHook(() => useTokenHolders(options), { wrapper });
 
 describe('useTokenHolders', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    client = new QueryClient();
     mockUseSelector.mockReturnValue(true);
-    mockFetchPage.mockResolvedValue(page(TOKEN_HOLDERS_FIXTURE.items));
+    mockFetchPage = jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(page(TOKEN_HOLDERS_FIXTURE.items));
+  });
+
+  afterEach(() => {
+    cleanup();
+    mockFetchPage.mockRestore();
+    client.clear();
   });
 
   it('requests the holders of the asset it was given', async () => {
@@ -76,8 +70,10 @@ describe('useTokenHolders', () => {
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(mockFetchPage).toHaveBeenCalledWith(
-      assetId,
-      expect.objectContaining({ page: 1 }),
+      expect.stringMatching(
+        new RegExp(`/positions/${encodeURIComponent(assetId)}$`, 'u'),
+      ),
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
   });
 
@@ -131,23 +127,17 @@ describe('useTokenHolders', () => {
     expect(result.current.isLoading).toBe(false);
   });
 
-  it('reports a normalised error and logs it', async () => {
-    mockFetchPage.mockRejectedValue(new Error('holders route exploded'));
+  it('reports a failed request without forwarding the server response', async () => {
+    mockFetchPage.mockResolvedValue(
+      jsonResponse({ message: 'private detail' }, 429),
+    );
 
     const { result } = renderTokenHolders();
 
-    await waitFor(() =>
-      expect(result.current.error).toBe('holders route exploded'),
-    );
+    await waitFor(() => expect(result.current.error).not.toBeNull());
+    expect(result.current.error).not.toContain('private detail');
     expect(result.current.rows).toStrictEqual([]);
-    expect(mockUseLogSocialQueryError).toHaveBeenCalledWith(
-      expect.any(Error),
-      expect.objectContaining({
-        source: 'useTokenHolders',
-        operation: 'fetch_token_holders',
-        queryParams: { assetId },
-      }),
-    );
+    expect(mockFetchPage).toHaveBeenCalledTimes(1);
   });
 
   it('does not offer another page once the route says there are no more', async () => {
@@ -174,8 +164,8 @@ describe('useTokenHolders', () => {
     expect(result.current.hasNextPage).toBe(false);
     expect(mockFetchPage).toHaveBeenNthCalledWith(
       2,
-      assetId,
-      expect.objectContaining({ page: 2 }),
+      expect.stringContaining(`${encodeURIComponent(assetId)}?page=2`),
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
   });
 
@@ -206,5 +196,23 @@ describe('useTokenHolders', () => {
 
     await waitFor(() => expect(result.current.rows).toHaveLength(1));
     expect(result.current.rows[0].core.positionId).toBe('page-1-again');
+  });
+
+  it('restarts at page one on refresh after the head was evicted', async () => {
+    client.setQueryData(tokenHoldersOptions(assetId).queryKey, {
+      pages: [TOKEN_HOLDERS_FIXTURE],
+      pageParams: [8],
+    });
+    const { result } = renderHook(() => useTokenHolders({ assetId }), {
+      wrapper,
+    });
+
+    await act(async () => result.current.refresh());
+
+    expect(mockFetchPage).toHaveBeenCalledTimes(1);
+    expect(mockFetchPage.mock.calls[0][0]).not.toContain('?page=');
+    expect(
+      client.getQueryData(tokenHoldersOptions(assetId).queryKey)?.pageParams,
+    ).toEqual([1]);
   });
 });

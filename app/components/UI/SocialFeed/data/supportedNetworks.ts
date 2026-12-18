@@ -1,12 +1,14 @@
-import { useQuery } from '@metamask/react-data-query';
-import type { SupportedNetworksResponse } from '@metamask/social-controllers';
+import { useQuery } from '@tanstack/react-query';
 import type { CaipChainId } from '@metamask/utils';
-import { FEED_CAIP2_CHAINS } from './feed-constants';
-
-/** Query key of `SocialService:fetchSupportedNetworks` (the action name). */
-export const SUPPORTED_NETWORKS_QUERY_KEY = [
-  'SocialService:fetchSupportedNetworks',
-] as const;
+import {
+  FEED_CAIP2_CHAINS,
+  isTraderDataUnavailable,
+  supportedNetworksOptions,
+  useSocialReady,
+  useSocialScope,
+  type SupportedNetworksResponse,
+} from '#app/core/Social';
+import { useNetworkTier } from '#app/hooks/useNetworkTier';
 
 /**
  * The chains social-api serves: the networks it reports as fully supported, or
@@ -24,19 +26,18 @@ export const resolveFeedChains = (
     : FEED_CAIP2_CHAINS;
 
 /**
- * Loads the supported networks once per app session; the list changes rarely,
- * so remounts, app focus and reconnects reuse the cached copy.
+ * Reuse this viewer's supported networks while offline or between screens.
  *
  * @param enabled - Whether to fetch. The request needs the user's token.
  * @returns The chains social-api serves, from {@link resolveFeedChains}.
  */
 export const useFeedChains = (enabled = true): readonly CaipChainId[] => {
-  const { data } = useQuery<SupportedNetworksResponse>({
-    queryKey: SUPPORTED_NETWORKS_QUERY_KEY,
-    enabled,
-    refetchOnMount: false,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
+  const scope = useSocialScope();
+  const ready = useSocialReady();
+  const network = useNetworkTier();
+  const { data, error } = useQuery({
+    ...supportedNetworksOptions(scope),
+    enabled: enabled && ready && network !== 'NONE',
   });
-  return resolveFeedChains(data);
+  return resolveFeedChains(isTraderDataUnavailable(error) ? undefined : data);
 };

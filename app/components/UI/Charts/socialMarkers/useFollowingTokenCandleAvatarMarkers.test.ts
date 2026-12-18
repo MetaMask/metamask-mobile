@@ -1,6 +1,7 @@
 import { renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
-import type { Trade } from '@metamask/social-controllers';
+import type { LargestPositionsResponse, Trade } from '#app/core/Social';
+import { createTraderFeedItem } from '#app/core/Social/testUtils';
 import type { CaipChainId } from '@metamask/utils';
 import { selectIsChartSocialMarkersAvailable } from '../../../../selectors/featureFlagController/chartSocialMarkers';
 import { selectIsUnlocked } from '../../../../selectors/keyringController';
@@ -14,12 +15,7 @@ import {
   DEFAULT_MAX_AVATAR_IMAGES,
   LOW_HARDWARE_MAX_AVATAR_IMAGES,
   LOW_HARDWARE_MAX_PAGES,
-  MAX_FOLLOWING_POSITIONS_PAGES,
 } from './constants';
-import type {
-  FollowingPositionItem,
-  FollowingTokenPositionsResponse,
-} from './types';
 
 jest.mock('react-redux', () => ({ useSelector: jest.fn() }));
 jest.mock('../../../../util/deviceCapability', () => ({
@@ -61,7 +57,7 @@ const trade: Trade = {
   transactionHash: '0xabc',
 };
 
-const position = {
+const position = createTraderFeedItem({
   positionId: 'p1',
   trades: [trade],
   actor: {
@@ -70,9 +66,9 @@ const position = {
     name: 'Alice',
     imageUrl: AVATAR_URL,
   },
-} as unknown as FollowingPositionItem;
+});
 
-const RESPONSE: FollowingTokenPositionsResponse = {
+const RESPONSE: LargestPositionsResponse = {
   items: [position],
   pagination: { hasMore: false },
 };
@@ -128,7 +124,7 @@ describe('useFollowingTokenCandleAvatarMarkers', () => {
     expect(mockUseFollowingTokenPositions).toHaveBeenCalledWith(ETH_ASSET, {
       enabled: true,
       canFetch: true,
-      maxPages: MAX_FOLLOWING_POSITIONS_PAGES,
+      maxPages: 25,
     });
     expect(mockUseResolvedAvatarMarkers).toHaveBeenCalledWith(
       expect.any(Array),
