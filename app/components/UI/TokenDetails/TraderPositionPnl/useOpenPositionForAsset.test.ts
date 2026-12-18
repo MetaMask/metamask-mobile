@@ -9,10 +9,9 @@ import { useIsFocused } from '@react-navigation/native';
 import {
   FEED_CAIP2_CHAINS,
   openPositionForAssetOptions,
-  resetSocialSession,
   type OpenPositionPnl,
 } from '#app/core/Social';
-import { jsonResponse } from '#app/core/Social/testUtils';
+import { resetSocialSession, jsonResponse } from '#app/core/Social/testUtils';
 import { useFeedChains } from '../../SocialFeed/data/supportedNetworks';
 import {
   useOpenPositionForAsset,

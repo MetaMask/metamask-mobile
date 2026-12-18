@@ -1,31 +1,23 @@
-export * from './client/types';
-export type {
-  FetchOpenPositionForAssetOptions,
-  FetchTokenPositionsOptions,
-  LargestPositionsResponse,
-  OpenPositionPnl,
-  SocialAppealRequest,
-  SocialAppealResponse,
-  SocialOgImageRequest,
-  SocialOgImageResponse,
-  SocialOgImageTheme,
-  SocialOgProfileCard,
-  SocialOgTradeCard,
-} from './client/endpoints';
+// Session
 export {
-  SocialApiError,
-  SocialHttpError,
-  isTraderDataUnavailable,
-} from './client/SocialApiError';
-export { getSocialProfileId } from './session/getSocialProfileId';
-export { resolveSocialProfileId } from './session/resolveSocialProfileId';
+  getSocialScope,
+  isSocialReady,
+  startSocialSession,
+  useSocialReady,
+  useSocialScope,
+} from './session';
+
+// Errors and reporting
+export { isTraderDataUnavailable } from './client/SocialApiError';
+
+// Positions
+export type { Position, Trade } from './client/types/positions';
+export type { OpenPositionPnl } from './client/endpoints/positions';
+export { resolvePositionAuthorProfileId } from './domain/positionOwnership';
 export {
-  extractHttpStatus,
-  reportSocialFailure,
-  type SocialFailureContext,
-} from './telemetry/requests';
-export * from './session';
-export { cachePolicy } from './queries/cachePolicy';
-export * from './queries/feedConstants';
-export * from './domain/positionOwnership';
-export * from './queries/positions';
+  openPositionForAssetOptions,
+  positionByIdOptions,
+} from './queries/positions';
+
+// Feed
+export { FEED_CAIP2_CHAINS } from './queries/feedConstants';
