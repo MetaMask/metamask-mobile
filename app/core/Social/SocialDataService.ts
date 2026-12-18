@@ -116,6 +116,25 @@ interface RequestOptions {
   response?: 'void';
 }
 
+function encodeRequest(
+  token: string | undefined,
+  body: unknown,
+): { headers: Record<string, string>; payload?: string } {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  if (body === undefined) {
+    return { headers };
+  }
+  headers['Content-Type'] = 'application/json';
+  try {
+    return { headers, payload: JSON.stringify(body) };
+  } catch {
+    throw new SocialApiError('encode', false);
+  }
+}
+
 type QueryValue = string | number | boolean | readonly string[] | undefined;
 
 /** Repeated keys, not CSV: feed filters and unfollow targets are arrays. */
@@ -873,24 +892,12 @@ export class SocialDataService extends BaseDataService<
     if (signal.aborted) {
       throw new SocialApiError('cancellation', false);
     }
-    const headers: Record<string, string> = { Accept: 'application/json' };
     const token =
       auth === 'none' ? undefined : await this.#getBearer(auth, signal);
     if (signal.aborted) {
       throw new SocialApiError('cancellation', false);
     }
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
-    }
-    let payload: string | undefined;
-    if (body !== undefined) {
-      headers['Content-Type'] = 'application/json';
-      try {
-        payload = JSON.stringify(body);
-      } catch {
-        throw new SocialApiError('encode', false);
-      }
-    }
+    const { headers, payload } = encodeRequest(token, body);
 
     let result: Response | undefined;
     let data: TResponse & Json;
