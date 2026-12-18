@@ -20,7 +20,7 @@ import {
 import { PerpsHomeViewSelectorsIDs } from '../Perps.testIds';
 import type { PerpsMoreItem } from '../components/PerpsMoreSection';
 import { selectPerpsFeedbackEnabledFlag } from '../selectors/featureFlags';
-import createWebviewNavDetails from '../../../Views/SimpleWebview/SimpleWebview.types';
+import { createWebviewNavDetails } from '../../../../util/navigation/webviewNavigation';
 
 export interface PerpsMoreItemTestIds {
   support: string;

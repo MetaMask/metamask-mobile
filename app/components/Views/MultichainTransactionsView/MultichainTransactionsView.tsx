@@ -1,4 +1,3 @@
-import { createWebviewNavDetails } from '../../../util/navigation/webviewNavigation';
 import React, { useMemo } from 'react';
 import { View, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
 import { useSelector } from 'react-redux';
@@ -12,6 +11,7 @@ import { strings } from '../../../../locales/i18n';
 import { baseStyles } from '../../../styles/common';
 import { getAddressUrl } from '../../../core/Multichain/utils';
 import { getBlockExplorerName } from '../../../util/networks';
+import { createWebviewNavDetails } from '../../../util/navigation/webviewNavigation';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import { trackBlockExplorerLinkClicked } from '../../../util/analytics/externalLinkTracking';
 import { selectNonEvmTransactions } from '../../../selectors/multichain/multichain';
