@@ -158,7 +158,6 @@ export const KalshiUserDebugPanel = (): React.ReactElement | null => {
       .catch((error: unknown) => setVenueState(describeVenueError(error)));
   }, []);
 
-  /** TEMPORARY. Tests the v1 signing profile without creating an order. */
   const loadSignatureCheck = useCallback((): void => {
     setSignatureCheck(LOADING);
     probeKalshiSignature()

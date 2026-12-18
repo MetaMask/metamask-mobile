@@ -11,7 +11,17 @@ import type { PredictVenueId } from '../../types';
 
 const KALSHI_VENUE_ID = 'kalshi' as PredictVenueId;
 
-const createSignatureProbeClient = (): PredictApiReadClient =>
+/** What the signing hooks saw during one probe. */
+interface SigningTrace {
+  /** Signatures the Engine produced for proposed reads. */
+  signatures: number;
+  /** predict-api answered `venue_authorization_invalid` and the A2T was dropped. */
+  invalidated: boolean;
+}
+
+const createSignatureProbeClient = (
+  trace: SigningTrace,
+): PredictApiReadClient =>
   new PredictApiReadClient({
     baseUrl: getPredictApiUrl(),
     clientVersion: packageJSON.version,
@@ -19,14 +29,42 @@ const createSignatureProbeClient = (): PredictApiReadClient =>
     getAnalyticsEnabled: () => analytics.isEnabled(),
     getBearerToken: async () =>
       Engine.context.AuthenticationController.getBearerToken(),
-    signRead: async (proposed) =>
-      Engine.controllerMessenger.call(
+    signRead: async (proposed) => {
+      const header = await Engine.controllerMessenger.call(
         'PredictDeviceAuthService:signRead',
         proposed,
-      ),
-    invalidateSigningSession: () =>
-      Engine.controllerMessenger.call('PredictDeviceAuthService:invalidateA2t'),
+      );
+      if (header) {
+        trace.signatures += 1;
+      }
+      return header;
+    },
+    invalidateSigningSession: () => {
+      trace.invalidated = true;
+      Engine.controllerMessenger.call('PredictDeviceAuthService:invalidateA2t');
+    },
   });
+
+/**
+ * A 200 only proves the signature when one was sent. The signed-read flow
+ * returns a bearer-only 200 unchanged when the route proposes no venue
+ * read, and it re-signs once after a rejected or expired signature.
+ */
+export const describeKalshiSignatureSuccess = ({
+  signatures,
+  invalidated,
+}: SigningTrace): string => {
+  if (signatures === 0) {
+    return 'HTTP 200 without a signature request (signature not tested)';
+  }
+  if (invalidated) {
+    return 'Kalshi accepted signature after re-sign (first was venue_authorization_invalid)';
+  }
+  if (signatures > 1) {
+    return `Kalshi accepted signature (HTTP 200, ${signatures} signatures)`;
+  }
+  return 'Kalshi accepted signature (HTTP 200)';
+};
 
 /**
  * `venue_auth_rejected` is emitted only after predict-api verified the
@@ -66,14 +104,14 @@ export const describeKalshiSignatureError = (error: unknown): string => {
 };
 
 /**
- * TEMPORARY. Probes the active v1 signing profile with a device-signed
- * balance read. This creates no order and returns no account amount: only
+ * Probes the active v1 signing profile with a device-signed balance read. This creates no order and returns no account amount: only
  * whether predict-api accepted the envelope and how Kalshi answered.
  */
 export const probeKalshiSignature = async (): Promise<string> => {
+  const trace: SigningTrace = { signatures: 0, invalidated: false };
   try {
-    await createSignatureProbeClient().fetchBalance(KALSHI_VENUE_ID);
-    return 'Kalshi accepted signature (HTTP 200)';
+    await createSignatureProbeClient(trace).fetchBalance(KALSHI_VENUE_ID);
+    return describeKalshiSignatureSuccess(trace);
   } catch (error) {
     return describeKalshiSignatureError(error);
   }

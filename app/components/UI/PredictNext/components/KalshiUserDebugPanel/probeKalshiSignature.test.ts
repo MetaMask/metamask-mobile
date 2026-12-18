@@ -94,25 +94,50 @@ const classificationCases: [number, string | undefined, string][] = [
   [503, 'venue_unavailable', 'HTTP 503 venue_unavailable'],
 ];
 
+const proposed = {
+  method: 'GET' as const,
+  path: '/trade-api/v2/portfolio/balance',
+  query: '',
+};
+
+const signReadHeader = {
+  name: 'Venue-Authorization',
+  value: 'signed-header',
+};
+
+type SigningStep = 'sign' | 'invalidate';
+
+/** Makes the next balance read drive the probe client's signing hooks the
+ * way the signed-read flow would, then succeed. */
+const resolveBalanceAfter = (steps: SigningStep[]): void => {
+  mockFetchBalance.mockImplementationOnce(async () => {
+    const options = MockClient.mock.calls.at(
+      -1,
+    )?.[0] as PredictApiReadClientOptions;
+    for (const step of steps) {
+      if (step === 'sign') {
+        await options.signRead?.(proposed);
+      } else {
+        options.invalidateSigningSession?.();
+      }
+    }
+    return { kind: 'result' };
+  });
+};
+
 describe('probeKalshiSignature', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     getBearerToken.mockResolvedValue('mm-token');
-    messengerCall.mockResolvedValue(undefined);
+    messengerCall.mockImplementation(async (method: string) =>
+      method === 'PredictDeviceAuthService:signRead'
+        ? signReadHeader
+        : undefined,
+    );
   });
 
   it('wires a device-signed balance read to the active client and Engine', async () => {
-    const signReadHeader = {
-      name: 'Venue-Authorization',
-      value: 'signed-header',
-    };
-    messengerCall.mockImplementation(async (method: string) => {
-      if (method === 'PredictDeviceAuthService:signRead') {
-        return signReadHeader;
-      }
-      return undefined;
-    });
-    mockFetchBalance.mockResolvedValue({ kind: 'result' });
+    resolveBalanceAfter(['sign']);
     jest.mocked(analytics.isEnabled).mockReturnValue(true);
 
     await expect(probeKalshiSignature()).resolves.toBe(
@@ -120,11 +145,6 @@ describe('probeKalshiSignature', () => {
     );
 
     const options = MockClient.mock.calls[0][0] as PredictApiReadClientOptions;
-    const proposed = {
-      method: 'GET' as const,
-      path: '/trade-api/v2/portfolio/balance',
-      query: '',
-    };
 
     expect(options.baseUrl).toBe(getPredictApiUrl());
     expect(options.clientVersion).toBe(packageJSON.version);
@@ -143,6 +163,39 @@ describe('probeKalshiSignature', () => {
       'PredictDeviceAuthService:invalidateA2t',
     );
     expect(mockFetchBalance).toHaveBeenCalledWith('kalshi');
+  });
+
+  it('does not claim acceptance when the 200 needed no signature', async () => {
+    resolveBalanceAfter([]);
+
+    await expect(probeKalshiSignature()).resolves.toBe(
+      'HTTP 200 without a signature request (signature not tested)',
+    );
+  });
+
+  it('does not count a read the Engine could not sign', async () => {
+    messengerCall.mockResolvedValue(undefined);
+    resolveBalanceAfter(['sign']);
+
+    await expect(probeKalshiSignature()).resolves.toBe(
+      'HTTP 200 without a signature request (signature not tested)',
+    );
+  });
+
+  it('reports a success that needed a re-sign after an invalid signature', async () => {
+    resolveBalanceAfter(['sign', 'invalidate', 'sign']);
+
+    await expect(probeKalshiSignature()).resolves.toBe(
+      'Kalshi accepted signature after re-sign (first was venue_authorization_invalid)',
+    );
+  });
+
+  it('reports how many signatures a success took when more than one', async () => {
+    resolveBalanceAfter(['sign', 'sign']);
+
+    await expect(probeKalshiSignature()).resolves.toBe(
+      'Kalshi accepted signature (HTTP 200, 2 signatures)',
+    );
   });
 
   it.each(classificationCases)(
