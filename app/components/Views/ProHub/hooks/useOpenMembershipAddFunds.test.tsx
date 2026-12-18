@@ -104,6 +104,24 @@ describe('useOpenMembershipAddFunds', () => {
     });
   });
 
+  it('shows the disabled notice when Money access is feature-disabled', async () => {
+    checkBalance.mockResolvedValue(shortfall);
+    mockInitiateDeposit.mockRejectedValue(
+      new MoneyAccountAccessBlockedError('feature_disabled'),
+    );
+    const { result } = renderHook(useOpenMembershipAddFunds);
+
+    await act(async () => result.current.openAddFunds(subscription));
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.MONEY.MODALS.DEEPLINK_MODAL,
+      expect.objectContaining({
+        title: expect.any(String),
+        description: expect.any(String),
+      }),
+    );
+  });
+
   it('opens the generic sheet when the balance covers the charge', async () => {
     checkBalance.mockResolvedValue({
       ...shortfall,
