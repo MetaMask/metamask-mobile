@@ -133,11 +133,10 @@ export const usePredictAccountReadiness = (
     readiness === 'unknown' && step?.id === 'decision' && status === 'approved';
   return {
     readiness,
-    // Home may keep showing the last balance, but a failed refresh cannot
-    // authorize a new buy from a stale active status.
+    // Home can keep the last balance, but buys must wait for a refresh
+    // even when the previous result was active.
     check:
-      awaitsOnboardingRead ||
-      (readiness === 'ready' && (read === 'failed' || read === 'unavailable'))
+      awaitsOnboardingRead || readiness === 'ready'
         ? toCheck(read, hasRecordedStatus)
         : 'settled',
   };

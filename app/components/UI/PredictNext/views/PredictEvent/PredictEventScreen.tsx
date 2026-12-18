@@ -5,6 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { ScrollView } from 'react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
@@ -28,6 +29,7 @@ import {
   isTennisEvent,
 } from '../../events/game';
 import { isOutcomeTradeable } from '../../events/shared/tradeable';
+import { marketDataQueries } from '../../queries/marketDataQueries';
 import { useEvent } from '../../hooks/useEvent';
 import { useEventWithLiveData } from '../../hooks/useEventWithLiveData';
 import type { LiveMarketWatchScope } from '../../hooks/useEventsWithLiveData';
@@ -462,26 +464,59 @@ const PredictEventRoute = (): React.ReactElement => {
   // on screen until the next one arrives instead of the loading state.
   const query = useEvent(venueId, eventId, { keepPreviousEvent: true });
   const { openBuyOrder } = usePredictOrderFlow();
+  const queryClient = useQueryClient();
+  const { refetch } = query;
   useEffect(() => {
-    const event = query.data;
-    if (
-      !resumeBuy ||
-      event?.id !== eventId ||
-      event.venueId !== venueId ||
-      !navigation.isFocused()
-    ) {
-      return;
+    if (!resumeBuy || !navigation.isFocused()) {
+      return undefined;
     }
-    // Consume the selection once. Never quote from the pre-KYC snapshot.
-    navigation.setParams({ resumeBuy: undefined });
-    const market = event.markets.find(({ id }) => id === resumeBuy.marketId);
-    const outcome = market?.outcomes.find(
-      ({ side }) => side === resumeBuy.side,
-    );
-    if (market && outcome && isOutcomeTradeable(market, outcome)) {
-      openBuyOrder(event, market, outcome, 'event_market_card');
-    }
-  }, [eventId, navigation, openBuyOrder, query.data, resumeBuy, venueId]);
+    let cancelled = false;
+    const resume = async (): Promise<void> => {
+      // Invalidate the service cache too. A UI refetch alone can return the
+      // Event from before setup, even after trading has stopped.
+      await queryClient.invalidateQueries({
+        queryKey: marketDataQueries.getEvent(venueId, eventId).queryKey,
+        refetchType: 'none',
+      });
+      if (cancelled) {
+        return;
+      }
+      const { data: event } = await refetch({ throwOnError: true });
+      if (
+        cancelled ||
+        !navigation.isFocused() ||
+        event?.id !== eventId ||
+        event.venueId !== venueId
+      ) {
+        return;
+      }
+      navigation.setParams({ resumeBuy: undefined });
+      const market = event.markets.find(({ id }) => id === resumeBuy.marketId);
+      const outcome = market?.outcomes.find(
+        ({ side }) => side === resumeBuy.side,
+      );
+      if (market && outcome && isOutcomeTradeable(market, outcome)) {
+        openBuyOrder(event, market, outcome, 'event_market_card');
+      }
+    };
+    resume().catch(() => {
+      // Leave the Event open for manual selection; never fall back to cached prices.
+      if (!cancelled) {
+        navigation.setParams({ resumeBuy: undefined });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    eventId,
+    navigation,
+    openBuyOrder,
+    queryClient,
+    refetch,
+    resumeBuy,
+    venueId,
+  ]);
   const [hasBlockingError, setHasBlockingError] = useState(false);
   const upDownWindow = useEventWindow(query.data);
   usePredictNextMeasurement({

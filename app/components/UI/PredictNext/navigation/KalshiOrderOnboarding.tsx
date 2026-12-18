@@ -91,8 +91,8 @@ const CompleteBuySetup = ({
     needsWallet
   ) {
     const retry =
-      needsWallet && wallet.status === 'unavailable'
-        ? wallet.retry && {
+      needsWallet && wallet.status === 'unavailable' && wallet.retry
+        ? {
             label: strings('predict_next.wallet_activation.sheet.try_again'),
             onPress: wallet.retry,
           }

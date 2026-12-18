@@ -2348,6 +2348,26 @@ describe('PredictOrderFlow', () => {
     ).toBeOnTheScreen();
   });
 
+  it('does not submit a quoted Buy while the cached active status is refreshing', async () => {
+    stubFetch(() => ({ body: makePreview() }));
+    const commit = jest.spyOn(
+      Engine.context.PredictOrderService,
+      'commitPreview',
+    );
+    await openSheet();
+    await typeAndQuote('20');
+
+    act(() => recordKalshiOnboardingRead(PREDICT_KALSHI_KEYRING_ID, 'reading'));
+    fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
+
+    expect(commit).not.toHaveBeenCalled();
+    act(() =>
+      recordKalshiOnboardingStatus(PREDICT_KALSHI_KEYRING_ID, 'approved'),
+    );
+    await screen.findByTestId(getRouteParamsProbeTestId(Routes.PREDICT.ROOT));
+    expect(commit).not.toHaveBeenCalled();
+  });
+
   it('stops a quoted Buy when readiness changes before submission', async () => {
     stubFetch(() => ({ body: makePreview() }));
     await openSheet();
@@ -2567,6 +2587,45 @@ describe('PredictOrderFlow', () => {
       },
     );
 
+    it('does not reopen a cached market that closed during setup', async () => {
+      jest
+        .spyOn(KalshiOnboardingClient.prototype, 'getStatus')
+        .mockResolvedValue({ state: 'active' });
+      const view = renderAt('event', {
+        step: 'decision',
+        status: 'approved',
+        canReadStatus: true,
+      });
+      const outcome = await view.findByTestId(
+        MarketStandardCardTestIds.yesButton(orderMarket.id),
+      );
+      const fixture = messengerCall.getMockImplementation();
+      const freshRead = jest.fn().mockResolvedValue({
+        ...orderEvent,
+        title: 'Closed during setup',
+        markets: [{ ...orderMarket, status: 'closed' }],
+      });
+      messengerCall.mockImplementation((action: string, ...args: unknown[]) =>
+        action === 'PredictMarketDataService:getEvent'
+          ? freshRead()
+          : fixture?.(action, ...args),
+      );
+
+      fireEvent.press(outcome);
+
+      await view.findByText('Closed during setup');
+      expect(messengerCall).toHaveBeenCalledWith(
+        'PredictMarketDataService:invalidateQueries',
+        {
+          queryKey: marketDataQueries.getEvent(KALSHI_VENUE_ID, orderEvent.id)
+            .queryKey,
+          refetchType: 'none',
+        },
+        undefined,
+      );
+      expect(view.queryByTestId(PredictOrderFlowTestIds.SHEET)).toBeNull();
+    });
+
     it('returns from pending review to the picked market after KYC and activation', async () => {
       jest
         .spyOn(KalshiOnboardingClient.prototype, 'getStatus')
@@ -2700,6 +2759,21 @@ describe('PredictOrderFlow', () => {
 
       await view.findByTestId(KalshiWalletActivationTestIds.CARD);
       expect(status).toHaveBeenCalledTimes(1);
+    });
+
+    it('checks for activation elsewhere when there is no catalog retry', async () => {
+      configurePredictNextCatalog({
+        ...KALSHI_STATIC_VENUE_CATALOG,
+        environment: undefined,
+      });
+      const { view, status } = openApprovedSetup();
+      const retry = await view.findByText(
+        strings('predict_next.account_status_unavailable.retry'),
+      );
+
+      fireEvent.press(retry);
+
+      await waitFor(() => expect(status).toHaveBeenCalledTimes(2));
     });
 
     it('offers wallet activation rather than a betslip after approval', async () => {
