@@ -44,6 +44,14 @@ const mockSetTraceMeasurement = jest.mocked(setTraceMeasurement);
 const mockGetPerformanceTimestamp = jest.mocked(getPerformanceTimestamp);
 const mockDevLoggerLog = jest.mocked(DevLogger.log);
 
+const startInteractionAt = (timestamp: number): string =>
+  startVbaInteraction({
+    surface: 'money_home_card',
+    action: 'open_vba',
+    targetScreen: 'account_details',
+    timestamp,
+  });
+
 describe('vbaInteractionPerformance', () => {
   beforeEach(() => {
     jest.useFakeTimers();
@@ -57,13 +65,8 @@ describe('vbaInteractionPerformance', () => {
     jest.useRealTimers();
   });
 
-  it('tracks tap-to-feedback latency and TTNSI through completion', () => {
-    const id = startVbaInteraction({
-      surface: 'money_home_card',
-      action: 'open_vba',
-      targetScreen: 'account_details',
-      timestamp: 1000,
-    });
+  it('starts a trace with interaction tags at the tap timestamp', () => {
+    const id = startInteractionAt(1000);
 
     expect(mockTrace).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -79,13 +82,40 @@ describe('vbaInteractionPerformance', () => {
         }),
       }),
     );
+  });
 
-    const feedbackMs = recordVbaTapFeedback(id, 1012);
-    expect(feedbackMs).toBe(12);
-    // Subsequent feedback calls preserve the first feedback measurement.
+  it('returns tap-to-feedback latency relative to the start timestamp', () => {
+    const id = startInteractionAt(1000);
+
+    expect(recordVbaTapFeedback(id, 1012)).toBe(12);
+  });
+
+  it('preserves the first feedback latency when feedback is recorded again', () => {
+    const id = startInteractionAt(1000);
+    recordVbaTapFeedback(id, 1012);
+
     expect(recordVbaTapFeedback(id, 1050)).toBe(12);
+  });
+
+  it('records the tap-to-feedback measurement on the trace', () => {
+    const id = startInteractionAt(1000);
+
+    recordVbaTapFeedback(id, 1012);
+
+    expect(mockSetTraceMeasurement).toHaveBeenCalledWith(
+      { name: TraceName.VbaScreenLoad, id },
+      'vba.tap_to_feedback_ms',
+      12,
+      'millisecond',
+    );
+  });
+
+  it('returns the completed interaction metrics with TTNSI', () => {
+    const id = startInteractionAt(1000);
+    recordVbaTapFeedback(id, 1012);
 
     const result = completeVbaInteraction(id, { timestamp: 1180 });
+
     expect(result).toEqual({
       interactionId: id,
       surface: 'money_home_card',
@@ -98,33 +128,45 @@ describe('vbaInteractionPerformance', () => {
       totalJsStallMs: 0,
       completed: true,
     });
+  });
 
-    expect(mockSetTraceMeasurement).toHaveBeenCalledWith({
-      name: TraceName.VbaScreenLoad,
-      id,
-      measurementName: 'vba.tap_to_feedback_ms',
-      value: 12,
-      unit: 'millisecond',
-    });
-    expect(mockSetTraceMeasurement).toHaveBeenCalledWith({
-      name: TraceName.VbaScreenLoad,
-      id,
-      measurementName: 'vba.ttnsi_ms',
-      value: 180,
-      unit: 'millisecond',
-    });
+  it('records the TTNSI measurement on the trace at completion', () => {
+    const id = startInteractionAt(1000);
+
+    completeVbaInteraction(id, { timestamp: 1180 });
+
+    expect(mockSetTraceMeasurement).toHaveBeenCalledWith(
+      { name: TraceName.VbaScreenLoad, id },
+      'vba.ttnsi_ms',
+      180,
+      'millisecond',
+    );
+  });
+
+  it('ends the trace at the completion timestamp with stall tags', () => {
+    const id = startInteractionAt(1000);
+
+    completeVbaInteraction(id, { timestamp: 1180 });
+
     expect(mockEndTrace).toHaveBeenCalledWith(
       expect.objectContaining({
         name: TraceName.VbaScreenLoad,
         id,
         timestamp: 1180,
-        tags: expect.objectContaining({
+        data: expect.objectContaining({
           target_screen: 'account_details',
           js_stall_count: 0,
           had_js_stall: false,
         }),
       }),
     );
+  });
+
+  it('logs the completed interaction', () => {
+    const id = startInteractionAt(1000);
+
+    completeVbaInteraction(id, { timestamp: 1180 });
+
     expect(mockDevLoggerLog).toHaveBeenCalledWith(
       expect.stringContaining(`${VBA_INTERACTION_LOG_MARKER} completed`),
     );
@@ -156,18 +198,53 @@ describe('vbaInteractionPerformance', () => {
     expect(result?.jsStallCount).toBe(2);
     expect(result?.maxJsStallMs).toBe(120);
     expect(result?.totalJsStallMs).toBe(200);
+  });
+
+  it('flags the trace when a JS-thread stall occurred', () => {
+    let now = 2000;
+    mockGetPerformanceTimestamp.mockImplementation(() => now);
+
+    const id = startVbaInteraction({
+      surface: 'vba_splash',
+      action: 'continue',
+      timestamp: now,
+    });
+
+    now += VBA_STALL_SAMPLE_INTERVAL_MS + 80;
+    jest.advanceTimersByTime(VBA_STALL_SAMPLE_INTERVAL_MS);
+
+    completeVbaInteraction(id, { timestamp: now });
+
     expect(mockEndTrace).toHaveBeenCalledWith(
       expect.objectContaining({
         id,
-        tags: expect.objectContaining({
-          js_stall_count: 2,
+        data: expect.objectContaining({
+          js_stall_count: 1,
           had_js_stall: true,
         }),
       }),
     );
   });
 
-  it('auto-cancels stale interactions after timeout and ignores late completions', () => {
+  it('does not count a stall caused by a stale caller-supplied start timestamp', () => {
+    let now = 2000;
+    mockGetPerformanceTimestamp.mockImplementation(() => now);
+
+    const id = startVbaInteraction({
+      surface: 'vba_splash',
+      action: 'continue',
+      timestamp: 500,
+    });
+
+    now += VBA_STALL_SAMPLE_INTERVAL_MS;
+    jest.advanceTimersByTime(VBA_STALL_SAMPLE_INTERVAL_MS);
+
+    expect(completeVbaInteraction(id, { timestamp: now })?.jsStallCount).toBe(
+      0,
+    );
+  });
+
+  it('auto-cancels stale interactions after the timeout', () => {
     const id = startVbaInteraction({
       surface: 'vba_details',
       action: 'copy_pix',
@@ -179,16 +256,36 @@ describe('vbaInteractionPerformance', () => {
     expect(mockEndTrace).toHaveBeenCalledWith(
       expect.objectContaining({
         id,
-        tags: expect.objectContaining({
+        data: expect.objectContaining({
           end_reason: 'timeout',
         }),
       }),
     );
+  });
+
+  it('ignores feedback recorded after the timeout cancelled the interaction', () => {
+    const id = startVbaInteraction({
+      surface: 'vba_details',
+      action: 'copy_pix',
+      timestamp: 3000,
+    });
+    jest.advanceTimersByTime(VBA_INTERACTION_TIMEOUT_MS);
+
     expect(recordVbaTapFeedback(id, 3050)).toBeNull();
+  });
+
+  it('ignores completion recorded after the timeout cancelled the interaction', () => {
+    const id = startVbaInteraction({
+      surface: 'vba_details',
+      action: 'copy_pix',
+      timestamp: 3000,
+    });
+    jest.advanceTimersByTime(VBA_INTERACTION_TIMEOUT_MS);
+
     expect(completeVbaInteraction(id, { timestamp: 3100 })).toBeNull();
   });
 
-  it('cancels explicitly and cleans up active state', () => {
+  it('cancels explicitly with the given reason', () => {
     const id = startVbaInteraction({
       surface: 'vba_kyc',
       action: 'start_kyc',
@@ -200,11 +297,21 @@ describe('vbaInteractionPerformance', () => {
     expect(mockEndTrace).toHaveBeenCalledWith(
       expect.objectContaining({
         id,
-        tags: expect.objectContaining({
+        data: expect.objectContaining({
           end_reason: 'unmounted',
         }),
       }),
     );
+  });
+
+  it('removes explicitly cancelled interactions from active state', () => {
+    const id = startVbaInteraction({
+      surface: 'vba_kyc',
+      action: 'start_kyc',
+      timestamp: 4000,
+    });
+    cancelVbaInteraction(id, 'unmounted');
+
     expect(completeVbaInteraction(id, { timestamp: 4100 })).toBeNull();
   });
 });

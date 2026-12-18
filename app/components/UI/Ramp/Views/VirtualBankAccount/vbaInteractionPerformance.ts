@@ -111,7 +111,7 @@ export const cancelVbaInteraction = (
   endTrace({
     name: TraceName.VbaScreenLoad,
     id: interactionId,
-    tags: {
+    data: {
       end_reason: reason,
       js_stall_count: entry.jsStallCount,
     },
@@ -168,7 +168,7 @@ export const startVbaInteraction = ({
     jsStallCount: 0,
     maxJsStallMs: 0,
     totalJsStallMs: 0,
-    lastTickAt: timestamp,
+    lastTickAt: getPerformanceTimestamp(),
     span,
     stallInterval: null,
     timeoutId: null,
@@ -228,13 +228,12 @@ export const recordVbaTapFeedback = (
   const tapToFeedbackMs = Math.max(0, timestamp - entry.startedAt);
   entry.tapToFeedbackMs = tapToFeedbackMs;
 
-  setTraceMeasurement({
-    name: TraceName.VbaScreenLoad,
-    id: interactionId,
-    measurementName: 'vba.tap_to_feedback_ms',
-    value: tapToFeedbackMs,
-    unit: 'millisecond',
-  });
+  setTraceMeasurement(
+    { name: TraceName.VbaScreenLoad, id: interactionId },
+    'vba.tap_to_feedback_ms',
+    tapToFeedbackMs,
+    'millisecond',
+  );
 
   logInteraction('feedback', {
     interaction_id: interactionId,
@@ -271,33 +270,34 @@ export const completeVbaInteraction = (
   clearInteractionTimers(entry);
   activeInteractions.delete(interactionId);
 
-  setTraceMeasurement({
+  const measurementTarget = {
     name: TraceName.VbaScreenLoad,
     id: interactionId,
-    measurementName: 'vba.ttnsi_ms',
-    value: ttnsiMs,
-    unit: 'millisecond',
-  });
-  setTraceMeasurement({
-    name: TraceName.VbaScreenLoad,
-    id: interactionId,
-    measurementName: 'vba.js_stall_count',
-    value: entry.jsStallCount,
-    unit: 'none',
-  });
-  setTraceMeasurement({
-    name: TraceName.VbaScreenLoad,
-    id: interactionId,
-    measurementName: 'vba.max_js_stall_ms',
-    value: entry.maxJsStallMs,
-    unit: 'millisecond',
-  });
+  };
+  setTraceMeasurement(
+    measurementTarget,
+    'vba.ttnsi_ms',
+    ttnsiMs,
+    'millisecond',
+  );
+  setTraceMeasurement(
+    measurementTarget,
+    'vba.js_stall_count',
+    entry.jsStallCount,
+    'none',
+  );
+  setTraceMeasurement(
+    measurementTarget,
+    'vba.max_js_stall_ms',
+    entry.maxJsStallMs,
+    'millisecond',
+  );
 
   endTrace({
     name: TraceName.VbaScreenLoad,
     id: interactionId,
     timestamp,
-    tags: {
+    data: {
       ...(targetScreen ? { target_screen: targetScreen } : undefined),
       js_stall_count: entry.jsStallCount,
       had_js_stall: entry.jsStallCount > 0,
