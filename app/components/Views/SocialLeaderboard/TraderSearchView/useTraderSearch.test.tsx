@@ -45,9 +45,11 @@ const mockToggleFollow = jest.fn();
 jest.mock('../../../hooks/useFollowToggle', () => ({
   useFollowToggleMany: (): {
     isFollowing: jest.Mock;
+    isFollowReady: () => boolean;
     toggleFollow: jest.Mock;
   } => ({
     isFollowing: mockIsFollowing,
+    isFollowReady: () => true,
     toggleFollow: mockToggleFollow,
   }),
 }));
@@ -371,6 +373,7 @@ describe('useTraderSearch', () => {
           displayName: 'Display alpha',
           avatarUrl: 'https://example.com/alpha.png',
           isFollowing: false,
+          isFollowReady: true,
         },
       ]);
     });

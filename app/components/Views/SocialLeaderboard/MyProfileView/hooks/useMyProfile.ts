@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../locales/i18n';
 import { selectProfileControllerXProfile } from '../../../../../selectors/profileController';
-import { useSocialProfileId } from '../../../../../util/social/useSocialProfileId';
+import { useSocialProfileId } from '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId';
 import { useProfileController } from '../../ManageProfileView/hooks/useProfileController';
 import {
   getLocalSocialProfileSnapshot,

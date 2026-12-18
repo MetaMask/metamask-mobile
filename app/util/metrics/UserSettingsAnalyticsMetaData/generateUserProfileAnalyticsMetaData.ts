@@ -14,7 +14,7 @@ import { selectProfileControllerLinkedEvmAddress } from '../../../selectors/prof
 import {
   getSocialProfileCreatedAt,
   hasSocialProfileFromLinkedAddress,
-} from '../../social/socialProfileAnalytics';
+} from '#app/components/UI/SocialLeaderboard/socialProfileAnalytics';
 
 // Resolves the user's account_type trait. Prefers the deterministic value
 // stored in onboarding redux. For users created before that field existed,

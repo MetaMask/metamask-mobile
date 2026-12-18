@@ -29,15 +29,18 @@ jest.mock('../../../../Homepage/Sections/TopTraders/hooks', () => ({
     mockUseTopTraders(options),
 }));
 
-jest.mock('../../../../../../util/social/useSocialProfileId', () => ({
-  useSocialProfileId: (): {
-    profileId: string | undefined;
-    isLoading: boolean;
-  } => ({
-    profileId: mockViewer.profileId,
-    isLoading: false,
+jest.mock(
+  '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId',
+  () => ({
+    useSocialProfileId: (): {
+      profileId: string | undefined;
+      isLoading: boolean;
+    } => ({
+      profileId: mockViewer.profileId,
+      isLoading: false,
+    }),
   }),
-}));
+);
 
 jest.mock('../../../TopTradersView/traderMetric', () => ({
   rankTradersByMetric: jest.fn((traders: TopTrader[]) => traders),
@@ -60,6 +63,7 @@ const makeTrader = (
   pnlPerChain: { base: 1000 - index },
   followerCount: index * 10,
   isFollowing: false,
+  isFollowReady: true,
   ...overrides,
 });
 
@@ -118,6 +122,22 @@ describe('usePopularTraders', () => {
       POPULAR_TRADERS_DISPLAY_COUNT,
     );
     expect(result.current.traders[0].id).toBe('trader-1');
+  });
+
+  it('waits for membership before suggesting a trader', () => {
+    const trader = makeTrader(1, { isFollowReady: false });
+    const { result, rerender } = renderPopularTraders([trader]);
+    expect(result.current.traders).toEqual([]);
+    expect(result.current.carouselTraders).toEqual([]);
+
+    mockUseTopTraders.mockReturnValue({
+      ...baseRest,
+      traders: [makeTrader(1)],
+    });
+    rerender(undefined);
+
+    expect(result.current.traders).toEqual([makeTrader(1)]);
+    expect(result.current.carouselTraders).toEqual([makeTrader(1)]);
   });
 
   it('drops the viewer and traders already followed, then tops the list back up', () => {

@@ -8,7 +8,7 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import type { AuthorComment } from '@metamask/social-controllers';
+import type { AuthorComment } from '#app/core/Social';
 import ProfileVerifiedBadge from '../../../../UI/SocialFeed/components/ProfileVerifiedBadge';
 import SocialFeedGif from '../../../../UI/SocialFeed/components/SocialFeedGif';
 import TraderAvatar from '../../../../UI/SocialFeed/components/TraderAvatar';

@@ -1,13 +1,15 @@
-import { useCallback, useMemo } from 'react';
-import { useSelector } from 'react-redux';
-import { useQuery } from '@metamask/react-data-query';
-import type { Position } from '@metamask/social-controllers';
+import { useCallback } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  formatSocialQueryErrorMessage,
-  reportSocialServiceFailure,
-  useLogSocialQueryError,
-} from '../../../../../util/social/socialServiceTelemetry';
-import { selectIsUnlocked } from '../../../../../selectors/keyringController';
+  getSocialScope,
+  isSocialReady,
+  isTraderDataUnavailable,
+  positionByIdOptions,
+  useSocialReady,
+  useSocialScope,
+  type Position,
+} from '#app/core/Social';
+import { ensureError } from '#app/util/errorUtils';
 
 export interface UseTraderPositionResult {
   position: Position | undefined;
@@ -16,68 +18,57 @@ export interface UseTraderPositionResult {
   refetch: () => Promise<void>;
 }
 
-const TRADER_POSITION_SOURCE = 'useTraderPosition';
+const POSITION_NOT_FOUND = 'Position not found';
 
 /**
- * Resolves a single canonical Position by its UUID via
- * `SocialService.fetchPositionById`. Used when TraderPositionView is
- * reached without a row-tap snapshot (deep link, push notification).
+ * Social treats a missing position as a failed lookup. Other observers
+ * (Token Details, shared links) need the same cached null as an empty result.
  */
 export const useTraderPosition = (
   positionId: string | undefined,
   { enabled = true }: { enabled?: boolean } = {},
 ): UseTraderPositionResult => {
-  const isUnlocked = useSelector(selectIsUnlocked);
-  const fetchOptions = { positionId: positionId ?? '' };
-
-  const positionQueryParams = useMemo(
-    () => ({ positionId: positionId ?? '' }),
-    [positionId],
-  );
-
-  const queryKey: [string, { positionId: string }] = [
-    'SocialService:fetchPositionById',
-    fetchOptions,
-  ];
-
-  const { data, isLoading, error, refetch } = useQuery<Position>({
-    queryKey,
-    enabled: Boolean(positionId) && isUnlocked && enabled,
+  const scope = useSocialScope();
+  const ready = useSocialReady();
+  const client = useQueryClient();
+  const canFetch = Boolean(positionId) && ready;
+  const { data, isLoading, error, refetch } = useQuery({
+    ...positionByIdOptions(positionId ?? '', scope),
+    enabled: canFetch && enabled,
   });
 
-  useLogSocialQueryError(error, {
-    surface: 'trader_position',
-    operation: 'fetch_position_by_id',
-    extraMessage: 'Trader position fetch failed',
-    source: TRADER_POSITION_SOURCE,
-    endpoint: 'position_by_id',
-    queryParams: positionQueryParams,
-  });
-
+  // A live sheet disables automatic reads but explicitly catches up on reconnect.
   const refetchPosition = useCallback(async () => {
-    try {
-      await refetch();
-    } catch (err) {
-      reportSocialServiceFailure(
-        err,
-        {
-          surface: 'trader_position',
-          operation: 'refresh',
-          extraMessage: 'Trader position refresh failed',
-          source: TRADER_POSITION_SOURCE,
-          endpoint: 'position_by_id',
-          queryParams: positionQueryParams,
-        },
-        { breadcrumb: false },
-      );
-      throw err;
+    if (!positionId || !isSocialReady() || scope !== getSocialScope()) {
+      throw new Error('Social position unavailable');
     }
-  }, [refetch, positionQueryParams]);
+    await client.invalidateQueries({
+      queryKey: positionByIdOptions(positionId, scope).queryKey,
+      exact: true,
+      refetchType: 'none',
+    });
+    if (scope !== getSocialScope()) {
+      throw new Error('Social position unavailable');
+    }
+    const result = await refetch({ throwOnError: true });
+    if (result.data === null) {
+      throw new Error(POSITION_NOT_FOUND);
+    }
+  }, [positionId, client, refetch, scope]);
 
   return {
-    position: data,
-    isLoading,
-    error: formatSocialQueryErrorMessage(error),
+    position:
+      canFetch && !isTraderDataUnavailable(error)
+        ? (data ?? undefined)
+        : undefined,
+    isLoading: canFetch && enabled && isLoading,
+    error: canFetch
+      ? error
+        ? ensureError(error).message
+        : data === null
+          ? POSITION_NOT_FOUND
+          : null
+      : null,
     refetch: refetchPosition,
   };
 };

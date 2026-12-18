@@ -1,14 +1,18 @@
-import type { Position } from '@metamask/social-controllers';
+import { QueryClient } from '@tanstack/react-query';
+import {
+  getSocialScope,
+  pendingPostsOptions,
+  type Position,
+} from '#app/core/Social';
+import { resetSocialSession, cachePolicy } from '#app/core/Social/testUtils';
 import type { SocialV1FeedPost } from '../../../UI/SocialFeed/types';
 import { mockOpenPerpsFeedItem } from '../../../UI/SocialFeed/mocks/socialV1Feed.mock';
 import {
-  addPendingPost,
-  confirmPendingPosts,
-  dismissSettledPendingPosts,
-  getPendingPostsSnapshot,
+  addPendingPost as add,
+  confirmPendingPosts as confirm,
+  dismissSettledPendingPosts as dismiss,
+  getPendingPostsSnapshot as read,
   PENDING_POST_CONFIRM_WINDOW_MS,
-  resetPendingPosts,
-  subscribePendingPosts,
 } from './pendingPostsStore';
 
 const NOW = 1_700_000_000_000;
@@ -29,9 +33,23 @@ const buildPost = (
 });
 
 describe('pendingPostsStore', () => {
+  let client: QueryClient;
+  const getPendingPostsSnapshot = () => read(client);
+  const addPendingPost = (input: Parameters<typeof add>[1]) =>
+    add(client, input);
+  const confirmPendingPosts = (posts: SocialV1FeedPost[]) =>
+    confirm(client, posts);
+  const dismissSettledPendingPosts = (
+    surface: Parameters<typeof dismiss>[1],
+    now: number,
+    ids?: Set<string>,
+  ) => dismiss(client, surface, now, ids);
   beforeEach(() => {
-    resetPendingPosts();
+    client = new QueryClient({
+      defaultOptions: { queries: { gcTime: 86_400_000 } },
+    });
   });
+  afterEach(() => client.clear());
 
   describe('addPendingPost', () => {
     it('adds the post, marked pending, newest first', () => {
@@ -69,16 +87,33 @@ describe('pendingPostsStore', () => {
       expect(getPendingPostsSnapshot()[0].post.authorHandle).toBe('Renamed');
     });
 
-    it('notifies subscribers with a new snapshot', () => {
-      const listener = jest.fn();
-      const unsubscribe = subscribePendingPosts(listener);
-      const before = getPendingPostsSnapshot();
+    it('caps active cards and installs the pending retention policy before a feed mounts', () => {
+      const { queryKey } = pendingPostsOptions();
+      for (let i = 0; i < 25; i++) {
+        addPendingPost({ ownerProfileId: OWNER, post: buildPost(String(i)) });
+      }
 
+      const entries = getPendingPostsSnapshot();
+
+      expect(entries).toHaveLength(20);
+      expect(entries[0].commentId).toBe('24');
+      expect(client.getQueryData(queryKey)).toHaveLength(20);
+      expect(client.getQueryCache().find({ queryKey })?.gcTime).toBe(
+        cachePolicy.pendingPosts.gcTime,
+      );
+    });
+
+    it('isolates generations and rejects late pins from a retired viewer', () => {
+      const previous = getSocialScope();
       addPendingPost({ ownerProfileId: OWNER, post: buildPost('a') });
 
-      expect(listener).toHaveBeenCalledTimes(1);
-      expect(getPendingPostsSnapshot()).not.toBe(before);
-      unsubscribe();
+      resetSocialSession();
+      add(client, { ownerProfileId: OWNER, post: buildPost('late') }, previous);
+
+      expect(getPendingPostsSnapshot()).toEqual([]);
+      expect(
+        client.getQueryData(pendingPostsOptions(previous).queryKey),
+      ).toHaveLength(1);
     });
   });
 
@@ -89,16 +124,17 @@ describe('pendingPostsStore', () => {
 
       confirmPendingPosts([serverPost]);
 
-      expect(getPendingPostsSnapshot()[0].confirmedPost).toBe(serverPost);
+      expect(getPendingPostsSnapshot()[0].confirmedPost).toEqual(serverPost);
     });
 
     it('leaves the snapshot alone when nothing new is returned', () => {
       addPendingPost({ ownerProfileId: OWNER, post: buildPost('a') });
-      const before = getPendingPostsSnapshot();
+      const { queryKey } = pendingPostsOptions();
+      const before = client.getQueryData(queryKey);
 
       confirmPendingPosts([buildPost('other')]);
 
-      expect(getPendingPostsSnapshot()).toBe(before);
+      expect(client.getQueryData(queryKey)).toBe(before);
     });
   });
 

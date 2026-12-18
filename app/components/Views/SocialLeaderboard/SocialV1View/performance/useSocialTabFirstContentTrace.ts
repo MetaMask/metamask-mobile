@@ -13,7 +13,7 @@ import {
   type SocialContentState,
   type SocialPerformanceContext,
   type SocialTraceTab,
-} from '../../../../../util/social/socialPerformance';
+} from '#app/components/UI/SocialLeaderboard/socialPerformance';
 
 interface UseSocialTabFirstContentTraceOptions {
   contentState: SocialContentState | null;

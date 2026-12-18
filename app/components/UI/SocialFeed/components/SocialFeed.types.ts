@@ -3,7 +3,7 @@ import type {
   ScrollHandlerProcessed,
   SharedValue,
 } from 'react-native-reanimated';
-import type { SocialFeedQuery } from '../data/socialFeedSource';
+import type { SocialFeedQuery } from '#app/core/Social';
 import type { SocialSurfaceLocation } from '../SocialFeedSurface';
 import type { SocialFeedPageHandle, SocialV1FeedPost } from '../types';
 import type { SocialEventSource } from '../../../Views/SocialLeaderboard/analytics/socialEvents';
@@ -11,7 +11,7 @@ import type { PendingPostSurface } from '../../../Views/SocialLeaderboard/pendin
 import type {
   SocialDataFetchTab,
   SocialPerformanceContext,
-} from '../../../../util/social/socialPerformance';
+} from '#app/components/UI/SocialLeaderboard/socialPerformance';
 import type { SocialFeedListState } from '../utils/getSocialFeedListState';
 import type { SocialFeedPostShellProps } from './SocialFeedPostShell';
 
@@ -37,7 +37,7 @@ export interface SocialFeedInlineRow {
 
 /**
  * The query fields (`scope`, `chains`, `assetIds`, `profileId`,
- * `commentedOnly`) say which slice to load, as `SocialService:fetchFeed`
+ * `commentedOnly`) say which slice to load, as `fetchFeed`
  * takes them. The component fetches it; the host does not. Memoize the arrays.
  */
 interface SocialFeedBaseProps extends SocialFeedQuery {

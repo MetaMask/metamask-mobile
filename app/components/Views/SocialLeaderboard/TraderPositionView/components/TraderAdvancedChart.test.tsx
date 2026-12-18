@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, act } from '@testing-library/react-native';
-import type { Trade } from '@metamask/social-controllers';
+import type { Trade } from '#app/core/Social';
 import type { TokenPrice } from '../../../../hooks/useTokenHistoricalPrices';
 import { useOHLCVChart } from '../../../../UI/Charts/AdvancedChart/useOHLCVChart';
 import {

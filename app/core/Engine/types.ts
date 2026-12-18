@@ -563,16 +563,11 @@ import {
   ClientControllerEvents,
   ClientControllerState,
 } from '@metamask/client-controller';
-import {
-  SocialController,
-  SocialRealtimeService,
-  SocialService,
-  type SocialControllerActions,
-  type SocialControllerEvents,
-  type SocialControllerState,
-  type SocialServiceActions,
-  type SocialServiceEvents,
-} from '@metamask/social-controllers';
+import type {
+  SocialDataService,
+  SocialDataServiceActions,
+  SocialDataServiceEvents,
+} from '#app/core/Social';
 import {
   ProfileController,
   ProfileService,
@@ -802,8 +797,7 @@ export type GlobalActions =
   | RampsControllerActions
   | RampsServiceActions
   | AiDigestControllerActions
-  | SocialControllerActions
-  | SocialServiceActions
+  | SocialDataServiceActions
   | ProfileControllerActions
   | ProfileServiceActions
   | AuthenticatedUserStorageActions
@@ -914,8 +908,7 @@ export type GlobalEvents =
   | TransakServiceEvents
   | NeoBankServiceEvents
   | AiDigestControllerEvents
-  | SocialControllerEvents
-  | SocialServiceEvents
+  | SocialDataServiceEvents
   | ProfileControllerEvents
   | ProfileServiceEvents
   | AuthenticatedUserStorageEvents
@@ -1068,9 +1061,7 @@ export type MessengerClients = {
   ProofOfOwnershipService: ProofOfOwnershipService;
   RampsService: RampsService;
   AiDigestController: AiDigestController;
-  SocialController: SocialController;
-  SocialService: SocialService;
-  SocialRealtimeService: SocialRealtimeService;
+  SocialDataService: SocialDataService;
   ProfileController: ProfileController;
   ProfileService: ProfileService;
   AuthenticatedUserStorageService: AuthenticatedUserStorageService;
@@ -1165,7 +1156,6 @@ export type EngineState = {
   DelegationController: DelegationControllerState;
   ProfileMetricsController: ProfileMetricsControllerState;
   AiDigestController: AiDigestControllerState;
-  SocialController: SocialControllerState;
   ProfileController: ProfileControllerState;
   ComplianceController: ComplianceControllerState;
   KycController: KycControllerState;
@@ -1275,9 +1265,7 @@ export type MessengerClientsToInitialize =
   | 'ProfileMetricsService'
   | 'ProofOfOwnershipService'
   | 'AiDigestController'
-  | 'SocialService'
-  | 'SocialRealtimeService'
-  | 'SocialController'
+  | 'SocialDataService'
   | 'ProfileService'
   | 'ProfileController'
   | 'AuthenticatedUserStorageService'

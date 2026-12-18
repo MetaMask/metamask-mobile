@@ -1,4 +1,4 @@
-import type { Position } from '@metamask/social-controllers';
+import type { Position } from '#app/core/Social';
 
 export type OpenSortKey = 'value' | 'pnl' | 'recent';
 export type ClosedSortKey = 'value' | 'pnl' | 'recent';
@@ -35,8 +35,7 @@ const getRecency = (position: Position): number => position.lastTradeAt ?? 0;
 
 /**
  * `firstTradeAt` (unix seconds) is the position's open time. The Social API
- * does not send it yet, so the type is widened here rather than in
- * `@metamask/social-controllers`.
+ * does not send it yet, so only this presentation helper widens the type.
  */
 type PositionWithFirstTradeAt = Position & { firstTradeAt?: number | null };
 

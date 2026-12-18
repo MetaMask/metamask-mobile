@@ -1,17 +1,6 @@
-import type { QuoteTokensResponse } from '@metamask/social-controllers';
+import { createQuoteTokensResponse } from '#app/core/Social/testUtils';
 import type { CaipChainId } from '@metamask/utils';
-import ReactQueryService from '../../../../core/ReactQueryService';
-import {
-  isQuoteTokenListLoaded,
-  isUnsupportedPostTradeAsset,
-  prefetchQuoteTokens,
-  QUOTE_TOKENS_QUERY_KEY,
-} from './quoteTokens';
-
-jest.mock('../../../../core/ReactQueryService', () => {
-  const { QueryClient } = jest.requireActual('@tanstack/react-query');
-  return { __esModule: true, default: { queryClient: new QueryClient() } };
-});
+import { isUnsupportedPostTradeAsset } from './quoteTokens';
 
 const BASE = 'eip155:8453';
 const HYPEREVM = 'eip155:999';
@@ -24,7 +13,7 @@ const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 const BASE_TOKEN = '0x1234567890123456789012345678901234567890';
 const SOLANA_TOKEN = '7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr';
 
-const quoteTokens: QuoteTokensResponse = {
+const quoteTokens = createQuoteTokensResponse({
   natives: [
     `${BASE}/erc20:${BASE_WETH}`,
     `${BASE}/slip44:60`,
@@ -35,21 +24,9 @@ const quoteTokens: QuoteTokensResponse = {
     `${BASE}/erc20:${BASE_USDC.toLowerCase()}`,
     `${SOLANA}/token:${SOLANA_USDC}`,
   ],
-};
-
-const setQuoteTokens = (data: QuoteTokensResponse) => {
-  ReactQueryService.queryClient.setQueryData(QUOTE_TOKENS_QUERY_KEY, data);
-};
+});
 
 describe('isUnsupportedPostTradeAsset', () => {
-  afterEach(() => {
-    ReactQueryService.queryClient.clear();
-  });
-
-  it('returns false while the quote-token list is not loaded', () => {
-    expect(isUnsupportedPostTradeAsset(BASE_USDC, BASE)).toBe(false);
-  });
-
   it.each<[string, string, CaipChainId]>([
     ['EVM stablecoin address', BASE_USDC, BASE],
     ['EVM stablecoin CAIP-19 id', `${BASE}/erc20:${BASE_USDC}`, BASE],
@@ -67,9 +44,9 @@ describe('isUnsupportedPostTradeAsset', () => {
     ['Solana native CAIP-19 id', `${SOLANA}/slip44:501`, SOLANA],
     ['Solana native zero address', ZERO_ADDRESS, SOLANA],
   ])('returns true for %s', (_, tokenAddress, chain) => {
-    setQuoteTokens(quoteTokens);
-
-    expect(isUnsupportedPostTradeAsset(tokenAddress, chain)).toBe(true);
+    expect(isUnsupportedPostTradeAsset(tokenAddress, chain, quoteTokens)).toBe(
+      true,
+    );
   });
 
   it.each<[string, string, CaipChainId]>([
@@ -95,42 +72,8 @@ describe('isUnsupportedPostTradeAsset', () => {
       'bip122:000000000019d6689c085ae165831e93',
     ],
   ])('returns false for %s', (_, tokenAddress, chain) => {
-    setQuoteTokens(quoteTokens);
-
-    expect(isUnsupportedPostTradeAsset(tokenAddress, chain)).toBe(false);
-  });
-});
-
-describe('isQuoteTokenListLoaded', () => {
-  afterEach(() => {
-    ReactQueryService.queryClient.clear();
-  });
-
-  it('returns false while the quote-token list is not loaded', () => {
-    expect(isQuoteTokenListLoaded()).toBe(false);
-  });
-
-  it('returns true once the quote-token list is cached', () => {
-    setQuoteTokens(quoteTokens);
-
-    expect(isQuoteTokenListLoaded()).toBe(true);
-  });
-});
-
-describe('prefetchQuoteTokens', () => {
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
-  it('prefetches the quote-token query', () => {
-    const prefetchQuery = jest
-      .spyOn(ReactQueryService.queryClient, 'prefetchQuery')
-      .mockResolvedValue(undefined);
-
-    prefetchQuoteTokens();
-
-    expect(prefetchQuery).toHaveBeenCalledWith({
-      queryKey: QUOTE_TOKENS_QUERY_KEY,
-    });
+    expect(isUnsupportedPostTradeAsset(tokenAddress, chain, quoteTokens)).toBe(
+      false,
+    );
   });
 });

@@ -1,10 +1,10 @@
-import Engine from '../../../core/Engine';
-import { normalizeLanguageCode } from '../../../selectors/preferencesController';
-
-export interface TranslateCommentOptions {
-  commentId: string;
-  targetLanguage: string;
-}
+import ReactQueryService from '#app/core/ReactQueryService';
+import {
+  requestCommentTranslation,
+  type CommentTranslation,
+  type TranslateCommentOptions,
+} from '#app/core/Social';
+import { normalizeLanguageCode } from '#app/selectors/preferencesController';
 
 export type TranslateCommentResult =
   | {
@@ -14,41 +14,12 @@ export type TranslateCommentResult =
     }
   | { state: 'translationFailed' };
 
-interface TranslateCommentMessenger {
-  call: (
-    action: 'SocialController:translateComment',
-    options: TranslateCommentOptions,
-  ) => Promise<unknown>;
-}
-
-const getMessenger = (): TranslateCommentMessenger =>
-  Engine.controllerMessenger as unknown as TranslateCommentMessenger;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null;
-
-const isStringRecord = (value: unknown): value is Record<string, string> =>
-  isRecord(value) &&
-  Object.values(value).every((entry) => typeof entry === 'string');
-
-/**
- * SocialController returns `{ uid, sourceLanguage, translations, text }` from
- * `POST /v1/swap-comment/:commentId/translate`. The screen uses a local
- * `state` so a thrown error and a reported failure share one result.
- */
 const toTranslateCommentResult = (
-  value: unknown,
+  value: CommentTranslation,
   targetLanguage: string,
 ): TranslateCommentResult => {
-  if (!isRecord(value) || value.state === 'translationFailed') {
-    return { state: 'translationFailed' };
-  }
-
-  const translations = isStringRecord(value.translations)
-    ? { ...value.translations }
-    : {};
-  const sourceLanguage =
-    typeof value.sourceLanguage === 'string' ? value.sourceLanguage : null;
+  const translations = { ...value.translations };
+  const sourceLanguage = value.sourceLanguage ?? null;
 
   if (value.text === null) {
     delete translations[targetLanguage];
@@ -67,10 +38,7 @@ const toTranslateCommentResult = (
     translations[targetLanguage] = value.text;
   }
 
-  const alreadyInTargetLanguage =
-    value.text == null &&
-    sourceLanguage?.toLowerCase() === targetLanguage.toLowerCase();
-  if (Object.keys(translations).length === 0 && !alreadyInTargetLanguage) {
+  if (!translations[targetLanguage]) {
     return { state: 'translationFailed' };
   }
 
@@ -81,14 +49,7 @@ const toTranslateCommentResult = (
   };
 };
 
-/**
- * Asks SocialController to translate a Call via
- * `POST /v1/swap-comment/:commentId/translate` with `{ targetLanguage }`
- * (strictly an ISO 639-1 two-letter language code).
- *
- * A thrown error (including 429 rate-limit or missing-route errors) resolves
- * to `{ state: 'translationFailed' }`.
- */
+/** Normalize the locale and map failures (including 429) to explicit retry. */
 export const translateComment = async (
   options: TranslateCommentOptions,
 ): Promise<TranslateCommentResult> => {
@@ -100,8 +61,8 @@ export const translateComment = async (
   }
 
   try {
-    const result = await getMessenger().call(
-      'SocialController:translateComment',
+    const result = await requestCommentTranslation(
+      ReactQueryService.queryClient,
       {
         commentId: options.commentId,
         targetLanguage: normalizedTargetLanguage,

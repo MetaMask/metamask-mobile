@@ -6,8 +6,8 @@ import {
   type CloseReceiveEstimateParams,
   type PerpsProviderType,
 } from '@metamask/perps-controller';
-import type { CopyTradeOrigin } from '../../../../util/social/copyTradeIntent';
-import { MIN_POST_TRADE_SHARE_USD } from '../../../../util/social/postTradeShareThreshold';
+import type { CopyTradeOrigin } from '#app/core/Social';
+import { MIN_POST_TRADE_SHARE_USD } from '#app/components/Views/SocialLeaderboard/PostTradeShareBottomSheet/postTradeShareThreshold';
 import { strings } from '../../../../../locales/i18n';
 import {
   formatPercent,

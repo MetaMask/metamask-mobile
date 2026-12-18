@@ -1,4 +1,4 @@
-import type { Position } from '@metamask/social-controllers';
+import type { Position } from '#app/core/Social';
 import type { SocialV1FeedAuthor } from '../../../UI/SocialFeed/types';
 import type { SocialEventSource } from '../analytics';
 import type { QuickBuySheetSource } from '../../../UI/QuickBuy/analytics';

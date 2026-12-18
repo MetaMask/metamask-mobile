@@ -2,8 +2,8 @@
  * Redux state preset for Top Traders / Social Leaderboard component view tests.
  *
  * Enables all social-leaderboard remote feature flags, seeds an unlocked keyring,
- * notification service state, and an empty SocialController following list so
- * every trader row starts with a "Follow" button.
+ * and notification service state. Configure the viewer's following list with
+ * setupLeaderboardApiMock({ following }) rather than seeding Redux.
  */
 
 import type { Profile } from '@metamask/profile-controller';
@@ -16,13 +16,6 @@ export interface SocialLeaderboardPresetOptions {
   featureEnabled?: boolean;
   /** Perps tab gate. Default: true. */
   perpsEnabled?: boolean;
-  /**
-   * IDs of traders the current user already follows.
-   * Used to seed SocialController.followingProfileIds so rows show
-   * "Following" / mute chip without network calls.
-   * Default: [] (no follows).
-   */
-  followingProfileIds?: string[];
   /**
    * Whether MetaMask notifications are enabled at the master level.
    * Default: true.
@@ -79,7 +72,6 @@ export function initialStateSocialLeaderboard(
   const {
     featureEnabled = true,
     perpsEnabled = true,
-    followingProfileIds = [],
     notificationsEnabled = true,
     linkedSocialProfile = false,
     gifApiEnabled = false,
@@ -119,9 +111,6 @@ export function initialStateSocialLeaderboard(
             isUpdatingFCMToken: false,
             fcmToken: 'mock-fcm-token',
           },
-          // SocialController.followingProfileIds drives isFollowing() in
-          // useFollowToggleMany without any additional API calls.
-          SocialController: { followingProfileIds },
           ...(linkedSocialProfile
             ? {
                 ProfileController: {

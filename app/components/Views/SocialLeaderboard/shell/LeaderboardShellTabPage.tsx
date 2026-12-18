@@ -25,8 +25,7 @@ import { PullToRefresh } from '../../../../component-library/components-temp/Pul
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import type { RootStackParamList } from '../../../../core/NavigationService/types';
 import { selectSocialLeaderboardPerpsEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
-import Logger from '../../../../util/Logger';
-import { buildSocialLoggerErrorOptions } from '../../../../util/social/socialServiceTelemetry';
+import { reportSocialFailure } from '#app/util/social/socialServiceTelemetry';
 import {
   SocialLeaderboard,
   type SocialLeaderboardFilters,
@@ -56,7 +55,7 @@ import {
   toLeaderboardTypeFilter,
   type SocialShellFilters,
 } from './filters';
-import type { SocialPerformanceContext } from '../../../../util/social/socialPerformance';
+import type { SocialPerformanceContext } from '#app/components/UI/SocialLeaderboard/socialPerformance';
 
 const { Interaction, Screen, Tab } = SocialEvent;
 /** Keeps the refresh spinner up long enough to read as a refresh. */
@@ -190,17 +189,8 @@ const LeaderboardShellTabPage: React.FC<LeaderboardShellTabPageProps> = ({
           setTimeout(resolve, MIN_REFRESH_DURATION_MS),
         ),
       ]);
-    } catch (err) {
-      Logger.error(
-        err as Error,
-        buildSocialLoggerErrorOptions({
-          surface: 'top_traders',
-          operation: 'pull_to_refresh',
-          extraMessage: 'Top traders pull-to-refresh failed',
-          source: 'LeaderboardShellTabPage',
-          error: err,
-        }),
-      );
+    } catch (error) {
+      reportSocialFailure(error, { operation: 'pull_to_refresh' });
     } finally {
       setRefreshing(false);
     }

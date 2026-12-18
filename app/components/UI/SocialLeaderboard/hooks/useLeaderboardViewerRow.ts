@@ -1,9 +1,13 @@
 import { useCallback, useMemo } from 'react';
-import { useSelector } from 'react-redux';
-import { useQuery } from '@metamask/react-data-query';
-import type { TraderProfileResponse } from '@metamask/social-controllers';
-import { selectIsUnlocked } from '../../../../selectors/keyringController';
-import { buildTraderProfileQueryKey } from '../../../../util/social/traderProfileQueries';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  getSocialScope,
+  isSocialReady,
+  isTraderDataUnavailable,
+  traderProfileOptions,
+  useSocialReady,
+  useSocialScope,
+} from '#app/core/Social';
 import type {
   LeaderboardSort,
   SocialTimeframe,
@@ -49,7 +53,9 @@ export const useLeaderboardViewerRow = (
   scope: LeaderboardViewerScope,
 ): UseLeaderboardViewerRowResult => {
   const { profile } = useMyProfile();
-  const isUnlocked = useSelector(selectIsUnlocked);
+  const client = useQueryClient();
+  const viewer = useSocialScope();
+  const ready = useSocialReady();
 
   const matchedViewer = useMemo(() => {
     if (!enabled || !profile) {
@@ -76,25 +82,29 @@ export const useLeaderboardViewerRow = (
   // before React commits enabled:false after auto-lock. Unlock enables the
   // query and fetches.
   const shouldFetchProfile = Boolean(
-    enabled && isUnlocked && profile && !matchedViewer,
+    enabled && ready && profile?.profileId && !matchedViewer,
   );
-  const {
-    data: liveProfile,
-    error: liveProfileError,
-    refetch: refetchViewerProfile,
-  } = useQuery<TraderProfileResponse>({
-    queryKey: buildTraderProfileQueryKey(profile?.profileId ?? ''),
+  const { data: liveProfile, error: liveProfileError } = useQuery({
+    ...traderProfileOptions(profile?.profileId ?? '', viewer),
     enabled: shouldFetchProfile,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
 
   const refreshViewerProfile = useCallback(async () => {
-    if (!shouldFetchProfile) {
+    if (
+      !shouldFetchProfile ||
+      !profile?.profileId ||
+      !isSocialReady() ||
+      viewer !== getSocialScope()
+    ) {
       return;
     }
-    await refetchViewerProfile();
-  }, [refetchViewerProfile, shouldFetchProfile]);
+    await client.invalidateQueries({
+      queryKey: traderProfileOptions(profile.profileId, viewer).queryKey,
+      exact: true,
+    });
+  }, [client, profile?.profileId, shouldFetchProfile, viewer]);
 
   const viewerRow = useMemo((): LeaderboardViewerRow | null => {
     if (!enabled || !profile) {
@@ -108,7 +118,7 @@ export const useLeaderboardViewerRow = (
       };
     }
     // A failed or in-flight profile must not become a $0 card.
-    if (liveProfileError || !liveProfile) {
+    if (isTraderDataUnavailable(liveProfileError) || !liveProfile) {
       return null;
     }
     const offPage = buildOffPageViewerTrader({

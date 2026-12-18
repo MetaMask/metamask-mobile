@@ -137,9 +137,7 @@ import {
 import { getProfileMetricsServiceMessenger } from './profile-metrics-service-messenger';
 import { getProofOfOwnershipServiceMessenger } from './proof-of-ownership-service-messenger';
 import { getAiDigestControllerMessenger } from './ai-digest-controller-messenger';
-import { getSocialServiceMessenger } from './social-service-messenger';
-import { getSocialRealtimeServiceMessenger } from './social-realtime-service-messenger';
-import { getSocialControllerMessenger } from './social-controller-messenger';
+import { getSocialDataServiceMessenger } from './social-data-service-messenger';
 import { getProfileServiceMessenger } from './profile-service-messenger';
 import { getProfileControllerMessenger } from './profile-controller-messenger';
 import { getAuthenticatedUserStorageServiceMessenger } from './authenticated-user-storage-service-messenger';
@@ -461,16 +459,8 @@ export const MESSENGER_FACTORIES = {
     getMessenger: getMoneyAccountApiDataServiceMessenger,
     getInitMessenger: noop,
   },
-  SocialService: {
-    getMessenger: getSocialServiceMessenger,
-    getInitMessenger: noop,
-  },
-  SocialRealtimeService: {
-    getMessenger: getSocialRealtimeServiceMessenger,
-    getInitMessenger: noop,
-  },
-  SocialController: {
-    getMessenger: getSocialControllerMessenger,
+  SocialDataService: {
+    getMessenger: getSocialDataServiceMessenger,
     getInitMessenger: noop,
   },
   ProfileService: {

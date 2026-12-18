@@ -571,6 +571,17 @@ export function* startAppServices() {
   // Start Engine service
   yield call(EngineService.start);
 
+  // Initialize the viewer before any deeplink can issue a Social read.
+  // Engine startup can fall back to vault recovery without an Engine yet.
+  try {
+    yield call(async () =>
+      (await import('#app/core/Social')).startSocialSession(),
+    );
+  } catch {
+    // Explicit entry retries after vault recovery. Never forward raw auth errors.
+    Logger.error(new Error('Social session initialization failed at startup'));
+  }
+
   // Start DeeplinkManager and process branch deeplinks
   const stopDeeplinkManagerStart = timeStartupStep(
     'post_init_gap',

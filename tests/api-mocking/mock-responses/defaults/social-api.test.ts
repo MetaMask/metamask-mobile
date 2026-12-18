@@ -1,4 +1,4 @@
-import { FEED_CAIP2_CHAINS } from '../../../../app/components/UI/SocialFeed/data/feed-constants';
+import { FEED_CAIP2_CHAINS } from '#app/core/Social/testUtils';
 import { SOCIAL_API_MOCKS } from './social-api';
 
 describe('SOCIAL_API_MOCKS', () => {
@@ -60,10 +60,26 @@ describe('SOCIAL_API_MOCKS', () => {
     );
 
     expect(listOpenPositionMocks).toHaveLength(1);
-    expect(listOpenPositionMocks[0]?.response).toEqual({ positions: [] });
+    expect(listOpenPositionMocks[0]?.response).toEqual({
+      positions: [],
+      pagination: { hasMore: false },
+      computedAt: expect.any(String),
+    });
   });
 
   it.each([
+    [
+      'https://social.dev-api.cx.metamask.io/api/v1/traders/test-viewer/positions/closed?page=1',
+      { positions: [], pagination: { hasMore: false } },
+    ],
+    [
+      'https://social.dev-api.cx.metamask.io/api/v1/users/me/following',
+      { following: [], count: 0, cursor: null },
+    ],
+    [
+      'https://social.api.cx.metamask.io/api/v1/moderation/status',
+      { banned: false, bannedAt: null, reason: null },
+    ],
     [
       'https://social.api.cx.metamask.io/api/v1/feed?scope=all&chains=eip155%3A1&limit=30',
       { items: [], pagination: { olderCursor: null, newerCursor: null } },

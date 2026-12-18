@@ -4,7 +4,6 @@ import {
   DEFAULT_MAX_AVATAR_IMAGES,
   LOW_HARDWARE_MAX_AVATAR_IMAGES,
   LOW_HARDWARE_MAX_PAGES,
-  MAX_FOLLOWING_POSITIONS_PAGES,
   SLOW_CELLULAR_MAX_PAGES,
 } from './constants';
 
@@ -17,8 +16,8 @@ import {
 export interface SocialMarkersDevicePolicy {
   /** Whether new requests may be sent. Already-cached pages still render. */
   canFetch: boolean;
-  /** Max `followed-by-me` pages the background pager loads. */
-  maxPages: number;
+  /** Leave unset to use the query's default `followed-by-me` page cap. */
+  maxPages?: number;
   /** Whether new avatar images may be downloaded (cached ones still show). */
   canDownloadAvatars: boolean;
   /** Max distinct avatar images resolved per chart (newest trades first). */
@@ -40,9 +39,7 @@ export const getSocialMarkersDevicePolicy = (
   const isLowHardware = hardwareTier === 'LOW';
   const isOffline = networkTier === 'NONE';
   const isSlowCellular = networkTier === 'SLOW_CELLULAR';
-  let maxPages = isLowHardware
-    ? LOW_HARDWARE_MAX_PAGES
-    : MAX_FOLLOWING_POSITIONS_PAGES;
+  let maxPages = isLowHardware ? LOW_HARDWARE_MAX_PAGES : undefined;
   if (isSlowCellular) maxPages = SLOW_CELLULAR_MAX_PAGES;
 
   return {

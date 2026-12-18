@@ -1,11 +1,12 @@
 import '../../../../../tests/component-view/mocks';
+import '../../../../../tests/component-view/api-mocking/socialSession';
 import NetInfo from '@react-native-community/netinfo';
 import { AccessibilityInfo } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import type { FeedItem } from '@metamask/social-controllers';
+import type { FeedItem } from '#app/core/Social';
 import {
   clearLeaderboardApiMock,
-  getLeaderboardMessengerSpy,
+  getSocialRequestSpy,
   setupLeaderboardApiMock,
 } from '../../../../../tests/component-view/api-mocking/socialLeaderboard';
 import { getRouteProbeTestId } from '../../../../../tests/component-view/render';
@@ -104,7 +105,7 @@ const renderPost = (
     overrides,
     extraRoutes,
   }: RenderPostOptions = {},
-): jest.SpyInstance => {
+): ReturnType<typeof getSocialRequestSpy> => {
   setupLeaderboardApiMock({
     fetchFeedItemByCommentId: fetchPost,
     blockedProfileIds: blocked ? [TRADER_ID] : [],
@@ -117,7 +118,7 @@ const renderPost = (
     overrides,
     extraRoutes,
   });
-  return getLeaderboardMessengerSpy();
+  return getSocialRequestSpy();
 };
 
 describe('SocialPostPage', () => {
@@ -132,7 +133,7 @@ describe('SocialPostPage', () => {
   });
 
   it('renders the shared thesis, one copy action, and a profile shortcut', async () => {
-    const messenger = renderPost(async () => feedItem);
+    const requests = renderPost(async () => feedItem);
 
     await screen.findByText(THESIS);
     expect(screen.getAllByText(/^Copy trade/)).toHaveLength(1);
@@ -142,9 +143,13 @@ describe('SocialPostPage', () => {
     ).toBeOnTheScreen();
     expect(screen.queryByText('Post')).not.toBeOnTheScreen();
     expect(screen.queryByLabelText('Share post')).not.toBeOnTheScreen();
-    expect(messenger).toHaveBeenCalledWith(
-      'SocialService:fetchFeedItemByCommentId',
-      { commentId: COMMENT_ID },
+    expect(requests).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'GET',
+        url: expect.stringContaining(
+          `/api/v1/feed/items/by-comment/${COMMENT_ID}`,
+        ),
+      }),
     );
 
     fireEvent.press(screen.getByText('View profile'));

@@ -4,7 +4,7 @@ import {
   resolvePostTradePrompt,
   type ResolvePostTradePromptInput,
 } from './resolvePostTradePrompt';
-import { MIN_POST_TRADE_SHARE_USD } from '../../../../util/social/postTradeShareThreshold';
+import { MIN_POST_TRADE_SHARE_USD } from './postTradeShareThreshold';
 
 const input = (
   overrides: Partial<ResolvePostTradePromptInput> = {},

@@ -53,7 +53,11 @@ const QuickBuyAmount: React.FC = () => {
     !hasNoPayWithFunds &&
     !isUnpricedSource &&
     buttonError !== 'no_quotes' &&
-    !isUnsupportedPostTradeAsset(target.tokenAddress, target.chain);
+    !isUnsupportedPostTradeAsset(
+      target.tokenAddress,
+      target.chain,
+      quoteTokens,
+    );
 
   // Tapping the headline (re)opens the keypad and aligns the display mode.
   const handleHeadlinePress = useCallback(() => {

@@ -13,6 +13,16 @@ import AgenticService, {
 } from './AgenticService';
 import Engine from '../../core/Engine';
 import ReactQueryService from '../../core/ReactQueryService';
+import { QueryObserver } from '@tanstack/react-query';
+import {
+  paginatedTraderPositionsOptions,
+  traderPositionsOptions,
+} from '#app/core/Social';
+import {
+  clearSocialTestSession,
+  createPositionsResponse,
+  setupSocialTestSession,
+} from '#app/core/Social/testUtils';
 import { MoneyAccountBalanceServiceQueryKeys } from '../../components/UI/Money/queryKeys';
 import { emitStepHud } from './AgentStepHud';
 import { BottomSheet as DesignSystemBottomSheet } from '@metamask/design-system-react-native';
@@ -90,60 +100,62 @@ jest.mock('./AgentStepHud', () => ({
 }));
 
 jest.mock('../../core/Engine', () => ({
-  context: {
-    AccountsController: {
-      listAccounts: jest.fn(() => []),
-      getSelectedAccount: jest.fn(() => ({
-        id: 'acc-1',
-        address: '0xabc',
-        metadata: { name: 'Account 1' },
-      })),
-      state: {
-        internalAccounts: {
-          accounts: {
-            a1: {
-              id: 'a1',
-              address: '0xABC',
-              metadata: { name: 'Account 1' },
+  __esModule: true,
+  default: {
+    context: {
+      AccountsController: {
+        listAccounts: jest.fn(() => []),
+        getSelectedAccount: jest.fn(() => ({
+          id: 'acc-1',
+          address: '0xabc',
+          metadata: { name: 'Account 1' },
+        })),
+        state: {
+          internalAccounts: {
+            accounts: {
+              a1: {
+                id: 'a1',
+                address: '0xABC',
+                metadata: { name: 'Account 1' },
+              },
             },
           },
         },
       },
+      AccountTreeController: {
+        state: { accountTree: { wallets: {} } },
+        setAccountGroupName: jest.fn(),
+      },
+      MultichainAccountService: {
+        createMultichainAccountWallet: (...args: unknown[]) =>
+          mockCreateWallet(...args),
+        createMultichainAccountGroups: (...args: unknown[]) =>
+          mockCreateAccountGroups(...args),
+        init: jest.fn().mockResolvedValue(undefined),
+      },
+      KeyringController: {
+        isUnlocked: () => mockIsUnlocked(),
+        submitPassword: (password: string) => mockSubmitPassword(password),
+        importAccountWithStrategy: (...args: unknown[]) =>
+          mockImportAccount(...(args as [string, string[]])),
+      },
+      PerpsController: {
+        markTutorialCompleted: jest.fn(),
+        getPositions: jest.fn().mockResolvedValue([]),
+        subscribeToPositions: jest.fn(),
+      },
+      ProfileController: {
+        state: { profile: undefined },
+        update: jest.fn(),
+      },
+      RemoteFeatureFlagController: {
+        setFlagOverride: jest.fn(),
+        removeFlagOverride: jest.fn(),
+      },
     },
-    AccountTreeController: {
-      state: { accountTree: { wallets: {} } },
-      setAccountGroupName: jest.fn(),
-    },
-    MultichainAccountService: {
-      createMultichainAccountWallet: (...args: unknown[]) =>
-        mockCreateWallet(...args),
-      createMultichainAccountGroups: (...args: unknown[]) =>
-        mockCreateAccountGroups(...args),
-      init: jest.fn().mockResolvedValue(undefined),
-    },
-    KeyringController: {
-      isUnlocked: () => mockIsUnlocked(),
-      submitPassword: (password: string) => mockSubmitPassword(password),
-      importAccountWithStrategy: (...args: unknown[]) =>
-        mockImportAccount(...(args as [string, string[]])),
-    },
-    PerpsController: {
-      markTutorialCompleted: jest.fn(),
-      getPositions: jest.fn().mockResolvedValue([]),
-      subscribeToPositions: jest.fn(),
-    },
-    ProfileController: {
-      state: { profile: undefined },
-      update: jest.fn(),
-    },
-    RemoteFeatureFlagController: {
-      setFlagOverride: jest.fn(),
-      removeFlagOverride: jest.fn(),
-    },
+    setSelectedAddress: jest.fn(),
+    setAccountLabel: jest.fn(),
   },
-  controllerMessenger: { call: jest.fn() },
-  setSelectedAddress: jest.fn(),
-  setAccountLabel: jest.fn(),
 }));
 
 // AgenticService imports the Engine *class* (for the disableAutomaticVaultBackup
@@ -919,6 +931,7 @@ describe('AgenticService.install', () => {
   });
 
   afterEach(() => {
+    ReactQueryService.queryClient.clear();
     globalThis.__REACT_DEVTOOLS_GLOBAL_HOOK__ = savedHook;
     globalThis.__AGENTIC__ = undefined;
     (globalThis as { __DEV__?: boolean }).__DEV__ = savedDev;
@@ -1187,10 +1200,7 @@ describe('AgenticService.install', () => {
 
   describe('mockPostToFeedProof / clearPostToFeedProof', () => {
     const PROOF_ADDRESS = '0xabc';
-    const messenger = () =>
-      MockEngine.controllerMessenger as unknown as {
-        call: (...args: unknown[]) => unknown;
-      };
+    const { queryClient } = ReactQueryService;
     const perps = () =>
       MockEngine.context.PerpsController as unknown as {
         subscribeToPositions: unknown;
@@ -1205,23 +1215,23 @@ describe('AgenticService.install', () => {
         setFlagOverride?: jest.Mock;
         removeFlagOverride?: jest.Mock;
       };
-    const originalCall = jest.fn().mockResolvedValue('original');
     const originalSubscribe = jest.fn();
     const previousProfile = { profileId: 'previous' };
-    // Restored functions are bound copies, so check where calls end up.
-    const expectUnpatched = () => {
-      originalCall.mockClear();
+    const expectUnpatched = (): void => {
       originalSubscribe.mockClear();
-      messenger().call('SocialService:fetchOpenPositions');
       (perps().subscribeToPositions as () => void)();
-      expect(originalCall).toHaveBeenCalledWith(
-        'SocialService:fetchOpenPositions',
-      );
+      for (const status of ['open', 'closed'] as const) {
+        const { queryKey } = traderPositionsOptions(status, PROOF_ADDRESS);
+        expect(
+          queryClient.getQueryDefaults(queryKey).persister,
+        ).toBeUndefined();
+        expect(queryClient.getQueryData(queryKey)).toBeUndefined();
+      }
       expect(originalSubscribe).toHaveBeenCalledTimes(1);
     };
 
-    beforeEach(() => {
-      messenger().call = originalCall;
+    beforeEach(async () => {
+      await setupSocialTestSession();
       perps().subscribeToPositions = originalSubscribe;
       profile().state = { profile: previousProfile };
       profile().update = jest.fn();
@@ -1234,6 +1244,7 @@ describe('AgenticService.install', () => {
 
     afterEach(() => {
       bridge().clearPostToFeedProof();
+      clearSocialTestSession();
     });
 
     it('seeds an ETH long and enables the social flags for the selected account', () => {
@@ -1272,32 +1283,87 @@ describe('AgenticService.install', () => {
       );
     });
 
-    it('returns an empty open-position index on the first fetch and the long afterwards', async () => {
+    it('replaces a warm index with an empty first page and shows the long on forced refresh', async () => {
+      const options = traderPositionsOptions('open', PROOF_ADDRESS);
+      const queryFn = jest.fn().mockResolvedValue(createPositionsResponse());
+      queryClient.setQueryData(options.queryKey, createPositionsResponse());
       bridge().mockPostToFeedProof();
 
-      const first = await messenger().call('SocialService:fetchOpenPositions');
-      const second = await messenger().call('SocialService:fetchOpenPositions');
+      const first = await queryClient.query({ ...options, queryFn });
+      const observer = new QueryObserver(queryClient, { ...options, queryFn });
+      const second = await observer.refetch();
 
       expect(first).toEqual({
         positions: [],
         pagination: { hasMore: false },
       });
-      expect(second).toEqual({
+      expect(second.data).toEqual({
         positions: [expect.objectContaining({ tokenSymbol: 'ETH' })],
         pagination: { hasMore: false },
       });
+      expect(queryFn).not.toHaveBeenCalled();
     });
 
-    it('returns no closed positions and forwards other messenger actions', async () => {
+    it('returns no closed positions without fetching the account', async () => {
+      const queryFn = jest.fn().mockResolvedValue(createPositionsResponse());
       bridge().mockPostToFeedProof();
 
-      await expect(
-        messenger().call('SocialService:fetchClosedPositions'),
-      ).resolves.toEqual({ positions: [], pagination: { hasMore: false } });
-      await expect(messenger().call('Other:action', 'arg')).resolves.toBe(
-        'original',
-      );
-      expect(originalCall).toHaveBeenCalledWith('Other:action', 'arg');
+      const result = await queryClient.query({
+        ...traderPositionsOptions('closed', PROOF_ADDRESS),
+        queryFn,
+      });
+
+      expect(result).toEqual({ positions: [], pagination: { hasMore: false } });
+      expect(queryFn).not.toHaveBeenCalled();
+    });
+
+    it('leaves other accounts, sessions and paginated queries untouched', async () => {
+      const page = createPositionsResponse();
+      const queryFn = jest.fn().mockResolvedValue(page);
+      bridge().mockPostToFeedProof();
+
+      const results = await Promise.all([
+        queryClient.query({
+          ...traderPositionsOptions('open', 'another-account'),
+          queryFn,
+        }),
+        queryClient.query({
+          ...traderPositionsOptions('open', PROOF_ADDRESS, {
+            generation: 0,
+            profileId: null,
+            ready: false,
+          }),
+          queryFn,
+        }),
+        queryClient.infiniteQuery({
+          ...paginatedTraderPositionsOptions('open', PROOF_ADDRESS),
+          queryFn,
+        }),
+      ]);
+
+      expect(results).toEqual([page, page, { pages: [page], pageParams: [1] }]);
+    });
+
+    it('drops the proof on session reset', () => {
+      const { queryKey } = traderPositionsOptions('open', PROOF_ADDRESS);
+      bridge().mockPostToFeedProof();
+
+      clearSocialTestSession();
+
+      expect(queryClient.getQueryDefaults(queryKey).persister).toBeUndefined();
+      expect(mockPositionsStream.reconnect).toHaveBeenCalledTimes(1);
+    });
+
+    it('requires a ready Social session before applying overrides', () => {
+      clearSocialTestSession();
+
+      const result = bridge().mockPostToFeedProof();
+
+      expect(result).toEqual({
+        ok: false,
+        error: 'Social session is not ready',
+      });
+      expectUnpatched();
     });
 
     it('stops the positions subscription from reaching the exchange', () => {
@@ -1309,8 +1375,12 @@ describe('AgenticService.install', () => {
       expect(originalSubscribe).not.toHaveBeenCalled();
     });
 
-    it('restores the patched controllers and resets the positions stream on clear', () => {
+    it('clears the proof page and restores the controllers and positions stream', async () => {
       bridge().mockPostToFeedProof();
+      await queryClient.query({
+        ...traderPositionsOptions('open', PROOF_ADDRESS),
+        queryFn: jest.fn().mockResolvedValue(createPositionsResponse()),
+      });
 
       expect(bridge().clearPostToFeedProof()).toEqual({ ok: true });
 

@@ -50,7 +50,7 @@ import { usePerpsTrading } from './usePerpsTrading';
 import {
   incrementShareSheetCount,
   markClaimSheetSeen,
-} from '../../../../util/social/postTradePromptStorage';
+} from '#app/components/Views/SocialLeaderboard/PostTradeShareBottomSheet/postTradePromptStorage';
 import type { PostTradePrompt } from '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/resolvePostTradePrompt';
 import {
   buildPerpsPostTradeComposerParams,

@@ -47,11 +47,14 @@ jest.mock('../../../hooks/useScreenTransitionComplete', () => ({
   useScreenTransitionComplete: (): boolean => mockIsTransitionComplete,
 }));
 
-jest.mock('../../../../util/social/useSocialProfileId', () => ({
-  useSocialProfileId: (): { profileId: string | undefined } => ({
-    profileId: mockProfileId,
+jest.mock(
+  '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId',
+  () => ({
+    useSocialProfileId: (): { profileId: string | undefined } => ({
+      profileId: mockProfileId,
+    }),
   }),
-}));
+);
 
 const mockUseTraderSearch = jest.fn<UseTraderSearchResult, [string]>();
 jest.mock('./useTraderSearch', () => ({
@@ -79,6 +82,7 @@ const item = (overrides: Partial<TraderSearchItem> = {}): TraderSearchItem => ({
   displayName: 'Crypto Cat',
   avatarUrl: null,
   isFollowing: false,
+  isFollowReady: true,
   ...overrides,
 });
 
@@ -469,6 +473,24 @@ describe('TraderSearchView', () => {
       expect(
         screen.getByTestId(getConnectionFollowButtonTestId('trader-2')),
       ).toBeOnTheScreen();
+    });
+
+    it('hides the action for an unresolved search result', () => {
+      mockUseTraderSearch.mockReturnValue(
+        searchResult({
+          status: 'results',
+          items: [item({ isFollowReady: false })],
+        }),
+      );
+
+      renderWithProvider(<TraderSearchView />);
+
+      expect(
+        screen.getByTestId(getConnectionRowTestId('trader-1')),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(getConnectionFollowButtonTestId('trader-1')),
+      ).not.toBeOnTheScreen();
     });
 
     it('follows through the follow setup flow', () => {

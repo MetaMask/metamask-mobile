@@ -138,33 +138,37 @@ const TraderRow: React.FC<TraderRowProps> = ({
         </Box>
       </TouchableOpacity>
 
-      <Box
-        flexDirection={BoxFlexDirection.Row}
-        alignItems={BoxAlignItems.Center}
-      >
-        <Button
-          variant={
-            trader.isFollowing ? ButtonVariant.Secondary : ButtonVariant.Primary
-          }
-          size={ButtonSize.Md}
-          onPress={() => onFollowPress(trader.id)}
-          className="self-center"
+      {trader.isFollowReady && (
+        <Box
+          flexDirection={BoxFlexDirection.Row}
+          alignItems={BoxAlignItems.Center}
         >
-          {trader.isFollowing
-            ? strings('social_leaderboard.following')
-            : strings('social_leaderboard.follow')}
-        </Button>
-        {canShowMuteChip && (
-          <TraderMuteChip
-            isMuted={isMuted}
-            visible={trader.isFollowing}
-            onPress={handleMutePress}
-            diameter={MUTE_CHIP_DIAMETER}
-            traderName={trader.username}
-            testID={getTraderRowMuteChipTestId(trader.id)}
-          />
-        )}
-      </Box>
+          <Button
+            variant={
+              trader.isFollowing
+                ? ButtonVariant.Secondary
+                : ButtonVariant.Primary
+            }
+            size={ButtonSize.Md}
+            onPress={() => onFollowPress(trader.id)}
+            className="self-center"
+          >
+            {trader.isFollowing
+              ? strings('social_leaderboard.following')
+              : strings('social_leaderboard.follow')}
+          </Button>
+          {canShowMuteChip && (
+            <TraderMuteChip
+              isMuted={isMuted}
+              visible={trader.isFollowing}
+              onPress={handleMutePress}
+              diameter={MUTE_CHIP_DIAMETER}
+              traderName={trader.username}
+              testID={getTraderRowMuteChipTestId(trader.id)}
+            />
+          )}
+        </Box>
+      )}
     </Box>
   );
 };

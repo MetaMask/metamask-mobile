@@ -3,7 +3,7 @@ import {
   ProfileApiErrorCode,
 } from '@metamask/profile-controller';
 import { strings } from '../../../../../../locales/i18n';
-import { extractHttpStatus } from '../../../../../util/social/socialServiceTelemetry';
+import { extractHttpStatus } from '#app/util/social/socialServiceTelemetry';
 import { LINKED_ADDRESS_COOLDOWN_MESSAGE_KEYS } from '../errors/profileApiErrorMessageKeys';
 
 /**

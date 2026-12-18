@@ -135,23 +135,27 @@ const TopTraderCard: React.FC<TopTraderCardProps> = ({
         <Box style={{ height: FOLLOW_BUTTON_HEIGHT }} />
       </Box>
 
-      <View
-        pointerEvents="box-none"
-        style={tw.style('absolute bottom-0 left-0 right-0 px-4 pb-4')}
-      >
-        <Button
-          variant={
-            trader.isFollowing ? ButtonVariant.Secondary : ButtonVariant.Primary
-          }
-          size={ButtonSize.Sm}
-          isFullWidth
-          onPress={() => onFollowPress(trader.id)}
+      {trader.isFollowReady && (
+        <View
+          pointerEvents="box-none"
+          style={tw.style('absolute bottom-0 left-0 right-0 px-4 pb-4')}
         >
-          {trader.isFollowing
-            ? strings('social_leaderboard.following')
-            : strings('social_leaderboard.follow')}
-        </Button>
-      </View>
+          <Button
+            variant={
+              trader.isFollowing
+                ? ButtonVariant.Secondary
+                : ButtonVariant.Primary
+            }
+            size={ButtonSize.Sm}
+            isFullWidth
+            onPress={() => onFollowPress(trader.id)}
+          >
+            {trader.isFollowing
+              ? strings('social_leaderboard.following')
+              : strings('social_leaderboard.follow')}
+          </Button>
+        </View>
+      )}
     </Pressable>
   );
 };

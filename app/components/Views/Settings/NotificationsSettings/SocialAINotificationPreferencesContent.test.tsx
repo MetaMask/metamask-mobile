@@ -26,6 +26,16 @@ import SocialAINotificationPreferencesContent from './SocialAINotificationPrefer
 const mockNavigate = jest.fn();
 const mockNavigateToSocialV1Profile = jest.mocked(navigateToSocialV1Profile);
 let mockIsSocialLeaderboardEnabled = true;
+const mockHardware = jest.fn();
+const mockNetwork = jest.fn();
+
+jest.mock('#app/util/deviceCapability', () => ({
+  ...jest.requireActual('#app/util/deviceCapability'),
+  getHardwareTier: () => mockHardware(),
+}));
+jest.mock('#app/hooks/useNetworkTier', () => ({
+  useNetworkTier: () => mockNetwork(),
+}));
 
 jest.mock('@react-navigation/native', () => {
   const actual = jest.requireActual('@react-navigation/native');
@@ -93,6 +103,8 @@ const makeFollowedTradersResult = (
   overrides: Partial<UseFollowedTradersResult> = {},
 ): UseFollowedTradersResult => ({
   traders: [],
+  count: overrides.traders?.length ?? 0,
+  isComplete: true,
   isLoading: false,
   error: null,
   refresh: mockRefreshFollowed,
@@ -137,6 +149,8 @@ const renderComponent = (
 describe('SocialAINotificationPreferencesContent', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockHardware.mockReturnValue(null);
+    mockNetwork.mockReturnValue(null);
     mockIsSocialLeaderboardEnabled = true;
     mockIsTraderNotificationEnabled.mockReturnValue(true);
     mockUseFollowedTraders.mockReturnValue(makeFollowedTradersResult());
@@ -176,6 +190,18 @@ describe('SocialAINotificationPreferencesContent', () => {
     expect(
       screen.getByTestId(NotificationPreferencesSelectorsIDs.TRADERS_EMPTY),
     ).toBeOnTheScreen();
+  });
+
+  it('does not claim an incomplete page means the viewer follows nobody', () => {
+    mockUseFollowedTraders.mockReturnValue(
+      makeFollowedTradersResult({ count: 8, isComplete: false }),
+    );
+
+    renderComponent();
+
+    expect(
+      screen.queryByTestId(NotificationPreferencesSelectorsIDs.TRADERS_EMPTY),
+    ).toBeNull();
   });
 
   it('calls refreshFollowed when retry is pressed from the followed traders error state', () => {
@@ -232,6 +258,32 @@ describe('SocialAINotificationPreferencesContent', () => {
     expect(screen.UNSAFE_getAllByType(AvatarAccount)).toHaveLength(1);
     expect(screen.UNSAFE_getAllByType(Image)).toHaveLength(1);
   });
+
+  it.each([
+    ['LOW', 'WIFI'],
+    ['HIGH', 'SLOW_CELLULAR'],
+    ['MID', 'NONE'],
+  ])(
+    'keeps all trader controls without remote images on %s / %s',
+    (hardware, network) => {
+      mockHardware.mockReturnValue(hardware);
+      mockNetwork.mockReturnValue(network);
+      mockUseFollowedTraders.mockReturnValue(
+        makeFollowedTradersResult({ traders: followedTraders }),
+      );
+
+      renderComponent();
+
+      expect(screen.UNSAFE_queryAllByType(Image)).toHaveLength(0);
+      for (const trader of followedTraders) {
+        expect(
+          screen.getByTestId(
+            NotificationPreferencesSelectorsIDs.TRADER_TOGGLE(trader.id),
+          ),
+        ).toBeOnTheScreen();
+      }
+    },
+  );
 
   it('sets push notifications enabled and fires a medium switch haptic when the global toggle changes', () => {
     renderComponent();

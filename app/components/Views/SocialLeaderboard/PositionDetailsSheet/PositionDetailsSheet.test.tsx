@@ -34,6 +34,7 @@ import {
   IconName,
 } from '@metamask/design-system-react-native';
 import Routes from '../../../../constants/navigation/Routes';
+import type { UseFollowWithNotificationSetupResult } from '../hooks/useFollowWithNotificationSetup';
 import { navigateToSocialV1Profile } from '../navigation/navigateToSocialV1Profile';
 import type { PositionDetailsSheetParams } from './PositionDetailsSheet.types';
 import type { BuildSocialOgImageRequest } from '../navigation/socialTraderDeeplink';
@@ -79,6 +80,7 @@ let mockParams: PositionDetailsSheetParams;
 let mockSheetData: PositionSheetData;
 let mockProfile: { profileId: string; linkedAccountAddress?: string } | null;
 let mockIsFollowing = false;
+let mockIsFollowReady = true;
 let mockHeldBalance: object | undefined;
 let mockIsMemeToken: { isMeme: boolean; isLoading: boolean };
 
@@ -132,6 +134,7 @@ jest.mock('../MyProfileView/hooks', () => ({
 jest.mock('../../../hooks/useFollowToggle', () => ({
   useFollowToggle: () => ({
     isFollowing: mockIsFollowing,
+    isFollowReady: mockIsFollowReady,
     toggleFollow: mockToggleFollow,
   }),
 }));
@@ -142,13 +145,10 @@ const mockFollowSetupOptions = jest.fn();
 jest.mock('../hooks/useFollowWithNotificationSetup', () => ({
   useFollowWithNotificationSetup: (
     options: unknown,
-  ): {
-    followWithSetup: (isFollowing: boolean, perform: () => void) => void;
-  } => {
+  ): UseFollowWithNotificationSetupResult => {
     mockFollowSetupOptions(options);
     return {
-      followWithSetup: (_isFollowing: boolean, perform: () => void): void =>
-        perform(),
+      followWithSetup: async (_isFollowing, perform) => perform(),
     };
   },
 }));
@@ -397,6 +397,7 @@ describe('PositionDetailsSheet', () => {
     mockSheetData = buildSheetData();
     mockProfile = { profileId: 'viewer-1', linkedAccountAddress: '0xViewer' };
     mockIsFollowing = false;
+    mockIsFollowReady = true;
     mockHeldBalance = undefined;
     mockHeldPerpsPosition = null;
     mockIsCopyTradeAllowed.mockReturnValue(true);
@@ -957,6 +958,16 @@ describe('PositionDetailsSheet', () => {
   });
 
   describe('follow button', () => {
+    it('hides the action until membership is known', () => {
+      mockIsFollowReady = false;
+
+      render(<PositionDetailsSheet />);
+
+      expect(
+        screen.queryByTestId(PositionDetailsSheetSelectorsIDs.FOLLOW_BUTTON),
+      ).toBeNull();
+    });
+
     it('follows the trader from the feed', () => {
       render(<PositionDetailsSheet />);
 

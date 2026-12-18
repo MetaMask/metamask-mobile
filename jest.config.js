@@ -173,8 +173,6 @@ const DEPENDENCIES_TO_TRANSPILE = [
   '@metamask/seedless-onboarding-controller',
   '@metamask/snap-account-service',
   '@metamask/shield-controller',
-  // 3.x ships ESM-only under dist/*.js (2.x used dist/index.cjs).
-  '@metamask/social-controllers',
   '@signinwithethereum',
   '@metamask/design-system-twrnc-preset',
   '@metamask/design-system-react-native',
@@ -260,7 +258,7 @@ const config = {
   coveragePathIgnorePatterns: [
     '__mocks__/',
     '<rootDir>/app/util/test/',
-    '<rootDir>/app/util/testUtils/',
+    '<rootDir>/app/(?:[^/]+/)*testUtils/',
     '<rootDir>/app/core/InpageBridgeWeb3.js',
     '<rootDir>/app/features/SampleFeature/e2e/',
     '<rootDir>/app/components/UI/MarketInsights/components/MarketInsightsEntryCard/MarketInsightsEntryCardOriginal.tsx',

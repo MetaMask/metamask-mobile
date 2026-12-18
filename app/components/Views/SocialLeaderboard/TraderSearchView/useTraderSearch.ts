@@ -63,7 +63,7 @@ export const useTraderSearch = (rawQuery: string): UseTraderSearchResult => {
     useProfileSearch(rawQuery, { debounceMs, enabled: !isOffline });
 
   const { blockedProfileIds } = useSocialBlockLists();
-  const { isFollowing, toggleFollow } = useFollowToggleMany();
+  const { isFollowing, isFollowReady, toggleFollow } = useFollowToggleMany();
 
   const isQueryActive = normalizeProfileSearchQuery(rawQuery) !== null;
 
@@ -99,8 +99,15 @@ export const useTraderSearch = (rawQuery: string): UseTraderSearchResult => {
         displayName: result.display_name,
         avatarUrl: result.avatar_url,
         isFollowing: isFollowing(result.profile_id),
+        isFollowReady: isFollowReady(result.profile_id),
       }));
-  }, [blockedProfileIds, isFollowing, isQueryActive, shownResults]);
+  }, [
+    blockedProfileIds,
+    isFollowReady,
+    isFollowing,
+    isQueryActive,
+    shownResults,
+  ]);
 
   // While the next query is debouncing or loading, the rows on screen still
   // belong to the previous one, whether or not `results` has been cleared yet.

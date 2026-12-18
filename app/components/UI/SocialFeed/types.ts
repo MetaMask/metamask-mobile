@@ -1,8 +1,5 @@
 import type { CaipChainId } from '@metamask/utils';
-import type {
-  FeedItem as CoreFeedItem,
-  Position,
-} from '@metamask/social-controllers';
+import type { FeedItem as CoreFeedItem, Position } from '#app/core/Social';
 import type { PositionTokenAvatarData } from './components/PositionTokenAvatar';
 import type { SocialLivePriceSource } from './live/types';
 import type { TradeAction } from './utils/tradeAction';

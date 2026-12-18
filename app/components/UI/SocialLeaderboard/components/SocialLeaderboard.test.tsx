@@ -1,6 +1,10 @@
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import type { FeedItem } from '@metamask/social-controllers';
+import {
+  followingKey,
+  traderProfileOptions,
+  type FeedItem,
+} from '#app/core/Social';
 import { Text } from 'react-native';
 import { mockPerpFeedItem } from '../../SocialFeed/mocks/coreFeed.mock';
 import { formatAbbreviatedUsd } from '../../SocialFeed/utils/formatters';
@@ -28,6 +32,7 @@ let mockIsEnabled = true;
 let mockIsPerpsEnabled = true;
 let mockNetworkTier: string | null = 'WIFI';
 let mockIsUnlocked = true;
+let mockFollowingFetches = 0;
 let mockProfile: Record<string, unknown> | null = null;
 
 jest.mock('../../../Views/SocialLeaderboard/terms/socialTermsAcceptance');
@@ -66,17 +71,6 @@ jest.mock('../../../Views/SocialLeaderboard/analytics', () => ({
 }));
 
 jest.mock(
-  '../../../Views/SocialLeaderboard/TopTradersView/leaderboardSnapshot',
-  () => ({
-    ...jest.requireActual(
-      '../../../Views/SocialLeaderboard/TopTradersView/leaderboardSnapshot',
-    ),
-    readSnapshot: jest.fn(() => null),
-    writeSnapshot: jest.fn(),
-  }),
-);
-
-jest.mock(
   '../../../../selectors/featureFlagController/socialLeaderboard',
   () => ({
     ...jest.requireActual(
@@ -95,15 +89,28 @@ jest.mock('../../../../hooks/useNetworkTier', () => ({
   useNetworkTier: () => mockNetworkTier,
 }));
 
-jest.mock('../../../../selectors/keyringController', () => ({
-  ...jest.requireActual('../../../../selectors/keyringController'),
-  selectIsUnlocked: () => mockIsUnlocked,
+jest.mock('#app/core/Social', () => ({
+  ...jest.requireActual('#app/core/Social'),
+  useSocialReady: () => mockIsUnlocked,
+  isSocialReady: () => mockIsUnlocked,
+}));
+
+jest.mock('../../../hooks/useFollowToggle', () => ({
+  useFollowToggleMany: () => ({
+    isFollowing: () => false,
+    isFollowReady: () => true,
+  }),
 }));
 
 const mockUseQuery = jest.fn();
-const mockRefetchViewerProfile = jest.fn();
-jest.mock('@metamask/react-data-query', () => ({
+const mockClient = {
+  invalidateQueries: jest.fn().mockResolvedValue(undefined),
+};
+jest.mock('@tanstack/react-query', () => ({
+  ...jest.requireActual('@tanstack/react-query'),
   useQuery: (options: unknown) => mockUseQuery(options),
+  useQueryClient: () => mockClient,
+  useIsFetching: () => mockFollowingFetches,
 }));
 
 jest.mock('@react-navigation/native', () => ({
@@ -128,6 +135,7 @@ const buildTrader = (overrides: Partial<TopTrader>): TopTrader => ({
   pnlPerChain: {},
   followerCount: 0,
   isFollowing: false,
+  isFollowReady: true,
   ...overrides,
 });
 
@@ -214,16 +222,14 @@ describe('SocialLeaderboard', () => {
     mockIsPerpsEnabled = true;
     mockNetworkTier = 'WIFI';
     mockIsUnlocked = true;
+    mockFollowingFetches = 0;
     mockProfile = null;
     mockQueryResult();
     mockHoldersResult();
-    mockRefetchViewerProfile.mockReset();
-    mockRefetchViewerProfile.mockResolvedValue(undefined);
     mockUseQuery.mockReturnValue({
       data: undefined,
       error: null,
       isLoading: false,
-      refetch: mockRefetchViewerProfile,
     });
   });
 
@@ -334,6 +340,26 @@ describe('SocialLeaderboard', () => {
     );
     expect(rowIds()).toEqual(['trader-row-high']);
   });
+
+  it.each([
+    [1, SocialLeaderboardSelectorsIDs.SKELETON],
+    [0, SocialLeaderboardSelectorsIDs.ERROR],
+  ] as const)(
+    'avoids a false empty cohort with %i following requests in flight',
+    (fetches, testId) => {
+      mockFollowingFetches = fetches;
+      mockQueryResult({ traders: [buildTrader({ isFollowReady: false })] });
+
+      renderLeaderboard({
+        filters: { timeframe: '30d', ranking: 'pnl', cohort: 'following' },
+      });
+
+      expect(screen.getByTestId(testId)).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(SocialLeaderboardSelectorsIDs.EMPTY),
+      ).toBeNull();
+    },
+  );
 
   it('shows the unavailable state for a single-asset source without fetching', () => {
     renderLeaderboard({
@@ -738,7 +764,21 @@ describe('SocialLeaderboard', () => {
     });
 
     expect(mockRefresh).toHaveBeenCalledTimes(1);
-    expect(mockRefetchViewerProfile).not.toHaveBeenCalled();
+    expect(mockClient.invalidateQueries).not.toHaveBeenCalled();
+  });
+
+  it('invalidates the viewer list when refreshing the following cohort', async () => {
+    const ref = React.createRef<SocialLeaderboardHandle>();
+    renderLeaderboard({
+      ref,
+      filters: { timeframe: '30d', ranking: 'pnl', cohort: 'following' },
+    });
+
+    await act(async () => ref.current?.refresh());
+
+    expect(mockClient.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: followingKey(),
+    });
   });
 
   it('refreshes the off-page viewer profile with the leaderboard', async () => {
@@ -755,7 +795,10 @@ describe('SocialLeaderboard', () => {
     });
 
     expect(mockRefresh).toHaveBeenCalledTimes(1);
-    expect(mockRefetchViewerProfile).toHaveBeenCalledTimes(1);
+    expect(mockClient.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: traderProfileOptions('viewer').queryKey,
+      exact: true,
+    });
   });
 
   it('does not fetch the viewer profile while the wallet is locked', async () => {
@@ -775,7 +818,7 @@ describe('SocialLeaderboard', () => {
     expect(mockUseQuery).toHaveBeenCalledWith(
       expect.objectContaining({ enabled: false }),
     );
-    expect(mockRefetchViewerProfile).not.toHaveBeenCalled();
+    expect(mockClient.invalidateQueries).not.toHaveBeenCalled();
   });
 
   it('renders the title when given', () => {

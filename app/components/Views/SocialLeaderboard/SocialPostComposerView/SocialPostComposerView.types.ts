@@ -1,4 +1,4 @@
-import type { Position, TradeInFlight } from '@metamask/social-controllers';
+import type { Position, TradeInFlight } from '#app/core/Social';
 import type { SocialV1PerpDirection } from '../../../UI/SocialFeed/types';
 import type {
   SocialComposerEntry,

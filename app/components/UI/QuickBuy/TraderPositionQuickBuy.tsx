@@ -1,4 +1,4 @@
-import type { Position } from '@metamask/social-controllers';
+import type { Position } from '#app/core/Social';
 import React, { useMemo } from 'react';
 import type {
   QuickBuyOriginalEntryPoint,

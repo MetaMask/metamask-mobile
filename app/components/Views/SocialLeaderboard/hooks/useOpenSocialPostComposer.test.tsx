@@ -1,5 +1,5 @@
 import { toast, ToastSeverity } from '@metamask/design-system-react-native';
-import type { Position } from '@metamask/social-controllers';
+import { createPerpPosition } from '#app/core/Social/testUtils';
 import { renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import Routes from '../../../../constants/navigation/Routes';
@@ -99,7 +99,7 @@ describe('useOpenSocialPostComposer', () => {
 
   it('forwards share options to the composer as route params', () => {
     const options = {
-      position: { positionId: 'btc-perp' } as Position,
+      position: createPerpPosition({ profileId: 'current-user' }),
       entryPoint: 'perps' as const,
     };
     const { result } = renderHook(() => useOpenSocialPostComposer());

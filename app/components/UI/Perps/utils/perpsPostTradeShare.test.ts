@@ -10,7 +10,7 @@ import {
   openPerpsPostTradeShareSession,
   withPerpsCloseFill,
 } from './perpsPostTradeShare';
-import { MIN_POST_TRADE_SHARE_USD } from '../../../../util/social/postTradeShareThreshold';
+import { MIN_POST_TRADE_SHARE_USD } from '#app/components/Views/SocialLeaderboard/PostTradeShareBottomSheet/postTradeShareThreshold';
 import {
   formatPercent,
   formatSignedUsd,

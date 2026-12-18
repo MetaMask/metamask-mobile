@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
-import type { Position } from '@metamask/social-controllers';
+import type { Position } from '#app/core/Social';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import AddPositionBottomSheet from './AddPositionBottomSheet';
 import { AddPositionBottomSheetSelectorsIDs } from './AddPositionBottomSheet.testIds';

@@ -8,12 +8,11 @@ import {
   DEFAULT_MAX_AVATAR_IMAGES,
   LOW_HARDWARE_MAX_AVATAR_IMAGES,
   LOW_HARDWARE_MAX_PAGES,
-  MAX_FOLLOWING_POSITIONS_PAGES,
 } from './constants';
 
 const DEFAULT_POLICY: SocialMarkersDevicePolicy = {
   canFetch: true,
-  maxPages: MAX_FOLLOWING_POSITIONS_PAGES,
+  maxPages: undefined,
   canDownloadAvatars: true,
   maxAvatarImages: DEFAULT_MAX_AVATAR_IMAGES,
 };

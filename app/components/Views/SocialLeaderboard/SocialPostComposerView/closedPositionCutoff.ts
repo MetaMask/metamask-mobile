@@ -1,4 +1,7 @@
-import type { Position } from '@metamask/social-controllers';
+import {
+  POSITION_CLOSED_CUTOFF_ERROR_CODE,
+  type Position,
+} from '#app/core/Social';
 import { tradeTimestampToMs } from '../../../UI/SocialFeed/utils/tradeTimestamp';
 
 /**
@@ -8,9 +11,6 @@ import { tradeTimestampToMs } from '../../../UI/SocialFeed/utils/tradeTimestamp'
 export const CLOSED_POSITION_COMMENT_CUTOFF_HOURS = 3;
 export const CLOSED_POSITION_COMMENT_CUTOFF_MS =
   CLOSED_POSITION_COMMENT_CUTOFF_HOURS * 60 * 60 * 1000;
-
-export const POSITION_CLOSED_CUTOFF_ERROR_CODE =
-  'SWAP_COMMENT.POSITION_CLOSED_CUTOFF';
 
 const POSITION_CLOSED_CUTOFF_MESSAGE =
   /more than 3 hours after a position closes/i;

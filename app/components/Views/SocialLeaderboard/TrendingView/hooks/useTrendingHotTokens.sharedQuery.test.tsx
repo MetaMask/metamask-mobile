@@ -3,29 +3,35 @@
  * the real `TrendingView` and `useSocialFeed`, so they prove the feed, not the
  * rail, starts the shared fetch with the initial data-fetch trace.
  */
-import { act, render, waitFor } from '@testing-library/react-native';
+import { act, cleanup, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import {
+  clearSocialTestSession,
+  setupSocialTestSession,
+  jsonResponse,
+} from '#app/core/Social/testUtils';
+import {
   measureSocialDataFetch,
   type SocialPerformanceContext,
-} from '../../../../../util/social/socialPerformance';
+} from '#app/components/UI/SocialLeaderboard/socialPerformance';
 import {
   mockFeedResponse,
   mockPerpFeedItem,
 } from '../../../../UI/SocialFeed/mocks/coreFeed.mock';
 import TrendingView from '../TrendingView';
 
-const mockCall = jest.fn();
-
 jest.mock('../../../../../core/Engine', () => ({
   __esModule: true,
+  default: { controllerMessenger: {}, context: {} },
+}));
+
+jest.mock('#app/core/ReactQueryService', () => ({
+  __esModule: true,
   default: {
-    controllerMessenger: {
-      call: (...args: unknown[]) => mockCall(...args),
-    },
-    // No SocialRealtimeService: Trending streams, but no socket events arrive.
-    context: {},
+    queryClient: new (jest.requireActual(
+      '@tanstack/react-query',
+    ).QueryClient)(),
   },
 }));
 
@@ -34,16 +40,13 @@ jest.mock('react-redux', () => ({
   useSelector: jest.fn(() => true),
 }));
 
-jest.mock('../../../../../util/social/socialPerformance', () => ({
-  ...jest.requireActual('../../../../../util/social/socialPerformance'),
+jest.mock('#app/components/UI/SocialLeaderboard/socialPerformance', () => ({
+  ...jest.requireActual(
+    '#app/components/UI/SocialLeaderboard/socialPerformance',
+  ),
   measureSocialDataFetch: jest.fn(
     ({ request }: { request: () => Promise<unknown> }) => request(),
   ),
-}));
-
-jest.mock('../../../../../util/social/socialServiceTelemetry', () => ({
-  useLogSocialQueryError: jest.fn(),
-  formatSocialQueryErrorMessage: () => null,
 }));
 
 jest.mock('@react-navigation/native', () => ({
@@ -136,28 +139,37 @@ const performance: SocialPerformanceContext = {
   networkTier: 'WIFI',
 };
 
-const createClient = () =>
-  new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+describe('useTrendingHotTokens with the Trending feed mounted', () => {
+  let client: QueryClient;
+  const renderWithClient = (
+    ui: React.ReactElement,
+  ): ReturnType<typeof render> =>
+    render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    client = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    });
+    await setupSocialTestSession();
+    jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () =>
+        jsonResponse(mockFeedResponse([mockPerpFeedItem()])),
+      );
   });
 
-const renderWithClient = (ui: React.ReactElement, client = createClient()) => {
-  const view = render(
-    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
-  );
-  return { client, view };
-};
-
-describe('useTrendingHotTokens with the Trending feed mounted', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    mockCall.mockResolvedValue(mockFeedResponse([mockPerpFeedItem()]));
+  afterEach(() => {
+    cleanup();
+    client.clear();
+    clearSocialTestSession();
+    jest.restoreAllMocks();
   });
 
   it('records the initial data-fetch trace exactly once', async () => {
     renderWithClient(<TrendingView performance={performance} />);
 
-    await waitFor(() => expect(mockCall).toHaveBeenCalled());
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
     expect(mockMeasureSocialDataFetch).toHaveBeenCalledTimes(1);
     expect(mockMeasureSocialDataFetch).toHaveBeenCalledWith(
       expect.objectContaining({ tab: 'trending', cacheState: 'cold' }),
@@ -165,12 +177,10 @@ describe('useTrendingHotTokens with the Trending feed mounted', () => {
   });
 
   it('records it once when Trending is opened after the app lands elsewhere', async () => {
-    const client = createClient();
-    const { view } = renderWithClient(
+    const view = renderWithClient(
       <TrendingView isActive={false} performance={performance} />,
-      client,
     );
-    const callsWhileClosed = mockCall.mock.calls.length;
+    const callsWhileClosed = jest.mocked(fetch).mock.calls.length;
 
     act(() => {
       view.rerender(
@@ -180,9 +190,8 @@ describe('useTrendingHotTokens with the Trending feed mounted', () => {
       );
     });
 
-    await waitFor(() => expect(mockCall).toHaveBeenCalled());
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
     expect(callsWhileClosed).toBe(0);
-    expect(mockCall).toHaveBeenCalledTimes(1);
     expect(mockMeasureSocialDataFetch).toHaveBeenCalledTimes(1);
   });
 });

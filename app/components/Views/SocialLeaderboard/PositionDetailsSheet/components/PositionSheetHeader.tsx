@@ -59,7 +59,9 @@ const PositionSheetHeader = ({
   onBack,
 }: PositionSheetHeaderProps): React.JSX.Element => {
   const tw = useTailwind();
-  const { isFollowing, toggleFollow } = useFollowToggle(author.id);
+  const { isFollowing, isFollowReady, toggleFollow } = useFollowToggle(
+    author.id,
+  );
   const { followWithSetup } = useFollowWithNotificationSetup({
     screenName: SocialEvent.Screen.POSITION_DETAILS_SHEET,
     requireSocialTerms: true,
@@ -79,7 +81,7 @@ const PositionSheetHeader = ({
             traderAvatarUri: author.avatarUri,
           }),
         author.username,
-      ),
+      ).catch(() => undefined),
     [followWithSetup, isFollowing, toggleFollow, author],
   );
 
@@ -165,7 +167,7 @@ const PositionSheetHeader = ({
             testID={PositionDetailsSheetSelectorsIDs.SHARE_BUTTON}
           />
         ) : null}
-        {isOwnPost ? null : (
+        {isOwnPost || !isFollowReady ? null : (
           <Button
             variant={ButtonVariant.Secondary}
             size={ButtonSize.Md}

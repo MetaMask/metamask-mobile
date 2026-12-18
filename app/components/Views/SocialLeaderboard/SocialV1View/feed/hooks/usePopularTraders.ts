@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useSelector } from 'react-redux';
 import { selectSelectedInternalAccountAddress } from '../../../../../../selectors/accountsController';
-import { useSocialProfileId } from '../../../../../../util/social/useSocialProfileId';
+import { useSocialProfileId } from '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId';
 import {
   DEFAULT_LEADERBOARD_SORT,
   DEFAULT_TIMEFRAME,
@@ -72,11 +72,17 @@ export const usePopularTraders = (enabled = true): UsePopularTradersResult => {
   );
 
   const ranked = useMemo(
-    () => rankTradersByMetric(allTraders, DEFAULT_LEADERBOARD_SORT),
+    () =>
+      rankTradersByMetric(allTraders, DEFAULT_LEADERBOARD_SORT).filter(
+        (trader) => trader.isFollowReady,
+      ),
     [allTraders],
   );
 
-  const fetchedAtKey = `${rest.leaderboardFetchedAt}|${viewerProfileId ?? ''}|${viewerAddress ?? ''}`;
+  // A partially loaded following list cannot establish negative membership.
+  // Freeze suggestions only once that evidence arrives.
+  const membershipResolved = allTraders.every((trader) => trader.isFollowReady);
+  const fetchedAtKey = `${rest.leaderboardFetchedAt}|${viewerProfileId ?? ''}|${viewerAddress ?? ''}|${membershipResolved}`;
   const followingSignature = followingSignatureFor(ranked);
   const freezeRef = useRef<FrozenCohort | null>(null);
   const stored = freezeRef.current;

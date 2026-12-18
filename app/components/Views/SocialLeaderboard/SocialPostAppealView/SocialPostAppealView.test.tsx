@@ -1,4 +1,5 @@
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import SocialPostAppealView from './SocialPostAppealView';
@@ -29,13 +30,23 @@ jest.mock('@react-navigation/native', () => ({
   }),
 }));
 
-jest.mock('../../../UI/SocialFeed/socialAppealApi', () => ({
-  ...jest.requireActual('../../../UI/SocialFeed/socialAppealApi'),
+jest.mock('#app/core/Social', () => ({
+  ...jest.requireActual('#app/core/Social'),
+  useSocialReady: () => true,
   submitSocialAppeal: (...args: unknown[]) => mockSubmitSocialAppeal(...args),
 }));
 
+// The view harness exercises the form; these checks need the native stack's
+// beforeRemove listener and gesture options, not exposed by the route probe.
+const renderAppeal = () =>
+  renderWithProvider(
+    <QueryClientProvider client={new QueryClient()}>
+      <SocialPostAppealView />
+    </QueryClientProvider>,
+  );
+
 const confirmAppeal = async () => {
-  renderWithProvider(<SocialPostAppealView />);
+  renderAppeal();
   fireEvent.changeText(
     screen.getByTestId(SocialPostAppealViewSelectorsIDs.EMAIL_INPUT),
     'alex@example.com',
@@ -65,7 +76,7 @@ describe('SocialPostAppealView confirmation', () => {
   });
 
   it('does not intercept back while the form is showing', () => {
-    renderWithProvider(<SocialPostAppealView />);
+    renderAppeal();
 
     expect(mockNavigation.addListener).not.toHaveBeenCalled();
     expect(mockNavigation.setOptions).not.toHaveBeenCalled();

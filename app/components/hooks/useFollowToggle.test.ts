@@ -1,815 +1,212 @@
-import { renderHook, act } from '@testing-library/react-native';
-import { useSelector } from 'react-redux';
-import { playImpact, ImpactMoment } from '../../util/haptics';
-import Engine from '../../core/Engine';
-import Logger from '../../util/Logger';
-import { selectSelectedInternalAccountAddress } from '../../selectors/accountsController';
-import { selectIsUnlocked } from '../../selectors/keyringController';
-import { selectFollowingProfileIds } from '../../selectors/socialController';
-import { selectSocialLeaderboardEnabled } from '../../selectors/featureFlagController/socialLeaderboard';
-import { MetaMetricsEvents } from '../../core/Analytics';
+import { createElement, type ReactNode } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { createDeferredPromise } from '@metamask/utils';
 import {
-  resetFollowingSyncForTests,
-  syncFollowingState,
-} from '../../util/social/followingSync';
+  act,
+  cleanup,
+  renderHook,
+  waitFor,
+} from '@testing-library/react-native';
+import { followingOptions } from '#app/core/Social';
+import ReactQueryService from '#app/core/ReactQueryService';
 import {
-  resetFollowToggleSharedStateForTests,
-  useFollowToggle,
-  useFollowToggleMany,
-} from './useFollowToggle';
-import {
-  dismissPopularTrader,
-  getPopularTraderDismissals,
-} from '../Views/SocialLeaderboard/SocialV1View/feed/hooks/popularTraderSessionDismiss';
+  resetSocialSession,
+  clearSocialTestSession,
+  createFollowResponse,
+  createFollowingResponse,
+  createProfileSummary,
+  createUnfollowResponse,
+  jsonResponse,
+  setupSocialTestSession,
+} from '#app/core/Social/testUtils';
+import { playImpact, ImpactMoment } from '#app/util/haptics';
+import { getPopularTraderDismissals } from '../Views/SocialLeaderboard/SocialV1View/feed/hooks/popularTraderSessionDismiss';
+import { useFollowToggle, useFollowToggleMany } from './useFollowToggle';
 
-jest.mock('react-redux', () => ({
-  useSelector: jest.fn().mockReturnValue([]),
-}));
-
-jest.mock('../../selectors/socialController', () => ({
-  selectFollowingProfileIds: jest.fn(),
-}));
-
-jest.mock('../../selectors/keyringController', () => ({
-  selectIsUnlocked: jest.fn(),
-  selectPrimaryHDKeyring: jest.fn(),
-}));
-
-jest.mock('../../selectors/accountsController', () => ({
-  selectSelectedInternalAccountAddress: jest.fn(),
-}));
-
+const mockClient = ReactQueryService.queryClient;
 const mockTrack = jest.fn();
+const wrapper = ({ children }: { children: ReactNode }) =>
+  createElement(QueryClientProvider, { client: mockClient }, children);
+
+jest.mock('#app/core/Engine', () => ({
+  __esModule: true,
+  default: { context: {} },
+}));
+jest.mock('#app/core/Engine/Engine', () =>
+  jest.requireMock('#app/core/Engine'),
+);
+jest.mock('#app/hooks/useNetworkTier', () => ({ useNetworkTier: () => null }));
+jest.mock('react-redux', () => ({ useSelector: () => true }));
 jest.mock(
   '../Views/SocialLeaderboard/analytics/useSocialLeaderboardAnalytics',
   () => ({
     useSocialLeaderboardAnalytics: () => ({ track: mockTrack }),
   }),
 );
-
-jest.mock('../../util/Logger', () => ({
-  error: jest.fn(),
+jest.mock('#app/util/haptics', () => ({
+  ...jest.requireActual('#app/util/haptics'),
+  playImpact: jest.fn(),
 }));
 
-jest.mock('../../core/Engine', () => ({
-  controllerMessenger: {
-    call: jest.fn(),
-    subscribe: jest.fn(),
-    unsubscribe: jest.fn(),
-  },
-}));
+const trader = createProfileSummary();
+const id = trader.profileId;
+const empty = createFollowingResponse({ following: [] });
+const analytics = {
+  source: 'trader_profile',
+  traderAddress: 'address',
+  traderUsername: trader.name,
+} as const;
 
-const mockInvalidateQueries = jest.fn().mockResolvedValue(undefined);
-jest.mock('../../core/ReactQueryService', () => ({
-  __esModule: true,
-  default: {
-    queryClient: {
-      invalidateQueries: (...args: unknown[]) => mockInvalidateQueries(...args),
+describe('follow toggle across stacked screens', () => {
+  let fetchMock: jest.SpiedFunction<typeof fetch>;
+
+  beforeEach(async () => {
+    await setupSocialTestSession();
+    fetchMock = jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => jsonResponse(empty));
+  });
+
+  afterEach(() => {
+    cleanup();
+    clearSocialTestSession();
+    for (const mutation of mockClient.getMutationCache().getAll()) {
+      mutation.destroy();
+    }
+    mockClient.clear();
+    jest.restoreAllMocks();
+    jest.clearAllMocks();
+  });
+
+  it('keeps a cold negative unknown until the complete list arrives', async () => {
+    const response = createDeferredPromise<Response>();
+    fetchMock.mockReturnValueOnce(response.promise);
+    const { result } = renderHook(() => useFollowToggle(id), { wrapper });
+    expect(result.current.isFollowing).toBe(false);
+    expect(result.current.isFollowReady).toBe(false);
+    await expect(result.current.toggleFollow()).rejects.toThrow();
+
+    response.resolve(jsonResponse(empty));
+
+    await waitFor(() => expect(result.current.isFollowReady).toBe(true));
+    expect(result.current.isFollowing).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([{ count: 101 }, { cursor: 'opaque' }])(
+    'recognizes only positive evidence on a partial page %p',
+    async (page) => {
+      mockClient.setQueryData(
+        followingOptions().queryKey,
+        createFollowingResponse(page),
+      );
+
+      const { result } = renderHook(useFollowToggleMany, { wrapper });
+
+      expect(result.current.isFollowing(id)).toBe(true);
+      expect(result.current.isFollowReady(id)).toBe(true);
+      expect(result.current.isFollowReady('other')).toBe(false);
+      expect(result.current.isFollowReady('other', true)).toBe(true);
+      expect(result.current.isFollowing('other', true)).toBe(true);
+      await expect(result.current.toggleFollow('other')).rejects.toThrow();
+      expect(fetchMock).not.toHaveBeenCalled();
     },
-  },
-}));
-
-jest.mock('../../util/haptics', () => ({
-  ...jest.requireActual<typeof import('../../util/haptics')>(
-    '../../util/haptics',
-  ),
-  playImpact: jest.fn().mockResolvedValue(undefined),
-}));
-
-const mockUseSelector = useSelector as jest.MockedFunction<typeof useSelector>;
-const mockPlayImpact = jest.mocked(playImpact);
-
-const DEFAULT_SELECTED_ADDRESS = '0xabc';
-
-const selectorState = {
-  followingProfileIds: [] as string[],
-  isUnlocked: true,
-  selectedAddress: DEFAULT_SELECTED_ADDRESS as string | undefined,
-  isSocialV1Enabled: false,
-};
-
-const mockFollowToggleSelectors = (): void => {
-  mockUseSelector.mockImplementation((selector) => {
-    if (selector === selectFollowingProfileIds) {
-      return selectorState.followingProfileIds;
-    }
-    if (selector === selectSocialLeaderboardEnabled) {
-      return selectorState.isSocialV1Enabled;
-    }
-    if (selector === selectIsUnlocked) {
-      return selectorState.isUnlocked;
-    }
-    if (selector === selectSelectedInternalAccountAddress) {
-      return selectorState.selectedAddress;
-    }
-    return undefined;
-  });
-};
-
-describe('useFollowToggle', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    resetFollowToggleSharedStateForTests();
-    resetFollowingSyncForTests();
-    selectorState.followingProfileIds = [];
-    selectorState.isUnlocked = true;
-    selectorState.selectedAddress = DEFAULT_SELECTED_ADDRESS;
-    selectorState.isSocialV1Enabled = false;
-    mockFollowToggleSelectors();
-    (Engine.controllerMessenger.call as jest.Mock).mockResolvedValue({
-      followed: [],
-      unfollowed: [],
-    });
-    mockInvalidateQueries.mockResolvedValue(undefined);
-    mockTrack.mockReset();
-  });
-
-  describe('isFollowing', () => {
-    it('returns false when the trader is not in followingProfileIds', () => {
-      const { result } = renderHook(() => useFollowToggle('trader-1'));
-
-      expect(result.current.isFollowing).toBe(false);
-    });
-
-    it('returns true when the trader is in followingProfileIds', () => {
-      selectorState.followingProfileIds = ['trader-1'];
-
-      const { result } = renderHook(() => useFollowToggle('trader-1'));
-
-      expect(result.current.isFollowing).toBe(true);
-    });
-  });
-
-  describe('toggleFollow', () => {
-    it('calls followTrader when the trader is not currently followed', async () => {
-      const { result } = renderHook(() => useFollowToggle('trader-1'));
-
-      await act(async () => {
-        await result.current.toggleFollow();
-      });
-
-      expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
-        'SocialController:followTrader',
-        { targets: ['trader-1'] },
-      );
-      expect(getPopularTraderDismissals().has('trader-1')).toBe(true);
-    });
-
-    it('calls unfollowTrader when the trader is currently followed', async () => {
-      selectorState.followingProfileIds = ['trader-1'];
-      dismissPopularTrader('trader-1');
-
-      const { result } = renderHook(() => useFollowToggle('trader-1'));
-
-      await act(async () => {
-        await result.current.toggleFollow();
-      });
-
-      expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
-        'SocialController:unfollowTrader',
-        { targets: ['trader-1'] },
-      );
-      expect(getPopularTraderDismissals().has('trader-1')).toBe(true);
-    });
-
-    it('invalidates following and followers queries after a successful follow', async () => {
-      const { result } = renderHook(() => useFollowToggle('trader-1'));
-
-      await act(async () => {
-        await result.current.toggleFollow();
-      });
-
-      expect(mockInvalidateQueries).toHaveBeenCalledWith({
-        queryKey: ['SocialService:fetchFollowing'],
-      });
-      expect(mockInvalidateQueries).toHaveBeenCalledWith({
-        queryKey: ['SocialService:fetchMyFollowers'],
-      });
-      expect(mockInvalidateQueries).toHaveBeenCalledWith({
-        queryKey: ['SocialService:fetchFollowers'],
-      });
-      expect(mockInvalidateQueries).toHaveBeenCalledWith({
-        queryKey: ['SocialService:fetchTraderFollowing'],
-      });
-    });
-
-    it('invalidates following and followers queries after a successful unfollow', async () => {
-      selectorState.followingProfileIds = ['trader-1'];
-
-      const { result } = renderHook(() => useFollowToggle('trader-1'));
-
-      await act(async () => {
-        await result.current.toggleFollow();
-      });
-
-      expect(mockInvalidateQueries).toHaveBeenCalledWith({
-        queryKey: ['SocialService:fetchFollowing'],
-      });
-      expect(mockInvalidateQueries).toHaveBeenCalledWith({
-        queryKey: ['SocialService:fetchMyFollowers'],
-      });
-      expect(mockInvalidateQueries).toHaveBeenCalledWith({
-        queryKey: ['SocialService:fetchFollowers'],
-      });
-      expect(mockInvalidateQueries).toHaveBeenCalledWith({
-        queryKey: ['SocialService:fetchTraderFollowing'],
-      });
-    });
-
-    it('records the follow while the feed reload is still in flight', async () => {
-      mockInvalidateQueries.mockImplementation(
-        () => new Promise(() => undefined),
-      );
-
-      const { result } = renderHook(() => useFollowToggle('trader-1'));
-
-      await act(async () => {
-        await result.current.toggleFollow({
-          source: 'leaderboard',
-          traderAddress: '0xabc',
-          traderUsername: 'alice',
-          traderRank: 3,
-          traderAvatarUri: 'https://example.com/avatar.png',
-        });
-      });
-
-      expect(mockTrack).toHaveBeenCalledTimes(1);
-    });
-
-    it('refreshes the older following feed and leaves the v1 feed cached', async () => {
-      const { result } = renderHook(() => useFollowToggle('trader-1'));
-
-      await act(async () => {
-        await result.current.toggleFollow();
-      });
-
-      expect(mockInvalidateQueries).toHaveBeenCalledWith({
-        queryKey: ['SocialService:fetchFeed', { scope: 'following' }],
-      });
-      const v1FeedInvalidated = mockInvalidateQueries.mock.calls.some(
-        ([query]) => query?.queryKey?.[1]?.scope === 'following_v1',
-      );
-      expect(v1FeedInvalidated).toBe(false);
-    });
-
-    it('does not invalidate the fetchFollowing query when the API call rejects', async () => {
-      (Engine.controllerMessenger.call as jest.Mock).mockRejectedValue(
-        new Error('boom'),
-      );
-
-      const { result } = renderHook(() => useFollowToggle('trader-1'));
-
-      await act(async () => {
-        await result.current.toggleFollow();
-      });
-
-      expect(mockInvalidateQueries).not.toHaveBeenCalled();
-    });
-
-    it('flips isFollowing optimistically before the API call resolves', async () => {
-      let resolveCall: (value: unknown) => void = () => undefined;
-      (Engine.controllerMessenger.call as jest.Mock).mockImplementation(
-        () =>
-          new Promise((resolve) => {
-            resolveCall = resolve;
-          }),
-      );
-
-      const { result } = renderHook(() => useFollowToggle('trader-1'));
-      expect(result.current.isFollowing).toBe(false);
-
-      await act(async () => {
-        result.current.toggleFollow();
-      });
-
-      expect(result.current.isFollowing).toBe(true);
-
-      await act(async () => {
-        resolveCall({ followed: [], unfollowed: [] });
-      });
-    });
-
-    it('reverts the optimistic value when the API call rejects', async () => {
-      (Engine.controllerMessenger.call as jest.Mock).mockRejectedValue(
-        new Error('boom'),
-      );
-
-      const { result } = renderHook(() => useFollowToggle('trader-1'));
-
-      await act(async () => {
-        await result.current.toggleFollow();
-      });
-
-      expect(result.current.isFollowing).toBe(false);
-      expect(getPopularTraderDismissals().has('trader-1')).toBe(false);
-      expect(Logger.error).toHaveBeenCalledWith(
-        expect.any(Error),
-        expect.objectContaining({
-          tags: expect.objectContaining({
-            feature: 'social',
-            surface: 'follow',
-            operation: 'follow_trader',
-            endpoint: 'follow',
-          }),
-          extras: expect.objectContaining({
-            message: 'Follow trader failed at useFollowToggle',
-          }),
-        }),
-      );
-    });
-
-    it('fires a SOCIAL_TRADER_FOLLOW_INTERACTION analytics event when analyticsContext is provided', async () => {
-      const { result } = renderHook(() => useFollowToggle('trader-1'));
-
-      await act(async () => {
-        await result.current.toggleFollow({
-          source: 'leaderboard',
-          traderAddress: '0xabc',
-          traderUsername: 'alice',
-          traderRank: 3,
-          traderAvatarUri: 'https://example.com/avatar.png',
-        });
-      });
-
-      expect(mockTrack).toHaveBeenCalledTimes(1);
-      expect(mockTrack).toHaveBeenCalledWith(
-        expect.objectContaining({ category: expect.any(String) }),
-        expect.objectContaining({
-          action: 'follow',
-          source: 'leaderboard',
-          trader_has_profile_picture_set: true,
-        }),
-      );
-    });
-
-    it('fires Social Trader Followed on the Social V1 treatment only', async () => {
-      selectorState.isSocialV1Enabled = true;
-      const { result } = renderHook(() => useFollowToggle('trader-1'));
-
-      await act(async () => {
-        await result.current.toggleFollow({
-          source: 'trader_profile',
-          traderAddress: '0xabc',
-        });
-      });
-
-      expect(mockTrack).toHaveBeenCalledWith(
-        MetaMetricsEvents.SOCIAL_TRADER_FOLLOWED,
-        { source: 'trader_profile' },
-      );
-    });
-
-    it('does not fire the Social milestone outside the Social V1 treatment', async () => {
-      const { result } = renderHook(() => useFollowToggle('trader-1'));
-
-      await act(async () => {
-        await result.current.toggleFollow({
-          source: 'trader_profile',
-          traderAddress: '0xabc',
-        });
-      });
-
-      expect(mockTrack).toHaveBeenCalledTimes(1);
-      expect(mockTrack).not.toHaveBeenCalledWith(
-        MetaMetricsEvents.SOCIAL_TRADER_FOLLOWED,
-        expect.anything(),
-      );
-    });
-
-    it('sets trader_has_profile_picture_set to false when avatar is a known placeholder', async () => {
-      const { result } = renderHook(() => useFollowToggle('trader-1'));
-
-      await act(async () => {
-        await result.current.toggleFollow({
-          source: 'trader_profile',
-          traderAddress: '0xabc',
-          traderAvatarUri:
-            'https://daylight-images.s3.us-east-1.amazonaws.com/ens-fallback.png',
-        });
-      });
-
-      expect(mockTrack).toHaveBeenCalledWith(
-        expect.objectContaining({ category: expect.any(String) }),
-        expect.objectContaining({ trader_has_profile_picture_set: false }),
-      );
-    });
-
-    it('fires follow toggle haptic when following a new trader', async () => {
-      const { result } = renderHook(() => useFollowToggle('trader-1'));
-
-      await act(async () => {
-        await result.current.toggleFollow();
-      });
-
-      expect(mockPlayImpact).toHaveBeenCalledWith(ImpactMoment.FollowToggle);
-    });
-
-    it('fires follow toggle haptic when unfollowing a currently followed trader', async () => {
-      selectorState.followingProfileIds = ['trader-1'];
-
-      const { result } = renderHook(() => useFollowToggle('trader-1'));
-
-      await act(async () => {
-        await result.current.toggleFollow();
-      });
-
-      expect(mockPlayImpact).toHaveBeenCalledWith(ImpactMoment.FollowToggle);
-    });
-
-    it('still fires haptic feedback when a toggle is debounced as in-flight', async () => {
-      let resolveCall: (value: unknown) => void = () => undefined;
-      (Engine.controllerMessenger.call as jest.Mock).mockImplementation(
-        () =>
-          new Promise((resolve) => {
-            resolveCall = resolve;
-          }),
-      );
-
-      const { result } = renderHook(() => useFollowToggle('trader-1'));
-
-      await act(async () => {
-        result.current.toggleFollow();
-      });
-      await act(async () => {
-        result.current.toggleFollow();
-      });
-
-      expect(Engine.controllerMessenger.call).toHaveBeenCalledTimes(1);
-      expect(mockPlayImpact).toHaveBeenCalledTimes(2);
-      expect(mockPlayImpact).toHaveBeenNthCalledWith(
-        1,
-        ImpactMoment.FollowToggle,
-      );
-      expect(mockPlayImpact).toHaveBeenNthCalledWith(
-        2,
-        ImpactMoment.FollowToggle,
-      );
-
-      await act(async () => {
-        resolveCall({ followed: [], unfollowed: [] });
-      });
-    });
-
-    it('ignores concurrent toggle calls while one is in flight', async () => {
-      let resolveCall: (value: unknown) => void = () => undefined;
-      (Engine.controllerMessenger.call as jest.Mock).mockImplementation(
-        () =>
-          new Promise((resolve) => {
-            resolveCall = resolve;
-          }),
-      );
-
-      const { result } = renderHook(() => useFollowToggle('trader-1'));
-
-      await act(async () => {
-        result.current.toggleFollow();
-      });
-      await act(async () => {
-        result.current.toggleFollow();
-      });
-
-      expect(Engine.controllerMessenger.call).toHaveBeenCalledTimes(1);
-
-      await act(async () => {
-        resolveCall({ followed: [], unfollowed: [] });
-      });
-    });
-  });
-});
-
-describe('useFollowToggleMany', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    resetFollowToggleSharedStateForTests();
-    resetFollowingSyncForTests();
-    selectorState.followingProfileIds = [];
-    selectorState.isUnlocked = true;
-    selectorState.selectedAddress = DEFAULT_SELECTED_ADDRESS;
-    selectorState.isSocialV1Enabled = false;
-    mockFollowToggleSelectors();
-    (Engine.controllerMessenger.call as jest.Mock).mockResolvedValue({
-      followed: [],
-      unfollowed: [],
-    });
-    mockInvalidateQueries.mockResolvedValue(undefined);
-  });
-
-  it('tracks follow state independently per trader id', async () => {
-    const { result } = renderHook(() => useFollowToggleMany());
-
-    expect(result.current.isFollowing('trader-1')).toBe(false);
-    expect(result.current.isFollowing('trader-2')).toBe(false);
-
-    await act(async () => {
-      await result.current.toggleFollow('trader-1');
-    });
-
-    expect(result.current.isFollowing('trader-1')).toBe(true);
-    expect(result.current.isFollowing('trader-2')).toBe(false);
-  });
-
-  it('reports a known-followed trader as followed when followingProfileIds is stale', () => {
-    const { result } = renderHook(() => useFollowToggleMany());
-
-    expect(result.current.isFollowing('trader-1', true)).toBe(true);
-  });
-
-  it('unfollows a known-followed trader on the first toggle when followingProfileIds is stale', async () => {
-    const { result } = renderHook(() => useFollowToggleMany());
-
-    await act(async () => {
-      await result.current.toggleFollow('trader-1', undefined, true);
-    });
-
-    expect(Engine.controllerMessenger.call).toHaveBeenCalledTimes(1);
-    expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
-      'SocialController:unfollowTrader',
-      { targets: ['trader-1'] },
+  );
+
+  it('shares optimistic intent and submits one request for a same-turn double tap', async () => {
+    mockClient.setQueryData(followingOptions().queryKey, empty);
+    const response = createDeferredPromise<Response>();
+    fetchMock
+      .mockReturnValueOnce(response.promise)
+      .mockResolvedValueOnce(jsonResponse(createFollowingResponse()));
+    const first = renderHook(() => useFollowToggle(id), { wrapper });
+    const second = renderHook(useFollowToggleMany, { wrapper });
+
+    const write = first.result.current.toggleFollow(analytics);
+    await expect(second.result.current.toggleFollow(id)).rejects.toThrow();
+    await waitFor(() =>
+      expect(second.result.current.isFollowing(id)).toBe(true),
     );
+    expect(getPopularTraderDismissals().has(id)).toBe(true);
+    expect(mockTrack).not.toHaveBeenCalled();
+    response.resolve(jsonResponse(createFollowResponse()));
+    await act(async () => write);
+
+    expect(
+      fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT'),
+    ).toHaveLength(1);
+    expect(playImpact).toHaveBeenCalledWith(ImpactMoment.FollowToggle);
+    expect(mockTrack).toHaveBeenCalledTimes(2);
+    expect(first.result.current.isFollowing).toBe(true);
   });
 
-  it('keeps an in-flight unfollow override after followingProfileIds already agrees', async () => {
-    let resolveCall: (value: unknown) => void = () => undefined;
-    (Engine.controllerMessenger.call as jest.Mock).mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          resolveCall = resolve;
-        }),
-    );
-    selectorState.followingProfileIds = ['trader-1'];
-    const { result, rerender } = renderHook(() => useFollowToggleMany());
+  it('rolls back a failed follow and restores a dismissed suggestion', async () => {
+    mockClient.setQueryData(followingOptions().queryKey, empty);
+    fetchMock.mockResolvedValueOnce(jsonResponse({}, 409));
+    const { result } = renderHook(() => useFollowToggle(id), { wrapper });
 
     await act(async () => {
-      result.current.toggleFollow('trader-1', undefined, true);
+      await expect(
+        result.current.toggleFollow(analytics),
+      ).rejects.toMatchObject({ httpStatus: 409 });
     });
-    selectorState.followingProfileIds = [];
-    rerender(undefined);
-    await act(async () => undefined);
 
-    expect(result.current.isFollowing('trader-1', true)).toBe(false);
-
-    await act(async () => {
-      resolveCall({ followed: [], unfollowed: [] });
-    });
+    await waitFor(() => expect(result.current.isFollowing).toBe(false));
+    expect(getPopularTraderDismissals().has(id)).toBe(false);
+    expect(mockTrack).not.toHaveBeenCalled();
   });
 
-  it('re-syncs following state after a toggle that lands during an in-flight sync', async () => {
-    let resolveSync: (value: unknown) => void = () => undefined;
-    (Engine.controllerMessenger.call as jest.Mock).mockImplementation(
-      (action: string) =>
-        action === 'SocialController:updateFollowing'
-          ? new Promise((resolve) => {
-              resolveSync = resolve;
-            })
-          : Promise.resolve({ followed: [], unfollowed: [] }),
+  it('unfollows a known viewer row without needing a complete page', async () => {
+    mockClient.setQueryData(
+      followingOptions().queryKey,
+      createFollowingResponse({ count: 101 }),
     );
-    syncFollowingState();
-    const { result } = renderHook(() => useFollowToggleMany());
+    fetchMock.mockResolvedValueOnce(jsonResponse(createUnfollowResponse()));
+    const { result } = renderHook(useFollowToggleMany, { wrapper });
 
-    await act(async () => {
-      await result.current.toggleFollow('trader-1', undefined, true);
-    });
-    await act(async () => {
-      resolveSync({ following: [] });
-    });
+    await act(async () => result.current.toggleFollow(id, analytics, true));
 
-    const updateFollowingCalls = (
-      Engine.controllerMessenger.call as jest.Mock
-    ).mock.calls.filter(
-      ([action]) => action === 'SocialController:updateFollowing',
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining(`follows?targets=${id}`),
+      expect.objectContaining({ method: 'DELETE' }),
     );
-    expect(updateFollowingCalls).toHaveLength(2);
+    await waitFor(() => expect(result.current.isFollowing(id)).toBe(false));
   });
 
-  it('does not re-sync following state when no sync is in flight', async () => {
-    const { result } = renderHook(() => useFollowToggleMany());
+  it('does not replay a stale row action after the viewer unfollows elsewhere', async () => {
+    mockClient.setQueryData(
+      followingOptions().queryKey,
+      createFollowingResponse(),
+    );
+    const { result } = renderHook(useFollowToggleMany, { wrapper });
+    const resume = result.current.toggleFollow;
 
-    await act(async () => {
-      await result.current.toggleFollow('trader-1');
+    act(() => {
+      mockClient.setQueryData(followingOptions().queryKey, empty);
     });
 
-    expect(Engine.controllerMessenger.call).not.toHaveBeenCalledWith(
-      'SocialController:updateFollowing',
-    );
+    await expect(resume(id, analytics, true)).rejects.toThrow();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('allows concurrent toggles for different traders', async () => {
-    let resolveCount = 0;
-    const pending: ((value: unknown) => void)[] = [];
-    (Engine.controllerMessenger.call as jest.Mock).mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          pending.push(resolve);
-        }),
-    );
+  it('does not confirm an old intent after the same viewer signs back in', async () => {
+    mockClient.setQueryData(followingOptions().queryKey, empty);
+    const response = createDeferredPromise<Response>();
+    fetchMock.mockReturnValueOnce(response.promise);
+    const { result } = renderHook(() => useFollowToggle(id), { wrapper });
+    const write = result.current.toggleFollow(analytics);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
 
-    const { result } = renderHook(() => useFollowToggleMany());
+    act(resetSocialSession);
+    const settlement = Promise.allSettled([write]);
+    expect(result.current.isFollowReady).toBe(false);
+    await act(async () => setupSocialTestSession());
+    response.resolve(jsonResponse(createFollowResponse()));
 
-    await act(async () => {
-      result.current.toggleFollow('trader-1');
-    });
-    await act(async () => {
-      result.current.toggleFollow('trader-2');
-    });
-
-    expect(Engine.controllerMessenger.call).toHaveBeenCalledTimes(2);
-
-    await act(async () => {
-      pending.forEach((resolve) => {
-        resolve({ followed: [], unfollowed: [] });
-        resolveCount += 1;
-      });
-    });
-
-    expect(resolveCount).toBe(2);
-  });
-
-  it('ignores concurrent toggle calls for the same trader', async () => {
-    let resolveCall: (value: unknown) => void = () => undefined;
-    (Engine.controllerMessenger.call as jest.Mock).mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          resolveCall = resolve;
-        }),
-    );
-
-    const { result } = renderHook(() => useFollowToggleMany());
-
-    await act(async () => {
-      result.current.toggleFollow('trader-1');
-    });
-    await act(async () => {
-      result.current.toggleFollow('trader-1');
-    });
-
-    expect(Engine.controllerMessenger.call).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      resolveCall({ followed: [], unfollowed: [] });
-    });
-  });
-
-  it('retains optimistic overrides that have not yet been matched by redux', async () => {
-    // Simulate a pending follow for trader-1 that redux has not yet confirmed.
-    // The optimistic state says trader-1 is followed (true), but redux still
-    // reports an empty list — so the override should be kept.
-    let resolveCall: (value: unknown) => void = () => undefined;
-    (Engine.controllerMessenger.call as jest.Mock).mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          resolveCall = resolve;
-        }),
-    );
-
-    const { result, rerender } = renderHook(() => useFollowToggleMany());
-
-    // Kick off the follow (optimistic = true) without resolving the API call.
-    await act(async () => {
-      result.current.toggleFollow('trader-1');
-    });
-
-    // Redux updates to an empty list (hasn't caught up yet).
-    selectorState.followingProfileIds = [];
-    rerender(undefined);
-    await act(async () => {
-      resolveCall({ followed: [], unfollowed: [] });
-    });
-
-    // The optimistic override should still reflect the intended state.
-    expect(result.current.isFollowing('trader-1')).toBe(true);
-  });
-
-  it('removes optimistic overrides once redux catches up with the intended value', async () => {
-    const { result, rerender } = renderHook(() => useFollowToggleMany());
-
-    // Follow the trader optimistically.
-    await act(async () => {
-      await result.current.toggleFollow('trader-1');
-    });
-
-    // Now redux reflects the follow — the optimistic override is no longer needed.
-    selectorState.followingProfileIds = ['trader-1'];
-    rerender(undefined);
-    await act(async () => {
-      // Trigger a re-render so the cleanup effect sees the updated selector.
-    });
-
-    // isFollowing should still be true (from redux now, not the optimistic map).
-    expect(result.current.isFollowing('trader-1')).toBe(true);
-  });
-
-  it('shares optimistic follow state across hook instances', async () => {
-    let resolveCall: (value: unknown) => void = () => undefined;
-    (Engine.controllerMessenger.call as jest.Mock).mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          resolveCall = resolve;
-        }),
-    );
-
-    const first = renderHook(() => useFollowToggleMany());
-    const second = renderHook(() => useFollowToggleMany());
-
-    await act(async () => {
-      first.result.current.toggleFollow('trader-1');
-    });
-
-    expect(first.result.current.isFollowing('trader-1')).toBe(true);
-    expect(second.result.current.isFollowing('trader-1')).toBe(true);
-
-    await act(async () => {
-      resolveCall({ followed: [], unfollowed: [] });
-    });
-  });
-
-  it('ignores a second instance toggle for the same trader while in flight', async () => {
-    let resolveCall: (value: unknown) => void = () => undefined;
-    (Engine.controllerMessenger.call as jest.Mock).mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          resolveCall = resolve;
-        }),
-    );
-
-    const first = renderHook(() => useFollowToggleMany());
-    const second = renderHook(() => useFollowToggleMany());
-
-    await act(async () => {
-      first.result.current.toggleFollow('trader-1');
-    });
-    await act(async () => {
-      second.result.current.toggleFollow('trader-1');
-    });
-
-    expect(Engine.controllerMessenger.call).toHaveBeenCalledTimes(1);
-    expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
-      'SocialController:followTrader',
-      { targets: ['trader-1'] },
-    );
-
-    await act(async () => {
-      resolveCall({ followed: [], unfollowed: [] });
-    });
-  });
-
-  it('clears optimistic follow after the selected account changes', async () => {
-    let resolveCall: (value: unknown) => void = () => undefined;
-    (Engine.controllerMessenger.call as jest.Mock).mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          resolveCall = resolve;
-        }),
-    );
-
-    const { result, rerender } = renderHook(() => useFollowToggleMany());
-
-    await act(async () => {
-      result.current.toggleFollow('trader-1');
-    });
-    expect(result.current.isFollowing('trader-1')).toBe(true);
-
-    selectorState.selectedAddress = '0xdef';
-    await act(async () => {
-      rerender(undefined);
-    });
-
-    expect(result.current.isFollowing('trader-1')).toBe(false);
-
-    await act(async () => {
-      resolveCall({ followed: [], unfollowed: [] });
-    });
-  });
-
-  it('allows a follow after lock even when a prior request never settled', async () => {
-    (Engine.controllerMessenger.call as jest.Mock).mockImplementation(
-      () => new Promise(() => undefined),
-    );
-
-    const { result, rerender } = renderHook(() => useFollowToggleMany());
-
-    await act(async () => {
-      result.current.toggleFollow('trader-1');
-    });
-    expect(Engine.controllerMessenger.call).toHaveBeenCalledTimes(1);
-
-    selectorState.isUnlocked = false;
-    await act(async () => {
-      rerender(undefined);
-    });
-    selectorState.isUnlocked = true;
-    await act(async () => {
-      rerender(undefined);
-    });
-
-    (Engine.controllerMessenger.call as jest.Mock).mockResolvedValue({
-      followed: [],
-      unfollowed: [],
-    });
-
-    await act(async () => {
-      await result.current.toggleFollow('trader-1');
-    });
-
-    expect(Engine.controllerMessenger.call).toHaveBeenCalledTimes(2);
+    await expect(settlement).resolves.toMatchObject([{ status: 'rejected' }]);
+    await waitFor(() => expect(result.current.isFollowReady).toBe(true));
+    expect(result.current.isFollowing).toBe(false);
+    expect(mockTrack).not.toHaveBeenCalled();
+    expect(getPopularTraderDismissals().has(id)).toBe(false);
   });
 });

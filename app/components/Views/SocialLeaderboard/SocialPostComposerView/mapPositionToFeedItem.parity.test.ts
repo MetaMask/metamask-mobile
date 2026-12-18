@@ -1,4 +1,4 @@
-import type { FeedItem as CoreFeedItem } from '@metamask/social-controllers';
+import type { FeedItem as CoreFeedItem } from '#app/core/Social';
 import { mockPerpFeedItem } from '../../../UI/SocialFeed/mocks/coreFeed.mock';
 import { mapFeedItem } from '../../../UI/SocialFeed/utils/mapFeedItem';
 import { toSocialV1FeedItem } from '../../../UI/SocialFeed/utils/toSocialV1FeedItem';

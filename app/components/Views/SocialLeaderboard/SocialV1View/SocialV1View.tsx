@@ -113,17 +113,22 @@ import {
 } from '../../../UI/QuickBuy';
 import type { QuickBuySheetSource } from '../../../UI/QuickBuy/analytics';
 import { useQuickBuySheet } from '../../../UI/QuickBuy/QuickBuySheetHost';
-import type { CopyTradeOrigin } from '../../../../util/social/copyTradeIntent';
+import {
+  type CopyTradeOrigin,
+  ensureSocialSession,
+  useSocialReady,
+} from '#app/core/Social';
 import {
   PostTradeShareOwner,
   usePostTradeShareReopen,
 } from '../PostTradeShareBottomSheet';
-import { useQuoteTokensQuery } from '../PostTradeShareBottomSheet/useQuoteTokensQuery';
+import { usePrefetchQuoteTokens } from '../PostTradeShareBottomSheet/useQuoteTokensQuery';
 import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
+import { selectIsUnlocked } from '#app/selectors/keyringController';
 import { selectSocialTraderSearchEnabled } from '../../../../selectors/featureFlagController/socialTraderSearch';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../../util/deviceCapability';
-import type { SocialPerformanceContext } from '../../../../util/social/socialPerformance';
+import type { SocialPerformanceContext } from '#app/components/UI/SocialLeaderboard/socialPerformance';
 
 const { Filter, Interaction, Screen, Tab } = SocialEvent;
 const LANDING_INDEX = 0;
@@ -252,10 +257,30 @@ const SocialV1ViewContent: React.FC = () => {
   const programmaticTabChangeRef = useRef(false);
   const isSocialV1Enabled = useSelector(selectSocialLeaderboardEnabled);
   const isTraderSearchEnabled = useSelector(selectSocialTraderSearchEnabled);
-  useQuoteTokensQuery(isSocialV1Enabled);
   const isFocused = useIsFocused();
+  const isUnlocked = useSelector(selectIsUnlocked);
+  const socialReady = useSocialReady();
+  const [entryFailed, setEntryFailed] = useState(false);
+  const [entryAttempt, setEntryAttempt] = useState(0);
   const networkTier = useNetworkTier();
   const [hardwareTier] = useState(() => getHardwareTier());
+  usePrefetchQuoteTokens(isSocialV1Enabled && isFocused);
+
+  useEffect(() => {
+    if (!isFocused || !isSocialV1Enabled || !isUnlocked) {
+      return;
+    }
+    let active = true;
+    setEntryFailed(false);
+    ensureSocialSession().catch(() => {
+      if (active) {
+        setEntryFailed(true);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [isFocused, isSocialV1Enabled, isUnlocked, entryAttempt]);
 
   useEffect(markSocialTabVisited, []);
   const tabOrder = SOCIAL_V1_TAB_ORDER;
@@ -1047,6 +1072,19 @@ const SocialV1ViewContent: React.FC = () => {
           }
           testID={SocialV1ViewSelectorsIDs.HEADER}
         />
+
+        {entryFailed && !socialReady && isUnlocked && (
+          <Box style={{ paddingTop: headerInset }} className="px-4 pt-2">
+            <BannerAlert
+              severity={BannerAlertSeverity.Danger}
+              description={strings('social_leaderboard.feed.error.description')}
+              actionButtonLabel={strings('social_leaderboard.feed.error.retry')}
+              actionButtonOnPress={() =>
+                setEntryAttempt((attempt) => attempt + 1)
+              }
+            />
+          </Box>
+        )}
 
         {showNotificationsBanner && (
           <Box style={{ paddingTop: headerInset }}>

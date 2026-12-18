@@ -12,7 +12,13 @@ import { Text, toast } from '@metamask/design-system-react-native';
 import { PaymentOverride } from '@metamask/transaction-pay-controller';
 import { SafeAreaProvider, Metrics } from 'react-native-safe-area-context';
 import type { ReactTestInstance } from 'react-test-renderer';
-import Engine from '../../../../../core/Engine';
+import {
+  clearSocialTestSession,
+  createCopyTradeIntentResponse,
+  setupSocialTestSession,
+  getSocialScope,
+  spyOnCopyTradeIntent,
+} from '#app/core/Social/testUtils';
 import {
   clearPostTradeShareSession,
   getPostTradeShareSession,
@@ -705,10 +711,13 @@ jest.mock('../../utils/perpsModeSwitch', () => ({
   useIsPerpsProModeActive: () => mockIsPerpsProModeActive,
 }));
 
-jest.mock('../../../../../util/social/postTradePromptStorage', () => ({
-  incrementShareSheetCount: jest.fn(),
-  markClaimSheetSeen: jest.fn(),
-}));
+jest.mock(
+  '#app/components/Views/SocialLeaderboard/PostTradeShareBottomSheet/postTradePromptStorage',
+  () => ({
+    incrementShareSheetCount: jest.fn(),
+    markClaimSheetSeen: jest.fn(),
+  }),
+);
 
 jest.mock(
   '../../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/postTradeComposerParams',
@@ -820,21 +829,23 @@ jest.mock('../../../../../components/hooks/useAnalytics/useAnalytics');
 
 // Mock Engine context to prevent accessing real PerpsController
 jest.mock('../../../../../core/Engine', () => ({
-  controllerMessenger: { call: jest.fn() },
-  context: {
-    PerpsController: {
-      subscribeToPrices: jest.fn(() => jest.fn()),
-      subscribeToAvailableToTrade: jest.fn(() => jest.fn()),
-      getAccountState: jest.fn().mockResolvedValue({
-        totalBalance: '1000',
-        spendableBalance: '1000',
-        withdrawableBalance: '1000',
-        marginUsed: '0',
-        unrealizedPnl: '0',
-      }),
-      placeOrder: jest.fn().mockResolvedValue({ success: true }),
-      savePendingTradeConfiguration: jest.fn(),
-      clearPendingTradeConfiguration: jest.fn(),
+  __esModule: true,
+  default: {
+    context: {
+      PerpsController: {
+        subscribeToPrices: jest.fn(() => jest.fn()),
+        subscribeToAvailableToTrade: jest.fn(() => jest.fn()),
+        getAccountState: jest.fn().mockResolvedValue({
+          totalBalance: '1000',
+          spendableBalance: '1000',
+          withdrawableBalance: '1000',
+          marginUsed: '0',
+          unrealizedPnl: '0',
+        }),
+        placeOrder: jest.fn().mockResolvedValue({ success: true }),
+        savePendingTradeConfiguration: jest.fn(),
+        clearPendingTradeConfiguration: jest.fn(),
+      },
     },
   },
 }));
@@ -4139,7 +4150,7 @@ describe('PerpsOrderView', () => {
 
   describe('copy-trade intents', () => {
     const copyTradeOrigin = { commentId: 'comment-1', asset: 'ETH' };
-    const mockMessengerCall = jest.mocked(Engine.controllerMessenger.call);
+    let mockCreateCopyTradeIntent: ReturnType<typeof spyOnCopyTradeIntent>;
 
     const getOnSuccess = () => {
       const options = (usePerpsOrderExecution as jest.Mock).mock.calls.at(
@@ -4162,14 +4173,19 @@ describe('PerpsOrderView', () => {
       });
     };
 
-    beforeEach(() => {
+    beforeEach(async () => {
       mockSelectedEvmAccount = { address: '0xTRADER' };
-      mockMessengerCall.mockResolvedValue({});
+      mockCreateCopyTradeIntent = spyOnCopyTradeIntent().mockResolvedValue(
+        createCopyTradeIntentResponse(),
+      );
+      await setupSocialTestSession();
       clearPostTradeShareSession();
       mockOrderSize('100', 3);
     });
 
     afterEach(() => {
+      mockCreateCopyTradeIntent.mockRestore();
+      clearSocialTestSession();
       clearPostTradeShareSession();
       mockCanShareCopyTrade.mockReturnValue(true);
       applyDefaultHookMocks();
@@ -4180,19 +4196,18 @@ describe('PerpsOrderView', () => {
         params: { asset: 'ETH', direction: 'long', copyTradeOrigin },
       });
       render(<PerpsOrderView />, { wrapper: TestWrapper });
+      expect(mockCreateCopyTradeIntent).not.toHaveBeenCalled();
 
       await act(async () => {
         await getOnSuccess()(undefined, { success: true, orderId: '42' });
       });
 
-      expect(mockMessengerCall).toHaveBeenCalledWith(
-        'SocialService:createCopyTradeIntent',
-        {
-          origin: { kind: 'comment', id: 'comment-1' },
-          copierAccount: { caip10: 'eip155:42161:0xTRADER' },
-          execution: { product: 'perps', oid: '42' },
-        },
-      );
+      expect(mockCreateCopyTradeIntent).toHaveBeenCalledTimes(1);
+      expect(mockCreateCopyTradeIntent).toHaveBeenCalledWith(getSocialScope(), {
+        origin: { kind: 'comment', id: 'comment-1' },
+        copierAccount: { caip10: 'eip155:42161:0xTRADER' },
+        execution: { product: 'perps', oid: '42' },
+      });
     });
 
     it('posts no intent for an order opened outside a social post', async () => {
@@ -4202,7 +4217,7 @@ describe('PerpsOrderView', () => {
         await getOnSuccess()(undefined, { success: true, orderId: '42' });
       });
 
-      expect(mockMessengerCall).not.toHaveBeenCalled();
+      expect(mockCreateCopyTradeIntent).not.toHaveBeenCalled();
     });
 
     it('opens the share sheet for a copied market order and skips the success toast', async () => {
@@ -4376,12 +4391,8 @@ describe('PerpsOrderView', () => {
       expect(showToast).toHaveBeenCalled();
     });
 
-    it('completes the order success when the intent action is not registered', () => {
-      mockMessengerCall.mockImplementation(() => {
-        throw new Error(
-          'A handler for SocialService:createCopyTradeIntent has not been registered',
-        );
-      });
+    it('completes the order success when the intent request rejects', () => {
+      mockCreateCopyTradeIntent.mockRejectedValue(new Error('Unavailable'));
       (useRoute as jest.Mock).mockReturnValue({
         params: { asset: 'ETH', direction: 'long', copyTradeOrigin },
       });
@@ -4390,13 +4401,13 @@ describe('PerpsOrderView', () => {
       expect(() =>
         getOnSuccess()(undefined, { success: true, orderId: '42' }),
       ).not.toThrow();
-      expect(mockMessengerCall).toHaveBeenCalled();
+      expect(mockCreateCopyTradeIntent).toHaveBeenCalled();
     });
   });
 
   describe('post-trade prompt', () => {
     const { incrementShareSheetCount, markClaimSheetSeen } = jest.requireMock(
-      '../../../../../util/social/postTradePromptStorage',
+      '#app/components/Views/SocialLeaderboard/PostTradeShareBottomSheet/postTradePromptStorage',
     );
     const { openPostTradeComposer } = jest.requireMock(
       '../../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/postTradeComposerParams',

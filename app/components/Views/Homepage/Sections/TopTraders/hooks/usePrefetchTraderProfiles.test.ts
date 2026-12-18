@@ -1,12 +1,18 @@
 import { useFocusEffect } from '@react-navigation/native';
+import { focusManager } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react-native';
 import { InteractionManager } from 'react-native';
 import { useSelector } from 'react-redux';
 import ReactQueryService from '../../../../../../core/ReactQueryService';
 import { selectSocialLeaderboardEnabled } from '../../../../../../selectors/featureFlagController/socialLeaderboard';
-import { selectIsUnlocked } from '../../../../../../selectors/keyringController';
-import { prefetchPaginatedTraderPositions } from '../../../../../../util/social/traderPositionsPagination';
-import { prefetchTraderProfileData } from '../../../../../../util/social/traderProfileQueries';
+import {
+  paginatedTraderPositionsOptions,
+  traderProfileOptions,
+} from '#app/core/Social';
+import {
+  clearSocialTestSession,
+  setupSocialTestSession,
+} from '#app/core/Social/testUtils';
 import { usePrefetchTraderProfiles } from './usePrefetchTraderProfiles';
 
 jest.mock('react-redux', () => ({
@@ -17,34 +23,34 @@ jest.mock('@react-navigation/native', () => ({
   useFocusEffect: jest.fn(),
 }));
 
+jest.mock('#app/core/Engine', () => ({
+  __esModule: true,
+  default: { context: {} },
+}));
 jest.mock('../../../../../../core/ReactQueryService', () => ({
   __esModule: true,
   default: {
-    queryClient: {},
+    queryClient: {
+      cancelQueries: jest.fn().mockResolvedValue(undefined),
+      removeQueries: jest.fn(),
+      getQueryData: jest.fn(),
+      prefetchQuery: jest.fn().mockResolvedValue(undefined),
+      prefetchInfiniteQuery: jest.fn().mockResolvedValue(undefined),
+    },
   },
 }));
 
-jest.mock('../../../../../../util/social/traderProfileQueries', () => ({
-  prefetchTraderProfileData: jest.fn().mockResolvedValue(undefined),
-}));
-
-jest.mock('../../../../../../util/social/traderPositionsPagination', () => ({
-  prefetchPaginatedTraderPositions: jest.fn().mockResolvedValue(undefined),
-}));
-
-const mockPrefetchPaginatedTraderPositions =
-  prefetchPaginatedTraderPositions as jest.MockedFunction<
-    typeof prefetchPaginatedTraderPositions
-  >;
+const mockPrefetchPaginatedTraderPositions = jest.mocked(
+  ReactQueryService.queryClient.prefetchInfiniteQuery,
+);
 
 const mockUseSelector = useSelector as jest.MockedFunction<typeof useSelector>;
 const mockUseFocusEffect = useFocusEffect as jest.MockedFunction<
   typeof useFocusEffect
 >;
-const mockPrefetchTraderProfileData =
-  prefetchTraderProfileData as jest.MockedFunction<
-    typeof prefetchTraderProfileData
-  >;
+const mockPrefetchTraderProfileData = jest.mocked(
+  ReactQueryService.queryClient.prefetchQuery,
+);
 
 const createInteractionHandle = (): ReturnType<
   typeof InteractionManager.runAfterInteractions
@@ -60,18 +66,14 @@ let focusCleanup: (() => void) | undefined;
 let lastFocusCallback: (() => (() => void) | void) | undefined;
 
 describe('usePrefetchTraderProfiles', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
+    await setupSocialTestSession();
     jest.useFakeTimers();
     lastFocusCallback = undefined;
     focusCleanup = undefined;
 
-    mockUseSelector.mockImplementation((selector) => {
-      if (selector === selectIsUnlocked) {
-        return true;
-      }
-      return undefined;
-    });
+    mockUseSelector.mockReturnValue(false);
 
     mockUseFocusEffect.mockImplementation((callback) => {
       if (lastFocusCallback === callback) {
@@ -97,6 +99,7 @@ describe('usePrefetchTraderProfiles', () => {
   afterEach(() => {
     focusCleanup?.();
     focusCleanup = undefined;
+    clearSocialTestSession();
     jest.useRealTimers();
     jest.restoreAllMocks();
   });
@@ -107,6 +110,20 @@ describe('usePrefetchTraderProfiles', () => {
       await Promise.resolve();
     });
   };
+
+  it('skips background prefetch even when the section remains visible', async () => {
+    jest.spyOn(focusManager, 'isFocused').mockReturnValue(false);
+    renderHook(() =>
+      usePrefetchTraderProfiles(['trader-1'], {
+        enabled: true,
+        isSectionVisible: true,
+      }),
+    );
+
+    await flushDeferredPrefetch();
+
+    expect(mockPrefetchTraderProfileData).not.toHaveBeenCalled();
+  });
 
   it('prefetches visible traders immediately on focus', async () => {
     renderHook(() =>
@@ -119,18 +136,16 @@ describe('usePrefetchTraderProfiles', () => {
     await flushDeferredPrefetch();
 
     expect(mockPrefetchTraderProfileData).toHaveBeenCalledWith(
-      ReactQueryService.queryClient,
-      'trader-1',
+      expect.objectContaining({
+        queryKey: traderProfileOptions('trader-1').queryKey,
+      }),
     );
     expect(mockPrefetchPaginatedTraderPositions).not.toHaveBeenCalled();
   });
 
   it('warms the profile and paginated positions when SocialV1 is enabled', async () => {
     mockUseSelector.mockImplementation((selector) =>
-      selector === selectIsUnlocked ||
-      selector === selectSocialLeaderboardEnabled
-        ? true
-        : undefined,
+      selector === selectSocialLeaderboardEnabled ? true : undefined,
     );
 
     renderHook(() =>
@@ -143,13 +158,14 @@ describe('usePrefetchTraderProfiles', () => {
     await flushDeferredPrefetch();
 
     expect(mockPrefetchTraderProfileData).toHaveBeenCalledWith(
-      ReactQueryService.queryClient,
-      'trader-1',
-      { includePositions: false },
+      expect.objectContaining({
+        queryKey: traderProfileOptions('trader-1').queryKey,
+      }),
     );
     expect(mockPrefetchPaginatedTraderPositions).toHaveBeenCalledWith(
-      ReactQueryService.queryClient,
-      'trader-1',
+      expect.objectContaining({
+        queryKey: paginatedTraderPositionsOptions('open', 'trader-1').queryKey,
+      }),
     );
   });
 
@@ -170,8 +186,9 @@ describe('usePrefetchTraderProfiles', () => {
     });
 
     expect(mockPrefetchTraderProfileData).toHaveBeenCalledWith(
-      ReactQueryService.queryClient,
-      'trader-1',
+      expect.objectContaining({
+        queryKey: traderProfileOptions('trader-1').queryKey,
+      }),
     );
   });
 
@@ -202,12 +219,7 @@ describe('usePrefetchTraderProfiles', () => {
   });
 
   it('does not prefetch when the wallet is locked', async () => {
-    mockUseSelector.mockImplementation((selector) => {
-      if (selector === selectIsUnlocked) {
-        return false;
-      }
-      return undefined;
-    });
+    clearSocialTestSession();
 
     renderHook(() =>
       usePrefetchTraderProfiles(['trader-1'], {
@@ -247,10 +259,11 @@ describe('usePrefetchTraderProfiles', () => {
       await Promise.resolve();
     });
 
-    expect(mockPrefetchTraderProfileData).toHaveBeenCalledTimes(1);
+    expect(mockPrefetchTraderProfileData).toHaveBeenCalledTimes(3);
     expect(mockPrefetchTraderProfileData).toHaveBeenCalledWith(
-      ReactQueryService.queryClient,
-      'trader-2',
+      expect.objectContaining({
+        queryKey: traderProfileOptions('trader-2').queryKey,
+      }),
     );
   });
 

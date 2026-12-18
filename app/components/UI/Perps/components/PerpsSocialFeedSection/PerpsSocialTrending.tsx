@@ -2,6 +2,10 @@ import React, { useCallback } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { Box } from '@metamask/design-system-react-native';
 import { PERPS_EVENT_VALUE } from '@metamask/perps-controller';
+import {
+  HYPERLIQUID_CAIP2_CHAIN_ID,
+  type SocialFeedSource,
+} from '#app/core/Social';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import Routes from '../../../../../constants/navigation/Routes';
 import {
@@ -11,9 +15,7 @@ import {
   SocialFeedSkeleton,
   SocialFeedSurfaceProvider,
   SocialV1FeedPostList,
-  HYPERLIQUID_CAIP2_CHAIN_ID,
   useSocialFeed,
-  type SocialFeedSource,
   type SocialV1FeedPost,
 } from '../../../SocialFeed';
 import { navigateToSocialV1Profile } from '../../../../Views/SocialLeaderboard/navigation/navigateToSocialV1Profile';

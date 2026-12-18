@@ -2,10 +2,7 @@ import { NETWORK_TO_CHAIN_ID, TYPE_CHAINS } from './filterDefaults';
 import type { SocialFilterApiParams, SocialShellFilters } from './types';
 
 /**
- * Maps a tab's `applied` filters to API-ready params. The shape mirrors what
- * the existing `useTopTraders` / `useTraderFeed` hooks expect so the V1 lists
- * can drop it in once they ship. No fetch wiring happens here — this is a
- * pure function so it can be unit-tested in isolation.
+ * Maps a tab's `applied` filters to leaderboard and feed parameters.
  *
  * `chains` reuses the chain sets in `TYPE_CHAINS`. When `network` is
  * `all`, the full chain set is forwarded; otherwise the single selected

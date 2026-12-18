@@ -94,8 +94,7 @@ import {
 import PerpsMarketSocialTabs from '../../components/PerpsMarketSocialTabs';
 import type { PerpsMarketSocialTab } from '../../components/PerpsMarketSocialTabs/PerpsMarketSocialTabs';
 import SocialFeedVirtualized from '../../../SocialFeed/components/SocialFeedVirtualized';
-import { toFeedAssetId } from '../../../SocialFeed';
-import { HYPERLIQUID_CHAIN_NAME } from '../../../SocialFeed/utils/perp';
+import { HYPERLIQUID_CHAIN_NAME, toFeedAssetId } from '#app/core/Social';
 import type { SocialFeedPageHandle } from '../../../SocialFeed/types';
 import { useSocialFeedPostNavigation } from '../../../../Views/SocialLeaderboard/hooks/useSocialFeedPostNavigation';
 import PerpsPostToFeedButton from '../../components/PerpsPostToFeedButton';

@@ -77,8 +77,8 @@ describe('buildPerpsCopyTradeIntent', () => {
     const intent = buildPerpsCopyTradeIntent(params);
 
     expect(intent).toStrictEqual({
-      origin: { kind: 'comment', id: COMMENT_ID },
-      copierAccount: { caip10: `eip155:42161:${ADDRESS}` },
+      origin: params.copyTradeOrigin,
+      caip10: `eip155:42161:${ADDRESS}`,
       execution: { product: 'perps', oid: '123456789' },
     });
   });

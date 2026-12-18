@@ -20,7 +20,7 @@ import { createActiveABTestAssignment } from '../../analytics/activeABTestAssign
 import { BRIDGE_QUOTE_RESPONSE_MIGRATION_PHASE } from '../../../constants/bridge';
 import { CHAIN_VALUE_ORDER_AB_KEY } from '../../../components/UI/Bridge/components/BridgeTokenSelector/abTestConfig';
 import { MONEY_AS_DEFAULT_DESTINATION_AB_KEY } from '../../../components/UI/Bridge/utils/moneyAsDefaultDestinationAbTestConfig';
-import { recordSocialTrade } from '../../social/socialActivityStorage';
+import { recordSocialTrade } from '#app/components/UI/SocialLeaderboard/socialActivityStorage';
 import { useBridgeSession } from '../../../components/UI/Bridge/hooks/useBridgeSession';
 import { loadAssetsForAddresses } from '../../../core/Assets/accountGroupAssetLoader';
 import {
@@ -66,8 +66,10 @@ jest.mock('../../../components/UI/Bridge/hooks/useBridgeSession', () => ({
   useBridgeSession: jest.fn(),
 }));
 
-jest.mock('../../social/socialActivityStorage', () => ({
-  ...jest.requireActual('../../social/socialActivityStorage'),
+jest.mock('#app/components/UI/SocialLeaderboard/socialActivityStorage', () => ({
+  ...jest.requireActual(
+    '#app/components/UI/SocialLeaderboard/socialActivityStorage',
+  ),
   recordSocialTrade: jest.fn(),
 }));
 

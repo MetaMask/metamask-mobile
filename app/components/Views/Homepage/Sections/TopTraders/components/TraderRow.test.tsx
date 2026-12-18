@@ -20,6 +20,7 @@ const baseTrader: TopTrader = {
   pnlPerChain: { base: 963146.8 },
   followerCount: 48707,
   isFollowing: false,
+  isFollowReady: true,
 };
 
 const mockOnFollowPress = jest.fn();

@@ -9,6 +9,7 @@ import { SOCIAL_FEED_NEXT_PAGE_TEST_ID } from './SocialFeedStates.testIds';
 
 export interface SocialFeedPlaceholderProps {
   state: SocialFeedListState;
+  offline?: boolean;
   /** Placeholder posts to show; defaults to the skeleton's own count. */
   skeletonCount?: number;
   /** Replaces the default empty line. */
@@ -18,12 +19,14 @@ export interface SocialFeedPlaceholderProps {
 /** What stands in for the posts while there are none: skeleton or empty. */
 export const SocialFeedPlaceholder: React.FC<SocialFeedPlaceholderProps> = ({
   state,
+  offline,
   skeletonCount,
   emptyState,
 }) => (
   <>
     {state.showSkeleton ? <SocialFeedSkeleton count={skeletonCount} /> : null}
-    {state.showEmpty ? (emptyState ?? <SocialFeedEmpty />) : null}
+    {state.showEmpty && offline ? <SocialFeedEmpty offline /> : null}
+    {state.showEmpty && !offline ? (emptyState ?? <SocialFeedEmpty />) : null}
   </>
 );
 

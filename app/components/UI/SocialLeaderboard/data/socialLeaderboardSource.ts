@@ -1,7 +1,6 @@
 import type { CaipAssetType } from '@metamask/utils';
-import { toFeedAssetId } from '../../SocialFeed/data/socialFeedSource';
+import { HYPERLIQUID_CHAIN_NAME, toFeedAssetId } from '#app/core/Social';
 import type { SocialAssetClass } from '../../SocialFeed/types';
-import { HYPERLIQUID_CHAIN_NAME } from '../../SocialFeed/utils/perp';
 import {
   ALL_CHAINS,
   PERP_CHAINS,
@@ -22,7 +21,7 @@ export type SocialLeaderboardSource =
 
 /** What a source resolves to once the perps flag is taken into account. */
 export type SocialLeaderboardResolution =
-  /** Fetch `SocialService:fetchLeaderboard` with these chains. */
+  /** Fetch the leaderboard with these chains. */
   | { status: 'ready'; chains: string[] }
   /** Fetch the holders of this asset, largest position first. */
   | { status: 'holders'; assetId: CaipAssetType }

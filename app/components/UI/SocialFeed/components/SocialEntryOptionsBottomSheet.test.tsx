@@ -1,8 +1,9 @@
 import React from 'react';
 import { Pressable, View } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { toast } from '@metamask/design-system-react-native';
-import renderWithProvider from '../../../../util/test/renderWithProvider';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import renderWithRedux from '../../../../util/test/renderWithProvider';
 import {
   buildAuthor,
   buildPosition,
@@ -56,13 +57,21 @@ jest.mock(
   () => ({ fetchSpotTraderPositionPrices: jest.fn() }),
 );
 
-const mockBlockComment = jest.fn();
-const mockBlockProfile = jest.fn();
-const mockInvalidateBlockLists = jest.fn();
-jest.mock('../moderationApi', () => ({
-  blockComment: (...args: unknown[]) => mockBlockComment(...args),
-  blockProfile: (...args: unknown[]) => mockBlockProfile(...args),
-  invalidateBlockLists: () => mockInvalidateBlockLists(),
+const renderWithProvider = (component: React.ReactElement) =>
+  renderWithRedux(
+    <QueryClientProvider client={new QueryClient()}>
+      {component}
+    </QueryClientProvider>,
+  );
+
+const mockChangeBlock = jest.fn();
+const mockScope = { generation: 1, profileId: 'viewer-1', ready: true };
+jest.mock('#app/core/Social', () => ({
+  ...jest.requireActual('#app/core/Social'),
+  getSocialScope: () => mockScope,
+  useSocialScope: () => mockScope,
+  useSocialReady: () => mockScope.ready,
+  changeSocialBlock: (...args: unknown[]) => mockChangeBlock(...args),
 }));
 
 let mockBlockLists = {
@@ -88,12 +97,6 @@ jest.mock('../hooks/useOpenSocialSupport', () => ({
   useOpenSocialSupport: () => mockOpenSocialSupport,
 }));
 
-const mockReportSocialServiceFailure = jest.fn();
-jest.mock('../../../../util/social/socialServiceTelemetry', () => ({
-  reportSocialServiceFailure: (...args: unknown[]) =>
-    mockReportSocialServiceFailure(...args),
-}));
-
 interface MockSocialProfileIdResult {
   profileId: string | undefined;
   isLoading: boolean;
@@ -103,9 +106,12 @@ const mockUseSocialProfileId = jest.fn<MockSocialProfileIdResult, []>(() => ({
   profileId: 'viewer-1',
   isLoading: false,
 }));
-jest.mock('../../../../util/social/useSocialProfileId', () => ({
-  useSocialProfileId: () => mockUseSocialProfileId(),
-}));
+jest.mock(
+  '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId',
+  () => ({
+    useSocialProfileId: () => mockUseSocialProfileId(),
+  }),
+);
 
 interface EntryProps {
   postId: string;
@@ -384,9 +390,7 @@ describe('SocialEntryOptionsBottomSheet', () => {
       profileId: 'viewer-1',
       isLoading: false,
     });
-    mockBlockComment.mockResolvedValue(undefined);
-    mockBlockProfile.mockResolvedValue(undefined);
-    mockInvalidateBlockLists.mockResolvedValue(undefined);
+    mockChangeBlock.mockReset().mockResolvedValue(true);
     mockEnsureSocialProfileOnboarding.mockReturnValue(true);
     mockBlockLists = {
       blockedProfileIds: new Set(),
@@ -696,12 +700,17 @@ describe('SocialEntryOptionsBottomSheet', () => {
 
       expect(screen.queryByTestId('post-one')).toBeNull();
       await waitFor(() =>
-        expect(mockBlockComment).toHaveBeenCalledWith(
-          'comment-1',
-          'harassment_hate_and_threats',
+        expect(mockChangeBlock).toHaveBeenCalledWith(
+          expect.any(QueryClient),
+          {
+            block: {
+              commentId: 'comment-1',
+              reason: 'harassment_hate_and_threats',
+            },
+          },
+          mockScope,
         ),
       );
-      await waitFor(() => expect(mockInvalidateBlockLists).toHaveBeenCalled());
     });
 
     it('keeps an impersonation report off the social API', () => {
@@ -711,8 +720,7 @@ describe('SocialEntryOptionsBottomSheet', () => {
       submitReport(SocialEntryReportReason.Impersonation);
 
       expect(screen.getByTestId('post-one')).toBeOnTheScreen();
-      expect(mockBlockComment).not.toHaveBeenCalled();
-      expect(mockBlockProfile).not.toHaveBeenCalled();
+      expect(mockChangeBlock).not.toHaveBeenCalled();
       expect(
         screen.getByTestId(
           SocialEntryOptionsBottomSheetSelectorsIDs.IMPERSONATION_SUPPORT,
@@ -783,7 +791,7 @@ describe('SocialEntryOptionsBottomSheet', () => {
 
       fireEvent.press(screen.getByTestId('own-author-block-trigger'));
 
-      expect(mockBlockProfile).not.toHaveBeenCalled();
+      expect(mockChangeBlock).not.toHaveBeenCalled();
     });
 
     it('hides a post by blocking its comment, without a reason', async () => {
@@ -793,8 +801,14 @@ describe('SocialEntryOptionsBottomSheet', () => {
       pressOption(SocialEntryOptionsBottomSheetSelectorsIDs.HIDE_POST);
 
       expect(screen.queryByTestId('post-one')).toBeNull();
-      await waitFor(() =>
-        expect(mockBlockComment).toHaveBeenCalledWith('comment-1'),
+      expect(toast).toHaveBeenCalledWith({
+        title: 'social_leaderboard.entry_options.post_hidden_confirmation',
+        showCloseButton: false,
+      });
+      expect(mockChangeBlock).toHaveBeenCalledWith(
+        expect.any(QueryClient),
+        { block: { commentId: 'comment-1' } },
+        mockScope,
       );
     });
 
@@ -804,7 +818,7 @@ describe('SocialEntryOptionsBottomSheet', () => {
       openOptionsFor('one');
       pressOption(SocialEntryOptionsBottomSheetSelectorsIDs.HIDE_POST);
 
-      expect(mockBlockComment).not.toHaveBeenCalled();
+      expect(mockChangeBlock).not.toHaveBeenCalled();
       expect(screen.queryByTestId('post-one')).toBeNull();
     });
 
@@ -822,27 +836,27 @@ describe('SocialEntryOptionsBottomSheet', () => {
       expect(screen.queryByTestId('post-two')).toBeNull();
       expect(screen.getByTestId('post-three')).toBeOnTheScreen();
       await waitFor(() =>
-        expect(mockBlockProfile).toHaveBeenCalledWith('author-1'),
+        expect(mockChangeBlock).toHaveBeenCalledWith(
+          expect.any(QueryClient),
+          { block: { profileId: 'author-1' } },
+          mockScope,
+        ),
       );
     });
 
-    it('shows the post again and reports the failure when the request fails', async () => {
-      const error = new Error('HTTP 500');
-      mockBlockProfile.mockRejectedValue(error);
+    it('shows the post again and displays a danger toast when the request fails', async () => {
+      mockChangeBlock.mockRejectedValue(new Error('HTTP 500'));
       renderFeed({ postId: 'one' });
 
       openOptionsFor('one');
       pressOption(SocialEntryOptionsBottomSheetSelectorsIDs.BLOCK_USER);
 
       expect(await screen.findByTestId('post-one')).toBeOnTheScreen();
-      expect(mockReportSocialServiceFailure).toHaveBeenCalledWith(
-        error,
-        expect.objectContaining({
-          surface: 'moderation',
-          operation: 'block_user',
-        }),
-      );
-      expect(mockInvalidateBlockLists).not.toHaveBeenCalled();
+      expect(toast).toHaveBeenLastCalledWith({
+        severity: ToastSeverity.Danger,
+        title: 'social_leaderboard.entry_options.action_failed',
+        showCloseButton: false,
+      });
     });
 
     it('sends the viewer to onboarding instead of acting without a profile', () => {
@@ -852,7 +866,8 @@ describe('SocialEntryOptionsBottomSheet', () => {
       openOptionsFor('one');
       pressOption(SocialEntryOptionsBottomSheetSelectorsIDs.BLOCK_USER);
 
-      expect(mockBlockProfile).not.toHaveBeenCalled();
+      expect(mockChangeBlock).not.toHaveBeenCalled();
+      expect(toast).not.toHaveBeenCalled();
       expect(screen.getByTestId('post-one')).toBeOnTheScreen();
     });
 
@@ -881,7 +896,11 @@ describe('SocialEntryOptionsBottomSheet', () => {
 
       expect(screen.queryByTestId('post-one')).toBeNull();
       await waitFor(() =>
-        expect(mockBlockComment).toHaveBeenCalledWith('comment-1'),
+        expect(mockChangeBlock).toHaveBeenCalledWith(
+          expect.any(QueryClient),
+          { block: { commentId: 'comment-1' } },
+          mockScope,
+        ),
       );
     });
   });

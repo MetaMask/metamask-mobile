@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import type { CaipAssetType, CaipChainId } from '@metamask/utils';
 import { useQuoteTokensQuery } from '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/useQuoteTokensQuery';
@@ -6,12 +5,11 @@ import { isUnsupportedPostTradeAsset } from '../../../Views/SocialLeaderboard/Po
 import {
   FEED_CAIP2_CHAINS,
   HYPERLIQUID_CAIP2_CHAIN_ID,
-} from '../../SocialFeed/data/feed-constants';
+} from '#app/core/Social';
 import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { selectMemecoinTdpV1TabConfigOrder } from '../../../../selectors/featureFlagController/assetsMemecoinTdpV1';
 import { STABLECOIN_TOKEN_SYMBOLS } from '../../Money/constants/moneyTokens';
 import { getTopTenWalletHolders } from '../utils/securityFacts';
-import Logger from '../../../../util/Logger';
 
 const isStablecoinSymbol = (symbol: string | undefined): boolean => {
   if (!symbol) {
@@ -47,17 +45,11 @@ export const useTokenDetailsSocialTabs = ({
     orderAssetChainId !== undefined &&
     FEED_CAIP2_CHAINS.includes(orderAssetChainId) &&
     orderAssetChainId !== HYPERLIQUID_CAIP2_CHAIN_ID;
-  const quoteTokens = useQuoteTokensQuery(canCheckFeedEligibility);
-  const quoteTokensError = quoteTokens.error;
-  useEffect(() => {
-    if (canCheckFeedEligibility && quoteTokensError) {
-      Logger.error(quoteTokensError, 'TokenDetails: quote-token list failed');
-    }
-  }, [canCheckFeedEligibility, quoteTokensError]);
+  const { data: quoteTokens } = useQuoteTokensQuery(canCheckFeedEligibility);
   const showFeedTab =
     canCheckFeedEligibility &&
-    quoteTokens.isSuccess &&
-    !isUnsupportedPostTradeAsset(caip19AssetId, orderAssetChainId);
+    quoteTokens !== undefined &&
+    !isUnsupportedPostTradeAsset(caip19AssetId, orderAssetChainId, quoteTokens);
   const isStablecoin = isStablecoinSymbol(symbol);
   const showHoldersTab =
     socialEnabled &&

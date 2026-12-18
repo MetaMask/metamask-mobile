@@ -9,6 +9,10 @@
  */
 
 import '../../../../../tests/component-view/mocks';
+import {
+  clearSocialTestSession,
+  setupSocialTestSession,
+} from '#app/core/Social/testUtils';
 import type { Profile } from '@metamask/profile-controller';
 import { createDeferredPromise } from '@metamask/utils';
 import NetInfo from '@react-native-community/netinfo';
@@ -222,10 +226,6 @@ const stubMessengerAction = (
   return () => messengerCall.mockImplementation(defaultImplementation);
 };
 
-/** Answers `ProfileMetricsService:fetchVerifiedAccounts`. */
-const stubVerifiedAccounts = (answer: () => Promise<unknown>): (() => void) =>
-  stubMessengerAction('ProfileMetricsService:fetchVerifiedAccounts', answer);
-
 /** Verified-accounts payload matching Account 1's EVM and Solana addresses. */
 const VERIFIED_ACCOUNT_1 = [
   {
@@ -387,6 +387,17 @@ const SIGNED_IN_SESSION: typeof SIGNED_OUT_SESSION = {
   ...SIGNED_OUT_SESSION,
   profileId: 'signed-in-profile',
   canonicalProfileId: 'signed-in-profile',
+};
+
+/** The verified-accounts query reads the active viewer without signing in. */
+const stubVerifiedAccounts = async (
+  answer: () => Promise<unknown>,
+): Promise<() => void> => {
+  await setupSocialTestSession(SIGNED_IN_SESSION.profileId);
+  return stubMessengerAction(
+    'ProfileMetricsService:fetchVerifiedAccounts',
+    answer,
+  );
 };
 
 const signIn = () => {
@@ -621,6 +632,7 @@ describe('SocialProfileOnboardingView', () => {
   });
 
   afterEach(async () => {
+    clearSocialTestSession();
     takePendingSocialEntry();
     clearPendingReactionResume();
     engineWithState.state = originalEngineState;
@@ -2442,7 +2454,7 @@ describe('SocialProfileOnboardingView', () => {
   it('offers only the account Auth has verified and lists the rest as unsupported', async () => {
     // Account 1's row has an EVM and a Solana address, and Auth verifies both.
     // Account 2 has only an EVM address, so its row is unsupported.
-    const restore = stubVerifiedAccounts(async () => VERIFIED_ACCOUNT_1);
+    const restore = await stubVerifiedAccounts(async () => VERIFIED_ACCOUNT_1);
 
     try {
       await renderOnboarding([{ name: Routes.HOME_TABS }], {
@@ -2477,7 +2489,7 @@ describe('SocialProfileOnboardingView', () => {
   });
 
   it('offers no account and blocks continue when Auth has verified none', async () => {
-    const restore = stubVerifiedAccounts(async () => []);
+    const restore = await stubVerifiedAccounts(async () => []);
 
     try {
       await renderOnboarding();
@@ -2516,7 +2528,7 @@ describe('SocialProfileOnboardingView', () => {
   });
 
   it('offers every account when the verified list cannot be read', async () => {
-    const restore = stubVerifiedAccounts(async () => {
+    const restore = await stubVerifiedAccounts(async () => {
       throw new Error('auth unavailable');
     });
 
@@ -4001,7 +4013,7 @@ describe('SocialProfileOnboardingView', () => {
         beforeEach(async () => {
           await resetSocialTermsAcceptance();
           verifiedAccounts = [];
-          restoreVerifiedAccounts = stubVerifiedAccounts(
+          restoreVerifiedAccounts = await stubVerifiedAccounts(
             async () => verifiedAccounts,
           );
           trackEventSpy = jest.spyOn(analytics, 'trackEvent');

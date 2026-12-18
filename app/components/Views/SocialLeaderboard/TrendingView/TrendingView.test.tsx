@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
-import type { SocialPerformanceContext } from '../../../../util/social/socialPerformance';
+import type { SocialPerformanceContext } from '#app/components/UI/SocialLeaderboard/socialPerformance';
 import type { SocialFeedInlineRow } from '../../../UI/SocialFeed/components/SocialFeed';
 import {
   mockClosedSpotFeedItem,
@@ -248,14 +248,15 @@ describe('TrendingView', () => {
     );
   });
 
-  it('streams the feed only while the tab is active', () => {
+  it('keeps the stream identity while suspending the inactive reader', () => {
     const { rerender } = renderWithProvider(<TrendingView isActive />);
     const realtimeWhileActive = lastFeedProps().realtime;
 
     rerender(<TrendingView isActive={false} />);
 
     expect(realtimeWhileActive).toBe(true);
-    expect(lastFeedProps().realtime).toBe(false);
+    expect(lastFeedProps().realtime).toBe(true);
+    expect(lastFeedProps().isActive).toBe(false);
   });
 
   it('passes the Trending performance context to the feed', () => {
@@ -277,16 +278,14 @@ describe('TrendingView', () => {
     const { rerender } = renderWithProvider(<TrendingView isActive={false} />);
     const mountedWhileClosed = mockSocialFeed.mock.calls.length;
     const railGateWhileClosed =
-      mockUseTrendingHotTokens.mock.lastCall?.[1].hasBeenActive;
+      mockUseTrendingHotTokens.mock.lastCall?.[1].isActive;
 
     rerender(<TrendingView isActive />);
 
     expect(mountedWhileClosed).toBe(0);
     expect(railGateWhileClosed).toBe(false);
     expect(lastFeedProps().isActive).toBe(true);
-    expect(mockUseTrendingHotTokens.mock.lastCall?.[1].hasBeenActive).toBe(
-      true,
-    );
+    expect(mockUseTrendingHotTokens.mock.lastCall?.[1].isActive).toBe(true);
   });
 
   it('keeps the feed mounted after the tab is left', () => {
@@ -295,9 +294,7 @@ describe('TrendingView', () => {
     rerender(<TrendingView isActive={false} />);
 
     expect(lastFeedProps().isActive).toBe(false);
-    expect(mockUseTrendingHotTokens.mock.lastCall?.[1].hasBeenActive).toBe(
-      true,
-    );
+    expect(mockUseTrendingHotTokens.mock.lastCall?.[1].isActive).toBe(false);
   });
 
   it('inserts Popular traders after the third post', () => {

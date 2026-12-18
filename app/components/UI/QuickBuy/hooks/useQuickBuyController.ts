@@ -60,7 +60,12 @@ import {
   usePostTradePromptResolver,
 } from '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/usePostTradePromptResolver';
 import { isSpotPostTradeShareEligible } from '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/resolvePostTradePrompt';
-import { isUnsupportedPostTradeAsset } from '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/quoteTokens';
+import {
+  getCachedQuoteTokens,
+  isUnsupportedPostTradeAsset,
+} from '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/quoteTokens';
+import { usePrefetchQuoteTokens } from '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/useQuoteTokensQuery';
+import { selectSocialLeaderboardEnabled } from '#app/selectors/featureFlagController/socialLeaderboard';
 import type { SocialPostTradePreview } from '../../../Views/SocialLeaderboard/SocialPostComposerView/SocialPostComposerView.types';
 import { formatQuickBuyRateValue } from '../utils/formatQuickBuyRateValue';
 import { getMetamaskFeePercent } from '../utils/getMetamaskFeePercent';
@@ -109,17 +114,12 @@ import type { TransactionMeta } from '@metamask/transaction-controller';
 import { selectSelectedInternalAccountFormattedAddress } from '../../../../selectors/accountsController';
 import { selectSourceWalletAddress } from '../../../../selectors/bridge';
 import { isHardwareAccount } from '../../../../util/address';
-import Logger from '../../../../util/Logger';
-import { buildSocialLoggerErrorOptions } from '../../../../util/social/socialServiceTelemetry';
-import {
-  buildCopyTradeIntentOptions,
-  postCopyTradeIntent,
-  type CopyTradeOrigin,
-} from '../../../../util/social/copyTradeIntent';
+import { postCopyTradeIntent, type CopyTradeOrigin } from '#app/core/Social';
+import { reportSocialFailure } from '#app/util/social/socialServiceTelemetry';
 import {
   isSocialTradeSource,
   recordSocialTrade,
-} from '../../../../util/social/socialActivityStorage';
+} from '#app/components/UI/SocialLeaderboard/socialActivityStorage';
 import { calcTokenValue } from '../../../../util/transactions';
 import { useRefreshSmartTransactionsLiveness } from '../../../hooks/useRefreshSmartTransactionsLiveness';
 import { useAddPopularNetwork } from '../../../hooks/useAddPopularNetwork';
@@ -384,6 +384,8 @@ export function useQuickBuyController(
   >(undefined);
 
   const isSubmittingTx = useSelector(selectIsSubmittingTx);
+  const socialEnabled = useSelector(selectSocialLeaderboardEnabled);
+  usePrefetchQuoteTokens(socialEnabled || postTradeShare);
   const walletAddress = useSelector(selectSourceWalletAddress);
   const destAddress = useSelector(selectDestAddress);
   const slippage = useSelector(selectSlippage);
@@ -1513,10 +1515,7 @@ export function useQuickBuyController(
         suppressNextNetworkAddedToast(popularNetwork.chainId);
         addPopularNetwork(popularNetwork, false).catch((error) => {
           clearSuppressedNetworkAddedToast(popularNetwork.chainId);
-          Logger.error(error, {
-            message: 'QuickBuy: failed to auto-add network',
-            chainId: token.chainId,
-          });
+          reportSocialFailure(error, { operation: 'auto_add_network' });
         });
       }
       setSelectedReceiveToken(token);
@@ -1801,9 +1800,15 @@ export function useQuickBuyController(
     // any other account the post could never land. Other swaps get the prompt
     // chosen from the linked profile and how many share sheets it has already
     // completed.
+    const quoteTokens = getCachedQuoteTokens();
     const canPostTradeShare =
       isSpotPostTradeShareEligible(amountUsdValue) &&
-      !isUnsupportedPostTradeAsset(target.tokenAddress, target.chain);
+      quoteTokens !== undefined &&
+      !isUnsupportedPostTradeAsset(
+        target.tokenAddress,
+        target.chain,
+        quoteTokens,
+      );
     const isForcedPostTradeShare = postTradeShare;
     const shouldForcePostTradeShare =
       isForcedPostTradeShare && canPostTradeShare && canShareCopyTrade();
@@ -1904,19 +1909,14 @@ export function useQuickBuyController(
       beginQuickBuySubmission();
       dispatch(setIsSubmittingTx(true));
       if (copyTradeOrigin) {
-        postCopyTradeIntent(
-          () =>
-            sourceToken && activeQuote.quoteId
-              ? buildCopyTradeIntentOptions(
-                  copyTradeOrigin,
-                  `${formatChainIdToCaip(sourceToken.chainId)}:${walletAddress}`,
-                  {
-                    product: 'swaps',
-                    quoteId: activeQuote.quoteId,
-                  },
-                )
-              : undefined,
-          { surface: 'quick_buy', source: 'useQuickBuyController' },
+        postCopyTradeIntent(() =>
+          sourceToken && activeQuote.quoteId
+            ? {
+                origin: copyTradeOrigin,
+                caip10: `${formatChainIdToCaip(sourceToken.chainId)}:${walletAddress}`,
+                execution: { product: 'swaps', quoteId: activeQuote.quoteId },
+              }
+            : undefined,
         );
       }
       const submitResult = isHardwareAddress
@@ -1997,21 +1997,7 @@ export function useQuickBuyController(
         });
       }
     } catch (error) {
-      const err = error instanceof Error ? error : new Error(String(error));
-      Logger.error(
-        err,
-        buildSocialLoggerErrorOptions({
-          surface: 'quick_buy',
-          operation: 'submit_tx',
-          extraMessage: 'Error submitting QuickBuy tx',
-          source: 'useQuickBuyController',
-          error,
-          extraTags: {
-            sourceChainId: sourceToken?.chainId ?? 'unknown',
-            destChainId: destToken?.chainId ?? 'unknown',
-          },
-        }),
-      );
+      reportSocialFailure(error, { operation: 'submit_tx' });
       // submitTx threw before publish (e.g. user rejection), so no bridge
       // history item will ever exist — surface the failure immediately.
       const sessionUpdated = postTradeShareSessionId

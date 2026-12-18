@@ -1,8 +1,8 @@
+import { POSITION_CLOSED_CUTOFF_ERROR_CODE } from '#app/core/Social';
 import {
   CLOSED_POSITION_COMMENT_CUTOFF_MS,
   isClosedPositionPastCommentCutoff,
   isPositionClosedCutoffError,
-  POSITION_CLOSED_CUTOFF_ERROR_CODE,
 } from './closedPositionCutoff';
 
 describe('isClosedPositionPastCommentCutoff', () => {

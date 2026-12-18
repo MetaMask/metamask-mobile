@@ -1,6 +1,9 @@
 import '../../../../../../tests/component-view/mocks';
+import '../../../../../../tests/component-view/api-mocking/socialSession';
 
 import React, { useEffect, type ComponentType } from 'react';
+import NetInfo from '@react-native-community/netinfo';
+import type NetInfoMock from '#app/__mocks__/@react-native-community/netinfo';
 import { Text } from 'react-native';
 import {
   useNavigation,
@@ -9,11 +12,14 @@ import {
   type ParamListBase,
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createDeferredPromise } from '@metamask/utils';
 import type { Position } from '@metamask/perps-controller';
-import type {
-  Position as SocialPosition,
-  SwapCommentResponse,
-} from '@metamask/social-controllers';
+import type { Position as SocialPosition } from '#app/core/Social';
+import {
+  createSwapCommentResponse,
+  jsonResponse,
+  mockSocialOpenPosition,
+} from '#app/core/Social/testUtils';
 import {
   defaultPositionForViews,
   renderPerpsView,
@@ -37,7 +43,7 @@ import {
 } from '../../../../Views/SocialLeaderboard/SocialPostComposerView';
 import PerpsSharePositionView from './PerpsSharePositionView';
 import { PERPS_SHARE_POSITION_INTERACTION_TYPE } from './PerpsSharePositionView.constants';
-import { mockSocialOpenPosition } from '../../../../../util/social/testUtils/mockSocialOpenPosition';
+import { CV_SOCIAL_PROFILE } from '../../../../../../tests/component-view/presets/socialLeaderboard';
 
 const LINKED_ADDRESS = '0x0000000000000000000000000000000000000001';
 const MARKET_PRICE = '2900';
@@ -71,7 +77,7 @@ const profileOverrides: DeepPartial<RootState> = {
       },
       ProfileController: {
         profile: {
-          profileId: 'profile-1',
+          profileId: CV_SOCIAL_PROFILE.profileId,
           username: 'trader',
           displayName: 'trader',
           bio: '',
@@ -188,7 +194,9 @@ const renderSharePositionSheet = ({
   });
 
 describe('PerpsSharePositionView', () => {
+  const network = NetInfo as unknown as typeof NetInfoMock;
   afterEach(() => {
+    network.__resetMockNetInfo();
     clearLeaderboardApiMock();
     Object.keys(routeParamsByName).forEach(
       (routeName) => delete routeParamsByName[routeName],
@@ -200,9 +208,11 @@ describe('PerpsSharePositionView', () => {
 
     renderSharePositionSheet();
 
-    expect(
-      await screen.findByText(strings('perps.share_position.title')),
-    ).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(
+        screen.getByText(strings('perps.share_position.title')),
+      ).toBeOnTheScreen(),
+    );
     expect(
       screen.getByText(strings('perps.share_position.post_to_metamask')),
     ).toBeOnTheScreen();
@@ -235,11 +245,11 @@ describe('PerpsSharePositionView', () => {
       ),
     );
 
-    expect(
-      await screen.findByTestId(
-        getRouteProbeTestId(Routes.SOCIAL.POST_COMPOSER),
-      ),
-    ).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(getRouteProbeTestId(Routes.SOCIAL.POST_COMPOSER)),
+      ).toBeOnTheScreen(),
+    );
     expect(routeParamsByName[Routes.SOCIAL.POST_COMPOSER]).toEqual({
       position: socialEthLong,
       entryPoint: 'perps',
@@ -255,9 +265,11 @@ describe('PerpsSharePositionView', () => {
     setupLeaderboardApiMock({ openPositions: [socialEthLong] });
     renderSharePositionSheet();
 
-    expect(
-      await screen.findByText(strings('perps.share_position.post_to_metamask')),
-    ).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(
+        screen.getByText(strings('perps.share_position.post_to_metamask')),
+      ).toBeOnTheScreen(),
+    );
     expect(
       screen.getByText(
         strings('perps.share_position.post_to_metamask_description'),
@@ -280,18 +292,15 @@ describe('PerpsSharePositionView', () => {
   });
 
   it('posts through the composer and lands on the Trending feed', async () => {
-    const swapComment: SwapCommentResponse = {
-      uid: 'comment-1',
-      transactionHash: '0xabc',
+    network.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    const swapComment = createSwapCommentResponse({
       chain: 'hyperliquid',
       tokenAddress: 'ETH',
-      commentText: '',
-      author: { id: 'profile-1', name: 'trader' },
-      timestamp: 1_700_000_100,
-      isAppUserComment: true,
-      metrics: { reactions: [], userReaction: null },
-    };
-    const messengerSpy = setupLeaderboardApiMock({
+      positionUid: socialEthLong.positionId,
+      feedItem: null,
+      author: { id: CV_SOCIAL_PROFILE.profileId, name: 'trader' },
+    });
+    const requests = setupLeaderboardApiMock({
       openPositions: [socialEthLong],
       swapComment,
     });
@@ -309,20 +318,120 @@ describe('PerpsSharePositionView', () => {
       await screen.findByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
     );
 
-    expect(
-      await screen.findByTestId(getRouteProbeTestId(Routes.HOME_TABS)),
-    ).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(getRouteProbeTestId(Routes.HOME_TABS)),
+      ).toBeOnTheScreen(),
+    );
     expect(routeParamsByName[Routes.HOME_TABS]).toEqual({
       screen: Routes.SOCIAL.TAB,
       params: { initialTab: 'trending' },
     });
-    expect(messengerSpy).toHaveBeenCalledWith(
-      'SocialService:createSwapComment',
-      expect.objectContaining({ positionUid: socialEthLong.positionId }),
-    );
+    expect(requests).toHaveBeenCalledWith({
+      method: 'POST',
+      url: expect.stringMatching(/\/api\/v1\/swap-comments$/u),
+      body: {
+        positionUid: socialEthLong.positionId,
+        commentText: 'Long ETH into the weekend',
+        source: 'metamask-mobile',
+      },
+    });
     expect(
       screen.queryByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
     ).not.toBeOnTheScreen();
+  });
+
+  describe('posting a position draft', () => {
+    const draft = 'Long ETH into the weekend';
+    const { INPUT, POST_BUTTON } = SocialPostComposerViewSelectorsIDs;
+    const openDraft = async ({ offline = false } = {}) => {
+      if (!offline) {
+        network.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+      }
+      const submit = jest
+        .fn<Promise<Response>, []>()
+        .mockImplementation(async () => jsonResponse({}, 409));
+      setupLeaderboardApiMock({
+        openPositions: [socialEthLong],
+        reply: ({ method, url }): Promise<Response> | undefined =>
+          method === 'POST' && url.endsWith('/swap-comments')
+            ? submit()
+            : undefined,
+      });
+      renderSharePositionSheet({ withRealComposer: true });
+      fireEvent.press(
+        await screen.findByTestId(
+          PerpsSharePositionSheetSelectorsIDs.POST_TO_METAMASK,
+        ),
+      );
+      fireEvent.changeText(await screen.findByTestId(INPUT), draft);
+      return submit;
+    };
+
+    it('does not replay an offline tap after reconnection', async () => {
+      const submit = await openDraft({ offline: true });
+
+      await act(async () => {
+        fireEvent.press(screen.getByTestId(POST_BUTTON));
+      });
+      await act(async () => {
+        network.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+      });
+
+      expect(submit).not.toHaveBeenCalled();
+      expect(screen.getByTestId(INPUT)).toHaveDisplayValue(draft);
+    });
+
+    it('sends one request for two taps while submission is pending', async () => {
+      const submit = await openDraft();
+      const pending = createDeferredPromise<Response>();
+      submit.mockReturnValue(pending.promise);
+
+      await act(async () => {
+        fireEvent.press(screen.getByTestId(POST_BUTTON));
+        fireEvent.press(screen.getByTestId(POST_BUTTON));
+      });
+
+      try {
+        expect(screen.getByTestId(POST_BUTTON)).toBeDisabled();
+        expect(submit).toHaveBeenCalledTimes(1);
+      } finally {
+        await act(async () => {
+          pending.resolve(jsonResponse({}, 409));
+        });
+      }
+    });
+
+    it('keeps the unconfirmed draft on screen after a conflict', async () => {
+      const submit = await openDraft();
+
+      fireEvent.press(screen.getByTestId(POST_BUTTON));
+
+      await screen.findByText(
+        strings('social_leaderboard.composer.unconfirmed'),
+      );
+      expect(screen.getByTestId(INPUT)).toHaveDisplayValue(draft);
+      expect(submit).toHaveBeenCalledTimes(1);
+      expect(
+        screen.queryByTestId(getRouteProbeTestId(Routes.HOME_TABS)),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('retries an unconfirmed submission on an explicit second press', async () => {
+      const submit = await openDraft();
+      fireEvent.press(screen.getByTestId(POST_BUTTON));
+      await screen.findByText(
+        strings('social_leaderboard.composer.unconfirmed'),
+      );
+      submit.mockResolvedValueOnce(
+        jsonResponse(createSwapCommentResponse({ commentText: draft }), 201),
+      );
+
+      fireEvent.press(screen.getByTestId(POST_BUTTON));
+
+      await screen.findByTestId(getRouteProbeTestId(Routes.HOME_TABS));
+      expect(submit).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('opens the PnL hero card from Share externally', async () => {
@@ -335,11 +444,11 @@ describe('PerpsSharePositionView', () => {
       ),
     );
 
-    expect(
-      await screen.findByTestId(
-        getRouteProbeTestId(Routes.PERPS.PNL_HERO_CARD),
-      ),
-    ).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(getRouteProbeTestId(Routes.PERPS.PNL_HERO_CARD)),
+      ).toBeOnTheScreen(),
+    );
     expect(routeParamsByName[Routes.PERPS.PNL_HERO_CARD]).toEqual({
       position: defaultPositionForViews,
       marketPrice: MARKET_PRICE,
@@ -376,9 +485,11 @@ describe('PerpsSharePositionView', () => {
           fireEvent.press(row);
         });
 
-        expect(
-          await screen.findAllByTestId(getRouteProbeTestId(destinationRoute)),
-        ).toHaveLength(1);
+        await waitFor(() =>
+          expect(
+            screen.getAllByTestId(getRouteProbeTestId(destinationRoute)),
+          ).toHaveLength(1),
+        );
         expect(
           trackEvent.mock.calls.filter(
             ([event]) => event.properties?.interaction_type === interactionType,

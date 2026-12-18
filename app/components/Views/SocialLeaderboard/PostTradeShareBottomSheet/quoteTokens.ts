@@ -1,5 +1,10 @@
 import { isNativeAddress, isSolanaChainId } from '@metamask/bridge-controller';
-import type { QuoteTokensResponse } from '@metamask/social-controllers';
+import {
+  isSocialReady,
+  isTraderDataUnavailable,
+  quoteTokensOptions,
+  type QuoteTokensResponse,
+} from '#app/core/Social';
 import {
   isCaipAssetType,
   parseCaipAssetType,
@@ -7,10 +12,6 @@ import {
 } from '@metamask/utils';
 import ReactQueryService from '../../../../core/ReactQueryService';
 import { toAssetId } from '../../../UI/Bridge/hooks/useAssetMetadata/utils';
-
-export const QUOTE_TOKENS_QUERY_KEY = [
-  'SocialService:fetchQuoteTokens',
-] as const;
 
 // social-api lists wrapped SOL under the Solana native asset id.
 const WRAPPED_SOL_MINT = 'So11111111111111111111111111111111111111112';
@@ -57,34 +58,17 @@ const toPositionAsset = (
   };
 };
 
-/**
- * Returns whether the quote-token list is cached. Callers that pick the
- * position side of a trade must not guess while it is missing, since
- * {@link isUnsupportedPostTradeAsset} treats every token as a position then.
- *
- * @returns Whether the quote-token list is loaded.
- */
-export const isQuoteTokenListLoaded = (): boolean =>
-  Boolean(
-    ReactQueryService.queryClient.getQueryData<QuoteTokensResponse>(
-      QUOTE_TOKENS_QUERY_KEY,
-    ),
+/** Read once at submission. An unloaded list is not an empty list. */
+export const getCachedQuoteTokens = (): QuoteTokensResponse | undefined => {
+  if (!isSocialReady()) return undefined;
+  const state = ReactQueryService.queryClient.getQueryState(
+    quoteTokensOptions().queryKey,
   );
-
-/**
- * Loads the quote-token list into the cache for screens outside the social
- * feed. Does nothing while a fresh copy is cached.
- */
-export const prefetchQuoteTokens = (): void => {
-  ReactQueryService.queryClient
-    .prefetchQuery({ queryKey: QUOTE_TOKENS_QUERY_KEY })
-    .catch(() => undefined);
+  return isTraderDataUnavailable(state?.error) ? undefined : state?.data;
 };
 
 /**
- * Returns whether the cached quote-token list marks the position token as one
- * social-api never builds a position for. Returns `false` while the list is
- * not loaded.
+ * Returns whether the position token is one social-api never builds a position for.
  *
  * Natives match any `slip44` entry on the same chain, since social-api does not
  * always use the coin type MetaMask uses (e.g. HyperEVM).
@@ -92,19 +76,14 @@ export const prefetchQuoteTokens = (): void => {
  * @param tokenAddress - Position token address or CAIP-19 id.
  * @param chain - CAIP-2 chain of the position token, used when `tokenAddress`
  * is not a CAIP-19 id.
+ * @param quoteTokens - Loaded reference data for the current viewer.
  * @returns Whether post-trade sharing must be skipped for this token.
  */
 export const isUnsupportedPostTradeAsset = (
   tokenAddress: string,
   chain: CaipChainId,
+  quoteTokens: QuoteTokensResponse,
 ): boolean => {
-  const quoteTokens =
-    ReactQueryService.queryClient.getQueryData<QuoteTokensResponse>(
-      QUOTE_TOKENS_QUERY_KEY,
-    );
-  if (!quoteTokens) {
-    return false;
-  }
   const asset = toPositionAsset(tokenAddress, chain);
   if (asset.isNative) {
     const nativePrefix = `${normalizeAssetId(asset.chain)}/slip44:`;

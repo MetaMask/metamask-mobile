@@ -1,16 +1,21 @@
-import { screen, waitFor } from '@testing-library/react-native';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { buildSocialIntegrationHarness } from '../../../../../../tests/integration/harnesses/social';
+import { cleanup, screen, waitFor } from '@testing-library/react-native';
 import type { CaipAssetType } from '@metamask/utils';
 import React from 'react';
+import {
+  resetSocialSession,
+  createTokenHoldersPage,
+  jsonResponse,
+} from '#app/core/Social/testUtils';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
 import TokenDetailsHoldersTab, {
   TokenDetailsHoldersTabSelectorsIDs,
 } from './HoldersTab';
-import { TOKEN_HOLDERS_FIXTURE } from './holders/tokenHolders.fixture';
 import { TokenDetailsIds } from '../../testIds';
 
 const TokenHolderRowSelectorsIDs = TokenDetailsIds.holderRow;
+const TOKEN_HOLDERS_FIXTURE = createTokenHoldersPage();
 
 /**
  * Renders the real `useTokenHolders` and its transport over a stubbed
@@ -19,30 +24,13 @@ const TokenHolderRowSelectorsIDs = TokenDetailsIds.holderRow;
  * a cluster without the route produces.
  */
 
-const mockFetch = jest.fn();
-global.fetch = mockFetch as unknown as typeof fetch;
+let harness: Awaited<ReturnType<typeof buildSocialIntegrationHarness>>;
 
 const respondWith = (body: unknown, status = 200) =>
-  mockFetch.mockResolvedValue({
-    ok: status < 400,
-    status,
-    json: () => Promise.resolve(body),
-  });
+  harness.fetchMock.mockImplementation(async () => jsonResponse(body, status));
 
-let mockIsEnabled = true;
-
-jest.mock(
-  '../../../../../selectors/featureFlagController/socialLeaderboard',
-  () => ({
-    ...jest.requireActual(
-      '../../../../../selectors/featureFlagController/socialLeaderboard',
-    ),
-    selectSocialLeaderboardEnabled: () => mockIsEnabled,
-  }),
-);
-
-const assetId =
-  'eip155:1/erc20:0x6982508145454ce325ddbe47a25d4ec3d2311933' as CaipAssetType;
+const assetId: CaipAssetType =
+  'eip155:1/erc20:0x6982508145454ce325ddbe47a25d4ec3d2311933';
 
 const openFixtureRows = TOKEN_HOLDERS_FIXTURE.items.filter(
   (item) => item.isOpen,
@@ -52,38 +40,48 @@ const closedFixtureRow = TOKEN_HOLDERS_FIXTURE.items.find(
 );
 
 // The hook is gated on an unlocked wallet; the shared fixture state is locked.
-const unlockedState = {
+const unlockedState = (enabled: boolean) => ({
   engine: {
     backgroundState: {
       ...backgroundState,
+      RemoteFeatureFlagController: {
+        ...backgroundState.RemoteFeatureFlagController,
+        remoteFeatureFlags: {
+          aiSocialLeaderboardEnabled: { enabled, minimumVersion: '0.0.0' },
+        },
+      },
       KeyringController: {
         ...backgroundState.KeyringController,
         isUnlocked: true,
       },
     },
   },
-};
+});
 
-const renderHoldersTab = () => {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+const renderHoldersTab = (enabled = true) => {
+  const { wrapper: Wrapper } = harness;
   return renderWithProvider(
-    <QueryClientProvider client={queryClient}>
+    <Wrapper>
       <TokenDetailsHoldersTab assetId={assetId} />
-    </QueryClientProvider>,
-    { state: unlockedState },
+    </Wrapper>,
+    { state: unlockedState(enabled) },
   );
 };
 
 describe('TokenDetailsHoldersTab integration', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    mockIsEnabled = true;
-    respondWith({
-      items: TOKEN_HOLDERS_FIXTURE.items,
-      pagination: { hasMore: false },
-    });
+  beforeEach(async () => {
+    harness = await buildSocialIntegrationHarness();
+    // The shared native mock returns a promise, but the flag reads a version string.
+    const device = await import('react-native-device-info');
+    jest.spyOn(device, 'getVersion').mockReturnValue('1.0.0');
+    resetSocialSession();
+    respondWith(TOKEN_HOLDERS_FIXTURE);
+  });
+
+  afterEach(() => {
+    cleanup();
+    harness.destroy();
+    jest.restoreAllMocks();
   });
 
   it('renders the holders the route returned, highest holding first', async () => {
@@ -117,24 +115,26 @@ describe('TokenDetailsHoldersTab integration', () => {
     expect(screen.queryByText(closedFixtureRow?.actor.name ?? '')).toBeNull();
   });
 
-  it('shows the empty state when the cluster has no holders route yet', async () => {
-    // Live on dev, still 404 on prod: no rows rather than a retry prompt.
-    respondWith(null, 404);
+  it.each([404, 200])(
+    'shows an empty ranking on an unindexed or moderated token (%i)',
+    async (status) => {
+      respondWith({ items: [], pagination: { hasMore: false } }, status);
 
-    renderHoldersTab();
+      renderHoldersTab();
 
-    await waitFor(() =>
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(TokenDetailsHoldersTabSelectorsIDs.EMPTY),
+        ).toBeOnTheScreen(),
+      );
       expect(
-        screen.getByTestId(TokenDetailsHoldersTabSelectorsIDs.EMPTY),
-      ).toBeOnTheScreen(),
-    );
-    expect(
-      screen.queryByTestId(TokenHolderRowSelectorsIDs.CONTAINER),
-    ).toBeNull();
-  });
+        screen.queryByTestId(TokenHolderRowSelectorsIDs.CONTAINER),
+      ).toBeNull();
+    },
+  );
 
   it('offers a retry when the route fails', async () => {
-    respondWith(null, 500);
+    respondWith(null, 429);
 
     renderHoldersTab();
 
@@ -151,14 +151,14 @@ describe('TokenDetailsHoldersTab integration', () => {
   it('asks the route for the asset on screen', async () => {
     renderHoldersTab();
 
-    await waitFor(() => expect(mockFetch).toHaveBeenCalled());
-    expect(mockFetch.mock.calls[0][0]).toContain(encodeURIComponent(assetId));
+    await waitFor(() => expect(harness.fetchMock).toHaveBeenCalled());
+    expect(harness.fetchMock.mock.calls[0][0]).toContain(
+      encodeURIComponent(assetId),
+    );
   });
 
   it('renders no holders while the social flag is off', async () => {
-    mockIsEnabled = false;
-
-    renderHoldersTab();
+    renderHoldersTab(false);
 
     await waitFor(() =>
       expect(

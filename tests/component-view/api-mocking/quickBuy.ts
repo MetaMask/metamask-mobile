@@ -16,11 +16,14 @@ import {
   getNativeAssetForChainId,
 } from '@metamask/bridge-controller';
 import Engine from '../../../app/core/Engine';
+import AppConstants from '#app/core/AppConstants';
+import { createQuoteTokensResponse } from '#app/core/Social/testUtils';
 import ReactQueryService from '../../../app/core/ReactQueryService';
-import { QUOTE_TOKENS_QUERY_KEY } from '../../../app/components/Views/SocialLeaderboard/PostTradeShareBottomSheet/quoteTokens';
 import { updateBgState } from '../../../app/core/redux/slices/engine';
 import { disableNetConnect, teardownNock } from './nockHelpers';
 import { installDefaultApiMocks } from './defaults';
+import { restoreFetchPath, stubFetchPath } from './fetchStub';
+import './socialSession';
 import {
   USDC_DEST,
   USDT_DEST,
@@ -94,61 +97,48 @@ export function setupQuickBuyApiMock(): void {
   // The picker aborts in-flight popular requests when its inputs settle; nock
   // throws when replying to an aborted request, so stub this endpoint at the
   // fetch layer (same approach as BridgeView.view.test) and pass the rest on.
-  const originalFetch = globalThis.fetch;
-  jest.spyOn(globalThis, 'fetch').mockImplementation((url, init) => {
-    const urlStr = typeof url === 'string' ? url : (url as URL).toString();
-    if (urlStr === `${BRIDGE_API_BASE_URL}/getTokens/popular`) {
-      return Promise.resolve({
-        ok: true,
-        json: () => Promise.resolve(mockQuickBuyPopularTokens),
-      } as Response);
-    }
-    return originalFetch(url, init);
-  });
+  stubFetchPath(
+    BRIDGE_API_BASE_URL,
+    '/getTokens/popular',
+    mockQuickBuyPopularTokens,
+  );
 
   installDefaultApiMocks();
 }
 
-type MessengerCall = typeof Engine.controllerMessenger.call;
-let baseMessengerCall: MessengerCall | undefined;
+const quoteTokensPath = '/api/v1/tokens/quote-tokens';
 
 /**
- * Serves `SocialService:fetchQuoteTokens` from the CV Engine messenger mock.
- * Tokens on the list are never posted to Social, so Quick Buy hides the post
- * minimum hint for them.
+ * Answer the quote-token HTTP request and return its observer. Quick Buy
+ * hides the post minimum hint for assets on this list.
  *
  * @param stablecoins - Quote-token stablecoin asset ids.
  */
-export function mockQuickBuyQuoteTokens(stablecoins: string[] = []): void {
-  const quoteTokens = { natives: ['eip155:1/slip44:60'], stablecoins };
-  // isUnsupportedPostTradeAsset reads the app query client, not the CV one.
-  ReactQueryService.queryClient.setQueryData(
-    QUOTE_TOKENS_QUERY_KEY,
+export function mockQuickBuyQuoteTokens(stablecoins: string[] = []): jest.Mock {
+  const quoteTokens = createQuoteTokensResponse({
+    natives: ['eip155:1/slip44:60'],
+    stablecoins,
+  });
+  const onRequest = jest.fn();
+  stubFetchPath(
+    AppConstants.SOCIAL_API_URL,
+    quoteTokensPath,
     quoteTokens,
+    200,
+    {
+      method: 'GET',
+      onRequest,
+    },
   );
-  const call = jest.mocked(Engine.controllerMessenger.call);
-  baseMessengerCall ??= call.getMockImplementation() as MessengerCall;
-  const fallback = baseMessengerCall;
-  call.mockImplementation(((action: string, ...args: unknown[]) =>
-    action === 'SocialService:fetchQuoteTokens'
-      ? Promise.resolve(quoteTokens)
-      : Reflect.apply(fallback, Engine.controllerMessenger, [
-          action,
-          ...args,
-        ])) as MessengerCall);
+  return onRequest;
 }
 
 export function clearQuickBuyApiMocks(): void {
-  if (baseMessengerCall) {
-    jest
-      .mocked(Engine.controllerMessenger.call)
-      .mockImplementation(baseMessengerCall);
-    baseMessengerCall = undefined;
-  }
-  ReactQueryService.queryClient.removeQueries({
-    queryKey: QUOTE_TOKENS_QUERY_KEY,
+  restoreFetchPath(AppConstants.SOCIAL_API_URL, quoteTokensPath, {
+    method: 'GET',
   });
-  jest.mocked(globalThis.fetch).mockRestore?.();
+  restoreFetchPath(BRIDGE_API_BASE_URL, '/getTokens/popular');
+  ReactQueryService.queryClient.clear();
   teardownNock();
 }
 

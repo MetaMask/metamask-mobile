@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render } from '@testing-library/react-native';
-import type { Position } from '@metamask/social-controllers';
+import { createPosition } from '#app/core/Social/testUtils';
 import TraderPositionBuyCta from './TraderPositionBuyCta';
 import { useABTest } from '../../../../../hooks/useABTest';
 import { useSwapBridgeNavigation } from '../../../../UI/Bridge/hooks/useSwapBridgeNavigation';
@@ -88,12 +88,12 @@ const mockUseQuickBuySetup = useQuickBuySetup as jest.MockedFunction<
 
 const BUY_BUTTON_TEST_ID = 'buy-button';
 
-const mockPosition: Position = {
+const mockPosition = createPosition({
   tokenAddress: '0xtoken',
   tokenSymbol: 'TKN',
   tokenName: 'Token',
   chain: 'ethereum',
-} as unknown as Position;
+});
 
 const mockDestToken = {
   address: '0xtoken',

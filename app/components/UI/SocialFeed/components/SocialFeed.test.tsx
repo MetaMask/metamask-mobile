@@ -5,7 +5,7 @@ import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { useSocialFeed, type SocialFeedState } from '../data/useSocialFeed';
 import { mockOpenPerpsFeedItem } from '../mocks/socialV1Feed.mock';
-import type { SocialFeedQuery } from '../data/socialFeedSource';
+import type { SocialFeedQuery } from '#app/core/Social';
 import type { SocialV1FeedPost } from '../types';
 import SocialFeed, {
   SOCIAL_FEED_NEXT_PAGE_TEST_ID,
@@ -24,6 +24,7 @@ jest.mock(
   }),
 );
 
+jest.mock('#app/hooks/useNetworkTier', () => ({ useNetworkTier: () => null }));
 jest.mock('../data/useSocialFeed', () => ({
   useSocialFeed: jest.fn(),
 }));
@@ -57,12 +58,15 @@ jest.mock('./SocialFeedVirtualized', () => {
   };
 });
 
-jest.mock('../../../../util/social/useSocialProfileId', () => ({
-  useSocialProfileId: () => ({
-    profileId: undefined,
-    isLoading: false,
+jest.mock(
+  '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId',
+  () => ({
+    useSocialProfileId: () => ({
+      profileId: undefined,
+      isLoading: false,
+    }),
   }),
-}));
+);
 
 const mockSelectEnabled = jest.mocked(selectSocialLeaderboardEnabled);
 const mockUseSocialFeed = jest.mocked(useSocialFeed);
@@ -128,6 +132,7 @@ describe('SocialFeed', () => {
     );
 
     expect(mockUseSocialFeed).toHaveBeenCalledWith(query, {
+      enabled: true,
       filterPost: undefined,
       realtime: false,
     });
@@ -314,6 +319,7 @@ describe('SocialFeed', () => {
     );
 
     expect(mockUseSocialFeed).toHaveBeenCalledWith(query, {
+      enabled: true,
       filterPost,
       realtime: false,
     });
@@ -334,6 +340,7 @@ describe('SocialFeed', () => {
     );
 
     expect(mockUseSocialFeed).toHaveBeenCalledWith(query, {
+      enabled: true,
       filterPost: undefined,
       realtime: true,
     });

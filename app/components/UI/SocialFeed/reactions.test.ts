@@ -1,6 +1,6 @@
+import { keepReactionOrder } from '#app/core/Social';
 import {
   FEED_REACTION_EMOJIS,
-  keepReactionOrder,
   readAuthorComment,
   totalReactionCount,
   visibleReactions,

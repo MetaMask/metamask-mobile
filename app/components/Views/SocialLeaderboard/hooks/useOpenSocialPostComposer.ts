@@ -6,7 +6,7 @@ import {
   toast,
   ToastSeverity,
 } from '@metamask/design-system-react-native';
-import type { Position } from '@metamask/social-controllers';
+import type { Position } from '#app/core/Social';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../locales/i18n';

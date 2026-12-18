@@ -16,12 +16,6 @@ export interface GifPage {
   hasNext: boolean;
 }
 
-export interface FetchGifPageParams {
-  query: string;
-  page: number;
-  locale: string;
-}
-
 export class GifPageParseError extends Error {
   constructor() {
     super('request_failed');
@@ -67,13 +61,19 @@ const mapGifItem = (item: unknown): Gif | null => {
   if (!previewUrl || !gifUrl) {
     return null;
   }
-  const idSource = item.id ?? item.slug ?? previewUrl;
+  const { id, slug } = item;
+  const gifId =
+    typeof id === 'string' || typeof id === 'number'
+      ? String(id)
+      : typeof slug === 'string'
+        ? slug
+        : previewUrl;
   const title =
     typeof item.title === 'string' && item.title.trim().length > 0
       ? item.title.trim()
       : '';
   return {
-    id: String(idSource),
+    id: gifId,
     title,
     previewUrl,
     gifUrl,

@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react-native';
 import { selectSelectedInternalAccountFormattedAddress } from '../../../../../selectors/accountsController';
-import { useSocialProfileId } from '../../../../../util/social/useSocialProfileId';
+import { useSocialProfileId } from '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId';
 import { useMyProfileAddress } from './useMyProfileAddress';
 import type { MySocialProfile } from './useMyProfile';
 
@@ -10,9 +10,12 @@ jest.mock('react-redux', () => ({
   useSelector: (selector: unknown) => mockUseSelector(selector),
 }));
 
-jest.mock('../../../../../util/social/useSocialProfileId', () => ({
-  useSocialProfileId: jest.fn(),
-}));
+jest.mock(
+  '#app/components/UI/SocialLeaderboard/hooks/useSocialProfileId',
+  () => ({
+    useSocialProfileId: jest.fn(),
+  }),
+);
 
 const mockUseSocialProfileId = jest.mocked(useSocialProfileId);
 
