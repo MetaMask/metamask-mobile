@@ -12,24 +12,6 @@ import {
   getRenewalRowLabelKey,
 } from './Membership.utils';
 
-const readyPricing = {
-  monthly: {
-    interval: RECURRING_INTERVALS.month,
-    currency: 'usd' as const,
-    unitAmount: 999,
-    unitDecimals: 2,
-    amount: 9.99,
-  },
-  annual: {
-    interval: RECURRING_INTERVALS.year,
-    currency: 'usd' as const,
-    unitAmount: 9900,
-    unitDecimals: 2,
-    amount: 99,
-  },
-  status: 'ready' as const,
-};
-
 const createSubscription = (
   overrides: Partial<Subscription> = {},
 ): Subscription => ({
@@ -63,26 +45,21 @@ describe('getMembershipDetails', () => {
   // Before the fixture period end, so Renews on stays the charge day.
   const beforePeriodEnd = new Date('2026-10-07T00:00:00.000Z');
 
-  it('maps an annual card subscription and comparison pricing', () => {
+  it('maps an annual card subscription', () => {
     const subscription = createSubscription();
 
-    const result = getMembershipDetails(
-      subscription,
-      readyPricing,
-      beforePeriodEnd,
-    );
+    const result = getMembershipDetails(subscription, beforePeriodEnd);
 
     expect(result).toEqual({
+      status: 'Active',
       plan: 'Annual',
       total: '$99.00',
-      totalOriginal: '$119.88',
-      savingsNote: 'Saved $20.88 a year',
       payingWith: 'VISA •••• 4242',
       renewsOn: 'Jul 20, 2027',
     });
   });
 
-  it('maps a monthly crypto subscription without annual savings', () => {
+  it('maps a monthly crypto subscription', () => {
     const subscription = createSubscription({
       products: [
         {
@@ -106,64 +83,65 @@ describe('getMembershipDetails', () => {
 
     const result = getMembershipDetails(
       subscription,
-      readyPricing,
       new Date('2026-08-01T00:00:00.000Z'),
     );
 
+    expect(result.status).toBe('Active');
     expect(result.plan).toBe('Monthly');
     expect(result.total).toBe('$9.99');
-    expect(result.totalOriginal).toBeUndefined();
-    expect(result.savingsNote).toBeUndefined();
     expect(result.payingWith).toBe('MetaMask Money');
     expect(result.renewsOn).toBe('Aug 20, 2026');
   });
 
-  it('adds a trial label while the subscription is trialing', () => {
+  it('uses the trial label as the plan value while the subscription is trialing', () => {
     const subscription = createSubscription({
       status: SUBSCRIPTION_STATUSES.trialing,
       trialPeriodDays: 14,
     });
 
-    const result = getMembershipDetails(
-      subscription,
-      readyPricing,
-      beforePeriodEnd,
-    );
+    const result = getMembershipDetails(subscription, beforePeriodEnd);
 
-    expect(result.trialLabel).toBe('14-day free trial');
+    expect(result.status).toBe('Active');
+    expect(result.plan).toBe('14-day free trial');
   });
 
-  it('adds a trial label while the trial is still provisional', () => {
+  it('uses the trial label as the plan value while the trial is still provisional', () => {
     const result = getMembershipDetails(
       createSubscription({
         status: SUBSCRIPTION_STATUSES.provisional,
         trialPeriodDays: 14,
       }),
-      readyPricing,
       beforePeriodEnd,
     );
 
-    expect(result.trialLabel).toBe('14-day free trial');
+    expect(result.plan).toBe('14-day free trial');
   });
 
-  it('omits the trial label for a provisional plan without a trial', () => {
+  it('uses the interval label for a provisional plan without a trial', () => {
     const result = getMembershipDetails(
       createSubscription({ status: SUBSCRIPTION_STATUSES.provisional }),
-      readyPricing,
       beforePeriodEnd,
     );
 
-    expect(result.trialLabel).toBeUndefined();
+    expect(result.plan).toBe('Annual');
   });
 
-  it('omits the trial label when the subscription is active', () => {
+  it('uses the interval label when the subscription is active', () => {
     const result = getMembershipDetails(
       createSubscription({ trialPeriodDays: 14 }),
-      readyPricing,
       beforePeriodEnd,
     );
 
-    expect(result.trialLabel).toBeUndefined();
+    expect(result.plan).toBe('Annual');
+  });
+
+  it('reports Inactive status for a lapsed subscription', () => {
+    const result = getMembershipDetails(
+      createSubscription({ status: SUBSCRIPTION_STATUSES.unpaid }),
+      beforePeriodEnd,
+    );
+
+    expect(result.status).toBe('Inactive');
   });
 
   it('renews on the period end even when the subscription has a scheduled end date', () => {
@@ -171,11 +149,7 @@ describe('getMembershipDetails', () => {
       endDate: '2026-09-20T00:00:00.000Z',
     });
 
-    const result = getMembershipDetails(
-      subscription,
-      readyPricing,
-      beforePeriodEnd,
-    );
+    const result = getMembershipDetails(subscription, beforePeriodEnd);
 
     expect(result.renewsOn).toBe('Jul 20, 2027');
   });
@@ -188,7 +162,6 @@ describe('getMembershipDetails', () => {
 
     const result = getMembershipDetails(
       subscription,
-      readyPricing,
       new Date('2026-10-07T00:00:00.000Z'),
     );
 
@@ -203,7 +176,6 @@ describe('getMembershipDetails', () => {
 
     const result = getMembershipDetails(
       subscription,
-      readyPricing,
       new Date('2026-10-07T00:00:00.000Z'),
     );
 
@@ -217,7 +189,6 @@ describe('getMembershipDetails', () => {
 
     const result = getMembershipDetails(
       subscription,
-      readyPricing,
       new Date('2026-10-07T00:00:00.000Z'),
     );
 
@@ -225,11 +196,10 @@ describe('getMembershipDetails', () => {
   });
 
   it('returns unavailable values when the subscription is absent', () => {
-    const result = getMembershipDetails(undefined, {
-      status: 'unavailable',
-    });
+    const result = getMembershipDetails(undefined);
 
     expect(result).toEqual({
+      status: MEMBERSHIP_UNAVAILABLE_VALUE,
       plan: MEMBERSHIP_UNAVAILABLE_VALUE,
       total: MEMBERSHIP_UNAVAILABLE_VALUE,
       payingWith: MEMBERSHIP_UNAVAILABLE_VALUE,
@@ -243,11 +213,9 @@ describe('getMembershipDetails', () => {
       currentPeriodEnd: 'not-a-date',
     });
 
-    const result = getMembershipDetails(subscription, readyPricing);
+    const result = getMembershipDetails(subscription);
 
     expect(result.total).toBe(MEMBERSHIP_UNAVAILABLE_VALUE);
-    expect(result.totalOriginal).toBeUndefined();
-    expect(result.savingsNote).toBeUndefined();
     expect(result.renewsOn).toBe(MEMBERSHIP_UNAVAILABLE_VALUE);
   });
 });
@@ -379,7 +347,7 @@ describe('getRenewalRowLabelKey', () => {
       currentPeriodEnd: '2026-12-16T00:00:00.000Z',
     });
 
-    const result = getMembershipDetails(subscription, readyPricing, now);
+    const result = getMembershipDetails(subscription, now);
 
     expect(result.renewsOn).toBe('Dec 16, 2026');
   });

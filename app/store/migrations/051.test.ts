@@ -2,7 +2,7 @@ import migrate from './051';
 import { merge } from 'lodash';
 import initialRootState from '../../util/test/initial-root-state';
 import { captureException } from '@sentry/react-native';
-import { isObject } from '@metamask/utils';
+import { isObject } from '@metamask/type-utils';
 import { getErrorMessage } from '../../util/test/getErrorMessage';
 
 jest.mock('@sentry/react-native', () => ({

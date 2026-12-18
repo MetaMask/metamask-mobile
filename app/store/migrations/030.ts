@@ -1,6 +1,6 @@
 import { PreferencesState } from '@metamask/preferences-controller';
 import { captureException } from '@sentry/react-native';
-import { isObject } from '@metamask/utils';
+import { isObject } from '@metamask/type-utils';
 
 /**
  * Enable security alerts by default.

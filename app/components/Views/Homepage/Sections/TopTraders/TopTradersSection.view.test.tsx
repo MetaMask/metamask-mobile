@@ -14,6 +14,7 @@
 
 import '../../../../../../tests/component-view/mocks';
 import {
+  disposeHomeTopTradersSectionQueryClient,
   renderHomeTopTradersSection,
   restoreHomeTopTradersSectionStore,
   stubHomepageSectionMeasurement,
@@ -49,7 +50,6 @@ import {
 // eslint-disable-next-line import-x/no-restricted-paths -- test-only: asserts the shared homepage section title id
 import { WalletViewSelectorsIDs } from '../../../Wallet/WalletView.testIds';
 // eslint-disable-next-line import-x/no-restricted-paths -- test-only: drives the A/B assignments this entry point forwards
-import { SOCIAL_V1_AB_KEY } from '../../../SocialLeaderboard/SocialV1View/abTestConfig';
 /* eslint-disable import-x/no-restricted-paths -- test-only: exercises the post-consent V1 navigation path */
 import {
   acceptSocialTerms,
@@ -70,7 +70,14 @@ const [alpha, beta, gamma] = mockLeaderboardTraders;
 
 const cardId = getTopTraderCardTestId;
 
-const abTestOverrides = (flags: Record<string, string>) => ({
+/** The React Query key of the notification preferences read (see `useNotificationStoragePreferences`). */
+const NOTIFICATION_PREFERENCES_QUERY_KEY = [
+  'AuthenticatedUserStorageService:getNotificationPreferences',
+];
+
+const abTestOverrides = (
+  flags: Record<string, { enabled: boolean; minimumVersion: string }>,
+) => ({
   engine: {
     backgroundState: {
       RemoteFeatureFlagController: { remoteFeatureFlags: flags },
@@ -104,6 +111,7 @@ describeForPlatforms('Homepage TopTradersSection', () => {
 
   afterEach(() => {
     restoreHomeTopTradersSectionStore();
+    disposeHomeTopTradersSectionQueryClient();
     clearLeaderboardApiMock();
     measurementSpy.mockRestore();
     resetFollowToggleSharedStateForTests();
@@ -114,6 +122,7 @@ describeForPlatforms('Homepage TopTradersSection', () => {
   // -------------------------------------------------------------------------
 
   it('ranks the spot traders, unfollows one, follows the other, and opens their profile', async () => {
+    await acceptSocialTerms();
     renderHomeTopTradersSection(
       [
         {
@@ -121,7 +130,12 @@ describeForPlatforms('Homepage TopTradersSection', () => {
           Component: createRouteParamsProbe(Routes.SOCIAL.V1_PROFILE),
         },
       ],
-      { presetOptions: { followingProfileIds: [alpha.profileId] } },
+      {
+        presetOptions: {
+          followingProfileIds: [alpha.profileId],
+          linkedSocialProfile: true,
+        },
+      },
     );
 
     // The idle placeholder is on screen before any data lands.
@@ -213,7 +227,10 @@ describeForPlatforms('Homepage TopTradersSection', () => {
             backgroundState: {
               RemoteFeatureFlagController: {
                 remoteFeatureFlags: {
-                  [SOCIAL_V1_AB_KEY]: 'treatment',
+                  aiSocialLeaderboardEnabled: {
+                    enabled: true,
+                    minimumVersion: '0.0.0',
+                  },
                 },
               },
             },
@@ -323,7 +340,10 @@ describeForPlatforms('Homepage TopTradersSection', () => {
             backgroundState: {
               RemoteFeatureFlagController: {
                 remoteFeatureFlags: {
-                  [SOCIAL_V1_AB_KEY]: 'treatment',
+                  aiSocialLeaderboardEnabled: {
+                    enabled: true,
+                    minimumVersion: '0.0.0',
+                  },
                 },
               },
               ProfileController: {
@@ -358,7 +378,10 @@ describeForPlatforms('Homepage TopTradersSection', () => {
       ],
       {
         overrides: abTestOverrides({
-          [SOCIAL_V1_AB_KEY]: 'treatment',
+          aiSocialLeaderboardEnabled: {
+            enabled: true,
+            minimumVersion: '0.0.0',
+          },
         }),
       },
     );
@@ -381,7 +404,7 @@ describeForPlatforms('Homepage TopTradersSection', () => {
     await acceptSocialTerms();
     renderHomeTopTradersSection([{ name: Routes.SOCIAL.PROFILE_ONBOARDING }], {
       overrides: abTestOverrides({
-        [SOCIAL_V1_AB_KEY]: 'treatment',
+        aiSocialLeaderboardEnabled: { enabled: true, minimumVersion: '0.0.0' },
       }),
     });
     await findAlphaCard();
@@ -408,14 +431,24 @@ describeForPlatforms('Homepage TopTradersSection', () => {
   // -------------------------------------------------------------------------
 
   it('follows and then opens trading signals setup when both notification channels are off', async () => {
+    await acceptSocialTerms();
     clearLeaderboardApiMock();
     setupLeaderboardApiMock({
       notificationPrefs: { pushEnabled: false, inAppEnabled: false },
     });
-    renderHomeTopTradersSection([
-      { name: Routes.SOCIAL.TRADING_SIGNALS_SETUP },
-    ]);
+    const { queryClient } = renderHomeTopTradersSection(
+      [{ name: Routes.SOCIAL.TRADING_SIGNALS_SETUP }],
+      { presetOptions: { linkedSocialProfile: true } },
+    );
     await findAlphaCard();
+    // Setup reads the notification preferences before it decides what to open,
+    // and a Follow pressed while that read is loading skips setup. Wait for the
+    // read to succeed so the press sees the loaded state.
+    await waitFor(() =>
+      expect(
+        queryClient.getQueryState(NOTIFICATION_PREFERENCES_QUERY_KEY)?.status,
+      ).toBe('success'),
+    );
 
     await act(async () => {
       fireEvent.press(
@@ -423,11 +456,19 @@ describeForPlatforms('Homepage TopTradersSection', () => {
       );
     });
 
-    expect(
-      await screen.findByTestId(
-        getRouteProbeTestId(Routes.SOCIAL.TRADING_SIGNALS_SETUP),
-      ),
-    ).toBeOnTheScreen();
+    await waitFor(
+      () =>
+        expect(
+          screen.queryByTestId(
+            getRouteProbeTestId(Routes.SOCIAL.TRADING_SIGNALS_SETUP),
+          ),
+        ).toBeOnTheScreen(),
+      {
+        // Async boundary: the follow write settles after the press, then setup
+        // opens, so allow loaded runners extra time to reach the route.
+        timeout: 5000,
+      },
+    );
     expect(getLeaderboardMessengerSpy()).toHaveBeenCalledWith(
       'SocialController:followTrader',
       expect.anything(),

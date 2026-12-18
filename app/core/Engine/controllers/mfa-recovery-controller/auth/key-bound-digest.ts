@@ -1,4 +1,5 @@
-import { bytesToHex, sha256, stringToBytes } from '@metamask/utils';
+import { sha256 } from '@metamask/utils';
+import { bytesToHex, stringToBytes } from '@metamask/byte-utils';
 
 /**
  * Computes the SHA-256 digest binding a recovery request's proof public key,

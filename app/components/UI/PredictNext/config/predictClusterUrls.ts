@@ -92,6 +92,14 @@ export const resolvePredictDeviceAuthIssuerUrl = (
   return PREDICT_A2T_ISSUER_URL_BY_CLUSTER[resolvePredictCluster(reading)];
 };
 
+/** The Predict cluster for the current API environment, read at call time. */
+export const getPredictCluster = (): PredictCluster =>
+  resolvePredictCluster({
+    rawApiEnv: process.env.MM_API_ENV,
+    apiEnv: getApiEnv(),
+    isDevelopment: __DEV__,
+  });
+
 /** Read at call time so a Metro session picks up `.js.env` after a restart. */
 export const getPredictApiUrl = (): string =>
   resolvePredictApiUrl(

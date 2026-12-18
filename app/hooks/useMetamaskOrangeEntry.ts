@@ -11,8 +11,6 @@ import {
 } from '../components/UI/Money/constants/moneyEvents';
 import { useMoneyAnalytics } from '../components/UI/Money/hooks/useMoneyAnalytics';
 import { selectMoneyAccountAccessBlockReason } from '../components/UI/Money/selectors/visibility';
-import { isActiveMembershipStatus } from '../components/Views/ProHub/components/MembershipBanner/MembershipBanner.utils';
-import { useMembershipBannerModel } from '../components/Views/ProHub/hooks/useMembershipBannerModel';
 import useSubscriptions from '../components/hooks/useSubscriptions';
 import Routes from '../constants/navigation/Routes';
 import type { AppNavigationProp } from '../core/NavigationService/types';
@@ -35,8 +33,6 @@ export interface UseMetamaskOrangeEntryResult {
   showOrangeEntry: boolean;
   /** True when the user has a stored membership and opens Pro Hub. */
   isMember: boolean;
-  /** True when the member has active Orange access (Active or FreeTrial). */
-  isMembershipActive: boolean;
   /** Subscriber or join label, already localized. */
   label: string;
   /** Tracks the Accounts Menu Orange click and opens the hub or subscription flow. */
@@ -62,7 +58,6 @@ export function useMetamaskOrangeEntry(): UseMetamaskOrangeEntryResult {
   const accessBlockReason = useSelector(selectMoneyAccountAccessBlockReason);
   const isAccessOpen = accessBlockReason === undefined;
   const hasMembership = useHasProMembership();
-  const { model: membershipBanner } = useMembershipBannerModel();
   const { trackButtonClicked } = useMoneyAnalytics({
     screen_name: SCREEN_NAMES.ACCOUNTS_MENU,
   });
@@ -79,8 +74,6 @@ export function useMetamaskOrangeEntry(): UseMetamaskOrangeEntryResult {
       })
     : MoneyAccountPlusEntry.Disabled;
   const isMember = entry === MoneyAccountPlusEntry.Hub;
-  const isMembershipActive =
-    isMember && isActiveMembershipStatus(membershipBanner);
   // Join stays hidden when Money Account is geo-blocked or turned off.
   const isKnownNonMember = entry === MoneyAccountPlusEntry.Join && isAccessOpen;
   const showOrangeEntry = isMember || isKnownNonMember;
@@ -123,7 +116,6 @@ export function useMetamaskOrangeEntry(): UseMetamaskOrangeEntryResult {
   return {
     showOrangeEntry,
     isMember,
-    isMembershipActive,
     label: strings(labelKey),
     onPress,
   };

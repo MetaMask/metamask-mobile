@@ -45,7 +45,7 @@ import {
   selectCurrencyRates,
   selectCurrentCurrency,
 } from '../../../../selectors/currencyRateController';
-import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import Price from '../../AssetOverview/Price/Price';
 import { useTokenDetailsFeedCopyTrade } from '../hooks/useTokenDetailsFeedCopyTrade';
 import PriceChartContext, {
@@ -535,7 +535,7 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
     };
   }, [viewportHeight, tabBarHeight, footerHeight]);
 
-  const socialEnabled = useSelector(selectIsSocialV1Enabled);
+  const socialEnabled = useSelector(selectSocialLeaderboardEnabled);
   const showSocialTabs = socialEnabled && Boolean(caip19AssetId);
 
   const { handleFeedCopyTrade, feedCopyTradeSheet } =

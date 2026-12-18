@@ -102,14 +102,6 @@ jest.mock(
   }),
 );
 
-const mockHasSocialV1Access = jest.fn(() => false);
-jest.mock('../../../../../selectors/featureFlagController/socialV1', () => ({
-  ...jest.requireActual(
-    '../../../../../selectors/featureFlagController/socialV1',
-  ),
-  selectHasSocialV1Access: () => mockHasSocialV1Access(),
-}));
-
 const mockEnsureSocialTermsAccepted = jest.fn(
   (_onAccepted?: () => void) => true,
 );
@@ -246,7 +238,6 @@ const channelsDisabledPreferences = {
 describe('TopTradersSection', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockHasSocialV1Access.mockReturnValue(false);
     mockEnsureSocialTermsAccepted.mockReturnValue(true);
     mockEnsureSocialProfileOnboarding.mockReturnValue(true);
     mockSelectSocialLeaderboardEnabled.mockImplementation(() => true);
@@ -708,10 +699,6 @@ describe('TopTradersSection', () => {
       return mockToggleFollow;
     };
 
-    beforeEach(() => {
-      mockHasSocialV1Access.mockReturnValue(true);
-    });
-
     it('opens profile onboarding instead of following without a linked social wallet', async () => {
       mockEnsureSocialProfileOnboarding.mockReturnValue(false);
       const mockToggleFollow = renderWithToggleFollow();
@@ -749,27 +736,6 @@ describe('TopTradersSection', () => {
         expect.objectContaining({ source: 'home_carousel' }),
       );
     });
-  });
-
-  it('follows without the Social gates outside Social V1', async () => {
-    const mockToggleFollow = jest.fn().mockResolvedValue(undefined);
-    mockEnsureSocialProfileOnboarding.mockReturnValue(false);
-    mockUseTopTraders.mockReturnValue({
-      traders: mockTraders,
-      isLoading: false,
-      isFetching: false,
-      error: null,
-      refresh: mockRefetch,
-      toggleFollow: mockToggleFollow,
-    });
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
-
-    await act(async () => {
-      fireEvent.press(screen.getByText('Follow'));
-    });
-
-    expect(mockEnsureSocialProfileOnboarding).not.toHaveBeenCalled();
-    expect(mockToggleFollow).toHaveBeenCalledTimes(1);
   });
 
   it('uses the provided source for view all, profile and follow', async () => {

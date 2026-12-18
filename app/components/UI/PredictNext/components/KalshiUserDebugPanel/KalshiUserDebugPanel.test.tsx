@@ -67,6 +67,16 @@ jest.mock('../../selectors/predictConfig', () => ({
   selectPredictConfig: (): PredictConfig => mockState.config,
 }));
 
+jest.mock('../../../../../util/environment', () => ({
+  ...jest.requireActual('../../../../../util/environment'),
+  isFlaskBuild: false,
+  isBetaBuild: false,
+}));
+const mockEnvironment = jest.requireMock<{
+  isFlaskBuild: boolean;
+  isBetaBuild: boolean;
+}>('../../../../../util/environment');
+
 jest.mock('../../../KYC/Kalshi/kalshiFlow', () => ({
   KALSHI_VENDOR: 'kalshi',
   selectKalshiFlow: (): { status: string } | undefined =>
@@ -88,6 +98,8 @@ const devGlobal = globalThis as Record<string, unknown>;
 
 describe('KalshiUserDebugPanel', () => {
   const originalDev = devGlobal.__DEV__;
+  const originalEnvironment = process.env.METAMASK_ENVIRONMENT;
+  const originalBuildType = process.env.METAMASK_BUILD_TYPE;
   const originalFetch = global.fetch;
 
   beforeEach(() => {
@@ -103,8 +115,12 @@ describe('KalshiUserDebugPanel', () => {
       'https://relay.staging.idos.network',
     );
     mockState.config = kalshiOn;
+    mockEnvironment.isFlaskBuild = false;
+    mockEnvironment.isBetaBuild = false;
     mockState.kalshiStatus = 'approved';
     devGlobal.__DEV__ = true;
+    process.env.METAMASK_ENVIRONMENT = 'test';
+    process.env.METAMASK_BUILD_TYPE = originalBuildType;
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       status: 200,
@@ -113,16 +129,49 @@ describe('KalshiUserDebugPanel', () => {
 
   afterAll(() => {
     devGlobal.__DEV__ = originalDev;
+    process.env.METAMASK_ENVIRONMENT = originalEnvironment;
+    process.env.METAMASK_BUILD_TYPE = originalBuildType;
     global.fetch = originalFetch;
   });
 
-  it('renders nothing on a release build', () => {
-    devGlobal.__DEV__ = false;
+  it('renders nothing on a production build', () => {
+    process.env.METAMASK_ENVIRONMENT = 'production';
 
     const view = renderPanel();
 
     expect(view.queryByTestId(TestIds.OPEN)).not.toBeOnTheScreen();
     expect(messengerCall).not.toHaveBeenCalled();
+  });
+
+  it.each(['rc', 'exp', 'dev'])(
+    'shows the button on a %s build without __DEV__',
+    (environment) => {
+      devGlobal.__DEV__ = false;
+      process.env.METAMASK_ENVIRONMENT = environment;
+
+      const view = renderPanel();
+
+      expect(view.getByTestId(TestIds.OPEN)).toBeOnTheScreen();
+    },
+  );
+
+  it('renders nothing on a beta build', () => {
+    mockEnvironment.isBetaBuild = true;
+    process.env.METAMASK_ENVIRONMENT = 'beta';
+
+    const view = renderPanel();
+
+    expect(view.queryByTestId(TestIds.OPEN)).not.toBeOnTheScreen();
+  });
+
+  it('renders nothing on a Flask build', () => {
+    mockEnvironment.isFlaskBuild = true;
+    process.env.METAMASK_ENVIRONMENT = 'dev';
+    process.env.METAMASK_BUILD_TYPE = 'flask';
+
+    const view = renderPanel();
+
+    expect(view.queryByTestId(TestIds.OPEN)).not.toBeOnTheScreen();
   });
 
   it('renders nothing when Kalshi authentication is off', () => {

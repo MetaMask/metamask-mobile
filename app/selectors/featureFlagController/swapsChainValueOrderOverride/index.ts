@@ -1,9 +1,5 @@
-import {
-  CaipChainId,
-  hasProperty,
-  isCaipChainId,
-  isPlainObject,
-} from '@metamask/utils';
+import { CaipChainId, isCaipChainId } from '@metamask/utils';
+import { hasProperty, isPlainObject } from '@metamask/type-utils';
 import { createSelector } from 'reselect';
 import { selectRemoteFeatureFlags } from '..';
 

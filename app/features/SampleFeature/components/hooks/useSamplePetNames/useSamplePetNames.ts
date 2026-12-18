@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { SupportedCaipChainId } from '@metamask/multichain-network-controller';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../../../reducers';
