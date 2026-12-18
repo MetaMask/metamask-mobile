@@ -61,7 +61,10 @@ export const useTokenHolders = ({
   const scope = useSocialScope();
   const ready = useSocialReady();
   const active =
-    enabled && isUnlocked && Boolean(assetId) && (ready || scope[2] === null);
+    enabled &&
+    isUnlocked &&
+    Boolean(assetId) &&
+    (ready || scope.profileId === null);
   const options = useMemo(
     () => tokenHoldersOptions(assetId ?? '', scope),
     [assetId, scope],

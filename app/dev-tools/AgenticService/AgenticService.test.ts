@@ -1328,7 +1328,11 @@ describe('AgenticService.install', () => {
           queryFn,
         }),
         queryClient.query({
-          ...traderPositionsOptions('open', PROOF_ADDRESS, ['social', 0, null]),
+          ...traderPositionsOptions('open', PROOF_ADDRESS, {
+            generation: 0,
+            profileId: null,
+            ready: false,
+          }),
           queryFn,
         }),
         queryClient.infiniteQuery({

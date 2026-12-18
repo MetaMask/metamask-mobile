@@ -1,6 +1,7 @@
 import { createElement, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { resetSocialSession, type Position } from '#app/core/Social';
+import { type Position } from '#app/core/Social';
+import { resetSocialSession } from '#app/core/Social/testUtils';
 import { act, cleanup, renderHook } from '@testing-library/react-native';
 import type { SocialV1FeedPost } from '../../../UI/SocialFeed/types';
 import { mockOpenPerpsFeedItem } from '../../../UI/SocialFeed/mocks/socialV1Feed.mock';

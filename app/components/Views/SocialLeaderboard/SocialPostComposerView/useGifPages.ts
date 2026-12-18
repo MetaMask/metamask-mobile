@@ -31,10 +31,15 @@ export function mergeGifPages(pages: GifPage[]): Gif[] {
     });
 }
 
-export function useGifPages<TPage, TKey extends QueryKey, TCode extends string>(
+export function useGifPages<
+  TPage,
+  TError,
+  TKey extends QueryKey,
+  TCode extends string,
+>(
   query: string,
   enabled: boolean,
-  options: UseInfiniteQueryOptions<TPage, unknown, Gif[], TKey, number>,
+  options: UseInfiniteQueryOptions<TPage, TError, Gif[], TKey, number>,
   toErrorCode: (error: unknown) => TCode,
 ): UseGifPagesResult<TCode> {
   // Switch keys immediately to detach superseded reads. Only dispatch the

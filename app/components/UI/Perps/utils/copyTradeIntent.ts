@@ -1,9 +1,5 @@
 import type { OrderResult, OrderType } from '@metamask/perps-controller';
-import {
-  buildCopyTradeIntentOptions,
-  type CopyTradeOrigin,
-  type CreateCopyTradeIntentOptions,
-} from '#app/core/Social';
+import type { CopyTradeOrigin } from '#app/core/Social';
 import { PROVIDER_CONFIG } from '../constants/perpsConfig';
 import { orderTypeHasExchangeOrderId } from './perpsPostTradeShare';
 
@@ -59,7 +55,7 @@ export const buildPerpsCopyTradeIntent = ({
   result: OrderResult | undefined;
   address: string | undefined;
   activeProvider: string | undefined;
-}): CreateCopyTradeIntentOptions | undefined => {
+}) => {
   if (!copyTradeOrigin || !address || copyTradeOrigin.asset !== asset) {
     return undefined;
   }
@@ -75,9 +71,9 @@ export const buildPerpsCopyTradeIntent = ({
   if (!oid) {
     return undefined;
   }
-  const caip10 = `${HYPERLIQUID_ARBITRUM_CAIP_CHAIN_ID}:${address}`;
-  return buildCopyTradeIntentOptions(copyTradeOrigin, caip10, {
-    product: 'perps',
-    oid,
-  });
+  return {
+    origin: copyTradeOrigin,
+    caip10: `${HYPERLIQUID_ARBITRUM_CAIP_CHAIN_ID}:${address}`,
+    execution: { product: 'perps' as const, oid },
+  };
 };

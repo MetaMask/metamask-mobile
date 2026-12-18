@@ -31,6 +31,19 @@ export class SocialHttpError extends HttpError {
   }
 }
 
+export function isSocialTimeout(error: unknown): boolean {
+  return error instanceof SocialApiError && error.kind === 'timeout';
+}
+
+export function isSocialCancellation(error: unknown): boolean {
+  return error instanceof SocialApiError && error.kind === 'cancellation';
+}
+
+/** Only a response from the Social API can establish a ban or balance failure. */
+export function extractSocialHttpStatus(error: unknown): number | undefined {
+  return error instanceof SocialHttpError ? error.httpStatus : undefined;
+}
+
 /** A temporary outage can keep the last response; revoked access cannot. */
 export function isTraderDataUnavailable(error: unknown): boolean {
   return (

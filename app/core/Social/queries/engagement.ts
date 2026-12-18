@@ -15,6 +15,7 @@ import type {
   TranslateCommentOptions,
 } from '../client/types';
 import {
+  socialScopeKey,
   getSocialScope,
   isSocialReady,
   onSocialSessionReset,
@@ -115,7 +116,7 @@ async function writeEngagement<TResult>(
   intent: string[],
   write: (signal: AbortSignal) => Promise<TResult>,
 ): Promise<TResult> {
-  const mutationKey = [...scope, ...intent];
+  const mutationKey = [...socialScopeKey(scope), ...intent];
   if (
     !isSocialReady() ||
     scope !== getSocialScope() ||

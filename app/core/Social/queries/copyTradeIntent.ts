@@ -1,6 +1,20 @@
-import type { CreateCopyTradeIntentOptions } from '../client/types';
+import { socialApiClient } from '../client/instance';
+import type { CopyTradeIntentResponse } from '../client/types/copyTrade';
+import {
+  buildCopyTradeIntentOptions,
+  type CopyTradeIntent,
+} from '../domain/copyTradeIntent';
 import { reportSocialFailure } from '../telemetry/requests';
-import { createCopyTradeIntent } from './sharing';
+import { writeForViewer } from './requestPolicy';
+
+export async function createCopyTradeIntent(
+  intent: CopyTradeIntent,
+): Promise<CopyTradeIntentResponse> {
+  const body = buildCopyTradeIntentOptions(intent);
+  return writeForViewer(async (options) =>
+    socialApiClient.createCopyTradeIntent(body, options),
+  );
+}
 
 /**
  * Fire-and-forget copy-trade intents. A copy must never fail, wait on, or
@@ -10,7 +24,7 @@ import { createCopyTradeIntent } from './sharing';
  * @param buildIntent - Returns the intent to send; undefined sends nothing.
  */
 export function postCopyTradeIntent(
-  buildIntent: () => CreateCopyTradeIntentOptions | undefined,
+  buildIntent: () => CopyTradeIntent | undefined,
 ): void {
   try {
     const intent = buildIntent();

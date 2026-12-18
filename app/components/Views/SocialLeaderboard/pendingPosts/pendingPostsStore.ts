@@ -1,14 +1,8 @@
 import { useMemo, useSyncExternalStore } from 'react';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
 import {
-  queryOptions,
-  skipToken,
-  useQuery,
-  type QueryClient,
-} from '@tanstack/react-query';
-import {
-  cachePolicy,
   getSocialScope,
-  pendingPostsKey,
+  pendingPostsOptions,
   type SocialScope,
 } from '#app/core/Social';
 import type { SocialV1FeedPost } from '../../../UI/SocialFeed/types';
@@ -56,14 +50,6 @@ const setPins = (scope: SocialScope, value: readonly Pin[]): void => {
   pins.set(scope, value);
   listeners.forEach((listener) => listener());
 };
-const options = (
-  scope: SocialScope,
-): ReturnType<typeof queryOptions<Cards[]>> =>
-  queryOptions<Cards[]>({
-    queryKey: pendingPostsKey(scope),
-    queryFn: skipToken,
-    ...cachePolicy.pendingPosts,
-  });
 
 function entriesFor(
   metadata: readonly Pin[],
@@ -90,7 +76,7 @@ export function usePendingPostPins(scope: SocialScope): readonly Pin[] {
 
 export function usePendingPosts(scope: SocialScope): PendingPostEntry[] {
   const metadata = usePendingPostPins(scope);
-  const { data } = useQuery(options(scope));
+  const { data } = useQuery(pendingPostsOptions<Cards>(scope));
   return useMemo(() => entriesFor(metadata, data), [metadata, data]);
 }
 
@@ -100,7 +86,7 @@ export const getPendingPostsSnapshot = (
 ): PendingPostEntry[] =>
   entriesFor(
     pins.get(scope) ?? EMPTY,
-    client.getQueryData(options(scope).queryKey),
+    client.getQueryData(pendingPostsOptions<Cards>(scope).queryKey),
   );
 
 /** Adds a just-written post. `post.commentId` is required to reconcile it. */
@@ -126,7 +112,7 @@ export const addPendingPost = (
   };
   // Install the policy before setQueryData, even when posting from outside
   // Social with no feed observer mounted yet.
-  const config = options(scope);
+  const config = pendingPostsOptions<Cards>(scope);
   client.getQueryCache().build<Cards[]>(client, config);
   const retained = (client.getQueryData(config.queryKey) ?? [])
     .filter((existing) => existing.post.commentId !== post.commentId)
@@ -161,7 +147,7 @@ export const confirmPendingPosts = (
       post.commentId ? [[post.commentId, post] as const] : [],
     ),
   );
-  const { queryKey } = options(scope);
+  const { queryKey } = pendingPostsOptions<Cards>(scope);
   const cards = client.getQueryData(queryKey);
   if (!cards) return;
   let changed = false;

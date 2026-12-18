@@ -2,7 +2,6 @@ import React from 'react';
 import { renderHook } from '@testing-library/react-native';
 import { useQuickBuyController } from './useQuickBuyController';
 import {
-  mockCreateCopyTradeIntent,
   runQuickBuyControllerCases,
   setupDefaultMocks,
 } from './runQuickBuyControllerCases';
@@ -17,7 +16,6 @@ import { SwapQuotesProvider } from '../../Bridge/providers/SwapQuotesProvider';
 import { useQuickBuyQuotes } from './useQuickBuyQuotes';
 import { useSwapQuotes } from '../../Bridge/hooks/useSwapQuotes';
 import type { CopyTradeOrigin } from '#app/core/Social';
-import { spyOnCopyTradeIntent } from '#app/core/Social/testUtils';
 import { recordSocialTrade } from '#app/components/UI/SocialLeaderboard/socialActivityStorage';
 
 jest.mock('../../../../util/Logger', () => ({
@@ -164,10 +162,6 @@ jest.mock('../../Bridge/utils/exchange-rates', () => ({
 jest.mock('../../../Views/confirmations/hooks/gas/useGasFeeEstimates', () => ({
   useGasFeeEstimates: jest.fn(),
 }));
-
-beforeEach(() => {
-  spyOnCopyTradeIntent().mockImplementation(mockCreateCopyTradeIntent);
-});
 
 jest.mock('../../../../core/Engine', () => ({
   __esModule: true,

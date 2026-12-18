@@ -264,22 +264,28 @@ describe('feedRows', () => {
       expect(merged).toEqual([revised]);
     });
 
-    it('hides the server row of a new post held behind the pill', () => {
-      const server = buildRow({ positionId: 'pos-a' });
-      const held: PendingRealtimeEvent = {
-        event: buildEvent({ feedItemId: 'pos-a' }),
-        isNew: true,
-      };
+    it.each([
+      { isNew: true, visible: [] },
+      { isNew: false, visible: ['pos-a'] },
+    ])(
+      'only hides a held server row when new (isNew: $isNew)',
+      ({ isNew, visible }) => {
+        const server = buildRow({ positionId: 'pos-a' });
+        const held: PendingRealtimeEvent = {
+          event: buildEvent({ feedItemId: 'pos-a' }),
+          isNew,
+        };
 
-      const merged = mergeRealtimeRows({
-        serverRows: [server],
-        socketRows: [],
-        revisedRows: new Map(),
-        pending: new Map([['pos-a', held]]),
-      });
+        const merged = mergeRealtimeRows({
+          serverRows: [server],
+          socketRows: [],
+          revisedRows: new Map(),
+          pending: new Map([['pos-a', held]]),
+        });
 
-      expect(merged).toEqual([]);
-    });
+        expect(merged.map((row) => row.feedItemId)).toEqual(visible);
+      },
+    );
 
     it('prefers a socket copy only when newer than the server copy', () => {
       const server = buildRow({ positionId: 'pos-a', revision: 2 });

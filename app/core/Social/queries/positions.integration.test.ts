@@ -85,7 +85,7 @@ describe('Social position reads through Mobile React Query', () => {
 
     await expect(lookup).resolves.toEqual(position);
     await waitFor(() => expect(result.current.data).toBe(position.pnlValueUsd));
-    expect(getSocialScope()[2]).toBe('active-viewer');
+    expect(getSocialScope().profileId).toBe('active-viewer');
     expect(queryClient.getQueryData(options.queryKey)).toEqual(position);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     unmount();

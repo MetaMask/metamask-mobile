@@ -1,4 +1,8 @@
-import { type QueryClient } from '@tanstack/react-query';
+import {
+  queryOptions,
+  skipToken,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { SocialApiError, SocialHttpError } from '../client/SocialApiError';
 import type {
   CreateSwapCommentOptions,
@@ -8,14 +12,21 @@ import {
   getSocialScope,
   isSocialReady,
   onSocialSessionReset,
+  socialScopeKey,
 } from '../session';
 import { socialApiClient } from '../client/instance';
+import { cachePolicy } from './cachePolicy';
 import { feedPrefix } from './feed';
 import { invalidateModerationStatus } from './moderation';
 import { requestOptions, socialWritePolicy } from './requestPolicy';
 
-export const pendingPostsKey = (scope = getSocialScope()) =>
-  [...scope, 'pendingPosts'] as const;
+/** Only local writes populate this cache. The feed owns the rendered card type. */
+export const pendingPostsOptions = <TCard>(scope = getSocialScope()) =>
+  queryOptions<TCard[]>({
+    queryKey: [...socialScopeKey(scope), 'pendingPosts'],
+    queryFn: skipToken,
+    ...cachePolicy.pendingPosts,
+  });
 
 /** A missing acknowledgement isn't a rejection. A conflict doesn't identify
  * the original comment, either. Only a confirmed UID can create a pin. */
@@ -34,7 +45,7 @@ export async function createSwapComment(
   const cache = client.getMutationCache();
   const mutation = cache.build(client, {
     ...socialWritePolicy,
-    mutationKey: [...scope, 'createSwapComment'],
+    mutationKey: [...socialScopeKey(scope), 'createSwapComment'],
     mutationFn: async () => {
       if (!isSocialReady() || getSocialScope() !== scope) {
         throw new SocialApiError('auth', false, Date.now());
