@@ -1,10 +1,21 @@
 # Social data in Mobile
 
-`@MetaMask/social-ai` owns this module and its tests. Feature hooks import from
-`#app/core/Social`; tests may also use `#app/core/Social/testUtils`. Internals
-use direct relative imports, never this module's public barrel. Keep navigation,
-analytics, UI models and screen hooks in their features. New endpoints need no Engine registration,
-messenger action, shared platform client or package release.
+`@MetaMask/social-ai` owns this module and its tests. New endpoints need no
+Engine registration, messenger action, shared platform client or package
+release.
+
+## Import boundary
+
+Consumers import from `#app/core/Social`. That entry point keeps query options,
+domain helpers and public types stable while their implementation can move
+within Social. For example, a feature hook imports `positionByIdOptions` from
+`#app/core/Social`, not `#app/core/Social/queries/positions`.
+
+Inside Social, use direct relative imports to avoid cycles through the public
+entry point. Tests and test infrastructure can use `#app/core/Social/testUtils`;
+production code cannot. Dependencies point from features into Social, so
+navigation, analytics, UI models and screen hooks stay with the feature.
+See [AGENTS.md](AGENTS.md) for the coding checklist.
 
 ## Where code belongs
 
@@ -27,8 +38,8 @@ messenger action, shared platform client or package release.
 - `testUtils/` exposes synthetic fixtures and test-only helpers. Keep
   behavioral tests next to their implementation.
 
-Dependencies point from features into Social. Shared presentation, profile
-copy, performance traces, analytics and activity storage live in
+Shared presentation, profile copy, performance traces, analytics and activity
+storage live in
 `app/components/UI/SocialLeaderboard/`. The Social route owns account-list
 presentation, React error reporting and post-trade prompt policy and storage.
 These product preferences are not API responses. Wallet reset coordinates

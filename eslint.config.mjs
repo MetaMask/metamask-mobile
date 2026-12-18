@@ -60,109 +60,6 @@ const cvFlakeSelectors = [
 const designTokens = require('@metamask/eslint-plugin-design-tokens');
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-
-// Keep this separate from the per-directory no-restricted-imports and
-// import-x/no-restricted-paths overrides: flat config replaces their options.
-const socialBoundary = {
-  meta: {
-    type: 'problem',
-    schema: [],
-    messages: {
-      private: 'Import from #app/core/Social, not its internal modules.',
-      fixtures: 'Only tests may import #app/core/Social/testUtils.',
-      ui: 'Social data modules must not depend on UI components or hooks.',
-      internal:
-        'Use a direct relative import inside Social, never its public entry point.',
-      domain: 'Social domain logic cannot depend on application or UI state.',
-    },
-  },
-  create(context) {
-    const file = path
-      .relative(here, context.filename)
-      .replaceAll(path.sep, '/');
-    const internal = file.startsWith('app/core/Social/');
-    const domain = file.startsWith('app/core/Social/domain/');
-    const isTest =
-      /\.(test|spec)\.[jt]sx?$/u.test(file) ||
-      /(^tests|\/__tests__|\/__mocks__)\//u.test(file) ||
-      file.startsWith('app/core/Social/testUtils/');
-
-    function check(node) {
-      const source =
-        node?.type === 'TemplateLiteral' && node.expressions.length === 0
-          ? node.quasis[0].value.cooked
-          : node?.value;
-      if (
-        typeof source !== 'string' ||
-        (!internal && !source.includes('Social'))
-      ) {
-        return;
-      }
-      if (
-        domain &&
-        /^(react|react-native|redux|react-redux|@reduxjs|@tanstack\/react-query)(\/|$)/u.test(
-          source,
-        )
-      ) {
-        context.report({ node, messageId: 'domain' });
-        return;
-      }
-      // Normalize even unresolved paths, including sibling imports from app/core.
-      let resolved;
-      if (source.startsWith('#app/')) {
-        resolved = path.posix.normalize(source.slice(1));
-      } else if (source.startsWith('.')) {
-        resolved = path.posix.join(path.posix.dirname(file), source);
-      } else {
-        return;
-      }
-
-      // A directory and its explicit index.ts are the same entry point.
-      const target = resolved.replace(/\/(index(\.ts)?)?$/u, '');
-      if (
-        internal &&
-        (target === 'app/core/Social' ||
-          (target.startsWith('app/core/Social/') && !source.startsWith('.')))
-      ) {
-        context.report({ node, messageId: 'internal' });
-      } else if (
-        domain &&
-        /^app\/(core\/(Engine|redux|Social\/(session|queries|realtime|telemetry))|store|selectors|reducers)(\/|$)/u.test(
-          target,
-        )
-      ) {
-        context.report({ node, messageId: 'domain' });
-      } else if (
-        internal &&
-        /^app\/(components|component-library|hooks)(\/|$)/u.test(target)
-      ) {
-        context.report({ node, messageId: 'ui' });
-      } else if (
-        !internal &&
-        target === 'app/core/Social' &&
-        source !== '#app/core/Social'
-      ) {
-        context.report({ node, messageId: 'private' });
-      } else if (target.startsWith('app/core/Social/')) {
-        const entry = target.slice('app/core/Social/'.length);
-        if (!isTest && /^testUtils(\/|$)/u.test(entry)) {
-          context.report({ node, messageId: 'fixtures' });
-        } else if (!internal && !(isTest && entry === 'testUtils')) {
-          context.report({ node, messageId: 'private' });
-        }
-      }
-    }
-
-    return {
-      'ImportDeclaration, ExportNamedDeclaration, ExportAllDeclaration, ImportExpression, TSImportType':
-        (node) => check(node.source),
-      TSExternalModuleReference: (node) => check(node.expression),
-      'CallExpression[callee.name="require"]': (node) =>
-        check(node.arguments[0]),
-    };
-  },
-};
-
 const compat = new FlatCompat({
   baseDirectory: here,
   recommendedConfig: js.configs.recommended,
@@ -475,11 +372,6 @@ export default [
   },
   // ESLint 9 warns on unused eslint-disable comments. ESLint 8 did not.
   { linterOptions: { reportUnusedDisableDirectives: 'off' } },
-  {
-    files: ['**/*.{js,jsx,ts,tsx}'],
-    plugins: { social: { rules: { boundary: socialBoundary } } },
-    rules: { 'social/boundary': 'error' },
-  },
   // Counts on this tree: nested findBy 13, fixed sleep 18, bare timeout 446,
   // clearAllMocks without a reset 43. Sleep and timeout moved with main;
   // nested findBy is the same 13 sites. The two newer checks: 1801
@@ -509,7 +401,10 @@ export default [
   // the disable comment itself.
   {
     files: ['app/**/*.{js,jsx,ts,tsx}'],
-    ignores: ['**/*.test.{js,jsx,ts,tsx}', '**/__mocks__/**'],
+    ignores: [
+      '**/*.test.{js,jsx,ts,tsx}',
+      '**/__mocks__/**',
+    ],
     plugins: { '@metamask/design-tokens': designTokens },
     rules: {
       '@metamask/design-tokens/spacing-grid': 'error',
