@@ -17,7 +17,10 @@ export { extractHttpStatus, reportSocialFailure } from './telemetry/requests';
 export type { SocialFailureContext } from './telemetry/requests';
 
 // Profiles
-export type { TraderProfileResponse } from './types/profiles';
+export type {
+  FetchLeaderboardOptions,
+  TraderProfileResponse,
+} from './types/profiles';
 export {
   buildVerifiedAddressMatcher,
   partitionVerifiedRows,
@@ -52,7 +55,11 @@ export {
   positionByIdOptions,
 } from './queries/positions';
 
+// Rankings and holders
+export { leaderboardOptions } from './queries/leaderboard';
+
 // Feed
+export type { FeedItem } from './types/feed';
 export {
   FEED_CAIP2_CHAINS,
   HYPERLIQUID_CAIP2_CHAIN_ID,

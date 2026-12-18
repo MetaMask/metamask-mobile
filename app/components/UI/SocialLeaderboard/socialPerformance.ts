@@ -1,6 +1,9 @@
 import { v4 as uuidv4 } from 'uuid';
-import type { HardwareTier, NetworkTier } from '../deviceCapability/types';
-import { endTrace, trace, TraceName, TraceOperation } from '../trace';
+import type {
+  HardwareTier,
+  NetworkTier,
+} from '#app/util/deviceCapability/types';
+import { endTrace, trace, TraceName, TraceOperation } from '#app/util/trace';
 
 export const SOCIAL_TRACE_FEATURE = 'social_v1' as const;
 

@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
-import type { SocialPerformanceContext } from '../../../../util/social/socialPerformance';
+import type { SocialPerformanceContext } from '#app/components/UI/SocialLeaderboard/socialPerformance';
 import type { SocialFeedInlineRow } from '../../../UI/SocialFeed/components/SocialFeed';
 import {
   mockClosedSpotFeedItem,

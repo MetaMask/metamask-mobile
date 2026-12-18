@@ -8,6 +8,7 @@ import {
 import { mapHoldersToRankedTraders } from './mapHoldersToRankedTraders';
 
 const notFollowing = () => false;
+const ready = () => true;
 
 const buildHolder = (
   profileId: string,
@@ -37,6 +38,7 @@ describe('mapHoldersToRankedTraders', () => {
         buildHolder('small', { positionValueUSD: 10_000, pnlValueUsd: 900 }),
       ],
       notFollowing,
+      ready,
     );
 
     expect(rows.map((row) => [row.id, row.rank, row.overallRank])).toEqual([
@@ -46,7 +48,11 @@ describe('mapHoldersToRankedTraders', () => {
   });
 
   it('shows the position size uncolored over the dollar and percent P&L', () => {
-    const [row] = mapHoldersToRankedTraders([buildHolder('a')], notFollowing);
+    const [row] = mapHoldersToRankedTraders(
+      [buildHolder('a')],
+      notFollowing,
+      ready,
+    );
 
     expect(row.displayMetric).toEqual({
       label: formatAbbreviatedUsd(10_000),
@@ -63,6 +69,7 @@ describe('mapHoldersToRankedTraders', () => {
     const [row] = mapHoldersToRankedTraders(
       [buildHolder('a', { pnlValueUsd: -120, pnlPercent: -1.2 })],
       notFollowing,
+      ready,
     );
 
     expect(row.secondaryMetric?.isPositive).toBe(false);
@@ -76,6 +83,7 @@ describe('mapHoldersToRankedTraders', () => {
         buildHolder('c', { pnlValueUsd: null, pnlPercent: null }),
       ],
       notFollowing,
+      ready,
     );
 
     expect(percentOnly.secondaryMetric).toEqual({
@@ -93,6 +101,7 @@ describe('mapHoldersToRankedTraders', () => {
     const [row] = mapHoldersToRankedTraders(
       [buildHolder('a', { positionValueUSD: undefined })],
       notFollowing,
+      ready,
     );
 
     expect(row.displayMetric.label).toBe(formatAbbreviatedUsd(undefined));
@@ -106,6 +115,7 @@ describe('mapHoldersToRankedTraders', () => {
         buildHolder('a', { positionId: 'pos-a-2', positionValueUSD: 1_000 }),
       ],
       notFollowing,
+      ready,
     );
 
     expect(rows.map((row) => row.id)).toEqual(['a', 'b']);
@@ -121,6 +131,7 @@ describe('mapHoldersToRankedTraders', () => {
         buildHolder('d', { perpPositionType: null }),
       ],
       notFollowing,
+      ready,
     );
 
     expect(long.nameTag).toEqual({
@@ -142,6 +153,7 @@ describe('mapHoldersToRankedTraders', () => {
     const [row] = mapHoldersToRankedTraders(
       [buildHolder('a')],
       (profileId) => profileId === 'a',
+      ready,
     );
 
     expect(row).toEqual(
@@ -151,9 +163,22 @@ describe('mapHoldersToRankedTraders', () => {
         avatarUri: undefined,
         followerCount: 12,
         isFollowing: true,
+        isFollowReady: true,
         verified: false,
       }),
     );
+  });
+
+  it('distinguishes unresolved membership from a confirmed non-follow', () => {
+    const holders = [buildHolder('a'), buildHolder('b')];
+
+    const rows = mapHoldersToRankedTraders(
+      holders,
+      notFollowing,
+      (id) => id === 'b',
+    );
+
+    expect(rows.map((row) => row.isFollowReady)).toEqual([false, true]);
   });
 
   it('marks a verified holder', () => {
@@ -163,6 +188,7 @@ describe('mapHoldersToRankedTraders', () => {
     const [row] = mapHoldersToRankedTraders(
       [{ ...holder, actor }],
       notFollowing,
+      ready,
     );
 
     expect(row.verified).toBe(true);

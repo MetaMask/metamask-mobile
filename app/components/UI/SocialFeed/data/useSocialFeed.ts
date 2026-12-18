@@ -41,7 +41,7 @@ import {
 import {
   measureSocialDataFetch,
   type SocialDataFetchTab,
-} from '../../../../util/social/socialPerformance';
+} from '#app/components/UI/SocialLeaderboard/socialPerformance';
 
 export interface UseSocialFeedOptions {
   /** Gate the query (defaults to enabled). Always additionally gated on unlock. */

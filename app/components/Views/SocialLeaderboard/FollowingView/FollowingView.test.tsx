@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
-import type { SocialPerformanceContext } from '../../../../util/social/socialPerformance';
+import type { SocialPerformanceContext } from '#app/components/UI/SocialLeaderboard/socialPerformance';
 import {
   mockClosedSpotFeedItem,
   mockOpenPerpsFeedItem,

@@ -1,11 +1,11 @@
-import { endTrace, trace, TraceName, TraceOperation } from '../trace';
+import { endTrace, trace, TraceName, TraceOperation } from '#app/util/trace';
 import {
   getSocialHardwareTierTag,
   getSocialNetworkTierTag,
   measureSocialDataFetch,
 } from './socialPerformance';
 
-jest.mock('../trace', () => ({
+jest.mock('#app/util/trace', () => ({
   trace: jest.fn(),
   endTrace: jest.fn(),
   TraceName: {
