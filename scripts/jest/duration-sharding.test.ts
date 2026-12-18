@@ -275,33 +275,31 @@ describe('buildSuiteDurationSnapshot', () => {
 });
 
 describe('collectMeasurements', () => {
-  it('averages a suite across reports and skips invalid, failed, or out-of-root entries', () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jest-durations-'));
-    const root = '/ci/checkout';
+  const root = '/ci/checkout';
+  const suite = (
+    name: string,
+    startTime: number,
+    endTime: number,
+    status = 'passed',
+  ) => ({ name, startTime, endTime, status });
+
+  let dir: string;
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jest-durations-'));
+  });
+
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('averages a suite across reports', () => {
     const first = path.join(dir, 'first.json');
     const second = path.join(dir, 'second.json');
-    const suite = (
-      name: string,
-      startTime: number,
-      endTime: number,
-      status = 'passed',
-    ) => ({
-      name,
-      startTime,
-      endTime,
-      status,
-    });
     fs.writeFileSync(
       first,
       JSON.stringify({
-        testResults: [
-          suite(`${root}/app/a.test.ts`, 0, 1000),
-          suite('/elsewhere/b.test.ts', 0, 5000),
-          suite(root, 0, 5000),
-          suite(`${root}/app/failed.test.ts`, 0, 30000, 'failed'),
-          suite(`${root}/app/negative.test.ts`, 5000, 1000),
-          { name: `${root}/app/missing-times.test.ts`, status: 'passed' },
-        ],
+        testResults: [suite(`${root}/app/a.test.ts`, 0, 1000)],
       }),
     );
     fs.writeFileSync(
@@ -311,16 +309,30 @@ describe('collectMeasurements', () => {
       }),
     );
 
-    const measurements = collectMeasurements([first, second], root, REPO_ROOT);
-
-    expect(measurements).toEqual([
-      {
-        key: 'app/a.test.ts',
-        durationMs: 2000,
-        sizeBytes: 0,
-      },
+    expect(collectMeasurements([first, second], root, REPO_ROOT)).toEqual([
+      { key: 'app/a.test.ts', durationMs: 2000, sizeBytes: 0 },
     ]);
-    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('skips out-of-root, root, failed, negative, and missing-time entries', () => {
+    const report = path.join(dir, 'report.json');
+    fs.writeFileSync(
+      report,
+      JSON.stringify({
+        testResults: [
+          suite(`${root}/app/valid.test.ts`, 0, 1500),
+          suite('/elsewhere/b.test.ts', 0, 5000),
+          suite(root, 0, 5000),
+          suite(`${root}/app/failed.test.ts`, 0, 30000, 'failed'),
+          suite(`${root}/app/negative.test.ts`, 5000, 1000),
+          { name: `${root}/app/missing-times.test.ts`, status: 'passed' },
+        ],
+      }),
+    );
+
+    expect(collectMeasurements([report], root, REPO_ROOT)).toEqual([
+      { key: 'app/valid.test.ts', durationMs: 1500, sizeBytes: 0 },
+    ]);
   });
 });
 

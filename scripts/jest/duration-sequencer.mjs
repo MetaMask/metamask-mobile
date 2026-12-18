@@ -14,13 +14,26 @@ const TestSequencer = sequencerModule.default ?? sequencerModule;
 const snapshotsByRoot = new Map();
 
 function loadSnapshot(rootDir) {
-  let snapshot = snapshotsByRoot.get(rootDir);
-  if (!snapshot) {
-    snapshot = JSON.parse(
+  if (snapshotsByRoot.has(rootDir)) {
+    return snapshotsByRoot.get(rootDir);
+  }
+  let snapshot = null;
+  try {
+    const parsed = JSON.parse(
       fs.readFileSync(path.join(rootDir, SNAPSHOT_RELATIVE_PATH), 'utf8'),
     );
-    snapshotsByRoot.set(rootDir, snapshot);
+    if (
+      parsed &&
+      typeof parsed === 'object' &&
+      parsed.suiteMs &&
+      typeof parsed.suiteMs === 'object'
+    ) {
+      snapshot = parsed;
+    }
+  } catch {
+    snapshot = null;
   }
+  snapshotsByRoot.set(rootDir, snapshot);
   return snapshot;
 }
 
@@ -73,6 +86,10 @@ export default class DurationWeightedSequencer extends TestSequencer {
     }
 
     const snapshot = loadSnapshot(tests[0].context.config.rootDir);
+    if (!snapshot) {
+      return super.shard(tests, options);
+    }
+
     const entries = tests.map((test, id) => {
       const key = getTestKey(test);
       return {
@@ -90,11 +107,18 @@ export default class DurationWeightedSequencer extends TestSequencer {
   }
 
   sort(tests) {
+    for (const test of tests) {
+      test.duration = this.time(test);
+    }
+
     if (tests.length <= 1) {
       return tests;
     }
 
     const snapshot = loadSnapshot(tests[0].context.config.rootDir);
+    if (!snapshot) {
+      return super.sort(tests);
+    }
     const ranked = tests.map((test) => {
       const key = getTestKey(test);
       return {
