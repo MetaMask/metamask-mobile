@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
@@ -8,7 +8,6 @@ import { DEFAULT_FILTERS } from './filters';
 import { TopTradersViewSelectorsIDs } from '../TopTradersView/TopTradersView.testIds';
 import { getTypeFilterOptionTestId } from '../components/Filters';
 import type { SocialTabPageHandle } from '../shared/tabPageScroll';
-import { PullToRefreshTestIds } from '../../../../component-library/components-temp/PullToRefresh';
 
 const LEADERBOARD_TEST_ID = 'social-leaderboard-mock';
 

@@ -1161,15 +1161,40 @@ describe('PullToRefresh', () => {
     }
   });
 
-  it('falls back to native RefreshControl when pullToRefreshFoxKillSwitch is active', () => {
+  it('falls back to native RefreshControl and omits Rive when pullToRefreshFoxKillSwitch is active', () => {
     mockUsePullToRefreshFoxKillSwitch.mockReturnValue(true);
-    const onScroll = jest.fn();
 
     const { getByTestId, queryByTestId } = render(
+      <PullToRefresh refreshing={false} onRefresh={jest.fn()}>
+        {({ scrollProps, refreshControl, renderScrollComponent }) =>
+          renderScrollComponent({
+            testID: 'pull-refresh-scroll-view',
+            refreshControl,
+            ...scrollProps,
+          })
+        }
+      </PullToRefresh>,
+    );
+
+    const scrollView = getByTestId('pull-refresh-scroll-view');
+
+    expect(queryByTestId(PullToRefreshTestIds.RIVE)).not.toBeOnTheScreen();
+    expect(scrollView.props.refreshControl.props.testID).toBe(
+      PullToRefreshTestIds.FALLBACK,
+    );
+  });
+
+  it('forwards caller onScroll when pullToRefreshFoxKillSwitch is active even with externalScrollY', () => {
+    mockUsePullToRefreshFoxKillSwitch.mockReturnValue(true);
+    const onScroll = jest.fn();
+    const externalScrollY = { value: 0 } as SharedValue<number>;
+
+    const { getByTestId } = render(
       <PullToRefresh
         refreshing={false}
         onRefresh={jest.fn()}
         onScroll={onScroll}
+        scrollY={externalScrollY}
       >
         {({ scrollProps, refreshControl, renderScrollComponent }) =>
           renderScrollComponent({
@@ -1181,11 +1206,8 @@ describe('PullToRefresh', () => {
       </PullToRefresh>,
     );
 
-    expect(queryByTestId(PullToRefreshTestIds.RIVE)).toBeNull();
     const scrollView = getByTestId('pull-refresh-scroll-view');
-    expect(scrollView.props.refreshControl.props.testID).toBe(
-      PullToRefreshTestIds.FALLBACK,
-    );
+
     expect(scrollView.props.onScroll).toBe(onScroll);
     expect(scrollView.props.scrollEventThrottle).toBe(16);
   });

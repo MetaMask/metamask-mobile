@@ -535,7 +535,7 @@ const PullToRefresh = ({
     : renderDirectScrollComponent;
 
   const scrollProps: PullToRefreshScrollProps = {
-    ...(!externalScrollY && onScroll
+    ...((isFoxKillSwitchActive || !externalScrollY) && onScroll
       ? { onScroll, scrollEventThrottle: 16 }
       : {}),
     ...(!isIos && !isFoxKillSwitchActive && !nativeRefreshEnabled
