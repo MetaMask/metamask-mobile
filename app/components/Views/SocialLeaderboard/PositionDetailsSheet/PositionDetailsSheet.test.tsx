@@ -34,6 +34,7 @@ import {
   IconName,
 } from '@metamask/design-system-react-native';
 import Routes from '../../../../constants/navigation/Routes';
+import type { UseFollowWithNotificationSetupResult } from '../hooks/useFollowWithNotificationSetup';
 import { navigateToSocialV1Profile } from '../navigation/navigateToSocialV1Profile';
 import type { PositionDetailsSheetParams } from './PositionDetailsSheet.types';
 import type { BuildSocialOgImageRequest } from '../navigation/socialTraderDeeplink';
@@ -144,13 +145,10 @@ const mockFollowSetupOptions = jest.fn();
 jest.mock('../hooks/useFollowWithNotificationSetup', () => ({
   useFollowWithNotificationSetup: (
     options: unknown,
-  ): {
-    followWithSetup: (isFollowing: boolean, perform: () => void) => void;
-  } => {
+  ): UseFollowWithNotificationSetupResult => {
     mockFollowSetupOptions(options);
     return {
-      followWithSetup: (_isFollowing: boolean, perform: () => void): void =>
-        perform(),
+      followWithSetup: async (_isFollowing, perform) => perform(),
     };
   },
 }));

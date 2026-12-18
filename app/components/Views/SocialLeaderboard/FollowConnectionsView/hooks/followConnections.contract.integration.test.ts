@@ -32,6 +32,29 @@ describe('follow connections through Mobile React Query', () => {
     harness.destroy();
   });
 
+  it.each(['offline', 'signed out'])(
+    'keeps a cold list unknown without a request when %s',
+    async (state) => {
+      const { wrapper, fetchMock } = harness;
+      if (state === 'offline') {
+        network.__setMockNetInfo({ type: 'none', isInternetReachable: false });
+      } else {
+        resetSocialSession();
+      }
+
+      const { result } = renderHook(() => useFollowedTraders(), { wrapper });
+      await act(async () => result.current.refresh());
+
+      expect(result.current).toMatchObject({
+        count: undefined,
+        isComplete: false,
+        isLoading: false,
+        error: null,
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
+
   it('preserves cached rows without a new request offline', async () => {
     const { wrapper, fetchMock, queryClient } = harness;
     network.__setMockNetInfo({ type: 'none', isInternetReachable: false });

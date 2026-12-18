@@ -413,6 +413,43 @@ describe('useSocialFeedRealtime', () => {
     ]);
   });
 
+  it('keeps the card key and placement when HTTP catches up to a live revision', () => {
+    const other = buildRow({
+      feedItemId: 'other',
+      occurredAt: '2026-01-01T00:00:02Z',
+    });
+    const card = {
+      feedItemId: 'card',
+      occurredAt: '2026-01-01T00:00:01Z',
+      revision: 1,
+    };
+    const { result, rerender } = renderRealtime({
+      rows: [other, buildRow(card)],
+    });
+    emit(buildEvent('card', { revision: 2, data: { copyCount: 7 } }));
+    expect(result.current?.posts[1]).toMatchObject({
+      id: 'card',
+      copyCount: 7,
+    });
+
+    rerender({
+      rows: [
+        buildRow({
+          ...card,
+          occurredAt: '2026-01-01T00:00:03Z',
+          revision: 2,
+          copyCount: 8,
+        }),
+        other,
+      ],
+    });
+
+    expect(result.current?.posts[1]).toMatchObject({
+      id: 'card',
+      copyCount: 8,
+    });
+  });
+
   it('adds a late post at the top instead of between shown posts', () => {
     const { result } = renderRealtime({
       rows: [

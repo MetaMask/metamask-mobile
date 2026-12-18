@@ -97,4 +97,32 @@ describe('useGifPages with the direct provider', () => {
     );
     expect(result.current.gifs.map(({ id }) => id)).toEqual(['a', 'b']);
   });
+
+  it('restarts at page one without replaying the retained pages on retry', async () => {
+    mockPage
+      .mockResolvedValueOnce(page(['a'], true))
+      .mockResolvedValueOnce(page(['b'], true))
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(page(['fresh'], true));
+    const { result } = renderHook(() => useKlipyGifs('', true), { wrapper });
+    await act(async () => jest.advanceTimersByTimeAsync(1));
+    for (let i = 0; i < 2; i++) {
+      await act(async () => {
+        result.current.loadMore();
+        await jest.advanceTimersByTimeAsync(1);
+      });
+    }
+    expect(result.current.error).toBe('request_failed');
+
+    await act(async () => {
+      result.current.retry();
+      await jest.advanceTimersByTimeAsync(1);
+    });
+
+    expect(mockPage.mock.calls.map(([params]) => params.page)).toEqual([
+      1, 2, 3, 1,
+    ]);
+    expect(result.current.gifs.map(({ id }) => id)).toEqual(['fresh']);
+    expect(result.current.error).toBeNull();
+  });
 });

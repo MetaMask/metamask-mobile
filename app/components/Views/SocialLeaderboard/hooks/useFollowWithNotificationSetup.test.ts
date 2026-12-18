@@ -1,4 +1,6 @@
 import { renderHook, waitFor } from '@testing-library/react-native';
+import { CancelledError } from '@tanstack/react-query';
+import { SocialApiError } from '#app/core/Social';
 import { useFollowWithNotificationSetup } from './useFollowWithNotificationSetup';
 import { useOpenTradingSignalsSetup } from './useOpenTradingSignalsSetup';
 
@@ -209,16 +211,31 @@ describe('useFollowWithNotificationSetup', () => {
     expect(openSetupIfNeeded).toHaveBeenCalledWith();
   });
 
-  it('skips notification setup when the follow rejects', async () => {
+  it('propagates a failed follow without opening notification setup', async () => {
     const openSetupIfNeeded = setGate(true);
-    const performFollow = jest.fn().mockRejectedValue(new Error('fail'));
-
+    const failure = new SocialApiError('transport', true, 0);
+    const performFollow = jest.fn().mockRejectedValue(failure);
     const { result } = renderHook(() => useFollowWithNotificationSetup());
 
-    await result.current.followWithSetup(false, performFollow);
+    await expect(
+      result.current.followWithSetup(false, performFollow),
+    ).rejects.toBe(failure);
 
     expect(openSetupIfNeeded).not.toHaveBeenCalled();
   });
+
+  it.each([new CancelledError(), new SocialApiError('cancellation', true, 0)])(
+    'ignores %s without opening notification setup',
+    async (error) => {
+      const openSetupIfNeeded = setGate(true);
+      const performFollow = jest.fn().mockRejectedValue(error);
+      const { result } = renderHook(() => useFollowWithNotificationSetup());
+
+      await result.current.followWithSetup(false, performFollow);
+
+      expect(openSetupIfNeeded).not.toHaveBeenCalled();
+    },
+  );
 
   it('never gates an unfollow, even when setup would be needed', async () => {
     const openSetupIfNeeded = setGate(true);

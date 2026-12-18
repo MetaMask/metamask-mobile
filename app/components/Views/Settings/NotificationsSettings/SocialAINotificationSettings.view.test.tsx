@@ -14,6 +14,7 @@ import '../../../../../tests/component-view/mocks';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '#app/__mocks__/@react-native-community/netinfo';
 import {
+  act,
   fireEvent,
   screen,
   waitFor,
@@ -224,6 +225,27 @@ describeForPlatforms('Social AI notification settings', () => {
         (call) => call[0] === PUT_NOTIFICATION_PREFERENCES,
       ),
     ).toHaveLength(0);
+  });
+
+  it('shows offline instead of an error or empty list until reconnect', async () => {
+    network.__setMockNetInfo({ type: 'none', isInternetReachable: false });
+    renderSection();
+    await screen.findByText(strings('offline_mode.title'));
+    expect(
+      screen.queryByTestId(NotificationPreferencesSelectorsIDs.TRADERS_ERROR),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(NotificationPreferencesSelectorsIDs.TRADERS_EMPTY),
+    ).not.toBeOnTheScreen();
+
+    act(() => {
+      network.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    });
+
+    await screen.findByText('alpha.eth');
+    expect(
+      screen.queryByText(strings('offline_mode.title')),
+    ).not.toBeOnTheScreen();
   });
 
   it('loads followed traders after the list error is retried', async () => {

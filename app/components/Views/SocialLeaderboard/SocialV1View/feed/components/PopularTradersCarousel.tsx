@@ -215,7 +215,7 @@ const PopularTradersCarousel: React.FC = () => {
             traderAvatarUri: trader?.avatarUri,
           }),
         trader?.username,
-      );
+      ).catch(() => undefined);
     },
     [followWithSetup, toggleFollow, traderById],
   );

@@ -218,6 +218,17 @@ describe('FollowConnectionsView', () => {
     );
   });
 
+  it('shows offline instead of claiming the viewer has no followers', () => {
+    mockUseFollowers.mockReturnValue({ ...emptyFollowers, count: undefined });
+
+    renderWithProvider(<FollowConnectionsView />);
+
+    expect(screen.getByText("You're offline")).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(FollowConnectionsViewSelectorsIDs.FOLLOWERS_EMPTY),
+    ).toBeNull();
+  });
+
   it('retries followers fetch after an error', () => {
     mockUseFollowers.mockReturnValue({
       followers: [],

@@ -306,7 +306,7 @@ const SocialLeaderboard: React.FC<SocialLeaderboardProps> = ({
             traderAvatarUri: trader.avatarUri,
           }),
         trader.username,
-      );
+      ).catch(() => undefined);
     },
     [followWithSetup, toggleFollow, traders],
   );
