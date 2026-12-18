@@ -1,3 +1,5 @@
+import type { OpenPositionPnl as SocialOpenPositionPnl } from '#app/core/Social';
+
 /**
  * One position from `GET /api/v1/traders/position/{positionId}`.
  * Money fields are USD. Perps-only fields are null for spot.
@@ -32,23 +34,8 @@ export interface TraderPositionTrade {
   timestamp: number;
 }
 
-/**
- * One wallet's open position in one asset from
- * `GET /api/v2/traders/{address}/{assetId}/open`.
- * Money fields are USD. `in-progress` means the figures are not ready to show.
- */
-export interface OpenPositionPnl {
-  positionAmount: number;
-  isOpen: boolean;
-  boughtUsd: number;
-  soldUsd: number;
-  realizedPnl: number;
-  costBasis: number;
-  currentValueUSD: number | null;
-  pnlValueUsd: number | null;
-  pnlPercent: number | null;
-  pnlStatus: 'ready' | 'in-progress';
-}
+/** Token Details represents omitted market prices as null. */
+export type OpenPositionPnl = Required<SocialOpenPositionPnl>;
 
 /**
  * Unrealized spot PnL in USD. Percent is of cost basis.

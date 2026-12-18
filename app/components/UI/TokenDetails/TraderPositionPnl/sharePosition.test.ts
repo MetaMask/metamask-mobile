@@ -60,4 +60,12 @@ describe('toSharePosition', () => {
       toSharePosition(token, PEPE, { ...openPosition, isOpen: false }, NOW_MS),
     ).toBeNull();
   });
+
+  it('withholds the composer card until an open position has ready PnL', () => {
+    const pending = { ...openPosition, pnlStatus: 'in-progress' as const };
+
+    const result = toSharePosition(token, PEPE, pending, NOW_MS);
+
+    expect(result).toBeNull();
+  });
 });

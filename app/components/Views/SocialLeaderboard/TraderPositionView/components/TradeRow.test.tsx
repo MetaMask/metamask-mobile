@@ -7,7 +7,7 @@ import {
   IconName,
   IconSize,
 } from '@metamask/design-system-react-native';
-import type { Trade } from '@metamask/social-controllers';
+import type { Trade } from '#app/core/Social';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { ImpactMoment, playImpact } from '../../../../../util/haptics';
 import TradeRow from './TradeRow';

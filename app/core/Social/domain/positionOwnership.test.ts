@@ -1,24 +1,17 @@
-import type { Position } from '@metamask/social-controllers';
-import {
-  resolveOwnerMismatchProfileId,
-  resolvePositionAuthorProfileId,
-} from './positionOwnership';
-
-const buildPosition = (profileId?: string): Position =>
-  ({ positionId: 'position-1', profileId }) as Position;
-
-describe('resolveOwnerMismatchProfileId', () => {
-  it('shows the position under its real owner', () => {
-    expect(resolveOwnerMismatchProfileId('owner-profile')).toBe(
-      'owner-profile',
-    );
-  });
-});
+import { resolvePositionAuthorProfileId } from './positionOwnership';
 
 describe('resolvePositionAuthorProfileId', () => {
+  it('uses the actual owner when the link address has no resolved profile', () => {
+    const position = { profileId: 'owner-profile' };
+
+    const author = resolvePositionAuthorProfileId(position, '0xabc');
+
+    expect(author).toBe('owner-profile');
+  });
+
   it('keeps the link trader when the position has no owner', () => {
     expect(
-      resolvePositionAuthorProfileId(buildPosition(), 'trader-profile', {
+      resolvePositionAuthorProfileId({}, 'trader-profile', {
         profileId: 'trader-profile',
       }),
     ).toBe('trader-profile');
@@ -26,7 +19,7 @@ describe('resolvePositionAuthorProfileId', () => {
 
   it('keeps the link trader when its resolved profile owns the position', () => {
     expect(
-      resolvePositionAuthorProfileId(buildPosition('trader-profile'), '0xabc', {
+      resolvePositionAuthorProfileId({ profileId: 'trader-profile' }, '0xabc', {
         profileId: 'trader-profile',
       }),
     ).toBe('0xabc');
@@ -35,7 +28,7 @@ describe('resolvePositionAuthorProfileId', () => {
   it('returns the owner profile id when the link trader does not own the position', () => {
     expect(
       resolvePositionAuthorProfileId(
-        buildPosition('owner-profile'),
+        { profileId: 'owner-profile' },
         'trader-profile',
         { profileId: 'trader-profile' },
       ),
@@ -45,14 +38,14 @@ describe('resolvePositionAuthorProfileId', () => {
   it('compares traderId itself when the profile could not be fetched', () => {
     expect(
       resolvePositionAuthorProfileId(
-        buildPosition('trader-profile'),
+        { profileId: 'trader-profile' },
         'trader-profile',
         null,
       ),
     ).toBe('trader-profile');
     expect(
       resolvePositionAuthorProfileId(
-        buildPosition('owner-profile'),
+        { profileId: 'owner-profile' },
         'trader-profile',
         null,
       ),

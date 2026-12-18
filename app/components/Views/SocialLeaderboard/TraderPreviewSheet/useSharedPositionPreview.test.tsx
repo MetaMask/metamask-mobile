@@ -1,11 +1,19 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react-native';
-import type { Position } from '@metamask/social-controllers';
+import {
+  cleanup,
+  renderHook,
+  waitFor,
+  type RenderHookResult,
+} from '@testing-library/react-native';
+import { createPosition } from '#app/core/Social/testUtils';
 import { resolveSharedSocialPosition } from '../../../../core/DeeplinkManager/handlers/legacy/socialPositionSheetDeeplink';
 import { mapPositionToFeedItem } from '../SocialPostComposerView/mapPositionToFeedItem';
 import type { SocialV1FeedAuthor } from '../../../UI/SocialFeed/types';
-import { useSharedPositionPreview } from './useSharedPositionPreview';
+import {
+  useSharedPositionPreview,
+  type SharedPositionPreview,
+} from './useSharedPositionPreview';
 
 jest.mock(
   '../../../../core/DeeplinkManager/handlers/legacy/socialPositionSheetDeeplink',
@@ -16,19 +24,30 @@ jest.mock('../SocialPostComposerView/mapPositionToFeedItem', () => ({
   mapPositionToFeedItem: jest.fn(() => ({ id: 'composer-position-1' })),
 }));
 
-const POSITION = { positionId: 'position-1' } as unknown as Position;
-const AUTHOR = {
+const POSITION = createPosition({
+  positionId: 'position-1',
+  profileId: 'trader-2',
+});
+const AUTHOR: SocialV1FeedAuthor = {
   id: 'trader-2',
   username: 'owner',
   address: '0xowner',
   avatarUri: null,
-} as unknown as SocialV1FeedAuthor;
+  winRatePercent: null,
+};
 
-const renderPreview = (positionId: string | undefined) => {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  const wrapper = ({ children }: { children: React.ReactNode }) => (
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: false } },
+});
+
+const renderPreview = (
+  positionId: string | undefined,
+): RenderHookResult<SharedPositionPreview, unknown> => {
+  const wrapper = ({
+    children,
+  }: {
+    children: React.ReactNode;
+  }): React.ReactElement => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
   return renderHook(() => useSharedPositionPreview(positionId, 'trader-1'), {
@@ -39,6 +58,11 @@ const renderPreview = (positionId: string | undefined) => {
 describe('useSharedPositionPreview', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  afterEach(() => {
+    cleanup();
+    queryClient.clear();
   });
 
   it('loads nothing for a profile link', () => {

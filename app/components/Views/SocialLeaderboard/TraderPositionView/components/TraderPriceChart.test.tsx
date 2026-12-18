@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
-import type { Trade } from '@metamask/social-controllers';
+import type { Trade } from '#app/core/Social';
 import type { TokenPrice } from '../../../../hooks/useTokenHistoricalPrices';
 import { PriceChartProvider } from '../../../../UI/AssetOverview/PriceChart/PriceChart.context';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';

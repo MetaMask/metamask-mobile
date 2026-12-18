@@ -27,3 +27,5 @@ export {
 export * from './session';
 export { cachePolicy } from './queries/cachePolicy';
 export * from './queries/feedConstants';
+export * from './domain/positionOwnership';
+export * from './queries/positions';

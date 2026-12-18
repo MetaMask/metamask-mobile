@@ -1,4 +1,4 @@
-import type { Trade } from '@metamask/social-controllers';
+import type { Trade } from '#app/core/Social';
 import type { TokenPrice } from '../../../../hooks/useTokenHistoricalPrices';
 import { tradeTimestampToMs } from '../../../../UI/SocialFeed/utils/tradeTimestamp';
 

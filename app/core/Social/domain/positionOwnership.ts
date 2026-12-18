@@ -1,11 +1,4 @@
-import type { Position, TraderProfile } from '@metamask/social-controllers';
-
-/**
- * Who a position is shown under when the link's trader doesn't own it.
- * Open question: showing the real owner (today) or a toast instead.
- */
-export const resolveOwnerMismatchProfileId = (ownerProfileId: string): string =>
-  ownerProfileId;
+import type { Position, TraderProfile } from '../client/types';
 
 /**
  * The profile id to attribute a position to. A link's `traderId` is only a
@@ -14,7 +7,7 @@ export const resolveOwnerMismatchProfileId = (ownerProfileId: string): string =>
  * an owner (older API) the hint is trusted, as before.
  */
 export const resolvePositionAuthorProfileId = (
-  position: Position,
+  position: Pick<Position, 'profileId'>,
   traderId: string,
   profile?: Pick<TraderProfile, 'profileId'> | null,
 ): string => {
@@ -22,5 +15,5 @@ export const resolvePositionAuthorProfileId = (
   if (!ownerProfileId || ownerProfileId === (profile?.profileId ?? traderId)) {
     return traderId;
   }
-  return resolveOwnerMismatchProfileId(ownerProfileId);
+  return ownerProfileId;
 };

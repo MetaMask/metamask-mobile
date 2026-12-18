@@ -1,5 +1,9 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
-import type { Position } from '@metamask/social-controllers';
+import type { Position } from '#app/core/Social';
+import {
+  createTrade,
+  mockSocialOpenPosition,
+} from '#app/core/Social/testUtils';
 import type { TokenPrice } from '../../../hooks/useTokenHistoricalPrices';
 import {
   fetchHyperliquidHistoricalPrices,
@@ -17,13 +21,7 @@ const mockFetchHyperliquid =
     typeof fetchHyperliquidHistoricalPrices
   >;
 
-const perpPosition = {
-  chain: 'hyperliquid',
-  perpPositionType: 'long',
-  tokenSymbol: 'ETH',
-  tokenAddress: '0x0000000000000000000000000000000000000000',
-  trades: [],
-} as unknown as Position;
+const perpPosition = mockSocialOpenPosition({ trades: [] });
 
 const renderPerpPrices = (position: Position = perpPosition) =>
   renderHook(() =>
@@ -126,7 +124,7 @@ describe('usePerpsTraderPositionPrices', () => {
     });
     expect(mockFetchHyperliquid).toHaveBeenCalledTimes(5);
 
-    rerender({ ...perpPosition } as Position);
+    rerender({ ...perpPosition });
     await act(async () => {
       await Promise.resolve();
     });
@@ -143,7 +141,6 @@ describe('usePerpsTraderPositionPrices', () => {
         ['2', 101],
       ] as TokenPrice[]);
 
-      const snapshot = { ...perpPosition, trades: [] } as unknown as Position;
       const { rerender } = renderHook(
         (position: Position) =>
           usePerpsTraderPositionPrices(
@@ -156,7 +153,7 @@ describe('usePerpsTraderPositionPrices', () => {
             },
             { enabled: true },
           ),
-        { initialProps: snapshot },
+        { initialProps: perpPosition },
       );
       await act(async () => {
         await Promise.resolve();
@@ -168,8 +165,10 @@ describe('usePerpsTraderPositionPrices', () => {
 
       const withOldTrade = {
         ...perpPosition,
-        trades: [{ timestamp: 1_000_000_000_000 }],
-      } as unknown as Position;
+        trades: [
+          createTrade({ timestamp: 1_000_000_000_000, classification: 'perp' }),
+        ],
+      };
       rerender(withOldTrade);
       await act(async () => {
         await Promise.resolve();

@@ -1,6 +1,10 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
-import type { Position } from '@metamask/social-controllers';
-import type { TokenPrice } from '../../../hooks/useTokenHistoricalPrices';
+import type { Position, Trade } from '#app/core/Social';
+import {
+  createPosition,
+  createTrade,
+  mockSocialOpenPosition,
+} from '#app/core/Social/testUtils';
 import { fetchHyperliquidHistoricalPrices } from '../utils/hyperliquidPrices';
 import {
   getRecommendedTradeSpanPeriod,
@@ -53,9 +57,10 @@ const mockFetchHyperliquid =
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const tradeAt = (timestamp: number) => ({ timestamp, action: 'opened' });
+const tradeAt = (timestamp: number): Trade =>
+  createTrade({ timestamp, comments: [] });
 
-const baseSpotPosition = {
+const baseSpotPosition = createPosition({
   chain: 'base',
   tokenSymbol: 'STARKBOT',
   tokenAddress: '0x123',
@@ -66,27 +71,22 @@ const baseSpotPosition = {
   currentValueUSD: 1500,
   pnlValueUsd: 500,
   pnlPercent: 50,
-  trades: [{ timestamp: Date.now() - 60_000, action: 'opened' }],
-} as unknown as Position;
+  trades: [tradeAt(Date.now() - 60_000)],
+});
 
-const spotPosition = {
+const spotPosition = createPosition({
   chain: 'ethereum',
   tokenSymbol: 'ETH',
   tokenAddress: '0x0000000000000000000000000000000000000001',
   trades: [],
-} as unknown as Position;
+});
 
-const perpPosition = {
-  chain: 'hyperliquid',
-  perpPositionType: 'long',
-  tokenSymbol: 'ETH',
-  tokenAddress: '0x0000000000000000000000000000000000000000',
+const perpPosition = mockSocialOpenPosition({
   boughtUsd: 1000,
   realizedPnl: 200,
   pnlValueUsd: 300,
   pnlPercent: 30,
-  trades: [{ timestamp: Date.now() - 60_000, action: 'opened' }],
-} as unknown as Position;
+});
 
 describe('getRecommendedTradeSpanPeriod', () => {
   const start = 1_700_000_000_000;
@@ -163,12 +163,13 @@ describe('useTraderPositionData — facade', () => {
   it('uses realized PnL for a closed spot position', () => {
     const closedSpot = {
       ...baseSpotPosition,
+      isOpen: undefined,
       positionAmount: 0,
       soldUsd: 1200,
       realizedPnl: 200,
       pnlValueUsd: null,
       pnlPercent: null,
-    } as unknown as Position;
+    };
 
     const { result } = renderHook(() => useTraderPositionData(closedSpot));
     expect(result.current.isClosed).toBe(true);
@@ -179,12 +180,13 @@ describe('useTraderPositionData — facade', () => {
   it('returns null closed PnL percent when realizedPnl is null', () => {
     const closedSpot = {
       ...baseSpotPosition,
+      isOpen: undefined,
       positionAmount: 0,
       soldUsd: 1200,
       realizedPnl: null,
       pnlValueUsd: null,
       pnlPercent: null,
-    } as unknown as Position;
+    };
 
     const { result } = renderHook(() => useTraderPositionData(closedSpot));
 
@@ -199,12 +201,12 @@ describe('useTraderPositionData — facade', () => {
   });
 
   it('filters chartTrades by the active time period', () => {
-    const oldTrade = { timestamp: Date.now() - 40 * DAY_MS };
-    const recentTrade = { timestamp: Date.now() - 60_000 };
+    const oldTrade = tradeAt(Date.now() - 40 * DAY_MS);
+    const recentTrade = tradeAt(Date.now() - 60_000);
     const position = {
       ...baseSpotPosition,
       trades: [oldTrade, recentTrade],
-    } as unknown as Position;
+    };
 
     const { result } = renderHook(() => useTraderPositionData(position));
 
@@ -271,7 +273,7 @@ describe('useTraderPositionData — default chart period', () => {
         tradeAt(1_700_000_000_000),
         tradeAt(1_700_000_000_000 + 3 * DAY_MS),
       ],
-    } as unknown as Position;
+    };
     const { result } = renderHook(
       (initialPosition: Position) => useTraderPositionData(initialPosition),
       { initialProps: position },
@@ -285,7 +287,7 @@ describe('useTraderPositionData — default chart period', () => {
     const position = {
       ...perpPosition,
       trades: [tradeAt(tradeTime)],
-    } as unknown as Position;
+    };
 
     const { result } = renderHook(
       (initialPosition: Position) => useTraderPositionData(initialPosition),
@@ -305,7 +307,7 @@ describe('useTraderPositionData — default chart period', () => {
         initialProps: {
           ...spotPosition,
           trades: [tradeAt(1_700_000_000_000)],
-        } as unknown as Position,
+        },
       },
     );
 
@@ -317,7 +319,7 @@ describe('useTraderPositionData — default chart period', () => {
         tradeAt(1_700_000_000_000),
         tradeAt(1_700_000_000_000 + 21 * DAY_MS),
       ],
-    } as unknown as Position);
+    });
 
     expect(result.current.activeTimePeriod).toBe('1M');
   });
@@ -332,7 +334,7 @@ describe('useTraderPositionData — default chart period', () => {
             tradeAt(1_700_000_000_000),
             tradeAt(1_700_000_000_000 + 3 * DAY_MS),
           ],
-        } as unknown as Position,
+        },
       },
     );
 
@@ -346,7 +348,7 @@ describe('useTraderPositionData — default chart period', () => {
         tradeAt(1_700_000_000_000),
         tradeAt(1_700_000_000_000 + 21 * DAY_MS),
       ],
-    } as unknown as Position);
+    });
 
     expect(result.current.activeTimePeriod).toBe('1D');
   });

@@ -1,16 +1,17 @@
 import { useCallback } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
-import { useSelector } from 'react-redux';
-import { selectIsUnlocked } from '../../../../selectors/keyringController';
 import {
-  formatSocialQueryErrorMessage,
-  useLogSocialQueryError,
-} from '../../../../util/social/socialServiceTelemetry';
+  isTraderDataUnavailable,
+  positionByIdOptions,
+  useSocialReady,
+  useSocialScope,
+} from '#app/core/Social';
+import { formatSocialQueryErrorMessage } from '#app/components/UI/SocialLeaderboard/errors/formatSocialQueryErrorMessage';
 import {
-  getTraderPosition,
-  TraderPositionHttpError,
-} from './traderPositionService';
+  toTraderPosition,
+  TraderPositionMalformedError,
+} from './positionProjection';
 import type { TraderPosition } from './types';
 
 /**
@@ -26,9 +27,6 @@ export interface UseTraderPositionResult {
   refetch: () => Promise<void>;
 }
 
-const queryKey = (positionId: string | undefined) =>
-  ['TraderPositionPnl', 'position', positionId] as const;
-
 /**
  * One social position, polled only while this screen is focused.
  * A 404 is "no position" (`null`), not an error.
@@ -36,44 +34,31 @@ const queryKey = (positionId: string | undefined) =>
 export const useTraderPosition = (
   positionId: string | undefined,
 ): UseTraderPositionResult => {
-  const isUnlocked = useSelector(selectIsUnlocked);
+  const scope = useSocialScope();
+  const ready = useSocialReady();
   const isFocused = useIsFocused();
-  const enabled = Boolean(positionId) && isUnlocked;
+  const enabled = Boolean(positionId) && ready;
 
-  const query = useQuery({
-    queryKey: queryKey(positionId),
-    queryFn: async ({ signal }) => {
-      const resolvedPositionId = positionId ?? '';
-      try {
-        return await getTraderPosition(resolvedPositionId, signal);
-      } catch (error) {
-        if (error instanceof TraderPositionHttpError && error.status === 404) {
-          return null;
-        }
-        throw error;
-      }
-    },
+  const { data, isLoading, error, refetch } = useQuery({
+    ...positionByIdOptions(positionId ?? '', scope),
+    select: toTraderPosition,
     enabled,
     refetchInterval: isFocused ? TRADER_POSITION_POLL_INTERVAL_MS : false,
   });
 
-  const { data, isLoading, error, refetch } = query;
-
-  useLogSocialQueryError(error, {
-    surface: 'trader_position',
-    operation: 'fetch_position_by_id',
-    extraMessage: 'Trader position fetch failed',
-    source: 'useTraderPosition',
-    endpoint: 'position_by_id',
-    queryParams: { positionId: positionId ?? '' },
-  });
-
   const refetchPosition = useCallback(async () => {
-    await refetch();
-  }, [refetch]);
+    if (enabled) {
+      await refetch();
+    }
+  }, [enabled, refetch]);
 
   return {
-    position: data ?? null,
+    position:
+      enabled &&
+      !isTraderDataUnavailable(error) &&
+      !(error instanceof TraderPositionMalformedError)
+        ? (data ?? null)
+        : null,
     isLoading: enabled && isLoading,
     error: formatSocialQueryErrorMessage(error),
     refetch: refetchPosition,
