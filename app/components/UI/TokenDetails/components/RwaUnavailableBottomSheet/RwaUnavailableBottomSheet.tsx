@@ -20,6 +20,7 @@ import {
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
+import createWebviewNavDetails from '../../../../Views/SimpleWebview/SimpleWebview.types';
 import { strings } from '../../../../../../locales/i18n';
 import { useSelector } from 'react-redux';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
@@ -65,13 +66,12 @@ const RwaUnavailableBottomSheet = forwardRef<
 
   const handleOndoEligibilityPress = useCallback(() => {
     InteractionManager.runAfterInteractions(() => {
-      navigation.navigate('Webview', {
-        screen: 'SimpleWebview',
-        params: {
+      navigation.navigate(
+        ...createWebviewNavDetails({
           url: ONDO_ELIGIBILITY_URL,
           title: strings('rwa.unavailable.link'),
-        },
-      });
+        }),
+      );
     });
   }, [navigation]);
 

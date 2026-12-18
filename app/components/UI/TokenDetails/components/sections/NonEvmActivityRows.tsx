@@ -31,6 +31,7 @@ import { ActivityListItemRow } from '../../../ActivityListItemRow/ActivityListIt
 import { mapTransactionToActivityItem } from '../../../Transactions/AssetDetailsActivityListItem.utils';
 import type { TokenDetailsRouteParams } from '../../constants/constants';
 import ActivityRows, { type ActivityRowsProps } from './ActivityRows';
+import createWebviewNavDetails from '../../../../Views/SimpleWebview/SimpleWebview.types';
 
 interface NonEvmActivityRowsProps {
   token: TokenDetailsRouteParams;
@@ -195,10 +196,7 @@ const NonEvmActivityRows = ({
                 url,
               },
             );
-            navigation.navigate('Webview', {
-              screen: 'SimpleWebview',
-              params: { url },
-            });
+            navigation.navigate(...createWebviewNavDetails({ url }));
           }}
         />
       }
