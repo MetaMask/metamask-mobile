@@ -40,6 +40,7 @@ export const UNIT_TEST_PATH_IGNORE_PATTERN = [
   '.*\\.integration\\.test\\.(ts|tsx|js|jsx)$',
   '.*/tests/llm-workflow/.*\\.test\\.(ts|tsx|js)$',
   '.*\\.view(\\..*)?\\.test\\.(ts|tsx|js|jsx)$',
+  '.*\\.property\\.test\\.(ts|tsx|js|jsx)$',
 ].join('|');
 
 export const MAX_SELECTIVE_FILES = 500;
