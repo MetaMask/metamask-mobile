@@ -624,6 +624,28 @@ describe('AssetOverviewContent', () => {
     });
   });
 
+  describe('stat bar slot', () => {
+    beforeEach(() => {
+      mockUsePerpsPositionForAsset.mockReturnValue({
+        position: null,
+        hasFundsInPerps: false,
+        isLoading: false,
+      });
+    });
+
+    it('renders the stat bar passed by the page', () => {
+      const { getByTestId } = renderAssetOverviewContent(
+        <AssetOverviewContent
+          {...defaultProps}
+          statBar={<MockView testID="legacy-stat-bar" />}
+        />,
+        { state: createState(true) },
+      );
+
+      expect(getByTestId('legacy-stat-bar')).toBeOnTheScreen();
+    });
+  });
+
   describe('Perps / Market Insights layout ordering', () => {
     // Token with enough aggregators to pass isTokenTrustworthyForPerps (requires >= 2)
     const trustworthyToken: TokenI = {

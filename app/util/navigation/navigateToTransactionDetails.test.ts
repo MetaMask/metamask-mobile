@@ -84,6 +84,26 @@ describe('navigateToTransactionDetails', () => {
     expect(navigation.navigate).toHaveBeenCalledTimes(2);
   });
 
+  it('forwards activityKind to the redesigned details screen when given', () => {
+    const navigation = createNavigation();
+
+    navigateToTransactionDetails(navigation, {
+      activityKind: 'perpsAddFunds',
+      chainId: 'eip155:1',
+      transactionId: 'tx-meta-id',
+    });
+
+    expect(navigation.navigate).toHaveBeenNthCalledWith(
+      2,
+      Routes.ACTIVITY_DETAILS,
+      {
+        activityKind: 'perpsAddFunds',
+        chainId: 'eip155:1',
+        txIdentifier: 'tx-meta-id',
+      },
+    );
+  });
+
   it('falls back to the legacy details screen when the redesign is enabled without a chainId', () => {
     const navigation = createNavigation();
 

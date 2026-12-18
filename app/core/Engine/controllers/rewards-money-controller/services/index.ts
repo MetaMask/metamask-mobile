@@ -7,6 +7,7 @@ export type {
   RewardsMoneyDataServiceValidateReferralCodeAction,
   RewardsMoneyDataServiceRegisterRefereeAction,
   RewardsMoneyDataServiceGetEarningsSummaryAction,
+  RewardsMoneyDataServiceGetCardEarningsSummaryAction,
   RewardsMoneyDataServiceGetEarningsLedgerAction,
   RewardsMoneyDataServiceGetClaimHistoryAction,
   RewardsMoneyDataServiceGetCommissionsAction,

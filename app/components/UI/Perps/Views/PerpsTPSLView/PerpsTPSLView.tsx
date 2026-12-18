@@ -67,19 +67,13 @@ import {
 import { usePerpsTPSLForm } from '../../hooks/usePerpsTPSLForm';
 import { usePerpsLiquidationPrice } from '../../hooks/usePerpsLiquidationPrice';
 import {
+  formatLiquidationDistance,
   formatPerpsFiat,
   PRICE_RANGES_UNIVERSAL,
   PRICE_RANGES_MINIMAL_VIEW,
 } from '../../utils/formatUtils';
 import { toPerpsEntryAttribution } from '../../utils/perpsAnalyticsAttribution';
-import {
-  calculateLiquidationDistance,
-  clampLiquidationDistance,
-} from '../../utils/liquidationDistance';
-import {
-  LIQUIDATION_DISTANCE_DECIMALS,
-  TP_SL_VIEW_CONFIG,
-} from '../../constants/perpsConfig';
+import { TP_SL_VIEW_CONFIG } from '../../constants/perpsConfig';
 import { useSelector } from 'react-redux';
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
@@ -930,22 +924,11 @@ const PerpsTPSLView: React.FC = () => {
     : PERPS_CONSTANTS.FallbackPriceDisplay;
 
   const liquidationDistanceDisplay = useMemo(() => {
-    if (!hasLiquidationPrice || !currentPrice) {
+    if (!hasLiquidationPrice) {
       return undefined;
     }
-
-    const parsedLiquidationPrice = Number.parseFloat(
-      String(displayLiquidationPrice),
-    );
-    if (!Number.isFinite(parsedLiquidationPrice)) {
-      return undefined;
-    }
-
-    const distance = clampLiquidationDistance(
-      calculateLiquidationDistance(currentPrice, parsedLiquidationPrice),
-    );
-
-    return `${distance.toFixed(LIQUIDATION_DISTANCE_DECIMALS)}%`;
+    // Core distance; undefined while either price is unknown.
+    return formatLiquidationDistance(currentPrice, displayLiquidationPrice);
   }, [currentPrice, displayLiquidationPrice, hasLiquidationPrice]);
 
   const takeProfitHasError = !isValid && Boolean(takeProfitError);

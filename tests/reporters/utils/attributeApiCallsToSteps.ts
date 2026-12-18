@@ -1,5 +1,6 @@
 import type {
   ApiCallsSummary,
+  ApiLifecycleBreakdown,
   ApiStepAttribution,
   ApiStepSource,
   ApiStepSummary,
@@ -9,6 +10,8 @@ import type {
 import { DEFAULT_TOP_ENDPOINTS, summarizeApiCalls } from './summarizeApiCalls';
 
 export const UNATTRIBUTED_STEP = 'unattributed';
+export const PRE_TEST_STEP = 'pre_test';
+export const TEARDOWN_STEP = 'teardown';
 
 /**
  * A tap triggers requests slightly before `measure()` records its start, so
@@ -35,13 +38,26 @@ export interface AttributionWindow {
   startedAt?: number;
   endedAt?: number;
   source?: ApiStepSource;
+  /**
+   * When true and a `testWindow` / `testStartedAt` is known, extends the
+   * attribution window start back to `Math.min(testStartedAt, startedAt)`.
+   */
+  attributeFromTestStart?: boolean;
 }
 
 interface StepWindow {
   name: string;
+  /** Effective containment start (may be extended back to `testStartedAt`). */
   startedAt: number;
   endedAt: number;
   source: ApiStepSource;
+  /**
+   * Measured start used for shortest-window ownership and latest-start
+   * tie-breaks. Kept separate from `startedAt` so `attributeFromTestStart`
+   * can extend containment without making a broad phase look shorter than
+   * the timed step.
+   */
+  ownershipStartedAt: number;
 }
 
 export interface TestWindow {
@@ -51,9 +67,18 @@ export interface TestWindow {
   end: number;
 }
 
-function getStepWindows(steps: AttributionWindow[]): StepWindow[] {
+function getStepWindows(
+  steps: AttributionWindow[],
+  testWindow?: TestWindow | null,
+): StepWindow[] {
   const windows: StepWindow[] = [];
-  for (const { name, startedAt, endedAt, source = 'timed' } of steps) {
+  for (const {
+    name,
+    startedAt,
+    endedAt,
+    source = 'timed',
+    attributeFromTestStart,
+  } of steps) {
     if (
       typeof startedAt === 'number' &&
       typeof endedAt === 'number' &&
@@ -61,7 +86,17 @@ function getStepWindows(steps: AttributionWindow[]): StepWindow[] {
       Number.isFinite(endedAt) &&
       endedAt >= startedAt
     ) {
-      windows.push({ name, startedAt, endedAt, source });
+      const effectiveStart =
+        attributeFromTestStart && testWindow
+          ? Math.min(testWindow.start, startedAt)
+          : startedAt;
+      windows.push({
+        name,
+        startedAt: effectiveStart,
+        endedAt,
+        source,
+        ownershipStartedAt: startedAt,
+      });
     }
   }
   return windows;
@@ -86,12 +121,13 @@ function pickBest(
   return best;
 }
 
-const lengthOf = (win: StepWindow): number => win.endedAt - win.startedAt;
-
-/** Shortest window wins (innermost), then the latest start. */
+const lengthOf = (win: StepWindow): number =>
+  win.endedAt - win.ownershipStartedAt;
+/** Shortest window wins (innermost), then the latest measured start. */
 const isInnerWindow = (win: StepWindow, best: StepWindow): boolean =>
   lengthOf(win) < lengthOf(best) ||
-  (lengthOf(win) === lengthOf(best) && win.startedAt > best.startedAt);
+  (lengthOf(win) === lengthOf(best) &&
+    win.ownershipStartedAt > best.ownershipStartedAt);
 
 const containing = (windows: StepWindow[], time: number): StepWindow[] =>
   windows.filter((win) => time >= win.startedAt && time <= win.endedAt);
@@ -159,6 +195,25 @@ function findOwner(windows: StepWindow[], time: number): Owner | null {
   return phaseDuring ? { window: phaseDuring, phase: 'during' } : null;
 }
 
+/** Observed start and end (epoch ms) across timestamped HAR entries. */
+export function getHarTimespan(
+  apiCalls: NetworkLogEntry[] | null | undefined,
+): { start: number; end: number } | null {
+  const timestamped = (apiCalls ?? []).filter((call) =>
+    Number.isFinite(call.startedAt),
+  );
+  if (timestamped.length === 0) {
+    return null;
+  }
+  const start = Math.min(
+    ...timestamped.map((call) => call.startedAt as number),
+  );
+  const end = Math.max(
+    ...timestamped.map((call) => (call.startedAt as number) + (call.time ?? 0)),
+  );
+  return { start, end };
+}
+
 function spansIntersect(
   timestamped: NetworkLogEntry[],
   windows: StepWindow[],
@@ -218,6 +273,42 @@ export function networkLogOverlapMs(
   );
 }
 
+interface PartitionedCalls {
+  preTest: NetworkLogEntry[];
+  test: NetworkLogEntry[];
+  teardown: NetworkLogEntry[];
+  missingTimestamp: NetworkLogEntry[];
+}
+
+/**
+ * Splits session HAR entries into pre-test, test-window, teardown, and
+ * missing-timestamp buckets using the Playwright attempt's `testWindow`.
+ */
+export function partitionCallsByTestWindow(
+  apiCalls: NetworkLogEntry[],
+  testWindow: TestWindow,
+): PartitionedCalls {
+  const preTest: NetworkLogEntry[] = [];
+  const test: NetworkLogEntry[] = [];
+  const teardown: NetworkLogEntry[] = [];
+  const missingTimestamp: NetworkLogEntry[] = [];
+
+  for (const call of apiCalls) {
+    const time = call.startedAt;
+    if (typeof time !== 'number' || !Number.isFinite(time)) {
+      missingTimestamp.push(call);
+    } else if (time < testWindow.start) {
+      preTest.push(call);
+    } else if (time > testWindow.end) {
+      teardown.push(call);
+    } else {
+      test.push(call);
+    }
+  }
+
+  return { preTest, test, teardown, missingTimestamp };
+}
+
 /**
  * Calls before the first step or between steps (app launch, login, setup) are
  * normal, so the share of unattributed calls says nothing about alignment.
@@ -252,11 +343,13 @@ function evaluateSkew(
 
 /**
  * Assigns each call to a measured step by its start time (see `findOwner`
- * for the `during` > pre-roll > `after` precedence); the rest go to
- * `unattributed`. `after` calls are summarized separately from `during`.
+ * for the `during` > pre-roll > `after` precedence).
  *
- * `testWindow` (the real test start/end, epoch ms) only feeds the clock-skew
- * check; without it, calls are never flagged as outside the test window.
+ * When `testWindow` is provided, calls starting before `testWindow.start` go
+ * to `pre_test` (`source: 'lifecycle'`) and calls starting after
+ * `testWindow.end` go to `teardown` (`source: 'lifecycle'`). Only calls inside
+ * the test window (or without a timestamp) that do not match any step go to
+ * `unattributed`.
  */
 export function attributeApiCallsToSteps(
   apiCalls: NetworkLogEntry[],
@@ -264,7 +357,7 @@ export function attributeApiCallsToSteps(
   testWindow?: TestWindow | null,
   topN: number = DEFAULT_TOP_ENDPOINTS,
 ): { steps: ApiStepSummary[]; attribution: ApiStepAttribution } {
-  const windows = getStepWindows(steps);
+  const windows = getStepWindows(steps, testWindow);
   const timestamped = apiCalls.filter((call) =>
     Number.isFinite(call.startedAt),
   );
@@ -295,18 +388,30 @@ export function attributeApiCallsToSteps(
   for (const win of windows) {
     buckets.set(bucketKey(win, 'after'), []);
   }
+
+  const preTestCalls: NetworkLogEntry[] = [];
+  const teardownCalls: NetworkLogEntry[] = [];
   const unattributedCalls: NetworkLogEntry[] = [];
+  let attributedCount = 0;
   let outsideTestWindow = 0;
 
   for (const call of apiCalls) {
     const time = call.startedAt;
-    const owner =
-      typeof time === 'number' && Number.isFinite(time)
-        ? findOwner(windows, time)
-        : null;
-    if (owner) {
-      buckets.get(bucketKey(owner.window, owner.phase))?.push(call);
-      continue;
+    if (typeof time === 'number' && Number.isFinite(time)) {
+      if (testWindow && time < testWindow.start) {
+        preTestCalls.push(call);
+        continue;
+      }
+      if (testWindow && time > testWindow.end) {
+        teardownCalls.push(call);
+        continue;
+      }
+      const owner = findOwner(windows, time);
+      if (owner) {
+        buckets.get(bucketKey(owner.window, owner.phase))?.push(call);
+        attributedCount += 1;
+        continue;
+      }
     }
     unattributedCalls.push(call);
   }
@@ -339,14 +444,17 @@ export function attributeApiCallsToSteps(
       });
     }
   };
+
+  addSummary(PRE_TEST_STEP, 'lifecycle', 'none', preTestCalls);
   for (const [key, calls] of buckets) {
     const [phase, source, step] = key.split('\u0000');
     addSummary(step, source as ApiStepSource, phase as Owner['phase'], calls);
   }
   addSummary(UNATTRIBUTED_STEP, 'none', 'none', unattributedCalls);
+  addSummary(TEARDOWN_STEP, 'lifecycle', 'none', teardownCalls);
 
   const base = {
-    attributed: apiCalls.length - unattributedCalls.length,
+    attributed: attributedCount,
     unattributed: unattributedCalls.length,
     outsideTestWindow,
     missingTimestamp: apiCalls.length - timestamped.length,
@@ -383,6 +491,9 @@ export function getAttributionWindows(
     Pick<MetricsEntry, 'steps' | 'networkWindows' | 'phaseWindows'>
   >,
 ): AttributionWindow[] {
+  // Keep each step's measured `startedAt`. Extension to `testStartedAt` for
+  // `attributeFromTestStart` happens in `getStepWindows` so ownership length
+  // stays based on the measured interval.
   return [
     ...(metric.steps ?? []).map((step) => ({
       ...step,
@@ -400,8 +511,16 @@ export function getAttributionWindows(
 }
 
 /**
- * `summarizeApiCalls` plus the per-step breakdown and clock-skew verdict for
- * captured logs. Errors and "not attempted" pass through unchanged.
+ * `summarizeApiCalls` plus the per-step breakdown, lifecycle split, and
+ * clock-skew verdict for captured logs. Errors and "not attempted" pass
+ * through unchanged.
+ *
+ * When a test window (`testStartedAt` / `testEndedAt`) is present and the HAR
+ * has timestamps, the top-level target metrics (`total`, `unique`,
+ * `duplicates`, `failed`, `byHost`, `byKind`, `app`, `topEndpoints`) reflect
+ * only the test window (`[testStartedAt, testEndedAt]`), while `lifecycle`
+ * preserves the full session split (`preTest`, `test`, `teardown`,
+ * `missingTimestamp`, `sessionTotal`).
  */
 export function summarizeApiCallsByStep(
   metric: Partial<
@@ -417,14 +536,56 @@ export function summarizeApiCallsByStep(
     >
   >,
 ): ApiCallsSummary | null {
-  const summary = summarizeApiCalls(metric.apiCalls, metric.apiCallsError);
-  if (summary?.status !== 'captured' || !metric.apiCalls) {
+  if (metric.apiCallsError) {
+    return { status: 'error', error: metric.apiCallsError };
+  }
+  if (!Array.isArray(metric.apiCalls)) {
+    return null;
+  }
+
+  const testWindow = getTestWindow(metric);
+  const harTimespan = getHarTimespan(metric.apiCalls);
+
+  let targetCalls = metric.apiCalls;
+  let lifecycle: ApiLifecycleBreakdown | undefined;
+
+  if (testWindow) {
+    const partitioned = partitionCallsByTestWindow(metric.apiCalls, testWindow);
+    lifecycle = {
+      preTest: partitioned.preTest.length,
+      test: partitioned.test.length,
+      teardown: partitioned.teardown.length,
+      missingTimestamp: partitioned.missingTimestamp.length,
+      sessionTotal: metric.apiCalls.length,
+    };
+    // Only scope target totals to the test window when the HAR actually has
+    // timestamps; otherwise keep all calls so untimestamped HARs are not zeroed.
+    if (harTimespan !== null) {
+      targetCalls = partitioned.test;
+    }
+  }
+
+  const summary = summarizeApiCalls(
+    targetCalls,
+    null,
+    Number.POSITIVE_INFINITY,
+  );
+  if (summary?.status !== 'captured') {
     return summary;
   }
+
   const { steps, attribution } = attributeApiCallsToSteps(
     metric.apiCalls,
     getAttributionWindows(metric),
-    getTestWindow(metric),
+    testWindow,
+    Number.POSITIVE_INFINITY,
   );
-  return { ...summary, steps, stepAttribution: attribution };
+
+  return {
+    ...summary,
+    ...(lifecycle ? { lifecycle } : {}),
+    harTimespan,
+    steps,
+    stepAttribution: attribution,
+  };
 }

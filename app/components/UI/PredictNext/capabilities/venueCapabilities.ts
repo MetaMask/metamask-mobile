@@ -40,7 +40,7 @@ const VENUE_CAPABILITY_SOURCES: Record<
 };
 
 export const getVenueCapabilitySource = (
-  venueId: PredictVenueId,
+  venueId: PredictVenueId | PredictConfiguredVenue,
 ): VenueCapabilitySource | undefined =>
   Object.prototype.hasOwnProperty.call(VENUE_CAPABILITY_SOURCES, venueId)
     ? VENUE_CAPABILITY_SOURCES[venueId as PredictConfiguredVenue]

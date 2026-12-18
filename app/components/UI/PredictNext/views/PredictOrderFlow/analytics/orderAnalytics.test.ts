@@ -122,8 +122,8 @@ describe('getReceiptProperties', () => {
     });
   });
 
-  it.each(['not_filled', 'rejected', 'needs_manual_review'] as const)(
-    'sends no fill on %s',
+  it.each(['not_filled', 'needs_manual_review'] as const)(
+    'sends no fill or failure reason on %s',
     (status) => {
       const properties = getReceiptProperties({ ...buyReceipt, status });
 
@@ -131,6 +131,38 @@ describe('getReceiptProperties', () => {
       expect(properties).not.toHaveProperty('failure_reason');
     },
   );
+
+  it.each([
+    ['insufficient_balance', 'insufficient_balance'],
+    ['insufficient_position', 'insufficient_position'],
+    ['market_closed', 'market_not_tradeable'],
+    ['venue_rejected', 'venue_rejected'],
+  ] as const)(
+    'maps %s to failure_reason %s on a rejected receipt',
+    (rejectionCode, failureReason) => {
+      const receipt = {
+        ...buyReceipt,
+        status: 'rejected',
+        rejectionCode,
+      } as PredictBuyOrderReceipt;
+
+      const properties = getReceiptProperties(receipt);
+
+      expect(properties).toMatchObject({ failure_reason: failureReason });
+      expect(properties).not.toHaveProperty('filled_share_count');
+    },
+  );
+
+  it('sends venue_rejected as failure_reason when a rejected receipt names no reason', () => {
+    const receipt = {
+      ...buyReceipt,
+      status: 'rejected',
+    } as PredictBuyOrderReceipt;
+
+    expect(getReceiptProperties(receipt)).toMatchObject({
+      failure_reason: 'venue_rejected',
+    });
+  });
 });
 
 describe('failure_reason', () => {

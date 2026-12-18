@@ -22,16 +22,6 @@ import {
   reviveLighterBridge,
 } from './lighterSignerBridge';
 
-// TODO: temporary casts. Replace them with plain string literals once this app
-// depends on a `@metamask/perps-controller` release with MetaMask/core#11730,
-// which adds these names to the signer function names.
-type LighterSignerFunctionName = Parameters<
-  typeof isValidLighterSignerResult
->[0];
-const GET_TRANSFER_TRANSACTION =
-  '_getTransferTransaction' as unknown as LighterSignerFunctionName;
-const SIGN_TRANSFER = '_signTransfer' as unknown as LighterSignerFunctionName;
-
 interface MockWebViewProps {
   onMessage?: (event: WebViewMessageEvent) => void;
   onError?: (event: never) => void;
@@ -627,18 +617,42 @@ describe('LighterSignerWebView', () => {
 
   it('accepts the transfer plaintext body from _getTransferTransaction', () => {
     expect(
-      isValidLighterSignerResult(GET_TRANSFER_TRANSACTION, {
+      isValidLighterSignerResult('_getTransferTransaction', {
         success: true,
         pubKeySuccess: true,
         body: 'Transfer\n\nnonce: 0x05',
       }),
     ).toBe(true);
     expect(
-      isValidLighterSignerResult(GET_TRANSFER_TRANSACTION, { txInfo: '{}' }),
+      isValidLighterSignerResult('_getTransferTransaction', { txInfo: '{}' }),
     ).toBe(false);
-    expect(isValidLighterSignerResult(SIGN_TRANSFER, { body: 'x' })).toBe(
+    expect(isValidLighterSignerResult('_signTransfer', { body: 'x' })).toBe(
       false,
     );
+  });
+
+  it('accepts the approval plaintext body from _getApproveIntegratorTransaction', () => {
+    expect(
+      isValidLighterSignerResult('_getApproveIntegratorTransaction', {
+        success: true,
+        pubKeySuccess: true,
+        body: 'Approve Integrator\n\nnonce: 0x05',
+      }),
+    ).toBe(true);
+    expect(
+      isValidLighterSignerResult('_getApproveIntegratorTransaction', {
+        txInfo: 'signed',
+      }),
+    ).toBe(false);
+    expect(
+      isValidLighterSignerResult('_signApproveIntegrator', {
+        txInfo: 'signed',
+        txHash: 'hash',
+      }),
+    ).toBe(true);
+    expect(
+      isValidLighterSignerResult('_signApproveIntegrator', { body: 'x' }),
+    ).toBe(false);
   });
 
   it('rejects immediately when the ready executor has no mounted WebView', async () => {

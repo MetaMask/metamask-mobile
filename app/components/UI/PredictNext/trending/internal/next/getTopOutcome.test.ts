@@ -125,6 +125,7 @@ describe('getTopOutcome', () => {
       event([
         market('closed', '0.9', { status: 'closed' }),
         market('unquoted', undefined),
+        market('empty-book', '1'),
         market('open', '0.3'),
       ]),
     );
@@ -134,5 +135,6 @@ describe('getTopOutcome', () => {
 
   it('is undefined when no Outcome has a buy quote', () => {
     expect(getTopOutcome(event([market('a', undefined)]))).toBeUndefined();
+    expect(getTopOutcome(event([market('empty-book', '1')]))).toBeUndefined();
   });
 });

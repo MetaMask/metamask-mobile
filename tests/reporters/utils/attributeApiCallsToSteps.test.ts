@@ -182,9 +182,9 @@ describe('attributeApiCallsToSteps', () => {
       expect(
         totals(
           [call(1_500)],
-          [windowOf('type amount → quote shown', 1_000, 2_000, 'network_only')],
+          [windowOf('Type amount → Quote shown', 1_000, 2_000, 'network_only')],
         ),
-      ).toEqual({ 'type amount → quote shown:network_only:during': 1 });
+      ).toEqual({ 'Type amount → Quote shown:network_only:during': 1 });
     });
 
     it('lets a specific step beat the broad phase containing it', () => {
@@ -292,6 +292,23 @@ describe('attributeApiCallsToSteps', () => {
         ['s', 'timed'],
         ['n', 'network_only'],
         ['phase:p', 'phase'],
+      ]);
+    });
+
+    it('keeps measured startedAt for attributeFromTestStart steps', () => {
+      const launch = {
+        ...step('App launch → Onboarding screen', 32_254, 33_596),
+        attributeFromTestStart: true,
+      };
+
+      expect(getAttributionWindows({ steps: [launch] })).toEqual([
+        expect.objectContaining({
+          name: 'App launch → Onboarding screen',
+          startedAt: 32_254,
+          endedAt: 33_596,
+          attributeFromTestStart: true,
+          source: 'timed',
+        }),
       ]);
     });
   });
@@ -498,10 +515,278 @@ describe('summarizeApiCallsByStep', () => {
     });
   });
 
+  it('separates pre-test, test window, and teardown and scopes target totals to the test window', () => {
+    const calls = [
+      call(5_000, 'https://price.api.cx.metamask.io/pre-1'),
+      call(9_999, 'https://price.api.cx.metamask.io/pre-2'),
+      call(12_000, 'https://price.api.cx.metamask.io/in-step'),
+      call(19_000, 'https://price.api.cx.metamask.io/in-test-unattributed'),
+      call(20_001, 'https://price.api.cx.metamask.io/teardown'),
+    ];
+    const summary = summarizeApiCallsByStep({
+      apiCalls: calls,
+      steps: [step('open TDP', 11_000, 13_000)],
+      testStartedAt: 10_000,
+      testEndedAt: 20_000,
+    });
+
+    if (summary?.status !== 'captured') {
+      throw new Error('Expected a captured summary');
+    }
+    // Target totals reflect only the 2 test-window calls, not pre-test or teardown.
+    expect(summary.total).toBe(2);
+    expect(summary.lifecycle).toEqual({
+      preTest: 2,
+      test: 2,
+      teardown: 1,
+      missingTimestamp: 0,
+      sessionTotal: 5,
+    });
+    expect(
+      summary.steps?.map(({ step: name, source, total }) => [
+        name,
+        source,
+        total,
+      ]),
+    ).toEqual([
+      ['pre_test', 'lifecycle', 2],
+      ['open TDP', 'timed', 1],
+      ['unattributed', 'none', 1],
+      ['teardown', 'lifecycle', 1],
+    ]);
+    expect(summary.stepAttribution).toMatchObject({
+      attributed: 1,
+      unattributed: 1,
+    });
+  });
+
+  it('records every endpoint of every step without a 10-endpoint cap', () => {
+    const calls = Array.from({ length: 15 }, (_, index) =>
+      call(1_500, `https://price.api.cx.metamask.io/e${index}`),
+    );
+    const summary = summarizeApiCallsByStep({
+      apiCalls: calls,
+      steps: [step('open TDP', 1_000, 2_000)],
+      testStartedAt: 0,
+      testEndedAt: 3_000,
+    });
+
+    if (summary?.status !== 'captured') {
+      throw new Error('Expected a captured summary');
+    }
+    expect(summary.topEndpoints).toHaveLength(15);
+    expect(summary.steps?.[0].topEndpoints).toHaveLength(15);
+    expect(
+      summary.steps?.[0].topEndpoints.reduce((sum, ep) => sum + ep.count, 0),
+    ).toBe(summary.steps?.[0].total);
+  });
+
   it('passes through capture errors and missing captures', () => {
     expect(
       summarizeApiCallsByStep({ apiCalls: null, apiCallsError: 'boom' }),
     ).toEqual({ status: 'error', error: 'boom' });
     expect(summarizeApiCallsByStep({ apiCalls: null })).toBeNull();
+  });
+
+  it('attributes cold-start launch calls fired during driver setup when attributeFromTestStart is set', () => {
+    // Reproduces "Measure Cold Start To Onboarding Screen": the app boots
+    // during Appium session creation (t=+23s..+30s) before the test body
+    // starts `App launch → Onboarding screen` (t=+32.3s..+33.6s).
+    const testStartedAt = 1_797_510_561_177;
+    const testEndedAt = testStartedAt + 61_837;
+    const launchStep: MetricStep = {
+      ...step(
+        'App launch → Onboarding screen',
+        testStartedAt + 32_254,
+        testStartedAt + 33_596,
+      ),
+      duration: 534,
+      attributeFromTestStart: true,
+    };
+    const ttcStep: MetricStep = step(
+      'Onboarding landing TTC',
+      testStartedAt + 34_406,
+      testStartedAt + 34_544,
+    );
+
+    const calls: NetworkLogEntry[] = [
+      call(testStartedAt - 1_000, 'https://price.api.cx.metamask.io/pre-test'),
+      call(
+        testStartedAt + 23_323,
+        'https://phishing-detection.api.cx.metamask.io/v1/stalelist',
+      ),
+      call(
+        testStartedAt + 24_965,
+        'https://client-config.api.cx.metamask.io/v1/flags',
+      ),
+      call(
+        testStartedAt + 29_807,
+        'https://on-ramp-cache.api.cx.metamask.io/v2/regions/se/providers',
+      ),
+      call(
+        testStartedAt + 34_450,
+        'https://tokens.api.cx.metamask.io/v3/assets',
+      ),
+      call(testStartedAt + 51_619, 'https://api2.branch.io/v1/open'),
+    ];
+
+    const summary = summarizeApiCallsByStep({
+      apiCalls: calls,
+      steps: [launchStep, ttcStep],
+      testStartedAt,
+      testEndedAt,
+    });
+
+    if (summary?.status !== 'captured') {
+      throw new Error('Expected a captured summary');
+    }
+
+    expect(
+      summary.steps?.map(({ step: name, source, phase, total }) => [
+        name,
+        source,
+        phase,
+        total,
+      ]),
+    ).toEqual([
+      ['pre_test', 'lifecycle', 'none', 1],
+      ['App launch → Onboarding screen', 'timed', 'during', 3],
+      ['Onboarding landing TTC', 'timed', 'during', 1],
+      ['unattributed', 'none', 'none', 1],
+    ]);
+    expect(summary.stepAttribution).toMatchObject({
+      status: 'ok',
+      attributed: 4,
+      unattributed: 1,
+    });
+    // Measured step duration is untouched by attribution window extension.
+    expect(launchStep.duration).toBe(534);
+  });
+
+  it('does not extend attribution to testStartedAt when attributeFromTestStart is not set', () => {
+    const testStartedAt = 10_000;
+    const summary = summarizeApiCallsByStep({
+      apiCalls: [call(testStartedAt + 5_000)],
+      steps: [
+        step('Regular step', testStartedAt + 20_000, testStartedAt + 21_000),
+      ],
+      testStartedAt,
+      testEndedAt: testStartedAt + 30_000,
+    });
+
+    if (summary?.status !== 'captured') {
+      throw new Error('Expected a captured summary');
+    }
+
+    expect(
+      summary.steps?.map(({ step: name, source, total }) => [
+        name,
+        source,
+        total,
+      ]),
+    ).toEqual([['unattributed', 'none', 1]]);
+  });
+
+  // Bugbot: extending startedAt to testStartedAt for ownership length made
+  // phase:test_body (shorter than the extended timed window) steal calls from
+  // the timed step. phase:test_body is shorter than [0, 33596] but longer than
+  // the measured timed interval [32254, 33596].
+  it.each([
+    ['pre-measure setup', 'App launch → Onboarding screen', 'timed', 25_000],
+    [
+      'setup overlapping phase:test_body',
+      'App launch → Onboarding screen',
+      'timed',
+      31_000,
+    ],
+    [
+      'original measure interval',
+      'App launch → Onboarding screen',
+      'timed',
+      32_800,
+    ],
+    [
+      'post-measure still in phase:test_body',
+      'phase:test_body',
+      'phase',
+      40_000,
+    ],
+  ] as const)(
+    'attributeFromTestStart timed step vs shorter phase:test_body: %s → %s (%s)',
+    (_label, expectedStep, expectedSource, callOffset) => {
+      const testStartedAt = 0;
+      const launchStep: MetricStep = {
+        ...step(
+          'App launch → Onboarding screen',
+          testStartedAt + 32_254,
+          testStartedAt + 33_596,
+        ),
+        attributeFromTestStart: true,
+      };
+
+      const summary = summarizeApiCallsByStep({
+        apiCalls: [call(testStartedAt + callOffset)],
+        steps: [launchStep],
+        phaseWindows: [
+          {
+            name: 'phase:test_body',
+            startedAt: testStartedAt + 30_000,
+            endedAt: testStartedAt + 55_000,
+          },
+        ],
+        testStartedAt,
+        testEndedAt: testStartedAt + 60_000,
+      });
+
+      if (summary?.status !== 'captured') {
+        throw new Error('Expected a captured summary');
+      }
+
+      expect(summary.steps).toEqual([
+        expect.objectContaining({
+          step: expectedStep,
+          source: expectedSource,
+          phase: 'during',
+          total: 1,
+        }),
+      ]);
+    },
+  );
+
+  it('still lets a nested interrupting phase beat an attributeFromTestStart timed step', () => {
+    const testStartedAt = 0;
+    const launchStep: MetricStep = {
+      ...step('App launch → Onboarding screen', 32_000, 40_000),
+      attributeFromTestStart: true,
+    };
+
+    const summary = summarizeApiCallsByStep({
+      apiCalls: [call(25_000), call(35_200), call(36_000)],
+      steps: [launchStep],
+      phaseWindows: [
+        {
+          name: 'phase:interrupting_screens_recovery',
+          startedAt: 35_000,
+          endedAt: 35_500,
+        },
+      ],
+      testStartedAt,
+      testEndedAt: 60_000,
+    });
+
+    if (summary?.status !== 'captured') {
+      throw new Error('Expected a captured summary');
+    }
+
+    expect(
+      summary.steps?.map(({ step: name, source, total }) => [
+        name,
+        source,
+        total,
+      ]),
+    ).toEqual([
+      ['App launch → Onboarding screen', 'timed', 2],
+      ['phase:interrupting_screens_recovery', 'phase', 1],
+    ]);
   });
 });

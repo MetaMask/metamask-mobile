@@ -12,7 +12,7 @@ import type { PredictEvent, PredictMarket, PredictOutcome } from '../../types';
 import {
   formatAskPricePercent,
   formatEventCategory,
-  parsePredictDecimal,
+  parseAskPrice,
 } from '../shared/formatting';
 import { isOutcomeTradeable } from '../shared/tradeable';
 import { OutcomeRow as SharedOutcomeRow } from '../shared/ui';
@@ -197,9 +197,7 @@ const TrendingMarketRow = ({
   const tw = useTailwind();
   const isTradeable = isOutcomeTradeable(market, outcome);
   const canOrder = onOrder && isTradeable;
-  const hasPrice = Boolean(
-    outcome.askPrice && parsePredictDecimal(outcome.askPrice)?.gt(0),
-  );
+  const hasPrice = Boolean(parseAskPrice(outcome.askPrice)?.gt(0));
   const price = hasPrice ? formatAskPricePercent(outcome.askPrice) : undefined;
   const quoteTestId = `predict-next-outcome-${event.id}-${market.id}-yes`;
 

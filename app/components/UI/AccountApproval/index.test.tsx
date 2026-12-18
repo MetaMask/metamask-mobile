@@ -288,6 +288,46 @@ describe('AccountApproval', () => {
     );
   });
 
+  it.each([
+    [CommonSelectorsIDs.CONNECT_BUTTON, 'simple_notification'],
+    [CommonSelectorsIDs.CANCEL_BUTTON, 'simple_notification_rejected'],
+  ])('queues the WalletConnect toast for %s', (button, status) => {
+    const schedule = jest.fn();
+    const { getByTestId } = renderWithProvider(
+      <AccountApproval
+        currentPageInformation={{ icon: '', url: '', title: 'Example' }}
+        onConfirm={jest.fn()}
+        onCancel={jest.fn()}
+        walletConnectRequest
+        onScheduleWalletConnectNotification={schedule}
+      />,
+      { state: mockInitialState },
+    );
+
+    fireEvent.press(getByTestId(button));
+
+    expect(schedule).toHaveBeenCalledTimes(1);
+    expect(schedule).toHaveBeenCalledWith(
+      expect.objectContaining({ status, duration: 5000 }),
+    );
+  });
+
+  it('skips the WalletConnect toast for a regular connection', () => {
+    const schedule = jest.fn();
+    const { getByTestId } = renderWithProvider(
+      <AccountApproval
+        currentPageInformation={{ icon: '', url: '', title: 'Example' }}
+        onConfirm={jest.fn()}
+        onScheduleWalletConnectNotification={schedule}
+      />,
+      { state: mockInitialState },
+    );
+
+    fireEvent.press(getByTestId(CommonSelectorsIDs.CONNECT_BUTTON));
+
+    expect(schedule).not.toHaveBeenCalled();
+  });
+
   it('tracks CONNECT_REQUEST_OTPFAILURE when connect is pressed with wrong OTP selected', () => {
     const onCancel = jest.fn();
     const mockNavigate = jest.fn();

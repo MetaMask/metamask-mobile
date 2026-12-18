@@ -1,3 +1,4 @@
+import type { RemoteFeatureFlagControllerState } from '@metamask/remote-feature-flag-controller';
 import { createSelector } from 'reselect';
 import {
   selectRemoteFeatureFlagControllerState,
@@ -5,13 +6,45 @@ import {
 } from '../../../../selectors/featureFlagController';
 import type { StateWithPartialEngine } from '../../../../selectors/featureFlagController/types';
 import type { KalshiDepositSigningKey } from '../config/kalshiDepositSigningKeys';
-import { parsePredictConfig } from '../config/predictConfig';
+import {
+  parsePredictConfig,
+  type SigningProfilePin,
+} from '../config/predictConfig';
 
 /** Reads the controller's already version-resolved, override-aware value. */
 export const selectPredictConfig = createSelector(
   selectRemoteFeatureFlags,
   (flags) => parsePredictConfig(flags.predictConfig),
 );
+
+// Only a successful flag fetch renews this window.
+export const SIGNING_FLAG_MAX_AGE_MS = 60 * 60 * 1000;
+
+export const isSigningFlagFresh = (timestamp: number): boolean => {
+  const age = Date.now() - timestamp;
+  return (
+    Number.isSafeInteger(timestamp) &&
+    timestamp > 0 &&
+    age >= 0 &&
+    age < SIGNING_FLAG_MAX_AGE_MS
+  );
+};
+
+/** Recheck at each signing boundary, even when the flag state is unchanged. */
+export const selectSigningProfilePin = (
+  flags: RemoteFeatureFlagControllerState | undefined,
+): SigningProfilePin | undefined => {
+  if (
+    !flags ||
+    !isSigningFlagFresh(flags.cacheTimestamp) ||
+    Object.hasOwn(flags.localOverrides ?? {}, 'predictConfig')
+  ) {
+    return undefined;
+  }
+  const config = parsePredictConfig(flags.remoteFeatureFlags?.predictConfig);
+  const { kalshi } = config.venues;
+  return config.enabled && kalshi.enabled ? kalshi.signingProfile : undefined;
+};
 
 export type KalshiDepositSigningKeySet =
   | {
