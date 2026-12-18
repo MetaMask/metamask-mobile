@@ -11,6 +11,12 @@ domain helpers and public types stable while their implementation can move
 within Social. For example, a feature hook imports `positionByIdOptions` from
 `#app/core/Social`, not `#app/core/Social/queries/positions`.
 
+Add a named export to the relevant domain in `index.ts` with its first
+production caller. Use `export type` for types. Remove it with its last caller.
+Never re-export a whole module. Keep request builders, transport errors,
+query key layout and the cache policy table private. Expose options,
+domain actions and error predicates instead.
+
 Inside Social, use direct relative imports to avoid cycles through the public
 entry point. Tests and test infrastructure can use `#app/core/Social/testUtils`;
 production code cannot. Dependencies point from features into Social, so
@@ -56,7 +62,8 @@ presentation nor wallet reset is a dependency of this module.
    request-time token lookup. Required authentication fails before dispatch.
    Only opt into optional auth when the route and UI both allow anonymous use.
    Never log request data, identifiers or raw errors. Check `httpStatus` and
-   `SocialApiError.kind` instead of parsing messages.
+   `SocialApiError.kind` inside Social instead of parsing messages. Features
+   use predicates such as `isSocialCancellation` and `isSocialTimeout`.
 3. Define options in `queries/`, using a named [cache policy](queries/cachePolicy.ts)
    and `socialRead` for the cancellation signal and shared retry deadline. Keep
    single and infinite keys distinct. Include every input affecting the response.
@@ -64,10 +71,9 @@ presentation nor wallet reset is a dependency of this module.
 
    ```ts
    const scope = useSocialScope();
-   const ready = useSocialReady();
    const result = useQuery({
      ...positionByIdOptions(positionId, scope),
-     enabled: ready && focused,
+     enabled: scope.ready && focused,
    });
    ```
 
@@ -81,6 +87,8 @@ presentation nor wallet reset is a dependency of this module.
    if (scope !== getSocialScope() || !position) return;
    ```
 
+   `scope` is a read-only snapshot of `generation`, `profileId` and `ready`.
+   Pass it intact. Locking pauses reads without changing cache ownership.
    Token Details projects the enriched result without replacing it. Use
    `prefetchQuery` only to warm data. React Query owns deduplication, retention
    and the one transient retry within 15 seconds. Passive prefetch requires
