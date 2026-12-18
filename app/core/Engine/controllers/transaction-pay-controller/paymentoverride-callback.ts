@@ -1,3 +1,4 @@
+import { buildMoneyAccountMultiVaultWithdrawBatch } from '@metamask/money-account-utils';
 import {
   CHAIN_IDS,
   TransactionMeta,
@@ -12,10 +13,7 @@ import {
 } from '@metamask/transaction-pay-controller';
 import type { Hex } from '@metamask/utils';
 import BigNumber from 'bignumber.js';
-import {
-  buildMoneyAccountDepositBatch,
-  buildMoneyAccountMultiVaultWithdrawBatch,
-} from '../../../../components/UI/Money/utils/moneyAccountTransactions';
+import { buildMoneyAccountDepositBatch } from '../../../../components/UI/Money/utils/moneyAccountTransactions';
 import { MUSD_DECIMALS } from '../../../../components/UI/Earn/constants/musd';
 import Engine from '../../../../core/Engine';
 import ReduxService from '../../../../core/redux/ReduxService';
@@ -44,16 +42,17 @@ async function getMoneyAccountWithdrawPaymentOverrideData<
   const primaryMoneyAccount = selectPrimaryMoneyAccount(state);
   const baseVaultConfig = selectMoneyAccountVaultConfig(state);
   const premiumVaultConfig = selectMoneyAccountPremiumVaultConfig(state);
+  const monadChainId = CHAIN_IDS.MONAD as Hex;
   if (
     !primaryMoneyAccount?.address ||
-    (!baseVaultConfig && !premiumVaultConfig)
+    !baseVaultConfig ||
+    baseVaultConfig.chainId.toLowerCase() !== monadChainId.toLowerCase()
   )
     return [];
 
   const moneyAccountAddress = primaryMoneyAccount.address as Hex;
-  const chainId = CHAIN_IDS.MONAD as Hex;
 
-  const provider = getProviderByChainId(chainId);
+  const provider = getProviderByChainId(monadChainId);
   if (!provider) return [];
 
   // ROUND_DOWN so Max / near-Max never requests more atomic units than the
@@ -67,7 +66,6 @@ async function getMoneyAccountWithdrawPaymentOverrideData<
   const { withdrawTxs, transferTx } =
     await buildMoneyAccountMultiVaultWithdrawBatch({
       amount,
-      chainId,
       baseVaultConfig,
       premiumVaultConfig,
       moneyAccountAddress,
@@ -97,11 +95,11 @@ async function getMoneyAccountWithdrawPaymentOverrideData<
 
   const { NetworkController } = Engine.context;
   const networkClientId =
-    NetworkController.findNetworkClientIdByChainId(chainId);
+    NetworkController.findNetworkClientIdByChainId(monadChainId);
 
   const transactionMeta = {
     id: `money-account-withdraw-${Date.now()}`,
-    chainId,
+    chainId: monadChainId,
     networkClientId,
     status: TransactionStatus.unapproved,
     time: Date.now(),

@@ -1,5 +1,6 @@
 import { ethers } from 'ethers';
 import BigNumber from 'bignumber.js';
+import { buildMoneyAccountMultiVaultWithdrawBatch } from '@metamask/money-account-utils';
 import {
   CHAIN_IDS,
   TransactionMeta,
@@ -18,7 +19,6 @@ import AppConstants from '../../../../core/AppConstants';
 import ReduxService from '../../../../core/redux/ReduxService';
 import { RootState } from '../../../../reducers';
 import {
-  type MoneyAccountVaultConfig,
   selectMoneyAccountPremiumVaultConfig,
   selectMoneyAccountVaultConfig,
 } from '../../../../selectors/featureFlagController/moneyAccount';
@@ -52,7 +52,6 @@ const ACCOUNTANT_ABI = ['function getRate() view returns (uint256 rate)'];
 
 const ERC20_ABI = [
   'function approve(address spender, uint256 amount)',
-  'function balanceOf(address account) view returns (uint256)',
   'function transfer(address to, uint256 amount)',
 ];
 
@@ -420,15 +419,16 @@ export async function updateMoneyAccountWithdrawTokenAmount(
   const recipient =
     recipientOverride ??
     selectSelectedAccountGroupEvmInternalAccount(state)?.address;
+  const chainIdHex = transactionMeta.chainId as Hex;
   if (
-    (!baseVaultConfig && !premiumVaultConfig) ||
+    !baseVaultConfig ||
+    baseVaultConfig.chainId.toLowerCase() !== chainIdHex.toLowerCase() ||
     !primaryMoneyAccount?.address ||
     !recipient
   ) {
     return [];
   }
 
-  const chainIdHex = transactionMeta.chainId as Hex;
   const provider = getProviderByChainId(chainIdHex);
   if (!provider) return [];
 
@@ -437,17 +437,31 @@ export async function updateMoneyAccountWithdrawTokenAmount(
       .decimalPlaces(0, BigNumber.ROUND_UP)
       .toFixed(0),
   );
+  if (amount < 0n) return [];
 
+  // Core's multi-vault builder throws on 0n, so the zero-amount placeholder uses the single-vault builder.
   const { withdrawTxs, transferTx } =
-    await buildMoneyAccountMultiVaultWithdrawBatch({
-      amount,
-      chainId: chainIdHex,
-      baseVaultConfig,
-      premiumVaultConfig,
-      moneyAccountAddress: primaryMoneyAccount.address as Hex,
-      recipient: recipient as Hex,
-      provider,
-    });
+    amount === 0n
+      ? await buildMoneyAccountWithdrawBatch({
+          amount,
+          chainId: chainIdHex,
+          tellerAddress: baseVaultConfig.tellerAddress,
+          accountantAddress: baseVaultConfig.accountantAddress,
+          moneyAccountAddress: primaryMoneyAccount.address as Hex,
+          recipient: recipient as Hex,
+          provider,
+        }).then(({ withdrawTx, transferTx: tx }) => ({
+          withdrawTxs: [withdrawTx],
+          transferTx: tx,
+        }))
+      : await buildMoneyAccountMultiVaultWithdrawBatch({
+          amount,
+          baseVaultConfig,
+          premiumVaultConfig,
+          moneyAccountAddress: primaryMoneyAccount.address as Hex,
+          recipient: recipient as Hex,
+          provider,
+        });
 
   // Read after the rate await, since the receive token can change meanwhile.
   const paymentToken = decodePaymentTokenAssetId(
@@ -466,7 +480,7 @@ export async function updateMoneyAccountWithdrawTokenAmount(
       nestedTransactionIndex: index,
       type: tx.type,
       to: tx.params.to,
-      transactionData: tx.params.data,
+      transactionData: tx.params.data ?? '0x',
       value: tx.params.value,
     })),
     {
@@ -515,58 +529,6 @@ export async function getMoneyAccountDepositTransactionsData(
   });
 
   return [approveTx.params, depositTx.params];
-}
-
-/**
- * Returns encoded calldata for the vault withdraw(s) + transfer batch of a Money Account withdrawal.
- *
- * @param chainId - Chain ID in hex
- * @param amountHuman - Human-readable withdrawal amount (e.g. "10.5")
- * @param recipientOverride - Optional EVM address to receive the withdrawn USDC.
- * When omitted, defaults to the EVM account in the selected account group.
- * @returns One or more vault withdraw params followed by a single mUSD transfer param (the transfer is always last), or `[]` if vault config, the money account, the recipient or the provider is unavailable
- */
-export async function getMoneyAccountWithdrawTransactionsData(
-  chainId: Hex,
-  amountHuman: string,
-  recipientOverride?: Hex,
-): Promise<MoneyAccountTxParams['params'][]> {
-  const state = ReduxService.store.getState() as RootState;
-  const baseVaultConfig = selectMoneyAccountVaultConfig(state);
-  const premiumVaultConfig = selectMoneyAccountPremiumVaultConfig(state);
-  const primaryMoneyAccount = selectPrimaryMoneyAccount(state);
-  const recipient =
-    recipientOverride ??
-    selectSelectedAccountGroupEvmInternalAccount(state)?.address;
-  if (
-    (!baseVaultConfig && !premiumVaultConfig) ||
-    !primaryMoneyAccount?.address ||
-    !recipient
-  ) {
-    return [];
-  }
-
-  const provider = getProviderByChainId(chainId);
-  if (!provider) return [];
-
-  const amount = BigInt(
-    calcTokenValue(amountHuman, MUSD_DECIMALS)
-      .decimalPlaces(0, BigNumber.ROUND_UP)
-      .toFixed(0),
-  );
-
-  const { withdrawTxs, transferTx } =
-    await buildMoneyAccountMultiVaultWithdrawBatch({
-      amount,
-      chainId,
-      baseVaultConfig,
-      premiumVaultConfig,
-      moneyAccountAddress: primaryMoneyAccount.address as Hex,
-      recipient: recipient as Hex,
-      provider,
-    });
-
-  return [...withdrawTxs.map((tx) => tx.params), transferTx.params];
 }
 
 // -- Withdrawal helpers ----------------------------------------------------
@@ -697,213 +659,4 @@ export async function buildMoneyAccountWithdrawBatch({
       type: TransactionType.tokenMethodTransfer,
     },
   };
-}
-
-interface EncodedMoneyAccountTx extends MoneyAccountTxParams {
-  params: Required<MoneyAccountTxParams['params']>;
-}
-
-export interface MoneyAccountMultiVaultWithdrawBatchResult {
-  withdrawTxs: EncodedMoneyAccountTx[];
-  transferTx: EncodedMoneyAccountTx;
-}
-
-interface VaultRedemptionHoldings {
-  config: MoneyAccountVaultConfig;
-  shares: bigint;
-  rate: bigint;
-  capacity: bigint;
-}
-
-function isVaultConfigForChain(
-  config: MoneyAccountVaultConfig | undefined,
-  chainId: Hex,
-): config is MoneyAccountVaultConfig {
-  return Boolean(
-    config && config.chainId.toLowerCase() === chainId.toLowerCase(),
-  );
-}
-
-async function readVaultRedemptionHoldings({
-  config,
-  moneyAccountAddress,
-  provider,
-  blockTag,
-}: {
-  config: MoneyAccountVaultConfig;
-  moneyAccountAddress: Hex;
-  provider: ethers.providers.Provider;
-  blockTag?: number;
-}): Promise<VaultRedemptionHoldings> {
-  const overrides = blockTag !== undefined ? { blockTag } : {};
-  const shareToken = new ethers.Contract(
-    config.boringVault,
-    ERC20_ABI,
-    provider,
-  );
-  const accountant = new ethers.Contract(
-    config.accountantAddress,
-    ACCOUNTANT_ABI,
-    provider,
-  );
-  const [rawShares, rawRate] = await Promise.all([
-    shareToken.balanceOf(moneyAccountAddress, overrides),
-    accountant.getRate(overrides),
-  ]);
-  const shares = BigInt(rawShares.toString());
-  const rate = BigInt(rawRate.toString());
-  const capacity = rate > 0n ? (shares * rate) / SHARE_DECIMALS_SCALAR : 0n;
-
-  return { config, shares, rate, capacity };
-}
-
-function selectWithdrawalLegs(
-  amount: bigint,
-  baseHoldings: VaultRedemptionHoldings | undefined,
-  premiumHoldings: VaultRedemptionHoldings | undefined,
-): { holdings: VaultRedemptionHoldings; amount: bigint }[] | undefined {
-  if (baseHoldings && baseHoldings.capacity >= amount) {
-    return [{ holdings: baseHoldings, amount }];
-  }
-  if (premiumHoldings && premiumHoldings.capacity >= amount) {
-    return [{ holdings: premiumHoldings, amount }];
-  }
-  if (
-    baseHoldings &&
-    premiumHoldings &&
-    baseHoldings.capacity + premiumHoldings.capacity >= amount
-  ) {
-    const baseAmount = baseHoldings.capacity;
-    const premiumAmount = amount - baseAmount;
-    return [
-      ...(baseAmount > 0n
-        ? [{ holdings: baseHoldings, amount: baseAmount }]
-        : []),
-      ...(premiumAmount > 0n
-        ? [{ holdings: premiumHoldings, amount: premiumAmount }]
-        : []),
-    ];
-  }
-  return undefined;
-}
-
-/**
- * Builds a Money Account withdrawal batch across configured base and premium
- * vaults based on actual on-chain share holdings at a consistent block.
- *
- * Prefers base when it alone covers `amount`, else premium when it alone covers
- * `amount`, else splits across base (up to its capacity) and premium (remainder).
- * Always emits one ERC-20 transfer of the exact requested `amount` to `recipient`.
- */
-export async function buildMoneyAccountMultiVaultWithdrawBatch({
-  amount,
-  chainId,
-  baseVaultConfig,
-  premiumVaultConfig,
-  moneyAccountAddress,
-  recipient,
-  provider,
-}: {
-  amount: bigint;
-  chainId: Hex;
-  baseVaultConfig?: MoneyAccountVaultConfig;
-  premiumVaultConfig?: MoneyAccountVaultConfig;
-  moneyAccountAddress: Hex;
-  recipient: Hex;
-  provider: ethers.providers.Provider;
-}): Promise<MoneyAccountMultiVaultWithdrawBatchResult> {
-  const validBase = isVaultConfigForChain(baseVaultConfig, chainId)
-    ? baseVaultConfig
-    : undefined;
-  const validPremium = isVaultConfigForChain(premiumVaultConfig, chainId)
-    ? premiumVaultConfig
-    : undefined;
-
-  if (!validBase && !validPremium) {
-    throw new Error('Missing Money Account vault config for chain');
-  }
-
-  const musdAddress = getMoneyAccountDepositAssetAddress(chainId);
-  const transferTx: EncodedMoneyAccountTx = {
-    params: {
-      to: musdAddress,
-      data: buildErc20TransferData(recipient, amount),
-      value: '0x0' as Hex,
-    },
-    type: TransactionType.tokenMethodTransfer,
-  };
-
-  if (amount === BigInt(0)) {
-    const placeholderVault = (validBase ??
-      validPremium) as MoneyAccountVaultConfig;
-    return {
-      withdrawTxs: [
-        {
-          params: {
-            to: placeholderVault.tellerAddress,
-            data: buildWithdrawData(
-              musdAddress,
-              BigInt(0),
-              BigInt(0),
-              moneyAccountAddress,
-            ),
-            value: '0x0' as Hex,
-          },
-          type: TransactionType.moneyAccountWithdraw,
-        },
-      ],
-      transferTx,
-    };
-  }
-
-  const blockTag =
-    typeof provider.getBlockNumber === 'function'
-      ? await provider.getBlockNumber()
-      : undefined;
-
-  const readHoldings = async (
-    config?: MoneyAccountVaultConfig,
-  ): Promise<VaultRedemptionHoldings | undefined> =>
-    config
-      ? readVaultRedemptionHoldings({
-          config,
-          moneyAccountAddress,
-          provider,
-          blockTag,
-        })
-      : undefined;
-  const reads = await Promise.allSettled([
-    readHoldings(validBase),
-    readHoldings(validPremium),
-  ]);
-  const [baseHoldings, premiumHoldings] = reads.map((read) =>
-    read.status === 'fulfilled' ? read.value : undefined,
-  );
-
-  const legs = selectWithdrawalLegs(amount, baseHoldings, premiumHoldings);
-  if (!legs) {
-    const failedRead = reads.find((read) => read.status === 'rejected');
-    if (failedRead) throw failedRead.reason;
-    throw new Error('Insufficient Money Account vault balance for withdrawal');
-  }
-
-  const withdrawTxs: EncodedMoneyAccountTx[] = legs.map((leg) => {
-    const shareAmount = getSharesForWithdrawal(leg.amount, leg.holdings.rate);
-    const minimumAssets = leg.amount > 0n ? leg.amount - 1n : 0n;
-    return {
-      params: {
-        to: leg.holdings.config.tellerAddress,
-        data: buildWithdrawData(
-          musdAddress,
-          shareAmount,
-          minimumAssets,
-          moneyAccountAddress,
-        ),
-        value: '0x0' as Hex,
-      },
-      type: TransactionType.moneyAccountWithdraw,
-    };
-  });
-
-  return { withdrawTxs, transferTx };
 }
