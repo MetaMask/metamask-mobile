@@ -4,7 +4,7 @@ import { useQuickBuyController } from './useQuickBuyController';
 import {
   runQuickBuyControllerCases,
   setupDefaultMocks,
-} from './runQuickBuyControllerCases';
+} from './runQuickBuyControllerCases.test.utils';
 import {
   positionToQuickBuyTarget,
   type QuickBuyAnalyticsContext,

@@ -4,7 +4,7 @@ import {
   waitFor,
   type RenderHookResult,
 } from '@testing-library/react-native';
-import { queryClient, request, wrapper } from './__mocks__/positionQuery';
+import { queryClient, request, wrapper } from './__mocks__/positionQuery.mock';
 import { useIsFocused } from '@react-navigation/native';
 import {
   FEED_CAIP2_CHAINS,

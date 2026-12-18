@@ -9527,7 +9527,7 @@
       "count": 1
     }
   },
-  "app/components/UI/QuickBuy/hooks/runQuickBuyControllerCases.ts": {
+  "app/components/UI/QuickBuy/hooks/runQuickBuyControllerCases.test.utils.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 16
     },

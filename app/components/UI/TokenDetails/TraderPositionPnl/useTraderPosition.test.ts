@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
-import { queryClient, request, wrapper } from './__mocks__/positionQuery';
+import { queryClient, request, wrapper } from './__mocks__/positionQuery.mock';
 import { useIsFocused } from '@react-navigation/native';
 import { createDeferredPromise } from '@metamask/utils';
 import { positionByIdOptions } from '#app/core/Social';
