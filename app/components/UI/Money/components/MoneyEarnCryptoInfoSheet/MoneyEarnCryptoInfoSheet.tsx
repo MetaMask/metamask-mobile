@@ -36,7 +36,7 @@ interface MoneyEarnCryptoInfoSheetParams {
 }
 
 const MoneyEarnCryptoInfoSheet = () => {
-  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled);
   const sheetRef = useRef<BottomSheetRef>(null);
   const navigation = useNavigation<AppNavigationProp>();
   const { styles } = useStyles(styleSheet, {});
