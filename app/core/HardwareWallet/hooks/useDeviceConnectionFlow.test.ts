@@ -1089,6 +1089,48 @@ describe('useDeviceConnectionFlow', () => {
       expect(refs.isConnectingRef.current).toBe(false);
     });
 
+    it('does not connect for a closed flow when a new flow starts during the lookup', async () => {
+      let resolveLookup: (deviceId: string) => void = () => undefined;
+      mockGetBoundLedgerDeviceId.mockReturnValue(
+        new Promise<string>((resolve) => {
+          resolveLookup = resolve;
+        }),
+      );
+      const mockAdapter = createBlockingLedgerAdapter();
+      const refs = createMockRefs();
+      refs.adapterRef.current = mockAdapter;
+      const options = createDefaultOptions({ refs });
+
+      const { result } = renderHook(() => useDeviceConnectionFlow(options));
+
+      const { readyPromise } = await capturePendingReadiness(async () =>
+        result.current.ensureDeviceReady('device-123'),
+      );
+
+      let connectPromise: Promise<void> = Promise.resolve();
+      act(() => {
+        connectPromise = result.current.connect('device-123');
+      });
+      await act(async () => {
+        result.current.closeFlow();
+        await expect(readyPromise).resolves.toBe(false);
+      });
+      const { readyPromise: nextReadyPromise } = await capturePendingReadiness(
+        async () => result.current.ensureDeviceReady('device-123'),
+      );
+      await act(async () => {
+        resolveLookup('');
+        await connectPromise;
+      });
+
+      expect(mockAdapter.connect).not.toHaveBeenCalled();
+
+      await act(async () => {
+        result.current.closeFlow();
+        await expect(nextReadyPromise).resolves.toBe(false);
+      });
+    });
+
     it('connects when the bound device id matches the target', async () => {
       mockGetBoundLedgerDeviceId.mockResolvedValue('device-123');
       const mockAdapter = createBlockingLedgerAdapter();

@@ -363,13 +363,17 @@ export const useDeviceConnectionFlow = ({
         }
 
         if (adapter.walletType === HardwareWalletType.Ledger) {
+          const resolveAtStart = pendingReadyResolveRef.current;
           await assertNoDifferentLedgerDeviceBound(
             adapter.walletType,
             targetDeviceId,
           );
           // The lookup can take seconds; don't open a connection for a flow
-          // the user has already left.
-          if (!pendingReadyResolveRef.current) {
+          // the user has already left, even if a new flow started meanwhile.
+          if (
+            !resolveAtStart ||
+            pendingReadyResolveRef.current !== resolveAtStart
+          ) {
             return;
           }
         }
