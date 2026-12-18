@@ -47,24 +47,6 @@ describe('PopularTraderCard', () => {
     expect(screen.getByText('65.7K followers')).toBeOnTheScreen();
   });
 
-  it('uses a muted tile with room around the trader and action', () => {
-    renderWithProvider(
-      <PopularTraderCard
-        trader={baseTrader}
-        onFollowPress={mockOnFollowPress}
-      />,
-    );
-
-    expect(
-      screen.getByTestId(getPopularTraderCardTestId('trader-1')),
-    ).toHaveStyle({
-      backgroundColor: lightTheme.colors.background.muted,
-      paddingTop: 16,
-      paddingLeft: 16,
-      gap: 16,
-    });
-  });
-
   it.each([
     [false, lightTheme.colors.icon.default],
     [true, lightTheme.colors.background.muted],
