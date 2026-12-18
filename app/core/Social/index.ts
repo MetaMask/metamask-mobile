@@ -5,7 +5,7 @@ export type {
   SocialDataServiceEvents,
   SocialDataServiceMessenger,
 } from './SocialDataService';
-export { getSocialScope } from './session/lifecycle';
+export { getSocialScope, startSocialSession } from './session/lifecycle';
 
 // Shared session identity.
 export { resolveSocialProfileId } from './session/resolveSocialProfileId';

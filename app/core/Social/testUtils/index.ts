@@ -7,6 +7,7 @@ export * from './moderation';
 export * from './positions';
 export * from './profiles';
 export * from './reference';
+export { clearSocialTestSession, setupSocialTestSession } from './session';
 export { SocialApiError, SocialHttpError } from '../errors';
 export type {
   FollowingResponse,

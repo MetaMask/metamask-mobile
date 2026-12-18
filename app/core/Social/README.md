@@ -92,8 +92,11 @@ const result = useQuery<Position | null>({
 No UI `queryFn` or extra retry. Use `queryClient.query(options)` for imperative
 reads and `queryClient.invalidateQueries({ queryKey })` to refresh a UI query
 and its service entry. For a service-only entry, invalidate via Messenger.
-Pass all response inputs, including the page or cursor, in the action arguments.
-Do not reuse a single-page key for an infinite list.
+For an infinite list, keep the assembled pages under a separate viewer-scoped
+key. Its `queryFn` calls the Messenger action with the actual page or cursor.
+The service shares in-flight page requests without retaining settled pages.
+The UI owns list retention and reconciliation. Set `retry: false` on the
+list to avoid replaying pages.
 
 Locking pauses reads without changing cache ownership. Retiring a viewer
 cancels pending work and clears both caches. Never initiate login from
@@ -121,7 +124,8 @@ do not treat absence from page one alone as a deletion.
 Use synthetic factories in `testUtils` and mocked I/O. No local credentials,
 real account data or backend checkout is required. Test encoding and pure
 merges next to the implementation and exercise service/query policy with the
-real service and UI query client against mocked I/O. Activation adds the
-shared integration harness; screen interactions belong in component views.
+real service and UI query client against mocked I/O. Use the shared Social
+integration harness for the Engine and UI query bridge seam. Screen
+interactions belong in component views.
 Run `yarn jest app/core/Social --runInBand --coverage=false` and the affected
 feature suites. Run integration tests separately with `-c jest.config.integration.js`.

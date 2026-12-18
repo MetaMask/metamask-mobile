@@ -174,14 +174,15 @@ describe('Social data service policy', () => {
     );
   });
 
-  it('retries only the failed page and retains a separate cache entry per page', async () => {
+  it('retries only the failed page and refetches an earlier page on demand', async () => {
     const first = { items: [], pagination: { hasMore: true } };
     const second = { items: [], pagination: { hasMore: false } };
     request
       .mockResolvedValueOnce(new Response(JSON.stringify(first)))
       .mockResolvedValueOnce(new Response(null, { status: 503 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(second)));
-    const page = (number: number): ReturnType<typeof readQueryOptions> =>
+      .mockResolvedValueOnce(new Response(JSON.stringify(second)))
+      .mockResolvedValueOnce(new Response(JSON.stringify(first)));
+    const page = (number: number) =>
       readQueryOptions('fetchTokenHoldersPage', viewer, {
         assetId: 'chain/asset',
         page: number,
@@ -193,9 +194,10 @@ describe('Social data service policy', () => {
 
     await expect(result).resolves.toEqual(second);
     await expect(queryClient.query(page(1))).resolves.toEqual(first);
-    expect(request).toHaveBeenCalledTimes(3);
+    expect(request).toHaveBeenCalledTimes(4);
     expect(request.mock.calls[1][0]).toContain('page=2');
     expect(request.mock.calls[2][0]).toBe(request.mock.calls[1][0]);
+    expect(request.mock.calls[3][0]).toBe(request.mock.calls[0][0]);
   });
 
   it('fails an offline write immediately without replay on reconnect', async () => {
