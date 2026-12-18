@@ -2051,14 +2051,16 @@ describe('PerpsMarketDetailsView', () => {
       const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
       const countOpenPositionFetches = () =>
         getSocialRequestSpy().mock.calls.filter(([{ url }]) =>
-          new URL(url).pathname.endsWith('/positions/open'),
+          new URL(url).pathname.endsWith(
+            '/traders/0x0000000000000000000000000000000000000001/positions/open',
+          ),
         ).length;
 
       afterEach(() => {
         netInfoMock.__resetMockNetInfo();
       });
 
-      it('shows Post to feed when a later social index includes the position', async () => {
+      it('refreshes the linked account index when a new live position arrives', async () => {
         netInfoMock.__setMockNetInfo({
           type: 'wifi',
           isInternetReachable: true,
@@ -2067,8 +2069,19 @@ describe('PerpsMarketDetailsView', () => {
           openPositionsByFetch: [[], [indexedEthLong]],
         });
 
-        renderPerpsMarketDetailsView({
+        const { stream } = renderPerpsMarketDetailsView({
           overrides: canPostOverrides,
+          streamOverrides: { positions: [] },
+        });
+        await waitFor(() => expect(countOpenPositionFetches()).toBe(1));
+        expect(
+          screen.queryByTestId(
+            PerpsPositionCardSelectorsIDs.POST_TO_FEED_BUTTON,
+          ),
+        ).not.toBeOnTheScreen();
+
+        act(() => {
+          stream.emitPositions([createLongPositionForViews()]);
         });
 
         await waitFor(() =>
@@ -2078,7 +2091,7 @@ describe('PerpsMarketDetailsView', () => {
             ),
           ).toBeOnTheScreen(),
         );
-        expect(countOpenPositionFetches()).toBeGreaterThanOrEqual(2);
+        expect(countOpenPositionFetches()).toBe(2);
       });
 
       it('keeps Post to feed hidden and does not reload the social index while offline', async () => {

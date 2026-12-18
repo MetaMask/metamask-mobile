@@ -137,10 +137,43 @@ describe('handleSocialPostUrl', () => {
     expect(mockNavigateToProfile).not.toHaveBeenCalled();
   });
 
-  it('starts both requests in parallel and discards late results from a retired session', async () => {
+  it('starts the position and author requests before either resolves', async () => {
     const pending = createDeferredPromise<Response>();
-    request.mockReturnValueOnce(pending.promise);
+    const author = createDeferredPromise<Response>();
+    request.mockImplementation(async (url) =>
+      typeof url === 'string' && url.endsWith('/traders/position/position-1')
+        ? pending.promise
+        : author.promise,
+    );
 
+    handleSocialPostUrl({
+      actionPath: '?positionId=position-1&traderId=trader-1',
+    });
+    await flushAsync();
+
+    try {
+      expect(request).toHaveBeenCalledWith(
+        expect.stringContaining('/traders/position/position-1'),
+        expect.anything(),
+      );
+      expect(request).toHaveBeenCalledWith(
+        expect.stringContaining('/traders/trader-1/profile'),
+        expect.anything(),
+      );
+    } finally {
+      pending.resolve(jsonResponse(POSITION));
+      author.resolve(jsonResponse(PROFILE_RESPONSE));
+      await flushAsync();
+    }
+  });
+
+  it('discards a pending position when the session retires', async () => {
+    const pending = createDeferredPromise<Response>();
+    request.mockImplementation(async (url) =>
+      typeof url === 'string' && url.endsWith('/traders/position/position-1')
+        ? pending.promise
+        : jsonResponse(PROFILE_RESPONSE),
+    );
     handleSocialPostUrl({
       actionPath: '?positionId=position-1&traderId=trader-1',
     });
@@ -149,10 +182,7 @@ describe('handleSocialPostUrl', () => {
       expect.stringContaining('/traders/position/position-1'),
       expect.anything(),
     );
-    expect(request).toHaveBeenCalledWith(
-      expect.stringContaining('/traders/trader-1/profile'),
-      expect.anything(),
-    );
+
     resetSocialSession();
     pending.resolve(jsonResponse(POSITION));
     await flushAsync();
