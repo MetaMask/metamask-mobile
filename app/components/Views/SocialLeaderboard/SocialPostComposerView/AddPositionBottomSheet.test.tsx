@@ -498,7 +498,7 @@ describe('AddPositionBottomSheet hidden position link', () => {
         screen.getByTestId(AddPositionBottomSheetSelectorsIDs.CLOSED_TAB),
       );
 
-      expect(screen.queryByTestId('position-row-PEPE')).toBeNull();
+      expect(screen.queryByTestId('position-row-PEPE')).not.toBeOnTheScreen();
       expect(screen.getByTestId('position-row-DOGE')).toBeOnTheScreen();
     } finally {
       nowSpy.mockRestore();
