@@ -1,30 +1,12 @@
-export * from './client/types';
-export { gifPagesOptions } from './queries/gifs';
-export type {
-  FetchOpenPositionForAssetOptions,
-  FetchTokenPositionsOptions,
-  LargestPositionsResponse,
-  OpenPositionPnl,
-  SocialAppealRequest,
-  SocialAppealResponse,
-  SocialOgImageRequest,
-  SocialOgImageResponse,
-  SocialOgImageTheme,
-  SocialOgProfileCard,
-  SocialOgTradeCard,
-} from './client/endpoints';
+// Session
 export {
-  SocialApiError,
-  SocialHttpError,
-  isTraderDataUnavailable,
-} from './client/SocialApiError';
-export { getSocialProfileId } from './session/getSocialProfileId';
-export { resolveSocialProfileId } from './session/resolveSocialProfileId';
-export {
-  extractHttpStatus,
-  reportSocialFailure,
-  type SocialFailureContext,
-} from './telemetry/requests';
-export * from './session';
-export { cachePolicy } from './queries/cachePolicy';
-export * from './queries/feedConstants';
+  ensureSocialSession,
+  startSocialSession,
+  useSocialReady,
+  useSocialScope,
+  useSocialSessionPending,
+} from './session';
+
+// GIFs
+export type { GifPageResponse } from './client/types/gifs';
+export { gifPagesOptions, klipyGifPagesOptions } from './queries/gifs';
