@@ -12,7 +12,7 @@ describe('isSchemeCheckedUrl', () => {
     ['metamask://send/0xdead', false],
     ['not a url', false],
     ['', false],
-  ])('returns %p for %s', (url, expected) => {
+  ])('reports %p as scheme-checked: %s', (url, expected) => {
     expect(isSchemeCheckedUrl(url, allowlist)).toBe(expected);
   });
 
