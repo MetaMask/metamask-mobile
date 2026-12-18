@@ -15,7 +15,7 @@ import {
   type FollowToggleAnalyticsContext,
 } from '../../../../../hooks/useFollowToggle';
 import type { TopTrader } from '../types';
-import { formatSocialQueryErrorMessage } from '#app/components/UI/SocialLeaderboard/errors/formatSocialQueryErrorMessage';
+import { ensureError } from '#app/util/errorUtils';
 import { useSocialBlockLists } from '../../../../../UI/SocialFeed/hooks/useSocialBlockLists';
 import { readXHandle } from '../../../../../UI/SocialFeed/utils/xHandle';
 import { isProfileVerified } from '../../../../../UI/SocialFeed/utils/profileVerified';
@@ -184,7 +184,7 @@ export const useTopTraders = (
       isFetching,
       hasFetched: isFetched,
       cacheState,
-      error: formatSocialQueryErrorMessage(error),
+      error: error ? ensureError(error).message : null,
       leaderboardFetchedAt: dataUpdatedAt,
       refresh,
       toggleFollow,
