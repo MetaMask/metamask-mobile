@@ -1,5 +1,9 @@
 import type { ImmersveFundingChannel } from '../../../../selectors/featureFlagController/card/types';
-import { buildCardMoneyLinkHarness } from '../../../../../tests/integration/harnesses/card/card-money-link';
+import { encodeErc20ApproveCalldata } from './utils/encodeErc20ApproveCalldata';
+import {
+  buildBaanxSharedHashHarness,
+  buildCardMoneyLinkHarness,
+} from '../../../../../tests/integration/harnesses/card/card-money-link';
 
 const STANDARD = '0x1111111111111111111111111111111111111111';
 const PREMIUM = '0x2222222222222222222222222222222222222222';
@@ -81,6 +85,37 @@ describe('Card Money Account dual link', () => {
     expect(last.transactions[0]?.params.to).toBe(PREMIUM);
   });
 
+  it('keeps the card source after a server switch', async () => {
+    const { controller, posts } = buildCardMoneyLinkHarness({
+      moneyAccountAddress: MONEY,
+      channels: {
+        standard: channel(STANDARD, 'standard-channel'),
+        premium: channel(PREMIUM, 'premium-channel'),
+      },
+      sources: [
+        {
+          id: 'fs-standard',
+          fundingChannelId: 'standard-channel',
+          fundingAddress: MONEY,
+        },
+        {
+          id: 'fs-premium',
+          fundingChannelId: 'premium-channel',
+          fundingAddress: MONEY,
+        },
+      ],
+    });
+
+    await expect(
+      controller.resolveMoneyAccountFundingSourceId(MONEY, {
+        existingId: 'fs-premium',
+      }),
+    ).resolves.toBe('fs-premium');
+    expect(posts.filter(([path]) => path === '/api/funding-sources')).toEqual(
+      [],
+    );
+  });
+
   it('does not create a funding source while a source cannot be reused', async () => {
     const { controller, posts } = buildCardMoneyLinkHarness({
       moneyAccountAddress: MONEY,
@@ -120,7 +155,7 @@ describe('Card Money Account dual link', () => {
     ]);
   });
 
-  it('does not submit approvals when the reported spender does not match', async () => {
+  it('does not approve when the funded spender does not match', async () => {
     const { controller, batches } = buildCardMoneyLinkHarness({
       moneyAccountAddress: MONEY,
       channels: {
@@ -147,7 +182,99 @@ describe('Card Money Account dual link', () => {
         approveBothVaults: true,
         fundedVault: 'premium',
       }),
-    ).rejects.toThrow(/does not match the funding channel/);
+    ).rejects.toThrow('does not match the funding channel');
     expect(batches).toHaveLength(0);
+  });
+
+  it('waits on a pending nested batch instead of submitting another', async () => {
+    const owner = '0x0000000000000000000000000000000000000001';
+    const { controller, batches } = buildCardMoneyLinkHarness({
+      moneyAccountAddress: owner,
+      channels: {
+        standard: channel(STANDARD, 'standard-channel'),
+        premium: channel(PREMIUM, 'premium-channel'),
+      },
+      sources: [
+        {
+          id: 'fs-premium',
+          fundingChannelId: 'premium-channel',
+          fundingAddress: owner,
+        },
+      ],
+      pendingTransactions: [
+        {
+          id: 'pending-batch',
+          status: 'submitted',
+          chainId: '0x8f',
+          txParams: { from: owner },
+          nestedTransactions: [
+            {
+              to: STANDARD,
+              data: encodeErc20ApproveCalldata(SPENDER, '1000000'),
+            },
+            {
+              to: PREMIUM,
+              data: encodeErc20ApproveCalldata(SPENDER, '1000000'),
+            },
+          ],
+        },
+      ],
+    });
+
+    const link = controller.linkMoneyAccountCard({
+      moneyAccountAddress: owner,
+      delegationAmountHuman: '1',
+      approveBothVaults: true,
+      fundedVault: 'premium',
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(batches).toHaveLength(0);
+    link.catch(() => undefined);
+  });
+});
+
+describe('Exodus shared-hash link', () => {
+  const HASH = `0x${'cd'.repeat(32)}`;
+
+  it('submits one atomic batch and reports both tokens with that hash', async () => {
+    const { controller, batches, posts, confirm } = buildBaanxSharedHashHarness(
+      {
+        moneyAccountAddress: MONEY,
+        standardToken: STANDARD,
+        premiumToken: PREMIUM,
+        delegationContract: '0x4444444444444444444444444444444444444444',
+      },
+    );
+
+    const link = controller.linkMoneyAccountCard({
+      moneyAccountAddress: MONEY,
+      delegationAmountHuman: '1',
+      approveBothVaults: true,
+      fundedVault: 'premium',
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(batches).toHaveLength(1);
+    expect(batches[0]).toEqual(
+      expect.objectContaining({
+        atomic: true,
+        disableSequential: true,
+        requireApproval: false,
+        isGasFeeSponsored: true,
+      }),
+    );
+    confirm('tx-1', HASH);
+    await link;
+
+    const approvals = posts.filter(
+      ([path]) => path === '/v1/delegation/evm/post-approval',
+    );
+    expect(
+      approvals.map(([, body]) => (body as { currency: string }).currency),
+    ).toEqual(['veda', 'pvmusd']);
+    expect(
+      approvals.every(
+        ([, body]) => (body as { txHash: string }).txHash === HASH,
+      ),
+    ).toBe(true);
   });
 });

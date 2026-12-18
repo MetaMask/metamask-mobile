@@ -1,0 +1,147 @@
+import { ethers } from 'ethers';
+
+import type { DelegationSettingsResponse } from '../../../../../components/UI/Card/types';
+import {
+  receiptConfirmsApprovals,
+  reorderFundedVaultPriority,
+  resolveBaanxVaultTokens,
+} from './baanxVaultTokens';
+
+const VEDA = '0x1111111111111111111111111111111111111111';
+const PVMUSD = '0x2222222222222222222222222222222222222222';
+const SPENDER = '0x3333333333333333333333333333333333333333';
+const OWNER = '0x000000000000000000000000000000000000dEaD';
+
+const settings = (
+  tokens: DelegationSettingsResponse['networks'][number]['tokens'],
+): DelegationSettingsResponse => ({
+  count: 1,
+  _links: { self: '/v1/delegation/settings' },
+  networks: [
+    {
+      network: 'monad',
+      environment: 'production',
+      chainId: '143',
+      delegationContract: SPENDER,
+      tokens,
+    },
+  ],
+});
+
+describe('resolveBaanxVaultTokens', () => {
+  it('reads both tokens from the Monad delegation row', () => {
+    const resolved = resolveBaanxVaultTokens(
+      settings({
+        veda: { symbol: 'veda', address: VEDA, decimals: 6 },
+        pvmusd: { symbol: 'pvmusd', address: PVMUSD, decimals: 6 },
+      }),
+    );
+
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) {
+      return;
+    }
+    expect(resolved.standard).toMatchObject({
+      currency: 'veda',
+      address: VEDA,
+      spender: SPENDER,
+      caipChainId: 'eip155:143',
+    });
+    expect(resolved.premium.address).toBe(PVMUSD);
+  });
+
+  it('defers a veda-only row and a vault-config mismatch', () => {
+    expect(
+      resolveBaanxVaultTokens(
+        settings({
+          veda: { symbol: 'veda', address: VEDA, decimals: 6 },
+        }),
+      ).ok,
+    ).toBe(false);
+    expect(
+      resolveBaanxVaultTokens(
+        settings({
+          veda: { symbol: 'veda', address: VEDA, decimals: 6 },
+          pvmusd: { symbol: 'pvmusd', address: PVMUSD, decimals: 6 },
+        }),
+        { standard: PVMUSD },
+      ).ok,
+    ).toBe(false);
+  });
+});
+
+describe('receiptConfirmsApprovals', () => {
+  const iface = new ethers.utils.Interface([
+    'event Approval(address indexed owner, address indexed spender, uint256 value)',
+  ]);
+  const log = (
+    token: string,
+    amount: string,
+  ): { address: string; topics: string[]; data: string } => {
+    const encoded = iface.encodeEventLog('Approval', [OWNER, SPENDER, amount]);
+    return { address: token, topics: encoded.topics, data: encoded.data };
+  };
+
+  it('accepts one receipt that approves both tokens', () => {
+    expect(
+      receiptConfirmsApprovals(
+        { status: '0x1', logs: [log(VEDA, '10'), log(PVMUSD, '10')] },
+        {
+          owner: OWNER,
+          approvals: [
+            { tokenAddress: VEDA, spender: SPENDER, amount: '10' },
+            { tokenAddress: PVMUSD, spender: SPENDER, amount: '10' },
+          ],
+        },
+      ),
+    ).toBe(true);
+  });
+
+  it('rejects a receipt that approved only one token', () => {
+    expect(
+      receiptConfirmsApprovals(
+        { status: '0x1', logs: [log(VEDA, '10')] },
+        {
+          owner: OWNER,
+          approvals: [
+            { tokenAddress: VEDA, spender: SPENDER, amount: '10' },
+            { tokenAddress: PVMUSD, spender: SPENDER, amount: '10' },
+          ],
+        },
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('reorderFundedVaultPriority', () => {
+  it('puts the funded vault in the first Money Account slot', () => {
+    expect(
+      reorderFundedVaultPriority(
+        [
+          { id: 1, currency: 'usdc', priority: 1 },
+          { id: 2, currency: 'veda', priority: 2 },
+          { id: 3, currency: 'eth', priority: 3 },
+          { id: 4, currency: 'pvmusd', priority: 4 },
+        ],
+        'pvmusd',
+      ),
+    ).toEqual([
+      { id: 1, priority: 1 },
+      { id: 2, priority: 4 },
+      { id: 3, priority: 3 },
+      { id: 4, priority: 2 },
+    ]);
+  });
+
+  it('leaves an already ordered funded vault alone', () => {
+    expect(
+      reorderFundedVaultPriority(
+        [
+          { id: 2, currency: 'veda', priority: 1 },
+          { id: 4, currency: 'pvmusd', priority: 2 },
+        ],
+        'veda',
+      ),
+    ).toBeNull();
+  });
+});

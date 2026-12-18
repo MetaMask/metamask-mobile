@@ -15,5 +15,7 @@ ownership lives in [`card-use-cases.md`](card-use-cases.md).
 - **Use when:** a change can approve both vaults, submit a prompt, or create a
   second funding source.
 
-Baanx proof ordering stays on the provider unit tests until Exodus confirms
-that contract.
+Baanx one-transaction, two-report ordering is covered here with mocked HTTP
+and a mocked receipt. That does not show Exodus accepts the same hash for both
+currencies. Rollout still needs staging evidence of both reported allowances
+and the funded vault in the first Money Account slot.

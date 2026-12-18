@@ -40,6 +40,7 @@ import type { ImmersveProviderConfig } from './services/immersve-config';
 import Logger from '../../../../util/Logger';
 import { toTokenMinimalUnit } from '../../../../util/number/bigint';
 import { encodeErc20ApproveCalldata } from './utils/encodeErc20ApproveCalldata';
+import { ethers } from 'ethers';
 
 jest.mock('./CardTokenStore');
 jest.mock('./CardOnboardingStore');
@@ -3529,9 +3530,11 @@ describe('CardController — data pass-throughs', () => {
     function buildLinkMessenger({
       addTransactionBatchResult,
       transactionsStateOverride,
+      receipt,
     }: {
       addTransactionBatchResult?: () => Promise<{ batchId: string }>;
       transactionsStateOverride?: LinkMessengerHandle['transactionsState'];
+      receipt?: unknown;
     } = {}): LinkMessengerHandle {
       const confirmedHandlers: ((meta: unknown) => void)[] = [];
       const failedHandlers: ((payload: unknown) => void)[] = [];
@@ -3600,6 +3603,13 @@ describe('CardController — data pass-throughs', () => {
           }
           if (action === 'TransactionController:getState') {
             return { transactions: transactionsState };
+          }
+          if (action === 'NetworkController:getNetworkClientById') {
+            return {
+              provider: {
+                request: async () => receipt ?? null,
+              },
+            };
           }
           return undefined;
         },
@@ -4516,6 +4526,106 @@ describe('CardController — data pass-throughs', () => {
         await linkPromise;
 
         expect(handle.addTransactionBatchCalls).toHaveLength(1);
+      });
+
+      it('submits both missing Exodus approvals in one atomic batch', async () => {
+        const premium = '0x0000000000000000000000000000000000000333';
+        const amount = toTokenMinimalUnit('10', 6).toString();
+        const approvalLog = new ethers.utils.Interface([
+          'event Approval(address indexed owner, address indexed spender, uint256 value)',
+        ]);
+        const logFor = (
+          token: string,
+        ): { address: string; topics: string[]; data: string } => {
+          const encoded = approvalLog.encodeEventLog('Approval', [
+            MONEY_ACCOUNT_ADDRESS,
+            DELEGATION_CONTRACT,
+            amount,
+          ]);
+          return {
+            address: token,
+            topics: encoded.topics,
+            data: encoded.data,
+          };
+        };
+        const provider = buildMockProvider({
+          prepareMoneyAccountLink: jest.fn().mockResolvedValue({
+            ...defaultLinkPreparation,
+            approvalBatch: 'atomic',
+            context: {
+              approvalTokens: [
+                {
+                  currency: 'veda',
+                  tokenAddress: TOKEN_ADDRESS,
+                  vault: 'standard',
+                },
+                {
+                  currency: 'pvmusd',
+                  tokenAddress: premium,
+                  vault: 'premium',
+                },
+              ],
+              fundedVault: 'premium',
+            },
+            approvals: bothApprovals(premium),
+          }),
+          completeMoneyAccountLink: jest.fn().mockResolvedValue(undefined),
+          readMoneyAccountApprovalAllowances: jest
+            .fn()
+            .mockResolvedValue(zeroAllowances(premium)),
+        });
+        const handle = buildLinkMessenger({
+          receipt: {
+            status: '0x1',
+            logs: [logFor(TOKEN_ADDRESS), logFor(premium)],
+          },
+        });
+        const controller = buildLinkController({
+          provider,
+          messenger: handle.messenger,
+        });
+
+        const sharedHash = `0x${'ab'.repeat(32)}`;
+        const linkPromise = controller.linkMoneyAccountCard({
+          moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
+          delegationAmountHuman: '10',
+          approveBothVaults: true,
+          fundedVault: 'premium',
+        });
+        await waitFor(() => handle.addTransactionBatchCalls.length === 1);
+        handle.emitConfirmed({ hash: sharedHash });
+        await linkPromise;
+
+        expect(handle.addTransactionBatchCalls).toHaveLength(1);
+        expect(handle.addTransactionBatchCalls[0]?.[0]).toEqual(
+          expect.objectContaining({
+            atomic: true,
+            disableSequential: true,
+            transactions: [
+              expect.objectContaining({
+                params: expect.objectContaining({ to: TOKEN_ADDRESS }),
+              }),
+              expect.objectContaining({
+                params: expect.objectContaining({ to: premium }),
+              }),
+            ],
+          }),
+        );
+        expect(provider.completeMoneyAccountLink).toHaveBeenCalledWith(
+          expect.objectContaining({
+            confirmedApprovals: [
+              expect.objectContaining({
+                tokenAddress: TOKEN_ADDRESS,
+                txHash: sharedHash,
+              }),
+              expect.objectContaining({
+                tokenAddress: premium,
+                txHash: sharedHash,
+              }),
+            ],
+          }),
+          mockTokenSet,
+        );
       });
 
       it('does not submit over a conflicting pending approval', async () => {
