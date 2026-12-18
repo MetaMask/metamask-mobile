@@ -83,7 +83,13 @@ const offlineTransaction: Awaited<ReturnType<CollectiblesApiClient['submit']>> =
 
 /** Fixture-backed API responses for UI development; signing is disabled. */
 export class MockCollectiblesApiClient implements CollectiblesApiClient {
-  private readonly collection = createCollection(Date.now());
+  private previewCollection?: ReturnType<typeof createCollection>;
+
+  /** Anchor offer expiry once, when the preview data is first requested. */
+  private get collection(): ReturnType<typeof createCollection> {
+    return (this.previewCollection ??= createCollection(Date.now()));
+  }
+
   private feedStartedAt?: number;
 
   /** Release one sample every five seconds after Just Opened mounts. No timers. */
