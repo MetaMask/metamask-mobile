@@ -4,10 +4,28 @@ import type {
   PredictEvent,
   PredictGame,
   PredictGameStatus,
+  PredictOutcome,
   PredictTeam,
 } from '../../types';
+import { getGameLiveParts } from './soccer';
 
 export type GameSelection = 'away' | 'home';
+
+/** Whether an Outcome represents the draw of a 3-way Game result. */
+export const isDrawOutcome = (
+  outcome: Pick<PredictOutcome, 'gameSelection'>,
+): boolean => outcome.gameSelection === 'draw';
+
+/**
+ * The Outcome's display label: a 3-way draw reads as the localized "Draw"
+ * instead of the Venue's raw label (for example Kalshi's "Tie").
+ */
+export const getGameOutcomeLabel = (
+  outcome: Pick<PredictOutcome, 'label' | 'gameSelection'>,
+): string =>
+  isDrawOutcome(outcome)
+    ? strings('predict_next.event.game_draw_label')
+    : outcome.label;
 
 export type GameTeamOrder = readonly [GameSelection, GameSelection];
 
@@ -141,18 +159,18 @@ export const formatGameStartShort = (
 };
 
 const getStatusLine = (
+  event: PredictEvent,
   game: PredictGame,
-  startsAt: string | undefined,
   variant: GamePresentationVariant,
 ): GameStatusLine => {
+  const { startsAt } = event;
+  const liveParts = getGameLiveParts(event, game);
   if (variant === 'detail') {
     const start =
       game.status === 'scheduled'
         ? formatStart(startsAt, { month: 'short', day: 'numeric' })
         : undefined;
-    const metadata = [start, game.period, game.clock]
-      .filter(Boolean)
-      .join(' · ');
+    const metadata = [start, ...liveParts].filter(Boolean).join(' · ');
     return { label: getStatusLabel(game.status), metadata };
   }
 
@@ -177,7 +195,7 @@ const getStatusLine = (
   }
 
   const metadata = LIVE_METADATA_STATUSES.has(game.status)
-    ? [game.period, game.clock].filter(Boolean).join(' · ')
+    ? liveParts.join(' · ')
     : '';
 
   return { label: getStatusLabel(game.status), metadata };
@@ -203,8 +221,8 @@ export const createGamePresentation = (
     home: getGameTeamPresentation(game, 'home'),
   },
   status: {
-    compact: getStatusLine(game, event.startsAt, 'compact'),
-    featured: getStatusLine(game, event.startsAt, 'featured'),
-    detail: getStatusLine(game, event.startsAt, 'detail'),
+    compact: getStatusLine(event, game, 'compact'),
+    featured: getStatusLine(event, game, 'featured'),
+    detail: getStatusLine(event, game, 'detail'),
   },
 });

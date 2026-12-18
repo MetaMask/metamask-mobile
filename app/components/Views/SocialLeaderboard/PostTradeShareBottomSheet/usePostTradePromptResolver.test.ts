@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import { selectInternalAccounts } from '../../../../selectors/accountsController';
-import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { selectSelectedAccountGroupInternalAccounts } from '../../../../selectors/multichainAccounts/accountTreeController';
 import { selectProfileControllerLinkedEvmAddress } from '../../../../selectors/profileController';
 import {
@@ -20,9 +20,12 @@ jest.mock('react-redux', () => ({
 jest.mock('../../../../selectors/accountsController', () => ({
   selectInternalAccounts: jest.fn(),
 }));
-jest.mock('../../../../selectors/featureFlagController/socialV1', () => ({
-  selectIsSocialV1Enabled: jest.fn(),
-}));
+jest.mock(
+  '../../../../selectors/featureFlagController/socialLeaderboard',
+  () => ({
+    selectSocialLeaderboardEnabled: jest.fn(),
+  }),
+);
 jest.mock(
   '../../../../selectors/multichainAccounts/accountTreeController',
   () => ({
@@ -53,7 +56,7 @@ const mockSelectors = ({
   selectedGroup?: { id: string; address: string }[];
 } = {}) => {
   const values = new Map<unknown, unknown>([
-    [selectIsSocialV1Enabled, enabled],
+    [selectSocialLeaderboardEnabled, enabled],
     [selectProfileControllerLinkedEvmAddress, linkedEvmAddress],
     [selectInternalAccounts, [linkedAccount, otherAccount]],
     [selectSelectedAccountGroupInternalAccounts, selectedGroup],

@@ -84,10 +84,6 @@
       "message": "This site is suggesting a higher network fee than necessary. Edit the network fee to pay less.",
       "edit_action": "Edit network fee"
     },
-    "signed_or_submitted_perps_deposit": {
-      "title": "Deposit in progress",
-      "message": "Wait for the last deposit to finish before making another."
-    },
     "signed_or_submitted_pay_token": {
       "title": "Pending transaction",
       "message": "You have a pending transaction on this network. Wait for it to complete or select a token on another network."
@@ -1904,6 +1900,7 @@
       "retry": "Try again",
       "posting": "Posting...",
       "post_failed": "Couldn't create post. Try again.",
+      "post_failed_position_closed_cutoff": "Positions closed more than 3 hours ago can't be posted.",
       "toast_add_position": "Add a position to post",
       "toast_add_words": "Add a few words to post",
       "linked_account_missing": "Your linked Social account isn't in this wallet.",
@@ -4396,14 +4393,14 @@
     "venue_selector": {
       "button_label": "Choose a prediction market",
       "title": "Choose where to trade",
-      "subtitle": "Each market has its own balance and positions.",
+      "subtitle": "Each has its own balance and positions.",
       "venues": {
         "polymarket": "Polymarket",
         "kalshi": "Kalshi"
       },
       "venue_descriptions": {
-        "polymarket": "Global market that trades in pUSD. Availability depends on your region.",
-        "kalshi": "US-regulated exchange. Trade in USDC after a quick identity check."
+        "polymarket": "Trade in USDC. Not available in all regions.",
+        "kalshi": "Regulated in the US. Trade in USD after you verify your identity."
       }
     },
     "home_sections": {
@@ -4415,6 +4412,7 @@
       "trending": "Trending",
       "football": "Football",
       "basketball": "Basketball",
+      "soccer": "Soccer",
       "tennis": "Tennis",
       "finance": "Finance",
       "politics": "Politics",
@@ -4464,6 +4462,7 @@
       "open_section": "View {{title}}"
     },
     "get_started_banner": {
+      "loading_accessibility_label": "Checking your verification status",
       "get_started": {
         "title": "Get started in a few steps",
         "description": "Verify your identity and sign in with Kalshi to trade prediction markets.",
@@ -4590,17 +4589,24 @@
         "rushing_yards": "Rushing yards",
         "receiving_yards": "Receiving yards",
         "passing_yards": "Passing yards",
-        "full_game": "Full game",
-        "first_half": "1st half",
-        "second_half": "2nd half",
-        "q1": "1st quarter",
-        "q2": "2nd quarter",
-        "q3": "3rd quarter",
-        "q4": "4th quarter",
+        "full_game": "Full Game",
+        "first_half": "1st Half",
+        "second_half": "2nd Half",
+        "q1": "1st Quarter",
+        "q2": "2nd Quarter",
+        "q3": "3rd Quarter",
+        "q4": "4th Quarter",
         "match_lines": "Match lines",
         "sets": "Sets",
         "games": "Games",
-        "match_winner": "Match winner"
+        "match_winner": "Match winner",
+        "soccer": {
+          "match_result": "Match result",
+          "total_goals": "Total goals",
+          "goal_spread": "Goal spread",
+          "both_teams_to_score": "Both teams to score",
+          "regulation": "Regulation"
+        }
       },
       "tennis": {
         "serving": "serving",
@@ -4631,6 +4637,10 @@
       "game_quote_price_unavailable_accessibility_label": "{{team}}, price unavailable",
       "card_volume_label": "${{volume}} vol.",
       "game_draw_label": "Draw",
+      "game_draw_badge": "X",
+      "soccer_period": {
+        "half_time": "Half-time"
+      },
       "game_status": {
         "scheduled": "Scheduled",
         "delayed": "Delayed",
@@ -6196,7 +6206,18 @@
       "buyback_rate": "Buyback rate",
       "avg_card_value": "Avg. card value",
       "top_card": "Top card",
-      "info_provided_by": "All information provided by"
+      "info_provided_by": "All information provided by",
+      "load_error": "Couldn't load this pack. Try again later.",
+      "in_this_pack": "In this pack",
+      "cards_error": "Couldn't load the cards in this pack.",
+      "cards_more_error": "Couldn't load more cards.",
+      "cards_empty": "No cards in this pack right now.",
+      "retry": "Try again",
+      "buyback_rate_info": "Sell any card back for {{rate}} of its market value. This is what you get back, not your odds.",
+      "packs_opened_since_epic": {
+        "one": "{{count}} pack opened since last Epic",
+        "other": "{{count}} packs opened since last Epic"
+      }
     },
     "revealed_card": {
       "unnamed": "Collectible card",
@@ -6218,6 +6239,33 @@
       "card_safe": "Your card is safe in your collection.",
       "retry": "Try again"
     },
+    "card_details": {
+      "more_actions": "More actions",
+      "details": "Card details",
+      "set": "Set",
+      "grading": "Grading",
+      "grading_company": "Grading company",
+      "grading_id": "Grading ID",
+      "token_details": "Token details",
+      "token_id": "Token ID",
+      "token_standard": "Token standard",
+      "copy_token_id": "Copy token ID",
+      "owner": "Owner",
+      "copy_owner": "Copy owner address",
+      "open_pack": "Open pack",
+      "copied": "Copied",
+      "hours_left": "{{count}}h left to accept buyback",
+      "minutes_left": "{{count}}m left to accept buyback",
+      "replay_reveal": "Replay reveal",
+      "transfer": "Transfer",
+      "options": "Options",
+      "transfer_description": "Send item to a Solana address",
+      "redeem": "Redeem",
+      "redeem_description": "Get physical item shipped to you",
+      "marketplace": "Marketplace",
+      "marketplace_description": "List your item on secondary marketplace",
+      "replay_reveal_description": "Doesn't change your item or its value"
+    },
     "sold_card": {
       "sold": "Sold",
       "received": "You received {{amount}} USDC",
@@ -6233,13 +6281,33 @@
       },
       "all_prices": "All prices",
       "lowest_price": "Lowest price",
+      "highest_price": "Highest price",
+      "most_popular": "Most popular",
+      "epic_hunt": "Highest probability",
       "filter_sort": "{{filter}} · {{sort}}",
-      "filter": "Filter packs",
-      "sort": "Sort packs",
+      "filter_sort_with_price": "{{countLabel}} · {{sort}} · {{priceRange}}",
+      "price_summary": {
+        "under": "Under ${{lower}}",
+        "over": "Over ${{upper}}"
+      },
       "open_price": "Open · {{price}}",
       "open_pack_price": "Open {{name}}, {{price}}",
       "tile_label": "{{name}}, {{opens}}",
-      "empty": "No packs available right now"
+      "empty": "No packs available right now",
+      "no_results": "No packs match your search or filters",
+      "error": "Couldn't load packs"
+    },
+    "filter_and_sort": {
+      "title": "Filter and sort",
+      "price": "Price",
+      "sort_by": "Sort by",
+      "price_range": {
+        "under": "<${{lower}}",
+        "between": "${{lower}}-${{upper}}",
+        "over": ">${{upper}}"
+      },
+      "clear": "Clear",
+      "apply": "Apply"
     },
     "carousel": {
       "powered_by": "Powered by",
@@ -6268,8 +6336,12 @@
         "other": "{{formattedCount}} items"
       },
       "newest": "Newest",
-      "filter": "Filter cards",
-      "sort": "Sort cards",
+      "oldest": "Oldest",
+      "highest_value": "Highest value",
+      "lowest_value": "Lowest value",
+      "rarity": "Rarity",
+      "grade": "Grade",
+      "name": "A–Z",
       "card_label": "{{name}}, {{value}}",
       "buyback_hours": "Buyback · {{count}}h left",
       "buyback_minutes": "Buyback · {{count}}m left",
@@ -6456,7 +6528,6 @@
     "metamask_orange": "MetaMask Orange",
     "join_metamask_orange": "Join MetaMask Orange",
     "orange_banner_subtitle": "Higher APY, lower trading fees, and more",
-    "priority": "Priority",
     "buy": "Buy",
     "scan": "Scan"
   },
@@ -9031,6 +9102,8 @@
     "erc1155_received_title": "NFT received",
     "default_message_title": "MetaMask",
     "default_message_description": "Tap to view",
+    "switched_account_toast_title": "Switched to {{accountName}}",
+    "switched_account_toast_description": "We changed your active account to view this page.",
     "feature_gate": {
       "price_alerts": {
         "title": "Don't miss a price alert",
@@ -10842,6 +10915,11 @@
     "balance_no_account": "No MetaMask Money account found",
     "balance_hide_hint": "Hides your balance",
     "balance_show_hint": "Shows your balance",
+    "srp_backup_banner": {
+      "title": "Back up your Secret Recovery Phrase",
+      "description": "You’ll need it to access MetaMask Money on new devices.",
+      "cta": "Back up now"
+    },
     "onboarding": {
       "step_1": {
         "title": "Earn up to {{apy}}% APY",
@@ -11053,7 +11131,8 @@
       "estimated_monthly": "Monthly",
       "estimated_lifetime": "Lifetime",
       "monthly_info_label": "Monthly earnings info",
-      "lifetime_info_label": "Lifetime earnings info"
+      "lifetime_info_label": "Lifetime earnings info",
+      "loading_earnings": "Loading earnings"
     },
     "how_it_works": {
       "title": "How it works",
@@ -11415,7 +11494,7 @@
       "faq_q3": "Who controls my funds in MetaMask Money?",
       "faq_a3": "You do. MetaMask is self-custodial, so MetaMask can't access, freeze, or move your funds. That's what sets us apart from banks and custodial crypto platforms. No third party holds your funds. MetaMask Money is tied to your primary Secret Recovery Phrase, so back it up and keep it somewhere safe. Importing an account with a Private Key won't restore MetaMask Money. If you lose your primary Secret Recovery Phrase, you lose access to your MetaMask Money funds.",
       "faq_q11": "Which Secret Recovery Phrase is MetaMask Money tied to?",
-      "faq_a11": "MetaMask Money is tied to your primary Secret Recovery Phrase. That's the first one in your wallet: the one you created when you set up MetaMask, or the first one you imported. Adding funds from an account on a different Secret Recovery Phrase doesn't change this. Back up your primary Secret Recovery Phrase and keep it somewhere safe. If you lose it, you lose access to your MetaMask Money funds.",
+      "faq_a11": "MetaMask Money is tied to your primary Secret Recovery Phrase. That's the first one in your wallet: the one you created or imported when you first set up MetaMask. Adding funds from an account on a different Secret Recovery Phrase doesn't change this. Back up your primary Secret Recovery Phrase and keep it somewhere safe. If you lose it, you lose access to your MetaMask Money funds.",
       "faq_q12": "I reinstalled MetaMask and my MetaMask Money balance is gone. What happened?",
       "faq_a12": "MetaMask Money only shows funds for your primary Secret Recovery Phrase. If you restored your wallet with a different one first, you'll see a different MetaMask Money. To get your balance back, reinstall MetaMask and import your primary Secret Recovery Phrase first. Importing an account with a Private Key won't restore MetaMask Money.",
       "faq_q4": "What fees does MetaMask Money charge?",
@@ -11811,7 +11890,6 @@
       "network_fee": "Network fee",
       "bridge_fee": "Bridge provider fee",
       "provider_fee": "Provider fee",
-      "lighter_fee": "Lighter fee",
       "sending": "Sending"
     },
     "title": {
@@ -12446,6 +12524,8 @@
     "quote_stream_complete_retry": "Unable to get a quote right now. Try again.",
     "quote_stream_complete_amount_too_high": "No quotes available. Try a smaller amount.",
     "quote_stream_complete_amount_too_low": "No quotes available. Try a larger amount.",
+    "quote_stream_complete_money_account_operation": "Use MetaMask Money to add funds or withdraw {{symbol}} on {{networkName}}.",
+    "quote_stream_complete_money_account_operation_cta": "Go to MetaMask Money",
     "quote_stream_complete_slippage_too_high": "Slippage is too high. Try lowering your slippage setting.",
     "quote_stream_complete_slippage_too_low": "Slippage is too low. Try increasing your slippage setting.",
     "quote_stream_complete_token_not_supported": "This token isn't supported. Try using a different token.",
@@ -13895,7 +13975,7 @@
     "rebate": {
       "banner": "You’re getting {{percent}}% back on fees",
       "tooltip_title": "Trading Rewards",
-      "tooltip_content": "Get {{percent}}% of the MetaMask fee on this trade back as a reward, paid in mUSD to your Money account. Network fees aren’t included. See the Rewards tab for details."
+      "tooltip_content": "Get {{percent}}% of the MetaMask fee on this trade back as a reward, paid in mUSD to MetaMask Money. Network fees aren’t included. See the Rewards tab for details."
     },
     "auth_fail_title": "Unknown error.",
     "auth_fail_description": "An unknown error occurred while authenticating this account with MetaMask Rewards. Try again later.",
@@ -14510,7 +14590,7 @@
       "title": "Earn rewards",
       "musd_money_title": "Earn up to {{percentage}}% APY",
       "musd_disclaimer_accessibility_label": "mUSD APY disclaimer",
-      "musd_subtitle": "Money accounts are here"
+      "musd_subtitle": "MetaMask Money is here"
     },
     "campaigns_view": {
       "title": "Campaigns",
@@ -15287,22 +15367,23 @@
     "membership": {
       "header_title": "Manage membership",
       "title": "Your plan",
+      "status": "Status",
       "plan": "Plan",
-      "membership_value": "Membership value",
+      "membership_value": "Your benefits",
       "payment_details": "Payment details",
       "total": "Total",
-      "total_with_original_a11y": "Was {{original}}, now {{total}}",
       "paying_with": "Paying with",
       "money_account": "MetaMask Money",
       "renews_on": "Renews on",
       "billed_on": "Billed on",
       "ends_on": "Ends on",
       "ended_on": "Ended on",
-      "saved_per_year": "Saved {{amount}} a year",
       "manage": "Manage plan",
       "invoices": "Billing history",
       "invoices_in_progress": "Opening billing history",
       "invoices_failed": "We couldn't open your billing history. Try again.",
+      "withdraw_from_contract": "Withdraw from contract",
+      "withdraw_from_contract_description": "Within 14 days of joining. Full refund.",
       "cancel_membership": "Cancel membership",
       "cancel_not_allowed": "Cancellation isn't available right now.",
       "resume_membership": "Resume membership",

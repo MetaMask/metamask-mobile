@@ -8,7 +8,7 @@ import { UIComponent, UIComponentFactory } from './types';
 import { TemplateConfirmation } from '../../SnapDialogApproval/SnapDialogApproval';
 import { ButtonVariant } from '@metamask/design-system-react-native';
 import { mapTextToTemplate } from '../utils';
-import { NonEmptyArray } from '@metamask/utils';
+import { NonEmptyArray } from '@metamask/type-utils';
 
 export const DEFAULT_FOOTER = {
   element: 'Box',

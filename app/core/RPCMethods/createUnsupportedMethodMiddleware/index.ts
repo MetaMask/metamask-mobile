@@ -2,7 +2,8 @@ import { rpcErrors } from '@metamask/rpc-errors';
 import type { JsonRpcMiddleware } from '@metamask/json-rpc-engine';
 
 import { UNSUPPORTED_RPC_METHODS } from '../utils';
-import { Json, JsonRpcParams } from '@metamask/utils';
+import { JsonRpcParams } from '@metamask/utils';
+import { Json } from '@metamask/type-utils';
 
 /**
  * Create a middleware that rejects explicitly unsupported RPC methods with the

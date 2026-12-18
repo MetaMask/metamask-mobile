@@ -1,7 +1,7 @@
 import React from 'react';
 import { AssetLoader } from '.';
 import renderWithProvider from '../../../util/test/renderWithProvider';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { screen } from '@testing-library/react-native';
 
 const mockDispatch = jest.fn();

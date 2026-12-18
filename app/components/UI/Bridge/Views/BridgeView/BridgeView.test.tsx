@@ -242,13 +242,14 @@ jest.mock('../../../../../selectors/bridge', () => ({
 
 jest.mock(
   '../../../../../selectors/featureFlagController/gasFeesSponsored',
-  () => ({
-    getGasFeesSponsoredNetworkEnabled: jest.fn(
-      () => (chainId: string) =>
-        // Return true for Polygon (0x89) to test sponsored quotes
-        chainId === '0x89',
-    ),
-  }),
+  () => {
+    const isEnabled = (chainId: string) =>
+      // Return true for Polygon (0x89) to test sponsored quotes
+      chainId === '0x89';
+    return {
+      getGasFeesSponsoredNetworkEnabled: jest.fn(() => isEnabled),
+    };
+  },
 );
 
 const mockNavigate = jest.fn();
@@ -1168,7 +1169,7 @@ describe('BridgeView', () => {
               image: '',
               name: 'Token A',
               symbol: 'TKA',
-              rwaData: { instrumentType: 'stock' } as BridgeToken['rwaData'],
+              rwaData: { instrumentType: 'stock' },
             },
             destToken: {
               address: '0x0000000000000000000000000000000000000002',
@@ -1705,14 +1706,23 @@ describe('BridgeView', () => {
           isExpired: false,
           needsNewQuote: false,
         };
+        jest
+          .mocked(useBridgeQuoteData as unknown as jest.Mock)
+          .mockImplementation(() => quoteData);
+        // New object required: lodash merge in createBridgeTestState can reuse
+        // the in-store BridgeController ref, so useSelector would skip the update.
         Object.assign(Engine, {
           state: {
-            BridgeController: createBridgeTestState({
-              bridgeControllerOverrides: {
-                quotes: [],
-                quotesLastFetched: null,
-              },
-            }).engine.backgroundState.BridgeController,
+            BridgeController: {
+              ...createBridgeTestState({
+                bridgeControllerOverrides: {
+                  quotes: [],
+                  quotesLastFetched: null,
+                },
+              }).engine.backgroundState.BridgeController,
+              quotes: [],
+              quotesLastFetched: null,
+            },
           },
         });
         act(() => {
@@ -2072,7 +2082,7 @@ describe('BridgeView', () => {
         sourceToken: mockDeepLinkSourceToken,
         destToken: mockDeepLinkDestToken,
         sourceAmount: '1000000',
-      } as BridgeRouteParams;
+      };
 
       // Update the mock state to include the deep link tokens and amount
       const testState = {
@@ -3057,7 +3067,9 @@ describe('BridgeView', () => {
       });
     };
 
-    const settlePager = (getByTestId: (testID: string) => ReactTestInstance) =>
+    const settlePager = async (
+      getByTestId: (testID: string) => ReactTestInstance,
+    ) =>
       firePagerEvent(getByTestId, 'pageScrollStateChanged', {
         pageScrollState: 'idle',
       });

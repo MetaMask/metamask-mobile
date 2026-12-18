@@ -10,7 +10,6 @@ import { MfaFlowError } from '../../../../../util/identity/mfa/engine/errors';
 import { selectKycSessionStatus } from '../../../../../selectors/kycController';
 import { selectNeobankMarkets } from '../../../../../selectors/featureFlagController/moneyAccount';
 import { selectHasKalshiKycData } from '../../../../UI/KYC/Kalshi/selectHasKalshiKycData';
-import { resetKalshiKycState } from '../../../../UI/KYC/Kalshi/resetKalshiKycState';
 import { strings } from '../../../../../../locales/i18n';
 import { SECURITY_SETTINGS_DELETE_IDENTITY_DATA_BUTTON } from '../SecuritySettings.constants';
 
@@ -50,17 +49,12 @@ jest.mock('../../../../UI/KYC/Kalshi/selectHasKalshiKycData', () => ({
   selectHasKalshiKycData: jest.fn(),
 }));
 
-jest.mock('../../../../UI/KYC/Kalshi/resetKalshiKycState', () => ({
-  resetKalshiKycState: jest.fn(),
-}));
-
 const mockDeleteEncryptedStorage = jest.mocked(
   Engine.context.KycController.deleteEncryptedStorage,
 );
 const mockSelectKycSessionStatus = jest.mocked(selectKycSessionStatus);
 const mockSelectNeobankMarkets = jest.mocked(selectNeobankMarkets);
 const mockSelectHasKalshiKycData = jest.mocked(selectHasKalshiKycData);
-const mockResetKalshiKycState = jest.mocked(resetKalshiKycState);
 
 const AAL2_TOKEN = 'aal2-token';
 
@@ -102,7 +96,6 @@ describe('DeleteIdentityData', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockDeleteEncryptedStorage.mockResolvedValue(undefined);
-    mockResetKalshiKycState.mockReset();
     mockVerifyOrEnroll.mockResolvedValue({
       token: { accessToken: AAL2_TOKEN },
     });
@@ -210,48 +203,47 @@ describe('DeleteIdentityData', () => {
       ['a Kalshi customer', 'kalshi'],
       ['a neobank and Kalshi customer', 'both'],
     ] as const)(
-      'confirms, deletes and resets Kalshi state for %s',
+      'confirms and deletes only the encrypted data for %s',
       async (_name, customer) => {
         const alerts = await confirmDeletion(customer);
 
         expect(mockDeleteEncryptedStorage).toHaveBeenCalledWith({
           aal2Token: AAL2_TOKEN,
         });
-        expect(mockResetKalshiKycState).toHaveBeenCalledTimes(1);
-        expect(alerts).toEqual([
-          ['Delete identity data?', 'This cannot be undone.'],
+        expect(alerts).toMatchInlineSnapshot(`
           [
-            'Identity data deleted',
-            'Your encrypted identity verification data has been deleted.',
-          ],
-        ]);
+            [
+              "Delete identity data?",
+              "This cannot be undone.",
+            ],
+            [
+              "Identity data deleted",
+              "Your encrypted identity verification data has been deleted.",
+            ],
+          ]
+        `);
       },
     );
 
-    it('does not reset Kalshi state when deletion fails', async () => {
+    it('reports the failure when deletion fails', async () => {
       mockDeleteEncryptedStorage.mockRejectedValue(
         new Error('deletion failed'),
       );
 
       const alerts = await confirmDeletion('both');
 
-      expect(mockResetKalshiKycState).not.toHaveBeenCalled();
-      expect(alerts[1]).toEqual([
-        "Couldn't delete identity data",
-        expect.any(String),
-      ]);
-    });
-
-    it('still reports success and logs when resetting Kalshi state fails', async () => {
-      const resetError = new Error('reset failed');
-      mockResetKalshiKycState.mockImplementation(() => {
-        throw resetError;
-      });
-
-      const alerts = await confirmDeletion('both');
-
-      expect(Logger.error).toHaveBeenCalledWith(resetError, expect.any(String));
-      expect(alerts[1]).toEqual(['Identity data deleted', expect.any(String)]);
+      expect(alerts).toMatchInlineSnapshot(`
+        [
+          [
+            "Delete identity data?",
+            "This cannot be undone.",
+          ],
+          [
+            "Couldn't delete identity data",
+            "Something went wrong. Please try again.",
+          ],
+        ]
+      `);
     });
   });
 });

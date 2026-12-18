@@ -30,7 +30,7 @@ import type {
   SeedlessOnboardingControllerResetPasswordWithVaultKeysAction,
   SeedlessOnboardingControllerRunMigrationsAction,
 } from '@metamask/seedless-onboarding-controller';
-import { bytesToHex } from '@metamask/utils';
+import { bytesToHex } from '@metamask/byte-utils';
 import Logger from '../../../util/Logger';
 import { createSiweIdentifier } from '../../Engine/controllers/mfa-recovery-controller/auth/identifier-auth-provider';
 import { mintLockedAal2Token } from '../lockedApproval';
