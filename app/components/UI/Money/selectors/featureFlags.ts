@@ -284,6 +284,17 @@ export const selectMoneyEarningSectionEnabledFlag = createSelector(
   },
 );
 
+export const selectIsMoneySrpBackUpBannerEnabled = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags) => {
+    const localFlag = process.env.MM_MONEY_SRP_BACKUP_BANNER_ENABLED === 'true';
+    const remoteFlag =
+      remoteFeatureFlags?.moneyAccountMoneySrpBackUpBannerEnabled as unknown as VersionGatedFeatureFlag;
+
+    return validatedVersionGatedFeatureFlag(remoteFlag) ?? localFlag;
+  },
+);
+
 export const selectIsMoneyEarningsHistoryEnabledFlag = createSelector(
   selectRemoteFeatureFlags,
   (remoteFeatureFlags) => {

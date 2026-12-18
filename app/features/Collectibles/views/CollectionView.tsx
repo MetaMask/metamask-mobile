@@ -1,10 +1,8 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import { FlashList } from '@shopify/flash-list';
 import {
-  ButtonIcon,
   FontFamily,
-  IconName,
   TabEmptyState,
   Text,
   TextColor,
@@ -25,12 +23,14 @@ import { useCollectionCards } from '../hooks/useCollectionCards';
 import { useAnnounce } from '../hooks/useAnnounce';
 import { useCurrentTime } from '../hooks/useCurrentTime';
 import {
+  collectionSorts,
+  defaultCollectionFilters,
   getBuybackLabel,
   getCollectionValue,
-  searchCardsByName,
-  sortNewestFirst,
+  getVisibleCollectionCards,
 } from '../utils/collection';
-import { PackCategoryFilter } from '../components/PackCategoryFilter';
+import { FilterAndSortControl } from '../components/filters/FilterAndSortControl';
+import { PackCategoryFilter } from '../components/filters/PackCategoryFilter';
 import { CardTile } from '../components/CardTile';
 import { CollectionSkeleton } from '../components/CollectionSkeleton';
 import { View } from '#app/components/UI/primitives/View';
@@ -72,31 +72,21 @@ export function CollectionView({ jumpTo }: Props) {
 
   const [query, setQuery] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>();
+  const [filters, setFilters] = useState(defaultCollectionFilters);
   const activeCategoryId = categories.some(
     (category) => category.id === selectedCategoryId,
   )
     ? selectedCategoryId
     : undefined;
-  const cardsInCategory = activeCategoryId
-    ? (cards ?? []).filter((card) => card.categoryId === activeCategoryId)
-    : (cards ?? []);
-
-  const visibleCards = searchCardsByName(
-    sortNewestFirst(cardsInCategory),
-    query,
+  const visibleCards = useMemo(
+    () =>
+      getVisibleCollectionCards(cards ?? [], filters, query, activeCategoryId),
+    [cards, filters, query, activeCategoryId],
   );
   const value = cards
     ? formatCurrency(getCollectionValue(cards), 'USD')
     : strings('collectibles.collection.no_value');
   const emptyMessage = getEmptyMessage(cards, isError);
-  const filterButton = (
-    <ButtonIcon
-      iconName={IconName.Customize}
-      accessibilityLabel={`${strings('collectibles.collection.filter')}, ${strings('collectibles.collection.sort')}`}
-      testID={collectiblesTestIds.collectionFilterButton}
-    />
-  );
-
   useAnnounce(!isPending && !visibleCards.length, emptyMessage);
 
   function openCard(card: CollectiblesCard) {
@@ -161,29 +151,30 @@ export function CollectionView({ jumpTo }: Props) {
         {value}
       </Text>
 
-      <View className="flex-row items-center gap-2">
-        <TextFieldSearch
-          className="min-w-0 flex-1"
-          value={query}
-          onChangeText={setQuery}
-          placeholder={strings('collectibles.collection.search')}
-          inputAccessibilityLabel={strings('collectibles.collection.search')}
-          onPressClearButton={() => setQuery('')}
-          inputProps={{ testID: collectiblesTestIds.collectionSearch }}
-        />
-        {categories.length === 0 ? filterButton : null}
-      </View>
+      <TextFieldSearch
+        value={query}
+        onChangeText={setQuery}
+        placeholder={strings('collectibles.collection.search')}
+        inputAccessibilityLabel={strings('collectibles.collection.search')}
+        onPressClearButton={() => setQuery('')}
+        inputProps={{ testID: collectiblesTestIds.collectionSearch }}
+      />
 
-      {categories.length > 0 ? (
-        <View className="flex-row items-center gap-2">
-          <PackCategoryFilter
-            categories={categories}
-            selectedId={activeCategoryId}
-            onSelect={setSelectedCategoryId}
-          />
-          {filterButton}
-        </View>
-      ) : null}
+      <View className="flex-row items-center gap-2">
+        <PackCategoryFilter
+          categories={categories}
+          selectedId={activeCategoryId}
+          onSelect={setSelectedCategoryId}
+        />
+        <FilterAndSortControl
+          filters={filters}
+          defaultSort={defaultCollectionFilters.sort}
+          sortOptions={collectionSorts}
+          wrapSortOptions
+          getSortLabel={(sort) => strings(`collectibles.collection.${sort}`)}
+          onChange={setFilters}
+        />
+      </View>
 
       <Text
         variant={TextVariant.BodySm}
@@ -195,7 +186,7 @@ export function CollectionView({ jumpTo }: Props) {
             count: visibleCards.length,
             formattedCount: formatNumber(visibleCards.length),
           }),
-          sort: strings('collectibles.collection.newest'),
+          sort: strings(`collectibles.collection.${filters.sort}`),
         })}
       </Text>
     </View>
@@ -208,6 +199,7 @@ export function CollectionView({ jumpTo }: Props) {
       renderItem={renderItem}
       keyExtractor={keyExtractor}
       extraData={now}
+      keyboardShouldPersistTaps="handled"
       maintainVisibleContentPosition={{ disabled: true }}
       ListHeaderComponent={header}
       ListEmptyComponent={renderEmpty()}

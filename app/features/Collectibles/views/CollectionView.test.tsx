@@ -8,6 +8,7 @@ import walletCards from '#app/features/Collectibles/services/clients/fixtures/wa
 import type { CollectiblesCard } from '#app/features/Collectibles/types/collectibles';
 import { collectiblesRoutes } from '#app/features/Collectibles/routeNames';
 import { CollectionView } from '#app/features/Collectibles/views/CollectionView';
+import { priceLimits } from '#app/features/Collectibles/utils/price';
 
 const baseCard = walletCards.items[0] as CollectiblesCard;
 
@@ -194,7 +195,7 @@ describe('CollectionView', () => {
       screen.queryByTestId(collectiblesTestIds.collectionTile('poke')),
     ).not.toBeOnTheScreen();
     expect(
-      screen.getByTestId(collectiblesTestIds.collectionFilterButton),
+      screen.getByLabelText(strings('collectibles.filter_and_sort.title')),
     ).toBeOnTheScreen();
     expect(
       screen.queryByTestId(collectiblesTestIds.collectionSortButton),
@@ -214,6 +215,45 @@ describe('CollectionView', () => {
     ).toBeOnTheScreen();
     expect(
       screen.queryByTestId(collectiblesTestIds.collectionTile('card-1')),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('applies the Collection price range and sort from the shared sheet', () => {
+    render(<CollectionView />);
+
+    fireEvent.press(
+      screen.getByLabelText(strings('collectibles.filter_and_sort.title')),
+    );
+    fireEvent.press(
+      screen.getByText(
+        strings('collectibles.filter_and_sort.price_range.under', priceLimits),
+      ),
+    );
+    fireEvent.press(
+      screen.getByRole('button', {
+        name: strings('collectibles.collection.lowest_value'),
+      }),
+    );
+    fireEvent.press(
+      screen.getByText(strings('collectibles.filter_and_sort.apply')),
+    );
+
+    expect(
+      screen.getByLabelText(strings('collectibles.filter_and_sort.title')),
+    ).toBeSelected();
+    expect(
+      screen.getByTestId(collectiblesTestIds.collectionFilterSortLine),
+    ).toHaveTextContent(
+      strings('collectibles.packs.filter_sort', {
+        filter: strings('collectibles.collection.item_count', {
+          count: 2,
+          formattedCount: '2',
+        }),
+        sort: strings('collectibles.collection.lowest_value'),
+      }),
+    );
+    expect(
+      screen.queryByTestId(collectiblesTestIds.collectionTile('card-4')),
     ).not.toBeOnTheScreen();
   });
 
