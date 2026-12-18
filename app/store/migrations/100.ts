@@ -1,6 +1,6 @@
 import { captureException } from '@sentry/react-native';
 import { ensureValidState } from './util';
-import { isObject } from '@metamask/utils';
+import { isObject } from '@metamask/type-utils';
 import { BridgeStatusControllerState } from '@metamask/bridge-status-controller';
 import { isSolanaChainId } from '@metamask/bridge-controller';
 

@@ -8,7 +8,7 @@ import {
 import type {
   CollectiblesApiDataServiceMessenger,
   CollectiblesApiDataServiceEvents,
-} from '../../../components/UI/Collectibles/services/data-services/CollectiblesApiDataService';
+} from '#app/features/Collectibles/services/data-services/CollectiblesApiDataService';
 import { getCollectiblesApiDataServiceMessenger } from './collectibles-data-services-messenger';
 
 /** Granular cache event of one PackPartner read, by query hash. */

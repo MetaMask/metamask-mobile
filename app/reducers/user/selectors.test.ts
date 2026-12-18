@@ -17,6 +17,7 @@ import {
   selectOnboardingStepperProgress,
   selectBridgeLimitTabSeen,
   selectBridgeRecurringTabSeen,
+  selectMoneyAccountSrpBackupBannerDismissed,
 } from './selectors';
 import { ChartType } from '../../components/UI/Charts/AdvancedChart/AdvancedChart.types';
 import { DEFAULT_TOKEN_OVERVIEW_CHART_INTERVAL } from '../../components/UI/AssetOverview/Price/tokenOverviewChart.constants';
@@ -38,6 +39,7 @@ const mockState = {
     onboardingStepperProgress: {} as Record<string, number>,
     bridgeLimitTabSeen: false,
     bridgeRecurringTabSeen: false,
+    moneyAccountSrpBackupBannerDismissed: false,
   },
 };
 
@@ -229,6 +231,29 @@ describe('user state selectors', () => {
       );
 
       expect(result.current).toEqual({});
+    });
+  });
+
+  describe('selectMoneyAccountSrpBackupBannerDismissed', () => {
+    it('returns true when the banner has been dismissed', () => {
+      mockState.user.moneyAccountSrpBackupBannerDismissed = true;
+
+      const { result } = renderHook(() =>
+        useSelector(selectMoneyAccountSrpBackupBannerDismissed),
+      );
+
+      expect(result.current).toBe(true);
+    });
+
+    it('defaults to false when dismissal state is not set', () => {
+      // @ts-expect-error - Testing undefined persisted state
+      mockState.user.moneyAccountSrpBackupBannerDismissed = undefined;
+
+      const { result } = renderHook(() =>
+        useSelector(selectMoneyAccountSrpBackupBannerDismissed),
+      );
+
+      expect(result.current).toBe(false);
     });
   });
 

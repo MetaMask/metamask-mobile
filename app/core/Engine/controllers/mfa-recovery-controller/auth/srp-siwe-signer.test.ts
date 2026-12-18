@@ -1,7 +1,7 @@
 import { mnemonicToSeed } from '@metamask/key-tree';
 import { personalSign, recoverPersonalSignature } from '@metamask/eth-sig-util';
 import type { KeyringControllerState } from '@metamask/keyring-controller';
-import { bytesToHex, hexToBytes, stringToBytes } from '@metamask/utils';
+import { bytesToHex, hexToBytes, stringToBytes } from '@metamask/byte-utils';
 import { secp256k1 } from '@noble/curves/secp256k1';
 import { keccak_256 as keccak256 } from '@noble/hashes/sha3';
 // Not in the package `exports` map; imported by path to compare against the

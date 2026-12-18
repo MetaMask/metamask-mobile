@@ -662,8 +662,10 @@ describe('Feed Screens from the Venue catalog', () => {
     const awards = new Promise<FeedResponseValue>((resolve) => {
       resolveAwards = resolve;
     });
+    const allEvent = makeEvent('culture-all-event', 'Culture top');
     const peopleEvent = makeEvent('culture-people-event', 'Culture headline');
     configureFeeds({
+      culture: [allEvent],
       'culture-awards': awards,
       'culture-people': [peopleEvent],
     });
@@ -1809,5 +1811,254 @@ describe('PredictFeedScreen', () => {
     });
 
     expect(liveDataCalls()).toEqual([]);
+  });
+});
+
+describe('Empty initial tab fallback', () => {
+  const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
+  const soccerTabs = [
+    { id: 'champions-league', title: 'Champions League', feed: 'soccer-ucl' },
+    { id: 'premier-league', title: 'Premier League', feed: 'soccer-epl' },
+    { id: 'la-liga', title: 'La Liga', feed: 'soccer-laliga' },
+  ];
+  const configureSoccerCatalog = () =>
+    configurePredictNextCatalog({
+      ...KALSHI_STATIC_VENUE_CATALOG,
+      categories: [...KALSHI_STATIC_VENUE_CATALOG.categories, 'soccer'],
+      feeds: {
+        ...KALSHI_STATIC_VENUE_CATALOG.feeds,
+        soccer: 'soccer-ucl',
+        'soccer-ucl': 'soccer-ucl',
+        'soccer-epl': 'soccer-epl',
+        'soccer-laliga': 'soccer-laliga',
+      },
+      screens: [
+        ...KALSHI_STATIC_VENUE_CATALOG.screens,
+        { id: 'soccer', title: 'Soccer', tabs: soccerTabs },
+      ],
+    });
+
+  beforeEach(() => {
+    messengerCall.mockReset();
+    netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    configureSoccerCatalog();
+  });
+
+  afterEach(() => {
+    netInfoMock.__resetMockNetInfo();
+  });
+
+  it('defaults to the first league tab with events when the opening tab is empty', async () => {
+    const laLigaMatch = makeEvent('sevilla-santander', 'Sevilla vs Santander');
+    configureFeeds({
+      'soccer-ucl': [],
+      'soccer-epl': [],
+      'soccer-laliga': [laLigaMatch],
+    });
+
+    const view = renderPredictFeedScreen({
+      venueId: KALSHI_VENUE_ID,
+      feedScreenId: 'soccer',
+      selectedTabId: 'champions-league',
+      categoryFeedId: 'soccer',
+    });
+
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, laLigaMatch.id),
+    );
+    expect(
+      view.getByTestId(
+        PredictHomeTestIds.event(KALSHI_VENUE_ID, laLigaMatch.id),
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      view.getByTestId(PredictFeedScreenTestIds.tab('la-liga')).props
+        .accessibilityState,
+    ).toEqual({ selected: true });
+  });
+
+  it('stays on the empty opening tab when the user returns to it after fallback', async () => {
+    const laLigaMatch = makeEvent('sevilla-santander', 'Sevilla vs Santander');
+    configureFeeds({
+      'soccer-ucl': [],
+      'soccer-epl': [],
+      'soccer-laliga': [laLigaMatch],
+    });
+    const view = renderPredictFeedScreen({
+      venueId: KALSHI_VENUE_ID,
+      feedScreenId: 'soccer',
+      selectedTabId: 'champions-league',
+      categoryFeedId: 'soccer',
+    });
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, laLigaMatch.id),
+    );
+
+    fireEvent.press(
+      view.getByTestId(PredictFeedScreenTestIds.tab('champions-league')),
+    );
+    await view.findByTestId(PredictFeedScreenTestIds.EMPTY);
+    expect(view.getByTestId(PredictFeedScreenTestIds.EMPTY)).toBeOnTheScreen();
+    expect(
+      view.getByTestId(PredictFeedScreenTestIds.tab('champions-league')).props
+        .accessibilityState,
+    ).toEqual({ selected: true });
+  });
+
+  it('stays on the opening tab when its refresh replaces an empty cached page with events', async () => {
+    let resolveUcl: (value: FeedResponseValue) => void = () => undefined;
+    const pendingUcl = new Promise<FeedResponseValue>((resolve) => {
+      resolveUcl = resolve;
+    });
+    const uclMatch = makeEvent('real-bayern', 'Real Madrid vs Bayern');
+    const eplMatch = makeEvent('arsenal-chelsea', 'Arsenal vs Chelsea');
+    configureFeeds({
+      'soccer-ucl': pendingUcl,
+      'soccer-epl': [eplMatch],
+      'soccer-laliga': [],
+    });
+    const queryClient = createComponentViewQueryClient();
+    const uclKey = marketDataQueries.getFeed(
+      KALSHI_VENUE_ID,
+      'soccer-ucl' as PredictFeedId,
+      { limit: 20 },
+    ).queryKey;
+    // A stale, empty first page from an earlier visit.
+    queryClient.setQueryData(
+      uclKey,
+      {
+        pages: [
+          {
+            venueId: KALSHI_VENUE_ID,
+            id: 'soccer-ucl',
+            title: 'soccer-ucl',
+            events: [],
+          },
+        ],
+        pageParams: [undefined],
+      },
+      { updatedAt: 0 },
+    );
+    const view = renderPredictFeedScreen(
+      {
+        venueId: KALSHI_VENUE_ID,
+        feedScreenId: 'soccer',
+        selectedTabId: 'champions-league',
+        categoryFeedId: 'soccer',
+      },
+      { queryClient },
+    );
+    await waitFor(() =>
+      expect(getFeedCalls().map(([, , feedId]) => feedId)).toContain(
+        'soccer-ucl',
+      ),
+    );
+
+    await act(async () => resolveUcl([uclMatch]));
+
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, uclMatch.id),
+    );
+    expect(
+      view.getByTestId(PredictFeedScreenTestIds.tab('champions-league')).props
+        .accessibilityState,
+    ).toEqual({ selected: true });
+    expect(
+      view.queryByTestId(
+        PredictHomeTestIds.event(KALSHI_VENUE_ID, eplMatch.id),
+      ),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('skips a failing tab during fallback and lands on the next tab with events', async () => {
+    const laLigaMatch = makeEvent('barca-sociedad', 'Barcelona vs Sociedad');
+    configureFeeds({
+      'soccer-ucl': [],
+      'soccer-epl': new Error('EPL unavailable'),
+      'soccer-laliga': [laLigaMatch],
+    });
+
+    const view = renderPredictFeedScreen({
+      venueId: KALSHI_VENUE_ID,
+      feedScreenId: 'soccer',
+      categoryFeedId: 'soccer',
+    });
+
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, laLigaMatch.id),
+    );
+    expect(
+      view.getByTestId(
+        PredictHomeTestIds.event(KALSHI_VENUE_ID, laLigaMatch.id),
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      view.getByTestId(PredictFeedScreenTestIds.tab('la-liga')).props
+        .accessibilityState,
+    ).toEqual({ selected: true });
+  });
+
+  it('stays on the first tab and shows empty when every tab is empty', async () => {
+    configureFeeds({
+      'soccer-ucl': [],
+      'soccer-epl': [],
+      'soccer-laliga': [],
+    });
+
+    const view = renderPredictFeedScreen({
+      venueId: KALSHI_VENUE_ID,
+      feedScreenId: 'soccer',
+      categoryFeedId: 'soccer',
+    });
+
+    await view.findByTestId(PredictFeedScreenTestIds.EMPTY);
+    expect(view.getByTestId(PredictFeedScreenTestIds.EMPTY)).toBeOnTheScreen();
+    expect(
+      view.getByTestId(PredictFeedScreenTestIds.tab('champions-league')).props
+        .accessibilityState,
+    ).toEqual({ selected: true });
+  });
+
+  it('cancels fallback probing when the user selects a tab manually', async () => {
+    let resolveEpl: (value: FeedResponseValue) => void = () => undefined;
+    const pendingEpl = new Promise<FeedResponseValue>((resolve) => {
+      resolveEpl = resolve;
+    });
+    const eplMatch = makeEvent('arsenal-chelsea', 'Arsenal vs Chelsea');
+    const laLigaMatch = makeEvent('valencia-espanyol', 'Valencia vs Espanyol');
+    configureFeeds({
+      'soccer-ucl': [],
+      'soccer-epl': pendingEpl,
+      'soccer-laliga': [laLigaMatch],
+    });
+
+    const view = renderPredictFeedScreen({
+      venueId: KALSHI_VENUE_ID,
+      feedScreenId: 'soccer',
+      categoryFeedId: 'soccer',
+    });
+
+    await waitFor(() =>
+      expect(getFeedCalls().map(([, , feedId]) => feedId)).toEqual([
+        'soccer-ucl',
+        'soccer-epl',
+      ]),
+    );
+
+    fireEvent.press(view.getByTestId(PredictFeedScreenTestIds.tab('la-liga')));
+    await act(async () => resolveEpl([eplMatch]));
+
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, laLigaMatch.id),
+    );
+    expect(
+      view.getByTestId(
+        PredictHomeTestIds.event(KALSHI_VENUE_ID, laLigaMatch.id),
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      view.getByTestId(PredictFeedScreenTestIds.tab('la-liga')).props
+        .accessibilityState,
+    ).toEqual({ selected: true });
   });
 });

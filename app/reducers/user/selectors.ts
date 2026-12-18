@@ -75,6 +75,9 @@ export const selectMoneySplashSeen = (state: RootState) =>
 export const selectVbaSplashSeen = (state: RootState) =>
   state.user?.vbaSplashSeen ?? false;
 
+export const selectMoneyAccountSrpBackupBannerDismissed = (state: RootState) =>
+  state.user?.moneyAccountSrpBackupBannerDismissed ?? false;
+
 /**
  * Selects the moneyEarnBannerDismissedTokens state
  */
