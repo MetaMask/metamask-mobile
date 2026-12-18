@@ -10,6 +10,10 @@ const snapshot = {
 };
 
 describe('walletCardSnapshotStruct', () => {
+  it('accepts a complete API snapshot with externalCategoryId', () => {
+    expect(is(snapshot, walletCardSnapshotStruct)).toBe(true);
+  });
+
   it.each(['category', 'externalCategory'])(
     'accepts a complete API snapshot with the legacy %s field',
     (field) => {
