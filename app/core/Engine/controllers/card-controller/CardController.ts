@@ -1862,21 +1862,21 @@ export class CardController extends BaseController<
   }
 
   async #providerCardExists(): Promise<boolean> {
-    const provider = this.providers[CardProviderIds.Immersve] as
-      | (ICardProvider & {
-          getResumeCardInfo?: (
-            tokens: CardAuthTokens,
-          ) => Promise<CardResumeInfo | null>;
-        })
-      | undefined;
-    const lookup = provider?.getResumeCardInfo?.bind(provider);
-    if (!provider || !lookup) return false;
+    const provider = this.providers[CardProviderIds.Immersve];
+    const lookup =
+      provider && 'getResumeCardInfo' in provider
+        ? provider.getResumeCardInfo
+        : undefined;
+    if (!provider || typeof lookup !== 'function') return false;
+    const readCard = lookup as (
+      tokens: CardAuthTokens,
+    ) => Promise<CardResumeInfo | null>;
     const tokens = await CardTokenStore.get(CardProviderIds.Immersve);
     if (!tokens || provider.validateTokens(tokens) === 'expired') {
       return false;
     }
     try {
-      return (await lookup(tokens)) !== null;
+      return (await readCard.call(provider, tokens)) !== null;
     } catch (error) {
       Logger.error(error as Error, {
         tags: { feature: 'card', provider: CardProviderIds.Immersve },

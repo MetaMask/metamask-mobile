@@ -2725,7 +2725,7 @@ describe('US migration sign-in and issuance', () => {
       state.signInLink = {
         ...startedLink,
         market: 'US',
-      } as unknown as CardControllerState['signInLink'];
+      };
     });
 
     await expect(

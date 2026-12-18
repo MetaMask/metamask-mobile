@@ -55,9 +55,7 @@ export const handleCardHome = () => {
     routeCardHome();
     return;
   }
-  Promise.resolve()
-    .then(() => fetchLinks({ force: true }))
-    .then(routeCardHome, routeCardHome);
+  fetchLinks({ force: true }).then(routeCardHome, routeCardHome);
 };
 
 function routeCardHome(): void {

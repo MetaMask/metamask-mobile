@@ -1081,6 +1081,8 @@ jest.mock('react', () => {
 });
 
 // Helper: Setup mock selectors with default values
+let mockMigrationRegionCode: string | null = null;
+
 function setupMockSelectors(
   overrides?: Partial<{
     privacyMode: boolean;
@@ -1214,8 +1216,6 @@ function setupMockSelectors(
     refresh: jest.fn(),
   });
 }
-
-let mockMigrationRegionCode: string | null = null;
 
 // Helper: Setup useCardHomeData mock with custom values (keeps old params for compatibility)
 function setupLoadCardDataMock(
