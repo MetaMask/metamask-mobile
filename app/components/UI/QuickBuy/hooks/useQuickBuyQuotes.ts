@@ -38,9 +38,7 @@ import {
   selectSourceWalletAddress,
 } from '../../../../selectors/bridge';
 import { getDecimalChainId } from '../../../../util/networks';
-import Logger from '../../../../util/Logger';
-import { buildSocialLoggerErrorOptions } from '../../../../util/social/socialServiceTelemetry';
-import type { CopyTradeOrigin } from '../../../../util/social/copyTradeIntent';
+import { reportSocialFailure, type CopyTradeOrigin } from '#app/core/Social';
 import {
   QuickBuyEventProperties,
   buildQuickBuySharedAnalyticsProperties,
@@ -544,23 +542,11 @@ export function useQuickBuyQuotes({
         return;
       }
 
-      const message = error instanceof Error ? error.message : String(error);
-      Logger.error(
-        error instanceof Error ? error : new Error(message),
-        buildSocialLoggerErrorOptions({
-          surface: 'quick_buy',
-          operation: 'fetch_quotes',
-          extraMessage: 'Error fetching QuickBuy quotes',
-          source: 'useQuickBuyQuotes',
-          error,
-          extraTags: {
-            sourceChainId: sourceToken?.chainId ?? 'unknown',
-            destChainId: destToken?.chainId ?? 'unknown',
-          },
-        }),
-      );
+      reportSocialFailure(error, { operation: 'fetch_quotes' });
       settledRequestParamsKeyRef.current = fetchedRequestParamsKey;
-      setQuoteFetchError(message);
+      setQuoteFetchError(
+        error instanceof Error ? error.message : String(error),
+      );
       setRawQuotes([]);
       setIsNoQuotesAvailable(false);
       setIsQuoteLoading(false);

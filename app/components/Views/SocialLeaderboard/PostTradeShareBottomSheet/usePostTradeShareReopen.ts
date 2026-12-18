@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { QuickBuyTarget } from '../../../UI/QuickBuy';
-import type { CopyTradeOrigin } from '../../../../util/social/copyTradeIntent';
+import type { CopyTradeOrigin } from '#app/core/Social';
 import type { QuickBuyTradeMode } from '../../../UI/QuickBuy/types';
 import {
   consumePostTradeShareReopen,

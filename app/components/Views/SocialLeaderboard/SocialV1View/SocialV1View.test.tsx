@@ -91,9 +91,10 @@ jest.mock('../hooks/useOpenSocialPostComposer', () => ({
   useOpenSocialPostComposer: () => ({ openComposer: mockOpenComposer }),
 }));
 
-const mockUseQuoteTokensQuery = jest.fn();
+const mockPrefetchQuoteTokens = jest.fn();
 jest.mock('../PostTradeShareBottomSheet/useQuoteTokensQuery', () => ({
-  useQuoteTokensQuery: (enabled: boolean) => mockUseQuoteTokensQuery(enabled),
+  usePrefetchQuoteTokens: (enabled: boolean) =>
+    mockPrefetchQuoteTokens(enabled),
 }));
 
 jest.mock('../utils/socialTabVisit', () => ({
@@ -561,7 +562,7 @@ describe('SocialV1View', () => {
   it('loads the quote-token list for Social V1', () => {
     renderWithProvider(<SocialV1View />);
 
-    expect(mockUseQuoteTokensQuery).toHaveBeenCalledWith(true);
+    expect(mockPrefetchQuoteTokens).toHaveBeenCalledWith(true);
   });
 
   it('floats the header with a glass backdrop that fades in as the feed scrolls', () => {

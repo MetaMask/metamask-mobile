@@ -1,5 +1,5 @@
 import {
-  isQuoteTokenListLoaded,
+  getCachedQuoteTokens,
   isUnsupportedPostTradeAsset,
 } from '../../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/quoteTokens';
 import type { PostTradePrompt } from '../../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/resolvePostTradePrompt';
@@ -9,7 +9,7 @@ import { resolveSwapSocialPostTrade } from './resolveSwapPostTradeShare';
 jest.mock(
   '../../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/quoteTokens',
   () => ({
-    isQuoteTokenListLoaded: jest.fn(),
+    getCachedQuoteTokens: jest.fn(),
     isUnsupportedPostTradeAsset: jest.fn(),
   }),
 );
@@ -83,7 +83,9 @@ const resolve = (
 
 describe('resolveSwapSocialPostTrade', () => {
   beforeEach(() => {
-    jest.mocked(isQuoteTokenListLoaded).mockReturnValue(true);
+    jest
+      .mocked(getCachedQuoteTokens)
+      .mockReturnValue({ natives: [], stablecoins: [] });
     jest
       .mocked(isUnsupportedPostTradeAsset)
       .mockImplementation((address) =>
@@ -153,7 +155,7 @@ describe('resolveSwapSocialPostTrade', () => {
   });
 
   it('returns nothing while the quote-token list is not loaded', () => {
-    jest.mocked(isQuoteTokenListLoaded).mockReturnValue(false);
+    jest.mocked(getCachedQuoteTokens).mockReturnValue(undefined);
 
     expect(resolve()).toBeUndefined();
     expect(

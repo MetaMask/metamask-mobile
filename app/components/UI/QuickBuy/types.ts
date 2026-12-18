@@ -1,4 +1,4 @@
-import type { Position } from '@metamask/social-controllers';
+import type { Position, CopyTradeOrigin } from '#app/core/Social';
 import type { CaipChainId } from '@metamask/utils';
 import type { ReactNode } from 'react';
 import type {
@@ -7,7 +7,6 @@ import type {
 } from './analytics';
 import { chainNameToId } from '../SocialFeed/utils/chainMapping';
 import { TokenDetailsSource } from '../TokenDetails/constants/constants';
-import type { CopyTradeOrigin } from '../../../util/social/copyTradeIntent';
 
 /** Host-agnostic trade target — maps from social `Position` via adapter. */
 export interface QuickBuyTarget {

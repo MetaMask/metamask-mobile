@@ -65,8 +65,14 @@ export {
 } from './queries/holders';
 
 // Reference data
-export type { SupportedNetworksResponse } from './types/reference';
-export { supportedNetworksOptions } from './queries/rankings';
+export type {
+  QuoteTokensResponse,
+  SupportedNetworksResponse,
+} from './types/reference';
+export {
+  quoteTokensOptions,
+  supportedNetworksOptions,
+} from './queries/rankings';
 
 // Feed
 export type { FeedActorSummary, FeedItem, FeedResponse } from './types/feed';
@@ -117,3 +123,11 @@ export { observeRealtimeFeed } from './queries/socialFeedRealtimeObserver';
 // Comments and reactions
 export type { AuthorComment } from './types/engagement';
 export { pendingPostsOptions } from './queries/comments';
+
+// Copy trading
+export type { CopyTradeOrigin } from './domain/copyTradeIntent';
+export { postCopyTradeIntent } from './queries/copyTradeIntent';
+
+// Sharing
+export type { SocialOgImageRequest } from './types/ogImages';
+export { createSocialOgImage } from './queries/sharing';

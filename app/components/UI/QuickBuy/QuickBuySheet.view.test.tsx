@@ -1,7 +1,12 @@
 import '../../../../tests/component-view/mocks';
+import {
+  __resetMockNetInfo,
+  __setMockNetInfo,
+} from '#app/__mocks__/@react-native-community/netinfo';
 import { merge } from 'lodash';
 import {
   act,
+  cleanup,
   fireEvent,
   waitFor,
   within,
@@ -190,11 +195,14 @@ const waitForQuoteRequest = async (featureId: FeatureId) => {
 
 describeForPlatforms('QuickBuySheet', () => {
   beforeEach(() => {
+    __setMockNetInfo({ type: 'wifi', isInternetReachable: true });
     setupQuickBuyApiMock();
     mockFetchQuotes();
   });
 
   afterEach(() => {
+    cleanup();
+    __resetMockNetInfo();
     clearQuickBuyApiMocks();
     jest.clearAllMocks();
   });
@@ -229,16 +237,14 @@ describeForPlatforms('QuickBuySheet', () => {
   });
 
   it('hides the post minimum hint for a token that is never posted', async () => {
-    mockQuickBuyQuoteTokens([QUICK_BUY_USDC_ASSET_ID]);
+    const onQuoteTokens = mockQuickBuyQuoteTokens([QUICK_BUY_USDC_ASSET_ID]);
     const screen = renderQuickBuySheet({
       overrides: POST_TRADE_SHARE_HINT_ENABLED,
     });
 
     await waitForSheetReady(screen);
     await waitFor(() => {
-      expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
-        'SocialService:fetchQuoteTokens',
-      );
+      expect(onQuoteTokens).toHaveBeenCalledTimes(1);
     });
     await act(async () => undefined);
 
@@ -248,7 +254,7 @@ describeForPlatforms('QuickBuySheet', () => {
   });
 
   it('hides the post minimum hint when an unpriced token is sold', async () => {
-    mockQuickBuyQuoteTokens();
+    const onQuoteTokens = mockQuickBuyQuoteTokens();
     const screen = renderQuickBuySheet({
       initialTradeMode: 'sell',
       overrides: merge(
@@ -275,9 +281,7 @@ describeForPlatforms('QuickBuySheet', () => {
       await screen.findByTestId(getQuickBuyPercentPillTestId(25)),
     ).toBeOnTheScreen();
     await waitFor(() => {
-      expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
-        'SocialService:fetchQuoteTokens',
-      );
+      expect(onQuoteTokens).toHaveBeenCalledTimes(1);
     });
     await act(async () => undefined);
 
@@ -837,7 +841,7 @@ describeForPlatforms('QuickBuySheet', () => {
   });
 
   it('keeps the keypad inert and shows Add funds when the wallet is empty', async () => {
-    mockQuickBuyQuoteTokens();
+    const onQuoteTokens = mockQuickBuyQuoteTokens();
     const screen = renderQuickBuySheet({
       overrides: merge(
         quickBuyZeroEthOverrides(),
@@ -862,9 +866,7 @@ describeForPlatforms('QuickBuySheet', () => {
       ).getByText('Add funds'),
     ).toBeOnTheScreen();
     await waitFor(() => {
-      expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
-        'SocialService:fetchQuoteTokens',
-      );
+      expect(onQuoteTokens).toHaveBeenCalledTimes(1);
     });
     await act(async () => undefined);
 

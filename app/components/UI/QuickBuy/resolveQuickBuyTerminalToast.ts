@@ -11,7 +11,7 @@ import { strings } from '../../../../locales/i18n';
 import {
   incrementShareSheetCount,
   markClaimSheetSeen,
-} from '../../../util/social/postTradePromptStorage';
+} from '#app/components/Views/SocialLeaderboard/PostTradeShareBottomSheet/postTradePromptStorage';
 import { patchPostTradeShareSession } from '../../Views/SocialLeaderboard/PostTradeShareBottomSheet/postTradeShareSession';
 import { SocialEvent } from '../../Views/SocialLeaderboard/analytics/socialEvents';
 import { trackPostToFeedToast } from '../../Views/SocialLeaderboard/analytics/trackPostToFeedToast';

@@ -1,16 +1,45 @@
-import { useQuery } from '@metamask/react-data-query';
-import type { QuoteTokensResponse } from '@metamask/social-controllers';
-import { QUOTE_TOKENS_QUERY_KEY } from './quoteTokens';
+import { useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import ReactQueryService from '#app/core/ReactQueryService';
+import {
+  getSocialScope,
+  isSocialReady,
+  isTraderDataUnavailable,
+  quoteTokensOptions,
+  useSocialReady,
+  useSocialScope,
+} from '#app/core/Social';
+import { useNetworkTier } from '#app/hooks/useNetworkTier';
+import { getHardwareTier } from '#app/util/deviceCapability';
 
-/**
- * Loads the quote-token list once per app session. The list changes rarely,
- * so remounts, app focus and reconnects reuse the cached copy.
- */
-export const useQuoteTokensQuery = (enabled: boolean) =>
-  useQuery<QuoteTokensResponse>({
-    queryKey: QUOTE_TOKENS_QUERY_KEY,
-    enabled,
-    refetchOnMount: false,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
+/** Reactive eligibility for Token Details and Quick Buy. */
+export const useQuoteTokensQuery = (enabled: boolean) => {
+  const scope = useSocialScope();
+  const ready = useSocialReady();
+  const network = useNetworkTier();
+  const { data, error } = useQuery({
+    ...quoteTokensOptions(scope),
+    enabled: enabled && ready && network !== 'NONE',
   });
+  return { data: ready && !isTraderDataUnavailable(error) ? data : undefined };
+};
+
+/** Warm the same query for post-trade sharing without subscribing to its result. */
+export const usePrefetchQuoteTokens = (enabled: boolean): void => {
+  const scope = useSocialScope();
+  const ready = useSocialReady();
+  const network = useNetworkTier();
+  const allowed =
+    enabled &&
+    ready &&
+    network !== 'NONE' &&
+    network !== 'SLOW_CELLULAR' &&
+    getHardwareTier() !== 'LOW';
+  useEffect(() => {
+    if (allowed && isSocialReady() && scope === getSocialScope()) {
+      ReactQueryService.queryClient
+        .query(quoteTokensOptions(scope))
+        .catch(() => undefined);
+    }
+  }, [allowed, scope]);
+};

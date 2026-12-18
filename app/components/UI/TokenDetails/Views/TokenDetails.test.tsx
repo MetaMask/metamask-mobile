@@ -535,11 +535,7 @@ jest.mock('../hooks/useTokenDetailsFeedCopyTrade', () => ({
   }),
 }));
 
-const mockUseQuoteTokensQuery = jest.fn(() => ({
-  data: undefined,
-  error: null,
-  isSuccess: false,
-}));
+const mockUseQuoteTokensQuery = jest.fn();
 jest.mock(
   '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/useQuoteTokensQuery',
   () => ({
@@ -654,11 +650,7 @@ describe('TokenDetails', () => {
 
     mockUseSelector.mockImplementation(defaultSelectorImpl);
     mockIsUnsupportedPostTradeAsset.mockReturnValue(false);
-    mockUseQuoteTokensQuery.mockReturnValue({
-      data: undefined,
-      error: null,
-      isSuccess: false,
-    });
+    mockUseQuoteTokensQuery.mockReturnValue({ data: undefined });
     mockUseTokenSecurityData.mockReturnValue({
       securityData: null,
       isLoading: false,
@@ -2028,9 +2020,7 @@ describe('TokenDetails', () => {
 
     const withLoadedQuoteList = (isQuoteAsset: boolean) => {
       mockUseQuoteTokensQuery.mockReturnValue({
-        data: undefined,
-        error: null,
-        isSuccess: true,
+        data: { natives: [], stablecoins: [] },
       });
       mockIsUnsupportedPostTradeAsset.mockReturnValue(isQuoteAsset);
     };

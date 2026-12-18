@@ -28,7 +28,7 @@ import type {
   QuickBuyTarget,
   QuickBuyTradeMode,
 } from './types';
-import type { CopyTradeOrigin } from '../../../util/social/copyTradeIntent';
+import type { CopyTradeOrigin } from '#app/core/Social';
 
 export interface QuickBuyContextValue extends UseQuickBuyControllerResult {
   target: QuickBuyTarget;

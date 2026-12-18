@@ -547,8 +547,12 @@ describe('useQuickBuyQuotes', () => {
     expect(result.current.isQuoteLoading).toBe(false);
   });
 
-  it('captures fetch errors in quoteFetchError', async () => {
-    fetchQuotesMock.mockRejectedValue(new Error('boom'));
+  it('keeps the quote error message in the UI and out of telemetry', async () => {
+    const fetchError = Object.assign(new Error('private quote URL'), {
+      kind: 'transport',
+      url: 'https://example.invalid/?account=private',
+    });
+    fetchQuotesMock.mockRejectedValue(fetchError);
 
     const { result } = renderHook(() =>
       useQuickBuyQuotes(
@@ -564,42 +568,20 @@ describe('useQuickBuyQuotes', () => {
       jest.advanceTimersByTime(QUICK_BUY_QUOTE_DEBOUNCE_MS);
     });
 
-    await waitFor(() => expect(result.current.quoteFetchError).toBe('boom'));
-    expect(result.current.isQuoteLoading).toBe(false);
-  });
-
-  it('logs feature:social to Sentry when fetchQuotes fails', async () => {
-    const fetchError = new Error('Network request failed');
-    fetchQuotesMock.mockRejectedValue(fetchError);
-
-    renderHook(() =>
-      useQuickBuyQuotes(
-        quotesParams({
-          sourceToken: createSourceToken(),
-          destToken: createDestToken(),
-          sourceTokenAmount: '0.001',
-        }),
-      ),
+    await waitFor(() =>
+      expect(result.current.quoteFetchError).toBe(fetchError.message),
     );
-
-    act(() => {
-      jest.advanceTimersByTime(QUICK_BUY_QUOTE_DEBOUNCE_MS);
-    });
-
-    await waitFor(() => expect(Logger.error).toHaveBeenCalled());
-
+    expect(result.current.isQuoteLoading).toBe(false);
+    expect(Logger.error).toHaveBeenCalledTimes(1);
     expect(Logger.error).toHaveBeenCalledWith(
-      fetchError,
-      expect.objectContaining({
-        tags: expect.objectContaining({
+      new Error('Social operation failed'),
+      {
+        tags: {
           feature: 'social',
-          surface: 'quick_buy',
           operation: 'fetch_quotes',
-        }),
-        extras: expect.objectContaining({
-          message: 'Error fetching QuickBuy quotes at useQuickBuyQuotes',
-        }),
-      }),
+          kind: 'transport',
+        },
+      },
     );
   });
 

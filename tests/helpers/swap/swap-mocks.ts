@@ -38,7 +38,7 @@ const WETH_MAINNET = '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2';
 const GOOGLON_MAINNET = '0xba47214edd2bb43099611b208f75e4b42fdcfedc';
 const MUSD_MAINNET = '0xaca92e438df0b2401ff60da7e4337b687a2435da';
 
-/** SocialService leaderboard response shape (empty list is valid for E2E). */
+/** Social leaderboard response shape (empty list is valid for E2E). */
 const SOCIAL_LEADERBOARD_EMPTY_RESPONSE = { traders: [] };
 
 /**

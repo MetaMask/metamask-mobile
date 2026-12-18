@@ -1,5 +1,5 @@
-import type { PostTradePromptProduct } from '../../../../util/social/postTradePromptStorage';
-import { MIN_POST_TRADE_SHARE_USD } from '../../../../util/social/postTradeShareThreshold';
+import type { PostTradePromptProduct } from './postTradePromptStorage';
+import { MIN_POST_TRADE_SHARE_USD } from './postTradeShareThreshold';
 
 /** Share sheets shown per product on the linked account before the toast takes over. */
 export const POST_TRADE_SHARE_SHEET_LIMIT = 3;

@@ -18,6 +18,14 @@ export { cachePolicy } from '../queries/cachePolicy';
 export { FEED_CAIP2_CHAINS } from '../queries/feedConstants';
 export { getSocialScope, resetSocialSession } from '../session';
 
+/** Install before setupSocialTestSession binds the service's Messenger actions. */
+export function spyOnCopyTradeIntent() {
+  const { SocialDataService } = jest.requireActual<
+    typeof import('../SocialDataService')
+  >('../SocialDataService');
+  return jest.spyOn(SocialDataService.prototype, 'createCopyTradeIntent');
+}
+
 /** A fresh response per request, including bodyless mutation responses. */
 export const jsonResponse = (body?: unknown, status = 200): Response =>
   new Response(status === 204 ? null : JSON.stringify(body), {

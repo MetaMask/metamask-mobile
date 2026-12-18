@@ -6,3 +6,6 @@ export const markerPrefix = (scope = getSocialScope()) =>
 
 export const supportedNetworksOptions = (scope = getSocialScope()) =>
   socialQuery('fetchSupportedNetworks', scope);
+
+export const quoteTokensOptions = (scope = getSocialScope()) =>
+  socialQuery('fetchQuoteTokens', scope);

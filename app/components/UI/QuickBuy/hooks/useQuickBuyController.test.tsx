@@ -15,8 +15,8 @@ import { BridgeSessionProvider } from '../../Bridge/providers/BridgeSessionProvi
 import { SwapQuotesProvider } from '../../Bridge/providers/SwapQuotesProvider';
 import { useQuickBuyQuotes } from './useQuickBuyQuotes';
 import { useSwapQuotes } from '../../Bridge/hooks/useSwapQuotes';
-import type { CopyTradeOrigin } from '../../../../util/social/copyTradeIntent';
-import { recordSocialTrade } from '../../../../util/social/socialActivityStorage';
+import type { CopyTradeOrigin } from '#app/core/Social';
+import { recordSocialTrade } from '#app/components/UI/SocialLeaderboard/socialActivityStorage';
 
 jest.mock('../../../../util/Logger', () => ({
   __esModule: true,
@@ -25,8 +25,10 @@ jest.mock('../../../../util/Logger', () => ({
   },
 }));
 
-jest.mock('../../../../util/social/socialActivityStorage', () => ({
-  ...jest.requireActual('../../../../util/social/socialActivityStorage'),
+jest.mock('#app/components/UI/SocialLeaderboard/socialActivityStorage', () => ({
+  ...jest.requireActual(
+    '#app/components/UI/SocialLeaderboard/socialActivityStorage',
+  ),
   recordSocialTrade: jest.fn(),
 }));
 
@@ -164,7 +166,6 @@ jest.mock('../../../Views/confirmations/hooks/gas/useGasFeeEstimates', () => ({
 jest.mock('../../../../core/Engine', () => ({
   __esModule: true,
   default: {
-    controllerMessenger: { call: jest.fn() },
     context: {
       BridgeController: { resetState: jest.fn() },
       BridgeStatusController: {
@@ -287,8 +288,20 @@ jest.mock(
 
 jest.mock(
   '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/quoteTokens',
-  () => ({ isUnsupportedPostTradeAsset: jest.fn(() => false) }),
+  () => ({
+    getCachedQuoteTokens: jest.fn(),
+    isUnsupportedPostTradeAsset: jest.fn(() => false),
+  }),
 );
+
+jest.mock(
+  '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/useQuoteTokensQuery',
+  () => ({ usePrefetchQuoteTokens: jest.fn() }),
+);
+
+jest.mock('#app/selectors/featureFlagController/socialLeaderboard', () => ({
+  selectSocialLeaderboardEnabled: () => true,
+}));
 
 jest.mock('../../../../util/haptics', () => ({
   playImpact: jest.fn(),

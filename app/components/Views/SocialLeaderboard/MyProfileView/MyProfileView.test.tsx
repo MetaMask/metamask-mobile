@@ -65,14 +65,13 @@ jest.mock('react-native-share', () => ({
   },
 }));
 
-jest.mock('../navigation/socialOgImageService', () => ({
+jest.mock('#app/core/Social', () => ({
+  ...jest.requireActual('#app/core/Social'),
   createSocialOgImage: jest
     .fn()
     .mockResolvedValue(
       'https://social.dev-api.cx.metamask.io/api/v1/og-images/card.png?v=1',
     ),
-  getSocialOgDefaultImageUrl: () =>
-    'https://social.dev-api.cx.metamask.io/api/v1/og-images/default.jpg',
 }));
 
 const refreshMyProfile = async () => {

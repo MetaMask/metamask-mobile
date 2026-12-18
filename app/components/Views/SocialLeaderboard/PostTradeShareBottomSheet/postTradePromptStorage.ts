@@ -1,5 +1,5 @@
-import { SOCIAL_POST_TRADE_PROMPTS } from '../../constants/storage';
-import StorageWrapper from '../../store/storage-wrapper';
+import { SOCIAL_POST_TRADE_PROMPTS } from '#app/constants/storage';
+import StorageWrapper from '#app/store/storage-wrapper';
 
 /**
  * Features with their own share-sheet count. `swap` is Quick Buy, `swaps` is
@@ -40,7 +40,7 @@ const readState = (): PostTradePromptState => {
         ? (parsed.shareSheetCounts as PostTradePromptState['shareSheetCounts'])
         : {},
       claimSheetSeen: isRecord(parsed.claimSheetSeen)
-        ? (parsed.claimSheetSeen as PostTradePromptState['claimSheetSeen'])
+        ? parsed.claimSheetSeen
         : {},
     };
   } catch {

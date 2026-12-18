@@ -2,7 +2,7 @@ import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { TextColor } from '@metamask/design-system-react-native';
 import renderWithProvider from '../../../util/test/renderWithProvider';
-import type { Position } from '@metamask/social-controllers';
+import type { Position } from '#app/core/Social';
 import { QuickBuy } from './quickBuy';
 import {
   useQuickBuyController,

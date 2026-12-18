@@ -7,7 +7,7 @@ import { selectProfileControllerLinkedEvmAddress } from '../../../../selectors/p
 import {
   getShareSheetCount,
   hasSeenClaimSheet,
-} from '../../../../util/social/postTradePromptStorage';
+} from './postTradePromptStorage';
 import {
   useCanShareCopyTrade,
   usePostTradePromptResolver,
@@ -35,7 +35,7 @@ jest.mock(
 jest.mock('../../../../selectors/profileController', () => ({
   selectProfileControllerLinkedEvmAddress: jest.fn(),
 }));
-jest.mock('../../../../util/social/postTradePromptStorage', () => ({
+jest.mock('./postTradePromptStorage', () => ({
   getShareSheetCount: jest.fn(),
   hasSeenClaimSheet: jest.fn(),
 }));
