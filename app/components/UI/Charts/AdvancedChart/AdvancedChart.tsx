@@ -964,6 +964,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       // re-frames on the trades. Gated behind slbMode so other consumers (e.g.
       // Perps) keep their stable latest-N-candle viewport + REALTIME_UPDATE path
       // and never take a full-data resend on a visible-range-only change.
+      // A `reframeRevision` change also resends the series, for any consumer.
       if ((slbModeRef.current && visibleRangeChanged) || reframeRequested) {
         beginFullOhlcvLayoutSettle();
         sendOHLCVData(ohlcvData);
