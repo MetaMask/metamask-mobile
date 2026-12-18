@@ -16,6 +16,7 @@ export enum SCREEN_NAMES {
   MONEY_EARNINGS = 'money_earnings',
   MONEY_POTENTIAL_EARNINGS = 'money_potential_earnings',
   MONEY_FIRST_TIME_DEPOSIT = 'money_first_time_deposit',
+  SAVE_SECRET_RECOVERY_PHRASE = 'save_secret_recovery_phrase',
   VBA_ONBOARDING = 'vba_onboarding',
   EARN_SECTION_LIST_VIEW = 'earn_section_list_view',
   PRO_SUBSCRIPTION = 'pro_subscription',
@@ -35,6 +36,9 @@ export enum BOTTOM_SHEET_NAMES {
   MONEY_EARN_CRYPTO_INFO_SHEET = 'money_earn_crypto_info_sheet',
   MONEY_MORE_SHEET = 'money_more_sheet',
   MONEY_BALANCE_INFO_SHEET = 'money_balance_info_sheet',
+  MONEY_VAULT_PLATFORM_FEE_SHEET = 'money_vault_platform_fee_sheet',
+  MONEY_VAULT_PERFORMANCE_FEE_SHEET = 'money_vault_performance_fee_sheet',
+  MONEY_VAULT_INCENTIVES_RATE_SHEET = 'money_vault_incentives_rate_sheet',
   MONEY_GEO_BLOCK_SHEET = 'money_geo_block_sheet',
   MONEY_DEEPLINK_MODAL = 'money_deeplink_modal',
   MONEY_MFA_PROMPT_SHEET = 'money_mfa_prompt_sheet',
@@ -62,6 +66,7 @@ export enum COMPONENT_NAMES {
   // — Onboarding card —
   /** The Stepper Card component on Money Home screen (add funds, get/link card). */
   MONEY_ONBOARDING_CARD = 'money_onboarding_card',
+  MONEY_BACK_UP_SRP_BANNER = 'money_backup_srp_banner',
 
   // — VBA Home Cards —
   /** GET_STARTED VBA identity-status card on Money Home (Figma node 2267-17522). */

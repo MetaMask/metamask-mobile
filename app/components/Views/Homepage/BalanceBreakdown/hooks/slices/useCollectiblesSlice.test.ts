@@ -1,27 +1,27 @@
 import { renderHook } from '@testing-library/react-native';
 import { useCollectiblesSlice } from './useCollectiblesSlice';
-import { selectCollectiblesEnabled } from '../../../../../UI/Collectibles/selectors/featureFlags';
-import { usePackPartnerAccount } from '../../../../../UI/Collectibles/providers/pack-partner/hooks/usePackPartnerAccount';
-import { useCollectiblesWalletCardsBalance } from '../../../../../UI/Collectibles/hooks/collectibles-api/useCollectiblesWalletCardsBalance';
+import { selectCollectiblesEnabled } from '#app/features/Collectibles/selectors/featureFlags';
+import { usePackPartnerAccount } from '#app/features/Collectibles/providers/pack-partner/hooks/usePackPartnerAccount';
+import { useCollectiblesWalletCardsBalance } from '#app/features/Collectibles/hooks/collectibles-api/useCollectiblesWalletCardsBalance';
 import { useIsScreenFocused } from '../../../../../../hooks/useIsScreenFocused';
 
 jest.mock('react-redux', () => ({
   useSelector: (selector: (state: unknown) => unknown) => selector({}),
 }));
 
-jest.mock('../../../../../UI/Collectibles/selectors/featureFlags', () => ({
+jest.mock('#app/features/Collectibles/selectors/featureFlags', () => ({
   selectCollectiblesEnabled: jest.fn(),
 }));
 
 jest.mock(
-  '../../../../../UI/Collectibles/providers/pack-partner/hooks/usePackPartnerAccount',
+  '#app/features/Collectibles/providers/pack-partner/hooks/usePackPartnerAccount',
   () => ({
     usePackPartnerAccount: jest.fn(),
   }),
 );
 
 jest.mock(
-  '../../../../../UI/Collectibles/hooks/collectibles-api/useCollectiblesWalletCardsBalance',
+  '#app/features/Collectibles/hooks/collectibles-api/useCollectiblesWalletCardsBalance',
   () => ({
     useCollectiblesWalletCardsBalance: jest.fn(),
   }),

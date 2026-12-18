@@ -285,6 +285,18 @@ describe('appendLiveEndpoint', () => {
     ).toBe(history);
   });
 
+  it('keeps an empty history empty for a quoted Market', () => {
+    const empty: typeof history = [];
+
+    expect(
+      appendLiveEndpoint(
+        empty,
+        quoted('0.72', '2026-09-17T10:40:35.885Z'),
+        'yes',
+      ),
+    ).toBe(empty);
+  });
+
   it('keeps the history for a Market that has never traded', () => {
     expect(
       appendLiveEndpoint(

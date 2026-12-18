@@ -28,22 +28,22 @@ perfTest.describe(`${Performance} ${PerformanceAccountList}`, () => {
       await enableHermesAppProfiling();
 
       const accountListTimer = new TimerHelper(
-        'Time since the user clicks on "Account list" button until the account list is visible',
+        'Account list tap → Account list',
         { ios: 2500, android: 3000 },
         currentDeviceDetails.platform,
       );
       const addAccountTimer = new TimerHelper(
-        'Time since the user clicks on "Add account" button until the next modal is visible',
+        'Add wallet tap → Add account sheet',
         { ios: 1000, android: 1500 },
         currentDeviceDetails.platform,
       );
       const importSrpTimer = new TimerHelper(
-        'Time since the user clicks on "Import SRP" button until SRP field is displayed',
+        'Import SRP tap → Import SRP screen',
         { ios: 1700, android: 1700 },
         currentDeviceDetails.platform,
       );
       const walletReadyTimer = new TimerHelper(
-        'Time since the user clicks on "Continue" button on SRP screen until Wallet main screen is visible',
+        'SRP continue tap → Wallet home',
         { ios: 5000, android: 2500 },
         currentDeviceDetails.platform,
       );

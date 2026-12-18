@@ -4,6 +4,7 @@ import ReactQueryService from '../../../../core/ReactQueryService';
 import { ensureError } from '../../../../util/errorUtils';
 import Logger from '../../../../util/Logger';
 import { MoneyAccountApiDataServiceQueryKeys } from '../../../UI/Money/queryKeys';
+import { CARD_EARNINGS_SUMMARY_QUERY_KEY } from './useProHubCardEarnings';
 
 const REFRESHED_QUERY_KEYS = [
   MoneyAccountApiDataServiceQueryKeys.FETCH_INTEREST,
@@ -97,6 +98,10 @@ export const useProHubRefresh = (
       const results = await Promise.allSettled([
         Engine.context.SubscriptionController.getSubscriptions(),
         refreshMoneyData(refetchBalance),
+        ReactQueryService.queryClient.invalidateQueries({
+          queryKey: CARD_EARNINGS_SUMMARY_QUERY_KEY,
+          refetchType: 'active',
+        }),
       ]);
 
       results.forEach((result) => {

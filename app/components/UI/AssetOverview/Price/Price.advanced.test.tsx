@@ -12,7 +12,7 @@ import { selectTokenOverviewChartType } from '../../../../reducers/user/selector
 import Routes from '../../../../constants/navigation/Routes';
 import { ImpactMoment, playImpact } from '../../../../util/haptics';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
-import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 
 jest.mock('../../../hooks/useAnalytics/useAnalytics');
 
@@ -301,7 +301,7 @@ describe('PriceAdvanced', () => {
       if (selector === selectTokenIndicatorsActual) return [];
       if (selector === selectTokenOverviewChartIntervalActual) return '15m';
       if (selector === selectTokenOverviewChartType) return ChartType.Candles;
-      if (selector === selectIsSocialV1Enabled) return true;
+      if (selector === selectSocialLeaderboardEnabled) return true;
       return ChartType.Candles;
     });
   });
@@ -571,7 +571,7 @@ describe('PriceAdvanced', () => {
           if (selector === selectTokenOverviewChartIntervalActual) {
             return interval;
           }
-          if (selector === selectIsSocialV1Enabled) return true;
+          if (selector === selectSocialLeaderboardEnabled) return true;
           return ChartType.Candles;
         });
       const { getByTestId, rerender } = render(

@@ -330,6 +330,19 @@ describe('EventCardUpDown', () => {
       );
     });
 
+    it('shows a dash and disables a side with the empty-book Ask Price of 1', () => {
+      renderCard(withAskPrices('1', '0.999'), { onOrder: jest.fn() });
+
+      const up = screen.getByTestId(TestIds.up(ID));
+      expect(up).toHaveTextContent('Up · —');
+      expect(up).toBeDisabled();
+      expect(up.props.accessibilityLabel).toContain('price unavailable');
+      expect(screen.getByTestId(TestIds.down(ID))).toHaveTextContent(
+        'Down · >99%',
+      );
+      expect(screen.getByTestId(TestIds.down(ID))).toBeEnabled();
+    });
+
     it('names the sides in the app strings, not the Venue Outcome labels', () => {
       const [market] = LIVE_EVENT.markets;
       renderCard({

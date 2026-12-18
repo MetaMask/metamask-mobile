@@ -314,8 +314,23 @@ copy_hermes_profiles() {
     done
 }
 
+copy_network_hars() {
+  local root="$1"
+  [[ -d "$root" ]] || return 0
+  local has_hars
+  has_hars="$(find "$root" -type f -name '*.har' -print -quit 2>/dev/null || true)"
+  [[ -n "$has_hars" ]] || return 0
+  mkdir -p tests/reporters/reports/network-hars
+  find "$root" -type f -name '*.har' -print0 \
+    | while IFS= read -r -d '' f; do
+      cp -f "$f" "tests/reporters/reports/network-hars/$(strip_he_task_suffix "$(basename "$f")")" 2>/dev/null || true
+    done
+}
+
 copy_report_files artifacts
 copy_report_files "$HE_ARTIFACTS_DIR"
+copy_network_hars artifacts
+copy_network_hars "$HE_ARTIFACTS_DIR"
 
 if [[ "${COLLECT_HERMES_CPUPROFILES:-false}" == "true" ]]; then
   copy_hermes_profiles artifacts

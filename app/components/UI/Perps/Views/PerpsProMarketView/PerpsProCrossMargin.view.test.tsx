@@ -15,9 +15,9 @@ import { createFundedAccountForViews } from '../../../../../../tests/component-v
 import { wirePerpsControllerForStore } from '../../../../../../tests/component-view/helpers/perpsViewTestHelpers';
 import {
   openMarginModeSheet,
-  resetMarginModeControllerMocks,
   selectCrossMarginMode,
 } from '../../../../../../tests/component-view/helpers/perpsMarginModeTestHelpers';
+import { resetMarginModeControllerMocks } from '../../__mocks__/perpsViewControllerMocks';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import Engine from '../../../../../core/Engine';
