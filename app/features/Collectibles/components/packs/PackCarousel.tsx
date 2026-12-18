@@ -75,15 +75,16 @@ export function PackCarouselItem({
   pack,
   onPress,
   isFocused,
-  shouldRenderArtwork,
   isLowHardware,
 }: {
   pack: Pick<HomePack, 'code' | 'name' | 'imageUrl'>;
   onPress: () => void;
   isFocused: boolean;
-  shouldRenderArtwork: boolean;
   isLowHardware: boolean;
 }) {
+  const networkTier = useNetworkTier();
+  const shouldRenderArtwork =
+    networkTier !== 'NONE' && (networkTier !== 'SLOW_CELLULAR' || isFocused);
   const imageUrl = pack.imageUrl;
   const [failedImageUrl, setFailedImageUrl] = useState<string>();
   const hasArtFailed = failedImageUrl === imageUrl;
@@ -225,7 +226,6 @@ function PackCarouselContent({ packs }: Props) {
   const { width } = useWindowDimensions();
   const { formatCurrency } = useFormatters();
   const [hardwareTier] = useState(() => getHardwareTier());
-  const networkTier = useNetworkTier();
   const isLowHardware = hardwareTier === 'LOW';
   const carouselRef = useRef<CarouselRef>(null);
   const [selectedCode, setSelectedCode] = useState<string>();
@@ -312,10 +312,6 @@ function PackCarouselContent({ packs }: Props) {
       }
       isFocused={itemIndex === index}
       isLowHardware={isLowHardware}
-      shouldRenderArtwork={
-        networkTier !== 'NONE' &&
-        (networkTier !== 'SLOW_CELLULAR' || itemIndex === index)
-      }
     />
   );
 

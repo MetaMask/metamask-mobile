@@ -26,7 +26,6 @@ import { strings } from '../../../../locales/i18n';
 import { useHeaderGlassInset } from '#app/component-library/components-temp/HeaderGlass';
 import HeaderStandardGlass from '#app/component-library/components-temp/HeaderStandardGlass';
 import { useFormatters } from '#app/components/hooks/useFormatters';
-import { useNetworkTier } from '#app/hooks/useNetworkTier';
 import { getHardwareTier } from '#app/util/deviceCapability';
 import CapsuleGlass from '#app/component-library/components-temp/CapsuleGlass';
 import { FlashList } from '#app/components/UI/primitives/FlashList';
@@ -155,15 +154,21 @@ function PacksSinceLastEpic({ packType }: { packType: string }) {
 }
 
 interface HeaderProps {
+  isFloating?: boolean;
   onLayout?: (event: LayoutChangeEvent) => void;
   onOpenOdds?: () => void;
 }
 
-function PackDetailHeader({ onLayout, onOpenOdds }: HeaderProps) {
+function PackDetailHeader({
+  isFloating = true,
+  onLayout,
+  onOpenOdds,
+}: HeaderProps) {
   const { goBack } = useNavigation();
 
   return (
     <HeaderStandardGlass
+      isFloating={isFloating}
       onLayout={onLayout}
       includesTopInset
       onBack={goBack}
@@ -187,21 +192,21 @@ function PackDetailHeader({ onLayout, onOpenOdds }: HeaderProps) {
 function PackDetailContent({
   packs,
   initialPackType,
-  headerInset,
-  onHeaderLayout,
 }: {
   packs: HomePack[];
   initialPackType: string;
-  headerInset: number;
-  onHeaderLayout: (event: LayoutChangeEvent) => void;
 }) {
   const { style } = useTailwind();
+  const { top: safeAreaTop } = useSafeAreaInsets();
+  const { inset: headerInset, onLayout: onHeaderLayout } = useHeaderGlassInset(
+    true,
+    safeAreaTop,
+  );
   const { width } = useWindowDimensions();
   const { navigate } =
     useNavigation<NativeStackNavigationProp<CollectiblesStackParamList>>();
   const { formatCurrency } = useFormatters();
   const [hardwareTier] = useState(() => getHardwareTier());
-  const networkTier = useNetworkTier();
   const carouselRef = useRef<CarouselRef>(null);
   const buySheetRef = useRef<SheetRef>(null);
   const oddsSheetRef = useRef<SheetRef>(null);
@@ -249,10 +254,6 @@ function PackDetailContent({
       onPress={() => carouselRef.current?.scrollTo({ index, animated: true })}
       isFocused={index === selectedIndex}
       isLowHardware={isLowHardware}
-      shouldRenderArtwork={
-        networkTier !== 'NONE' &&
-        (networkTier !== 'SLOW_CELLULAR' || index === selectedIndex)
-      }
     />
   );
 
@@ -478,11 +479,6 @@ function PackDetailContent({
 
 export function PackDetailView({ packType }: Props) {
   const { style } = useTailwind();
-  const { top: safeAreaTop } = useSafeAreaInsets();
-  const { inset: headerInset, onLayout: onHeaderLayout } = useHeaderGlassInset(
-    true,
-    safeAreaTop,
-  );
 
   const {
     data: catalogue,
@@ -530,20 +526,11 @@ export function PackDetailView({ packType }: Props) {
       testID={collectiblesTestIds.packDetail}
     >
       {packs?.length && requestedPack ? (
-        <PackDetailContent
-          packs={packs}
-          initialPackType={packType}
-          headerInset={headerInset}
-          onHeaderLayout={onHeaderLayout}
-        />
+        <PackDetailContent packs={packs} initialPackType={packType} />
       ) : (
         <>
-          <PackDetailHeader onLayout={onHeaderLayout} />
-          {catalogue && !isLoading && !isError ? null : (
-            <View className="flex-1" style={{ paddingTop: headerInset }}>
-              {renderFallback()}
-            </View>
-          )}
+          <PackDetailHeader isFloating={false} />
+          {catalogue && !isLoading && !isError ? null : renderFallback()}
         </>
       )}
     </SafeAreaView>
