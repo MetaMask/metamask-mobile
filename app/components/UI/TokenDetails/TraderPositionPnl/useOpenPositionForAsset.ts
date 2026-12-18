@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { useIsFocused } from '@react-navigation/native';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CaipAssetType } from '@metamask/utils';
 import {
   getSocialScope,
@@ -43,6 +43,7 @@ export const useOpenPositionForAsset = (
 ): UseOpenPositionForAssetResult => {
   const scope = useSocialScope();
   const ready = useSocialReady();
+  const client = useQueryClient();
   const isFocused = useIsFocused();
   const supportedChains = useFeedChains(ready);
   const servedChain = isOpenPositionChain(
@@ -77,23 +78,48 @@ export const useOpenPositionForAsset = (
     enabled: fallbackEnabled,
   });
   const { data, isLoading, error } = fallbackEnabled ? fallback : primary;
-  const { refetch } = primary;
-  const { refetch: refetchFallback } = fallback;
 
   const refetchPosition = useCallback(async () => {
-    if (enabled) {
-      const result = await refetch();
-      if (
-        fallbackEnabled &&
-        result.isSuccess &&
-        result.data === null &&
-        isSocialReady() &&
-        getSocialScope() === scope
-      ) {
-        await refetchFallback();
-      }
+    if (
+      !enabled ||
+      !walletAddress ||
+      !assetId ||
+      !isSocialReady() ||
+      getSocialScope() !== scope
+    ) {
+      return;
     }
-  }, [enabled, fallbackEnabled, refetch, refetchFallback, scope]);
+    const { queryKey } = openPositionForAssetOptions(
+      { walletAddress, assetId },
+      scope,
+    );
+    await client.invalidateQueries({ queryKey, exact: true });
+    const result = client.getQueryState(queryKey);
+    if (
+      fallbackEnabled &&
+      fallbackAddress &&
+      result?.status === 'success' &&
+      result.data === null &&
+      isSocialReady() &&
+      getSocialScope() === scope
+    ) {
+      await client.invalidateQueries({
+        queryKey: openPositionForAssetOptions(
+          { walletAddress: fallbackAddress, assetId },
+          scope,
+        ).queryKey,
+        exact: true,
+      });
+    }
+  }, [
+    assetId,
+    client,
+    enabled,
+    fallbackAddress,
+    fallbackEnabled,
+    scope,
+    walletAddress,
+  ]);
 
   return {
     position:

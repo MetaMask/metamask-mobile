@@ -3,7 +3,8 @@ import {
   type InfiniteData,
   type QueryClient,
 } from '@tanstack/react-query';
-import { SocialHttpError } from '../client/SocialApiError';
+import type { RootExtendedMessenger } from '#app/core/Engine';
+import { SocialHttpError } from '../errors';
 import type {
   CommentEngagement,
   CommentReaction,
@@ -13,18 +14,17 @@ import type {
   ReactToCommentOptions,
   RemoveCommentReactionOptions,
   TranslateCommentOptions,
-} from '../client/types';
+} from '../types';
 import {
   socialScopeKey,
   getSocialScope,
   isSocialReady,
-  onSocialSessionReset,
   type SocialScope,
 } from '../session';
-import { socialApiClient } from '../client/instance';
+import { assertCurrent } from './assertCurrent';
 import { feedPrefix, sharedPostOptions } from './feed';
 import { invalidateModerationStatus } from './moderation';
-import { socialWritePolicy } from './requestPolicy';
+import { socialWritePolicy } from './socialQuery';
 
 type ReactionCount = Pick<CommentReaction, 'emotion' | 'count'>;
 
@@ -114,7 +114,7 @@ async function writeEngagement<TResult>(
   client: QueryClient,
   scope: SocialScope,
   intent: string[],
-  write: (signal: AbortSignal) => Promise<TResult>,
+  write: (messenger: RootExtendedMessenger) => Promise<TResult>,
 ): Promise<TResult> {
   const mutationKey = [...socialScopeKey(scope), ...intent];
   if (
@@ -124,17 +124,14 @@ async function writeEngagement<TResult>(
   ) {
     throw new CancelledError();
   }
-  const controller = new AbortController();
-  const release = onSocialSessionReset(() => controller.abort());
   const cache = client.getMutationCache();
   const mutation = cache.build(client, {
     ...socialWritePolicy,
     mutationKey,
     mutationFn: async () => {
-      if (!isSocialReady() || scope !== getSocialScope()) {
-        throw new CancelledError();
-      }
-      return write(controller.signal);
+      const { default: Engine } = await import('#app/core/Engine');
+      assertCurrent(scope);
+      return write(Engine.controllerMessenger);
     },
   });
   try {
@@ -147,7 +144,6 @@ async function writeEngagement<TResult>(
     }
     throw error;
   } finally {
-    release();
     mutation.destroy();
     cache.remove(mutation);
   }
@@ -164,7 +160,7 @@ export async function changeCommentReaction(
     client,
     scope,
     ['reaction', commentId],
-    async (signal) => {
+    async (messenger) => {
       patchComment(client, scope, commentId, (current) => {
         const optimistic = optimisticCommentReaction(
           current,
@@ -177,8 +173,16 @@ export async function changeCommentReaction(
       try {
         result =
           'emotion' in intent
-            ? await socialApiClient.reactToComment(intent, { signal })
-            : await socialApiClient.removeCommentReaction(intent, { signal });
+            ? await messenger.call(
+                'SocialDataService:reactToComment',
+                scope,
+                intent,
+              )
+            : await messenger.call(
+                'SocialDataService:removeCommentReaction',
+                scope,
+                intent,
+              );
       } catch (error) {
         // A refresh or another write can replace a row while we wait. Never
         // restore an old page or roll back someone else's engagement.
@@ -216,5 +220,6 @@ export const requestCommentTranslation = async (
     client,
     scope,
     ['translation', options.commentId, options.targetLanguage],
-    async (signal) => socialApiClient.translateComment(options, { signal }),
+    async (messenger) =>
+      messenger.call('SocialDataService:translateComment', scope, options),
   );

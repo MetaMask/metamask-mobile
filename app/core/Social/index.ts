@@ -13,7 +13,7 @@ export type { SocialScope } from './session';
 export { getSocialProfileId } from './session/getSocialProfileId';
 
 // Errors and reporting
-export { isTraderDataUnavailable } from './client/SocialApiError';
+export { isTraderDataUnavailable } from './errors';
 export { extractHttpStatus, reportSocialFailure } from './telemetry/requests';
 export type { SocialFailureContext } from './telemetry/requests';
 
@@ -22,7 +22,7 @@ export type {
   FetchLeaderboardOptions,
   ProfileSummary,
   TraderProfileResponse,
-} from './client/types/profiles';
+} from './types/profiles';
 export {
   buildVerifiedAddressMatcher,
   partitionVerifiedRows,
@@ -48,12 +48,9 @@ export type {
 export {
   DEVELOPER_POSITION_FLAG,
   INSIDER_POSITION_FLAG,
-} from './client/types/positions';
-export type { Position, Trade, TradeAction } from './client/types/positions';
-export type {
-  LargestPositionsResponse,
-  OpenPositionPnl,
-} from './client/endpoints/positions';
+} from './types/positions';
+export type { Position, Trade, TradeAction } from './types/positions';
+export type { LargestPositionsResponse, OpenPositionPnl } from './types';
 export { resolvePositionAuthorProfileId } from './domain/positionOwnership';
 export {
   openPositionForAssetOptions,
@@ -69,15 +66,11 @@ export {
 } from './queries/holders';
 
 // Reference data
-export type { SupportedNetworksResponse } from './client/types/reference';
+export type { SupportedNetworksResponse } from './types/reference';
 export { supportedNetworksOptions } from './queries/rankings';
 
 // Feed
-export type {
-  FeedActorSummary,
-  FeedItem,
-  FeedResponse,
-} from './client/types/feed';
+export type { FeedActorSummary, FeedItem, FeedResponse } from './types/feed';
 export {
   FEED_CAIP2_CHAINS,
   FEED_PAGE_LIMIT,
@@ -123,12 +116,12 @@ export type { PendingRealtimeEvent } from './queries/socialFeedRealtime';
 export { observeRealtimeFeed } from './queries/socialFeedRealtimeObserver';
 
 // Comments and reactions
-export type { TranslateCommentOptions } from './client/types/comments';
+export type { TranslateCommentOptions } from './types/comments';
 export type {
   AuthorComment,
   CommentReaction,
   CommentTranslation,
-} from './client/types/engagement';
+} from './types/engagement';
 export { pendingPostsOptions } from './queries/comments';
 export {
   changeCommentReaction,
@@ -138,7 +131,7 @@ export {
 } from './queries/engagement';
 
 // Moderation
-export type { BlockOptions } from './client/types/moderation';
+export type { BlockOptions } from './types/moderation';
 export {
   SOCIAL_APPEAL_DESCRIPTION_MAX_LENGTH,
   SOCIAL_APPEAL_EMAIL_MAX_LENGTH,

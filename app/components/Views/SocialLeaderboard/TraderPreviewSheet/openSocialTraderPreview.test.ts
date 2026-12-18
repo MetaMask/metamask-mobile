@@ -88,10 +88,7 @@ describe('openSocialTraderPreviewIfNotJoined', () => {
     );
 
     expect(prefetchQuery).toHaveBeenCalledWith(
-      expect.objectContaining({
-        queryKey: traderProfileOptions('trader-1').queryKey,
-        queryFn: expect.any(Function),
-      }),
+      traderProfileOptions('trader-1'),
     );
     expect(prefetchQuery).toHaveBeenCalledWith({
       queryKey: [

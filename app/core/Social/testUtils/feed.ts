@@ -1,5 +1,5 @@
 import { bytesToBase64, stringToBytes } from '@metamask/utils';
-import type { FeedItem, FeedResponse } from '../client/types';
+import type { FeedItem, FeedResponse } from '../types';
 import { createAuthorComment, createPosition } from './positions';
 import { createFeedActor } from './profiles';
 

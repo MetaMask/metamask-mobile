@@ -11,7 +11,7 @@ import type {
   FetchTokenFeedOptions,
   FetchTraderFeedOptions,
   TokenFeedChain,
-} from '../client/types';
+} from '../types';
 import type { SocialFeedRealtimeScope } from '../realtime/SocialRealtime';
 import {
   FEED_CAIP2_CHAINS,

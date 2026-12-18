@@ -8,12 +8,12 @@ export * from './positions';
 export * from './profiles';
 export * from './reference';
 export * from './session';
-export { SocialApiError, SocialHttpError } from '../client/SocialApiError';
+export { SocialApiError, SocialHttpError } from '../errors';
 export type {
   FollowingResponse,
   QuoteTokensResponse,
   SwapCommentResponse,
-} from '../client/types';
+} from '../types';
 export { cachePolicy } from '../queries/cachePolicy';
 export { FEED_CAIP2_CHAINS } from '../queries/feedConstants';
 export { getSocialScope, resetSocialSession } from '../session';

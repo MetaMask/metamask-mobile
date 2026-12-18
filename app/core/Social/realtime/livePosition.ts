@@ -3,7 +3,7 @@ import {
   skipToken,
   type QueryClient,
 } from '@tanstack/react-query';
-import type { Position } from '../client/types';
+import type { Position } from '../types';
 import { cachePolicy } from '../queries/cachePolicy';
 import { positionByIdOptions } from '../queries/positions';
 import { socialScopeKey, getSocialScope, type SocialScope } from '../session';
@@ -113,6 +113,16 @@ export function acquireLivePosition({
       http &&
       (http.dataUpdateCount !== dataUpdateCount ||
         http.errorUpdateCount !== errorUpdateCount);
+    if (!alreadyFetched && http?.fetchStatus !== 'fetching') {
+      // A socket gap requires new HTTP data even inside the service's TTL.
+      // The disabled snapshot observer must still be refetched explicitly.
+      await client.invalidateQueries({
+        queryKey: httpKey,
+        exact: true,
+        refetchType: 'none',
+      });
+      if (released || scope !== getSocialScope()) return;
+    }
     const { data, isSuccess } = alreadyFetched
       ? { data: http.data, isSuccess: http.status === 'success' }
       : await refetch({ cancelRefetch: false });
