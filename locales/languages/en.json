@@ -7819,8 +7819,6 @@
     "following": {
       "label": "Following",
       "all": "All",
-      "proof_one": "{{count}} person you follow holds {{symbol}}",
-      "proof_other": "{{count}} people you follow hold {{symbol}}",
       "feed_empty": "None of the people you follow have posted about this token",
       "holders_empty": "None of the people you follow hold this token"
     },

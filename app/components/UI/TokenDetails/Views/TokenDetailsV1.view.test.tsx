@@ -1240,7 +1240,7 @@ describeForPlatforms('TokenDetailsV1', () => {
       clearLeaderboardApiMock();
     });
 
-    it('lists only the followed holders when the people-you-follow line is tapped', async () => {
+    it('lists only the followed holders once the Following pill is pressed', async () => {
       setupTokenDetailsV1ApiMocks({
         holders: 'populated',
         followed: 'populated',
@@ -1258,7 +1258,7 @@ describeForPlatforms('TokenDetailsV1', () => {
 
       await userEvent.press(
         await findByTestId(
-          TokenDetailsIds.followedHoldersLine,
+          TokenDetailsIds.followingPill('following'),
           {},
           FIND_TIMEOUT,
         ),
@@ -1296,7 +1296,7 @@ describeForPlatforms('TokenDetailsV1', () => {
       );
       await userEvent.press(
         await findByTestId(
-          TokenDetailsIds.followedHoldersLine,
+          TokenDetailsIds.followingPill('following'),
           {},
           FIND_TIMEOUT,
         ),
@@ -1327,7 +1327,7 @@ describeForPlatforms('TokenDetailsV1', () => {
 
       await userEvent.press(
         await findByTestId(
-          TokenDetailsIds.followedHoldersLine,
+          TokenDetailsIds.followingPill('following'),
           {},
           FIND_TIMEOUT,
         ),

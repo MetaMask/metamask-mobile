@@ -4,7 +4,6 @@ const TAB_CONTENT = 'token-details-v1-tab-content';
 const FOLLOWING_PILLS = 'token-details-following';
 
 export const TokenDetailsIds = {
-  followedHoldersLine: 'token-details-followed-holders-line',
   followingPills: FOLLOWING_PILLS,
   followingPill: (key: string) => `${FOLLOWING_PILLS}-pill-${key}`,
   header: {

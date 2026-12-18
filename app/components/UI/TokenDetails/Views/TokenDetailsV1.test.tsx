@@ -147,13 +147,8 @@ const withHolders = (overrides: Record<string, unknown> = {}) => {
   );
 };
 
-jest.mock('../components/followedHolders/useFollowedHoldersSummary', () => ({
-  FOLLOWED_HOLDER_FACE_LIMIT: 3,
-  useFollowedHoldersSummary: () => ({
-    count: 0,
-    avatarUrls: [],
-    isVisible: false,
-  }),
+jest.mock('../components/followedHolders/useHasFollowedHolders', () => ({
+  useHasFollowedHolders: () => false,
 }));
 
 jest.mock('../../SocialFeed', () => {

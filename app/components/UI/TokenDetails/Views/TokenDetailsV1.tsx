@@ -74,11 +74,10 @@ import {
 import TokenDetailsFeedTab from '../components/tabs/FeedTab';
 import { useTokenHolders } from '../components/tabs/holders/useTokenHolders';
 import TokenDetailsHoldersTab from '../components/tabs/HoldersTab';
-import FollowedHoldersLine from '../components/followedHolders/FollowedHoldersLine';
 import PillRow, {
   type PillOption,
 } from '../../../Views/TrendingView/components/PillRow';
-import { useFollowedHoldersSummary } from '../components/followedHolders/useFollowedHoldersSummary';
+import { useHasFollowedHolders } from '../components/followedHolders/useHasFollowedHolders';
 import TokenDetailsActionsSection from '../components/sections/TokenDetailsActionsSection';
 import TokenDetailsV1TabBar, {
   usePinnedTokenDetailsV1TabBar,
@@ -705,15 +704,14 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
     });
   }, [navigation, token, analyticsBase]);
 
-  // "People you follow": social proof under the chart, and a chip above the
-  // Feed and Holders tabs. Both appear only when a followed trader holds the
-  // token, and the filter resets when that stops being true.
-  const followedHolders = useFollowedHoldersSummary(
+  // "People you follow": the All / Following pills above the Feed and Holders
+  // tabs. They appear only when a followed trader holds the token, and the
+  // filter resets when that stops being true.
+  const showFollowedHolders = useHasFollowedHolders(
     caip19AssetId ?? null,
     showSocialTabs,
   );
   const [followingOnly, setFollowingOnly] = useState(false);
-  const showFollowedHolders = followedHolders.isVisible;
   useEffect(() => {
     if (!showFollowedHolders && followingOnly) {
       setFollowingOnly(false);
@@ -729,15 +727,6 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
   const handleFollowingPillSelect = useCallback((key: string) => {
     setFollowingOnly(key === 'following');
   }, []);
-  // Tapping the proof line turns the filter on and jumps to Holders, which
-  // lists the followed traders. Without a Holders tab it stays on the page.
-  const handleFollowedHoldersPress = useCallback(() => {
-    setFollowingOnly(true);
-    if (visibleTabs.includes('holders')) {
-      activateTab('holders');
-    }
-    scrollToTabBar();
-  }, [activateTab, scrollToTabBar, visibleTabs]);
 
   // `isActive` reaches the paginated tabs: every mounted tab sees the page's
   // scroll, and a hidden one must not page itself in behind the active tab.
@@ -934,17 +923,6 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
                     </Box>
 
                     <Price.Chart uniformSpacing />
-
-                    {showFollowedHolders ? (
-                      <Box className="px-4 pb-2">
-                        <FollowedHoldersLine
-                          count={followedHolders.count}
-                          avatarUrls={followedHolders.avatarUrls}
-                          symbol={token.symbol}
-                          onPress={handleFollowedHoldersPress}
-                        />
-                      </Box>
-                    ) : null}
                   </Price.Provider>
 
                   <TokenDetailsActionsSection
