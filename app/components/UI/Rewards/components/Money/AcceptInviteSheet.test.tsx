@@ -7,6 +7,7 @@ import configureStore from '../../../../../util/test/configureStore';
 import Engine from '../../../../../core/Engine';
 import { strings } from '../../../../../../locales/i18n';
 import {
+  clearPendingReferralCode,
   setPendingReferralCode,
   setReferralMe,
 } from '../../../../../reducers/rewardsMoney';
@@ -347,7 +348,7 @@ describe('AcceptInviteSheet', () => {
     mockCreateEventBuilder.mockClear();
 
     act(() => {
-      store.dispatch(setPendingReferralCode(null));
+      store.dispatch(clearPendingReferralCode());
     });
 
     expect(getByTestId(TEST_IDS.CODE_INPUT).props.value).toBe('KOL2');
