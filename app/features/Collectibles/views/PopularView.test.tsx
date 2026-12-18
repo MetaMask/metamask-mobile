@@ -35,9 +35,6 @@ describe('PopularView', () => {
     );
     expect(screen.queryByTestId(collectiblesTestIds.packCarousel)).toBeNull();
     expect(
-      screen.getByTestId(collectiblesTestIds.landingSection('epic-hunt')),
-    ).toBeOnTheScreen();
-    expect(
       screen.getByText(strings('collectibles.landing.epic_hunt')),
     ).toBeOnTheScreen();
     expect(

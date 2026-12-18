@@ -52,7 +52,7 @@ describe('CollectiblesHomeScreen', () => {
         screen.getByTestId(collectiblesTestIds.landingHero),
       ).toBeOnTheScreen(),
     );
-    expect(screen.getByTestId(collectiblesTestIds.tabBar)).toBeOnTheScreen();
+    expect(screen.getAllByRole('tab')).toHaveLength(4);
   });
 
   it('opens the tab from the route param', () => {
@@ -61,16 +61,14 @@ describe('CollectiblesHomeScreen', () => {
     renderWithProvider(<CollectiblesHomeScreen />);
 
     expect(
-      screen.getByTestId(collectiblesTestIds.marketplaceView),
+      screen.getByText(strings('collectibles.marketplace.coming_soon')),
     ).toBeOnTheScreen();
   });
 
   it('goes back when the back button is pressed', async () => {
     renderWithProvider(<CollectiblesHomeScreen />);
 
-    fireEvent.press(
-      await screen.findByTestId(collectiblesTestIds.homeBackButton),
-    );
+    fireEvent.press(await screen.findByLabelText(strings('navigation.back')));
 
     expect(mockGoBack).toHaveBeenCalledTimes(1);
   });

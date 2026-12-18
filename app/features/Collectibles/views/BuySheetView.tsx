@@ -32,7 +32,6 @@ import { strings } from '../../../../locales/i18n';
 import { useBoolean } from '#app/components/hooks/useBoolean';
 import { useFormatters } from '#app/components/hooks/useFormatters';
 import { View } from '#app/components/UI/primitives/View';
-import { collectiblesTestIds } from '../Collectibles.testIds';
 import { QuantityStepper } from '#app/components/UI/QuantityStepper/QuantityStepper';
 import type { QuickBuySheetSource } from '#app/components/UI/QuickBuy/analytics';
 import { useQuickBuySheet } from '#app/components/UI/QuickBuy/QuickBuySheetHost';
@@ -230,7 +229,7 @@ export function BuySheetView({ pack, onDismiss }: Props) {
   const header = (
     <BottomSheetHeader
       onClose={handleClose}
-      closeButtonProps={{ testID: collectiblesTestIds.buySheetClose }}
+      closeButtonProps={{ accessibilityLabel: strings('navigation.close') }}
     >
       {pack.name}
     </BottomSheetHeader>
@@ -390,7 +389,6 @@ export function BuySheetView({ pack, onDismiss }: Props) {
           <Pressable
             onPress={openPayWithSheet}
             disabled={isFormDisabled}
-            testID={collectiblesTestIds.payWithRow}
             accessibilityRole="button"
             accessibilityHint={strings('collectibles.buy_sheet.pay_with_hint')}
           >

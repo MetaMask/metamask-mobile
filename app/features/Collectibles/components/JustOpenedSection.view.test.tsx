@@ -101,9 +101,7 @@ describeForPlatforms('JustOpenedSection', () => {
       screen.queryByTestId(collectiblesTestIds.skeleton),
     ).not.toBeOnTheScreen();
 
-    fireEvent.press(
-      screen.getByTestId(collectiblesTestIds.collectionTile(card.cardId)),
-    );
+    fireEvent.press(screen.getByRole('button', { name: /^Pikachu,/ }));
 
     await waitFor(() =>
       expect(

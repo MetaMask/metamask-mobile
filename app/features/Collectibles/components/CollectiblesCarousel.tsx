@@ -94,7 +94,6 @@ export function CollectiblesCarousel<T extends HomePack>({
       decelerationRate="fast"
       showsHorizontalScrollIndicator={false}
       contentContainerClassName="px-4 pt-2"
-      testID={collectiblesTestIds.carousel}
     />
   );
 }

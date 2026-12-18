@@ -38,8 +38,8 @@ import TradeWalletActions, {
   TRADE_FOCUSED_BORDER_OPACITY,
 } from './TradeWalletActions';
 import { springboardEnter } from './TradeWalletActions.animations';
+import { strings } from '../../../../locales/i18n';
 import { selectCollectiblesEnabled } from '#app/features/Collectibles/featureFlag';
-import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import { collectiblesRoutes } from '#app/features/Collectibles/navigation';
 import {
   TRADE_TRAY_GLASS_FILL_OPACITY,
@@ -625,25 +625,25 @@ describe('TradeWalletActions', () => {
   it('shows the collectibles row when the flag is on', () => {
     jest.mocked(selectCollectiblesEnabled).mockReturnValue(true);
 
-    const { getByTestId } = renderScreen(
+    const { getByText } = renderScreen(
       TradeWalletActions,
       { name: 'TradeWalletActions' },
       { state: mockInitialState },
     );
 
-    expect(getByTestId(collectiblesTestIds.tradeMenuItem)).toBeOnTheScreen();
+    expect(getByText(strings('collectibles.title'))).toBeOnTheScreen();
   });
 
   it('hides the collectibles row when the flag is off', () => {
     jest.mocked(selectCollectiblesEnabled).mockReturnValue(false);
 
-    const { queryByTestId } = renderScreen(
+    const { queryByText } = renderScreen(
       TradeWalletActions,
       { name: 'TradeWalletActions' },
       { state: mockInitialState },
     );
 
-    expect(queryByTestId(collectiblesTestIds.tradeMenuItem)).toBeNull();
+    expect(queryByText(strings('collectibles.title'))).toBeNull();
   });
 
   it('renders the notched bottom edge by default', () => {
@@ -1677,13 +1677,16 @@ describe('TradeWalletActions', () => {
     it('opens Collectibles after dismissing RootModalFlow', async () => {
       jest.mocked(selectCollectiblesEnabled).mockReturnValue(true);
 
-      const { getByTestId } = renderScreen(
+      const { getByText } = renderScreen(
         TradeWalletActions,
         { name: 'TradeWalletActions' },
         { state: mockInitialState },
       );
 
-      await pressActionButton(getByTestId, collectiblesTestIds.tradeMenuItem);
+      await act(async () => {
+        fireEvent.press(getByText(strings('collectibles.title')));
+        await Promise.resolve();
+      });
 
       expect(mockParentGoBack).toHaveBeenCalled();
       expect(mockNavigate).toHaveBeenCalledWith(collectiblesRoutes.root);

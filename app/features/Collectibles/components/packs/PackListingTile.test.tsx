@@ -168,7 +168,12 @@ describe('PackListingTile', () => {
     const { onPress, onBuyPress } = renderTile();
 
     fireEvent.press(
-      screen.getByTestId(collectiblesTestIds.packsTileBuy(pack.code)),
+      screen.getByRole('button', {
+        name: strings('collectibles.packs.open_pack_price', {
+          name: pack.name,
+          price: '$25',
+        }),
+      }),
     );
 
     expect(onBuyPress).toHaveBeenCalledWith(

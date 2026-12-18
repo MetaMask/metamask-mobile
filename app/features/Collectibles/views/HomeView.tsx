@@ -14,7 +14,6 @@ import {
   collectiblesTabs,
   type CollectiblesTab,
 } from '#app/features/Collectibles/navigation';
-import { collectiblesTestIds } from '../Collectibles.testIds';
 
 interface Props {
   tab?: CollectiblesTab;
@@ -60,7 +59,7 @@ function renderTabBar(
     navigationState: { index: number; routes: TabViewRoute[] };
   },
 ) {
-  return <TabViewBar {...props} testID={collectiblesTestIds.tabBar} />;
+  return <TabViewBar {...props} />;
 }
 
 export function HomeView({

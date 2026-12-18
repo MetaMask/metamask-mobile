@@ -119,7 +119,6 @@ export function PackCarouselItem({
       accessibilityLabel={pack.name}
       accessibilityState={{ selected: isFocused }}
       onPress={onPress}
-      testID={collectiblesTestIds.packCarouselPack(pack.code)}
     >
       {shouldRenderArtwork && (
         <Animated.View style={bobStyle}>
@@ -332,22 +331,16 @@ function PackCarouselContent({ packs }: Props) {
         progress={progress}
         onConfigurePanGesture={configurePanGesture}
         style={tw.style('h-[440px] w-full')}
-        testID={collectiblesTestIds.packCarouselCarousel}
       />
       <View className="items-center px-4 pt-2">
         <Text
           variant={TextVariant.HeadingLg}
           accessibilityRole="header"
           numberOfLines={1}
-          testID={collectiblesTestIds.packCarouselName}
         >
           {pack.name}
         </Text>
-        <Text
-          variant={TextVariant.BodyXs}
-          color={TextColor.TextAlternative}
-          testID={collectiblesTestIds.packCarouselMeta}
-        >
+        <Text variant={TextVariant.BodyXs} color={TextColor.TextAlternative}>
           {pack.subtitle}
         </Text>
       </View>
@@ -356,7 +349,6 @@ function PackCarouselContent({ packs }: Props) {
           onPress={openCarouselPack}
           variant={ButtonVariant.Primary}
           isFullWidth
-          testID={collectiblesTestIds.packCarouselOpenButton}
         >
           {strings('collectibles.packs.open_price', {
             price: formatCurrency(pack.priceUsd, 'USD', {

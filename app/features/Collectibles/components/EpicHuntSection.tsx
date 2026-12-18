@@ -103,10 +103,7 @@ export function EpicHuntSection() {
   );
 
   return (
-    <LandingSection
-      name="epic-hunt"
-      title={strings('collectibles.landing.epic_hunt')}
-    >
+    <LandingSection title={strings('collectibles.landing.epic_hunt')}>
       {packs.length ? (
         <CollectiblesCarousel packs={packs} renderItem={renderItem} />
       ) : isLoading ? (

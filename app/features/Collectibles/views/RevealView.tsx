@@ -112,10 +112,7 @@ export function RevealView({ cardId }: Props) {
         onClose={isSold ? () => navigation.goBack() : undefined}
         closeButtonProps={
           isSold
-            ? {
-                accessibilityLabel: strings('navigation.close'),
-                testID: collectiblesTestIds.soldCardClose,
-              }
+            ? { accessibilityLabel: strings('navigation.close') }
             : undefined
         }
         endAccessory={
@@ -192,7 +189,6 @@ export function RevealView({ cardId }: Props) {
                   { merge: true },
                 )
               }
-              testID={collectiblesTestIds.keepCard}
             >
               {strings('collectibles.revealed_card.keep_card')}
             </Button>

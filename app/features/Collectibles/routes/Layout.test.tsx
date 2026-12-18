@@ -118,10 +118,7 @@ const tabs = [
   [strings('collectibles.tabs.popular'), collectiblesTestIds.popularView],
   [strings('collectibles.tabs.packs'), collectiblesTestIds.packsSkeleton],
   [strings('collectibles.tabs.collection'), collectiblesTestIds.collectionView],
-  [
-    strings('collectibles.tabs.marketplace'),
-    collectiblesTestIds.marketplaceView,
-  ],
+  [strings('collectibles.tabs.marketplace'), undefined],
 ];
 
 function EntryScreen() {
@@ -177,10 +174,6 @@ function openFromEntry(button = 'open', mutationCache?: MutationCache) {
   fireEvent.press(screen.getByText(button));
 }
 
-function tabTestId(index: number) {
-  return `${collectiblesTestIds.tabBar}-tab-${index}`;
-}
-
 describe('CollectiblesLayout', () => {
   it('shows the header and the four tabs, and opens on Popular', async () => {
     openFromEntry();
@@ -189,7 +182,7 @@ describe('CollectiblesLayout', () => {
       await screen.findByText(strings('collectibles.title')),
     ).toBeOnTheScreen();
     tabs.forEach(([label], index) => {
-      expect(screen.getByTestId(tabTestId(index))).toBeOnTheScreen();
+      expect(screen.getByRole('tab', { name: label })).toBeOnTheScreen();
       expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     });
     expect(
@@ -200,9 +193,17 @@ describe('CollectiblesLayout', () => {
   it.each([1, 2, 3])('shows tab %i when tapped', async (index) => {
     openFromEntry();
 
-    fireEvent.press(await screen.findByTestId(tabTestId(index)));
+    fireEvent.press(await screen.findByRole('tab', { name: tabs[index][0] }));
 
-    expect(await screen.findByTestId(tabs[index][1])).toBeOnTheScreen();
+    if (tabs[index][1]) {
+      expect(await screen.findByTestId(tabs[index][1])).toBeOnTheScreen();
+    } else {
+      expect(
+        await screen.findByText(
+          strings('collectibles.marketplace.coming_soon'),
+        ),
+      ).toBeOnTheScreen();
+    }
     expect(screen.getByText(strings('collectibles.title'))).toBeOnTheScreen();
   });
 
@@ -215,7 +216,7 @@ describe('CollectiblesLayout', () => {
     );
 
     expect(
-      await screen.findByTestId(collectiblesTestIds.marketplaceView),
+      await screen.findByText(strings('collectibles.marketplace.coming_soon')),
     ).toBeOnTheScreen();
   });
 
@@ -250,7 +251,11 @@ describe('CollectiblesLayout', () => {
       });
       await act(async () => fireEvent.press(await screen.findByText(openPack)));
       await screen.findByTestId(collectiblesTestIds.revealedCard);
-      fireEvent.press(screen.getByTestId(collectiblesTestIds.keepCard));
+      fireEvent.press(
+        screen.getByRole('button', {
+          name: strings('collectibles.revealed_card.keep_card'),
+        }),
+      );
 
       expect(
         await screen.findByTestId(collectiblesTestIds.collectionView),
@@ -294,7 +299,7 @@ describe('CollectiblesLayout', () => {
         expect(mutationCache.getAll()[0]?.state.status).toBe('error'),
       );
       expect(
-        screen.getByTestId(collectiblesTestIds.buySheetClose),
+        screen.getByLabelText(strings('navigation.close')),
       ).toBeOnTheScreen();
       expect(screen.queryByTestId(collectiblesTestIds.revealedCard)).toBeNull();
     } finally {
@@ -304,12 +309,20 @@ describe('CollectiblesLayout', () => {
 
   it('leaves the experience on back, whatever tabs were visited', async () => {
     openFromEntry();
-    fireEvent.press(await screen.findByTestId(tabTestId(1)));
-    fireEvent.press(screen.getByTestId(tabTestId(3)));
+    fireEvent.press(
+      await screen.findByRole('tab', {
+        name: strings('collectibles.tabs.packs'),
+      }),
+    );
+    fireEvent.press(
+      screen.getByRole('tab', {
+        name: strings('collectibles.tabs.marketplace'),
+      }),
+    );
 
-    fireEvent.press(screen.getByTestId(collectiblesTestIds.homeBackButton));
+    fireEvent.press(screen.getByLabelText(strings('navigation.back')));
 
     expect(await screen.findByText('open')).toBeOnTheScreen();
-    expect(screen.queryByTestId(collectiblesTestIds.tabBar)).toBeNull();
+    expect(screen.queryAllByRole('tab')).toHaveLength(0);
   });
 });

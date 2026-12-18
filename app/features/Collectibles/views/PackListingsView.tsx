@@ -143,18 +143,14 @@ export function PackListingsView({ isActive = true }: { isActive?: boolean }) {
         />
       </View>
 
-      <Text
-        variant={TextVariant.BodySm}
-        color={TextColor.TextAlternative}
-        testID={collectiblesTestIds.packsFilterSortLine}
-      >
+      <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
         {summary}
       </Text>
     </View>
   );
 
   return (
-    <View className="flex-1" testID={collectiblesTestIds.packsView}>
+    <View className="flex-1">
       <FlashList
         data={visiblePacks}
         numColumns={2}

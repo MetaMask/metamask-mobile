@@ -18,7 +18,6 @@ import {
   collectiblesRoutes,
   type CollectiblesStackParamList,
 } from '#app/features/Collectibles/navigation';
-import { collectiblesTestIds } from '../Collectibles.testIds';
 
 export function CollectiblesHomeScreen() {
   const navigation =
@@ -34,10 +33,10 @@ export function CollectiblesHomeScreen() {
     >();
 
   return (
-    <View className="flex-1 bg-default" testID={collectiblesTestIds.landing}>
+    <View className="flex-1 bg-default">
       <HeaderStandard
         title={strings('collectibles.title')}
-        backButtonProps={{ testID: collectiblesTestIds.homeBackButton }}
+        backButtonProps={{ accessibilityLabel: strings('navigation.back') }}
         onBack={() => navigation.goBack()}
         includesTopInset
         endAccessory={
@@ -46,7 +45,6 @@ export function CollectiblesHomeScreen() {
               name={IconName.Clock}
               size={IconSize.Lg}
               accessibilityLabel={strings('collectibles.history')}
-              testID={collectiblesTestIds.historyIcon}
             />
           ) : undefined
         }

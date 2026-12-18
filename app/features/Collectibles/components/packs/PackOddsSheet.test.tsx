@@ -2,7 +2,6 @@ import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { strings } from '../../../../../locales/i18n';
 import render from '#app/util/test/renderWithProvider';
-import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import { type SheetRef } from '#app/features/Collectibles/components/Sheet';
 import { PackOddsSheet } from '#app/features/Collectibles/components/packs/PackOddsSheet';
 import { createPack } from '#app/features/Collectibles/testUtils/packPartnerFixtures';
@@ -38,17 +37,11 @@ describe('PackOddsSheet', () => {
     ).toBeOnTheScreen();
 
     expect(
-      screen.getByTestId(`${collectiblesTestIds.packOddsRow}-epic`),
-    ).toBeOnTheScreen();
-    expect(
       screen.getByText(strings('collectibles.revealed_card.rarity.epic')),
     ).toBeOnTheScreen();
     expect(screen.getByText('· 0.5%')).toBeOnTheScreen();
     expect(screen.getByText('$2,000–$50,000')).toBeOnTheScreen();
 
-    expect(
-      screen.getByTestId(`${collectiblesTestIds.packOddsRow}-rare`),
-    ).toBeOnTheScreen();
     expect(
       screen.getByText(strings('collectibles.revealed_card.rarity.rare')),
     ).toBeOnTheScreen();
@@ -56,17 +49,11 @@ describe('PackOddsSheet', () => {
     expect(screen.getByText('$200–$1,999')).toBeOnTheScreen();
 
     expect(
-      screen.getByTestId(`${collectiblesTestIds.packOddsRow}-uncommon`),
-    ).toBeOnTheScreen();
-    expect(
       screen.getByText(strings('collectibles.revealed_card.rarity.uncommon')),
     ).toBeOnTheScreen();
     expect(screen.getByText('· 20%')).toBeOnTheScreen();
     expect(screen.getByText('$60–$199')).toBeOnTheScreen();
 
-    expect(
-      screen.getByTestId(`${collectiblesTestIds.packOddsRow}-common`),
-    ).toBeOnTheScreen();
     expect(
       screen.getByText(strings('collectibles.revealed_card.rarity.common')),
     ).toBeOnTheScreen();
@@ -81,7 +68,7 @@ describe('PackOddsSheet', () => {
     render(<PackOddsSheet ref={sheetRef} pack={pack} />);
     sheetRef.current = { present: jest.fn(), dismiss };
 
-    fireEvent.press(screen.getByTestId(collectiblesTestIds.packOddsClose));
+    fireEvent.press(screen.getByLabelText(strings('navigation.close')));
 
     expect(dismiss).toHaveBeenCalledTimes(1);
   });
@@ -106,10 +93,10 @@ describe('PackOddsSheet', () => {
       screen.getByText(strings('collectibles.pack_detail.odds_by_rarity')),
     ).toBeOnTheScreen();
     expect(
-      screen.getByTestId(`${collectiblesTestIds.packOddsRow}-rare`),
+      screen.getByText(strings('collectibles.revealed_card.rarity.rare')),
     ).toBeOnTheScreen();
     expect(
-      screen.getByTestId(`${collectiblesTestIds.packOddsRow}-common`),
+      screen.getByText(strings('collectibles.revealed_card.rarity.common')),
     ).toBeOnTheScreen();
   });
 });

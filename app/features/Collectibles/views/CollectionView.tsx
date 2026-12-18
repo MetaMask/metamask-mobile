@@ -108,21 +108,13 @@ export function CollectionView({ jumpTo }: Props) {
   function renderEmpty() {
     if (cards?.length) {
       return (
-        <TabEmptyState
-          description={emptyMessage}
-          className="px-6 py-10"
-          testID={collectiblesTestIds.collectionNoResults}
-        />
+        <TabEmptyState description={emptyMessage} className="px-6 py-10" />
       );
     }
 
     if (isError) {
       return (
-        <TabEmptyState
-          description={emptyMessage}
-          className="px-6 py-10"
-          testID={collectiblesTestIds.collectionError}
-        />
+        <TabEmptyState description={emptyMessage} className="px-6 py-10" />
       );
     }
 
@@ -132,7 +124,6 @@ export function CollectionView({ jumpTo }: Props) {
         actionButtonText={strings('collectibles.collection.browse_packs')}
         onAction={() => jumpTo?.('packs')}
         className="px-6 py-10"
-        testID={collectiblesTestIds.collectionEmpty}
       />
     );
   }
@@ -143,11 +134,7 @@ export function CollectionView({ jumpTo }: Props) {
 
   const header = (
     <View className="gap-3 px-4 pb-3 pt-2">
-      <Text
-        variant={TextVariant.DisplayXl}
-        fontFamily={FontFamily.Hero}
-        testID={collectiblesTestIds.collectionValue}
-      >
+      <Text variant={TextVariant.DisplayXl} fontFamily={FontFamily.Hero}>
         {value}
       </Text>
 
@@ -157,7 +144,6 @@ export function CollectionView({ jumpTo }: Props) {
         placeholder={strings('collectibles.collection.search')}
         inputAccessibilityLabel={strings('collectibles.collection.search')}
         onPressClearButton={() => setQuery('')}
-        inputProps={{ testID: collectiblesTestIds.collectionSearch }}
       />
 
       <View className="flex-row items-center gap-2">
@@ -176,11 +162,7 @@ export function CollectionView({ jumpTo }: Props) {
         />
       </View>
 
-      <Text
-        variant={TextVariant.BodySm}
-        color={TextColor.TextAlternative}
-        testID={collectiblesTestIds.collectionFilterSortLine}
-      >
+      <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
         {strings('collectibles.packs.filter_sort', {
           filter: strings('collectibles.collection.item_count', {
             count: visibleCards.length,

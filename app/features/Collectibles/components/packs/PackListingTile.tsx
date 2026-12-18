@@ -49,7 +49,6 @@ export function PackListingTile({ pack, onPress, onBuyPress }: Props) {
         className="gap-2"
         pressedClassName="opacity-70"
         onPress={() => onPress?.(pack)}
-        testID={collectiblesTestIds.packsTileDetail(pack.code)}
       >
         <PackArt
           code={pack.code}
@@ -82,7 +81,6 @@ export function PackListingTile({ pack, onPress, onBuyPress }: Props) {
           price,
         })}
         onPress={() => onBuyPress?.(pack)}
-        testID={collectiblesTestIds.packsTileBuy(pack.code)}
       >
         {strings('collectibles.packs.open_price', { price })}
       </Button>

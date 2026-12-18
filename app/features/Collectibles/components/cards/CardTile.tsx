@@ -49,7 +49,6 @@ export function CardTile({ card, buybackLabel, onPress }: Readonly<Props>) {
       })}
       className="gap-2"
       pressedClassName="opacity-70"
-      testID={collectiblesTestIds.collectionTile(card.cardId)}
     >
       <View className="overflow-hidden rounded-xl border border-muted bg-default">
         {card.rarity ? <CardRarityGlow rarity={card.rarity} /> : null}

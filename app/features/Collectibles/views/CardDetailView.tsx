@@ -164,7 +164,6 @@ export function CardDetailView({ cardId }: Props) {
     <SafeAreaView
       edges={['bottom', 'left', 'right']}
       style={style('flex-1 bg-background-default')}
-      testID={collectiblesTestIds.cardDetails}
     >
       <HeaderStandardGlass
         onLayout={onHeaderLayout}

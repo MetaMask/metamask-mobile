@@ -29,7 +29,7 @@ function BuySheetContent({ packType, onClose }: ContentProps) {
     <>
       <BottomSheetHeader
         onClose={onClose}
-        closeButtonProps={{ testID: collectiblesTestIds.buySheetClose }}
+        closeButtonProps={{ accessibilityLabel: strings('navigation.close') }}
       />
       {isPending ? (
         <View
