@@ -3,7 +3,8 @@ import {
   MutationRejectedError,
   type Identifier,
 } from '@metamask/mfa-recovery-controller';
-import { bytesToHex, sha256 } from '@metamask/utils';
+import { sha256 } from '@metamask/utils';
+import { bytesToHex } from '@metamask/byte-utils';
 import { createSiweIdentifier } from '../../Engine/controllers/mfa-recovery-controller/auth/identifier-auth-provider';
 import { createSrpSiweSigner } from '../../Engine/controllers/mfa-recovery-controller/auth/srp-siwe-signer';
 import { MfaRecoveryService } from './mfa-recovery-service';

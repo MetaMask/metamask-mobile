@@ -1,6 +1,8 @@
 # Remote venue profiles: readable JSON in the registry, exact bytes pinned by hash
 
-Status: accepted, 2026-11-20; amended for per-environment venue profiles,
+Status: superseded by [ADR-0007](./0007-release-pinned-signing-profiles.md). The registry instructions below are historical.
+
+Originally accepted, 2026-11-20; amended for per-environment venue profiles,
 2026-11-23, registry-only signing profiles, 2026-11-26, and lane-pinned
 production signing profiles, 2026-12-16. Supersedes the signed-document and bundled-copy
 parts of [ADR-0004](./0004-signed-venue-profiles.md). ADR-0004's read/mutation

@@ -1,4 +1,4 @@
-import { hasProperty, isObject } from '@metamask/utils';
+import { hasProperty, isObject } from '@metamask/type-utils';
 import { captureException } from '@sentry/react-native';
 import { deepJSONParse } from '../../util/general';
 import FilesystemStorage from 'redux-persist-filesystem-storage';

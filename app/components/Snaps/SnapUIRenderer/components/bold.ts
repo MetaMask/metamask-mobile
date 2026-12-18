@@ -1,6 +1,6 @@
 import { BoldElement, JSXElement } from '@metamask/snaps-sdk/jsx';
 import { getJsxChildren } from '@metamask/snaps-utils';
-import { NonEmptyArray } from '@metamask/utils';
+import { NonEmptyArray } from '@metamask/type-utils';
 import { FontWeight, TextVariant } from '@metamask/design-system-react-native';
 import { mapTextToTemplate } from '../utils';
 import { UIComponentFactory } from './types';

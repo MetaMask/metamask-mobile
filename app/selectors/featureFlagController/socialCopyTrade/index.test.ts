@@ -3,7 +3,7 @@ import {
   selectSocialCopyTradeGeoBlockedRegions,
 } from '.';
 import type { StateWithPartialEngine } from '../types';
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 
 const buildState = (
   remoteFeatureFlags: Record<string, Json> = {},

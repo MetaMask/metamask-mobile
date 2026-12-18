@@ -1,4 +1,4 @@
-/** Shared constants for the registry-delivered venue profile contract.
+/** Shared constants for the API-delivered venue profile contract.
  *
  * Kept in its own module so the profile parser, the build ceiling, the
  * resolver and onboarding signers can import them without a cycle.

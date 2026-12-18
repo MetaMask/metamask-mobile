@@ -1,5 +1,5 @@
 import { captureException } from '@sentry/react-native';
-import { isObject, hasProperty } from '@metamask/utils';
+import { isObject, hasProperty } from '@metamask/type-utils';
 
 interface NetworkState {
   providerConfig: {

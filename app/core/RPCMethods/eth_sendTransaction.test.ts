@@ -1,11 +1,11 @@
 // eslint-disable-next-line import-x/no-nodejs-modules
 import { inspect } from 'util';
 import type {
-  Json,
   JsonRpcParams,
   JsonRpcRequest,
   PendingJsonRpcResponse,
 } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 import type {
   TransactionParams,
   TransactionController,

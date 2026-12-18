@@ -290,7 +290,7 @@ const hasCanonicalImplementation = (profile: SigningProfile): boolean => {
 };
 
 /**
- * Per-venue build ceiling. Unsigned registry profiles may only use the
+ * Per-venue build ceiling. Hash-pinned profiles may only use the
  * request contracts and signing limits this binary renders and confirms.
  */
 export const applyVenueProfileCeiling = (

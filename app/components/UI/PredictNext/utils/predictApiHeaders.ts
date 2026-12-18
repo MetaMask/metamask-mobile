@@ -14,8 +14,8 @@ export interface PredictApiHeadersOptions extends PredictClientHeadersOptions {
   getAnalyticsEnabled: AnalyticsEnabledGetter;
 }
 
-/** Client identification headers shared by the Predict API and venue registry. */
-export const buildPredictClientHeaders = ({
+/** Client identification headers for Predict API requests. */
+const buildPredictClientHeaders = ({
   clientVersion,
   clientPlatform,
 }: PredictClientHeadersOptions): Record<string, string> => ({

@@ -89,7 +89,6 @@ const createMarketHistory = (overrides = {}) => ({
 });
 
 const createClient = (): jest.Mocked<PredictApiReadTransport> => ({
-  getSigningProfile: jest.fn(),
   fetchVenueStatus: jest.fn(),
   fetchVenueCatalog: jest.fn(),
   fetchBalance: jest.fn(),
@@ -1329,6 +1328,7 @@ describe('KalshiRemoteAdapter', () => {
       adapter.trading.invalidatePreviews();
       setVenueProfileResolverForTesting(
         new VenueProfileResolver({
+          getPin: () => undefined,
           profileId: VENUE_SIGNING_LANES.demo.v1ProfileId,
         }),
       );

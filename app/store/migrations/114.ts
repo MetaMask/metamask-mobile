@@ -1,5 +1,5 @@
 import { captureException } from '@sentry/react-native';
-import { hasProperty, isObject } from '@metamask/utils';
+import { hasProperty, isObject } from '@metamask/type-utils';
 import { cloneDeep } from 'lodash';
 import FilesystemStorage from 'redux-persist-filesystem-storage';
 
