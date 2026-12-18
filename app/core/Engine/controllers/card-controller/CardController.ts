@@ -2924,7 +2924,13 @@ export class CardController extends BaseController<
    */
   async resolveMoneyAccountFundingSourceId(
     moneyAccountAddress: string,
-    options?: { existingId?: string; fundingChannelId?: string },
+    options?: {
+      existingId?: string;
+      fundingChannelId?: string;
+      explicitVault?: boolean;
+      fundedVault?: 'standard' | 'premium';
+      reuseOnly?: boolean;
+    },
   ): Promise<string> {
     const provider = this.getActiveProvider();
     const resolveMoneyAccountFundingSource =

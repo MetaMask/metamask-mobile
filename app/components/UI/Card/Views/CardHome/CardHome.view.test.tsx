@@ -1222,5 +1222,46 @@ describe('CardHome', () => {
         queryByTestId(MoneyMetaMaskCardTestIds.LINK_SUBTITLE),
       ).not.toBeOnTheScreen();
     });
+
+    it('treats a premium vault funding row as linked and does not ask again', async () => {
+      const premiumAddress = '0xBFeC8c2b1ccea3931a1363E4CaC27352c1C908B7';
+      const { findByTestId, queryByTestId } = renderCardHomeView({
+        overrides: {
+          engine: {
+            backgroundState: {
+              ...linkableCardHomeOverrides.engine.backgroundState,
+              RemoteFeatureFlagController: {
+                remoteFeatureFlags: {
+                  ...linkableCardHomeOverrides.engine.backgroundState
+                    .RemoteFeatureFlagController.remoteFeatureFlags,
+                  moneyAccountPremiumVaultConfig: {
+                    chainId: '0x8f',
+                    boringVault: premiumAddress,
+                  },
+                },
+              },
+              CardController: {
+                cardHomeData: {
+                  ...linkableCardHomeOverrides.engine.backgroundState
+                    .CardController.cardHomeData,
+                  fundingAssets: [
+                    {
+                      address: premiumAddress,
+                      walletAddress: LINKABLE_MONEY_ACCOUNT_ADDRESS,
+                      chainId: 'eip155:143',
+                    },
+                  ],
+                },
+              },
+            },
+          },
+        },
+      });
+
+      await findByTestId(CardHomeSelectors.MORE_BUTTON);
+      expect(
+        queryByTestId(MoneyMetaMaskCardTestIds.LINK_SUBTITLE),
+      ).not.toBeOnTheScreen();
+    });
   });
 });

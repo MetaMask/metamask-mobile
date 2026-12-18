@@ -11,6 +11,20 @@ export interface OnChainAllowanceAndBalance {
   spendableBalance: string;
 }
 
+export async function readErc20AllowanceRaw(
+  provider: ethers.providers.Provider,
+  tokenAddress: string,
+  owner: string,
+  spender: string,
+): Promise<ethers.BigNumber> {
+  const token = new ethers.Contract(
+    tokenAddress,
+    ERC20_BALANCE_ALLOWANCE_ABI,
+    provider,
+  );
+  return token.allowance(owner, spender);
+}
+
 export async function readErc20AllowanceAndBalance(
   provider: ethers.providers.Provider,
   tokenAddress: string,

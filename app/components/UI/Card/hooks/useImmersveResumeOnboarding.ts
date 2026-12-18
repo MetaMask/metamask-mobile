@@ -1,4 +1,5 @@
-import { useCallback } from 'react';
+import { useCallback, useContext } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
 import { useDispatch, useSelector } from 'react-redux';
 import Engine from '../../../../core/Engine';
 import Logger from '../../../../util/Logger';
@@ -11,12 +12,18 @@ import {
   selectCardImmersveConfig,
   selectCardImmersveCountryFunding,
 } from '../../../../selectors/featureFlagController/card';
+import {
+  selectMoneyAccountPremiumVaultConfig,
+  selectMoneyAccountVaultConfig,
+} from '../../../../selectors/featureFlagController/moneyAccount';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
+import type { CardOrangeWork } from '../../../../core/Engine/controllers/card-controller/cardOrangeWork';
 import { CardProviderIds } from '../../../../core/Engine/controllers/card-controller/provider-types';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { KYC_REDIRECT_URL } from '../constants';
 import { deriveNextImmersveAction } from '../util/immersvePrerequisites';
 import { resolveImmersveFundingSourceId } from '../util/immersveResume';
+import { selectAdmittedMoneyAccountLink } from '../util/selectAdmittedMoneyAccountLink';
 import { CardActions, CardEntryPoint, withCardProvider } from '../util/metrics';
 import { getSiweErrorType, useImmersveSiweAuth } from './useImmersveSiweAuth';
 import { useImmersveMfaHandoff } from './useImmersveMfaHandoff';
@@ -45,6 +52,9 @@ export const useImmersveResumeOnboarding = () => {
   const moneyAccountAddress = safeToChecksumAddress(
     primaryMoneyAccount?.address,
   );
+  const queryClient = useContext(QueryClientContext);
+  const vaultConfig = useSelector(selectMoneyAccountVaultConfig);
+  const premiumVaultConfig = useSelector(selectMoneyAccountPremiumVaultConfig);
   const { trackEvent, createEventBuilder } = useAnalytics();
 
   return useCallback(
@@ -131,17 +141,52 @@ export const useImmersveResumeOnboarding = () => {
           );
           return;
         }
+        const activeSourceId = resume?.fundingSourceIds?.[0];
+        let fundedVault: 'standard' | 'premium' | undefined;
+        let reuseOnly = false;
+        if (isMoneyAccountChannel && moneyAccountAddress && !activeSourceId) {
+          const plan = await selectAdmittedMoneyAccountLink({
+            address: moneyAccountAddress,
+            queryClient,
+            baseVaultAddress: vaultConfig?.boringVault,
+            premiumVaultAddress: premiumVaultConfig?.boringVault,
+            resolveCardOrangeWork: Engine.context.CardController
+              .resolveCardOrangeWork
+              ? async (request) =>
+                  Engine.context.CardController.resolveCardOrangeWork({
+                    work: request.work as CardOrangeWork,
+                  })
+              : undefined,
+          });
+          if (plan.kind === 'defer' && plan.reason === 'both_funded') {
+            Logger.error(
+              new Error('Money Account funding source is ambiguous'),
+              {
+                tags: { feature: 'card', provider: 'immersve' },
+                context: {
+                  name: 'useImmersveResumeOnboarding',
+                  data: { method: 'resume' },
+                },
+              },
+            );
+            return;
+          }
+          if (plan.kind === 'defer') {
+            reuseOnly = true;
+          }
+          if (plan.kind === 'both') {
+            fundedVault = plan.fundedVault;
+          }
+        }
         const id = await resolveImmersveFundingSourceId({
           fundingChannelId:
             fundingChannel?.fundingChannelId || immersveConfig.fundingChannelId,
-          // A previously stored Base source must not be reused for the Money
-          // account channel.
-          existingId: isMoneyAccountChannel
-            ? undefined
-            : resume?.fundingSourceIds?.[0],
+          existingId: activeSourceId,
           moneyAccountAddress: isMoneyAccountChannel
             ? moneyAccountAddress
             : undefined,
+          ...(fundedVault ? { fundedVault } : {}),
+          ...(reuseOnly ? { reuseOnly: true } : {}),
         });
         dispatch(setImmersveFundingSourceId(id));
 
@@ -200,7 +245,10 @@ export const useImmersveResumeOnboarding = () => {
       immersveConfig,
       countryFunding,
       moneyAccountAddress,
+      premiumVaultConfig?.boringVault,
+      queryClient,
       trackEvent,
+      vaultConfig?.boringVault,
       createEventBuilder,
     ],
   );

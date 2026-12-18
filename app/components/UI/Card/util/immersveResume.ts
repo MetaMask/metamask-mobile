@@ -8,16 +8,27 @@ interface ResolveFundingSourceParams {
    * account address. A stored wallet source id is not reused.
    */
   moneyAccountAddress?: string;
+  /** Initial funded vault. Ignored when a verified source id is present. */
+  fundedVault?: 'standard' | 'premium';
+  /** Reuse a verified or sole owned source. Never create one. */
+  reuseOnly?: boolean;
 }
 
 export async function resolveImmersveFundingSourceId({
   fundingChannelId,
   existingId,
   moneyAccountAddress,
+  fundedVault,
+  reuseOnly,
 }: ResolveFundingSourceParams): Promise<string> {
   const controller = Engine.context.CardController;
   if (moneyAccountAddress) {
-    return controller.resolveMoneyAccountFundingSourceId(moneyAccountAddress);
+    return controller.resolveMoneyAccountFundingSourceId(moneyAccountAddress, {
+      ...(existingId ? { existingId } : {}),
+      ...(fundingChannelId ? { fundingChannelId } : {}),
+      ...(fundedVault ? { fundedVault } : {}),
+      ...(reuseOnly ? { reuseOnly: true } : {}),
+    });
   }
   if (existingId) {
     return existingId;
