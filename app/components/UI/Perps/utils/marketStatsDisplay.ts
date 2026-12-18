@@ -30,12 +30,12 @@ export const getFundingRateDisplay = (
   statsFundingRate: string | undefined,
 ): FundingRateDisplay => {
   if (liveFunding !== undefined) {
-    let color: TextColor = TextColor.TextDefault;
-    if (liveFunding > 0) {
-      color = TextColor.SuccessDefault;
-    } else if (liveFunding < 0) {
-      color = TextColor.ErrorDefault;
-    }
+    const color =
+      liveFunding > 0
+        ? TextColor.SuccessDefault
+        : liveFunding < 0
+          ? TextColor.ErrorDefault
+          : TextColor.TextDefault;
     return { text: formatFundingRate(liveFunding), color };
   }
 

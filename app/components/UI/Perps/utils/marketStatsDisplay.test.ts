@@ -1,13 +1,16 @@
 import { TextColor } from '@metamask/design-system-react-native';
 import { PERPS_CONSTANTS } from '@metamask/perps-controller';
 import I18n from '../../../../../locales/i18n';
+import { formatPerpsFiat, PRICE_RANGES_UNIVERSAL } from './formatUtils';
 import { formatStatPrice, getFundingRateDisplay } from './marketStatsDisplay';
 
 const PLACEHOLDER = PERPS_CONSTANTS.FallbackPercentageDisplay;
 
 describe('getFundingRateDisplay', () => {
+  const originalLocale = I18n.locale;
+
   afterEach(() => {
-    I18n.locale = 'en-US';
+    I18n.locale = originalLocale;
   });
 
   describe('live funding', () => {
@@ -80,6 +83,8 @@ describe('formatStatPrice', () => {
   );
 
   it('formats a valid price', () => {
-    expect(formatStatPrice('47490')).toMatch(/47,490/);
+    expect(formatStatPrice('47490')).toBe(
+      formatPerpsFiat(47490, { ranges: PRICE_RANGES_UNIVERSAL }),
+    );
   });
 });

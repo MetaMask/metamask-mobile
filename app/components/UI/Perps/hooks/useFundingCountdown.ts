@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { calculateFundingCountdown } from '@metamask/perps-controller';
+import { FUNDING_COUNTDOWN_UI_CONFIG } from '../constants/perpsConfig';
 
 interface UseFundingCountdownParams {
   /** Next funding time in milliseconds since epoch (market-specific). */
@@ -29,11 +30,12 @@ export const useFundingCountdown = ({
       );
     };
 
-    // Update immediately
     updateCountdown();
 
-    // Then update every second
-    const interval = setInterval(updateCountdown, 1000);
+    const interval = setInterval(
+      updateCountdown,
+      FUNDING_COUNTDOWN_UI_CONFIG.FundingCountdownIntervalMs,
+    );
 
     return () => clearInterval(interval);
   }, [nextFundingTime, fundingIntervalHours]);

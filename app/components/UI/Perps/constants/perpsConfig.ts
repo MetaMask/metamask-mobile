@@ -149,6 +149,12 @@ export const PERPS_TWAP_UI_CONFIG = {
   FillHistoryPageSize: TWAP_FILL_HISTORY_PAGE_SIZE,
 } as const;
 
+/** Funding countdown display clock. */
+export const FUNDING_COUNTDOWN_UI_CONFIG = {
+  /** How often the visible funding countdown text refreshes. */
+  FundingCountdownIntervalMs: 1000,
+} as const;
+
 export const CHASE_ORDER_UI_CONFIG = {
   RefreshIntervalMs: 1000,
   DiscoveryRetryMaxAttempts: 4,
