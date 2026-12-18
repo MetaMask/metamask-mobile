@@ -40,7 +40,7 @@ const VARIANT_CONFIG = {
 } as const;
 
 const MoneyEarningsInfoSheet = () => {
-  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled);
   const navigation = useNavigation<AppNavigationProp>();
   const { styles } = useStyles(styleSheet, {});
   const { variant } = useParams<MoneyEarningsInfoSheetParams>();

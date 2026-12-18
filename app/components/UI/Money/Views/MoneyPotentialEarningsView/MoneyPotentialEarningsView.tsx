@@ -50,7 +50,7 @@ import HeaderStandardGlass from '../../../../../component-library/components-tem
 import { selectMoneyBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/moneyBrandRefresh';
 
 const MoneyPotentialEarningsView = () => {
-  const isGlassHeader = useSelector(selectMoneyBrandRefreshEnabled) === true;
+  const isGlassHeader = useSelector(selectMoneyBrandRefreshEnabled);
   const navigation = useNavigation<AppNavigationProp>();
   const insets = useSafeAreaInsets();
   const { styles } = useStyles(styleSheet, {});

@@ -44,7 +44,7 @@ import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagC
 type TransferAction = 'withdraw' | 'perps' | 'predict' | 'rescueSend';
 
 const MoneyTransferSheetContent = () => {
-  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled);
   const sheetRef = useRef<BottomSheetRef>(null);
   const navigation = useNavigation<AppNavigationProp>();
   const { styles } = useStyles(styleSheet, {});

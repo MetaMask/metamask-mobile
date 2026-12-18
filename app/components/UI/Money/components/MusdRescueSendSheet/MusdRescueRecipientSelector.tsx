@@ -120,7 +120,7 @@ const RecipientRow = ({
  * withdrawal can never leave the seed phrase.
  */
 const MusdRescueRecipientScreen = () => {
-  const isGlassHeader = useSelector(selectMoneyBrandRefreshEnabled) === true;
+  const isGlassHeader = useSelector(selectMoneyBrandRefreshEnabled);
   const navigation = useNavigation<AppStackNavigationProp>();
   const insets = useSafeAreaInsets();
   const { params } =
