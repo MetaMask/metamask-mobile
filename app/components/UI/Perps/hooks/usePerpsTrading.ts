@@ -280,7 +280,7 @@ export function usePerpsTrading() {
   const getMarkets = useCallback(
     async (params?: GetMarketsParams): Promise<MarketInfo[]> => {
       const controller = Engine.context.PerpsController;
-      return controller.getMarkets(params);
+      return await controller.getMarkets(params);
     },
     [],
   );
