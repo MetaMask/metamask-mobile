@@ -348,17 +348,17 @@ import {
   type CollectiblesControllerActions,
   type CollectiblesControllerEvents,
   type CollectiblesControllerState,
-} from '../../components/UI/Collectibles/controllers/CollectiblesController';
+} from '#app/features/Collectibles/controllers/CollectiblesController';
 import type {
   CollectiblesApiDataService,
   CollectiblesApiDataServiceActions,
   CollectiblesApiDataServiceEvents,
-} from '../../components/UI/Collectibles/services/data-services/CollectiblesApiDataService';
+} from '#app/features/Collectibles/services/data-services/CollectiblesApiDataService';
 import type {
   CollectiblesSocialApiDataService,
   CollectiblesSocialApiDataServiceActions,
   CollectiblesSocialApiDataServiceEvents,
-} from '../../components/UI/Collectibles/services/data-services/CollectiblesSocialApiDataService';
+} from '#app/features/Collectibles/services/data-services/CollectiblesSocialApiDataService';
 import { UiSlotsController } from './controllers/ui-slots-controller/UiSlotsController';
 import type {
   UiSlotsControllerActions,

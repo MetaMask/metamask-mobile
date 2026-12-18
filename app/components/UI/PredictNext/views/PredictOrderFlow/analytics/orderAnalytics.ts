@@ -8,6 +8,7 @@ import type {
   PredictEvent,
   PredictOrderPreview,
   PredictOrderReceipt,
+  PredictOrderRejectionCode,
 } from '../../../types';
 
 /** `status` of Predict Order: one step from sheet open to the result. */
@@ -191,7 +192,18 @@ export const getQuoteProperties = (
 const getChargedFee = (receipt: PredictOrderReceipt): number | undefined =>
   toNumber(receipt.action === 'buy' ? receipt.chargedFee : undefined);
 
-/** A receipt's result properties. The fee is the venue charge, when known. */
+/** A venue rejection reason as the order's `failure_reason`. `market_closed`
+ * shares `market_not_tradeable` with the commit refusal, since both mean the
+ * market cannot be traded now. */
+const REJECTION_FAILURE_REASONS: Record<PredictOrderRejectionCode, string> = {
+  insufficient_balance: 'insufficient_balance',
+  insufficient_position: 'insufficient_position',
+  market_closed: 'market_not_tradeable',
+  venue_rejected: 'venue_rejected',
+};
+
+/** A receipt's result properties. The fee is the venue charge, when known; a
+ * rejected receipt names the venue's reason as `failure_reason`. */
 export const getReceiptProperties = (
   receipt: PredictOrderReceipt,
 ): PredictOrderProperties => {
@@ -200,6 +212,13 @@ export const getReceiptProperties = (
     preview_id: receipt.previewId,
     total_fee_usd: getChargedFee(receipt),
   };
+  if (receipt.status === 'rejected') {
+    return {
+      ...result,
+      failure_reason:
+        REJECTION_FAILURE_REASONS[receipt.rejectionCode ?? 'venue_rejected'],
+    };
+  }
   if (receipt.status !== 'filled' && receipt.status !== 'partially_filled') {
     return result;
   }

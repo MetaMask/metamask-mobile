@@ -19,6 +19,11 @@ import {
 import Engine from '../../../../../core/Engine';
 import { getIdosRelayBaseUrl } from '../../../../../core/Engine/controllers/kyc/kyc-service-init';
 import {
+  isBetaBuild,
+  isFlaskBuild,
+  isProduction,
+} from '../../../../../util/environment';
+import {
   KALSHI_VENDOR,
   selectKalshiFlow,
 } from '../../../KYC/Kalshi/kalshiFlow';
@@ -76,15 +81,19 @@ const getProfileId = (a2t: string | undefined): string | undefined => {
 };
 
 /**
- * TEMPORARY. Development-only button that shows the Kalshi profile ID so it
- * can be copied for support. Delete when the debug surface is no longer
- * needed.
+ * Button shown outside production, beta, and Flask builds that shows the
+ * Kalshi profile ID so it can be copied for support. Delete when the debug
+ * surface is no longer needed.
  */
 export const KalshiUserDebugPanel = (): React.ReactElement | null => {
   const config = useSelector(selectPredictConfig);
   const kalshiFlow = useSelector(selectKalshiFlow);
   const isKalshiApproved = kalshiFlow?.status === 'approved';
-  const enabled = __DEV__ && resolveVenueAuthProfile(config) !== undefined;
+  const enabled =
+    !isProduction() &&
+    !isBetaBuild &&
+    !isFlaskBuild &&
+    resolveVenueAuthProfile(config) !== undefined;
   const [visible, setVisible] = useState(false);
   const [profileId, setProfileId] = useState<string>();
   const [venueState, setVenueState] = useState<string>();

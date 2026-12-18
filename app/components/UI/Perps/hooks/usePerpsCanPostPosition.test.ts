@@ -17,10 +17,6 @@ import { MetaMetricsEvents } from '../../../../core/Analytics';
 import type { RootState } from '../../../../reducers';
 import { PERPS_SOCIAL_ENABLED_FLAG_KEY } from '../selectors/featureFlags';
 import {
-  SOCIAL_V1_AB_KEY,
-  SocialV1Variant,
-} from '../../../Views/SocialLeaderboard/SocialV1View/abTestConfig';
-import {
   PERPS_SHARE_POSITION_INTERACTION_TYPE,
   PERPS_SHARE_POSITION_SOURCE,
 } from '../Views/PerpsSharePositionView/PerpsSharePositionView.constants';
@@ -138,9 +134,10 @@ const renderCanPost = ({
               enabled: true,
               minimumVersion: '0.0.0',
             },
-            [SOCIAL_V1_AB_KEY]: perpsSocialEnabled
-              ? SocialV1Variant.Treatment
-              : SocialV1Variant.Control,
+            aiSocialLeaderboardEnabled: {
+              enabled: perpsSocialEnabled,
+              minimumVersion: '0.0.0',
+            },
           } as Record<string, Json>,
           cacheTimestamp: 0,
         },

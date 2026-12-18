@@ -1730,6 +1730,9 @@ describe('setupSentry', () => {
   });
 
   it.each([
+    ['ConnectHardwareWalletFlow', 'SelectHardwareWallet', 'navigation'],
+    ['ConnectQRHardwareFlow', 'ConnectQRHardware', 'navigation'],
+    ['ConnectLedgerFlow', 'LedgerConnect', 'navigation'],
     ['WalletTabHome', 'WalletView', 'navigation'],
     ['BrowserTabHome', 'BrowserView', 'navigation'],
     ['SettingsView', 'SettingsView', 'navigation'],

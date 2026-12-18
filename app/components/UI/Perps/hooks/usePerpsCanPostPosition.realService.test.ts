@@ -10,10 +10,6 @@ import type { Json } from '@metamask/type-utils';
 import type { Position } from '@metamask/perps-controller';
 import type { RootState } from '../../../../reducers';
 import { PERPS_SOCIAL_ENABLED_FLAG_KEY } from '../selectors/featureFlags';
-import {
-  SOCIAL_V1_AB_KEY,
-  SocialV1Variant,
-} from '../../../Views/SocialLeaderboard/SocialV1View/abTestConfig';
 import { buildOpenPositionsQueryKey } from '../../../../util/social/traderProfileQueries';
 import { createSocialServiceTestStack } from '../../../../util/social/testUtils/createSocialServiceTestStack';
 import { mockSocialOpenPosition } from '../../../../util/social/testUtils/mockSocialOpenPosition';
@@ -87,7 +83,10 @@ const buildState = (): RootState =>
               enabled: true,
               minimumVersion: '0.0.0',
             },
-            [SOCIAL_V1_AB_KEY]: SocialV1Variant.Treatment,
+            aiSocialLeaderboardEnabled: {
+              enabled: true,
+              minimumVersion: '0.0.0',
+            },
           } as Record<string, Json>,
           cacheTimestamp: 0,
         },

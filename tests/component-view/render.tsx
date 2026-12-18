@@ -63,7 +63,7 @@ export function createComponentViewQueryClient(
  * in-flight multi-page infinite refetch cannot call `Engine.controllerMessenger`
  * during the next test.
  */
-function createManagedQueryClient(): {
+export function createManagedQueryClient(): {
   client: QueryClient;
   dispose: () => void;
 } {
