@@ -75,7 +75,7 @@ describe('collectiblesApiDataServiceInit owned collection', () => {
         'wallet',
       ),
     ).resolves.toMatchObject({
-      categories: expect.arrayContaining(walletCards.categories),
+      categories: walletCards.categories,
       totalInsuredValue: walletCards.totalInsuredValue,
       items: walletCards.items.map(({ cardId }) => ({ cardId })),
     });

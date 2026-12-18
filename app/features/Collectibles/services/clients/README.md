@@ -38,9 +38,10 @@ one seven-day snapshot regardless of the requested window.
 
 ## Preview scenarios
 
-- My Collection has 64 cards. The first six have offers with 35 minutes to
+- My Collection has nine cards. The first six have offers with 35 minutes to
   nearly 72 hours remaining at startup. Detail reads keep the same expiry.
-- Just Opened starts with 20 pulls. Polling reveals three more at five-second
+- Just Opened shows 20 pulls on its first page, including older openings
+  outside the wallet history. Polling reveals three more at five-second
   intervals. Restart the mock client to repeat the sequence. Greatest Hits
   ranks the same data by insured value.
 - Wallet history includes a completed buyback. The leaderboard, Pokédex,

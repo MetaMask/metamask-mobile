@@ -90,7 +90,7 @@ export class MockCollectiblesApiClient implements CollectiblesApiClient {
   private get openings(): OpenedPack[] {
     const start = this.feedStartedAt;
     const samples = fixture.openedPacks as OpenedPack[];
-    if (start === undefined) return this.collection.openings;
+    if (start === undefined) return this.collection.feed;
     const count = Math.floor((Date.now() - start) / 5000);
     const recent = samples.slice(0, count).map((pack, index) => ({
       ...pack,
@@ -99,7 +99,7 @@ export class MockCollectiblesApiClient implements CollectiblesApiClient {
         occurredAt: new Date(start + (index + 1) * 5000).toISOString(),
       },
     }));
-    return [...recent.reverse(), ...this.collection.openings];
+    return [...recent.reverse(), ...this.collection.feed];
   }
 
   readonly signingEnabled = false;
@@ -140,12 +140,6 @@ export class MockCollectiblesApiClient implements CollectiblesApiClient {
   ): ReturnType<CollectiblesApiClient['getWalletCards']> {
     return {
       ...walletCards,
-      categories: [
-        ...walletCards.categories,
-        ...fixture.categories.categories.filter(
-          (category) => category.id === 'dragon-ball-z',
-        ),
-      ],
       asOf: this.collection.asOf,
       items: this.collection.cards.filter((card) =>
         matches(filters, card.categoryId, card.name),

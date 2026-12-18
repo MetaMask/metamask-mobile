@@ -23,16 +23,14 @@ const offerAges = [
 export function createCollection(now: number): {
   cards: ApiCard[];
   openings: OpenedPack[];
+  feed: OpenedPack[];
   asOf: string;
 } {
   const openings: OpenedPack[] = [];
   const cards = walletCards.items.map((item, index): ApiCard => {
-    const category = item.name?.includes('Dragon Ball')
-      ? 'dragon-ball-z'
-      : item.categoryId;
     const pack =
       packs.find((candidate) => candidate.packType === item.sourcePackType) ??
-      packs.find((candidate) => candidate.categoryId === category) ??
+      packs.find((candidate) => candidate.categoryId === item.categoryId) ??
       packs.find((candidate) => candidate.code === 'sports_25') ??
       packs[0];
     const age = offerAges[index] ?? buybackWindowMs + index * hourMs;
@@ -65,7 +63,6 @@ export function createCollection(now: number): {
     });
     return {
       ...card,
-      categoryId: category,
       acquiredAt,
       sourcePackType: pack.packType,
       buyback:
@@ -81,11 +78,12 @@ export function createCollection(now: number): {
               assetId: pack.assetId,
               expiresAt: now - age + buybackWindowMs,
             }
-          : { status: index % 5 === 0 ? 'unknown' : 'unavailable' },
+          : { status: index === offerAges.length ? 'unknown' : 'unavailable' },
     };
   });
   // A past sale belongs to history, never to the current inventory.
-  const sold = fixture.openedPacks[1] as OpenedPack;
+  const samples = fixture.openedPacks as OpenedPack[];
+  const sold = samples[1];
   const seller = {
     ...fixture.openedPacks[0].recipient,
     namespace: 'solana' as const,
@@ -116,5 +114,28 @@ export function createCollection(now: number): {
     },
     realizedPnl: '375000000',
   });
-  return { cards, openings, asOf: new Date(now).toISOString() };
+  // Older pulls fill the public feed without changing the wallet's history.
+  const history = [...openings, ...samples]
+    .filter(({ card }) => card.cardId !== sold.card.cardId)
+    .map(
+      ({ packType, packName, card }, index): OpenedPack => ({
+        ...template,
+        packId: 'a' + (index + 1).toString(16).padStart(63, '0'),
+        packType,
+        packName,
+        card,
+        opening: {
+          occurredAt: new Date(
+            Date.parse(occurredAt) - (index + 1) * hourMs,
+          ).toISOString(),
+          transactionId: null,
+        },
+      }),
+    );
+  return {
+    cards,
+    openings,
+    feed: [...openings, ...history],
+    asOf: new Date(now).toISOString(),
+  };
 }
