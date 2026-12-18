@@ -126,6 +126,7 @@ export interface PasskeyAdapter {
   ) => Promise<RegistrationResponseJSON>;
   get: (
     options: PublicKeyCredentialRequestOptionsJSON,
+    settings?: { immediateOnly?: boolean },
   ) => Promise<AuthenticationResponseJSON>;
 }
 
@@ -168,6 +169,8 @@ export interface VerifyOrEnrollRequest {
    * platform runs, or rejects with `credential_not_enrolled` when none is.
    */
   verifyOnly?: boolean;
+  /** The automatic passkey attempt ends quietly when this device has no passkey. */
+  passkeyImmediateOnly?: boolean;
 }
 
 export type VerifyOrEnrollOptions = VerifyOrEnrollRequest & {

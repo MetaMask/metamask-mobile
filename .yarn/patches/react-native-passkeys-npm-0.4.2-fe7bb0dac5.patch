@@ -1,8 +1,77 @@
+diff --git a/android/src/main/java/expo/modules/passkeys/PasskeyOptions.kt b/android/src/main/java/expo/modules/passkeys/PasskeyOptions.kt
+index 704b2f4afa0e5bd6017eb23a5579ee58847022e9..a51e95c3da878aa9d225168e8fd4d38e920dba71 100644
+--- a/android/src/main/java/expo/modules/passkeys/PasskeyOptions.kt
++++ b/android/src/main/java/expo/modules/passkeys/PasskeyOptions.kt
+@@ -85,6 +85,11 @@ class PublicKeyCredentialRequestOptions: Record {
+ 
+     @Field
+     var extensions: AuthenticationExtensionsClientInputs? = null
++
++    // Transient keeps it out of the WebAuthn JSON that Gson builds.
++    @Field
++    @Transient
++    var preferImmediatelyAvailableCredentials: Boolean? = null
+ }
+ 
+ class PublicKeyCredentialRpEntity: Record {
+diff --git a/android/src/main/java/expo/modules/passkeys/ReactNativePasskeysModule.kt b/android/src/main/java/expo/modules/passkeys/ReactNativePasskeysModule.kt
+index 42f67d0ac8d4fd091b8f61c1942d1a372c36b235..5f4801721da2c8f13b06d2d9b3933515c880bac7 100644
+--- a/android/src/main/java/expo/modules/passkeys/ReactNativePasskeysModule.kt
++++ b/android/src/main/java/expo/modules/passkeys/ReactNativePasskeysModule.kt
+@@ -76,7 +76,11 @@ class ReactNativePasskeysModule : Module() {
+                 CredentialManager.create(appContext.reactContext?.applicationContext!!)
+             val json = Gson().toJson(request)
+             val getCredentialRequest =
+-                GetCredentialRequest(listOf(GetPublicKeyCredentialOption(json)))
++                GetCredentialRequest(
++                    listOf(GetPublicKeyCredentialOption(json)),
++                    preferImmediatelyAvailableCredentials =
++                        request.preferImmediatelyAvailableCredentials == true
++                )
+ 
+             mainScope.launch {
+                 try {
+diff --git a/build/index.d.ts b/build/index.d.ts
+index 4541ef79211fd1e76e11da4ae6928a3f0668eea4..b6ecf1263dcf5420b180982479b6d3651c4c358f 100644
+--- a/build/index.d.ts
++++ b/build/index.d.ts
+@@ -13,5 +13,6 @@ export declare function get(request: Omit<PublicKeyCredentialRequestOptionsJSON,
+         largeBlob?: AuthenticationExtensionsLargeBlobInputs;
+         prf?: AuthenticationExtensionsPRFInputs;
+     };
++    preferImmediatelyAvailableCredentials?: boolean;
+ }): Promise<AuthenticationResponseJSON | null>;
+ //# sourceMappingURL=index.d.ts.map
+\ No newline at end of file
+diff --git a/ios/PasskeyDelegate.swift b/ios/PasskeyDelegate.swift
+index c90ec612333f558ecf9a5ef2dc932c98fa95a6d4..306cc83c5e4972dba33ec50a326bca3950d46d88 100644
+--- a/ios/PasskeyDelegate.swift
++++ b/ios/PasskeyDelegate.swift
+@@ -18,10 +18,17 @@ class PasskeyDelegate: NSObject, ASAuthorizationControllerDelegate,
+ 
+     // Perform the authorization request for a given ASAuthorizationController instance
+     @available(iOS 15.0, *)
+-    func performAuthForController(controller: ASAuthorizationController) {
++    func performAuthForController(
++        controller: ASAuthorizationController,
++        preferImmediatelyAvailableCredentials: Bool = false
++    ) {
+         controller.delegate = self
+         controller.presentationContextProvider = self
+-        controller.performRequests()
++        if preferImmediatelyAvailableCredentials, #available(iOS 16.0, *) {
++            controller.performRequests(options: .preferImmediatelyAvailableCredentials)
++        } else {
++            controller.performRequests()
++        }
+     }
+ 
+     @available(iOS 13.0, *)
 diff --git a/ios/PasskeyExceptions.swift b/ios/PasskeyExceptions.swift
-index 013893167d2ceca912004e9b2c810ffb214a11fb..36f73c2c861ac7e8796698768c5246a234206d8c 100644
+index 013893167d2ceca912004e9b2c810ffb214a11fb..e109927343f32857b72c55510eb9f865c98b4310 100644
 --- a/ios/PasskeyExceptions.swift
 +++ b/ios/PasskeyExceptions.swift
-@@ -6,6 +6,12 @@ internal class NotConfiguredException: Exception {
+@@ -6,6 +6,18 @@ internal class NotConfiguredException: Exception {
    }
  }
  
@@ -12,14 +81,61 @@ index 013893167d2ceca912004e9b2c810ffb214a11fb..36f73c2c861ac7e8796698768c5246a2
 +  }
 +}
 +
++internal class NoCredentialsException: Exception {
++  override var reason: String {
++    "No passkey for this account is available on this device"
++  }
++}
++
  internal class PendingPasskeyRequestException: Exception {
    override var reason: String {
      "There is already a pending passkey request"
+diff --git a/ios/PasskeyOptions.swift b/ios/PasskeyOptions.swift
+index a0582608a6e42dd8421e4a99264a9598e35b3034..19b65d7b9a0f35626a2f07fb3f01d14aeb711614 100644
+--- a/ios/PasskeyOptions.swift
++++ b/ios/PasskeyOptions.swift
+@@ -57,4 +57,7 @@ internal struct PublicKeyCredentialRequestOptions: Record {
+ 
+     @Field
+     var extensions: AuthenticationExtensionsClientInputs?
++
++    @Field
++    var preferImmediatelyAvailableCredentials: Bool?
+ }
 diff --git a/ios/ReactNativePasskeysModule.swift b/ios/ReactNativePasskeysModule.swift
-index 06e9aa9bd12fa929f5683e8353e0922b2b6ecd54..18910b30dcef7e87694cf42324b3a2a3f968e9f2 100644
+index 06e9aa9bd12fa929f5683e8353e0922b2b6ecd54..8e5e12a8104c92d7b4ef74b0147505a48cabab63 100644
 --- a/ios/ReactNativePasskeysModule.swift
 +++ b/ios/ReactNativePasskeysModule.swift
-@@ -441,6 +441,11 @@ func handleASAuthorizationError(errorCode: Int, localizedDescription: String = "
+@@ -41,16 +41,22 @@ final public class ReactNativePasskeysModule: Module, PasskeyResultHandler {
+                 throw InvalidChallengeException()
+             }
+ 
+-            let crossPlatformKeyAssertionRequest = prepareCrossPlatformAssertionRequest(
+-                challenge: challengeData, request: request)
+             let platformKeyAssertionRequest = try preparePlatformAssertionRequest(
+                 challenge: challengeData, request: request)
++            let immediateOnly = request.preferImmediatelyAvailableCredentials == true
++
++            // Immediate-only requests skip security keys, which always show the system sheet.
++            var authorizationRequests: [ASAuthorizationRequest] = [platformKeyAssertionRequest]
++            if !immediateOnly {
++                authorizationRequests.append(
++                    prepareCrossPlatformAssertionRequest(challenge: challengeData, request: request))
++            }
+ 
+-            let authController = ASAuthorizationController(authorizationRequests: [
+-                platformKeyAssertionRequest, crossPlatformKeyAssertionRequest,
+-            ])
++            let authController = ASAuthorizationController(
++                authorizationRequests: authorizationRequests)
+ 
+-            passkeyDelegate.performAuthForController(controller: authController)
++            passkeyDelegate.performAuthForController(
++                controller: authController, preferImmediatelyAvailableCredentials: immediateOnly)
+         }.runOnQueue(.main)
+ 
+         AsyncFunction("create") {
+@@ -441,6 +447,15 @@ func handleASAuthorizationError(errorCode: Int, localizedDescription: String = "
      case 4004:
          return NotConfiguredException(
              name: "NotConfiguredException", description: localizedDescription)
@@ -28,6 +144,23 @@ index 06e9aa9bd12fa929f5683e8353e0922b2b6ecd54..18910b30dcef7e87694cf42324b3a2a3
 +    case 1006:
 +        return MatchedExcludedCredentialException(
 +            name: "MatchedExcludedCredentialException", description: localizedDescription)
++    // ASAuthorizationError.notInteractive: an immediate-only request found no local credential.
++    case 1005:
++        return NoCredentialsException(
++            name: "NoCredentialsException", description: localizedDescription)
      default:
          return UnknownException(name: "UnknownException", description: localizedDescription)
      }
+diff --git a/src/index.ts b/src/index.ts
+index 8713ab6240c74a9d1e6eebeae7a66c979a125b4c..a83c2fe301cc5f3be42e6c060ec120dfe20c030c 100644
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -46,6 +46,8 @@ export async function get(
+ 			largeBlob?: AuthenticationExtensionsLargeBlobInputs;
+ 			prf?: AuthenticationExtensionsPRFInputs;
+ 		};
++		// Fail instead of showing the system fallback sheet when this device has no matching passkey.
++		preferImmediatelyAvailableCredentials?: boolean;
+ 	},
+ ): Promise<AuthenticationResponseJSON | null> {
+ 	return await ReactNativePasskeysModule.get(request);
