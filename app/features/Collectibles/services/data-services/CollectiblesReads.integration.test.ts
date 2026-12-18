@@ -169,7 +169,7 @@ describe('Collectibles reads through the unified data service', () => {
 
     afterEach(() => jest.useRealTimers());
 
-    it('reads the pack detail from the API even after a filtered 24h catalogue', async () => {
+    it('serves the pack from a filtered 24h catalogue until its five minutes expire', async () => {
       h.fetchMock
         .mockResolvedValueOnce(response(catalogue))
         .mockResolvedValueOnce(response(refreshed));
@@ -179,6 +179,12 @@ describe('Collectibles reads through the unified data service', () => {
         category: pack.categoryId,
       });
 
+      const startedAt = Date.now();
+      jest.setSystemTime(startedAt + 5 * 60_000 - 1);
+      expect(await h.service.getPackType(environment, request)).toEqual(pack);
+      expect(h.fetchMock).toHaveBeenCalledTimes(1);
+
+      jest.setSystemTime(startedAt + 5 * 60_000);
       expect(await h.service.getPackType(environment, request)).toEqual(
         refreshed,
       );
@@ -208,16 +214,21 @@ describe('Collectibles reads through the unified data service', () => {
       expect(h.fetchMock).toHaveBeenCalledTimes(3);
     });
 
-    it('refreshes pack statistics on the next read', async () => {
+    it('refreshes pack statistics on the next read after two seconds', async () => {
       const stats = fixture.packStats.byType['pack_partner:pokemon_50'];
       const latest = { ...stats, openedCount: stats.openedCount + 1 };
       h.fetchMock
         .mockResolvedValueOnce(response(stats))
         .mockResolvedValueOnce(response(latest));
 
+      await h.service.getPackTypeStats(environment, request);
+      jest.advanceTimersByTime(1_999);
       expect(await h.service.getPackTypeStats(environment, request)).toEqual(
         stats,
       );
+      expect(h.fetchMock).toHaveBeenCalledTimes(1);
+
+      jest.advanceTimersByTime(1);
       expect(await h.service.getPackTypeStats(environment, request)).toEqual(
         latest,
       );
@@ -263,7 +274,7 @@ describe('Collectibles reads through the unified data service', () => {
       expect(await h.service.getPackType(environment, request)).toEqual(
         refreshed,
       );
-      expect(h.fetchMock).toHaveBeenCalledTimes(3);
+      expect(h.fetchMock).toHaveBeenCalledTimes(2);
     });
   });
 

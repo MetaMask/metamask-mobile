@@ -136,6 +136,7 @@ const isRetryableRead = (error: unknown): boolean => {
 };
 
 const NAME = 'CollectiblesApiDataService';
+const defaultReadFreshnessMs = 10_000;
 type Client = CollectiblesApiClient;
 type Result<Key extends Exclude<keyof Client, 'signingEnabled'>> = Awaited<
   ReturnType<Client[Key]>
@@ -229,8 +230,7 @@ export class CollectiblesApiDataService extends BaseDataService<
         defaultOptions: {
           queries: {
             networkMode: 'always',
-            // BaseDataService defaults staleTime to 1 minute; use react-query's default.
-            staleTime: 0,
+            gcTime: 5 * 60_000,
           },
         },
       },
@@ -331,6 +331,7 @@ export class CollectiblesApiDataService extends BaseDataService<
       'getPackCategories',
       packCategoriesQuery().queryKey,
       async () => this.#client.getPackCategories(),
+      { staleTime: defaultReadFreshnessMs },
     );
   }
 
@@ -342,6 +343,7 @@ export class CollectiblesApiDataService extends BaseDataService<
       'getCardStats',
       cardStatsQuery(request).queryKey,
       async () => this.#client.getCardStats(request),
+      { staleTime: defaultReadFreshnessMs },
     );
   }
 
@@ -353,6 +355,7 @@ export class CollectiblesApiDataService extends BaseDataService<
       'getPack',
       packQuery(request).queryKey,
       async () => this.#client.getPack(request),
+      { staleTime: defaultReadFreshnessMs },
     );
   }
 
@@ -364,6 +367,7 @@ export class CollectiblesApiDataService extends BaseDataService<
       'getWalletStats',
       walletStatsQuery(request).queryKey,
       async () => this.#client.getWalletStats(request),
+      { staleTime: defaultReadFreshnessMs },
     );
   }
 
@@ -375,6 +379,7 @@ export class CollectiblesApiDataService extends BaseDataService<
       'getWalletLeaderboard',
       walletLeaderboardQuery(request).queryKey,
       async () => this.#client.getWalletLeaderboard(request),
+      { staleTime: defaultReadFreshnessMs },
     );
   }
 
@@ -386,6 +391,7 @@ export class CollectiblesApiDataService extends BaseDataService<
       'getPackType',
       packTypeQuery(request.packType).queryKey,
       async () => this.#client.getPackType(request),
+      { staleTime: 5 * 60_000 },
     );
   }
 
@@ -397,6 +403,7 @@ export class CollectiblesApiDataService extends BaseDataService<
       'getPackTypeStats',
       packTypeStatsQuery(request).queryKey,
       async () => this.#client.getPackTypeStats(request),
+      { staleTime: 2_000 },
     );
   }
 
@@ -409,6 +416,7 @@ export class CollectiblesApiDataService extends BaseDataService<
       'getPackTypeEpicIntervals',
       packTypeEpicIntervalsQuery(request).queryKey,
       async () => this.#client.getPackTypeEpicIntervals(request),
+      { staleTime: 2_000 },
     );
   }
 
@@ -420,6 +428,7 @@ export class CollectiblesApiDataService extends BaseDataService<
       'getPacks',
       openedPacksQuery(request).queryKey,
       async () => this.#client.getPacks(request),
+      { staleTime: 0 },
     );
   }
 
@@ -433,6 +442,8 @@ export class CollectiblesApiDataService extends BaseDataService<
     return await this.fetchInfiniteQuery(
       {
         queryKey,
+        staleTime: 10000,
+        gcTime: 5 * 60_000,
         maxPages: 10,
         initialPageParam,
         queryFn: async ({ pageParam, signal }) =>
@@ -456,6 +467,7 @@ export class CollectiblesApiDataService extends BaseDataService<
       'getWalletsPokedex',
       walletsPokedexQuery(request).queryKey,
       async () => this.#client.getWalletsPokedex(request),
+      { staleTime: defaultReadFreshnessMs },
     );
   }
 
@@ -467,6 +479,7 @@ export class CollectiblesApiDataService extends BaseDataService<
       'getWalletsStats',
       walletsStatsQuery(request).queryKey,
       async () => this.#client.getWalletsStats(request),
+      { staleTime: defaultReadFreshnessMs },
     );
   }
 
@@ -498,6 +511,7 @@ export class CollectiblesApiDataService extends BaseDataService<
         }
         return catalogue;
       },
+      { staleTime: 0, gcTime: 0 },
     );
   }
 
@@ -505,10 +519,12 @@ export class CollectiblesApiDataService extends BaseDataService<
     method: Key,
     queryKey: QueryKey,
     readEndpoint: (context: QueryFunctionContext) => Promise<Result<Key>>,
+    options: { staleTime: number; gcTime?: number },
   ): Promise<Result<Key>> {
     this.#rememberRead(queryKey);
     return this.fetchQuery<Json & Result<Key>>({
       queryKey,
+      ...options,
       queryFn: async (context) =>
         this.#read(method, context.signal, async () =>
           readEndpoint(context),
@@ -560,6 +576,7 @@ export class CollectiblesApiDataService extends BaseDataService<
     return await this.fetchInfiniteQuery(
       {
         queryKey,
+        staleTime: 30_000,
         initialPageParam,
         queryFn: async ({ pageParam, signal }) =>
           this.#read('getPackTypeCards', signal, async () =>
@@ -594,6 +611,7 @@ export class CollectiblesApiDataService extends BaseDataService<
       this.#rememberRead(queryKey);
       return this.fetchQuery({
         queryKey,
+        staleTime: 30_000,
         queryFn: async ({ signal }) =>
           this.#read('getWalletCards', signal, async () =>
             this.#client.getWalletCards(address, signal, filters),
@@ -625,6 +643,7 @@ export class CollectiblesApiDataService extends BaseDataService<
     }
     return this.fetchQuery({
       queryKey,
+      staleTime: 30_000,
       // The disk snapshot survives normal query garbage collection.
       queryFn: async ({ signal }) => {
         const collection = await this.#read(
@@ -724,6 +743,7 @@ export class CollectiblesApiDataService extends BaseDataService<
     this.#rememberRead(queryKey);
     return this.fetchQuery({
       queryKey,
+      staleTime: 30_000,
       queryFn: async ({ signal }) =>
         this.#read('getCard', signal, async () =>
           this.#client.getCard(request.cardId, request.includeOffer),
@@ -742,6 +762,7 @@ export class CollectiblesApiDataService extends BaseDataService<
     this.#rememberRead(queryKey);
     return this.fetchQuery({
       queryKey,
+      staleTime: 30_000,
       queryFn: async ({ signal }) => {
         if (onlineManager.isOnline())
           return this.#read('getWalletCardsBalance', signal, async () =>
@@ -779,6 +800,7 @@ export class CollectiblesApiDataService extends BaseDataService<
     this.#rememberRead(queryKey);
     return await this.fetchQuery({
       queryKey,
+      staleTime: 30_000,
       queryFn: async ({ signal }) =>
         await this.#offerSlots(async () => {
           const card = await this.#read('getBuybackOffer', signal, async () =>

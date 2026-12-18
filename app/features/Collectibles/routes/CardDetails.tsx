@@ -146,9 +146,13 @@ export function CardDetailsScreen() {
     card ? { name: card.name, imageUrl: card.imageUrl } : undefined,
   );
   const account = usePackPartnerAccount();
-  const { data: walletCards } = useWalletCards(account?.address ?? '', {
-    enabled: Boolean(account?.address),
-  });
+  const { data: walletCards } = useWalletCards(
+    account?.address ?? '',
+    {},
+    {
+      enabled: Boolean(account?.address),
+    },
+  );
   const { top: safeAreaTop } = useSafeAreaInsets();
   const { inset: headerInset, onLayout: onHeaderLayout } = useHeaderGlassInset(
     true,

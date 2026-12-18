@@ -48,9 +48,13 @@ describe('useCollectionCards', () => {
 
     const { result } = renderHook(() => useCollectionCards());
 
-    expect(mockUseWalletCards).toHaveBeenCalledWith('solana-address-1', {
-      enabled: true,
-    });
+    expect(mockUseWalletCards).toHaveBeenCalledWith(
+      'solana-address-1',
+      {},
+      {
+        enabled: true,
+      },
+    );
     expect(result.current).toEqual({
       data: [card],
       categories: [],
@@ -77,7 +81,7 @@ describe('useCollectionCards', () => {
 
     const { result } = renderHook(() => useCollectionCards());
 
-    expect(mockUseWalletCards).toHaveBeenCalledWith('', { enabled: false });
+    expect(mockUseWalletCards).toHaveBeenCalledWith('', {}, { enabled: false });
     expect(result.current).toEqual({
       data: [],
       categories: [],

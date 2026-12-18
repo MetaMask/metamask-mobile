@@ -6,7 +6,7 @@ export function useCollectionCards() {
   const address = account?.address ?? '';
   const hasAccount = Boolean(address);
 
-  const query = useWalletCards(address, { enabled: hasAccount });
+  const query = useWalletCards(address, {}, { enabled: hasAccount });
 
   return {
     ...query,

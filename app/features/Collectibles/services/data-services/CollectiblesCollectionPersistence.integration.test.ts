@@ -111,8 +111,7 @@ describe('Collectibles collection persistence', () => {
     await flush();
     expect(firstObserver.getCurrentResult().data).toEqual(collection([]));
     expect(secondObserver.getCurrentResult().data).toEqual(collection([]));
-    // Observers re-read stale background data: reads use the default staleTime.
-    expect(harness.fetchMock).toHaveBeenCalledTimes(3);
+    expect(harness.fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('restores the complete collection after an offline restart without HTTP', async () => {

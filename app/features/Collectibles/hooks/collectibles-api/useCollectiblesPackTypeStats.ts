@@ -6,8 +6,17 @@ import { useCollectiblesQueryOptions } from '#app/features/Collectibles/hooks/co
 /** Read activity for the requested window and the pack type's current Epic streak. */
 export function useCollectiblesPackTypeStats(
   request: Parameters<CollectiblesApiClient['getPackTypeStats']>[0],
-  { enabled = true }: { enabled?: boolean } = {},
+  {
+    enabled = true,
+    refetchInterval = false,
+  }: { enabled?: boolean; refetchInterval?: number | false } = {},
 ) {
   const options = useCollectiblesQueryOptions(enabled);
-  return useQuery({ ...packTypeStatsQuery(request), ...options });
+
+  return useQuery({
+    ...packTypeStatsQuery(request),
+    ...options,
+    refetchInterval: options.enabled ? refetchInterval : false,
+    refetchIntervalInBackground: false,
+  });
 }
