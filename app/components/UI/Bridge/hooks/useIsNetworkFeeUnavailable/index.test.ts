@@ -83,19 +83,19 @@ describe('isQuoteNetworkFeeUnavailable', () => {
     expect(isQuoteNetworkFeeUnavailable(createQuote())).toBe(false);
   });
 
-  it('returns false for a non-BTC/non-Tron/non-Stellar quote with zero network fee', () => {
-    expect(
-      isQuoteNetworkFeeUnavailable(
-        createQuote({
-          chainId: formatChainIdToCaip(1),
-          quote: {
-            feeData: {
-              network: [{ normalizedAmount: '0' }],
-            },
-          },
-        }),
-      ),
-    ).toBe(false);
+  it('returns true for a non-BTC/non-Tron/non-Stellar quote with zero network fee', () => {
+    const quote = createQuote({
+      chainId: formatChainIdToCaip(1),
+      quote: {
+        feeData: {
+          network: [{ normalizedAmount: '0' }],
+        },
+      },
+    });
+
+    const result = isQuoteNetworkFeeUnavailable(quote);
+
+    expect(result).toBe(true);
   });
 
   it('returns true for a Tron quote with zero network fee', () => {

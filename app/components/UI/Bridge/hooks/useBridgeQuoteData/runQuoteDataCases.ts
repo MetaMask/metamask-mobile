@@ -872,7 +872,7 @@ export const runQuoteDataCases = ({
       expect(result.current.formattedQuoteData?.networkFee).toBe('-');
     });
 
-    it('returns "-" when totalNetworkFee amount is missing', () => {
+    it('formats network fee from valueInCurrency when normalizedAmount is missing', () => {
       selectBridgeQuotes.mockImplementation(() => ({
         ...defaultSelectBridgeQuotesResults,
         recommendedQuote: {
@@ -898,7 +898,7 @@ export const runQuoteDataCases = ({
 
       const { result } = renderUseBridgeQuoteData(testState);
 
-      expect(result.current.formattedQuoteData?.networkFee).toBe('-');
+      expect(result.current.formattedQuoteData?.networkFee).toBe('$10');
     });
 
     it('returns "-" when totalNetworkFee valueInCurrency is missing', () => {
@@ -1004,7 +1004,7 @@ export const runQuoteDataCases = ({
       expect(result.current.formattedQuoteData?.networkFee).toBe('$0.01');
     });
 
-    it('formats network fee as "$0" when value is 0', () => {
+    it('returns "-" when network fee is 0', () => {
       selectBridgeQuotes.mockImplementation(() => ({
         ...defaultSelectBridgeQuotesResults,
         recommendedQuote: merge({}, mockQuoteWithMetadata, {
@@ -1027,7 +1027,7 @@ export const runQuoteDataCases = ({
 
       const { result } = renderUseBridgeQuoteData(testState);
 
-      expect(result.current.formattedQuoteData?.networkFee).toBe('$0');
+      expect(result.current.formattedQuoteData?.networkFee).toBe('-');
     });
 
     // Additional coverage tests
