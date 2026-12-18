@@ -58,6 +58,7 @@ import {
 } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
 import {
   PerpsAmountDisplaySelectorsIDs,
+  PerpsLeverageBottomSheetSelectorsIDs,
   PerpsTPSLViewSelectorsIDs,
   PerpsTradeSheetSelectorsIDs,
 } from '../../Perps.testIds';
@@ -1354,6 +1355,37 @@ describe('PerpsOrderView', () => {
       ).toHaveTextContent(expectedCrossLiquidationPrice);
     });
 
+    it('shows the cross liquidation estimate in the leverage sheet of a lite cross order', async () => {
+      const { stream } = renderPerpsOrderView({
+        overrides: eligibleOverrides,
+        crossMarginEnabled: true,
+        initialParams: { ...existingCrossOrderParams },
+        streamOverrides: existingCrossPositionStream,
+      });
+
+      await waitForDeferredOrderData();
+      emitEthPrice(stream);
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(
+            PerpsTradeSheetSelectorsIDs.LIQUIDATION_PRICE_VALUE,
+          ),
+        ).toHaveTextContent(expectedCrossLiquidationPrice);
+      });
+
+      fireEvent.press(
+        screen.getByTestId(PerpsTradeSheetSelectorsIDs.LEVERAGE_ROW),
+      );
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(
+            PerpsLeverageBottomSheetSelectorsIDs.LIQUIDATION_PRICE_VALUE,
+          ),
+        ).toHaveTextContent(expectedCrossLiquidationPrice);
+      });
+    });
+
     it('omits the remaining liquidation price from auto close when a cross reduce does not flip', async () => {
       const { stream } = renderPerpsOrderView({
         overrides: eligibleOverrides,
@@ -1979,6 +2011,7 @@ describe('PerpsOrderView', () => {
       const unwire = wirePerpsControllerForStore(store);
 
       try {
+        await waitForDeferredOrderData();
         emitEthPrice(stream, '2', String(price));
         // The header can paint a cached mid before order sizing has a price.
         // The coin subtitle appears only once that price can project USD, which
@@ -2060,21 +2093,27 @@ describe('PerpsOrderView', () => {
 
     let orderViewStore: OrderViewStore | undefined;
     let moneyBalanceFetches = 0;
+    let moneyBalance = fundedMoneyBalance;
     let restoreMessenger: (() => void) | undefined;
     let previousPayController: PayControllerStub | undefined;
     let previousFetchGasFeeEstimates: unknown;
     let restoreFlushState: (() => void) | undefined;
+    let previousPayState: unknown;
 
     const payControllerKey = 'TransactionPayController';
+
+    const engineWithState = Engine as unknown as {
+      state?: Record<string, unknown>;
+    };
 
     const payControllerContext = () =>
       Engine.context as unknown as {
         TransactionPayController?: PayControllerStub;
       };
 
-    const publishPaymentOverride = (
+    const publishPayTransactionData = (
       transactionId: string,
-      paymentOverride: PaymentOverride,
+      data: Record<string, unknown>,
     ) => {
       const store = orderViewStore;
       if (!store) {
@@ -2096,12 +2135,9 @@ describe('PerpsOrderView', () => {
           ...(current.transactionData ?? {}),
           [transactionId]: {
             ...(current.transactionData?.[transactionId] ?? {}),
-            paymentOverride,
+            ...data,
           },
         },
-      };
-      const engineWithState = Engine as unknown as {
-        state?: Record<string, unknown>;
       };
       engineWithState.state = {
         ...(engineWithState.state ?? {}),
@@ -2110,9 +2146,20 @@ describe('PerpsOrderView', () => {
       store.dispatch(updateBgState({ key: payControllerKey }));
     };
 
+    const publishPaymentOverride = (
+      transactionId: string,
+      paymentOverride: PaymentOverride,
+    ) => publishPayTransactionData(transactionId, { paymentOverride });
+
     beforeEach(() => {
       moneyBalanceFetches = 0;
+      moneyBalance = fundedMoneyBalance;
       orderViewStore = undefined;
+      // Pay quotes and totals written by an earlier test must not reach this one.
+      previousPayState = engineWithState.state?.[payControllerKey];
+      if (engineWithState.state) {
+        delete engineWithState.state[payControllerKey];
+      }
       const messengerCall = Engine.controllerMessenger.call as jest.Mock;
       const previousImplementation = messengerCall.getMockImplementation();
       messengerCall.mockImplementation((action: string, ...args: unknown[]) => {
@@ -2120,8 +2167,8 @@ describe('PerpsOrderView', () => {
           moneyBalanceFetches += 1;
           return Promise.resolve({
             musdBalance: '0',
-            vmusdValueInMusd: fundedMoneyBalance,
-            totalBalance: fundedMoneyBalance,
+            vmusdValueInMusd: moneyBalance,
+            totalBalance: moneyBalance,
             source: 'api',
             usedFallback: false,
           });
@@ -2189,6 +2236,13 @@ describe('PerpsOrderView', () => {
       restoreFlushState?.();
       restoreFlushState = undefined;
       orderViewStore = undefined;
+      if (engineWithState.state) {
+        if (previousPayState === undefined) {
+          delete engineWithState.state[payControllerKey];
+        } else {
+          engineWithState.state[payControllerKey] = previousPayState;
+        }
+      }
     });
 
     const renderMoneyAccountOrder = (streamOverrides: PerpsStreamOverrides) => {
@@ -2319,6 +2373,274 @@ describe('PerpsOrderView', () => {
         moneyAccountName,
       );
       expect(screen.queryByText(moneyAccountName)).toBeNull();
+    });
+
+    const usdcArbitrum = '0xaf88d065e77c8cc2239327c5edb3a432268e5831';
+
+    // Renders a $120 ETH long at 4x paid from the Money account, with the Pay
+    // state the order view reads: the deposit token, a payment token and a
+    // settled price. Pay amount writes are the real transaction data writes.
+    const renderPayAmountOrder = async () => {
+      const payAmountWrites = jest.mocked(
+        Engine.context.TransactionController.updateEditableParams,
+      );
+      payAmountWrites.mockClear();
+      (
+        Engine.context.PerpsController.calculateFees as jest.Mock
+      ).mockResolvedValue({
+        feeRate: 0.0005,
+        feeAmount: 0,
+        protocolFeeRate: 0.00045,
+        metamaskFeeRate: 0.00005,
+      });
+      const { stream } = renderMoneyAccountOrder({
+        account: accountWithBalance('0'),
+        availableToTrade: { long: '0', short: '0' },
+      });
+      await waitForDeferredOrderData();
+      act(() =>
+        publishPayTransactionData(confirmationTxId, {
+          tokens: [{ address: usdcArbitrum, chainId: '0xa4b1', decimals: 6 }],
+          paymentToken: {
+            assetId: `eip155:42161/erc20:${usdcArbitrum}`,
+            balanceFiat: String(Number(moneyBalance) / 1e6),
+            balanceHuman: String(Number(moneyBalance) / 1e6),
+            balanceRaw: moneyBalance,
+            balanceUsd: String(Number(moneyBalance) / 1e6),
+            decimals: 6,
+            symbol: 'USDC',
+          },
+        }),
+      );
+      emitEthPrice(stream);
+      const writtenUsd = () =>
+        payAmountWrites.mock.calls.map(
+          ([, txParams]) =>
+            Number(BigInt(`0x${String(txParams.data).slice(-64)}`)) / 1e6,
+        );
+      await waitFor(() => {
+        expect(writtenUsd().at(-1)).toBeGreaterThan(30);
+      });
+      // Once the fee rate and price are known, the form can clamp the $120 size
+      // to what the balance allows, which writes a new Pay amount. Wait for the
+      // amount display and for writes to stop, so a test's quote answers the
+      // last request rather than one that is about to be replaced.
+      await screen.findByTestId(PerpsAmountDisplaySelectorsIDs.TOUCHABLE);
+      let settledWrites = -1;
+      while (settledWrites !== payAmountWrites.mock.calls.length) {
+        settledWrites = payAmountWrites.mock.calls.length;
+        await waitForDeferredOrderData();
+      }
+      const emitTick = async (price: string) => {
+        emitEthPrice(stream, '2', price);
+        await waitForDeferredOrderData();
+      };
+      return { payAmountWrites, writtenUsd, emitTick };
+    };
+
+    // Pay quote totals for a source amount in USD, with the given maximum
+    // source gas paid in the same token.
+    const publishPayQuote = (sourceUsd: number, maxGasUsd: number) => {
+      const usdAmount = (usd: number) => ({
+        usd: String(usd),
+        fiat: String(usd),
+        raw: String(Math.round(usd * 1e6)),
+        human: String(usd),
+      });
+      act(() =>
+        publishPayTransactionData(confirmationTxId, {
+          isLoading: false,
+          quotes: [{ strategy: 'relay' }],
+          totals: {
+            fees: {
+              isSourceGasFeeToken: true,
+              provider: { usd: '0', fiat: '0' },
+              sourceNetwork: {
+                estimate: usdAmount(maxGasUsd),
+                max: usdAmount(maxGasUsd),
+              },
+              targetNetwork: { usd: '0', fiat: '0' },
+            },
+            sourceAmount: usdAmount(sourceUsd),
+            targetAmount: { usd: String(sourceUsd), fiat: String(sourceUsd) },
+            total: { usd: String(sourceUsd), fiat: String(sourceUsd) },
+            estimatedDuration: 0,
+          },
+        }),
+      );
+    };
+
+    const commitSixtyDollarSize = async () => {
+      fireEvent.press(
+        await screen.findByTestId(PerpsAmountDisplaySelectorsIDs.TOUCHABLE),
+      );
+      await screen.findByTestId(
+        PerpsTradeSheetSelectorsIDs.AMOUNT_KEYPAD_DONE_BUTTON,
+      );
+      for (let index = 0; index < 3; index += 1) {
+        fireEvent.press(screen.getByTestId(KeypadTestIds.DELETE_BUTTON));
+      }
+      fireEvent.press(screen.getByTestId(KeypadTestIds.KEY_6));
+      fireEvent.press(screen.getByTestId(KeypadTestIds.KEY_0));
+      fireEvent.press(
+        screen.getByTestId(
+          PerpsTradeSheetSelectorsIDs.AMOUNT_KEYPAD_DONE_BUTTON,
+        ),
+      );
+    };
+
+    it('keeps the Pay amount through in-band mark ticks', async () => {
+      // Arrange
+      const { payAmountWrites, emitTick } = await renderPayAmountOrder();
+      const writesAfterQuote = payAmountWrites.mock.calls.length;
+
+      // Act: mark ticks that move the required deposit by a few cents
+      for (const price of ['2501', '2502', '2499', '2503']) {
+        await emitTick(price);
+      }
+
+      // Assert: no new Pay amount
+      expect(payAmountWrites.mock.calls.length).toBe(writesAfterQuote);
+    });
+
+    it('keeps a covering Pay quote after a mark drop', async () => {
+      // Arrange: Pay returns an executable quote for the written amount
+      const { payAmountWrites, writtenUsd, emitTick } =
+        await renderPayAmountOrder();
+      const writesAfterQuote = payAmountWrites.mock.calls.length;
+      publishPayQuote(writtenUsd().at(-1) ?? 0, 0);
+      await waitForEnabledPlaceOrderButton();
+
+      // Act: the mark drops
+      await emitTick('2450');
+
+      // Assert: the covering quote stays, and the order stays placeable
+      expect(payAmountWrites.mock.calls.length).toBe(writesAfterQuote);
+      expect(
+        screen.getByTestId(PerpsTradeSheetSelectorsIDs.PLACE_ORDER_BUTTON),
+      ).not.toBeDisabled();
+    });
+
+    it('writes a larger Pay amount when the mark rises past the quote', async () => {
+      // Arrange
+      const { writtenUsd, emitTick } = await renderPayAmountOrder();
+      const quotedUsd = writtenUsd().at(-1) ?? 0;
+
+      // Act: the mark rises past what the quoted amount covers
+      await emitTick('2600');
+
+      // Assert: a new, larger Pay amount
+      await waitFor(() => {
+        expect(writtenUsd().at(-1)).toBeGreaterThan(quotedUsd);
+      });
+    });
+
+    it('writes a smaller Pay amount for a smaller committed size', async () => {
+      // Arrange
+      const { writtenUsd } = await renderPayAmountOrder();
+      const quotedUsd = writtenUsd().at(-1) ?? 0;
+      await waitFor(() => {
+        expect(
+          screen.queryByTestId(
+            PerpsTradeSheetSelectorsIDs.AMOUNT_SECTION_DISABLED,
+          ),
+        ).toBeNull();
+      });
+
+      // Act: the user commits a $60 size on the keypad
+      await commitSixtyDollarSize();
+
+      // Assert: the smaller size writes a smaller Pay amount
+      await waitFor(() => {
+        expect(writtenUsd().at(-1)).toBeLessThan(quotedUsd * 0.7);
+      });
+    });
+
+    it('drops headroom Pay cannot fund and re-enables Place Order on the exact quote', async () => {
+      // Arrange: $32.40 funds the exact ~$32.25 deposit plus $0.10 gas, not
+      // the deposit with headroom plus gas.
+      moneyBalance = '32400000';
+      const { writtenUsd } = await renderPayAmountOrder();
+      const bufferedUsd = writtenUsd().at(-1) ?? 0;
+
+      // Act: Pay quotes the buffered amount with $0.10 maximum gas
+      publishPayQuote(bufferedUsd, 0.1);
+
+      // Assert: the exact deposit replaces the buffered one
+      await waitFor(() => {
+        expect(writtenUsd().at(-1)).toBeLessThan(bufferedUsd);
+      });
+      const exactUsd = writtenUsd().at(-1) ?? 0;
+      expect(exactUsd + 0.1).toBeLessThanOrEqual(32.4);
+
+      // Act: Pay returns the replacement quote for the exact amount
+      publishPayQuote(exactUsd, 0.1);
+
+      // Assert: the order can be placed
+      await waitForEnabledPlaceOrderButton();
+    });
+
+    it('retries a lower exact Pay amount after a mark drop when the exact quote is unfunded', async () => {
+      // Arrange: $33.00 funds neither the buffered nor the exact ~$32.25
+      // deposit plus $0.85 gas
+      moneyBalance = '33000000';
+      const { writtenUsd, emitTick } = await renderPayAmountOrder();
+      publishPayQuote(writtenUsd().at(-1) ?? 0, 0.85);
+      await waitFor(() => {
+        expect(writtenUsd().at(-1)).toBeLessThan(32.4);
+      });
+      const exactUsd = writtenUsd().at(-1) ?? 0;
+      expect(exactUsd + 0.85).toBeGreaterThan(33);
+      publishPayQuote(exactUsd, 0.85);
+      expect(
+        screen.getByTestId(PerpsTradeSheetSelectorsIDs.PLACE_ORDER_BUTTON),
+      ).toBeDisabled();
+
+      // Act: the mark drops the required deposit
+      await emitTick('2470');
+
+      // Assert: a smaller exact amount replaces the rejected quote
+      await waitFor(() => {
+        expect(writtenUsd().at(-1)).toBeLessThan(exactUsd);
+      });
+      const lowerUsd = writtenUsd().at(-1) ?? 0;
+      expect(lowerUsd + 0.85).toBeLessThanOrEqual(33);
+
+      // Act: Pay returns the replacement quote
+      publishPayQuote(lowerUsd, 0.85);
+
+      // Assert: the order can be placed
+      await waitForEnabledPlaceOrderButton();
+    });
+
+    it('keeps headroom for a new size while the earlier quote still shows insufficient funds', async () => {
+      // Arrange: the $60 request with no Pay result yet
+      moneyBalance = '32400000';
+      const first = await renderPayAmountOrder();
+      await commitSixtyDollarSize();
+      await waitFor(() => {
+        expect(first.writtenUsd().at(-1)).toBeLessThan(25);
+      });
+      const sixtyWithoutAlertUsd = first.writtenUsd().at(-1);
+      await act(async () => {
+        cleanup();
+      });
+
+      // Arrange: an insufficient result for the $120 request
+      const second = await renderPayAmountOrder();
+      publishPayQuote(second.writtenUsd().at(-1) ?? 0, 0.1);
+      await waitFor(() => {
+        expect(second.writtenUsd().at(-1)).toBeLessThan(32.4);
+      });
+
+      // Act: commit the same $60 size before Pay returns anything new
+      await commitSixtyDollarSize();
+
+      // Assert: the $60 request keeps its headroom; the old alert does not apply
+      await waitFor(() => {
+        expect(second.writtenUsd().at(-1)).toBeLessThan(25);
+      });
+      expect(second.writtenUsd().at(-1)).toBe(sixtyWithoutAlertUsd);
     });
 
     it('selects the Money account once available to trade is zero', async () => {

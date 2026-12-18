@@ -1,9 +1,3 @@
-export const TEST_VENUE_REVOKED_RAW = `{
-  "id": "kalshi-demo-signing",
-  "revokedVersions": []
-}
-`;
-
 export const TEST_VENUE_PROFILE_RAW = `{
   "id": "kalshi-demo-signing",
   "version": 1,
@@ -292,7 +286,7 @@ export const TEST_VENUE_PROFILE_RAW = `{
 }
 `;
 
-/** The proposed registry v2 (PRED-1664): v1 with `create_order.count` down
+/** The proposed v2 (PRED-1664): v1 with `create_order.count` down
  * to the venue's 0.01 granularity, so a Position below one contract can be
  * sold. */
 export const TEST_VENUE_PROFILE_V2_RAW = TEST_VENUE_PROFILE_RAW.replace(
@@ -304,3 +298,20 @@ export const TEST_VENUE_PROFILE_V2_RAW = TEST_VENUE_PROFILE_RAW.replace(
   `"scale": 2,
                 "min": "0.01"`,
 );
+
+/** Production lane v1: pinned to the production authority with the
+ * `create_order.count` minimum at 0.01. */
+export const TEST_PRODUCTION_VENUE_PROFILE_RAW = TEST_VENUE_PROFILE_RAW.replace(
+  '"id": "kalshi-demo-signing"',
+  '"id": "kalshi-prod-signing"',
+)
+  .replace(
+    '"authority": "demo-api.kalshi.co"',
+    '"authority": "api.elections.kalshi.com"',
+  )
+  .replace(
+    `"scale": 2,
+                "min": "1"`,
+    `"scale": 2,
+                "min": "0.01"`,
+  );
