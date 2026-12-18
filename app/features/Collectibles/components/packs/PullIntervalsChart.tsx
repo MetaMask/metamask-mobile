@@ -29,12 +29,11 @@ export function PullIntervalsChart({
   const hasNow = currentCount != null;
   const maxCount = Math.max(average, currentCount ?? 0, ...counts, 1);
 
-  function barHeight(count: number) {
-    return Math.max(
+  const barHeight = (count: number) =>
+    Math.max(
       (Math.max(count, 0) / maxCount) * (chartHeight - topInset),
       minBarHeight,
     );
-  }
 
   const averageBottom =
     (Math.max(average, 0) / maxCount) * (chartHeight - topInset);
