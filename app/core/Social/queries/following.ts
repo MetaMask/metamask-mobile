@@ -1,80 +1,44 @@
+import type { QueryKey } from '@metamask/base-data-service';
 import {
   hashKey,
   mutationOptions,
-  queryOptions,
   type QueryClient,
 } from '@tanstack/react-query';
-import type { FollowingResponse, TraderProfileResponse } from '../client/types';
+import type { FollowingResponse, TraderProfileResponse } from '../types';
 import {
   socialScopeKey,
   getSocialScope,
   isSocialReady,
-  onSocialSessionReset,
   type SocialScope,
 } from '../session';
-import { socialApiClient } from '../client/instance';
 import { assertCurrent } from './assertCurrent';
-import { cachePolicy } from './cachePolicy';
 import { followingFeedPrefixes } from './feed';
 import { traderProfileOptions } from './profiles';
 import { markerPrefix } from './rankings';
-import { socialRead, socialWritePolicy } from './requestPolicy';
+import { socialQuery, socialQueryKey, socialWritePolicy } from './socialQuery';
 
 export const followingKey = (scope = getSocialScope()) =>
-  [...socialScopeKey(scope), 'following'] as const;
+  socialQueryKey('fetchFollowing', scope);
 
 export const followingOptions = (scope = getSocialScope()) =>
-  queryOptions({
-    queryKey: followingKey(scope),
-    ...cachePolicy.following,
-    ...socialRead(async (options) => {
-      assertCurrent(scope);
-      return socialApiClient.fetchFollowing(options);
-    }),
-  });
+  socialQuery('fetchFollowing', scope);
 
 export const followersOptions = (
   addressOrId?: string,
   mutuals = false,
   scope = getSocialScope(),
-) => {
-  const params = addressOrId
-    ? { addressOrId, ...(mutuals && { mutuals }) }
-    : null;
-  return queryOptions({
-    queryKey: [
-      ...socialScopeKey(scope),
-      'connections',
-      'followers',
-      params,
-    ] as const,
-    ...cachePolicy.followers,
-    ...socialRead(async (options) => {
-      assertCurrent(scope);
-      return params
-        ? socialApiClient.fetchFollowers(params, options)
-        : socialApiClient.fetchMyFollowers(options);
-    }),
-  });
-};
+) =>
+  addressOrId
+    ? socialQuery('fetchFollowers', scope, {
+        addressOrId,
+        ...(mutuals && { mutuals }),
+      })
+    : socialQuery('fetchMyFollowers', scope);
 
 export const traderFollowingOptions = (
   addressOrId: string,
   scope = getSocialScope(),
-) =>
-  queryOptions({
-    queryKey: [
-      ...socialScopeKey(scope),
-      'connections',
-      'following',
-      { addressOrId },
-    ] as const,
-    ...cachePolicy.following,
-    ...socialRead(async (options) => {
-      assertCurrent(scope);
-      return socialApiClient.fetchTraderFollowing({ addressOrId }, options);
-    }),
-  });
+) => socialQuery('fetchTraderFollowing', scope, { addressOrId });
 
 /** A returned row proves membership. Only a complete page proves absence. */
 export function isFollowingComplete(data?: FollowingResponse): boolean {
@@ -110,14 +74,20 @@ function profileKeys(client: QueryClient, scope: SocialScope, id: string) {
   const canonical = traderProfileOptions(id, scope).queryKey;
   const aliases = client
     .getQueriesData<TraderProfileResponse>({
-      queryKey: [...socialScopeKey(scope), 'traderProfile'],
+      queryKey: socialQueryKey('fetchTraderProfile', scope),
     })
     .filter(
       ([key, data]) =>
         data?.profile.profileId === id && hashKey(key) !== hashKey(canonical),
     )
-    .map(([key]) => key);
+    .map(([key]) => key as QueryKey);
   return [canonical, ...aliases];
+}
+
+// Locking pauses reads but does not retire the viewer who owns the write.
+function ownsWrite(scope: SocialScope): boolean {
+  const { generation, profileId } = getSocialScope();
+  return generation === scope.generation && profileId === scope.profileId;
 }
 
 export const followMutationOptions = (
@@ -152,21 +122,23 @@ export const followMutationOptions = (
       });
     },
     async mutationFn({ target, follow }: FollowIntent) {
+      const { default: Engine } = await import('#app/core/Engine');
       assertCurrent(scope);
       const params = { targets: [target] };
-      const controller = new AbortController();
-      const release = onSocialSessionReset(() => controller.abort());
-      try {
-        const options = { signal: controller.signal };
-        return follow
-          ? await socialApiClient.follow(params, options)
-          : await socialApiClient.unfollow(params, options);
-      } finally {
-        release();
-      }
+      return follow
+        ? Engine.controllerMessenger.call(
+            'SocialDataService:follow',
+            scope,
+            params,
+          )
+        : Engine.controllerMessenger.call(
+            'SocialDataService:unfollow',
+            scope,
+            params,
+          );
     },
     onError(_error, _intent, patches) {
-      if (scope !== getSocialScope()) return;
+      if (!ownsWrite(scope)) return;
       for (const { queryKey, before, optimistic } of patches ?? []) {
         client.cancelQueries({ queryKey }).catch(() => undefined);
         if (before && client.getQueryData(queryKey) === optimistic) {
@@ -175,13 +147,15 @@ export const followMutationOptions = (
       }
     },
     onSettled(result, _error, { target }) {
-      if (scope !== getSocialScope()) return;
+      if (!ownsWrite(scope)) return;
       const listKey = followingOptions(scope).queryKey;
       const keys = [
         listKey,
         ...profileKeys(client, scope, target),
         ...(scope.profileId ? profileKeys(client, scope, scope.profileId) : []),
-        [...socialScopeKey(scope), 'connections'],
+        socialQueryKey('fetchMyFollowers', scope),
+        socialQueryKey('fetchFollowers', scope),
+        socialQueryKey('fetchTraderFollowing', scope),
         ...followingFeedPrefixes(scope),
         markerPrefix(scope),
       ];
@@ -223,14 +197,10 @@ export async function refreshNotificationPreferencesCache(
   scope: SocialScope,
 ): Promise<void> {
   if (scope === getSocialScope() && isSocialReady()) {
-    const controller = new AbortController();
-    const release = onSocialSessionReset(() => controller.abort());
-    try {
-      await socialApiClient.refreshNotificationPreferencesCache({
-        signal: controller.signal,
-      });
-    } finally {
-      release();
-    }
+    const { default: Engine } = await import('#app/core/Engine');
+    await Engine.controllerMessenger.call(
+      'SocialDataService:refreshNotificationPreferencesCache',
+      scope,
+    );
   }
 }

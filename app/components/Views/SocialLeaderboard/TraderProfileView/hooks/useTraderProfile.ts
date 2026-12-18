@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   getSocialScope,
   isSocialReady,
@@ -35,7 +35,8 @@ export const useTraderProfile = (
 ): UseTraderProfileResult => {
   const scope = useSocialScope();
   const ready = useSocialReady();
-  const { data, isLoading, error, refetch } = useQuery({
+  const client = useQueryClient();
+  const { data, isLoading, error } = useQuery({
     ...traderProfileOptions(addressOrId, scope),
     enabled: Boolean(addressOrId) && ready,
     refetchInterval: options?.refetchInterval,
@@ -49,9 +50,12 @@ export const useTraderProfile = (
 
   const refresh = useCallback(async () => {
     if (addressOrId && isSocialReady() && scope === getSocialScope()) {
-      await refetch();
+      await client.invalidateQueries({
+        queryKey: traderProfileOptions(addressOrId, scope).queryKey,
+        exact: true,
+      });
     }
-  }, [addressOrId, refetch, scope]);
+  }, [addressOrId, client, scope]);
 
   return {
     profile,

@@ -4,6 +4,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import {
   createFollowResponse,
+  createFollowersResponse,
   createFollowingResponse,
   createProfileSummary,
   createTraderProfileResponse,
@@ -41,13 +42,19 @@ describe('viewer-scoped follow writes', () => {
     const listKey = followingOptions().queryKey;
     const key = traderProfileOptions(target).queryKey;
     const alias = traderProfileOptions('alias').queryKey;
+    const previousViewer = traderProfileOptions(target, {
+      ...scope,
+      generation: scope.generation - 1,
+    }).queryKey;
     const otherKey = traderProfileOptions(other.profileId).queryKey;
     const otherProfile = createTraderProfileResponse({
       profile: { ...other, allAddresses: [] },
       followerCount: 3,
     });
+    const viewer = traderProfileOptions('viewer').queryKey;
     const affected = [
       followersOptions().queryKey,
+      followersOptions(target).queryKey,
       followersOptions(target, true).queryKey,
       traderFollowingOptions(target).queryKey,
       [
@@ -80,6 +87,13 @@ describe('viewer-scoped follow writes', () => {
     );
     queryClient.setQueryData(key, profile);
     queryClient.setQueryData(alias, profile);
+    queryClient.setQueryData(previousViewer, profile);
+    queryClient.setQueryData(
+      viewer,
+      createTraderProfileResponse({
+        profile: { ...profile.profile, profileId: 'viewer' },
+      }),
+    );
     queryClient.setQueryData(otherKey, otherProfile);
     const { result } = renderHook(
       () => useMutation(followMutationOptions(queryClient)),
@@ -94,6 +108,7 @@ describe('viewer-scoped follow writes', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     expect(queryClient.getQueryData(key)?.followerCount).toBe(6);
     expect(queryClient.getQueryData(alias)?.followerCount).toBe(6);
+    expect(queryClient.getQueryData(previousViewer)).toEqual(profile);
     expect(queryClient.getQueryData(otherKey)?.followerCount).toBe(4);
     first.resolve(jsonResponse(createFollowResponse()));
     await success;
@@ -107,10 +122,53 @@ describe('viewer-scoped follow writes', () => {
     expect(queryClient.getQueryData(key)?.followerCount).toBe(6);
     expect(queryClient.getQueryData(alias)?.followerCount).toBe(6);
     expect(queryClient.getQueryData(otherKey)).toEqual(otherProfile);
-    for (const queryKey of [...affected, listKey, key, alias, otherKey]) {
-      expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true);
-    }
+    await waitFor(() => {
+      for (const queryKey of [
+        ...affected,
+        listKey,
+        key,
+        alias,
+        otherKey,
+        viewer,
+      ]) {
+        expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true);
+      }
+    });
+    expect(queryClient.getQueryState(previousViewer)?.isInvalidated).toBe(
+      false,
+    );
     expect(queryClient.getQueryState(unrelated)?.isInvalidated).toBe(false);
+  });
+
+  it('invalidates service-only connections and profiles after a follow', async () => {
+    const { fetchMock, messenger, queryClient, wrapper } = harness;
+    const scope = getSocialScope();
+    const params = { addressOrId: target };
+    const updatedProfile = createTraderProfileResponse({ followerCount: 6 });
+    const updatedFollowers = createFollowersResponse({ count: 6 });
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(
+        jsonResponse(createFollowersResponse({ count: 5 })),
+      )
+      .mockResolvedValueOnce(jsonResponse(createFollowResponse()))
+      .mockResolvedValueOnce(jsonResponse(updatedProfile))
+      .mockResolvedValueOnce(jsonResponse(updatedFollowers));
+    await messenger.call('SocialDataService:fetchTraderProfile', scope, params);
+    await messenger.call('SocialDataService:fetchFollowers', scope, params);
+    const { result } = renderHook(
+      () => useMutation(followMutationOptions(queryClient)),
+      { wrapper },
+    );
+
+    await act(async () => result.current.mutateAsync({ target, follow: true }));
+
+    await expect(
+      queryClient.query(traderProfileOptions(target)),
+    ).resolves.toEqual(updatedProfile);
+    await expect(queryClient.query(followersOptions(target))).resolves.toEqual(
+      updatedFollowers,
+    );
   });
 
   it('reconciles both stacked profiles once and ignores a stale list GET', async () => {
@@ -154,7 +212,13 @@ describe('viewer-scoped follow writes', () => {
     expect(queryClient.getQueryData(list.queryKey)).toEqual(
       createFollowingResponse(),
     );
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    // A late GET must not repopulate the service cache behind the patched UI.
+    fetchMock.mockResolvedValueOnce(jsonResponse(createFollowingResponse()));
+    await expect(queryClient.query(list)).resolves.toEqual(
+      createFollowingResponse(),
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 
   it('cancels before sending a write when the session retires during auth', async () => {

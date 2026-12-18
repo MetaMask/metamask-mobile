@@ -216,7 +216,7 @@ describe('useFollowWithNotificationSetup', () => {
     expect(openSetupIfNeeded).toHaveBeenCalledWith();
   });
 
-  it.each([new SocialApiError('transport', true, 0), { kind: 'cancellation' }])(
+  it.each([new SocialApiError('transport', true), { kind: 'cancellation' }])(
     'propagates %p without opening notification setup',
     async (failure) => {
       const openSetupIfNeeded = setGate(true);
@@ -234,7 +234,7 @@ describe('useFollowWithNotificationSetup', () => {
     },
   );
 
-  it.each([new CancelledError(), new SocialApiError('cancellation', true, 0)])(
+  it.each([new CancelledError(), new SocialApiError('cancellation', true)])(
     'ignores %s without opening notification setup',
     async (error) => {
       const openSetupIfNeeded = setGate(true);

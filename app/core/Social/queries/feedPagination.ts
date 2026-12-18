@@ -1,5 +1,5 @@
 import type { InfiniteData } from '@tanstack/react-query';
-import type { FeedItem, FeedResponse } from '../client/types';
+import type { FeedItem, FeedResponse } from '../types';
 
 type Window = InfiniteData<FeedResponse, string | undefined>;
 

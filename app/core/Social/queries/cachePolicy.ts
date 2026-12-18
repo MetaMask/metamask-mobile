@@ -12,6 +12,9 @@ interface CachePolicy {
 
 /** Freshness / inactive retention. Polling intervals are separate. */
 export const cachePolicy = {
+  // The UI retains the assembled list. Share in-flight reads, but never serve
+  // an old page after a refresh, invalidation or optimistic write.
+  page: { staleTime: 0, gcTime: 0 },
   identity: { staleTime: Infinity, gcTime: 10 * minute },
   // Only anchored feeds can load evicted rows again. Forward-only previews
   // and profile feeds retain loaded pages until a reset or inactive GC.

@@ -1,4 +1,4 @@
-import type { AuthorComment, FeedItem as CoreFeedItem } from '../client/types';
+import type { AuthorComment, FeedItem as CoreFeedItem } from '../types';
 import type { SocialFeedEvent } from '../realtime/normalizeFeedEvent';
 import { createTraderFeedItem } from '../testUtils';
 import { FEED_PAGE_LIMIT } from './feedConstants';

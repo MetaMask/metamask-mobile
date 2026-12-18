@@ -7,11 +7,8 @@ import {
   type RenderHookResult,
 } from '@testing-library/react-native';
 import { createDeferredPromise } from '@metamask/utils';
-import {
-  focusManager,
-  QueryClient,
-  QueryClientProvider,
-} from '@tanstack/react-query';
+import { focusManager, QueryClientProvider } from '@tanstack/react-query';
+import ReactQueryService from '#app/core/ReactQueryService';
 import {
   acquireSocialRealtime,
   positionByIdOptions,
@@ -32,7 +29,7 @@ import {
 
 // The sheet's rendered fields cannot expose an HTTP freshness timestamp or
 // control the order in which socket and HTTP callbacks finish.
-const mockClient = new QueryClient();
+const { queryClient: mockClient } = ReactQueryService;
 const mockUnsubscribe = jest.fn();
 const mockSubscribe = jest.fn();
 let mockFocused = true;
@@ -49,10 +46,9 @@ jest.mock('@react-navigation/native', () => ({
 jest.mock('#app/hooks/useNetworkTier', () => ({
   useNetworkTier: (): string | null => mockTier,
 }));
-jest.mock('#app/core/ReactQueryService', () => ({
-  __esModule: true,
-  default: { queryClient: mockClient },
-}));
+jest.mock('#app/core/Engine/Engine', () =>
+  jest.requireMock('#app/core/Engine'),
+);
 jest.mock('#app/core/Engine', () => ({
   __esModule: true,
   default: {
@@ -270,6 +266,24 @@ describe('useLivePosition', () => {
 
     await waitFor(() => expect(result.current.position?.copyCount).toBe(9));
     expect(result.current.position?.tokenSymbol).toBe('HTTP');
+  });
+
+  it('reconciles on reconnect even when the service has a fresh position', async () => {
+    const { result } = renderLive({ snapshot: undefined });
+    await subscribed();
+    await waitFor(() =>
+      expect(result.current.position?.tokenSymbol).toBe('HTTP'),
+    );
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(createPosition({ tokenSymbol: 'NEW' })),
+    );
+
+    reconnect();
+
+    await waitFor(() =>
+      expect(result.current.position?.tokenSymbol).toBe('NEW'),
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('keeps a newer revision received during the reconnect read', async () => {

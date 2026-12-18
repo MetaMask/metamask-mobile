@@ -1,7 +1,9 @@
 import { useCallback } from 'react';
 import { useIsFocused } from '@react-navigation/native';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  getSocialScope,
+  isSocialReady,
   isTraderDataUnavailable,
   positionByIdOptions,
   useSocialReady,
@@ -36,10 +38,11 @@ export const useTraderPosition = (
 ): UseTraderPositionResult => {
   const scope = useSocialScope();
   const ready = useSocialReady();
+  const client = useQueryClient();
   const isFocused = useIsFocused();
   const enabled = Boolean(positionId) && ready;
 
-  const { data, isLoading, error, refetch } = useQuery({
+  const { data, isLoading, error } = useQuery({
     ...positionByIdOptions(positionId ?? '', scope),
     select: toTraderPosition,
     enabled,
@@ -47,10 +50,13 @@ export const useTraderPosition = (
   });
 
   const refetchPosition = useCallback(async () => {
-    if (enabled) {
-      await refetch();
+    if (positionId && isSocialReady() && scope === getSocialScope()) {
+      await client.invalidateQueries({
+        queryKey: positionByIdOptions(positionId, scope).queryKey,
+        exact: true,
+      });
     }
-  }, [enabled, refetch]);
+  }, [client, positionId, scope]);
 
   return {
     position:
