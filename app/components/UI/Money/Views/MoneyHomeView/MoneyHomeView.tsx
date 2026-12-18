@@ -689,7 +689,8 @@ const MoneyHomeView = () => {
     hasUnresolvedHistoricalAmounts &&
     !isValuationSettling;
 
-  const formattedZero = useMemo(() => moneyFormatUsd(new BigNumber(0)), []);
+  // Not memoized: the symbol follows the user's currency ("US$" for non-USD).
+  const formattedZero = moneyFormatUsd(new BigNumber(0));
 
   const projectedMonthlyFallback = useMemo(() => {
     if (!totalFiatRaw || !apyDecimal) return formattedZero;

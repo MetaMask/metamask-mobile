@@ -1,7 +1,8 @@
-import { renderHook } from '@testing-library/react-hooks';
+import { act, renderHook } from '@testing-library/react-hooks';
 import { getAppLocale, getFormatters, useFormatters } from './useFormatters';
 import I18n from '../../../locales/i18n';
 import { selectCurrentCurrency } from '../../selectors/currencyRateController';
+import { store } from '../../store';
 
 jest.mock('../../../locales/i18n', () => ({
   __esModule: true,
@@ -10,6 +11,10 @@ jest.mock('../../../locales/i18n', () => ({
 
 jest.mock('../../selectors/currencyRateController', () => ({
   selectCurrentCurrency: jest.fn(),
+}));
+
+jest.mock('../../store', () => ({
+  store: { getState: jest.fn(), subscribe: jest.fn(() => () => undefined) },
 }));
 
 const mockI18n = jest.mocked(I18n);
@@ -113,6 +118,22 @@ describe('useFormatters', () => {
 
       expect(after).not.toBe(before);
       expect(after.formatCurrency(100, 'USD')).toBe('$100.00');
+    });
+
+    it('updates the symbol on its own when the user changes currency', () => {
+      const listeners: (() => void)[] = [];
+      jest.mocked(store.subscribe).mockImplementation((listener) => {
+        listeners.push(listener);
+        return () => undefined;
+      });
+      mockSelectCurrentCurrency.mockReturnValue('cad');
+      const { result } = renderHook(() => useFormatters());
+      expect(result.current.formatCurrency(100, 'USD')).toBe('US$100.00');
+
+      mockSelectCurrentCurrency.mockReturnValue('usd');
+      act(() => listeners.forEach((listener) => listener()));
+
+      expect(result.current.formatCurrency(100, 'USD')).toBe('$100.00');
     });
   });
 

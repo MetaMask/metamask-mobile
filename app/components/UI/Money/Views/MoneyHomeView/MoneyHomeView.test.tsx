@@ -1185,6 +1185,31 @@ describe('MoneyHomeView', () => {
     expect(getByTestId(MoneyEarningsTestIds.CONTAINER)).toBeOnTheScreen();
   });
 
+  it('shows the zero earnings label in the current currency symbol after a currency switch', () => {
+    let usdSymbol = '$';
+    mockMoneyFormatUsd.mockImplementation(() => `${usdSymbol}0.00`);
+    mockUseMoneyAccountInterest.mockReturnValue({
+      last30DaysQuery: { data: undefined, isLoading: false, isError: false },
+      sinceInceptionQuery: {
+        data: undefined,
+        isLoading: false,
+        isError: false,
+      },
+      refetchInterest: mockRefetchInterest,
+    } as unknown as ReturnType<typeof useMoneyAccountInterest>);
+    const { getByTestId, rerender } = renderWithProvider(<MoneyHomeView />);
+    expect(
+      getByTestId(MoneyEarningsTestIds.SINCE_INCEPTION_VALUE),
+    ).toHaveTextContent('$0.00');
+
+    usdSymbol = 'US$';
+    rerender(<MoneyHomeView />);
+
+    expect(
+      getByTestId(MoneyEarningsTestIds.SINCE_INCEPTION_VALUE),
+    ).toHaveTextContent('US$0.00');
+  });
+
   it('does not render the earnings section when its feature flag is disabled', () => {
     mockSelectMoneyEarningSectionEnabledFlag.mockReturnValue(false);
 

@@ -1,4 +1,5 @@
 import { createFormatters, type Formatters } from '@metamask/client-utils';
+import { useSyncExternalStore } from 'react';
 import I18n from '../../../locales/i18n';
 import { selectCurrentCurrency } from '../../selectors/currencyRateController';
 import { store } from '../../store';
@@ -40,8 +41,8 @@ const formattersByLocaleAndCurrency = new Map<string, Formatters>();
  */
 export function getFormatters(
   locale: string = getLocaleLanguageCode(),
+  userCurrency: string | undefined = getUserCurrency(),
 ): Formatters {
-  const userCurrency = getUserCurrency();
   const key = `${locale}|${userCurrency ?? ''}`;
   let formatters = formattersByLocaleAndCurrency.get(key);
   if (!formatters) {
@@ -55,6 +56,16 @@ export function getFormatters(
   return formatters;
 }
 
+const subscribeToStore = (onChange: () => void) => {
+  try {
+    return store.subscribe(onChange);
+  } catch {
+    // No store yet: keep the currency read at first render.
+    return () => undefined;
+  }
+};
+
 export function useFormatters(): Formatters {
-  return getFormatters();
+  const userCurrency = useSyncExternalStore(subscribeToStore, getUserCurrency);
+  return getFormatters(getLocaleLanguageCode(), userCurrency);
 }

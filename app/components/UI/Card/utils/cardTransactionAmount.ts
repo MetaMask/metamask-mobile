@@ -37,8 +37,7 @@ export function formatNetworkFeeUsd(
   if (!Number.isFinite(num)) {
     return `${feeAmount.value} USD`;
   }
-  // Only Money activity shows this fee, so it matches Money's en-US headline.
-  // A zero or negative fee is raised above zero so it shows the floor too.
+  // Money activity only, so en-US; zero and negative fees still show the floor.
   return getFormatters(MONEY_USD_LOCALE).formatCurrency(
     Math.max(num, Number.MIN_VALUE),
     'USD',
