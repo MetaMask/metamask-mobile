@@ -2,6 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { DiscountType } from '@metamask/bridge-controller';
 import Routes from '../../../constants/navigation/Routes';
+import { MembershipVipBadgeSelectorsIDs } from '../shared/MembershipVipBadge/MembershipVipBadge';
 import QuickBuyQuoteDetailsScreen from './QuickBuyQuoteDetailsScreen';
 import { useQuickBuyContext } from './useQuickBuyContext';
 
@@ -9,15 +10,9 @@ jest.mock('./useQuickBuyContext', () => ({
   useQuickBuyContext: jest.fn(),
 }));
 
-jest.mock('../shared/MembershipVipBadge/MembershipVipBadge', () => {
-  const MockReact = jest.requireActual('react');
-  const { View } = jest.requireActual('react-native');
-  return {
-    __esModule: true,
-    default: () =>
-      MockReact.createElement(View, { testID: 'rewards-vip-badge' }),
-  };
-});
+jest.mock('../Rewards/hooks/useVipTier', () => ({
+  useVipTier: () => 1,
+}));
 
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
@@ -229,8 +224,12 @@ describe('QuickBuyQuoteDetailsScreen', () => {
 
     render(<QuickBuyQuoteDetailsScreen />);
 
-    expect(screen.queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
-    expect(screen.queryByTestId('rewards-vip-badge')).not.toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(MembershipVipBadgeSelectorsIDs.MEMBER_BADGE),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(MembershipVipBadgeSelectorsIDs.VIP_BADGE),
+    ).not.toBeOnTheScreen();
     expect(
       screen.queryByTestId('rewards-discount-badge'),
     ).not.toBeOnTheScreen();
@@ -249,8 +248,12 @@ describe('QuickBuyQuoteDetailsScreen', () => {
 
     render(<QuickBuyQuoteDetailsScreen />);
 
-    expect(screen.getByTestId('rewards-vip-badge')).toBeOnTheScreen();
-    expect(screen.queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
+    expect(
+      screen.getByTestId(MembershipVipBadgeSelectorsIDs.VIP_BADGE),
+    ).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(MembershipVipBadgeSelectorsIDs.MEMBER_BADGE),
+    ).not.toBeOnTheScreen();
     expect(
       screen.queryByTestId('rewards-discount-badge'),
     ).not.toBeOnTheScreen();
@@ -271,7 +274,9 @@ describe('QuickBuyQuoteDetailsScreen', () => {
     expect(screen.getByTestId('rewards-discount-badge')).toHaveTextContent(
       'bridge.discount_badge_promo',
     );
-    expect(screen.queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(MembershipVipBadgeSelectorsIDs.MEMBER_BADGE),
+    ).not.toBeOnTheScreen();
   });
 
   it('shows the "enter an amount" empty state when there is no quote and no committed amount', () => {
