@@ -6,7 +6,7 @@ import {
 import { LedgerDmkBridge } from '@metamask/eth-ledger-bridge-keyring';
 import { ErrorCode, HardwareWalletType } from '@metamask/hw-wallet-sdk';
 import { createHardwareWalletError } from '../HardwareWallet/errors';
-import { withLedgerKeyring } from './Ledger';
+import { throwIfLedgerDeviceRebindBlocked, withLedgerKeyring } from './Ledger';
 
 /**
  * Type guard for the DMK keyring bridge. These helpers are DMK-only, so a
@@ -69,6 +69,9 @@ export const connectLedgerDmkHardware = async (
   throwIfLedgerOperationAborted(abortSignal);
 
   const bridge = await withLedgerKeyring(async ({ keyring }) => {
+    // Same single-device invariant as the legacy connect path.
+    await throwIfLedgerDeviceRebindBlocked(keyring, deviceId);
+
     keyring.setDeviceId(deviceId);
     const dmkBridge = assertLedgerDmkBridge(keyring.bridge);
     const sessionBound = await dmkBridge.updateSessionId(sessionId);

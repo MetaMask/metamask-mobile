@@ -57,6 +57,12 @@ jest.mock('../../hooks/useAnalytics/useAnalytics', () => ({
   })),
 }));
 
+const mockNavigateWithDetails = jest.fn();
+jest.mock('../../../util/navigation/navUtils', () => ({
+  ...jest.requireActual('../../../util/navigation/navUtils'),
+  navigateWithDetails: (...args: unknown[]) => mockNavigateWithDetails(...args),
+}));
+
 jest.mock('@react-navigation/native', () => {
   const actualNav = jest.requireActual('@react-navigation/native');
   return {
@@ -519,8 +525,43 @@ describe('LedgerSelectAccount', () => {
 
       await waitFor(() => {
         expect(mockEnsureDeviceReady).toHaveBeenCalledWith('test-device-id');
-        expect(mockUnlockLedgerWalletAccount).toHaveBeenCalledWith(0);
+        expect(mockUnlockLedgerWalletAccount).toHaveBeenCalledWith(
+          0,
+          mockAccounts[0].address,
+        );
         expect(mockedNavDispatch).toHaveBeenCalled();
+      });
+    });
+
+    it('checks the scanned address of an account selected on another page', async () => {
+      const nextPageAccounts = [
+        {
+          address: '0x9999999999999999999999999999999999999999',
+          index: 5,
+          balance: '0',
+        },
+      ];
+      const result = await renderAndWaitForAccounts();
+      const checkboxes = result.getAllByRole('checkbox');
+      await act(async () => {
+        fireEvent(checkboxes[0], 'valueChange', true);
+      });
+      mockGetLedgerAccountsByOperation.mockResolvedValue(nextPageAccounts);
+      await act(async () => {
+        fireEvent.press(
+          result.getByTestId(AccountSelectorSelectorsIDs.NEXT_BUTTON),
+        );
+      });
+
+      await act(async () => {
+        fireEvent.press(result.getByText('Unlock'));
+      });
+
+      await waitFor(() => {
+        expect(mockUnlockLedgerWalletAccount).toHaveBeenCalledWith(
+          0,
+          mockAccounts[0].address,
+        );
       });
     });
 
@@ -713,6 +754,26 @@ describe('LedgerSelectAccount', () => {
       });
 
       expect(mockAccountsController.setAccountName).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('HD path change', () => {
+    it('clears checked accounts from the previous path', async () => {
+      const result = await renderAndWaitForAccounts();
+      await act(async () => {
+        fireEvent(result.getAllByRole('checkbox')[0], 'valueChange', true);
+      });
+      expect(result.getAllByRole('checkbox')[0]).toBeChecked();
+
+      fireEvent.press(result.getByTestId(SELECT_DROP_DOWN));
+      const [, { onValueChange }] = mockNavigateWithDetails.mock.calls[0][1];
+      await act(async () => {
+        await onValueChange(LEDGER_BIP44_PATH);
+      });
+
+      await waitFor(() => {
+        expect(result.getAllByRole('checkbox')[0]).not.toBeChecked();
+      });
     });
   });
 

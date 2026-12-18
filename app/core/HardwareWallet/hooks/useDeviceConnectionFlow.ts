@@ -5,10 +5,13 @@ import {
   HardwareWalletConnectionState,
   ConnectionStatus,
   ErrorCode,
+  HardwareWalletError,
 } from '@metamask/hw-wallet-sdk';
 
 import { HardwareWalletAdapter, EnsureDeviceReadyOptions } from '../types';
 import { createHardwareWalletError } from '../errors';
+import { withLedgerDeviceIdLookupTimeout } from '../helpers';
+import { getBoundLedgerDeviceId } from '../../Ledger/Ledger';
 import {
   HardwareWalletRefs,
   HardwareWalletStateSetters,
@@ -50,6 +53,47 @@ interface UseDeviceConnectionFlowResult {
   closeFlow: () => void;
   handleConnectionSuccess: () => void;
 }
+
+/** Whether the keyring's rebind guard rejected the device being connected. */
+const isDeviceMultipleConnected = (error: unknown): boolean =>
+  HardwareWalletError.isHardwareWalletError(error) &&
+  error.code === ErrorCode.DeviceMultipleConnected;
+
+/**
+ * Reject connecting a Ledger device when a different Ledger is already bound.
+ *
+ * A single LedgerKeyring owns one deviceId and one transport slot, so
+ * connecting another device would silently rebind signing to the wrong
+ * device. Fails open when the bound device id cannot be read (keyring
+ * contention / timeout) so a lookup failure never blocks a legitimate
+ * connect.
+ */
+const assertNoDifferentLedgerDeviceBound = async (
+  walletType: HardwareWalletType,
+  targetDeviceId: string,
+): Promise<void> => {
+  let boundDeviceId: string | undefined;
+
+  try {
+    boundDeviceId = await withLedgerDeviceIdLookupTimeout(
+      getBoundLedgerDeviceId(),
+    );
+  } catch (error) {
+    DevLogger.log(
+      '[HardwareWallet] Ledger device id lookup failed — allowing connect:',
+      error,
+    );
+    return;
+  }
+
+  if (boundDeviceId && boundDeviceId !== targetDeviceId) {
+    throw createHardwareWalletError(
+      ErrorCode.DeviceMultipleConnected,
+      walletType,
+      'A different Ledger is already bound; multi-device is not supported',
+    );
+  }
+};
 
 /**
  * Manages the device connection flow: the consumer calls `ensureDeviceReady`
@@ -149,7 +193,18 @@ export const useDeviceConnectionFlow = ({
       targetDeviceId: string,
       options?: EnsureDeviceReadyOptions,
     ): Promise<boolean> => {
-      const isReady = await adapter.ensureDeviceReady(targetDeviceId, options);
+      let isReady: boolean;
+      try {
+        isReady = await adapter.ensureDeviceReady(targetDeviceId, options);
+      } catch (error) {
+        if (isDeviceMultipleConnected(error)) {
+          // The keyring rejected this device (the connect pre-check may have
+          // failed open). Forget it so a retry re-scans, not re-targets it.
+          setters.setDeviceId(null);
+          lastDeviceIdRef.current = null;
+        }
+        throw error;
+      }
       if (!flowActiveRef.current) {
         // closeFlow ran while we awaited — do not surface Ready / AppNotOpen.
         return false;
@@ -180,7 +235,7 @@ export const useDeviceConnectionFlow = ({
       }
       return isReady;
     },
-    [updateConnectionState, flowActiveRef],
+    [setters, updateConnectionState, flowActiveRef],
   );
 
   const runReadinessCheck = useCallback(
@@ -305,6 +360,22 @@ export const useDeviceConnectionFlow = ({
             walletType,
             'No adapter available',
           );
+        }
+
+        if (adapter.walletType === HardwareWalletType.Ledger) {
+          const resolveAtStart = pendingReadyResolveRef.current;
+          await assertNoDifferentLedgerDeviceBound(
+            adapter.walletType,
+            targetDeviceId,
+          );
+          // The lookup can take seconds; don't open a connection for a flow
+          // the user has already left, even if a new flow started meanwhile.
+          if (
+            !resolveAtStart ||
+            pendingReadyResolveRef.current !== resolveAtStart
+          ) {
+            return;
+          }
         }
 
         await adapter.connect(targetDeviceId);

@@ -17,6 +17,13 @@ import PAGINATION_OPERATIONS from '../../constants/pagination';
 import { strings } from '../../../locales/i18n';
 import { keyringTypeToName } from '@metamask/accounts-controller';
 import { getChecksumAddress, Hex } from '@metamask/utils';
+import {
+  Category,
+  ErrorCode,
+  HardwareWalletError,
+  HardwareWalletType,
+  Severity,
+} from '@metamask/hw-wallet-sdk';
 import { removeAccountsFromPermissions } from '../Permissions';
 import { isEthAppNotOpenError, isDisconnectError } from './ledgerErrors';
 
@@ -39,6 +46,65 @@ const throwIfLedgerOperationAborted = (abortSignal?: AbortSignal) => {
   const error = new Error('Ledger operation aborted');
   error.name = 'LedgerOperationAbortedError';
   throw error;
+};
+
+/**
+ * Build a Ledger single-device error.
+ *
+ * NOTE: The error is constructed directly (instead of via
+ * `createHardwareWalletError`) to avoid a module cycle:
+ * Ledger -> HardwareWallet/errors -> mappings -> helpers -> Ledger.
+ */
+const createLedgerDeviceError = (
+  code: ErrorCode,
+  messageKey: string,
+  message?: string,
+): HardwareWalletError => {
+  const userMessage = strings(messageKey, {
+    device: strings('hardware_wallet.device_names.ledger'),
+  });
+  return new HardwareWalletError(message ?? userMessage, {
+    code,
+    severity: Severity.Err,
+    category: Category.DeviceState,
+    userMessage,
+    metadata: { walletType: HardwareWalletType.Ledger },
+  });
+};
+
+/**
+ * The device the keyring is bound to, or '' while it holds no accounts.
+ *
+ * The keyring keeps the last connected deviceId even when no account was ever
+ * imported from it; there is nothing to protect then, so it binds nothing.
+ */
+const getBoundDeviceId = async (keyring: LedgerKeyring): Promise<string> => {
+  const accounts = await keyring.getAccounts();
+  return accounts.length > 0 ? keyring.getDeviceId() : '';
+};
+
+/**
+ * Reject rebinding the keyring to a different physical device.
+ *
+ * A single `LedgerKeyring` owns one deviceId; `setDeviceId` would silently
+ * redirect signing to the wrong device. Callers must invoke this inside the
+ * keyring mutex, immediately before `setDeviceId`. An unbound keyring (no
+ * accounts) and reconnecting the same device are allowed.
+ */
+export const throwIfLedgerDeviceRebindBlocked = async (
+  keyring: LedgerKeyring,
+  deviceId: string,
+): Promise<void> => {
+  const boundDeviceId = await getBoundDeviceId(keyring);
+  if (!boundDeviceId || boundDeviceId === deviceId) {
+    return;
+  }
+
+  throw createLedgerDeviceError(
+    ErrorCode.DeviceMultipleConnected,
+    'hardware_wallet.errors.multiple_devices',
+    'A different Ledger is already bound; multi-device is not supported',
+  );
 };
 
 /**
@@ -112,6 +178,11 @@ export const connectLedgerHardware = async (
   throwIfLedgerOperationAborted(abortSignal);
 
   const bridge = await withLedgerKeyring(async ({ keyring }) => {
+    // A single LedgerKeyring owns one deviceId. Rebinding it to another
+    // physical device would silently redirect signing to the wrong device, so
+    // reject the rebind here (inside the mutex) instead of failing open.
+    await throwIfLedgerDeviceRebindBlocked(keyring, deviceId);
+
     keyring.setDeviceId(deviceId);
     const ledgerBridge = keyring.bridge as unknown as LedgerBridgeConnection;
     await ledgerBridge.updateTransportMethod(transport);
@@ -171,6 +242,14 @@ export const forgetLedger = async (): Promise<void> => {
  */
 export const getDeviceId = async (): Promise<string> =>
   await withLedgerKeyring(async ({ keyring }) => keyring.getDeviceId());
+
+/**
+ * Get the device the wallet's Ledger accounts belong to.
+ *
+ * @returns The bound DeviceId, or '' when the wallet has no Ledger accounts.
+ */
+export const getBoundLedgerDeviceId = async (): Promise<string> =>
+  await withLedgerKeyring(async ({ keyring }) => getBoundDeviceId(keyring));
 
 /**
  * Check if the path is valid
@@ -314,8 +393,15 @@ export const checkAccountNameExists = async (accountName: string) => {
  * Unlock Ledger Wallet Account with index, and add it that account to metamask
  *
  * @param index - The index of the account to unlock
+ * @param expectedAddress - The address the connected device derived for this
+ * index. When provided, the created/returned account must match it — the
+ * keyring dedupes by derivation path only, so a different device can silently
+ * return an account it does not own.
  */
-export const unlockLedgerWalletAccount = async (index: number) => {
+export const unlockLedgerWalletAccount = async (
+  index: number,
+  expectedAddress?: string,
+) => {
   const accountsController = Engine.context.AccountsController;
   try {
     const { unlockAccount, name } = await withLedgerKeyring(
@@ -347,6 +433,17 @@ export const unlockLedgerWalletAccount = async (index: number) => {
         if (!account) {
           throw new Error(`No account created for device: Ledger`);
         }
+
+        if (
+          expectedAddress &&
+          account.address.toLowerCase() !== expectedAddress.toLowerCase()
+        ) {
+          throw createLedgerDeviceError(
+            ErrorCode.DeviceUsedElsewhere,
+            'hardware_wallet.errors.wrong_device',
+          );
+        }
+
         return {
           unlockAccount: account.address,
           name: accountName,

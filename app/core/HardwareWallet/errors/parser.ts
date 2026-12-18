@@ -280,6 +280,12 @@ export const LOCAL_MESSAGE_PATTERNS: {
   condition?: (msg: string) => boolean;
 }[] = [
   {
+    // Keyring signing path: the account belongs to a different device/seed
+    // than the one currently connected.
+    patterns: ['does not belong to the connected device'],
+    code: ErrorCode.DeviceUsedElsewhere,
+  },
+  {
     // Ledger devices can only sign EIP-712 typed data with version V4.
     // The keyring throws "Ledger: Only version 4 of typed data signing is
     // supported" for V1/V3 requests.

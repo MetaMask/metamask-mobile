@@ -224,6 +224,17 @@ describe('parseErrorByType', () => {
       expect(result.code).toBe(ErrorCode.DeviceDisconnected);
     });
 
+    it('parses the keyring wrong-device message as DeviceUsedElsewhere', () => {
+      const result = parseErrorByType(
+        new Error(
+          'Ledger: Account 0x1234 does not belong to the connected device',
+        ),
+        walletType,
+      );
+
+      expect(result.code).toBe(ErrorCode.DeviceUsedElsewhere);
+    });
+
     it('parses LockedDeviceError', () => {
       const error = new Error('Device is locked');
       error.name = 'LockedDeviceError';
