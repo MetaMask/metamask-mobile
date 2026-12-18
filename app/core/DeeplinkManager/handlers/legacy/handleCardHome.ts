@@ -49,13 +49,18 @@ export const handleCardHome = () => {
     controller = undefined;
   }
   // Keep the method bound. A bare reference runs with `this` unset and the
-  // refresh rejects before it reads links.
+  // refresh rejects before it reads links. The async wrapper turns a sync
+  // throw, or a non-promise return, into a rejection that still routes.
   const fetchLinks = controller?.fetchCardLinks?.bind(controller);
   if (!fetchLinks) {
     routeCardHome();
     return;
   }
-  fetchLinks({ force: true }).then(routeCardHome, routeCardHome);
+  Promise.resolve()
+    .then(async () => {
+      await fetchLinks({ force: true });
+    })
+    .then(routeCardHome, routeCardHome);
 };
 
 function routeCardHome(): void {

@@ -344,6 +344,24 @@ describe('handleCardHome', () => {
       });
     });
 
+    it('routes when the card link refresh throws synchronously', async () => {
+      const fetchCardLinks = jest.fn(() => {
+        throw new Error('sync');
+      });
+      engineWithLinks.context = { CardController: { fetchCardLinks } };
+      (selectIsCardAuthenticated as unknown as jest.Mock).mockReturnValue(true);
+
+      handleCardHome();
+
+      expect(mockNavigate).not.toHaveBeenCalled();
+      await flushMicrotasks();
+      jest.runAllTimers();
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.CARD.ROOT, {
+        screen: Routes.CARD.HOME,
+        params: { screen: Routes.CARD.HOME },
+      });
+    });
+
     it('routes after the card link refresh fails', async () => {
       const fetchCardLinks = jest.fn().mockRejectedValue(new Error('down'));
       engineWithLinks.context = { CardController: { fetchCardLinks } };
