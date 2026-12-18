@@ -12,7 +12,7 @@ import {
 import { useQuickBuySetup } from './hooks/useQuickBuySetup';
 import { positionToQuickBuyTarget } from './types';
 import { TOP_TRADERS_QUICK_BUY_FEATURES } from './features';
-import type { Position } from '@metamask/social-controllers';
+import type { Position } from '#app/core/Social';
 import { MetaMetricsEvents } from '../../../core/Analytics';
 import { QuickBuyEventProperties } from './analytics';
 

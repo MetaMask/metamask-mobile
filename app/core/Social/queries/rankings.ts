@@ -17,3 +17,13 @@ export const supportedNetworksOptions = (scope = getSocialScope()) =>
       return socialApiClient.fetchSupportedNetworks(options);
     }),
   });
+
+export const quoteTokensOptions = (scope = getSocialScope()) =>
+  queryOptions({
+    queryKey: [...scope, 'quoteTokens'] as const,
+    ...cachePolicy.quoteTokens,
+    ...socialRead(async (options) => {
+      assertCurrent(scope);
+      return socialApiClient.fetchQuoteTokens(options);
+    }),
+  });

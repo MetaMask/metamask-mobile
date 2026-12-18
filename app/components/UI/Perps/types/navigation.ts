@@ -20,9 +20,11 @@ import type {
 import { PerpsTransaction } from './transactionHistory';
 import type { DataMonitorParams } from '../hooks/usePerpsDataMonitor';
 import type { TransactionActiveAbTestEntry } from '../../../../util/transactions/transaction-active-ab-test-attribution-registry';
-import type { Position as SocialPosition } from '@metamask/social-controllers';
+import type {
+  Position as SocialPosition,
+  CopyTradeOrigin,
+} from '#app/core/Social';
 import type { PerpsSharePositionSource } from '../Views/PerpsSharePositionView/PerpsSharePositionView.constants';
-import type { CopyTradeOrigin } from '../../../../util/social/copyTradeIntent';
 import type { PerpsTooltipViewRouteParams } from '../Views/PerpsTooltipView/PerpsTooltipView';
 import type { ConfirmationLaunchSource } from '../../../Views/confirmations/components/confirm/confirm-component';
 

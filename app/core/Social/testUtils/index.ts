@@ -9,6 +9,15 @@ export * from './reference';
 export * from './session';
 export { FEED_CAIP2_CHAINS } from '../queries/feedConstants';
 
+/** Exercise the real nonblocking trade path without dispatching a viewer write. */
+export function spyOnCopyTradeIntent() {
+  const sharing =
+    jest.requireActual<typeof import('../queries/sharing')>(
+      '../queries/sharing',
+    );
+  return jest.spyOn(sharing, 'createCopyTradeIntent');
+}
+
 /** A fresh response per request, including bodyless mutation responses. */
 export const jsonResponse = (body?: unknown, status = 200): Response =>
   new Response(status === 204 ? null : JSON.stringify(body), {

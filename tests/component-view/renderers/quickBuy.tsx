@@ -1,5 +1,6 @@
 import '../mocks';
 import React from 'react';
+import ReactQueryService from '#app/core/ReactQueryService';
 import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../app/reducers';
 import { renderComponentViewScreen, renderScreenWithRoutes } from '../render';
@@ -96,17 +97,24 @@ export const renderQuickBuySheet = ({
     />
   );
 
+  // The eligibility check reads the app cache imperatively. Mount the hook
+  // on that same cache so it is populated only by the mocked HTTP response.
+  const { queryClient } = ReactQueryService;
   const screen = extraRoutes?.length
     ? renderScreenWithRoutes(
         Screen as unknown as React.ComponentType,
         { name: QUICK_BUY_SHEET_ROUTE },
         extraRoutes,
         { state },
+        undefined,
+        queryClient,
       )
     : renderComponentViewScreen(
         Screen as unknown as React.ComponentType,
         { name: QUICK_BUY_SHEET_ROUTE },
         { state },
+        undefined,
+        queryClient,
       );
 
   wireQuickBuySwapQuotePolling(screen.store);

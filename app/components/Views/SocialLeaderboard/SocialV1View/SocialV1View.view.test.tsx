@@ -2,13 +2,15 @@
  * Component-view tests for Social V1 copy trade.
  *
  * Presses the live-feed Copy trade button through real Redux (eligibility,
- * compliance flag) and Engine.controllerMessenger (feed + OFAC check).
+ * compliance flag), the Social HTTP adapter and the OFAC check.
  * No hook or selector mocks.
  *
  * Run with:
  * yarn jest -c jest.config.view.js app/components/Views/SocialLeaderboard/SocialV1View/SocialV1View.view.test.tsx --runInBand --silent --coverage=false
  */
 import '../../../../../tests/component-view/mocks';
+import '../../../../../tests/component-view/api-mocking/socialSession';
+import { strings } from '../../../../../locales/i18n';
 
 import React from 'react';
 import { Pressable, View } from 'react-native';
@@ -197,7 +199,7 @@ afterEach(() => {
   netInfoMock.__resetMockNetInfo();
 });
 
-const findTrendingCopyTradeButton = () =>
+const findTrendingCopyTradeButton = async () =>
   within(
     screen.getByTestId(SocialV1ViewSelectorsIDs.TRENDING_PAGE),
   ).findByTestId(copyTradeButtonTestId);
@@ -212,6 +214,59 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await resetSocialTermsAcceptance();
+});
+
+describe('SocialV1View first content', () => {
+  afterEach(clearLeaderboardApiMock);
+
+  it('renders server-filtered Trending while secondary reads are pending', async () => {
+    const pending = new Promise<Response>(() => undefined);
+    const requests = setupLeaderboardApiMock({
+      feedItems: [openPerpFeedItem],
+      reply: ({ url }): Promise<Response> | undefined =>
+        new URL(url).pathname === '/api/v1/feed' ? undefined : pending,
+    });
+    installComplianceController(false);
+
+    renderSocialV1ViewWithRoutes([perpsModalsRoute], {
+      overrides: eligibleOverrides,
+    });
+
+    await findTrendingCopyTradeButton();
+    const urls = requests.mock.calls.map(([{ url }]) => new URL(url));
+    expect(urls.some(({ pathname }) => pathname !== '/api/v1/feed')).toBe(true);
+    expect(
+      urls.filter(
+        ({ pathname, searchParams }) =>
+          pathname === '/api/v1/feed' &&
+          searchParams.get('scope') === 'trending',
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('shows the cold offline state without requesting the feed', async () => {
+    netInfoMock.__setMockNetInfo({ type: 'none', isInternetReachable: false });
+    const requests = setupLeaderboardApiMock({ feedItems: [openPerpFeedItem] });
+    installComplianceController(false);
+
+    renderSocialV1ViewWithRoutes([perpsModalsRoute], {
+      overrides: eligibleOverrides,
+    });
+
+    const trending = within(
+      screen.getByTestId(SocialV1ViewSelectorsIDs.TRENDING_PAGE),
+    );
+    await waitFor(() =>
+      expect(
+        trending.getByText(strings('offline_mode.title')),
+      ).toBeOnTheScreen(),
+    );
+    expect(
+      requests.mock.calls.some(
+        ([{ url }]) => new URL(url).pathname === '/api/v1/feed',
+      ),
+    ).toBe(false);
+  });
 });
 
 describe('SocialV1View copy trade', () => {

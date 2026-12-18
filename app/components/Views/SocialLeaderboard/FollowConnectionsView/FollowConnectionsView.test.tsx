@@ -19,6 +19,7 @@ const mockGoBack = jest.fn();
 const mockNavigate = jest.fn();
 const mockPush = jest.fn();
 const mockToggleFollow = jest.fn().mockResolvedValue(undefined);
+const mockIsFollowReady = jest.fn(() => true);
 const mockIsFollowing = jest.fn(
   (id: string, _knownFollowing?: boolean) => id === 'trader-1',
 );
@@ -58,6 +59,7 @@ jest.mock('./hooks', () => ({
 
 jest.mock('../../../hooks/useFollowToggle', () => ({
   useFollowToggleMany: () => ({
+    isFollowReady: mockIsFollowReady,
     isFollowing: (id: string, knownFollowing?: boolean) =>
       mockIsFollowing(id, knownFollowing),
     toggleFollow: mockToggleFollow,
@@ -133,6 +135,8 @@ describe('FollowConnectionsView', () => {
     mockIsFollowing.mockImplementation((id: string) => id === 'trader-1');
     mockUseFollowedTraders.mockReturnValue({
       traders: followingTraders,
+      count: followingTraders.length,
+      isComplete: true,
       isLoading: false,
       error: null,
       refresh: mockRefreshFollowing,
@@ -184,6 +188,19 @@ describe('FollowConnectionsView', () => {
     });
   });
 
+  it('keeps a follower row navigable without a premature Follow action', () => {
+    mockIsFollowReady.mockReturnValueOnce(false);
+
+    renderWithProvider(<FollowConnectionsView />);
+
+    expect(
+      screen.getByTestId(getConnectionRowTestId('follower-1')),
+    ).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(getConnectionFollowButtonTestId('follower-1')),
+    ).toBeNull();
+  });
+
   it('follows from a follower row button', () => {
     renderWithProvider(<FollowConnectionsView />);
 
@@ -201,21 +218,30 @@ describe('FollowConnectionsView', () => {
     );
   });
 
+  it('shows offline instead of claiming the viewer has no followers', () => {
+    mockUseFollowers.mockReturnValue({ ...emptyFollowers, count: undefined });
+
+    renderWithProvider(<FollowConnectionsView />);
+
+    expect(screen.getByText("You're offline")).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(FollowConnectionsViewSelectorsIDs.FOLLOWERS_EMPTY),
+    ).toBeNull();
+  });
+
   it('retries followers fetch after an error', () => {
     mockUseFollowers.mockReturnValue({
       followers: [],
       count: 0,
       isLoading: false,
-      error: 'SocialService: My followers request failed: 404',
+      error: 'My followers request failed: 404',
       refresh: mockRefreshFollowers,
     });
 
     renderWithProvider(<FollowConnectionsView />);
 
     expect(screen.getByText("Couldn't load this list")).toBeOnTheScreen();
-    expect(
-      screen.queryByText('SocialService: My followers request failed: 404'),
-    ).toBeNull();
+    expect(screen.queryByText('My followers request failed: 404')).toBeNull();
 
     fireEvent.press(
       screen.getByTestId(FollowConnectionsViewSelectorsIDs.FOLLOWERS_RETRY),
@@ -300,6 +326,8 @@ describe('FollowConnectionsView', () => {
     mockRouteParams = { initialTab: 'following' };
     mockUseFollowedTraders.mockReturnValue({
       traders: [],
+      count: undefined,
+      isComplete: false,
       isLoading: false,
       error: 'Following unavailable',
       refresh: mockRefreshFollowing,

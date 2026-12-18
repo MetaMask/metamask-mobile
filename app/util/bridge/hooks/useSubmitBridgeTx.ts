@@ -36,7 +36,7 @@ import { useUnifiedSwapBridgeContext } from '../../../components/UI/Bridge/hooks
 import {
   isSocialTradeSource,
   recordSocialTrade,
-} from '../../social/socialActivityStorage';
+} from '#app/components/UI/SocialLeaderboard/socialActivityStorage';
 import { captureException } from '@sentry/react-native';
 import { useBridgeSession } from '../../../components/UI/Bridge/hooks/useBridgeSession';
 import { loadAssetsForAddresses } from '../../../core/Assets/accountGroupAssetLoader';

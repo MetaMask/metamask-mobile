@@ -107,16 +107,23 @@ jest.mock(
   }),
 );
 
-const mockIsQuoteTokenListLoaded = jest.fn();
+const mockGetCachedQuoteTokens = jest.fn();
 const mockPrefetchQuoteTokens = jest.fn();
 jest.mock(
   '../../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/quoteTokens',
   () => ({
-    isQuoteTokenListLoaded: () => mockIsQuoteTokenListLoaded(),
+    getCachedQuoteTokens: () => mockGetCachedQuoteTokens(),
     // ETH is a quote asset. Every other test token is a position.
     isUnsupportedPostTradeAsset: (address: string) =>
       address === '0x0000000000000000000000000000000000000000',
-    prefetchQuoteTokens: () => mockPrefetchQuoteTokens(),
+  }),
+);
+
+jest.mock(
+  '../../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/useQuoteTokensQuery',
+  () => ({
+    usePrefetchQuoteTokens: (enabled: boolean) =>
+      mockPrefetchQuoteTokens(enabled),
   }),
 );
 
@@ -148,7 +155,7 @@ describe('useBridgeConfirm', () => {
     jest.mocked(selectSourceWalletAddress).mockReturnValue(WALLET_ADDRESS);
     jest.mocked(isHardwareAccount).mockReturnValue(false);
     mockResolvePostTradePrompt.mockReturnValue({ kind: 'none' });
-    mockIsQuoteTokenListLoaded.mockReturnValue(true);
+    mockGetCachedQuoteTokens.mockReturnValue({ natives: [], stablecoins: [] });
     jest.mocked(selectSocialLeaderboardEnabled).mockReturnValue(false);
     jest.mocked(selectProfileControllerLinkedEvmAddress).mockReturnValue(null);
     mockSubmitBridgeTx.mockResolvedValue({
@@ -806,7 +813,7 @@ describe('useBridgeConfirm', () => {
     });
 
     it('omits the swap context while the quote-token list is not loaded', async () => {
-      mockIsQuoteTokenListLoaded.mockReturnValue(false);
+      mockGetCachedQuoteTokens.mockReturnValue(undefined);
       mockResolvePostTradePrompt.mockReturnValue(SHARE_SHEET_PROMPT);
       const { result } = renderHook(
         { ...defaultParams, activeQuote: quoteWithSourceUsd('25') },
@@ -831,7 +838,7 @@ describe('useBridgeConfirm', () => {
 
       renderHook();
 
-      expect(mockPrefetchQuoteTokens).toHaveBeenCalledTimes(1);
+      expect(mockPrefetchQuoteTokens).toHaveBeenCalledWith(true);
     });
 
     it.each<[string, boolean, string | null]>([
@@ -849,7 +856,7 @@ describe('useBridgeConfirm', () => {
 
         renderHook();
 
-        expect(mockPrefetchQuoteTokens).not.toHaveBeenCalled();
+        expect(mockPrefetchQuoteTokens).toHaveBeenCalledWith(false);
       },
     );
 

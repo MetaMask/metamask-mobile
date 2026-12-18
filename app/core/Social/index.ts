@@ -1,4 +1,5 @@
 export * from './client/types';
+export { gifPagesOptions } from './queries/gifs';
 export type {
   FetchOpenPositionForAssetOptions,
   FetchTokenPositionsOptions,
@@ -17,6 +18,9 @@ export {
   SocialHttpError,
   isTraderDataUnavailable,
 } from './client/SocialApiError';
+export { createSocialOgImage } from './queries/sharing';
+export * from './domain/copyTradeIntent';
+export { postCopyTradeIntent } from './queries/copyTradeIntent';
 export { getSocialProfileId } from './session/getSocialProfileId';
 export { resolveSocialProfileId } from './session/resolveSocialProfileId';
 export {
@@ -35,6 +39,7 @@ export * from './queries/profiles';
 export * from './queries/leaderboard';
 export * from './realtime';
 export * from './queries/feed';
+export * from './queries/following';
 export * from './queries/comments';
 export * from './queries/engagement';
 export * from './queries/moderation';

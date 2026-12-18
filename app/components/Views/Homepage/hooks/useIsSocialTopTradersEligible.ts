@@ -5,7 +5,7 @@ import { useMyProfile } from '../../SocialLeaderboard/MyProfileView/hooks';
 import {
   hasRecentSocialTrade,
   isRecentSocialActivityTimestamp,
-} from '../../../../util/social/socialActivityStorage';
+} from '#app/components/UI/SocialLeaderboard/socialActivityStorage';
 
 export const evaluateIsSocialTopTradersEligible = (
   profile: ReturnType<typeof useMyProfile>['profile'],

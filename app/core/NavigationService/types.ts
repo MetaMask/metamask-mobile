@@ -4,7 +4,7 @@ import type {
   NavigatorScreenParams,
 } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import type { Position } from '@metamask/social-controllers';
+import type { Position } from '#app/core/Social';
 import type { SocialPostComposerViewParams } from '../../components/Views/SocialLeaderboard/SocialPostComposerView/SocialPostComposerView.types';
 import type { SocialPostAppealViewParams } from '../../components/Views/SocialLeaderboard/SocialPostAppealView/SocialPostAppealView.types';
 import type { SocialPostDecisionViewParams } from '../../components/Views/SocialLeaderboard/SocialPostDecisionView/SocialPostDecisionView.types';

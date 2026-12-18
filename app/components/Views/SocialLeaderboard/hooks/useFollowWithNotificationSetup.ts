@@ -1,4 +1,8 @@
 import { useCallback } from 'react';
+import { CancelledError } from '@tanstack/react-query';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
+import { getSocialScope, SocialApiError } from '#app/core/Social';
+import { strings } from '../../../../../locales/i18n';
 import { SocialEvent, useTrackSocialActionBlocked } from '../analytics';
 import type { SocialScreenName } from '../analytics/socialEvents';
 import { useSocialTermsGate } from '../terms/useSocialTermsGate';
@@ -35,7 +39,8 @@ export interface UseFollowWithNotificationSetupResult {
   /**
    * Runs `performFollow` immediately. When the action is a *follow* (not an
    * unfollow) and trading-signal notifications are off, notification setup
-   * opens after the follow request settles. The follow is not handed to the
+   * opens after the follow succeeds. Cancelled intents are ignored; other
+   * failures reject the returned promise. The follow is not handed to the
    * sheet: `performFollow` is a toggle, so running it again after a successful
    * follow would unfollow the trader.
    *
@@ -103,7 +108,24 @@ export const useFollowWithNotificationSetup = ({
       ) {
         return;
       }
-      await performFollow();
+      const scope = getSocialScope();
+      try {
+        await performFollow();
+      } catch (error) {
+        if (
+          scope !== getSocialScope() ||
+          error instanceof CancelledError ||
+          (error instanceof SocialApiError && error.kind === 'cancellation')
+        ) {
+          return;
+        }
+        toast({
+          severity: ToastSeverity.Danger,
+          title: strings('social_leaderboard.entry_options.action_failed'),
+          showCloseButton: false,
+        });
+        throw error;
+      }
       // Setup has no deferred follow. Passing `performFollow` would toggle
       // again once a channel is enabled and unfollow the trader.
       if (!isFollowing) {

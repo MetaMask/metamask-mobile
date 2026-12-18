@@ -31,7 +31,7 @@ import { QuickBuySheetSelectorsIDs } from '../QuickBuySheet.testIds';
 import type { QuickBuyAmountDisplayMode, QuickBuyTradeMode } from '../types';
 import { formatTokenAmount } from '../../SocialFeed/utils/formatters';
 import { strings } from '../../../../../locales/i18n';
-import { MIN_POST_TRADE_SHARE_USD } from '../../../../util/social/postTradeShareThreshold';
+import { MIN_POST_TRADE_SHARE_USD } from '#app/components/Views/SocialLeaderboard/PostTradeShareBottomSheet/postTradeShareThreshold';
 
 interface QuickBuyAmountSectionProps {
   amountDisplayMode: QuickBuyAmountDisplayMode;

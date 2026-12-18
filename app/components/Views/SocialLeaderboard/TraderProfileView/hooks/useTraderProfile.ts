@@ -1,7 +1,3 @@
-import {
-  publishServerFollowerCount,
-  useDisplayedFollowerCount,
-} from '#app/components/hooks/optimisticFollowerCount';
 import { useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -51,9 +47,6 @@ export const useTraderProfile = (
     profile?.profile.profileId ?? '',
   );
 
-  const target = profile?.profile.profileId ?? '';
-  publishServerFollowerCount(target, profile?.followerCount);
-  const displayed = useDisplayedFollowerCount(target, profile?.followerCount);
   const refresh = useCallback(async () => {
     if (addressOrId && isSocialReady() && scope === getSocialScope()) {
       await refetch();
@@ -61,10 +54,7 @@ export const useTraderProfile = (
   }, [addressOrId, refetch, scope]);
 
   return {
-    profile:
-      profile && displayed != null && displayed !== profile.followerCount
-        ? { ...profile, followerCount: displayed }
-        : profile,
+    profile,
     isLoading,
     error: formatSocialQueryErrorMessage(error),
     isFollowing,

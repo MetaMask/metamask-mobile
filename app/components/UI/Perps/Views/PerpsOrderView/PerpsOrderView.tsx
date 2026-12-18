@@ -205,10 +205,7 @@ import {
   selectPerpsOrderProvider,
   selectPerpsProvider,
 } from '../../selectors/perpsController';
-import {
-  postCopyTradeIntent,
-  type CopyTradeOrigin,
-} from '../../../../../util/social/copyTradeIntent';
+import { postCopyTradeIntent, type CopyTradeOrigin } from '#app/core/Social';
 import {
   buildPerpsCopyTradeIntent,
   getCopyTradeOid,
@@ -242,7 +239,7 @@ import {
 import {
   incrementShareSheetCount,
   markClaimSheetSeen,
-} from '../../../../../util/social/postTradePromptStorage';
+} from '#app/components/Views/SocialLeaderboard/PostTradeShareBottomSheet/postTradePromptStorage';
 import { decodePaymentTokenAssetId } from '../../../../../util/transactions/payment-token';
 
 // Navigation params interface
@@ -1465,17 +1462,15 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
               : confirmedToast,
           );
         }
-        postCopyTradeIntent(
-          () =>
-            buildPerpsCopyTradeIntent({
-              copyTradeOrigin,
-              asset: orderForm.asset,
-              orderType: orderForm.type,
-              result,
-              address: getSelectedAccountByScope('eip155:1')?.address,
-              activeProvider: activePerpsProvider,
-            }),
-          { surface: 'trader_feed', source: 'PerpsOrderView' },
+        postCopyTradeIntent(() =>
+          buildPerpsCopyTradeIntent({
+            copyTradeOrigin,
+            asset: orderForm.asset,
+            orderType: orderForm.type,
+            result,
+            address: getSelectedAccountByScope('eip155:1')?.address,
+            activeProvider: activePerpsProvider,
+          }),
         );
         if (route.params?.isCopyTrade === true || copyTradeOrigin) {
           const amountUsd = Number.parseFloat(orderForm.amount);

@@ -9535,7 +9535,7 @@
       "count": 3
     },
     "typescript/unbound-method": {
-      "count": 6
+      "count": 3
     }
   },
   "app/components/UI/QuickBuy/hooks/tokenBalanceUtils.ts": {
@@ -14497,11 +14497,6 @@
       "count": 1
     }
   },
-  "app/components/Views/Homepage/Sections/TopTraders/TopTradersSection.view.test.tsx": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/Views/Homepage/Sections/TopTraders/hooks/usePrefetchTraderProfiles.test.ts": {
     "typescript/promise-function-async": {
       "count": 2
@@ -16297,16 +16292,6 @@
       "count": 1
     }
   },
-  "app/components/Views/SocialLeaderboard/FollowConnectionsView/hooks/useFollowers.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
-  "app/components/Views/SocialLeaderboard/FollowConnectionsView/hooks/useTraderFollowing.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/Views/SocialLeaderboard/FollowingView/FollowingView.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
@@ -16438,11 +16423,6 @@
       "count": 2
     }
   },
-  "app/components/Views/SocialLeaderboard/NotificationPreferences/hooks/useFollowedTraders.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 10
-    }
-  },
   "app/components/Views/SocialLeaderboard/NotificationPreferences/hooks/useNotificationPreferences.ts": {
     "typescript/no-base-to-string": {
       "count": 1
@@ -16558,11 +16538,6 @@
       "count": 1
     }
   },
-  "app/components/Views/SocialLeaderboard/SocialPostComposerView/GifPickerSheet.view.test.tsx": {
-    "typescript/promise-function-async": {
-      "count": 3
-    }
-  },
   "app/components/Views/SocialLeaderboard/SocialPostComposerView/HiddenPositionInfo.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -16597,11 +16572,6 @@
       "count": 1
     }
   },
-  "app/components/Views/SocialLeaderboard/SocialPostComposerView/gifClient.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/Views/SocialLeaderboard/SocialPostComposerView/gifPage.ts": {
     "typescript/no-base-to-string": {
       "count": 1
@@ -16616,11 +16586,6 @@
     },
     "typescript/promise-function-async": {
       "count": 2
-    }
-  },
-  "app/components/Views/SocialLeaderboard/SocialV1View/SocialV1View.view.test.tsx": {
-    "typescript/promise-function-async": {
-      "count": 1
     }
   },
   "app/components/Views/SocialLeaderboard/SocialV1View/feed/components/HotTokensCarousel.test.tsx": {
@@ -16859,11 +16824,6 @@
   "app/components/Views/SocialLeaderboard/navigation/socialOgImageCards.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 3
-    }
-  },
-  "app/components/Views/SocialLeaderboard/navigation/socialOgImageService.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
     }
   },
   "app/components/Views/SocialLeaderboard/navigation/socialTraderDeeplink.test.ts": {
@@ -19004,22 +18964,6 @@
       "count": 1
     }
   },
-  "app/components/hooks/useFollowToggle.test.ts": {
-    "typescript/no-floating-promises": {
-      "count": 17
-    },
-    "typescript/promise-function-async": {
-      "count": 13
-    }
-  },
-  "app/components/hooks/useFollowToggle.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/hooks/useGetTotalFiatBalanceCrossChains.tsx": {
     "typescript/prefer-nullish-coalescing": {
       "count": 1
@@ -20425,9 +20369,6 @@
     }
   },
   "app/core/EngineService/EngineService.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-misused-promises": {
       "count": 1
     },
@@ -23090,35 +23031,12 @@
       "count": 2
     }
   },
-  "app/util/social/copyTradeIntent.test.ts": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
-  "app/util/social/copyTradeIntent.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/util/social/followingSync.test.ts": {
     "typescript/no-floating-promises": {
       "count": 1
     }
   },
   "app/util/social/followingSync.ts": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
-  "app/util/social/postTradePromptStorage.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
-  "app/util/social/socialActivityStorage.test.ts": {
     "typescript/promise-function-async": {
       "count": 1
     }
@@ -23616,12 +23534,6 @@
   "tests/component-view/api-mocking/quickBuy.ts": {
     "typescript/no-base-to-string": {
       "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 2
-    },
-    "typescript/unbound-method": {
-      "count": 2
     }
   },
   "tests/component-view/api-mocking/recurringOrders.ts": {

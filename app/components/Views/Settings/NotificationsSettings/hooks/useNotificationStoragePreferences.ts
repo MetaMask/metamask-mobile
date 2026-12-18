@@ -10,6 +10,10 @@ import type {
   NotificationPreferences as NotificationPreferencesType,
 } from '@metamask/authenticated-user-storage';
 import Engine from '../../../../../core/Engine';
+import {
+  getSocialScope,
+  refreshNotificationPreferencesCache,
+} from '#app/core/Social';
 import Logger from '../../../../../util/Logger';
 import { selectAiSocialAusCacheRefreshEnabled } from '../../../../../selectors/featureFlagController/socialLeaderboard';
 
@@ -18,10 +22,6 @@ const GET_ACTION =
   'AuthenticatedUserStorageService:getNotificationPreferences' as const;
 const PUT_ACTION =
   'AuthenticatedUserStorageService:putNotificationPreferences' as const;
-// Tells the social API to re-read this user's preferences from AUS and refresh
-// its cache so the change is honoured near-instantly (see @metamask/social-controllers).
-const REFRESH_SOCIAL_CACHE_ACTION =
-  'SocialService:refreshNotificationPreferencesCache' as const;
 
 type NotificationPreferencesResult = Awaited<
   ReturnType<
@@ -157,6 +157,7 @@ export const useNotificationStoragePreferences =
 
         generationRef.current += 1;
         const writeGeneration = generationRef.current;
+        const socialScope = getSocialScope();
         beginWrite();
 
         const cancelQueriesPromise = queryClient.cancelQueries({
@@ -180,22 +181,11 @@ export const useNotificationStoragePreferences =
         try {
           await persistWrite;
           lastConfirmedPreferencesRef.current = nextPreferences;
-          // Best-effort: nudge the Social API to refresh its cached copy so
-          // the change is honoured immediately rather than after its cache
-          // TTL. Gated behind the aiSocialAusCacheRefreshEnabled flag so it
-          // only runs once the Social API cache-refresh endpoint is rolled out.
-          // Fire-and-forget — the AUS write above is the source of truth and
-          // has already succeeded, so a failure here must not roll back the
-          // change or surface to the user, hence the swallowed catch.
+          // AUS is authoritative. A failed refresh cannot undo this write.
           if (isSocialCacheRefreshEnabled) {
-            Engine.controllerMessenger
-              .call(REFRESH_SOCIAL_CACHE_ACTION)
-              .catch((refreshError) => {
-                Logger.error(
-                  refreshError as Error,
-                  'Failed to refresh Social API notification preferences cache',
-                );
-              });
+            refreshNotificationPreferencesCache(socialScope).catch(
+              () => undefined,
+            );
           }
           finishWrite();
         } catch (err) {

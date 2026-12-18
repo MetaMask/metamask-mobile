@@ -15,10 +15,12 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import type {
-  Position,
-  TraderProfileResponse,
-} from '@metamask/social-controllers';
+import {
+  FEED_CAIP2_CHAINS,
+  HYPERLIQUID_CAIP2_CHAIN_ID,
+  type Position,
+  type TraderProfileResponse,
+} from '#app/core/Social';
 import type { HardwareTier } from '../../../../util/deviceCapability';
 import type { NetworkTier } from '../../../../hooks/useNetworkTier';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
@@ -38,10 +40,6 @@ import {
   mockOpenSpotFeedItem,
 } from '../../../UI/SocialFeed/mocks/socialV1Feed.mock';
 import type { SocialV1FeedPost } from '../../../UI/SocialFeed/types';
-import {
-  FEED_CAIP2_CHAINS,
-  HYPERLIQUID_CAIP2_CHAIN_ID,
-} from '#app/core/Social';
 import type { SocialFeedState } from '../../../UI/SocialFeed/data/useSocialFeed';
 import type {
   UseTraderPositionsOptions,
@@ -65,14 +63,13 @@ jest.mock('react-native-share', () => ({
   },
 }));
 
-jest.mock('../navigation/socialOgImageService', () => ({
+jest.mock('#app/core/Social', () => ({
+  ...jest.requireActual('#app/core/Social'),
   createSocialOgImage: jest
     .fn()
     .mockResolvedValue(
       'https://social.dev-api.cx.metamask.io/api/v1/og-images/card.png?v=1',
     ),
-  getSocialOgDefaultImageUrl: () =>
-    'https://social.dev-api.cx.metamask.io/api/v1/og-images/default.jpg',
 }));
 
 const refreshMyProfile = async () => {
@@ -585,6 +582,8 @@ describe('MyProfileView', () => {
     });
     mockUseFollowedTraders.mockReturnValue({
       traders: followingTraders,
+      count: followingTraders.length,
+      isComplete: true,
       isLoading: false,
       error: null,
       refresh: jest.fn().mockResolvedValue(undefined),
@@ -701,6 +700,8 @@ describe('MyProfileView', () => {
     });
     mockUseFollowedTraders.mockReturnValue({
       traders: [],
+      count: 0,
+      isComplete: true,
       isLoading: false,
       error: null,
       refresh: jest.fn().mockResolvedValue(undefined),
@@ -716,12 +717,21 @@ describe('MyProfileView', () => {
     ).toHaveTextContent('0');
   });
 
-  it('renders the live following count from followed traders', () => {
+  it('uses the total rather than the size of a partial following page', () => {
+    mockUseFollowedTraders.mockReturnValue({
+      traders: followingTraders,
+      count: 103,
+      isComplete: false,
+      isLoading: false,
+      error: null,
+      refresh: jest.fn(),
+    });
+
     renderWithProvider(<MyProfileView />);
 
     expect(
       screen.getByTestId(MyProfileViewSelectorsIDs.FOLLOWING_COUNT),
-    ).toHaveTextContent('2');
+    ).toHaveTextContent('103');
   });
 
   it('hides the performance section when no live stats are available', () => {
@@ -1987,6 +1997,20 @@ describe('MyProfileView', () => {
         SocialEntryOptionsBottomSheetSelectorsIDs.IMPERSONATION_SUPPORT,
       ),
     ).toBeOnTheScreen();
+  });
+
+  it('withholds the follow action while membership is unresolved', () => {
+    mockProfileRouteParams = { traderId: 'trader-1', traderName: 'alpha.eth' };
+    mockUseTraderProfile.mockReturnValue({
+      ...foreignTraderProfileResult(),
+      isFollowReady: false,
+    });
+
+    renderWithProvider(<MyProfileView />);
+
+    expect(
+      screen.queryByTestId(MyProfileViewSelectorsIDs.FOLLOW_BUTTON),
+    ).toBeNull();
   });
 
   it('hides owner actions and shows follow for another trader', () => {

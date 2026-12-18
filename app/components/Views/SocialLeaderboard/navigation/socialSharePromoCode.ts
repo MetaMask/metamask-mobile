@@ -3,7 +3,6 @@ import {
   MONEY_REFERRAL_CODE_QUERY_PARAM,
   parseMoneyReferralCode,
 } from '../../../UI/Rewards/utils/moneyReferralCode';
-import { logSocialOgShare } from './socialOgShareLog';
 
 const PROMO_CODE_TIMEOUT_MS = 2000;
 
@@ -34,14 +33,8 @@ export const resolveSocialSharePromoCode = async (
         );
       }),
     ]);
-    const promoCode =
-      parseMoneyReferralCode(referralMe?.referral_code?.code) ?? undefined;
-    logSocialOgShare('Promo code resolved', { hasPromoCode: !!promoCode });
-    return promoCode;
-  } catch (error) {
-    logSocialOgShare('No promo code for this share', {
-      error: error instanceof Error ? error.message : String(error),
-    });
+    return parseMoneyReferralCode(referralMe?.referral_code?.code) ?? undefined;
+  } catch {
     return undefined;
   } finally {
     clearTimeout(timer);

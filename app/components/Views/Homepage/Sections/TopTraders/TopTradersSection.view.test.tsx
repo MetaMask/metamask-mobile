@@ -3,9 +3,8 @@
  *
  * The section is the Social leaderboard's homepage entry point. These tests
  * drive it through the real pipeline – homepage viewport visibility gate →
- * Engine.controllerMessenger → React Query (useTopTraders) → Redux follow
- * state → rendered cards – and assert where each entry point lands, without
- * mocking hooks or selectors. External I/O is intercepted at the messenger
+ * scoped leaderboard and follow queries → rendered cards – and assert where
+ * each entry point lands. External I/O is intercepted at HTTP
  * (tests/component-view/api-mocking/socialLeaderboard.ts).
  *
  * Run with:
@@ -24,12 +23,16 @@ import {
   stubHomepageSectionMeasurement,
 } from '../../../../../../tests/component-view/renderers/socialLeaderboard';
 import { describeForPlatforms } from '../../../../../../tests/component-view/platform';
-import { resetFollowToggleSharedStateForTests } from '../../../../hooks/useFollowToggle';
+import {
+  createFollowingResponse,
+  createProfileSummary,
+  jsonResponse,
+} from '#app/core/Social/testUtils';
+import { createDeferredPromise } from '@metamask/utils';
 import { TopTradersSectionSelectorsIDs } from './TopTradersSection.testIds';
 import { getTopTraderCardTestId } from './components/TopTraderCard.testIds';
 import {
   act,
-  cleanup,
   fireEvent,
   screen,
   waitFor,
@@ -43,7 +46,6 @@ import {
 } from '../../../shared/top-traders-constants';
 import {
   clearLeaderboardApiMock,
-  getLeaderboardMessengerSpy,
   getSocialRequestSpy,
   mockLeaderboardTraders,
   setupLeaderboardApiMock,
@@ -91,12 +93,22 @@ const abTestOverrides = (
   },
 });
 
-const findAlphaCard = () => screen.findByTestId(cardId(alpha.profileId));
-
+const findAlphaCard = async () => screen.findByTestId(cardId(alpha.profileId));
+const pressAlphaFollow = async () => {
+  const card = within(await findAlphaCard());
+  const follow = await card.findByText(strings('social_leaderboard.follow'));
+  await act(async () => {
+    fireEvent.press(follow);
+  });
+};
 const leaderboardRequests = () =>
   getSocialRequestSpy()
     .mock.calls.map(([{ url }]) => new URL(url))
     .filter(({ pathname }) => pathname === '/api/v1/leaderboard');
+const followRequest = expect.objectContaining({
+  method: 'PUT',
+  url: expect.stringContaining('/api/v1/users/me/follows'),
+});
 
 const readRouteParams = async (routeName: string) => {
   const probe = await screen.findByTestId(getRouteParamsProbeTestId(routeName));
@@ -116,19 +128,16 @@ describeForPlatforms('Homepage TopTradersSection', () => {
 
   beforeEach(() => {
     __setMockNetInfo({ type: 'wifi', isInternetReachable: true });
-    resetFollowToggleSharedStateForTests();
     measurementSpy = stubHomepageSectionMeasurement();
     setupLeaderboardApiMock();
   });
 
   afterEach(() => {
-    cleanup();
     __resetMockNetInfo();
     restoreHomeTopTradersSectionStore();
     disposeHomeTopTradersSectionQueryClient();
     clearLeaderboardApiMock();
     measurementSpy.mockRestore();
-    resetFollowToggleSharedStateForTests();
   });
 
   // -------------------------------------------------------------------------
@@ -137,6 +146,9 @@ describeForPlatforms('Homepage TopTradersSection', () => {
 
   it('ranks the spot traders, unfollows one, follows the other, and opens their profile', async () => {
     await acceptSocialTerms();
+    setupLeaderboardApiMock({
+      following: [createProfileSummary({ profileId: alpha.profileId })],
+    });
     renderHomeTopTradersSection(
       [
         {
@@ -146,7 +158,6 @@ describeForPlatforms('Homepage TopTradersSection', () => {
       ],
       {
         presetOptions: {
-          followingProfileIds: [alpha.profileId],
           linkedSocialProfile: true,
         },
       },
@@ -178,9 +189,11 @@ describeForPlatforms('Homepage TopTradersSection', () => {
     const alphaCard = within(screen.getByTestId(cardId(alpha.profileId)));
     expect(alphaCard.getByText(alpha.name)).toBeOnTheScreen();
     expect(alphaCard.getByText('+$963.1K')).toBeOnTheScreen();
-    expect(
-      alphaCard.getByText(strings('social_leaderboard.following')),
-    ).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(
+        alphaCard.getByText(strings('social_leaderboard.following')),
+      ).toBeOnTheScreen(),
+    );
     const betaCard = within(screen.getByTestId(cardId(beta.profileId)));
     expect(betaCard.getByText(beta.name)).toBeOnTheScreen();
     expect(betaCard.getByText('+$474.8K')).toBeOnTheScreen();
@@ -196,9 +209,13 @@ describeForPlatforms('Homepage TopTradersSection', () => {
         alphaCard.getByText(strings('social_leaderboard.following')),
       );
     });
-    expect(getLeaderboardMessengerSpy()).toHaveBeenCalledWith(
-      'SocialController:unfollowTrader',
-      { targets: [alpha.profileId] },
+    expect(getSocialRequestSpy()).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'DELETE',
+        url: expect.stringContaining(
+          `/api/v1/users/me/follows?targets=${alpha.profileId}`,
+        ),
+      }),
     );
 
     await act(async () => {
@@ -208,9 +225,11 @@ describeForPlatforms('Homepage TopTradersSection', () => {
         ),
       );
     });
-    expect(getLeaderboardMessengerSpy()).toHaveBeenCalledWith(
-      'SocialController:followTrader',
-      { targets: [beta.profileId] },
+    expect(getSocialRequestSpy()).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'PUT',
+        body: { targets: [beta.profileId] },
+      }),
     );
 
     fireEvent.press(screen.getByTestId(cardId(beta.profileId)));
@@ -223,6 +242,32 @@ describeForPlatforms('Homepage TopTradersSection', () => {
       traderRank: beta.rank,
       source: 'home_carousel',
     });
+  });
+
+  it('shows ranked cards before membership resolves without offering an unknown follow action', async () => {
+    const pending = createDeferredPromise<Response>();
+    setupLeaderboardApiMock({
+      reply: ({ url }): Promise<Response> | undefined =>
+        new URL(url).pathname === '/api/v1/users/me/following'
+          ? pending.promise
+          : undefined,
+    });
+    renderHomeTopTradersSection();
+
+    const card = within(await findAlphaCard());
+    expect(card.queryByText(strings('social_leaderboard.follow'))).toBeNull();
+    expect(
+      card.queryByText(strings('social_leaderboard.following')),
+    ).toBeNull();
+    await act(async () => {
+      pending.resolve(jsonResponse(createFollowingResponse({ following: [] })));
+    });
+
+    await waitFor(() =>
+      expect(
+        card.getByText(strings('social_leaderboard.follow')),
+      ).toBeOnTheScreen(),
+    );
   });
 
   it('opens the Social V1 profile when a treatment trader card is pressed', async () => {
@@ -411,23 +456,16 @@ describeForPlatforms('Homepage TopTradersSection', () => {
         aiSocialLeaderboardEnabled: { enabled: true, minimumVersion: '0.0.0' },
       }),
     });
-    await findAlphaCard();
+    await pressAlphaFollow();
 
-    await act(async () => {
-      fireEvent.press(
-        screen.getAllByText(strings('social_leaderboard.follow'))[0],
-      );
-    });
-
-    expect(
-      await screen.findByTestId(
-        getRouteProbeTestId(Routes.SOCIAL.PROFILE_ONBOARDING),
-      ),
-    ).toBeOnTheScreen();
-    expect(getLeaderboardMessengerSpy()).not.toHaveBeenCalledWith(
-      'SocialController:followTrader',
-      expect.anything(),
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(
+          getRouteProbeTestId(Routes.SOCIAL.PROFILE_ONBOARDING),
+        ),
+      ).toBeOnTheScreen(),
     );
+    expect(getSocialRequestSpy()).not.toHaveBeenCalledWith(followRequest);
   });
 
   // -------------------------------------------------------------------------
@@ -444,7 +482,6 @@ describeForPlatforms('Homepage TopTradersSection', () => {
       [{ name: Routes.SOCIAL.TRADING_SIGNALS_SETUP }],
       { presetOptions: { linkedSocialProfile: true } },
     );
-    await findAlphaCard();
     // Setup reads the notification preferences before it decides what to open,
     // and a Follow pressed while that read is loading skips setup. Wait for the
     // read to succeed so the press sees the loaded state.
@@ -454,11 +491,7 @@ describeForPlatforms('Homepage TopTradersSection', () => {
       ).toBe('success'),
     );
 
-    await act(async () => {
-      fireEvent.press(
-        screen.getAllByText(strings('social_leaderboard.follow'))[0],
-      );
-    });
+    await pressAlphaFollow();
 
     await waitFor(
       () =>
@@ -473,9 +506,6 @@ describeForPlatforms('Homepage TopTradersSection', () => {
         timeout: 5000,
       },
     );
-    expect(getLeaderboardMessengerSpy()).toHaveBeenCalledWith(
-      'SocialController:followTrader',
-      expect.anything(),
-    );
+    expect(getSocialRequestSpy()).toHaveBeenCalledWith(followRequest);
   });
 });

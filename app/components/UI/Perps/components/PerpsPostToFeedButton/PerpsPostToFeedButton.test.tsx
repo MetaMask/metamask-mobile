@@ -5,7 +5,7 @@ import {
   PERPS_EVENT_VALUE,
   type Position,
 } from '@metamask/perps-controller';
-import type { Position as SocialPosition } from '@metamask/social-controllers';
+import { createPerpPosition } from '#app/core/Social/testUtils';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { PerpsPositionCardSelectorsIDs } from '../../Perps.testIds';
 import { PERPS_SHARE_POSITION_INTERACTION_TYPE } from '../../Views/PerpsSharePositionView/PerpsSharePositionView.constants';
@@ -30,12 +30,14 @@ jest.mock('../../../../../../locales/i18n', () => ({
 }));
 
 const shortPosition = { symbol: 'BTC', size: '-0.5' } as Position;
-const socialPosition = {
+const socialPosition = createPerpPosition({
   positionId: 'social-btc-short',
   tokenSymbol: 'BTC',
-  chain: 'hyperliquid',
+  tokenName: 'Bitcoin',
+  tokenAddress: 'BTC',
   perpPositionType: 'short',
-} as SocialPosition;
+  trades: [],
+});
 
 describe('PerpsPostToFeedButton', () => {
   beforeEach(() => {

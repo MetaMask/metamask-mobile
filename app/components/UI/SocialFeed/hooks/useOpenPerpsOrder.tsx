@@ -13,7 +13,7 @@ import { selectPerpsEligibility } from '../../Perps/selectors/perpsController';
 import type { PerpsModalsNavigationParamList } from '../../Perps/types/navigation';
 import ModalSafeAreaProvider from '../../../../component-library/components-temp/ModalSafeAreaProvider';
 import type { PerpDirection } from '../utils/perp';
-import type { CopyTradeOrigin } from '../../../../util/social/copyTradeIntent';
+import type { CopyTradeOrigin } from '#app/core/Social';
 import { useSocialFeedSurface } from '../SocialFeedSurface';
 import { socialFeedSurfaceOrderSource } from '../socialFeedOrderSource';
 

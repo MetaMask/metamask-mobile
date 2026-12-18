@@ -1,4 +1,4 @@
-import type { CopyTradeOrigin } from '../../../../util/social/copyTradeIntent';
+import type { CopyTradeOrigin } from '#app/core/Social';
 import { isQuickBuyCopyTrade } from './isQuickBuyCopyTrade';
 import { QuickBuyEventProperties } from './quickBuyEvents';
 import type { QuickBuyAnalyticsContext } from '../types';
