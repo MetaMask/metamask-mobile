@@ -89,7 +89,13 @@ export function useOpenMembershipAddFunds() {
         } catch (error) {
           // Other failures already show a toast and are logged by initiateDeposit.
           if (error instanceof MoneyAccountAccessBlockedError) {
-            navigateToMoneyAccountAccessNotice(navigation, error.reason);
+            if (error.reason === 'geo_blocked') {
+              navigation.navigate(Routes.PRO_HUB.MONEY_MODALS, {
+                screen: Routes.MONEY.MODALS.GEO_BLOCK_SHEET,
+              });
+            } else {
+              navigateToMoneyAccountAccessNotice(navigation, error.reason);
+            }
           }
         }
       } finally {

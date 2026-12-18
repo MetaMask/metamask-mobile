@@ -99,7 +99,7 @@ describe('useOpenMembershipAddFunds', () => {
 
     await act(async () => result.current.openAddFunds(subscription));
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.MODALS.ROOT, {
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.PRO_HUB.MONEY_MODALS, {
       screen: Routes.MONEY.MODALS.GEO_BLOCK_SHEET,
     });
   });
