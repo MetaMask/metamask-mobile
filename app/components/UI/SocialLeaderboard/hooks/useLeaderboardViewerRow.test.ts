@@ -1,12 +1,12 @@
 import { act, renderHook } from '@testing-library/react-native';
 import {
-  SocialHttpError,
   traderProfileOptions,
   type TraderProfileResponse,
 } from '#app/core/Social';
 import {
   clearSocialTestSession,
   setupSocialTestSession,
+  SocialHttpError,
 } from '#app/core/Social/testUtils';
 import { ALL_CHAINS } from '../../../Views/shared/top-traders-constants';
 import type { RankedTrader } from '../types';

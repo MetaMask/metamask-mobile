@@ -3,9 +3,18 @@
 Read [README.md](README.md) before changing Social. Use its position-by-ID
 example as the pattern for adding an endpoint.
 
-- Outside Social, import from `#app/core/Social`. Only tests and test
-  infrastructure may also use `#app/core/Social/testUtils`. Inside Social,
-  import modules directly by relative path; do not import the public barrel.
+## Public API
+
+- Everything is internal by default. External production consumers import
+  only from `#app/core/Social`. Inside Social, use direct relative imports.
+- Group explicit named and type-only exports by domain in `index.ts`. No
+  wildcard exports. Add each export with its first production consumer and
+  remove it with its last. Tests alone do not justify a public export.
+- Expose domain capabilities, not the client, raw errors, key layout or cache
+  policies. Keep test-only access in `#app/core/Social/testUtils`.
+
+## Implementation
+
 - Keep presentation, screen hooks, navigation, and product analytics in the
   consuming features. Keep `domain/` independent of Engine, Redux, React, React
   Native, and the I/O adapters.

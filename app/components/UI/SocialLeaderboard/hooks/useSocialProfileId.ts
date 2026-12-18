@@ -1,8 +1,4 @@
-import {
-  useSocialReady,
-  useSocialScope,
-  useSocialSessionPending,
-} from '#app/core/Social';
+import { useSocialScope, useSocialSessionPending } from '#app/core/Social';
 
 interface UseSocialProfileIdResult {
   profileId: string | undefined;
@@ -11,8 +7,7 @@ interface UseSocialProfileIdResult {
 
 /** Passive projection of the viewer; mounting a reader must never sign in. */
 export function useSocialProfileId(): UseSocialProfileIdResult {
-  const [, , profileId] = useSocialScope();
-  const ready = useSocialReady();
+  const { profileId, ready } = useSocialScope();
   const pending = useSocialSessionPending();
 
   return {

@@ -1,8 +1,6 @@
 import type {
   CommentEngagement,
   CommentTranslation,
-  CopyTradeIntentResponse,
-  CreateCopyTradeIntentOptions,
   CreateSwapCommentOptions,
   ReactToCommentOptions,
   RemoveCommentReactionOptions,
@@ -19,10 +17,6 @@ export interface CommentEndpoints {
   >;
   createSwapComment: Endpoint<SwapCommentResponse, [CreateSwapCommentOptions]>;
   translateComment: Endpoint<CommentTranslation, [TranslateCommentOptions]>;
-  createCopyTradeIntent: Endpoint<
-    CopyTradeIntentResponse,
-    [CreateCopyTradeIntentOptions]
-  >;
 }
 
 const commentPath = (commentId: string): string =>
@@ -58,14 +52,6 @@ export const commentEndpoints = (request: SocialRequest): CommentEndpoints => ({
       ...options,
       method: 'POST',
       body: { targetLanguage },
-    });
-  },
-
-  async createCopyTradeIntent(body, options) {
-    return request('createCopyTradeIntent', '/api/v1/copy-trade-intents', {
-      ...options,
-      method: 'POST',
-      body,
     });
   },
 });
