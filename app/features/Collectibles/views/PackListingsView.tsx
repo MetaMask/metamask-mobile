@@ -18,7 +18,7 @@ import { collectiblesTestIds } from '../Collectibles.testIds';
 import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
 import type { ListedPack } from '../types/packs';
 import { usePacksCatalog } from '../hooks/usePacksCatalog';
-import { useAnnounce } from '../hooks/useAnnounce';
+import { useAnnounce } from '#app/hooks/useAnnounce';
 import { PackCategoryFilter } from '../components/filters/PackCategoryFilter';
 import { FilterAndSortControl } from '../components/filters/FilterAndSortControl';
 import { PackListingTile } from '#app/features/Collectibles/components/packs/PackListingTile';

@@ -20,8 +20,8 @@ import {
 } from '../routeNames';
 import type { CollectiblesCard } from '../types/collectibles';
 import { useCollectionCards } from '../hooks/useCollectionCards';
-import { useAnnounce } from '../hooks/useAnnounce';
-import { useCurrentTime } from '../hooks/useCurrentTime';
+import { useAnnounce } from '#app/hooks/useAnnounce';
+import { useCurrentTime } from '#app/hooks/useCurrentTime';
 import {
   collectionSorts,
   defaultCollectionFilters,
