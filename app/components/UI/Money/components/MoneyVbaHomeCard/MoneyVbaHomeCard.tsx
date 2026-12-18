@@ -46,6 +46,7 @@ import {
   SCREEN_NAMES,
 } from '../../constants/moneyEvents';
 import MarketingMomentTitle from '../../../MarketingMomentTitle';
+import { getAndroidVbaButtonRipple } from '../../../Ramp/Views/VirtualBankAccount/androidPressFeedback';
 import {
   MONEY_VBA_HOME_CARD_CONFIG,
   type MoneyVbaHomeCardVariant,
@@ -377,6 +378,11 @@ const MoneyVbaHomeCard = ({
       className={cta.className}
       textClassName={() => cta.textClassName}
       isLoading={isRouting}
+      // The loading state toggles whether Fabric flattens this row. Navigating
+      // away while resetting `isRouting` in `finally` can otherwise crash
+      // Android re-parenting the label ("addViewAt: ... View already has a parent").
+      contentWrapperProps={{ collapsable: false }}
+      android_ripple={getAndroidVbaButtonRipple()}
       onPress={handleCtaPress}
       testID={testIds.CTA_BUTTON}
     >

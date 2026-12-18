@@ -547,4 +547,17 @@ describe('KycPartnerTermsV2', () => {
       expect(identityTermsStatuses()).toStrictEqual(['page2_viewed']);
     });
   });
+
+  it('keeps the agree button content wrapper non-collapsable', () => {
+    const { getByTestId } = renderScreen();
+    const button = getByTestId(KycPartnerTermsV2SelectorsIDs.AGREE_BUTTON);
+    let wrapper = button.findByProps({
+      children: button.props.accessibilityLabel,
+    }).parent;
+    while (wrapper && wrapper.parent !== button) {
+      wrapper = wrapper.parent;
+    }
+
+    expect(wrapper?.props.collapsable).toBe(false);
+  });
 });

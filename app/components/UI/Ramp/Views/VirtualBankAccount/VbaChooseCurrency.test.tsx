@@ -1,4 +1,5 @@
 import React from 'react';
+import { Platform } from 'react-native';
 import { fireEvent } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import VbaChooseCurrency from './VbaChooseCurrency';
@@ -62,5 +63,25 @@ describe('VbaChooseCurrency', () => {
 
     expect(mockGoBack).toHaveBeenCalledTimes(1);
     expect(fireImpact).not.toHaveBeenCalled();
+  });
+
+  it('configures native android_ripple press feedback on Android', () => {
+    const originalPlatformOs = Platform.OS;
+    Platform.OS = 'android';
+    try {
+      const { getByTestId } = renderWithProvider(<VbaChooseCurrency />);
+      const row = getByTestId(
+        `${VbaChooseCurrencySelectorsIDs.CURRENCY_ROW}-BRL`,
+      );
+
+      expect(row.props.nativeBackgroundAndroid).toEqual(
+        expect.objectContaining({
+          type: 'RippleAndroid',
+          borderless: false,
+        }),
+      );
+    } finally {
+      Platform.OS = originalPlatformOs;
+    }
   });
 });

@@ -16,6 +16,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { AnimationDuration } from '@metamask/design-tokens';
+import { getAndroidVbaButtonRipple } from '../../../Ramp/Views/VirtualBankAccount/androidPressFeedback';
 
 /** Each half of the label crossfade: the old label out, then the new one in. */
 export const CROSSFADE_HALF_DURATION_MS = AnimationDuration.Quickly;
@@ -47,7 +48,12 @@ type CrossfadeButtonProps = Omit<
  * The accessibility label updates straight away, and with Reduce Motion on the
  * label switches instantly.
  */
-const CrossfadeButton = ({ label, ...buttonProps }: CrossfadeButtonProps) => {
+const CrossfadeButton = ({
+  label,
+  contentWrapperProps,
+  android_ripple: androidRipple,
+  ...buttonProps
+}: CrossfadeButtonProps) => {
   const reduceMotion = useReducedMotion();
   const [visibleLabel, setVisibleLabel] = useState(label);
   const visibleLabelRef = useRef(label);
@@ -84,6 +90,11 @@ const CrossfadeButton = ({ label, ...buttonProps }: CrossfadeButtonProps) => {
   return (
     <Button
       {...buttonProps}
+      // Keep the label row non-collapsable so loading-state transitions on
+      // screens like PartnerTermsV2 never trigger the Android Fabric addViewAt
+      // view-flattening crash when navigating away.
+      contentWrapperProps={{ collapsable: false, ...contentWrapperProps }}
+      android_ripple={androidRipple ?? getAndroidVbaButtonRipple()}
       variant={ButtonVariant.Primary}
       accessibilityLabel={label}
     >
