@@ -15,7 +15,10 @@ import {
 import { strings } from '../../../../locales/i18n';
 import { View } from '#app/components/UI/primitives/View';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
+import {
+  collectiblesRoutes,
+  type CollectiblesParamList,
+} from '#app/features/Collectibles/navigation';
 import type { ListedPack } from '../types/packs';
 import { usePacksCatalog } from '../hooks/usePacksCatalog';
 import { useAnnounce } from '#app/hooks/useAnnounce';

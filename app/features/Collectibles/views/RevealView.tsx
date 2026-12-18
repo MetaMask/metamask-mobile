@@ -1,10 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
-import {
-  useNavigation,
-  useRoute,
-  type RouteProp,
-} from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   SafeAreaView,
@@ -23,37 +19,37 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../locales/i18n';
-import CapsuleGlass from '../../../component-library/components-temp/CapsuleGlass';
-import { useHeaderGlassInset } from '../../../component-library/components-temp/HeaderGlass';
-import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
+import CapsuleGlass from '#app/component-library/components-temp/CapsuleGlass';
+import { useHeaderGlassInset } from '#app/component-library/components-temp/HeaderGlass';
+import HeaderStandardGlass from '#app/component-library/components-temp/HeaderStandardGlass';
 import { useBoolean } from '#app/components/hooks/useBoolean';
 import { useFormatters } from '#app/components/hooks/useFormatters';
 import { View } from '#app/components/UI/primitives/View';
-import { SwipeToConfirmButton } from '../components/SwipeToConfirmButton';
+import { SwipeToConfirmButton } from '#app/features/Collectibles/components/SwipeToConfirmButton';
 import {
   CardSummary,
   CardSummarySkeleton,
 } from '#app/features/Collectibles/components/cards/CardSummary';
 import { CardLoadError } from '#app/features/Collectibles/components/cards/CardLoadError';
-import { collectiblesTestIds } from '../Collectibles.testIds';
-import { useRevealedCard } from '../hooks/useRevealedCard';
-import { useShareCard } from '../hooks/useShareCard';
+import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
+import { useRevealedCard } from '#app/features/Collectibles/hooks/useRevealedCard';
+import { useShareCard } from '#app/features/Collectibles/hooks/useShareCard';
 import {
   collectiblesRoutes,
   type CollectiblesStackParamList,
-} from '../routeNames';
+} from '#app/features/Collectibles/navigation';
 import { getActiveBuybackUsd } from '#app/features/Collectibles/utils/collection';
 import {
   SoldBalancePill,
   SoldCardFooter,
 } from '#app/features/Collectibles/components/cards/SoldCard';
 
-export function CollectibleCard() {
+interface Props {
+  cardId?: string;
+}
+
+export function RevealView({ cardId }: Props) {
   const { style } = useTailwind();
-  const { params } =
-    useRoute<
-      RouteProp<CollectiblesStackParamList, typeof collectiblesRoutes.card>
-    >();
   const navigation =
     useNavigation<NativeStackNavigationProp<CollectiblesStackParamList>>();
   const { formatCurrency } = useFormatters();
@@ -63,7 +59,7 @@ export function CollectibleCard() {
     isFetching,
     isPaused,
     refetch,
-  } = useRevealedCard(params);
+  } = useRevealedCard(cardId === undefined ? undefined : { cardId });
   const isLoading = !card && isEnabled && isFetching;
   const { value: isSold, setTrue: setSold } = useBoolean();
   const { top: safeAreaTop } = useSafeAreaInsets();

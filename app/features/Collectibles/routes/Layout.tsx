@@ -4,10 +4,10 @@ import { slideFromRightNativeOptions } from '#app/constants/navigation/clearStac
 import {
   collectiblesRoutes,
   type CollectiblesStackParamList,
-} from '../routeNames';
+} from '#app/features/Collectibles/navigation';
 import { CollectiblesHomeScreen } from './Home';
-import { CollectibleCard } from './CollectibleCard';
-import { CardDetailsScreen } from './CardDetails';
+import { Reveal } from './Reveal';
+import { CardDetail } from './CardDetail';
 import { PackDetail } from './PackDetail';
 
 const Stack = createNativeStackNavigator<CollectiblesStackParamList>();
@@ -20,13 +20,13 @@ export function CollectiblesLayout() {
         component={CollectiblesHomeScreen}
       />
       <Stack.Screen
-        name={collectiblesRoutes.card}
-        component={CollectibleCard}
+        name={collectiblesRoutes.reveal}
+        component={Reveal}
         options={slideFromRightNativeOptions}
       />
       <Stack.Screen
-        name={collectiblesRoutes.cardDetails}
-        component={CardDetailsScreen}
+        name={collectiblesRoutes.cardDetail}
+        component={CardDetail}
         options={slideFromRightNativeOptions}
       />
       <Stack.Screen

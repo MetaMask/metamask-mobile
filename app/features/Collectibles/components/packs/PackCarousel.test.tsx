@@ -11,7 +11,7 @@ import { getFormatters } from '#app/components/hooks/useFormatters';
 import { createPackTypeItem } from '#app/features/Collectibles/testUtils/packPartnerFixtures';
 import { homePackFrom } from '#app/features/Collectibles/utils/packTypes';
 import { PackCarousel } from '#app/features/Collectibles/components/packs/PackCarousel';
-import { collectiblesRoutes } from '#app/features/Collectibles/routeNames';
+import { collectiblesRoutes } from '#app/features/Collectibles/navigation';
 
 let mockQuery: { data?: HomePack[] };
 const mockNavigate = jest.fn();

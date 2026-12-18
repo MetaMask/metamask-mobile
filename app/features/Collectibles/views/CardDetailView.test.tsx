@@ -6,14 +6,17 @@ import { createUIQueryClient } from '@metamask/react-data-query';
 import renderWithProvider from '#app/util/test/renderWithProvider';
 import { backgroundState } from '#app/util/test/initial-root-state';
 import { strings } from '../../../../locales/i18n';
-import ClipboardManager from '../../../core/ClipboardManager';
+import ClipboardManager from '#app/core/ClipboardManager';
 import { getFormatters } from '#app/components/hooks/useFormatters';
 import { renderShortAddress } from '#app/util/address';
-import { hourMs, minuteMs } from '../Collectibles.constants';
+import {
+  hourMs,
+  minuteMs,
+} from '#app/features/Collectibles/Collectibles.constants';
 import { mockRevealedCard } from '#app/features/Collectibles/services/clients/fixtures/revealedCard';
-import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
-import { COLLECTIBLES_API_SCOPE as collectiblesApiScope } from '../services/clients/collectiblesApiScope';
-import { CardDetailsScreen } from './CardDetails';
+import type { ApiCard } from '#app/features/Collectibles/services/clients/CollectiblesApiCard.schema';
+import { COLLECTIBLES_API_SCOPE as collectiblesApiScope } from '#app/features/Collectibles/services/clients/collectiblesApiScope';
+import { CardDetailView } from '#app/features/Collectibles/views/CardDetailView';
 
 const mockGoBack = jest.fn();
 const mockGetCard = jest.fn();
@@ -21,14 +24,13 @@ const mockGetCard = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({ goBack: mockGoBack }),
-  useRoute: () => ({ params: { cardId: 'card-1' } }),
 }));
 
-jest.mock('../../../util/deviceCapability', () => ({
+jest.mock('#app/util/deviceCapability', () => ({
   getHardwareTier: () => null,
 }));
 
-jest.mock('../../../hooks/useNetworkTier', () => ({
+jest.mock('#app/hooks/useNetworkTier', () => ({
   useNetworkTier: () => null,
 }));
 
@@ -103,7 +105,7 @@ function render(card?: ApiCard) {
 
   return renderWithProvider(
     <QueryClientProvider client={queryClient}>
-      <CardDetailsScreen />
+      <CardDetailView cardId="card-1" />
     </QueryClientProvider>,
     {
       state: {
@@ -121,7 +123,7 @@ function render(card?: ApiCard) {
   );
 }
 
-describe('CardDetailsScreen', () => {
+describe('CardDetailView', () => {
   beforeEach(() => {
     mockWalletItems = [];
     mockGetCard.mockReset().mockResolvedValue(buildCard());

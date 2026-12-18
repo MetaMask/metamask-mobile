@@ -17,7 +17,7 @@ import {
   collectiblesRoutes,
   type CollectiblesParamList,
   type CollectiblesTab,
-} from '../routeNames';
+} from '#app/features/Collectibles/navigation';
 import type { CollectiblesCard } from '../types/collectibles';
 import { useCollectionCards } from '../hooks/useCollectionCards';
 import { useAnnounce } from '#app/hooks/useAnnounce';
@@ -90,7 +90,7 @@ export function CollectionView({ jumpTo }: Props) {
   useAnnounce(!isPending && !visibleCards.length, emptyMessage);
 
   function openCard(card: CollectiblesCard) {
-    navigation.navigate(collectiblesRoutes.cardDetails, {
+    navigation.navigate(collectiblesRoutes.cardDetail, {
       cardId: card.cardId,
     });
   }

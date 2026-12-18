@@ -2,7 +2,10 @@ import React, { useRef, useState } from 'react';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import { strings } from '../../../../locales/i18n';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
+import {
+  collectiblesRoutes,
+  type CollectiblesParamList,
+} from '#app/features/Collectibles/navigation';
 import { gaugeRatioThresholds } from '../Collectibles.constants';
 import type { EpicHuntPack } from '../types/packs';
 import { useEpicHuntPacks } from '../hooks/useEpicHuntPacks';

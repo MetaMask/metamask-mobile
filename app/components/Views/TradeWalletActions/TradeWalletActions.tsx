@@ -98,7 +98,7 @@ import { selectCollectiblesEnabled } from '#app/features/Collectibles/featureFla
 import {
   collectiblesRoutes,
   type CollectiblesParamList,
-} from '#app/features/Collectibles/routeNames';
+} from '#app/features/Collectibles/navigation';
 
 import BottomShape from './components/BottomShape';
 import OverlayWithHole from './components/OverlayWithHole';
