@@ -255,8 +255,8 @@ const waitForDiscoveryReads = async (view: View, feedCount: number) => {
       actionCalls('PredictMarketDataService:getVenueCatalog').length,
     ).toBeGreaterThan(0);
     expect(distinctFeedReads()).toHaveLength(feedCount);
+    expect(view.queryByTestId(PredictHomeSectionTestIds.DISCOVERY)).toBeNull();
   });
-  await act(async () => undefined);
 };
 
 /** Serves every other read as configured but never settles `action`, or
@@ -761,11 +761,10 @@ describe('PredictHomeSection discovery (Kalshi)', () => {
           CRYPTO_FEED_ID,
         ),
       );
-      await act(async () => undefined);
 
       // The fixture serves the NCAAF Events for any Feed but NFL Games.
       expect(
-        view.getByTestId(PredictHomeTestIds.event('kalshi', 'ncaa-1')),
+        await view.findByTestId(PredictHomeTestIds.event('kalshi', 'ncaa-1')),
       ).toBeOnTheScreen();
       expect(
         view.queryByTestId(PredictHomeTestIds.event('kalshi', 'nfl-1')),
