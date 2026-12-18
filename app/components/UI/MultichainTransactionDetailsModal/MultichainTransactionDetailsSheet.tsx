@@ -38,10 +38,10 @@ import {
   getAddressUrl,
   getTransactionUrl,
 } from '../../../core/Multichain/utils';
-import Routes from '../../../constants/navigation/Routes';
 import { useTheme } from '../../../util/theme';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import { trackBlockExplorerLinkClicked } from '../../../util/analytics/externalLinkTracking';
+import createWebviewNavDetails from '../../Views/SimpleWebview/SimpleWebview.types';
 
 export interface MultichainTransactionDetailsSheetParams {
   displayData: MultichainTransactionDisplayData;
@@ -114,10 +114,7 @@ const MultichainTransactionDetailsSheet: React.FC = () => {
 
       // Close the bottom sheet and navigate to webview
       sheetRef.current?.onCloseBottomSheet(() => {
-        navigation.navigate(Routes.WEBVIEW.MAIN, {
-          screen: Routes.WEBVIEW.SIMPLE,
-          params: { url },
-        });
+        navigation.navigate(...createWebviewNavDetails({ url }));
       });
     },
     [
