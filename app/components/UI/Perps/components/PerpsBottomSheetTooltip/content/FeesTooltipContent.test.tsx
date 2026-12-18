@@ -381,7 +381,7 @@ describe('FeesTooltipContent', () => {
       expect(getByText(formatFeeRate(0.005))).toBeOnTheScreen();
     });
 
-    it('shows the remaining MetaMask fee when the allowance is spent', () => {
+    it('shows the charged MetaMask fee for a partial member waiver', () => {
       mockUseMoneyAccountPlusBenefits.mockReturnValue(
         perpsAllowanceBenefits(1000),
       );

@@ -57,7 +57,6 @@ const getDiscountedFeeCopy = (
  * - infoText: string - The text to display in the fee disclaimer
  * - infoSuffix: string - The suffix to display in the fee disclaimer
  * - baseFeePercentage: string - The base fee percentage to display in the fee disclaimer
- * - feePercentage: number - The charged fee percent from the quote
  */
 export const useFeeDisclaimer = ({
   activeQuote,
@@ -169,7 +168,6 @@ export const useFeeDisclaimer = ({
   return {
     discountBadge,
     infoText,
-    feePercentage,
     ...discountedFeeCopy,
   };
 };

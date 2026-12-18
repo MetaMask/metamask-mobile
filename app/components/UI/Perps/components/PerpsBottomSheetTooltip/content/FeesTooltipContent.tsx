@@ -438,16 +438,19 @@ const getVisiblePerpsAllowance = (
 };
 
 interface OrangeAllowanceProps {
-  allowanceItem: TradeAllowanceItem | undefined;
-  resetsOn: string | undefined;
   styles: FeesTooltipStyles;
 }
 
-const OrangeAllowance = ({
-  allowanceItem,
-  resetsOn,
-  styles,
-}: OrangeAllowanceProps) => {
+const OrangeAllowance = ({ styles }: OrangeAllowanceProps) => {
+  const { status, items, resetsOn, benefitsPaused } =
+    useMoneyAccountPlusBenefits();
+  const allowanceItem = getVisiblePerpsAllowance(
+    items,
+    true,
+    benefitsPaused,
+    status,
+  );
+
   if (!allowanceItem) {
     return null;
   }
@@ -483,8 +486,6 @@ const OrangeAllowance = ({
 
 const FeesTooltipContent = ({ testID, data }: FeesTooltipContentProps) => {
   const { styles } = useStyles(createStyles, {});
-  const { status, items, resetsOn, benefitsPaused } =
-    useMoneyAccountPlusBenefits();
   const discountPercentage = data?.feeDiscountPercentage;
   const hasDiscount = isPositiveDiscount(discountPercentage);
   const isMemberDiscount = data?.feeDiscountKind === 'member';
@@ -498,12 +499,6 @@ const FeesTooltipContent = ({ testID, data }: FeesTooltipContentProps) => {
   const bridgeFeeText =
     data?.bridgeFeeFormatted ?? formatFeeAmount(data?.bridgeFee);
   const memberFees = getMemberFeeModel(data, bridgeFeeAmount);
-  const perpsAllowance = getVisiblePerpsAllowance(
-    items,
-    isMemberDiscount,
-    benefitsPaused,
-    status,
-  );
 
   return (
     <View testID={testID}>
@@ -533,11 +528,7 @@ const FeesTooltipContent = ({ testID, data }: FeesTooltipContentProps) => {
         />
       )}
       <BridgeFeeRow text={bridgeFeeText} styles={styles} />
-      <OrangeAllowance
-        allowanceItem={perpsAllowance}
-        resetsOn={resetsOn}
-        styles={styles}
-      />
+      {isMemberDiscount ? <OrangeAllowance styles={styles} /> : null}
     </View>
   );
 };
