@@ -135,24 +135,44 @@ describe('handleSocialPostUrl', () => {
     expect(mockNavigateToProfile).not.toHaveBeenCalled();
   });
 
-  it('starts both requests in parallel and discards late results from a retired session', async () => {
+  it('starts the position and author requests before either resolves', async () => {
     const pending = createDeferredPromise<Response>();
+    const author = createDeferredPromise<typeof PROFILE_RESPONSE>();
     request.mockReturnValueOnce(pending.promise);
+    profileQuery.mockReturnValueOnce(author.promise);
 
     handleSocialPostUrl({
       actionPath: '?positionId=position-1&traderId=trader-1',
     });
     await flushAsync();
-    expect(request).toHaveBeenCalledWith(
-      expect.stringContaining('/traders/position/position-1'),
-      expect.anything(),
-    );
-    expect(profileQuery).toHaveBeenCalledWith({
-      queryKey: [
-        'SocialService:fetchTraderProfile',
-        { addressOrId: 'trader-1' },
-      ],
+
+    try {
+      expect(request).toHaveBeenCalledWith(
+        expect.stringContaining('/traders/position/position-1'),
+        expect.anything(),
+      );
+      expect(profileQuery).toHaveBeenCalledWith({
+        queryKey: [
+          'SocialService:fetchTraderProfile',
+          { addressOrId: 'trader-1' },
+        ],
+      });
+    } finally {
+      pending.resolve(jsonResponse(POSITION));
+      author.resolve(PROFILE_RESPONSE);
+      await flushAsync();
+    }
+  });
+
+  it('discards a pending position when the session retires', async () => {
+    const pending = createDeferredPromise<Response>();
+    request.mockReturnValueOnce(pending.promise);
+    handleSocialPostUrl({
+      actionPath: '?positionId=position-1&traderId=trader-1',
     });
+    await flushAsync();
+    expect(request).toHaveBeenCalledTimes(1);
+
     resetSocialSession();
     pending.resolve(jsonResponse(POSITION));
     await flushAsync();
@@ -166,7 +186,7 @@ describe('handleSocialPostUrl', () => {
       profileId: 'owner-1',
     };
     request.mockImplementation(async () => jsonResponse(ownedPosition));
-    profileQuery.mockResolvedValueOnce(PROFILE_RESPONSE).mockResolvedValueOnce({
+    const owner = {
       ...PROFILE_RESPONSE,
       profile: {
         ...PROFILE_RESPONSE.profile,
@@ -175,7 +195,11 @@ describe('handleSocialPostUrl', () => {
         name: 'bob',
         imageUrl: null,
       },
-    });
+    };
+    profileQuery.mockImplementation(
+      async ({ queryKey }: { queryKey: [string, { addressOrId: string }] }) =>
+        queryKey[1].addressOrId === 'owner-1' ? owner : PROFILE_RESPONSE,
+    );
 
     handleSocialPostUrl({
       actionPath: '?positionId=position-1&traderId=trader-1',
