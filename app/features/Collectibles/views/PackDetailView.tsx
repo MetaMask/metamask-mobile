@@ -346,7 +346,7 @@ function PackDetailContent({
 
   const unavailable = unavailableMessage();
 
-  const header = (
+  const body = (
     <View className="gap-6 pb-2">
       <View className="gap-4">
         <Carousel
@@ -422,7 +422,7 @@ function PackDetailContent({
         numColumns={2}
         renderItem={renderCard}
         keyExtractor={(card) => card.cardId}
-        ListHeaderComponent={header}
+        ListHeaderComponent={body}
         ListFooterComponent={renderCardsFooter()}
         onEndReached={loadMoreCards}
         onEndReachedThreshold={0.5}
