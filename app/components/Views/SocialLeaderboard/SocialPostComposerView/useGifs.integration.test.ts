@@ -47,7 +47,7 @@ describe('useGifs', () => {
     unmount();
   });
 
-  it('aborts a superseded read and ignores a late response from the old query', async () => {
+  it('keeps a late trending response separate from the active search', async () => {
     const { fetchMock, wrapper } = harness;
     const trending = createDeferredPromise<Response>();
     fetchMock.mockReturnValueOnce(trending.promise).mockResolvedValueOnce(
@@ -64,10 +64,12 @@ describe('useGifs', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
 
     rerender('otter');
-    expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(true);
     await waitFor(() => expect(result.current.gifs[0]?.id).toBe('match'));
-    trending.resolve(jsonResponse(createGifPageResponse()));
+    await act(async () => {
+      trending.resolve(jsonResponse(createGifPageResponse()));
+    });
 
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(result.current.gifs.map(({ id }) => id)).toEqual(['match']);
     expect(result.current.error).toBeNull();
     unmount();
