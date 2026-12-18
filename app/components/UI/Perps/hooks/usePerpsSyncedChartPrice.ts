@@ -6,6 +6,7 @@ import {
   type PerpsProviderType,
 } from '@metamask/perps-controller';
 import { usePerpsLiveCandles } from './stream/usePerpsLiveCandles';
+import { usePerpsMarketPrice } from './usePerpsMarketPrice';
 
 export interface UsePerpsSyncedChartPriceParams {
   symbol: string;
@@ -20,6 +21,13 @@ export interface UsePerpsSyncedChartPriceParams {
    * the candle fetch. Candles take over as soon as they arrive.
    */
   fallbackPrice?: number;
+  /**
+   * Subscribe to the live market price internally and use it as the fallback.
+   * The subscriptions are dropped as soon as a candle or Advanced Chart price
+   * exists, so the caller does not re-render on every tick afterwards.
+   * Ignored when `fallbackPrice` is given.
+   */
+  useLiveFallback?: boolean;
 }
 
 export interface UsePerpsSyncedChartPriceResult {
@@ -51,7 +59,8 @@ export function usePerpsSyncedChartPrice({
   marketContextKey = '',
   isMarketContextReady = true,
   providerId,
-  fallbackPrice,
+  fallbackPrice: fallbackPriceParam,
+  useLiveFallback = false,
 }: UsePerpsSyncedChartPriceParams): UsePerpsSyncedChartPriceResult {
   const {
     candleData,
@@ -111,6 +120,18 @@ export function usePerpsSyncedChartPrice({
     isMarketContextReady
       ? advancedChartPriceState.price
       : undefined;
+
+  const hasChartPrice = Boolean(chartCurrentPrice || advancedChartCurrentPrice);
+  const liveFallbackPrice = usePerpsMarketPrice({
+    symbol,
+    providerId,
+    enabled:
+      useLiveFallback &&
+      fallbackPriceParam === undefined &&
+      isMarketContextReady &&
+      !hasChartPrice,
+  });
+  const fallbackPrice = fallbackPriceParam ?? liveFallbackPrice;
 
   const livePrice =
     isMarketContextReady && fallbackPrice && fallbackPrice > 0
