@@ -236,7 +236,7 @@ export const buildButtons = (
 };
 
 export const buildSubtitle = (outcome: PredictOutcome): string =>
-  `$${formatVolume(outcome.volume)} Vol`;
+  `${formatVolume(outcome.volume)} Vol`;
 
 export const getDefaultLineIndex = (
   outcomes: PredictOutcome[],
@@ -366,5 +366,5 @@ export const buildMoneylineButtons = (
 
 export const buildMoneylineSubtitle = (outcomes: PredictOutcome[]): string => {
   const totalVolume = outcomes.reduce((sum, o) => sum + o.volume, 0);
-  return `$${formatVolume(totalVolume)} Vol`;
+  return `${formatVolume(totalVolume)} Vol`;
 };

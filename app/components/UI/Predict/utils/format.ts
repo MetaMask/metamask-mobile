@@ -1,17 +1,21 @@
 import { Dimensions } from 'react-native';
-import I18n, { strings } from '../../../../../locales/i18n';
-import { getIntlDateTimeFormatter } from '../../../../util/intl';
+import { NumberFormatPresets } from '@metamask/client-utils';
+import { strings } from '../../../../../locales/i18n';
 import { getFormatters } from '../../../hooks/useFormatters';
 import { PredictSeries, Recurrence } from '../types';
 
 const TWO_DECIMALS = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
 
 /** `value` is already rounded, so Intl only localizes it. No grouping keeps English output unchanged. */
-const formatPercentValue = (value: number): string =>
+const formatPercentValue = (
+  value: number,
+  signDisplay?: Intl.NumberFormatOptions['signDisplay'],
+): string =>
   getFormatters().formatNumber(value / 100, {
     style: 'percent',
     maximumFractionDigits: 2,
     useGrouping: false,
+    signDisplay,
   });
 
 /**
@@ -76,19 +80,13 @@ export function formatPredictUnrealizedPnLStringParts(data: {
   // A number that rounds to zero next to a loss stays unsigned, so the pair
   // never reads "-$0.01 (+0%)" or "+$0.00 (-40%)".
   const isLoss = displayedAmount < 0 || displayedPercent < 0;
-  const zeroSign = isLoss ? '' : '+';
+  const signDisplay = isLoss ? 'exceptZero' : 'always';
 
-  const amountSign =
-    displayedAmount > 0 ? '+' : displayedAmount < 0 ? '-' : zeroSign;
-  const amount = `${amountSign}${getFormatters().formatCurrency(
-    Math.abs(displayedAmount),
-    'USD',
-    TWO_DECIMALS,
-  )}`;
-  // formatPercentage prints the minus sign of a negative value itself.
-  const percentSign =
-    displayedPercent > 0 ? '+' : displayedPercent < 0 ? '' : zeroSign;
-  const percent = `${percentSign}${formatPercentage(displayedPercent)}`;
+  const amount = getFormatters().formatCurrency(displayedAmount, 'USD', {
+    ...TWO_DECIMALS,
+    signDisplay,
+  });
+  const percent = formatPercentValue(displayedPercent, signDisplay);
   return { amount, percent };
 }
 
@@ -183,32 +181,22 @@ export const calculateNetAmount = (params: {
 };
 
 /**
- * Formats a volume value with appropriate suffix based on magnitude
+ * Formats a USD volume in compact notation in the app language. Amounts under
+ * 1,000 show whole dollars, rounded down.
  * @param volume - Raw numeric volume value
- * @returns Formatted string with suffix:
- * - Volume >= 1,000,000: "X.XXM" (millions)
- * - Volume >= 1,000: "X.XXk" (thousands)
- * - Volume < 1,000: "X" (whole number)
- * @example formatVolume(1500000) => "1.5M"
- * @example formatVolume(2500) => "2.5k"
- * @example formatVolume(500) => "500"
+ * @example formatVolume(1500000) => "$1.5M"
+ * @example formatVolume(2500) => "$2.5K"
+ * @example formatVolume(999.99) => "$999"
  */
 export const formatVolume = (volume: string | number): string => {
   const num = typeof volume === 'string' ? parseFloat(volume) : volume;
+  const value = Number.isFinite(num) ? num : 0;
 
-  if (!Number.isFinite(num)) {
-    return '0';
-  }
-
-  // Not localized yet: callers put `$` in front, so this waits for compact
-  // currency formatting.
-  if (num >= 1000000) {
-    return (num / 1000000).toFixed(2).replace(/\.?0+$/, '') + 'M';
-  } else if (num >= 1000) {
-    return (num / 1000).toFixed(2).replace(/\.?0+$/, '') + 'k';
-  }
-
-  return Math.floor(num).toString();
+  return getFormatters().formatCurrency(
+    value < 1000 ? Math.floor(value) : value,
+    'USD',
+    NumberFormatPresets.compact,
+  );
 };
 
 /**
@@ -313,28 +301,13 @@ export const formatCurrencyValue = (
     return undefined;
   }
 
-  const formatted = formatPrice(Math.abs(value), {
-    minimumDecimals: 2,
-    maximumDecimals: 2,
+  // Rounds the size, not the signed value, so -0.125 shows as -$0.13 like 0.125.
+  const rounded = Math.sign(value) * (Math.round(Math.abs(value) * 100) / 100);
+
+  return getFormatters().formatCurrency(rounded, 'USD', {
+    ...TWO_DECIMALS,
+    signDisplay: options.showSign ? 'exceptZero' : 'never',
   });
-
-  if (!options.showSign) {
-    return formatted;
-  }
-
-  if (value === 0) {
-    return formatted;
-  }
-
-  if (value > 0) {
-    return `+${formatted}`;
-  }
-
-  if (value < 0) {
-    return `-${formatted}`;
-  }
-
-  return formatted;
 };
 
 /**
@@ -384,54 +357,13 @@ export const estimateLineCount = (text: string | undefined): number => {
  * @returns Formatted string (e.g., "April 9, 1:45 PM" in MDT)
  * @example formatMarketEndDate("2026-04-09T19:45:00Z") => "April 9, 1:45 PM"
  */
-export const formatMarketEndDate = (endDate: string): string => {
-  const dateObj = new Date(endDate);
-
-  if (isNaN(dateObj.getTime())) {
-    return '';
-  }
-
-  return getIntlDateTimeFormatter(I18n.locale, {
+export const formatMarketEndDate = (endDate: string): string =>
+  getFormatters().formatDateTime(endDate, {
     month: 'long',
-    day: 'numeric',
-    hour: 'numeric',
+    year: undefined,
     minute: '2-digit',
-  }).format(dateObj);
-};
-
-/**
- * Formats a game start time into separate date and time strings for display.
- * Uses locale-aware formatting via Intl.DateTimeFormat.
- * @param startTime - ISO 8601 datetime string (e.g., "2026-02-08T20:30:00Z")
- * @returns Object with formatted date ("Sun, Feb 8") and time ("3:30 PM")
- * @example formatGameStartTime("2026-02-08T20:30:00Z") => { date: "Sun, Feb 8", time: "3:30 PM" }
- */
-export const formatGameStartTime = (
-  startTime: string | undefined,
-): { date: string; time: string } => {
-  if (!startTime) {
-    return { date: 'TBD', time: '' };
-  }
-
-  const dateObj = new Date(startTime);
-
-  if (isNaN(dateObj.getTime())) {
-    return { date: 'TBD', time: '' };
-  }
-
-  const date = getIntlDateTimeFormatter(I18n.locale, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  }).format(dateObj);
-
-  const time = getIntlDateTimeFormatter(I18n.locale, {
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(dateObj);
-
-  return { date, time };
-};
+    hour12: undefined,
+  });
 
 /**
  * Builds the localised cashout info subtitle string

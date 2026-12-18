@@ -2,7 +2,7 @@ import I18n from '../../../../../locales/i18n';
 import {
   formatCurrency,
   formatMinimumReceived,
-  formatTokenAmount,
+  formatBridgeTokenAmount,
   getCurrencySymbol,
   getFiatPriceDecimals,
 } from './currencyUtils';
@@ -136,65 +136,65 @@ describe('formatMinimumReceived', () => {
   });
 
   it('floors to eight decimals instead of rounding up', () => {
-    const result = formatMinimumReceived(0.012579999);
+    const result = formatMinimumReceived(0.012579999, 'ETH');
 
-    expect(result).toBe('0.01257999');
+    expect(result).toBe('0.01257999 ETH');
   });
 
   it('floors to eight significant digits instead of rounding up', () => {
-    const result = formatMinimumReceived('1234.56789999');
+    const result = formatMinimumReceived('1234.56789999', 'ETH');
 
-    expect(result).toBe('1,234.5678');
+    expect(result).toBe('1,234.5678 ETH');
   });
 
   it('floors a large amount to a whole number instead of rounding up', () => {
-    const result = formatMinimumReceived('99999999.95');
+    const result = formatMinimumReceived('99999999.95', 'ETH');
 
-    expect(result).toBe('99,999,999');
+    expect(result).toBe('99,999,999 ETH');
   });
 
   it('keeps every whole-number digit of a very large amount', () => {
-    const result = formatMinimumReceived('123456789.12');
+    const result = formatMinimumReceived('123456789.12', 'ETH');
 
-    expect(result).toBe('123,456,789');
+    expect(result).toBe('123,456,789 ETH');
   });
 
   it('parses string amounts', () => {
-    const result = formatMinimumReceived('1.2345');
+    const result = formatMinimumReceived('1.2345', 'ETH');
 
-    expect(result).toBe('1.2345');
+    expect(result).toBe('1.2345 ETH');
   });
 
-  it('returns "0" for invalid input', () => {
-    const result = formatMinimumReceived('not-a-number');
+  it('returns zero with the symbol for invalid input', () => {
+    const result = formatMinimumReceived('not-a-number', 'ETH');
 
-    expect(result).toBe('0');
+    expect(result).toBe('0 ETH');
   });
 
   it('formats in the app language', () => {
     setLocale('de-DE');
 
-    const result = formatMinimumReceived(1234.5);
+    const result = formatMinimumReceived(1234.5, 'ETH');
 
-    expect(result).toBe('1.234,5');
+    expect(result).toBe('1.234,5 ETH');
   });
 });
 
-describe('formatTokenAmount', () => {
+describe('formatBridgeTokenAmount', () => {
   afterEach(() => {
     setLocale('en-US');
   });
 
   it.each([
-    { amount: '1234.56789999', expected: '1,234.5679' },
-    { amount: 0.123456789, expected: '0.12345679' },
-    { amount: 0.999999999, expected: '1' },
-    { amount: '99999999.95', expected: '100,000,000' },
-    { amount: '123456789.12', expected: '123,456,789' },
-    { amount: 0.5, expected: '0.5' },
-    { amount: 'not-a-number', expected: '0' },
+    { amount: '1234.56789999', expected: '1,234.5679 ETH' },
+    { amount: 0.123456789, expected: '0.12345679 ETH' },
+    { amount: 0.999999999, expected: '1 ETH' },
+    { amount: '99999999.95', expected: '100,000,000 ETH' },
+    { amount: '123456789.12', expected: '123,456,789 ETH' },
+    { amount: 0.5, expected: '0.5 ETH' },
+    { amount: 'not-a-number', expected: '0 ETH' },
   ])('formats $amount as $expected', ({ amount, expected }) => {
-    const result = formatTokenAmount(amount);
+    const result = formatBridgeTokenAmount(amount, 'ETH');
 
     expect(result).toBe(expected);
   });
@@ -202,9 +202,20 @@ describe('formatTokenAmount', () => {
   it('formats in the app language', () => {
     setLocale('de-DE');
 
-    const result = formatTokenAmount(1234.5);
+    const result = formatBridgeTokenAmount(1234.5, 'ETH');
 
-    expect(result).toBe('1.234,5');
+    expect(result).toBe('1.234,5 ETH');
+  });
+});
+
+describe('token amount without a symbol', () => {
+  it('formats a plain rounded number when the symbol is missing', () => {
+    expect(formatBridgeTokenAmount('1234.56789999', undefined)).toBe(
+      '1,234.5679',
+    );
+    expect(formatMinimumReceived('1234.56789999', undefined)).toBe(
+      '1,234.5678',
+    );
   });
 });
 

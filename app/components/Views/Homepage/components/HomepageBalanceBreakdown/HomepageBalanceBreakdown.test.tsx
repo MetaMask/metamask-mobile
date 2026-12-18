@@ -77,15 +77,6 @@ jest.mock('react-redux', () => ({
   useSelector: jest.fn(),
 }));
 
-jest.mock('../../../../hooks/useFormatters', () => ({
-  getAppLocale: jest.requireActual('../../../../hooks/useFormatters')
-    .getAppLocale,
-  useFormatters: () => ({
-    formatCurrency: (value: number, currency: string) =>
-      `${currency.toUpperCase()} ${value.toFixed(2)}`,
-  }),
-}));
-
 jest.mock('../../../../hooks/useAnalytics/useAnalytics', () => ({
   useAnalytics: () => ({
     trackEvent: mockTrackEvent,
@@ -388,7 +379,7 @@ describe('HomepageBalanceBreakdown', () => {
     expect(
       getByTestId(HomepageBalanceBreakdownTestIds.ROW('money')).props
         .accessibilityLabel,
-    ).toBe('Money, USD 10.00, 20%, 4.1% APY');
+    ).toBe('Money, $10.00, 20%, 4.1% APY');
     expect(
       getByTestId(HomepageBalanceBreakdownTestIds.PERCENTAGE('money')),
     ).toHaveTextContent('20%');
@@ -397,7 +388,7 @@ describe('HomepageBalanceBreakdown', () => {
     ).toBeOnTheScreen();
     expect(
       getByTestId(HomepageBalanceBreakdownTestIds.VALUE('money')),
-    ).toHaveTextContent('USD 10.00');
+    ).toHaveTextContent('$10.00');
     expect(
       getByTestId(HomepageBalanceBreakdownTestIds.MONEY_BUY),
     ).toBeOnTheScreen();
@@ -408,14 +399,14 @@ describe('HomepageBalanceBreakdown', () => {
     expect(
       getByTestId(HomepageBalanceBreakdownTestIds.HERO).props
         .accessibilityLabel,
-    ).toContain('USD 50.00');
+    ).toContain('$50.00');
     expect(
       getByTestId(HomepageBalanceBreakdownTestIds.HERO).props.accessibilityHint,
     ).toBe('Hide total balance');
     expect(
       getByTestId(HomepageBalanceBreakdownTestIds.ROW('tokens')).props
         .accessibilityLabel,
-    ).toBe('Tokens, USD 20.00, 20%');
+    ).toBe('Tokens, $20.00, 20%');
     expect(
       getByTestId(HomepageBalanceBreakdownTestIds.ROW('tokens')),
     ).toHaveStyle({
@@ -426,7 +417,7 @@ describe('HomepageBalanceBreakdown', () => {
     expect(
       getByTestId(HomepageBalanceBreakdownTestIds.ROW('perps')).props
         .accessibilityLabel,
-    ).toBe('Perps, USD 10.00, 20%');
+    ).toBe('Perps, $10.00, 20%');
   });
 
   it('localizes balance percentages and APY numbers', () => {
@@ -564,7 +555,7 @@ describe('HomepageBalanceBreakdown', () => {
 
     expect(
       getByTestId(WalletViewSelectorsIDs.TOTAL_BALANCE_TEXT),
-    ).toHaveTextContent('USD 50.00');
+    ).toHaveTextContent('$50.00');
   });
 
   it('renders an incomplete aggregate without treating an error as loading', () => {
@@ -581,7 +572,7 @@ describe('HomepageBalanceBreakdown', () => {
 
     expect(
       getByTestId(WalletViewSelectorsIDs.TOTAL_BALANCE_TEXT),
-    ).toHaveTextContent('USD 50.00');
+    ).toHaveTextContent('$50.00');
   });
 
   it('shows a muted zero without a delta while the aggregate is loading', () => {
@@ -597,7 +588,7 @@ describe('HomepageBalanceBreakdown', () => {
 
     expect(
       getByTestId(WalletViewSelectorsIDs.TOTAL_BALANCE_TEXT),
-    ).toHaveTextContent('USD 0.00');
+    ).toHaveTextContent('$0.00');
     expect(
       queryByTestId(HomepageBalanceBreakdownTestIds.HERO_DELTA_AMOUNT),
     ).not.toBeOnTheScreen();
@@ -608,7 +599,7 @@ describe('HomepageBalanceBreakdown', () => {
 
     expect(
       getByTestId(WalletViewSelectorsIDs.TOTAL_BALANCE_TEXT),
-    ).toHaveTextContent('USD 50.00');
+    ).toHaveTextContent('$50.00');
 
     jest.mocked(useBalanceBreakdown).mockReturnValue({
       ...breakdown,
@@ -621,7 +612,7 @@ describe('HomepageBalanceBreakdown', () => {
 
     expect(
       getByTestId(WalletViewSelectorsIDs.TOTAL_BALANCE_TEXT),
-    ).toHaveTextContent('USD 75.00');
+    ).toHaveTextContent('$75.00');
   });
 
   it('renders the experiment empty state for a settled zero portfolio', () => {
@@ -669,7 +660,7 @@ describe('HomepageBalanceBreakdown', () => {
     ).toBeOnTheScreen();
     expect(
       getByTestId(HomepageBalanceBreakdownTestIds.VALUE('money')),
-    ).toHaveTextContent('USD 0.00');
+    ).toHaveTextContent('$0.00');
     const moneyAddButton = getByTestId(
       HomepageBalanceBreakdownTestIds.MONEY_BUY,
     );
@@ -678,7 +669,7 @@ describe('HomepageBalanceBreakdown', () => {
     expect(
       getByTestId(HomepageBalanceBreakdownTestIds.ROW('money')).props
         .accessibilityLabel,
-    ).toBe('Money, USD 0.00, 0%');
+    ).toBe('Money, $0.00, 0%');
   });
 
   it('initiates a Money deposit when the Add button is pressed', () => {
@@ -732,7 +723,7 @@ describe('HomepageBalanceBreakdown', () => {
     ).toBeOnTheScreen();
   });
 
-  it('renders less than one percent for a non-zero rounded percentage', () => {
+  it('renders a share under one percent with two decimals', () => {
     jest.mocked(useBalanceBreakdown).mockReturnValue({
       ...breakdown,
       slices: {
@@ -748,10 +739,10 @@ describe('HomepageBalanceBreakdown', () => {
 
     expect(
       getByTestId(HomepageBalanceBreakdownTestIds.PERCENTAGE('tokens')),
-    ).toHaveTextContent('<1%');
+    ).toHaveTextContent('0.40%');
   });
 
-  it('renders less than zero for a positive fiat value that rounds to zero', () => {
+  it('renders the minimum threshold for a positive fiat value under one cent', () => {
     jest.mocked(useBalanceBreakdown).mockReturnValue({
       ...breakdown,
       slices: {
@@ -766,11 +757,11 @@ describe('HomepageBalanceBreakdown', () => {
 
     expect(
       getByTestId(HomepageBalanceBreakdownTestIds.VALUE('tokens')),
-    ).toHaveTextContent('<USD 0.00');
+    ).toHaveTextContent('<$0.01');
     expect(
       getByTestId(HomepageBalanceBreakdownTestIds.ROW('tokens')).props
         .accessibilityLabel,
-    ).toContain('<USD 0.00');
+    ).toContain('<$0.01');
   });
 
   it('renders the Money APY loading slot', () => {
@@ -992,7 +983,7 @@ describe('HomepageBalanceBreakdown', () => {
 
     const { getByTestId, queryByText } = render(<HomepageBalanceBreakdown />);
 
-    expect(queryByText('USD 20.00')).not.toBeOnTheScreen();
+    expect(queryByText('$20.00')).not.toBeOnTheScreen();
     expect(queryByText('20%')).not.toBeOnTheScreen();
     expect(
       getByTestId(HomepageBalanceBreakdownTestIds.HERO).props
@@ -1014,7 +1005,7 @@ describe('HomepageBalanceBreakdown', () => {
 
     expect(
       getByTestId(WalletViewSelectorsIDs.TOTAL_BALANCE_TEXT),
-    ).toHaveTextContent('USD 50.00');
+    ).toHaveTextContent('$50.00');
   });
 
   it('does not expose proportional allocation while privacy mode is enabled', () => {

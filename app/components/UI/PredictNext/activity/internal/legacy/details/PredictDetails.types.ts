@@ -1,6 +1,6 @@
-import I18n, { strings } from '../../../../../../../../locales/i18n';
+import { strings } from '../../../../../../../../locales/i18n';
 import type { ActivityListItem } from '../../../../../../../util/activity-adapters';
-import { getIntlDateTimeFormatter } from '../../../../../../../util/intl';
+import { getFormatters } from '../../../../../../hooks/useFormatters';
 
 type PredictActivityType =
   | 'predictionsAddFunds'
@@ -21,11 +21,11 @@ export type PredictSettlementListItem = Extract<
 
 /** Formats a timestamp as a date in the app language ("Dec 10, 2025"). */
 export function formatPredictDate(timestamp: number): string {
-  return getIntlDateTimeFormatter(I18n.locale, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(new Date(timestamp));
+  return getFormatters().formatDateTime(timestamp, {
+    hour: undefined,
+    minute: undefined,
+    hour12: undefined,
+  });
 }
 
 export function getPredictFundsCtaLabel(

@@ -83,7 +83,7 @@ const FeaturedCarouselCardFooter: React.FC<FeaturedCarouselCardFooterProps> = ({
         color={TextColor.TextAlternative}
         numberOfLines={1}
       >
-        ${formatVolume(totalVolume)} {strings('predict.volume_abbreviated')}
+        {formatVolume(totalVolume)} {strings('predict.volume_abbreviated')}
       </Text>
     </Box>
   </Box>

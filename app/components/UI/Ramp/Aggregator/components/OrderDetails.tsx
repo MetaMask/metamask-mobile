@@ -35,7 +35,7 @@ import { trackBlockExplorerLinkClicked } from '../../../../../util/analytics/ext
 import { PROVIDER_LINKS } from '../types';
 import Account from './Account';
 import { FIAT_ORDER_STATES } from '../../../../../constants/on-ramp';
-import { getOrderAmount, isSellFiatOrder } from '../utils';
+import { isSellFiatOrder } from '../utils';
 import ListItem from '../../../../../component-library/components/List/ListItem';
 import ListItemColumn, {
   WidthType,
@@ -292,14 +292,17 @@ const OrderDetails: React.FC<Props> = ({ order }: Props) => {
   );
   const styles = createStyles(colors);
   const date = createdAt && toDateFormat(createdAt);
-  const renderAmount = getOrderAmount(order);
   const amountOut = Number(amount) - Number(cryptoFee);
 
   const exchangeRate =
     (order.data as Order)?.exchangeRate ??
     Number(amountOut) / Number(cryptoAmount);
   const providerName = getProviderName(order.provider, data);
-  const { formatCurrency, formatCurrencyWithMinThreshold } = useFormatters();
+  const { formatCurrency, formatCurrencyWithMinThreshold, formatTokenAmount } =
+    useFormatters();
+  const tokenAmount = cryptoAmount
+    ? formatTokenAmount(Number(cryptoAmount), cryptocurrency) || '...'
+    : '...';
   // An empty string would become 0 through Number(), so treat it as missing.
   const formatFiat = (value: number | string | undefined) =>
     (currency && value !== '' && formatCurrency(Number(value), currency)) ||
@@ -361,7 +364,7 @@ const OrderDetails: React.FC<Props> = ({ order }: Props) => {
               ...styles.textCenter,
             }}
           >
-            {renderAmount} {cryptocurrency}
+            {tokenAmount}
           </Text>
           <Text
             variant={TextVariant.BodySM}

@@ -129,8 +129,7 @@ describe('ChartTooltip', () => {
       const textElements = getAllByTestId('svg-text');
       const timestampText = textElements[0].children[0];
 
-      expect(typeof timestampText).toBe('string');
-      expect(timestampText).toContain('at');
+      expect(timestampText).toBe('Dec 31, 8:00 PM');
     });
   });
 

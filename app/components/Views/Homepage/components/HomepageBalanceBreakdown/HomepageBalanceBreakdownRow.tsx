@@ -31,11 +31,9 @@ import { strings } from '../../../../../../locales/i18n';
 import ModalSafeAreaProvider from '../../../../../component-library/components-temp/ModalSafeAreaProvider';
 import { Skeleton } from '../../../../../component-library/components-temp/Skeleton';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
-import { formatWithThreshold } from '../../../../../util/assets';
-import { getIntlNumberFormatter } from '../../../../../util/intl';
 import Logger from '../../../../../util/Logger';
 import { useTheme } from '../../../../../util/theme';
-import { getAppLocale, useFormatters } from '../../../../hooks/useFormatters';
+import { useFormatters } from '../../../../hooks/useFormatters';
 import DottedUnderline from '../../../../UI/DottedUnderline';
 import {
   COMPONENT_NAMES,
@@ -130,28 +128,28 @@ const HomepageBalanceBreakdownRow = ({
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const privacyMode = useSelector(selectPrivacyMode);
   const { colors } = useTheme();
-  const { formatCurrency } = useFormatters();
+  const { formatCurrency, formatNumber, formatPercentWithMinThreshold } =
+    useFormatters();
   const errorSheetRef = useRef<BottomSheetRef>(null);
   const [isErrorSheetVisible, setIsErrorSheetVisible] = useState(false);
   const isLoading = slice.status === 'loading';
   const hasError = slice.status === 'error';
   const isMoneyRow = slice.key === 'money';
   // A subtotal is displayable, but not a complete allocation percentage.
+  // Whole percents from 1% up; smaller shares keep the default decimals so they never round to 0%.
   const percentageLabel =
     slice.status !== 'ready'
       ? null
-      : formatWithThreshold(slice.percentOfTotal, 0.01, getAppLocale(), {
-          style: 'percent',
-          maximumFractionDigits: 0,
-        });
-  const formattedValue = formatCurrency(slice.valueFiat, userCurrency);
-  const zeroValue = formatCurrency(0, userCurrency);
+      : formatPercentWithMinThreshold(
+          slice.percentOfTotal,
+          slice.percentOfTotal === 0 || Math.abs(slice.percentOfTotal) >= 0.01
+            ? { minimumFractionDigits: 0, maximumFractionDigits: 0 }
+            : undefined,
+        );
   const displayValue =
     slice.status === 'error' || slice.status === 'ineligible'
       ? '—'
-      : slice.valueFiat > 0 && formattedValue === zeroValue
-        ? `<${formattedValue}`
-        : formattedValue;
+      : formatCurrency(slice.valueFiat, userCurrency, { minThreshold: true });
   const valueColor =
     hasSliceValue[slice.status] && slice.valueFiat === 0
       ? TextColor.TextAlternative
@@ -159,9 +157,7 @@ const HomepageBalanceBreakdownRow = ({
   const moneyApy = slice.apyPercent;
   const formattedMoneyApy =
     moneyApy !== undefined
-      ? getIntlNumberFormatter(getAppLocale(), {
-          maximumFractionDigits: 1,
-        }).format(moneyApy)
+      ? formatNumber(moneyApy, { maximumFractionDigits: 1 })
       : undefined;
   const apyLabel =
     formattedMoneyApy !== undefined

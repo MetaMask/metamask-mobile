@@ -140,7 +140,7 @@ const PredictMarketOutcomeComponent: React.FC<PredictMarketOutcomeProps> = ({
             {getTitle()}
           </Text>
           <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
-            ${getVolumeDisplay()} {strings('predict.volume_abbreviated')}
+            {getVolumeDisplay()} {strings('predict.volume_abbreviated')}
           </Text>
         </Box>
         {isClosed && outcomeToken ? (

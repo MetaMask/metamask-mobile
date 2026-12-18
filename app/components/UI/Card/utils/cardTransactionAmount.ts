@@ -20,12 +20,12 @@ export function formatNetworkFeeLabel(
   if (!Number.isFinite(num)) {
     return `${feeAmount.value} ${symbol}`;
   }
-  const { formatToken } = getFormatters(getAppLocale());
-  // Zero and negative fees also show the floor.
-  if (num < 0.01) {
-    return `<${formatToken(0.01, symbol, TWO_DECIMALS)}`;
-  }
-  return formatToken(num, symbol, { ...TWO_DECIMALS, useGrouping: false });
+  // Zero and negative fees also show the floor, so they go in as a tiny positive.
+  return getFormatters(getAppLocale()).formatToken(
+    num > 0 ? num : Number.MIN_VALUE,
+    symbol,
+    { ...TWO_DECIMALS, useGrouping: false, minThreshold: 0.01 },
+  );
 }
 
 export function formatNetworkFeeUsd(
@@ -50,6 +50,7 @@ export function formatCardAmount(
   isDebit?: boolean,
 ): string {
   const numericValue = Number(amount.value);
+  // Fallback text and token codes only: fiat gets its sign from the formatter.
   const sign = isDebit === undefined ? '' : isDebit ? '-' : '+';
 
   if (!Number.isFinite(numericValue)) {
@@ -60,17 +61,19 @@ export function formatCardAmount(
   // API data: the currency can be missing despite the type.
   const currency = amount.currency?.toUpperCase() ?? '';
 
-  // Format the absolute value and apply our own debit/credit sign.
   if (!INTL_CURRENCY_CODE.test(currency) || isCryptoDisplayCurrency(currency)) {
     // Token codes like USDC or ETH: keep the decimals the API sent, even as a number.
     const unsigned = String(amount.value).trim().replace(/^[-+]/u, '');
     return `${sign}${formatCardRawBalance(unsigned, amount.currency ?? '')}`;
   }
 
-  const formatted = getFormatters(getAppLocale()).formatCurrency(
-    Math.abs(numericValue),
+  const magnitude = Math.abs(numericValue);
+  return getFormatters(getAppLocale()).formatCurrency(
+    isDebit ? -magnitude : magnitude,
     currency,
-    { currencyDisplay: 'narrowSymbol' },
+    {
+      currencyDisplay: 'narrowSymbol',
+      signDisplay: isDebit === undefined ? 'auto' : 'always',
+    },
   );
-  return `${sign}${formatted}`;
 }

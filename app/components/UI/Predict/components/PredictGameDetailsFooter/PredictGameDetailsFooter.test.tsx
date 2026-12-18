@@ -17,10 +17,10 @@ jest.mock('../../../../../../locales/i18n', () => ({
   locale: 'en',
   strings: jest.fn((key: string, params?: Record<string, string>) => {
     if (
-      key === 'predict.game_details_footer.volume_display' &&
+      key === 'predict.game_details_footer.volume_display_formatted' &&
       params?.volume
     ) {
-      return `$${params.volume} Vol`;
+      return `${params.volume} Vol`;
     }
     if (key === 'predict.game_details_footer.pick_a_winner') {
       return 'Pick a winner';
@@ -245,7 +245,7 @@ describe('PredictGameDetailsFooter', () => {
 
       renderWithProvider(<PredictGameDetailsFooter {...props} />);
 
-      expect(screen.getByText('$130.49k Vol')).toBeOnTheScreen();
+      expect(screen.getByText('$130.49K Vol')).toBeOnTheScreen();
     });
 
     it('renders volume for small amounts', () => {

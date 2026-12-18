@@ -14,7 +14,7 @@ import {
   RewardAnimationState,
   REWARDS_ICON_STATE_MACHINE_NAME,
 } from '../../hooks/useRewardsAnimation';
-import { getFormatters } from '../../../../hooks/useFormatters';
+import { useFormatters } from '../../../../hooks/useFormatters';
 import styleSheet from './index.styles';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires, import-x/no-commonjs
@@ -32,7 +32,6 @@ const RewardsIconAnimation = require('../../../../../animations/rewards_icon_ani
  * @param width - Rive icon width (default: 20)
  * @param state - Animation state (Loading | ErrorState | Idle)
  * @param infoOnPress - Callback for info icon press (shown in error state)
- * @param locale - Locale for number formatting (default: the app language)
  * @param formatOptions - Intl.NumberFormat options for customizing number display
  */
 interface RewardPointsAnimationProps {
@@ -45,7 +44,6 @@ interface RewardPointsAnimationProps {
   width?: number;
   state?: RewardAnimationState;
   infoOnPress?: () => void;
-  locale?: string;
   formatOptions?: Intl.NumberFormatOptions;
 }
 
@@ -58,16 +56,16 @@ const RewardPointsAnimation: React.FC<RewardPointsAnimationProps> = ({
   width = 16,
   state = RewardAnimationState.Idle,
   infoOnPress,
-  locale,
   formatOptions,
 }) => {
   const theme = useTheme();
   const isErrorState = state === RewardAnimationState.ErrorState;
 
+  const { formatNumber } = useFormatters();
+
   const formatPoints = useCallback(
-    (points: number) =>
-      getFormatters(locale).formatNumber(points, formatOptions),
-    [locale, formatOptions],
+    (points: number) => formatNumber(points, formatOptions),
+    [formatNumber, formatOptions],
   );
 
   // Format the display value

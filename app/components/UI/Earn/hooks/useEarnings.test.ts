@@ -267,9 +267,9 @@ describe('useEarnings', () => {
 
     expect(result.current).toEqual({
       annualRewardRate: '5.0%',
-      lifetimeRewards: '< 0.00001 stETH',
+      lifetimeRewards: '<0.00001 stETH',
       lifetimeRewardsFiat: '$0.00',
-      estimatedAnnualEarnings: '< 0.00001 stETH',
+      estimatedAnnualEarnings: '<0.00001 stETH',
       estimatedAnnualEarningsFiat: '$0.00',
       isLoadingEarningsData: false,
       hasEarnPooledStakes: true,

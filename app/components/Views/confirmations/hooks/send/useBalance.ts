@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 
 import { hexToBN } from '../../../../../util/number';
 import { AssetType, TokenStandard } from '../../types/token';
-import { formatToFixedDecimals, fromHexWithDecimals } from '../../utils/send';
+import { fromHexWithDecimals } from '../../utils/send';
 import { useSendContext } from '../../context/send-context';
 
 export const useBalance = () => {
@@ -23,8 +23,8 @@ export const useBalance = () => {
     }
     const rawBalanceHex = (asset as AssetType)?.rawBalance ?? '0x0';
     return {
-      balance: formatToFixedDecimals(
-        fromHexWithDecimals(rawBalanceHex, (asset as AssetType)?.decimals),
+      balance: fromHexWithDecimals(
+        rawBalanceHex,
         (asset as AssetType)?.decimals,
       ),
       decimals: (asset as AssetType)?.decimals,

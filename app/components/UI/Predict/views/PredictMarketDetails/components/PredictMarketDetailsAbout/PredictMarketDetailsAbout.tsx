@@ -1,7 +1,7 @@
 import React, { memo } from 'react';
 import { Pressable } from 'react-native';
-import I18n, { strings } from '../../../../../../../../locales/i18n';
-import { getIntlDateTimeFormatter } from '../../../../../../../util/intl';
+import { strings } from '../../../../../../../../locales/i18n';
+import { getFormatters } from '../../../../../../hooks/useFormatters';
 import {
   Box,
   BoxFlexDirection,
@@ -24,12 +24,14 @@ export interface PredictMarketDetailsAboutProps {
   onPolymarketResolution: () => void;
 }
 
-// Intl throws on an invalid date, which would crash the screen.
 const formatEndDate = (endDate?: string): string => {
-  const date = new Date(endDate ?? '');
-  return isNaN(date.getTime())
-    ? 'N/A'
-    : getIntlDateTimeFormatter(I18n.locale).format(date);
+  const formatted = getFormatters().formatDateTime(endDate ?? '', {
+    month: 'numeric',
+    hour: undefined,
+    minute: undefined,
+    hour12: undefined,
+  });
+  return formatted === '' ? 'N/A' : formatted;
 };
 
 interface AboutRowProps {
@@ -77,7 +79,7 @@ const PredictMarketDetailsAbout = memo(
         <AboutRow
           icon={IconName.Chart}
           label={strings('predict.market_details.volume')}
-          value={`$${formatVolume(market?.outcomes[0].volume || 0)}`}
+          value={formatVolume(market?.outcomes[0].volume || 0)}
         />
         <AboutRow
           icon={IconName.Clock}

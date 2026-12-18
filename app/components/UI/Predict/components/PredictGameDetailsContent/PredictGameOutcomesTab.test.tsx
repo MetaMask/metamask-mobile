@@ -1215,7 +1215,7 @@ describe('PredictGameOutcomesTab', () => {
       expect(mockCapturedCards).toHaveLength(1);
       expect(mockCapturedCards[0].buttonLayout).toBe('inlineNoSeparator');
       expect(mockCapturedCards[0].testID).toBe('halftime-moneyline');
-      expect(mockCapturedCards[0].subtitle).toBe('$15k Vol');
+      expect(mockCapturedCards[0].subtitle).toBe('$15K Vol');
     });
 
     it('renders MoneylineCard when flat group has only one outcome with moneyline type', () => {

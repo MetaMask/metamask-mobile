@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { Circle, G, Line, Text as SvgText } from 'react-native-svg';
-import dayjs from 'dayjs';
 import { useTheme } from '../../../../../util/theme';
+import { getFormatters } from '../../../../hooks/useFormatters';
 import { formatPercentage } from '../../utils/format';
 import { ChartTooltipProps } from './PredictGameChart.types';
 import {
@@ -23,7 +23,10 @@ import {
 } from './PredictGameChart.constants';
 
 const formatTimestamp = (timestamp: number): string =>
-  dayjs(timestamp).format('MMM D [at] h:mm A');
+  getFormatters().formatDateTime(timestamp, {
+    year: undefined,
+    hour12: undefined,
+  });
 
 const ChartTooltip: React.FC<ChartTooltipProps> = ({
   x,

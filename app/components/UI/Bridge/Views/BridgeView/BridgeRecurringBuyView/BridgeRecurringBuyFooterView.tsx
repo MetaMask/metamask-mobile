@@ -21,7 +21,7 @@ import {
 import { strings } from '../../../../../../../locales/i18n';
 import { SwapsRecurringBuyConfirmButton } from '../../../components/SwapsRecurringBuyConfirmButton/index.tsx';
 import { BridgeViewSelectorsIDs } from '../BridgeView.testIds';
-import { formatTokenAmount } from '../../../utils/currencyUtils';
+import { formatBridgeTokenAmount } from '../../../utils/currencyUtils';
 import { parsePositiveInteger } from '../../../utils/recurringSchedule';
 
 interface BridgeRecurringBuyFooterViewProps {
@@ -63,7 +63,7 @@ export const BridgeRecurringBuyFooterView = ({
     sourceToken?.symbol &&
     destinationTokenSymbol
       ? {
-          source: `${formatTokenAmount(sourceAmount)} ${sourceToken.symbol}`,
+          source: formatBridgeTokenAmount(sourceAmount, sourceToken.symbol),
           destination: destinationTokenSymbol,
           interval:
             parsedEveryValue === 1

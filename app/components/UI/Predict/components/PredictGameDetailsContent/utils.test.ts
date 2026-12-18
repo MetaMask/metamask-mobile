@@ -575,7 +575,7 @@ describe('PredictGameDetailsContent utils', () => {
 
   describe('buildSubtitle', () => {
     it.each([
-      [50000, '$50k Vol'],
+      [50000, '$50K Vol'],
       [2500000, '$2.5M Vol'],
     ])('formats volume %i as %s', (volume, expected) => {
       expect(buildSubtitle(createOutcome({ volume }))).toBe(expected);
@@ -589,7 +589,7 @@ describe('PredictGameDetailsContent utils', () => {
         createOutcome({ volume: 20000 }),
       ];
 
-      expect(buildMoneylineSubtitle(outcomes)).toBe('$30k Vol');
+      expect(buildMoneylineSubtitle(outcomes)).toBe('$30K Vol');
     });
   });
 

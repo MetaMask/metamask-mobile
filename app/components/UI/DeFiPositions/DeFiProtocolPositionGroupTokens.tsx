@@ -5,7 +5,6 @@ import Text, {
   TextColor,
   TextVariant,
 } from '../../../component-library/components/Texts/Text';
-import { formatWithThreshold } from '../../../util/assets';
 import { strings } from '../../../../locales/i18n';
 import SensitiveText, {
   SensitiveTextLength,
@@ -13,7 +12,7 @@ import SensitiveText, {
 import DeFiAvatarWithBadge from './DeFiAvatarWithBadge';
 import styleSheet from './DeFiProtocolPositionGroupTokens.styles';
 import { PositionType } from './position-types';
-import { getAppLocale, getLocaleLanguageCode } from '../../hooks/useFormatters';
+import { useFormatters } from '../../hooks/useFormatters';
 import { useStyles } from '../../hooks/useStyles';
 import { getTokenAvatarUrl } from './get-token-avatar-url';
 
@@ -50,6 +49,7 @@ const DeFiProtocolPositionGroupTokens: React.FC<
   currency = 'USD',
 }: DeFiProtocolPositionGroupTokensProps) => {
   const { styles } = useStyles(styleSheet, undefined);
+  const { formatCurrency, formatToken } = useFormatters();
 
   if (tokens.length === 0) {
     return null;
@@ -97,15 +97,10 @@ const DeFiProtocolPositionGroupTokens: React.FC<
               length={SensitiveTextLength.Medium}
             >
               {token.marketValue
-                ? formatWithThreshold(
-                    token.marketValue,
-                    0.01,
-                    getLocaleLanguageCode(),
-                    {
-                      style: 'currency',
-                      currency,
-                    },
-                  )
+                ? formatCurrency(token.marketValue, currency, {
+                    minThreshold: true,
+                    currencyDisplay: 'narrowSymbol',
+                  })
                 : null}
             </SensitiveText>
             <SensitiveText
@@ -114,11 +109,11 @@ const DeFiProtocolPositionGroupTokens: React.FC<
               isHidden={privacyMode}
               length={SensitiveTextLength.Short}
             >
-              {formatWithThreshold(token.balance, 0.00001, getAppLocale(), {
+              {formatToken(token.balance, token.symbol, {
+                minThreshold: 0.00001,
                 minimumFractionDigits: 0,
                 maximumFractionDigits: 5,
-              })}{' '}
-              {token.symbol}
+              })}
             </SensitiveText>
           </View>
         </View>

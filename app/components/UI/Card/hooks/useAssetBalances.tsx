@@ -26,8 +26,7 @@ import { TOKEN_BALANCE_LOADING } from '../../Tokens/constants';
 import { safeFormatChainIdToHex } from '../util/safeFormatChainIdToHex';
 import { TokenI } from '../../Tokens/types';
 import { MarketDataDetails } from '@metamask/assets-controllers';
-import { formatWithThreshold } from '../../../../util/assets';
-import I18n from '../../../../../locales/i18n';
+import { getAppLocale, getFormatters } from '../../../hooks/useFormatters';
 import { deriveBalanceFromAssetMarketDetails } from '../../Tokens/util';
 import { buildTokenIconUrl } from '../util/buildTokenIconUrl';
 import {
@@ -185,6 +184,12 @@ export interface AssetBalanceInfo {
   /** Spendable amount could not be read. Distinct from a known zero. */
   isUnavailable?: boolean;
 }
+
+const formatFiatBalance = (value: number, currency: string): string =>
+  getFormatters(getAppLocale()).formatCurrency(value, currency, {
+    currencyDisplay: 'narrowSymbol',
+    minThreshold: 0.01,
+  });
 
 const formatRawTokenBalance = (balance: string, symbol?: string | null) =>
   formatCardTokenBalance(Number.parseFloat(balance.replace(',', '.')), symbol);
@@ -428,14 +433,9 @@ export const useAssetBalances = (
           ),
         );
 
-        const balanceFiat = formatWithThreshold(
+        const balanceFiat = formatFiatBalance(
           balanceFiatCalculation,
-          0.01,
-          I18n.locale,
-          {
-            style: 'currency',
-            currency: currentCurrency?.toUpperCase() || 'USD',
-          },
+          currentCurrency?.toUpperCase() || 'USD',
         );
 
         return { balanceFiat, rawFiatNumber: balanceFiatCalculation };
@@ -445,10 +445,10 @@ export const useAssetBalances = (
       const balanceNum = parseFloat(balanceToUse.replace(',', '.'));
       if (balanceNum === 0 || isNaN(balanceNum)) {
         // Show $0.00 for zero balances
-        const balanceFiat = formatWithThreshold(0, 0.01, I18n.locale, {
-          style: 'currency',
-          currency: currentCurrency?.toUpperCase() || 'USD',
-        });
+        const balanceFiat = formatFiatBalance(
+          0,
+          currentCurrency?.toUpperCase() || 'USD',
+        );
 
         return {
           balanceFiat,
@@ -478,14 +478,9 @@ export const useAssetBalances = (
         balanceToFiatNumber(normalizedBalance, conversionRate, tokenPrice),
       );
 
-      const balanceFiat = formatWithThreshold(
+      const balanceFiat = formatFiatBalance(
         balanceFiatCalculation,
-        0.01,
-        I18n.locale,
-        {
-          style: 'currency',
-          currency: currentCurrency?.toUpperCase() || 'USD',
-        },
+        currentCurrency?.toUpperCase() || 'USD',
       );
 
       return { balanceFiat, rawFiatNumber: balanceFiatCalculation };
@@ -511,14 +506,9 @@ export const useAssetBalances = (
         const proportionalFiat =
           (balanceToUseNum / walletBalanceNum) * walletBalanceFiatNum;
 
-        const balanceFiat = formatWithThreshold(
+        const balanceFiat = formatFiatBalance(
           proportionalFiat,
-          0.01,
-          I18n.locale,
-          {
-            style: 'currency',
-            currency: currentCurrency?.toUpperCase() || 'USD',
-          },
+          currentCurrency?.toUpperCase() || 'USD',
         );
 
         return { balanceFiat, rawFiatNumber: proportionalFiat };
@@ -568,14 +558,9 @@ export const useAssetBalances = (
           if (fiatAmount === undefined) {
             return { balanceFiat: '', rawFiatNumber: undefined };
           }
-          const balanceFiat = formatWithThreshold(
+          const balanceFiat = formatFiatBalance(
             fiatAmount,
-            0.01,
-            I18n.locale,
-            {
-              style: 'currency',
-              currency: currentCurrency?.toUpperCase() || 'USD',
-            },
+            currentCurrency?.toUpperCase() || 'USD',
           );
           return { balanceFiat, rawFiatNumber: fiatAmount };
         }
@@ -591,10 +576,10 @@ export const useAssetBalances = (
           // Check if balance is zero
           const balanceNum = parseFloat(balanceToUse.replace(',', '.'));
           if (balanceNum === 0 || isNaN(balanceNum)) {
-            const balanceFiat = formatWithThreshold(0, 0.01, I18n.locale, {
-              style: 'currency',
-              currency: currentCurrency?.toUpperCase() || 'USD',
-            });
+            const balanceFiat = formatFiatBalance(
+              0,
+              currentCurrency?.toUpperCase() || 'USD',
+            );
             return { balanceFiat, rawFiatNumber: 0 };
           }
 
@@ -618,15 +603,7 @@ export const useAssetBalances = (
           const currencyToUse =
             originalCurrencyCode || currentCurrency?.toUpperCase() || 'USD';
 
-          const balanceFiat = formatWithThreshold(
-            rawFiatNumber,
-            0.01,
-            I18n.locale,
-            {
-              style: 'currency',
-              currency: currencyToUse,
-            },
-          );
+          const balanceFiat = formatFiatBalance(rawFiatNumber, currencyToUse);
 
           return { balanceFiat, rawFiatNumber };
         }
@@ -642,10 +619,10 @@ export const useAssetBalances = (
           // Check if balance is zero
           const balanceNum = parseFloat(balanceToUse.replace(',', '.'));
           if (balanceNum === 0 || isNaN(balanceNum)) {
-            const balanceFiat = formatWithThreshold(0, 0.01, I18n.locale, {
-              style: 'currency',
-              currency: currentCurrency?.toUpperCase() || 'USD',
-            });
+            const balanceFiat = formatFiatBalance(
+              0,
+              currentCurrency?.toUpperCase() || 'USD',
+            );
             return { balanceFiat, rawFiatNumber: 0 };
           }
 
@@ -669,15 +646,7 @@ export const useAssetBalances = (
           const currencyToUse =
             originalCurrencyCode || currentCurrency?.toUpperCase() || 'USD';
 
-          const balanceFiat = formatWithThreshold(
-            rawFiatNumber,
-            0.01,
-            I18n.locale,
-            {
-              style: 'currency',
-              currency: currencyToUse,
-            },
-          );
+          const balanceFiat = formatFiatBalance(rawFiatNumber, currencyToUse);
 
           return { balanceFiat, rawFiatNumber };
         }
@@ -732,14 +701,9 @@ export const useAssetBalances = (
           derivedBalance.balanceFiat !== 'tokenBalanceLoading' &&
           derivedBalance.balanceFiatCalculation !== undefined
         ) {
-          const balanceFiat = formatWithThreshold(
+          const balanceFiat = formatFiatBalance(
             derivedBalance.balanceFiatCalculation,
-            0.01,
-            I18n.locale,
-            {
-              style: 'currency',
-              currency: currentCurrency?.toUpperCase() || 'USD',
-            },
+            currentCurrency?.toUpperCase() || 'USD',
           );
 
           return {
@@ -765,10 +729,10 @@ export const useAssetBalances = (
       const balanceNum = parseFloat(balanceToUse.replace(',', '.'));
       if (balanceNum === 0 || isNaN(balanceNum)) {
         // Show $0.00 for zero balances
-        const balanceFiat = formatWithThreshold(0, 0.01, I18n.locale, {
-          style: 'currency',
-          currency: currentCurrency?.toUpperCase() || 'USD',
-        });
+        const balanceFiat = formatFiatBalance(
+          0,
+          currentCurrency?.toUpperCase() || 'USD',
+        );
 
         return {
           balanceFiat,
@@ -868,15 +832,7 @@ export const useAssetBalances = (
       }
       if (liveMoney.state === 'ready') {
         const { musdBalance } = liveMoney;
-        const balanceFiat = formatWithThreshold(
-          musdBalance,
-          0.01,
-          I18n.locale,
-          {
-            style: 'currency',
-            currency: 'USD',
-          },
-        );
+        const balanceFiat = formatFiatBalance(musdBalance, 'USD');
         const balanceAmount = musdBalance.toString();
         map.set(tokenKey, {
           asset: buildAssetObject(
@@ -991,10 +947,7 @@ export const useAssetBalances = (
             vmusdToMusdRate !== undefined
               ? safeBalance * vmusdToMusdRate
               : safeBalance;
-          balanceFiat = formatWithThreshold(musdBalance, 0.01, I18n.locale, {
-            style: 'currency',
-            currency: 'USD',
-          });
+          balanceFiat = formatFiatBalance(musdBalance, 'USD');
           rawFiatNumber = musdBalance;
         }
       }

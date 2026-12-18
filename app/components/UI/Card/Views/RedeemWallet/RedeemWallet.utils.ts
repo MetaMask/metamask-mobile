@@ -15,17 +15,24 @@ const ZERO = new BigNumber(0);
 export const formatCurrency = (raw: string): string =>
   CURRENCY_DISPLAY_MAP[raw.toLowerCase()] ?? raw.toUpperCase();
 
-/** Truncates to DISPLAY_PRECISION and shows 2 to DISPLAY_PRECISION decimals in the app language ("1.20", German "1,20"). */
-export const formatAmount = (value: string | number): string => {
+/** Truncates to DISPLAY_PRECISION and shows 2 to DISPLAY_PRECISION decimals with the symbol in the app language ("1.20 mUSD", German "1,20 mUSD"). */
+export const formatAmount = (
+  value: string | number,
+  symbol: string,
+): string => {
   const parsedValue = safeParseBigNumber(value);
   const truncated = parsedValue.isFinite()
     ? parsedValue.decimalPlaces(DISPLAY_PRECISION, BigNumber.ROUND_FLOOR)
     : ZERO;
-  return getFormatters(getAppLocale()).formatNumber(truncated.toNumber(), {
-    minimumFractionDigits: DISPLAY_PRECISION - 2,
-    maximumFractionDigits: DISPLAY_PRECISION,
-    useGrouping: false,
-  });
+  return getFormatters(getAppLocale()).formatToken(
+    truncated.toNumber(),
+    symbol,
+    {
+      minimumFractionDigits: DISPLAY_PRECISION - 2,
+      maximumFractionDigits: DISPLAY_PRECISION,
+      useGrouping: false,
+    },
+  );
 };
 
 const roundFeeUpToDisplayPrecision = (fee: string | number): BigNumber => {

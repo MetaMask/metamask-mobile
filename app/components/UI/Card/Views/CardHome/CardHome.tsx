@@ -45,7 +45,7 @@ import type { AppNavigationProp } from '../../../../../core/NavigationService/ty
 import { useSelector } from 'react-redux';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
 import Engine from '../../../../../core/Engine';
-import I18n, { strings } from '../../../../../../locales/i18n';
+import { strings } from '../../../../../../locales/i18n';
 import {
   selectIsCardAuthenticated,
   selectHasCard,
@@ -124,7 +124,7 @@ import CardHomeStatusView, {
 import CardActionsButtons from './components/CardActionsButtons';
 import CardBalanceDisplay from './components/CardBalanceDisplay';
 import CardMessageBox from '../../components/CardMessageBox/CardMessageBox';
-import { formatWithThreshold } from '../../../../../util/assets';
+import { getAppLocale, getFormatters } from '../../../../hooks/useFormatters';
 import { formatCardRawBalance } from '../../util/formatCardTokenBalance';
 import { selectCurrentCurrency } from '../../../../../selectors/currencyRateController';
 import CardImageSection from './components/CardImageSection';
@@ -591,10 +591,11 @@ const CardHome = () => {
 
     if (creditIncludedInBalance) {
       const combined = (rawFiatNumber ?? 0) + (credit.creditFiatNumber ?? 0);
-      return formatWithThreshold(combined, 0.01, I18n.locale, {
-        style: 'currency',
-        currency: currentCurrency?.toUpperCase() || 'USD',
-      });
+      return getFormatters(getAppLocale()).formatCurrency(
+        combined,
+        currentCurrency?.toUpperCase() || 'USD',
+        { currencyDisplay: 'narrowSymbol', minThreshold: 0.01 },
+      );
     }
 
     return balanceFiat;
@@ -608,10 +609,11 @@ const CardHome = () => {
 
   const refundFiatLabel = useMemo(() => {
     if (credit.creditFiatNumber !== undefined) {
-      return formatWithThreshold(credit.creditFiatNumber, 0.01, I18n.locale, {
-        style: 'currency',
-        currency: currentCurrency?.toUpperCase() || 'USD',
-      });
+      return getFormatters(getAppLocale()).formatCurrency(
+        credit.creditFiatNumber,
+        currentCurrency?.toUpperCase() || 'USD',
+        { currencyDisplay: 'narrowSymbol', minThreshold: 0.01 },
+      );
     }
     return formatCardRawBalance(
       credit.creditBalance,

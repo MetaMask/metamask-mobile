@@ -1,11 +1,6 @@
 import I18n from '../../../../../locales/i18n';
 import { formatBalanceAtPrice, formatSignedPercent } from './liveBalanceFormat';
 
-jest.mock('../../../hooks/useFormatters', () => ({
-  ...jest.requireActual('../../../hooks/useFormatters'),
-  getLocaleLanguageCode: (): string => 'en-US',
-}));
-
 describe('formatBalanceAtPrice', () => {
   it('multiplies the token amount by the unit price', () => {
     expect(formatBalanceAtPrice(0.00009, 2065.64, 'usd')).toBe('$0.19');
@@ -14,6 +9,10 @@ describe('formatBalanceAtPrice', () => {
   it('returns undefined when the unit price is missing', () => {
     expect(formatBalanceAtPrice(1, undefined, 'usd')).toBeUndefined();
     expect(formatBalanceAtPrice(1, 0, 'usd')).toBeUndefined();
+  });
+
+  it('shows a nonzero value below one cent as under the threshold', () => {
+    expect(formatBalanceAtPrice(0.000001, 2065.64, 'usd')).toBe('<$0.01');
   });
 
   it('returns undefined when the amount is missing', () => {

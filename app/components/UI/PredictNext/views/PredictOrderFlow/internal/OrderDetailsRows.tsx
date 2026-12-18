@@ -12,6 +12,7 @@ import type { PredictDecimal, PredictOrderPreview } from '../../../types';
 import { formatCents } from '../../../utils/formatCents';
 import { formatContractCount } from '../../../utils/formatShares';
 import { formatFeeUsd, formatUsd } from '../../../utils/formatUsd';
+import { getFormatters } from '../../../../../hooks/useFormatters';
 
 import { PredictOrderFlowTestIds } from './PredictOrderFlow.testIds';
 
@@ -25,8 +26,10 @@ export const formatOdds = (price?: PredictDecimal): string | undefined => {
   if (!percent.isFinite()) {
     return undefined;
   }
-  const rounded = percent.decimalPlaces(1);
-  return `${rounded.toFixed(rounded.isInteger() ? 0 : 1)}%`;
+  return getFormatters().formatNumber(
+    percent.decimalPlaces(1).shiftedBy(-2).toNumber(),
+    { style: 'percent', maximumFractionDigits: 1 },
+  );
 };
 
 interface FeeRowProps {

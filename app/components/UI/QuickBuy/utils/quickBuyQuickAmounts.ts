@@ -1,3 +1,4 @@
+import { NumberFormatPresets } from '@metamask/client-utils';
 import { getFormatters } from '../../../hooks/useFormatters';
 
 /** USD anchor set for buy quick-amount pills (Swap Next Figma). */
@@ -36,7 +37,7 @@ const ZERO_DECIMAL_CURRENCIES = new Set([
   'XPF',
 ]);
 
-/** Minimum magnitude before pill labels switch from full currency format to K/M. */
+/** Minimum magnitude before pill labels switch to compact notation. */
 const COMPACT_PILL_LABEL_THRESHOLD = 1_000;
 
 /** Intl options for pill labels — no grouping separators so "$250" fits in-row. */
@@ -99,35 +100,10 @@ function formatPillCurrency(value: number, currency: string): string {
   );
 }
 
-function formatCompactMagnitude(value: number): string {
-  const abs = Math.abs(value);
-
-  if (abs >= 1_000_000) {
-    const compact = abs / 1_000_000;
-    const formatted =
-      compact % 1 === 0 ? String(compact) : String(Number(compact.toFixed(1)));
-    return `${formatted}M`;
-  }
-
-  if (abs >= 1_000) {
-    const compact = abs / 1_000;
-    const formatted =
-      compact % 1 === 0 ? String(compact) : String(Number(compact.toFixed(1)));
-    return `${formatted}K`;
-  }
-
-  return String(abs);
-}
-
 /**
- * Pill label for a buy quick-amount. Uses compact K/M notation once the amount
- * is ≥ 1000 so four pills fit in a single row without truncation (including
- * custom presets on smaller-denomination currencies like USD/EUR). The
- * committed `value` is always the full amount — only display is abbreviated.
- *
- * Compact labels reuse `formatCurrency` as a template so the currency symbol
- * stays in the same locale-aware position as non-compact pills (prefix or
- * suffix), instead of always forcing a prefix via `getCurrencySymbol`.
+ * Pill label for a buy quick-amount. Uses compact notation once the amount is
+ * at least 1000 so four pills fit in a single row without truncation. The
+ * committed `value` is always the full amount; only display is abbreviated.
  */
 export function formatQuickBuyPillLabel(
   value: number,
@@ -138,12 +114,10 @@ export function formatQuickBuyPillLabel(
     return formatPillCurrency(value, normalizedCurrency);
   }
 
-  // `useGrouping: false` keeps the template number as a plain digit string
-  // ("1000" / "1000000") so we can swap it for the compact magnitude while
-  // preserving whatever symbol placement the locale uses.
-  const templateValue = Math.abs(value) >= 1_000_000 ? 1_000_000 : 1_000;
-  const template = formatPillCurrency(templateValue, normalizedCurrency);
-  return template.replace(String(templateValue), formatCompactMagnitude(value));
+  return getFormatters().formatCurrency(value, normalizedCurrency, {
+    ...NumberFormatPresets.compact,
+    maximumFractionDigits: 1,
+  });
 }
 
 export interface BuyQuickAmountOption {

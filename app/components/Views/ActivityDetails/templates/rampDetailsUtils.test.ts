@@ -2,6 +2,7 @@ import type { RampsOrder } from '@metamask/ramps-controller';
 import type { FiatOrder } from '../../../../reducers/fiatOrders/types';
 import I18n from '../../../../../locales/i18n';
 import {
+  formatRampActivityDate,
   formatRampActivityFiatAmount,
   formatRampActivityFiatTotal,
   formatShortRampOrderId,
@@ -145,6 +146,31 @@ describe('rampDetailsUtils', () => {
       I18n.locale = 'de';
 
       expect(formatRampActivityFiatAmount(1234.5, 'EUR')).toBe('1.234,50 €');
+    });
+  });
+
+  describe('formatRampActivityDate', () => {
+    const originalLocale = I18n.locale;
+    const createdAt = Date.UTC(2025, 11, 10, 15, 34);
+
+    afterEach(() => {
+      I18n.locale = originalLocale;
+    });
+
+    it('formats the date and time in the app language', () => {
+      I18n.locale = 'en';
+
+      expect(formatRampActivityDate(createdAt)).toBe(
+        'Dec 10, 2025 at 10:34 AM',
+      );
+    });
+
+    it('falls back to English when the app has no translation for the device language', () => {
+      I18n.locale = 'fa-IR';
+
+      expect(formatRampActivityDate(createdAt)).toBe(
+        'Dec 10, 2025 at 10:34 AM',
+      );
     });
   });
 

@@ -19,8 +19,11 @@ import {
   TOKEN_BALANCE_LOADING,
   TOKEN_BALANCE_LOADING_UPPERCASE,
 } from '../../../../Tokens/constants';
-import I18n, { strings } from '../../../../../../../locales/i18n';
-import { formatWithThreshold } from '../../../../../../util/assets';
+import { strings } from '../../../../../../../locales/i18n';
+import {
+  getAppLocale,
+  getFormatters,
+} from '../../../../../hooks/useFormatters';
 import type { MoneyBalanceDisplayState } from '../../../../Money/types';
 import { formatCardTokenBalance } from '../../../util/formatCardTokenBalance';
 
@@ -52,9 +55,8 @@ export const formatCardHomeZeroBalance = (currentCurrency?: string): string => {
     typeof currentCurrency === 'string' && currentCurrency.trim() !== ''
       ? currentCurrency.trim().toUpperCase()
       : 'USD';
-  return formatWithThreshold(0, 0.01, I18n.locale ?? 'en-US', {
-    style: 'currency',
-    currency,
+  return getFormatters(getAppLocale()).formatCurrency(0, currency, {
+    currencyDisplay: 'narrowSymbol',
   });
 };
 

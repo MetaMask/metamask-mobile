@@ -3,6 +3,7 @@ import { render, fireEvent } from '@testing-library/react-native';
 import { TextVariant } from '@metamask/design-system-react-native';
 import RewardPointsAnimation, { RewardAnimationState } from './index';
 import { useRewardsAnimation } from '../../hooks/useRewardsAnimation';
+import I18n from '../../../../../../locales/i18n';
 
 jest.mock('../../hooks/useRewardsAnimation', () => ({
   useRewardsAnimation: jest.fn(),
@@ -212,17 +213,21 @@ describe('RewardPointsAnimation', () => {
       expect(getByText('1,234')).toBeOnTheScreen();
     });
 
-    it('formats numbers with custom locale', () => {
+    it('formats numbers in the app language', () => {
       mockUseRewardsAnimation.mockReturnValue({
         ...mockHookReturn,
         displayValue: 1234,
       });
+      const originalLocale = I18n.locale;
+      I18n.locale = 'de';
 
-      const { getByText } = render(
-        <RewardPointsAnimation value={1234} locale="de-DE" />,
-      );
+      try {
+        const { getByText } = render(<RewardPointsAnimation value={1234} />);
 
-      expect(getByText('1.234')).toBeOnTheScreen();
+        expect(getByText('1.234')).toBeOnTheScreen();
+      } finally {
+        I18n.locale = originalLocale;
+      }
     });
 
     it('formats numbers with custom format options', () => {
@@ -500,11 +505,9 @@ describe('RewardPointsAnimation', () => {
 
   describe('performance', () => {
     it('memoizes number formatter correctly', () => {
-      const { rerender } = render(
-        <RewardPointsAnimation value={1000} locale="en-US" />,
-      );
+      const { rerender } = render(<RewardPointsAnimation value={1000} />);
 
-      rerender(<RewardPointsAnimation value={1000} locale="en-US" />);
+      rerender(<RewardPointsAnimation value={1000} />);
 
       expect(mockUseRewardsAnimation).toHaveBeenCalledTimes(2);
     });

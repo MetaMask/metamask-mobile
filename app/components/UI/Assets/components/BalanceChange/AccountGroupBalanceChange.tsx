@@ -27,16 +27,13 @@ const AccountGroupBalanceChange = ({
 }: AccountGroupBalanceChangeProps) => {
   const { styles } = useStyles(styleSheet, {});
   const { formatCurrency } = useFormatters();
-  const amountText = useMemo(() => {
-    const formattedAmount = formatCurrency(
-      amountChangeInUserCurrency,
-      userCurrency,
-    );
-    const signedAmount =
-      amountChangeInUserCurrency >= 0 ? `+${formattedAmount}` : formattedAmount;
-    // Trailing space separates the fiat amount from the percentage sibling.
-    return `${signedAmount} `;
-  }, [amountChangeInUserCurrency, userCurrency, formatCurrency]);
+  const amountText = useMemo(
+    () =>
+      formatCurrency(amountChangeInUserCurrency, userCurrency, {
+        signDisplay: 'always',
+      }),
+    [amountChangeInUserCurrency, userCurrency, formatCurrency],
+  );
 
   const privacyMode = useSelector(selectPrivacyMode);
   const percentText = `(${formatSignedPercent(percentChange)})`;
@@ -54,7 +51,7 @@ const AccountGroupBalanceChange = ({
         variant={TextVariant.BodyMDMedium}
         testID={FORMATTED_VALUE_PRICE_TEST_ID}
       >
-        {amountText}
+        {amountText}{' '}
       </SensitiveText>
       <SensitiveText
         isHidden={Boolean(privacyMode)}

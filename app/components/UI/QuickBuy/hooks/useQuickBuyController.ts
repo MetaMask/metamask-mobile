@@ -1011,8 +1011,7 @@ export function useQuickBuyController(
     const amount = activeQuote?.quote?.dest?.minAmountNormalized;
     const symbol = destToken?.symbol;
     if (!amount || !symbol) return '-';
-    const formatted = formatMinimumReceived(amount);
-    return `${formatted} ${symbol}`;
+    return formatMinimumReceived(amount, symbol);
   }, [activeQuote, destToken]);
 
   const minReceivedTokenAmount = activeQuote?.quote?.dest?.minAmountNormalized;

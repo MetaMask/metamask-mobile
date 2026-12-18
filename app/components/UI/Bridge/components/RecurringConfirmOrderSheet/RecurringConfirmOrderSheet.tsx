@@ -25,7 +25,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { DiscountType } from '@metamask/bridge-controller';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import I18n, { strings } from '../../../../../../locales/i18n';
+import { strings } from '../../../../../../locales/i18n';
 import {
   selectDestToken,
   selectRecurringPriceRange,
@@ -34,7 +34,6 @@ import {
   selectSourceAmount,
   selectSourceToken,
 } from '../../../../../core/redux/slices/bridge';
-import { getIntlNumberFormatter } from '../../../../../util/intl';
 import { getNetworkImageSource } from '../../../../../util/networks';
 import { Skeleton } from '../../../../../component-library/components-temp/Skeleton';
 import { useBridgeQuoteDataContext } from '../../hooks/useBridgeQuoteData/BridgeQuoteDataContext';
@@ -42,7 +41,8 @@ import { useFeeDisclaimer } from '../../hooks/useFeeDisclaimer';
 import useIsInsufficientBalance from '../../hooks/useInsufficientBalance';
 import { useHasSufficientGas } from '../../hooks/useHasSufficientGas';
 import type { BridgeToken } from '../../types';
-import { formatTokenAmount } from '../../utils/currencyUtils';
+import { formatBridgeTokenAmount } from '../../utils/currencyUtils';
+import { useFormatters } from '../../../../hooks/useFormatters';
 import { getTokenImageSource } from '../../utils';
 import { multiplyAmountByCount } from '../../utils/recurringConfirmTotals';
 import {
@@ -188,7 +188,7 @@ function formatTokenAmountValue(
     return '--';
   }
 
-  return `${formatTokenAmount(amount)} ${symbol}`;
+  return formatBridgeTokenAmount(amount, symbol);
 }
 
 const RecurringConfirmOrderSheet = ({
@@ -203,6 +203,7 @@ const RecurringConfirmOrderSheet = ({
   goBack,
 }: RecurringConfirmOrderSheetProps) => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
+  const { formatNumber } = useFormatters();
   const sheetRef = useRef<BottomSheetRef>(null);
   const sourceAmount = useSelector(selectSourceAmount);
   const sourceToken = useSelector(selectSourceToken);
@@ -266,12 +267,13 @@ const RecurringConfirmOrderSheet = ({
     sourceToken?.symbol,
   );
   const estReceivingPerOrder = destTokenAmount
-    ? formatTokenAmount(destTokenAmount)
+    ? formatBridgeTokenAmount(destTokenAmount, destToken?.symbol)
     : '--';
   const estReceivingAllOrders =
     destTokenAmount && repeat !== undefined
-      ? formatTokenAmount(
+      ? formatBridgeTokenAmount(
           multiplyAmountByCount(destTokenAmount, repeat) ?? destTokenAmount,
+          destToken?.symbol,
         )
       : '--';
   const priceRangeToken = priceRange
@@ -289,10 +291,10 @@ const RecurringConfirmOrderSheet = ({
     fiatToUsdRate !== undefined &&
     Number.isFinite(fiatToUsdRate) &&
     fiatToUsdRate > 0
-      ? getIntlNumberFormatter(I18n.locale, {
+      ? formatNumber(1 / fiatToUsdRate, {
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,
-        }).format(1 / fiatToUsdRate)
+        })
       : '--';
 
   const nativeToken = useMemo(
@@ -394,11 +396,7 @@ const RecurringConfirmOrderSheet = ({
         <Box className="mx-4 my-2 h-px bg-muted" />
         <ConfirmOrderRow
           label={strings('bridge.recurring.est_receiving_per_order')}
-          value={
-            destToken?.symbol
-              ? `${estReceivingPerOrder} ${destToken.symbol}`
-              : estReceivingPerOrder
-          }
+          value={estReceivingPerOrder}
           testID={
             RecurringConfirmOrderSheetSelectorsIDs.EST_RECEIVING_PER_ORDER
           }
@@ -420,11 +418,7 @@ const RecurringConfirmOrderSheet = ({
         />
         <ConfirmOrderRow
           label={strings('bridge.recurring.est_receiving_all_orders')}
-          value={
-            destToken?.symbol
-              ? `${estReceivingAllOrders} ${destToken.symbol}`
-              : estReceivingAllOrders
-          }
+          value={estReceivingAllOrders}
           testID={
             RecurringConfirmOrderSheetSelectorsIDs.EST_RECEIVING_ALL_ORDERS
           }

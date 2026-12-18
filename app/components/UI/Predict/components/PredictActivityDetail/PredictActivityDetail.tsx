@@ -3,8 +3,8 @@ import type { AppNavigationProp } from '../../../../../core/NavigationService/ty
 import React, { useMemo, useEffect } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
-import I18n, { strings } from '../../../../../../locales/i18n';
-import { getIntlDateTimeFormatter } from '../../../../../util/intl';
+import { strings } from '../../../../../../locales/i18n';
+import { getFormatters } from '../../../../hooks/useFormatters';
 import Text, {
   TextColor,
   TextVariant,
@@ -127,11 +127,14 @@ const PredictActivityDetails: React.FC<PredictActivityDetailProps> = () => {
           : rawTimestamp * 1000
         : undefined;
     const formattedDate = timestampMs
-      ? getIntlDateTimeFormatter(I18n.locale, {
+      ? getFormatters().formatDateTime(timestampMs, {
           month: 'short',
           day: 'numeric',
           year: 'numeric',
-        }).format(new Date(timestampMs))
+          hour: undefined,
+          minute: undefined,
+          hour12: undefined,
+        })
       : strings('predict.transactions.not_available');
 
     const marketTitleRaw =

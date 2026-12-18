@@ -271,7 +271,7 @@ describe('PredictDetailsChart utils', () => {
         expect(result).toContain('AM');
       });
 
-      it('handles timestamp with zero seconds', () => {
+      it('returns an empty label for a zero timestamp', () => {
         const timestamp = 0;
 
         const result = formatPriceHistoryLabel(
@@ -279,7 +279,7 @@ describe('PredictDetailsChart utils', () => {
           PredictPriceHistoryInterval.ONE_MONTH,
         );
 
-        expect(result).toMatch(/^[A-Z][a-z]{2}\s\d{1,2}$/);
+        expect(result).toBe('');
       });
 
       it('handles large milliseconds timestamp', () => {

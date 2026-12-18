@@ -1,4 +1,5 @@
 import React from 'react';
+import type { ReactTestInstance } from 'react-test-renderer';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import AccountGroupBalanceChange from './AccountGroupBalanceChange';
 import {
@@ -28,6 +29,9 @@ const baseState = {
   },
 };
 
+const childrenText = (node: ReactTestInstance): string =>
+  [node.props.children].flat().join('');
+
 const renderBalanceChange = (
   props: React.ComponentProps<typeof AccountGroupBalanceChange>,
   state = baseState,
@@ -37,7 +41,7 @@ const getAmountText = (
   ...args: Parameters<typeof renderBalanceChange>
 ): string => {
   const { getByTestId } = renderBalanceChange(...args);
-  return String(getByTestId(FORMATTED_VALUE_PRICE_TEST_ID).props.children);
+  return childrenText(getByTestId(FORMATTED_VALUE_PRICE_TEST_ID));
 };
 
 const getPercentText = (
@@ -65,7 +69,7 @@ describe('AccountGroupBalanceChange', () => {
       expect(value).toBeDefined();
       expect(percent).toBeDefined();
       expect(String(percent.props.children)).toMatch(/^\(\+/);
-      expect(String(value.props.children)).toContain('+');
+      expect(childrenText(value)).toContain('+');
     });
 
     it('renders grouped thousands for large positive USD amounts', () => {
@@ -77,7 +81,7 @@ describe('AccountGroupBalanceChange', () => {
 
       const value = getByTestId(FORMATTED_VALUE_PRICE_TEST_ID);
       const percent = getByTestId(FORMATTED_PERCENTAGE_TEST_ID);
-      expect(String(value.props.children)).toBe('+$1,234.56 ');
+      expect(childrenText(value)).toBe('+$1,234.56 ');
       expect(String(percent.props.children)).toMatch(/^\(\+/);
     });
 
@@ -90,7 +94,7 @@ describe('AccountGroupBalanceChange', () => {
 
       const value = getByTestId(FORMATTED_VALUE_PRICE_TEST_ID);
       const percent = getByTestId(FORMATTED_PERCENTAGE_TEST_ID);
-      expect(String(value.props.children)).toContain('+');
+      expect(childrenText(value)).toContain('+');
       expect(String(percent.props.children)).toMatch(/^\(\+/);
     });
   });
@@ -106,7 +110,7 @@ describe('AccountGroupBalanceChange', () => {
       const value = getByTestId(FORMATTED_VALUE_PRICE_TEST_ID);
       const percent = getByTestId(FORMATTED_PERCENTAGE_TEST_ID);
       expect(String(percent.props.children)).toMatch(/^\(-/);
-      expect(String(value.props.children)).toBe('-$1.23 ');
+      expect(childrenText(value)).toBe('-$1.23 ');
     });
 
     it('renders grouped thousands for large negative USD amounts', () => {
@@ -118,7 +122,7 @@ describe('AccountGroupBalanceChange', () => {
 
       const value = getByTestId(FORMATTED_VALUE_PRICE_TEST_ID);
       const percent = getByTestId(FORMATTED_PERCENTAGE_TEST_ID);
-      expect(String(value.props.children)).toBe('-$5,678.90 ');
+      expect(childrenText(value)).toBe('-$5,678.90 ');
       expect(String(percent.props.children)).toMatch(/^\(-/);
     });
 
@@ -131,7 +135,7 @@ describe('AccountGroupBalanceChange', () => {
 
       const value = getByTestId(FORMATTED_VALUE_PRICE_TEST_ID);
       const percent = getByTestId(FORMATTED_PERCENTAGE_TEST_ID);
-      expect(String(value.props.children)).toBe('-$0.05 ');
+      expect(childrenText(value)).toBe('-$0.05 ');
       expect(String(percent.props.children)).toMatch(/^\(-/);
     });
   });
@@ -146,7 +150,7 @@ describe('AccountGroupBalanceChange', () => {
 
       const value = getByTestId(FORMATTED_VALUE_PRICE_TEST_ID);
       const percent = getByTestId(FORMATTED_PERCENTAGE_TEST_ID);
-      expect(String(value.props.children)).toContain('0');
+      expect(childrenText(value)).toContain('0');
       expect(String(percent.props.children)).toMatch(/^\(\+0/);
     });
 
@@ -159,7 +163,7 @@ describe('AccountGroupBalanceChange', () => {
 
       const value = getByTestId(FORMATTED_VALUE_PRICE_TEST_ID);
       const percent = getByTestId(FORMATTED_PERCENTAGE_TEST_ID);
-      expect(String(value.props.children)).toContain('+');
+      expect(childrenText(value)).toContain('+');
       expect(String(percent.props.children)).toMatch(/^\(\+/);
     });
   });
@@ -191,7 +195,7 @@ describe('AccountGroupBalanceChange', () => {
       const percent = getByTestId(FORMATTED_PERCENTAGE_TEST_ID);
 
       // Values should be hidden with 10 dots per portfolio spec
-      expect(String(value.props.children)).toMatch(/^••••••••••$/);
+      expect(childrenText(value)).toMatch(/^••••••••••$/);
       expect(String(percent.props.children)).toMatch(/^••••••••••$/);
     });
 
@@ -208,7 +212,7 @@ describe('AccountGroupBalanceChange', () => {
       const value = getByTestId(FORMATTED_VALUE_PRICE_TEST_ID);
       const percent = getByTestId(FORMATTED_PERCENTAGE_TEST_ID);
 
-      expect(String(value.props.children)).toContain('12.34');
+      expect(childrenText(value)).toContain('12.34');
       expect(String(percent.props.children)).toContain('5.67');
     });
   });

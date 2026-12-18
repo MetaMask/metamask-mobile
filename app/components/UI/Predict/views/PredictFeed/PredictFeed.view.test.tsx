@@ -601,7 +601,7 @@ describe('PredictFeed', () => {
       expect(within(ethereumCard).getByText('42%')).toBeOnTheScreen();
       expect(within(ethereumCard).getByText('Yes')).toBeOnTheScreen();
       expect(within(ethereumCard).getByText('No')).toBeOnTheScreen();
-      expect(within(ethereumCard).getByText('$250k Vol.')).toBeOnTheScreen();
+      expect(within(ethereumCard).getByText('$250K Vol.')).toBeOnTheScreen();
 
       getMarketsSpy.mockRestore();
     });

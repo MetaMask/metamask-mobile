@@ -340,7 +340,7 @@ const PredictMarketMultiple: React.FC<PredictMarketMultipleProps> = ({
               numberOfLines={1}
               style={tw.style('flex-shrink min-w-0')}
             >
-              ${totalVolumeDisplay} {strings('predict.volume_abbreviated')}
+              {totalVolumeDisplay} {strings('predict.volume_abbreviated')}
             </Text>
             {market.recurrence && market.recurrence !== Recurrence.NONE && (
               <Box

@@ -10,6 +10,16 @@ import {
   useCurrencyConversions,
 } from './useCurrencyConversions';
 
+let mockFormatterLocale = 'en';
+
+jest.mock('../../../../hooks/useFormatters', () => {
+  const { createFormatters } = jest.requireActual('@metamask/client-utils');
+  return {
+    ...jest.requireActual('../../../../hooks/useFormatters'),
+    getFormatters: () => createFormatters({ locale: mockFormatterLocale }),
+  };
+});
+
 jest.mock('../gas/useGasFeeEstimates', () => ({
   useGasFeeEstimates: () => ({
     gasFeeEstimates: { medium: { suggestedMaxFeePerGas: 1.5 } },
@@ -83,8 +93,12 @@ describe('getFiatValueFn', () => {
 });
 
 describe('getNarrowCurrencyAffix', () => {
+  afterEach(() => {
+    mockFormatterLocale = 'en';
+  });
+
   it('puts the US dollar narrow symbol before the amount', () => {
-    expect(getNarrowCurrencyAffix('usd', 'en')).toEqual({
+    expect(getNarrowCurrencyAffix('usd')).toEqual({
       prefix: '$',
       suffix: '',
     });
@@ -99,7 +113,7 @@ describe('getNarrowCurrencyAffix', () => {
     });
 
     try {
-      expect(getNarrowCurrencyAffix('usd', 'en')).toEqual({
+      expect(getNarrowCurrencyAffix('usd')).toEqual({
         prefix: '$',
         suffix: '',
       });
@@ -112,28 +126,36 @@ describe('getNarrowCurrencyAffix', () => {
   });
 
   it('puts the euro narrow symbol after the amount for French', () => {
-    const affix = getNarrowCurrencyAffix('eur', 'fr');
+    mockFormatterLocale = 'fr';
+
+    const affix = getNarrowCurrencyAffix('eur');
 
     expect(affix.prefix).toBe('');
     expect(affix.suffix).toMatch(/^\s€$/u);
   });
 
   it('puts the dollar symbol before the amount for Persian native digits', () => {
-    expect(getNarrowCurrencyAffix('usd', 'fa')).toEqual({
+    mockFormatterLocale = 'fa';
+
+    expect(getNarrowCurrencyAffix('usd')).toEqual({
       prefix: '$',
       suffix: '',
     });
   });
 
   it('puts the dollar symbol after the amount for Bengali native digits', () => {
-    expect(getNarrowCurrencyAffix('usd', 'bn')).toEqual({
+    mockFormatterLocale = 'bn';
+
+    expect(getNarrowCurrencyAffix('usd')).toEqual({
       prefix: '',
       suffix: '$',
     });
   });
 
   it('puts the narrow dollar symbol after Arabic-Indic digits', () => {
-    const affix = getNarrowCurrencyAffix('usd', 'ar-EG');
+    mockFormatterLocale = 'ar-EG';
+
+    const affix = getNarrowCurrencyAffix('usd');
 
     expect(affix.prefix).toBe('');
     expect(affix.suffix).toMatch(/^\sUS\$$/u);
@@ -159,6 +181,30 @@ describe('getFiatDisplayValueFn', () => {
         amount: '',
       }),
     ).toStrictEqual('$0.00');
+  });
+
+  it('formats a plain number with two decimals when there is no currency', () => {
+    expect(
+      getFiatDisplayValueFn({
+        conversionRate: 3890.556,
+        amount: '10',
+      }),
+    ).toStrictEqual('38,905.56');
+  });
+
+  it('formats the plain number in the app language', () => {
+    mockFormatterLocale = 'de';
+
+    try {
+      expect(
+        getFiatDisplayValueFn({
+          conversionRate: 3890.556,
+          amount: '10',
+        }),
+      ).toStrictEqual('38.905,56');
+    } finally {
+      mockFormatterLocale = 'en';
+    }
   });
 });
 

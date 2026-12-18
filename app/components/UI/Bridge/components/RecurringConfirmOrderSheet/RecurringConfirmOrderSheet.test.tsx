@@ -20,7 +20,7 @@ import type { RootState } from '../../../../../reducers';
 import { strings } from '../../../../../../locales/i18n';
 import RecurringConfirmOrderSheet from './RecurringConfirmOrderSheet';
 import { RecurringConfirmOrderSheetSelectorsIDs } from './RecurringConfirmOrderSheet.testIds';
-import { formatTokenAmount } from '../../utils/currencyUtils';
+import { formatBridgeTokenAmount } from '../../utils/currencyUtils';
 import { multiplyAmountByCount } from '../../utils/recurringConfirmTotals';
 import type { EIP7702UpgradeFee } from '../../hooks/useEIP7702UpgradeFee';
 
@@ -471,26 +471,26 @@ describe('RecurringConfirmOrderSheet', () => {
     expect(
       getByTestId(RecurringConfirmOrderSheetSelectorsIDs.PAYING_PER_ORDER),
     ).toHaveTextContent(
-      `${strings('bridge.recurring.paying_per_order')}${formatTokenAmount(sourceAmount)} ETH`,
+      `${strings('bridge.recurring.paying_per_order')}${formatBridgeTokenAmount(sourceAmount, 'ETH')}`,
     );
     expect(
       getByTestId(RecurringConfirmOrderSheetSelectorsIDs.PAYING_ALL_ORDERS),
     ).toHaveTextContent(
-      `${strings('bridge.recurring.paying_all_orders')}${formatTokenAmount(payingAll ?? sourceAmount)} ETH`,
+      `${strings('bridge.recurring.paying_all_orders')}${formatBridgeTokenAmount(payingAll ?? sourceAmount, 'ETH')}`,
     );
     expect(
       getByTestId(
         RecurringConfirmOrderSheetSelectorsIDs.EST_RECEIVING_PER_ORDER,
       ),
     ).toHaveTextContent(
-      `${strings('bridge.recurring.est_receiving_per_order')}${formatTokenAmount(destTokenAmount)} USDC`,
+      `${strings('bridge.recurring.est_receiving_per_order')}${formatBridgeTokenAmount(destTokenAmount, 'USDC')}`,
     );
     expect(
       getByTestId(
         RecurringConfirmOrderSheetSelectorsIDs.EST_RECEIVING_ALL_ORDERS,
       ),
     ).toHaveTextContent(
-      `${strings('bridge.recurring.est_receiving_all_orders')}${formatTokenAmount(receivingAll ?? destTokenAmount)} USDC`,
+      `${strings('bridge.recurring.est_receiving_all_orders')}${formatBridgeTokenAmount(receivingAll ?? destTokenAmount, 'USDC')}`,
     );
   });
 
@@ -652,14 +652,14 @@ describe('RecurringConfirmOrderSheet', () => {
         RecurringConfirmOrderSheetSelectorsIDs.EST_RECEIVING_PER_ORDER,
       ),
     ).toHaveTextContent(
-      `${strings('bridge.recurring.est_receiving_per_order')}-- USDC`,
+      `${strings('bridge.recurring.est_receiving_per_order')}--`,
     );
     expect(
       getByTestId(
         RecurringConfirmOrderSheetSelectorsIDs.EST_RECEIVING_ALL_ORDERS,
       ),
     ).toHaveTextContent(
-      `${strings('bridge.recurring.est_receiving_all_orders')}-- USDC`,
+      `${strings('bridge.recurring.est_receiving_all_orders')}--`,
     );
     expect(
       getByTestId(RecurringConfirmOrderSheetSelectorsIDs.NETWORK_FEE),
