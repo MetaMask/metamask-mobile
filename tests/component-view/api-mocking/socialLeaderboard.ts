@@ -168,9 +168,11 @@ function mockPreferences(options: NotificationPrefsOptions = {}): () => void {
     return Promise.resolve(preferences);
   });
   return () => {
-    call.mockReset();
     if (previous) {
-      call.mockImplementation(previous);
+      call.mockClear().mockImplementation(previous);
+    } else {
+      // An initially empty mock must not retain the preferences handler.
+      call.mockReset();
     }
   };
 }
@@ -388,7 +390,7 @@ export function getSocialRequestSpy(): SocialRequestSpy {
 }
 
 /** For AUS preference assertions only. */
-export function getLeaderboardMessengerSpy(): jest.SpyInstance<
+export function getLeaderboardMessengerSpy(): jest.Mock<
   unknown,
   [string, ...unknown[]]
 > {
