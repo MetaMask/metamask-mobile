@@ -1,9 +1,4 @@
-import { QueryClient } from '@tanstack/react-query';
-import {
-  Icon,
-  IconSize,
-  ToastSeverity,
-} from '@metamask/design-system-react-native';
+import { Icon, IconSize } from '@metamask/design-system-react-native';
 import React from 'react';
 import {
   AccessibilityInfo,
@@ -20,10 +15,12 @@ import {
   within,
 } from '@testing-library/react-native';
 import { StackActions } from '@react-navigation/native';
-import type { Position } from '@metamask/social-controllers';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createDeferredPromise } from '@metamask/utils';
+import { SocialApiError, type Position } from '#app/core/Social';
 import Routes from '../../../../constants/navigation/Routes';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
-import SocialPostComposerView from './SocialPostComposerView';
+import Composer from './SocialPostComposerView';
 import { SocialPostComposerViewSelectorsIDs } from './SocialPostComposerView.testIds';
 import { AddPositionBottomSheetSelectorsIDs } from './AddPositionBottomSheet.testIds';
 import { getPendingPostsSnapshot as readPins } from '../pendingPosts/pendingPostsStore';
@@ -147,9 +144,13 @@ const OPENED_FROM_OWN_PROFILE = {
 let mockNavigationState: unknown;
 const mockRefetch = jest.fn().mockResolvedValue(undefined);
 const mockCreateSwapComment = jest.fn();
-let mockClient: QueryClient;
-const getPendingPostsSnapshot = () => readPins(mockClient);
-const mockInvalidateQueries = jest.fn().mockResolvedValue(undefined);
+let queryClient: QueryClient;
+const getPendingPostsSnapshot = () => readPins(queryClient);
+const SocialPostComposerView = () => (
+  <QueryClientProvider client={queryClient}>
+    <Composer />
+  </QueryClientProvider>
+);
 const mockUseMyProfile = jest.fn();
 const linkedProfile = {
   profileId: 'current-user',
@@ -256,31 +257,17 @@ jest.mock('../../../../../locales/i18n', () => ({
     vars ? `${key}:${JSON.stringify(vars)}` : key,
 }));
 
-jest.mock('./createSwapCommentApi', () => ({
-  createSwapComment: (...args: unknown[]) => mockCreateSwapComment(...args),
-}));
-
-const mockReportSocialServiceFailure = jest.fn();
-jest.mock('../../../../util/social/socialServiceTelemetry', () => ({
-  ...jest.requireActual('../../../../util/social/socialServiceTelemetry'),
-  reportSocialServiceFailure: (...args: unknown[]) =>
-    mockReportSocialServiceFailure(...args),
-}));
-
-const mockInvalidateModerationStatus = jest.fn().mockResolvedValue(undefined);
-
+const mockScope = ['social', 1, 'current-user'] as const;
 jest.mock('#app/core/Social', () => ({
   ...jest.requireActual('#app/core/Social'),
-  invalidateModerationStatus: () => mockInvalidateModerationStatus(),
+  useSocialScope: () => mockScope,
+  getSocialScope: () => mockScope,
+  createSwapComment: (_client: QueryClient, body: unknown) =>
+    mockCreateSwapComment(body),
 }));
-
-jest.mock('../../../../core/ReactQueryService', () => ({
-  __esModule: true,
-  default: {
-    get queryClient() {
-      return mockClient;
-    },
-  },
+let mockLatency = 'UNKNOWN';
+jest.mock('#app/hooks/useNetworkLatency', () => ({
+  useNetworkLatency: () => mockLatency,
 }));
 
 describe('SocialPostComposerView', () => {
@@ -289,6 +276,7 @@ describe('SocialPostComposerView', () => {
     mockRouteParams = undefined;
     mockHardwareTier = 'HIGH';
     mockNetworkTier = 'WIFI';
+    mockLatency = 'UNKNOWN';
     mockNavigationState = OPENED_FROM_OWN_PROFILE;
     mockUseMyProfile.mockReturnValue({
       profile: linkedProfile,
@@ -297,8 +285,7 @@ describe('SocialPostComposerView', () => {
       refresh: jest.fn(),
     });
     jest.useFakeTimers();
-    mockClient = new QueryClient();
-    mockClient.invalidateQueries = mockInvalidateQueries;
+    queryClient = new QueryClient();
     mockCreateSwapComment.mockResolvedValue({
       uid: 'comment-1',
       commentText: 'this is alpha',
@@ -318,7 +305,7 @@ describe('SocialPostComposerView', () => {
   });
 
   afterEach(() => {
-    mockClient.clear();
+    queryClient.clear();
     jest.useRealTimers();
   });
 
@@ -726,9 +713,7 @@ describe('SocialPostComposerView', () => {
       const callbacks = listeners.get(eventName) ?? [];
       callbacks.push(callback as (event?: unknown) => void);
       listeners.set(eventName, callbacks);
-      return { remove: jest.fn() } as unknown as ReturnType<
-        typeof Keyboard.addListener
-      >;
+      return { remove: jest.fn() };
     });
 
     try {
@@ -880,9 +865,6 @@ describe('SocialPostComposerView', () => {
       });
     });
 
-    expect(mockInvalidateQueries).toHaveBeenCalledWith({
-      queryKey: ['social', expect.any(Number), null, 'feed'],
-    });
     expect(mockNavigate).toHaveBeenCalledWith(
       Routes.HOME_TABS,
       { screen: Routes.SOCIAL.TAB, params: { initialTab: 'trending' } },
@@ -958,33 +940,11 @@ describe('SocialPostComposerView', () => {
     expect(getPendingPostsSnapshot()).toHaveLength(0);
   });
 
-  it('refetches the moderation status when the post is refused with a 403', async () => {
-    mockCreateSwapComment.mockRejectedValue(
-      Object.assign(new Error('forbidden'), { httpStatus: 403 }),
-    );
-
-    renderWithProvider(<SocialPostComposerView />);
-    fireEvent.changeText(
-      screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
-      'this is alpha',
-    );
-    fireEvent.press(
-      screen.getByTestId(SocialPostComposerViewSelectorsIDs.POSITION_CHIP),
-    );
-    fireEvent.press(screen.getByTestId('position-row-ETH'));
-    fireEvent.press(
-      screen.getByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
-    );
-
-    await waitFor(() => {
-      expect(mockInvalidateModerationStatus).toHaveBeenCalled();
-    });
-    expect(mockDsToast).toHaveBeenCalled();
-  });
-
   it('stays on the composer and shows a toast when createSwapComment fails', async () => {
     const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
-    mockCreateSwapComment.mockRejectedValue(new Error('409'));
+    mockCreateSwapComment.mockRejectedValue(
+      new SocialApiError('timeout', false, 0),
+    );
 
     renderWithProvider(<SocialPostComposerView />);
 
@@ -1009,77 +969,64 @@ describe('SocialPostComposerView', () => {
     );
     expect(mockGoBack).not.toHaveBeenCalled();
     expect(getPendingPostsSnapshot()).toHaveLength(0);
-    expect(mockInvalidateQueries).not.toHaveBeenCalled();
     expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
       'post_failed',
-      expect.objectContaining({ asset: 'ETH', failure_reason: 'unknown' }),
-    );
-    expect(mockReportSocialServiceFailure).toHaveBeenCalledWith(
-      expect.any(Error),
-      expect.objectContaining({
-        surface: 'post_composer',
-        operation: 'create_comment',
-        endpoint: 'create_comment',
-        profileId: 'current-user',
-      }),
+      expect.objectContaining({ asset: 'ETH', failure_reason: 'timeout' }),
     );
   });
 
-  it('shows the post failure toast and reports to Sentry when creating a post takes longer than 7 seconds', async () => {
-    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
-    mockCreateSwapComment.mockImplementation(
-      () => new Promise(() => undefined),
-    );
+  it.each(['SLOW', 'UNKNOWN'])(
+    'keeps waiting beyond seven seconds with %s latency before announcing a dispatched timeout',
+    async (latency) => {
+      const announce = jest.spyOn(
+        AccessibilityInfo,
+        'announceForAccessibility',
+      );
+      const pending = createDeferredPromise<never>();
+      mockLatency = latency;
+      mockCreateSwapComment.mockReturnValueOnce(pending.promise);
 
-    renderWithProvider(<SocialPostComposerView />);
-    fireEvent.changeText(
-      screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
-      'this is alpha',
-    );
-    fireEvent.press(
-      screen.getByTestId(SocialPostComposerViewSelectorsIDs.POSITION_CHIP),
-    );
-    fireEvent.press(screen.getByTestId('position-row-ETH'));
-    fireEvent.press(
-      screen.getByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
-    );
+      renderWithProvider(<SocialPostComposerView />);
+      fireEvent.changeText(
+        screen.getByTestId(SocialPostComposerViewSelectorsIDs.INPUT),
+        'this is alpha',
+      );
+      fireEvent.press(
+        screen.getByTestId(SocialPostComposerViewSelectorsIDs.POSITION_CHIP),
+      );
+      fireEvent.press(screen.getByTestId('position-row-ETH'));
+      fireEvent.press(
+        screen.getByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
+      );
 
-    await act(async () => {
-      await jest.advanceTimersByTimeAsync(6999);
-    });
-    expect(mockDsToast).not.toHaveBeenCalled();
-    expect(mockReportSocialServiceFailure).not.toHaveBeenCalled();
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(7_001);
+      });
 
-    await act(async () => {
-      await jest.advanceTimersByTimeAsync(1);
-    });
-
-    expect(mockDsToast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        severity: ToastSeverity.Danger,
-        title: 'social_leaderboard.composer.post_failed',
-      }),
-    );
-    expect(announce).toHaveBeenCalledWith(
-      'social_leaderboard.composer.post_failed_announcement',
-    );
-    expect(mockReportSocialServiceFailure).toHaveBeenCalledTimes(1);
-    expect(mockReportSocialServiceFailure).toHaveBeenCalledWith(
-      expect.any(Error),
-      expect.objectContaining({
-        surface: 'post_composer',
-        operation: 'create_comment_timeout',
-        endpoint: 'create_comment',
-      }),
-    );
-    expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
-      'post_failed',
-      expect.objectContaining({ failure_reason: 'timeout' }),
-    );
-    expect(mockGoBack).not.toHaveBeenCalled();
-    expect(mockDispatch).not.toHaveBeenCalled();
-    expect(getPendingPostsSnapshot()).toHaveLength(0);
-  });
+      expect(
+        screen.getByTestId(SocialPostComposerViewSelectorsIDs.POST_BUTTON),
+      ).toBeDisabled();
+      expect(
+        screen.queryByText('social_leaderboard.composer.slow_connection') !==
+          null,
+      ).toBe(latency === 'SLOW');
+      expect(mockDsToast).not.toHaveBeenCalled();
+      await act(async () => {
+        pending.reject(new SocialApiError('timeout', true, 0));
+      });
+      expect(announce).toHaveBeenCalledWith(
+        'social_leaderboard.composer.unconfirmed',
+      );
+      expect(mockCreateSwapComment).toHaveBeenCalledTimes(1);
+      expect(mockTrackComposerInteraction).toHaveBeenCalledWith(
+        'post_failed',
+        expect.objectContaining({ failure_reason: 'timeout' }),
+      );
+      expect(mockGoBack).not.toHaveBeenCalled();
+      expect(mockDispatch).not.toHaveBeenCalled();
+      expect(getPendingPostsSnapshot()).toHaveLength(0);
+    },
+  );
 
   it('closes the composer from the header close button', () => {
     renderWithProvider(<SocialPostComposerView />);
@@ -1595,7 +1542,7 @@ describe('SocialPostComposerView', () => {
     ).toBeEnabled();
   });
 
-  it('posts tradeInFlight without a position picker and pins it to Following and Posts', async () => {
+  it('posts tradeInFlight without a position picker and pins it to Trending and Posts', async () => {
     mockRouteParams = {
       tradeInFlight: {
         transactionHash: '0xabc',
