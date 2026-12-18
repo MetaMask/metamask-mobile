@@ -251,9 +251,8 @@ const SocialLeaderboard: React.FC<SocialLeaderboardProps> = ({
       refresh(),
       refreshViewerProfile(),
       cohort === 'following' &&
-        client.refetchQueries({
+        client.invalidateQueries({
           queryKey: followingKey(scope),
-          type: 'active',
         }),
     ]);
   }, [client, cohort, isOffline, ready, refresh, refreshViewerProfile, scope]);
