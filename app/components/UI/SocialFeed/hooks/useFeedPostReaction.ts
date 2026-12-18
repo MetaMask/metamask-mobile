@@ -1,15 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
+  changeCommentReaction,
+  getSocialScope,
+  isSocialReady,
   keepReactionOrder,
-  visibleReactions,
-  type CommentEngagement,
-  type FeedReaction,
-} from '../reactions';
-import { reactToComment, removeCommentReaction } from '../commentReactionApi';
-import { invalidateModerationStatus } from '../moderationApi';
-import { extractHttpStatus } from '../../../../util/social/socialServiceTelemetry';
-import { patchFeedCommentEngagementInCache } from '../utils/patchFeedCommentEngagementInCache';
+  optimisticCommentReaction,
+  useSocialScope,
+  type SocialScope,
+} from '#app/core/Social';
+import { visibleReactions, type FeedReaction } from '../reactions';
 import { serializeFeedEngagementSeed } from '../utils/serializeFeedEngagementSeed';
 
 export interface UseFeedPostReactionResult {
@@ -19,44 +19,11 @@ export interface UseFeedPostReactionResult {
   pickEmotion: (emotion: string) => Promise<void>;
 }
 
-const applyOptimistic = (
-  previous: CommentEngagement,
-  emotion: string,
-): CommentEngagement => {
-  if (previous.userReaction === emotion) {
-    return {
-      userReaction: null,
-      reactions: previous.reactions
-        .map((reaction) =>
-          reaction.emotion === emotion
-            ? { ...reaction, count: reaction.count - 1 }
-            : reaction,
-        )
-        .filter((reaction) => reaction.count > 0),
-    };
-  }
-
-  const withoutPrevious = previous.reactions
-    .map((reaction) =>
-      reaction.emotion === previous.userReaction
-        ? { ...reaction, count: reaction.count - 1 }
-        : reaction,
-    )
-    .filter((reaction) => reaction.count > 0);
-
-  const existing = withoutPrevious.find(
-    (reaction) => reaction.emotion === emotion,
-  );
-  const reactions = existing
-    ? withoutPrevious.map((reaction) =>
-        reaction.emotion === emotion
-          ? { ...reaction, count: reaction.count + 1 }
-          : reaction,
-      )
-    : [...withoutPrevious, { emotion, count: 1 }];
-
-  return { reactions, userReaction: emotion };
-};
+interface PendingReaction {
+  scope: SocialScope;
+  commentId: string;
+  emotion: string | null;
+}
 
 export const useFeedPostReaction = (
   commentId: string | undefined,
@@ -64,86 +31,96 @@ export const useFeedPostReaction = (
   initialUserReaction: string | null = null,
 ): UseFeedPostReactionResult => {
   const queryClient = useQueryClient();
-  // The feed already sorts by count, and the cache holds the on-screen order
-  // once the viewer reacts, so a remount must not re-rank. Later counts,
-  // including the server's re-sorted reply, update in place.
-  const [reactions, setReactions] = useState(() =>
-    visibleReactions(initialReactions),
-  );
-  const [userReaction, setUserReaction] = useState(initialUserReaction);
-  const [isPending, setIsPending] = useState(false);
-  const engagementSeed = serializeFeedEngagementSeed(
+  const scope = useSocialScope();
+  const inFlight = useRef<PendingReaction | null>(null);
+  const [pending, setPending] = useState<PendingReaction | null>(null);
+  const seed = serializeFeedEngagementSeed(
     commentId,
     initialReactions,
     initialUserReaction,
   );
-  const lastPropsSeedRef = useRef(engagementSeed);
-  const seededCommentIdRef = useRef(commentId);
-
-  useEffect(() => {
-    if (isPending || lastPropsSeedRef.current === engagementSeed) {
-      return;
-    }
-    lastPropsSeedRef.current = engagementSeed;
-    // If the hook gets a different post, take its order afresh. Trade-only
-    // rows all have an undefined id and count as the same post, which is
-    // harmless because they cannot react.
-    const isSamePost = seededCommentIdRef.current === commentId;
-    seededCommentIdRef.current = commentId;
-    setReactions((current) =>
-      isSamePost
-        ? keepReactionOrder(current, initialReactions)
+  const [display, setDisplay] = useState(() => ({
+    scope,
+    commentId,
+    seed,
+    latestSeed: seed,
+    reactions: visibleReactions(initialReactions),
+    userReaction: initialUserReaction,
+  }));
+  const samePost = display.scope === scope && display.commentId === commentId;
+  if (!samePost || (display.seed !== seed && !pending)) {
+    setDisplay({
+      scope,
+      commentId,
+      seed,
+      latestSeed: seed,
+      reactions: samePost
+        ? keepReactionOrder(display.reactions, initialReactions)
         : visibleReactions(initialReactions),
-    );
-    setUserReaction(initialUserReaction);
-  }, [
-    commentId,
-    engagementSeed,
-    initialReactions,
-    initialUserReaction,
-    isPending,
-  ]);
+      userReaction: initialUserReaction,
+    });
+    if (!samePost) setPending(null);
+  } else if (display.latestSeed !== seed) {
+    // Keep pre-tap chip slots while the cache updates optimistically. On
+    // success, don't replay these older props over the confirmed metrics.
+    setDisplay({ ...display, latestSeed: seed });
+  }
 
   const pickEmotion = useCallback(
     async (emotion: string) => {
-      // A trade-only row has no swap comment, so there is nothing to persist.
-      if (isPending || !commentId) {
+      const active = inFlight.current;
+      if (
+        !commentId ||
+        scope !== getSocialScope() ||
+        !isSocialReady() ||
+        (active?.scope === scope && active.commentId === commentId)
+      ) {
         return;
       }
-
-      const previous: CommentEngagement = { reactions, userReaction };
-      const optimistic = applyOptimistic(previous, emotion);
-      setReactions(optimistic.reactions);
-      setUserReaction(optimistic.userReaction);
-      setIsPending(true);
+      const remove = display.userReaction === emotion;
+      const request = { scope, commentId, emotion: remove ? null : emotion };
+      inFlight.current = request;
+      setPending(request);
 
       try {
-        const metrics =
-          previous.userReaction === emotion
-            ? await removeCommentReaction({ commentId })
-            : await reactToComment({ commentId, emotion });
-        // Ordered against the row before the tap, so a chip the optimistic
-        // update removed but the server kept goes back to its old slot.
-        const onScreen: CommentEngagement = {
-          reactions: keepReactionOrder(previous.reactions, metrics.reactions),
-          userReaction: metrics.userReaction,
-        };
-        setReactions(onScreen.reactions);
-        setUserReaction(onScreen.userReaction);
-        patchFeedCommentEngagementInCache(queryClient, commentId, onScreen);
-      } catch (error) {
-        setReactions(previous.reactions);
-        setUserReaction(previous.userReaction);
-        // A 403 means the moderation team banned the viewer.
-        if (extractHttpStatus(error) === 403) {
-          invalidateModerationStatus().catch(() => undefined);
+        const metrics = await changeCommentReaction(
+          queryClient,
+          remove ? { commentId } : { commentId, emotion },
+          scope,
+        );
+        if (inFlight.current === request && scope === getSocialScope()) {
+          setDisplay((current) =>
+            current.scope === scope && current.commentId === commentId
+              ? {
+                  ...current,
+                  seed: current.latestSeed,
+                  reactions: keepReactionOrder(
+                    current.reactions,
+                    metrics.reactions,
+                  ).map(({ emotion: symbol, count }) => ({
+                    emotion: symbol,
+                    count,
+                  })),
+                  userReaction: metrics.userReaction,
+                }
+              : current,
+          );
         }
+      } catch {
+        // Dropping the overlay reveals the latest props, not a stale snapshot.
       } finally {
-        setIsPending(false);
+        if (inFlight.current === request) {
+          inFlight.current = null;
+          setPending(null);
+        }
       }
     },
-    [commentId, isPending, queryClient, reactions, userReaction],
+    [commentId, display, queryClient, scope],
   );
 
-  return { reactions, userReaction, isPending, pickEmotion };
+  // Detached cards also need immediate feedback before query observers run.
+  const { reactions, userReaction } = pending
+    ? optimisticCommentReaction(display, pending.emotion)
+    : display;
+  return { reactions, userReaction, isPending: Boolean(pending), pickEmotion };
 };

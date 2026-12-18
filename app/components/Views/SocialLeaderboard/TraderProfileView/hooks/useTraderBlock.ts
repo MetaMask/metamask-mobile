@@ -1,18 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useSelector } from 'react-redux';
-import { useQuery } from '@tanstack/react-query';
-import { selectIsUnlocked } from '../../../../../selectors/keyringController';
+import { useCallback } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  reportSocialServiceFailure,
-  useLogSocialQueryError,
-} from '../../../../../util/social/socialServiceTelemetry';
-import {
-  BLOCKED_PROFILE_IDS_QUERY_KEY,
-  fetchBlockedProfileIds,
-} from '../../../../../components/UI/SocialFeed/moderationApi';
-import { blockTrader, unblockTrader } from '../traderBlockApi';
-
-const TRADER_BLOCK_SOURCE = 'useTraderBlock';
+  blockListOptions,
+  changeSocialBlock,
+  useSocialReady,
+  useSocialScope,
+} from '#app/core/Social';
+import { SocialEntryReportReason } from '#app/components/UI/SocialFeed/reportReasons';
 
 export interface UseTraderBlockResult {
   isBlocked: boolean;
@@ -38,70 +32,42 @@ export interface UseTraderBlockResult {
 export const useTraderBlock = (
   profileId: string | undefined,
 ): UseTraderBlockResult => {
-  const isUnlocked = useSelector(selectIsUnlocked);
-  const { data, error, refetch } = useQuery<string[]>({
-    queryKey: BLOCKED_PROFILE_IDS_QUERY_KEY,
-    queryFn: fetchBlockedProfileIds,
-    enabled: Boolean(profileId) && isUnlocked,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
+  const scope = useSocialScope();
+  const ready = useSocialReady();
+  const client = useQueryClient();
+  const { data } = useQuery({
+    ...blockListOptions('profiles', scope),
+    enabled: Boolean(profileId) && ready,
   });
-
-  useLogSocialQueryError(error, {
-    surface: 'trader_profile',
-    operation: 'fetch_blocked_profiles',
-    extraMessage: 'Blocked profiles fetch failed',
-    source: TRADER_BLOCK_SOURCE,
-    endpoint: 'blocked_profiles',
-  });
-
-  const isBlockedOnServer = Boolean(profileId && data?.includes(profileId));
-  const [override, setOverride] = useState<boolean | undefined>(undefined);
-
-  useEffect(() => {
-    if (override !== undefined && override === isBlockedOnServer) {
-      setOverride(undefined);
-    }
-  }, [override, isBlockedOnServer]);
+  const override = data?.changes.find((change) => change.id === profileId);
 
   const write = useCallback(
     async (nextBlocked: boolean, reason?: string): Promise<boolean> => {
-      if (!profileId) {
+      if (
+        !ready ||
+        !profileId ||
+        reason === SocialEntryReportReason.Impersonation
+      ) {
         return false;
       }
-      setOverride(nextBlocked);
-      try {
-        await (nextBlocked
-          ? blockTrader(profileId, reason)
-          : unblockTrader(profileId));
-      } catch (err) {
-        setOverride(undefined);
-        reportSocialServiceFailure(
-          err,
-          {
-            surface: 'trader_profile',
-            operation: nextBlocked ? 'block_trader' : 'unblock_trader',
-            extraMessage: nextBlocked
-              ? 'Block trader failed'
-              : 'Unblock trader failed',
-            source: TRADER_BLOCK_SOURCE,
-            endpoint: nextBlocked ? 'block' : 'unblock',
-          },
-          { breadcrumb: false },
-        );
-        return false;
-      }
-      refetch().catch(() => undefined);
-      return true;
+      return changeSocialBlock(
+        client,
+        nextBlocked
+          ? { block: { profileId, ...(reason && { reason }) } }
+          : { unblock: { profileId } },
+        scope,
+      ).catch(() => false);
     },
-    [profileId, refetch],
+    [client, profileId, ready, scope],
   );
 
   const block = useCallback((reason?: string) => write(true, reason), [write]);
   const unblock = useCallback(() => write(false), [write]);
 
   return {
-    isBlocked: override ?? isBlockedOnServer,
+    isBlocked:
+      override?.blocked ??
+      Boolean(profileId && data?.serverIds?.includes(profileId)),
     block,
     unblock,
   };

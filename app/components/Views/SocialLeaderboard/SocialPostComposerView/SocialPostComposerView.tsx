@@ -1,4 +1,8 @@
-import { feedPrefix, getSocialScope } from '#app/core/Social';
+import {
+  feedPrefix,
+  getSocialScope,
+  invalidateModerationStatus,
+} from '#app/core/Social';
 import {
   Box,
   BoxAlignItems,
@@ -82,7 +86,6 @@ import {
 } from '../../../UI/SocialFeed/utils/perp';
 import { SocialFeedSurfaceProvider } from '../../../UI/SocialFeed/SocialFeedSurface';
 import SocialFeedGif from '../../../UI/SocialFeed/components/SocialFeedGif';
-import { invalidateModerationStatus } from '../../../UI/SocialFeed/moderationApi';
 import {
   extractHttpStatus,
   reportSocialServiceFailure,
@@ -791,7 +794,9 @@ const SocialPostComposerEditor: React.FC = () => {
       // The social API refuses a banned author's post with a 403, the same
       // status as a wallet they don't own; the status tells the two apart.
       if (extractHttpStatus(error) === 403) {
-        invalidateModerationStatus().catch(() => undefined);
+        invalidateModerationStatus(ReactQueryService.queryClient, scope).catch(
+          () => undefined,
+        );
       }
       trackInteraction(Interaction.POST_FAILED, {
         outcome: Outcome.FAILED,

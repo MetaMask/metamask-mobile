@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import React from 'react';
 import { AccessibilityInfo, StyleSheet } from 'react-native';
+import { resetSocialSession } from '#app/core/Social';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { mockOpenPerpsFeedItem } from '../mocks/socialV1Feed.mock';
 import {
@@ -125,6 +126,44 @@ describe('SocialFeedPostTranslation', () => {
       screen.getByTestId(`${SocialFeedPostShellSelectorsIDs.TRANSLATE}-post-1`),
     ).toBeOnTheScreen();
     expect(screen.queryByText('Stale translation')).not.toBeOnTheScreen();
+  });
+
+  it('drops the translated caption when the session changes on the same post', async () => {
+    mockTranslateComment.mockResolvedValueOnce({
+      state: 'translated',
+      sourceLanguage: 'ko',
+      translations: { en: 'Previous session' },
+    });
+    renderTranslation(createPost());
+    fireEvent.press(
+      screen.getByTestId(`${SocialFeedPostShellSelectorsIDs.TRANSLATE}-post-1`),
+    );
+    await screen.findByText('Previous session');
+
+    act(() => resetSocialSession());
+
+    expect(screen.getByText('Original comment')).toBeOnTheScreen();
+    expect(screen.queryByText('Previous session')).not.toBeOnTheScreen();
+  });
+
+  it('keeps the first result when Translate is tapped twice before rerender', async () => {
+    mockTranslateComment.mockResolvedValueOnce({
+      state: 'translated',
+      sourceLanguage: 'ko',
+      translations: { en: 'Translated once' },
+    });
+    renderTranslation(createPost());
+    const button = screen.getByTestId(
+      `${SocialFeedPostShellSelectorsIDs.TRANSLATE}-post-1`,
+    );
+
+    act(() => {
+      fireEvent.press(button);
+      fireEvent.press(button);
+    });
+
+    expect(await screen.findByText('Translated once')).toBeOnTheScreen();
+    expect(mockTranslateComment).toHaveBeenCalledTimes(1);
   });
 
   const fireMeasuredLines = (lineCount: number) => {

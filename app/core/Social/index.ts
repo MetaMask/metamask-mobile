@@ -36,3 +36,5 @@ export * from './queries/leaderboard';
 export * from './realtime';
 export * from './queries/feed';
 export * from './queries/comments';
+export * from './queries/engagement';
+export * from './queries/moderation';

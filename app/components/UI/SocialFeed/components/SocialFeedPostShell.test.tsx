@@ -1,4 +1,9 @@
-import type { Position } from '@metamask/social-controllers';
+import type { Position } from '#app/core/Social';
+import {
+  clearSocialTestSession,
+  jsonResponse,
+  setupSocialTestSession,
+} from '#app/core/Social/testUtils';
 import {
   act,
   fireEvent,
@@ -13,7 +18,6 @@ import Routes from '../../../../constants/navigation/Routes';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { TRADER_STAT_ROTATION_MS } from '../utils/traderStats';
 import { SOCIAL_FEED_COPY_TRADE_GEO_BLOCK_TEST_ID } from '../hooks/useCopyTradeToPerps';
-import { reactToComment, removeCommentReaction } from '../commentReactionApi';
 import { translateComment } from '../translateComment';
 import {
   mockClosedPerpsFeedItem,
@@ -125,13 +129,6 @@ jest.mock('react-native-device-info', () => ({
 
 jest.mock('../translateComment', () => ({
   translateComment: jest.fn().mockResolvedValue({ state: 'translationFailed' }),
-}));
-jest.mock('../commentReactionApi', () => ({
-  reactToComment: jest.fn().mockResolvedValue({
-    reactions: [{ emotion: '🔥', count: 1 }],
-    userReaction: '🔥',
-  }),
-  removeCommentReaction: jest.fn(),
 }));
 
 const mockEnsureSocialProfileOnboarding = jest.fn(() => true);
@@ -328,6 +325,7 @@ const renderShell = (
   );
   return {
     ...rendered,
+    queryClient,
     rerenderWithPost: (nextPost: SocialV1FeedPost) =>
       rendered.rerender(renderTree(nextPost)),
   };
@@ -347,6 +345,19 @@ const itemWithoutStats = (id: string, comment: string) => {
   };
 };
 
+const setupReaction = async (
+  userReaction: string | null = '🔥',
+  reactions = [{ emotion: '🔥', count: 1 }],
+): Promise<jest.SpiedFunction<typeof fetch>> => {
+  await setupSocialTestSession('viewer-profile-id');
+  return jest.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+    jsonResponse({
+      userReaction,
+      reactions: reactions.map((reaction) => ({ ...reaction, profiles: [] })),
+    }),
+  );
+};
+
 describe('SocialFeedPostShell', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -361,10 +372,12 @@ describe('SocialFeedPostShell', () => {
   });
 
   afterEach(() => {
+    clearSocialTestSession();
     jest.restoreAllMocks();
   });
 
   it('opens the balloon and adds a reaction chip when an emoji is picked', async () => {
+    await setupReaction();
     renderShell(basePost({ reactions: [] }));
 
     fireEvent.press(
@@ -542,6 +555,7 @@ describe('SocialFeedPostShell', () => {
   });
 
   it('does not change an existing reaction without a linked wallet', async () => {
+    const fetchMock = await setupReaction();
     mockEnsureSocialProfileOnboarding.mockImplementation(() => {
       mockNavigate(Routes.SOCIAL.PROFILE_ONBOARDING);
       return false;
@@ -558,8 +572,10 @@ describe('SocialFeedPostShell', () => {
         Routes.SOCIAL.PROFILE_ONBOARDING,
       );
     });
-    expect(jest.mocked(reactToComment)).not.toHaveBeenCalled();
-    expect(jest.mocked(removeCommentReaction)).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      expect.stringContaining('/reaction'),
+      expect.anything(),
+    );
   });
 
   it('closes the balloon when the scrim is pressed', async () => {
@@ -813,15 +829,18 @@ describe('SocialFeedPostShell', () => {
     });
 
     it('adds the reader to a chip when it is pressed', async () => {
-      jest.mocked(reactToComment).mockResolvedValueOnce({
-        reactions: [{ emotion: '🔥', count: 13 }],
-        userReaction: '🔥',
-      });
+      const fetchMock = await setupReaction('🔥', [
+        { emotion: '🔥', count: 13 },
+      ]);
       renderShell(basePost());
 
       fireEvent.press(screen.getByTestId(chipTestId));
 
       await waitFor(() => {
+        expect(fetchMock).toHaveBeenCalledWith(
+          expect.stringContaining('/comment-1/reaction'),
+          expect.objectContaining({ method: 'PUT' }),
+        );
         expect(screen.getByTestId(chipTestId)).toHaveTextContent('🔥13');
       });
       expect(screen.getByTestId(chipTestId)).toHaveProp('accessibilityState', {
@@ -839,6 +858,7 @@ describe('SocialFeedPostShell', () => {
     });
 
     it('plays a selection haptic when an existing chip is pressed', async () => {
+      await setupReaction();
       renderShell(basePost());
 
       fireEvent.press(screen.getByTestId(chipTestId));
@@ -855,10 +875,7 @@ describe('SocialFeedPostShell', () => {
     });
 
     it('plays a selection haptic when the reader removes their chip', async () => {
-      jest.mocked(removeCommentReaction).mockResolvedValueOnce({
-        reactions: [{ emotion: '🔥', count: 1 }],
-        userReaction: null,
-      });
+      await setupReaction(null);
       renderShell(
         basePost({
           reactions: [{ emotion: '🔥', count: 2 }],
@@ -879,20 +896,22 @@ describe('SocialFeedPostShell', () => {
       });
     });
 
-    it('stays quiet when profile onboarding blocks the chip', () => {
+    it('stays quiet when profile onboarding blocks the chip', async () => {
+      const fetchMock = await setupReaction();
       mockEnsureSocialProfileOnboarding.mockReturnValueOnce(false);
       renderShell(basePost());
 
       fireEvent.press(screen.getByTestId(chipTestId));
 
       expect(playSelection).not.toHaveBeenCalled();
-      expect(reactToComment).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalledWith(
+        expect.stringContaining('/reaction'),
+        expect.anything(),
+      );
     });
 
-    it('stays quiet when a chip is pressed while a reaction is in flight', () => {
-      jest
-        .mocked(reactToComment)
-        .mockImplementationOnce(() => new Promise(() => undefined));
+    it('stays quiet when a chip is pressed while a reaction is in flight', async () => {
+      await setupReaction();
       renderShell(basePost());
 
       fireEvent.press(screen.getByTestId(chipTestId));
@@ -902,10 +921,7 @@ describe('SocialFeedPostShell', () => {
     });
 
     it('removes the reader from their own chip when it is pressed', async () => {
-      jest.mocked(removeCommentReaction).mockResolvedValueOnce({
-        reactions: [{ emotion: '🔥', count: 1 }],
-        userReaction: null,
-      });
+      const fetchMock = await setupReaction(null);
       renderShell(
         basePost({
           reactions: [{ emotion: '🔥', count: 2 }],
@@ -916,6 +932,10 @@ describe('SocialFeedPostShell', () => {
       fireEvent.press(screen.getByTestId(chipTestId));
 
       await waitFor(() => {
+        expect(fetchMock).toHaveBeenCalledWith(
+          expect.stringContaining('/comment-1/reaction'),
+          expect.objectContaining({ method: 'DELETE' }),
+        );
         expect(screen.getByTestId(chipTestId)).toHaveTextContent('🔥1');
       });
       expect(screen.queryByTestId(REACTION_EMOJI_BURST_TEST_ID)).toBeNull();
@@ -927,16 +947,13 @@ describe('SocialFeedPostShell', () => {
       `${SocialFeedPostShellSelectorsIDs.CHIP}-post-1-${emotion}`;
 
     it('does not restack chips after the reader reacts', async () => {
-      jest.mocked(reactToComment).mockResolvedValueOnce({
-        reactions: [
-          { emotion: '💀', count: 6 },
-          { emotion: '🔥', count: 5 },
-          { emotion: '❤️', count: 3 },
-          { emotion: '😂', count: 1 },
-          { emotion: '👀', count: 1 },
-        ],
-        userReaction: '💀',
-      });
+      await setupReaction('💀', [
+        { emotion: '💀', count: 6 },
+        { emotion: '🔥', count: 5 },
+        { emotion: '❤️', count: 3 },
+        { emotion: '😂', count: 1 },
+        { emotion: '👀', count: 1 },
+      ]);
       renderShell(
         basePost({
           reactions: [
@@ -1401,19 +1418,34 @@ describe('SocialFeedPostShell', () => {
     ).toBeOnTheScreen();
   });
 
-  it('removes a post after Hide post is pressed', () => {
-    renderShell(basePost());
+  it('removes a post after Hide post is pressed', async () => {
+    await setupSocialTestSession('viewer-profile-id');
+    const fetchMock = jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(jsonResponse(undefined, 204));
+    const { queryClient } = renderShell(basePost());
+    try {
+      fireEvent.press(
+        screen.getByTestId(`${SocialFeedPostShellSelectorsIDs.MORE}-post-1`),
+      );
+      fireEvent.press(screen.getByTestId('social-entry-options-hide-post'));
 
-    fireEvent.press(
-      screen.getByTestId(`${SocialFeedPostShellSelectorsIDs.MORE}-post-1`),
-    );
-    fireEvent.press(screen.getByTestId('social-entry-options-hide-post'));
-
-    expect(
-      screen.queryByTestId(
-        `${SocialFeedPostShellSelectorsIDs.CONTAINER}-post-1`,
-      ),
-    ).toBeNull();
+      expect(
+        screen.queryByTestId(
+          `${SocialFeedPostShellSelectorsIDs.CONTAINER}-post-1`,
+        ),
+      ).toBeNull();
+      await waitFor(() =>
+        expect(fetchMock).toHaveBeenCalledWith(
+          expect.stringContaining('/moderation/block'),
+          expect.objectContaining({ method: 'PUT' }),
+        ),
+      );
+    } finally {
+      queryClient.clear();
+      fetchMock.mockRestore();
+      clearSocialTestSession();
+    }
   });
 
   describe('copy trade', () => {

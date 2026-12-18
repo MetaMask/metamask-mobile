@@ -1,11 +1,9 @@
-import { useSelector } from 'react-redux';
 import { useQuery } from '@tanstack/react-query';
-import { selectIsUnlocked } from '../../../../selectors/keyringController';
-import { useLogSocialQueryError } from '../../../../util/social/socialServiceTelemetry';
 import {
-  fetchModerationStatus,
-  MODERATION_STATUS_QUERY_KEY,
-} from '../moderationApi';
+  moderationStatusOptions,
+  useSocialReady,
+  useSocialScope,
+} from '#app/core/Social';
 
 export interface SocialModerationStatusState {
   /** Whether the moderation team banned the viewer. */
@@ -13,9 +11,6 @@ export interface SocialModerationStatusState {
   /** The reason they gave the viewer, if any. */
   reason: string | null;
 }
-
-/** A ban is rare and refetched when a write is refused, so no polling. */
-const STALE_TIME_MS = 5 * 60 * 1000;
 
 const NOT_BANNED: SocialModerationStatusState = {
   isBanned: false,
@@ -30,25 +25,14 @@ const NOT_BANNED: SocialModerationStatusState = {
  * open only delays the explanation.
  */
 export const useSocialModerationStatus = (): SocialModerationStatusState => {
-  const isUnlocked = useSelector(selectIsUnlocked);
-  const { data, error } = useQuery({
-    queryKey: MODERATION_STATUS_QUERY_KEY,
-    queryFn: fetchModerationStatus,
-    enabled: isUnlocked,
-    staleTime: STALE_TIME_MS,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
+  const scope = useSocialScope();
+  const ready = useSocialReady();
+  const { data } = useQuery({
+    ...moderationStatusOptions(scope),
+    enabled: ready,
   });
 
-  useLogSocialQueryError(error, {
-    surface: 'moderation',
-    operation: 'fetch_moderation_status',
-    extraMessage: 'Moderation status fetch failed',
-    source: 'useSocialModerationStatus',
-    endpoint: 'moderation_status',
-  });
-
-  if (!data?.banned) {
+  if (!ready || !data?.banned) {
     return NOT_BANNED;
   }
   return { isBanned: true, reason: data.reason?.trim() || null };

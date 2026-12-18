@@ -12403,11 +12403,6 @@
       "count": 1
     }
   },
-  "app/components/UI/SocialFeed/commentReactionApi.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/UI/SocialFeed/components/PositionCardStats.tsx": {
     "typescript/prefer-nullish-coalescing": {
       "count": 1
@@ -12433,7 +12428,7 @@
   },
   "app/components/UI/SocialFeed/components/SocialFeedPostShell.test.tsx": {
     "typescript/promise-function-async": {
-      "count": 5
+      "count": 4
     }
   },
   "app/components/UI/SocialFeed/components/SocialFeedPostSkeleton.test.tsx": {
@@ -12485,19 +12480,9 @@
       "count": 2
     }
   },
-  "app/components/UI/SocialFeed/hooks/useFeedPostReaction.test.ts": {
-    "typescript/promise-function-async": {
-      "count": 2
-    }
-  },
   "app/components/UI/SocialFeed/hooks/useOpenPerpsOrder.tsx": {
     "typescript/promise-function-async": {
       "count": 1
-    }
-  },
-  "app/components/UI/SocialFeed/hooks/useSocialModerationActions.ts": {
-    "typescript/promise-function-async": {
-      "count": 3
     }
   },
   "app/components/UI/SocialFeed/hooks/useSocialModerationStatus.ts": {
@@ -12518,22 +12503,7 @@
       "count": 8
     }
   },
-  "app/components/UI/SocialFeed/moderationApi.ts": {
-    "typescript/promise-function-async": {
-      "count": 5
-    }
-  },
-  "app/components/UI/SocialFeed/translateComment.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/UI/SocialFeed/utils/feedCardStats.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
-  "app/components/UI/SocialFeed/utils/patchFeedCommentEngagementInCache.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
     }
@@ -16808,14 +16778,6 @@
     }
   },
   "app/components/Views/SocialLeaderboard/TraderProfileView/hooks/useTraderBlock.ts": {
-    "typescript/promise-function-async": {
-      "count": 2
-    }
-  },
-  "app/components/Views/SocialLeaderboard/TraderProfileView/traderBlockApi.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "typescript/promise-function-async": {
       "count": 2
     }
