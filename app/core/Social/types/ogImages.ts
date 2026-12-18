@@ -1,5 +1,3 @@
-import type { Endpoint, SocialRequest } from './request';
-
 export type SocialOgImageTheme = 'mono' | 'blue' | 'purple' | 'orange';
 
 interface SocialOgCard {
@@ -61,29 +59,3 @@ export interface SocialOgImageResponse {
   width: number;
   height: number;
 }
-
-export interface OgImageEndpoints {
-  createSocialOgImage: Endpoint<string, [SocialOgImageRequest]>;
-}
-
-export const ogImageEndpoints = (request: SocialRequest): OgImageEndpoints => ({
-  async createSocialOgImage(body, options) {
-    const result = await request<SocialOgImageResponse>(
-      'createSocialOgImage',
-      '/api/v1/og-images',
-      { ...options, method: 'POST', body },
-    );
-    const imageUrl = result?.imageUrl;
-    try {
-      if (
-        typeof imageUrl === 'string' &&
-        new URL(imageUrl).protocol === 'https:'
-      ) {
-        return imageUrl;
-      }
-    } catch {
-      // A URL parser exception can include the private input.
-    }
-    throw new TypeError('Expected an HTTPS Social share image URL');
-  },
-});

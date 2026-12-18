@@ -8,5 +8,5 @@ export {
 } from './session';
 
 // GIFs
-export type { GifPageResponse } from './client/types/gifs';
+export type { GifPageResponse } from './types/gifs';
 export { gifPagesOptions, klipyGifPagesOptions } from './queries/gifs';

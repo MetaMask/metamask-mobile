@@ -1,9 +1,7 @@
 import { infiniteQueryOptions } from '@tanstack/react-query';
 import { getSocialScope, socialScopeKey } from '../session';
-import { socialApiClient } from '../client/instance';
 import { assertCurrent } from './assertCurrent';
 import { cachePolicy } from './cachePolicy';
-import { requestOptions, socialRequestPolicy } from './requestPolicy';
 
 /** Locale is the provider's normalized country code, not the UI language. */
 export function gifPagesOptions(
@@ -22,14 +20,23 @@ export function gifPagesOptions(
   return infiniteQueryOptions({
     queryKey: [...socialScopeKey(scope), 'gifs', 'infinite', params] as const,
     ...cachePolicy.gifs,
-    ...socialRequestPolicy,
+    retry: false,
     initialPageParam: 1,
-    queryFn: async ({ pageParam, signal }) => {
+    queryFn: async ({ pageParam }) => {
+      const { default: Engine } = await import('#app/core/Engine');
       assertCurrent(scope);
-      const read = q
-        ? socialApiClient.searchGifs
-        : socialApiClient.fetchTrendingGifs;
-      return read({ ...params, page: pageParam }, requestOptions(signal));
+      const input = { ...params, page: pageParam };
+      return q
+        ? Engine.controllerMessenger.call(
+            'SocialDataService:searchGifs',
+            scope,
+            input,
+          )
+        : Engine.controllerMessenger.call(
+            'SocialDataService:fetchTrendingGifs',
+            scope,
+            input,
+          );
     },
     getNextPageParam: (last, _pages, page) =>
       last.data?.has_next ? page + 1 : undefined,

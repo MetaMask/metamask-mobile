@@ -190,16 +190,6 @@ describe('reportSocialFailure', () => {
   });
 
   it.each([
-    { socialAttempt: true, kind: 'transport' },
-    Object.assign(new HttpError(503), { socialAttempt: true }),
-  ])('skips a client-reported attempt %p', (error) => {
-    reportSocialFailure(error, context);
-
-    expect(Logger.error).not.toHaveBeenCalled();
-    expect(addBreadcrumb).not.toHaveBeenCalled();
-  });
-
-  it.each([
     { endpoint: context.endpoint, breadcrumb: false },
     { endpoint: undefined, breadcrumb: true },
   ])('omits breadcrumbs for %p', ({ endpoint, breadcrumb }) => {

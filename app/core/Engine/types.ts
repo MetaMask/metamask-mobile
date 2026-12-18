@@ -573,6 +573,11 @@ import {
   type SocialServiceActions,
   type SocialServiceEvents,
 } from '@metamask/social-controllers';
+import type {
+  SocialDataService,
+  SocialDataServiceActions,
+  SocialDataServiceEvents,
+} from '#app/core/Social/SocialDataService';
 import {
   ProfileController,
   ProfileService,
@@ -804,6 +809,7 @@ export type GlobalActions =
   | AiDigestControllerActions
   | SocialControllerActions
   | SocialServiceActions
+  | SocialDataServiceActions
   | ProfileControllerActions
   | ProfileServiceActions
   | AuthenticatedUserStorageActions
@@ -916,6 +922,7 @@ export type GlobalEvents =
   | AiDigestControllerEvents
   | SocialControllerEvents
   | SocialServiceEvents
+  | SocialDataServiceEvents
   | ProfileControllerEvents
   | ProfileServiceEvents
   | AuthenticatedUserStorageEvents
@@ -1070,6 +1077,7 @@ export type MessengerClients = {
   AiDigestController: AiDigestController;
   SocialController: SocialController;
   SocialService: SocialService;
+  SocialDataService: SocialDataService;
   SocialRealtimeService: SocialRealtimeService;
   ProfileController: ProfileController;
   ProfileService: ProfileService;
@@ -1276,6 +1284,7 @@ export type MessengerClientsToInitialize =
   | 'ProofOfOwnershipService'
   | 'AiDigestController'
   | 'SocialService'
+  | 'SocialDataService'
   | 'SocialRealtimeService'
   | 'SocialController'
   | 'ProfileService'
