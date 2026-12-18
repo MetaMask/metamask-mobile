@@ -1,11 +1,13 @@
 import {
+  CancelledError,
   infiniteQueryOptions,
   queryOptions,
   type InfiniteData,
   type QueryClient,
 } from '@tanstack/react-query';
 import type { Position, PositionsResponse } from '../client/types';
-import { getSocialScope } from '../session';
+import { getSocialScope, socialScopeKey } from '../session';
+import { resolveSocialProfileId } from '../session/resolveSocialProfileId';
 import { socialApiClient } from '../client/instance';
 import { assertCurrent } from './assertCurrent';
 import { cachePolicy } from './cachePolicy';
@@ -15,12 +17,55 @@ import {
   socialRequestPolicy,
 } from './requestPolicy';
 
+export function perpsShareProfileOptions(
+  {
+    getSessionProfile,
+    fetchAndUpdateProfile,
+    isProfileNotFoundError,
+  }: {
+    getSessionProfile: () => Promise<
+      Parameters<typeof resolveSocialProfileId>[0]
+    >;
+    fetchAndUpdateProfile: (profileId: string) => Promise<unknown>;
+    isProfileNotFoundError: (error: unknown) => boolean;
+  },
+  scope = getSocialScope(),
+) {
+  return queryOptions({
+    queryKey: [...socialScopeKey(scope), 'perpsShareProfile'] as const,
+    ...cachePolicy.identity,
+    retry: false,
+    queryFn: async () => {
+      assertCurrent(scope);
+      const profileId = resolveSocialProfileId(await getSessionProfile());
+      assertCurrent(scope);
+      // An unavailable or changed session is not a cacheable "no profile".
+      if (!profileId || profileId !== scope.profileId) {
+        throw new CancelledError();
+      }
+      try {
+        await fetchAndUpdateProfile(profileId);
+        return profileId;
+      } catch (error) {
+        if (isProfileNotFoundError(error)) {
+          return null;
+        }
+        throw error;
+      }
+    },
+  });
+}
+
 export const traderProfileOptions = (
   addressOrId: string,
   scope = getSocialScope(),
 ) =>
   queryOptions({
-    queryKey: [...scope, 'traderProfile', { addressOrId }] as const,
+    queryKey: [
+      ...socialScopeKey(scope),
+      'traderProfile',
+      { addressOrId },
+    ] as const,
     ...cachePolicy.traderProfile,
     ...socialRead(async (options) => {
       assertCurrent(scope);
@@ -55,7 +100,7 @@ export function traderPositionsOptions(
 ) {
   const { family, params, read } = positionsRequest(status, addressOrId);
   return queryOptions({
-    queryKey: [...scope, family, params] as const,
+    queryKey: [...socialScopeKey(scope), family, params] as const,
     ...cachePolicy[family],
     ...socialRead(async (options) => {
       assertCurrent(scope);
@@ -71,7 +116,7 @@ export function paginatedTraderPositionsOptions(
 ) {
   const { family, params, read } = positionsRequest(status, addressOrId);
   return infiniteQueryOptions({
-    queryKey: [...scope, family, params, 'infinite'] as const,
+    queryKey: [...socialScopeKey(scope), family, params, 'infinite'] as const,
     ...cachePolicy[family],
     ...socialRequestPolicy,
     queryFn: async ({ pageParam, signal }) => {
@@ -129,7 +174,7 @@ export async function invalidateTraderPositions(
   await Promise.all(
     (['openPositions', 'closedPositions'] as const).map(async (family) =>
       client.invalidateQueries({
-        queryKey: [...scope, family, { addressOrId }],
+        queryKey: [...socialScopeKey(scope), family, { addressOrId }],
         refetchType: 'none',
       }),
     ),

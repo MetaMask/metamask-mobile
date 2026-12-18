@@ -1,12 +1,9 @@
 import { buildSocialIntegrationHarness } from '../../../../../tests/integration/harnesses/social';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { createDeferredPromise } from '@metamask/utils';
+import { blockListOptions, moderationStatusOptions } from '#app/core/Social';
 import {
-  blockListOptions,
-  moderationStatusOptions,
   resetSocialSession,
-} from '#app/core/Social';
-import {
   createBlockedContentResponse,
   createBlockedProfilesResponse,
   createModerationStatusResponse,

@@ -15,10 +15,10 @@ import {
 import {
   acquireSocialRealtime,
   positionByIdOptions,
-  resetSocialSession,
   type Position,
 } from '#app/core/Social';
 import {
+  resetSocialSession,
   clearSocialTestSession,
   createPosition,
   jsonResponse,

@@ -10,6 +10,7 @@ import type {
   UnblockProfileOptions,
 } from '../client/types';
 import {
+  socialScopeKey,
   getSocialScope,
   isSocialReady,
   onSocialSessionReset,
@@ -27,7 +28,7 @@ import {
 } from './requestPolicy';
 
 export const moderationPrefix = (scope = getSocialScope()) =>
-  [...scope, 'moderation'] as const;
+  [...socialScopeKey(scope), 'moderation'] as const;
 
 export const moderationStatusOptions = (scope = getSocialScope()) =>
   queryOptions({
@@ -156,7 +157,7 @@ export async function changeSocialBlock(
     profileId ?? commentId ?? (blocking ? intent.block.replyId : undefined);
   if (
     !id ||
-    profileId === scope[2] ||
+    profileId === scope.profileId ||
     scope !== getSocialScope() ||
     !isSocialReady()
   ) {
@@ -244,7 +245,7 @@ export async function changeSocialBlock(
     feedPrefix(scope),
     commentId
       ? sharedPostOptions(commentId, scope).queryKey
-      : [...scope, 'sharedPost'],
+      : [...socialScopeKey(scope), 'sharedPost'],
   ];
   for (const key of keys) {
     client

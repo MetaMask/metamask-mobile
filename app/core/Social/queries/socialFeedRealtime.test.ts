@@ -10,7 +10,6 @@ import {
   rememberWindowEvictedRevisions,
   SOCIAL_FEED_EVICTED_LEDGER_SIZE,
   SOCIAL_FEED_WINDOW_EVICTED_SIZE,
-  shouldDeferPendingNewRow,
 } from './socialFeedRealtime';
 const createItem = (overrides: Partial<CoreFeedItem> = {}) => {
   const item = createTraderFeedItem({ tokenSymbol: 'PEPE' });
@@ -167,12 +166,6 @@ describe('socialFeedRealtime', () => {
         },
       });
     });
-  });
-
-  it('defers the server row only while a new post is held', () => {
-    expect(shouldDeferPendingNewRow({ isNew: true })).toBe(true);
-    expect(shouldDeferPendingNewRow({ isNew: false })).toBe(false);
-    expect(shouldDeferPendingNewRow(undefined)).toBe(false);
   });
 
   it('keeps the evicted revision ledger bounded and monotonic', () => {

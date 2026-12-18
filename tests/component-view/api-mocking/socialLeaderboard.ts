@@ -3,13 +3,13 @@ import AppConstants from '#app/core/AppConstants';
 import Engine from '#app/core/Engine';
 import type {
   FeedItem,
-  FollowingResponse,
   Position,
-  QuoteTokensResponse,
-  SwapCommentResponse,
   TraderProfileResponse,
 } from '#app/core/Social';
 import {
+  type FollowingResponse,
+  type QuoteTokensResponse,
+  type SwapCommentResponse,
   createBlockedContentResponse,
   createBlockedProfilesResponse,
   createClosedPositionsResponse,
