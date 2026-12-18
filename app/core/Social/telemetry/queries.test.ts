@@ -122,32 +122,53 @@ describe('observeSocialQueries', () => {
       else queryFn.mockRejectedValueOnce(upstreamError);
       const settled = client
         .query({ queryKey, queryFn, retry: 1, retryDelay: 100 })
-        .catch(() => undefined);
+        .catch((error: unknown) => error);
 
-      await jest.advanceTimersByTimeAsync(0);
-      client.setQueryData(queryKey, page);
       await jest.advanceTimersByTimeAsync(100);
-      await settled;
+      const outcome = await settled;
 
+      expect(outcome).toBe(retry === 'success' ? page : upstreamError);
+      expect(queryFn).toHaveBeenCalledTimes(2);
       expect(jest.mocked(addBreadcrumb).mock.calls).toStrictEqual([
         [{ category: 'social_query', data: { family: 'gifs', retry } }],
       ]);
     },
   );
 
+  it('does not count a manual cache write during retry backoff as a retry', async () => {
+    const queryFn = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('temporary error'));
+    const pending = client
+      .query({ queryKey, queryFn, retry: 1, retryDelay: 100 })
+      .catch(() => undefined);
+    await jest.advanceTimersByTimeAsync(0);
+
+    client.setQueryData(queryKey, page);
+
+    expect(queryFn).toHaveBeenCalledTimes(1);
+    expect(client.getQueryData(queryKey)).toBe(page);
+    expect(addBreadcrumb).not.toHaveBeenCalled();
+
+    await client.cancelQueries({ queryKey });
+    await pending;
+  });
+
   it('ignores a retry that stops before dispatch', async () => {
-    const error = new SocialApiError('auth', false, Date.now());
+    const error = new SocialApiError('auth', false, 1_700_000_000_000);
     const queryFn = jest
       .fn()
       .mockRejectedValueOnce(new Error('temporary error'))
       .mockRejectedValueOnce(error);
     const settled = client
       .query({ queryKey, queryFn, retry: 1, retryDelay: 100 })
-      .catch(() => undefined);
+      .catch((failure: unknown) => failure);
 
     await jest.advanceTimersByTimeAsync(100);
-    await settled;
+    const outcome = await settled;
 
+    expect(outcome).toBe(error);
+    expect(queryFn).toHaveBeenCalledTimes(2);
     expect(addBreadcrumb).not.toHaveBeenCalled();
   });
 });
