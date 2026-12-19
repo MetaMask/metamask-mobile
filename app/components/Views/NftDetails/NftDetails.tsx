@@ -32,14 +32,18 @@ import { showAlert } from '../../../actions/alert';
 import { strings } from '../../../../locales/i18n';
 import {
   selectChainId,
-  selectEvmTicker,
+  selectEvmChainId,
+  selectTickerByChainId,
 } from '../../../selectors/networkController';
 import etherscanLink from '@metamask/etherscan-link';
 import {
-  selectConversionRate,
+  selectConversionRateByChainId,
   selectCurrentCurrency,
 } from '../../../selectors/currencyRateController';
+import { RootState } from '../../../reducers';
+import { toHex } from '@metamask/controller-utils';
 import { useFormatters } from '../../hooks/useFormatters';
+import { formatDisplayCurrencyAmount } from '../../../util/isCryptoDisplayCurrency';
 import CollectibleMedia from '../../../components/UI/CollectibleMedia';
 import ContentDisplay from '../../../components/UI/AssetOverview/AboutAsset/ContentDisplay';
 import BigNumber from 'bignumber.js';
@@ -65,10 +69,18 @@ const NftDetails = () => {
   const chainId = useSelector(selectChainId);
   const dispatch = useDispatch();
   const currentCurrency = useSelector(selectCurrentCurrency);
-  const { formatCurrency } = useFormatters();
-  const ticker = useSelector(selectEvmTicker);
+  const formatters = useFormatters();
+  const evmChainId = useSelector(selectEvmChainId);
+  const nftChainId = collectible.chainId
+    ? toHex(collectible.chainId)
+    : evmChainId;
+  const ticker = useSelector((state: RootState) =>
+    selectTickerByChainId(state, nftChainId),
+  );
   const { trackEvent, createEventBuilder } = useAnalytics();
-  const selectedNativeConversionRate = useSelector(selectConversionRate);
+  const nftNativeConversionRate = useSelector((state: RootState) =>
+    selectConversionRateByChainId(state, nftChainId),
+  );
   const { navigateToSendPage } = useSendNavigation();
   const hasLastSalePrice = Boolean(
     collectible.lastSale?.price?.amount?.usd &&
@@ -210,16 +222,16 @@ const NftDetails = () => {
         collectible?.topBid?.price?.amount?.native,
         collectible.collection?.topBid?.price?.amount?.native,
       );
-      return `${topBidValue}${ticker}`;
+      return ticker ? formatters.formatTokenAmount(topBidValue, ticker) : null;
     }
     // return the one that is available
     const topBidValue =
       collectible.topBid?.price?.amount?.native ||
       collectible.collection?.topBid?.price?.amount?.native;
-    if (!topBidValue) {
+    if (!topBidValue || !ticker) {
       return null;
     }
-    return `${topBidValue}${ticker}`;
+    return formatters.formatTokenAmount(topBidValue, ticker);
   };
 
   const getTopBidSourceDomain = () =>
@@ -267,16 +279,20 @@ const NftDetails = () => {
     nativeValue: number,
     usdValue: number,
   ) => {
+    // The price service's ETH-to-ETH rate is not exactly 1, so skip the conversion.
+    if (ticker && currentCurrency.toLowerCase() === ticker.toLowerCase()) {
+      return formatDisplayCurrencyAmount(formatters, nativeValue, ticker);
+    }
     const numericVal = new BigNumber(nativeValue, 10);
     // if current currency is usd or if fetching conversion rate failed then always return USD value
-    if (!selectedNativeConversionRate || currentCurrency === 'usd') {
-      return formatCurrency(usdValue, 'usd');
+    if (!nftNativeConversionRate || currentCurrency === 'usd') {
+      return formatters.formatCurrency(usdValue, 'usd');
     }
     const value = applyConversionRate(
       numericVal,
-      selectedNativeConversionRate,
+      nftNativeConversionRate,
     ).toNumber();
-    return formatCurrency(value, currentCurrency);
+    return formatDisplayCurrencyAmount(formatters, value, currentCurrency);
   };
 
   const getFormattedDate = (dateString: number) => {
