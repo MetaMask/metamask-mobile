@@ -69,8 +69,10 @@ import SOMNIA_NATIVE from './somnia.png';
 import ETHEREUM_CLASSIC_NATIVE from './ethereum-classic.png';
 import TRON from './tron-logo.png';
 import STELLAR from './xlm.png';
+import GCM from './goalchain.png';
 
 export default {
+  GCM,
   PALM,
   MATIC,
   POL,
