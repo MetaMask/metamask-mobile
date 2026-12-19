@@ -117,7 +117,7 @@ export function PackListingsView({ isActive = true }: { isActive?: boolean }) {
   }
 
   const header = (
-    <View className="gap-3 px-4 pb-3 pt-2">
+    <View className="gap-4 p-4">
       <TextFieldSearch
         value={searchQuery}
         onChangeText={setSearchQuery}

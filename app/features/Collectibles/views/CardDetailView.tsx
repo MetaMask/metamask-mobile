@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { ScrollView } from 'react-native';
+import { ScrollView } from '#app/components/UI/primitives/ScrollView';
 import { useNavigation } from '@react-navigation/native';
 import {
   SafeAreaView,
@@ -193,10 +193,8 @@ export function CardDetailView({ cardId }: Props) {
       />
 
       <ScrollView
-        contentContainerStyle={[
-          style('grow px-4 pb-6'),
-          { paddingTop: headerInset },
-        ]}
+        contentContainerClassName="grow px-4 pb-6"
+        contentContainerStyle={{ paddingTop: headerInset }}
       >
         {card && (
           <>
@@ -223,7 +221,7 @@ export function CardDetailView({ cardId }: Props) {
       </ScrollView>
 
       {(isLoading || (card && (!isOwner || buybackAmount))) && (
-        <View className="gap-3 p-4">
+        <View className="gap-2 p-4">
           {isLoading && <Skeleton className="h-12 w-full rounded-full" />}
 
           {card && isOwner && buybackAmount && (

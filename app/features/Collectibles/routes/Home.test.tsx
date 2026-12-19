@@ -1,8 +1,7 @@
 import React from 'react';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
 import renderWithProvider from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../locales/i18n';
-import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import { CollectiblesHomeScreen } from './Home';
 
 jest.mock('#app/features/Collectibles/hooks/useHomePacks', () => ({
@@ -47,11 +46,9 @@ describe('CollectiblesHomeScreen', () => {
     renderWithProvider(<CollectiblesHomeScreen />);
 
     expect(screen.getByText(strings('collectibles.title'))).toBeOnTheScreen();
-    await waitFor(() =>
-      expect(
-        screen.getByTestId(collectiblesTestIds.landingHero),
-      ).toBeOnTheScreen(),
-    );
+    expect(
+      await screen.findByText(strings('collectibles.landing.epic_hunt')),
+    ).toBeOnTheScreen();
     expect(screen.getAllByRole('tab')).toHaveLength(4);
   });
 

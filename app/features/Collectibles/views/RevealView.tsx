@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ScrollView } from 'react-native';
+import { ScrollView } from '#app/components/UI/primitives/ScrollView';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
@@ -131,10 +131,8 @@ export function RevealView({ cardId }: Props) {
         }
       />
       <ScrollView
-        contentContainerStyle={[
-          style('grow px-4'),
-          { paddingTop: headerInset },
-        ]}
+        contentContainerClassName="grow px-4"
+        contentContainerStyle={{ paddingTop: headerInset }}
       >
         {card && <CardSummary card={card} isSold={isSold} />}
 
@@ -151,7 +149,7 @@ export function RevealView({ cardId }: Props) {
         )}
       </ScrollView>
 
-      <View className="gap-3 px-4 pb-4 pt-7">
+      <View className="gap-2 px-4 pb-4 pt-6">
         {card && isSold ? (
           <SoldCardFooter card={card} />
         ) : isLoading ? (

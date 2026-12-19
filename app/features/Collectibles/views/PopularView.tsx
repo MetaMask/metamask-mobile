@@ -1,7 +1,5 @@
 import React from 'react';
-import { ScrollView } from 'react-native';
-import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { View } from '#app/components/UI/primitives/View';
+import { ScrollView } from '#app/components/UI/primitives/ScrollView';
 import { EpicHuntSection } from '../components/EpicHuntSection';
 import { JustOpenedSection } from '../components/JustOpenedSection';
 import { GreatestHitsSection } from '../components/GreatestHitsSection';
@@ -12,17 +10,13 @@ export function PopularView({
   isActive = true,
 }: Readonly<{
   isActive?: boolean;
-}>): React.JSX.Element {
-  const tw = useTailwind();
-
+}>) {
   return (
     <ScrollView
-      contentContainerStyle={tw.style('gap-4 pb-6 pt-4')}
+      contentContainerClassName="gap-4 pb-6 pt-4"
       testID={collectiblesTestIds.popularView}
     >
-      <View testID={collectiblesTestIds.landingHero}>
-        <PackCarousel />
-      </View>
+      <PackCarousel />
       <EpicHuntSection />
       <JustOpenedSection isActive={isActive} />
       <GreatestHitsSection />

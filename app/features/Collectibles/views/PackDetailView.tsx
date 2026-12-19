@@ -372,7 +372,7 @@ function PackDetailContent({
           ) : null}
         </View>
 
-        <View className="items-center gap-3 px-4">
+        <View className="items-center gap-2 px-4">
           <Text
             variant={TextVariant.HeadingLg}
             accessibilityRole="header"
@@ -426,7 +426,7 @@ function PackDetailContent({
         testID={collectiblesTestIds.packDetailList}
       />
 
-      <View className="gap-2 border-t border-muted px-4 pt-3">
+      <View className="gap-2 border-t border-muted px-4 pt-4">
         {unavailable ? (
           <Text
             variant={TextVariant.BodySm}

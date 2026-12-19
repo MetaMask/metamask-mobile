@@ -6,7 +6,6 @@ export const collectiblesTestIds = {
   tile: (code: string) => `collectibles-pack-tile-${code}`,
   flame: (code: string) => `collectibles-pack-tile-flame-${code}`,
   tradeMenuItem: 'collectibles-trade-menu-item',
-  landingHero: 'collectibles-landing-hero',
   popularView: 'collectibles-popular-view',
   justOpenedList: 'collectibles-just-opened-list',
   openingTile: (packId: string) => `collectibles-opening-${packId}`,
