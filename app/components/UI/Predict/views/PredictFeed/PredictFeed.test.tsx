@@ -4,6 +4,7 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import React from 'react';
 import { Platform, type ScrollViewProps } from 'react-native';
+import { PullToRefreshTestIds } from '../../../../../component-library/components-temp/PullToRefresh';
 import {
   PredictMarketListSelectorsIDs,
   PredictSearchSelectorsIDs,
@@ -648,14 +649,17 @@ describe('PredictFeed', () => {
       const testID = getPredictFeedSelector.marketList('trending');
       const { getByTestId, rerender } = render(<PredictFeed />);
       const getList = () => getByTestId(testID);
-      expect(getList().props.refreshControl.props.enabled).toBe(false);
+      expect(getList().props.refreshControl.props.indicatorTopInset).toBe(154);
+      expect(getList().props.refreshControl.props.enabled).toBe(true);
       const startingOffset = getList().props.contentOffset;
       expect(startingOffset).toEqual({ x: 0, y: -154 });
 
       __setMockNetInfo({ type: 'none', isInternetReachable: false });
       rerender(<PredictFeed />);
 
-      expect(getList().props.refreshControl.props.enabled).toBe(true);
+      expect(getList().props.refreshControl.props.testID).toBe(
+        PullToRefreshTestIds.FALLBACK,
+      );
       expect(getList().props.contentInset).toEqual({ top: 154 });
       expect(getList().props.contentOffset).toBe(startingOffset);
     });
