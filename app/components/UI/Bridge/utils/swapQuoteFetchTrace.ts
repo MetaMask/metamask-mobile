@@ -18,7 +18,6 @@ import ReduxService from '../../../../core/redux';
 import type { RootState } from '../../../../reducers';
 import {
   CONNECTION_WARMUP_AB_KEY,
-  IMMEDIATE_FIRST_QUOTE_FETCH_AB_KEY,
   SELECT_ASSET_INPUT_CACHE_AB_KEY,
   YIELD_AFTER_FIRST_QUOTE_AB_KEY,
   selectFirstQuoteAbTestVariant,
@@ -193,10 +192,6 @@ export const swapQuoteFetchTrace = {
       annotateTraceByRequest(
         { name: TraceName.SwapQuoteFetch, id },
         {
-          immediate_first_quote_fetch_variant: selectFirstQuoteAbTestVariant(
-            state,
-            IMMEDIATE_FIRST_QUOTE_FETCH_AB_KEY,
-          ),
           yield_after_first_quote_variant: selectFirstQuoteAbTestVariant(
             state,
             YIELD_AFTER_FIRST_QUOTE_AB_KEY,
