@@ -6,7 +6,9 @@ import type {
   CollectiblesQueryOptions,
 } from './collectiblesApiQuery.types';
 
-/** Read Epic intervals unchanged; the API owns ordering, counts and the default limit. */
+/**
+ * Read Epic intervals and the closing pack and card embedded in each completed interval.
+ */
 export function useCollectiblesPackTypeEpicIntervals(
   request: CollectiblesApiRequest<'getPackTypeEpicIntervals'>,
   options: CollectiblesQueryOptions & { refetchInterval?: number | false } = {},
