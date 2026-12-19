@@ -14,7 +14,7 @@ import {
 } from '../../../../constants/urls';
 import { useTheme } from '../../../../util/theme';
 import { createStyles } from './styles';
-import StyledButton from '../../../UI/StyledButton';
+import { Button, ButtonVariant } from '@metamask/design-system-react-native';
 import { ConnectQRHardwareSelectorsIDs } from '../ConnectQRHardware.testIds';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
@@ -181,15 +181,14 @@ const ConnectQRInstruction = (props: IConnectQRInstructionProps) => {
         </View>
       </ScrollView>
       <View style={styles.bottom} testID={ConnectQRHardwareSelectorsIDs.FOOTER}>
-        <StyledButton
-          type={'confirm'}
+        <Button
+          variant={ButtonVariant.Primary}
+          isFullWidth
           onPress={onConnect}
-          style={styles.button}
-          containerStyle={styles.buttonContainer}
           testID={ConnectQRHardwareSelectorsIDs.CONTINUE_BUTTON}
         >
           {strings('connect_qr_hardware.button_continue')}
-        </StyledButton>
+        </Button>
       </View>
     </View>
   );
