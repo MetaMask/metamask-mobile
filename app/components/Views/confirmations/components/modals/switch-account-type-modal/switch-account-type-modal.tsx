@@ -1,9 +1,13 @@
 import React, { useCallback } from 'react';
-import { Hex } from '@metamask/utils';
+import { isHexAddress } from '@metamask/utils';
 import { View } from 'react-native';
 import { useSelector } from 'react-redux';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
-import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
+import type {
+  AppNavigationProp,
+  RootStackParamList,
+} from '../../../../../../core/NavigationService/types';
+import Routes from '../../../../../../constants/navigation/Routes';
 import {
   BottomSheet,
   Text,
@@ -24,30 +28,20 @@ import Engine from '../../../../../../core/Engine';
 import BottomSheetHeaderGlass from '../../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { useIsGlassHeader } from '../../../../../hooks/useIsGlassHeader';
 
-interface SwitchAccountTypeModalRouteParams {
-  address?: Hex;
-}
-
-interface SwitchAccountTypeModalParamList {
-  ConfirmationSwitchAccountType: SwitchAccountTypeModalRouteParams;
-  [key: string]: object | undefined;
-}
-
 const SwitchAccountTypeModal = () => {
   const isGlassHeader = useIsGlassHeader();
   const route =
     useRoute<
       RouteProp<
-        SwitchAccountTypeModalParamList,
-        'ConfirmationSwitchAccountType'
+        RootStackParamList,
+        typeof Routes.CONFIRMATION_SWITCH_ACCOUNT_TYPE
       >
     >();
   const { styles } = useStyles(styleSheet, {});
   const navigation = useNavigation<AppNavigationProp>();
   const selectedAccountAddress =
     Engine.context.AccountsController.getSelectedAccount()?.address;
-  const address: Hex | undefined =
-    route?.params?.address ?? (selectedAccountAddress as Hex | undefined);
+  const address = route?.params?.address ?? selectedAccountAddress;
   const { network7702List, pending } = useEIP7702Networks(address ?? '');
   const internalAccounts = useSelector(selectInternalAccounts);
   const account = internalAccounts.find(
@@ -58,8 +52,8 @@ const SwitchAccountTypeModal = () => {
     navigation.goBack();
   }, [navigation]);
 
-  // Handle case when no address is available
-  if (!address) {
+  // Handle case when no valid hex address is available
+  if (!address || !isHexAddress(address)) {
     return (
       <BottomSheet goBack={goBack}>
         <BottomSheetHeaderGlass
