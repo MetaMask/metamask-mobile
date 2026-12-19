@@ -130,6 +130,20 @@ jest.mock('../../UI/Money/hooks/useMoneyMfaHomePrompt', () => ({
   useMoneyMfaHomePrompt: jest.fn(),
 }));
 
+let mockMoneyFunded = false;
+let mockMoneyBalanceLoading = false;
+jest.mock('../../UI/Money/hooks/useMoneyAccountFunded', () => {
+  const useMoneyAccountFunded = () => ({
+    isMoneyFunded: mockMoneyFunded,
+    isMoneyBalanceLoading: mockMoneyBalanceLoading,
+  });
+  return {
+    __esModule: true,
+    default: useMoneyAccountFunded,
+    useMoneyAccountFunded,
+  };
+});
+
 // Mock MoneyBalanceCard so the integration test does not depend on its hooks/contexts.
 jest.mock('../../UI/Money/components/MoneyBalanceCard', () => {
   const ReactMock = jest.requireActual('react');
@@ -2164,6 +2178,8 @@ describe('MoneyBalanceCard slot', () => {
     mockMoneyAccountEnabled = false;
     mockBalanceBreakdownVariantName = 'unresolved';
     mockHomeFundingListVariantName = 'control';
+    mockMoneyFunded = false;
+    mockMoneyBalanceLoading = false;
   });
 
   it('shows the standalone MoneyBalanceCard when breakdown is disabled', () => {
@@ -2177,6 +2193,17 @@ describe('MoneyBalanceCard slot', () => {
     expect(
       getByTestId('money-deposit-braze-campaign-observer-mock'),
     ).toBeOnTheScreen();
+  });
+
+  it('keeps the standalone MoneyBalanceCard for a Money-funded account with zero crypto balance', () => {
+    mockMoneyAccountEnabled = true;
+    mockMoneyAccountVisible = true;
+    mockHomeFundingListVariantName = 'treatment';
+    mockMoneyFunded = true;
+
+    const { getByTestId } = render(Wallet);
+
+    expect(getByTestId('money-balance-card-mock')).toBeOnTheScreen();
   });
 
   it('hides the standalone MoneyBalanceCard for zero-balance funding-list treatment when breakdown is off', () => {
