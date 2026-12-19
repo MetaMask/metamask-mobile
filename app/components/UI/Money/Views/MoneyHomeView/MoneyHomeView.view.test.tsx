@@ -10,6 +10,8 @@ import {
   renderMoneyHomeMfa,
   renderMoneyHomeSrpBackupBanner,
   renderMoneyHomeVbaCard,
+  renderMoneyHomeWithEarnings,
+  restoreMoneyHomeTestState,
 } from '../../../../../../tests/component-view/renderers/moneyHome';
 import Routes from '../../../../../constants/navigation/Routes';
 import { moneyMfaStore } from '../../../../../lib/Money/mfa/moneyMfaStore';
@@ -36,6 +38,13 @@ import { KycRejectedSelectorsIDs } from '../../../KYC/Views/Status/KycRejected';
 import { KycSumSubSelectorsIDs } from '../../../KYC/Views/SumSub/SumSubKyc';
 import { MONEY_VBA_HOME_CARD_TEST_IDS } from '../../components/MoneyVbaHomeCard/MoneyVbaHomeCard.testIds';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
+import {
+  clearMoneyEarningsApiMocks,
+  setupMoneyEarningsApiMock,
+} from '../../../../../../tests/component-view/api-mocking/moneyEarnings';
+import { MoneyEarningsTestIds } from '../../components/MoneyEarnings/MoneyEarnings.testIds';
+import { MoneyEarningsViewTestIds } from '../MoneyEarningsView/MoneyEarningsView.testIds';
+import { MoneyHomeViewTestIds } from './MoneyHomeView.testIds';
 
 const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
 
@@ -502,5 +511,109 @@ describeForPlatforms('MoneyHomeView 2-step verification', () => {
     await waitFor(() =>
       expect(moneyMfaStore.getState().hasUnseenEnabledConfirmation).toBe(false),
     );
+  });
+});
+
+describeForPlatforms('MoneyHomeView earnings history prefetch', () => {
+  let historicalEarningsRequests: number;
+
+  const observeHistoricalEarningsRequest = (): void => {
+    historicalEarningsRequests += 1;
+  };
+
+  beforeEach(() => {
+    historicalEarningsRequests = 0;
+    netInfoMock.__setMockNetInfo({
+      type: 'wifi',
+      isInternetReachable: true,
+    });
+    setupMoneyEarningsApiMock({
+      onRequest: observeHistoricalEarningsRequest,
+    });
+  });
+
+  afterEach(() => {
+    restoreMoneyHomeTestState();
+    clearMoneyEarningsApiMocks();
+    netInfoMock.__resetMockNetInfo();
+  });
+
+  it('prefetches history before the user opens Earnings', async () => {
+    const view = renderMoneyHomeWithEarnings();
+
+    await waitFor(() => {
+      expect(view.getByTestId(MoneyEarningsTestIds.HEADER)).toBeOnTheScreen();
+      expect(historicalEarningsRequests).toBe(1);
+    });
+
+    fireEvent.press(view.getByTestId(MoneyEarningsTestIds.HEADER));
+
+    await waitFor(() => {
+      expect(
+        view.getByTestId(MoneyEarningsViewTestIds.HERO_TOTAL),
+      ).toBeOnTheScreen();
+    });
+  });
+
+  it('waits for NetInfo to resolve before prefetching history', async () => {
+    netInfoMock.__setMockNetInfo({
+      type: 'unknown',
+      isInternetReachable: null,
+    });
+    const view = renderMoneyHomeWithEarnings();
+
+    await waitFor(() => {
+      expect(view.getByTestId(MoneyEarningsTestIds.HEADER)).toBeOnTheScreen();
+    });
+    expect(historicalEarningsRequests).toBe(0);
+
+    netInfoMock.__setMockNetInfo({
+      type: 'wifi',
+      isInternetReachable: true,
+    });
+
+    await waitFor(() => {
+      expect(historicalEarningsRequests).toBe(1);
+    });
+  });
+
+  it('waits until Earnings opens before fetching history on slow cellular', async () => {
+    netInfoMock.__setMockNetInfo({
+      type: 'cellular',
+      isInternetReachable: true,
+      details: { cellularGeneration: '3g' },
+    });
+    const view = renderMoneyHomeWithEarnings();
+
+    await waitFor(() => {
+      expect(view.getByTestId(MoneyEarningsTestIds.HEADER)).toBeOnTheScreen();
+    });
+    expect(historicalEarningsRequests).toBe(0);
+
+    fireEvent.press(view.getByTestId(MoneyEarningsTestIds.HEADER));
+
+    await waitFor(() => {
+      expect(
+        view.getByTestId(MoneyEarningsViewTestIds.HERO_TOTAL),
+      ).toBeOnTheScreen();
+    });
+    expect(historicalEarningsRequests).toBe(1);
+  });
+
+  it('does not render Earnings or prefetch history when history is unavailable', async () => {
+    const view = renderMoneyHomeWithEarnings({
+      earningsHistoryEnabled: false,
+    });
+
+    await waitFor(() => {
+      expect(
+        view.getByTestId(MoneyHomeViewTestIds.CONTAINER),
+      ).toBeOnTheScreen();
+    });
+
+    expect(
+      view.queryByTestId(MoneyEarningsTestIds.HEADER),
+    ).not.toBeOnTheScreen();
+    expect(historicalEarningsRequests).toBe(0);
   });
 });
