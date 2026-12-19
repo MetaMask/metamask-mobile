@@ -645,6 +645,60 @@ describe('useSocialFeedRealtime', () => {
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
   });
 
+  it('does not re-render for held new posts once the pill is at its cap', () => {
+    const { result } = renderRealtime({ paused: true });
+    emitMany(SOCIAL_FEED_REALTIME_BUFFER_SIZE + 1);
+    const atCap = result.current;
+
+    emit(buildEvent('pos-late-1'));
+    emit(buildEvent('pos-late-2'));
+
+    expect(atCap?.realtime.pendingNewCount).toBe(
+      SOCIAL_FEED_REALTIME_BUFFER_SIZE,
+    );
+    expect(result.current).toBe(atCap);
+  });
+
+  it('does not re-render for a new revision of a held post', () => {
+    const { result } = renderRealtime({ paused: true });
+    emit(buildEvent('pos-a', { revision: 1 }));
+    const held = result.current;
+
+    emit(buildEvent('pos-a', { revision: 2 }));
+
+    expect(held?.realtime.pendingNewCount).toBe(1);
+    expect(result.current).toBe(held);
+  });
+
+  it('keeps the posts array while held new posts only change the pill', () => {
+    const { result } = renderRealtime({
+      rows: [buildRow({ positionId: 'pos-a' })],
+      paused: true,
+    });
+    const before = result.current?.posts;
+
+    emit(buildEvent('pos-b'));
+
+    expect(result.current?.realtime.pendingNewCount).toBe(1);
+    expect(result.current?.posts).toBe(before);
+  });
+
+  it('hides the server copy of a post held after the pill reached its cap', () => {
+    const { result, rerender } = renderRealtime({ paused: true });
+    emitMany(SOCIAL_FEED_REALTIME_BUFFER_SIZE);
+    emit(buildEvent('pos-late'));
+
+    rerender({
+      rows: [
+        buildRow({ positionId: 'pos-late' }),
+        buildRow({ positionId: 'pos-loaded' }),
+      ],
+      paused: true,
+    });
+
+    expect(positionIds(result.current?.posts ?? [])).toEqual(['pos-loaded']);
+  });
+
   it('keeps holding new posts when asked to, but still catches up on overflow', async () => {
     const { result } = renderRealtime({ holdNewPosts: true });
 
