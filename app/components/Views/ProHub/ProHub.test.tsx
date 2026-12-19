@@ -328,6 +328,7 @@ describe('ProHub', () => {
       items: MOCK_TRADE_ALLOWANCES,
       resetsOn: 'Sep 15',
       retry: jest.fn(),
+      lifetimeEarnings: { swaps: 0, perps: 0, predict: 0 },
       benefitsPaused: false,
       isRefreshing: false,
     });

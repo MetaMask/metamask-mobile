@@ -59,6 +59,12 @@ export enum MoneyAccountPlusBenefitsStatus {
 export interface MoneyAccountPlusBenefits {
   status: MoneyAccountPlusBenefitsStatus;
   items: TradeAllowanceItem[];
+  /** Lifetime waived fees by product, in micro-USD. */
+  lifetimeEarnings: {
+    swaps: number;
+    perps: number;
+    predict: number;
+  };
   resetsOn: string | undefined;
   retry: () => void;
   /**
@@ -71,6 +77,28 @@ export interface MoneyAccountPlusBenefits {
    */
   isRefreshing: boolean;
 }
+
+const EMPTY_LIFETIME_EARNINGS: MoneyAccountPlusBenefits['lifetimeEarnings'] = {
+  swaps: 0,
+  perps: 0,
+  predict: 0,
+};
+
+const getLifetimeEarnings = (
+  products:
+    | Pick<SubscriptionBenefitsState, 'swaps' | 'perps' | 'predict'>
+    | undefined,
+): MoneyAccountPlusBenefits['lifetimeEarnings'] => {
+  if (!products) {
+    return EMPTY_LIFETIME_EARNINGS;
+  }
+
+  return {
+    swaps: products.swaps.lifetimeWaivedFeeMicroUsd ?? 0,
+    perps: products.perps.lifetimeWaivedFeeMicroUsd ?? 0,
+    predict: products.predict.lifetimeWaivedFeeMicroUsd ?? 0,
+  };
+};
 
 /**
  * Paused and unpaid responses include usage with `eligible: false`. A null
@@ -255,6 +283,9 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
     () => mapPlusBenefitsToTradeAllowances(benefitsForDisplay),
     [benefitsForDisplay],
   );
+  const lifetimeEarnings = getLifetimeEarnings(
+    isDeactivatedMembership ? data?.products : benefits,
+  );
   const benefitPeriodEnd = benefitsForDisplay?.benefitPeriodEnd ?? undefined;
   const isCancellationEndingBeforeReset = ((): boolean => {
     if (!plusSubscription?.cancelAtPeriodEnd) {
@@ -292,6 +323,7 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
     return {
       status: MoneyAccountPlusBenefitsStatus.Loading,
       items: [],
+      lifetimeEarnings: EMPTY_LIFETIME_EARNINGS,
       resetsOn: undefined,
       retry,
       benefitsPaused: false,
@@ -306,6 +338,7 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
     return {
       status: MoneyAccountPlusBenefitsStatus.Empty,
       items: [],
+      lifetimeEarnings: EMPTY_LIFETIME_EARNINGS,
       resetsOn: undefined,
       retry,
       benefitsPaused: false,
@@ -324,6 +357,7 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
     return {
       status: MoneyAccountPlusBenefitsStatus.Loading,
       items: [],
+      lifetimeEarnings: EMPTY_LIFETIME_EARNINGS,
       resetsOn: undefined,
       retry,
       benefitsPaused: false,
@@ -346,6 +380,7 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
     return {
       status: MoneyAccountPlusBenefitsStatus.Pending,
       items: [],
+      lifetimeEarnings: EMPTY_LIFETIME_EARNINGS,
       resetsOn: undefined,
       retry,
       benefitsPaused: false,
@@ -362,6 +397,7 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
     return {
       status: MoneyAccountPlusBenefitsStatus.Unavailable,
       items: [],
+      lifetimeEarnings: EMPTY_LIFETIME_EARNINGS,
       resetsOn: undefined,
       retry,
       benefitsPaused: false,
@@ -373,6 +409,7 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
     return {
       status: MoneyAccountPlusBenefitsStatus.Failed,
       items: [],
+      lifetimeEarnings: EMPTY_LIFETIME_EARNINGS,
       resetsOn: undefined,
       retry,
       benefitsPaused: false,
@@ -384,6 +421,7 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
     return {
       status: MoneyAccountPlusBenefitsStatus.Empty,
       items: [],
+      lifetimeEarnings,
       resetsOn,
       retry,
       benefitsPaused: false,
@@ -397,6 +435,7 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
         ? MoneyAccountPlusBenefitsStatus.Incomplete
         : MoneyAccountPlusBenefitsStatus.Ready,
     items,
+    lifetimeEarnings,
     resetsOn,
     retry,
     benefitsPaused: isDeactivatedMembership,
