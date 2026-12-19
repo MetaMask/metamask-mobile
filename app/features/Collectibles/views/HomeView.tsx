@@ -3,14 +3,13 @@ import { Platform } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TabView, type SceneRendererProps } from 'react-native-tab-view';
-import { Icon, IconName, IconSize } from '@metamask/design-system-react-native';
+import { IconName } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../locales/i18n';
 import HeaderGlass, {
   useHeaderGlassInset,
 } from '#app/component-library/components-temp/HeaderGlass';
 import HeaderStandardGlass from '#app/component-library/components-temp/HeaderStandardGlass';
-import CapsuleGlass from '#app/component-library/components-temp/CapsuleGlass';
 import TabViewBar, {
   TAB_VIEW_INITIAL_LAYOUT,
   type TabViewRoute,
@@ -103,16 +102,15 @@ export function HomeView({ tab, onTabChange }: Readonly<Props>) {
             accessibilityLabel: strings('navigation.back'),
           }}
           onBack={goBack}
-          endAccessory={
-            routes[index].key === 'collection' ? (
-              <CapsuleGlass className="size-10 justify-center">
-                <Icon
-                  name={IconName.Clock}
-                  size={IconSize.Lg}
-                  accessibilityLabel={strings('collectibles.history')}
-                />
-              </CapsuleGlass>
-            ) : undefined
+          endButtonIconProps={
+            routes[index].key === 'collection'
+              ? [
+                  {
+                    iconName: IconName.Clock,
+                    accessibilityLabel: strings('collectibles.history'),
+                  },
+                ]
+              : undefined
           }
         />
         <TabViewBar {...props} className="pb-2" />

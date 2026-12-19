@@ -81,7 +81,7 @@ function FilterAndSortContent<Sort extends string>({
   const sortButtonClassName = wrapSortOptions ? 'grow px-3' : 'flex-1';
 
   return (
-    <View className="gap-4 pb-4">
+    <View className="gap-4">
       <BottomSheetHeader
         onClose={onClose}
         closeButtonProps={{ accessibilityLabel: strings('navigation.close') }}

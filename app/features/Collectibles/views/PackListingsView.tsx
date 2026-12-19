@@ -1,6 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
-import { FlashList } from '@shopify/flash-list';
 import {
   Icon,
   IconColor,
@@ -13,6 +12,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../locales/i18n';
+import { FlashList } from '#app/components/UI/primitives/FlashList';
 import { View } from '#app/components/UI/primitives/View';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import {
@@ -44,7 +44,7 @@ interface Props {
 
 export function PackListingsView({ isActive = true, headerInset = 0 }: Props) {
   const { packs, categories, isLoading, isError } = usePacksCatalog();
-  const navigation = useNavigation<NavigationProp<CollectiblesParamList>>();
+  const { navigate } = useNavigation<NavigationProp<CollectiblesParamList>>();
   const buySheetRef = useRef<SheetRef>(null);
   const [buyPackType, setBuyPackType] = useState<string>();
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>();
@@ -98,7 +98,7 @@ export function PackListingsView({ isActive = true, headerInset = 0 }: Props) {
   }
 
   function openPackDetail(pack: ListedPack) {
-    navigation.navigate(collectiblesRoutes.packDetail, { packType: pack.code });
+    navigate(collectiblesRoutes.packDetail, { packType: pack.code });
   }
 
   function renderItem({ item, index }: { item: ListedPack; index: number }) {

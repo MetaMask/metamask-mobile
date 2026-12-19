@@ -50,7 +50,7 @@ export function PackOddsSheet({ ref, pack }: Props) {
         {strings('collectibles.pack_detail.odds_by_rarity')}
       </BottomSheetHeader>
 
-      <View className="gap-6 px-4 pb-4 pt-2">
+      <View className="gap-6 px-4 pt-2">
         {odds && tierRanges
           ? rarities
               .filter(
