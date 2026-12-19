@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
-import { FlashList } from '@shopify/flash-list';
+import { FlashList } from '#app/components/UI/primitives/FlashList';
 import {
   FontFamily,
   TabEmptyState,
@@ -37,6 +37,7 @@ import { View } from '#app/components/UI/primitives/View';
 
 interface Props {
   jumpTo?: (tab: CollectiblesTab) => void;
+  headerInset?: number;
 }
 
 const keyExtractor = (card: CollectiblesCard) => card.cardId;
@@ -56,7 +57,7 @@ function getEmptyMessage(
   return strings('collectibles.collection.empty');
 }
 
-export function CollectionView({ jumpTo }: Props) {
+export function CollectionView({ jumpTo, headerInset = 0 }: Props) {
   const { formatCurrency, formatNumber } = useFormatters();
 
   const navigation = useNavigation<NavigationProp<CollectiblesParamList>>();
@@ -129,7 +130,11 @@ export function CollectionView({ jumpTo }: Props) {
   }
 
   if (isPending) {
-    return <CollectionSkeleton />;
+    return (
+      <View className="flex-1" style={{ paddingTop: headerInset }}>
+        <CollectionSkeleton />
+      </View>
+    );
   }
 
   const header = (
@@ -183,6 +188,7 @@ export function CollectionView({ jumpTo }: Props) {
       extraData={now}
       keyboardShouldPersistTaps="handled"
       maintainVisibleContentPosition={{ disabled: true }}
+      contentContainerStyle={{ paddingTop: headerInset }}
       ListHeaderComponent={header}
       ListEmptyComponent={renderEmpty()}
       testID={collectiblesTestIds.collectionView}

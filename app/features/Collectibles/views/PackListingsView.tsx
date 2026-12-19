@@ -37,7 +37,12 @@ import { priceLimits } from '../utils/price';
 
 const keyExtractor = (pack: ListedPack) => pack.code;
 
-export function PackListingsView({ isActive = true }: { isActive?: boolean }) {
+interface Props {
+  isActive?: boolean;
+  headerInset?: number;
+}
+
+export function PackListingsView({ isActive = true, headerInset = 0 }: Props) {
   const { packs, categories, isLoading, isError } = usePacksCatalog();
   const navigation = useNavigation<NavigationProp<CollectiblesParamList>>();
   const buySheetRef = useRef<SheetRef>(null);
@@ -113,7 +118,11 @@ export function PackListingsView({ isActive = true }: { isActive?: boolean }) {
   }
 
   if (isLoading) {
-    return <PackListingsSkeleton />;
+    return (
+      <View className="flex-1" style={{ paddingTop: headerInset }}>
+        <PackListingsSkeleton />
+      </View>
+    );
   }
 
   const header = (
@@ -158,6 +167,7 @@ export function PackListingsView({ isActive = true }: { isActive?: boolean }) {
         keyExtractor={keyExtractor}
         keyboardShouldPersistTaps="handled"
         maintainVisibleContentPosition={{ disabled: true }}
+        contentContainerStyle={{ paddingTop: headerInset }}
         ListHeaderComponent={header}
         ListEmptyComponent={
           <TabEmptyState

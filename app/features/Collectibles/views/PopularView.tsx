@@ -8,12 +8,15 @@ import { collectiblesTestIds } from '../Collectibles.testIds';
 
 export function PopularView({
   isActive = true,
+  headerInset = 0,
 }: Readonly<{
   isActive?: boolean;
+  headerInset?: number;
 }>) {
   return (
     <ScrollView
-      contentContainerClassName="gap-4 pb-6 pt-4"
+      contentContainerClassName="gap-4 pb-6"
+      contentContainerStyle={{ paddingTop: headerInset }}
       testID={collectiblesTestIds.popularView}
     >
       <PackCarousel />
