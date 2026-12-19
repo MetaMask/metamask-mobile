@@ -313,7 +313,6 @@ const resolvePerpsSymbol = async (
     const markets = await Promise.race([
       controller.getMarkets({
         standalone: true,
-        useTerminalApi: true,
       }),
       new Promise<never>((_, reject) =>
         setTimeout(

@@ -518,9 +518,9 @@ describe('usePerpsTrading', () => {
 
       const response = await result.current.getMarkets();
 
-      expect(Engine.context.PerpsController.getMarkets).toHaveBeenCalledWith({
-        useTerminalApi: true,
-      });
+      expect(Engine.context.PerpsController.getMarkets).toHaveBeenCalledWith(
+        undefined,
+      );
       expect(response).toEqual(mockMarkets);
     });
 
@@ -543,10 +543,9 @@ describe('usePerpsTrading', () => {
       const params = { symbols: ['BTC'] };
       const response = await result.current.getMarkets(params);
 
-      expect(Engine.context.PerpsController.getMarkets).toHaveBeenCalledWith({
-        useTerminalApi: true,
-        ...params,
-      });
+      expect(Engine.context.PerpsController.getMarkets).toHaveBeenCalledWith(
+        params,
+      );
       expect(response).toEqual(mockMarkets);
     });
   });
