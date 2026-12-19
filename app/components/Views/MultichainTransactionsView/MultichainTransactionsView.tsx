@@ -11,6 +11,7 @@ import { strings } from '../../../../locales/i18n';
 import { baseStyles } from '../../../styles/common';
 import { getAddressUrl } from '../../../core/Multichain/utils';
 import { getBlockExplorerName } from '../../../util/networks';
+import { createWebviewNavDetails } from '../../../util/navigation/webviewNavigation';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import { trackBlockExplorerLinkClicked } from '../../../util/analytics/externalLinkTracking';
 import { selectNonEvmTransactions } from '../../../selectors/multichain/multichain';
@@ -318,10 +319,7 @@ const MultichainTransactionsView = ({
           text: `${strings('transactions.view_full_history_on')} ${getBlockExplorerName(url)}`,
           url,
         });
-        nav.navigate('Webview', {
-          screen: 'SimpleWebview',
-          params: { url },
-        });
+        nav.navigate(...createWebviewNavDetails({ url }));
       }}
     />
   );

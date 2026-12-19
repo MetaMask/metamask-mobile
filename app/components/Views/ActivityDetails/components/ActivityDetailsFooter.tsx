@@ -10,6 +10,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
+import { createWebviewNavDetails } from '../../../../util/navigation/webviewNavigation';
 import { ActivityDetailFooter } from './ActivityDetailsLayout';
 import { useActivityBlockExplorer } from '../hooks/useActivityBlockExplorer';
 import { ActivityDetailsSelectorsIDs } from '../ActivityDetails.testIds';
@@ -18,10 +19,7 @@ function useOpenWebview() {
   const navigation = useNavigation<AppNavigationProp>();
   return useCallback(
     ({ title, url }: { title?: string; url: string }) => {
-      navigation.navigate(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: { url, title },
-      });
+      navigation.navigate(...createWebviewNavDetails({ url, title }));
     },
     [navigation],
   );
