@@ -6,7 +6,8 @@ import {
   XlmScope,
 } from '@metamask/keyring-api';
 import { BridgeToken } from '../types';
-import { CaipAssetType, Hex } from '@metamask/utils';
+import { CaipAssetType } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { NETWORK_CHAIN_ID } from '../../../../util/networks/customNetworks';
 
 /**
@@ -55,7 +56,7 @@ export const DefaultSwapDestTokens: Partial<
   },
   [NETWORK_CHAIN_ID.BSC]: {
     '*': {
-      symbol: 'USDT',
+      symbol: 'BSC-USD',
       name: 'Tether USD',
       address: '0x55d398326f99059ff775485246999027b3197955',
       decimals: 18,

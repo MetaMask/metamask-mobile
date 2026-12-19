@@ -12,19 +12,20 @@ import {
   type Subscription,
   type VaultTokenPaymentInfo,
 } from '@metamask/subscription-controller';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import type { RootState } from '../reducers';
 import {
   isMoneyAccountPlusFreeTrial,
   selectDisplayedMoneyAccountPlusSubscription,
   selectHasAnyMoneyAccountPlusEntitlement,
   selectHasExistingMoneyAccountPlusSubscription,
+  selectHasMoneyAccountPremiumApyEntitlement,
   selectHasMoneyAccountPlusMembership,
   selectIsMoneyAccountPlusSubscriber,
   selectIsMoneyAccountPlusTrialing,
+  selectIsMoneyAccountPlusAnnual,
   selectLastSelectedPaymentMethodByProduct,
   selectLastSubscriptionByProduct,
-  selectMoneyAccountPlusPricing,
   selectMoneyAccountPlusSubscription,
   selectSubscriptionBenefits,
   selectSubscriptionByProduct,
@@ -33,8 +34,6 @@ import {
   selectSubscriptions,
   selectTrialedSubscriptionProducts,
 } from './subscriptionController';
-import { mapMoneyAccountPlusPricing } from '../components/Views/ProSubscription/screens/Benefits/utils/mapMoneyAccountPlusPricing';
-
 const SHIELD_ADDRESS = '0x1111111111111111111111111111111111111111' as Hex;
 const VAULT_TOKEN_ADDRESS = '0xb4563bcd3b7764ccbf497f515585f70b6c3ea5ae' as Hex;
 const ACCOUNTANT_ADDRESS = '0xc7f1b2228fbf28451c7bf791c4f610111f0f32cb' as Hex;
@@ -275,30 +274,6 @@ describe('subscriptionController selectors', () => {
       expect(cryptoMethod?.chains?.[0]?.delegateAddress).toBe(DELEGATE_ADDRESS);
       expect(vaultToken?.accountantAddress).toBe(ACCOUNTANT_ADDRESS);
       expect(vaultToken?.conversionRate).toBeUndefined();
-    });
-  });
-
-  describe('selectMoneyAccountPlusPricing', () => {
-    it('returns the same view as mapMoneyAccountPlusPricing for cached pricing', () => {
-      const state = createState({
-        subscriptions: [],
-        trialedProducts: [],
-        pricing: PRICING_FIXTURE,
-      });
-
-      const result = selectMoneyAccountPlusPricing(state);
-
-      expect(result).toEqual(mapMoneyAccountPlusPricing(PRICING_FIXTURE));
-      expect(result.status).toBe('ready');
-      expect(result.monthly?.unitAmount).toBe(500);
-      expect(result.annual).toBeUndefined();
-    });
-
-    it('returns unavailable when pricing has not been fetched', () => {
-      const result = selectMoneyAccountPlusPricing(createState());
-
-      expect(result).toEqual(mapMoneyAccountPlusPricing(undefined));
-      expect(result.status).toBe('unavailable');
     });
   });
 
@@ -895,6 +870,55 @@ describe('subscriptionController selectors', () => {
       });
     });
 
+    describe('selectIsMoneyAccountPlusAnnual', () => {
+      const createAnnualTestState = (interval: Subscription['interval']) =>
+        createState({
+          subscriptions: [
+            createSubscription({
+              id: 'sub-plus',
+              products: [createProduct(PRODUCT_TYPES.MONEY_ACCOUNT_PLUS)],
+              interval,
+            }),
+          ],
+          trialedProducts: [],
+        });
+
+      it('returns true for an annual Plus subscription', () => {
+        expect(
+          selectIsMoneyAccountPlusAnnual(
+            createAnnualTestState(RECURRING_INTERVALS.year),
+          ),
+        ).toBe(true);
+      });
+
+      it('returns false for a monthly Plus subscription', () => {
+        expect(
+          selectIsMoneyAccountPlusAnnual(
+            createAnnualTestState(RECURRING_INTERVALS.month),
+          ),
+        ).toBe(false);
+      });
+
+      it('returns false when only another product is annual', () => {
+        const state = createState({
+          subscriptions: [
+            createSubscription({
+              id: 'sub-shield',
+              products: [createProduct(PRODUCT_TYPES.SHIELD)],
+              interval: RECURRING_INTERVALS.year,
+            }),
+          ],
+          trialedProducts: [],
+        });
+
+        expect(selectIsMoneyAccountPlusAnnual(state)).toBe(false);
+      });
+
+      it('returns false when the controller is absent', () => {
+        expect(selectIsMoneyAccountPlusAnnual(createState())).toBe(false);
+      });
+    });
+
     describe('selectMoneyAccountPlusSubscription', () => {
       it('returns the Plus subscription when present', () => {
         const plusSubscription = createSubscription({
@@ -1052,6 +1076,53 @@ describe('subscriptionController selectors', () => {
 
       it('fails closed when the controller is absent', () => {
         expect(selectHasAnyMoneyAccountPlusEntitlement(createState())).toBe(
+          false,
+        );
+      });
+    });
+
+    describe('selectHasMoneyAccountPremiumApyEntitlement', () => {
+      it('returns true when premiumApy is granted', () => {
+        const state = createPlusState({ premiumApy: true });
+
+        expect(selectHasMoneyAccountPremiumApyEntitlement(state)).toBe(true);
+      });
+
+      it('returns false when premiumApy is revoked', () => {
+        expect(
+          selectHasMoneyAccountPremiumApyEntitlement(createPlusState({})),
+        ).toBe(false);
+      });
+
+      it('keeps premiumApy for a past_due subscription the active-subscriber selector rejects', () => {
+        const state = createState({
+          subscriptions: [
+            createSubscription({
+              id: 'sub-plus',
+              products: [createProduct(PRODUCT_TYPES.MONEY_ACCOUNT_PLUS)],
+              status: SUBSCRIPTION_STATUSES.pastDue,
+            }),
+          ],
+          trialedProducts: [],
+          productEntitlements: {
+            [PRODUCT_TYPES.MONEY_ACCOUNT_PLUS]: {
+              plan: 'premium',
+              entitlements: {
+                swapFeeWaiver: false,
+                perpsFeeWaiver: false,
+                predictFreeTx: false,
+                premiumApy: true,
+              },
+            },
+          },
+        });
+
+        expect(selectIsMoneyAccountPlusSubscriber(state)).toBe(false);
+        expect(selectHasMoneyAccountPremiumApyEntitlement(state)).toBe(true);
+      });
+
+      it('fails closed when the controller is absent', () => {
+        expect(selectHasMoneyAccountPremiumApyEntitlement(createState())).toBe(
           false,
         );
       });

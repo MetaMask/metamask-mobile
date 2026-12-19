@@ -1,11 +1,15 @@
 import { useEffect, useRef } from 'react';
+import { AppState } from 'react-native';
 import { useSelector } from 'react-redux';
 import { getVersion } from 'react-native-device-info';
 import { Duration } from '@metamask/utils';
 
 import { Authentication } from '../../../../core';
 import { Performance } from '../../../../core/Performance';
-import { queueColdHomepageReadyTrace } from '../../../../core/Performance/HomepageReady';
+import {
+  discardColdHomepageReadyTrace,
+  queueColdHomepageReadyTrace,
+} from '../../../../core/Performance/HomepageReady';
 import {
   CURRENT_APP_VERSION,
   LAST_APP_VERSION,
@@ -17,6 +21,7 @@ import { selectIsUnlocked } from '../../../../selectors/keyringController';
 import { selectSeedlessOnboardingLoginFlow } from '../../../../selectors/seedlessOnboardingController';
 import StorageWrapper from '../../../../store/storage-wrapper';
 import Logger from '../../../../util/Logger';
+import { markStartup } from '../../../../core/Performance/startupStageSpans';
 import { endTrace, TraceName } from '../../../../util/trace';
 
 /**
@@ -31,6 +36,7 @@ const AppShellEffects = () => {
   useOTAUpdates();
 
   useEffect(() => {
+    markStartup('appFirstCommit');
     // End trace when first render is complete
     endTrace({ name: TraceName.UIStartup });
   }, []);
@@ -56,11 +62,31 @@ const AppShellEffects = () => {
   );
   const existingUser = useSelector(selectExistingUser);
   const isUnlocked = useSelector(selectIsUnlocked);
+  const wasExistingUserOnMount = useRef(existingUser);
   const hasQueuedColdHomepageReadyTrace = useRef(false);
 
   useEffect(() => {
     if (
+      !wasExistingUserOnMount.current ||
+      isUnlocked ||
+      hasQueuedColdHomepageReadyTrace.current
+    ) {
+      return undefined;
+    }
+
+    const subscription = AppState.addEventListener('change', (nextAppState) => {
+      if (nextAppState === 'background') {
+        discardColdHomepageReadyTrace();
+      }
+    });
+
+    return () => subscription.remove();
+  }, [isUnlocked]);
+
+  useEffect(() => {
+    if (
       hasQueuedColdHomepageReadyTrace.current ||
+      !wasExistingUserOnMount.current ||
       !existingUser ||
       !isUnlocked
     ) {

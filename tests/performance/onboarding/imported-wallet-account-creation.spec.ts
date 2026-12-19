@@ -19,13 +19,9 @@ test.describe(`${Performance} ${PerformanceOnboarding} ${PerformanceAccountList}
     async ({ currentDeviceDetails, driver, performanceTracker }, testInfo) => {
       await onboardingFlowImportSRPPlaywright(process.env.TEST_SRP_2 ?? '');
 
-      const screen1Timer = new TimerHelper(
-        'Time since the user clicks on "Account list" button until the account list is visible',
-      );
+      const screen1Timer = new TimerHelper('Account list tap → Account list');
 
-      const screen3Timer = new TimerHelper(
-        'Time since the user clicks on new account created until the Token list is visible',
-      );
+      const screen3Timer = new TimerHelper('Add account tap → Token list');
 
       await enableHermesAppProfiling();
       await WalletView.tapIdenticon();

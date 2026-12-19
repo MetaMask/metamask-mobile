@@ -24,9 +24,11 @@ import { useIsPaidByMetaMask } from '../../../hooks/pay/useIsPaidByMetaMask';
 import { otherControllersMock } from '../../../__mocks__/controllers/other-controllers-mock';
 import { Json } from '@metamask/utils';
 import { TokenIcon, TokenIconVariant } from '../../token-icon';
+import { useTokenWithBalance } from '../../../hooks/tokens/useTokenWithBalance';
 
 jest.mock('../../../hooks/pay/useTransactionPayData');
 jest.mock('../../../hooks/pay/useIsPaidByMetaMask');
+jest.mock('../../../hooks/tokens/useTokenWithBalance');
 jest.mock('../../token-icon', () => ({
   ...jest.requireActual('../../token-icon'),
   TokenIcon: jest.fn(() => null),
@@ -41,6 +43,8 @@ jest.mock('../../../hooks/metrics/useConfirmationAlertMetrics', () => ({
 
 const SOURCE_TOKEN_ADDRESS_MOCK = '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48';
 const SOURCE_CHAIN_ID_MOCK = '0xa';
+const SOURCE_ASSET_ID_MOCK =
+  `eip155:10/erc20:${SOURCE_TOKEN_ADDRESS_MOCK}` as const;
 const NATIVE_TOKEN_ADDRESS_MOCK = '0x0000000000000000000000000000000000000000';
 
 function createQuoteMock(
@@ -50,7 +54,11 @@ function createQuoteMock(
 }
 
 function render(
-  options: { type?: TransactionType; isGasFeeSponsored?: boolean } = {},
+  options: {
+    type?: TransactionType;
+    nestedTypes?: TransactionType[];
+    isGasFeeSponsored?: boolean;
+  } = {},
 ) {
   const state = merge(
     {},
@@ -65,6 +73,10 @@ function render(
   ).transactions[0];
 
   tx.type = options.type ?? TransactionType.perpsDeposit;
+
+  if (options.nestedTypes) {
+    tx.nestedTransactions = options.nestedTypes.map((type) => ({ type }));
+  }
 
   if (options.isGasFeeSponsored !== undefined) {
     tx.isGasFeeSponsored = options.isGasFeeSponsored;
@@ -87,11 +99,19 @@ describe('BridgeFeeRow', () => {
     useTransactionPayFiatPayment,
   );
   const tokenIconMock = jest.mocked(TokenIcon);
+  const useTokenWithBalanceMock = jest.mocked(useTokenWithBalance);
 
   beforeEach(() => {
     jest.resetAllMocks();
 
     tokenIconMock.mockReturnValue(null);
+
+    useTokenWithBalanceMock.mockImplementation(
+      (address) =>
+        ({
+          symbol: address === SOURCE_TOKEN_ADDRESS_MOCK ? 'USDC' : 'ETH',
+        }) as ReturnType<typeof useTokenWithBalance>,
+    );
 
     useTransactionTotalsMock.mockReturnValue({
       fees: {
@@ -106,8 +126,7 @@ describe('BridgeFeeRow', () => {
 
     useTransactionPayQuotesMock.mockReturnValue([
       createQuoteMock({
-        sourceChainId: SOURCE_CHAIN_ID_MOCK,
-        sourceTokenAddress: SOURCE_TOKEN_ADDRESS_MOCK,
+        sourceAssetId: SOURCE_ASSET_ID_MOCK,
       }),
     ]);
 
@@ -208,14 +227,15 @@ describe('BridgeFeeRow', () => {
       },
     } as TransactionPayTotals);
 
-    const { getByTestId, getByText } = render({
+    const { getByTestId, getByText, queryByTestId } = render({
       type: TransactionType.moneyAccountDeposit,
     });
 
     expect(getByText('$0.70')).toBeOnTheScreen();
+    expect(queryByTestId('info-row-tooltip-open-btn')).toBeNull();
 
     await act(async () => {
-      fireEvent.press(getByTestId('info-row-tooltip-open-btn'));
+      fireEvent.press(getByTestId('transaction-fee-pressable'));
     });
 
     expect(getByText('$0.20')).toBeOnTheScreen();
@@ -308,6 +328,8 @@ describe('BridgeFeeRow', () => {
 
       expect(getByText('Paid by MetaMask')).toBeOnTheScreen();
       expect(queryByTestId('transaction-fee')).toBeNull();
+      expect(queryByTestId('transaction-fee-pressable')).toBeNull();
+      expect(queryByTestId('info-row-tooltip-open-btn')).toBeNull();
     });
 
     it('hides the tooltip icon when paid by MetaMask is shown', () => {
@@ -405,7 +427,6 @@ describe('BridgeFeeRow', () => {
     it.each([
       [TransactionType.predictDeposit],
       [TransactionType.predictWithdraw],
-      [TransactionType.moneyAccountDeposit],
       [TransactionType.moneyAccountWithdraw],
     ])('renders tooltip with $ value for %s', async (type) => {
       const { getByTestId } = render({ type });
@@ -417,9 +438,9 @@ describe('BridgeFeeRow', () => {
       expect(getByTestId('info-row-tooltip-close-btn')).toBeOnTheScreen();
     });
 
-    it('renders moneyAccountDeposit tooltip copy', async () => {
+    it('renders the Base USDC fee copy for predictKalshiDeposit', async () => {
       const { getByTestId, getByText } = render({
-        type: TransactionType.moneyAccountDeposit,
+        type: TransactionType.predictKalshiDeposit,
       });
 
       await act(async () => {
@@ -428,9 +449,58 @@ describe('BridgeFeeRow', () => {
 
       expect(
         getByText(
+          "We'll swap your tokens for USDC on Base to fund Predictions. Fees include network costs and may include provider fees.",
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('renders moneyAccountDeposit tooltip via dotted fee underline without an info icon', async () => {
+      const { getByTestId, getByText, queryByTestId } = render({
+        type: TransactionType.moneyAccountDeposit,
+      });
+
+      expect(queryByTestId('info-row-tooltip-open-btn')).toBeNull();
+
+      await act(async () => {
+        fireEvent.press(getByTestId('transaction-fee-pressable'));
+      });
+
+      expect(getByTestId('info-row-tooltip-close-btn')).toBeOnTheScreen();
+      expect(
+        getByText(
           'Conversion fees include network costs and may include provider fees.',
         ),
       ).toBeOnTheScreen();
+    });
+
+    it('renders a non-empty fee tooltip for the Orange membership top-up batch', async () => {
+      const { getByTestId, getByText } = render({
+        type: TransactionType.batch,
+        nestedTypes: [
+          TransactionType.tokenMethodApprove,
+          TransactionType.membershipSubscription,
+        ],
+      });
+
+      await act(async () => {
+        fireEvent.press(getByTestId('info-row-tooltip-open-btn'));
+      });
+
+      expect(getByTestId('info-row-tooltip-close-btn')).toBeOnTheScreen();
+      expect(
+        getByText(
+          'Conversion fees include network costs and may include provider fees.',
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('does not render a tooltip when no tooltip copy exists for the transaction type', () => {
+      const { queryByTestId } = render({
+        type: TransactionType.contractInteraction,
+      });
+
+      expect(queryByTestId('info-row-tooltip-open-btn')).toBeNull();
+      expect(queryByTestId('transaction-fee-pressable')).toBeNull();
     });
 
     it.each([
@@ -446,6 +516,121 @@ describe('BridgeFeeRow', () => {
       expect(
         getByText('MetaMask will swap to your desired token for you.'),
       ).toBeOnTheScreen();
+    });
+
+    it('renders the HyperCore fee copy for perpsDeposit', async () => {
+      const { getByTestId, getByText } = render({
+        type: TransactionType.perpsDeposit,
+      });
+
+      await act(async () => {
+        fireEvent.press(getByTestId('info-row-tooltip-open-btn'));
+      });
+
+      expect(
+        getByText(
+          "We'll swap your tokens for USDC on HyperCore, the network used by Perps. Swap providers may charge a fee, but MetaMask won't.",
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it.each([
+      [TransactionType.perpsLighterDeposit],
+      [TransactionType.perpsLighterDepositAndOrder],
+    ])('renders the Lighter fee copy for %s', async (type) => {
+      const { getByTestId, getByText, queryByText } = render({ type });
+
+      await act(async () => {
+        fireEvent.press(getByTestId('info-row-tooltip-open-btn'));
+      });
+
+      expect(
+        getByText(
+          "We'll swap your tokens for USDC on Lighter, the network used by Perps. Swap providers may charge a fee, but MetaMask won't.",
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        queryByText(
+          "We'll swap your tokens for USDC on HyperCore, the network used by Perps. Swap providers may charge a fee, but MetaMask won't.",
+        ),
+      ).toBeNull();
+    });
+  });
+
+  describe('fee tokens', () => {
+    it('renders the network fee token symbol and source token symbol for other fees', async () => {
+      const { getByTestId, getAllByText, getByText } = render();
+
+      await act(async () => {
+        fireEvent.press(getByTestId('info-row-tooltip-open-btn'));
+      });
+
+      expect(getByText('ETH')).toBeOnTheScreen();
+      expect(getAllByText('USDC')).toHaveLength(2);
+    });
+
+    it('renders the source token for the provider and MetaMask fees', async () => {
+      const { getByTestId } = render();
+
+      await act(async () => {
+        fireEvent.press(getByTestId('info-row-tooltip-open-btn'));
+      });
+
+      const sourceTokenCalls = tokenIconMock.mock.calls.filter(
+        ([props]) => props.address === SOURCE_TOKEN_ADDRESS_MOCK,
+      );
+
+      expect(sourceTokenCalls).toHaveLength(2);
+      expect(sourceTokenCalls[0][0]).toStrictEqual(
+        expect.objectContaining({
+          chainId: SOURCE_CHAIN_ID_MOCK,
+          variant: TokenIconVariant.Row,
+        }),
+      );
+    });
+
+    it('omits the symbol when the token is unknown', async () => {
+      useTokenWithBalanceMock.mockReturnValue(undefined);
+
+      const { getByTestId, queryByText } = render();
+
+      await act(async () => {
+        fireEvent.press(getByTestId('info-row-tooltip-open-btn'));
+      });
+
+      expect(queryByText('ETH')).toBeNull();
+      expect(queryByText('USDC')).toBeNull();
+    });
+
+    it('does not render tokens when paying with fiat', async () => {
+      useTransactionPayFiatPaymentMock.mockReturnValue({
+        selectedPaymentMethodId: 'pm-123',
+      });
+
+      const { getByTestId, queryByText } = render();
+
+      await act(async () => {
+        fireEvent.press(getByTestId('info-row-tooltip-open-btn'));
+      });
+
+      expect(tokenIconMock).not.toHaveBeenCalled();
+      expect(queryByText('ETH')).toBeNull();
+      expect(queryByText('USDC')).toBeNull();
+    });
+
+    it('does not render a token for the provider and MetaMask fees when the quote has no request', async () => {
+      useTransactionPayQuotesMock.mockReturnValue([
+        {} as TransactionPayQuote<Json>,
+      ]);
+
+      const { getByTestId } = render();
+
+      await act(async () => {
+        fireEvent.press(getByTestId('info-row-tooltip-open-btn'));
+      });
+
+      // Only the network fee row.
+      expect(tokenIconMock).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -494,14 +679,63 @@ describe('BridgeFeeRow', () => {
       );
     });
 
+    it('renders the source token when the network fee is included in the quote', async () => {
+      useTransactionTotalsMock.mockReturnValue({
+        fees: {
+          provider: { usd: '1.00' },
+          sourceNetwork: { estimate: { raw: '0', usd: '0.20' } },
+          targetNetwork: { usd: '0' },
+          metaMask: { usd: '0', fiat: '0' },
+        },
+      } as TransactionPayTotals);
+
+      const { getByTestId } = render();
+
+      await act(async () => {
+        fireEvent.press(getByTestId('info-row-tooltip-open-btn'));
+      });
+
+      expect(tokenIconMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          address: SOURCE_TOKEN_ADDRESS_MOCK,
+          chainId: SOURCE_CHAIN_ID_MOCK,
+        }),
+        undefined,
+      );
+    });
+
+    it('renders the native token when the network fee has an amount', async () => {
+      useTransactionTotalsMock.mockReturnValue({
+        fees: {
+          provider: { usd: '1.00' },
+          sourceNetwork: { estimate: { raw: '1000', usd: '0.20' } },
+          targetNetwork: { usd: '0' },
+          metaMask: { usd: '0', fiat: '0' },
+        },
+      } as TransactionPayTotals);
+
+      const { getByTestId } = render();
+
+      await act(async () => {
+        fireEvent.press(getByTestId('info-row-tooltip-open-btn'));
+      });
+
+      expect(tokenIconMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          address: NATIVE_TOKEN_ADDRESS_MOCK,
+          chainId: SOURCE_CHAIN_ID_MOCK,
+        }),
+        undefined,
+      );
+    });
+
     it('uses the quote source, not the payment token, for post-quote withdrawals', async () => {
       // Post-quote treats the payment token as the destination, so the source
       // chain of the fee differs from the payment token's chain.
       useTransactionPayQuotesMock.mockReturnValue([
         createQuoteMock({
           isPostQuote: true,
-          sourceChainId: SOURCE_CHAIN_ID_MOCK,
-          sourceTokenAddress: SOURCE_TOKEN_ADDRESS_MOCK,
+          sourceAssetId: SOURCE_ASSET_ID_MOCK,
           targetChainId: '0x1',
           targetTokenAddress: '0xdac17f958d2ee523a2206206994597c13d831ec7',
         }),
@@ -522,10 +756,10 @@ describe('BridgeFeeRow', () => {
       );
     });
 
-    it('is absent when the network fee is zero', async () => {
+    it('renders the source token when the network fee is zero', async () => {
       useTransactionTotalsMock.mockReturnValue({
         fees: {
-          provider: { usd: '1.00' },
+          provider: { usd: '0' },
           sourceNetwork: { estimate: { usd: '0' } },
           targetNetwork: { usd: '0' },
           metaMask: { usd: '0', fiat: '0' },
@@ -538,7 +772,17 @@ describe('BridgeFeeRow', () => {
         fireEvent.press(getByTestId('info-row-tooltip-open-btn'));
       });
 
-      expect(tokenIconMock).not.toHaveBeenCalled();
+      expect(tokenIconMock).not.toHaveBeenCalledWith(
+        expect.objectContaining({ address: NATIVE_TOKEN_ADDRESS_MOCK }),
+        undefined,
+      );
+      expect(tokenIconMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          address: SOURCE_TOKEN_ADDRESS_MOCK,
+          chainId: SOURCE_CHAIN_ID_MOCK,
+        }),
+        undefined,
+      );
     });
 
     it('is absent when the network fee is unavailable', async () => {
@@ -557,7 +801,12 @@ describe('BridgeFeeRow', () => {
         fireEvent.press(getByTestId('info-row-tooltip-open-btn'));
       });
 
-      expect(tokenIconMock).not.toHaveBeenCalled();
+      // Only the provider and MetaMask fee rows.
+      expect(tokenIconMock).toHaveBeenCalledTimes(2);
+      expect(tokenIconMock).not.toHaveBeenCalledWith(
+        expect.objectContaining({ address: NATIVE_TOKEN_ADDRESS_MOCK }),
+        undefined,
+      );
     });
 
     it('falls back to the transaction chain when the quote has no request', async () => {

@@ -177,7 +177,7 @@ const MoreTokenActionsMenu = () => {
   const goToBrowserUrl = useCallback(
     (url: string, title: string) => {
       closeBottomSheetAndNavigate(async () => {
-        navigation.navigate('WalletView');
+        navigation.navigate(Routes.WALLET.HOME);
 
         try {
           if (await InAppBrowser.isAvailable()) {
@@ -248,7 +248,7 @@ const MoreTokenActionsMenu = () => {
         screen: 'AssetHideConfirmation',
         params: {
           onConfirm: async () => {
-            navigation.navigate('WalletView');
+            navigation.navigate(Routes.WALLET.HOME);
             try {
               if (asset.chainId) {
                 if (isNonEvmChainId(asset.chainId)) {
@@ -359,7 +359,7 @@ const MoreTokenActionsMenu = () => {
 
   return (
     <BottomSheet ref={sheetRef}>
-      <Box twClassName="py-4">
+      <Box className="py-4">
         {actionDescriptors.map((config) => (
           <ActionListItem
             key={config.kind}

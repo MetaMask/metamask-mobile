@@ -10,10 +10,6 @@ import { getDefaultProfileControllerState } from '@metamask/profile-controller';
 import Routes from '../../../../constants/navigation/Routes';
 import type { RootState } from '../../../../reducers';
 import { PERPS_SOCIAL_ENABLED_FLAG_KEY } from '../selectors/featureFlags';
-import {
-  SOCIAL_V1_AB_KEY,
-  SocialV1Variant,
-} from '../../../Views/SocialLeaderboard/SocialV1View/abTestConfig';
 import { usePerpsSharePosition } from './usePerpsSharePosition';
 
 const PERPS_ACCOUNT_ADDRESS = '0x0000000000000000000000000000000000000001';
@@ -68,6 +64,7 @@ jest.mock(
       openError: null,
       closedError: null,
       refetch: jest.fn(),
+      refetchOpen: jest.fn(),
     }),
   }),
 );
@@ -79,6 +76,7 @@ jest.mock('react-redux', () => ({
 
 jest.mock('react-native-device-info', () => ({
   getVersion: jest.fn(),
+  getTotalMemorySync: () => 0,
 }));
 
 const mockUseSelector = useSelector as jest.MockedFunction<typeof useSelector>;
@@ -160,12 +158,10 @@ const createDeferred = <T>() => {
 const renderWithGates = (
   {
     perpsSocialEnabled = true,
-    socialLeaderboardEnabled = true,
     hasSocialProfile = true,
     isSignedIn = true,
   }: {
     perpsSocialEnabled?: boolean;
-    socialLeaderboardEnabled?: boolean;
     hasSocialProfile?: boolean;
     isSignedIn?: boolean;
   } = {},
@@ -173,12 +169,11 @@ const renderWithGates = (
 ) => {
   const remoteFeatureFlags: Record<string, Json> = {
     [PERPS_SOCIAL_ENABLED_FLAG_KEY]: {
-      enabled: perpsSocialEnabled,
+      enabled: true,
       minimumVersion: '0.0.0',
     },
-    [SOCIAL_V1_AB_KEY]: SocialV1Variant.Treatment,
     aiSocialLeaderboardEnabled: {
-      enabled: socialLeaderboardEnabled,
+      enabled: perpsSocialEnabled,
       minimumVersion: '0.0.0',
     },
   };
@@ -239,10 +234,6 @@ describe('usePerpsSharePosition', () => {
     [
       'Perps social is off',
       { perpsSocialEnabled: false, hasSocialProfile: false },
-    ],
-    [
-      'the Social leaderboard is off',
-      { socialLeaderboardEnabled: false, hasSocialProfile: false },
     ],
     ['the user is signed out', { isSignedIn: false, hasSocialProfile: false }],
   ])('opens the PnL hero card directly when %s', (_, gates) => {
@@ -452,10 +443,6 @@ describe('usePerpsSharePosition', () => {
     [
       'Perps social is off',
       { perpsSocialEnabled: false, hasSocialProfile: false },
-    ],
-    [
-      'the Social leaderboard is off',
-      { socialLeaderboardEnabled: false, hasSocialProfile: false },
     ],
     ['the user is signed out', { isSignedIn: false, hasSocialProfile: false }],
     ['the profile has already loaded', {}],

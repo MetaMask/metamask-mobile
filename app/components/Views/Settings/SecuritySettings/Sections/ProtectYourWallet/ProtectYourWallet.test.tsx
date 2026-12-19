@@ -147,6 +147,63 @@ describe('ProtectYourWallet', () => {
     expect(mockTrackEvent).toHaveBeenCalled();
   });
 
+  it('navigates to ManualBackupStep1 for an unbacked-up secondary SRP', () => {
+    const { getByText } = renderWithProvider(
+      <ProtectYourWallet
+        srpBackedup={false}
+        unbackedUpCount={1}
+        unbackedUpKeyringId="keyring:2"
+        unbackedUpWalletName="Wallet 2"
+        hintText=""
+        toggleHint={jest.fn()}
+      />,
+      {
+        state: initialState,
+      },
+    );
+
+    expect(
+      getByText(
+        strings('app_settings.wallet_not_backed_up', {
+          walletName: 'Wallet 2',
+        }),
+      ),
+    ).toBeTruthy();
+    fireEvent.press(getByText(strings('app_settings.back_up_now')));
+    expect(mockNavigation.navigate).toHaveBeenCalledWith('ManualBackupStep1', {
+      isNewWallet: true,
+      settingsBackup: true,
+      keyringId: 'keyring:2',
+    });
+    expect(mockTrackEvent).toHaveBeenCalled();
+  });
+
+  it('navigates to the first unbacked-up wallet when multiple wallets are not backed up', () => {
+    const { getByText } = renderWithProvider(
+      <ProtectYourWallet
+        srpBackedup={false}
+        unbackedUpCount={2}
+        unbackedUpKeyringId="keyring:2"
+        hintText=""
+        toggleHint={jest.fn()}
+      />,
+      {
+        state: initialState,
+      },
+    );
+
+    expect(
+      getByText(strings('app_settings.wallets_not_backed_up', { count: 2 })),
+    ).toBeTruthy();
+    fireEvent.press(getByText(strings('app_settings.back_up_now')));
+    expect(mockNavigation.navigate).toHaveBeenCalledWith('ManualBackupStep1', {
+      isNewWallet: true,
+      settingsBackup: true,
+      keyringId: 'keyring:2',
+    });
+    expect(mockTrackEvent).toHaveBeenCalled();
+  });
+
   it('handles hint toggle', () => {
     const mockToggleHint = jest.fn();
     const { getByText } = renderWithProvider(

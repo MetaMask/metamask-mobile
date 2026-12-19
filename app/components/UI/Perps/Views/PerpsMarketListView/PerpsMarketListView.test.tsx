@@ -3,6 +3,7 @@ import { screen, fireEvent, waitFor, act } from '@testing-library/react-native';
 import {
   NavigationProp,
   ParamListBase,
+  StackActions,
   useNavigation,
 } from '@react-navigation/native';
 import PerpsMarketListView from './PerpsMarketListView';
@@ -53,6 +54,18 @@ jest.mock('../../hooks/usePerpsEventTracking', () => ({
     track: mockTrack,
   })),
 }));
+
+// TAT-4511: the market-count exchange logos come from this module. The unit
+// suite covers the flag-off path (empty list) with the hook mocked; the
+// pure ordering helper stays real so the wiring tests exercise it. The
+// component-view suite covers the flag-on paths with real selector state.
+jest.mock('../../hooks/usePerpsProviderLogoIds', () => {
+  const actual = jest.requireActual('../../hooks/usePerpsProviderLogoIds');
+  return {
+    ...actual,
+    usePerpsProviderLogoIds: jest.fn(() => []),
+  };
+});
 
 jest.mock('../../hooks/usePerpsOrderFees', () => ({
   usePerpsOrderFees: jest.fn(() => ({
@@ -182,6 +195,12 @@ jest.mock('../../hooks', () => ({
       },
       recentlyViewedState: {
         recentlyViewedMarketObjects: [],
+      },
+      exchangeFilterState: {
+        isVisible: false,
+        selectedProviderIds: ['hyperliquid'],
+        onSave: jest.fn(),
+        availableProviderIds: ['hyperliquid'],
       },
       marketCounts: {
         crypto: 3, // Set to non-zero so tabs render
@@ -335,6 +354,7 @@ jest.mock('./components/PerpsMarketFiltersBar', () => {
     showWatchlistBadge,
     onWatchlistToggle,
     onCategorySelect,
+    providerIds,
     showCategoryRow = true,
     showSortRow = true,
     testID,
@@ -351,6 +371,7 @@ jest.mock('./components/PerpsMarketFiltersBar', () => {
     isWatchlistSelected?: boolean;
     onWatchlistToggle?: () => void;
     onCategorySelect?: (category: string) => void;
+    providerIds?: readonly string[];
     showCategoryRow?: boolean;
     showSortRow?: boolean;
     testID?: string;
@@ -383,6 +404,13 @@ jest.mock('./components/PerpsMarketFiltersBar', () => {
     return MockReact.createElement(
       View,
       { testID },
+      // TAT-4511: surface the provider-logo prop so tests can assert what
+      // the view passes to the filters bar.
+      MockReact.createElement(
+        Text,
+        { testID: testID ? `${testID}-provider-logos` : undefined },
+        providerIds && providerIds.length > 0 ? providerIds.join(',') : 'none',
+      ),
       showCategoryRow &&
         showMarketTypeDropdown &&
         onMarketTypePress &&
@@ -1588,7 +1616,7 @@ describe('PerpsMarketListView', () => {
       );
     });
 
-    it('replaces underlying market details when opened as the header picker', () => {
+    it('pops back to the existing market details with the picked market when opened as the header picker', () => {
       mockUseRoute.mockReturnValue({
         key: 'PerpsMarketListView-picker',
         name: 'PerpsMarketListView',
@@ -1602,59 +1630,15 @@ describe('PerpsMarketListView', () => {
 
       fireEvent.press(screen.getAllByTestId('market-row-ETH')[0]);
 
+      // popTo reuses the mounted details entry (same key) instead of pushing a
+      // new screen, and replaces its params.
       expect(mockNavigation.dispatch).toHaveBeenCalledTimes(1);
-      const stackReducer = mockNavigation.dispatch.mock.calls[0][0] as (state: {
-        key: string;
-        index: number;
-        routeNames: string[];
-        routes: { key: string; name: string; params?: object }[];
-        type: string;
-        stale: boolean;
-      }) => unknown;
-
-      expect(typeof stackReducer).toBe('function');
-      expect(
-        stackReducer({
-          key: 'stack',
-          index: 2,
-          routeNames: [
-            'PerpsMarketListView',
-            'PerpsMarketDetails',
-            'PerpsMarketListView',
-          ],
-          routes: [
-            { key: 'list', name: 'PerpsMarketListView' },
-            {
-              key: 'details-btc',
-              name: 'PerpsMarketDetails',
-              params: { market: mockMarketData[0] },
-            },
-            {
-              key: 'picker',
-              name: 'PerpsMarketListView',
-              params: { replaceOnSelect: true },
-            },
-          ],
-          type: 'stack',
-          stale: false,
-        }),
-      ).toEqual(
-        expect.objectContaining({
-          type: 'RESET',
-          payload: expect.objectContaining({
-            index: 1,
-            routes: [
-              { key: 'list', name: 'PerpsMarketListView' },
-              expect.objectContaining({
-                name: 'PerpsMarketDetails',
-                params: expect.objectContaining({
-                  market: mockMarketData[1],
-                  source: 'perp_markets',
-                  detailGenerationTrigger: 'market_switch',
-                }),
-              }),
-            ],
-          }),
+      expect(mockNavigation.dispatch).toHaveBeenCalledWith(
+        StackActions.popTo('PerpsMarketDetails', {
+          market: mockMarketData[1],
+          source: 'perp_markets',
+          source_section: 'all_markets',
+          detailGenerationTrigger: 'market_switch',
         }),
       );
     });
@@ -1697,57 +1681,31 @@ describe('PerpsMarketListView', () => {
           replaceOnSelect: true,
         },
       });
+      mockNavigation.getState.mockReturnValue({
+        index: 1,
+        routes: [
+          {
+            key: 'details-btc',
+            name: 'PerpsMarketDetails',
+            params: { homeDroppedFromHistory: true },
+          },
+          { key: 'picker', name: 'PerpsMarketListView' },
+        ],
+      });
 
       renderWithProvider(<PerpsMarketListView />, { state: mockState });
 
       fireEvent.press(screen.getAllByTestId('market-row-ETH')[0]);
 
-      const stackReducer = mockNavigation.dispatch.mock.calls[0][0] as (state: {
-        key: string;
-        index: number;
-        routeNames: string[];
-        routes: { key: string; name: string; params?: object }[];
-        type: string;
-        stale: boolean;
-      }) => unknown;
-
-      expect(
-        stackReducer({
-          key: 'stack',
-          index: 1,
-          routeNames: ['PerpsMarketDetails', 'PerpsMarketListView'],
-          routes: [
-            {
-              key: 'details-btc',
-              name: 'PerpsMarketDetails',
-              params: {
-                market: mockMarketData[0],
-                homeDroppedFromHistory: true,
-              },
-            },
-            {
-              key: 'picker',
-              name: 'PerpsMarketListView',
-              params: { replaceOnSelect: true },
-            },
-          ],
-          type: 'stack',
-          stale: false,
-        }),
-      ).toEqual(
+      expect(mockNavigation.dispatch).toHaveBeenCalledWith(
         expect.objectContaining({
-          type: 'RESET',
+          type: 'POP_TO',
           payload: expect.objectContaining({
-            index: 0,
-            routes: [
-              expect.objectContaining({
-                name: 'PerpsMarketDetails',
-                params: expect.objectContaining({
-                  market: mockMarketData[1],
-                  homeDroppedFromHistory: true,
-                }),
-              }),
-            ],
+            name: 'PerpsMarketDetails',
+            params: expect.objectContaining({
+              market: mockMarketData[1],
+              homeDroppedFromHistory: true,
+            }),
           }),
         }),
       );
@@ -1997,6 +1955,12 @@ describe('PerpsMarketListView', () => {
       },
       recentlyViewedState: {
         recentlyViewedMarketObjects: [],
+      },
+      exchangeFilterState: {
+        isVisible: false,
+        selectedProviderIds: ['hyperliquid'],
+        onSave: jest.fn(),
+        availableProviderIds: ['hyperliquid'],
       },
       marketCounts: {
         crypto: 0,
@@ -3114,6 +3078,74 @@ describe('PerpsMarketListView', () => {
           `${PerpsMarketListViewSelectorsIDs.SORT_FILTERS}-secondary`,
         ),
       ).toBeOnTheScreen();
+    });
+
+    it('passes no provider logos to the filters bar while the Lighter flag is off (TAT-4511)', () => {
+      mockUsePerpsMarketListView.mockReturnValueOnce(buildHookReturn());
+
+      renderWithProvider(<PerpsMarketListView />, { state: mockState });
+
+      // Both sort bars receive an empty provider list: the mock surfaces the
+      // joined ids, or 'none' when the view passes undefined.
+      expect(
+        screen.getByTestId(
+          `${PerpsMarketListViewSelectorsIDs.SORT_FILTERS}-provider-logos`,
+        ),
+      ).toHaveTextContent('none');
+      expect(
+        screen.getByTestId(
+          `${PerpsMarketListViewSelectorsIDs.SORT_FILTERS}-secondary-provider-logos`,
+        ),
+      ).toHaveTextContent('none');
+    });
+
+    it('passes the selected venue logos to the filters bar when the exchange filter is visible (TAT-4511)', () => {
+      mockUsePerpsMarketListView.mockReturnValueOnce({
+        ...buildHookReturn(),
+        exchangeFilterState: {
+          isVisible: true,
+          // One venue selected: only its mark shows next to the count.
+          selectedProviderIds: ['lighter'],
+          onSave: jest.fn(),
+          availableProviderIds: ['hyperliquid', 'lighter'],
+        },
+      });
+
+      renderWithProvider(<PerpsMarketListView />, { state: mockState });
+
+      expect(
+        screen.getByTestId(
+          `${PerpsMarketListViewSelectorsIDs.SORT_FILTERS}-provider-logos`,
+        ),
+      ).toHaveTextContent('lighter');
+      expect(
+        screen.getByTestId(
+          `${PerpsMarketListViewSelectorsIDs.SORT_FILTERS}-secondary-provider-logos`,
+        ),
+      ).toHaveTextContent('lighter');
+    });
+
+    it('orders the count logos in the canonical stack order regardless of the saved order (TAT-4511)', () => {
+      mockUsePerpsMarketListView.mockReturnValueOnce({
+        ...buildHookReturn(),
+        exchangeFilterState: {
+          isVisible: true,
+          // A saved both-venue selection keeps the sheet's display order
+          // (Lighter first); the marks must still stack Hyperliquid first
+          // with Lighter on top, matching Perps Home.
+          selectedProviderIds: ['lighter', 'hyperliquid'],
+          onSave: jest.fn(),
+          availableProviderIds: ['hyperliquid', 'lighter'],
+        },
+      });
+
+      renderWithProvider(<PerpsMarketListView />, { state: mockState });
+
+      expect(
+        screen.getByTestId(
+          `${PerpsMarketListViewSelectorsIDs.SORT_FILTERS}-provider-logos`,
+        ),
+      ).toHaveTextContent('hyperliquid,lighter');
     });
   });
 

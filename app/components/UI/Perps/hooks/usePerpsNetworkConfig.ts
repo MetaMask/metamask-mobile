@@ -1,15 +1,11 @@
 import { useCallback, useMemo } from 'react';
 import Engine from '../../../../core/Engine';
-import {
-  type PerpsActiveProviderMode,
-  type SwitchProviderResult,
-  type ToggleTestnetResult,
-} from '@metamask/perps-controller';
+import { type ToggleTestnetResult } from '@metamask/perps-controller';
 import { PerpsConnectionManager } from '../services/PerpsConnectionManager';
 
 /**
  * Hook for network and provider configuration
- * Provides methods for switching networks and providers
+ * Provides methods for switching networks
  */
 export function usePerpsNetworkConfig() {
   const toggleTestnet = useCallback(async (): Promise<ToggleTestnetResult> => {
@@ -24,18 +20,6 @@ export function usePerpsNetworkConfig() {
     return controller.getCurrentNetwork();
   }, []);
 
-  const switchProvider = useCallback(
-    async (
-      providerId: PerpsActiveProviderMode,
-    ): Promise<SwitchProviderResult> => {
-      const controller = Engine.context.PerpsController;
-      return PerpsConnectionManager.runWithContextChangePreparation(() =>
-        controller.switchProvider(providerId),
-      );
-    },
-    [],
-  );
-
   const disconnect = useCallback(async (): Promise<void> => {
     const controller = Engine.context.PerpsController;
     return controller.disconnect();
@@ -45,9 +29,8 @@ export function usePerpsNetworkConfig() {
     () => ({
       toggleTestnet,
       getCurrentNetwork,
-      switchProvider,
       disconnect,
     }),
-    [toggleTestnet, getCurrentNetwork, switchProvider, disconnect],
+    [toggleTestnet, getCurrentNetwork, disconnect],
   );
 }

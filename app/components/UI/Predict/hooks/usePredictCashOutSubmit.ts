@@ -143,6 +143,10 @@ export function usePredictCashOutSubmit({
   // Single-flight lock for the whole attempt (fetch and submit). Flipped
   // before any await so a double tap cannot start a second attempt.
   const isInFlightRef = useRef(false);
+  // Set once the sell succeeded. The lock above is released when the attempt
+  // ends, but the screen is dismissed a moment later; a tap in that gap must
+  // not start another check or sell.
+  const hasSoldRef = useRef(false);
   // Bumped when the sheet is closed or the screen is left so an in-flight
   // check is ignored.
   const attemptIdRef = useRef(0);
@@ -163,7 +167,7 @@ export function usePredictCashOutSubmit({
 
   const runCashOut = useCallback(
     async (approvedPrice: number, reconfirmed = false) => {
-      if (isInFlightRef.current) {
+      if (isInFlightRef.current || hasSoldRef.current) {
         return;
       }
       isInFlightRef.current = true;
@@ -194,7 +198,13 @@ export function usePredictCashOutSubmit({
 
         if (outcome === PRESUBMIT_OUTCOME.SUBMITTED && freshPreview) {
           sheetRef.current?.onCloseBottomSheet();
-          await placeOrder({ analyticsProperties, preview: freshPreview });
+          const orderOutcome = await placeOrder({
+            analyticsProperties,
+            preview: freshPreview,
+          });
+          if (orderOutcome?.status === 'success') {
+            hasSoldRef.current = true;
+          }
         } else if (outcome === PRESUBMIT_OUTCOME.PRICE_MOVED && freshPreview) {
           setSheetPreviousPrice(approvedPrice);
           showSheet('price_moved', freshPreview);

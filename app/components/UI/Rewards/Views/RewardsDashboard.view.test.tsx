@@ -4,18 +4,42 @@
  * yarn jest -c jest.config.view.js app/components/UI/Rewards/Views/RewardsDashboard.view.test.tsx --runInBand --coverage=false
  */
 import '../../../../../tests/component-view/mocks';
-import { fireEvent, within } from '@testing-library/react-native';
+import { act, fireEvent, within } from '@testing-library/react-native';
 import { AvatarIcon, IconName } from '@metamask/design-system-react-native';
 import Routes from '../../../../constants/navigation/Routes';
+import Engine from '../../../../core/Engine';
+import { updateBgState } from '../../../../core/redux/slices/engine';
 import { REWARDS_OPT_IN_SECTION_TEST_IDS } from '../components/Money/RewardsOptInSection';
 import { REWARDS_VIEW_SELECTORS } from './RewardsView.constants';
 import { getRouteProbeTestId } from '../../../../../tests/component-view/render';
 import {
   renderRewardsDashboard,
   restoreRewardsDashboardStore,
+  type RenderRewardsMoneyOptions,
 } from '../../../../../tests/component-view/renderers/rewardsMoney';
 import { referralMeFixture } from '../../../../../tests/component-view/presets/rewardsMoney';
 import { strings } from '../../../../../locales/i18n';
+
+const engineWithState = Engine as unknown as {
+  state?: Record<string, unknown>;
+};
+
+const publishDeviceGeo = (
+  store: { dispatch: (action: unknown) => void },
+  location: string,
+  status: 'complete' | 'error' = 'complete',
+) => {
+  engineWithState.state = {
+    ...(engineWithState.state ?? {}),
+    GeolocationController: { location, status },
+  };
+  act(() => {
+    store.dispatch(updateBgState({ key: 'GeolocationController' }));
+  });
+};
+
+const optedIn = (engine: jest.Mock) =>
+  engine.mock.calls.some((call) => call[0] === 'RewardsController:optIn');
 
 describe('RewardsDashboard copy trading', () => {
   afterEach(() => {
@@ -47,6 +71,7 @@ describe('RewardsDashboard copy trading', () => {
   it('shows Earn rewards while Social V1 is off', async () => {
     const { findByTestId, queryByTestId } = renderRewardsDashboard({
       socialV1: false,
+      showEarnRewards: true,
     });
 
     expect(
@@ -57,10 +82,29 @@ describe('RewardsDashboard copy trading', () => {
     ).not.toBeOnTheScreen();
   });
 
+  it('hides Earn rewards for a UK location', async () => {
+    const { findByText, queryByTestId } = renderRewardsDashboard({
+      socialV1: false,
+      showEarnRewards: true,
+      geoLocation: 'GB',
+    });
+
+    expect(
+      await findByText(
+        strings('rewards.onboarding.not_supported_region_description'),
+      ),
+    ).toBeOnTheScreen();
+
+    expect(
+      queryByTestId(REWARDS_VIEW_SELECTORS.EARN_REWARDS_PREVIEW),
+    ).not.toBeOnTheScreen();
+  });
+
   it('shows Earn rewards when the copy-trading strings are missing', async () => {
     const referralMe = referralMeFixture('plain');
     const { findByTestId, queryByTestId } = renderRewardsDashboard({
       socialV1: true,
+      showEarnRewards: true,
       referralMe: {
         ...referralMe,
         localized_text: {
@@ -80,6 +124,62 @@ describe('RewardsDashboard copy trading', () => {
   });
 });
 
+describe('RewardsDashboard Earn rewards visibility', () => {
+  afterEach(() => {
+    restoreRewardsDashboardStore();
+  });
+
+  it.each<{
+    reason: string;
+    options: RenderRewardsMoneyOptions;
+  }>([
+    {
+      reason: 'the Money account is disabled',
+      options: { showEarnRewards: false, geoLocation: 'US' },
+    },
+    {
+      reason: 'the location is unknown and geo is loading',
+      options: {
+        showEarnRewards: true,
+        geoLocation: null,
+        geoStatus: 'loading',
+      },
+    },
+    {
+      reason: 'geo is idle and the location is unknown',
+      options: { showEarnRewards: true, geoLocation: null, geoStatus: 'idle' },
+    },
+    {
+      reason: 'the location is unknown',
+      options: {
+        showEarnRewards: true,
+        geoLocation: null,
+        geoStatus: 'complete',
+      },
+    },
+    {
+      reason: 'the location is the UK and geo is still loading',
+      options: {
+        showEarnRewards: true,
+        geoLocation: 'GB',
+        geoStatus: 'loading',
+      },
+    },
+  ])('hides Earn rewards when $reason', async ({ options }) => {
+    const { findByTestId, queryByTestId } = renderRewardsDashboard({
+      socialV1: false,
+      ...options,
+    });
+
+    expect(
+      await findByTestId(REWARDS_OPT_IN_SECTION_TEST_IDS.ACTION),
+    ).toBeOnTheScreen();
+    expect(
+      queryByTestId(REWARDS_VIEW_SELECTORS.EARN_REWARDS_PREVIEW),
+    ).not.toBeOnTheScreen();
+  });
+});
+
 describe('RewardsDashboard subscription sections', () => {
   afterEach(() => {
     restoreRewardsDashboardStore();
@@ -89,6 +189,7 @@ describe('RewardsDashboard subscription sections', () => {
     const { findByTestId, queryByTestId } = renderRewardsDashboard({
       socialV1: false,
       subscriptionId: null,
+      showEarnRewards: true,
     });
 
     expect(
@@ -128,6 +229,7 @@ describe('RewardsDashboard subscription sections', () => {
     const { findByTestId, queryByTestId } = renderRewardsDashboard({
       socialV1: false,
       subscriptionId: 'sub-1',
+      showEarnRewards: true,
     });
 
     expect(
@@ -142,5 +244,88 @@ describe('RewardsDashboard subscription sections', () => {
     expect(
       queryByTestId(REWARDS_OPT_IN_SECTION_TEST_IDS.CONTAINER),
     ).not.toBeOnTheScreen();
+  });
+});
+
+describe('RewardsDashboard opt-in geolocation', () => {
+  const regionBlocked = strings(
+    'rewards.onboarding.not_supported_region_description',
+  );
+  let engineStateBefore: Record<string, unknown> | undefined;
+
+  beforeEach(() => {
+    engineStateBefore = engineWithState.state;
+  });
+
+  afterEach(() => {
+    if (engineStateBefore === undefined) {
+      delete engineWithState.state;
+    } else {
+      engineWithState.state = engineStateBefore;
+    }
+    restoreRewardsDashboardStore();
+  });
+
+  it('holds the opt-in CTA while the device location is unresolved', async () => {
+    const { findByTestId, queryByText, engine } = renderRewardsDashboard({
+      socialV1: false,
+      subscriptionId: null,
+      geoStatus: 'loading',
+    });
+
+    const action = await findByTestId(REWARDS_OPT_IN_SECTION_TEST_IDS.ACTION);
+    fireEvent.press(action);
+
+    expect(action.props.accessibilityState?.disabled).toBe(true);
+    expect(queryByText(regionBlocked)).not.toBeOnTheScreen();
+    expect(optedIn(engine)).toBe(false);
+  });
+
+  it('disables opt-in and explains a blocked region', async () => {
+    const { findByTestId, findByText, engine } = renderRewardsDashboard({
+      socialV1: false,
+      subscriptionId: null,
+      geoLocation: 'GB',
+    });
+
+    expect(await findByText(regionBlocked)).toBeOnTheScreen();
+    fireEvent.press(await findByTestId(REWARDS_OPT_IN_SECTION_TEST_IDS.ACTION));
+
+    expect(optedIn(engine)).toBe(false);
+  });
+
+  it('blocks opt-in after the open dashboard sees a blocked location', async () => {
+    const { findByTestId, findByText, queryByText, store, engine } =
+      renderRewardsDashboard({
+        socialV1: false,
+        subscriptionId: null,
+        geoLocation: 'US',
+      });
+
+    const action = await findByTestId(REWARDS_OPT_IN_SECTION_TEST_IDS.ACTION);
+
+    expect(action.props.accessibilityState?.disabled ?? false).toBe(false);
+    expect(queryByText(regionBlocked)).not.toBeOnTheScreen();
+
+    publishDeviceGeo(store, 'GB');
+
+    expect(await findByText(regionBlocked)).toBeOnTheScreen();
+    fireEvent.press(action);
+
+    expect(optedIn(engine)).toBe(false);
+  });
+
+  it('keeps opt-in blocked when a refresh fails after a blocked location', async () => {
+    const { findByText, findByTestId, engine } = renderRewardsDashboard({
+      socialV1: false,
+      subscriptionId: null,
+      geoLocation: 'GB',
+      geoStatus: 'error',
+    });
+
+    expect(await findByText(regionBlocked)).toBeOnTheScreen();
+    fireEvent.press(await findByTestId(REWARDS_OPT_IN_SECTION_TEST_IDS.ACTION));
+
+    expect(optedIn(engine)).toBe(false);
   });
 });

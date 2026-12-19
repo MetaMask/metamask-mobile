@@ -242,6 +242,7 @@ const buildHookResult = (
   baseFeePercentage: undefined,
   buttonError: null,
   hasValidAmount: false,
+  isBelowPostTradeShareMinimum: false,
   isConfirmDisabled: true,
   confirmButtonState: 'idle',
   getButtonLabel: () => 'social_leaderboard.trader_position.buy',
@@ -358,6 +359,57 @@ describe('QuickBuyRoot', () => {
     expect(storedKeyboardAvoidingViewEnabled).toBe(false);
   });
 
+  it.each([true, false])(
+    'replaces the skeleton once when the opening animation reports finished=%s',
+    async (finished) => {
+      const designSystem = jest.requireMock<
+        typeof import('@metamask/design-system-react-native')
+      >('@metamask/design-system-react-native');
+      const { BottomSheet } = jest.requireActual<typeof designSystem>(
+        '@metamask/design-system-react-native',
+      );
+      const reanimated = jest.requireMock<
+        typeof import('react-native-reanimated')
+      >('react-native-reanimated');
+      const sheet = jest.replaceProperty(
+        designSystem,
+        'BottomSheet',
+        BottomSheet,
+      );
+      const timing = jest.spyOn(reanimated, 'withTiming');
+      try {
+        renderWithProvider(
+          <QuickBuyRoot
+            isVisible
+            target={{
+              chain: 'eip155:1',
+              tokenAddress: '0x0000000000000000000000000000000000000000',
+              tokenSymbol: 'ETH',
+              tokenName: 'Ether',
+            }}
+            onClose={jest.fn()}
+            analyticsContext={sheetAnalyticsContext}
+          />,
+        );
+        // A drag can cancel the first timing animation and still settle the sheet open.
+        timing.mockImplementationOnce((value, _config, complete) => {
+          complete?.(finished);
+          return value;
+        });
+        fireEvent(screen.getByTestId('mock-skeleton'), 'layout', {
+          nativeEvent: { layout: { height: 600 } },
+        });
+
+        await screen.findByTestId('mock-amount-section');
+        expect(screen.queryByTestId('mock-skeleton')).toBeNull();
+        expect(mockTrack).toHaveBeenCalledTimes(1);
+      } finally {
+        timing.mockRestore();
+        sheet.restore();
+      }
+    },
+  );
+
   it('renders default AmountScreen content when no children are passed', () => {
     renderWithProvider(
       <QuickBuyRoot
@@ -400,6 +452,34 @@ describe('QuickBuyRoot', () => {
         [QuickBuyEventProperties.ASSET_NAME]: 'PEPE',
         [QuickBuyEventProperties.SOURCE]: 'market_insights',
         [QuickBuyEventProperties.TRADE_TYPE]: 'buy',
+        [QuickBuyEventProperties.IS_COPY_TRADE]: false,
+      }),
+    );
+  });
+
+  it('marks a trending copy on SOCIAL_QUICK_BUY_SHEET_VIEWED', () => {
+    renderWithProvider(
+      <QuickBuyRoot
+        isVisible
+        target={positionToQuickBuyTarget(createPosition())}
+        features={TOP_TRADERS_QUICK_BUY_FEATURES}
+        onClose={jest.fn()}
+        analyticsContext={{
+          source: 'social_trending',
+          isCopyTrade: true,
+        }}
+      />,
+    );
+
+    act(() => {
+      storedOnOpenCallback?.();
+    });
+
+    expect(mockTrack).toHaveBeenCalledWith(
+      MetaMetricsEvents.SOCIAL_QUICK_BUY_SHEET_VIEWED,
+      expect.objectContaining({
+        [QuickBuyEventProperties.SOURCE]: 'social_trending',
+        [QuickBuyEventProperties.IS_COPY_TRADE]: true,
       }),
     );
   });
@@ -474,6 +554,7 @@ describe('QuickBuyRoot', () => {
         [QuickBuyEventProperties.SOURCE]: 'profile_position',
         [QuickBuyEventProperties.ORIGINAL_ENTRY_POINT]: 'leaderboard',
         [QuickBuyEventProperties.TRADE_TYPE]: 'sell',
+        [QuickBuyEventProperties.IS_COPY_TRADE]: false,
       },
     );
   });
@@ -545,6 +626,34 @@ describe('QuickBuyRoot', () => {
       />,
     );
     expect(toJSON()).toBeNull();
+  });
+
+  it('normalizes the Polygon native POL address to the zero address', () => {
+    renderWithProvider(
+      <QuickBuyRoot
+        isVisible
+        target={{
+          tokenAddress: '0x0000000000000000000000000000000000001010',
+          tokenSymbol: 'POL',
+          tokenName: 'POL',
+          chain: 'eip155:137',
+        }}
+        features={TOP_TRADERS_QUICK_BUY_FEATURES}
+        onClose={jest.fn()}
+        analyticsContext={sheetAnalyticsContext}
+      />,
+    );
+
+    act(() => {
+      storedOnOpenCallback?.();
+    });
+
+    expect((useQuickBuyController as jest.Mock).mock.calls[0][0]).toEqual(
+      expect.objectContaining({
+        tokenAddress: '0x0000000000000000000000000000000000000000',
+        chain: 'eip155:137',
+      }),
+    );
   });
 
   it('renders nothing when target is null', () => {

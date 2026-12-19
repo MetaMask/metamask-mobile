@@ -46,6 +46,13 @@ const getRecoveryCopy = (
           'app_settings.add_device.scanner.connection_failed_description',
         ),
       };
+    case AddDeviceScannerUiState.CameraError:
+      return {
+        title: strings('app_settings.add_device.scanner.camera_error_title'),
+        description: strings(
+          'app_settings.add_device.scanner.camera_error_description',
+        ),
+      };
     case AddDeviceScannerUiState.InvalidQr:
     default:
       return getInvalidQrRecoveryCopy();
@@ -53,24 +60,24 @@ const getRecoveryCopy = (
 };
 
 export const AddDeviceScannerPermissionDenied = () => (
-  <Box twClassName="flex-1 justify-center px-6">
+  <Box className="flex-1 justify-center px-6">
     <Text
       variant={TextVariant.HeadingSm}
       color={TextColor.TextDefault}
-      twClassName="text-center mb-2"
+      className="mb-2 text-center"
     >
       {strings('app_settings.add_device.scanner.permission_title')}
     </Text>
     <Text
       variant={TextVariant.BodyMd}
       color={TextColor.TextAlternative}
-      twClassName="text-center mb-6"
+      className="mb-6 text-center"
     >
       {strings('app_settings.add_device.scanner.permission_description')}
     </Text>
     <Button
       variant={ButtonVariant.Primary}
-      twClassName="w-full"
+      className="w-full"
       onPress={() => Linking.openSettings()}
     >
       {strings('app_settings.add_device.scanner.open_settings')}
@@ -85,24 +92,24 @@ const AddDeviceScannerRecovery = ({
   const { title, description } = getRecoveryCopy(state);
 
   return (
-    <Box twClassName="flex-1 justify-center px-6">
+    <Box className="flex-1 justify-center px-6">
       <Text
         variant={TextVariant.HeadingSm}
         color={TextColor.TextDefault}
-        twClassName="text-center mb-2"
+        className="mb-2 text-center"
       >
         {title}
       </Text>
       <Text
         variant={TextVariant.BodyMd}
         color={TextColor.TextAlternative}
-        twClassName="text-center mb-6"
+        className="mb-6 text-center"
       >
         {description}
       </Text>
       <Button
         variant={ButtonVariant.Primary}
-        twClassName="w-full"
+        className="w-full"
         onPress={onTryAgain}
       >
         {strings('app_settings.add_device.scanner.try_again')}

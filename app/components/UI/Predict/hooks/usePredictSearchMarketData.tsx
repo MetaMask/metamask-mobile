@@ -1,11 +1,12 @@
+import { usePredictListPause } from './usePredictEdgeBlocked';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import Engine from '../../../../core/Engine';
-import Logger from '../../../../util/Logger';
 import { PREDICT_CONSTANTS } from '../constants/errors';
 import { PredictMarket } from '../types';
 import { getVisiblePredictMarkets } from '../utils/marketStaleness';
-import { ensureError } from '../utils/predictErrorHandler';
+import { reportPredictError } from '../utils/predictErrorHandler';
+import { shouldRetryPredictQuery } from '../queries/retry';
 import type {
   SearchRequestOutcome,
   SearchRequestPerformance,
@@ -39,9 +40,11 @@ export const usePredictSearchMarketData = ({
   q,
   pageSize = 20,
   refine,
-  enabled = true,
+  enabled: requested = true,
   performance,
 }: UsePredictSearchMarketDataOptions): UsePredictSearchMarketDataResult => {
+  const { paused, error: pauseError } = usePredictListPause();
+  const enabled = requested && !paused;
   const trimmedQuery = q.trim();
 
   const {
@@ -93,12 +96,13 @@ export const usePredictSearchMarketData = ({
       const fetched = allPages.length * pageSize;
       return fetched < lastPage.totalResults ? allPages.length + 1 : undefined;
     },
+    retry: shouldRetryPredictQuery,
   });
 
   useEffect(() => {
     if (!error) return;
 
-    Logger.error(ensureError(error), {
+    reportPredictError(error, {
       tags: {
         feature: PREDICT_CONSTANTS.FEATURE_NAME,
         component: 'usePredictSearchMarketData',
@@ -127,8 +131,12 @@ export const usePredictSearchMarketData = ({
   }, [enabled, data, refine, trimmedQuery]);
 
   const refetch = useCallback(async () => {
-    if (enabled) await queryRefetch();
-  }, [enabled, queryRefetch]);
+    if (requested && pauseError) {
+      await Engine.context.PredictController.refreshEligibility();
+    } else if (enabled) {
+      await queryRefetch();
+    }
+  }, [enabled, requested, pauseError, queryRefetch]);
 
   const fetchMore = useCallback(() => {
     if (enabled && hasNextPage && !isFetchingNextPage) {
@@ -143,7 +151,12 @@ export const usePredictSearchMarketData = ({
     isFetchingMore: enabled ? isFetchingNextPage : false,
     hasMore: enabled ? (hasNextPage ?? false) : false,
     fetchMore,
-    error: enabled ? (error?.message ?? null) : null,
+    error:
+      (enabled
+        ? error?.message
+        : requested && pauseError
+          ? pauseError.message
+          : null) ?? null,
     refetch,
   };
 };

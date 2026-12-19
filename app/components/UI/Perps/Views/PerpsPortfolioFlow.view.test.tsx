@@ -2,11 +2,9 @@
  * Portfolio & Account Flow — E2E-like view test.
  *
  * Simulates a trader browsing their portfolio, reviewing positions
- * (empty and populated), encountering geo-restrictions, and selecting
- * margin adjustment actions.
+ * (empty and populated) and encountering geo-restrictions.
  *
  * Components covered: PerpsHomeView, PerpsPositionsView,
- * PerpsSelectAdjustMarginActionView
  */
 import '../../../../../tests/component-view/mocks';
 import React from 'react';
@@ -16,7 +14,6 @@ import { strings } from '../../../../../locales/i18n';
 import {
   renderPerpsHomeView,
   renderPerpsPositionsView,
-  renderPerpsSelectAdjustMarginActionView,
   defaultPositionForViews,
 } from '../../../../../tests/component-view/renderers/perpsViewRenderer';
 import { PerpsPositionsViewSelectorsIDs } from '../Perps.testIds';
@@ -25,21 +22,15 @@ import {
   setupPerpsOutreachApiMock,
 } from '../../../../../tests/component-view/api-mocking/perpsOutreach';
 
-const TIMEOUT_MS = 3000;
-
 describe('Portfolio & Account Flow', () => {
   let POSITIONS: string;
   let ACCOUNT_SUMMARY_TITLE: string;
   let EMPTY_TITLE: string;
-  let ADD_MARGIN: string;
-  let REDUCE_MARGIN: string;
 
   beforeAll(() => {
     POSITIONS = strings('perps.home.positions');
     ACCOUNT_SUMMARY_TITLE = strings('perps.position.account.summary_title');
     EMPTY_TITLE = strings('perps.position.list.empty_title');
-    ADD_MARGIN = strings('perps.adjust_margin.add_margin');
-    REDUCE_MARGIN = strings('perps.adjust_margin.reduce_margin');
   });
 
   // The home view fetches the Terminal outreach banner on mount.
@@ -110,11 +101,7 @@ describe('Portfolio & Account Flow', () => {
       cleanup();
     });
     renderPerpsPositionsView({ streamOverrides: { positions: [] } });
-    await screen.findByTestId(
-      PerpsPositionsViewSelectorsIDs.BACK_BUTTON,
-      {},
-      { timeout: TIMEOUT_MS },
-    );
+    await screen.findByTestId(PerpsPositionsViewSelectorsIDs.BACK_BUTTON);
     expect(screen.getByText(ACCOUNT_SUMMARY_TITLE)).toBeOnTheScreen();
     expect(screen.getByText(EMPTY_TITLE)).toBeOnTheScreen();
     expect(
@@ -131,11 +118,7 @@ describe('Portfolio & Account Flow', () => {
     renderPerpsPositionsView({
       streamOverrides: { positions: [defaultPositionForViews] },
     });
-    await screen.findByTestId(
-      PerpsPositionsViewSelectorsIDs.BACK_BUTTON,
-      {},
-      { timeout: TIMEOUT_MS },
-    );
+    await screen.findByTestId(PerpsPositionsViewSelectorsIDs.BACK_BUTTON);
     expect(screen.getByText(ACCOUNT_SUMMARY_TITLE)).toBeOnTheScreen();
     expect(
       screen.getByTestId(PerpsPositionsViewSelectorsIDs.POSITIONS_SECTION),
@@ -144,35 +127,5 @@ describe('Portfolio & Account Flow', () => {
       screen.getByText(strings('perps.position.list.open_positions')),
     ).toBeOnTheScreen();
     expect(screen.queryByText(EMPTY_TITLE)).not.toBeOnTheScreen();
-
-    // ── PHASE 3: Adjust margin action selection ──────────────────────────
-    await act(async () => {
-      cleanup();
-    });
-    renderPerpsSelectAdjustMarginActionView();
-    expect(
-      await screen.findByText(strings('perps.adjust_margin.title')),
-    ).toBeOnTheScreen();
-    expect(screen.getByText(ADD_MARGIN)).toBeOnTheScreen();
-    expect(
-      screen.getByText(strings('perps.adjust_margin.add_margin_description')),
-    ).toBeOnTheScreen();
-    expect(screen.getByText(REDUCE_MARGIN)).toBeOnTheScreen();
-    expect(
-      screen.getByText(
-        strings('perps.adjust_margin.reduce_margin_description'),
-      ),
-    ).toBeOnTheScreen();
-    // Trader presses Add Margin and Remove Margin
-    await act(async () => {
-      fireEvent.press(screen.getByText(ADD_MARGIN));
-    });
-    await act(async () => {
-      cleanup();
-    });
-    renderPerpsSelectAdjustMarginActionView();
-    await act(async () => {
-      fireEvent.press(await screen.findByText(REDUCE_MARGIN));
-    });
   });
 });

@@ -14,6 +14,7 @@ import {
 } from '@metamask/design-system-react-native';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
+  Linking,
   ScrollView,
   useWindowDimensions,
   type LayoutChangeEvent,
@@ -39,6 +40,12 @@ const BODY_HEIGHT_RATIO = 0.6;
 const WEBVIEW_SCROLL_END_EVENT = 'social-terms-scroll-end';
 const WEBVIEW_SCROLL_NOT_END_EVENT = 'social-terms-scroll-not-end';
 const TERMS_BASE_URL = 'https://metamask.com';
+/** Origins that links in the terms may open in the device browser. */
+const EXTERNAL_LINK_ORIGINS = new Set([
+  'https://metamask.com',
+  'https://metamask.io',
+  'https://support.metamask.io',
+]);
 /** Sheet fills are hex tokens. Reject anything else before it reaches CSS. */
 const SHEET_BACKGROUND_COLOR_PATTERN =
   /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
@@ -156,9 +163,10 @@ const SocialTermsSheet: React.FC<SocialTermsSheetProps> = ({
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const { height: windowHeight } = useWindowDimensions();
   const { colors, themeAppearance } = useTheme();
-  const termsBackground = colors.background.default;
+  const termsBackground = colors.background.elevated1;
   const scrollViewRef = useRef<ScrollView>(null);
   const webViewRef = useRef<WebView>(null);
+  const hasLoadedTermsDocument = useRef(false);
   const [hasReachedEnd, setHasReachedEnd] = useState(false);
   const [isNearBottom, setIsNearBottom] = useState(false);
   const [viewportHeight, setViewportHeight] = useState(0);
@@ -248,6 +256,24 @@ const SocialTermsSheet: React.FC<SocialTermsSheetProps> = ({
     [markReachedEnd],
   );
 
+  const handleShouldStartLoadWithRequest = useCallback(
+    (request: { url: string }) => {
+      if (!hasLoadedTermsDocument.current) {
+        return isAllowedTermsUrl(request.url, allowedOrigin);
+      }
+
+      const origin = getUrlOrigin(request.url);
+      if (
+        origin !== null &&
+        (origin === allowedOrigin || EXTERNAL_LINK_ORIGINS.has(origin))
+      ) {
+        Linking.openURL(request.url).catch(() => undefined);
+      }
+      return false;
+    },
+    [allowedOrigin],
+  );
+
   return (
     <BottomSheet
       isFullscreen={false}
@@ -269,7 +295,7 @@ const SocialTermsSheet: React.FC<SocialTermsSheetProps> = ({
           height: windowHeight * BODY_HEIGHT_RATIO,
           backgroundColor: termsBackground,
         }}
-        twClassName="relative border-b border-muted"
+        className="relative border-b border-muted"
       >
         {showsHostedTerms ? (
           <WebView
@@ -292,9 +318,10 @@ const SocialTermsSheet: React.FC<SocialTermsSheetProps> = ({
             injectedJavaScript={WEBVIEW_SCROLL_END_JS}
             onMessage={handleWebViewMessage}
             onScroll={handleWebViewScroll}
-            onShouldStartLoadWithRequest={(request) =>
-              isAllowedTermsUrl(request.url, allowedOrigin)
-            }
+            onLoadEnd={() => {
+              hasLoadedTermsDocument.current = true;
+            }}
+            onShouldStartLoadWithRequest={handleShouldStartLoadWithRequest}
             testID={SocialTermsSheetSelectorsIDs.WEBVIEW}
           />
         ) : (
@@ -309,7 +336,7 @@ const SocialTermsSheet: React.FC<SocialTermsSheetProps> = ({
             <Text
               variant={TextVariant.BodyMd}
               color={TextColor.TextAlternative}
-              twClassName="px-4 py-3"
+              className="px-4 py-3"
             >
               {strings('social_leaderboard.terms.placeholder_body')}
             </Text>
@@ -327,13 +354,13 @@ const SocialTermsSheet: React.FC<SocialTermsSheetProps> = ({
             accessibilityRole="button"
             hitSlop={12}
             testID={SocialTermsSheetSelectorsIDs.SCROLL_TO_BOTTOM_BUTTON}
-            twClassName="absolute bottom-4 right-4 z-10"
+            className="absolute bottom-4 right-4 z-10"
             style={SCROLL_TO_BOTTOM_BUTTON_STYLE}
           />
         )}
       </Box>
       <Box
-        twClassName="px-4 pt-4 gap-2"
+        className="gap-2 px-4 pt-4"
         testID={SocialTermsSheetSelectorsIDs.FOOTER}
       >
         <Button
@@ -349,7 +376,7 @@ const SocialTermsSheet: React.FC<SocialTermsSheetProps> = ({
         <Text
           variant={TextVariant.BodySm}
           color={TextColor.TextAlternative}
-          twClassName="text-center"
+          className="text-center"
           testID={SocialTermsSheetSelectorsIDs.SCROLL_HELPER}
         >
           {strings('social_leaderboard.terms.scroll_helper')}

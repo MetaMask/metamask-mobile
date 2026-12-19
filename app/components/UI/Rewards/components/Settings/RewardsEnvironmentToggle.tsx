@@ -65,6 +65,11 @@ interface EnvironmentUrlFieldProps {
   closeButtonTestID: string;
   currentEnv: string | null;
   defaultEnv: string | null;
+  /**
+   * Shows the host without opening the selector. Used when the build is
+   * not local.
+   */
+  isDisabled?: boolean;
   options: string[];
   isSheetOpen: boolean;
   onOpen: () => void;
@@ -81,6 +86,7 @@ const EnvironmentUrlField: React.FC<EnvironmentUrlFieldProps> = ({
   closeButtonTestID,
   currentEnv,
   defaultEnv,
+  isDisabled = false,
   options,
   isSheetOpen,
   onOpen,
@@ -89,7 +95,7 @@ const EnvironmentUrlField: React.FC<EnvironmentUrlFieldProps> = ({
   sheetRef,
   isGlassHeader,
 }) => (
-  <Box twClassName="gap-2">
+  <Box className="gap-2">
     <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
       {label}
     </Text>
@@ -98,6 +104,7 @@ const EnvironmentUrlField: React.FC<EnvironmentUrlFieldProps> = ({
       variant={ButtonVariant.Secondary}
       size={ButtonSize.Md}
       isFullWidth
+      isDisabled={isDisabled}
       onPress={onOpen}
       accessibilityLabel={`${label}: ${currentEnv ?? '...'}`}
     >
@@ -126,11 +133,11 @@ const EnvironmentUrlField: React.FC<EnvironmentUrlFieldProps> = ({
               flexDirection={BoxFlexDirection.Row}
               alignItems={BoxAlignItems.Center}
               justifyContent={BoxJustifyContent.Between}
-              twClassName="flex-1"
+              className="flex-1"
             >
               <Text variant={TextVariant.BodyMd}>{env}</Text>
               {env === defaultEnv ? (
-                <Box twClassName="px-2 py-0.5 rounded bg-muted">
+                <Box className="rounded bg-muted px-2 py-0.5">
                   <Text
                     variant={TextVariant.BodySm}
                     color={TextColor.TextAlternative}
@@ -189,12 +196,11 @@ const RewardsEnvironmentToggle: React.FC = () => {
         'RewardsMoneyController:canChangeRewardsMoneyEnvUrl',
       ) === true;
     setCanChangeMoney(moneyAllowed);
+    const moneyHost = Engine.controllerMessenger.call(
+      'RewardsMoneyController:getRewardsMoneyEnvUrl',
+    );
+    setCurrentMoneyEnv(typeof moneyHost === 'string' ? moneyHost : null);
     if (moneyAllowed) {
-      setCurrentMoneyEnv(
-        Engine.controllerMessenger.call(
-          'RewardsMoneyController:getRewardsMoneyEnvUrl',
-        ),
-      );
       setDefaultMoneyEnv(
         Engine.controllerMessenger.call(
           'RewardsMoneyController:getDefaultRewardsMoneyEnvUrl',
@@ -242,6 +248,8 @@ const RewardsEnvironmentToggle: React.FC = () => {
     return null;
   }
 
+  // Production closes the Rewards selector too. A disabled Money host stays
+  // off that build; other non-local builds show it beside the Rewards field.
   if (!canChangeRewards && !canChangeMoney) {
     return null;
   }
@@ -249,10 +257,7 @@ const RewardsEnvironmentToggle: React.FC = () => {
   return (
     <>
       <SectionDivider marginVertical={8} />
-      <Box
-        testID="rewards-environment-toggle"
-        twClassName="gap-4 flex-col px-4"
-      >
+      <Box testID="rewards-environment-toggle" className="flex-col gap-4 px-4">
         <Text variant={TextVariant.HeadingMd}>
           {strings('rewards.settings.environment_selector')}
         </Text>
@@ -273,7 +278,7 @@ const RewardsEnvironmentToggle: React.FC = () => {
             isGlassHeader={isGlassHeader}
           />
         ) : null}
-        {canChangeMoney ? (
+        {currentMoneyEnv ? (
           <EnvironmentUrlField
             label={strings('bottom_nav.money')}
             triggerTestID="rewards-money-environment-toggle-trigger"
@@ -281,6 +286,7 @@ const RewardsEnvironmentToggle: React.FC = () => {
             closeButtonTestID="money-environment-sheet-close-button"
             currentEnv={currentMoneyEnv}
             defaultEnv={defaultMoneyEnv}
+            isDisabled={canChangeMoney !== true}
             options={MONEY_ENV_OPTIONS}
             isSheetOpen={openSheet === 'money'}
             onOpen={() => setOpenSheet('money')}

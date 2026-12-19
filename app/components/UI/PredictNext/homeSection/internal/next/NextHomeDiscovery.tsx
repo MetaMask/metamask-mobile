@@ -29,7 +29,10 @@ import {
   useVenueCapabilities,
   type PredictVenueCapabilities,
 } from '../../../capabilities';
-import { PredictEventCard } from '../../../events/cards';
+import {
+  PredictEventCard,
+  type PredictEventCardProps,
+} from '../../../events/cards';
 import { useEventsWithLiveData } from '../../../hooks/useEventsWithLiveData';
 import { useNextVenueId } from '../../../implementation';
 import {
@@ -64,7 +67,10 @@ import {
 const ENTRY_POINT = PredictEventValues.ENTRY_POINT.HOME_SECTION;
 const CARD_WIDTH_CLASS = 'w-[300px]';
 const SKELETON_KEYS = ['first', 'second'] as const;
-const LOADING: HomeDiscoveryState = { status: 'loading' };
+const LOADING: HomeDiscoveryState = {
+  status: 'loading',
+  isFetching: false,
+};
 
 /**
  * What the reads amount to. Discovery waits for every shown slot before
@@ -82,7 +88,12 @@ const getDiscoveryState = (
   if (capabilities.status === 'unavailable' || slotCount === 0) {
     return { status: 'hidden', reason: 'unsupported' };
   }
-  if (reads.some((read) => read.isLoading)) return LOADING;
+  if (reads.some((read) => read.isLoading)) {
+    return {
+      status: 'loading',
+      isFetching: reads.some((read) => read.isFetching),
+    };
+  }
   if (itemCount > 0) return { status: 'ready', itemCount };
   return reads.every((read) => read.isError)
     ? { status: 'hidden', reason: 'error' }
@@ -96,8 +107,74 @@ const isSameState = (a: HomeDiscoveryState, b: HomeDiscoveryState) => {
   if (a.status === 'hidden' && b.status === 'hidden') {
     return a.reason === b.reason;
   }
+  if (a.status === 'loading' && b.status === 'loading') {
+    return a.isFetching === b.isFetching;
+  }
   return a.status === b.status;
 };
+
+interface DiscoveryEventCardProps {
+  event: PredictEvent;
+  onOpenEvent: (event: PredictEvent) => void;
+  onOrder: PredictEventCardProps['onOrder'];
+}
+
+const DiscoveryEventCard = React.memo(
+  ({ event, onOpenEvent, onOrder }: DiscoveryEventCardProps) => {
+    const handlePress = useCallback(
+      () => onOpenEvent(event),
+      [event, onOpenEvent],
+    );
+
+    return (
+      <Box className={CARD_WIDTH_CLASS}>
+        <PredictEventCard
+          event={event}
+          onPress={handlePress}
+          onOrder={onOrder}
+        />
+      </Box>
+    );
+  },
+);
+DiscoveryEventCard.displayName = 'DiscoveryEventCard';
+
+interface DiscoveryLiveCardsProps {
+  venueId: PredictVenueId;
+  events: readonly PredictEvent[];
+  isLive: boolean;
+  onOpenEvent: (event: PredictEvent) => void;
+  onOrder: PredictEventCardProps['onOrder'];
+}
+
+const DiscoveryLiveCards = React.memo(
+  ({
+    venueId,
+    events,
+    isLive,
+    onOpenEvent,
+    onOrder,
+  }: DiscoveryLiveCardsProps) => {
+    const liveEvents = useEventsWithLiveData(venueId, events, {
+      isVisible: isLive,
+      marketScope: 'card',
+    });
+
+    return (
+      <>
+        {liveEvents.map((event) => (
+          <DiscoveryEventCard
+            key={event.id}
+            event={event}
+            onOpenEvent={onOpenEvent}
+            onOrder={onOrder}
+          />
+        ))}
+      </>
+    );
+  },
+);
+DiscoveryLiveCards.displayName = 'DiscoveryLiveCards';
 
 interface DiscoveryCarouselProps {
   venueId: PredictVenueId;
@@ -126,7 +203,7 @@ const DiscoveryCarousel = ({
     networkTier,
   );
   const { openPredict } = usePredictEntryActions();
-  const { openOrderFlow } = usePredictOrderFlow();
+  const { openBuyOrder } = usePredictOrderFlow();
   const { onStateChange, isVisible } = host;
 
   const events = useMemo(
@@ -144,17 +221,6 @@ const DiscoveryCarousel = ({
     reads,
     events.length,
   );
-  // Live prices and scores only for the cards on screen: once every slot
-  // has loaded, while the section is in view, the Homepage is focused, and
-  // the device is known to be online.
-  const liveEvents = useEventsWithLiveData(venueId, events, {
-    isVisible:
-      state.status === 'ready' &&
-      isVisible &&
-      isFocused &&
-      networkTier !== 'NONE',
-    marketScope: 'card',
-  });
   const stateRef = useRef<HomeDiscoveryState | null>(null);
   useEffect(() => {
     if (stateRef.current && isSameState(stateRef.current, state)) return;
@@ -183,24 +249,13 @@ const DiscoveryCarousel = ({
     [openPredict],
   );
 
-  const openOrder = useCallback(
-    (event: PredictEvent, market: PredictMarket, outcome: PredictOutcome) => {
-      openOrderFlow({
-        action: 'buy',
-        eventId: event.id,
-        venueId: event.venueId,
-        marketId: market.id,
-        side: outcome.side,
-        outcomeLabel: outcome.label,
-        eventTitle: event.title,
-        eventImageUrl: event.imageUrl,
-        askPrice: outcome.askPrice,
-      });
-    },
-    [openOrderFlow],
+  const orderFromDiscovery = useCallback(
+    (event: PredictEvent, market: PredictMarket, outcome: PredictOutcome) =>
+      openBuyOrder(event, market, outcome, 'homepage_discovery_card'),
+    [openBuyOrder],
   );
   const onOrder = canPerformVenueAction(capabilities, 'buy')
-    ? openOrder
+    ? orderFromDiscovery
     : undefined;
 
   if (state.status === 'hidden') {
@@ -225,24 +280,25 @@ const DiscoveryCarousel = ({
           SKELETON_KEYS.map((key) => (
             <Box
               key={key}
-              twClassName={`${CARD_WIDTH_CLASS} h-[180px] rounded-2xl bg-muted`}
+              className={`${CARD_WIDTH_CLASS} h-[180px] rounded-2xl bg-muted`}
               testID={PredictHomeSectionTestIds.DISCOVERY_CARD_SKELETON}
             />
           ))
         ) : (
           <>
-            {liveEvents.map((event) => (
-              <Box key={event.id} twClassName={CARD_WIDTH_CLASS}>
-                <PredictEventCard
-                  event={event}
-                  onPress={() => openEvent(event)}
-                  onOrder={onOrder}
-                />
-              </Box>
-            ))}
+            {/* Live prices and scores only for the cards on screen: once every
+                slot has loaded, while the section is in view, the Homepage is
+                focused, and the device is known to be online. */}
+            <DiscoveryLiveCards
+              venueId={venueId}
+              events={events}
+              isLive={isVisible && isFocused && networkTier !== 'NONE'}
+              onOpenEvent={openEvent}
+              onOrder={onOrder}
+            />
             <ViewMoreCard
               onPress={openHome}
-              twClassName="w-[180px] flex-1"
+              className="w-[180px] flex-1"
               testID={PredictHomeSectionTestIds.DISCOVERY_VIEW_MORE}
             />
           </>

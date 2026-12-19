@@ -1,11 +1,9 @@
 import React, { useEffect, useState } from 'react';
+import { AccessibilityInfo } from 'react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { useAppTheme } from '../../../util/theme';
 import { useNetworkConnectionBanner } from '../../hooks/useNetworkConnectionBanner';
 import { strings } from '../../../../locales/i18n';
 import type { FailedNetwork } from '@metamask/network-connection-banner-controller';
-import BannerBase from '../../../component-library/components/Banners/Banner/foundation/BannerBase';
-import { Theme } from '../../../util/theme/models';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -15,6 +13,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import {
+  BannerBase,
+  BoxBackgroundColor,
   FontWeight,
   Icon,
   IconColor,
@@ -22,8 +22,11 @@ import {
   IconProps,
   IconSize,
   Text,
+  TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+
+export const SLOW_NETWORK_BANNER_TEST_ID = 'slow-network-banner';
 
 interface BannerIcon {
   color: IconColor;
@@ -33,8 +36,9 @@ interface BannerIcon {
 
 // This is alternative to AnimatedSpinner that allows us to use the "loading"
 // icon from the design system
-const SpinningIcon = ({ twClassName, ...iconProps }: IconProps) => {
+const SpinningIcon = ({ className, ...iconProps }: IconProps) => {
   const tw = useTailwind();
+  const wrapperClassName = className;
   const rotation = useSharedValue(0);
   const animatedRotation = useAnimatedStyle(() => ({
     transform: [{ rotate: `${rotation.value}deg` }],
@@ -57,7 +61,10 @@ const SpinningIcon = ({ twClassName, ...iconProps }: IconProps) => {
 
   return (
     <Animated.View
-      style={[animatedRotation, twClassName && tw`${twClassName}`]}
+      style={[
+        animatedRotation,
+        wrapperClassName ? tw.style(wrapperClassName) : undefined,
+      ]}
     >
       <Icon {...iconProps} />
     </Animated.View>
@@ -74,7 +81,8 @@ const PrimaryMessage = ({
   <Text
     variant={TextVariant.BodyXs}
     fontWeight={FontWeight.Medium}
-    twClassName="inline-block vertical-align-middle pr-1"
+    // eslint-disable-next-line tailwindcss/no-custom-classname
+    className="vertical-align-middle inline-block pr-1"
     numberOfLines={2}
   >
     {strings(primaryMessageKey, {
@@ -87,7 +95,8 @@ const SecondaryMessage = ({ content }: { content: React.ReactNode }) => (
   <Text
     variant={TextVariant.BodyXs}
     fontWeight={FontWeight.Medium}
-    twClassName="inline-block vertical-align-middle"
+    // eslint-disable-next-line tailwindcss/no-custom-classname
+    className="vertical-align-middle inline-block"
   >
     {content}
   </Text>
@@ -165,7 +174,6 @@ const SwitchToInfuraButton = ({
 );
 
 const getBannerContent = (
-  theme: Theme,
   status: 'degraded' | 'unavailable',
   network: FailedNetwork,
   updateRpc: () => void,
@@ -173,7 +181,7 @@ const getBannerContent = (
 ): {
   primaryMessage: React.ReactNode;
   secondaryMessage: React.ReactNode;
-  backgroundColor: string;
+  backgroundColor: BoxBackgroundColor;
   icon: BannerIcon;
 } => {
   // Check if we have an Infura endpoint available to switch to
@@ -204,7 +212,7 @@ const getBannerContent = (
     return {
       primaryMessage,
       secondaryMessage,
-      backgroundColor: theme.colors.background.section,
+      backgroundColor: BoxBackgroundColor.BackgroundSection,
       icon: {
         color: IconColor.IconDefault,
         name: IconName.Loading,
@@ -257,9 +265,7 @@ const getBannerContent = (
   return {
     primaryMessage,
     secondaryMessage,
-    // Can't use Tailwind class here because they don't allow for using this
-    // color as a background color
-    backgroundColor: theme.colors.error.muted,
+    backgroundColor: BoxBackgroundColor.ErrorMuted,
     icon: {
       color: IconColor.ErrorDefault,
       name: IconName.Danger,
@@ -275,29 +281,76 @@ type NetworkConnectionBannerData = ReturnType<
 export const NetworkConnectionBannerContent = ({
   network,
   status,
+  isSlowNetwork,
+  dismissSlowNetwork,
   switchToInfura,
   updateRpc,
 }: NetworkConnectionBannerData) => {
-  const theme = useAppTheme();
-  const tw = useTailwind();
+  // The banner appears on its own, so screen readers need to be told about it.
+  useEffect(() => {
+    if (isSlowNetwork) {
+      AccessibilityInfo.announceForAccessibility(
+        `${strings('network_connection_banner.slow_network_title')}. ${strings(
+          'network_connection_banner.slow_network_description',
+        )}`,
+      );
+    }
+  }, [isSlowNetwork]);
+
+  if (isSlowNetwork) {
+    return (
+      <BannerBase
+        testID={SLOW_NETWORK_BANNER_TEST_ID}
+        backgroundColor={BoxBackgroundColor.BackgroundSection}
+        className="rounded-2xl"
+        startAccessory={
+          <Icon
+            name={IconName.Wifi}
+            size={IconSize.Sm}
+            color={IconColor.IconDefault}
+          />
+        }
+        title={strings('network_connection_banner.slow_network_title')}
+        titleProps={{
+          variant: TextVariant.BodyXs,
+          fontWeight: FontWeight.Medium,
+        }}
+        description={strings(
+          'network_connection_banner.slow_network_description',
+        )}
+        descriptionProps={{
+          variant: TextVariant.BodyXs,
+          fontWeight: FontWeight.Medium,
+          color: TextColor.TextAlternative,
+        }}
+        onClose={dismissSlowNetwork}
+        closeButtonProps={{
+          accessibilityLabel: strings(
+            'network_connection_banner.dismiss_slow_network',
+          ),
+        }}
+      />
+    );
+  }
 
   if ((status !== 'degraded' && status !== 'unavailable') || !network) {
     return null;
   }
 
   const { primaryMessage, secondaryMessage, backgroundColor, icon } =
-    getBannerContent(theme, status, network, updateRpc, switchToInfura);
+    getBannerContent(status, network, updateRpc, switchToInfura);
 
   return (
     <BannerBase
-      style={{ backgroundColor, ...tw`rounded-md` }}
+      backgroundColor={backgroundColor}
+      className="rounded-2xl"
       startAccessory={
         <icon.component
           name={icon.name}
           size={IconSize.Sm}
           color={icon.color}
           // Vertically align icon with text better
-          twClassName="mt-[0.1rem]"
+          className="mt-[0.1rem]"
         />
       }
       title={primaryMessage}

@@ -18,6 +18,7 @@ import {
   TOKEN_OVERVIEW_CHART_HEIGHT as BASE_CHART_HEIGHT,
 } from './tokenOverviewChart.constants';
 import { TokenI } from '../../Tokens/types';
+import { useLiveQuote } from '../../../../hooks/assets/market-stats';
 import { resolveOhlcvChartAssetId } from './resolveOhlcvChartAssetId';
 import { advancedChartLineChromePresets } from '../../Charts/AdvancedChart/advancedChartLineChrome.presets';
 import {
@@ -25,21 +26,22 @@ import {
   type ChartInteractedPayload,
   type CrosshairData,
   type IndicatorType,
+  type LegendMode,
 } from '../../Charts/AdvancedChart/AdvancedChart.types';
-import {
-  TIME_RANGE_CONFIGS,
-  type TimeRange,
-} from '../../Charts/AdvancedChart/TimeRangeSelector';
+import { type TimeRange } from '../../Charts/AdvancedChart/TimeRangeSelector';
 import { useOHLCVChart } from '../../Charts/AdvancedChart/useOHLCVChart';
 import { useOHLCVRealtime } from '../../Charts/AdvancedChart/useOHLCVRealtime';
 import { createMAPickerNavDetails } from '../../Charts/AdvancedChart/MAPickerSheet';
-import { getTokenDetailsLegendOverlay } from '../../Charts/AdvancedChart/indicatorColors';
+import {
+  getMALabel,
+  applyMASelection,
+  isMovingAverage,
+} from '../../Charts/AdvancedChart/indicatorRegistry';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { navigateWithDetails } from '../../../../util/navigation/navUtils';
 import { TextColor } from '@metamask/design-system-react-native';
 import { useTheme, LIGHT_MODE_SUCCESS_GREEN } from '../../../../util/theme';
-import { AMBIENT_NEGATIVE_COLOR } from '../../TokenDetails/components/abTestConfig';
 import { AppThemeKey } from '../../../../util/theme/models';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
@@ -56,7 +58,6 @@ import {
   TraceOperation,
 } from '../../../../util/trace';
 import { selectTokenDetailsOhlcvWsEnabled } from '../../../../selectors/featureFlagController/tokenDetailsOhlcvWsIntegration';
-import { selectTokenDetailsTechnicalIndicatorsEnabled } from '../../../../selectors/featureFlagController/tokenDetailsTechnicalIndicators';
 
 /**
  * Maps UI time-range selections to the WebSocket candle interval used by
@@ -129,7 +130,11 @@ export interface UsePriceChartStateParams {
   timePeriod?: TimePeriod;
   setTimePeriod?: (period: TimePeriod) => void;
   onPriceDirectionChange?: (isPositive: boolean) => void;
-  useAmbientColor?: boolean;
+  /**
+   * CAIP-19 id whose streamed market stats drive the candle header while no
+   * candle is selected. Line mode ignores it and keeps the polled values.
+   */
+  marketStatsAssetId?: string;
   hasInsufficientCoverage?: boolean;
 }
 
@@ -148,7 +153,7 @@ export const usePriceChartState = ({
   prices = [],
   setTimePeriod,
   onPriceDirectionChange,
-  useAmbientColor = false,
+  marketStatsAssetId,
   hasInsufficientCoverage = false,
 }: UsePriceChartStateParams) => {
   const navigation = useNavigation<AppNavigationProp>();
@@ -163,9 +168,6 @@ export const usePriceChartState = ({
     setIndicators,
   } = useTokenChartPreferences();
   const isOhlcvWsEnabled = useSelector(selectTokenDetailsOhlcvWsEnabled);
-  const isTechnicalIndicatorsEnabled = useSelector(
-    selectTokenDetailsTechnicalIndicatorsEnabled,
-  );
   /** `null` = WebView init pending; `false` = chart ready; `true` = init failed → legacy fallback. */
   const [chartInitFailed, setChartInitFailed] = useState<boolean | null>(null);
   /** True after the chart skeleton has been hidden once this WebView session. */
@@ -194,73 +196,42 @@ export const usePriceChartState = ({
 
   const handleChartInteracted = useCallback(
     (payload: ChartInteractedPayload) => {
-      const properties: Record<string, unknown> = {
-        interaction_type: payload.interaction_type,
-        chart_type: chartType === ChartType.Candles ? 'candlestick' : 'line',
-      };
-
-      // Add indicators_active when feature flag is enabled
-      if (isTechnicalIndicatorsEnabled) {
-        properties.indicators_active = [...activeIndicators];
-      }
-
       trackEvent(
         createEventBuilder(MetaMetricsEvents.CHART_INTERACTED)
-          .addProperties(properties)
+          .addProperties({
+            interaction_type: payload.interaction_type,
+            chart_type:
+              chartType === ChartType.Candles ? 'candlestick' : 'line',
+            indicators_active: [...activeIndicators],
+          })
           .build(),
       );
     },
-    [
-      createEventBuilder,
-      trackEvent,
-      chartType,
-      isTechnicalIndicatorsEnabled,
-      activeIndicators,
-    ],
+    [createEventBuilder, trackEvent, chartType, activeIndicators],
   );
 
   const handleChartTradingViewClicked = useCallback(() => {
-    const properties: Record<string, unknown> = {
-      interaction_type: 'tradingview_clicked',
-      chart_type: chartType === ChartType.Candles ? 'candlestick' : 'line',
-    };
-
-    // Add indicators_active when feature flag is enabled
-    if (isTechnicalIndicatorsEnabled) {
-      properties.indicators_active = [...activeIndicators];
-    }
-
     trackEvent(
       createEventBuilder(MetaMetricsEvents.CHART_INTERACTED)
-        .addProperties(properties)
+        .addProperties({
+          interaction_type: 'tradingview_clicked',
+          chart_type: chartType === ChartType.Candles ? 'candlestick' : 'line',
+          indicators_active: [...activeIndicators],
+        })
         .build(),
     );
-  }, [
-    createEventBuilder,
-    trackEvent,
-    chartType,
-    isTechnicalIndicatorsEnabled,
-    activeIndicators,
-  ]);
+  }, [createEventBuilder, trackEvent, chartType, activeIndicators]);
 
   // Sync activeIndicators to Redux for persistence
   useEffect(() => {
     setIndicators([...activeIndicators]);
   }, [activeIndicators, setIndicators]);
 
-  const isMAIndicator = useCallback((name: string) => /^MA\d+$/.test(name), []);
-
+  // Every chart study (MAs included). Volume is drawn via `showVolume`.
   const indicatorsArray = useMemo(
     () =>
-      ([...activeIndicators] as IndicatorType[]).filter(
-        (i) => i !== 'Volume' && !isMAIndicator(i),
-      ),
-    [activeIndicators, isMAIndicator],
-  );
-
-  const selectedMAs = useMemo(
-    () => [...activeIndicators].filter((name) => isMAIndicator(name)),
-    [activeIndicators, isMAIndicator],
+      ([...activeIndicators] as IndicatorType[]).filter((i) => i !== 'Volume'),
+    [activeIndicators],
   );
 
   const handleChartTypeSelect = useCallback(
@@ -270,59 +241,18 @@ export const usePriceChartState = ({
         setCrosshairData(null);
       }
 
-      const properties: Record<string, unknown> = {
-        interaction_type: 'chart_type_changed',
-        chart_type: next === ChartType.Candles ? 'candlestick' : 'line',
-      };
-
-      // Add indicators_active when feature flag is enabled
-      if (isTechnicalIndicatorsEnabled) {
-        properties.indicators_active = [...activeIndicators];
-      }
-
       trackEvent(
         createEventBuilder(MetaMetricsEvents.CHART_INTERACTED)
-          .addProperties(properties)
+          .addProperties({
+            interaction_type: 'chart_type_changed',
+            chart_type: next === ChartType.Candles ? 'candlestick' : 'line',
+            indicators_active: [...activeIndicators],
+          })
           .build(),
       );
       setChartType(next);
     },
-    [
-      chartType,
-      createEventBuilder,
-      trackEvent,
-      setChartType,
-      isTechnicalIndicatorsEnabled,
-      activeIndicators,
-    ],
-  );
-
-  const toggleChartType = useCallback(() => {
-    const next =
-      chartType === ChartType.Candles ? ChartType.Line : ChartType.Candles;
-    handleChartTypeSelect(next);
-  }, [chartType, handleChartTypeSelect]);
-
-  const handleTimeRangeSelect = useCallback(
-    (range: TimeRange) => {
-      if (range === timeRange) {
-        return;
-      }
-      // Clear crosshair data when changing timeframes to reset price/percentage display
-      setCrosshairData(null);
-      trackEvent(
-        createEventBuilder(MetaMetricsEvents.CHART_INTERACTED)
-          .addProperties({
-            interaction_type: 'timeframe_changed',
-            chart_timeframe: range,
-            chart_type:
-              chartType === ChartType.Candles ? 'candlestick' : 'line',
-          })
-          .build(),
-      );
-      setTimeRange(range);
-    },
-    [createEventBuilder, timeRange, trackEvent, chartType],
+    [chartType, createEventBuilder, trackEvent, setChartType, activeIndicators],
   );
 
   /**
@@ -359,7 +289,6 @@ export const usePriceChartState = ({
       }),
     [asset.caipAssetId, asset.address, asset.chainId],
   );
-  const config = TIME_RANGE_CONFIGS[timeRange];
   const wsInterval = WS_INTERVAL_BY_TIME_RANGE[timeRange];
 
   const resolveDisplayInterval = useCallback(
@@ -374,33 +303,17 @@ export const usePriceChartState = ({
   );
 
   const [displayInterval, setDisplayInterval] = useState(() =>
-    isTechnicalIndicatorsEnabled
-      ? resolveDisplayInterval(persistedChartInterval)
-      : wsInterval.toUpperCase(),
+    resolveDisplayInterval(persistedChartInterval),
   );
 
   useEffect(() => {
-    if (isTechnicalIndicatorsEnabled) {
-      setDisplayInterval(resolveDisplayInterval(persistedChartInterval));
-      return;
-    }
-    setDisplayInterval(wsInterval.toUpperCase());
-  }, [
-    isTechnicalIndicatorsEnabled,
-    persistedChartInterval,
-    resolveDisplayInterval,
-    wsInterval,
-  ]);
+    setDisplayInterval(resolveDisplayInterval(persistedChartInterval));
+  }, [persistedChartInterval, resolveDisplayInterval]);
 
   const chartInterval = displayInterval.toLowerCase();
 
-  const effectiveTimePeriod = isTechnicalIndicatorsEnabled
-    ? CHART_INTERVAL_CONFIGS[chartInterval]
-    : config.timePeriod;
-
-  const effectiveInterval = isTechnicalIndicatorsEnabled
-    ? chartInterval
-    : config.interval;
+  const effectiveTimePeriod = CHART_INTERVAL_CONFIGS[chartInterval];
+  const effectiveInterval = chartInterval;
 
   /**
    * Used to make sure changing time range always sends a full SET_OHLCV_DATA
@@ -431,7 +344,7 @@ export const usePriceChartState = ({
 
   const completeVisibilityTrace = useCallback(() => {
     const open = activeVisibilityTraceRef.current;
-    if (!open || open.seriesKey !== visibilityTraceStartedRef.current) {
+    if (open?.seriesKey !== visibilityTraceStartedRef.current) {
       return;
     }
     endTrace({
@@ -445,26 +358,18 @@ export const usePriceChartState = ({
     const isInitialReveal = !hasChartBeenRevealed;
     setHasChartBeenRevealed(true);
     setChartInitFailed(false);
-    // Technical-indicators path: skeleton hides once; interval refreshes complete via layout settled.
-    if (!isTechnicalIndicatorsEnabled || isInitialReveal) {
+    // Skeleton hides once; interval refreshes complete via layout settled.
+    if (isInitialReveal) {
       completeVisibilityTrace();
     }
-  }, [
-    hasChartBeenRevealed,
-    isTechnicalIndicatorsEnabled,
-    completeVisibilityTrace,
-  ]);
+  }, [hasChartBeenRevealed, completeVisibilityTrace]);
 
   const handleAdvancedChartLayoutSettled = useCallback(() => {
-    if (!isTechnicalIndicatorsEnabled || !hasChartBeenRevealed) {
+    if (!hasChartBeenRevealed) {
       return;
     }
     completeVisibilityTrace();
-  }, [
-    isTechnicalIndicatorsEnabled,
-    hasChartBeenRevealed,
-    completeVisibilityTrace,
-  ]);
+  }, [hasChartBeenRevealed, completeVisibilityTrace]);
 
   const handleAdvancedChartError = useCallback((error: string) => {
     const open = activeVisibilityTraceRef.current;
@@ -525,11 +430,10 @@ export const usePriceChartState = ({
     vsCurrency: currentCurrency,
   });
 
-  const maLabel = useMemo(() => {
-    if (selectedMAs.length === 0) return 'MA';
-    if (selectedMAs.length === 1) return selectedMAs[0];
-    return `MA x${selectedMAs.length}`;
-  }, [selectedMAs]);
+  const maLabel = useMemo(
+    () => getMALabel(activeIndicators),
+    [activeIndicators],
+  );
 
   const handleMAPress = useCallback(() => {
     trackEvent(
@@ -546,54 +450,33 @@ export const usePriceChartState = ({
     navigateWithDetails(
       navigation,
       createMAPickerNavDetails({
-        selectedMAs,
+        selectedMAs: [...activeIndicators].filter(isMovingAverage),
         onDone: (selected: string[]) => {
           setActiveIndicators((prev) => {
-            const next = new Set([...prev].filter((i) => !/^MA\d+$/.test(i)));
-            const previousMAs = [...prev].filter((i) => /^MA\d+$/.test(i));
-            const selectedSet = new Set(selected);
-
-            selected.forEach((ma) => next.add(ma));
+            const { next, added, removed } = applyMASelection(prev, selected);
 
             // Track individual MA state changes
-            const allMAs = new Set([...previousMAs, ...selected]);
-
-            allMAs.forEach((ma) => {
-              const wasActive = previousMAs.includes(ma);
-              const isActive = selectedSet.has(ma);
-
-              // Only emit event if state changed
-              if (wasActive !== isActive) {
-                trackEvent(
-                  createEventBuilder(MetaMetricsEvents.CHART_INTERACTED)
-                    .addProperties({
-                      interaction_type: 'indicator_toggled',
-                      indicator_type: ma,
-                      indicator_action: isActive ? 'on' : 'off',
-                      indicators_active: [...next],
-                      chart_type:
-                        chartType === ChartType.Candles
-                          ? 'candlestick'
-                          : 'line',
-                    })
-                    .build(),
-                );
-              }
+            [...added, ...removed].forEach((ma) => {
+              trackEvent(
+                createEventBuilder(MetaMetricsEvents.CHART_INTERACTED)
+                  .addProperties({
+                    interaction_type: 'indicator_toggled',
+                    indicator_type: ma,
+                    indicator_action: added.includes(ma) ? 'on' : 'off',
+                    indicators_active: next,
+                    chart_type:
+                      chartType === ChartType.Candles ? 'candlestick' : 'line',
+                  })
+                  .build(),
+              );
             });
 
-            return next;
+            return new Set(next);
           });
         },
       }),
     );
-  }, [
-    navigation,
-    selectedMAs,
-    trackEvent,
-    createEventBuilder,
-    chartType,
-    activeIndicators,
-  ]);
+  }, [navigation, trackEvent, createEventBuilder, chartType, activeIndicators]);
 
   const chartHeight = BASE_CHART_HEIGHT;
 
@@ -656,32 +539,24 @@ export const usePriceChartState = ({
    * After first reveal, keep bars visible during interval refresh.
    */
   const shouldShowTechnicalIndicators =
-    isTechnicalIndicatorsEnabled &&
-    (hasChartBeenRevealed ||
-      (!isInitialChartPending &&
-        ohlcvData.length >= CHART_DATA_THRESHOLD &&
-        !hasEmptyData &&
-        !chartError));
+    hasChartBeenRevealed ||
+    (!isInitialChartPending &&
+      ohlcvData.length >= CHART_DATA_THRESHOLD &&
+      !hasEmptyData &&
+      !chartError);
 
   /** Candlestick-only: keep selections in state/Redux but hide studies on line chart. */
-  const showChartIndicators =
-    isTechnicalIndicatorsEnabled && chartType === ChartType.Candles;
+  const showChartIndicators = chartType === ChartType.Candles;
 
-  // Determine interval for realtime hook based on chart type and feature flag
+  // Determine interval for realtime hook based on chart type
   const realtimeInterval =
-    chartType === ChartType.Line
-      ? wsInterval
-      : isTechnicalIndicatorsEnabled
-        ? chartInterval
-        : wsInterval;
+    chartType === ChartType.Line ? wsInterval : chartInterval;
 
-  // Determine time period for realtime hook based on chart type and feature flag
+  // Determine time period for realtime hook based on chart type
   const realtimeTimePeriod =
     chartType === ChartType.Line
       ? timeRange.toLowerCase()
-      : isTechnicalIndicatorsEnabled
-        ? effectiveTimePeriod
-        : timeRange.toLowerCase();
+      : effectiveTimePeriod;
 
   const { latestBar } = useOHLCVRealtime({
     assetId,
@@ -720,8 +595,14 @@ export const usePriceChartState = ({
   // TradingView Advanced Charts Bar.time expects milliseconds
   // https://www.tradingview.com/charting-library-docs/latest/api/interfaces/Datafeed.Bar/
   // OHLCVService delivers bars with `timestamp` in Unix seconds — multiply by 1000
+  //
+  // Candles only: in line mode the WS subscription uses the line range's
+  // interval (e.g. 15m on 1D), and feeding those bars to the hidden candle
+  // chart would append a foreign bar to its series (shifting every overlay).
   const realtimeBar = useMemo(() => {
-    if (!wsEnabled || !latestBar) return undefined;
+    if (chartType !== ChartType.Candles || !wsEnabled || !latestBar) {
+      return undefined;
+    }
     return {
       time: latestBar.timestamp * 1000,
       open: latestBar.open,
@@ -730,18 +611,26 @@ export const usePriceChartState = ({
       close: latestBar.close,
       volume: latestBar.volume,
     };
-  }, [wsEnabled, latestBar]);
+  }, [chartType, wsEnabled, latestBar]);
 
   /**
-   * Historical prices with the last data point updated to the latest WS close
+   * Historical prices with the last data point replaced by the latest WS close
    * so the line chart end-dot moves in real time.
+   *
+   * `latestBar.timestamp` is the candle OPEN time (start of the bucket), while
+   * `latestBar.close` is the live price now. Plotting close at the open time
+   * moves the current price back by up to one interval (15m on 1D, 1d on 1M),
+   * which can land it before earlier history points and make the line go
+   * backward. Stamp it with the current time instead, never earlier than the
+   * last historical point.
    */
   const realtimePrices = useMemo(() => {
     if (chartType !== ChartType.Line || !latestBar || prices.length === 0)
       return prices;
+    const lastHistTs = Number(prices.at(-1)?.[0]);
     const updated = [...prices];
     updated[updated.length - 1] = [
-      String(latestBar.timestamp * 1000),
+      String(Math.max(lastHistTs, Date.now())),
       latestBar.close,
     ] as TokenPrice;
     return updated;
@@ -758,39 +647,17 @@ export const usePriceChartState = ({
   );
   const lastBarTime = ohlcvData[ohlcvData.length - 1]?.time;
 
-  // Flag ON: let TradingView auto-fit all returned data.
-  // Flag OFF: anchor visible window to lastBarTime - durationMs so the
-  //           leftmost bar matches the reference price for the header percentage.
-  const visibleFromMs = useMemo(() => {
-    if (isTechnicalIndicatorsEnabled) return undefined;
-    if (lastBarTime == null) return undefined;
-    return lastBarTime - config.durationMs;
-  }, [isTechnicalIndicatorsEnabled, lastBarTime, config.durationMs]);
+  const dateLabel = strings('asset_overview.chart_time_period.1d');
 
-  const visibleToMs = isTechnicalIndicatorsEnabled ? undefined : lastBarTime;
-
-  const dateLabel = isTechnicalIndicatorsEnabled
-    ? strings('asset_overview.chart_time_period.1d')
-    : strings(TIME_RANGE_LABELS[timeRange]);
-
-  // Calculate the current compare price from OHLCV data.
-  // Flag ON: find the bar closest to exactly 24 h before the last bar so the
-  // percentage always represents 24H change regardless of selected interval.
-  // Flag OFF: find the first bar within the visible window so the percentage
-  // resets to 0% at the leftmost visible bar.
+  // Calculate the current compare price from OHLCV data: the bar closest to
+  // exactly 24 h before the last bar, so the percentage always represents 24H
+  // change regardless of selected interval.
   const currentComparePrice = useMemo(() => {
-    if (ohlcvData.length === 0) return null;
-    if (isTechnicalIndicatorsEnabled) {
-      if (lastBarTime == null) return null;
-      const target24h = lastBarTime - 24 * 60 * 60 * 1000;
-      const bar24h = ohlcvData.find((c) => c.time >= target24h) ?? ohlcvData[0];
-      return bar24h.close;
-    }
-    if (visibleFromMs == null) return null;
-    const firstVisible =
-      ohlcvData.find((c) => c.time >= visibleFromMs) ?? ohlcvData[0];
-    return firstVisible.close;
-  }, [ohlcvData, visibleFromMs, isTechnicalIndicatorsEnabled, lastBarTime]);
+    if (ohlcvData.length === 0 || lastBarTime == null) return null;
+    const target24h = lastBarTime - 24 * 60 * 60 * 1000;
+    const bar24h = ohlcvData.find((c) => c.time >= target24h) ?? ohlcvData[0];
+    return bar24h.close;
+  }, [ohlcvData, lastBarTime]);
 
   // Last good compare price, used while loading or before the series key commits.
   const [stableComparePrice, setStableComparePrice] = useState<number | null>(
@@ -834,33 +701,65 @@ export const usePriceChartState = ({
   if (realtimeHold.tracked !== realtimeClose) {
     setRealtimeHold({
       tracked: realtimeClose,
-      last: realtimeClose !== undefined ? realtimeClose : realtimeHold.last,
+      last: realtimeClose ?? realtimeHold.last,
     });
   }
   const stablePrice = realtimeClose ?? realtimeHold.last;
 
-  const displayPrice =
-    crosshairData?.close ?? stablePrice ?? lastBarClose ?? currentPrice;
+  const isCrosshairActive = !!crosshairData && chartType === ChartType.Candles;
+
+  // Candle header, no candle selected. The price follows OHLCV (realtime close,
+  // then the last bar), then the streamed market stats, then the polled price.
+  // The change is the streamed 24h change when there is one. Line mode and a
+  // selected candle keep their own values.
+  // Line mode reads no quote, so a tick never rerenders it.
+  const marketStatsQuote = useLiveQuote(
+    chartType === ChartType.Candles ? marketStatsAssetId : undefined,
+  );
+  const marketStatsPrice =
+    marketStatsQuote && marketStatsQuote.price > 0
+      ? marketStatsQuote.price
+      : undefined;
+  // The streamed change is 24h. A shorter or longer range keeps the OHLCV
+  // change.
+  const marketStatsPercent1d = marketStatsQuote?.pricePercentChange1d;
+  const marketStatsComparePrice =
+    marketStatsPrice !== undefined &&
+    marketStatsPercent1d !== undefined &&
+    Number.isFinite(marketStatsPercent1d) &&
+    1 + marketStatsPercent1d / 100 > 0
+      ? marketStatsPrice / (1 + marketStatsPercent1d / 100)
+      : undefined;
+  const marketStatsDiff =
+    marketStatsPrice !== undefined && marketStatsComparePrice !== undefined
+      ? marketStatsPrice - marketStatsComparePrice
+      : undefined;
+  // A selected candle reads against the OHLCV reference price.
+  const headerComparePrice = isCrosshairActive
+    ? dynamicComparePrice
+    : (marketStatsComparePrice ?? dynamicComparePrice);
+
+  const candleRestingPrice =
+    stablePrice ?? lastBarClose ?? marketStatsPrice ?? currentPrice;
+  const displayPrice = crosshairData?.close ?? candleRestingPrice;
   const displayDiff = useMemo(() => {
+    if (marketStatsDiff !== undefined && !isCrosshairActive) {
+      return marketStatsDiff;
+    }
     if (dynamicComparePrice === null) {
       // Fall back to parent-provided priceDiff when OHLCV compare price is unavailable
       return chartType === ChartType.Candles ? priceDiff : null;
     }
-    return (
-      (crosshairData?.close ?? stablePrice ?? lastBarClose ?? currentPrice) -
-      dynamicComparePrice
-    );
+    return (crosshairData?.close ?? candleRestingPrice) - dynamicComparePrice;
   }, [
+    marketStatsDiff,
+    isCrosshairActive,
     crosshairData,
-    stablePrice,
-    lastBarClose,
-    currentPrice,
+    candleRestingPrice,
     dynamicComparePrice,
     chartType,
     priceDiff,
   ]);
-
-  const isCrosshairActive = !!crosshairData && chartType === ChartType.Candles;
 
   const changePercent = useMemo(() => {
     if (!isCrosshairActive || displayDiff === null || !dynamicComparePrice)
@@ -886,8 +785,10 @@ export const usePriceChartState = ({
   // itself hot-swaps colors via SET_THEME_COLORS postMessage (no WebView rebuild).
   const initialPriceDiff = useMemo(() => {
     if (chartType === ChartType.Line) return priceDiff;
+    if (marketStatsDiff !== undefined) return marketStatsDiff;
     const lbClose = ohlcvData[ohlcvData.length - 1]?.close;
-    const currentDisplayPrice = realtimeClose ?? lbClose ?? currentPrice;
+    const currentDisplayPrice =
+      realtimeClose ?? lbClose ?? marketStatsPrice ?? currentPrice;
 
     if (dynamicComparePrice === null) return null;
     return currentDisplayPrice - dynamicComparePrice;
@@ -898,28 +799,24 @@ export const usePriceChartState = ({
     currentPrice,
     dynamicComparePrice,
     realtimeClose,
+    marketStatsPrice,
+    marketStatsDiff,
   ]);
 
-  const initialAmbientColor = useMemo(() => {
-    if (!useAmbientColor) return undefined;
-    if (initialPriceDiff === null) return undefined;
-    return initialPriceDiff >= 0 ? ambientSuccessGreen : AMBIENT_NEGATIVE_COLOR;
-  }, [useAmbientColor, initialPriceDiff, ambientSuccessGreen]);
+  const ambientErrorRed = theme.colors.error.default;
 
-  const tokenDetailsLegendOverlay = useMemo(
-    () =>
-      isTechnicalIndicatorsEnabled
-        ? getTokenDetailsLegendOverlay(themeAppearance)
-        : undefined,
-    [isTechnicalIndicatorsEnabled, themeAppearance],
-  );
+  const initialAmbientColor = useMemo(() => {
+    if (initialPriceDiff === null) return undefined;
+    return initialPriceDiff >= 0 ? ambientSuccessGreen : ambientErrorRed;
+  }, [initialPriceDiff, ambientSuccessGreen, ambientErrorRed]);
+
+  const legendMode: LegendMode = 'overlay';
 
   // Dynamic ambient color for price diff text only - changes during crosshair hover
   const ambientColor = useMemo(() => {
-    if (!useAmbientColor) return undefined;
     if (displayDiff === null) return ambientSuccessGreen;
-    return displayDiff >= 0 ? ambientSuccessGreen : AMBIENT_NEGATIVE_COLOR;
-  }, [useAmbientColor, displayDiff, ambientSuccessGreen]);
+    return displayDiff >= 0 ? ambientSuccessGreen : ambientErrorRed;
+  }, [displayDiff, ambientSuccessGreen, ambientErrorRed]);
 
   /**
    * True when in candlestick mode and the advanced chart cannot display data.
@@ -963,19 +860,14 @@ export const usePriceChartState = ({
       : strings(TIME_RANGE_LABELS[timeRange]);
 
   const lineAmbientColor = useMemo(() => {
-    if (!useAmbientColor || !isLineMode) return undefined;
-    return lineTitleDiff >= 0 ? ambientSuccessGreen : AMBIENT_NEGATIVE_COLOR;
-  }, [useAmbientColor, isLineMode, lineTitleDiff, ambientSuccessGreen]);
+    if (!isLineMode) return undefined;
+    return lineTitleDiff >= 0 ? ambientSuccessGreen : ambientErrorRed;
+  }, [isLineMode, lineTitleDiff, ambientSuccessGreen, ambientErrorRed]);
 
-  const getLinePriceDiffStyle = useCallback(() => {
-    if (lineAmbientColor) {
-      return { color: lineAmbientColor };
-    }
-    if (isLightMode && lineTitleDiff > 0) {
-      return { color: LIGHT_MODE_SUCCESS_GREEN };
-    }
-    return undefined;
-  }, [lineAmbientColor, isLightMode, lineTitleDiff]);
+  const getLinePriceDiffStyle = useCallback(
+    () => (lineAmbientColor ? { color: lineAmbientColor } : undefined),
+    [lineAmbientColor],
+  );
 
   useLayoutEffect(() => {
     if (initialPriceDiff !== null && !showCandleEmptyState) {
@@ -987,15 +879,7 @@ export const usePriceChartState = ({
     ? toDateFormat(crosshairData.time)
     : dateLabel;
 
-  const getPriceDiffStyle = () => {
-    if (ambientColor) {
-      return { color: ambientColor };
-    }
-    if (isLightMode && displayDiff !== null && displayDiff > 0) {
-      return { color: LIGHT_MODE_SUCCESS_GREEN };
-    }
-    return undefined;
-  };
+  const getPriceDiffStyle = () => ({ color: ambientColor });
 
   const showCandleEmptyStateRef = useRef(showCandleEmptyState);
   useEffect(() => {
@@ -1094,10 +978,10 @@ export const usePriceChartState = ({
     theme,
     ambientSuccessGreen,
 
-    // Feature flags
-    isTechnicalIndicatorsEnabled,
-
     // Chart data
+    assetId,
+    /** Same format as Token Details Opened `chain_id` (hex EVM, CAIP non-EVM). */
+    assetChainId: asset.chainId,
     chartError,
     chartLoading,
     ohlcvData,
@@ -1106,8 +990,6 @@ export const usePriceChartState = ({
     chartWebViewSessionKey,
     distributedRealtimePrices,
     realtimeBar,
-    visibleFromMs,
-    visibleToMs,
 
     // Display state
     activeIndicators,
@@ -1119,7 +1001,6 @@ export const usePriceChartState = ({
     hasChartBeenRevealed,
     indicatorsArray,
     maLabel,
-    selectedMAs,
     timeRange,
 
     // Derived booleans
@@ -1137,15 +1018,17 @@ export const usePriceChartState = ({
     displayDiff,
     displayPrice,
     dynamicComparePrice,
+    headerComparePrice,
     lineTitleDate,
     lineTitleDiff,
     lineTitlePrice,
 
     // Ambient colours
     ambientColor,
+    ambientErrorRed,
     initialAmbientColor,
     lineAmbientColor,
-    tokenDetailsLegendOverlay,
+    legendMode,
     getLinePriceDiffStyle,
     getPriceDiffStyle,
 
@@ -1163,8 +1046,6 @@ export const usePriceChartState = ({
     handleLineChartInteraction,
     handleLineTimeRangeSelect,
     handleMAPress,
-    handleTimeRangeSelect,
-    toggleChartType,
   };
 };
 

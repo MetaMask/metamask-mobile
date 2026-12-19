@@ -6,7 +6,6 @@ import {
   selectPerpsGtmOnboardingModalEnabledFlag,
   selectPerpsOrderBookEnabledFlag,
   selectPerpsLighterProviderEnabledFlag,
-  selectPerpsAdvancedChartEnabledFlag,
   selectPerpsRelatedMarketsEnabledFlag,
   selectPerpsRecentlyViewedEnabledFlag,
   selectHip3ConfigVersion,
@@ -32,6 +31,8 @@ import {
   selectPerpsPriceAlertsEnabledFlag,
   selectPerpsPriceAlertsPercentChangeEnabledFlag,
   selectPerpsSocialEnabledFlag,
+  selectPerpsSocialVersionSupported,
+  selectIsPerpsSocialEnabled,
   PERPS_SOCIAL_ENABLED_FLAG_KEY,
 } from '.';
 import mockedEngine from '../../../../../core/__mocks__/MockedEngine';
@@ -367,6 +368,73 @@ describe('Perps Feature Flag Selectors', () => {
 
       expect(result).toBe(false);
     });
+  });
+
+  describe('selectPerpsSocialVersionSupported', () => {
+    const createStateWithFlag = (flag?: Json): StateWithPartialEngine => ({
+      engine: {
+        backgroundState: {
+          RemoteFeatureFlagController: {
+            remoteFeatureFlags:
+              flag === undefined
+                ? {}
+                : { [PERPS_SOCIAL_ENABLED_FLAG_KEY]: flag },
+            cacheTimestamp: 0,
+          },
+        },
+      },
+    });
+
+    it('returns true when the app meets minimumVersion while the flag is disabled', () => {
+      jest.mocked(getVersion).mockReturnValue('8.21.0');
+      const state = createStateWithFlag({
+        enabled: false,
+        minimumVersion: '8.21.0',
+      });
+
+      const result = selectPerpsSocialVersionSupported(state);
+
+      expect(result).toBe(true);
+    });
+
+    it('returns false below minimumVersion', () => {
+      jest.mocked(getVersion).mockReturnValue('8.20.0');
+      const state = createStateWithFlag({
+        enabled: true,
+        minimumVersion: '8.21.0',
+      });
+
+      const result = selectPerpsSocialVersionSupported(state);
+
+      expect(result).toBe(false);
+    });
+
+    it('returns false when the flag is missing', () => {
+      const state = createStateWithFlag();
+
+      const result = selectPerpsSocialVersionSupported(state);
+
+      expect(result).toBe(false);
+    });
+  });
+
+  describe('selectIsPerpsSocialEnabled', () => {
+    it.each([
+      [true, true, true],
+      [true, false, false],
+      [false, true, false],
+      [false, false, false],
+    ])(
+      'with version supported %s and Social V1 access %s, returns %s',
+      (isVersionSupported, hasSocialV1Access, expected) => {
+        const result = selectIsPerpsSocialEnabled.resultFunc(
+          isVersionSupported,
+          hasSocialV1Access,
+        );
+
+        expect(result).toBe(expected);
+      },
+    );
   });
 
   describe('selectPerpsEnabledFlag', () => {
@@ -1270,148 +1338,6 @@ describe('Perps Feature Flag Selectors', () => {
 
         const result = selectPerpsClosePositionLimitOrderEnabledFlag(
           stateWithUndefinedController,
-        );
-        expect(result).toBe(false);
-      });
-    });
-  });
-
-  describe('selectPerpsAdvancedChartEnabledFlag', () => {
-    const createEmptyFlagsState = () => ({
-      engine: {
-        backgroundState: {
-          RemoteFeatureFlagController: {
-            remoteFeatureFlags: {},
-            cacheTimestamp: 0,
-          },
-        },
-      },
-    });
-
-    describe('default behavior (disabled by default)', () => {
-      it('returns false when remote flag is not set', () => {
-        const result = selectPerpsAdvancedChartEnabledFlag(
-          createEmptyFlagsState(),
-        );
-        expect(result).toBe(false);
-      });
-    });
-
-    describe('remote flag behavior', () => {
-      it('uses remote flag when valid and enabled', () => {
-        mockHasMinimumRequiredVersion.mockReturnValue(true);
-
-        const stateWithEnabledRemoteFlag = {
-          engine: {
-            backgroundState: {
-              RemoteFeatureFlagController: {
-                remoteFeatureFlags: {
-                  perpsAdvancedChartEnabledV2: {
-                    enabled: true,
-                    minimumVersion: '1.0.0',
-                  },
-                },
-                cacheTimestamp: 0,
-              },
-            },
-          },
-        };
-
-        const result = selectPerpsAdvancedChartEnabledFlag(
-          stateWithEnabledRemoteFlag,
-        );
-        expect(result).toBe(true);
-      });
-
-      it('uses remote flag when valid but disabled', () => {
-        mockHasMinimumRequiredVersion.mockReturnValue(true);
-
-        const stateWithDisabledRemoteFlag = {
-          engine: {
-            backgroundState: {
-              RemoteFeatureFlagController: {
-                remoteFeatureFlags: {
-                  perpsAdvancedChartEnabledV2: {
-                    enabled: false,
-                    minimumVersion: '1.0.0',
-                  },
-                },
-                cacheTimestamp: 0,
-              },
-            },
-          },
-        };
-
-        const result = selectPerpsAdvancedChartEnabledFlag(
-          stateWithDisabledRemoteFlag,
-        );
-        expect(result).toBe(false);
-      });
-
-      it('returns false when version requirement is not met', () => {
-        mockHasMinimumRequiredVersion.mockReturnValue(false);
-
-        const stateWithVersionCheckFailure = {
-          engine: {
-            backgroundState: {
-              RemoteFeatureFlagController: {
-                remoteFeatureFlags: {
-                  perpsAdvancedChartEnabledV2: {
-                    enabled: true,
-                    minimumVersion: '99.0.0',
-                  },
-                },
-                cacheTimestamp: 0,
-              },
-            },
-          },
-        };
-
-        const result = selectPerpsAdvancedChartEnabledFlag(
-          stateWithVersionCheckFailure,
-        );
-        expect(result).toBe(false);
-      });
-
-      it('returns false when remote flag is invalid', () => {
-        const stateWithInvalidRemoteFlag = {
-          engine: {
-            backgroundState: {
-              RemoteFeatureFlagController: {
-                remoteFeatureFlags: {
-                  perpsAdvancedChartEnabledV2: {
-                    enabled: 'invalid',
-                    minimumVersion: 123,
-                  },
-                },
-                cacheTimestamp: 0,
-              },
-            },
-          },
-        };
-
-        const result = selectPerpsAdvancedChartEnabledFlag(
-          stateWithInvalidRemoteFlag,
-        );
-        expect(result).toBe(false);
-      });
-
-      it('returns false when remote flag is null', () => {
-        const stateWithNullRemoteFlag = {
-          engine: {
-            backgroundState: {
-              RemoteFeatureFlagController: {
-                remoteFeatureFlags: {
-                  perpsAdvancedChartEnabledV2: null,
-                },
-                cacheTimestamp: 0,
-              },
-            },
-          },
-        };
-
-        const result = selectPerpsAdvancedChartEnabledFlag(
-          stateWithNullRemoteFlag,
         );
         expect(result).toBe(false);
       });

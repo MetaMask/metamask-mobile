@@ -2,12 +2,22 @@ import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
 import PerpsMarketStatisticsCard from './PerpsMarketStatisticsCard';
 import type { PerpsMarketStatisticsCardProps } from './PerpsMarketStatisticsCard.types';
-import { FUNDING_RATE_CONFIG } from '../../constants/perpsConfig';
+import {
+  FUNDING_RATE_CONFIG,
+  PERPS_CONSTANTS,
+} from '@metamask/perps-controller';
 import {
   PerpsMarketDetailsViewSelectorsIDs,
   PerpsOrderBookViewSelectorsIDs,
 } from '../../Perps.testIds';
-import { Text, TextColor } from '@metamask/design-system-react-native';
+import {
+  ButtonIcon,
+  FontWeight,
+  Text,
+  TextColor,
+  TextVariant,
+} from '@metamask/design-system-react-native';
+import I18n, { strings } from '../../../../../../locales/i18n';
 
 // Navigation mock functions
 const mockNavigate = jest.fn();
@@ -29,32 +39,9 @@ jest.mock('@react-navigation/native', () => {
 
 // Mock the strings function
 jest.mock('../../../../../../locales/i18n', () => ({
+  __esModule: true,
+  default: { locale: 'en-US', translations: { en: {}, de: {} } },
   strings: jest.fn((key: string) => key),
-}));
-
-// Mock the useStyles hook
-jest.mock('../../../../hooks/useStyles', () => ({
-  useStyles: jest.fn(() => ({
-    styles: {
-      statisticsGrid: { gap: 12 },
-      statisticsRow: {
-        flexDirection: 'row',
-        gap: 12,
-      },
-      statisticsItem: {
-        flex: 1,
-      },
-      orderBookButton: {
-        marginTop: 12,
-      },
-      fundingRateContainer: {
-        flexDirection: 'row',
-        alignItems: 'baseline',
-        gap: 4,
-      },
-      fundingCountdown: { marginLeft: 2 },
-    },
-  })),
 }));
 
 // Mock the usePerpsLivePrices hook
@@ -112,6 +99,51 @@ describe('PerpsMarketStatisticsCard', () => {
     expect(getByText('perps.market.oracle_price')).toBeOnTheScreen();
   });
 
+  it('renders stat labels and values with the same BodyMd Regular typography', () => {
+    const { UNSAFE_getAllByType } = render(
+      <PerpsMarketStatisticsCard {...defaultProps} />,
+    );
+
+    const allTexts = UNSAFE_getAllByType(Text);
+
+    const statContents = [
+      // Labels — 24h volume via KeyValueColumn, the rest via TooltipStatLabel.
+      'perps.market.24h_volume',
+      'perps.market.open_interest',
+      'perps.market.funding_rate',
+      'perps.market.oracle_price',
+      // Values
+      mockMarketStats.volume24h,
+      mockMarketStats.openInterest,
+      mockMarketStats.fundingRate,
+    ];
+    const statTexts = statContents.map((value) => {
+      const textElement = allTexts.find(
+        (candidate) => candidate.props.children === value,
+      );
+      if (!textElement) {
+        throw new Error(`Expected a stat text for "${value}"`);
+      }
+      return textElement;
+    });
+
+    const oraclePriceText = allTexts.find(
+      (candidate) =>
+        candidate.props.testID ===
+        PerpsMarketDetailsViewSelectorsIDs.STATISTICS_ORACLE_PRICE,
+    );
+    if (!oraclePriceText) {
+      throw new Error('Expected the oracle price stat value text');
+    }
+    statTexts.push(oraclePriceText);
+
+    expect(statTexts).toHaveLength(8);
+    statTexts.forEach((statText) => {
+      expect(statText.props.variant).toBe(TextVariant.BodyMd);
+      expect(statText.props.fontWeight).toBe(FontWeight.Regular);
+    });
+  });
+
   it('displays positive funding rate in success color', () => {
     const positiveFundingStats = {
       ...mockMarketStats,
@@ -163,6 +195,80 @@ describe('PerpsMarketStatisticsCard', () => {
     expect(fundingRateText).toBeOnTheScreen();
   });
 
+  it('displays a missing funding rate as the unavailable placeholder', () => {
+    const { UNSAFE_getAllByType } = render(
+      <PerpsMarketStatisticsCard
+        {...defaultProps}
+        marketStats={{
+          ...mockMarketStats,
+          fundingRate: PERPS_CONSTANTS.FallbackPercentageDisplay,
+        }}
+      />,
+    );
+
+    const fundingRateText = UNSAFE_getAllByType(Text).find(
+      (textElement) =>
+        textElement.props.children ===
+        PERPS_CONSTANTS.FallbackPercentageDisplay,
+    );
+    expect(fundingRateText?.props.color).toBe(TextColor.TextDefault);
+  });
+
+  it('keeps an actual zero funding rate apart from a missing one', () => {
+    const { getByText, queryByText } = render(
+      <PerpsMarketStatisticsCard
+        {...defaultProps}
+        marketStats={{
+          ...mockMarketStats,
+          fundingRate: FUNDING_RATE_CONFIG.ZeroDisplay,
+        }}
+      />,
+    );
+
+    expect(getByText(FUNDING_RATE_CONFIG.ZeroDisplay)).toBeOnTheScreen();
+    expect(
+      queryByText(PERPS_CONSTANTS.FallbackPercentageDisplay),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('shows the live funding rate when the stats funding rate is missing', () => {
+    mockUsePerpsLivePrices.mockReturnValue({ BTC: { funding: -0.0002 } });
+
+    const { UNSAFE_getAllByType, queryByText } = render(
+      <PerpsMarketStatisticsCard
+        {...defaultProps}
+        marketStats={{
+          ...mockMarketStats,
+          fundingRate: PERPS_CONSTANTS.FallbackPercentageDisplay,
+        }}
+      />,
+    );
+
+    const fundingRateText = UNSAFE_getAllByType(Text).find(
+      (textElement) => textElement.props.children === '-0.0200%',
+    );
+    expect(fundingRateText?.props.color).toBe(TextColor.ErrorDefault);
+    expect(
+      queryByText(PERPS_CONSTANTS.FallbackPercentageDisplay),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('shows the live oracle price, not the venue mark price', () => {
+    mockUsePerpsLivePrices.mockReturnValue({
+      BTC: { price: '47500', markPrice: '47510', oraclePrice: '47490' },
+    });
+
+    const { getByTestId } = render(
+      <PerpsMarketStatisticsCard {...defaultProps} />,
+    );
+
+    const oraclePrice = getByTestId(
+      PerpsMarketDetailsViewSelectorsIDs.STATISTICS_ORACLE_PRICE,
+    );
+    expect(oraclePrice).toHaveTextContent(/47,490/);
+    expect(oraclePrice).not.toHaveTextContent(/47,510/);
+  });
+
   it('displays a positive threshold funding rate in success color', () => {
     const { UNSAFE_getAllByType } = render(
       <PerpsMarketStatisticsCard
@@ -175,6 +281,71 @@ describe('PerpsMarketStatisticsCard', () => {
       (textElement) => textElement.props.children === '<0.0001%',
     );
     expect(fundingRateText?.props.color).toBe(TextColor.SuccessDefault);
+  });
+
+  it('shows the unknown-rate placeholder in the neutral colour', () => {
+    const { UNSAFE_getAllByType } = render(
+      <PerpsMarketStatisticsCard
+        {...defaultProps}
+        marketStats={{ ...mockMarketStats, fundingRate: '--%' }}
+      />,
+    );
+
+    const fundingRateText = UNSAFE_getAllByType(Text).find(
+      (textElement) => textElement.props.children === '--%',
+    );
+    expect(fundingRateText?.props.color).toBe(TextColor.TextDefault);
+  });
+
+  it('colours a known zero rate neutrally, like the unknown placeholder', () => {
+    const { UNSAFE_getAllByType } = render(
+      <PerpsMarketStatisticsCard
+        {...defaultProps}
+        marketStats={{
+          ...mockMarketStats,
+          fundingRate: FUNDING_RATE_CONFIG.ZeroDisplay,
+        }}
+      />,
+    );
+
+    const fundingRateText = UNSAFE_getAllByType(Text).find(
+      (textElement) =>
+        textElement.props.children === FUNDING_RATE_CONFIG.ZeroDisplay,
+    );
+    expect(fundingRateText?.props.color).toBe(TextColor.TextDefault);
+  });
+
+  it('shows a dash for a live oracle price of 0', () => {
+    mockUsePerpsLivePrices.mockReturnValue({
+      BTC: { price: '47500', oraclePrice: '0' },
+    });
+
+    const { getByTestId } = render(
+      <PerpsMarketStatisticsCard {...defaultProps} />,
+    );
+
+    expect(
+      getByTestId(PerpsMarketDetailsViewSelectorsIDs.STATISTICS_ORACLE_PRICE),
+    ).toHaveTextContent('-');
+  });
+
+  it('shows the unknown-rate placeholder, not the zero rate, when there is no rate', () => {
+    I18n.locale = 'de';
+    try {
+      const { getByText, queryByText } = render(
+        <PerpsMarketStatisticsCard
+          {...defaultProps}
+          marketStats={{ ...mockMarketStats, fundingRate: '' }}
+        />,
+      );
+
+      expect(
+        getByText(PERPS_CONSTANTS.FallbackPercentageDisplay),
+      ).toBeOnTheScreen();
+      expect(queryByText('0,0000%')).toBeNull();
+    } finally {
+      I18n.locale = 'en-US';
+    }
   });
 
   it('displays a negative threshold funding rate in error color', () => {
@@ -191,7 +362,42 @@ describe('PerpsMarketStatisticsCard', () => {
     expect(fundingRateText?.props.color).toBe(TextColor.ErrorDefault);
   });
 
-  it('calls onTooltipPress with open_interest when info icon is pressed', () => {
+  it('renders stat tooltip triggers as pressable labels without info icons', () => {
+    const { getByTestId, UNSAFE_queryAllByType } = render(
+      <PerpsMarketStatisticsCard {...defaultProps} />,
+    );
+
+    // The former info icons are gone; the labels themselves are the triggers.
+    expect(UNSAFE_queryAllByType(ButtonIcon)).toHaveLength(0);
+
+    const tooltipTriggers = [
+      {
+        testID: PerpsMarketDetailsViewSelectorsIDs.OPEN_INTEREST_INFO_ICON,
+        label: 'perps.market.open_interest',
+      },
+      {
+        testID: PerpsMarketDetailsViewSelectorsIDs.FUNDING_RATE_INFO_ICON,
+        label: 'perps.market.funding_rate',
+      },
+      {
+        testID: 'perps-market-details-oracle-price-info-icon',
+        label: 'perps.market.oracle_price',
+      },
+    ];
+
+    tooltipTriggers.forEach(({ testID, label }) => {
+      const trigger = getByTestId(testID);
+      expect(trigger).toBeOnTheScreen();
+      expect(trigger).toHaveProp('accessibilityRole', 'button');
+      expect(trigger).toHaveProp('accessibilityLabel', label);
+      expect(trigger).toHaveProp(
+        'accessibilityHint',
+        strings('bridge.tooltip_accessibility_hint'),
+      );
+    });
+  });
+
+  it('calls onTooltipPress with open_interest when the stat label is pressed', () => {
     const { getByTestId } = render(
       <PerpsMarketStatisticsCard {...defaultProps} />,
     );
@@ -204,7 +410,7 @@ describe('PerpsMarketStatisticsCard', () => {
     expect(mockOnTooltipPress).toHaveBeenCalledWith('open_interest');
   });
 
-  it('calls onTooltipPress with funding_rate when info icon is pressed', () => {
+  it('calls onTooltipPress with funding_rate when the stat label is pressed', () => {
     const { getByTestId } = render(
       <PerpsMarketStatisticsCard {...defaultProps} />,
     );
@@ -217,7 +423,7 @@ describe('PerpsMarketStatisticsCard', () => {
     expect(mockOnTooltipPress).toHaveBeenCalledWith('funding_rate');
   });
 
-  it('calls onTooltipPress with oracle_price when info icon is pressed', () => {
+  it('calls onTooltipPress with oracle_price when the stat label is pressed', () => {
     const { getByTestId } = render(
       <PerpsMarketStatisticsCard {...defaultProps} />,
     );
@@ -298,7 +504,7 @@ describe('PerpsMarketStatisticsCard', () => {
     expect(getByText('0.0125%')).toBeOnTheScreen(); // fundingRate
   });
 
-  it('calls onTooltipPress only when info icons are pressed', () => {
+  it('calls onTooltipPress only when the stat labels are pressed', () => {
     const { getByTestId } = render(
       <PerpsMarketStatisticsCard {...defaultProps} />,
     );

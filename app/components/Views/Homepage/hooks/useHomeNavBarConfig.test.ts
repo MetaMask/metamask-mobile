@@ -2,10 +2,7 @@ import { renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import { useABTest } from '../../../../hooks';
 import { selectInterimHeaderNavBarEnabled } from '../../../../selectors/featureFlagController/interimHeaderNavBar';
-import {
-  SOCIAL_V1_VARIANTS,
-  SocialV1Variant,
-} from '../../../../constants/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { HEADER_NAV_BAR_VARIANTS, HeaderNavBarVariant } from '../abTestConfig';
 import { useHomeNavBarConfig } from './useHomeNavBarConfig';
 
@@ -18,14 +15,14 @@ jest.mock('../../../../hooks', () => ({
 }));
 
 let mockHeaderVariant = HeaderNavBarVariant.Control;
-let mockSocialVariant = SocialV1Variant.Control;
+let mockSocialEnabled = false;
 let mockInterimEnabled = false;
 
 describe('useHomeNavBarConfig', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockHeaderVariant = HeaderNavBarVariant.Control;
-    mockSocialVariant = SocialV1Variant.Control;
+    mockSocialEnabled = false;
     mockInterimEnabled = false;
     jest
       .mocked(useSelector)
@@ -33,22 +30,16 @@ describe('useHomeNavBarConfig', () => {
         if (selector === selectInterimHeaderNavBarEnabled) {
           return mockInterimEnabled;
         }
+        if (selector === selectSocialLeaderboardEnabled) {
+          return mockSocialEnabled;
+        }
         throw new Error('Unexpected selector');
       });
-    jest.mocked(useABTest).mockImplementation((flagKey: string) => {
-      if (flagKey === 'socialAiTSA1122AbtestSocialBundleV1') {
-        return {
-          variant: SOCIAL_V1_VARIANTS[mockSocialVariant],
-          variantName: mockSocialVariant,
-          isActive: true,
-        };
-      }
-      return {
-        variant: HEADER_NAV_BAR_VARIANTS[mockHeaderVariant],
-        variantName: mockHeaderVariant,
-        isActive: true,
-      };
-    });
+    jest.mocked(useABTest).mockImplementation(() => ({
+      variant: HEADER_NAV_BAR_VARIANTS[mockHeaderVariant],
+      variantName: mockHeaderVariant,
+      isActive: true,
+    }));
   });
 
   it('keeps the current header and tab bar for the control arm', () => {
@@ -130,8 +121,34 @@ describe('useHomeNavBarConfig', () => {
     );
   });
 
-  it('uses the Social layout when the Social V1 treatment is enabled', () => {
-    mockSocialVariant = SocialV1Variant.Treatment;
+  it('falls back to the experiment header when the Social kill switch is off', () => {
+    mockHeaderVariant = HeaderNavBarVariant.TradeFocused;
+
+    const { result } = renderHook(() => useHomeNavBarConfig());
+
+    expect(result.current).toStrictEqual({
+      isRefreshedNavBar: true,
+      isCompactHeader: true,
+      isInterimHeader: false,
+      isSocialHeader: false,
+      isHeaderSearchEnabled: true,
+      isSocialTabAllowed: true,
+      trailingNavBarAction: 'trade',
+    });
+  });
+
+  it('exposes the header experiment when the Social kill switch is off', () => {
+    renderHook(() => useHomeNavBarConfig({ trackExposure: true }));
+
+    expect(jest.mocked(useABTest)).toHaveBeenLastCalledWith(
+      'homeTMCU1276AbtestHeaderNavBar',
+      HEADER_NAV_BAR_VARIANTS,
+      expect.objectContaining({ trackExposure: true }),
+    );
+  });
+
+  it('uses the Social layout when the user has Social V1 access', () => {
+    mockSocialEnabled = true;
 
     const { result } = renderHook(() => useHomeNavBarConfig());
 
@@ -147,7 +164,7 @@ describe('useHomeNavBarConfig', () => {
   });
 
   it('keeps the Social layout on the interim header path', () => {
-    mockSocialVariant = SocialV1Variant.Treatment;
+    mockSocialEnabled = true;
     mockInterimEnabled = true;
 
     const { result } = renderHook(() => useHomeNavBarConfig());
@@ -157,7 +174,7 @@ describe('useHomeNavBarConfig', () => {
   });
 
   it('suppresses header experiment exposure for the Social layout', () => {
-    mockSocialVariant = SocialV1Variant.Treatment;
+    mockSocialEnabled = true;
 
     renderHook(() => useHomeNavBarConfig({ trackExposure: true }));
 

@@ -2,10 +2,7 @@ import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { useABTest } from '../../../../hooks';
 import { selectInterimHeaderNavBarEnabled } from '../../../../selectors/featureFlagController/interimHeaderNavBar';
-import {
-  SOCIAL_V1_AB_KEY,
-  SOCIAL_V1_VARIANTS,
-} from '../../../../constants/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import {
   HEADER_NAV_BAR_AB_KEY,
   HEADER_NAV_BAR_AB_TEST_EXPOSURE_OPTIONS,
@@ -45,22 +42,19 @@ const SOCIAL_CONFIG: HomeNavBarConfig = {
 };
 
 /**
- * Home header and tab bar layout. Social V1 owns its launch composition and
+ * Home header and tab bar layout. While the Social kill switch
+ * (`aiSocialLeaderboardEnabled`) is on, Social owns the launch composition and
  * reuses the interim Liquid Glass header path. Either override suppresses the
- * TMCU-1276 exposure event. `active_ab_tests` tagging still follows the remote
- * assignment, so pause TMCU-1276 while an override is on. Only the surfaces
- * that own the experiment should pass `trackExposure`.
+ * TMCU-1276 exposure event. With the kill switch off, the header falls back to
+ * the interim layout or the TMCU-1276 variant. `active_ab_tests` tagging still
+ * follows the remote assignment, so pause TMCU-1276 while an override is on.
+ * Only the surfaces that own the experiment should pass `trackExposure`.
  */
 export const useHomeNavBarConfig = ({
   trackExposure = false,
 }: { trackExposure?: boolean } = {}): HomeNavBarConfig => {
   const isInterim = useSelector(selectInterimHeaderNavBarEnabled);
-  const { variant: socialV1Variant } = useABTest(
-    SOCIAL_V1_AB_KEY,
-    SOCIAL_V1_VARIANTS,
-    { trackExposure: false },
-  );
-  const isSocialV1Enabled = socialV1Variant.useSocialV1;
+  const isSocialV1Enabled = useSelector(selectSocialLeaderboardEnabled);
   const { variant } = useABTest(
     HEADER_NAV_BAR_AB_KEY,
     HEADER_NAV_BAR_VARIANTS,

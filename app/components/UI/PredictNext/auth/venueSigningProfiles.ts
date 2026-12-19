@@ -1,25 +1,24 @@
-/**
- * The signed venue profile document and its loader (ADR-0004).
- *
- * The app ships a signed document — `{payload, signature, keyId}` where the
- * payload is base64 JSON of a `SigningProfile` — bundled with the public keys
- * that verify it. The loader verifies the ES256 signature over the exact
- * payload STRING before decoding it, enforces the version floor and the DSL
- * capability, then exposes the profile's intents and payloads. This is the
- * mobile counterpart of predict-api's `venue-profile/` module; both sides
- * verify the same document. Remote delivery (mm-config-registry) is a later
- * phase and swaps the SOURCE, not this verifier.
- *
- * The demo trading profile is temporary (demo-only), like the onboarding
- * demo it complements: a future Universal KYC flow replaces both.
- */
-
-import { p256 } from '@noble/curves/nist';
+import { Platform } from 'react-native';
 import { sha256 } from '@noble/hashes/sha2';
 
-import profileDocument from './venue-profiles/kalshi-trading-1.json';
-import type { SigningProfile } from './signing/profileSchema';
+import packageJSON from '../../../../../package.json';
+import Logger from '../../../../util/Logger';
+import type { RemoteFeatureFlagControllerState } from '@metamask/remote-feature-flag-controller';
+import type { SigningProfilePin } from '../config/predictConfig';
+import {
+  selectSigningProfilePin,
+  isSigningFlagFresh,
+} from '../selectors/predictConfig';
+import { applyVenueProfileCeiling } from './venueProfileCeiling';
+import { getVenueSigningLaneContract } from './venueProfileContract';
+import { RemoteVenueProfileClient } from './RemoteVenueProfileClient';
+import {
+  getPredictApiUrl,
+  getPredictCluster,
+} from '../config/predictClusterUrls';
+import { VenueProfileStore } from './venueProfileStore';
 
+export { SUPPORTED_DSL, type VenueIntentName } from './venueProfileContract';
 export type {
   BodyField,
   HttpRfc9421Payload,
@@ -31,120 +30,37 @@ export type {
   Transform,
 } from './signing/profileSchema';
 
-/** The payload kinds the DSL renders. Only `http-rfc9421` renders today. */
-export type RenderedPayloadKind = 'http-rfc9421';
+import type { SigningProfile } from './signing/profileSchema';
 
-/** The one trading intent set this build's profiles can declare. */
-export type VenueIntentName = 'order.place' | 'account.activate';
+export const VENUE_PROFILE_ACQUISITION_TIMEOUT_MS = 10_000;
+const INVALID_PROFILE_RETRY_MS = 30_000;
 
-/** Public keys that verify profile documents, PEM SPKI, as shipped. */
-export interface ProfileKeys {
-  readonly primary: string | undefined;
-  readonly backup: string | undefined;
-}
+/** Aborts `run` and gives up after `ms`; a callee that ignores its signal
+ * still cannot hold the caller open. */
+const withDeadline = async <Value>(
+  run: (signal: AbortSignal) => Promise<Value>,
+  ms: number,
+): Promise<Value> =>
+  new Promise<Value>((resolve, reject) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error('venue_profile_deadline_exceeded'));
+    }, ms);
+    run(controller.signal).then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
 
-/** Where a profile document comes from. Remote sources slot in later. */
-export interface ProfileSource {
-  /** The raw document bytes as a string. */
-  load(): Promise<string>;
-}
-
-/** The bundled copy of the document, imported at build time. */
-export class BundledProfileSource implements ProfileSource {
-  async load(): Promise<string> {
-    return JSON.stringify(profileDocument);
-  }
-}
-
-/** Verifies the bundled document and caches the parsed profile. */
-export class BundledSigningProfile {
-  readonly #source: ProfileSource;
-  readonly #keys: ProfileKeys;
-  readonly #minDslSupported: readonly string[];
-  #cached: SigningProfile | undefined;
-  #loading: Promise<SigningProfile> | undefined;
-
-  constructor(options: {
-    source: ProfileSource;
-    keys: ProfileKeys;
-    minDslSupported: readonly string[];
-  }) {
-    this.#source = options.source;
-    this.#keys = options.keys;
-    this.#minDslSupported = options.minDslSupported;
-  }
-
-  /**
-   * The verified profile. Returns undefined when the document cannot be
-   * verified (network sources may fail; the bundled one cannot in practice).
-   * Callers treat an undefined profile as "signing unavailable".
-   */
-  async load(): Promise<SigningProfile | undefined> {
-    this.#loading ??= this.#loadOnce().catch((error: unknown) => {
-      this.#loading = undefined;
-      throw error;
-    });
-    try {
-      return await this.#loading;
-    } catch {
-      return undefined;
-    }
-  }
-
-  /** Test seam: forget the memoized profile. */
-  reset(): void {
-    this.#cached = undefined;
-    this.#loading = undefined;
-  }
-
-  async #loadOnce(): Promise<SigningProfile> {
-    if (this.#cached) {
-      return this.#cached;
-    }
-    const raw = await this.#source.load();
-    const profile = await verifyProfileDocument({
-      raw,
-      keys: this.#keys,
-      // The bundled document is the floor: no earlier version can follow.
-      lastAcceptedVersion: 0,
-      minDslSupported: this.#minDslSupported,
-    });
-    this.#cached = profile;
-    return profile;
-  }
-}
-
-/** The keys shipped with this build. Dev keys for the phase-1 demo. */
-export const BUNDLED_PROFILE_PUBLIC_KEYS: ProfileKeys = {
-  primary: `-----BEGIN PUBLIC KEY-----
-MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEO6DzzjIDaItyEUqlSai5yI/ZKlnJ
-G2o2a7OFAQpuVrcpqSdUTPcxLh2pjaDJxpqSbdPI9Foz+kjPX18Rxw20DA==
------END PUBLIC KEY-----`,
-  backup: undefined,
-};
-
-export const SUPPORTED_DSL = ['dsl-1'] as const;
-
-/** The one bundled profile. Remote sources replace the SOURCE, not this. */
-export const bundledSigningProfile = new BundledSigningProfile({
-  source: new BundledProfileSource(),
-  keys: BUNDLED_PROFILE_PUBLIC_KEYS,
-  minDslSupported: SUPPORTED_DSL,
-});
-
-/** Loads the bundled trading profile, verifying it on first use. */
-export const loadVenueProfile = (): Promise<SigningProfile | undefined> =>
-  bundledSigningProfile.load();
-
-/** Test seam: forget the memoized profile. */
-export const resetVenueProfile = (): void => {
-  bundledSigningProfile.reset();
-};
-
-/**
- * The `Venue-Authorization` header name. Onboarding uses the same header
- * name with its own (temporary, demo-only) envelope version.
- */
+/** The `Venue-Authorization` header name. Onboarding uses the same header
+ * name with its own lane-pinned v2 envelope. */
 export const VENUE_AUTHORIZATION_HEADER = 'Venue-Authorization';
 
 /** Header naming the venue GET a signed read covers: `<path>` or
@@ -154,6 +70,14 @@ export const VENUE_READ_HEADER = 'venue-read';
 /** The longest raw query the phone signs. predict-api proposes nothing
  * longer. */
 export const MAX_READ_QUERY_LENGTH = 2048;
+
+/** One resolved profile and the hash of the bytes it came from. */
+export interface VenueProfileSnapshot {
+  readonly profile: SigningProfile;
+  readonly version: number;
+  /** base64url SHA-256 over the exact raw profile bytes. */
+  readonly sha256: string;
+}
 
 /**
  * The RFC 9421 covered components for one request, from the profile's
@@ -245,234 +169,26 @@ function patternToRegExp(pattern: string): RegExp {
   return new RegExp(`^${source}$`, 'u');
 }
 
-/* ------------------------------------------------------------------ */
-/* Document verification                                               */
-/* ------------------------------------------------------------------ */
-
-export const VENUE_PROFILE_DOCUMENT_MAX_BYTES = 64 * 1024;
-
-export type ProfileDocumentError =
-  | 'profile_document_malformed'
-  | 'profile_document_bad_signature'
-  | 'profile_document_unknown_key'
-  | 'profile_document_invalid_payload'
-  | 'profile_document_low_version';
-
-export class ProfileDocumentValidationError extends Error {
-  readonly code: ProfileDocumentError;
-
-  constructor(code: ProfileDocumentError, detail?: string) {
-    const suffix = detail === undefined ? '' : `: ${detail}`;
-    super(`Profile document rejected (${code})${suffix}.`);
-    this.name = 'ProfileDocumentValidationError';
-    this.code = code;
+/** base64url SHA-256 over the raw profile bytes, unpadded. */
+export const venueProfileSha256 = (raw: string | Uint8Array): string => {
+  let encoded = Buffer.from(
+    sha256(typeof raw === 'string' ? new TextEncoder().encode(raw) : raw),
+  )
+    .toString('base64')
+    .replaceAll('+', '-')
+    .replaceAll('/', '_');
+  while (encoded.endsWith('=')) {
+    encoded = encoded.slice(0, -1);
   }
-}
-
-interface ProfileDocument {
-  payload: string;
-  signature: string;
-  keyId: string;
-}
-
-const parseDocument = (raw: string): ProfileDocument => {
-  let json: unknown;
-  try {
-    json = JSON.parse(raw);
-  } catch {
-    throw new ProfileDocumentValidationError(
-      'profile_document_malformed',
-      'not JSON',
-    );
-  }
-  if (typeof json !== 'object' || json === null) {
-    throw new ProfileDocumentValidationError('profile_document_malformed');
-  }
-  const record = json as Record<string, unknown>;
-  const payload = record.payload;
-  const signature = record.signature;
-  const keyId = record.keyId;
-  if (
-    typeof payload !== 'string' ||
-    payload.length === 0 ||
-    typeof signature !== 'string' ||
-    signature.length === 0 ||
-    (keyId !== 'primary' && keyId !== 'backup')
-  ) {
-    throw new ProfileDocumentValidationError(
-      'profile_document_malformed',
-      'envelope fields missing',
-    );
-  }
-  return { payload, signature, keyId };
+  return encoded;
 };
 
-/** Standard base64 → bytes. */
-const fromBase64 = (value: string): Uint8Array => {
-  const binary = Buffer.from(value, 'base64');
-  return new Uint8Array(binary);
-};
-
-/**
- * PEM SPKI P-256 → the raw uncompressed point (0x04 ‖ X ‖ Y, 65 bytes).
- * Deterministic for P-256 SPKI: the point starts at a fixed DER offset.
- */
-const pemToRawPoint = (pem: string): Uint8Array => {
-  const body = pem
-    .split('\n')
-    .filter((line) => !line.includes('-----'))
-    .join('');
-  const der = fromBase64(body);
-  // RFC 5480 SPKI for P-256: 23 bytes of algorithm identifier, the 0x03
-  // BIT STRING tag, its 0x42 length, one unused-bit count byte, then the
-  // 65-byte 0x04-uncompressed point (0x04 marker first). `POINT_START` is
-  // the marker's own byte, where the returned point begins.
-  const POINT_START = 26;
-  if (
-    der.length !== POINT_START + 65 ||
-    der[POINT_START] !== 0x04 ||
-    der[POINT_START - 1] !== 0x00 ||
-    der[POINT_START - 2] !== 0x42 ||
-    der[POINT_START - 3] !== 0x03 // BIT STRING tag
-  ) {
-    throw new ProfileDocumentValidationError(
-      'profile_document_unknown_key',
-      'not a P-256 SPKI point',
-    );
-  }
-  return der.slice(POINT_START, POINT_START + 65);
-};
-
-const verifyDocumentSignature = (
-  document: ProfileDocument,
-  keys: ProfileKeys,
-): void => {
-  if (document.payload.length > VENUE_PROFILE_DOCUMENT_MAX_BYTES) {
-    throw new ProfileDocumentValidationError(
-      'profile_document_malformed',
-      'payload too large',
-    );
-  }
-  let rawSignature: Uint8Array;
-  try {
-    rawSignature = fromBase64(document.signature);
-  } catch {
-    throw new ProfileDocumentValidationError(
-      'profile_document_bad_signature',
-      'signature must be standard base64',
-    );
-  }
-  if (rawSignature.length !== 64) {
-    throw new ProfileDocumentValidationError(
-      'profile_document_bad_signature',
-      'signature must be 64 bytes raw r||s, standard base64',
-    );
-  }
-  const payloadBytes = new TextEncoder().encode(document.payload);
-  const digest = sha256(payloadBytes);
-  const pem = document.keyId === 'primary' ? keys.primary : keys.backup;
-  if (!pem) {
-    throw new ProfileDocumentValidationError('profile_document_unknown_key');
-  }
-  let point: Uint8Array;
-  try {
-    point = pemToRawPoint(pem);
-  } catch (error) {
-    if (error instanceof ProfileDocumentValidationError) {
-      throw error;
-    }
-    throw new ProfileDocumentValidationError('profile_document_unknown_key');
-  }
-  // Signers in the wild emit high-s; ECDSA accepts both (n - s just flips
-  // the recovery y), and low-s is the wire norm. Normalize before verify.
-  try {
-    let signature = p256.Signature.fromBytes(rawSignature, 'compact');
-    if (signature.hasHighS()) {
-      signature = new p256.Signature(
-        signature.r,
-        p256.Point.Fn.neg(signature.s),
-      );
-    }
-    const ok = p256.verify(signature.toBytes('compact'), digest, point, {
-      lowS: true,
-    });
-    if (!ok) {
-      throw new ProfileDocumentValidationError(
-        'profile_document_bad_signature',
-      );
-    }
-  } catch (error) {
-    if (error instanceof ProfileDocumentValidationError) {
-      throw error;
-    }
-    throw new ProfileDocumentValidationError('profile_document_bad_signature');
-  }
-};
-
-interface ProfileDocumentInput {
-  raw: string;
-  keys: ProfileKeys;
-  lastAcceptedVersion: number;
-  minDslSupported: readonly string[];
-}
-
-/**
- * Verifies the document and returns the profile. `lastAcceptedVersion`
- * enforces monotonicity (a remote profile may not roll back); the bundled
- * copy loads with 0. Every check is synchronous, so a refusal surfaces as a
- * rejection rather than a throw from the calling frame.
- */
-export function verifyProfileDocument(
-  input: ProfileDocumentInput,
-): Promise<SigningProfile> {
-  try {
-    return Promise.resolve(validateProfileDocument(input));
-  } catch (error) {
-    return Promise.reject(error);
-  }
-}
-
-function validateProfileDocument(input: ProfileDocumentInput): SigningProfile {
-  const document = parseDocument(input.raw);
-  verifyDocumentSignature(document, input.keys);
-  let profileJson: unknown;
-  try {
-    profileJson = JSON.parse(
-      Buffer.from(document.payload, 'base64').toString('utf8'),
-    );
-  } catch {
-    throw new ProfileDocumentValidationError(
-      'profile_document_invalid_payload',
-      'payload is not base64 JSON',
-    );
-  }
-  const parsed = validateSigningProfile(profileJson);
-  if (!parsed) {
-    throw new ProfileDocumentValidationError(
-      'profile_document_invalid_payload',
-    );
-  }
-  if (parsed.version < input.lastAcceptedVersion) {
-    throw new ProfileDocumentValidationError(
-      'profile_document_low_version',
-      `version ${parsed.version} < accepted ${input.lastAcceptedVersion}`,
-    );
-  }
-  if (!input.minDslSupported.includes(parsed.minDsl)) {
-    throw new ProfileDocumentValidationError(
-      'profile_document_invalid_payload',
-      `minDsl ${parsed.minDsl} exceeds app capability`,
-    );
-  }
-  return parsed;
-}
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /* ------------------------------------------------------------------ */
 /* Payload validation                                                  */
 /* ------------------------------------------------------------------ */
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const isScalar = (value: unknown): value is string | number | boolean =>
   typeof value === 'string' ||
@@ -730,7 +446,11 @@ const validateImplementation = (implementation: unknown): boolean => {
   );
 };
 
-function validateSigningProfile(value: unknown): SigningProfile | undefined {
+/** Structural validation of one profile body. Unknown top-level keys are
+ * ignored: the API may add fields this build does not read. */
+export function validateSigningProfile(
+  value: unknown,
+): SigningProfile | undefined {
   if (!isRecord(value)) {
     return undefined;
   }
@@ -771,3 +491,354 @@ function validateSigningProfile(value: unknown): SigningProfile | undefined {
   }
   return value as unknown as SigningProfile;
 }
+
+/* ------------------------------------------------------------------ */
+/* Resolver                                                            */
+/* ------------------------------------------------------------------ */
+
+export interface VenueProfileResolverOptions {
+  profileId: string;
+  getPin: () => SigningProfilePin | undefined;
+  refreshFlags?: (force: boolean) => Promise<void>;
+  isAuthorizationStale?: () => boolean;
+  client?: Pick<RemoteVenueProfileClient, 'fetchProfile'>;
+  store?: VenueProfileStore;
+  log?: (message: string, reason: string) => void;
+}
+
+// The lane fixes the ID before any comparison. A version alone is never enough.
+const matches = (
+  candidate: Pick<SigningProfilePin, 'version' | 'sha256'> | undefined,
+  pin: SigningProfilePin,
+): boolean =>
+  candidate?.version === pin.version && candidate.sha256 === pin.sha256;
+
+/** The cache supplies bytes, never authority. Re-read the flag even for
+ * snapshots captured before an async approval, token refresh or signature. */
+export class VenueProfileResolver {
+  readonly #options: VenueProfileResolverOptions;
+  #loading?: Promise<void>;
+  #pending?: {
+    pin: SigningProfilePin;
+    request: Promise<void>;
+    controller: AbortController;
+    waiters: number;
+  };
+  #refused?: { pin: SigningProfilePin; at: number };
+  #saving = Promise.resolve();
+  #floor = 0;
+  #raw?: string;
+  #snapshot?: VenueProfileSnapshot;
+
+  constructor(options: VenueProfileResolverOptions) {
+    this.#options = options;
+  }
+
+  #refuse(reason: string): undefined {
+    const log =
+      this.#options.log ??
+      ((message: string, code: string) => Logger.log(message, code));
+    log('PredictNext: venue profile refused', reason);
+    return undefined;
+  }
+
+  #pin(): SigningProfilePin | undefined {
+    const pin = this.#options.getPin();
+    if (!pin) {
+      return this.#refuse(
+        this.#options.isAuthorizationStale?.()
+          ? 'authorization_stale'
+          : 'authorization_unavailable',
+      );
+    }
+    if (pin.id !== this.#options.profileId) {
+      return this.#refuse('profile_lane_mismatch');
+    }
+    if (pin.version < this.#floor) {
+      return this.#refuse('profile_below_floor');
+    }
+    return pin;
+  }
+
+  async #loadOnce(): Promise<void> {
+    this.#loading ??= this.#load().catch((error: unknown) => {
+      this.#loading = undefined;
+      throw error;
+    });
+    return this.#loading;
+  }
+
+  async #load(): Promise<void> {
+    const saved = await this.#options.store?.load();
+    this.#floor = saved?.floor ?? 0;
+    this.#raw = saved?.raw;
+  }
+
+  #verify(
+    bytes: Uint8Array,
+    pin: SigningProfilePin,
+    source: 'cache' | 'api',
+  ): VenueProfileSnapshot | undefined {
+    if (venueProfileSha256(bytes) !== pin.sha256) {
+      // Disk may still hold the previous release's profile.
+      return this.#refuse(source === 'cache' ? 'cache_miss' : 'hash_mismatch');
+    }
+    try {
+      const raw = new TextDecoder('utf-8', {
+        fatal: true,
+        ignoreBOM: true,
+      }).decode(bytes);
+      const profile = validateSigningProfile(JSON.parse(raw));
+      if (
+        !profile ||
+        profile.id !== pin.id ||
+        profile.version !== pin.version
+      ) {
+        return this.#refuse('profile_malformed');
+      }
+      if (!applyVenueProfileCeiling(profile).ok) {
+        return this.#refuse('profile_ceiling');
+      }
+      this.#raw = raw;
+      this.#snapshot = { profile, version: pin.version, sha256: pin.sha256 };
+      return this.#snapshot;
+    } catch {
+      return this.#refuse('profile_malformed');
+    }
+  }
+
+  async resolve(): Promise<VenueProfileSnapshot | undefined> {
+    await this.#loadOnce();
+    const pin = this.#pin();
+    return pin && this.#cached(pin);
+  }
+
+  #cached(pin: SigningProfilePin): VenueProfileSnapshot | undefined {
+    if (matches(this.#snapshot, pin)) {
+      return this.#snapshot;
+    }
+    if (this.#snapshot || !this.#raw) {
+      return undefined;
+    }
+    const raw = this.#raw;
+    this.#raw = undefined;
+    return this.#verify(new TextEncoder().encode(raw), pin, 'cache');
+  }
+
+  isSnapshotEligible(snapshot: VenueProfileSnapshot): boolean {
+    const pin = this.#pin();
+    return !!pin && snapshot === this.#snapshot && matches(snapshot, pin);
+  }
+
+  async ensure(forceFlags = false): Promise<VenueProfileSnapshot | undefined> {
+    try {
+      return await withDeadline(async (signal) => {
+        await this.#loadOnce();
+        if (signal.aborted) return undefined;
+        await this.#options.refreshFlags?.(forceFlags);
+        if (signal.aborted) return undefined;
+        const pin = this.#pin();
+        if (!pin) return undefined;
+        const cached = this.#cached(pin);
+        const { client } = this.#options;
+        if (cached || !client) return cached;
+        if (this.#refused && matches(this.#refused.pin, pin)) {
+          const age = Date.now() - this.#refused.at;
+          if (age >= 0 && age < INVALID_PROFILE_RETRY_MS) return undefined;
+        }
+        await this.#waitForDownload(client, pin, signal);
+        return this.resolve();
+      }, VENUE_PROFILE_ACQUISITION_TIMEOUT_MS);
+    } catch {
+      return this.#refuse(
+        this.#options.isAuthorizationStale?.()
+          ? 'authorization_stale'
+          : 'profile_fetch_failed',
+      );
+    }
+  }
+
+  /** Each caller owns its deadline. Only the last one out cancels the GET. */
+  async #waitForDownload(
+    client: Pick<RemoteVenueProfileClient, 'fetchProfile'>,
+    pin: SigningProfilePin,
+    signal: AbortSignal,
+  ): Promise<void> {
+    if (!this.#pending || !matches(this.#pending.pin, pin)) {
+      const controller = new AbortController();
+      this.#pending = {
+        pin,
+        controller,
+        waiters: 0,
+        request: this.#download(client, pin, controller.signal),
+      };
+    }
+    const pending = this.#pending;
+    pending.waiters += 1;
+    const leave = (): void => {
+      pending.waiters -= 1;
+      if (pending.waiters === 0) {
+        if (this.#pending === pending) this.#pending = undefined;
+        if (signal.aborted) pending.controller.abort();
+      }
+    };
+    signal.addEventListener('abort', leave, { once: true });
+    try {
+      await pending.request;
+    } finally {
+      signal.removeEventListener('abort', leave);
+      if (!signal.aborted) leave();
+    }
+  }
+
+  async #download(
+    client: Pick<RemoteVenueProfileClient, 'fetchProfile'>,
+    pin: SigningProfilePin,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const bytes = await client.fetchProfile({
+      id: pin.id,
+      version: pin.version,
+      signal,
+    });
+    if (signal.aborted || !matches(this.#pin(), pin)) return;
+    if (!this.#verify(bytes, pin, 'api')) {
+      this.#refused = { pin, at: Date.now() };
+      return;
+    }
+    this.#refused = undefined;
+    await this.#persist();
+  }
+
+  async refresh(reason?: 'refusal'): Promise<void> {
+    await this.ensure(reason === 'refusal');
+  }
+
+  async confirmVenueProfileVersion(version: number): Promise<void> {
+    await this.#loadOnce();
+    if (!Number.isSafeInteger(version) || version <= this.#floor) {
+      return;
+    }
+    this.#floor = version;
+    await this.#persist();
+  }
+
+  async #persist(): Promise<void> {
+    // A slow download write must not overwrite a later accepted mutation.
+    this.#saving = this.#saving.then(async () => {
+      await this.#options.store?.save({ floor: this.#floor, raw: this.#raw });
+    });
+    await this.#saving;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* App-wide instance                                                   */
+/* ------------------------------------------------------------------ */
+
+interface VenueProfileFlags {
+  isBasicFunctionalityEnabled: () => boolean;
+  getState: () => RemoteFeatureFlagControllerState;
+  refresh: () => Promise<void>;
+}
+
+// Engine batches Redux updates. Read the controller itself so a removed pin
+// cannot authorize another signature while the Redux mirror catches up.
+let flags: VenueProfileFlags | undefined;
+export const configureVenueProfileFlags = (source: VenueProfileFlags): void => {
+  flags = source;
+};
+
+let defaultResolver: VenueProfileResolver | undefined;
+let activeResolver: VenueProfileResolver | undefined;
+
+const getDefaultResolver = (): VenueProfileResolver => {
+  if (!defaultResolver) {
+    const environment = getPredictCluster();
+    const profileId = getVenueSigningLaneContract(environment).v1ProfileId;
+    const storageEnvironment = process.env.MM_PREDICT_API_URL
+      ? undefined
+      : environment;
+    // The controller shares the HTTP call, but its joiners can return before
+    // the first caller has published the new cache timestamp and flags.
+    let refreshing: Promise<void> | undefined;
+    defaultResolver = new VenueProfileResolver({
+      getPin: () =>
+        flags?.isBasicFunctionalityEnabled()
+          ? selectSigningProfilePin(flags.getState())
+          : undefined,
+      isAuthorizationStale: () => {
+        if (!flags?.isBasicFunctionalityEnabled()) return false;
+        const { cacheTimestamp } = flags.getState();
+        return cacheTimestamp > 0 && !isSigningFlagFresh(cacheTimestamp);
+      },
+      refreshFlags: async (force) => {
+        if (
+          flags?.isBasicFunctionalityEnabled() &&
+          (force || !isSigningFlagFresh(flags.getState().cacheTimestamp))
+        ) {
+          refreshing ??= flags.refresh().finally(() => {
+            refreshing = undefined;
+          });
+          await refreshing;
+        }
+      },
+      client: new RemoteVenueProfileClient({
+        baseUrl: getPredictApiUrl(),
+        clientVersion: packageJSON.version,
+        clientPlatform: Platform.OS,
+        fetch: globalThis.fetch.bind(globalThis),
+      }),
+      store: storageEnvironment
+        ? new VenueProfileStore({
+            environment: storageEnvironment,
+            profileId,
+          })
+        : undefined,
+      profileId,
+    });
+  }
+  return defaultResolver;
+};
+
+const getResolver = (): VenueProfileResolver =>
+  activeResolver ?? getDefaultResolver();
+
+/** The resolved profile snapshot, or undefined when nothing is admitted. */
+export const resolveVenueProfile = async (): Promise<
+  VenueProfileSnapshot | undefined
+> => getResolver().resolve();
+
+/** Uses cached downloads first, then acquires a missing profile once. */
+export const ensureVenueProfile = async (): Promise<
+  VenueProfileSnapshot | undefined
+> => getResolver().ensure();
+
+/** Synchronous signing guard for a previously captured snapshot. */
+export const isVenueProfileSnapshotEligible = (
+  snapshot: VenueProfileSnapshot,
+): boolean => getResolver().isSnapshotEligible(snapshot);
+
+/** The resolved profile. Callers that need the hash use
+ * `resolveVenueProfile()` and pin that object. */
+export const loadVenueProfile = async (): Promise<SigningProfile | undefined> =>
+  (await getResolver().resolve())?.profile;
+
+/** Warm the selected tuple. Verified bytes need no periodic download. */
+export const refreshVenueProfile = async (
+  reason?: 'refusal',
+): Promise<void> => {
+  await getResolver().refresh(reason);
+};
+
+/** Records the profile version accepted for a signed mutation. */
+export const confirmVenueProfileVersion = async (
+  version: number,
+): Promise<void> => getResolver().confirmVenueProfileVersion(version);
+
+/** Test seam: replace the app-wide resolver. */
+export const setVenueProfileResolverForTesting = (
+  resolver: VenueProfileResolver | undefined,
+): void => {
+  activeResolver = resolver;
+};

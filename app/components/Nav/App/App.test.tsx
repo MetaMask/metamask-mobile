@@ -11,8 +11,13 @@ import {
   EXISTING_USER,
 } from '../../../constants/storage';
 import {
+  CommonActions,
+  createNavigationContainerRef,
   NavigationContainer,
+  NavigationProp,
   NavigationState,
+  ParamListBase,
+  StackActions,
   PartialState,
 } from '@react-navigation/native';
 import configureMockStore from 'redux-mock-store';
@@ -33,9 +38,12 @@ import { isNetworkUiRedesignEnabled } from '../../../util/networks/isNetworkUiRe
 import Logger from '../../../util/Logger';
 
 const mockQueueColdHomepageReadyTrace = jest.fn();
+const mockDiscardColdHomepageReadyTrace = jest.fn();
 jest.mock('../../../core/Performance/HomepageReady', () => ({
   queueColdHomepageReadyTrace: (...args: unknown[]) =>
     mockQueueColdHomepageReadyTrace(...args),
+  discardColdHomepageReadyTrace: (...args: unknown[]) =>
+    mockDiscardColdHomepageReadyTrace(...args),
 }));
 
 const initialState: DeepPartial<RootState> = {
@@ -61,6 +69,9 @@ jest.mock(
     },
 );
 
+// The mock keeps AppFlow routing tests focused on the AppFlow boundary.
+jest.mock('../Main', () => () => <MockView testID="mock-main" />);
+
 jest.mock('../../../core/NavigationService', () => ({
   navigation: {
     reset: jest.fn(),
@@ -77,6 +88,10 @@ jest.mock('../../UI/Predict/hooks/usePredictToastRegistrations', () => ({
 
 jest.mock('../../UI/QuickBuy/hooks/useQuickBuyToastRegistrations', () => ({
   useQuickBuyToastRegistrations: jest.fn().mockReturnValue([]),
+}));
+
+jest.mock('../../UI/Bridge/hooks/useBridgeToastRegistrations', () => ({
+  useBridgeToastRegistrations: jest.fn().mockReturnValue([]),
 }));
 
 jest.mock('../../Views/SocialLeaderboard/PostTradeShareBottomSheet', () => ({
@@ -170,15 +185,31 @@ jest.mock('../../Views/ImportNewSecretRecoveryPhrase', () => () => (
 jest.mock('../../UI/SeedphraseModal', () => () => (
   <MockView testID="mock-seedphrase-modal" />
 ));
-jest.mock('../../Views/ConnectQRHardware', () => () => (
-  <MockView testID="mock-qr-hw" />
-));
+let mockQrNavigation: Pick<NavigationProp<ParamListBase>, 'dispatch'>;
+jest.mock(
+  '../../Views/ConnectQRHardware',
+  () =>
+    ({ navigation }: { navigation: typeof mockQrNavigation }) => {
+      mockQrNavigation = navigation;
+      return <MockView testID="mock-qr-hw" />;
+    },
+);
 jest.mock('../../Views/LedgerSelectAccount', () => () => (
   <MockView testID="mock-ledger-select" />
 ));
 jest.mock('../../Views/ConnectHardware/SelectHardware', () => () => (
   <MockView testID="mock-select-hw" />
 ));
+jest.mock('../../Views/AddWallet', () => () => (
+  <MockView testID="mock-add-wallet" />
+));
+jest.mock('../../Views/AddDeviceToWallet', () => () => (
+  <MockView testID="mock-add-device-to-wallet" />
+));
+jest.mock(
+  '../../Views/AddDeviceToWallet/VerificationCodeBottomSheet',
+  () => () => <MockView testID="mock-add-device-verification" />,
+);
 jest.mock('../../Views/WalletActions', () => () => (
   <MockView testID="mock-wallet-actions" />
 ));
@@ -231,12 +262,28 @@ jest.mock('../../Views/NetworksManagement/NetworkDetailsView', () => () => (
   <MockView testID="mock-network-details" />
 ));
 jest.mock('../../Views/ProHub', () => () => <MockView testID="mock-pro-hub" />);
+jest.mock('../../UI/Money/routes', () => ({
+  ...jest.requireActual('../../UI/Money/routes'),
+  MoneyModalGateway: () => <MockView testID="mock-money-modal-gateway" />,
+}));
 jest.mock('../../Views/ProHub/screens/Membership', () => () => (
   <MockView testID="mock-pro-hub-membership" />
 ));
 jest.mock('../../Views/ProHub/screens/Earned', () => () => (
   <MockView testID="mock-pro-hub-earned" />
 ));
+jest.mock('../../Views/ProHub/screens/ProHubDetail', () => ({
+  MembershipValue: () => <MockView testID="mock-pro-hub-membership-value" />,
+  MoneyEarnings: () => <MockView testID="mock-pro-hub-money-earnings" />,
+  CardEarnings: () => <MockView testID="mock-pro-hub-card-earnings" />,
+  SwapsEarnings: () => <MockView testID="mock-pro-hub-swaps-earnings" />,
+  PredictEarnings: () => <MockView testID="mock-pro-hub-predict-earnings" />,
+  PerpsEarnings: () => <MockView testID="mock-pro-hub-perps-earnings" />,
+  PrioritySupport: () => <MockView testID="mock-pro-hub-priority-support" />,
+  TransactionProtection: () => (
+    <MockView testID="mock-pro-hub-transaction-protection" />
+  ),
+}));
 jest.mock('../../Views/ProHub/screens/CancelMembership', () => () => (
   <MockView testID="mock-pro-hub-cancel-membership" />
 ));
@@ -311,6 +358,12 @@ jest.mock('../../../util/trace', () => ({
   ...jest.requireActual('../../../util/trace'),
   trace: (...args: unknown[]) => mockTrace(...args),
   endTrace: (...args: unknown[]) => mockEndTrace(...args),
+}));
+
+const mockMarkStartup = jest.fn();
+jest.mock('../../../core/Performance/startupStageSpans', () => ({
+  ...jest.requireActual('../../../core/Performance/startupStageSpans'),
+  markStartup: (...args: unknown[]) => mockMarkStartup(...args),
 }));
 
 const mockCheckIsSeedlessPasswordOutdated = jest
@@ -690,11 +743,10 @@ describe('App', () => {
       expect(Routes.ONBOARDING.LOGIN).toBeDefined();
     });
 
-    it('has hardware wallet routes defined', () => {
-      expect(Routes.HW.CONNECT_LEDGER).toBeDefined();
-      expect(Routes.HW.CONNECT).toBeDefined();
-      expect(Routes.HW.SELECT_DEVICE).toBeDefined();
-      expect(Routes.HW.LEDGER_CONNECT).toBeDefined();
+    it('preserves the public hardware wallet route names', () => {
+      expect(Routes.HW.CONNECT).toBe('ConnectHardwareWalletFlow');
+      expect(Routes.HW.CONNECT_QR_DEVICE).toBe('ConnectQRHardwareFlow');
+      expect(Routes.HW.CONNECT_LEDGER).toBe('ConnectLedgerFlow');
     });
 
     it('has vault recovery routes defined', () => {
@@ -988,10 +1040,6 @@ describe('App', () => {
       expect(Routes.SHEET.MULTICHAIN_TRANSACTION_DETAILS).toBeDefined();
     });
 
-    it('has transaction details route defined', () => {
-      expect(Routes.SHEET.TRANSACTION_DETAILS).toBeDefined();
-    });
-
     it('has import wallet tip route defined', () => {
       expect(Routes.SHEET.IMPORT_WALLET_TIP).toBeDefined();
     });
@@ -1048,14 +1096,6 @@ describe('App', () => {
 
     it('has import SRP routes defined', () => {
       expect(Routes.MULTI_SRP.IMPORT).toBeDefined();
-    });
-
-    it('has connect QR hardware flow defined', () => {
-      expect(Routes.HW.CONNECT).toBeDefined();
-    });
-
-    it('has ledger connect flow defined', () => {
-      expect(Routes.HW.LEDGER_CONNECT).toBeDefined();
     });
   });
 
@@ -1274,10 +1314,6 @@ describe('App', () => {
     it('has multichain transaction details route defined', () => {
       expect(Routes.SHEET.MULTICHAIN_TRANSACTION_DETAILS).toBeDefined();
     });
-
-    it('has transaction details route defined', () => {
-      expect(Routes.SHEET.TRANSACTION_DETAILS).toBeDefined();
-    });
   });
 
   describe('Ramp screens', () => {
@@ -1384,6 +1420,16 @@ describe('App', () => {
       });
     });
 
+    it('marks the first commit for the startup recorder after mount', async () => {
+      mockMarkStartup.mockClear();
+
+      renderApp();
+
+      await waitFor(() => {
+        expect(mockMarkStartup).toHaveBeenCalledWith('appFirstCommit');
+      });
+    });
+
     it('queues Homepage Ready at app open for an unlocked existing user', () => {
       renderApp(getHomepageReadyState(true));
 
@@ -1432,6 +1478,40 @@ describe('App', () => {
       });
 
       expect(mockQueueColdHomepageReadyTrace).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not queue Homepage Ready when a new user completes onboarding after mount', () => {
+      const newUserState: DeepPartial<RootState> = {
+        ...getHomepageReadyState(false),
+        user: {
+          ...initialState.user,
+          existingUser: false,
+        },
+      };
+      const unlockedExistingUserState = getHomepageReadyState(true);
+      const store = createStore((state: unknown | undefined, action) => {
+        if (action.type === 'TEST/ONBOARDING_COMPLETE') {
+          return unlockedExistingUserState;
+        }
+        return state ?? newUserState;
+      }, newUserState as unknown);
+      const Providers = ({ children }: { children: React.ReactElement }) => (
+        <NavigationContainer>
+          <Provider store={store}>
+            <ThemeContext.Provider value={mockTheme}>
+              {children}
+            </ThemeContext.Provider>
+          </Provider>
+        </NavigationContainer>
+      );
+
+      render(<App />, { wrapper: Providers });
+
+      act(() => {
+        store.dispatch({ type: 'TEST/ONBOARDING_COMPLETE' });
+      });
+
+      expect(mockQueueColdHomepageReadyTrace).not.toHaveBeenCalled();
     });
   });
 
@@ -1545,9 +1625,10 @@ describe('App', () => {
     ) => {
       const mockStore = configureMockStore();
       const store = mockStore(state);
+      const navigationRef = createNavigationContainerRef();
 
       const Providers = ({ children }: { children: React.ReactElement }) => (
-        <NavigationContainer initialState={routeState}>
+        <NavigationContainer initialState={routeState} ref={navigationRef}>
           <Provider store={store}>
             <ThemeContext.Provider value={mockTheme}>
               {children}
@@ -1556,7 +1637,7 @@ describe('App', () => {
         </NavigationContainer>
       );
 
-      return render(<App />, { wrapper: Providers });
+      return { ...render(<App />, { wrapper: Providers }), navigationRef };
     };
 
     it('renders OnboardingRootNav with nested OnboardingNav', async () => {
@@ -1703,43 +1784,95 @@ describe('App', () => {
       });
     });
 
-    it('renders ConnectQRHardwareFlow', async () => {
-      const routeState = {
-        index: 0,
-        routes: [{ name: 'ConnectQRHardwareFlow' }],
-      };
+    it.each([
+      { name: Routes.HW.CONNECT, testId: 'mock-select-hw' },
+      { name: Routes.HW.CONNECT_LEDGER, testId: 'mock-ledger-select' },
+      {
+        name: Routes.HW.CONNECT_QR_DEVICE,
+        params: { hideMarketingContent: true },
+        testId: 'mock-qr-hw',
+      },
+    ])(
+      'renders $name directly on AppFlow',
+      async ({ name, params, testId }) => {
+        const { getByTestId, navigationRef } = renderAppAtRoute({
+          index: 0,
+          routes: [{ name, params }],
+        });
 
-      const { getByTestId } = renderAppAtRoute(routeState);
+        await waitFor(() => {
+          expect(getByTestId(testId)).toBeOnTheScreen();
+          expect(navigationRef.getCurrentRoute()).toEqual(
+            expect.objectContaining({ name, params }),
+          );
+        });
+      },
+    );
 
-      await waitFor(() => {
-        expect(getByTestId('mock-qr-hw')).toBeTruthy();
+    describe.each([Routes.HW.CONNECT_QR_DEVICE, Routes.HW.CONNECT_LEDGER])(
+      '%s from the hardware picker',
+      (name) => {
+        const openDevice = () =>
+          renderAppAtRoute({
+            index: 2,
+            routes: [
+              { name: Routes.ONBOARDING.HOME_NAV, key: 'caller' },
+              { name: Routes.HW.CONNECT, key: 'picker' },
+              { name },
+            ],
+          });
+
+        it('inherits AppFlow presentation', () => {
+          const { navigationRef } = openDevice();
+
+          expect(navigationRef.getCurrentRoute()?.name).toBe(name);
+          expect(navigationRef.getCurrentOptions()).toMatchObject({
+            presentation: 'transparentModal',
+            animation: 'none',
+          });
+        });
+
+        it('returns to the same picker on Back', () => {
+          const { navigationRef } = openDevice();
+
+          act(() => navigationRef.goBack());
+
+          expect(navigationRef.getCurrentRoute()?.key).toBe('picker');
+        });
+
+        it('returns to the original caller on completion', () => {
+          const { navigationRef } = openDevice();
+
+          act(() => navigationRef.dispatch(StackActions.pop(2)));
+
+          expect(navigationRef.getCurrentRoute()?.key).toBe('caller');
+        });
+      },
+    );
+
+    it('handles the QR device reset on the navigator that owns HomeNav', async () => {
+      const { getByTestId, navigationRef } = renderAppAtRoute({
+        index: 1,
+        routes: [
+          { name: Routes.HW.CONNECT },
+          { name: Routes.HW.CONNECT_QR_DEVICE },
+        ],
       });
-    });
+      await waitFor(() => expect(getByTestId('mock-qr-hw')).toBeOnTheScreen());
 
-    it('renders LedgerConnectFlow', async () => {
-      const routeState = {
-        index: 0,
-        routes: [{ name: Routes.HW.CONNECT_LEDGER }],
-      };
-
-      const { getByTestId } = renderAppAtRoute(routeState);
-
-      await waitFor(() => {
-        expect(getByTestId('mock-ledger-select')).toBeTruthy();
+      act(() => {
+        mockQrNavigation.dispatch(
+          CommonActions.reset({
+            index: 0,
+            routes: [{ name: Routes.ONBOARDING.HOME_NAV }],
+          }),
+        );
       });
-    });
 
-    it('renders ConnectHardwareWalletFlow', async () => {
-      const routeState = {
-        index: 0,
-        routes: [{ name: Routes.HW.CONNECT }],
-      };
-
-      const { getByTestId } = renderAppAtRoute(routeState);
-
-      await waitFor(() => {
-        expect(getByTestId('mock-select-hw')).toBeTruthy();
-      });
+      expect(navigationRef.getRootState()?.routes).toEqual([
+        expect.objectContaining({ name: Routes.ONBOARDING.HOME_NAV }),
+      ]);
+      expect(getByTestId('mock-main')).toBeOnTheScreen();
     });
 
     it('renders the Login screen', async () => {
@@ -1859,6 +1992,19 @@ describe('App', () => {
       });
     });
 
+    it('registers the Money modal gateway at the root so Pro Hub can open it', async () => {
+      const routeState = {
+        index: 0,
+        routes: [{ name: Routes.PRO_HUB.MONEY_MODALS }],
+      };
+
+      const { getByTestId } = renderAppAtRoute(routeState);
+
+      await waitFor(() => {
+        expect(getByTestId('mock-money-modal-gateway')).toBeTruthy();
+      });
+    });
+
     it('renders the ProHubMembership screen', async () => {
       const routeState = {
         index: 0,
@@ -1895,6 +2041,31 @@ describe('App', () => {
 
       await waitFor(() => {
         expect(getByTestId('mock-pro-hub-cancel-membership')).toBeTruthy();
+      });
+    });
+
+    it.each([
+      [Routes.PRO_HUB.MEMBERSHIP_VALUE, 'mock-pro-hub-membership-value'],
+      [Routes.PRO_HUB.MONEY_EARNINGS, 'mock-pro-hub-money-earnings'],
+      [Routes.PRO_HUB.CARD_EARNINGS, 'mock-pro-hub-card-earnings'],
+      [Routes.PRO_HUB.SWAPS_EARNINGS, 'mock-pro-hub-swaps-earnings'],
+      [Routes.PRO_HUB.PREDICT_EARNINGS, 'mock-pro-hub-predict-earnings'],
+      [Routes.PRO_HUB.PERPS_EARNINGS, 'mock-pro-hub-perps-earnings'],
+      [Routes.PRO_HUB.PRIORITY_SUPPORT, 'mock-pro-hub-priority-support'],
+      [
+        Routes.PRO_HUB.TRANSACTION_PROTECTION,
+        'mock-pro-hub-transaction-protection',
+      ],
+    ])('renders the %s screen', async (routeName, mockTestId) => {
+      const routeState = {
+        index: 0,
+        routes: [{ name: routeName }],
+      };
+
+      const { getByTestId } = renderAppAtRoute(routeState);
+
+      await waitFor(() => {
+        expect(getByTestId(mockTestId)).toBeTruthy();
       });
     });
 

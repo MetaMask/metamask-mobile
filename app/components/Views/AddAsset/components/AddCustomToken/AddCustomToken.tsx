@@ -209,14 +209,11 @@ const AddCustomToken = ({
 
   const networkClientId = defaultEndpoint?.networkClientId ?? null;
 
-  // Provide address + chainId so the hook can determine whether the token is
-  // already hidden in AssetsController (isHidden) vs brand-new (not tracked).
   const tokenForVisibility = useMemo(
     () => (address && chainId ? ({ address, chainId } as TokenI) : undefined),
     [address, chainId],
   );
-  const { handleAddCustomAsset, handleHideToken, isHidden } =
-    useAssetVisibility(tokenForVisibility);
+  const { handleAddCustomAsset } = useAssetVisibility(tokenForVisibility);
 
   // Token metadata (async validation + RPC fetch)
   const {
@@ -303,18 +300,16 @@ const AddCustomToken = ({
     let didFailImport = false;
     let importError: unknown;
     try {
-      if (isHidden) {
-        // Token exists but was hidden — unhide it instead of re-adding
-        handleHideToken();
-      } else {
-        await handleAddCustomAsset(caipAssetType, {
-          address: trimmedAddress,
-          symbol,
-          name,
-          decimals: Number(decimals),
-          chainId: caipChainId,
-        });
-      }
+      // addCustomAsset also clears the hidden flag. Hiding a custom token
+      // removes it from customAssets, so merely unhiding a hidden token
+      // (e.g. one with no balance) would leave it nowhere to be listed.
+      await handleAddCustomAsset(caipAssetType, {
+        address: trimmedAddress,
+        symbol,
+        name,
+        decimals: Number(decimals),
+        chainId: caipChainId,
+      });
     } catch (error) {
       didFailImport = true;
       importError = error;
@@ -362,8 +357,6 @@ const AddCustomToken = ({
     trackEvent,
     createEventBuilder,
     handleAddCustomAsset,
-    handleHideToken,
-    isHidden,
   ]);
 
   const handleNext = useCallback(() => {
@@ -417,11 +410,11 @@ const AddCustomToken = ({
   // --- Render ---
 
   return (
-    <Box twClassName="flex-1 bg-default px-4">
+    <Box className="flex-1 bg-default px-4">
       <KeyboardAwareScrollView extraScrollHeight={20}>
         {/* Banner */}
         {isTokenDetectionSupported ? (
-          <Box twClassName="mt-5">
+          <Box className="mt-5">
             <Banner
               variant={BannerVariant.Alert}
               severity={BannerAlertSeverity.Warning}
@@ -470,7 +463,7 @@ const AddCustomToken = ({
         )}
 
         {/* Address */}
-        <Box twClassName="pt-4">
+        <Box className="pt-4">
           <Text variant={TextVariant.BodyMd} style={tw.style('pb-[3px]')}>
             {strings('asset_details.address')}
           </Text>
@@ -496,7 +489,7 @@ const AddCustomToken = ({
             </Text>
           ) : null}
           {isLoading ? (
-            <Box twClassName="mt-4 items-center">
+            <Box className="mt-4 items-center">
               <ActivityIndicator size="small" color={colors.primary.default} />
             </Box>
           ) : null}
@@ -504,7 +497,7 @@ const AddCustomToken = ({
 
         {/* Symbol */}
         {showSecondaryFields ? (
-          <Box twClassName="pt-4 px-4">
+          <Box className="px-4 pt-4">
             <Text variant={TextVariant.BodyMd} style={tw.style('pb-[3px]')}>
               {strings('token.token_symbol')}
             </Text>
@@ -542,7 +535,7 @@ const AddCustomToken = ({
 
         {/* Decimals */}
         {showSecondaryFields ? (
-          <Box twClassName="pt-4 px-4">
+          <Box className="px-4 pt-4">
             <Text variant={TextVariant.BodyMd} style={tw.style('pb-[3px]')}>
               {strings('token.token_decimal')}
             </Text>

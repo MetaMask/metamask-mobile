@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import PerpsPositionsView from './PerpsPositionsView';
+import { PerpsPositionCardSelectorsIDs } from '../../Perps.testIds';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
 import { selectPerpsCrossMarginEnabledFlag } from '../../selectors/featureFlags';
 import {
@@ -239,7 +240,13 @@ describe('PerpsPositionsView', () => {
         expect(screen.getByText('Total balance')).toBeOnTheScreen();
         expect(screen.getByText('Available balance')).toBeOnTheScreen();
         expect(screen.getByText('Margin used')).toBeOnTheScreen();
-        expect(screen.getByText('Position margin used')).toBeOnTheScreen();
+        expect(
+          within(
+            screen.getAllByTestId(
+              PerpsPositionCardSelectorsIDs.MARGIN_CONTAINER,
+            )[0],
+          ).getByText('Margin'),
+        ).toBeOnTheScreen();
         expect(screen.getByText('Total unrealized P&L')).toBeOnTheScreen();
 
         // Check that the actual formatted values appear in the UI
@@ -388,7 +395,7 @@ describe('PerpsPositionsView', () => {
   });
 
   describe('Account Summary Calculations', () => {
-    it('handles missing account state values', async () => {
+    it('shows placeholders for missing account state values', async () => {
       // Arrange
       (usePerpsLiveAccount as jest.Mock).mockReturnValue({
         account: {
@@ -405,9 +412,8 @@ describe('PerpsPositionsView', () => {
 
       // Assert
       await waitFor(() => {
-        // Check that multiple zero values are properly formatted and displayed
-        const zeroValues = screen.getAllByText('$0.00');
-        expect(zeroValues.length).toBeGreaterThan(0);
+        expect(screen.getAllByText('--')).toHaveLength(2);
+        expect(screen.getByText('$---')).toBeOnTheScreen();
       });
     });
 
@@ -421,6 +427,29 @@ describe('PerpsPositionsView', () => {
         // Real calculateTotalPnL returns 75.5, real formatPnl formats as '+$75.50'
         expect(screen.getByText(/\+\$75\.50/)).toBeOnTheScreen();
       });
+    });
+  });
+
+  describe('Unknown position PnL', () => {
+    it('renders the placeholder total instead of a settled zero', async () => {
+      // Arrange
+      (usePerpsLivePositions as jest.Mock).mockReturnValue({
+        positions: mockPositions.map((position) => ({
+          ...position,
+          unrealizedPnl: '',
+        })),
+        isInitialLoading: false,
+      });
+
+      // Act
+      render(<PerpsPositionsView />);
+
+      // Assert
+      await waitFor(() => {
+        expect(screen.getByText('Total unrealized P&L')).toBeOnTheScreen();
+      });
+      expect(screen.queryByText('+$0.00')).toBeNull();
+      expect(screen.getAllByText('$---').length).toBeGreaterThan(0);
     });
   });
 
@@ -638,7 +667,13 @@ describe('PerpsPositionsView', () => {
         expect(screen.getByText('Total balance')).toBeOnTheScreen();
         expect(screen.getByText('Available balance')).toBeOnTheScreen();
         expect(screen.getByText('Margin used')).toBeOnTheScreen();
-        expect(screen.getByText('Position margin used')).toBeOnTheScreen();
+        expect(
+          within(
+            screen.getAllByTestId(
+              PerpsPositionCardSelectorsIDs.MARGIN_CONTAINER,
+            )[0],
+          ).getByText('Margin'),
+        ).toBeOnTheScreen();
         expect(screen.getByText('Total unrealized P&L')).toBeOnTheScreen();
       });
     });

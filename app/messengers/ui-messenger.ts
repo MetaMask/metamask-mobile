@@ -9,7 +9,7 @@ import {
   ExtractActionResponse,
   ExtractEventHandler,
 } from '@metamask/messenger';
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 import { MESSENGERS_WITH_EXCLUSIONS } from './configs';
 import Engine, { GlobalActions, GlobalEvents } from '../core/Engine';
 

@@ -16,7 +16,7 @@
  * @see {@link https://client-config.api.cx.metamask.io/v1/flags?client=mobile&distribution=main&environment=prod}
  */
 
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 
 // ============================================================================
 // Types
@@ -62,7 +62,7 @@ export interface FeatureFlagRegistryEntry {
  * Remote flag values are stored in the exact format returned by the production
  * client-config API, so they can be served directly by the E2E mock server.
  *
- * Production defaults last synced: 2026-11-10
+ * Production defaults last synced: 2026-12-15
  * Source: https://client-config.api.cx.metamask.io/v1/flags?client=mobile&distribution=main&environment=prod
  */
 export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
@@ -103,17 +103,6 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     status: FeatureFlagStatus.Active,
   },
 
-  aiSocialLeaderboardOptFlowEnabled: {
-    name: 'aiSocialLeaderboardOptFlowEnabled',
-    type: FeatureFlagType.Remote,
-    inProd: true,
-    productionDefault: {
-      enabled: false,
-      minimumVersion: '8.3.0',
-    },
-    status: FeatureFlagStatus.Active,
-  },
-
   aiSocialLeaderboardPerpsEnabled: {
     name: 'aiSocialLeaderboardPerpsEnabled',
     type: FeatureFlagType.Remote,
@@ -132,17 +121,6 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     productionDefault: {
       enabled: false,
       minimumVersion: '8.6.0',
-    },
-    status: FeatureFlagStatus.Active,
-  },
-
-  aiSocialLeaderboardOnboardingEnabled: {
-    name: 'aiSocialLeaderboardOnboardingEnabled',
-    type: FeatureFlagType.Remote,
-    inProd: true,
-    productionDefault: {
-      enabled: false,
-      minimumVersion: '8.4.0',
     },
     status: FeatureFlagStatus.Active,
   },
@@ -186,7 +164,7 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     inProd: true,
     productionDefault: {
       enabled: true,
-      minimumVersion: '8.17.0',
+      minimumVersion: '8.21.0',
     },
     status: FeatureFlagStatus.Active,
   },
@@ -207,8 +185,19 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: {
-      enabled: false,
-      minimumVersion: '8.17.0',
+      enabled: true,
+      minimumVersion: '8.21.0',
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
+  aiSocialPostAppealEnabled: {
+    name: 'aiSocialPostAppealEnabled',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      enabled: true,
+      minimumVersion: '8.23.0',
     },
     status: FeatureFlagStatus.Active,
   },
@@ -251,18 +240,14 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
       versions: {
         '8.15.0': [
           {
-            name: 'control',
-            scope: {
-              type: 'percentage_rollout',
-              value: 1,
-            },
-          },
-          {
             name: 'treatment',
             scope: {
-              type: 'percentage_rollout',
-              value: 0,
+              type: 'threshold',
+              value: 1,
             },
+            thresholdName: 'treatment — full rollout',
+            thresholdVersion: 2,
+            value: 'treatment',
           },
         ],
       },
@@ -443,7 +428,7 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
           {
             scope: {
               type: 'threshold',
-              value: 1,
+              value: 0,
             },
             thresholdName: 'feature is OFF',
             thresholdVersion: 2,
@@ -454,7 +439,7 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
           {
             scope: {
               type: 'threshold',
-              value: 0,
+              value: 1,
             },
             thresholdName: 'feature is ON',
             thresholdVersion: 2,
@@ -547,24 +532,16 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     status: FeatureFlagStatus.Active,
   },
 
-  ASSETS4098ShowRobinhoodRwa: {
-    name: 'ASSETS4098ShowRobinhoodRwa',
-    type: FeatureFlagType.Remote,
-    inProd: true,
-    productionDefault: false,
-    status: FeatureFlagStatus.Active,
-  },
-
   networkAssetsSnapsMigrationSolana: {
     name: 'networkAssetsSnapsMigrationSolana',
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: {
       versions: {
-        '13.41.0': {
+        '8.19.0': {
           featureVersion: '1',
-          minimumSnapVersion: '2.9.0',
-          stage: 0,
+          minimumSnapVersion: '7.2.0',
+          stage: 1,
         },
       },
     },
@@ -577,10 +554,10 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     inProd: true,
     productionDefault: {
       versions: {
-        '13.41.0': {
+        '8.19.0': {
           featureVersion: '1',
-          minimumSnapVersion: '0.0.1',
-          stage: 0,
+          minimumSnapVersion: '2.0.0',
+          stage: 1,
         },
       },
     },
@@ -651,8 +628,23 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
   swapsSWAPS5043AbtestFirstQuoteFlush: {
     name: 'swapsSWAPS5043AbtestFirstQuoteFlush',
     type: FeatureFlagType.Remote,
-    inProd: false,
-    productionDefault: 'control',
+    inProd: true,
+    productionDefault: [
+      {
+        name: 'control',
+        scope: {
+          type: 'percentage_rollout',
+          value: 1,
+        },
+      },
+      {
+        name: 'treatment',
+        scope: {
+          type: 'percentage_rollout',
+          value: 0,
+        },
+      },
+    ],
     status: FeatureFlagStatus.Active,
   },
 
@@ -1367,9 +1359,9 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
         moneyAccount: {
           assetId:
             'eip155:143/erc20:0x1C8a336051D2024E318A229d01F9F6CF96efD316',
-          fundingChannelId: '974d34e3fac28950421126a3b823371a',
+          fundingChannelId: 'd32fbc3527bc048e7de9e9fdc68c1966',
           source: 'moneyAccount',
-          spenderAddress: '0xa882914db0e133c0D4B1e7C65eE692ba0adc480D',
+          spenderAddress: '0xBcD8FAeD3A67d72Ac7697D227582A6198B968964',
         },
         usdcBase: {
           assetId:
@@ -1390,7 +1382,28 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     name: 'cardImmersveCountries',
     type: FeatureFlagType.Remote,
     inProd: true,
-    productionDefault: ['GB'],
+    productionDefault: {
+      GB: {
+        fundingChannel: 'usdcBase',
+        minimumVersion: '8.15.0',
+      },
+      JP: {
+        fundingChannel: 'moneyAccount',
+        minimumVersion: '8.21.0',
+      },
+      NZ: {
+        fundingChannel: 'moneyAccount',
+        minimumVersion: '8.21.0',
+      },
+      TH: {
+        fundingChannel: 'moneyAccount',
+        minimumVersion: '8.21.0',
+      },
+      VN: {
+        fundingChannel: 'moneyAccount',
+        minimumVersion: '8.21.0',
+      },
+    },
     status: FeatureFlagStatus.Active,
   },
 
@@ -1423,17 +1436,53 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     inProd: true,
     productionDefault: {
       countries: {
+        GB: {
+          enabled: true,
+          ios: {
+            apple_wallet: {
+              enabled: true,
+              minimumVersion: '8.15.0',
+            },
+          },
+        },
+        JP: {
+          enabled: true,
+          ios: {
+            apple_wallet: {
+              enabled: true,
+              minimumVersion: '8.21.0',
+            },
+          },
+        },
         NZ: {
           enabled: true,
           ios: {
             apple_wallet: {
               enabled: true,
-              minimumVersion: '8.20.0',
+              minimumVersion: '8.21.0',
+            },
+          },
+        },
+        US: {
+          enabled: true,
+          ios: {
+            apple_wallet: {
+              enabled: true,
+              minimumVersion: '8.21.0',
+            },
+          },
+        },
+        VN: {
+          enabled: true,
+          ios: {
+            apple_wallet: {
+              enabled: true,
+              minimumVersion: '8.21.0',
             },
           },
         },
       },
-      enabled: false,
+      enabled: true,
       minimumVersion: '8.20.0',
     },
     status: FeatureFlagStatus.Active,
@@ -1455,8 +1504,25 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: {
+      enabled: true,
+      minimumVersion: '8.21.0',
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
+  // Not in production yet. Stays closed until the verified native release is
+  // written into minimumVersion and the LaunchDarkly flag is created.
+  cardOrangeEnabled: {
+    name: 'cardOrangeEnabled',
+    type: FeatureFlagType.Remote,
+    inProd: false,
+    productionDefault: {
       enabled: false,
-      minimumVersion: '0.0.0',
+      minimumVersion: '8.25.0',
+      providers: {
+        immersve: false,
+        baanx: false,
+      },
     },
     status: FeatureFlagStatus.Active,
   },
@@ -1466,6 +1532,17 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: true,
+    status: FeatureFlagStatus.Active,
+  },
+
+  collectiblesEnabled: {
+    name: 'collectiblesEnabled',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      enabled: false,
+      minimumVersion: '8.23.0',
+    },
     status: FeatureFlagStatus.Active,
   },
 
@@ -2296,7 +2373,7 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
         relay: {
           enabled: true,
           gaslessEnabled: true,
-          originGasOverhead: '500000',
+          originGasOverhead: '250000',
           pollingTimeout: 180000,
         },
       },
@@ -4095,6 +4172,18 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     status: FeatureFlagStatus.Active,
   },
 
+  rampsProvidersAheadOfHistory: {
+    name: 'rampsProvidersAheadOfHistory',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      enabled: false,
+      minimumVersion: '8.22.0',
+      providerIds: [],
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
   crossmintApplePayCheckout: {
     name: 'crossmintApplePayCheckout',
     type: FeatureFlagType.Remote,
@@ -4169,6 +4258,7 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
         '0x98C23E9d8f34FEFb1B7BD6a91B7FF122F4e16F5c',
         '0x23878914EFE38d27C4D67Ab83ed1b93A74D4086a',
         '0x018008bfb33d285247A21d44E50697654f754e63',
+        '0x6c3ea9036406852006290770BEdFcAbA0e23A0e8',
       ],
       '0x2105': [
         '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
@@ -4196,6 +4286,7 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
         '0xDA10009cBd5D07dd0CeCc66161FC93D7c9000da1',
         '0x625E7708f30cA75bfd92586e17077590C60eb4cD',
         '0x724dc807b04555b71ed48a6896b6f41593b8c637',
+        '0x46850aD61C2B7d64d08c9C754F45254596696984',
       ],
       '0xe708': [
         '0xacA92E438df0B2401fF60dA7E4337B687a2435DA',
@@ -4258,6 +4349,36 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     productionDefault: {
       enabled: true,
       minimumVersion: '8.6.0',
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
+  earnMoneyEarningHistoryEnabled: {
+    name: 'earnMoneyEarningHistoryEnabled',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      enabled: false,
+      minimumVersion: '0.0.0',
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
+  earnMoneyEarningsTabVisibility: {
+    name: 'earnMoneyEarningsTabVisibility',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      premium: {
+        allocation: false,
+        apy: false,
+        earnings: false,
+      },
+      standard: {
+        allocation: true,
+        apy: true,
+        earnings: true,
+      },
     },
     status: FeatureFlagStatus.Active,
   },
@@ -4415,6 +4536,17 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     productionDefault: {
       enabled: true,
       minimumVersion: '8.9.0',
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
+  cardTravelEnabled: {
+    name: 'cardTravelEnabled',
+    type: FeatureFlagType.Remote,
+    inProd: false,
+    productionDefault: {
+      enabled: false,
+      minimumVersion: '8.24.0',
     },
     status: FeatureFlagStatus.Active,
   },
@@ -4747,6 +4879,18 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: {
+      enabled: true,
+      methods: ['email_otp'],
+      minimumVersion: '8.17.0',
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
+  mfaRecovery: {
+    name: 'mfaRecovery',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
       enabled: false,
       minimumVersion: '0.0.0',
     },
@@ -4813,7 +4957,7 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     inProd: true,
     productionDefault: {
       androidMinimumAPIVersion: 21,
-      appMinimumBuild: 7249,
+      appMinimumBuild: 8096,
       appleMinimumOS: 6,
     },
     status: FeatureFlagStatus.Active,
@@ -4922,8 +5066,8 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: {
-      enabled: false,
-      minimumVersion: '0.0.0',
+      enabled: true,
+      minimumVersion: '8.20.0',
     },
     status: FeatureFlagStatus.Active,
   },
@@ -4933,8 +5077,8 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: {
-      enabled: false,
-      minimumVersion: '0.0.0',
+      enabled: true,
+      minimumVersion: '8.20.0',
     },
     status: FeatureFlagStatus.Active,
   },
@@ -4975,8 +5119,11 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
   moneyEnableHistoricalVaultShareValuations: {
     name: 'moneyEnableHistoricalVaultShareValuations',
     type: FeatureFlagType.Remote,
-    inProd: false,
-    productionDefault: false,
+    inProd: true,
+    productionDefault: {
+      enabled: true,
+      minimumVersion: '8.19.0',
+    },
     status: FeatureFlagStatus.Active,
   },
 
@@ -5034,8 +5181,11 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
   moneyEnableSplash: {
     name: 'moneyEnableSplash',
     type: FeatureFlagType.Remote,
-    inProd: false,
-    productionDefault: false,
+    inProd: true,
+    productionDefault: {
+      enabled: true,
+      minimumVersion: '8.21.0',
+    },
     status: FeatureFlagStatus.Active,
   },
 
@@ -5043,7 +5193,7 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     name: 'nativeTabBarEnabled',
     type: FeatureFlagType.Remote,
     inProd: true,
-    productionDefault: false,
+    productionDefault: true,
     status: FeatureFlagStatus.Active,
   },
 
@@ -5096,6 +5246,7 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
       'https://matcha.xyz',
       'https://app.trysweep.finance',
       'https://app.ens.domains',
+      'https://app.mibboverse.io',
     ],
     status: FeatureFlagStatus.Active,
   },
@@ -5156,23 +5307,14 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
               type: 'threshold',
               value: 1,
             },
-            thresholdName: 'control',
-            thresholdVersion: 2,
-            value: 'control',
-          },
-          {
-            scope: {
-              type: 'threshold',
-              value: 0,
-            },
-            thresholdName: 'treatment',
+            thresholdName: 'treatment — full rollout',
             thresholdVersion: 2,
             value: 'treatment',
           },
         ],
       },
     },
-    status: FeatureFlagStatus.Active,
+    status: FeatureFlagStatus.Deprecated,
   },
 
   perpsTAT3793AbtestPerpsHomeExplore: {
@@ -5222,8 +5364,8 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: {
-      enabled: false,
-      minimumVersion: '8.17.0',
+      enabled: true,
+      minimumVersion: '8.20.0',
     },
     status: FeatureFlagStatus.Active,
   },
@@ -5233,8 +5375,8 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: {
-      enabled: false,
-      minimumVersion: '8.18.0',
+      enabled: true,
+      minimumVersion: '8.20.0',
     },
     status: FeatureFlagStatus.Active,
   },
@@ -5244,8 +5386,19 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: {
-      enabled: false,
+      enabled: true,
       minimumVersion: '8.20.0',
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
+  slowNetworkBanner: {
+    name: 'slowNetworkBanner',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      enabled: false,
+      minimumVersion: '8.21.0',
     },
     status: FeatureFlagStatus.Active,
   },
@@ -5321,8 +5474,8 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: {
-      enabled: false,
-      minimumVersion: '8.17.0',
+      enabled: true,
+      minimumVersion: '8.21.0',
     },
     status: FeatureFlagStatus.Active,
   },
@@ -5830,6 +5983,18 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     status: FeatureFlagStatus.Active,
   },
 
+  predictCryptoPriceFeed: {
+    name: 'predictCryptoPriceFeed',
+    type: FeatureFlagType.Remote,
+    inProd: false,
+    productionDefault: {
+      enabled: false,
+      minimumVersion: '8.20.0',
+      chainlinkApiKey: '',
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
   predictWithAnyToken: {
     name: 'predictWithAnyToken',
     type: FeatureFlagType.Remote,
@@ -5891,6 +6056,17 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     status: FeatureFlagStatus.Active,
   },
 
+  quickBuyPostTradeShareHintEnabled: {
+    name: 'quickBuyPostTradeShareHintEnabled',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      enabled: true,
+      minimumVersion: '8.21.0',
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
   rampsOffRampNonEvm: {
     name: 'rampsOffRampNonEvm',
     type: FeatureFlagType.Remote,
@@ -5932,7 +6108,7 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: {
-      enabled: false,
+      enabled: true,
       minimumVersion: '8.18.0',
     },
     status: FeatureFlagStatus.Active,
@@ -5989,6 +6165,26 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     status: FeatureFlagStatus.Active,
   },
 
+  swapsFromMoney: {
+    name: 'swapsFromMoney',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      enabled: false,
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
+  swapsToMoney: {
+    name: 'swapsToMoney',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      enabled: false,
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
   swapsRebateBannerEnabled: {
     name: 'swapsRebateBannerEnabled',
     type: FeatureFlagType.Remote,
@@ -6005,7 +6201,19 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: {
-      versions: {},
+      versions: {
+        '8.23.0': {
+          baseUrl: 'https://bridge.api.cx.metamask.io',
+          defaultPriceTolerance: 3,
+          enabled: true,
+          enabledChainIds: [
+            'eip155:1',
+            'eip155:56',
+            'eip155:4663',
+            'eip155:8453',
+          ],
+        },
+      },
     },
     status: FeatureFlagStatus.Active,
   },
@@ -6196,6 +6404,7 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
         sentinelUrl: 'https://tx-sentinel-polygon-mainnet.api.cx.metamask.io',
       },
       '0x8f': {
+        gaslessBridgeWith7702Enabled: true,
         sentinelUrl: 'https://tx-sentinel-monad-mainnet.api.cx.metamask.io',
       },
       '0xa': {
@@ -6260,38 +6469,7 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
         ],
       },
     },
-    status: FeatureFlagStatus.Active,
-  },
-
-  socialAiTSA1122AbtestSocialBundleV1: {
-    name: 'socialAiTSA1122AbtestSocialBundleV1',
-    type: FeatureFlagType.Remote,
-    inProd: true,
-    productionDefault: {
-      versions: {
-        '8.12.0': [
-          {
-            scope: {
-              type: 'threshold',
-              value: 1,
-            },
-            thresholdName: 'control — 100%',
-            thresholdVersion: 2,
-            value: 'control',
-          },
-          {
-            scope: {
-              type: 'threshold',
-              value: 0,
-            },
-            thresholdName: 'treatment — 0%',
-            thresholdVersion: 2,
-            value: 'treatment',
-          },
-        ],
-      },
-    },
-    status: FeatureFlagStatus.Active,
+    status: FeatureFlagStatus.Deprecated,
   },
 
   socialAiTSA612AbtestQuickBuy: {
@@ -6377,19 +6555,8 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: {
-      enabled: false,
-      minimumVersion: '8.18.0',
-    },
-    status: FeatureFlagStatus.Active,
-  },
-
-  tokenDetailsTechnicalIndicators: {
-    name: 'tokenDetailsTechnicalIndicators',
-    type: FeatureFlagType.Remote,
-    inProd: true,
-    productionDefault: {
       enabled: true,
-      minimumVersion: '8.1.0',
+      minimumVersion: '8.20.0',
     },
     status: FeatureFlagStatus.Active,
   },
@@ -6401,6 +6568,17 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     productionDefault: {
       enabled: true,
       minimumVersion: '7.78.0',
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
+  chartsServerMigration: {
+    name: 'chartsServerMigration',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      enabled: false,
+      minimumVersion: '8.23.0',
     },
     status: FeatureFlagStatus.Active,
   },
@@ -6528,14 +6706,6 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
       minimumVersion: '7.82.0',
       enabled: true,
     },
-    status: FeatureFlagStatus.Active,
-  },
-
-  corePlatformRpcFailoverMode: {
-    name: 'corePlatformRpcFailoverMode',
-    type: FeatureFlagType.Remote,
-    inProd: true,
-    productionDefault: 'enabled',
     status: FeatureFlagStatus.Active,
   },
   cardExperimentalSwitch2: {
@@ -6879,6 +7049,59 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
             },
           },
         },
+        '8.16.0': {
+          defaultPaySelectedSection: {
+            perpsWithdraw: 'money-account',
+            predictWithdraw: 'money-account',
+          },
+          depositLimit: {
+            moneyAccountDeposit: 500000,
+          },
+          enableDepositWalletWithdraw: true,
+          enableMoneyAccountTransactions: {
+            perpsDeposit: true,
+            perpsDepositAndOrder: true,
+            perpsWithdraw: true,
+            predictDeposit: true,
+            predictDepositAndOrder: true,
+            predictWithdraw: true,
+          },
+          excludeChainIdsFromInfura: ['0x8f'],
+          maxBalanceRefreshInterval: {
+            perpsWithdraw: 7000,
+          },
+          payStrategies: {
+            relay: {
+              atomicMaxEnabled: {
+                default: false,
+                transactionTypes: {
+                  moneyAccountDeposit: true,
+                },
+              },
+              gaslessEnabled: true,
+              validationEnabled: {
+                default: true,
+                transactionTypes: {},
+              },
+            },
+          },
+          prefilledAmount: {
+            default: {
+              enabled: false,
+            },
+            overrides: {
+              moneyAccountDeposit: {
+                enabled: true,
+              },
+              perpsDeposit: {
+                enabled: true,
+              },
+              predictDeposit: {
+                enabled: true,
+              },
+            },
+          },
+        },
         '8.7.0': {
           defaultPaySelectedSection: {
             perpsWithdraw: 'money-account',
@@ -7063,8 +7286,8 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: {
-      enabled: false,
-      minimumVersion: '8.15.0',
+      enabled: true,
+      minimumVersion: '8.20.0',
     },
     status: FeatureFlagStatus.Active,
   },
@@ -7074,8 +7297,8 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: {
-      enabled: false,
-      minimumVersion: '8.15.0',
+      enabled: true,
+      minimumVersion: '8.20.0',
     },
     status: FeatureFlagStatus.Active,
   },
@@ -7558,7 +7781,7 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
             {
               id: 'champions-league',
               kind: 'tag',
-              tagSlug: 'champions-league',
+              tagSlug: 'ucl',
               titleKey: 'predict.feed.filters.champions-league',
             },
             {
@@ -7992,6 +8215,35 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     status: FeatureFlagStatus.Active,
   },
 
+  assetsUnifiedWatchlistV1: {
+    name: 'assetsUnifiedWatchlistV1',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      versions: {
+        '8.22.0': [
+          {
+            name: 'control',
+            scope: {
+              type: 'percentage_rollout',
+              value: 1,
+            },
+            thresholdVersion: 1,
+          },
+          {
+            name: 'treatment',
+            scope: {
+              type: 'percentage_rollout',
+              value: 0,
+            },
+            thresholdVersion: 1,
+          },
+        ],
+      },
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
   explorePageV2Enabled: {
     name: 'explorePageV2Enabled',
     type: FeatureFlagType.Remote,
@@ -8299,6 +8551,16 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     status: FeatureFlagStatus.Active,
   },
 
+  socialCopyTradeGeoBlockedCountries: {
+    name: 'socialCopyTradeGeoBlockedCountries',
+    type: FeatureFlagType.Remote,
+    inProd: false,
+    productionDefault: {
+      blockedRegions: ['GB'],
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
   tmcuActivityRedesignEnabled: {
     name: 'tmcuActivityRedesignEnabled',
     type: FeatureFlagType.Remote,
@@ -8307,7 +8569,7 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
       enabled: true,
       minimumVersion: '8.5.0',
     },
-    status: FeatureFlagStatus.Active,
+    status: FeatureFlagStatus.Deprecated,
   },
 
   tmcuTransactionsRedesignEnabled: {
@@ -8318,7 +8580,7 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
       enabled: true,
       minimumVersion: '8.5.0',
     },
-    status: FeatureFlagStatus.Active,
+    status: FeatureFlagStatus.Deprecated,
   },
   assetsASSETS3380AbtestExploreQuickBuy: {
     name: 'assetsASSETS3380AbtestExploreQuickBuy',
@@ -8379,6 +8641,29 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     status: FeatureFlagStatus.Active,
   },
 
+  homeTMCU1950AbtestHomeFundingList: {
+    name: 'homeTMCU1950AbtestHomeFundingList',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: [
+      {
+        name: 'control',
+        scope: {
+          type: 'percentage_rollout',
+          value: 1,
+        },
+      },
+      {
+        name: 'treatment',
+        scope: {
+          type: 'percentage_rollout',
+          value: 0,
+        },
+      },
+    ],
+    status: FeatureFlagStatus.Active,
+  },
+
   moneyAccountWithdrawalSlippageTolerance: {
     name: 'moneyAccountWithdrawalSlippageTolerance',
     type: FeatureFlagType.Remote,
@@ -8396,25 +8681,6 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     productionDefault: {
       enabled: false,
       minimumVersion: '0.0.0',
-    },
-    status: FeatureFlagStatus.Active,
-  },
-
-  perpsAdvancedChartEnabled: {
-    name: 'perpsAdvancedChartEnabled',
-    type: FeatureFlagType.Remote,
-    inProd: true,
-    productionDefault: false,
-    status: FeatureFlagStatus.Active,
-  },
-
-  perpsAdvancedChartEnabledV2: {
-    name: 'perpsAdvancedChartEnabledV2',
-    type: FeatureFlagType.Remote,
-    inProd: true,
-    productionDefault: {
-      enabled: true,
-      minimumVersion: '8.3.0',
     },
     status: FeatureFlagStatus.Active,
   },
@@ -8493,7 +8759,7 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
       enabled: true,
       minimumVersion: '8.3.0',
     },
-    status: FeatureFlagStatus.Active,
+    status: FeatureFlagStatus.Deprecated,
   },
 
   perpsRecentlyAddedEnabled: {
@@ -8577,10 +8843,10 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     inProd: true,
     productionDefault: {
       versions: {
-        '13.41.0': {
+        '8.19.0': {
           featureVersion: '1',
-          minimumSnapVersion: '1.20.0',
-          stage: 0,
+          minimumSnapVersion: '4.3.0',
+          stage: 1,
         },
       },
     },
@@ -8783,11 +9049,11 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: {
-      accountantAddress: '0xb4c9e25D3D6a4E42A7d52C21822D6016d29Ee0A2',
-      boringVault: '0xBFeC8c2b1ccea3931a1363E4CaC27352c1C908B7',
+      accountantAddress: '0xaef3d339412F6b768ECd0C9666F8F023e7820067',
+      boringVault: '0x8b5bA7A24c30106F712217285Fc9702d6A0e0D1C',
       chainId: '0x8f',
-      lensAddress: '0x1234',
-      tellerAddress: '0xB0025a2eBc0474d4F28E975F0D3E70471246ebae',
+      lensAddress: '0xC3A0cEA9d9BaeBEf0f2dC9bC68E3441f4944072a',
+      tellerAddress: '0xa23847d0B4842caA2bAdAD8F082dD55C68007612',
       underlyingToken: '0xacA92E438df0B2401fF60dA7E4337B687a2435DA',
     },
     status: FeatureFlagStatus.Active,
@@ -8863,8 +9129,8 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: {
-      enabled: false,
-      minimumVersion: '8.17.0',
+      enabled: true,
+      minimumVersion: '8.20.0',
     },
     status: FeatureFlagStatus.Active,
   },
@@ -8913,8 +9179,8 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: {
-      enabled: false,
-      minimumVersion: '8.17.0',
+      enabled: true,
+      minimumVersion: '8.20.0',
     },
     status: FeatureFlagStatus.Active,
   },
@@ -8924,8 +9190,8 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: {
-      enabled: false,
-      minimumVersion: '8.17.0',
+      enabled: true,
+      minimumVersion: '8.20.0',
     },
     status: FeatureFlagStatus.Active,
   },
@@ -8933,7 +9199,10 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     name: 'cardBaanxPasswordlessLogin',
     type: FeatureFlagType.Remote,
     inProd: true,
-    productionDefault: false,
+    productionDefault: {
+      enabled: true,
+      minimumVersion: '8.21.0',
+    },
     status: FeatureFlagStatus.Active,
   },
 
@@ -8942,37 +9211,6 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: [],
-    status: FeatureFlagStatus.Active,
-  },
-
-  perpsTAT4021AbtestPerpsHeaderMarketList: {
-    name: 'perpsTAT4021AbtestPerpsHeaderMarketList',
-    type: FeatureFlagType.Remote,
-    inProd: true,
-    productionDefault: {
-      versions: {
-        '8.15.0': [
-          {
-            scope: {
-              type: 'threshold',
-              value: 1,
-            },
-            thresholdName: 'control',
-            thresholdVersion: 2,
-            value: 'control',
-          },
-          {
-            scope: {
-              type: 'threshold',
-              value: 0,
-            },
-            thresholdName: 'treatment',
-            thresholdVersion: 2,
-            value: 'treatment',
-          },
-        ],
-      },
-    },
     status: FeatureFlagStatus.Active,
   },
 
@@ -8988,6 +9226,17 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
   },
   earnHomeSectionEnabled: {
     name: 'earnHomeSectionEnabled',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      enabled: false,
+      minimumVersion: '0.0.0',
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
+  moneyAccountMoneySrpBackUpBannerEnabled: {
+    name: 'moneyAccountMoneySrpBackUpBannerEnabled',
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: {
@@ -9038,13 +9287,13 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
         name: 'on',
         scope: {
           type: 'threshold',
-          value: 0,
+          value: 1,
         },
         value: {
           currency: 'BRL',
           enabled: true,
           layout: 'Pix',
-          minimumVersion: '8.19.0',
+          minimumVersion: '8.20.0',
           regions: ['BR'],
         },
       },
@@ -9052,13 +9301,13 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
         name: 'off',
         scope: {
           type: 'threshold',
-          value: 1,
+          value: 0,
         },
         value: {
           currency: 'BRL',
           enabled: false,
           layout: 'Pix',
-          minimumVersion: '8.19.0',
+          minimumVersion: '8.20.0',
           regions: ['BR'],
         },
       },
@@ -9075,13 +9324,84 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
         name: 'on',
         scope: {
           type: 'threshold',
-          value: 0,
+          value: 1,
         },
         value: {
           currency: 'USD',
           enabled: true,
           layout: 'UsBank',
-          minimumVersion: '8.20.0',
+          minimumVersion: '8.21.0',
+          regions: ['US'],
+        },
+      },
+      {
+        name: 'off',
+        scope: {
+          type: 'threshold',
+          value: 0,
+        },
+        value: {
+          currency: 'USD',
+          enabled: false,
+          layout: 'UsBank',
+          minimumVersion: '8.21.0',
+          regions: ['US'],
+        },
+      },
+    ],
+    status: FeatureFlagStatus.Active,
+  },
+
+  moneyMovementNeobankOfframpBrl: {
+    name: 'moneyMovementNeobankOfframpBrl',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: [
+      {
+        name: 'on',
+        scope: {
+          type: 'threshold',
+          value: 0,
+        },
+        value: {
+          currency: 'BRL',
+          enabled: true,
+          minimumVersion: '8.25.0',
+          regions: ['BR'],
+        },
+      },
+      {
+        name: 'off',
+        scope: {
+          type: 'threshold',
+          value: 1,
+        },
+        value: {
+          currency: 'BRL',
+          enabled: false,
+          minimumVersion: '8.25.0',
+          regions: ['BR'],
+        },
+      },
+    ],
+    status: FeatureFlagStatus.Active,
+  },
+
+  moneyMovementNeobankOfframpUsd: {
+    name: 'moneyMovementNeobankOfframpUsd',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: [
+      {
+        name: 'on',
+        scope: {
+          type: 'threshold',
+          value: 0,
+        },
+        value: {
+          currency: 'USD',
+          enabled: true,
+          minimumVersion: '8.25.0',
           regions: ['US'],
         },
       },
@@ -9094,8 +9414,7 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
         value: {
           currency: 'USD',
           enabled: false,
-          layout: 'UsBank',
-          minimumVersion: '8.20.0',
+          minimumVersion: '8.25.0',
           regions: ['US'],
         },
       },
@@ -9138,7 +9457,7 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     inProd: true,
     productionDefault: {
       versions: {
-        '8.17.0': [
+        '8.20.0': [
           {
             scope: {
               type: 'threshold',
@@ -9169,13 +9488,13 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     inProd: true,
     productionDefault: {
       versions: {
-        '8.21.0': [
+        '8.22.0': [
           {
             scope: {
               type: 'threshold',
               value: 1,
             },
-            thresholdName: 'control — 100%',
+            thresholdName: 'control — 50%',
             thresholdVersion: 2,
             value: 'control',
           },
@@ -9184,7 +9503,29 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
               type: 'threshold',
               value: 0,
             },
-            thresholdName: 'treatment — 0%',
+            thresholdName: 'treatment — 50%',
+            thresholdVersion: 2,
+            value: 'treatment',
+          },
+        ],
+      },
+    },
+    status: FeatureFlagStatus.Active,
+  },
+  perpsTAT4876AbtestChartIndicators: {
+    name: 'perpsTAT4876AbtestChartIndicators',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      versions: {
+        '8.24.0': [
+          {
+            name: 'treatment',
+            scope: {
+              type: 'threshold',
+              value: 1,
+            },
+            thresholdName: 'treatment — full rollout',
             thresholdVersion: 2,
             value: 'treatment',
           },
@@ -9210,7 +9551,390 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     inProd: true,
     productionDefault: {
       enabled: false,
-      minimumVersion: '8.13.0',
+      minimumVersion: '8.24.0',
+    },
+    status: FeatureFlagStatus.Active,
+  },
+  moneyMovementNeobankEur: {
+    name: 'moneyMovementNeobankEur',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: [
+      {
+        name: 'on',
+        scope: {
+          type: 'threshold',
+          value: 0,
+        },
+        value: {
+          currency: 'EUR',
+          enabled: true,
+          layout: 'Sepa',
+          minimumVersion: '8.22.0',
+          regions: [
+            'AT',
+            'BE',
+            'HR',
+            'CY',
+            'CZ',
+            'DK',
+            'EE',
+            'FI',
+            'FR',
+            'DE',
+            'GR',
+            'HU',
+            'IS',
+            'IE',
+            'IT',
+            'LV',
+            'LI',
+            'LT',
+            'LU',
+            'MT',
+            'NL',
+            'NO',
+            'PL',
+            'PT',
+            'RO',
+            'SK',
+            'SI',
+            'ES',
+            'SE',
+          ],
+        },
+      },
+      {
+        name: 'off',
+        scope: {
+          type: 'threshold',
+          value: 1,
+        },
+        value: {
+          currency: 'EUR',
+          enabled: false,
+          layout: 'Sepa',
+          minimumVersion: '8.22.0',
+          regions: [
+            'AT',
+            'BE',
+            'HR',
+            'CY',
+            'CZ',
+            'DK',
+            'EE',
+            'FI',
+            'FR',
+            'DE',
+            'GR',
+            'HU',
+            'IS',
+            'IE',
+            'IT',
+            'LV',
+            'LI',
+            'LT',
+            'LU',
+            'MT',
+            'NL',
+            'NO',
+            'PL',
+            'PT',
+            'RO',
+            'SK',
+            'SI',
+            'ES',
+            'SE',
+          ],
+        },
+      },
+    ],
+    status: FeatureFlagStatus.Active,
+  },
+
+  walletFrameworkRpcFailoverEnabled: {
+    name: 'walletFrameworkRpcFailoverEnabled',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: true,
+    status: FeatureFlagStatus.Active,
+  },
+
+  socialCopyTradeEnabled: {
+    name: 'socialCopyTradeEnabled',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      blockedRegions: ['GB'],
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
+  socialTraderSearchEnabled: {
+    name: 'socialTraderSearchEnabled',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      enabled: true,
+      minimumVersion: '8.24.0',
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
+  sentry: {
+    name: 'sentry',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      transactionSampleRates: {
+        'Swap Quote Fetch': {
+          android: 0.3,
+          expiresAt: '2026-12-20',
+        },
+      },
+    },
+    status: FeatureFlagStatus.Active,
+  },
+  ASSETS4098ShowRobinhoodRwa: {
+    name: 'ASSETS4098ShowRobinhoodRwa',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: true,
+    status: FeatureFlagStatus.Active,
+  },
+
+  homeTMCU1939AbtestFundStepReceiveButton: {
+    name: 'homeTMCU1939AbtestFundStepReceiveButton',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      enabled: false,
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
+  swapsSWAPS5347AbtestImmediateFirstQuoteFetch: {
+    name: 'swapsSWAPS5347AbtestImmediateFirstQuoteFetch',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: [
+      {
+        name: 'control',
+        scope: {
+          type: 'threshold',
+          value: 1,
+        },
+      },
+      {
+        name: 'treatment',
+        scope: {
+          type: 'threshold',
+          value: 0,
+        },
+      },
+    ],
+    status: FeatureFlagStatus.Active,
+  },
+
+  swapsSWAPS5348AbtestYieldAfterFirstQuote: {
+    name: 'swapsSWAPS5348AbtestYieldAfterFirstQuote',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: [
+      {
+        name: 'control',
+        scope: {
+          type: 'threshold',
+          value: 1,
+        },
+      },
+      {
+        name: 'treatment',
+        scope: {
+          type: 'threshold',
+          value: 0,
+        },
+      },
+    ],
+    status: FeatureFlagStatus.Active,
+  },
+  exploreSearchPromoteStocksExactTicker: {
+    name: 'exploreSearchPromoteStocksExactTicker',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      versions: {
+        '8.22.0': [
+          {
+            scope: {
+              type: 'threshold',
+              value: 1,
+            },
+            thresholdName: 'control — 0%',
+            thresholdVersion: 1,
+            value: 'control',
+          },
+          {
+            scope: {
+              type: 'threshold',
+              value: 0,
+            },
+            thresholdName: 'treatment — 100%',
+            thresholdVersion: 1,
+            value: 'treatment',
+          },
+        ],
+      },
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
+  tokenDetailsChartSocialMarkers: {
+    name: 'tokenDetailsChartSocialMarkers',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      enabled: true,
+      minimumVersion: '8.24.0',
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
+  isMoneyMfaEnabledV2: {
+    name: 'isMoneyMfaEnabledV2',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      enabled: false,
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
+  confirmations_pay_server: {
+    name: 'confirmations_pay_server',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      enabled: false,
+    },
+    status: FeatureFlagStatus.Active,
+  },
+  perpsMultiProviderModeEnabled: {
+    name: 'perpsMultiProviderModeEnabled',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      enabled: false,
+      minimumVersion: '0.0.0',
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
+  socialAiTSA1925AbtestSocialOnboarding: {
+    name: 'socialAiTSA1925AbtestSocialOnboarding',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      versions: {
+        '8.24.0': [
+          {
+            scope: {
+              type: 'threshold',
+              value: 0,
+            },
+            thresholdName: 'control — 0%',
+            thresholdVersion: 2,
+            value: 'control',
+          },
+          {
+            scope: {
+              type: 'threshold',
+              value: 1,
+            },
+            thresholdName: 'treatment — 100%',
+            thresholdVersion: 2,
+            value: 'treatment',
+          },
+        ],
+      },
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
+  swapsAbtestConnectionWarmup: {
+    name: 'swapsAbtestConnectionWarmup',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: [
+      {
+        name: 'control',
+        scope: {
+          type: 'percentage_rollout',
+          value: 1,
+        },
+      },
+      {
+        name: 'treatment',
+        scope: {
+          type: 'percentage_rollout',
+          value: 0,
+        },
+      },
+    ],
+    status: FeatureFlagStatus.Active,
+  },
+
+  swapsToMoneyAsDefault: {
+    name: 'swapsToMoneyAsDefault',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      enabled: false,
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
+  swapsMoneyAsDefaultDestinationAbTest: {
+    name: 'swapsMoneyAsDefaultDestinationAbTest',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: [],
+    status: FeatureFlagStatus.Active,
+  },
+  perpsAdvancedChartEnabled: {
+    name: 'perpsAdvancedChartEnabled',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: false,
+    status: FeatureFlagStatus.Active,
+  },
+
+  perpsAdvancedChartEnabledV2: {
+    name: 'perpsAdvancedChartEnabledV2',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      enabled: true,
+      minimumVersion: '8.3.0',
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
+  swapsAbtestSelectAssetInputCache: {
+    name: 'swapsAbtestSelectAssetInputCache',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: [],
+    status: FeatureFlagStatus.Active,
+  },
+
+  tokenDetailsTechnicalIndicators: {
+    name: 'tokenDetailsTechnicalIndicators',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      enabled: true,
+      minimumVersion: '8.1.0',
     },
     status: FeatureFlagStatus.Active,
   },

@@ -7,7 +7,7 @@ import type {
   CryptoCurrency,
   FiatCurrency,
   RegionsService,
-} from '@consensys/on-ramp-sdk';
+} from '@metamask/money-mvmt-sdk';
 import renderWithProvider, {
   type DeepPartial,
 } from '../../../app/util/test/renderWithProvider';
@@ -20,6 +20,8 @@ import {
 } from '../../../app/components/UI/Ramp/Aggregator/sdk';
 import BuildQuote from '../../../app/components/UI/Ramp/Aggregator/Views/BuildQuote/BuildQuote';
 import Quotes from '../../../app/components/UI/Ramp/Aggregator/Views/Quotes/Quotes';
+import AggregatorOrderDetails from '../../../app/components/UI/Ramp/Aggregator/Views/OrderDetails/OrderDetails';
+import type { FiatOrder } from '../../../app/reducers/fiatOrders';
 import V2BuildQuote from '../../../app/components/UI/Ramp/Views/BuildQuote/BuildQuote';
 import V2TokenSelection from '../../../app/components/UI/Ramp/Views/TokenSelection/TokenSelection';
 import V2SettingsModal from '../../../app/components/UI/Ramp/Views/Modals/SettingsModal/SettingsModal';
@@ -43,6 +45,7 @@ import {
   initialStateRamps,
 } from '../presets/ramps';
 import Engine from '../../../app/core/Engine';
+import { providerSupportsAsset } from '../../../app/components/UI/Ramp/utils/providerSupportsAsset';
 import { updateBgState } from '../../../app/core/redux/slices/engine';
 import type { MultichainAccountsFixture } from '../presets/multichainAccounts';
 import type { Store } from '@reduxjs/toolkit';
@@ -165,8 +168,12 @@ export function wireRampsControllerForStore(store: Store) {
   const rampsController = Engine.context.RampsController as unknown as {
     setSelectedProvider: (
       providerId: string | null,
-      options?: { autoSelected?: boolean },
+      options?: { autoSelected?: boolean; userSelected?: boolean },
     ) => void;
+    selectProviderForAsset: (
+      assetId: string | null,
+      options?: { excludeProviderIds?: string[] },
+    ) => string | null;
     setSelectedPaymentMethod: (
       paymentMethod?: { id: string } | string | null,
     ) => void;
@@ -199,13 +206,56 @@ export function wireRampsControllerForStore(store: Store) {
     store.dispatch(updateBgState({ key: 'RampsController' }));
   };
 
-  rampsController.setSelectedProvider = (providerId) => {
+  let userSelectedProviderId: string | null = null;
+
+  rampsController.setSelectedProvider = (providerId, options) => {
+    if (!providerId) {
+      userSelectedProviderId = null;
+    } else if (options?.userSelected) {
+      userSelectedProviderId = providerId;
+    }
     updateRampsSlice('providers', (slice) =>
       providerId
         ? ((slice.data as { id: string }[]).find((p) => p.id === providerId) ??
           null)
         : null,
     );
+  };
+
+  // Stand-in for the controller's picker: the user's own pick, then list
+  // order. Order history and the remote ahead-of-history list are left out.
+  rampsController.selectProviderForAsset = (assetId, options) => {
+    const backgroundState = store.getState().engine.backgroundState as Record<
+      string,
+      unknown
+    >;
+    const { data, selected } = (
+      backgroundState.RampsController as {
+        providers: {
+          data: {
+            id: string;
+            supportedCryptoCurrencies?: Record<string, boolean>;
+          }[];
+          selected: { id: string } | null;
+        };
+      }
+    ).providers;
+    const excluded = options?.excludeProviderIds ?? [];
+    const candidates = data.filter(
+      (provider) =>
+        !excluded.includes(provider.id) &&
+        (!assetId || providerSupportsAsset(provider, assetId)),
+    );
+    const chosen =
+      candidates.find((provider) => provider.id === userSelectedProviderId) ??
+      candidates[0];
+    if (!chosen) {
+      return null;
+    }
+    if (selected?.id !== chosen.id) {
+      rampsController.setSelectedProvider(chosen.id, { autoSelected: true });
+    }
+    return chosen.id;
   };
 
   rampsController.setSelectedPaymentMethod = (paymentMethod) => {
@@ -233,6 +283,15 @@ export function wireRampsControllerForStore(store: Store) {
       );
     });
   };
+
+  // `getCanonicalAssetId` is intentionally left on its global `jest.fn()`
+  // default (see tests/component-view/mocks.ts), which returns `undefined`
+  // ("catalog not loaded"). None of the ramps screens rendered here drive
+  // `goToBuy`/`handleRampUrl`, so a wired resolver here would be dead code that
+  // silently drifts from `@metamask/ramps-controller`. Other CV flows that do
+  // reach the buy gate (e.g. Perps / Market Insights) rely on that `undefined`
+  // default. Add a resolver here (or import the real one) if a future ramps CV
+  // test needs canonical resolution.
 }
 
 /**
@@ -284,6 +343,41 @@ export function renderBuildQuoteView(
     { name: Routes.RAMP.BUILD_QUOTE },
     { state },
     initialParams,
+  );
+}
+
+interface RenderAggregatorOrderDetailsViewOptions {
+  /** Orders stored in `fiatOrders.orders`. */
+  orders: FiatOrder[];
+  /** Order shown on the screen (route param). */
+  orderId: string;
+}
+
+/**
+ * Renders the Aggregator order details screen, which shows every Redux
+ * FiatOrder (AGGREGATOR and RAMPS_V2) and refreshes it with a forced
+ * `processFiatOrder` on pull-to-refresh.
+ *
+ * Requires setupRampSdkApiMock() in beforeEach when the refresh reaches the
+ * Aggregator SDK.
+ */
+export function renderAggregatorOrderDetailsView({
+  orders,
+  orderId,
+}: RenderAggregatorOrderDetailsViewOptions): ReturnType<
+  typeof renderComponentViewScreen
+> {
+  const state = initialStateRamps()
+    .withOverrides({
+      fiatOrders: { orders },
+    })
+    .build();
+
+  return renderComponentViewScreen(
+    AggregatorOrderDetails,
+    { name: Routes.RAMP.ORDER_DETAILS },
+    { state },
+    { orderId },
   );
 }
 

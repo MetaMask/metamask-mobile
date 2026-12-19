@@ -35,8 +35,8 @@ const transparent = (hexColor: string) =>
   /^#[0-9a-f]{6}$/i.test(hexColor) ? `${hexColor}00` : 'transparent';
 
 /**
- * Single-select chips for an Event market section's periods (Full game, 1st
- * half, …). Scrolls horizontally when the chips overflow, with a fade over
+ * Single-select chips for an Event market section's periods (Full Game, 1st
+ * Half, …). Scrolls horizontally when the chips overflow, with a fade over
  * each edge while chips are hidden past it.
  */
 export const EventMarketPeriodChips = ({
@@ -75,7 +75,7 @@ export const EventMarketPeriodChips = ({
         value={selectedKey}
         onChange={onSelect}
         variant={FilterButtonVariant.Secondary}
-        twClassName="gap-2"
+        className="gap-2"
         onLayout={handleLayout}
         onContentSizeChange={handleContentSizeChange}
         onScroll={handleScroll}

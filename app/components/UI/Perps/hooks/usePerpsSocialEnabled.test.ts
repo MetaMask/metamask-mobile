@@ -4,10 +4,6 @@ import { getVersion } from 'react-native-device-info';
 import type { Json } from '@metamask/utils';
 import type { StateWithPartialEngine } from '../../../../selectors/featureFlagController/types';
 import { PERPS_SOCIAL_ENABLED_FLAG_KEY } from '../selectors/featureFlags';
-import {
-  SOCIAL_V1_AB_KEY,
-  SocialV1Variant,
-} from '../../../Views/SocialLeaderboard/SocialV1View/abTestConfig';
 import { usePerpsSocialEnabled } from './usePerpsSocialEnabled';
 
 jest.mock('react-redux', () => ({
@@ -22,20 +18,25 @@ jest.mock('react-native-device-info', () => ({
 const mockUseSelector = useSelector as jest.MockedFunction<typeof useSelector>;
 
 const renderWithFlags = ({
-  perpsSocialEnabled,
-  socialV1Variant,
+  perpsSocialEnabled = true,
+  socialLeaderboardEnabled,
+  perpsSocialMinimumVersion = '0.0.0',
 }: {
-  perpsSocialEnabled: boolean;
-  socialV1Variant?: SocialV1Variant;
+  perpsSocialEnabled?: boolean;
+  socialLeaderboardEnabled?: boolean;
+  perpsSocialMinimumVersion?: string;
 }) => {
   const remoteFeatureFlags: Record<string, Json> = {
     [PERPS_SOCIAL_ENABLED_FLAG_KEY]: {
       enabled: perpsSocialEnabled,
-      minimumVersion: '0.0.0',
+      minimumVersion: perpsSocialMinimumVersion,
     },
   };
-  if (socialV1Variant) {
-    remoteFeatureFlags[SOCIAL_V1_AB_KEY] = socialV1Variant;
+  if (socialLeaderboardEnabled !== undefined) {
+    remoteFeatureFlags.aiSocialLeaderboardEnabled = {
+      enabled: socialLeaderboardEnabled,
+      minimumVersion: '0.0.0',
+    };
   }
   const state: StateWithPartialEngine = {
     engine: {
@@ -58,43 +59,40 @@ describe('usePerpsSocialEnabled', () => {
     jest.mocked(getVersion).mockReturnValue('8.17.0');
   });
 
-  it('returns true when perpsSocialEnabled is on and Social V1 is in treatment', () => {
+  it('returns true when the Social kill switch is on and the app meets the Perps Social floor', () => {
+    const { result } = renderWithFlags({ socialLeaderboardEnabled: true });
+
+    expect(result.current).toBe(true);
+  });
+
+  it('ignores perpsSocialEnabled.enabled when the Social kill switch is on', () => {
     const { result } = renderWithFlags({
-      perpsSocialEnabled: true,
-      socialV1Variant: SocialV1Variant.Treatment,
+      perpsSocialEnabled: false,
+      socialLeaderboardEnabled: true,
     });
 
     expect(result.current).toBe(true);
   });
 
-  it('returns false when perpsSocialEnabled is off even if Social V1 is in treatment', () => {
+  it('returns false when the app is below perpsSocialEnabled.minimumVersion', () => {
     const { result } = renderWithFlags({
-      perpsSocialEnabled: false,
-      socialV1Variant: SocialV1Variant.Treatment,
+      socialLeaderboardEnabled: true,
+      perpsSocialMinimumVersion: '99.0.0',
     });
 
     expect(result.current).toBe(false);
   });
 
-  it('returns false when Social V1 is in control even if perpsSocialEnabled is on', () => {
+  it('returns false when the Social kill switch is off even if perpsSocialEnabled is on', () => {
     const { result } = renderWithFlags({
       perpsSocialEnabled: true,
-      socialV1Variant: SocialV1Variant.Control,
+      socialLeaderboardEnabled: false,
     });
 
     expect(result.current).toBe(false);
   });
 
-  it('returns false when perpsSocialEnabled is off and Social V1 is in control', () => {
-    const { result } = renderWithFlags({
-      perpsSocialEnabled: false,
-      socialV1Variant: SocialV1Variant.Control,
-    });
-
-    expect(result.current).toBe(false);
-  });
-
-  it('returns false when Social V1 is unresolved even if perpsSocialEnabled is on', () => {
+  it('returns false when the Social kill switch is unset', () => {
     const { result } = renderWithFlags({ perpsSocialEnabled: true });
 
     expect(result.current).toBe(false);

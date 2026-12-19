@@ -18,7 +18,14 @@ import {
   TextVariant,
   FontWeight,
 } from '@metamask/design-system-react-native';
-import { getPerpsDisplaySymbol } from '@metamask/perps-controller';
+import {
+  calculateOrderBookAggregationParams,
+  getPerpsDisplaySymbol,
+  getPerpsOrderBookPriceFormat,
+  groupOrderBook,
+  type PerpsOrderBookPriceFormat,
+  type PerpsProviderType,
+} from '@metamask/perps-controller';
 import { AnimationDuration } from '@metamask/design-tokens';
 import React, {
   useCallback,
@@ -27,9 +34,15 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Pressable, View } from 'react-native';
+import {
+  Animated as NativeAnimated,
+  Easing,
+  Pressable,
+  View,
+} from 'react-native';
 import Animated, {
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
@@ -37,6 +50,8 @@ import { strings } from '../../../../../../../locales/i18n';
 import { useHaptics } from '../../../../../../util/haptics';
 import { useTheme } from '../../../../../../util/theme';
 import { PerpsProMarketViewSelectorsIDs } from '../../../Perps.testIds';
+import { useNetworkTier } from '../../../../../../hooks/useNetworkTier';
+import { getHardwareTier } from '../../../../../../util/deviceCapability';
 import {
   usePerpsLiveOrderBook,
   type OrderBookLevel,
@@ -50,40 +65,48 @@ import {
 } from '../../../hooks/usePerpsProOrderBookPosition';
 import {
   formatPerpsFiat,
+  formatPerpsOrderBookPrice,
   PRICE_RANGES_UNIVERSAL,
 } from '../../../utils/formatUtils';
 import {
-  calculateAggregationParams,
   calculateGroupingOptions,
+  selectDefaultGrouping,
   formatColumnValue,
-  formatOrderBookPrice,
   formatSpreadPercent,
   getDepthRatio,
   getDepthWidth,
-  getOrderBookPriceFormat,
   getOrderBookPriceValue,
-  groupOrderBook,
-  FAST_ORDER_BOOK_LEVELS,
+  getProOrderBookCadence,
+  isSameOrderBookLevel,
   ORDER_BOOK_AGGREGATED_LEVELS,
-  selectDefaultGrouping,
   type OrderBookListCurrency,
   type OrderBookListMetric,
-  type OrderBookPriceFormat,
 } from '../../../utils/orderBookGrouping';
 import {
   getPerpsOrderBookSizeOnClickPreference,
   setPerpsOrderBookSizeOnClickPreference,
 } from '../../../utils/perpsOrderBookSizeOnClickStorage';
+import { isServerAggregatedOrderBookRoute } from '../../../services/aggregatedOrderBookConnection';
 import PerpsProOrderBookConfigSheet from './PerpsProOrderBookConfigSheet';
 import styles from './PerpsProOrderBookPanel.styles';
 
 const DEPTH_BAR_OPACITY = 0.15;
+
+/**
+ * Rows rendered per side of the ladder, for every venue, so the ladder
+ * (asks + spread + bids) is about as tall as the order form beside it. This is
+ * a display cap applied after grouping, not a request depth: venues grouped
+ * client-side need the deeper raw book to fill these rows.
+ */
+const PRO_ORDER_BOOK_LADDER_LEVELS = 5;
 
 type OrderBookViewMode = 'default' | 'buy' | 'sell';
 
 export interface PerpsProOrderBookPanelProps {
   /** Market symbol (e.g. 'BTC', 'xyz:TSLA'). */
   symbol: string;
+  /** Venue whose book to show. Omit to follow the default venue. */
+  providerId?: PerpsProviderType;
   /**
    * Fallback mid/market price used to derive grouping options before the raw
    * order book produces its own mid.
@@ -135,10 +158,12 @@ interface OrderBookRowProps {
   depthMax: number;
   depthBarColor: string;
   szDecimals?: number;
-  priceFormat: OrderBookPriceFormat | null;
+  priceFormat: PerpsOrderBookPriceFormat | null;
   onSelectPrice?: (price: string, size: string) => void;
   /** Side the order-book column is pinned to; mirrors the row when 'left'. */
   layout: PerpsProOrderBookPosition;
+  /** Whether depth bar changes animate (off on low-end, slow-network devices). */
+  animateDepth: boolean;
   testID: string;
 }
 
@@ -153,6 +178,7 @@ const OrderBookRow = ({
   priceFormat,
   onSelectPrice,
   layout,
+  animateDepth,
   testID,
 }: OrderBookRowProps) => {
   const isMirrored = layout === 'left';
@@ -162,18 +188,25 @@ const OrderBookRow = ({
 
   // Ladder rows are reused positionally across live ticks (see key comment
   // below), so this same instance's width target changes as new data
-  // arrives — animate that change instead of snapping the bar.
-  const depthWidthSv = useSharedValue(depthWidth);
+  // arrives — animate that change instead of snapping the bar. The native
+  // driver scales the bar on the UI thread; a JS-driven animation committed
+  // the whole shadow tree on every frame, and a live book keeps several bars
+  // animating at once. The lazy initializer creates the value once per row.
+  const [depthScale] = useState(
+    () => new NativeAnimated.Value(depthWidth / 100),
+  );
   useEffect(() => {
-    depthWidthSv.value = withTiming(depthWidth, {
-      duration: AnimationDuration.Fast,
+    const animation = NativeAnimated.timing(depthScale, {
+      toValue: depthWidth / 100,
+      duration: animateDepth ? AnimationDuration.Fast : 0,
+      easing: Easing.inOut(Easing.quad),
+      useNativeDriver: true,
     });
-  }, [depthWidth, depthWidthSv]);
-  const depthBarAnimatedStyle = useAnimatedStyle(() => ({
-    width: `${depthWidthSv.value}%`,
-  }));
+    animation.start();
+    return () => animation.stop();
+  }, [animateDepth, depthWidth, depthScale]);
 
-  const priceLabel = formatOrderBookPrice(level.price, priceFormat);
+  const priceLabel = formatPerpsOrderBookPrice(level.price, priceFormat);
 
   const priceCell = (
     <Text
@@ -182,9 +215,7 @@ const OrderBookRow = ({
       fontWeight={FontWeight.Medium}
       color={sideColor}
       numberOfLines={1}
-      twClassName={
-        isMirrored ? PRICE_COLUMN_CLASS_MIRRORED : PRICE_COLUMN_CLASS
-      }
+      className={isMirrored ? PRICE_COLUMN_CLASS_MIRRORED : PRICE_COLUMN_CLASS}
       testID={`${testID}-price`}
     >
       {priceLabel}
@@ -197,9 +228,7 @@ const OrderBookRow = ({
       fontWeight={FontWeight.Medium}
       color={sideColor}
       numberOfLines={1}
-      twClassName={
-        isMirrored ? VALUE_COLUMN_CLASS_MIRRORED : VALUE_COLUMN_CLASS
-      }
+      className={isMirrored ? VALUE_COLUMN_CLASS_MIRRORED : VALUE_COLUMN_CLASS}
       testID={`${testID}-value`}
     >
       {formatColumnValue(level, currency, metric, szDecimals)}
@@ -209,16 +238,16 @@ const OrderBookRow = ({
 
   const content = (
     <>
-      <Animated.View
+      <NativeAnimated.View
         pointerEvents="none"
         testID={`${testID}-depth-bar`}
         style={[
           styles.depthBar,
           isMirrored ? styles.depthBarFromLeft : styles.depthBarFromRight,
-          depthBarAnimatedStyle,
           {
             backgroundColor: depthBarColor,
             opacity: DEPTH_BAR_OPACITY,
+            transform: [{ scaleX: depthScale }],
           },
         ]}
       />
@@ -240,7 +269,7 @@ const OrderBookRow = ({
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="relative h-full gap-2"
+          className="relative h-full gap-2"
         >
           {content}
         </Box>
@@ -252,13 +281,32 @@ const OrderBookRow = ({
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      twClassName="relative h-8 gap-2"
+      className="relative h-8 gap-2"
       testID={testID}
     >
       {content}
     </Box>
   );
 };
+
+const areOrderBookRowPropsEqual = (
+  previous: OrderBookRowProps,
+  next: OrderBookRowProps,
+): boolean => {
+  const { level: previousLevel, ...previousRest } = previous;
+  const { level: nextLevel, ...nextRest } = next;
+  return (
+    isSameOrderBookLevel(previousLevel, nextLevel) &&
+    (Object.keys(nextRest) as (keyof typeof nextRest)[]).every(
+      (key) => previousRest[key] === nextRest[key],
+    )
+  );
+};
+
+const MemoizedOrderBookRow = React.memo(
+  OrderBookRow,
+  areOrderBookRowPropsEqual,
+);
 
 /**
  * Buy/sell depth-ratio bars. Widths animate on change instead of snapping,
@@ -269,23 +317,23 @@ const DepthRatioBars = ({
   sellPercent,
   buyColor,
   sellColor,
+  animate,
 }: {
   buyPercent: number;
   sellPercent: number;
   buyColor: string;
   sellColor: string;
+  /** Whether changes animate; same policy as the ladder depth bars. */
+  animate: boolean;
 }) => {
   const buyPercentSv = useSharedValue(buyPercent);
   const sellPercentSv = useSharedValue(sellPercent);
 
   useEffect(() => {
-    buyPercentSv.value = withTiming(buyPercent, {
-      duration: AnimationDuration.Fast,
-    });
-    sellPercentSv.value = withTiming(sellPercent, {
-      duration: AnimationDuration.Fast,
-    });
-  }, [buyPercent, sellPercent, buyPercentSv, sellPercentSv]);
+    const duration = animate ? AnimationDuration.Fast : 0;
+    buyPercentSv.value = withTiming(buyPercent, { duration });
+    sellPercentSv.value = withTiming(sellPercent, { duration });
+  }, [animate, buyPercent, sellPercent, buyPercentSv, sellPercentSv]);
 
   const buyBarStyle = useAnimatedStyle(() => ({
     width: `${buyPercentSv.value}%`,
@@ -329,7 +377,7 @@ const OrderBookViewIcon = ({
   const widths = [18, 14, 10, 6] as const;
 
   return (
-    <Box flexDirection={BoxFlexDirection.Column} twClassName="gap-0.5">
+    <Box flexDirection={BoxFlexDirection.Column} className="gap-0.5">
       {widths.map((width, index) => (
         <View
           key={width}
@@ -348,12 +396,13 @@ const OrderBookViewIcon = ({
 
 /**
  * Skeleton ladder matching loaded layout: 5 ask rows + spread + 5 bid rows +
- * depth-ratio footer (Hyperliquid fast book ≤5 levels/side). Keeps header /
- * column chrome mounted so height stays stable while data loads.
+ * depth-ratio footer. Keeps header / column chrome mounted so height stays
+ * stable while data loads.
  */
 const OrderBookLadderSkeleton = ({ testID }: { testID: string }) => {
   const rowIndexes = useMemo(
-    () => Array.from({ length: FAST_ORDER_BOOK_LEVELS }, (_, index) => index),
+    () =>
+      Array.from({ length: PRO_ORDER_BOOK_LADDER_LEVELS }, (_, index) => index),
     [],
   );
 
@@ -382,7 +431,7 @@ const OrderBookLadderSkeleton = ({ testID }: { testID: string }) => {
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
         justifyContent={BoxJustifyContent.End}
-        twClassName="h-8"
+        className="h-8"
       >
         <Skeleton height={12} width="48%" />
       </Box>
@@ -401,15 +450,12 @@ const OrderBookLadderSkeleton = ({ testID }: { testID: string }) => {
         </Box>
       ))}
 
-      <Box
-        flexDirection={BoxFlexDirection.Column}
-        twClassName="gap-1 pt-2 pb-1"
-      >
-        <Skeleton height={4} width="100%" twClassName="rounded-full" />
+      <Box flexDirection={BoxFlexDirection.Column} className="gap-1 pb-1 pt-2">
+        <Skeleton height={4} width="100%" className="rounded-full" />
         <Box
           flexDirection={BoxFlexDirection.Row}
           justifyContent={BoxJustifyContent.Between}
-          twClassName="w-full"
+          className="w-full"
         >
           <Skeleton height={12} width={52} />
           <Skeleton height={12} width={52} />
@@ -428,6 +474,7 @@ const OrderBookLadderSkeleton = ({ testID }: { testID: string }) => {
  */
 const PerpsProOrderBookPanel = ({
   symbol,
+  providerId,
   marketPrice,
   szDecimals,
   isMarketContextReady = true,
@@ -466,7 +513,10 @@ const PerpsProOrderBookPanel = ({
     setIsConfigOpen(true);
   }, [playSelection]);
 
-  const { savedGrouping, saveGrouping } = usePerpsOrderBookGrouping(symbol);
+  const { savedGrouping, saveGrouping } = usePerpsOrderBookGrouping(
+    symbol,
+    providerId,
+  );
   const { orderBookPosition, setOrderBookPosition } =
     usePerpsProOrderBookPosition();
   const [selectedGrouping, setSelectedGrouping] = useState<number | null>(
@@ -502,15 +552,29 @@ const PerpsProOrderBookPanel = ({
     viewModeAccessibilityValue = strings('perps.order_book.view_mode_asks');
   }
 
+  // UX matrix (app/util/deviceCapability/README.md): the tiers are read
+  // separately, and a `null` tier keeps the product default.
+  const networkTier = useNetworkTier();
+  const bookCadence = getProOrderBookCadence({
+    hardwareTier: getHardwareTier(),
+    networkTier,
+  });
+  // RN Animated ignores the system Reduce Motion setting, so snap the depth
+  // bars ourselves when it is on.
+  const reduceMotion = useReducedMotion();
+  const animateDepth = bookCadence.animateDepth && !reduceMotion;
+
   // Raw, full-precision book — mid price + spread (shared controller socket).
   const { orderBook: rawOrderBook, dataSymbol: rawOrderBookSymbol } =
     usePerpsLiveOrderBook({
       symbol,
+      providerId,
       enabled: Boolean(symbol) && isMarketContextReady,
       resetKey: marketContextKey,
       // Leave nSigFigs at default 5 / no mantissa so this stays full-precision
       // relative to the aggregated channel's coarser grouping.
       levels: ORDER_BOOK_AGGREGATED_LEVELS,
+      throttleMs: bookCadence.throttleMs,
     });
 
   const midPriceValue = useMemo<number | null>(() => {
@@ -526,8 +590,10 @@ const PerpsProOrderBookPanel = ({
     return null;
   }, [marketPrice, rawOrderBook?.midPrice, rawOrderBookSymbol, symbol]);
 
+  // No mid price, no ladder: a ladder derived from 0 is the wrong scale.
   const groupingOptions = useMemo(
-    () => calculateGroupingOptions(midPriceValue ?? 0),
+    () =>
+      midPriceValue === null ? [] : calculateGroupingOptions(midPriceValue),
     [midPriceValue],
   );
 
@@ -553,15 +619,38 @@ const PerpsProOrderBookPanel = ({
     if (!currentGrouping || !midPriceValue) {
       return { nSigFigs: 5 as const };
     }
-    return calculateAggregationParams(currentGrouping, midPriceValue);
+    return calculateOrderBookAggregationParams(currentGrouping, midPriceValue);
   }, [currentGrouping, midPriceValue]);
 
   // One shared price format for the whole ladder, derived from the grouping
-  // step — see `getOrderBookPriceFormat` for why per-row magnitude formatting
-  // is not usable here.
-  const priceFormat = useMemo(
-    () => getOrderBookPriceFormat(currentGrouping, midPriceValue, szDecimals),
+  // step — see Core's `getPerpsOrderBookPriceFormat` for why per-row magnitude
+  // formatting is not usable here.
+  const computedPriceFormat = useMemo(
+    () =>
+      getPerpsOrderBookPriceFormat(currentGrouping, {
+        midPrice: midPriceValue,
+        szDecimals,
+      }),
     [currentGrouping, midPriceValue, szDecimals],
+  );
+  // Ladder rows compare props by identity. The mid price moves on most ticks
+  // while the format's figures stay the same, so keep one object until they
+  // change; a new object every tick re-rendered every row.
+  const priceDivisor = computedPriceFormat?.divisor;
+  const priceSuffix = computedPriceFormat?.suffix;
+  const priceDecimals = computedPriceFormat?.decimals;
+  const priceFormat = useMemo<PerpsOrderBookPriceFormat | null>(
+    () =>
+      priceDivisor === undefined ||
+      priceSuffix === undefined ||
+      priceDecimals === undefined
+        ? null
+        : {
+            divisor: priceDivisor,
+            suffix: priceSuffix,
+            decimals: priceDecimals,
+          },
+    [priceDivisor, priceSuffix, priceDecimals],
   );
 
   const handleSelectPrice = useCallback(
@@ -594,12 +683,14 @@ const PerpsProOrderBookPanel = ({
     reconnect,
   } = usePerpsLiveOrderBook({
     symbol,
+    providerId,
     channel: 'orderBookAggregated',
     enabled: Boolean(symbol) && isMarketContextReady,
     resetKey: marketContextKey,
     levels: ORDER_BOOK_AGGREGATED_LEVELS,
     nSigFigs: aggregationParams.nSigFigs,
     mantissa: aggregationParams.mantissa,
+    throttleMs: bookCadence.throttleMs,
   });
 
   const grouped = useMemo(
@@ -607,11 +698,13 @@ const PerpsProOrderBookPanel = ({
       aggregatedOrderBook
         ? groupOrderBook(
             aggregatedOrderBook,
-            null,
-            ORDER_BOOK_AGGREGATED_LEVELS,
+            isServerAggregatedOrderBookRoute(providerId)
+              ? null
+              : currentGrouping,
+            PRO_ORDER_BOOK_LADDER_LEVELS,
           )
         : null,
-    [aggregatedOrderBook],
+    [aggregatedOrderBook, providerId, currentGrouping],
   );
 
   const readinessBaselineRef = useRef({
@@ -761,7 +854,7 @@ const PerpsProOrderBookPanel = ({
       fontWeight={FontWeight.Medium}
       color={TextColor.TextAlternative}
       numberOfLines={1}
-      twClassName={isLadderMirrored ? 'flex-1 text-right' : 'flex-1'}
+      className={isLadderMirrored ? 'flex-1 text-right' : 'flex-1'}
       testID={`${testID}-column-header-price`}
     >
       {strings('perps.order_book.price')}
@@ -774,7 +867,7 @@ const PerpsProOrderBookPanel = ({
       fontWeight={FontWeight.Medium}
       color={TextColor.TextAlternative}
       numberOfLines={1}
-      twClassName={isLadderMirrored ? 'shrink-0' : 'shrink-0 text-right'}
+      className={isLadderMirrored ? 'shrink-0' : 'shrink-0 text-right'}
       testID={`${testID}-column-header-value`}
     >
       {`${metricLabel} (${unitLabel})`}
@@ -789,7 +882,7 @@ const PerpsProOrderBookPanel = ({
       testID={testID}
       flexDirection={BoxFlexDirection.Column}
       collapsable={false}
-      twClassName="w-full py-2"
+      className="w-full py-2"
     >
       {/* Header: collapse stays on the leading edge while settings stays flush
           with the ladder's trailing edge. */}
@@ -797,7 +890,7 @@ const PerpsProOrderBookPanel = ({
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
         justifyContent={BoxJustifyContent.Between}
-        twClassName="pb-1"
+        className="pb-1"
         testID={`${testID}-header`}
         accessible={false}
       >
@@ -835,7 +928,7 @@ const PerpsProOrderBookPanel = ({
           ) : null}
         </Box>
         <Box
-          twClassName="-mr-1"
+          className="-mr-1"
           testID={`${testID}-header-trailing`}
           accessible={false}
         >
@@ -852,7 +945,7 @@ const PerpsProOrderBookPanel = ({
       {/* Column headers, mirrored with the ladder rows below. */}
       <Box
         flexDirection={BoxFlexDirection.Row}
-        twClassName="gap-2 pb-1"
+        className="gap-2 pb-1"
         testID={`${testID}-column-headers`}
       >
         {columnHeaders}
@@ -866,13 +959,13 @@ const PerpsProOrderBookPanel = ({
           flexDirection={BoxFlexDirection.Column}
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Center}
-          twClassName="gap-3 px-2 py-8"
+          className="gap-3 px-2 py-8"
           testID={hasConnectionError ? `${testID}-connection-error` : undefined}
         >
           <Text
             variant={TextVariant.BodySm}
             color={TextColor.TextAlternative}
-            twClassName="text-center"
+            className="text-center"
           >
             {placeholderMessage}
           </Text>
@@ -892,7 +985,7 @@ const PerpsProOrderBookPanel = ({
           {showAsks && (
             <Box flexDirection={BoxFlexDirection.Column}>
               {reversedAsks.map((level, index) => (
-                <OrderBookRow
+                <MemoizedOrderBookRow
                   // Key by ladder rank, not price — positional slots reused
                   // across live ticks avoid remounts (same as Extension).
                   // eslint-disable-next-line react/no-array-index-key
@@ -907,6 +1000,7 @@ const PerpsProOrderBookPanel = ({
                   priceFormat={priceFormat}
                   onSelectPrice={rowSelectPrice}
                   layout={orderBookPosition}
+                  animateDepth={animateDepth}
                   testID={`${testID}-ask-row-${index}`}
                 />
               ))}
@@ -920,7 +1014,7 @@ const PerpsProOrderBookPanel = ({
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="h-8"
+            className="h-8"
             testID={`${testID}-spread`}
           >
             {spreadDisplay ? (
@@ -929,7 +1023,7 @@ const PerpsProOrderBookPanel = ({
                 fontWeight={FontWeight.Medium}
                 color={TextColor.TextDefault}
                 numberOfLines={1}
-                twClassName="flex-1 text-right"
+                className="flex-1 text-right"
                 accessibilityLabel={strings('perps.order_book.spread_value', {
                   value: spreadDisplay,
                 })}
@@ -942,7 +1036,7 @@ const PerpsProOrderBookPanel = ({
           {showBids && (
             <Box flexDirection={BoxFlexDirection.Column}>
               {grouped.bids.map((level, index) => (
-                <OrderBookRow
+                <MemoizedOrderBookRow
                   // eslint-disable-next-line react/no-array-index-key
                   key={`bid-${index}`}
                   level={level}
@@ -955,6 +1049,7 @@ const PerpsProOrderBookPanel = ({
                   priceFormat={priceFormat}
                   onSelectPrice={rowSelectPrice}
                   layout={orderBookPosition}
+                  animateDepth={animateDepth}
                   testID={`${testID}-bid-row-${index}`}
                 />
               ))}
@@ -967,13 +1062,13 @@ const PerpsProOrderBookPanel = ({
       {depthRatio ? (
         <Box
           flexDirection={BoxFlexDirection.Column}
-          twClassName="gap-1 pt-2 pb-1"
+          className="gap-1 pb-1 pt-2"
           testID={`${testID}-ratio`}
         >
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="w-full gap-1"
+            className="w-full gap-1"
             accessibilityLabel={strings('perps.order_book.depth_ratio', {
               buy: String(depthRatio.buyPercent),
               sell: String(depthRatio.sellPercent),
@@ -984,6 +1079,7 @@ const PerpsProOrderBookPanel = ({
               sellPercent={depthRatio.sellPercent}
               buyColor={buyColor}
               sellColor={sellColor}
+              animate={animateDepth}
             />
           </Box>
           {/* Figma renders the buy/sell sides as "+ 80%" / "− 20%" rather than
@@ -993,12 +1089,12 @@ const PerpsProOrderBookPanel = ({
           <Box
             flexDirection={BoxFlexDirection.Row}
             justifyContent={BoxJustifyContent.Between}
-            twClassName="w-full"
+            className="w-full"
           >
             <Box
               flexDirection={BoxFlexDirection.Row}
               alignItems={BoxAlignItems.Center}
-              twClassName="gap-0.5"
+              className="gap-0.5"
               accessible
               accessibilityLabel={strings('perps.order_book.buy_percent', {
                 percent: String(depthRatio.buyPercent),
@@ -1021,7 +1117,7 @@ const PerpsProOrderBookPanel = ({
             <Box
               flexDirection={BoxFlexDirection.Row}
               alignItems={BoxAlignItems.Center}
-              twClassName="gap-0.5"
+              className="gap-0.5"
               accessible
               accessibilityLabel={strings('perps.order_book.sell_percent', {
                 percent: String(depthRatio.sellPercent),

@@ -95,6 +95,9 @@ const baseControllerValue: ReturnType<typeof useRampsController> = {
   selectedProvider: null,
   setSelectedProvider: jest.fn(),
   setSelectedProviderForAsset: jest.fn(),
+  selectProviderForAsset: jest.fn(),
+  controllerProviders: [],
+  previouslyUsedProviderIds: [],
   providers: mockProviders,
   providersLoading: false,
   providersError: null,
@@ -385,6 +388,7 @@ describe('useHeadlessBuy', () => {
         setSelectedToken: jest.fn(),
         setSelectedProvider: jest.fn(),
         setSelectedProviderForAsset: jest.fn(),
+        selectProviderForAsset: jest.fn(),
         setSelectedPaymentMethod: jest.fn(),
       };
       (useRampsController as jest.Mock).mockReturnValue({
@@ -406,7 +410,11 @@ describe('useHeadlessBuy', () => {
       );
     });
 
-    it('selects the catalog asset id when the caller id differs only by EVM hex case', () => {
+    it('forwards the raw caller asset id to setSelectedToken (the controller canonicalizes)', () => {
+      // Previously the hook pre-resolved the caller id to the catalog spelling.
+      // Now it passes the raw id straight through: RampsController.setSelectedToken
+      // does the case-insensitive ERC-20 (and native slip44) resolution at its
+      // own boundary, so a lowercase caller id still selects the catalog token.
       const checksummed =
         'eip155:143/erc20:0xacA92E438df0B2401fF60dA7E4337B687a2435DA';
       const setSelectedToken = jest.fn();
@@ -428,7 +436,7 @@ describe('useHeadlessBuy', () => {
           buildCallbacks(),
         );
       });
-      expect(setSelectedToken).toHaveBeenCalledWith(checksummed);
+      expect(setSelectedToken).toHaveBeenCalledWith(checksummed.toLowerCase());
     });
 
     it('reports onError and does not open a session when token selection throws', () => {

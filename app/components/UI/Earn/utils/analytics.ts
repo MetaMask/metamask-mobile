@@ -1,9 +1,11 @@
 import { toHex, isEqualCaseInsensitive } from '@metamask/controller-utils';
 import { isNonEvmChainId } from '../../../../core/Multichain/utils';
-import { Hex, Json } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
+import { Json } from '@metamask/type-utils';
 import { TransactionMeta } from '@metamask/transaction-controller';
 import { TransactionPayQuote } from '@metamask/transaction-pay-controller';
 import type { DeepSnakeCaseKeys } from './analytics.types';
+import { decodeEvmAssetId } from '../../../../util/transactions/payment-token';
 
 /**
  * Formats a chain ID for analytics tracking.
@@ -65,9 +67,11 @@ export function getMusdConversionQuoteTrackingData(
   const quote = quotes?.[0];
   const quoteRequest = quote?.request;
 
-  const quotePaymentChainId = quoteRequest?.sourceChainId;
+  const quoteSourceAsset =
+    quoteRequest && decodeEvmAssetId(quoteRequest.sourceAssetId);
+  const quotePaymentChainId = quoteSourceAsset?.chainId;
   const quoteOutputChainId = quoteRequest?.targetChainId;
-  const quotePaymentTokenAddress = quoteRequest?.sourceTokenAddress;
+  const quotePaymentTokenAddress = quoteSourceAsset?.address;
   const quoteOutputTokenAddress = quoteRequest?.targetTokenAddress;
 
   const quoteIsSameChain =

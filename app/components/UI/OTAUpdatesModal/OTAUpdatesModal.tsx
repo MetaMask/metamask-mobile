@@ -16,6 +16,7 @@ import Routes from '../../../constants/navigation/Routes';
 import Logger from '../../../util/Logger';
 import { useAssetFromTheme } from '../../../util/theme';
 import { MetaMetricsEvents } from '../../../core/Analytics';
+import { flagNextStartupAsJsReload } from '../../../core/Performance/startupStageSpans';
 import generateDeviceAnalyticsMetaData from '../../../util/metrics';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import BottomSheet, {
@@ -71,6 +72,7 @@ const OTAUpdatesModal = () => {
 
       if (Platform.OS === 'ios') {
         try {
+          flagNextStartupAsJsReload();
           await reloadAsync();
         } catch (error) {
           Logger.error(
@@ -101,7 +103,7 @@ const OTAUpdatesModal = () => {
       <HeaderStandardGlass
         isFloating={false}
         isGlass={isGlassHeader}
-        twClassName="px-4"
+        className="px-4"
         onClose={() => dismissBottomSheet()}
         closeButtonProps={{ testID: 'close-button' }}
       >
@@ -111,9 +113,9 @@ const OTAUpdatesModal = () => {
           resizeMode="contain"
         />
       </HeaderStandardGlass>
-      <Box twClassName="px-6 pt-2 items-center">
-        <Box twClassName="items-center py-6">
-          <Box twClassName="items-center mb-6">
+      <Box className="items-center px-6 pt-2">
+        <Box className="items-center py-6">
+          <Box className="mb-6 items-center">
             <Image
               source={foxLogo}
               style={tw.style('w-[100px] h-[100px]')}
@@ -131,9 +133,9 @@ const OTAUpdatesModal = () => {
             {description}
           </Text>
         </Box>
-        <Box twClassName="w-full pb-4">
+        <Box className="w-full pb-4">
           <Button
-            twClassName="w-full"
+            className="w-full"
             size={ButtonSize.Lg}
             variant={ButtonVariant.Primary}
             onPress={onPress}

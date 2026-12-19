@@ -2,6 +2,9 @@ export { getEventCardLiveMarketIds } from './getEventCardLiveMarketIds';
 export { EventCardGame } from './EventCardGame';
 export type { EventCardGameProps, EventCardGameVariant } from './EventCardGame';
 export { EventCardStandard } from './EventCardStandard';
+export { EventCardTestIds } from './EventCard.testIds';
+export { EventCardUpDown } from './EventCardUpDown';
+export type { EventCardUpDownProps } from './EventCardUpDown';
 export type {
   EventCardStandardProps,
   EventCardStandardVariant,

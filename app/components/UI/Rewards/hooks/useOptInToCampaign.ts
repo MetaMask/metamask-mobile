@@ -2,7 +2,9 @@ import { useCallback, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import Engine from '../../../../core/Engine';
 import { selectRewardsSubscriptionId } from '../../../../selectors/rewards';
+import { selectProfileControllerProfile } from '../../../../selectors/profileController';
 import { setCampaignParticipantStatus } from '../../../../reducers/rewards';
+import { getCampaignOptInErrorMessage } from '../utils/campaignOptInErrorMessage';
 import type { CampaignParticipantStatusDto } from '../../../../core/Engine/controllers/rewards-controller/types';
 
 export interface UseOptInToCampaignResult {
@@ -23,6 +25,8 @@ export interface UseOptInToCampaignResult {
  */
 export const useOptInToCampaign = (): UseOptInToCampaignResult => {
   const subscriptionId = useSelector(selectRewardsSubscriptionId);
+  const profileUsername =
+    useSelector(selectProfileControllerProfile)?.username?.trim() || undefined;
   const dispatch = useDispatch();
   const [isOptingIn, setIsOptingIn] = useState(false);
   const [optInError, setOptInError] = useState<string | undefined>(undefined);
@@ -38,11 +42,18 @@ export const useOptInToCampaign = (): UseOptInToCampaignResult => {
       try {
         setIsOptingIn(true);
         setOptInError(undefined);
-        const result = await Engine.controllerMessenger.call(
-          'RewardsController:optInToCampaign',
-          campaignId,
-          subscriptionId,
-        );
+        const result = profileUsername
+          ? await Engine.controllerMessenger.call(
+              'RewardsController:optInToCampaign',
+              campaignId,
+              subscriptionId,
+              profileUsername,
+            )
+          : await Engine.controllerMessenger.call(
+              'RewardsController:optInToCampaign',
+              campaignId,
+              subscriptionId,
+            );
         dispatch(
           setCampaignParticipantStatus({
             subscriptionId,
@@ -52,15 +63,13 @@ export const useOptInToCampaign = (): UseOptInToCampaignResult => {
         );
         return result;
       } catch (error) {
-        const message =
-          error instanceof Error ? error.message : 'Opt-in failed';
-        setOptInError(message);
+        setOptInError(getCampaignOptInErrorMessage(error));
         throw error;
       } finally {
         setIsOptingIn(false);
       }
     },
-    [dispatch, subscriptionId],
+    [dispatch, profileUsername, subscriptionId],
   );
 
   const clearOptInError = useCallback(() => setOptInError(undefined), []);

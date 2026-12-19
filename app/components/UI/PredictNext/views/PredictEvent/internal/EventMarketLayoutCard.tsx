@@ -3,7 +3,7 @@ import { DevLogger } from '../../../../../../core/SDKConnect/utils/DevLogger';
 import { strings } from '../../../../../../../locales/i18n';
 import { useTheme } from '../../../../../../util/theme';
 import { PREDICT_MARKET_TYPES } from '../../../constants';
-import { useGameTeamColors } from '../../../events/game';
+import { getGameOutcomeLabel, useGameTeamColors } from '../../../events/game';
 import {
   ChoiceMarketGroupCard,
   MarketStandardCard,
@@ -17,11 +17,14 @@ import type {
   PredictMarket,
   PredictOutcome,
 } from '../../../types';
+import type { TeamLogoVariant } from '../../../events/shared/ui';
 import type { MarketLayoutCard } from './createMarketLayoutProjection';
 
 export interface EventMarketLayoutCardProps {
   card: MarketLayoutCard;
   game?: PredictGame;
+  /** `flag` for tennis Players. Defaults to Team logos. */
+  logoVariant?: TeamLogoVariant;
   /** The line chosen in this card's picker, if any. */
   selectedMarketId?: PredictMarket['id'];
   onSelectMarket: (groupKey: string, marketId: PredictMarket['id']) => void;
@@ -37,7 +40,7 @@ const StandardCards = ({
   markets: readonly PredictMarket[];
   onOrder: EventMarketLayoutCardProps['onOrder'];
   onRulesPress: EventMarketLayoutCardProps['onRulesPress'];
-}) => (
+}): React.ReactElement => (
   <>
     {markets.map((market) => (
       <MarketStandardCard
@@ -59,7 +62,7 @@ const UnknownLineCards = ({
   markets: readonly PredictMarket[];
   onOrder: EventMarketLayoutCardProps['onOrder'];
   onRulesPress: EventMarketLayoutCardProps['onRulesPress'];
-}) => {
+}): React.ReactElement => {
   useEffect(() => {
     DevLogger.log(
       `[PredictNext] No card for marketType "${marketType}"; showing its lines as standard cards`,
@@ -117,14 +120,15 @@ const LabelledChoiceCard = ({
   title?: string;
   game?: PredictGame;
   onOrder: EventMarketLayoutCardProps['onOrder'];
-}) => {
+  onRulesPress: EventMarketLayoutCardProps['onRulesPress'];
+}): React.ReactElement => {
   const { colors } = useTheme();
   const teamColors = useGameTeamColors(game);
   const describeRow = useCallback(
     (_market: PredictMarket, yes: PredictOutcome) => {
       const selection = yes.gameSelection;
       return {
-        label: yes.label,
+        label: getGameOutcomeLabel(yes),
         color:
           game && (selection === 'home' || selection === 'away')
             ? teamColors[selection]
@@ -171,97 +175,118 @@ export const getLayoutCardMarketIds = (
 };
 
 /**
- * Renders one projected card with the component for its group's shape. Line
- * pickers have no title or rules button: the section header names them. A
- * threshold picker is the exception: it's titled with its label and line.
+ * Renders each projected card with the component for its group's shape.
+ * Game Lines rules open from Outcome labels; a team total's title names the
+ * Team but stays inert. A threshold picker opens rules from its title.
  */
-export const EventMarketLayoutCard = ({
-  card,
-  game,
-  selectedMarketId,
-  onSelectMarket,
-  onOrder,
-  onRulesPress,
-}: EventMarketLayoutCardProps) => {
-  if (card.type === 'standard') {
-    return (
-      <MarketStandardCard
-        market={card.market}
-        onOrder={onOrder}
-        onRulesPress={onRulesPress}
-      />
-    );
-  }
-
-  if (card.type === 'choice') {
-    const label = card.markets.find((market) => market.group?.label)?.group
-      ?.label;
-    if (label === undefined && !game) {
+export const EventMarketLayoutCard = React.memo(
+  ({
+    card,
+    game,
+    logoVariant,
+    selectedMarketId,
+    onSelectMarket,
+    onOrder,
+    onRulesPress,
+  }: EventMarketLayoutCardProps): React.ReactElement => {
+    if (card.type === 'standard') {
       return (
-        <StandardCards
-          markets={card.markets}
+        <MarketStandardCard
+          market={card.market}
           onOrder={onOrder}
           onRulesPress={onRulesPress}
         />
       );
     }
-    if (label === undefined && game && isMoneyline(card.markets)) {
+
+    if (card.type === 'choice') {
+      const label = card.markets.find((market) => market.group?.label)?.group
+        ?.label;
+      if (label === undefined && !game) {
+        return (
+          <StandardCards
+            markets={card.markets}
+            onOrder={onOrder}
+            onRulesPress={onRulesPress}
+          />
+        );
+      }
+      if (label === undefined && game && isMoneyline(card.markets)) {
+        return (
+          <MoneylineMarketGroupCard
+            groupKey={card.key}
+            markets={card.markets}
+            game={game}
+            logoVariant={logoVariant}
+            onOrder={onOrder}
+            onRulesPress={onRulesPress}
+          />
+        );
+      }
       return (
-        <MoneylineMarketGroupCard
+        <LabelledChoiceCard
           groupKey={card.key}
           markets={card.markets}
+          title={label}
           game={game}
-          onOrder={onOrder}
-        />
-      );
-    }
-    return (
-      <LabelledChoiceCard
-        groupKey={card.key}
-        markets={card.markets}
-        title={label}
-        game={game}
-        onOrder={onOrder}
-      />
-    );
-  }
-
-  const selectedMarket =
-    card.markets.find((market) => market.id === selectedMarketId) ??
-    card.markets[0];
-  const groupProps = {
-    groupKey: card.key,
-    markets: card.markets,
-    selectedMarket,
-    onSelectMarket: (marketId: PredictMarket['id']) =>
-      onSelectMarket(card.key, marketId),
-    onOrder,
-  };
-
-  switch (card.marketType) {
-    case PREDICT_MARKET_TYPES.SPREAD:
-      return <SpreadMarketGroupCard {...groupProps} game={game} />;
-    case PREDICT_MARKET_TYPES.TOTAL:
-      return <TotalMarketGroupCard {...groupProps} />;
-    case PREDICT_MARKET_TYPES.THRESHOLD:
-      return (
-        <ThresholdMarketGroupCard {...groupProps} onRulesPress={onRulesPress} />
-      );
-    case PREDICT_MARKET_TYPES.TEAM_TOTAL:
-      return (
-        <TotalMarketGroupCard
-          {...groupProps}
-          title={getTeamTotalTitle(card.markets, game)}
-        />
-      );
-    default:
-      return (
-        <UnknownLineCards
-          marketType={card.marketType}
-          markets={card.markets}
           onOrder={onOrder}
           onRulesPress={onRulesPress}
         />
       );
-  }
-};
+    }
+
+    const selectedMarket =
+      card.markets.find((market) => market.id === selectedMarketId) ??
+      card.markets[0];
+    const groupProps = {
+      groupKey: card.key,
+      markets: card.markets,
+      selectedMarket,
+      onSelectMarket: (marketId: PredictMarket['id']): void =>
+        onSelectMarket(card.key, marketId),
+      onOrder,
+    };
+
+    switch (card.marketType) {
+      case PREDICT_MARKET_TYPES.SPREAD:
+        return (
+          <SpreadMarketGroupCard
+            {...groupProps}
+            game={game}
+            onOutcomeRulesPress={onRulesPress}
+          />
+        );
+      case PREDICT_MARKET_TYPES.TOTAL:
+        return (
+          <TotalMarketGroupCard
+            {...groupProps}
+            onOutcomeRulesPress={onRulesPress}
+          />
+        );
+      case PREDICT_MARKET_TYPES.THRESHOLD:
+        return (
+          <ThresholdMarketGroupCard
+            {...groupProps}
+            onRulesPress={onRulesPress}
+          />
+        );
+      case PREDICT_MARKET_TYPES.TEAM_TOTAL:
+        return (
+          <TotalMarketGroupCard
+            {...groupProps}
+            title={getTeamTotalTitle(card.markets, game)}
+            onOutcomeRulesPress={onRulesPress}
+          />
+        );
+      default:
+        return (
+          <UnknownLineCards
+            marketType={card.marketType}
+            markets={card.markets}
+            onOrder={onOrder}
+            onRulesPress={onRulesPress}
+          />
+        );
+    }
+  },
+);

@@ -16,11 +16,10 @@ import { ApprovalType, ERC20 } from '@metamask/controller-utils';
 import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
 import {
   getSafeJson,
-  Json,
   JsonRpcRequest,
   PendingJsonRpcResponse,
 } from '@metamask/utils';
-import { MESSAGE_TYPE } from '../createTracingMiddleware';
+import { Json } from '@metamask/type-utils';
 import { toAssetId } from '../../components/UI/Bridge/hooks/useAssetMetadata/utils';
 import { safeToChecksumAddress } from '../../util/address';
 
@@ -204,12 +203,4 @@ export const wallet_watchAsset = async ({
   });
 
   res.result = true;
-};
-
-export const watchAssetHandler = {
-  methodNames: [MESSAGE_TYPE.WATCH_ASSET],
-  implementation: wallet_watchAsset,
-  hookNames: {
-    handleWatchAssetRequest: true,
-  },
 };

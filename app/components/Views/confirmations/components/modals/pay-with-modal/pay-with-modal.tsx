@@ -1,10 +1,10 @@
 import React, { useCallback, useMemo, useRef } from 'react';
 import {
   BottomSheet,
-  BottomSheetHeader,
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
 import { Hex } from '@metamask/utils';
+import { useSelector } from 'react-redux';
 import { StackActions, useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
 import { useParams } from '../../../../../../util/navigation/navUtils';
@@ -31,7 +31,11 @@ import {
   hasTransactionType,
 } from '@metamask/transaction-controller';
 import { isTransactionPayWithdraw } from '../../../utils/transaction';
-import { HIDE_NETWORK_FILTER_TYPES } from '../../../constants/confirmations';
+import {
+  HIDE_NETWORK_FILTER_TYPES,
+  MONEY_ACCOUNT_DEPOSIT_TYPES,
+  PERPS_DEPOSIT_AND_ORDER_TYPES,
+} from '../../../constants/confirmations';
 import { usePerpsBalanceTokenFilter } from '../../../../../UI/Perps/hooks/usePerpsBalanceTokenFilter';
 import { usePerpsPaymentToken } from '../../../../../UI/Perps/hooks/usePerpsPaymentToken';
 import { markPerpsPaymentTokenSelection } from '../../../../../UI/Perps/utils/perpsPaymentTokenSelection';
@@ -40,6 +44,11 @@ import { usePredictPaymentToken } from '../../../../../UI/Predict/hooks/usePredi
 import { usePayWithNoFeeToken } from '../../../hooks/pay/usePayWithNoFeeToken';
 import { useClearPaymentOverride } from '../../../hooks/pay/sections/useClearPaymentOverride';
 import { useEnsurePayToken } from '../../../hooks/tokens/useEnsurePayToken';
+import { selectEvmAssetIdEncoder } from '../../../../../../selectors/assets/assets-controller';
+import { selectMetaMaskPayTokensFlags } from '../../../../../../selectors/featureFlagController/confirmations';
+import BottomSheetHeaderGlass from '../../../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { useIsGlassHeader } from '../../../../../hooks/useIsGlassHeader';
+import { isSameAssetId } from '../../../../../../util/transactions/payment-token';
 
 export interface PayWithModalParams {
   /**
@@ -55,6 +64,7 @@ export interface PayWithModalParams {
 }
 
 export function PayWithModal() {
+  const isGlassHeader = useIsGlassHeader();
   const navigation = useNavigation<AppNavigationProp>();
   const { dismissOnSelectCount = 1 } = useParams<PayWithModalParams>({});
   const transactionMeta = useTransactionMetadataRequest();
@@ -63,6 +73,7 @@ export function PayWithModal() {
     HIDE_NETWORK_FILTER_TYPES,
   );
   const { payToken, setPayToken } = useTransactionPayToken();
+  const encodeAssetId = useSelector(selectEvmAssetIdEncoder);
   const { isWithdraw } = useTransactionPayWithdraw();
   const requiredTokens = useTransactionPayRequiredTokens();
   const fiatPayment = useTransactionPayFiatPayment();
@@ -72,10 +83,17 @@ export function PayWithModal() {
   const perpsBalanceTokenFilter = usePerpsBalanceTokenFilter();
   const withdrawTokenFilter = useWithdrawTokenFilter();
   const blockedTokens = useTransactionPayBlockedTokens();
+  const { minimumUsableTokenBalance } = useSelector(
+    selectMetaMaskPayTokensFlags,
+  );
   const {
     onPaymentTokenChange: onPredictPaymentTokenChange,
     resetSelectedPaymentToken,
   } = usePredictPaymentToken();
+  const isPerpsDepositAndOrder = hasTransactionType(
+    transactionMeta,
+    PERPS_DEPOSIT_AND_ORDER_TYPES,
+  );
   const isPredictContext = hasTransactionType(transactionMeta, [
     TransactionType.predictDepositAndOrder,
   ]);
@@ -88,7 +106,7 @@ export function PayWithModal() {
   const clearPaymentOverride = useClearPaymentOverride();
 
   const isMoneyAccount = hasTransactionType(transactionMeta, [
-    TransactionType.moneyAccountDeposit,
+    ...MONEY_ACCOUNT_DEPOSIT_TYPES,
     TransactionType.moneyAccountWithdraw,
   ]);
   const { renderNoFeeTag } = usePayWithNoFeeToken();
@@ -134,15 +152,20 @@ export function PayWithModal() {
 
   const handleTokenSelect = useCallback(
     (token: AssetType) => {
+      // Held tokens carry their `AssetsController` key; allowlisted withdraw
+      // tokens the user does not hold yet are resolved from chain and address.
+      const assetId =
+        token.caipAssetId ??
+        encodeAssetId({
+          address: token.address as Hex,
+          chainId: token.chainId as Hex,
+        });
+
       // An explicit token selection always replaces any dedicated payment
       // override (e.g. Money Account). This is deliberately done here rather
       // than when the picker is opened, so closing the picker without
       // choosing a token leaves the previous selection intact.
-      if (
-        payToken &&
-        payToken.address.toLowerCase() === token.address.toLowerCase() &&
-        payToken.chainId.toLowerCase() === token.chainId?.toLowerCase()
-      ) {
+      if (isSameAssetId(payToken?.assetId, assetId)) {
         close(() => {
           clearPaymentOverride();
           if (dismissOnSelectCount > 1) {
@@ -159,11 +182,7 @@ export function PayWithModal() {
           navigation.dispatch(StackActions.pop(dismissOnSelectCount));
         }
 
-        if (
-          hasTransactionType(transactionMeta, [
-            TransactionType.perpsDepositAndOrder,
-          ])
-        ) {
+        if (isPerpsDepositAndOrder) {
           // Selecting a token via this nested picker is an explicit Perps
           // selection — mark it so PerpsPayRow doesn't misread the sheet close
           // as a dismissal (even when the token identity is unchanged).
@@ -191,10 +210,7 @@ export function PayWithModal() {
           });
         }
 
-        setPayToken({
-          address: token.address as Hex,
-          chainId: token.chainId as Hex,
-        });
+        setPayToken({ assetId });
       };
 
       close(onClosed);
@@ -203,7 +219,9 @@ export function PayWithModal() {
       clearPaymentOverride,
       close,
       dismissOnSelectCount,
+      encodeAssetId,
       ensurePayToken,
+      isPerpsDepositAndOrder,
       isPredictContext,
       isWithdraw,
       navigation,
@@ -211,7 +229,6 @@ export function PayWithModal() {
       onPredictPaymentTokenChange,
       payToken,
       setPayToken,
-      transactionMeta,
     ],
   );
 
@@ -223,11 +240,12 @@ export function PayWithModal() {
 
       // Standard deposit/payment token filtering
       const availableTokens = getAvailableTokens({
+        blockedTokens,
+        fiatPayment,
+        minimumUsableTokenBalance,
         payToken,
         requiredTokens,
         tokens,
-        blockedTokens,
-        fiatPayment,
       });
 
       let filteredTokens: TokenListItem[] = availableTokens;
@@ -247,13 +265,14 @@ export function PayWithModal() {
     [
       blockedTokens,
       fiatPayment,
-      withdrawTokenFilter,
-      payToken,
-      requiredTokens,
-      transactionMeta,
       isPredictContext,
+      minimumUsableTokenBalance,
+      payToken,
       perpsBalanceTokenFilter,
       predictBalanceTokenFilter,
+      requiredTokens,
+      transactionMeta,
+      withdrawTokenFilter,
       wrapHighlightedItemCallbacks,
     ],
   );
@@ -274,7 +293,9 @@ export function PayWithModal() {
         }
       }}
     >
-      <BottomSheetHeader onClose={handleClose}>{modalTitle}</BottomSheetHeader>
+      <BottomSheetHeaderGlass isGlass={isGlassHeader} onClose={handleClose}>
+        {modalTitle}
+      </BottomSheetHeaderGlass>
       <Asset
         includeNoBalance
         hideNfts

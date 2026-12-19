@@ -3,7 +3,7 @@ import { Text } from 'react-native';
 import { Provider } from 'react-redux';
 import { act, render, renderHook } from '@testing-library/react-native';
 import { FeatureId } from '@metamask/bridge-controller';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 
 import configureStore from '../../../../../util/test/configureStore';
 import { evmAccountAddress, initialState } from '../../_mocks_/initialState';
@@ -29,6 +29,7 @@ const sourceToken = {
   chainId: '0x1' as Hex,
   symbol: 'ETH',
   balance: '2.5',
+  isMoneyToken: undefined,
 };
 
 const destToken = {
@@ -168,6 +169,7 @@ describe('BridgeSessionProvider', () => {
     expect(mockUseLatestBalance).toHaveBeenLastCalledWith(
       {
         address: sourceToken.address,
+        isMoneyToken: sourceToken.isMoneyToken,
         decimals: sourceToken.decimals,
         chainId: sourceToken.chainId,
         balance: sourceToken.balance,
@@ -188,6 +190,7 @@ describe('BridgeSessionProvider', () => {
     expect(mockUseLatestBalance).toHaveBeenLastCalledWith(
       {
         address: sourceToken.address,
+        isMoneyToken: sourceToken.isMoneyToken,
         decimals: sourceToken.decimals,
         chainId: sourceToken.chainId,
         balance: sourceToken.balance,

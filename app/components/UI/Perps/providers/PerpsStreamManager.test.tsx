@@ -17,6 +17,8 @@ import {
   type Order,
   type OrderFill,
   type AccountState,
+  type MarginAdjustmentLimits,
+  type SubscribeMarginAdjustmentLimitsParams,
 } from '@metamask/perps-controller';
 import { trace, TraceName, TraceOperation } from '../../../../util/trace';
 import { PERPS_CUF_TAG } from '../constants/perpsCufTags';
@@ -25,10 +27,7 @@ import {
   resetPerpsLifecycleContextForTests,
 } from '../utils/perpsLifecycleContext';
 import { PerpsConnectionManager } from '../services/PerpsConnectionManager';
-import {
-  selectHip3ConfigVersion,
-  selectPerpsTerminalBackendEnabledFlag,
-} from '../selectors/featureFlags';
+import { selectHip3ConfigVersion } from '../selectors/featureFlags';
 import {
   selectPerpsNetwork,
   selectPerpsProvider,
@@ -54,7 +53,6 @@ jest.mock('../../../../store', () => ({
 }));
 jest.mock('../selectors/featureFlags', () => ({
   selectHip3ConfigVersion: jest.fn(() => 0),
-  selectPerpsTerminalBackendEnabledFlag: jest.fn(() => true),
 }));
 jest.mock('../selectors/perpsController', () => ({
   selectPerpsNetwork: jest.fn(() => 'mainnet'),
@@ -81,8 +79,6 @@ const mockPerpsConnectionManager = PerpsConnectionManager as jest.Mocked<
 >;
 const mockStorageWrapper = StorageWrapper as jest.Mocked<typeof StorageWrapper>;
 const mockTrace = trace as jest.Mock;
-const mockSelectPerpsTerminalBackendEnabledFlag =
-  selectPerpsTerminalBackendEnabledFlag as unknown as jest.Mock;
 const mockSelectHip3ConfigVersion =
   selectHip3ConfigVersion as unknown as jest.Mock;
 const mockSelectPerpsNetwork = selectPerpsNetwork as unknown as jest.Mock;
@@ -115,101 +111,108 @@ const TestPriceComponent = ({
   return <Text testID="price-display">Test Component</Text>;
 };
 
-describe('PerpsStreamManager', () => {
-  let mockSubscribeToPrices: jest.Mock;
-  let mockUnsubscribeFromPrices: jest.Mock;
-  let mockSubscribeToOrders: jest.Mock;
-  let mockSubscribeToPositions: jest.Mock;
-  let mockSubscribeToAccount: jest.Mock;
-  let testStreamManager: PerpsStreamManager;
+// Shared mocks for both stream-manager suites; the setup helper below
+// keeps the copies from drifting (the first multi-venue copy had already
+// dropped waitForConnection, StorageWrapper and DevLogger).
+let mockSubscribeToPrices: jest.Mock;
+let mockUnsubscribeFromPrices: jest.Mock;
+let mockSubscribeToOrders: jest.Mock;
+let mockSubscribeToPositions: jest.Mock;
+let mockSubscribeToAccount: jest.Mock;
+let testStreamManager: PerpsStreamManager;
 
-  beforeEach(() => {
-    jest.clearAllMocks();
-    jest.clearAllTimers();
-    jest.useFakeTimers();
-    jest.setSystemTime(new Date('2024-01-01T12:00:00.000Z'));
-    resetPerpsLifecycleContextForTests();
+/**
+ * Per-test setup shared by the single-venue and multi-venue suites. The
+ * only difference between them is the routing provider handed to the
+ * selector.
+ */
+const setupStreamManagerMocks = ({ provider }: { provider: string }): void => {
+  jest.clearAllMocks();
+  jest.clearAllTimers();
+  jest.useFakeTimers();
+  jest.setSystemTime(new Date('2024-01-01T12:00:00.000Z'));
+  resetPerpsLifecycleContextForTests();
 
-    // Restore the default Terminal flag state (enabled) after any per-test override.
-    mockSelectPerpsTerminalBackendEnabledFlag.mockReturnValue(true);
-    mockSelectHip3ConfigVersion.mockReturnValue(0);
-    mockSelectPerpsNetwork.mockReturnValue('mainnet');
-    mockSelectPerpsProvider.mockReturnValue('hyperliquid');
-    mockSelectPerpsSelectedAccountAddress.mockReturnValue('0x123456789');
+  mockSelectHip3ConfigVersion.mockReturnValue(0);
+  mockSelectPerpsNetwork.mockReturnValue('mainnet');
+  mockSelectPerpsProvider.mockReturnValue(provider);
+  mockSelectPerpsSelectedAccountAddress.mockReturnValue('0x123456789');
 
-    // Create a fresh stream manager for each test
-    testStreamManager = new PerpsStreamManager();
+  // Create a fresh stream manager for each test
+  testStreamManager = new PerpsStreamManager();
 
-    // Setup default mocks
-    mockSubscribeToPrices = jest.fn();
-    mockUnsubscribeFromPrices = jest.fn();
-    mockSubscribeToOrders = jest.fn();
-    mockSubscribeToPositions = jest.fn();
-    mockSubscribeToAccount = jest.fn();
+  // Setup default mocks
+  mockSubscribeToPrices = jest.fn().mockReturnValue(jest.fn());
+  mockUnsubscribeFromPrices = jest.fn();
+  mockSubscribeToOrders = jest.fn();
+  mockSubscribeToPositions = jest.fn();
+  mockSubscribeToAccount = jest.fn();
 
-    // Setup mock return values for all subscription methods
-    mockSubscribeToOrders.mockReturnValue(jest.fn());
-    mockSubscribeToPositions.mockReturnValue(jest.fn());
-    mockSubscribeToAccount.mockReturnValue(jest.fn());
+  // Setup mock return values for all subscription methods
+  mockSubscribeToOrders.mockReturnValue(jest.fn());
+  mockSubscribeToPositions.mockReturnValue(jest.fn());
+  mockSubscribeToAccount.mockReturnValue(jest.fn());
 
-    mockEngine.context.PerpsController = {
-      subscribeToPrices: mockSubscribeToPrices,
-      unsubscribeFromPrices: mockUnsubscribeFromPrices,
-      subscribeToOrders: mockSubscribeToOrders,
-      subscribeToPositions: mockSubscribeToPositions,
-      subscribeToAccount: mockSubscribeToAccount,
-      isCurrentlyReinitializing: jest.fn().mockReturnValue(false),
-      getMarkets: jest
-        .fn()
-        .mockResolvedValue([{ name: 'BTC-PERP' }, { name: 'ETH-PERP' }]),
-      getCachedMarketDataForActiveProvider: jest.fn().mockReturnValue(null),
-      getCachedUserDataForActiveProvider: jest.fn().mockReturnValue(null),
-      state: {
-        cachedMarketDataByProvider: {},
-        cachedUserDataByProvider: {},
-      },
-    } as unknown as typeof mockEngine.context.PerpsController;
-
-    // Mock AccountTreeController for getEvmAccountFromSelectedAccountGroup
-    mockEngine.context.AccountTreeController = {
-      getAccountsFromSelectedAccountGroup: jest.fn().mockReturnValue([
-        {
-          address: '0x123456789',
-          id: 'account-1',
-          type: 'eip155:eoa',
-          metadata: {
-            name: 'Test Account',
-            importTime: 0,
-            keyring: { type: 'HD Key Tree' },
-          },
-          methods: [],
-          options: {},
-          scopes: [],
-        },
-      ]),
-    } as unknown as typeof mockEngine.context.AccountTreeController;
-
-    mockDevLogger.log = jest.fn();
-
-    // Mock PerpsConnectionManager.getConnectionState for channel connect guards
-    mockPerpsConnectionManager.getConnectionState = jest.fn().mockReturnValue({
-      isInitialized: true,
-      isConnected: true,
-      isConnecting: false,
-      error: null,
-    });
-    mockPerpsConnectionManager.isCurrentlyConnecting = jest
+  mockEngine.context.PerpsController = {
+    subscribeToPrices: mockSubscribeToPrices,
+    unsubscribeFromPrices: mockUnsubscribeFromPrices,
+    subscribeToOrders: mockSubscribeToOrders,
+    subscribeToPositions: mockSubscribeToPositions,
+    subscribeToAccount: mockSubscribeToAccount,
+    isCurrentlyReinitializing: jest.fn().mockReturnValue(false),
+    getMarkets: jest
       .fn()
-      .mockReturnValue(false);
-    mockPerpsConnectionManager.waitForConnection = jest.fn().mockReturnValue(
-      new Promise((_resolve) => {
-        /* never resolves */
-      }),
-    );
-    mockStorageWrapper.getItem.mockResolvedValue(null);
-    mockStorageWrapper.getItemSync.mockReturnValue(null);
-    mockStorageWrapper.setItem.mockResolvedValue(undefined);
-    mockStorageWrapper.removeItem.mockResolvedValue(undefined);
+      .mockResolvedValue([{ name: 'BTC-PERP' }, { name: 'ETH-PERP' }]),
+    getCachedMarketDataForActiveProvider: jest.fn().mockReturnValue(null),
+    getCachedUserDataForActiveProvider: jest.fn().mockReturnValue(null),
+    state: {
+      cachedMarketDataByProvider: {},
+      cachedUserDataByProvider: {},
+    },
+  } as unknown as typeof mockEngine.context.PerpsController;
+
+  // Mock AccountTreeController for getEvmAccountFromSelectedAccountGroup
+  mockEngine.context.AccountTreeController = {
+    getAccountsFromSelectedAccountGroup: jest.fn().mockReturnValue([
+      {
+        address: '0x123456789',
+        id: 'account-1',
+        type: 'eip155:eoa',
+        metadata: {
+          name: 'Test Account',
+          importTime: 0,
+          keyring: { type: 'HD Key Tree' },
+        },
+        methods: [],
+        options: {},
+        scopes: [],
+      },
+    ]),
+  } as unknown as typeof mockEngine.context.AccountTreeController;
+
+  mockDevLogger.log = jest.fn();
+
+  // Mock PerpsConnectionManager.getConnectionState for channel connect guards
+  mockPerpsConnectionManager.getConnectionState = jest.fn().mockReturnValue({
+    isInitialized: true,
+    isConnected: true,
+    isConnecting: false,
+    error: null,
+  });
+  mockPerpsConnectionManager.waitForConnection = jest.fn().mockReturnValue(
+    new Promise((_resolve) => {
+      /* never resolves */
+    }),
+  );
+  mockStorageWrapper.getItem.mockResolvedValue(null);
+  mockStorageWrapper.getItemSync.mockReturnValue(null);
+  mockStorageWrapper.setItem.mockResolvedValue(undefined);
+  mockStorageWrapper.removeItem.mockResolvedValue(undefined);
+};
+
+describe('PerpsStreamManager', () => {
+  beforeEach(() => {
+    setupStreamManagerMocks({ provider: 'hyperliquid' });
   });
 
   afterEach(() => {
@@ -367,6 +370,7 @@ describe('PerpsStreamManager', () => {
             bestAsk: '50100',
             spread: '200',
             markPrice: '50050',
+            oraclePrice: '50060',
             isTradable: true,
           },
         ];
@@ -395,6 +399,7 @@ describe('PerpsStreamManager', () => {
           bestAsk: '50100',
           spread: '200',
           markPrice: '50050',
+          oraclePrice: '50060',
           funding: undefined,
           openInterest: undefined,
           volume24h: undefined,
@@ -402,6 +407,76 @@ describe('PerpsStreamManager', () => {
         },
       });
     });
+  });
+
+  it('delivers and replays only the requested venue price for a shared symbol', () => {
+    mockSubscribeToPrices.mockReturnValue(jest.fn());
+    const lighterCallback = jest.fn();
+    testStreamManager.prices.subscribeToSymbols({
+      symbols: ['BTC'],
+      providerId: 'lighter',
+      callback: lighterCallback,
+    });
+    const { callback } = mockSubscribeToPrices.mock.calls[0][0];
+    callback([{ symbol: 'BTC', providerId: 'hyperliquid', price: '100' }]);
+    expect(lighterCallback).not.toHaveBeenCalled();
+
+    callback([{ symbol: 'BTC', providerId: 'lighter', price: '200' }]);
+    expect(lighterCallback).toHaveBeenCalledWith({
+      BTC: expect.objectContaining({ providerId: 'lighter', price: '200' }),
+    });
+
+    const cachedCallback = jest.fn();
+    testStreamManager.prices.subscribeToSymbols({
+      symbols: ['BTC'],
+      providerId: 'hyperliquid',
+      callback: cachedCallback,
+    });
+    expect(cachedCallback).toHaveBeenCalledWith({
+      BTC: expect.objectContaining({ providerId: 'hyperliquid', price: '100' }),
+    });
+  });
+
+  it('forwards every controller price field, including oraclePrice', async () => {
+    const controllerUpdate: PriceUpdate = {
+      symbol: 'BTC-PERP',
+      price: '50000',
+      percentChange24h: '5',
+      timestamp: 1,
+      bestBid: '49900',
+      bestAsk: '50100',
+      spread: '200',
+      markPrice: '50050',
+      oraclePrice: '49980',
+      funding: 0.0001,
+      openInterest: 1_000_000,
+      volume24h: 5_000_000,
+      isTradable: false,
+    };
+    mockSubscribeToPrices.mockImplementation(
+      (params: { callback: (updates: PriceUpdate[]) => void }) => {
+        params.callback([controllerUpdate]);
+        return jest.fn();
+      },
+    );
+
+    const onUpdate = jest.fn();
+
+    render(
+      <PerpsStreamProvider testStreamManager={testStreamManager}>
+        <TestPriceComponent onUpdate={onUpdate} />
+      </PerpsStreamProvider>,
+    );
+
+    await waitFor(() => {
+      expect(onUpdate).toHaveBeenCalled();
+    });
+    const received = onUpdate.mock.calls[0][0]['BTC-PERP'];
+    expect(received).toStrictEqual({
+      ...controllerUpdate,
+      timestamp: expect.any(Number),
+    });
+    expect(received.timestamp).not.toBe(controllerUpdate.timestamp);
   });
 
   it('throttles updates after first immediate update', async () => {
@@ -476,6 +551,7 @@ describe('PerpsStreamManager', () => {
           bestAsk: undefined,
           spread: undefined,
           markPrice: undefined,
+          oraclePrice: undefined,
           funding: undefined,
           openInterest: undefined,
           volume24h: undefined,
@@ -576,6 +652,7 @@ describe('PerpsStreamManager', () => {
           bestAsk: undefined,
           spread: undefined,
           markPrice: undefined,
+          oraclePrice: undefined,
           funding: undefined,
           openInterest: undefined,
           volume24h: undefined,
@@ -1959,6 +2036,41 @@ describe('PerpsStreamManager', () => {
       );
     });
 
+    it('routes prewarmed shared and Lighter-only symbols to the requested venue', async () => {
+      let deliver: ((updates: PriceUpdate[]) => void) | undefined;
+      mockSubscribeToPrices.mockImplementation(({ callback }) => {
+        deliver = callback;
+        return jest.fn();
+      });
+      await testStreamManager.prices.prewarm();
+      await act(async () => {
+        await Promise.resolve();
+      });
+      const listener = jest.fn();
+      testStreamManager.prices.subscribeToSymbols({
+        symbols: ['BTC', 'kPEPE'],
+        providerId: 'lighter',
+        throttleMs: 0,
+        callback: listener,
+      });
+      const tick = { timestamp: 123, isTradable: true };
+      act(() =>
+        deliver?.([
+          { ...tick, symbol: 'BTC', providerId: 'lighter', price: '101' },
+          { ...tick, symbol: 'BTC', providerId: 'hyperliquid', price: '100' },
+          { ...tick, symbol: 'kPEPE', providerId: 'lighter', price: '2' },
+        ]),
+      );
+      expect(listener).toHaveBeenLastCalledWith({
+        BTC: expect.objectContaining({ price: '101' }),
+        kPEPE: expect.objectContaining({ price: '2' }),
+      });
+      expect(
+        testStreamManager.prices.getSnapshotForSymbol('BTC', 'hyperliquid')
+          ?.price,
+      ).toBe('100');
+    });
+
     it('keeps the first live price update immediate after cached prewarm data', async () => {
       let prewarmCallback: ((updates: PriceUpdate[]) => void) | undefined;
       const makePrice = (price: string): PriceUpdate => ({
@@ -2890,6 +3002,24 @@ describe('PerpsStreamManager', () => {
       unsubscribe();
     });
 
+    it('notifies subscribers when the initial market fetch fails', async () => {
+      const fetchError = new Error('Market fetch failed');
+      const onError = jest.fn();
+      mockGetMarketDataWithPrices.mockRejectedValue(fetchError);
+
+      const unsubscribe = testStreamManager.marketData.subscribe({
+        callback: jest.fn(),
+        onError,
+        throttleMs: 0,
+      });
+
+      await waitFor(() => {
+        expect(onError).toHaveBeenCalledWith(fetchError);
+      });
+
+      unsubscribe();
+    });
+
     it('passes useTerminalApi: true to getMarketDataWithPrices', async () => {
       const callback = jest.fn();
 
@@ -2901,6 +3031,7 @@ describe('PerpsStreamManager', () => {
       await waitFor(() => {
         expect(mockGetMarketDataWithPrices).toHaveBeenCalledWith({
           useTerminalApi: true,
+          standalone: true,
         });
       });
 
@@ -3150,16 +3281,14 @@ describe('PerpsStreamManager', () => {
     it('uses controller preloaded cache when fresh', async () => {
       const callback = jest.fn();
 
-      // Controller preload cache is always direct-sourced, so it is only adopted
-      // when the Terminal backend is disabled.
-      mockSelectPerpsTerminalBackendEnabledFlag.mockReturnValue(false);
-
+      // Only a complete source-marked global snapshot is adopted from the
+      // controller preload cache.
       // Set up controller with fresh cached market data via per-provider helper
       (
         mockEngine.context.PerpsController as unknown as Record<string, unknown>
       ).getCachedMarketDataForActiveProvider = jest
         .fn()
-        .mockReturnValue(mockMarketData);
+        .mockReturnValue(mockGlobalSnapshot);
       (
         mockEngine.context.PerpsController as unknown as Record<string, unknown>
       ).state = {
@@ -3180,7 +3309,7 @@ describe('PerpsStreamManager', () => {
       // with the same data, but the important thing is the FIRST call is
       // synchronous (eliminates skeleton flash).
       expect(callback).toHaveBeenCalled();
-      expect(callback.mock.calls[0][0]).toEqual(mockMarketData);
+      expect(callback.mock.calls[0][0]).toEqual(mockGlobalSnapshot);
 
       // getMarketDataWithPrices should NOT have been called (controller cache used)
       expect(mockGetMarketDataWithPrices).not.toHaveBeenCalled();
@@ -3205,16 +3334,14 @@ describe('PerpsStreamManager', () => {
         callTimings.push({ data, callIndex: callTimings.length });
       });
 
-      // Controller preload cache is always direct-sourced, so it is only served
-      // synchronously when the Terminal backend is disabled.
-      mockSelectPerpsTerminalBackendEnabledFlag.mockReturnValue(false);
-
+      // Only a complete source-marked global snapshot is served synchronously
+      // from the controller preload cache.
       // Set up controller with fresh cached market data via per-provider helper
       (
         mockEngine.context.PerpsController as unknown as Record<string, unknown>
       ).getCachedMarketDataForActiveProvider = jest
         .fn()
-        .mockReturnValue(mockMarketData);
+        .mockReturnValue(mockGlobalSnapshot);
       (
         mockEngine.context.PerpsController as unknown as Record<string, unknown>
       ).state = {
@@ -3235,7 +3362,7 @@ describe('PerpsStreamManager', () => {
       // Verify data was served synchronously — at least one call happened
       // immediately during subscribe(), before any microtask/async work
       expect(callTimings.length).toBeGreaterThanOrEqual(1);
-      expect(callTimings[0].data).toEqual(mockMarketData);
+      expect(callTimings[0].data).toEqual(mockGlobalSnapshot);
 
       // No API fetch should have been triggered — controller cache was used
       expect(mockGetMarketDataWithPrices).not.toHaveBeenCalled();
@@ -3300,13 +3427,11 @@ describe('PerpsStreamManager', () => {
       };
     });
 
-    it('does not adopt controller preloaded cache when Terminal backend is enabled', async () => {
+    it('does not adopt a controller preloaded cache that is not a global snapshot', async () => {
       const callback = jest.fn();
 
-      // Terminal enabled: the controller's direct-sourced preload cache must not be
+      // The controller's direct-sourced preload cache must not be
       // served/cached as Terminal data — a fresh source-correct fetch must happen.
-      mockSelectPerpsTerminalBackendEnabledFlag.mockReturnValue(true);
-
       const getCachedMock = jest.fn().mockReturnValue(mockMarketData);
       (
         mockEngine.context.PerpsController as unknown as Record<string, unknown>
@@ -3326,7 +3451,7 @@ describe('PerpsStreamManager', () => {
       });
 
       // getCachedData() must not synchronously serve the direct controller cache
-      // while in Terminal mode.
+      // for a non-snapshot cache.
       expect(callback).not.toHaveBeenCalled();
 
       // fetchMarketData() must skip the controller cache and fetch fresh Terminal data.
@@ -3354,8 +3479,7 @@ describe('PerpsStreamManager', () => {
       };
     });
 
-    it('accepts only a complete source-marked controller snapshot in Terminal mode', () => {
-      mockSelectPerpsTerminalBackendEnabledFlag.mockReturnValue(true);
+    it('accepts only a complete source-marked controller snapshot', () => {
       const getCachedMarketData = jest
         .fn()
         .mockReturnValueOnce(mockGlobalSnapshot)
@@ -3370,146 +3494,118 @@ describe('PerpsStreamManager', () => {
       expect(new PerpsStreamManager().marketData.getSnapshot()).toBeNull();
     });
 
-    it('starts a standalone global-snapshot fetch before connection readiness', async () => {
-      mockSelectPerpsTerminalBackendEnabledFlag.mockReturnValue(false);
+    it('starts a standalone global-snapshot fetch while the connection health check is pending', async () => {
       mockPerpsConnectionManager.getConnectionState.mockReturnValue({
-        isInitialized: false,
+        isInitialized: true,
         isConnected: false,
         isConnecting: true,
         isDisconnecting: false,
         isInGracePeriod: false,
         error: null,
       });
-      mockPerpsConnectionManager.isCurrentlyConnecting.mockReturnValue(true);
       const callback = jest.fn();
-      const streamManager = new PerpsStreamManager(
-        'http://127.0.0.1:9332/v4/perpetuals',
-      );
+      const streamManager = new PerpsStreamManager();
 
       const unsubscribe = streamManager.marketData.subscribe({ callback });
 
       await waitFor(() => {
         expect(mockGetMarketDataWithPrices).toHaveBeenCalledWith({
           standalone: true,
-          useTerminalApi: false,
+          useTerminalApi: true,
         });
         expect(callback).toHaveBeenCalledWith(mockMarketData);
       });
       unsubscribe();
     });
 
-    it('does not use the Hyperliquid snapshot path for Lighter', () => {
+    it('does not cache Hyperliquid-only data fetched before the aggregated provider exists', async () => {
+      const hyperliquidRows = mockMarketData.map((market) => ({
+        ...market,
+        providerId: 'hyperliquid' as const,
+      }));
+      const lighterRows = [
+        {
+          ...mockMarketData[0],
+          symbol: 'LIT',
+          name: 'Lighter token',
+          providerId: 'lighter' as const,
+        },
+      ];
+      // The controller has not built its providers yet.
+      let providersBuilt = false;
+      mockPerpsConnectionManager.getConnectionState.mockImplementation(() => ({
+        isInitialized: providersBuilt,
+        isConnected: false,
+        isConnecting: true,
+        isDisconnecting: false,
+        isInGracePeriod: false,
+        error: null,
+      }));
+      let finishConnecting: () => void = () => undefined;
+      mockPerpsConnectionManager.waitForConnection.mockReturnValue(
+        new Promise<void>((resolve) => {
+          finishConnecting = resolve;
+        }),
+      );
+      // Mirrors the controller: with no aggregated provider yet, a standalone
+      // read falls back to a Hyperliquid-only provider.
+      mockGetMarketDataWithPrices.mockImplementation(async () =>
+        providersBuilt ? [...hyperliquidRows, ...lighterRows] : hyperliquidRows,
+      );
+      const callback = jest.fn();
+      const streamManager = new PerpsStreamManager();
+
+      const unsubscribe = streamManager.marketData.subscribe({
+        callback,
+        throttleMs: 0,
+      });
+      // Let any (buggy) early fetch resolve before the providers exist.
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(mockGetMarketDataWithPrices).not.toHaveBeenCalled();
+
+      providersBuilt = true;
+      finishConnecting();
+
+      await waitFor(() => {
+        expect(mockGetMarketDataWithPrices).toHaveBeenCalledTimes(1);
+        expect(callback).toHaveBeenLastCalledWith([
+          ...hyperliquidRows,
+          ...lighterRows,
+        ]);
+      });
+      expect(callback).not.toHaveBeenCalledWith(hyperliquidRows);
+      unsubscribe();
+    });
+
+    it('uses the Terminal snapshot for Lighter after TAT-4395/TAT-4407', () => {
+      // The snapshot gate is no longer tied to `activeProvider ===
+      // 'hyperliquid'`: the standalone fetch runs for every venue core can read from the snapshot (TAT-4407).
       mockEngine.context.PerpsController.state = {
         activeProvider: 'lighter',
         isTestnet: false,
       } as typeof mockEngine.context.PerpsController.state;
       mockPerpsConnectionManager.getConnectionState.mockReturnValue({
-        isInitialized: false,
+        isInitialized: true,
       } as never);
-      const streamManager = new PerpsStreamManager(
-        'https://terminal.api.cx.metamask.io/v4/perpetuals',
-      );
+      const streamManager = new PerpsStreamManager();
 
       const unsubscribe = streamManager.marketData.subscribe({
         callback: jest.fn(),
       });
 
-      expect(mockGetMarketDataWithPrices).not.toHaveBeenCalled();
+      expect(mockGetMarketDataWithPrices).toHaveBeenCalledWith({
+        standalone: true,
+        useTerminalApi: true,
+      });
       unsubscribe();
-    });
-
-    it('does not replay direct channel data after the source changes', async () => {
-      mockSelectPerpsTerminalBackendEnabledFlag.mockReturnValue(false);
-      const streamManager = new PerpsStreamManager();
-      const first = jest.fn();
-      streamManager.marketData.subscribe({ callback: first });
-      await waitFor(() => expect(first).toHaveBeenCalled());
-
-      mockSelectPerpsTerminalBackendEnabledFlag.mockReturnValue(true);
-      mockGetMarketDataWithPrices.mockResolvedValueOnce(mockGlobalSnapshot);
-      const second = jest.fn();
-      streamManager.marketData.subscribe({ callback: second });
-      expect(second).not.toHaveBeenCalled();
-      await waitFor(() =>
-        expect(second).toHaveBeenCalledWith(mockGlobalSnapshot),
-      );
     });
   });
 
   describe('MarketDataChannel race condition prevention', () => {
-    it('calls isCurrentlyConnecting during connection flow', async () => {
-      // Arrange
-      mockPerpsConnectionManager.isCurrentlyConnecting = jest.fn(() => false);
-
-      // Mock getMarketDataWithPrices on the controller (fetchMarketData calls controller directly)
-      mockEngine.context.PerpsController.getMarketDataWithPrices = jest
-        .fn()
-        .mockResolvedValue([]);
-
-      const streamManager = new PerpsStreamManager();
-
-      // Act - trigger connect() by subscribing
-      const callback = jest.fn();
-      const unsubscribe = streamManager.marketData.subscribe({ callback });
-
-      // Let connection logic run
-      await act(async () => {
-        await Promise.resolve();
-      });
-
-      // Assert
-      expect(
-        mockPerpsConnectionManager.isCurrentlyConnecting,
-      ).toHaveBeenCalled();
-
-      unsubscribe();
-    });
-
-    it('includes error handling logic in connect method', () => {
-      // Given - race condition prevention and error handling are in the same connect method
-      // When - we test the path exists by checking the new isCurrentlyConnecting integration
-      // Then - we verify the code path is covered (Logger.error calls are in the same method)
-
-      // Arrange
-      mockPerpsConnectionManager.isCurrentlyConnecting = jest.fn(() => false);
-
-      // Assert - the new code includes both race condition prevention and error logging
-      expect(mockPerpsConnectionManager.isCurrentlyConnecting).toBeDefined();
-      expect(mockLogger.error).toBeDefined();
-    });
-
-    it('defers connect when isCurrentlyConnecting returns true', () => {
-      // Arrange — connection is initialized but still connecting
-      mockPerpsConnectionManager.isCurrentlyConnecting = jest.fn(() => true);
-      mockPerpsConnectionManager.getConnectionState = jest
-        .fn()
-        .mockReturnValue({ isInitialized: true });
-
-      const mockGetMarketData = jest.fn().mockResolvedValue([]);
-      mockEngine.context.PerpsController.getMarketDataWithPrices =
-        mockGetMarketData;
-
-      const streamManager = new PerpsStreamManager();
-      const callback = jest.fn();
-
-      // Act — subscribe triggers connect() → ensureReady passes but isCurrentlyConnecting guard defers
-      streamManager.marketData.subscribe({ callback, throttleMs: 0 });
-
-      // Assert — should NOT have called getMarketDataWithPrices yet
-      expect(mockGetMarketData).not.toHaveBeenCalled();
-
-      // Now flip the guard and advance timer so deferConnect fires
-      mockPerpsConnectionManager.isCurrentlyConnecting = jest.fn(() => false);
-      jest.advanceTimersByTime(250);
-
-      // Now it should have called getMarketDataWithPrices
-      expect(mockGetMarketData).toHaveBeenCalled();
-    });
-
     it('discards fetched data when provider changes during in-flight fetch', async () => {
       // Arrange
-      mockPerpsConnectionManager.isCurrentlyConnecting = jest.fn(() => false);
-
       const staleMarketData: PerpsMarketData[] = [
         {
           symbol: 'BTC',
@@ -3580,10 +3676,10 @@ describe('PerpsStreamManager', () => {
 
       // Assert - DevLogger should log the discard
       expect(mockDevLogger.log).toHaveBeenCalledWith(
-        'PerpsStreamManager: Provider/network/flag changed during fetch, discarding data',
+        'PerpsStreamManager: Provider/network/source changed during fetch, discarding data',
         expect.objectContaining({
-          fetchedFor: 'providerA:mainnet:0:terminal',
-          current: 'providerB:mainnet:0:terminal',
+          fetchedFor: 'providerA:mainnet:0',
+          current: 'providerB:mainnet:0',
         }),
       );
 
@@ -3657,6 +3753,95 @@ describe('PerpsStreamManager', () => {
 
       expect(callback).not.toHaveBeenCalledWith(['STALE']);
       expect(callback).toHaveBeenCalledWith(['BTC']);
+    });
+
+    it("never delivers one venue's caps to another venue's subscriber", () => {
+      const venueCallbacks = new Map<string, (caps: string[]) => void>();
+      mockSubscribeToOICaps.mockImplementation(
+        (params: {
+          providerId?: string;
+          callback: (caps: string[]) => void;
+        }) => {
+          venueCallbacks.set(params.providerId ?? 'default', params.callback);
+          return mockUnsubscribeFromOICaps;
+        },
+      );
+      const lighterCallback = jest.fn();
+      const defaultCallback = jest.fn();
+      testStreamManager.oiCaps.subscribeToSymbol({
+        symbol: 'BTC',
+        providerId: 'lighter',
+        callback: lighterCallback,
+        throttleMs: 0,
+      });
+      testStreamManager.oiCaps.subscribeToSymbol({
+        symbol: 'BTC',
+        callback: defaultCallback,
+        throttleMs: 0,
+      });
+
+      act(() => venueCallbacks.get('default')?.(['BTC']));
+      act(() => venueCallbacks.get('lighter')?.(['ETH']));
+
+      expect(lighterCallback).not.toHaveBeenCalledWith(
+        expect.arrayContaining(['BTC']),
+      );
+      expect(lighterCallback).toHaveBeenLastCalledWith(['ETH']);
+      expect(defaultCallback).not.toHaveBeenCalledWith(
+        expect.arrayContaining(['ETH']),
+      );
+      expect(defaultCallback).toHaveBeenLastCalledWith(['BTC']);
+    });
+
+    it("does not hand another venue's tick to an untagged subscriber before the default venue reports", () => {
+      const venueCallbacks = new Map<string, (caps: string[]) => void>();
+      mockSubscribeToOICaps.mockImplementation(
+        (params: {
+          providerId?: string;
+          callback: (caps: string[]) => void;
+        }) => {
+          venueCallbacks.set(params.providerId ?? 'default', params.callback);
+          return mockUnsubscribeFromOICaps;
+        },
+      );
+      const defaultCallback = jest.fn();
+      testStreamManager.oiCaps.subscribeToSymbol({
+        symbol: 'BTC',
+        providerId: 'lighter',
+        callback: jest.fn(),
+        throttleMs: 0,
+      });
+      testStreamManager.oiCaps.subscribeToSymbol({
+        symbol: 'BTC',
+        callback: defaultCallback,
+        throttleMs: 0,
+      });
+
+      act(() => venueCallbacks.get('lighter')?.(['BTC']));
+
+      expect(defaultCallback).not.toHaveBeenCalled();
+
+      act(() => venueCallbacks.get('default')?.([]));
+
+      expect(defaultCallback).toHaveBeenCalledTimes(1);
+      expect(defaultCallback).toHaveBeenLastCalledWith([]);
+    });
+
+    it('restores every venue stream on reconnect', () => {
+      mockSubscribeToOICaps.mockReturnValue(mockUnsubscribeFromOICaps);
+      testStreamManager.oiCaps.subscribeToSymbol({
+        symbol: 'BTC',
+        providerId: 'lighter',
+        callback: jest.fn(),
+        throttleMs: 0,
+      });
+      mockSubscribeToOICaps.mockClear();
+
+      testStreamManager.oiCaps.reconnect();
+
+      expect(mockSubscribeToOICaps).toHaveBeenCalledWith(
+        expect.objectContaining({ providerId: 'lighter' }),
+      );
     });
 
     it('notifies subscribers when markets reach OI cap', async () => {
@@ -4477,6 +4662,46 @@ describe('PerpsStreamManager', () => {
   });
 
   describe('TopOfBookStreamChannel', () => {
+    it('shares a symbol subscription while keeping venue books separate', () => {
+      mockSubscribeToPrices.mockReturnValue(jest.fn());
+      const hyperliquid = jest.fn();
+      const lighter = jest.fn();
+      testStreamManager.topOfBook.subscribeToSymbol({
+        symbol: 'BTC',
+        providerId: 'hyperliquid',
+        callback: hyperliquid,
+      });
+      testStreamManager.topOfBook.subscribeToSymbol({
+        symbol: 'BTC',
+        providerId: 'lighter',
+        callback: lighter,
+      });
+      const { callback } = mockSubscribeToPrices.mock.calls[0][0];
+
+      callback([
+        {
+          symbol: 'BTC',
+          providerId: 'hyperliquid',
+          bestBid: '100',
+          bestAsk: '101',
+        },
+        {
+          symbol: 'BTC',
+          providerId: 'lighter',
+          bestBid: '200',
+          bestAsk: '201',
+        },
+      ]);
+
+      expect(mockSubscribeToPrices).toHaveBeenCalledTimes(1);
+      expect(hyperliquid).toHaveBeenCalledWith(
+        expect.objectContaining({ bestBid: '100', bestAsk: '101' }),
+      );
+      expect(lighter).toHaveBeenCalledWith(
+        expect.objectContaining({ bestBid: '200', bestAsk: '201' }),
+      );
+    });
+
     it('subscribes to top of book with includeOrderBook flag', () => {
       const callback = jest.fn();
 
@@ -4511,6 +4736,58 @@ describe('PerpsStreamManager', () => {
         bestAsk: '50001',
         spread: undefined,
       });
+    });
+
+    it('skips a tick that repeats the best bid, ask and spread', () => {
+      const callback = jest.fn();
+      testStreamManager.topOfBook.subscribeToSymbol({
+        symbol: 'BTC',
+        callback,
+      });
+      const priceCallback = mockSubscribeToPrices.mock.calls[0][0].callback;
+
+      priceCallback([
+        { symbol: 'BTC', bestBid: '50000', bestAsk: '50001', spread: '1' },
+      ]);
+      priceCallback([
+        { symbol: 'BTC', bestBid: '50000', bestAsk: '50001', spread: '1' },
+      ]);
+      priceCallback([
+        { symbol: 'BTC', bestBid: '50000.5', bestAsk: '50001', spread: '0.5' },
+      ]);
+
+      expect(callback).toHaveBeenCalledTimes(2);
+      expect(callback).toHaveBeenLastCalledWith({
+        bestBid: '50000.5',
+        bestAsk: '50001',
+        spread: '0.5',
+      });
+    });
+
+    it('throttles a subscriber that asks for it', () => {
+      jest.useFakeTimers();
+      const callback = jest.fn();
+      testStreamManager.topOfBook.subscribeToSymbol({
+        symbol: 'BTC',
+        callback,
+        throttleMs: 1000,
+      });
+      const priceCallback = mockSubscribeToPrices.mock.calls[0][0].callback;
+
+      priceCallback([{ symbol: 'BTC', bestBid: '1', bestAsk: '2' }]);
+      priceCallback([{ symbol: 'BTC', bestBid: '1.1', bestAsk: '2' }]);
+      priceCallback([{ symbol: 'BTC', bestBid: '1.2', bestAsk: '2' }]);
+      expect(callback).toHaveBeenCalledTimes(1);
+
+      jest.advanceTimersByTime(1000);
+
+      expect(callback).toHaveBeenCalledTimes(2);
+      expect(callback).toHaveBeenLastCalledWith({
+        bestBid: '1.2',
+        bestAsk: '2',
+        spread: undefined,
+      });
+      jest.useRealTimers();
     });
 
     it('drops a late top-of-book callback after reconnect', () => {
@@ -4662,7 +4939,287 @@ describe('PerpsStreamManager', () => {
         symbols: ['BTC'],
         includeMarketData: true,
         callback: expect.any(Function),
+        onError: expect.any(Function),
       });
+    });
+
+    it('forwards controller stream errors to subscribers through onError', () => {
+      const callback = jest.fn();
+      const onError = jest.fn();
+
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'BTC',
+        callback,
+        onError,
+      });
+
+      const streamError = new Error('focused price stream dropped');
+      mockSubscribeToPrices.mock.calls[0][0].onError(streamError);
+
+      expect(onError).toHaveBeenCalledWith(streamError);
+      // The failed stream reports through onError, never through the data path.
+      expect(callback).not.toHaveBeenCalled();
+    });
+
+    it('clears the recorded error once a fresh tick proves the stream recovered', () => {
+      const callback = jest.fn();
+      const onError = jest.fn();
+
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'BTC',
+        callback,
+        onError,
+      });
+
+      mockSubscribeToPrices.mock.calls[0][0].onError(new Error('stream drop'));
+      expect(testStreamManager.focusedPrice.getError()).not.toBeNull();
+
+      mockSubscribeToPrices.mock.calls[0][0].callback([
+        { symbol: 'BTC', price: '50000' },
+      ]);
+
+      // A recovered stream must not replay its old error to the next subscriber.
+      expect(testStreamManager.focusedPrice.getError()).toBeNull();
+      const lateOnError = jest.fn();
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'BTC',
+        callback: jest.fn(),
+        onError: lateOnError,
+      });
+      expect(lateOnError).not.toHaveBeenCalled();
+    });
+
+    it('scopes errors to the focused venue when both venues stream the symbol', () => {
+      const callback = jest.fn();
+      const onError = jest.fn();
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'BTC',
+        providerId: 'lighter',
+        callback,
+        onError,
+      });
+      const { onError: streamOnError, callback: streamCallback } =
+        mockSubscribeToPrices.mock.calls[0][0];
+      const lighterRow = {
+        symbol: 'BTC',
+        price: '50000',
+        providerId: 'lighter',
+      };
+      streamCallback([lighterRow]);
+      callback.mockClear();
+
+      // Hyperliquid fails while Lighter stays healthy.
+      streamOnError(new Error('hyperliquid dropped'), 'hyperliquid');
+      expect(onError).not.toHaveBeenCalled();
+      expect(testStreamManager.focusedPrice.getError()).toBeNull();
+
+      // Lighter fails; a Hyperliquid tick then re-sends Lighter's last row
+      // from the merged cache. That row is not new Lighter data.
+      const lighterError = new Error('lighter dropped');
+      streamOnError(lighterError, 'lighter');
+      streamCallback([
+        { symbol: 'BTC', price: '50010', providerId: 'hyperliquid' },
+        lighterRow,
+      ]);
+
+      expect(onError).toHaveBeenCalledWith(lighterError);
+      expect(callback).not.toHaveBeenCalled();
+      expect(testStreamManager.focusedPrice.getError()).toBe(lighterError);
+    });
+
+    describe('with a recorded venue error and a book registration', () => {
+      // Subscribes the focused and book streams to Lighter BTC, then fails the
+      // focused one.
+      const setupFailedFocusedStream = () => {
+        const callback = jest.fn();
+        testStreamManager.focusedPrice.subscribeToSymbol({
+          symbol: 'BTC',
+          providerId: 'lighter',
+          callback,
+          onError: jest.fn(),
+        });
+        testStreamManager.topOfBook.subscribeToSymbol({
+          symbol: 'BTC',
+          providerId: 'lighter',
+          callback: jest.fn(),
+        });
+        const registrationFor = (includeKey: string) =>
+          mockSubscribeToPrices.mock.calls.find(
+            ([params]) => params[includeKey] === true,
+          )?.[0];
+        const focused = registrationFor('includeMarketData');
+        const book = registrationFor('includeOrderBook');
+        const lighterError = new Error('lighter dropped');
+        focused.onError(lighterError, 'lighter');
+        callback.mockClear();
+        return { focused, book, callback, lighterError };
+      };
+
+      it('keeps the venue error when another price registration supplies the row', () => {
+        const { focused, book, callback, lighterError } =
+          setupFailedFocusedStream();
+        const bookRow = {
+          symbol: 'BTC',
+          price: '50010',
+          providerId: 'lighter',
+        };
+
+        // The book stream receives a Lighter row first; a Hyperliquid tick on
+        // the focused stream then re-sends it from the shared aggregated cache.
+        book.callback([bookRow]);
+        focused.callback([
+          { symbol: 'BTC', price: '50020', providerId: 'hyperliquid' },
+          bookRow,
+        ]);
+
+        // The latest Lighter price is shown, but it does not prove the focused
+        // Lighter stream recovered.
+        expect(callback).toHaveBeenCalledWith(bookRow);
+        expect(testStreamManager.focusedPrice.getError()).toBe(lighterError);
+      });
+
+      it('clears the venue error on a row the focused stream receives first', () => {
+        const { focused, book } = setupFailedFocusedStream();
+        book.callback([
+          { symbol: 'BTC', price: '50010', providerId: 'lighter' },
+        ]);
+
+        focused.callback([
+          { symbol: 'BTC', price: '50030', providerId: 'lighter' },
+        ]);
+
+        expect(testStreamManager.focusedPrice.getError()).toBeNull();
+      });
+    });
+
+    it('delivers a stream error only to the focused market subscribers', () => {
+      // BTC stays mounted under the ETH screen (React Navigation keeps it).
+      const btcOnError = jest.fn();
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'BTC',
+        callback: jest.fn(),
+        onError: btcOnError,
+      });
+      const ethOnError = jest.fn();
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'ETH',
+        callback: jest.fn(),
+        onError: ethOnError,
+      });
+
+      const ethError = new Error('ETH dropped');
+      mockSubscribeToPrices.mock.calls[1][0].onError(ethError);
+
+      expect(ethOnError).toHaveBeenCalledWith(ethError);
+      expect(btcOnError).not.toHaveBeenCalled();
+    });
+
+    it('does not replay a previous market error after the focus changes', () => {
+      const ethOnError = jest.fn();
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'ETH',
+        callback: jest.fn(),
+        onError: ethOnError,
+      });
+      mockSubscribeToPrices.mock.calls[0][0].onError(new Error('ETH dropped'));
+      expect(ethOnError).toHaveBeenCalledTimes(1);
+
+      const btcOnError = jest.fn();
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'BTC',
+        callback: jest.fn(),
+        onError: btcOnError,
+      });
+
+      expect(btcOnError).not.toHaveBeenCalled();
+      expect(testStreamManager.focusedPrice.getError()).toBeNull();
+    });
+
+    it('does not replay an error after the last subscriber leaves', () => {
+      const unsubscribe = testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'ETH',
+        callback: jest.fn(),
+        onError: jest.fn(),
+      });
+      mockSubscribeToPrices.mock.calls[0][0].onError(new Error('ETH dropped'));
+      unsubscribe();
+
+      const nextOnError = jest.fn();
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'ETH',
+        callback: jest.fn(),
+        onError: nextOnError,
+      });
+
+      expect(nextOnError).not.toHaveBeenCalled();
+    });
+
+    it('does not throw out of subscribeToSymbol when the controller subscription fails synchronously', () => {
+      // Base StreamChannel.subscribe() registers the subscriber before calling
+      // connect(), so a throw here would escape with the subscriber registered
+      // and its unsubscribe function never returned: one leaked subscriber per
+      // effect re-run.
+      const callback = jest.fn();
+      const onError = jest.fn();
+      mockSubscribeToPrices.mockImplementationOnce(() => {
+        throw new Error('controller not ready');
+      });
+
+      let unsubscribe: (() => void) | undefined;
+      expect(() => {
+        unsubscribe = testStreamManager.focusedPrice.subscribeToSymbol({
+          symbol: 'BTC',
+          callback,
+          onError,
+        });
+      }).not.toThrow();
+
+      expect(onError).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'controller not ready' }),
+      );
+      expect(typeof unsubscribe).toBe('function');
+
+      // The failed connection is not cached, so the next subscriber retries it.
+      const retryCallback = jest.fn();
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'BTC',
+        callback: retryCallback,
+      });
+      expect(mockSubscribeToPrices).toHaveBeenCalledTimes(2);
+
+      mockSubscribeToPrices.mock.calls[1][0].callback([
+        { symbol: 'BTC', price: '50000' },
+      ]);
+      expect(retryCallback).toHaveBeenCalledWith(
+        expect.objectContaining({ symbol: 'BTC', price: '50000' }),
+      );
+
+      unsubscribe?.();
+    });
+
+    it('serves every consumer of one market from a single subscription', () => {
+      const header = jest.fn();
+      const stats = jest.fn();
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'BTC',
+        callback: header,
+      });
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'BTC',
+        callback: stats,
+      });
+
+      mockSubscribeToPrices.mock.calls[0][0].callback([
+        { symbol: 'BTC', price: '50000', funding: 0.01 },
+      ]);
+
+      expect(mockSubscribeToPrices).toHaveBeenCalledTimes(1);
+      expect(header).toHaveBeenCalledWith(
+        expect.objectContaining({ funding: 0.01 }),
+      );
+      expect(stats).toHaveBeenCalledWith(
+        expect.objectContaining({ funding: 0.01 }),
+      );
     });
 
     it('delivers a PriceUpdate for the subscribed symbol', () => {
@@ -4862,6 +5419,114 @@ describe('PerpsStreamManager', () => {
     });
   });
 
+  describe('MarginLimitsStreamChannel', () => {
+    const limits: MarginAdjustmentLimits = {
+      status: 'available',
+      maxAdd: '315.35',
+      maxRemove: '12.5',
+    };
+    const closeStream = jest.fn();
+    const openStream = jest.fn<
+      () => void,
+      [SubscribeMarginAdjustmentLimitsParams]
+    >();
+    const subscribe = (symbol = 'BTC') => {
+      const callback = jest.fn();
+      const unsubscribe = testStreamManager.marginLimits.subscribeToSymbol({
+        symbol,
+        providerId: 'hyperliquid',
+        callback,
+      });
+      return { callback, unsubscribe };
+    };
+    const streamFor = (index: number) => openStream.mock.calls[index][0];
+
+    beforeEach(() => {
+      openStream.mockReset().mockReturnValue(closeStream);
+      mockEngine.context.PerpsController.subscribeToMarginAdjustmentLimits =
+        openStream;
+    });
+
+    it('shares one Core stream between subscribers of a position', () => {
+      const first = subscribe();
+      streamFor(0).callback(limits);
+
+      const second = subscribe();
+
+      expect(openStream).toHaveBeenCalledTimes(1);
+      expect(streamFor(0)).toMatchObject({
+        symbol: 'BTC',
+        providerId: 'hyperliquid',
+      });
+      expect(first.callback).toHaveBeenLastCalledWith(limits);
+      expect(second.callback).toHaveBeenLastCalledWith(limits);
+    });
+
+    it('closes the Core stream after the last subscriber leaves', () => {
+      const first = subscribe();
+      const second = subscribe();
+
+      first.unsubscribe();
+      expect(closeStream).not.toHaveBeenCalled();
+      second.unsubscribe();
+
+      expect(closeStream).toHaveBeenCalledTimes(1);
+    });
+
+    it('delivers limits only to subscribers of that position', () => {
+      const btc = subscribe('BTC');
+      const eth = subscribe('ETH');
+
+      streamFor(1).callback(limits);
+
+      expect(eth.callback).toHaveBeenLastCalledWith(limits);
+      expect(btc.callback).not.toHaveBeenCalledWith(limits);
+    });
+
+    it('drops the limits on a stream error and opens only that stream again', () => {
+      const btc = subscribe('BTC');
+      subscribe('ETH');
+      streamFor(0).callback(limits);
+
+      streamFor(0).onError?.(new Error('closed'));
+      expect(btc.callback).toHaveBeenLastCalledWith(undefined);
+      testStreamManager.marginLimits.reopenFailed();
+
+      expect(closeStream).toHaveBeenCalledTimes(1);
+      expect(openStream).toHaveBeenCalledTimes(3);
+      expect(streamFor(2)).toMatchObject({ symbol: 'BTC' });
+    });
+
+    it('keeps healthy streams when asked to reopen failed ones', () => {
+      subscribe();
+      streamFor(0).callback(limits);
+
+      testStreamManager.marginLimits.reopenFailed();
+
+      expect(openStream).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops the limits and ignores the closed stream after clearCache', () => {
+      const { callback } = subscribe();
+      streamFor(0).callback(limits);
+
+      testStreamManager.marginLimits.clearCache();
+      streamFor(0).callback(limits);
+
+      expect(closeStream).toHaveBeenCalledTimes(1);
+      expect(callback).toHaveBeenLastCalledWith(undefined);
+    });
+
+    it('opens the stream again on reconnect', () => {
+      const { callback } = subscribe();
+
+      testStreamManager.marginLimits.reconnect();
+      streamFor(1).callback(limits);
+
+      expect(callback).toHaveBeenLastCalledWith(limits);
+    });
+  });
+
   describe('PositionStreamChannel.updatePositionTPSLOptimistic', () => {
     let mockPositionsSubscribe: jest.Mock;
     let mockPositionsUnsubscribe: jest.Mock;
@@ -4954,7 +5619,7 @@ describe('PerpsStreamManager', () => {
           symbol: 'ETH',
           takeProfitPrice: '3300',
           stopLossPrice: undefined,
-          takeProfitCount: 1,
+          takeProfitCount: 0,
           stopLossCount: 0,
         }),
       ]);
@@ -5015,7 +5680,7 @@ describe('PerpsStreamManager', () => {
           takeProfitPrice: undefined,
           stopLossPrice: '2700',
           takeProfitCount: 0,
-          stopLossCount: 1,
+          stopLossCount: 0,
         }),
       ]);
 
@@ -5074,8 +5739,8 @@ describe('PerpsStreamManager', () => {
           symbol: 'ETH',
           takeProfitPrice: '3300',
           stopLossPrice: '2700',
-          takeProfitCount: 1,
-          stopLossCount: 1,
+          takeProfitCount: 0,
+          stopLossCount: 0,
         }),
       ]);
 
@@ -5139,8 +5804,73 @@ describe('PerpsStreamManager', () => {
           symbol: 'ETH',
           takeProfitPrice: undefined,
           stopLossPrice: undefined,
-          takeProfitCount: 0,
-          stopLossCount: 0,
+          takeProfitCount: 1,
+          stopLossCount: 1,
+        }),
+      ]);
+
+      unsubscribe();
+    });
+
+    it('keeps the controller trigger counts when a position has several legs', async () => {
+      let positionCallback:
+        | ((positions: ReturnType<typeof createMockPosition>[]) => void)
+        | null = null;
+      mockPositionsSubscribe.mockImplementation(
+        (params: {
+          callback: (
+            positions: ReturnType<typeof createMockPosition>[],
+          ) => void;
+        }) => {
+          positionCallback = params.callback;
+          return mockPositionsUnsubscribe;
+        },
+      );
+
+      const callback = jest.fn();
+
+      const unsubscribe = testStreamManager.positions.subscribe({
+        callback,
+        throttleMs: 0,
+      });
+
+      await waitFor(() => {
+        expect(mockPositionsSubscribe).toHaveBeenCalled();
+      });
+
+      // Send initial position with two TP legs and one SL
+      const initialPosition = createMockPosition({
+        takeProfitPrice: undefined,
+        stopLossPrice: '2500',
+        takeProfitCount: 2,
+        stopLossCount: 1,
+      });
+      act(() => {
+        positionCallback?.([initialPosition]);
+      });
+
+      await waitFor(() => {
+        expect(callback).toHaveBeenCalledWith([initialPosition]);
+      });
+
+      callback.mockClear();
+
+      // Apply optimistic update to one TP leg
+      act(() => {
+        testStreamManager.positions.updatePositionTPSLOptimistic(
+          'ETH',
+          '3300',
+          '2600',
+        );
+      });
+
+      expect(callback).toHaveBeenCalledWith([
+        expect.objectContaining({
+          symbol: 'ETH',
+          takeProfitPrice: '3300',
+          stopLossPrice: '2600',
+          takeProfitCount: 2,
+          stopLossCount: 1,
         }),
       ]);
 
@@ -5205,8 +5935,8 @@ describe('PerpsStreamManager', () => {
         symbol: 'ETH',
         takeProfitPrice: '3300',
         stopLossPrice: '2700',
-        takeProfitCount: 1,
-        stopLossCount: 1,
+        takeProfitCount: 0,
+        stopLossCount: 0,
       });
 
       // Verify BTC position was NOT updated (should keep original values)
@@ -5366,8 +6096,8 @@ describe('PerpsStreamManager', () => {
           leverage: { type: 'isolated', value: 20 },
           takeProfitPrice: '3400',
           stopLossPrice: '2800',
-          takeProfitCount: 1,
-          stopLossCount: 1,
+          takeProfitCount: 0,
+          stopLossCount: 0,
         }),
       ]);
 
@@ -6661,6 +7391,550 @@ describe('PerpsStreamManager', () => {
 
       // Now it should have been called
       expect(mockSubscribeToOrderFills).toHaveBeenCalled();
+    });
+  });
+});
+
+describe('PerpsStreamManager › multi-venue (TAT-4407)', () => {
+  beforeEach(() => {
+    setupStreamManagerMocks({ provider: 'aggregated' });
+    // The channels read the routing mode from the controller state as
+    // well as the selector, so aggregated mode must be set on both.
+    mockEngine.context.PerpsController.state.activeProvider = 'aggregated';
+  });
+
+  afterEach(() => {
+    jest.clearAllTimers();
+    jest.useRealTimers();
+    jest.clearAllMocks();
+    jest.restoreAllMocks();
+  });
+
+  describe('PriceStreamChannel venue keying', () => {
+    it('keeps updates for the same symbol from two venues separate', () => {
+      const callbacks: ((updates: PriceUpdate[]) => void)[] = [];
+      mockSubscribeToPrices.mockImplementation(({ callback }) => {
+        callbacks.push(callback);
+        return jest.fn();
+      });
+
+      const callback = jest.fn();
+      testStreamManager.prices.subscribeToSymbols({
+        symbols: ['BTC'],
+        callback: (prices) => callback(prices),
+        throttleMs: 0,
+      });
+
+      // Both venues report BTC through the single controller subscription,
+      // each row stamped with its providerId.
+      const [priceCallback] = callbacks;
+      expect(priceCallback).toBeDefined();
+      act(() => {
+        priceCallback([
+          {
+            symbol: 'BTC',
+            price: '50000',
+            timestamp: Date.now(),
+            isTradable: true,
+            providerId: 'hyperliquid',
+          },
+        ]);
+        priceCallback([
+          {
+            symbol: 'BTC',
+            price: '50050',
+            timestamp: Date.now(),
+            isTradable: true,
+            providerId: 'lighter',
+          },
+        ]);
+      });
+
+      // Cache holds both rows under their composite keys.
+      expect(
+        testStreamManager.prices.getSnapshotForSymbol('BTC', 'hyperliquid')
+          ?.price,
+      ).toBe('50000');
+      expect(
+        testStreamManager.prices.getSnapshotForSymbol('BTC', 'lighter')?.price,
+      ).toBe('50050');
+    });
+
+    it('delivers only the requested venue to a providerId subscriber', () => {
+      const callbacks: ((updates: PriceUpdate[]) => void)[] = [];
+      mockSubscribeToPrices.mockImplementation(({ callback }) => {
+        callbacks.push(callback);
+        return jest.fn();
+      });
+
+      const callback = jest.fn();
+      testStreamManager.prices.subscribeToSymbols({
+        symbols: ['BTC'],
+        providerId: 'lighter',
+        callback: (prices) => callback(prices),
+        throttleMs: 0,
+      });
+
+      const [priceCallback] = callbacks;
+      expect(priceCallback).toBeDefined();
+      act(() => {
+        priceCallback([
+          {
+            symbol: 'BTC',
+            price: '50050',
+            timestamp: Date.now(),
+            isTradable: true,
+            providerId: 'lighter',
+          },
+        ]);
+      });
+      expect(callback).toHaveBeenCalledWith({
+        BTC: expect.objectContaining({ price: '50050' }),
+      });
+
+      // The other venue's tick must not reach the lighter subscriber: its
+      // dispatch key is `hyperliquid:BTC`, the subscriber is indexed under
+      // `lighter:BTC`.
+      const callback2 = jest.fn();
+      testStreamManager.prices.subscribeToSymbols({
+        symbols: ['BTC'],
+        providerId: 'lighter',
+        callback: (prices) => callback2(prices),
+        throttleMs: 0,
+      });
+      // Subscribe() delivers the cached lighter row once; clear it so the
+      // assertion below only covers the hyperliquid tick.
+      callback2.mockClear();
+      act(() => {
+        priceCallback([
+          {
+            symbol: 'BTC',
+            price: '99000',
+            timestamp: Date.now(),
+            isTradable: true,
+            providerId: 'hyperliquid',
+          },
+        ]);
+      });
+      expect(callback2).not.toHaveBeenCalled();
+    });
+
+    it('routes untagged subscribers to the default venue in aggregated mode', () => {
+      mockEngine.context.PerpsController.state = {
+        activeProvider: 'aggregated',
+        defaultProvider: 'hyperliquid',
+        cachedMarketDataByProvider: {},
+        cachedUserDataByProvider: {},
+      } as unknown as typeof mockEngine.context.PerpsController.state;
+      const callbacks: ((updates: PriceUpdate[]) => void)[] = [];
+      mockSubscribeToPrices.mockImplementation(({ callback }) => {
+        callbacks.push(callback);
+        return jest.fn();
+      });
+      const callback = jest.fn();
+      testStreamManager.prices.subscribeToSymbols({
+        symbols: ['BTC'],
+        callback,
+        throttleMs: 0,
+      });
+
+      act(() => {
+        callbacks[0]([
+          {
+            symbol: 'BTC',
+            price: '50050',
+            timestamp: Date.now(),
+            isTradable: true,
+            providerId: 'lighter',
+          },
+          {
+            symbol: 'BTC',
+            price: '50000',
+            timestamp: Date.now(),
+            isTradable: true,
+            providerId: 'hyperliquid',
+          },
+        ]);
+      });
+
+      expect(callback).toHaveBeenLastCalledWith({
+        BTC: expect.objectContaining({ price: '50000' }),
+      });
+      expect(testStreamManager.prices.getSnapshotForSymbol('BTC')?.price).toBe(
+        '50000',
+      );
+    });
+
+    it('keeps an untagged top-of-book subscriber on the default venue', () => {
+      mockEngine.context.PerpsController.state = {
+        activeProvider: 'aggregated',
+        defaultProvider: 'hyperliquid',
+        cachedMarketDataByProvider: {},
+        cachedUserDataByProvider: {},
+      } as unknown as typeof mockEngine.context.PerpsController.state;
+      const callback = jest.fn();
+      testStreamManager.topOfBook.subscribeToSymbol({
+        symbol: 'BTC',
+        callback,
+      });
+      const priceCallback = mockSubscribeToPrices.mock.calls[0][0].callback;
+
+      priceCallback([
+        {
+          symbol: 'BTC',
+          bestBid: '1',
+          bestAsk: '2',
+          providerId: 'lighter',
+        },
+      ]);
+      expect(callback).not.toHaveBeenCalledWith(
+        expect.objectContaining({ bestBid: '1' }),
+      );
+
+      priceCallback([
+        {
+          symbol: 'BTC',
+          bestBid: '50000',
+          bestAsk: '50001',
+          providerId: 'hyperliquid',
+        },
+      ]);
+      expect(callback).toHaveBeenCalledWith(
+        expect.objectContaining({ bestBid: '50000', bestAsk: '50001' }),
+      );
+    });
+  });
+
+  describe('provider reset for positions, orders and fills', () => {
+    const throttleMs = 1000;
+    const initialData = {
+      order: { orderId: 'old-order' },
+      position: { symbol: 'BTC', size: '1' },
+      fill: { orderId: 'old-fill', timestamp: 1 },
+    };
+    const nextData = {
+      order: { orderId: 'next-order' },
+      position: { symbol: 'BTC', size: '2' },
+      fill: { orderId: 'next-fill', timestamp: 2 },
+    };
+
+    function setupUserStreams(): {
+      onOrders: jest.Mock;
+      onPositions: jest.Mock;
+      onFills: jest.Mock;
+      publish: (data: typeof initialData) => void;
+      reset: () => void;
+    } {
+      const subscribeToFills = jest.fn().mockReturnValue(jest.fn());
+      mockEngine.context.PerpsController.subscribeToOrderFills =
+        subscribeToFills;
+      const onOrders = jest.fn();
+      const onPositions = jest.fn();
+      const onFills = jest.fn();
+      testStreamManager.orders.subscribe({ callback: onOrders, throttleMs });
+      testStreamManager.positions.subscribe({
+        callback: onPositions,
+        throttleMs,
+      });
+      testStreamManager.fills.subscribe({ callback: onFills, throttleMs });
+      const [orders] = mockSubscribeToOrders.mock.calls[0];
+      const [positions] = mockSubscribeToPositions.mock.calls[0];
+      const [fills] = subscribeToFills.mock.calls[0];
+
+      const publish = ({ order, position, fill }: typeof initialData): void => {
+        orders.callback([order]);
+        positions.callback([position]);
+        fills.callback([fill], true);
+      };
+      const reset = (): void => {
+        orders.onReset?.();
+        positions.onReset?.();
+        fills.onReset?.();
+      };
+      publish(initialData);
+
+      return { onOrders, onPositions, onFills, publish, reset };
+    }
+
+    it('clears cached data and notifies subscribers immediately on reset', () => {
+      const { onOrders, onPositions, onFills, reset } = setupUserStreams();
+
+      reset();
+
+      expect(onOrders).toHaveBeenLastCalledWith(null);
+      expect(onPositions).toHaveBeenLastCalledWith(null);
+      expect(onFills).toHaveBeenLastCalledWith([]);
+      expect(testStreamManager.orders.getSnapshot()).toBeNull();
+      expect(testStreamManager.positions.getSnapshot()).toBeNull();
+      expect(testStreamManager.fills.getSnapshot()).toBeNull();
+    });
+
+    it('drops queued throttled deliveries after reset', () => {
+      const { onOrders, onPositions, onFills, publish, reset } =
+        setupUserStreams();
+      publish(nextData);
+      reset();
+      onOrders.mockClear();
+      onPositions.mockClear();
+      onFills.mockClear();
+
+      jest.advanceTimersByTime(throttleMs);
+
+      expect(onOrders).not.toHaveBeenCalled();
+      expect(onPositions).not.toHaveBeenCalled();
+      expect(onFills).not.toHaveBeenCalled();
+    });
+
+    it('delivers replacement data to existing subscribers after reset', () => {
+      const { onOrders, onPositions, onFills, publish, reset } =
+        setupUserStreams();
+      reset();
+
+      publish(nextData);
+
+      expect(onOrders).toHaveBeenLastCalledWith([nextData.order]);
+      expect(onPositions).toHaveBeenLastCalledWith([nextData.position]);
+      expect(onFills).toHaveBeenLastCalledWith([nextData.fill]);
+    });
+  });
+
+  describe('AccountStreamChannel per-venue view', () => {
+    it('captures the aggregate metadata second argument', () => {
+      const accountCallback = jest.fn();
+      mockSubscribeToAccount.mockImplementation(({ callback }) => {
+        accountCallback.mockImplementation((...args: unknown[]) =>
+          callback(...(args as [])),
+        );
+        return jest.fn();
+      });
+
+      const callback = jest.fn();
+      testStreamManager.account.subscribe({ callback, throttleMs: 0 });
+
+      const aggregate = {
+        status: 'partial' as const,
+        availableProviders: ['hyperliquid' as const],
+        unavailableProviders: ['lighter' as const],
+        pendingProviders: [],
+      };
+      const state = { totalBalance: '100', unrealizedPnl: '0' };
+      act(() => {
+        accountCallback(state, aggregate);
+      });
+
+      expect(testStreamManager.account.getAggregateMetadata()).toEqual(
+        aggregate,
+      );
+    });
+
+    it('clears account data immediately on provider reset, including throttled deliveries', () => {
+      const callback = jest.fn();
+      testStreamManager.account.subscribe({ callback, throttleMs: 1000 });
+      const [source] = mockSubscribeToAccount.mock.calls[0];
+      const account = { totalBalance: '100', unrealizedPnl: '0' };
+      const metadata = {
+        status: 'complete',
+        availableProviders: ['hyperliquid'],
+        pendingProviders: [],
+        unavailableProviders: [],
+      };
+      source.callback(account, metadata);
+      source.callback({ ...account, totalBalance: '99' }, metadata);
+      source.onReset?.();
+      expect(callback).toHaveBeenLastCalledWith(null);
+      expect(testStreamManager.account.getAggregateMetadata()).toBeNull();
+      jest.advanceTimersByTime(1000);
+      expect(callback).toHaveBeenLastCalledWith(null);
+      expect(testStreamManager.account.getSnapshot()).toBeNull();
+    });
+
+    it('exposes per-venue states from providerStates', () => {
+      const accountCallback = jest.fn();
+      mockSubscribeToAccount.mockImplementation(({ callback }) => {
+        accountCallback.mockImplementation((...args: unknown[]) =>
+          callback(...(args as [])),
+        );
+        return jest.fn();
+      });
+
+      testStreamManager.account.subscribe({
+        callback: jest.fn(),
+        throttleMs: 0,
+      });
+
+      const hyperState = { totalBalance: '100', unrealizedPnl: '0' };
+      const state = {
+        totalBalance: '100',
+        unrealizedPnl: '0',
+        providerStates: {
+          hyperliquid: {
+            status: 'available' as const,
+            providerId: 'hyperliquid' as const,
+            state: hyperState,
+          },
+          lighter: {
+            status: 'pending' as const,
+            providerId: 'lighter' as const,
+          },
+        },
+      };
+      act(() => {
+        accountCallback(state);
+      });
+
+      const venues = testStreamManager.account.getVenueAccountStates();
+      expect(venues).toHaveLength(2);
+      expect(venues[0]).toMatchObject({
+        providerId: 'hyperliquid',
+        status: 'available',
+      });
+      // A pending venue is never a zero balance — it has no state at all.
+      expect(venues[1]).toMatchObject({
+        providerId: 'lighter',
+        status: 'pending',
+      });
+      expect('state' in venues[1]).toBe(false);
+    });
+
+    it('reports the single direct-mode state as the active venue', () => {
+      const accountCallback = jest.fn();
+      mockSubscribeToAccount.mockImplementation(({ callback }) => {
+        accountCallback.mockImplementation((...args: unknown[]) =>
+          callback(...(args as [])),
+        );
+        return jest.fn();
+      });
+
+      testStreamManager.account.subscribe({
+        callback: jest.fn(),
+        throttleMs: 0,
+      });
+
+      const state = { totalBalance: '100', unrealizedPnl: '0' };
+      act(() => {
+        accountCallback(state);
+      });
+
+      const venues = testStreamManager.account.getVenueAccountStates();
+      expect(venues).toHaveLength(1);
+      expect(venues[0].status).toBe('available');
+      if (venues[0].status === 'available') {
+        expect(venues[0].state).toEqual(state);
+      }
+    });
+  });
+
+  describe('optimistic updates scoped to the edited venue', () => {
+    it('applies a TP/SL optimistic edit only to that venue position', () => {
+      const positionsCallback = jest.fn();
+      const venuePositionsSubscriber = jest.fn(({ callback }) => {
+        positionsCallback.mockImplementation((...args: unknown[]) =>
+          callback(...(args as [])),
+        );
+        return jest.fn();
+      });
+      (
+        mockEngine.context.PerpsController as unknown as Record<string, unknown>
+      ).subscribeToPositions = venuePositionsSubscriber;
+
+      testStreamManager.positions.subscribe({
+        callback: jest.fn(),
+        throttleMs: 0,
+      });
+
+      const positions = [
+        {
+          symbol: 'BTC',
+          unrealizedPnl: '1',
+          takeProfitPrice: null,
+          stopLossPrice: null,
+          takeProfitCount: 0,
+          stopLossCount: 0,
+          providerId: 'hyperliquid',
+        },
+        {
+          symbol: 'BTC',
+          unrealizedPnl: '2',
+          takeProfitPrice: null,
+          stopLossPrice: null,
+          takeProfitCount: 0,
+          stopLossCount: 0,
+          providerId: 'lighter',
+        },
+      ];
+      act(() => {
+        positionsCallback(positions);
+      });
+
+      testStreamManager.positions.updatePositionTPSLOptimistic(
+        'BTC',
+        '55000',
+        '45000',
+        'lighter',
+      );
+
+      const updated = testStreamManager.positions.getSnapshot() ?? [];
+      const byVenue = Object.fromEntries(updated.map((p) => [p.providerId, p]));
+      // Only the edited venue's position shows the optimistic TP/SL.
+      expect(byVenue.lighter.takeProfitPrice).toBe('55000');
+      // The trigger count stays the controller's until the next stream push.
+      expect(byVenue.lighter.takeProfitCount).toBe(0);
+      expect(byVenue.hyperliquid.takeProfitPrice).toBeNull();
+      expect(byVenue.hyperliquid.takeProfitCount).toBe(0);
+    });
+
+    it('applies an optimistic order edit only to that venue order', () => {
+      const ordersCallback = jest.fn();
+      const venueOrdersSubscriber = jest.fn(({ callback }) => {
+        ordersCallback.mockImplementation((...args: unknown[]) =>
+          callback(...(args as [])),
+        );
+        return jest.fn();
+      });
+      (
+        mockEngine.context.PerpsController as unknown as Record<string, unknown>
+      ).subscribeToOrders = venueOrdersSubscriber;
+
+      testStreamManager.orders.subscribe({
+        callback: jest.fn(),
+        throttleMs: 0,
+      });
+
+      // Both venues can use the same order id.
+      const orders = [
+        {
+          orderId: 'order-1',
+          symbol: 'BTC',
+          price: '50000',
+          size: '1',
+          originalSize: '1',
+          remainingSize: '1',
+          providerId: 'hyperliquid',
+        },
+        {
+          orderId: 'order-1',
+          symbol: 'BTC',
+          price: '50000',
+          size: '1',
+          originalSize: '1',
+          remainingSize: '1',
+          providerId: 'lighter',
+        },
+      ];
+      act(() => {
+        ordersCallback(orders);
+      });
+
+      testStreamManager.orders.updateOrderOptimistic(
+        'order-1',
+        { limitPrice: '51000' },
+        'hyperliquid',
+      );
+
+      const updated = testStreamManager.orders.getSnapshot() ?? [];
+      const byVenue = Object.fromEntries(updated.map((o) => [o.providerId, o]));
+      expect(byVenue.hyperliquid.price).toBe('51000');
+      expect(byVenue.lighter.price).toBe('50000');
     });
   });
 });

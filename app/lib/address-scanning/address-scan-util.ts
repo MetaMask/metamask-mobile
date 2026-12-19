@@ -1,4 +1,6 @@
-import { Hex, Json, JsonRpcRequest } from '@metamask/utils';
+import { JsonRpcRequest } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
+import { Json } from '@metamask/type-utils';
 import {
   RequestSourceFlow,
   type PhishingController,

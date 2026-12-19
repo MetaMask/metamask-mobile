@@ -4,6 +4,7 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import { lightTheme } from '@metamask/design-tokens';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import PositionRow from './PositionRow';
+import { formatTradeDate } from '../../../../UI/SocialFeed/utils/formatters';
 import type { Position } from '@metamask/social-controllers';
 
 const colorOf = (node: ReturnType<typeof screen.getByText>) =>
@@ -93,14 +94,65 @@ describe('PositionRow', () => {
   it('renders formatted token amount abbreviated for large values', () => {
     renderWithProvider(<PositionRow position={basePosition} />);
 
-    expect(screen.getByText('1.50B STARKBOT')).toBeOnTheScreen();
+    expect(screen.getByText('1.5B STARKBOT')).toBeOnTheScreen();
   });
 
-  it('renders last trade date instead of token amount when showTradeDate is set', () => {
-    renderWithProvider(<PositionRow position={basePosition} showTradeDate />);
+  it('renders the opened date instead of token amount on an open row when showTradeDate is set', () => {
+    renderWithProvider(
+      <PositionRow
+        position={{ ...basePosition, lastTradeAt: 2_000 }}
+        showTradeDate
+      />,
+    );
 
     expect(screen.getByText('Apr 15 at 2:00 pm')).toBeOnTheScreen();
-    expect(screen.queryByText('1.50B STARKBOT')).toBeNull();
+    expect(screen.queryByText('1.5B STARKBOT')).toBeNull();
+  });
+
+  it('formats firstTradeAt as the open date when the API sends it', () => {
+    renderWithProvider(
+      <PositionRow
+        position={
+          {
+            ...basePosition,
+            lastTradeAt: 2_000,
+            firstTradeAt: 1_000,
+          } as Position
+        }
+        showTradeDate
+      />,
+    );
+
+    expect(formatTradeDate).toHaveBeenLastCalledWith(1_000);
+  });
+
+  it('falls back to lastTradeAt for the open date when firstTradeAt is absent', () => {
+    renderWithProvider(
+      <PositionRow
+        position={{ ...basePosition, lastTradeAt: 2_000 }}
+        showTradeDate
+      />,
+    );
+
+    expect(formatTradeDate).toHaveBeenLastCalledWith(2_000);
+  });
+
+  it('renders the close date on a closed row with showTradeDate, ignoring firstTradeAt', () => {
+    renderWithProvider(
+      <PositionRow
+        position={
+          {
+            ...closedPosition,
+            lastTradeAt: 4_000,
+            firstTradeAt: 1_000,
+          } as Position
+        }
+        isClosed
+        showTradeDate
+      />,
+    );
+
+    expect(formatTradeDate).toHaveBeenLastCalledWith(4_000);
   });
 
   it('renders current value formatted as USD on the top-right', () => {
@@ -255,7 +307,7 @@ describe('PositionRow', () => {
       {
         "accessibilityLabel": null,
         "flagLine": "Insider allocation - excluded",
-        "subtitle": "1.50B STARKBOT",
+        "subtitle": "1.5B STARKBOT",
       }
     `);
     expect(opacityOf(row)).toBe(0.5);
@@ -287,7 +339,7 @@ describe('PositionRow', () => {
       {
         "accessibilityLabel": "STARKBOT, $2,259.96, up 182.00%, not counted in P&L, insider",
         "flagLine": null,
-        "subtitle": "1.50B STARKBOT · Insider",
+        "subtitle": "1.5B STARKBOT · Insider",
       }
     `);
     expect(opacityOf(row)).not.toBe(0.5);
@@ -524,7 +576,7 @@ describe('PositionRow', () => {
 
       expect(screen.getByText('Apr 15 at 2:00 pm')).toBeOnTheScreen();
       // Not the "<amount> ETH" subtitle that open positions show.
-      expect(screen.queryByText('1.50B ETH')).not.toBeOnTheScreen();
+      expect(screen.queryByText('1.5B ETH')).not.toBeOnTheScreen();
     });
 
     it('renders a plus sign with a colored percent for a winning closed perp', () => {

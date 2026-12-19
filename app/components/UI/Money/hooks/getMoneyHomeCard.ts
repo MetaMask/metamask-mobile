@@ -6,11 +6,13 @@ export type MoneyHomeVbaVariant = Exclude<VbaHomeCard['type'], 'none'>;
 /**
  * The one card Money home renders.
  *
+ * `money_account_srp_backup` is the funded Money account SRP backup reminder.
  * `vba` is an identity-status card. `onboarding` is the existing Add funds /
  * Get card stepper, which picks its own step. `none` leaves the slot empty.
  */
 export type MoneyHomeCard =
   | { type: 'none' }
+  | { type: 'money_account_srp_backup' }
   | { type: 'vba'; variant: MoneyHomeVbaVariant }
   | { type: 'onboarding' };
 
@@ -42,19 +44,34 @@ export interface MoneyHomeCardInputs {
   isCardStepSkipped: boolean;
   /** User dismissed the KYC decision card this session. */
   isKycDecisionDismissed: boolean;
+  /** The mUSD availability check for Identity verified is still running. */
+  isMusdAvailabilityLoading: boolean;
+  /** The customer is not offered mUSD, so account setup cannot finish. */
+  isMusdUnavailable: boolean;
+  /** The funded SRP-backed Money account needs a backup reminder. */
+  showSrpBackupBanner: boolean;
 }
 
 /**
- * Picks the single Money home card from the rendering table.
+ * Picks the single Money home card from the rendering table. The SRP backup
+ * reminder wins the slot before VBA and onboarding cards.
  *
- * KYC status cards render once eligibility resolves. Everything else waits
- * for both balances. Get started and Identity verified give way once the
- * Money account is funded. A usable autoramp shows nothing until then.
+ * In-progress and retry KYC cards render once eligibility resolves, including
+ * while balances are still loading. The terminal rejection card does too,
+ * until the user dismisses it. Everything else waits for both balances. Get
+ * started and Identity verified give way once the Money account is funded. A
+ * usable autoramp shows nothing until then. Identity verified also gives way
+ * when the customer is not offered mUSD, since its CTA could only end on the
+ * unsupported region screen.
  *
  * @param inputs - Eligibility, balances, VBA card, and card-step state.
  * @returns The one card to mount, or `none`.
  */
 export function getMoneyHomeCard(inputs: MoneyHomeCardInputs): MoneyHomeCard {
+  if (inputs.showSrpBackupBanner) {
+    return { type: 'money_account_srp_backup' };
+  }
+
   if (inputs.isEligibilityLoading) {
     return { type: 'none' };
   }
@@ -63,6 +80,7 @@ export function getMoneyHomeCard(inputs: MoneyHomeCardInputs): MoneyHomeCard {
   if (
     vbaCard.type === 'finish_verification' ||
     vbaCard.type === 'kyc_pending' ||
+    vbaCard.type === 'kyc_retry' ||
     (vbaCard.type === 'kyc_decision' && !inputs.isKycDecisionDismissed)
   ) {
     return { type: 'vba', variant: vbaCard.type };
@@ -77,7 +95,12 @@ export function getMoneyHomeCard(inputs: MoneyHomeCardInputs): MoneyHomeCard {
     !inputs.hasUsableAutoramp &&
     !inputs.isMoneyAccountFunded
   ) {
-    return { type: 'vba', variant: 'identity_verified' };
+    if (inputs.isMusdAvailabilityLoading) {
+      return { type: 'none' };
+    }
+    if (!inputs.isMusdUnavailable) {
+      return { type: 'vba', variant: 'identity_verified' };
+    }
   }
 
   if (

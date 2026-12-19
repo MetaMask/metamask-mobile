@@ -90,10 +90,10 @@ jest.mock('@metamask/design-system-react-native', () => {
     Button: ({
       testID,
       children,
-      twClassName,
+      className,
       ...rest
     }: Record<string, unknown>) => (
-      <View testID={testID} twClassName={twClassName} {...rest}>
+      <View testID={testID} className={className} {...rest}>
         <Text>{children}</Text>
       </View>
     ),
@@ -217,7 +217,7 @@ describe('TokenDetailsStickyFooter', () => {
         ButtonVariant.Secondary,
       );
       expect(getByTestId('token-details-footer-quick-sell')).toHaveProp(
-        'twClassName',
+        'className',
         expect.stringContaining('bg-transparent'),
       );
     });
@@ -1038,7 +1038,7 @@ describe('TokenDetailsStickyFooter', () => {
     });
   });
 
-  describe('geo-based button colors', () => {
+  describe('button colors', () => {
     const geoProps = {
       ...defaultProps,
       swapTestID: 'swap-btn',
@@ -1047,71 +1047,24 @@ describe('TokenDetailsStickyFooter', () => {
 
     const defaultSuccessBg = `bg-[${LIGHT_MODE_SUCCESS_GREEN}]`;
 
-    it('uses success (green) styles for non-Asia users', () => {
+    it('uses success (green) styles globally regardless of region', () => {
       setupSelectorMock('US');
       const { getByTestId } = render(
         <TokenDetailsStickyFooter {...geoProps} balanceFiatUsd={50} />,
       );
 
       const buyBtn = getByTestId('buy-btn');
-      expect(buyBtn.props.twClassName).toBe(defaultSuccessBg);
+      expect(buyBtn.props.className).toBe(defaultSuccessBg);
     });
 
-    it('uses error-default (red) styles for Asian users when useAmbientColor is true (JP)', () => {
-      setupSelectorMock('JP');
-      const { getByTestId } = render(
-        <TokenDetailsStickyFooter
-          {...geoProps}
-          balanceFiatUsd={50}
-          useAmbientColor
-        />,
-      );
-
-      const buyBtn = getByTestId('buy-btn');
-      expect(buyBtn.props.twClassName).toBe('bg-error-default');
-    });
-
-    it('uses error-default border on secondary button for Asian users when useAmbientColor is true (KR)', () => {
-      setupSelectorMock('KR');
-      const { getByTestId } = render(
-        <TokenDetailsStickyFooter
-          {...geoProps}
-          balanceFiatUsd={50}
-          useAmbientColor
-        />,
-      );
-
-      const swapBtn = getByTestId('swap-btn');
-      expect(swapBtn.props.twClassName).toBe(
-        'bg-transparent border-error-default',
-      );
-    });
-
-    it.each(['TW', 'CN', 'HK'])(
-      'uses error-default for %s country code when useAmbientColor is true',
-      (code) => {
-        setupSelectorMock(code);
-        const { getByTestId } = render(
-          <TokenDetailsStickyFooter
-            {...geoProps}
-            balanceFiatUsd={50}
-            useAmbientColor
-          />,
-        );
-
-        const buyBtn = getByTestId('buy-btn');
-        expect(buyBtn.props.twClassName).toBe('bg-error-default');
-      },
-    );
-
-    it('uses success (green) for Asian users when useAmbientColor is false (control)', () => {
+    it('uses success (green) styles for Asian region users', () => {
       setupSelectorMock('JP');
       const { getByTestId } = render(
         <TokenDetailsStickyFooter {...geoProps} balanceFiatUsd={50} />,
       );
 
       const buyBtn = getByTestId('buy-btn');
-      expect(buyBtn.props.twClassName).toBe(defaultSuccessBg);
+      expect(buyBtn.props.className).toBe(defaultSuccessBg);
     });
 
     it('uses success (green) styles when geolocation is undefined', () => {
@@ -1121,7 +1074,7 @@ describe('TokenDetailsStickyFooter', () => {
       );
 
       const buyBtn = getByTestId('buy-btn');
-      expect(buyBtn.props.twClassName).toBe(defaultSuccessBg);
+      expect(buyBtn.props.className).toBe(defaultSuccessBg);
     });
 
     it('uses success (green) styles for non-Asia country (GB)', () => {
@@ -1131,7 +1084,7 @@ describe('TokenDetailsStickyFooter', () => {
       );
 
       const buyBtn = getByTestId('buy-btn');
-      expect(buyBtn.props.twClassName).toBe(defaultSuccessBg);
+      expect(buyBtn.props.className).toBe(defaultSuccessBg);
     });
   });
 
@@ -1519,7 +1472,7 @@ describe('TokenDetailsStickyFooter', () => {
         ButtonVariant.Primary,
       );
       expect(
-        getByTestId('token-details-footer-quick-sell').props.twClassName,
+        getByTestId('token-details-footer-quick-sell').props.className,
       ).toBe('bg-error-default');
       fireEvent.press(getByTestId('token-details-footer-quick-sell'));
 
