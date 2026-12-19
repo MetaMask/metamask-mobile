@@ -55,7 +55,7 @@ function EpicHuntPackTile({
         >
           <View
             testID={collectiblesTestIds.epicHuntGauge(pack.code)}
-            className="h-6 flex-row items-center overflow-hidden rounded-full border border-muted bg-background-muted px-2"
+            className="h-6 flex-row items-center overflow-hidden rounded-full border border-muted bg-overlay-default px-2"
           >
             <FlameCounter
               compact

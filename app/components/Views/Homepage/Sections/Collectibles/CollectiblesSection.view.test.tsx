@@ -32,7 +32,7 @@ describeForPlatforms('Collectibles on the wallet homepage', () => {
     });
     expect(screen.getAllByRole('tab')).toHaveLength(4);
 
-    fireEvent.press(screen.getByLabelText(strings('navigation.back')));
+    fireEvent.press(screen.getByTestId(collectiblesTestIds.homeBackButton));
 
     await waitFor(() => {
       expect(

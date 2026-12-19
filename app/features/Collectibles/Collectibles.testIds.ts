@@ -1,9 +1,11 @@
 export const collectiblesTestIds = {
+  homeBackButton: 'collectibles-home-back',
   homeSection: 'collectibles-home-section',
   skeleton: 'collectibles-home-section-skeleton',
   empty: 'collectibles-home-section-empty',
   tile: (code: string) => `collectibles-pack-tile-${code}`,
   flame: (code: string) => `collectibles-pack-tile-flame-${code}`,
+  tradeMenuItem: 'collectibles-trade-menu-item',
   landingHero: 'collectibles-landing-hero',
   popularView: 'collectibles-popular-view',
   justOpenedList: 'collectibles-just-opened-list',

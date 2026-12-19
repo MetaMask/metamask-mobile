@@ -18,6 +18,7 @@ import {
   collectiblesRoutes,
   type CollectiblesStackParamList,
 } from '#app/features/Collectibles/navigation';
+import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 
 export function CollectiblesHomeScreen() {
   const navigation =
@@ -36,7 +37,10 @@ export function CollectiblesHomeScreen() {
     <View className="flex-1 bg-default">
       <HeaderStandard
         title={strings('collectibles.title')}
-        backButtonProps={{ accessibilityLabel: strings('navigation.back') }}
+        backButtonProps={{
+          testID: collectiblesTestIds.homeBackButton,
+          accessibilityLabel: strings('navigation.back'),
+        }}
         onBack={() => navigation.goBack()}
         includesTopInset
         endAccessory={

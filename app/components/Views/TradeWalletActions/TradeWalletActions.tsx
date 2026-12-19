@@ -93,6 +93,7 @@ import {
 } from '../../UI/PredictNext';
 import { ActionLocation } from '../../../util/analytics/actionButtonTracking';
 import CollectiblesMenuIcon from '../../../images/collectibles-menu.svg';
+import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import { selectCollectiblesEnabled } from '#app/features/Collectibles/featureFlag';
 import {
   collectiblesRoutes,
@@ -513,6 +514,7 @@ function TradeWalletActions() {
             />
           }
           onPress={onCollectibles}
+          testID={collectiblesTestIds.tradeMenuItem}
         />
       )}
       {isPredictEnabled && (
