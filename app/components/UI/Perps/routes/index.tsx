@@ -45,6 +45,7 @@ import PerpsOrderBookView from '../Views/PerpsOrderBookView';
 import PerpsHeroCardView from '../Views/PerpsHeroCardView';
 import ActivityScreen from '../../../Views/ActivityScreen';
 import PerpsStreamBridge from '../components/PerpsStreamBridge';
+import PerpsChartPortalContainer from '../components/PerpsChartPortal/PerpsChartPortalContainer';
 import { HIP3DebugView } from '../Debug';
 import PerpsCrossMarginWarningBottomSheet from '../components/PerpsCrossMarginWarningBottomSheet';
 import PerpsModeSelectionView from '../Views/PerpsModeSelectionView';
@@ -497,7 +498,7 @@ const PerpsScreenStack = () => {
       <PerpsConnectionProvider isFullScreen suppressErrorView>
         <PerpsStreamProvider>
           <PerpsStreamBridge />
-          <View style={styles.container}>
+          <PerpsChartPortalContainer style={styles.container}>
             <Stack.Navigator initialRouteName={initialRouteName}>
               {/* Redirect to wallet perps tab */}
               <Stack.Screen
@@ -713,7 +714,7 @@ const PerpsScreenStack = () => {
                 }
               />
             </Stack.Navigator>
-          </View>
+          </PerpsChartPortalContainer>
         </PerpsStreamProvider>
       </PerpsConnectionProvider>
     </PerpsGlobalErrorGate>

@@ -514,6 +514,51 @@ describe('usePerpsAdvancedChartAdapter loading lifecycle', () => {
       expect(result.current.webViewInstanceKey).toBe(initialKey);
     });
 
+    it('uses a market-independent key when the WebView is persistent', () => {
+      const { result, rerender } = renderHook(
+        ({ symbol }) =>
+          usePerpsAdvancedChartAdapter({
+            symbol,
+            interval: INTERVAL,
+            visibleCandleCount: 45,
+            persistentWebView: true,
+          }),
+        { initialProps: { symbol: SYMBOL } },
+      );
+      const initialKey = result.current.webViewInstanceKey;
+
+      rerender({ symbol: 'ETH' });
+
+      expect(initialKey).not.toContain(SYMBOL);
+      expect(result.current.webViewInstanceKey).toBe(initialKey);
+    });
+
+    it('remounts a persistent WebView when the next market has no candles', () => {
+      const { result, rerender } = renderHook(
+        ({ symbol }) =>
+          usePerpsAdvancedChartAdapter({
+            symbol,
+            interval: INTERVAL,
+            visibleCandleCount: 45,
+            persistentWebView: true,
+          }),
+        { initialProps: { symbol: SYMBOL } },
+      );
+      deliver(0, SYMBOL, INTERVAL, [candle(1000), candle(2000)]);
+      const initialKey = result.current.webViewInstanceKey;
+
+      rerender({ symbol: 'ETH' });
+      deliver(1, 'ETH', INTERVAL, []);
+
+      expect(result.current.webViewInstanceKey).not.toBe(initialKey);
+    });
+
+    it('keys the WebView by market when it is not persistent', () => {
+      const { result } = renderSeries();
+
+      expect(result.current.webViewInstanceKey).toContain(SYMBOL);
+    });
+
     it('remounts the WebView once when a new interval resolves empty after bars were shown', () => {
       const { result, rerender } = renderSeries();
       deliver(0, SYMBOL, INTERVAL, [candle(1000), candle(2000)]);
