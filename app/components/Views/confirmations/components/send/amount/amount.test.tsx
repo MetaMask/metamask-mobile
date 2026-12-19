@@ -574,17 +574,17 @@ describe('Amount', () => {
     expect(queryByText('Max')).toBeNull();
   });
 
-  it('on amount page options optionMax is not visible for non-evm native tokens', () => {
+  it('shows Max for a supported non-evm native token', () => {
     mockUseSendContext.mockReturnValue({
       asset: SOLANA_ASSET,
       updateValue: jest.fn(),
     } as unknown as ReturnType<typeof useSendContext>);
 
-    const { queryByText } = renderComponent(solanaSendStateMock);
-    expect(queryByText('25%')).toBeTruthy();
-    expect(queryByText('50%')).toBeTruthy();
-    expect(queryByText('75%')).toBeTruthy();
-    expect(queryByText('Max')).toBeNull();
+    const { getByText } = renderComponent(solanaSendStateMock);
+    expect(getByText('25%')).toBeTruthy();
+    expect(getByText('50%')).toBeTruthy();
+    expect(getByText('75%')).toBeTruthy();
+    expect(getByText('Max')).toBeTruthy();
   });
 
   it('hides back button when navigating from AssetOverview', () => {
