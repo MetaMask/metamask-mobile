@@ -2,6 +2,7 @@ import React from 'react';
 import { AccessibilityInfo } from 'react-native';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import renderWithProvider from '#app/util/test/renderWithProvider';
+import { getFormatters } from '#app/components/hooks/useFormatters';
 import { strings } from '../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import { collectiblesRoutes } from '#app/features/Collectibles/navigation';
@@ -113,7 +114,14 @@ describe('PackListingsView', () => {
     fireEvent.press(
       within(
         screen.getByTestId(collectiblesTestIds.packsTile('pokemon-25')),
-      ).getByRole('button', { name: /^Open / }),
+      ).getByRole('button', {
+        name: strings('collectibles.packs.open_pack_price', {
+          name: 'Elite Pokemon Pack',
+          price: getFormatters().formatCurrency(25, 'USD', {
+            maximumFractionDigits: 0,
+          }),
+        }),
+      }),
     );
 
     expect(

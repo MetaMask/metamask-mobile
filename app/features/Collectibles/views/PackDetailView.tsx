@@ -343,32 +343,34 @@ function PackDetailContent({
   const body = (
     <View className="gap-6 pb-2">
       <View className="gap-4">
-        <Carousel
-          key={carouselKeyFrom(packs)}
-          ref={carouselRef}
-          data={packs}
-          renderItem={renderItem}
-          keyExtractor={(pack) => pack.code}
-          defaultIndex={selectedIndex}
-          loop={packs.length > 1}
-          itemSize={slot}
-          itemAnimation={animateItem}
-          animation={springAnimation}
-          onSnapToItem={selectIndex}
-          progress={progress}
-          onConfigurePanGesture={configurePanGesture}
-          style={style('h-[440px] w-full')}
-        />
-
-        {packs.length > 1 ? (
-          <Pagination
-            count={packs.length}
+        <View>
+          <Carousel
+            key={carouselKeyFrom(packs)}
+            ref={carouselRef}
+            data={packs}
+            renderItem={renderItem}
+            keyExtractor={(pack) => pack.code}
+            defaultIndex={selectedIndex}
+            loop={packs.length > 1}
+            itemSize={slot}
+            itemAnimation={animateItem}
+            animation={springAnimation}
+            onSnapToItem={selectIndex}
             progress={progress}
-            containerStyle={style('self-center gap-1')}
-            dotStyle={style('h-1.5 w-1.5 rounded-full bg-icon-muted')}
-            activeDotStyle={style('w-5 bg-icon-default')}
+            onConfigurePanGesture={configurePanGesture}
+            style={style('h-[440px] w-full')}
           />
-        ) : null}
+
+          {packs.length > 1 ? (
+            <Pagination
+              count={packs.length}
+              progress={progress}
+              containerStyle={style('self-center gap-1')}
+              dotStyle={style('h-1.5 w-1.5 rounded-full bg-icon-muted')}
+              activeDotStyle={style('w-5 bg-icon-default')}
+            />
+          ) : null}
+        </View>
 
         <View className="items-center gap-3 px-4">
           <Text

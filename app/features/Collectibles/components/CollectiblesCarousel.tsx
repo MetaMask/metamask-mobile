@@ -86,6 +86,7 @@ export function CollectiblesCarousel<T extends HomePack>({
   return (
     <FlashList
       horizontal
+      directionalLockEnabled
       data={packs}
       renderItem={renderItem}
       keyExtractor={keyExtractor}

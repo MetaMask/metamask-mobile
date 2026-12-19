@@ -20,6 +20,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 import {
   Carousel,
+  Pagination,
   type CarouselAnimation,
   type CarouselPanGesture,
   type CarouselRef,
@@ -332,6 +333,17 @@ function PackCarouselContent({ packs }: Props) {
         onConfigurePanGesture={configurePanGesture}
         style={tw.style('h-[440px] w-full')}
       />
+
+      {packs.length > 1 ? (
+        <Pagination
+          count={packs.length}
+          progress={progress}
+          containerStyle={tw.style('self-center gap-1')}
+          dotStyle={tw.style('h-1.5 w-1.5 rounded-full bg-icon-muted')}
+          activeDotStyle={tw.style('w-5 bg-icon-default')}
+        />
+      ) : null}
+
       <View className="items-center px-4 pt-2">
         <Text
           variant={TextVariant.HeadingLg}

@@ -9,7 +9,6 @@ import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '#app/components/hooks/useFormatters';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import type { CollectiblesInventoryCard } from '#app/features/Collectibles/types/collectibles';
-import CapsuleGlass from '#app/component-library/components-temp/CapsuleGlass';
 import { Image } from '#app/components/UI/primitives/Image';
 import { Pressable } from '#app/components/UI/primitives/Pressable';
 import { View } from '#app/components/UI/primitives/View';
@@ -77,14 +76,14 @@ export function CardTile({ card, buybackLabel, onPress }: Readonly<Props>) {
               className="absolute left-2 top-2"
               testID={collectiblesTestIds.collectionBuyback(card.cardId)}
             >
-              <CapsuleGlass className="h-6 px-2">
+              <View className="h-6 flex-row items-center overflow-hidden rounded-full border border-muted bg-background-muted px-2">
                 <Text
                   variant={TextVariant.BodyXs}
                   fontWeight={FontWeight.Medium}
                 >
                   {buybackLabel}
                 </Text>
-              </CapsuleGlass>
+              </View>
             </View>
           ) : null}
         </View>

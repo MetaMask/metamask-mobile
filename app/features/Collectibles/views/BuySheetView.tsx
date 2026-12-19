@@ -315,7 +315,8 @@ export function BuySheetView({ pack, onDismiss }: Props) {
           <FilterButtonGroup
             value={String(quantity)}
             onChange={(option) => setQuantity(Number(option))}
-            className="w-full justify-between"
+            className="w-full gap-2"
+            contentContainerStyle={style('grow')}
             accessibilityLabel={strings('collectibles.buy_sheet.quantity')}
           >
             {quantityOptions.map((option) => (
@@ -325,8 +326,9 @@ export function BuySheetView({ pack, onDismiss }: Props) {
                 value={String(option)}
                 className={
                   quantity === option
-                    ? undefined
-                    : (pressed) => (pressed ? 'bg-muted-pressed' : 'bg-muted')
+                    ? 'flex-1'
+                    : (pressed) =>
+                        pressed ? 'flex-1 bg-muted-pressed' : 'flex-1 bg-muted'
                 }
                 accessibilityState={{ selected: quantity === option }}
               >

@@ -10,8 +10,8 @@ import { gaugeRatioThresholds } from '../Collectibles.constants';
 import type { EpicHuntPack } from '../types/packs';
 import { useEpicHuntPacks } from '../hooks/useEpicHuntPacks';
 import { useFormatters } from '#app/components/hooks/useFormatters';
-import CapsuleGlass from '../../../component-library/components-temp/CapsuleGlass';
 import { Pressable } from '#app/components/UI/primitives/Pressable';
+import { View } from '#app/components/UI/primitives/View';
 import {
   CollectiblesCarousel,
   CollectiblesCarouselEmpty,
@@ -53,9 +53,9 @@ function EpicHuntPackTile({
           hitSlop={12}
           onPress={onOpenInfo}
         >
-          <CapsuleGlass
+          <View
             testID={collectiblesTestIds.epicHuntGauge(pack.code)}
-            className="h-6 px-2"
+            className="h-6 flex-row items-center overflow-hidden rounded-full border border-muted bg-background-muted px-2"
           >
             <FlameCounter
               compact
@@ -63,7 +63,7 @@ function EpicHuntPackTile({
               displayText={pullsOverAverageText}
               thresholds={gaugeRatioThresholds}
             />
-          </CapsuleGlass>
+          </View>
         </Pressable>
       }
       caption={pack.subtitle}

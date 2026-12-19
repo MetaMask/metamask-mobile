@@ -166,7 +166,11 @@ describe('BuySheetView', () => {
     mockWalletTokens = [walletUsdc, token];
     render(<BuySheetView pack={cataloguePack} onDismiss={jest.fn()} />);
 
-    fireEvent.press(screen.getByRole('button', { name: /^Pay with/ }));
+    fireEvent.press(
+      screen.getByRole('button', {
+        name: new RegExp(`^${strings('collectibles.buy_sheet.pay_with')}`),
+      }),
+    );
     fireEvent.press(screen.getByText('Ether'));
 
     expect(
@@ -308,7 +312,11 @@ describe('BuySheetView', () => {
     render(<BuySheetView pack={cataloguePack} onDismiss={jest.fn()} />);
 
     expect(screen.getByTestId('quick-buy-sheet')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: /^Pay with/ })).toBeDisabled();
+    expect(
+      screen.getByRole('button', {
+        name: new RegExp(`^${strings('collectibles.buy_sheet.pay_with')}`),
+      }),
+    ).toBeDisabled();
   });
 
   it('shows No fees for the supported Solana settlement', () => {
@@ -337,7 +345,11 @@ describe('BuySheetView', () => {
     ];
     render(<BuySheetView pack={cataloguePack} onDismiss={jest.fn()} />);
 
-    fireEvent.press(screen.getByRole('button', { name: /^Pay with/ }));
+    fireEvent.press(
+      screen.getByRole('button', {
+        name: new RegExp(`^${strings('collectibles.buy_sheet.pay_with')}`),
+      }),
+    );
     fireEvent.press(screen.getByText('Ether'));
 
     expect(
@@ -368,7 +380,11 @@ describe('BuySheetView', () => {
         name: strings('collectibles.buy_sheet.auto_buyback'),
       }),
     ).toBeDisabled();
-    expect(screen.getByRole('button', { name: /^Pay with/ })).toBeDisabled();
+    expect(
+      screen.getByRole('button', {
+        name: new RegExp(`^${strings('collectibles.buy_sheet.pay_with')}`),
+      }),
+    ).toBeDisabled();
   });
 
   it('shows the error and retry action when a status check fails', () => {
