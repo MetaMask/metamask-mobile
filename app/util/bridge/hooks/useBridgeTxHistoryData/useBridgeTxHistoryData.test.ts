@@ -10,7 +10,7 @@ import {
   TransactionStatus,
   TransactionType,
 } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { Transaction } from '@metamask/keyring-api';
 import { StatusTypes, FeatureId } from '@metamask/bridge-controller';
 

@@ -1,3 +1,5 @@
+import { selectBasicFunctionalityEnabled } from '../../../selectors/settings';
+import { configureVenueProfileFlags } from '../../../components/UI/PredictNext/auth/venueSigningProfiles';
 import { getPredictDeviceAuthIssuerUrl } from '../../../components/UI/PredictNext/config/predictClusterUrls';
 import {
   parsePredictConfig,
@@ -16,7 +18,19 @@ export const predictDeviceAuthServiceInit: MessengerClientInitFunction<
   PredictDeviceAuthService,
   PredictDeviceAuthServiceMessenger,
   PredictDeviceAuthServiceInitMessenger
-> = ({ controllerMessenger, initMessenger }) => {
+> = ({ controllerMessenger, initMessenger, getState }) => {
+  configureVenueProfileFlags({
+    isBasicFunctionalityEnabled: () =>
+      selectBasicFunctionalityEnabled(getState()),
+    getState: () => initMessenger.call('RemoteFeatureFlagController:getState'),
+    refresh: async () =>
+      initMessenger.call(
+        'RemoteFeatureFlagController:updateRemoteFeatureFlags',
+        // The resolver already checked freshness. A clock rollback would
+        // otherwise make the controller consider a future timestamp fresh.
+        true,
+      ),
+  });
   const readConfig = (): PredictConfig => {
     const state = initMessenger.call('RemoteFeatureFlagController:getState');
     return parsePredictConfig(state.remoteFeatureFlags?.predictConfig);

@@ -4,8 +4,9 @@ name: Build and upload to TestFlight
 #
 # Each environment can also upload to the side-by-side MetaMask Internal app
 # (io.metamask.MetaMask-Internal, builds.yml main-<env>-internal). The `app` input picks the
-# apps; the default follows the builds.yml `distribution` map at source_branch. Both apps build
-# in parallel from the same build number, so uploading to both adds no wall-clock time.
+# apps; callers that follow the builds.yml `distribution` map (nightly-build.yml) resolve it
+# themselves. Both apps build in parallel from the same build number, so uploading to both
+# adds no wall-clock time.
 on:
   workflow_call:
     inputs:
@@ -18,14 +19,12 @@ on:
         required: true
         type: string
       app:
-        description: >-
-          Which apps to build and upload: distribution (follow builds.yml `distribution`),
-          main, internal, or both.
+        description: 'Which apps to build and upload: main (MetaMask), internal (MetaMask Internal), or both'
         required: false
         type: string
-        default: distribution
+        default: main
       testflight_group:
-        description: 'TestFlight external testing group'
+        description: 'TestFlight external testing group(s), comma-separated'
         required: false
         type: string
         default: 'MetaMask BETA & Release Candidates'
@@ -58,6 +57,23 @@ on:
       ios_version_code:
         description: 'ios/MetaMask.xcodeproj/project.pbxproj CURRENT_PROJECT_VERSION at the built commit; from build.yml ios_version_code output'
         value: ${{ jobs.build.outputs.ios_version_code || jobs.build-internal.outputs.ios_version_code }}
+      main_result:
+        description: >-
+          MetaMask build + upload result (success, failure, cancelled, skipped). The job result of
+          a caller covers both apps, so a MetaMask Internal failure alone also fails it.
+        value: ${{ jobs.results.outputs.main_result }}
+      internal_result:
+        description: 'MetaMask Internal build + upload result (success, failure, cancelled, skipped)'
+        value: ${{ jobs.results.outputs.internal_result }}
+      internal_built_commit_sha:
+        description: 'Commit SHA the MetaMask Internal build used; from build.yml built_commit_sha output'
+        value: ${{ jobs.build-internal.outputs.built_commit_sha }}
+      internal_semantic_version:
+        description: 'package.json version of the MetaMask Internal build; from build.yml semantic_version output'
+        value: ${{ jobs.build-internal.outputs.semantic_version }}
+      internal_ios_version_code:
+        description: 'iOS build number of the MetaMask Internal build; from build.yml ios_version_code output'
+        value: ${{ jobs.build-internal.outputs.ios_version_code }}
   workflow_dispatch:
     inputs:
       source_branch:
@@ -76,17 +92,16 @@ on:
           - rc
         default: rc
       app:
-        description: 'Apps to upload to: distribution follows builds.yml `distribution`; internal is MetaMask Internal'
+        description: 'Apps to upload to: main is MetaMask, internal is MetaMask Internal'
         required: false
         type: choice
         options:
-          - distribution
           - main
           - internal
           - both
-        default: distribution
+        default: main
       testflight_group:
-        description: 'TestFlight external testing group'
+        description: 'Primary TestFlight external testing group'
         required: true
         type: choice
         default: 'MetaMask BETA & Release Candidates'
@@ -95,6 +110,21 @@ on:
           - 'MM Card Team'
           - 'Ramp Provider Testing'
           - 'FIME Apple Pay Cert'
+      add_group_mm_card_team:
+        description: "Also distribute to 'MM Card Team'"
+        required: false
+        type: boolean
+        default: false
+      add_group_ramp_provider_testing:
+        description: "Also distribute to 'Ramp Provider Testing'"
+        required: false
+        type: boolean
+        default: false
+      add_group_fime_apple_pay_cert:
+        description: "Also distribute to 'FIME Apple Pay Cert'"
+        required: false
+        type: boolean
+        default: false
       distribute_external:
         description: 'Whether to distribute to external testers (default: true)'
         required: false
@@ -130,11 +160,6 @@ jobs:
       id-token: write # AWS OIDC for the build number service in generate-build-version.yml
     uses: ./.github/workflows/generate-build-version.yml
 
-  resolve-app-distribution:
-    uses: ./.github/workflows/resolve-app-distribution.yml
-    with:
-      source_branch: ${{ inputs.source_branch }}
-
   build:
     name: Build iOS (${{ inputs.environment }})
     if: ${{ inputs.app != 'internal' }}
@@ -163,7 +188,13 @@ jobs:
     uses: ./.github/workflows/upload-to-testflight.yml
     with:
       environment: ${{ inputs.environment }}
-      testflight_group: ${{ inputs.testflight_group || 'MetaMask BETA & Release Candidates' }}
+      # add_group_* inputs only exist on workflow_dispatch; they evaluate to false for workflow_call.
+      testflight_group: >-
+        ${{ format('{0}{1}{2}{3}',
+        inputs.testflight_group || 'MetaMask BETA & Release Candidates',
+        inputs.add_group_mm_card_team && ',MM Card Team' || '',
+        inputs.add_group_ramp_provider_testing && ',Ramp Provider Testing' || '',
+        inputs.add_group_fime_apple_pay_cert && ',FIME Apple Pay Cert' || '') }}
       source_branch: ${{ inputs.source_branch }}
       build_name: ${{ inputs.environment == 'dev' && 'main-dev-testflight' || format('main-{0}', inputs.environment) }}
       build_commit_sha: ${{ needs.build.outputs.built_commit_sha }}
@@ -176,11 +207,8 @@ jobs:
   # MetaMask Internal: same commit and build number as the main build, built in parallel.
   build-internal:
     name: Build iOS MetaMask Internal (${{ inputs.environment }})
-    if: >-
-      inputs.app == 'internal' || inputs.app == 'both' ||
-      (inputs.app == 'distribution' &&
-       contains(fromJSON(needs.resolve-app-distribution.outputs.internal_environments), inputs.environment))
-    needs: [generate-build-version, resolve-app-distribution]
+    if: ${{ inputs.app == 'internal' || inputs.app == 'both' }}
+    needs: [generate-build-version]
     permissions:
       contents: read
       id-token: write # AWS OIDC for code signing in build.yml
@@ -213,3 +241,51 @@ jobs:
       distribute_external: false
       runner_provider: ${{ inputs.runner_provider }}
     secrets: inherit
+
+  results:
+    name: Report results per app
+    needs:
+      - generate-build-version
+      - build
+      - upload-ios-testflight
+      - build-internal
+      - upload-ios-testflight-internal
+    if: always()
+    runs-on: >-
+      ${{
+        (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider ||
+         vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current') == 'namespace' &&
+        'namespace-profile-metamask-ci-linux-small' || 'ubuntu-latest'
+      }}
+    outputs:
+      main_result: ${{ steps.results.outputs.main_result }}
+      internal_result: ${{ steps.results.outputs.internal_result }}
+    steps:
+      - name: Combine build and upload results
+        id: results
+        env:
+          GENERATE: ${{ needs.generate-build-version.result }}
+          MAIN_BUILD: ${{ needs.build.result }}
+          MAIN_UPLOAD: ${{ needs.upload-ios-testflight.result }}
+          INTERNAL_BUILD: ${{ needs.build-internal.result }}
+          INTERNAL_UPLOAD: ${{ needs.upload-ios-testflight-internal.result }}
+        run: |
+          # First failed or cancelled prerequisite, or success.
+          prerequisites() {
+            for r in "$@"; do
+              case "$r" in failure|cancelled) echo "$r"; return ;; esac
+            done
+            echo success
+          }
+          # A build skipped by a failed prerequisite reports that failure, not a skip.
+          # Otherwise a skipped or failed build also skips its upload, so the build result
+          # wins unless it succeeded.
+          combine() {
+            if [ "$1" = skipped ] && [ "$3" != success ]; then echo "$3"
+            elif [ "$1" = success ]; then echo "$2"
+            else echo "$1"; fi
+          }
+          main=$(combine "$MAIN_BUILD" "$MAIN_UPLOAD" "$(prerequisites "$GENERATE")")
+          internal=$(combine "$INTERNAL_BUILD" "$INTERNAL_UPLOAD" "$(prerequisites "$GENERATE")")
+          echo "main_result=${main}" >> "$GITHUB_OUTPUT"
+          echo "internal_result=${internal}" >> "$GITHUB_OUTPUT"

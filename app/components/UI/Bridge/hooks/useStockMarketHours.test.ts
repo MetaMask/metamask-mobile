@@ -8,7 +8,7 @@ import {
   useStockMarketHours,
 } from './useStockMarketHours';
 import type { BridgeToken } from '../types';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 
 const MARKET_OPEN = '2024-01-02T09:00:00.000Z';
 const MARKET_CLOSE = '2024-01-02T17:00:00.000Z';

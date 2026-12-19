@@ -2,7 +2,8 @@ import {
   formatChainIdToHex,
   isNonEvmChainId,
 } from '@metamask/bridge-controller';
-import { KnownCaipNamespace, isCaipChainId, type Hex } from '@metamask/utils';
+import { KnownCaipNamespace, isCaipChainId } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import { NATIVE_SWAPS_TOKEN_ADDRESS } from '../../constants/bridge';
 
 export function isSwapsNativeAsset(token: { address: string } | undefined) {

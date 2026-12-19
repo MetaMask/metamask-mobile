@@ -47,10 +47,10 @@ const renderReadiness = (
 describe('usePredictAccountReadiness', () => {
   beforeEach(resetKalshiOnboardingStatusForTesting);
 
-  it('checks an approved KYC decision before any onboarding read', () => {
+  it('reports idle before the first read of an approved KYC decision', () => {
     const { result } = renderReadiness('kalshi' as PredictVenueId);
 
-    expect(result.current).toEqual({ readiness: 'unknown', check: 'checking' });
+    expect(result.current).toEqual({ readiness: 'unknown', check: 'idle' });
   });
 
   it.each([
@@ -79,6 +79,18 @@ describe('usePredictAccountReadiness', () => {
       const { result } = renderReadiness('kalshi' as PredictVenueId);
 
       expect(result.current).toEqual({ readiness, check: 'settled' });
+    },
+  );
+
+  it.each(['failed', 'unavailable'] as const)(
+    'does not authorize a buy from a cached active status after a %s read',
+    (read) => {
+      recordKalshiOnboardingStatus(OWNER, 'active');
+      recordKalshiOnboardingRead(OWNER, read);
+
+      const { result } = renderReadiness('kalshi' as PredictVenueId);
+
+      expect(result.current).toEqual({ readiness: 'ready', check: read });
     },
   );
 
@@ -123,6 +135,6 @@ describe('usePredictAccountReadiness', () => {
 
     const { result } = renderReadiness('kalshi' as PredictVenueId);
 
-    expect(result.current).toEqual({ readiness: 'unknown', check: 'checking' });
+    expect(result.current).toEqual({ readiness: 'unknown', check: 'idle' });
   });
 });

@@ -1,7 +1,7 @@
 import { createSelector } from 'reselect';
 import { selectRemoteFeatureFlags } from '../../../../selectors/featureFlagController';
 import { getFeatureFlagValue } from '../../../../selectors/featureFlagController/env';
-import { hasProperty } from '@metamask/utils';
+import { hasProperty } from '@metamask/type-utils';
 
 const DEFAULT_SAMPLE_FEATURE_COUNTER_ENABLED = true;
 export const FEATURE_FLAG_NAME = 'sampleFeatureCounterEnabled';

@@ -6,7 +6,7 @@ import {
   getDmkErrorFromTag,
   DMK_MESSAGE_PATTERNS,
 } from '@metamask/hw-wallet-sdk';
-import { add0x } from '@metamask/utils';
+import { add0x } from '@metamask/byte-utils';
 import { LedgerCommunicationErrors } from '../../Ledger/ledgerErrors';
 import { createHardwareWalletError } from './factory';
 import { ERROR_NAME_MAPPINGS } from './mappings';

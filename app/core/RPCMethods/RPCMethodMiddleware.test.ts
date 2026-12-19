@@ -1,14 +1,14 @@
 import { JsonRpcEngine, JsonRpcMiddleware } from '@metamask/json-rpc-engine';
 import type {
   CaipAccountId,
-  Hex,
-  Json,
   JsonRpcFailure,
   JsonRpcParams,
   JsonRpcRequest,
   JsonRpcResponse,
   JsonRpcSuccess,
 } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
+import type { Json } from '@metamask/type-utils';
 import {
   type JsonRpcError,
   providerErrors,
@@ -18,6 +18,7 @@ import type { TransactionParams } from '@metamask/transaction-controller';
 import Engine from '../Engine';
 import { store } from '../../store';
 import {
+  ApprovalTypes,
   checkActiveAccountAndChainId,
   getRpcMethodMiddleware,
   getRpcMethodMiddlewareHooks,
@@ -90,6 +91,8 @@ jest.mock('../Engine', () => ({
   context: {
     ApprovalController: {
       hasRequest: jest.fn(),
+      add: jest.fn().mockResolvedValue(undefined),
+      clearRequests: jest.fn(),
     },
     SelectedNetworkController: {
       getNetworkClientIdForDomain: jest.fn(),
@@ -1684,6 +1687,43 @@ describe('getRpcMethodMiddleware', () => {
         },
       });
     }
+
+    it('asks the user before opening the QR scanner', async () => {
+      await sendScanRequest(({ onScanSuccess }) => onScanSuccess('hello'));
+
+      expect(MockEngine.context.ApprovalController.add).toHaveBeenCalledWith(
+        expect.objectContaining({
+          origin: hostMock,
+          type: ApprovalTypes.WALLET_SCAN_QR_CODE,
+        }),
+      );
+      expect(
+        MockEngine.context.ApprovalController.add.mock.invocationCallOrder[0],
+      ).toBeLessThan(mockNavigate.mock.invocationCallOrder[0]);
+    });
+
+    it('does not cancel other pending approvals', async () => {
+      await sendScanRequest(({ onScanSuccess }) => onScanSuccess('hello'));
+
+      expect(
+        MockEngine.context.ApprovalController.clearRequests,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('rejects without opening the QR scanner when the user declines', async () => {
+      MockEngine.context.ApprovalController.add.mockRejectedValueOnce(
+        providerErrors.userRejectedRequest(),
+      );
+
+      const response = await sendScanRequest(({ onScanSuccess }) =>
+        onScanSuccess('hello'),
+      );
+
+      expect((response as JsonRpcFailure).error.code).toBe(
+        providerErrors.userRejectedRequest().code,
+      );
+      expect(mockNavigate).not.toHaveBeenCalled();
+    });
 
     it('opens the QR scanner as a request from the site', async () => {
       await sendScanRequest(({ onScanSuccess }) => onScanSuccess('hello'));

@@ -614,6 +614,14 @@ export type PredictOrderReceiptStatus =
   | 'reconciliation_required'
   | 'needs_manual_review';
 
+/** Why the venue refused the Order. Usually sent with `rejected`, but the
+ * backend may attach it to other statuses (e.g. `needs_manual_review`). */
+export type PredictOrderRejectionCode =
+  | 'insufficient_balance'
+  | 'insufficient_position'
+  | 'market_closed'
+  | 'venue_rejected';
+
 /** Shared header of a committed Order's canonical result. One Order
  * produces exactly one Order Receipt, and repeated Commits of the same
  * `previewId` converge on it. Nullable fill fields are null until the
@@ -627,6 +635,9 @@ interface PredictOrderReceiptBase {
   marketId: PredictEntityId;
   side: PredictOutcomeSide;
   status: PredictOrderReceiptStatus;
+  /** The venue's reason. Usually set on `rejected`; other statuses may carry
+   * it too, so analytics reads it only on `rejected` receipts. */
+  rejectionCode?: PredictOrderRejectionCode;
   /** Contracts the committed Order Preview quoted; never zero, with at most
    * two decimals. */
   quotedContracts: number;

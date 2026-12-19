@@ -24,6 +24,9 @@ test.describe(`${Performance} ${PerformanceOnboarding} ${PerformanceLaunch}`, ()
         'App launch → Onboarding screen',
         { ios: 3000, android: 4000 },
         platform,
+        // Cold start launches the app inside the driver fixture before the test
+        // body begins, so startup API calls fire during [testStartedAt, endedAt].
+        { attributeFromTestStart: true },
       );
       await launchToCta.measure(async () => {
         await AppiumAssertions.expectElementToBeVisible(

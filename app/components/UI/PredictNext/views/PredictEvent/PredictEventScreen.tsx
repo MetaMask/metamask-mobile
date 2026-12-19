@@ -5,6 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { ScrollView } from 'react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
@@ -27,6 +28,8 @@ import {
   getGameMoneylineMarkets,
   isTennisEvent,
 } from '../../events/game';
+import { isOutcomeTradeable } from '../../events/shared/tradeable';
+import { marketDataQueries } from '../../queries/marketDataQueries';
 import { useEvent } from '../../hooks/useEvent';
 import { useEventWithLiveData } from '../../hooks/useEventWithLiveData';
 import type { LiveMarketWatchScope } from '../../hooks/useEventsWithLiveData';
@@ -98,9 +101,10 @@ const getHistoryMarket = (
 
 /**
  * Market ids the header chart prices, following the same choice as
- * {@link EventLoadedHeader}: both winner lines of a Game, the top Markets of
- * a multi-Market Event, or the single history Market. Picking these Markets
- * reads only their identity, so the REST Event answers before live data does.
+ * {@link EventLoadedHeader}: the winner lines of a Game (and the draw of a
+ * 3-way result), the top Markets of a multi-Market Event, or the single
+ * history Market. Picking these Markets reads only their identity, so the
+ * REST Event answers before live data does.
  */
 const getChartMarketIds = (
   event: PredictEvent,
@@ -109,7 +113,11 @@ const getChartMarketIds = (
   const game = getEventGame(event);
   const winnerQuotes = game ? findWinnerMarketQuotes(event) : undefined;
   if (winnerQuotes) {
-    return [winnerQuotes.away.market.id, winnerQuotes.home.market.id];
+    return [
+      winnerQuotes.away.market.id,
+      winnerQuotes.home.market.id,
+      ...(winnerQuotes.draw ? [winnerQuotes.draw.market.id] : []),
+    ];
   }
   if (!game && event.markets.length > 1) {
     return topChartMarketIds;
@@ -200,6 +208,7 @@ const EventLoadedHeader = React.memo(
               outcome: winnerQuotes.away.outcome,
               team: game.awayTeam,
             }}
+            draw={winnerQuotes.draw}
           />
         );
       }
@@ -320,7 +329,9 @@ const StandardEventContent = ({
         previous.away.market === next.away.market &&
         previous.away.outcome === next.away.outcome &&
         previous.home.market === next.home.market &&
-        previous.home.outcome === next.home.outcome;
+        previous.home.outcome === next.home.outcome &&
+        previous.draw?.market === next.draw?.market &&
+        previous.draw?.outcome === next.draw?.outcome;
       if (isSame) {
         return previous;
       }
@@ -447,11 +458,65 @@ const StandardEventContent = ({
 const PredictEventRoute = (): React.ReactElement => {
   const navigation =
     useNavigation<NativeStackNavigationProp<PredictNextStackParamList>>();
-  const { venueId, eventId, titleSnapshot } =
+  const { venueId, eventId, titleSnapshot, resumeBuy } =
     useRoute<RouteProp<PredictNextStackParamList, 'PredictNextEvent'>>().params;
   // "Go to the next round" changes `eventId` on this screen: keep the round
   // on screen until the next one arrives instead of the loading state.
   const query = useEvent(venueId, eventId, { keepPreviousEvent: true });
+  const { openBuyOrder } = usePredictOrderFlow();
+  const queryClient = useQueryClient();
+  const { refetch } = query;
+  useEffect(() => {
+    if (!resumeBuy || !navigation.isFocused()) {
+      return undefined;
+    }
+    let cancelled = false;
+    const resume = async (): Promise<void> => {
+      // Invalidate the service cache too. A UI refetch alone can return the
+      // Event from before setup, even after trading has stopped.
+      await queryClient.invalidateQueries({
+        queryKey: marketDataQueries.getEvent(venueId, eventId).queryKey,
+        refetchType: 'none',
+      });
+      if (cancelled) {
+        return;
+      }
+      const { data: event } = await refetch({ throwOnError: true });
+      if (
+        cancelled ||
+        !navigation.isFocused() ||
+        event?.id !== eventId ||
+        event.venueId !== venueId
+      ) {
+        return;
+      }
+      navigation.setParams({ resumeBuy: undefined });
+      const market = event.markets.find(({ id }) => id === resumeBuy.marketId);
+      const outcome = market?.outcomes.find(
+        ({ side }) => side === resumeBuy.side,
+      );
+      if (market && outcome && isOutcomeTradeable(market, outcome)) {
+        openBuyOrder(event, market, outcome, 'event_market_card');
+      }
+    };
+    resume().catch(() => {
+      // Leave the Event open for manual selection; never fall back to cached prices.
+      if (!cancelled) {
+        navigation.setParams({ resumeBuy: undefined });
+      }
+    });
+    return (): void => {
+      cancelled = true;
+    };
+  }, [
+    eventId,
+    navigation,
+    openBuyOrder,
+    queryClient,
+    refetch,
+    resumeBuy,
+    venueId,
+  ]);
   const [hasBlockingError, setHasBlockingError] = useState(false);
   const upDownWindow = useEventWindow(query.data);
   usePredictNextMeasurement({

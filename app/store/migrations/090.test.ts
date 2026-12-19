@@ -1,5 +1,5 @@
 import { captureException } from '@sentry/react-native';
-import { hasProperty } from '@metamask/utils';
+import { hasProperty } from '@metamask/type-utils';
 import { ensureValidState } from './util';
 import migrate from './090';
 
@@ -11,7 +11,7 @@ jest.mock('./util', () => ({
   ensureValidState: jest.fn(),
 }));
 
-jest.mock('@metamask/utils', () => ({
+jest.mock('@metamask/type-utils', () => ({
   hasProperty: jest.fn(),
 }));
 

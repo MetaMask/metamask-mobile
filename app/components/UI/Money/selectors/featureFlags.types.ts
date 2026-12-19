@@ -8,3 +8,14 @@ export interface MoneyVaultApyRemoteConfig {
   /** When configured, always shown to entitled users instead of the premium rate. */
   premiumVaultApyOverride?: number;
 }
+
+export interface MoneyEarningsTabVisibility {
+  earnings: boolean;
+  apy: boolean;
+  allocation: boolean;
+}
+
+export interface MoneyEarningsTabVisibilityConfig {
+  standard: MoneyEarningsTabVisibility;
+  premium: MoneyEarningsTabVisibility;
+}

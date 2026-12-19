@@ -2,7 +2,7 @@ import { RootState } from '../reducers';
 import { createSelector } from 'reselect';
 import { AddressBookControllerState } from '@metamask/address-book-controller';
 import { createDeepEqualSelector } from './util';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 
 export const selectAddressBookControllerState = (state: RootState) =>
   state.engine.backgroundState.AddressBookController;

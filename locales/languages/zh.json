@@ -10737,7 +10737,6 @@
       "lifetime": "累计",
       "projected_in_1_year": "预计一年收益",
       "projection_disclaimer": "根据当前余额和年化收益率估算",
-      "payouts_disclaimer": "利息按日累计，以 MetaMask USD 发放",
       "chart_bucket_accessibility_label": "{{date}}，{{amount}}",
       "chart_bucket_unavailable_accessibility_label": "{{date}}，无可用数据",
       "add_funds": "充值",
@@ -11020,9 +11019,7 @@
       "how_it_works_title": "如何运行",
       "how_it_works_body": "收益实时计入余额，并自动复利，让已获得的收益也能继续赚取收益。",
       "why_it_changes_title": "收益率为何变化",
-      "why_it_changes_body": "年化收益率会随借款需求波动，不作保证。",
       "where_it_comes_from_title": "收益来自哪里",
-      "where_it_comes_from_body": "您的资金会存入 DeFi 金库，由金库在多个成熟的借贷市场出借。Veda 负责管理金库，Steakhouse Financial 负责监控金库风险。",
       "paragraph_3": "当您关联 MetaMask Card 后，消费金额将从此余额中扣除。",
       "paragraph_4": "Money Account 由 Monad 提供支持。",
       "learn_more": "了解详情"
@@ -11139,7 +11136,6 @@
     "how_it_works_page": {
       "header_title": "Money",
       "section_title": "如何运行",
-      "description_1": "将 mUSD 存入您的 Money Account，即可自动享受最高 {{percentage}}% 的年化收益率（浮动）。资金将进入去中心化金融金库，由 Veda 管理，并由 Steakhouse Financial 进行风险监控。该收益率由将资金部署在区块链协议中的第三方去中心化金融平台生成。无需质押，无需领取，无锁仓期。",
       "description_2": "您的 Money 账户余额即您的消费余额。关联您的 MetaMask 卡，即可在全球超过 1.5 亿家商户消费。您的资金在您使用之前会持续赚取收益。",
       "description_3": "Money Account 由 Monad 提供支持。",
       "faq_title": "常见问题",
@@ -11161,7 +11157,6 @@
       "faq_a5": "最高可享 {{percentage}}% 年化收益率。该利率为浮动利率，随市场情况波动。当前利率始终可在 Money Account 内查看。",
       "faq_a5_no_apy": "收益率会随市场情况波动。您可以随时在 Money Account 中查看当前收益率。",
       "faq_q6": "收益从何而来？",
-      "faq_a6": "您存入的资金会进入 Aave、Morpho 等成熟的 DeFi 协议，通过实际经济活动获取回报。这些回报会发放给您，并以年化收益率表示。\n\n第三方服务提供商 Steakhouse Financial 负责监测资金在各协议中的配置情况。第三方基础设施提供商 Veda 负责部署和维护用于存放您资金的金库智能合约。\n\n这些收益并非由 MetaMask 或 mUSD 发行方支付的利息，而是第三方 DeFi 协议中的仓位所产生的链上回报。",
       "faq_q7": "可以向 Money Account 存入哪些代币？",
       "faq_a7": "您可向 Money Account 存入以下稳定币和 aToken，无需支付兑换手续费：\n\n{{tokenBullets}}\n\n您也可以存入任何其他 EVM 代币，但可能需要支付标准手续费。您还可以通过借记卡、信用卡、银行账户、PayPal、Apple Pay 或 Google Pay 向 Money Account 存入资金。\n\n注意：为确保流动性，每种代币的初始限额为 10 万美元。",
       "faq_q8": "我可以随时从 MetaMask Money Account 提款吗？",
@@ -11547,7 +11542,6 @@
       "network_fee": "网络费",
       "bridge_fee": "桥接服务商费用",
       "provider_fee": "服务商费用",
-      "lighter_fee": "Lighter 手续费",
       "sending": "发送中"
     },
     "title": {
@@ -11725,9 +11719,7 @@
         "how_it_works_title": "如何运行",
         "how_it_works_body": "收益实时计入余额，并自动复利，让已获得的收益也能继续赚取收益。",
         "why_it_changes_title": "收益率为何变化",
-        "why_it_changes_body": "年化收益率会随借款需求波动，不作保证。",
-        "where_it_comes_from_title": "收益来自哪里",
-        "where_it_comes_from_body": "您的资金会存入 DeFi 金库，由金库在多个成熟的借贷市场出借。Veda 负责管理金库，Steakhouse Financial 负责监控金库风险。"
+        "where_it_comes_from_title": "收益来自哪里"
       },
       "musd_info_sheet": {
         "title": "您将收到 {{amount}} MetaMask USD",

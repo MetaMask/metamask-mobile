@@ -11,6 +11,10 @@ import {
 } from '../../../../../tests/component-view/render';
 import { initialStatePredict } from '../../../../../tests/component-view/presets/predict';
 import {
+  readyKalshiAccountOverrides,
+  withOrderAccount,
+} from '../../../../../tests/component-view/renderers/predictNext';
+import {
   PREDICT_NEXT_FEED_IDS,
   configurePredictNextCatalog,
   configurePredictNextFeeds,
@@ -117,39 +121,45 @@ const stateFor = ({
   predictConfig = KALSHI_ONLY,
   venueSelectionPreference = null,
   uiSlot,
+  ready = true,
 }: {
+  ready?: boolean;
   predictConfig?: PredictConfig;
   venueSelectionPreference?: PredictVenueControllerState['venueSelectionPreference'];
   uiSlot?: UiSlot;
 } = {}) =>
-  initialStatePredict()
-    .withRemoteFeatureFlags({ predictConfig })
-    .withOverrides({
-      engine: {
-        backgroundState: {
-          PredictVenueController: {
-            venueSelectionPreference,
-            lastActiveVenue: null,
-            sessionDefault: null,
-          },
-          ...(uiSlot
-            ? {
-                UiSlotsController: {
-                  enabled: true,
-                  screenConfigurations: {},
-                  activeConfigurations: {
-                    'wallet-home': {
-                      configurationKey: 'wallet-home-key',
-                      slotsById: { [uiSlot.slotId]: uiSlot },
+  withOrderAccount(
+    initialStatePredict()
+      .withRemoteFeatureFlags({ predictConfig })
+      // Ready accounts are unlocked so Home's own status read can run.
+      .withOverrides(ready ? readyKalshiAccountOverrides() : {})
+      .withOverrides({
+        engine: {
+          backgroundState: {
+            PredictVenueController: {
+              venueSelectionPreference,
+              lastActiveVenue: null,
+              sessionDefault: null,
+            },
+            ...(uiSlot
+              ? {
+                  UiSlotsController: {
+                    enabled: true,
+                    screenConfigurations: {},
+                    activeConfigurations: {
+                      'wallet-home': {
+                        configurationKey: 'wallet-home-key',
+                        slotsById: { [uiSlot.slotId]: uiSlot },
+                      },
                     },
                   },
-                },
-              }
-            : {}),
+                }
+              : {}),
+          },
         },
-      },
-    })
-    .build();
+      }),
+    ready ? undefined : { step: 'mfa', status: 'none' },
+  );
 
 const sectionRef = createRef<SectionRefreshHandle>();
 const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
@@ -194,7 +204,9 @@ const renderSection = (
 
 type View = ReturnType<typeof renderSection>;
 
-const renderWithRoutes = () =>
+const renderWithRoutes = (
+  ready = true,
+): ReturnType<typeof renderScreenWithRoutes> =>
   renderScreenWithRoutes(
     sectionProbe(),
     { name: 'PredictHomeSectionProbe' },
@@ -204,7 +216,7 @@ const renderWithRoutes = () =>
         Component: createRouteParamsProbe(Routes.PREDICT.ROOT),
       },
     ],
-    { state: stateFor() },
+    { state: stateFor({ ready }) },
   );
 
 const readRootParams = async (view: View) =>
@@ -247,8 +259,8 @@ const waitForDiscoveryReads = async (view: View, feedCount: number) => {
       actionCalls('PredictMarketDataService:getVenueCatalog').length,
     ).toBeGreaterThan(0);
     expect(distinctFeedReads()).toHaveLength(feedCount);
+    expect(view.queryByTestId(PredictHomeSectionTestIds.DISCOVERY)).toBeNull();
   });
-  await act(async () => undefined);
 };
 
 /** Serves every other read as configured but never settles `action`, or
@@ -633,6 +645,17 @@ describe('PredictHomeSection discovery (Kalshi)', () => {
       ).not.toBeOnTheScreen();
     });
 
+    it('routes an unverified Wallet quote to setup', async () => {
+      const view = renderWithRoutes(false);
+      fireEvent.press(
+        await view.findByTestId(PredictHomeTestIds.gameQuote('nfl-1', 'away')),
+      );
+      expect(await readRootParams(view)).toMatchObject({
+        screen: PredictNextRoutes.KALSHI_ONBOARDING,
+        params: { returnTo: { eventId: 'nfl-1' } },
+      });
+    });
+
     it('opens the Kalshi Order flow over the Homepage when a quote is pressed', async () => {
       const view = renderWithRoutes();
       const card = await view.findByTestId(
@@ -753,11 +776,10 @@ describe('PredictHomeSection discovery (Kalshi)', () => {
           CRYPTO_FEED_ID,
         ),
       );
-      await act(async () => undefined);
 
       // The fixture serves the NCAAF Events for any Feed but NFL Games.
       expect(
-        view.getByTestId(PredictHomeTestIds.event('kalshi', 'ncaa-1')),
+        await view.findByTestId(PredictHomeTestIds.event('kalshi', 'ncaa-1')),
       ).toBeOnTheScreen();
       expect(
         view.queryByTestId(PredictHomeTestIds.event('kalshi', 'nfl-1')),
