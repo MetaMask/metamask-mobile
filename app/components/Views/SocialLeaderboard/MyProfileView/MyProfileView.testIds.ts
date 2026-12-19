@@ -3,6 +3,7 @@ export const MyProfileViewSelectorsIDs = {
   HEADER: 'my-profile-view-header',
   HEADER_COMPACT_IDENTITY: 'my-profile-view-header-compact-identity',
   HEADER_COMPACT_AVATAR: 'my-profile-view-header-compact-avatar',
+  HEADER_COMPACT_SKELETON: 'my-profile-view-header-compact-skeleton',
   COMPACT_STATS: 'my-profile-view-compact-stats',
   HEADER_COMPACT_WIN_RATE: 'my-profile-view-header-compact-win-rate',
   HEADER_COMPACT_PNL: 'my-profile-view-header-compact-pnl',
@@ -74,6 +75,7 @@ export const MyProfileViewSelectorsIDs = {
   NO_PROFILE: 'my-profile-view-no-profile',
   CREATE_PROFILE_BUTTON: 'my-profile-view-create-profile-button',
   LOADING: 'my-profile-view-loading',
+  LOADING_SKELETON: 'my-profile-view-loading-skeleton',
   ERROR: 'my-profile-view-error',
   RETRY_BUTTON: 'my-profile-view-retry-button',
 } as const;

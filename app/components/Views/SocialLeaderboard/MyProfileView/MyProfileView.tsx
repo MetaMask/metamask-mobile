@@ -13,6 +13,7 @@ import {
   IconName,
   IconSize,
   SectionDivider,
+  Skeleton,
   Spinner,
   TabEmptyState,
   Text,
@@ -105,6 +106,10 @@ import {
   useTraderProfile,
 } from '../TraderProfileView/hooks';
 import ProfileOptionsSheet from '../TraderProfileView/components/ProfileOptionsSheet';
+import {
+  ProfileHeaderSkeleton,
+  StatsRowSkeleton,
+} from '../TraderProfileView/components/Skeletons';
 import SocialFeed, {
   type SocialFeedRefreshHandle,
 } from '../../../UI/SocialFeed/components/SocialFeed';
@@ -318,6 +323,19 @@ const MyProfileView: React.FC = () => {
   const isPrivacyPending = !isOwner && !liveProfile.profile;
   const privacyLoadError = isPrivacyPending ? liveProfile.error : null;
   const isContentHidden = isBlocked || isPrivate || isPrivacyPending;
+  // Never render a raw route ID. Only show a skeleton during an active load.
+  const isTraderIdentityUnresolved =
+    !isOwner && Boolean(traderId) && !traderName && !liveProfile.profile;
+  const isTraderIdentityPending =
+    isTraderIdentityUnresolved && liveProfile.isLoading;
+  const loadingProfileLabel = strings(
+    'social_leaderboard.trader_profile.loading',
+  );
+  useEffect(() => {
+    if (isFocused && isTraderIdentityPending) {
+      AccessibilityInfo.announceForAccessibility(loadingProfileLabel);
+    }
+  }, [isFocused, isTraderIdentityPending, loadingProfileLabel]);
   const { trackInteraction: trackSocialPost } = useSocialAnalytics();
   const viewedTraderAddress = isOwner
     ? undefined
@@ -993,17 +1011,29 @@ const MyProfileView: React.FC = () => {
       testID={MyProfileViewSelectorsIDs.TITLE_SECTION_WRAPPER}
       onLayout={handleTitleSectionLayout}
     >
-      <MyProfileHeader
-        profile={profile}
-        overlayedStats={stats}
-        followingCount={
-          isOwner ? following.length : (profile.followingCount ?? 0)
-        }
-        isOwner={isOwner}
-        onEditAvatar={isOwner ? handleEditAvatar : undefined}
-        onFollowersPress={handleFollowersPress}
-        onFollowingPress={handleFollowingPress}
-      />
+      {isTraderIdentityPending ? (
+        <Box
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel={loadingProfileLabel}
+          testID={MyProfileViewSelectorsIDs.LOADING_SKELETON}
+        >
+          <ProfileHeaderSkeleton />
+          <StatsRowSkeleton />
+        </Box>
+      ) : isTraderIdentityUnresolved ? null : (
+        <MyProfileHeader
+          profile={profile}
+          overlayedStats={stats}
+          followingCount={
+            isOwner ? following.length : (profile.followingCount ?? 0)
+          }
+          isOwner={isOwner}
+          onEditAvatar={isOwner ? handleEditAvatar : undefined}
+          onFollowersPress={handleFollowersPress}
+          onFollowingPress={handleFollowingPress}
+        />
+      )}
     </Box>
   );
 
@@ -1079,6 +1109,9 @@ const MyProfileView: React.FC = () => {
   );
 
   const renderActionsSection = (stats: OverlayedStats) => {
+    if (isTraderIdentityUnresolved) {
+      return null;
+    }
     let actions = null;
     if (isOwner) {
       actions = renderOwnerActions();
@@ -1307,7 +1340,15 @@ const MyProfileView: React.FC = () => {
           scrollY={scrollYShared}
           titleSectionHeight={titleSectionHeightSv}
           title={
-            displayProfile ? (
+            isTraderIdentityPending ? (
+              <Skeleton
+                accessible={false}
+                width={112}
+                height={20}
+                className="rounded-md"
+                testID={MyProfileViewSelectorsIDs.HEADER_COMPACT_SKELETON}
+              />
+            ) : displayProfile && !isTraderIdentityUnresolved ? (
               <TraderHeaderIdentity
                 traderName={displayProfile.displayName}
                 traderImageUrl={displayProfile.imageUrl}
