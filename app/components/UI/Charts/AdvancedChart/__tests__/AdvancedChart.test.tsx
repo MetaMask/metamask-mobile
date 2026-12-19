@@ -2254,6 +2254,49 @@ describe('AdvancedChart', () => {
     });
   });
 
+  it('resends the series with the current visible range without remounting when reframeRevision changes', () => {
+    const { getByTestId, rerender } = render(
+      <AdvancedChart
+        ohlcvData={MOCK_BARS}
+        ohlcvSeriesKey="BTC|15m"
+        visibleFromMs={1000000}
+        reframeRevision={0}
+      />,
+    );
+    act(() => {
+      getByTestId('mock-webview').props.onLoadEnd?.();
+    });
+    const ohlcvPosts = () =>
+      mockPostMessage.mock.calls
+        .map(([raw]) => JSON.parse(String(raw)))
+        .filter((message) => message.type === 'SET_OHLCV_DATA');
+    const webView = getByTestId('mock-webview');
+    const before = ohlcvPosts().length;
+
+    rerender(
+      <AdvancedChart
+        ohlcvData={MOCK_BARS}
+        ohlcvSeriesKey="BTC|15m"
+        visibleFromMs={900000}
+        reframeRevision={0}
+      />,
+    );
+    expect(ohlcvPosts()).toHaveLength(before);
+
+    rerender(
+      <AdvancedChart
+        ohlcvData={MOCK_BARS}
+        ohlcvSeriesKey="BTC|15m"
+        visibleFromMs={900000}
+        reframeRevision={1}
+      />,
+    );
+
+    expect(ohlcvPosts()).toHaveLength(before + 1);
+    expect(ohlcvPosts().at(-1).payload.visibleFromMs).toBe(900000);
+    expect(getByTestId('mock-webview')).toBe(webView);
+  });
+
   it('removeIndicator does not postMessage before chart is ready', () => {
     const ref = React.createRef<AdvancedChartRef>();
     render(<AdvancedChart ref={ref} ohlcvData={MOCK_BARS} />);

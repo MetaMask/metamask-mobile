@@ -48,6 +48,7 @@ jest.mock('../../../hooks/usePerpsMarketFills', () => ({
 const mockAdvancedChart = jest.fn<React.ReactNode, [unknown]>(() => null);
 const mockUsePerpsAdvancedChartAdapter = jest.fn();
 const mockTradingViewChart = jest.fn<React.ReactNode, [unknown]>(() => null);
+const mockTradingViewChartMounted = jest.fn();
 
 jest.mock('../../../../Charts/AdvancedChart/AdvancedChart', () => ({
   __esModule: true,
@@ -61,7 +62,13 @@ jest.mock('../../../hooks/usePerpsAdvancedChartAdapter', () => ({
 
 jest.mock('../../TradingViewChart/TradingViewChart', () => ({
   __esModule: true,
-  default: (props: unknown) => mockTradingViewChart(props),
+  default: function MockTradingViewChart(props: unknown) {
+    const ReactActual = jest.requireActual('react');
+    ReactActual.useEffect(() => {
+      mockTradingViewChartMounted();
+    }, []);
+    return mockTradingViewChart(props);
+  },
 }));
 
 jest.mock('../../../../../../util/theme', () => {
@@ -301,6 +308,33 @@ describe('PerpsAdvancedChart', () => {
     });
 
     expect(onVisibleCandleCountChange).toHaveBeenCalledWith(80);
+  });
+
+  it('forwards the reframe revision to AdvancedChart', () => {
+    renderChart({ reframeRevision: 2 });
+
+    expect(advancedChartProps().reframeRevision).toBe(2);
+  });
+
+  it('remounts the Lightweight fallback when the reframe revision changes', () => {
+    const { rerender } = renderChart({ reframeRevision: 0 });
+    act(() => {
+      advancedChartProps().onError?.('chart failed');
+    });
+    expect(mockTradingViewChartMounted).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <PerpsAdvancedChart
+        symbol="BTC"
+        interval={CandlePeriod.OneHour}
+        visibleCandleCount={100}
+        height={240}
+        fallbackCandleData={null}
+        reframeRevision={1}
+      />,
+    );
+
+    expect(mockTradingViewChartMounted).toHaveBeenCalledTimes(2);
   });
 
   it('passes the visible current-price token to AdvancedChart', () => {

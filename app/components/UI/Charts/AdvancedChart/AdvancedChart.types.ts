@@ -891,6 +891,11 @@ export interface AdvancedChartProps {
    * which can be ahead of the last candle and push the left edge off-screen.
    */
   visibleToMs?: number;
+  /**
+   * Change to re-frame the chart on the current series: the data is resent with the
+   * current visible range and the WebView stays mounted.
+   */
+  reframeRevision?: number;
 
   /** Override the chart line color baked into the HTML template (A/B test). */
   lineColorOverride?: string;
