@@ -26,21 +26,18 @@ describe('lazyImports', () => {
     expect(lazyImports(specifier)).toBe(false);
   });
 
-  it('keeps @testing-library entries eager', () => {
-    expect(lazyImports('@testing-library/react-native')).toBe(false);
+  it.each([
+    '../../components/UI/TokenDetails',
+    '@metamask/assets-controllers',
+    '@testing-library/react-native',
+    '../../__mocks__/react-native-vision-camera',
+  ])('defers %s', (specifier) => {
+    expect(lazyImports(specifier)).toBe(true);
   });
-
-  it.each(['../../components/UI/TokenDetails', '@metamask/assets-controllers'])(
-    'defers %s',
-    (specifier) => {
-      expect(lazyImports(specifier)).toBe(true);
-    },
-  );
 });
 
 describe('keepsEagerImports', () => {
   it.each([
-    '/repo/app/components/Nav/App/App.tsx',
     '/repo/app/components/UI/Ramp/Aggregator/hooks/useRampTokens.ts',
     '/repo/app/core/RPCMethods/networkChecker.util.ts',
     '/repo/app/util/deviceCapability/tiers.ts',
@@ -54,12 +51,15 @@ describe('keepsEagerImports', () => {
     '/repo/app/core/pinTslibHelpers.ts',
     '/repo/app/core/pinTslibHelpers.test.ts',
     '/repo/app/components/UI/TokenDetails/TokenDetails.tsx',
+    '/repo/app/components/Nav/App/App.tsx',
+    '/repo/app/components/Nav/App/index.tsx',
+    '/repo/app/components/UI/QRHardware/AnimatedQRScanner.tsx',
+    '/repo/app/util/support/betaSupportUrl.ts',
   ])('keeps %s lazily transformed', (filename) => {
     expect(keepsEagerImports(filename)).toBe(false);
   });
 
   it.each([
-    'C:\\repo\\app\\components\\Nav\\App\\App.tsx',
     'C:\\repo\\app\\components\\UI\\Ramp\\Aggregator\\hooks\\useRampTokens.ts',
     'C:\\repo\\app\\core\\RPCMethods\\networkChecker.util.ts',
     'C:\\repo\\app\\util\\deviceCapability\\tiers.ts',
@@ -67,6 +67,14 @@ describe('keepsEagerImports', () => {
     'C:\\repo\\tests\\integration\\onboarding.test.ts',
   ])('keeps %s eager on Windows paths', (filename) => {
     expect(keepsEagerImports(filename)).toBe(true);
+  });
+
+  it.each([
+    'C:\\repo\\app\\components\\Nav\\App\\App.tsx',
+    'C:\\repo\\app\\components\\UI\\QRHardware\\AnimatedQRScanner.tsx',
+    'C:\\repo\\app\\util\\support\\betaSupportUrl.ts',
+  ])('keeps %s lazily transformed on Windows paths', (filename) => {
+    expect(keepsEagerImports(filename)).toBe(false);
   });
 
   it('keeps nothing eager when the filename is missing', () => {
