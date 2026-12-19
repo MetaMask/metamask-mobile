@@ -9,6 +9,7 @@ import {
   convertFiatToUsd,
   getDisplayCurrencyValue,
   fetchTokenExchangeRates,
+  MAX_ASSET_PRICE_AGE_MS,
 } from './exchange-rates';
 import { fetchTokenContractExchangeRates } from '@metamask/assets-controllers';
 
@@ -444,6 +445,79 @@ describe('exchange-rates', () => {
         expect(result).toBe(15000);
       });
 
+      it('prefers currencyExchangeRate over market data price', () => {
+        const tokenWithExchangeRate = {
+          ...mockEvmToken,
+          currencyExchangeRate: 15000,
+        };
+
+        const result = calcTokenFiatValue({
+          token: tokenWithExchangeRate,
+          amount: '2',
+          evmMultiChainMarketData: mockEvmMultiChainMarketData,
+          networkConfigurationsByChainId: mockNetworkConfigurations,
+          evmMultiChainCurrencyRates: mockEvmMultiChainCurrencyRates,
+          nonEvmMultichainAssetRates: mockNonEvmMultichainAssetRates,
+        });
+
+        expect(result).toBe(30000);
+      });
+
+      it('falls back to market data price when currencyExchangeRate is not positive', () => {
+        const tokenWithZeroExchangeRate = {
+          ...mockEvmToken,
+          currencyExchangeRate: 0,
+        };
+
+        const result = calcTokenFiatValue({
+          token: tokenWithZeroExchangeRate,
+          amount: '1',
+          evmMultiChainMarketData: mockEvmMultiChainMarketData,
+          networkConfigurationsByChainId: mockNetworkConfigurations,
+          evmMultiChainCurrencyRates: mockEvmMultiChainCurrencyRates,
+          nonEvmMultichainAssetRates: mockNonEvmMultichainAssetRates,
+        });
+
+        expect(result).toBe(20000);
+      });
+
+      it('uses market data price when lastUpdated is fresh', () => {
+        const result = calcTokenFiatValue({
+          token: mockEvmToken,
+          amount: '1',
+          evmMultiChainMarketData: {
+            [mockChainId]: {
+              [mockTokenAddress]: { price: 10, lastUpdated: Date.now() },
+            },
+          },
+          networkConfigurationsByChainId: mockNetworkConfigurations,
+          evmMultiChainCurrencyRates: mockEvmMultiChainCurrencyRates,
+          nonEvmMultichainAssetRates: mockNonEvmMultichainAssetRates,
+        });
+
+        expect(result).toBe(20000);
+      });
+
+      it('ignores market data price when lastUpdated is stale', () => {
+        const result = calcTokenFiatValue({
+          token: mockEvmToken,
+          amount: '1',
+          evmMultiChainMarketData: {
+            [mockChainId]: {
+              [mockTokenAddress]: {
+                price: 10,
+                lastUpdated: Date.now() - MAX_ASSET_PRICE_AGE_MS - 1,
+              },
+            },
+          },
+          networkConfigurationsByChainId: mockNetworkConfigurations,
+          evmMultiChainCurrencyRates: mockEvmMultiChainCurrencyRates,
+          nonEvmMultichainAssetRates: mockNonEvmMultichainAssetRates,
+        });
+
+        expect(result).toBe(0);
+      });
+
       it('returns 0 when no market data and no currencyExchangeRate available', () => {
         const result = calcTokenFiatValue({
           token: mockEvmToken,
@@ -671,6 +745,87 @@ describe('exchange-rates', () => {
       });
 
       expect(result).toBe(42);
+    });
+
+    it('prefers currencyExchangeRate over market data price for an EVM token', () => {
+      const tokenWithExchangeRate = {
+        ...mockEvmToken,
+        currencyExchangeRate: 42,
+      };
+
+      const result = calcTokenFiatRate({
+        token: tokenWithExchangeRate,
+        evmMultiChainMarketData: mockEvmMultiChainMarketData,
+        networkConfigurationsByChainId: mockNetworkConfigurations,
+        evmMultiChainCurrencyRates: mockEvmMultiChainCurrencyRates,
+        nonEvmMultichainAssetRates: mockNonEvmMultichainAssetRates,
+      });
+
+      expect(result).toBe(42);
+    });
+
+    it('falls back to market data price when currencyExchangeRate is not positive', () => {
+      const tokenWithZeroExchangeRate = {
+        ...mockEvmToken,
+        currencyExchangeRate: 0,
+      };
+
+      const result = calcTokenFiatRate({
+        token: tokenWithZeroExchangeRate,
+        evmMultiChainMarketData: mockEvmMultiChainMarketData,
+        networkConfigurationsByChainId: mockNetworkConfigurations,
+        evmMultiChainCurrencyRates: mockEvmMultiChainCurrencyRates,
+        nonEvmMultichainAssetRates: mockNonEvmMultichainAssetRates,
+      });
+
+      expect(result).toBe(20000);
+    });
+
+    it('uses market data price when lastUpdated is fresh', () => {
+      const result = calcTokenFiatRate({
+        token: mockEvmToken,
+        evmMultiChainMarketData: {
+          [mockChainId]: {
+            [mockTokenAddress]: { price: 10, lastUpdated: Date.now() },
+          },
+        },
+        networkConfigurationsByChainId: mockNetworkConfigurations,
+        evmMultiChainCurrencyRates: mockEvmMultiChainCurrencyRates,
+        nonEvmMultichainAssetRates: mockNonEvmMultichainAssetRates,
+      });
+
+      expect(result).toBe(20000);
+    });
+
+    it('ignores market data price when lastUpdated is stale', () => {
+      const result = calcTokenFiatRate({
+        token: mockEvmToken,
+        evmMultiChainMarketData: {
+          [mockChainId]: {
+            [mockTokenAddress]: {
+              price: 10,
+              lastUpdated: Date.now() - MAX_ASSET_PRICE_AGE_MS - 1,
+            },
+          },
+        },
+        networkConfigurationsByChainId: mockNetworkConfigurations,
+        evmMultiChainCurrencyRates: mockEvmMultiChainCurrencyRates,
+        nonEvmMultichainAssetRates: mockNonEvmMultichainAssetRates,
+      });
+
+      expect(result).toBeUndefined();
+    });
+
+    it('returns undefined when neither market data nor currencyExchangeRate is available', () => {
+      const result = calcTokenFiatRate({
+        token: mockEvmToken,
+        evmMultiChainMarketData: undefined,
+        networkConfigurationsByChainId: mockNetworkConfigurations,
+        evmMultiChainCurrencyRates: mockEvmMultiChainCurrencyRates,
+        nonEvmMultichainAssetRates: mockNonEvmMultichainAssetRates,
+      });
+
+      expect(result).toBeUndefined();
     });
 
     describe('checksum handling', () => {

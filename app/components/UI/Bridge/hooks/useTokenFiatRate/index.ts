@@ -4,13 +4,13 @@ import {
   calcTokenFiatRate,
   calcUsdAmountFromFiat,
 } from '../../utils/exchange-rates';
-import { selectTokenMarketData } from '../../../../../selectors/tokenRatesController';
+import { selectFreshTokenMarketData } from '../../selectors/freshTokenMarketData';
 import { selectCurrencyRates } from '../../../../../selectors/currencyRateController';
 import { selectNetworkConfigurations } from '../../../../../selectors/networkController';
 import { selectMultichainAssetsRates } from '../../../../../selectors/multichain';
 
 export const useTokenFiatRate = (token?: BridgeToken) => {
-  const evmMultiChainMarketData = useSelector(selectTokenMarketData);
+  const evmMultiChainMarketData = useSelector(selectFreshTokenMarketData);
   const evmMultiChainCurrencyRates = useSelector(selectCurrencyRates);
   const networkConfigurationsByChainId = useSelector(
     selectNetworkConfigurations,

@@ -1215,7 +1215,7 @@ describeForPlatforms('BridgeView', () => {
                   id: 'usdc',
                   price: 1,
                   usdPrice: 1,
-                  lastUpdated: 1700000000000,
+                  lastUpdated: new Date().getTime(),
                 },
               },
             },
