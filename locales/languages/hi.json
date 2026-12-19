@@ -84,10 +84,6 @@
       "message": "यह साइट आवश्यक से अधिक नेटवर्क शुल्क सुझा रही है। कम भुगतान करने के लिए नेटवर्क शुल्क बदलें।",
       "edit_action": "नेटवर्क फीस बदलें"
     },
-    "signed_or_submitted_perps_deposit": {
-      "title": "डिपॉज़िट प्रगति में है",
-      "message": "जब तक पिछला डिपॉज़िट पूरा न हो जाए, तब तक अगला डिपॉज़िट न करें।"
-    },
     "signed_or_submitted_pay_token": {
       "title": "पेंडिंग ट्रांसेक्शन",
       "message": "इस नेटवर्क पर आपका एक ट्रांसेक्शन है जो अभी पूरा नहीं हुआ है। इसके पूरा होने का इंतज़ार करें या किसी दूसरे नेटवर्क पर टोकन चुनें।"
@@ -129,12 +125,16 @@
     "pay_amount_too_low": {
       "message": "यह राशि इस रूट की न्यूनतम सीमा से कम है। आगे बढ़ने के लिए अधिक राशि दर्ज करें।"
     },
+    "pay_amount_too_high": {
+      "message": "This amount is above the maximum for this route. Enter a lower amount to continue.",
+      "message_with_alternative": "Max deposit per transaction: {{amount}}. You can deposit with {{token}} on {{chain}} for higher limits."
+    },
     "account_no_funds": {
       "message": "कोई फंड उपलब्ध नहीं है। कृपया किसी अन्य अकाउंट का इस्तेमाल करें।",
       "title": "अपर्याप्त फंड"
     },
     "money_account_no_funds": {
-      "message": "भेजने के लिए अपने Money account में फंड जोड़ें।"
+      "message": "Add funds to MetaMask Money to send."
     },
     "fiat_buy_amount_limit": {
       "title": "राशि सीमा से बाहर"
@@ -158,6 +158,14 @@
     "mmpay_hardware_account": {
       "title": "वॉलेट सपोर्टेड नहीं है",
       "message": "हार्डवेयर वॉलेट सपोर्टेड नहीं हैं।\nजारी रखने के लिए वॉलेट बदलें।"
+    },
+    "predict_deposit_account_unsupported": {
+      "title": "Account not supported",
+      "message": "You can't add funds from this account yet. Switch to another account to continue."
+    },
+    "predict_deposit_plan_expiring": {
+      "message": "This deposit offer is about to expire. Tap the amount, then Continue to get a new one.",
+      "invalidated_message": "This deposit offer is no longer available. Tap the amount, then Continue to get a new one."
     },
     "address_poisoning": {
       "title": "एड्रेस पॉइज़निंग का पता चला है",
@@ -1232,7 +1240,7 @@
     "create_virtual_bank_account": {
       "navbar_title": "बैंक अकाउंट",
       "title": "अपने बैंक से फंड जोड़ें",
-      "description": "अपने बैंक से Money account में फंड जोड़ने के लिए अकाउंट की जानकारी प्राप्त करें।",
+      "description": "Get account details to add funds from your bank to MetaMask Money.",
       "feature_no_fees_title": "MetaMask की ओर से कोई शुल्क नहीं",
       "feature_no_fees_description": "फंड जोड़ने के लिए हम कोई शुल्क नहीं लेते। आपका बैंक शुल्क ले सकता है।",
       "feature_arrives_title": "{{timeframe}} में प्राप्त होंगे",
@@ -1280,7 +1288,7 @@
       },
       "unavailable": {
         "title": "आपका क्षेत्र अभी सपोर्टेड नहीं है",
-        "description": "आपके क्षेत्र के निवासियों के लिए आपके Money account में बैंक ट्रांसफ़र की सुविधा अभी उपलब्ध नहीं है।",
+        "description": "Bank transfers to MetaMask Money aren’t available yet for residents of your region.",
         "primary": "पूरा हुआ",
         "secondary": "सपोर्ट टीम से कॉन्टेक्ट करें"
       }
@@ -1293,7 +1301,7 @@
     "choose_currency": {
       "title": "अपनी करेंसी चुनें",
       "description": "वह करेंसी चुनें जो आपका बैंक भेजेगा। ट्रांसफर करने के लिए हम आपको अकाउंट की डिटेल्स दिखाएंगे।",
-      "footnote": "आपके Money account में आने पर सभी फंड्स mUSD में बदल जाते हैं।",
+      "footnote": "All funds are converted to mUSD when they arrive in MetaMask Money.",
       "row_label": "{{name}}, {{code}}",
       "currencies": {
         "brl": "ब्राज़ीलियाई रियल",
@@ -1303,7 +1311,7 @@
     },
     "vba_details": {
       "title": "Pix से पैसे जोड़ें",
-      "description": "सीधे अपने बैंक से फंड जोड़ें। आमतौर पर कुछ ही मिनटों में फंड आपके Money Account में आ जाते हैं।",
+      "description": "Add funds directly from your bank. Funds usually land in MetaMask Money within minutes.",
       "provider_disclosure": "ब्राज़ील में वर्चुअल एसेट सेवाएं एक विनियमित थर्ड-पार्टी प्रदाता द्वारा प्रदान की जाती हैं।",
       "risk_disclosure": "क्रिप्टो-एसेट्स खरीदना या बेचना रिस्की हो सकता है। एक बार ब्लॉकचेन पर ब्रॉडकास्ट होने के बाद, क्रिप्टो-एसेट ट्रांसफर इर्रिवर्सिबल होता है।",
       "provider_disclosure_link": "ज्यादा जानें",
@@ -1390,7 +1398,8 @@
       "title": "Enter Kalshi's verification code",
       "description": "Check your email for a 6-digit code from Kalshi. We sent it to {{email}}.",
       "use_kalshi_email": "Use a different email",
-      "email_unavailable": "We couldn’t find the email this code was sent to. Try again."
+      "email_unavailable": "We couldn’t find the email this code was sent to. Try again.",
+      "metamask_code_entered": "That’s your MetaMask code. Enter the code from Kalshi instead."
     },
     "kalshi_email_entry": {
       "title": "Already have a Kalshi account?",
@@ -1401,19 +1410,54 @@
     },
     "kalshi_phone_entry": {
       "title": "Verify your phone number",
-      "description": "Kalshi will text a 6-digit code to this number.",
+      "description": "Kalshi will text a 6-digit code to this number. US numbers only.",
       "send_code": "कोड भेजें"
     },
     "kalshi_phone_code": {
       "title": "Enter Kalshi's verification code",
       "description": "Check your messages for a 6-digit code from Kalshi. We sent it to {{phoneNumber}}."
     },
+    "kalshi_vendor_mfa_send": {
+      "title": "Link your Kalshi account",
+      "description": "This email already has a Kalshi account. Kalshi will send a 6-digit code to the sign-in method on that account.",
+      "send_code": "Send code"
+    },
+    "kalshi_vendor_mfa_code": {
+      "description_sms": "Check your messages for a 6-digit code from Kalshi. We sent it to your phone number ending in {{lastFour}}.",
+      "description_email": "Check your email for a 6-digit code from Kalshi. We sent it to {{email}}.",
+      "description_authenticator_app": "Open your authenticator app and enter the 6-digit code for Kalshi.",
+      "description_no_hint": "Check for a 6-digit code from Kalshi. We sent it to the sign-in method on your Kalshi account.",
+      "authenticator_app_code_incorrect": "That code is wrong or has expired. Check your authenticator app and try again."
+    },
+    "kalshi_vendor_mfa_unsupported": {
+      "title": "This sign-in method isn’t supported yet",
+      "other": "This Kalshi account uses a sign-in method MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text, email, or an authenticator app, then come back to link your account."
+    },
+    "kalshi_continue_on_kalshi": {
+      "title": "Finish setting up on Kalshi",
+      "description": "Your Kalshi account isn’t fully set up yet. Finish signing up and verifying your identity on Kalshi, then come back to link it to MetaMask.",
+      "button": "Continue on Kalshi"
+    },
+    "kalshi_vendor_mfa_stop": {
+      "title": "Can’t link this Kalshi account"
+    },
+    "kalshi_link_restart": {
+      "title": "Start linking again",
+      "start_again": "Start again"
+    },
     "kalshi_code_not_sent": {
       "title": "Couldn't send your code",
       "email": "Kalshi couldn't send a code to your email right now. Try again in a few minutes.",
       "phone": "Kalshi couldn't send a code to your phone right now. Try again in a few minutes.",
+      "vendor_mfa": "Kalshi couldn't send your code right now. Try again in a few minutes.",
       "cancel": "कैंसिल करें",
       "try_again": "फिर से प्रयास करें"
+    },
+    "kalshi_session_start_failed": {
+      "title": "Couldn't start verification",
+      "description": "We couldn't start your Kalshi verification session right now. Try again in a few minutes.",
+      "cancel": "Cancel",
+      "try_again": "Try again"
     },
     "kyc_email": {
       "error_title": "वेरिफ़िकेशन शुरू नहीं हो सका",
@@ -1460,8 +1504,8 @@
       "check_again": "फिर से जांचें",
       "try_again": "फिर से प्रयास करें",
       "generic_error": "कुछ गड़बड़ हो गई।",
-      "error_title": "सेटअप पूरा नहीं हो सका",
-      "error_body": "इस चरण में कुछ गड़बड़ हो गई। थोड़ी देर बाद फिर से कोशिश करें।",
+      "error_title": "Something went wrong",
+      "error_body": "Try again in a moment",
       "continue": "जारी रखें",
       "confirm_with_metamask": "MetaMask से कन्फर्म करें",
       "confirm_body": "MetaMask कन्फर्म करता है कि यह आप ही हैं। इसके बाद आप Kalshi के लिए ईमेल चुनते हैं।",
@@ -1478,18 +1522,56 @@
       "send_code": "कोड भेजें",
       "verify_phone": "फ़ोन वेरिफ़ाई करें",
       "use_another_number": "कोई दूसरा नंबर इस्तेमाल करें",
-      "sumsub_retry_title": "ट्रेडिंग जारी रखने के लिए अपना ID वेरिफ़ाई करें",
-      "sumsub_retry_body": "आगे बढ़ने से पहले Kalshi को आपकी पहचान कन्फर्म करनी होगी। इसमें बस कुछ मिनट लगते हैं।",
       "not_now": "अभी नहीं",
+      "status_screen": {
+        "titles": {
+          "one_more_step": "One more step to verify",
+          "check_details": "Check your details",
+          "generic": "Let’s finish verifying",
+          "list": "Let’s fix a few things",
+          "step_up": "Kalshi needs to confirm it’s still you",
+          "rejected": "We can’t verify your identity"
+        },
+        "bodies": {
+          "identity": "Take a photo of your ID and a selfie to finish verifying.",
+          "identity_again": "Retake the photo of your ID and your selfie to finish verifying.",
+          "selfie": "Take a quick selfie to finish verifying.",
+          "selfie_again": "Take your selfie again to finish verifying.",
+          "details_address": "Check your home address and enter it again. PO boxes aren’t accepted.",
+          "details_ssn": "Check your Social Security number and enter it again.",
+          "details_name": "Check your legal name and enter it again.",
+          "details_date_of_birth": "Check your date of birth and enter it again.",
+          "details_multiple": "Check these details and enter them again.",
+          "generic": "We need you to redo part of the check.",
+          "list": "Kalshi needs these before you can finish verifying.",
+          "rejected": "You can’t use this feature right now."
+        },
+        "items": {
+          "identity": "ID and selfie",
+          "selfie": "Selfie",
+          "address": "Home address",
+          "ssn": "Social Security number",
+          "name": "Legal name",
+          "date_of_birth": "Date of birth"
+        },
+        "actions": {
+          "got_it": "Got it"
+        }
+      },
       "errors": {
-        "otp_incorrect": "That code isn’t correct. Check it and try again.",
+        "otp_incorrect": "That code is wrong or has expired. Check it, or tap Resend code to get a new one.",
         "otp_expired": "That code has expired. Tap Resend code to get a new one.",
         "phone_invalid": "That phone number isn’t valid. Check the number and try again.",
         "signed_request_rejected": "Kalshi इस अनुरोध को कन्फर्म नहीं कर सका। फिर से कोशिश करें।",
         "signed_request_sub_mismatch": "यह Kalshi साइन-इन आपके MetaMask अकाउंट से मेल नहीं खाता। MetaMask से साइन आउट करें, फिर से साइन इन करें और दोबारा कोशिश करें।",
         "signed_request_email_mismatch": "Kalshi को उसी ईमेल से लिंक होना चाहिए जिसकी कन्फर्मेशन आपने MetaMask के ज़रिए की है। वह ईमेल पता दर्ज करें और फिर से कोशिश करें।",
         "signed_request_a2t_invalid": "MetaMask आपके Kalshi साइन-इन को प्रमाणित नहीं कर सका। फिर से कोशिश करें।",
-        "account_exists": "इस फ़ोन नंबर से पहले ही एक Kalshi अकाउंट बना हुआ है। मौजूदा अकाउंट को लिंक करने की सुविधा अभी सपोर्टेड नहीं है।",
+        "account_exists": "This phone number belongs to another Kalshi account. Use a different number, or start again with that account’s email.",
+        "rate_limited": "Kalshi needs a moment before it sends another code. Try again in 30 seconds.",
+        "vendor_account_blocked": "Kalshi can’t link this account. Contact Kalshi support to continue.",
+        "vendor_account_conflict": "This Kalshi account changed while you were linking it. Start again to link it.",
+        "vendor_user_id_bound_to_other_user": "This Kalshi account is already being linked from another MetaMask sign-up of yours. Finish linking it there.",
+        "vendor_refused": "Kalshi didn’t accept this request, and trying again won’t change that. Contact Kalshi support to continue.",
         "relay_unavailable": "सत्यापन सेवा उपलब्ध नहीं है। थोड़ी देर बाद फिर से कोशिश करें।",
         "not_found": "Kalshi को यह साइन-अप नहीं मिला। फिर से कोशिश करें और समस्या बनी रहने पर सपोर्ट टीम से संपर्क करें। (not_found)",
         "unknown_code": "MetaMask यह अनुरोध Kalshi को नहीं भेज सका। फिर से कोशिश करें। ({{code}})"
@@ -1569,8 +1651,22 @@
       "success_description": "We’ll review it again and email you at {{email}} with what we decide.",
       "done": "पूरा हुआ"
     },
+    "post_page": {
+      "more_from": "More from {{author}}",
+      "view_profile": "View profile",
+      "view_author": "View {{author}}’s profile",
+      "copy_trade": "Copy trade · {{token}}",
+      "unavailable": "This post is no longer available",
+      "go_to_feed": "Go to Social feed",
+      "load_error": "We couldn’t load this post.",
+      "offline": "You’re offline. Reconnect to load this post.",
+      "retry": "Try again"
+    },
     "entry_options": {
       "title": "विकल्प",
+      "share_post": "Share post",
+      "copy_link": "Copy link",
+      "link_copied": "Link copied",
       "report": "रिपोर्ट करें",
       "hide_post": "पोस्ट छिपाएं",
       "block_user": "यूज़र को ब्लॉक करें",
@@ -1734,6 +1830,14 @@
       },
       "no_data": "कोई डेटा नहीं",
       "add_reaction": "प्रतिक्रिया जोड़ें",
+      "copies_info": {
+        "title": "Times copied",
+        "accessibility_label": {
+          "one": "{{count}} time copied",
+          "other": "{{count}} times copied"
+        },
+        "description": "This number shows how many times the trade shown here was copied."
+      },
       "position_card": {
         "copy_trade": "ट्रेड कॉपी करें",
         "leverage": "लीवरेज",
@@ -1758,6 +1862,7 @@
       "see_more": "अधिक देखें",
       "see_less": "कम देखें",
       "translating": "अनुवाद हो रहा है...",
+      "translated": "Translated",
       "translated_to_english": "अंग्रेज़ी में अनुवाद किया गया",
       "failed": "अनुवाद नहीं हो सका।",
       "try_again": "फिर से प्रयास करें"
@@ -1795,6 +1900,7 @@
       "retry": "फिर से प्रयास करें",
       "posting": "पोस्ट हो रही है...",
       "post_failed": "पोस्ट नहीं बनाई जा सकी। फिर से कोशिश करें।",
+      "post_failed_position_closed_cutoff": "Positions closed more than 3 hours ago can't be posted.",
       "toast_add_position": "पोस्ट करने के लिए एक पोज़िशन जोड़ें",
       "toast_add_words": "पोस्ट करने के लिए कुछ शब्द जोड़ें",
       "linked_account_missing": "आपका लिंक किया हुआ सोशल अकाउंट इस वॉलेट में नहीं है।",
@@ -1925,7 +2031,10 @@
       "profile_description": "MetaMask पर {{trader}} के ट्रेड देखें",
       "position_title": "{{trader}} का {{asset}} ट्रेड",
       "position_description": "{{trader}} {{asset}} में ट्रेड कर रहा है",
-      "position_title_no_asset": "{{trader}} का ट्रेड"
+      "position_title_no_asset": "{{trader}} का ट्रेड",
+      "post_title_by_trader": "{{trader}}’s post on MetaMask",
+      "post_title": "Post on MetaMask",
+      "post_description": "View the post on MetaMask."
     },
     "popular_traders": "लोकप्रिय ट्रेडर",
     "profiles_to_follow": {
@@ -2353,6 +2462,23 @@
   "perps": {
     "basic_functionality_disabled_title": "पर्प्स उपलब्ध नहीं है",
     "title": "पर्प्स",
+    "settings": {
+      "title": "सेटिंग",
+      "save": "Save",
+      "preferences": "Preferences",
+      "default_exchange": "Default exchange",
+      "default_exchange_description": "Set a default exchange for all orders. You can change it anytime in settings.",
+      "select_default_exchange": "Select default exchange",
+      "markets": "Markets",
+      "fee": "Fee",
+      "maker_taker": "{{maker}} maker / {{taker}} taker",
+      "max_leverage": "Max leverage",
+      "open_interest": "Open interest",
+      "volume_24h": "24h volume",
+      "your_default": "Your default",
+      "not_now": "Not now",
+      "not_now_default_hint": "‘Not now’ will default to Hyperliquid"
+    },
     "recovery": {
       "review_expired": "Your position review needs refreshing. Go back and review your positions and orders before trying again."
     },
@@ -2439,6 +2565,10 @@
       "description": "अपने मार्जिन को सुरक्षित रखें, मुनाफ़े को लॉक करें",
       "set_button": "निर्धारित करें",
       "edit_button": "बदलें"
+    },
+    "other_exchange_position": {
+      "message": "You have an open {{symbol}} position on {{exchange}}.",
+      "view": "View position"
     },
     "stop_loss_prompt": {
       "near_liquidation_title": "आप लिक्विडेशन से सिर्फ़ {{distance}}% दूर हैं",
@@ -2547,6 +2677,7 @@
       "review": "विदड्रॉवल की समीक्षा करें",
       "withdraw": "निकालें",
       "withdraw_usdc": "USDC निकालें",
+      "route_unavailable": "Withdrawals aren't available on this exchange. Select another exchange to continue.",
       "minimum_amount_error": "न्यूनतम विदड्रॉवल राशि ${{amount}} है",
       "amount_too_low": "फीस को कवर करने के लिए राशि ${{minAmount}} से अधिक होनी चाहिए",
       "confirm": "विदड्रॉवल कन्फर्म करें",
@@ -2661,13 +2792,7 @@
         "duration_range": "रनिंग टाइम {{minDurationMinutes}} मिनट और {{maxDurationHours}} घंटे के बीच होना चाहिए।",
         "summary_runtime": "रनटाइम",
         "summary_size_per_suborder": "साइज़ प्रति सबऑर्डर",
-        "runtime_info": "TWAP रनटाइम के बारे में",
-        "duration_day": "1 दिन",
-        "duration_days": "{{count}} दिन",
-        "duration_hour": "1 घंटा",
-        "duration_hours": "{{count}} घंटे",
-        "duration_minute": "1 मिनट",
-        "duration_minutes": "{{count}} मिनट"
+        "runtime_info": "TWAP रनटाइम के बारे में"
       }
     },
     "pro_positions_panel": {
@@ -2878,7 +3003,6 @@
       "margin": "मार्जिन",
       "take_profit": "टेक प्रॉफ़िट",
       "stop_loss": "स्टॉप लॉस",
-      "tp_sl": "ऑटो क्लोज़",
       "tp": "TP",
       "sl": "SL",
       "long_label": "लॉन्ग",
@@ -2980,6 +3104,8 @@
         "backgrounded_notification": "आपका चेज़ ऑर्डर अब अपनी पिछली चेज़ की गई प्राइस पर लिमिट ऑर्डर के रूप में रुका हुआ है।",
         "backgrounded_notification_multiple": "{{count}} चेज़ ऑर्डर अब अपनी पिछली चेज़ की गई प्राइस पर लिमिट ऑर्डर के रूप में रुके हुए हैं।",
         "max_distance_reached_title": "चेज़ की अधिकतम दूरी तक पहुंच गया",
+        "max_distance_canceled_notification": "Your {{symbol}} Chase order reached its max distance. No limit order is open.",
+        "waiting": "Waiting for the first Chase order",
         "max_distance_reached_notification": "आपका {{symbol}} चेज़ ऑर्डर अपनी अधिकतम दूरी तक पहुंच गया है और अब लिमिट ऑर्डर के रूप में रुका हुआ है।",
         "tab": "चेज़",
         "tab_with_count": "चेज़ ({{count}})",
@@ -3002,6 +3128,9 @@
         "status": {
           "termination_pending": "समाप्ति अभी पूरा नहीं हुआ",
           "canceled": "कैंसिल किया गया",
+          "canceled_backgrounded": "Canceled when the app left the foreground",
+          "canceled_duration_reached": "Canceled at the time limit",
+          "canceled_max_distance_reached": "Canceled at max distance",
           "backgrounded": "ऐप के बैकग्राउंड में जाने के बाद रेस्टिंग",
           "max_distance_reached": "अधिकतम दूरी तक पहुँच गया · रेस्टिंग",
           "duration_reached": "अवधि पूरी हो गई · रेस्टिंग",
@@ -3195,21 +3324,13 @@
     "adjust_margin": {
       "title": "मार्जिन एडजस्ट करें",
       "edit_title": "मार्जिन बदलें",
-      "add_margin": "मार्जिन जोड़ें",
       "add_margin_sheet": "मार्जिन जोड़ें",
       "add_toggle": "जोड़ें",
-      "add_margin_description": "लिक्विडेशन रिस्क कम करने के लिए मार्जिन बढ़ाएं",
-      "reduce_margin": "मार्जिन हटाएं",
       "remove_margin_sheet": "मार्जिन हटाएं",
       "remove_toggle": "हटाएं",
-      "reduce_margin_description": "पोज़िशन से अतिरिक्त मार्जिन निकालें",
-      "add_title": "मार्जिन जोड़ें",
-      "remove_title": "मार्जिन हटाएं",
       "amount_accessibility_label": "मार्जिन की रकम",
       "slider_accessibility_label": "मार्जिन का प्रतिशत",
       "margin_in_position": "पोज़िशन में मार्जिन",
-      "margin_available_to_add": "जोड़ने के लिए उपलब्ध मार्जिन",
-      "margin_available_to_remove": "हटाने के लिए उपलब्ध मार्जिन",
       "available_to_add": "जोड़ने के लिए उपलब्ध है",
       "available_to_remove": "हटाने के लिए उपलब्ध है",
       "position_data_unavailable": "पोज़िशन डेटा उपलब्ध नहीं है। कृपया फिर से कोशिश करें।",
@@ -3232,12 +3353,8 @@
       "take_profit_short": "टेक प्रॉफ़िट",
       "stop_loss_long": "स्टॉप लॉस",
       "stop_loss_short": "स्टॉप लॉस",
-      "trigger_price_placeholder": "ट्रिगर प्राइस",
       "profit_percent_placeholder": "मुनाफ़ा",
       "loss_percent_placeholder": "नुकसान",
-      "profit_roe_placeholder": "% मुनाफ़ा",
-      "loss_roe_placeholder": "% नुकसान",
-      "gain_roe_placeholder": "% गेन",
       "toggle_take_profit_sign": "टेक प्रॉफ़िट रिटर्न साइन टॉगल करें",
       "toggle_stop_loss_sign": "स्टॉप लॉस रिटर्न साइन टॉगल करें",
       "usd_label": "$",
@@ -3251,8 +3368,6 @@
       "above": "ऊपर",
       "below": "नीचे",
       "done": "पूरा हुआ",
-      "cancel": "कैंसिल करें",
-      "set": "निर्धारित करें",
       "clear": "हटाएं",
       "expected_profit": "अनुमानित लाभ: {{amount}}",
       "expected_loss": "अनुमानित नुकसान: {{amount}}"
@@ -3288,8 +3403,10 @@
       "invalidAddressFormat": "एड्रेस फॉर्मेट ग़लत है: {{address}}",
       "depositValidation": {
         "assetIdRequired": "डिपॉज़िट सत्यापन के लिए AssetId आवश्यक है",
+        "amountInvalid": "Enter a valid deposit amount of at least 1 USDC",
         "amountRequired": "राशि आवश्यक है और यह 0 से अधिक होनी चाहिए",
-        "amountPositive": "राशि एक सकारात्मक संख्या होनी चाहिए"
+        "amountPositive": "राशि एक सकारात्मक संख्या होनी चाहिए",
+        "invalidConfirmation": "Start a new deposit to continue."
       },
       "withdrawValidation": {
         "missingParams": "विदड्रॉवल के लिए आवश्यक पैरामीटर गायब हैं",
@@ -3337,6 +3454,7 @@
         "chaseIntervalInvalid": "चेज़ इंटरवल ग़लत है",
         "chaseDurationInvalid": "चेज़ अवधि ग़लत है",
         "chaseLimitReached": "बहुत सारे चेज़ ऑर्डर पहले से चल रहे हैं",
+        "chaseStoppedCheckOpenOrders": "Chase order stopped. Check whether the last order is still open.",
         "chaseAbandoned": "कनेक्शन ड्रॉप होने की वजह से चेज़ ऑर्डर कैंसिल कर दिया गया",
         "chaseTouchUnavailable": "इस चेज़ ऑर्डर को लगाने के लिए कोई मार्केट प्राइस उपलब्ध नहीं है",
         "chaseMaxDistanceInvalid": "अधिकतम चेज़ दूरी अनुमत सीमा से बाहर है",
@@ -3347,6 +3465,7 @@
       },
       "networkToggleFailed": "नेटवर्क टॉगल करना नहीं हो पाया: {{error}}",
       "accountBalanceFailed": "अकाउंट बैलेंस प्राप्त करना नहीं हो पाया: {{error}}",
+      "tpslProtectionLost": "We couldn't confirm that your previous take profit or stop loss was restored. Check your open orders.",
       "positionsFailed": "पोज़िशन प्राप्त करना नहीं हो पाया",
       "accountStateFailed": "अकाउंट स्टेट प्राप्त करना नहीं हो पाया",
       "marketsFailed": "मार्केट्स प्राप्त करना नहीं हो पाया",
@@ -3372,6 +3491,14 @@
       "batchIncomplete": "कुछ ऑर्डर या पोज़िशन अपडेट नहीं हो सके। फिर से कोशिश करें।",
       "batchSubmissionUnconfirmed": "Some orders or positions were sent but not confirmed yet. Check your orders and positions before trying again.",
       "strategyCancelUnsupported": "Some orders can't be cancelled together. Cancel them one at a time.",
+      "historyInvalidRequest": "Check the selected account and time range for this activity.",
+      "historyTruncated": "Only part of your funding history is available. Select a shorter time range.",
+      "historyFailed": "We couldn't load your activity history. Try again.",
+      "historyUnsupported": "Activity history isn't available for this account.",
+      "accountTierCapReached": "This account has reached its tier's trading limit. Existing positions can still be closed or reduced.",
+      "integratorApprovalRequired": "Approve MetaMask's trading fee on Lighter before placing this order, then try again.",
+      "integratorApprovalSlotsFull": "Your Lighter account has reached its limit of approved integrators. Revoke an unused approval in Lighter before trying again.",
+      "integratorFeeRejected": "The trading fee on this order was rejected. Refresh your account and try again.",
       "ordersFailed": "हम आपके ऑर्डर लोड नहीं कर सके। फिर से कोशिश करें।",
       "ordersStreamPaused": "Your orders will appear once trading is set up.",
       "orderNoLongerOpen": "यह ऑर्डर अब खुला नहीं है। हो सकता है कि यह पहले ही पूरा हो चुका हो या कैंसिल कर दिया गया हो।",
@@ -3752,7 +3879,6 @@
       "positions": "आपकी पोज़िशन्स",
       "orders": "आपके ऑर्डर",
       "orders_load_error": "Couldn’t connect to your trading account. Try again to load your orders.",
-      "activity_load_error": "Couldn't load your trading activity. Try again.",
       "perps": "पर्प्स",
       "all": "सभी",
       "crypto": "क्रिप्टो एक्सप्लोर करें",
@@ -3795,9 +3921,6 @@
       "title": "पर्प्स के बारे में जानें",
       "description": "जानें कि परपेचुअल ट्रेडिंग कैसे काम करती है और इसे शुरू कैसे करें",
       "cta": "ज़्यादा जानें"
-    },
-    "settings": {
-      "title": "सेटिंग"
     },
     "support": {
       "title": "सपोर्ट टीम से कॉन्टेक्ट करें",
@@ -3937,8 +4060,6 @@
     },
     "exchange_filter": {
       "title": "एक्सचेंज के अनुसार फ़िल्टर करें",
-      "tagline_lighter": "कम फ़ीस, ज़्यादा लीवरेज",
-      "tagline_hyperliquid": "ज़्यादा वॉल्यूम, कम स्लिपेज (slippage)",
       "trigger": "{{count}} एक्सचेंज",
       "trigger_plural": "{{count}} एक्सचेंज"
     },
@@ -4035,7 +4156,10 @@
         "title_failed": "स्टेप्स ({{completed}} पूरे, {{failed}} नहीं हो पाए)",
         "approve_funds": "फंड एप्रूव करें",
         "bridge_funds": "फंड ब्रिज करें",
+        "initiate_deposit": "Initiate deposit",
         "receive_usdc": "Arbitrum पर USDC प्राप्त करें",
+        "receive_usdc_generic": "Receive USDC",
+        "receive_usdc_on_network": "Receive USDC on {{network}}",
         "add_funds": "फंड जोड़ें",
         "initiate_withdrawal": "विदड्रॉवल शुरू करें",
         "process_withdrawal": "विदड्रॉवल प्रोसेस करें",
@@ -4054,7 +4178,7 @@
         "no_transactions": "अभी तक कोई {{type}} ट्रांज़ैक्शन नहीं हुआ है। आपकी ट्रेडिंग हिस्ट्री यहाँ दिखाई देगी"
       }
     },
-    "risk_disclaimer": "परपेचुअल कॉन्ट्रैक्ट्स बहुत जोखिम भरे होते हैं, और आप अचानक और बिना किसी चेतावनी के अपनी पूरी निवेश राशि खो सकते हैं। आप पूरी तरह से अपने जोखिम पर ट्रेड करते हैं। प्राइस चार्ट इसके द्वारा संचालित है",
+    "risk_disclaimer": "Perpetual contracts are very risky, and you could suddenly and without notice lose your entire investment. You trade entirely at your own risk. Price chart powered by",
     "order_book": {
       "title": "ऑर्डर बुक",
       "bids": "बिड",
@@ -4133,8 +4257,6 @@
     },
     "points": "पॉइंट्स",
     "estimated_points": "अनुमानित पॉइंट्स",
-    "points_error": "हम अभी पॉइंट्स लोड नहीं कर सकते",
-    "points_error_content": "चिंता न करें, आप अभी भी पॉइंट्स कमा रहे हैं। ये जल्द ही आपके एकाउंट्स में दिखेंगे, या आप बाद में रिवॉर्ड्स टैब में देख सकते हैं।",
     "tp_on_chart": "चार्ट पर TP",
     "sl_on_chart": "चार्ट पर SL",
     "pnl_hero_card": {
@@ -4178,6 +4300,7 @@
       "label": "इस पर ट्रेड करें",
       "subtitle": "इस ऑर्डर के लिए एक एक्सचेंज चुनें। सभी ऑर्डर के लिए डिफ़ॉल्ट सेट करने के लिए, सेटिंग्स में जाएं।",
       "accessibility_label": "{{venue}} पर ट्रेड करें",
+      "at_dex": "at {{dex}}",
       "max_leverage": "मैक्स",
       "default_tag": "डिफॉल्ट"
     }
@@ -4217,8 +4340,8 @@
     "wallet_activation": {
       "card": {
         "title": "Set up withdrawals",
-        "description": "Add a wallet to receive your Kalshi payouts.",
-        "action": "सेट अप करें"
+        "description": "Your account is now verified. Select your withdrawal wallet to complete setup and start trading.",
+        "action": "Select"
       },
       "sheet": {
         "title": "Withdrawal wallet",
@@ -4252,20 +4375,32 @@
       "description": "आपका उपलब्ध बैलेंस लोड करने में असमर्थ।",
       "retry": "फिर से प्रयास करें"
     },
+    "account_status_unavailable": {
+      "description": "We couldn't check your account status.",
+      "retry": "Check account status"
+    },
     "unavailable_in_region": "आपके इलाके में उपलब्ध नहीं है",
     "venue_unavailable": {
       "title": "आपके इलाके में उपलब्ध नहीं है",
       "description": "{{venue}} isn't available in your region. You can still cash out your positions and withdraw your funds.",
+      "description_switch": "Predictions on {{venue}} aren't available in your region due to legal restrictions. You may be able to trade on {{alternative}} instead.",
       "description_category": "{{category}} markets on {{venue}} aren't available in your region. You can still cash out your positions and withdraw your funds.",
-      "button": "समझ आ गया!"
+      "terms_link": "See {{venue}} terms",
+      "button": "समझ आ गया!",
+      "switch_button": "Switch to {{alternative}}"
     },
     "home_title": "प्रेडिक्शंस",
     "venue_selector": {
       "button_label": "एक प्रेडिक्शन मार्केट चुनें",
-      "title": "प्रेडिक्शन मार्केट",
+      "title": "Choose where to trade",
+      "subtitle": "Each has its own balance and positions.",
       "venues": {
         "polymarket": "Polymarket",
         "kalshi": "Kalshi"
+      },
+      "venue_descriptions": {
+        "polymarket": "Trade in USDC. Not available in all regions.",
+        "kalshi": "Regulated in the US. Trade in USD after you verify your identity."
       }
     },
     "home_sections": {
@@ -4277,6 +4412,8 @@
       "trending": "ट्रेंडिंग",
       "football": "फुटबॉल",
       "basketball": "बास्केटबाल",
+      "soccer": "Soccer",
+      "tennis": "Tennis",
       "finance": "वित्त",
       "politics": "राजनीति",
       "culture": "संस्कृति",
@@ -4325,6 +4462,7 @@
       "open_section": "{{title}} देखें"
     },
     "get_started_banner": {
+      "loading_accessibility_label": "Checking your verification status",
       "get_started": {
         "title": "कुछ स्टेप्स में शुरू करें",
         "description": "अपनी पहचान वेरिफ़ाई करें और प्रेडिक्शन मार्केट में ट्रेड करने के लिए Kalshi के साथ साइन इन करें।",
@@ -4335,19 +4473,43 @@
         "description": "जहां आपने छोड़ा था, वहीं से आगे बढ़ें। Kalshi को अभी भी आपसे कुछ और जानकारी चाहिए।",
         "action": "जारी रखें"
       },
-      "step_up": {
-        "title": "ट्रेडिंग जारी रखने के लिए ID वेरिफ़ाई करें",
-        "description": "आगे बढ़ने से पहले Kalshi को आपकी पहचान कन्फर्म करनी होगी। इसमें बस कुछ मिनट लगते हैं।",
-        "action": "जारी रखें"
+      "retry_step_up": {
+        "title": "Kalshi needs to confirm it’s still you",
+        "description": "Confirm your identity to keep trading. It takes a few minutes.",
+        "action": "Continue"
+      },
+      "retry_identity": {
+        "title": "One more step to verify",
+        "description": "Take a photo of your ID and a selfie to finish verifying.",
+        "action": "Continue"
+      },
+      "retry_selfie": {
+        "title": "One more step to verify",
+        "description": "Take a quick selfie to finish verifying.",
+        "action": "Continue"
+      },
+      "retry_details": {
+        "title": "Check your details",
+        "description": "Kalshi couldn’t verify some of your details. Check them and enter them again.",
+        "action": "Continue"
+      },
+      "retry_generic": {
+        "title": "Let’s finish verifying",
+        "description": "We need you to redo part of the check.",
+        "action": "Continue"
+      },
+      "retry_list": {
+        "title": "Let’s fix a few things",
+        "description": "Kalshi needs a few things before you can finish verifying.",
+        "action": "Continue"
       },
       "verifying": {
         "title": "आपकी पहचान वेरीफाई की जा रही है",
         "description": "हम आपकी डिटेल्स देख रहे हैं। जाँच पूरी होने पर हम आपको बता देंगे।"
       },
       "cant_verify": {
-        "title": "हम आपकी पहचान वेरिफ़ाई नहीं कर सकते",
-        "description": "प्रेडिक्शन मार्केट अभी आपके लिए उपलब्ध नहीं हैं।",
-        "action": "ज्यादा जानें"
+        "title": "Kalshi couldn’t verify your identity",
+        "description": "You can’t trade prediction markets right now. Contact Kalshi support for help."
       },
       "verified": {
         "title": "पहचान सत्यापित हो गई",
@@ -4416,7 +4578,6 @@
       "view_all_markets": "सभी {{count}} मार्केट देखें",
       "standard_outcome_accessibility_label": "{{title}}, {{outcome}} {{price}}",
       "card_closes": "{{date}} को समाप्त होगा",
-      "card_volume": "${{volume}}",
       "market_layout": {
         "markets": "मार्केट",
         "moneyline": "मनीलाइन",
@@ -4428,13 +4589,35 @@
         "rushing_yards": "रशिंग यार्ड्स",
         "receiving_yards": "रिसीविंग यार्ड्स",
         "passing_yards": "पासिंग यार्ड्स",
-        "full_game": "पूरा खेल",
-        "first_half": "पहला हाफ़",
-        "second_half": "दूसरा हाफ़",
-        "q1": "पहला क्वार्टर",
-        "q2": "दूसरा क्वार्टर",
-        "q3": "तीसरा क्वार्टर",
-        "q4": "चौथा क्वार्टर"
+        "full_game": "Full Game",
+        "first_half": "1st Half",
+        "second_half": "2nd Half",
+        "q1": "1st Quarter",
+        "q2": "2nd Quarter",
+        "q3": "3rd Quarter",
+        "q4": "4th Quarter",
+        "match_lines": "Match lines",
+        "sets": "Sets",
+        "games": "Games",
+        "match_winner": "Match winner",
+        "soccer": {
+          "match_result": "Match result",
+          "total_goals": "Total goals",
+          "goal_spread": "Goal spread",
+          "both_teams_to_score": "Both teams to score",
+          "regulation": "Regulation"
+        }
+      },
+      "tennis": {
+        "serving": "serving",
+        "seed_accessibility_label": "seed {{seed}}",
+        "sets_won_accessibility_label": {
+          "one": "{{count}} set won",
+          "other": "{{count}} sets won"
+        },
+        "set_tiebreak_accessibility_label": "{{games}}, tiebreak {{tiebreak}}",
+        "games_accessibility_label": "games per set {{games}}",
+        "points_accessibility_label": "{{points}} in the current game"
       },
       "position": {
         "title": "{{side}} · {{name}}",
@@ -4454,6 +4637,10 @@
       "game_quote_price_unavailable_accessibility_label": "{{team}}, कीमत उपलब्ध नहीं है",
       "card_volume_label": "${{volume}} वॉल्यूम.",
       "game_draw_label": "ड्रॉ",
+      "game_draw_badge": "X",
+      "soccer_period": {
+        "half_time": "Half-time"
+      },
       "game_status": {
         "scheduled": "निर्धारित",
         "delayed": "विलंबित",
@@ -4542,9 +4729,15 @@
       "proceeds_if_fully_filled": "अगर पूरी तरह से भरा हुआ है तो आगे बढ़ता है (साइन किया हुआ)",
       "partial_fill_proceeds_description": "यह राशि इस अनुमान पर आधारित है कि सभी शेयर्स के ऑर्डर पूरे हो जाते हैं। ऑर्डर आंशिक रूप से पूरा होने पर कम राशि मिल सकती है। यदि कोई भी शेयर नहीं बिकता है, तो आपको कोई राशि प्राप्त नहीं होगी और कोई बिक्री नहीं होगी।",
       "to_win": "{{amount}} जीतने के लिए",
+      "sign_in_for_quote": "Sign in to get a quote.",
       "outcome_at_odds": "{{odds}} पर {{outcome}}",
       "pay_with": "के साथ भुगतान करें",
-      "predictions_balance": "प्रेडिक्शन्स बैलेंस",
+      "predictions_balance": "Predict balance",
+      "loading_balance": "Loading balance…",
+      "refresh_balance": "Refresh balance",
+      "balance_unavailable_announcement": "Balance unavailable. Try again.",
+      "balance_unavailable": "Balance unavailable",
+      "insufficient_balance": "Not enough balance",
       "odds": "ऑड्स",
       "contracts_row": "शेयर्स",
       "fees": "फीस",
@@ -4563,7 +4756,18 @@
       "retry": "फिर से प्रयास करें",
       "cash_out": "कैश आउट करें",
       "buy": "खरीदें",
-      "venue_changed": "आपका प्रेडिक्शन मार्केट बदल गया है। जारी रखने के लिए यह ऑर्डर बंद करें।"
+      "venue_changed": "आपका प्रेडिक्शन मार्केट बदल गया है। जारी रखने के लिए यह ऑर्डर बंद करें।",
+      "opposite_position": {
+        "reduces_other": "This will sell {{sold}} of your {{held}} {{heldSide}} shares. You'll hold {{remaining}} {{heldSide}} shares.",
+        "reduces_held_one": "This will sell {{sold}} of your {{held}} {{heldSide}} share. You'll hold {{remaining}} {{heldSide}} shares.",
+        "reduces_remaining_one": "This will sell {{sold}} of your {{held}} {{heldSide}} shares. You'll hold {{remaining}} {{heldSide}} share.",
+        "closes_other": "This will sell all {{held}} of your {{heldSide}} shares. You won't hold any shares in this market.",
+        "closes_one": "This will sell your {{held}} {{heldSide}} share. You won't hold any shares in this market.",
+        "flips_other": "This will sell your {{held}} {{heldSide}} shares. You'll hold {{remaining}} {{boughtSide}} shares.",
+        "flips_held_one": "This will sell your {{held}} {{heldSide}} share. You'll hold {{remaining}} {{boughtSide}} shares.",
+        "flips_remaining_one": "This will sell your {{held}} {{heldSide}} shares. You'll hold {{remaining}} {{boughtSide}} share.",
+        "flips_both_one": "This will sell your {{held}} {{heldSide}} share. You'll hold {{remaining}} {{boughtSide}} share."
+      }
     },
     "order_receipt": {
       "filled_title": "ऑर्डर पूरा हो गया",
@@ -4586,8 +4790,11 @@
       "sell_rejected_description": "वेन्यू ने इस ऑर्डर को अस्वीकार कर दिया। कुछ भी नहीं बेचा गया और आपकी पोज़िशन अप्रभावित है।",
       "reconciling_title": "आपका ऑर्डर अभी भी कन्फर्म हो रहा है",
       "reconciling_description": "हम अभी भी यह कन्फर्म कर रहे हैं कि आपके ऑर्डर के साथ क्या हुआ। यहां जांच करते रहें या बाद में अपने 'इतिहास' में परिणाम देखें।",
+      "reconciling_sheet_description": "We're still confirming what happened with your order. This can take a few minutes. We'll show the result here.",
       "keep_checking": "जांच करते रहें",
       "check_failed": "We couldn't check on your order just now. Tap Keep checking to try again.",
+      "check_unchanged_just_now": "No update yet. Checked just now.",
+      "check_unchanged_minutes": "No update yet. Checked {{count}} min ago.",
       "sell_not_placed_description": "Nothing was sold and your position is untouched. Get a fresh quote to try again.",
       "requote": "फिर से प्रयास करें",
       "needs_review_title": "हम इस ऑर्डर को कन्फर्म नहीं कर सके",
@@ -4623,6 +4830,9 @@
       "continue": "जारी रखें",
       "add_funds": "फंड जोड़ें",
       "plan_mismatch": "इस डिपॉज़िट का सत्यापन नहीं हो सका, इसलिए कोई फंड नहीं भेजा गया। फिर से कोशिश करें।",
+      "signature_unverified": "This deposit couldn't be verified, so nothing was sent.",
+      "verification_unavailable": "We couldn't verify this deposit right now. Nothing was sent. Try again later.",
+      "address_expired": "This deposit offer expired. Select Add funds to get a new offer.",
       "rejected": "ट्रांसफ़र कैंसिल कर दिया गया। कोई फंड ट्रांसफ़र नहीं हुआ।",
       "failed": "कुछ गड़बड़ हो गई। आपके अकाउंट में फंड नहीं जोड़े गए।",
       "transfer_mismatch": "ट्रांसफ़र इस डिपॉज़िट से मेल नहीं खाता। सपोर्ट से संपर्क करें।",
@@ -4640,6 +4850,7 @@
         "continue": "जारी रखें",
         "cancel": "डिपॉज़िट कैंसिल करें",
         "close": "समझ आ गया!",
+        "offer_expired": "This deposit offer expired. Nothing was sent.",
         "cancel_failed": "यह डिपॉज़िट कैंसिल नहीं हो सका। फिर से कोशिश करें।"
       },
       "status": {
@@ -4665,7 +4876,9 @@
         "amount_rejected": "This amount wasn't accepted. Try a different amount.",
         "address_pending": "The deposit address isn't ready yet. Try again in a moment.",
         "signing_refused": "This deposit couldn't be authorized. Try again.",
-        "offer_expired": "This deposit is no longer available. Try again."
+        "offer_expired": "This deposit offer is no longer available. Review the amount and select Continue.",
+        "address_expired": "This deposit offer expired. Tap the amount and select Continue for a new offer.",
+        "cancel_failed": "We couldn't cancel the previous deposit. Nothing was sent. Select Continue to retry cancellation."
       }
     },
     "withdraw": {
@@ -5135,9 +5348,11 @@
     "unavailable": {
       "title": "आपके इलाके में उपलब्ध नहीं है",
       "description": "कानूनी प्रतिबंधों के कारण आपके इलाके में प्रेडिक्शन उपलब्ध नहीं हैं।",
+      "description_with_kalshi": "Predictions on Polymarket aren't available in your region due to legal restrictions. You may be able to trade on Kalshi instead.",
       "link": "पॉलीमार्केट की शर्तें देखें",
       "webview_title": "पॉलीमार्केट की शर्तें",
-      "button": "समझ गए"
+      "button": "समझ गए",
+      "switch_button": "Switch to Kalshi"
     },
     "market_unavailable": {
       "title": "मार्केट अनुपलब्ध है",
@@ -5465,6 +5680,7 @@
     "search_accessibility_label": "ढूंढें",
     "homepage_search_placeholder": "खोजें",
     "rewards_accessibility_label": "पुरस्कार",
+    "rewards_claimable_accessibility_label": "Rewards, available to claim",
     "tokens": "टोकन",
     "view_all_nfts": "सभी NFTs देखें",
     "view_all_tokens": "सभी टोकन देखें",
@@ -5915,6 +6131,7 @@
   },
   "collectibles": {
     "title": "कलेक्टिबल्स",
+    "history": "History",
     "trade_menu": {
       "description": "पैक्स और कार्ड एक्सप्लोर करें"
     },
@@ -5960,11 +6177,12 @@
       "total": "कुल",
       "no_fees": "कोई फीस नहीं",
       "open_packs": {
-        "one": "{{count}} पैक खोलें",
-        "other": "{{count}} पैक्स खोलें"
+        "one": "Open {{count}} pack • {{price}}",
+        "other": "Open {{count}} packs • {{price}}"
       },
       "add_funds": "फंड जोड़ें",
       "add_funds_shortfall": "इस खरीदारी को पूरा करने के लिए {{amount}} जोड़ें।",
+      "insufficient_funds_try_usdc": "Add funds to your Solana USDC balance or choose another token.",
       "insufficient_funds": "अपर्याप्त फंड",
       "switch_to_usdc_solana": "Switch to USDC on Solana to complete this purchase",
       "adding_funds": "Adding funds…",
@@ -5973,6 +6191,13 @@
       "pack_unavailable": "This pack isn't available right now.",
       "age_disclaimer": "खरीदारी करने के लिए आपकी उम्र 18 वर्ष या उससे अधिक होनी चाहिए",
       "auto_buyback_info": "Commons are bought back at {{rate}} of market value as they're revealed.",
+      "purchase_pending": "Your purchase is still processing. Check its status to continue.",
+      "purchase_status_failed": "We couldn't check your purchase status. Try checking again.",
+      "payment_token_unavailable": "This payment token is unavailable. Choose another token to continue.",
+      "payment_asset_rejected": "This purchase can’t use the selected token. Choose another payment method.",
+      "check_purchase_status": "Check purchase status",
+      "partial_purchase": "Payment confirmed for {{purchased}} of {{quantity}} packs. Some packs did not finish opening.",
+      "view_card": "View card",
       "price_details_title": "प्राइस विवरण",
       "price_details_cta": "समझ आ गया!",
       "price_details_packs": "पैक्स",
@@ -5982,11 +6207,38 @@
       "price_details_bridge_fee_free": "मुफ्त"
     },
     "pack_detail": {
-      "stats": "Pack stats",
+      "odds_by_rarity": "Odds by rarity",
       "buyback_rate": "Buyback rate",
       "avg_card_value": "Avg. card value",
       "top_card": "Top card",
-      "info_provided_by": "All information provided by"
+      "info_provided_by": "All information provided by",
+      "load_error": "Couldn't load this pack. Try again later.",
+      "in_this_pack": "In this pack",
+      "cards_error": "Couldn't load the cards in this pack.",
+      "cards_more_error": "Couldn't load more cards.",
+      "cards_empty": "No cards in this pack right now.",
+      "retry": "Try again",
+      "buyback_rate_info": "Sell any card back for {{rate}} of its market value. This is what you get back, not your odds.",
+      "packs_opened_since_epic": {
+        "one": "{{count}} pack opened since last Epic",
+        "other": "{{count}} packs opened since last Epic"
+      },
+      "epic_hunt": "Epic hunt",
+      "epic_hunt_since": "packs opened since last Epic",
+      "epic_hunt_average": "Avg. {{count}}",
+      "epic_hunt_chart_title": {
+        "one": "Packs between the last Epic",
+        "other": "Packs between the last {{count}} Epics"
+      },
+      "epic_hunt_chart_summary": "{{current}} packs opened since last Epic, average {{average}}",
+      "epic_hunt_chart_start": {
+        "one": "{{count}} Epic ago",
+        "other": "{{count}} Epics ago"
+      },
+      "epic_hunt_chart_now": "Now",
+      "epic_hunt_shortest": "Shortest",
+      "epic_hunt_longest": "Longest",
+      "epic_hunt_last": "Last Epic"
     },
     "revealed_card": {
       "unnamed": "Collectible card",
@@ -6002,11 +6254,38 @@
         "epic": "Epic"
       },
       "keep_card": "Keep card",
-      "confirm_buyback": "Confirm buyback · {{amount}}",
+      "confirm_buyback": "Accept buyback · {{amount}}",
       "buyback_unavailable": "Buyback is not available for this card.",
       "load_error": "We couldn't load your card. Try again.",
       "card_safe": "Your card is safe in your collection.",
       "retry": "फिर से प्रयास करें"
+    },
+    "card_details": {
+      "more_actions": "More actions",
+      "details": "Card details",
+      "set": "Set",
+      "grading": "Grading",
+      "grading_company": "Grading company",
+      "grading_id": "Grading ID",
+      "token_details": "Token details",
+      "token_id": "Token ID",
+      "token_standard": "Token standard",
+      "copy_token_id": "Copy token ID",
+      "owner": "Owner",
+      "copy_owner": "Copy owner address",
+      "open_pack": "Open pack",
+      "copied": "Copied",
+      "hours_left": "{{count}}h left to accept buyback",
+      "minutes_left": "{{count}}m left to accept buyback",
+      "replay_reveal": "Replay reveal",
+      "transfer": "Transfer",
+      "options": "Options",
+      "transfer_description": "Send item to a Solana address",
+      "redeem": "Redeem",
+      "redeem_description": "Get physical item shipped to you",
+      "marketplace": "Marketplace",
+      "marketplace_description": "List your item on secondary marketplace",
+      "replay_reveal_description": "Doesn't change your item or its value"
     },
     "sold_card": {
       "sold": "Sold",
@@ -6023,13 +6302,33 @@
       },
       "all_prices": "सभी कीमतें",
       "lowest_price": "सबसे कम कीमत",
+      "highest_price": "Highest price",
+      "most_popular": "Most popular",
+      "epic_hunt": "Highest probability",
       "filter_sort": "{{filter}} · {{sort}}",
-      "filter": "पैक्स फ़िल्टर करें",
-      "sort": "पैक्स को सॉर्ट करें",
+      "filter_sort_with_price": "{{countLabel}} · {{sort}} · {{priceRange}}",
+      "price_summary": {
+        "under": "Under ${{lower}}",
+        "over": "Over ${{upper}}"
+      },
       "open_price": "खोलें · {{price}}",
       "open_pack_price": "{{name}} खोलें, {{price}}",
       "tile_label": "{{name}}, {{opens}}",
-      "empty": "अभी कोई पैक उपलब्ध नहीं है"
+      "empty": "अभी कोई पैक उपलब्ध नहीं है",
+      "no_results": "No packs match your search or filters",
+      "error": "Couldn't load packs"
+    },
+    "filter_and_sort": {
+      "title": "Filter and sort",
+      "price": "Price",
+      "sort_by": "Sort by",
+      "price_range": {
+        "under": "<${{lower}}",
+        "between": "${{lower}}-${{upper}}",
+        "over": ">${{upper}}"
+      },
+      "clear": "Clear",
+      "apply": "Apply"
     },
     "carousel": {
       "powered_by": "के द्वारा पावर्ड",
@@ -6037,13 +6336,10 @@
     },
     "epic_hunt": {
       "info": "एपिक हंट के बारे में",
-      "pulls_line": {
-        "one": "एपिक {{odds}}· पिछले एपिक के बाद {{formattedCount}} पुल",
-        "other": "एपिक {{odds}} · पिछले एपिक के बाद {{formattedCount}} पुल्स"
-      },
+      "chance_line": "{{odds}} chance at an Epic",
       "gauge_label": "प्रति एपिक औसत की तुलना में {{value}} पुल्स",
       "how_it_works": "ये कैसे काम करता है",
-      "info_ranking": "पैक्स को पिछले एपिक के बाद हुए ओपन की संख्या के आधार पर, उनकी एपिक ऑड्स की तुलना में रैंक किया जाता है। यह संख्या दिखाती है कि पिछले एपिक के बाद किसी पैक को उसके औसत से कितने अधिक या कम बार खोला गया है।",
+      "info_ranking": "Counts opens since this pack's last Epic, compared with its average.",
       "info_independent": "हर खोले गए पैक की संभावना समान होती है। पिछले परिणाम आपकी संभावनाओं को नहीं बदलते।",
       "below_average": "Below average",
       "at_average": "At average",
@@ -6051,6 +6347,29 @@
       "well_past_average": "Well past average",
       "far_past_average": "Far past average",
       "got_it": "समझ आ गया!"
+    },
+    "collection": {
+      "value_label": "Collection value",
+      "no_value": "-",
+      "search": "Search collection",
+      "item_count": {
+        "one": "{{formattedCount}} item",
+        "other": "{{formattedCount}} items"
+      },
+      "newest": "Newest",
+      "oldest": "Oldest",
+      "highest_value": "Highest value",
+      "lowest_value": "Lowest value",
+      "rarity": "Rarity",
+      "grade": "Grade",
+      "name": "A–Z",
+      "card_label": "{{name}}, {{value}}",
+      "buyback_hours": "Buyback · {{count}}h left",
+      "buyback_minutes": "Buyback · {{count}}m left",
+      "empty": "No cards in your collection yet",
+      "browse_packs": "Browse packs",
+      "no_results": "No cards found",
+      "error": "Couldn't load your cards. Try again later."
     }
   },
   "collectible": {
@@ -6229,6 +6548,7 @@
     "notifications": "अपने वॉलेट का उपयोग करना",
     "metamask_orange": "MetaMask Orange",
     "join_metamask_orange": "MetaMask Orange जॉइन करें",
+    "orange_banner_subtitle": "Higher APY, lower trading fees, and more",
     "buy": "खरीदें",
     "scan": "स्कैन करें"
   },
@@ -6305,9 +6625,9 @@
     "reveal_seed_words": "सीक्रेट रिकवरी फ्रेज़ दिखाएं",
     "reset_account": "अकाउंट रीसेट करें",
     "state_logs_button": "स्टेट लॉग्स डाउनलोड करें",
-    "money_account_status": "Money अकाउंट स्टेटस",
-    "money_account_status_desc": "अपने Money अकाउंट के बारे में डीबग जानकारी देखें।",
-    "money_account_status_button": "Money अकाउंट स्टेटस देखें",
+    "money_account_status": "MetaMask Money status",
+    "money_account_status_desc": "View debug information about MetaMask Money.",
+    "money_account_status_button": "View MetaMask Money status",
     "reveal_seed_words_button": "सीक्रेट रिकवरी फ्रेज़ दिखाएं",
     "reset_account_button": "अकाउंट रीसेट करें",
     "reset_account_confirm_button": "हां, रिसेट करें",
@@ -6342,6 +6662,9 @@
     "seedphrase_not_backed_up": "महत्वपूर्ण! सीक्रेट रिकवरी फ्रेज का बैक अप नहीं लिया गया।",
     "seedphrase_backed_up": "सीक्रेट रिकवरी फ्रेज का बैक अप लिया गया।",
     "back_up_now": "अभी बैक अप लें",
+    "not_backed_up": "Not backed up",
+    "wallet_not_backed_up": "Important! {{walletName}} isn't backed up",
+    "wallets_not_backed_up": "Important! {{count}} wallets aren't backed up",
     "back_up_again": "फिर से बैक अप लें",
     "view_hint": "संकेत देखें",
     "privacy_mode": "गोपनीयता प्रणाली",
@@ -6903,6 +7226,8 @@
         "expired_qr_description": "अपने एक्सटेंशन पर एक नया QR कोड जेनरेट करें और 60 सेकंड के अंदर उसे फिर से स्कैन करें।",
         "connection_failed_title": "कनेक्शन नहीं हो पाया",
         "connection_failed_description": "हम आपके एक्सटेंशन से कनेक्ट नहीं कर सके। फिर से स्कैन करने की कोशिश करें।",
+        "camera_error_title": "Couldn't start camera",
+        "camera_error_description": "We couldn't start your camera. Try scanning again.",
         "try_again": "फिर से प्रयास करें",
         "permission_title": "कैमरे की ऐक्सेस चालू करें",
         "permission_description": "QR कोड को स्कैन करने के लिए, आपको अपने डिवाइस के सेटिंग्स मेनू से MetaMask कैमरे की ऐक्सेस देनी होगी।",
@@ -6923,7 +7248,9 @@
       "import_failed_description": "आपके एक्सटेंशन से अकाउंट जोड़ते समय कुछ गड़बड़ हो गई। फिर से कोशिश करें।",
       "import_failed_button": "बंद करें",
       "verification_code_expires_in": "{{time}} में एक्स्पायर होगा",
-      "verification_code_expired": "कोड की समय-सीमा समाप्त हो गई। नए QR कोड के साथ फिर से शुरू करें।",
+      "verification_code_expired_title": "This code expired",
+      "verification_code_expired": "Get a new QR code to try again.",
+      "verification_code_expired_button": "Get new code",
       "import_summary": {
         "one_account_title": "1 अकाउंट इंपोर्ट किया गया",
         "accounts_title": "{{count}} अकाउंट्स इंपोर्ट किए गए",
@@ -7743,6 +8070,11 @@
     "url_redirection_alert_title": "आप किसी बाहरी लिंक पर जाने वाले हैं",
     "url_redirection_alert_desc": "लिंक का उपयोग लोगों को धोखा देने या फिश करने के लिए किया जा सकता है, इसलिए सुनिश्चित करें कि केवल उन्हीं वेबसाइटों पर जाएं जिन पर आप भरोसा करते हैं।",
     "label": "एक QR कोड स्कैन करें",
+    "requested_by": "Requested by",
+    "consent_title": "Scan a QR code?",
+    "consent_description": "What you scan will be shared with this site or app. Never scan your Secret Recovery Phrase or private key.",
+    "sensitive_content_title": "This QR code can't be shared",
+    "sensitive_content_desc": "It looks like a Secret Recovery Phrase or private key. MetaMask never shares these with websites.",
     "open_settings": "सेटिंग",
     "camera_not_available": "कैमरा उपलब्ध नहीं है",
     "tron_address_not_supported": "ट्रॉन एड्रेस अभी सपोर्टेड नहीं हैं"
@@ -8144,8 +8476,8 @@
     "tx_details_free": "मुफ्त",
     "tx_details_not_available": "उपलब्ध नहीं है",
     "smart_contract_interaction": "कॉन्ट्रैक्ट इंटरैक्शन",
-    "money_account_deposit": "Transfer to Money account",
-    "money_account_withdraw": "Money अकाउंट से ट्रांसफ़र करें",
+    "money_account_deposit": "Transfer to MetaMask Money",
+    "money_account_withdraw": "Transfer from MetaMask Money",
     "swaps_transaction": "स्वैप का लेन-देन",
     "bridge_transaction": "ब्रिज",
     "approve": "स्वीकृति दें",
@@ -8791,6 +9123,8 @@
     "erc1155_received_title": "NFT प्राप्त किया गया",
     "default_message_title": "MetaMask",
     "default_message_description": "देखने के लिए टैप करें",
+    "switched_account_toast_title": "Switched to {{accountName}}",
+    "switched_account_toast_description": "We changed your active account to view this page.",
     "feature_gate": {
       "price_alerts": {
         "title": "प्राइस एलर्ट मिस न करें",
@@ -9388,6 +9722,7 @@
       "failed": "ऑर्डर नहीं हो पाया",
       "cancelled": "ऑर्डर कैंसिल किया गया",
       "pending": "ऑर्डर अभी पूरा नहीं हुआ",
+      "provider_removed": "Order status unavailable",
       "failed_description": "कुछ गलत हो गया, और {{provider}} आपके ऑर्डर को पूरा नहीं कर पाया। कृपया पुन: प्रयास करें या किसी अन्य प्रदाता के साथ प्रयास करें।",
       "continue_order_description": "अपना ऑर्डर जारी रखने के लिए, आपको इस पृष्ठ के नीचे बटन का चयन करना होगा।",
       "the_provider": "प्रदाता",
@@ -9887,10 +10222,10 @@
     },
     "settings": {
       "title": "2-स्टेप वेरिफ़िकेशन",
-      "description": "Money Account के ट्रांसेक्शन को सुरक्षा प्रदान करता है।",
+      "description": "Adds protection to MetaMask Money transactions.",
       "manage": "मैनेज करें",
-      "notice": "ये तरीके Money account ट्रांसेक्शन में सुरक्षा जोड़ते हैं। वे आपके वॉलेट को रिकवर नहीं कर सकते।",
-      "notice_social_login": "ये तरीके Money account ट्रांसेक्शन में और आपके वॉलेट को रिकवर करने में सुरक्षा जोड़ते हैं।",
+      "notice": "These methods add protection to MetaMask Money transactions. They can’t recover your wallet.",
+      "notice_social_login": "These methods add protection to MetaMask Money transactions and to recovering your wallet.",
       "add": "जोड़ें",
       "on": "चालू करें",
       "passkeys": "पासकीज़",
@@ -10377,7 +10712,7 @@
       "strategies": {
         "rate_unavailable_subtitle": "अपने बैलेंस पर कमाएं",
         "money": {
-          "title": "Money Account",
+          "title": "MetaMask Money",
           "info_rows": {
             "row_1": "अपने बैलेंस पर ~{{percentage}}% तक APY कमाएं",
             "row_2": "कोई लॉक-अप नहीं—कभी भी ट्रेड या निकासी करें",
@@ -10570,7 +10905,7 @@
   },
   "earn_module": {
     "new_tag": "नया",
-    "money_account": "Money Account",
+    "money_account": "MetaMask Money",
     "get_started": "शुरू करें",
     "rate_apy": "{{percentage}}% APY",
     "rate_apr": "{{percentage}}% APR",
@@ -10582,7 +10917,7 @@
     "assets_unavailable": "कुछ कमाई के मौके लोड नहीं हो सके।",
     "retry": "फिर से प्रयास करें",
     "stake_or_lend_description": "कमाने के लिए अपनी क्रिप्टो को स्टेक या लेंड करें। दरें एसेट और रणनीति के अनुसार अलग-अलग होती हैं",
-    "money_fallback_description": "कमाई शुरू करने के लिए अपने Money अकाउंट में एसेट जोड़ें",
+    "money_fallback_description": "Add funds to MetaMask Money to start earning.",
     "more_ways_to_earn": "कमाने के और तरीके",
     "empty_state_description": "अभी कमाई के कोई अवसर उपलब्ध नहीं हैं।",
     "view_more": "अधिक देखें"
@@ -10598,15 +10933,20 @@
     "balance_unavailable_value": "$—",
     "balance_unavailable_banner_description": "हम अस्थायी रूप से आपका बैलेंस दिखाने में असमर्थ हैं। आपके फंड सुरक्षित हैं—कृपया थोड़ी देर बाद फिर से कोशिश करें।",
     "balance_retry": "फिर से प्रयास करें",
-    "balance_no_account": "Money Account नहीं मिला",
+    "balance_no_account": "No MetaMask Money account found",
     "balance_hide_hint": "आपका बैलेंस छिपाता है",
     "balance_show_hint": "आपका बैलेंस दिखाता है",
+    "srp_backup_banner": {
+      "title": "Back up your Secret Recovery Phrase",
+      "description": "You’ll need it to access MetaMask Money on new devices.",
+      "cta": "Back up now"
+    },
     "onboarding": {
       "step_1": {
         "title": "{{apy}}% APY तक कमाएं",
-        "title_no_apy": "अपना Money Account फंड करें",
-        "description": "अपने Money Account में पैसे डालें और अपने बैलेंस को {{apy}}% APY (वेरिएबल) तक बढ़ते हुए देखें।",
-        "description_no_apy": "अपने Money Account में पैसे डालें और अपने बैलेंस को बढ़ते हुए देखें।",
+        "title_no_apy": "Add funds to MetaMask Money",
+        "description": "Add funds to MetaMask Money and earn up to {{apy}}% APY (variable).",
+        "description_no_apy": "Add funds to MetaMask Money to start earning.",
         "cta": "फंड जोड़ें"
       },
       "step_2": {
@@ -10647,8 +10987,8 @@
     "vba_home_card": {
       "get_started": {
         "title": "डिजिटल डॉलर में बदलें",
-        "description": "अपने बैंक से BRL, USD या EUR भेजें और अपने Money account में mUSD प्राप्त करें। कोई फीस नहीं।",
-        "description_with_currency": "अपने बैंक से {{currency}} भेजें और अपने Money account में mUSD प्राप्त करें। कोई फीस नहीं।",
+        "description": "Send BRL, USD, or EUR from your bank and get mUSD in MetaMask Money. No fees.",
+        "description_with_currency": "Send {{currency}} from your bank and get mUSD in MetaMask Money. No fees.",
         "cta": "शुरू करें"
       },
       "account_is_ready": {
@@ -10680,16 +11020,16 @@
     },
     "first_time_deposit": {
       "title": "आप पूरी तरह से तैयार हैं",
-      "content": "यह आपके Money Account में है —\n और पहले से ही कमाई कर रहा है।",
+      "content": "It’s in MetaMask Money —\n and already earning.",
       "button_text": "पूरा हुआ"
     },
     "rive_onboarding": {
-      "step1_title": "Money Account यहां हैं",
+      "step1_title": "MetaMask Money is here",
       "step1_body": "अपने बैलेंस पर {{percentage}}% APY तक कमाएं, जो आपके पूरे वॉलेट में उपलब्ध है।",
       "step1_footer_text": "APY परिवर्तनशील है और इसकी गारंटी नहीं है।",
       "step2_title": "ऑटोमैटिकली कमाएं",
       "step2_body": "बिना किसी एक्सचेंज फ़ीस के स्टेबलकॉइन मूव करें। फ़ंड तुरंत कमाना शुरू कर देते हैं।",
-      "step2_footer_text": "Money Account Veda इंफ्रास्ट्रक्चर का उपयोग करता है।",
+      "step2_footer_text": "MetaMask Money uses Veda infrastructure.",
       "step3_title": "कहीं भी खर्च करें",
       "step3_body": "अपने क्रिप्टो का इस्तेमाल दुनिया भर में करें, जहाँ भी Mastercard स्वीकारा जाता है।",
       "step3_body_coming_soon": "जल्द आ रहा है! अपने क्रिप्टो का इस्तेमाल दुनिया भर में करें, जहाँ भी Mastercard स्वीकारा जाता है।",
@@ -10716,7 +11056,7 @@
         "current_apy_disclaimer": "करंट APY, परिवर्तनशील है और गारंटी नहीं है।"
       },
       "balance_cta": {
-        "description_prefix": "अपने Money अकाउंट में {{symbol}} जोड़ें और इतना कमाएं ",
+        "description_prefix": "Add your {{symbol}} to MetaMask Money and earn up to ",
         "description_suffix": " एक साल में।",
         "earn_apy": "{{apy}}% APY कमाएं",
         "earnings_tooltip_accessibility_label": "अनुमानित कमाई के बारे में जानें"
@@ -10737,6 +11077,7 @@
       "lifetime": "जीवन भर की",
       "projected_in_1_year": "1 साल में अनुमानित",
       "projection_disclaimer": "मौजूदा बैलेंस और APY के आधार पर",
+      "payouts_disclaimer_v2": "Payouts are accrued daily and paid in MetaMask USD.",
       "chart_bucket_accessibility_label": "{{date}}, {{amount}}",
       "chart_bucket_unavailable_accessibility_label": "{{date}}, अनुपलब्ध",
       "add_funds": "फंड जोड़ें",
@@ -10784,6 +11125,16 @@
         "average_apy": "30 दिनों का औसत APY",
         "average_apy_value": "{{value}}% APY",
         "average_apy_zero": "—",
+        "incentives_rate": "Incentives rate",
+        "incentives_rate_value": "{{value}}%",
+        "platform_fee": "Platform fee",
+        "platform_fee_value": "{{value}}%",
+        "platform_fee_description": "A yearly fee on your MetaMask Money balance. Your APY already reflects this fee.",
+        "performance_fee": "Performance fee",
+        "performance_fee_value": "{{value}}%",
+        "performance_fee_description": "A share of the yield MetaMask Money earns, charged only when it hits its performance target. Your APY already reflects this fee.",
+        "incentives_rate_description": "Extra yield that MetaMask pays from its own funds, with support from Monad. It’s included in the APY and can change or end at any time.",
+        "fee_tooltip_got_it": "Got it",
         "lockup_period": "लॉक-अप अवधि",
         "lockup_period_value": "कुछ नहीं",
         "managed_by": "प्रबंधनकर्ता",
@@ -10793,7 +11144,7 @@
       },
       "risks_and_disclosures": {
         "title": "जोखिम और प्रकटीकरण",
-        "description": "MetaMask Money कोई बैंक अकाउंट, सेविंग्स अकाउंट या इंश्योर्ड डिपॉज़िट प्रोडक्ट नहीं है। APY वेरिएबल है और इसकी गारंटी नहीं है। MetaMask Money में स्मार्ट कॉन्ट्रैक्ट, प्रोटोकॉल, लिक्विडिटी और दूसरे रिस्क शामिल हैं, और आप अपने कुछ या सभी फंड खो सकते हैं। स्थानीय पाबंदियों के अधीन। शर्तें लागू।"
+        "description": "MetaMask Money is not a bank account, savings account, or insured deposit product. APY is variable and not guaranteed. MetaMask Money involves smart contract, protocol, liquidity, and other risks, and you may lose some or all of your funds. Subject to regional restrictions. Terms apply."
       },
       "error": "हम कमाई लोड नहीं कर सके। फिर से कोशिश करें।",
       "retry": "फिर से प्रयास करें",
@@ -10801,7 +11152,8 @@
       "estimated_monthly": "मासिक",
       "estimated_lifetime": "जीवन भर की",
       "monthly_info_label": "महीने की कमाई की जानकारी",
-      "lifetime_info_label": "जीवन भर की कमाई की जानकारी"
+      "lifetime_info_label": "जीवन भर की कमाई की जानकारी",
+      "loading_earnings": "Loading earnings"
     },
     "how_it_works": {
       "title": "ये कैसे काम करता है",
@@ -10820,7 +11172,7 @@
       "title": "अपने क्रिप्टो पर कमाएं",
       "description": "देखें कि अपने क्रिप्टो को mUSD में बदलकर आपका पैसा समय के साथ कैसे बढ़ सकता है।",
       "description_with_amounts_prefix": "अपना जोड़ें",
-      "description_with_amounts_middle": "अपने Money अकाउंट में एसेट और आप अधिकतम   तक कमा सकते हैं",
+      "description_with_amounts_middle": "in assets to MetaMask Money and you could earn up to",
       "description_with_amounts_suffix": "एक साल में।",
       "add": "जोड़ें",
       "convert_cta": "अपने क्रिप्टो को कन्वर्ट करें",
@@ -10902,7 +11254,7 @@
       "contact_support": "सपोर्ट टीम से कॉन्टेक्ट करें"
     },
     "mfa": {
-      "card_title": "अपने Money account को सुरक्षित रखें",
+      "card_title": "Protect MetaMask Money",
       "card_description": "ट्रांसेक्शन पर 2-स्टेप वेरिफिकेशन जोड़ें।",
       "card_cta": "अभी सेट अप करें",
       "intro_title": "पासकी से अपना अकाउंट सुरक्षित रखें",
@@ -10911,7 +11263,7 @@
       "intro_benefit_devices": "अपने सभी डिवाइस पर इसका इस्तेमाल करें",
       "intro_benefit_approve": "हर Money ट्रांसेक्शन को एप्रूव करें",
       "intro_cta": "पासकी जोड़ें",
-      "intro_screen_title": "अपने Money account\nको सुरक्षित रखें",
+      "intro_screen_title": "Protect\nMetaMask Money",
       "intro_screen_description": "पैसे ट्रांसफ़र होने से पहले कन्फर्म करें कि यह आप ही हैं। इससे अतिरिक्त सुरक्षा मिलती है, भले ही आपके पासवर्ड या रिकवरी फ़्रेज़ से छेड़छाड़ हो जाए।",
       "intro_continue": "जारी रखें",
       "intro_not_now": "अभी नहीं",
@@ -10921,25 +11273,25 @@
       "failed_description": "कुछ गड़बड़ हो गई।",
       "failed_retry": "फिर से प्रयास करें",
       "enabled_title": "2-स्टेप वेरिफ़िकेशन चालू है",
-      "enabled_description": "हर Money account के ट्रांसेक्शन को कन्फर्म करने के लिए पासकी का इस्तेमाल किया जाता है, जिससे आपको अनधिकृत ट्रांसफ़र से सुरक्षा मिलती है।",
+      "enabled_description": "Passkeys are used to confirm every MetaMask Money transaction, protecting you from unauthorized transfers.",
       "got_it": "समझ आ गया!",
       "send_blocked_title": "वेरिफिकेशन सेट अप करना",
-      "send_blocked_description": "सेटअप पूरा होने के बाद आपका Money account इस्तेमाल के लिए तैयार हो जाएगा। इसमें लगभग एक मिनट लगता है।",
+      "send_blocked_description": "MetaMask Money will be ready to use once setup is complete. This takes about a minute.",
       "more_sheet_title": "2-स्टेप वेरिफ़िकेशन",
       "more_sheet_description": "अपने Money ट्रांसेक्शन को सुरक्षित रखें।",
       "turn_off_title": "2-स्टेप वेरिफिकेशन बंद करें",
-      "turn_off_description": "आपके Money account में अब अतिरिक्त सुरक्षा नहीं रहेगी। यदि सुरक्षा का कोई दूसरा तरीका भी प्रभावित होता है, तो अनधिकृत ट्रांसेक्शन की संभावना बढ़ जाएगी।",
+      "turn_off_description": "MetaMask Money will no longer have an extra layer of protection. If another security method is compromised, unauthorized transactions become more likely.",
       "turn_off_cta": "बंद करें",
       "turn_off_verify_description": "2-स्टेप वेरिफिकेशन बंद करने के लिए पुष्टि करें कि यह आप ही हैं",
       "cancel": "कैंसिल करें",
       "badge_label": "2-स्टेप वेरिफ़िकेशन चालू है",
       "toast_on": "2-स्टेप वेरिफ़िकेशन चालू है",
       "toast_off": "2-स्टेप वेरिफ़िकेशन बंद है",
-      "sign_in_verify_description": "अपने Money account को एक्सेस करने के लिए अपनी पासकी या कोई दूसरा तरीका इस्तेमाल करें।",
-      "sign_in_toast": "Money account तैयार है",
-      "signing_in_title": "आपके Money account में साइन इन किया जा रहा है",
-      "sign_in_failed_title": "आपके Money account में साइन इन नहीं हो सका",
-      "sign_in_failed_description": "आपके फंड सुरक्षित हैं। इस डिवाइस पर अपने Money account का इस्तेमाल करने के लिए फिर से कोशिश करें।"
+      "sign_in_verify_description": "Use your passkey or another method to access MetaMask Money.",
+      "sign_in_toast": "MetaMask Money is ready",
+      "signing_in_title": "Signing in to MetaMask Money",
+      "sign_in_failed_title": "Couldn't sign in to MetaMask Money",
+      "sign_in_failed_description": "Your funds are safe. Try again to use MetaMask Money on this device."
     },
     "transfer_sheet": {
       "move_title": "फंड्स मूव करें",
@@ -10953,7 +11305,7 @@
     "musd_rescue_send": {
       "title": "भेजें",
       "your_funds_are_safe_title": "Your funds are safe",
-      "your_funds_are_safe_description": "{{amount}} of your mUSD is in your Money account but isn't earning yet. Send the funds back to your MetaMask account, then add them again.",
+      "your_funds_are_safe_description": "{{amount}} of your mUSD is in MetaMask Money but isn't earning yet. Send the funds back to your MetaMask account, then add them again.",
       "to_label": "प्रति",
       "receive_label": "प्राप्त करें",
       "est_time_label": "अनुमानित समय",
@@ -10984,21 +11336,30 @@
       "deposit_success_title_convert": "कन्वर्शन पूरा हुआ",
       "deposit_success_title_add_musd": "फंड्स जोड़े गए",
       "deposit_success_title_card": "फंड्स जोड़े गए",
-      "deposit_success_body": "Money Account में {{amount}} जोड़ दिया गया है।",
-      "deposit_success_body_no_amount": "Money Account में जोड़ दिया गया है।",
+      "deposit_success_title_swap": "Funds added",
+      "deposit_success_body_swap": "{{amount}} added to MetaMask Money.",
+      "deposit_success_action_button_label_swap": "Take me to Money",
+      "deposit_success_body": "{{amount}} added to MetaMask Money.",
+      "deposit_success_body_no_amount": "Added to MetaMask Money.",
       "withdraw_in_progress_title": "ट्रांसफर प्रोग्रेस में है",
+      "withdraw_in_progress_title_swap": "Withdrawal in progress",
       "withdraw_success_title": "ट्रांसफर पूरा हुआ",
+      "withdraw_success_title_swap": "Withdrawal complete",
       "withdraw_success_body": "{{amount}} को {{destination}} में जोड़ दिया गया है।",
+      "withdraw_success_body_swap": "{{amount}} moved to {{accountName}}.",
       "withdraw_success_body_no_amount": "{{destination}} में जोड़ दिया गया है।",
       "withdraw_fallback_destination": "आपका अकाउंट",
       "deposit_failed_title_convert": "कन्वर्शन नहीं हो पाया",
       "deposit_failed_title_add_musd": "फंड्स जोड़ना नहीं हो पाया",
       "deposit_failed_title_card": "फंड्स जोड़ना नहीं हो पाया",
+      "deposit_failed_title_swap": "Failed to add funds",
       "deposit_failed_body_convert": "कन्वर्ट करने में असमर्थ। फिर से प्रयास करें।",
       "deposit_failed_body_add_musd": "फंड्स जोड़ने में असमर्थ। फिर से प्रयास करें।",
+      "deposit_failed_body_swap": "Unable to add funds. Try again.",
       "deposit_declined_title_card": "कार्ड पेमेंट अस्वीकार कर दिया गया",
       "deposit_declined_body_card": "आपका कार्ड पेमेंट अस्वीकार कर दिया गया। फिर से कोशिश करें या कोई दूसरा पेमेंट का तरीका चुनें।",
       "withdraw_failed_title": "ट्रांसफर नहीं हो पाया",
+      "withdraw_failed_title_swap": "Withdrawal failed",
       "withdraw_failed_body": "फंड्स ट्रांसफर नहीं हो पाए। फिर से प्रयास करें।",
       "send_in_progress_title": "फंड भेजे जा रहे हैं",
       "send_success_title": "फंड भेजे गए",
@@ -11012,16 +11373,18 @@
     "apy_tooltip": {
       "subtitle": "वार्षिक प्रतिशत उपज",
       "lead": "यह वह दर है जिस पर आपके MetaMask Money बैलेंस से अभी कमाई हो रही है।",
-      "paragraph_1": "आपका Money Account अपने आप {{percentage}}% तक कमाता है।",
-      "paragraph_1_premium": "आपके Money account से MetaMask Orange Premium APY के तहत {{percentage}}% तक की कमाई होती है।",
+      "paragraph_1": "Your MetaMask Money balance earns up to {{percentage}}% automatically.",
+      "paragraph_1_premium": "Your MetaMask Money balance earns up to {{percentage}}% with MetaMask Orange Premium APY.",
       "migration_upgrading": "आपके फंड Premium वॉल्ट में ट्रांसफ़र हो रहे हैं। दिखाया गया APY उस वॉल्ट का है जिसमें आपके फंड अभी मौजूद हैं।",
       "migration_downgrading": "आपके फंड स्टैंडर्ड वॉल्ट में ट्रांसफ़र हो रहे हैं। दिखाया गया APY उस वॉल्ट का है जिसमें आपके फंड अभी मौजूद हैं।",
       "how_it_works_title": "ये कैसे काम करता है",
       "how_it_works_body": "कमाई रियल टाइम में आपके बैलेंस में जुड़ जाती है और उस पर कंपाउंडिंग होती है, जिससे आपकी कमाई से भी और कमाई होती है।",
       "why_it_changes_title": "इसमें बदलाव क्यों होता है",
+      "why_it_changes_body_v2": "APY is variable and isn’t guaranteed. It moves with borrowing demand and with incentives from MetaMask and Monad, which can change or end at any time.",
       "where_it_comes_from_title": "यह कहां से आता है",
+      "where_it_comes_from_body_v2": "The rate shown is an estimated Annual Percentage Yield (APY) based on current market conditions and current incentives. APY is variable and is not guaranteed. It combines returns from established DeFi lending markets with incentives that MetaMask pays from its own funds, with support from Monad. Incentives can change or end at any time. Funds go into a DeFi vault administered by Veda with risk oversight by Steakhouse Financial.",
       "paragraph_3": "जब आप अपना MetaMask कार्ड लिंक करते हैं, तो खरीदारी इसी बैलेंस से कटेगी।",
-      "paragraph_4": "Money Account Monad द्वारा संचालित है।",
+      "paragraph_4": "MetaMask Money is powered by Monad.",
       "learn_more": "ज़्यादा जानें"
     },
     "estimated_balance_sheet": {
@@ -11039,17 +11402,17 @@
     "earnings_tooltip": {
       "monthly": {
         "title": "महीने की कमाई",
-        "body": "पिछले 30 दिनों में आपके Money अकाउंट बैलेंस पर आपने जो कुल कमाई की है।"
+        "body": "The total you've earned on your MetaMask Money balance in the last 30 days."
       },
       "lifetime": {
         "title": "जीवन भर की कमाई",
-        "body": "समय के साथ आपके Money अकाउंट बैलेंस पर आपने जो कुल कमाई की है।"
+        "body": "The total you've earned on your MetaMask Money balance over time."
       }
     },
     "earn_crypto_info_sheet": {
       "title": "अपने क्रिप्टो पर कमाएं",
       "body": "प्रोजेक्शन में माना गया है कि {{percentage}}% एनुअल परसेंटेज यील्ड (APY) एक वर्ष तक अपरिवर्तित रहती है। APY परिवर्तनशील है और इसकी गारंटी नहीं है। किसी भी रिटर्न की कोई गारंटी नहीं है।",
-      "go_to_money_account": "Money अकाउंट पर जाएं"
+      "go_to_money_account": "Go to MetaMask Money"
     },
     "activity": {
       "title": "गतिविधि",
@@ -11082,6 +11445,9 @@
       "card": "कार्ड",
       "purchase": "खरीद",
       "refund": "रिफंड",
+      "membership": "Membership",
+      "membership_refund": "Membership refund",
+      "metamask": "MetaMask",
       "musd_back": "mUSD वापस",
       "converted": "कन्वर्ट किया गया",
       "depositing": "फ़ंड जोड़े जा रहे हैं",
@@ -11099,6 +11465,7 @@
       "card_title": "कार्ड ट्रांसेक्शन",
       "cashback_title": "mUSD वापस",
       "you_spent": "आपने खर्च किया",
+      "you_paid": "You paid",
       "you_earned": "आपने कमाया",
       "you_were_refunded": "आपको रिफ़ंड कर दिया गया था",
       "completed": "पूरा किया गया",
@@ -11129,66 +11496,72 @@
     },
     "earn_banner": {
       "title": "{{apy}}% APY तक कमाएं",
-      "title_no_apy": "अपने Money Account से कमाएं",
-      "description": "अपने Money Account में {{symbol}} जोड़ें—न कोई लॉक-अप, न ही न्यूनतम।",
+      "title_no_apy": "Earn with MetaMask Money",
+      "description": "Add {{symbol}} to MetaMask Money—no lockups or minimums.",
       "cta": "{{symbol}} जोड़ें"
     },
     "how_it_works_page": {
       "header_title": "वित्त",
       "section_title": "ये कैसे काम करता है",
+      "description_1_v2": "Add mUSD to MetaMask Money and earn up to {{percentage}}% APY (variable) automatically. Funds go into a DeFi vault, administered by Veda with risk monitoring by Steakhouse Financial. The rate comes from third-party DeFi protocols, plus incentives from MetaMask and Monad, which can change or end at any time. No staking, no claiming, no lockups.",
       "description_2": "आपका Money बैलेंस आपका खर्च करने का बैलेंस है। दुनिया भर में 150M+ मर्चेंट पर खर्च करने के लिए अपना MetaMask कार्ड लिंक करें। आपका पैसा तब तक कमाता रहता है जब तक आप इसका इस्तेमाल नहीं करते।",
-      "description_3": "Money Account Monad द्वारा संचालित है।",
+      "description_3": "MetaMask Money is powered by Monad.",
       "faq_title": "सामान्य प्रश्न",
-      "faq_q1": "MetaMask Money Account क्या है?",
-      "faq_a1": "एक अकाउंट जो {{percentage}}% बदलने वाला APY तक कमाता है। आप फंड जोड़ते हैं, जो अकाउंट में mUSD के रूप में रखे जाते हैं, और {{percentage}}% APY तक कमाते हैं। mUSD MetaMask का डॉलर-बैक्ड स्टेबलकॉइन है। आप बिना किसी पेनल्टी के कभी भी अपने पैसे का इस्तेमाल कर सकते हैं या उसे निकाल सकते हैं। आप दुनिया भर में 150+ मिलियन Mastercard मर्चेंट पर MetaMask कार्ड के ज़रिए अपने पैसे खर्च कर सकते हैं।",
-      "faq_a1_no_apy": "एक अकाउंट जो बदलने वाला APY कमाता है। आप पैसे जोड़ते हैं, जो अकाउंट में mUSD के रूप में रखे जाते हैं। mUSD MetaMask का डॉलर-बैक्ड स्टेबलकॉइन है। आप बिना किसी पेनल्टी के कभी भी अपने पैसे इस्तेमाल या निकाल सकते हैं। आप दुनिया भर में 150+ मिलियन Mastercard मर्चेंट पर MetaMask कार्ड के ज़रिए अपने पैसे खर्च कर सकते हैं।",
-      "faq_q2": "क्या MetaMask Money Account सुरक्षित है?",
-      "faq_a2": "हाँ, लेकिन सभी DeFi प्रोडक्ट्स की तरह, इसमें भी रिस्क है। यह एक सेल्फ-कस्टोडियल वॉलेट है, जिसका मतलब है कि आपके सीक्रेट रिकवरी फ्रेज़ के साथ आपके अकाउंट पर आपका पूरा कंट्रोल होता है। रिस्क में स्मार्ट-कॉन्ट्रैक्ट फेलियर, प्रोटोकॉल एक्सप्लॉइट, लिक्विडिटी की कमी, थर्ड-पार्टी फेलियर और कानूनी या रेगुलेटरी पाबंदियां शामिल हैं। Money Account FDIC या किसी सरकारी एजेंसी से इंश्योर्ड नहीं है। इसमें नुकसान का रिस्क है।",
+      "faq_q1": "What is MetaMask Money?",
+      "faq_a1": "An account that earns up to {{percentage}}% variable APY. You add funds, which are held in the account as mUSD, and earn up to {{percentage}}% APY. mUSD is MetaMask's dollar-backed stablecoin. There are no lockups, notice periods, or penalties. You can spend your funds via MetaMask Card at 150+ million Mastercard merchants worldwide.",
+      "faq_a1_no_apy": "An account that earns variable APY. You add funds, which are held in the account as mUSD. mUSD is MetaMask's dollar-backed stablecoin. There are no lockups, notice periods, or penalties. You can spend your funds via MetaMask Card at 150+ million Mastercard merchants worldwide.",
+      "faq_q2": "Is MetaMask Money safe?",
+      "faq_a2": "Yes, but like all DeFi products, it carries risk. It's a self-custodial wallet, meaning you have full control over your account with your Secret Recovery Phrase. Risks include smart-contract failures, protocol exploits, liquidity shortages, third-party failures, and legal or regulatory restrictions. MetaMask Money isn't insured by the FDIC or any government agency. There is a risk of loss.",
       "faq_q3": "Who controls my funds in MetaMask Money?",
       "faq_a3": "You do. MetaMask is self-custodial, so MetaMask can't access, freeze, or move your funds. That's what sets us apart from banks and custodial crypto platforms. No third party holds your funds. MetaMask Money is tied to your primary Secret Recovery Phrase, so back it up and keep it somewhere safe. Importing an account with a Private Key won't restore MetaMask Money. If you lose your primary Secret Recovery Phrase, you lose access to your MetaMask Money funds.",
       "faq_q11": "Which Secret Recovery Phrase is MetaMask Money tied to?",
-      "faq_a11": "MetaMask Money is tied to your primary Secret Recovery Phrase. That's the first one in your wallet: the one you created when you set up MetaMask, or the first one you imported. Adding funds from an account on a different Secret Recovery Phrase doesn't change this. Back up your primary Secret Recovery Phrase and keep it somewhere safe. If you lose it, you lose access to your MetaMask Money funds.",
+      "faq_a11": "MetaMask Money is tied to your primary Secret Recovery Phrase. That's the first one in your wallet: the one you created or imported when you first set up MetaMask. Adding funds from an account on a different Secret Recovery Phrase doesn't change this. Back up your primary Secret Recovery Phrase and keep it somewhere safe. If you lose it, you lose access to your MetaMask Money funds.",
       "faq_q12": "I reinstalled MetaMask and my MetaMask Money balance is gone. What happened?",
       "faq_a12": "MetaMask Money only shows funds for your primary Secret Recovery Phrase. If you restored your wallet with a different one first, you'll see a different MetaMask Money. To get your balance back, reinstall MetaMask and import your primary Secret Recovery Phrase first. Importing an account with a Private Key won't restore MetaMask Money.",
-      "faq_q4": "MetaMask Money Account की फीस क्या है?",
-      "faq_a4": "Money Account खोलने की कोई फीस नहीं है और स्टेबलकॉइन्स जोड़ने की भी कोई फीस नहीं है। नॉन-स्टेबलकॉइन टोकन जोड़ने पर आपसे फीस ली जाएगी। MetaMask कार्ड ट्रांसेक्शन, ATM विदड्रॉवल और लोकल करेंसी ऑफरैंप कॉस्ट से जुड़ी फीस भी हैं। ",
+      "faq_q4": "What fees does MetaMask Money charge?",
+      "faq_a4": "There's no fee to start using MetaMask Money and no fee to add stablecoins. You will get charged fees when adding non-stablecoin tokens. There are also fees associated with MetaMask Card transactions, ATM withdrawals, and local currency offramp costs. ",
       "faq_a4_link": "कार्ड फीस का पूरा ब्रेकडाउन यहाँ देखें।",
-      "faq_q5": "मैं MetaMask Money Account से कितना कमा सकता हूँ?",
-      "faq_a5": "{{percentage}}% APY तक। रेट बदलता रहता है और मार्केट के हालात के साथ बदलता रहता है। अभी का रेट हमेशा Money Account के अंदर दिखता है।",
-      "faq_a5_no_apy": "रेट बदलता रहता है और मार्केट के हालात के साथ बदलता रहता है। अभी का रेट हमेशा Money Account के अंदर दिखता है।",
+      "faq_q5": "How much can I earn with MetaMask Money?",
+      "faq_a5": "Up to {{percentage}}% APY. The rate is variable and fluctuates with market conditions. The current rate is always visible in MetaMask Money.",
+      "faq_a5_no_apy": "The rate is variable and fluctuates with market conditions. The current rate is always visible in MetaMask Money.",
       "faq_q6": "यील्ड कहाँ से आती है?",
-      "faq_q7": "मैं अपने Money account में कौन-से टोकन जोड़ सकता हूँ?",
-      "faq_a7": "आप बिना किसी कन्वर्ज़न फ़ीस के अपने Money Account में ये स्टेबलकॉइन और aToken जोड़ सकते हैं:\n\n{{tokenBullets}}\n\nबाकी सभी EVM टोकन Money Account में जोड़े जा सकते हैं, लेकिन स्टैंडर्ड फ़ीस लग सकती है। आप डेबिट कार्ड, क्रेडिट कार्ड, बैंक अकाउंट, PayPal, Apple Pay, या Google Pay का इस्तेमाल करके भी अपने Money Account में पैसे डाल सकते हैं।\n\nध्यान दें: लिक्विडिटी पक्का करने के लिए हर टोकन के लिए शुरुआती सीमा $100,000 है।",
-      "faq_q8": "क्या मैं MetaMask Money Account से कभी भी पैसे निकाल सकता हूँ?",
-      "faq_a8": "हाँ। आप MetaMask से बिना किसी नोटिस पीरियड, बिना किसी पेनल्टी और बिना किसी विदड्रॉवल फ़ीस के किसी भी समय अपना पूरा बैलेंस ट्रेड करना, भेजना, खर्च करना या निकालना जैसी चीज़ें कर सकते हैं। अगर लिक्विडिटी कम है, तो कुछ समय के लिए देरी हो सकती है।",
-      "faq_q9": "क्या मुझे MetaMask Money Account इस्तेमाल करने के लिए आइडेंटिटी वेरिफिकेशन पूरा करना होगा?",
-      "faq_a9": "नहीं, Money Account खोलने के लिए आइडेंटिटी वेरिफिकेशन की ज़रूरत नहीं है। हालाँकि, Card और Ramps जैसे कुछ फीचर्स के लिए वेरिफिकेशन की ज़रूरत होती है। चेकिंग थर्ड-पार्टी प्रोवाइडर्स करते हैं जो रेगुलेटेड सर्विसेज़ चलाते हैं, MetaMask नहीं। अगर ज़रूरत हो, तो साइन-अप के दौरान ऐप के अंदर आपको प्रोसेस के बारे में गाइड किया जाएगा।",
-      "faq_q10": "MetaMask Money Account किन देशों में उपलब्ध है?",
+      "faq_a6_intro": "Your APY combines two things:",
+      "faq_a6_yield_item": "Yield: Your funds go into established DeFi protocols, like Aave and Morpho, where borrowers pay interest.",
+      "faq_a6_incentives_item": "Incentives: MetaMask adds incentives from its own funds, with support from Monad. They’re paid in mUSD and included in your APY, so there’s nothing to claim.",
+      "faq_a6_incentives_change_body": "Incentives can change or end at any time, which can lower your APY.",
+      "faq_a6_providers_body": "Steakhouse Financial, a third-party service provider, monitors how funds are allocated. Veda, a third-party infrastructure provider, deploys and maintains the vault smart contracts that hold your funds.",
+      "faq_q7": "What tokens can I add to MetaMask Money?",
+      "faq_a7": "You can add the following stablecoins and aTokens to MetaMask Money with no conversion fees:\n\n{{tokenBullets}}\n\nAll other EVM tokens can be added to MetaMask Money, but standard fees may apply. You can also add funds to MetaMask Money using a debit card, credit card, bank account, PayPal, Apple Pay, or Google Pay.\n\nNote: There's an initial limit of $100,000 per token to ensure liquidity.",
+      "faq_q8": "Are there lockups or withdrawal fees with MetaMask Money?",
+      "faq_a8": "No. MetaMask Money has no lockups, no notice periods or penalties, and no withdrawal fees from MetaMask. You have direct access to trade, send, spend, or withdraw your balance. If liquidity is tight, withdrawals may be temporarily delayed.",
+      "faq_q9": "Do I need to complete identity verification to use MetaMask Money?",
+      "faq_a9": "No, you don't need identity verification to use MetaMask Money. However, certain features, including Card and Ramps, do require verification. Checks are carried out by third-party providers that operate regulated services, not by MetaMask. If needed, you will be guided through the process inside the app during sign-up.",
+      "faq_q10": "Where is MetaMask Money available?",
       "faq_a10": "ज़्यादातर जगहों पर! हम अभी यूके और यूएसए की सैंक्शन लिस्ट वाले देशों में उपलब्ध नहीं हैं।",
       "disclosures_title": "जोखिम और प्रकटीकरण",
-      "disclosures_body": "Money Account कोई बैंक अकाउंट, सेविंग्स अकाउंट या इंश्योर्ड डिपॉज़िट प्रोडक्ट नहीं है। APY वेरिएबल है और इसकी गारंटी नहीं है। Money Account में स्मार्ट कॉन्ट्रैक्ट, प्रोटोकॉल, लिक्विडिटी और दूसरे रिस्क शामिल हैं, और आप अपने कुछ या सभी फंड खो सकते हैं। स्थानीय पाबंदियों के अधीन। शर्तें लागू।"
+      "disclosures_body": "MetaMask Money is not a bank account, savings account, or insured deposit product. APY is variable and not guaranteed. MetaMask Money involves smart contract, protocol, liquidity, and other risks, and you may lose some or all of your funds. Subject to regional restrictions. Terms apply."
     },
     "geo_block": {
-      "title": "Money Account उपलब्ध नहीं है",
-      "description": "आपके स्थान पर स्थानीय प्रतिबंधों या रुकावटों के कारण Money Account उपलब्ध नहीं है।",
+      "title": "MetaMask Money unavailable",
+      "description": "MetaMask Money isn't available in your location due to local restrictions or sanctions.",
       "button": "समझ गए"
     },
     "deeplink_modal": {
       "button": "समझ गए",
       "money_account_disabled": {
-        "title": "Money Account कुछ समय के लिए उपलब्ध नहीं है",
-        "description": "हम इस पर काम कर रहे हैं। Money Account जल्द ही वापस आ जाएगा — जल्दी ही चेक करें।"
+        "title": "MetaMask Money is temporarily unavailable",
+        "description": "We're working on it. MetaMask Money will be back up shortly — check back soon."
       },
       "excluded_from_gradual_rollout": {
-        "title": "Money Account आने वाला है",
-        "description": "हम Money Account को धीरे-धीरे शुरू कर रहे हैं ताकि सब कुछ आसानी से काम करे। जल्द ही फिर से देखें।"
+        "title": "MetaMask Money is on its way",
+        "description": "We're rolling out MetaMask Money gradually to make sure everything works smoothly. Check back soon."
       }
     },
     "account_status": {
-      "title": "Money अकाउंट स्टेटस",
+      "title": "MetaMask Money status",
       "loading": "लोड हो रहा है…",
-      "no_account": "इस वॉलेट के लिए कोई Money अकाउंट नहीं मिला।",
-      "address_title": "Money अकाउंट एड्रेस",
+      "no_account": "No MetaMask Money account found for this wallet.",
+      "address_title": "MetaMask Money address",
       "copy": "{{label}} कॉपी करें",
       "copied": "{{label}} कॉपी किया गया",
       "not_available": "उपलब्ध नहीं है",
@@ -11485,7 +11858,7 @@
   "confirm": {
     "cancel": "कैंसिल करें",
     "confirm": "कन्फर्म करें",
-    "membership_top_up_info": "इस भुगतान को कवर करने के लिए हम आपके Money Account में {{amount}} जोड़ेंगे।",
+    "membership_top_up_info": "We’ll add {{amount}} to MetaMask Money to cover this payment.",
     "pay_with_bottom_sheet": {
       "title": "के साथ भुगतान करें",
       "receive_title": "प्राप्त करें",
@@ -11501,7 +11874,7 @@
       "other_assets": "अन्य एसेट्स",
       "other_assets_description": "अपने टोकन में से चुनें",
       "other_assets_receive_description": "जिस टोकन को आप प्राप्त करना चाहते हैं, उसे चुनें",
-      "money_account": "Money Account",
+      "money_account": "MetaMask Money",
       "no_deposit_fee": "कोई डिपॉज़िट फ़ीस नहीं है"
     },
     "staking_footer": {
@@ -11729,7 +12102,7 @@
         "bullet_backed_title": "ऐसे नामों का समर्थन है, जिन्हें आप जानते हैं",
         "bullet_backed_body": "BlackRock इसके रिज़र्व का प्रबंधन करता है और JPMorgan Chase उन्हें अपने पास रखता है। mUSD को Stripe की कंपनी Bridge जारी करती है।",
         "bullet_earns_title_prefix": "अधिकतम इतनी कमाई करता है ",
-        "bullet_earns_body": "आपके MetaMask Money account में इससे अपने आप कमाई शुरू हो जाती है।",
+        "bullet_earns_body": "It starts earning automatically in MetaMask Money.",
         "bullet_no_lockups_title": "कोई लॉकअप नहीं",
         "bullet_no_lockups_body": "अपने फंड स्वैप करने या भेजने के लिए कोई नोटिस पीरियड या पेनल्टी नहीं है।"
       }
@@ -12174,6 +12547,8 @@
     "quote_stream_complete_retry": "अभी कोटेशन बताना संभव नहीं है। कृपया बाद में कोशिश करें।",
     "quote_stream_complete_amount_too_high": "कोई कोटेशन उपलब्ध नहीं है। कम अमाउंट से कोशिश करें।",
     "quote_stream_complete_amount_too_low": "कोई कोटेशन उपलब्ध नहीं है। ज़्यादा अमाउंट से कोशिश करें।",
+    "quote_stream_complete_money_account_operation": "Use MetaMask Money to add funds or withdraw {{symbol}} on {{networkName}}.",
+    "quote_stream_complete_money_account_operation_cta": "Go to MetaMask Money",
     "quote_stream_complete_slippage_too_high": "स्लिपेज बहुत ज़्यादा है। स्लिपेज सेटिंग को कम करके कोशिश करें।",
     "quote_stream_complete_slippage_too_low": "स्लिपेज बहुत कम है। स्लिपेज सेटिंग को बढ़ा करके कोशिश करें।",
     "quote_stream_complete_token_not_supported": "यह टोकन समर्थित नहीं है। कृपया कोई दूसरा टोकन इस्तेमाल करके देखें।",
@@ -12445,10 +12820,16 @@
       "confirm_button": "कन्फर्म करें"
     },
     "add_wallet": "वॉलेट जोड़ें",
+    "add_wallet_create": "Create a new wallet",
+    "add_wallet_create_description": "Generate a new Secret Recovery Phrase",
     "add_wallet_srp_description": "अपने सीक्रेट रिकवरी फ्रेज़ का उपयोग करना",
     "add_wallet_private_key_description": "एक प्राइवेट की (key) के द्वारा",
     "add_wallet_hardware_description": "ब्लूटूथ या QR कोड का इस्तेमाल करना",
     "add_hardware_wallet": "हार्डवेयर वॉलेट जोड़ें",
+    "create_wallet_error_title": "Couldn't create wallet",
+    "create_wallet_error_message": "Something went wrong while creating your wallet. Please try again.",
+    "wallet_created_toast": "{{walletName}} created",
+    "wallet_created_toast_fallback": "Wallet created",
     "syncing": "सिंक किया जा रहा है",
     "link_metamask_extension": "MetaMask एक्सटेंशन से इंपोर्ट करें",
     "link_metamask_extension_description": "अपने एक्सटेंशन में QR कोड स्कैन करें",
@@ -12646,6 +13027,7 @@
         "name": "वर्चुअल कार्ड",
         "price": "मुफ्त",
         "feature_1": "Apple Pay और Google Pay के लिए वर्चुअल कार्ड",
+        "feature_1_google_pay": "Virtual card for Google Pay",
         "feature_2": "क्रिप्टो से भुगतान करें (USDC, USDT, WETH और अन्य)"
       },
       "metal_card": {
@@ -13177,7 +13559,8 @@
         "contact_details": "कॉन्टेक्ट का विवरण",
         "contact_details_description": "अपना ईमेल और फ़ोन नंबर अपडेट करें",
         "add_to_digital_wallet": "डिजिटल वॉलेट में जोड़ें",
-        "add_to_digital_wallet_description": "Apple Pay या Google Pay सेट अप करें"
+        "add_to_digital_wallet_description": "Apple Pay या Google Pay सेट अप करें",
+        "add_to_digital_wallet_description_google_pay": "Set up Google Pay"
       }
     },
     "contact_details": {
@@ -13615,7 +13998,7 @@
     "rebate": {
       "banner": "आपको फ़ीस पर {{percent}}% वापस मिल रहा है",
       "tooltip_title": "ट्रेडिंग रिवॉर्ड",
-      "tooltip_content": "इस ट्रेड पर MetaMask फ़ीस का {{percent}}% रिवॉर्ड के तौर पर वापस पाएं, जो आपके Money अकाउंट में mUSD में पेमेंट किया जाएगा। नेटवर्क फ़ीस शामिल नहीं है। ज़्यादा जानकारी के लिए रिवॉर्ड टैब देखें।"
+      "tooltip_content": "Get {{percent}}% of the MetaMask fee on this trade back as a reward, paid in mUSD to MetaMask Money. Network fees aren’t included. See the Rewards tab for details."
     },
     "auth_fail_title": "अज्ञात गड़बड़ी।",
     "auth_fail_description": "इस अकाउंट को MetaMask रिवॉर्ड्स के साथ प्रमाणित करते समय एक अज्ञात गड़बड़ी हुई। बाद में फिर से प्रयास करें।",
@@ -13719,6 +14102,7 @@
     "main_title": "पुरस्कार",
     "pro_member_badge_label": "Member",
     "vip": {
+      "dashboard_button_label": "VIP",
       "progress_to_next_tier": "अगले टियर तक {{pointsRemaining}} पॉइंट्स शेष हैं",
       "bps_unit": "बीपीएस",
       "badge_label": "VIP {{tier}}",
@@ -14016,6 +14400,11 @@
       "opting_in": "ऑप्ट इन किया जा रहा है...",
       "opted_in": "आपने इस कैंपेन में ऑप्ट इन किया है",
       "opt_in_error": "ऑप्ट इन करना नहीं हो पाया। फिर से प्रयास करें।",
+      "opt_in_error_social_profile_already_joined": "This social profile has already joined this campaign with another account, so it can't join again.",
+      "opt_in_error_social_profile_required": "Set up a social profile with a username to join this campaign.",
+      "opt_in_error_social_profile_ambiguous": "Several social profiles are linked to your wallets, so we can't tell which one to use.",
+      "opt_in_error_social_profile_unavailable": "We couldn't check your social profile right now. Try again in a moment.",
+      "opt_in_error_subscription_deleted": "Your Rewards account was deleted, so it can't join this campaign.",
       "join_campaign": "कैंपेन जॉइन करें",
       "competition_closed_title": "प्रतियोगिता अब बंद हो गई है",
       "competition_closed_description": "क्षमा करें, इस प्रतियोगिता में भाग लेना अब बंद हो चुका है। आप नीचे दिए गए लीडरबोर्ड को देख सकते हैं और भविष्य के कैंपेन के लिए देख सकते हैं।",
@@ -14224,7 +14613,7 @@
       "title": "रिवॉर्ड्स कमाएं",
       "musd_money_title": "{{percentage}}% APY तक कमाएं",
       "musd_disclaimer_accessibility_label": "mUSD APY अस्वीकरण",
-      "musd_subtitle": "Money Account यहां हैं"
+      "musd_subtitle": "MetaMask Money is here"
     },
     "campaigns_view": {
       "title": "कैंपेन",
@@ -14293,8 +14682,8 @@
       "predict_claim": "क्लेम किया गया जीत का ईनाम",
       "predict_deposit": "फ़ंड किया गया प्रेडिक्ट अकाउंट",
       "predict_withdraw": "विदड्रॉवल",
-      "money_account_deposit": "Transfer to Money account",
-      "money_account_withdraw": "Money अकाउंट से ट्रांसफ़र करें",
+      "money_account_deposit": "Transfer to MetaMask Money",
+      "money_account_withdraw": "Transfer from MetaMask Money",
       "default": "ट्रांसेक्शन संबंधी विवरण"
     },
     "label": {
@@ -14317,7 +14706,7 @@
       "you_sent": "आपने भेजे",
       "you_received": "आपने प्राप्त किया",
       "token_received": "टोकन प्राप्त किया गया",
-      "money_account": "Money Account",
+      "money_account": "MetaMask Money",
       "perps_account": "अकाउंट 1 पर्प्स",
       "predictions_account": "अकाउंट 1 प्रेडिक्शन्स",
       "steps_completed": "चरण ({{count}} पूरे हुए)",
@@ -14688,6 +15077,7 @@
       "related_assets": "संबंधित एसेट्स",
       "perpetuals": "परपेचुअल्स",
       "predictions": "प्रेडिक्शंस",
+      "rewards": "Rewards",
       "top_traders": "टॉप ट्रेडर्स",
       "defi": "DeFi",
       "nfts": "NFTs",
@@ -14794,8 +15184,8 @@
       "active": "एक्टिव है",
       "free_trial": "मुफ्त ट्रायल",
       "overdue": "ओवरड्यू",
-      "deactivated": "डीएक्टिवेट किया गया",
-      "cancelled": "कैंसिल किया गया",
+      "deactivated": "Inactive",
+      "cancelled": "Canceled",
       "unavailable": "अनुपलब्ध"
     },
     "membership_value": "Membership value",
@@ -14914,10 +15304,10 @@
     },
     "money_upsell": {
       "pay_for_itself_prefix": "Your membership could pay for itself if you add",
-      "pay_for_itself_suffix": "to your Money account",
+      "pay_for_itself_suffix": "to MetaMask Money",
       "earn_more_prefix": "आप कमा सकते हैं",
       "earn_more_suffix": "if you add your idle assets",
-      "add_funds": "Add funds to your Money account to start earning"
+      "add_funds": "Add funds to MetaMask Money to start earning"
     },
     "musd_back_locked": "Locked during free trial",
     "member_pricing": {
@@ -14951,28 +15341,28 @@
     "membership_alert": {
       "low_balance": {
         "title": "{{date}} तक फ़ंड जोड़ें",
-        "title_no_date": "Your Money account is low.",
-        "description": "आपके Money अकाउंट में पैसे कम हैं। अपनी मेंबरशिप बनाए रखने के लिए फ़ंड जोड़ें।",
+        "title_no_date": "Your MetaMask Money balance is low.",
+        "description": "Your MetaMask Money balance is low. Add funds to keep your membership.",
         "description_no_date": "Add funds to keep your membership.",
         "action": "फिर से प्रयास करें"
       },
       "renewal_failed": {
         "title": "रिन्यूअल नहीं हो पाया",
-        "description": "आपका बैलेंस बहुत कम है। मेंबरशिप रिस्टोर करने के लिए अपने Money अकाउंट में जोड़ें।",
+        "description": "Your balance is too low. Add funds to MetaMask Money to restore your membership.",
         "action": "फंड जोड़ें"
       },
       "payment_failed": {
         "title": "पेमेंट नहीं हो पाया",
-        "description": "अपनी मेंबरशिप रिस्टोर करने के लिए अपने Money अकाउंट में फ़ंड जोड़ें।",
+        "description": "Add funds to MetaMask Money to restore your membership.",
         "action": "फंड जोड़ें"
       },
       "inactive": {
         "title": "आपकी मेंबरशिप एक्टिव नहीं है",
-        "description": "अपने फ़ायदों का एक्सेस फिर से पाने के लिए अपने Money अकाउंट में फ़ंड जोड़ें।",
+        "description": "Add funds to MetaMask Money to regain access to your benefits.",
         "action": "फंड जोड़ें"
       },
       "cancelled": {
-        "title": "आपकी मेंबरशिप कैंसिल कर दी गई है",
+        "title": "Your membership is canceled",
         "description": "Renew before {{date}} to continue receiving {{rate}} APY, 3% mUSD back, and more.",
         "description_no_rate": "Renew before {{date}} to continue receiving the member rate, 3% mUSD back, and more.",
         "action": "सदस्यता रिन्यू करें"
@@ -14993,33 +15383,40 @@
       "paid_for_itself_title": "प्रो ने अपनी कीमत चुका दी है",
       "paid_for_itself_description": "जॉइन करने के बाद से वापस कमाया — {{multiplier}}x आपकी {{fee}} मेंबरशिप फीस।",
       "grow_title": "अपना बैलेंस बढ़ाएं",
-      "grow_description": "Every $1,000 in your Money account earns about {{yearly}} a year at up to {{rate}} APY.",
-      "grow_description_unavailable": "Every $1,000 in your Money account earns more with the member rate.",
+      "grow_description": "Every $1,000 in MetaMask Money earns about {{yearly}} a year at up to {{rate}} APY.",
+      "grow_description_unavailable": "Every $1,000 in MetaMask Money earns more with the member rate.",
       "add_money": "धन जोड़ें"
     },
     "membership": {
       "header_title": "मेंबरशिप मैनेज करें",
       "title": "आपकी योजना",
+      "status": "Status",
       "plan": "योजना",
-      "membership_value": "Membership value",
+      "membership_value": "Your benefits",
       "payment_details": "पेमेंट डिटेल्स",
       "total": "कुल",
-      "total_with_original_a11y": "Was {{original}}, now {{total}}",
       "paying_with": "के साथ भुगतान किया जा रहा है",
       "money_account": "MetaMask मनी",
       "renews_on": "को रीन्यू होता है",
+      "billed_on": "Billed on",
       "ends_on": "इस तारीख को समाप्त होगा",
       "ended_on": "इस तारीख को समाप्त हो गया",
-      "saved_per_year": "Saved {{amount}} a year",
       "manage": "प्लान को प्रबंधित करें",
       "invoices": "Billing history",
       "invoices_in_progress": "Opening billing history",
       "invoices_failed": "We couldn't open your billing history. Try again.",
+      "withdraw_from_contract": "Withdraw from contract",
+      "withdraw_from_contract_description": "Within 14 days of joining. Full refund.",
       "cancel_membership": "मेंबरशिप कैंसिल करें",
       "cancel_not_allowed": "अभी कैंसिलेशन उपलब्ध नहीं है।",
       "resume_membership": "मेंबरशिप फिर से शुरू करें",
       "resume_in_progress": "मेंबरशिप फिर से शुरू की जा रही है",
-      "resume_failed": "हम आपकी मेंबरशिप फिर से शुरू नहीं कर सके। कृपया फिर से कोशिश करें।"
+      "resume_failed": "हम आपकी मेंबरशिप फिर से शुरू नहीं कर सके। कृपया फिर से कोशिश करें।",
+      "resume_sheet": {
+        "title": "Welcome back to Orange",
+        "description": "Your membership is active again. You're back to earning {{apy}} APY, {{rate}} mUSD back and all your other member benefits.",
+        "cta": "Let's go"
+      }
     },
     "cancel_membership": {
       "title": "Why are you canceling your plan?",
@@ -15037,8 +15434,10 @@
       "cancellation_failed": "हम आपकी सदस्यता कैंसिल नहीं कर सके। कृपया फिर से कोशिश करें।",
       "post_cancel_sheet": {
         "title": "आपकी मेंबरशिप कैंसिल कर दी गई है",
-        "period_end_description": "{{apy}} APY, {{rate}} mUSD वापस, और भी बहुत कुछ प्राप्त करना जारी रखने के लिए {{date}} से पहले रिन्यू करें।",
+        "period_end_title": "Your membership ends {{date}}",
+        "period_end_description": "You'll keep {{apy}} APY, {{rate}} mUSD back, and all your member benefits until then. Changed your mind? Resume anytime before {{date}}.",
         "immediate_description": "आपकी मेंबरशिप समाप्त हो गई है, इसलिए अब आपको {{apy}} APY, {{rate}} mUSD वापस या मेंबरशिप के अन्य फ़ायदे नहीं मिलेंगे।",
+        "resume": "Resume membership",
         "got_it": "समझ आ गया!"
       }
     }
@@ -15049,10 +15448,10 @@
     "join_error": "हम आपकी Orange मेंबरशिप शुरू नहीं कर सके। फिर से कोशिश करें।",
     "join_error_geo_blocked": "आपके स्थान पर MetaMask Orange उपलब्ध नहीं है, इसलिए हम आपकी मेंबरशिप शुरू नहीं कर सके।",
     "join_error_feature_disabled": "MetaMask Orange अभी उपलब्ध नहीं है, इसलिए हम आपकी मेंबरशिप शुरू नहीं कर सके।",
-    "join_orange": "ऑरेंज से जुड़ें",
+    "join_orange": "Join MetaMask Orange",
     "start_free_trial": "मुफ़्त ट्रायल शुरू करें",
     "free_trial_description": "No commitment, cancel anytime",
-    "insufficient_balance": "आपकी Orange मेंबरशिप शुरू करने के लिए आपके Money account में पर्याप्त बैलेंस नहीं है।",
+    "insufficient_balance": "You don't have enough in MetaMask Money to start Orange membership.",
     "enable_stripe_test_clocks": "Stripe टेस्ट क्लॉक चालू करें (सिर्फ़ डेवलपमेंट और टेस्टिंग के लिए)",
     "pro": "ऑरेंज",
     "splash": {
@@ -15104,7 +15503,7 @@
     },
     "benefits": {
       "apy": {
-        "title": "मनी अकाउंट पर 7% APY तक",
+        "title": "Up to 7% APY on MetaMask Money",
         "subtitle": "mUSD में पेमेंट, कोई लॉकअप नहीं"
       },
       "cashback": {
@@ -15147,7 +15546,7 @@
     },
     "benefits_description": {
       "apy": {
-        "description": "Orange के सदस्य के रूप में, आपके Money account पर mUSD में भुगतान के रूप में ~7% तक APY मिलता है। गैर-सदस्यों को ~4% तक APY मिलता है।",
+        "description": "As an Orange member, your MetaMask Money balance earns up to ~7% APY, paid in mUSD. Non-members earn up to ~4% APY.",
         "description2": "APY परिवर्तनशील है और इसकी गारंटी नहीं है।"
       },
       "cashback": {
@@ -15190,7 +15589,7 @@
       "active_title": "आपकी मेंबरशिप सक्रिय है",
       "view_membership": "मेंबरशिप देखें",
       "failed_title": "पेमेंट नहीं हो पाया",
-      "failed_body": "अपने फ़ायदों का एक्सेस बनाए रखने के लिए अपने Money account में फंड ट्रांसफर करें।",
+      "failed_body": "Add funds to MetaMask Money to keep access to your benefits.",
       "try_again": "फिर से प्रयास करें",
       "ended_title": "Your membership didn’t start",
       "ended_body": "We couldn’t complete your membership payment. Join again to restart.",
