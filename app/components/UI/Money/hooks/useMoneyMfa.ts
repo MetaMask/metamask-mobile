@@ -3,10 +3,7 @@ import { useSelector } from 'react-redux';
 import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { useMfa } from '../../../../util/identity/mfa';
-import type {
-  MfaMethod,
-  MfaReason,
-} from '../../../../util/identity/mfa/engine/types';
+import type { MfaReason } from '../../../../util/identity/mfa/engine/types';
 import { mobileMfaControllerAdapter } from '../../../../util/identity/mfa/bindings';
 import { selectMoneyEnableMfaFlag } from '../selectors/featureFlags';
 import { selectIsMoneyAccountVisible } from '../selectors/visibility';
@@ -18,10 +15,10 @@ import { moneyAccountMigration } from '../../../../lib/Money/mfa/moneyAccountMig
 import type { MoneyMfaSetupTrigger } from '../../../../util/analytics/moneyMfaTracking';
 import { moneyAccountRestore } from '../../../../lib/Money/mfa/moneyAccountRestore';
 import { verifyMoneyMfa } from '../../../../lib/Money/mfa/verifyMoneyMfa';
+import { MONEY_MFA_METHODS } from '../../../../lib/Money/mfa/constants';
 import { selectMfaMoneyAccountLifecycle } from '../../../../selectors/moneyAccountLifecycleController';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
-
-export const MONEY_MFA_METHODS: MfaMethod[] = ['passkey', 'totp'];
+import { MONEY_MPC_RESTORE_OPERATION } from '../../../../core/MpcMoneyKeyring/constants';
 
 export type MoneyMfaStatus =
   | 'unavailable'
@@ -31,8 +28,7 @@ export type MoneyMfaStatus =
   | 'sign_in_failed'
   | 'setting_up'
   | 'failed'
-  | 'enabled'
-  | 'off';
+  | 'enabled';
 
 const getReason = (presentation?: MfaReason['presentation']): MfaReason => ({
   operation: 'money.mfa.setup',
@@ -41,11 +37,6 @@ const getReason = (presentation?: MfaReason['presentation']): MfaReason => ({
 
 const getAddPasskeyReason = (): MfaReason => ({
   operation: 'money.mfa.addPasskey',
-});
-
-const getTurnOffReason = (): MfaReason => ({
-  operation: 'money.mfa.turnOff',
-  verifyDescription: strings('money.mfa.turn_off_verify_description'),
 });
 
 let activeMigration: Promise<void> | undefined;
@@ -115,7 +106,6 @@ export const useMoneyMfa = () => {
   let status: MoneyMfaStatus;
   // Turning it on creates the MPC Money account, which needs the MPC keyring.
   if (
-    !isFlagEnabled ||
     !isKitEnabled ||
     !isMoneyAccountVisible ||
     !isMpcMoneyKeyringBuildEnabled()
@@ -131,15 +121,20 @@ export const useMoneyMfa = () => {
     }
   } else if (migrationStatus === 'migrating') {
     status = 'setting_up';
-  } else if (migrationStatus === 'failed' && !isMoneyAccountMfaEnabled) {
+  } else if (
+    isFlagEnabled &&
+    migrationStatus === 'failed' &&
+    !isMoneyAccountMfaEnabled
+  ) {
     status = 'failed';
-  } else if (isMoneyAccountMfaEnabled) {
+  } else if (isMoneyAccountMfaEnabled || isMigrated) {
     status = 'enabled';
   } else {
-    status = isMigrated ? 'off' : 'not_set_up';
+    status = isFlagEnabled ? 'not_set_up' : 'unavailable';
   }
 
   useEffect(() => {
+    // Resuming continues a started run, so it doesn't wait on the flag.
     if (status === 'setting_up' && !activeMigration) {
       void migrate('resume');
     }
@@ -156,7 +151,7 @@ export const useMoneyMfa = () => {
 
   const turnOn = useCallback(
     async (presentation?: MfaReason['presentation']) => {
-      if (moneyAccountMigration.getStatus() === 'migrating') {
+      if (!isFlagEnabled || moneyAccountMigration.getStatus() === 'migrating') {
         return;
       }
       try {
@@ -177,7 +172,7 @@ export const useMoneyMfa = () => {
       }
       await migrate('turn_on');
     },
-    [isMigrated, verifyOrEnroll, showToast],
+    [isFlagEnabled, isMigrated, verifyOrEnroll, showToast],
   );
 
   const addPasskey = useCallback(async () => {
@@ -190,27 +185,6 @@ export const useMoneyMfa = () => {
       // The kit has already shown any error.
     }
   }, [activeMethods, enroll]);
-
-  const turnOff = useCallback(async () => {
-    // Turning this off needs a passkey or TOTP; email alone can't.
-    try {
-      await verifyMoneyMfa(
-        {
-          methods: MONEY_MFA_METHODS,
-          maxSessionAgeMs: 0,
-          reason: getTurnOffReason(),
-        },
-        credentials,
-      );
-    } catch {
-      return;
-    }
-    moneyMfaStore.setState({
-      isMoneyAccountMfaEnabled: false,
-      hasUnseenEnabledConfirmation: false,
-    });
-    showToast('money.mfa.toast_off');
-  }, [credentials, showToast]);
 
   const currentMpcAddress = mfaLifecycle?.identity.currentAddress;
   const signIn = useCallback(async () => {
@@ -228,7 +202,7 @@ export const useMoneyMfa = () => {
           methods: MONEY_MFA_METHODS,
           maxSessionAgeMs: 0,
           reason: {
-            operation: 'money.mpcRestore',
+            operation: MONEY_MPC_RESTORE_OPERATION,
             verifyDescription: strings('money.mfa.sign_in_verify_description'),
           },
         },
@@ -244,7 +218,12 @@ export const useMoneyMfa = () => {
     }
   }, [currentMpcAddress, credentials, showToast]);
 
-  const retry = useCallback(async () => migrate('retry'), []);
+  const retry = useCallback(async () => {
+    if (!isFlagEnabled) {
+      return;
+    }
+    return migrate('retry');
+  }, [isFlagEnabled]);
 
   // Money home calls this when it's on screen, so the confirmation never shows on another tab.
   const showEnabledConfirmation = useCallback(() => {
@@ -282,7 +261,6 @@ export const useMoneyMfa = () => {
     turnOn,
     addPasskey,
     retry,
-    turnOff,
     signIn,
     refreshCredentials,
     hasUnseenEnabledConfirmation,

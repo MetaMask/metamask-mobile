@@ -9,7 +9,6 @@ export const createMockUseMoneyMfa = (
   turnOn: jest.fn(),
   addPasskey: jest.fn(),
   retry: jest.fn(),
-  turnOff: jest.fn(),
   signIn: jest.fn(),
   refreshCredentials: jest.fn(),
   hasUnseenEnabledConfirmation: false,
