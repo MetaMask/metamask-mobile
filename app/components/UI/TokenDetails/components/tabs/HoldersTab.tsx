@@ -43,6 +43,11 @@ interface TokenDetailsHoldersTabProps {
   assetId: CaipAssetType;
   /** The visible tab pages alone follow the page scroll for more rows. */
   isActive?: boolean;
+  /**
+   * List only the followed traders holding the token instead of every holder.
+   * Defaults to false.
+   */
+  followingOnly?: boolean;
 }
 
 /**
@@ -57,6 +62,7 @@ interface TokenDetailsHoldersTabProps {
 const TokenDetailsHoldersTab: React.FC<TokenDetailsHoldersTabProps> = ({
   assetId,
   isActive = true,
+  followingOnly = false,
 }) => {
   const socialEnabled = useSelector(selectSocialLeaderboardEnabled);
   useSocialScreenAnalytics(SocialEvent.Screen.TOKEN_DETAILS_HOLDERS, {
@@ -71,7 +77,7 @@ const TokenDetailsHoldersTab: React.FC<TokenDetailsHoldersTabProps> = ({
     loadMore,
     error,
     refresh,
-  } = useTokenHolders({ assetId, enabled: socialEnabled });
+  } = useTokenHolders({ assetId, enabled: socialEnabled, followingOnly });
   const navigation = useNavigation<AppNavigationProp>();
   const { profile: myProfile } = useMyProfile();
   const openHolderProfile = useCallback(
@@ -120,7 +126,11 @@ const TokenDetailsHoldersTab: React.FC<TokenDetailsHoldersTabProps> = ({
             color={TextColor.TextAlternative}
             className="text-center"
           >
-            {strings('token_details_v1.holders_tab.empty')}
+            {strings(
+              followingOnly
+                ? 'token_details_v1.following.holders_empty'
+                : 'token_details_v1.holders_tab.empty',
+            )}
           </Text>
         </Box>
       ) : null}

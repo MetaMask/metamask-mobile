@@ -11,6 +11,8 @@ import {
   type TokenHoldersPage,
 } from './tokenHoldersQueries';
 import { useTokenHolders } from './useTokenHolders';
+import { useFollowedTokenPositions } from '../../../../Charts/socialMarkers';
+import type { FollowedTokenPositions } from '../../../../Charts/socialMarkers/useFollowedTokenPositions';
 
 jest.mock('react-redux', () => ({
   useSelector: jest.fn(() => true),
@@ -22,6 +24,11 @@ jest.mock('../../../../../../util/social/socialServiceTelemetry', () => ({
     error ? (error instanceof Error ? error.message : String(error)) : null,
 }));
 
+jest.mock('../../../../Charts/socialMarkers', () => ({
+  ...jest.requireActual('../../../../Charts/socialMarkers'),
+  useFollowedTokenPositions: jest.fn(),
+}));
+
 jest.mock('./tokenHoldersQueries', () => {
   const actual = jest.requireActual('./tokenHoldersQueries');
   return { ...actual, fetchTokenHoldersPage: jest.fn() };
@@ -30,6 +37,7 @@ jest.mock('./tokenHoldersQueries', () => {
 const mockUseSelector = jest.mocked(useSelector);
 const mockUseLogSocialQueryError = jest.mocked(useLogSocialQueryError);
 const mockFetchPage = jest.mocked(fetchTokenHoldersPage);
+const mockUseFollowedTokenPositions = jest.mocked(useFollowedTokenPositions);
 
 const assetId =
   'eip155:1/erc20:0x6982508145454ce325ddbe47a25d4ec3d2311933' as CaipAssetType;
@@ -206,5 +214,111 @@ describe('useTokenHolders', () => {
 
     await waitFor(() => expect(result.current.rows).toHaveLength(1));
     expect(result.current.rows[0].core.positionId).toBe('page-1-again');
+  });
+});
+
+const followedState = (
+  overrides: Partial<FollowedTokenPositions> = {},
+): FollowedTokenPositions => ({
+  data: undefined,
+  isLoading: false,
+  isFetching: false,
+  error: null,
+  isEnabled: true,
+  canDownloadAvatars: true,
+  maxAvatarImages: 100,
+  ...overrides,
+});
+
+describe('useTokenHolders with followingOnly', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockUseSelector.mockReturnValue(true);
+    mockFetchPage.mockResolvedValue(page(TOKEN_HOLDERS_FIXTURE.items));
+    mockUseFollowedTokenPositions.mockReturnValue(followedState());
+  });
+
+  it('lists the open followed positions and drops the exited ones', () => {
+    mockUseFollowedTokenPositions.mockReturnValue(
+      followedState({
+        data: {
+          items: [
+            holder(0, { positionId: 'open-1', isOpen: true }),
+            holder(1, { positionId: 'closed-1', isOpen: false }),
+            holder(2, { positionId: 'open-2', isOpen: true }),
+          ] as unknown as NonNullable<FollowedTokenPositions['data']>['items'],
+          pagination: { hasMore: false },
+        },
+      }),
+    );
+
+    const { result } = renderTokenHolders({ assetId, followingOnly: true });
+
+    expect(result.current.rows.map((row) => row.core.positionId)).toStrictEqual(
+      ['open-1', 'open-2'],
+    );
+  });
+
+  it('keeps the all-holders query idle while listing followed holders', () => {
+    renderTokenHolders({ assetId, followingOnly: true });
+
+    expect(mockFetchPage).not.toHaveBeenCalled();
+  });
+
+  it('enables the followed positions query only when followingOnly is set', () => {
+    renderTokenHolders({ assetId, followingOnly: true });
+
+    expect(mockUseFollowedTokenPositions).toHaveBeenCalledWith(
+      assetId,
+      expect.objectContaining({ enabled: true }),
+    );
+  });
+
+  it('keeps the followed positions query disabled for the all-holders list', async () => {
+    const { result } = renderTokenHolders({ assetId });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(mockUseFollowedTokenPositions).toHaveBeenCalledWith(
+      assetId,
+      expect.objectContaining({ enabled: false }),
+    );
+  });
+
+  it('reports no rows and not yet fetched while the followed page is pending', () => {
+    mockUseFollowedTokenPositions.mockReturnValue(
+      followedState({ isLoading: true }),
+    );
+
+    const { result } = renderTokenHolders({ assetId, followingOnly: true });
+
+    expect(result.current.rows).toStrictEqual([]);
+    expect(result.current.isLoading).toBe(true);
+    expect(result.current.hasFetched).toBe(false);
+  });
+
+  it('surfaces a followed-positions failure as the holders error, not an empty list', () => {
+    mockUseFollowedTokenPositions.mockReturnValue(
+      followedState({ error: new Error('positions request failed') }),
+    );
+
+    const { result } = renderTokenHolders({ assetId, followingOnly: true });
+
+    expect(result.current.error).toBe('positions request failed');
+    expect(result.current.rows).toStrictEqual([]);
+  });
+
+  it('never asks for another page of followed holders by hand', () => {
+    mockUseFollowedTokenPositions.mockReturnValue(
+      followedState({
+        data: {
+          items: [],
+          pagination: { hasMore: true, nextPage: 2 },
+        },
+      }),
+    );
+
+    const { result } = renderTokenHolders({ assetId, followingOnly: true });
+
+    expect(result.current.hasNextPage).toBe(false);
   });
 });
