@@ -92,8 +92,8 @@ describe('PreventScreenshot', () => {
     it('does not let a keyless caller release another owner block', async () => {
       const { PreventScreenshot, CAPTURE_KEYS } = loadPreventScreenshot();
 
-      // CardScreenshotDeterrent calls forbid()/allow() with no key. Its
-      // release must not clear a block another screen is still relying on.
+      // A keyless forbid()/allow() uses the default bucket. That release
+      // leaves a block held under a different owner key in place.
       await PreventScreenshot.forbid(CAPTURE_KEYS.credentialScreens);
       await PreventScreenshot.forbid();
       await PreventScreenshot.allow();
