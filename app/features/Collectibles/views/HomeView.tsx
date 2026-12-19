@@ -4,6 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TabView, type SceneRendererProps } from 'react-native-tab-view';
 import { Icon, IconName, IconSize } from '@metamask/design-system-react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../locales/i18n';
 import HeaderGlass, {
   useHeaderGlassInset,
@@ -52,6 +53,7 @@ const scenes: Record<
 };
 
 export function HomeView({ tab, onTabChange }: Readonly<Props>) {
+  const { style } = useTailwind();
   const { goBack } = useNavigation();
   const { top: safeAreaTop } = useSafeAreaInsets();
   const { inset: headerInset, onLayout: onHeaderLayout } = useHeaderGlassInset(
@@ -86,7 +88,12 @@ export function HomeView({ tab, onTabChange }: Readonly<Props>) {
     },
   ) {
     return (
-      <HeaderGlass backdrop="static" onLayout={onHeaderLayout}>
+      <HeaderGlass
+        backdrop="static"
+        backdropExtension={80}
+        containerStyle={style('overflow-hidden border-b border-muted')}
+        onLayout={onHeaderLayout}
+      >
         <HeaderStandardGlass
           isFloating={false}
           includesTopInset
