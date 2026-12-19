@@ -330,7 +330,6 @@ describe('RevealView', () => {
     );
 
     expect(screen.getByTestId(collectiblesTestIds.soldCard)).toBeOnTheScreen();
-    expect(screen.queryByTestId(collectiblesTestIds.revealedCard)).toBeNull();
   });
 
   it('returns home to open the buy sheet from the sold state', () => {

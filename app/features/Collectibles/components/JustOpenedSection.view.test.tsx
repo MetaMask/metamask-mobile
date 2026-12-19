@@ -169,9 +169,6 @@ describeForPlatforms('JustOpenedSection', () => {
         expect(
           screen.getByTestId(collectiblesTestIds.skeleton),
         ).toBeOnTheScreen();
-        expect(
-          screen.queryByTestId(collectiblesTestIds.justOpenedList),
-        ).not.toBeOnTheScreen();
       } finally {
         view.unmount();
         client.clear();

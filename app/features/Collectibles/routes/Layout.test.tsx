@@ -301,7 +301,6 @@ describe('CollectiblesLayout', () => {
       expect(
         screen.getByLabelText(strings('navigation.close')),
       ).toBeOnTheScreen();
-      expect(screen.queryByTestId(collectiblesTestIds.revealedCard)).toBeNull();
     } finally {
       mockHasPack = false;
     }

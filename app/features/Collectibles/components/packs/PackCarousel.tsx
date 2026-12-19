@@ -317,32 +317,34 @@ function PackCarouselContent({ packs }: Props) {
 
   return (
     <View testID={collectiblesTestIds.packCarousel}>
-      <Carousel
-        key={carouselKeyFrom(packs)}
-        ref={carouselRef}
-        data={packs}
-        renderItem={renderItem}
-        keyExtractor={keyExtractor}
-        defaultIndex={index}
-        loop
-        itemSize={slot}
-        itemAnimation={animateItem}
-        animation={springAnimation}
-        onSnapToItem={selectIndex}
-        progress={progress}
-        onConfigurePanGesture={configurePanGesture}
-        style={tw.style('h-[440px] w-full')}
-      />
-
-      {packs.length > 1 ? (
-        <Pagination
-          count={packs.length}
+      <View>
+        <Carousel
+          key={carouselKeyFrom(packs)}
+          ref={carouselRef}
+          data={packs}
+          renderItem={renderItem}
+          keyExtractor={keyExtractor}
+          defaultIndex={index}
+          loop
+          itemSize={slot}
+          itemAnimation={animateItem}
+          animation={springAnimation}
+          onSnapToItem={selectIndex}
           progress={progress}
-          containerStyle={tw.style('self-center gap-1')}
-          dotStyle={tw.style('h-1.5 w-1.5 rounded-full bg-icon-muted')}
-          activeDotStyle={tw.style('w-5 bg-icon-default')}
+          onConfigurePanGesture={configurePanGesture}
+          style={tw.style('h-[440px] w-full')}
         />
-      ) : null}
+
+        {packs.length > 1 ? (
+          <Pagination
+            count={packs.length}
+            progress={progress}
+            containerStyle={tw.style('self-center gap-1')}
+            dotStyle={tw.style('h-1.5 w-1.5 rounded-full bg-icon-muted')}
+            activeDotStyle={tw.style('w-5 bg-icon-default')}
+          />
+        ) : null}
+      </View>
 
       <View className="items-center px-4 pt-2">
         <Text

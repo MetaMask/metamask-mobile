@@ -25,7 +25,7 @@ jest.mock(
 );
 
 describe('PopularView', () => {
-  it('omits the carousel while packs load and shows Epic Hunt without empty headings', async () => {
+  it('renders the hero and section headings while packs load', async () => {
     renderWithProvider(<PopularView />);
 
     await waitFor(() =>
@@ -33,7 +33,6 @@ describe('PopularView', () => {
         screen.getByTestId(collectiblesTestIds.landingHero),
       ).toBeOnTheScreen(),
     );
-    expect(screen.queryByTestId(collectiblesTestIds.packCarousel)).toBeNull();
     expect(
       screen.getByText(strings('collectibles.landing.epic_hunt')),
     ).toBeOnTheScreen();

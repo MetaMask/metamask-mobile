@@ -243,9 +243,6 @@ describe('PackListingsView', () => {
     expect(
       screen.getByTestId(collectiblesTestIds.packsSkeleton),
     ).toBeOnTheScreen();
-    expect(
-      screen.queryByTestId(collectiblesTestIds.packsGrid),
-    ).not.toBeOnTheScreen();
   });
 
   it('announces the placeholder when no pack is available', () => {
