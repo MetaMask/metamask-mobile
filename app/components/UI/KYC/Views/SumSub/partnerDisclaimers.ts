@@ -1,3 +1,4 @@
+import { IDOS_PRIVACY_NOTICE_URL } from '../../constants';
 import type { KycCatalogDisclaimerLink } from '../../hooks/useKycSessionDisclaimers';
 
 /**
@@ -36,13 +37,6 @@ export const groupDisclaimers = (
 /**
  * Finds the document a legal sentence refers to by name.
  *
- * The biometric-consent and idOS agreement sentences each name one document
- * ("idOS Privacy Notice", "idOS Terms and Conditions"), but the catalog is
- * keyed by the backend and is country-dependent, so there is no identifier to
- * match on. Matching the document `key` on a keyword is the closest the client
- * can get; callers render the label as plain text when nothing matches, so a
- * renamed key costs the sentence its link and never its meaning.
- *
  * @param disclaimers - Documents of one catalog group.
  * @param keyword - Lowercase fragment to look for in each document `key`.
  * @returns The first matching document, or `undefined`.
@@ -54,6 +48,28 @@ export const findDisclaimerByKeyword = (
   disclaimers.find((disclaimer) =>
     disclaimer.key.toLowerCase().includes(keyword),
   );
+
+const PRIVACY_NOTICE_PATTERN = /privacy[-_ ]notice/i;
+
+// A Notice omitted from the list must be discoverable by the inline link,
+// even when only its title identifies it.
+const isIdosPrivacyNotice = ({
+  key,
+  title,
+}: KycCatalogDisclaimerLink): boolean =>
+  PRIVACY_NOTICE_PATTERN.test(key) || PRIVACY_NOTICE_PATTERN.test(title);
+
+/**
+ * Resolves the biometric consent link without substituting the Privacy Policy.
+ *
+ * @param idos - The idOS group of the country-specific catalog.
+ * @returns The catalog Notice URL, or the published Notice if unavailable.
+ */
+export const getIdosPrivacyNoticeUrl = (
+  idos: KycCatalogDisclaimerLink[],
+): string =>
+  idos.find((doc) => isIdosPrivacyNotice(doc) && doc.url.trim() !== '')?.url ??
+  IDOS_PRIVACY_NOTICE_URL;
 
 /**
  * Whether an idOS document is listed in the terms card.
@@ -72,8 +88,7 @@ export const isListedIdosDocument = (
   if (
     haystack.includes('end-user') ||
     haystack.includes('end user') ||
-    haystack.includes('privacy-notice') ||
-    haystack.includes('privacy notice') ||
+    isIdosPrivacyNotice(disclaimer) ||
     haystack.includes('terms') ||
     haystack.includes('agreement')
   ) {

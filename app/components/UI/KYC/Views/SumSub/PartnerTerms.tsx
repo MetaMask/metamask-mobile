@@ -56,6 +56,7 @@ import SentenceWithLinks, {
 } from '../../components/SentenceWithLinks';
 import {
   findDisclaimerByKeyword,
+  getIdosPrivacyNoticeUrl,
   groupDisclaimers,
   isListedIdosDocument,
 } from './partnerDisclaimers';
@@ -342,13 +343,13 @@ const KycPartnerTerms = ({
                 suppressHighlighting
                 testID={KycPartnerTermsSelectorsIDs.BIOMETRIC_CONSENT}
                 links={{
-                  privacyNotice: toSentenceLink(
-                    strings(
+                  privacyNotice: {
+                    label: strings(
                       'kyc.partner_terms.biometric_consent_privacy_notice',
                     ),
-                    findDisclaimerByKeyword(idos, 'privacy-notice'),
-                    KycPartnerTermsSelectorsIDs.BIOMETRIC_CONSENT_LINK,
-                  ),
+                    url: getIdosPrivacyNoticeUrl(idos),
+                    testID: KycPartnerTermsSelectorsIDs.BIOMETRIC_CONSENT_LINK,
+                  },
                 }}
               />
             </Box>
