@@ -316,8 +316,8 @@ function PackCarouselContent({ packs }: Props) {
   );
 
   return (
-    <View testID={collectiblesTestIds.packCarousel}>
-      <View>
+    <View testID={collectiblesTestIds.packCarousel} className="gap-4">
+      <View className="pb-2">
         <Carousel
           key={carouselKeyFrom(packs)}
           ref={carouselRef}
@@ -346,7 +346,7 @@ function PackCarouselContent({ packs }: Props) {
         ) : null}
       </View>
 
-      <View className="items-center px-4 pt-2">
+      <View className="items-center px-4">
         <Text
           variant={TextVariant.HeadingLg}
           accessibilityRole="header"
@@ -358,7 +358,7 @@ function PackCarouselContent({ packs }: Props) {
           {pack.subtitle}
         </Text>
       </View>
-      <View className="px-4 pt-6">
+      <View className="px-4">
         <Button
           onPress={openCarouselPack}
           variant={ButtonVariant.Primary}
@@ -371,7 +371,7 @@ function PackCarouselContent({ packs }: Props) {
           })}
         </Button>
       </View>
-      <View className="flex-row items-center justify-center gap-1 pt-4">
+      <View className="flex-row items-center justify-center gap-1">
         <Text variant={TextVariant.BodyXs} color={TextColor.TextAlternative}>
           {strings('collectibles.carousel.powered_by')}
         </Text>

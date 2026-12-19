@@ -53,7 +53,7 @@ export function PackListingTile({ pack, onPress, onBuyPress }: Props) {
           code={pack.code}
           imageUrl={pack.imageUrl}
           badge={
-            <View className="h-6 flex-row items-center overflow-hidden rounded-full border border-muted bg-overlay-default px-2">
+            <View className="h-6 flex-row items-center overflow-hidden rounded-full border border-muted bg-default/80 px-2">
               <FlameCounter
                 compact
                 value={pack.openedCount}

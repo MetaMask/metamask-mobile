@@ -343,7 +343,7 @@ function PackDetailContent({
   const body = (
     <View className="gap-6 pb-2">
       <View className="gap-4">
-        <View>
+        <View className="pb-2">
           <Carousel
             key={carouselKeyFrom(packs)}
             ref={carouselRef}

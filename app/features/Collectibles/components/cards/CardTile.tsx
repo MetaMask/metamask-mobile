@@ -76,7 +76,7 @@ export function CardTile({ card, buybackLabel, onPress }: Readonly<Props>) {
               className="absolute left-2 top-2"
               testID={collectiblesTestIds.collectionBuyback(card.cardId)}
             >
-              <View className="h-6 flex-row items-center overflow-hidden rounded-full border border-muted bg-overlay-default px-2">
+              <View className="h-6 flex-row items-center overflow-hidden rounded-full border border-muted bg-default/80 px-2">
                 <Text
                   variant={TextVariant.BodyXs}
                   fontWeight={FontWeight.Medium}
