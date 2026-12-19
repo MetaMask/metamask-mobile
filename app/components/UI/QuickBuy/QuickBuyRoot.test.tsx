@@ -360,7 +360,7 @@ describe('QuickBuyRoot', () => {
   });
 
   it.each([true, false])(
-    'replaces the skeleton once when the opening animation reports finished=%s',
+    'replaces the skeleton only when the opening animation settles the sheet open (finished=%s)',
     async (finished) => {
       const designSystem = jest.requireMock<
         typeof import('@metamask/design-system-react-native')
@@ -391,7 +391,9 @@ describe('QuickBuyRoot', () => {
             analyticsContext={sheetAnalyticsContext}
           />,
         );
-        // A drag can cancel the first timing animation and still settle the sheet open.
+        // MMDS 0.64 fires onOpen only when the sheet settles open: an open
+        // animation interrupted by a drag (finished=false) has not opened the
+        // sheet unless the drag's settle animation completes at the top.
         timing.mockImplementationOnce((value, _config, complete) => {
           complete?.(finished);
           return value;
@@ -400,9 +402,15 @@ describe('QuickBuyRoot', () => {
           nativeEvent: { layout: { height: 600 } },
         });
 
-        await screen.findByTestId('mock-amount-section');
-        expect(screen.queryByTestId('mock-skeleton')).toBeNull();
-        expect(mockTrack).toHaveBeenCalledTimes(1);
+        if (finished) {
+          await screen.findByTestId('mock-amount-section');
+          expect(screen.queryByTestId('mock-skeleton')).toBeNull();
+          expect(mockTrack).toHaveBeenCalledTimes(1);
+        } else {
+          expect(screen.queryByTestId('mock-amount-section')).toBeNull();
+          expect(screen.getByTestId('mock-skeleton')).toBeOnTheScreen();
+          expect(mockTrack).not.toHaveBeenCalled();
+        }
       } finally {
         timing.mockRestore();
         sheet.restore();

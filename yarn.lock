@@ -9907,18 +9907,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/design-system-react-native@npm:^0.63.0":
-  version: 0.63.0
-  resolution: "@metamask/design-system-react-native@npm:0.63.0"
+"@metamask/design-system-react-native@npm:^0.64.0":
+  version: 0.64.0
+  resolution: "@metamask/design-system-react-native@npm:0.64.0"
   dependencies:
-    "@metamask/design-system-shared": "npm:^0.49.0"
+    "@metamask/design-system-shared": "npm:^0.50.0"
     react-native-jazzicon: "npm:^0.1.2"
   peerDependencies:
     "@metamask/design-system-twrnc-preset": ^0.14.0
     "@metamask/design-tokens": ^13.0.0
     "@metamask/utils": ^11.12.1
     expo-image: ">=3.0.0"
-    lodash: ^4.17.21
     react: ">=18.2.0"
     react-native: ">=0.76.0"
     react-native-gesture-handler: ">=2.25.0"
@@ -9926,18 +9925,18 @@ __metadata:
     react-native-safe-area-context: ">=5.0.0"
     react-native-screens: ">=4.11.0"
     react-native-worklets: ">=0.7.4"
-  checksum: 10/9dd6c72b64ee1d6f9c26335221cde5a4526a9f1d8589cd3a970a72e2d1e49894548de3f145f6cd8fb69ca8f4513bf1124f5b0545ff3e6a7f0fd39daff1b76d11
+  checksum: 10/fc9bf9e2a057f01321ae01e42890fc918098ea3ff10ed245f0300b9ac8852c374e5cc65e8eae9a17f11e750991017cb6271197c57a4f099518fb07f6c5f5cb22
   languageName: node
   linkType: hard
 
-"@metamask/design-system-shared@npm:^0.49.0":
-  version: 0.49.0
-  resolution: "@metamask/design-system-shared@npm:0.49.0"
+"@metamask/design-system-shared@npm:^0.50.0":
+  version: 0.50.0
+  resolution: "@metamask/design-system-shared@npm:0.50.0"
   dependencies:
     "@metamask/utils": "npm:^11.12.1"
   peerDependencies:
     react: ^17.0.0 || ^18.0.0 || ^19.0.0
-  checksum: 10/56c8b9ea7de692591583c931c93f7a88375087a6b489f80485ac3c5d6c6d221b2e51e6329c07130bf5afbe460e6db2b62fd94a1aa16adb902d5a80880c8760e8
+  checksum: 10/891021d80c8338f6a038bb683eeec6c72881aeedd67b5ae72e97fcfe46c3ef83c2cc216332cc94fec7216f2cf3fce9f9135b747b3d630b02255b31e49993f220
   languageName: node
   linkType: hard
 
@@ -37716,7 +37715,7 @@ __metadata:
     "@metamask/cryptography": "npm:^1.1.2"
     "@metamask/delegation-controller": "npm:^4.0.0"
     "@metamask/delegation-deployments": "npm:^2.1.0"
-    "@metamask/design-system-react-native": "npm:^0.63.0"
+    "@metamask/design-system-react-native": "npm:^0.64.0"
     "@metamask/design-system-twrnc-preset": "npm:^0.14.0"
     "@metamask/design-tokens": "npm:^13.0.0"
     "@metamask/device-mcp": "npm:^0.11.0"
