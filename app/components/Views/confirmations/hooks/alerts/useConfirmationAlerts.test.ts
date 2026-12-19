@@ -34,6 +34,7 @@ import { useAddressPoisoningAlert } from './useAddressPoisoningAlert';
 import { useAccountNoFundsAlert } from './useAccountNoFundsAlert';
 import { useMMPayHardwareAccountAlert } from './useMMPayHardwareAccountAlert';
 import { useSuggestedGasFeeHighAlert } from './useSuggestedGasFeeHighAlert';
+import { useLighterAccountLookupAlert } from './useLighterAccountLookupAlert';
 import { usePredictDepositConfirmation } from '../../../../UI/PredictNext';
 import { useConfirmationContext } from '../../context/confirmation-context';
 import { useWatchOnlyAccountAlert } from './useWatchOnlyAccountAlert';
@@ -70,6 +71,7 @@ jest.mock('./useAddressPoisoningAlert');
 jest.mock('./useAccountNoFundsAlert');
 jest.mock('./useMMPayHardwareAccountAlert');
 jest.mock('./useSuggestedGasFeeHighAlert');
+jest.mock('./useLighterAccountLookupAlert');
 jest.mock('./useWatchOnlyAccountAlert');
 
 describe('useConfirmationAlerts', () => {
@@ -253,6 +255,7 @@ describe('useConfirmationAlerts', () => {
     (useAccountNoFundsAlert as jest.Mock).mockReturnValue([]);
     (useMMPayHardwareAccountAlert as jest.Mock).mockReturnValue([]);
     (useSuggestedGasFeeHighAlert as jest.Mock).mockReturnValue([]);
+    (useLighterAccountLookupAlert as jest.Mock).mockReturnValue([]);
     (useWatchOnlyAccountAlert as jest.Mock).mockReturnValue([]);
   });
 
@@ -470,6 +473,30 @@ describe('useConfirmationAlerts', () => {
     const { result } = renderHookWithProvider(() => useConfirmationAlerts());
 
     expect(result.current).toEqual(mockLighterReceiveMinimumAlert);
+  });
+
+  it('places the Lighter account lookup alert before noPayTokenQuotesAlert', () => {
+    const mockLookupAlert: Alert[] = [
+      {
+        key: AlertKeys.LighterAccountLookupFailed,
+        message: 'Provider Lighter not available',
+        severity: Severity.Danger,
+        isBlocking: true,
+      },
+    ];
+    (useLighterAccountLookupAlert as jest.Mock).mockReturnValue(
+      mockLookupAlert,
+    );
+    (useNoPayTokenQuotesAlert as jest.Mock).mockReturnValue(
+      mockNoPayTokenQuotesAlert,
+    );
+
+    const { result } = renderHookWithProvider(() => useConfirmationAlerts());
+
+    expect(result.current).toEqual([
+      ...mockLookupAlert,
+      ...mockNoPayTokenQuotesAlert,
+    ]);
   });
 
   it('includes the watch-only account alert for signatures', () => {

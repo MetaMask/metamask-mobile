@@ -1,21 +1,33 @@
-import { CHAIN_IDS, TransactionType } from '@metamask/transaction-controller';
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import {
+  InitializationState,
+  type ExchangeAccountStatusState,
+} from '@metamask/perps-controller';
+import { CHAIN_IDS, TransactionType } from '@metamask/transaction-controller';
+
 import { strings } from '../../../../../../../locales/i18n';
+import Engine from '../../../../../../core/Engine';
+import { backgroundState } from '../../../../../../util/test/initial-root-state';
+import { useParams } from '../../../../../../util/navigation/navUtils';
+import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import {
   ARBITRUM_USDC,
   MAINNET_USDC,
   PERPS_CURRENCY,
 } from '../../../constants/perps';
-import { useAddToken } from '../../../hooks/tokens/useAddToken';
-import useNavbar from '../../../hooks/ui/useNavbar';
 import { useDefaultPaySelectedSection } from '../../../hooks/pay/useDefaultPaySelectedSection';
-import { useParams } from '../../../../../../util/navigation/navUtils';
+import { useAddToken } from '../../../hooks/tokens/useAddToken';
+import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
+import useNavbar from '../../../hooks/ui/useNavbar';
 import { PayWithOption } from '../../confirm/confirm-component';
 import { CustomAmountInfo } from '../custom-amount-info';
 import { PerpsDepositInfo } from './perps-deposit-info';
-import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
 
+jest.mock('../../../../../../core/Engine', () => ({
+  controllerMessenger: {
+    call: jest.fn(),
+  },
+}));
 jest.mock('../../../hooks/ui/useNavbar');
 jest.mock('../../../hooks/tokens/useAddToken');
 jest.mock('../../../hooks/pay/useDefaultPaySelectedSection');
@@ -28,7 +40,33 @@ jest.mock('../custom-amount-info', () => ({
   CustomAmountInfo: jest.fn(() => null),
 }));
 
+function renderComponent({
+  exchangeAccountStatuses = {},
+  initializationState = InitializationState.Initialized,
+}: {
+  exchangeAccountStatuses?: { lighter?: ExchangeAccountStatusState };
+  initializationState?: InitializationState;
+} = {}) {
+  return renderWithProvider(<PerpsDepositInfo />, {
+    state: {
+      engine: {
+        backgroundState: {
+          ...backgroundState,
+          PerpsController: {
+            ...backgroundState.PerpsController,
+            exchangeAccountStatuses,
+            initializationState,
+          },
+        },
+      },
+    },
+  });
+}
+
 describe('PerpsDepositInfo', () => {
+  const mockControllerMessengerCall = jest.mocked(
+    Engine.controllerMessenger.call,
+  );
   const mockUseNavbar = jest.mocked(useNavbar);
   const mockUseAddToken = jest.mocked(useAddToken);
   const mockUseParams = jest.mocked(useParams);
@@ -44,10 +82,13 @@ describe('PerpsDepositInfo', () => {
       type: TransactionType.perpsLighterDeposit,
       txParams: { from: '0x123', to: '0x123' },
     } as never);
+    mockControllerMessengerCall.mockReturnValue({
+      isDepositAccountCreation: false,
+    });
   });
 
   it('sets navbar title to default perps deposit title', () => {
-    render(<PerpsDepositInfo />);
+    renderComponent();
 
     expect(mockUseNavbar).toHaveBeenCalledWith(
       strings('confirm.title.perps_deposit'),
@@ -59,13 +100,13 @@ describe('PerpsDepositInfo', () => {
       payWithOption: PayWithOption.MoneyAccount,
     });
 
-    render(<PerpsDepositInfo />);
+    renderComponent();
 
     expect(mockUseNavbar).toHaveBeenCalledWith(strings('perps.send_to_perps'));
   });
 
   it('registers Arbitrum USDC token', () => {
-    render(<PerpsDepositInfo />);
+    renderComponent();
 
     expect(mockUseAddToken).toHaveBeenCalledWith({
       chainId: CHAIN_IDS.ARBITRUM,
@@ -83,7 +124,7 @@ describe('PerpsDepositInfo', () => {
       txParams: { from: '0x123' },
     } as never);
 
-    render(<PerpsDepositInfo />);
+    renderComponent();
 
     expect(mockUseAddToken).toHaveBeenCalledWith({
       chainId: CHAIN_IDS.MAINNET,
@@ -101,7 +142,7 @@ describe('PerpsDepositInfo', () => {
       txParams: { from: '0x123' },
     } as never);
 
-    render(<PerpsDepositInfo />);
+    renderComponent();
 
     expect(mockUseAddToken).toHaveBeenCalledTimes(1);
     expect(mockUseAddToken).not.toHaveBeenCalledWith(
@@ -110,7 +151,7 @@ describe('PerpsDepositInfo', () => {
   });
 
   it('renders CustomAmountInfo with perps currency', () => {
-    render(<PerpsDepositInfo />);
+    renderComponent();
 
     expect(mockCustomAmountInfo).toHaveBeenCalledWith(
       expect.objectContaining({ currency: PERPS_CURRENCY }),
@@ -119,7 +160,7 @@ describe('PerpsDepositInfo', () => {
   });
 
   it('calls useDefaultPaySelectedSection', () => {
-    render(<PerpsDepositInfo />);
+    renderComponent();
 
     expect(useDefaultPaySelectedSection).toHaveBeenCalled();
   });
@@ -127,7 +168,10 @@ describe('PerpsDepositInfo', () => {
   describe('hasMax prop', () => {
     const LIGHTER_DEPOSIT_DATA = '0x8a857083';
 
-    it('passes hasMax:false for the first deposit into Lighter (with approval)', () => {
+    it('passes hasMax:false when PerpsController reports account creation', () => {
+      mockControllerMessengerCall.mockReturnValue({
+        isDepositAccountCreation: true,
+      });
       mockUseTransactionMetadataRequest.mockReturnValue({
         type: TransactionType.perpsLighterDeposit,
         txParams: { from: '0x123' },
@@ -137,39 +181,74 @@ describe('PerpsDepositInfo', () => {
         ],
       } as never);
 
-      render(<PerpsDepositInfo />);
+      renderComponent();
 
+      expect(mockControllerMessengerCall).toHaveBeenCalledWith(
+        'PerpsController:isDepositAccountCreation',
+        {
+          nestedCalls: [
+            { data: '0x095ea7b3', to: '0xusdc', value: '0x0' },
+            { data: LIGHTER_DEPOSIT_DATA, to: '0xlighter', value: '0x0' },
+          ],
+          providerId: 'lighter',
+        },
+      );
       expect(mockCustomAmountInfo).toHaveBeenCalledWith(
         expect.objectContaining({ hasMax: false }),
         undefined,
       );
     });
 
-    it('passes hasMax:false for the first deposit into Lighter (direct deposit)', () => {
-      mockUseTransactionMetadataRequest.mockReturnValue({
-        type: TransactionType.perpsLighterDeposit,
-        txParams: { from: '0x123' },
-        nestedTransactions: [{ to: '0xlighter', data: LIGHTER_DEPOSIT_DATA }],
-      } as never);
-
-      render(<PerpsDepositInfo />);
-
-      expect(mockCustomAmountInfo).toHaveBeenCalledWith(
-        expect.objectContaining({ hasMax: false }),
-        undefined,
-      );
-    });
-
-    it('passes hasMax:true for a deposit into an existing Lighter account', () => {
+    it('passes hasMax:false for a draft when Lighter account is unregistered', () => {
       mockUseTransactionMetadataRequest.mockReturnValue({
         type: TransactionType.perpsLighterDeposit,
         txParams: { from: '0x123', to: '0x123' },
       } as never);
 
-      render(<PerpsDepositInfo />);
+      renderComponent({
+        exchangeAccountStatuses: {
+          lighter: {
+            accountAddress: '0x123',
+            registered: false,
+            status: 'ready',
+            updatedAt: 1,
+          },
+        },
+      });
 
       expect(mockCustomAmountInfo).toHaveBeenCalledWith(
-        expect.objectContaining({ hasMax: true }),
+        expect.objectContaining({ hasMax: false, resetOnZero: false }),
+        undefined,
+      );
+    });
+
+    it('passes hasMax:true and resetOnZero:true for a built deposit into an existing Lighter account', () => {
+      mockUseTransactionMetadataRequest.mockReturnValue({
+        type: TransactionType.perpsLighterDeposit,
+        requiredAssets: [
+          {
+            address: MAINNET_USDC.address,
+            amount: '0x989680',
+            assetId: 'lighter:mainnet/perps:usdc',
+            standard: 'erc20',
+          },
+        ],
+        txParams: { from: '0x123', to: '0x123' },
+      } as never);
+
+      renderComponent({
+        exchangeAccountStatuses: {
+          lighter: {
+            accountAddress: '0x123',
+            registered: true,
+            status: 'ready',
+            updatedAt: 1,
+          },
+        },
+      });
+
+      expect(mockCustomAmountInfo).toHaveBeenCalledWith(
+        expect.objectContaining({ hasMax: true, resetOnZero: true }),
         undefined,
       );
     });

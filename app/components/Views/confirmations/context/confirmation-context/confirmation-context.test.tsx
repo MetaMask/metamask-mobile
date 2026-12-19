@@ -25,6 +25,8 @@ describe('ConfirmationContext', () => {
       isHeadlessBuyInProgress: false,
       isTransactionDataUpdating: false,
       isTransactionValueUpdating: false,
+      lighterDepositError: undefined,
+      lighterProviderSync: undefined,
       pendingFiatAmount: undefined,
       setPendingFiatAmount: expect.any(Function),
       setHeadlessBuyError: expect.any(Function),
@@ -34,6 +36,8 @@ describe('ConfirmationContext', () => {
       setIsHeadlessBuyInProgress: expect.any(Function),
       setIsTransactionDataUpdating: expect.any(Function),
       setIsTransactionValueUpdating: expect.any(Function),
+      setLighterDepositError: expect.any(Function),
+      setLighterProviderSync: expect.any(Function),
     });
   });
 

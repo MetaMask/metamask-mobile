@@ -1,3 +1,4 @@
+import { LIGHTER_USDC_ASSET_ID } from '@metamask/perps-controller/constants/lighterConfig';
 import {
   TransactionMeta,
   TransactionType,
@@ -10,7 +11,6 @@ import { renderHookWithProvider } from '../../../../../util/test/renderWithProvi
 import { useConfirmationContext } from '../../context/confirmation-context';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 import { useTransactionPayToken } from '../pay/useTransactionPayToken';
-import { LIGHTER_USDC_ASSET_ID } from '../../temp-lighter/perps-lighter-transactions';
 import { HYPERLIQUID_USDC_ASSET_ID } from '../../utils/perps-balance-asset';
 import { useLighterWithdrawMinimumAlert } from './useLighterWithdrawMinimumAlert';
 

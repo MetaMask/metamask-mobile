@@ -118,6 +118,11 @@ const selectPerpsBalances = createSelector(
   (perpsControllerState) => perpsControllerState?.perpsBalances || {},
 );
 
+const selectPerpsExchangeAccountStatuses = createSelector(
+  selectPerpsControllerState,
+  (perpsControllerState) => perpsControllerState?.exchangeAccountStatuses || {},
+);
+
 const DEFAULT_MARKET_FILTER_PREFERENCES = {
   optionId: 'volume',
   direction: 'desc' as const,
@@ -448,6 +453,7 @@ export {
   selectPerpsEligibility,
   selectPerpsNetwork,
   selectPerpsBalances,
+  selectPerpsExchangeAccountStatuses,
   selectIsFirstTimePerpsUser,
   selectPerpsWatchlistMarkets,
   selectPerpsRecentlyViewedMarkets,
