@@ -79,6 +79,8 @@ describe('selective-unit-tests', () => {
       ['jest.config.js', 'jest config'],
       ['jest.setup.js', 'jest config'],
       ['packages/foo/jest.config.ts', 'jest config'],
+      ['scripts/jest/duration-sequencer.mjs', 'jest sharding scripts'],
+      ['scripts/jest/suite-durations.json', 'jest sharding scripts'],
       ['babel.config.js', 'babel config'],
       ['.babelrc', 'babel config'],
       ['scripts/react-compiler.js', 'react compiler babel config'],
