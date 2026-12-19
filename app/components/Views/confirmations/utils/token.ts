@@ -45,33 +45,75 @@ export const parseTokenDetailDecimals = (
   return undefined;
 };
 
-export const memoizedGetTokenStandardAndDetails = memoize(
-  async ({
-    tokenAddress,
-    tokenId,
-    userAddress,
-    networkClientId,
-  }: {
-    tokenAddress?: Hex | string;
-    userAddress?: string;
-    tokenId?: string;
-    networkClientId?: NetworkClientId;
-  }): Promise<TokenDetails | Record<string, never>> => {
-    try {
-      if (!tokenAddress) {
-        return {};
-      }
+interface TokenStandardAndDetailsParams {
+  tokenAddress?: Hex | string;
+  userAddress?: string;
+  tokenId?: string;
+  networkClientId?: NetworkClientId;
+}
 
-      return (await getTokenDetails(
-        tokenAddress,
-        userAddress,
-        tokenId,
-        networkClientId,
-      )) as TokenDetails;
-    } catch {
-      return {};
+const getTokenDetailsCacheKey = ({
+  tokenAddress,
+  userAddress,
+  tokenId,
+  networkClientId,
+}: TokenStandardAndDetailsParams) =>
+  [
+    tokenAddress?.toLowerCase(),
+    userAddress?.toLowerCase(),
+    tokenId,
+    networkClientId,
+  ].join('|');
+
+type TokenStandardAndDetailsResult = TokenDetails | Record<string, never>;
+
+const fetchTokenDetails = async ({
+  tokenAddress,
+  tokenId,
+  userAddress,
+  networkClientId,
+}: TokenStandardAndDetailsParams): Promise<TokenStandardAndDetailsResult> => {
+  try {
+    return (await getTokenDetails(
+      tokenAddress as string,
+      userAddress,
+      tokenId,
+      networkClientId,
+    )) as TokenDetails;
+  } catch {
+    return {};
+  }
+};
+
+const cachedFetchTokenDetails = memoize(
+  async (
+    params: TokenStandardAndDetailsParams,
+  ): Promise<TokenStandardAndDetailsResult> => {
+    const details = await fetchTokenDetails(params);
+    // Do not cache failures so a transient error can be retried.
+    if (!Object.keys(details).length) {
+      cachedFetchTokenDetails.cache.delete(getTokenDetailsCacheKey(params));
     }
+    return details;
   },
+  getTokenDetailsCacheKey,
+);
+
+export const memoizedGetTokenStandardAndDetails = Object.assign(
+  (
+    params: TokenStandardAndDetailsParams,
+  ): Promise<TokenStandardAndDetailsResult> => {
+    if (!params.tokenAddress) {
+      return Promise.resolve({});
+    }
+    // Without a network client id the lookup uses the selected network, which
+    // can change, so neither the result nor an in-flight request is shared.
+    if (!params.networkClientId) {
+      return fetchTokenDetails(params);
+    }
+    return cachedFetchTokenDetails(params);
+  },
+  { cache: cachedFetchTokenDetails.cache },
 );
 
 /**
