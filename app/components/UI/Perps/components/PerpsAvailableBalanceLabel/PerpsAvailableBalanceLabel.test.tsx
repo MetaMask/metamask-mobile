@@ -55,7 +55,7 @@ describe('PerpsAvailableBalanceLabel', () => {
 
     renderLabel();
 
-    expect(screen.getByLabelText('HyperLiquid')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Hyperliquid')).toBeOnTheScreen();
     expect(
       screen.getByTestId(PerpsProviderLogosSelectorsIDs.HYPERLIQUID),
     ).toBeOnTheScreen();
@@ -66,7 +66,7 @@ describe('PerpsAvailableBalanceLabel', () => {
 
     renderLabel(true);
 
-    expect(screen.getByLabelText('HyperLiquid')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Hyperliquid')).toBeOnTheScreen();
     expect(
       screen.queryByText(formatPerpsBalance(SPENDABLE_BALANCE)),
     ).toBeNull();

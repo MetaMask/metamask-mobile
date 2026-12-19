@@ -1184,11 +1184,11 @@ describe('PerpsMarketBalanceActions', () => {
       ).toBeNull();
     });
 
-    it('shows the HyperLiquid logo when the active provider is Hyperliquid', () => {
+    it('shows the Hyperliquid logo when the active provider is Hyperliquid', () => {
       const { getByLabelText, queryByTestId } =
         renderWithLighter('hyperliquid');
 
-      expect(getByLabelText('HyperLiquid')).toBeOnTheScreen();
+      expect(getByLabelText('Hyperliquid')).toBeOnTheScreen();
       expect(queryByTestId(PerpsProviderLogosSelectorsIDs.LIGHTER)).toBeNull();
     });
 
@@ -1201,7 +1201,7 @@ describe('PerpsMarketBalanceActions', () => {
     it('shows overlapped Hyperliquid and Lighter logos in aggregated mode', () => {
       const { getByLabelText } = renderWithLighter('aggregated');
 
-      expect(getByLabelText('HyperLiquid, Lighter')).toBeOnTheScreen();
+      expect(getByLabelText('Hyperliquid, Lighter')).toBeOnTheScreen();
     });
 
     it('hides exchange logos when the balance is empty', () => {
@@ -1225,7 +1225,7 @@ describe('PerpsMarketBalanceActions', () => {
         { privacyMode: true },
       );
 
-      expect(getByLabelText('HyperLiquid')).toBeOnTheScreen();
+      expect(getByLabelText('Hyperliquid')).toBeOnTheScreen();
       expect(getByText(strings('perps.available'))).toBeOnTheScreen();
       expect(
         queryByText(formatPerpsBalance(defaultPerpsAccount.spendableBalance)),
