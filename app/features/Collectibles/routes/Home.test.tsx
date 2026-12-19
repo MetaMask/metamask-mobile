@@ -1,8 +1,7 @@
 import React from 'react';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
 import renderWithProvider from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../locales/i18n';
-import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import { CollectiblesHomeScreen } from './Home';
 
 jest.mock('#app/features/Collectibles/hooks/useHomePacks', () => ({
@@ -47,12 +46,10 @@ describe('CollectiblesHomeScreen', () => {
     renderWithProvider(<CollectiblesHomeScreen />);
 
     expect(screen.getByText(strings('collectibles.title'))).toBeOnTheScreen();
-    await waitFor(() =>
-      expect(
-        screen.getByTestId(collectiblesTestIds.landingHero),
-      ).toBeOnTheScreen(),
-    );
-    expect(screen.getByTestId(collectiblesTestIds.tabBar)).toBeOnTheScreen();
+    expect(
+      await screen.findByText(strings('collectibles.landing.epic_hunt')),
+    ).toBeOnTheScreen();
+    expect(screen.getAllByRole('tab')).toHaveLength(4);
   });
 
   it('opens the tab from the route param', () => {
@@ -61,16 +58,14 @@ describe('CollectiblesHomeScreen', () => {
     renderWithProvider(<CollectiblesHomeScreen />);
 
     expect(
-      screen.getByTestId(collectiblesTestIds.marketplaceView),
+      screen.getByText(strings('collectibles.marketplace.coming_soon')),
     ).toBeOnTheScreen();
   });
 
   it('goes back when the back button is pressed', async () => {
     renderWithProvider(<CollectiblesHomeScreen />);
 
-    fireEvent.press(
-      await screen.findByTestId(collectiblesTestIds.homeBackButton),
-    );
+    fireEvent.press(await screen.findByLabelText(strings('navigation.back')));
 
     expect(mockGoBack).toHaveBeenCalledTimes(1);
   });

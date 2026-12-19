@@ -20,7 +20,6 @@ import {
   collectiblesRoutes,
   type CollectiblesStackParamList,
 } from '#app/features/Collectibles/navigation';
-import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import type { ApiCard } from '#app/features/Collectibles/services/clients/CollectiblesApiCard.schema';
 import { usdFromBaseUnits } from '#app/features/Collectibles/providers/pack-partner/utils/format';
 
@@ -36,10 +35,7 @@ export function SoldBalancePill() {
   if (!usdc?.balance) return null;
 
   return (
-    <View
-      className="flex-row items-center gap-2 rounded-full bg-muted px-3 py-1.5"
-      testID={collectiblesTestIds.soldCardBalance}
-    >
+    <View className="flex-row items-center gap-2 rounded-full bg-muted px-3 py-1.5">
       <QuickBuyTokenIcon token={usdc} size={AvatarTokenSize.Xs} />
       <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
         {formatNumber(Number(usdc.balance), {
@@ -72,11 +68,7 @@ export function SoldCardFooter({ card }: Props) {
   return (
     <>
       {amount ? (
-        <Text
-          variant={TextVariant.BodyMd}
-          className="text-center"
-          testID={collectiblesTestIds.soldCardReceived}
-        >
+        <Text variant={TextVariant.BodyMd} className="text-center">
           {receivedStart}
           <Text variant={TextVariant.BodyMd} className="text-accent01-normal">
             {formatNumber(usdFromBaseUnits(amount), {
@@ -89,12 +81,7 @@ export function SoldCardFooter({ card }: Props) {
         </Text>
       ) : null}
 
-      <Button
-        isFullWidth
-        variant={ButtonVariant.Primary}
-        onPress={openAgain}
-        testID={collectiblesTestIds.soldCardOpenAgain}
-      >
+      <Button isFullWidth variant={ButtonVariant.Primary} onPress={openAgain}>
         {strings('collectibles.sold_card.open_again')}
       </Button>
     </>

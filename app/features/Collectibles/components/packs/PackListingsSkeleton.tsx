@@ -11,7 +11,7 @@ export function PackListingsSkeleton() {
   const autoPlay = getHardwareTier() !== 'LOW';
 
   return (
-    <View className="gap-4 pt-2" testID={collectiblesTestIds.packsSkeleton}>
+    <View className="gap-4 pt-4" testID={collectiblesTestIds.packsSkeleton}>
       <View className="flex-row gap-2 overflow-hidden px-4">
         {chipKeys.map((key) => (
           <Skeleton

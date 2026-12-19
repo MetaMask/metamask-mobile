@@ -12,7 +12,6 @@ import {
   Sheet,
   type SheetRef,
 } from '#app/features/Collectibles/components/Sheet';
-import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import {
   rarities,
   rarityColors,
@@ -42,13 +41,10 @@ export function PackOddsSheet({ ref, pack }: Props) {
   }
 
   return (
-    <Sheet ref={ref} testID={collectiblesTestIds.packOddsSheet}>
+    <Sheet ref={ref}>
       <BottomSheetHeader
         onClose={close}
-        closeButtonProps={{
-          testID: collectiblesTestIds.packOddsClose,
-          accessibilityLabel: strings('navigation.close'),
-        }}
+        closeButtonProps={{ accessibilityLabel: strings('navigation.close') }}
         textProps={{ accessibilityRole: 'header' }}
       >
         {strings('collectibles.pack_detail.odds_by_rarity')}
@@ -66,7 +62,6 @@ export function PackOddsSheet({ ref, pack }: Props) {
                 <View
                   key={rarity}
                   className="flex-row items-center justify-between"
-                  testID={`${collectiblesTestIds.packOddsRow}-${rarity}`}
                 >
                   <View className="flex-row items-center gap-2">
                     <View

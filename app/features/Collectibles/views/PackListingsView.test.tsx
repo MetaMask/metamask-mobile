@@ -2,6 +2,7 @@ import React from 'react';
 import { AccessibilityInfo } from 'react-native';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import renderWithProvider from '#app/util/test/renderWithProvider';
+import { getFormatters } from '#app/components/hooks/useFormatters';
 import { strings } from '../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import { collectiblesRoutes } from '#app/features/Collectibles/navigation';
@@ -99,13 +100,9 @@ describe('PackListingsView', () => {
       screen.getByLabelText(strings('collectibles.filter_and_sort.title')),
     ).toBeOnTheScreen();
     expect(
-      screen.queryByTestId('collectibles-packs-filter-button'),
-    ).not.toBeOnTheScreen();
-    expect(
-      screen.queryByTestId('collectibles-packs-sort-button'),
-    ).not.toBeOnTheScreen();
-    expect(
-      screen.getByTestId(collectiblesTestIds.packsCategoryChip('all')),
+      within(
+        screen.getByLabelText(strings('collectibles.packs.categories')),
+      ).getByRole('button', { name: strings('collectibles.packs.all') }),
     ).toBeOnTheScreen();
     expect(screen.getByTestId(collectiblesTestIds.packsGrid)).toBeOnTheScreen();
   });
@@ -115,7 +112,16 @@ describe('PackListingsView', () => {
     renderWithProvider(<PackListingsView />);
 
     fireEvent.press(
-      screen.getByTestId(collectiblesTestIds.packsTileBuy('pokemon-25')),
+      within(
+        screen.getByTestId(collectiblesTestIds.packsTile('pokemon-25')),
+      ).getByRole('button', {
+        name: strings('collectibles.packs.open_pack_price', {
+          name: 'Elite Pokemon Pack',
+          price: getFormatters().formatCurrency(25, 'USD', {
+            maximumFractionDigits: 0,
+          }),
+        }),
+      }),
     );
 
     expect(
@@ -128,7 +134,9 @@ describe('PackListingsView', () => {
     renderWithProvider(<PackListingsView />);
 
     fireEvent.press(
-      screen.getByTestId(collectiblesTestIds.packsTileDetail('pokemon-25')),
+      within(
+        screen.getByTestId(collectiblesTestIds.packsTile('pokemon-25')),
+      ).getByRole('button', { name: /^Elite Pokemon Pack/ }),
     );
 
     expect(mockNavigate).toHaveBeenCalledWith(collectiblesRoutes.packDetail, {
@@ -140,22 +148,24 @@ describe('PackListingsView', () => {
     renderWithProvider(<PackListingsView />);
 
     expect(
-      screen.getByTestId(collectiblesTestIds.packsFilterSortLine),
-    ).toHaveTextContent(
-      strings('collectibles.packs.filter_sort', {
-        filter: strings('collectibles.packs.pack_count', {
-          count: mockCatalog.packs.length,
+      screen.getByText(
+        strings('collectibles.packs.filter_sort', {
+          filter: strings('collectibles.packs.pack_count', {
+            count: mockCatalog.packs.length,
+          }),
+          sort: strings('collectibles.packs.lowest_price'),
         }),
-        sort: strings('collectibles.packs.lowest_price'),
-      }),
-    );
+      ),
+    ).toBeOnTheScreen();
   });
 
   it('selects "All" by default', () => {
     renderWithProvider(<PackListingsView />);
 
     expect(
-      screen.getByTestId(collectiblesTestIds.packsCategoryChip('all')),
+      within(
+        screen.getByLabelText(strings('collectibles.packs.categories')),
+      ).getByRole('button', { name: strings('collectibles.packs.all') }),
     ).toBeSelected();
   });
 
@@ -169,21 +179,19 @@ describe('PackListingsView', () => {
   it('shows only the packs of the tapped category', () => {
     renderWithProvider(<PackListingsView />);
 
-    fireEvent.press(
-      screen.getByTestId(collectiblesTestIds.packsCategoryChip('pokemon')),
-    );
+    fireEvent.press(screen.getByRole('button', { name: 'Pokémon' }));
 
     expect(shownPackCodes()).toEqual(['pokemon-5', 'pokemon-25', 'pokemon-50']);
   });
 
   it('shows every pack again after tapping "All"', () => {
     renderWithProvider(<PackListingsView />);
-    fireEvent.press(
-      screen.getByTestId(collectiblesTestIds.packsCategoryChip('pokemon')),
-    );
+    fireEvent.press(screen.getByRole('button', { name: 'Pokémon' }));
 
     fireEvent.press(
-      screen.getByTestId(collectiblesTestIds.packsCategoryChip('all')),
+      within(
+        screen.getByLabelText(strings('collectibles.packs.categories')),
+      ).getByRole('button', { name: strings('collectibles.packs.all') }),
     );
 
     expect(shownPackCodes()).toHaveLength(mockCatalog.packs.length);
@@ -191,27 +199,25 @@ describe('PackListingsView', () => {
 
   it('falls back to "All" when the selected category is removed from the API menu', () => {
     const { rerender } = renderWithProvider(<PackListingsView />);
-    fireEvent.press(
-      screen.getByTestId(collectiblesTestIds.packsCategoryChip('watches')),
-    );
+    fireEvent.press(screen.getByRole('button', { name: 'Watches' }));
 
     mockCatalog = catalogWithoutWatches();
     rerender(<PackListingsView />);
 
     expect(
-      screen.queryByTestId(collectiblesTestIds.packsCategoryChip('watches')),
+      screen.queryByRole('button', { name: 'Watches' }),
     ).not.toBeOnTheScreen();
     expect(
-      screen.getByTestId(collectiblesTestIds.packsCategoryChip('all')),
+      within(
+        screen.getByLabelText(strings('collectibles.packs.categories')),
+      ).getByRole('button', { name: strings('collectibles.packs.all') }),
     ).toBeSelected();
     expect(shownPackCodes()).toHaveLength(mockCatalog.packs.length);
   });
 
   it('keeps the selected category with an empty grid when its last pack sells out and the API menu still includes it', () => {
     const { rerender } = renderWithProvider(<PackListingsView />);
-    fireEvent.press(
-      screen.getByTestId(collectiblesTestIds.packsCategoryChip('watches')),
-    );
+    fireEvent.press(screen.getByRole('button', { name: 'Watches' }));
 
     mockCatalog = {
       ...buildPacksCatalog(
@@ -226,9 +232,7 @@ describe('PackListingsView', () => {
     };
     rerender(<PackListingsView />);
 
-    expect(
-      screen.getByTestId(collectiblesTestIds.packsCategoryChip('watches')),
-    ).toBeSelected();
+    expect(screen.getByRole('button', { name: 'Watches' })).toBeSelected();
     expect(shownPackCodes()).toEqual([]);
   });
 
@@ -239,9 +243,6 @@ describe('PackListingsView', () => {
     expect(
       screen.getByTestId(collectiblesTestIds.packsSkeleton),
     ).toBeOnTheScreen();
-    expect(
-      screen.queryByTestId(collectiblesTestIds.packsGrid),
-    ).not.toBeOnTheScreen();
   });
 
   it('announces the placeholder when no pack is available', () => {

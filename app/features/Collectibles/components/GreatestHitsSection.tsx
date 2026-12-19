@@ -57,10 +57,7 @@ export function GreatestHitsSection() {
   }
 
   return (
-    <LandingSection
-      name="greatest-hits"
-      title={strings('collectibles.landing.greatest_hits')}
-    >
+    <LandingSection title={strings('collectibles.landing.greatest_hits')}>
       {cards.length ? (
         <FlashList
           horizontal

@@ -175,7 +175,6 @@ function PackDetailHeader({ onLayout, onOpenOdds }: HeaderProps) {
               'collectibles.pack_detail.odds_by_rarity',
             )}
             onPress={onOpenOdds}
-            testID={collectiblesTestIds.packDetailOddsButton}
           />
         </CapsuleGlass>
       }
@@ -294,17 +293,13 @@ function PackDetailContent({
           actionButtonText={strings('collectibles.pack_detail.retry')}
           onAction={retryCards}
           className="px-4 py-6"
-          testID={collectiblesTestIds.packDetailCardsError}
         />
       );
     }
 
     if (areCardsLoading || isFetchingNextPage) {
       return (
-        <View
-          className="flex-row"
-          testID={collectiblesTestIds.packDetailCardsSkeleton}
-        >
+        <View className="flex-row">
           <View className="w-1/2 pb-6 pl-4 pr-2">
             <CardTileSkeleton />
           </View>
@@ -320,7 +315,6 @@ function PackDetailContent({
         <TabEmptyState
           description={strings('collectibles.pack_detail.cards_empty')}
           className="px-4 py-6"
-          testID={collectiblesTestIds.packDetailCardsEmpty}
         />
       );
     }
@@ -349,34 +343,36 @@ function PackDetailContent({
   const body = (
     <View className="gap-6 pb-2">
       <View className="gap-4">
-        <Carousel
-          key={carouselKeyFrom(packs)}
-          ref={carouselRef}
-          data={packs}
-          renderItem={renderItem}
-          keyExtractor={(pack) => pack.code}
-          defaultIndex={selectedIndex}
-          loop={packs.length > 1}
-          itemSize={slot}
-          itemAnimation={animateItem}
-          animation={springAnimation}
-          onSnapToItem={selectIndex}
-          progress={progress}
-          onConfigurePanGesture={configurePanGesture}
-          style={style('h-[440px] w-full')}
-        />
-
-        {packs.length > 1 ? (
-          <Pagination
-            count={packs.length}
+        <View className="pb-2">
+          <Carousel
+            key={carouselKeyFrom(packs)}
+            ref={carouselRef}
+            data={packs}
+            renderItem={renderItem}
+            keyExtractor={(pack) => pack.code}
+            defaultIndex={selectedIndex}
+            loop={packs.length > 1}
+            itemSize={slot}
+            itemAnimation={animateItem}
+            animation={springAnimation}
+            onSnapToItem={selectIndex}
             progress={progress}
-            containerStyle={style('self-center gap-1')}
-            dotStyle={style('h-1.5 w-1.5 rounded-full bg-icon-muted')}
-            activeDotStyle={style('w-5 bg-icon-default')}
+            onConfigurePanGesture={configurePanGesture}
+            style={style('h-[440px] w-full')}
           />
-        ) : null}
 
-        <View className="items-center gap-3 px-4">
+          {packs.length > 1 ? (
+            <Pagination
+              count={packs.length}
+              progress={progress}
+              containerStyle={style('self-center gap-1')}
+              dotStyle={style('h-1.5 w-1.5 rounded-full bg-icon-muted')}
+              activeDotStyle={style('w-5 bg-icon-default')}
+            />
+          ) : null}
+        </View>
+
+        <View className="items-center gap-2 px-4">
           <Text
             variant={TextVariant.HeadingLg}
             accessibilityRole="header"
@@ -409,7 +405,6 @@ function PackDetailContent({
       <PullIntervalsSection packType={pack.code} />
 
       <LandingSection
-        name="in-this-pack"
         title={strings('collectibles.pack_detail.in_this_pack')}
       />
     </View>
@@ -431,23 +426,17 @@ function PackDetailContent({
         testID={collectiblesTestIds.packDetailList}
       />
 
-      <View className="gap-2 border-t border-muted px-4 pt-3">
+      <View className="gap-2 border-t border-muted px-4 pt-4">
         {unavailable ? (
           <Text
             variant={TextVariant.BodySm}
             color={TextColor.TextAlternative}
             className="text-center"
-            testID={collectiblesTestIds.packDetailUnavailable}
           >
             {unavailable}
           </Text>
         ) : null}
-        <Button
-          isFullWidth
-          isDisabled={!canOpen}
-          onPress={openBuySheet}
-          testID={collectiblesTestIds.packDetailOpenButton}
-        >
+        <Button isFullWidth isDisabled={!canOpen} onPress={openBuySheet}>
           {strings('collectibles.packs.open_price', {
             price: formatCurrency(pack.priceUsd, 'USD', {
               maximumFractionDigits: 0,
@@ -504,7 +493,6 @@ export function PackDetailView({ packType }: Props) {
         <TabEmptyState
           className="mt-16 px-4"
           description={strings('collectibles.pack_detail.load_error')}
-          testID={collectiblesTestIds.packDetailError}
         />
       );
     }
@@ -513,7 +501,6 @@ export function PackDetailView({ packType }: Props) {
       <TabEmptyState
         className="mt-16 px-4"
         description={strings('collectibles.home.empty')}
-        testID={collectiblesTestIds.packDetailEmpty}
       />
     );
   };
@@ -522,7 +509,6 @@ export function PackDetailView({ packType }: Props) {
     <SafeAreaView
       edges={['bottom', 'left', 'right']}
       style={style('flex-1 bg-background-default')}
-      testID={collectiblesTestIds.packDetail}
     >
       <PackDetailHeader
         onLayout={onHeaderLayout}

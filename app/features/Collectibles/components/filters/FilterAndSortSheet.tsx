@@ -2,8 +2,9 @@ import React, { useState, type RefObject } from 'react';
 import {
   BottomSheetFooter,
   BottomSheetHeader,
-  FilterButton,
-  FilterButtonSize,
+  Button,
+  ButtonSize,
+  ButtonVariant,
   Text,
   TextVariant,
 } from '@metamask/design-system-react-native';
@@ -95,10 +96,14 @@ function FilterAndSortContent<Sort extends string>({
           </Text>
           <View className="flex-row flex-wrap justify-between gap-2">
             {priceRanges.map((priceRange) => (
-              <FilterButton
+              <Button
                 key={priceRange}
-                variant="secondary"
-                isSelected={draft.priceRange === priceRange}
+                variant={
+                  draft.priceRange === priceRange
+                    ? ButtonVariant.Primary
+                    : ButtonVariant.Secondary
+                }
+                size={ButtonSize.Sm}
                 accessibilityState={{
                   selected: draft.priceRange === priceRange,
                 }}
@@ -110,7 +115,7 @@ function FilterAndSortContent<Sort extends string>({
                       `collectibles.filter_and_sort.price_range.${priceRange}`,
                       priceLimits,
                     )}
-              </FilterButton>
+              </Button>
             ))}
           </View>
         </View>
@@ -126,21 +131,20 @@ function FilterAndSortContent<Sort extends string>({
                   const isSelected = draft.sort === sort;
 
                   return (
-                    <FilterButton
+                    <Button
                       key={sort}
-                      variant="secondary"
-                      size={FilterButtonSize.Md}
-                      isSelected={isSelected}
-                      accessibilityState={{ selected: isSelected }}
-                      className={`${sortButtonClassName} border ${
+                      variant={
                         isSelected
-                          ? 'border-border-default'
-                          : 'border-border-muted'
-                      }`}
+                          ? ButtonVariant.Primary
+                          : ButtonVariant.Secondary
+                      }
+                      size={ButtonSize.Md}
+                      accessibilityState={{ selected: isSelected }}
+                      className={sortButtonClassName}
                       onPress={() => setDraft({ ...draft, sort })}
                     >
                       {getSortLabel(sort)}
-                    </FilterButton>
+                    </Button>
                   );
                 })}
               </View>

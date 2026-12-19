@@ -20,6 +20,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 import {
   Carousel,
+  Pagination,
   type CarouselAnimation,
   type CarouselPanGesture,
   type CarouselRef,
@@ -119,7 +120,6 @@ export function PackCarouselItem({
       accessibilityLabel={pack.name}
       accessibilityState={{ selected: isFocused }}
       onPress={onPress}
-      testID={collectiblesTestIds.packCarouselPack(pack.code)}
     >
       {shouldRenderArtwork && (
         <Animated.View style={bobStyle}>
@@ -316,47 +316,53 @@ function PackCarouselContent({ packs }: Props) {
   );
 
   return (
-    <View testID={collectiblesTestIds.packCarousel}>
-      <Carousel
-        key={carouselKeyFrom(packs)}
-        ref={carouselRef}
-        data={packs}
-        renderItem={renderItem}
-        keyExtractor={keyExtractor}
-        defaultIndex={index}
-        loop
-        itemSize={slot}
-        itemAnimation={animateItem}
-        animation={springAnimation}
-        onSnapToItem={selectIndex}
-        progress={progress}
-        onConfigurePanGesture={configurePanGesture}
-        style={tw.style('h-[440px] w-full')}
-        testID={collectiblesTestIds.packCarouselCarousel}
-      />
-      <View className="items-center px-4 pt-2">
+    <View testID={collectiblesTestIds.packCarousel} className="gap-4">
+      <View className="pb-2">
+        <Carousel
+          key={carouselKeyFrom(packs)}
+          ref={carouselRef}
+          data={packs}
+          renderItem={renderItem}
+          keyExtractor={keyExtractor}
+          defaultIndex={index}
+          loop
+          itemSize={slot}
+          itemAnimation={animateItem}
+          animation={springAnimation}
+          onSnapToItem={selectIndex}
+          progress={progress}
+          onConfigurePanGesture={configurePanGesture}
+          style={tw.style('h-[440px] w-full')}
+        />
+
+        {packs.length > 1 ? (
+          <Pagination
+            count={packs.length}
+            progress={progress}
+            containerStyle={tw.style('self-center gap-1')}
+            dotStyle={tw.style('h-1.5 w-1.5 rounded-full bg-icon-muted')}
+            activeDotStyle={tw.style('w-5 bg-icon-default')}
+          />
+        ) : null}
+      </View>
+
+      <View className="items-center px-4">
         <Text
           variant={TextVariant.HeadingLg}
           accessibilityRole="header"
           numberOfLines={1}
-          testID={collectiblesTestIds.packCarouselName}
         >
           {pack.name}
         </Text>
-        <Text
-          variant={TextVariant.BodyXs}
-          color={TextColor.TextAlternative}
-          testID={collectiblesTestIds.packCarouselMeta}
-        >
+        <Text variant={TextVariant.BodyXs} color={TextColor.TextAlternative}>
           {pack.subtitle}
         </Text>
       </View>
-      <View className="px-4 pt-6">
+      <View className="px-4">
         <Button
           onPress={openCarouselPack}
           variant={ButtonVariant.Primary}
           isFullWidth
-          testID={collectiblesTestIds.packCarouselOpenButton}
         >
           {strings('collectibles.packs.open_price', {
             price: formatCurrency(pack.priceUsd, 'USD', {
@@ -365,7 +371,7 @@ function PackCarouselContent({ packs }: Props) {
           })}
         </Button>
       </View>
-      <View className="flex-row items-center justify-center gap-1 pt-4">
+      <View className="flex-row items-center justify-center gap-1">
         <Text variant={TextVariant.BodyXs} color={TextColor.TextAlternative}>
           {strings('collectibles.carousel.powered_by')}
         </Text>

@@ -177,7 +177,7 @@ export function PullIntervalsSection({ packType }: Props) {
       </Box>
 
       {completed.length ? (
-        <Box className="gap-3">
+        <Box className="gap-2">
           <Text variant={TextVariant.HeadingSm} accessibilityRole="header">
             {strings('collectibles.pack_detail.epic_hunt_chart_title', {
               count: completed.length,
