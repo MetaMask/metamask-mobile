@@ -181,7 +181,9 @@ export function usePerpsClosePositionValidation(
       if (isPartialClose && minimumOrderAmount !== undefined) {
         if (positionValue < minimumOrderAmount) {
           errors.push(
-            strings('perps.close_position.must_close_full_below_minimum'),
+            strings('perps.close_position.must_close_full_below_minimum', {
+              minimum: formatPerpsFiat(minimumOrderAmount, { symbol: false }),
+            }),
           );
         }
         // Check minimum for partial closes (not for 100% closes)
