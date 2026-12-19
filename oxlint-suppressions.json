@@ -23516,20 +23516,6 @@
       "count": 2
     }
   },
-  "scripts/attempt-audit-fix.ts": {
-    "typescript/no-base-to-string": {
-      "count": 1
-    },
-    "typescript/prefer-nullish-coalescing": {
-      "count": 15
-    },
-    "typescript/prefer-optional-chain": {
-      "count": 1
-    },
-    "typescript/restrict-template-expressions": {
-      "count": 2
-    }
-  },
   "scripts/build-announce/add-test-plan.ts": {
     "typescript/prefer-nullish-coalescing": {
       "count": 2
@@ -23563,14 +23549,6 @@
       "count": 1
     }
   },
-  "scripts/collect-audit-advisories.ts": {
-    "typescript/prefer-nullish-coalescing": {
-      "count": 1
-    },
-    "typescript/prefer-optional-chain": {
-      "count": 1
-    }
-  },
   "scripts/eslint-predict-boundary-zones.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 5
@@ -23579,14 +23557,6 @@
   "scripts/lighter-wasm-wrapper.test.ts": {
     "typescript/promise-function-async": {
       "count": 7
-    }
-  },
-  "scripts/slack-audit-notification.ts": {
-    "typescript/prefer-nullish-coalescing": {
-      "count": 10
-    },
-    "typescript/prefer-optional-chain": {
-      "count": 1
     }
   },
   "scripts/slack-nightly-build-notification.ts": {
