@@ -21,9 +21,9 @@ import {
 
 export function ActivityDetailsPerpsVenueRow({
   providerId,
-}: {
+}: Readonly<{
   providerId?: PerpsProviderType;
-}) {
+}>): React.JSX.Element | null {
   if (!providerId) {
     return null;
   }
@@ -56,11 +56,11 @@ export function ActivityDetailsPerpsMetadata({
   item,
   isDeposit,
   providerId,
-}: {
+}: Readonly<{
   item: PerpsActivityListItem;
   isDeposit: boolean;
   providerId?: PerpsProviderType;
-}) {
+}>): React.JSX.Element {
   const selectedAccount = useSelector(
     selectSelectedAccountGroupEvmInternalAccount,
   );

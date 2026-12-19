@@ -29,10 +29,7 @@ import {
 import { ActivityDetailsSelectorsIDs } from '../../ActivityDetails.testIds';
 import { ActivityDetailsPerpsExplorerButton } from './ActivityDetailsPerpsExplorerButton';
 import { ActivityDetailsPerpsHero } from './ActivityDetailsPerpsHero';
-import {
-  ActivityDetailsPerpsMetadata,
-  ActivityDetailsPerpsVenueRow,
-} from './ActivityDetailsPerpsMetadata';
+import { ActivityDetailsPerpsVenueRow } from './ActivityDetailsPerpsMetadata';
 import {
   formatPerpsFiat,
   formatPerpsOrderFee,

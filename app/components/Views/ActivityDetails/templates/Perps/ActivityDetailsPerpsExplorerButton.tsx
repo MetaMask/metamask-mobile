@@ -12,10 +12,10 @@ import { useActivityBlockExplorer } from '../../hooks/useActivityBlockExplorer';
 export function ActivityDetailsPerpsExplorerButton({
   providerId,
   transactionTarget,
-}: {
+}: Readonly<{
   providerId?: PerpsProviderType;
   transactionTarget?: { chainId: string; hash: string };
-}) {
+}>): React.JSX.Element {
   const selectedAccount = useSelector(
     selectSelectedAccountGroupEvmInternalAccount,
   );

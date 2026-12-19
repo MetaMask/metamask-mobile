@@ -1122,6 +1122,12 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
       </View>
     );
 
+    const perpsListEmptyComponent = isRelevantActivityLoading
+      ? renderInitialLoading
+      : perpsHistoryWarnings.length === 0
+        ? renderEmptyList
+        : undefined;
+
     const shouldShowTransactionList =
       !isRelevantActivityLoading && data.length > 0;
     const items = shouldShowTransactionList ? groupedData : [];
@@ -1248,13 +1254,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
                       keyExtractor={generateGroupedKey}
                       getItemType={getGroupedItemType}
                       ListHeaderComponent={activityListHeader}
-                      ListEmptyComponent={
-                        isRelevantActivityLoading
-                          ? renderInitialLoading
-                          : perpsHistoryWarnings.length === 0
-                            ? renderEmptyList
-                            : undefined
-                      }
+                      ListEmptyComponent={perpsListEmptyComponent}
                       ListFooterComponent={footerComponent}
                       maintainVisibleContentPosition={{
                         autoscrollToTopThreshold: 100,

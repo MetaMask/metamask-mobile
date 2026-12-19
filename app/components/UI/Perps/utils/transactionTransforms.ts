@@ -989,7 +989,7 @@ export function transformFundingToTransactions(
     const isPositive = BigNumber(amountUsd).isGreaterThan(0);
 
     return {
-      id: `funding-${providerId ? `${providerId}-` : ''}${timestamp}-${symbol}`,
+      id: ['funding', providerId, timestamp, symbol].filter(Boolean).join('-'),
       ...(providerId && { providerId }),
       type: 'funding',
       category: 'funding_fee',
