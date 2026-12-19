@@ -2,6 +2,7 @@ import { BigNumber } from 'bignumber.js';
 import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
 import {
   TransactionMeta,
+  type TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
 import type { CaipChainId } from '@metamask/utils';
@@ -45,9 +46,11 @@ import { getTokenTransferData } from '../../../Views/confirmations/utils/transac
 import { parseStandardTokenTransactionData } from '../../../Views/confirmations/utils/transaction';
 import { calcTokenAmount } from '../../../../util/transactions';
 import {
-  PERPS_LIGHTER_DEPOSIT_TYPES,
-  PERPS_LIGHTER_WITHDRAW_TYPES,
+  PERPS_ALL_DEPOSIT_TYPES,
+  PERPS_WITHDRAW_TYPES,
 } from '../../../../util/transactions/perps';
+import { PROVIDER_CONFIG } from '../constants/perpsConfig';
+import { perpsProviderSelectionForType } from '../../../Views/confirmations/utils/perps-lighter-transaction-type';
 import { ARBITRUM_USDC } from '../../../Views/confirmations/constants/perps';
 import {
   LIGHTER_USDC_DECIMALS,
@@ -464,6 +467,7 @@ export function mergeOrderFills(
 }
 
 export interface WithdrawalRequest {
+  providerId?: PerpsProviderType;
   id: string;
   timestamp: number;
   amount: string;
@@ -980,12 +984,13 @@ export function transformFundingToTransactions(
   funding: Funding[],
 ): PerpsTransaction[] {
   return funding.map((fundingItem) => {
-    const { symbol, amountUsd, rate, timestamp } = fundingItem;
+    const { symbol, amountUsd, rate, timestamp, providerId } = fundingItem;
 
     const isPositive = BigNumber(amountUsd).isGreaterThan(0);
 
     return {
-      id: `funding-${timestamp}-${symbol}`,
+      id: ['funding', providerId, timestamp, symbol].filter(Boolean).join('-'),
+      ...(providerId && { providerId }),
       type: 'funding',
       category: 'funding_fee',
       title: `${isPositive ? 'Received' : 'Paid'} funding fee`,
@@ -1014,7 +1019,8 @@ export function transformUserHistoryToTransactions(
   return userHistory
     .filter((item) => item.status === 'completed')
     .map((item) => {
-      const { id, timestamp, type, amount, asset, txHash, status } = item;
+      const { id, timestamp, type, amount, asset, txHash, status, providerId } =
+        item;
 
       const isDeposit = type === 'deposit';
 
@@ -1040,7 +1046,8 @@ export function transformUserHistoryToTransactions(
           });
 
       return {
-        id: `${type}-${id}`,
+        id: `${type}-${providerId ? `${providerId}-` : ''}${id}`,
+        ...(providerId && { providerId }),
         type: isDeposit ? 'deposit' : 'withdrawal',
         category: isDeposit ? 'deposit' : 'withdrawal',
         title,
@@ -1125,6 +1132,14 @@ function resolveLighterDepositAmount(tx: TransactionMeta): BigNumber {
   return amountBN.isFinite() && amountBN.gt(0) ? amountBN : new BigNumber(0);
 }
 
+function walletFundsProvider(
+  tx: TransactionMeta,
+  types: TransactionType[],
+): PerpsProviderType | undefined {
+  const type = types.find((candidate) => hasTransactionType(tx, [candidate]));
+  return type && perpsProviderSelectionForType(type);
+}
+
 /**
  * Transform wallet TransactionMeta (perpsDeposit / perpsDepositAndOrder) to PerpsTransaction format.
  * Ensures wallet-originated perps deposits appear in the Perps activity Deposits tab.
@@ -1135,7 +1150,8 @@ export function transformWalletPerpsDepositsToTransactions(
   transactions: TransactionMeta[],
 ): PerpsTransaction[] {
   return transactions.map((tx) => {
-    const isLighter = hasTransactionType(tx, PERPS_LIGHTER_DEPOSIT_TYPES);
+    const providerId = walletFundsProvider(tx, PERPS_ALL_DEPOSIT_TYPES);
+    const isLighter = providerId === PROVIDER_CONFIG.LighterProvider;
     const amountBN = isLighter
       ? resolveLighterDepositAmount(tx)
       : getErc20TransferAmount(tx);
@@ -1160,6 +1176,7 @@ export function transformWalletPerpsDepositsToTransactions(
 
     return {
       id: `wallet-deposit-${tx.id}`,
+      providerId,
       type: 'deposit' as const,
       category: 'deposit' as const,
       title,
@@ -1210,6 +1227,7 @@ export function transformWithdrawalRequestsToTransactions(
 
     return {
       id,
+      ...(request.providerId && { providerId: request.providerId }),
       type: 'withdrawal' as const,
       category: 'withdrawal' as const,
       title,
@@ -1251,13 +1269,15 @@ export function walletPerpsWithdrawalsToRequests(
             calcTokenAmount(amountWei, ARBITRUM_USDC.decimals).toString(),
           )
         : new BigNumber(0);
+    const providerId = walletFundsProvider(tx, PERPS_WITHDRAW_TYPES);
     const chainId =
-      tx.chainId && hasTransactionType(tx, PERPS_LIGHTER_WITHDRAW_TYPES)
+      tx.chainId && providerId === PROVIDER_CONFIG.LighterProvider
         ? toEvmCaipChainId(tx.chainId)
         : undefined;
 
     return {
       id: `wallet-withdrawal-${tx.id}`,
+      providerId,
       timestamp: tx.time ?? 0,
       amount: amountBN.toFixed(2),
       asset: ARBITRUM_USDC.symbol,

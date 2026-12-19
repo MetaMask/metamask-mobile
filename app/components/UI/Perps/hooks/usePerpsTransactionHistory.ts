@@ -187,7 +187,11 @@ export const usePerpsTransactionHistory = ({
         // switching. forceRefresh bypasses the cache for pull-to-refresh.
         // One failing leg (e.g. a venue's order history in aggregated mode)
         // must not blank the other legs.
-        const { fills, orders, funding } = await settleHistoryLegs(
+        const {
+          fills = [],
+          orders = [],
+          funding = [],
+        } = await settleHistoryLegs(
           {
             fills: controller.getOrderFills(
               { accountId, aggregateByTime: false },

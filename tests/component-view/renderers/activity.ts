@@ -1,6 +1,7 @@
 import '../mocks';
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { useRoute } from '@react-navigation/native';
 import renderWithProvider, {
   type DeepPartial,
 } from '../../../app/util/test/renderWithProvider';
@@ -15,17 +16,23 @@ import PerpsActivityFilterSheet from '../../../app/components/Views/ActivityScre
 import ActivityNetworkFilterSheet from '../../../app/components/Views/ActivityScreen/components/ActivityNetworkFilterSheet';
 import { HardwareWalletProvider } from '../../../app/core/HardwareWallet/HardwareWalletProvider';
 import {
+  createRouteNameAndParamsProbe,
   createRouteParamsProbe,
   getRouteProbeTestId,
   QueryClientBoundary,
   renderComponentViewScreen,
   renderScreenWithRoutes,
 } from '../render';
-import { initialStateActivityWithRedesignEnabled } from '../presets/activity';
+import {
+  buildActivityCvPerpsOverviewEngineSeed,
+  initialStateActivityWithRedesignEnabled,
+} from '../presets/activity';
 import type { ActivityDetailsParams } from '../../../app/components/Views/ActivityDetails/ActivityDetails.types';
 import type { ActivityListItem } from '../../../app/util/activity-adapters';
+import type { ActivityTypeFilter } from '../../../app/components/Views/ActivityScreen/types';
 import { getActivityDetailsRoute } from '../../../app/components/Views/ActivityList/getActivityDetailsRoute';
 import { Text } from 'react-native';
+import Engine from '../../../app/core/Engine';
 
 interface RenderActivityScreenViewOptions {
   overrides?: DeepPartial<RootState>;
@@ -41,6 +48,8 @@ interface RenderActivityScreenViewWithRoutesOptions
 interface RenderActivityListViewOptions {
   overrides?: DeepPartial<RootState>;
   state?: DeepPartial<RootState>;
+  /** Forwarded as a route param so the list renders that type filter. */
+  typeFilter?: ActivityTypeFilter;
 }
 
 interface RenderActivityListViewWithRoutesOptions
@@ -64,10 +73,14 @@ function ActivityScreenWithProviders() {
 }
 
 function ActivityListWithProviders() {
+  const route = useRoute();
+  const typeFilter = (
+    route.params as { typeFilter?: ActivityTypeFilter } | undefined
+  )?.typeFilter;
   return React.createElement(
     HardwareWalletProvider,
     null,
-    React.createElement(ActivityList),
+    React.createElement(ActivityList, { typeFilter }),
   );
 }
 
@@ -197,6 +210,7 @@ export function renderActivityListView(
     ActivityListWithProviders,
     { name: Routes.TRANSACTIONS_VIEW },
     { state },
+    options.typeFilter ? { typeFilter: options.typeFilter } : undefined,
   );
 }
 
@@ -210,6 +224,7 @@ export function renderActivityListViewWithRoutes(
     { name: Routes.TRANSACTIONS_VIEW },
     options.extraRoutes,
     { state },
+    options.typeFilter ? { typeFilter: options.typeFilter } : undefined,
   );
 }
 
@@ -231,7 +246,10 @@ export function renderActivityDetailsView(
       },
       { name: Routes.BRIDGE.MODALS.TRANSACTION_DETAILS_BLOCK_EXPLORER },
       { name: Routes.PERPS.ROOT },
-      { name: Routes.WEBVIEW.MAIN },
+      {
+        name: Routes.WEBVIEW.MAIN,
+        Component: createRouteNameAndParamsProbe(Routes.WEBVIEW.MAIN),
+      },
       ...(options.extraRoutes ?? []),
     ],
     { state },
@@ -278,3 +296,45 @@ export function getActivityDetailsViewParams(
   }
   return params;
 }
+
+export interface PerpsControllerOverviewStubs {
+  getActiveProvider: jest.Mock;
+  getActiveProviderOrNull: jest.Mock;
+  getOrderFills: jest.Mock;
+  getOrders: jest.Mock;
+  getFunding: jest.Mock;
+}
+
+/**
+ * Stubs `Engine.context.PerpsController` with the Activity CV perps overview
+ * seed so activity tests can render ledger deposit/trade/funding rows.
+ * Call `restorePerpsOverviewEngine` in `finally`.
+ */
+export const stubPerpsOverviewEngine = () => {
+  const seed = buildActivityCvPerpsOverviewEngineSeed();
+  const perpsController = Engine.context
+    .PerpsController as unknown as PerpsControllerOverviewStubs;
+  const provider = {
+    ping: jest.fn().mockResolvedValue(true),
+    getUserHistory: jest.fn().mockResolvedValue(seed.userHistory),
+    getFunding: jest.fn().mockResolvedValue(seed.funding),
+    getOrderFills: jest.fn().mockResolvedValue(seed.fills),
+  };
+
+  perpsController.getActiveProvider.mockReturnValue(provider);
+  perpsController.getActiveProviderOrNull.mockReturnValue(provider);
+  perpsController.getOrderFills.mockResolvedValue(seed.fills);
+  perpsController.getOrders.mockResolvedValue(seed.orders);
+  perpsController.getFunding.mockResolvedValue(seed.funding);
+
+  return { perpsController, provider, seed };
+};
+
+export const restorePerpsOverviewEngine = (
+  perpsController: PerpsControllerOverviewStubs,
+) => {
+  perpsController.getActiveProviderOrNull.mockReturnValue(null);
+  perpsController.getOrderFills.mockResolvedValue([]);
+  perpsController.getOrders.mockResolvedValue([]);
+  perpsController.getFunding.mockResolvedValue([]);
+};

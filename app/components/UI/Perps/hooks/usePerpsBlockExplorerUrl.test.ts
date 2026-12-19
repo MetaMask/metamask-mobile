@@ -72,6 +72,20 @@ describe('usePerpsBlockExplorerUrl', () => {
       expect(mockController.getBlockExplorerUrl).toHaveBeenCalledWith('0xabc');
     });
 
+    it('requests the explorer for the row venue without switching the active provider', () => {
+      const addressUrl = 'https://app.lighter.xyz/explorer/accounts/0xabc';
+      mockController.getBlockExplorerUrl.mockReturnValue(addressUrl);
+      const { result } = renderHook(() => usePerpsBlockExplorerUrl());
+
+      const url = result.current.getExplorerUrl('0xabc', 'lighter');
+
+      expect(url).toBe(addressUrl);
+      expect(mockController.getBlockExplorerUrl).toHaveBeenCalledWith({
+        address: '0xabc',
+        providerId: 'lighter',
+      });
+    });
+
     it('should use defaultAddress when no address provided', () => {
       const defaultAddress = '0xdef';
       const addressUrl = 'https://app.hyperliquid.xyz/explorer/address/0xdef';

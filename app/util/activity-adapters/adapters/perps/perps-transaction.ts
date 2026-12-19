@@ -235,8 +235,12 @@ export function mapPerpsTransaction({
       chainId: resolvedChainId,
       status: mapDepositWithdrawalStatus(dw.status),
       timestamp,
+      // Venue ledger ids are already venue-scoped by the transform, so the
+      // on-chain hash stays the row identity and still dedupes with the
+      // wallet/API copy of the same deposit.
       hash: dw.txHash || id,
       data: {
+        ...perpsProviderId,
         token: {
           ...toAssetToken(
             String(dw.amountNumber),
@@ -262,6 +266,7 @@ export function mapPerpsTransaction({
       timestamp,
       hash: id,
       data: {
+        ...perpsProviderId,
         token: toToken(f.feeNumber, direction, quoteAsset),
         // Market the funding accrued on (e.g. BTC) — rows render it as the
         // subtitle. No amount: funding is denominated in the quote currency.

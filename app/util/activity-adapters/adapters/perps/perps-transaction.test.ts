@@ -16,6 +16,8 @@ import {
   getPerpsActivityMappingIds,
   mapPerpsTransaction,
 } from './perps-transaction';
+import { mergeActivityItems } from '../dedup';
+import type { ActivityListItem } from '../../types';
 
 const ARBITRUM: CaipChainId = 'eip155:42161';
 
@@ -380,6 +382,57 @@ describe('mapPerpsTransaction', () => {
         chainId: ARBITRUM,
       });
       expect(result?.hash).toBe('tx-1');
+    });
+
+    it('falls back to the venue-scoped id when a venue ledger row has no tx hash', () => {
+      const completed = depositTx('completed');
+      const dw = completed.depositWithdrawal;
+      if (!dw) {
+        throw new Error('test fixture missing depositWithdrawal');
+      }
+      const result = mapPerpsTransaction({
+        transaction: {
+          ...completed,
+          id: 'deposit-lighter-ledger-1',
+          providerId: 'lighter',
+          depositWithdrawal: { ...dw, txHash: '' },
+        },
+        chainId: ARBITRUM,
+      });
+      expect(result?.hash).toBe('deposit-lighter-ledger-1');
+    });
+
+    it('keeps the on-chain hash for a venue ledger deposit so it dedupes with the wallet/API copy', () => {
+      const hash = `0x${'a'.repeat(64)}`;
+      const completed = depositTx('completed');
+      const dw = completed.depositWithdrawal;
+      if (!dw) {
+        throw new Error('test fixture missing depositWithdrawal');
+      }
+      const mapped = mapPerpsTransaction({
+        transaction: {
+          ...completed,
+          id: 'deposit-hyperliquid-ledger-1',
+          providerId: 'hyperliquid',
+          depositWithdrawal: { ...dw, txHash: hash },
+        },
+        chainId: ARBITRUM,
+      });
+      if (!mapped) {
+        throw new Error('expected deposit to map');
+      }
+      expect(mapped.hash).toBe(hash);
+
+      const apiCopy = {
+        type: 'send',
+        chainId: ARBITRUM,
+        status: 'success',
+        timestamp: base.timestamp,
+        hash,
+        data: {},
+      } as unknown as ActivityListItem;
+
+      expect(mergeActivityItems([], [apiCopy], [], [mapped])).toEqual([mapped]);
     });
   });
 
