@@ -30,7 +30,7 @@ export interface PerpsNotificationTooltipProps {
  *
  * Shows when:
  * - User has never placed a successful perps order before
- * - Perps notifications are currently disabled
+ * - Device registration or OS push permission is missing
  * - A successful order was just placed
  */
 const PerpsNotificationTooltip = ({
@@ -40,6 +40,7 @@ const PerpsNotificationTooltip = ({
 }: PerpsNotificationTooltipProps) => {
   const {
     isVisible,
+    isCheckingPush,
     shouldShowTooltip,
     showTooltip,
     hideTooltip,
@@ -67,12 +68,11 @@ const PerpsNotificationTooltip = ({
     let timeoutId: NodeJS.Timeout | undefined;
 
     // Prevent processing the same order success multiple times
-    if (orderSuccess && processedOrderSuccessRef.current) {
+    if (isCheckingPush || (orderSuccess && processedOrderSuccessRef.current)) {
       return;
     }
 
     if (orderSuccess && shouldShowTooltip) {
-      processedOrderSuccessRef.current = true;
       DevLogger.log(
         'PerpsNotificationTooltip: First order success, showing tooltip',
         {
@@ -82,6 +82,7 @@ const PerpsNotificationTooltip = ({
         },
       );
       timeoutId = setTimeout(() => {
+        processedOrderSuccessRef.current = true;
         showTooltip();
       }, 3000);
     } else if (orderSuccess) {
@@ -105,6 +106,7 @@ const PerpsNotificationTooltip = ({
     };
   }, [
     orderSuccess,
+    isCheckingPush,
     shouldShowTooltip,
     showTooltip,
     markFirstOrderCompleted,

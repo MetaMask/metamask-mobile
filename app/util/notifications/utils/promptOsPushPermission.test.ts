@@ -5,27 +5,29 @@ import NotificationService, {
   isPushPermissionGranted,
   isPushPermissionPromptable,
   requestPushPermissions,
-} from '../../../../util/notifications/services/NotificationService';
-import Logger from '../../../../util/Logger';
+} from '../services/NotificationService';
+import { notifyOsPushPermissionChanged } from './push-notification-os-permission-sync';
+import Logger from '../../Logger';
 import {
   canShowOsPushPermissionDialog,
   LEAVE_FOREGROUND_TIMEOUT_MS,
   promptOsPushPermissionIfNeeded,
 } from './promptOsPushPermission';
 
-jest.mock('../../../../util/Logger');
+jest.mock('../../Logger');
 
-jest.mock(
-  '../../../../util/notifications/services/NotificationService',
-  () => ({
-    __esModule: true,
-    default: { requestPushNotificationsPermission: jest.fn() },
-    canOsPromptForPushPermission: jest.fn(),
-    isPushPermissionGranted: jest.fn(),
-    isPushPermissionPromptable: jest.fn(),
-    requestPushPermissions: jest.fn(),
-  }),
-);
+jest.mock('./push-notification-os-permission-sync', () => ({
+  notifyOsPushPermissionChanged: jest.fn(),
+}));
+
+jest.mock('../services/NotificationService', () => ({
+  __esModule: true,
+  default: { requestPushNotificationsPermission: jest.fn() },
+  canOsPromptForPushPermission: jest.fn(),
+  isPushPermissionGranted: jest.fn(),
+  isPushPermissionPromptable: jest.fn(),
+  requestPushPermissions: jest.fn(),
+}));
 
 describe('promptOsPushPermissionIfNeeded', () => {
   beforeEach(() => {
@@ -56,6 +58,43 @@ describe('promptOsPushPermissionIfNeeded', () => {
     await expect(promptOsPushPermissionIfNeeded()).resolves.toBe(true);
 
     expect(requestPushPermissions).toHaveBeenCalledTimes(1);
+    expect(notifyOsPushPermissionChanged).toHaveBeenCalledTimes(1);
+    expect(
+      NotificationService.requestPushNotificationsPermission,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('routes Android 13+ to the Settings alert once the OS prompt was already requested', async () => {
+    const originalPlatform = Platform.OS;
+    Platform.OS = 'android';
+    try {
+      jest.mocked(isPushPermissionGranted).mockResolvedValue(false);
+      jest
+        .mocked(NotificationService.requestPushNotificationsPermission)
+        .mockResolvedValue(false);
+
+      await expect(
+        promptOsPushPermissionIfNeeded({ hasRequestedOsPrompt: true }),
+      ).resolves.toBe(false);
+
+      expect(requestPushPermissions).not.toHaveBeenCalled();
+      expect(
+        NotificationService.requestPushNotificationsPermission,
+      ).toHaveBeenCalledTimes(1);
+    } finally {
+      Platform.OS = originalPlatform;
+    }
+  });
+
+  it('skips the Settings alert when promptMode is dialog-only', async () => {
+    jest.mocked(isPushPermissionGranted).mockResolvedValue(false);
+    jest.mocked(isPushPermissionPromptable).mockResolvedValue(false);
+
+    await expect(
+      promptOsPushPermissionIfNeeded({ promptMode: 'dialog-only' }),
+    ).resolves.toBe(false);
+
+    expect(requestPushPermissions).not.toHaveBeenCalled();
     expect(
       NotificationService.requestPushNotificationsPermission,
     ).not.toHaveBeenCalled();

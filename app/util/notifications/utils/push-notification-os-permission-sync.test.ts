@@ -7,7 +7,10 @@ import { isNotificationsFeatureEnabled } from '../constants';
 import { isPushPermissionGranted } from '../services/NotificationService';
 import { mmStorage } from '../settings';
 import { STORAGE_IDS } from '../settings/storage/constants';
-import { syncPushNotificationOsPermission } from './push-notification-os-permission-sync';
+import {
+  subscribeOsPushPermissionChanged,
+  syncPushNotificationOsPermission,
+} from './push-notification-os-permission-sync';
 
 jest.mock('../../analytics/analytics', () => ({
   __esModule: true,
@@ -254,5 +257,18 @@ describe('syncPushNotificationOsPermission', () => {
     setPushRegistrationState({ isPushEnabled: false, fcmToken: '' });
     await syncPushNotificationOsPermission();
     expect(mockEnablePushNotifications).not.toHaveBeenCalled();
+  });
+
+  it('notifies subscribers on sync completion and stops after unsubscribe', async () => {
+    const listener = jest.fn();
+    const unsubscribe = subscribeOsPushPermissionChanged(listener);
+    mockIsPushPermissionGranted.mockResolvedValue(true);
+
+    await syncPushNotificationOsPermission();
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    unsubscribe();
+    await syncPushNotificationOsPermission();
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 });

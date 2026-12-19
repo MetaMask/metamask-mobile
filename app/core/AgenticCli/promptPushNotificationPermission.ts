@@ -1,7 +1,4 @@
-import {
-  selectIsMetamaskNotificationsEnabled,
-  selectIsMetaMaskPushNotificationsEnabled,
-} from '../../selectors/notifications';
+import { selectIsDevicePushRegistered } from '../../selectors/notifications';
 import { store } from '../../store';
 import { isNotificationsFeatureEnabled } from '../../util/notifications/constants';
 import { getPushPermissionStatus } from '../../util/notifications/services/NotificationService';
@@ -15,7 +12,7 @@ import { emitCliLoginPushNudge } from './cliLoginPushNudgeSignal';
  * (MMAI-925).
  *
  * When we should nudge, this emits a signal that a mounted React listener
- * ({@link CliLoginPushNudgeListener}) turns into a non-blocking toast with a
+ * ({@link CliLoginPushNudgeListener}) turns into a bottom sheet with a
  * "Turn on" action. The nudge is skipped when the notifications feature is
  * disabled or when MetaMask in-app notifications, native push, and push
  * registration are all fully enabled.
@@ -29,14 +26,10 @@ export async function maybePromptPushPermissionAfterCliLogin(): Promise<void> {
       return;
     }
 
-    const state = store.getState();
     const nativePushStatus = await getPushPermissionStatus();
     if (
       !shouldShowCliLoginPushNudge({
-        isMetamaskNotificationsEnabled:
-          selectIsMetamaskNotificationsEnabled(state),
-        isMetaMaskPushNotificationsEnabled:
-          selectIsMetaMaskPushNotificationsEnabled(state),
+        isDevicePushRegistered: selectIsDevicePushRegistered(store.getState()),
         nativePushStatus,
       })
     ) {
