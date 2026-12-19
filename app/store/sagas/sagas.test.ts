@@ -193,8 +193,8 @@ jest.mock('../../core/WalletConnect/WalletConnectV2', () => ({
 jest.mock('../../core/Authentication', () => ({
   __esModule: true,
   default: {
-    unlockWallet: jest.fn().mockResolvedValue(undefined),
-    tryBiometricUnlock: jest.fn().mockResolvedValue(undefined),
+    unlockWallet: jest.fn().mockResolvedValue('unlocked'),
+    tryBiometricUnlock: jest.fn().mockResolvedValue('unlocked'),
     lockApp: jest.fn().mockResolvedValue(undefined),
     checkIsSeedlessPasswordOutdated: jest.fn().mockResolvedValue(false),
   },
