@@ -9,6 +9,13 @@ import { SEAL_PERCENT_ICON_SIZE } from './SealPercentIcon';
 const CAPTION_TEST_ID = 'perps-fee-caption';
 
 const ENGLISH_PROMO_TEMPLATES: Record<string, string> = {
+  'perps.trade_sheet.includes_fee': 'Includes {{feePercentage}}% fee',
+  'perps.trade_sheet.includes_fee_with_orange':
+    'Includes {{feePercentage}}% fee with Orange',
+  'perps.trade_sheet.includes_fee_with_bridge':
+    'Includes {{feePercentage}}% fee + {{bridgeFee}} bridge fee',
+  'perps.trade_sheet.includes_fee_with_bridge_with_orange':
+    'Includes {{feePercentage}}% fee + {{bridgeFee}} bridge fee with Orange',
   'perps.trade_sheet.includes_fee_after_promo':
     'Includes {{originalFeePercentage}}% {{feePercentage}}% fee after promo',
   'perps.trade_sheet.includes_fee_after_promo_with_bridge':
@@ -156,6 +163,52 @@ describe('PerpsFeeCaption', () => {
     );
     expect(screen.queryByText('0.063%')).toBeOnTheScreen();
     expect(screen.queryByLabelText(/was/)).not.toBeOnTheScreen();
+  });
+
+  it('ends a member fee sentence with Orange', () => {
+    render(
+      <PerpsFeeCaption
+        testID={CAPTION_TEST_ID}
+        feePercentage="0.045"
+        feeDiscountPercentage={15}
+        feeDiscountKind="member"
+      />,
+    );
+
+    expect(screen.getByTestId(CAPTION_TEST_ID)).toHaveTextContent(
+      'Includes 0.045% fee with Orange',
+    );
+    expect(screen.queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
+  });
+
+  it('ends a member fee sentence with Orange when a bridge fee is present', () => {
+    render(
+      <PerpsFeeCaption
+        testID={CAPTION_TEST_ID}
+        feePercentage="0.045"
+        bridgeFee="$0.50"
+        feeDiscountPercentage={15}
+        feeDiscountKind="member"
+      />,
+    );
+
+    expect(screen.getByTestId(CAPTION_TEST_ID)).toHaveTextContent(
+      'Includes 0.045% fee + $0.50 bridge fee with Orange',
+    );
+  });
+
+  it('ends a member fee sentence with Orange when the discount percent is missing', () => {
+    render(
+      <PerpsFeeCaption
+        testID={CAPTION_TEST_ID}
+        feePercentage="0.045"
+        feeDiscountKind="member"
+      />,
+    );
+
+    expect(screen.getByTestId(CAPTION_TEST_ID)).toHaveTextContent(
+      'Includes 0.045% fee with Orange',
+    );
   });
 
   it('keeps the bridge fee in the discounted-only sentence', () => {

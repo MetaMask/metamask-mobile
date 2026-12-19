@@ -14,7 +14,7 @@ import SealPercentIcon, { SEAL_PERCENT_ICON_SIZE } from './SealPercentIcon';
 interface PerpsFeeDiscountLabelProps {
   feeDiscountPercentage?: number;
   feeDiscountKind?: PerpsFeeDiscountKind;
-  /** Promo seal size in px. Ignored for VIP and member badges. */
+  /** Promo seal size in px. Ignored for the VIP badge. */
   iconSize?: number;
   /**
    * Spoken name for the promo seal. Omit when nearby text already says the
@@ -33,10 +33,12 @@ const PerpsFeeDiscountLabel = ({
     return null;
   }
 
-  if (feeDiscountKind === 'member' || feeDiscountKind === 'vip') {
-    return (
-      <MembershipVipBadge hasProEntitlement={feeDiscountKind === 'member'} />
-    );
+  if (feeDiscountKind === 'member') {
+    return null;
+  }
+
+  if (feeDiscountKind === 'vip') {
+    return <MembershipVipBadge />;
   }
 
   if (feeDiscountKind === 'promotional') {

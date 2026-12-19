@@ -24,6 +24,16 @@ import { formatTokenAmount } from '../../utils/currencyUtils';
 import { multiplyAmountByCount } from '../../utils/recurringConfirmTotals';
 import type { EIP7702UpgradeFee } from '../../hooks/useEIP7702UpgradeFee';
 
+jest.mock('../../../shared/MembershipVipBadge/MembershipVipBadge', () => {
+  const MockReact = jest.requireActual('react');
+  const { View } = jest.requireActual('react-native');
+  return {
+    __esModule: true,
+    default: () =>
+      MockReact.createElement(View, { testID: 'rewards-vip-badge' }),
+  };
+});
+
 jest.mock('@metamask/design-system-react-native', () => {
   const actual = jest.requireActual('@metamask/design-system-react-native');
   const ReactModule = jest.requireActual('react');
@@ -62,10 +72,6 @@ jest.mock('../../hooks/useHasSufficientGas', () => ({
 
 jest.mock('../../hooks/useBridgeSession', () => ({
   useBridgeSession: jest.fn(),
-}));
-
-jest.mock('../../../Rewards/hooks/useVipTier', () => ({
-  useVipTier: () => null,
 }));
 
 function buildState(
@@ -168,6 +174,34 @@ function renderSheet({
 
 const flattenStyle = (node: { props: Record<string, unknown> }) =>
   StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>);
+
+function mockSubscriptionQuote(quoteBpsFee: number, baseBpsFee = 87.5) {
+  jest
+    .mocked(useBridgeQuoteDataContext as unknown as jest.Mock)
+    .mockImplementation(() => ({
+      ...mockUseBridgeQuoteData,
+      destTokenAmount: '24.44',
+      formattedQuoteData: {
+        ...mockUseBridgeQuoteData.formattedQuoteData,
+        networkFee: '$1.23',
+      },
+      activeQuote: {
+        ...mockQuoteWithMetadata,
+        quote: {
+          ...mockQuoteWithMetadata.quote,
+          feeData: {
+            metabridge: [
+              {
+                quoteBpsFee,
+                baseBpsFee,
+                discountType: 'subscription',
+              },
+            ],
+          },
+        },
+      },
+    }));
+}
 
 describe('RecurringConfirmOrderSheet', () => {
   beforeEach(() => {
@@ -755,7 +789,27 @@ describe('RecurringConfirmOrderSheet', () => {
     );
   });
 
-  it('shows the Member badge and no-fee copy for a subscription discount', () => {
+  it('shows the no-fee Orange line and no badge when the subscription fee is fully discounted', () => {
+    mockSubscriptionQuote(0.004156);
+
+    const { getByTestId, queryByTestId } = renderSheet();
+    const disclaimer = getByTestId(
+      RecurringConfirmOrderSheetSelectorsIDs.FEE_DISCLAIMER,
+    );
+
+    expect(queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
+    expect(queryByTestId('rewards-vip-badge')).not.toBeOnTheScreen();
+    expect(queryByTestId('rewards-discount-badge')).not.toBeOnTheScreen();
+    expect(disclaimer).toHaveTextContent(
+      strings('bridge.no_mm_fee_with_orange'),
+    );
+    expect(disclaimer).not.toHaveTextContent(
+      strings('bridge.fee_percentage', { feePercentage: 0.875 }),
+    );
+    expect(disclaimer).not.toHaveTextContent('No fees with Orange');
+  });
+
+  it('shows the VIP badge for a VIP discount', () => {
     jest
       .mocked(useBridgeQuoteDataContext as unknown as jest.Mock)
       .mockImplementation(() => ({
@@ -772,9 +826,9 @@ describe('RecurringConfirmOrderSheet', () => {
             feeData: {
               metabridge: [
                 {
-                  quoteBpsFee: 0.004156,
+                  quoteBpsFee: 43.5,
                   baseBpsFee: 87.5,
-                  discountType: 'subscription',
+                  discountType: 'vip',
                 },
               ],
             },
@@ -784,18 +838,48 @@ describe('RecurringConfirmOrderSheet', () => {
 
     const { getByTestId, queryByTestId } = renderSheet();
 
-    expect(getByTestId('rewards-member-badge')).toHaveTextContent(
-      strings('rewards.pro_member_badge_label'),
-    );
+    expect(getByTestId('rewards-vip-badge')).toBeOnTheScreen();
+    expect(queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
     expect(queryByTestId('rewards-discount-badge')).not.toBeOnTheScreen();
     expect(
       getByTestId(RecurringConfirmOrderSheetSelectorsIDs.FEE_DISCLAIMER),
     ).toHaveTextContent(
-      `${strings('rewards.pro_member_badge_label')}${strings('bridge.fee_percentage', { feePercentage: 0.875 })}${strings('bridge.no_fees_with_orange')}`,
+      `${strings('bridge.fee_percentage', { feePercentage: 0.875 })}${strings('bridge.fee_percentage_meta_mask', { feePercentage: 0.435 })}`,
     );
-    expect(
-      getByTestId(RecurringConfirmOrderSheetSelectorsIDs.FEE_DISCLAIMER),
-    ).not.toHaveTextContent('MetaMask fee');
+  });
+
+  it('shows the remaining Orange fee and no badge when the subscription fee is partial', () => {
+    mockSubscriptionQuote(43.5);
+
+    const { getByTestId, queryByTestId } = renderSheet();
+    const disclaimer = getByTestId(
+      RecurringConfirmOrderSheetSelectorsIDs.FEE_DISCLAIMER,
+    );
+
+    expect(queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
+    expect(queryByTestId('rewards-vip-badge')).not.toBeOnTheScreen();
+    expect(disclaimer).toHaveTextContent(
+      strings('bridge.fee_with_orange', { feePercentage: 0.435 }),
+    );
+    expect(disclaimer).not.toHaveTextContent(
+      strings('bridge.fee_percentage', { feePercentage: 0.875 }),
+    );
+  });
+
+  it('shows the remaining Orange fee and no badge when the subscription fee has no cut', () => {
+    mockSubscriptionQuote(87.5);
+
+    const { getByTestId, queryByTestId } = renderSheet();
+    const disclaimer = getByTestId(
+      RecurringConfirmOrderSheetSelectorsIDs.FEE_DISCLAIMER,
+    );
+
+    expect(queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
+    expect(queryByTestId('rewards-vip-badge')).not.toBeOnTheScreen();
+    expect(disclaimer).toHaveTextContent(
+      strings('bridge.fee_with_orange', { feePercentage: 0.875 }),
+    );
+    expect(disclaimer).not.toHaveTextContent('MetaMask fee');
   });
 
   it('shows the no MetaMask fee disclaimer when dest fee is zero', () => {

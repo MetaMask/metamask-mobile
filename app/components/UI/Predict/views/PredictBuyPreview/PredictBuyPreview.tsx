@@ -276,8 +276,7 @@ const PredictBuyPreview = (props: PredictBuyPreviewProps) => {
     currentValue > 0 && preview
       ? previewAllInCost
       : roundUpToCents(currentValue);
-  const { feeBreakdown, originalFeeBreakdown } = buildPredictFeeBreakdowns({
-    preview,
+  const { feeBreakdown } = buildPredictFeeBreakdowns({
     side: Side.BUY,
     order: currentValue,
     metamaskFee,
@@ -590,8 +589,6 @@ const PredictBuyPreview = (props: PredictBuyPreviewProps) => {
           <PredictFeeSummary
             disabled={false}
             total={total}
-            originalTotal={originalFeeBreakdown?.total}
-            feePolicy={preview?.feePolicy}
             rewardsFeeAmountUsd={rewardsFeeAmountUsd}
             rewardsLoadingOverride={isCalculating && isUserInputChange}
             handleFeesInfoPress={handleFeesInfoPress}
@@ -659,7 +656,6 @@ const PredictBuyPreview = (props: PredictBuyPreviewProps) => {
           ref={feeBreakdownSheetRef}
           providerFee={feeBreakdown.exchangeFee}
           metamaskFee={feeBreakdown.metamaskFee}
-          originalTotal={originalFeeBreakdown?.total}
           feePolicy={preview?.feePolicy}
           sharePrice={
             preview?.sharePrice ?? getDisplayBuyPrice(outcomeToken) ?? 0
