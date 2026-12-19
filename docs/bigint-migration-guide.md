@@ -4,10 +4,37 @@ This guide covers migrating call-sites from the legacy `app/util/number/index.js
 
 ## Why migrate?
 
-- **Performance**: Native `BigInt` is a V8 primitive — no library overhead, no object allocation per operation.
+- **Performance**: Native `BigInt` is built into the JavaScript engine (Hermes on Mobile) — no library overhead, no object allocation per operation. About 10–12× faster on phones; see [Measured](#measured).
 - **Bundle size**: Removes `bnjs4` and `number-to-bn` from the dependency graph.
 - **Type safety**: `bigint` is a first-class TypeScript type with compile-time checks. No more `as any` casts.
 - **Simpler API**: Arithmetic uses native operators (`+`, `-`, `*`, `/`, `>`, `===`) instead of method chains (`.add()`, `.sub()`, `.mul()`, `.div()`, `.gt()`, `.eq()`).
+
+### Measured
+
+On-device microbenchmark (BN.js vs BigInt) on one iPhone and one Android
+phone, 50,000 iterations × 5 trials per workload:
+
+| Workload                                                                    | iPhone                                          | Android                                         |
+| --------------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------- |
+| Balance pipeline: parse two hex balances, add them, format the total as hex | 12.36× faster (BN.js 467.2 ms → BigInt 37.8 ms) | 10.01× faster (BN.js 738.9 ms → BigInt 73.8 ms) |
+| Hex parse                                                                   | 12.39× faster                                   | 11.79× faster                                   |
+
+The balance pipeline is the same pattern as the [Quick start](#quick-start) example:
+
+```ts
+// BN.js
+const total = new BN(HEX_BAL.slice(2), 16).add(new BN(HEX_STAKED.slice(2), 16));
+`0x${total.toString(16)}`;
+
+// BigInt
+const total = BigInt(HEX_BAL) + BigInt(HEX_STAKED);
+`0x${total.toString(16)}`;
+```
+
+Other measurements:
+
+- **In the app:** moving the `useAccounts` hook to native `BigInt` made it 7× faster, 220 ms → 30 ms ([#18473](https://github.com/MetaMask/metamask-mobile/pull/18473)).
+- **Unit conversions in `@metamask/utils`:** `getValueOfUnit` 13× faster, `toWei` up to 4.8×, `fromWei` up to 3.6×, with 63–99% less memory in `toWei` and `fromWei` ([MetaMask/utils#255](https://github.com/MetaMask/utils/pull/255)).
 
 ## Quick start
 
