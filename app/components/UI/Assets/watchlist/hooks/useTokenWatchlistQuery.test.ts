@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react-native';
 
 import { readFromTokenWatchList } from '../storage';
-import { getTokens } from '../utils/getTokens';
+import { getTokens, toPersistedWatchlistTokens } from '../utils/getTokens';
 import { tokenWatchlistQueryKeys } from './watchlist-query-keys';
 import {
   useTokenWatchlistQuery,
@@ -15,6 +15,7 @@ jest.mock('../storage', () => ({
 }));
 
 jest.mock('../utils/getTokens', () => ({
+  ...jest.requireActual('../utils/getTokens'),
   getTokens: jest.fn(),
 }));
 
@@ -29,14 +30,10 @@ jest.mock('react-redux', () => {
       // Lazy-require the selectors here (inside the factory) so jest's mock
       // hoisting can resolve them. Comparing by reference is robust to
       // selector renaming because both call sites import the same symbol.
-      const {
-        selectTokenWatchlistEnabled: enabledSelector,
-        // eslint-disable-next-line @typescript-eslint/no-require-imports
-      } = require('../../../Assets/selectors/featureFlags');
-      const {
-        selectAssetsBySelectedAccountGroup: assetsSelector,
-        // eslint-disable-next-line @typescript-eslint/no-require-imports
-      } = require('../../../../../selectors/assets/assets-list');
+      const { selectTokenWatchlistEnabled: enabledSelector } =
+        jest.requireActual('../../../Assets/selectors/featureFlags');
+      const { selectAssetsBySelectedAccountGroup: assetsSelector } =
+        jest.requireActual('../../../../../selectors/assets/assets-list');
       if (selector === enabledSelector) {
         return mockIsWatchlistEnabled;
       }
@@ -269,6 +266,72 @@ describe('useTokenWatchlistQuery', () => {
     });
 
     expect(result.current.error).toStrictEqual(new Error('storage boom'));
+  });
+
+  it('strips wallet balance fields in toPersistedWatchlistTokens and rejects malformed entries', () => {
+    expect(
+      toPersistedWatchlistTokens([
+        {
+          assetId: 'eip155:1/slip44:60',
+          symbol: 'ETH',
+          name: 'Ethereum',
+          decimals: 18,
+          balance: '1.5',
+          balanceFiat: '10',
+          fiatCurrency: 'USD',
+          isInWallet: true,
+        },
+      ]),
+    ).toStrictEqual([
+      {
+        assetId: 'eip155:1/slip44:60',
+        symbol: 'ETH',
+        name: 'Ethereum',
+        decimals: 18,
+      },
+    ]);
+
+    expect(toPersistedWatchlistTokens([{ symbol: 'ETH' }])).toBeUndefined();
+    expect(toPersistedWatchlistTokens(null)).toBeUndefined();
+  });
+
+  it('keeps cached data when the mount refresh fails', async () => {
+    const { Wrapper, queryClient } = createWrapper();
+    queryClient.setQueryData(
+      tokenWatchlistQueryKeys.hydrated,
+      [
+        {
+          assetId: 'eip155:1/slip44:60',
+          symbol: 'ETH',
+          name: 'Ethereum',
+          decimals: 18,
+        },
+      ],
+      { updatedAt: 0 },
+    );
+    mockedReadFromTokenWatchList.mockResolvedValue({
+      assets: ['eip155:1/slip44:60'],
+      version: 1,
+    });
+    mockedGetTokens.mockRejectedValue(new Error('offline'));
+    await queryClient.invalidateQueries({
+      queryKey: tokenWatchlistQueryKeys.hydrated,
+      exact: true,
+    });
+
+    const { result } = renderHook(() => useTokenWatchlistQuery(), {
+      wrapper: Wrapper,
+    });
+
+    await waitFor(() => {
+      expect(mockedGetTokens).toHaveBeenCalled();
+      expect(result.current.isFetching).toStrictEqual(false);
+    });
+
+    expect(result.current.data?.[0]?.assetId).toStrictEqual(
+      'eip155:1/slip44:60',
+    );
+    expect(result.current.error).toBeDefined();
   });
 
   it('uses cached data without remote hydration when requested', () => {

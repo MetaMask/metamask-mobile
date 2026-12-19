@@ -15,6 +15,7 @@ import {
   writeToTokenWatchList,
 } from '../storage';
 import { tokenWatchlistQueryKeys } from './watchlist-query-keys';
+import { clearQueryCache } from '../../../../../core/ReactQueryService/queryCachePersistence';
 import type { WatchlistTokenMetadata } from '../utils/getTokens';
 import {
   tokenWatchlistBatcher,
@@ -299,6 +300,37 @@ describe.each(scenarios)('useTokenWatchlist $name mutation', (scenario) => {
     expect(readHydratedCache(queryClient)).toStrictEqual(
       scenario.initialHydrated,
     );
+  });
+
+  it('does not roll back after the wallet session is cleared mid-write', async () => {
+    mockedWrite.mockRejectedValue(new Error('write failed'));
+
+    const { Wrapper, queryClient } = createWrapper();
+    seedCache(queryClient, scenario.initialCache);
+    seedHydratedCache(queryClient, scenario.initialHydrated);
+
+    const { result } = renderHook(() => scenario.useHook(), {
+      wrapper: Wrapper,
+    });
+
+    act(() => {
+      result.current.mutate(scenario.input);
+    });
+    await waitFor(() =>
+      expect(readCache(queryClient)).toStrictEqual({
+        assets: scenario.expectedOptimisticAssets,
+        version: 1,
+      }),
+    );
+
+    clearQueryCache(queryClient);
+    await act(async () => {
+      await drainBatcher().catch(() => undefined);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(readCache(queryClient)).toBeUndefined();
+    expect(readHydratedCache(queryClient)).toBeUndefined();
   });
 
   it('invalidates the expected watchlist queries once the batcher drains', async () => {
@@ -746,6 +778,26 @@ describe('shared tokenWatchlistBatcher cross-mutation coalescing', () => {
     expect(mockedWrite).toHaveBeenCalledWith({
       assets: [ASSET_C, ASSET_A],
       version: 1,
+    });
+  });
+
+  it('invalidates the blob cache on settle when seeded from a cold blob cache', async () => {
+    const { Wrapper, queryClient } = createWrapper();
+    seedHydratedCache(queryClient, hydratedFor([ASSET_A]));
+    const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
+
+    const { result } = renderHook(() => useTokenWatchlistAddItemMutation(), {
+      wrapper: Wrapper,
+    });
+
+    await act(async () => {
+      const pending = result.current.mutateAsync(ASSET_B);
+      await drainBatcher();
+      await pending;
+    });
+
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: tokenWatchlistQueryKeys.blob,
     });
   });
 });

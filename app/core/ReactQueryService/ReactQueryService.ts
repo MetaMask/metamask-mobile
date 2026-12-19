@@ -15,6 +15,11 @@ import Engine from '../Engine/Engine';
 import { RootMessenger } from '../Engine/types';
 import { DATA_SERVICES } from '../../constants/data-services';
 import { DataServiceGranularCacheUpdatedPayload } from '@metamask/base-data-service';
+import {
+  hydrateQueryCache,
+  startQueryCachePersistence,
+  stopQueryCachePersistence,
+} from './queryCachePersistence';
 
 type ActionType = MessengerActions<RootMessenger>['type'];
 type EventType = MessengerEvents<RootMessenger>['type'];
@@ -40,6 +45,7 @@ export class ReactQueryService {
 
   #appStateSubscription?: NativeEventSubscription;
   #netInfoUnsubscribe?: () => void;
+  #initialized = false;
 
   constructor() {
     this.queryClient = createUIQueryClient(DATA_SERVICES, adapter, {
@@ -57,6 +63,21 @@ export class ReactQueryService {
 
     this.#subscribeToAppFocusState();
     this.#subscribeToOnlineState();
+  }
+
+  /**
+   * Restores persisted query data into the cache and starts writing it back.
+   * Kept out of the constructor so importing this module performs no storage
+   * I/O; callers must invoke it during app startup, before any surface mounts,
+   * so returning users render persisted content on the first frame.
+   */
+  initialize(): void {
+    if (this.#initialized) {
+      return;
+    }
+    this.#initialized = true;
+    hydrateQueryCache(this.queryClient);
+    startQueryCachePersistence(this.queryClient);
   }
 
   /**
@@ -99,6 +120,8 @@ export class ReactQueryService {
     this.#netInfoUnsubscribe?.();
     this.#netInfoUnsubscribe = undefined;
 
+    stopQueryCachePersistence();
+    this.#initialized = false;
     this.queryClient.clear();
   }
 }
