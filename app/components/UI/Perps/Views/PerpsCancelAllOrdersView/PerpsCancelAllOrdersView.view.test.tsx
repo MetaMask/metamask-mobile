@@ -6,10 +6,18 @@
  */
 import '../../../../../../tests/component-view/mocks';
 
+import NetInfo from '@react-native-community/netinfo';
+import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import React, { useRef } from 'react';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { BottomSheetRef } from '@metamask/design-system-react-native';
-import type { Order } from '@metamask/perps-controller';
+import {
+  PERPS_EVENT_PROPERTY,
+  PERPS_ERROR_CODES,
+  type Order,
+} from '@metamask/perps-controller';
+import { analytics } from '../../../../../util/analytics/analytics';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import Engine from '../../../../../core/Engine';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
@@ -23,6 +31,8 @@ import {
 } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
 import { PerpsCancelAllOrdersViewSelectorsIDs } from '../../Perps.testIds';
 import PerpsCancelAllOrdersView from './PerpsCancelAllOrdersView';
+import { perpsTwoExchangeState } from '../../../../../../tests/component-view/presets/perpsTwoExchangePresets';
+import { withLighterBuildEnabled } from '../../../../../../tests/component-view/helpers/perpsViewTestHelpers';
 
 const orders: Order[] = [
   defaultOrderForViews,
@@ -40,6 +50,12 @@ const orders: Order[] = [
 const perpsHomeExtraRoutes = [
   { name: Routes.PERPS.PERPS_HOME, mount: 'perps-root' as const },
 ];
+
+const netInfo = NetInfo as unknown as typeof NetInfoMock;
+beforeEach(() =>
+  netInfo.__setMockNetInfo({ type: 'wifi', isInternetReachable: true }),
+);
+afterEach(() => netInfo.__resetMockNetInfo());
 
 describe('PerpsCancelAllOrdersView', () => {
   beforeEach(() => {
@@ -66,7 +82,10 @@ describe('PerpsCancelAllOrdersView', () => {
     ).toBeOnTheScreen();
     expect(
       screen.getByText(
-        strings('perps.cancel_all_modal.description', { count: 2 }),
+        strings('perps.cancel_all_modal.description_exchange', {
+          count: 2,
+          exchange: 'Hyperliquid',
+        }),
       ),
     ).toBeOnTheScreen();
 
@@ -75,7 +94,10 @@ describe('PerpsCancelAllOrdersView', () => {
     );
 
     await waitFor(() => {
-      expect(cancelOrders).toHaveBeenCalledWith({ cancelAll: true });
+      expect(cancelOrders).toHaveBeenCalledWith({
+        providerId: 'hyperliquid',
+        cancelAll: true,
+      });
     });
   });
 
@@ -142,7 +164,10 @@ describe('PerpsCancelAllOrdersView', () => {
 
     expect(
       screen.getByText(
-        strings('perps.cancel_all_modal.description', { count: 2 }),
+        strings('perps.cancel_all_modal.description_exchange', {
+          count: 2,
+          exchange: 'Hyperliquid',
+        }),
       ),
     ).toBeOnTheScreen();
     expect(
@@ -229,7 +254,10 @@ describe('PerpsCancelAllOrdersView', () => {
     );
 
     await waitFor(() => {
-      expect(cancelOrders).toHaveBeenCalledWith({ cancelAll: true });
+      expect(cancelOrders).toHaveBeenCalledWith({
+        providerId: 'hyperliquid',
+        cancelAll: true,
+      });
       expect(onClose).toHaveBeenCalled();
     });
   });
@@ -260,7 +288,10 @@ describe('PerpsCancelAllOrdersView', () => {
     );
 
     await waitFor(() => {
-      expect(cancelOrders).toHaveBeenCalledWith({ cancelAll: true });
+      expect(cancelOrders).toHaveBeenCalledWith({
+        providerId: 'hyperliquid',
+        cancelAll: true,
+      });
     });
     expect(onClose).not.toHaveBeenCalled();
     expect(
@@ -297,7 +328,10 @@ describe('PerpsCancelAllOrdersView', () => {
     );
 
     await waitFor(() => {
-      expect(cancelOrders).toHaveBeenCalledWith({ cancelAll: true });
+      expect(cancelOrders).toHaveBeenCalledWith({
+        providerId: 'hyperliquid',
+        cancelAll: true,
+      });
     });
 
     rejectCancel(new Error('Network timeout'));
@@ -347,7 +381,10 @@ describe('PerpsCancelAllOrdersView', () => {
     );
 
     await waitFor(() => {
-      expect(cancelOrders).toHaveBeenCalledWith({ cancelAll: true });
+      expect(cancelOrders).toHaveBeenCalledWith({
+        providerId: 'hyperliquid',
+        cancelAll: true,
+      });
     });
 
     resolveCancel({
@@ -393,12 +430,18 @@ describe('PerpsCancelAllOrdersView', () => {
     ).toBeOnTheScreen();
     expect(
       screen.getByText(
-        strings('perps.cancel_all_modal.description', { count: 1 }),
+        strings('perps.cancel_all_modal.description_exchange', {
+          count: 1,
+          exchange: 'Hyperliquid',
+        }),
       ),
     ).toBeOnTheScreen();
     expect(
       screen.queryByText(
-        strings('perps.cancel_all_modal.description', { count: 2 }),
+        strings('perps.cancel_all_modal.description_exchange', {
+          count: 2,
+          exchange: 'Hyperliquid',
+        }),
       ),
     ).not.toBeOnTheScreen();
   });
@@ -432,6 +475,7 @@ describe('PerpsCancelAllOrdersView', () => {
 
     await waitFor(() => {
       expect(cancelOrders).toHaveBeenCalledWith({
+        providerId: 'hyperliquid',
         orderIds: [orders[0].orderId],
       });
     });
@@ -480,10 +524,14 @@ describe('PerpsCancelAllOrdersView', () => {
     // so the listed orders must be cancelled by id even with no active filter.
     await waitFor(() => {
       expect(cancelOrders).toHaveBeenCalledWith({
+        providerId: 'hyperliquid',
         orderIds: orders.map((order) => order.orderId),
       });
     });
-    expect(cancelOrders).not.toHaveBeenCalledWith({ cancelAll: true });
+    expect(cancelOrders).not.toHaveBeenCalledWith({
+      providerId: 'hyperliquid',
+      cancelAll: true,
+    });
   });
 
   it('keeps the confirm label fixed while the body carries the count', async () => {
@@ -510,7 +558,10 @@ describe('PerpsCancelAllOrdersView', () => {
     ).toBeOnTheScreen();
     expect(
       screen.getByText(
-        strings('perps.cancel_all_modal.description', { count: 2 }),
+        strings('perps.cancel_all_modal.description_exchange', {
+          count: 2,
+          exchange: 'Hyperliquid',
+        }),
       ),
     ).toBeOnTheScreen();
   });
@@ -538,7 +589,10 @@ describe('PerpsCancelAllOrdersView', () => {
     ).toBeOnTheScreen();
     expect(
       screen.getByText(
-        strings('perps.cancel_all_modal.description', { count: 2 }),
+        strings('perps.cancel_all_modal.description_exchange', {
+          count: 2,
+          exchange: 'Hyperliquid',
+        }),
       ),
     ).toBeOnTheScreen();
     expect(
@@ -567,6 +621,142 @@ describe('PerpsCancelAllOrdersView', () => {
       expect(
         Engine.context.PerpsController.cancelOrders,
       ).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('PerpsCancelAllOrdersView with two exchanges', () => {
+  withLighterBuildEnabled();
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (Engine.context.PerpsController.cancelOrders as jest.Mock)
+      .mockReset()
+      .mockResolvedValue({ success: true, successCount: 1, failureCount: 0 });
+  });
+
+  it.each([0, 1])(
+    'warns instead of reporting a definitive result for an unconfirmed Lighter batch with %i successes',
+    async (successCount) => {
+      const items = orders.map((item) => ({
+        ...item,
+        providerId: 'lighter' as const,
+      }));
+      const results = items.map((item, index) => ({
+        ...item,
+        success: index < successCount,
+        error:
+          index < successCount
+            ? undefined
+            : PERPS_ERROR_CODES.BATCH_SUBMISSION_UNCONFIRMED,
+      }));
+      jest
+        .mocked(Engine.context.PerpsController.cancelOrders)
+        .mockResolvedValueOnce({
+          status: successCount ? 'partial' : 'none',
+          success: Boolean(successCount),
+          successCount,
+          failureCount: items.length - successCount,
+          results,
+        });
+      renderPerpsCancelAllOrdersView({
+        ...perpsTwoExchangeState('sameMarketOnBoth'),
+        includeToasts: true,
+        streamOverrides: { orders: items },
+      });
+      const button = await screen.findByTestId(
+        PerpsCancelAllOrdersViewSelectorsIDs.CANCEL_ALL_BUTTON,
+      );
+      await waitFor(() => expect(button).toBeEnabled());
+      fireEvent.press(button);
+      expect(
+        await screen.findByText(
+          strings('perps.errors.batchSubmissionUnconfirmed'),
+        ),
+      ).toBeOnTheScreen();
+      expect(button).toBeOnTheScreen();
+    },
+  );
+
+  it('never retargets when the initially selected exchange loses its last order', async () => {
+    const other = { ...orders[1], providerId: 'lighter' as const };
+    const { stream } = renderPerpsCancelAllOrdersView({
+      ...perpsTwoExchangeState('sameMarketOnBoth'),
+      streamOverrides: {
+        orders: [{ ...orders[0], providerId: 'hyperliquid' }, other],
+      },
+    });
+    await screen.findByText('Hyperliquid (1)');
+    act(() => stream.emitOrders([other]));
+    expect(
+      await screen.findByText(
+        strings('perps.cancel_all_modal.exchange_empty', {
+          exchange: 'Hyperliquid',
+        }),
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(
+        PerpsCancelAllOrdersViewSelectorsIDs.CANCEL_ALL_BUTTON,
+      ),
+    ).not.toBeOnTheScreen();
+    expect(Engine.context.PerpsController.cancelOrders).not.toHaveBeenCalled();
+  });
+
+  it('offers each exchange and cancels only the selected one', async () => {
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    const cancelOrders = Engine.context.PerpsController
+      .cancelOrders as jest.Mock;
+    const twoVenue = perpsTwoExchangeState('sameMarketOnBoth');
+    const twoVenueOrders: Order[] = [
+      { ...defaultOrderForViews, providerId: 'hyperliquid' },
+      {
+        ...defaultOrderForViews,
+        orderId: 'order_lighter_view',
+        symbol: 'BTC',
+        side: 'sell',
+        size: '0.2',
+        originalSize: '0.2',
+        price: '52000',
+        providerId: 'lighter',
+      },
+    ];
+
+    renderPerpsCancelAllOrdersView({
+      ...twoVenue,
+      streamOverrides: {
+        ...twoVenue.streamOverrides,
+        orders: twoVenueOrders,
+      },
+    });
+
+    expect(await screen.findByText('Hyperliquid (1)')).toBeOnTheScreen();
+    expect(screen.getByText('Lighter (1)')).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        strings('perps.cancel_all_modal.description_all_exchanges'),
+      ),
+    ).toBeOnTheScreen();
+
+    expect(trackEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: MetaMetricsEvents.PERPS_SCREEN_VIEWED.category,
+        properties: expect.objectContaining({
+          [PERPS_EVENT_PROPERTY.OPEN_POSITION]: 2,
+        }),
+      }),
+    );
+    trackEvent.mockRestore();
+    fireEvent.press(screen.getByText('Lighter (1)'));
+    fireEvent.press(
+      screen.getByText(strings('perps.cancel_all_modal.confirm')),
+    );
+
+    await waitFor(() => {
+      expect(cancelOrders).toHaveBeenCalledWith({
+        providerId: 'lighter',
+        cancelAll: true,
+      });
     });
   });
 });

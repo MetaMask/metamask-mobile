@@ -3961,6 +3961,11 @@
         "one": "We'll close your open position at current market price.",
         "other": "We'll close your {{count}} open positions at current market price."
       },
+      "description_exchange": {
+        "one": "We'll close your open position on {{exchange}} at current market price.",
+        "other": "We'll close your {{count}} open positions on {{exchange}} at current market price."
+      },
+      "description_all_exchanges": "Select an exchange to close positions there. These will be closed at current market price.",
       "margin": "Margin",
       "includes_pnl": "includes {{pnlAmount}}",
       "fees": "Fees",
@@ -3968,6 +3973,11 @@
       "keep_positions": "Keep positions",
       "close_count": "Close ({{count}})",
       "closing": "Closing...",
+      "exchange_empty": "No open positions left on {{exchange}}.",
+      "loading_quote": "Getting fees…",
+      "quote_failed": "Couldn’t get fees.",
+      "retry": "Try again",
+      "offline": "You’re offline. Reconnect to close positions.",
       "success_title": "Positions closed",
       "success_message": "Successfully closed {{count}} position(s)",
       "partial_success": "Closed {{successCount}} of {{totalCount}} positions",
@@ -3980,6 +3990,13 @@
         "one": "We'll cancel {{count}} pending order. Any unfilled orders will be removed immediately.",
         "other": "We'll cancel {{count}} pending orders. Any unfilled orders will be removed immediately."
       },
+      "description_exchange": {
+        "one": "We'll cancel {{count}} pending order on {{exchange}}. Any unfilled orders will be removed immediately.",
+        "other": "We'll cancel {{count}} pending orders on {{exchange}}. Any unfilled orders will be removed immediately."
+      },
+      "description_all_exchanges": "Select an exchange to cancel orders there.",
+      "exchange_empty": "No pending orders left on {{exchange}}.",
+      "offline": "You’re offline. Reconnect to cancel orders.",
       "keep_orders": "Keep orders",
       "confirm": "Cancel all",
       "canceling": "Canceling...",

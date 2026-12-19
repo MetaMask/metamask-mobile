@@ -452,10 +452,12 @@ describe('PerpsHomeView', () => {
       ).toBeNull();
     });
 
-    it('shows the HyperLiquid logo beside the available balance', async () => {
+    it('shows the Hyperliquid logo beside the available balance', async () => {
       renderFundedHome('hyperliquid');
 
-      expect(await screen.findByLabelText('HyperLiquid')).toBeOnTheScreen();
+      await waitFor(() =>
+        expect(screen.getByLabelText('Hyperliquid')).toBeOnTheScreen(),
+      );
       expect(
         screen.queryByTestId(PerpsProviderLogosSelectorsIDs.LIGHTER),
       ).toBeNull();
@@ -485,9 +487,9 @@ describe('PerpsHomeView', () => {
     it('shows overlapped Hyperliquid and Lighter logos in aggregated mode', async () => {
       renderFundedHome('aggregated');
 
-      expect(
-        await screen.findByLabelText('HyperLiquid, Lighter'),
-      ).toBeOnTheScreen();
+      await waitFor(() =>
+        expect(screen.getByLabelText('Hyperliquid, Lighter')).toBeOnTheScreen(),
+      );
       expect(
         screen.getByTestId(PerpsProviderLogosSelectorsIDs.HYPERLIQUID),
       ).toBeOnTheScreen();
@@ -548,7 +550,9 @@ describe('PerpsHomeView', () => {
         },
       });
 
-      expect(await screen.findByLabelText('HyperLiquid')).toBeOnTheScreen();
+      await waitFor(() =>
+        expect(screen.getByLabelText('Hyperliquid')).toBeOnTheScreen(),
+      );
       expect(screen.queryByText(formatPerpsBalance('40'))).toBeNull();
       expect(screen.queryByText(formatPerpsBalance('100'))).toBeNull();
       expect(screen.getByText(strings('perps.available'))).toBeOnTheScreen();
@@ -701,7 +705,7 @@ describe('PerpsHomeView', () => {
           screen.getByTestId(
             PerpsBalanceBottomSheetSelectorsIDs.CROSS_MARGIN_VENUE,
           ),
-        ).toHaveTextContent('HyperLiquid');
+        ).toHaveTextContent('Hyperliquid');
       });
       expect(
         screen.getByTestId(

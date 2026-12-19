@@ -1,3 +1,4 @@
+import { hasUnconfirmedSubmission } from '../utils/perpsBatchFeedback';
 import { useCallback, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
@@ -21,6 +22,8 @@ export interface UsePerpsCloseAllPositionsOptions {
   onSuccess?: (result: ClosePositionsResult) => void;
   /** Callback invoked when closing fails */
   onError?: (error: Error) => void;
+  /** Callback invoked when the batch was sent but not confirmed by the venue */
+  onUnconfirmed?: () => void;
   /** Whether to navigate back on success (default: true) */
   navigateBackOnSuccess?: boolean;
   /** Additional metadata for logging */
@@ -103,6 +106,7 @@ export const usePerpsCloseAllPositions = (
   const {
     onSuccess,
     onError,
+    onUnconfirmed,
     navigateBackOnSuccess = true,
     calculations,
   } = options || {};
@@ -150,6 +154,11 @@ export const usePerpsCloseAllPositions = (
         recordPerpsAction();
       }
 
+      if (hasUnconfirmedSubmission(result)) {
+        onUnconfirmed?.();
+        return;
+      }
+
       // Invoke success callback if provided
       if (onSuccess) {
         onSuccess(result);
@@ -164,10 +173,13 @@ export const usePerpsCloseAllPositions = (
       }
 
       // If complete failure, throw error to trigger catch block
-      if (result.successCount === 0 && result.failureCount > 0) {
+      if (status === 'none' && result.failureCount === 0 && !result.error) {
+        throw new Error(strings('perps.position.no_positions'));
+      }
+      if (status === 'none') {
         throw new Error(
           strings('perps.close_all_modal.error_message', {
-            count: result.failureCount,
+            count: result.failureCount || positionCount,
           }),
         );
       }
@@ -191,10 +203,12 @@ export const usePerpsCloseAllPositions = (
     }
   }, [
     guardWatchOnly,
+    positionCount,
     positions,
     calculations,
     onSuccess,
     onError,
+    onUnconfirmed,
     navigateBackOnSuccess,
     navigation,
     navigateToPerpsHome,

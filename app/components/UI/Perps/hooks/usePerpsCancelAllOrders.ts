@@ -1,3 +1,4 @@
+import { hasUnconfirmedSubmission } from '../utils/perpsBatchFeedback';
 import { useCallback, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
@@ -20,6 +21,8 @@ export interface UsePerpsCancelAllOrdersOptions {
   onSuccess?: (result: CancelOrdersResult) => void;
   /** Callback invoked when cancellation fails */
   onError?: (error: Error) => void;
+  /** Callback invoked when the batch was sent but not confirmed by the venue */
+  onUnconfirmed?: () => void;
   /** Whether to navigate back on success (default: true) */
   navigateBackOnSuccess?: boolean;
   /**
@@ -106,6 +109,7 @@ export const usePerpsCancelAllOrders = (
   const {
     onSuccess,
     onError,
+    onUnconfirmed,
     navigateBackOnSuccess = true,
     isFiltered = false,
   } = options || {};
@@ -141,6 +145,11 @@ export const usePerpsCancelAllOrders = (
         successCount: result.successCount,
         failureCount: result.failureCount,
       });
+
+      if (hasUnconfirmedSubmission(result)) {
+        onUnconfirmed?.();
+        return;
+      }
 
       // Invoke success callback if provided
       if (onSuccess) {
@@ -187,6 +196,7 @@ export const usePerpsCancelAllOrders = (
     isFiltered,
     onSuccess,
     onError,
+    onUnconfirmed,
     navigateBackOnSuccess,
     navigation,
     navigateToPerpsHome,

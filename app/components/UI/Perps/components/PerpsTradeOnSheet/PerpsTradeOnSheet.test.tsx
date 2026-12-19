@@ -112,7 +112,7 @@ describe('PerpsTradeOnSheet', () => {
     });
     expect(screen.getByTestId(HYPERLIQUID)).toHaveProp(
       'accessibilityLabel',
-      'HyperLiquid, 50x max, Default',
+      'Hyperliquid, 50x max, Default',
     );
     expect(screen.getByTestId(LIGHTER)).toHaveProp(
       'accessibilityLabel',

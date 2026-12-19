@@ -34,6 +34,7 @@ import { HyperliquidError } from '@nktkas/hyperliquid';
 // and Metro resolve the SDK's declared `./api/exchange` entrypoint.
 import { ApiRequestError } from '@nktkas/hyperliquid/api/exchange';
 
+import { buildClosePositionsParams } from '../hooks/usePerpsCloseAllPositions';
 import { usePerpsTrading } from '../hooks/usePerpsTrading';
 import { buildPerpsOrderParams } from '../utils/orderParams';
 import Engine from '../../../../core/Engine';
@@ -1433,10 +1434,14 @@ describe('Perps order lifecycle — FLOW integration', () => {
         },
       });
 
-      // Same call usePerpsCloseAllPositions makes.
-      const closeResult = await Engine.context.PerpsController.closePositions({
-        symbols: ['BTC', 'ETH'],
-      });
+      const closeResult = await Engine.context.PerpsController.closePositions(
+        buildClosePositionsParams(
+          [openLongBTC, openLongETH].map((position) => ({
+            ...position,
+            providerId: 'hyperliquid',
+          })),
+        ),
+      );
 
       expect(closeResult).toMatchObject({ success: true, successCount: 2 });
       const closeEvent = perps.analytics.lastByName(
