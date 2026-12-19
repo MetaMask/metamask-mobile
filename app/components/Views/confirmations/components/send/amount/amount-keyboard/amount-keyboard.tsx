@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 
 import { strings } from '../../../../../../../../locales/i18n';
 import Routes from '../../../../../../../constants/navigation/Routes';
@@ -66,12 +66,39 @@ export const AmountKeyboard = ({
     predefinedRecipient: PredefinedRecipient;
   }>();
 
+  // Monotonic id for percentage presses — only the latest request may update
+  // the amount, so a slow Max quote cannot overwrite a newer selection or a
+  // manual amount entry.
+  const percentageRequestIdRef = useRef(0);
+
+  useEffect(
+    () => () => {
+      percentageRequestIdRef.current += 1;
+    },
+    [],
+  );
+
   const updateToPercentageAmount = useCallback(
     async (percentage: number) => {
-      const percentageAmount =
-        (percentage === 100
-          ? await getMaxAmount()
-          : getPercentageAmount(percentage)) ?? '0';
+      const requestId = percentageRequestIdRef.current + 1;
+      percentageRequestIdRef.current = requestId;
+
+      let percentageAmount: string;
+
+      if (percentage === 100) {
+        try {
+          percentageAmount = (await getMaxAmount()) ?? '0';
+        } catch {
+          percentageAmount = getPercentageAmount(percentage) ?? '0';
+        }
+      } else {
+        percentageAmount = getPercentageAmount(percentage) ?? '0';
+      }
+
+      if (requestId !== percentageRequestIdRef.current) {
+        return;
+      }
+
       updateAmount(
         fiatMode ? getFiatValue(percentageAmount).toString() : percentageAmount,
       );
@@ -100,6 +127,7 @@ export const AmountKeyboard = ({
       ) {
         return;
       }
+      percentageRequestIdRef.current += 1;
       updateAmount(amt);
       updateValue(fiatMode ? getNativeValue(amt) : amt);
     },
