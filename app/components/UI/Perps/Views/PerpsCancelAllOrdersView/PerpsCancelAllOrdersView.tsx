@@ -37,6 +37,54 @@ import PerpsExchangeSelector from '../../components/PerpsExchangeSelector';
 import { usePerpsBatchExchange } from '../../hooks/usePerpsBatchExchange';
 import { usePerpsLowHardwareTier } from '../../hooks/usePerpsLowHardwareTier';
 
+const getDescription = ({
+  hasSeveralExchanges,
+  selectedExchangeLabel,
+  orderCount,
+}: {
+  hasSeveralExchanges: boolean;
+  selectedExchangeLabel?: string;
+  orderCount: number;
+}): string => {
+  if (hasSeveralExchanges) {
+    return strings('perps.cancel_all_modal.description_all_exchanges');
+  }
+  if (selectedExchangeLabel) {
+    return strings('perps.cancel_all_modal.description_exchange', {
+      count: orderCount,
+      exchange: selectedExchangeLabel,
+    });
+  }
+  return strings('perps.cancel_all_modal.description', { count: orderCount });
+};
+
+const getBodyMessage = ({
+  isOffline,
+  hasOrders,
+  description,
+  selectedExchangeLabel,
+  ordersCount,
+}: {
+  isOffline: boolean;
+  hasOrders: boolean;
+  description: string;
+  selectedExchangeLabel?: string;
+  ordersCount: number;
+}): string => {
+  if (isOffline) {
+    return strings('perps.cancel_all_modal.offline');
+  }
+  if (hasOrders) {
+    return description;
+  }
+  if (selectedExchangeLabel && ordersCount > 0) {
+    return strings('perps.cancel_all_modal.exchange_empty', {
+      exchange: selectedExchangeLabel,
+    });
+  }
+  return strings('perps.order.no_orders');
+};
+
 interface PerpsCancelAllOrdersViewProps {
   sheetRef?: React.RefObject<BottomSheetRef | null>;
   onClose?: () => void;
@@ -200,16 +248,18 @@ const PerpsCancelAllOrdersView: React.FC<PerpsCancelAllOrdersViewProps> = ({
   // One title and one count-based body in both states: the count already names
   // the scope; with two exchanges the selector names the one being cancelled.
   const title = strings('perps.cancel_all_modal.title');
-  const description = hasSeveralExchanges
-    ? strings('perps.cancel_all_modal.description_all_exchanges')
-    : selectedExchangeLabel
-      ? strings('perps.cancel_all_modal.description_exchange', {
-          count: orderCount,
-          exchange: selectedExchangeLabel,
-        })
-      : strings('perps.cancel_all_modal.description', {
-          count: orderCount,
-        });
+  const description = getDescription({
+    hasSeveralExchanges,
+    selectedExchangeLabel,
+    orderCount,
+  });
+  const bodyMessage = getBodyMessage({
+    isOffline,
+    hasOrders,
+    description,
+    selectedExchangeLabel,
+    ordersCount: orders.length,
+  });
 
   return (
     <BottomSheet
@@ -233,15 +283,7 @@ const PerpsCancelAllOrdersView: React.FC<PerpsCancelAllOrdersViewProps> = ({
           color={TextColor.TextAlternative}
           testID={PerpsCancelAllOrdersViewSelectorsIDs.DESCRIPTION}
         >
-          {isOffline
-            ? strings('perps.cancel_all_modal.offline')
-            : hasOrders
-              ? description
-              : selectedExchangeLabel && orders.length
-                ? strings('perps.cancel_all_modal.exchange_empty', {
-                    exchange: selectedExchangeLabel,
-                  })
-                : strings('perps.order.no_orders')}
+          {bodyMessage}
         </Text>
       </Box>
 

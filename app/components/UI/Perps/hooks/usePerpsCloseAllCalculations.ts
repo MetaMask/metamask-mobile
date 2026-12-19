@@ -119,6 +119,16 @@ interface PerPositionResult {
 
 const EMPTY_RESULTS: PerPositionResult[] = [];
 
+/** Replace the quoted fees of the leg at `index`, leaving other legs intact. */
+const replaceFeesAt = (
+  results: PerPositionResult[],
+  index: number,
+  fees: FeeCalculationResult,
+): PerPositionResult[] =>
+  results.map((entry, entryIndex) =>
+    entryIndex === index ? { ...entry, fees } : entry,
+  );
+
 type CompleteFeeResult = PerPositionResult & {
   notionalUsd: number;
   fees: FeeCalculationResult & {
@@ -139,7 +149,7 @@ const batchNotionalByProvider = (
     batchNotionals.set(
       leg.providerId,
       (batchNotionals.get(leg.providerId) ?? 0) +
-        Math.abs(parseFloat(leg.positionValue)),
+        Math.abs(Number.parseFloat(leg.positionValue)),
     );
   }
   return batchNotionals;
@@ -236,7 +246,7 @@ const quoteFeeSignature = (results: PerPositionResult[]): string =>
         fees.undiscountedMetamaskFeeRate,
       ]),
     )
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
     .join('|');
 
 /**
@@ -344,7 +354,7 @@ export function usePerpsCloseAllCalculations({
         .map(({ providerId, symbol, size }) =>
           JSON.stringify([providerId, symbol, size]),
         )
-        .sort(),
+        .sort((a, b) => a.localeCompare(b)),
     [positions],
   );
   const [retryNonce, setRetryNonce] = useState(0);
@@ -450,6 +460,23 @@ export function usePerpsCloseAllCalculations({
       account: EstimatePointsDto['account'],
     ): void => {
       const batchNotionals = batchNotionalByProvider(legs);
+      const handleFeeRate = (
+        index: number,
+        position: Position,
+        taker: FeeCalculationResult,
+      ): void => {
+        if (cancelled || !settledResults) return;
+        const nextResults = replaceFeesAt(settledResults, index, taker);
+        settledResults = nextResults;
+        applyFeeRates(nextResults, account).catch((error) => {
+          logCloseAllError(
+            'applyFeeRates',
+            error,
+            network,
+            position.providerId,
+          );
+        });
+      };
       results.forEach((result, index) => {
         const { position } = result;
         const amount = batchAmountFor(batchNotionals, position.providerId);
@@ -458,21 +485,7 @@ export function usePerpsCloseAllCalculations({
           orderType: 'market',
           ...(position.providerId ? { providerId: position.providerId } : {}),
           ...(amount !== undefined ? { amount } : {}),
-          callback: ({ taker }) => {
-            if (cancelled || !settledResults) return;
-            const nextResults = settledResults.map((entry, entryIndex) =>
-              entryIndex === index ? { ...entry, fees: taker } : entry,
-            );
-            settledResults = nextResults;
-            applyFeeRates(nextResults, account).catch((error) => {
-              logCloseAllError(
-                'applyFeeRates',
-                error,
-                network,
-                position.providerId,
-              );
-            });
-          },
+          callback: ({ taker }) => handleFeeRate(index, position, taker),
           onError: (error) => {
             if (cancelled) return;
             logCloseAllError('feeRates', error, network, position.providerId);

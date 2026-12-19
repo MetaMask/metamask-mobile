@@ -10,7 +10,6 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import type { PerpsProviderType } from '@metamask/perps-controller';
 import PerpsProviderLogos from '../PerpsProviderLogos';
 import { PROVIDER_DISPLAY_INFO } from '../PerpsProviderSelector/PerpsProviderSelector.constants';
 import type { PerpsExchangeSelectorProps } from './PerpsExchangeSelector.types';

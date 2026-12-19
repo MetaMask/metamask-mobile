@@ -36,6 +36,7 @@ import usePerpsToasts, {
 } from '../../hooks/usePerpsToasts';
 import PerpsRebateBanner from '../../components/PerpsRebateBanner';
 import PerpsExchangeSelector from '../../components/PerpsExchangeSelector';
+import type { CloseAllCalculationsResult } from '../../hooks/usePerpsCloseAllCalculations';
 import { usePerpsBatchExchange } from '../../hooks/usePerpsBatchExchange';
 import { usePerpsLowHardwareTier } from '../../hooks/usePerpsLowHardwareTier';
 import PerpsCloseTotals from '../PerpsClosePositionBottomSheet/components/PerpsCloseTotals';
@@ -66,6 +67,144 @@ interface PerpsCloseAllPositionsViewProps {
   isFiltered?: boolean;
   enableHaptics?: boolean;
 }
+
+const getDescription = ({
+  hasSeveralExchanges,
+  selectedExchangeLabel,
+  closeCount,
+}: {
+  hasSeveralExchanges: boolean;
+  selectedExchangeLabel?: string;
+  closeCount: number;
+}): string => {
+  if (hasSeveralExchanges) {
+    return strings('perps.close_all_modal.description_all_exchanges');
+  }
+  if (selectedExchangeLabel) {
+    return strings('perps.close_all_modal.description_exchange', {
+      count: closeCount,
+      exchange: selectedExchangeLabel,
+    });
+  }
+  return strings('perps.close_all_modal.description', { count: closeCount });
+};
+
+const getEmptyMessage = ({
+  isOffline,
+  selectedExchangeLabel,
+  totalPositions,
+}: {
+  isOffline: boolean;
+  selectedExchangeLabel?: string;
+  totalPositions: number;
+}): string => {
+  if (isOffline) {
+    return strings('perps.close_all_modal.offline');
+  }
+  if (selectedExchangeLabel && totalPositions > 0) {
+    return strings('perps.close_all_modal.exchange_empty', {
+      exchange: selectedExchangeLabel,
+    });
+  }
+  return strings('perps.position.no_positions');
+};
+
+const isQuoteCalculating = (
+  calculations: CloseAllCalculationsResult,
+): boolean =>
+  calculations.isLoading ||
+  (!calculations.hasError && !calculations.hasAllPrices);
+
+interface CloseAllQuoteSectionProps {
+  isClosing: boolean;
+  isCalculating: boolean;
+  lightLoading: boolean;
+  quoteFailedMessage: string;
+  calculations: CloseAllCalculationsResult;
+}
+
+const CloseAllQuoteSection: React.FC<CloseAllQuoteSectionProps> = ({
+  isClosing,
+  isCalculating,
+  lightLoading,
+  quoteFailedMessage,
+  calculations,
+}) => {
+  const theme = useTheme();
+  const styles = createStyles(theme);
+
+  if (isClosing) {
+    return (
+      <Box paddingHorizontal={4}>
+        <View
+          style={styles.loadingContainer}
+          testID={PerpsCloseAllPositionsViewSelectorsIDs.CLOSING_STATE}
+        >
+          <ActivityIndicator
+            size="large"
+            color={theme.colors.primary.default}
+          />
+          <Text
+            variant={TextVariant.BodyMd}
+            color={TextColor.TextAlternative}
+            style={styles.loadingText}
+          >
+            {strings('perps.close_all_modal.closing')}
+          </Text>
+        </View>
+      </Box>
+    );
+  }
+
+  if (isCalculating && lightLoading) {
+    return (
+      <Text className="px-4">
+        {strings('perps.close_all_modal.loading_quote')}
+      </Text>
+    );
+  }
+
+  if (isCalculating) {
+    return <PerpsCloseAllTotalsSkeleton />;
+  }
+
+  return (
+    <>
+      {calculations.hasError && (
+        <Box className="gap-2 px-4">
+          <Text accessibilityRole="alert">{quoteFailedMessage}</Text>
+          <Button
+            variant={ButtonVariant.Secondary}
+            size={ButtonSize.Sm}
+            onPress={calculations.retry}
+            testID={PerpsCloseAllPositionsViewSelectorsIDs.QUOTE_RETRY_BUTTON}
+          >
+            {strings('perps.close_all_modal.retry')}
+          </Button>
+        </Box>
+      )}
+      <Box paddingHorizontal={4} className="mt-4">
+        <PerpsCloseTotals
+          pnl={calculations.totalPnl}
+          receiveAmount={calculations.receiveAmount}
+          margin={calculations.totalMargin}
+          marginMode={calculations.summaryMarginMode}
+          showMargin
+          fees={calculations.totalFees}
+          showFees
+          testIDs={{
+            marginValue: PerpsCloseAllPositionsViewSelectorsIDs.MARGIN_VALUE,
+            receiveValue: PerpsCloseAllPositionsViewSelectorsIDs.RECEIVE_VALUE,
+            pnlValue: PerpsCloseAllPositionsViewSelectorsIDs.PNL_VALUE,
+            pnlRow: PerpsCloseAllPositionsViewSelectorsIDs.PNL_ROW,
+            feesValue: PerpsCloseAllPositionsViewSelectorsIDs.FEES_VALUE,
+          }}
+        />
+      </Box>
+      <PerpsRebateBanner containerClassName="px-4 mb-3" />
+    </>
+  );
+};
 
 const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
   sheetRef: externalSheetRef,
@@ -240,9 +379,7 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
   // Readiness covers the fee quote and the prices it needs, not the estimated
   // proceeds: a Lighter isolated leg without `allocatedMargin` still closes,
   // with its proceeds shown as unavailable.
-  const isCalculating =
-    calculations.isLoading ||
-    (!calculations.hasError && !calculations.hasAllPrices);
+  const isCalculating = isQuoteCalculating(calculations);
   const cannotSubmit =
     isClosing ||
     isOffline ||
@@ -317,14 +454,16 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
   const title = isFiltered
     ? strings('perps.close_all_modal.title_filtered')
     : strings('perps.close_all_modal.title');
-  const description = hasSeveralExchanges
-    ? strings('perps.close_all_modal.description_all_exchanges')
-    : selectedExchangeLabel
-      ? strings('perps.close_all_modal.description_exchange', {
-          count: closeCount,
-          exchange: selectedExchangeLabel,
-        })
-      : strings('perps.close_all_modal.description', { count: closeCount });
+  const description = getDescription({
+    hasSeveralExchanges,
+    selectedExchangeLabel,
+    closeCount,
+  });
+  const emptyMessage = getEmptyMessage({
+    isOffline,
+    selectedExchangeLabel,
+    totalPositions: positions.length,
+  });
 
   const goBack = externalSheetRef ? undefined : navigation.goBack;
   const onClose = externalSheetRef ? onExternalClose : undefined;
@@ -380,13 +519,7 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
               color={TextColor.TextAlternative}
               testID={PerpsCloseAllPositionsViewSelectorsIDs.EMPTY_STATE}
             >
-              {isOffline
-                ? strings('perps.close_all_modal.offline')
-                : selectedExchangeLabel && positions.length
-                  ? strings('perps.close_all_modal.exchange_empty', {
-                      exchange: selectedExchangeLabel,
-                    })
-                  : strings('perps.position.no_positions')}
+              {emptyMessage}
             </Text>
           </View>
         </Box>
@@ -432,71 +565,13 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
           </Box>
         ) : null}
 
-        {isClosing ? (
-          <Box paddingHorizontal={4}>
-            <View
-              style={styles.loadingContainer}
-              testID={PerpsCloseAllPositionsViewSelectorsIDs.CLOSING_STATE}
-            >
-              <ActivityIndicator
-                size="large"
-                color={theme.colors.primary.default}
-              />
-              <Text
-                variant={TextVariant.BodyMd}
-                color={TextColor.TextAlternative}
-                style={styles.loadingText}
-              >
-                {strings('perps.close_all_modal.closing')}
-              </Text>
-            </View>
-          </Box>
-        ) : isCalculating && lightLoading ? (
-          <Text className="px-4">
-            {strings('perps.close_all_modal.loading_quote')}
-          </Text>
-        ) : isCalculating ? (
-          <PerpsCloseAllTotalsSkeleton />
-        ) : (
-          <>
-            {calculations.hasError && (
-              <Box className="gap-2 px-4">
-                <Text accessibilityRole="alert">{quoteFailedMessage}</Text>
-                <Button
-                  variant={ButtonVariant.Secondary}
-                  size={ButtonSize.Sm}
-                  onPress={calculations.retry}
-                  testID={
-                    PerpsCloseAllPositionsViewSelectorsIDs.QUOTE_RETRY_BUTTON
-                  }
-                >
-                  {strings('perps.close_all_modal.retry')}
-                </Button>
-              </Box>
-            )}
-            <Box paddingHorizontal={4} className="mt-4">
-              <PerpsCloseTotals
-                pnl={calculations.totalPnl}
-                receiveAmount={calculations.receiveAmount}
-                margin={calculations.totalMargin}
-                marginMode={calculations.summaryMarginMode}
-                showMargin
-                fees={calculations.totalFees}
-                showFees
-                testIDs={{
-                  marginValue:
-                    PerpsCloseAllPositionsViewSelectorsIDs.MARGIN_VALUE,
-                  receiveValue:
-                    PerpsCloseAllPositionsViewSelectorsIDs.RECEIVE_VALUE,
-                  pnlValue: PerpsCloseAllPositionsViewSelectorsIDs.PNL_VALUE,
-                  pnlRow: PerpsCloseAllPositionsViewSelectorsIDs.PNL_ROW,
-                  feesValue: PerpsCloseAllPositionsViewSelectorsIDs.FEES_VALUE,
-                }}
-              />
-            </Box>
-            <PerpsRebateBanner containerClassName="px-4 mb-3" />
-          </>
-        )}
+        <CloseAllQuoteSection
+          isClosing={isClosing}
+          isCalculating={isCalculating}
+          lightLoading={lightLoading}
+          quoteFailedMessage={quoteFailedMessage}
+          calculations={calculations}
+        />
       </Box>
 
       <BottomSheetFooter
