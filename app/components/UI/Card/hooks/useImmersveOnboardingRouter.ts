@@ -227,26 +227,47 @@ export const useImmersveOnboardingRouter = () => {
           }
           break;
         }
-        case 'active':
-          Engine.context.CardController.markMigrationCompleted().catch(
-            () => undefined,
-          );
-          Engine.context.CardController.recordCardActivated({
-            provider: CardProviderIds.Immersve,
-            address: fundingAddress,
-          }).catch(() => undefined);
-          if (showAccountExistsToast !== false) {
-            toast({
-              title: strings(
-                'card.card_onboarding.sign_up.account_exists_toast',
-              ),
-              severity: ToastSeverity.Success,
-              hasNoTimeout: false,
-              showCloseButton: false,
-            });
+        case 'active': {
+          const controller = Engine.context.CardController;
+          const deferCompletion =
+            controller.shouldDeferUsMigrationCompletion?.(
+              Boolean(hasExistingCard),
+            ) ?? false;
+          const finishActive = () => {
+            if (showAccountExistsToast !== false) {
+              toast({
+                title: strings(
+                  'card.card_onboarding.sign_up.account_exists_toast',
+                ),
+                severity: ToastSeverity.Success,
+                hasNoTimeout: false,
+                showCloseButton: false,
+              });
+            }
+            goToCardHome();
+          };
+          if (
+            !deferCompletion &&
+            controller.isUsMigrationAwaitingCompletion?.()
+          ) {
+            controller
+              .completeMigrationAfterCardConfirmed()
+              .catch(() => false)
+              .finally(finishActive);
+            break;
           }
-          goToCardHome();
+          if (!deferCompletion) {
+            controller.markMigrationCompleted().catch(() => undefined);
+            controller
+              .recordCardActivated({
+                provider: CardProviderIds.Immersve,
+                address: fundingAddress,
+              })
+              .catch(() => undefined);
+          }
+          finishActive();
           break;
+        }
         default:
           break;
       }

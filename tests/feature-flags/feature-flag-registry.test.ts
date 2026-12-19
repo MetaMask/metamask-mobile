@@ -402,6 +402,13 @@ describe('Feature Flag Registry', () => {
           minimumVersion: '0.0.0',
         },
       });
+      expect(getRegistryEntry('cardUsMigration')).toMatchObject({
+        inProd: true,
+        productionDefault: {
+          enabled: false,
+          minimumVersion: '8.25.0',
+        },
+      });
     });
 
     it('drops removed Immersve onboarding and keeps Intercom support on at 8.13.0', () => {

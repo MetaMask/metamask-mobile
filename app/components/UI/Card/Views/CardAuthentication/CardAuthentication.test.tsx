@@ -379,6 +379,23 @@ describe('CardAuthentication', () => {
     setResolution({ kind: 'email', option: emailOption });
   });
 
+  describe('migration sheet', () => {
+    it('opens the US migration sheet when sign-in resolves to migration', () => {
+      setResolution({
+        kind: 'migration',
+        market: 'us',
+        option: emailOption,
+      });
+
+      render();
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.CARD.MODALS.ID, {
+        screen: Routes.CARD.MODALS.UK_MIGRATION,
+        params: { market: 'us' },
+      });
+    });
+  });
+
   describe('R0 Resolving', () => {
     it('shows skeleton rows while resolving', () => {
       setResolution(null, true);
