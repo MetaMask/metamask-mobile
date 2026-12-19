@@ -198,6 +198,18 @@ const mockActiveQuote = {
       ...mockQuoteWithMetadata.quote.src,
       amount: '1000000000000000000', // calcTokenValue('1.0', 18)
     },
+    feeData: {
+      ...mockQuoteWithMetadata.quote.feeData,
+      network: [
+        {
+          amount: '10000',
+          normalizedAmount: '0.00001',
+          valueInCurrency: '1',
+          usd: '1',
+          asset: mockQuoteWithMetadata.quote.src.asset,
+        },
+      ],
+    },
   },
 };
 
@@ -211,7 +223,10 @@ const mockBtcQuoteWithUnavailableNetworkFee = {
       network: [
         {
           ...(mockActiveQuote.quote.feeData?.network?.[0] ?? {}),
+          amount: '0',
           normalizedAmount: '0',
+          valueInCurrency: undefined,
+          usd: undefined,
         },
       ],
     },
@@ -1680,9 +1695,9 @@ describe('SwapsMarketOrderConfirmButton', () => {
     it('submits transaction for Solana swap', async () => {
       // For Solana (9 decimals), sourceAmount='1.0' → atomic '1000000000'
       const solanaActiveQuote = {
-        ...mockQuoteWithMetadata,
+        ...mockActiveQuote,
         quote: {
-          ...mockQuoteWithMetadata.quote,
+          ...mockActiveQuote.quote,
           srcTokenAmount: '1000000000',
         },
       };

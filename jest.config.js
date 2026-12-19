@@ -89,7 +89,7 @@ const DEPENDENCIES_TO_TRANSPILE = [
   '@expo(nent)?/.*',
   '@noble/.*',
   // 10.x nests ESM-only @noble/hashes under @metamask/transaction-controller.
-  '@ethereumjs/util',
+  '@ethereumjs/.*',
   '@nktkas/hyperliquid',
   '@metamask/abi-utils',
   '@metamask/account-tree-controller',
@@ -102,6 +102,7 @@ const DEPENDENCIES_TO_TRANSPILE = [
   // ESM-only; split out of @metamask/utils 12.0.1.
   '@metamask/byte-utils',
   '@metamask/error-utils',
+  '@metamask/eth-money-keyring',
   '@metamask/node-utils',
   '@metamask/type-utils',
   '@metamask/address-book-controller',
