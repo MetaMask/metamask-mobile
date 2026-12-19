@@ -1,8 +1,7 @@
 import { useMemo } from 'react';
-import { BigNumber } from 'bignumber.js';
 import {
+  hasNetworkFee,
   isBitcoinChainId,
-  sumAmounts,
   isStellarChainId,
   isTronChainId,
 } from '@metamask/bridge-controller';
@@ -24,20 +23,7 @@ export const isQuoteNetworkFeeUnavailable = (
     return false;
   }
 
-  const networkFeeAmount = sumAmounts(
-    activeQuote.quote.feeData?.network,
-    activeQuote.quote.feeData?.relayer,
-  )?.normalizedAmount;
-  const networkFee =
-    networkFeeAmount === undefined
-      ? undefined
-      : new BigNumber(networkFeeAmount);
-
-  return (
-    networkFeeAmount === undefined ||
-    !networkFee?.isFinite() ||
-    networkFee.lte(0)
-  );
+  return !hasNetworkFee(activeQuote.quote);
 };
 
 export const useIsNetworkFeeUnavailable = (activeQuote: ActiveQuote): boolean =>
