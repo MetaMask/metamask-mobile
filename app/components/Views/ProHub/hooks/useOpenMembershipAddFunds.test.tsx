@@ -99,9 +99,21 @@ describe('useOpenMembershipAddFunds', () => {
 
     await act(async () => result.current.openAddFunds(subscription));
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.MODALS.ROOT, {
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.PRO_HUB.MONEY_MODALS, {
       screen: Routes.MONEY.MODALS.GEO_BLOCK_SHEET,
     });
+  });
+
+  it('shows the disabled notice when Money access is feature-disabled', async () => {
+    checkBalance.mockResolvedValue(shortfall);
+    mockInitiateDeposit.mockRejectedValue(
+      new MoneyAccountAccessBlockedError('feature_disabled'),
+    );
+    const { result } = renderHook(useOpenMembershipAddFunds);
+
+    await act(async () => result.current.openAddFunds(subscription));
+
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.PRO_HUB.MONEY_MODALS);
   });
 
   it('opens the generic sheet when the balance covers the charge', async () => {
@@ -114,7 +126,10 @@ describe('useOpenMembershipAddFunds', () => {
 
     await act(async () => result.current.openAddFunds(subscription));
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.MODALS.ROOT, sheet);
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.PRO_HUB.MONEY_MODALS,
+      sheet,
+    );
   });
 
   it('skips the balance check when there is no subscription', async () => {
@@ -123,7 +138,10 @@ describe('useOpenMembershipAddFunds', () => {
     await act(async () => result.current.openAddFunds(undefined));
 
     expect(checkBalance).not.toHaveBeenCalled();
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.MODALS.ROOT, sheet);
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.PRO_HUB.MONEY_MODALS,
+      sheet,
+    );
   });
 
   it('logs a failed check and still opens the generic sheet', async () => {
@@ -134,7 +152,10 @@ describe('useOpenMembershipAddFunds', () => {
     await act(async () => result.current.openAddFunds(subscription));
 
     expect(Logger.error).toHaveBeenCalledWith(error);
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.MODALS.ROOT, sheet);
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.PRO_HUB.MONEY_MODALS,
+      sheet,
+    );
   });
 
   it('stays busy and ignores a second tap until the top-up finishes opening', async () => {

@@ -12,9 +12,26 @@ import type { AppNavigationProp } from '../../../../core/NavigationService/types
 import { ensureError } from '../../../../util/errorUtils';
 import Logger from '../../../../util/Logger';
 import { useMoneyAccountDeposit } from '../../../UI/Money/hooks/useMoneyAccount';
-import { navigateToMoneyAccountAccessNotice } from '../../../UI/Money/hooks/useMoneyAccountAvailability';
-import { MoneyAccountAccessBlockedError } from '../../../UI/Money/utils/moneyAccountAccess';
+import {
+  MoneyAccountAccessBlockedError,
+  type MoneyAccountAccessBlockReason,
+} from '../../../UI/Money/utils/moneyAccountAccess';
 import { getMembershipTopUpAmountUsd } from '../../shared/pro/membershipFundingAmount';
+
+function openBlockedAccessNotice(
+  navigation: AppNavigationProp,
+  reason: MoneyAccountAccessBlockReason,
+): void {
+  if (reason === 'geo_blocked') {
+    navigation.navigate(Routes.PRO_HUB.MONEY_MODALS, {
+      screen: Routes.MONEY.MODALS.GEO_BLOCK_SHEET,
+    });
+    return;
+  }
+
+  // The Pro Hub Money gateway shows the feature-disabled notice itself.
+  navigation.navigate(Routes.PRO_HUB.MONEY_MODALS);
+}
 
 /**
  * Opens a membership top-up for the billed account's shortfall, the same
@@ -75,7 +92,9 @@ export function useOpenMembershipAddFunds() {
         }
 
         if (amount === undefined) {
-          navigation.navigate(Routes.MONEY.MODALS.ROOT, {
+          // Pro Hub opens the Money sheet in its own stack. The main Money
+          // stack would replace Pro Hub and show the sheet over the menu.
+          navigation.navigate(Routes.PRO_HUB.MONEY_MODALS, {
             screen: Routes.MONEY.MODALS.ADD_MONEY_SHEET,
           });
           return;
@@ -90,7 +109,7 @@ export function useOpenMembershipAddFunds() {
         } catch (error) {
           // Other failures already show a toast and are logged by initiateDeposit.
           if (error instanceof MoneyAccountAccessBlockedError) {
-            navigateToMoneyAccountAccessNotice(navigation, error.reason);
+            openBlockedAccessNotice(navigation, error.reason);
           }
         }
       } finally {
