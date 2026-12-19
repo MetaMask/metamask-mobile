@@ -22,6 +22,7 @@ import {
 } from '../../../../util/address';
 import { getStablecoinFiatAmount } from '../util/getStablecoinFiatAmount';
 import { getUsdToFiatConversionRate } from '../../Money/utils/moneyActivityFiat';
+import { floorFiatForDisplay } from '../../Money/utils/moneyFormatFiat';
 import { TOKEN_BALANCE_LOADING } from '../../Tokens/constants';
 import { safeFormatChainIdToHex } from '../util/safeFormatChainIdToHex';
 import { TokenI } from '../../Tokens/types';
@@ -111,7 +112,7 @@ const resolveLiveMoneyAccountDisplay = ({
   }
 
   // Missing data is not a zero balance. Loading keeps the row off "$0.00".
-  if (withdrawableMusd === undefined || !withdrawableMusd.isFinite()) {
+  if (!withdrawableMusd?.isFinite()) {
     return isMoneyBalanceLoading ? { state: 'loading' } : { state: 'fallback' };
   }
 
@@ -869,7 +870,7 @@ export const useAssetBalances = (
       if (liveMoney.state === 'ready') {
         const { musdBalance } = liveMoney;
         const balanceFiat = formatWithThreshold(
-          musdBalance,
+          floorFiatForDisplay(musdBalance, 'USD').toNumber(),
           0.01,
           I18n.locale,
           {
@@ -984,17 +985,22 @@ export const useAssetBalances = (
           // vault exchange rate (falling back to 1:1 when the rate is unavailable).
           // mUSD is a USD-pegged stablecoin, so the mUSD amount IS the dollar
           // value — we render it as USD 1:1 rather than through live market data,
-          // exactly as the Money account balance does (`moneyFormatUsd`). This
-          // keeps the Card "Avail. balance" identical to the Money balance for the
-          // same vmUSD position.
+          // exactly as the Money account balance does (`moneyFormatUsdBalance`).
+          // This keeps the Card "Avail. balance" identical to the Money balance
+          // for the same vmUSD position.
           const musdBalance =
             vmusdToMusdRate !== undefined
               ? safeBalance * vmusdToMusdRate
               : safeBalance;
-          balanceFiat = formatWithThreshold(musdBalance, 0.01, I18n.locale, {
-            style: 'currency',
-            currency: 'USD',
-          });
+          balanceFiat = formatWithThreshold(
+            floorFiatForDisplay(musdBalance, 'USD').toNumber(),
+            0.01,
+            I18n.locale,
+            {
+              style: 'currency',
+              currency: 'USD',
+            },
+          );
           rawFiatNumber = musdBalance;
         }
       }

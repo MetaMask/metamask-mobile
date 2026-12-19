@@ -49,7 +49,7 @@ import {
   COMPONENT_NAMES,
   SCREEN_NAMES,
 } from '../../constants/moneyEvents';
-import { moneyFormatUsd } from '../../utils/moneyFormatFiat';
+import { moneyFormatUsdBalance } from '../../utils/moneyFormatFiat';
 import { getNetworkImageSource } from '../../../../../util/networks';
 import { MUSD_TOKEN } from '../../../Earn/constants/musd';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
@@ -103,7 +103,7 @@ const MusdRescueSendScreen = () => {
 
   const amountFiat =
     !isBalanceUnavailable && liquidMusd
-      ? moneyFormatUsd(liquidMusd)
+      ? moneyFormatUsdBalance(liquidMusd)
       : undefined;
 
   const handleGoBack = useCallback(() => {

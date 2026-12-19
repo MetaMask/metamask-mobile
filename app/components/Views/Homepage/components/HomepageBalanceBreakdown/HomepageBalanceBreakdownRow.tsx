@@ -37,6 +37,7 @@ import Logger from '../../../../../util/Logger';
 import { useTheme } from '../../../../../util/theme';
 import { getAppLocale, useFormatters } from '../../../../hooks/useFormatters';
 import DottedUnderline from '../../../../UI/DottedUnderline';
+import { floorFiatForDisplay } from '../../../../UI/Money/utils/moneyFormatFiat';
 import {
   COMPONENT_NAMES,
   MONEY_BUTTON_TYPES,
@@ -144,7 +145,13 @@ const HomepageBalanceBreakdownRow = ({
           style: 'percent',
           maximumFractionDigits: 0,
         });
-  const formattedValue = formatCurrency(slice.valueFiat, userCurrency);
+  // Every balance row is floored to cents for display only. The raw value stays
+  // in the slice so a sub-cent balance is not treated as zero.
+  const displayFiat = floorFiatForDisplay(
+    slice.valueFiat,
+    userCurrency,
+  ).toNumber();
+  const formattedValue = formatCurrency(displayFiat, userCurrency);
   const zeroValue = formatCurrency(0, userCurrency);
   const displayValue =
     slice.status === 'error' || slice.status === 'ineligible'
