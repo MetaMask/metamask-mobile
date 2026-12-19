@@ -30,6 +30,18 @@ type RouteParams = {
   SimpleWebView: SimpleWebviewParams & { url: string };
 };
 
+const DEFAULT_ORIGIN_WHITELIST = [
+  'https://*',
+  'http://*',
+  'about:blank',
+  'about:srcdoc',
+];
+
+const AUTH_SESSION_ORIGIN_WHITELIST = [
+  ...DEFAULT_ORIGIN_WHITELIST,
+  'metamask://*',
+];
+
 const SimpleWebView = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
@@ -99,6 +111,9 @@ const SimpleWebView = () => {
       }
       if (handleWebviewAuthRedirect(authSessionId, request.url)) {
         closeAuthSession();
+        return false;
+      }
+      if (request.url.toLowerCase().startsWith('metamask://')) {
         return false;
       }
       return true;
@@ -179,12 +194,11 @@ const SimpleWebView = () => {
         onNavigationStateChange={
           authSessionId ? handleNavigationStateChange : undefined
         }
-        originWhitelist={[
-          'https://*',
-          'http://*',
-          'about:blank',
-          'about:srcdoc',
-        ]}
+        originWhitelist={
+          authSessionId
+            ? AUTH_SESSION_ORIGIN_WHITELIST
+            : DEFAULT_ORIGIN_WHITELIST
+        }
       />
     </View>
   );

@@ -418,4 +418,54 @@ describe('webviewAuthSession', () => {
 
     await expect(promise).resolves.toBe(exactRedirectUrl);
   });
+
+  it('matches custom-scheme redirect URIs, trailing slashes, and multiple allowed URIs', async () => {
+    const CUSTOM_REDIRECT_URI = 'metamask://x-oauth-redirect';
+    const promise = openWebviewAuthSession({
+      url: AUTH_URL,
+      redirectUri: [CUSTOM_REDIRECT_URI, REDIRECT_URI],
+    });
+    const sessionId = getLastAuthSessionId();
+
+    expect(
+      handleWebviewAuthRedirect(
+        sessionId,
+        'metamask://x-oauth-redirect-evil?code=123&state=abc',
+      ),
+    ).toBe(false);
+    expect(
+      handleWebviewAuthRedirect(
+        sessionId,
+        'metamask://x-oauth-redirect/subpath?code=123&state=abc',
+      ),
+    ).toBe(false);
+    expect(
+      handleWebviewAuthRedirect(
+        sessionId,
+        'metamask://user@x-oauth-redirect?code=123&state=abc',
+      ),
+    ).toBe(false);
+
+    const customRedirectWithTrailingSlash = `${CUSTOM_REDIRECT_URI}/?code=123&state=abc`;
+    expect(
+      handleWebviewAuthRedirect(sessionId, customRedirectWithTrailingSlash),
+    ).toBe(true);
+    dismissWebviewAuthSession(sessionId);
+
+    await expect(promise).resolves.toBe(customRedirectWithTrailingSlash);
+  });
+
+  it('accepts the legacy universal link when both custom-scheme and legacy URIs are allowed', async () => {
+    const promise = openWebviewAuthSession({
+      url: AUTH_URL,
+      redirectUri: ['metamask://x-oauth-redirect', REDIRECT_URI],
+    });
+    const sessionId = getLastAuthSessionId();
+    const legacyRedirectUrl = `${REDIRECT_URI}?code=legacy-code&state=abc`;
+
+    expect(handleWebviewAuthRedirect(sessionId, legacyRedirectUrl)).toBe(true);
+    dismissWebviewAuthSession(sessionId);
+
+    await expect(promise).resolves.toBe(legacyRedirectUrl);
+  });
 });
