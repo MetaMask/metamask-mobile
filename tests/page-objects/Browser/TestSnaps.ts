@@ -36,7 +36,7 @@ import { RetryOptions, type AppiumElement, resolve } from '../../framework';
 import { PlatformDetector } from '../../framework/PlatformLocator';
 import { getWindowSize } from '../../framework/DeviceInfoCache';
 import { getDriver } from '../../framework/AppiumUtilities';
-import { Json } from '@metamask/utils';
+import { Json } from '@metamask/type-utils';
 import ToastModal from '../wallet/ToastModal';
 import { SolanaTestDappSelectorsWebIDs } from '../../selectors/Browser/SolanaTestDapp.selectors';
 

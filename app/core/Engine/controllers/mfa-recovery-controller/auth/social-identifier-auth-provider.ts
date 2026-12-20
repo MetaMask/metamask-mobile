@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { bytesToHex, stringToBytes } from '@metamask/utils';
+import { bytesToHex, stringToBytes } from '@metamask/byte-utils';
 import { sha256 } from '@noble/hashes/sha2';
 import type { Web3AuthNetwork } from '@metamask/seedless-onboarding-controller';
 import {

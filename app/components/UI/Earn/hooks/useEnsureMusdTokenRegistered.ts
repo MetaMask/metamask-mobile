@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useSelector } from 'react-redux';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import Logger from '../../../../util/Logger';
 import { retryWithExponentialDelay } from '../../../../util/exponential-retry';
 import { selectMusdTokenRegistrationChainIds } from '../selectors/featureFlags';

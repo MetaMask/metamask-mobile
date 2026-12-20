@@ -1,5 +1,6 @@
 import { captureException } from '@sentry/react-native';
-import { isObject, hasProperty, Hex } from '@metamask/utils';
+import { isObject, hasProperty } from '@metamask/type-utils';
+import { Hex } from '@metamask/byte-utils';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 import {
   NetworkClientId,

@@ -11,6 +11,7 @@ import {
 import React, { memo } from 'react';
 import { strings } from '../../../../../../locales/i18n';
 import { formatPnl } from '../../../../UI/Perps/utils/formatUtils';
+import { getFormatters } from '../../../../hooks/useFormatters';
 import {
   EM_DASH,
   formatPercent,
@@ -79,7 +80,9 @@ const TraderPositionPnLCard: React.FC<TraderPositionPnLCardProps> = ({
                 : 'text-error-default'
           }
         >
-          {pnlValue != null ? formatPnl(pnlValue) : EM_DASH}
+          {pnlValue != null
+            ? formatPnl(pnlValue, { formatters: getFormatters() })
+            : EM_DASH}
         </Text>
         <Text
           variant={TextVariant.BodySm}

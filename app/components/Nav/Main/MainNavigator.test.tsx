@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-deprecated -- Screen children are typed with react-test-renderer */
 import React from 'react';
 import MainNavigator from './MainNavigator';
-import { collectiblesRoutes } from '../../UI/Collectibles/routeNames';
+import { collectiblesRoutes } from '#app/features/Collectibles/navigation';
 import renderWithProvider from '../../../util/test/renderWithProvider';
 import initialRootState from '../../../util/test/initial-root-state';
 import Routes from '../../../constants/navigation/Routes';
@@ -199,8 +199,8 @@ jest.mock(
   }),
 );
 
-jest.mock('../../UI/Collectibles/selectors/featureFlags', () => ({
-  ...jest.requireActual('../../UI/Collectibles/selectors/featureFlags'),
+jest.mock('#app/features/Collectibles/featureFlag', () => ({
+  ...jest.requireActual('#app/features/Collectibles/featureFlag'),
   selectCollectiblesEnabled: (state: unknown) =>
     mockSelectCollectiblesEnabled(state),
 }));

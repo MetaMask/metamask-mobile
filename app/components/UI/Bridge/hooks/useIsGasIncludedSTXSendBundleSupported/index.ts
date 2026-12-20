@@ -4,7 +4,8 @@ import { setIsGasIncludedSTXSendBundleSupported } from '../../../../../core/redu
 import { selectShouldUseSmartTransaction } from '../../../../../selectors/smartTransactionsController';
 import { useIsSendBundleSupported } from '../useIsSendBundleSupported';
 import { RootState } from '../../../../../reducers';
-import { CaipChainId, Hex } from '@metamask/utils';
+import { CaipChainId } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import {
   formatChainIdToHex,
   isNonEvmChainId,

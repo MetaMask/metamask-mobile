@@ -3,7 +3,7 @@ import { renderHookWithProvider } from '../../../../../util/test/renderWithProvi
 import { useSwitchTokens } from '.';
 import { waitFor } from '@testing-library/react-native';
 import { BridgeToken } from '../../types';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { SolScope } from '@metamask/keyring-api';
 // eslint-disable-next-line import-x/no-namespace
 import * as bridgeSlice from '../../../../../core/redux/slices/bridge';

@@ -4,7 +4,8 @@ import {
   NftContract,
   NftControllerState,
 } from '@metamask/assets-controllers';
-import { Hex, KnownCaipNamespace } from '@metamask/utils';
+import { KnownCaipNamespace } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { EthScope } from '@metamask/keyring-api';
 import { toHex } from '@metamask/controller-utils';
 import { RootState } from '../reducers';

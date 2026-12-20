@@ -1,5 +1,5 @@
 import { waitFor } from '@testing-library/react-native';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
 import { useIsGasIncluded7702Supported } from './index';
 import { isRelaySupported } from '../../../../../util/transactions/transaction-relay';

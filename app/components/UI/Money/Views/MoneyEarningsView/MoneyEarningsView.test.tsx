@@ -14,7 +14,10 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 jest.mock('react-redux', () => ({
-  useSelector: () => false,
+  useSelector: () => ({
+    standard: { earnings: true, apy: true, allocation: true },
+    premium: { earnings: true, apy: true, allocation: true },
+  }),
 }));
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -27,6 +30,14 @@ jest.mock('../../../../../util/deviceCapability', () => ({
 
 jest.mock('../../hooks/useReduceMotion', () => ({
   useReduceMotion: jest.fn(),
+}));
+
+jest.mock('../../hooks/useMoneyVaultState', () => ({
+  __esModule: true,
+  default: jest.fn(() => ({
+    currentVault: 'base',
+    positionsQuery: { isLoading: false },
+  })),
 }));
 
 jest.mock('../../../../hooks/useScreenTransitionComplete', () => ({
