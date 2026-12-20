@@ -1,5 +1,5 @@
 /* eslint-disable import-x/prefer-default-export */
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { createSelector, weakMapMemoize } from 'reselect';
 import { RootState } from '../reducers';
 import { TokenBalancesControllerState } from '@metamask/assets-controllers';

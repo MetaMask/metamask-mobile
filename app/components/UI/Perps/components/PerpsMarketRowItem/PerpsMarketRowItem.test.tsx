@@ -116,6 +116,27 @@ describe('PerpsMarketRowItem', () => {
       );
       expect(rowItem).toBeOnTheScreen();
     });
+
+    it('dims the row without a background when pressed', () => {
+      render(<PerpsMarketRowItem market={mockMarketData} />);
+
+      const rowItem = screen.getByTestId(
+        getPerpsMarketRowItemSelector.rowItem('BTC'),
+      );
+      act(() => {
+        fireEvent(rowItem, 'responderGrant', {
+          nativeEvent: { touches: [] },
+          persist: jest.fn(),
+        });
+      });
+
+      expect(
+        screen.getByTestId(getPerpsMarketRowItemSelector.rowItem('BTC')),
+      ).toHaveStyle({
+        backgroundColor: 'transparent',
+        opacity: 0.7,
+      });
+    });
   });
 
   describe('Asset Image Handling', () => {

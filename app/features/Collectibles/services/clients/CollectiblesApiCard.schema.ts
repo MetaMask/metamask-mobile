@@ -24,7 +24,8 @@ const storedCardStruct = struct({
   insuredValue: nullable(baseUnits),
   grade: nullable(string()),
   acquiredAt: nullable(string()),
-  category: nullable(string()),
+  // Older complete snapshots used category for the provider label.
+  externalCategoryId: optional(nullable(string())),
   // Older complete snapshots predate the MetaMask category mapping.
   categoryId: optional(nullable(string())),
   rarity: nullable(enums(['common', 'uncommon', 'rare', 'epic'])),
@@ -39,6 +40,7 @@ const storedCardStruct = struct({
   set: optional(nullable(string())),
   memoId: optional(nullable(string())),
   sourcePackType: optional(nullable(string())),
+  owner: optional(nullable(string())),
   buyback: optional(
     struct({
       status: enums(['unknown', 'available', 'unavailable']),

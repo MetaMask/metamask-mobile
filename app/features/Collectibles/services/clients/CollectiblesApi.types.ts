@@ -214,7 +214,7 @@ export interface WalletSummary {
   pokedexCompletedCount: number;
   pokedexTotalCount: number;
 }
-export interface PackCategories {
+export interface CollectiblesCategories {
   categories: CatalogueCategory[];
   categoryByPackType: Record<string, string>;
 }
@@ -338,7 +338,7 @@ export interface CollectiblesApiClient {
   getPacks(
     request: OpenedPacksRequest,
   ): Promise<OpenedPack[] | Page<OpenedPack>>;
-  getPackCategories(): Promise<PackCategories>;
+  getCategories(): Promise<CollectiblesCategories>;
   getCardStats(request: { cardId: string }): Promise<CardStats>;
   getPack(request: { packId: string }): Promise<IndexedPack>;
   getWalletStats(request: { address: string }): Promise<WalletStats>;

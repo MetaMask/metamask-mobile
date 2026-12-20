@@ -1,13 +1,12 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import { FlashList } from '@shopify/flash-list';
 import {
-  ButtonIcon,
-  FontWeight,
   Icon,
   IconColor,
   IconName,
   IconSize,
+  TabEmptyState,
   Text,
   TextColor,
   TextFieldSearch,
@@ -16,25 +15,36 @@ import {
 import { strings } from '../../../../locales/i18n';
 import { View } from '#app/components/UI/primitives/View';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
+import {
+  collectiblesRoutes,
+  type CollectiblesParamList,
+} from '#app/features/Collectibles/navigation';
 import type { ListedPack } from '../types/packs';
 import { usePacksCatalog } from '../hooks/usePacksCatalog';
-import { useAnnounce } from '../hooks/useAnnounce';
-import { PackCategoryFilter } from '../components/PackCategoryFilter';
-import { PackListingTile } from '../components/PackListingTile';
-import { PackListingsSkeleton } from '../components/PackListingsSkeleton';
+import { useAnnounce } from '#app/hooks/useAnnounce';
+import { PackCategoryFilter } from '../components/filters/PackCategoryFilter';
+import { FilterAndSortControl } from '../components/filters/FilterAndSortControl';
+import { PackListingTile } from '#app/features/Collectibles/components/packs/PackListingTile';
+import { PackListingsSkeleton } from '../components/packs/PackListingsSkeleton';
 import { BuySheet } from '../routes/BuySheet';
 import type { SheetRef } from '../components/Sheet';
+import {
+  defaultPackFilters,
+  getVisiblePacks,
+  packSorts,
+} from '../utils/packsCatalog';
+import { priceLimits } from '../utils/price';
 
 const keyExtractor = (pack: ListedPack) => pack.code;
 
-export function PackListingsView() {
-  const { packs, categories, isLoading } = usePacksCatalog();
+export function PackListingsView({ isActive = true }: { isActive?: boolean }) {
+  const { packs, categories, isLoading, isError } = usePacksCatalog();
   const navigation = useNavigation<NavigationProp<CollectiblesParamList>>();
   const buySheetRef = useRef<SheetRef>(null);
   const [buyPackType, setBuyPackType] = useState<string>();
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>();
   const [searchQuery, setSearchQuery] = useState('');
+  const [filters, setFilters] = useState(defaultPackFilters);
 
   const activeCategoryId = categories.some(
     (category) => category.id === selectedCategoryId,
@@ -42,13 +52,40 @@ export function PackListingsView() {
     ? selectedCategoryId
     : undefined;
 
-  const visiblePacks = activeCategoryId
-    ? packs.filter((pack) => pack.categoryId === activeCategoryId)
-    : packs;
+  const visiblePacks = useMemo(
+    () => getVisiblePacks(packs, filters, searchQuery, activeCategoryId),
+    [packs, filters, searchQuery, activeCategoryId],
+  );
 
-  const isEmpty = !isLoading && !packs.length;
+  const sortLabel = strings(`collectibles.packs.${filters.sort}`);
+  const packCount = strings('collectibles.packs.pack_count', {
+    count: visiblePacks.length,
+  });
+  const summary =
+    filters.priceRange === 'all'
+      ? strings('collectibles.packs.filter_sort', {
+          filter: packCount,
+          sort: sortLabel,
+        })
+      : strings('collectibles.packs.filter_sort_with_price', {
+          countLabel: packCount,
+          sort: sortLabel,
+          priceRange: strings(
+            filters.priceRange === 'between'
+              ? 'collectibles.filter_and_sort.price_range.between'
+              : `collectibles.packs.price_summary.${filters.priceRange}`,
+            priceLimits,
+          ),
+        });
 
-  useAnnounce(isEmpty, strings('collectibles.packs.empty'));
+  let statusMessage = strings('collectibles.packs.empty');
+  if (isError) {
+    statusMessage = strings('collectibles.packs.error');
+  } else if (packs.length > 0) {
+    statusMessage = strings('collectibles.packs.no_results');
+  }
+
+  useAnnounce(isActive && !isLoading && !visiblePacks.length, statusMessage);
 
   function openBuySheet(pack: ListedPack) {
     setBuyPackType(pack.code);
@@ -59,47 +96,28 @@ export function PackListingsView() {
     navigation.navigate(collectiblesRoutes.packDetail, { packType: pack.code });
   }
 
-  const renderItem = ({ item }: { item: ListedPack }) => (
-    <View className="flex-1 px-2 pb-6">
-      <PackListingTile
-        pack={item}
-        onPress={openPackDetail}
-        onBuyPress={openBuySheet}
-      />
-    </View>
-  );
+  function renderItem({ item, index }: { item: ListedPack; index: number }) {
+    return (
+      <View
+        className={
+          index % 2 === 0 ? 'flex-1 pb-6 pl-4 pr-2' : 'flex-1 pb-6 pl-2 pr-4'
+        }
+      >
+        <PackListingTile
+          pack={item}
+          onPress={openPackDetail}
+          onBuyPress={openBuySheet}
+        />
+      </View>
+    );
+  }
 
   if (isLoading) {
     return <PackListingsSkeleton />;
   }
 
-  if (isEmpty) {
-    return (
-      <View
-        className="flex-1 items-center gap-2 px-6 py-10"
-        testID={collectiblesTestIds.packsEmpty}
-      >
-        <Icon
-          name={IconName.Info}
-          size={IconSize.Xl}
-          color={IconColor.IconAlternative}
-        />
-        <Text
-          variant={TextVariant.HeadingSm}
-          fontWeight={FontWeight.Bold}
-          className="text-center"
-        >
-          {strings('collectibles.packs.empty')}
-        </Text>
-      </View>
-    );
-  }
-
-  return (
-    <View
-      className="flex-1 gap-3 px-4 pt-2"
-      testID={collectiblesTestIds.packsView}
-    >
+  const header = (
+    <View className="gap-3 px-4 pb-3 pt-2">
       <TextFieldSearch
         value={searchQuery}
         onChangeText={setSearchQuery}
@@ -116,10 +134,12 @@ export function PackListingsView() {
           selectedId={activeCategoryId}
           onSelect={setSelectedCategoryId}
         />
-        <ButtonIcon
-          iconName={IconName.Customize}
-          accessibilityLabel={`${strings('collectibles.packs.filter')}, ${strings('collectibles.packs.sort')}`}
-          testID={collectiblesTestIds.packsFilterSortButton}
+        <FilterAndSortControl
+          filters={filters}
+          defaultSort={defaultPackFilters.sort}
+          sortOptions={packSorts}
+          getSortLabel={(sort) => strings(`collectibles.packs.${sort}`)}
+          onChange={setFilters}
         />
       </View>
 
@@ -128,19 +148,35 @@ export function PackListingsView() {
         color={TextColor.TextAlternative}
         testID={collectiblesTestIds.packsFilterSortLine}
       >
-        {strings('collectibles.packs.filter_sort', {
-          filter: strings('collectibles.packs.pack_count', {
-            count: visiblePacks.length,
-          }),
-          sort: strings('collectibles.packs.lowest_price'),
-        })}
+        {summary}
       </Text>
+    </View>
+  );
 
+  return (
+    <View className="flex-1" testID={collectiblesTestIds.packsView}>
       <FlashList
         data={visiblePacks}
         numColumns={2}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
+        keyboardShouldPersistTaps="handled"
+        maintainVisibleContentPosition={{ disabled: true }}
+        ListHeaderComponent={header}
+        ListEmptyComponent={
+          <TabEmptyState
+            icon={
+              <Icon
+                name={IconName.Info}
+                color={IconColor.IconAlternative}
+                size={IconSize.Xl}
+              />
+            }
+            description={statusMessage}
+            className="max-w-full px-6 py-10"
+            testID={collectiblesTestIds.packsEmpty}
+          />
+        }
         testID={collectiblesTestIds.packsGrid}
       />
 

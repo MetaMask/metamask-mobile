@@ -4,12 +4,15 @@ import { fireEvent, screen, within } from '@testing-library/react-native';
 import renderWithProvider from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
-import { collectiblesRoutes } from '#app/features/Collectibles/routeNames';
+import { collectiblesRoutes } from '#app/features/Collectibles/navigation';
 import { createPackTypeItem } from '#app/features/Collectibles/testUtils/packPartnerFixtures';
 import { buildPacksCatalog } from '#app/features/Collectibles/utils/packsCatalog';
 import { PackListingsView } from '#app/features/Collectibles/views/PackListingsView';
 
-let mockCatalog: ReturnType<typeof buildPacksCatalog> & { isLoading: boolean };
+let mockCatalog: ReturnType<typeof buildPacksCatalog> & {
+  isLoading: boolean;
+  isError?: boolean;
+};
 const mockUsePackType = jest.fn();
 const mockNavigate = jest.fn();
 
@@ -93,7 +96,7 @@ describe('PackListingsView', () => {
     renderWithProvider(<PackListingsView />);
 
     expect(
-      screen.getByTestId(collectiblesTestIds.packsFilterSortButton),
+      screen.getByLabelText(strings('collectibles.filter_and_sort.title')),
     ).toBeOnTheScreen();
     expect(
       screen.queryByTestId('collectibles-packs-filter-button'),
@@ -102,7 +105,7 @@ describe('PackListingsView', () => {
       screen.queryByTestId('collectibles-packs-sort-button'),
     ).not.toBeOnTheScreen();
     expect(
-      screen.getByText(strings('collectibles.packs.all')),
+      screen.getByTestId(collectiblesTestIds.packsCategoryChip('all')),
     ).toBeOnTheScreen();
     expect(screen.getByTestId(collectiblesTestIds.packsGrid)).toBeOnTheScreen();
   });
@@ -263,6 +266,20 @@ describe('PackListingsView', () => {
     ).toBeOnTheScreen();
     expect(
       screen.getByText(strings('collectibles.packs.empty')),
+    ).toBeOnTheScreen();
+  });
+
+  it('shows the catalogue error message when loading fails', () => {
+    mockCatalog = {
+      packs: [],
+      categories: [],
+      isLoading: false,
+      isError: true,
+    };
+    renderWithProvider(<PackListingsView />);
+
+    expect(
+      screen.getByText(strings('collectibles.packs.error')),
     ).toBeOnTheScreen();
   });
 });

@@ -45,7 +45,7 @@ import {
 } from '@metamask/network-controller';
 import { Network } from '../../Views/Settings/NetworksSettings/NetworkSettings/CustomNetworkView/CustomNetwork.types';
 import { buildAddNetworkRpcEndpoint } from '../../../util/config-registry';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { addItemToChainIdList } from '../../../util/metrics/MultichainAPI/networkMetricUtils';
 import { useNetworkSelection } from '../../hooks/useNetworkSelection/useNetworkSelection';
 import {

@@ -7,7 +7,7 @@ import type {
 } from './CollectiblesApi.types';
 import fixture from './fixtures/devnet.json';
 import walletCards from './fixtures/walletCards.json';
-import { mockRevealedCard } from '../../mocks/revealedCard';
+import { mockRevealedCard } from '#app/features/Collectibles/services/clients/fixtures/revealedCard';
 
 const packStats = new Map(Object.entries(fixture.packStats.byType));
 
@@ -15,7 +15,7 @@ function compareEpicRatios(
   a: number | null,
   b: number | null,
   direction: number,
-) {
+): number {
   if (a === null || b === null) {
     return Number(a === null) - Number(b === null);
   }
@@ -92,6 +92,10 @@ export class MockCollectiblesApiClient implements CollectiblesApiClient {
     if (cardId === mockRevealedCard.cardId) {
       return { ...mockRevealedCard, external_id: cardId };
     }
+    const ownedCard = walletCards.items.find((card) => card.cardId === cardId);
+    if (ownedCard) {
+      return ownedCard as ApiCard;
+    }
     const opening = fixture.openedPacks.find(
       ({ card }) => card.cardId === cardId,
     );
@@ -102,7 +106,7 @@ export class MockCollectiblesApiClient implements CollectiblesApiClient {
       ...opening.card,
       rarity: opening.card.rarity as ApiCard['rarity'],
       acquiredAt: null,
-      category: null,
+      externalCategoryId: null,
       nftStandard: null,
     };
   }
@@ -186,10 +190,8 @@ export class MockCollectiblesApiClient implements CollectiblesApiClient {
       : (fixture.openedPacks as OpenedPack[]);
   }
 
-  async getPackCategories(): ReturnType<
-    CollectiblesApiClient['getPackCategories']
-  > {
-    return fixture.packCategories;
+  async getCategories(): ReturnType<CollectiblesApiClient['getCategories']> {
+    return fixture.categories;
   }
   async getCardStats(): ReturnType<CollectiblesApiClient['getCardStats']> {
     return { lastOpening: null };

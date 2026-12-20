@@ -8,12 +8,8 @@ import { JsonRpcEngine, JsonRpcMiddleware } from '@metamask/json-rpc-engine';
 import createFilterMiddleware from '@metamask/eth-json-rpc-filters';
 // @ts-expect-error - No types declarations
 import createSubscriptionManager from '@metamask/eth-json-rpc-filters/subscriptionManager';
-import {
-  JsonRpcParams,
-  Json,
-  JsonRpcRequest,
-  CaipChainId,
-} from '@metamask/utils';
+import { JsonRpcParams, JsonRpcRequest, CaipChainId } from '@metamask/utils';
+import { Json } from '@metamask/type-utils';
 import {
   createSelectedNetworkMiddleware,
   SelectedNetworkControllerMessenger,

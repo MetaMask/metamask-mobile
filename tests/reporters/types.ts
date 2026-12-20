@@ -16,6 +16,12 @@ export interface MetricStep {
   startedAt?: number;
   /** Wall-clock epoch ms when the timer stopped (test-runner clock). */
   endedAt?: number;
+  /**
+   * When true, API-call attribution extends this step's window start back to
+   * `testStartedAt` (for cold-start launch timers where the app boots during
+   * driver fixture setup before the test body runs). Does not affect `duration`.
+   */
+  attributeFromTestStart?: boolean;
   validation?: {
     passed: boolean;
     exceeded: number | null;

@@ -1,7 +1,8 @@
 import React from 'react';
 import { screen } from '@testing-library/react-native';
 import render from '#app/util/test/renderWithProvider';
-import { brandColor } from '@metamask/design-tokens';
+import { brandColor, lightTheme } from '@metamask/design-tokens';
+import { Theme, ThemeProvider } from '@metamask/design-system-twrnc-preset';
 import { mockTheme } from '#app/util/theme';
 import { FlameCounter } from '#app/features/Collectibles/components/FlameCounter';
 import {
@@ -39,7 +40,7 @@ describe('FlameCounter', () => {
 
     expect(screen.getByText('0')).toBeOnTheScreen();
     expect(screen.getByText('0')).toHaveStyle({
-      color: brandColor.orange200,
+      color: lightTheme.colors.warning.default,
     });
     expect(screen.getByTestId('flame')).toBeOnTheScreen();
   });
@@ -56,7 +57,7 @@ describe('FlameCounter', () => {
 
     expect(screen.getByText('+16')).toBeOnTheScreen();
     expect(screen.getByText('+16')).toHaveStyle({
-      color: brandColor.orange500,
+      color: lightTheme.colors.error.default,
     });
     expect(screen.getByTestId('flame')).toBeOnTheScreen();
   });
@@ -89,7 +90,7 @@ describe('FlameCounter', () => {
 
     expect(screen.getByText('+16')).toBeOnTheScreen();
     expect(screen.getByText('+16')).toHaveStyle({
-      color: brandColor.orange300,
+      color: brandColor.orange500,
     });
     expect(screen.getByTestId('flame')).toBeOnTheScreen();
   });
@@ -134,5 +135,57 @@ describe('FlameCounter', () => {
 
     expect(screen.getByText('20,000')).toBeOnTheScreen();
     expect(screen.getByTestId('flame')).toBeOnTheScreen();
+  });
+
+  it('uses the dark warm color in dark theme', () => {
+    render(
+      <ThemeProvider theme={Theme.Dark}>
+        <FlameCounter
+          value={1}
+          displayText="0"
+          thresholds={gaugeRatioThresholds}
+          testID="flame"
+        />
+      </ThemeProvider>,
+    );
+
+    expect(screen.getByText('0')).toHaveStyle({
+      color: brandColor.orange200,
+    });
+  });
+
+  it('uses the dark hot color in dark theme', () => {
+    render(
+      <ThemeProvider theme={Theme.Dark}>
+        <FlameCounter
+          compact
+          value={1.16}
+          displayText="+16"
+          thresholds={gaugeRatioThresholds}
+          testID="flame"
+        />
+      </ThemeProvider>,
+    );
+
+    expect(screen.getByText('+16')).toHaveStyle({
+      color: brandColor.orange300,
+    });
+  });
+
+  it('uses the dark blazing color in dark theme', () => {
+    render(
+      <ThemeProvider theme={Theme.Dark}>
+        <FlameCounter
+          value={1.6}
+          displayText="+16"
+          thresholds={gaugeRatioThresholds}
+          testID="flame"
+        />
+      </ThemeProvider>,
+    );
+
+    expect(screen.getByText('+16')).toHaveStyle({
+      color: brandColor.orange500,
+    });
   });
 });

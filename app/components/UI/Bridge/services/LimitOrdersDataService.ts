@@ -10,7 +10,7 @@ import type {
   StorageServiceRemoveItemAction,
   StorageServiceSetItemAction,
 } from '@metamask/storage-service';
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 import { getLimitOrders as fetchLimitOrders } from '../api/limitOrders/getLimitOrders';
 import type { GetLimitOrdersResponse } from '../api/limitOrders/getLimitOrders/types';
 import {

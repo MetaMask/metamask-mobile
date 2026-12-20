@@ -21,16 +21,6 @@ import { formatPercentage, formatPerpsCompact } from './formatUtils';
 export const MAX_ORDER_BOOK_LEVELS = 20;
 
 /**
- * Depth cap for Hyperliquid's fast order book stream (~0.5s cadence).
- * When `fast: true` is passed to `usePerpsLiveOrderBook`, the API returns at
- * most 5 levels per side regardless of the requested `levels` value, so this
- * is the only value that should be paired with `fast: true` — passing a
- * larger `levels` (e.g. MAX_ORDER_BOOK_LEVELS) alongside `fast: true` sends
- * contradictory depth signals to the API.
- */
-export const FAST_ORDER_BOOK_LEVELS = 5;
-
-/**
  * Levels requested from the server-aggregated order-book stream on the
  * dedicated AggregatedOrderBookConnection. The connection always runs
  * Hyperliquid's fast mode (≤5 levels per side); venues grouped client-side

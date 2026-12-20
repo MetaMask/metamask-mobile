@@ -12,6 +12,10 @@ import {
 } from '../../../../../tests/component-view/render';
 import { initialStatePredict } from '../../../../../tests/component-view/presets/predict';
 import {
+  readyKalshiAccountOverrides,
+  recordKalshiOnboardingFor,
+} from '../../../../../tests/component-view/renderers/predictNext';
+import {
   composePredictNextPortfolioTrading,
   configurePredictNextFeeds,
   makePredictNextPlayerPropsEvent,
@@ -34,6 +38,7 @@ import {
   type PredictPosition as LegacyPredictPosition,
 } from '../../Predict/types';
 import { KALSHI_VENUE_ID } from '../adapters/remote/KalshiRemoteAdapter';
+import { KalshiOnboardingClient } from '../adapters/remote/KalshiOnboardingClient';
 import type { PredictConfig } from '../config/predictConfig';
 import type { PredictVenueControllerState } from '../implementation/PredictVenueController';
 import { PredictNextRoutes } from '../navigation/routes';
@@ -160,17 +165,29 @@ const stateFor = ({
   predictConfig,
   venueSelectionPreference = null,
   privacyMode = false,
+  setupRequired = false,
+  unknownAccount = false,
 }: {
   predictConfig: PredictConfig;
   venueSelectionPreference?: PredictVenueControllerState['venueSelectionPreference'];
   privacyMode?: boolean;
-}) =>
-  initialStatePredict()
+  setupRequired?: boolean;
+  unknownAccount?: boolean;
+}) => {
+  const state = initialStatePredict()
     .withRemoteFeatureFlags({ predictConfig })
     .withPreferences({ privacyMode })
+    .withOverrides(readyKalshiAccountOverrides())
     .withOverrides({
       engine: {
         backgroundState: {
+          ...(setupRequired
+            ? {
+                VendorOnboardingController: {
+                  vendors: { kalshi: { step: { id: 'terms' as const } } },
+                },
+              }
+            : {}),
           PredictVenueController: {
             venueSelectionPreference,
             lastActiveVenue: null,
@@ -180,6 +197,10 @@ const stateFor = ({
       },
     })
     .build();
+  if (!unknownAccount)
+    recordKalshiOnboardingFor(state, setupRequired ? 'none' : 'active');
+  return state;
+};
 
 const renderSection = (options: Parameters<typeof stateFor>[0]) => {
   const view = renderComponentViewScreen(
@@ -290,6 +311,48 @@ describe('PredictHomeSection', () => {
   });
 
   describe('Kalshi', () => {
+    it('keeps discovery available without any private reads on mount or refresh before setup', async () => {
+      const view = renderSection({
+        predictConfig: KALSHI_ONLY,
+        setupRequired: true,
+      });
+      await view.findByTestId(PredictHomeSectionTestIds.DISCOVERY_SECTION);
+      await act(async () => {
+        await sectionRef.current?.refresh();
+      });
+
+      expect(portfolioReads()).toEqual([]);
+      expect(totalOf(view)).toEqual({ status: 'unavailable' });
+      expect(sliceOf(view).status).toBe('ineligible');
+    });
+
+    it('shares one account check across Home and loads both private reads after refresh confirms activation', async () => {
+      const lookup = jest
+        .spyOn(KalshiOnboardingClient.prototype, 'getStatus')
+        .mockResolvedValueOnce({ state: 'none' })
+        .mockResolvedValueOnce({ state: 'active' });
+      try {
+        const view = renderSection({
+          predictConfig: KALSHI_ONLY,
+          unknownAccount: true,
+        });
+        await waitFor(() => expect(totalOf(view).status).toBe('unavailable'));
+        expect(lookup).toHaveBeenCalledTimes(1);
+        expect(portfolioReads()).toEqual([]);
+        await act(async () => {
+          await sectionRef.current?.refresh();
+        });
+        await waitFor(() => expect(totalOf(view).status).toBe('ready'));
+        expect(lookup).toHaveBeenCalledTimes(2);
+        expect(portfolioReads().sort()).toEqual([
+          'PredictPortfolioService:getPortfolioSummary',
+          'PredictPortfolioService:getPositions',
+        ]);
+      } finally {
+        lookup.mockRestore();
+      }
+    });
+
     it('renders the open Positions and the Summary PnL, and totals the Summary exactly', async () => {
       // Two open Positions are the top by value; settled holdings outside
       // the open read carry the rest of positionsValue. A page sum (55.40),
