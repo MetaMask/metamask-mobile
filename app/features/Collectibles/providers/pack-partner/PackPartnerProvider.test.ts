@@ -51,7 +51,7 @@ const card: ApiCard = {
   insuredValue: '50000000',
   grade: null,
   acquiredAt: null,
-  category: null,
+  externalCategoryId: null,
   categoryId: null,
   rarity: 'epic',
   nftStandard: null,

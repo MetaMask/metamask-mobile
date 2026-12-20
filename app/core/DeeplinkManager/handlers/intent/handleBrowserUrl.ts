@@ -1,5 +1,5 @@
 import Routes from '../../../../constants/navigation/Routes';
-import { InteractionManager } from 'react-native';
+import { rethrowDeferredError } from '../../../../util/rethrowDeferredError';
 import { EXTERNAL_LINK_TYPE } from '../../../../constants/browser';
 import Logger from '../../../../util/Logger';
 import type { DeeplinkIntent } from '../../types/DeeplinkIntent';
@@ -28,23 +28,24 @@ function handleBrowserUrl({
   url: string;
   callback?: (url: string) => void;
 }) {
-  const handle = InteractionManager.runAfterInteractions(() => {
-    if (callback) {
-      callback(url);
-    } else {
-      executeDeeplinkIntent(createBrowserDeeplinkIntent({ url })).catch(
-        (error) => {
-          Logger.error(
-            error as Error,
-            'DeepLinkManager: handleBrowserUrl failed',
-          );
-        },
-      );
+  setImmediate(() => {
+    try {
+      if (callback) {
+        callback(url);
+      } else {
+        executeDeeplinkIntent(createBrowserDeeplinkIntent({ url })).catch(
+          (error) => {
+            Logger.error(
+              error as Error,
+              'DeepLinkManager: handleBrowserUrl failed',
+            );
+          },
+        );
+      }
+    } catch (error) {
+      rethrowDeferredError(error);
     }
   });
-  if (handle?.done) {
-    handle.done();
-  }
 }
 
 export default handleBrowserUrl;

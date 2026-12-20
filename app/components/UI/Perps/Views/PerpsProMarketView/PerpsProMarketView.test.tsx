@@ -423,6 +423,7 @@ jest.mock('../../hooks/stream', () => ({
     isInitialLoading: false,
   })),
   usePerpsLivePrices: jest.fn(() => ({})),
+  usePerpsLiveFocusedPrice: jest.fn(() => undefined),
 }));
 
 jest.mock('../../hooks/stream/usePerpsLiveCandles', () => ({
@@ -1073,6 +1074,23 @@ describe('PerpsProMarketView', () => {
         onLatestPriceChange: expect.any(Function),
       }),
     );
+  });
+
+  it('shows the live price before candles have loaded', () => {
+    const mockFocusedPrice = jest.requireMock('../../hooks/stream')
+      .usePerpsLiveFocusedPrice as jest.Mock;
+    mockFocusedPrice.mockReturnValue({ markPrice: '101', price: '100' });
+    mockPerpsMarketChartSection.mockClear();
+
+    try {
+      renderView();
+
+      expect(mockPerpsMarketChartSection).toHaveBeenLastCalledWith(
+        expect.objectContaining({ currentPrice: 101 }),
+      );
+    } finally {
+      mockFocusedPrice.mockReturnValue(undefined);
+    }
   });
 
   it('shows the asset name from route params in the header', () => {

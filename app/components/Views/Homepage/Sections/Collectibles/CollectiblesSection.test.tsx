@@ -5,7 +5,7 @@ import { Text } from '@metamask/design-system-react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import { strings } from '../../../../../../locales/i18n';
-import { collectiblesRoutes } from '#app/features/Collectibles/routeNames';
+import { collectiblesRoutes } from '#app/features/Collectibles/navigation';
 import { getFormatters } from '#app/components/hooks/useFormatters';
 import { homepageSectionTitleTestId } from '#app/components/Views/Homepage/Homepage.testIds';
 import { HomeSectionNames } from '#app/components/Views/Homepage/hooks/useHomeViewedEvent';

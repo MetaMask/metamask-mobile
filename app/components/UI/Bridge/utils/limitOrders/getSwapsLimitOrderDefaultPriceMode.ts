@@ -4,8 +4,8 @@ import {
   KnownCaipNamespace,
   parseCaipChainId,
   type CaipChainId,
-  type Hex,
 } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import { LimitOrderExecutionType } from '../../constants/limitOrders';
 import { getIsStablecoin } from '../../hooks/useStablecoinsDefaultSlippage';
 import type { BridgeToken } from '../../types';

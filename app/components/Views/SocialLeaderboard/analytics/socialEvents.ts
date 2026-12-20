@@ -441,6 +441,19 @@ export type SocialBlockedSubmitReason =
   | 'empty_caption'
   | 'no_position'
   | 'too_long';
+/** `Social Feed Viewed`. One feed session, sent on open and on close. */
+export interface SocialFeedSessionProperties {
+  screen_name: SocialScreenName;
+  tab_name?: SocialTabName;
+  source?: SocialEventSource;
+  session_id: string;
+  /** Seconds the feed was on screen and the app was active. */
+  session_time_in_feed: number;
+  /** Scroll gestures started in the session. */
+  scroll_count: number;
+  /** `false` on feed open, `true` on leaving the feed or backgrounding. */
+  is_session_end: boolean;
+}
 export interface SocialUIInteractionProperties
   extends SocialPositionAnalyticsProperties {
   interaction_type: SocialInteractionType;
