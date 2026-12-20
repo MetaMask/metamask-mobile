@@ -171,7 +171,7 @@ describe('MoneyEarningsView', () => {
     ).toHaveTextContent('+$30.00');
     expect(getByText('Oct 18 – Nov 15')).toBeOnTheScreen();
     expect(
-      getByText(strings('money.earnings.payouts_disclaimer')),
+      getByText(strings('money.earnings.payouts_disclaimer_v2')),
     ).toBeOnTheScreen();
 
     expect(

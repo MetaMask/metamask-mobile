@@ -16,7 +16,6 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { PERPS_CONSTANTS } from '@metamask/perps-controller';
 import { Pressable } from 'react-native';
 import { strings } from '../../../../../../locales/i18n';
 import { useTheme } from '../../../../../util/theme';
@@ -29,10 +28,9 @@ import DottedUnderline from '../../../DottedUnderline';
 import FundingCountdown from '../FundingCountdown';
 import { usePerpsLivePrices } from '../../hooks/stream';
 import {
-  formatFundingRate,
-  formatPerpsFiat,
-  PRICE_RANGES_UNIVERSAL,
-} from '../../utils/formatUtils';
+  formatStatPrice,
+  getFundingRateDisplay,
+} from '../../utils/marketStatsDisplay';
 import type { PerpsTooltipContentKey } from '../PerpsBottomSheetTooltip';
 
 interface TooltipStatLabelProps {
@@ -101,45 +99,10 @@ const PerpsMarketStatisticsCard: React.FC<PerpsMarketStatisticsCardProps> = ({
   const liveFunding = symbol ? livePrices[symbol]?.funding : undefined;
   const liveOraclePrice = symbol ? livePrices[symbol]?.oraclePrice : undefined;
 
-  const fundingRateData = useMemo(() => {
-    // Undefined while the rate is unknown, so it is never coloured as a zero.
-    let fundingValue: number | undefined;
-    let displayText: string;
-    // The stats hook formats in the app language, so compare with the
-    // localized zero (e.g. `0,0000%` in de), not the en constant.
-    const zeroDisplay = formatFundingRate(0);
-
-    if (liveFunding !== undefined) {
-      fundingValue = liveFunding;
-      displayText = formatFundingRate(liveFunding);
-    } else if (
-      !marketStats.fundingRate ||
-      marketStats.fundingRate === PERPS_CONSTANTS.FallbackPercentageDisplay
-    ) {
-      // Unknown rate: show the placeholder, never zero, and never read its
-      // leading '-' as a negative rate.
-      fundingValue = undefined;
-      displayText = formatFundingRate(undefined);
-    } else if (marketStats.fundingRate !== zeroDisplay) {
-      fundingValue = marketStats.fundingRate.startsWith('-') ? -1 : 1;
-      displayText = marketStats.fundingRate;
-    } else {
-      fundingValue = 0;
-      displayText = zeroDisplay;
-    }
-
-    let color: TextColor = TextColor.TextDefault;
-    if (fundingValue !== undefined) {
-      color =
-        fundingValue >= 0 ? TextColor.SuccessDefault : TextColor.ErrorDefault;
-    }
-
-    return {
-      value: fundingValue,
-      displayText,
-      color,
-    };
-  }, [liveFunding, marketStats.fundingRate]);
+  const fundingRateData = useMemo(
+    () => getFundingRateDisplay(liveFunding, marketStats.fundingRate),
+    [liveFunding, marketStats.fundingRate],
+  );
 
   const fundingValueContent = useMemo(
     () => (
@@ -153,7 +116,7 @@ const PerpsMarketStatisticsCard: React.FC<PerpsMarketStatisticsCardProps> = ({
           fontWeight={FontWeight.Regular}
           color={fundingRateData.color}
         >
-          {fundingRateData.displayText}
+          {fundingRateData.text}
         </Text>
         <FundingCountdown
           variant={TextVariant.BodySm}
@@ -177,11 +140,7 @@ const PerpsMarketStatisticsCard: React.FC<PerpsMarketStatisticsCardProps> = ({
         color={TextColor.TextDefault}
         testID={PerpsMarketDetailsViewSelectorsIDs.STATISTICS_ORACLE_PRICE}
       >
-        {liveOraclePrice
-          ? formatPerpsFiat(parseFloat(liveOraclePrice), {
-              ranges: PRICE_RANGES_UNIVERSAL,
-            })
-          : '-'}
+        {formatStatPrice(liveOraclePrice)}
       </Text>
     ),
     [liveOraclePrice],

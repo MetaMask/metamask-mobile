@@ -20,6 +20,7 @@ import metamaskFoxLogo from '../../../../images/branding/fox.png';
 import { strings } from '../../../../../locales/i18n';
 import { TokenI } from '../../Tokens/types';
 import AssetLogo from '../../Assets/components/AssetLogo/AssetLogo';
+import { formatSignedPercent } from '../../AssetOverview/Price/liveBalanceFormat';
 
 // Figma share-card palette — fixed dark branding regardless of app theme.
 // eslint-disable-next-line @metamask/design-tokens/color-no-hex
@@ -163,7 +164,7 @@ const ShareTokenCard = ({
   const tw = useTailwind();
   const isPriceUp = priceChangePercent >= 0;
   const accentColor = isPriceUp ? POSITIVE_ACCENT : NEGATIVE_ACCENT;
-  const formattedPct = `${isPriceUp ? '+' : ''}${priceChangePercent.toFixed(2)}%`;
+  const formattedPct = formatSignedPercent(priceChangePercent);
   const { timeLine, dateLine } = useMemo(() => formatShareCardTimestamp(), []);
 
   const gridRows = useMemo(() => {

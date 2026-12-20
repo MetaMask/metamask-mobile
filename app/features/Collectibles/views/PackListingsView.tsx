@@ -15,13 +15,16 @@ import {
 import { strings } from '../../../../locales/i18n';
 import { View } from '#app/components/UI/primitives/View';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
+import {
+  collectiblesRoutes,
+  type CollectiblesParamList,
+} from '#app/features/Collectibles/navigation';
 import type { ListedPack } from '../types/packs';
 import { usePacksCatalog } from '../hooks/usePacksCatalog';
-import { useAnnounce } from '../hooks/useAnnounce';
+import { useAnnounce } from '#app/hooks/useAnnounce';
 import { PackCategoryFilter } from '../components/filters/PackCategoryFilter';
 import { FilterAndSortControl } from '../components/filters/FilterAndSortControl';
-import { PackListingTile } from '../components/PackListingTile';
+import { PackListingTile } from '#app/features/Collectibles/components/packs/PackListingTile';
 import { PackListingsSkeleton } from '../components/packs/PackListingsSkeleton';
 import { BuySheet } from '../routes/BuySheet';
 import type { SheetRef } from '../components/Sheet';

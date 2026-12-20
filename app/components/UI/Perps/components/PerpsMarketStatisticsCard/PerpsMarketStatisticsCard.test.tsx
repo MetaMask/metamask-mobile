@@ -297,7 +297,7 @@ describe('PerpsMarketStatisticsCard', () => {
     expect(fundingRateText?.props.color).toBe(TextColor.TextDefault);
   });
 
-  it('colours a known zero rate differently from the unknown placeholder', () => {
+  it('colours a known zero rate neutrally, like the unknown placeholder', () => {
     const { UNSAFE_getAllByType } = render(
       <PerpsMarketStatisticsCard
         {...defaultProps}
@@ -312,7 +312,21 @@ describe('PerpsMarketStatisticsCard', () => {
       (textElement) =>
         textElement.props.children === FUNDING_RATE_CONFIG.ZeroDisplay,
     );
-    expect(fundingRateText?.props.color).toBe(TextColor.SuccessDefault);
+    expect(fundingRateText?.props.color).toBe(TextColor.TextDefault);
+  });
+
+  it('shows a dash for a live oracle price of 0', () => {
+    mockUsePerpsLivePrices.mockReturnValue({
+      BTC: { price: '47500', oraclePrice: '0' },
+    });
+
+    const { getByTestId } = render(
+      <PerpsMarketStatisticsCard {...defaultProps} />,
+    );
+
+    expect(
+      getByTestId(PerpsMarketDetailsViewSelectorsIDs.STATISTICS_ORACLE_PRICE),
+    ).toHaveTextContent('-');
   });
 
   it('shows the unknown-rate placeholder, not the zero rate, when there is no rate', () => {
