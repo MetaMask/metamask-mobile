@@ -92,7 +92,7 @@ const cases: [string, (api: CollectiblesApiClient) => Promise<unknown>][] = [
         limit: 5,
       }),
   ],
-  ['pack-categories', async (api) => api.getPackCategories()],
+  ['categories', async (api) => api.getCategories()],
   [
     'cards/card%2F1/stats',
     async (api) => api.getCardStats({ cardId: 'card/1' }),

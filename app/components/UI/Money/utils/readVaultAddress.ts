@@ -9,7 +9,7 @@ import type { SubscriptionPaymentMethod } from '@metamask/subscription-controlle
 export const readVaultAddress = (
   paymentMethod: SubscriptionPaymentMethod | undefined,
 ): string | undefined => {
-  if (paymentMethod?.type !== 'crypto') {
+  if (paymentMethod?.type !== 'crypto' || !paymentMethod.crypto) {
     return undefined;
   }
 

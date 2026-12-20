@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react-native';
 import { useCollectiblesSlice } from './useCollectiblesSlice';
-import { selectCollectiblesEnabled } from '#app/features/Collectibles/selectors/featureFlags';
+import { selectCollectiblesEnabled } from '#app/features/Collectibles/featureFlag';
 import { usePackPartnerAccount } from '#app/features/Collectibles/providers/pack-partner/hooks/usePackPartnerAccount';
 import { useCollectiblesWalletCardsBalance } from '#app/features/Collectibles/hooks/collectibles-api/useCollectiblesWalletCardsBalance';
 import { useIsScreenFocused } from '../../../../../../hooks/useIsScreenFocused';
@@ -9,7 +9,7 @@ jest.mock('react-redux', () => ({
   useSelector: (selector: (state: unknown) => unknown) => selector({}),
 }));
 
-jest.mock('#app/features/Collectibles/selectors/featureFlags', () => ({
+jest.mock('#app/features/Collectibles/featureFlag', () => ({
   selectCollectiblesEnabled: jest.fn(),
 }));
 

@@ -1,11 +1,7 @@
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
-import {
-  CaipChainId,
-  Hex,
-  isCaipChainId,
-  parseCaipChainId,
-} from '@metamask/utils';
+import { CaipChainId, isCaipChainId, parseCaipChainId } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { TokenI } from '../../../Tokens/types';
 import { selectTokensBalances } from '../../../../../selectors/tokenBalancesController';
 import { selectNetworkConfigurations } from '../../../../../selectors/networkController';

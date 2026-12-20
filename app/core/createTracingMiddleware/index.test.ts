@@ -1,9 +1,9 @@
 import type {
-  Json,
   JsonRpcParams,
   JsonRpcRequest,
   PendingJsonRpcResponse,
 } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 import { default as createTracingMiddleware, MESSAGE_TYPE } from './index';
 import { TraceContext, trace, TraceName } from '../../util/trace';
 import type { Span } from '@sentry/core';

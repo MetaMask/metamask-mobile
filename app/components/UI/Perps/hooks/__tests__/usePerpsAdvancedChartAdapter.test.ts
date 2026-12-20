@@ -198,7 +198,7 @@ describe('usePerpsAdvancedChartAdapter loading lifecycle', () => {
     expect(mockPrewarmCandles).toHaveBeenCalledWith(
       SYMBOL,
       INTERVAL,
-      TimeDuration.OneWeek,
+      TimeDuration.YearToDate,
       false,
       undefined,
     );
@@ -221,10 +221,16 @@ describe('usePerpsAdvancedChartAdapter loading lifecycle', () => {
     expect(mockPrewarmCandles).toHaveBeenLastCalledWith(
       SYMBOL,
       CandlePeriod.FiveMinutes,
-      TimeDuration.OneWeek,
+      TimeDuration.YearToDate,
       false,
       undefined,
     );
+  });
+
+  it('does not prewarm without a symbol', () => {
+    renderAdapter({ symbol: '' });
+
+    expect(mockPrewarmCandles).not.toHaveBeenCalled();
   });
 
   it('sends the exchange to prewarm, subscribe and older-bar fetches', async () => {
@@ -233,7 +239,7 @@ describe('usePerpsAdvancedChartAdapter loading lifecycle', () => {
     expect(mockPrewarmCandles).toHaveBeenCalledWith(
       SYMBOL,
       INTERVAL,
-      TimeDuration.OneWeek,
+      TimeDuration.YearToDate,
       false,
       'lighter',
     );

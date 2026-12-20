@@ -12,7 +12,7 @@ import {
   type Subscription,
   type VaultTokenPaymentInfo,
 } from '@metamask/subscription-controller';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import type { RootState } from '../reducers';
 import {
   isMoneyAccountPlusFreeTrial,

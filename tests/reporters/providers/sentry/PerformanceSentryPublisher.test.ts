@@ -9,6 +9,9 @@ jest.mock('../../../framework/logger.ts', () => ({
 
 import {
   API_COUNT_ATTRIBUTES,
+  isChartableApiCall,
+  isChartableApiKind,
+  isChartableApiStep,
   MAX_ENVELOPE_BYTES,
   MAX_SPANS_PER_TRANSACTION,
   publishApiCallsSummaryToSentry,
@@ -1394,6 +1397,251 @@ describe('PerformanceSentryPublisher', () => {
             span.op.startsWith('e2e.performance.network.step'),
           ),
         ).toBe(false);
+      });
+
+      describe('api.chart boolean attribute', () => {
+        it.each([
+          ['app', true],
+          ['snap', true],
+          ['native_sdk', false],
+          ['os', false],
+          ['proxy_tunnel', false],
+          ['preflight', false],
+          ['test_infra', false],
+          ['telemetry', false],
+          ['unclassified', false],
+        ] as const)('isChartableApiKind(%s) is %s', (kind, expected) => {
+          expect(isChartableApiKind(kind)).toBe(expected);
+        });
+
+        it.each([
+          ['Swap tap → Swap screen', 'timed', true],
+          ['Swap tap → Swap screen', 'network_only', false],
+          ['Swap tap → Swap screen', 'phase', false],
+          ['Swap tap → Swap screen', 'lifecycle', false],
+          ['Swap tap → Swap screen', 'none', false],
+          ['unattributed', 'timed', false],
+          ['pre_test', 'timed', false],
+          ['teardown', 'timed', false],
+        ] as const)(
+          'isChartableApiStep(%s, %s) is %s',
+          (step, source, expected) => {
+            expect(isChartableApiStep(step, source)).toBe(expected);
+          },
+        );
+
+        it.each([
+          ['App launch → Onboarding screen', 'timed', 'app', true],
+          ['App launch → Onboarding screen', 'timed', 'snap', true],
+          ['App launch → Onboarding screen', 'timed', 'native_sdk', false],
+          ['Quote window', 'network_only', 'app', false],
+          ['phase:test_body', 'phase', 'app', false],
+          ['pre_test', 'lifecycle', 'app', false],
+          ['teardown', 'lifecycle', 'app', false],
+          ['unattributed', 'none', 'app', false],
+        ] as const)(
+          'isChartableApiCall(%s, %s, %s) is %s',
+          (step, source, kind, expected) => {
+            expect(isChartableApiCall(step, source, kind)).toBe(expected);
+          },
+        );
+
+        it('publishes plain boolean api.chart on step_endpoint, step, and endpoint spans', async () => {
+          const chartSummary: ApiCallsSummary = {
+            ...stepSummary,
+            topEndpoints: [
+              {
+                method: 'GET',
+                kind: 'app',
+                url: 'price.api.cx.metamask.io/v3/spot-prices',
+                count: 1,
+                failed: 0,
+              },
+              {
+                method: 'POST',
+                kind: 'snap',
+                url: 'solana.api.cx.metamask.io/rpc',
+                count: 1,
+                failed: 0,
+              },
+              {
+                method: 'POST',
+                kind: 'native_sdk',
+                url: 'sdk.iad-07.braze.com/api/v3/data',
+                count: 1,
+                failed: 0,
+              },
+            ],
+            steps: [
+              {
+                step: 'pre_test',
+                source: 'lifecycle',
+                phase: 'none',
+                total: 1,
+                appTotal: 1,
+                failed: 0,
+                topEndpoints: [
+                  {
+                    method: 'GET',
+                    kind: 'app',
+                    url: 'price.api.cx.metamask.io/pre',
+                    count: 1,
+                    failed: 0,
+                  },
+                ],
+              },
+              {
+                step: 'App launch → Onboarding screen',
+                source: 'timed',
+                phase: 'during',
+                total: 3,
+                appTotal: 1,
+                failed: 0,
+                topEndpoints: [
+                  {
+                    method: 'GET',
+                    kind: 'app',
+                    url: 'price.api.cx.metamask.io/v3/spot-prices',
+                    count: 1,
+                    failed: 0,
+                  },
+                  {
+                    method: 'POST',
+                    kind: 'snap',
+                    url: 'solana.api.cx.metamask.io/rpc',
+                    count: 1,
+                    failed: 0,
+                  },
+                  {
+                    method: 'POST',
+                    kind: 'native_sdk',
+                    url: 'sdk.iad-07.braze.com/api/v3/data',
+                    count: 1,
+                    failed: 0,
+                  },
+                ],
+              },
+              {
+                step: 'phase:test_body',
+                source: 'phase',
+                phase: 'during',
+                total: 1,
+                appTotal: 1,
+                failed: 0,
+                topEndpoints: [
+                  {
+                    method: 'GET',
+                    kind: 'app',
+                    url: 'price.api.cx.metamask.io/phase',
+                    count: 1,
+                    failed: 0,
+                  },
+                ],
+              },
+              {
+                step: 'unattributed',
+                source: 'none',
+                phase: 'none',
+                total: 1,
+                appTotal: 1,
+                failed: 0,
+                topEndpoints: [
+                  {
+                    method: 'GET',
+                    kind: 'app',
+                    url: 'price.api.cx.metamask.io/unattributed',
+                    count: 1,
+                    failed: 0,
+                  },
+                ],
+              },
+            ],
+          };
+
+          const { payload } = await publish(chartSummary);
+
+          const stepEndpointChartValues = payload.spans
+            .filter(
+              (span: { op: string }) =>
+                span.op === 'e2e.performance.network.step_endpoint',
+            )
+            .map((span: { data: Record<string, unknown> }) => ({
+              step: span.data['api.step'],
+              source: span.data['api.step.source'],
+              kind: span.data['api.kind'],
+              chart: span.data['api.chart'],
+            }));
+
+          expect(stepEndpointChartValues).toEqual([
+            {
+              step: 'pre_test',
+              source: 'lifecycle',
+              kind: 'app',
+              chart: false,
+            },
+            {
+              step: 'App launch → Onboarding screen',
+              source: 'timed',
+              kind: 'app',
+              chart: true,
+            },
+            {
+              step: 'App launch → Onboarding screen',
+              source: 'timed',
+              kind: 'snap',
+              chart: true,
+            },
+            {
+              step: 'App launch → Onboarding screen',
+              source: 'timed',
+              kind: 'native_sdk',
+              chart: false,
+            },
+            {
+              step: 'phase:test_body',
+              source: 'phase',
+              kind: 'app',
+              chart: false,
+            },
+            {
+              step: 'unattributed',
+              source: 'none',
+              kind: 'app',
+              chart: false,
+            },
+          ]);
+
+          const stepChartValues = payload.spans
+            .filter(
+              (span: { op: string }) =>
+                span.op === 'e2e.performance.network.step',
+            )
+            .map((span: { data: Record<string, unknown> }) => [
+              span.data['api.step'],
+              span.data['api.chart'],
+            ]);
+          expect(stepChartValues).toEqual([
+            ['pre_test', false],
+            ['App launch → Onboarding screen', true],
+            ['phase:test_body', false],
+            ['unattributed', false],
+          ]);
+
+          const endpointChartValues = payload.spans
+            .filter(
+              (span: { op: string }) =>
+                span.op === 'e2e.performance.network.endpoint',
+            )
+            .map((span: { data: Record<string, unknown> }) => [
+              span.data['api.kind'],
+              span.data['api.chart'],
+            ]);
+          expect(endpointChartValues).toEqual([
+            ['app', true],
+            ['snap', true],
+            ['native_sdk', false],
+          ]);
+        });
       });
     });
 

@@ -1,6 +1,6 @@
 # Collectibles Pack Partner integration
 
-This branch exposes Collectibles API query hooks and Pack Partner workflow hooks. Tapping the homepage carousel title opens `CollectiblesHomeScreen` in `CollectiblesLayout`. Back returns to the wallet.
+This branch exposes Collectibles API query hooks and Pack Partner workflow hooks. Tapping the homepage carousel title opens `Home` in `Layout`. Back returns to the wallet.
 
 ## PR stack
 
@@ -25,10 +25,12 @@ Engine's global reset and destruction order must remain unchanged.
 Legacy deletions accompany the replacement that makes them obsolete and can make
 the total diff larger than the new code being reviewed.
 
-When a lower branch merges, rebase descendants successively on `main` and retain
-only each branch's own change. Compare PRs against their immediate parent, not
-against `main`. `rest` must sit above the latest extracted branch and contain only unextracted work. Never
-replay the original POC commit above the extracted blocks.
+When publishing dependent PRs, register them in a
+[native GitHub stack](https://docs.github.com/en/pull-requests/get-started/about-stacked-prs).
+Use `gh stack link` or the [GitHub Stacks API](https://docs.github.com/en/rest/pulls/stacks).
+Verify membership in GitHub and let it rebase the remaining PRs when a lower
+PR merges. Review each PR against its immediate parent. Keep `rest` above the
+latest extracted branch with only the unextracted work.
 
 ## Naming convention
 
@@ -106,7 +108,7 @@ add a named export to that file rather than reaching inside.
 These rules follow from it:
 
 - **`index.ts` is a boundary, never a file name.** A module carries its own
-  name (`routes/CollectiblesLayout.tsx`, `selectors/featureFlags.ts`): a lone file does not
+  name (`routes/Layout.tsx`, `featureFlag.ts`): a lone file does not
   become `index.ts` just because it sits in its own directory, because that
   makes it unsearchable by name. `index.ts` is reserved for the module entry
   point above and for component directories, where the

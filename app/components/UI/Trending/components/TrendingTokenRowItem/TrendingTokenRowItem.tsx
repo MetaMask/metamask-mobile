@@ -45,23 +45,14 @@ import { TokenDetailsSource } from '../../../TokenDetails/constants/constants';
 import { useTrendingTokenPress } from '../../hooks/useTrendingTokenPress/useTrendingTokenPress';
 import SecurityTrustInlineBadge from '../../../SecurityTrust/components/SecurityTrustInlineBadge/SecurityTrustInlineBadge';
 import { selectCurrentCurrency } from '../../../../../selectors/currencyRateController';
+import { formatSignedPercent } from '../../../AssetOverview/Price/liveBalanceFormat';
+import { useUsdToFiatRate } from '../../../TokenDetails/TraderPositionPnl/useUsdToFiatRate';
 /**
  * Gets the text color for price percentage change
  */
 const getPriceChangeColor = (priceChange: number): TextColor => {
   if (priceChange === 0) return TextColor.Default;
   return priceChange > 0 ? TextColor.Success : TextColor.Error;
-};
-
-/**
- * Gets the prefix symbol for price percentage change
- */
-const getPriceChangePrefix = (
-  priceChange: number,
-  isPositive: boolean,
-): string => {
-  if (priceChange === 0) return '';
-  return isPositive ? '+' : '-';
 };
 
 export type TrendingTokenRowSubtitle = 'marketStats' | 'search';
@@ -174,6 +165,7 @@ const TrendingTokenRowItem = ({
   const { styles } = useStyles(styleSheet, {});
   const tw = useTailwind();
   const currentCurrency = useSelector(selectCurrentCurrency) || 'usd';
+  const { rate: usdToCurrencyRate } = useUsdToFiatRate();
 
   const caipChainId = useMemo(
     () => getCaipChainIdFromAssetId(token.assetId),
@@ -197,6 +189,7 @@ const TrendingTokenRowItem = ({
           token.marketCap ?? 0,
           token.aggregatedUsdVolume ?? 0,
           currentCurrency,
+          usdToCurrencyRate,
         );
 
   const priceChangeFieldKey = getPriceChangeFieldKey(selectedTimeOption);
@@ -207,7 +200,6 @@ const TrendingTokenRowItem = ({
 
   const hasPercentageChange =
     pricePercentChange !== undefined && !isNaN(pricePercentChange);
-  const isPositiveChange = hasPercentageChange && pricePercentChange > 0;
 
   const { onPress: defaultOnPress } = useTrendingTokenPress({
     token,
@@ -299,8 +291,7 @@ const TrendingTokenRowItem = ({
               variant={TextVariant.BodySM}
               color={getPriceChangeColor(pricePercentChange)}
             >
-              {getPriceChangePrefix(pricePercentChange, isPositiveChange)}
-              {Math.abs(pricePercentChange).toFixed(2)}%
+              {formatSignedPercent(pricePercentChange)}
             </Text>
           )
         )}

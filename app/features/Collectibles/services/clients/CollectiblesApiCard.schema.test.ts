@@ -10,21 +10,36 @@ const snapshot = {
 };
 
 describe('walletCardSnapshotStruct', () => {
-  it('accepts a complete API snapshot without optional category mapping', () => {
-    const { categoryId: _categoryId, ...legacyCard } = fixture.card;
-
-    const valid = is(
-      { ...snapshot, items: [legacyCard] },
-      walletCardSnapshotStruct,
-    );
-
-    expect(valid).toBe(true);
+  it('accepts a complete API snapshot with externalCategoryId', () => {
+    expect(is(snapshot, walletCardSnapshotStruct)).toBe(true);
   });
+
+  it.each(['category', 'externalCategory'])(
+    'accepts a complete API snapshot with the legacy %s field',
+    (field) => {
+      const {
+        categoryId: _categoryId,
+        externalCategoryId,
+        ...legacyCard
+      } = fixture.card;
+
+      const valid = is(
+        {
+          ...snapshot,
+          items: [{ ...legacyCard, [field]: externalCategoryId }],
+        },
+        walletCardSnapshotStruct,
+      );
+
+      expect(valid).toBe(true);
+    },
+  );
 
   it.each([
     { cardId: ' ' },
     { insuredValue: '-1' },
     { insuredValue: '1.25' },
+    { externalCategoryId: 1 },
     { nftStandard: 'unsupported' },
     { buyback: { status: 'available', amount: '1.5' } },
   ])('rejects incompatible stored card fields %j', (fields) => {
