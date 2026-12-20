@@ -7,7 +7,7 @@ import type { SocialFilterApiParams, SocialShellFilters } from './types';
  * can drop it in once they ship. No fetch wiring happens here — this is a
  * pure function so it can be unit-tested in isolation.
  *
- * `chains` reuses the V0 chain sets (see `TYPE_CHAINS`). When `network` is
+ * `chains` reuses the chain sets in `TYPE_CHAINS`. When `network` is
  * `all`, the full chain set is forwarded; otherwise the single selected
  * chain overrides it so the endpoint receives a one-element array.
  */

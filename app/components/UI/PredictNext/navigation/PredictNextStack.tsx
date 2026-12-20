@@ -22,7 +22,7 @@ import { useReportResolvedVenueChange } from '../analytics/useVenueEvents';
 import { useNextVenueId } from '../implementation';
 import type { PredictConfiguredVenue } from '../implementation/types';
 import { PredictDeviceAuthBootstrap } from '../auth/PredictDeviceAuthBootstrap';
-import KalshiOnboarding from '../../KYC/Kalshi/KalshiOnboarding';
+import { KalshiOrderOnboarding } from './KalshiOrderOnboarding';
 import { PredictHome } from '../views/PredictHome/PredictHome';
 import { PredictOrderFlowProvider } from '../views/PredictOrderFlow';
 import { PredictWithdrawScreen } from '../views/PredictWithdrawFlow';
@@ -134,7 +134,7 @@ const PredictNextStack = () => {
             />
             <Stack.Screen
               name={PredictNextRoutes.KALSHI_ONBOARDING}
-              component={KalshiOnboarding}
+              component={KalshiOrderOnboarding}
             />
             <Stack.Screen
               name={PredictNextRoutes.KALSHI_STEP_UP}

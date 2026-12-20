@@ -4,7 +4,10 @@ import { strings } from '../../../../locales/i18n';
 import type { Asset } from '@metamask/assets-controller';
 import type { CaipAssetType } from '@metamask/utils';
 import type { WalletPayToken } from '../../../selectors/payTokens';
-import { Sheet, type SheetRef } from '../Collectibles/components/Sheet';
+import {
+  Sheet,
+  type SheetRef,
+} from '#app/features/Collectibles/components/Sheet';
 import { TokenPickerList } from './TokenPickerList';
 
 interface Props {

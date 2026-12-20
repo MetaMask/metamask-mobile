@@ -4,7 +4,7 @@ import {
   RpcEndpointType,
   type NetworkConfiguration,
 } from '@metamask/network-controller';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 
 type NetworkRpcEndpoint = NetworkConfiguration['rpcEndpoints'][number];
 import { selectEvmNetworkConfigurationsByChainId } from '../../../../../selectors/networkController';

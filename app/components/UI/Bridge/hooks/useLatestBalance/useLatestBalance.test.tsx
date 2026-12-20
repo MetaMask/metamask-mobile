@@ -18,7 +18,8 @@ import { getProviderByChainId } from '../../../../../util/notifications/methods/
 import { BigNumber, constants } from 'ethers';
 import BigNumberJs from 'bignumber.js';
 import { act, waitFor } from '@testing-library/react-native';
-import { Hex, type CaipAssetId, type CaipChainId } from '@metamask/utils';
+import type { CaipAssetId, CaipChainId } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { SolScope } from '@metamask/keyring-api';
 import { cloneDeep } from 'lodash';
 import useMoneyAccountBalance from '../../../Money/hooks/useMoneyAccountBalance';

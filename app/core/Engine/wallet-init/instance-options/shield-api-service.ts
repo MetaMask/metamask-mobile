@@ -6,15 +6,18 @@ type ShieldApiServiceInstanceOptions = NonNullable<
   WalletOptions['instanceOptions']['shieldApiService']
 >;
 
-const SHIELD_BASE_URL_BY_API_ENV: Record<ApiEnv, string> = {
-  [ApiEnv.Dev]: 'https://ruleset-engine.dev-api.cx.metamask.io',
-  [ApiEnv.Uat]: 'https://ruleset-engine.uat-api.cx.metamask.io',
-  [ApiEnv.Prod]: 'https://ruleset-engine.api.cx.metamask.io',
+/**
+ * ShieldApiService base URL for each API cluster. Hosts have no trailing slash.
+ */
+const SHIELD_API_URL_BY_API_ENV: Record<ApiEnv, string> = {
+  [ApiEnv.Dev]: 'https://ruleset-engine.dev-api.cx.metamask.com',
+  [ApiEnv.Uat]: 'https://ruleset-engine.uat-api.cx.metamask.com',
+  [ApiEnv.Prod]: 'https://ruleset-engine.api.cx.metamask.com',
 };
 
 /**
- * Mobile supplies fetch, baseUrl (aligned with AuthenticationController via
- * `getApiEnv`), and Sentry error capture for the wallet-owned
+ * Mobile supplies fetch, the base URL (aligned with AuthenticationController
+ * via `getApiEnv`), and Sentry error capture for the wallet-owned
  * ShieldApiService.
  *
  * @returns The mobile ShieldApiService instance options.
@@ -22,7 +25,7 @@ const SHIELD_BASE_URL_BY_API_ENV: Record<ApiEnv, string> = {
 export function getShieldApiServiceInstanceOptions(): ShieldApiServiceInstanceOptions {
   return {
     fetchFunction: fetch,
-    baseUrl: SHIELD_BASE_URL_BY_API_ENV[getApiEnv()],
+    baseUrl: SHIELD_API_URL_BY_API_ENV[getApiEnv()],
     captureException,
   };
 }

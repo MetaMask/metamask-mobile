@@ -23,24 +23,24 @@ describe('getClaimsServiceInstanceOptions', () => {
 
     expect(options).toEqual({
       fetchFunction: fetch,
-      baseUrl: 'https://claims.api.cx.metamask.io',
+      baseUrl: 'https://claims.api.cx.metamask.com',
       captureException,
     });
   });
 
-  it('maps MM_API_ENV=dev to the dev base URL', () => {
+  it('uses the dev base URL when MM_API_ENV=dev', () => {
     process.env.MM_API_ENV = 'dev';
 
     const options = getClaimsServiceInstanceOptions();
 
-    expect(options.baseUrl).toBe('https://claims.dev-api.cx.metamask.io');
+    expect(options.baseUrl).toBe('https://claims.dev-api.cx.metamask.com');
   });
 
-  it('maps MM_API_ENV=uat to the uat base URL', () => {
+  it('uses the uat base URL when MM_API_ENV=uat', () => {
     process.env.MM_API_ENV = 'uat';
 
     const options = getClaimsServiceInstanceOptions();
 
-    expect(options.baseUrl).toBe('https://claims.uat-api.cx.metamask.io');
+    expect(options.baseUrl).toBe('https://claims.uat-api.cx.metamask.com');
   });
 });

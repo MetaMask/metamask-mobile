@@ -3,11 +3,11 @@ import {
   JsonRpcMiddleware,
 } from '@metamask/json-rpc-engine';
 import type {
-  Json,
   JsonRpcParams,
   JsonRpcRequest,
   PendingJsonRpcResponse,
 } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 
 import { store } from '../../store';
 import {

@@ -1248,10 +1248,6 @@ describe('AgenticService.install', () => {
         'perpsSocialEnabled',
         { enabled: true, minimumVersion: '0.0.0' },
       );
-      expect(flags().setFlagOverride).toHaveBeenCalledWith(
-        'socialAiTSA1122AbtestSocialBundleV1',
-        'treatment',
-      );
       expect(profile().update).toHaveBeenCalledTimes(1);
       expect(mockPositionsStream.setAccountContext).toHaveBeenCalledWith(
         PROOF_ADDRESS,
@@ -1323,9 +1319,6 @@ describe('AgenticService.install', () => {
       expectUnpatched();
       expect(flags().removeFlagOverride).toHaveBeenCalledWith(
         'perpsSocialEnabled',
-      );
-      expect(flags().removeFlagOverride).toHaveBeenCalledWith(
-        'socialAiTSA1122AbtestSocialBundleV1',
       );
       expect(flags().removeFlagOverride).toHaveBeenCalledWith(
         'aiSocialLeaderboardEnabled',
