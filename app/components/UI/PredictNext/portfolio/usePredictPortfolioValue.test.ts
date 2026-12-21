@@ -88,7 +88,7 @@ jest.mock(
   }),
 );
 
-let mockAccount: jest.SpyInstance;
+let mockAccount: jest.SpiedFunction<KalshiOnboardingClient['getStatus']>;
 const owner = 'test-primary';
 const walletState = (step?: string, id = owner, isUnlocked = true) => ({
   engine: {
