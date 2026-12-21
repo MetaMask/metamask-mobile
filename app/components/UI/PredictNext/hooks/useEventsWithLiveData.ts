@@ -347,82 +347,68 @@ const resolveMarket = (
   return nextQuote ? mergeMarketQuote(market, nextQuote) : market;
 };
 
+const buildPreviousLiveByRest = (
+  previous: PreviousEventLive | undefined,
+  markets: readonly PredictMarket[],
+): ReadonlyMap<PredictMarket, PredictMarket> | undefined => {
+  if (!previous || previous.rest.markets === markets) {
+    return undefined;
+  }
+  const byRest = new Map<PredictMarket, PredictMarket>();
+  for (let index = 0; index < previous.rest.markets.length; index += 1) {
+    byRest.set(previous.rest.markets[index], previous.live.markets[index]);
+  }
+  return byRest;
+};
+
+const getPreviousLiveMarket = (
+  previous: PreviousEventLive | undefined,
+  previousLiveByRest: ReadonlyMap<PredictMarket, PredictMarket> | undefined,
+  market: PredictMarket,
+  index: number,
+): PredictMarket | undefined =>
+  previousLiveByRest
+    ? previousLiveByRest.get(market)
+    : previous?.live.markets[index];
+
 const patchMarkets = (
   markets: readonly PredictMarket[],
   quotes: ReadonlyMap<PredictEntityId, PredictQuote>,
   previous: PreviousEventLive | undefined,
 ): readonly PredictMarket[] => {
-  if (quotes.size === 0) {
+  if (markets.length === 0 || quotes.size === 0) {
     return markets;
   }
 
-  if (
-    previous?.rest.markets === markets &&
-    previous.live.markets.length === markets.length
-  ) {
-    let patched: PredictMarket[] | undefined;
-    let differsFromRest = false;
-    for (let index = 0; index < markets.length; index += 1) {
-      const market = markets[index];
-      const previousLiveMarket = previous.live.markets[index];
-      const next = resolveMarket(
-        market,
-        quotes.get(market.id),
-        previousLiveMarket,
-        previous.quoteUpdates.get(market.id),
-      );
-      if (next !== market) {
-        differsFromRest = true;
-      }
-      if (patched) {
-        patched.push(next);
-      } else if (next !== previousLiveMarket) {
-        patched = previous.live.markets.slice(0, index);
-        patched.push(next);
-      }
-    }
-    if (!patched) {
-      return previous.live.markets;
-    }
-    return differsFromRest ? patched : markets;
-  }
+  const previousLiveByRest = buildPreviousLiveByRest(previous, markets);
+  const previousLiveMarkets =
+    previous?.live.markets.length === markets.length
+      ? previous.live.markets
+      : undefined;
 
-  let previousLiveByRest: Map<PredictMarket, PredictMarket> | undefined;
-  if (
-    previous &&
-    previous.live.markets.length === previous.rest.markets.length
-  ) {
-    previousLiveByRest = new Map<PredictMarket, PredictMarket>();
-    for (let index = 0; index < previous.rest.markets.length; index += 1) {
-      previousLiveByRest.set(
-        previous.rest.markets[index],
-        previous.live.markets[index],
-      );
-    }
-  }
-
-  let changed = false;
-  let matchesPreviousLive =
-    previous !== undefined && previous.live.markets.length === markets.length;
-  const patched = markets.map((market, index) => {
+  let patched: PredictMarket[] | undefined;
+  let differsFromRest = false;
+  for (let index = 0; index < markets.length; index += 1) {
+    const market = markets[index];
     const next = resolveMarket(
       market,
       quotes.get(market.id),
-      previousLiveByRest?.get(market),
+      getPreviousLiveMarket(previous, previousLiveByRest, market, index),
       previous?.quoteUpdates.get(market.id),
     );
     if (next !== market) {
-      changed = true;
+      differsFromRest = true;
     }
-    if (matchesPreviousLive && next !== previous?.live.markets[index]) {
-      matchesPreviousLive = false;
+    if (!patched && next !== previousLiveMarkets?.[index]) {
+      patched = previousLiveMarkets?.slice(0, index) ?? [];
     }
-    return next;
-  });
-  if (!changed) {
+    patched?.push(next);
+  }
+
+  if (!differsFromRest) {
     return markets;
   }
-  return matchesPreviousLive && previous ? previous.live.markets : patched;
+  return patched ?? previousLiveMarkets ?? markets;
 };
 
 export interface UseEventsWithLiveDataOptions {

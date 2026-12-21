@@ -1099,7 +1099,108 @@ describe('useEventsWithLiveData', () => {
     expect(result.current[0].markets[1].outcomes[0].askPrice).toBe('0.42');
   });
 
-  it('does not re-serialize present or scope IDs on live quote ticks when inputs are unchanged', () => {
+  it('shows a newer REST Game when sports is replaced while a live Game update is held', () => {
+    const { result, rerender } = renderHook(
+      ({ events }: { events: readonly PredictEvent[] }) =>
+        useEventsWithLiveData(venueId, events),
+      { initialProps: { events: [eventA] } },
+    );
+    const onGame = listeners().get(
+      `${PREDICT_LIVE_DATA_SERVICE_NAME}:gameLiveUpdated`,
+    ) as (live: PredictGameLive) => void;
+
+    act(() => {
+      onGame({
+        venueId,
+        eventId: eventA.id,
+        type: 'football_game',
+        status: 'in_progress',
+        score: { away: '14', home: '7' },
+        clock: '09:00',
+        observedAt: '2026-09-08T13:00:00.000Z' as PredictTimestamp,
+      });
+    });
+    expect(result.current[0].sports?.game?.score).toEqual({
+      away: '14',
+      home: '7',
+    });
+
+    if (!eventA.sports?.game) {
+      throw new Error('Expected sports.game on eventA fixture');
+    }
+    const refreshedSports = {
+      ...eventA.sports,
+      game: {
+        ...eventA.sports.game,
+        status: 'final' as const,
+        score: { away: '21', home: '14' },
+        observedAt: '2026-09-08T13:05:00.000Z' as PredictTimestamp,
+      },
+    };
+    rerender({ events: [{ ...eventA, sports: refreshedSports }] });
+
+    expect(result.current[0].sports).toBe(refreshedSports);
+    expect(result.current[0].sports?.game?.status).toBe('final');
+    expect(result.current[0].sports?.game?.score).toEqual({
+      away: '21',
+      home: '14',
+    });
+  });
+
+  it('restores the REST Market when a quoted Market leaves card-visible present ids while event.markets keeps its identity', () => {
+    const away = makeMoneylineMarket('card-away', 'away');
+    const extraA = makeMarket('card-extra-a');
+    const extraB = makeMarket('card-extra-b');
+    const home = makeMoneylineMarket('card-home', 'home');
+    const sharedMarkets = [away, extraA, extraB, home];
+    const gameEvent: PredictEvent = {
+      ...eventA,
+      markets: sharedMarkets,
+    };
+    const { result, rerender } = renderHook(
+      ({ events }: { events: readonly PredictEvent[] }) =>
+        useEventsWithLiveData(venueId, events, { marketScope: 'card' }),
+      { initialProps: { events: [gameEvent] } },
+    );
+    const onQuote = listeners().get(
+      `${PREDICT_LIVE_DATA_SERVICE_NAME}:quoteUpdated`,
+    ) as (quote: PredictQuote) => void;
+    const quoteFor = (
+      market: PredictMarket,
+      askPrice: string,
+    ): PredictQuote => ({
+      venueId,
+      marketId: market.id,
+      outcomes: [
+        {
+          id: market.outcomes[0].id,
+          side: 'yes',
+          askPrice: askPrice as PredictDecimal,
+        },
+        { id: market.outcomes[1].id, side: 'no' },
+      ],
+      updatedAt: '2026-09-08T13:00:00.000Z' as PredictTimestamp,
+    });
+
+    act(() => {
+      onQuote(quoteFor(away, '0.61'));
+      onQuote(quoteFor(home, '0.39'));
+    });
+    const afterInitial = result.current[0];
+    expect(afterInitial.markets[0].outcomes[0].askPrice).toBe('0.61');
+    expect(afterInitial.markets[3].outcomes[0].askPrice).toBe('0.39');
+
+    // Dropping sports switches card scope from winner Markets ([away, home])
+    // to the first three Markets ([away, extraA, extraB]): home's quote is
+    // pruned while away's stays held and event.markets keeps its identity.
+    rerender({ events: [{ ...gameEvent, sports: undefined }] });
+
+    expect(result.current[0].markets[0]).toBe(afterInitial.markets[0]);
+    expect(result.current[0].markets[3]).toBe(home);
+    expect(result.current[0].markets[3].outcomes[0].askPrice).toBe('0.50');
+  });
+
+  it('does not re-watch or resubscribe on live quote ticks when inputs are unchanged', () => {
     const scope: LiveMarketWatchScope = {
       type: 'visible',
       marketIds: marketIds(eventA),
@@ -1111,30 +1212,31 @@ describe('useEventsWithLiveData', () => {
     const onQuote = listeners().get(
       `${PREDICT_LIVE_DATA_SERVICE_NAME}:quoteUpdated`,
     ) as (quote: PredictQuote) => void;
-    const stringifySpy = jest.spyOn(JSON, 'stringify');
 
-    try {
-      act(() => {
-        onQuote({
-          venueId,
-          marketId: eventA.markets[0].id,
-          outcomes: [
-            {
-              id: eventA.markets[0].outcomes[0].id,
-              side: 'yes',
-              askPrice: '0.67' as PredictDecimal,
-            },
-            { id: eventA.markets[0].outcomes[1].id, side: 'no' },
-          ],
-          updatedAt: '2026-09-08T13:00:00.000Z' as PredictTimestamp,
-        });
+    mockCall.mockClear();
+    mockSubscribe.mockClear();
+    mockUnsubscribe.mockClear();
+
+    act(() => {
+      onQuote({
+        venueId,
+        marketId: eventA.markets[0].id,
+        outcomes: [
+          {
+            id: eventA.markets[0].outcomes[0].id,
+            side: 'yes',
+            askPrice: '0.67' as PredictDecimal,
+          },
+          { id: eventA.markets[0].outcomes[1].id, side: 'no' },
+        ],
+        updatedAt: '2026-09-08T13:00:00.000Z' as PredictTimestamp,
       });
+    });
 
-      expect(result.current[0].markets[0].outcomes[0].askPrice).toBe('0.67');
-      expect(stringifySpy).not.toHaveBeenCalled();
-    } finally {
-      stringifySpy.mockRestore();
-    }
+    expect(result.current[0].markets[0].outcomes[0].askPrice).toBe('0.67');
+    expect(mockCall).not.toHaveBeenCalled();
+    expect(mockSubscribe).not.toHaveBeenCalled();
+    expect(mockUnsubscribe).not.toHaveBeenCalled();
   });
 
   describe('throttling', () => {
