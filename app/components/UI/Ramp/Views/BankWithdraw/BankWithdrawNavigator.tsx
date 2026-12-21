@@ -26,6 +26,12 @@ const BankWithdrawNavigator = () => {
           key={name}
           name={name}
           component={BankWithdrawPlaceholder}
+          // Opening the stack without a screen lands here, so it needs params.
+          initialParams={
+            name === BankWithdrawRoutes.ACCOUNTS
+              ? { recipient: 'own' }
+              : undefined
+          }
         />
       ))}
     </Stack.Navigator>

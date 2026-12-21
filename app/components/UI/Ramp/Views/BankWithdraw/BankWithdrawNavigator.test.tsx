@@ -32,6 +32,20 @@ describe('BankWithdrawNavigator', () => {
     );
   });
 
+  it('opens the saved accounts for the user’s own account when given no params', () => {
+    const navigationRef = createNavigationContainerRef<BankWithdrawParamList>();
+
+    render(
+      <NavigationContainer ref={navigationRef}>
+        <BankWithdrawNavigator />
+      </NavigationContainer>,
+    );
+
+    expect(navigationRef.getCurrentRoute()?.params).toStrictEqual({
+      recipient: 'own',
+    });
+  });
+
   it('registers every withdrawal step', () => {
     const navigationRef = createNavigationContainerRef<BankWithdrawParamList>();
 
