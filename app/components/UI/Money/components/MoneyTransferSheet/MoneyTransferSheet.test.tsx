@@ -260,11 +260,8 @@ describe('MoneyTransferSheet', () => {
       expect(
         within(
           getByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW),
-        ).getByText(strings('money.transfer_sheet.withdraw_to_bank')),
+        ).getByText(strings('money.transfer_sheet.withdraw_to_bank_v2')),
       ).toBeOnTheScreen();
-      expect(strings('money.transfer_sheet.withdraw_to_bank')).toBe(
-        'Withdraw to bank',
-      );
     });
 
     it('stays disabled and does not open the withdrawal while coming soon', () => {
@@ -277,6 +274,8 @@ describe('MoneyTransferSheet', () => {
       expect(
         getByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW),
       ).toBeDisabled();
+      expect(mockOnCloseBottomSheet).not.toHaveBeenCalled();
+      expect(mockTrackSurfaceClicked).not.toHaveBeenCalled();
       expect(openBankWithdrawEntry).not.toHaveBeenCalled();
     });
 
@@ -298,6 +297,10 @@ describe('MoneyTransferSheet', () => {
       });
 
       it('closes the sheet, then opens the withdrawal', () => {
+        let closeCallback: (() => void) | undefined;
+        mockOnCloseBottomSheet.mockImplementationOnce((cb?: () => void) => {
+          closeCallback = cb;
+        });
         const { getByTestId } = renderWithProvider(<MoneyTransferSheet />);
 
         fireEvent.press(
@@ -305,6 +308,10 @@ describe('MoneyTransferSheet', () => {
         );
 
         expect(mockOnCloseBottomSheet).toHaveBeenCalledTimes(1);
+        expect(openBankWithdrawEntry).not.toHaveBeenCalled();
+
+        closeCallback?.();
+
         expect(openBankWithdrawEntry).toHaveBeenCalledWith(
           expect.objectContaining({ navigate: mockNavigate }),
         );

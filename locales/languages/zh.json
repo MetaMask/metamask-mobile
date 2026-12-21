@@ -10947,8 +10947,7 @@
       "perps_account": "永续合约（Perps）账户",
       "predictions_account": "预测（Predictions）账户",
       "send_external": "外部地址",
-      "back_to_account": "Back to account",
-      "withdraw_to_bank": "银行账户"
+      "back_to_account": "Back to account"
     },
     "musd_rescue_send": {
       "title": "发送",

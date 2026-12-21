@@ -313,7 +313,9 @@ describeForPlatforms('MoneyTransferSheet withdraw to bank', () => {
       MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW,
     );
     expect(
-      within(row).getByText(strings('money.transfer_sheet.withdraw_to_bank')),
+      within(row).getByText(
+        strings('money.transfer_sheet.withdraw_to_bank_v2'),
+      ),
     ).toBeOnTheScreen();
     expect(
       within(row).getByText(strings('money.add_money_sheet.coming_soon')),

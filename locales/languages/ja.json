@@ -10947,8 +10947,7 @@
       "perps_account": "パーペチュアルアカウント",
       "predictions_account": "予測市場アカウント",
       "send_external": "外部アドレス",
-      "back_to_account": "Back to account",
-      "withdraw_to_bank": "銀行口座"
+      "back_to_account": "Back to account"
     },
     "musd_rescue_send": {
       "title": "送金",
