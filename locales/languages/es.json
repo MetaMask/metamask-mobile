@@ -10737,7 +10737,6 @@
       "lifetime": "Total acumulado",
       "projected_in_1_year": "Proyección a 1 año",
       "projection_disclaimer": "Según el saldo y el APY actuales",
-      "payouts_disclaimer": "Los pagos de intereses se acumulan diariamente y se depositan en MetaMask USD",
       "chart_bucket_accessibility_label": "{{date}}, {{amount}}",
       "chart_bucket_unavailable_accessibility_label": "{{date}}, no disponible",
       "add_funds": "Agregar fondos",
@@ -11020,9 +11019,7 @@
       "how_it_works_title": "Cómo funciona",
       "how_it_works_body": "Las ganancias se agregan a tu saldo en tiempo real y se reinvierten, por lo que también generan ganancias.",
       "why_it_changes_title": "Por qué cambia",
-      "why_it_changes_body": "El APY es variable y no está garantizado. Sube o baja según la demanda de préstamos.",
       "where_it_comes_from_title": "De dónde proviene",
-      "where_it_comes_from_body": "Tus fondos se depositan en una bóveda DeFi que ofrece préstamos en mercados consolidados. Veda administra la bóveda y Steakhouse Financial supervisa sus riesgos.",
       "paragraph_3": "Cuando vincules tu tarjeta MetaMask, las compras se descontarán de este saldo.",
       "paragraph_4": "Money Account cuenta con la tecnología de Monad.",
       "learn_more": "Conozca más"
@@ -11139,7 +11136,6 @@
     "how_it_works_page": {
       "header_title": "Money",
       "section_title": "Cómo funciona",
-      "description_1": "Agrega mUSD a tu Money Account y gana hasta {{percentage}} % de APY (variable) automáticamente. Los fondos se depositan en una bóveda DeFi, administrada por Veda con monitoreo de riesgos por parte de Steakhouse Financial. La tasa la generan plataformas DeFi de terceros que invierten fondos en protocolos de cadena de bloques. Sin staking, sin reclamaciones, sin bloqueos.",
       "description_2": "Tu saldo Money es tu saldo para gastar. Vincula tu tarjeta MetaMask para comprar en más de 150 millones de comercios en todo el mundo. Tu dinero sigue generando intereses hasta el momento en que lo uses.",
       "description_3": "Money Account cuenta con la tecnología de Monad.",
       "faq_title": "Preguntas frecuentes",
@@ -11161,7 +11157,6 @@
       "faq_a5": "Hasta un {{percentage}} % de APY. La tasa es variable y fluctúa según las condiciones del mercado. La tasa actual siempre está visible dentro de la Money Account.",
       "faq_a5_no_apy": "La tasa es variable y fluctúa según las condiciones del mercado. La tasa actual siempre está visible dentro de la Money Account.",
       "faq_q6": "¿De dónde proviene el rendimiento?",
-      "faq_a6": "Cuando agregas fondos, estos se colocan en protocolos DeFi consolidados, como Aave y Morpho, donde generan rendimientos a partir de actividad económica real. Esos rendimientos se transfieren a ti en forma de APY.\n\nUn proveedor de servicios externo llamado Steakhouse Financial supervisa cómo se asignan los fondos en los protocolos. Veda, un proveedor externo de infraestructura, implementa y mantiene los contratos inteligentes de la bóveda donde se resguardan tus fondos.\n\nLas ganancias no son intereses pagados por MetaMask ni por el emisor de mUSD. Son los rendimientos on-chain generados por posiciones en protocolos DeFi de terceros.",
       "faq_q7": "¿Qué tokens puedo agregar a mi Money Account?",
       "faq_a7": "Puedes agregar las siguientes monedas estables y aTokens a tu Money Account sin tarifas de conversión:\n\n{{tokenBullets}}\n\nTodos los demás tokens EVM también pueden agregarse a la cuenta Money, aunque podrían aplicarse tarifas estándar. También puedes agregar fondos a tu Money Account con una tarjeta de débito, tarjeta de crédito, cuenta bancaria, PayPal, Apple Pay o Google Pay.\n\nNota: existe un límite inicial de $100.000 por token para garantizar la liquidez.",
       "faq_q8": "¿Puedo retirar fondos de la MetaMask Money Account en cualquier momento?",
@@ -11547,7 +11542,6 @@
       "network_fee": "Tarifa de red",
       "bridge_fee": "Tarifa del proveedor del puente",
       "provider_fee": "Tarifa del proveedor",
-      "lighter_fee": "Tarifa de Lighter",
       "sending": "Enviando"
     },
     "title": {
@@ -11725,9 +11719,7 @@
         "how_it_works_title": "Cómo funciona",
         "how_it_works_body": "Las ganancias se agregan a tu saldo en tiempo real y se reinvierten, por lo que también generan ganancias.",
         "why_it_changes_title": "Por qué cambia",
-        "why_it_changes_body": "El APY es variable y no está garantizado. Sube o baja según la demanda de préstamos.",
-        "where_it_comes_from_title": "De dónde proviene",
-        "where_it_comes_from_body": "Tus fondos se depositan en una bóveda DeFi que ofrece préstamos en mercados consolidados. Veda administra la bóveda y Steakhouse Financial supervisa sus riesgos."
+        "where_it_comes_from_title": "De dónde proviene"
       },
       "musd_info_sheet": {
         "title": "Recibirás {{amount}} en MetaMask USD",

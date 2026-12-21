@@ -13,7 +13,7 @@
  * in nightly-build.yml) and posts one Block Kit message with a Main RC
  * section and a Main EXP section, each covering Android + iOS. Once any
  * MetaMask Internal build runs (builds.yml `distribution` lists `internal`),
- * Internal RC and Internal EXP sections follow. When the
+ * Internal Beta and Internal EXP sections follow. When the
  * metadata of earlier nightly runs is available, each build also links to a
  * GitHub compare of the changes since the last successful nightly of that
  * same build.
@@ -44,6 +44,7 @@ const LAUNCHDARKLY_FLAGS_URL =
   'https://app.launchdarkly.com/projects/metamask-client-config-api-mobile/flags?env=production&env=qa-prod&env=test&env=main-exp&env=main-test&env=main-beta&env=qa-dev&env=flask-dev&env=flask-prod';
 const LAUNCHDARKLY_RC_URL = `${LAUNCHDARKLY_FLAGS_URL}&selected-env=qa-prod`;
 const LAUNCHDARKLY_EXP_URL = `${LAUNCHDARKLY_FLAGS_URL}&selected-env=main-exp`;
+const LAUNCHDARKLY_BETA_URL = `${LAUNCHDARKLY_FLAGS_URL}&selected-env=main-beta`;
 
 export interface BuildEntry {
   /** GitHub Actions job `result`: success | failure | cancelled | skipped (null if unknown). */
@@ -68,9 +69,9 @@ export interface NightlyBuildMetadata {
     'android-exp': BuildEntry;
     'android-rc': BuildEntry;
     'ios-exp-internal': BuildEntry;
-    'ios-rc-internal': BuildEntry;
+    'ios-beta-internal': BuildEntry;
     'android-exp-internal': BuildEntry;
-    'android-rc-internal': BuildEntry;
+    'android-beta-internal': BuildEntry;
   };
 }
 
@@ -79,7 +80,7 @@ export type BuildKey = keyof NightlyBuildMetadata['builds'];
 /** Commit SHA each build is compared against, keyed by build. */
 export type PreviousCommits = Partial<Record<BuildKey, string>>;
 
-const INTERNAL_BUILD_KEYS: BuildKey[] = ['ios-exp-internal', 'ios-rc-internal', 'android-exp-internal', 'android-rc-internal'];
+const INTERNAL_BUILD_KEYS: BuildKey[] = ['ios-exp-internal', 'ios-beta-internal', 'android-exp-internal', 'android-beta-internal'];
 
 const BUILD_KEYS: BuildKey[] = ['ios-exp', 'ios-rc', 'android-exp', 'android-rc', ...INTERNAL_BUILD_KEYS];
 
@@ -340,11 +341,11 @@ export function buildNightlySlackMessage(
   });
   const internalBlocks: object[] = [
     ...buildChannelBlocks(
-      ':lock: Internal RC',
-      'main-rc',
-      LAUNCHDARKLY_RC_URL,
-      internalAndroid('android-rc-internal'),
-      internalIos('ios-rc-internal'),
+      ':lock: Internal Beta',
+      'main-beta',
+      LAUNCHDARKLY_BETA_URL,
+      internalAndroid('android-beta-internal'),
+      internalIos('ios-beta-internal'),
       repoUrl,
     ),
     { type: 'divider' },

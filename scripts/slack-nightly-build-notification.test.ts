@@ -63,9 +63,9 @@ function buildMetadata(
       'android-exp': { ...SUCCESS_ENTRY },
       'android-rc': { ...SUCCESS_ENTRY },
       'ios-exp-internal': { ...SKIPPED_ENTRY },
-      'ios-rc-internal': { ...SKIPPED_ENTRY },
+      'ios-beta-internal': { ...SKIPPED_ENTRY },
       'android-exp-internal': { ...SKIPPED_ENTRY },
-      'android-rc-internal': { ...SKIPPED_ENTRY },
+      'android-beta-internal': { ...SKIPPED_ENTRY },
       ...overrides,
     },
   };
@@ -108,7 +108,7 @@ describe('loadMetadata', () => {
 
     const metadata = loadMetadata('nightly-build-metadata.json');
 
-    expect(metadata.builds['ios-rc-internal'].result).toBeNull();
+    expect(metadata.builds['ios-beta-internal'].result).toBeNull();
     expect(metadata.builds['android-exp-internal'].result).toBeNull();
   });
 
@@ -181,9 +181,9 @@ describe('resolvePreviousCommits', () => {
       'android-exp': 'previous-run-head',
       'android-rc': 'previous-run-head',
       'ios-exp-internal': 'previous-run-head',
-      'ios-rc-internal': 'previous-run-head',
+      'ios-beta-internal': 'previous-run-head',
       'android-exp-internal': 'previous-run-head',
-      'android-rc-internal': 'previous-run-head',
+      'android-beta-internal': 'previous-run-head',
     });
   });
 });
@@ -306,23 +306,24 @@ describe('buildNightlySlackMessage', () => {
   it('omits the MetaMask Internal sections while no Internal build runs', () => {
     const payload = buildNightlySlackMessage(buildMetadata(), links);
 
-    expect(blocksText(payload)).not.toContain('Internal RC');
+    expect(blocksText(payload)).not.toContain('Internal Beta');
     expect(blocksText(payload)).not.toContain('Internal EXP');
   });
 
   describe('when MetaMask Internal builds run', () => {
     const internalMetadata = buildMetadata({
       'ios-exp-internal': { ...SUCCESS_ENTRY, build_number: '2001' },
-      'ios-rc-internal': { ...SUCCESS_ENTRY, build_number: '2002' },
+      'ios-beta-internal': { ...SUCCESS_ENTRY, build_number: '2002' },
       'android-exp-internal': { ...SUCCESS_ENTRY, build_number: '2003' },
-      'android-rc-internal': { result: 'failure', version: null, build_number: null, commit_sha: null },
+      'android-beta-internal': { result: 'failure', version: null, build_number: null, commit_sha: null },
     });
 
-    it('adds Internal RC and Internal EXP sections after the main ones', () => {
+    it('adds Internal Beta and Internal EXP sections after the main ones', () => {
       const text = blocksText(buildNightlySlackMessage(internalMetadata, links));
 
-      expect(text.indexOf('Main EXP')).toBeLessThan(text.indexOf('Internal RC'));
-      expect(text.indexOf('Internal RC')).toBeLessThan(text.indexOf('Internal EXP'));
+      expect(text.indexOf('Main EXP')).toBeLessThan(text.indexOf('Internal Beta'));
+      expect(text.indexOf('Internal Beta')).toBeLessThan(text.indexOf('Internal EXP'));
+      expect(text).toContain('selected-env=main-beta|main-beta>');
     });
 
     it('reports each Internal build with its own result and build number', () => {

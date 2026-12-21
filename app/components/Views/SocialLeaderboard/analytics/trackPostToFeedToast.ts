@@ -1,6 +1,6 @@
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { store } from '../../../../store';
-import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { analytics } from '../../../../util/analytics/analytics';
 import { AnalyticsEventBuilder } from '../../../../util/analytics/AnalyticsEventBuilder';
 import { withSocialAppBuild } from './socialAppBuild';
@@ -29,7 +29,7 @@ export const trackPostToFeedToast = ({
 }): void => {
   let socialEnabled = false;
   try {
-    socialEnabled = selectIsSocialV1Enabled(store.getState());
+    socialEnabled = selectSocialLeaderboardEnabled(store.getState());
   } catch {
     socialEnabled = false;
   }

@@ -73,9 +73,9 @@ import {
 import {
   CaipAssetType,
   CaipChainId,
-  Hex,
   parseCaipAssetType,
 } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { RootState } from '../../../../reducers';
 import { cloneDeep } from 'lodash';
 import { BridgeTokenMetadata } from '../../../../components/UI/Bridge/constants/tokens';

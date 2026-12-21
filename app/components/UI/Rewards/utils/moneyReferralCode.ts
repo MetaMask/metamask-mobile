@@ -1,4 +1,4 @@
-import UrlParser from 'url-parse';
+import { ACTIONS, PROTOCOLS } from '../../../../constants/deeplinks';
 
 export const MONEY_REFERRAL_CODE_MIN_LENGTH = 3;
 export const MONEY_REFERRAL_CODE_MAX_LENGTH = 24;
@@ -38,12 +38,24 @@ export function parseMoneyReferralCode(value: unknown): string | null {
 /**
  * Reads the Money referral code carried by a deeplink URL, for any scheme
  * the app accepts (`https://link.metamask.io/...`, `metamask://...`).
- * Returns null when the link has no valid code or cannot be parsed.
+ * On dapp links the entire query belongs to the destination website.
+ * Both the onboarding saga and the accepted link must ignore its `ref`.
  */
-export function parseMoneyReferralCodeFromUrl(url: string): string | null {
+export function parseMoneyReferralCodeFromUrl(
+  input: string | URL,
+): string | null {
   try {
-    const { query } = new UrlParser(url, true);
-    return parseMoneyReferralCode(query[MONEY_REFERRAL_CODE_QUERY_PARAM]);
+    const url = typeof input === 'string' ? new URL(input) : input;
+    const action =
+      url.protocol === `${PROTOCOLS.METAMASK}:`
+        ? url.hostname
+        : url.pathname.split('/', 2)[1];
+    if (url.protocol === `${PROTOCOLS.DAPP}:` || action === ACTIONS.DAPP) {
+      return null;
+    }
+    return parseMoneyReferralCode(
+      url.searchParams.get(MONEY_REFERRAL_CODE_QUERY_PARAM),
+    );
   } catch {
     return null;
   }

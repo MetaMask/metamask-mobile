@@ -1,5 +1,5 @@
 import { IconName } from '@metamask/design-system-react-native';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import type { AccountsApiActivity } from '../types/moneyActivity';
 import { cashbackClaim } from '../__fixtures__/cashbackClaim';
 import {

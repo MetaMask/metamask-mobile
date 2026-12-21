@@ -9,7 +9,7 @@ import JazzIcon from 'react-native-jazzicon';
 import AvatarBase from '../../foundation/AvatarBase';
 import { toDataUrl } from '../../../../../../util/blockies';
 import { Maskicon } from '@metamask/design-system-react-native';
-import { stringToBytes } from '@metamask/utils';
+import { stringToBytes } from '@metamask/byte-utils';
 import { useStyles } from '../../../../../hooks';
 
 // Internal dependencies.

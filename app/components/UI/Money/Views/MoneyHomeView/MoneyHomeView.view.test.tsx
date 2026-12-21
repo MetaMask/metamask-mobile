@@ -5,14 +5,23 @@ import Engine from '../../../../../core/Engine';
 import { createEngineStateHarness } from '../../../../../../tests/component-view/helpers/createEngineStateHarness';
 import { strings } from '../../../../../../locales/i18n';
 import { describeForPlatforms } from '../../../../../../tests/component-view/platform';
+import { getRouteProbeTestId } from '../../../../../../tests/component-view/render';
 import {
   renderMoneyHomeMfa,
+  renderMoneyHomeSrpBackupBanner,
   renderMoneyHomeVbaCard,
 } from '../../../../../../tests/component-view/renderers/moneyHome';
 import Routes from '../../../../../constants/navigation/Routes';
 import { moneyMfaStore } from '../../../../../lib/Money/mfa/moneyMfaStore';
 import { moneyAccountMigration } from '../../../../../lib/Money/mfa/moneyAccountMigration';
+import {
+  getMoneyHomeCardDevOverrideById,
+  setMoneyHomeCardDevOverride,
+} from '../../hooks/moneyHomeCardDevOverride';
+import { MoneySrpBackupBannerTestIds } from '../../components/MoneySrpBackupBanner/MoneySrpBackupBanner.testIds';
 import { MoneyMfaTestIds } from '../../components/MoneyMfa/MoneyMfa.testIds';
+import { MoneyBalanceSummaryTestIds } from '../../components/MoneyBalanceSummary/MoneyBalanceSummary.testIds';
+import { MoneyOnboardingCardTestIds } from '../../components/MoneyOnboardingCard/MoneyOnboardingCard.testIds';
 import { MoneyActionButtonRowTestIds } from '../../components/MoneyActionButtonRow/MoneyActionButtonRow.testIds';
 import {
   VBA_TEST_MUSD_ON_MONAD,
@@ -49,6 +58,195 @@ const hydratedSnapshot = (
   providerFlowStatus: 'submitted',
   kycStatus,
   autorampStatus: 'not_ready',
+});
+
+describeForPlatforms('MoneyHomeView SRP backup banner', () => {
+  beforeEach(() => {
+    setMoneyHomeCardDevOverride(null);
+  });
+
+  afterEach(() => {
+    setMoneyHomeCardDevOverride(null);
+  });
+
+  it('renders exact localized copy for an eligible primary mnemonic Money account', async () => {
+    const { getByTestId } = renderMoneyHomeSrpBackupBanner();
+
+    await waitFor(() =>
+      expect(
+        getByTestId(MoneySrpBackupBannerTestIds.CONTAINER),
+      ).toBeOnTheScreen(),
+    );
+    expect(getByTestId(MoneySrpBackupBannerTestIds.TITLE)).toHaveTextContent(
+      strings('money.srp_backup_banner.title'),
+    );
+    expect(
+      getByTestId(MoneySrpBackupBannerTestIds.DESCRIPTION),
+    ).toHaveTextContent(strings('money.srp_backup_banner.description'));
+    expect(
+      getByTestId(MoneySrpBackupBannerTestIds.CTA_BUTTON),
+    ).toHaveTextContent(strings('money.srp_backup_banner.cta'));
+  });
+
+  it('hides the SRP backup banner when its feature flag is disabled', async () => {
+    const { getByTestId, queryByTestId } = renderMoneyHomeSrpBackupBanner({
+      featureFlagEnabled: false,
+    });
+
+    await waitFor(() =>
+      expect(getByTestId(MoneyBalanceSummaryTestIds.BALANCE)).toBeOnTheScreen(),
+    );
+    expect(
+      queryByTestId(MoneySrpBackupBannerTestIds.CONTAINER),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('keeps a preloaded persisted dismissal hidden after a cold boot', async () => {
+    const { getByTestId, queryByTestId } = renderMoneyHomeSrpBackupBanner({
+      dismissed: true,
+    });
+
+    await waitFor(() =>
+      expect(getByTestId(MoneyBalanceSummaryTestIds.BALANCE)).toBeOnTheScreen(),
+    );
+    expect(
+      queryByTestId(MoneySrpBackupBannerTestIds.CONTAINER),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('permanently dismisses the banner through Redux when X is pressed', async () => {
+    const { getByTestId, queryByTestId, store } =
+      renderMoneyHomeSrpBackupBanner();
+    await waitFor(() =>
+      expect(
+        getByTestId(MoneySrpBackupBannerTestIds.DISMISS_BUTTON),
+      ).toBeOnTheScreen(),
+    );
+
+    fireEvent.press(getByTestId(MoneySrpBackupBannerTestIds.DISMISS_BUTTON));
+
+    await waitFor(() =>
+      expect(
+        queryByTestId(MoneySrpBackupBannerTestIds.CONTAINER),
+      ).not.toBeOnTheScreen(),
+    );
+    expect(store.getState().user.moneyAccountSrpBackupBannerDismissed).toBe(
+      true,
+    );
+  });
+
+  it('opens primary SRP backup when Back up now is pressed', async () => {
+    const { getByTestId, store } = renderMoneyHomeSrpBackupBanner();
+    await waitFor(() =>
+      expect(
+        getByTestId(MoneySrpBackupBannerTestIds.CTA_BUTTON),
+      ).toBeOnTheScreen(),
+    );
+
+    fireEvent.press(getByTestId(MoneySrpBackupBannerTestIds.CTA_BUTTON));
+
+    await waitFor(() =>
+      expect(
+        getByTestId(getRouteProbeTestId(Routes.SET_PASSWORD_FLOW.ROOT)),
+      ).toBeOnTheScreen(),
+    );
+    expect(store.getState().user.moneyAccountSrpBackupBannerDismissed).toBe(
+      false,
+    );
+  });
+
+  it('shows the MFA setup card instead of the SRP backup banner when MFA is not set up', async () => {
+    const originalMpcKeyringEnabled = process.env.MM_MONEY_MPC_KEYRING_ENABLED;
+    process.env.MM_MONEY_MPC_KEYRING_ENABLED = 'true';
+
+    try {
+      const { getByTestId, queryByTestId } = renderMoneyHomeMfa();
+
+      await waitFor(() =>
+        expect(getByTestId(MoneyMfaTestIds.SETUP_CARD)).toBeOnTheScreen(),
+      );
+      expect(
+        queryByTestId(MoneySrpBackupBannerTestIds.CONTAINER),
+      ).not.toBeOnTheScreen();
+    } finally {
+      process.env.MM_MONEY_MPC_KEYRING_ENABLED = originalMpcKeyringEnabled;
+    }
+  });
+
+  it('replaces VBA and onboarding cards when the SRP backup banner is eligible', async () => {
+    const { getByTestId, queryByTestId } = renderMoneyHomeVbaCard('retry', {
+      fundedMoneyAccount: true,
+    });
+
+    await waitFor(() =>
+      expect(
+        getByTestId(MoneySrpBackupBannerTestIds.CONTAINER),
+      ).toBeOnTheScreen(),
+    );
+    expect(
+      queryByTestId(MONEY_VBA_HOME_CARD_TEST_IDS.kyc_retry.CONTAINER),
+    ).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(MoneyOnboardingCardTestIds.CONTAINER),
+    ).not.toBeOnTheScreen();
+  });
+
+  it.each([
+    [
+      'social-login wallets',
+      { socialLogin: true },
+      MoneyBalanceSummaryTestIds.BALANCE,
+    ],
+    [
+      'MPC Money accounts',
+      { accountType: 'mpc' as const },
+      MoneyBalanceSummaryTestIds.BALANCE,
+    ],
+    [
+      'missing Money accounts',
+      { accountType: 'missing' as const },
+      MoneyBalanceSummaryTestIds.BALANCE_NO_ACCOUNT,
+    ],
+    [
+      'a loading balance',
+      { balance: 'loading' as const },
+      MoneyBalanceSummaryTestIds.BALANCE_LOADING,
+    ],
+    [
+      'a zero token total',
+      { balance: 'zero' as const },
+      MoneyBalanceSummaryTestIds.BALANCE,
+    ],
+  ])('hides the banner for %s', async (_scenario, options, settledTestId) => {
+    const originalMpcKeyringEnabled = process.env.MM_MONEY_MPC_KEYRING_ENABLED;
+    process.env.MM_MONEY_MPC_KEYRING_ENABLED = 'true';
+
+    try {
+      const { getByTestId, queryByTestId } =
+        renderMoneyHomeSrpBackupBanner(options);
+
+      await waitFor(() => expect(getByTestId(settledTestId)).toBeOnTheScreen());
+      expect(
+        queryByTestId(MoneySrpBackupBannerTestIds.CONTAINER),
+      ).not.toBeOnTheScreen();
+    } finally {
+      process.env.MM_MONEY_MPC_KEYRING_ENABLED = originalMpcKeyringEnabled;
+    }
+  });
+
+  it('lets a developer card override replace the eligible runtime banner', async () => {
+    setMoneyHomeCardDevOverride(getMoneyHomeCardDevOverrideById('add_funds'));
+    const { getByTestId, queryByTestId } = renderMoneyHomeSrpBackupBanner();
+
+    await waitFor(() =>
+      expect(
+        getByTestId(MoneyOnboardingCardTestIds.CONTAINER),
+      ).toBeOnTheScreen(),
+    );
+    expect(
+      queryByTestId(MoneySrpBackupBannerTestIds.CONTAINER),
+    ).not.toBeOnTheScreen();
+  });
 });
 
 describeForPlatforms('MoneyHomeView VBA KYC card', () => {

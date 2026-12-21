@@ -38,9 +38,9 @@ import TradeWalletActions, {
   TRADE_FOCUSED_BORDER_OPACITY,
 } from './TradeWalletActions';
 import { springboardEnter } from './TradeWalletActions.animations';
-import { selectCollectiblesEnabled } from '#app/components/UI/Collectibles/selectors/featureFlags';
-import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
-import { collectiblesRoutes } from '#app/components/UI/Collectibles/routeNames';
+import { selectCollectiblesEnabled } from '#app/features/Collectibles/featureFlag';
+import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
+import { collectiblesRoutes } from '#app/features/Collectibles/navigation';
 import {
   TRADE_TRAY_GLASS_FILL_OPACITY,
   TRADE_TRAY_GLASS_RADIUS,
@@ -143,7 +143,7 @@ jest.mock('react-native-reanimated', () => {
   };
 });
 
-jest.mock('#app/components/UI/Collectibles/selectors/featureFlags', () => ({
+jest.mock('#app/features/Collectibles/featureFlag', () => ({
   selectCollectiblesEnabled: jest.fn(),
 }));
 

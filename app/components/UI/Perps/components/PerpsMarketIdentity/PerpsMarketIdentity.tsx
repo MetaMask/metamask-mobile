@@ -97,7 +97,7 @@ const PerpsMarketIdentity = ({
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       gap={gap}
-      className={`rounded-lg p-1 ${pressed ? 'bg-pressed' : ''}`}
+      className={`rounded-lg p-1 ${pressed ? 'opacity-70' : ''}`}
     >
       <PerpsTokenLogo
         symbol={symbol}

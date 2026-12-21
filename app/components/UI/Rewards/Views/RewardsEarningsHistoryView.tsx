@@ -9,7 +9,7 @@ import {
   selectReferralMeLocalizedText,
   usesCopyTradingEmptyActivity,
 } from '../../../../reducers/rewardsMoney/selectors';
-import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { useOpenSocialPostComposer } from '../../../Views/SocialLeaderboard/hooks/useOpenSocialPostComposer';
 import { selectSessionProfileId } from '../../../../selectors/identity';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
@@ -40,7 +40,7 @@ const RewardsEarningsHistoryView: React.FC = () => {
   const roles = useSelector(
     (state: RootState) => selectReferralMeEntry(state, profileId)?.data?.roles,
   );
-  const socialEnabled = useSelector(selectIsSocialV1Enabled);
+  const socialEnabled = useSelector(selectSocialLeaderboardEnabled);
   const copyTradingOnly = usesCopyTradingEmptyActivity(roles, socialEnabled);
   useEarningsSummary(profileId);
   const list = useEarningsHistory(profileId);

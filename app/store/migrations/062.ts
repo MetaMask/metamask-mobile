@@ -1,4 +1,4 @@
-import { hasProperty, isObject } from '@metamask/utils';
+import { hasProperty, isObject } from '@metamask/type-utils';
 import { ensureValidState } from './util';
 import Logger from '../../util/Logger';
 import { RpcEndpointType } from '@metamask/network-controller';

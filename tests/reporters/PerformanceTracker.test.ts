@@ -354,5 +354,18 @@ describe('PerformanceTracker', () => {
       expect(result.steps[0].validation?.exceeded).toBe(100);
       expect(result.steps[0].validation?.percentOver).toBe('100.0%');
     });
+
+    it('propagates attributeFromTestStart onto MetricStep only when enabled', async () => {
+      tracker.addTimer({
+        ...makeTimer({ id: 'cold-start' }),
+        attributeFromTestStart: true,
+      });
+      tracker.addTimer(makeTimer({ id: 'regular' }));
+      const testInfo = makeTestInfo();
+      const result = await tracker.attachToTest(testInfo);
+
+      expect(result.steps[0].attributeFromTestStart).toBe(true);
+      expect(result.steps[1].attributeFromTestStart).toBeUndefined();
+    });
   });
 });

@@ -1,11 +1,7 @@
 import { BaseController, type StateMetadata } from '@metamask/base-controller';
-import {
-  bytesToHex,
-  numberToHex,
-  parseCaipChainId,
-  type Hex,
-  type Json,
-} from '@metamask/utils';
+import { parseCaipChainId } from '@metamask/utils';
+import { bytesToHex, numberToHex, type Hex } from '@metamask/byte-utils';
+import type { Json } from '@metamask/type-utils';
 import { KeyringTypes } from '@metamask/keyring-controller';
 import {
   TransactionType,
