@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { useWindowDimensions } from 'react-native';
+import { type LayoutChangeEvent, useWindowDimensions } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
@@ -8,7 +8,10 @@ import {
   type CarouselRef,
   type CarouselRenderItemInfo,
 } from 'react-native-reanimated-carousel';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Button,
@@ -20,9 +23,9 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../locales/i18n';
+import { useHeaderGlassInset } from '#app/component-library/components-temp/HeaderGlass';
 import HeaderStandardGlass from '#app/component-library/components-temp/HeaderStandardGlass';
 import { useFormatters } from '#app/components/hooks/useFormatters';
-import { useNetworkTier } from '#app/hooks/useNetworkTier';
 import { getHardwareTier } from '#app/util/deviceCapability';
 import CapsuleGlass from '#app/component-library/components-temp/CapsuleGlass';
 import { FlashList } from '#app/components/UI/primitives/FlashList';
@@ -30,8 +33,10 @@ import { View } from '#app/components/UI/primitives/View';
 import { CardTile } from '#app/features/Collectibles/components/cards/CardTile';
 import { JustOpenedSection } from '#app/features/Collectibles/components/JustOpenedSection';
 import { StatsRow } from '#app/features/Collectibles/components/StatsRow';
+import { PullIntervalsSection } from '#app/features/Collectibles/components/packs/PullIntervalsSection';
 import { CardTileSkeleton } from '#app/features/Collectibles/components/cards/CardTileSkeleton';
 import { PackDetailSkeleton } from '#app/features/Collectibles/components/packs/PackDetailSkeleton';
+import { PackOddsSheet } from '#app/features/Collectibles/components/packs/PackOddsSheet';
 import { LandingSection } from '#app/features/Collectibles/components/LandingSection';
 import FireSvg from '#app/features/Collectibles/assets/fire.svg';
 import {
@@ -148,34 +153,67 @@ function PacksSinceLastEpic({ packType }: { packType: string }) {
   );
 }
 
+interface HeaderProps {
+  onLayout?: (event: LayoutChangeEvent) => void;
+  onOpenOdds?: () => void;
+}
+
+function PackDetailHeader({ onLayout, onOpenOdds }: HeaderProps) {
+  const { goBack } = useNavigation();
+
+  return (
+    <HeaderStandardGlass
+      onLayout={onLayout}
+      includesTopInset
+      onBack={goBack}
+      backButtonProps={{ accessibilityLabel: strings('navigation.back') }}
+      endAccessory={
+        <CapsuleGlass className="size-10 justify-center">
+          <ButtonIcon
+            iconName={IconName.Chart}
+            accessibilityLabel={strings(
+              'collectibles.pack_detail.odds_by_rarity',
+            )}
+            onPress={onOpenOdds}
+            testID={collectiblesTestIds.packDetailOddsButton}
+          />
+        </CapsuleGlass>
+      }
+    />
+  );
+}
+
+interface ContentProps {
+  packs: HomePack[];
+  selectedCode: string;
+  onSelectCode: (code: string) => void;
+  packDetails?: CataloguePack;
+  isPackError: boolean;
+  headerInset: number;
+}
+
 function PackDetailContent({
   packs,
-  initialPackType,
-}: {
-  packs: HomePack[];
-  initialPackType: string;
-}) {
+  selectedCode,
+  onSelectCode,
+  packDetails,
+  isPackError,
+  headerInset,
+}: ContentProps) {
   const { style } = useTailwind();
   const { width } = useWindowDimensions();
   const { navigate } =
     useNavigation<NativeStackNavigationProp<CollectiblesStackParamList>>();
   const { formatCurrency } = useFormatters();
   const [hardwareTier] = useState(() => getHardwareTier());
-  const networkTier = useNetworkTier();
   const carouselRef = useRef<CarouselRef>(null);
   const buySheetRef = useRef<SheetRef>(null);
 
-  const [selectedCode, setSelectedCode] = useState(initialPackType);
-
   const selectedIndex = packs.findIndex(({ code }) => code === selectedCode);
   const pack = packs[selectedIndex];
-  const selectIndex = (index: number) => setSelectedCode(packs[index].code);
+  const selectIndex = (index: number) => onSelectCode(packs[index].code);
 
   const progress = useCarouselIndex(packs.length, selectIndex);
-
-  const { data: packDetails, isError: isPackError } = usePackType(
-    pack?.code ?? '',
-  );
   const {
     cards,
     isLoading: areCardsLoading,
@@ -208,10 +246,6 @@ function PackDetailContent({
       onPress={() => carouselRef.current?.scrollTo({ index, animated: true })}
       isFocused={index === selectedIndex}
       isLowHardware={isLowHardware}
-      shouldRenderArtwork={
-        networkTier !== 'NONE' &&
-        (networkTier !== 'SLOW_CELLULAR' || index === selectedIndex)
-      }
     />
   );
 
@@ -312,7 +346,7 @@ function PackDetailContent({
 
   const unavailable = unavailableMessage();
 
-  const header = (
+  const body = (
     <View className="gap-6 pb-2">
       <View className="gap-4">
         <Carousel
@@ -372,6 +406,8 @@ function PackDetailContent({
 
       <JustOpenedSection packType={pack.code} />
 
+      <PullIntervalsSection packType={pack.code} />
+
       <LandingSection
         name="in-this-pack"
         title={strings('collectibles.pack_detail.in_this_pack')}
@@ -386,12 +422,12 @@ function PackDetailContent({
         numColumns={2}
         renderItem={renderCard}
         keyExtractor={(card) => card.cardId}
-        ListHeaderComponent={header}
+        ListHeaderComponent={body}
         ListFooterComponent={renderCardsFooter()}
         onEndReached={loadMoreCards}
         onEndReachedThreshold={0.5}
         maintainVisibleContentPosition={{ disabled: true }}
-        contentContainerClassName="pb-6"
+        contentContainerStyle={{ ...style('pb-6'), paddingTop: headerInset }}
         testID={collectiblesTestIds.packDetailList}
       />
 
@@ -428,7 +464,13 @@ function PackDetailContent({
 
 export function PackDetailView({ packType }: Props) {
   const { style } = useTailwind();
-  const { goBack } = useNavigation();
+  const { top: safeAreaTop } = useSafeAreaInsets();
+  const { inset: headerInset, onLayout: onHeaderLayout } = useHeaderGlassInset(
+    true,
+    safeAreaTop,
+  );
+  const oddsSheetRef = useRef<SheetRef>(null);
+  const [selectedCode, setSelectedCode] = useState(packType);
 
   const {
     data: catalogue,
@@ -444,8 +486,15 @@ export function PackDetailView({ packType }: Props) {
     .filter(({ pack }) => !categoryId || pack.categoryId === categoryId)
     .map(homePackFrom)
     .sort((a, b) => a.priceUsd - b.priceUsd);
+  const hasPack = Boolean(packs?.length && requestedPack);
 
-  function renderFallback() {
+  const { data: packDetails, isError: isPackError } = usePackType(
+    hasPack ? selectedCode : '',
+  );
+
+  const openOddsSheet = () => oddsSheetRef.current?.present();
+
+  const renderFallback = () => {
     if (isLoading) {
       return <PackDetailSkeleton />;
     }
@@ -467,33 +516,35 @@ export function PackDetailView({ packType }: Props) {
         testID={collectiblesTestIds.packDetailEmpty}
       />
     );
-  }
+  };
 
   return (
     <SafeAreaView
+      edges={['bottom', 'left', 'right']}
       style={style('flex-1 bg-background-default')}
       testID={collectiblesTestIds.packDetail}
     >
-      <HeaderStandardGlass
-        isFloating={false}
-        backdrop="none"
-        onBack={goBack}
-        backButtonProps={{ accessibilityLabel: strings('navigation.back') }}
-        endAccessory={
-          <CapsuleGlass className="size-10 justify-center">
-            <ButtonIcon
-              iconName={IconName.Chart}
-              accessibilityLabel={strings('collectibles.pack_detail.stats')}
-            />
-          </CapsuleGlass>
-        }
+      <PackDetailHeader
+        onLayout={onHeaderLayout}
+        onOpenOdds={hasPack ? openOddsSheet : undefined}
       />
 
-      {packs?.length && requestedPack ? (
-        <PackDetailContent packs={packs} initialPackType={packType} />
+      {hasPack && packs ? (
+        <PackDetailContent
+          packs={packs}
+          selectedCode={selectedCode}
+          onSelectCode={setSelectedCode}
+          packDetails={packDetails}
+          isPackError={isPackError}
+          headerInset={headerInset}
+        />
       ) : catalogue && !isLoading && !isError ? null : (
-        renderFallback()
+        <View className="flex-1" style={{ paddingTop: headerInset }}>
+          {renderFallback()}
+        </View>
       )}
+
+      <PackOddsSheet ref={oddsSheetRef} pack={packDetails} />
     </SafeAreaView>
   );
 }

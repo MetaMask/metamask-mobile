@@ -1,5 +1,10 @@
 import { strings } from '../../../../locales/i18n';
-import { buybackWindowMs, hourMs, minuteMs } from '../Collectibles.constants';
+import {
+  buybackWindowMs,
+  hourMs,
+  minuteMs,
+  rarities,
+} from '#app/features/Collectibles/Collectibles.constants';
 import {
   parseBaseUnits,
   usdFromBaseUnits,
@@ -26,8 +31,6 @@ export const defaultCollectionFilters: CollectionFilters = {
   priceRange: 'all',
   sort: 'newest',
 };
-
-const rarityRank = { epic: 0, rare: 1, uncommon: 2, common: 3 };
 
 const getAcquiredAtMs = (card: CollectiblesCard) =>
   card.acquiredAt ? Date.parse(card.acquiredAt) || 0 : 0;
@@ -62,6 +65,11 @@ const getGrade = (card: CollectiblesCard) => {
   const grade = card.grade?.match(/\d+(?:\.\d+)?$/u)?.[0];
   return grade ? Number(grade) : null;
 };
+
+function getRarityRank(rarity: CollectiblesCard['rarity']) {
+  const index = rarity ? rarities.indexOf(rarity) : -1;
+  return index === -1 ? Infinity : index;
+}
 
 function compareValues(
   a: number | null,
@@ -107,10 +115,7 @@ export function getVisibleCollectionCards(
           sort === 'highest_value',
         );
       case 'rarity':
-        return (
-          (a.rarity ? rarityRank[a.rarity] : Infinity) -
-          (b.rarity ? rarityRank[b.rarity] : Infinity)
-        );
+        return getRarityRank(a.rarity) - getRarityRank(b.rarity);
       case 'grade':
         return compareValues(getGrade(a), getGrade(b), true);
       case 'name':

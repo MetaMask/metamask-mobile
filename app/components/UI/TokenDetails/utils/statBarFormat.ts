@@ -1,38 +1,25 @@
-import { getCurrencySymbol } from '../../../../util/number/bigint';
+import { NumberFormatPresets } from '@metamask/client-utils';
 import { formatPriceWithSubscriptNotation } from '../../../../util/number/subscriptNotation';
+import { getFormatters } from '../../../hooks/useFormatters';
+import { formatCompactCurrency } from '../../Trending/components/TrendingTokenRowItem/utils';
 
 /**
- * Formatters for the Token Details V1 stat bar.
+ * Formatters for the Token Details V1 stat bar, in the app language.
  *
  * Every one returns `null` rather than a placeholder string when its input is
  * missing, so the bar renders `STAT_EMPTY_VALUE` for that cell alone. A stat
  * that cannot be computed must never read as a real value — `0%` for an
  * unknown tax would claim the token is fee-free.
- *
- * Compact magnitudes are computed by hand rather than with
- * `Intl.NumberFormat`'s `notation: 'compact'`, which Hermes does not support.
  */
 
 const isUsableNumber = (value: number | null | undefined): value is number =>
   value != null && Number.isFinite(value);
 
 /**
- * Currency symbol for a code, falling back to the uppercased code when no
- * symbol is known so an unmapped currency still reads sensibly.
- */
-const resolveCurrencySymbol = (currencyCode: string): string => {
-  const lowercased = currencyCode.toLowerCase();
-  const symbol = getCurrencySymbol(
-    lowercased as Parameters<typeof getCurrencySymbol>[0],
-  );
-  return symbol === lowercased ? currencyCode.toUpperCase() : symbol;
-};
-
-/**
  * Compact magnitude without a currency symbol.
  *
  * @example formatCompactNumber(12_400_000) // '12.4M'
- * @example formatCompactNumber(560_000) // '560.0K'
+ * @example formatCompactNumber(560_000) // '560K'
  */
 export const formatCompactNumber = (
   value: number | null | undefined,
@@ -41,22 +28,12 @@ export const formatCompactNumber = (
     return null;
   }
 
-  const abs = Math.abs(value);
-  const sign = value < 0 ? '-' : '';
-
-  if (abs >= 1e12) {
-    return `${sign}${(abs / 1e12).toFixed(1)}T`;
-  }
-  if (abs >= 1e9) {
-    return `${sign}${(abs / 1e9).toFixed(1)}B`;
-  }
-  if (abs >= 1e6) {
-    return `${sign}${(abs / 1e6).toFixed(1)}M`;
-  }
-  if (abs >= 1e3) {
-    return `${sign}${(abs / 1e3).toFixed(1)}K`;
-  }
-  return `${sign}${abs.toFixed(0)}`;
+  return getFormatters().formatNumber(
+    value,
+    Math.abs(value) < 1e3
+      ? { maximumFractionDigits: 0 }
+      : NumberFormatPresets.compact,
+  );
 };
 
 /**
@@ -68,21 +45,8 @@ export const formatCompactNumber = (
 export const formatCompactFiat = (
   value: number | null | undefined,
   currencyCode: string,
-): string | null => {
-  if (!isUsableNumber(value)) {
-    return null;
-  }
-
-  const symbol = resolveCurrencySymbol(currencyCode);
-  const abs = Math.abs(value);
-  const sign = value < 0 ? '-' : '';
-
-  if (abs < 1e3) {
-    return `${sign}${symbol}${abs.toFixed(2)}`;
-  }
-
-  return `${sign}${symbol}${formatCompactNumber(abs)}`;
-};
+): string | null =>
+  isUsableNumber(value) ? formatCompactCurrency(value, currencyCode) : null;
 
 /**
  * A single price, formatted exactly like the Token Details price header.
@@ -138,15 +102,30 @@ export const formatPercent = (
   if (!isUsableNumber(value)) {
     return null;
   }
-  return `${value.toFixed(decimals)}%`;
+  return getFormatters().formatNumber(value / 100, {
+    style: 'percent',
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+};
+
+const FEE_FORMAT: Intl.NumberFormatOptions = {
+  style: 'percent',
+  maximumFractionDigits: 1,
 };
 
 /**
  * Trims a fee to the shortest honest form: whole percentages lose the decimal
- * so a fee-free token reads `0%` rather than `0.0%`.
+ * so a fee-free token reads `0%` rather than `0.0%`. A fee too small to show
+ * reads `<0.1%`, since `0%` would claim there is none.
  */
-const formatFee = (value: number): string =>
-  Number.isInteger(value) ? `${value}%` : `${value.toFixed(1)}%`;
+const formatFee = (value: number): string => {
+  const { formatNumber } = getFormatters();
+  if (value > 0 && value < 0.05) {
+    return `<${formatNumber(0.001, FEE_FORMAT)}`;
+  }
+  return formatNumber(value / 100, FEE_FORMAT);
+};
 
 /**
  * Buy and sell tax as one cell.

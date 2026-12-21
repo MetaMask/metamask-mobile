@@ -337,6 +337,7 @@ const config = {
       '@lodev09/react-native-true-sheet/mock',
   },
   cache: true,
+  testSequencer: '<rootDir>/scripts/jest/duration-sequencer.mjs',
   ...(process.env.JEST_CACHE_DIRECTORY && {
     cacheDirectory: process.env.JEST_CACHE_DIRECTORY,
   }),

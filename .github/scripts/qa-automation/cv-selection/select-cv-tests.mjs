@@ -63,9 +63,10 @@ export const FULL_RUN_FALLBACK_RULES = [
   },
   {
     name: 'jest-config',
-    reason: 'Jest configuration or coverage thresholds changed',
+    reason: 'Jest configuration, sharding scripts, or coverage thresholds changed',
     test: (file) =>
       /(?:^|\/)jest(?:\.[^/]+)?\.(?:[cm]?[jt]s|json)$/iu.test(file) ||
+      under('scripts/jest/')(file) ||
       file === 'coverage-thresholds.json',
   },
   {

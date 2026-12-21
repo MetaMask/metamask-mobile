@@ -12,16 +12,16 @@ import type {
 } from './collectiblesApiQuery.types';
 
 /** Category metadata and the pack-type/category mapping, without a catalogue request. */
-export function usePackCategories({
+export function useCollectiblesCategories({
   enabled = true,
 }: CollectiblesQueryOptions = {}): UseQueryResult<
-  CollectiblesApiResult<'getPackCategories'>
+  CollectiblesApiResult<'getCategories'>
 > {
   const online = useNetworkTier() !== 'NONE';
   const queryOptions = useCollectiblesQueryOptions(enabled && online);
-  return useQuery<CollectiblesApiResult<'getPackCategories'>>({
+  return useQuery<CollectiblesApiResult<'getCategories'>>({
     queryKey: collectiblesQueryKeys.api(
-      'getPackCategories',
+      'getCategories',
       collectiblesQueryScope(),
       undefined,
     ),

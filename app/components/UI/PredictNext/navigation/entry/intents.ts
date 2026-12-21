@@ -2,6 +2,7 @@ import type { TransactionActiveAbTestEntry } from '../../../../../util/transacti
 import type { PredictEntryPoint as LegacyPredictEntryPoint } from '../../../Predict/types/navigation';
 import type { PredictLinkAttribution } from '../../analytics';
 import type { PredictCampaign } from '../../campaigns/campaignVenues';
+import type { PredictExploreSport } from '../../types';
 import type { PredictEventRef } from './eventRef';
 
 /**
@@ -46,6 +47,11 @@ export type PredictIntent =
        * the Active Venue is resolving.
        */
       campaign?: PredictCampaign;
+    }
+  | {
+      type: 'sport';
+      sport: Pick<PredictExploreSport, 'id' | 'screen'>;
+      entryPoint: PredictEntryPoint;
     }
   | {
       type: 'feed';
