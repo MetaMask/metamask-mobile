@@ -33,3 +33,13 @@ export const selectVbaOfframpMarket = createSelector(
   ({ regionOverride }, markets, location): VbaMarket | undefined =>
     getVbaMarketForCountry(markets, regionOverride ?? location),
 );
+
+/**
+ * Whether any bank withdrawal market flag is open, wherever the user is.
+ * Gates registering the withdrawal screens; whether this user may withdraw is
+ * `selectVbaOfframpMarket`.
+ */
+export const selectHasOpenOfframpMarket = createSelector(
+  [selectNeobankOfframpMarkets],
+  (markets): boolean => markets.length > 0,
+);

@@ -1,4 +1,8 @@
-import { selectVbaMarket, selectVbaOfframpMarket } from './vbaMarket';
+import {
+  selectHasOpenOfframpMarket,
+  selectVbaMarket,
+  selectVbaOfframpMarket,
+} from './vbaMarket';
 import type { VbaMarket } from '../../../../../util/region/getVbaSourceCurrency';
 
 const usdMarket: VbaMarket = { currency: 'USD', regions: ['US'] };
@@ -38,5 +42,15 @@ describe('selectVbaOfframpMarket', () => {
         'BR',
       ),
     ).toEqual(usdMarket);
+  });
+});
+
+describe('selectHasOpenOfframpMarket', () => {
+  it('is true when a withdrawal market flag is open, wherever the user is', () => {
+    expect(selectHasOpenOfframpMarket.resultFunc([usdMarket])).toBe(true);
+  });
+
+  it('is false when every withdrawal market flag is closed', () => {
+    expect(selectHasOpenOfframpMarket.resultFunc([])).toBe(false);
   });
 });

@@ -43,6 +43,8 @@ import type {
 import Engine from '../../../../core/Engine';
 import { strings } from '../../../../../locales/i18n';
 import { selectMoneyEnableMoneyAccountFlag } from '../selectors/featureFlags';
+import { selectHasOpenOfframpMarket } from '../../Ramp/Views/VirtualBankAccount/vbaMarket';
+import BankWithdrawPlaceholder from '../../Ramp/Views/BankWithdraw/BankWithdrawPlaceholder';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 
 const TabStack = createNativeStackNavigator<MoneyScreensStackParamList>();
@@ -127,6 +129,7 @@ const MoneyModalStack = () => {
   useUpgradeMoneyAccountOnFocus({
     enabled: !focusedSheet || !MFA_SHEETS.has(focusedSheet),
   });
+  const hasOpenOfframpMarket = useSelector(selectHasOpenOfframpMarket);
 
   return (
     <ModalStack.Navigator
@@ -210,6 +213,13 @@ const MoneyModalStack = () => {
         component={MoneyMfaTurnOffSheet}
         options={{ headerShown: false }}
       />
+      {hasOpenOfframpMarket && (
+        <ModalStack.Screen
+          name={Routes.MONEY.MODALS.BANK_WITHDRAW_RECIPIENT_SHEET}
+          component={BankWithdrawPlaceholder}
+          options={{ headerShown: false }}
+        />
+      )}
     </ModalStack.Navigator>
   );
 };

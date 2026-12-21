@@ -8,6 +8,7 @@ import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { useUpgradeMoneyAccountOnFocus } from '../hooks/useUpgradeMoneyAccountOnFocus';
 import { selectMoneyEnableMoneyAccountFlag } from '../selectors/featureFlags';
+import { selectHasOpenOfframpMarket } from '../../Ramp/Views/VirtualBankAccount/vbaMarket';
 import {
   MoneyConfirmationScreenStack,
   MoneyModalGateway,
@@ -25,9 +26,14 @@ const mockUseUpgradeMoneyAccountOnFocus = jest.mocked(
 const mockSelectMoneyEnableMoneyAccountFlag = jest.mocked(
   selectMoneyEnableMoneyAccountFlag,
 );
+const mockSelectHasOpenOfframpMarket = jest.mocked(selectHasOpenOfframpMarket);
 
 jest.mock('../selectors/featureFlags', () => ({
   selectMoneyEnableMoneyAccountFlag: jest.fn(),
+}));
+
+jest.mock('../../Ramp/Views/VirtualBankAccount/vbaMarket', () => ({
+  selectHasOpenOfframpMarket: jest.fn(() => false),
 }));
 
 let mockRoute: { name: string; params?: { screen?: string } } = {
@@ -457,6 +463,34 @@ describe('MoneyModalStack', () => {
     });
 
     expect(getByTestId(`money-screen-${name}`)).toBeOnTheScreen();
+  });
+
+  it('registers the bank withdraw recipient sheet when an off-ramp market is open', () => {
+    mockSelectHasOpenOfframpMarket.mockReturnValue(true);
+
+    const { getByTestId } = renderWithProvider(<MoneyModalStack />, {
+      theme: themeWithCustomBackground,
+    });
+
+    expect(
+      getByTestId(
+        `money-screen-${Routes.MONEY.MODALS.BANK_WITHDRAW_RECIPIENT_SHEET}`,
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it('does not register the bank withdraw recipient sheet when every off-ramp market is closed', () => {
+    mockSelectHasOpenOfframpMarket.mockReturnValue(false);
+
+    const { queryByTestId } = renderWithProvider(<MoneyModalStack />, {
+      theme: themeWithCustomBackground,
+    });
+
+    expect(
+      queryByTestId(
+        `money-screen-${Routes.MONEY.MODALS.BANK_WITHDRAW_RECIPIENT_SHEET}`,
+      ),
+    ).toBeNull();
   });
 });
 
