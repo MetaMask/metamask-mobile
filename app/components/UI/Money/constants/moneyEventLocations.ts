@@ -18,6 +18,7 @@ export enum SCREEN_NAMES {
   MONEY_FIRST_TIME_DEPOSIT = 'money_first_time_deposit',
   SAVE_SECRET_RECOVERY_PHRASE = 'save_secret_recovery_phrase',
   VBA_ONBOARDING = 'vba_onboarding',
+  BANK_WITHDRAW = 'bank_withdraw',
   EARN_SECTION_LIST_VIEW = 'earn_section_list_view',
   PRO_SUBSCRIPTION = 'pro_subscription',
   PRO_HUB = 'pro_hub',
@@ -126,6 +127,7 @@ export enum COMPONENT_NAMES {
   MONEY_TRANSFER_MONEY_SHEET_PERPS_ACCOUNT = 'money_transfer_money_sheet_perps_account',
   MONEY_TRANSFER_MONEY_SHEET_PREDICTIONS_ACCOUNT = 'money_transfer_money_sheet_predictions_account',
   MONEY_TRANSFER_MONEY_SHEET_SEND_EXTERNAL = 'money_transfer_money_sheet_send_external',
+  MONEY_TRANSFER_MONEY_SHEET_WITHDRAW_TO_BANK = 'money_transfer_money_sheet_withdraw_to_bank',
 
   // — More Sheet —
   MONEY_MORE_SHEET_HOW_IT_WORKS = 'money_more_sheet_how_it_works',

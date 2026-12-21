@@ -12,6 +12,7 @@ import { MONEY_ENABLE_MONEY_ACCOUNT_FLAG_NAME } from '../../../app/lib/Money/fea
 import {
   MONEY_MOVEMENT_NEOBANK_BRL_FLAG_KEY,
   MONEY_MOVEMENT_NEOBANK_FLAG_KEY,
+  MONEY_MOVEMENT_NEOBANK_OFFRAMP_USD_FLAG_KEY,
   MONEY_MOVEMENT_NEOBANK_USD_FLAG_KEY,
 } from '../../../app/selectors/featureFlagController/moneyAccount';
 import { initialStateWallet } from './wallet';
@@ -39,6 +40,8 @@ interface InitialStateVbaOptions {
    * existing flows reach vendor terms. Pass false to cover the splash.
    */
   splashSeen?: boolean;
+  /** USD bank withdrawal (off-ramp) flag, open in `US`. Unset unless given. */
+  offrampUsd?: boolean;
 }
 
 /** Primary HD keyring id paired with {@link VBA_TEST_MONEY_ADDRESS}. */
@@ -127,6 +130,7 @@ export const initialStateVba = ({
   hasActiveAccount = false,
   hasKycSession = false,
   splashSeen = true,
+  offrampUsd,
 }: InitialStateVbaOptions = {}) =>
   initialStateWallet()
     .withRemoteFeatureFlags({
@@ -145,6 +149,16 @@ export const initialStateVba = ({
         regions: ['BR'],
         layout: 'Pix',
       },
+      ...(offrampUsd === undefined
+        ? {}
+        : {
+            [MONEY_MOVEMENT_NEOBANK_OFFRAMP_USD_FLAG_KEY]: {
+              enabled: offrampUsd,
+              minimumVersion: '0.0.0',
+              currency: 'USD',
+              regions: ['US'],
+            },
+          }),
       ...(markets.usd === undefined
         ? {}
         : {

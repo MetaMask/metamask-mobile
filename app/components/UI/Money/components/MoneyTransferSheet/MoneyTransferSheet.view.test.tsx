@@ -1,5 +1,5 @@
 import '../../../../../../tests/component-view/mocks';
-import { fireEvent, waitFor } from '@testing-library/react-native';
+import { fireEvent, waitFor, within } from '@testing-library/react-native';
 import Engine from '../../../../../core/Engine';
 import Routes from '../../../../../constants/navigation/Routes';
 import { describeForPlatforms } from '../../../../../../tests/component-view/platform';
@@ -15,6 +15,11 @@ import {
   type PredictFundingVenue,
 } from '../../../../../../tests/component-view/renderers/predictFunding';
 import { MoneyTransferSheetTestIds } from './MoneyTransferSheet.testIds';
+import { getRouteProbeTestId } from '../../../../../../tests/component-view/render';
+import {
+  MoneyTransferHostTestIds,
+  renderMoneyTransferSheetForBankWithdraw,
+} from '../../../../../../tests/component-view/renderers/bankWithdraw';
 import NavigationService from '../../../../../core/NavigationService';
 import { strings } from '../../../../../../locales/i18n';
 import {
@@ -288,5 +293,71 @@ describe('MoneyTransferSheet withdraw to accounts', () => {
         strings('money.toasts.withdraw_failed_body'),
       );
     });
+  });
+});
+
+describeForPlatforms('MoneyTransferSheet withdraw to bank', () => {
+  const openTransferSheet = async (
+    options: Parameters<typeof renderMoneyTransferSheetForBankWithdraw>[0],
+  ) => {
+    const view = renderMoneyTransferSheetForBankWithdraw(options);
+    fireEvent.press(view.getByTestId(MoneyTransferHostTestIds.OPEN_SHEET));
+    await view.findByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW);
+    return view;
+  };
+
+  const expectComingSoon = (
+    view: Awaited<ReturnType<typeof openTransferSheet>>,
+  ) => {
+    const row = view.getByTestId(
+      MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW,
+    );
+    expect(
+      within(row).getByText(strings('money.transfer_sheet.withdraw_to_bank')),
+    ).toBeOnTheScreen();
+    expect(
+      within(row).getByText(strings('money.add_money_sheet.coming_soon')),
+    ).toBeOnTheScreen();
+    expect(row).toBeDisabled();
+  };
+
+  it('keeps the row coming soon while the off-ramp flag is off', async () => {
+    const view = await openTransferSheet({ offrampUsd: false, hasVba: true });
+
+    expectComingSoon(view);
+  });
+
+  it('keeps the row coming soon for a user without a VBA', async () => {
+    const view = await openTransferSheet({ offrampUsd: true, hasVba: false });
+
+    expectComingSoon(view);
+  });
+
+  it('keeps the row coming soon outside the open market’s regions', async () => {
+    const view = await openTransferSheet({
+      offrampUsd: true,
+      hasVba: true,
+      location: 'BR',
+    });
+
+    expectComingSoon(view);
+  });
+
+  it('opens the bank withdrawal for a VBA user in an open market', async () => {
+    const view = await openTransferSheet({ offrampUsd: true, hasVba: true });
+    const row = view.getByTestId(
+      MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW,
+    );
+
+    expect(
+      within(row).queryByText(strings('money.add_money_sheet.coming_soon')),
+    ).toBeNull();
+    fireEvent.press(row);
+
+    await waitFor(() =>
+      expect(
+        view.getByTestId(getRouteProbeTestId(Routes.RAMP.BANK_WITHDRAW)),
+      ).toBeOnTheScreen(),
+    );
   });
 });
