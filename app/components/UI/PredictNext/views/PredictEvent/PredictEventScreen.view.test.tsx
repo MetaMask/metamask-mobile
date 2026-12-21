@@ -38,6 +38,7 @@ import {
 } from 'react-native';
 import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 import { fullGameMoneylineMetadata } from '../../contracts/v1/fixtures/fullGameMoneyline';
+import type { PredictQuote } from '../../contracts/v1/liveData';
 import { MoneylineMarketGroupCardTestIds } from '../../events/markets/MoneylineMarketGroupCard.testIds';
 import { MarketStandardCardTestIds } from '../../events/markets/MarketStandardCard.testIds';
 import { MarketGroupCardTestIds } from '../../events/markets/MarketGroupCard.testIds';
@@ -3484,6 +3485,189 @@ describe('PredictEventScreen', () => {
             ).getByTestId(PredictEventScreenTestIds.teamScore('away'), HIDDEN),
           ).toHaveTextContent('28'),
         );
+      } finally {
+        gameHeaderSpy.mockRestore();
+      }
+    });
+
+    it('keeps EventLoadedHeader, list callbacks, and untouched rows stable across live quote and clock ticks after initial snapshots', async () => {
+      const gameHeaderSpy = jest.spyOn(EventHeaders, 'GameEventHeader');
+      try {
+        const { event, view } = await renderFullGame();
+        const away = event.markets.find((market) => market.id === AWAY_WINNER);
+        const spread = event.markets.find(
+          (market) => market.id === FIRST_SPREAD,
+        );
+        const total = event.markets.find((market) => market.id === FIRST_TOTAL);
+        if (!away || !spread || !total) {
+          throw new Error('Missing expected Markets in full-game fixture');
+        }
+        const moneylineKey = away.group?.key;
+        if (!moneylineKey) {
+          throw new Error('Missing moneyline group key in full-game fixture');
+        }
+        const quoteFor = (
+          market: PredictMarket,
+          yesAsk: string,
+          noAsk: string,
+          updatedAt: string,
+        ): PredictQuote => ({
+          venueId,
+          marketId: market.id,
+          outcomes: [
+            {
+              id: market.outcomes[0].id,
+              side: market.outcomes[0].side,
+              askPrice: yesAsk as PredictDecimal,
+            },
+            {
+              id: market.outcomes[1].id,
+              side: market.outcomes[1].side,
+              askPrice: noAsk as PredictDecimal,
+            },
+          ],
+          updatedAt: updatedAt as PredictTimestamp,
+        });
+
+        // Establish an active live session: Game snapshot plus initial quotes
+        // on moneyline, spread, and total.
+        act(() => {
+          publishPredictNextGameLiveUpdate({
+            venueId,
+            eventId: event.id,
+            type: 'football_game',
+            status: 'in_progress',
+            score: { away: '28', home: '24' },
+            period: 'Q4',
+            clock: '01:12',
+            observedAt: '2026-09-11T03:01:00.000Z' as PredictTimestamp,
+          });
+          publishPredictNextQuoteUpdate(
+            quoteFor(away, '0.58', '0.42', '2026-09-11T03:01:00.000Z'),
+          );
+          publishPredictNextQuoteUpdate(
+            quoteFor(spread, '0.52', '0.48', '2026-09-11T03:01:00.000Z'),
+          );
+          publishPredictNextQuoteUpdate(
+            quoteFor(total, '0.31', '0.69', '2026-09-11T03:01:00.000Z'),
+          );
+        });
+
+        await waitFor(() => {
+          expect(
+            within(
+              view.getByTestId(PredictEventScreenTestIds.GAME_HEADER),
+            ).getByTestId(PredictEventScreenTestIds.teamScore('away'), HIDDEN),
+          ).toHaveTextContent('28');
+          expect(
+            view.getByTestId(
+              MoneylineMarketGroupCardTestIds.price(moneylineKey, AWAY_WINNER),
+            ),
+          ).toHaveTextContent('58¢');
+          expect(
+            view.getByTestId(
+              MarketGroupCardTestIds.outcomeButton(
+                'nfl-spreads',
+                FIRST_SPREAD,
+                'yes',
+              ),
+            ),
+          ).toHaveTextContent('52¢');
+          expect(
+            view.getByTestId(
+              MarketGroupCardTestIds.outcomeButton(
+                'nfl-total-points',
+                FIRST_TOTAL,
+                'yes',
+              ),
+            ),
+          ).toHaveTextContent('31¢');
+        });
+
+        const listBeforeQuote = view.UNSAFE_getByType(FlatList);
+        const renderItemBeforeQuote = listBeforeQuote.props.renderItem;
+        const separatorBeforeQuote =
+          listBeforeQuote.props.ItemSeparatorComponent;
+        interface CardRow {
+          type?: string;
+          card?: { key?: string };
+        }
+        const findCardRow = (
+          rows: readonly CardRow[],
+          cardKey: string,
+        ): CardRow | undefined =>
+          rows.find(
+            (row) => row.type === 'sectionCard' && row.card?.key === cardKey,
+          );
+        const spreadRowBefore = findCardRow(
+          listBeforeQuote.props.data,
+          'nfl-spreads',
+        );
+        const moneylineRowBefore = findCardRow(
+          listBeforeQuote.props.data,
+          moneylineKey,
+        );
+        expect(spreadRowBefore).toBeDefined();
+        expect(moneylineRowBefore).toBeDefined();
+        const headerRendersBeforeQuote = gameHeaderSpy.mock.calls.length;
+
+        // A subsequent quote touches only the Total Market: the header,
+        // list renderItem callback, and untouched spread/moneyline rows must
+        // keep their identity so they skip re-rendering.
+        act(() => {
+          publishPredictNextQuoteUpdate(
+            quoteFor(total, '0.42', '0.58', '2026-09-11T03:01:05.000Z'),
+          );
+        });
+
+        await waitFor(() =>
+          expect(
+            view.getByTestId(
+              MarketGroupCardTestIds.outcomeButton(
+                'nfl-total-points',
+                FIRST_TOTAL,
+                'yes',
+              ),
+            ),
+          ).toHaveTextContent('42¢'),
+        );
+
+        const listAfterQuote = view.UNSAFE_getByType(FlatList);
+        expect(gameHeaderSpy.mock.calls.length).toBe(headerRendersBeforeQuote);
+        expect(listAfterQuote.props.renderItem).toBe(renderItemBeforeQuote);
+        expect(listAfterQuote.props.ItemSeparatorComponent).toBe(
+          separatorBeforeQuote,
+        );
+        expect(findCardRow(listAfterQuote.props.data, 'nfl-spreads')).toBe(
+          spreadRowBefore,
+        );
+        expect(findCardRow(listAfterQuote.props.data, moneylineKey)).toBe(
+          moneylineRowBefore,
+        );
+
+        // A subsequent clock tick touches no Market quotes: the list's
+        // projected row array must keep its identity without rebuilding.
+        const dataBeforeClock = listAfterQuote.props.data;
+        act(() => {
+          publishPredictNextGameLiveUpdate({
+            venueId,
+            eventId: event.id,
+            type: 'football_game',
+            clock: '01:11',
+            observedAt: '2026-09-11T03:01:06.000Z' as PredictTimestamp,
+          });
+        });
+
+        await waitFor(() =>
+          expect(
+            within(
+              view.getByTestId(PredictEventScreenTestIds.GAME_HEADER),
+            ).getByTestId(PredictEventScreenTestIds.GAME_METADATA),
+          ).toHaveTextContent('Q4 · 01:11'),
+        );
+
+        const listAfterClock = view.UNSAFE_getByType(FlatList);
+        expect(listAfterClock.props.data).toBe(dataBeforeClock);
       } finally {
         gameHeaderSpy.mockRestore();
       }

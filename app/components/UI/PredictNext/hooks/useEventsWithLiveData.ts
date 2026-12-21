@@ -168,8 +168,8 @@ const useLiveEventWatches = (
   eventIds: readonly PredictEntityId[],
   marketScope: LiveMarketWatchScope,
 ): void => {
-  const watchKey = idsKey(eventIds);
-  const scopeKey = scopeKeyOf(marketScope);
+  const watchKey = useMemo(() => idsKey(eventIds), [eventIds]);
+  const scopeKey = useMemo(() => scopeKeyOf(marketScope), [marketScope]);
   const watchedRef = useRef<{
     ids: PredictEntityId[];
     scopeKey: string;
@@ -237,7 +237,7 @@ const useLiveTopicUpdates = <TLive extends { venueId: PredictVenueId }>(
   const [updates, setUpdates] = useState(
     () => new Map<PredictEntityId, TLive>(),
   );
-  const presentKey = idsKey(presentIds);
+  const presentKey = useMemo(() => idsKey(presentIds), [presentIds]);
 
   useEffect(() => {
     const present = new Set(JSON.parse(presentKey) as PredictEntityId[]);
@@ -328,23 +328,101 @@ const useLiveTopicUpdates = <TLive extends { venueId: PredictVenueId }>(
   return updates;
 };
 
+interface PreviousEventLive {
+  rest: PredictEvent;
+  live: PredictEvent;
+  gameUpdates: ReadonlyMap<PredictEntityId, PredictGameLive>;
+  quoteUpdates: ReadonlyMap<PredictEntityId, PredictQuote>;
+}
+
+const resolveMarket = (
+  market: PredictMarket,
+  nextQuote: PredictQuote | undefined,
+  previousLiveMarket: PredictMarket | undefined,
+  previousQuote: PredictQuote | undefined,
+): PredictMarket => {
+  if (previousLiveMarket && previousQuote === nextQuote) {
+    return previousLiveMarket;
+  }
+  return nextQuote ? mergeMarketQuote(market, nextQuote) : market;
+};
+
 const patchMarkets = (
   markets: readonly PredictMarket[],
   quotes: ReadonlyMap<PredictEntityId, PredictQuote>,
+  previous: PreviousEventLive | undefined,
 ): readonly PredictMarket[] => {
-  let changed = false;
-  const patched = markets.map((market) => {
-    const quote = quotes.get(market.id);
-    if (!quote) {
-      return market;
+  if (quotes.size === 0) {
+    return markets;
+  }
+
+  if (
+    previous?.rest.markets === markets &&
+    previous.live.markets.length === markets.length
+  ) {
+    let patched: PredictMarket[] | undefined;
+    let differsFromRest = false;
+    for (let index = 0; index < markets.length; index += 1) {
+      const market = markets[index];
+      const previousLiveMarket = previous.live.markets[index];
+      const next = resolveMarket(
+        market,
+        quotes.get(market.id),
+        previousLiveMarket,
+        previous.quoteUpdates.get(market.id),
+      );
+      if (next !== market) {
+        differsFromRest = true;
+      }
+      if (patched) {
+        patched.push(next);
+      } else if (next !== previousLiveMarket) {
+        patched = previous.live.markets.slice(0, index);
+        patched.push(next);
+      }
     }
-    const next = mergeMarketQuote(market, quote);
+    if (!patched) {
+      return previous.live.markets;
+    }
+    return differsFromRest ? patched : markets;
+  }
+
+  let previousLiveByRest: Map<PredictMarket, PredictMarket> | undefined;
+  if (
+    previous &&
+    previous.live.markets.length === previous.rest.markets.length
+  ) {
+    previousLiveByRest = new Map<PredictMarket, PredictMarket>();
+    for (let index = 0; index < previous.rest.markets.length; index += 1) {
+      previousLiveByRest.set(
+        previous.rest.markets[index],
+        previous.live.markets[index],
+      );
+    }
+  }
+
+  let changed = false;
+  let matchesPreviousLive =
+    previous !== undefined && previous.live.markets.length === markets.length;
+  const patched = markets.map((market, index) => {
+    const next = resolveMarket(
+      market,
+      quotes.get(market.id),
+      previousLiveByRest?.get(market),
+      previous?.quoteUpdates.get(market.id),
+    );
     if (next !== market) {
       changed = true;
     }
+    if (matchesPreviousLive && next !== previous?.live.markets[index]) {
+      matchesPreviousLive = false;
+    }
     return next;
   });
-  return changed ? patched : markets;
+  if (!changed) {
+    return markets;
+  }
+  return matchesPreviousLive && previous ? previous.live.markets : patched;
 };
 
 export interface UseEventsWithLiveDataOptions {
@@ -369,44 +447,56 @@ export interface UseEventsWithLiveDataOptions {
   marketScope?: LiveMarketWatchScope;
 }
 
-const applyLiveData = (
+const patchEventSports = (
   event: PredictEvent,
   gameUpdates: ReadonlyMap<PredictEntityId, PredictGameLive>,
-  quoteUpdates: ReadonlyMap<PredictEntityId, PredictQuote>,
-): PredictEvent => {
+  previous: PreviousEventLive | undefined,
+): PredictEvent['sports'] => {
+  const gameUpdate = gameUpdates.get(event.id);
+  if (
+    previous &&
+    previous.rest.sports === event.sports &&
+    previous.gameUpdates.get(event.id) === gameUpdate
+  ) {
+    return previous.live.sports;
+  }
+
   const sports = event.sports;
   const currentGame = sports?.game;
-  const gameUpdate = gameUpdates.get(event.id);
   const game =
     sports && currentGame && gameUpdate
       ? mergeGameLiveUpdate(currentGame, gameUpdate)
       : undefined;
-  const markets = patchMarkets(event.markets, quoteUpdates);
+  return game && sports ? { ...sports, game } : sports;
+};
 
-  if (!game && markets === event.markets) {
+const applyLiveData = (
+  event: PredictEvent,
+  gameUpdates: ReadonlyMap<PredictEntityId, PredictGameLive>,
+  quoteUpdates: ReadonlyMap<PredictEntityId, PredictQuote>,
+  previous: PreviousEventLive | undefined,
+): PredictEvent => {
+  const sports = patchEventSports(event, gameUpdates, previous);
+  const markets = patchMarkets(event.markets, quoteUpdates, previous);
+
+  if (
+    previous?.rest === event &&
+    sports === previous.live.sports &&
+    markets === previous.live.markets
+  ) {
+    return previous.live;
+  }
+
+  if (sports === event.sports && markets === event.markets) {
     return event;
   }
 
   return {
     ...event,
-    ...(game && sports ? { sports: { ...sports, game } } : {}),
+    ...(sports !== event.sports ? { sports } : {}),
     markets,
   };
 };
-
-const eventLiveInputsUnchanged = (
-  event: PredictEvent,
-  previousRest: PredictEvent | undefined,
-  previousQuotes: ReadonlyMap<PredictEntityId, PredictQuote>,
-  nextQuotes: ReadonlyMap<PredictEntityId, PredictQuote>,
-  previousGames: ReadonlyMap<PredictEntityId, PredictGameLive>,
-  nextGames: ReadonlyMap<PredictEntityId, PredictGameLive>,
-): boolean =>
-  previousRest === event &&
-  previousGames.get(event.id) === nextGames.get(event.id) &&
-  event.markets.every(
-    (market) => previousQuotes.get(market.id) === nextQuotes.get(market.id),
-  );
 
 /**
  * Watches live Game and market-price updates for the visible Events and
@@ -470,31 +560,36 @@ export const useEventsWithLiveData = (
 
   return useMemo(() => {
     const previous = previousLiveRef.current;
-    const previousRestById = new Map(
-      previous.events.map((event) => [event.id, event]),
-    );
-    const previousResultById = new Map(
-      previous.result.map((event) => [event.id, event]),
-    );
+    const sameEventsArray =
+      events === previous.events && previous.result.length === events.length;
+    const previousRestById = sameEventsArray
+      ? undefined
+      : new Map(previous.events.map((event) => [event.id, event]));
+    const previousResultById = sameEventsArray
+      ? undefined
+      : new Map(previous.result.map((event) => [event.id, event]));
 
     let changed = false;
-    const next = events.map((event) => {
-      const previousLive = previousResultById.get(event.id);
-      if (
-        previousLive &&
-        eventLiveInputsUnchanged(
-          event,
-          previousRestById.get(event.id),
-          previous.quoteUpdates,
-          quoteUpdates,
-          previous.gameUpdates,
-          gameUpdates,
-        )
-      ) {
-        return previousLive;
-      }
-
-      const patched = applyLiveData(event, gameUpdates, quoteUpdates);
+    const next = events.map((event, index) => {
+      const previousRest = sameEventsArray
+        ? previous.events[index]
+        : previousRestById?.get(event.id);
+      const previousLive = sameEventsArray
+        ? previous.result[index]
+        : previousResultById?.get(event.id);
+      const patched = applyLiveData(
+        event,
+        gameUpdates,
+        quoteUpdates,
+        previousRest && previousLive
+          ? {
+              rest: previousRest,
+              live: previousLive,
+              gameUpdates: previous.gameUpdates,
+              quoteUpdates: previous.quoteUpdates,
+            }
+          : undefined,
+      );
       if (patched !== previousLive) {
         changed = true;
       }
