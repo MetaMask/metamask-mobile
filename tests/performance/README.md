@@ -360,7 +360,7 @@ import TimerHelper from '../../framework/TimerHelper';
 
 // Timer with platform-specific thresholds (preferred)
 const timer = new TimerHelper(
-  'Time since the user taps Send until confirmation screen appears',
+  'Send tap → Send review',
   { ios: 1500, android: 2000 }, // Thresholds in milliseconds
   currentDeviceDetails.platform, // 'ios' | 'android'
 );
@@ -410,7 +410,7 @@ perfTest(
   'My test',
   async ({ currentDeviceDetails, driver, performanceTracker }, testInfo) => {
     const timer = new TimerHelper(
-      'My measurement',
+      'Button tap → Next screen',
       { ios: 1000, android: 1200 },
       currentDeviceDetails.platform,
     );
@@ -799,6 +799,19 @@ What gets sent per scenario:
 - RC track-only tags when running release builds: `ci_build_variant`,
   `release_version`, `github_ref`, `github_run_id`, `tracking_mode=observe`
 
+#### Building Sentry widgets
+
+Per-step network spans (`e2e.performance.network.step_endpoint`) carry a plain
+boolean `api.chart` attribute that is `true` when the call is attributed to a
+timed step (`api.step.source:timed`, excluding `unattributed`, `pre_test`,
+`teardown`, `phase`, `network_only`, and `lifecycle`) AND `api.kind` is `app`
+or `snap`, and `false` otherwise. Use this 3-filter query for step-endpoint
+dashboard widgets:
+
+```text
+span.op:e2e.performance.network.step_endpoint transaction:"<test>" api.chart:true
+```
+
 ### RC performance tracking (observe-only)
 
 RC performance E2E is available through manual dispatch of
@@ -949,7 +962,7 @@ The aggregated HTML report (`performance-report.html`) includes:
 
    ```typescript
    const timer = new TimerHelper(
-     'Time since user taps Send until confirmation screen appears',
+     'Send tap → Send review',
      { ios: 1500, android: 2000 },
      currentDeviceDetails.platform, // ✅ correct
    );
@@ -973,13 +986,14 @@ The aggregated HTML report (`performance-report.html`) includes:
    });
    ```
 
-4. **Use descriptive timer names**:
+4. **Follow the step naming convention** (see [Step naming convention](#step-naming-convention)):
 
    ```typescript
    // ✅ Good
-   'Time since user taps Send button until confirmation screen appears';
+   'Send tap → Send review';
 
    // ❌ Bad
+   'Time since user taps Send button until confirmation screen appears';
    'send time';
    ```
 
@@ -991,6 +1005,26 @@ The aggregated HTML report (`performance-report.html`) includes:
    ```
 
 6. **Do not call `attachToTest` manually** — the fixture teardown handles it automatically.
+
+### Step naming convention
+
+All performance timer and step names follow one pattern so Sentry spans, measurements, PR comments, and reports stay consistent and scannable:
+
+- **Timed steps**: `<From> → <To>` in sentence case, short, plain English, using the real arrow `→` with spaces.
+  - `<From>`: the user action or starting point that starts the timer (e.g. `Unlock tap`, `Send tap`, `Confirm tap`, `Create password`).
+  - `<To>`: the screen or state whose appearance stops the timer (e.g. `Wallet home`, `Send review`, `Transaction confirmed`).
+  - Avoid `"Time since … until …"` phrasing, quotes, and provider/scenario prefixes (the scenario name already provides that context).
+- **Time-to-content (TTC) timers**: `<Screen> TTC` (e.g. `Onboarding landing TTC`, `Onboarding sheet TTC`). Managed by `addAppScreenTtcTimer` in `tests/performance/utils/readScreenTtc.ts`.
+- **Reserved / system labels** (do not rename): `phase:*`, `unattributed`, `pre_test`, `teardown`, the ` (after)` suffix, and `api.*` attributes.
+- **Uniqueness & length**: names must be unique within a spec and ideally ≤ 64 characters, because `PerformanceSentryPublisher` sanitizes each name into a 64-character measurement key.
+
+Examples:
+
+- `Unlock tap → Wallet home`
+- `Create password → Wallet home`
+- `Money tap → Money home content` / `Money tap → Activity list`
+- `Add funds tap → Add funds screen`
+- `Swap tap → Swap screen` / `Amount entered → Quote shown`
 
 ### Test Structure Example
 
@@ -1016,7 +1050,7 @@ perfTest.describe(`${PerformanceLogin} ${PerformanceAssetLoading}`, () => {
 
       // 2. Create timer with thresholds
       const timer = new TimerHelper(
-        'Time since the user taps the token until the overview screen is visible',
+        'Token tap → Token overview',
         { ios: 600, android: 600 },
         currentDeviceDetails.platform,
       );

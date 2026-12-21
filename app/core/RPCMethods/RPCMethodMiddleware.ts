@@ -6,7 +6,8 @@ import { providerErrors, rpcErrors } from '@metamask/rpc-errors';
 import { SetFlowLoadingTextOptions } from '@metamask/approval-controller';
 import { recoverPersonalSignature } from '@metamask/eth-sig-util';
 import { rejectOriginPendingApprovals } from '../../util/permissions';
-import { CaipChainId, Hex, hexToBigInt } from '@metamask/utils';
+import { CaipChainId } from '@metamask/utils';
+import { Hex, hexToBigInt } from '@metamask/byte-utils';
 import { methodHandlers } from '@metamask/eip1193-permission-middleware';
 import RPCMethods from './index.js';
 import { toHex } from '@metamask/controller-utils';
@@ -87,6 +88,7 @@ export enum ApprovalTypes {
   INSTALL_SNAP = 'wallet_installSnap',
   UPDATE_SNAP = 'wallet_updateSnap',
   SNAP_DIALOG = 'snap_dialog',
+  WALLET_SCAN_QR_CODE = 'wallet_scanQRCode',
 }
 
 export interface RPCMethodsMiddleParameters {
@@ -518,11 +520,17 @@ export const getRpcMethodMiddleware = ({
       Engine.context.ApprovalController.setFlowLoadingText(opts);
     };
 
-    const requestUserApproval = async ({ type = '', requestData = {} }) => {
+    const requestUserApproval = async ({
+      type = '',
+      requestData = {},
+      shouldClearPendingRequests = true,
+    }) => {
       checkTabActive();
-      await Engine.context.ApprovalController.clearRequests(
-        providerErrors.userRejectedRequest(),
-      );
+      if (shouldClearPendingRequests) {
+        await Engine.context.ApprovalController.clearRequests(
+          providerErrors.userRejectedRequest(),
+        );
+      }
 
       const responseData = await Engine.context.ApprovalController.add({
         origin: hostname,
@@ -978,8 +986,15 @@ export const getRpcMethodMiddleware = ({
         res.result = `MetaMask/${version}/Mobile`;
       },
 
-      wallet_scanQRCode: () =>
-        new Promise<void>((resolve, reject) => {
+      wallet_scanQRCode: async () => {
+        // Leave other pending approvals alone: a site must not be able to
+        // cancel an unrelated confirmation by asking for a scan.
+        await requestUserApproval({
+          type: ApprovalTypes.WALLET_SCAN_QR_CODE,
+          shouldClearPendingRequests: false,
+        });
+
+        return new Promise<void>((resolve, reject) => {
           checkTabActive();
           const [pattern] = Array.isArray(req.params) ? req.params : [];
           // Same policy as the confirmation "Request from" rows: remote
@@ -1062,7 +1077,8 @@ export const getRpcMethodMiddleware = ({
               );
             },
           });
-        }),
+        });
+      },
 
       wallet_watchAsset: async () =>
         RPCMethods.wallet_watchAsset({

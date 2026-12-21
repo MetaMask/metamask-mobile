@@ -281,7 +281,7 @@ export const MoneySplashView = () => {
             <MoneyFaqList
               apyPercent={apyPercent}
               tokenBullets={tokenBullets}
-              onCardFeesPress={handleCardFeesPress}
+              linkActions={{ 'card-fees': handleCardFeesPress }}
               itemTestId={MoneySplashViewTestIds.FAQ_ITEM}
               linkTestId={MoneySplashViewTestIds.FAQ_LINK}
             />

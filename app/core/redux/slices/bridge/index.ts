@@ -1,12 +1,12 @@
 import { PayloadAction, createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import type { RootState } from '../../../../reducers';
 import {
-  Hex,
   CaipChainId,
   parseCaipChainId,
   parseCaipAssetType,
   CaipAssetType,
 } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { createSelector } from 'reselect';
 import {
   selectChainId,
@@ -377,7 +377,18 @@ const slice = createSlice({
       state,
       action: PayloadAction<LimitOrderConfirmationMarketComparison | undefined>,
     ) => {
-      state.limitOrderMarketComparison = action.payload;
+      const next = action.payload;
+      const current = state.limitOrderMarketComparison;
+      // The limit-order view computes a new object whenever live rates or the
+      // limit price change. Skip writes that would not change the displayed
+      // comparison so subscribers are only notified on visible changes.
+      if (
+        current?.label === next?.label &&
+        current?.isNegative === next?.isNegative
+      ) {
+        return;
+      }
+      state.limitOrderMarketComparison = next;
     },
     setIsSubmittingTx: (state, action: PayloadAction<boolean>) => {
       state.isSubmittingTx = action.payload;

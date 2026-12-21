@@ -15,8 +15,6 @@ import {
   logOut,
   passwordSet,
   setExistingUser,
-  setMoneySplashSeen,
-  setVbaSplashSeen,
 } from '../../actions/user';
 import {
   clearOnboarding,
@@ -69,7 +67,7 @@ import {
 import { selectSeedlessOnboardingLoginFlow } from '../../selectors/seedlessOnboardingController';
 import { selectAnalyticsId } from '../../selectors/analyticsController';
 import { selectCompletedOnboarding } from '../../selectors/onboarding';
-import { add0x, bytesToHex, hexToBytes, remove0x } from '@metamask/utils';
+import { add0x, bytesToHex, hexToBytes, remove0x } from '@metamask/byte-utils';
 import { getTraceTags } from '../../util/sentry/tags';
 import { toChecksumHexAddress } from '@metamask/controller-utils';
 import AccountTreeInitService from '../../multichain-accounts/AccountTreeInitService';
@@ -1916,10 +1914,6 @@ class AuthenticationService {
     await StorageWrapper.removeItem(OPTIN_META_METRICS_UI_SEEN);
     await clearMoneyMfaDeviceState();
     ReduxService.store.dispatch(clearOnboarding());
-    // The Money splash flag lives in persisted user state and is not wiped by
-    // the Engine rebuild, so without this the splash is skipped after a reset.
-    ReduxService.store.dispatch(setMoneySplashSeen(false));
-    ReduxService.store.dispatch(setVbaSplashSeen(false));
   };
 
   /**

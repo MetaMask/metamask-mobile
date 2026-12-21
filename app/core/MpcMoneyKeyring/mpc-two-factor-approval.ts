@@ -2,7 +2,7 @@ import type {
   MfaApproval,
   RequestMfaApprovalRequest,
 } from '@metamask/profile-sync-controller/sdk';
-import { bytesToHex } from '@metamask/utils';
+import { bytesToHex } from '@metamask/byte-utils';
 import { MONEY_MPC_SIGN_OPERATION } from './constants';
 import { MPC_CLOUD_URL } from './mpc-money-keyring-builder';
 

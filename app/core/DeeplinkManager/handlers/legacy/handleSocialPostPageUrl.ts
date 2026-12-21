@@ -1,6 +1,6 @@
 import Routes from '../../../../constants/navigation/Routes';
 import type { RootStackParamList } from '../../../NavigationService/types';
-import { selectHasSocialV1Access } from '../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { selectProfileControllerLinkedEvmAddress } from '../../../../selectors/profileController';
 import { SocialEvent } from '../../../../components/Views/SocialLeaderboard/analytics/socialEvents';
 import { popToSocialTab } from '../../../../components/Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
@@ -32,7 +32,7 @@ export const handleSocialPostPageUrl = ({
 }: HandleSocialPostPageUrlParams): void => {
   try {
     const commentId = parseSocialPostCommentId(actionPath);
-    const hasSocialV1Access = selectHasSocialV1Access(
+    const hasSocialV1Access = selectSocialLeaderboardEnabled(
       ReduxService.store.getState(),
     );
     if (!commentId || !hasSocialV1Access) {

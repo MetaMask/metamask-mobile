@@ -12,6 +12,7 @@ import { KALSHI_RESEND_COOLDOWN_MS } from '../../KalshiEmailCode';
 import { sendCodeWithRetryDialog } from '../../codeNotSentAlert';
 import { errorMessage } from '../../hooks/useKalshiAction';
 import {
+  flushKalshiState,
   KALSHI_VENDOR,
   logKalshiError,
   refreshKalshiStep,
@@ -135,6 +136,7 @@ const PhoneLinkStep = ({ onBack }: PhoneLinkStepProps) => {
         vendor: KALSHI_VENDOR,
         code,
       });
+      flushKalshiState();
       return undefined;
     } catch (caught) {
       logKalshiError(caught);

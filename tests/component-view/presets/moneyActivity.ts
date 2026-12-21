@@ -1,7 +1,7 @@
 import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../app/reducers';
 import type { CardCashbackClaim } from '../../../app/core/Engine/controllers/card-controller/types';
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 import { createStateFixture } from '../stateFixture';
 import {
   MONAD_MAINNET_CHAIN_ID,

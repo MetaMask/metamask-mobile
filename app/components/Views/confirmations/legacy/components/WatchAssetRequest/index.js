@@ -1,6 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
-import { StyleSheet, View, Text, InteractionManager } from 'react-native';
+import { StyleSheet, View, Text } from 'react-native';
+import { rethrowDeferredError } from '../../../../../../util/rethrowDeferredError';
 import URL from 'url-parse';
 import { useSelector } from 'react-redux';
 import { fontStyles } from '../../../../../../styles/common';
@@ -141,25 +142,29 @@ const WatchAssetRequest = ({
 
   const onConfirmPress = async () => {
     await onConfirm();
-    InteractionManager.runAfterInteractions(() => {
-      const analyticsParams = getTokenAddedAnalyticsParams();
+    setImmediate(() => {
+      try {
+        const analyticsParams = getTokenAddedAnalyticsParams();
 
-      if (analyticsParams) {
-        trackEvent(
-          createEventBuilder(MetaMetricsEvents.TOKEN_ADDED)
-            .addProperties(analyticsParams)
-            .build(),
-        );
+        if (analyticsParams) {
+          trackEvent(
+            createEventBuilder(MetaMetricsEvents.TOKEN_ADDED)
+              .addProperties(analyticsParams)
+              .build(),
+          );
+        }
+
+        NotificationManager.showSimpleNotification({
+          status: `simple_notification`,
+          duration: 5000,
+          title: strings('wallet.token_toast.token_imported_title'),
+          description: strings('wallet.token_toast.token_imported_desc', {
+            tokenSymbol: asset?.symbol || '---',
+          }),
+        });
+      } catch (error) {
+        rethrowDeferredError(error);
       }
-
-      NotificationManager.showSimpleNotification({
-        status: `simple_notification`,
-        duration: 5000,
-        title: strings('wallet.token_toast.token_imported_title'),
-        description: strings('wallet.token_toast.token_imported_desc', {
-          tokenSymbol: asset?.symbol || '---',
-        }),
-      });
     });
   };
 

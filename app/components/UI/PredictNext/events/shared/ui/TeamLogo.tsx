@@ -45,11 +45,18 @@ const FALLBACK_TEXT: Record<
   xlarge: { variant: TextVariant.BodySm, fontWeight: FontWeight.Bold },
 };
 
+/**
+ * `logo` draws Team art whole. `flag` crops a Player's country flag to a
+ * circle, as tennis shows Players.
+ */
+export type TeamLogoVariant = 'logo' | 'flag';
+
 export interface TeamLogoProps {
   team: PredictTeam;
   /** Shown when the Team has no logo or it fails to load. */
   abbreviation: string;
   size?: TeamLogoSize;
+  variant?: TeamLogoVariant;
   /**
    * Mirror the image horizontally so it faces its opponent; see
    * `shouldMirrorTeamLogo`. The abbreviation fallback is never mirrored.
@@ -64,6 +71,7 @@ export const TeamLogo = ({
   team,
   abbreviation,
   size = 'small',
+  variant = 'logo',
   flipped = false,
   testID,
   fallbackTestID,
@@ -71,11 +79,16 @@ export const TeamLogo = ({
   const tw = useTailwind();
   const [failed, setFailed] = useState(false);
   const showImage = team.logoUrl && !failed;
-  const sizeClassName = SIZE_CLASS_NAMES[size];
+  const isFlag = variant === 'flag';
+  // A flag is never mirrored: it has no direction and text may read wrong.
+  const mirrored = flipped && !isFlag;
+  const sizeClassName = isFlag
+    ? `${FALLBACK_CLASS_NAMES[size]} rounded-full`
+    : SIZE_CLASS_NAMES[size];
 
   return (
     <Box
-      className={`${sizeClassName} items-center justify-center`}
+      className={`${sizeClassName} items-center justify-center${isFlag ? ' overflow-hidden' : ''}`}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
@@ -83,11 +96,11 @@ export const TeamLogo = ({
         <ExpoImage
           source={team.logoUrl}
           style={
-            flipped
+            mirrored
               ? [tw.style(sizeClassName), { transform: [{ scaleX: -1 }] }]
               : tw.style(sizeClassName)
           }
-          contentFit="contain"
+          contentFit={isFlag ? 'cover' : 'contain'}
           recyclingKey={team.logoUrl}
           onError={() => setFailed(true)}
           testID={testID}

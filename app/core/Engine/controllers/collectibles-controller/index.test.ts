@@ -10,24 +10,22 @@ import {
   CollectiblesController,
   getDefaultCollectiblesControllerState,
   type CollectiblesControllerMessenger,
-} from '../../../../components/UI/Collectibles/controllers/CollectiblesController';
-import { createCollectiblesApiClient } from '../../../../components/UI/Collectibles/services/clients/createCollectiblesApiClient';
+} from '#app/features/Collectibles/controllers/CollectiblesController';
+import { createCollectiblesApiClient } from '#app/features/Collectibles/services/clients/createCollectiblesApiClient';
 import { ExtendedMessenger } from '../../../ExtendedMessenger';
 import type { MessengerClientInitRequest } from '../../types';
 import { buildMessengerClientInitRequestMock } from '../../utils/test-utils';
 import { collectiblesControllerInit } from '.';
-import { selectPackPartnerInternalAccount } from '../../../../components/UI/Collectibles/providers/pack-partner/selectors/account';
-import { MOCK_INTERNAL_ACCOUNT } from '../../../../components/UI/Collectibles/testUtils/packPartnerFixtures';
+import { selectPackPartnerInternalAccount } from '#app/features/Collectibles/providers/pack-partner/selectors/account';
+import { MOCK_INTERNAL_ACCOUNT } from '#app/features/Collectibles/testUtils/packPartnerFixtures';
 
 jest.mock(
-  '../../../../components/UI/Collectibles/providers/pack-partner/selectors/account',
+  '#app/features/Collectibles/providers/pack-partner/selectors/account',
 );
 
+jest.mock('#app/features/Collectibles/controllers/CollectiblesController');
 jest.mock(
-  '../../../../components/UI/Collectibles/controllers/CollectiblesController',
-);
-jest.mock(
-  '../../../../components/UI/Collectibles/services/clients/createCollectiblesApiClient',
+  '#app/features/Collectibles/services/clients/createCollectiblesApiClient',
 );
 
 describe('collectiblesControllerInit', () => {
@@ -98,8 +96,8 @@ describe('collectiblesControllerInit', () => {
     delete initRequestMock.persistedState.CollectiblesController;
     const workflowApi = jest
       .requireActual<
-        typeof import('../../../../components/UI/Collectibles/services/clients/createCollectiblesApiClient')
-      >('../../../../components/UI/Collectibles/services/clients/createCollectiblesApiClient')
+        typeof import('#app/features/Collectibles/services/clients/createCollectiblesApiClient')
+      >('#app/features/Collectibles/services/clients/createCollectiblesApiClient')
       .createCollectiblesApiClient(undefined, async () => '');
     jest.mocked(createCollectiblesApiClient).mockReturnValue(workflowApi);
 

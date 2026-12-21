@@ -45,6 +45,8 @@ const SUCCESS_ENTRY = {
   commit_sha: 'abcdef1234567890',
 };
 
+const SKIPPED_ENTRY = { result: 'skipped', version: null, build_number: null, commit_sha: null };
+
 function buildMetadata(
   overrides: Partial<NightlyBuildMetadata['builds']> = {},
   run: { runId?: string; generatedAt?: string } = {},
@@ -60,6 +62,10 @@ function buildMetadata(
       'ios-rc': { ...SUCCESS_ENTRY },
       'android-exp': { ...SUCCESS_ENTRY },
       'android-rc': { ...SUCCESS_ENTRY },
+      'ios-exp-internal': { ...SKIPPED_ENTRY },
+      'ios-beta-internal': { ...SKIPPED_ENTRY },
+      'android-exp-internal': { ...SKIPPED_ENTRY },
+      'android-beta-internal': { ...SKIPPED_ENTRY },
       ...overrides,
     },
   };
@@ -88,6 +94,22 @@ describe('loadMetadata', () => {
       build_number: null,
       commit_sha: null,
     });
+  });
+
+  it('defaults the MetaMask Internal entries for metadata written before they existed', () => {
+    const { builds } = buildMetadata();
+    const mainOnly = {
+      'ios-exp': builds['ios-exp'],
+      'ios-rc': builds['ios-rc'],
+      'android-exp': builds['android-exp'],
+      'android-rc': builds['android-rc'],
+    };
+    fs.readFileSync.mockReturnValue(JSON.stringify({ ...buildMetadata(), builds: mainOnly }));
+
+    const metadata = loadMetadata('nightly-build-metadata.json');
+
+    expect(metadata.builds['ios-beta-internal'].result).toBeNull();
+    expect(metadata.builds['android-exp-internal'].result).toBeNull();
   });
 
   it('defaults generated_at when missing', () => {
@@ -158,6 +180,10 @@ describe('resolvePreviousCommits', () => {
       'ios-rc': 'previous-run-head',
       'android-exp': 'previous-run-head',
       'android-rc': 'previous-run-head',
+      'ios-exp-internal': 'previous-run-head',
+      'ios-beta-internal': 'previous-run-head',
+      'android-exp-internal': 'previous-run-head',
+      'android-beta-internal': 'previous-run-head',
     });
   });
 });
@@ -275,5 +301,49 @@ describe('buildNightlySlackMessage', () => {
 
     expect(blocksText(payload)).toContain('selected-env=qa-prod|main-rc>');
     expect(blocksText(payload)).toContain('selected-env=main-exp|main-exp>');
+  });
+
+  it('omits the MetaMask Internal sections while no Internal build runs', () => {
+    const payload = buildNightlySlackMessage(buildMetadata(), links);
+
+    expect(blocksText(payload)).not.toContain('Internal Beta');
+    expect(blocksText(payload)).not.toContain('Internal EXP');
+  });
+
+  describe('when MetaMask Internal builds run', () => {
+    const internalMetadata = buildMetadata({
+      'ios-exp-internal': { ...SUCCESS_ENTRY, build_number: '2001' },
+      'ios-beta-internal': { ...SUCCESS_ENTRY, build_number: '2002' },
+      'android-exp-internal': { ...SUCCESS_ENTRY, build_number: '2003' },
+      'android-beta-internal': { result: 'failure', version: null, build_number: null, commit_sha: null },
+    });
+
+    it('adds Internal Beta and Internal EXP sections after the main ones', () => {
+      const text = blocksText(buildNightlySlackMessage(internalMetadata, links));
+
+      expect(text.indexOf('Main EXP')).toBeLessThan(text.indexOf('Internal Beta'));
+      expect(text.indexOf('Internal Beta')).toBeLessThan(text.indexOf('Internal EXP'));
+      expect(text).toContain('selected-env=main-beta|main-beta>');
+    });
+
+    it('reports each Internal build with its own result and build number', () => {
+      const texts = fieldTexts(buildNightlySlackMessage(internalMetadata, links));
+
+      expect(texts.some((t) => t.includes('(build 2001)'))).toBe(true);
+      expect(texts.some((t) => t.includes('(build 2002)'))).toBe(true);
+      expect(texts.some((t) => t.includes('(build 2003)'))).toBe(true);
+      expect(texts.filter((t) => t.includes('build failure'))).toHaveLength(1);
+    });
+
+    it('links Internal iOS to TestFlight and Internal Android to the run artifacts, not Runway', () => {
+      const texts = fieldTexts(buildNightlySlackMessage(internalMetadata, links));
+      const internalIos = texts.find((t) => t.includes('(build 2001)'));
+      const internalAndroid = texts.find((t) => t.includes('(build 2003)'));
+
+      expect(internalIos).toContain('|TestFlight>');
+      expect(internalIos).not.toContain('runway');
+      expect(internalAndroid).toContain(`<${internalMetadata.run_url}|Artifacts>`);
+      expect(internalAndroid).not.toContain('runway');
+    });
   });
 });

@@ -612,6 +612,9 @@ enum EVENT_NAME {
   // Multi SRP
   IMPORT_SECRET_RECOVERY_PHRASE_CLICKED = 'Import Secret Recovery Phrase Clicked',
   IMPORT_SECRET_RECOVERY_PHRASE_COMPLETED = 'Import Secret Recovery Phrase Completed',
+  CREATE_SECRET_RECOVERY_PHRASE_CLICKED = 'Create Secret Recovery Phrase Clicked',
+  CREATE_SECRET_RECOVERY_PHRASE_COMPLETED = 'Create Secret Recovery Phrase Completed',
+  CREATE_SECRET_RECOVERY_PHRASE_FAILED = 'Create Secret Recovery Phrase Failed',
   SECRET_RECOVERY_PHRASE_PICKER_CLICKED = 'Secret Recovery Phrase Picker Clicked',
 
   // Notifications
@@ -917,6 +920,11 @@ enum EVENT_NAME {
   SOCIAL_TRADER_FEED_ITEM_TRADE_CLICKED = 'Trader Feed Item Trade Clicked',
   SOCIAL_UI_INTERACTION = 'Social UI Interaction',
   SOCIAL_SCREEN_VIEWED = 'Social Screen Viewed',
+  /**
+   * One Social feed session: sent on feed open (`is_session_end: false`) and
+   * on leaving the feed or backgrounding the app (`is_session_end: true`).
+   */
+  SOCIAL_FEED_VIEWED = 'Social Feed Viewed',
   // Social V1 milestone events (TSA-1860). Emitted alongside the legacy
   // generic events above. TODO(TSA-1860): remove the legacy events once
   // dashboards and funnels read these.
@@ -2007,6 +2015,15 @@ const events = {
   IMPORT_SECRET_RECOVERY_PHRASE_COMPLETED: generateOpt(
     EVENT_NAME.IMPORT_SECRET_RECOVERY_PHRASE_COMPLETED,
   ),
+  CREATE_SECRET_RECOVERY_PHRASE_CLICKED: generateOpt(
+    EVENT_NAME.CREATE_SECRET_RECOVERY_PHRASE_CLICKED,
+  ),
+  CREATE_SECRET_RECOVERY_PHRASE_COMPLETED: generateOpt(
+    EVENT_NAME.CREATE_SECRET_RECOVERY_PHRASE_COMPLETED,
+  ),
+  CREATE_SECRET_RECOVERY_PHRASE_FAILED: generateOpt(
+    EVENT_NAME.CREATE_SECRET_RECOVERY_PHRASE_FAILED,
+  ),
   SECRET_RECOVERY_PHRASE_PICKER_CLICKED: generateOpt(
     EVENT_NAME.SECRET_RECOVERY_PHRASE_PICKER_CLICKED,
   ),
@@ -2477,6 +2494,7 @@ const events = {
   ),
   SOCIAL_UI_INTERACTION: generateOpt(EVENT_NAME.SOCIAL_UI_INTERACTION),
   SOCIAL_SCREEN_VIEWED: generateOpt(EVENT_NAME.SOCIAL_SCREEN_VIEWED),
+  SOCIAL_FEED_VIEWED: generateOpt(EVENT_NAME.SOCIAL_FEED_VIEWED),
   // Social V1 milestone events (TSA-1860)
   SOCIAL_ONBOARDING_VIEWED: generateOpt(EVENT_NAME.SOCIAL_ONBOARDING_VIEWED),
   SOCIAL_ONBOARDING_STEP_VIEWED: generateOpt(

@@ -19,9 +19,10 @@ import {
   FontWeight,
 } from '@metamask/design-system-react-native';
 import {
-  formatPerpsOrderBookPrice,
+  calculateOrderBookAggregationParams,
   getPerpsDisplaySymbol,
   getPerpsOrderBookPriceFormat,
+  groupOrderBook,
   type PerpsOrderBookPriceFormat,
   type PerpsProviderType,
 } from '@metamask/perps-controller';
@@ -64,22 +65,20 @@ import {
 } from '../../../hooks/usePerpsProOrderBookPosition';
 import {
   formatPerpsFiat,
+  formatPerpsOrderBookPrice,
   PRICE_RANGES_UNIVERSAL,
 } from '../../../utils/formatUtils';
 import {
-  calculateAggregationParams,
   calculateGroupingOptions,
+  selectDefaultGrouping,
   formatColumnValue,
   formatSpreadPercent,
   getDepthRatio,
   getDepthWidth,
   getOrderBookPriceValue,
   getProOrderBookCadence,
-  groupOrderBook,
   isSameOrderBookLevel,
-  FAST_ORDER_BOOK_LEVELS,
   ORDER_BOOK_AGGREGATED_LEVELS,
-  selectDefaultGrouping,
   type OrderBookListCurrency,
   type OrderBookListMetric,
 } from '../../../utils/orderBookGrouping';
@@ -87,10 +86,19 @@ import {
   getPerpsOrderBookSizeOnClickPreference,
   setPerpsOrderBookSizeOnClickPreference,
 } from '../../../utils/perpsOrderBookSizeOnClickStorage';
+import { isServerAggregatedOrderBookRoute } from '../../../services/aggregatedOrderBookConnection';
 import PerpsProOrderBookConfigSheet from './PerpsProOrderBookConfigSheet';
 import styles from './PerpsProOrderBookPanel.styles';
 
 const DEPTH_BAR_OPACITY = 0.15;
+
+/**
+ * Rows rendered per side of the ladder, for every venue, so the ladder
+ * (asks + spread + bids) is about as tall as the order form beside it. This is
+ * a display cap applied after grouping, not a request depth: venues grouped
+ * client-side need the deeper raw book to fill these rows.
+ */
+const PRO_ORDER_BOOK_LADDER_LEVELS = 5;
 
 type OrderBookViewMode = 'default' | 'buy' | 'sell';
 
@@ -388,12 +396,13 @@ const OrderBookViewIcon = ({
 
 /**
  * Skeleton ladder matching loaded layout: 5 ask rows + spread + 5 bid rows +
- * depth-ratio footer (Hyperliquid fast book ≤5 levels/side). Keeps header /
- * column chrome mounted so height stays stable while data loads.
+ * depth-ratio footer. Keeps header / column chrome mounted so height stays
+ * stable while data loads.
  */
 const OrderBookLadderSkeleton = ({ testID }: { testID: string }) => {
   const rowIndexes = useMemo(
-    () => Array.from({ length: FAST_ORDER_BOOK_LEVELS }, (_, index) => index),
+    () =>
+      Array.from({ length: PRO_ORDER_BOOK_LADDER_LEVELS }, (_, index) => index),
     [],
   );
 
@@ -504,7 +513,10 @@ const PerpsProOrderBookPanel = ({
     setIsConfigOpen(true);
   }, [playSelection]);
 
-  const { savedGrouping, saveGrouping } = usePerpsOrderBookGrouping(symbol);
+  const { savedGrouping, saveGrouping } = usePerpsOrderBookGrouping(
+    symbol,
+    providerId,
+  );
   const { orderBookPosition, setOrderBookPosition } =
     usePerpsProOrderBookPosition();
   const [selectedGrouping, setSelectedGrouping] = useState<number | null>(
@@ -578,8 +590,10 @@ const PerpsProOrderBookPanel = ({
     return null;
   }, [marketPrice, rawOrderBook?.midPrice, rawOrderBookSymbol, symbol]);
 
+  // No mid price, no ladder: a ladder derived from 0 is the wrong scale.
   const groupingOptions = useMemo(
-    () => calculateGroupingOptions(midPriceValue ?? 0),
+    () =>
+      midPriceValue === null ? [] : calculateGroupingOptions(midPriceValue),
     [midPriceValue],
   );
 
@@ -605,7 +619,7 @@ const PerpsProOrderBookPanel = ({
     if (!currentGrouping || !midPriceValue) {
       return { nSigFigs: 5 as const };
     }
-    return calculateAggregationParams(currentGrouping, midPriceValue);
+    return calculateOrderBookAggregationParams(currentGrouping, midPriceValue);
   }, [currentGrouping, midPriceValue]);
 
   // One shared price format for the whole ladder, derived from the grouping
@@ -684,11 +698,13 @@ const PerpsProOrderBookPanel = ({
       aggregatedOrderBook
         ? groupOrderBook(
             aggregatedOrderBook,
-            null,
-            ORDER_BOOK_AGGREGATED_LEVELS,
+            isServerAggregatedOrderBookRoute(providerId)
+              ? null
+              : currentGrouping,
+            PRO_ORDER_BOOK_LADDER_LEVELS,
           )
         : null,
-    [aggregatedOrderBook],
+    [aggregatedOrderBook, providerId, currentGrouping],
   );
 
   const readinessBaselineRef = useRef({

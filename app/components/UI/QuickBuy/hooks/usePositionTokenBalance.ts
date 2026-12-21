@@ -7,7 +7,8 @@ import {
   formatChainIdToHex,
 } from '@metamask/bridge-controller';
 import { SolScope, TrxScope, BtcScope, XlmScope } from '@metamask/keyring-api';
-import type { Hex, CaipChainId } from '@metamask/utils';
+import type { CaipChainId } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import type { BridgeToken } from '../../Bridge/types';
 import type { RootState } from '../../../../reducers';
 import { selectAccountsByChainId } from '../../../../selectors/accountTrackerController';

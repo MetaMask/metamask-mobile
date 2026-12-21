@@ -16,6 +16,7 @@ import { strings } from '../../../../../../../locales/i18n';
 import { PerpsClosePositionBottomSheetSelectorsIDs } from '../../../Perps.testIds';
 import PerpsMarketLimitToggle from '../../../components/PerpsMarketLimitToggle';
 import PerpsTokenLogo from '../../../components/PerpsTokenLogo';
+import { formatLeverage } from '../../../utils/formatUtils';
 import LivePriceHeader from '../../../components/LivePriceDisplay/LivePriceHeader';
 
 export interface PerpsClosePositionSheetHeaderProps {
@@ -49,8 +50,8 @@ const PerpsClosePositionSheetHeader: React.FC<
   isOrderTypeToggleDisabled,
   onOrderTypeToggle,
 }) => (
-  <Box className="flex-row items-center gap-3 p-4">
-    <PerpsTokenLogo symbol={symbol} size={32} />
+  <Box className="flex-row items-center gap-3 px-4 pb-4 pt-1">
+    <PerpsTokenLogo symbol={symbol} size={40} />
 
     <Box className="min-w-0 flex-1">
       <Box
@@ -78,7 +79,7 @@ const PerpsClosePositionSheetHeader: React.FC<
             className="self-center"
             testID={PerpsClosePositionBottomSheetSelectorsIDs.HEADER_LEVERAGE}
           >
-            {`${leverage}x`}
+            {formatLeverage(leverage)}
           </Tag>
         ) : null}
       </Box>

@@ -16,7 +16,6 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { PERPS_CONSTANTS } from '@metamask/perps-controller';
 import { Pressable } from 'react-native';
 import { strings } from '../../../../../../locales/i18n';
 import { useTheme } from '../../../../../util/theme';
@@ -29,11 +28,9 @@ import DottedUnderline from '../../../DottedUnderline';
 import FundingCountdown from '../FundingCountdown';
 import { usePerpsLivePrices } from '../../hooks/stream';
 import {
-  formatFundingRate,
-  formatPerpsFiat,
-  PRICE_RANGES_UNIVERSAL,
-} from '../../utils/formatUtils';
-import { FUNDING_RATE_CONFIG } from '../../constants/perpsConfig';
+  formatStatPrice,
+  getFundingRateDisplay,
+} from '../../utils/marketStatsDisplay';
 import type { PerpsTooltipContentKey } from '../PerpsBottomSheetTooltip';
 
 interface TooltipStatLabelProps {
@@ -102,39 +99,10 @@ const PerpsMarketStatisticsCard: React.FC<PerpsMarketStatisticsCardProps> = ({
   const liveFunding = symbol ? livePrices[symbol]?.funding : undefined;
   const liveOraclePrice = symbol ? livePrices[symbol]?.oraclePrice : undefined;
 
-  const { fundingRate } = marketStats;
-
-  // A missing rate has no numeric value, so only text and color are derived.
-  const fundingRateData = useMemo(() => {
-    if (liveFunding !== undefined) {
-      return {
-        displayText: formatFundingRate(liveFunding),
-        color:
-          liveFunding >= 0 ? TextColor.SuccessDefault : TextColor.ErrorDefault,
-      };
-    }
-
-    if (fundingRate === PERPS_CONSTANTS.FallbackPercentageDisplay) {
-      return {
-        displayText: PERPS_CONSTANTS.FallbackPercentageDisplay,
-        color: TextColor.TextDefault,
-      };
-    }
-
-    if (fundingRate && fundingRate !== FUNDING_RATE_CONFIG.ZeroDisplay) {
-      return {
-        displayText: fundingRate,
-        color: fundingRate.startsWith('-')
-          ? TextColor.ErrorDefault
-          : TextColor.SuccessDefault,
-      };
-    }
-
-    return {
-      displayText: FUNDING_RATE_CONFIG.ZeroDisplay,
-      color: TextColor.SuccessDefault,
-    };
-  }, [liveFunding, fundingRate]);
+  const fundingRateData = useMemo(
+    () => getFundingRateDisplay(liveFunding, marketStats.fundingRate),
+    [liveFunding, marketStats.fundingRate],
+  );
 
   const fundingValueContent = useMemo(
     () => (
@@ -148,7 +116,7 @@ const PerpsMarketStatisticsCard: React.FC<PerpsMarketStatisticsCardProps> = ({
           fontWeight={FontWeight.Regular}
           color={fundingRateData.color}
         >
-          {fundingRateData.displayText}
+          {fundingRateData.text}
         </Text>
         <FundingCountdown
           variant={TextVariant.BodySm}
@@ -172,11 +140,7 @@ const PerpsMarketStatisticsCard: React.FC<PerpsMarketStatisticsCardProps> = ({
         color={TextColor.TextDefault}
         testID={PerpsMarketDetailsViewSelectorsIDs.STATISTICS_ORACLE_PRICE}
       >
-        {liveOraclePrice
-          ? formatPerpsFiat(parseFloat(liveOraclePrice), {
-              ranges: PRICE_RANGES_UNIVERSAL,
-            })
-          : '-'}
+        {formatStatPrice(liveOraclePrice)}
       </Text>
     ),
     [liveOraclePrice],
