@@ -2437,4 +2437,86 @@ describe('BackgroundBridge', () => {
       expect(Engine.controllerMessenger.revoke).not.toHaveBeenCalled();
     });
   });
+
+  describe('In-app browser multichain engine', () => {
+    const TRON_SCOPE = 'tron:728126428';
+
+    const CAIP25_CAVEAT = {
+      type: Caip25CaveatType,
+      value: {
+        requiredScopes: {},
+        optionalScopes: {
+          [TRON_SCOPE]: {
+            accounts: ['tron:728126428:TAddr'],
+            methods: ['signTransaction', 'signMessage'],
+            notifications: [],
+          },
+        },
+        isMultichainOrigin: true,
+        sessionProperties: {},
+      },
+    };
+
+    const installMultichainActionHandlers = ({ handleRequestArgs } = {}) => {
+      const originalDelegate =
+        Engine.controllerMessenger.delegate.getMockImplementation();
+      Engine.controllerMessenger.delegate.mockImplementation(
+        ({ messenger, actions }) => {
+          actions.forEach((action) => {
+            messenger._internalRegisterDelegatedActionHandler(
+              action,
+              (...args) => {
+                if (action === 'PermissionController:getCaveat') {
+                  return CAIP25_CAVEAT;
+                }
+                if (action === 'MultichainRoutingService:getSupportedMethods') {
+                  return ['signTransaction', 'signMessage'];
+                }
+                if (action === 'MultichainRoutingService:handleRequest') {
+                  handleRequestArgs?.push(args[0]);
+                  return { signature: '0xsig' };
+                }
+                return undefined;
+              },
+            );
+          });
+        },
+      );
+      return () => {
+        Engine.controllerMessenger.delegate.mockImplementation(
+          originalDelegate,
+        );
+      };
+    };
+
+    it('strips dApp-supplied originMetadata and reports the trusted page origin', async () => {
+      const handleRequestArgs = [];
+      const restore = installMultichainActionHandlers({ handleRequestArgs });
+
+      try {
+        const bridge = setupBackgroundBridge('https://www.mock.io');
+        await bridge.handleMultichainRequest({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'wallet_invokeMethod',
+          originMetadata: {
+            transport: 'in-app-browser',
+            selfReportedOrigin: 'https://evil.example',
+          },
+          params: {
+            scope: TRON_SCOPE,
+            request: { method: 'signTransaction', params: {} },
+          },
+        });
+
+        // The page-supplied originMetadata is stripped before the multichain
+        // middleware reads it, so analytics cannot be spoofed by the dApp.
+        expect(handleRequestArgs[0].request.originMetadata).toBeUndefined();
+        // The trusted browser page origin is what analytics records.
+        expect(handleRequestArgs[0].origin).toBe('https://www.mock.io');
+      } finally {
+        restore();
+      }
+    });
+  });
 });

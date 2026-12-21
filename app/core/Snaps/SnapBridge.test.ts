@@ -97,6 +97,7 @@ jest.mock('../Engine/Engine', () => {
     ...jest.requireActual('../Engine/Engine'),
     controllerMessenger: {
       call: controllerMessengerCall,
+      revoke: jest.fn(),
       // Mirror Messenger#delegate so child messengers created by the bridge
       // route their delegated actions back to the mocked `call` above.
       delegate: jest.fn().mockImplementation(({ messenger, actions }) => {
@@ -338,5 +339,34 @@ describe('SnapBridge', () => {
         'AccountTreeController:getAccountContextByAddress',
       ]),
     );
+  });
+
+  it('revokes the delegated multichain messenger on teardown', () => {
+    const mockedCreateMultichainApiMethodMiddleware = jest.mocked(
+      createMultichainApiMethodMiddleware,
+    );
+    const { bridge } = createBridge();
+    const [messenger] =
+      mockedCreateMultichainApiMethodMiddleware.mock.calls.at(-1) ?? [];
+
+    bridge.teardown();
+
+    expect(Engine.controllerMessenger.revoke).toHaveBeenCalledTimes(1);
+    expect(Engine.controllerMessenger.revoke).toHaveBeenCalledWith({
+      messenger,
+      actions: expect.any(Array),
+    });
+  });
+
+  it('is safe when torn down twice', () => {
+    const { bridge } = createBridge();
+    const revokeMock = Engine.controllerMessenger
+      .revoke as unknown as jest.Mock;
+    revokeMock.mockClear();
+
+    bridge.teardown();
+    bridge.teardown();
+
+    expect(revokeMock).toHaveBeenCalledTimes(1);
   });
 });

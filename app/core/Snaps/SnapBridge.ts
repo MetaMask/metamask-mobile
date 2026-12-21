@@ -48,7 +48,11 @@ import {
   UNSUPPORTED_RPC_METHODS,
   createMultichainApiMethodMiddleware,
 } from '../RPCMethods/utils';
-import { getMultichainApiMethodMiddlewareMessenger } from '../Engine/messengers/multichain-api-method-middleware-messenger';
+import {
+  getMultichainApiMethodMiddlewareMessenger,
+  MULTICHAIN_API_METHOD_MIDDLEWARE_ACTION_NAMES,
+  type MultichainApiMethodMiddlewareMessenger,
+} from '../Engine/messengers/multichain-api-method-middleware-messenger';
 import { asLegacyMiddleware } from '@metamask/json-rpc-engine/v2';
 import { sessionCapabilities } from '../RPCMethods/getSessionCapabilities';
 
@@ -75,6 +79,8 @@ export default class SnapBridge {
   #snapId: SnapId;
   #stream: Duplex;
   #getRPCMethodMiddleware: GetRPCMethodMiddleware;
+  #multichainApiMethodMiddlewareMessenger?: MultichainApiMethodMiddlewareMessenger;
+  #multichainDelegationRevoked = false;
 
   constructor({
     snapId,
@@ -255,9 +261,12 @@ export default class SnapBridge {
 
     engine.push(multichainMethodCallValidatorMiddleware);
 
+    this.#multichainApiMethodMiddlewareMessenger =
+      getMultichainApiMethodMiddlewareMessenger(controllerMessenger);
+
     engine.push(
       createMultichainApiMethodMiddleware(
-        getMultichainApiMethodMiddlewareMessenger(controllerMessenger),
+        this.#multichainApiMethodMiddlewareMessenger,
         {
           getCapabilities: sessionCapabilities.getCapabilities,
         },
@@ -323,10 +332,36 @@ export default class SnapBridge {
     /* istanbul ignore next 2 */
     pump(caipStream, caipProviderStream, caipStream, (error: Error | null) => {
       caipEngine.destroy();
+      this.#revokeMultichainDelegation();
 
       if (error) {
         Logger.log('[SNAP BRIDGE] Error with CAIP provider stream:', error);
       }
+    });
+  }
+
+  /**
+   * Tear the bridge down: revoke the delegated multichain actions from the
+   * root messenger so a finished Snap execution job stops holding its
+   * delegation entries. The engines are destroyed when their streams close.
+   * Safe to call more than once.
+   */
+  teardown(): void {
+    this.#revokeMultichainDelegation();
+  }
+
+  #revokeMultichainDelegation(): void {
+    if (
+      this.#multichainDelegationRevoked ||
+      !this.#multichainApiMethodMiddlewareMessenger
+    ) {
+      return;
+    }
+    this.#multichainDelegationRevoked = true;
+
+    Engine.controllerMessenger.revoke({
+      messenger: this.#multichainApiMethodMiddlewareMessenger,
+      actions: [...MULTICHAIN_API_METHOD_MIDDLEWARE_ACTION_NAMES],
     });
   }
 }

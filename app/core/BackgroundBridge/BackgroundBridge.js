@@ -763,6 +763,14 @@ export class BackgroundBridge extends EventEmitter {
         };
         return next();
       });
+    } else {
+      // The in-app browser origin is the wallet's own page origin. A dApp
+      // page must not be able to spoof the analytics origin recorded on
+      // `Dapp Transaction Failed` by attaching originMetadata to the request.
+      engine.push((req, _res, next) => {
+        delete req.originMetadata;
+        return next();
+      });
     }
 
     engine.push(createLoggerMiddleware({ origin }));
