@@ -14,7 +14,8 @@ import { selectSelectedInternalAccountFormattedAddress } from './accountsControl
 import { selectSelectedAccountGroupInternalAccounts } from './multichainAccounts/accountTreeController';
 import { getAllowedSmartTransactionsChainIds } from '../../app/constants/smartTransactions';
 import { createDeepEqualSelector } from './util';
-import { CaipChainId, Hex } from '@metamask/utils';
+import { CaipChainId } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { selectAllowedSmartTransactionsRpcHosts } from './featureFlagController/smartTransactions';
 import { getIsAllowedRpcUrlForSmartTransactions } from '../util/smart-transactions';
 import { getFeatureFlagDeviceKey } from '../reducers/swaps/utils';

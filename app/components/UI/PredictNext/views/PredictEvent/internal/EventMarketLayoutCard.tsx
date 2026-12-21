@@ -3,7 +3,7 @@ import { DevLogger } from '../../../../../../core/SDKConnect/utils/DevLogger';
 import { strings } from '../../../../../../../locales/i18n';
 import { useTheme } from '../../../../../../util/theme';
 import { PREDICT_MARKET_TYPES } from '../../../constants';
-import { useGameTeamColors } from '../../../events/game';
+import { getGameOutcomeLabel, useGameTeamColors } from '../../../events/game';
 import {
   ChoiceMarketGroupCard,
   MarketStandardCard,
@@ -128,7 +128,7 @@ const LabelledChoiceCard = ({
     (_market: PredictMarket, yes: PredictOutcome) => {
       const selection = yes.gameSelection;
       return {
-        label: yes.label,
+        label: getGameOutcomeLabel(yes),
         color:
           game && (selection === 'home' || selection === 'away')
             ? teamColors[selection]

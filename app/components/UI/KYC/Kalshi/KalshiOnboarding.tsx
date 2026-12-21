@@ -61,6 +61,12 @@ const KalshiOnboarding = () => {
     params?.skipRetryScreen === true &&
     planKalshiRetry(flow?.reasons).screen !== 'list';
 
+  // The banner spoke to the retry the user came in for. Anything SumSub still
+  // wants after a submission is news, so it gets the retry screen.
+  const handleSumSubSubmitted = useCallback(() => {
+    navigation.setParams({ skipRetryScreen: undefined });
+  }, [navigation]);
+
   const retryStepRead = useCallback(async () => {
     const nextStep = await refreshKalshiStep();
     setStepReadFailed(nextStep === undefined);
@@ -140,6 +146,7 @@ const KalshiOnboarding = () => {
       return (
         <SumSubStep
           onBack={exit}
+          onSubmitted={handleSumSubSubmitted}
           status={flow?.status}
           reasons={flow?.reasons}
           skipRetryScreen={skipRetryScreen}

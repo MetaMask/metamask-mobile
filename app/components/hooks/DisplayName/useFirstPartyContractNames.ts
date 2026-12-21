@@ -1,4 +1,4 @@
-import { type Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import FIRST_PARTY_CONTRACT_NAMES from '../../../constants/first-party-contracts';
 import { UseDisplayNameRequest } from './useDisplayName';
 import { NameType } from '../../UI/Name/Name.types';

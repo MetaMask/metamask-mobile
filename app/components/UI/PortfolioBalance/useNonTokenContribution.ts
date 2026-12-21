@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { useSelector } from 'react-redux';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import { usePerpsLiveAccount } from '../Perps/hooks/stream/usePerpsLiveAccount';
 import { usePerpsConnection } from '../Perps/hooks/usePerpsConnection';
 import { selectPerpsEnabledFlag } from '../Perps/selectors/featureFlags';

@@ -1,8 +1,5 @@
-import {
-  type Hex,
-  type CaipChainId,
-  parseCaipAssetType,
-} from '@metamask/utils';
+import { type CaipChainId, parseCaipAssetType } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import BigNumber from 'bignumber.js';
 import { ethers } from 'ethers';
 

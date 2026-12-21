@@ -8,6 +8,7 @@ import React, {
 import { StyleSheet, Text } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { CommonActions } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Engine from '../../../core/Engine';
 import AnimatedQRScannerModal from '../../UI/QRHardware/AnimatedQRScanner';
 import AccountSelector from '../../UI/HardwareWallet/AccountSelector';
@@ -30,24 +31,25 @@ import ExtendedKeyringTypes, {
 import { ThemeColors } from '@metamask/design-tokens';
 import { QrScanRequestType } from '@metamask/eth-qr-keyring';
 import { withQrKeyring } from '../../../core/QrKeyring/QrKeyring';
-import { getChecksumAddress, Hex } from '@metamask/utils';
+import { getChecksumAddress } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { getConnectedDevicesCount } from '../../../core/HardwareWallets/analytics';
 import { ConnectQRHardwareSelectorsIDs } from './ConnectQRHardware.testIds';
 import { useHardwareWallet } from '../../../core/HardwareWallet/contexts/HardwareWalletContext';
 import { HardwareWalletType } from '@metamask/hw-wallet-sdk';
 import { useQrScanErrorForwarding } from '../../../core/HardwareWallet/hooks/useQrScanErrorForwarding';
 import Routes from '../../../constants/navigation/Routes';
+import type { RootStackParamList } from '../../../core/NavigationService/types';
 import { useSelector } from 'react-redux';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
 
 interface IConnectQRHardwareProps {
-  // TODO: Replace "any" with type
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  navigation: any;
-  // TODO: Replace "any" with type
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  route?: any;
+  navigation: Pick<
+    NativeStackNavigationProp<RootStackParamList>,
+    'dispatch' | 'goBack' | 'pop'
+  >;
+  route?: { params?: RootStackParamList[typeof Routes.HW.CONNECT_QR_DEVICE] };
 }
 
 const SAFE_AREA_EDGES: Edge[] = ['left', 'right'];
@@ -319,10 +321,7 @@ const ConnectQRHardware = ({ navigation, route }: IConnectQRHardwareProps) => {
         }
       }
 
-      // ConnectQRHardware is hosted in a nested native stack that does not
-      // contain HomeNav. Reset the parent AppFlow navigator when present.
-      const parentNavigation = navigation.getParent?.() ?? navigation;
-      parentNavigation.dispatch(
+      navigation.dispatch(
         CommonActions.reset({
           index: 0,
           routes: [{ name: Routes.ONBOARDING.HOME_NAV }],

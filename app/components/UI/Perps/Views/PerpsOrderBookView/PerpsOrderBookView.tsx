@@ -88,7 +88,7 @@ import { PROVIDER_CONFIG } from '../../constants/perpsConfig';
 import {
   calculateGroupingOptions,
   selectDefaultGrouping,
-  FAST_ORDER_BOOK_LEVELS,
+  MAX_ORDER_BOOK_LEVELS,
   formatGroupingLabel,
   formatSpreadPercent,
 } from '../../utils/orderBookGrouping';
@@ -303,10 +303,9 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
 
   // Subscribe to live order book data with dynamic nSigFigs and mantissa
   // These parameters match Hyperliquid's API for consistent price aggregation.
-  // `fast: true` opts into Hyperliquid's fast stream (5 levels @ ~0.5s) for a
-  // snappier book on this focused screen (TAT-3333). `levels` is paired with
-  // FAST_ORDER_BOOK_LEVELS (not MAX_ORDER_BOOK_LEVELS) so it agrees with the
-  // 5-level cap the fast stream actually enforces per side.
+  // This full-screen book uses the default stream (up to 20 levels per side
+  // @ ~2s), not Hyperliquid's `fast` stream: `fast` caps every side at 5
+  // levels, which is too shallow for a screen dedicated to market depth.
   const {
     orderBook: rawOrderBook,
     isLoading,
@@ -314,11 +313,10 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
   } = usePerpsLiveOrderBook({
     symbol: symbol || '',
     providerId: market?.providerId,
-    levels: FAST_ORDER_BOOK_LEVELS,
+    levels: MAX_ORDER_BOOK_LEVELS,
     nSigFigs: aggregationParams.nSigFigs,
     mantissa: aggregationParams.mantissa,
     throttleMs: 100,
-    fast: true,
   });
 
   // Process order book data

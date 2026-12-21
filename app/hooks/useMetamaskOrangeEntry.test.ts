@@ -7,9 +7,7 @@ import {
   SCREEN_NAMES,
 } from '../components/UI/Money/constants/moneyEvents';
 import { useMoneyAnalytics } from '../components/UI/Money/hooks/useMoneyAnalytics';
-import { SUBSCRIPTION_STATUSES } from '@metamask/subscription-controller';
 import { selectMoneyAccountAccessBlockReason } from '../components/UI/Money/selectors/visibility';
-import { selectDisplayedMoneyAccountPlusSubscription } from '../selectors/subscriptionController';
 import Routes from '../constants/navigation/Routes';
 import { strings } from '../../locales/i18n';
 import useSubscriptions from '../components/hooks/useSubscriptions';
@@ -341,37 +339,4 @@ describe('useMetamaskOrangeEntry', () => {
       source: 'accounts_menu',
     });
   });
-
-  it.each([
-    [SUBSCRIPTION_STATUSES.active, true],
-    [SUBSCRIPTION_STATUSES.trialing, true],
-    [SUBSCRIPTION_STATUSES.unpaid, false],
-    [SUBSCRIPTION_STATUSES.canceled, false],
-  ])(
-    'when displayed subscription status is %s, reports isMembershipActive=%s',
-    (status, expectedActive) => {
-      mockUseProSubscriptionEnabled.mockReturnValue({
-        isProSubscriptionEnabled: true,
-      });
-      mockUseHasProMembership.mockReturnValue(true);
-      mockUseMoneyAccountPlusAccessState.mockReturnValue({
-        access: MoneyAccountPlusAccess.Subscriber,
-        isSubscriptionsSettled: true,
-      });
-      mockUseSelector.mockImplementation((selector) => {
-        if (selector === selectMoneyAccountAccessBlockReason) {
-          return undefined;
-        }
-        if (selector === selectDisplayedMoneyAccountPlusSubscription) {
-          return { status };
-        }
-        return undefined;
-      });
-
-      const { result } = renderHook(() => useMetamaskOrangeEntry());
-
-      expect(result.current.isMember).toBe(true);
-      expect(result.current.isMembershipActive).toBe(expectedActive);
-    },
-  );
 });

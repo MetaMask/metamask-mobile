@@ -1,5 +1,5 @@
 import { SnapId } from '@metamask/snaps-sdk';
-import { Json } from '@metamask/utils';
+import { Json } from '@metamask/type-utils';
 import ObjectMultiplex from '@metamask/object-multiplex';
 // eslint-disable-next-line import-x/no-nodejs-modules
 import { Duplex } from 'stream';

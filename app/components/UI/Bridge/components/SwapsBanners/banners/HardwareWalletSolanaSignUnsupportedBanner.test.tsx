@@ -1,6 +1,6 @@
 import React from 'react';
 import { SolScope } from '@metamask/keyring-api';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import { strings } from '../../../../../../../locales/i18n';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { selectSelectedInternalAccountFormattedAddress } from '../../../../../../selectors/accountsController';

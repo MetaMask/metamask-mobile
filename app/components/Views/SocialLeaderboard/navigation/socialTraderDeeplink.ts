@@ -61,8 +61,8 @@ export type BuildSocialOgImageRequest = (
 ) => Promise<SocialOgImageRequest | undefined>;
 
 /**
- * Universal link for a trader profile. The same URL opens Social V0 or V1
- * from `socialAiTSA1122AbtestSocialBundleV1`.
+ * Universal link for a trader profile. The same URL opens the Social trader
+ * profile.
  *
  * This is the navigation URL. Preview metadata is added later according to
  * `SOCIAL_SHARE_LINK_MODE`.

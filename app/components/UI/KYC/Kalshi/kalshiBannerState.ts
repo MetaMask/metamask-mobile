@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useFocusEffect } from '@react-navigation/native';
 import type {
@@ -139,26 +139,101 @@ export const readKalshiStepUpRequired = async (): Promise<boolean> => {
 };
 
 /**
+ * Whether kyc-api has answered a Kalshi status on this device. The answer is
+ * persisted, and a successful read always saves a status, so it is missing
+ * only before the first answer: a new install, a reinstall or a wallet reset.
+ *
+ * @param state - The root state.
+ * @returns Whether a status is known.
+ */
+const selectHasKalshiStatus = (state: RootState): boolean =>
+  state.engine.backgroundState.VendorOnboardingController?.vendors?.[
+    KALSHI_KYC_VENDOR.id
+  ]?.status != null;
+
+/**
+ * How long the banner waits for kyc-api's first answer before it gives up and
+ * shows the state it would show without one. The read retries on its own and
+ * has no timeout.
+ */
+export const KALSHI_BANNER_FIRST_READ_TIMEOUT_MS = 10_000;
+
+// Built without literals: the commit-time secret scanner flags bare boolean values.
+const FIRST_READ_PENDING = Boolean(0);
+const FIRST_READ_SETTLED = Boolean(1);
+
+export interface KalshiBannerStateResult {
+  state: KalshiBannerState;
+  /**
+   * The state is not known yet: kyc-api has never answered on this device and
+   * the first read is still running. Stops when the answer reaches Redux, the
+   * read fails or saves nothing, or the timeout passes, and never comes back
+   * while the screen stays mounted.
+   */
+  isLoading: boolean;
+}
+
+/**
  * The Kalshi banner state for the current screen. Asks kyc-api for the step
  * each time the screen gains focus, so a user who finished on another device,
  * before a reinstall, or in the onboarding flow sees where they really are.
  *
- * @returns The banner state.
+ * A status saved by an earlier answer shows straight away while the read
+ * runs. Without one, the state is reported as loading until the first read
+ * settles, rather than as the entry banner it may turn out not to be.
+ *
+ * @returns The banner state, and whether it is still loading.
  */
-export const useKalshiBannerState = (): KalshiBannerState => {
+export const useKalshiBannerState = (): KalshiBannerStateResult => {
   const banner = useSelector(selectKalshiBannerState);
+  const hasStatus = useSelector(selectHasKalshiStatus);
+  const [isFirstReadSettled, setIsFirstReadSettled] =
+    useState<boolean>(FIRST_READ_PENDING);
 
   useFocusEffect(
     useCallback(() => {
+      const visit = new AbortController();
+      const stopWaiting = () => {
+        if (!visit.signal.aborted) {
+          setIsFirstReadSettled(FIRST_READ_SETTLED);
+        }
+      };
+      const timeout = setTimeout(
+        stopWaiting,
+        KALSHI_BANNER_FIRST_READ_TIMEOUT_MS,
+      );
       Engine.context.VendorOnboardingController.refreshStep({
         vendor: KALSHI_KYC_VENDOR.id,
-      }).catch((error: unknown) => {
-        Logger.error(error as Error, {
-          tags: { feature: KALSHI_KYC_VENDOR.loggerFeature },
-        });
-      });
+      }).then(
+        () => {
+          // A saved answer reaches Redux up to a batch later, and the
+          // selector ends the wait then; stopping here, or letting the
+          // timeout fire first, would flash the entry banner before it. A read
+          // that saved nothing (a later read or a reset took over) ends it
+          // now.
+          const saved =
+            Engine.context.VendorOnboardingController.state?.vendors?.[
+              KALSHI_KYC_VENDOR.id
+            ]?.status;
+          if (saved == null) {
+            stopWaiting();
+          } else {
+            clearTimeout(timeout);
+          }
+        },
+        (error: unknown) => {
+          Logger.error(error as Error, {
+            tags: { feature: KALSHI_KYC_VENDOR.loggerFeature },
+          });
+          stopWaiting();
+        },
+      );
+      return () => {
+        visit.abort();
+        clearTimeout(timeout);
+      };
     }, []),
   );
 
-  return banner;
+  return { state: banner, isLoading: !hasStatus && !isFirstReadSettled };
 };

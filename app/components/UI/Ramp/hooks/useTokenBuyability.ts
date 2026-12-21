@@ -1,10 +1,6 @@
 import { useMemo } from 'react';
-import {
-  Hex,
-  isCaipChainId,
-  isCaipAssetType,
-  isHexString,
-} from '@metamask/utils';
+import { isCaipChainId, isCaipAssetType } from '@metamask/utils';
+import { Hex, isHexString } from '@metamask/byte-utils';
 import { TokenI } from '../../Tokens/types';
 import { useRampsTokens } from './useRampsTokens';
 import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
