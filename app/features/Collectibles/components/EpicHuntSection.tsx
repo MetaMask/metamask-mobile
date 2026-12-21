@@ -2,7 +2,10 @@ import React, { useRef, useState } from 'react';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import { strings } from '../../../../locales/i18n';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
+import {
+  collectiblesRoutes,
+  type CollectiblesParamList,
+} from '#app/features/Collectibles/navigation';
 import { gaugeRatioThresholds } from '../Collectibles.constants';
 import type { EpicHuntPack } from '../types/packs';
 import { useEpicHuntPacks } from '../hooks/useEpicHuntPacks';
@@ -19,7 +22,7 @@ import { EpicHuntInfoSheet } from './EpicHuntInfoSheet';
 import { FlameCounter } from './FlameCounter';
 import type { SheetRef } from './Sheet';
 import { LandingSection } from './LandingSection';
-import { PackTile } from './PackTile';
+import { PackTile } from '#app/features/Collectibles/components/packs/PackTile';
 
 function EpicHuntPackTile({
   pack,

@@ -65,6 +65,7 @@ export enum FeatureFlagNames {
   tronClaimUnstakedTrxButtonEnabled = 'tronClaimUnstakedTrxButtonEnabled',
   qrSyncEnabled = 'mobileQRUi',
   hapticsKillSwitch = 'hapticsKillSwitch',
+  pullToRefreshFoxKillSwitch = 'pullToRefreshFoxKillSwitch',
   ledgerDmk = 'ledgerDmk',
   tokenDetailsBrandRefresh = 'tokenDetailsBrandRefresh',
   crossmintApplePayCheckout = 'crossmintApplePayCheckout',

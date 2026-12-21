@@ -1,6 +1,7 @@
 import {
   PredictEventValues,
   type PredictEntryActions,
+  type PredictExploreSport,
   type PredictEntryPoint,
   type PredictFeedCategory,
   type PredictTrendingVariant,
@@ -36,4 +37,15 @@ export const navigateToExplorePredictionsList = (
     variant,
     PredictEventValues.ENTRY_POINT.EXPLORE,
   );
+};
+
+export const navigateToExploreSport = (
+  openPredict: PredictEntryActions['openPredict'],
+  sport: Pick<PredictExploreSport, 'id' | 'screen'>,
+): void => {
+  openPredict({
+    type: 'sport',
+    sport,
+    entryPoint: PredictEventValues.ENTRY_POINT.EXPLORE,
+  });
 };

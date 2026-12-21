@@ -4,7 +4,7 @@ import { fireEvent, screen, within } from '@testing-library/react-native';
 import renderWithProvider from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
-import { collectiblesRoutes } from '#app/features/Collectibles/routeNames';
+import { collectiblesRoutes } from '#app/features/Collectibles/navigation';
 import { createPackTypeItem } from '#app/features/Collectibles/testUtils/packPartnerFixtures';
 import { buildPacksCatalog } from '#app/features/Collectibles/utils/packsCatalog';
 import { PackListingsView } from '#app/features/Collectibles/views/PackListingsView';

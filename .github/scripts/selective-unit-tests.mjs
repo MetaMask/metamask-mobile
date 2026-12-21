@@ -58,6 +58,10 @@ const FULL_SUITE_TRIGGER_PATTERNS = [
     pattern: /(?:^|\/)jest(?:\.[^/]+)?\.(?:[cm]?[jt]s|json)$/i,
   },
   {
+    label: 'jest sharding scripts',
+    pattern: /^scripts\/jest\//,
+  },
+  {
     label: 'babel config',
     pattern: /(?:^|\/)(?:\.?babel[^/]*\.(?:[cm]?[jt]s|json)|\.babelrc)$/i,
   },

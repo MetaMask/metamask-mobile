@@ -16,8 +16,8 @@ import {
 } from '#app/components/UI/primitives/FlashList';
 import { View } from '#app/components/UI/primitives/View';
 import type { HomePack } from '../types/packs';
-import { packTileWidth } from './PackTile';
-import { PackTileSkeleton } from './PackTileSkeleton';
+import { packTileWidth } from '#app/features/Collectibles/components/packs/PackTile';
+import { PackTileSkeleton } from '#app/features/Collectibles/components/packs/PackTileSkeleton';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 
 // Keep in sync with the `w-4` separator below.

@@ -39,6 +39,13 @@ import { selectPerpsShowFullAssetNamesFlag } from '../../selectors/featureFlags'
 
 const titleStyle = { flexShrink: 1 };
 
+// Dim the row on press (like spot token rows) instead of the default
+// design-system pressed background.
+const rowPressStyle = ({ pressed }: { pressed: boolean }) => ({
+  backgroundColor: 'transparent',
+  opacity: pressed ? 0.7 : 1,
+});
+
 const PerpsMarketTitleEndAccessory = ({
   showTypeTag,
   maxLeverage,
@@ -248,6 +255,7 @@ const PerpsMarketRowItem = ({
   return (
     <ListItem
       isInteractive
+      style={rowPressStyle}
       onPress={handlePress}
       onLongPress={onLongPress}
       accessibilityActions={accessibilityActions}

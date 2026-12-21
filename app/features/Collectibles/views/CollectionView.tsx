@@ -17,11 +17,11 @@ import {
   collectiblesRoutes,
   type CollectiblesParamList,
   type CollectiblesTab,
-} from '../routeNames';
+} from '#app/features/Collectibles/navigation';
 import type { CollectiblesCard } from '../types/collectibles';
 import { useCollectionCards } from '../hooks/useCollectionCards';
-import { useAnnounce } from '../hooks/useAnnounce';
-import { useCurrentTime } from '../hooks/useCurrentTime';
+import { useAnnounce } from '#app/hooks/useAnnounce';
+import { useCurrentTime } from '#app/hooks/useCurrentTime';
 import {
   collectionSorts,
   defaultCollectionFilters,
@@ -31,7 +31,7 @@ import {
 } from '../utils/collection';
 import { FilterAndSortControl } from '../components/filters/FilterAndSortControl';
 import { PackCategoryFilter } from '../components/filters/PackCategoryFilter';
-import { CardTile } from '../components/CardTile';
+import { CardTile } from '#app/features/Collectibles/components/cards/CardTile';
 import { CollectionSkeleton } from '../components/CollectionSkeleton';
 import { View } from '#app/components/UI/primitives/View';
 
@@ -90,7 +90,7 @@ export function CollectionView({ jumpTo }: Props) {
   useAnnounce(!isPending && !visibleCards.length, emptyMessage);
 
   function openCard(card: CollectiblesCard) {
-    navigation.navigate(collectiblesRoutes.cardDetails, {
+    navigation.navigate(collectiblesRoutes.cardDetail, {
       cardId: card.cardId,
     });
   }
