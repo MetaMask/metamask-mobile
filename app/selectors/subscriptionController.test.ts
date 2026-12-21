@@ -33,6 +33,7 @@ import {
   selectSubscriptionPricing,
   selectSubscriptions,
   selectTrialedSubscriptionProducts,
+  selectMoneyAccountPlusRefund,
 } from './subscriptionController';
 const SHIELD_ADDRESS = '0x1111111111111111111111111111111111111111' as Hex;
 const VAULT_TOKEN_ADDRESS = '0xb4563bcd3b7764ccbf497f515585f70b6c3ea5ae' as Hex;
@@ -1126,6 +1127,68 @@ describe('subscriptionController selectors', () => {
           false,
         );
       });
+    });
+  });
+  describe('selectMoneyAccountPlusRefund', () => {
+    const refund = {
+      id: 'sub-refund',
+      status: 'pending' as const,
+      unitAmount: 4999,
+      unitDecimals: 2,
+      currency: 'usd',
+      requestedAt: '2027-11-18T10:00:00.000Z',
+      deadline: '2027-12-02T10:00:00.000Z',
+    };
+    const plusProduct = {
+      name: PRODUCT_TYPES.MONEY_ACCOUNT_PLUS,
+      currency: 'usd',
+      unitAmount: 4999,
+      unitDecimals: 2,
+    };
+
+    it('returns the refund of a current subscription', () => {
+      const state = createState({
+        subscriptions: [
+          createSubscription({ id: 'sub-1', products: [plusProduct], refund }),
+        ],
+        trialedProducts: [],
+      });
+
+      expect(selectMoneyAccountPlusRefund(state)).toEqual(refund);
+    });
+
+    it('returns the refund of the last subscription when the list is empty', () => {
+      const state = createState({
+        subscriptions: [],
+        lastSubscription: createSubscription({
+          id: 'sub-1',
+          products: [plusProduct],
+          status: SUBSCRIPTION_STATUSES.canceled,
+          refund,
+        }),
+        trialedProducts: [],
+      });
+
+      expect(selectMoneyAccountPlusRefund(state)).toEqual(refund);
+    });
+
+    it('returns undefined when the refund is null', () => {
+      const state = createState({
+        subscriptions: [
+          createSubscription({
+            id: 'sub-1',
+            products: [plusProduct],
+            refund: null,
+          }),
+        ],
+        trialedProducts: [],
+      });
+
+      expect(selectMoneyAccountPlusRefund(state)).toBeUndefined();
+    });
+
+    it('returns undefined without a subscription', () => {
+      expect(selectMoneyAccountPlusRefund(createState())).toBeUndefined();
     });
   });
 });

@@ -30,6 +30,11 @@ import { strings } from '../../../../../../locales/i18n';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { selectMoneyAccountPlusSubscription } from '../../../../../selectors/subscriptionController';
 import { useOpenMembershipInvoices } from '../../hooks/useOpenMembershipInvoices';
+import { useRefundEligibility } from '../../hooks/useRefundEligibility';
+import {
+  useWithdrawAnalytics,
+  WITHDRAW_EVENT_TYPES,
+} from '../../hooks/useWithdrawAnalytics';
 import { useResumeMembership } from '../../hooks/useResumeMembership';
 import {
   getMembershipManageAction,
@@ -259,6 +264,27 @@ const Membership = () => {
     errorMessage: invoicesErrorMessage,
   } = useOpenMembershipInvoices();
   const manageAction = getMembershipManageAction(subscription);
+  // The row shows only when the flag is on and the API says the user can withdraw.
+  const { data: refundEligibility } = useRefundEligibility();
+  const canWithdraw = refundEligibility?.eligible === true;
+  const { trackWithdrawEvent } = useWithdrawAnalytics();
+  const windowEndsAt = refundEligibility?.windowEndsAt;
+  useEffect(() => {
+    if (!canWithdraw) {
+      return;
+    }
+    const daysLeft = windowEndsAt
+      ? Math.max(
+          0,
+          Math.ceil(
+            (new Date(windowEndsAt).getTime() - Date.now()) / 86_400_000,
+          ),
+        )
+      : undefined;
+    trackWithdrawEvent(WITHDRAW_EVENT_TYPES.ROW_VIEWED, {
+      ...(daysLeft === undefined ? {} : { window_days_left: daysLeft }),
+    });
+  }, [canWithdraw, trackWithdrawEvent, windowEndsAt]);
   const showMoneyAccountIcon =
     subscription !== undefined &&
     subscription.paymentMethod.type !== PAYMENT_TYPES.byCard;
@@ -437,14 +463,16 @@ const Membership = () => {
               {invoicesErrorMessage}
             </Text>
           ) : null}
-          <ManageRow
-            label={strings('pro_hub.membership.withdraw_from_contract')}
-            description={strings(
-              'pro_hub.membership.withdraw_from_contract_description',
-            )}
-            onPress={handleWithdrawFromContract}
-            testID={MembershipTestIds.WITHDRAW_FROM_CONTRACT_ROW}
-          />
+          {canWithdraw ? (
+            <ManageRow
+              label={strings('pro_hub.membership.withdraw_from_contract')}
+              description={strings(
+                'pro_hub.membership.withdraw_from_contract_description',
+              )}
+              onPress={handleWithdrawFromContract}
+              testID={MembershipTestIds.WITHDRAW_FROM_CONTRACT_ROW}
+            />
+          ) : null}
           <MembershipActionRow
             action={manageAction}
             isResuming={isResuming}

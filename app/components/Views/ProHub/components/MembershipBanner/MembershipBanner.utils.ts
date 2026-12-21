@@ -4,6 +4,7 @@ import {
 } from '@metamask/design-system-react-native';
 import {
   INVOICE_PAYMENT_STATUSES,
+  REFUND_STATUSES,
   SUBSCRIPTION_STATUSES,
   type Subscription,
 } from '@metamask/subscription-controller';
@@ -16,6 +17,11 @@ import {
   canResumeMembership,
   formatSubscriptionPeriodEnd,
 } from '../../ProHub.utils';
+import {
+  formatRefundAmount,
+  formatRefundReference,
+  formatWithdrawalDate,
+} from '../../screens/WithdrawFromContract/WithdrawFromContract.utils';
 
 export const MembershipStatusKind = {
   Active: 'active',
@@ -23,6 +29,8 @@ export const MembershipStatusKind = {
   Overdue: 'overdue',
   Deactivated: 'deactivated',
   Cancelled: 'cancelled',
+  /** The user withdrew from the contract and asked for a refund. */
+  Withdrawn: 'withdrawn',
   Unavailable: 'unavailable',
 } as const;
 
@@ -34,6 +42,9 @@ export const MembershipAlertAction = {
   Renew: 'renew',
   /** Uncancel a period-end cancellation that is still inside its resume window. */
   Resume: 'resume',
+  /** Open the receipt of a withdrawal. */
+  ViewWithdrawal: 'viewWithdrawal',
+  ContactSupport: 'contactSupport',
 } as const;
 
 export type MembershipAlertAction =
@@ -107,6 +118,52 @@ const cancelledAlert = (
     descriptionValues: formattedDate ? { date: formattedDate } : undefined,
     actionKey: 'pro_hub.membership_alert.cancelled.action',
     action: MembershipAlertAction.Renew,
+  };
+};
+
+const withdrawnAlert = (
+  refund: NonNullable<Subscription['refund']>,
+): MembershipAlert => {
+  const amount = formatRefundAmount(refund);
+
+  if (refund.status === REFUND_STATUSES.FAILED) {
+    return {
+      severity: BannerAlertSeverity.Danger,
+      titleKey: 'pro_hub.membership_alert.withdrawn.failed_title',
+      descriptionKey: 'pro_hub.membership_alert.withdrawn.failed_description',
+      descriptionValues: { amount },
+      actionKey: 'pro_hub.membership_alert.withdrawn.support_action',
+      action: MembershipAlertAction.ContactSupport,
+    };
+  }
+
+  if (refund.status === REFUND_STATUSES.SUCCEEDED) {
+    return {
+      severity: BannerAlertSeverity.Info,
+      titleKey: 'pro_hub.membership_alert.withdrawn.title',
+      descriptionKey:
+        'pro_hub.membership_alert.withdrawn.succeeded_description',
+      descriptionValues: { amount },
+      actionKey: 'pro_hub.membership_alert.withdrawn.details_action',
+      action: MembershipAlertAction.ViewWithdrawal,
+    };
+  }
+
+  // pending and processing
+  const date = formatWithdrawalDate(refund.deadline);
+  return {
+    severity: BannerAlertSeverity.Info,
+    titleKey: 'pro_hub.membership_alert.withdrawn.title',
+    descriptionKey: date
+      ? 'pro_hub.membership_alert.withdrawn.pending_description'
+      : 'pro_hub.membership_alert.withdrawn.pending_description_no_date',
+    descriptionValues: {
+      amount,
+      reference: formatRefundReference(refund.id),
+      ...(date ? { date } : {}),
+    },
+    actionKey: 'pro_hub.membership_alert.withdrawn.details_action',
+    action: MembershipAlertAction.ViewWithdrawal,
   };
 };
 
@@ -225,6 +282,19 @@ export const getMembershipBannerModel = (
 ): MembershipBannerModel => {
   if (!subscription) {
     return UNAVAILABLE_MODEL;
+  }
+
+  // A withdrawn subscription is already canceled, so this comes first.
+  if (subscription.refund) {
+    return {
+      statusKind: MembershipStatusKind.Withdrawn,
+      statusKey: 'pro_hub.membership_status.deactivated',
+      iconColor:
+        subscription.refund.status === REFUND_STATUSES.FAILED
+          ? IconColor.ErrorDefault
+          : IconColor.PrimaryDefault,
+      alert: withdrawnAlert(subscription.refund),
+    };
   }
 
   if (subscription.status === SUBSCRIPTION_STATUSES.canceled) {

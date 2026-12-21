@@ -22,6 +22,10 @@ import { ApprovalTypes } from '../../../../core/RPCMethods/RPCMethodMiddleware';
 import { isProduction } from '../../../../util/environment';
 import { isConfirmedSubscriptionStatus } from '../../../../util/subscription/moneyAccountPlusStatus';
 import Logger from '../../../../util/Logger';
+import {
+  getSubscriptionApiErrorCode,
+  SUBSCRIPTION_API_ERROR_CODES,
+} from '../../../../util/subscription/subscriptionApiError';
 import { isUserRejectedError } from '../../../../util/errorHandling/isUserRejectedError';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
@@ -346,6 +350,13 @@ function getStartSubscriptionErrorMessage(error: Error): string {
         ? 'pro_subscription.join_error_geo_blocked'
         : 'pro_subscription.join_error_feature_disabled',
     );
+  }
+
+  if (
+    getSubscriptionApiErrorCode(error) ===
+    SUBSCRIPTION_API_ERROR_CODES.SUBSCRIPTION_REFUND_LIMIT_REACHED
+  ) {
+    return strings('pro_subscription.join_error_refund_limit');
   }
 
   const isInsufficientBalanceError =

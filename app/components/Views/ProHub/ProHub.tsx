@@ -46,6 +46,7 @@ import {
   hasPositiveEarnings,
 } from './ProHub.utils';
 import { MembershipAlertAction } from './components/MembershipBanner/MembershipBanner.utils';
+import { useOpenSocialSupport } from '../../UI/SocialFeed/hooks/useOpenSocialSupport';
 import { useMembershipBannerModel } from './hooks/useMembershipBannerModel';
 import { useResumeMembership } from './hooks/useResumeMembership';
 import { useOpenMembershipAddFunds } from './hooks/useOpenMembershipAddFunds';
@@ -92,6 +93,7 @@ const ProHub = () => {
   const isOffline = useNetworkTier() === 'NONE';
   const { model: membershipBanner, subscription } = useMembershipBannerModel();
   const { openAddFunds, isCheckingBalance } = useOpenMembershipAddFunds();
+  const openSupport = useOpenSocialSupport();
   const {
     totalFiatFormatted: moneyBalanceFormatted,
     lastKnownTotalFiatFormatted,
@@ -274,6 +276,12 @@ const ProHub = () => {
         case MembershipAlertAction.Renew:
           navigation.navigate(Routes.PRO_SUBSCRIPTION.ROOT);
           return;
+        case MembershipAlertAction.ViewWithdrawal:
+          navigation.navigate(Routes.PRO_HUB.WITHDRAWAL_RECEIPT);
+          return;
+        case MembershipAlertAction.ContactSupport:
+          openSupport();
+          return;
         case MembershipAlertAction.Resume:
           // A period-end cancel is still a membership, so the subscription
           // screen would send the user straight back. Uncancel here instead.
@@ -285,7 +293,7 @@ const ProHub = () => {
         }
       }
     },
-    [navigation, openAddFunds, resumeMembership, subscription],
+    [navigation, openAddFunds, openSupport, resumeMembership, subscription],
   );
 
   return (
