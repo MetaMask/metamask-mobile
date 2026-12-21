@@ -9,7 +9,7 @@ import {
 import { createP256DeviceKey } from '../auth/p256DeviceKey';
 import { KALSHI_AUTHENTICATION_PROFILE } from '../auth/venueAuthProfiles';
 import { getPredictApiUrl } from '../config/predictClusterUrls';
-import { createKalshiActivationClient } from './createKalshiActivationClient';
+import { createKalshiOnboardingClient } from './createKalshiOnboardingClient';
 
 jest.mock('../../../../util/analytics/analytics', () => ({
   analytics: { isEnabled: jest.fn() },
@@ -42,7 +42,7 @@ const getBearerToken = Engine.context.AuthenticationController
 const messengerCall = Engine.controllerMessenger.call as jest.Mock;
 const MockClient = KalshiOnboardingClient as unknown as jest.Mock;
 
-describe('createKalshiActivationClient', () => {
+describe('createKalshiOnboardingClient', () => {
   const sign = jest.fn(async (message: Uint8Array) => message);
 
   beforeEach(() => {
@@ -63,7 +63,7 @@ describe('createKalshiActivationClient', () => {
   });
 
   it('wires the predict API, the bearer and the device key into the client', async () => {
-    createKalshiActivationClient();
+    createKalshiOnboardingClient();
     const options = MockClient.mock
       .calls[0][0] as KalshiOnboardingClientOptions;
     const message = new Uint8Array([1, 2, 3]);
@@ -99,7 +99,7 @@ describe('createKalshiActivationClient', () => {
   it('passes a request-time analytics getter to the client', () => {
     jest.mocked(analytics.isEnabled).mockReset().mockReturnValue(false);
 
-    createKalshiActivationClient();
+    createKalshiOnboardingClient();
     const options = MockClient.mock
       .calls[0][0] as KalshiOnboardingClientOptions;
 

@@ -53,8 +53,10 @@ import type {
 import { TraceName } from '../../../../../util/trace';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
 import { KalshiUserDebugPanel } from '../../components/KalshiUserDebugPanel';
-import { useHomeKalshiActivationStatus } from '../../walletActivation';
-import { usePredictAccountReadiness } from '../../accountReadiness';
+import {
+  useKalshiOnboardingStatus,
+  usePredictAccountReadiness,
+} from '../../accountReadiness';
 import { useVenueActionGuard } from '../../venueRestrictions';
 import { HomeBalanceSlot } from './internal/HomeBalanceSlot';
 import {
@@ -589,7 +591,7 @@ const PredictHomeView = ({
   } = useVisibleSections({ keys: sectionKeys, scrollY });
   // Home owns the one onboarding status read; readiness and the activation
   // card both follow it.
-  const activationStatus = useHomeKalshiActivationStatus(venueId);
+  const activationStatus = useKalshiOnboardingStatus(venueId);
   const { refresh: refreshActivationStatus } = activationStatus;
   const refreshAccountStatus = useCallback(() => {
     refreshActivationStatus().catch(() => undefined);

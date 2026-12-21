@@ -1,24 +1,19 @@
 import { useCallback, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { selectIsSignedIn } from '../../../../selectors/identity';
-import { selectIsUnlocked } from '../../../../selectors/keyringController';
 import StorageWrapper from '../../../../store/storage-wrapper';
 import {
   getKalshiAccountReadiness,
-  recordKalshiOnboardingRead,
-  recordKalshiOnboardingStatus,
+  invalidateKalshiOnboardingStatus,
+  selectCanReadKalshiOnboarding,
   selectKalshiOnboardingStatusOwner,
+  useKalshiOnboardingCheck,
   useKalshiOnboardingState,
 } from '../accountReadiness';
 import { KALSHI_VENUE_ID } from '../adapters/remote/KalshiRemoteAdapter';
 import { getPredictCluster } from '../config/predictClusterUrls';
-import { resolveVenueAuthProfile } from '../config/predictConfig';
-import type { KalshiOnboardingState } from '../contracts/v1/onboarding';
 import { portfolioQueryFamilies } from '../queries/portfolioQueries';
-import { selectPredictConfig } from '../selectors/predictConfig';
 import type { PredictVenueId } from '../types';
-import { readKalshiAccount } from '../walletActivation/readKalshiAccount';
 
 const ownerKey = ['predict.kalshi.portfolioOwner'];
 
@@ -52,19 +47,13 @@ const usePortfolioOwner = (key: string, active: boolean) => {
  * this hint to authorize trading. The activation flow owns that decision. */
 export const useWalletHomePortfolioAccess = (venueId?: PredictVenueId) => {
   const owner = useSelector(selectKalshiOnboardingStatusOwner);
-  const config = useSelector(selectPredictConfig);
-  const signedIn = useSelector(selectIsSignedIn);
-  const unlocked = useSelector(selectIsUnlocked);
+  const canReadOnboarding = useSelector(selectCanReadKalshiOnboarding);
   const { step, onboardingState, recordedState, read } =
     useKalshiOnboardingState();
   const kycState = step ? onboardingState : recordedState;
   const readiness = getKalshiAccountReadiness(kycState);
   const canCheck = Boolean(
-    venueId === KALSHI_VENUE_ID &&
-      owner &&
-      signedIn &&
-      unlocked &&
-      resolveVenueAuthProfile(config),
+    venueId === KALSHI_VENUE_ID && owner && canReadOnboarding,
   );
   const needsCheck = canCheck && readiness === 'unknown' && read !== 'reading';
   const cluster = getPredictCluster();
@@ -72,40 +61,17 @@ export const useWalletHomePortfolioAccess = (venueId?: PredictVenueId) => {
   // hint even after a reset has already cleared the entire query client.
   const key = `predict.kalshi.account.${cluster}`;
   const sameOwner = usePortfolioOwner(`${key}.${owner}`, canCheck);
-  const check = useQuery<KalshiOnboardingState>({
-    queryKey: [
-      'predict.kalshi.account',
-      cluster,
-      needsCheck ? owner : null,
-      step?.id,
-    ],
-    queryFn: async ({ signal }) => readKalshiAccount(signal),
+  const check = useKalshiOnboardingCheck({
     enabled: needsCheck,
-    retry: false,
-    staleTime: 60_000,
-    gcTime: 0,
-    // Authenticated reads wait for unlock through `canCheck`, including focus
-    // events published before React commits a lock.
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
+    owner,
+    stepId: step?.id,
   });
-
-  const inconsistent = check.data === 'inconsistent';
-  const checkedState = inconsistent ? undefined : check.data;
-  useEffect(() => {
-    if (!needsCheck || !owner) return;
-    if (checkedState !== undefined) {
-      recordKalshiOnboardingStatus(owner, checkedState);
-    } else if (check.isError || inconsistent) {
-      recordKalshiOnboardingRead(owner, 'failed');
-    }
-  }, [check.isError, inconsistent, checkedState, needsCheck, owner]);
 
   const confirmed =
     readiness === 'unknown'
-      ? checkedState === undefined
+      ? check.checkedState === undefined
         ? undefined
-        : checkedState === 'active'
+        : check.checkedState === 'active'
       : readiness === 'ready';
   const saved = canCheck ? StorageWrapper.getItemSync(key) : null;
   const prefix = `${owner}:`;
@@ -132,13 +98,13 @@ export const useWalletHomePortfolioAccess = (venueId?: PredictVenueId) => {
     canCheck &&
     confirmed === undefined &&
     hint !== 'false' &&
-    (read === 'reading' || check.isFetching || check.isPaused);
-  const refreshAccount = needsCheck ? check.refetch : undefined;
+    (read === 'reading' || check.isChecking);
+  const refreshAccount = check.refetch;
   const recheckRefusal = useCallback(() => {
     if (!canCheck) return;
     // Only an explicit account refusal contradicts a previous activation.
     // Dropping it enables the shared lookup for every mounted observer.
-    if (readiness === 'ready') recordKalshiOnboardingStatus(owner, undefined);
+    if (readiness === 'ready') invalidateKalshiOnboardingStatus(owner);
     else refreshAccount?.({ cancelRefetch: false }).catch(() => undefined);
   }, [canCheck, owner, readiness, refreshAccount]);
   return {

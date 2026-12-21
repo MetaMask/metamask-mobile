@@ -7,7 +7,7 @@ import { KalshiOnboardingClient } from '../adapters/remote/KalshiOnboardingClien
 import { createP256DeviceKey } from '../auth/p256DeviceKey';
 import { KALSHI_AUTHENTICATION_PROFILE } from '../auth/venueAuthProfiles';
 
-export const createKalshiActivationClient = (): KalshiOnboardingClient =>
+export const createKalshiOnboardingClient = (): KalshiOnboardingClient =>
   new KalshiOnboardingClient({
     baseUrl: getPredictApiUrl(),
     clientVersion: packageJSON.version,

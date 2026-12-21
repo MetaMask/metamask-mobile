@@ -10,13 +10,13 @@ import type { NetworkTier } from '../../../../util/deviceCapability/types';
 import {
   getKalshiOnboardingStatusSnapshot,
   resetKalshiOnboardingStatusForTesting,
-} from '../accountReadiness';
+} from './accountReadiness';
 import {
   ACTIVATION_STATUS_READ_TIMEOUT_MS,
   MAX_ACTIVATION_POLL_DURATION_MS,
   MAX_ACTIVATION_POLL_FAILURES,
   useKalshiActivationStatus,
-} from './useKalshiActivationStatus';
+} from './useKalshiOnboardingStatus';
 
 let mockIsFocused = true;
 

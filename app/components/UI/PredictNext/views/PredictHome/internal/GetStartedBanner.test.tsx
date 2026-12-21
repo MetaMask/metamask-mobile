@@ -15,11 +15,11 @@ import { PredictHomeTestIds } from '../PredictHome.testIds';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
 import { resetPredictAccountSetupForTesting } from '../../../analytics/accountSetup';
 import { resetPredictSessionForTesting } from '../../../analytics/predictSession';
+import type { KalshiOnboardingStatusRead } from '../../../accountReadiness';
 import type {
   KalshiActivationSetup,
   useKalshiActivationSetup,
-} from '../../../walletActivation/useKalshiActivationSetup';
-import type { KalshiActivationStatusRead } from '../../../walletActivation/useKalshiActivationStatus';
+} from '../../../walletActivation';
 import { createEngineStateHarness } from '../../../../../../../tests/component-view/helpers/createEngineStateHarness';
 import { KALSHI_BANNER_FIRST_READ_TIMEOUT_MS } from '../../../../KYC/Kalshi/kalshiBannerState';
 import { GetStartedBanner } from './GetStartedBanner';
@@ -28,19 +28,18 @@ const mockNavigate = jest.fn();
 
 let mockSetup: KalshiActivationSetup | undefined;
 
-jest.mock('../../../walletActivation/useKalshiActivationSetup', () => ({
-  useKalshiActivationSetup: (): ReturnType<typeof useKalshiActivationSetup> =>
-    mockSetup
-      ? { status: 'ready', setup: mockSetup }
-      : { status: 'unavailable' },
-}));
-
 // The activation card's own behaviour is covered on its own; here only which
 // card Home shows matters.
-jest.mock('../../../walletActivation/KalshiWalletActivationCard', () => {
+jest.mock('../../../walletActivation', () => {
   const { createElement } = jest.requireActual('react');
   const { View } = jest.requireActual('react-native');
   return {
+    useKalshiActivationSetup: (): ReturnType<
+      typeof useKalshiActivationSetup
+    > =>
+      mockSetup
+        ? { status: 'ready', setup: mockSetup }
+        : { status: 'unavailable' },
     KalshiWalletActivationCard: () =>
       createElement(View, { testID: 'kalshi-wallet-activation-card' }),
   };
@@ -100,7 +99,7 @@ const controller = Engine.context.VendorOnboardingController as unknown as {
 const runAction = (_: string, action: () => void) => action();
 const mockGuard = jest.fn(runAction);
 
-const activeStatus: KalshiActivationStatusRead = {
+const activeStatus: KalshiOnboardingStatusRead = {
   status: 'active',
   source: 'focus',
   refresh: jest.fn(),
@@ -119,7 +118,7 @@ const activationSetup: KalshiActivationSetup = {
 
 const banner = (
   setupGuard = { guard: mockGuard },
-  activationStatus: KalshiActivationStatusRead = activeStatus,
+  activationStatus: KalshiOnboardingStatusRead = activeStatus,
 ) => (
   <GetStartedBanner
     setupGuard={setupGuard}
@@ -131,7 +130,7 @@ const ACTIVATION_CARD = 'kalshi-wallet-activation-card';
 
 /** Home once kyc-api says the identity is verified, with `dismissed` closed. */
 const renderVerified = (
-  activationStatus: KalshiActivationStatusRead,
+  activationStatus: KalshiOnboardingStatusRead,
   dismissed: string[] = [],
 ) =>
   renderWithProvider(banner(undefined, activationStatus), {
@@ -509,7 +508,7 @@ describe('GetStartedBanner', () => {
   });
 
   describe('while the payout wallet is not active', () => {
-    const approvedStatus: KalshiActivationStatusRead = {
+    const approvedStatus: KalshiOnboardingStatusRead = {
       ...activeStatus,
       status: 'approved',
     };

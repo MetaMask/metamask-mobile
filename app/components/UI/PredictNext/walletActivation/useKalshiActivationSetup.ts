@@ -5,12 +5,11 @@ import {
   selectEvmAddress,
   selectInternalEvmAccounts,
 } from '../../../../selectors/accountsController';
-import { selectIsSignedIn } from '../../../../selectors/identity';
-import { selectIsUnlocked } from '../../../../selectors/keyringController';
+import {
+  createKalshiOnboardingClient,
+  selectCanReadKalshiOnboarding,
+} from '../accountReadiness';
 import { KALSHI_VENUE_ID } from '../adapters/remote/KalshiRemoteAdapter';
-import { resolveVenueAuthProfile } from '../config/predictConfig';
-import { selectPredictConfig } from '../selectors/predictConfig';
-import { createKalshiActivationClient } from './createKalshiActivationClient';
 import type { KalshiPayoutDestinationMode } from './kalshiPayoutDestination';
 import type { KalshiActivationApi } from './useKalshiWalletActivation';
 import { useKalshiPayoutDestinationMode } from './useKalshiPayoutDestinationMode';
@@ -34,9 +33,7 @@ type ActivationSetupResult =
  * request offers a retry. Missing account data cannot be fixed by a refetch.
  */
 export const useKalshiActivationSetup = (): ActivationSetupResult => {
-  const config = useSelector(selectPredictConfig);
-  const signedIn = useSelector(selectIsSignedIn);
-  const unlocked = useSelector(selectIsUnlocked);
+  const canReadOnboarding = useSelector(selectCanReadKalshiOnboarding);
   const accounts = useSelector(selectInternalEvmAccounts);
   const selectedAddress = useSelector(selectEvmAddress);
   const destination = useKalshiPayoutDestinationMode(KALSHI_VENUE_ID);
@@ -50,15 +47,9 @@ export const useKalshiActivationSetup = (): ActivationSetupResult => {
       : account
         ? toChecksumHexAddress(account.address)
         : undefined;
-  const enabled = Boolean(
-    resolveVenueAuthProfile(config) &&
-      signedIn &&
-      unlocked &&
-      mode &&
-      walletAddress,
-  );
+  const enabled = Boolean(canReadOnboarding && mode && walletAddress);
   const client = useMemo(
-    () => (enabled ? createKalshiActivationClient() : undefined),
+    () => (enabled ? createKalshiOnboardingClient() : undefined),
     [enabled],
   );
   if (destination.status !== 'ready') {

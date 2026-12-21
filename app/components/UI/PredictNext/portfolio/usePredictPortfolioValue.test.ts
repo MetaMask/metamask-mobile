@@ -12,10 +12,10 @@ import {
   recordKalshiOnboardingStatus,
   resetKalshiOnboardingStatusForTesting,
 } from '../accountReadiness';
-import { readKalshiAccount } from '../walletActivation/readKalshiAccount';
+import { KalshiOnboardingClient } from '../adapters/remote/KalshiOnboardingClient';
 import { PredictError, PredictErrorCode } from '../errors';
 import { KALSHI_STATIC_VENUE_CATALOG } from '../contracts/v1/fixtures/kalshiVenueCatalog';
-import type { KalshiOnboardingState } from '../contracts/v1/onboarding';
+import type { KalshiOnboardingStatus } from '../contracts/v1/onboarding';
 import { usePredictPortfolio } from '../../Predict/hooks/usePredictPortfolio';
 import {
   markPolymarketEdgeBlocked,
@@ -88,8 +88,7 @@ jest.mock(
   }),
 );
 
-jest.mock('../walletActivation/readKalshiAccount');
-const mockAccount = jest.mocked(readKalshiAccount);
+let mockAccount: jest.SpyInstance;
 const owner = 'test-primary';
 const walletState = (step?: string, id = owner, isUnlocked = true) => ({
   engine: {
@@ -247,6 +246,7 @@ const refreshSummary = async (client: QueryClient) =>
 describe('usePredictPortfolioValue', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockAccount = jest.spyOn(KalshiOnboardingClient.prototype, 'getStatus');
     resetPolymarketEdgeBlockedForTesting();
     resetKalshiOnboardingStatusForTesting();
     jest.mocked(StorageWrapper.setItem).mockResolvedValue(undefined);
@@ -260,6 +260,7 @@ describe('usePredictPortfolioValue', () => {
   });
 
   afterEach(() => {
+    mockAccount.mockRestore();
     resetPolymarketEdgeBlockedForTesting();
   });
 
@@ -330,8 +331,8 @@ describe('usePredictPortfolioValue', () => {
       it('loads a returning account without visiting Predict and hides its cached total for another wallet', async () => {
         mockReduxState = walletState(undefined, 'returning');
         mockAccount
-          .mockResolvedValueOnce('active')
-          .mockResolvedValueOnce('none');
+          .mockResolvedValueOnce({ state: 'active' })
+          .mockResolvedValueOnce({ state: 'none' });
         mockMessengerCall.mockResolvedValue(KALSHI_SUMMARY);
         const { result, rerender } = renderValue();
         expectNothingRead();
@@ -355,7 +356,7 @@ describe('usePredictPortfolioValue', () => {
           .mockReturnValue('signed-out:false');
         mockAccount
           .mockReturnValueOnce(new Promise(() => undefined))
-          .mockResolvedValueOnce('active');
+          .mockResolvedValueOnce({ state: 'active' });
         mockMessengerCall.mockResolvedValueOnce(KALSHI_SUMMARY);
         const { result, rerender } = renderValue();
         expect(mockAccount).not.toHaveBeenCalled();
@@ -363,10 +364,10 @@ describe('usePredictPortfolioValue', () => {
         rerender(undefined);
         expect(result.current.status).toBe('unavailable');
         expectNothingRead();
-        const [signal] = mockAccount.mock.calls[0];
+        const signal = mockAccount.mock.calls[0][0]?.signal;
         mockReduxState = walletState(undefined, 'new-wallet');
         rerender(undefined);
-        expect(signal.aborted).toBe(true);
+        expect(signal?.aborted).toBe(true);
         await waitFor(() => expect(result.current.valueUsd).toBe(168.13));
         expect(mockMessengerCall).toHaveBeenCalledTimes(1);
       });
@@ -385,7 +386,7 @@ describe('usePredictPortfolioValue', () => {
         jest
           .mocked(StorageWrapper.getItemSync)
           .mockReturnValue('remembered:true');
-        mockAccount.mockResolvedValueOnce('inconsistent');
+        mockAccount.mockResolvedValueOnce({ state: 'inconsistent' });
         mockMessengerCall.mockResolvedValueOnce(KALSHI_SUMMARY);
         const { result } = renderValue();
         await waitFor(() => expect(result.current.valueUsd).toBe(168.13));
@@ -411,7 +412,7 @@ describe('usePredictPortfolioValue', () => {
         jest
           .mocked(StorageWrapper.getItemSync)
           .mockReturnValue('remembered:true');
-        const accountCheck = createDeferredPromise<KalshiOnboardingState>();
+        const accountCheck = createDeferredPromise<KalshiOnboardingStatus>();
         mockAccount.mockReturnValueOnce(accountCheck.promise);
         mockMessengerCall.mockRejectedValueOnce(new Error('signing failed'));
         const client = createClient();
@@ -419,7 +420,7 @@ describe('usePredictPortfolioValue', () => {
         expect(mockMessengerCall).toHaveBeenCalledTimes(1);
         await waitFor(() => expect(client.isFetching()).toBe(1));
         expect(result.current.status).toBe('loading');
-        act(() => accountCheck.resolve('none'));
+        act(() => accountCheck.resolve({ state: 'none' }));
         await waitFor(() => expect(result.current.status).toBe('unavailable'));
         expectSavedAccount('remembered:false');
       });
@@ -440,7 +441,7 @@ describe('usePredictPortfolioValue', () => {
         jest
           .mocked(StorageWrapper.getItemSync)
           .mockReturnValue(`${owner}:true`);
-        mockAccount.mockResolvedValueOnce('none');
+        mockAccount.mockResolvedValueOnce({ state: 'none' });
         mockMessengerCall
           .mockResolvedValueOnce(KALSHI_SUMMARY)
           .mockRejectedValueOnce(
@@ -491,7 +492,7 @@ describe('usePredictPortfolioValue', () => {
         PredictErrorCode.VENUE_ACCOUNT_NOT_ENABLED,
       ])('hides a %s refusal when there is no known balance', async (code) => {
         mockMessengerCall.mockRejectedValueOnce(PredictError.from(code));
-        mockAccount.mockResolvedValue('none');
+        mockAccount.mockResolvedValue({ state: 'none' });
         const { result } = renderValue();
         await waitFor(() => expect(result.current.status).toBe('unavailable'));
         expect(mockAccount).toHaveBeenCalledTimes(
@@ -571,7 +572,7 @@ describe('usePredictPortfolioValue', () => {
         const wasFocused = focusManager.isFocused();
         const wasOnline = onlineManager.isOnline();
         try {
-          mockAccount.mockResolvedValueOnce('none');
+          mockAccount.mockResolvedValueOnce({ state: 'none' });
           const { result, rerender } = renderValue();
           await waitFor(() =>
             expect(result.current).toEqual({ status: 'unavailable' }),
@@ -599,7 +600,7 @@ describe('usePredictPortfolioValue', () => {
 
       it('shares the cold start check and waits for activation before requesting a Summary', async () => {
         mockReduxState = walletState(undefined, 'new-owner');
-        mockAccount.mockResolvedValue('none');
+        mockAccount.mockResolvedValue({ state: 'none' });
         mockMessengerCall.mockResolvedValue(KALSHI_SUMMARY);
         const { result } = renderHook(
           () => [usePredictPortfolioValue(), usePredictPortfolioValue()],

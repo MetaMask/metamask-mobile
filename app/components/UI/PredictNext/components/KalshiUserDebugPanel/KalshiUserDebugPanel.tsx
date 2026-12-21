@@ -32,7 +32,7 @@ import {
   KalshiOnboardingHttpError,
   KalshiOnboardingPolicyError,
 } from '../../adapters/remote/KalshiOnboardingClient';
-import { createKalshiActivationClient } from '../../walletActivation/createKalshiActivationClient';
+import { createKalshiOnboardingClient } from '../../accountReadiness';
 import { resolveVenueAuthProfile } from '../../config/predictConfig';
 import { selectPredictConfig } from '../../selectors/predictConfig';
 import { KalshiUserDebugTestIds as TestIds } from './KalshiUserDebugPanel.testIds';
@@ -150,7 +150,7 @@ export const KalshiUserDebugPanel = (): React.ReactElement | null => {
       Engine.context.VendorOnboardingController.state.vendors[KALSHI_VENDOR];
     setKycStep(`${vendor?.step?.id ?? '—'} / ${vendor?.status ?? '—'}`);
     setVenueState(LOADING);
-    createKalshiActivationClient()
+    createKalshiOnboardingClient()
       .getStatus()
       .then((status) => setVenueState(describeVenueStatus(status)))
       .catch((error: unknown) => setVenueState(describeVenueError(error)));
