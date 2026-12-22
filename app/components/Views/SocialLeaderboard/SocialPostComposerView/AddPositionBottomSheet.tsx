@@ -25,6 +25,7 @@ import PositionRow from '../TraderProfileView/components/PositionRow';
 import { PositionRowSkeleton } from '../TraderProfileView/components/Skeletons';
 import { isPerpPosition } from '../../../UI/SocialFeed/utils/perp';
 import { AddPositionBottomSheetSelectorsIDs } from './AddPositionBottomSheet.testIds';
+import { isClosedPositionPastCommentCutoff } from './closedPositionCutoff';
 import HiddenPositionInfo from './HiddenPositionInfo';
 import { SocialEvent, useSocialScreenAnalytics } from '../analytics';
 import BottomSheetHeaderGlass from '../../../../component-library/components-temp/BottomSheetHeaderGlass';
@@ -68,14 +69,23 @@ const AddPositionBottomSheet: React.FC<AddPositionBottomSheetProps> = ({
     refetch,
   } = useTraderPositions(address);
 
+  // Hide closed positions older than the 3-hour server commentary cutoff (TSA-1739).
+  const eligibleClosedPositions = useMemo(
+    () =>
+      closedPositions.filter(
+        (position) => !isClosedPositionPastCommentCutoff(position),
+      ),
+    [closedPositions],
+  );
+
   const isLoading = tab === 'open' ? isLoadingOpen : isLoadingClosed;
-  const positions = tab === 'open' ? openPositions : closedPositions;
+  const positions = tab === 'open' ? openPositions : eligibleClosedPositions;
   const error = tab === 'open' ? openError : closedError;
   const bothEmpty =
     !isLoadingOpen &&
     !isLoadingClosed &&
     openPositions.length === 0 &&
-    closedPositions.length === 0;
+    eligibleClosedPositions.length === 0;
   const showPostEmptyCopy = tab === 'open' || bothEmpty;
   const isListEmpty = positions.length === 0;
   const showHiddenPositionLink =
@@ -168,7 +178,7 @@ const AddPositionBottomSheet: React.FC<AddPositionBottomSheetProps> = ({
   );
 
   const renderClosedList = () =>
-    closedPositions.map((position) => (
+    eligibleClosedPositions.map((position) => (
       <PositionRow
         key={position.positionId}
         position={position}

@@ -149,6 +149,12 @@ export const PERPS_TWAP_UI_CONFIG = {
   FillHistoryPageSize: TWAP_FILL_HISTORY_PAGE_SIZE,
 } as const;
 
+/** Funding countdown display clock. */
+export const FUNDING_COUNTDOWN_UI_CONFIG = {
+  /** How often the visible funding countdown text refreshes. */
+  FundingCountdownIntervalMs: 1000,
+} as const;
+
 export const CHASE_ORDER_UI_CONFIG = {
   RefreshIntervalMs: 1000,
   DiscoveryRetryMaxAttempts: 4,
@@ -552,3 +558,11 @@ export const PERPS_LIVE_TRADES_CONFIG = {
   AvatarSize: 40,
   AnimationDurationMs: 250,
 } as const;
+
+/**
+ * Headroom on the Pay With deposit quote for market orders, as a fraction of
+ * the deposit the order needs. That deposit follows the mark price, and each
+ * new amount makes Pay fetch a new quote and drop the current one. The quote
+ * is kept while it covers the deposit and the order inputs are unchanged.
+ */
+export const PAY_WITH_TOKEN_QUOTE_BUFFER = 0.01;

@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, fireEvent } from '@testing-library/react-native';
+import { render, fireEvent, act } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import PerpsCard from './PerpsCard';
 import Routes from '../../../../../constants/navigation/Routes';
@@ -155,6 +155,26 @@ describe('PerpsCard', () => {
       );
 
       expect(queryByTestId('compact-margin-tag')).not.toBeOnTheScreen();
+    });
+  });
+
+  describe('Press feedback', () => {
+    it('dims the row without a background when pressed', () => {
+      const { getByTestId } = render(
+        <PerpsCard position={mockPosition} testID="test-position-card" />,
+      );
+
+      act(() => {
+        fireEvent(getByTestId('test-position-card'), 'responderGrant', {
+          nativeEvent: { touches: [] },
+          persist: jest.fn(),
+        });
+      });
+
+      expect(getByTestId('test-position-card')).toHaveStyle({
+        backgroundColor: 'transparent',
+        opacity: 0.7,
+      });
     });
   });
 

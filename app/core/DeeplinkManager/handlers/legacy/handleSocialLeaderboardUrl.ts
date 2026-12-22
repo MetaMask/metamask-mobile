@@ -39,8 +39,8 @@ const parseInitialTab = (actionPath: string): SocialShellTab | undefined => {
  * - https://link.metamask.io/top-traders
  * - https://link.metamask.io/top-traders?tab=trending|following|leaderboard|live-trades
  *
- * `tab` is forwarded as `initialTab` only. Social V0 drops it; Social V1
- * opens that shell tab. A missing or unknown tab leaves V1 on trending.
+ * `tab` is forwarded as `initialTab` only. A missing or unknown tab leaves
+ * the shell on trending.
  */
 export const handleSocialLeaderboardUrl = ({
   actionPath = '',

@@ -36,7 +36,7 @@ import { createActiveABTestAssignment } from '../../../../../util/analytics/acti
 import { getHomepageBalanceColor } from './HomepageBalanceBreakdownHero';
 import { getSliceLabel } from './homepageBalanceBreakdown.constants';
 import { SLICE_ORDER } from '../../BalanceBreakdown/constants';
-import { collectiblesRoutes } from '../../../../UI/Collectibles/routeNames';
+import { collectiblesRoutes } from '#app/features/Collectibles/navigation';
 
 const mockNavigate = jest.fn();
 const mockNavigateToMoneyHome = jest.fn();

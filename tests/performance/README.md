@@ -799,6 +799,19 @@ What gets sent per scenario:
 - RC track-only tags when running release builds: `ci_build_variant`,
   `release_version`, `github_ref`, `github_run_id`, `tracking_mode=observe`
 
+#### Building Sentry widgets
+
+Per-step network spans (`e2e.performance.network.step_endpoint`) carry a plain
+boolean `api.chart` attribute that is `true` when the call is attributed to a
+timed step (`api.step.source:timed`, excluding `unattributed`, `pre_test`,
+`teardown`, `phase`, `network_only`, and `lifecycle`) AND `api.kind` is `app`
+or `snap`, and `false` otherwise. Use this 3-filter query for step-endpoint
+dashboard widgets:
+
+```text
+span.op:e2e.performance.network.step_endpoint transaction:"<test>" api.chart:true
+```
+
 ### RC performance tracking (observe-only)
 
 RC performance E2E is available through manual dispatch of

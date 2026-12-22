@@ -334,6 +334,14 @@ export type PredictVenueEnvironment =
  */
 export type PredictFeedKey = string;
 
+export interface PredictExploreSport {
+  id: string;
+  title: string;
+  feed: PredictFeedKey;
+  /** Only present when the venue serves this screen. */
+  screen?: string;
+}
+
 /** One tab of a Feed Screen: it shows the Feed its `feed` key names. */
 export interface PredictVenueFeedScreenTab {
   /** Kebab-case, unique within its screen: deep links select a tab by it. */
@@ -438,6 +446,7 @@ export interface PredictVenueCatalog {
   /** The Venue's Categories in display order, each named by its Feed key.
    * Every key is in `feeds`, and the Category opens on that Feed. */
   categories: readonly PredictFeedKey[];
+  exploreSports?: readonly PredictExploreSport[];
   searchSupported: boolean;
   /** The Venue's Feed Screens. Empty when the catalog serves none. */
   screens: readonly PredictVenueFeedScreen[];
@@ -614,6 +623,14 @@ export type PredictOrderReceiptStatus =
   | 'reconciliation_required'
   | 'needs_manual_review';
 
+/** Why the venue refused the Order. Usually sent with `rejected`, but the
+ * backend may attach it to other statuses (e.g. `needs_manual_review`). */
+export type PredictOrderRejectionCode =
+  | 'insufficient_balance'
+  | 'insufficient_position'
+  | 'market_closed'
+  | 'venue_rejected';
+
 /** Shared header of a committed Order's canonical result. One Order
  * produces exactly one Order Receipt, and repeated Commits of the same
  * `previewId` converge on it. Nullable fill fields are null until the
@@ -627,6 +644,9 @@ interface PredictOrderReceiptBase {
   marketId: PredictEntityId;
   side: PredictOutcomeSide;
   status: PredictOrderReceiptStatus;
+  /** The venue's reason. Usually set on `rejected`; other statuses may carry
+   * it too, so analytics reads it only on `rejected` receipts. */
+  rejectionCode?: PredictOrderRejectionCode;
   /** Contracts the committed Order Preview quoted; never zero, with at most
    * two decimals. */
   quotedContracts: number;

@@ -3,7 +3,7 @@ import type {
   VaultShareValuation,
   VaultShareValuationsResponse,
 } from '@metamask/money-account-api-data-service';
-import { hexToNumber, type Hex } from '@metamask/utils';
+import { hexToNumber, type Hex } from '@metamask/byte-utils';
 import { areAddressesEqual } from '../../../../util/address';
 import { MUSD_DECIMALS } from '../../Earn/constants/musd';
 import type {
