@@ -9,11 +9,17 @@ import React, {
 } from 'react';
 
 import { useNavigation } from '@react-navigation/native';
+import { useSelector } from 'react-redux';
 import { v4 as uuidv4 } from 'uuid';
 import { strings } from '../../../../../../locales/i18n';
 import Engine from '../../../../../core/Engine';
 import Routes from '../../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
+import {
+  recordKalshiOnboardingStatus,
+  selectKalshiOnboardingStatusOwner,
+  usePredictAccountReadiness,
+} from '../../accountReadiness';
 import { hasViewedPredictEvent } from '../../analytics/predictSession';
 import type { PredictOrderOriginComponent } from '../../analytics/sharedProperties';
 import { usePredictAnalytics } from '../../analytics/usePredictAnalytics';
@@ -23,6 +29,7 @@ import {
   canPerformVenueAction,
   useVenueCapabilities,
 } from '../../capabilities';
+import { getGameOutcomeLabel } from '../../events/game';
 import { formatThresholdLine } from '../../events/shared/formatting';
 import { PredictError, PredictErrorCode } from '../../errors';
 import { usePredictNextDepositAvailable } from '../../funding';
@@ -38,6 +45,7 @@ import { getEntryTitle, getOutcomeName } from '../../utils/entryCopy';
 import {
   isVenueBlocked,
   useVenueRestriction,
+  useVenueSwitchOffer,
   VenueUnavailableSheet,
 } from '../../venueRestrictions';
 
@@ -149,14 +157,25 @@ const orderOutcomeLabel = (
   market: PredictMarket,
   outcome: PredictOutcome,
 ): string => {
+  const label = getGameOutcomeLabel(outcome);
   const line = formatThresholdLine(market);
   return line
     ? strings('predict.market_groups.threshold_order_outcome', {
-        outcome: outcome.label,
+        outcome: label,
         line,
       })
-    : outcome.label;
+    : label;
 };
+
+/** The Outcome label the opposite-side note names a side with: the same
+ * game-outcome mapping as the sheet title, without its threshold line. */
+const orderOutcomeSideLabel = (
+  market: PredictMarket,
+  outcome: PredictOutcome,
+): string =>
+  formatThresholdLine(market)
+    ? outcome.label
+    : orderOutcomeLabel(market, outcome);
 
 /** Contracts available to sell from a Position's decimal share count: the
  * exact holding, in the venue's hundredths, so a fraction is never stranded. */
@@ -169,18 +188,32 @@ const createBuyOrderIntent = (
   event: PredictEvent,
   market: PredictMarket,
   outcome: PredictOutcome,
-): PredictOrderFlowIntent => ({
-  action: 'buy',
-  eventId: event.id,
-  venueId: event.venueId,
-  marketId: market.id,
-  side: outcome.side,
-  outcomeLabel: orderOutcomeLabel(market, outcome),
-  eventTitle: event.title,
-  eventImageUrl: event.imageUrl,
-  ...(event.category === undefined ? {} : { category: event.category }),
-  askPrice: outcome.askPrice,
-});
+): PredictOrderFlowIntent => {
+  const oppositeOutcome = market.outcomes.find(
+    (candidate) => candidate.side !== outcome.side,
+  );
+  return {
+    action: 'buy',
+    eventId: event.id,
+    venueId: event.venueId,
+    marketId: market.id,
+    side: outcome.side,
+    outcomeLabel: orderOutcomeLabel(market, outcome),
+    outcomeSideLabel: orderOutcomeSideLabel(market, outcome),
+    ...(oppositeOutcome === undefined
+      ? {}
+      : {
+          oppositeOutcomeSideLabel: orderOutcomeSideLabel(
+            market,
+            oppositeOutcome,
+          ),
+        }),
+    eventTitle: event.title,
+    eventImageUrl: event.imageUrl,
+    ...(event.category === undefined ? {} : { category: event.category }),
+    askPrice: outcome.askPrice,
+  };
+};
 
 const createCashOutIntent = (
   position: PredictPosition,
@@ -211,6 +244,8 @@ const createCashOutIntent = (
 type OrderFlowAdmission =
   | { status: 'pending' }
   | { status: 'admitted' }
+  | { status: 'refreshing' }
+  | { status: 'setup' }
   | {
       status: 'regionBlocked';
       attemptedAction: 'buy' | 'deposit';
@@ -224,7 +259,8 @@ type OrderFlowAdmission =
  * tear down an Order mid-commit; the backend authorizes the Commit anyway.
  * A buy the Venue's location rules block, for the whole Venue or for the
  * Event's Category, opens the unavailable sheet instead. Cash Out is never
- * blocked.
+ * blocked. A supported, allowed buy still needs a ready account, both here
+ * and at the final tap. Never tear down an in-flight Commit on a refresh.
  */
 const SupportedOrderFlowSheet = ({
   intent,
@@ -239,9 +275,19 @@ const SupportedOrderFlowSheet = ({
   const supported = canPerformVenueAction(capabilities, intent.action);
   const buyCategory = intent.action === 'buy' ? intent.category : undefined;
   const restriction = useVenueRestriction(intent.venueId, buyCategory);
+  const { readiness, check } = usePredictAccountReadiness(intent.venueId);
   const admit = (): OrderFlowAdmission => {
-    if (intent.action !== 'buy' || restriction.status === 'allowed') {
+    if (intent.action !== 'buy') {
       return { status: 'admitted' };
+    }
+    if (restriction.status === 'allowed') {
+      // Wait only for a running read. On a cold entry, setup starts the read.
+      if (check === 'checking') {
+        return { status: 'pending' };
+      }
+      return readiness === 'ready' && check === 'settled'
+        ? { status: 'admitted' }
+        : { status: 'setup' };
     }
     return restriction.scope === 'category'
       ? {
@@ -254,11 +300,24 @@ const SupportedOrderFlowSheet = ({
   const [admission, setAdmission] = useState<OrderFlowAdmission>(() =>
     supported ? admit() : { status: 'pending' },
   );
-  if (supported && admission.status === 'pending') {
-    setAdmission(admit());
+  if (
+    (supported && admission.status === 'pending') ||
+    admission.status === 'refreshing'
+  ) {
+    const next = admit();
+    if (next.status !== 'pending') {
+      setAdmission(next);
+    }
   }
   const rejected =
-    admission.status === 'pending' && capabilities.status !== 'loading';
+    admission.status === 'pending' &&
+    !supported &&
+    capabilities.status !== 'loading';
+  const { switchVenue } = useVenueSwitchOffer(intent.venueId);
+  const canSwitchVenue =
+    admission.status === 'regionBlocked' &&
+    admission.category === undefined &&
+    switchVenue !== undefined;
   const { reportBlocked } = useReportBlockedAction(intent.venueId);
   const trackedBlockRef = useRef(false);
   useEffect(() => {
@@ -267,13 +326,42 @@ const SupportedOrderFlowSheet = ({
       reportBlocked(
         PredictError.from(PredictErrorCode.GEO_BLOCKED),
         admission.attemptedAction,
-        { resolutionOffered: 'none' },
+        { resolutionOffered: canSwitchVenue ? 'switch_venue' : 'none' },
       );
     }
-  }, [admission, reportBlocked]);
+  }, [admission, canSwitchVenue, reportBlocked]);
   // The provider wraps the PredictNext stack, so the deposit is reached
   // through the Predict root route.
   const navigation = useNavigation<AppNavigationProp>();
+  const owner = useSelector(selectKalshiOnboardingStatusOwner);
+  const openSetup = useCallback(() => {
+    if (intent.action !== 'buy') {
+      return;
+    }
+    onClose();
+    navigation.navigate(Routes.PREDICT.ROOT, {
+      screen: PredictNextRoutes.KALSHI_ONBOARDING,
+      params: {
+        returnTo: {
+          venueId: intent.venueId,
+          eventId: intent.eventId,
+          titleSnapshot: intent.eventTitle,
+          marketId: intent.marketId,
+          side: intent.side,
+        },
+      },
+    });
+  }, [intent, navigation, onClose]);
+  useEffect(() => {
+    if (admission.status === 'setup') {
+      openSetup();
+    }
+  }, [admission.status, openSetup]);
+  const handleAccountRefusal = useCallback(() => {
+    // A venue refusal supersedes cached activation. Require a new status read.
+    recordKalshiOnboardingStatus(owner, undefined);
+    openSetup();
+  }, [openSetup, owner]);
   const canDeposit = usePredictNextDepositAvailable(intent.venueId);
   const isWholeVenueBlocked = isVenueBlocked(restriction);
   const openDepositScreen = useCallback(
@@ -307,7 +395,9 @@ const SupportedOrderFlowSheet = ({
     if (next.status === 'admitted') {
       return true;
     }
-    setAdmission(next);
+    // Keep the quote mounted while we wait. A successful refresh only
+    // re-enables submission; it never replays the user's tap.
+    setAdmission(next.status === 'pending' ? { status: 'refreshing' } : next);
     return false;
   };
 
@@ -326,7 +416,8 @@ const SupportedOrderFlowSheet = ({
       />
     );
   }
-  return admission.status === 'admitted' ? (
+  return admission.status === 'admitted' ||
+    admission.status === 'refreshing' ? (
     <PredictOrderFlowSheet
       intent={intent}
       analytics={analytics}
@@ -334,6 +425,9 @@ const SupportedOrderFlowSheet = ({
       onClose={onClose}
       onAddFunds={canDeposit ? openDeposit : undefined}
       guardCommit={guardCommit}
+      onSetupRequired={
+        intent.action === 'buy' ? handleAccountRefusal : undefined
+      }
     />
   ) : null;
 };

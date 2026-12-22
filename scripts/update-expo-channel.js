@@ -10,7 +10,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { RUNTIME_VERSION, UPDATE_URL } = require('../ota.config.js');
+const { RUNTIME_VERSION, PROJECT_ID, UPDATE_URL } = require('../ota.config.js');
 
 const VALID_ENVIRONMENTS = [
   'beta',
@@ -187,11 +187,47 @@ function loadCodeSigningConfiguration(environment) {
 }
 
 /**
- * Gets the configuration for a given environment
- * @returns {Object} - The configuration object with channel, runtimeVersion, and updatesEnabled
+ * Gets the configuration for a given environment.
+ * Performance and e2e builds explicitly disable Expo Updates so startup does
+ * not emit failing `u.expo.dev` requests during test runs. Non-production
+ * builds without a real EXPO_PROJECT_ID also disable updates instead of baking
+ * an empty/placeholder URL.
+ *
+ * @param {string} environment
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {Object | undefined}
  */
-function getConfigForEnvironment(environment) {
-  return CONFIG_MAP[environment];
+function getConfigForEnvironment(environment, env = process.env) {
+  const isPerfOrE2e =
+    env.IS_PERFORMANCE_TEST === 'true' || environment === 'e2e';
+  if (isPerfOrE2e) {
+    return {
+      channel: environment,
+      runtimeVersion: RUNTIME_VERSION,
+      updatesEnabled: false,
+      updateUrl: '',
+      checkAutomatically: 'NEVER',
+      fallbackToCacheTimeout: 0,
+    };
+  }
+
+  const baseConfig = CONFIG_MAP[environment];
+  if (!baseConfig) {
+    return undefined;
+  }
+
+  const projectId = (env.EXPO_PROJECT_ID ?? PROJECT_ID ?? '').trim();
+  if (!projectId && environment !== 'production') {
+    return {
+      ...baseConfig,
+      updatesEnabled: false,
+      updateUrl: '',
+    };
+  }
+
+  return projectId
+    ? { ...baseConfig, updateUrl: `https://u.expo.dev/${projectId}` }
+    : baseConfig;
 }
 
 /**
@@ -244,18 +280,20 @@ function updateAndroidManifest(
     );
   }
 
-  // Update or insert EXPO_UPDATE_URL
+  // Update or insert EXPO_UPDATE_URL when configured
   const updateUrlKey = EXPO_CONFIG_MAP.url.android;
-  if (content.includes(updateUrlKey)) {
-    content = content.replace(
-      /<meta-data android:name="expo\.modules\.updates\.EXPO_UPDATE_URL" android:value="[^"]*" \/>/g,
-      `<meta-data android:name="${updateUrlKey}" android:value="${updateUrl}" />`
-    );
-  } else {
-    content = content.replace(
-      /(\s*)<\/application>/,
-      `\n\t\t<meta-data android:name="${updateUrlKey}" android:value="${updateUrl}" />$1</application>`
-    );
+  if (updateUrl) {
+    if (content.includes(updateUrlKey)) {
+      content = content.replace(
+        /<meta-data android:name="expo\.modules\.updates\.EXPO_UPDATE_URL" android:value="[^"]*" \/>/g,
+        `<meta-data android:name="${updateUrlKey}" android:value="${updateUrl}" />`
+      );
+    } else {
+      content = content.replace(
+        /(\s*)<\/application>/,
+        `\n\t\t<meta-data android:name="${updateUrlKey}" android:value="${updateUrl}" />$1</application>`
+      );
+    }
   }
 
   // Update or insert EXPO_UPDATES_CHECK_ON_LAUNCH
@@ -379,18 +417,20 @@ function updatePlistFile(
     );
   }
 
-  // Update or insert EXUpdatesURL
+  // Update or insert EXUpdatesURL when configured
   const updateUrlKey = EXPO_CONFIG_MAP.url.ios;
-  if (content.includes(`<key>${updateUrlKey}</key>`)) {
-    content = content.replace(
-      new RegExp(`(<key>${updateUrlKey}<\\/key>\\s*<string>)[^<]*(<\\/string>)`),
-      `$1${updateUrl}$2`
-    );
-  } else {
-    content = content.replace(
-      /(\s*)<\/dict>\s*<\/plist>/,
-      `\n\t<key>${updateUrlKey}</key>\n\t<string>${updateUrl}</string>$1</dict>\n</plist>`
-    );
+  if (updateUrl) {
+    if (content.includes(`<key>${updateUrlKey}</key>`)) {
+      content = content.replace(
+        new RegExp(`(<key>${updateUrlKey}<\\/key>\\s*<string>)[^<]*(<\\/string>)`),
+        `$1${updateUrl}$2`
+      );
+    } else {
+      content = content.replace(
+        /(\s*)<\/dict>\s*<\/plist>/,
+        `\n\t<key>${updateUrlKey}</key>\n\t<string>${updateUrl}</string>$1</dict>\n</plist>`
+      );
+    }
   }
 
   // Update or insert EXUpdatesRequestHeaders.expo-channel-name

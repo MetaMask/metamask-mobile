@@ -3,7 +3,7 @@ import {
   type DelegationControllerMessenger,
 } from '@metamask/delegation-controller';
 import { getDeleGatorEnvironment } from '../../../Delegation';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { MessengerClientInitFunction } from '../../types';
 
 const getDelegationEnvironment = (chainId: Hex) =>

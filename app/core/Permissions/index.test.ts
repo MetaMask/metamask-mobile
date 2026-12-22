@@ -29,7 +29,9 @@ import {
   getPermittedCaipChainIds,
   removePermittedChain,
 } from '.';
-import { CaipAccountId, CaipChainId, Hex, Json } from '@metamask/utils';
+import { CaipAccountId, CaipChainId } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
+import { Json } from '@metamask/type-utils';
 
 jest.mock('../../util/Logger', () => ({
   log: jest.fn(),

@@ -1,0 +1,357 @@
+// Deep imports used only by app/shims (Metro resolves bare package to shim; src/ needs codegen).
+declare module 'react-native-safe-area-context/src/SafeAreaContext';
+declare module 'react-native-safe-area-context/src/SafeAreaView';
+declare module 'react-native-safe-area-context/src/InitialWindow';
+declare module 'react-native-safe-area-context/src/SafeArea.types';
+
+// This file contains type declarations for asset types.
+// Ex. This makes it so that when you import CloseIcon from './close-icon.svg, CloseIcon, will be detected as a React.FC component.
+declare module '*.mp4';
+
+declare module '@metamask/react-native-payments/lib/js/__mocks__';
+
+declare module '@keystonehq/ur-decoder' {
+  import { URDecoder } from '@ngraveio/bc-ur';
+
+  export class URRegistryDecoder extends URDecoder {}
+}
+
+declare module 'react-native-fade-in-image';
+
+declare module '*.svg' {
+  import { SvgProps } from 'react-native-svg';
+  const content: React.FC<SvgProps & { name: string }>;
+  export default content;
+}
+
+declare module 'images/image-icons' {
+  const content: { [key: string]: ImageSourcePropType };
+  export default content;
+}
+
+declare module '*.png' {
+  import { ImageSourcePropType } from 'react-native';
+  const content: ImageSourcePropType;
+  export default content;
+}
+
+declare module '@react-native-community/checkbox' {
+  import { CheckBoxProps } from '@react-native-community/checkbox';
+
+  const CheckBox: ComponentType<CheckBoxProps>;
+
+  /**
+   * @deprecated The `<CheckBox />` component has been deprecated in favor of `<Checkbox>` from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-design-system/blob/main/packages/design-system-react-native/src/components/Checkbox/README.md | Checkbox component}
+   *
+   * Please replace this component with the equivalent component from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-mobile/issues/6882 | Tracking issue}
+   */
+  export default CheckBox;
+}
+
+declare module 'react-native-vector-icons/Ionicons' {
+  import { IconProps } from 'react-native-vector-icons/Ionicons';
+
+  const IonicIcon: ComponentType<IconProps>;
+
+  /**
+   * @deprecated The `<IonicIcon />` component has been deprecated in favor of `<Icon>` from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-design-system/blob/main/packages/design-system-react-native/src/components/Icon/README.md | Icon component}
+   *
+   * Please replace this component with the equivalent component from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-mobile/issues/8110 | Tracking issue}
+   */
+  export default IonicIcon;
+}
+
+declare module 'react-native-vector-icons/FontAwesome' {
+  import { IconProps } from 'react-native-vector-icons/FontAwesome';
+
+  const FontAwesomeIcon: ComponentType<IconProps>;
+
+  /**
+   * @deprecated The `<FontAwesomeIcon />` component has been deprecated in favor of `<Icon>` from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-design-system/blob/main/packages/design-system-react-native/src/components/Icon/README.md | Icon component}
+   *
+   * Please replace this component with the equivalent component from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-mobile/issues/8111 | Tracking issue}
+   */
+  export default FontAwesomeIcon;
+}
+
+declare module 'react-native-vector-icons/AntDesign' {
+  import { IconProps } from 'react-native-vector-icons/AntDesign';
+
+  const AntDesignIcon: ComponentType<IconProps>;
+
+  /**
+   * @deprecated The `<AntDesignIcon />` component has been deprecated in favor of `<Icon>` from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-design-system/blob/main/packages/design-system-react-native/src/components/Icon/README.md | Icon component}
+   *
+   * Please replace this component with the equivalent component from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-mobile/issues/8112 | Tracking issue}
+   */
+  export default AntDesignIcon;
+}
+
+declare module 'react-native-vector-icons/MaterialCommunityIcons' {
+  import { IconProps } from 'react-native-vector-icons/MaterialCommunityIcons';
+
+  const MaterialCommunityIcons: ComponentType<IconProps>;
+  /**
+   * @deprecated The `<MaterialCommunityIconsIcon />` component has been deprecated in favor of `<Icon>` from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-design-system/blob/main/packages/design-system-react-native/src/components/Icon/README.md | Icon component}
+   *
+   * Please replace this component with the equivalent component from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-mobile/issues/8113 | Tracking issue}
+   */
+  export default MaterialCommunityIcons;
+}
+
+declare module 'react-native-vector-icons/Feather' {
+  import { IconProps } from 'react-native-vector-icons/Feather';
+
+  const FeatherIcon: ComponentType<IconProps>;
+
+  /**
+   * @deprecated The `<FeatherIcon />` component has been deprecated in favor of `<Icon>` from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-design-system/blob/main/packages/design-system-react-native/src/components/Icon/README.md | Icon component}
+   *
+   * Please replace this component with the equivalent component from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-mobile/issues/8114 | Tracking issue}
+   */
+  export default FeatherIcon;
+}
+
+declare module 'react-native-vector-icons/EvilIcons' {
+  import { IconProps } from 'react-native-vector-icons/EvilIcons';
+
+  const EvilIcons: ComponentType<IconProps>;
+
+  /**
+   * @deprecated The `<EvilIconsIcon />` component has been deprecated in favor of `<Icon>` from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-design-system/blob/main/packages/design-system-react-native/src/components/Icon/README.md | Icon component}
+   *
+   * Please replace this component with the equivalent component from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-mobile/issues/8115 | Tracking issue}
+   */
+  export default EvilIcons;
+}
+
+declare module 'react-native-vector-icons/SimpleLineIcons' {
+  import { IconProps } from 'react-native-vector-icons/SimpleLineIcons';
+
+  const SimpleLineIcons: ComponentType<IconProps>;
+
+  /**
+   * @deprecated The `<SimpleLineIconsIcon />` component has been deprecated in favor of `<Icon>` from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-design-system/blob/main/packages/design-system-react-native/src/components/Icon/README.md | Icon component}
+   *
+   * Please replace this component with the equivalent component from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-mobile/issues/8116 | Tracking issue}
+   */
+  export default SimpleLineIcons;
+}
+
+declare module 'react-native-vector-icons/MaterialIcons' {
+  import { IconProps } from 'react-native-vector-icons/MaterialIcons';
+
+  const MaterialIcons: ComponentType<IconProps>;
+
+  /**
+   * @deprecated The `<MaterialIconsIcon />` component has been deprecated in favor of `<Icon>` from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-design-system/blob/main/packages/design-system-react-native/src/components/Icon/README.md | Icon component}
+   *
+   * Please replace this component with the equivalent component from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-mobile/issues/8117 | Tracking issue}
+   */
+  export default MaterialIcons;
+}
+
+declare module 'react-native-vector-icons/FontAwesome5' {
+  import { IconProps } from 'react-native-vector-icons/FontAwesome5';
+
+  const FontAwesome5: ComponentType<IconProps>;
+
+  /**
+   * @deprecated The `<FontAwesome5Icon />` component has been deprecated in favor of `<Icon>` from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-design-system/blob/main/packages/design-system-react-native/src/components/Icon/README.md | Icon component}
+   *
+   * Please replace this component with the equivalent component from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-mobile/issues/8118 | Tracking issue}
+   */
+  export default FontAwesome5;
+}
+
+declare module 'react-native-vector-icons/Octicons' {
+  import { IconProps } from 'react-native-vector-icons/Octicons';
+
+  const Octicons: ComponentType<IconProps>;
+
+  /**
+   * @deprecated The `<OcticonsIcon />` component has been deprecated in favor of `<Icon>` from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-design-system/blob/main/packages/design-system-react-native/src/components/Icon/README.md | Icon component}
+   *
+   * Please replace this component with the equivalent component from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-mobile/issues/8119 | Tracking issue}
+   */
+  export default Octicons;
+}
+
+declare module 'react-native-vector-icons/Entypo' {
+  import { IconProps } from 'react-native-vector-icons/Entypo';
+
+  const Entypo: ComponentType<IconProps>;
+
+  /**
+   * @deprecated The `<EntypoIcon />` component has been deprecated in favor of `<Icon>` from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-design-system/blob/main/packages/design-system-react-native/src/components/Icon/README.md | Icon component}
+   *
+   * Please replace this component with the equivalent component from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-mobile/issues/8120 | Tracking issue}
+   */
+  export default Entypo;
+}
+
+declare module 'react-native-vector-icons/Foundation' {
+  import { IconProps } from 'react-native-vector-icons/Foundation';
+
+  const Foundation: ComponentType<IconProps>;
+
+  /**
+   * @deprecated The `<FoundationIcon />` component has been deprecated in favor of `<Icon>` from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-design-system/blob/main/packages/design-system-react-native/src/components/Icon/README.md | Icon component}
+   *
+   * Please replace this component with the equivalent component from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-mobile/issues/8121 | Tracking issue}
+   */
+  export default Foundation;
+}
+
+declare module 'react-native-vector-icons/Fontisto' {
+  import { IconProps } from 'react-native-vector-icons/Fontisto';
+
+  const Fontisto: ComponentType<IconProps>;
+
+  /**
+   * @deprecated The `<FontistoIcon />` component has been deprecated in favor of `<Icon>` from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-design-system/blob/main/packages/design-system-react-native/src/components/Icon/README.md | Icon component}
+   *
+   * Please replace this component with the equivalent component from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-mobile/issues/8122 | Tracking issue}
+   */
+  export default Fontisto;
+}
+
+declare module 'react-native-vector-icons/Zocial' {
+  import { IconProps } from 'react-native-vector-icons/Zocial';
+
+  const Zocial: ComponentType<IconProps>;
+
+  /**
+   * @deprecated The `<ZocialIcon />` component has been deprecated in favor of `<Icon>` from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-design-system/blob/main/packages/design-system-react-native/src/components/Icon/README.md | Icon component}
+   *
+   * Please replace this component with the equivalent component from `@metamask/design-system-react-native`.
+   *
+   * @see {@link https://github.com/MetaMask/metamask-mobile/issues/8123 | Tracking issue}
+   */
+  export default Zocial;
+}
+
+declare module '@metamask/react-native-actionsheet' {
+  const ActionSheet;
+  export default ActionSheet;
+}
+
+declare module '@metamask/react-native-search-api';
+
+declare module 'react-native-progress/Bar' {
+  import { BarPropTypes } from 'react-native-progress';
+  import React from 'react';
+
+  export default class ProgressBar extends React.Component<BarPropTypes> {}
+}
+
+declare module '@sumsub/react-native-mobilesdk-module';
+
+declare module '@tommasini/react-native-scrollable-tab-view';
+declare module '@tommasini/react-native-scrollable-tab-view/DefaultTabBar';
+
+declare module '@veriff/react-native-sdk' {
+  interface VeriffResult {
+    status: string;
+    error?: string;
+  }
+
+  interface VeriffFontConfig {
+    regular?: string;
+    medium?: string;
+    bold?: string;
+  }
+
+  export interface VeriffBranding {
+    logo?: string | { uri: string };
+    background?: string;
+    onBackground?: string;
+    onBackgroundSecondary?: string;
+    onBackgroundTertiary?: string;
+    primary?: string;
+    onPrimary?: string;
+    secondary?: string;
+    onSecondary?: string;
+    outline?: string;
+    cameraOverlay?: string;
+    onCameraOverlay?: string;
+    error?: string;
+    success?: string;
+    buttonRadius?: number;
+    iOSFont?: VeriffFontConfig;
+    androidFont?: VeriffFontConfig;
+  }
+
+  interface VeriffConfig {
+    sessionUrl: string;
+    branding?: VeriffBranding;
+  }
+
+  interface VeriffSdkModule {
+    launchVeriff(config: VeriffConfig): Promise<VeriffResult>;
+    statusDone: string;
+    statusCanceled: string;
+    statusError: string;
+  }
+
+  const VeriffSdk: VeriffSdkModule;
+  export default VeriffSdk;
+}

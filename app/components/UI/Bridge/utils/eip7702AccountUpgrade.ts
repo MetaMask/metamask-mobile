@@ -3,7 +3,7 @@ import {
   TransactionEnvelopeType,
   type TransactionParams,
 } from '@metamask/transaction-controller';
-import { isStrictHexString, type Hex } from '@metamask/utils';
+import { isStrictHexString, type Hex } from '@metamask/byte-utils';
 
 import Engine from '../../../../core/Engine';
 import { accountSupports7702 } from '../../../../util/transactions/account-supports-7702';

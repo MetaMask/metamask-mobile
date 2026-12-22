@@ -616,10 +616,8 @@ export type RootStackParamList = {
 
   // Hardware wallet routes
   ConnectHardwareWalletFlow: undefined;
-  SelectHardwareWallet: undefined;
   ConnectQRHardwareFlow: { hideMarketingContent?: boolean } | undefined;
   ConnectLedgerFlow: undefined;
-  LedgerConnect: undefined;
   LedgerMessageSignModal: LedgerMessageSignModalParams | undefined;
   LedgerTransactionModal: LedgerTransactionModalParams | undefined;
   QRSigningTransactionModal: undefined;

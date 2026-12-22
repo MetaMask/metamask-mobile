@@ -1,5 +1,7 @@
+import BigNumber from 'bignumber.js';
 import type { PredictAccountReadinessView } from '../../../accountReadiness';
 import { PredictError, PredictErrorCode } from '../../../errors';
+import type { PredictPortfolioSummary } from '../../../types';
 
 /**
  * What Home's portfolio block shows, from Account Readiness alone:
@@ -11,6 +13,10 @@ import { PredictError, PredictErrorCode } from '../../../errors';
  * account.
  *
  * A regional block replaces the balance on its own, whatever the mode.
+ *
+ * Money wins over readiness: an account that holds any value is `ready`
+ * whatever its readiness says, so a wrong KYC or onboarding answer never
+ * hides the user's funds or the actions to reach them.
  */
 export type HomePortfolioMode =
   | 'ready'
@@ -19,17 +25,18 @@ export type HomePortfolioMode =
   | 'setup'
   | 'ineligible';
 
-export const getHomePortfolioMode = ({
-  readiness,
-  check,
-}: PredictAccountReadinessView): HomePortfolioMode => {
-  if (readiness === 'ready') {
+export const getHomePortfolioMode = (
+  { readiness, check }: PredictAccountReadinessView,
+  { holdsFunds = false }: { holdsFunds?: boolean } = {},
+): HomePortfolioMode => {
+  if (readiness === 'ready' || holdsFunds) {
     return 'ready';
   }
   if (readiness === 'ineligible') {
     return 'ineligible';
   }
   switch (check) {
+    case 'idle':
     case 'checking':
       return 'checking';
     case 'failed':
@@ -39,6 +46,13 @@ export const getHomePortfolioMode = ({
       return 'setup';
   }
 };
+
+/**
+ * Whether the Portfolio Summary holds any value: cash, Positions or Claims.
+ * Its `totalValue` sums all three.
+ */
+export const holdsFunds = (summary?: PredictPortfolioSummary): boolean =>
+  summary !== undefined && new BigNumber(summary.totalValue).isGreaterThan(0);
 
 /** The values Predict Home Viewed's `balance_state` schema accepts. */
 export type HomeBalanceState = 'ready' | 'loading' | 'error' | 'geo_blocked';

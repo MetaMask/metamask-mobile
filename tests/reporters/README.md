@@ -59,7 +59,7 @@ Turns a scenario's captured network log into `ApiCallsSummary`: `total`, `unique
 Calls are attributed to named windows from three sources, tagged `api.step.source`:
 
 - `timed`: measured steps (the timers recorded in `metrics.steps`).
-- `network_only`: window-only timers, `new TimerHelper(name, undefined, platform, { networkOnly: true })`. They have no threshold and no overhead subtraction, and `PerformanceTracker.addTimer` routes them to `metrics.networkWindows` instead of `steps`, so they never appear in timing measurements, spans, reports, quality gates or the total. Use them to attribute requests fired before a thresholded timer starts: `start()` before the action and `stop()` after, or `measureTransition(timer, tap, ready)` to start before the tap. The swap specs use this for `type amount → quote shown`, because the thresholded quote timer starts after the keypad is dismissed and would miss the `getQuoteStream` call.
+- `network_only`: window-only timers, `new TimerHelper(name, undefined, platform, { networkOnly: true })`. They have no threshold and no overhead subtraction, and `PerformanceTracker.addTimer` routes them to `metrics.networkWindows` instead of `steps`, so they never appear in timing measurements, spans, reports, quality gates or the total. Use them to attribute requests fired before a thresholded timer starts: `start()` before the action and `stop()` after, or `measureTransition(timer, tap, ready)` to start before the tap. The swap specs use this for `Type amount → Quote shown`, because the thresholded quote timer starts after the keypad is dismissed and would miss the `getQuoteStream` call.
 - `phase`: harness phases from the `appium-phase-timings` attachment (`windows`: absolute start/end per phase, e.g. `login`, `login_app_ready`, `login_wallet_home`, `interrupting_screens_recovery`, `test_body`), named `phase:<name>`. No spec changes needed.
 
 Each call is assigned by its HAR `startedDateTime` against a window's `[startedAt, endedAt]` (epoch ms, from `TimerHelper.getWindow()`); the rest go to `unattributed`. Precedence is strict, so a call is counted once: `during` (inside the window; all sources compete and the shortest window wins, then the latest start, then list order timed > network_only > phase, so a specific step beats the broad `test_body` phase) > pre-roll (up to 750 ms before a timed or network-only start, counted as `during`) > `after` (up to 5 s after a timed or network-only end; a next window's `during` or pre-roll outranks it) > the containing phase. Phases get no pre-roll or `after`, and a phase never swallows a step's pre-roll or `after` calls. `after` calls are summarized and published separately (`api.step.phase` = `during` | `after`, `none` for `unattributed`) so `during` counts stay clean.
@@ -70,7 +70,17 @@ When a test is retried, each attempt leaves a session. The metrics carry the `se
 
 Every endpoint carries `api.kind`: `app`, `preflight` (OPTIONS), `test_infra` (local mock server `localhost` / `10.0.2.2` on port 8000, `health-check` on local hosts) or `telemetry` (`*.ingest.sentry.io`, `clients2.google.com`); only obvious cases are labelled, everything else is `app`. The summary has app-only totals (`app`), and top endpoints list `app` first so noise cannot crowd them out.
 
-Sentry gets `e2e.performance.network.step` (`api.step`, `api.step.phase`, `api.step.source`, `api.step.requests`, `api.step.requests.app`, `api.step.failed`) and `e2e.performance.network.step_endpoint` (top 10 per step and phase: `api.step`, `api.step.phase`, `api.step.source`, `api.step_endpoint` = `<step> | <METHOD> <endpoint>` (`<step> (after)` for the after phase), `api.method`, `api.kind`, `api.endpoint`, `api.endpoint.requests`, description `[<step>] <METHOD> <endpoint>`), plus the `api_step_attribution` tag. Recommended filters: `api_step_attribution:ok api.step.phase:during api.kind:app`, plus `api.step.source:timed` (or `network_only`) to leave out the broad `phase:` windows.
+Sentry gets `e2e.performance.network.step` (`api.step`, `api.step.phase`, `api.step.source`, `api.chart`, `api.step.requests`, `api.step.requests.app`, `api.step.failed`) and `e2e.performance.network.step_endpoint` (all endpoints per step and phase: `api.step`, `api.step.phase`, `api.step.source`, `api.step_endpoint` = `<step> | <METHOD> <endpoint>` (`<step> (after)` for the after phase), `api.method`, `api.kind`, `api.endpoint`, `api.chart`, `api.endpoint.requests`, description `[<step>] <METHOD> <endpoint>`), plus the `api_step_attribution` tag. Scenario-level `e2e.performance.network.endpoint` spans also carry `api.chart` (`true` for `app` and `snap` calls).
+
+#### Building Sentry widgets
+
+Every `e2e.performance.network.step_endpoint` span carries a plain boolean `api.chart` attribute (`true` when the call is attributed to a timed step — `api.step.source:timed` and not `unattributed`, `pre_test`, or `teardown` — AND `api.kind` is `app` or `snap`; `false` otherwise). Use the 3-filter query in Sentry dashboards and Explore:
+
+```text
+span.op:e2e.performance.network.step_endpoint transaction:"<test>" api.chart:true
+```
+
+Add `api.step.phase:during` if you want to exclude `after` calls.
 
 **WebSockets are out of scope.** The TestMu proxy HAR only holds HTTP/HTTPS. Services on WebSockets are invisible here: `gateway.api.cx.metamask.io`, Polymarket WS, Hyperliquid `WebSocketTransport` and the `mm-sdk-relay`. An HTTP-to-WebSocket migration will therefore look like a drop in request counts, not a real saving.
 

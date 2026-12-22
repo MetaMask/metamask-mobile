@@ -103,10 +103,8 @@ const Routes = {
   },
   HW: {
     CONNECT: 'ConnectHardwareWalletFlow',
-    SELECT_DEVICE: 'SelectHardwareWallet',
     CONNECT_QR_DEVICE: 'ConnectQRHardwareFlow',
     CONNECT_LEDGER: 'ConnectLedgerFlow',
-    LEDGER_CONNECT: 'LedgerConnect',
   },
   LEDGER_MESSAGE_SIGN_MODAL: 'LedgerMessageSignModal',
   LEDGER_TRANSACTION_MODAL: 'LedgerTransactionModal',
@@ -571,6 +569,7 @@ const Routes = {
       MONEY_BALANCE_INFO_SHEET: 'MoneyBalanceInfoSheet',
       LINK_CARD_SHEET: 'MoneyLinkCardSheet',
       EARN_CRYPTO_INFO_SHEET: 'MoneyEarnCryptoInfoSheet',
+      TOOLTIP_SHEET: 'MoneyTooltipSheet',
       GEO_BLOCK_SHEET: 'MoneyGeoBlockSheet',
       DEEPLINK_MODAL: 'MoneyDeeplinkModal',
       MFA_PROMPT_SHEET: 'MoneyMfaPromptSheet',

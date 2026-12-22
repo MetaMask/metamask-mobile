@@ -6,7 +6,7 @@ import { isUserRejectedError } from '../../../../util/errorHandling/isUserReject
 import { useSelector } from 'react-redux';
 import { useConfirmNavigation } from '../../../Views/confirmations/hooks/useConfirmNavigation';
 import { ORIGIN_METAMASK } from '@metamask/controller-utils';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import { addTransactionBatch } from '../../../../util/transaction-controller';
 import { getProviderByChainId } from '../../../../util/notifications/methods/common';
 import Logger from '../../../../util/Logger';
@@ -17,7 +17,10 @@ import {
   ConfirmationLoader,
   type ConfirmationLaunchSource,
 } from '../../../Views/confirmations/components/confirm/confirm-component';
-import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
+import {
+  selectMoneyAccountPremiumVaultConfig,
+  selectMoneyAccountVaultConfig,
+} from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
 import { selectSelectedAccountGroupEvmInternalAccount } from '../../../../selectors/multichainAccounts/accountTreeController';
 import {
@@ -246,6 +249,7 @@ function setupSelectors(options: SelectorOptions = {}) {
   const recipient = 'recipient' in options ? options.recipient : MOCK_RECIPIENT;
   mockUseSelector.mockImplementation((selector) => {
     if (selector === selectMoneyAccountVaultConfig) return vaultConfig;
+    if (selector === selectMoneyAccountPremiumVaultConfig) return undefined;
     if (selector === selectPrimaryMoneyAccount) return primaryMoneyAccount;
     if (selector === selectSelectedAccountGroupEvmInternalAccount) {
       return recipient ? { address: recipient } : null;

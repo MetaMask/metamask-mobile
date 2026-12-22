@@ -11,7 +11,7 @@ interface UseSitesFeedOptions {
 export interface UseSitesFeedResult {
   data: SiteData[];
   isLoading: boolean;
-  refetch: () => void;
+  refetch: () => Promise<void>;
 }
 
 /** Curated sites feed (Explore "Sites" section + search). */

@@ -27,6 +27,7 @@ import { useStyles } from '../../../../component-library/hooks/useStyles';
 import { selectIsBasicFunctionalityConsolidationEnabled } from '../../../../selectors/featureFlagController/basicFunctionalityConsolidation';
 import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
+import { selectMultichainWallets } from '../../../../selectors/multichainAccounts/wallets';
 
 const Settings: React.FC = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
@@ -40,6 +41,36 @@ const Settings: React.FC = () => {
   const seedphraseBackedUp = useSelector(
     (state: RootState) => state.user.seedphraseBackedUp,
   );
+  const srpBackupState = useSelector(
+    (state: RootState) => state.user.srpBackupState,
+  );
+  const multichainWallets = useSelector(selectMultichainWallets);
+
+  const unbackedUpWallets: { keyringId?: string; name?: string }[] = [];
+  const primaryWallet = multichainWallets[0];
+  const primaryKeyringId = primaryWallet?.id.replace(/^entropy:/, '');
+  if (!seedphraseBackedUp) {
+    unbackedUpWallets.push({
+      name: primaryWallet?.metadata?.name,
+    });
+  }
+  for (const wallet of multichainWallets) {
+    const keyringId = wallet.id.replace(/^entropy:/, '');
+    if (
+      keyringId !== primaryKeyringId &&
+      Object.prototype.hasOwnProperty.call(srpBackupState ?? {}, keyringId) &&
+      !srpBackupState?.[keyringId]
+    ) {
+      unbackedUpWallets.push({
+        keyringId,
+        name: wallet.metadata?.name,
+      });
+    }
+  }
+
+  const unbackedUpCount = unbackedUpWallets.length;
+  const firstUnbackedUpWallet = unbackedUpWallets[0];
+  const allSrpsBackedUp = unbackedUpCount === 0;
 
   /**
    * Shows Nft auto detect modal if the user is on mainnet, never saw the modal and have nft detection off
@@ -118,7 +149,10 @@ const Settings: React.FC = () => {
             </Text>
           </View>
           <ProtectYourWallet
-            srpBackedup={seedphraseBackedUp}
+            srpBackedup={allSrpsBackedUp}
+            unbackedUpCount={unbackedUpCount}
+            unbackedUpKeyringId={firstUnbackedUpWallet?.keyringId}
+            unbackedUpWalletName={firstUnbackedUpWallet?.name}
             hintText={hintText}
             toggleHint={toggleHint}
           />

@@ -22,6 +22,7 @@ import { focusManager, onlineManager } from '@tanstack/react-query';
 import Engine from '../../../../../core/Engine';
 import { BASE_DEPOSIT_NETWORK } from '../../config/depositEnvironment';
 import Routes from '../../../../../constants/navigation/Routes';
+import { KalshiOnboardingClient } from '../../adapters/remote/KalshiOnboardingClient';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
 import { formatGameStartShort } from '../../events/game';
 import { PredictVenueSelectorTestIds } from '../../venueSelection';
@@ -29,6 +30,7 @@ import { PredictHomeTestIds } from './PredictHome.testIds';
 import { FLOATING_HEADER_FADE_TEST_ID } from '../../../../../component-library/components-temp/HeaderGlass/HeaderGlass';
 import { PredictEventScreenTestIds } from '../PredictEvent/PredictEventScreen.testIds';
 import { EventMarketListTestIds } from '../PredictEvent/internal/EventMarketList.testIds';
+import { EventMarketLayoutSectionTestIds } from '../PredictEvent/internal/EventMarketLayoutSection.testIds';
 import { PredictOrderFlowTestIds } from '../PredictOrderFlow/internal/PredictOrderFlow.testIds';
 import { PredictWithdrawFlowTestIds } from '../PredictWithdrawFlow/internal/PredictWithdrawFlow.testIds';
 import { PredictFeedScreenTestIds } from '../PredictFeedScreen/PredictFeedScreen.testIds';
@@ -297,6 +299,20 @@ const watchedEventIds = () =>
     ([, , ids]: [string, string, PredictEntityId[]]) => ids,
   );
 
+const renderTradingHome = (): ReturnType<typeof renderPredictNext> => {
+  jest
+    .spyOn(KalshiOnboardingClient.prototype, 'getStatus')
+    .mockResolvedValue({ state: 'active' });
+  return renderPredictNext(false, {
+    kalshiAccount: {
+      step: 'decision',
+      status: 'approved',
+      canReadStatus: true,
+      onboardingStatus: 'active',
+    },
+  });
+};
+
 describe('PredictHome', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -340,7 +356,7 @@ describe('PredictHome', () => {
     await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
 
     fireEvent(view.getByTestId(PredictHomeTestIds.TITLE_SECTION), 'layout', {
-      nativeEvent: { layout: { height: 48 } },
+      nativeEvent: { layout: { height: 68 } },
     });
 
     expect(view.getByTestId(PredictHomeTestIds.HEADER_TITLE)).toBeOnTheScreen();
@@ -1101,7 +1117,7 @@ describe('PredictHome', () => {
         nfl: [threeWayGame, ...nflEvents.slice(1), ...MORE_NFL_EVENTS],
         ncaa: [...ncaaEvents, ...MORE_NCAA_EVENTS],
       });
-      const view = renderPredictNext();
+      const view = renderTradingHome();
 
       const trending = await view.findByTestId(
         PredictHomeTestIds.HOME_TRENDING,
@@ -2149,9 +2165,15 @@ describe('PredictHome', () => {
     expect(
       await view.findByTestId(PredictEventScreenTestIds.GAME_HEADER),
     ).toBeOnTheScreen();
+    // nfl-1 has a single Game Lines tab, so the screen hides the tab bar.
     expect(
-      await view.findByTestId(EventMarketListTestIds.layoutTab('game_lines')),
+      await view.findByTestId(
+        EventMarketLayoutSectionTestIds.section('moneyline'),
+      ),
     ).toBeOnTheScreen();
+    expect(
+      view.queryByTestId(EventMarketListTestIds.TABS),
+    ).not.toBeOnTheScreen();
     expect(messengerCall.mock.calls).toEqual(
       expect.arrayContaining([
         expect.arrayContaining([
@@ -2168,7 +2190,7 @@ describe('PredictHome', () => {
   });
 
   it('opens the Order flow when a Home game quote is pressed', async () => {
-    const view = renderPredictNext();
+    const view = renderTradingHome();
     const card = await view.findByTestId(
       PredictHomeTestIds.event('kalshi', 'nfl-1'),
     );
@@ -2985,6 +3007,15 @@ describe('PredictHome', () => {
         expect(
           messengerCall.mock.calls.filter(([, id]) => id === 'kalshi'),
         ).toEqual([]);
+      });
+
+      it('shows no Kalshi onboarding banner', async () => {
+        const view = renderPredictNext(false, { venueId });
+        await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
+
+        expect(
+          view.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
+        ).not.toBeOnTheScreen();
       });
 
       it('opens Portfolio for the Active Venue', async () => {

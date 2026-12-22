@@ -52,6 +52,8 @@ interface RootProps {
 const CARD_OUTLINE_CLASS_NAME = 'rounded-[20px] border border-muted';
 const DEFAULT_CARD_SURFACE_CLASS_NAME = 'bg-elevated1';
 const DEFAULT_CARD_LAYOUT_CLASS_NAME = 'gap-3 p-4 pt-3';
+/** Fills the height its container gives it, e.g. a row's tallest card. */
+const CARD_FILL_CLASS_NAME = 'grow';
 
 const Root = ({
   children,
@@ -61,6 +63,7 @@ const Root = ({
 }: RootProps) => (
   <Box
     className={[
+      CARD_FILL_CLASS_NAME,
       DEFAULT_CARD_SURFACE_CLASS_NAME,
       className,
       CARD_OUTLINE_CLASS_NAME,
@@ -227,7 +230,8 @@ interface VolumeFooterProps {
  * The bottom row shared by every card format: the volume pinned to the right,
  * as "$4.2M vol.". The row is a touch target that opens the Event, and it
  * renders nothing for an Event with no volume. A card with no horizontal
- * padding of its own pads this row in its caller.
+ * padding of its own pads this row in its caller. The row sits at the bottom
+ * of the card: any extra height from a stretched card goes above it.
  */
 const VolumeFooter = ({
   volume,
@@ -237,18 +241,20 @@ const VolumeFooter = ({
   volumeTestID,
 }: VolumeFooterProps) =>
   formatVolume(volume) === undefined ? null : (
-    <NativePressable
-      onPress={onPress}
-      accessible={false}
-      focusable={false}
-      testID={testID}
-    >
-      <Footer
-        className={`flex-row items-center justify-end${className ? ` ${className}` : ''}`}
+    <Box className="mt-auto">
+      <NativePressable
+        onPress={onPress}
+        accessible={false}
+        focusable={false}
+        testID={testID}
       >
-        <Volume value={volume} testID={volumeTestID} />
-      </Footer>
-    </NativePressable>
+        <Footer
+          className={`flex-row items-center justify-end${className ? ` ${className}` : ''}`}
+        >
+          <Volume value={volume} testID={volumeTestID} />
+        </Footer>
+      </NativePressable>
+    </Box>
   );
 
 const MoreMarkets = ({

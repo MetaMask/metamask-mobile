@@ -11,17 +11,16 @@ import {
   TransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
-import {
-  isStrictHexString,
-  isValidHexAddress,
-  type Hex,
-  type Json,
-} from '@metamask/utils';
+import { isValidHexAddress } from '@metamask/utils';
+import { isStrictHexString, type Hex } from '@metamask/byte-utils';
+import type { Json } from '@metamask/type-utils';
 import { v1 as random } from 'uuid';
+import { requestCardOrangePremiumApproval } from '../../../UI/Card/util/requestCardOrangePremiumApproval';
 import Engine from '../../../../core/Engine';
 import ReactQueryService from '../../../../core/ReactQueryService';
 import { ApprovalTypes } from '../../../../core/RPCMethods/RPCMethodMiddleware';
 import { isProduction } from '../../../../util/environment';
+import { isConfirmedSubscriptionStatus } from '../../../../util/subscription/moneyAccountPlusStatus';
 import Logger from '../../../../util/Logger';
 import { isUserRejectedError } from '../../../../util/errorHandling/isUserRejectedError';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
@@ -527,6 +526,13 @@ export function useStartProSubscription(): UseStartProSubscriptionResult {
         clearMoneyAccountPlusTrialEligibilityCache(
           ReactQueryService.queryClient,
         );
+
+        if (isConfirmedSubscriptionStatus(startedSubscription.status)) {
+          requestCardOrangePremiumApproval({
+            subscriptionId: startedSubscription.id,
+            status: startedSubscription.status,
+          });
+        }
 
         return {
           outcome: resolveProSubscriptionStartOutcome(

@@ -122,6 +122,16 @@ describe('isValidPredictSharedProperties', () => {
     ).toBe(true);
   });
 
+  it('accepts the region-block component and entry point', () => {
+    expect(
+      isValidPredictSharedProperties({
+        ...NEXT_SHARED,
+        entry_point: 'region_block',
+        predict_component: 'region_block',
+      }),
+    ).toBe(true);
+  });
+
   it.each([
     ['venue', 'manifold'],
     ['predict_implementation', 'beta'],

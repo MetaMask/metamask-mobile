@@ -1,5 +1,6 @@
 import { Box, HeaderStandard } from '@metamask/design-system-react-native';
 import {
+  type MarginMode,
   type PerpsProviderType,
   type OrderType,
 } from '@metamask/perps-controller';
@@ -39,6 +40,8 @@ interface PerpsTradeLeverageScreenProps {
   providerId?: PerpsProviderType;
   limitPrice?: string;
   orderType: OrderType;
+  marginMode?: MarginMode;
+  orderSize?: string;
 }
 
 export const PerpsTradeLeverageScreen: React.FC<

@@ -46,7 +46,10 @@ import { SOCIAL_FEED_REVEAL_BATCH_SIZE } from '../data/socialFeedRealtime';
 import { useSocialFeed } from '../data/useSocialFeed';
 import { useSocialLivePrices } from '../live/SocialLivePricesContext';
 import { SocialFeedSurfaceProvider } from '../SocialFeedSurface';
-import { useSocialFeedScreenView } from '../socialFeedTracking';
+import {
+  useSocialFeedScreenView,
+  useSocialFeedSessionAnalytics,
+} from '../socialFeedTracking';
 import type { SocialV1FeedPost } from '../types';
 import {
   buildSocialFeedListItems,
@@ -275,6 +278,7 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
   onAuthorPress,
   onCopyTrade,
   onPositionPress,
+  userLanguage,
   testID,
   scrollTestID,
 }) => {
@@ -372,6 +376,23 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
     [isLoading || awaitingResult, Boolean(error), posts.length > 0],
     isActive,
   );
+  // `PerpsMarketDetailsView` passes `isActive={false}` to keep the native
+  // refresh control and toggles feed visibility via `enabled`.
+  const isFeedVisible =
+    isFocused &&
+    enabled &&
+    (location === 'perps_market_details' || (isActive ?? true));
+  const { recordScroll: recordFeedScroll } = useSocialFeedSessionAnalytics(
+    location,
+    analyticsSource,
+    {
+      enabled: analyticsEnabled !== false,
+      isActive: isFeedVisible,
+    },
+  );
+  const handleScrollBeginDrag = useCallback(() => {
+    recordFeedScroll();
+  }, [recordFeedScroll]);
 
   // The socket brings the post in, so this feed never polls for it. A feed
   // without a pending surface passes its posts through (Following pins none).
@@ -612,6 +633,7 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
               onPositionPress={handlePositionPress}
               viewerProfileId={viewerProfileId}
               gifVisible={gifVisibleIds.has(item.post.id)}
+              userLanguage={userLanguage}
             />
           );
         case 'inline':
@@ -640,6 +662,7 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
       handlePositionPress,
       scheduleEntryDelay,
       state,
+      userLanguage,
       viewerProfileId,
       gifVisibleIds,
     ],
@@ -666,6 +689,10 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
         : pendingPostsTopOffset.value;
     return top > 0 ? { top } : {};
   });
+  const listExtraData = useMemo(
+    () => ({ gifVisibleIds, userLanguage }),
+    [gifVisibleIds, userLanguage],
+  );
   const header = (
     <>
       {title ? (
@@ -733,6 +760,7 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
                   onScroll={scrollHandler}
                   scrollEventThrottle={16}
                   onMomentumScrollEnd={handleScrollSettled}
+                  onScrollBeginDrag={handleScrollBeginDrag}
                   onScrollEndDrag={handleScrollSettled}
                   onStartReached={
                     enabled && hasPreviousPage ? loadPrevious : undefined
@@ -740,7 +768,7 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
                   onStartReachedThreshold={0.5}
                   onEndReached={enabled ? loadMore : undefined}
                   onEndReachedThreshold={0.5}
-                  extraData={gifVisibleIds}
+                  extraData={listExtraData}
                   onViewableItemsChanged={onGifViewableItemsChanged}
                   viewabilityConfig={GIF_VIEWABILITY_CONFIG}
                   refreshControl={refreshControl}

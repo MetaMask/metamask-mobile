@@ -75,7 +75,7 @@ import {
   selectIsDestAssetRequireActivate,
   selectSourceWalletAddress,
 } from '../../../../../../selectors/bridge';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { useBridgeQuoteEvents } from '../../../hooks/useBridgeQuoteEvents/index.ts';
 import { useSwapBridgePageLoadTrace } from '../../../hooks/useSwapBridgePageLoadTrace';
 import { SwapsKeypad } from '../../../components/SwapsKeypad/index.tsx';
@@ -267,6 +267,7 @@ const BridgeMarketViewContent = ({
   const hasDestinationPicker = isEvmNonEvmBridge || isNonEvmNonEvmBridge;
 
   const { latestSourceBalance, renderedTab } = useBridgeSession();
+  const isRenderedTab = renderedTab === BridgeTabKey.Market;
   const updateQuoteParams = useBridgeQuoteRequest({
     latestSourceAtomicBalance: latestSourceBalance?.atomicBalance,
   });
@@ -424,7 +425,7 @@ const BridgeMarketViewContent = ({
   );
 
   useBridgeQuoteEvents({
-    enabled: renderedTab === BridgeTabKey.Market,
+    enabled: isRenderedTab,
     eventName: UnifiedSwapBridgeEventName.QuotesReceived,
     hasInsufficientBalance,
     hasInsufficientNativeReserveError:
@@ -456,13 +457,18 @@ const BridgeMarketViewContent = ({
       slippage !== undefined &&
       previousNonSlippageQuoteRequestKey === nonSlippageQuoteRequestKey;
 
-    if (hasValidBridgeInputs && !isHydrationOnlySlippageChange) {
+    if (
+      isRenderedTab &&
+      hasValidBridgeInputs &&
+      !isHydrationOnlySlippageChange
+    ) {
       void updateQuoteParams();
     }
     return () => {
       updateQuoteParams.cancel();
     };
   }, [
+    isRenderedTab,
     hasValidBridgeInputs,
     updateQuoteParams,
     nonSlippageQuoteRequestKey,
@@ -476,10 +482,20 @@ const BridgeMarketViewContent = ({
   useEffect(() => {
     const wasClosed = wasStockMarketClosedRef.current;
     wasStockMarketClosedRef.current = isStockMarketClosed;
-    if (wasClosed && !isStockMarketClosed && hasValidBridgeInputs) {
+    if (
+      wasClosed &&
+      !isStockMarketClosed &&
+      isRenderedTab &&
+      hasValidBridgeInputs
+    ) {
       void updateQuoteParams();
     }
-  }, [isStockMarketClosed, hasValidBridgeInputs, updateQuoteParams]);
+  }, [
+    isStockMarketClosed,
+    isRenderedTab,
+    hasValidBridgeInputs,
+    updateQuoteParams,
+  ]);
 
   const handleGetNewQuote = useCallback(() => {
     Engine.context.BridgeController?.resetState?.();

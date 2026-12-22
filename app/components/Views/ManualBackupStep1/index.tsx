@@ -25,6 +25,8 @@ import {
   BoxJustifyContent,
   TitleStandard,
   TextButton,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import FooterGlass from '../../../component-library/components-temp/FooterGlass';
@@ -95,7 +97,11 @@ const ManualBackupStep1 = () => {
   const backupFlow = route?.params?.backupFlow ?? false;
   const settingsBackup = route?.params?.settingsBackup ?? false;
   const isNewWallet = route?.params?.isNewWallet ?? false;
+  // Settings- and wallet-details-started backups also pass `isNewWallet`, so
+  // only the post-onboarding create flow is tagged as `create_wallet`.
+  const isCreateWalletFlow = isNewWallet && !backupFlow && !settingsBackup;
   const keyringId = route?.params?.keyringId;
+  const backupFlowContext = route?.params?.backupFlowContext;
 
   useScreenPerformance({
     screenId: OnboardingScreenIds.MANUAL_BACKUP_STEP1,
@@ -223,6 +229,7 @@ const ManualBackupStep1 = () => {
       settingsBackup,
       isNewWallet,
       keyringId,
+      backupFlowContext,
     });
   };
 
@@ -233,8 +240,25 @@ const ManualBackupStep1 = () => {
     if (isNewWallet) {
       track(MetaMetricsEvents.WALLET_SECURITY_SKIP_CONFIRMED, {
         wallet_setup_type: 'new',
+        ...(isCreateWalletFlow ? { source: 'create_wallet' } : {}),
       });
       navigation.dispatch(StackActions.popTo(Routes.ONBOARDING.HOME_NAV));
+      if (!backupFlow && !settingsBackup) {
+        const walletName = keyringId
+          ? Engine.context.AccountTreeController?.state?.accountTree?.wallets?.[
+              `entropy:${keyringId}`
+            ]?.metadata?.name
+          : undefined;
+        toast({
+          severity: ToastSeverity.Success,
+          title: walletName
+            ? strings('multichain_accounts.wallet_created_toast', {
+                walletName,
+              })
+            : strings('multichain_accounts.wallet_created_toast_fallback'),
+          showCloseButton: false,
+        });
+      }
       return;
     }
 
@@ -245,20 +269,36 @@ const ManualBackupStep1 = () => {
       track,
       successFlow: ONBOARDING_SUCCESS_FLOW.NO_BACKED_UP_SRP,
     });
-  }, [isNewWallet, navigation, route.params, isMetricsEnabled, track]);
+  }, [
+    backupFlow,
+    isCreateWalletFlow,
+    isNewWallet,
+    keyringId,
+    navigation,
+    route.params,
+    isMetricsEnabled,
+    settingsBackup,
+    track,
+  ]);
 
   const showRemindLater = useCallback(async () => {
     if (hasFunds && !isNewWallet) return;
 
     // Track skip initiation
-    track(MetaMetricsEvents.WALLET_SECURITY_SKIP_INITIATED);
+    track(
+      MetaMetricsEvents.WALLET_SECURITY_SKIP_INITIATED,
+      isCreateWalletFlow ? { source: 'create_wallet' } : undefined,
+    );
 
     await skip();
-  }, [hasFunds, isNewWallet, skip, track]);
+  }, [hasFunds, isCreateWalletFlow, isNewWallet, skip, track]);
 
   const revealSeedPhrase = () => {
     setSeedPhraseHidden(false);
-    track(MetaMetricsEvents.WALLET_SECURITY_PHRASE_REVEALED, {});
+    track(
+      MetaMetricsEvents.WALLET_SECURITY_PHRASE_REVEALED,
+      isCreateWalletFlow ? { source: 'create_wallet' } : {},
+    );
   };
 
   const tryUnlockWithPassword = useCallback(

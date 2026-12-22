@@ -2,9 +2,9 @@ import {
   CollectiblesController,
   getDefaultCollectiblesControllerState,
   type CollectiblesControllerMessenger,
-} from '../../../../components/UI/Collectibles/controllers/CollectiblesController';
-import { createCollectiblesApiClient } from '../../../../components/UI/Collectibles/services/clients/createCollectiblesApiClient';
-import { selectPackPartnerInternalAccount } from '../../../../components/UI/Collectibles/providers/pack-partner/selectors/account';
+} from '#app/features/Collectibles/controllers/CollectiblesController';
+import { createCollectiblesApiClient } from '#app/features/Collectibles/services/clients/createCollectiblesApiClient';
+import { selectPackPartnerInternalAccount } from '#app/features/Collectibles/providers/pack-partner/selectors/account';
 import type { MessengerClientInitFunction } from '../../types';
 
 /** Initializes the Collectibles controller in Engine. */

@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 
 let mockSearchPasteTreatment = false;
 let mockShowPrivacyToast = false;
@@ -221,21 +221,10 @@ let mockDiscoveryPillsVariantName = 'control';
 let mockActionButtonsGridVariantName = 'control';
 let mockBalanceBreakdownVariantName = 'unresolved';
 let mockHeaderNavBarVariantName = 'control';
-let mockSocialV1VariantName = 'control';
 let mockHomeFundingListVariantName = 'control';
 jest.mock('../../../hooks', () => ({
   ...jest.requireActual('../../../hooks'),
   useABTest: jest.fn((flagKey: string) => {
-    if (flagKey === 'socialAiTSA1122AbtestSocialBundleV1') {
-      return {
-        variantName: mockSocialV1VariantName,
-        variant: {
-          useSocialV1: mockSocialV1VariantName === 'treatment',
-        },
-        isActive: true,
-      };
-    }
-
     if (flagKey === 'homeTMCU1276AbtestHeaderNavBar') {
       return {
         variantName: mockHeaderNavBarVariantName,
@@ -364,11 +353,8 @@ jest.mock('../../../selectors/featureFlagController/brazeBannerHome', () => ({
 }));
 
 let mockSocialV1Enabled = false;
-jest.mock('../../../selectors/featureFlagController/socialV1', () => ({
-  selectIsSocialV1Enabled: jest.fn(() => mockSocialV1Enabled),
-  selectHasSocialV1Access: jest.fn(
-    () => mockSocialV1VariantName === 'treatment',
-  ),
+jest.mock('../../../selectors/featureFlagController/socialLeaderboard', () => ({
+  selectSocialLeaderboardEnabled: jest.fn(() => mockSocialV1Enabled),
 }));
 
 const BRAZE_BANNER_TEST_ID = 'braze-banner-mock';
@@ -987,7 +973,7 @@ beforeEach(() => {
   mockActionButtonsGridVariantName = 'control';
   mockBalanceBreakdownVariantName = 'unresolved';
   mockHeaderNavBarVariantName = 'control';
-  mockSocialV1VariantName = 'control';
+  mockSocialV1Enabled = false;
   mockNetworkConnectionBannerVisible = false;
   mockSlowNetworkBannerVisible = false;
   mockCarouselBannersEnabled = false;
@@ -2718,23 +2704,11 @@ describe('Header and Nav Bar refresh AB test', () => {
   };
 
   const enableSocialLayout = () => {
-    mockSocialV1VariantName = 'treatment';
+    mockSocialV1Enabled = true;
   };
 
   it('opens the account hub from the treatment avatar', () => {
     mockHeaderNavBarVariantName = 'searchFocused';
-
-    const { getByTestId } = renderWithNavigationProp();
-    fireEvent.press(
-      getByTestId(WalletViewSelectorsIDs.WALLET_ACCOUNT_HUB_BUTTON),
-    );
-
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.ACCOUNT_HUB_VIEW);
-  });
-
-  it('opens the account hub from the treatment avatar when Social V1 is enabled', () => {
-    mockHeaderNavBarVariantName = 'searchFocused';
-    mockSocialV1Enabled = true;
 
     const { getByTestId } = renderWithNavigationProp();
     fireEvent.press(
@@ -2755,18 +2729,6 @@ describe('Header and Nav Bar refresh AB test', () => {
 
   it('opens the account hub from the account name above the balance', () => {
     mockHeaderNavBarVariantName = 'searchFocused';
-
-    const { getByTestId } = renderWithNavigationProp();
-    fireEvent.press(
-      getByTestId(WalletViewSelectorsIDs.WALLET_ACCOUNT_NAME_BUTTON),
-    );
-
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.ACCOUNT_HUB_VIEW);
-  });
-
-  it('opens the account hub from the account name above the balance when Social V1 is enabled', () => {
-    mockHeaderNavBarVariantName = 'searchFocused';
-    mockSocialV1Enabled = true;
 
     const { getByTestId } = renderWithNavigationProp();
     fireEvent.press(

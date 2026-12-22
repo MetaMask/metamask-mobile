@@ -1,5 +1,5 @@
 import type { TransactionMeta } from '@metamask/transaction-controller';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import type { CardTransaction } from '../../../../core/Engine/controllers/card-controller/provider-types';
 import type { CardCashbackClaim } from '../../../../core/Engine/controllers/card-controller/types';
 

@@ -5,7 +5,7 @@ import {
   VAULT_SHARE_VALUATIONS_MAX_TX_HASHES,
   type VaultRateResponse,
 } from '@metamask/money-account-api-data-service';
-import { hexToNumber, type Hex } from '@metamask/utils';
+import { hexToNumber, type Hex } from '@metamask/byte-utils';
 import Engine from '../../../../core/Engine';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import {

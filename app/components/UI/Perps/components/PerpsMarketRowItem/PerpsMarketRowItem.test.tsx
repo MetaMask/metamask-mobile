@@ -6,6 +6,14 @@ import {
   type PerpsMarketData,
 } from '@metamask/perps-controller';
 import { getPerpsMarketRowItemSelector } from '../../Perps.testIds';
+import { strings } from '../../../../../../locales/i18n';
+import { lightTheme } from '@metamask/design-tokens';
+
+// The row's funding description for an unknown rate, built from its message key
+// so a copy change does not break the placeholder assertions.
+const UNKNOWN_FUNDING_DESCRIPTION = `BTC · ${
+  PERPS_CONSTANTS.FallbackPercentageDisplay
+} ${strings('perps.sort.funding_rate_short')}`;
 
 // Mock PerpsTokenLogo
 jest.mock('../PerpsTokenLogo', () => {
@@ -107,6 +115,27 @@ describe('PerpsMarketRowItem', () => {
         getPerpsMarketRowItemSelector.rowItem('BTC'),
       );
       expect(rowItem).toBeOnTheScreen();
+    });
+
+    it('dims the row without a background when pressed', () => {
+      render(<PerpsMarketRowItem market={mockMarketData} />);
+
+      const rowItem = screen.getByTestId(
+        getPerpsMarketRowItemSelector.rowItem('BTC'),
+      );
+      act(() => {
+        fireEvent(rowItem, 'responderGrant', {
+          nativeEvent: { touches: [] },
+          persist: jest.fn(),
+        });
+      });
+
+      expect(
+        screen.getByTestId(getPerpsMarketRowItemSelector.rowItem('BTC')),
+      ).toHaveStyle({
+        backgroundColor: 'transparent',
+        opacity: 0.7,
+      });
     });
   });
 
@@ -798,6 +827,66 @@ describe('PerpsMarketRowItem', () => {
       ).toHaveTextContent('BTC');
       expect(screen.getByText('+0.00%')).toBeOnTheScreen();
     });
+
+    it('colours a live loss red when its dollar change rounds to zero', () => {
+      mockUsePerpsLivePrices.mockReturnValue({
+        DOGE: { price: '0.043062', percentChange24h: '-4.6' },
+      });
+
+      render(
+        <PerpsMarketRowItem
+          market={{ ...mockMarketData, symbol: 'DOGE', price: '$0.04500' }}
+        />,
+      );
+
+      expect(screen.getByText('-4.60%')).toHaveStyle({
+        color: lightTheme.colors.error.default,
+      });
+    });
+
+    it('colours a live gain green', () => {
+      mockUsePerpsLivePrices.mockReturnValue({
+        DOGE: { price: '0.043062', percentChange24h: '4.6' },
+      });
+
+      render(
+        <PerpsMarketRowItem
+          market={{ ...mockMarketData, symbol: 'DOGE', price: '$0.04100' }}
+        />,
+      );
+
+      expect(screen.getByText('+4.60%')).toHaveStyle({
+        color: lightTheme.colors.success.default,
+      });
+    });
+
+    it.each([
+      {
+        title: 'colours a loss red even when the dollar change shows +$0.00',
+        change24hPercent: '-4.60%',
+        value: -4.6,
+        color: lightTheme.colors.error.default,
+      },
+      {
+        title: 'colours a change shown as +0.00% green',
+        change24hPercent: '+0.00%',
+        value: -0.001,
+        color: lightTheme.colors.success.default,
+      },
+    ])('$title', ({ change24hPercent, value, color }) => {
+      render(
+        <PerpsMarketRowItem
+          market={{
+            ...mockMarketData,
+            change24h: '+$0.00',
+            change24hPercent,
+            numericValues: { change24hPercent: value },
+          }}
+        />,
+      );
+
+      expect(screen.getByText(change24hPercent)).toHaveStyle({ color });
+    });
   });
 
   describe('Funding Rate Display', () => {
@@ -840,7 +929,7 @@ describe('PerpsMarketRowItem', () => {
       expect(screen.getByText('BTC · -0.2300% Funding')).toBeOnTheScreen();
     });
 
-    it('displays the missing funding placeholder when fundingRate is undefined', () => {
+    it('displays the funding placeholder when fundingRate is undefined', () => {
       const marketWithoutFundingRate: PerpsMarketData = {
         ...mockMarketData,
         fundingRate: undefined,
@@ -853,14 +942,10 @@ describe('PerpsMarketRowItem', () => {
         />,
       );
 
-      expect(
-        screen.getByText(
-          `BTC · ${PERPS_CONSTANTS.FallbackPercentageDisplay} Funding`,
-        ),
-      ).toBeOnTheScreen();
+      expect(screen.getByText(UNKNOWN_FUNDING_DESCRIPTION)).toBeOnTheScreen();
     });
 
-    it('displays the missing funding placeholder when fundingRate is null', () => {
+    it('displays the funding placeholder when fundingRate is null', () => {
       const marketWithNullFundingRate: PerpsMarketData = {
         ...mockMarketData,
         fundingRate: null as unknown as number,
@@ -873,11 +958,7 @@ describe('PerpsMarketRowItem', () => {
         />,
       );
 
-      expect(
-        screen.getByText(
-          `BTC · ${PERPS_CONSTANTS.FallbackPercentageDisplay} Funding`,
-        ),
-      ).toBeOnTheScreen();
+      expect(screen.getByText(UNKNOWN_FUNDING_DESCRIPTION)).toBeOnTheScreen();
     });
 
     it('displays zero funding rate when fundingRate is 0', () => {
