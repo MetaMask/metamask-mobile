@@ -1,4 +1,4 @@
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 import { Web3AuthNetwork } from '@metamask/seedless-onboarding-controller';
 import type { WalletOptions } from '@metamask/wallet';
 import { Encryptor, LEGACY_DERIVATION_OPTIONS } from '../../../Encryptor';
@@ -8,6 +8,7 @@ import type {
 } from '../../../Encryptor/types';
 import AuthTokenHandler from '../../../OAuthService/AuthTokenHandler';
 import { web3AuthNetwork } from '../../../OAuthService/OAuthLoginHandlers/constants';
+import { isMfaRecoveryEnabled } from '../../../MfaRecovery/isMfaRecoveryEnabled';
 
 type SeedlessOnboardingControllerOptions = NonNullable<
   WalletOptions['instanceOptions']['seedlessOnboardingController']
@@ -128,5 +129,8 @@ export function getSeedlessOnboardingControllerInstanceOptions(): SeedlessOnboar
     refreshJWTToken: AuthTokenHandler.refreshJWTToken,
     renewRefreshToken: AuthTokenHandler.renewRefreshToken,
     revokeRefreshToken: AuthTokenHandler.revokeRefreshToken,
+    // Lazily evaluated by the controller; the same check the MFA recovery
+    // controller and enrollment sync use.
+    mfaFlag: isMfaRecoveryEnabled,
   };
 }

@@ -109,5 +109,16 @@ describe('parseAmountWithAssistiveDecimals', () => {
         assistiveText: '',
       });
     });
+
+    it('truncates sub-cent precision consistently with the pay-with row and snap-to-max', () => {
+      expect(parseAmountWithAssistiveDecimals('0.999998', false)).toEqual({
+        typedText: '0.99',
+        assistiveText: '',
+      });
+      expect(parseAmountWithAssistiveDecimals('10.379', false)).toEqual({
+        typedText: '10.37',
+        assistiveText: '',
+      });
+    });
   });
 });

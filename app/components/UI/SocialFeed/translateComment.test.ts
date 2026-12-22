@@ -104,6 +104,57 @@ describe('translateComment', () => {
     });
   });
 
+  it('handles text: null even when sourceLanguage is null', async () => {
+    mockCall.mockResolvedValue({
+      uid: 'comment-1',
+      sourceLanguage: null,
+      translations: { fr: 'Bonjour' },
+      text: null,
+    });
+
+    const result = await translateComment({
+      commentId: 'comment-1',
+      targetLanguage: 'en',
+    });
+
+    expect(result).toStrictEqual({
+      state: 'translated',
+      sourceLanguage: null,
+      translations: { fr: 'Bonjour' },
+    });
+  });
+
+  it('normalizes targetLanguage to ISO 639-1 and sends only commentId and targetLanguage', async () => {
+    mockCall.mockResolvedValue({
+      uid: 'comment-1',
+      sourceLanguage: 'ko',
+      translations: { pt: 'Olá' },
+      text: 'Olá',
+    });
+
+    const result = await translateComment({
+      commentId: 'comment-1',
+      targetLanguage: 'pt-BR',
+    });
+
+    expect(mockCall).toHaveBeenCalledWith('SocialController:translateComment', {
+      commentId: 'comment-1',
+      targetLanguage: 'pt',
+    });
+    expect(result).toStrictEqual({
+      state: 'translated',
+      sourceLanguage: 'ko',
+      translations: { pt: 'Olá' },
+    });
+  });
+
+  it('returns failed state without calling controller when targetLanguage is invalid', async () => {
+    await expect(
+      translateComment({ commentId: 'comment-1', targetLanguage: 'invalid' }),
+    ).resolves.toStrictEqual({ state: 'translationFailed' });
+    expect(mockCall).not.toHaveBeenCalled();
+  });
+
   it('returns the failed state when the controller reports failure', async () => {
     mockCall.mockResolvedValue({ state: 'translationFailed' });
 
@@ -112,8 +163,8 @@ describe('translateComment', () => {
     ).resolves.toStrictEqual({ state: 'translationFailed' });
   });
 
-  it('returns the failed state when the controller throws', async () => {
-    mockCall.mockRejectedValue(new Error('endpoint does not exist yet'));
+  it('returns the failed state when the controller throws (e.g. 429 rate limit)', async () => {
+    mockCall.mockRejectedValue(new Error('429 Too Many Requests'));
 
     await expect(
       translateComment({ commentId: 'comment-1', targetLanguage: 'en' }),

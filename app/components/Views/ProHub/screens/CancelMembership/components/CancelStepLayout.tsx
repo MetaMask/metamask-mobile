@@ -1,6 +1,5 @@
 import React, { type ReactNode } from 'react';
 import { ScrollView } from 'react-native';
-import { useSelector } from 'react-redux';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Box,
@@ -16,7 +15,7 @@ import {
 import { strings } from '../../../../../../../locales/i18n';
 import { CancelMembershipTestIds } from '../CancelMembership.testIds';
 import HeaderBaseGlass from '../../../../../../component-library/components-temp/HeaderBaseGlass';
-import { selectGlassHeadersEnabled } from '../../../../../../selectors/featureFlagController/glassHeaders';
+import { useProHubDeviceProfile } from '../../../hooks/useProHubDeviceProfile';
 
 export interface CancelStepLayoutProps {
   title: string;
@@ -44,14 +43,14 @@ const CancelStepLayout = ({
   errorMessage,
 }: CancelStepLayoutProps) => {
   const tw = useTailwind();
-  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
+  const { isGlassHeader } = useProHubDeviceProfile();
 
   return (
     <>
       <HeaderBaseGlass
         isGlass={isGlassHeader}
         isFloating={false}
-        twClassName="px-4"
+        className="px-4"
         startButtonIconProps={{
           iconName: IconName.ArrowLeft,
           onPress: onBack,
@@ -71,7 +70,7 @@ const CancelStepLayout = ({
           variant={TextVariant.HeadingLg}
           fontWeight={FontWeight.Bold}
           color={TextColor.TextDefault}
-          twClassName="mb-6"
+          className="mb-6"
           testID={titleTestId}
         >
           {title}
@@ -81,7 +80,7 @@ const CancelStepLayout = ({
       </ScrollView>
 
       {/* ── Bottom actions ─────────────────────────────────────────────────── */}
-      <Box twClassName="px-4 pb-2 gap-y-4 w-full">
+      <Box className="w-full gap-y-4 px-4 pb-2">
         <Button
           variant={ButtonVariant.Primary}
           size={ButtonSize.Lg}
@@ -107,7 +106,7 @@ const CancelStepLayout = ({
           <Text
             variant={TextVariant.BodySm}
             color={TextColor.ErrorDefault}
-            twClassName="text-center"
+            className="text-center"
             testID={CancelMembershipTestIds.ERROR_MESSAGE}
           >
             {errorMessage}

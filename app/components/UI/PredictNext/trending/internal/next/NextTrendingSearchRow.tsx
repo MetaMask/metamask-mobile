@@ -12,7 +12,7 @@ import {
 import { strings } from '../../../../../../../locales/i18n';
 import { formatPercentage } from '../../../../Predict/utils/format';
 import { PredictEventValues } from '../../../analytics';
-import { getTeamAbbreviation } from '../../../events/game';
+import { getEventTeamLogoVariant } from '../../../events/game';
 import { TeamLogo } from '../../../events/shared/ui';
 import type { PredictEvent } from '../../../types';
 import { PredictTrendingTestIds } from '../../PredictTrending.testIds';
@@ -59,12 +59,12 @@ export const NextTrendingSearchRow = ({
         recyclingKey={event.imageUrl}
       />
     );
-  } else if (topOutcome?.team) {
+  } else if (topOutcome?.teamPresentation) {
     leading = (
       <TeamLogo
-        team={topOutcome.team}
-        abbreviation={getTeamAbbreviation(topOutcome.team)}
+        {...topOutcome.teamPresentation}
         size="medium"
+        variant={getEventTeamLogoVariant(event)}
       />
     );
   }
@@ -77,7 +77,7 @@ export const NextTrendingSearchRow = ({
       accessibilityLabel={chance ? `${event.title}, ${chance}` : event.title}
       testID={PredictTrendingTestIds.searchRow(event.id)}
     >
-      <Box twClassName="h-10 w-10 rounded-full bg-muted overflow-hidden items-center justify-center">
+      <Box className="size-10 items-center justify-center overflow-hidden rounded-full bg-muted">
         {leading}
       </Box>
       <View style={tw.style('flex-1 pl-4')}>

@@ -4,7 +4,7 @@
 import React from 'react';
 import type { ReactTestInstance } from 'react-test-renderer';
 import { screen, fireEvent, waitFor, act } from '@testing-library/react-native';
-import { InteractionManager, RefreshControl } from 'react-native';
+import { InteractionManager } from 'react-native';
 import {
   NavigationProp,
   ParamListBase,
@@ -24,6 +24,10 @@ import { PredictEventValues } from '../../constants/eventNames';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 
 import { POLYMARKET_PROVIDER_ID } from '../../providers/polymarket/constants';
+import {
+  PREDICT_DETAILS_CONTENT_SKELETON,
+  PREDICT_DETAILS_CONTENT_SKELETON_TEST_IDS,
+} from '../../components/PredictDetailsContentSkeleton/PredictDetailsContentSkeleton.testIds';
 const runAfterInteractionsCallbacks: (() => void)[] = [];
 const mockRunAfterInteractions = jest.spyOn(
   InteractionManager,
@@ -56,6 +60,13 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: jest.fn(),
   useRoute: jest.fn(),
   useIsFocused: jest.fn(() => true),
+}));
+
+const mockUseScreenTransitionComplete = jest.fn(() => true);
+jest.mock('../../../../hooks/useScreenTransitionComplete', () => ({
+  __esModule: true,
+  default: () => mockUseScreenTransitionComplete(),
+  useScreenTransitionComplete: () => mockUseScreenTransitionComplete(),
 }));
 
 jest.mock('../../hooks/usePredictActiveOrder', () => ({
@@ -266,11 +277,6 @@ jest.mock('../../hooks/usePredictMeasurement', () => ({
   usePredictMeasurement: jest.fn(),
 }));
 
-let mockUsePredictOrderPreview: jest.Mock;
-jest.mock('../../hooks/usePredictOrderPreview', () => ({
-  usePredictOrderPreview: (mockUsePredictOrderPreview = jest.fn()),
-}));
-
 jest.mock('../../components/PredictDetailsChart/PredictDetailsChart', () => {
   const { View, Text } = jest.requireActual('react-native');
   // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
@@ -349,7 +355,8 @@ jest.mock('../../utils/cryptoUpDown', () => ({
   CRYPTO_TAG: 'crypto',
 }));
 
-const mockSelectPredictUpDownEnabledFlag = false;
+let mockSelectPredictUpDownEnabledFlag = false;
+let mockIsCryptoUpDownMarket = false;
 const mockSelectPredictFeeCollectionFlag = {
   enabled: true,
   collector: '0xe6a2026d58eaff3c7ad7ba9386fb143388002382',
@@ -513,6 +520,8 @@ function setupPredictMarketDetailsTest(
   selectPredictFeeCollectionFlag.mockReturnValue(
     mockSelectPredictFeeCollectionFlag,
   );
+  const { isCryptoUpDown } = jest.requireMock('../../utils/cryptoUpDown');
+  isCryptoUpDown.mockImplementation(() => mockIsCryptoUpDownMarket);
 
   const mockNavigate = jest.fn();
   const mockSetOptions = jest.fn();
@@ -637,39 +646,6 @@ function setupPredictMarketDetailsTest(
   );
   usePredictLivePositions.mockImplementation(() => undefined);
 
-  // Set up usePredictOrderPreview mock to return preview data matching position currentValue
-  mockUsePredictOrderPreview.mockImplementation(
-    (params: { outcomeId: string }) => {
-      // Find the position matching this outcomeId from active positions
-      const position = activePositionsHook.data.find(
-        (p: Record<string, unknown>) => p.outcomeId === params.outcomeId,
-      ) as { currentValue?: number } | undefined;
-
-      // Return preview with minAmountReceived matching position's currentValue
-      // or a default value if no position found
-      const minAmountReceived = position?.currentValue ?? 100;
-
-      return {
-        preview: {
-          marketId: params.outcomeId,
-          outcomeId: params.outcomeId,
-          outcomeTokenId: 'token-1',
-          timestamp: Date.now(),
-          side: 'sell',
-          sharePrice: 0.5,
-          maxAmountSpent: 0,
-          minAmountReceived,
-          slippage: 0,
-          tickSize: 0,
-          minOrderSize: 0,
-          negRisk: false,
-        },
-        error: null,
-        isCalculating: false,
-      };
-    },
-  );
-
   const result = renderWithProvider(<PredictMarketDetails />, {
     state: {
       engine: {
@@ -745,6 +721,9 @@ const findActionButtonByPrice = (price: number) =>
 describe('PredictMarketDetails', () => {
   beforeEach(() => {
     mockIsBuySheetOpen = false;
+    mockSelectPredictUpDownEnabledFlag = false;
+    mockIsCryptoUpDownMarket = false;
+    mockUseScreenTransitionComplete.mockReturnValue(true);
   });
 
   afterEach(() => {
@@ -885,6 +864,31 @@ describe('PredictMarketDetails', () => {
         screen.getByTestId(
           PredictMarketDetailsSelectorsIDs.DETAILS_HEADER_SKELETON_BACK_BUTTON,
         ),
+      ).toBeOnTheScreen();
+    });
+
+    it('holds the tab content back until the opening transition completes', () => {
+      mockUseScreenTransitionComplete.mockReturnValue(false);
+
+      setupPredictMarketDetailsTest();
+
+      expect(
+        screen.getByTestId(
+          `${PREDICT_DETAILS_CONTENT_SKELETON}${PREDICT_DETAILS_CONTENT_SKELETON_TEST_IDS.LINE_1}`,
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(
+          PredictMarketDetailsSelectorsIDs.ABOUT_TAB_CONTENT,
+        ),
+      ).toBeNull();
+      expect(
+        screen.queryByTestId(
+          PredictMarketDetailsSelectorsIDs.OUTCOMES_TAB_CONTENT,
+        ),
+      ).toBeNull();
+      expect(
+        screen.getByTestId(PredictMarketDetailsSelectorsIDs.BACK_BUTTON),
       ).toBeOnTheScreen();
     });
   });
@@ -1113,17 +1117,31 @@ describe('PredictMarketDetails', () => {
   });
 
   describe('Pull to Refresh', () => {
-    it('attaches a themed RefreshControl to the scroll view', () => {
-      setupPredictMarketDetailsTest();
+    it('clears the refreshing state when a refetch throws', async () => {
+      const refetchMarket = jest.fn(() => {
+        throw new Error('refetch failed');
+      });
+      setupPredictMarketDetailsTest(
+        {},
+        {},
+        { market: { refetch: refetchMarket } },
+      );
 
-      const refreshControl = screen.UNSAFE_getByType(RefreshControl);
+      const getScrollView = () =>
+        screen.getByTestId(
+          PredictMarketDetailsSelectorsIDs.SCROLLABLE_TAB_VIEW,
+        );
+      const getRefreshControl = () => getScrollView().props.refreshControl;
+      expect(getRefreshControl().props.enabled).toBe(true);
 
-      expect(refreshControl).toBeTruthy();
-      expect(refreshControl.props.tintColor).toBeTruthy();
-      expect(refreshControl.props.colors).toEqual([
-        refreshControl.props.tintColor,
-      ]);
-      expect(refreshControl.props.refreshing).toBe(false);
+      act(() => {
+        getRefreshControl().props.onRefresh();
+      });
+
+      await waitFor(() => {
+        expect(refetchMarket).toHaveBeenCalledTimes(1);
+        expect(getRefreshControl().props.refreshing).toBe(false);
+      });
     });
   });
 
@@ -2460,6 +2478,102 @@ describe('PredictMarketDetails', () => {
 
       mockIsBuySheetOpen = false;
       rerender(<PredictMarketDetails />);
+
+      expect(usePredictPrices).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          enabled: true,
+          pollingInterval: 2000,
+        }),
+      );
+      expect(useLiveMarketPrices).toHaveBeenLastCalledWith(expect.any(Array), {
+        enabled: true,
+      });
+    });
+
+    it('disables parent open-outcome prices when the crypto up/down details branch renders', () => {
+      const { usePredictPrices } = jest.requireMock(
+        '../../hooks/usePredictPrices',
+      );
+      const { useLiveMarketPrices } = jest.requireMock(
+        '../../hooks/useLiveMarketPrices',
+      );
+      mockSelectPredictUpDownEnabledFlag = true;
+      mockIsCryptoUpDownMarket = true;
+
+      setupPredictMarketDetailsTest();
+
+      expect(
+        screen.getByTestId('predict-crypto-up-down-details'),
+      ).toBeOnTheScreen();
+      expect(usePredictPrices).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          enabled: false,
+          queries: [],
+          pollingInterval: undefined,
+        }),
+      );
+      expect(useLiveMarketPrices).toHaveBeenLastCalledWith([], {
+        enabled: false,
+      });
+    });
+
+    it('disables parent open-outcome prices for a game market', () => {
+      const { usePredictPrices } = jest.requireMock(
+        '../../hooks/usePredictPrices',
+      );
+      const { useLiveMarketPrices } = jest.requireMock(
+        '../../hooks/useLiveMarketPrices',
+      );
+      const gameMarket = createMockMarket({
+        status: 'open',
+        game: { id: 'game-1' },
+      });
+
+      setupPredictMarketDetailsTest(gameMarket);
+
+      expect(usePredictPrices).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          enabled: false,
+          queries: [],
+          pollingInterval: undefined,
+        }),
+      );
+      expect(useLiveMarketPrices).toHaveBeenLastCalledWith([], {
+        enabled: false,
+      });
+    });
+
+    it('enables parent open-outcome prices for a normal open market', () => {
+      const { usePredictPrices } = jest.requireMock(
+        '../../hooks/usePredictPrices',
+      );
+      const { useLiveMarketPrices } = jest.requireMock(
+        '../../hooks/useLiveMarketPrices',
+      );
+
+      setupPredictMarketDetailsTest();
+
+      expect(usePredictPrices).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          enabled: true,
+          pollingInterval: 2000,
+        }),
+      );
+      expect(useLiveMarketPrices).toHaveBeenLastCalledWith(expect.any(Array), {
+        enabled: true,
+      });
+    });
+
+    it('enables parent open-outcome prices for an up/down market while the crypto branch flag is off', () => {
+      const { usePredictPrices } = jest.requireMock(
+        '../../hooks/usePredictPrices',
+      );
+      const { useLiveMarketPrices } = jest.requireMock(
+        '../../hooks/useLiveMarketPrices',
+      );
+      mockIsCryptoUpDownMarket = true;
+
+      setupPredictMarketDetailsTest();
 
       expect(usePredictPrices).toHaveBeenLastCalledWith(
         expect.objectContaining({

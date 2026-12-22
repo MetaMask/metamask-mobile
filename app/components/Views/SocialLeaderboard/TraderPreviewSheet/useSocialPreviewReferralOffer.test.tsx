@@ -160,6 +160,29 @@ describe('useSocialPreviewReferralOffer', () => {
     expectSkipLogged('already_referred');
   });
 
+  it('does not offer the code to a KOL referrer', async () => {
+    const { result } = renderOffer({
+      referralMe: {
+        ...buildReferralMe(['REFERRER']),
+        user_type: 'KOL',
+      },
+    });
+
+    await waitFor(() => expect(result.current.status).toBe('none'));
+    expectSkipLogged('kol_referrer');
+  });
+
+  it('offers the code to a regular referrer', async () => {
+    const { result } = renderOffer({
+      referralMe: {
+        ...buildReferralMe(['REFERRER']),
+        user_type: 'REGULAR',
+      },
+    });
+
+    await waitFor(() => expect(result.current.status).toBe('offered'));
+  });
+
   it('does not offer the code when Rewards Money is disabled', () => {
     jest
       .spyOn(RewardsMoneyFlagSelectors, 'selectRewardsMoneyControllerEnabled')

@@ -1,5 +1,4 @@
-import { Order } from '@consensys/on-ramp-sdk';
-import { OrderOrderTypeEnum } from '@consensys/on-ramp-sdk/dist/API';
+import { Order, OrderOrderTypeEnum } from '@metamask/money-mvmt-sdk';
 import processOrder from '.';
 import Logger from '../../../../util/Logger';
 import { processAggregatorOrder } from '../Aggregator/orderProcessor/aggregator';

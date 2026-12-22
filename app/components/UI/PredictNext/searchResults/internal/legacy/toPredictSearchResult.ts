@@ -4,8 +4,8 @@ import type { PredictSearchResult } from '../../types';
 
 /**
  * Maps a legacy Polymarket search market to a venue-neutral result, with the
- * values Browser autocomplete showed before PRED-1386: the market title, "Open"
- * or the raw status, and the market image. The intent opens the market
+ * values Browser autocomplete showed before PredictNext: the market title,
+ * "Open" or the raw status, and the market image. The intent opens the market
  * details screen exactly as Browser did, with no entry point or snapshots.
  */
 export const toPredictSearchResult = (

@@ -1,6 +1,11 @@
 import React, { useCallback, useMemo } from 'react';
 import PredictMarket from '../../Predict/components/PredictMarket';
-import { PredictEventValues } from '../analytics';
+import { PredictEventValues, toPredictVisitEntry } from '../analytics';
+
+/** The visit entry of an order opened from an Explore list card. */
+const EXPLORE_ENTRY = toPredictVisitEntry({
+  entryPoint: PredictEventValues.ENTRY_POINT.EXPLORE,
+});
 import { useEventsWithLiveData } from '../hooks/useEventsWithLiveData';
 import { PredictOrderFlowProvider } from '../views/PredictOrderFlow';
 import { toLegacyMarket, toTrendingMarket } from './internal/legacyMarkets';
@@ -36,7 +41,7 @@ const NextMarketCard = ({
   );
 
   return (
-    <PredictOrderFlowProvider>
+    <PredictOrderFlowProvider fallbackEntry={EXPLORE_ENTRY}>
       <NextTrendingEventCard
         event={liveEvent}
         onCardPress={onCardPress}

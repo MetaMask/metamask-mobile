@@ -1,5 +1,6 @@
 import type { Asset, TokenRwaData } from '@metamask/assets-controllers';
-import type { Hex, CaipChainId, CaipAssetType } from '@metamask/utils';
+import type { CaipChainId, CaipAssetType } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 
 export enum SecurityDataType {
   Info = 'Info',
@@ -74,6 +75,8 @@ export interface BridgeToken {
   rwaData?: TokenRwaData;
   securityData?: SecurityData;
   badgeLabel?: string;
+  isMoneyToken?: boolean;
+  apy?: number;
 }
 
 export enum BridgeViewMode {

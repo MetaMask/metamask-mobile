@@ -1,20 +1,16 @@
 import { Box, TagSeverity } from '@metamask/design-system-react-native';
-import { PERPS_EVENT_VALUE } from '@metamask/perps-controller/constants';
+import {
+  PERPS_EVENT_PROPERTY,
+  PERPS_EVENT_VALUE,
+} from '@metamask/perps-controller/constants';
 import {
   getPerpsDisplaySymbol,
-  type MarginMode,
+  getStrategyRules,
   type OrderType,
   type PerpsMarketData,
-  type PerpsProviderType,
   type TriggerOrderType,
 } from '@metamask/perps-controller';
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ScrollView } from 'react-native';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../../locales/i18n';
@@ -27,13 +23,15 @@ import PerpsLeverageBottomSheet from '../../../components/PerpsLeverageBottomShe
 import PerpsMarginModeBottomSheet from '../../../components/PerpsMarginModeBottomSheet';
 import PerpsCrossMarginConfirmBottomSheet from '../../../components/PerpsCrossMarginConfirmBottomSheet';
 import { usePerpsCrossMarginSummary } from '../../../hooks/usePerpsCrossMarginSummary';
+import { usePerpsEventTracking } from '../../../hooks/usePerpsEventTracking';
+import { MetaMetricsEvents } from '../../../../../../core/Analytics';
+import { formatLeverage } from '../../../utils/formatUtils';
 import {
   getCrossMarginRatioAlert,
   getCrossMarginRatioAlertLabel,
 } from '../../../utils/crossMarginSummary';
 import PerpsOrderTypeBottomSheet from '../../../components/PerpsOrderTypeBottomSheet';
 import PerpsSlippageBottomSheet from '../../../components/PerpsSlippageBottomSheet';
-import { PROVIDER_CONFIG } from '../../../constants/perpsConfig';
 import {
   selectPerpsCrossMarginEnabledFlag,
   selectPerpsMobileScaleEnabledFlag,
@@ -41,7 +39,7 @@ import {
   selectPerpsProTriggeredOrdersEnabledFlag,
   selectPerpsProTwapEnabledFlag,
 } from '../../../selectors/featureFlags';
-import { selectPerpsProvider } from '../../../selectors/perpsController';
+import { selectPerpsOrderProvider } from '../../../selectors/perpsController';
 import { usePerpsProvider } from '../../../hooks/usePerpsProvider';
 import { useIsPerpsProModeActive } from '../../../utils/perpsModeSwitch';
 import PerpsProModalPortal from './PerpsProModalPortal';
@@ -49,6 +47,7 @@ import PerpsProOrderForm from './PerpsProOrderForm/PerpsProOrderForm';
 import PerpsProTwapDurationBottomSheet from './PerpsProOrderForm/PerpsProTwapDurationBottomSheet';
 import { createStyles } from './PerpsProOrderFormPanel.styles';
 import { usePerpsProOrderForm } from './PerpsProOrderForm/usePerpsProOrderForm';
+import { usePerpsProCrossMarginConfirm } from './PerpsProOrderForm/usePerpsProCrossMarginConfirm';
 import { usePerpsProKeyboardScroll } from './PerpsProOrderForm/usePerpsProKeyboardScroll';
 
 const BASIC_ORDER_TYPES: readonly OrderType[] = ['market', 'limit'];
@@ -60,12 +59,7 @@ const TRIGGERED_ORDER_TYPES: readonly TriggerOrderType[] = [
 ];
 const TWAP_ORDER_TYPES: readonly OrderType[] = ['twap'];
 const SCALE_ORDER_TYPES: readonly OrderType[] = ['scale'];
-const TWAP_SUPPORTED_PROVIDER: PerpsProviderType =
-  PROVIDER_CONFIG.DefaultProvider;
 const CHASE_ORDER_TYPES: readonly OrderType[] = ['chase'];
-// Lighter rejects any explicit margin mode; only Hyperliquid places Cross.
-const CROSS_MARGIN_SUPPORTED_PROVIDER: PerpsProviderType =
-  PROVIDER_CONFIG.DefaultProvider;
 
 export interface PerpsProOrderFormPanelProps {
   market: PerpsMarketData;
@@ -104,18 +98,10 @@ const PerpsProOrderFormPanel = ({
   const isCrossMarginFlagEnabled = useSelector(
     selectPerpsCrossMarginEnabledFlag,
   );
-  const activeProvider = useSelector(selectPerpsProvider);
+  const defaultProviderId = useSelector(selectPerpsOrderProvider);
   const selectedProviderId =
-    market.providerId ??
-    (activeProvider === 'aggregated' ? undefined : activeProvider);
-  // Hyperliquid refuses Cross on HIP-3 dexes (non-null source). The form then
-  // reads the asset's isolated-only restriction from the venue, whichever
-  // backend serves the market list.
-  const isCrossMarginAvailable =
-    isProModeActive &&
-    isCrossMarginFlagEnabled &&
-    selectedProviderId === CROSS_MARGIN_SUPPORTED_PROVIDER &&
-    !market.marketSource;
+    market.providerId ?? defaultProviderId ?? undefined;
+  const isCrossMarginAvailable = isProModeActive && isCrossMarginFlagEnabled;
   const isScaleBaseEnabled = isProModeActive && isScaleFlagEnabled;
   const isChaseBaseEnabled = isProModeActive && isChaseFlagEnabled;
   const isTwapRolloutEnabled = isProModeActive && isTwapFlagEnabled;
@@ -123,14 +109,14 @@ const PerpsProOrderFormPanel = ({
   const {
     isLoadingOrderCapabilities,
     orderCapabilities,
-    supportsTwapOrders,
     supportsScaleOrders,
     supportsChaseOrders,
     checkOrderCapability,
     supportedTriggerOrderTypes,
     checkTriggerOrderSupport,
   } = usePerpsProvider(
-    isScaleBaseEnabled ||
+    isCrossMarginAvailable ||
+      isScaleBaseEnabled ||
       isTwapRolloutEnabled ||
       isChaseBaseEnabled ||
       areTriggeredOrdersEnabled
@@ -144,13 +130,8 @@ const PerpsProOrderFormPanel = ({
     orderCapabilities?.status === 'ready'
       ? orderCapabilities.providerId
       : undefined;
-  // Controller v13 exposes executable TWAP limits for Hyperliquid only.
-  // Keep other providers undiscoverable until the capability contract owns
-  // each provider's complete placement limits.
-  const isTwapEnabled =
-    isTwapRolloutEnabled &&
-    supportsTwapOrders &&
-    resolvedProviderId === TWAP_SUPPORTED_PROVIDER;
+  const twapRules = getStrategyRules(orderCapabilities ?? undefined, 'twap');
+  const isTwapEnabled = isTwapRolloutEnabled && twapRules !== undefined;
   const isTwapAvailabilityPending =
     isTwapRolloutEnabled && isLoadingOrderCapabilities;
   const resolvedScaleProviderId = resolvedProviderId;
@@ -275,6 +256,7 @@ const PerpsProOrderFormPanel = ({
     feeDiscountPercentage,
     feeDiscountKind,
     marginMode,
+    positionSize,
     isCrossMarginAvailableForMarket,
     isMarginModeLocked,
     marginModeLockReason,
@@ -290,6 +272,7 @@ const PerpsProOrderFormPanel = ({
     resolvedTriggerProviderId: resolvedProviderId,
     checkTriggerOrderSupport: checkSelectedTriggerOrderSupport,
     isTwapEnabled,
+    twapRules,
     isTwapAvailabilityPending,
     resolvedTwapProviderId: resolvedProviderId,
     checkTwapOrderSupport,
@@ -303,6 +286,12 @@ const PerpsProOrderFormPanel = ({
     chaseProviderId,
     isScreenFocused,
     isCrossMarginAvailable,
+    isLoadingOrderCapabilities,
+    supportsCrossMargin:
+      orderCapabilities?.status === 'ready'
+        ? orderCapabilities.supportedMarginModes?.includes('cross') === true
+        : undefined,
+    resolvedMarketProviderId: resolvedProviderId ?? selectedProviderId,
   });
 
   // The order book and form share one provider, so a focused field can be
@@ -311,43 +300,39 @@ const PerpsProOrderFormPanel = ({
 
   const { styles } = useStyles(createStyles, {});
 
+  const { track } = usePerpsEventTracking();
   const [isMarginModeVisible, setIsMarginModeVisible] = useState(false);
   const openMarginMode = useCallback(() => {
     refreshMarginModeLock();
     setIsMarginModeVisible(true);
-  }, [refreshMarginModeLock]);
-  // Switching to Cross needs the trader to acknowledge its risks first. The
-  // confirm sheet opens once the margin mode sheet has finished closing.
-  const isCrossConfirmPendingRef = useRef(false);
-  const [isCrossConfirmVisible, setIsCrossConfirmVisible] = useState(false);
+    track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
+      [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+        PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_MODE_SHEET_OPENED,
+      [PERPS_EVENT_PROPERTY.ASSET]: market.symbol,
+      [PERPS_EVENT_PROPERTY.MARGIN_TYPE]: marginMode,
+    });
+  }, [marginMode, market.symbol, refreshMarginModeLock, track]);
+  const {
+    isCrossConfirmVisible,
+    onMarginModeSelect: handleMarginModeSelect,
+    onMarginModeSheetClosed,
+    closeCrossConfirm,
+    confirmCrossMargin,
+  } = usePerpsProCrossMarginConfirm({
+    marginMode,
+    onMarginModeSelect,
+    symbol: market.symbol,
+  });
   const closeMarginMode = useCallback(() => {
     setIsMarginModeVisible(false);
-    if (isCrossConfirmPendingRef.current) {
-      isCrossConfirmPendingRef.current = false;
-      setIsCrossConfirmVisible(true);
-    }
-  }, []);
-  const handleMarginModeSelect = useCallback(
-    (nextMarginMode: MarginMode) => {
-      if (nextMarginMode === 'cross' && marginMode !== 'cross') {
-        isCrossConfirmPendingRef.current = true;
-        return;
-      }
-      onMarginModeSelect(nextMarginMode);
-    },
-    [marginMode, onMarginModeSelect],
-  );
-  const closeCrossConfirm = useCallback(
-    () => setIsCrossConfirmVisible(false),
-    [],
-  );
-  const confirmCrossMargin = useCallback(() => {
-    setIsCrossConfirmVisible(false);
-    onMarginModeSelect('cross');
-  }, [onMarginModeSelect]);
+    onMarginModeSheetClosed();
+  }, [onMarginModeSheetClosed]);
 
   const { accountRatio: crossMarginRatio, tone: crossMarginTone } =
-    usePerpsCrossMarginSummary({ enabled: isCrossMarginAvailableForMarket });
+    usePerpsCrossMarginSummary({
+      enabled: isCrossMarginAvailableForMarket,
+      providerId: resolvedProviderId ?? selectedProviderId,
+    });
   const privacyMode = useSelector(selectPrivacyMode);
   const crossMarginAlert = getCrossMarginRatioAlert(crossMarginTone);
   const marginModeTag = useMemo(
@@ -478,7 +463,7 @@ const PerpsProOrderFormPanel = ({
         )}
         marginModeTag={marginModeTag}
         onMarginModePress={openMarginMode}
-        leverageLabel={`${leverage}x`}
+        leverageLabel={formatLeverage(leverage)}
         onLeveragePress={onLeveragePress}
         orderType={orderType}
         scaleOrder={scaleOrder}
@@ -586,11 +571,13 @@ const PerpsProOrderFormPanel = ({
           onRequestClose={closeLeverage}
         >
           <PerpsLeverageBottomSheet
+            providerId={market.providerId}
             isVisible
             onClose={closeLeverage}
             onConfirm={onLeverageConfirm}
             leverage={leverage}
             marginMode={marginMode}
+            orderSize={positionSize}
             minLeverage={minLeverage}
             maxLeverage={maxLeverage}
             currentPrice={currentPrice}

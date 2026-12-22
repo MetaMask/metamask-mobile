@@ -3,6 +3,7 @@ import {
   getDefaultSubscriptionControllerState,
   MoneyAccountFeature,
   PRODUCT_TYPES,
+  RECURRING_INTERVALS,
   SUBSCRIPTION_STATUSES,
   selectHasEntitlement,
   type CachedLastSelectedPaymentMethod,
@@ -17,8 +18,6 @@ import {
   isHubMembershipSubscriptionStatus,
   isManageableSubscriptionStatus,
 } from '../util/subscription/moneyAccountPlusStatus';
-import { mapMoneyAccountPlusPricing } from '../components/Views/ProSubscription/screens/Benefits/utils/mapMoneyAccountPlusPricing';
-
 const EMPTY_SUBSCRIPTIONS: Subscription[] = [];
 const EMPTY_TRIALED_PRODUCTS: ProductType[] = [];
 
@@ -59,18 +58,6 @@ export const selectSubscriptionControllerState = (
 export const selectSubscriptionPricing = createSelector(
   selectSubscriptionControllerState,
   (subscriptionControllerState) => subscriptionControllerState?.pricing,
-);
-
-/**
- * Selects Money Account Plus monthly and annual plans derived from cached
- * pricing. Matching is by product name and billing interval, not array index.
- *
- * @param state - The root Redux state.
- * @returns Mapped Plus pricing, including unavailable and malformed status.
- */
-export const selectMoneyAccountPlusPricing = createSelector(
-  selectSubscriptionPricing,
-  mapMoneyAccountPlusPricing,
 );
 
 /**
@@ -115,6 +102,21 @@ export const selectIsMoneyAccountPlusSubscriber = createSelector(
 );
 
 /**
+ * Whether any subscription is a Plus membership Pro Hub can show.
+ *
+ * @param subscriptions - Subscriptions from state or a fresh fetch.
+ * @returns True when a Plus subscription has a Pro Hub membership status.
+ */
+export const hasMoneyAccountPlusMembership = (
+  subscriptions: Subscription[],
+): boolean =>
+  subscriptions.some(
+    (subscription) =>
+      hasProduct(subscription, PRODUCT_TYPES.MONEY_ACCOUNT_PLUS) &&
+      isHubMembershipSubscriptionStatus(subscription.status),
+  );
+
+/**
  * Selects whether the Plus subscription should open Pro Hub.
  *
  * Active, trialing, provisional, awaiting funds, past due, paused, and unpaid
@@ -126,12 +128,7 @@ export const selectIsMoneyAccountPlusSubscriber = createSelector(
  */
 export const selectHasMoneyAccountPlusMembership = createSelector(
   selectSubscriptions,
-  (subscriptions) =>
-    subscriptions.some(
-      (subscription) =>
-        hasProduct(subscription, PRODUCT_TYPES.MONEY_ACCOUNT_PLUS) &&
-        isHubMembershipSubscriptionStatus(subscription.status),
-    ),
+  hasMoneyAccountPlusMembership,
 );
 
 /**
@@ -321,4 +318,19 @@ export function isMoneyAccountPlusFreeTrial(
 export const selectIsMoneyAccountPlusTrialing = createSelector(
   selectMoneyAccountPlusSubscription,
   isMoneyAccountPlusFreeTrial,
+);
+
+/**
+ * Selects whether the current Money Account Plus subscription bills annually.
+ *
+ * The free physical card is an annual-plan benefit, so monthly plans and
+ * plans with no known interval do not qualify.
+ *
+ * @param state - The root Redux state.
+ * @returns Whether Plus is on the annual plan.
+ */
+export const selectIsMoneyAccountPlusAnnual = createSelector(
+  selectMoneyAccountPlusSubscription,
+  (subscription): boolean =>
+    subscription?.interval === RECURRING_INTERVALS.year,
 );

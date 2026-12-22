@@ -41,7 +41,7 @@ jest.mock('../../../../../../locales/i18n', () => ({
     const mockStrings: Record<string, string> = {
       'card.credit_screen.refund_info.title': 'Refund balance',
       'card.credit_screen.refund_info.description':
-        "This balance includes any refunds you've received. It's the first balance your card purchases will pull from. It can be moved to your Money account anytime.",
+        "This balance includes any refunds you've received. It's the first balance your card purchases will pull from. You can move it to MetaMask Money anytime.",
       'card.credit_screen.refund_info.description_no_money_account':
         "This balance includes any refunds you've received. It's the first balance your card purchases will pull from. It can be redeemed to your wallet anytime.",
     };
@@ -60,7 +60,7 @@ describe('CreditRefundTooltipSheet', () => {
     expect(getByText('Refund balance')).toBeOnTheScreen();
     expect(
       getByText(
-        "This balance includes any refunds you've received. It's the first balance your card purchases will pull from. It can be moved to your Money account anytime.",
+        "This balance includes any refunds you've received. It's the first balance your card purchases will pull from. You can move it to MetaMask Money anytime.",
       ),
     ).toBeOnTheScreen();
     expect(queryByTestId('credit-refund-tooltip-got-it-button')).toBeNull();

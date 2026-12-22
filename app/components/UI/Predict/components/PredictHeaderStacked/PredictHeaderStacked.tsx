@@ -10,7 +10,9 @@ import {
   type ButtonIconProps,
 } from '@metamask/design-system-react-native';
 import HeaderStandardAnimatedGlass from '../../../../../component-library/components-temp/HeaderStandardAnimatedGlass';
-import ButtonIconGlass from '../../../../../component-library/components-temp/ButtonIconGlass';
+import CapsuleGlass, {
+  CAPSULE_ITEM_HIT_SLOP,
+} from '../../../../../component-library/components-temp/CapsuleGlass';
 import { PredictVenueSelectorButton } from '../../../PredictNext/venueSelection';
 import type { SharedValue } from 'react-native-reanimated';
 import { strings } from '../../../../../../locales/i18n';
@@ -41,8 +43,9 @@ export interface PredictHeaderStackedProps {
   /** Search icon handler. Opens the existing Predict search flow. */
   onSearchPress: () => void;
   /**
-   * Floats the header over the page on its glass backdrop, with back and
-   * search in capsules, as on the brand refresh.
+   * Floats the header over the page on its glass backdrop, as on the brand
+   * refresh: back in its own capsule, the venue selector and search sharing
+   * one capsule, each still its own tap target.
    */
   isGlass?: boolean;
   /** Reports the floating header's height; pair with `useHeaderGlassInset`. */
@@ -75,6 +78,7 @@ const PredictHeaderStacked: React.FC<PredictHeaderStackedProps> = ({
     size: ButtonIconSize.Md,
     onPress: onSearchPress,
     accessibilityLabel: strings('predict.search_placeholder'),
+    accessibilityRole: 'button',
     testID: PredictSearchSelectorsIDs.SEARCH_BUTTON,
   };
 
@@ -94,20 +98,27 @@ const PredictHeaderStacked: React.FC<PredictHeaderStackedProps> = ({
         testID: PredictMarketListSelectorsIDs.BACK_BUTTON,
       }}
       endAccessory={
-        <Box
-          flexDirection={BoxFlexDirection.Row}
-          alignItems={BoxAlignItems.Center}
-          gap={2}
-        >
-          <PredictVenueSelectorButton
-            variant={isGlass ? 'glass' : 'standard'}
-          />
-          {isGlass ? (
-            <ButtonIconGlass isCapsule {...searchButtonProps} />
-          ) : (
+        isGlass ? (
+          <CapsuleGlass
+            className="gap-1 px-2"
+            testID={PREDICT_HEADER_STACKED_TEST_IDS.ACTIONS}
+          >
+            <PredictVenueSelectorButton variant="glass-group" />
+            <ButtonIcon
+              {...searchButtonProps}
+              hitSlop={CAPSULE_ITEM_HIT_SLOP}
+            />
+          </CapsuleGlass>
+        ) : (
+          <Box
+            flexDirection={BoxFlexDirection.Row}
+            alignItems={BoxAlignItems.Center}
+            gap={2}
+          >
+            <PredictVenueSelectorButton variant="standard" />
             <ButtonIcon {...searchButtonProps} />
-          )}
-        </Box>
+          </Box>
+        )
       }
     />
   );

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { fireEvent } from '@testing-library/react-native';
 import { TransactionType } from '@metamask/transaction-controller';
 
-import { strings } from '../../../../../../../locales/i18n';
+import I18n, { strings } from '../../../../../../../locales/i18n';
 import { backgroundState } from '../../../../../../util/test/initial-root-state';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { PerpsWithdrawFromSelectorsIDs } from '../../../ConfirmationView.testIds';
@@ -25,14 +25,17 @@ jest.mock('react-native-device-info', () => ({
 }));
 
 jest.mock('../../../hooks/transactions/useTransactionMetadataRequest');
+const mockUsePerpsLiveAccount = jest.fn();
+jest.mock('../../../../../UI/Perps/hooks/stream/usePerpsLiveAccount', () => ({
+  usePerpsLiveAccount: () => mockUsePerpsLiveAccount(),
+}));
 
 const mockUseTransactionMetadataRequest = jest.mocked(
   useTransactionMetadataRequest,
 );
 
-const ORIGINAL_CONFIRMATION_ENV =
-  process.env.MM_PERPS_LIGHTER_CONFIRMATION_ENABLED;
 const ORIGINAL_PROVIDER_ENV = process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED;
+const ORIGINAL_LOCALE = I18n.locale;
 
 function ControlledRow() {
   const [source, setSource] = useState<PerpsWithdrawSource>(
@@ -67,6 +70,16 @@ function renderRow(
       engine: {
         backgroundState: {
           ...backgroundState,
+          PerpsController: {
+            ...backgroundState.PerpsController,
+            perpsBalances: {
+              lighter: {
+                totalBalance: '12.349',
+                unrealizedPnl: '0',
+                lastUpdated: 1,
+              },
+            },
+          },
           RemoteFeatureFlagController: {
             ...backgroundState.RemoteFeatureFlagController,
             remoteFeatureFlags,
@@ -79,35 +92,77 @@ function renderRow(
 
 describe('PerpsWithdrawFromRow', () => {
   beforeEach(() => {
-    process.env.MM_PERPS_LIGHTER_CONFIRMATION_ENABLED = 'true';
     process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED = 'true';
+    mockUsePerpsLiveAccount.mockReturnValue({
+      account: { totalBalance: '50.389' },
+      isInitialLoading: false,
+    });
   });
 
   afterEach(() => {
-    process.env.MM_PERPS_LIGHTER_CONFIRMATION_ENABLED =
-      ORIGINAL_CONFIRMATION_ENV;
     process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED = ORIGINAL_PROVIDER_ENV;
+    I18n.locale = ORIGINAL_LOCALE;
   });
 
-  it('selects Lighter in the sheet and updates the row label only', () => {
-    const { getByLabelText, getByTestId, getByText, queryByTestId } =
-      renderRow();
+  it('formats the sheet option balances with the app locale fiat formatter', () => {
+    I18n.locale = 'de-DE';
+
+    const { getByTestId, getByText } = renderRow();
+
+    fireEvent.press(getByTestId(PerpsWithdrawFromSelectorsIDs.ROW));
+
+    expect(
+      getByText(
+        strings('confirm.perps_withdraw_from.available', {
+          amount: '$50,38',
+        }),
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      getByText(
+        strings('confirm.perps_withdraw_from.available', {
+          amount: '$12,34',
+        }),
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it('does not show a balance on the From row', () => {
+    I18n.locale = 'de-DE';
+
+    const { getByLabelText, queryByText } = renderRow();
+
+    expect(queryByText('($50,38)', { includeHiddenElements: true })).toBeNull();
+    expect(
+      getByLabelText(
+        `${strings('confirm.label.from')}, ${strings(
+          'confirm.perps_withdraw_from.hyperliquid',
+        )}`,
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it('selects Lighter in the sheet and updates the row label without showing a balance', () => {
+    const {
+      getByLabelText,
+      getByTestId,
+      getByText,
+      queryByTestId,
+      queryByText,
+    } = renderRow();
 
     expect(getByText(strings('confirm.label.from'))).toBeOnTheScreen();
     expect(
       getByLabelText(
         `${strings('confirm.label.from')}, ${strings(
           'confirm.perps_withdraw_from.hyperliquid',
-        )}, $4,892.06`,
+        )}`,
       ),
     ).toBeOnTheScreen();
     expect(
       getByText(strings('confirm.perps_withdraw_from.hyperliquid')),
     ).toBeOnTheScreen();
-    // The visual balance line is accessibility-hidden so VoiceOver does not repeat it.
-    expect(
-      getByText('($4,892.06)', { includeHiddenElements: true }),
-    ).toBeOnTheScreen();
+    expect(queryByText('($50.38)', { includeHiddenElements: true })).toBeNull();
 
     fireEvent.press(getByTestId(PerpsWithdrawFromSelectorsIDs.ROW));
 
@@ -121,14 +176,14 @@ describe('PerpsWithdrawFromRow', () => {
     expect(
       getByText(
         strings('confirm.perps_withdraw_from.available', {
-          amount: '$4,892.06',
+          amount: '$50.38',
         }),
       ),
     ).toBeOnTheScreen();
     expect(
       getByText(
         strings('confirm.perps_withdraw_from.available', {
-          amount: '$4,718.18',
+          amount: '$12.34',
         }),
       ),
     ).toBeOnTheScreen();
@@ -141,24 +196,14 @@ describe('PerpsWithdrawFromRow', () => {
     expect(
       getByText(strings('confirm.perps_withdraw_from.lighter')),
     ).toBeOnTheScreen();
-    expect(
-      getByText('($4,718.18)', { includeHiddenElements: true }),
-    ).toBeOnTheScreen();
+    expect(queryByText('($12.34)', { includeHiddenElements: true })).toBeNull();
     expect(
       getByLabelText(
         `${strings('confirm.label.from')}, ${strings(
           'confirm.perps_withdraw_from.lighter',
-        )}, $4,718.18`,
+        )}`,
       ),
     ).toBeOnTheScreen();
-  });
-
-  it('renders nothing when the confirmation env is off', () => {
-    process.env.MM_PERPS_LIGHTER_CONFIRMATION_ENABLED = 'false';
-
-    const { queryByTestId } = renderRow();
-
-    expect(queryByTestId(PerpsWithdrawFromSelectorsIDs.ROW)).toBeNull();
   });
 
   it('renders nothing when the provider env is off', () => {
@@ -175,8 +220,33 @@ describe('PerpsWithdrawFromRow', () => {
     expect(queryByTestId(PerpsWithdrawFromSelectorsIDs.ROW)).toBeNull();
   });
 
+  it('stays on screen after the withdraw type switches to Lighter without showing a balance', () => {
+    const { getByTestId, queryByText } = renderRow(
+      true,
+      TransactionType.perpsLighterWithdraw,
+    );
+
+    expect(getByTestId(PerpsWithdrawFromSelectorsIDs.ROW)).toBeOnTheScreen();
+    expect(queryByText('($50.38)', { includeHiddenElements: true })).toBeNull();
+    expect(queryByText('($12.34)', { includeHiddenElements: true })).toBeNull();
+  });
+
   it('renders nothing when the transaction is not a perps withdraw', () => {
     const { queryByTestId } = renderRow(true, TransactionType.perpsDeposit);
+
+    expect(queryByTestId(PerpsWithdrawFromSelectorsIDs.ROW)).toBeNull();
+  });
+
+  it('renders nothing on a money account withdraw without PerpsStreamProvider', () => {
+    const { usePerpsLiveAccount } = jest.requireActual(
+      '../../../../../UI/Perps/hooks/stream/usePerpsLiveAccount',
+    );
+    mockUsePerpsLiveAccount.mockImplementation(usePerpsLiveAccount);
+
+    const { queryByTestId } = renderRow(
+      true,
+      TransactionType.moneyAccountWithdraw,
+    );
 
     expect(queryByTestId(PerpsWithdrawFromSelectorsIDs.ROW)).toBeNull();
   });

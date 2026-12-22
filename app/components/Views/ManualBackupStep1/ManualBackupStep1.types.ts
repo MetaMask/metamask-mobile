@@ -1,4 +1,5 @@
 import { RouteProp, type NavigationProp } from '@react-navigation/native';
+import type { BackupFlowContext } from '../../../util/onboarding/backupFlow.types';
 
 /**
  * Route params for ManualBackupStep1
@@ -11,6 +12,19 @@ export interface ManualBackupStep1Params {
    * Takes precedence over fetching from keyring.
    */
   seedPhrase?: string[];
+  /**
+   * True when backing up a newly generated wallet post-onboarding (reached from
+   * the Add Wallet sheet). Completion returns to the wallet rather than the
+   * onboarding success flow, and backup status is tracked per SRP via
+   * `keyringId`.
+   */
+  isNewWallet?: boolean;
+  /**
+   * Keyring id (entropy source) of the SRP being backed up. Used both to export
+   * the correct SRP from the keyring and to record per-SRP backup status.
+   */
+  keyringId?: string;
+  backupFlowContext?: BackupFlowContext;
 }
 
 /**
@@ -21,6 +35,11 @@ export interface ManualBackupStep2Params {
   steps: string[];
   backupFlow: boolean;
   settingsBackup: boolean;
+  /** See {@link ManualBackupStep1Params.isNewWallet}. */
+  isNewWallet?: boolean;
+  /** See {@link ManualBackupStep1Params.keyringId}. */
+  keyringId?: string;
+  backupFlowContext?: BackupFlowContext;
 }
 
 /**

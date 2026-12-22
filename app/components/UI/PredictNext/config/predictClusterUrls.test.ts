@@ -7,8 +7,10 @@ import {
 
 const DEV_API_URL = 'https://predict-api.dev-api.cx.metamask.io';
 const UAT_API_URL = 'https://predict-api.uat-api.cx.metamask.io';
+const PROD_API_URL = 'https://predict-api.api.cx.metamask.io';
 const DEV_ISSUER_URL = 'https://authentication.dev-api.cx.metamask.io';
 const UAT_ISSUER_URL = 'https://authentication.uat-api.cx.metamask.io';
+const PROD_ISSUER_URL = 'https://authentication.api.cx.metamask.io';
 
 const reading = (apiEnv: ApiEnv, isDevelopment = false): ClusterReading => ({
   rawApiEnv: apiEnv,
@@ -23,14 +25,15 @@ const unsetReading = (isDevelopment = false): ClusterReading => ({
 });
 
 describe.each([
-  ['predict API', resolvePredictApiUrl, DEV_API_URL, UAT_API_URL],
+  ['predict API', resolvePredictApiUrl, DEV_API_URL, UAT_API_URL, PROD_API_URL],
   [
     'A2T issuer',
     resolvePredictDeviceAuthIssuerUrl,
     DEV_ISSUER_URL,
     UAT_ISSUER_URL,
+    PROD_ISSUER_URL,
   ],
-] as const)('%s', (_label, resolveUrl, devUrl, uatUrl) => {
+] as const)('%s', (_label, resolveUrl, devUrl, uatUrl, prodUrl) => {
   it('uses the dev host for the dev cluster', () => {
     expect(resolveUrl(reading(ApiEnv.Dev), undefined)).toBe(devUrl);
     expect(resolveUrl(reading(ApiEnv.Dev, true), undefined)).toBe(devUrl);
@@ -47,28 +50,27 @@ describe.each([
     expect(resolveUrl(reading(ApiEnv.Uat), undefined)).toBe(uatUrl);
   });
 
-  it('stays blank for prod', () => {
-    expect(resolveUrl(reading(ApiEnv.Prod), undefined)).toBeUndefined();
-    expect(resolveUrl(reading(ApiEnv.Prod, true), undefined)).toBeUndefined();
-    expect(resolveUrl(reading(ApiEnv.Prod), '  ')).toBeUndefined();
+  it('uses the prod host for the prod cluster', () => {
+    expect(resolveUrl(reading(ApiEnv.Prod), undefined)).toBe(prodUrl);
+    expect(resolveUrl(reading(ApiEnv.Prod, true), undefined)).toBe(prodUrl);
+    expect(resolveUrl(reading(ApiEnv.Prod), '  ')).toBe(prodUrl);
   });
 
-  it('stays blank in a release build when the cluster is unset', () => {
-    expect(resolveUrl(unsetReading(false), undefined)).toBeUndefined();
-    expect(resolveUrl(unsetReading(false), '  ')).toBeUndefined();
+  it('uses the prod host in a release build when the cluster is unset', () => {
+    expect(resolveUrl(unsetReading(false), undefined)).toBe(prodUrl);
+    expect(resolveUrl(unsetReading(false), '  ')).toBe(prodUrl);
   });
 
-  it('stays blank for a value that names no cluster, even in a dev build', () => {
-    // `getApiEnv` reads an unrecognized value as prod, so the reading carries
-    // prod. A predict host here would point the client at an environment the
-    // A2T issuer does not match.
+  it('uses the prod host for a value that names no cluster', () => {
+    // `getApiEnv` reads an unrecognized value as prod, so the issuer and API
+    // both follow the prod cluster.
     const unrecognized = { rawApiEnv: 'staging', apiEnv: ApiEnv.Prod };
     expect(
       resolveUrl({ ...unrecognized, isDevelopment: true }, undefined),
-    ).toBeUndefined();
+    ).toBe(prodUrl);
     expect(
       resolveUrl({ ...unrecognized, isDevelopment: false }, undefined),
-    ).toBeUndefined();
+    ).toBe(prodUrl);
   });
 
   it('uses an explicit URL in every cluster', () => {

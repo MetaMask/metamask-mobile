@@ -39,6 +39,7 @@ import {
 } from '@metamask/design-system-react-native';
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import type { TransactionActiveAbTestEntry } from '../../../../../util/transactions/transaction-active-ab-test-attribution-registry';
 
 export interface TokenWarningModalParams {
   warningType:
@@ -48,6 +49,7 @@ export interface TokenWarningModalParams {
   features: SecurityFeature[];
   mode: TokenWarningModalMode;
   location: MetaMetricsSwapsEventSource;
+  transactionActiveAbTests?: TransactionActiveAbTestEntry[];
   /**
    * Execution mode only: runs on Proceed instead of the Bridge confirm, for
    * flows that submit outside the Bridge screens (e.g. Quick Buy).
@@ -92,12 +94,14 @@ interface TokenWarningModalSheetProps {
   activeQuote?: BridgeQuoteData['activeQuote'];
   shouldShowPriceImpactError?: BridgeQuoteData['shouldShowPriceImpactError'];
   confirmBridge?: ReturnType<typeof useBridgeConfirm>;
+  isProceedDisabled?: boolean;
 }
 
 const TokenWarningModalSheet = ({
   activeQuote,
   shouldShowPriceImpactError,
   confirmBridge,
+  isProceedDisabled = false,
 }: TokenWarningModalSheetProps) => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppStackNavigationProp>();
@@ -109,6 +113,7 @@ const TokenWarningModalSheet = ({
     features = [],
     mode,
     location,
+    transactionActiveAbTests,
     onProceed,
   } = useParams<TokenWarningModalParams>();
 
@@ -123,6 +128,7 @@ const TokenWarningModalSheet = ({
     if (!onProceed && hasMissingPriceData(activeQuote)) {
       navigation.replace(Routes.BRIDGE.MODALS.MISSING_PRICE_MODAL, {
         location,
+        transactionActiveAbTests,
       });
       return;
     }
@@ -131,6 +137,7 @@ const TokenWarningModalSheet = ({
       navigation.replace(Routes.BRIDGE.MODALS.PRICE_IMPACT_MODAL, {
         type: PriceImpactModalType.Execution,
         location,
+        transactionActiveAbTests,
       });
       return;
     }
@@ -147,6 +154,7 @@ const TokenWarningModalSheet = ({
     confirmBridge,
     navigation,
     location,
+    transactionActiveAbTests,
     shouldShowPriceImpactError,
     onProceed,
   ]);
@@ -190,16 +198,13 @@ const TokenWarningModalSheet = ({
           paddingBottom={4}
           gap={4}
         >
-          <Box alignItems={BoxAlignItems.Center} twClassName="w-full">
+          <Box alignItems={BoxAlignItems.Center} className="w-full">
             <Icon
               name={headlineIconName}
               size={IconSize.Xl}
               color={headlineIconColor}
             />
-            <Text
-              variant={TextVariant.HeadingMd}
-              twClassName="text-center mt-4"
-            >
+            <Text variant={TextVariant.HeadingMd} className="mt-4 text-center">
               {title}
             </Text>
             {isMalicious ? (
@@ -207,18 +212,18 @@ const TokenWarningModalSheet = ({
                 flexDirection={BoxFlexDirection.Row}
                 backgroundColor={BoxBackgroundColor.ErrorMuted}
                 gap={3}
-                twClassName="mt-5 w-full rounded-2xl pl-[25px] pr-4 py-3"
+                className="mt-5 w-full rounded-2xl py-3 pl-[25px] pr-4"
               >
                 <Icon
                   name={IconName.Error}
                   size={IconSize.Md}
                   color={IconColor.ErrorDefault}
-                  twClassName="mt-1"
+                  className="mt-1"
                 />
                 <Text
                   variant={TextVariant.BodyMd}
                   color={TextColor.ErrorDefault}
-                  twClassName="flex-1"
+                  className="flex-1"
                 >
                   {description}
                 </Text>
@@ -227,14 +232,14 @@ const TokenWarningModalSheet = ({
               <Text
                 variant={TextVariant.BodyMd}
                 color={TextColor.TextAlternative}
-                twClassName="text-center mt-2"
+                className="mt-2 text-center"
               >
                 {description}
               </Text>
             )}
           </Box>
           {shownFeatures.length > 0 ? (
-            <Box twClassName="w-full">
+            <Box className="w-full">
               {shownFeatures.map((feature) => (
                 <Box
                   key={feature.featureId}
@@ -242,14 +247,14 @@ const TokenWarningModalSheet = ({
                   alignItems={BoxAlignItems.Center}
                   gap={3}
                   paddingVertical={2}
-                  twClassName="w-full"
+                  className="w-full"
                 >
                   <Icon
                     name={featureIconName}
                     size={IconSize.Md}
                     color={featureIconColor}
                   />
-                  <Box twClassName="flex-1">
+                  <Box className="flex-1">
                     <Text variant={TextVariant.BodyMd}>
                       {negativeFeatureLabels[feature.featureId]?.label ??
                         fallbackFeatureRowTitle}
@@ -269,12 +274,12 @@ const TokenWarningModalSheet = ({
       </ScrollView>
       {mode === TokenWarningModalMode.Execution ? (
         isMalicious ? (
-          <Box gap={4} twClassName="px-2 py-1">
+          <Box gap={4} className="px-2 py-1">
             <Button
               isDanger
               isFullWidth
               onPress={handleProceed}
-              isDisabled={loading}
+              isDisabled={loading || isProceedDisabled}
               isLoading={loading}
               testID="footer-secondary-button"
             >
@@ -295,7 +300,7 @@ const TokenWarningModalSheet = ({
             secondaryButtonProps={{
               children: strings('bridge.proceed'),
               onPress: handleProceed,
-              isDisabled: loading,
+              isDisabled: loading || isProceedDisabled,
               isLoading: loading,
               testID: 'footer-secondary-button',
             }}
@@ -324,16 +329,22 @@ const TokenWarningModalSheet = ({
 // read only in Execution mode without `onProceed`. The other cases can open
 // from outside them (e.g. Quick Buy).
 const TokenWarningExecutionModal = () => {
-  const { location } = useParams<TokenWarningModalParams>();
-  const { activeQuote, shouldShowPriceImpactError } =
+  const { location, transactionActiveAbTests } =
+    useParams<TokenWarningModalParams>();
+  const { activeQuote, needsNewQuote, shouldShowPriceImpactError } =
     useBridgeQuoteDataContext();
-  const confirmBridge = useBridgeConfirm({ activeQuote, location });
+  const confirmBridge = useBridgeConfirm({
+    activeQuote,
+    location,
+    transactionActiveAbTests,
+  });
 
   return (
     <TokenWarningModalSheet
       activeQuote={activeQuote}
       shouldShowPriceImpactError={shouldShowPriceImpactError}
       confirmBridge={confirmBridge}
+      isProceedDisabled={needsNewQuote || !activeQuote}
     />
   );
 };

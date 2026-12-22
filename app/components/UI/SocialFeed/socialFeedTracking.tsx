@@ -1,18 +1,35 @@
-import React, { createContext, useContext, useMemo } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { AppState } from 'react-native';
 import {
   SocialEvent,
+  useSocialAnalytics,
   useSocialFeedInteractions,
   useSocialInteraction,
   useSocialScreenAnalytics,
 } from '../../Views/SocialLeaderboard/analytics';
 import type {
+  SocialBlockedHandler,
   SocialBlockedReason,
+  SocialCopyTradeAnalyticsProperties,
   SocialEventSource,
+  SocialFeedSessionProperties,
   SocialPositionAnalyticsProperties,
   SocialScreenName,
   SocialTabName,
 } from '../../Views/SocialLeaderboard/analytics/socialEvents';
 import type { SocialSurfaceLocation } from './SocialFeedSurface';
+import {
+  createSocialFeedSession,
+  type SocialFeedSession,
+} from './utils/socialFeedSession';
 
 const { Interaction, Screen, Source, Tab } = SocialEvent;
 
@@ -43,14 +60,21 @@ export const socialFeedTracksLocation = (
   location?: SocialSurfaceLocation,
 ): boolean => location != null && FEED_TRACKING[location] != null;
 
+/** The screen a feed location reports its interactions from, if it tracks. */
+export const socialFeedScreenFor = (
+  location?: SocialSurfaceLocation,
+): SocialScreenName | undefined =>
+  location != null ? FEED_TRACKING[location]?.screen : undefined;
+
 interface SocialFeedTracking {
   onCopyTradeInteraction?: (
-    position: SocialPositionAnalyticsProperties,
+    position: SocialCopyTradeAnalyticsProperties,
   ) => void;
   onCopyTradeBlocked?: (
     position: SocialPositionAnalyticsProperties,
     reason: SocialBlockedReason,
   ) => void;
+  onActionBlocked?: SocialBlockedHandler;
   onReactionInteraction?: (
     action: 'added' | 'removed',
     emotion: string,
@@ -106,6 +130,77 @@ export const SocialFeedTrackingProvider: React.FC<{
 
 export const useSocialFeedTracking = (): SocialFeedTracking =>
   useContext(Context);
+
+/**
+ * False while the app is backgrounded. `inactive` (iOS Control Center,
+ * notification pull-down, app switcher) keeps the session open, and a null
+ * state (not read yet) counts as foreground since the feed is on screen.
+ */
+const useIsAppInForeground = (): boolean => {
+  const [appState, setAppState] = useState<string | null>(
+    AppState.currentState,
+  );
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', setAppState);
+    return () => subscription.remove();
+  }, []);
+  return appState !== 'background';
+};
+
+/**
+ * Feed session for `Social Feed Viewed`. A session runs while the feed is
+ * open and the app is active. It starts on open and ends when the feed
+ * leaves the screen, the app backgrounds, or the host unmounts.
+ */
+export const useSocialFeedSessionAnalytics = (
+  location: SocialSurfaceLocation,
+  source: SocialEventSource | undefined,
+  {
+    enabled = true,
+    isActive = true,
+  }: { enabled?: boolean; isActive?: boolean } = {},
+): { recordScroll: () => void } => {
+  const mapped = FEED_TRACKING[location];
+  const { trackFeedSession } = useSocialAnalytics();
+  const isAppInForeground = useIsAppInForeground();
+  const sessionRef = useRef<SocialFeedSession | null>(null);
+  // Read at send time so an analytics identity change does not end the session.
+  const trackRef = useRef(trackFeedSession);
+  trackRef.current = trackFeedSession;
+
+  const screenName = mapped?.screen;
+  const tabName = mapped?.tab;
+  const resolvedSource = source ?? mapped?.source;
+  const isOpen =
+    enabled && Boolean(screenName) && isActive && isAppInForeground;
+
+  useEffect(() => {
+    if (!isOpen || !screenName) {
+      return undefined;
+    }
+    const session = createSocialFeedSession();
+    sessionRef.current = session;
+    const context: Pick<
+      SocialFeedSessionProperties,
+      'screen_name' | 'tab_name' | 'source'
+    > = {
+      screen_name: screenName,
+      ...(tabName ? { tab_name: tabName } : {}),
+      ...(resolvedSource ? { source: resolvedSource } : {}),
+    };
+    trackRef.current({ ...context, ...session.snapshot(false) });
+    return () => {
+      sessionRef.current = null;
+      trackRef.current({ ...context, ...session.snapshot(true) });
+    };
+  }, [isOpen, resolvedSource, screenName, tabName]);
+
+  const recordScroll = useCallback(() => {
+    sessionRef.current?.recordScroll();
+  }, []);
+
+  return { recordScroll };
+};
 
 /** Screen view for a feed that is the screen. Other surfaces no-op. */
 export const useSocialFeedScreenView = (

@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react-native';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import { useSelector } from 'react-redux';
 import type { BridgeToken } from '../../types';
 import { getRecurringOrderMinAmountUsd } from '../../utils/recurringOrders';
@@ -72,7 +72,7 @@ describe('useRecurringOrderMinAmount', () => {
     jest.mocked(useFiatToUsdRate).mockReturnValue(1.25);
 
     expect(renderMinAmount('1').formattedMinAmountInSelectedCurrency).toBe(
-      '€40.00',
+      '€40',
     );
   });
 

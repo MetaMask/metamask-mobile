@@ -9,9 +9,10 @@ import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import { mockQuoteWithMetadata } from '../../_mocks_/bridgeQuoteWithMetadata';
 import { mockUseBridgeQuoteData } from '../../_mocks_/useBridgeQuoteData.mock';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { SolScope } from '@metamask/keyring-api';
 import { isHardwareAccount } from '../../../../../util/address';
+import { getDeviceIdForAddress } from '../../../../../core/HardwareWallet/helpers';
 import { useBridgeQuoteData } from '../../hooks/useBridgeQuoteData';
 import { useBridgeSession } from '../../hooks/useBridgeSession';
 import useIsInsufficientBalance from '../../hooks/useInsufficientBalance';
@@ -20,7 +21,6 @@ import { selectSourceWalletAddress } from '../../../../../selectors/bridge';
 import { RootState } from '../../../../../reducers';
 import { MOCK_ENTROPY_SOURCE as mockEntropySource } from '../../../../../util/test/keyringControllerTestUtils';
 import { BigNumber } from 'ethers';
-import Engine from '../../../../../core/Engine';
 import {
   setSlippage,
   setSlippageUserOverride,
@@ -78,9 +78,6 @@ jest.mock('../../../../../core/Engine', () => ({
     BridgeStatusController: {
       submitTx: jest.fn().mockResolvedValue({ success: true }),
     },
-    BridgeController: {
-      resetState: jest.fn(),
-    },
   },
 }));
 
@@ -105,12 +102,15 @@ jest.mock(
     usePostTradePromptResolver: () => () => ({ kind: 'none' }),
   }),
 );
-jest.mock('../../../../../selectors/featureFlagController/socialV1', () => ({
-  ...jest.requireActual(
-    '../../../../../selectors/featureFlagController/socialV1',
-  ),
-  selectIsSocialV1Enabled: () => false,
-}));
+jest.mock(
+  '../../../../../selectors/featureFlagController/socialLeaderboard',
+  () => ({
+    ...jest.requireActual(
+      '../../../../../selectors/featureFlagController/socialLeaderboard',
+    ),
+    selectSocialLeaderboardEnabled: () => false,
+  }),
+);
 
 jest.mock('../../../HardwareWallet/Swaps/useHwConnectionMonitoring', () => ({
   useHwConnectionMonitoring: jest.fn(() => ({
@@ -128,6 +128,24 @@ jest.mock('../../../HardwareWallet/Swaps/hooks/useHwQrState', () => ({
     handleQrSignatureCancel: jest.fn(),
     pendingScanRequest: undefined,
   })),
+}));
+
+const mockEnsureDeviceReady = jest.fn();
+const mockSetPendingOperationAddress = jest.fn();
+const mockShowHardwareWalletError = jest.fn();
+jest.mock('../../../../../core/HardwareWallet', () => ({
+  useHardwareWallet: () => ({
+    ensureDeviceReady: mockEnsureDeviceReady,
+    setPendingOperationAddress: mockSetPendingOperationAddress,
+    showHardwareWalletError: mockShowHardwareWalletError,
+  }),
+  isUserCancellation: jest.fn(
+    (err: unknown) => err instanceof Error && err.name === 'UserCancellation',
+  ),
+}));
+
+jest.mock('../../../../../core/HardwareWallet/helpers', () => ({
+  getDeviceIdForAddress: jest.fn(),
 }));
 
 // Mock navigation
@@ -242,11 +260,7 @@ jest.mock('../../../../../util/bridge/hooks/useSubmitBridgeTx', () => ({
   }),
 }));
 
-// Mock useBridgeQuoteRequest hook
-const mockUpdateQuoteParams = jest.fn();
-jest.mock('../../hooks/useBridgeQuoteRequest', () => ({
-  useBridgeQuoteRequest: jest.fn(() => mockUpdateQuoteParams),
-}));
+const mockOnGetNewQuote = jest.fn();
 
 // Mock isHardwareAccount
 jest.mock('../../../../../util/address', () => ({
@@ -354,6 +368,8 @@ describe('SwapsMarketOrderConfirmButton', () => {
     jest.mocked(useIsInsufficientBalance).mockReturnValue(false);
     jest.mocked(useInsufficientNativeReserveError).mockReturnValue(undefined);
     jest.mocked(useHasSufficientGas).mockReturnValue(true);
+    mockEnsureDeviceReady.mockResolvedValue(true);
+    jest.mocked(getDeviceIdForAddress).mockResolvedValue('mock-device-id');
     jest.mocked(useBridgeSession).mockReturnValue(createMockBridgeSession());
     mockSubmitBridgeTx.mockResolvedValue({
       id: 'tx-meta-id',
@@ -373,6 +389,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByText } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -388,6 +405,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByText } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -403,6 +421,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByText } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -423,6 +442,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByText } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -447,6 +467,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: submittingState,
@@ -472,6 +493,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -488,6 +510,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -510,6 +533,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: submittingState,
@@ -541,9 +565,43 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: solanaState,
+        },
+      );
+
+      const button = getByTestId(BridgeViewSelectorsIDs.CONFIRM_BUTTON);
+      expect(button.props.accessibilityState?.disabled).toBe(true);
+    });
+
+    it('disables button for hardware wallet with a money source token', () => {
+      jest.mocked(isHardwareAccount).mockReturnValue(true);
+
+      const moneySourceState = {
+        ...mockState,
+        bridge: {
+          ...mockState.bridge,
+          sourceToken: {
+            address: '0xaca92e438df0b2401ff60da7e4337b687a2435da',
+            chainId: '0x1' as Hex,
+            decimals: 6,
+            image: '',
+            name: 'Money',
+            symbol: 'MUSD',
+            isMoneyToken: true,
+          },
+        },
+      };
+
+      const { getByTestId } = renderWithProvider(
+        <SwapsMarketOrderConfirmButton
+          location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
+        />,
+        {
+          state: moneySourceState,
         },
       );
 
@@ -562,6 +620,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -578,6 +637,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -594,6 +654,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -646,6 +707,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId, getByText } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: closedMarketState,
@@ -709,6 +771,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId, queryByText } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: offHoursState,
@@ -768,6 +831,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: offHoursState,
@@ -835,6 +899,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId, queryByText, getByText } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: offHoursState,
@@ -903,6 +968,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId, getByText, queryByText } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: closedMarketState,
@@ -939,6 +1005,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -963,6 +1030,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: submittingState,
@@ -986,6 +1054,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState, // sourceAmount: '1.0'
@@ -1013,6 +1082,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -1043,6 +1113,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByText } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: emptyAmountState,
@@ -1075,6 +1146,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
         const { getByText } = renderWithProvider(
           <SwapsMarketOrderConfirmButton
             location={MetaMetricsSwapsEventSource.MainView}
+            onGetNewQuote={mockOnGetNewQuote}
           />,
           {
             state: zeroAmountState,
@@ -1098,6 +1170,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByText, getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -1117,6 +1190,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByText, getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -1140,6 +1214,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByText, getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -1160,6 +1235,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByText, getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -1183,6 +1259,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByText, getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -1202,6 +1279,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId, store } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -1224,6 +1302,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByText, getByTestId, store } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -1248,6 +1327,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByText, getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -1263,6 +1343,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId, store } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -1312,6 +1393,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId, rerender, store } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         { state },
       );
@@ -1325,6 +1407,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       rerender(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
       );
       quoteData = {
@@ -1336,6 +1419,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       rerender(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
       );
 
@@ -1349,6 +1433,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId, store } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -1379,6 +1464,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByText } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -1403,6 +1489,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByText, getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -1428,6 +1515,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -1438,7 +1526,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       expect(button.props.accessibilityState?.disabled).toBe(false);
     });
 
-    it('calls resetState and updateQuoteParams when expired quote button is pressed', async () => {
+    it('calls onGetNewQuote when expired quote button is pressed', async () => {
       jest
         .mocked(useBridgeQuoteData as unknown as jest.Mock)
         .mockImplementation(() => ({
@@ -1450,6 +1538,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -1461,8 +1550,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
         fireEvent.press(button);
       });
 
-      expect(Engine.context.BridgeController.resetState).toHaveBeenCalled();
-      expect(mockUpdateQuoteParams).toHaveBeenCalledWith({ isRefresh: true });
+      expect(mockOnGetNewQuote).toHaveBeenCalledTimes(1);
       // Should NOT call submitBridgeTx
       expect(mockSubmitBridgeTx).not.toHaveBeenCalled();
     });
@@ -1480,6 +1568,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByText, getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -1508,6 +1597,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { queryByText } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -1540,6 +1630,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { queryByText } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: submittingState,
@@ -1558,6 +1649,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -1621,6 +1713,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: solanaState,
@@ -1649,6 +1742,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -1674,8 +1768,6 @@ describe('SwapsMarketOrderConfirmButton', () => {
           );
         });
       });
-
-      consoleSpy.mockRestore();
     });
 
     it('does not submit when activeQuote is null', async () => {
@@ -1690,6 +1782,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -1710,6 +1803,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: mockState,
@@ -1768,6 +1862,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         { state: stateWithWarning() },
       );
@@ -1787,10 +1882,38 @@ describe('SwapsMarketOrderConfirmButton', () => {
       });
     });
 
+    it('forwards transactionActiveAbTests to TokenWarningModal', async () => {
+      const abTests = [
+        {
+          key: 'testAbFlag',
+          value: 'treatment',
+          key_value_pair: 'testAbFlag=treatment',
+        },
+      ];
+      const { getByTestId } = renderWithProvider(
+        <SwapsMarketOrderConfirmButton
+          location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
+          transactionActiveAbTests={abTests}
+        />,
+        { state: stateWithWarning() },
+      );
+
+      await act(async () => {
+        fireEvent.press(getByTestId(BridgeViewSelectorsIDs.CONFIRM_BUTTON));
+      });
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.BRIDGE.MODALS.ROOT, {
+        screen: Routes.BRIDGE.MODALS.TOKEN_WARNING_MODAL,
+        params: expect.objectContaining({ transactionActiveAbTests: abTests }),
+      });
+    });
+
     it('does not submit the transaction when a token warning is present', async () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         { state: stateWithWarning() },
       );
@@ -1806,6 +1929,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         {
           state: stateWithWarning(
@@ -1849,6 +1973,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         { state: stateWithEmptyFeatures },
       );
@@ -1883,6 +2008,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         { state: stateWithWarning() },
       );
@@ -1918,6 +2044,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         { state: stateWithWarning() },
       );
@@ -1940,6 +2067,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         { state: mockState }, // no destToken securityData
       );
@@ -1976,6 +2104,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         { state: mockState },
       );
@@ -1988,6 +2117,49 @@ describe('SwapsMarketOrderConfirmButton', () => {
         screen: Routes.BRIDGE.MODALS.MISSING_PRICE_MODAL,
         params: {
           location: MetaMetricsSwapsEventSource.MainView,
+        },
+      });
+    });
+
+    it('forwards transactionActiveAbTests to MissingPriceModal', async () => {
+      const abTests = [
+        {
+          key: 'testAbFlag',
+          value: 'treatment',
+          key_value_pair: 'testAbFlag=treatment',
+        },
+      ];
+      jest
+        .mocked(useBridgeQuoteData as unknown as jest.Mock)
+        .mockImplementation(() => ({
+          ...mockUseBridgeQuoteData,
+          activeQuote: {
+            ...mockActiveQuote,
+            quote: {
+              ...mockActiveQuote.quote,
+              priceData: undefined,
+            },
+          },
+        }));
+
+      const { getByTestId } = renderWithProvider(
+        <SwapsMarketOrderConfirmButton
+          location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
+          transactionActiveAbTests={abTests}
+        />,
+        { state: mockState },
+      );
+
+      await act(async () => {
+        fireEvent.press(getByTestId(BridgeViewSelectorsIDs.CONFIRM_BUTTON));
+      });
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.BRIDGE.MODALS.ROOT, {
+        screen: Routes.BRIDGE.MODALS.MISSING_PRICE_MODAL,
+        params: {
+          location: MetaMetricsSwapsEventSource.MainView,
+          transactionActiveAbTests: abTests,
         },
       });
     });
@@ -2009,6 +2181,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         { state: mockState },
       );
@@ -2044,6 +2217,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         { state: mockState },
       );
@@ -2057,6 +2231,51 @@ describe('SwapsMarketOrderConfirmButton', () => {
         params: {
           type: PriceImpactModalType.Execution,
           location: MetaMetricsSwapsEventSource.MainView,
+        },
+      });
+    });
+
+    it('forwards transactionActiveAbTests to PriceImpactModal', async () => {
+      const abTests = [
+        {
+          key: 'testAbFlag',
+          value: 'treatment',
+          key_value_pair: 'testAbFlag=treatment',
+        },
+      ];
+      jest
+        .mocked(useBridgeQuoteData as unknown as jest.Mock)
+        .mockImplementation(() => ({
+          ...mockUseBridgeQuoteData,
+          activeQuote: {
+            ...mockActiveQuote,
+            quote: {
+              ...mockActiveQuote.quote,
+              priceData: { priceImpact: { amount: '0.30' } },
+            },
+          },
+          shouldShowPriceImpactError: true,
+        }));
+
+      const { getByTestId } = renderWithProvider(
+        <SwapsMarketOrderConfirmButton
+          location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
+          transactionActiveAbTests={abTests}
+        />,
+        { state: mockState },
+      );
+
+      await act(async () => {
+        fireEvent.press(getByTestId(BridgeViewSelectorsIDs.CONFIRM_BUTTON));
+      });
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.BRIDGE.MODALS.ROOT, {
+        screen: Routes.BRIDGE.MODALS.PRICE_IMPACT_MODAL,
+        params: {
+          type: PriceImpactModalType.Execution,
+          location: MetaMetricsSwapsEventSource.MainView,
+          transactionActiveAbTests: abTests,
         },
       });
     });
@@ -2083,6 +2302,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         { state: mockState },
       );
@@ -2117,6 +2337,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         { state: mockState },
       );
@@ -2156,6 +2377,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         { state: mockState },
       );
@@ -2190,6 +2412,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         { state: mockState },
       );
@@ -2229,6 +2452,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         { state: mockState },
       );
@@ -2264,6 +2488,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         { state: mockState },
       );
@@ -2305,6 +2530,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         { state: mockState },
       );
@@ -2364,6 +2590,7 @@ describe('SwapsMarketOrderConfirmButton', () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
           location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
         />,
         { state: stateWithoutDangerThreshold },
       );

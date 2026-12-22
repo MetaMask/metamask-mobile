@@ -177,12 +177,25 @@ describe('Lighter Scale through the Pro market screen', () => {
       .mocked(controller.cancelOrder)
       .mockReset()
       .mockResolvedValue({ success: true });
+    // A real Lighter quote (standard accounts pay 0): with no quoted fee the
+    // order is tracked without a payload rather than with an invented 0.
+    jest.mocked(controller.calculateFees).mockResolvedValue({
+      feeRate: 0,
+      feeAmount: 0,
+      protocolFeeRate: 0,
+      metamaskFeeRate: 0,
+    });
     jest.clearAllMocks();
   });
   afterEach(async () => {
     cleanup();
     unwirePerpsControllerForStore?.();
     unwirePerpsControllerForStore = undefined;
+    // Teardown settle, not an assertion race: the unwired tree still has
+    // in-flight async completions landing in the CUF trace window, and there
+    // is no observable signal for "no more completions pending". Drain one
+    // macrotask turn so those completions are cleared with this test instead
+    // of surfacing as the next test's stale observations.
     await act(async () => {
       await new Promise<void>((resolve) => setTimeout(resolve, 50));
     });
@@ -444,7 +457,12 @@ describe('Lighter Scale through the Pro market screen', () => {
         }),
       ),
     ).toBeOnTheScreen();
-    expect(screen.getByTestId(FORM.SIZE_INPUT)).toHaveProp('value', '');
+    // Order-form reset propagates through usePerpsProSizeInput and
+    // usePerpsProInputDisplay effects after the toast commits, so wait for the
+    // cleared input value itself rather than treating the toast as proof.
+    await waitFor(() =>
+      expect(screen.getByTestId(FORM.SIZE_INPUT)).toHaveProp('value', ''),
+    );
   });
 
   it.each(['complete', 'partial'] as const)(

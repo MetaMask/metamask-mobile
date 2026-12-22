@@ -6,10 +6,7 @@ import React, {
   useRef,
 } from 'react';
 import { Pressable } from 'react-native';
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import PropTypes from 'prop-types';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
@@ -24,14 +21,17 @@ import {
   TextField,
   TextVariant,
   TitleStandard,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
+import Engine from '../../../core/Engine';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
-import { useHeaderGlassInset } from '../../../component-library/components-temp/HeaderGlass';
 import { connect } from 'react-redux';
 import { ScreenshotDeterrent } from '../../UI/ScreenshotDeterrent';
 import SecureContentView from '../../UI/SecureContentView';
 import { strings } from '../../../../locales/i18n';
-import { seedphraseBackedUp } from '../../../actions/user';
+import { seedphraseBackedUp, srpBackedUp } from '../../../actions/user';
+import Logger from '../../../util/Logger';
 import { saveOnboardingEvent as saveEvent } from '../../../actions/onboarding';
 import {
   compareMnemonics,
@@ -44,7 +44,7 @@ import trackOnboarding from '../../../util/metrics/TrackOnboarding/trackOnboardi
 import { AnalyticsEventBuilder } from '../../../util/analytics/AnalyticsEventBuilder';
 import Routes from '../../../constants/navigation/Routes';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
-import { CommonActions } from '@react-navigation/native';
+import { CommonActions, StackActions } from '@react-navigation/native';
 import {
   AccountType,
   ONBOARDING_SUCCESS_FLOW,
@@ -61,19 +61,25 @@ const HIDDEN_WORD_MASK_LENGTH_DOUBLE_DIGIT = 5;
 const ManualBackupStep2 = ({
   navigation,
   seedphraseBackedUp,
+  srpBackedUp,
   route,
   saveOnboardingEvent,
 }) => {
   const words = route?.params?.words;
   const backupFlow = route?.params?.backupFlow;
   const settingsBackup = route?.params?.settingsBackup;
+  const isNewWallet = route?.params?.isNewWallet;
+  // Settings- and wallet-details-started backups also pass `isNewWallet`, so
+  // only the post-onboarding create flow is tagged as `create_wallet`.
+  const isCreateWalletFlow = Boolean(
+    isNewWallet && !backupFlow && !settingsBackup,
+  );
+  const keyringId = route?.params?.keyringId;
+  const backupFlowContext = route?.params?.backupFlowContext;
+  const backupAnalytics = backupFlowContext?.analytics;
+  const completionRoute = backupFlowContext?.completionRoute;
 
   const tw = useTailwind();
-  const { top: safeAreaTop } = useSafeAreaInsets();
-  const { inset: headerInset, onLayout: onHeaderLayout } = useHeaderGlassInset(
-    true,
-    safeAreaTop,
-  );
 
   const [gridWords, setGridWords] = useState([]);
   const [emptySlots, setEmptySlots] = useState([]);
@@ -106,9 +112,71 @@ const ManualBackupStep2 = ({
 
   const { isEnabled: isMetricsEnabled } = useAnalytics();
 
+  const trackPhraseConfirmed = useCallback(() => {
+    const confirmedEventBuilder = AnalyticsEventBuilder.createEventBuilder(
+      MetaMetricsEvents.WALLET_SECURITY_PHRASE_CONFIRMED,
+    );
+    const properties = {
+      ...(isCreateWalletFlow ? { source: 'create_wallet' } : {}),
+      ...(backupAnalytics?.referrer
+        ? { referrer: backupAnalytics.referrer }
+        : {}),
+    };
+    if (Object.keys(properties).length > 0) {
+      confirmedEventBuilder.addProperties(properties);
+    }
+    trackOnboarding(confirmedEventBuilder.build(), saveOnboardingEvent);
+  }, [backupAnalytics?.referrer, isCreateWalletFlow, saveOnboardingEvent]);
+
   const goNext = useCallback(() => {
     if (validateWords()) {
+      // Post-onboarding create flow: record this specific SRP as backed up and
+      // return to the wallet instead of the onboarding success reset.
+      if (isNewWallet) {
+        if (keyringId) {
+          srpBackedUp(keyringId);
+        } else {
+          Logger.error(
+            new Error(
+              'ManualBackupStep2: missing keyringId when completing new-wallet backup',
+            ),
+          );
+        }
+        trackPhraseConfirmed();
+        navigation.dispatch(
+          StackActions.popTo(
+            settingsBackup ? 'SecuritySettings' : Routes.ONBOARDING.HOME_NAV,
+          ),
+        );
+        if (!backupFlow && !settingsBackup) {
+          const walletName = keyringId
+            ? Engine.context.AccountTreeController?.state?.accountTree
+                ?.wallets?.[`entropy:${keyringId}`]?.metadata?.name
+            : undefined;
+          toast({
+            severity: ToastSeverity.Success,
+            title: walletName
+              ? strings('multichain_accounts.wallet_created_toast', {
+                  walletName,
+                })
+              : strings('multichain_accounts.wallet_created_toast_fallback'),
+            showCloseButton: false,
+          });
+        }
+        return;
+      }
+
       seedphraseBackedUp();
+      if (completionRoute) {
+        trackPhraseConfirmed();
+        navigation.dispatch(
+          CommonActions.navigate(completionRoute.name, completionRoute.params, {
+            pop: true,
+          }),
+        );
+        return;
+      }
+
       if (backupFlow || settingsBackup) {
         const resetAction = CommonActions.reset({
           index: 0,
@@ -154,20 +222,19 @@ const ManualBackupStep2 = ({
           });
         }
       }
-      trackOnboarding(
-        AnalyticsEventBuilder.createEventBuilder(
-          MetaMetricsEvents.WALLET_SECURITY_PHRASE_CONFIRMED,
-        ).build(),
-        saveOnboardingEvent,
-      );
+      trackPhraseConfirmed();
     }
   }, [
     backupFlow,
+    completionRoute,
     isMetricsEnabled,
+    isNewWallet,
+    keyringId,
     navigation,
-    saveOnboardingEvent,
     seedphraseBackedUp,
+    srpBackedUp,
     settingsBackup,
+    trackPhraseConfirmed,
     validateWords,
   ]);
 
@@ -219,7 +286,7 @@ const ManualBackupStep2 = ({
         targetIndex = emptySlotsUpdated[0];
       }
 
-      if (targetIndex === undefined) return;
+      if (targetIndex == null) return;
 
       const newGrid = [...updatedGrid];
       newGrid[targetIndex] = word;
@@ -308,7 +375,7 @@ const ManualBackupStep2 = ({
             isDisabled={!isEmpty}
             value={displayValue}
             pointerEvents="none"
-            twClassName={isSelected ? 'border-icon-default' : undefined}
+            className={isSelected ? 'border-icon-default' : undefined}
             startAccessory={
               <Text
                 variant={TextVariant.BodySm}
@@ -336,7 +403,7 @@ const ManualBackupStep2 = ({
       <SecureContentView>
         <Box
           flexDirection={BoxFlexDirection.Row}
-          twClassName="flex-wrap justify-between"
+          className="flex-wrap justify-between"
         >
           {gridWords.map((item, index) => renderGridItem(item, index))}
         </Box>
@@ -351,7 +418,7 @@ const ManualBackupStep2 = ({
         <Box
           flexDirection={BoxFlexDirection.Row}
           justifyContent={BoxJustifyContent.Center}
-          twClassName="gap-2"
+          className="gap-2"
         >
           {missingWords.map((word, i) => {
             const isUsed = usedWordIndices.has(i);
@@ -363,7 +430,7 @@ const ManualBackupStep2 = ({
                 isDisabled={isUsed}
                 testID={`${ManualBackUpStepsSelectorsIDs.MISSING_WORDS}-${i}`}
                 onPress={() => handleWordSelect(word, i)}
-                twClassName="flex-1 rounded-[12px]"
+                className="flex-1 rounded-[12px]"
                 textProps={{
                   testID: `${ManualBackUpStepsSelectorsIDs.WORD_ITEM_MISSING}-${i}`,
                 }}
@@ -386,18 +453,35 @@ const ManualBackupStep2 = ({
   const validateSeedPhrase = useCallback(() => {
     const isSuccess = validateWords();
     if (isSuccess) {
-      trackOnboarding(
-        AnalyticsEventBuilder.createEventBuilder(
-          MetaMetricsEvents.WALLET_SECURITY_COMPLETED,
-        ).build(),
-        saveOnboardingEvent,
+      const completedEventBuilder = AnalyticsEventBuilder.createEventBuilder(
+        MetaMetricsEvents.WALLET_SECURITY_COMPLETED,
       );
+      const properties = {
+        ...(isCreateWalletFlow ? { source: 'create_wallet' } : {}),
+        ...(backupAnalytics?.referrer
+          ? { referrer: backupAnalytics.referrer }
+          : {}),
+        ...(backupAnalytics?.hdEntropyIndex !== undefined
+          ? { hd_entropy_index: backupAnalytics.hdEntropyIndex }
+          : {}),
+      };
+      if (Object.keys(properties).length > 0) {
+        completedEventBuilder.addProperties(properties);
+      }
+      trackOnboarding(completedEventBuilder.build(), saveOnboardingEvent);
       goNext();
       return;
     }
 
     setIsErrorSheetVisible(true);
-  }, [goNext, saveOnboardingEvent, validateWords]);
+  }, [
+    backupAnalytics?.hdEntropyIndex,
+    backupAnalytics?.referrer,
+    goNext,
+    isCreateWalletFlow,
+    saveOnboardingEvent,
+    validateWords,
+  ]);
 
   useEffect(() => {
     if (!areAllWordsPlaced || hasTriggeredValidationRef.current) {
@@ -413,8 +497,8 @@ const ManualBackupStep2 = ({
       style={tw.style('flex-1 bg-default')}
     >
       <HeaderStandardGlass
-        backdrop="static"
-        onLayout={onHeaderLayout}
+        isFloating={false}
+        isNativeHeaderEnabled
         includesTopInset
         onBack={() => navigation.goBack()}
         backButtonProps={{
@@ -422,15 +506,14 @@ const ManualBackupStep2 = ({
         }}
       />
       <Box
-        twClassName="flex-1 px-4 gap-6"
-        style={{ marginTop: headerInset }}
+        className="flex-1 gap-6 px-4"
         testID={ManualBackUpStepsSelectorsIDs.PROTECT_CONTAINER}
       >
         <TitleStandard
           title={strings('manual_backup_step_2.action')}
           bottomLabel={strings('manual_backup_step_2.info')}
         />
-        <Box twClassName="flex-1 gap-4">
+        <Box className="flex-1 gap-4">
           {renderGrid()}
           {renderMissingWords()}
         </Box>
@@ -454,6 +537,10 @@ ManualBackupStep2.propTypes = {
    */
   seedphraseBackedUp: PropTypes.func,
   /**
+   * Redux action that marks a specific SRP (by keyring id) as backed up.
+   */
+  srpBackedUp: PropTypes.func,
+  /**
    * Current route object with params.
    */
   route: PropTypes.object,
@@ -465,6 +552,7 @@ ManualBackupStep2.propTypes = {
 
 const mapDispatchToProps = (dispatch) => ({
   seedphraseBackedUp: () => dispatch(seedphraseBackedUp()),
+  srpBackedUp: (keyringId) => dispatch(srpBackedUp(keyringId)),
   saveOnboardingEvent: (...eventArgs) => dispatch(saveEvent(eventArgs)),
 });
 

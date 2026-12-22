@@ -15,7 +15,8 @@ import Device from '../../util/device';
 import { Minimizer } from '../NativeModules';
 import DevLogger from '../SDKConnect/utils/DevLogger';
 import { getGlobalNetworkClientId } from '../../util/networks/global-network';
-import { Hex, CaipChainId } from '@metamask/utils';
+import { CaipChainId } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import WalletConnectPort from '../BackgroundBridge/WalletConnectPort';
 import { addTransaction } from '../../util/transaction-controller';
 import ppomUtil from '../../../app/lib/ppom/ppom-util';
@@ -146,6 +147,7 @@ jest.mock('../RPCMethods/RPCMethodMiddleware', () => ({
   __esModule: true,
   default: () => () => ({ acknowledged: () => Promise.resolve() }),
   getRpcMethodMiddlewareHooks: jest.fn().mockReturnValue({}),
+  checkActiveAccountAndChainId: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock('./wc-utils', () => ({
   ...jest.requireActual('./wc-utils'),

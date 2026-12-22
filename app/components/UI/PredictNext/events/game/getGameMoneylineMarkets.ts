@@ -1,25 +1,29 @@
 import { PREDICT_MARKET_LAYOUT_KEYS } from '../../constants';
 import type { PredictEvent, PredictMarket } from '../../types';
 
-const isFullGameMoneyline = ({ group, layout }: PredictMarket): boolean =>
-  group?.groupType === 'choice' &&
-  layout?.section.key === PREDICT_MARKET_LAYOUT_KEYS.MONEYLINE_SECTION &&
-  layout.subgroup?.key === PREDICT_MARKET_LAYOUT_KEYS.FULL_GAME_SUBGROUP;
+const isFullGameSubgroup = (subgroupKey: string | undefined): boolean =>
+  subgroupKey === PREDICT_MARKET_LAYOUT_KEYS.FULL_GAME_SUBGROUP;
 
-const isUngroupedMarket = (market: PredictMarket): boolean =>
-  market.group === undefined;
+const isFullGameMoneyline = ({ group, layout }: PredictMarket): boolean => {
+  if (group?.groupType !== 'choice' || !layout) {
+    return false;
+  }
+  const subgroupKey = layout.subgroup?.key;
+  switch (layout.section.key) {
+    case PREDICT_MARKET_LAYOUT_KEYS.MONEYLINE_SECTION:
+      return isFullGameSubgroup(subgroupKey);
+    case PREDICT_MARKET_LAYOUT_KEYS.MATCH_WINNER_SECTION:
+      // A tennis match has no periods, so its winner may have no subgroup.
+      return subgroupKey === undefined || isFullGameSubgroup(subgroupKey);
+    default:
+      return false;
+  }
+};
 
 /**
- * The Markets of a Game's full-game moneyline: its `choice` group laid out
- * under moneyline › full game. Period moneylines share the group type, so the
- * layout tells them apart. Events stored before the backend grouped
- * moneylines fall back to the Markets without a group.
+ * Returns the `choice` Markets under moneyline › full game, or a tennis match
+ * winner. Period moneylines share the group type, so the layout distinguishes
+ * them.
  */
-export const getGameMoneylineMarkets = (
-  event: PredictEvent,
-): PredictMarket[] => {
-  const fullGame = event.markets.filter(isFullGameMoneyline);
-  return fullGame.length > 0
-    ? fullGame
-    : event.markets.filter(isUngroupedMarket);
-};
+export const getGameMoneylineMarkets = (event: PredictEvent): PredictMarket[] =>
+  event.markets.filter(isFullGameMoneyline);

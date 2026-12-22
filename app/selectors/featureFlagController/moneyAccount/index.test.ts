@@ -6,21 +6,21 @@ import {
   selectMoneyAccountDepositQuotePipelineEnabled,
   selectMoneyMovementNeobank,
   selectNeobankMarkets,
+  selectNeobankOfframpMarkets,
   isVbaGeoBypassEnabled,
-  selectMoneyOnboardingStepperAnimationEnabled,
-  selectMoneySplashEnabled,
   selectProSubscriptionEnabled,
+  readSubscriptionMoneyAccountOrangeRemotelyEnabled,
   SUBSCRIPTION_MONEY_ACCOUNT_ORANGE_ENABLED_FLAG_KEY,
   MONEY_ACCOUNT_DEPOSIT_QUOTE_PIPELINE_FLAG_KEY,
-  MONEY_ENABLE_ONBOARDING_STEPPER_ANIMATION_FLAG_KEY,
-  MONEY_ENABLE_SPLASH_FLAG_KEY,
   MONEY_MOVEMENT_NEOBANK_FLAG_KEY,
   MONEY_MOVEMENT_NEOBANK_BRL_FLAG_KEY,
   MONEY_MOVEMENT_NEOBANK_USD_FLAG_KEY,
   MONEY_MOVEMENT_NEOBANK_EUR_FLAG_KEY,
+  MONEY_MOVEMENT_NEOBANK_OFFRAMP_BRL_FLAG_KEY,
+  MONEY_MOVEMENT_NEOBANK_OFFRAMP_USD_FLAG_KEY,
   DEV_VAULT_CONFIG,
 } from './index';
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 import { getVersion } from 'react-native-device-info';
 
 jest.mock('react-native-device-info', () => ({
@@ -356,6 +356,92 @@ describe('Money Account feature flag selectors', () => {
     });
   });
 
+  describe('selectNeobankOfframpMarkets', () => {
+    const brlOfframpOn = {
+      enabled: true,
+      minimumVersion: '0.0.0',
+      currency: 'BRL',
+      regions: ['br'],
+    };
+    const usdOfframpOn = {
+      enabled: true,
+      minimumVersion: '0.0.0',
+      currency: 'USD',
+      regions: ['US'],
+    };
+
+    it('reads the camelCase keys Client Config stores for the off-ramp flags', () => {
+      expect(MONEY_MOVEMENT_NEOBANK_OFFRAMP_BRL_FLAG_KEY).toBe(
+        'moneyMovementNeobankOfframpBrl',
+      );
+      expect(MONEY_MOVEMENT_NEOBANK_OFFRAMP_USD_FLAG_KEY).toBe(
+        'moneyMovementNeobankOfframpUsd',
+      );
+    });
+
+    it('returns both markets when both off-ramp flags are open', () => {
+      const result = selectNeobankOfframpMarkets.resultFunc({
+        [MONEY_MOVEMENT_NEOBANK_OFFRAMP_BRL_FLAG_KEY]: brlOfframpOn,
+        [MONEY_MOVEMENT_NEOBANK_OFFRAMP_USD_FLAG_KEY]: {
+          name: 'on',
+          value: usdOfframpOn,
+        },
+      });
+
+      expect(result).toEqual([
+        { currency: 'BRL', regions: ['BR'] },
+        { currency: 'USD', regions: ['US'] },
+      ]);
+    });
+
+    it('opens USD alone when BRL is closed', () => {
+      const result = selectNeobankOfframpMarkets.resultFunc({
+        [MONEY_MOVEMENT_NEOBANK_OFFRAMP_BRL_FLAG_KEY]: {
+          ...brlOfframpOn,
+          enabled: false,
+        },
+        [MONEY_MOVEMENT_NEOBANK_OFFRAMP_USD_FLAG_KEY]: usdOfframpOn,
+      });
+
+      expect(result).toEqual([{ currency: 'USD', regions: ['US'] }]);
+    });
+
+    it('opens BRL alone when USD is closed', () => {
+      const result = selectNeobankOfframpMarkets.resultFunc({
+        [MONEY_MOVEMENT_NEOBANK_OFFRAMP_BRL_FLAG_KEY]: brlOfframpOn,
+        [MONEY_MOVEMENT_NEOBANK_OFFRAMP_USD_FLAG_KEY]: {
+          ...usdOfframpOn,
+          minimumVersion: '999.0.0',
+        },
+      });
+
+      expect(result).toEqual([{ currency: 'BRL', regions: ['BR'] }]);
+    });
+
+    it('stays closed when only the deposit flags are open', () => {
+      const result = selectNeobankOfframpMarkets.resultFunc({
+        [MONEY_MOVEMENT_NEOBANK_BRL_FLAG_KEY]: brlOfframpOn,
+        [MONEY_MOVEMENT_NEOBANK_USD_FLAG_KEY]: usdOfframpOn,
+      });
+
+      expect(result).toEqual([]);
+    });
+
+    it.each([
+      ['missing', undefined],
+      ['disabled', { ...usdOfframpOn, enabled: false }],
+      ['too old', { ...usdOfframpOn, minimumVersion: '999.0.0' }],
+      ['for another currency', { ...usdOfframpOn, currency: 'BRL' }],
+      ['without regions', { ...usdOfframpOn, regions: [] }],
+    ])('leaves out an off-ramp flag that is %s', (_label, flag) => {
+      expect(
+        selectNeobankOfframpMarkets.resultFunc({
+          [MONEY_MOVEMENT_NEOBANK_OFFRAMP_USD_FLAG_KEY]: flag as Json,
+        }),
+      ).toEqual([]);
+    });
+  });
+
   describe('isVbaGeoBypassEnabled', () => {
     const originalBypass = process.env.MM_MONEY_VBA_GEO_BYPASS;
 
@@ -519,17 +605,30 @@ describe('Money Account feature flag selectors', () => {
       expect(result).toBe(false);
     });
 
-    it('returns true when the local override is enabled, regardless of remote flag', () => {
+    it.each([
+      { name: 'boolean', flag: false },
+      { name: 'versioned', flag: { enabled: false, minimumVersion: '0.0.0' } },
+    ])(
+      'lets the local override enable checkout with a disabled $name flag',
+      ({ flag }) => {
+        process.env.MM_PRO_SUBSCRIPTION_FLOW_ENABLED = 'true';
+
+        const enabled = selectProSubscriptionEnabled.resultFunc({
+          [SUBSCRIPTION_MONEY_ACCOUNT_ORANGE_ENABLED_FLAG_KEY]: flag,
+        });
+
+        expect(enabled).toBe(true);
+      },
+    );
+
+    it('keeps the local override out of the remote reader', () => {
       process.env.MM_PRO_SUBSCRIPTION_FLOW_ENABLED = 'true';
 
-      expect(
-        selectProSubscriptionEnabled.resultFunc({
-          [SUBSCRIPTION_MONEY_ACCOUNT_ORANGE_ENABLED_FLAG_KEY]: {
-            enabled: false,
-            minimumVersion: '0.0.0',
-          },
-        }),
-      ).toBe(true);
+      const enabled = readSubscriptionMoneyAccountOrangeRemotelyEnabled({
+        [SUBSCRIPTION_MONEY_ACCOUNT_ORANGE_ENABLED_FLAG_KEY]: false,
+      });
+
+      expect(enabled).toBe(false);
     });
 
     it('defaults to false when the flag is absent or malformed', () => {
@@ -541,100 +640,6 @@ describe('Money Account feature flag selectors', () => {
           [SUBSCRIPTION_MONEY_ACCOUNT_ORANGE_ENABLED_FLAG_KEY]: 'not-a-flag',
         }),
       ).toBe(false);
-    });
-  });
-
-  describe('selectMoneyOnboardingStepperAnimationEnabled', () => {
-    it('exposes the client-config flag key for registry alignment', () => {
-      expect(MONEY_ENABLE_ONBOARDING_STEPPER_ANIMATION_FLAG_KEY).toBe(
-        'moneyEnableOnboardingStepperAnimation',
-      );
-    });
-
-    it('returns true when enabled and the minimum version passes', () => {
-      const result = selectMoneyOnboardingStepperAnimationEnabled.resultFunc({
-        [MONEY_ENABLE_ONBOARDING_STEPPER_ANIMATION_FLAG_KEY]: {
-          enabled: true,
-          minimumVersion: '0.0.0',
-        },
-      });
-
-      expect(result).toBe(true);
-    });
-
-    it('returns false when enabled is false', () => {
-      const result = selectMoneyOnboardingStepperAnimationEnabled.resultFunc({
-        [MONEY_ENABLE_ONBOARDING_STEPPER_ANIMATION_FLAG_KEY]: {
-          enabled: false,
-          minimumVersion: '0.0.0',
-        },
-      });
-
-      expect(result).toBe(false);
-    });
-
-    it('returns false when the minimum version requirement fails', () => {
-      const result = selectMoneyOnboardingStepperAnimationEnabled.resultFunc({
-        [MONEY_ENABLE_ONBOARDING_STEPPER_ANIMATION_FLAG_KEY]: {
-          enabled: true,
-          minimumVersion: '999.0.0',
-        },
-      });
-
-      expect(result).toBe(false);
-    });
-
-    it('returns false when the flag is absent (safe default)', () => {
-      const result = selectMoneyOnboardingStepperAnimationEnabled.resultFunc(
-        {},
-      );
-
-      expect(result).toBe(false);
-    });
-  });
-
-  describe('selectMoneySplashEnabled', () => {
-    it('exposes the client-config flag key for registry alignment', () => {
-      expect(MONEY_ENABLE_SPLASH_FLAG_KEY).toBe('moneyEnableSplash');
-    });
-
-    it('returns true when enabled and the minimum version passes', () => {
-      const result = selectMoneySplashEnabled.resultFunc({
-        [MONEY_ENABLE_SPLASH_FLAG_KEY]: {
-          enabled: true,
-          minimumVersion: '0.0.0',
-        },
-      });
-
-      expect(result).toBe(true);
-    });
-
-    it('returns false when enabled is false', () => {
-      const result = selectMoneySplashEnabled.resultFunc({
-        [MONEY_ENABLE_SPLASH_FLAG_KEY]: {
-          enabled: false,
-          minimumVersion: '0.0.0',
-        },
-      });
-
-      expect(result).toBe(false);
-    });
-
-    it('returns false when the minimum version requirement fails', () => {
-      const result = selectMoneySplashEnabled.resultFunc({
-        [MONEY_ENABLE_SPLASH_FLAG_KEY]: {
-          enabled: true,
-          minimumVersion: '999.0.0',
-        },
-      });
-
-      expect(result).toBe(false);
-    });
-
-    it('returns false when the flag is absent (safe default)', () => {
-      const result = selectMoneySplashEnabled.resultFunc({});
-
-      expect(result).toBe(false);
     });
   });
 

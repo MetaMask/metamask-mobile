@@ -1,5 +1,6 @@
 import type { SocialV1FeedAuthor } from '../types';
 import {
+  buildInlineTraderStatLabels,
   buildTraderStatLabels,
   resolveTraderCohort,
   traderCohortEmoji,
@@ -105,6 +106,43 @@ describe('buildTraderStatLabels', () => {
     expect(
       buildTraderStatLabels(
         author({ pnl30d: null, followerCount: null, winRatePercent: null }),
+      ),
+    ).toStrictEqual([]);
+  });
+});
+
+describe('buildInlineTraderStatLabels', () => {
+  it('lists win rate, then P&L, and leaves out followers', () => {
+    const labels = buildInlineTraderStatLabels(author());
+
+    expect(labels).toHaveLength(2);
+    expect(labels[0]).toContain('win_rate');
+    expect(labels[1]).toContain('pnl_30d');
+  });
+
+  it('keeps the same P&L formatting as the rotating label', () => {
+    expect(
+      buildInlineTraderStatLabels(author({ pnl30d: 50_000 }))[1],
+    ).toContain('$50K');
+    expect(
+      buildInlineTraderStatLabels(author({ pnl30d: 50_000 }))[1],
+    ).not.toContain('+');
+    expect(
+      buildInlineTraderStatLabels(author({ pnl30d: -8_200 }))[1],
+    ).toContain('-$8.2K');
+  });
+
+  it('leaves out stats the API did not report', () => {
+    const labels = buildInlineTraderStatLabels(author({ pnl30d: null }));
+
+    expect(labels).toHaveLength(1);
+    expect(labels[0]).toContain('win_rate');
+  });
+
+  it('is empty for a trader with no win rate or P&L', () => {
+    expect(
+      buildInlineTraderStatLabels(
+        author({ pnl30d: null, winRatePercent: null }),
       ),
     ).toStrictEqual([]);
   });

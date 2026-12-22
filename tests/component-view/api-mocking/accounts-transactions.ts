@@ -9,9 +9,25 @@
 // eslint-disable-next-line import-x/no-extraneous-dependencies
 import nock from 'nock';
 import type { V5TransactionRecord } from '@metamask/core-backend';
-import type { CaipAssetType, CaipChainId } from '@metamask/utils';
+import {
+  KnownCaipNamespace,
+  toCaipAccountId,
+  toCaipAssetType,
+  toCaipChainId,
+} from '@metamask/utils';
+import {
+  CARD_BLOCK_NUMBER,
+  CARD_TX_HASH,
+  CASHBACK_TX_HASH,
+} from '../../../app/components/UI/Money/__fixtures__/vaultShareValuations';
 import { ACTIVITY_CV_ACCOUNT } from '../presets/activity';
+import {
+  MONEY_ACTIVITY_ACCOUNT,
+  MONEY_PREMIUM_VAULT,
+  MONEY_STANDARD_VAULT,
+} from '../presets/moneyActivity';
 import { restoreFetchPath, stubFetchPath } from './fetchStub';
+import { installDefaultApiMocks } from './defaults';
 import {
   clearAllNockMocks,
   disableNetConnect,
@@ -63,29 +79,34 @@ function inferAssetClass(transferType?: string): 'ft' | 'nft' {
   return 'ft';
 }
 
-function toCaipAssetId(
+function toValueTransferAssetType(
   chainId: number,
   transfer: NonNullable<MockAccountsApiTransaction['valueTransfers']>[number],
-): CaipAssetType {
-  const chain: CaipChainId = `eip155:${chainId}`;
+) {
+  const reference = String(chainId);
   if (transfer.contractAddress) {
     const assetClass = inferAssetClass(transfer.transferType);
-    if (assetClass === 'nft') {
-      return `${chain}/erc721:${transfer.contractAddress}`;
-    }
-    return `${chain}/erc20:${transfer.contractAddress}`;
+    return toCaipAssetType(
+      KnownCaipNamespace.Eip155,
+      reference,
+      assetClass === 'nft' ? 'erc721' : 'erc20',
+      transfer.contractAddress,
+    );
   }
-  return `${chain}/slip44:60`;
+  return toCaipAssetType(KnownCaipNamespace.Eip155, reference, 'slip44', '60');
 }
 
 function toV5TransactionRecord(
   transaction: MockAccountsApiTransaction,
   subjectAddress: string,
 ): V5TransactionRecord {
-  const chainId: CaipChainId = `eip155:${transaction.chainId}`;
+  const chainId = toCaipChainId(
+    KnownCaipNamespace.Eip155,
+    String(transaction.chainId),
+  );
 
   return {
-    accountId: `eip155:0:${subjectAddress}`,
+    accountId: toCaipAccountId(KnownCaipNamespace.Eip155, '0', subjectAddress),
     tx: {
       id: transaction.hash,
       chainId,
@@ -105,7 +126,7 @@ function toV5TransactionRecord(
       assetClass: inferAssetClass(transfer.transferType),
       from: transfer.from,
       to: transfer.to,
-      assetId: toCaipAssetId(transaction.chainId, transfer),
+      assetId: toValueTransferAssetType(transaction.chainId, transfer),
       amount: transfer.amount,
       decimal: transfer.decimal,
       symbol: transfer.symbol,
@@ -137,6 +158,7 @@ function mockAccountsApiGet(path: string, body: object): void {
   nock(ACCOUNTS_API_ORIGIN).persist().get(path).query(true).reply(200, body);
   // Same payload as nock. undici fetch is not always settled by the interceptor.
   stubFetchPath(ACCOUNTS_API_ORIGIN, path, body);
+  installDefaultApiMocks();
 }
 
 export function setupAccountsTransactionsApiMock(
@@ -167,6 +189,53 @@ export interface MockMoneyActivityTransaction {
     contractAddress: string;
     symbol: string;
   }[];
+}
+
+const SETTLEMENT_ADDRESS = '0x8dFE562Cbb4E93D5029f39DA26BB6B501a8d1D3e';
+const REWARDER_ADDRESS = '0xfe80eea4249a1f01095d35e0cf4f37367976a9f0';
+
+export function cardTransaction(): MockMoneyActivityTransaction {
+  return {
+    hash: CARD_TX_HASH,
+    timestamp: '2026-09-29T07:17:22Z',
+    chainId: 143,
+    blockNumber: CARD_BLOCK_NUMBER,
+    from: MONEY_ACTIVITY_ACCOUNT,
+    to: SETTLEMENT_ADDRESS,
+    transactionType: 'METAMASK_CARD_PAYMENT',
+    valueTransfers: [
+      {
+        from: MONEY_ACTIVITY_ACCOUNT,
+        to: SETTLEMENT_ADDRESS,
+        amount: '951755696',
+        decimal: 6,
+        contractAddress: MONEY_STANDARD_VAULT.boringVault,
+        symbol: 'vmUSD',
+      },
+    ],
+  };
+}
+
+export function cashbackTransaction(): MockMoneyActivityTransaction {
+  return {
+    hash: CASHBACK_TX_HASH,
+    timestamp: '2026-09-25T13:13:36Z',
+    chainId: 143,
+    blockNumber: 107901997,
+    from: REWARDER_ADDRESS,
+    to: MONEY_ACTIVITY_ACCOUNT,
+    transactionType: 'METAMASK_CARD_CASHBACK',
+    valueTransfers: [
+      {
+        from: REWARDER_ADDRESS,
+        to: MONEY_ACTIVITY_ACCOUNT,
+        amount: '524978000',
+        decimal: 6,
+        contractAddress: MONEY_PREMIUM_VAULT.boringVault,
+        symbol: 'pvmUSD',
+      },
+    ],
+  };
 }
 
 export function setupMoneyActivityApiMock(

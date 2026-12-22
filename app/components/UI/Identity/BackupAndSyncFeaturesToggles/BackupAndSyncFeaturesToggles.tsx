@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
-import { View, Switch, InteractionManager } from 'react-native';
+import { View, Switch } from 'react-native';
 
 import {
   FontWeight,
@@ -76,14 +76,12 @@ const FeatureToggle = ({
     [trackEvent, createEventBuilder, section.id],
   );
 
-  const handleToggleFeature = async () => {
-    trackBackupAndSyncToggleEvent(!isFeatureEnabled);
-    InteractionManager.runAfterInteractions(async () => {
-      await setIsBackupAndSyncFeatureEnabled(
-        section.backupAndSyncfeatureKey,
-        !isFeatureEnabled,
-      );
-    });
+  const handleToggleFeature = (nextValue: boolean) => {
+    trackBackupAndSyncToggleEvent(nextValue);
+    void setIsBackupAndSyncFeatureEnabled(
+      section.backupAndSyncfeatureKey,
+      nextValue,
+    );
   };
 
   const isDisabled = useMemo(

@@ -1,5 +1,6 @@
 import { formatChainIdToCaip } from '@metamask/bridge-controller';
-import type { CaipChainId, Hex } from '@metamask/utils';
+import type { CaipChainId } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import { LIMIT_ORDERS_CHAIN_CONFIG } from '../../constants/limitOrders';
 
 /**

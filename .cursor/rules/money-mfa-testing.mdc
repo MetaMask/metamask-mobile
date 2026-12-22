@@ -1,0 +1,6 @@
+---
+description: Running, testing or debugging the Money MFA flow (2-step verification, MPC Money account migration or restore) on a simulator or emulator
+alwaysApply: false
+---
+
+Follow the Confluence page "Money MFA: local testing and debugging": https://consensyssoftware.atlassian.net/wiki/spaces/MFA/pages/402210652163

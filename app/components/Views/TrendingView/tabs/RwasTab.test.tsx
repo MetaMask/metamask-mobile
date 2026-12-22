@@ -27,6 +27,7 @@ jest.mock('react-redux', () => ({
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
+  useIsFocused: jest.fn(() => true),
   useNavigation: jest.fn(),
 }));
 
@@ -181,6 +182,7 @@ const DEFAULT_PERPS_FEED = {
     makeFeedItem(makeMarket('EURUSD', 'forex')),
   ],
   isLoading: false,
+  error: null,
   defaultSortOptionId: 'priceChange' as const,
   refetch: jest.fn(),
 };

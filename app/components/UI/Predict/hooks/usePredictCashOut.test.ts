@@ -1,9 +1,5 @@
-import React, { type ReactNode } from 'react';
 import { renderHook, act } from '@testing-library/react-hooks';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../component-library/components/Toast';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import {
   PredictPositionStatus,
   Recurrence,
@@ -12,7 +8,6 @@ import {
 } from '../types';
 import { PredictEventValues } from '../constants/eventNames';
 import { usePredictCashOut } from './usePredictCashOut';
-import { mockTheme } from '../../../../util/theme';
 
 import { POLYMARKET_PROVIDER_ID } from '../providers/polymarket/constants';
 
@@ -40,16 +35,6 @@ const mockLoggerError = jest.fn();
 jest.mock('../../../../util/Logger', () => ({
   error: (...args: unknown[]) => mockLoggerError(...args),
 }));
-
-const mockShowToast = jest.fn();
-const toastRef = { current: { showToast: mockShowToast } };
-
-const ToastWrapper = ({ children }: { children: ReactNode }) =>
-  React.createElement(
-    ToastContext.Provider,
-    { value: { toastRef } as never },
-    children,
-  );
 
 const createMarket = (
   overrides: Partial<PredictMarket> = {},
@@ -135,9 +120,8 @@ describe('usePredictCashOut', () => {
   it('calls executeGuardedAction with CASHOUT attemptedAction', () => {
     const market = createMarket();
     const position = createPosition();
-    const { result } = renderHook(
-      () => usePredictCashOut({ market, callerName: 'TestCaller' }),
-      { wrapper: ToastWrapper },
+    const { result } = renderHook(() =>
+      usePredictCashOut({ market, callerName: 'TestCaller' }),
     );
 
     act(() => {
@@ -153,9 +137,8 @@ describe('usePredictCashOut', () => {
   it('opens sell sheet with matching outcome, market, and position', () => {
     const market = createMarket();
     const position = createPosition({ outcomeId: 'outcome-1' });
-    const { result } = renderHook(
-      () => usePredictCashOut({ market, callerName: 'TestCaller' }),
-      { wrapper: ToastWrapper },
+    const { result } = renderHook(() =>
+      usePredictCashOut({ market, callerName: 'TestCaller' }),
     );
 
     act(() => {
@@ -173,9 +156,8 @@ describe('usePredictCashOut', () => {
   it('finds correct outcome when position references second outcome', () => {
     const market = createMarket();
     const position = createPosition({ outcomeId: 'outcome-2' });
-    const { result } = renderHook(
-      () => usePredictCashOut({ market, callerName: 'TestCaller' }),
-      { wrapper: ToastWrapper },
+    const { result } = renderHook(() =>
+      usePredictCashOut({ market, callerName: 'TestCaller' }),
     );
 
     act(() => {
@@ -190,9 +172,8 @@ describe('usePredictCashOut', () => {
   it('logs error with callerName when outcome is not found', () => {
     const market = createMarket();
     const position = createPosition({ outcomeId: 'non-existent' });
-    const { result } = renderHook(
-      () => usePredictCashOut({ market, callerName: 'MyComponent' }),
-      { wrapper: ToastWrapper },
+    const { result } = renderHook(() =>
+      usePredictCashOut({ market, callerName: 'MyComponent' }),
     );
 
     act(() => {
@@ -213,23 +194,19 @@ describe('usePredictCashOut', () => {
   it('shows toast when outcome is not found', () => {
     const market = createMarket();
     const position = createPosition({ outcomeId: 'non-existent' });
-    const { result } = renderHook(
-      () => usePredictCashOut({ market, callerName: 'TestCaller' }),
-      { wrapper: ToastWrapper },
+    const { result } = renderHook(() =>
+      usePredictCashOut({ market, callerName: 'TestCaller' }),
     );
 
     act(() => {
       result.current.onCashOut(position);
     });
 
-    expect(mockShowToast).toHaveBeenCalledWith(
+    expect(jest.mocked(toast)).toHaveBeenCalledWith(
       expect.objectContaining({
-        variant: ToastVariants.Icon,
-        iconColor: mockTheme.colors.error.default,
+        title: expect.any(String),
+        severity: ToastSeverity.Danger,
         hasNoTimeout: false,
-        labelOptions: expect.arrayContaining([
-          expect.objectContaining({ isBold: true }),
-        ]),
       }),
     );
   });
@@ -237,9 +214,8 @@ describe('usePredictCashOut', () => {
   it('does not call openSellSheet when outcome is not found', () => {
     const market = createMarket();
     const position = createPosition({ outcomeId: 'non-existent' });
-    const { result } = renderHook(
-      () => usePredictCashOut({ market, callerName: 'TestCaller' }),
-      { wrapper: ToastWrapper },
+    const { result } = renderHook(() =>
+      usePredictCashOut({ market, callerName: 'TestCaller' }),
     );
 
     act(() => {
@@ -251,9 +227,8 @@ describe('usePredictCashOut', () => {
 
   it('preserves callerName across multiple onCashOut calls', () => {
     const market = createMarket();
-    const { result } = renderHook(
-      () => usePredictCashOut({ market, callerName: 'PredictPicks' }),
-      { wrapper: ToastWrapper },
+    const { result } = renderHook(() =>
+      usePredictCashOut({ market, callerName: 'PredictPicks' }),
     );
 
     act(() => {

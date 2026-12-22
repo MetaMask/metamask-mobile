@@ -524,6 +524,8 @@ jobs:
         run-android-dev-onboarding-tests-testmu,
       ]
     if: always() && needs.prepare.outputs.run_tests == 'true'
+    outputs:
+      total_tests: ${{ steps.aggregate.outputs.total_tests }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -537,6 +539,7 @@ jobs:
           # the testmu-he- prefix used by the aggregator.
 
       - name: Run aggregation script
+        id: aggregate
         env:
           BRANCH_NAME: ${{ inputs.branch_name }}
           BUILD_VARIANT: ${{ inputs.build_variant || 'e2e' }}
@@ -545,6 +548,15 @@ jobs:
           echo "Running aggregation script..."
           node .github/scripts/qa-automation/performance-tests/aggregate-performance-reports.mjs
           echo "Aggregation completed"
+          SUMMARY="tests/aggregated-reports/summary.json"
+          TOTAL=0
+          if [ -f "$SUMMARY" ]; then
+            TOTAL=$(jq -r '.uniqueTests // .totalTests // 0' "$SUMMARY")
+          fi
+          if [ "$TOTAL" = "null" ] || [ -z "$TOTAL" ]; then
+            TOTAL=0
+          fi
+          echo "total_tests=${TOTAL}" >> "$GITHUB_OUTPUT"
 
       - name: Upload Final Combined Results
         uses: actions/upload-artifact@v7
@@ -635,7 +647,12 @@ jobs:
         run-android-imported-wallet-tests-testmu,
         aggregate-results,
       ]
-    if: always() && needs.aggregate-results.result != 'skipped'
+    if: >-
+      always() &&
+      !cancelled() &&
+      needs.aggregate-results.result != 'skipped' &&
+      needs.aggregate-results.outputs.total_tests != '' &&
+      needs.aggregate-results.outputs.total_tests != '0'
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -658,12 +675,18 @@ jobs:
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
+      # #mm-qa-legends-ai-alerts. An incoming webhook is fixed to one
+      # conversation, and PERFORMANCE_E2E_SLACK_WEBHOOK_URL delivers to a DM,
+      # so the TestMu run summary is posted with chat.postMessage. The app
+      # behind SLACK_BOT_TOKEN (metamask-wallet-platform-bot) must be a member
+      # of the channel.
       - name: Send Slack Notification
         uses: slackapi/slack-github-action@91efab103c0de0a537f72a35f6b8cda0ee76bf0a
         with:
-          webhook: ${{ secrets.PERFORMANCE_E2E_SLACK_WEBHOOK_URL }}
-          webhook-type: incoming-webhook
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
           payload: |
             {
+              "channel": "C0C3WSWNKS5",
               "text": "${{ steps.summary.outputs.summary }}"
             }

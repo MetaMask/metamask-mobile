@@ -680,6 +680,20 @@ describe('PerpsProTwapPanel', () => {
     expect(screen.getByTestId('twap-empty-state')).toBeOnTheScreen();
   });
 
+  it('spaces the empty state like the other tabs do', () => {
+    // Arrange / Act
+    renderPanel({ activeTwapOrders: [], historicalTwapOrders: [] });
+
+    // Assert: the tab body carries the shared pt-3 (12) inset, so this
+    // container contributes only the remaining pt-3 (12) — 12 + 12 = the 24
+    // the Positions, Orders, and Chase empty states all sit at. A pt-6 here
+    // stacks with the wrapper and pushes the TWAP empty state 12 lower than
+    // every other tab.
+    expect(screen.getByTestId(ids.TWAP_EMPTY_STATE)).toHaveStyle({
+      paddingTop: 12,
+    });
+  });
+
   it('shows loading progress while the first read is pending', () => {
     // Arrange / Act
     renderPanel({
