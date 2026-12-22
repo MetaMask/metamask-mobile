@@ -82,14 +82,14 @@ describe('Feature Flag Registry', () => {
       });
     });
 
-    it('registers cross margin display as in-prod, version-gated and default-off', () => {
+    it('registers cross margin display as in-prod, version-gated and default-on', () => {
       expect(FEATURE_FLAG_REGISTRY.perpsCrossMarginEnabled).toMatchObject({
         name: 'perpsCrossMarginEnabled',
         type: FeatureFlagType.Remote,
         inProd: true,
         productionDefault: {
-          enabled: false,
-          minimumVersion: '8.11.0',
+          enabled: true,
+          minimumVersion: '8.24.0',
         },
         status: FeatureFlagStatus.Active,
       });
