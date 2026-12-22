@@ -1,5 +1,5 @@
 import { CHAIN_IDS } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { act } from '@testing-library/react-hooks';
 import BN4 from 'bnjs4';
 import { RootState } from '../../../../reducers';
@@ -142,7 +142,7 @@ describe('useEarnInputHandlers', () => {
     expect(result.current.amountTokenMinimalUnit).toEqual(new BN4(0));
     expect(result.current.amountFiatNumber).toBe('0');
     expect(result.current.isFiat).toBe(false);
-    expect(result.current.currencyToggleValue).toBe('0 USD');
+    expect(result.current.currencyToggleValue).toBe('$0.00');
     expect(result.current.isNonZeroAmount).toBe(false);
     expect(result.current.isOverMaximum.isOverMaximumEth).toBe(false);
     expect(result.current.isOverMaximum.isOverMaximumToken).toBe(false);
@@ -158,7 +158,7 @@ describe('useEarnInputHandlers', () => {
     expect(result.current.estimatedAnnualRewards).toBe('-');
     expect(result.current.calculateEstimatedAnnualRewards).toBeDefined();
     expect(result.current.annualRewardsToken).toBe('0 ETH');
-    expect(result.current.annualRewardsFiat).toBe('0 USD');
+    expect(result.current.annualRewardsFiat).toBe('$0.00');
     expect(result.current.annualRewardRate).toBe('5%');
     expect(result.current.handleMax).toBeDefined();
     expect(result.current.isLoadingEarnGasFee).toBe(false);

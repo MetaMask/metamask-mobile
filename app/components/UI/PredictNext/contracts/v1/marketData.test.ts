@@ -1,6 +1,7 @@
 import { DevLogger } from '../../../../../core/SDKConnect/utils/DevLogger';
 import { PredictError, PredictErrorCode } from '../../errors';
 import composedNflGame from './fixtures/composed-nfl-game.json';
+import kalshiTennisMatch from './fixtures/kalshi-tennis-match.json';
 import marketHistoryMillisecondUtc from './fixtures/market-history-millisecond-utc.json';
 import {
   parsePredictEvent,
@@ -465,6 +466,81 @@ describe('Predict API canonical response parsers', () => {
     );
   });
 
+  it('parses a Market image URL', () => {
+    const input = createEvent({
+      markets: [
+        createMarket({ imageUrl: 'https://example.com/candidate.png' }),
+      ],
+    });
+
+    const result = parsePredictEvent(input);
+
+    expect(result.markets[0].imageUrl).toBe(
+      'https://example.com/candidate.png',
+    );
+  });
+
+  it('parses a Market without an image URL', () => {
+    const input = createEvent({
+      imageUrl: 'https://example.com/event.png',
+      markets: [createMarket()],
+    });
+
+    const result = parsePredictEvent(input);
+
+    expect(result.markets[0].imageUrl).toBeUndefined();
+  });
+
+  it.each([
+    '/images/candidate.png',
+    'http://example.com/candidate.png',
+    'data:image/png;base64,encoded-image',
+    'https:example.com/candidate.png',
+    '',
+    '   ',
+    null,
+    123,
+  ])('drops malformed Market image URL %j and keeps the Market', (imageUrl) => {
+    const input = createEvent({
+      imageUrl: 'https://example.com/event.png',
+      markets: [createMarket({ imageUrl })],
+    });
+
+    const result = parsePredictEvent(input);
+
+    expect(result.imageUrl).toBe('https://example.com/event.png');
+    expect(result.markets[0].id).toBe('market-1');
+    expect(result.markets[0].imageUrl).toBeUndefined();
+  });
+
+  it('keeps the rest of a Feed when one Market has a malformed image URL', () => {
+    const input = {
+      venueId,
+      id: 'politics',
+      title: 'Politics',
+      events: [
+        createEvent({
+          id: 'event-1',
+          imageUrl: 'https://example.com/event-1.png',
+          markets: [
+            createMarket({ id: 'market-bad', imageUrl: 'http://insecure.png' }),
+            createMarket({
+              id: 'market-good',
+              imageUrl: 'https://example.com/candidate.png',
+            }),
+          ],
+        }),
+      ],
+    };
+
+    const result = parsePredictFeed(input);
+
+    expect(result.events[0].markets[0].imageUrl).toBeUndefined();
+    expect(result.events[0].markets[1].imageUrl).toBe(
+      'https://example.com/candidate.png',
+    );
+  });
+
   it('parses an American-football Game Event', () => {
     const input = createEvent({
       startsAt: '2026-09-11T00:20:00Z',
@@ -500,6 +576,50 @@ describe('Predict API canonical response parsers', () => {
     const result = parsePredictEvent(input);
 
     expect(result).toEqual(input);
+  });
+
+  it('parses a tennis match with its tennis block', () => {
+    expect(parsePredictEvent(kalshiTennisMatch)).toEqual(kalshiTennisMatch);
+  });
+
+  it('strips unknown fields inside a tennis block', () => {
+    const input = {
+      ...kalshiTennisMatch,
+      sports: {
+        ...kalshiTennisMatch.sports,
+        game: {
+          ...kalshiTennisMatch.sports.game,
+          tennis: {
+            sets: [{ home: 6, away: 4, duration: 42 }],
+            currentGame: { home: '15', away: '0', advantage: null },
+            surface: 'clay',
+          },
+        },
+      },
+    };
+
+    expect(parsePredictEvent(input).sports?.game?.tennis).toEqual({
+      sets: [{ home: 6, away: 4 }],
+      currentGame: { home: '15', away: '0' },
+    });
+  });
+
+  it('keeps a tennis match whose tennis block is malformed', () => {
+    const input = {
+      ...kalshiTennisMatch,
+      sports: {
+        ...kalshiTennisMatch.sports,
+        game: {
+          ...kalshiTennisMatch.sports.game,
+          tennis: { sets: [{ home: -1, away: 'six' }] },
+        },
+      },
+    };
+
+    const result = parsePredictEvent(input);
+
+    expect(result.sports?.game?.status).toBe('in_progress');
+    expect(result.sports?.game?.tennis).toBeUndefined();
   });
 
   it('parses the Game Team order and each Team logo facing', () => {

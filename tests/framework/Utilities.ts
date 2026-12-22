@@ -12,7 +12,7 @@ import {
 } from './services/appium/sessionRecovery.ts';
 // eslint-disable-next-line import-x/no-nodejs-modules
 import { setTimeout as asyncSetTimeout } from 'node:timers/promises';
-import { Json } from '@metamask/utils';
+import { Json } from '@metamask/type-utils';
 
 const TEST_CONFIG_DEFAULTS = {
   timeout: resolveE2EWaitTimeoutMs(15000),
@@ -290,7 +290,7 @@ export default class Utilities {
 
     if (checkVisibility) {
       const visibilityTimeout = timeout || 100;
-      await AppiumAssertions.expectElementToBeVisible(playwrightElem, {
+      await AppiumAssertions.probeElementToBeVisible(playwrightElem, {
         timeout: visibilityTimeout,
       });
     }
@@ -369,7 +369,7 @@ export default class Utilities {
     timeout: number = 2000,
   ): Promise<boolean> {
     try {
-      await this.waitForElementToBeVisible(elem, timeout);
+      await AppiumAssertions.probeElementToBeVisible(elem, { timeout });
       return true;
     } catch {
       return false;

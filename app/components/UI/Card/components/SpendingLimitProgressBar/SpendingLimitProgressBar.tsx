@@ -13,6 +13,10 @@ import ProgressBar from 'react-native-progress/Bar';
 import { Skeleton } from '../../../../../component-library/components-temp/Skeleton';
 import { CardHomeSelectors } from '../../Views/CardHome/CardHome.testIds';
 import { strings } from '../../../../../../locales/i18n';
+import {
+  formatSpendingLimitDisplayValue,
+  SPENDING_LIMIT_WARNING_THRESHOLD,
+} from '../../util/formatSpendingLimitDisplayValue';
 
 interface SpendingLimitProgressBarProps {
   decimals: number;
@@ -58,21 +62,18 @@ const SpendingLimitProgressBar = ({
 
   const progressColor = useMemo(
     () =>
-      progress >= 0.8
+      progress >= SPENDING_LIMIT_WARNING_THRESHOLD
         ? theme.colors.warning.default
         : theme.colors.info.default,
     [progress, theme],
   );
 
-  const formatDisplayValue = (value: number) => {
-    const precision = value < 1 ? 6 : 2;
-    const formatted = value.toFixed(precision);
-    return parseFloat(formatted).toString();
-  };
-
-  const totalAllowanceDisplay = formatDisplayValue(totalAllowanceFloat);
-  const consumedAmountDisplay = formatDisplayValue(consumedAmount);
-  const remainingAllowanceDisplay = formatDisplayValue(remainingAllowanceFloat);
+  const totalAllowanceDisplay =
+    formatSpendingLimitDisplayValue(totalAllowanceFloat);
+  const consumedAmountDisplay = formatSpendingLimitDisplayValue(consumedAmount);
+  const remainingAllowanceDisplay = formatSpendingLimitDisplayValue(
+    remainingAllowanceFloat,
+  );
 
   if (isLoading) {
     return (

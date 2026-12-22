@@ -3,7 +3,7 @@ import { getMnemonicSeed } from './utils';
 import { KeyringControllerWithKeyringV2UnsafeAction } from '@metamask/keyring-controller';
 import { HdKeyring } from '@metamask/eth-hd-keyring';
 import { HdKeyring as HdKeyringV2 } from '@metamask/eth-hd-keyring/v2';
-import { hexToBytes } from '@metamask/utils';
+import { hexToBytes } from '@metamask/byte-utils';
 import { mnemonicToSeed } from 'ethers/lib/utils';
 import { Keyring } from '@metamask/keyring-api/v2';
 import { LedgerKeyring } from '@metamask/eth-ledger-bridge-keyring';

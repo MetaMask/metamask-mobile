@@ -6,6 +6,7 @@ import {
   selectTransactionPayFiatPaymentByTransactionId,
   selectTransactionPayIsMaxAmountByTransactionId,
   selectTransactionPayIsPostQuoteByTransactionId,
+  selectTransactionPayIsTrueExactOutputByTransactionId,
   selectTransactionPayQuoteErrorByTransactionId,
   selectTransactionPayQuotesByTransactionId,
   selectTransactionPayQuotesLastUpdatedByTransactionId,
@@ -66,6 +67,12 @@ export function useTransactionPayIsMaxAmount() {
 
 export function useTransactionPayIsPostQuote() {
   return useTransactionPayData(selectTransactionPayIsPostQuoteByTransactionId);
+}
+
+export function useTransactionPayIsTrueExactOutput() {
+  return useTransactionPayData(
+    selectTransactionPayIsTrueExactOutputByTransactionId,
+  );
 }
 
 export function useTransactionPayFiatPayment() {

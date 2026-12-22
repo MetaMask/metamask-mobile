@@ -10,12 +10,19 @@ import { BLUR_INTENSITY } from '../../hooks/useBlurMaterial';
 
 export interface CapsuleGlassProps {
   children?: React.ReactNode;
-  twClassName?: string;
+  /** Tailwind classes merged onto the capsule. */
+  className?: string;
   nonGlassClassName?: string;
   testID?: string;
 }
 
 const CAPSULE_CLASS = 'h-10 flex-row items-center overflow-hidden rounded-full';
+
+/**
+ * Stretches a medium `ButtonIcon` seated in a capsule over the capsule's
+ * height, so its whole column responds.
+ */
+export const CAPSULE_ITEM_HIT_SLOP = { top: 4, bottom: 4 };
 
 /**
  * A header capsule drawn as Liquid Glass where the OS can render it, as a
@@ -25,7 +32,7 @@ const CAPSULE_CLASS = 'h-10 flex-row items-center overflow-hidden rounded-full';
  */
 const CapsuleGlass = ({
   children,
-  twClassName = '',
+  className = '',
   nonGlassClassName = '',
   testID,
 }: CapsuleGlassProps) => {
@@ -42,7 +49,7 @@ const CapsuleGlass = ({
           colorScheme={glassColorScheme}
           isInteractive
           // The native glass only takes the capsule's corners when clipped.
-          style={tw.style(CAPSULE_CLASS, twClassName)}
+          style={tw.style(CAPSULE_CLASS, className)}
           testID={testID}
         >
           {children}
@@ -59,7 +66,7 @@ const CapsuleGlass = ({
         style={tw.style(
           CAPSULE_CLASS,
           'border border-muted',
-          twClassName,
+          className,
           nonGlassClassName,
         )}
         testID={testID}
@@ -74,7 +81,7 @@ const CapsuleGlass = ({
       style={tw.style(
         CAPSULE_CLASS,
         'border border-muted bg-section',
-        twClassName,
+        className,
         nonGlassClassName,
       )}
       testID={testID}

@@ -1,6 +1,6 @@
 /**
  * Component-view coverage for deleting encrypted identity data from Security
- * settings (the VBA / neobank account). The section, confirmation, email
+ * settings (the VBA / neobank account and Kalshi). The section, confirmation, email
  * check, and controller call run for real. Engine is the only mock.
  *
  * yarn jest -c jest.config.view.js app/components/Views/Settings/SecuritySettings/Sections/DeleteIdentityData.view.test.tsx --maxWorkers=2 --coverage=false
@@ -33,7 +33,6 @@ const OTP_SCREEN = VbaDeleteIdentityTestIds.OTP_SCREEN;
 // The email check opens through NavigationService on the next frame, and the
 // first open in a worker also loads the MFA flow screens. On a busy machine
 // that has taken over a second.
-const MFA_STEP_TIMEOUT_MS = 5000;
 
 const enrolledEmail: EnrolledCredential = {
   id: 'email_otp',
@@ -70,6 +69,21 @@ const mockGetVerificationToken = jest.mocked(
 const mockDeleteEncryptedStorage = jest.mocked(
   Engine.context.KycController.deleteEncryptedStorage,
 );
+const mockResetVendor = jest.mocked(
+  Engine.context.VendorOnboardingController.reset,
+);
+
+const OFF = Boolean(0);
+
+const kalshiApprovedOverrides = {
+  engine: {
+    backgroundState: {
+      VendorOnboardingController: {
+        vendors: { kalshi: { step: { id: 'decision' }, status: 'approved' } },
+      },
+    },
+  },
+} as const;
 
 let verificationToken: VerificationToken | null = null;
 let alertSpy: jest.SpiedFunction<typeof Alert.alert>;
@@ -93,6 +107,7 @@ const resetControllerMocks = (): void => {
   mockGetVerificationToken.mockImplementation(() => verificationToken);
   mockDeleteEncryptedStorage.mockReset();
   mockDeleteEncryptedStorage.mockResolvedValue(undefined);
+  mockResetVendor.mockReset();
 };
 
 const openDeleteConfirmation = (
@@ -118,7 +133,7 @@ const confirmAndSubmitEmailCode = async (
   });
 
   // The email screen opens after the controller sends a code.
-  await screen.findByTestId(OTP_SCREEN, {}, { timeout: MFA_STEP_TIMEOUT_MS });
+  await screen.findByTestId(OTP_SCREEN);
   fireEvent.changeText(
     screen.getByTestId(VbaDeleteIdentityTestIds.CODE_INPUT),
     EMAIL_CODE,
@@ -171,12 +186,9 @@ describeForPlatforms('DeleteIdentityData view', () => {
 
     await confirmAndSubmitEmailCode(screen);
 
-    await waitFor(
-      () => {
-        expect(mockDeleteEncryptedStorage).toHaveBeenCalledTimes(1);
-      },
-      { timeout: MFA_STEP_TIMEOUT_MS },
-    );
+    await waitFor(() => {
+      expect(mockDeleteEncryptedStorage).toHaveBeenCalledTimes(1);
+    });
     expect(mockDeleteEncryptedStorage).toHaveBeenCalledWith({
       aal2Token: AAL2_TOKEN,
     });
@@ -207,15 +219,12 @@ describeForPlatforms('DeleteIdentityData view', () => {
 
     await confirmAndSubmitEmailCode(screen);
 
-    await waitFor(
-      () => {
-        expect(alertSpy).toHaveBeenLastCalledWith(
-          strings('identity_verification.delete_error_title'),
-          strings('identity_verification.delete_error_message'),
-        );
-      },
-      { timeout: MFA_STEP_TIMEOUT_MS },
-    );
+    await waitFor(() => {
+      expect(alertSpy).toHaveBeenLastCalledWith(
+        strings('identity_verification.delete_error_title'),
+        strings('identity_verification.delete_error_message'),
+      );
+    });
     expect(mockDeleteEncryptedStorage).toHaveBeenCalledWith({
       aal2Token: AAL2_TOKEN,
     });
@@ -256,15 +265,12 @@ describeForPlatforms('DeleteIdentityData view', () => {
       confirm.onPress?.();
     });
 
-    await screen.findByTestId(OTP_SCREEN, {}, { timeout: MFA_STEP_TIMEOUT_MS });
+    await screen.findByTestId(OTP_SCREEN);
     fireEvent.press(screen.getByTestId(VbaDeleteIdentityTestIds.BACK_BUTTON));
 
-    await waitFor(
-      () => {
-        expect(screen.queryByTestId(OTP_SCREEN)).not.toBeOnTheScreen();
-      },
-      { timeout: MFA_STEP_TIMEOUT_MS },
-    );
+    await waitFor(() => {
+      expect(screen.queryByTestId(OTP_SCREEN)).not.toBeOnTheScreen();
+    });
     expect(mockDeleteEncryptedStorage).not.toHaveBeenCalled();
     expect(alertSpy).toHaveBeenCalledTimes(1);
     expect(
@@ -273,5 +279,81 @@ describeForPlatforms('DeleteIdentityData view', () => {
     expect(screen.navigation.getCurrentRoute()?.name).toBe(
       Routes.SETTINGS.SECURITY_SETTINGS,
     );
+  });
+
+  describe('Kalshi identity data', () => {
+    const kalshiOnly = {
+      hasKycSession: OFF,
+      flagEnabled: OFF,
+      overrides: kalshiApprovedOverrides,
+    };
+
+    const alertTexts = () =>
+      alertSpy.mock.calls.map(([title, message]) => [title, message]);
+
+    it('shows the delete control to a Kalshi-only customer and asks before deleting', () => {
+      const { getByTestId } = renderVbaDeleteIdentityData(kalshiOnly);
+
+      openDeleteConfirmation(getByTestId);
+
+      expect(alertTexts()).toEqual([
+        ['Delete identity data?', 'This cannot be undone.'],
+      ]);
+    });
+
+    it('deletes only the encrypted data, keeps Kalshi onboarding state and reports it', async () => {
+      const screen = renderVbaDeleteIdentityData(kalshiOnly);
+
+      await confirmAndSubmitEmailCode(screen);
+
+      await waitFor(() => {
+        expect(alertSpy).toHaveBeenCalledTimes(2);
+      });
+      expect(mockDeleteEncryptedStorage).toHaveBeenCalledWith({
+        aal2Token: AAL2_TOKEN,
+      });
+      expect(mockResetVendor).not.toHaveBeenCalled();
+      expect(alertTexts()).toMatchInlineSnapshot(`
+        [
+          [
+            "Delete identity data?",
+            "This cannot be undone.",
+          ],
+          [
+            "Identity data deleted",
+            "Your encrypted identity verification data has been deleted.",
+          ],
+        ]
+      `);
+      expect(
+        screen.getByTestId(SECURITY_SETTINGS_DELETE_IDENTITY_DATA_BUTTON),
+      ).toBeOnTheScreen();
+    });
+
+    it('reports the failure and keeps Kalshi onboarding state when deletion fails', async () => {
+      mockDeleteEncryptedStorage.mockRejectedValue(
+        new Error('deletion failed'),
+      );
+      const screen = renderVbaDeleteIdentityData(kalshiOnly);
+
+      await confirmAndSubmitEmailCode(screen);
+
+      await waitFor(() => {
+        expect(alertSpy).toHaveBeenCalledTimes(2);
+      });
+      expect(mockResetVendor).not.toHaveBeenCalled();
+      expect(alertTexts()).toMatchInlineSnapshot(`
+        [
+          [
+            "Delete identity data?",
+            "This cannot be undone.",
+          ],
+          [
+            "Couldn't delete identity data",
+            "Something went wrong. Please try again.",
+          ],
+        ]
+      `);
+    });
   });
 });

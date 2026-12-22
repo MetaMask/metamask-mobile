@@ -1,4 +1,4 @@
-import { isObject } from '@metamask/utils';
+import { isObject } from '@metamask/type-utils';
 import { ensureValidState } from './util';
 import { captureException } from '@sentry/react-native';
 
@@ -24,6 +24,15 @@ const migration = (state: unknown): unknown => {
   const networkControllerState = state.engine.backgroundState.NetworkController;
 
   const keyringControllerState = state.engine.backgroundState.KeyringController;
+
+  // Must run before the validation below: an early return would otherwise
+  // leave the vault encryption key in state, which is then written to disk.
+  if (
+    isObject(keyringControllerState) &&
+    'encryptionKey' in keyringControllerState
+  ) {
+    delete keyringControllerState.encryptionKey;
+  }
 
   if (!isObject(tokenBalancesControllerState)) {
     captureException(
@@ -71,10 +80,6 @@ const migration = (state: unknown): unknown => {
 
   if ('isCustomNetwork' in networkControllerState) {
     delete networkControllerState.isCustomNetwork;
-  }
-
-  if ('encryptionKey' in keyringControllerState) {
-    delete keyringControllerState.encryptionKey;
   }
 
   return state;

@@ -1,4 +1,4 @@
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import NotificationService, {
   canOsPromptForPushPermission,
   isPushPermissionGranted,
@@ -45,6 +45,26 @@ const waitForReturnFromSystemSettings = (): Promise<void> =>
   });
 
 /**
+ * Whether the OS push-permission dialog can still be shown, so a recovery
+ * action should request instead of opening system settings. iOS is promptable
+ * until granted; Android 13+ only before the OS prompt has been requested,
+ * and Android < 13 has no dialog at all.
+ */
+export async function canShowOsPushPermissionDialog(
+  hasRequestedOsPrompt: boolean,
+): Promise<boolean> {
+  if (!canOsPromptForPushPermission()) {
+    return false;
+  }
+
+  if (Platform.OS === 'android') {
+    return !hasRequestedOsPrompt;
+  }
+
+  return isPushPermissionPromptable();
+}
+
+/**
  * Prompts for OS push permission when it is not granted: the OS dialog if the
  * OS can still ask, otherwise (including Android < 13, which has no runtime
  * dialog) the alert that links to the system Settings. In
@@ -61,10 +81,7 @@ export async function promptOsPushPermissionIfNeeded(): Promise<boolean> {
   }
 
   try {
-    if (
-      canOsPromptForPushPermission() &&
-      (await isPushPermissionPromptable())
-    ) {
+    if (await canShowOsPushPermissionDialog(false)) {
       await requestPushPermissions();
     } else if (await NotificationService.requestPushNotificationsPermission()) {
       await waitForReturnFromSystemSettings();

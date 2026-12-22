@@ -304,6 +304,24 @@ describe('usePredictActivityItems', () => {
         } as ActivityListItem),
       ).toBe(false);
     });
+
+    it('keeps a Kalshi deposit on Base as the Active Venue, and still hides Polygon deposits', () => {
+      const { result } = renderHook(
+        () => usePredictActivityItems({ enabled: true }),
+        { wrapper: createWrapper() },
+      );
+      const { isInactiveVenueItem } = result.current;
+      const baseDeposit = {
+        ...polymarketDeposit,
+        chainId: 'eip155:8453',
+      } as ActivityListItem;
+
+      expect(isInactiveVenueItem(baseDeposit)).toBe(false);
+      expect(isInactiveVenueItem(polymarketDeposit)).toBe(true);
+      expect(
+        isInactiveVenueItem({ ...baseDeposit, type: 'predictionPlaced' }),
+      ).toBe(true);
+    });
   });
 
   describe('when the Active Venue changes', () => {

@@ -1,5 +1,5 @@
 import { UNKNOWN_LOCATION } from '@metamask/geolocation-controller';
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 import { getVersion } from 'react-native-device-info';
 import { renderHookWithProvider } from '../../../../../../util/test/renderWithProvider';
 import {

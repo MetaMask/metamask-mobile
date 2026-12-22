@@ -1,6 +1,7 @@
 import { mergeWith, getOr } from 'lodash/fp';
 import AppConstants from '../../../../../core/AppConstants';
-import { CaipChainId, Hex } from '@metamask/utils';
+import { CaipChainId } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { formatChainIdToCaip } from '@metamask/bridge-controller';
 import { BridgeSlippageConfig } from '../../types';
 import { useMemo } from 'react';

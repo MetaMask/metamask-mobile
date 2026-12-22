@@ -4,6 +4,7 @@ import { getIntlDateTimeFormatter } from '../../../../../util/intl';
 import {
   getPerpsCompletedStepCount,
   getPerpsStepLabels,
+  type PerpsDepositRoute,
   type PerpsDepositWithdrawalStatus,
 } from './ActivityDetailsPerps.utils';
 import {
@@ -57,17 +58,24 @@ function getStepSummary({
 }
 
 export function ActivityDetailsPerpsStepTimeline({
+  depositRoute,
+  destinationNetwork,
   explorerTarget,
   status,
   timestamp,
   type,
 }: {
+  depositRoute?: PerpsDepositRoute;
+  destinationNetwork?: string;
   explorerTarget?: ActivityDetailsStepExplorerTarget;
   status: PerpsDepositWithdrawalStatus;
   timestamp: number;
   type: 'deposit' | 'withdrawal';
 }) {
-  const labels = getPerpsStepLabels(type);
+  const labels = getPerpsStepLabels(type, {
+    depositRoute,
+    destinationNetwork,
+  });
   const completedCount = getPerpsCompletedStepCount({
     status,
     totalSteps: labels.length,

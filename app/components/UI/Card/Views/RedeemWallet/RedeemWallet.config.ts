@@ -16,6 +16,8 @@ interface RedeemTestIds {
   FUNDING_WARNING: string;
   WITHDRAW_BUTTON: string;
   TO_ROW: string;
+  LOADING_ERROR: string;
+  LOADING_ERROR_RETRY_BUTTON: string;
   REFUND_INFO_BUTTON?: string;
 }
 
@@ -30,8 +32,10 @@ interface RedeemModeConfig {
     withdraw: string;
     withdrawUnavailable: string;
     withdrawalSuccess: string;
+    withdrawalSuccessDescription?: string;
     withdrawalFailed: string;
     loadingError: string;
+    retry: string;
   };
   withdrawToMoneyAccount?: string;
   fundingRequiredType: CardMessageBoxType;
@@ -54,8 +58,11 @@ export const REDEEM_CONFIG: Record<RedeemableWalletMode, RedeemModeConfig> = {
       withdraw: 'card.cashback_screen.withdraw',
       withdrawUnavailable: 'card.cashback_screen.withdraw_unavailable',
       withdrawalSuccess: 'card.cashback_screen.withdrawal_success',
+      withdrawalSuccessDescription:
+        'card.cashback_screen.withdrawal_success_description',
       withdrawalFailed: 'card.cashback_screen.withdrawal_failed',
       loadingError: 'card.cashback_screen.loading_error',
+      retry: 'card.cashback_screen.retry',
     },
     fundingRequiredType: CardMessageBoxType.CashbackFundingRequired,
     moneyAccountRequiredType: CardMessageBoxType.CashbackMoneyAccountRequired,
@@ -78,6 +85,7 @@ export const REDEEM_CONFIG: Record<RedeemableWalletMode, RedeemModeConfig> = {
       withdrawalSuccess: 'card.credit_screen.withdrawal_success',
       withdrawalFailed: 'card.credit_screen.withdrawal_failed',
       loadingError: 'card.credit_screen.loading_error',
+      retry: 'card.credit_screen.retry',
     },
     withdrawToMoneyAccount: 'card.credit_screen.withdraw_to_money_account',
     fundingRequiredType: CardMessageBoxType.CreditFundingRequired,

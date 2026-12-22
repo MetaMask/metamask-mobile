@@ -7,6 +7,9 @@ import {
   setBasicFunctionalityMigrationNotification,
   setHasLinkedSocialLoginProfile,
   setLockTime,
+  setPerpsCrossMarginConfirmed,
+  setPerpsChartIndicators,
+  setPerpsChartShowFills,
 } from '../../actions/settings';
 
 const getInitialState = () =>
@@ -27,7 +30,40 @@ const getMigratedState = () =>
   );
 
 describe('settingsReducer', () => {
+  describe('Perps cross margin confirmation', () => {
+    it('stores the confirmation per lowercase account address', () => {
+      const state = settingsReducer(
+        getInitialState(),
+        setPerpsCrossMarginConfirmed('0xAbC'),
+      );
+
+      expect(state.perpsCrossMarginConfirmedAccounts).toStrictEqual({
+        '0xabc': true,
+      });
+    });
+
+    it('ignores a missing address', () => {
+      const initialState = getInitialState();
+
+      expect(
+        settingsReducer(initialState, setPerpsCrossMarginConfirmed(undefined)),
+      ).toBe(initialState);
+    });
+  });
+
   describe('wallet deletion', () => {
+    it('forgets the Perps cross margin confirmations', () => {
+      const confirmed = settingsReducer(
+        getInitialState(),
+        setPerpsCrossMarginConfirmed('0xabc'),
+      );
+
+      expect(
+        settingsReducer(confirmed, clearOnboarding())
+          .perpsCrossMarginConfirmedAccounts,
+      ).toStrictEqual({});
+    });
+
     it('clears a pending migration notice and cohort membership', () => {
       const state = settingsReducer(getMigratedState(), clearOnboarding());
 
@@ -63,6 +99,35 @@ describe('settingsReducer', () => {
 
       expect(state.basicFunctionalityEnabled).toBe(false);
       expect(state.lockTime).toBe(30000);
+    });
+  });
+
+  describe('perps chart indicators', () => {
+    it('stores the indicators without touching the candle period', () => {
+      const state = settingsReducer(
+        undefined,
+        setPerpsChartIndicators(['RSI', 'MA20']),
+      );
+
+      expect(state.perpsChartPreferences).toEqual(
+        expect.objectContaining({
+          indicators: ['RSI', 'MA20'],
+          preferredCandlePeriod: '15m',
+        }),
+      );
+    });
+  });
+
+  describe('perps chart fills', () => {
+    it('stores the fills choice without touching the other preferences', () => {
+      const state = settingsReducer(undefined, setPerpsChartShowFills(false));
+
+      expect(state.perpsChartPreferences).toEqual(
+        expect.objectContaining({
+          showFills: false,
+          preferredCandlePeriod: '15m',
+        }),
+      );
     });
   });
 });

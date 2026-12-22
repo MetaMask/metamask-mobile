@@ -455,6 +455,61 @@ describe('usePerpsTwapOrders', () => {
     expect(result.current.twapOrders).toStrictEqual([refreshedOrder]);
   });
 
+  describe('provider reset', () => {
+    function setupLiveOrders(): {
+      result: { readonly current: ReturnType<typeof usePerpsTwapOrders> };
+      stream: Parameters<typeof mockController.subscribeToTwapOrders>[0];
+    } {
+      const { result } = renderHook(() =>
+        usePerpsTwapOrders({ enableLiveUpdates: true, skipInitialFetch: true }),
+      );
+      const [stream] = mockController.subscribeToTwapOrders.mock.calls[0];
+      act(() => stream.callback([buildTwapOrder()]));
+      return { result, stream };
+    }
+
+    it('clears streamed schedules on reset', () => {
+      const { result, stream } = setupLiveOrders();
+
+      act(() => stream.onReset?.());
+
+      expect(result.current.twapOrders).toStrictEqual([]);
+    });
+
+    it('ignores an in-flight read that resolves after reset', async () => {
+      const { result, stream } = setupLiveOrders();
+      let resolveRead: ((orders: TwapOrder[]) => void) | undefined;
+      const pendingRead = new Promise<TwapOrder[]>((resolve) => {
+        resolveRead = resolve;
+      });
+      mockController.getTwapOrders.mockReturnValueOnce(pendingRead);
+      let refresh: Promise<void> | undefined;
+      act(() => {
+        refresh = result.current.refresh();
+      });
+      act(() => stream.onReset?.());
+
+      await act(async () => {
+        resolveRead?.([buildTwapOrder({ orderId: 'stale-read' })]);
+        await refresh;
+      });
+
+      expect(result.current.twapOrders).toStrictEqual([]);
+      expect(result.current.isLoading).toBe(true);
+    });
+
+    it('finishes loading when replacement schedules arrive after reset', () => {
+      const { result, stream } = setupLiveOrders();
+      act(() => stream.onReset?.());
+      const next = buildTwapOrder({ orderId: 'new' });
+
+      act(() => stream.callback([next]));
+
+      expect(result.current.twapOrders).toStrictEqual([next]);
+      expect(result.current.isLoading).toBe(false);
+    });
+  });
+
   it('retains a streamed order when a later REST read omits it', async () => {
     // Arrange
     const streamed = buildTwapOrder({ orderId: 'streamed' });
@@ -491,7 +546,7 @@ describe('usePerpsTwapOrders', () => {
     expect(unsubscribe).toHaveBeenCalled();
   });
 
-  it('keeps fills a prior read resolved when the stream omits them', async () => {
+  it('keeps fills from an untagged read when the default venue stream omits them', async () => {
     // Arrange: the stream carries schedule state without slice fills
     const fill = buildTwapFill({ fillId: 'f1' });
     mockController.getTwapOrders.mockResolvedValue([
@@ -513,14 +568,17 @@ describe('usePerpsTwapOrders', () => {
       expect(result.current.twapOrders[0]?.fills).toStrictEqual([fill]),
     );
     await act(async () => {
-      pushStreamed?.([buildTwapOrder({ fills: [] })]);
+      pushStreamed?.([
+        buildTwapOrder({ providerId: 'hyperliquid', fills: [] }),
+      ]);
     });
 
     // Assert: the stream's empty fills must not erase the known ones
     expect(result.current.twapOrders[0]?.fills).toStrictEqual([fill]);
+    expect(result.current.twapOrders[0]?.providerId).toBe('hyperliquid');
   });
 
-  it('keeps a newer terminal REST schedule when an older active stream row arrives', async () => {
+  it('keeps a terminal REST schedule when an active stream row has a later timestamp', async () => {
     // Arrange
     const restFill = buildTwapFill({ fillId: 'rest-fill' });
     const streamFill = buildTwapFill({ fillId: 'stream-fill' });
@@ -545,7 +603,7 @@ describe('usePerpsTwapOrders', () => {
     // Act
     act(() => {
       pushStreamed?.([
-        buildTwapOrder({ lastUpdated: 4_000, fills: [streamFill] }),
+        buildTwapOrder({ lastUpdated: 6_000, fills: [streamFill] }),
       ]);
     });
 

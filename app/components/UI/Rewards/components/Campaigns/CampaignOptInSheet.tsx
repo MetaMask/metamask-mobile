@@ -20,6 +20,7 @@ import { useOptInToCampaign } from '../../hooks/useOptInToCampaign';
 import useRewardsToast from '../../hooks/useRewardsToast';
 import { strings } from '../../../../../../locales/i18n';
 import RewardsErrorBanner from '../RewardsErrorBanner';
+import { getCampaignOptInErrorMessage } from '../../utils/campaignOptInErrorMessage';
 import ContentfulRichText, {
   isDocument,
 } from '../ContentfulRichText/ContentfulRichText';
@@ -67,6 +68,20 @@ const CampaignOptInSheet: React.FC<CampaignOptInSheetProps> = ({
   const isLoading = onOptIn ? isCustomOptingIn : isOptingIn;
   const displayedOptInError = onOptIn ? customOptInError : optInError;
 
+  const trackOptInFailed = useCallback(
+    (failureReason: string) => {
+      trackEvent(
+        createEventBuilder(MetaMetricsEvents.REWARDS_CAMPAIGN_OPT_IN_FAILED)
+          .addProperties({
+            campaign_id: campaign.id,
+            failure_reason: failureReason,
+          })
+          .build(),
+      );
+    },
+    [trackEvent, createEventBuilder, campaign.id],
+  );
+
   const handleOptIn = useCallback(async () => {
     try {
       if (onOptIn) {
@@ -78,14 +93,14 @@ const CampaignOptInSheet: React.FC<CampaignOptInSheetProps> = ({
             setCustomOptInError(
               strings('rewards.campaign_details.opt_in_error'),
             );
+            trackOptInFailed('opt_in_rejected');
             return;
           }
         } catch (error) {
-          setCustomOptInError(
-            error instanceof Error
-              ? error.message
-              : strings('rewards.campaign_details.opt_in_error'),
-          );
+          const reason =
+            error instanceof Error ? error.message : 'unknown_error';
+          setCustomOptInError(getCampaignOptInErrorMessage(error));
+          trackOptInFailed(reason);
           return;
         } finally {
           setIsCustomOptingIn(false);
@@ -93,6 +108,7 @@ const CampaignOptInSheet: React.FC<CampaignOptInSheetProps> = ({
       } else {
         const result = await optInToCampaign(campaign.id);
         if (!result?.optedIn) {
+          trackOptInFailed('not_opted_in');
           return;
         }
       }
@@ -108,8 +124,10 @@ const CampaignOptInSheet: React.FC<CampaignOptInSheetProps> = ({
         ),
       );
       onClose?.();
-    } catch {
+    } catch (error) {
       // Default path: error is handled by useOptInToCampaign; sheet stays open.
+      const reason = error instanceof Error ? error.message : 'unknown_error';
+      trackOptInFailed(reason);
       setIsCustomOptingIn(false);
     }
   }, [
@@ -118,6 +136,7 @@ const CampaignOptInSheet: React.FC<CampaignOptInSheetProps> = ({
     campaign.id,
     trackEvent,
     createEventBuilder,
+    trackOptInFailed,
     showToast,
     RewardsToastOptions,
     onClose,
@@ -125,17 +144,17 @@ const CampaignOptInSheet: React.FC<CampaignOptInSheetProps> = ({
 
   return (
     <BottomSheet onClose={onClose}>
-      <Box twClassName="px-4 pb-4">
+      <Box className="px-4 pb-4">
         {/* Header: centered title + close button */}
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="mb-6"
+          className="mb-6"
         >
           {/* Left spacer to balance the close button */}
-          <Box twClassName="w-10" />
+          <Box className="w-10" />
           <Box
-            twClassName="flex-1 items-center"
+            className="flex-1 items-center"
             justifyContent={BoxJustifyContent.Center}
           >
             <Text
@@ -156,7 +175,7 @@ const CampaignOptInSheet: React.FC<CampaignOptInSheetProps> = ({
 
         {/* Legal disclaimer – rich text from Contentful */}
         {isDocument(campaign.termsAndConditions) && (
-          <Box twClassName="mb-6">
+          <Box className="mb-6">
             <ContentfulRichText
               document={campaign.termsAndConditions}
               textVariant={legalTextVariant}
@@ -167,7 +186,7 @@ const CampaignOptInSheet: React.FC<CampaignOptInSheetProps> = ({
         )}
 
         {displayedOptInError && (
-          <Box twClassName="mb-4">
+          <Box className="mb-4">
             <RewardsErrorBanner
               title={strings('rewards.campaign_details.opt_in_error')}
               description={displayedOptInError}
@@ -183,7 +202,7 @@ const CampaignOptInSheet: React.FC<CampaignOptInSheetProps> = ({
           onPress={handleOptIn}
           isLoading={isLoading}
           isDisabled={isLoading}
-          twClassName="w-full"
+          className="w-full"
           testID="campaign-opt-in-cta"
         >
           {strings('rewards.campaign.opt_in_cta')}

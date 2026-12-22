@@ -70,7 +70,7 @@ const toCurrentTokenAsBridgeToken = (token: TokenI): BridgeToken => ({
   name: token.name,
   image: token.image,
   securityData: adaptTokenSecurityData(token.securityData),
-  rwaData: token.rwaData,
+  rwaData: token.rwaData ?? undefined,
 });
 
 const hasPositiveBalance = (balance: string | number | undefined): boolean => {
@@ -179,7 +179,7 @@ export const useHandleOnBuy = ({
         .build(),
     );
 
-    goToBuy({ assetId }, { buyFlowOrigin: 'tokenInfo' });
+    goToBuy({ assetId }, { buyFlowOrigin: 'tokenInfo' }).catch(() => undefined);
   }, [
     store,
     token,
@@ -296,12 +296,7 @@ export const useHandleOnSend = ({
       return;
     }
 
-    navigation.navigate(Routes.WALLET.HOME, {
-      screen: Routes.WALLET.TAB_STACK_FLOW,
-      params: {
-        screen: Routes.WALLET_VIEW,
-      },
-    });
+    navigation.navigate(Routes.WALLET.HOME);
 
     const selectedChainId = selectEvmChainId(store.getState());
 

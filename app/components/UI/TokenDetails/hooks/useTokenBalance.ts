@@ -11,8 +11,8 @@ import {
   selectCurrencyRateForChainId,
   selectUSDConversionRateByChainId,
 } from '../../../../selectors/currencyRateController';
-import I18n from '../../../../../locales/i18n';
 import { formatWithThreshold } from '../../../../util/assets';
+import { getAppLocale } from '../../../hooks/useFormatters';
 import { createStakedTrxAsset } from '../../AssetOverview/utils/createStakedTrxAsset';
 import { isTronNativeToken } from '../utils/isTronNativeToken';
 
@@ -28,6 +28,8 @@ export interface UseTokenBalanceResult {
    * non-'.'-decimal locales.
    */
   balance: string | undefined;
+  /** Unformatted token amount. Absent when the asset has no numeric balance. */
+  balanceAmount: number | undefined;
   fiatBalance: string | undefined;
   tokenFormattedBalance: string | undefined;
   isTronNative: boolean;
@@ -103,7 +105,7 @@ export function useTokenBalance(
     : 0;
   const inLockPeriodBalance =
     isTronNative && parsedInLockPeriod > 0
-      ? formatWithThreshold(parsedInLockPeriod, 0.00001, I18n.locale, {
+      ? formatWithThreshold(parsedInLockPeriod, 0.00001, getAppLocale(), {
           minimumFractionDigits: 0,
           maximumFractionDigits: 5,
         }) || undefined
@@ -114,7 +116,7 @@ export function useTokenBalance(
     : 0;
   const readyForWithdrawalBalance =
     isTronNative && parsedReadyForWithdrawal > 0
-      ? formatWithThreshold(parsedReadyForWithdrawal, 0.00001, I18n.locale, {
+      ? formatWithThreshold(parsedReadyForWithdrawal, 0.00001, getAppLocale(), {
           minimumFractionDigits: 0,
           maximumFractionDigits: 5,
         }) || undefined
@@ -124,6 +126,7 @@ export function useTokenBalance(
 
   const base: UseTokenBalanceResult = {
     balance,
+    balanceAmount: processedAsset?.balanceAmount,
     fiatBalance: processedAsset?.balanceFiat,
     tokenFormattedBalance: balance
       ? `${balance} ${processedAsset.symbol}`

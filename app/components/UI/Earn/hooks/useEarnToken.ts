@@ -1,5 +1,5 @@
 import { Token } from '@metamask/assets-controllers';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import Engine from '../../../../core/Engine';

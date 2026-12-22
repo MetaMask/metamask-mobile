@@ -1,13 +1,18 @@
-import React, { useImperativeHandle, useRef, type Ref } from 'react';
-import type { View as RNView } from 'react-native';
+import React, {
+  ComponentRef,
+  useCallback,
+  useImperativeHandle,
+  useRef,
+  type Ref,
+} from 'react';
+import { useFocusEffect, useLinkProps } from '@react-navigation/native';
 import {
   SectionDivider,
   SectionHeader,
-  TextColor,
-  TextVariant,
 } from '@metamask/design-system-react-native';
 import { View } from '../../../../UI/primitives/View';
-import { Text } from '../../../../UI/primitives/Text';
+import { Pressable } from '../../../../UI/primitives/Pressable';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 import { strings } from '../../../../../../locales/i18n';
 import type { SectionRefreshHandle } from '../../types';
 import useHomeViewedEvent, {
@@ -15,12 +20,25 @@ import useHomeViewedEvent, {
 } from '../../hooks/useHomeViewedEvent';
 import { useSectionPerformance } from '../../hooks/useSectionPerformance';
 import { homepageSectionTitleTestId } from '../../Homepage.testIds';
-import { useHomePacks } from '../../../../UI/Collectibles/hooks/useHomePacks';
+import { useHomePacks } from '#app/features/Collectibles/hooks/useHomePacks';
+import { useFormatters } from '../../../../hooks/useFormatters';
+import type { HomePack } from '#app/features/Collectibles/types/packs';
+import { PackTile } from '#app/features/Collectibles/components/packs/PackTile';
+import { FlameCounter } from '#app/features/Collectibles/components/FlameCounter';
+import {
+  homeCarouselPacksLimit,
+  trendingPackOpensThreshold,
+} from '#app/features/Collectibles/Collectibles.constants';
+import {
+  collectiblesRoutes,
+  type CollectiblesParamList,
+} from '#app/features/Collectibles/navigation';
 import {
   CollectiblesCarousel,
+  CollectiblesCarouselEmpty,
   CollectiblesCarouselSkeleton,
-} from '../../../../UI/Collectibles/components/CollectiblesCarousel';
-import { collectiblesTestIds } from '../../../../UI/Collectibles/Collectibles.testIds';
+} from '#app/features/Collectibles/components/CollectiblesCarousel';
+import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 
 interface Props {
   ref?: Ref<SectionRefreshHandle>;
@@ -28,8 +46,51 @@ interface Props {
   totalSectionsLoaded: number;
 }
 
+function HomePackTile({ pack }: { pack: HomePack }) {
+  const { formatCurrency } = useFormatters();
+
+  const packDetailLink = useLinkProps<CollectiblesParamList>({
+    screen: collectiblesRoutes.root,
+    params: {
+      screen: collectiblesRoutes.packDetail,
+      params: { packType: pack.code },
+    },
+  });
+
+  return (
+    <Pressable accessibilityRole="link" onPress={packDetailLink.onPress}>
+      <PackTile
+        pack={pack}
+        caption={formatCurrency(pack.priceUsd, 'USD')}
+        badge={
+          <CapsuleGlass className="h-6 px-2">
+            <FlameCounter
+              compact
+              value={pack.openedCount}
+              thresholds={[trendingPackOpensThreshold]}
+              testID={collectiblesTestIds.flame(pack.code)}
+              accessibilityLabel={(formattedCount) =>
+                strings(
+                  pack.openedCount >= trendingPackOpensThreshold
+                    ? 'collectibles.home.opens_trending'
+                    : 'collectibles.home.opens',
+                  { count: pack.openedCount, formattedCount },
+                )
+              }
+            />
+          </CapsuleGlass>
+        }
+      />
+    </Pressable>
+  );
+}
+
+const renderPack = ({ item }: { item: HomePack }) => (
+  <HomePackTile pack={item} />
+);
+
 /**
- * Home "Collectibles" section: header plus a carousel of placeholder packs.
+ * Home "Collectibles" section: header plus a carousel of packs.
  * Homepage mounts it only while the flag is on.
  */
 export function CollectiblesSection({
@@ -37,11 +98,33 @@ export function CollectiblesSection({
   sectionIndex,
   totalSectionsLoaded,
 }: Props) {
-  const sectionViewRef = useRef<RNView>(null);
-  const { data: packs, isPending, refetch } = useHomePacks();
+  const sectionViewRef = useRef<ComponentRef<typeof View>>(null);
+  const {
+    data: packs,
+    isLoading,
+    refetch,
+  } = useHomePacks({
+    limit: homeCarouselPacksLimit,
+  });
+
+  const collectiblesLink = useLinkProps<CollectiblesParamList>({
+    screen: collectiblesRoutes.root,
+  });
   // A failed refetch keeps cached packs, so only hide when there's nothing to show.
   const isEmpty = !packs?.length;
-  const isHidden = !isPending && isEmpty;
+  const isFirstFocus = useRef(true);
+
+  // Refetch when Home regains focus, so a pack that reopened shows again.
+  // useFocusEffect needs a stable callback.
+  useFocusEffect(
+    useCallback(() => {
+      if (isFirstFocus.current) {
+        isFirstFocus.current = false;
+        return;
+      }
+      void refetch();
+    }, [refetch]),
+  );
 
   // Pull-to-refresh on Home refetches the packs.
   useImperativeHandle(ref, () => ({
@@ -51,8 +134,8 @@ export function CollectiblesSection({
   }));
 
   const { onLayout } = useHomeViewedEvent({
-    sectionRef: isHidden ? null : sectionViewRef,
-    isLoading: isPending,
+    sectionRef: sectionViewRef,
+    isLoading,
     sectionName: HomeSectionNames.COLLECTIBLES,
     sectionIndex,
     totalSectionsLoaded,
@@ -63,42 +146,33 @@ export function CollectiblesSection({
 
   useSectionPerformance({
     sectionId: HomeSectionNames.COLLECTIBLES,
-    contentReady: !isPending,
+    contentReady: !isLoading,
     isEmpty,
-    isLoading: isPending,
+    demandStarted: isLoading || Boolean(packs?.length),
+    isLoading,
   });
-
-  if (isHidden) {
-    return null;
-  }
 
   return (
     <View
       ref={sectionViewRef}
-      onLayout={onLayout}
       className="pb-3"
       testID={collectiblesTestIds.homeSection}
+      onLayout={onLayout}
     >
       <SectionDivider />
-      {/* TODO: make the header open Collectibles once it has routes */}
       <SectionHeader
         title={strings('collectibles.title')}
+        isInteractive
+        {...collectiblesLink}
         testID={homepageSectionTitleTestId(HomeSectionNames.COLLECTIBLES)}
       />
-      <Text
-        variant={TextVariant.BodySm}
-        color={TextColor.TextAlternative}
-        className="px-4"
-      >
-        {strings('collectibles.home_section.description')}
-      </Text>
-      <View className="pt-3">
-        {isPending || !packs ? (
-          <CollectiblesCarouselSkeleton />
-        ) : (
-          <CollectiblesCarousel packs={packs} />
-        )}
-      </View>
+      {packs?.length ? (
+        <CollectiblesCarousel packs={packs} renderItem={renderPack} />
+      ) : isLoading ? (
+        <CollectiblesCarouselSkeleton />
+      ) : (
+        <CollectiblesCarouselEmpty />
+      )}
     </View>
   );
 }

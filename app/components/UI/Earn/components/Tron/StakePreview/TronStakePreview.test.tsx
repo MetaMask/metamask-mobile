@@ -26,6 +26,7 @@ jest.mock('@metamask/design-system-twrnc-preset', () => ({
 }));
 
 jest.mock('../../../../../../../locales/i18n', () => ({
+  locale: 'en-US',
   strings: (key: string) => {
     const map: Record<string, string> = {
       'stake.tron.estimated_annual_reward': 'Est. annual reward',

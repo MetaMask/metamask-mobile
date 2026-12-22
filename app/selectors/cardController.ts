@@ -10,6 +10,7 @@ import {
   type CardHomeDataStatus,
   type CardLink,
   type CardRedeemWithdrawal,
+  type CardCashbackClaim,
 } from '../core/Engine/controllers/card-controller/types';
 import {
   CardProviderIds,
@@ -186,6 +187,12 @@ export const selectCardRedeemWithdrawal = createSelector(
     (cardState?.redeemWithdrawal as CardRedeemWithdrawal | null) ?? null,
 );
 
+export const selectCardCashbackClaim = createSelector(
+  selectCardControllerState,
+  (cardState: CardControllerState | undefined) =>
+    (cardState?.cashbackClaim as CardCashbackClaim | null) ?? null,
+);
+
 const selectSelectedEvmAccount = (state: RootState) =>
   selectSelectedInternalAccountByScope(state)('eip155:0');
 
@@ -311,6 +318,13 @@ export const selectMoneyAccountVedaTokenConfig = createSelector(
 export const selectCardCountryOfResidence = createSelector(
   selectCardHomeData,
   (data): string | null => data?.account?.countryOfResidence ?? null,
+);
+
+export const selectCardSupportRegion = createSelector(
+  selectCardHomeData,
+  selectCardCountryOfResidence,
+  (data, countryOfResidence): string | null =>
+    countryOfResidence ?? data?.supportRegion ?? null,
 );
 
 export const selectCardUsState = createSelector(

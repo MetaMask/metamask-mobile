@@ -18,6 +18,7 @@ import {
   getBackendWebSocketServiceInitMessenger,
   getAccountActivityServiceMessenger,
   getOHLCVServiceMessenger,
+  getLaunchpadTokenDetailsServiceMessenger,
 } from './core-backend';
 import {
   getCronjobControllerMessenger,
@@ -32,10 +33,14 @@ import { getMultichainTransactionsControllerMessenger } from './multichain-trans
 import { getSnapAccountServiceMessenger } from './snap-account-service-messenger/snap-account-service-messenger';
 import { getNotificationServicesControllerMessenger } from './notifications/notification-services-controller-messenger';
 import { getNotificationServicesPushControllerMessenger } from './notifications/notification-services-push-controller-messenger';
-import { getSignatureControllerMessenger } from './signature-controller-messenger';
 import type { SamplePetnamesControllerMessenger } from '@metamask/sample-controllers';
 import { getPerpsControllerMessenger } from './perps-controller-messenger';
 import { getPredictControllerMessenger } from './predict-controller-messenger';
+import {
+  getCollectiblesApiDataServiceMessenger,
+  getCollectiblesSocialApiDataServiceMessenger,
+} from './collectibles-data-services-messenger';
+import { getCollectiblesControllerMessenger } from './collectibles-controller-messenger';
 import {
   getPredictMarketDataServiceMessenger,
   getPredictMarketDataServiceInitMessenger,
@@ -85,10 +90,6 @@ import {
 } from './assets-controller';
 import { getNftControllerMessenger } from './nft-controller-messenger';
 import { getNftDetectionControllerMessenger } from './nft-detection-controller-messenger';
-import {
-  getTokensControllerInitMessenger,
-  getTokensControllerMessenger,
-} from './tokens-controller-messenger';
 import {
   getSmartTransactionsControllerMessenger,
   getSmartTransactionsControllerInitMessenger,
@@ -150,12 +151,21 @@ import { getComplianceServiceMessenger } from './compliance/compliance-service-m
 import { getComplianceControllerMessenger } from './compliance/compliance-controller-messenger';
 import { getKycServiceMessenger } from './kyc/kyc-service-messenger';
 import { getKycControllerMessenger } from './kyc/kyc-controller-messenger';
+import { getVendorOnboardingControllerMessenger } from './kyc/vendor-onboarding-controller-messenger';
 import {
   getChompApiServiceMessenger,
   getChompApiServiceInitMessenger,
 } from './chomp-api-service-messenger';
 import { getMoneyAccountUpgradeControllerMessenger } from './money-account-upgrade-controller-messenger';
-import { getMoneyAccountLifecycleControllerMessenger } from './money-account-lifecycle-controller-messenger';
+import {
+  getMoneyAccountLifecycleControllerInitMessenger,
+  getMoneyAccountLifecycleControllerMessenger,
+} from './money-account-lifecycle-controller-messenger';
+import {
+  getMfaRecoveryControllerMessenger,
+  getMfaRecoveryControllerInitMessenger,
+} from './mfa-recovery-controller-messenger';
+import { getWatchOnlyAccountServiceMessenger } from './watch-only-account-service-messenger/watch-only-account-service-messenger';
 
 /**
  * The messenger factories for the messenger clients that have been modularized.
@@ -197,10 +207,6 @@ export const MESSENGER_FACTORIES = {
     getMessenger: getNftControllerMessenger,
     getInitMessenger: noop,
   },
-  TokensController: {
-    getMessenger: getTokensControllerMessenger,
-    getInitMessenger: getTokensControllerInitMessenger,
-  },
   NftDetectionController: {
     getMessenger: getNftDetectionControllerMessenger,
     getInitMessenger: noop,
@@ -211,10 +217,6 @@ export const MESSENGER_FACTORIES = {
   },
   PreferencesController: {
     getMessenger: getPreferencesControllerMessenger,
-    getInitMessenger: noop,
-  },
-  SignatureController: {
-    getMessenger: getSignatureControllerMessenger,
     getInitMessenger: noop,
   },
   DeFiPositionsController: {
@@ -305,6 +307,18 @@ export const MESSENGER_FACTORIES = {
   },
   PredictController: {
     getMessenger: getPredictControllerMessenger,
+    getInitMessenger: noop,
+  },
+  CollectiblesApiDataService: {
+    getMessenger: getCollectiblesApiDataServiceMessenger,
+    getInitMessenger: noop,
+  },
+  CollectiblesSocialApiDataService: {
+    getMessenger: getCollectiblesSocialApiDataServiceMessenger,
+    getInitMessenger: noop,
+  },
+  CollectiblesController: {
+    getMessenger: getCollectiblesControllerMessenger,
     getInitMessenger: noop,
   },
   PredictMarketDataService: {
@@ -419,6 +433,10 @@ export const MESSENGER_FACTORIES = {
     getMessenger: getOHLCVServiceMessenger,
     getInitMessenger: noop,
   },
+  LaunchpadTokenDetailsService: {
+    getMessenger: getLaunchpadTokenDetailsServiceMessenger,
+    getInitMessenger: noop,
+  },
   ProfileMetricsController: {
     getMessenger: getProfileMetricsControllerMessenger,
     getInitMessenger: getProfileMetricsControllerInitMessenger,
@@ -499,6 +517,10 @@ export const MESSENGER_FACTORIES = {
     getMessenger: getKycControllerMessenger,
     getInitMessenger: noop,
   },
+  VendorOnboardingController: {
+    getMessenger: getVendorOnboardingControllerMessenger,
+    getInitMessenger: noop,
+  },
   ChompApiService: {
     getMessenger: getChompApiServiceMessenger,
     getInitMessenger: getChompApiServiceInitMessenger,
@@ -509,6 +531,14 @@ export const MESSENGER_FACTORIES = {
   },
   MoneyAccountLifecycleController: {
     getMessenger: getMoneyAccountLifecycleControllerMessenger,
+    getInitMessenger: getMoneyAccountLifecycleControllerInitMessenger,
+  },
+  MfaRecoveryController: {
+    getMessenger: getMfaRecoveryControllerMessenger,
+    getInitMessenger: getMfaRecoveryControllerInitMessenger,
+  },
+  WatchOnlyAccountService: {
+    getMessenger: getWatchOnlyAccountServiceMessenger,
     getInitMessenger: noop,
   },
 } as const;

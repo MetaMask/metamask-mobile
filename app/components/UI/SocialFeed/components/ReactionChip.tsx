@@ -99,10 +99,10 @@ const ReactionChip: React.FC<ReactionChipProps> = ({
           variant: TextVariant.BodySm,
           color: TextColor.TextAlternative,
           style: COUNT_TEXT_STYLE,
-          twClassName: COUNT_TW_CLASS,
+          className: COUNT_TW_CLASS,
         }}
-        twClassName={`border px-2 ${
-          isSelected ? 'bg-muted border-default' : 'bg-transparent border-muted'
+        className={`border px-2 ${
+          isSelected ? 'border-default bg-muted' : 'border-muted bg-transparent'
         }`}
         accessibilityState={{ selected: isSelected }}
         onPress={onPress}

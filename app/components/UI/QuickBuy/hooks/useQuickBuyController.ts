@@ -3,7 +3,8 @@ import {
   formatChainIdToCaip,
   getNativeAssetForChainId,
 } from '@metamask/bridge-controller';
-import type { CaipChainId, Hex } from '@metamask/utils';
+import type { CaipChainId } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TextInput } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
@@ -501,8 +502,10 @@ export function useQuickBuyController(
   // `toAssetId(token.address)` would be wrong for EVM: `getNativeSourceToken`
   // keeps the zero address for EVM natives, and `toAssetId` stamps any hex
   // address as `erc20:`, yielding `eip155:N/erc20:0x000…000`. Ramps resolves
-  // natives by looking for `/slip44:` (see `resolveRampControllerAssetId`), so
-  // that id matches no listed token and the buy screen opens with no asset.
+  // natives by their `slip44` reference (RampsController.getCanonicalAssetId
+  // maps the native placeholder to the catalog's `slip44:{coinType}` token per
+  // chain), so an `erc20:` native id matches no listed token and the buy screen
+  // opens with no asset.
   //
   // Throws for chains absent from the default-token map (same guard as
   // `useQuickBuySetup`) — leave the CTA disabled rather than crash the sheet.

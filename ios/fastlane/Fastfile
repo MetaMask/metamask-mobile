@@ -70,9 +70,15 @@ platform :ios do
   desc "Upload existing IPA to TestFlight for MetaMask main app"
   lane :upload_to_testflight_only do |options|
     ipa_path = options[:ipa_path]
-    # Convert groups parameter to array (Fastlane CLI passes strings, not arrays)
-    groups_param = options[:groups] || ['MetaMask BETA & Release Candidates']
-    groups = groups_param.is_a?(Array) ? groups_param : [groups_param]
+    # Fastlane CLI passes strings, not arrays; multiple groups arrive comma-separated.
+    default_group = 'MetaMask BETA & Release Candidates'
+    groups_param = options[:groups] || default_group
+    groups = (groups_param.is_a?(Array) ? groups_param : groups_param.to_s.split(','))
+      .map(&:strip)
+      .reject(&:empty?)
+      .uniq
+    groups = [default_group] if groups.empty?
+    UI.message("TestFlight groups: #{groups.join(', ')}")
     distribute_external = options[:distribute_external].nil? ? false : options[:distribute_external].to_s.downcase == 'true'
     notify_external_testers = distribute_external
     
@@ -85,6 +91,14 @@ platform :ios do
     end
     
     UI.message("Uploading IPA to TestFlight: #{ipa_path}")
+
+    # The Appfile app_identifier (io.metamask.MetaMask) would otherwise win over the IPA's own
+    # bundle id, uploading side-by-side apps (io.metamask.MetaMask-Internal) to the wrong App Store Connect app.
+    app_identifier = FastlaneCore::IpaFileAnalyser.fetch_app_identifier(ipa_path)
+    if app_identifier.nil? || app_identifier.to_s.strip.empty?
+      UI.user_error!("Could not read CFBundleIdentifier from IPA: #{ipa_path}")
+    end
+    UI.message("App identifier (from IPA): #{app_identifier}")
     
     # Get API key from environment variables
     api_key_issuer_id = ENV['APP_STORE_CONNECT_API_KEY_ISSUER_ID']
@@ -154,6 +168,7 @@ platform :ios do
     testflight_options = {
       api_key: api_key,
       ipa: ipa_path,
+      app_identifier: app_identifier,
       reject_build_waiting_for_review: false,
       distribute_external: distribute_external,
       groups: groups,

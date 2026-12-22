@@ -1,11 +1,11 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { AccessibilityInfo } from 'react-native';
 import {
   Box,
+  Button,
+  ButtonSize,
+  ButtonVariant,
   FontWeight,
-  Icon,
-  IconColor,
-  IconName,
-  IconSize,
   Text,
   TextColor,
   TextVariant,
@@ -15,52 +15,74 @@ import { strings } from '../../../../../../../locales/i18n';
 import { PredictOrderFlowTestIds } from './PredictOrderFlow.testIds';
 
 interface OrderSummaryRowsProps {
-  /** The formatted Predictions balance backing the order, when loaded. */
   balance?: string;
+  onRetry?: () => void;
 }
 
-/**
- * The Pay with row beneath the amount: a static Predictions-balance display.
- * There is one funding source today, so the trailing chevron is decorative
- * and the row does not respond to presses.
- */
-export const OrderSummaryRows = ({ balance }: OrderSummaryRowsProps) => (
-  <Box twClassName="flex-row items-center justify-between gap-4 py-2">
-    <Text
-      variant={TextVariant.BodyMd}
-      fontWeight={FontWeight.Medium}
-      color={TextColor.TextAlternative}
-    >
-      {strings('predict_next.order_preview.pay_with')}
-    </Text>
-    {/* TODO(PRED): Take the balance label from the backend balance payload
-     * (pUSD for Polymarket, base USDC for Kalshi) once it carries one. */}
-    <Box
-      twClassName="min-w-0 flex-row items-center gap-1"
-      testID={PredictOrderFlowTestIds.PAY_WITH}
-    >
+export const OrderSummaryRows = ({
+  balance,
+  onRetry,
+}: OrderSummaryRowsProps): React.ReactElement => {
+  const unavailable = Boolean(onRetry);
+  useEffect(() => {
+    if (unavailable) {
+      AccessibilityInfo.announceForAccessibility(
+        strings('predict_next.order_preview.balance_unavailable_announcement'),
+      );
+    }
+  }, [unavailable]);
+
+  const pendingLabel = unavailable
+    ? strings('predict_next.order_preview.balance_unavailable')
+    : strings('predict_next.order_preview.loading_balance');
+  return (
+    <Box className="flex-row items-center justify-between gap-4 py-2">
       <Text
         variant={TextVariant.BodyMd}
-        fontWeight={FontWeight.Medium}
-        color={TextColor.TextDefault}
-        numberOfLines={1}
+        fontWeight={FontWeight.Regular}
+        color={TextColor.TextAlternative}
+        className="shrink-0"
       >
-        {strings('predict_next.order_preview.predictions_balance')}
+        {strings('predict_next.order_preview.pay_with')}
+      </Text>
+      <Box
+        className="min-w-0 shrink flex-row items-center justify-end"
+        testID={PredictOrderFlowTestIds.PAY_WITH}
+      >
+        <Text
+          variant={TextVariant.BodyMd}
+          fontWeight={FontWeight.Regular}
+          color={TextColor.TextDefault}
+          accessibilityRole={unavailable ? 'alert' : undefined}
+          numberOfLines={balance ? 1 : undefined}
+          ellipsizeMode="tail"
+          className="min-w-0 shrink"
+        >
+          {balance
+            ? strings('predict_next.order_preview.predictions_balance')
+            : pendingLabel}
+        </Text>
+        {onRetry && (
+          <Button
+            variant={ButtonVariant.Tertiary}
+            size={ButtonSize.Sm}
+            onPress={onRetry}
+          >
+            {strings('predict_next.order_preview.retry')}
+          </Button>
+        )}
         {balance ? (
           <Text
             variant={TextVariant.BodyMd}
-            fontWeight={FontWeight.Medium}
+            fontWeight={FontWeight.Regular}
             color={TextColor.TextAlternative}
+            numberOfLines={1}
+            className="shrink-0"
           >
             {` ($${balance})`}
           </Text>
         ) : null}
-      </Text>
-      <Icon
-        name={IconName.ArrowDown}
-        size={IconSize.Sm}
-        color={IconColor.IconAlternative}
-      />
+      </Box>
     </Box>
-  </Box>
-);
+  );
+};

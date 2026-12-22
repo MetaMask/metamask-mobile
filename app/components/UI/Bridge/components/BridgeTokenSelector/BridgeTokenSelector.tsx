@@ -43,7 +43,6 @@ import {
   setTokenSelectorNetworkFilter,
 } from '../../../../../core/redux/slices/bridge';
 import {
-  FeatureId,
   formatChainIdToCaip,
   isNativeAddress,
   UnifiedSwapBridgeEventName,
@@ -66,6 +65,7 @@ import WatchlistEmptyDark from '../../../../../images/watchlist-empty-dark.svg';
 import { SkeletonItem } from '../SkeletonItem';
 import { TabEmptyState } from '../../../../../component-library/components-temp/TabEmptyState';
 import { TokenSelectorItem } from '../TokenSelectorItem';
+import { TokenSelectorMoneyItem } from '../TokenSelectorMoneyItem';
 import { getNetworkImageSource } from '../../../../../util/networks';
 import { type BridgeToken, TokenSelectorType } from '../../types';
 import { usePopularTokens } from '../../hooks/usePopularTokens';
@@ -101,6 +101,12 @@ import { useSwapsFeatureId } from '../../hooks/useSwapsFeatureId';
 import { isArcUsdcErc20AssetId } from '../../../../../enablement/assets/arc';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import { useBridgeMoneyToken } from '../../hooks/useBridgeMoneyToken';
+import { useMoneyAsDefaultDestinationAbTest } from '../../hooks/useMoneyAsDefaultDestinationAbTest';
+import {
+  getBridgeTokenSelectorRowKey,
+  isBridgeTokenSelectorRowSelected,
+} from './bridgeTokenSelectorRow';
 
 export interface BridgeTokenSelectorRouteParams {
   type: TokenSelectorType;
@@ -178,6 +184,23 @@ const BridgeTokenSelectorRow = React.memo(
       [token.chainId],
     );
 
+    if (token.isMoneyToken) {
+      return (
+        <TokenSelectorMoneyItem
+          token={token}
+          isSelected={isSelected}
+          onPress={onTokenPress}
+        >
+          <ButtonIcon
+            iconName={IconName.Info}
+            size={ButtonIconSize.Sm}
+            onPress={handleInfoPress}
+            iconProps={{ color: IconColor.IconAlternative }}
+          />
+        </TokenSelectorMoneyItem>
+      );
+    }
+
     return (
       <TokenSelectorItem
         token={token}
@@ -230,16 +253,16 @@ const BridgeTokenSelectorEmptyState = React.memo(
       descriptionProps={{
         variant: TextVariant.HeadingMd,
         color: TextColor.TextDefault,
-        twClassName: 'text-center',
+        className: 'text-center',
         numberOfLines: 1,
       }}
       style={containerStyle}
-      twClassName="self-center max-w-full"
+      className="max-w-full self-center"
     >
       <Text
         variant={TextVariant.BodyMd}
         color={TextColor.TextAlternative}
-        twClassName="text-center -mt-1"
+        className="-mt-1 text-center"
       >
         {description}
       </Text>
@@ -338,7 +361,8 @@ export const BridgeTokenSelectorContent: React.FC<
     () =>
       !hostManagesNetworkFilter &&
       selectedToken?.chainId &&
-      type === TokenSelectorType.Dest
+      type === TokenSelectorType.Dest &&
+      !selectedToken.isMoneyToken
         ? formatChainIdToCaip(selectedToken.chainId)
         : undefined,
     [], // eslint-disable-line react-hooks/exhaustive-deps
@@ -419,6 +443,9 @@ export const BridgeTokenSelectorContent: React.FC<
     [selectedChainId, enabledChainRanking],
   );
 
+  const { shouldUseMoneyAsDefaultDest } = useMoneyAsDefaultDestinationAbTest();
+  const moneyToken = useBridgeMoneyToken({ type, featureId });
+
   // If the current filter falls outside this picker's allowed chain set,
   // clear it in Redux so pills, the network modal, and the fetched token
   // list all agree on "All networks" instead of silently diverging (token
@@ -448,7 +475,13 @@ export const BridgeTokenSelectorContent: React.FC<
     }
 
     dispatch(setSourceToken(defaultPair.sourceToken));
-    if (defaultPair.destToken) {
+    if (
+      shouldUseMoneyAsDefaultDest &&
+      moneyToken &&
+      !defaultPair.sourceToken.isMoneyToken
+    ) {
+      dispatch(setDestToken(moneyToken));
+    } else if (defaultPair.destToken) {
       dispatch(setDestToken(defaultPair.destToken));
     }
   }, [
@@ -456,6 +489,8 @@ export const BridgeTokenSelectorContent: React.FC<
     enabledChainRanking,
     isSelectedChainInEnabledRanking,
     dispatch,
+    shouldUseMoneyAsDefaultDest,
+    moneyToken,
   ]);
 
   const chainIdsToFetch = useMemo(() => {
@@ -696,7 +731,7 @@ export const BridgeTokenSelectorContent: React.FC<
     ],
   );
 
-  const displayData = useMemo(() => {
+  const assetDisplayData = useMemo(() => {
     if (isWatchlistListMode && isWatchlistLoading) {
       return Array(8).fill(null);
     }
@@ -754,6 +789,21 @@ export const BridgeTokenSelectorContent: React.FC<
     watchlistMergedSearchResults,
     validTokens,
   ]);
+
+  const displayData = useMemo(() => {
+    const query = searchString.trim().toLowerCase();
+    const moneyMatchesSearch =
+      moneyToken &&
+      [moneyToken.name, moneyToken.symbol, moneyToken.address].some((value) =>
+        value?.toLowerCase().includes(query),
+      );
+
+    if (!moneyMatchesSearch) {
+      return assetDisplayData;
+    }
+
+    return [moneyToken, ...assetDisplayData];
+  }, [moneyToken, assetDisplayData, searchString]);
 
   const showWatchlistEmptyCta =
     isWatchlistListMode &&
@@ -956,9 +1006,7 @@ export const BridgeTokenSelectorContent: React.FC<
         return <SkeletonItem />;
       }
 
-      const isSelected =
-        selectedToken?.address === item.address &&
-        selectedToken?.chainId === item.chainId;
+      const isSelected = isBridgeTokenSelectorRowSelected(selectedToken, item);
 
       return (
         <BridgeTokenSelectorRow
@@ -978,12 +1026,6 @@ export const BridgeTokenSelectorContent: React.FC<
       getIsNoFeeAsset,
       isRWAEnabled,
     ],
-  );
-
-  const keyExtractor = useCallback(
-    (item: BridgeToken | null, index: number) =>
-      item ? `${item.chainId}-${item.address}` : `skeleton-${index}`,
-    [],
   );
 
   // Load more results when user scrolls to the bottom
@@ -1112,7 +1154,7 @@ export const BridgeTokenSelectorContent: React.FC<
 
   return (
     <>
-      <Box twClassName="px-4 pt-1 pb-3">
+      <Box className="px-4 pb-3 pt-1">
         <TextFieldSearch
           value={searchString}
           onChangeText={handleSearchTextChange}
@@ -1124,7 +1166,7 @@ export const BridgeTokenSelectorContent: React.FC<
           onPressClearButton={handleClearSearch}
         />
       </Box>
-      <Box twClassName="pt-2 pb-4 pl-4">
+      <Box className="pb-4 pl-4 pt-2">
         <NetworkPills
           selectedChainId={selectedChainId}
           onChainSelect={handleChainSelect}
@@ -1146,7 +1188,7 @@ export const BridgeTokenSelectorContent: React.FC<
           contentContainerStyle={styles.tokensListContainer}
           data={displayData}
           renderItem={renderToken}
-          keyExtractor={keyExtractor}
+          keyExtractor={getBridgeTokenSelectorRowKey}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator
           showsHorizontalScrollIndicator={false}

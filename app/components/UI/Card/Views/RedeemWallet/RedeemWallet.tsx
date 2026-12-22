@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Box,
@@ -17,19 +17,15 @@ import {
   IconName,
   KeyValueRow,
   KeyValueRowVariant,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { useSelector } from 'react-redux';
 import { useCardHeaderHandlers } from '../../hooks/useCardHeaderHandlers';
-import { IconName as ToastIconName } from '../../../../../component-library/components/Icons/Icon';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { useTheme } from '../../../../../util/theme';
 import I18n, { strings } from '../../../../../../locales/i18n';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../../component-library/components/Toast';
 import { getAvatarAccountVariant } from '../../../../../component-library/components-temp/MultichainAccounts/avatarAccountVariant';
 import useRedeemableWallet, {
   type RedeemableWalletMode,
@@ -58,6 +54,7 @@ import {
   getRedeemWithdrawalAmounts,
 } from './RedeemWallet.utils';
 import { REDEEM_CONFIG } from './RedeemWallet.config';
+import Engine from '../../../../../core/Engine';
 import { CardRedeemWithdrawalInProgressError } from '../../../../../core/Engine/controllers/card-controller/provider-types';
 import { capRedeemAmount } from '../../../../../core/Engine/controllers/card-controller/utils/redeemAmount';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
@@ -74,8 +71,6 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
   const tw = useTailwind();
   const headerHandlers = useCardHeaderHandlers('back');
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
-  const theme = useTheme();
-  const { toastRef } = useContext(ToastContext);
 
   const cardHomeDataStatus = useSelector(selectCardHomeDataStatus);
   const currencyRates = useSelector(selectCurrencyRates);
@@ -86,7 +81,9 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
   const {
     wallet,
     isLoading,
+    isFetchingWallet,
     error,
+    fetchWallet,
     estimation,
     isEstimating,
     estimationError,
@@ -144,13 +141,13 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
   const destinationChip = useMemo(() => {
     if (destination.isMoneyAccountDestination) {
       return (
-        <Box twClassName="flex-row items-center gap-2 shrink min-w-0">
+        <Box className="min-w-0 shrink flex-row items-center gap-2">
           <MoneyBalanceIcon width={24} height={24} name="money-balance" />
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
             numberOfLines={1}
-            twClassName="shrink"
+            className="shrink"
           >
             {strings('card.card_spending_limit.money_account_label')}
           </Text>
@@ -161,7 +158,7 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
       return null;
     }
     return (
-      <Box twClassName="flex-row items-center gap-2 shrink min-w-0">
+      <Box className="min-w-0 shrink flex-row items-center gap-2">
         <AvatarAccount
           address={receivingAddress}
           variant={getAvatarAccountVariant(avatarAccountType)}
@@ -171,7 +168,7 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
           numberOfLines={1}
-          twClassName="shrink"
+          className="shrink"
         >
           {receivingAccount?.metadata?.name ||
             formatAddress(receivingAddress, 'short')}
@@ -192,6 +189,21 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
   const isFundingStatusUnavailable =
     isFundingStatusLoading || hasFundingStatusError;
   const showLoadingError = !!error || hasFundingStatusError;
+
+  // Retry only the sources that failed: the wallet query and/or card home data.
+  // Card home data is forced because the controller skips fresh-looking fetches.
+  // The button stays disabled while a wallet refetch is in flight: after an
+  // error the query is no longer "loading", only "fetching".
+  const handleRetryLoad = useCallback(() => {
+    if (error) {
+      fetchWallet().catch(() => undefined);
+    }
+    if (hasFundingStatusError) {
+      Engine.context.CardController.fetchCardHomeData({ force: true }).catch(
+        () => undefined,
+      );
+    }
+  }, [error, fetchWallet, hasFundingStatusError]);
 
   const useMoneyAccountFlow = destination.isMoneyAccountDestination;
   const needsSetup =
@@ -246,12 +258,14 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
     if (monitoringStatus === 'monitoring' || isWithdrawing) return;
 
     if (isSuccess) {
-      toastRef?.current?.showToast({
-        variant: ToastVariants.Icon,
-        labelOptions: [{ label: strings(config.strings.withdrawalSuccess) }],
-        iconName: ToastIconName.Confirmation,
-        iconColor: theme.colors.success.default,
+      toast({
+        title: strings(config.strings.withdrawalSuccess),
+        description: config.strings.withdrawalSuccessDescription
+          ? strings(config.strings.withdrawalSuccessDescription)
+          : undefined,
+        severity: ToastSeverity.Success,
         hasNoTimeout: false,
+        showCloseButton: false,
       });
       resetWithdraw();
       navigation.goBack();
@@ -259,12 +273,11 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
     }
 
     if (isFailed || submitFailed) {
-      toastRef?.current?.showToast({
-        variant: ToastVariants.Icon,
-        labelOptions: [{ label: strings(config.strings.withdrawalFailed) }],
-        iconName: ToastIconName.Danger,
-        iconColor: theme.colors.error.default,
+      toast({
+        title: strings(config.strings.withdrawalFailed),
+        severity: ToastSeverity.Danger,
         hasNoTimeout: false,
+        showCloseButton: false,
       });
       if (isFailed) {
         resetWithdraw();
@@ -275,8 +288,6 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
     monitoringError,
     withdrawError,
     isWithdrawing,
-    toastRef,
-    theme,
     navigation,
     config,
     resetWithdraw,
@@ -301,7 +312,14 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
       // Estimation failure surfaces via estimationError / button state; still
       // allow withdraw — controller re-fetches estimation at submit time.
     }
-    withdraw(balance);
+    if (destination.isMoneyAccountDestination && destination.receivingAddress) {
+      withdraw({
+        amount: balance,
+        moneyAccountAddress: destination.receivingAddress,
+      });
+    } else {
+      withdraw(balance);
+    }
   }, [
     balance,
     withdraw,
@@ -311,6 +329,8 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
     isFundingStatusUnavailable,
     isWithdrawing,
     monitoringStatus,
+    destination.isMoneyAccountDestination,
+    destination.receivingAddress,
   ]);
 
   const handleNavigateToSpendingLimit = useCallback(() => {
@@ -403,17 +423,17 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
         isGlass={isGlassHeader}
         isFloating={false}
         includesTopInset
-        twClassName="bg-background-default"
+        className="bg-background-default"
         {...headerHandlers}
       />
-      <Box twClassName="flex-1 px-4">
+      <Box className="flex-1 px-4">
         {config.screenTitle ? (
-          <Text variant={TextVariant.HeadingLg} twClassName="pt-2 pb-2">
+          <Text variant={TextVariant.HeadingLg} className="py-2">
             {strings(config.screenTitle)}
           </Text>
         ) : null}
         {showSetupBanner ? (
-          <Box twClassName="pt-4" testID={testIds.FUNDING_WARNING}>
+          <Box className="pt-4" testID={testIds.FUNDING_WARNING}>
             <CardMessageBox
               messageType={fundingWarningMessageType}
               onConfirm={handleSetupPress}
@@ -421,13 +441,13 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
           </Box>
         ) : null}
 
-        <Box twClassName="py-4" testID={testIds.BALANCE_TITLE}>
+        <Box className="py-4" testID={testIds.BALANCE_TITLE}>
           {isLoading ? (
             <Skeleton height={32} width={160} style={tw.style('rounded-lg')} />
           ) : (
             <Text variant={TextVariant.HeadingLg}>{headlineBalance}</Text>
           )}
-          <Box twClassName="flex-row items-center gap-1 mt-1">
+          <Box className="mt-1 flex-row items-center gap-1">
             <Text
               variant={TextVariant.BodySm}
               color={TextColor.TextAlternative}
@@ -448,23 +468,37 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
         </Box>
 
         {showLoadingError ? (
-          <Box twClassName="rounded-xl bg-background-muted p-4 items-center">
+          <Box
+            className="items-center gap-3 rounded-xl bg-background-muted p-4"
+            testID={testIds.LOADING_ERROR}
+          >
             <Text
               variant={TextVariant.BodyMd}
               color={TextColor.TextAlternative}
             >
               {strings(config.strings.loadingError)}
             </Text>
+            <Button
+              variant={ButtonVariant.Secondary}
+              size={ButtonSize.Md}
+              onPress={handleRetryLoad}
+              isDisabled={
+                isLoading || isFetchingWallet || isFundingStatusLoading
+              }
+              testID={testIds.LOADING_ERROR_RETRY_BUTTON}
+            >
+              {strings(config.strings.retry)}
+            </Button>
           </Box>
         ) : (
           <Box
-            twClassName="rounded-xl bg-background-muted p-4"
+            className="rounded-xl bg-background-muted p-4"
             testID={testIds.DETAILS_CARD}
           >
-            <Box twClassName="gap-3">
+            <Box className="gap-3">
               <KeyValueRow
                 variant={KeyValueRowVariant.Summary}
-                twClassName="px-0 h-auto"
+                className="h-auto px-0"
                 keyLabel={strings(config.strings.networkFee)}
                 value={
                   isLoading || isEstimating ? (
@@ -480,7 +514,7 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
               />
               <KeyValueRow
                 variant={KeyValueRowVariant.Summary}
-                twClassName="px-0 h-auto"
+                className="h-auto px-0"
                 keyLabel={strings(config.strings.expectedToReceive)}
                 value={
                   isLoading || isEstimating ? (
@@ -498,7 +532,7 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
                 <Box testID={testIds.TO_ROW}>
                   <KeyValueRow
                     variant={KeyValueRowVariant.Summary}
-                    twClassName="px-0 h-auto"
+                    className="h-auto px-0"
                     keyLabel={strings(config.strings.to)}
                     value={
                       isLoading || isEstimating ? (
@@ -519,7 +553,7 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
         )}
       </Box>
 
-      <Box twClassName="px-4 pb-4">
+      <Box className="px-4 pb-4">
         <Button
           variant={ButtonVariant.Primary}
           size={ButtonSize.Lg}

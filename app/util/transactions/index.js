@@ -46,31 +46,20 @@ import {
   TX_FAILED,
 } from '../../constants/transaction';
 import { NEGATIVE_TOKEN_DECIMALS } from '../../constants/error';
-import {
-  addCurrencies,
-  multiplyCurrencies,
-  subtractCurrencies,
-} from '../conversion';
+import { addCurrencies, multiplyCurrencies } from '../conversion';
 import {
   decGWEIToHexWEI,
   getValueFromWeiHex,
-  formatETHFee,
   sumHexWEIs,
 } from '../conversions';
-import {
-  addEth,
-  addFiat,
-  convertTokenToFiat,
-  formatCurrency,
-  getTransactionFee,
-  roundExponential,
-} from '../confirm-tx';
+import { addEth, addFiat } from '../confirm-tx';
 
 import Logger from '../../util/Logger';
 import { handleMethodData } from '../../util/transaction-controller';
 import EthQuery from '@metamask/eth-query';
 import { EIP_7702_REVOKE_ADDRESS } from '../../components/Views/confirmations/hooks/7702/useEIP7702Accounts';
 import { hasTransactionType } from '../../components/Views/confirmations/utils/transaction';
+import { PERPS_ALL_DEPOSIT_TYPES, PERPS_WITHDRAW_TYPES } from './perps';
 import {
   isValidSwapsContractAddress,
   getSwapsContractAddress,
@@ -232,7 +221,16 @@ const actionKeys = {
   [TransactionType.perpsDepositAndOrder]: strings(
     'transactions.tx_review_perps_deposit',
   ),
+  [TransactionType.perpsLighterDeposit]: strings(
+    'transactions.tx_review_perps_deposit',
+  ),
+  [TransactionType.perpsLighterDepositAndOrder]: strings(
+    'transactions.tx_review_perps_deposit',
+  ),
   [TransactionType.predictDeposit]: strings(
+    'transactions.tx_review_predict_deposit',
+  ),
+  [TransactionType.predictKalshiDeposit]: strings(
     'transactions.tx_review_predict_deposit',
   ),
   [TransactionType.predictClaim]: strings(
@@ -240,6 +238,9 @@ const actionKeys = {
   ),
   [TransactionType.predictWithdraw]: strings(
     'transactions.tx_review_predict_withdraw',
+  ),
+  [TransactionType.perpsLighterWithdraw]: strings(
+    'transactions.tx_review_perps_withdraw',
   ),
   [TransactionType.perpsWithdraw]: strings(
     'transactions.tx_review_perps_withdraw',
@@ -581,8 +582,7 @@ export async function getTransactionActionKey(transaction, chainId) {
       TransactionType.stakingUnstake,
       TransactionType.lendingDeposit,
       TransactionType.lendingWithdraw,
-      TransactionType.perpsDeposit,
-      TransactionType.perpsDepositAndOrder,
+      ...PERPS_ALL_DEPOSIT_TYPES,
       TransactionType.musdConversion,
       TransactionType.musdClaim,
       TransactionType.moneyAccountDeposit,
@@ -612,6 +612,10 @@ export async function getTransactionActionKey(transaction, chainId) {
     return TransactionType.predictDeposit;
   }
 
+  if (hasTransactionType(transaction, [TransactionType.predictKalshiDeposit])) {
+    return TransactionType.predictKalshiDeposit;
+  }
+
   if (hasTransactionType(transaction, [TransactionType.predictClaim])) {
     return TransactionType.predictClaim;
   }
@@ -620,8 +624,11 @@ export async function getTransactionActionKey(transaction, chainId) {
     return TransactionType.predictWithdraw;
   }
 
-  if (hasTransactionType(transaction, [TransactionType.perpsWithdraw])) {
-    return TransactionType.perpsWithdraw;
+  const perpsWithdrawType = PERPS_WITHDRAW_TYPES.find((withdrawType) =>
+    hasTransactionType(transaction, [withdrawType]),
+  );
+  if (perpsWithdrawType) {
+    return perpsWithdrawType;
   }
 
   if (hasTransactionType(transaction, [TransactionType.moneyAccountDeposit])) {
@@ -1017,84 +1024,6 @@ export const calculateAmountsEIP1559 = ({
   };
 };
 
-export const calculateEthEIP1559 = ({
-  nativeCurrency,
-  currentCurrency,
-  totalMinNative,
-  totalMinConversion,
-  totalMaxNative,
-  totalMaxConversion,
-}) => {
-  const renderableTotalMinNative = formatETHFee(totalMinNative, nativeCurrency);
-  const renderableTotalMinConversion = formatCurrency(
-    totalMinConversion,
-    currentCurrency,
-  );
-
-  const renderableTotalMaxNative = formatETHFee(totalMaxNative, nativeCurrency);
-  const renderableTotalMaxConversion = formatCurrency(
-    totalMaxConversion,
-    currentCurrency,
-  );
-  return [
-    renderableTotalMinNative,
-    renderableTotalMinConversion,
-    renderableTotalMaxNative,
-    renderableTotalMaxConversion,
-  ];
-};
-
-export const calculateERC20EIP1559 = ({
-  currentCurrency,
-  nativeCurrency,
-  conversionRate,
-  exchangeRate,
-  tokenAmount,
-  totalMinConversion,
-  totalMaxConversion,
-  symbol,
-  totalMinNative,
-  totalMaxNative,
-}) => {
-  const tokenAmountConversion = convertTokenToFiat({
-    value: tokenAmount,
-    toCurrency: currentCurrency,
-    conversionRate,
-    contractExchangeRate: exchangeRate,
-  });
-
-  const tokenTotalMinConversion = roundExponential(
-    addFiat(tokenAmountConversion, totalMinConversion),
-  );
-  const tokenTotalMaxConversion = roundExponential(
-    addFiat(tokenAmountConversion, totalMaxConversion),
-  );
-
-  const renderableTotalMinConversion = formatCurrency(
-    tokenTotalMinConversion,
-    currentCurrency,
-  );
-  const renderableTotalMaxConversion = formatCurrency(
-    tokenTotalMaxConversion,
-    currentCurrency,
-  );
-
-  const renderableTotalMinNative = `${formatETHFee(
-    tokenAmount,
-    symbol,
-  )} + ${formatETHFee(totalMinNative, nativeCurrency)}`;
-  const renderableTotalMaxNative = `${formatETHFee(
-    tokenAmount,
-    symbol,
-  )} + ${formatETHFee(totalMaxNative, nativeCurrency)}`;
-  return [
-    renderableTotalMinNative,
-    renderableTotalMinConversion,
-    renderableTotalMaxNative,
-    renderableTotalMaxConversion,
-  ];
-};
-
 export const calculateEIP1559Times = ({
   suggestedMaxPriorityFeePerGas,
   suggestedMaxFeePerGas,
@@ -1304,337 +1233,6 @@ export const calculateEIP1559GasFeeHexes = ({
     maxPriorityFeePerGasTimesGasLimitHex,
     gasFeeMinHex,
     gasFeeMaxHex,
-  };
-};
-
-export const parseTransactionEIP1559 = (
-  {
-    selectedGasFee,
-    swapsParams,
-    contractExchangeRates,
-    conversionRate,
-    currentCurrency,
-    nativeCurrency,
-    transactionState: { selectedAsset, transaction: { value, data } } = {
-      selectedAsset: {},
-      transaction: {},
-    },
-    gasFeeEstimates,
-  },
-  { onlyGas } = {},
-) => {
-  value = value || '0x0';
-
-  const suggestedMaxPriorityFeePerGas = String(
-    selectedGasFee.suggestedMaxPriorityFeePerGas,
-  );
-  const suggestedMaxFeePerGas = String(selectedGasFee.suggestedMaxFeePerGas);
-  const estimatedBaseFee = selectedGasFee.estimatedBaseFee || '0';
-
-  // Convert to hex
-  const estimatedBaseFeeHex = decGWEIToHexWEI(estimatedBaseFee);
-  const suggestedMaxPriorityFeePerGasHex = decGWEIToHexWEI(
-    suggestedMaxPriorityFeePerGas,
-  );
-  const suggestedMaxFeePerGasHex = decGWEIToHexWEI(suggestedMaxFeePerGas);
-  const gasLimitHex = BNToHex(new BN(selectedGasFee.suggestedGasLimit));
-  const estimatedGasLimitHex =
-    selectedGasFee.suggestedEstimatedGasLimit &&
-    BNToHex(new BN(selectedGasFee.suggestedEstimatedGasLimit));
-
-  const { timeEstimate, timeEstimateColor, timeEstimateId } =
-    calculateEIP1559Times({
-      suggestedMaxPriorityFeePerGas,
-      suggestedMaxFeePerGas,
-      selectedOption: selectedGasFee.selectedOption,
-      recommended: selectedGasFee.recommended,
-      gasFeeEstimates,
-    });
-
-  // eslint-disable-next-line prefer-const
-  let { gasFeeMinHex, gasFeeMaxHex, maxPriorityFeePerGasTimesGasLimitHex } =
-    calculateEIP1559GasFeeHexes({
-      gasLimitHex,
-      estimatedGasLimitHex,
-      estimatedBaseFeeHex,
-      suggestedMaxPriorityFeePerGasHex,
-      suggestedMaxFeePerGasHex,
-    });
-
-  if (swapsParams) {
-    const { tradeValue, isNativeAsset, sourceAmount } = swapsParams;
-    gasFeeMinHex = addCurrencies(gasFeeMinHex, tradeValue, {
-      toNumericBase: 'hex',
-      aBase: MULTIPLIER_HEX,
-      bBase: MULTIPLIER_HEX,
-    });
-    gasFeeMaxHex = addCurrencies(gasFeeMaxHex, tradeValue, {
-      toNumericBase: 'hex',
-      aBase: MULTIPLIER_HEX,
-      bBase: MULTIPLIER_HEX,
-    });
-
-    if (isNativeAsset) {
-      gasFeeMinHex = subtractCurrencies(gasFeeMinHex, sourceAmount, {
-        toNumericBase: 'hex',
-        aBase: MULTIPLIER_HEX,
-        bBase: 10,
-      });
-      gasFeeMaxHex = subtractCurrencies(gasFeeMaxHex, sourceAmount, {
-        toNumericBase: 'hex',
-        aBase: MULTIPLIER_HEX,
-        bBase: 10,
-      });
-    }
-  }
-
-  const maxPriorityFeeNative = getTransactionFee({
-    value: maxPriorityFeePerGasTimesGasLimitHex,
-    fromCurrency: nativeCurrency,
-    toCurrency: nativeCurrency,
-    numberOfDecimals: 6,
-    conversionRate,
-  });
-  const maxPriorityFeeConversion = getTransactionFee({
-    value: maxPriorityFeePerGasTimesGasLimitHex,
-    fromCurrency: nativeCurrency,
-    toCurrency: currentCurrency,
-    numberOfDecimals: 2,
-    conversionRate,
-  });
-
-  const renderableMaxPriorityFeeNative = formatETHFee(
-    maxPriorityFeeNative,
-    nativeCurrency,
-    Boolean(maxPriorityFeePerGasTimesGasLimitHex) &&
-      maxPriorityFeePerGasTimesGasLimitHex !== '0x0',
-  );
-  const renderableMaxPriorityFeeConversion = formatCurrency(
-    maxPriorityFeeConversion,
-    currentCurrency,
-  );
-
-  const maxFeePerGasNative = getTransactionFee({
-    value: gasFeeMaxHex,
-    fromCurrency: nativeCurrency,
-    toCurrency: nativeCurrency,
-    numberOfDecimals: 6,
-    conversionRate,
-  });
-  const maxFeePerGasConversion = getTransactionFee({
-    value: gasFeeMaxHex,
-    fromCurrency: nativeCurrency,
-    toCurrency: currentCurrency,
-    numberOfDecimals: 2,
-    conversionRate,
-  });
-  const renderableMaxFeePerGasNative = formatETHFee(
-    maxFeePerGasNative,
-    nativeCurrency,
-    Boolean(gasFeeMaxHex) && gasFeeMaxHex !== '0x0',
-  );
-  const renderableMaxFeePerGasConversion = formatCurrency(
-    maxFeePerGasConversion,
-    currentCurrency,
-  );
-
-  // Gas fee min numbers
-  const gasFeeMinNative = getTransactionFee({
-    value: gasFeeMinHex,
-    fromCurrency: nativeCurrency,
-    toCurrency: nativeCurrency,
-    numberOfDecimals: 6,
-    conversionRate,
-  });
-  const gasFeeMinConversion = getTransactionFee({
-    value: gasFeeMinHex,
-    fromCurrency: nativeCurrency,
-    toCurrency: currentCurrency,
-    numberOfDecimals: 2,
-    conversionRate,
-  });
-
-  // Gas fee max numbers
-  const gasFeeMaxNative = getTransactionFee({
-    value: gasFeeMaxHex,
-    fromCurrency: nativeCurrency,
-    toCurrency: nativeCurrency,
-    numberOfDecimals: 6,
-    conversionRate,
-  });
-  const gasFeeMaxConversion = getTransactionFee({
-    value: gasFeeMaxHex,
-    fromCurrency: nativeCurrency,
-    toCurrency: currentCurrency,
-    numberOfDecimals: 2,
-    conversionRate,
-  });
-
-  const renderableGasFeeMinNative = formatETHFee(
-    gasFeeMinNative,
-    nativeCurrency,
-    Boolean(gasFeeMinHex) && gasFeeMinHex !== '0x0',
-  );
-  const renderableGasFeeMinConversion = formatCurrency(
-    gasFeeMinConversion,
-    currentCurrency,
-  );
-  const renderableGasFeeMaxNative = formatETHFee(
-    gasFeeMaxNative,
-    nativeCurrency,
-    Boolean(gasFeeMaxHex) && gasFeeMaxHex !== '0x0',
-  );
-  const renderableGasFeeMaxConversion = formatCurrency(
-    gasFeeMaxConversion,
-    currentCurrency,
-  );
-
-  // This is the total transaction value for comparing with account balance
-  const valuePlusGasMaxHex = addCurrencies(gasFeeMaxHex, value, {
-    toNumericBase: 'hex',
-    aBase: MULTIPLIER_HEX,
-    bBase: MULTIPLIER_HEX,
-  });
-
-  if (onlyGas) {
-    return {
-      gasFeeMinNative,
-      renderableGasFeeMinNative,
-      gasFeeMinConversion,
-      renderableGasFeeMinConversion,
-      gasFeeMaxNative,
-      gasFeeMaxHex,
-      renderableGasFeeMaxNative,
-      gasFeeMaxConversion,
-      renderableGasFeeMaxConversion,
-      maxPriorityFeeNative,
-      renderableMaxPriorityFeeNative,
-      maxPriorityFeeConversion,
-      renderableMaxPriorityFeeConversion,
-      renderableMaxFeePerGasNative,
-      renderableMaxFeePerGasConversion,
-      timeEstimate,
-      timeEstimateColor,
-      timeEstimateId,
-      estimatedBaseFee,
-      estimatedBaseFeeHex,
-      suggestedMaxPriorityFeePerGas,
-      suggestedMaxPriorityFeePerGasHex,
-      suggestedMaxFeePerGas,
-      suggestedMaxFeePerGasHex,
-      gasLimitHex,
-      suggestedGasLimit: selectedGasFee.suggestedGasLimit,
-      suggestedEstimatedGasLimit: selectedGasFee.suggestedEstimatedGasLimit,
-      totalMaxHex: valuePlusGasMaxHex,
-    };
-  }
-
-  const {
-    totalMinNative,
-    totalMinConversion,
-    totalMaxNative,
-    totalMaxConversion,
-    totalMinHex,
-    totalMaxHex,
-  } = calculateAmountsEIP1559({
-    value,
-    nativeCurrency,
-    currentCurrency,
-    conversionRate,
-    gasFeeMinConversion,
-    gasFeeMinNative,
-    gasFeeMaxNative,
-    gasFeeMaxConversion,
-    gasFeeMaxHex,
-    gasFeeMinHex,
-  });
-
-  let renderableTotalMinNative,
-    renderableTotalMinConversion,
-    renderableTotalMaxNative,
-    renderableTotalMaxConversion;
-
-  if (selectedAsset.isETH || selectedAsset.tokenId) {
-    [
-      renderableTotalMinNative,
-      renderableTotalMinConversion,
-      renderableTotalMaxNative,
-      renderableTotalMaxConversion,
-    ] = calculateEthEIP1559({
-      nativeCurrency,
-      currentCurrency,
-      totalMinNative,
-      totalMinConversion,
-      totalMaxNative,
-      totalMaxConversion,
-    });
-  } else {
-    const { address, symbol = 'ERC20', decimals } = selectedAsset;
-
-    const [, , rawAmount] = decodeTransferData('transfer', data);
-    const rawAmountString = parseInt(rawAmount, 16).toLocaleString('fullwide', {
-      useGrouping: false,
-    });
-    const tokenAmount = renderFromTokenMinimalUnit(rawAmountString, decimals);
-
-    const exchangeRate = contractExchangeRates[address]?.price;
-
-    [
-      renderableTotalMinNative,
-      renderableTotalMinConversion,
-      renderableTotalMaxNative,
-      renderableTotalMaxConversion,
-    ] = calculateERC20EIP1559({
-      currentCurrency,
-      nativeCurrency,
-      conversionRate,
-      exchangeRate,
-      tokenAmount,
-      totalMinConversion,
-      totalMaxConversion,
-      symbol,
-      totalMinNative,
-      totalMaxNative,
-    });
-  }
-
-  return {
-    gasFeeMinNative,
-    renderableGasFeeMinNative,
-    gasFeeMinConversion,
-    renderableGasFeeMinConversion,
-    gasFeeMaxNative,
-    gasFeeMaxHex,
-    renderableGasFeeMaxNative,
-    gasFeeMaxConversion,
-    renderableGasFeeMaxConversion,
-    maxPriorityFeeNative,
-    renderableMaxPriorityFeeNative,
-    maxPriorityFeeConversion,
-    renderableMaxPriorityFeeConversion,
-    renderableMaxFeePerGasNative,
-    renderableMaxFeePerGasConversion,
-    timeEstimate,
-    timeEstimateColor,
-    timeEstimateId,
-    totalMinNative,
-    renderableTotalMinNative,
-    totalMinConversion,
-    renderableTotalMinConversion,
-    totalMaxNative,
-    renderableTotalMaxNative,
-    totalMaxConversion,
-    renderableTotalMaxConversion,
-    estimatedBaseFee,
-    estimatedBaseFeeHex,
-    suggestedMaxPriorityFeePerGas,
-    suggestedMaxPriorityFeePerGasHex,
-    suggestedMaxFeePerGas,
-    suggestedMaxFeePerGasHex,
-    gasLimitHex,
-    suggestedGasLimit: selectedGasFee.suggestedGasLimit,
-    totalMinHex,
-    totalMaxHex,
   };
 };
 

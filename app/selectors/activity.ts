@@ -5,7 +5,8 @@ import {
   TransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
-import { parseCaipChainId, type CaipChainId, type Hex } from '@metamask/utils';
+import { parseCaipChainId, type CaipChainId } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import type { RootState } from '../reducers';
 import { selectSelectedAccountGroupEvmInternalAccount } from './multichainAccounts/accountTreeController';
 import {

@@ -241,7 +241,7 @@ const PredictMarketGame: React.FC<PredictMarketGameProps> = ({
             awayColor={game.awayTeam.color}
             homeColor={game.homeTeam.color}
           />
-          <Box twClassName="p-4 bg-background-default/80 rounded-2xl">
+          <Box className="p-4 bg-background-default/80 rounded-2xl">
             <Text
               variant={TextVariant.BodyMd}
               color={TextColor.TextDefault}
@@ -308,12 +308,12 @@ const ScheduledContent: React.FC<ScheduledContentProps> = ({
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
         justifyContent={BoxJustifyContent.Between}
-        twClassName="w-full py-3"
+        className="w-full py-3"
       >
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="gap-3"
+          className="gap-3"
         >
           <TeamHelmet color={game.awayTeam.color} size={48} flipped />
           <Text
@@ -325,7 +325,7 @@ const ScheduledContent: React.FC<ScheduledContentProps> = ({
           </Text>
         </Box>
 
-        <Box twClassName="items-center">
+        <Box className="items-center">
           <Text
             variant={TextVariant.BodySm}
             color={TextColor.TextAlternative}
@@ -345,7 +345,7 @@ const ScheduledContent: React.FC<ScheduledContentProps> = ({
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="gap-3"
+          className="gap-3"
         >
           <Text
             variant={TextVariant.HeadingMd}
@@ -358,11 +358,11 @@ const ScheduledContent: React.FC<ScheduledContentProps> = ({
         </Box>
       </Box>
 
-      <Box flexDirection={BoxFlexDirection.Row} twClassName="gap-3 mt-2">
+      <Box flexDirection={BoxFlexDirection.Row} className="gap-3 mt-2">
         <Pressable onPress={onBuyAway} style={tw.style('flex-1')}>
           {({ pressed }) => (
             <Box
-              twClassName="py-3 rounded-xl items-center justify-center"
+              className="py-3 rounded-xl items-center justify-center"
               style={{
                 backgroundColor: game.awayTeam.color,
                 opacity: pressed ? 0.8 : 1,
@@ -380,7 +380,7 @@ const ScheduledContent: React.FC<ScheduledContentProps> = ({
         <Pressable onPress={onBuyHome} style={tw.style('flex-1')}>
           {({ pressed }) => (
             <Box
-              twClassName="py-3 rounded-xl items-center justify-center"
+              className="py-3 rounded-xl items-center justify-center"
               style={{
                 backgroundColor: game.homeTeam.color,
                 opacity: pressed ? 0.8 : 1,

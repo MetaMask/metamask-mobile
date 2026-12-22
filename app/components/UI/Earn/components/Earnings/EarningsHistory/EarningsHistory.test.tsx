@@ -1,5 +1,5 @@
 import React from 'react';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { fireEvent } from '@testing-library/react-native';
 import StakingEarningsHistory from './EarningsHistory';
 import useEarningsHistory from '../../../hooks/useEarningsHistory';
@@ -327,7 +327,7 @@ describe('EarningsHistory', () => {
     expect(getByText('+ 0.00044 ETH')).toBeTruthy();
     expect(getByText('December')).toBeTruthy();
     expect(getByText('+ 0 ETH')).toBeTruthy();
-    expect(getByText('$0')).toBeTruthy();
+    expect(getByText('$0.00')).toBeTruthy();
     expect(getByText('January')).toBeTruthy();
     expect(getByText('$1.82')).toBeTruthy();
     expect(getByText('+ 0.00054 ETH')).toBeTruthy();

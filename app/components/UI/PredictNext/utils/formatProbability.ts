@@ -1,22 +1,11 @@
 import BigNumber from 'bignumber.js';
+import { formatPercent } from '../events/shared/formatting';
 import type { PredictDecimal } from '../types';
 
-export const roundProbabilityToWhole = (
+/** A probability in [0, 1] as a whole percent, keeping open-market bounds. */
+export const formatProbabilityPercent = (
   value: PredictDecimal | number,
-): string =>
-  new BigNumber(value)
-    .shiftedBy(2)
-    .integerValue(BigNumber.ROUND_HALF_UP)
-    .toFixed();
-
-export const formatProbabilityChange = (
-  initial: PredictDecimal,
-  latest: PredictDecimal,
 ): string => {
-  const change = new BigNumber(latest)
-    .minus(initial)
-    .shiftedBy(2)
-    .integerValue(BigNumber.ROUND_HALF_UP);
-
-  return `${change.isGreaterThanOrEqualTo(0) ? '+' : ''}${change.toFixed()} pts`;
+  const percent = new BigNumber(value).shiftedBy(2).toNumber();
+  return formatPercent(percent) ?? '–';
 };
