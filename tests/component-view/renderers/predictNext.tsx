@@ -13,6 +13,7 @@ import {
 } from '../render';
 import { initialStatePredictNext } from '../presets/predictNext';
 import { initialStatePredict } from '../presets/predict';
+import type { StateFixtureBuilder } from '../stateFixture';
 import {
   BOTH_VENUES_PREDICT_CONFIG,
   predictVenueState,
@@ -42,6 +43,7 @@ import {
 } from '@react-navigation/native-stack';
 import type { AppNavigationProp } from '../../../app/core/NavigationService/types';
 import { PredictRoot } from '../../../app/components/UI/PredictNext';
+import PredictUnavailableModal from '../../../app/components/UI/Predict/views/PredictUnavailableModal';
 import {
   recordKalshiOnboardingStatus,
   resetKalshiOnboardingStatusForTesting,
@@ -163,8 +165,18 @@ const FeedScreen = withOrderFlow(
 );
 /** The implementation switch provides the resolved Active Venue to the
  * stack's entry screen. */
-const homeScreenFor = (venueId: PredictVenueId) =>
-  withOrderFlow(() => <PredictHome />, venueId);
+const homeScreenFor = (
+  venueId: PredictVenueId,
+  Extra?: React.ComponentType,
+) => {
+  const Screen = () => (
+    <>
+      <PredictHome />
+      {Extra ? <Extra /> : null}
+    </>
+  );
+  return withOrderFlow(Screen, venueId);
+};
 
 const HomeScreen = homeScreenFor(DEFAULT_VENUE_ID);
 const PortfolioScreen = withOrderFlow(
@@ -188,7 +200,7 @@ export interface PredictNextGeolocation {
 }
 
 const withGeolocation = (
-  fixture: ReturnType<typeof initialStatePredictNext>,
+  fixture: StateFixtureBuilder,
   geolocation: PredictNextGeolocation | undefined,
 ) =>
   geolocation
@@ -221,6 +233,10 @@ const PredictRootOrderFlowDestination = (): React.JSX.Element => (
     <PredictRootParamsProbe />
     <OrderFlowDestination.Navigator screenOptions={{ headerShown: false }}>
       <OrderFlowDestination.Screen
+        name={PredictNextRoutes.KALSHI_ONBOARDING}
+        component={KalshiOnboardingProbe}
+      />
+      <OrderFlowDestination.Screen
         name={PredictNextRoutes.DEPOSIT}
         component={OrderDepositProbe}
       />
@@ -231,48 +247,6 @@ const PredictRootOrderFlowDestination = (): React.JSX.Element => (
     </OrderFlowDestination.Navigator>
   </>
 );
-
-/**
- * The Order Flow over a probe screen, with the Predict root route registered
- * as a nested navigator for the sheet's ways out of the PredictNext stack.
- */
-export const renderPredictOrderFlow = (
-  Component: React.ComponentType,
-  {
-    remoteFeatureFlags,
-    queryClient,
-    geolocation,
-    // Order journeys need a signed-in account to quote and submit buys.
-    isSignedIn = true,
-  }: {
-    isSignedIn?: boolean;
-    remoteFeatureFlags?: Record<string, unknown>;
-    /** A caller-owned client, for tests that seed or watch the cache. */
-    queryClient?: QueryClient;
-    geolocation?: PredictNextGeolocation;
-  } = {},
-) =>
-  renderScreenWithRoutes(
-    withOrderFlow(Component),
-    { name: PredictNextRoutes.HOME },
-    [{ name: Routes.PREDICT.ROOT, Component: PredictRootOrderFlowDestination }],
-    {
-      state: withGeolocation(
-        remoteFeatureFlags
-          ? initialStatePredictNext().withRemoteFeatureFlags(remoteFeatureFlags)
-          : initialStatePredictNext(),
-        geolocation,
-      )
-        .withOverrides({
-          engine: {
-            backgroundState: { AuthenticationController: { isSignedIn } },
-          },
-        })
-        .build(),
-    },
-    undefined,
-    queryClient,
-  );
 
 interface HomeKalshiAccount {
   step: KycStep;
@@ -323,7 +297,7 @@ beforeEach(resetKalshiOnboardingStatusForTesting);
 /** The Redux overrides of a trade-ready Kalshi account, for a renderer
  * that builds its own state. Pair with {@link recordKalshiOnboardingFor}. */
 export const readyKalshiAccountOverrides = (): DeepPartial<RootState> =>
-  homeKalshiAccountOverrides(readyKalshiAccount);
+  homeKalshiAccountOverrides({ ...readyKalshiAccount, canReadStatus: true });
 
 /**
  * Records Predict's onboarding read for the wallet `state` holds, as Home's
@@ -340,6 +314,81 @@ export const recordKalshiOnboardingFor = (
     onboardingStatus,
   );
 
+export const withOrderAccount = (
+  fixture: StateFixtureBuilder,
+  account = readyKalshiAccount,
+): ReturnType<StateFixtureBuilder['build']> => {
+  const state = fixture
+    .withOverrides(homeKalshiAccountOverrides(account))
+    .build();
+  if (account.onboardingStatus) {
+    recordKalshiOnboardingFor(state, account.onboardingStatus);
+  }
+  return state;
+};
+
+/**
+ * The Order Flow over a probe screen, with the Predict root route registered
+ * as a nested navigator for the sheet's ways out of the PredictNext stack.
+ */
+export const renderPredictOrderFlow = (
+  Component: React.ComponentType,
+  {
+    remoteFeatureFlags = {},
+    predictConfig,
+    venueState,
+    queryClient,
+    geolocation,
+    kalshiAccount = readyKalshiAccount,
+    // Order journeys need a signed-in account to quote and submit buys.
+    isSignedIn = true,
+  }: {
+    isSignedIn?: boolean;
+    kalshiAccount?: HomeKalshiAccount;
+    remoteFeatureFlags?: Record<string, unknown>;
+    predictConfig?: PredictConfig;
+    venueState?: Partial<PredictVenueControllerState>;
+    /** A caller-owned client, for tests that seed or watch the cache. */
+    queryClient?: QueryClient;
+    geolocation?: PredictNextGeolocation;
+  } = {},
+): ReturnType<typeof renderScreenWithRoutes> =>
+  renderScreenWithRoutes(
+    withOrderFlow(Component),
+    { name: PredictNextRoutes.HOME },
+    [{ name: Routes.PREDICT.ROOT, Component: PredictRootOrderFlowDestination }],
+    {
+      state: withOrderAccount(
+        withGeolocation(
+          initialStatePredictNext().withRemoteFeatureFlags({
+            ...remoteFeatureFlags,
+            ...(predictConfig ? { predictConfig } : {}),
+          }),
+          geolocation,
+        ).withOverrides({
+          engine: {
+            backgroundState: {
+              AuthenticationController: { isSignedIn },
+              ...(venueState
+                ? {
+                    PredictVenueController: {
+                      venueSelectionPreference: null,
+                      lastActiveVenue: null,
+                      sessionDefault: null,
+                      ...venueState,
+                    },
+                  }
+                : {}),
+            },
+          },
+        }),
+        kalshiAccount,
+      ),
+    },
+    undefined,
+    queryClient,
+  );
+
 export const renderPredictNext = (
   privacyMode = false,
   {
@@ -349,6 +398,7 @@ export const renderPredictNext = (
     queryClient,
     geolocation,
     kalshiAccount = readyKalshiAccount,
+    extra,
   }: {
     venueId?: PredictVenueId;
     remoteFeatureFlags?: Record<string, unknown>;
@@ -357,6 +407,8 @@ export const renderPredictNext = (
     queryClient?: QueryClient;
     geolocation?: PredictNextGeolocation;
     kalshiAccount?: HomeKalshiAccount;
+    /** A consumer mounted beside Home under the same store and query client. */
+    extra?: React.ComponentType;
   } = {},
 ): ReturnType<typeof renderScreenWithRoutes> => {
   const fixture = initialStatePredictNext(privacyMode)
@@ -364,7 +416,11 @@ export const renderPredictNext = (
     .withOverrides(homeKalshiAccountOverrides(kalshiAccount));
 
   return renderScreenWithRoutes(
-    venueId === DEFAULT_VENUE_ID ? HomeScreen : homeScreenFor(venueId),
+    extra
+      ? homeScreenFor(venueId, extra)
+      : venueId === DEFAULT_VENUE_ID
+        ? HomeScreen
+        : homeScreenFor(venueId),
     { name: PredictNextRoutes.HOME },
     [
       { name: PredictNextRoutes.FEED, Component: FeedScreen },
@@ -441,9 +497,11 @@ export const renderPredictEventScreen = (
     { name: PredictNextRoutes.EVENT },
     [{ name: PredictNextRoutes.HOME, Component: HomeScreen }],
     {
-      state: initialStatePredictNext(privacyMode)
-        .withRemoteFeatureFlags(remoteFeatureFlags)
-        .build(),
+      state: withOrderAccount(
+        initialStatePredictNext(privacyMode).withRemoteFeatureFlags(
+          remoteFeatureFlags,
+        ),
+      ),
       theme,
     },
     { ...initialParams },
@@ -529,9 +587,9 @@ export const renderPredictFeedScreen = (
       { name: PredictNextRoutes.EVENT, Component: EventScreen },
     ],
     {
-      state: initialStatePredictNext()
-        .withRemoteFeatureFlags(remoteFeatureFlags)
-        .build(),
+      state: withOrderAccount(
+        initialStatePredictNext().withRemoteFeatureFlags(remoteFeatureFlags),
+      ),
     },
     { ...initialParams },
     queryClient,
@@ -663,6 +721,10 @@ export interface RenderPredictRootOptions {
   entryParams?: Record<string, unknown>;
   /** Replaces the built state, for a remount over a previous render's store. */
   state?: DeepPartial<RootState>;
+  /** Where `GeolocationController` places the user. */
+  geolocation?: PredictNextGeolocation;
+  /** A caller-owned client, for tests that warm or read the cache. */
+  queryClient?: QueryClient;
 }
 
 /**
@@ -679,27 +741,33 @@ export const renderPredictRoot = ({
   isSignedIn,
   entryParams,
   state,
+  geolocation,
+  queryClient,
 }: RenderPredictRootOptions) => {
+  const fixture = withGeolocation(
+    initialStatePredict()
+      .withRemoteFeatureFlags({ ...remoteFeatureFlags, predictConfig })
+      .withOverrides({
+        engine: {
+          backgroundState: {
+            ...(isSignedIn !== undefined
+              ? { AuthenticationController: { isSignedIn } }
+              : {}),
+            PredictVenueController: {
+              venueSelectionPreference: null,
+              lastActiveVenue: null,
+              sessionDefault: null,
+              ...venueState,
+            },
+          },
+        },
+      } as DeepPartial<RootState>),
+    geolocation,
+  );
   const providerValues = {
     state:
       state ??
-      initialStatePredict()
-        .withRemoteFeatureFlags({ ...remoteFeatureFlags, predictConfig })
-        .withOverrides({
-          engine: {
-            backgroundState: {
-              ...(isSignedIn !== undefined
-                ? { AuthenticationController: { isSignedIn } }
-                : {}),
-              PredictVenueController: {
-                venueSelectionPreference: null,
-                lastActiveVenue: null,
-                sessionDefault: null,
-                ...venueState,
-              },
-            },
-          },
-        } as DeepPartial<RootState>)
+      fixture
         .withOverrides(
           readyKalshi ? homeKalshiAccountOverrides(readyKalshiAccount) : {},
         )
@@ -713,6 +781,8 @@ export const renderPredictRoot = ({
       PredictRoot,
       { name: Routes.PREDICT.ROOT },
       providerValues,
+      undefined,
+      queryClient,
     );
   }
   const EntryPoint = () => {
@@ -727,6 +797,86 @@ export const renderPredictRoot = ({
     { name: PREDICT_ENTRY_POINT_ROUTE },
     [{ name: Routes.PREDICT.ROOT, Component: PredictRoot }],
     providerValues,
+    undefined,
+    queryClient,
+  );
+};
+
+/** Mounted only while `Routes.PREDICT.MODALS.ROOT` is in the navigation stack. */
+export const PREDICT_MODALS_ROUTE_PROBE_TEST_ID =
+  'predict-modals-root-route-probe';
+
+const RegionBlockModalStack = (): React.JSX.Element => {
+  const ModalStack = createNativeStackNavigator();
+  return (
+    <>
+      <Text testID={PREDICT_MODALS_ROUTE_PROBE_TEST_ID} />
+      <ModalStack.Navigator>
+        <ModalStack.Screen
+          name={Routes.PREDICT.MODALS.UNAVAILABLE}
+          component={PredictUnavailableModal}
+        />
+      </ModalStack.Navigator>
+    </>
+  );
+};
+
+const PredictRootWithRegionBlock = (): React.JSX.Element => {
+  const navigation = useNavigation<AppNavigationProp>();
+  React.useEffect(() => {
+    navigation.navigate(Routes.PREDICT.MODALS.ROOT, {
+      screen: Routes.PREDICT.MODALS.UNAVAILABLE,
+    });
+  }, [navigation]);
+  return <PredictRoot />;
+};
+
+export interface RenderPredictRootWithRegionBlockOptions {
+  predictConfig: PredictConfig;
+  venueState?: Partial<PredictVenueControllerState>;
+  /** Params the Predict root route was opened with, such as a legacy link entry. */
+  rootParams?: Record<string, unknown>;
+}
+
+/**
+ * Mounts the real root `Predict` route in the legacy home with the legacy
+ * region-block sheet opened over it, as `PredictModals` does in the app.
+ */
+export const renderPredictRootWithRegionBlock = ({
+  predictConfig,
+  venueState = {},
+  rootParams,
+}: RenderPredictRootWithRegionBlockOptions): ReturnType<
+  typeof renderScreenWithRoutes
+> => {
+  const overrides: DeepPartial<RootState> = {
+    engine: {
+      backgroundState: {
+        PredictVenueController: {
+          venueSelectionPreference: null,
+          lastActiveVenue: null,
+          sessionDefault: null,
+          ...venueState,
+        },
+      },
+    },
+  };
+  const state = initialStatePredict()
+    .withRemoteFeatureFlags({ predictConfig })
+    .withOverrides(overrides)
+    .build();
+
+  return renderScreenWithRoutes(
+    PredictRootWithRegionBlock,
+    { name: Routes.PREDICT.ROOT },
+    [
+      {
+        name: Routes.PREDICT.MODALS.ROOT,
+        Component: RegionBlockModalStack,
+      },
+    ],
+    { state },
+    rootParams,
   );
 };
 
@@ -771,19 +921,20 @@ export const renderPredictToastShell = ({
     AppShell,
     { name },
     {
-      state: initialStatePredict()
-        .withRemoteFeatureFlags({
-          predictConfig: BOTH_VENUES_PREDICT_CONFIG,
-        })
-        .withOverrides({
-          engine: {
-            backgroundState: {
-              AuthenticationController: { isSignedIn: true },
-              PredictVenueController: predictVenueState(venue),
+      state: withOrderAccount(
+        initialStatePredict()
+          .withRemoteFeatureFlags({
+            predictConfig: BOTH_VENUES_PREDICT_CONFIG,
+          })
+          .withOverrides({
+            engine: {
+              backgroundState: {
+                AuthenticationController: { isSignedIn: true },
+                PredictVenueController: predictVenueState(venue),
+              },
             },
-          },
-        })
-        .build(),
+          }),
+      ),
     },
   );
 

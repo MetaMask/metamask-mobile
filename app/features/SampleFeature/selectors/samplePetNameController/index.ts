@@ -1,7 +1,7 @@
 import { RootState } from '../../../../reducers';
 import { SamplePetnamesControllerState } from '@metamask/sample-controllers';
 import { createSelector } from 'reselect';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 
 /**
  * Selector to get the sample petnames controller state

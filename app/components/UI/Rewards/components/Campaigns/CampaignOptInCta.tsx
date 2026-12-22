@@ -10,7 +10,7 @@ import {
 import type { CampaignDto } from '../../../../../core/Engine/controllers/rewards-controller/types';
 import type { UseGetCampaignParticipantStatusResult } from '../../hooks/useGetCampaignParticipantStatus';
 import { selectProfileControllerProfile } from '../../../../../selectors/profileController';
-import { selectIsSocialV1Enabled } from '../../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../../selectors/featureFlagController/socialLeaderboard';
 import { useOpenSocialPostComposer } from '../../../../Views/SocialLeaderboard/hooks/useOpenSocialPostComposer';
 import CampaignOptInSheet from './CampaignOptInSheet';
 import { getCampaignStatus } from './CampaignTile.utils';
@@ -67,7 +67,7 @@ const CampaignOptInCta: React.FC<CampaignOptInCtaProps> = ({
 }) => {
   const [isOptInSheetOpen, setIsOptInSheetOpen] = useState(false);
   const { openComposer } = useOpenSocialPostComposer();
-  const isSocialV1Enabled = useSelector(selectIsSocialV1Enabled);
+  const isSocialV1Enabled = useSelector(selectSocialLeaderboardEnabled);
   const hasSocialProfile = Boolean(
     useSelector(selectProfileControllerProfile)?.profileId,
   );

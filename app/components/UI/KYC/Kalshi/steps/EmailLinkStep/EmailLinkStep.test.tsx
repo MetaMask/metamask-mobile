@@ -3,6 +3,7 @@ import { Alert } from 'react-native';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { KycApiError, type KycStepObject } from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
+import EngineService from '../../../../../../core/EngineService';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { MfaFlowSelectorsIDs } from '../../../../../Views/Mfa/Mfa.testIds';
 import { KalshiEmailEntrySelectorsIDs } from '../../KalshiEmailEntry';
@@ -23,6 +24,11 @@ jest.mock('../../../../../../util/Logger', () => ({
   default: { log: jest.fn(), error: jest.fn() },
 }));
 
+jest.mock('../../../../../../core/EngineService', () => ({
+  __esModule: true,
+  default: { flushState: jest.fn() },
+}));
+
 jest.mock('../../../../../../core/Engine', () => ({
   __esModule: true,
   default: {
@@ -38,6 +44,8 @@ jest.mock('../../../../../../core/Engine', () => ({
     },
   },
 }));
+
+const mockFlushState = EngineService.flushState as jest.Mock;
 
 const flow = Engine.context.VendorOnboardingController as unknown as Record<
   string,
@@ -450,6 +458,27 @@ describe('EmailLinkStep', () => {
           code: '123456',
         }),
       );
+    });
+
+    it('hands the saved step to the router once Kalshi accepts the code', async () => {
+      const screen = await reachEmailCode();
+
+      typeCode(screen, '123456');
+
+      await waitFor(() => expect(mockFlushState).toHaveBeenCalledTimes(1));
+    });
+
+    it('hands nothing to the router when Kalshi refuses the code', async () => {
+      flow.verifyEmailOtp.mockRejectedValue(
+        new KycApiError(400, 'bad', 'otp_incorrect'),
+      );
+      const screen = await reachEmailCode();
+
+      typeCode(screen, '123456');
+
+      await waitFor(() => expect(flow.verifyEmailOtp).toHaveBeenCalled());
+      await act(async () => undefined);
+      expect(mockFlushState).not.toHaveBeenCalled();
     });
 
     it('tells the user they typed the MetaMask code, without sending it to Kalshi', async () => {

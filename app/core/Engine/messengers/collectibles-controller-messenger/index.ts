@@ -7,7 +7,7 @@ import {
 import {
   COLLECTIBLES_CONTROLLER_NAME,
   type CollectiblesControllerMessenger,
-} from '../../../../components/UI/Collectibles/controllers/CollectiblesController';
+} from '#app/features/Collectibles/controllers/CollectiblesController';
 import type { RootMessenger } from '../../types';
 
 /**

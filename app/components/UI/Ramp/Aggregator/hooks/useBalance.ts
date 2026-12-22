@@ -21,7 +21,8 @@ import {
   toTokenMinimalUnit,
   weiToFiat,
 } from '../../../../../util/number/bigint';
-import { CaipChainId, Hex, isCaipChainId } from '@metamask/utils';
+import { CaipChainId, isCaipChainId } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { toChecksumHexAddress } from '@metamask/controller-utils';
 import { EthScope, isEvmAccountType } from '@metamask/keyring-api';
 import { getEvmHexChainId } from '../utils';

@@ -1,6 +1,6 @@
 import { selectAdditionalNetworksBlacklistFeatureFlag } from './index';
 import { StateWithPartialEngine } from '../types';
-import { Json } from '@metamask/utils';
+import { Json } from '@metamask/type-utils';
 
 describe('selectAdditionalNetworksBlacklistFeatureFlag', () => {
   const originalEnv = process.env;

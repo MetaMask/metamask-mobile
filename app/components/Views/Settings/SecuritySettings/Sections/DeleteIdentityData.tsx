@@ -18,7 +18,6 @@ import { useMfa } from '../../../../../util/identity/mfa';
 import { selectKycSessionStatus } from '../../../../../selectors/kycController';
 import { selectNeobankMarkets } from '../../../../../selectors/featureFlagController/moneyAccount';
 import { selectHasKalshiKycData } from '../../../../UI/KYC/Kalshi/selectHasKalshiKycData';
-import { resetKalshiKycState } from '../../../../UI/KYC/Kalshi/resetKalshiKycState';
 import { SECURITY_SETTINGS_DELETE_IDENTITY_DATA_BUTTON } from '../SecuritySettings.constants';
 
 /**
@@ -52,14 +51,6 @@ const DeleteIdentityData = () => {
       }
 
       await Engine.context.KycController.deleteEncryptedStorage({ aal2Token });
-      try {
-        resetKalshiKycState();
-      } catch (resetError) {
-        Logger.error(
-          resetError as Error,
-          'DeleteIdentityData: failed to reset Kalshi state after deletion',
-        );
-      }
       Alert.alert(
         strings('identity_verification.delete_success_title'),
         strings('identity_verification.delete_success_message'),

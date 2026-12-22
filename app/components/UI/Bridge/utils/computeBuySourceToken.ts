@@ -1,4 +1,5 @@
-import type { CaipChainId, Hex } from '@metamask/utils';
+import type { CaipChainId } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import { areAddressesEqual } from '../../../../util/address';
 import type { BridgeToken } from '../types';
 

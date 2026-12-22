@@ -415,17 +415,13 @@ describe('PredictEventScreen tennis match', () => {
     ).toHaveTextContent('0');
   });
 
-  it('lists Match winner under the Match lines tab with a flag per Player', async () => {
+  it('lists Match winner under the Match lines section with a flag per Player', async () => {
     const { view } = await renderMatch(liveMatch);
     const groupKey = `${liveMatch.id}:match_winner`;
 
     const [homeMarket] = liveMatch.markets;
 
-    await waitFor(() =>
-      expect(
-        view.getByTestId(EventMarketListTestIds.layoutTab('match_lines')),
-      ).toHaveTextContent(/Match lines/u),
-    );
+    // One Match lines tab: the section shows without a tab bar.
     await waitFor(() =>
       expect(
         view.getByTestId(
@@ -433,6 +429,9 @@ describe('PredictEventScreen tennis match', () => {
         ),
       ).toHaveTextContent(/Match winner/u),
     );
+    expect(
+      view.queryByTestId(EventMarketListTestIds.TABS),
+    ).not.toBeOnTheScreen();
     await waitFor(() =>
       expect(
         view.getByTestId(

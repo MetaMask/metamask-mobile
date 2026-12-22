@@ -2,6 +2,7 @@ import React from 'react';
 import type { KycStepObject } from '@metamask/kyc-controller';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import Engine from '../../../../../../core/Engine';
+import EngineService from '../../../../../../core/EngineService';
 import { MfaFlowError } from '../../../../../../util/identity/mfa/engine/errors';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { createKalshiMfaSession } from '../../hooks/useKalshiMfa';
@@ -19,6 +20,11 @@ jest.mock('../../../../../../util/Logger', () => ({
   default: { log: jest.fn(), error: jest.fn() },
 }));
 
+jest.mock('../../../../../../core/EngineService', () => ({
+  __esModule: true,
+  default: { flushState: jest.fn() },
+}));
+
 jest.mock('../../../../../../core/Engine', () => ({
   __esModule: true,
   default: {
@@ -31,6 +37,8 @@ jest.mock('../../../../../../core/Engine', () => ({
     },
   },
 }));
+
+const mockFlushState = EngineService.flushState as jest.Mock;
 
 const flow = Engine.context.VendorOnboardingController as unknown as Record<
   string,
@@ -138,6 +146,31 @@ describe('MFAStep', () => {
     await act(async () => {
       resolveStep({ id: 'terms' });
     });
+  });
+
+  it('hands the saved step to the router while the fox is still up', async () => {
+    const rendered: { screen?: ReturnType<typeof render> } = {};
+    const loaderAtFlush: boolean[] = [];
+    mockFlushState.mockImplementation(() => {
+      loaderAtFlush.push(
+        rendered.screen?.queryByTestId(KalshiOnboardingTestIds.LOADER) != null,
+      );
+    });
+    rendered.screen = render();
+
+    await waitFor(() => expect(mockFlushState).toHaveBeenCalledTimes(1));
+    expect(loaderAtFlush).toStrictEqual([true]);
+  });
+
+  it('hands the saved step to the router after resuming the open session', async () => {
+    flow.recordMfaCompleted.mockResolvedValue({ id: 'mfa' });
+    flow.startSession.mockResolvedValue({ id: 'kalshi_email_link' });
+    const screen = render(true);
+
+    confirm(screen);
+
+    await waitFor(() => expect(mockFlushState).toHaveBeenCalledTimes(1));
+    expect(flow.startSession).toHaveBeenCalledTimes(1);
   });
 
   it('says MFA is done and retries the step without asking again', async () => {
