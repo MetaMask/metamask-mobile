@@ -293,7 +293,7 @@ describe('MoneyTransferSheet', () => {
         expect(row).toBeEnabled();
         expect(
           within(row).queryByText(strings('money.add_money_sheet.coming_soon')),
-        ).toBeNull();
+        ).not.toBeOnTheScreen();
       });
 
       it('closes the sheet, then opens the withdrawal', () => {

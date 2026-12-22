@@ -351,7 +351,7 @@ describeForPlatforms('MoneyTransferSheet withdraw to bank', () => {
 
     expect(
       within(row).queryByText(strings('money.add_money_sheet.coming_soon')),
-    ).toBeNull();
+    ).not.toBeOnTheScreen();
     fireEvent.press(row);
 
     await waitFor(() =>
