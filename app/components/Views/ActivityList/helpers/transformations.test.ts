@@ -1,5 +1,4 @@
 import type {
-  V1TransactionByHashResponse,
   V5MultiAccountTransactionsResponse,
   V5TransactionRecord,
 } from '@metamask/core-backend';
@@ -8,12 +7,13 @@ import {
   TransactionType as KeyringTransactionType,
 } from '@metamask/keyring-api';
 import type { InfiniteData } from '@tanstack/react-query';
+import { buildV5TransactionRecord } from '#app/util/test/v5TransactionFixtures';
 import {
   isBridgeHistoryForEvmTransaction,
   mapNonEvmTransactions,
+  mapV5ActivityItem,
   mergeTransactionsByTime,
   selectApiEvmTransactions,
-  shouldSkipUnrelatedTransaction,
 } from './transformations';
 
 const address = '0x0000000000000000000000000000000000000001';
@@ -22,29 +22,6 @@ const otherAddress = '0x0000000000000000000000000000000000000002';
 // transaction emitted the spoofed Transfer logs, and the scam token contract.
 const attackerAddress = '0x3843c61d6f8fc8b925e37f76df4fd94812745700';
 const scamContractAddress = '0xcd4be77fd669a90714df8ce7ce23a060690b4109';
-
-const buildTransaction = (
-  overrides: Partial<V1TransactionByHashResponse> = {},
-): V1TransactionByHashResponse =>
-  ({
-    hash: '0xhash',
-    timestamp: '2026-05-13T14:34:23.000Z',
-    chainId: 59144,
-    blockNumber: 100,
-    blockHash: '0xblock',
-    gas: 21000,
-    gasUsed: 21000,
-    gasPrice: '1000000000',
-    effectiveGasPrice: '1000000000',
-    nonce: 0,
-    cumulativeGasUsed: 21000,
-    value: '0',
-    to: otherAddress,
-    from: address,
-    transactionCategory: 'TRANSFER',
-    valueTransfers: [],
-    ...overrides,
-  }) as unknown as V1TransactionByHashResponse;
 
 const buildV5Transaction = (
   overrides: {
@@ -55,25 +32,16 @@ const buildV5Transaction = (
     methodId?: string;
     valueTransfers?: V5TransactionRecord['valueTransfers'];
   } = {},
-): V5TransactionRecord => ({
-  accountId: `eip155:59144:${address}`,
-  tx: {
-    id: overrides.id ?? '0xhash',
+): V5TransactionRecord =>
+  buildV5TransactionRecord({
+    accountId: `eip155:59144:${address}`,
     chainId: 'eip155:59144',
-    status: 'confirmed',
-    timestamp: 1778593067000,
     date: '2026-05-12T13:37:47.000Z',
-    from: overrides.from ?? address,
-    to: overrides.to ?? otherAddress,
-    blockNumber: '1',
-    blockHash: '0xblock',
-    value: overrides.value ?? '0',
-    methodId: overrides.methodId,
+    from: address,
+    to: otherAddress,
     transactionCategory: 'TRANSFER',
-  },
-  valueTransfers: overrides.valueTransfers ?? [],
-  fee: null,
-});
+    ...overrides,
+  });
 
 const buildV5Data = (
   transactions: V5TransactionRecord[],
@@ -94,76 +62,6 @@ const buildV5Data = (
   }) as InfiniteData<V5MultiAccountTransactionsResponse>;
 
 describe('ActivityList transformations', () => {
-  describe('shouldSkipUnrelatedTransaction', () => {
-    it('keeps direct receives that the list gate drops via their value transfers', () => {
-      const tokenReceive = buildTransaction({
-        from: otherAddress,
-        to: address,
-        value: '0',
-        valueTransfers: [
-          {
-            amount: '1000000',
-            contractAddress: '0x3333333333333333333333333333333333333333',
-            decimal: 6,
-            from: otherAddress,
-            name: 'USD Coin',
-            symbol: 'USDC',
-            to: address,
-            transferType: 'ERC20',
-          },
-        ],
-      });
-
-      expect(shouldSkipUnrelatedTransaction(address, tokenReceive)).toBe(false);
-    });
-
-    it('still skips excluded hashes, non-participant, and empty self transfers', () => {
-      expect(
-        shouldSkipUnrelatedTransaction(
-          address,
-          buildTransaction(),
-          new Set(['0xhash']),
-        ),
-      ).toBe(true);
-      expect(
-        shouldSkipUnrelatedTransaction(
-          address,
-          buildTransaction({
-            from: otherAddress,
-            to: otherAddress,
-            valueTransfers: [
-              {
-                amount: '1',
-                contractAddress: '',
-                decimal: 18,
-                from: otherAddress,
-                name: 'Ether',
-                symbol: 'ETH',
-                to: address,
-                transferType: 'NATIVE',
-              },
-            ],
-          }),
-        ),
-      ).toBe(true);
-      expect(
-        shouldSkipUnrelatedTransaction(
-          address,
-          buildTransaction({
-            from: address,
-            methodId: '0x',
-            to: address,
-            value: '0',
-            valueTransfers: [],
-          }),
-        ),
-      ).toBe(true);
-      expect(shouldSkipUnrelatedTransaction(address, buildTransaction())).toBe(
-        false,
-      );
-    });
-  });
-
   it('matches bridge history by tx ids, original id, and source hash', () => {
     const bridgeHistoryValues = [
       {
@@ -722,6 +620,35 @@ describe('ActivityList transformations', () => {
       expect(result.pages[0].data[0]).toMatchObject({
         hash: '0xrelayed-reclassified',
         type: 'contractInteraction',
+      });
+    });
+
+    it('reclassifies a spoofed log on the details by-hash mapping path', () => {
+      const spoof = buildV5Transaction({
+        id: '0xspoof-details',
+        from: attackerAddress,
+        to: scamContractAddress,
+        valueTransfers: [
+          {
+            assetClass: 'ft',
+            from: address,
+            to: otherAddress,
+            assetId: `eip155:56/erc20:${scamContractAddress}`,
+            amount: '1240000',
+            decimal: 6,
+            symbol: 'U5DT',
+          },
+        ],
+      });
+      spoof.tx.chainId = 'eip155:56';
+      spoof.accountId = `eip155:56:${address}`;
+
+      // useActivityDetailsItem maps the by-hash fetch through
+      // mapV5ActivityItem with the selected account as subject.
+      expect(mapV5ActivityItem(spoof, address)).toMatchObject({
+        hash: '0xspoof-details',
+        type: 'contractInteraction',
+        data: { from: attackerAddress, to: scamContractAddress },
       });
     });
   });

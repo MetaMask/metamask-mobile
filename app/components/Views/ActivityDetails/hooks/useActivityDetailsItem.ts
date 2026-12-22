@@ -7,7 +7,11 @@ import {
   preferLocalOrApiActivityItem,
 } from '../../../../util/activity-adapters';
 import { selectNonEvmTransactionsForSelectedAccountGroup } from '../../../../selectors/multichain/multichain';
-import { selectSelectedAccountGroupInternalAccounts } from '../../../../selectors/multichainAccounts/accountTreeController';
+import {
+  selectSelectedAccountGroupEvmInternalAccount,
+  selectSelectedAccountGroupInternalAccounts,
+} from '../../../../selectors/multichainAccounts/accountTreeController';
+import { selectEvmAddress } from '../../../../selectors/accountsController';
 import { selectLocalActivityItemsByIdentifier } from '../../../../selectors/activity';
 import { useLocalTransactionMeta } from './useLocalTransactionMeta';
 /* eslint-disable import-x/no-restricted-paths -- TODO(ADR-0020): reuses the activity list's data sources; route-isolation backlog */
@@ -122,7 +126,18 @@ export function useActivityDetailsItem(
     selectNonEvmTransactionsForSelectedAccountGroup,
   );
   const accounts = useSelector(selectSelectedAccountGroupInternalAccounts);
+  const groupEvmAccount = useSelector(
+    selectSelectedAccountGroupEvmInternalAccount,
+  );
+  const globalEvmAddress = useSelector(selectEvmAddress);
+  const evmAddress = (groupEvmAccount?.address ?? globalEvmAddress ?? '') || '';
   const { bridgeHistoryItemsBySrcTxHash } = useBridgeHistoryItemBySrcTxHash();
+
+  // Lookup for `mapNonEvmTransactions` — avoids an O(accounts) `find` per tx.
+  const addressByAccountId = useMemo(
+    () => new Map(accounts.map((account) => [account.id, account.address])),
+    [accounts],
+  );
 
   const txHash =
     fetchByHash &&
@@ -139,17 +154,32 @@ export function useActivityDetailsItem(
     [evmTransactions],
   );
 
+  // Keyring (non-EVM) transactions only ever match their own chain, and
+  // `mapKeyringTransaction` copies `transaction.chain` straight onto
+  // `item.chainId`. Filtering before the map is therefore identical to the
+  // `filterByChain` that used to run on the mapped output, without mapping
+  // every account-group transaction for a single-row lookup.
+  const chainScopedNonEvmTransactions = useMemo(() => {
+    const transactions = nonEvmState?.transactions ?? [];
+    if (!chainId) {
+      return transactions;
+    }
+    return transactions.filter((transaction) => transaction.chain === chainId);
+  }, [nonEvmState?.transactions, chainId]);
+
   const nonEvmItems = useMemo<ActivityListItem[]>(
     () =>
       mapNonEvmTransactions(
-        nonEvmState?.transactions ?? [],
+        chainScopedNonEvmTransactions,
         (txId) =>
           findBridgeHistoryItemBySrcTxHash(bridgeHistoryItemsBySrcTxHash, txId),
-        (transaction) =>
-          accounts.find((account) => account.id === transaction.account)
-            ?.address,
+        (transaction) => addressByAccountId.get(transaction.account),
       ),
-    [nonEvmState?.transactions, bridgeHistoryItemsBySrcTxHash, accounts],
+    [
+      chainScopedNonEvmTransactions,
+      bridgeHistoryItemsBySrcTxHash,
+      addressByAccountId,
+    ],
   );
 
   const apiByHash = useMemo(
@@ -182,9 +212,9 @@ export function useActivityDetailsItem(
     }
 
     // v5 endpoint always returns V5TransactionRecord
-    const activity = mapV5ActivityItem(apiTransaction);
+    const activity = mapV5ActivityItem(apiTransaction, evmAddress);
     return chainId && activity.chainId !== chainId ? undefined : activity;
-  }, [apiTransaction, chainId]);
+  }, [apiTransaction, chainId, evmAddress]);
 
   const item = useMemo(() => {
     if (!txIdentifier) {
