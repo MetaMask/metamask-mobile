@@ -30,14 +30,15 @@ describeForPlatforms('BankWithdrawUnavailableSheet', () => {
     },
   );
 
-  it('closes when the button is pressed', async () => {
-    const { findByTestId, getByTestId, queryByTestId } =
+  it.each([
+    ['button', strings('bank_withdraw.unavailable.button')],
+    ['close icon', strings('navigation.close')],
+  ])('closes when the %s is pressed', async (_, name) => {
+    const { findByLabelText, getByTestId, queryByTestId } =
       renderBankWithdrawUnavailableSheet('pending');
 
     fireEvent.press(getByTestId(BankWithdrawRendererTestIds.OPEN_UNAVAILABLE));
-    fireEvent.press(
-      await findByTestId(BankWithdrawUnavailableSheetTestIds.BUTTON),
-    );
+    fireEvent.press(await findByLabelText(name));
 
     await waitFor(() =>
       expect(

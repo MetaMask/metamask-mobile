@@ -61,7 +61,11 @@ const BankWithdrawUnavailableSheet = () => {
       testID={BankWithdrawUnavailableSheetTestIds.SHEET}
       goBack={handleGoBack}
     >
-      <BottomSheetHeaderGlass isGlass={isGlassHeader} onClose={handleClose}>
+      <BottomSheetHeaderGlass
+        isGlass={isGlassHeader}
+        onClose={handleClose}
+        closeButtonProps={{ accessibilityLabel: strings('navigation.close') }}
+      >
         {strings('bank_withdraw.unavailable.title')}
       </BottomSheetHeaderGlass>
       <Box className="px-4">

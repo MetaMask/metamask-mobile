@@ -1,4 +1,5 @@
 import '../../../../../../tests/component-view/mocks';
+import { AccessibilityInfo } from 'react-native';
 import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import Engine from '../../../../../core/Engine';
 import Routes from '../../../../../constants/navigation/Routes';
@@ -415,10 +416,36 @@ describeForPlatforms('MoneyTransferSheet withdraw to bank', () => {
         ).not.toBeOnTheScreen(),
       );
       await finishLoad();
+      // Opening runs in a close callback, so let a late one run first.
+      await act(
+        async () => await new Promise((resolve) => setTimeout(resolve, 0)),
+      );
 
       expect(
         view.queryByTestId(getRouteProbeTestId(Routes.RAMP.BANK_WITHDRAW)),
       ).not.toBeOnTheScreen();
+    });
+
+    it('tells screen readers that the row is loading', async () => {
+      const announce = jest.spyOn(
+        AccessibilityInfo,
+        'announceForAccessibility',
+      );
+      const loading = strings(
+        'virtual_bank_account.loading_accessibility_label',
+      );
+      const view = await openTransferSheet({ offrampUsd: true, hasVba: true });
+      const row = view.getByTestId(
+        MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW,
+      );
+      expect(row).not.toBeBusy();
+
+      fireEvent.press(row);
+
+      await waitFor(() => expect(row).toBeBusy());
+      expect(within(row).getByLabelText(loading)).toBeOnTheScreen();
+      expect(announce).toHaveBeenCalledWith(loading);
+      await finishLoad();
     });
   });
 });

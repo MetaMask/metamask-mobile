@@ -47,6 +47,8 @@ export interface MoneySheetOption {
   testID: string;
   disabled?: boolean;
   comingSoon?: boolean;
+  /** Announced to screen readers; pair it with a spinner in `labelBadge`. */
+  busy?: boolean;
   labelBadge?: React.ReactNode;
 }
 
@@ -150,6 +152,7 @@ const OptionRow = ({ item, privacyMode }: OptionRowProps) => {
   return (
     <TouchableOpacity
       disabled={item.disabled}
+      accessibilityState={{ busy: item.busy }}
       onPress={item.disabled ? undefined : item.onPress}
       style={styles.row}
       testID={item.testID}

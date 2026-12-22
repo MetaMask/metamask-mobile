@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { AccessibilityInfo, View } from 'react-native';
 import { useSelector, useStore } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
@@ -193,8 +193,9 @@ const MoneyTransferSheetContent = () => {
   ]);
 
   const handleGoBack = useCallback(() => {
+    cancelBankWithdraw();
     navigation.goBack();
-  }, [navigation]);
+  }, [cancelBankWithdraw, navigation]);
 
   const handleBetweenAccounts = useCallback(() => {
     trackSurfaceClicked({
@@ -245,6 +246,9 @@ const MoneyTransferSheetContent = () => {
     });
     isOpeningBankWithdrawRef.current = true;
     setIsOpeningBankWithdraw(true);
+    AccessibilityInfo.announceForAccessibility(
+      strings('virtual_bank_account.loading_accessibility_label'),
+    );
     const destination = await resolveBankWithdrawDestination(() =>
       store.getState(),
     );
@@ -316,8 +320,14 @@ const MoneyTransferSheetContent = () => {
         });
       },
       labelBadge: isOpeningBankWithdraw ? (
-        <Spinner testID={MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_LOADING} />
+        <Spinner
+          testID={MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_LOADING}
+          accessibilityLabel={strings(
+            'virtual_bank_account.loading_accessibility_label',
+          )}
+        />
       ) : undefined,
+      busy: isOpeningBankWithdraw,
       disabled: !isBankWithdrawEnabled,
       comingSoon: !isBankWithdrawEnabled,
     },
