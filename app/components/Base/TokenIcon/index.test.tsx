@@ -83,6 +83,14 @@ describe('TokenIcon', () => {
       },
     );
 
+    it('keeps the symbol fallback for a non-ETK ticker on WebChain', () => {
+      const { getByText } = render(
+        <TokenIcon symbol="DAI" nativeChainId="0xf4241" />,
+      );
+
+      expect(getByText('D')).toBeOnTheScreen();
+    });
+
     it('renders RemoteImage for ETH symbol', () => {
       const { getByTestId } = render(
         <TokenIcon symbol="ETH" testID="token-icon" />,
