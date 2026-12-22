@@ -5,6 +5,8 @@ export const MoneyTransferSheetTestIds = {
   PREDICTIONS_ACCOUNT_OPTION: 'money-transfer-sheet-predictions-account',
   SEND_EXTERNAL_ROW: 'money-transfer-sheet-send-external',
   WITHDRAW_TO_BANK_ROW: 'money-transfer-sheet-withdraw-to-bank',
+  WITHDRAW_TO_BANK_LOADING: 'money-transfer-sheet-withdraw-to-bank-loading',
+  CLOSE_BUTTON: 'money-transfer-sheet-close-button',
 } as const;
 
 export const MusdRescueSendSheetTestIds = {

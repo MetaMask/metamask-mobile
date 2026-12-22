@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, within } from '@testing-library/react-native';
+import { fireEvent, waitFor, within } from '@testing-library/react-native';
 import BigNumber from 'bignumber.js';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import MoneyTransferSheet from './MoneyTransferSheet';
@@ -19,13 +19,15 @@ import {
 } from '../../constants/moneyEvents';
 import { selectMoneyAccountAccessBlockReason } from '../../selectors/visibility';
 import {
-  openBankWithdrawEntry,
+  navigateToBankWithdraw,
+  resolveBankWithdrawDestination,
   selectBankWithdrawEntryVisibility,
 } from '../../../Ramp/Views/BankWithdraw/bankWithdrawEntry';
 
 jest.mock('../../../Ramp/Views/BankWithdraw/bankWithdrawEntry', () => ({
   selectBankWithdrawEntryVisibility: jest.fn(() => 'coming-soon'),
-  openBankWithdrawEntry: jest.fn(),
+  navigateToBankWithdraw: jest.fn(),
+  resolveBankWithdrawDestination: jest.fn(async () => ({ to: 'accounts' })),
 }));
 
 const mockTrackBottomSheetViewed = jest.fn();
@@ -276,7 +278,7 @@ describe('MoneyTransferSheet', () => {
       ).toBeDisabled();
       expect(mockOnCloseBottomSheet).not.toHaveBeenCalled();
       expect(mockTrackSurfaceClicked).not.toHaveBeenCalled();
-      expect(openBankWithdrawEntry).not.toHaveBeenCalled();
+      expect(resolveBankWithdrawDestination).not.toHaveBeenCalled();
     });
 
     describe('when enabled', () => {
@@ -296,7 +298,7 @@ describe('MoneyTransferSheet', () => {
         ).not.toBeOnTheScreen();
       });
 
-      it('closes the sheet, then opens the withdrawal', () => {
+      it('closes the sheet, then opens the destination', async () => {
         let closeCallback: (() => void) | undefined;
         mockOnCloseBottomSheet.mockImplementationOnce((cb?: () => void) => {
           closeCallback = cb;
@@ -307,13 +309,16 @@ describe('MoneyTransferSheet', () => {
           getByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW),
         );
 
-        expect(mockOnCloseBottomSheet).toHaveBeenCalledTimes(1);
-        expect(openBankWithdrawEntry).not.toHaveBeenCalled();
+        await waitFor(() =>
+          expect(mockOnCloseBottomSheet).toHaveBeenCalledTimes(1),
+        );
+        expect(navigateToBankWithdraw).not.toHaveBeenCalled();
 
         closeCallback?.();
 
-        expect(openBankWithdrawEntry).toHaveBeenCalledWith(
+        expect(navigateToBankWithdraw).toHaveBeenCalledWith(
           expect.objectContaining({ navigate: mockNavigate }),
+          { to: 'accounts' },
         );
       });
 

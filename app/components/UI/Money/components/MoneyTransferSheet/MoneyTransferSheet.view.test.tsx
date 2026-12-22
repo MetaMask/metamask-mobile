@@ -1,5 +1,5 @@
 import '../../../../../../tests/component-view/mocks';
-import { fireEvent, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import Engine from '../../../../../core/Engine';
 import Routes from '../../../../../constants/navigation/Routes';
 import { describeForPlatforms } from '../../../../../../tests/component-view/platform';
@@ -359,5 +359,66 @@ describeForPlatforms('MoneyTransferSheet withdraw to bank', () => {
         view.getByTestId(getRouteProbeTestId(Routes.RAMP.BANK_WITHDRAW)),
       ).toBeOnTheScreen(),
     );
+  });
+
+  describe('while the withdraw state loads', () => {
+    let finishLoad: () => Promise<void>;
+
+    beforeEach(() => {
+      jest
+        .mocked(Engine.context.RampsController.loadWithdrawalState)
+        .mockImplementationOnce(
+          async () =>
+            await new Promise((resolve) => {
+              finishLoad = async () =>
+                await act(async () => resolve({ skipped: false, failed: [] }));
+            }),
+        );
+    });
+
+    it('keeps the sheet open with a loading row, then opens the withdrawal', async () => {
+      const view = await openTransferSheet({ offrampUsd: true, hasVba: true });
+
+      fireEvent.press(
+        view.getByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW),
+      );
+
+      await view.findByTestId(
+        MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_LOADING,
+      );
+      expect(
+        view.queryByTestId(getRouteProbeTestId(Routes.RAMP.BANK_WITHDRAW)),
+      ).not.toBeOnTheScreen();
+
+      await finishLoad();
+
+      await waitFor(() =>
+        expect(
+          view.getByTestId(getRouteProbeTestId(Routes.RAMP.BANK_WITHDRAW)),
+        ).toBeOnTheScreen(),
+      );
+    });
+
+    it('stays put when the sheet is closed before the load ends', async () => {
+      const view = await openTransferSheet({ offrampUsd: true, hasVba: true });
+      fireEvent.press(
+        view.getByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW),
+      );
+      await view.findByTestId(
+        MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_LOADING,
+      );
+
+      fireEvent.press(view.getByTestId(MoneyTransferSheetTestIds.CLOSE_BUTTON));
+      await waitFor(() =>
+        expect(
+          view.queryByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW),
+        ).not.toBeOnTheScreen(),
+      );
+      await finishLoad();
+
+      expect(
+        view.queryByTestId(getRouteProbeTestId(Routes.RAMP.BANK_WITHDRAW)),
+      ).not.toBeOnTheScreen();
+    });
   });
 });

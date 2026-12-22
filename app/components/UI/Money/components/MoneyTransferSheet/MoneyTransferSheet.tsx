@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { useSelector } from 'react-redux';
+import { useSelector, useStore } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
+import type { RootState } from '../../../../../reducers';
 import {
   BottomSheet,
   IconName,
+  Spinner,
   Text,
   TextVariant,
   type BottomSheetRef,
@@ -41,7 +43,8 @@ import { useMoneyAccountAccessRedirect } from '../../hooks/useMoneyAccountAvaila
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 import {
-  openBankWithdrawEntry,
+  navigateToBankWithdraw,
+  resolveBankWithdrawDestination,
   selectBankWithdrawEntryVisibility,
 } from '../../../Ramp/Views/BankWithdraw/bankWithdrawEntry';
 
@@ -49,6 +52,7 @@ type TransferAction = 'withdraw' | 'perps' | 'predict' | 'rescueSend';
 
 const MoneyTransferSheetContent = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
+  const store = useStore<RootState>();
   const isBankWithdrawEnabled =
     useSelector(selectBankWithdrawEntryVisibility) === 'enabled';
   const sheetRef = useRef<BottomSheetRef>(null);
@@ -142,8 +146,22 @@ const MoneyTransferSheetContent = () => {
   // state asynchronously and closing the sheet unmounts us, so when something is
   // pending we stay mounted and defer the close+navigate (see effect) instead of
   // letting it race the unmount.
+  const isOpeningBankWithdrawRef = useRef(false);
+  const [isOpeningBankWithdraw, setIsOpeningBankWithdraw] = useState(false);
+  const cancelBankWithdraw = useCallback(() => {
+    isOpeningBankWithdrawRef.current = false;
+    setIsOpeningBankWithdraw(false);
+  }, []);
+  useEffect(
+    () => () => {
+      isOpeningBankWithdrawRef.current = false;
+    },
+    [],
+  );
+
   const startAction = useCallback(
     (action: TransferAction) => {
+      cancelBankWithdraw();
       if (hasPendingTransaction) {
         rejectPendingTransactions();
         setDeferredAction(action);
@@ -151,7 +169,7 @@ const MoneyTransferSheetContent = () => {
       }
       closeAndStart(action);
     },
-    [hasPendingTransaction, closeAndStart],
+    [cancelBankWithdraw, hasPendingTransaction, closeAndStart],
   );
 
   useEffect(() => {
@@ -216,17 +234,32 @@ const MoneyTransferSheetContent = () => {
     startAction('rescueSend');
   }, [startAction, trackSurfaceClicked]);
 
-  const handleWithdrawToBank = useCallback(() => {
+  const handleWithdrawToBank = useCallback(async () => {
+    if (isOpeningBankWithdrawRef.current) {
+      return;
+    }
     trackSurfaceClicked({
       component_name:
         COMPONENT_NAMES.MONEY_TRANSFER_MONEY_SHEET_WITHDRAW_TO_BANK,
       redirect_target: SCREEN_NAMES.BANK_WITHDRAW,
     });
-    // Close first: pushed over the open sheet, iOS adds a second top inset.
-    sheetRef.current?.onCloseBottomSheet(() => {
-      openBankWithdrawEntry(navigation);
-    });
-  }, [navigation, trackSurfaceClicked]);
+    isOpeningBankWithdrawRef.current = true;
+    setIsOpeningBankWithdraw(true);
+    const destination = await resolveBankWithdrawDestination(() =>
+      store.getState(),
+    );
+    // Dropped when the sheet was closed or another row was picked meanwhile.
+    if (!isOpeningBankWithdrawRef.current) {
+      return;
+    }
+    cancelBankWithdraw();
+    if (destination) {
+      // Close first: pushed over the open sheet, iOS adds a second top inset.
+      sheetRef.current?.onCloseBottomSheet(() => {
+        navigateToBankWithdraw(navigation, destination);
+      });
+    }
+  }, [cancelBankWithdraw, navigation, store, trackSurfaceClicked]);
 
   const options: MoneySheetOption[] = [
     {
@@ -274,7 +307,17 @@ const MoneyTransferSheetContent = () => {
       label: strings('money.transfer_sheet.bank_withdraw'),
       icon: IconName.Bank,
       testID: MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW,
-      onPress: handleWithdrawToBank,
+      onPress: () => {
+        handleWithdrawToBank().catch((error: Error) => {
+          Logger.error(
+            error,
+            '[MoneyTransferSheet] Opening bank withdrawal failed',
+          );
+        });
+      },
+      labelBadge: isOpeningBankWithdraw ? (
+        <Spinner testID={MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_LOADING} />
+      ) : undefined,
       disabled: !isBankWithdrawEnabled,
       comingSoon: !isBankWithdrawEnabled,
     },
@@ -295,7 +338,11 @@ const MoneyTransferSheetContent = () => {
     >
       <BottomSheetHeaderGlass
         isGlass={isGlassHeader}
-        onClose={() => sheetRef.current?.onCloseBottomSheet()}
+        onClose={() => {
+          cancelBankWithdraw();
+          sheetRef.current?.onCloseBottomSheet();
+        }}
+        closeButtonProps={{ testID: MoneyTransferSheetTestIds.CLOSE_BUTTON }}
       >
         <Text variant={TextVariant.HeadingSm}>
           {strings('money.transfer_sheet.move_title')}

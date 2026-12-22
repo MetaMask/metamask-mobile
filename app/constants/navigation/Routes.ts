@@ -577,6 +577,7 @@ const Routes = {
       MFA_SETTING_UP_SHEET: 'MoneyMfaSettingUpSheet',
       MFA_TURN_OFF_SHEET: 'MoneyMfaTurnOffSheet',
       BANK_WITHDRAW_RECIPIENT_SHEET: 'MoneyBankWithdrawRecipientSheet',
+      BANK_WITHDRAW_UNAVAILABLE_SHEET: 'MoneyBankWithdrawUnavailableSheet',
     },
   },
   FULL_SCREEN_CONFIRMATIONS: {
