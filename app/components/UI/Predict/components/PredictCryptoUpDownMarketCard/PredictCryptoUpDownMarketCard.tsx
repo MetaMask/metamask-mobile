@@ -63,7 +63,7 @@ import {
   getVariant,
   resolveCryptoTargetPrice,
 } from '../../utils/cryptoUpDown';
-import { formatPrice } from '../../utils/format';
+import { formatCents, formatPrice } from '../../utils/format';
 import {
   getCurrentSeriesWindowMs,
   formatSeriesMarketCountdown,
@@ -197,13 +197,6 @@ const getTokenByTitle = (
   outcome?.tokens.find(
     (token) => token.title.toLowerCase() === title.toLowerCase(),
   ) ?? outcome?.tokens[fallbackIndex];
-
-const formatCents = (price?: number) => {
-  if (typeof price !== 'number' || !Number.isFinite(price)) {
-    return '--';
-  }
-  return `${Math.round(price * 100)}¢`;
-};
 
 const clamp = (value: number, min: number, max: number) =>
   Math.min(Math.max(value, min), max);
@@ -1033,7 +1026,7 @@ const OutcomeButtons = React.memo(
             fontWeight={FontWeight.Medium}
             color={TextColor.SuccessDefault}
           >
-            Up · {formatCents(upPrice)}
+            Up · {upPrice === undefined ? '--' : formatCents(upPrice)}
           </Text>
         </ButtonBase>
         <ButtonBase
@@ -1047,7 +1040,7 @@ const OutcomeButtons = React.memo(
             fontWeight={FontWeight.Medium}
             color={TextColor.ErrorDefault}
           >
-            Down · {formatCents(downPrice)}
+            Down · {downPrice === undefined ? '--' : formatCents(downPrice)}
           </Text>
         </ButtonBase>
       </>
