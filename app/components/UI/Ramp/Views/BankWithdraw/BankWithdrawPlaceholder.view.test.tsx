@@ -6,7 +6,6 @@ import {
   renderBankWithdrawPlaceholder,
 } from '../../../../../../tests/component-view/renderers/bankWithdraw';
 import { describeForPlatforms } from '../../../../../../tests/component-view/platform';
-import { BankWithdrawPlaceholderTestIds } from './BankWithdrawPlaceholder.testIds';
 
 describeForPlatforms('BankWithdrawPlaceholder', () => {
   it('shows the withdraw title and that the step is coming soon', async () => {
@@ -21,13 +20,11 @@ describeForPlatforms('BankWithdrawPlaceholder', () => {
   });
 
   it('leaves the withdraw screen when the back button is pressed', async () => {
-    const { findByTestId, getByTestId, queryByText } =
+    const { findByLabelText, getByTestId, queryByText } =
       renderBankWithdrawPlaceholder();
 
     fireEvent.press(getByTestId(BankWithdrawRendererTestIds.OPEN_WITHDRAW));
-    fireEvent.press(
-      await findByTestId(BankWithdrawPlaceholderTestIds.BACK_BUTTON),
-    );
+    fireEvent.press(await findByLabelText(strings('navigation.back')));
 
     await waitFor(() =>
       expect(queryByText(strings('bank_withdraw.title'))).not.toBeOnTheScreen(),
