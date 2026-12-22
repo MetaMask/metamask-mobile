@@ -1132,7 +1132,7 @@ describe('useEventsWithLiveData', () => {
       ...eventA.sports,
       game: {
         ...eventA.sports.game,
-        status: 'final' as const,
+        status: 'completed' as const,
         score: { away: '21', home: '14' },
         observedAt: '2026-09-08T13:05:00.000Z' as PredictTimestamp,
       },
@@ -1140,7 +1140,7 @@ describe('useEventsWithLiveData', () => {
     rerender({ events: [{ ...eventA, sports: refreshedSports }] });
 
     expect(result.current[0].sports).toBe(refreshedSports);
-    expect(result.current[0].sports?.game?.status).toBe('final');
+    expect(result.current[0].sports?.game?.status).toBe('completed');
     expect(result.current[0].sports?.game?.score).toEqual({
       away: '21',
       home: '14',
