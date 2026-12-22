@@ -30,7 +30,7 @@ describeForPlatforms('BankWithdrawPlaceholder', () => {
     );
 
     await waitFor(() =>
-      expect(queryByText(strings('bank_withdraw.title'))).toBeNull(),
+      expect(queryByText(strings('bank_withdraw.title'))).not.toBeOnTheScreen(),
     );
   });
 });
