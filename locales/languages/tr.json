@@ -10947,7 +10947,8 @@
       "perps_account": "Perps hesabı",
       "predictions_account": "Tahminler hesabı",
       "send_external": "Harici adres",
-      "back_to_account": "Back to account"
+      "back_to_account": "Back to account",
+      "withdraw_to_bank": "Banka hesabı"
     },
     "musd_rescue_send": {
       "title": "Gönder",

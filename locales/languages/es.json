@@ -10947,7 +10947,8 @@
       "perps_account": "Cuenta de Perps",
       "predictions_account": "Cuenta de Predicciones",
       "send_external": "Dirección externa",
-      "back_to_account": "Back to account"
+      "back_to_account": "Back to account",
+      "withdraw_to_bank": "Cuenta bancaria"
     },
     "musd_rescue_send": {
       "title": "Enviar",

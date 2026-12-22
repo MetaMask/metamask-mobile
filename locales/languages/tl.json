@@ -10947,7 +10947,8 @@
       "perps_account": "Perps account",
       "predictions_account": "Account sa Predictions",
       "send_external": "Panlabas na address",
-      "back_to_account": "Back to account"
+      "back_to_account": "Back to account",
+      "withdraw_to_bank": "Bank account"
     },
     "musd_rescue_send": {
       "title": "Ipadala",

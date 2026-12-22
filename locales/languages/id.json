@@ -10947,7 +10947,8 @@
       "perps_account": "Akun perp",
       "predictions_account": "Akun Predictions",
       "send_external": "Alamat eksternal",
-      "back_to_account": "Back to account"
+      "back_to_account": "Back to account",
+      "withdraw_to_bank": "Rekening bank"
     },
     "musd_rescue_send": {
       "title": "Kirim",

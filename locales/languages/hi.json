@@ -10947,7 +10947,8 @@
       "perps_account": "पर्प्स अकाउंट",
       "predictions_account": "प्रेडिक्शंस अकाउंट",
       "send_external": "बाहरी पता",
-      "back_to_account": "Back to account"
+      "back_to_account": "Back to account",
+      "withdraw_to_bank": "बैंक अकाउंट"
     },
     "musd_rescue_send": {
       "title": "भेजें",

@@ -10947,7 +10947,8 @@
       "perps_account": "Tài khoản hợp đồng vĩnh cửu",
       "predictions_account": "Tài khoản dự đoán",
       "send_external": "Địa chỉ bên ngoài",
-      "back_to_account": "Back to account"
+      "back_to_account": "Back to account",
+      "withdraw_to_bank": "Tài khoản ngân hàng"
     },
     "musd_rescue_send": {
       "title": "Gửi",

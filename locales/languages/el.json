@@ -10947,7 +10947,8 @@
       "perps_account": "Λογαριασμός Perps",
       "predictions_account": "Λογαριασμός προβλέψεων",
       "send_external": "Εξωτερική διεύθυνση",
-      "back_to_account": "Back to account"
+      "back_to_account": "Back to account",
+      "withdraw_to_bank": "Τραπεζικός λογαριασμός"
     },
     "musd_rescue_send": {
       "title": "Αποστολή",

@@ -10947,7 +10947,8 @@
       "perps_account": "무기한 선물 계정",
       "predictions_account": "예측 계정",
       "send_external": "외부 주소",
-      "back_to_account": "Back to account"
+      "back_to_account": "Back to account",
+      "withdraw_to_bank": "은행 계좌"
     },
     "musd_rescue_send": {
       "title": "전송",

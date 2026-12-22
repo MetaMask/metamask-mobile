@@ -10947,7 +10947,8 @@
       "perps_account": "Счет перпов",
       "predictions_account": "Счет прогнозов",
       "send_external": "Внешний адрес",
-      "back_to_account": "Back to account"
+      "back_to_account": "Back to account",
+      "withdraw_to_bank": "Банковский счет"
     },
     "musd_rescue_send": {
       "title": "Отправить",
