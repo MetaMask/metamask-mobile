@@ -31,6 +31,7 @@ const BankWithdrawPlaceholder = () => {
         onBack={navigation.goBack}
         backButtonProps={{
           testID: BankWithdrawPlaceholderTestIds.BACK_BUTTON,
+          accessibilityLabel: strings('navigation.back'),
         }}
         includesTopInset
       />
