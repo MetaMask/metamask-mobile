@@ -490,7 +490,7 @@ describe('MoneyModalStack', () => {
       queryByTestId(
         `money-screen-${Routes.MONEY.MODALS.BANK_WITHDRAW_RECIPIENT_SHEET}`,
       ),
-    ).toBeNull();
+    ).not.toBeOnTheScreen();
   });
 });
 
