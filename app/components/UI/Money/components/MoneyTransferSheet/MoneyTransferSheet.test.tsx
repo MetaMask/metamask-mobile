@@ -260,7 +260,7 @@ describe('MoneyTransferSheet', () => {
       expect(
         within(
           getByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW),
-        ).getByText(strings('money.transfer_sheet.withdraw_to_bank_v2')),
+        ).getByText(strings('money.transfer_sheet.bank_withdraw')),
       ).toBeOnTheScreen();
     });
 

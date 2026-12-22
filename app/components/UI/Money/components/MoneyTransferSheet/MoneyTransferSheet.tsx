@@ -271,7 +271,7 @@ const MoneyTransferSheetContent = () => {
         ]
       : []),
     {
-      label: strings('money.transfer_sheet.withdraw_to_bank_v2'),
+      label: strings('money.transfer_sheet.bank_withdraw'),
       icon: IconName.Bank,
       testID: MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW,
       onPress: handleWithdrawToBank,
