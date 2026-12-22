@@ -189,6 +189,7 @@ import Membership from '../../Views/ProHub/screens/Membership';
 import Earned from '../../Views/ProHub/screens/Earned';
 import CancelMembership from '../../Views/ProHub/screens/CancelMembership';
 import WithdrawFromContract from '../../Views/ProHub/screens/WithdrawFromContract';
+import WithdrawalReceipt from '../../Views/ProHub/screens/WithdrawalReceipt';
 import {
   MembershipValue,
   MoneyEarnings,
@@ -1390,6 +1391,10 @@ const AppFlow = () => {
         <NativeStack.Screen
           name={Routes.PRO_HUB.WITHDRAW_FROM_CONTRACT}
           component={WithdrawFromContract}
+        />
+        <NativeStack.Screen
+          name={Routes.PRO_HUB.WITHDRAWAL_RECEIPT}
+          component={WithdrawalReceipt}
         />
         <NativeStack.Screen
           name={Routes.PRO_HUB.MEMBERSHIP_VALUE}

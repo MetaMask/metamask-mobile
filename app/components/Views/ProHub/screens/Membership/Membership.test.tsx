@@ -29,6 +29,18 @@ const mockLoggerError = jest.fn();
 const mockUseProHubTotalEarnings = jest.fn();
 const BILLING_PORTAL_URL = 'https://billing.stripe.com/p/session/test';
 
+const mockUseRefundEligibility = jest.fn();
+const mockTrackWithdrawEvent = jest.fn();
+
+jest.mock('../../hooks/useRefundEligibility', () => ({
+  useRefundEligibility: () => mockUseRefundEligibility(),
+}));
+
+jest.mock('../../hooks/useWithdrawAnalytics', () => ({
+  ...jest.requireActual('../../hooks/useWithdrawAnalytics'),
+  useWithdrawAnalytics: () => ({ trackWithdrawEvent: mockTrackWithdrawEvent }),
+}));
+
 jest.mock('../../hooks/useProHubTotalEarnings', () => ({
   useProHubTotalEarnings: () => mockUseProHubTotalEarnings(),
 }));
@@ -139,6 +151,9 @@ const renderMembership = (
 describe('Membership', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockUseRefundEligibility.mockReturnValue({
+      data: { eligible: true, windowEndsAt: null },
+    });
     mockGoBack = jest.fn();
     mockNavigate = jest.fn();
     mockUnCancelSubscription.mockResolvedValue(undefined);
@@ -431,6 +446,32 @@ describe('Membership', () => {
           strings('pro_hub.membership.withdraw_from_contract_description'),
         ),
       );
+    });
+
+    it('hides the withdraw row when the user is not eligible', () => {
+      mockUseRefundEligibility.mockReturnValue({
+        data: { eligible: false, windowEndsAt: null },
+      });
+      const { queryByTestId } = renderMembership();
+
+      expect(
+        queryByTestId(MembershipTestIds.WITHDRAW_FROM_CONTRACT_ROW),
+      ).toBeNull();
+    });
+
+    it('hides the withdraw row while eligibility is not loaded', () => {
+      mockUseRefundEligibility.mockReturnValue({ data: undefined });
+      const { queryByTestId } = renderMembership();
+
+      expect(
+        queryByTestId(MembershipTestIds.WITHDRAW_FROM_CONTRACT_ROW),
+      ).toBeNull();
+    });
+
+    it('tracks that the withdraw row was viewed', () => {
+      renderMembership();
+
+      expect(mockTrackWithdrawEvent).toHaveBeenCalledWith('row_viewed', {});
     });
 
     it('navigates to WithdrawFromContract when pressing the withdraw row', () => {

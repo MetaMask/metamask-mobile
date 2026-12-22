@@ -306,6 +306,23 @@ export const selectProSubscriptionEnabled = createSelector(
   },
 );
 
+/** Remote flag key for the Orange "Withdraw from contract" (refund) flow. */
+export const MONEY_ACCOUNT_REFUND_FLAG_KEY = 'moneyAccountRefund' as const;
+
+/**
+ * Gates the Orange withdrawal (refund) flow. Version-gated:
+ * `{ enabled, minimumVersion }`. Off when the flag is missing or invalid.
+ */
+export const selectMoneyAccountRefundEnabled = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags): boolean => {
+    const flag = remoteFeatureFlags?.[
+      MONEY_ACCOUNT_REFUND_FLAG_KEY
+    ] as unknown as VersionGatedFeatureFlag | undefined;
+    return validatedVersionGatedFeatureFlag(flag) ?? false;
+  },
+);
+
 export const MONEY_ACCOUNT_DEPOSIT_QUOTE_PIPELINE_FLAG_KEY =
   'moneyAccountDepositQuotePipeline' as const;
 

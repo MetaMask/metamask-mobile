@@ -83,6 +83,9 @@ export const getCancellationTiming = (
 export const POST_CANCELLATION_PRO_HUB_SOURCE =
   'pro_subscription_cancellation_success' as const;
 
+export const POST_WITHDRAWAL_PRO_HUB_SOURCE =
+  'pro_subscription_withdrawal_success' as const;
+
 const PRO_FLOW_ROUTE_NAMES = new Set<string>([
   Routes.PRO_SUBSCRIPTION.ROOT,
   ...Object.values(Routes.PRO_HUB),
@@ -130,12 +133,13 @@ const getPostCancellationOriginRoutes = (
  */
 export const buildPostCancellationResetState = (
   state: NavigationState,
+  source: string = POST_CANCELLATION_PRO_HUB_SOURCE,
 ): PartialState<NavigationState> => {
   const routes = [
     ...getPostCancellationOriginRoutes(state),
     {
       name: Routes.PRO_HUB.ROOT,
-      params: { source: POST_CANCELLATION_PRO_HUB_SOURCE },
+      params: { source },
     },
   ];
 

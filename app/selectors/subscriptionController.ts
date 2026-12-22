@@ -9,6 +9,7 @@ import {
   type CachedLastSelectedPaymentMethod,
   type ProductType,
   type Subscription,
+  type SubscriptionRefund,
   type SubscriptionBenefitsState,
   type SubscriptionControllerState,
 } from '@metamask/subscription-controller';
@@ -334,3 +335,16 @@ export const selectIsMoneyAccountPlusAnnual = createSelector(
   (subscription): boolean =>
     subscription?.interval === RECURRING_INTERVALS.year,
 );
+
+/**
+ * Selects the refund of the displayed Money Account Plus subscription.
+ * A withdrawn subscription can move from `subscriptions` to
+ * `lastSubscription`, and the displayed selector checks both.
+ *
+ * @param state - The root Redux state.
+ * @returns The refund, or undefined when the subscription has none.
+ */
+export const selectMoneyAccountPlusRefund = (
+  state: RootState,
+): SubscriptionRefund | undefined =>
+  selectDisplayedMoneyAccountPlusSubscription(state)?.refund ?? undefined;

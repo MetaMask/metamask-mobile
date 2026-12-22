@@ -19,6 +19,10 @@ export const WithdrawFromContractTestIds = {
   KEEP_ORANGE_BUTTON: 'withdraw-keep-orange-button',
   // Step 4: Confirmation screen
   CONFIRMATION_STEP: 'withdraw-confirmation-step',
-  DOWNLOAD_CONFIRMATION_BUTTON: 'withdraw-download-confirmation-button',
+  REFERENCE_VALUE: 'withdraw-reference-value',
+  COPY_REFERENCE_BUTTON: 'withdraw-copy-reference-button',
+  CONTACT_SUPPORT_LINK: 'withdraw-contact-support-link',
+  ERROR_MESSAGE: 'withdraw-error-message',
+  UNAVAILABLE: 'withdraw-unavailable',
   CLOSE_BUTTON: 'withdraw-close-button',
 } as const;

@@ -15361,6 +15361,16 @@
         "description": "Add funds to MetaMask Money to regain access to your benefits.",
         "action": "Add funds"
       },
+      "withdrawn": {
+        "title": "You withdrew from Orange",
+        "pending_description": "Your {{amount}} refund will reach MetaMask Money by {{date}}. Reference ID: {{reference}}",
+        "pending_description_no_date": "Your {{amount}} refund will reach MetaMask Money soon. Reference ID: {{reference}}",
+        "succeeded_description": "Your {{amount}} refund was sent to MetaMask Money.",
+        "failed_title": "We couldn't send your refund",
+        "failed_description": "Your {{amount}} refund didn't go through. Contact support.",
+        "details_action": "See details",
+        "support_action": "Contact support"
+      },
       "cancelled": {
         "title": "Your membership is canceled",
         "description": "Renew before {{date}} to continue receiving {{rate}} APY, 3% mUSD back, and more.",
@@ -15450,12 +15460,19 @@
       "received_label": "Received",
       "subscription_withdrawn_label": "Subscription withdrawn",
       "refund_label": "Refund",
-      "refund_value": "{{amount}} to MetaMask Money within 14 days",
+      "refund_value": "{{amount}} to MetaMask Money by {{date}}",
+      "refund_value_no_date": "{{amount}} to MetaMask Money within 14 days",
       "benefits_ended_label": "Benefits ended",
       "contracting_entity_label": "Contracting entity",
       "contracting_entity_value": "Consensys Software Inc.",
       "questions_label": "Questions?",
-      "download_confirmation": "Download confirmation",
+      "reference_label": "Reference ID",
+      "copy_reference": "Copy reference ID",
+      "reference_copied": "Reference ID copied",
+      "amount_changed": "The refund amount changed to {{amount}}. Review it and confirm again.",
+      "not_eligible": "You can no longer withdraw from this contract.",
+      "withdraw_failed": "We couldn't withdraw you from Orange. Try again.",
+      "unavailable": "Withdrawal isn't available right now.",
       "close": "Close"
     },
     "cancel_membership": {
@@ -15486,6 +15503,7 @@
     "title": "MetaMask Orange",
     "join_pro": "Upgrade",
     "join_error": "We couldn't start your Orange membership. Try again.",
+    "join_error_refund_limit": "You can't join again because you already used your refunds.",
     "join_error_geo_blocked": "MetaMask Orange isn't available in your location, so we couldn't start your membership.",
     "join_error_feature_disabled": "MetaMask Orange isn't available right now, so we couldn't start your membership.",
     "join_orange": "Join MetaMask Orange",
