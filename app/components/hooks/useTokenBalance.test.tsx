@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import BN4 from 'bnjs4';
 
 import useTokenBalance from './useTokenBalance';
@@ -157,5 +157,49 @@ describe('useTokenBalance', () => {
 
     expect(result.current[0]).toBe(balance);
     expect(getERC20BalanceOf).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a stale balance when the network client changes', async () => {
+    const staleBalance = new BN4('1');
+    const freshBalance = new BN4('2');
+    let resolveStale: (balance: BN4) => void = () => undefined;
+    let resolveFresh: (balance: BN4) => void = () => undefined;
+    getERC20BalanceOf
+      .mockImplementationOnce(
+        () =>
+          new Promise<BN4>((resolve) => {
+            resolveStale = resolve;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<BN4>((resolve) => {
+            resolveFresh = resolve;
+          }),
+      );
+
+    const { result, rerender } = renderHook(
+      ({ networkClientId }) =>
+        useTokenBalance(TOKEN_ADDRESS, USER_ADDRESS, networkClientId),
+      { initialProps: { networkClientId: '0x1' } },
+    );
+
+    rerender({ networkClientId: '0x89' });
+
+    await act(async () => {
+      resolveFresh(freshBalance);
+    });
+    await waitFor(() => {
+      expect(result.current[0]).toBe(freshBalance);
+    });
+
+    await act(async () => {
+      resolveStale(staleBalance);
+    });
+
+    expect(result.current[0]).toBe(freshBalance);
+    expect(result.current[1]).toBe(false);
+    expect(result.current[2]).toBe(false);
+    expect(getERC20BalanceOf).toHaveBeenCalledTimes(2);
   });
 });

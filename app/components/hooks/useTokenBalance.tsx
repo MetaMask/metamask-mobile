@@ -28,14 +28,32 @@ const useTokenBalance = (
   const { AssetsContractController }: any = Engine.context;
 
   useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(false);
     AssetsContractController.getERC20BalanceOf(
       requestedTokenAddress,
       userCurrentAddress,
       networkClientId,
     )
-      .then((balance: BN4) => setTokenBalance(balance))
-      .catch(() => setError(true))
-      .finally(() => setLoading(false));
+      .then((balance: BN4) => {
+        if (!cancelled) {
+          setTokenBalance(balance);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setError(true);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [
     AssetsContractController,
     requestedTokenAddress,
