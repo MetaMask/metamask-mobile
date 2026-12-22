@@ -13,7 +13,7 @@ import {
 } from '../../../../../selectors/rampsController';
 import { selectVbaOfframpMarket } from '../VirtualBankAccount/vbaMarket';
 
-const PAYOUT_CURRENCIES: readonly string[] = ['USD', 'BRL'];
+const PAYOUT_CURRENCIES: ReadonlySet<string> = new Set(['USD', 'BRL']);
 
 /**
  * The payout currency of a withdrawal market, or undefined for a market whose
@@ -25,7 +25,7 @@ const PAYOUT_CURRENCIES: readonly string[] = ['USD', 'BRL'];
 export const getPayoutCurrency = (
   currency: string | undefined,
 ): NeoBankPayoutCurrency | undefined =>
-  currency && PAYOUT_CURRENCIES.includes(currency)
+  currency && PAYOUT_CURRENCIES.has(currency)
     ? (currency as NeoBankPayoutCurrency)
     : undefined;
 
