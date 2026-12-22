@@ -8,7 +8,8 @@ import {
   sumAmounts,
   type QuoteResponse,
 } from '@metamask/bridge-controller';
-import type { CaipChainId, Hex } from '@metamask/utils';
+import type { CaipChainId } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import { BridgeToken } from '../../types';
 import { useSelector } from 'react-redux';
 import { getGasFeesSponsoredNetworkEnabled } from '../../../../../selectors/featureFlagController/gasFeesSponsored';

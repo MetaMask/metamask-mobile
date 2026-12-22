@@ -1,6 +1,7 @@
 import React from 'react';
 import { useSelector } from 'react-redux';
 import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
+import { useUserLanguage } from '../hooks/useUserLanguage';
 import type { SocialFeedProps } from './SocialFeed.types';
 import SocialFeedContent from './SocialFeedContent';
 import SocialFeedVirtualized from './SocialFeedVirtualized';
@@ -9,7 +10,6 @@ export type {
   SocialFeedInlineRow,
   SocialFeedProps,
   SocialFeedRefreshHandle,
-  SocialFeedScrollMode,
 } from './SocialFeed.types';
 export {
   SOCIAL_FEED_NEXT_PAGE_TEST_ID,
@@ -25,13 +25,15 @@ export {
  */
 const SocialFeed: React.FC<SocialFeedProps> = (props) => {
   const enabled = useSelector(selectSocialLeaderboardEnabled);
+  const selectedUserLanguage = useUserLanguage();
+  const userLanguage = props.userLanguage ?? selectedUserLanguage;
   if (!enabled) {
     return null;
   }
   return props.scrollMode === 'virtualized' ? (
-    <SocialFeedVirtualized {...props} />
+    <SocialFeedVirtualized {...props} userLanguage={userLanguage} />
   ) : (
-    <SocialFeedContent {...props} />
+    <SocialFeedContent {...props} userLanguage={userLanguage} />
   );
 };
 

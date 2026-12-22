@@ -15,6 +15,7 @@ const PerpsModifyActionSheet: React.FC<PerpsModifyActionSheetProps> = ({
   onClose,
   position,
   onActionSelect,
+  pendingAction,
   sheetRef,
   testID = PerpsModifyActionSheetSelectorsIDs.SHEET,
 }) => {
@@ -68,6 +69,7 @@ const PerpsModifyActionSheet: React.FC<PerpsModifyActionSheetProps> = ({
       title={strings('perps.modify.title')}
       options={actionOptions}
       onSelectAction={onActionSelect}
+      pendingAction={pendingAction}
       sheetRef={sheetRef}
       testID={testID}
     />

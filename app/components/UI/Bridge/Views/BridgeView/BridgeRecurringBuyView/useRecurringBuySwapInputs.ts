@@ -27,6 +27,8 @@ import { useSwitchTokens } from '../../../hooks/useSwitchTokens';
 import { normalizeSourceAmountToMaxLength } from '../../../utils/normalizeSourceAmountToMaxLength';
 import { useBridgeSession } from '../../../hooks/useBridgeSession';
 import { useEnsureSameChainDestToken } from '../../../hooks/useEnsureSameChainDestToken';
+import { useRecurringOrderMinAmount } from '../../../hooks/useRecurringOrderMinAmount';
+import { BridgeTabKey } from '../BridgeView.constants';
 
 export const useRecurringBuySwapInputs = () => {
   const dispatch = useDispatch();
@@ -65,6 +67,10 @@ export const useRecurringBuySwapInputs = () => {
     onSourceAmountChange: handleSourceAmountChange,
   });
   const { resetToTokenMode, syncFiatAmountToTokenAmount } = sourceAmountInput;
+  const recurringOrderMinAmount = useRecurringOrderMinAmount({
+    sourceToken,
+    sourceAmount,
+  });
 
   const { destTokenAmount, isLoading } = useBridgeQuoteDataContext();
   const { handleSwitchTokens } = useSwitchTokens();
@@ -72,7 +78,8 @@ export const useRecurringBuySwapInputs = () => {
   const isSourceNetworkGasSponsored = useIsNetworkGasSponsored(
     sourceToken?.chainId,
   );
-  const { latestSourceBalance } = useBridgeSession();
+  const { latestSourceBalance, renderedTab } = useBridgeSession();
+  const isRenderedTab = renderedTab === BridgeTabKey.Recurring;
 
   // Gas sponsorship only covers trades that stay on a single sponsored chain.
   const isQuoteSponsored =
@@ -94,11 +101,13 @@ export const useRecurringBuySwapInputs = () => {
   // Both pickers are restricted to EVM chains, so no destination address is
   // needed: that is only required for bridges involving a non-EVM chain.
   const hasValidBridgeInputs =
+    isRenderedTab &&
     !isHardwareWallet &&
     sourceAmount !== undefined &&
     sourceAmount !== '.' &&
     Boolean(sourceToken?.decimals) &&
-    Boolean(destToken);
+    Boolean(destToken) &&
+    !recurringOrderMinAmount.isBelowMinAmount;
 
   useEffect(() => {
     if (hasValidBridgeInputs) {
@@ -171,9 +180,10 @@ export const useRecurringBuySwapInputs = () => {
     handleSourceMaxPress,
     handleSourcePresetAmountSelect,
     handleSourceTokenPress,
-    isDestAmountLoading: isLoading,
+    isDestAmountLoading: isLoading && !recurringOrderMinAmount.isBelowMinAmount,
     isFlipDisabled: !sourceToken || !destToken || !isDestNetworkEnabled,
     isQuoteSponsored,
+    recurringOrderMinAmount,
     sourceAmount,
     sourceAmountInput,
     sourceToken,

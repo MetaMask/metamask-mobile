@@ -1,3 +1,8 @@
+import { installVenueProfileFixture } from '../../../../../tests/helpers/predict/venueProfile';
+import {
+  TEST_VENUE_PROFILE_RAW,
+  TEST_VENUE_PROFILE_V2_RAW,
+} from '../../../../../tests/fixtures/predict/venueProfiles';
 import SecureKeychain from '../../../../core/SecureKeychain';
 import Logger from '../../../../util/Logger';
 import {
@@ -11,8 +16,21 @@ import {
   listBundledAuthenticationProfiles,
   type VenueAuthenticationProfile,
 } from '../auth/venueAuthProfiles';
-import { resetVenueProfile } from '../auth/venueSigningProfiles';
+import { VENUE_SIGNING_LANES } from '../auth/venueProfileContract';
+import {
+  resolveVenueProfile,
+  venueProfileSha256,
+} from '../auth/venueSigningProfiles';
+import type { SigningProfilePin } from '../config/predictConfig';
+import { RemoteVenueProfileClient } from '../auth/RemoteVenueProfileClient';
+import { contentDigest } from '../auth/signing/deviceRequestSigner';
+import {
+  sendSigned,
+  VenueProfilePreviewExpiredError,
+} from '../adapters/remote/signedVenueCall';
 import { TemplateError } from '../auth/signing/profileTemplates';
+
+const DEMO_PROFILE_ID = VENUE_SIGNING_LANES.demo.v1ProfileId;
 
 jest.mock('../../../../util/Logger', () => ({
   __esModule: true,
@@ -132,7 +150,35 @@ const deferred = <T>() => {
   return { promise, resolve };
 };
 
+const updatedRaw = JSON.stringify({
+  ...JSON.parse(TEST_VENUE_PROFILE_RAW),
+  version: 2,
+});
+const installRefreshableVenueProfileFixture = () => {
+  const client = new RemoteVenueProfileClient({
+    baseUrl: 'https://predict.example',
+    clientVersion: 'test',
+    clientPlatform: 'ios',
+    fetch: jest.fn(),
+  });
+  const fetchProfile = jest
+    .spyOn(client, 'fetchProfile')
+    .mockImplementation(async ({ version }) =>
+      new TextEncoder().encode(
+        version === 1 ? TEST_VENUE_PROFILE_RAW : updatedRaw,
+      ),
+    );
+  const getPin = jest.fn((): SigningProfilePin | undefined => ({
+    id: DEMO_PROFILE_ID,
+    version: 1,
+    sha256: venueProfileSha256(TEST_VENUE_PROFILE_RAW),
+  }));
+  installVenueProfileFixture({ client, getPin });
+  return { fetchProfile, getPin };
+};
+
 beforeEach(() => {
+  installVenueProfileFixture();
   let ledger: string | null = null;
   mockGetDeviceKey.mockReset().mockReturnValue(DEVICE_PUBLIC_MATERIAL);
   mockSignDeviceKey.mockReset().mockResolvedValue(new Uint8Array(64).fill(7));
@@ -189,6 +235,17 @@ describe('PredictDeviceAuthService', () => {
 
     expect(mockEnsureDeviceKey).toHaveBeenCalledTimes(1);
     expect(mockGetA2t).toHaveBeenCalledTimes(1);
+  });
+
+  it('prepares authentication without an admitted venue signing profile', async () => {
+    installVenueProfileFixture({ cached: false });
+    const { service } = createService();
+    await expect(resolveVenueProfile()).resolves.toBeUndefined();
+
+    await expect(service.getA2t()).resolves.toBe('opaque-a2t');
+
+    expect(mockEnsureDeviceKey).toHaveBeenCalledTimes(1);
+    expect(mockSignDeviceKey).not.toHaveBeenCalled();
   });
 
   it('clears plaintext and skips issuance when disabled', async () => {
@@ -417,42 +474,182 @@ describe('PredictDeviceAuthService', () => {
 describe('PredictDeviceAuthService.signOperation', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    resetVenueProfile();
     mockEnsureDeviceKey.mockResolvedValue(DEVICE_PUBLIC_MATERIAL);
     mockGetA2t.mockResolvedValue('opaque-a2t');
   });
 
-  it('returns the envelope header plus the exact create_order body bytes', async () => {
-    const { service } = createService();
+  it.each([
+    [1, TEST_VENUE_PROFILE_RAW],
+    [2, TEST_VENUE_PROFILE_V2_RAW],
+  ] as const)(
+    'returns the envelope header plus the exact create_order body bytes for release pin v%s',
+    async (version, profileRaw) => {
+      installVenueProfileFixture({ profileRaw });
+      const { service } = createService();
 
-    const signed = await service.signOperation('order.place', {
+      const signed = await service.signOperation('order.place', {
+        inputs: {
+          marketId: 'MKT-1',
+          idempotencyKey: 'a1b2c3d4-1111-4222-8333-444455556666',
+          action: 'buy',
+          outcome: 'yes',
+          amountCents: 5000,
+        },
+        values: { count: '10.00', price: '0.5000' },
+        confirmed: true,
+      });
+
+      expect(signed).toBeDefined();
+      expect(signed?.header.name).toBe('Venue-Authorization');
+      // The header value is the base64 v1 envelope document.
+      expect(signed?.header.value).toEqual(expect.stringContaining('eyJ2Ijox'));
+      expect(signed?.idempotencyKey).toBe(
+        'a1b2c3d4-1111-4222-8333-444455556666',
+      );
+      const body = JSON.parse(signed?.body ?? '{}');
+      expect(body).toEqual({
+        ticker: 'MKT-1',
+        client_order_id: 'a1b2c3d4-1111-4222-8333-444455556666',
+        side: 'bid',
+        count: '10.00',
+        price: '0.5000',
+        time_in_force: 'immediate_or_cancel',
+        self_trade_prevention_type: 'taker_at_cross',
+        reduce_only: false,
+      });
+      const envelope = JSON.parse(
+        Buffer.from(signed?.header.value ?? '', 'base64url').toString('utf8'),
+      );
+      expect(envelope).toMatchObject({
+        profile: {
+          id: DEMO_PROFILE_ID,
+          version,
+          sha256: venueProfileSha256(profileRaw),
+        },
+        credential: {
+          a2t: 'opaque-a2t',
+          deviceKey: DEVICE_PUBLIC_MATERIAL.publicKey,
+          salt: DEVICE_PUBLIC_MATERIAL.salt,
+        },
+        signatures: [
+          {
+            signature: `kalshi=:${Buffer.from(
+              new Uint8Array(64).fill(7),
+            ).toString('base64')}:`,
+          },
+        ],
+      });
+      const signingBase = Buffer.from(
+        mockSignDeviceKey.mock.calls[0][0],
+      ).toString('utf8');
+      expect(signingBase).toContain(
+        `"content-digest": ${contentDigest(signed?.body ?? '')}`,
+      );
+      expect(signingBase).toContain(
+        `"idempotency-key": ${signed?.idempotencyKey}`,
+      );
+    },
+  );
+
+  it('signs the snapshot the confirmation sheet previewed', async () => {
+    const { service } = createService();
+    const input = {
       inputs: {
         marketId: 'MKT-1',
         idempotencyKey: 'a1b2c3d4-1111-4222-8333-444455556666',
-        action: 'buy',
-        outcome: 'yes',
+        action: 'buy' as const,
+        outcome: 'yes' as const,
         amountCents: 5000,
       },
       values: { count: '10.00', price: '0.5000' },
       confirmed: true,
+    };
+    const preview = await service.previewOperation('order.place', input);
+
+    await expect(
+      service.signOperation('order.place', {
+        ...input,
+        profile: preview?.profile,
+      }),
+    ).resolves.toBeDefined();
+  });
+
+  it('rejects a confirmed preview when a refresh replaces its profile', async () => {
+    const { getPin, fetchProfile } = installRefreshableVenueProfileFixture();
+    const { service } = createService();
+    const input = {
+      inputs: {
+        marketId: 'MKT-1',
+        idempotencyKey: 'a1b2c3d4-1111-4222-8333-444455556666',
+        action: 'buy' as const,
+        outcome: 'yes' as const,
+        amountCents: 5000,
+      },
+      values: { count: '10.00', price: '0.5000' },
+      confirmed: true,
+    };
+    const preview = await service.previewOperation('order.place', input);
+    expect(preview?.profile.version).toBe(1);
+    const response = {
+      status: 409,
+      code: 'venue_profile_update_required',
+      outcome: 'not_placed',
+    };
+    const send = jest.fn(async () => {
+      getPin.mockReturnValue({
+        id: DEMO_PROFILE_ID,
+        version: 2,
+        sha256: venueProfileSha256(updatedRaw),
+      });
+      return response;
     });
 
-    expect(signed).toBeDefined();
-    expect(signed?.header.name).toBe('Venue-Authorization');
-    // The header value is the base64 v1 envelope document.
-    expect(signed?.header.value).toEqual(expect.stringContaining('eyJ2Ijox'));
-    expect(signed?.idempotencyKey).toBe('a1b2c3d4-1111-4222-8333-444455556666');
-    const body = JSON.parse(signed?.body ?? '{}');
-    expect(body).toEqual({
-      ticker: 'MKT-1',
-      client_order_id: 'a1b2c3d4-1111-4222-8333-444455556666',
-      side: 'bid',
-      count: '10.00',
-      price: '0.5000',
-      time_in_force: 'immediate_or_cancel',
-      self_trade_prevention_type: 'taker_at_cross',
-      reduce_only: false,
-    });
+    await expect(
+      sendSigned(
+        {
+          signOperation: service.signOperation.bind(service),
+          invalidateSigningSession: service.invalidateA2t.bind(service),
+        },
+        'order.place',
+        { ...input, profile: preview?.profile },
+        send,
+        (reply) => reply,
+      ),
+    ).rejects.toBeInstanceOf(VenueProfilePreviewExpiredError);
+
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(mockSignDeviceKey).toHaveBeenCalledTimes(1);
+    expect(fetchProfile).toHaveBeenCalledWith(
+      expect.objectContaining({ version: 2 }),
+    );
+    await expect(resolveVenueProfile()).resolves.toMatchObject({ version: 2 });
+  });
+
+  it('refuses to sign figures from a different profile snapshot', async () => {
+    const { service } = createService();
+    const input = {
+      inputs: {
+        marketId: 'MKT-1',
+        idempotencyKey: 'a1b2c3d4-1111-4222-8333-444455556666',
+        action: 'buy' as const,
+        outcome: 'yes' as const,
+        amountCents: 5000,
+      },
+      values: { count: '10.00', price: '0.5000' },
+      confirmed: true,
+    };
+    const preview = await service.previewOperation('order.place', input);
+
+    await expect(
+      service.signOperation('order.place', {
+        ...input,
+        profile: {
+          version: (preview?.profile.version ?? 1) + 1,
+          sha256: preview?.profile.sha256 ?? '0'.repeat(64),
+        },
+      }),
+    ).rejects.toMatchObject({ name: 'TemplateError', rule: 'confirmation' });
+    expect(mockSignDeviceKey).not.toHaveBeenCalled();
   });
 
   it('signs exactly the profile payload: no field the profile does not render', async () => {
@@ -524,6 +721,54 @@ describe('PredictDeviceAuthService.signOperation', () => {
     },
   );
 
+  it.each([
+    [1, TEST_VENUE_PROFILE_RAW],
+    [2, TEST_VENUE_PROFILE_V2_RAW],
+  ] as const)(
+    'keeps the read challenge, profile and signature consistent in the envelope for release pin v%s',
+    async (version, profileRaw) => {
+      installVenueProfileFixture({ profileRaw });
+      const { service } = createService();
+      const requestId = 'a1b2c3d4-1111-4222-8333-444455556666';
+
+      const header = await service.signRead({
+        method: 'GET',
+        path: '/trade-api/v2/portfolio/orders',
+        query: 'limit=10',
+        requestId,
+      });
+
+      expect(header?.name).toBe('Venue-Authorization');
+      expect(header?.profileSha256).toBe(venueProfileSha256(profileRaw));
+      expect(
+        JSON.parse(
+          Buffer.from(header?.value ?? '', 'base64url').toString('utf8'),
+        ),
+      ).toMatchObject({
+        profile: {
+          id: DEMO_PROFILE_ID,
+          version,
+          sha256: venueProfileSha256(profileRaw),
+        },
+        signatures: [
+          {
+            requestId,
+            signatureInput: expect.stringContaining(`nonce="${requestId}"`),
+            signature: `kalshi=:${Buffer.from(
+              new Uint8Array(64).fill(7),
+            ).toString('base64')}:`,
+          },
+        ],
+      });
+      const signingBase = Buffer.from(
+        mockSignDeviceKey.mock.calls[0][0],
+      ).toString('utf8');
+      expect(signingBase).toContain('"@path": /trade-api/v2/portfolio/orders');
+      expect(signingBase).toContain('"@query": ?limit=10');
+      expect(signingBase).toContain(`nonce="${requestId}"`);
+    },
+  );
+
   it('returns undefined when signing is not available', async () => {
     const { service } = createService({ enabled: false });
 
@@ -552,7 +797,7 @@ describe('PredictDeviceAuthService.signOperation', () => {
   it('keeps previewOperation rendering without an overlay', async () => {
     const { service } = createService();
 
-    const display = await service.previewOperation('order.place', {
+    const preview = await service.previewOperation('order.place', {
       inputs: {
         marketId: 'MKT-1',
         idempotencyKey: 'a1b2c3d4-1111-4222-8333-444455556666',
@@ -564,12 +809,46 @@ describe('PredictDeviceAuthService.signOperation', () => {
       confirmed: true,
     });
 
-    expect(display).toEqual({
-      maxCost: '5.20',
-      minProceeds: '4.80',
-      payout: '10.00',
-      contracts: '10.00',
+    expect(preview).toEqual({
+      display: {
+        maxCost: '5.20',
+        minProceeds: '4.80',
+        payout: '10.00',
+        contracts: '10.00',
+      },
+      profile: {
+        version: 1,
+        sha256: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/u),
+      },
     });
+  });
+
+  it('acquires a cold signing profile before rendering the preview', async () => {
+    installVenueProfileFixture({ cached: false });
+    const { service } = createService();
+    await expect(resolveVenueProfile()).resolves.toBeUndefined();
+
+    const preview = await service.previewOperation('order.place', {
+      inputs: {
+        marketId: 'MKT-1',
+        idempotencyKey: 'a1b2c3d4-1111-4222-8333-444455556666',
+        action: 'buy',
+        outcome: 'yes',
+        amountCents: 5000,
+      },
+      values: { count: '10.00', price: '0.5000' },
+    });
+
+    expect(preview).toMatchObject({
+      display: { maxCost: '5.20', contracts: '10.00' },
+      profile: {
+        version: 1,
+        sha256: venueProfileSha256(TEST_VENUE_PROFILE_RAW),
+      },
+    });
+    expect(mockEnsureDeviceKey).not.toHaveBeenCalled();
+    expect(mockGetA2t).not.toHaveBeenCalled();
+    expect(mockSignDeviceKey).not.toHaveBeenCalled();
   });
 });
 
@@ -588,7 +867,6 @@ describe('PredictDeviceAuthService.signOperation availability guards', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    resetVenueProfile();
     mockEnsureDeviceKey.mockResolvedValue(DEVICE_PUBLIC_MATERIAL);
     mockGetA2t.mockResolvedValue('opaque-a2t');
   });
@@ -656,7 +934,6 @@ describe('PredictDeviceAuthService revocation races', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    resetVenueProfile();
     mockGetA2t.mockResolvedValue('opaque-a2t');
   });
 
@@ -671,10 +948,12 @@ describe('PredictDeviceAuthService revocation races', () => {
       mockSignDeviceKey.mockClear();
       const started = deferred<void>();
       const write = deferred<boolean>();
-      (SecureKeychain.setSecureItem as jest.Mock).mockImplementationOnce(() => {
-        started.resolve();
-        return write.promise;
-      });
+      (SecureKeychain.setSecureItem as jest.Mock).mockImplementationOnce(
+        async () => {
+          started.resolve();
+          return write.promise;
+        },
+      );
       const pending = service.signOperation('order.place', {
         ...order,
         confirmed: phase === 'first claim',
@@ -704,10 +983,12 @@ describe('PredictDeviceAuthService revocation races', () => {
     const { service } = createService();
     const started = deferred<void>();
     const write = deferred<boolean>();
-    (SecureKeychain.setSecureItem as jest.Mock).mockImplementationOnce(() => {
-      started.resolve();
-      return write.promise;
-    });
+    (SecureKeychain.setSecureItem as jest.Mock).mockImplementationOnce(
+      async () => {
+        started.resolve();
+        return write.promise;
+      },
+    );
     const pending = service.signOperation('order.place', order);
     await started.promise;
     // Capture the refusal before `reset`: the pending claim cannot settle
@@ -735,7 +1016,7 @@ describe('PredictDeviceAuthService revocation races', () => {
     async (lane) => {
       const key = deferred<typeof DEVICE_PUBLIC_MATERIAL>();
       const started = deferred<void>();
-      mockEnsureDeviceKey.mockImplementationOnce(() => {
+      mockEnsureDeviceKey.mockImplementationOnce(async () => {
         started.resolve();
         return key.promise;
       });
@@ -759,7 +1040,7 @@ describe('PredictDeviceAuthService revocation races', () => {
     async (lane) => {
       const a2t = deferred<string>();
       const started = deferred<void>();
-      mockGetA2t.mockImplementationOnce(() => {
+      mockGetA2t.mockImplementationOnce(async () => {
         started.resolve();
         return a2t.promise;
       });
@@ -777,6 +1058,75 @@ describe('PredictDeviceAuthService revocation races', () => {
     },
   );
 
+  it.each(['operation', 'read'] as const)(
+    'refuses %s signing when the captured venue profile loses authorization during A2T preparation',
+    async (lane) => {
+      const { getPin } = installRefreshableVenueProfileFixture();
+      const a2t = deferred<string>();
+      const started = deferred<void>();
+      mockGetA2t.mockImplementationOnce(async () => {
+        started.resolve();
+        return a2t.promise;
+      });
+      const { service } = createService();
+      const pending =
+        lane === 'operation'
+          ? service.signOperation('order.place', order)
+          : service.signRead(read);
+      await started.promise;
+      getPin.mockReturnValue(undefined);
+      a2t.resolve('opaque-a2t');
+
+      await expect(pending).resolves.toBeUndefined();
+      expect(mockSignDeviceKey).not.toHaveBeenCalled();
+      expect(SecureKeychain.setSecureItem).not.toHaveBeenCalled();
+    },
+  );
+
+  it('refuses crypto when the captured venue profile loses authorization during its approval write', async () => {
+    const { getPin } = installRefreshableVenueProfileFixture();
+    const started = deferred<void>();
+    const write = deferred<boolean>();
+    (SecureKeychain.setSecureItem as jest.Mock).mockImplementationOnce(
+      async () => {
+        started.resolve();
+        return write.promise;
+      },
+    );
+    const { service } = createService();
+    const pending = service.signOperation('order.place', order);
+    await started.promise;
+    getPin.mockReturnValue(undefined);
+    write.resolve(true);
+
+    await expect(pending).resolves.toBeUndefined();
+    expect(mockSignDeviceKey).not.toHaveBeenCalled();
+  });
+
+  it.each(['operation', 'read'] as const)(
+    'drops the %s envelope when its captured venue profile loses authorization during crypto',
+    async (lane) => {
+      const { getPin } = installRefreshableVenueProfileFixture();
+      const signature = deferred<Uint8Array>();
+      const started = deferred<void>();
+      mockSignDeviceKey.mockImplementationOnce(async () => {
+        started.resolve();
+        return signature.promise;
+      });
+      const { service } = createService();
+      const pending =
+        lane === 'operation'
+          ? service.signOperation('order.place', order)
+          : service.signRead(read);
+      await started.promise;
+      getPin.mockReturnValue(undefined);
+      signature.resolve(new Uint8Array(64).fill(7));
+
+      await expect(pending).resolves.toBeUndefined();
+      expect(mockSignDeviceKey).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it.each([
     ['operation', 'lock'],
     ['read', 'lock'],
@@ -787,7 +1137,7 @@ describe('PredictDeviceAuthService revocation races', () => {
     async (lane, boundary) => {
       const signature = deferred<Uint8Array>();
       const started = deferred<void>();
-      mockSignDeviceKey.mockImplementationOnce(() => {
+      mockSignDeviceKey.mockImplementationOnce(async () => {
         started.resolve();
         return signature.promise;
       });
@@ -820,7 +1170,7 @@ describe('PredictDeviceAuthService revocation races', () => {
       });
       const signature = deferred<Uint8Array>();
       const started = deferred<void>();
-      mockSignDeviceKey.mockImplementationOnce(() => {
+      mockSignDeviceKey.mockImplementationOnce(async () => {
         started.resolve();
         return signature.promise;
       });
@@ -845,7 +1195,7 @@ describe('PredictDeviceAuthService revocation races', () => {
   it('does not return a key from an ensure that predates reset', async () => {
     const key = deferred<typeof DEVICE_PUBLIC_MATERIAL>();
     const started = deferred<void>();
-    mockEnsureDeviceKey.mockImplementationOnce(() => {
+    mockEnsureDeviceKey.mockImplementationOnce(async () => {
       started.resolve();
       return key.promise;
     });

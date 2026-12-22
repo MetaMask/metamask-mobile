@@ -12,7 +12,7 @@
  * exercisable without a device.
  *
  * Components covered (cross-screen): PerpsMarketDetailsView,
- * PerpsProMarketView, PerpsClosePositionView
+ * PerpsProMarketView, PerpsClosePositionBottomSheet
  */
 import '../../../../../tests/component-view/mocks';
 
@@ -40,15 +40,13 @@ import {
   itForPlatforms,
 } from '../../../../../tests/component-view/platform';
 import {
-  PerpsClosePositionViewSelectorsIDs,
+  PerpsClosePositionBottomSheetSelectorsIDs,
   PerpsMarketDetailsViewSelectorsIDs,
   PerpsProMarketViewSelectorsIDs,
   getPerpsProPositionRowSelector,
 } from '../Perps.testIds';
-import PerpsClosePositionView from './PerpsClosePositionView/PerpsClosePositionView';
+import PerpsClosePositionBottomSheet from './PerpsClosePositionBottomSheet/PerpsClosePositionBottomSheet';
 import { clearPendingPerpsCufTraces } from '../utils/perpsCufTrace';
-
-const TIMEOUT_MS = 5000;
 
 const ethMarket = createEthMarketForViews();
 const ethLong = createLongPositionForViews({
@@ -80,8 +78,10 @@ const eligibleOverrides = {
 };
 
 /**
- * Drain microtasks and pending timers so fire-and-forget toast/haptic work
- * finishes before Jest tears down the test environment.
+ * Teardown settle, not an assertion race: fire-and-forget toast/haptic work
+ * must finish before Jest tears down the test environment, and there is no
+ * observable signal for "no more completions pending". Drain a macrotask turn
+ * so those completions cannot surface after teardown.
  */
 const flushAsyncSideEffects = async (delayMs = 50) => {
   await act(async () => {
@@ -94,6 +94,12 @@ const flushAsyncSideEffects = async (delayMs = 50) => {
 
 describeForPlatforms('Position Close Flow', () => {
   beforeEach(() => {
+    jest.clearAllMocks();
+    // Tests below swap the closePosition implementation; re-establish the
+    // framework default so later cases never inherit an earlier swap.
+    (Engine.context.PerpsController.closePosition as jest.Mock)
+      .mockReset()
+      .mockResolvedValue({ success: true, orderId: 'component-view-close' });
     // The close waits for a fee quote before it can be confirmed.
     (
       Engine.context.PerpsController.calculateFees as jest.Mock
@@ -110,7 +116,7 @@ describeForPlatforms('Position Close Flow', () => {
   });
 
   // ─────────────────────────────────────────────────────────────────────────
-  // Lite flow: PerpsMarketDetailsView → PerpsClosePositionView
+  // Lite flow: PerpsMarketDetailsView → PerpsClosePositionBottomSheet
   // ─────────────────────────────────────────────────────────────────────────
 
   itForPlatforms(
@@ -134,7 +140,7 @@ describeForPlatforms('Position Close Flow', () => {
           {
             name: Routes.PERPS.CLOSE_POSITION,
             Component:
-              PerpsClosePositionView as unknown as React.ComponentType<unknown>,
+              PerpsClosePositionBottomSheet as unknown as React.ComponentType<unknown>,
           },
         ],
       });
@@ -142,19 +148,15 @@ describeForPlatforms('Position Close Flow', () => {
       // ── Arrange: close button visible on market details ──────────────────
       const closeButton = await screen.findByTestId(
         PerpsMarketDetailsViewSelectorsIDs.CLOSE_BUTTON,
-        {},
-        { timeout: TIMEOUT_MS },
       );
       expect(closeButton).toBeOnTheScreen();
 
-      // ── Act 1: press Close → navigate to PerpsClosePositionView ─────────
+      // ── Act 1: press Close → navigate to PerpsClosePositionBottomSheet ─────────
       fireEvent.press(closeButton);
 
       // Wait for close position screen to appear
       await screen.findByTestId(
-        PerpsClosePositionViewSelectorsIDs.CLOSE_POSITION_CONFIRM_BUTTON,
-        {},
-        { timeout: TIMEOUT_MS },
+        PerpsClosePositionBottomSheetSelectorsIDs.CONFIRM_BUTTON,
       );
 
       // Deliver live price so fee calculation can complete and enable the
@@ -163,24 +165,21 @@ describeForPlatforms('Position Close Flow', () => {
         stream.emitPrices(ethPrices);
       });
 
-      await waitFor(
-        () => {
-          expect(
-            screen.getByTestId(
-              PerpsClosePositionViewSelectorsIDs.CLOSE_POSITION_CONFIRM_BUTTON,
-            ),
-          ).not.toBeDisabled();
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(
+            PerpsClosePositionBottomSheetSelectorsIDs.CONFIRM_BUTTON,
+          ),
+        ).not.toBeDisabled();
+      });
 
       // ── Act 2: confirm close ─────────────────────────────────────────────
-      // ClosePositionView calls navigation.goBack() synchronously before
+      // The sheet calls navigation.goBack() synchronously before
       // dispatching closePosition asynchronously.
       await act(async () => {
         fireEvent.press(
           screen.getByTestId(
-            PerpsClosePositionViewSelectorsIDs.CLOSE_POSITION_CONFIRM_BUTTON,
+            PerpsClosePositionBottomSheetSelectorsIDs.CONFIRM_BUTTON,
           ),
         );
       });
@@ -190,23 +189,18 @@ describeForPlatforms('Position Close Flow', () => {
       expect(
         await screen.findByTestId(
           PerpsMarketDetailsViewSelectorsIDs.CLOSE_BUTTON,
-          {},
-          { timeout: TIMEOUT_MS },
         ),
       ).toBeOnTheScreen();
 
       // closePosition must have been invoked with the correct params
-      await waitFor(
-        () => {
-          expect(closePosition).toHaveBeenCalledWith(
-            expect.objectContaining({
-              orderType: 'market',
-              position: expect.objectContaining({ symbol: 'ETH' }),
-            }),
-          );
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        expect(closePosition).toHaveBeenCalledWith(
+          expect.objectContaining({
+            orderType: 'market',
+            position: expect.objectContaining({ symbol: 'ETH' }),
+          }),
+        );
+      });
 
       // ── Act 3: stream delivers the confirmed closure ──────────────────────
       act(() => {
@@ -214,21 +208,16 @@ describeForPlatforms('Position Close Flow', () => {
       });
 
       // ── Assert 2: close button gone — position is now closed ─────────────
-      await waitFor(
-        () => {
-          expect(
-            screen.queryByTestId(
-              PerpsMarketDetailsViewSelectorsIDs.CLOSE_BUTTON,
-            ),
-          ).not.toBeOnTheScreen();
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        expect(
+          screen.queryByTestId(PerpsMarketDetailsViewSelectorsIDs.CLOSE_BUTTON),
+        ).not.toBeOnTheScreen();
+      });
     },
   );
 
   // ─────────────────────────────────────────────────────────────────────────
-  // Pro flow: PerpsProMarketView → PerpsClosePositionView
+  // Pro flow: PerpsProMarketView → PerpsClosePositionBottomSheet
   // ─────────────────────────────────────────────────────────────────────────
 
   itForPlatforms(
@@ -252,22 +241,16 @@ describeForPlatforms('Position Close Flow', () => {
           {
             name: Routes.PERPS.CLOSE_POSITION,
             Component:
-              PerpsClosePositionView as unknown as React.ComponentType<unknown>,
+              PerpsClosePositionBottomSheet as unknown as React.ComponentType<unknown>,
           },
         ],
       });
 
       // ── Arrange: positions panel with ETH row ────────────────────────────
-      await screen.findByTestId(
-        PerpsProMarketViewSelectorsIDs.POSITIONS_PANEL,
-        {},
-        { timeout: TIMEOUT_MS },
-      );
+      await screen.findByTestId(PerpsProMarketViewSelectorsIDs.POSITIONS_PANEL);
 
       const ethRow = await screen.findByTestId(
         getPerpsProPositionRowSelector('ETH'),
-        {},
-        { timeout: TIMEOUT_MS },
       );
       expect(ethRow).toBeOnTheScreen();
 
@@ -280,9 +263,7 @@ describeForPlatforms('Position Close Flow', () => {
 
       // Wait for close position screen
       await screen.findByTestId(
-        PerpsClosePositionViewSelectorsIDs.CLOSE_POSITION_CONFIRM_BUTTON,
-        {},
-        { timeout: TIMEOUT_MS },
+        PerpsClosePositionBottomSheetSelectorsIDs.CONFIRM_BUTTON,
       );
 
       // Prices were seeded via streamOverrides; top-up to trigger fee recalc
@@ -290,38 +271,32 @@ describeForPlatforms('Position Close Flow', () => {
         stream.emitPrices(ethPrices);
       });
 
-      await waitFor(
-        () => {
-          expect(
-            screen.getByTestId(
-              PerpsClosePositionViewSelectorsIDs.CLOSE_POSITION_CONFIRM_BUTTON,
-            ),
-          ).not.toBeDisabled();
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(
+            PerpsClosePositionBottomSheetSelectorsIDs.CONFIRM_BUTTON,
+          ),
+        ).not.toBeDisabled();
+      });
 
       // ── Act 2: confirm close ─────────────────────────────────────────────
       await act(async () => {
         fireEvent.press(
           screen.getByTestId(
-            PerpsClosePositionViewSelectorsIDs.CLOSE_POSITION_CONFIRM_BUTTON,
+            PerpsClosePositionBottomSheetSelectorsIDs.CONFIRM_BUTTON,
           ),
         );
       });
 
       // closePosition invoked with the correct symbol
-      await waitFor(
-        () => {
-          expect(closePosition).toHaveBeenCalledWith(
-            expect.objectContaining({
-              orderType: 'market',
-              position: expect.objectContaining({ symbol: 'ETH' }),
-            }),
-          );
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        expect(closePosition).toHaveBeenCalledWith(
+          expect.objectContaining({
+            orderType: 'market',
+            position: expect.objectContaining({ symbol: 'ETH' }),
+          }),
+        );
+      });
 
       // ── Act 3: stream delivers the confirmed closure ──────────────────────
       act(() => {
@@ -329,14 +304,11 @@ describeForPlatforms('Position Close Flow', () => {
       });
 
       // ── Assert: ETH position row gone from the Pro panel ─────────────────
-      await waitFor(
-        () => {
-          expect(
-            screen.queryByTestId(getPerpsProPositionRowSelector('ETH')),
-          ).not.toBeOnTheScreen();
-        },
-        { timeout: TIMEOUT_MS },
-      );
+      await waitFor(() => {
+        expect(
+          screen.queryByTestId(getPerpsProPositionRowSelector('ETH')),
+        ).not.toBeOnTheScreen();
+      });
     },
   );
 });

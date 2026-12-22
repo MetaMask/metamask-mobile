@@ -40,7 +40,6 @@ const styleSheet = (params: { theme: Theme }) => {
       alignItems: 'center',
       justifyContent: 'center',
       marginTop: 16,
-      marginHorizontal: 16,
       // Spacing below the header comes from the container padding alone.
       marginBottom: 0,
     },

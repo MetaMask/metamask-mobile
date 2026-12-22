@@ -26,6 +26,14 @@ import type {
   PredictVenueId,
 } from '../../types';
 import {
+  commitOutcomeFromBody,
+  type PredictCommitOutcome,
+} from '../../errors/commitOutcome';
+import {
+  buildPredictApiHeaders,
+  type AnalyticsEnabledGetter,
+} from '../../utils/predictApiHeaders';
+import {
   sendSigned,
   sendSignedRead,
   VenueReadBudgetExhaustedError,
@@ -193,6 +201,10 @@ type PredictApiReadQueryParams = FetchFeedParams &
 export interface PredictApiReadClientOptions {
   baseUrl?: string;
   clientVersion: string;
+  /** `ios` or `android`; sent as `x-metamask-clientplatform`. */
+  clientPlatform: string;
+  /** Read at request time for `x-metamask-analyticsenabled`. */
+  getAnalyticsEnabled: AnalyticsEnabledGetter;
   fetch?: typeof fetch;
   getBearerToken: () => Promise<string | undefined>;
   /**
@@ -251,18 +263,28 @@ export class PredictHttpError extends Error {
   readonly status: number;
   /** Canonical error code from the response body, when the backend sends one. */
   readonly bodyCode?: string;
+  /** What this call did, from the body's `outcome`. `not_placed` is the
+   * API's guarantee that it changed nothing. Every other answer, including
+   * no body or no field, is `unknown`. */
+  readonly outcome: PredictCommitOutcome;
   /** The deposit a funding refusal names, when the body carries one. Never
    * the rest of the body. */
   readonly deposit?: unknown;
   /** Dispatch evidence for local transport failures; absent for HTTP errors. */
   readonly requestSent?: boolean;
 
-  constructor(status: number, bodyCode?: string, deposit?: unknown) {
+  constructor(
+    status: number,
+    bodyCode?: string,
+    deposit?: unknown,
+    outcome: PredictCommitOutcome = 'unknown',
+  ) {
     super(`Predict API request failed with status ${status}.`);
     this.name = 'PredictHttpError';
     this.status = status;
     this.bodyCode = bodyCode;
     this.deposit = deposit;
+    this.outcome = outcome;
   }
 }
 
@@ -316,6 +338,8 @@ export class PredictReadBudgetExhaustedError extends PredictHttpError {
 export class PredictApiReadClient implements PredictApiReadTransport {
   readonly #baseUrl?: URL;
   readonly #clientVersion: string;
+  readonly #clientPlatform: string;
+  readonly #getAnalyticsEnabled: AnalyticsEnabledGetter;
   readonly #fetch: typeof fetch;
   readonly #getBearerToken: () => Promise<string | undefined>;
   readonly #signOperation?: SignOperation;
@@ -325,6 +349,8 @@ export class PredictApiReadClient implements PredictApiReadTransport {
   constructor({
     baseUrl,
     clientVersion,
+    clientPlatform,
+    getAnalyticsEnabled,
     fetch: fetchFn = global.fetch,
     getBearerToken,
     signOperation,
@@ -333,6 +359,8 @@ export class PredictApiReadClient implements PredictApiReadTransport {
   }: PredictApiReadClientOptions) {
     this.#baseUrl = parseBaseUrl(baseUrl);
     this.#clientVersion = clientVersion;
+    this.#clientPlatform = clientPlatform;
+    this.#getAnalyticsEnabled = getAnalyticsEnabled;
     this.#fetch = fetchFn;
     this.#getBearerToken = getBearerToken;
     this.#signOperation = signOperation;
@@ -691,8 +719,8 @@ export class PredictApiReadClient implements PredictApiReadTransport {
   }
 
   /**
-   * Every predict-api route requires a bearer token, so one is resolved for
-   * each request rather than per endpoint.
+   * Authenticated predict-api routes resolve a bearer token for each request
+   * rather than per endpoint.
    */
   async #resolveBearerToken(): Promise<string> {
     // A missing or failing token provider is an authentication failure, not a
@@ -760,7 +788,7 @@ export class PredictApiReadClient implements PredictApiReadTransport {
     segments: readonly string[],
     params: PredictApiReadQueryParams | undefined,
     options: PredictReadOptions | undefined,
-    bearerToken: string,
+    bearerToken: string | undefined,
     deviceAuth?: DeviceAuthHeader,
     signed?: ProposedRead,
   ): Promise<Response> {
@@ -782,9 +810,8 @@ export class PredictApiReadClient implements PredictApiReadTransport {
       method: 'GET',
       headers: {
         Accept: 'application/json',
-        'x-metamask-clientproduct': 'metamask-mobile',
-        'x-metamask-clientversion': this.#clientVersion,
-        Authorization: `Bearer ${bearerToken}`,
+        ...this.#clientHeaders(),
+        ...(bearerToken ? { Authorization: `Bearer ${bearerToken}` } : {}),
         ...(deviceAuth ? { [deviceAuth.name]: deviceAuth.value } : {}),
         ...(deviceAuth && signed
           ? {
@@ -913,6 +940,17 @@ export class PredictApiReadClient implements PredictApiReadTransport {
     );
   }
 
+  /**
+   * Client identification headers for every request.
+   */
+  #clientHeaders(): Record<string, string> {
+    return buildPredictApiHeaders({
+      clientVersion: this.#clientVersion,
+      clientPlatform: this.#clientPlatform,
+      getAnalyticsEnabled: this.#getAnalyticsEnabled,
+    });
+  }
+
   async #post(
     segments: readonly string[],
     body: PredictApiPostBody,
@@ -934,8 +972,7 @@ export class PredictApiReadClient implements PredictApiReadTransport {
       headers: {
         Accept: 'application/json',
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-        'x-metamask-clientproduct': 'metamask-mobile',
-        'x-metamask-clientversion': this.#clientVersion,
+        ...this.#clientHeaders(),
         Authorization: `Bearer ${bearerToken}`,
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -970,14 +1007,16 @@ export class PredictApiReadClient implements PredictApiReadTransport {
       segments.map(encodeURIComponent).join('/'),
       this.#baseUrlWithTrailingSlash(),
     );
-    const send = (signed: SignedOperation): Promise<Response> =>
-      this.#fetch(url.toString(), {
+    const send = (signed: SignedOperation): Promise<Response> => {
+      if (options?.signal?.aborted) {
+        return Promise.reject(abortedError());
+      }
+      return this.#fetch(url.toString(), {
         method: 'POST',
         headers: {
           Accept: 'application/json',
           'Content-Type': 'application/json',
-          'x-metamask-clientproduct': 'metamask-mobile',
-          'x-metamask-clientversion': this.#clientVersion,
+          ...this.#clientHeaders(),
           Authorization: `Bearer ${bearerToken}`,
           [signed.header.name]: signed.header.value,
         },
@@ -986,6 +1025,7 @@ export class PredictApiReadClient implements PredictApiReadTransport {
         body: buildBody(signed),
         signal: options?.signal,
       });
+    };
     try {
       const response = await sendSigned(
         {
@@ -1030,6 +1070,7 @@ export class PredictApiReadClient implements PredictApiReadTransport {
         response.status,
         errorCodeFromBody(body),
         depositFromBody(body),
+        commitOutcomeFromBody(body),
       );
     }
     try {

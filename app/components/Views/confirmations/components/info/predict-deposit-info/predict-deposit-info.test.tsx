@@ -6,6 +6,7 @@ import { POLYGON_PUSD, PREDICT_CURRENCY } from '../../../constants/predict';
 import { useAddToken } from '../../../hooks/tokens/useAddToken';
 import useNavbar from '../../../hooks/ui/useNavbar';
 import { useDefaultPaySelectedSection } from '../../../hooks/pay/useDefaultPaySelectedSection';
+import { usePredictDepositHasMax } from '../../../hooks/pay/usePredictDepositHasMax';
 import { useParams } from '../../../../../../util/navigation/navUtils';
 import { PayWithOption } from '../../confirm/confirm-component';
 import { CustomAmountInfo } from '../custom-amount-info';
@@ -14,6 +15,7 @@ import { PredictDepositInfo } from './predict-deposit-info';
 jest.mock('../../../hooks/ui/useNavbar');
 jest.mock('../../../hooks/tokens/useAddToken');
 jest.mock('../../../hooks/pay/useDefaultPaySelectedSection');
+jest.mock('../../../hooks/pay/usePredictDepositHasMax');
 jest.mock('../../../../../../util/navigation/navUtils', () => ({
   ...jest.requireActual('../../../../../../util/navigation/navUtils'),
   useParams: jest.fn(),
@@ -25,12 +27,14 @@ jest.mock('../custom-amount-info', () => ({
 describe('PredictDepositInfo', () => {
   const mockUseNavbar = jest.mocked(useNavbar);
   const mockUseAddToken = jest.mocked(useAddToken);
+  const mockUsePredictDepositHasMax = jest.mocked(usePredictDepositHasMax);
   const mockUseParams = jest.mocked(useParams);
   const mockCustomAmountInfo = jest.mocked(CustomAmountInfo);
 
   beforeEach(() => {
     jest.clearAllMocks();
     mockUseParams.mockReturnValue({});
+    mockUsePredictDepositHasMax.mockReturnValue(true);
   });
 
   it('sets navbar title to default predict deposit title', () => {
@@ -65,11 +69,28 @@ describe('PredictDepositInfo', () => {
     });
   });
 
-  it('renders CustomAmountInfo with predict currency', () => {
+  it('renders CustomAmountInfo with predict currency and hasMax', () => {
     render(<PredictDepositInfo />);
 
     expect(mockCustomAmountInfo).toHaveBeenCalledWith(
-      expect.objectContaining({ currency: PREDICT_CURRENCY }),
+      expect.objectContaining({
+        currency: PREDICT_CURRENCY,
+        hasMax: true,
+      }),
+      undefined,
+    );
+  });
+
+  it('passes hasMax false when usePredictDepositHasMax returns false', () => {
+    mockUsePredictDepositHasMax.mockReturnValue(false);
+
+    render(<PredictDepositInfo />);
+
+    expect(mockCustomAmountInfo).toHaveBeenCalledWith(
+      expect.objectContaining({
+        currency: PREDICT_CURRENCY,
+        hasMax: false,
+      }),
       undefined,
     );
   });

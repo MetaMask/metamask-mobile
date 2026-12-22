@@ -22,6 +22,7 @@ import { getBatchMetricsProperties } from '../metrics_properties/batch';
 import { getGasMetricsProperties } from '../metrics_properties/gas';
 import { getSecurityAlertResponseProperties } from '../metrics_properties/security-alert-response';
 import { getSwapTransactionActiveAbTestProperties } from '../metrics_properties/swap-transaction-ab-tests';
+import { getPredictVenueMetricsProperties } from '../metrics_properties/predict-venue';
 import { registerPendingTransactionActiveAbTestsForTransactionIds } from '../../../../../util/transactions/transaction-active-ab-test-attribution-registry';
 import {
   dropUnclaimedPrewarmTransaction,
@@ -43,6 +44,7 @@ const METRICS_BUILDERS: TransactionMetricsBuilder[] = [
   getStxMetricsProperties,
   getHashMetricsProperties,
   getSwapTransactionActiveAbTestProperties,
+  getPredictVenueMetricsProperties,
 ];
 
 interface CreateTransactionEventHandlerOptions {

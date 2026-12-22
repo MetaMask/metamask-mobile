@@ -46,13 +46,17 @@ jest.mock('../../../Views/SocialLeaderboard/MyProfileView/hooks', () => ({
   useMyProfile: () => ({ profile: mockProfile }),
 }));
 
+const mockFollowSetupOptions = jest.fn();
 jest.mock(
   '../../../Views/SocialLeaderboard/hooks/useFollowWithNotificationSetup',
   () => ({
-    useFollowWithNotificationSetup: () => ({
-      followWithSetup: (_isFollowing: boolean, toggle: () => Promise<void>) =>
-        toggle(),
-    }),
+    useFollowWithNotificationSetup: (options: unknown) => {
+      mockFollowSetupOptions(options);
+      return {
+        followWithSetup: (_isFollowing: boolean, toggle: () => Promise<void>) =>
+          toggle(),
+      };
+    },
   }),
 );
 
@@ -220,6 +224,28 @@ describe('SocialLeaderboard', () => {
       error: null,
       isLoading: false,
       refetch: mockRefetchViewerProfile,
+    });
+  });
+
+  describe('follow gates', () => {
+    it('requires a social profile to follow when Social is enabled', () => {
+      renderLeaderboard();
+
+      expect(mockFollowSetupOptions).toHaveBeenLastCalledWith({
+        requireSocialTerms: true,
+        requireSocialProfile: true,
+        screenName: 'social_leaderboard',
+      });
+    });
+
+    it('keeps the profile gate the host passes', () => {
+      renderLeaderboard({ requireSocialProfile: false });
+
+      expect(mockFollowSetupOptions).toHaveBeenLastCalledWith({
+        requireSocialTerms: true,
+        requireSocialProfile: false,
+        screenName: 'social_leaderboard',
+      });
     });
   });
 
@@ -545,7 +571,8 @@ describe('SocialLeaderboard', () => {
     expect(
       screen.getByTestId(SocialLeaderboardSelectorsIDs.VIEWER_CARD),
     ).toBeOnTheScreen();
-    expect(screen.getByText('Me')).toBeOnTheScreen();
+    expect(screen.getByText('me')).toBeOnTheScreen();
+    expect(screen.queryByText('Me')).toBeNull();
     expect(screen.getByText('+$12.00')).toBeOnTheScreen();
     expect(screen.getByText('-')).toBeOnTheScreen();
     expect(rowIds()).toHaveLength(3);

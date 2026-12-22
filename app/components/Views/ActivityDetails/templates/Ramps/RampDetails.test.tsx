@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
-import { OrderOrderTypeEnum } from '@consensys/on-ramp-sdk/dist/API';
+import { OrderOrderTypeEnum } from '@metamask/money-mvmt-sdk';
 import {
   FIAT_ORDER_PROVIDERS,
   FIAT_ORDER_STATES,
@@ -212,7 +212,7 @@ describe('RampDetails', () => {
     expect(getByText('Fees')).toBeOnTheScreen();
     expect(getByText('Total received')).toBeOnTheScreen();
     expect(getByText('€61.88')).toBeOnTheScreen();
-    expect(getByText('€3')).toBeOnTheScreen();
+    expect(getByText('€3.00')).toBeOnTheScreen();
     expect(getByText('€58.88')).toBeOnTheScreen();
   });
 

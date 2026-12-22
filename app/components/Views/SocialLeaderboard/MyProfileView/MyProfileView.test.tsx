@@ -1,5 +1,10 @@
 import React from 'react';
-import { AccessibilityInfo, Linking, View as NativeView } from 'react-native';
+import {
+  AccessibilityInfo,
+  Linking,
+  ScrollView,
+  View as NativeView,
+} from 'react-native';
 import Share from 'react-native-share';
 import { IconName } from '@metamask/design-system-react-native';
 import { brandColor, lightTheme } from '@metamask/design-tokens';
@@ -70,45 +75,25 @@ jest.mock('../navigation/socialOgImageService', () => ({
     'https://social.dev-api.cx.metamask.io/api/v1/og-images/default.jpg',
 }));
 
-const mockGoBack = jest.fn();
-const mockScrollTo = jest.fn();
-const mockScrollHost = {};
-const mockScrollContent = {};
-
-const attachScrollContent = (ref: { current: unknown } | undefined) => {
-  if (ref) {
-    ref.current = mockScrollContent;
-  }
+const refreshMyProfile = async () => {
+  const { refreshControl, onAccessibilityAction } = screen.getByTestId(
+    MyProfileViewSelectorsIDs.SCROLL,
+  ).props;
+  await act(async () => {
+    if (refreshControl && refreshControl.props.enabled !== false) {
+      refreshControl.props.onRefresh();
+    } else {
+      onAccessibilityAction({ nativeEvent: { actionName: 'activate' } });
+    }
+    jest.advanceTimersByTime(1000);
+  });
 };
 
-// The RN test ScrollView exposes no instance, so stand in one with `scrollTo`.
-jest.mock('react-native-reanimated', () => {
-  const actual = jest.requireActual('react-native-reanimated');
-  const { forwardRef, createElement, useImperativeHandle } =
-    jest.requireActual('react');
-  const { ScrollView } = jest.requireActual('react-native');
-  const MockAnimatedScrollView = forwardRef(
-    (
-      props: Record<string, unknown> & {
-        innerViewRef?: { current: unknown };
-      },
-      ref: unknown,
-    ) => {
-      useImperativeHandle(ref, () => ({
-        scrollTo: mockScrollTo,
-        getNativeScrollRef: () => mockScrollHost,
-      }));
-      attachScrollContent(props.innerViewRef);
-      const { innerViewRef: _innerViewRef, ...rest } = props;
-      return createElement(ScrollView, rest);
-    },
-  );
-  return {
-    ...actual,
-    __esModule: true,
-    default: { ...actual.default, ScrollView: MockAnimatedScrollView },
-  };
-});
+const mockGoBack = jest.fn();
+const mockScrollTo = jest.fn();
+const mockScrollContent = {};
+
+const mockScrollRender = ScrollView.prototype.render;
 const mockNavigate = jest.fn();
 const mockPush = jest.fn();
 const mockOpenComposer = jest.fn();
@@ -285,9 +270,12 @@ jest.mock('../TraderProfileView/hooks', () => ({
 }));
 
 const mockSocialV1Enabled = { value: false };
-jest.mock('../../../../selectors/featureFlagController/socialV1', () => ({
-  selectIsSocialV1Enabled: () => mockSocialV1Enabled.value,
-}));
+jest.mock(
+  '../../../../selectors/featureFlagController/socialLeaderboard',
+  () => ({
+    selectSocialLeaderboardEnabled: () => mockSocialV1Enabled.value,
+  }),
+);
 
 const mockNetworkTier = { value: 'WIFI' as NetworkTier | null };
 jest.mock('../../../../hooks/useNetworkTier', () => ({
@@ -567,6 +555,19 @@ const foreignTraderProfileResult = (
 describe('MyProfileView', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    // The preset forwards the scroll host ref, but not the inner content ref.
+    jest.spyOn(ScrollView.prototype, 'render').mockImplementation(function (
+      this: ScrollView,
+    ): React.ReactNode {
+      const { innerViewRef } = this.props;
+      if (innerViewRef) {
+        Object.assign(innerViewRef, { current: mockScrollContent });
+      }
+      return mockScrollRender.call(this);
+    });
+    jest
+      .spyOn(ScrollView.prototype, 'scrollTo')
+      .mockImplementation(mockScrollTo);
     mockScrollY.value = 0;
     mockHasNotificationPreferences = true;
     mockIsTraderNotificationEnabled.mockReturnValue(true);
@@ -619,7 +620,12 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   it('renders the mocked owner identity', () => {
@@ -853,6 +859,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -928,6 +935,11 @@ describe('MyProfileView', () => {
 
     expect(mockPlaySelection).toHaveBeenCalledTimes(1);
     expect(mockOpenComposer).toHaveBeenCalledTimes(1);
+    expect(mockOpenComposer).toHaveBeenCalledWith({
+      composerEntry: 'my_profile',
+      analyticsSource: 'my_profile',
+      postTrigger: 'profile_post_button',
+    });
     expect(createPostButton).toHaveProp('accessibilityLabel', 'Create post');
   });
 
@@ -1239,7 +1251,12 @@ describe('MyProfileView', () => {
       screen.getByTestId(MyProfileViewSelectorsIDs.CREATE_PROFILE_BUTTON),
     );
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.PROFILE_ONBOARDING);
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.SOCIAL.PROFILE_ONBOARDING,
+      {
+        trigger: 'my_profile_avatar',
+      },
+    );
   });
 
   it('omits the Insights header action', () => {
@@ -1310,18 +1327,14 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: refetchPositions,
+      refetchOpen: refetchPositions,
     });
 
     try {
       renderWithProvider(<MyProfileView />);
       fireEvent.press(screen.getByTestId(MyProfileViewSelectorsIDs.POSTS_TAB));
-      const scroll = screen.getByTestId(MyProfileViewSelectorsIDs.SCROLL);
 
-      await act(async () => {
-        const refreshPromise = scroll.props.refreshControl.props.onRefresh();
-        jest.advanceTimersByTime(1000);
-        await refreshPromise;
-      });
+      await refreshMyProfile();
 
       expect(refreshLiveProfile).toHaveBeenCalledTimes(1);
       expect(refreshPosts).toHaveBeenCalledTimes(1);
@@ -1663,6 +1676,7 @@ describe('MyProfileView', () => {
         openError: null,
         closedError: null,
         refetch: jest.fn().mockResolvedValue(undefined),
+        refetchOpen: jest.fn().mockResolvedValue(undefined),
       });
 
       renderWithProvider(<MyProfileView />);
@@ -1728,17 +1742,13 @@ describe('MyProfileView', () => {
         openError: null,
         closedError: null,
         refetch: refetchPositions,
+        refetchOpen: refetchPositions,
       });
 
       try {
         renderWithProvider(<MyProfileView />);
-        const scroll = screen.getByTestId(MyProfileViewSelectorsIDs.SCROLL);
 
-        await act(async () => {
-          const refreshPromise = scroll.props.refreshControl.props.onRefresh();
-          jest.advanceTimersByTime(1000);
-          await refreshPromise;
-        });
+        await refreshMyProfile();
 
         expect(refreshLiveProfile).toHaveBeenCalledTimes(1);
         expect(refreshPosts).not.toHaveBeenCalled();
@@ -2203,6 +2213,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -2251,6 +2262,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -2372,6 +2384,7 @@ describe('MyProfileView', () => {
       openError: 'open failed',
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -2410,6 +2423,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -2471,6 +2485,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -2509,6 +2524,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -2564,6 +2580,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -2649,6 +2666,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
     const measureLayout = jest
       .spyOn(NativeView.prototype, 'measureLayout')
@@ -2743,6 +2761,7 @@ describe('MyProfileView', () => {
         openError: null,
         closedError: null,
         refetch: jest.fn().mockResolvedValue(undefined),
+        refetchOpen: jest.fn().mockResolvedValue(undefined),
       });
       measureLayout = jest
         .spyOn(NativeView.prototype, 'measureLayout')
@@ -2839,6 +2858,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
     const measureLayout = jest
       .spyOn(NativeView.prototype, 'measureLayout')
@@ -2939,6 +2959,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -2991,6 +3012,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -3084,6 +3106,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
     });
 
     renderWithProvider(<MyProfileView />);
@@ -3127,6 +3150,7 @@ describe('MyProfileView', () => {
       openError: null,
       closedError: null,
       refetch: jest.fn().mockResolvedValue(undefined),
+      refetchOpen: jest.fn().mockResolvedValue(undefined),
       hasMoreOpen: false,
       hasMoreClosed: false,
       isFetchingMoreOpen: false,

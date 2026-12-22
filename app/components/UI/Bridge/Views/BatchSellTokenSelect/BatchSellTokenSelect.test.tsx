@@ -1,7 +1,8 @@
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
 import { TextColor as DSTextColor } from '@metamask/design-system-react-native';
-import { CaipAssetType, CaipChainId, Hex } from '@metamask/utils';
+import { CaipAssetType, CaipChainId } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import {
   BatchSellMetricsLocation,
   formatChainIdToCaip,

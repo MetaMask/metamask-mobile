@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, waitFor } from '@testing-library/react-native';
 import PerpsOrderBookView from './PerpsOrderBookView';
+import { MAX_ORDER_BOOK_LEVELS } from '../../utils/orderBookGrouping';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
 import { PerpsOrderBookViewSelectorsIDs } from '../../Perps.testIds';
@@ -184,6 +185,13 @@ jest.mock('../../hooks', () => ({
     isLoading: false,
     error: null,
   })),
+  usePerpsMarketData: jest.fn(() => ({
+    marketData: { szDecimals: 5 },
+    isLoading: false,
+    isProviderMetadataAvailable: true,
+    error: null,
+    refetch: jest.fn(),
+  })),
   usePositionManagement: jest.fn(() => ({
     showModifyActionSheet: false,
     modifyActionSheetRef: mockModifyActionSheetRef,
@@ -212,14 +220,14 @@ jest.mock('../../hooks/usePerpsOrderBookGrouping', () => ({
 }));
 
 // Mock usePerpsTopOfBook
-const mockUsePerpsTopOfBook = jest.fn(() => ({
+const mockUsePerpsTopOfBook = jest.fn((_params?: unknown) => ({
   bestBid: '50000',
   bestAsk: '50001',
   spread: '1.00000',
 }));
 
 jest.mock('../../hooks/stream/usePerpsTopOfBook', () => ({
-  usePerpsTopOfBook: () => mockUsePerpsTopOfBook(),
+  usePerpsTopOfBook: (params: unknown) => mockUsePerpsTopOfBook(params),
 }));
 
 // Mock usePerpsEventTracking
@@ -443,6 +451,31 @@ describe('PerpsOrderBookView', () => {
         getByTestId(PerpsOrderBookViewSelectorsIDs.CONTAINER),
       ).toBeOnTheScreen();
       expect(getByText('Order Book')).toBeOnTheScreen();
+    });
+
+    it('reads top of book and the book from the market venue', () => {
+      const lighterMarket = {
+        ...mockRouteMarketData,
+        providerId: 'lighter' as const,
+      };
+      mockUseRoute.mockReturnValue({
+        params: { symbol: 'BTC', marketData: lighterMarket },
+      });
+      const { usePerpsMarkets } = jest.requireMock('../../hooks');
+      usePerpsMarkets.mockReturnValue({
+        markets: [lighterMarket],
+        isLoading: false,
+        error: null,
+      });
+
+      renderWithProvider(<PerpsOrderBookView />, { state: initialState });
+
+      expect(mockUsePerpsTopOfBook).toHaveBeenLastCalledWith(
+        expect.objectContaining({ symbol: 'BTC', providerId: 'lighter' }),
+      );
+      expect(mockUsePerpsLiveOrderBook).toHaveBeenLastCalledWith(
+        expect.objectContaining({ symbol: 'BTC', providerId: 'lighter' }),
+      );
     });
 
     it('renders with custom testID', () => {
@@ -1363,25 +1396,22 @@ describe('PerpsOrderBookView', () => {
       );
     });
 
-    it('subscribes to live order book with FAST_ORDER_BOOK_LEVELS (5) to match the fast stream depth cap', () => {
+    it('subscribes to live order book with MAX_ORDER_BOOK_LEVELS (20) so the screen shows full depth (TAT-5035)', () => {
       renderWithProvider(<PerpsOrderBookView />, { state: initialState });
 
-      // Uses FAST_ORDER_BOOK_LEVELS (5) since fast: true caps depth at 5
-      // levels per side regardless of a larger requested `levels` value.
       expect(mockUsePerpsLiveOrderBook).toHaveBeenCalledWith(
         expect.objectContaining({
-          levels: 5,
+          levels: MAX_ORDER_BOOK_LEVELS,
         }),
       );
     });
 
-    it('subscribes to live order book with fast: true (TAT-3333)', () => {
+    it('does not opt into the 5-level fast stream (TAT-5035)', () => {
       renderWithProvider(<PerpsOrderBookView />, { state: initialState });
 
-      expect(mockUsePerpsLiveOrderBook).toHaveBeenCalledWith(
-        expect.objectContaining({
-          fast: true,
-        }),
+      expect(mockUsePerpsLiveOrderBook).toHaveBeenCalled();
+      expect(mockUsePerpsLiveOrderBook).not.toHaveBeenCalledWith(
+        expect.objectContaining({ fast: true }),
       );
     });
 
@@ -1602,6 +1632,22 @@ describe('PerpsOrderBookView', () => {
       expect(
         getByTestId(PerpsOrderBookViewSelectorsIDs.CONTAINER),
       ).toBeOnTheScreen();
+    });
+  });
+
+  describe('spread percentage', () => {
+    it('renders the spread percentage through the shared formatter', () => {
+      mockUsePerpsTopOfBook.mockReturnValue({
+        bestBid: '99.9',
+        bestAsk: '100.1',
+        spread: '0.2',
+      });
+
+      const { getByText } = renderWithProvider(<PerpsOrderBookView />, {
+        state: initialState,
+      });
+
+      expect(getByText('(0.2%)')).toBeOnTheScreen();
     });
   });
 

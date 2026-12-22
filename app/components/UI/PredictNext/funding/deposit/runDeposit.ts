@@ -1,4 +1,7 @@
-import { TransactionStatus } from '@metamask/transaction-controller';
+import {
+  TransactionStatus,
+  type TransactionMeta,
+} from '@metamask/transaction-controller';
 import type { PredictDepositNetwork } from '../../config/depositEnvironment';
 import { PredictError, PredictErrorCode } from '../../errors';
 import type {
@@ -13,13 +16,28 @@ import type {
 import {
   checkDepositPlan,
   type DepositPlanMismatchReason,
+  type DepositPlanVerificationDeps,
+  type DepositSignatureFailureReason,
 } from './checkDepositPlan';
 import type {
   DepositTransferExecutor,
   SubmittedDepositTransfer,
 } from './depositTransferExecutor';
-import type { ExistingDepositTransfer } from './reconcileDepositTransfer';
-import { decodeUsdcTransfer, toUsdcBaseUnits } from './usdcTransfer';
+import {
+  hasDepositDispatch,
+  hasOtherDepositApproval,
+  type ExistingDepositTransfer,
+} from './reconcileDepositTransfer';
+import {
+  isCancellableDeposit,
+  isPendingDepositAddress,
+  isResumableDepositPlan,
+} from './depositLifecycle';
+import {
+  decodeUsdcTransfer,
+  isSameUsdAmount,
+  toUsdcBaseUnits,
+} from './usdcTransfer';
 
 /**
  * The deposit routes, already bound to one Venue. `prepareDeposit` carries
@@ -39,16 +57,15 @@ export interface DepositFunding {
   cancelDeposit: (operationId: string) => Promise<PredictDepositOperation>;
 }
 
-export interface DepositWorkflowDeps {
+export interface DepositWorkflowDeps extends DepositPlanVerificationDeps {
   funding: DepositFunding;
-  executor: DepositTransferExecutor;
-  /** The build's deposit chain and USDC. */
-  network: PredictDepositNetwork;
+  executor?: DepositTransferExecutor;
+  /** The resolved deposit chain and USDC, when the catalog environment is ready. */
+  network?: PredictDepositNetwork;
   /** The Funding Wallet's address. */
   from: PredictHex;
   /** Every account address in the user's wallet. */
   walletAddresses: readonly string[];
-  now: () => number;
   wait: (ms: number) => Promise<void>;
   /** How often, and how many times, to read a deposit again while the venue
    * prepares its address. */
@@ -56,6 +73,8 @@ export interface DepositWorkflowDeps {
   /** Whether the wallet's error means the user rejected the transfer. */
   isUserRejection: (error: unknown) => boolean;
   logError: (error: unknown, message: string) => void;
+  getTransactions?: () => readonly TransactionMeta[];
+  newClientOperationId?: (amount: PredictAmount) => string;
   /**
    * Looks up an already-created wallet transfer for this deposit and identity
    * (either already submitted/confirmed with a hash, or still pending
@@ -89,9 +108,13 @@ export interface DepositWorkflowDeps {
  * report failed in transit: the funds moved, so the deposit is left open
  * for the backend and the resume path to settle, never cancelled.
  * - `in_progress`: another deposit is open (or this one is still waiting
- * for its address). `deposit` is it, when it could be read.
+ * for its address, or a MetaMask Pay route already went out for it and may
+ * still pay it). `deposit` is it, when it could be read.
  * - `plan_mismatch`: the Funding Plan was refused before any wallet call,
  * and the deposit cancelled.
+ * - `signature_unverified`: the Kalshi signature or claims could not be
+ * verified. Preserve
+ * the unpaid deposit when cancellation fails.
  * - `rejected`: the user rejected the transfer; the deposit was cancelled.
  * - `failed`: `stage` says where. Nothing moved, with two exceptions that
  * carry `DEPOSIT_TRANSFER_MISMATCH`: at `transfer`, the wallet submitted
@@ -102,7 +125,17 @@ export interface DepositWorkflowDeps {
 export type DepositOutcome =
   | { kind: 'submitted'; deposit: PredictDepositOperation; reported: boolean }
   | { kind: 'in_progress'; deposit: PredictDepositOperation | null }
-  | { kind: 'plan_mismatch'; reason: DepositPlanMismatchReason }
+  | { kind: 'already_resolved'; deposit: PredictDepositOperation }
+  | {
+      kind: 'plan_mismatch';
+      reason: DepositPlanMismatchReason;
+      unpaidDeposit?: PredictDepositOperation;
+    }
+  | {
+      kind: 'signature_unverified';
+      reason: DepositSignatureFailureReason;
+      unpaidDeposit?: PredictDepositOperation;
+    }
   | { kind: 'rejected' }
   | {
       kind: 'failed';
@@ -113,10 +146,16 @@ export type DepositOutcome =
 /** The deposit routes refuse these for good: a retry needs a new Client
  * Operation ID. */
 const DEFINITIVE_PREPARE_ERRORS: readonly PredictErrorCode[] = [
+  PredictErrorCode.DEPOSIT_IN_PROGRESS,
   PredictErrorCode.DEPOSIT_FAILED,
   PredictErrorCode.DEPOSIT_MISMATCH,
   PredictErrorCode.DEPOSIT_AMOUNT_REJECTED,
+  PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED,
 ];
+
+export const isAmbiguousDepositCreate = (error: unknown): boolean =>
+  !(error instanceof PredictError) ||
+  !DEFINITIVE_PREPARE_ERRORS.includes(error.code);
 
 /**
  * Whether the next attempt at the same amount may reuse the Client
@@ -129,22 +168,28 @@ const DEFINITIVE_PREPARE_ERRORS: readonly PredictErrorCode[] = [
 export const canReuseClientOperationId = (outcome: DepositOutcome): boolean =>
   outcome.kind === 'failed' &&
   outcome.stage === 'prepare' &&
-  !DEFINITIVE_PREPARE_ERRORS.includes(outcome.error.code);
+  isAmbiguousDepositCreate(outcome.error);
 
 const toPredictError = (error: unknown): PredictError =>
   error instanceof PredictError
     ? error
     : PredictError.from(PredictErrorCode.UNKNOWN);
 
-const hasPlan = (deposit: PredictDepositOperation): boolean =>
-  deposit.next?.kind === 'wallet_transfer';
+export const readExactDeposit = async (
+  funding: Pick<DepositFunding, 'getDeposit'>,
+  operationId: string,
+): Promise<PredictDepositOperation> => {
+  const deposit = await funding.getDeposit(operationId);
+  if (deposit.operationId !== operationId) {
+    throw PredictError.from(PredictErrorCode.INVALID_RESPONSE);
+  }
+  return deposit;
+};
 
-const isRequestingAddress = (deposit: PredictDepositOperation): boolean =>
-  deposit.next?.kind === 'wait' && deposit.depositAddress === null;
-
-/** Whether what the wallet submitted still pays exactly the plan. */
-const paysPlan = (
-  submitted: SubmittedDepositTransfer,
+/** Whether a transfer pays exactly the plan: what the wallet submitted, or
+ * what a confirmation is about to submit. */
+export const paysPlan = (
+  submitted: Pick<SubmittedDepositTransfer, 'chainId' | 'to' | 'data'>,
   plan: PredictFundingPlan,
 ): boolean => {
   const decoded = decodeUsdcTransfer(submitted.data);
@@ -159,33 +204,107 @@ const paysPlan = (
   );
 };
 
-/** Cancels a deposit the app will not pay. Best effort: an open deposit
- * left behind blocks only the next one, which then offers Cancel. */
-const cancelQuietly = async (
-  deps: DepositWorkflowDeps,
+/** What a quiet cancel did, and the deposit as it last read it, if it read
+ * one: the cancelled deposit, or the live one when the cancel did not go
+ * through. */
+export interface QuietCancelResult {
+  cancelled: boolean;
+  latest?: PredictDepositOperation;
+}
+
+type QuietCancelDeps = Pick<
+  DepositWorkflowDeps,
+  'logError' | 'getTransactions'
+> & {
+  funding: Pick<DepositFunding, 'getDeposit' | 'cancelDeposit'>;
+};
+
+/** Cancels a deposit the app will not pay, and answers whether it did, with
+ * the deposit as last read. Best effort: an open deposit left behind blocks
+ * only the next one, which then offers Cancel. A caller that still holds the
+ * deposit should keep `latest` when this did not cancel, so it shows the live
+ * state and can cancel it again. */
+export const cancelDepositQuietly = async (
+  deps: QuietCancelDeps,
   deposit: PredictDepositOperation,
-): Promise<void> => {
+  beforeCancel?: (latest: PredictDepositOperation) => boolean,
+): Promise<QuietCancelResult> => {
+  if (!isCancellableDeposit(deposit)) {
+    return { cancelled: false };
+  }
+  const { operationId } = deposit;
+  let observed: PredictDepositOperation | undefined;
   try {
-    await deps.funding.cancelDeposit(deposit.operationId);
+    const latest = await readExactDeposit(deps.funding, operationId);
+    observed = latest;
+    if (
+      !isCancellableDeposit(latest) ||
+      (latest.actions !== undefined && !deps.getTransactions) ||
+      beforeCancel?.(latest) === false ||
+      hasDepositDispatch(deps.getTransactions?.() ?? [], latest)
+    ) {
+      return { cancelled: false, latest };
+    }
+    const cancelled = await deps.funding.cancelDeposit(operationId);
+    if (
+      cancelled?.operationId === operationId &&
+      cancelled.status === 'cancelled' &&
+      cancelled.txHash === null &&
+      !hasDepositDispatch(deps.getTransactions?.() ?? [], latest)
+    ) {
+      return { cancelled: true, latest: cancelled };
+    }
   } catch (error) {
     deps.logError(error, 'PredictNext: failed to cancel an unpaid deposit');
   }
+  // A race, disappearance or a lost response is not authority to replace.
+  try {
+    observed = await readExactDeposit(deps.funding, operationId);
+  } catch (error) {
+    deps.logError(
+      error,
+      'PredictNext: failed to read the deposit after cancellation',
+    );
+  }
+  return { cancelled: false, latest: observed };
 };
 
+/** A closed deposit needs no further cleanup. This does not authorize a replacement. */
+export const remainingDeposit = (
+  deposit: PredictDepositOperation,
+  { cancelled, latest = deposit }: QuietCancelResult,
+): PredictDepositOperation | undefined =>
+  cancelled || latest.status === 'cancelled' || latest.status === 'failed'
+    ? undefined
+    : latest;
+
+/** Whether cancellation is complete or the deposit was already closed. */
+export const cancelQuietly = async (
+  deps: QuietCancelDeps,
+  deposit: PredictDepositOperation,
+  beforeCancel?: (latest: PredictDepositOperation) => boolean,
+): Promise<boolean> =>
+  remainingDeposit(
+    deposit,
+    await cancelDepositQuietly(deps, deposit, beforeCancel),
+  ) === undefined;
+
 /** Reads a deposit again while the venue prepares its address. */
-const awaitFundingPlan = async (
-  deps: DepositWorkflowDeps,
+export const awaitFundingPlan = async (
+  deps: Pick<DepositWorkflowDeps, 'wait' | 'addressPoll' | 'logError'> & {
+    funding: Pick<DepositFunding, 'getDeposit'>;
+  },
   deposit: PredictDepositOperation,
 ): Promise<PredictDepositOperation> => {
   let current = deposit;
   for (
     let attempt = 0;
-    attempt < deps.addressPoll.attempts && isRequestingAddress(current);
+    attempt < deps.addressPoll.attempts && isPendingDepositAddress(current);
     attempt += 1
   ) {
     await deps.wait(deps.addressPoll.intervalMs);
     try {
-      current = await deps.funding.getDeposit(current.operationId);
+      current = await readExactDeposit(deps.funding, current.operationId);
     } catch (error) {
       deps.logError(error, 'PredictNext: failed to read a new deposit');
       return current;
@@ -245,100 +364,157 @@ const recordTransfer = (
   map.set(transferMemoryKey(from, operationId, plan), transfer);
 };
 
-const extractPlan = (deposit: PredictDepositOperation): PredictFundingPlan => {
-  const { next } = deposit;
-  if (next?.kind !== 'wallet_transfer') {
-    throw new Error('Expected wallet_transfer Funding Plan');
-  }
-  return {
-    chainId: next.chainId,
-    tokenContract: next.tokenContract,
-    amount: next.amount,
-    depositAddress: next.depositAddress,
-    planExpiresAt: next.planExpiresAt,
-  };
-};
+const isCommittedExistingTransfer = (
+  existing: ExistingDepositTransfer | undefined,
+): boolean =>
+  existing !== undefined &&
+  (existing.kind !== 'pending' ||
+    existing.status !== TransactionStatus.unapproved);
+
+async function cancelRefusedDeposit(
+  deps: DepositWorkflowDeps,
+  deposit: PredictDepositOperation,
+): Promise<{ unpaidDeposit?: PredictDepositOperation }> {
+  const remaining = remainingDeposit(
+    deposit,
+    await cancelDepositQuietly(deps, deposit),
+  );
+  return remaining && isCancellableDeposit(remaining)
+    ? { unpaidDeposit: remaining }
+    : {};
+}
 
 /**
  * Pays an open deposit's Funding Plan: checks the plan against the amount
- * the user approved and the build's constants, reconciles any already-created
- * transfer for the deposit and identity before sending a new one, checks the
- * submitted call data still pays the plan, and reports the hash. A refused
- * plan, a rejection or a failed transfer cancels the deposit.
+ * the user approved and the resolved catalog environment, reconciles any
+ * already-created transfer for the deposit and identity before sending a new
+ * one, checks the submitted call data still pays the plan, and reports the
+ * hash. A refused plan, a rejection or a failed transfer cancels the deposit.
+ * A MetaMask Pay route that already went out for it answers `in_progress`,
+ * and nothing is sent or cancelled.
  */
 export const payDeposit = async (
   deps: DepositWorkflowDeps,
   deposit: PredictDepositOperation,
   approvedAmount: PredictAmount,
 ): Promise<DepositOutcome> => {
-  const check = checkDepositPlan(deposit, {
-    amount: approvedAmount,
-    network: deps.network,
-    walletAddresses: deps.walletAddresses,
-    now: deps.now(),
-  });
-  if (!check.ok && check.reason !== 'expiry') {
-    await cancelQuietly(deps, deposit);
-    return { kind: 'plan_mismatch', reason: check.reason };
+  const { next } = deposit;
+  if (next?.kind !== 'wallet_transfer') {
+    const unpaid = await cancelRefusedDeposit(deps, deposit);
+    return { kind: 'plan_mismatch', reason: 'no_plan', ...unpaid };
   }
-  const plan = check.ok ? check.plan : extractPlan(deposit);
 
   const recorded = getRecordedTransfer(
     deps.funding,
     deps.from,
     deposit.operationId,
-    plan,
+    next,
   );
-  const existingFromDeps = deps.findExistingTransfer?.({
+  const lookup = {
     operationId: deposit.operationId,
     from: deps.from,
-    plan,
+    plan: next,
     createdAt: deposit.createdAt,
-  });
-  const existing: ExistingDepositTransfer | undefined =
-    existingFromDeps ??
+  };
+  const findExisting = (): ExistingDepositTransfer | undefined =>
+    deps.findExistingTransfer?.(lookup) ??
     (recorded ? { kind: 'submitted', transfer: recorded } : undefined);
+  let existing = findExisting();
 
-  if (
-    !check.ok &&
-    (!existing ||
-      (existing.kind === 'pending' &&
-        existing.status === TransactionStatus.unapproved))
-  ) {
+  if (existing?.kind === 'dispatched') {
+    return { kind: 'in_progress', deposit };
+  }
+  let checkedPlan: PredictFundingPlan | undefined;
+  if (!isCommittedExistingTransfer(existing)) {
     if (
-      existing?.kind === 'pending' &&
-      existing.status === TransactionStatus.unapproved
+      !isResumableDepositPlan(deposit) ||
+      hasDepositDispatch(deps.getTransactions?.() ?? [], deposit)
     ) {
-      try {
-        await existing.cancel?.();
-      } catch (error) {
-        deps.logError(
-          error,
-          'PredictNext: failed to cancel an unapproved deposit transfer',
-        );
-      }
+      return { kind: 'in_progress', deposit };
     }
-    await cancelQuietly(deps, deposit);
-    return { kind: 'plan_mismatch', reason: check.reason };
+    if (!deps.network || !deps.executor) {
+      return {
+        kind: 'failed',
+        stage: 'prepare',
+        error: PredictError.from(PredictErrorCode.VENUE_UNAVAILABLE),
+      };
+    }
+    const check = await checkDepositPlan(
+      deposit,
+      {
+        amount: approvedAmount,
+        network: deps.network,
+        walletAddresses: deps.walletAddresses,
+      },
+      deps,
+    );
+    // The profile read can yield while a prior transfer advances. Do not
+    // cancel or replace a transfer that has already been approved or sent.
+    existing = findExisting();
+    if (
+      existing?.kind === 'dispatched' ||
+      (!isCommittedExistingTransfer(existing) &&
+        hasDepositDispatch(deps.getTransactions?.() ?? [], deposit))
+    ) {
+      return { kind: 'in_progress', deposit };
+    }
+    if (!check.ok && !isCommittedExistingTransfer(existing)) {
+      if (
+        existing?.kind === 'pending' &&
+        existing.status === TransactionStatus.unapproved
+      ) {
+        try {
+          await existing.cancel?.();
+        } catch (error) {
+          deps.logError(
+            error,
+            'PredictNext: failed to cancel an unapproved deposit transfer',
+          );
+        }
+      }
+      const unpaid = await cancelRefusedDeposit(deps, deposit);
+      return check.reason === 'signature_unverified'
+        ? {
+            kind: 'signature_unverified',
+            reason: check.signatureReason,
+            ...unpaid,
+          }
+        : { kind: 'plan_mismatch', reason: check.reason, ...unpaid };
+    }
+    checkedPlan = check.ok ? check.plan : undefined;
   }
 
+  // Committed transfers are only reconciled, never sent again.
+  const plan = checkedPlan ?? next;
   let submitted: SubmittedDepositTransfer;
   if (existing?.kind === 'submitted') {
     submitted = existing.transfer;
   } else {
     try {
-      submitted =
-        existing?.kind === 'pending'
-          ? await existing.wait()
-          : await deps.executor.send({
-              operationId: deposit.operationId,
-              from: deps.from,
-              chainId: plan.chainId,
-              tokenContract: plan.tokenContract,
-              recipient: plan.depositAddress,
-              amount: plan.amount,
-            });
+      if (existing?.kind === 'pending') {
+        submitted = await existing.wait();
+      } else {
+        if (!deps.executor || !checkedPlan) {
+          return {
+            kind: 'failed',
+            stage: 'prepare',
+            error: PredictError.from(PredictErrorCode.VENUE_UNAVAILABLE),
+          };
+        }
+        submitted = await deps.executor.send({
+          operationId: deposit.operationId,
+          from: deps.from,
+          chainId: plan.chainId,
+          tokenContract: plan.tokenContract,
+          recipient: plan.depositAddress,
+          amount: plan.amount,
+        });
+      }
     } catch (error) {
+      // A pending transfer can become an uncertain publish while we wait.
+      if (deps.findExistingTransfer?.(lookup)?.kind === 'dispatched') {
+        return { kind: 'in_progress', deposit };
+      }
       await cancelQuietly(deps, deposit);
       if (deps.isUserRejection(error)) {
         return { kind: 'rejected' };
@@ -358,7 +534,6 @@ export const payDeposit = async (
       new Error('Submitted transfer does not pay the Funding Plan'),
       'PredictNext: refused to report a deposit transfer',
     );
-    await cancelQuietly(deps, deposit);
     return {
       kind: 'failed',
       stage: 'transfer',
@@ -393,43 +568,43 @@ export const payDeposit = async (
       return { kind: 'failed', stage: 'report', error };
     }
     // The funds moved. The deposit stays open for the backend, and for the
-    // resume path that matches the wallet's transfer to it (PRED-1189).
+    // resume path that matches the wallet's transfer to it.
     deps.logError(error, 'PredictNext: failed to report a deposit transfer');
     return { kind: 'submitted', deposit, reported: false };
   }
 };
 
-/** The open deposit to show: the one the refusal named, or the oldest. */
+/** Only the operation named by the refusal is safe to resume. */
 const readOpenDeposit = async (
   deps: DepositWorkflowDeps,
   operationId?: string,
 ): Promise<PredictDepositOperation | null> => {
   try {
-    const open = await deps.funding.listOpenDeposits();
-    if (operationId !== undefined) {
-      const blocked = open.find(
-        (deposit) => deposit.operationId === operationId,
-      );
-      if (blocked) {
-        return blocked;
-      }
-    }
-    return open[0] ?? null;
+    return operationId === undefined
+      ? null
+      : await readExactDeposit(deps.funding, operationId);
   } catch (error) {
-    deps.logError(error, 'PredictNext: failed to read open deposits');
+    deps.logError(error, 'PredictNext: failed to read the conflicting deposit');
     return null;
   }
 };
 
 /**
  * Starts a deposit for the amount the user approved and pays it. Another
- * open deposit answers `in_progress` with that deposit, read from the open
- * list, so the caller can show it instead.
+ * open deposit answers `in_progress` with that deposit when the server
+ * identifies it.
  */
 export const startDeposit = async (
   deps: DepositWorkflowDeps,
   params: PredictDepositParams,
 ): Promise<DepositOutcome> => {
+  if (!deps.network || !deps.executor) {
+    return {
+      kind: 'failed',
+      stage: 'prepare',
+      error: PredictError.from(PredictErrorCode.VENUE_UNAVAILABLE),
+    };
+  }
   let deposit: PredictDepositOperation;
   try {
     deposit = await deps.funding.prepareDeposit(params);
@@ -451,16 +626,117 @@ export const startDeposit = async (
   }
 
   deposit = await awaitFundingPlan(deps, deposit);
-  if (!hasPlan(deposit)) {
-    if (deposit.next === null) {
-      return {
-        kind: 'failed',
-        stage: 'prepare',
-        error: PredictError.from(PredictErrorCode.DEPOSIT_FAILED),
-      };
+  return payIfReady(deps, deposit, params.amount);
+};
+
+/**
+ * Re-reads an open deposit before continuing so a deposit already completed
+ * or cancelled (for example on another device) never creates a new transfer.
+ */
+export const continueDeposit = async (
+  deps: DepositWorkflowDeps,
+  deposit: PredictDepositOperation,
+): Promise<DepositOutcome> => {
+  let latest: PredictDepositOperation;
+  try {
+    latest = await readExactDeposit(deps.funding, deposit.operationId);
+  } catch (error) {
+    deps.logError(
+      error,
+      'PredictNext: failed to verify deposit before continue',
+    );
+    return {
+      kind: 'failed',
+      stage: 'prepare',
+      error: toPredictError(error),
+    };
+  }
+  const settled = settledOutcome(latest);
+  if (settled) {
+    return settled;
+  }
+  latest = await awaitFundingPlan(deps, latest);
+  if (!isSameUsdAmount(deposit.amount, latest.amount)) {
+    return { kind: 'in_progress', deposit: latest };
+  }
+  if (
+    latest.next?.kind === 'wait' &&
+    latest.next.reason === 'plan_closed' &&
+    deps.newClientOperationId &&
+    deps.getTransactions &&
+    deps.network &&
+    deps.executor
+  ) {
+    const cancel = await cancelDepositQuietly(
+      deps,
+      latest,
+      (fresh) =>
+        fresh.next?.kind === 'wait' &&
+        fresh.next.reason === 'plan_closed' &&
+        !hasOtherDepositApproval(
+          deps.getTransactions?.() ?? [],
+          fresh.operationId,
+        ) &&
+        isSameUsdAmount(fresh.amount, deposit.amount),
+    );
+    if (cancel.cancelled) {
+      if (hasDepositDispatch(deps.getTransactions(), latest)) {
+        const current = latest;
+        const observed = await readExactDeposit(
+          deps.funding,
+          current.operationId,
+        ).catch(() => current);
+        return { kind: 'in_progress', deposit: observed };
+      }
+      return startDeposit(deps, {
+        amount: deposit.amount,
+        clientOperationId: deps.newClientOperationId(deposit.amount),
+      });
     }
-    // Still waiting for its address, or already past the transfer step.
+    // The cancel did not go through: answer with the deposit as it reads
+    // now, not as it read before the attempt.
+    if (cancel.latest) {
+      latest = cancel.latest;
+      const resolved = settledOutcome(latest);
+      if (resolved) {
+        return resolved;
+      }
+    }
+  }
+  return payIfReady(deps, latest, deposit.amount);
+};
+
+/** The outcome for a deposit that no longer waits for its transfer, or
+ * undefined while it does. */
+function settledOutcome(
+  deposit: PredictDepositOperation,
+): DepositOutcome | undefined {
+  if (
+    deposit.status === 'awaiting_transfer' ||
+    isPendingDepositAddress(deposit)
+  ) {
+    return undefined;
+  }
+  if (deposit.status === 'processing' || deposit.status === 'under_review') {
     return { kind: 'in_progress', deposit };
   }
-  return payDeposit(deps, deposit, params.amount);
-};
+  return { kind: 'already_resolved', deposit };
+}
+
+async function payIfReady(
+  deps: DepositWorkflowDeps,
+  deposit: PredictDepositOperation,
+  approvedAmount: PredictAmount,
+): Promise<DepositOutcome> {
+  if (deposit.next === null) {
+    return {
+      kind: 'failed',
+      stage: 'prepare',
+      error: PredictError.from(PredictErrorCode.DEPOSIT_FAILED),
+    };
+  }
+  if (deposit.next.kind !== 'wallet_transfer') {
+    return { kind: 'in_progress', deposit };
+  }
+  return payDeposit(deps, deposit, approvedAmount);
+}

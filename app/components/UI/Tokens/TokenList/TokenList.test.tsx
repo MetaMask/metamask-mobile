@@ -103,11 +103,11 @@ jest.mock('@metamask/design-system-react-native', () => ({
   Box: ({
     children,
     testID,
-    twClassName: _twClassName,
+    className: _className,
   }: {
     children: React.ReactNode;
     testID?: string;
-    twClassName?: string;
+    className?: string;
   }) => {
     const React = jest.requireActual('react');
     const { View } = jest.requireActual('react-native');
@@ -318,14 +318,23 @@ describe('TokenList', () => {
     expect(queryByTestId('token-item-0x123')).toBeNull();
   });
 
-  it('calls onRefresh when refresh control is triggered', () => {
+  it('calls onRefresh when refresh control is triggered', async () => {
     const onRefresh = jest.fn();
     const { getByTestId } = renderComponent({ onRefresh, isFullView: true });
 
     const flashList = getByTestId(WalletViewSelectorsIDs.TOKENS_CONTAINER_LIST);
     const refreshControl = flashList.props.refreshControl;
 
-    refreshControl.props.onRefresh();
+    await act(async () => {
+      if (refreshControl?.props.enabled) {
+        refreshControl.props.onRefresh();
+      } else {
+        flashList.props.onAccessibilityAction({
+          nativeEvent: { actionName: 'activate' },
+        });
+      }
+      await Promise.resolve();
+    });
 
     expect(onRefresh).toHaveBeenCalledTimes(1);
   });
@@ -403,7 +412,11 @@ describe('TokenList', () => {
     const flashList = getByTestId(WalletViewSelectorsIDs.TOKENS_CONTAINER_LIST);
     const refreshControl = flashList.props.refreshControl;
 
-    expect(refreshControl.props.refreshing).toBe(true);
+    if (refreshControl?.props.enabled) {
+      expect(refreshControl.props.refreshing).toBe(true);
+    } else {
+      expect(flashList.props.accessibilityState?.busy).toBe(true);
+    }
   });
 
   it('generates unique keys for token items', () => {

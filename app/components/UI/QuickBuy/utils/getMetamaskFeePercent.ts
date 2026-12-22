@@ -1,5 +1,5 @@
 import { BRIDGE_MM_FEE_RATE } from '@metamask/bridge-controller';
-import { isNullOrUndefined } from '@metamask/utils';
+import { isNullOrUndefined } from '@metamask/type-utils';
 
 /**
  * Resolves the MM fee % from quote metadata, falling back to the default bridge rate.

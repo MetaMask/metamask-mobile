@@ -4,7 +4,7 @@ import {
   hasProperty,
   isObject,
   isPlainObject,
-} from '@metamask/utils';
+} from '@metamask/type-utils';
 import { ensureValidState } from './util';
 import { SnapId } from '@metamask/snaps-sdk';
 import { DateTime } from 'luxon';

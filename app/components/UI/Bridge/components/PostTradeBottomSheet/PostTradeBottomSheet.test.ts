@@ -600,12 +600,14 @@ describe('PostTradeBottomSheet social Create post CTA', () => {
       transactionHash: SUBMITTED_HASH,
       chain: 'ethereum',
       preview: SOCIAL_POST_TRADE.preview,
+      postTrigger: 'swaps_result_sheet',
     });
     expect(openPostTradeComposer).toHaveBeenCalledWith({
       composer: {
         transactionHash: SUBMITTED_HASH,
         chain: 'ethereum',
         preview: SOCIAL_POST_TRADE.preview,
+        postTrigger: 'swaps_result_sheet',
       },
     });
   });

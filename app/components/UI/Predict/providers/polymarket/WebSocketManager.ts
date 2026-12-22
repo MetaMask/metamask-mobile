@@ -15,6 +15,10 @@ import {
   PriceUpdate,
 } from '../../types';
 import { PREDICT_CONSTANTS } from '../../constants/errors';
+import {
+  arePolymarketRequestsPaused,
+  subscribePolymarketEdgeBlocked,
+} from './edgeBlock';
 import { GameCache } from './GameCache';
 import { POLYMARKET_PROVIDER_ID } from './constants';
 import DevLogger from '../../../../../core/SDKConnect/utils/DevLogger';
@@ -25,6 +29,7 @@ import {
   type PolyBoltChannel,
   type PolyBoltCredentials,
   type PolyBoltSubscription,
+  toPolyboltChannel,
   toPolyboltWireSymbol,
 } from './polyboltCryptoFeed';
 
@@ -280,6 +285,8 @@ export class WebSocketManager {
     new Set();
   private lastConnectionStatus: ConnectionStatus | null = null;
 
+  private readonly unsubscribePause: () => void;
+
   private constructor() {
     this.polyboltFeed = new PolyBoltCryptoFeed({
       onSnapshot: (channel, updates, provider) => {
@@ -299,6 +306,13 @@ export class WebSocketManager {
       },
     });
     this.setupAppStateListener();
+    this.unsubscribePause = subscribePolymarketEdgeBlocked(() => {
+      if (arePolymarketRequestsPaused()) {
+        this.disconnectAll();
+      } else if (AppState.currentState === 'active' && !this.backgrounded) {
+        this.reconnectAll();
+      }
+    });
   }
 
   /**
@@ -367,10 +381,14 @@ export class WebSocketManager {
     );
   }
 
+  private backgrounded = false;
+
   private handleAppStateChange = (nextAppState: AppStateStatus): void => {
     if (nextAppState === 'active') {
-      this.reconnectAll();
+      this.backgrounded = false;
+      if (!arePolymarketRequestsPaused()) this.reconnectAll();
     } else if (nextAppState === 'background') {
+      this.backgrounded = true;
       this.disconnectAll();
     }
   };
@@ -437,6 +455,7 @@ export class WebSocketManager {
   }
 
   private connectSports(): void {
+    if (arePolymarketRequestsPaused()) return;
     this.cleanupSportsConnection();
 
     try {
@@ -1055,8 +1074,8 @@ export class WebSocketManager {
     const subscriptions = new Map<string, PolyBoltSubscription>();
     this.cryptoPriceSubscriptions.forEach((_callbacks, key) => {
       const { topic, symbols, provider } = parseCryptoSubscriptionKey(key);
-      const channel = this.polyboltChannelForTopic(topic);
-      if (!channel) {
+      const topicChannel = this.polyboltChannelForTopic(topic);
+      if (!topicChannel) {
         return;
       }
 
@@ -1066,6 +1085,9 @@ export class WebSocketManager {
           return;
         }
 
+        // Callers subscribe to `xau/usd` like any crypto symbol; PolyBolt
+        // serves metals on `price.equity`.
+        const channel = toPolyboltChannel(topicChannel, wireSymbol);
         const subscription: PolyBoltSubscription = {
           channel,
           callerSymbol: symbol,
@@ -1108,7 +1130,13 @@ export class WebSocketManager {
       return false;
     }
 
-    return this.polyboltChannelForTopic(parsedSubscription.topic) === channel;
+    const topicChannel = this.polyboltChannelForTopic(parsedSubscription.topic);
+    const wireSymbol = toPolyboltWireSymbol(symbol);
+    if (!topicChannel || !wireSymbol) {
+      return false;
+    }
+
+    return toPolyboltChannel(topicChannel, wireSymbol) === channel;
   }
 
   private invokeCryptoPriceCallbacks(
@@ -1149,6 +1177,7 @@ export class WebSocketManager {
   }
 
   private connectMarket(): void {
+    if (arePolymarketRequestsPaused()) return;
     this.cleanupMarketConnection();
 
     try {
@@ -1354,6 +1383,10 @@ export class WebSocketManager {
   }
 
   private sendMarketUnsubscribe(tokenIds: string[]): void {
+    // Nobody listens to these tokens any more, so their cached quote stops
+    // updating. Drop it so a later subscriber is not replayed a stale price.
+    tokenIds.forEach((tokenId) => this.marketPriceCache.delete(tokenId));
+
     if (this.marketWs?.readyState !== WebSocket.OPEN) {
       return;
     }
@@ -1521,6 +1554,7 @@ export class WebSocketManager {
   }
 
   private connectRtds(): void {
+    if (arePolymarketRequestsPaused()) return;
     this.cleanupRtdsConnection();
 
     try {
@@ -1924,6 +1958,7 @@ export class WebSocketManager {
   }
 
   cleanup(): void {
+    this.unsubscribePause();
     this.disconnectAll();
     this.gameSubscriptions.clear();
     this.priceSubscriptions.clear();

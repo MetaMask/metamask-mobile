@@ -189,6 +189,36 @@ describe('MetaMaskMobileSessionManager', () => {
     );
   });
 
+  it('returns the resolved Metro port and device from launch', async () => {
+    const setHermesDefaults = jest.fn();
+    iosResolve.mockResolvedValue({
+      platform: 'ios',
+      deviceId: 'SIM-UDID',
+      appId: 'io.metamask.MetaMask',
+      appPath: '/tmp/MetaMask.app',
+      metroPort: 8085,
+      metadataLines: [],
+    });
+    iosLaunch.mockResolvedValue({
+      driver: { ...mobileDriver, setHermesDefaults },
+      state,
+    });
+
+    const result = await manager.launch(createLaunchInput());
+
+    expect(result).toEqual(
+      expect.objectContaining({ metroPort: 8085, deviceId: 'SIM-UDID' }),
+    );
+    expect(setHermesDefaults).not.toHaveBeenCalled();
+  });
+
+  it('returns no Metro port from launch when none is resolved', async () => {
+    const result = await manager.launch(createLaunchInput());
+
+    expect(result.metroPort).toBeUndefined();
+    expect(result.deviceId).toBe('SIM-UDID');
+  });
+
   it('generates an mm-prefixed session ID and persists session metadata to the default artifacts dir', async () => {
     await manager.launch(createLaunchInput({ tags: ['smoke'] }));
 

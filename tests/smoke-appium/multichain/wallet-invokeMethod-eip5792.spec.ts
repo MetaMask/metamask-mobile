@@ -13,11 +13,10 @@ import MultichainUtilities from '../../helpers/multichain/MultichainUtilities.js
 import FixtureBuilder from '../../framework/fixtures/FixtureBuilder.js';
 import Assertions from '../../framework/Assertions.js';
 import { LocalNodeType, AnvilNodeOptions } from '../../framework/types.js';
-import { Hardfork } from '../../seeder/anvil-manager.js';
 import { Mockttp } from 'mockttp';
 import { setupRemoteFeatureFlagsMock } from '../../api-mocking/helpers/remoteFeatureFlagsHelper.js';
 import { remoteFeatureEip7702 } from '../../api-mocking/mock-responses/feature-flags-mocks.js';
-import { isHexString } from '@metamask/utils';
+import { isHexString } from '@metamask/byte-utils';
 
 function buildAnvilLocalEthFixture() {
   return new FixtureBuilder()
@@ -27,7 +26,6 @@ function buildAnvilLocalEthFixture() {
 }
 
 const ANVIL_NODE_OPTIONS_WITH_GATOR: AnvilNodeOptions = {
-  hardfork: 'prague' as Hardfork,
   loadState: './tests/seeder/network-states/7702/withDelegatorContracts.json',
 };
 

@@ -12,7 +12,8 @@ import React from 'react';
 import '../../../../../../tests/component-view/mocks';
 import Engine from '../../../../../../app/core/Engine';
 import { useRoute } from '@react-navigation/native';
-import { Text } from 'react-native';
+import { AccessibilityInfo, Text } from 'react-native';
+import { strings } from '../../../../../../locales/i18n';
 import {
   renderPredictMarketDetailsView,
   renderPredictMarketDetailsViewWithRoutes,
@@ -138,6 +139,30 @@ const UP_DOWN_ENABLED = {
   },
 };
 
+const ELIGIBLE_USER_WITH_BUY_SHEET_AND_UP_DOWN = {
+  engine: {
+    backgroundState: {
+      PredictController: {
+        eligibility: { status: 'eligible' as const, country: 'US' },
+      },
+      RemoteFeatureFlagController: {
+        remoteFeatureFlags: {
+          predictBottomSheet: {
+            enabled: true,
+            featureVersion: '1.0.0',
+            minimumVersion: '0.0.1',
+          },
+          predictUpDown: {
+            enabled: true,
+            featureVersion: '1.0.0',
+            minimumVersion: '0.0.1',
+          },
+        },
+      },
+    },
+  },
+};
+
 /** `isCryptoUpDown` requires series metadata plus the crypto and up-or-down tags. */
 const CRYPTO_UP_DOWN_MARKET: PredictMarket = {
   ...MOCK_PREDICT_MARKET,
@@ -153,6 +178,56 @@ const CRYPTO_UP_DOWN_MARKET: PredictMarket = {
     title: 'BTC Up or Down - 5 Minutes',
     recurrence: '5m',
   },
+};
+
+const CRYPTO_UP_DOWN_LATER_MARKET: PredictMarket = {
+  ...CRYPTO_UP_DOWN_MARKET,
+  id: 'market-btc-up-down-later',
+  slug: 'btc-up-or-down-5m-later',
+  title: 'BTC Up or Down - Later Slot',
+  endDate: '2026-12-31T00:10:00.000Z',
+  outcomes: [
+    {
+      ...CRYPTO_UP_DOWN_MARKET.outcomes[0],
+      id: 'outcome-later',
+      marketId: 'market-btc-up-down-later',
+      title: 'Later Slot',
+      groupItemTitle: 'Later Slot',
+      tokens: [
+        { id: 'token-later-yes', title: 'Later Yes', price: 0.5 },
+        { id: 'token-later-no', title: 'Later No', price: 0.5 },
+      ],
+    },
+  ],
+};
+
+/** REST fallback polls every 2s while the market socket is disconnected. */
+const DISCONNECTED_POLL_WAIT_MS = 4000;
+
+const mockCryptoUpDownPrices = (getPrices: jest.Mock): void => {
+  getPrices.mockImplementation(
+    async ({
+      queries,
+    }: {
+      queries: {
+        marketId: string;
+        outcomeId: string;
+        outcomeTokenId: string;
+      }[];
+    }) => ({
+      providerId: 'polymarket',
+      results: queries.map((query) => {
+        const isLater = query.outcomeTokenId.startsWith('token-later');
+        const isYes = query.outcomeTokenId.endsWith('yes');
+        const buy = isLater ? (isYes ? 0.45 : 0.55) : isYes ? 0.42 : 0.58;
+        const sell = isLater ? (isYes ? 0.43 : 0.57) : isYes ? 0.4 : 0.6;
+        return {
+          ...query,
+          entry: { buy, sell },
+        };
+      }),
+    }),
+  );
 };
 
 /** Redux delta that waives fees for markets tagged `middle-east`. */
@@ -188,6 +263,12 @@ describe('PredictMarketDetails', () => {
     controllerMock('getPriceHistory').mockReset();
     controllerMock('getMarketSeries').mockReset();
     controllerMock('claimWithConfirmation').mockReset();
+    controllerMock('getPrices')
+      .mockReset()
+      .mockResolvedValue({ providerId: '', results: [] });
+    controllerMock('subscribeToConnectionStatus')
+      .mockReset()
+      .mockReturnValue(() => undefined);
     givenMarket(MOCK_PREDICT_MARKET);
     givenPositions([]);
     givenPriceHistory([]);
@@ -525,10 +606,8 @@ describe('PredictMarketDetails', () => {
       await findByTestId(
         PredictMarketDetailsSelectorsIDs.POSITIONS_TAB_CONTENT,
       );
-      // The current value stays behind a skeleton until the sell-order preview
-      // query settles, which happens after the tab content is already on screen.
-      // Display is cash-out proceeds after fees ($60 gross → $57.60 net).
-      await findByText('$57.60');
+      // Unrealized value and P&L exclude fees: $60 gross on a $50 cost basis.
+      await findByText('$60');
 
       const positionsTab = getByTestId(
         PredictMarketDetailsSelectorsIDs.POSITIONS_TAB_CONTENT,
@@ -536,12 +615,14 @@ describe('PredictMarketDetails', () => {
       expect(
         within(positionsTab).getByText('$50 on Yes to win $50'),
       ).toBeOnTheScreen();
-      expect(within(positionsTab).getByText('$57.60')).toBeOnTheScreen();
+      expect(within(positionsTab).getByText('$60')).toBeOnTheScreen();
+      expect(within(positionsTab).getByText('20%')).toBeOnTheScreen();
       expect(
         within(positionsTab).getByTestId(
           PredictMarketDetailsSelectorsIDs.MARKET_DETAILS_CASH_OUT_BUTTON,
         ),
       ).toBeOnTheScreen();
+      expect(controllerMock('previewOrder')).not.toHaveBeenCalled();
     });
 
     it('opens the sell preview sheet when the user cashes a position out', async () => {
@@ -1003,22 +1084,177 @@ describe('PredictMarketDetails', () => {
         await findByTestId(PredictMarketDetailsSelectorsIDs.SCREEN),
       ).toBeOnTheScreen();
     });
+
+    it('requests open outcome prices once when the crypto up/down screen renders', async () => {
+      givenMarket(CRYPTO_UP_DOWN_MARKET);
+      const getPrices = controllerMock('getPrices');
+      controllerMock('subscribeToConnectionStatus').mockImplementationOnce(
+        (
+          callback: (status: {
+            marketConnected: boolean;
+            sportsConnected: boolean;
+            rtdsConnected: boolean;
+          }) => void,
+        ): (() => void) => {
+          callback({
+            marketConnected: true,
+            sportsConnected: false,
+            rtdsConnected: false,
+          });
+          return () => undefined;
+        },
+      );
+
+      const { findByTestId } = renderPredictMarketDetailsView({
+        initialParams: { marketId: CRYPTO_UP_DOWN_MARKET.id },
+        overrides: UP_DOWN_ENABLED,
+      });
+
+      await findByTestId(PredictCryptoUpDownDetailsSelectorsIDs.SCREEN);
+      await waitFor(() => {
+        expect(getPrices).toHaveBeenCalledTimes(1);
+      });
+      expect(getPrices).toHaveBeenCalledWith({
+        queries: [
+          {
+            marketId: 'market-btc-1',
+            outcomeId: 'outcome-yes',
+            outcomeTokenId: 'token-yes',
+          },
+          {
+            marketId: 'market-btc-1',
+            outcomeId: 'outcome-yes',
+            outcomeTokenId: 'token-no',
+          },
+        ],
+      });
+    });
+
+    it('polls the disconnected REST fallback once per tick', async () => {
+      givenMarket(CRYPTO_UP_DOWN_MARKET);
+      const getPrices = controllerMock('getPrices');
+      mockCryptoUpDownPrices(getPrices);
+
+      const { findByTestId } = renderPredictMarketDetailsView({
+        initialParams: { marketId: CRYPTO_UP_DOWN_MARKET.id },
+        overrides: UP_DOWN_ENABLED,
+      });
+
+      await findByTestId(PredictCryptoUpDownDetailsSelectorsIDs.SCREEN);
+      await waitFor(() => expect(getPrices).toHaveBeenCalled());
+      const initialCallCount = getPrices.mock.calls.length;
+      await waitFor(
+        () => {
+          expect(getPrices.mock.calls.length).toBeGreaterThan(initialCallCount);
+        },
+        { timeout: DISCONNECTED_POLL_WAIT_MS },
+      );
+      expect(getPrices.mock.calls.length).toBe(initialCallCount + 1);
+      expect(getPrices.mock.calls[initialCallCount]).toEqual(
+        getPrices.mock.calls[0],
+      );
+    });
+
+    it('displays buy labels from the controller price response', async () => {
+      givenMarket(CRYPTO_UP_DOWN_MARKET);
+      const getPrices = controllerMock('getPrices');
+      mockCryptoUpDownPrices(getPrices);
+
+      const { findByTestId, findByText } = renderPredictMarketDetailsView({
+        initialParams: { marketId: CRYPTO_UP_DOWN_MARKET.id },
+        overrides: UP_DOWN_ENABLED,
+      });
+
+      await findByTestId(PredictCryptoUpDownDetailsSelectorsIDs.SCREEN);
+      const yesPrice = await findByText('Yes • 42¢');
+      expect(yesPrice).toBeOnTheScreen();
+      const noPrice = await findByText('No • 58¢');
+      expect(noPrice).toBeOnTheScreen();
+    });
+
+    it('requests prices for the selected slot tokens after switching slots', async () => {
+      givenMarket(CRYPTO_UP_DOWN_MARKET);
+      controllerMock('getMarketSeries').mockResolvedValue([
+        CRYPTO_UP_DOWN_MARKET,
+        CRYPTO_UP_DOWN_LATER_MARKET,
+      ]);
+      const getPrices = controllerMock('getPrices');
+      mockCryptoUpDownPrices(getPrices);
+
+      const { findByTestId } = renderPredictMarketDetailsView({
+        initialParams: { marketId: CRYPTO_UP_DOWN_MARKET.id },
+        overrides: UP_DOWN_ENABLED,
+      });
+
+      await findByTestId(PredictCryptoUpDownDetailsSelectorsIDs.SCREEN);
+      const laterSlot = await findByTestId(
+        'time-slot-pill-market-btc-up-down-later',
+      );
+      fireEvent.press(laterSlot);
+      await waitFor(() => {
+        expect(getPrices).toHaveBeenCalledWith({
+          queries: [
+            {
+              marketId: 'market-btc-up-down-later',
+              outcomeId: 'outcome-later',
+              outcomeTokenId: 'token-later-yes',
+            },
+            {
+              marketId: 'market-btc-up-down-later',
+              outcomeId: 'outcome-later',
+              outcomeTokenId: 'token-later-no',
+            },
+          ],
+        });
+      });
+    });
+
+    it('opens the buy sheet with the selected slot token', async () => {
+      givenMarket(CRYPTO_UP_DOWN_LATER_MARKET);
+      controllerMock('getMarketSeries').mockResolvedValue([
+        CRYPTO_UP_DOWN_MARKET,
+        CRYPTO_UP_DOWN_LATER_MARKET,
+      ]);
+      const getPrices = controllerMock('getPrices');
+      mockCryptoUpDownPrices(getPrices);
+
+      const { findByTestId, findByText } = renderPredictMarketDetailsView({
+        initialParams: { marketId: CRYPTO_UP_DOWN_LATER_MARKET.id },
+        overrides: ELIGIBLE_USER_WITH_BUY_SHEET_AND_UP_DOWN,
+      });
+
+      await findByTestId(PredictCryptoUpDownDetailsSelectorsIDs.SCREEN);
+      const laterYesPrice = await findByText('Later Yes • 45¢');
+      expect(laterYesPrice).toBeOnTheScreen();
+      fireEvent.press(laterYesPrice);
+      const buySheet = await findByTestId(
+        PredictMarketDetailsSelectorsIDs.BUY_PREVIEW_SHEET,
+      );
+      expect(buySheet).toBeOnTheScreen();
+      const sheetTitle = await findByTestId('preview-sheet-title');
+      expect(sheetTitle).toHaveTextContent('Later Yes · Later Slot');
+    });
   });
 
   describe('pull to refresh', () => {
     it('refetches the market, its price history and the positions', async () => {
+      jest
+        .mocked(AccessibilityInfo.isScreenReaderEnabled)
+        .mockResolvedValueOnce(true);
       const getMarketSpy = controllerMock('getMarket');
       const getPositionsSpy = controllerMock('getPositions');
       const getPriceHistorySpy = controllerMock('getPriceHistory');
 
-      const { findByTestId } = renderPredictMarketDetailsView({
+      const { getByTestId } = renderPredictMarketDetailsView({
         initialParams: { marketId: MARKET_ID },
       });
 
-      const scrollView = await findByTestId(
-        PredictMarketDetailsSelectorsIDs.SCROLLABLE_TAB_VIEW,
-      );
+      const getControl = () =>
+        getByTestId(PredictMarketDetailsSelectorsIDs.SCROLLABLE_TAB_VIEW).props
+          .refreshControl;
       await waitFor(() => {
+        const control = getControl();
+        expect(control && control.props.enabled !== false).toBe(true);
         expect(getPriceHistorySpy).toHaveBeenCalled();
       });
 
@@ -1027,7 +1263,7 @@ describe('PredictMarketDetails', () => {
       const priceHistoryCallsBefore = getPriceHistorySpy.mock.calls.length;
 
       await act(async () => {
-        await scrollView.props.refreshControl.props.onRefresh();
+        getControl().props.onRefresh();
       });
 
       await waitFor(() => {
@@ -1041,6 +1277,86 @@ describe('PredictMarketDetails', () => {
       expect(getPriceHistorySpy.mock.calls.length).toBeGreaterThan(
         priceHistoryCallsBefore,
       );
+    });
+
+    it.each([
+      {
+        variant: 'standard market',
+        market: MOCK_PREDICT_MARKET,
+        scrollId: PredictMarketDetailsSelectorsIDs.SCROLLABLE_TAB_VIEW,
+      },
+      {
+        variant: 'game market',
+        market: MOCK_PREDICT_LIVE_SPORT_MARKET,
+        scrollId: PREDICT_GAME_DETAILS_CONTENT_TEST_IDS.SCROLL_VIEW,
+      },
+      {
+        variant: 'crypto market',
+        market: CRYPTO_UP_DOWN_MARKET,
+        scrollId: PredictCryptoUpDownDetailsSelectorsIDs.SCROLL_VIEW,
+        overrides: UP_DOWN_ENABLED,
+      },
+    ])(
+      'announces a failed $variant refresh',
+      async ({ market, scrollId, overrides }) => {
+        jest
+          .mocked(AccessibilityInfo.isScreenReaderEnabled)
+          .mockResolvedValueOnce(true);
+        const getMarket = givenMarket(market);
+        const view = renderPredictMarketDetailsView({
+          initialParams: { marketId: market.id },
+          overrides,
+        });
+        await view.findByText(market.title);
+        await waitFor(() =>
+          expect(
+            view.getByTestId(scrollId).props.refreshControl.props.enabled,
+          ).toBe(true),
+        );
+        getMarket.mockRejectedValueOnce(new Error('Market request timed out'));
+
+        await act(async () => {
+          view.getByTestId(scrollId).props.refreshControl.props.onRefresh();
+        });
+
+        await waitFor(() => {
+          expect(
+            AccessibilityInfo.announceForAccessibility,
+          ).toHaveBeenLastCalledWith(
+            strings('predict.error.description_short'),
+          );
+        });
+      },
+    );
+
+    it('announces a failed series refresh when opening details by series', async () => {
+      jest
+        .mocked(AccessibilityInfo.isScreenReaderEnabled)
+        .mockResolvedValueOnce(true);
+      const getSeries = controllerMock('getMarketSeries').mockResolvedValue([
+        MOCK_PREDICT_MARKET,
+      ]);
+      const scrollId = PredictMarketDetailsSelectorsIDs.SCROLLABLE_TAB_VIEW;
+      const view = renderPredictMarketDetailsView({
+        initialParams: { seriesId: 'market-series', seriesRecurrence: '5m' },
+      });
+      await view.findByText(MOCK_PREDICT_MARKET.title);
+      await waitFor(() =>
+        expect(
+          view.getByTestId(scrollId).props.refreshControl.props.enabled,
+        ).toBe(true),
+      );
+      getSeries.mockRejectedValueOnce(new Error('Series request timed out'));
+
+      await act(async () => {
+        view.getByTestId(scrollId).props.refreshControl.props.onRefresh();
+      });
+
+      await waitFor(() => {
+        expect(
+          AccessibilityInfo.announceForAccessibility,
+        ).toHaveBeenLastCalledWith(strings('predict.error.description_short'));
+      });
     });
   });
 });

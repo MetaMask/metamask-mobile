@@ -1,11 +1,12 @@
 import React, { useCallback, useMemo } from 'react';
-import { ScrollView, Alert } from 'react-native';
+import { ScrollView, Alert, Image, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import { BatchSellMetricsLocation } from '@metamask/bridge-controller';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import {
+  FontWeight,
   Icon,
   IconName,
   IconSize,
@@ -61,6 +62,9 @@ import { selectSelectedInternalAccountAddress } from '../../../selectors/account
 import { isHardwareAccount } from '../../../util/address';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
+import orangeMenuBannerBackground from '../../../images/orange-menu-banner-background.png';
+import OrangeSealCheck from '../../../images/orange-seal-check.svg';
+import OrangeWordmark from '../../../images/orange-wordmark.svg';
 
 const AccountsMenu = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
@@ -98,6 +102,7 @@ const AccountsMenu = () => {
   } = useCardUkMigrationState();
   const {
     showOrangeEntry,
+    isMember,
     label: orangeLabel,
     onPress: onPressOrange,
   } = useMetamaskOrangeEntry();
@@ -385,7 +390,7 @@ const AccountsMenu = () => {
   ) : null;
 
   const cardRowEndAccessory = cardUpdateBadge ? (
-    <Box twClassName="flex-row items-center gap-2">
+    <Box className="flex-row items-center gap-2">
       {cardUpdateBadge}
       {arrowRightIcon}
     </Box>
@@ -453,6 +458,40 @@ const AccountsMenu = () => {
           </Box>
         </Box>
 
+        {/* MetaMask Orange Join Banner */}
+        {showOrangeEntry && !isMember ? (
+          <Box className="px-4 pb-3 pt-1">
+            <Pressable
+              onPress={onPressOrange}
+              accessibilityRole="button"
+              accessibilityLabel={`${orangeLabel}. ${strings('accounts_menu.orange_banner_subtitle')}`}
+              testID={AccountsMenuSelectorsIDs.METAMASK_ORANGE}
+              style={tw`relative h-20 w-full items-center justify-center overflow-hidden`}
+            >
+              <Image
+                source={orangeMenuBannerBackground}
+                resizeMode="stretch"
+                fadeDuration={0}
+                style={tw`absolute inset-0 size-full`}
+              />
+              <Box className="items-center justify-center gap-1.5 px-4">
+                <OrangeWordmark
+                  name="orange-wordmark"
+                  width={171}
+                  height={14}
+                />
+                <Text
+                  variant={TextVariant.BodyXs}
+                  fontWeight={FontWeight.Medium}
+                  className="text-center text-black"
+                >
+                  {strings('accounts_menu.orange_banner_subtitle')}
+                </Text>
+              </Box>
+            </Pressable>
+          </Box>
+        ) : null}
+
         {/* Notifications Row */}
         {isNotificationsFeatureEnabled() && (
           <ActionListItem
@@ -466,10 +505,15 @@ const AccountsMenu = () => {
           />
         )}
 
-        {showOrangeEntry ? (
+        {showOrangeEntry && isMember ? (
           <ActionListItem
             startAccessory={
-              <Icon name={IconName.MetamaskFoxOutline} size={IconSize.Lg} />
+              <OrangeSealCheck
+                name="orange-seal-check"
+                width={24}
+                height={24}
+                color={colors.icon.default}
+              />
             }
             label={orangeLabel}
             endAccessory={arrowRightIcon}
@@ -564,6 +608,7 @@ const AccountsMenu = () => {
         <ActionListItem
           startAccessory={<Icon name={IconName.Sms} size={IconSize.Lg} />}
           label={strings('app_settings.contact_support')}
+          endAccessory={arrowRightIcon}
           onPress={onPressSupport}
           testID={AccountsMenuSelectorsIDs.SUPPORT}
         />

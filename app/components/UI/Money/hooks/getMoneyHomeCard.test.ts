@@ -15,11 +15,34 @@ const baseInputs: MoneyHomeCardInputs = {
   isResidencyBlocked: false,
   isCardStepSkipped: false,
   isKycDecisionDismissed: false,
+  isMusdAvailabilityLoading: false,
+  isMusdUnavailable: false,
+  showSrpBackupBanner: false,
 };
 
 const card = (type: VbaHomeCard['type']): VbaHomeCard => ({ type });
 
 describe('getMoneyHomeCard', () => {
+  it('returns the SRP backup banner before a VBA card', () => {
+    const result = getMoneyHomeCard({
+      ...baseInputs,
+      showSrpBackupBanner: true,
+      vbaCard: card('finish_verification'),
+    });
+
+    expect(result).toEqual({ type: 'money_account_srp_backup' });
+  });
+
+  it('returns the SRP backup banner before onboarding', () => {
+    const result = getMoneyHomeCard({
+      ...baseInputs,
+      showSrpBackupBanner: true,
+      isVbaEligible: false,
+    });
+
+    expect(result).toEqual({ type: 'money_account_srp_backup' });
+  });
+
   it('returns none while VBA eligibility is loading', () => {
     const result = getMoneyHomeCard({
       ...baseInputs,
@@ -164,6 +187,37 @@ describe('getMoneyHomeCard', () => {
     });
 
     expect(result).toEqual({ type: 'vba', variant: 'identity_verified' });
+  });
+
+  it('returns none while the mUSD availability check for Identity verified is running', () => {
+    const result = getMoneyHomeCard({
+      ...baseInputs,
+      vbaCard: card('identity_verified'),
+      isMusdAvailabilityLoading: true,
+    });
+
+    expect(result).toEqual({ type: 'none' });
+  });
+
+  it('hides Identity verified when the customer is not offered mUSD', () => {
+    const result = getMoneyHomeCard({
+      ...baseInputs,
+      vbaCard: card('identity_verified'),
+      isMusdUnavailable: true,
+    });
+
+    expect(result).toEqual({ type: 'none' });
+  });
+
+  it('falls back to the onboarding stepper when Identity verified is hidden for a user with crypto', () => {
+    const result = getMoneyHomeCard({
+      ...baseInputs,
+      hasCrypto: true,
+      vbaCard: card('identity_verified'),
+      isMusdUnavailable: true,
+    });
+
+    expect(result).toEqual({ type: 'onboarding' });
   });
 
   it('returns the card onboarding step once a first deposit funds the Money account', () => {

@@ -53,7 +53,8 @@ import {
   type TokenHolding,
 } from './mmpay-token-holdings-registry.ts';
 import type { AssetsControllerState } from '@metamask/assets-controller';
-import { bytesToHex, type CaipAssetType } from '@metamask/utils';
+import type { CaipAssetType } from '@metamask/utils';
+import { bytesToHex } from '@metamask/byte-utils';
 import { sha256 } from '@noble/hashes/sha2';
 import type {
   Fixture,
@@ -158,6 +159,11 @@ const LEGACY_ASSET_CONTROLLERS_STATE = {
   MultichainAssetsRatesController: { conversionRates: {} },
   TokenBalancesController: { tokenBalances: {} },
   TokenRatesController: { marketData: {} },
+  TokensController: {
+    allDetectedTokens: {},
+    allIgnoredTokens: {},
+    allTokens: {},
+  },
 };
 
 /**

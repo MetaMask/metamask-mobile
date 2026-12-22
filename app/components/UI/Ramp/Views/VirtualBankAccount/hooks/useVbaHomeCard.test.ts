@@ -1,7 +1,7 @@
 import { renderHook, act } from '@testing-library/react-hooks';
 import { waitFor } from '@testing-library/react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { useSelector } from 'react-redux';
+import { useSelector, useStore } from 'react-redux';
 import {
   AutorampStatus,
   type AutorampAccount,
@@ -15,6 +15,10 @@ import type {
 } from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
 import Logger from '../../../../../../util/Logger';
+import { setVbaSplashSeen } from '../../../../../../actions/user';
+import { selectIsUnlocked } from '../../../../../../selectors/keyringController';
+import { selectIsSignedIn } from '../../../../../../selectors/identity';
+import { selectBasicFunctionalityEnabled } from '../../../../../../selectors/settings';
 import {
   selectRampsControllerState,
   selectSelectedVbaWalletAddress,
@@ -32,9 +36,13 @@ import {
   subscribeVbaAccountDetailsViewed,
 } from '../vbaAccountDetailsViewedStorage';
 import { getVbaKycStatusOverride } from '../vbaDevOverrides';
+import { VBA_KYC_VENDOR } from '../constants';
+import { shouldShowVbaSplashForState } from './useVbaOnboardingRouting';
 import {
   getVbaHomeCard,
+  resetVbaAccountDiscoveryForTests,
   shouldRefreshKycSessionOnFocus,
+  useVbaAccountDiscovery,
   useVbaHomeCard,
   useVbaHomeCardRefresh,
   type VbaHomeCardInputs,
@@ -47,6 +55,7 @@ jest.mock('../../../../../../core/Engine', () => ({
     context: {
       KycController: {
         fetchSessionStatusOnce: jest.fn(),
+        getSessionStatusForVendor: jest.fn(),
         refreshSessionStatus: jest.fn(),
         startSessionStatusPolling: jest.fn(),
         clearState: jest.fn(),
@@ -62,6 +71,12 @@ jest.mock('../../../../../../core/Engine', () => ({
 }));
 jest.mock('../../../../../../selectors/rampsController');
 jest.mock('../../../../../../selectors/kycController');
+jest.mock('../../../../../../selectors/keyringController');
+jest.mock('../../../../../../selectors/identity');
+jest.mock('../../../../../../selectors/settings');
+jest.mock('./useVbaOnboardingRouting', () => ({
+  shouldShowVbaSplashForState: jest.fn(),
+}));
 jest.mock('./useVbaEligibility');
 jest.mock('../../../../../../hooks/useNetworkTier');
 jest.mock('../vbaVendorTermsStorage');
@@ -78,6 +93,15 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 const mockUseSelector = jest.mocked(useSelector);
+const mockUseStore = jest.mocked(useStore);
+const mockSelectIsUnlocked = jest.mocked(selectIsUnlocked);
+const mockSelectIsSignedIn = jest.mocked(selectIsSignedIn);
+const mockSelectBasicFunctionalityEnabled = jest.mocked(
+  selectBasicFunctionalityEnabled,
+);
+const mockShouldShowVbaSplashForState = jest.mocked(
+  shouldShowVbaSplashForState,
+);
 const mockUseVbaEligibility = jest.mocked(useVbaEligibility);
 const mockSelectSelectedVbaWalletAddress = jest.mocked(
   selectSelectedVbaWalletAddress,
@@ -103,6 +127,9 @@ const mockHydrateVbaOnboarding = jest.mocked(
 );
 const mockFetchSessionStatusOnce = jest.mocked(
   Engine.context.KycController.fetchSessionStatusOnce,
+);
+const mockGetSessionStatusForVendor = jest.mocked(
+  Engine.context.KycController.getSessionStatusForVendor,
 );
 const mockClearState = jest.mocked(Engine.context.KycController.clearState);
 const mockRefreshSessionStatus = jest.mocked(
@@ -1214,5 +1241,304 @@ describe('useVbaHomeCardRefresh', () => {
     focusCallback();
     expect(mockFetchSessionStatusOnce).toHaveBeenCalledTimes(1);
     errorSpy.mockRestore();
+  });
+});
+
+describe('useVbaAccountDiscovery', () => {
+  let storedFocusCallback: (() => undefined | (() => void)) | undefined;
+  let storedCleanup: (() => void) | undefined;
+  let isFocused = false;
+  const mockDispatch = jest.fn();
+  const mockGetState = jest.fn();
+
+  const focusCallback = (): void => {
+    isFocused = true;
+    const cleanup = storedFocusCallback?.();
+    storedCleanup = typeof cleanup === 'function' ? cleanup : undefined;
+  };
+
+  const blurCallback = (): void => {
+    isFocused = false;
+    storedCleanup?.();
+    storedCleanup = undefined;
+  };
+
+  const setupDiscovery = ({
+    isEligible = true,
+    walletAddress = WALLET,
+    isUnlocked = true,
+    isSignedIn = true,
+    isBasicFunctionalityEnabled = true,
+    shouldShowSplash = true,
+  }: {
+    isEligible?: boolean;
+    walletAddress?: string | null;
+    isUnlocked?: boolean;
+    isSignedIn?: boolean;
+    isBasicFunctionalityEnabled?: boolean;
+    shouldShowSplash?: boolean;
+  } = {}): void => {
+    mockUseVbaEligibility.mockReturnValue(makeEligibility({ isEligible }));
+    mockSelectSelectedVbaWalletAddress.mockReturnValue(walletAddress);
+    mockSelectIsUnlocked.mockReturnValue(isUnlocked);
+    mockSelectIsSignedIn.mockReturnValue(isSignedIn);
+    mockSelectBasicFunctionalityEnabled.mockReturnValue(
+      isBasicFunctionalityEnabled,
+    );
+    mockShouldShowVbaSplashForState.mockReturnValue(shouldShowSplash);
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    resetVbaAccountDiscoveryForTests();
+    storedFocusCallback = undefined;
+    storedCleanup = undefined;
+    isFocused = false;
+    mockGetState.mockReturnValue({ stateMarker: 'test-store' });
+    mockUseStore.mockReturnValue({
+      getState: mockGetState,
+      dispatch: mockDispatch,
+    } as unknown as ReturnType<typeof useStore>);
+    mockUseSelector.mockImplementation((selector) => selector({}));
+    mockUseFocusEffect.mockImplementation((callback) => {
+      const next = callback as () => undefined | (() => void);
+      const changed = storedFocusCallback !== next;
+      storedFocusCallback = next;
+      if (changed && isFocused) {
+        storedCleanup?.();
+        const cleanup = next();
+        storedCleanup = typeof cleanup === 'function' ? cleanup : undefined;
+      }
+    });
+    mockUseNetworkTier.mockReturnValue(null);
+    mockGetSessionStatusForVendor.mockResolvedValue(null);
+  });
+
+  afterEach(() => {
+    resetVbaAccountDiscoveryForTests();
+  });
+
+  it('does not query during initial render before focus', () => {
+    setupDiscovery();
+
+    renderHook(() => useVbaAccountDiscovery());
+
+    expect(mockGetSessionStatusForVendor).not.toHaveBeenCalled();
+  });
+
+  it('dispatches setVbaSplashSeen(true) when all gates pass and a session exists', async () => {
+    setupDiscovery();
+    mockGetSessionStatusForVendor.mockResolvedValue(makeSession());
+
+    renderHook(() => useVbaAccountDiscovery());
+    await act(async () => {
+      focusCallback();
+    });
+
+    expect(mockGetSessionStatusForVendor).toHaveBeenCalledTimes(1);
+    expect(mockGetSessionStatusForVendor).toHaveBeenCalledWith(VBA_KYC_VENDOR);
+    expect(mockShouldShowVbaSplashForState).toHaveBeenCalledWith({
+      stateMarker: 'test-store',
+    });
+    expect(mockDispatch).toHaveBeenCalledTimes(1);
+    expect(mockDispatch).toHaveBeenCalledWith(setVbaSplashSeen(true));
+  });
+
+  it.each([
+    ['ineligible', { isEligible: false }],
+    ['no selected wallet', { walletAddress: null }],
+    ['locked', { isUnlocked: false }],
+    ['signed out', { isSignedIn: false }],
+    ['Basic Functionality off', { isBasicFunctionalityEnabled: false }],
+    ['splash already seen', { shouldShowSplash: false }],
+  ])('skips the lookup when %s', (_label, overrides) => {
+    setupDiscovery(overrides);
+
+    renderHook(() => useVbaAccountDiscovery());
+    focusCallback();
+
+    expect(mockGetSessionStatusForVendor).not.toHaveBeenCalled();
+    expect(mockDispatch).not.toHaveBeenCalled();
+  });
+
+  it('skips the lookup when the network tier is NONE', () => {
+    mockUseNetworkTier.mockReturnValue('NONE');
+    setupDiscovery();
+
+    renderHook(() => useVbaAccountDiscovery());
+    focusCallback();
+
+    expect(mockGetSessionStatusForVendor).not.toHaveBeenCalled();
+  });
+
+  it('remembers a null result per wallet regardless of casing and does not resend on repeat focus', async () => {
+    setupDiscovery({ walletAddress: WALLET });
+    mockGetSessionStatusForVendor.mockResolvedValue(null);
+
+    const { rerender } = renderHook(() => useVbaAccountDiscovery());
+    await act(async () => {
+      focusCallback();
+    });
+    blurCallback();
+    mockSelectSelectedVbaWalletAddress.mockReturnValue(WALLET.toLowerCase());
+    rerender();
+    await act(async () => {
+      focusCallback();
+    });
+
+    expect(mockGetSessionStatusForVendor).toHaveBeenCalledTimes(1);
+    expect(mockDispatch).not.toHaveBeenCalled();
+
+    // A different wallet is not suppressed by the first wallet's 404.
+    mockSelectSelectedVbaWalletAddress.mockReturnValue(OTHER_WALLET);
+    await act(async () => {
+      rerender();
+    });
+
+    expect(mockGetSessionStatusForVendor).toHaveBeenCalledTimes(2);
+  });
+
+  it('does nothing without logging Logger.error when the lookup rejects and retries next focus', async () => {
+    const errorSpy = jest
+      .spyOn(Logger, 'error')
+      .mockImplementation(() => undefined);
+    setupDiscovery();
+    mockGetSessionStatusForVendor
+      .mockRejectedValueOnce(new Error('transient 503'))
+      .mockResolvedValueOnce(makeSession());
+
+    renderHook(() => useVbaAccountDiscovery());
+    await act(async () => {
+      focusCallback();
+    });
+
+    expect(errorSpy).not.toHaveBeenCalled();
+    expect(mockDispatch).not.toHaveBeenCalled();
+
+    await act(async () => {
+      blurCallback();
+      focusCallback();
+    });
+
+    expect(mockGetSessionStatusForVendor).toHaveBeenCalledTimes(2);
+    expect(mockDispatch).toHaveBeenCalledWith(setVbaSplashSeen(true));
+    errorSpy.mockRestore();
+  });
+
+  it('shares one in-flight request per wallet across overlapping focuses', async () => {
+    let resolveSession!: (value: KycSessionStatus | null) => void;
+    mockGetSessionStatusForVendor.mockReturnValue(
+      new Promise<KycSessionStatus | null>((resolve) => {
+        resolveSession = resolve;
+      }),
+    );
+    setupDiscovery();
+
+    renderHook(() => useVbaAccountDiscovery());
+    focusCallback();
+    blurCallback();
+    focusCallback();
+
+    expect(mockGetSessionStatusForVendor).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveSession(makeSession());
+    });
+
+    expect(mockDispatch).toHaveBeenCalledTimes(1);
+    expect(mockDispatch).toHaveBeenCalledWith(setVbaSplashSeen(true));
+  });
+
+  it('cancels side effects when cleaned up before the request settles', async () => {
+    let resolveSession!: (value: KycSessionStatus | null) => void;
+    mockGetSessionStatusForVendor.mockReturnValue(
+      new Promise<KycSessionStatus | null>((resolve) => {
+        resolveSession = resolve;
+      }),
+    );
+    setupDiscovery();
+
+    renderHook(() => useVbaAccountDiscovery());
+    focusCallback();
+    blurCallback();
+
+    await act(async () => {
+      resolveSession(makeSession());
+    });
+
+    expect(mockDispatch).not.toHaveBeenCalled();
+  });
+
+  it('retries on the next focus when a null lookup is cancelled before settling', async () => {
+    let resolveFirst!: (value: KycSessionStatus | null) => void;
+    mockGetSessionStatusForVendor
+      .mockReturnValueOnce(
+        new Promise<KycSessionStatus | null>((resolve) => {
+          resolveFirst = resolve;
+        }),
+      )
+      .mockResolvedValueOnce(makeSession());
+    setupDiscovery();
+
+    renderHook(() => useVbaAccountDiscovery());
+    focusCallback();
+    blurCallback();
+
+    await act(async () => {
+      resolveFirst(null);
+    });
+
+    expect(mockDispatch).not.toHaveBeenCalled();
+
+    await act(async () => {
+      focusCallback();
+    });
+
+    expect(mockGetSessionStatusForVendor).toHaveBeenCalledTimes(2);
+    expect(mockDispatch).toHaveBeenCalledTimes(1);
+    expect(mockDispatch).toHaveBeenCalledWith(setVbaSplashSeen(true));
+  });
+
+  it('runs once sign-in finishes while Money home is already focused', async () => {
+    setupDiscovery({ isSignedIn: false });
+    mockGetSessionStatusForVendor.mockResolvedValue(makeSession());
+
+    const { rerender } = renderHook(() => useVbaAccountDiscovery());
+    focusCallback();
+
+    expect(mockGetSessionStatusForVendor).not.toHaveBeenCalled();
+
+    mockSelectIsSignedIn.mockReturnValue(true);
+    await act(async () => {
+      rerender();
+    });
+
+    expect(mockGetSessionStatusForVendor).toHaveBeenCalledTimes(1);
+    expect(mockDispatch).toHaveBeenCalledWith(setVbaSplashSeen(true));
+  });
+
+  it('waits for the next focus after network recovery instead of refiring mid-focus', async () => {
+    mockUseNetworkTier.mockReturnValue('NONE');
+    setupDiscovery();
+    mockGetSessionStatusForVendor.mockResolvedValue(makeSession());
+
+    const { rerender } = renderHook(() => useVbaAccountDiscovery());
+    const callbackBefore = storedFocusCallback;
+    focusCallback();
+
+    expect(mockGetSessionStatusForVendor).not.toHaveBeenCalled();
+
+    mockUseNetworkTier.mockReturnValue(null);
+    rerender();
+
+    expect(storedFocusCallback).toBe(callbackBefore);
+    expect(mockGetSessionStatusForVendor).not.toHaveBeenCalled();
+
+    await act(async () => {
+      focusCallback();
+    });
+
+    expect(mockGetSessionStatusForVendor).toHaveBeenCalledTimes(1);
+    expect(mockDispatch).toHaveBeenCalledWith(setVbaSplashSeen(true));
   });
 });

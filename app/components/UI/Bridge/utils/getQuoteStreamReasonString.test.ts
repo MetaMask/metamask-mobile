@@ -1,6 +1,10 @@
 import { QuoteStreamCompleteReason } from '@metamask/bridge-controller';
 
-import { getQuoteStreamReasonString } from './getQuoteStreamReasonString';
+import { strings } from '../../../../../locales/i18n';
+import {
+  getQuoteStreamReasonCtaDetails,
+  getQuoteStreamReasonString,
+} from './getQuoteStreamReasonString';
 
 jest.mock('../../../../../locales/i18n', () => ({
   strings: jest.fn((key: string) => key),
@@ -24,6 +28,8 @@ const REASON_TO_LOCALE_KEY = {
     'bridge.quote_stream_complete_rwa_native_token_unsupported',
   [QuoteStreamCompleteReason.RWA_MARKET_UNAVAILABLE]:
     'bridge.quote_stream_complete_rwa_market_unavailable',
+  [QuoteStreamCompleteReason.MONEY_ACCOUNT_OPERATION]:
+    'bridge.quote_stream_complete_money_account_operation',
 } as const satisfies Record<QuoteStreamCompleteReason, string>;
 
 describe('getQuoteStreamReasonString', () => {
@@ -44,11 +50,49 @@ describe('getQuoteStreamReasonString', () => {
     expect(result).toBe('bridge.quote_stream_complete_retry');
   });
 
+  it('passes the Money token symbol and network name into the locale string', () => {
+    getQuoteStreamReasonString(
+      QuoteStreamCompleteReason.MONEY_ACCOUNT_OPERATION,
+      { symbol: 'MUSD', networkName: 'Monad' },
+    );
+
+    expect(strings).toHaveBeenCalledWith(
+      'bridge.quote_stream_complete_money_account_operation',
+      { symbol: 'MUSD', networkName: 'Monad' },
+    );
+  });
+
   it('returns retry locale key for unrecognized reason values', () => {
     const result = getQuoteStreamReasonString(
       'UNKNOWN' as QuoteStreamCompleteReason,
     );
 
     expect(result).toBe('bridge.quote_stream_complete_retry');
+  });
+});
+
+describe('getQuoteStreamReasonCtaDetails', () => {
+  it('returns the Money home action for a Money account operation', () => {
+    const onMoneyAccountOperationPress = jest.fn();
+
+    const result = getQuoteStreamReasonCtaDetails(
+      QuoteStreamCompleteReason.MONEY_ACCOUNT_OPERATION,
+      onMoneyAccountOperationPress,
+    );
+
+    expect(result).toEqual({
+      actionButtonLabel:
+        'bridge.quote_stream_complete_money_account_operation_cta',
+      actionButtonOnPress: onMoneyAccountOperationPress,
+    });
+  });
+
+  it('returns no action for other quote reasons', () => {
+    const result = getQuoteStreamReasonCtaDetails(
+      QuoteStreamCompleteReason.AMOUNT_TOO_HIGH,
+      jest.fn(),
+    );
+
+    expect(result).toEqual({});
   });
 });

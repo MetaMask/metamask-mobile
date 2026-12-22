@@ -22,8 +22,8 @@ import {
   FLOATING_FILLED_ICON_BY_TAB_BAR_ICON_KEY,
   TAB_BAR_FLOATING_HEIGHT,
   TAB_BAR_FLOATING_MIN_BOTTOM_PADDING,
-  TAB_BAR_FLOATING_TEST_IDS,
 } from './TabBarFloating.constants';
+import { TAB_BAR_FLOATING_TEST_IDS } from './TabBarFloating.testIds';
 import {
   TabBarIconKey,
   ExtendedBottomTabDescriptor,
@@ -368,9 +368,7 @@ describe('TabBarFloating', () => {
 
     fireEvent.press(getByTestId(`tab-bar-item-${TabBarIconKey.Wallet}`));
 
-    expect(navigation.navigate).toHaveBeenCalledWith(Routes.WALLET.HOME, {
-      screen: Routes.WALLET_VIEW,
-    });
+    expect(navigation.navigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
   });
 
   it('emits tabPress to the tapped tab so its screen can react to a re-tap', () => {

@@ -15,7 +15,7 @@ interface ChartTypeToggleProps {
   chartType?: ChartType;
   onChartTypeSelect?: (type: ChartType) => void;
   /** Outer container classes; defaults to time-range row spacing. */
-  containerTwClassName?: string;
+  containerClassName?: string;
 }
 
 const DEFAULT_CONTAINER_CLASS =
@@ -24,7 +24,7 @@ const DEFAULT_CONTAINER_CLASS =
 const ChartTypeToggle: React.FC<ChartTypeToggleProps> = ({
   chartType,
   onChartTypeSelect,
-  containerTwClassName = DEFAULT_CONTAINER_CLASS,
+  containerClassName = DEFAULT_CONTAINER_CLASS,
 }) => {
   const tw = useTailwind();
 
@@ -34,7 +34,7 @@ const ChartTypeToggle: React.FC<ChartTypeToggleProps> = ({
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      twClassName={containerTwClassName}
+      className={containerClassName}
     >
       <Pressable
         style={({ pressed }) =>
@@ -52,7 +52,7 @@ const ChartTypeToggle: React.FC<ChartTypeToggleProps> = ({
         <Icon
           name={IconName.Diagram}
           size={IconSize.Sm}
-          twClassName={
+          className={
             chartType === ChartType.Line
               ? 'text-icon-default'
               : 'text-icon-alternative'
@@ -75,7 +75,7 @@ const ChartTypeToggle: React.FC<ChartTypeToggleProps> = ({
         <Icon
           name={IconName.Candlestick}
           size={IconSize.Sm}
-          twClassName={
+          className={
             chartType === ChartType.Candles
               ? 'text-icon-default'
               : 'text-icon-alternative'

@@ -4,11 +4,7 @@ import NavigationService from '../../../../NavigationService';
 import ReactQueryService from '../../../../ReactQueryService';
 import DevLogger from '../../../../SDKConnect/utils/DevLogger';
 import { handleSocialTraderPositionUrl } from '../handleSocialTraderPositionUrl';
-import {
-  isSocialV1Treatment,
-  popToSocialTab,
-} from '../../../../../components/Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
-import { ensureSocialTermsAccepted } from '../../../../../components/Views/SocialLeaderboard/terms/socialTermsAcceptance';
+import { popToSocialTab } from '../../../../../components/Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
 import { navigateToSocialV1Profile } from '../../../../../components/Views/SocialLeaderboard/navigation/navigateToSocialV1Profile';
 import { waitFor } from '@testing-library/react-native';
 import { openSocialTraderPreviewIfNotJoined } from '../../../../../components/Views/SocialLeaderboard/TraderPreviewSheet/openSocialTraderPreview';
@@ -18,10 +14,6 @@ jest.mock(
   () => ({ openSocialTraderPreviewIfNotJoined: jest.fn(() => false) }),
 );
 
-jest.mock(
-  '../../../../../components/Views/SocialLeaderboard/terms/socialTermsAcceptance',
-  () => ({ ensureSocialTermsAccepted: jest.fn(() => true) }),
-);
 jest.mock('../../../../NavigationService', () => ({
   navigation: {
     navigate: jest.fn(),
@@ -56,8 +48,6 @@ jest.mock('../../../../../util/analytics/analytics', () => ({
 jest.mock(
   '../../../../../components/Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation',
   () => ({
-    getFollowTradingHomeRoute: () => 'SocialV0View',
-    isSocialV1Treatment: jest.fn(() => false),
     popToSocialTab: jest.fn(),
   }),
 );
@@ -77,7 +67,6 @@ describe('handleSocialTraderPositionUrl', () => {
   const mockNavigate = NavigationService.navigation.navigate as jest.Mock;
   const mockInvalidateQueries = ReactQueryService.queryClient
     .invalidateQueries as jest.Mock;
-  const mockIsSocialV1Treatment = jest.mocked(isSocialV1Treatment);
   const mockQuery = ReactQueryService.queryClient.query as jest.Mock;
   const mockNavigateToSocialV1Profile = jest.mocked(navigateToSocialV1Profile);
 
@@ -86,13 +75,10 @@ describe('handleSocialTraderPositionUrl', () => {
     mockInvalidateQueries.mockResolvedValue(undefined);
     mockBuild.mockReturnValue({ event: 'mocked' });
     mockAddProperties.mockReturnValue({ build: mockBuild });
-    mockIsSocialV1Treatment.mockReturnValue(false);
-    jest.mocked(ensureSocialTermsAccepted).mockReturnValue(true);
     jest.mocked(openSocialTraderPreviewIfNotJoined).mockReturnValue(false);
   });
 
   it('opens the trader preview for a shared link when the user has not joined Social', () => {
-    mockIsSocialV1Treatment.mockReturnValue(true);
     jest.mocked(openSocialTraderPreviewIfNotJoined).mockReturnValue(true);
 
     handleSocialTraderPositionUrl({
@@ -103,57 +89,16 @@ describe('handleSocialTraderPositionUrl', () => {
       NavigationService.navigation,
       { kind: 'position', traderId: 'trader-1', positionId: 'position-1' },
     );
-    expect(ensureSocialTermsAccepted).not.toHaveBeenCalled();
     expect(mockNavigateToSocialV1Profile).not.toHaveBeenCalled();
   });
 
-  it('keeps the terms gate for a notification instead of the trader preview', () => {
-    mockIsSocialV1Treatment.mockReturnValue(true);
-    jest.mocked(ensureSocialTermsAccepted).mockReturnValue(false);
-
+  it('opens a notification position directly instead of the trader preview', () => {
     handleSocialTraderPositionUrl({
       actionPath:
         '?positionId=position-1&traderId=trader-1&notification_subtype=follow_newtrade_buy',
     });
 
     expect(openSocialTraderPreviewIfNotJoined).not.toHaveBeenCalled();
-    expect(ensureSocialTermsAccepted).toHaveBeenCalledWith(
-      mockNavigate,
-      expect.any(Function),
-    );
-  });
-
-  it('tracks the notification click but does not open the position when the Social terms are not accepted', () => {
-    mockIsSocialV1Treatment.mockReturnValue(true);
-    jest.mocked(ensureSocialTermsAccepted).mockReturnValue(false);
-
-    handleSocialTraderPositionUrl({
-      actionPath:
-        '?positionId=position-1&traderId=trader-1&notification_subtype=follow_newtrade_buy',
-    });
-
-    expect(ensureSocialTermsAccepted).toHaveBeenCalledWith(
-      mockNavigate,
-      expect.any(Function),
-    );
-    expect(mockNavigate).not.toHaveBeenCalled();
-    expect(mockBuild).toHaveBeenCalled();
-  });
-
-  it('opens the position once the Social terms are accepted', () => {
-    mockIsSocialV1Treatment.mockReturnValue(true);
-    jest.mocked(ensureSocialTermsAccepted).mockReturnValueOnce(false);
-
-    handleSocialTraderPositionUrl({
-      actionPath:
-        '?positionId=position-1&traderId=trader-1&notification_subtype=follow_newtrade_buy',
-    });
-    expect(mockNavigate).not.toHaveBeenCalled();
-    const onAccepted = jest.mocked(ensureSocialTermsAccepted).mock
-      .calls[0]?.[1];
-    expect(onAccepted).toEqual(expect.any(Function));
-    onAccepted?.();
-
     expect(mockNavigate).toHaveBeenCalledWith(
       Routes.SOCIAL.POSITION,
       expect.objectContaining({
@@ -166,30 +111,18 @@ describe('handleSocialTraderPositionUrl', () => {
     expect(mockBuild).toHaveBeenCalledTimes(1);
   });
 
-  it('falls back to Social home when the position fails to open after Accept', () => {
-    mockIsSocialV1Treatment.mockReturnValue(true);
-    jest.mocked(ensureSocialTermsAccepted).mockReturnValueOnce(false);
-    handleSocialTraderPositionUrl({
-      actionPath:
-        '?positionId=position-1&traderId=trader-1&notification_subtype=follow_newtrade_buy',
-    });
+  it('falls back to Social home when the position fails to open', () => {
     mockNavigate.mockImplementationOnce(() => {
       throw new Error('Navigator not ready');
     });
-    const onAccepted = jest.mocked(ensureSocialTermsAccepted).mock
-      .calls[0]?.[1];
 
-    expect(() => onAccepted?.()).not.toThrow();
+    expect(() =>
+      handleSocialTraderPositionUrl({
+        actionPath:
+          '?positionId=position-1&traderId=trader-1&notification_subtype=follow_newtrade_buy',
+      }),
+    ).not.toThrow();
     expect(popToSocialTab).toHaveBeenCalledWith(NavigationService.navigation);
-  });
-
-  it('does not open the fallback when the Social terms are not accepted', () => {
-    mockIsSocialV1Treatment.mockReturnValue(true);
-    jest.mocked(ensureSocialTermsAccepted).mockReturnValue(false);
-
-    handleSocialTraderPositionUrl({ actionPath: '?traderId=trader-1' });
-
-    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('navigates to TraderPositionView with positionId and forwards notificationSubtype', () => {
@@ -206,30 +139,26 @@ describe('handleSocialTraderPositionUrl', () => {
       originalEntryPoint: 'notification',
       notificationSubtype: 'follow_newtrade_buy',
       notificationTemplateVariant: undefined,
-      isSocialV1: false,
+      isSocialV1: true,
     });
   });
 
-  it('navigates with only positionId and traderId when no subtype is present', () => {
+  it('opens the shared position on the trader profile when no subtype is present', () => {
     handleSocialTraderPositionUrl({
       actionPath: '?positionId=position-1&traderId=trader-1',
     });
 
-    expect(mockNavigate).toHaveBeenCalledTimes(1);
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.POSITION, {
-      positionId: 'position-1',
-      traderId: 'trader-1',
-      source: 'deep_link',
-      originalEntryPoint: 'deep_link',
-      notificationSubtype: undefined,
-      notificationTemplateVariant: undefined,
-      isSocialV1: false,
-    });
+    expect(mockNavigateToSocialV1Profile).toHaveBeenCalledWith(
+      NavigationService.navigation,
+      { traderId: 'trader-1', source: 'deep_link' },
+    );
+    expect(mockNavigate).not.toHaveBeenCalledWith(
+      Routes.SOCIAL.POSITION,
+      expect.anything(),
+    );
   });
 
-  it('marks a notification position as Social V1 when the flag is treatment', () => {
-    mockIsSocialV1Treatment.mockReturnValue(true);
-
+  it('marks a notification position as Social V1', () => {
     handleSocialTraderPositionUrl({
       actionPath:
         '?positionId=position-1&traderId=trader-1&notification_subtype=follow_newtrade_buy',
@@ -272,10 +201,6 @@ describe('handleSocialTraderPositionUrl', () => {
       });
     };
 
-    beforeEach(() => {
-      mockIsSocialV1Treatment.mockReturnValue(true);
-    });
-
     it('opens the trader profile, then the position sheet with a share button', async () => {
       mockQueries();
 
@@ -309,23 +234,6 @@ describe('handleSocialTraderPositionUrl', () => {
       expect(
         mockNavigateToSocialV1Profile.mock.invocationCallOrder[0],
       ).toBeLessThan(mockNavigate.mock.invocationCallOrder[0]);
-    });
-
-    it('opens the trader profile once the Social terms are accepted', () => {
-      mockQueries();
-      jest.mocked(ensureSocialTermsAccepted).mockReturnValueOnce(false);
-      handleSocialTraderPositionUrl({
-        actionPath: '?positionId=position-1&traderId=trader-1',
-      });
-      const onAccepted = jest.mocked(ensureSocialTermsAccepted).mock
-        .calls[0]?.[1];
-
-      onAccepted?.();
-
-      expect(mockNavigateToSocialV1Profile).toHaveBeenCalledWith(
-        NavigationService.navigation,
-        { traderId: 'trader-1', source: 'deep_link' },
-      );
     });
 
     it('stays on the profile when the position cannot be fetched', async () => {
@@ -491,7 +399,7 @@ describe('handleSocialTraderPositionUrl', () => {
       originalEntryPoint: 'notification',
       notificationSubtype: 'follow newtrade/buy',
       notificationTemplateVariant: undefined,
-      isSocialV1: false,
+      isSocialV1: true,
     });
     expect(DevLogger.log).toHaveBeenCalledWith(
       '[handleSocialTraderPositionUrl] Parsed navigation parameters:',
@@ -526,17 +434,13 @@ describe('handleSocialTraderPositionUrl', () => {
       actionPath: '?positionId=92d9001b-8b64-4b13-9c1b-ba9292a6099a',
     });
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.V0, undefined, {
-      pop: true,
-    });
+    expect(popToSocialTab).toHaveBeenCalledWith(NavigationService.navigation);
   });
 
   it('falls back to social leaderboard when positionId is missing', () => {
     handleSocialTraderPositionUrl({ actionPath: '' });
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.V0, undefined, {
-      pop: true,
-    });
+    expect(popToSocialTab).toHaveBeenCalledWith(NavigationService.navigation);
     expect(DevLogger.log).toHaveBeenCalledWith(
       '[handleSocialTraderPositionUrl] Missing positionId or traderId, falling back to social leaderboard',
     );
@@ -547,9 +451,7 @@ describe('handleSocialTraderPositionUrl', () => {
       actionPath: '?positionId=%20%20&traderId=trader-1',
     });
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.V0, undefined, {
-      pop: true,
-    });
+    expect(popToSocialTab).toHaveBeenCalledWith(NavigationService.navigation);
   });
 
   it('invalidates open and closed position queries before navigating', () => {
@@ -573,7 +475,8 @@ describe('handleSocialTraderPositionUrl', () => {
 
     const firstInvalidationOrder =
       mockInvalidateQueries.mock.invocationCallOrder[0];
-    const navigationOrder = mockNavigate.mock.invocationCallOrder[0];
+    const navigationOrder =
+      mockNavigateToSocialV1Profile.mock.invocationCallOrder[0];
     expect(firstInvalidationOrder).toBeLessThan(navigationOrder);
   });
 
@@ -583,9 +486,7 @@ describe('handleSocialTraderPositionUrl', () => {
     });
 
     expect(mockInvalidateQueries).not.toHaveBeenCalled();
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.V0, undefined, {
-      pop: true,
-    });
+    expect(popToSocialTab).toHaveBeenCalledWith(NavigationService.navigation);
   });
 
   it('does not invalidate queries when positionId is missing', () => {
@@ -594,9 +495,7 @@ describe('handleSocialTraderPositionUrl', () => {
     });
 
     expect(mockInvalidateQueries).not.toHaveBeenCalled();
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.V0, undefined, {
-      pop: true,
-    });
+    expect(popToSocialTab).toHaveBeenCalledWith(NavigationService.navigation);
   });
 
   it('still navigates when invalidation rejects', async () => {
@@ -606,15 +505,10 @@ describe('handleSocialTraderPositionUrl', () => {
       actionPath: '?positionId=position-1&traderId=trader-1',
     });
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.POSITION, {
-      positionId: 'position-1',
-      traderId: 'trader-1',
-      source: 'deep_link',
-      originalEntryPoint: 'deep_link',
-      notificationSubtype: undefined,
-      notificationTemplateVariant: undefined,
-      isSocialV1: false,
-    });
+    expect(mockNavigateToSocialV1Profile).toHaveBeenCalledWith(
+      NavigationService.navigation,
+      { traderId: 'trader-1', source: 'deep_link' },
+    );
 
     await Promise.resolve();
 
@@ -681,31 +575,17 @@ describe('handleSocialTraderPositionUrl', () => {
 
     handleSocialTraderPositionUrl({
       actionPath:
-        '?positionId=92d9001b-8b64-4b13-9c1b-ba9292a6099a&traderId=trader-1',
+        '?positionId=92d9001b-8b64-4b13-9c1b-ba9292a6099a&traderId=trader-1&notification_subtype=follow_newtrade_buy',
     });
 
-    expect(mockNavigate).toHaveBeenCalledTimes(2);
-    expect(mockNavigate).toHaveBeenLastCalledWith(Routes.SOCIAL.V0, undefined, {
-      pop: true,
-    });
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
+    expect(popToSocialTab).toHaveBeenCalledWith(NavigationService.navigation);
   });
 
-  it('falls back to social leaderboard on the Social tab for the Social V1 treatment', () => {
-    mockIsSocialV1Treatment.mockReturnValue(true);
-
+  it('falls back to the Social tab when the link has no params', () => {
     handleSocialTraderPositionUrl({ actionPath: '' });
 
     expect(popToSocialTab).toHaveBeenCalledWith(NavigationService.navigation);
-    expect(mockNavigate).not.toHaveBeenCalled();
-  });
-
-  it('does not fall back to the Social tab when the Social V1 terms are not accepted', () => {
-    mockIsSocialV1Treatment.mockReturnValue(true);
-    jest.mocked(ensureSocialTermsAccepted).mockReturnValue(false);
-
-    handleSocialTraderPositionUrl({ actionPath: '' });
-
-    expect(popToSocialTab).not.toHaveBeenCalled();
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 });

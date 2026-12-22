@@ -5,6 +5,17 @@ process.env.METAMASK_ENVIRONMENT ??= 'test';
 
 process.env.MM_INFURA_PROJECT_ID = 'fake-infura-project-id';
 
+// Tests must never inherit the developer's private partner endpoints.
+process.env.PACK_PARTNER_DEVNET_API_KEY = '';
+for (const network of ['MAINNET', 'DEVNET']) {
+  process.env[`MM_PACK_PARTNER_${network}_API_URL`] =
+    'https://gacha.pack-partner.invalid/api';
+  process.env[`MM_PACK_PARTNER_${network}_CARDS_API_URL`] =
+    'https://api.pack-partner.invalid';
+  process.env[`MM_PACK_PARTNER_${network}_WEBSITE_URL`] =
+    'https://pack-partner.invalid';
+}
+
 process.env.SEGMENT_DELETE_API_SOURCE_ID = 'testSourceId';
 process.env.SEGMENT_REGULATIONS_ENDPOINT = 'TestRegulationsEndpoint';
 
@@ -34,6 +45,8 @@ process.env.MM_CARD_BAANX_API_CLIENT_KEY = 'test-api-key';
 const isReassureRun = process.env.REASSURE === 'true';
 
 const DEPENDENCIES_TO_TRANSPILE = [
+  '@lodev09/react-native-true-sheet',
+  '@metamask/mfa-recovery-controller',
   '@react-native',
   'react-native',
   'redux-persist-filesystem',
@@ -56,6 +69,17 @@ const DEPENDENCIES_TO_TRANSPILE = [
   'd3-transition',
   'internmap',
   'lodash-es',
+  'nanoid',
+  // nock 15.x is ESM-only ("type": "module"), and so are its @mswjs/interceptors
+  // runtime dependencies; Jest must transpile all of them for require().
+  'nock',
+  '@mswjs/interceptors',
+  '@open-draft/until',
+  'rettime',
+  // mockttp 4.x depends on ESM-only milliparsec and get-port 7 (installed nested under mockttp).
+  'milliparsec',
+  'mockttp/node_modules/get-port',
+  'get-port',
   'react-native-wagmi-charts',
   'react-native-nitro-modules',
   '@notifee',
@@ -64,6 +88,8 @@ const DEPENDENCIES_TO_TRANSPILE = [
   'expo(nent)?',
   '@expo(nent)?/.*',
   '@noble/.*',
+  // 10.x nests ESM-only @noble/hashes under @metamask/transaction-controller.
+  '@ethereumjs/util',
   '@nktkas/hyperliquid',
   '@metamask/abi-utils',
   '@metamask/account-tree-controller',
@@ -94,6 +120,7 @@ const DEPENDENCIES_TO_TRANSPILE = [
   '@metamask/controller-utils',
   '@metamask/core-backend',
   '@metamask/cryptography',
+  '@metamask/money-account-mfa-whitelist',
   '@metamask/eth-block-tracker',
   '@metamask/eth-json-rpc-middleware',
   '@metamask/eth-json-rpc-provider',
@@ -115,6 +142,11 @@ const DEPENDENCIES_TO_TRANSPILE = [
   '@metamask/kyc-controller',
   '@metamask/logging-controller',
   '@metamask/money-account-balance-service',
+  '@metamask/mfa-wallet-cl24',
+  '@metamask/mfa-wallet-dkls23',
+  '@metamask/mfa-wallet-interface',
+  '@metamask/mfa-wallet-network',
+  '@metamask/mpc-interface',
   // 5.x ships ESM-only under dist/*.js (3.x used a CJS build).
   '@metamask/money-account-upgrade-controller',
   '@metamask/money-account-lifecycle-controller',
@@ -147,6 +179,7 @@ const DEPENDENCIES_TO_TRANSPILE = [
   '@metamask/design-system-twrnc-preset',
   '@metamask/design-system-react-native',
   '@metamask/messenger',
+  '@metamask/mfa-recovery-controller',
   '@metamask/native-utils',
   '@metamask/perps-controller',
   '@metamask/json-rpc-engine',
@@ -220,7 +253,6 @@ const config = {
   collectCoverageFrom: !isReassureRun
     ? [
         '<rootDir>/app/**/*.{js,ts,tsx,jsx}',
-        '!<rootDir>/app/**/*.stories.tsx',
         '!<rootDir>/app/**/*.test.{js,ts,tsx,jsx}',
         '!<rootDir>/app/**/*.spec.{js,ts,tsx,jsx}',
       ]
@@ -245,6 +277,9 @@ const config = {
   coverageReporters: ['text-summary', 'lcov'],
   coverageDirectory: '<rootDir>/tests/coverage',
   maxWorkers: process.env.CI ? '50%' : '20%',
+  // 4-vCPU GitHub-hosted runners push some tests past Jest's 5 s default.
+  // Matches jest.config.view.js and jest.config.integration.js.
+  testTimeout: process.env.CI ? 30000 : 5000,
   moduleNameMapper: {
     '\\.(svg)$': '<rootDir>/app/__mocks__/svgMock.js',
     '\\.(png)$': '<rootDir>/app/__mocks__/pngMock.js',
@@ -297,8 +332,11 @@ const config = {
       '<rootDir>/app/__mocks__/react-native-qrcode-svg.js',
     '^react-native-laminar$':
       '<rootDir>/app/__mocks__/react-native-laminar.tsx',
+    '^@lodev09/react-native-true-sheet$':
+      '@lodev09/react-native-true-sheet/mock',
   },
   cache: true,
+  testSequencer: '<rootDir>/scripts/jest/duration-sequencer.mjs',
   ...(process.env.JEST_CACHE_DIRECTORY && {
     cacheDirectory: process.env.JEST_CACHE_DIRECTORY,
   }),

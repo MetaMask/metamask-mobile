@@ -10,6 +10,7 @@ import {
   TimeOption,
 } from '../../components/TrendingTokensBottomSheet';
 import { isEqual } from 'lodash';
+import { filterArcExcludedSearchAssets } from '../../../../../enablement/assets/arc';
 import type { SearchRequestPerformance } from '../../../../../util/searchPerformance';
 
 const useStableReference = <T>(value: T) => {
@@ -38,6 +39,7 @@ export const useTrendingSearch = (opts?: {
   searchQuery?: string;
   sortBy?: SortTrendingBy;
   chainIds?: CaipChainId[] | null;
+  enabled?: boolean;
   enableDebounce?: boolean;
   includeMarketData?: boolean;
   includeStocks?: boolean;
@@ -53,6 +55,7 @@ export const useTrendingSearch = (opts?: {
     searchQuery,
     sortBy,
     chainIds,
+    enabled = true,
     enableDebounce = true,
     includeMarketData = true,
     includeStocks = false,
@@ -85,11 +88,13 @@ export const useTrendingSearch = (opts?: {
     isLoadingMore,
     hasNextPage,
     totalCount,
+    search,
   } = useSearchRequest({
     query: searchRequestQuery,
     limit: 20,
     chainIds: chainIds ?? undefined,
     includeMarketData,
+    enabled,
     performance,
   });
 
@@ -100,13 +105,14 @@ export const useTrendingSearch = (opts?: {
   } = useTrendingRequest({
     sort: sortBy,
     chainIds: chainIds ?? undefined,
+    enabled,
     filterLowQuality,
   });
 
   const data = useMemo(() => {
     if (!searchRequestQuery) {
       return sortTrendingTokens(
-        trendingResults,
+        filterArcExcludedSearchAssets(trendingResults),
         sortTrendingTokensOptions.option,
         sortTrendingTokensOptions.direction,
         sortTrendingTokensOptions.timeOption,
@@ -114,7 +120,7 @@ export const useTrendingSearch = (opts?: {
     }
 
     const seen = new Set<string>();
-    return searchResults
+    return filterArcExcludedSearchAssets(searchResults)
       .filter((item) => {
         if (seen.has(item.assetId)) {
           return false;
@@ -152,16 +158,18 @@ export const useTrendingSearch = (opts?: {
     prevDebouncedQuery.current = debouncedQuery;
   });
 
-  const isLoading = searchRequestQuery
-    ? searchQuery !== debouncedQuery ||
-      prevDebouncedQuery.current !== debouncedQuery ||
-      isSearchLoading
-    : isTrendingLoading;
+  const isLoading =
+    enabled &&
+    (searchRequestQuery
+      ? searchQuery !== debouncedQuery ||
+        prevDebouncedQuery.current !== debouncedQuery ||
+        isSearchLoading
+      : isTrendingLoading);
 
   return {
     data,
     isLoading,
-    refetch: fetchTrendingTokens,
+    refetch: searchRequestQuery ? search : fetchTrendingTokens,
     loadMore,
     isLoadingMore,
     hasNextPage,

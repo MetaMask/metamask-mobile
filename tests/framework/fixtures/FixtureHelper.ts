@@ -521,7 +521,7 @@ export async function withFixtures(
       {
         type: LocalNodeType.anvil,
         options: {
-          hardfork: 'prague' as Hardfork,
+          hardfork: 'amsterdam' as Hardfork,
         },
       },
     ],
