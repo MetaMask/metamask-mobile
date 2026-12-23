@@ -200,7 +200,11 @@ function PrivacySettings() {
         onConfirmPress={clearBrowserHistory}
       >
         <Box className="flex-1 items-center justify-center p-5">
-          <Text variant={TextVariant.HeadingMd} className="mb-5 text-center">
+          <Text
+            variant={TextVariant.HeadingMd}
+            className="mb-5 text-center"
+            accessibilityRole="header"
+          >
             {strings('app_settings.clear_browser_history_modal_title')}
           </Text>
           <Text variant={TextVariant.BodyMd} className="text-center">
@@ -228,6 +232,9 @@ function PrivacySettings() {
         testID="header"
         title={strings('app_settings.privacy_title')}
         onBack={() => navigation.goBack()}
+        backButtonProps={{
+          accessibilityLabel: strings('navigation.back'),
+        }}
         includesTopInset
       />
       <ScrollView
@@ -236,7 +243,11 @@ function PrivacySettings() {
         ref={scrollViewRef}
       >
         <Box className="px-4 pb-28">
-          <Text variant={TextVariant.HeadingMd} className="mb-4">
+          <Text
+            variant={TextVariant.HeadingMd}
+            className="mb-4"
+            accessibilityRole="header"
+          >
             {strings('app_settings.privacy_heading')}
           </Text>
           <Box className="mt-6">
@@ -254,6 +265,7 @@ function PrivacySettings() {
               <Text
                 variant={TextVariant.HeadingMd}
                 className="-mx-4 mt-10 border-t border-muted px-4 pt-9"
+                accessibilityRole="header"
               >
                 {strings('app_settings.network_provider')}
               </Text>
@@ -265,6 +277,7 @@ function PrivacySettings() {
               <Text
                 variant={TextVariant.HeadingMd}
                 className="-mx-4 mt-10 border-t border-muted px-4 pt-9"
+                accessibilityRole="header"
               >
                 {strings('app_settings.token_nft_ens_subheading')}
               </Text>
@@ -276,6 +289,7 @@ function PrivacySettings() {
           <Text
             variant={TextVariant.HeadingMd}
             className="-mx-4 mt-10 border-t border-muted px-4 pt-9"
+            accessibilityRole="header"
           >
             {strings('app_settings.analytics_subheading')}
           </Text>

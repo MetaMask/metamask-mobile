@@ -101,7 +101,10 @@ function TransactionsSettings() {
         testID="header"
         title={strings('app_settings.transactions_title')}
         onBack={() => navigation.goBack()}
-        backButtonProps={{ testID: TransactionsViewSelectorsIDs.BACK_BUTTON }}
+        backButtonProps={{
+          testID: TransactionsViewSelectorsIDs.BACK_BUTTON,
+          accessibilityLabel: strings('navigation.back'),
+        }}
         includesTopInset
       />
       <KeyboardAwareScrollView
@@ -109,7 +112,11 @@ function TransactionsSettings() {
         resetScrollToCoords={{ x: 0, y: 0 }}
       >
         <Box className="px-4 pb-28">
-          <Text variant={TextVariant.HeadingMd} className="mb-4">
+          <Text
+            variant={TextVariant.HeadingMd}
+            className="mb-4"
+            accessibilityRole="header"
+          >
             {strings('app_settings.transactions_subheading')}
           </Text>
 
