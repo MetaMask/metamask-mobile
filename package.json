@@ -1008,5 +1008,295 @@
       }
     },
     "version": "v1.10.1"
+  },
+  "previewBuilds": {
+    "@metamask/address-book-controller": {
+      "type": "non-breaking",
+      "previewVersion": "8.1.0-preview-9780d3340"
+    },
+    "@metamask/ai-controllers": {
+      "type": "non-breaking",
+      "previewVersion": "2.0.0-preview-9780d3340"
+    },
+    "@metamask/analytics-controller": {
+      "type": "non-breaking",
+      "previewVersion": "4.4.0-preview-9780d3340"
+    },
+    "@metamask/app-metadata-controller": {
+      "type": "non-breaking",
+      "previewVersion": "3.0.0-preview-9780d3340"
+    },
+    "@metamask/approval-controller": {
+      "type": "non-breaking",
+      "previewVersion": "10.1.0-preview-9780d3340"
+    },
+    "@metamask/assets-controller": {
+      "type": "non-breaking",
+      "previewVersion": "22.1.1-preview-9780d3340"
+    },
+    "@metamask/authenticated-user-storage": {
+      "type": "non-breaking",
+      "previewVersion": "4.3.0-preview-9780d3340"
+    },
+    "@metamask/base-controller": {
+      "type": "non-breaking",
+      "previewVersion": "10.1.0-preview-9780d3340"
+    },
+    "@metamask/base-data-service": {
+      "type": "non-breaking",
+      "previewVersion": "2.1.0-preview-9780d3340"
+    },
+    "@metamask/bridge-status-controller": {
+      "type": "non-breaking",
+      "previewVersion": "80.2.3-preview-9780d3340"
+    },
+    "@metamask/byte-utils": {
+      "type": "non-breaking",
+      "previewVersion": "0.1.0-preview-9780d3340"
+    },
+    "@metamask/chomp-api-service": {
+      "type": "non-breaking",
+      "previewVersion": "8.0.0-preview-9780d3340"
+    },
+    "@metamask/claims-controller": {
+      "type": "non-breaking",
+      "previewVersion": "2.0.1-preview-9780d3340"
+    },
+    "@metamask/client-controller": {
+      "type": "non-breaking",
+      "previewVersion": "2.0.0-preview-9780d3340"
+    },
+    "@metamask/client-utils": {
+      "type": "non-breaking",
+      "previewVersion": "3.6.1-preview-9780d3340"
+    },
+    "@metamask/compliance-controller": {
+      "type": "non-breaking",
+      "previewVersion": "3.0.0-preview-9780d3340"
+    },
+    "@metamask/config-registry-controller": {
+      "type": "non-breaking",
+      "previewVersion": "6.0.1-preview-9780d3340"
+    },
+    "@metamask/connectivity-controller": {
+      "type": "non-breaking",
+      "previewVersion": "1.0.0-preview-9780d3340"
+    },
+    "@metamask/controller-utils": {
+      "type": "non-breaking",
+      "previewVersion": "13.1.0-preview-9780d3340"
+    },
+    "@metamask/core-backend": {
+      "type": "non-breaking",
+      "previewVersion": "15.0.2-preview-9780d3340"
+    },
+    "@metamask/cryptography": {
+      "type": "non-breaking",
+      "previewVersion": "1.1.2-preview-9780d3340"
+    },
+    "@metamask/delegation-controller": {
+      "type": "non-breaking",
+      "previewVersion": "4.1.1-preview-9780d3340"
+    },
+    "@metamask/earn-controller": {
+      "type": "non-breaking",
+      "previewVersion": "13.1.1-preview-9780d3340"
+    },
+    "@metamask/eip-5792-middleware": {
+      "type": "non-breaking",
+      "previewVersion": "5.0.3-preview-9780d3340"
+    },
+    "@metamask/eip1193-permission-middleware": {
+      "type": "non-breaking",
+      "previewVersion": "3.1.2-preview-9780d3340"
+    },
+    "@metamask/error-utils": {
+      "type": "non-breaking",
+      "previewVersion": "0.1.0-preview-9780d3340"
+    },
+    "@metamask/eth-json-rpc-middleware": {
+      "type": "non-breaking",
+      "previewVersion": "26.1.0-preview-9780d3340"
+    },
+    "@metamask/eth-sig-util": {
+      "type": "non-breaking",
+      "previewVersion": "11.0.0-preview-9780d3340"
+    },
+    "@metamask/gas-fee-controller": {
+      "type": "non-breaking",
+      "previewVersion": "27.1.1-preview-9780d3340"
+    },
+    "@metamask/gator-permissions-controller": {
+      "type": "non-breaking",
+      "previewVersion": "6.1.3-preview-9780d3340"
+    },
+    "@metamask/geolocation-controller": {
+      "type": "non-breaking",
+      "previewVersion": "2.0.0-preview-9780d3340"
+    },
+    "@metamask/json-rpc-engine": {
+      "type": "non-breaking",
+      "previewVersion": "11.1.0-preview-9780d3340"
+    },
+    "@metamask/json-rpc-middleware-stream": {
+      "type": "non-breaking",
+      "previewVersion": "9.1.0-preview-9780d3340"
+    },
+    "@metamask/key-tree": {
+      "type": "non-breaking",
+      "previewVersion": "11.0.0-preview-9780d3340"
+    },
+    "@metamask/kyc-controller": {
+      "type": "non-breaking",
+      "previewVersion": "6.1.0-preview-9780d3340"
+    },
+    "@metamask/logging-controller": {
+      "type": "non-breaking",
+      "previewVersion": "10.1.0-preview-9780d3340"
+    },
+    "@metamask/messenger": {
+      "type": "non-breaking",
+      "previewVersion": "3.0.0-preview-9780d3340"
+    },
+    "@metamask/mfa-recovery-controller": {
+      "type": "non-breaking",
+      "previewVersion": "0.3.0-preview-9780d3340"
+    },
+    "@metamask/money-account-api-data-service": {
+      "type": "non-breaking",
+      "previewVersion": "3.0.0-preview-9780d3340"
+    },
+    "@metamask/money-account-balance-service": {
+      "type": "non-breaking",
+      "previewVersion": "3.2.4-preview-9780d3340"
+    },
+    "@metamask/money-account-controller": {
+      "type": "non-breaking",
+      "previewVersion": "3.0.3-preview-9780d3340"
+    },
+    "@metamask/money-account-upgrade-controller": {
+      "type": "non-breaking",
+      "previewVersion": "8.0.1-preview-9780d3340"
+    },
+    "@metamask/money-account-utils": {
+      "type": "non-breaking",
+      "previewVersion": "2.4.1-preview-9780d3340"
+    },
+    "@metamask/multichain-network-controller": {
+      "type": "non-breaking",
+      "previewVersion": "4.2.0-preview-9780d3340"
+    },
+    "@metamask/multichain-transactions-controller": {
+      "type": "non-breaking",
+      "previewVersion": "9.0.1-preview-9780d3340"
+    },
+    "@metamask/network-connection-banner-controller": {
+      "type": "non-breaking",
+      "previewVersion": "1.1.1-preview-9780d3340"
+    },
+    "@metamask/network-controller": {
+      "type": "non-breaking",
+      "previewVersion": "38.0.2-preview-9780d3340"
+    },
+    "@metamask/network-enablement-controller": {
+      "type": "non-breaking",
+      "previewVersion": "7.2.0-preview-9780d3340"
+    },
+    "@metamask/permission-controller": {
+      "type": "non-breaking",
+      "previewVersion": "16.0.0-preview-9780d3340"
+    },
+    "@metamask/phishing-controller": {
+      "type": "non-breaking",
+      "previewVersion": "18.3.3-preview-9780d3340"
+    },
+    "@metamask/preferences-controller": {
+      "type": "non-breaking",
+      "previewVersion": "24.0.0-preview-9780d3340"
+    },
+    "@metamask/profile-controller": {
+      "type": "non-breaking",
+      "previewVersion": "3.2.0-preview-9780d3340"
+    },
+    "@metamask/profile-metrics-controller": {
+      "type": "non-breaking",
+      "previewVersion": "7.0.2-preview-9780d3340"
+    },
+    "@metamask/profile-sync-controller": {
+      "type": "non-breaking",
+      "previewVersion": "36.3.2-preview-9780d3340"
+    },
+    "@metamask/ramps-controller": {
+      "type": "non-breaking",
+      "previewVersion": "33.0.0-preview-9780d3340"
+    },
+    "@metamask/react-data-query": {
+      "type": "non-breaking",
+      "previewVersion": "2.1.0-preview-9780d3340"
+    },
+    "@metamask/remote-feature-flag-controller": {
+      "type": "non-breaking",
+      "previewVersion": "7.1.0-preview-9780d3340"
+    },
+    "@metamask/sample-controllers": {
+      "type": "non-breaking",
+      "previewVersion": "6.1.0-preview-9780d3340"
+    },
+    "@metamask/seedless-onboarding-controller": {
+      "type": "non-breaking",
+      "previewVersion": "13.0.2-preview-9780d3340"
+    },
+    "@metamask/selected-network-controller": {
+      "type": "non-breaking",
+      "previewVersion": "27.1.2-preview-9780d3340"
+    },
+    "@metamask/sentinel-api-service": {
+      "type": "non-breaking",
+      "previewVersion": "2.5.0-preview-9780d3340"
+    },
+    "@metamask/shield-controller": {
+      "type": "non-breaking",
+      "previewVersion": "8.0.1-preview-9780d3340"
+    },
+    "@metamask/signature-controller": {
+      "type": "non-breaking",
+      "previewVersion": "40.1.5-preview-9780d3340"
+    },
+    "@metamask/smart-transactions-controller": {
+      "type": "non-breaking",
+      "previewVersion": "28.0.1-preview-9780d3340"
+    },
+    "@metamask/snap-account-service": {
+      "type": "non-breaking",
+      "previewVersion": "4.1.1-preview-9780d3340"
+    },
+    "@metamask/social-controllers": {
+      "type": "non-breaking",
+      "previewVersion": "5.0.1-preview-9780d3340"
+    },
+    "@metamask/storage-service": {
+      "type": "non-breaking",
+      "previewVersion": "2.1.0-preview-9780d3340"
+    },
+    "@metamask/subscription-controller": {
+      "type": "non-breaking",
+      "previewVersion": "19.1.1-preview-9780d3340"
+    },
+    "@metamask/transaction-pay-controller": {
+      "type": "non-breaking",
+      "previewVersion": "35.3.0-preview-9780d3340"
+    },
+    "@metamask/type-utils": {
+      "type": "non-breaking",
+      "previewVersion": "0.1.0-preview-9780d3340"
+    },
+    "@metamask/utils": {
+      "type": "non-breaking",
+      "previewVersion": "12.1.0-preview-9780d3340"
+    },
+    "@metamask/watch-only-account-service": {
+      "type": "non-breaking",
+      "previewVersion": "0.1.1-preview-9780d3340"
+    }
   }
 }
