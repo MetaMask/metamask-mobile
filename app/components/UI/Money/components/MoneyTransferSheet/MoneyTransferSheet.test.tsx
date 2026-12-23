@@ -27,7 +27,10 @@ import {
 jest.mock('../../../Ramp/Views/BankWithdraw/bankWithdrawEntry', () => ({
   selectBankWithdrawEntryVisibility: jest.fn(() => 'coming-soon'),
   navigateToBankWithdraw: jest.fn(),
-  resolveBankWithdrawDestination: jest.fn(async () => ({ to: 'accounts' })),
+  resolveBankWithdrawDestination: jest.fn(async () => ({
+    to: 'accounts',
+    recipient: 'own',
+  })),
 }));
 
 const mockTrackBottomSheetViewed = jest.fn();
@@ -324,28 +327,32 @@ describe('MoneyTransferSheet', () => {
 
         expect(navigateToBankWithdraw).toHaveBeenCalledWith(
           expect.objectContaining({ navigate: mockNavigate }),
-          { to: 'accounts' },
+          { to: 'accounts', recipient: 'own' },
         );
       });
 
-      it('stays closed when the sheet is dismissed before the load ends', async () => {
-        let finishLoad: (destination: { to: 'accounts' }) => void = jest.fn();
+      it('does not offer the choice when the sheet is dismissed before the load ends', async () => {
+        let finishLoad: (destination: { to: 'recipient' }) => void = jest.fn();
         jest.mocked(resolveBankWithdrawDestination).mockImplementationOnce(
           async () =>
             await new Promise((resolve) => {
               finishLoad = resolve;
             }),
         );
-        const { getByTestId } = renderWithProvider(<MoneyTransferSheet />);
+        const { getByTestId, getByText } = renderWithProvider(
+          <MoneyTransferSheet />,
+        );
         fireEvent.press(
           getByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW),
         );
 
         act(() => mockDismissSheet?.());
-        await act(async () => finishLoad({ to: 'accounts' }));
+        await act(async () => finishLoad({ to: 'recipient' }));
 
         expect(mockGoBack).toHaveBeenCalledTimes(1);
-        expect(mockOnCloseBottomSheet).not.toHaveBeenCalled();
+        expect(
+          getByText(strings('money.transfer_sheet.move_title')),
+        ).toBeOnTheScreen();
       });
 
       it('tracks the withdraw to bank click', () => {

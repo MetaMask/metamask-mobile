@@ -6,6 +6,7 @@ export const MoneyTransferSheetTestIds = {
   SEND_EXTERNAL_ROW: 'money-transfer-sheet-send-external',
   WITHDRAW_TO_BANK_ROW: 'money-transfer-sheet-withdraw-to-bank',
   WITHDRAW_TO_BANK_LOADING: 'money-transfer-sheet-withdraw-to-bank-loading',
+  BACK_BUTTON: 'money-transfer-sheet-back-button',
   CLOSE_BUTTON: 'money-transfer-sheet-close-button',
 } as const;
 
