@@ -101,7 +101,7 @@ export const isPermitDaiRevoke = (
  * Returns true when `fieldName` is declared in `primaryType`'s EIP-712 type
  * schema. Only declared fields are included in the signed digest.
  */
-const isSignedTypedDataField = (
+export const isSignedTypedDataField = (
   types: Record<string, BaseType[]> | undefined,
   primaryType: string | undefined,
   fieldName: string,
@@ -115,12 +115,8 @@ const isSignedTypedDataField = (
  * Determines whether a recognized Permit signature is a revoke request, used to
  * switch the confirmation UI to "Remove permission" / "Revoke" labels.
  *
- * The zero-`value` branch is only honored when `value` is a declared field of
- * the message's primary type. Permit2 batch/single types have no top-level
- * `value` field; a malicious dapp can inject a `value: "0"` sibling that
- * survives JSON parsing but is stripped from the signed EIP-712 digest.
- * Trusting it would spoof a protective "Remove permission" screen while the
- * user actually grants a max-allowance, so undeclared siblings are ignored.
+ * `allowed` and `value` are honored only when the message's primary type
+ * declares them: a field outside the type is not part of what gets signed.
  */
 export const isPermitRevoke = (
   verifyingContract: string,
@@ -129,10 +125,19 @@ export const isPermitRevoke = (
   types?: Record<string, BaseType[]>,
   primaryType?: string,
 ) => {
-  const isDaiRevoke = isPermitDaiRevoke(verifyingContract, allowed, value);
-  const isZeroValueRevoke =
-    isSignedTypedDataField(types, primaryType, 'value') &&
-    coerceNumberishToBigInt(value) === BigInt(0);
+  const signedAllowed = isSignedTypedDataField(types, primaryType, 'allowed')
+    ? allowed
+    : undefined;
+  const signedValue = isSignedTypedDataField(types, primaryType, 'value')
+    ? value
+    : undefined;
+
+  const isDaiRevoke = isPermitDaiRevoke(
+    verifyingContract,
+    signedAllowed,
+    signedValue,
+  );
+  const isZeroValueRevoke = coerceNumberishToBigInt(signedValue) === BigInt(0);
 
   return isDaiRevoke || isZeroValueRevoke;
 };

@@ -256,16 +256,56 @@ describe('Signature Utils', () => {
       ).toBe(false);
     });
 
-    it('still classifies DAI revoke via the allowed flag regardless of value schema', () => {
+    const daiPermitTypes = {
+      Permit: [
+        { name: 'holder', type: 'address' },
+        { name: 'spender', type: 'address' },
+        { name: 'nonce', type: 'uint256' },
+        { name: 'expiry', type: 'uint256' },
+        { name: 'allowed', type: 'bool' },
+      ],
+    };
+
+    it('classifies a DAI permit with a declared "allowed: false" as revoke', () => {
       expect(
         isPermitRevoke(
           TOKEN_ADDRESS.DAI,
           false,
           undefined,
-          undefined,
+          daiPermitTypes,
           'Permit',
         ),
       ).toBe(true);
+    });
+
+    it('does not classify a DAI permit as revoke when "allowed: false" is undeclared', () => {
+      expect(
+        isPermitRevoke(
+          TOKEN_ADDRESS.DAI,
+          false,
+          '3000',
+          eip2612PermitTypes,
+          'Permit',
+        ),
+      ).toBe(false);
+    });
+
+    it('does not classify a DAI permit as revoke when a "value" of "0" is undeclared', () => {
+      expect(
+        isPermitRevoke(TOKEN_ADDRESS.DAI, true, '0', daiPermitTypes, 'Permit'),
+      ).toBe(false);
+    });
+
+    it('does not classify a DAI permit with "allowed: true" as revoke', () => {
+      expect(
+        isPermitRevoke(
+          TOKEN_ADDRESS.DAI,
+          true,
+          undefined,
+          daiPermitTypes,
+          'Permit',
+        ),
+      ).toBe(false);
     });
 
     it('ignores the value branch when types or primaryType are missing', () => {
