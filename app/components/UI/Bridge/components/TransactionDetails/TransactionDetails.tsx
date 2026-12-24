@@ -14,7 +14,7 @@ import {
   FontWeight,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TextVariant as TextVariantLegacy } from '../../../../../component-library/components/Texts/Text';
 import ScreenView from '../../../../Base/ScreenView';
 import { useBridgeTxHistoryData } from '../../../../../util/bridge/hooks/useBridgeTxHistoryData';
@@ -30,7 +30,7 @@ import Icon, {
 import { BatchSell7702TransactionAssets } from './BatchSell7702TransactionAssets';
 import { calcTokenAmount } from '../../../../../util/transactions';
 import { toTokenMinimalUnit } from '../../../../../util/number/bigint';
-import { ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { calcHexGasTotal } from '../../utils/transactionGas';
 import { strings } from '../../../../../../locales/i18n';
 import BridgeStepList from './BridgeStepList';
@@ -124,6 +124,7 @@ const PaidByMetaMask = () => (
 export const BridgeTransactionDetails = (
   props: BridgeTransactionDetailsProps,
 ) => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const dispatch = useDispatch();
@@ -388,142 +389,140 @@ export const BridgeTransactionDetails = (
   };
 
   return (
-    <SafeAreaView
-      edges={{ bottom: 'additive' }}
-      style={tw.style('flex-1 bg-default')}
-    >
-      <Box className="flex-1 bg-default">
-        <HeaderStandardGlass
-          isGlass={isGlassHeader}
-          isFloating={false}
-          title={redesignTitle}
-          onBack={handleHeaderBack}
-          backButtonProps={{
-            testID: 'bridge-transaction-details-back-button',
-          }}
-          includesTopInset
-        />
-        <ScrollView
-          style={tw.style('flex-1')}
-          contentContainerStyle={tw.style('grow p-4')}
-        >
-          <ActivityDetailsTemplateFrame
-            hero={
-              is7702Batch && batchSellHistoryItems?.length ? (
-                <BatchSell7702TransactionAssets
-                  batchSellHistoryItems={batchSellHistoryItems}
-                />
-              ) : (
-                <ActivityDetailsDualAmountHeader
-                  sentToken={sourceTokenModel}
-                  receivedToken={destinationTokenModel}
-                />
-              )
-            }
-            metadata={
-              <>
-                <ActivityDetailsBridgeMetadata
-                  item={bridgeItem}
-                  bridgeHistoryItem={bridgeTxHistoryItem}
-                  destinationChainId={activityDestinationChainId}
-                />
-                {isBridge &&
-                  bridgeStatus.status === StatusTypes.PENDING &&
-                  estimatedCompletionString && (
-                    <Box style={styles.detailRow}>
-                      <Text
-                        variant={TextVariant.BodyMd}
-                        fontWeight={FontWeight.Medium}
-                      >
-                        {strings(
-                          'bridge_transaction_details.estimated_completion',
-                        )}{' '}
+    <Box className="flex-1 bg-default">
+      <HeaderStandardGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
+        title={redesignTitle}
+        onBack={handleHeaderBack}
+        backButtonProps={{
+          testID: 'bridge-transaction-details-back-button',
+        }}
+        includesTopInset
+      />
+      <ScrollView
+        style={tw.style('flex-1')}
+        contentContainerStyle={[
+          tw.style('grow px-4 pt-4'),
+          { paddingBottom: bottomInset + 16 },
+        ]}
+      >
+        <ActivityDetailsTemplateFrame
+          hero={
+            is7702Batch && batchSellHistoryItems?.length ? (
+              <BatchSell7702TransactionAssets
+                batchSellHistoryItems={batchSellHistoryItems}
+              />
+            ) : (
+              <ActivityDetailsDualAmountHeader
+                sentToken={sourceTokenModel}
+                receivedToken={destinationTokenModel}
+              />
+            )
+          }
+          metadata={
+            <>
+              <ActivityDetailsBridgeMetadata
+                item={bridgeItem}
+                bridgeHistoryItem={bridgeTxHistoryItem}
+                destinationChainId={activityDestinationChainId}
+              />
+              {isBridge &&
+                bridgeStatus.status === StatusTypes.PENDING &&
+                estimatedCompletionString && (
+                  <Box style={styles.detailRow}>
+                    <Text
+                      variant={TextVariant.BodyMd}
+                      fontWeight={FontWeight.Medium}
+                    >
+                      {strings(
+                        'bridge_transaction_details.estimated_completion',
+                      )}{' '}
+                    </Text>
+                    <Box
+                      flexDirection={BoxFlexDirection.Row}
+                      gap={1}
+                      alignItems={BoxAlignItems.Center}
+                    >
+                      <Text variant={TextVariant.BodyMd}>
+                        {estimatedCompletionString}
                       </Text>
-                      <Box
-                        flexDirection={BoxFlexDirection.Row}
-                        gap={1}
-                        alignItems={BoxAlignItems.Center}
+                      <TouchableOpacity
+                        onPress={() =>
+                          setIsStepListExpanded(!isStepListExpanded)
+                        }
                       >
-                        <Text variant={TextVariant.BodyMd}>
-                          {estimatedCompletionString}
-                        </Text>
-                        <TouchableOpacity
-                          onPress={() =>
-                            setIsStepListExpanded(!isStepListExpanded)
+                        <Icon
+                          name={
+                            isStepListExpanded
+                              ? IconName.ArrowUp
+                              : IconName.ArrowDown
                           }
-                        >
-                          <Icon
-                            name={
-                              isStepListExpanded
-                                ? IconName.ArrowUp
-                                : IconName.ArrowDown
-                            }
-                            color={IconColor.Muted}
-                            size={IconSize.Sm}
-                          />
-                        </TouchableOpacity>
-                      </Box>
+                          color={IconColor.Muted}
+                          size={IconSize.Sm}
+                        />
+                      </TouchableOpacity>
                     </Box>
-                  )}
-                {bridgeStatus.status !== StatusTypes.COMPLETE &&
-                  isStepListExpanded && (
-                    <Box style={styles.detailRow}>
-                      <BridgeStepList
-                        bridgeHistoryItem={bridgeTxHistoryItem}
-                        srcChainTxMeta={evmTxMeta}
-                      />
-                    </Box>
-                  )}
-              </>
-            }
-            details={
-              <ActivityDetailSection>
-                <ActivityDetailRow
-                  label={strings('activity_details.network_fee')}
-                  value={
-                    isGasSponsored ? (
-                      <PaidByMetaMask />
-                    ) : gasFeeAmount ? (
-                      `${gasFeeAmount} ${gasFeeSymbol}`
-                    ) : undefined
-                  }
-                />
-                {totalAmountText ? (
-                  <ActivityDetailRow
-                    label={strings('activity_details.total_amount')}
-                    value={totalAmountText}
-                  />
-                ) : null}
-              </ActivityDetailSection>
-            }
-            footer={
-              isIntentNotCompletedItem ? null : (
-                <>
-                  <Button
-                    variant={ButtonVariant.Secondary}
-                    size={ButtonSize.Lg}
-                    className="w-full"
-                    onPress={handleViewBlockExplorer}
-                    testID="bridge-transaction-details-view-block-explorer"
-                  >
-                    {strings('activity_details.view_on_block_explorer')}
-                  </Button>
-                  {!is7702Batch && (
-                    <ActivityDetailsDoItAgainButton
-                      label={
-                        isSwap
-                          ? strings('activity_details.swap_again')
-                          : strings('activity_details.bridge_again')
-                      }
-                      onPress={handleBridgeAgain}
+                  </Box>
+                )}
+              {bridgeStatus.status !== StatusTypes.COMPLETE &&
+                isStepListExpanded && (
+                  <Box style={styles.detailRow}>
+                    <BridgeStepList
+                      bridgeHistoryItem={bridgeTxHistoryItem}
+                      srcChainTxMeta={evmTxMeta}
                     />
-                  )}
-                </>
-              )
-            }
-          />
-        </ScrollView>
-      </Box>
-    </SafeAreaView>
+                  </Box>
+                )}
+            </>
+          }
+          details={
+            <ActivityDetailSection>
+              <ActivityDetailRow
+                label={strings('activity_details.network_fee')}
+                value={
+                  isGasSponsored ? (
+                    <PaidByMetaMask />
+                  ) : gasFeeAmount ? (
+                    `${gasFeeAmount} ${gasFeeSymbol}`
+                  ) : undefined
+                }
+              />
+              {totalAmountText ? (
+                <ActivityDetailRow
+                  label={strings('activity_details.total_amount')}
+                  value={totalAmountText}
+                />
+              ) : null}
+            </ActivityDetailSection>
+          }
+          footer={
+            isIntentNotCompletedItem ? null : (
+              <>
+                <Button
+                  variant={ButtonVariant.Secondary}
+                  size={ButtonSize.Lg}
+                  className="w-full"
+                  onPress={handleViewBlockExplorer}
+                  testID="bridge-transaction-details-view-block-explorer"
+                >
+                  {strings('activity_details.view_on_block_explorer')}
+                </Button>
+                {!is7702Batch && (
+                  <ActivityDetailsDoItAgainButton
+                    label={
+                      isSwap
+                        ? strings('activity_details.swap_again')
+                        : strings('activity_details.bridge_again')
+                    }
+                    onPress={handleBridgeAgain}
+                  />
+                )}
+              </>
+            )
+          }
+        />
+      </ScrollView>
+    </Box>
   );
 };

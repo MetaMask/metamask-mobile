@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView } from 'react-native';
+import { View, ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   isCaipAccountId,
   isCaipAssetType,
@@ -243,6 +243,7 @@ export function RecurringSwapAgainButton({
 }
 
 function RecurringSwapDetailsView() {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
@@ -302,8 +303,7 @@ function RecurringSwapDetailsView() {
   }, [goToBuy, sourceAssetId]);
 
   return (
-    <SafeAreaView
-      edges={{ bottom: 'additive' }}
+    <View
       style={tw.style('flex-1 bg-default')}
       testID={RecurringSwapDetailsViewSelectorsIDs.SCREEN}
     >
@@ -323,7 +323,10 @@ function RecurringSwapDetailsView() {
         />
         <ScrollView
           style={tw.style('flex-1')}
-          contentContainerStyle={tw.style('grow p-4')}
+          contentContainerStyle={[
+            tw.style('grow px-4 pt-4'),
+            { paddingBottom: bottomInset + 16 },
+          ]}
           showsVerticalScrollIndicator={false}
         >
           <ActivityDetailsTemplateFrame
@@ -432,7 +435,7 @@ function RecurringSwapDetailsView() {
           />
         </ScrollView>
       </Box>
-    </SafeAreaView>
+    </View>
   );
 }
 
