@@ -3,6 +3,7 @@ import { handleFetch } from '@metamask/controller-utils';
 import type { CaipAssetType } from '@metamask/utils';
 import type { FungibleAssetPrice } from '@metamask/assets-controller';
 import { PRICE_API_BASE_URL } from '../../../../constants/urls';
+import { normalizeEvmAssetId } from '../../Bridge/utils/tokenUtils';
 
 export type TokenMarketData = FungibleAssetPrice & {
   liquidity?: number;
@@ -93,7 +94,10 @@ export const tokenMarketDataOptions = (
         TokenMarketData | undefined
       >;
 
-      return response?.[assetId] ?? null;
+      // The API keys ERC-20s by lowercase address, so a checksummed id misses.
+      return (
+        response?.[assetId] ?? response?.[normalizeEvmAssetId(assetId)] ?? null
+      );
     },
     staleTime: TOKEN_MARKET_DATA_STALE_TIME_MS,
   });

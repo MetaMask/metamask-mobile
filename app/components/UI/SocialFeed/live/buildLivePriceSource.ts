@@ -1,6 +1,7 @@
 import { formatAddressToAssetId } from '@metamask/bridge-controller';
 import type { Position } from '@metamask/social-controllers';
 import type { CaipAssetType } from '@metamask/utils';
+import { normalizeEvmAssetId } from '../../Bridge/utils/tokenUtils';
 import { chainNameToId } from '../utils/chainMapping';
 import {
   getPerpPositionDirection,
@@ -25,7 +26,10 @@ const toSpotAssetId = (core: Position): CaipAssetType | undefined => {
     return undefined;
   }
   try {
-    return formatAddressToAssetId(address, chainId);
+    const assetId = formatAddressToAssetId(address, chainId);
+    // Lowercase ERC-20s: the OHLCV channel built from this id is otherwise
+    // never unsubscribed (the gateway acknowledges channels in lowercase).
+    return assetId ? normalizeEvmAssetId(assetId) : undefined;
   } catch {
     // Chains without a known native asset throw; they have no market-data
     // channel either.

@@ -31,11 +31,18 @@ export interface UseOHLCVRealtimeResult {
 
 const DEBOUNCE_MS = 500;
 
-/** How often we poll /latest when stale (matches WS heartbeat interval) */
-const STALENESS_CHECK_INTERVAL_MS = 5_000;
+/** How often the stream's health is checked. */
+export const STALENESS_CHECK_INTERVAL_MS = 1_000;
 
-/** If no WS message arrives within this window, consider the stream stale */
-const STALENESS_THRESHOLD_MS = 5_000;
+/**
+ * With no WS frame for this long, the stream is stale. The gateway sends a
+ * frame every 5s, so the margin keeps a slightly late frame from counting as
+ * an outage.
+ */
+export const STALENESS_THRESHOLD_MS = 6_500;
+
+/** How often `/latest` is polled while the stream is not delivering. */
+export const LATEST_POLL_INTERVAL_MS = 5_000;
 
 const OHLCV_PATH = '/v3/ohlcv';
 
@@ -46,14 +53,14 @@ const OHLCV_PATH = '/v3/ohlcv';
 async function fetchLatestBar(
   assetId: string,
   timePeriod: string,
-  wsInterval: string,
+  interval: string,
   currency: string,
   baseUrl: string,
   signal?: AbortSignal,
 ): Promise<WSOHLCVBar | null> {
   const url = new URL(`${baseUrl}${OHLCV_PATH}/${assetId}/latest`);
   url.searchParams.set('timePeriod', timePeriod);
-  url.searchParams.set('interval', wsInterval);
+  url.searchParams.set('interval', interval);
   url.searchParams.set('vsCurrency', currency);
 
   const response = await fetch(url.toString(), { signal });
@@ -116,13 +123,16 @@ function areBarsEqual(a: WSOHLCVBar | null, b: WSOHLCVBar | null): boolean {
 /**
  * Subscribes to real-time OHLCV candle updates via OHLCVService (WebSocket).
  * Uses a 500ms debounce before subscribing to avoid thrashing during rapid
- * time-range or asset navigation changes.
+ * interval or asset navigation changes.
  *
- * Includes a staleness-based HTTP polling fallback:
- * - Tracks `lastMessageTime` on every WS bar received.
- * - Every 5 seconds checks if no WS message arrived within the last 5 seconds.
- * - On subscribe error or chain-down, immediately polls `/latest` (no wait).
- * - When stale, continues polling `/latest` every 5s (matching WS heartbeat).
+ * `/latest` (REST) only fills in while the stream is not delivering. Right
+ * after subscribing it is fetched at once, then every 5s until the first WS
+ * frame arrives (that can take several seconds), so a price shows almost
+ * immediately. While WS frames keep arriving it is never called. With no WS
+ * frame for `STALENESS_THRESHOLD_MS`, or while the chain is down or the
+ * subscribe failed, it is polled every 5s until frames return.
+ *
+ * Only WS frames count as a healthy stream; a `/latest` answer does not.
  */
 export function useOHLCVRealtime({
   assetId,
@@ -144,21 +154,41 @@ export function useOHLCVRealtime({
   } | null>(null);
   // Channel whose first price lookup has answered, with or without a bar.
   const [settledChannel, setSettledChannel] = useState<string | null>(null);
-  // Skips the state update (and re-render) when the bar hasn't changed.
+  // Mirrors of the state above. Comparing against them lets an unchanged bar
+  // or a repeated settle skip `setState` entirely, so the owner doesn't
+  // re-render on every identical frame.
+  const latestRef = useRef<{ channel: string; bar: WSOHLCVBar } | null>(null);
+  const settledChannelRef = useRef<string | null>(null);
+
   const updateLatestBar = useCallback((channel: string, bar: WSOHLCVBar) => {
-    setLatest((prev) =>
-      prev?.channel === channel && areBarsEqual(prev.bar, bar)
-        ? prev
-        : { channel, bar },
-    );
+    const previous = latestRef.current;
+    if (previous?.channel === channel && areBarsEqual(previous.bar, bar)) {
+      return;
+    }
+    latestRef.current = { channel, bar };
+    setLatest(latestRef.current);
   }, []);
+
+  const markSettled = useCallback((channel: string | null) => {
+    if (settledChannelRef.current === channel) {
+      return;
+    }
+    settledChannelRef.current = channel;
+    setSettledChannel(channel);
+  }, []);
+
   const subscribedRef = useRef(false);
   const cancelledRef = useRef(false);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const channelRef = useRef<string>('');
 
-  // Staleness tracking
-  const lastMessageTimeRef = useRef<number>(0);
+  // Stream health and `/latest` polling
+  /** Time of the last WS frame on this channel; 0 until the first one. */
+  const lastWsFrameAtRef = useRef<number>(0);
+  /** Time the last `/latest` poll started; 0 before any. */
+  const lastPollAtRef = useRef<number>(0);
+  /** Polling starts once the subscribe attempt has finished. */
+  const pollingArmedRef = useRef(false);
   const stalenessTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const chainDownRef = useRef(false);
   const pollingAbortRef = useRef<AbortController | null>(null);
@@ -176,16 +206,27 @@ export function useOHLCVRealtime({
     const channel = buildChannel();
     channelRef.current = channel;
     cancelledRef.current = false;
-    setLatest(null);
-    setSettledChannel(null);
-    lastMessageTimeRef.current = 0;
+    if (latestRef.current !== null) {
+      latestRef.current = null;
+      setLatest(null);
+    }
+    markSettled(null);
+    lastWsFrameAtRef.current = 0;
+    lastPollAtRef.current = 0;
+    pollingArmedRef.current = false;
     chainDownRef.current = false;
 
-    // Staleness polling: check periodically if we should fall back to REST
+    const isStreamHealthy = (now: number) =>
+      !chainDownRef.current &&
+      lastWsFrameAtRef.current > 0 &&
+      now - lastWsFrameAtRef.current < STALENESS_THRESHOLD_MS;
+
     const pollLatest = async () => {
       pollingAbortRef.current?.abort();
       const controller = new AbortController();
       pollingAbortRef.current = controller;
+      const startedAt = Date.now();
+      lastPollAtRef.current = startedAt;
 
       try {
         const bar = await fetchLatestBar(
@@ -196,8 +237,8 @@ export function useOHLCVRealtime({
           latestBaseUrl,
           controller.signal,
         );
-        if (bar) {
-          lastMessageTimeRef.current = Date.now();
+        // A WS frame that landed meanwhile is newer than this answer.
+        if (bar && lastWsFrameAtRef.current <= startedAt) {
           updateLatestBar(channel, bar);
         }
       } catch {
@@ -205,7 +246,18 @@ export function useOHLCVRealtime({
       }
       // An aborted poll was superseded by a newer one, which settles instead.
       if (!controller.signal.aborted) {
-        setSettledChannel(channel);
+        markSettled(channel);
+      }
+    };
+
+    // Error and chain-down paths poll at once, unless a poll just ran.
+    const pollUnlessRecent = () => {
+      pollingArmedRef.current = true;
+      if (
+        lastPollAtRef.current === 0 ||
+        Date.now() - lastPollAtRef.current >= LATEST_POLL_INTERVAL_MS
+      ) {
+        pollLatest();
       }
     };
 
@@ -214,9 +266,10 @@ export function useOHLCVRealtime({
       bar: WSOHLCVBar;
     }) => {
       if (payload.channel === channelRef.current) {
-        lastMessageTimeRef.current = Date.now();
+        lastWsFrameAtRef.current = Date.now();
         chainDownRef.current = false;
         updateLatestBar(payload.channel, payload.bar);
+        markSettled(payload.channel);
       }
     };
 
@@ -229,8 +282,7 @@ export function useOHLCVRealtime({
         payload.operation === 'subscribe' &&
         payload.channel === channelRef.current
       ) {
-        lastMessageTimeRef.current = 1;
-        pollLatest();
+        pollUnlessRecent();
       }
     };
 
@@ -243,7 +295,7 @@ export function useOHLCVRealtime({
       if (payload.chainIds.includes(chainId)) {
         chainDownRef.current = payload.status === 'down';
         if (payload.status === 'down') {
-          pollLatest();
+          pollUnlessRecent();
         }
       }
     };
@@ -262,12 +314,13 @@ export function useOHLCVRealtime({
       handleChainStatusChanged,
     );
 
+    // While the stream is not delivering, poll `/latest` every 5s.
     stalenessTimerRef.current = setInterval(() => {
-      const elapsed = Date.now() - lastMessageTimeRef.current;
-      const isStale =
-        lastMessageTimeRef.current > 0 && elapsed >= STALENESS_THRESHOLD_MS;
-
-      if (isStale || chainDownRef.current) {
+      const now = Date.now();
+      if (!pollingArmedRef.current || isStreamHealthy(now)) {
+        return;
+      }
+      if (now - lastPollAtRef.current >= LATEST_POLL_INTERVAL_MS) {
         pollLatest();
       }
     }, STALENESS_CHECK_INTERVAL_MS);
@@ -291,21 +344,23 @@ export function useOHLCVRealtime({
         }
 
         subscribedRef.current = true;
-        lastMessageTimeRef.current = Date.now();
-
-        // Immediate poll for instant data, then staleness check handles rest
-        pollLatest();
       } catch {
-        // Subscribe failure is handled via subscriptionError event → immediate REST poll.
-        // Without that event no poll follows, so the lookup is over.
-        if (!cancelledRef.current) {
-          setSettledChannel(channel);
-        }
+        // A failed subscribe leaves `/latest` as the only source; the
+        // interval keeps polling it.
+      }
+      if (cancelledRef.current) {
+        return;
+      }
+      pollingArmedRef.current = true;
+      // Price the asset at once unless a WS frame already did.
+      if (lastWsFrameAtRef.current === 0) {
+        pollLatest();
       }
     }, DEBOUNCE_MS);
 
     return () => {
       cancelledRef.current = true;
+      pollingArmedRef.current = false;
 
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
@@ -348,6 +403,7 @@ export function useOHLCVRealtime({
     latestBaseUrl,
     buildChannel,
     updateLatestBar,
+    markSettled,
   ]);
 
   // The effect only clears the previous asset's bar after the render in which

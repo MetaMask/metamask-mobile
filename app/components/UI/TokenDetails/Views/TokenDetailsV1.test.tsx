@@ -260,6 +260,7 @@ jest.mock('../hooks/useTokenPrice', () => ({
     chartNavigationButtons: [],
     currentCurrency: 'usd',
     hasInsufficientCoverage: false,
+    pricePercentChange1d: -1.35,
   }),
 }));
 
@@ -322,7 +323,7 @@ jest.mock(
 );
 
 // Price hero + chart are integration-tested separately (Price / AdvancedChart).
-const mockPriceHeaderProps: { showPeriodLabel?: boolean }[] = [];
+const mockPriceProviderProps: Record<string, unknown>[] = [];
 
 // The mock renders `children` like the real component so the security &
 // social row passed into the price-hero slot stays in the tree.
@@ -333,11 +334,13 @@ jest.mock('../../AssetOverview/Price/Price', () => {
   const MockPrice = ({ children }: { children?: React.ReactNode }) => (
     <View testID="mock-price">{children}</View>
   );
-  MockPrice.Provider = MockPrice;
-  MockPrice.Header = (props: { showPeriodLabel?: boolean }) => {
-    mockPriceHeaderProps.push(props);
-    return null;
+  MockPrice.Provider = (
+    props: Record<string, unknown> & { children?: React.ReactNode },
+  ) => {
+    mockPriceProviderProps.push(props);
+    return <MockPrice>{props.children}</MockPrice>;
   };
+  MockPrice.Header = () => null;
   MockPrice.Chart = () => null;
   return {
     __esModule: true,
@@ -586,7 +589,6 @@ describe('TokenDetailsV1', () => {
       dataUpdatedAt: undefined,
     }));
     mockOverviewProps.length = 0;
-    mockPriceHeaderProps.length = 0;
     mockSecurityQueryResult.data = null;
     mockSecurityQueryResult.isPending = false;
     mockSecurityQueryResult.dataUpdatedAt = 0;
@@ -736,7 +738,7 @@ describe('TokenDetailsV1', () => {
     );
   });
 
-  it('omits the price period label so the header does not say Today', () => {
+  it('gives the price header the polled values and the asset to stream', () => {
     render(
       <TokenDetailsV1
         token={baseToken}
@@ -744,9 +746,16 @@ describe('TokenDetailsV1', () => {
       />,
     );
 
-    expect(mockPriceHeaderProps[0]).toStrictEqual({
-      showPeriodLabel: false,
-    });
+    expect(mockPriceProviderProps.at(-1)).toStrictEqual(
+      expect.objectContaining({
+        currentPrice: 1,
+        priceDiff: 0,
+        comparePrice: 1,
+        pricePercentChange1d: -1.35,
+        marketStatsAssetId:
+          'eip155:1/erc20:0x6982508145454Ce325dDbE47a25d4ec3d2311933',
+      }),
+    );
   });
 
   it('configures the sticky footer with buy and sell actions', () => {

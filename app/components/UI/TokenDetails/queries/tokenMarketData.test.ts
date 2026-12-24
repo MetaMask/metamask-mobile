@@ -135,6 +135,21 @@ describe('tokenMarketDataOptions', () => {
     });
   });
 
+  it('unwraps a checksummed ERC-20 entry the API keyed in lowercase', async () => {
+    mockHandleFetch.mockResolvedValue({
+      'eip155:8453/erc20:0x532f27101965dd16442e59d40670faf5ebb142e4': {
+        marketCap: 25_763_021,
+      },
+    });
+
+    await expect(
+      runQueryFn(
+        'eip155:8453/erc20:0x532f27101965dd16442E59d40670FaF5eBB142E4',
+        'usd',
+      ),
+    ).resolves.toEqual({ marketCap: 25_763_021 });
+  });
+
   it('resolves to null when the response has no entry for the asset', async () => {
     mockHandleFetch.mockResolvedValue({});
 

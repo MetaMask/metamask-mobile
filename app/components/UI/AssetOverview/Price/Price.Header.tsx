@@ -4,15 +4,23 @@ import { OHLCVBar } from '../../Charts/AdvancedChart/OHLCVBar/OHLCVBar';
 import { TokenPriceTitleHub } from './TokenPriceTitleHub';
 import { usePriceChartContext } from './Price.context';
 
+/**
+ * Where the period label ("Today", "Past week") shows next to the change:
+ * - `always`: in both chart types.
+ * - `candle`: only in candle mode, where the change is always 24h ("Today").
+ * - `never`: hidden.
+ */
+export type PriceHeaderPeriodLabel = 'always' | 'candle' | 'never';
+
 export interface PriceHeaderProps {
-  showPeriodLabel?: boolean;
+  periodLabel?: PriceHeaderPeriodLabel;
 }
 
 /**
  * Price, change, and period label above the chart. Swaps between the line-mode
  * title, the candle crosshair readout, and the default candle title.
  */
-export const PriceHeader = ({ showPeriodLabel = true }: PriceHeaderProps) => {
+export const PriceHeader = ({ periodLabel = 'always' }: PriceHeaderProps) => {
   const {
     ambientColor,
     changePercent,
@@ -33,6 +41,7 @@ export const PriceHeader = ({ showPeriodLabel = true }: PriceHeaderProps) => {
     isLineMode,
     isLoading,
     lineAmbientColor,
+    lineTitleComparePrice,
     lineTitleDate,
     lineTitleDiff,
     lineTitlePrice,
@@ -42,13 +51,16 @@ export const PriceHeader = ({ showPeriodLabel = true }: PriceHeaderProps) => {
     return null;
   }
 
+  const showLinePeriodLabel = periodLabel === 'always';
+  const showCandlePeriodLabel = periodLabel !== 'never';
+
   if (isLineMode) {
     return (
       <TokenPriceTitleHub
         price={lineTitlePrice}
         displayDiff={lineTitleDiff}
-        comparePrice={comparePrice}
-        periodLabel={showPeriodLabel ? lineTitleDate : undefined}
+        comparePrice={lineTitleComparePrice}
+        periodLabel={showLinePeriodLabel ? lineTitleDate : undefined}
         currentCurrency={currentCurrency}
         isLoading={isLoading}
         ambientColor={lineAmbientColor}
@@ -76,7 +88,7 @@ export const PriceHeader = ({ showPeriodLabel = true }: PriceHeaderProps) => {
         headerComparePrice ??
         (chartType === ChartType.Candles ? comparePrice : null)
       }
-      periodLabel={showPeriodLabel ? displayDate : undefined}
+      periodLabel={showCandlePeriodLabel ? displayDate : undefined}
       currentCurrency={currentCurrency}
       isLoading={isLoading}
       isChangeLoading={chartLoading}

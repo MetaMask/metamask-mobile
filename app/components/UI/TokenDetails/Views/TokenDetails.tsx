@@ -430,9 +430,8 @@ const TokenDetails: React.FC<{
   );
   const evmMultiChainCurrencyRates = useSelector(selectCurrencyRates);
 
-  // The polled price drives the line chart and everything outside the balance
-  // row and the candle header, exactly as on main. Streamed stats reach those
-  // two through `marketStatsAssetId`.
+  // The polled price drives everything outside the balance row and the price
+  // header. Streamed stats reach those two through `marketStatsAssetId`.
   // The price poll only opens channels for holdings. The details page also
   // opens tokens from Explore, Trending, and Search.
   const marketStatsAssetIds = useMemo(
@@ -454,6 +453,7 @@ const TokenDetails: React.FC<{
     historicalPricesApiMs,
     exchangeRateApiMs,
     spotMarketData,
+    pricePercentChange1d,
   } = useTokenPrice({ token });
   const isOrderLookupEnabled = !(
     hardwareTier === 'LOW' &&
@@ -924,6 +924,7 @@ const TokenDetails: React.FC<{
       mainBalance={fiatBalance ?? ''}
       balanceAmount={balanceAmount}
       marketStatsAssetId={caip19AssetId ?? undefined}
+      pricePercentChange1d={pricePercentChange1d}
       secondaryBalance={tokenFormattedBalance}
       currentPrice={currentPrice}
       priceDiff={priceDiff}

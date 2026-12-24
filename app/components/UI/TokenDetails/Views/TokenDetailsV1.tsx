@@ -851,19 +851,23 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
                   onContentSizeChange={pageScroll.onContentSizeChange}
                   testID={TokenDetailsIds.scrollView}
                 >
+                  {/* The provider applies the live quote itself (resting price
+                      and 24h change), so it gets the polled values as is. */}
                   <Price.Provider
                     asset={token}
                     prices={prices}
                     timePeriod={timePeriod}
                     setTimePeriod={setTimePeriod}
-                    currentPrice={currentPrice}
-                    priceDiff={priceDiff}
-                    comparePrice={comparePrice}
+                    currentPrice={quotedPrice.currentPrice}
+                    priceDiff={quotedPrice.priceDiff}
+                    comparePrice={quotedPrice.comparePrice}
                     currentCurrency={currentCurrency}
                     isLoading={isPriceLoading}
                     hasInsufficientCoverage={hasInsufficientCoverage}
+                    marketStatsAssetId={caip19AssetId ?? undefined}
+                    pricePercentChange1d={quotedPrice.pricePercentChange1d}
                   >
-                    <Price.Header showPeriodLabel={false} />
+                    <Price.Header periodLabel="candle" />
 
                     <Box className="px-4">
                       <SecuritySocialSection

@@ -1,6 +1,8 @@
 import React from 'react';
 import { render, fireEvent, act } from '@testing-library/react-native';
 import PriceAdvanced, { type PriceAdvancedProps } from './Price.advanced';
+import { PriceProvider } from './Price.context';
+import { PriceHeader } from './Price.Header';
 import type { TokenPrice } from '../../../../components/hooks/useTokenHistoricalPrices';
 import type { TokenI } from '../../Tokens/types';
 import { TokenOverviewSelectorsIDs } from '../TokenOverview.testIds';
@@ -880,6 +882,24 @@ describe('PriceAdvanced', () => {
   it('renders price-label with the time range date label', () => {
     const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
     expect(getByTestId('price-label')).toBeOnTheScreen();
+  });
+
+  it('shows Today in candle mode when the label is shown in candle mode only', () => {
+    const { getByTestId } = render(
+      <PriceProvider {...baseProps}>
+        <PriceHeader periodLabel="candle" />
+      </PriceProvider>,
+    );
+    expect(getByTestId('price-label')).toHaveTextContent(/Today/);
+  });
+
+  it('hides the period label when it is never shown', () => {
+    const { queryByTestId } = render(
+      <PriceProvider {...baseProps}>
+        <PriceHeader periodLabel="never" />
+      </PriceProvider>,
+    );
+    expect(queryByTestId('price-label')).not.toBeOnTheScreen();
   });
 
   it('calculates percentage from OHLCV close price of the reference candle', () => {
@@ -1977,7 +1997,7 @@ describe('PriceAdvanced', () => {
       render(<PriceAdvanced {...baseProps} />);
 
       // Default timeRange is '1D':
-      // - displayInterval starts as wsInterval = WS_INTERVAL_BY_TIME_RANGE['1D'] = '15m'
+      // - displayInterval is the persisted candle interval = '15m'
       // - chartInterval = '15m'
       // - CHART_INTERVAL_CONFIGS['15m'] = '1d'
       // Should use '1d' from CHART_INTERVAL_CONFIGS
@@ -1992,9 +2012,8 @@ describe('PriceAdvanced', () => {
     it('correctly uses CHART_INTERVAL_CONFIGS for candle intervals', () => {
       render(<PriceAdvanced {...baseProps} />);
 
-      // For '1D' timeRange:
-      // - wsInterval = '15m'
-      // - CHART_INTERVAL_CONFIGS['15m'] = '1d'
+      // The persisted candle interval '15m' maps to
+      // CHART_INTERVAL_CONFIGS['15m'] = '1d'
       expect(mockUseOHLCVChart).toHaveBeenCalledWith(
         expect.objectContaining({
           timePeriod: '1d',
@@ -2347,6 +2366,16 @@ describe('PriceAdvanced', () => {
       enableLineMode();
       const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
       expect(getByTestId('price-label')).toBeOnTheScreen();
+    });
+
+    it('hides the period label in line mode when it is shown in candle mode only', () => {
+      enableLineMode();
+      const { queryByTestId } = render(
+        <PriceProvider {...baseProps}>
+          <PriceHeader periodLabel="candle" />
+        </PriceProvider>,
+      );
+      expect(queryByTestId('price-label')).not.toBeOnTheScreen();
     });
 
     it('passes correct timePeriodMs to PriceChart', () => {

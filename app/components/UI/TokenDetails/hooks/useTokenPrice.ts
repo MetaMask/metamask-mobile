@@ -106,27 +106,24 @@ export const spotPriceQueryOptions = (request: SpotPriceQueryRequest) =>
     staleTime: SPOT_QUERY_STALE_TIME_MS,
   });
 
+/**
+ * The spot price is requested in the selected fiat currency, so it does not
+ * need the chain's native conversion rate. A token on a network the user has
+ * not added (no native rate) is still priced.
+ */
 const shouldFetchSpotPrice = ({
-  chainId,
   tokenAddress,
   marketDataMissing,
-  hasNativeConversionRate,
 }: {
-  chainId: Hex | CaipChainId;
   tokenAddress: string | null | undefined;
   marketDataMissing: boolean;
-  hasNativeConversionRate: boolean;
-}): boolean =>
-  marketDataMissing &&
-  Boolean(tokenAddress) &&
-  (isNonEvmChainId(chainId) || hasNativeConversionRate);
+}): boolean => marketDataMissing && Boolean(tokenAddress);
 
 export const prefetchSpotPrice = (
   queryClient: QueryClient,
   token: Pick<TokenI, 'address' | 'chainId'>,
   currency: string,
   marketDataMissing: boolean,
-  hasNativeConversionRate: boolean,
 ): void => {
   const chainId = token.chainId as Hex;
   const isNonEvmToken = formatChainIdToCaip(chainId) === token.chainId;
@@ -135,10 +132,8 @@ export const prefetchSpotPrice = (
     : token.address;
   if (
     !shouldFetchSpotPrice({
-      chainId,
       tokenAddress,
       marketDataMissing,
-      hasNativeConversionRate,
     }) ||
     !tokenAddress
   ) {
@@ -185,6 +180,11 @@ export interface UseTokenPriceResult {
   historicalPricesApiMs: number | undefined;
   exchangeRateApiMs: number | undefined;
   spotMarketData?: MarketDataDetails;
+  /**
+   * Polled 24h % change, independent of the selected `timePeriod`. The header
+   * uses it when the market-stats stream has none.
+   */
+  pricePercentChange1d?: number;
 }
 
 export interface UseTokenPriceParams {
@@ -255,10 +255,8 @@ export const useTokenPrice = ({
     nativeCurrency && conversionRateByTicker?.[nativeCurrency]?.conversionRate;
 
   const shouldFetchSpot = shouldFetchSpotPrice({
-    chainId,
     tokenAddress: itemAddress,
     marketDataMissing: marketDataRate === undefined,
-    hasNativeConversionRate: Boolean(nativeTokenConversionRate),
   });
 
   const spotQuery = useQuery({
@@ -327,6 +325,18 @@ export const useTokenPrice = ({
     currentPrice = calculatedPrice;
     priceDiff = calculatedPriceDiff;
     comparePrice = calculatedComparePrice;
+
+    // Without the chain's native rate (its network isn't added), the native
+    // round-trip can't run. The spot price is already in fiat, so use it.
+    if (
+      currentPrice === 0 &&
+      !isNonEvm &&
+      !nativeTokenConversionRate &&
+      fetchedMarketData?.price
+    ) {
+      currentPrice = fetchedMarketData.price;
+      priceDiff = currentPrice - comparePrice;
+    }
   }
 
   // When the spot-prices API has a pre-computed percentage for the active
@@ -352,6 +362,12 @@ export const useTokenPrice = ({
   // (when needed for the current time period) to avoid percentage flicker.
   const combinedIsLoading = isLoading || isWaitingForSpotPrice;
 
+  // The polled 24h change, whatever range is selected: the asset poll's value
+  // (what the home list shows) or, for a token not in it, the spot fetch's.
+  const pricePercentChange1d =
+    (tokenMarketEntry?.pricePercentChange1d as number | undefined) ??
+    fetchedMarketData?.pricePercentChange1d;
+
   return {
     currentPrice,
     priceDiff,
@@ -366,6 +382,9 @@ export const useTokenPrice = ({
     historicalPricesApiMs,
     exchangeRateApiMs,
     spotMarketData: spotQuery.data?.marketData,
+    pricePercentChange1d: Number.isFinite(pricePercentChange1d)
+      ? pricePercentChange1d
+      : undefined,
   };
 };
 

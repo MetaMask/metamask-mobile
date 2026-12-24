@@ -402,7 +402,7 @@ describe('useOHLCVRealtime', () => {
       expect(result.current.isLoading).toBe(false);
     });
 
-    it('is false when OHLCVService:subscribe throws and no poll follows', async () => {
+    it('is false once the /latest fallback answers after OHLCVService:subscribe throws', async () => {
       mockCall.mockRejectedValueOnce(new Error('WS subscribe failed'));
       const { result } = renderHook(() =>
         useOHLCVRealtime(arrangeDefaultOptions()),
@@ -412,7 +412,7 @@ describe('useOHLCVRealtime', () => {
         jest.advanceTimersByTime(500);
       });
 
-      expect(mockFetch).not.toHaveBeenCalled();
+      expect(mockFetch).toHaveBeenCalledTimes(1);
       expect(result.current.isLoading).toBe(false);
     });
 
@@ -503,7 +503,7 @@ describe('useOHLCVRealtime', () => {
   });
 
   describe('staleness fallback', () => {
-    it('polls REST API after 30s of no WS messages', async () => {
+    it('polls /latest right after subscribing and every 5s until a WS frame arrives', async () => {
       mockFetch.mockResolvedValue(
         makeFetchResponse({
           timestamp: 1700000000000,
@@ -524,12 +524,12 @@ describe('useOHLCVRealtime', () => {
         jest.advanceTimersByTime(500);
       });
 
-      // Advance past staleness threshold (5s) + one check interval (5s)
+      // No WS frame yet: the next poll is 5s after the first one.
       await act(async () => {
         jest.advanceTimersByTime(5_000 + 5_000);
       });
 
-      // Called twice: once immediately after subscribe, once from staleness check
+      // Once right after subscribe, then once 5s later.
       expect(mockFetch).toHaveBeenCalledTimes(2);
       // Check the last fetch call (from staleness check)
       const fetchUrl = mockFetch.mock.calls[1][0] as string;
@@ -550,26 +550,57 @@ describe('useOHLCVRealtime', () => {
       });
     });
 
-    it('does not poll if WS messages are arriving within 30s', async () => {
+    it('stops polling /latest once WS frames arrive, even if they are slightly late', async () => {
       const { result } = renderHook(() =>
         useOHLCVRealtime(arrangeDefaultOptions()),
       );
-
-      // Fire debounce
-      await act(async () => {
-        jest.advanceTimersByTime(500);
-      });
-
-      // Simulate a WS bar arriving at T+7s (before staleness threshold)
       const barUpdatedHandler = mockSubscribe.mock.calls.find(
         (call) => call[0] === 'OHLCVService:barUpdated',
       )?.[1];
+      const emitBar = (close: number) =>
+        barUpdatedHandler({
+          channel:
+            'ohlcv.v1.eip155:8453/erc20:0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913.15m.usd',
+          bar: {
+            timestamp: 1700000000,
+            open: 100,
+            high: 105,
+            low: 99,
+            close,
+            volume: 5000,
+          },
+        });
 
       await act(async () => {
-        jest.advanceTimersByTime(7_000);
+        jest.advanceTimersByTime(500);
       });
+      // Frames every 5s, up to a second late.
+      for (const [delayMs, close] of [
+        [1_000, 101],
+        [5_900, 102],
+        [5_000, 103],
+        [6_000, 104],
+        [4_500, 105],
+      ]) {
+        await act(async () => {
+          jest.advanceTimersByTime(delayMs);
+        });
+        await act(async () => {
+          emitBar(close);
+        });
+      }
 
-      await act(async () => {
+      // Only the poll made before the first frame.
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(result.current.latestBar?.close).toBe(105);
+    });
+
+    it('resumes polling /latest every 5s when WS frames stop, and stops when they return', async () => {
+      renderHook(() => useOHLCVRealtime(arrangeDefaultOptions()));
+      const barUpdatedHandler = mockSubscribe.mock.calls.find(
+        (call) => call[0] === 'OHLCVService:barUpdated',
+      )?.[1];
+      const emitBar = () =>
         barUpdatedHandler({
           channel:
             'ohlcv.v1.eip155:8453/erc20:0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913.15m.usd',
@@ -582,16 +613,103 @@ describe('useOHLCVRealtime', () => {
             volume: 5000,
           },
         });
-      });
 
-      // Check interval fires at T+10s (only 3s after last message - not stale)
       await act(async () => {
-        jest.advanceTimersByTime(3_000);
+        jest.advanceTimersByTime(500);
+      });
+      await act(async () => {
+        emitBar();
+      });
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+
+      // No frame for 7s: stale after 6.5s, so one poll.
+      await act(async () => {
+        jest.advanceTimersByTime(7_000);
+      });
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+
+      // Still stale 5s later: another poll.
+      await act(async () => {
+        jest.advanceTimersByTime(5_000);
+      });
+      expect(mockFetch).toHaveBeenCalledTimes(3);
+
+      // Frames return: polling stops.
+      await act(async () => {
+        emitBar();
+      });
+      await act(async () => {
+        jest.advanceTimersByTime(4_000);
+      });
+      await act(async () => {
+        emitBar();
+      });
+      await act(async () => {
+        jest.advanceTimersByTime(4_000);
+      });
+      expect(mockFetch).toHaveBeenCalledTimes(3);
+    });
+
+    it('keeps polling when only /latest answers, since that does not prove the stream healthy', async () => {
+      mockFetch.mockResolvedValue(
+        makeFetchResponse({
+          timestamp: 1700000000000,
+          open: 100,
+          high: 110,
+          low: 95,
+          close: 108,
+          volume: 9000,
+        }),
+      );
+      renderHook(() => useOHLCVRealtime(arrangeDefaultOptions()));
+
+      await act(async () => {
+        jest.advanceTimersByTime(500);
+      });
+      await act(async () => {
+        jest.advanceTimersByTime(15_000);
       });
 
-      // Only called once immediately after subscribe, not again since WS is active
-      expect(mockFetch).toHaveBeenCalledTimes(1);
-      expect(result.current.latestBar).not.toBeNull();
+      // Right after subscribing (0.5s), then every 5s on the 1s health check
+      // (6s, 11s).
+      expect(mockFetch).toHaveBeenCalledTimes(3);
+    });
+
+    it('does not re-render for an identical WS bar', async () => {
+      let renders = 0;
+      renderHook(() => {
+        renders += 1;
+        return useOHLCVRealtime(arrangeDefaultOptions());
+      });
+      const barUpdatedHandler = mockSubscribe.mock.calls.find(
+        (call) => call[0] === 'OHLCVService:barUpdated',
+      )?.[1];
+      const bar = {
+        timestamp: 1700000000,
+        open: 100,
+        high: 105,
+        low: 99,
+        close: 103,
+        volume: 5000,
+      };
+
+      await act(async () => {
+        barUpdatedHandler({
+          channel:
+            'ohlcv.v1.eip155:8453/erc20:0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913.15m.usd',
+          bar,
+        });
+      });
+      const rendersAfterFirstBar = renders;
+      await act(async () => {
+        barUpdatedHandler({
+          channel:
+            'ohlcv.v1.eip155:8453/erc20:0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913.15m.usd',
+          bar: { ...bar },
+        });
+      });
+
+      expect(renders).toBe(rendersAfterFirstBar);
     });
 
     it('polls REST API when chain status is down', async () => {
@@ -613,6 +731,33 @@ describe('useOHLCVRealtime', () => {
         jest.advanceTimersByTime(500);
       });
 
+      // The stream is healthy: a frame now and one 5s later.
+      const barUpdatedHandler = mockSubscribe.mock.calls.find(
+        (call) => call[0] === 'OHLCVService:barUpdated',
+      )?.[1];
+      const emitBar = () =>
+        barUpdatedHandler({
+          channel:
+            'ohlcv.v1.eip155:8453/erc20:0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913.15m.usd',
+          bar: {
+            timestamp: 1700000000,
+            open: 50,
+            high: 55,
+            low: 48,
+            close: 52,
+            volume: 3000,
+          },
+        });
+      await act(async () => {
+        emitBar();
+      });
+      await act(async () => {
+        jest.advanceTimersByTime(5_000);
+      });
+      await act(async () => {
+        emitBar();
+      });
+
       // Trigger chainStatusChanged with 'down' for our chain
       const chainStatusHandler = mockSubscribe.mock.calls.find(
         (call) => call[0] === 'OHLCVService:chainStatusChanged',
@@ -625,7 +770,7 @@ describe('useOHLCVRealtime', () => {
         });
       });
 
-      // Called twice: once immediately after subscribe, once when chain goes down
+      // Once right after subscribe, then at once when the chain goes down.
       expect(mockFetch).toHaveBeenCalledTimes(2);
     });
 
