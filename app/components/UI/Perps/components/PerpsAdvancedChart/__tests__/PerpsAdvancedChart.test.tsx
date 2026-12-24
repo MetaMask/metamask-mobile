@@ -901,6 +901,47 @@ describe('PerpsAdvancedChart', () => {
     );
   });
 
+  it('keeps a failed chart on Lightweight when the market changes', () => {
+    const { rerender } = renderChart();
+    act(() => {
+      advancedChartProps().onError?.('chart failed');
+    });
+    mockAdvancedChart.mockClear();
+
+    rerender(
+      <PerpsAdvancedChart
+        symbol="ETH"
+        interval={CandlePeriod.OneHour}
+        visibleCandleCount={100}
+        height={240}
+        fallbackCandleData={null}
+      />,
+    );
+
+    expect(mockAdvancedChart).not.toHaveBeenCalled();
+  });
+
+  it('retries the Advanced Chart for the next market when it is persistent', () => {
+    const { rerender } = renderChart({ persistentWebView: true });
+    act(() => {
+      advancedChartProps().onError?.('chart failed');
+    });
+    mockAdvancedChart.mockClear();
+
+    rerender(
+      <PerpsAdvancedChart
+        persistentWebView
+        symbol="ETH"
+        interval={CandlePeriod.OneHour}
+        visibleCandleCount={100}
+        height={240}
+        fallbackCandleData={null}
+      />,
+    );
+
+    expect(mockAdvancedChart).toHaveBeenCalled();
+  });
+
   it('does not resolve fallback candles from the prior symbol', () => {
     const onResolved = jest.fn();
     const fallbackCandleData: CandleData = {
