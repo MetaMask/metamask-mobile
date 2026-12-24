@@ -39,6 +39,11 @@ jest.mock('../../core/Engine', () => ({
   },
 }));
 
+jest.mock('../../lib/ppom/ppom-util', () => ({
+  __esModule: true,
+  default: { validateRequest: jest.fn().mockResolvedValue(undefined) },
+}));
+
 jest.mock('../../util/transaction-controller', () => ({
   __esModule: true,
   updateSecurityAlertResponse: jest.fn(),
@@ -302,6 +307,7 @@ describe('eth_sendTransaction', () => {
     const expectedResult = 'fake-hash';
     const pendingResult = constructPendingJsonRpcResponse();
     const spy = jest.spyOn(PPOMUtil, 'validateRequest');
+    spy.mockClear();
 
     await eth_sendTransaction({
       hostname: 'example.metamask.io',

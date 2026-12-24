@@ -23,6 +23,11 @@ jest.mock('../../../util/networks', () => ({
   isPrivateConnection: jest.fn().mockReturnValue(false),
 }));
 
+jest.mock('../../../core/RPCMethods/networkChecker.util', () => ({
+  __esModule: true,
+  default: jest.fn().mockResolvedValue([]),
+}));
+
 jest.mock('../../../util/metrics/MultichainAPI/networkMetricUtils', () => ({
   addItemToChainIdList: jest.fn().mockReturnValue({
     chain_id_list: ['eip155:1', 'eip155:137'],
