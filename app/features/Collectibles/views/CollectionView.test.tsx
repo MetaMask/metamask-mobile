@@ -124,7 +124,7 @@ describe('CollectionView', () => {
     render(<CollectionView />);
 
     fireEvent.changeText(
-      screen.getByTestId(collectiblesTestIds.collectionSearch),
+      screen.getByPlaceholderText(strings('collectibles.collection.search')),
       'magna',
     );
 
@@ -144,10 +144,9 @@ describe('CollectionView', () => {
   it('shows the search placeholder', () => {
     render(<CollectionView />);
 
-    expect(screen.getByTestId(collectiblesTestIds.collectionSearch)).toHaveProp(
-      'placeholder',
-      strings('collectibles.collection.search'),
-    );
+    expect(
+      screen.getByPlaceholderText(strings('collectibles.collection.search')),
+    ).toBeOnTheScreen();
   });
 
   it('shows the wallet category menu even when no cards match', () => {
@@ -192,21 +191,26 @@ describe('CollectionView', () => {
       screen.getByTestId(collectiblesTestIds.collectionTile('ball')),
     ).toBeOnTheScreen();
     expect(
-      screen.queryByTestId(collectiblesTestIds.collectionTile('poke')),
-    ).not.toBeOnTheScreen();
+      screen.getByTestId(collectiblesTestIds.collectionFilterSortLine),
+    ).toHaveTextContent(
+      strings('collectibles.packs.filter_sort', {
+        filter: strings('collectibles.collection.item_count', {
+          count: 1,
+          formattedCount: '1',
+        }),
+        sort: strings('collectibles.collection.newest'),
+      }),
+    );
     expect(
       screen.getByLabelText(strings('collectibles.filter_and_sort.title')),
     ).toBeOnTheScreen();
-    expect(
-      screen.queryByTestId(collectiblesTestIds.collectionSortButton),
-    ).not.toBeOnTheScreen();
   });
 
   it('filters the cards by name as the user types', () => {
     render(<CollectionView />);
 
     fireEvent.changeText(
-      screen.getByTestId(collectiblesTestIds.collectionSearch),
+      screen.getByPlaceholderText(strings('collectibles.collection.search')),
       'magna',
     );
 
@@ -214,8 +218,16 @@ describe('CollectionView', () => {
       screen.getByTestId(collectiblesTestIds.collectionTile('card-5')),
     ).toBeOnTheScreen();
     expect(
-      screen.queryByTestId(collectiblesTestIds.collectionTile('card-1')),
-    ).not.toBeOnTheScreen();
+      screen.getByTestId(collectiblesTestIds.collectionFilterSortLine),
+    ).toHaveTextContent(
+      strings('collectibles.packs.filter_sort', {
+        filter: strings('collectibles.collection.item_count', {
+          count: 1,
+          formattedCount: '1',
+        }),
+        sort: strings('collectibles.collection.newest'),
+      }),
+    );
   });
 
   it('applies the Collection price range and sort from the shared sheet', () => {
@@ -253,8 +265,11 @@ describe('CollectionView', () => {
       }),
     );
     expect(
-      screen.queryByTestId(collectiblesTestIds.collectionTile('card-4')),
-    ).not.toBeOnTheScreen();
+      screen.getByTestId(collectiblesTestIds.collectionTile('card-2')),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(collectiblesTestIds.collectionTile('card-3')),
+    ).toBeOnTheScreen();
   });
 
   it('shows the buyback pill while the window is open', () => {
@@ -276,11 +291,20 @@ describe('CollectionView', () => {
     ]);
     render(<CollectionView />);
 
+    expect(
+      screen.getByText(
+        strings('collectibles.collection.buyback_minutes', { count: 1 }),
+      ),
+    ).toBeOnTheScreen();
+
     act(() => jest.advanceTimersByTime(2 * minuteMs));
 
     expect(
-      screen.queryByTestId(collectiblesTestIds.collectionBuyback('card-1')),
-    ).not.toBeOnTheScreen();
+      screen.getByTestId(collectiblesTestIds.collectionTile('card-1')),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(collectiblesTestIds.collectionTile('card-1')),
+    ).not.toHaveTextContent('Buyback');
   });
 
   it('opens the card details when a card is pressed', () => {
@@ -301,6 +325,12 @@ describe('CollectionView', () => {
 
     expect(
       screen.getByTestId(collectiblesTestIds.collectionSkeleton),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByPlaceholderText(strings('collectibles.collection.search')),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByLabelText(strings('collectibles.filter_and_sort.title')),
     ).toBeOnTheScreen();
   });
 
@@ -329,7 +359,7 @@ describe('CollectionView', () => {
     render(<CollectionView />);
 
     fireEvent.changeText(
-      screen.getByTestId(collectiblesTestIds.collectionSearch),
+      screen.getByPlaceholderText(strings('collectibles.collection.search')),
       'zzz',
     );
 
@@ -359,7 +389,7 @@ describe('CollectionView', () => {
     render(<CollectionView />);
 
     fireEvent.changeText(
-      screen.getByTestId(collectiblesTestIds.collectionSearch),
+      screen.getByPlaceholderText(strings('collectibles.collection.search')),
       'zzz',
     );
 
@@ -378,7 +408,7 @@ describe('CollectionView', () => {
     render(<CollectionView />);
 
     fireEvent.changeText(
-      screen.getByTestId(collectiblesTestIds.collectionSearch),
+      screen.getByPlaceholderText(strings('collectibles.collection.search')),
       'zzz',
     );
 
