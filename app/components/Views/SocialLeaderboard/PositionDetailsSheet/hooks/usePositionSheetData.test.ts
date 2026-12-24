@@ -1,5 +1,5 @@
 import type { Position } from '@metamask/social-controllers';
-import { act, renderHook } from '@testing-library/react-native';
+import { renderHook } from '@testing-library/react-native';
 import type { TokenPrice } from '../../../../hooks/useTokenHistoricalPrices';
 import {
   useTraderPositionData,
@@ -64,7 +64,7 @@ const baseData = (
     ...overrides,
   }) as TraderPositionData;
 
-const renderData = (position: Position, isClosed?: boolean) =>
+const renderData = (position: Position | undefined, isClosed?: boolean) =>
   renderHook(() => usePositionSheetData(position, isClosed));
 
 describe('usePositionSheetData', () => {
@@ -163,21 +163,95 @@ describe('usePositionSheetData', () => {
       expect(result.current.formatValue(120)).toMatch(/^\$120/);
     });
 
-    it('requests 1D prices until the user picks another range', () => {
+    it('derives daily change from unsliced prices for a recent position', () => {
+      const recentPrices: TokenPrice[] = [
+        [String(NOW_MS - DAY_MS), 100],
+        [String(NOW_MS - 4 * HOUR_MS), 120],
+        [String(NOW_MS), 110],
+      ];
+      mockUseTraderPositionData.mockReturnValue(
+        baseData({
+          activeTimePeriod: '1D',
+          historicalPrices: recentPrices,
+          currentPrice: 110,
+        }),
+      );
+
+      const { result } = renderData(
+        buildPosition({
+          trades: [buildTrade({ timestamp: NOW_MS - 4 * HOUR_MS })],
+        }),
+      );
+
+      expect(result.current.prices).toEqual(recentPrices.slice(1));
+      expect(result.current.dailyChangePercent).toBeCloseTo(10);
+    });
+
+    it('requests the period covering the position from its first trade', () => {
       mockUseTraderPositionData.mockReturnValue(
         baseData({ activeTimePeriod: '1W' }),
       );
 
-      const { result } = renderData(buildPosition());
+      renderData(
+        buildPosition({
+          trades: [buildTrade({ timestamp: NOW_MS - 4 * HOUR_MS })],
+        }),
+      );
 
       expect(mockSetActiveTimePeriod).toHaveBeenCalledWith('1D');
+    });
 
-      act(() => {
-        result.current.setChartPeriod('1M');
-      });
+    it('uses firstTradeAt when loaded fills start later', () => {
+      mockUseTraderPositionData.mockReturnValue(
+        baseData({ activeTimePeriod: '1W' }),
+      );
 
-      expect(mockSetActiveTimePeriod).toHaveBeenCalledWith('1M');
-      expect(result.current.chartPeriod).toBe('1M');
+      renderData(
+        Object.assign(
+          buildPosition({
+            trades: [buildTrade({ timestamp: NOW_MS - 2 * DAY_MS })],
+          }),
+          { firstTradeAt: (NOW_MS - 40 * DAY_MS) / 1000 },
+        ),
+      );
+
+      expect(mockSetActiveTimePeriod).toHaveBeenCalledWith('All');
+    });
+
+    it('derives a closed position window from holdTimeMs when fills start later', () => {
+      mockUseTraderPositionData.mockReturnValue(
+        baseData({ activeTimePeriod: '1W', isClosed: true }),
+      );
+
+      renderData(
+        Object.assign(
+          buildPosition({
+            positionAmount: 0,
+            soldUsd: 200,
+            lastTradeAt: NOW_MS - 2 * DAY_MS,
+            trades: [
+              buildTrade({
+                intent: 'exit',
+                timestamp: NOW_MS - 2 * DAY_MS,
+              }),
+            ],
+          }),
+          { holdTimeMs: 40 * DAY_MS },
+        ),
+        true,
+      );
+
+      expect(mockSetActiveTimePeriod).toHaveBeenCalledWith('All');
+    });
+
+    it('falls back to All when there is no position', () => {
+      mockUseTraderPositionData.mockReturnValue(
+        baseData({ activeTimePeriod: '1D' }),
+      );
+
+      renderData(undefined);
+
+      expect(mockSetActiveTimePeriod).toHaveBeenCalledWith('All');
     });
 
     it('reports loading until the requested period is active', () => {
