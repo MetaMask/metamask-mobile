@@ -15,6 +15,22 @@ jest.mock('../RPCMethods/getSessionCapabilities', () => ({
   sessionCapabilities: { getCapabilities: jest.fn() },
 }));
 
+// The CAIP-25 caveat the mock PermissionController and mock messenger
+// delegation both serve to the multichain handlers.
+const MOCK_CAIP25_CAVEAT = {
+  type: 'authorizedScopes',
+  value: {
+    requiredScopes: {},
+    optionalScopes: {
+      'eip155:1': {
+        accounts: ['eip155:1:0x1234567890123456789012345678901234567890'],
+      },
+    },
+    sessionProperties: {},
+    isMultichainOrigin: true,
+  },
+};
+
 // Wrap the real createMultichainApiMethodMiddleware so we can inspect the
 // getCapabilities hook SnapBridge wires up, while keeping actual behaviour.
 jest.mock('../RPCMethods/utils', () => {
@@ -27,34 +43,75 @@ jest.mock('../RPCMethods/utils', () => {
   };
 });
 
-jest.mock('../Engine/Engine', () => ({
-  ...jest.requireActual('../Engine/Engine'),
-  controllerMessenger: {
-    call: jest.fn().mockImplementation((action) => {
-      if (action === 'PermissionController:hasUnrestrictedMethod') {
-        return true;
-      } else if (action === 'NetworkController:getState') {
-        return {
-          selectedNetworkClientId: 'mainnet',
-          networkConfigurationsByChainId: {
-            '0x1': {
-              chainId: '0x1',
-              name: 'Ethereum Mainnet',
-              nativeCurrency: 'ETH',
-              defaultRpcEndpointIndex: 0,
-              rpcEndpoints: [
-                {
-                  networkClientId: 'mainnet',
-                  type: 'infura',
-                  url: 'https://mainnet.infura.io/v3/{infuraProjectId}',
-                },
-              ],
-              blockExplorerUrls: ['https://etherscan.io'],
+jest.mock('../Engine/Engine', () => {
+  const controllerMessengerCall = jest.fn().mockImplementation((action) => {
+    if (action === 'PermissionController:hasUnrestrictedMethod') {
+      return true;
+    } else if (action === 'NetworkController:getState') {
+      return {
+        selectedNetworkClientId: 'mainnet',
+        networkConfigurationsByChainId: {
+          '0x1': {
+            chainId: '0x1',
+            name: 'Ethereum Mainnet',
+            nativeCurrency: 'ETH',
+            defaultRpcEndpointIndex: 0,
+            rpcEndpoints: [
+              {
+                networkClientId: 'mainnet',
+                type: 'infura',
+                url: 'https://mainnet.infura.io/v3/{infuraProjectId}',
+              },
+            ],
+            blockExplorerUrls: ['https://etherscan.io'],
+          },
+        },
+      };
+    } else if (action === 'AccountsController:listAccounts') {
+      return [
+        {
+          address: '0x1234567890123456789012345678901234567890',
+          id: '21066553-d8c8-4cdc-af33-efc921cd3ca9',
+          metadata: {
+            name: 'Test Account 1',
+            lastSelected: 1,
+            keyring: {
+              type: 'HD Key Tree',
             },
           },
-        };
-      } else if (action === 'AccountsController:listAccounts') {
-        return [
+        },
+      ];
+    } else if (action === 'PermissionController:getCaveat') {
+      return MOCK_CAIP25_CAVEAT;
+    } else if (action === 'NetworkController:findNetworkClientIdByChainId') {
+      return 'mainnet';
+    } else if (action === 'KeyringController:getState') {
+      return {
+        isUnlocked: true,
+        keyrings: [],
+      };
+    }
+    return undefined;
+  });
+  return {
+    ...jest.requireActual('../Engine/Engine'),
+    controllerMessenger: {
+      call: controllerMessengerCall,
+      revoke: jest.fn(),
+      // Mirror Messenger#delegate so child messengers created by the bridge
+      // route their delegated actions back to the mocked `call` above.
+      delegate: jest.fn().mockImplementation(({ messenger, actions }) => {
+        actions.forEach((action: string) => {
+          messenger._internalRegisterDelegatedActionHandler(
+            action,
+            (...args: unknown[]) => controllerMessengerCall(action, ...args),
+          );
+        });
+      }),
+    },
+    context: {
+      AccountsController: {
+        listAccounts: jest.fn().mockReturnValue([
           {
             address: '0x1234567890123456789012345678901234567890',
             id: '21066553-d8c8-4cdc-af33-efc921cd3ca9',
@@ -66,94 +123,55 @@ jest.mock('../Engine/Engine', () => ({
               },
             },
           },
-        ];
-      }
-    }),
-    delegate: jest.fn().mockImplementation((options) => {
-      options.messenger.call = jest.fn().mockImplementation((action) => {
-        if (action === 'KeyringController:getState') {
-          return {
-            isUnlocked: true,
-            keyrings: [],
-          };
-        }
-      });
-    }),
-  },
-  context: {
-    AccountsController: {
-      listAccounts: jest.fn().mockReturnValue([
-        {
-          address: '0x1234567890123456789012345678901234567890',
-          id: '21066553-d8c8-4cdc-af33-efc921cd3ca9',
-          metadata: {
-            name: 'Test Account 1',
-            lastSelected: 1,
-            keyring: {
-              type: 'HD Key Tree',
+        ]),
+        listMultichainAccounts: jest.fn().mockReturnValue([
+          {
+            address: '0x1234567890123456789012345678901234567890',
+            id: '21066553-d8c8-4cdc-af33-efc921cd3ca9',
+            metadata: {
+              name: 'Test Account 1',
+              lastSelected: 1,
+              keyring: {
+                type: 'HD Key Tree',
+              },
             },
           },
-        },
-      ]),
-      listMultichainAccounts: jest.fn().mockReturnValue([
-        {
-          address: '0x1234567890123456789012345678901234567890',
-          id: '21066553-d8c8-4cdc-af33-efc921cd3ca9',
-          metadata: {
-            name: 'Test Account 1',
-            lastSelected: 1,
-            keyring: {
-              type: 'HD Key Tree',
-            },
+        ]),
+      },
+      SelectedNetworkController: {
+        getProviderAndBlockTracker: jest.fn().mockReturnValue({
+          blockTracker: {},
+          provider: {
+            request: jest.fn().mockResolvedValue('0x1'),
           },
-        },
-      ]),
-    },
-    SelectedNetworkController: {
-      getProviderAndBlockTracker: jest.fn().mockReturnValue({
-        blockTracker: {},
-        provider: {
-          request: jest.fn().mockResolvedValue('0x1'),
-        },
-      }),
-    },
-    KeyringController: {
-      isUnlocked: jest.fn().mockReturnValue(true),
-    },
-    NetworkController: {
-      findNetworkClientIdByChainId: jest.fn().mockReturnValue('mainnet'),
-      getNetworkClientById: jest.fn().mockReturnValue({
-        blockTracker: {},
-        provider: {
-          request: jest.fn().mockResolvedValue('0x1'),
-        },
-      }),
-    },
-    PermissionController: {
-      getPermissions: jest.fn().mockReturnValue({
-        'endowment:ethereum-provider': {},
-        'endowment:multichain-provider': {},
-      }),
-      hasPermission: jest.fn().mockReturnValue(true),
-      getCaveat: jest.fn().mockReturnValue({
-        type: 'authorizedScopes',
-        value: {
-          requiredScopes: {},
-          optionalScopes: {
-            'eip155:1': {
-              accounts: ['eip155:1:0x1234567890123456789012345678901234567890'],
-            },
+        }),
+      },
+      KeyringController: {
+        isUnlocked: jest.fn().mockReturnValue(true),
+      },
+      NetworkController: {
+        findNetworkClientIdByChainId: jest.fn().mockReturnValue('mainnet'),
+        getNetworkClientById: jest.fn().mockReturnValue({
+          blockTracker: {},
+          provider: {
+            request: jest.fn().mockResolvedValue('0x1'),
           },
-          sessionProperties: {},
-          isMultichainOrigin: true,
-        },
-      }),
-      updateCaveat: jest.fn(),
-      executeRestrictedMethod: jest.fn(),
-      revokePermission: jest.fn(),
+        }),
+      },
+      PermissionController: {
+        getPermissions: jest.fn().mockReturnValue({
+          'endowment:ethereum-provider': {},
+          'endowment:multichain-provider': {},
+        }),
+        hasPermission: jest.fn().mockReturnValue(true),
+        getCaveat: jest.fn().mockReturnValue(MOCK_CAIP25_CAVEAT),
+        updateCaveat: jest.fn(),
+        executeRestrictedMethod: jest.fn(),
+        revokePermission: jest.fn(),
+      },
     },
-  },
-}));
+  };
+});
 
 jest.mock('../SnapKeyring/utils/snaps', () => ({
   isSnapPreinstalled: (snapId: SnapId) => snapId.includes('preinstalled'),
@@ -309,9 +327,46 @@ describe('SnapBridge', () => {
     createBridge();
 
     expect(mockedCreateMultichainApiMethodMiddleware).toHaveBeenCalled();
-    const options =
-      mockedCreateMultichainApiMethodMiddleware.mock.calls.at(-1)?.[0];
+    const [messenger, hooks] =
+      mockedCreateMultichainApiMethodMiddleware.mock.calls.at(-1) ?? [];
 
-    expect(options?.getCapabilities).toBe(sessionCapabilities.getCapabilities);
+    expect(hooks?.getCapabilities).toBe(sessionCapabilities.getCapabilities);
+    expect(messenger?.getRegisteredActionTypes()).toStrictEqual(
+      expect.arrayContaining([
+        'MultichainRoutingService:handleRequest',
+        'PermissionController:requestPermissions',
+        'AnalyticsController:trackEvent',
+        'AccountTreeController:getAccountContextByAddress',
+      ]),
+    );
+  });
+
+  it('revokes the delegated multichain messenger on teardown', () => {
+    const mockedCreateMultichainApiMethodMiddleware = jest.mocked(
+      createMultichainApiMethodMiddleware,
+    );
+    const { bridge } = createBridge();
+    const [messenger] =
+      mockedCreateMultichainApiMethodMiddleware.mock.calls.at(-1) ?? [];
+
+    bridge.teardown();
+
+    expect(Engine.controllerMessenger.revoke).toHaveBeenCalledTimes(1);
+    expect(Engine.controllerMessenger.revoke).toHaveBeenCalledWith({
+      messenger,
+      actions: expect.any(Array),
+    });
+  });
+
+  it('is safe when torn down twice', () => {
+    const { bridge } = createBridge();
+    const revokeMock = Engine.controllerMessenger
+      .revoke as unknown as jest.Mock;
+    revokeMock.mockClear();
+
+    bridge.teardown();
+    bridge.teardown();
+
+    expect(revokeMock).toHaveBeenCalledTimes(1);
   });
 });

@@ -723,6 +723,12 @@
         "isEvm": false,
         "name": "Tron",
         "nativeCurrency": "tron:728126428/slip44:195"
+      },
+      "xrpl:0": {
+        "chainId": "xrpl:0",
+        "isEvm": false,
+        "name": "Ripple",
+        "nativeCurrency": "xrpl:0/slip44:144"
       }
     }
   },
