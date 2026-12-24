@@ -255,7 +255,7 @@ jest.mock('../Engine', () => ({
     },
 
     MultichainAccountService: {
-      init: jest.fn().mockResolvedValue(undefined),
+      ensureReady: jest.fn().mockResolvedValue(undefined),
       resyncAccounts: jest.fn().mockImplementation(() => mockResyncAccounts()),
       createMultichainAccountWallet: jest.fn().mockResolvedValue({
         entropySource: 'primary-entropy-source',
@@ -2299,7 +2299,7 @@ describe('Authentication', () => {
         exportSeedPhrase: jest.fn(),
       } as unknown as KeyringController;
       Engine.context.MultichainAccountService = {
-        init: jest.fn(),
+        ensureReady: jest.fn(),
         createMultichainAccountWallet: jest
           .fn()
           .mockResolvedValue(mockMultichainAccountWallet),
@@ -3156,7 +3156,7 @@ describe('Authentication', () => {
       } as unknown as KeyringController;
 
       Engine.context.MultichainAccountService = {
-        init: jest.fn(),
+        ensureReady: jest.fn(),
         createMultichainAccountWallet: jest
           .fn()
           .mockResolvedValue(mockMultichainAccountWallet),

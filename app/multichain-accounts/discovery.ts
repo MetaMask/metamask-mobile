@@ -1,6 +1,4 @@
-import { Bip44Account } from '@metamask/account-api';
-import { EntropySourceId, KeyringAccount } from '@metamask/keyring-api';
-import { MultichainAccountWallet } from '@metamask/multichain-account-service';
+import { EntropySourceId } from '@metamask/keyring-api';
 import Engine from '../core/Engine';
 import { endTrace, trace, TraceOperation, TraceName } from '../util/trace';
 
@@ -19,14 +17,10 @@ async function _discoverAccounts(
   // Ensure the account tree is synced with user storage before discovering accounts.
   await Engine.context.AccountTreeController.syncWithUserStorageAtLeastOnce();
 
-  // NOTE: For now, we need to upcast this type, because for now it uses the
-  // `MultichainAccountWallet` type from the `account-api` (which is not aligned
-  // with the one coming from the service).
-  // TODO: Once both types are re-aligned, we will be able to remove this type-cast.
   const wallet =
     Engine.context.MultichainAccountService.getMultichainAccountWallet({
       entropySource,
-    }) as MultichainAccountWallet<Bip44Account<KeyringAccount>>;
+    });
 
   const result = await wallet.discoverAccounts();
 

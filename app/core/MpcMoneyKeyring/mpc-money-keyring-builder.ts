@@ -103,6 +103,7 @@ export function buildMpcMoneyKeyringBuilder({
       getProfileToken,
       getPrimaryMnemonic,
       webSocket: WebSocket,
+      isMfaAvailable: true,
     });
   };
 

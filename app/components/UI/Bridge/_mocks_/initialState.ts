@@ -735,6 +735,7 @@ export const bridgeTestState = {
                 [`${AccountWalletType.Entropy}:wallet1/0`]: {
                   id: `${AccountWalletType.Entropy}:wallet1/0`,
                   type: AccountGroupType.MultichainAccount,
+                  status: 'uninitialized' as const,
                   metadata: {
                     name: 'Test Group 1',
                     pinned: false,

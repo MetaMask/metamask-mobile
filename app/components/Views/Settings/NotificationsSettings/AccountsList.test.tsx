@@ -105,6 +105,7 @@ describe('AccountList', () => {
         accounts,
         id: `entropy:111/${idx}`,
         type: AccountGroupType.MultichainAccount,
+        status: 'uninitialized' as const,
         metadata: {
           entropy: {
             groupIndex: idx,
