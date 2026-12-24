@@ -66,7 +66,6 @@ import { getRpcMethodMiddleware } from '../../../core/RPCMethods/RPCMethodMiddle
 import downloadFile from '../../../util/browser/downloadFile';
 import { MAX_MESSAGE_LENGTH } from '../../../constants/dapp';
 import sanitizeUrlInput from '../../../util/url/sanitizeUrlInput';
-import { isSameOrigin } from '../../../util/url';
 import {
   getPermittedCaipAccountIdsByHostname,
   getPermittedEvmAddressesByHostname,
@@ -125,14 +124,21 @@ import BrowserUrlBar, {
   BrowserUrlBarRef,
 } from '../../UI/BrowserUrlBar';
 import {
+  buildProviderMessage,
   createRequestId,
+  getBridgeOriginForAllowedLoad,
   getMaskedUrl,
+  getProviderMessageOrigin,
   getTransactionDeeplinkOrigin,
   isDisallowedExplicitPort,
   isDocumentUrlForUrlBarPayload,
   isENSUrl,
   isHttpPageUrl,
   resolveCommittedDocumentUrl,
+  shouldBindBridgeOnCommit,
+  shouldCommitOnNavigationStateChange,
+  shouldDisconnectBridgeOnLoadStart,
+  shouldRebindBridgeOnBackForward,
 } from './utils';
 import { getURLProtocol } from '../../../util/general';
 import { PROTOCOLS } from '../../../constants/deeplinks';
@@ -830,8 +836,9 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
         // Bind on commit unless the destination-origin bridge was already
         // created when this navigation started. Recreating it here would
         // disconnect in-flight provider traffic on permitted dapps.
-        const existingBridge = backgroundBridgeRef.current;
-        if (!existingBridge || !isSameOrigin(existingBridge.url, hostName)) {
+        if (
+          shouldBindBridgeOnCommit(hostName, backgroundBridgeRef.current?.url)
+        ) {
           initializeBackgroundBridge(hostName, true);
         }
         // Send the active account after the bridge has been initialized for the
@@ -1269,25 +1276,19 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
             // match the in-flight load. The destination-origin bridge is
             // bound on allowed onLoadStart so permitted pages can talk
             // before commit.
-            const bridgeUrl = backgroundBridgeRef.current?.url;
-            if (
-              isHttpPageUrl(loadingUrlRef.current) &&
-              bridgeUrl &&
-              !isSameOrigin(loadingUrlRef.current, bridgeUrl)
-            ) {
-              return;
-            }
-
             // Provider messages use the frame URL from the WebView event.
-            const frameUrl = nativeEvent.url;
-            if (!isHttpPageUrl(frameUrl)) {
+            const origin = getProviderMessageOrigin({
+              frameUrl: nativeEvent.url,
+              loadingUrl: loadingUrlRef.current,
+              liveBridgeUrl: backgroundBridgeRef.current?.url,
+            });
+            if (!origin) {
               return;
             }
 
-            backgroundBridgeRef.current?.onMessage({
-              ...dataParsed,
-              origin: frameUrl,
-            });
+            backgroundBridgeRef.current?.onMessage(
+              buildProviderMessage(dataParsed, origin),
+            );
             return;
           }
         } catch (e: unknown) {
@@ -1320,11 +1321,11 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
         // before B commits) tear down the connection that is actually live.
         // Same-origin navigations keep it. Blank loads from a WebView remount
         // must not disconnect the live provider.
-        const liveBridgeUrl = backgroundBridgeRef.current?.url;
         if (
-          canBindProvider &&
-          liveBridgeUrl &&
-          !isSameOrigin(nativeEvent.url, liveBridgeUrl)
+          shouldDisconnectBridgeOnLoadStart(
+            nativeEvent.url,
+            backgroundBridgeRef.current?.url,
+          )
         ) {
           teardownBackgroundBridge();
         }
@@ -1348,17 +1349,13 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
         // the current bridge already matches this origin on the same WebView.
         // URL-bar navigations remount the WebView; the previous Port is dead
         // and must be rebuilt even when the origin is unchanged.
-        if (canBindProvider && urlOrigin) {
-          const existingBridge = backgroundBridgeRef.current;
-          const webViewRemounted =
-            lastBoundWebViewKeyRef.current !== webViewReloadKey;
-          if (
-            !existingBridge ||
-            !isSameOrigin(existingBridge.url, urlOrigin) ||
-            webViewRemounted
-          ) {
-            initializeBackgroundBridge(urlOrigin, true);
-          }
+        const bridgeOrigin = getBridgeOriginForAllowedLoad({
+          loadUrl: nativeEvent.url,
+          liveBridgeUrl: backgroundBridgeRef.current?.url,
+          webViewRemounted: lastBoundWebViewKeyRef.current !== webViewReloadKey,
+        });
+        if (bridgeOrigin) {
+          initializeBackgroundBridge(bridgeOrigin, true);
         }
         iconRef.current = undefined;
       },
@@ -1753,11 +1750,11 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
 
     const rebindBridgeOnCrossOriginBackForward = useCallback(
       (nextUrl: string) => {
-        const liveBridgeUrl = backgroundBridgeRef.current?.url;
         if (
-          !isHttpPageUrl(nextUrl) ||
-          !liveBridgeUrl ||
-          isSameOrigin(nextUrl, liveBridgeUrl)
+          !shouldRebindBridgeOnBackForward(
+            nextUrl,
+            backgroundBridgeRef.current?.url,
+          )
         ) {
           return;
         }
@@ -1813,17 +1810,20 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
         // a finished navigation when the URL changed, including same-origin
         // SPA routes. Cross-origin location.href updates that skip onLoadEnd
         // still commit here.
-        if (!loading && url && url !== resolvedUrlRef.current) {
-          const incomingOrigin = new URLParse(url).origin;
-          if (incomingOrigin) {
-            void handleSuccessfulPageResolution({
-              title: title ?? titleRef.current,
-              url,
-              icon: favicon,
-              canGoBack,
-              canGoForward,
-            });
-          }
+        if (
+          shouldCommitOnNavigationStateChange({
+            loading,
+            url,
+            resolvedUrl: resolvedUrlRef.current,
+          })
+        ) {
+          void handleSuccessfulPageResolution({
+            title: title ?? titleRef.current,
+            url,
+            icon: favicon,
+            canGoBack,
+            canGoForward,
+          });
         }
       },
       [

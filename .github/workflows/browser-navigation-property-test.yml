@@ -1,0 +1,36 @@
+name: In-app browser navigation property test
+
+# Runs on release branches only: pushes to release/<version> and pull requests
+# that target one. A failure fails the check on the release branch.
+on:
+  push:
+    branches:
+      - 'release/*'
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - synchronize
+    branches:
+      - 'release/*'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  property-test:
+    name: In-app browser navigation property test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup-ci-js-deps
+        with:
+          runner_provider: current
+      - name: Run property test
+        run: yarn test:property app/components/Views/BrowserTab
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
