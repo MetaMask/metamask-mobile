@@ -56,12 +56,41 @@ jest.mock('../../../images/eth-logo-new.png', () => ({
   uri: 'eth-logo.png',
 }));
 
+jest.mock('../../../images/webchain-etk.png', () => 137);
+
 describe('TokenIcon', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
   describe('Rendering', () => {
+    it('renders the bundled logo for native ETK on WebChain', () => {
+      const { getByTestId } = render(
+        <TokenIcon symbol="ETK" nativeChainId="0xf4241" testID="native-etk" />,
+      );
+
+      expect(getByTestId('native-etk')).toHaveProp('source', 137);
+    });
+
+    it.each(['0x38', undefined])(
+      'does not brand an ETK ticker with native chain %s',
+      (nativeChainId) => {
+        const { getByText } = render(
+          <TokenIcon symbol="ETK" nativeChainId={nativeChainId} />,
+        );
+
+        expect(getByText('E')).toBeOnTheScreen();
+      },
+    );
+
+    it('keeps the symbol fallback for a non-ETK ticker on WebChain', () => {
+      const { getByText } = render(
+        <TokenIcon symbol="DAI" nativeChainId="0xf4241" />,
+      );
+
+      expect(getByText('D')).toBeOnTheScreen();
+    });
+
     it('renders RemoteImage for ETH symbol', () => {
       const { getByTestId } = render(
         <TokenIcon symbol="ETH" testID="token-icon" />,
