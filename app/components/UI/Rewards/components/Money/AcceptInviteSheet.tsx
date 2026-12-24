@@ -26,6 +26,7 @@ import type { RootState } from '../../../../../reducers';
 import {
   canAcceptMoneyReferralInvite,
   selectMoneyReferralAllowedForGeo,
+  selectPendingMoneyReferralCode,
   selectReferralMeEntry,
 } from '../../../../../reducers/rewardsMoney/selectors';
 import { clearPendingReferralCode } from '../../../../../reducers/rewardsMoney';
@@ -126,7 +127,18 @@ const AcceptInviteSheet: React.FC<AcceptInviteSheetProps> = ({ route }) => {
   const dispatch = useDispatch();
   const { trackEvent, createEventBuilder } = useAnalytics();
   const sheetRef = useRef<BottomSheetRef>(null);
-  const initialReferralCode = route.params?.referralCode ?? '';
+  const pendingReferralCode = useSelector(selectPendingMoneyReferralCode);
+  const [offeredReferralCode, setOfferedReferralCode] = useState(
+    route.params?.referralCode,
+  );
+  if (
+    route.params?.referralCode &&
+    pendingReferralCode &&
+    pendingReferralCode !== offeredReferralCode
+  ) {
+    setOfferedReferralCode(pendingReferralCode);
+  }
+  const initialReferralCode = offeredReferralCode ?? '';
   const entryType = route.params?.entryType;
   const hasTrackedOfferViewedRef = useRef(false);
   const hasRespondedRef = useRef(false);
@@ -148,24 +160,30 @@ const AcceptInviteSheet: React.FC<AcceptInviteSheetProps> = ({ route }) => {
   );
   const referralMe = referralMeEntry?.data ?? undefined;
 
-  // A deeplink's code is answered once: whichever way this sheet closes, the
-  // code it was opened for must not prompt again. A newer link that arrived
-  // meanwhile was never shown, so it stays pending. After an accept, the
-  // accepted splash clears it instead, so the push pre-prompt waits for the
-  // splash too. A sheet opened without a code (manual entry) answers nothing,
-  // so a concurrent deeplink code must stay pending.
+  // A deeplink's code is answered once the user dismisses it, so it does not
+  // prompt again in this session. A programmatic unmount leaves it pending. A
+  // newer link that arrived meanwhile stays pending after this sheet closes.
+  // After an accept, the accepted splash clears it instead, so the push
+  // pre-prompt waits for the splash too. A sheet opened without a code (manual
+  // entry) answers nothing, so a concurrent deeplink code must stay pending.
   const hasAcceptedRef = useRef(false);
+  const shouldAnswerOnUnmountRef = useRef(false);
+  const offeredReferralCodeRef = useRef(offeredReferralCode);
+  offeredReferralCodeRef.current = offeredReferralCode;
   const handleAccepted = useCallback(() => {
     hasAcceptedRef.current = true;
   }, []);
-  const offeredReferralCode = route.params?.referralCode;
   useEffect(
     () => () => {
-      if (!hasAcceptedRef.current && offeredReferralCode) {
-        dispatch(clearPendingReferralCode(offeredReferralCode));
+      if (
+        !hasAcceptedRef.current &&
+        shouldAnswerOnUnmountRef.current &&
+        offeredReferralCodeRef.current
+      ) {
+        dispatch(clearPendingReferralCode(offeredReferralCodeRef.current));
       }
     },
-    [dispatch, offeredReferralCode],
+    [dispatch],
   );
 
   // Once this sheet has shown an eligible invite, accept's own refresh to
@@ -197,6 +215,16 @@ const AcceptInviteSheet: React.FC<AcceptInviteSheetProps> = ({ route }) => {
     acceptBlockedUntil,
     clearError,
   } = useAcceptMoneyReferralCode();
+
+  const prevOfferedReferralCodeRef = useRef(offeredReferralCode);
+  useEffect(() => {
+    if (prevOfferedReferralCodeRef.current !== offeredReferralCode) {
+      prevOfferedReferralCodeRef.current = offeredReferralCode;
+      hasTrackedOfferViewedRef.current = false;
+      hasRespondedRef.current = false;
+      clearError();
+    }
+  }, [clearError, offeredReferralCode]);
 
   // Confirmed exclusion only — unknown geo fails open and stays on screen.
   // After Accept has started (or while it is loading), keep the sheet
@@ -347,6 +375,7 @@ const AcceptInviteSheet: React.FC<AcceptInviteSheetProps> = ({ route }) => {
     if (isAccepting || acceptInFlightRef.current) {
       return;
     }
+    shouldAnswerOnUnmountRef.current = true;
     trackResponded('declined');
     sheetRef.current?.onCloseBottomSheet();
   }, [isAccepting, trackResponded]);
@@ -355,6 +384,7 @@ const AcceptInviteSheet: React.FC<AcceptInviteSheetProps> = ({ route }) => {
     if (isAccepting || acceptInFlightRef.current) {
       return;
     }
+    shouldAnswerOnUnmountRef.current = true;
     trackResponded('dismissed');
     sheetRef.current?.onCloseBottomSheet();
   }, [isAccepting, trackResponded]);
@@ -402,12 +432,14 @@ const AcceptInviteSheet: React.FC<AcceptInviteSheetProps> = ({ route }) => {
     // Reached by a swipe, the overlay and hardware back, and also by the sheet
     // finishing a close this screen asked for — which the one-answer guard
     // above is what keeps from overwriting that answer.
+    shouldAnswerOnUnmountRef.current = true;
     trackResponded('dismissed');
     navigation.goBack();
   }, [isAccepting, navigation, trackResponded]);
 
   useEffect(() => {
     if (shouldDismissForReferralVariant) {
+      shouldAnswerOnUnmountRef.current = true;
       if (hasTrackedOfferViewedRef.current) {
         trackResponded('dismissed');
       }
@@ -424,6 +456,7 @@ const AcceptInviteSheet: React.FC<AcceptInviteSheetProps> = ({ route }) => {
     if (isAccepting || acceptInFlightRef.current || acceptStartedRef.current) {
       return;
     }
+    shouldAnswerOnUnmountRef.current = true;
     // `trackResponded` no-ops when the offer was never viewed (geo known at
     // open). If geo landed after a viewed offer, pair that viewed with
     // dismissed rather than leave the funnel unanswered.
