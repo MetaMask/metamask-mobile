@@ -7,9 +7,10 @@ import yaml from 'js-yaml';
  * MetaMask Internal is the side-by-side app testers install next to the
  * production app (io.metamask.MetaMask-Internal / io.metamask.internal). Each
  * `*-internal` build in `builds.yml` must ship the same app as the build it
- * mirrors, and the Xcode `Release-Internal` configuration must match `Release`.
- * Only the app identity (bundle id, name, entitlements, signing) may differ, so
- * testers on MetaMask Internal test what production users get.
+ * mirrors, and the Xcode `Release-Internal` and `Debug-Internal` configurations
+ * must match `Release` and `Debug`. Only the app identity (bundle id, name,
+ * entitlements, signing) may differ, so testers on MetaMask Internal test what
+ * production users get.
  */
 const ROOT = path.resolve(__dirname, '..');
 const BUILDS_PATH = path.join(ROOT, 'builds.yml');
@@ -19,6 +20,19 @@ const INTERNAL_ENTITLEMENTS_PATH = path.join(
   ROOT,
   'ios/MetaMask/MetaMaskInternal.entitlements',
 );
+const MAIN_DEBUG_ENTITLEMENTS_PATH = path.join(
+  ROOT,
+  'ios/MetaMask/MetaMaskDebug.entitlements',
+);
+const INTERNAL_DEBUG_ENTITLEMENTS_PATH = path.join(
+  ROOT,
+  'ios/MetaMask/MetaMaskInternalDebug.entitlements',
+);
+// Each MetaMask Internal Xcode configuration, the main one it mirrors and their Pods build type.
+const INTERNAL_CONFIGURATIONS = [
+  { internal: 'Release-Internal', main: 'Release', pods: 'release' },
+  { internal: 'Debug-Internal', main: 'Debug', pods: 'debug' },
+] as const;
 
 // TestFlight rejects main-dev's ad-hoc signing, so main-dev-internal mirrors the RC-signed main-dev-testflight.
 const MIRRORED_BUILD_OVERRIDES: Record<string, string> = {
@@ -171,67 +185,107 @@ describe('MetaMask Internal app', () => {
   });
 
   describe('iOS', () => {
-    it('grants the production entitlements except the main-only ones', () => {
-      const mainEntitlements = parseEntitlements(MAIN_ENTITLEMENTS_PATH);
-      const expected = Object.fromEntries(
-        Object.entries(mainEntitlements).filter(
-          ([key]) => !MAIN_ONLY_ENTITLEMENTS.includes(key),
-        ),
-      );
-
-      expect(Object.keys(mainEntitlements)).toEqual(
-        expect.arrayContaining(MAIN_ONLY_ENTITLEMENTS),
-      );
-      expect(parseEntitlements(INTERNAL_ENTITLEMENTS_PATH)).toEqual(expected);
-    });
-
-    it('defines Release-Internal on every configuration list', () => {
-      const lists = parseConfigurationLists();
-
-      expect(Object.keys(lists).length).toBeGreaterThan(0);
-      for (const configurations of Object.values(lists)) {
-        expect(Object.keys(configurations)).toEqual(
-          expect.arrayContaining(['Release', 'Release-Internal']),
-        );
-      }
-    });
-
-    it('builds Release-Internal like Release apart from the MetaMask target app identity', () => {
-      const lists = parseConfigurationLists();
-
-      const differences = Object.fromEntries(
-        Object.entries(lists).map(([listName, configurations]) => [
-          listName,
-          settingsDiff(
-            configurations.Release.buildSettings,
-            configurations['Release-Internal'].buildSettings,
+    it.each([
+      ['production', MAIN_ENTITLEMENTS_PATH, INTERNAL_ENTITLEMENTS_PATH],
+      ['debug', MAIN_DEBUG_ENTITLEMENTS_PATH, INTERNAL_DEBUG_ENTITLEMENTS_PATH],
+    ])(
+      'grants the %s entitlements except the main-only ones',
+      (_, mainPath, internalPath) => {
+        const mainEntitlements = parseEntitlements(mainPath);
+        const expected = Object.fromEntries(
+          Object.entries(mainEntitlements).filter(
+            ([key]) => !MAIN_ONLY_ENTITLEMENTS.includes(key),
           ),
-        ]),
-      );
+        );
 
-      expect(differences).toEqual(
-        Object.fromEntries(
-          Object.keys(lists).map((listName) => [
+        expect(Object.keys(mainEntitlements)).toEqual(
+          expect.arrayContaining(MAIN_ONLY_ENTITLEMENTS),
+        );
+        expect(parseEntitlements(internalPath)).toEqual(expected);
+      },
+    );
+
+    it.each(INTERNAL_CONFIGURATIONS)(
+      'defines $internal on every configuration list',
+      ({ main, internal }) => {
+        const lists = parseConfigurationLists();
+
+        expect(Object.keys(lists).length).toBeGreaterThan(0);
+        for (const configurations of Object.values(lists)) {
+          expect(Object.keys(configurations)).toEqual(
+            expect.arrayContaining([main, internal]),
+          );
+        }
+      },
+    );
+
+    it.each(INTERNAL_CONFIGURATIONS)(
+      'builds $internal like $main apart from the MetaMask target app identity',
+      ({ main, internal }) => {
+        const lists = parseConfigurationLists();
+
+        const differences = Object.fromEntries(
+          Object.entries(lists).map(([listName, configurations]) => [
             listName,
-            listName === 'PBXNativeTarget "MetaMask"'
-              ? [...INTERNAL_ONLY_TARGET_SETTINGS].sort()
-              : [],
+            settingsDiff(
+              configurations[main].buildSettings,
+              configurations[internal].buildSettings,
+            ).filter(
+              // Local Debug-Internal builds can't pass the icon suffix, so it is set on the configuration.
+              (key) =>
+                !(internal === 'Debug-Internal' && key === 'MM_INTERNAL_APP_ICON_SUFFIX'),
+            ),
           ]),
-        ),
-      );
-    });
+        );
 
-    it('uses the release-internal Pods xcconfig wherever Release uses the release one', () => {
-      const lists = parseConfigurationLists();
-
-      for (const configurations of Object.values(lists)) {
-        expect(configurations['Release-Internal'].baseConfigurationReference).toBe(
-          configurations.Release.baseConfigurationReference?.replace(
-            /\.release\.xcconfig$/,
-            '.release-internal.xcconfig',
+        expect(differences).toEqual(
+          Object.fromEntries(
+            Object.keys(lists).map((listName) => [
+              listName,
+              listName === 'PBXNativeTarget "MetaMask"'
+                ? [...INTERNAL_ONLY_TARGET_SETTINGS].sort()
+                : [],
+            ]),
           ),
         );
+      },
+    );
+
+    it.each(INTERNAL_CONFIGURATIONS)(
+      'uses the $pods-internal Pods xcconfig wherever $main uses the $pods one',
+      ({ main, internal, pods }) => {
+        const lists = parseConfigurationLists();
+
+        for (const configurations of Object.values(lists)) {
+          expect(configurations[internal].baseConfigurationReference).toBe(
+            configurations[main].baseConfigurationReference?.replace(
+              new RegExp(`\\.${pods}\\.xcconfig$`),
+              `.${pods}-internal.xcconfig`,
+            ),
+          );
+        }
+      },
+    );
+
+    it('maps every Internal configuration to its Pods build type in the Podfile', () => {
+      const podfile = fs.readFileSync(path.join(ROOT, 'ios/Podfile'), 'utf8');
+
+      for (const { internal, pods } of INTERNAL_CONFIGURATIONS) {
+        expect(podfile).toContain(`'${internal}' => :${pods}`);
       }
+    });
+  });
+
+  describe('local development', () => {
+    it('loads the internalDebug JS from Metro like the other debug variants', () => {
+      const buildGradle = fs.readFileSync(
+        path.join(ROOT, 'android/app/build.gradle'),
+        'utf8',
+      );
+
+      expect(buildGradle).toMatch(
+        /debuggableVariants = \[[^\]]*"internalDebug"[^\]]*\]/,
+      );
     });
   });
 
