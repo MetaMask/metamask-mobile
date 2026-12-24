@@ -334,6 +334,14 @@ export type PredictVenueEnvironment =
  */
 export type PredictFeedKey = string;
 
+export interface PredictExploreSport {
+  id: string;
+  title: string;
+  feed: PredictFeedKey;
+  /** Only present when the venue serves this screen. */
+  screen?: string;
+}
+
 /** One tab of a Feed Screen: it shows the Feed its `feed` key names. */
 export interface PredictVenueFeedScreenTab {
   /** Kebab-case, unique within its screen: deep links select a tab by it. */
@@ -438,6 +446,7 @@ export interface PredictVenueCatalog {
   /** The Venue's Categories in display order, each named by its Feed key.
    * Every key is in `feeds`, and the Category opens on that Feed. */
   categories: readonly PredictFeedKey[];
+  exploreSports?: readonly PredictExploreSport[];
   searchSupported: boolean;
   /** The Venue's Feed Screens. Empty when the catalog serves none. */
   screens: readonly PredictVenueFeedScreen[];
