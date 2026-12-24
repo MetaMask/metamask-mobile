@@ -398,21 +398,20 @@ export class AppLockService {
       ) {
         return;
       }
-      let authenticationError: Error | undefined;
-      try {
-        // Preserve the route under the privacy cover. Cold start uses the
-        // default navigation instead.
-        await Authentication.tryBiometricUnlock({
-          navigationBehavior: 'preserve',
-        });
-      } catch (error) {
-        authenticationError =
-          error instanceof Error ? error : new Error(String(error));
-      }
-      // If the vault is locked, show Login over the current screen. The
-      // screen underneath stays mounted, and a waiting confirmation stays.
+      // Preserve the route under the privacy cover. Cold start uses the
+      // default navigation instead.
+      const unlockOutcome = await Authentication.tryBiometricUnlock({
+        navigationBehavior: 'preserve',
+      }).catch((error: unknown) =>
+        error instanceof Error ? error : new Error(String(error)),
+      );
       if (!KeyringController.isUnlocked()) {
-        if (authenticationError) {
+        if (
+          unlockOutcome === 'no_credentials' ||
+          unlockOutcome instanceof Error
+        ) {
+          // Show Login without unmounting the screen or rejecting a waiting
+          // confirmation.
           if (
             NavigationService.getCurrentRoute()?.name !==
             Routes.ONBOARDING.LOGIN
@@ -421,10 +420,12 @@ export class AppLockService {
               resumeOverlay: true,
             });
           }
-          trackErrorAsAnalytics(
-            'Lockscreen: Authentication failed',
-            authenticationError.message,
-          ).catch(() => undefined);
+          if (unlockOutcome instanceof Error) {
+            trackErrorAsAnalytics(
+              'Lockscreen: Authentication failed',
+              unlockOutcome.message,
+            ).catch(() => undefined);
+          }
         } else {
           this.#clearPendingApprovals();
         }
