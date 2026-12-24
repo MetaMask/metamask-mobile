@@ -2,7 +2,7 @@ import { selectTransactionMetadataById } from '../../../../selectors/transaction
 import { selectSingleTokenByAddressAndChainId } from '../../../../selectors/tokensController';
 import { selectTickerByChainId } from '../../../../selectors/networkController';
 import type { RootState } from '../../../../reducers';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 
 export interface WithdrawTokenInfo {
   isPostQuote: boolean;

@@ -1,6 +1,7 @@
 import { renderHook } from '@testing-library/react-hooks';
 import { useSelector } from 'react-redux';
-import { CaipChainId, Hex } from '@metamask/utils';
+import { CaipChainId } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { useNativeCurrencySymbol } from './useNativeCurrencySymbol';
 import { selectNetworkConfigurations } from '../../../../selectors/networkController';
 

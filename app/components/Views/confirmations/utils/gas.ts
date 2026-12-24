@@ -4,7 +4,7 @@ import {
   type GasFeeEstimates,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
-import { Hex, add0x } from '@metamask/utils';
+import { Hex, add0x } from '@metamask/byte-utils';
 import { BigNumber } from 'bignumber.js';
 import I18n from '../../../../../locales/i18n';
 import { formatAmount } from '../../../../components/UI/SimulationDetails/formatAmount';

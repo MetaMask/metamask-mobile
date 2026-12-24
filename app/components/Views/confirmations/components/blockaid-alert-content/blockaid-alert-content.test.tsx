@@ -8,7 +8,7 @@ import {
   Reason,
 } from '../../components/blockaid-banner/BlockaidBanner.types';
 import { deflate } from 'react-native-gzip';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import { ResultType as BlockaidResultType } from '../../constants/signatures';
 import { strings } from '../../../../../../locales/i18n';
 import renderWithProvider, {

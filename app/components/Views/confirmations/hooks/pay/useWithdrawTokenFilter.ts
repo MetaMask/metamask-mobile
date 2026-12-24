@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { isNativeAddress } from '@metamask/bridge-controller';
 import { getNativeTokenAddress } from '@metamask/assets-controllers';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
