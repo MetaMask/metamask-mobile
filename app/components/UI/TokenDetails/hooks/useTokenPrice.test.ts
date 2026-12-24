@@ -493,6 +493,26 @@ describe('useTokenPrice', () => {
       expect(result.current.priceDiff).toBeCloseTo(0.0001);
     });
 
+    it('reports no change when the fiat spot price has no historical reference', async () => {
+      setupDefaultMocks({
+        tokenMarketData: {},
+        currencyRates: {} as typeof defaultCurrencyRates,
+      });
+      mockGetTokenExchangeRate.mockResolvedValue({
+        price: 0.0026,
+      } as unknown as MarketDataDetails);
+
+      const { result } = renderPriceHook(() =>
+        useTokenPrice({ token: baseToken }),
+      );
+
+      await waitFor(() => {
+        expect(result.current.currentPrice).toBe(0.0026);
+      });
+      expect(result.current.comparePrice).toBe(0);
+      expect(result.current.priceDiff).toBe(0);
+    });
+
     it('reports no change rather than -100% while there is no price', async () => {
       setupDefaultMocks({
         tokenMarketData: {},

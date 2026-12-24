@@ -335,7 +335,8 @@ export const useTokenPrice = ({
       fetchedMarketData?.price
     ) {
       currentPrice = fetchedMarketData.price;
-      priceDiff = currentPrice - comparePrice;
+      // Without a reference price there is no change to show.
+      priceDiff = comparePrice > 0 ? currentPrice - comparePrice : 0;
     }
   }
 
