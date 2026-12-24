@@ -15,6 +15,7 @@ import { useMicaSubmit } from '../../hooks/useMicaSubmit';
 import OptionSelectField from './components/OptionSelectField';
 import { KYC_STEP } from '../../utils/kycProgress';
 import MicaKycFormLayout from './MicaKycFormLayout';
+import { setSourceOfIncomeData } from '../../utils/micaFormSessionCache';
 
 type SourceOfIncomeMetadata = NonNullable<
   TransakAdditionalRequirement['metadata']
@@ -25,6 +26,7 @@ export interface SourceOfIncomeParams {
   quoteId: string;
   metadata: SourceOfIncomeMetadata;
   headlessSessionId?: string;
+  amount?: number;
 }
 
 /**
@@ -63,7 +65,7 @@ const MONTHLY_VOLUME_RANGES: { labelKey: string; value: string }[] = [
 ];
 
 const SourceOfIncome = (): React.JSX.Element => {
-  const { quote, quoteId, metadata, headlessSessionId } =
+  const { quote, quoteId, metadata, headlessSessionId, amount } =
     useParams<SourceOfIncomeParams>();
   const {
     submitSourceOfIncome: submitSourceOfIncomeController,
@@ -75,6 +77,7 @@ const SourceOfIncome = (): React.JSX.Element => {
     quote,
     quoteId,
     headlessSessionId,
+    amount,
     getKycRequirement,
     getAdditionalRequirements,
     submitError: strings('deposit.mica.sourceOfIncomeSubmitError'),
@@ -120,6 +123,11 @@ const SourceOfIncome = (): React.JSX.Element => {
       return;
     }
 
+    setSourceOfIncomeData(quoteId, {
+      monthlyVolumeRange,
+      sourceOfFundsType,
+    });
+
     await submit(async () =>
       submitSourceOfIncomeController(monthlyVolumeRange, sourceOfFundsType),
     );
@@ -129,6 +137,7 @@ const SourceOfIncome = (): React.JSX.Element => {
     setError,
     submit,
     submitSourceOfIncomeController,
+    quoteId,
   ]);
 
   const isFormValid = monthlyVolumeRange && sourceOfFundsType;
