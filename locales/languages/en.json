@@ -1229,6 +1229,10 @@
       "submitError": "Unable to submit. Please try again."
     }
   },
+  "bank_withdraw": {
+    "title": "Withdraw to bank",
+    "placeholder": "This step is coming soon."
+  },
   "virtual_bank_account": {
     "loading_accessibility_label": "Loading",
     "splash": {

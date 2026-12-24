@@ -247,6 +247,7 @@ jest.mock('../../UI/Money/components/MoneyTabPressTracker', () => ({
 }));
 
 const mockSelectMoneyEnableMoneyAccountFlag = jest.fn().mockReturnValue(false);
+const mockSelectHasOpenOfframpMarket = jest.fn().mockReturnValue(false);
 const mockSelectIsMoneyEarningsHistoryEnabledFlag = jest
   .fn()
   .mockReturnValue(false);
@@ -256,6 +257,12 @@ jest.mock('../../UI/Money/selectors/featureFlags', () => ({
     mockSelectIsMoneyEarningsHistoryEnabledFlag(state),
   selectMoneyEnableMoneyAccountFlag: (state: unknown) =>
     mockSelectMoneyEnableMoneyAccountFlag(state),
+}));
+
+jest.mock('../../UI/Ramp/Views/VirtualBankAccount/vbaMarket', () => ({
+  ...jest.requireActual('../../UI/Ramp/Views/VirtualBankAccount/vbaMarket'),
+  selectHasOpenOfframpMarket: (state: unknown) =>
+    mockSelectHasOpenOfframpMarket(state),
 }));
 
 const mockSelectIsMoneyAccountVisible = jest.fn().mockReturnValue(false);
@@ -288,6 +295,7 @@ describe('MainNavigator', () => {
     mockSelectMoneyEnableMoneyAccountFlag.mockReturnValue(false);
     mockSelectIsMoneyEarningsHistoryEnabledFlag.mockReturnValue(true);
     mockSelectIsMoneyAccountVisible.mockReturnValue(false);
+    mockSelectHasOpenOfframpMarket.mockReturnValue(false);
   });
 
   afterEach(() => {
@@ -1101,6 +1109,31 @@ describe('MainNavigator', () => {
       const group = findGroupContaining(root, Routes.MONEY.ROOT);
 
       expect(groupedScreenNames(group)).not.toContain(Routes.MONEY.EARNINGS);
+    });
+
+    it('registers the bank withdraw stack when an off-ramp market is open', () => {
+      mockSelectHasOpenOfframpMarket.mockReturnValue(true);
+
+      const container = renderWithProvider(<MainNavigator />, {
+        state: initialRootState,
+      });
+      const withdrawScreen = getScreenProps(container).find(
+        ({ name }) => name === Routes.RAMP.BANK_WITHDRAW,
+      );
+
+      expect(withdrawScreen?.options).toEqual(
+        expect.objectContaining({ headerShown: false }),
+      );
+    });
+
+    it('does not register the bank withdraw stack when every off-ramp market is closed', () => {
+      const container = renderWithProvider(<MainNavigator />, {
+        state: initialRootState,
+      });
+
+      expect(rootStackScreenNames(container)).not.toContain(
+        Routes.RAMP.BANK_WITHDRAW,
+      );
     });
 
     it('registers one feature-level VBA onboarding route', () => {
