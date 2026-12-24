@@ -10004,6 +10004,10 @@
     "gas_education_8": "is the most you’ll spend. When the network is volatile this can be a large amount.",
     "gas_education_learn_more": "Learn more about gas fees"
   },
+  "call_detector_banner": {
+    "title": "MetaMask is not calling you",
+    "description": "Hang up if someone says they’re from MetaMask. We’ll never call you or ask for your Secret Recovery Phrase."
+  },
   "protect_wallet_modal": {
     "title": "Protect your wallet",
     "top_button": "Protect wallet",
