@@ -31,6 +31,7 @@ export type WatchlistOp =
 interface WatchlistMutationContext {
   prevBlob: WatchlistBlob | undefined;
   prevHydrated: WatchlistTokenMetadata[] | undefined;
+  prevHydratedUpdatedAt: number | undefined;
 }
 
 const toStrings = (input: readonly CaipAssetType[]): string[] =>
@@ -165,6 +166,7 @@ const useWatchlistMutation = <TInput>({
   const queryClient = useQueryClient();
 
   return useMutation<void, Error, TInput, WatchlistMutationContext>({
+    mutationKey: tokenWatchlistQueryKeys.all,
     mutationFn: (input) => tokenWatchlistBatcher.submit(toOp(input)),
     onMutate: async (input) => {
       await queryClient.cancelQueries({
@@ -177,9 +179,11 @@ const useWatchlistMutation = <TInput>({
       const prevBlob = queryClient.getQueryData<WatchlistBlob>(
         tokenWatchlistQueryKeys.blob,
       );
-      const prevHydrated = queryClient.getQueryData<WatchlistTokenMetadata[]>(
-        tokenWatchlistQueryKeys.hydrated,
-      );
+      const prevHydratedState = queryClient.getQueryState<
+        WatchlistTokenMetadata[]
+      >(tokenWatchlistQueryKeys.hydrated);
+      const prevHydrated = prevHydratedState?.data;
+      const prevHydratedUpdatedAt = prevHydratedState?.dataUpdatedAt;
       const nextAssets = applyOptimistic(
         resolveOptimisticBaseAssets(prevBlob, prevHydrated),
         input,
@@ -201,14 +205,29 @@ const useWatchlistMutation = <TInput>({
           const tokens = [...(optimisticTokens?.(input) ?? []), ...old];
           return applyOptimisticToHydrated(tokens, nextAssets);
         },
+        // Keep the confirmed read time so a pending write cannot renew the
+        // persisted snapshot's TTL.
+        prevHydratedUpdatedAt !== undefined
+          ? { updatedAt: prevHydratedUpdatedAt }
+          : undefined,
       );
 
-      return { prevBlob, prevHydrated };
+      return { prevBlob, prevHydrated, prevHydratedUpdatedAt };
     },
     onSuccess: (_data, input) => {
       onSuccess?.(input);
     },
     onError: (_err, _vars, ctx) => {
+      // If the query cache was cleared/purged mid-write, do not resurrect the
+      // previous session's data.
+      if (
+        queryClient.getQueryData(tokenWatchlistQueryKeys.blob) === undefined ||
+        (ctx?.prevHydrated !== undefined &&
+          queryClient.getQueryData(tokenWatchlistQueryKeys.hydrated) ===
+            undefined)
+      ) {
+        return;
+      }
       if (ctx?.prevBlob !== undefined) {
         queryClient.setQueryData(tokenWatchlistQueryKeys.blob, ctx.prevBlob);
       } else {
@@ -219,11 +238,14 @@ const useWatchlistMutation = <TInput>({
         queryClient.setQueryData(
           tokenWatchlistQueryKeys.hydrated,
           ctx.prevHydrated,
+          ctx.prevHydratedUpdatedAt !== undefined
+            ? { updatedAt: ctx.prevHydratedUpdatedAt }
+            : undefined,
         );
       }
     },
-    onSettled: (_data, _error, input) => {
-      if (invalidateOnSettled.blob !== false) {
+    onSettled: (_data, _error, input, ctx) => {
+      if (invalidateOnSettled.blob !== false || ctx?.prevBlob === undefined) {
         void queryClient.invalidateQueries({
           queryKey: tokenWatchlistQueryKeys.blob,
         });

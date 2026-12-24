@@ -72,6 +72,7 @@ import { getTraceTags } from '../../util/sentry/tags';
 import { toChecksumHexAddress } from '@metamask/controller-utils';
 import AccountTreeInitService from '../../multichain-accounts/AccountTreeInitService';
 import ReactQueryService from '../ReactQueryService';
+import { clearQueryCache } from '../ReactQueryService/queryCachePersistence';
 import { revokePendingSeedlessRefreshTokens } from '../OAuthService/SeedlessControllerHelper';
 import { EntropySourceId } from '@metamask/keyring-api';
 import { analytics } from '../../util/analytics/analytics';
@@ -515,7 +516,7 @@ class AuthenticationService {
     await Engine.resetState();
     // After the reset, never before: the reset's own teardown publishes cache
     // events, so clearing last leaves no copy for them to restore.
-    ReactQueryService.queryClient.clear();
+    clearQueryCache(ReactQueryService.queryClient);
   };
 
   /**
@@ -2014,7 +2015,7 @@ class AuthenticationService {
         // swallows it.
         this.clearAuthSession();
         await clearSocialIdentityState(Engine.context);
-        ReactQueryService.queryClient.clear();
+        clearQueryCache(ReactQueryService.queryClient);
         // The deferred `useAutoSignIn` effect has run by now (the app is
         // locked), so Braze identity sync can react to sign-in again.
         setBrazeResetInProgress(false);
