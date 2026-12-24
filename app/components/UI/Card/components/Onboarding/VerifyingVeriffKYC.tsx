@@ -3,7 +3,10 @@ import { ScrollView, StatusBar } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { useSelector } from 'react-redux';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  useSafeAreaInsets,
+  SafeAreaView,
+} from 'react-native-safe-area-context';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Box,
@@ -39,6 +42,7 @@ const POLLING_TIMEOUT_MS = 30000;
  * pattern as the Immersve "Finish verifying" reopen prompt).
  */
 const VerifyingVeriffKYC = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const navigation = useNavigation<AppNavigationProp>();
   const tw = useTailwind();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
@@ -115,7 +119,7 @@ const VerifyingVeriffKYC = () => {
 
   return (
     <SafeAreaView
-      edges={['right', 'bottom', 'left']}
+      edges={['right', 'left']}
       style={tw.style('flex-1 bg-default')}
       testID="verifying-veriff-kyc-container"
     >
@@ -127,7 +131,10 @@ const VerifyingVeriffKYC = () => {
         {...headerHandlers}
       />
       <ScrollView
-        contentContainerStyle={tw.style('flex-grow justify-center px-4 pb-6')}
+        contentContainerStyle={[
+          tw.style('flex-grow justify-center px-4'),
+          { paddingBottom: bottomInset + 24 },
+        ]}
       >
         <TitleStandard
           title={strings(
