@@ -1,5 +1,6 @@
 import {
   findDisclaimerByKeyword,
+  getIdosPrivacyNoticeUrl,
   groupDisclaimers,
   isListedIdosDocument,
 } from './partnerDisclaimers';
@@ -56,23 +57,49 @@ describe('findDisclaimerByKeyword', () => {
     ).toBe(idosPrivacy);
   });
 
-  it('can target the privacy notice without matching the privacy policy', () => {
-    const privacyNotice = disclaimer('idOS:privacy-2', 'idos-privacy-notice');
-
-    expect(
-      findDisclaimerByKeyword([idosPrivacy, privacyNotice], 'privacy-notice'),
-    ).toBe(privacyNotice);
-    expect(
-      findDisclaimerByKeyword([idosPrivacy], 'privacy-notice'),
-    ).toBeUndefined();
-  });
-
   it('returns undefined when the backend renamed the key', () => {
     expect(findDisclaimerByKeyword([idosTerms], 'privacy')).toBeUndefined();
   });
 });
 
+const privacyNotices = [
+  { ...disclaimer('idOS:notice', 'notice'), title: 'idOS Privacy Notice' },
+  {
+    ...disclaimer('idOS:IDOS_PRIVACY_NOTICE', 'IDOS_PRIVACY_NOTICE'),
+    title: 'Notice',
+  },
+];
+
+describe('getIdosPrivacyNoticeUrl', () => {
+  const policy = disclaimer('idOS:policy', 'idos-privacy-policy');
+
+  it.each(privacyNotices)(
+    'links the catalog Notice for key $key and title $title',
+    (notice) => {
+      expect(getIdosPrivacyNoticeUrl([policy, notice])).toBe(notice.url);
+    },
+  );
+
+  it('uses the published Notice instead of the Policy for a blank Notice URL', () => {
+    const notice = {
+      ...disclaimer('idOS:notice', 'idos-privacy-notice'),
+      url: ' ',
+    };
+
+    expect(getIdosPrivacyNoticeUrl([policy, notice])).toBe(
+      'https://www.idos.network/legal/privacy-notice',
+    );
+  });
+});
+
 describe('isListedIdosDocument', () => {
+  it.each(privacyNotices)(
+    'omits the inline Notice for key $key and title $title',
+    (notice) => {
+      expect(isListedIdosDocument(notice)).toBe(false);
+    },
+  );
+
   it('lists the privacy policy and the transparency document', () => {
     expect(
       isListedIdosDocument(disclaimer('idOS:privacy', 'idos-privacy-policy')),
