@@ -24,6 +24,7 @@ import Engine from '../../../../../core/Engine';
 import Routes from '../../../../../constants/navigation/Routes';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { analytics } from '../../../../../util/analytics/analytics';
+import { expectedWebviewNavigation } from '../../../../../util/test/expectedWebviewNavigation';
 import {
   createRouteParamsProbe,
   getRouteParamsProbeTestId,
@@ -411,13 +412,12 @@ describe('PerpsSettingsView', () => {
           screen.getByTestId(getRouteParamsProbeTestId(Routes.WEBVIEW.MAIN)),
         ).toBeOnTheScreen(),
       );
-      expect(readRouteParams(Routes.WEBVIEW.MAIN)).toEqual({
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: {
+      expect(readRouteParams(Routes.WEBVIEW.MAIN)).toEqual(
+        expectedWebviewNavigation({
           url: SUPPORT_CONFIG.Url,
           title: strings(SUPPORT_CONFIG.TitleKey),
-        },
-      });
+        })[1],
+      );
       expect(trackEventSpy).toHaveBeenCalledWith(
         expect.objectContaining({
           name: MetaMetricsEvents.PERPS_UI_INTERACTION.category,
@@ -453,13 +453,12 @@ describe('PerpsSettingsView', () => {
           screen.getByTestId(getRouteParamsProbeTestId(Routes.WEBVIEW.MAIN)),
         ).toBeOnTheScreen(),
       );
-      expect(readRouteParams(Routes.WEBVIEW.MAIN)).toEqual({
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: {
+      expect(readRouteParams(Routes.WEBVIEW.MAIN)).toEqual(
+        expectedWebviewNavigation({
           url: FEEDBACK_CONFIG.Url,
           title: strings(FEEDBACK_CONFIG.TitleKey),
-        },
-      });
+        })[1],
+      );
       expect(trackEventSpy).toHaveBeenCalledWith(
         expect.objectContaining({
           name: MetaMetricsEvents.PERPS_UI_INTERACTION.category,

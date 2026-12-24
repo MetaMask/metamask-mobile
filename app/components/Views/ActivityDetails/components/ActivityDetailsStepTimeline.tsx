@@ -13,7 +13,7 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import Routes from '../../../../constants/navigation/Routes';
+import { createWebviewNavDetails } from '../../../../util/navigation/webviewNavigation';
 import {
   StepConnector,
   StepDot,
@@ -78,10 +78,9 @@ function useOpenExplorer(link: ActivityExplorerLink | undefined) {
       return;
     }
 
-    navigation.navigate(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: { url: link.url, title: link.title },
-    });
+    navigation.navigate(
+      ...createWebviewNavDetails({ url: link.url, title: link.title }),
+    );
   }, [link, navigation]);
 }
 

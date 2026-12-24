@@ -20,6 +20,7 @@ import { useRampActivityItems } from './hooks/useRampActivityItems';
 import { useUnifiedTxActions } from './useUnifiedTxActions';
 import { trackBlockExplorerLinkClicked } from '../../../util/analytics/externalLinkTracking';
 import Routes from '../../../constants/navigation/Routes';
+import { expectedWebviewNavigation } from '../../../util/test/expectedWebviewNavigation';
 import {
   FIAT_ORDER_PROVIDERS,
   FIAT_ORDER_STATES,
@@ -794,13 +795,12 @@ describe('ActivityList', () => {
     expect(mockFetchNextPage).toHaveBeenCalledTimes(1);
 
     fireEvent.press(screen.getByTestId('evm-footer'));
-    expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      params: {
-        title: 'Configured Explorer',
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: 'https://configured.explorer/address/0xevm',
-      },
-      screen: 'SimpleWebview',
-    });
+        title: 'Configured Explorer',
+      }),
+    );
     expect(jest.mocked(trackBlockExplorerLinkClicked)).toHaveBeenCalledWith(
       expect.any(Function),
       expect.any(Function),
@@ -1925,10 +1925,11 @@ describe('ActivityList', () => {
 
     expect(screen.getByTestId('row-solanaBridge')).toBeOnTheScreen();
     fireEvent.press(screen.getByTestId('non-evm-footer'));
-    expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      params: { url: 'https://solana.explorer/address/sol' },
-      screen: 'SimpleWebview',
-    });
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
+        url: 'https://solana.explorer/address/sol',
+      }),
+    );
   });
 
   it('includes bridge transactions for configured destination chains without duplicate rows', () => {

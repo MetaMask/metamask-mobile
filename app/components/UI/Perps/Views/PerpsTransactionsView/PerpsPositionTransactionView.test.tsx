@@ -12,6 +12,7 @@ import { backgroundState } from '../../../../../util/test/initial-root-state';
 import { MOCK_ACCOUNTS_CONTROLLER_STATE } from '../../../../../util/test/accountsControllerTestUtils';
 import { RootState } from '../../../../../reducers';
 import Routes from '../../../../../constants/navigation/Routes';
+import { expectedWebviewNavigation } from '../../../../../util/test/expectedWebviewNavigation';
 import { PERPS_EVENT_VALUE } from '@metamask/perps-controller';
 
 const mockNavigate = jest.fn();
@@ -441,12 +442,11 @@ describe('PerpsPositionTransactionView', () => {
     const blockExplorerButton = getByText('View on block explorer');
     fireEvent.press(blockExplorerButton);
 
-    expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: 'https://app.hyperliquid.xyz/explorer/address/0x1234567890abcdef1234567890abcdef12345678',
-      },
-    });
+      }),
+    );
   });
 
   it('should use testnet URL when network is testnet', () => {
@@ -459,12 +459,11 @@ describe('PerpsPositionTransactionView', () => {
     const blockExplorerButton = getByText('View on block explorer');
     fireEvent.press(blockExplorerButton);
 
-    expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: 'https://app.hyperliquid-testnet.xyz/explorer/address/0x1234567890abcdef1234567890abcdef12345678',
-      },
-    });
+      }),
+    );
   });
 
   it('should not navigate to block explorer when no selected account', () => {

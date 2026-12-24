@@ -20,6 +20,7 @@ import {
 import { PerpsHomeViewSelectorsIDs } from '../Perps.testIds';
 import type { PerpsMoreItem } from '../components/PerpsMoreSection';
 import { selectPerpsFeedbackEnabledFlag } from '../selectors/featureFlags';
+import { createWebviewNavDetails } from '../../../../util/navigation/webviewNavigation';
 
 export interface PerpsMoreItemTestIds {
   support: string;
@@ -56,13 +57,12 @@ export function usePerpsMoreItems({
   const navigateToContactSupport = useCallback(() => {
     openSupportWithConsent(
       (url) =>
-        navigation.navigate(Routes.WEBVIEW.MAIN, {
-          screen: Routes.WEBVIEW.SIMPLE,
-          params: {
+        navigation.navigate(
+          ...createWebviewNavDetails({
             url,
             title: strings(SUPPORT_CONFIG.TitleKey),
-          },
-        }),
+          }),
+        ),
       SUPPORT_CONFIG.Url,
       () => {
         analytics.trackEvent(
@@ -97,13 +97,12 @@ export function usePerpsMoreItems({
         })
         .build(),
     );
-    navigation.navigate(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
+    navigation.navigate(
+      ...createWebviewNavDetails({
         url: FEEDBACK_CONFIG.Url,
         title: strings(FEEDBACK_CONFIG.TitleKey),
-      },
-    });
+      }),
+    );
   }, [analytics, buttonLocation, navigation]);
 
   const navigateToTutorial = useCallback(() => {

@@ -37,6 +37,7 @@ import {
 import { styleSheet } from './PerpsPositionTransactionView.styles';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { trackBlockExplorerLinkClicked } from '../../../../../util/analytics/externalLinkTracking';
+import createWebviewNavDetails from '../../../../Views/SimpleWebview/SimpleWebview.types';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
 import { PerpsTransactionSelectorsIDs } from '../../Perps.testIds';
@@ -82,6 +83,19 @@ const PerpsPositionTransactionView: React.FC = () => {
     );
   }
 
+  const handleTradeAgain = () => {
+    if (!market) {
+      return;
+    }
+    navigation.navigate(Routes.PERPS.ROOT, {
+      screen: Routes.PERPS.MARKET_DETAILS,
+      params: {
+        market,
+        source: PERPS_EVENT_VALUE.SOURCE.TRADE_DETAILS,
+      },
+    });
+  };
+
   const handleViewOnBlockExplorer = () => {
     if (!selectedInternalAccount) {
       return;
@@ -95,25 +109,7 @@ const PerpsPositionTransactionView: React.FC = () => {
       text: strings('perps.transactions.view_on_explorer'),
       url: explorerUrl,
     });
-    navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url: explorerUrl,
-      },
-    });
-  };
-
-  const handleTradeAgain = () => {
-    if (!market) {
-      return;
-    }
-    navigation.navigate(Routes.PERPS.ROOT, {
-      screen: Routes.PERPS.MARKET_DETAILS,
-      params: {
-        market,
-        source: PERPS_EVENT_VALUE.SOURCE.TRADE_DETAILS,
-      },
-    });
+    navigation.navigate(...createWebviewNavDetails({ url: explorerUrl }));
   };
 
   // Main detail rows - only show if values exist
