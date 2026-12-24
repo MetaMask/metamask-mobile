@@ -26,6 +26,11 @@ function getBitcoinTestDappBaseUrl(
 }
 
 const DAPP_LOAD_TIMEOUT_MS = 30_000;
+/**
+ * First CDP probe before re-driving URL-bar navigation. Same shape as Solana —
+ * a single URL-bar submit can leave the fixture health-check tab loaded.
+ */
+const DAPP_LOAD_FIRST_PROBE_MS = 12_000;
 const CONNECT_TIMEOUT_MS = 30_000;
 const CLICK_TIMEOUT_MS = 15_000;
 const POLL_MS = 300;
@@ -51,9 +56,23 @@ class BitcoinTestDapp {
     await loginToAppPlaywright({ scenarioType: 'e2e' });
     await navigateToBrowserView();
     await dismissPushNotificationExistingUserSheet();
-    await BrowserView.tapUrlInputBox();
-    await BrowserView.navigateToURL(getBitcoinTestDappBaseUrl());
-    await this.waitForDappLoaded();
+    // Android: close stale WebView tabs before the Bitcoin URL (same opt-in as
+    // TestSnaps / Solana). Then waitForDappLoaded may re-drive the URL bar once.
+    await this.navigateToDappInBrowser({ closeAllTabsIfOpen: true });
+    await this.waitForDappLoaded(DAPP_LOAD_TIMEOUT_MS, {
+      allowUrlRenavigate: true,
+    });
+  }
+
+  private async navigateToDappInBrowser(
+    options: { closeAllTabsIfOpen?: boolean } = {},
+  ): Promise<void> {
+    if (!options.closeAllTabsIfOpen) {
+      await BrowserView.tapUrlInputBox();
+    }
+    await BrowserView.navigateToURL(getBitcoinTestDappBaseUrl(), {
+      closeAllTabsIfOpen: options.closeAllTabsIfOpen,
+    });
   }
 
   private async evaluate<T>(expression: string): Promise<T | null> {
@@ -63,16 +82,43 @@ class BitcoinTestDapp {
     );
   }
 
-  /** Waits until the dapp header has rendered (connection status is readable). */
-  private async waitForDappLoaded(
-    timeoutMs = DAPP_LOAD_TIMEOUT_MS,
-  ): Promise<void> {
+  /** True when the Bitcoin dapp header connection status is readable via CDP. */
+  private async isDappHeaderReadable(timeoutMs: number): Promise<boolean> {
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
       const text = await this.getConnectionStatus();
-      if (text) return;
-      await wait(POLL_MS);
+      if (text) return true;
+      await wait(Math.min(POLL_MS, Math.max(0, deadline - Date.now())));
     }
+    return false;
+  }
+
+  /**
+   * Waits until the dapp header has rendered (connection status is readable).
+   * When `allowUrlRenavigate` is set (setup path only), re-drives URL-bar
+   * navigation once after the first probe misses — reload/reconnect callers
+   * keep a pure CDP wait so short budgets are not spent on a second navigate.
+   */
+  private async waitForDappLoaded(
+    timeoutMs = DAPP_LOAD_TIMEOUT_MS,
+    options: { allowUrlRenavigate?: boolean } = {},
+  ): Promise<void> {
+    const deadline = Date.now() + timeoutMs;
+    const firstProbeMs = Math.min(DAPP_LOAD_FIRST_PROBE_MS, timeoutMs);
+    if (await this.isDappHeaderReadable(firstProbeMs)) {
+      return;
+    }
+
+    if (options.allowUrlRenavigate) {
+      ChromeCdpHelpers.resetMetaMaskWebViewCache();
+      await this.navigateToDappInBrowser({ closeAllTabsIfOpen: false });
+    }
+
+    const remaining = Math.max(0, deadline - Date.now());
+    if (remaining > 0 && (await this.isDappHeaderReadable(remaining))) {
+      return;
+    }
+
     throw new Error(
       `Timed out waiting for Bitcoin test dapp to load within ${timeoutMs}ms`,
     );
