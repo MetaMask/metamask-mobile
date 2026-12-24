@@ -1,3 +1,8 @@
+import {
+  BannerAlert,
+  BannerAlertSeverity,
+  Box,
+} from '@metamask/design-system-react-native';
 import { SupportedCaipChainId } from '@metamask/multichain-network-controller';
 import {
   hasTransactionType,
@@ -115,6 +120,7 @@ import {
 import { useRampNavigation } from '../../UI/Ramp/hooks/useRampNavigation';
 import { RAMPS_BUY_CUF_SURFACE } from '../../UI/Ramp/constants/rampsBuyCufTags';
 import { usePerpsActivityItems } from './perps/usePerpsActivityItems';
+import { usePerpsHistoryWarnings } from './perps/usePerpsHistoryWarnings';
 import {
   selectPredictAvailability,
   usePredictActivityItems,
@@ -1071,6 +1077,32 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
       isPerpsEnabled &&
       perps.items.length > 0;
 
+    const { warnings: perpsHistoryWarnings } = usePerpsHistoryWarnings({
+      typeFilter,
+      subFilterKinds,
+      isLoading: isRelevantActivityLoading,
+      historyFailures: perps.historyFailures,
+      error: perps.error,
+    });
+
+    const activityListHeader = perpsHistoryWarnings.length ? (
+      <>
+        {header}
+        {perpsHistoryWarnings.map(({ key, title }) => (
+          <Box key={key} className="px-4 py-2" accessible={false}>
+            <BannerAlert
+              severity={BannerAlertSeverity.Warning}
+              title={title}
+              accessible
+              accessibilityRole="alert"
+            />
+          </Box>
+        ))}
+      </>
+    ) : (
+      header
+    );
+
     const renderEmptyList = () => (
       <View style={styles.emptyList}>
         <ActivityEmptyState
@@ -1089,6 +1121,12 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
         />
       </View>
     );
+
+    const perpsListEmptyComponent = isRelevantActivityLoading
+      ? renderInitialLoading
+      : perpsHistoryWarnings.length === 0
+        ? renderEmptyList
+        : undefined;
 
     const shouldShowTransactionList =
       !isRelevantActivityLoading && data.length > 0;
@@ -1215,12 +1253,8 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
                       renderItem={renderItem}
                       keyExtractor={generateGroupedKey}
                       getItemType={getGroupedItemType}
-                      ListHeaderComponent={header}
-                      ListEmptyComponent={
-                        isRelevantActivityLoading
-                          ? renderInitialLoading
-                          : renderEmptyList
-                      }
+                      ListHeaderComponent={activityListHeader}
+                      ListEmptyComponent={perpsListEmptyComponent}
                       ListFooterComponent={footerComponent}
                       maintainVisibleContentPosition={{
                         autoscrollToTopThreshold: 100,

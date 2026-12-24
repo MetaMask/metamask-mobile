@@ -21,13 +21,13 @@ describe('settleHistoryLegs', () => {
     expect(Logger.error).not.toHaveBeenCalled();
   });
 
-  it('keeps healthy legs, defaults the failed one to [] and reports it', async () => {
+  it('keeps healthy legs, leaves the failed one undefined and reports it', async () => {
     const result = await settleHistoryLegs(
       { a: Promise.resolve([1]), b: Promise.reject(new Error('venue down')) },
       'ctx',
     );
 
-    expect(result).toEqual({ a: [1], b: [] });
+    expect(result).toStrictEqual({ a: [1], b: undefined });
     expect(Logger.error).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'venue down' }),
       { message: 'ctx b failed' },
