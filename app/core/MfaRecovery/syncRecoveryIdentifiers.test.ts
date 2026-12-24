@@ -253,13 +253,28 @@ describe('removePasskeyFromRecovery', () => {
     expect(service.removeIdentifier).not.toHaveBeenCalled();
   });
 
-  it('does nothing when recovery is not set up', async () => {
+  it('removes a passkey Cubist still has when recovery is not set up', async () => {
     const service = createService({ status: 'NotEnabled' });
 
     await removePasskeyFromRecovery('credential', { verifyMfa });
 
-    expect(verifyMfa).not.toHaveBeenCalled();
-    expect(service.findEnrolledPasskeyIdentifier).not.toHaveBeenCalled();
+    expect(service.findEnrolledPasskeyIdentifier).toHaveBeenCalledWith(
+      'credential',
+    );
+    expect(verifyMfa).toHaveBeenCalledTimes(1);
+    expect(service.removeIdentifier).toHaveBeenCalledWith(PASSKEY);
+  });
+
+  it('does not delete the passkey when the Cubist lookup fails', async () => {
+    const service = createService();
+    service.findEnrolledPasskeyIdentifier.mockRejectedValue(
+      new Error('lookup failed'),
+    );
+
+    await expect(
+      removePasskeyFromRecovery('credential', { verifyMfa }),
+    ).rejects.toThrow('lookup failed');
+
     expect(service.removeIdentifier).not.toHaveBeenCalled();
   });
 

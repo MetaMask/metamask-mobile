@@ -8,6 +8,8 @@ import { startMfaFlow } from '../../../../util/identity/mfa/engine/activeFlow';
 import { mobileMfaControllerAdapter } from '../../../../util/identity/mfa/bindings';
 import Routes from '../../../../constants/navigation/Routes';
 import { toast, ToastSeverity } from '@metamask/design-system-react-native';
+import { syncRecoveryAfterEnroll } from '../../../../core/MfaRecovery/syncRecoveryIdentifiers';
+import { RECOVERY_SETUP_PROGRESS_TEST_IDS } from '../../shared/RecoverySetupProgressBottomSheet';
 import { MfaSettingsSelectorsIDs } from '../Mfa.testIds';
 import MfaSettings from './MfaSettings';
 
@@ -25,6 +27,10 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ goBack: jest.fn(), navigate: mockNavigate }),
 }));
 
+jest.mock('../../../../selectors/featureFlagController/mfaRecovery', () => ({
+  selectMfaRecoveryEnabled: () => true,
+}));
+
 jest.mock('../../../../util/identity/mfa/engine/activeFlow', () => ({
   startMfaFlow: jest.fn(),
 }));
@@ -33,9 +39,25 @@ jest.mock('../../../../util/identity/mfa/bindings', () => ({
   mobileMfaControllerAdapter: {
     refreshEnrolledCredentials: jest.fn(),
     clearVerificationSession: jest.fn(),
+    getVerificationToken: jest.fn(),
   },
 }));
 
+jest.mock('../../../../core/MfaRecovery/syncRecoveryIdentifiers', () => ({
+  syncRecoveryAfterEnroll: jest.fn(),
+  removePasskeyFromRecovery: jest.fn(),
+}));
+
+jest.mock('../../../../core/MfaRecovery/engineBindings', () => ({
+  getMfaRecoveryService: () => ({ getStatus: () => 'Enabled' }),
+}));
+
+const mockIsMfaDevBuild = jest.fn(() => true);
+jest.mock('../../../../util/identity/mfa/isMfaDevBuild', () => ({
+  isMfaDevBuild: () => mockIsMfaDevBuild(),
+}));
+
+const mockSyncRecovery = jest.mocked(syncRecoveryAfterEnroll);
 const mockStartMfaFlow = jest.mocked(startMfaFlow);
 const mockAdapter = jest.mocked(mobileMfaControllerAdapter);
 const mockToast = jest.mocked(toast);
@@ -75,6 +97,62 @@ describe('MfaSettings', () => {
     jest.clearAllMocks();
     mockAdapter.refreshEnrolledCredentials.mockResolvedValue([]);
     mockStartMfaFlow.mockResolvedValue({ credentials: [] });
+    mockSyncRecovery.mockResolvedValue(undefined);
+    mockIsMfaDevBuild.mockReturnValue(true);
+  });
+
+  it('shows the recovery progress sheet while the recovery sync is pending', async () => {
+    let finishSync: () => void = () => undefined;
+    mockAdapter.getVerificationToken.mockResolvedValue({
+      accessToken: 'token',
+    } as never);
+    mockSyncRecovery.mockImplementation(async (_method, { verifyMfa }) => {
+      await verifyMfa();
+      await new Promise<void>((resolve) => (finishSync = resolve));
+    });
+    const { findByTestId, getByTestId, queryByTestId } = renderSettings();
+
+    await act(async () => {
+      fireEvent.press(getByTestId(MfaSettingsSelectorsIDs.TOTP_ROW));
+    });
+    expect(
+      await findByTestId(RECOVERY_SETUP_PROGRESS_TEST_IDS.SHEET),
+    ).toBeOnTheScreen();
+    await act(async () => {
+      finishSync();
+    });
+
+    expect(queryByTestId(RECOVERY_SETUP_PROGRESS_TEST_IDS.SHEET)).toBeNull();
+  });
+
+  it('shows a loading indicator on the row while an add is in progress', async () => {
+    let finishSync: () => void = () => undefined;
+    mockSyncRecovery.mockImplementation(
+      async () => new Promise<void>((resolve) => (finishSync = resolve)),
+    );
+    const { getByTestId, queryByTestId } = renderSettings();
+
+    expect(
+      getByTestId(MfaSettingsSelectorsIDs.TOTP_ROW).props.accessibilityState,
+    ).toEqual({ busy: false });
+
+    await act(async () => {
+      fireEvent.press(getByTestId(MfaSettingsSelectorsIDs.TOTP_ROW));
+    });
+    expect(
+      getByTestId(MfaSettingsSelectorsIDs.TOTP_ROW).props.accessibilityState,
+    ).toEqual({ busy: true });
+    const spinner = getByTestId(MfaSettingsSelectorsIDs.ADD_LOADING);
+    expect(spinner).toBeOnTheScreen();
+    expect(spinner.props.accessibilityLabel).toBe('Adding Authenticator app');
+
+    await act(async () => {
+      finishSync();
+    });
+    expect(queryByTestId(MfaSettingsSelectorsIDs.ADD_LOADING)).toBeNull();
+    expect(
+      getByTestId(MfaSettingsSelectorsIDs.TOTP_ROW).props.accessibilityState,
+    ).toEqual({ busy: false });
   });
 
   it('hides email and keeps the authenticator app for social login users', () => {
