@@ -1127,6 +1127,7 @@ export type RootStackParamList = {
     | NavigatorScreenParams<MoneyModalsNavigationParamList>
     | undefined;
   ProHubCancelMembership: undefined;
+  ProHubWithdrawFromContract: undefined;
   ProHubMembershipValue: undefined;
   ProHubMoneyEarnings: undefined;
   ProHubCardEarnings: undefined;

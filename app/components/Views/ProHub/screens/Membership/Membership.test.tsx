@@ -433,6 +433,18 @@ describe('Membership', () => {
       );
     });
 
+    it('navigates to WithdrawFromContract when pressing the withdraw row', () => {
+      const { getByTestId } = renderMembership();
+
+      fireEvent.press(
+        getByTestId(MembershipTestIds.WITHDRAW_FROM_CONTRACT_ROW),
+      );
+
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.PRO_HUB.WITHDRAW_FROM_CONTRACT,
+      );
+    });
+
     it('renders the cancel membership row with correct label', () => {
       const { getByTestId } = renderMembership();
 
