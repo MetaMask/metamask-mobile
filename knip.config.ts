@@ -3,20 +3,18 @@ import type { KnipConfig } from 'knip';
 /**
  * Knip configuration for MetaMask Mobile.
  *
- * Phase 1 scope: the check fails only on unused `files` and unused
- * `dependencies`, plus `unlisted` dependencies (imports of packages that are
- * not declared in package.json — accurate once the intentional transitive and
- * Metro-only usages listed below are accounted for). Everything else (unused
- * exports, unused types, duplicate exports, enum members, unresolved imports,
+ * Scope: the check reports only unused `files` and unused `dependencies`,
+ * plus `unlisted` dependencies (imports of packages that are not declared in
+ * package.json — accurate once the intentional transitive and Metro-only
+ * usages listed below are accounted for). Everything else (unused exports,
+ * unused types, duplicate exports, enum members, unresolved imports,
  * binaries, cycles, ...) is `off` for now: those reports are far too noisy in
  * a React Native codebase to gate on and can be enabled incrementally later.
  *
- * The check does not run automatically for now: run `yarn knip:check`
- * manually; a scheduled cleanup automation can be set up later.
- * `yarn knip:check` compares the knip report against the committed baseline
- * in `knip-baseline.json` (scripts/knip-baseline.ts). The baseline is the
- * work queue: new findings fail, already-known findings are listed there and
- * get cleaned up by the owning teams over time.
+ * There is no committed baseline: a scheduled automation runs `knip` and
+ * opens dead-code removal PRs for whatever it reports. Findings that are
+ * intentional are suppressed in this file (entry/ignore/ignoreDependencies)
+ * with a reason comment.
  */
 const config: KnipConfig = {
   rules: {
