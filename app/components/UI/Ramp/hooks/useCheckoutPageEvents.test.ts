@@ -414,5 +414,28 @@ describe('useCheckoutPageEvents', () => {
       expect(onFallbackOpened).toHaveBeenCalledTimes(1);
       expect(mockGetFallbackBuyWidgetData).toHaveBeenCalledTimes(1);
     });
+
+    it('forwards headlessSessionId to openHostedBuyWidget when provided', async () => {
+      mockGetFallbackBuyWidgetData.mockResolvedValue({
+        url: 'https://pay.coinbase.com/hosted',
+        orderId: 'ord-hl-1',
+      });
+      mockOpenHostedBuyWidget.mockResolvedValue(undefined);
+      const { hook } = setup({
+        isHeadless: true,
+        headlessSessionId: 'hs-fallback-1',
+      });
+
+      await act(async () => {
+        await hook.result.current.onFallbackPress();
+      });
+
+      expect(mockOpenHostedBuyWidget).toHaveBeenCalledWith(
+        expect.objectContaining({
+          headlessSessionId: 'hs-fallback-1',
+          orderId: 'ord-hl-1',
+        }),
+      );
+    });
   });
 });

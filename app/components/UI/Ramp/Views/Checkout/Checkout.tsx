@@ -5,7 +5,6 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import type { AnyAction, Dispatch } from 'redux';
 import { useDispatch, useSelector } from 'react-redux';
 import { parseUrl } from 'query-string';
 import { v4 as uuidv4 } from 'uuid';
@@ -15,7 +14,7 @@ import type { AppNavigationProp } from '../../../../../core/NavigationService/ty
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { getRampCallbackBaseUrl } from '../../utils/getRampCallbackBaseUrl';
-import type { BuyWidgetFallback, RampsOrder } from '@metamask/ramps-controller';
+import type { BuyWidgetFallback } from '@metamask/ramps-controller';
 import { FIAT_ORDER_PROVIDERS } from '../../../../../constants/on-ramp';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
@@ -28,11 +27,6 @@ import ErrorView from '../../Aggregator/components/ErrorView';
 import Logger from '../../../../../util/Logger';
 import { protectWalletModalVisible } from '../../../../../actions/user';
 import { useRampsOrders } from '../../hooks/useRampsOrders';
-import {
-  emitOrderConfirmedAnalyticsFromCallback,
-  emitTerminalOrderAnalyticsFromCallback,
-  isTerminalOrderStatus,
-} from '../../../../../core/Engine/controllers/ramps-controller/event-handlers/analytics';
 import { setHeadlessOrderContext } from '../../../../../core/Engine/controllers/ramps-controller/headlessOrderContextRegistry';
 import {
   BottomSheet,
@@ -49,7 +43,7 @@ import {
   failSession,
   getSession,
 } from '../../headless/sessionRegistry';
-import type { HeadlessSession } from '../../headless/types';
+import { handleHeadlessCheckoutCallback } from '../../headless/handleHeadlessCheckoutCallback';
 import {
   dismissHeadlessFlow,
   setHeadlessEntryCardTouchThrough,
@@ -71,7 +65,6 @@ import {
   extractHostname,
   type CloseSource,
 } from '../../utils/webviewFunnelAnalytics';
-import type { RampSurface } from '../../types/depositAnalytics';
 import { useRampScreenPerformance } from '../../hooks/useRampScreenPerformance';
 import {
   RAMP_SCREEN_CONTENT_STATE,
@@ -118,81 +111,6 @@ interface CheckoutParams {
 export const createCheckoutNavDetails = createNavigationDetails<CheckoutParams>(
   Routes.RAMP.CHECKOUT,
 );
-
-interface HandleHeadlessCheckoutCallbackParams {
-  sessionId: string;
-  session: HeadlessSession;
-  providerCode: string;
-  callbackUrl: string;
-  walletAddress: string;
-  headlessRampSurface: RampSurface | undefined;
-  regionCode: string | undefined;
-  getOrderFromCallback: (
-    providerCode: string,
-    callbackUrl: string,
-    walletAddress: string,
-  ) => Promise<RampsOrder>;
-  addOrder: (order: RampsOrder) => void;
-  dispatch: Dispatch<AnyAction>;
-  dismissActiveHeadlessFlow: () => void;
-}
-
-/**
- * Headless checkout callback: fetch order, emit mid/terminal analytics, notify
- * consumer, and tear down the session. Caller must gate on session presence.
- */
-async function handleHeadlessCheckoutCallback({
-  sessionId,
-  session,
-  providerCode,
-  callbackUrl,
-  walletAddress,
-  headlessRampSurface,
-  regionCode,
-  getOrderFromCallback,
-  addOrder,
-  dispatch,
-  dismissActiveHeadlessFlow,
-}: HandleHeadlessCheckoutCallbackParams): Promise<void> {
-  const rampsOrder = await getOrderFromCallback(
-    providerCode,
-    callbackUrl,
-    walletAddress,
-  );
-  if (!rampsOrder) {
-    throw new Error('Order could not be retrieved from callback');
-  }
-  addOrder(rampsOrder);
-
-  // TRAM-3623/3691: carry headless context for terminal RAMPS_TRANSACTION_FAILED.
-  setHeadlessOrderContext(rampsOrder.providerOrderId, {
-    rampSurface: headlessRampSurface,
-    region: regionCode ?? '',
-  });
-
-  // TRAM-3738 / TRAM-3691: headless callback skips OrderDetails.
-  if (isTerminalOrderStatus(rampsOrder.status)) {
-    emitTerminalOrderAnalyticsFromCallback(rampsOrder);
-  } else {
-    emitOrderConfirmedAnalyticsFromCallback(rampsOrder, {
-      rampType: 'HEADLESS',
-      rampSurface: headlessRampSurface,
-      region: regionCode,
-    });
-  }
-
-  dispatch(protectWalletModalVisible());
-  try {
-    session.callbacks.onOrderCreated(rampsOrder.providerOrderId);
-  } catch (callbackError) {
-    Logger.error(
-      callbackError as Error,
-      'UnifiedCheckout: onOrderCreated callback threw',
-    );
-  }
-  closeSession(sessionId, { reason: 'completed' });
-  dismissActiveHeadlessFlow();
-}
 
 interface CheckoutProps {
   performanceScreenId?: RampV2ScreenId;
@@ -847,6 +765,7 @@ const Checkout = ({
     walletAddress,
     chainId: network,
     isHeadless: Boolean(headlessSessionId),
+    headlessSessionId,
     analyticsBaseProps,
     onCompleted: handleEmbeddedCompleted,
     onError: handleEmbeddedError,
