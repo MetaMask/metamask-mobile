@@ -1,7 +1,6 @@
 import { getNativeTokenAddress } from '@metamask/assets-controllers';
 import {
   TransactionMeta,
-  TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
 import type { TransactionPaymentToken } from '@metamask/transaction-pay-controller';
@@ -9,6 +8,7 @@ import type { CaipAssetType } from '@metamask/utils';
 import { noop } from 'lodash';
 import { useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
+import { PREDICT_DEPOSIT_TYPES } from '../../../../../constants/predict-transactions';
 import Engine from '../../../../../core/Engine';
 import EngineService from '../../../../../core/EngineService';
 import { RootState } from '../../../../../reducers';
@@ -99,10 +99,10 @@ export function useTransactionPayToken(): {
       }
 
       // perps deposits only use relay, so doesn't need gasFeeToken update
-      const isPredictDepositTransaction = hasTransactionType(transactionMeta, [
-        TransactionType.predictDeposit,
-        TransactionType.predictDepositAndOrder,
-      ]);
+      const isPredictDepositTransaction = hasTransactionType(
+        transactionMeta,
+        PREDICT_DEPOSIT_TYPES,
+      );
 
       if (isPredictDepositTransaction && transactionMeta) {
         const isNewPayTokenRequiredToken =
