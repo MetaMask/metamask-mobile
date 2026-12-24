@@ -43,6 +43,23 @@ jest.mock('../../hooks/stream/usePerpsLivePositions', () => ({
   })),
 }));
 
+jest.mock('../../../../Views/ProHub/hooks/useMoneyAccountPlusBenefits', () => {
+  const actual = jest.requireActual(
+    '../../../../Views/ProHub/hooks/useMoneyAccountPlusBenefits',
+  );
+  return {
+    ...actual,
+    useMoneyAccountPlusBenefits: () => ({
+      status: actual.MoneyAccountPlusBenefitsStatus.Empty,
+      items: [],
+      resetsOn: undefined,
+      retry: jest.fn(),
+      benefitsPaused: false,
+      isRefreshing: false,
+    }),
+  };
+});
+
 // Mock usePerpsMarketData to prevent async operations that cause act warnings
 jest.mock('../../hooks/usePerpsMarketData', () => ({
   usePerpsMarketData: jest.fn(() => ({

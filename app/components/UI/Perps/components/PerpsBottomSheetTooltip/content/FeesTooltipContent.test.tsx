@@ -2,10 +2,65 @@ import React from 'react';
 import { render } from '@testing-library/react-native';
 import { Text, TextColor } from '@metamask/design-system-react-native';
 import Svg from 'react-native-svg';
+import { strings } from '../../../../../../../locales/i18n';
 import { MembershipVipBadgeSelectorsIDs } from '../../../../shared/MembershipVipBadge/MembershipVipBadge';
+import { formatFeeRate } from '../../../hooks/usePerpsOrderFees';
 import { PerpsFeesTooltipSelectorsIDs } from '../../../Perps.testIds';
+import {
+  formatPerpsFiat,
+  PRICE_RANGES_MINIMAL_VIEW,
+} from '../../../utils/formatUtils';
+import { formatCurrencyAmount } from '../../../../../Views/ProHub/components/MemberPricingOnTrades/TradeAllowanceRow.utils';
+import {
+  TRADE_ALLOWANCE_IDS,
+  TRADE_ALLOWANCE_KINDS,
+} from '../../../../../Views/ProHub/ProHub.constants';
+import {
+  MoneyAccountPlusBenefitsStatus,
+  useMoneyAccountPlusBenefits,
+} from '../../../../../Views/ProHub/hooks/useMoneyAccountPlusBenefits';
 import { SEAL_PERCENT_ICON_SIZE } from '../../PerpsFeesDisplay/SealPercentIcon';
 import FeesTooltipContent from './FeesTooltipContent';
+
+jest.mock(
+  '../../../../../Views/ProHub/hooks/useMoneyAccountPlusBenefits',
+  () => ({
+    ...jest.requireActual(
+      '../../../../../Views/ProHub/hooks/useMoneyAccountPlusBenefits',
+    ),
+    useMoneyAccountPlusBenefits: jest.fn(),
+  }),
+);
+
+const mockUseMoneyAccountPlusBenefits = jest.mocked(
+  useMoneyAccountPlusBenefits,
+);
+
+const emptyBenefits = {
+  status: MoneyAccountPlusBenefitsStatus.Empty,
+  items: [],
+  resetsOn: undefined,
+  retry: jest.fn(),
+  benefitsPaused: false,
+  isRefreshing: false,
+};
+
+const perpsAllowanceBenefits = (used: number) => ({
+  ...emptyBenefits,
+  status: MoneyAccountPlusBenefitsStatus.Ready,
+  resetsOn: 'Sep 15, 2026',
+  items: [
+    {
+      id: TRADE_ALLOWANCE_IDS.PERPS,
+      used,
+      allowance: 1000,
+      kind: TRADE_ALLOWANCE_KINDS.CURRENCY,
+    },
+  ],
+});
+
+const dollar = (amount: number) =>
+  formatPerpsFiat(amount, { ranges: PRICE_RANGES_MINIMAL_VIEW });
 
 jest.mock('../../../../shared/MembershipVipBadge/MembershipVipBadge', () => {
   const actual = jest.requireActual<
@@ -27,6 +82,10 @@ jest.mock('../../../../shared/MembershipVipBadge/MembershipVipBadge', () => {
 });
 
 describe('FeesTooltipContent', () => {
+  beforeEach(() => {
+    mockUseMoneyAccountPlusBenefits.mockReturnValue(emptyBenefits);
+  });
+
   const mockData = {
     metamaskFeeRate: 0.01,
     protocolFeeRate: 0.00045,
@@ -224,57 +283,193 @@ describe('FeesTooltipContent', () => {
       feeDiscountKind: 'member' as const,
     };
 
-    it('renders the member badge instead of the VIP badge', () => {
-      // Arrange & Act
-      const { getByTestId, queryByTestId } = render(
+    it('shows Free and the Orange allowance when the MetaMask fee is waived', () => {
+      mockUseMoneyAccountPlusBenefits.mockReturnValue(
+        perpsAllowanceBenefits(500),
+      );
+      const { getByText, getAllByText, queryByTestId } = render(
         <FeesTooltipContent
           testID="fees-tooltip"
-          data={{ ...memberData, feeDiscountPercentage: 25 }}
+          data={{
+            ...memberData,
+            metamaskFeeRate: 0,
+            originalMetamaskFeeRate: 0.001,
+            protocolFeeRate: 0.000432,
+            feeDiscountPercentage: 100,
+            metamaskFee: 0,
+            protocolFee: 0.22,
+            totalFee: 0.22,
+            undiscountedTotalFee: 0.72,
+          }}
         />,
       );
 
-      // Assert
-      expect(getByTestId('rewards-member-badge')).toBeTruthy();
-      expect(queryByTestId('rewards-vip-badge')).toBeNull();
+      expect(
+        getByText(
+          strings('perps.tooltips.fees.metamask_fee_with_rate', {
+            rate: formatFeeRate(0.001),
+          }),
+        ),
+      ).toBeOnTheScreen();
+      expect(getByText(strings('perps.tooltips.fees.free'))).toBeOnTheScreen();
+      expect(getByText(dollar(0.5))).toBeOnTheScreen();
+      expect(getByText(dollar(0.72))).toBeOnTheScreen();
+      expect(getAllByText(dollar(0.22))).toHaveLength(2);
+      expect(
+        getByText(
+          strings('perps.tooltips.fees.allowance_remaining', {
+            remaining: formatCurrencyAmount(500),
+            total: formatCurrencyAmount(1000),
+          }),
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        getByText(
+          strings('perps.tooltips.fees.resets_on', { date: 'Sep 15, 2026' }),
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        queryByTestId(MembershipVipBadgeSelectorsIDs.MEMBER_BADGE),
+      ).not.toBeOnTheScreen();
+      expect(
+        queryByTestId(MembershipVipBadgeSelectorsIDs.VIP_BADGE),
+      ).not.toBeOnTheScreen();
     });
 
-    it('shows the member saving message instead of the VIP one', () => {
-      // Arrange & Act
+    it('shows a zero dollar MetaMask fee when the member rate is still charged', () => {
+      mockUseMoneyAccountPlusBenefits.mockReturnValue(
+        perpsAllowanceBenefits(500),
+      );
+      const { getAllByText, queryByText } = render(
+        <FeesTooltipContent
+          testID="fees-tooltip"
+          data={{
+            ...memberData,
+            metamaskFee: 0,
+            protocolFee: 0,
+            totalFee: 0,
+            undiscountedTotalFee: 0,
+          }}
+        />,
+      );
+
+      expect(
+        queryByText(strings('perps.tooltips.fees.free')),
+      ).not.toBeOnTheScreen();
+      expect(getAllByText(dollar(0))).toHaveLength(3);
+      expect(
+        getAllByText(strings('perps.tooltips.fees.metamask_fee')).length,
+      ).toBeGreaterThan(0);
+    });
+
+    it('hides the struck fee when the original rate is missing', () => {
+      mockUseMoneyAccountPlusBenefits.mockReturnValue(
+        perpsAllowanceBenefits(500),
+      );
       const { getByText, queryByText } = render(
         <FeesTooltipContent
           testID="fees-tooltip"
-          data={{ ...memberData, feeDiscountPercentage: 25 }}
+          data={{
+            metamaskFeeRate: 0.005,
+            protocolFeeRate: 0.00045,
+            feeDiscountKind: 'member',
+          }}
         />,
       );
 
-      // Assert
-      expect(getByText("You're saving 25% on fees as a member.")).toBeTruthy();
-      expect(queryByText(/as a VIP/)).toBeNull();
+      expect(queryByText('--%')).not.toBeOnTheScreen();
+      expect(getByText(formatFeeRate(0.005))).toBeOnTheScreen();
     });
 
-    it('shows no badge, strikethrough or saving message without a discount percentage', () => {
-      // Arrange & Act
+    it('shows the charged MetaMask fee for a partial member waiver', () => {
+      mockUseMoneyAccountPlusBenefits.mockReturnValue(
+        perpsAllowanceBenefits(1000),
+      );
+      const { getByText, queryByText } = render(
+        <FeesTooltipContent
+          testID="fees-tooltip"
+          data={{
+            ...memberData,
+            metamaskFeeRate: 0.005,
+            originalMetamaskFeeRate: 0.015,
+            feeDiscountPercentage: 66,
+            metamaskFee: 0.5,
+            protocolFee: 0.65,
+            totalFee: 1.15,
+            undiscountedTotalFee: 2.15,
+          }}
+        />,
+      );
+
+      expect(
+        getByText(strings('perps.tooltips.fees.metamask_fee')),
+      ).toBeOnTheScreen();
+      expect(
+        queryByText(
+          strings('perps.tooltips.fees.metamask_fee_with_rate', {
+            rate: formatFeeRate(0.015),
+          }),
+        ),
+      ).not.toBeOnTheScreen();
+      expect(
+        queryByText(strings('perps.tooltips.fees.free')),
+      ).not.toBeOnTheScreen();
+      expect(getByText(dollar(1.5))).toBeOnTheScreen();
+      expect(getByText(dollar(0.5))).toBeOnTheScreen();
+      expect(getByText(dollar(2.15))).toBeOnTheScreen();
+      expect(getByText(dollar(1.15))).toBeOnTheScreen();
+      expect(
+        getByText(
+          strings('perps.tooltips.fees.allowance_remaining', {
+            remaining: formatCurrencyAmount(0),
+            total: formatCurrencyAmount(1000),
+          }),
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('shows the remaining member fee and allowance without a discount percentage', () => {
+      mockUseMoneyAccountPlusBenefits.mockReturnValue(
+        perpsAllowanceBenefits(500),
+      );
       const { getByText, queryByTestId, queryByText } = render(
         <FeesTooltipContent testID="fees-tooltip" data={memberData} />,
       );
 
-      // Assert
-      expect(queryByTestId('rewards-member-badge')).toBeNull();
-      expect(queryByTestId('rewards-vip-badge')).toBeNull();
-      expect(queryByText('1.000%')).toBeNull();
-      expect(getByText('0.500%')).toBeTruthy();
-      expect(queryByText(/saving/i)).toBeNull();
+      expect(queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
+      expect(queryByTestId('rewards-vip-badge')).not.toBeOnTheScreen();
+      expect(getByText('1.000%')).toBeOnTheScreen();
+      expect(getByText('0.500%')).toBeOnTheScreen();
+      expect(queryByText(/saving/i)).not.toBeOnTheScreen();
+      expect(
+        queryByText(strings('perps.tooltips.fees.free')),
+      ).not.toBeOnTheScreen();
+      expect(
+        getByText(strings('perps.tooltips.fees.orange_allowance_left')),
+      ).toBeOnTheScreen();
+      expect(
+        getByText(
+          strings('perps.tooltips.fees.allowance_remaining', {
+            remaining: formatCurrencyAmount(500),
+            total: formatCurrencyAmount(1000),
+          }),
+        ),
+      ).toBeOnTheScreen();
     });
 
     it('renders the VIP badge for VIP presentation', () => {
-      // Arrange & Act
-      const { getByTestId, queryByTestId } = render(
+      mockUseMoneyAccountPlusBenefits.mockReturnValue(
+        perpsAllowanceBenefits(500),
+      );
+      const { getByTestId, queryByTestId, queryByText } = render(
         <FeesTooltipContent testID="fees-tooltip" data={mockData} />,
       );
 
-      // Assert
-      expect(getByTestId('rewards-vip-badge')).toBeTruthy();
-      expect(queryByTestId('rewards-member-badge')).toBeNull();
+      expect(getByTestId('rewards-vip-badge')).toBeOnTheScreen();
+      expect(queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
+      expect(
+        queryByText(strings('perps.tooltips.fees.orange_allowance_left')),
+      ).not.toBeOnTheScreen();
     });
   });
 

@@ -284,24 +284,14 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
 
           <SectionDivider className="mx-4 my-3" />
 
-          {/* One BodySm line stays reserved so an error appearing while the
-              user drags the slider does not resize the sheet under them. */}
-          <Box className="min-h-[22px] justify-center px-4">
+          <Box
+            className="min-h-[22px] justify-center px-4"
+            testID={PerpsClosePositionBottomSheetSelectorsIDs.ERROR_SLOT}
+          >
             {displayedErrors.length > 0 ? (
               <PerpsValidationErrors
                 errors={displayedErrors}
                 className="justify-center"
-              />
-            ) : feePercentage ? (
-              <PerpsFeeCaption
-                feePercentage={feePercentage}
-                originalFeePercentage={originalFeePercentage}
-                feeDiscountPercentage={feeResults.feeDiscountPercentage}
-                feeDiscountKind={feeResults.feeDiscountKind}
-                testID={
-                  PerpsClosePositionBottomSheetSelectorsIDs.FEE_DISCLAIMER
-                }
-                textVariant={TextVariant.BodySm}
               />
             ) : null}
           </Box>
@@ -317,6 +307,20 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
             }}
             className="pt-3"
           />
+          {displayedErrors.length === 0 && feePercentage ? (
+            <Box className="justify-center px-4 pb-3">
+              <PerpsFeeCaption
+                feePercentage={feePercentage}
+                originalFeePercentage={originalFeePercentage}
+                feeDiscountPercentage={feeResults.feeDiscountPercentage}
+                feeDiscountKind={feeResults.feeDiscountKind}
+                testID={
+                  PerpsClosePositionBottomSheetSelectorsIDs.FEE_DISCLAIMER
+                }
+                textVariant={TextVariant.BodySm}
+              />
+            </Box>
+          ) : null}
         </>
       )}
 

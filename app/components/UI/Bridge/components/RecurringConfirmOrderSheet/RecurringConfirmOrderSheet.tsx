@@ -250,6 +250,8 @@ const RecurringConfirmOrderSheet = ({
   const isRewardsTierBadge =
     discountBadge?.type === DiscountType.VIP ||
     discountBadge?.type === DiscountType.SUBSCRIPTION;
+  const isSubscriptionDiscount =
+    discountBadge?.type === DiscountType.SUBSCRIPTION;
   const showQuoteSkeletons = isLoading;
   const hasFeeDisclaimer =
     Boolean(infoText) || Boolean(infoSuffix) || Boolean(discountBadge);
@@ -538,43 +540,50 @@ const RecurringConfirmOrderSheet = ({
           className="flex-wrap"
           testID={RecurringConfirmOrderSheetSelectorsIDs.FEE_DISCLAIMER}
         >
-          {discountBadge ? (
-            isRewardsTierBadge ? (
-              <MembershipVipBadge
-                hasProEntitlement={
-                  discountBadge.type === DiscountType.SUBSCRIPTION
-                }
-              />
-            ) : (
-              <RewardsDiscountBadge label={discountBadge.label} />
-            )
+          {discountBadge?.type === DiscountType.VIP ? (
+            <MembershipVipBadge />
           ) : null}
-          {infoText ? (
+          {discountBadge && !isRewardsTierBadge ? (
+            <RewardsDiscountBadge label={discountBadge.label} />
+          ) : null}
+          {isSubscriptionDiscount ? (
             <Text
               variant={TextVariant.BodyXs}
               color={TextColor.TextAlternative}
               className="text-center"
             >
-              {infoText}
-            </Text>
-          ) : null}
-          {baseFeePercentage ? (
-            <Text
-              variant={TextVariant.BodyXs}
-              color={TextColor.TextAlternative}
-              className="line-through"
-            >
-              {baseFeePercentage}
-            </Text>
-          ) : null}
-          {infoSuffix ? (
-            <Text
-              variant={TextVariant.BodyXs}
-              color={TextColor.TextAlternative}
-            >
               {infoSuffix}
             </Text>
-          ) : null}
+          ) : (
+            <>
+              {infoText ? (
+                <Text
+                  variant={TextVariant.BodyXs}
+                  color={TextColor.TextAlternative}
+                  className="text-center"
+                >
+                  {infoText}
+                </Text>
+              ) : null}
+              {baseFeePercentage ? (
+                <Text
+                  variant={TextVariant.BodyXs}
+                  color={TextColor.TextAlternative}
+                  className="line-through"
+                >
+                  {baseFeePercentage}
+                </Text>
+              ) : null}
+              {infoSuffix ? (
+                <Text
+                  variant={TextVariant.BodyXs}
+                  color={TextColor.TextAlternative}
+                >
+                  {infoSuffix}
+                </Text>
+              ) : null}
+            </>
+          )}
         </Box>
       ) : null}
     </BottomSheet>
