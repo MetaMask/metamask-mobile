@@ -1007,6 +1007,38 @@ describe('HeadlessHost', () => {
       expect(mockDismissHeadlessFlow).toHaveBeenCalledTimes(1);
     });
 
+    it('defensively dismisses HEADLESS_ENTRY once when mounted with a missing or expired session', async () => {
+      renderHost({ headlessSessionId: 'unknown-session-id' });
+
+      expect(mockDismissHeadlessFlow).toHaveBeenCalledTimes(1);
+      expect(mockContinueWithQuote).not.toHaveBeenCalled();
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(mockDismissHeadlessFlow).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not double-dismiss when failHeadlessSession removes the session and the host re-renders', async () => {
+      const quote = buildNativeQuote();
+      const session = seedSession(quote);
+
+      renderHost({
+        headlessSessionId: session.id,
+        nativeFlowError: 'OTP rejected',
+      });
+
+      await waitFor(() =>
+        expect(mockDismissHeadlessFlow).toHaveBeenCalledTimes(1),
+      );
+      expect(getSession(session.id)).toBeUndefined();
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(mockDismissHeadlessFlow).toHaveBeenCalledTimes(1);
+    });
+
     it('allows a second session on the same mounted host to fail and dismiss after the first failed', async () => {
       const firstSession = seedSession(buildAggregatorQuote());
       const secondSession = seedSession(buildAggregatorQuote());
