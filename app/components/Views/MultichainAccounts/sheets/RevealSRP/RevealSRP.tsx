@@ -30,6 +30,7 @@ import {
 } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import Routes from '../../../../../constants/navigation/Routes';
+import { createWebviewNavDetails } from '../../../../../util/navigation/webviewNavigation';
 import SecurityQuizLockImage from '../../../../../images/security-quiz-intro-lock.svg';
 import { SRP_GUIDE_URL } from '../../../../../constants/urls';
 import { ExportCredentialsIds } from '../../AccountDetails/ExportCredentials.testIds';
@@ -70,12 +71,7 @@ export const RevealSRP = () => {
   );
 
   const handleLearnMoreClick = useCallback(() => {
-    navigate(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
-        url: SRP_GUIDE_URL,
-      },
-    });
+    navigate(...createWebviewNavDetails({ url: SRP_GUIDE_URL }));
   }, [navigate]);
 
   const handleBackClick = useCallback(() => {

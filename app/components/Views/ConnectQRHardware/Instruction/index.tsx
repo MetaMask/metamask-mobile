@@ -1,6 +1,7 @@
 /* eslint @typescript-eslint/no-var-requires: "off" */
 /* eslint @typescript-eslint/no-require-imports: "off" */
 
+import { createWebviewNavDetails } from '../../../../util/navigation/webviewNavigation';
 import React from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -66,13 +67,12 @@ const ConnectQRInstruction = (props: IConnectQRInstructionProps) => {
       );
     }
 
-    navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    navigation.navigate(
+      ...createWebviewNavDetails({
         url,
         title: strings(title),
-      },
-    });
+      }),
+    );
   };
   return (
     <View style={styles.wrapper}>

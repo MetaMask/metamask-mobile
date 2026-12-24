@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import ProtectYourWalletModal from './index';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
@@ -118,13 +119,12 @@ describe('ProtectYourWalletModal', () => {
       });
 
       await waitFor(() => {
-        expect(mockNavigation.navigate).toHaveBeenCalledWith('Webview', {
-          screen: 'SimpleWebview',
-          params: {
+        expect(mockNavigation.navigate).toHaveBeenCalledWith(
+          ...expectedWebviewNavigation({
             url: LEARN_MORE_URL,
             title: strings('protect_wallet_modal.title'),
-          },
-        });
+          }),
+        );
       });
     });
   });
