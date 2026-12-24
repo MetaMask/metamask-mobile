@@ -34,9 +34,6 @@ export const createStyles = (colors: ThemeColors) =>
     actionButtonWrapper: {
       width: '100%',
     },
-    actionButton: {
-      marginVertical: 10,
-    },
     blueText: {
       color: colors.primary.default,
     },
