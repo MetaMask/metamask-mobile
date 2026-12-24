@@ -8,7 +8,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { baseStyles, fontStyles } from '../../../styles/common';
 import PropTypes from 'prop-types';
 import { strings } from '../../../../locales/i18n';
-import StyledButton from '../../UI/StyledButton';
+import { Button, ButtonVariant } from '@metamask/design-system-react-native';
 import { getOfflineModalNavbar } from '../../UI/Navbar';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import AndroidBackHandler from '../AndroidBackHandler';
@@ -110,11 +110,11 @@ export const OfflineMode = ({ navigation, route, infuraBlocked }) => {
           </Text>
         </View>
         <View style={styles.buttonContainer}>
-          <StyledButton type={'blue'} onPress={action}>
+          <Button variant={ButtonVariant.Primary} isFullWidth onPress={action}>
             {strings(
               `offline_mode.${infuraBlocked ? 'learn_more' : 'try_again'}`,
             )}
-          </StyledButton>
+          </Button>
         </View>
       </View>
       {Device.isAndroid() && <AndroidBackHandler customBackPress={tryAgain} />}

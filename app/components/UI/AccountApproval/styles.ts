@@ -53,26 +53,8 @@ const createStyles = (colors: ThemeColors, typography: ThemeTypography) =>
       width: '100%',
       textAlign: 'center',
     },
-    actionContainer: {
-      flex: 0,
-      flexDirection: 'row',
-      paddingVertical: 16,
-      paddingHorizontal: 16,
-    },
-    button: {
-      flex: 1,
-    },
-    warningButton: {
-      backgroundColor: colors.error.default,
-    },
     bottom: {
       marginHorizontal: 16,
-    },
-    cancel: {
-      marginRight: 8,
-    },
-    confirm: {
-      marginLeft: 8,
     },
     circle: {
       width: 16,
