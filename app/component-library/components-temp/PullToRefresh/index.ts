@@ -8,11 +8,6 @@ export {
   type UsePullToRefreshRiveOptions,
   type UsePullToRefreshRiveResult,
 } from './usePullToRefreshRive';
-export {
-  usePullToRefreshGesture,
-  type PullToRefreshGestureState,
-  type UsePullToRefreshGestureOptions,
-} from './usePullToRefreshGesture';
 export { PULL_REFRESH_THRESHOLD } from './pullToRefreshConstants';
 export { PullToRefreshTestIds } from './PullToRefresh.testIds';
 export type {
