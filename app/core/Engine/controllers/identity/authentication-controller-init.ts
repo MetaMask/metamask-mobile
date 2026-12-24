@@ -8,6 +8,7 @@ import { getVersion } from 'react-native-device-info';
 import { selectIsBasicFunctionalityConsolidationEnabled } from '../../../../selectors/featureFlagController/basicFunctionalityConsolidation';
 import { authEnv } from '../../../apiEnv';
 import { trace } from '../../../../util/trace';
+import { pruneForeignAuthSession } from './prune-foreign-auth-session';
 
 /**
  * Initialize the authentication controller.
@@ -21,14 +22,18 @@ export const authenticationControllerInit: MessengerClientInitFunction<
   AuthenticationController,
   AuthenticationControllerMessenger
 > = ({ controllerMessenger, persistedState, analyticsId, getState }) => {
+  const env = authEnv();
   const controller = new AuthenticationController({
     messenger: controllerMessenger,
 
     // @ts-expect-error: `AuthenticationController` does not accept partial state.
-    state: persistedState.AuthenticationController,
+    state: pruneForeignAuthSession(
+      persistedState.AuthenticationController,
+      env,
+    ),
 
     config: {
-      env: authEnv(),
+      env,
       isSocialPairingEnabled: () =>
         selectIsBasicFunctionalityConsolidationEnabled(getState()),
     },
