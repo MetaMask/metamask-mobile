@@ -17,7 +17,7 @@ export const getTronMaxSendableAmountWithFallback: GetMaxSendableAmount =
         ...(toAddress && isTronAddress(toAddress) ? { toAddress } : {}),
       });
 
-      if (result?.amount) {
+      if (result?.amount && Number(result.amount) > 0) {
         return { amount: result.amount };
       }
     } catch {
