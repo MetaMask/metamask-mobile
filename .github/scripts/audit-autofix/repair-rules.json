@@ -1,0 +1,52 @@
+[
+  { "kind": "cascade", "job": "^Check all jobs pass$" },
+  { "kind": "cascade", "job": "^Run `lint`$" },
+  { "kind": "cascade", "job": "^Dependency audit" },
+  {
+    "kind": "cascade",
+    "job": "^(SonarCloud|Deploy Platform API Docs|Log merge group failure|Delete CI JS deps artifact|Related tests shadow)\\b"
+  },
+  {
+    "kind": "allow-scripts",
+    "step": "^Clean state and following up dependencies installation$",
+    "log": "dependencies without configuration"
+  },
+  {
+    "kind": "build",
+    "step": "^Clean state and following up dependencies installation$",
+    "log": "Failed to apply patch"
+  },
+  {
+    "kind": "dedupe",
+    "job": "^Dedupe$",
+    "step": "^(Deduplicate dependencies with retry|Print error if duplicates found)$"
+  },
+  { "kind": "depcheck", "job": "^Run `test:depcheck`$", "step": "depcheck" },
+  {
+    "kind": "lint-heap",
+    "job": "^Run lint \\(\\d+\\)$",
+    "step": "^Lint shard$",
+    "log": "JavaScript heap out of memory|Reached heap limit"
+  },
+  { "kind": "lint", "job": "^Run lint \\(\\d+\\)$", "step": "^Lint shard$" },
+  {
+    "kind": "lint",
+    "job": "^Run `(lint:tsc|constraints|format:check)`$",
+    "step": "^Run yarn "
+  },
+  {
+    "kind": "unit-test",
+    "job": "^(Unit tests|Component view tests|Integration tests)\\b",
+    "step": "^(?!(Install Yarn dependencies with retry|Clean state and following up dependencies installation)$)"
+  },
+  {
+    "kind": "e2e",
+    "job": "^(Appium Smoke Tests|Smart E2E contract tests)\\b",
+    "step": "^(?!(Install Yarn dependencies with retry|Clean state and following up dependencies installation)$)"
+  },
+  {
+    "kind": "build",
+    "job": "^(Build Android APKs|Build iOS Apps|JS bundle size check|Prepare CI JS dependencies)\\b",
+    "step": "^(?!(Install Yarn dependencies with retry|Clean state and following up dependencies installation)$)"
+  }
+]
