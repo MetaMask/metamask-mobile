@@ -30,7 +30,6 @@ export const formatSubscriptionFiat = (
 
   try {
     return getFormatters(getAppLocale()).formatCurrency(amount, currencyCode, {
-      currencyDisplay: 'narrowSymbol',
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });

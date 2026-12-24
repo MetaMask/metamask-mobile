@@ -1,5 +1,6 @@
 import { BigNumber } from 'bignumber.js';
 import I18n from '../../locales/i18n';
+import { selectCurrentCurrency } from '../selectors/currencyRateController';
 import formatFiat from './formatFiat';
 
 jest.mock('../../locales/i18n', () => ({
@@ -10,10 +11,17 @@ jest.mock('../../locales/i18n', () => ({
   },
 }));
 
+jest.mock('../selectors/currencyRateController', () => ({
+  selectCurrentCurrency: jest.fn(),
+}));
+
+const mockSelectCurrentCurrency = jest.mocked(selectCurrentCurrency);
+
 describe('formatFiat', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     I18n.locale = 'en-US';
+    mockSelectCurrentCurrency.mockReset();
   });
 
   describe('standard formatting', () => {
@@ -123,6 +131,30 @@ describe('formatFiat', () => {
         I18n.locale = locale;
 
         expect(formatFiat(new BigNumber(amount), currency)).toBe(expected);
+      },
+    );
+  });
+
+  describe('user currency', () => {
+    it.each([
+      ['en-US', 'cad', 13.82, 'USD', 'US$13.82'],
+      ['en-US', 'cad', -13.82, 'USD', '-US$13.82'],
+      ['en-US', 'cad', 0.004, 'USD', '<US$0.01'],
+      ['en-US', 'cad', 13.82, 'CAD', '$13.82'],
+      ['en-US', 'aud', 1000, 'USD', 'US$1,000'],
+      ['de-DE', 'eur', 13.82, 'USD', 'US$13,82'],
+      ['de-DE', 'eur', 13.82, 'EUR', '13,82\u00a0€'],
+      ['en-US', 'usd', 13.82, 'USD', '$13.82'],
+      ['en-US', 'usd', 12, 'CAD', 'CA$12'],
+    ] as const)(
+      'formats in %s for a %s user: %s %s is %s',
+      (locale, userCurrency, amount, currency, expected) => {
+        I18n.locale = locale;
+        mockSelectCurrentCurrency.mockReturnValue(userCurrency);
+
+        const result = formatFiat(new BigNumber(amount), currency);
+
+        expect(result).toBe(expected);
       },
     );
   });

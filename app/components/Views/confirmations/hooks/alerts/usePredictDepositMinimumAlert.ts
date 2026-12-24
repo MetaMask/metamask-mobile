@@ -26,9 +26,7 @@ export function usePredictDepositMinimumAlert(
         field: RowAlertKey.Amount,
         title: strings('alert_system.fiat_buy_amount_limit.title'),
         message: strings('fiat_on_ramp.min_deposit_limit', {
-          amount: formatCurrency(minimum, 'USD', {
-            currencyDisplay: 'narrowSymbol',
-          }),
+          amount: formatCurrency(minimum, 'USD'),
         }),
         severity: Severity.Danger,
         isBlocking: true,

@@ -122,9 +122,7 @@ export const getFiatDisplayValueFn = ({
     return formatAmountWithCommas(amt);
   }
 
-  return getFormatters().formatCurrency(amt as `${number}`, currency, {
-    currencyDisplay: 'narrowSymbol',
-  });
+  return getFormatters().formatCurrency(amt as `${number}`, currency);
 };
 
 export const getNativeValueFn = ({

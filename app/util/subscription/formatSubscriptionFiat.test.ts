@@ -1,8 +1,19 @@
 import I18n from '../../../locales/i18n';
+import { selectCurrentCurrency } from '../../selectors/currencyRateController';
 import { formatSubscriptionFiat } from './formatSubscriptionFiat';
+
+jest.mock('../../selectors/currencyRateController', () => ({
+  selectCurrentCurrency: jest.fn(),
+}));
+
+const mockSelectCurrentCurrency = jest.mocked(selectCurrentCurrency);
 
 describe('formatSubscriptionFiat', () => {
   const originalLocale = I18n.locale;
+
+  beforeEach(() => {
+    mockSelectCurrentCurrency.mockReset();
+  });
 
   afterEach(() => {
     I18n.locale = originalLocale;
@@ -35,6 +46,23 @@ describe('formatSubscriptionFiat', () => {
     'formats %s %s %s as %s',
     (locale, amount, currency, expected) => {
       I18n.locale = locale;
+
+      const result = formatSubscriptionFiat(amount, currency);
+
+      expect(result).toBe(expected);
+    },
+  );
+
+  it.each([
+    ['cad', 4.99, 'usd', 'US$4.99'],
+    ['cad', 4.99, 'cad', '$4.99'],
+    ['usd', 4.99, 'usd', '$4.99'],
+    ['usd', 4.99, 'cad', 'CA$4.99'],
+  ] as const)(
+    'formats for a %s user: %s %s is %s',
+    (userCurrency, amount, currency, expected) => {
+      I18n.locale = 'en-US';
+      mockSelectCurrentCurrency.mockReturnValue(userCurrency);
 
       const result = formatSubscriptionFiat(amount, currency);
 
