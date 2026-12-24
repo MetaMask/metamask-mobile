@@ -31408,6 +31408,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"fast-check@npm:^4.11.0":
+  version: 4.11.0
+  resolution: "fast-check@npm:4.11.0"
+  dependencies:
+    pure-rand: "npm:^8.0.0"
+  checksum: 10/3a774ca9995fa1fd5b622d225a99870fc987a20401dc2442005b9d7cfef3160ed5c01546d48af3ec4b30fd7e51af6f0818396d67dd00979771b06977723f280f
+  languageName: node
+  linkType: hard
+
 "fast-copy@npm:^2.1.7":
   version: 2.2.0
   resolution: "fast-copy@npm:2.2.0"
@@ -38021,6 +38030,7 @@ __metadata:
     expo-splash-screen: "npm:~57.0.9"
     expo-updates: "npm:~57.0.22"
     expo-web-browser: "npm:~57.0.3"
+    fast-check: "npm:^4.11.0"
     fast-equals: "npm:^5.2.2"
     fuse.js: "npm:3.4.4"
     ganache: "npm:^7.9.2"
@@ -43241,6 +43251,13 @@ __metadata:
   version: 6.1.0
   resolution: "pure-rand@npm:6.1.0"
   checksum: 10/256aa4bcaf9297256f552914e03cbdb0039c8fe1db11fa1e6d3f80790e16e563eb0a859a1e61082a95e224fc0c608661839439f8ecc6a3db4e48d46d99216ee4
+  languageName: node
+  linkType: hard
+
+"pure-rand@npm:^8.0.0":
+  version: 8.4.2
+  resolution: "pure-rand@npm:8.4.2"
+  checksum: 10/6c118f0ef4e1d5856cc9085a172c2e3c9b2b5009c9437d96df55515585847cc4a5c4abcdc5c62692f352b3343b6eebd694c8ff609705a1d45cf524dc429e20d1
   languageName: node
   linkType: hard
 
