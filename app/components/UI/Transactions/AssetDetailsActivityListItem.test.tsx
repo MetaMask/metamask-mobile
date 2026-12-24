@@ -8,6 +8,7 @@ import {
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import AssetDetailsActivityListItem from './AssetDetailsActivityListItem';
 import Routes from '../../../constants/navigation/Routes';
+import ExtendedKeyringTypes from '../../../constants/keyringTypes';
 import type { TransactionWithImportTime } from './AssetDetailsActivityListItem.utils';
 import {
   ActivityListItemRow,
@@ -26,6 +27,19 @@ jest.mock('../../../util/theme', () => ({
     },
   }),
 }));
+
+const mockTrackEvent = jest.fn();
+jest.mock('../../hooks/useAnalytics/useAnalytics', () => {
+  const { AnalyticsEventBuilder } = jest.requireActual(
+    '../../../util/analytics/AnalyticsEventBuilder',
+  );
+  return {
+    useAnalytics: () => ({
+      createEventBuilder: AnalyticsEventBuilder.createEventBuilder,
+      trackEvent: mockTrackEvent,
+    }),
+  };
+});
 
 jest.mock('../Bridge/utils/transaction-history', () => ({
   handleUnifiedSwapsTxHistoryItemClick: jest.fn(),
@@ -68,11 +82,15 @@ const createTransaction = (
 
 const usdc = '0x754704bc059f8c67012fed69bc8a327a5aafb603';
 
-const renderItem = (ui: React.ReactElement) =>
+const renderItem = (
+  ui: React.ReactElement,
+  keyrings: { type: string; accounts: string[] }[] = [],
+) =>
   renderWithProvider(ui, {
     state: {
       engine: {
         backgroundState: {
+          KeyringController: { keyrings },
           AssetsController: {
             assetsInfo: {
               [`eip155:143/erc20:${usdc}`]: {
@@ -197,6 +215,54 @@ describe('AssetDetailsActivityListItem', () => {
         txIdentifier: '0xabc',
       }),
     );
+  });
+
+  it('tracks Activity Details Opened with the asset details location', () => {
+    const navigation = createNavigation();
+
+    const { getByTestId } = renderItem(
+      <AssetDetailsActivityListItem
+        transaction={createTransaction()}
+        index={0}
+        assetSymbol="ETH"
+        chainId="0x1"
+        navigation={navigation}
+      />,
+    );
+
+    fireEvent.press(getByTestId('activity-list-item-row'));
+
+    expect(mockTrackEvent).toHaveBeenCalledTimes(1);
+    expect(mockTrackEvent.mock.calls[0][0]).toMatchObject({
+      name: 'Activity Details Opened',
+      properties: {
+        transaction_type: 'simple_send',
+        transaction_status: 'confirmed',
+        location: 'asset_details',
+        chain_id_source: '1',
+        chain_id_destination: '1',
+      },
+    });
+  });
+
+  it('tracks a send to a Money account as a Money deposit', () => {
+    const { getByTestId } = renderItem(
+      <AssetDetailsActivityListItem
+        transaction={createTransaction()}
+        index={0}
+        assetSymbol="ETH"
+        chainId="0x1"
+        navigation={createNavigation()}
+      />,
+      [{ type: ExtendedKeyringTypes.money, accounts: ['0x456'] }],
+    );
+
+    fireEvent.press(getByTestId('activity-list-item-row'));
+
+    expect(mockTrackEvent.mock.calls[0][0].properties).toMatchObject({
+      transaction_type: 'money_account_deposit',
+      monetized_primitive: 'money_account',
+    });
   });
 
   it('routes a transaction without a hash to ActivityDetails using its id as the identifier', () => {
