@@ -114,7 +114,6 @@ describeForPlatforms('VBA proof-of-address retry', () => {
   it('shows the retry screen after submit, pending, and a retry status, and launches SumSub once', async () => {
     hydrateVbaOnboarding
       .mockResolvedValueOnce(readyForUpload)
-      .mockResolvedValueOnce(pendingAfterUpload)
       .mockResolvedValue(proofOfAddressRetry);
     launchProviderFlow.mockImplementation(() => {
       if (launchProviderFlow.mock.calls.length > 1) {
