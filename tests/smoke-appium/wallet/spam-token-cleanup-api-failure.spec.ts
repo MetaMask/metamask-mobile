@@ -43,9 +43,10 @@ appiumTest.describe(
 
             // Every spam row must still be held: a failed floor lookup must never
             // be read as "no floor", which would delete the whole set.
+            // Scroll-to-prove (L13): FlashList remounts after fiat updates can
+            // unmount a row between a one-shot scroll and a bare existence check.
             for (const { symbol } of SPAM_ASSETS) {
-              await NetworkManager.scrollToToken(symbol);
-              await NetworkManager.checkTokenExists(symbol);
+              await NetworkManager.waitForTokenInAssetList(symbol);
             }
           },
         );
