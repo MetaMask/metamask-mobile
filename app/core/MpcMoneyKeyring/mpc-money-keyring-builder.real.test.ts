@@ -60,6 +60,7 @@ describe('buildMpcMoneyKeyringBuilder', () => {
       cloudURL: 'https://mpc-service.dev-api.cx.metamask.io/v1',
       relayerURL:
         'wss://mfa-relayer.dev-api.cx.metamask.io/connection/websocket',
+      isMfaAvailable: true,
     });
   });
 
