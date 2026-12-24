@@ -14,6 +14,7 @@ import styleSheet from './Price.styles';
 import {
   CHART_DATA_THRESHOLD,
   CHART_INTERVAL_CONFIGS,
+  DEFAULT_TOKEN_OVERVIEW_CHART_INTERVAL,
   isTokenOverviewChartInterval,
   TOKEN_OVERVIEW_CHART_HEIGHT as BASE_CHART_HEIGHT,
 } from './tokenOverviewChart.constants';
@@ -58,19 +59,8 @@ import {
   TraceOperation,
 } from '../../../../util/trace';
 import { selectTokenDetailsOhlcvWsEnabled } from '../../../../selectors/featureFlagController/tokenDetailsOhlcvWsIntegration';
-
-/**
- * Maps UI time-range selections to the WebSocket candle interval used by
- * OHLCVService. These match the default intervals the REST OHLCV API returns
- * for each timePeriod.
- */
-const WS_INTERVAL_BY_TIME_RANGE: Record<TimeRange, string> = {
-  '1H': '1m',
-  '1D': '15m',
-  '1W': '1h',
-  '1M': '1d',
-  '1Y': '1d',
-};
+import { useNetworkTier } from '../../../../hooks/useNetworkTier';
+import { getHardwareTier } from '../../../../util/deviceCapability';
 
 export const TIME_RANGE_LABELS: Record<TimeRange, string> = {
   '1H': 'asset_overview.chart_time_period.1h',
@@ -110,6 +100,16 @@ function getAdvancedChartVisibilityTraceRequest(
   };
 }
 
+/** Upper-cased candle interval for the interval bar; the default when unset or unknown. */
+const resolveDisplayInterval = (interval: string | undefined | null) => {
+  const normalised = interval?.toLowerCase();
+  return (
+    isTokenOverviewChartInterval(normalised)
+      ? normalised
+      : DEFAULT_TOKEN_OVERVIEW_CHART_INTERVAL
+  ).toUpperCase();
+};
+
 const getChangePercentColor = (
   displayDiff: number | null,
 ): TextColor | undefined => {
@@ -131,10 +131,15 @@ export interface UsePriceChartStateParams {
   setTimePeriod?: (period: TimePeriod) => void;
   onPriceDirectionChange?: (isPositive: boolean) => void;
   /**
-   * CAIP-19 id whose streamed market stats drive the candle header while no
-   * candle is selected. Line mode ignores it and keeps the polled values.
+   * CAIP-19 id whose streamed market-stats quote drives the resting header
+   * price and 24h change in both Line and Candle mode.
    */
   marketStatsAssetId?: string;
+  /**
+   * Polled 24h % change, independent of the selected range. Used when the
+   * market-stats quote has none.
+   */
+  pricePercentChange1d?: number;
   hasInsufficientCoverage?: boolean;
 }
 
@@ -154,6 +159,7 @@ export const usePriceChartState = ({
   setTimePeriod,
   onPriceDirectionChange,
   marketStatsAssetId,
+  pricePercentChange1d,
   hasInsufficientCoverage = false,
 }: UsePriceChartStateParams) => {
   const navigation = useNavigation<AppNavigationProp>();
@@ -289,26 +295,15 @@ export const usePriceChartState = ({
       }),
     [asset.caipAssetId, asset.address, asset.chainId],
   );
-  const wsInterval = WS_INTERVAL_BY_TIME_RANGE[timeRange];
-
-  const resolveDisplayInterval = useCallback(
-    (interval: string | undefined | null) => {
-      const normalised = interval?.toLowerCase();
-      if (isTokenOverviewChartInterval(normalised)) {
-        return normalised.toUpperCase();
-      }
-      return wsInterval.toUpperCase();
-    },
-    [wsInterval],
-  );
-
+  // The candle interval: the user's pick, else the default. It is also the
+  // interval of the one OHLCV subscription this page holds, in both modes.
   const [displayInterval, setDisplayInterval] = useState(() =>
     resolveDisplayInterval(persistedChartInterval),
   );
 
   useEffect(() => {
     setDisplayInterval(resolveDisplayInterval(persistedChartInterval));
-  }, [persistedChartInterval, resolveDisplayInterval]);
+  }, [persistedChartInterval]);
 
   const chartInterval = displayInterval.toLowerCase();
 
@@ -513,19 +508,12 @@ export const usePriceChartState = ({
     [trackEvent, createEventBuilder, chartType],
   );
 
-  const candleWsEnabled =
-    isOhlcvWsEnabled &&
+  /** The candle chart has bars a live bar can be appended to. */
+  const hasCandleData =
     !chartLoading &&
     ohlcvData.length >= CHART_DATA_THRESHOLD &&
     !hasEmptyData &&
     !chartError;
-  const lineWsEnabled =
-    isOhlcvWsEnabled &&
-    chartType === ChartType.Line &&
-    !isLoading &&
-    prices.length > 0;
-  const wsEnabled =
-    chartType === ChartType.Line ? lineWsEnabled : candleWsEnabled;
 
   /** OHLCV or WebView init still in flight. Controls stay visible; only the chart skeletons. */
   const isAdvancedChartUiPending = chartLoading || chartInitFailed === null;
@@ -548,22 +536,28 @@ export const usePriceChartState = ({
   /** Candlestick-only: keep selections in state/Redux but hide studies on line chart. */
   const showChartIndicators = chartType === ChartType.Candles;
 
-  // Determine interval for realtime hook based on chart type
-  const realtimeInterval =
-    chartType === ChartType.Line ? wsInterval : chartInterval;
+  // Device capability (app/util/deviceCapability/README.md): no live candle
+  // stream (nor its `/latest` polling) without usable internet, or on LOW
+  // hardware over slow cellular, the matrix's "rare poll" cell. The header
+  // then keeps the last bar and the polled price. The tiers are read
+  // separately, and an unknown (`null`) tier is the product default.
+  const networkTier = useNetworkTier();
+  // RAM is fixed for the process, and each read is a synchronous native call.
+  const [hardwareTier] = useState(getHardwareTier);
+  const isLiveOhlcvAllowed =
+    networkTier !== 'NONE' &&
+    !(hardwareTier === 'LOW' && networkTier === 'SLOW_CELLULAR');
 
-  // Determine time period for realtime hook based on chart type
-  const realtimeTimePeriod =
-    chartType === ChartType.Line
-      ? timeRange.toLowerCase()
-      : effectiveTimePeriod;
-
+  // One OHLCV subscription for the page: opened on mount, closed on unmount,
+  // at the candle interval in both modes. Line only reads the close, which is
+  // the same on every interval, so switching modes or Line ranges never
+  // resubscribes. Only picking another candle interval does.
   const { latestBar } = useOHLCVRealtime({
     assetId,
-    interval: realtimeInterval,
+    interval: chartInterval,
     currency: currentCurrency,
-    timePeriod: realtimeTimePeriod,
-    enabled: wsEnabled,
+    timePeriod: effectiveTimePeriod,
+    enabled: isOhlcvWsEnabled && isLiveOhlcvAllowed,
   });
 
   const handleInlineIntervalSelect = useCallback(
@@ -596,11 +590,10 @@ export const usePriceChartState = ({
   // https://www.tradingview.com/charting-library-docs/latest/api/interfaces/Datafeed.Bar/
   // OHLCVService delivers bars with `timestamp` in Unix seconds — multiply by 1000
   //
-  // Candles only: in line mode the WS subscription uses the line range's
-  // interval (e.g. 15m on 1D), and feeding those bars to the hidden candle
-  // chart would append a foreign bar to its series (shifting every overlay).
+  // Candles only, and only once the candle bars are loaded: a live bar needs
+  // a series to append to. The hidden chart in line mode gets nothing.
   const realtimeBar = useMemo(() => {
-    if (chartType !== ChartType.Candles || !wsEnabled || !latestBar) {
+    if (chartType !== ChartType.Candles || !hasCandleData || !latestBar) {
       return undefined;
     }
     return {
@@ -611,7 +604,7 @@ export const usePriceChartState = ({
       close: latestBar.close,
       volume: latestBar.volume,
     };
-  }, [chartType, wsEnabled, latestBar]);
+  }, [chartType, hasCandleData, latestBar]);
 
   /**
    * Historical prices with the last data point replaced by the latest WS close
@@ -691,9 +684,10 @@ export const usePriceChartState = ({
 
   // Use last bar's close price for consistent percentage calculation with chart data
   const lastBarClose = ohlcvData[ohlcvData.length - 1]?.close;
-  const realtimeClose = wsEnabled ? latestBar?.close : undefined;
+  const realtimeClose = latestBar?.close;
 
-  // Hold the last WS price during time-range transitions to avoid stale API flicker.
+  // Hold the last WS price while the stream resubscribes (asset or interval
+  // change) so the header doesn't fall back to an older price meanwhile.
   const [realtimeHold, setRealtimeHold] = useState(() => ({
     tracked: realtimeClose,
     last: realtimeClose,
@@ -708,58 +702,75 @@ export const usePriceChartState = ({
 
   const isCrosshairActive = !!crosshairData && chartType === ChartType.Candles;
 
-  // Candle header, no candle selected. The price follows OHLCV (realtime close,
-  // then the last bar), then the streamed market stats, then the polled price.
-  // The change is the streamed 24h change when there is one. Line mode and a
-  // selected candle keep their own values.
-  // Line mode reads no quote, so a tick never rerenders it.
-  const marketStatsQuote = useLiveQuote(
-    chartType === ChartType.Candles ? marketStatsAssetId : undefined,
-  );
+  // ── Header at rest: one price for Line and Candle ───────────────────
+  // The streamed market-stats quote first, so the header matches the home
+  // list; then the live OHLCV close; then the last candle; then the polled
+  // price. Toggling the chart type never moves it. Core keeps the quote object
+  // when a tick changes nothing, so an identical tick doesn't re-render.
+  const marketStatsQuote = useLiveQuote(marketStatsAssetId);
   const marketStatsPrice =
     marketStatsQuote && marketStatsQuote.price > 0
       ? marketStatsQuote.price
       : undefined;
-  // The streamed change is 24h. A shorter or longer range keeps the OHLCV
-  // change.
-  const marketStatsPercent1d = marketStatsQuote?.pricePercentChange1d;
-  const marketStatsComparePrice =
-    marketStatsPrice !== undefined &&
-    marketStatsPercent1d !== undefined &&
-    Number.isFinite(marketStatsPercent1d) &&
-    1 + marketStatsPercent1d / 100 > 0
-      ? marketStatsPrice / (1 + marketStatsPercent1d / 100)
-      : undefined;
-  const marketStatsDiff =
-    marketStatsPrice !== undefined && marketStatsComparePrice !== undefined
-      ? marketStatsPrice - marketStatsComparePrice
-      : undefined;
+  const restingPrice =
+    marketStatsPrice ?? stablePrice ?? lastBarClose ?? currentPrice;
+
+  // 24h change at rest: the streamed %, else the polled % (the home list's
+  // own fallback), applied to the resting price. Without either, the OHLCV
+  // bar about 24h back.
+  const percentChange1d = [
+    marketStatsQuote?.pricePercentChange1d,
+    pricePercentChange1d,
+  ].find(
+    (value): value is number =>
+      value !== undefined && Number.isFinite(value) && 1 + value / 100 > 0,
+  );
+  const comparePrice24h =
+    percentChange1d !== undefined && restingPrice > 0
+      ? restingPrice / (1 + percentChange1d / 100)
+      : dynamicComparePrice;
+  const restingDiff24h =
+    comparePrice24h !== null && restingPrice > 0
+      ? restingPrice - comparePrice24h
+      : null;
+
   // A selected candle reads against the OHLCV reference price.
   const headerComparePrice = isCrosshairActive
     ? dynamicComparePrice
-    : (marketStatsComparePrice ?? dynamicComparePrice);
+    : comparePrice24h;
 
-  const candleRestingPrice =
-    stablePrice ?? lastBarClose ?? marketStatsPrice ?? currentPrice;
-  const displayPrice = crosshairData?.close ?? candleRestingPrice;
+  const displayPrice = crosshairData?.close ?? restingPrice;
   const displayDiff = useMemo(() => {
-    if (marketStatsDiff !== undefined && !isCrosshairActive) {
-      return marketStatsDiff;
+    if (isCrosshairActive && crosshairData) {
+      return dynamicComparePrice === null
+        ? priceDiff
+        : crosshairData.close - dynamicComparePrice;
     }
-    if (dynamicComparePrice === null) {
-      // Fall back to parent-provided priceDiff when OHLCV compare price is unavailable
-      return chartType === ChartType.Candles ? priceDiff : null;
+    if (restingDiff24h !== null) {
+      return restingDiff24h;
     }
-    return (crosshairData?.close ?? candleRestingPrice) - dynamicComparePrice;
+    // Fall back to the parent's priceDiff when no 24h reference is known.
+    return chartType === ChartType.Candles ? priceDiff : null;
   }, [
-    marketStatsDiff,
     isCrosshairActive,
     crosshairData,
-    candleRestingPrice,
     dynamicComparePrice,
+    restingDiff24h,
     chartType,
     priceDiff,
   ]);
+
+  // Line at rest keeps its range change: the 24h reference on 1D, else the
+  // range baseline from the parent (spot 7d/30d/1y %, or the first point).
+  const rangeComparePrice = comparePrice > 0 ? comparePrice : null;
+  const lineRestingComparePrice =
+    timeRange === '1D' && comparePrice24h !== null
+      ? comparePrice24h
+      : rangeComparePrice;
+  const lineRestingDiff =
+    lineRestingComparePrice !== null && restingPrice > 0
+      ? restingPrice - lineRestingComparePrice
+      : priceDiff;
 
   const changePercent = useMemo(() => {
     if (!isCrosshairActive || displayDiff === null || !dynamicComparePrice)
@@ -780,28 +791,11 @@ export const usePriceChartState = ({
     : theme.colors.success.default;
 
   // Price diff used for the ambient color of the chart line/candles, time-range
-  // selector, back button, and sticky footer.  Includes realtimeClose so the
-  // chart color updates when WS ticks flip the price direction — the chart
-  // itself hot-swaps colors via SET_THEME_COLORS postMessage (no WebView rebuild).
-  const initialPriceDiff = useMemo(() => {
-    if (chartType === ChartType.Line) return priceDiff;
-    if (marketStatsDiff !== undefined) return marketStatsDiff;
-    const lbClose = ohlcvData[ohlcvData.length - 1]?.close;
-    const currentDisplayPrice =
-      realtimeClose ?? lbClose ?? marketStatsPrice ?? currentPrice;
-
-    if (dynamicComparePrice === null) return null;
-    return currentDisplayPrice - dynamicComparePrice;
-  }, [
-    chartType,
-    priceDiff,
-    ohlcvData,
-    currentPrice,
-    dynamicComparePrice,
-    realtimeClose,
-    marketStatsPrice,
-    marketStatsDiff,
-  ]);
+  // selector, back button, and sticky footer. It follows the resting header,
+  // so the color always agrees with the change shown. The chart hot-swaps
+  // colors via SET_THEME_COLORS postMessage (no WebView rebuild).
+  const initialPriceDiff =
+    chartType === ChartType.Line ? lineRestingDiff : restingDiff24h;
 
   const ambientErrorRed = theme.colors.error.default;
 
@@ -841,17 +835,24 @@ export const usePriceChartState = ({
   }, [chartType, realtimePrices]);
 
   // ── Line-mode title display values ──────────────────────────────────
-  const lineTitlePrice =
+  // At rest: the shared resting price, and the change over the selected
+  // range. On 1D that is the same 24h change Candle shows. Scrubbing reads the
+  // point under the finger against the range's first point, as before.
+  const isLineScrubbing =
     lineChartActiveIndex >= 0 &&
-    distributedRealtimePrices[lineChartActiveIndex]?.[1] !== undefined
-      ? distributedRealtimePrices[lineChartActiveIndex][1]
-      : currentPrice;
+    distributedRealtimePrices[lineChartActiveIndex]?.[1] !== undefined;
 
-  const lineTitleDiff =
-    lineChartActiveIndex >= 0 &&
-    distributedRealtimePrices[lineChartActiveIndex]?.[1] !== undefined
-      ? distributedRealtimePrices[lineChartActiveIndex][1] - comparePrice
-      : priceDiff;
+  const lineTitleComparePrice = isLineScrubbing
+    ? comparePrice
+    : (lineRestingComparePrice ?? comparePrice);
+
+  const lineTitlePrice = isLineScrubbing
+    ? distributedRealtimePrices[lineChartActiveIndex][1]
+    : restingPrice;
+
+  const lineTitleDiff = isLineScrubbing
+    ? distributedRealtimePrices[lineChartActiveIndex][1] - comparePrice
+    : lineRestingDiff;
 
   const lineTitleDate =
     lineChartActiveIndex >= 0 &&
@@ -1019,6 +1020,7 @@ export const usePriceChartState = ({
     displayPrice,
     dynamicComparePrice,
     headerComparePrice,
+    lineTitleComparePrice,
     lineTitleDate,
     lineTitleDiff,
     lineTitlePrice,

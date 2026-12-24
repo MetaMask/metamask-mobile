@@ -65,7 +65,7 @@ export const TOKEN_OVERVIEW_CHART_INTERVALS = Object.keys(
 export type TokenOverviewChartInterval = keyof typeof CHART_INTERVAL_CONFIGS &
   string;
 
-/** Default interval when none is persisted (matches 1D time-range WS default). */
+/** Candle interval when none is persisted; also the page's OHLCV subscription interval. */
 export const DEFAULT_TOKEN_OVERVIEW_CHART_INTERVAL: TokenOverviewChartInterval =
   '15m';
 

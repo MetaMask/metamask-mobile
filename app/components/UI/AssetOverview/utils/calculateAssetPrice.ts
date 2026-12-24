@@ -73,7 +73,9 @@ export const calculateAssetPrice = ({
         ? exchangeRate * tickerConversionRate
         : 0;
 
-    if (currentPrice !== undefined && currentPrice !== null) {
+    // Without a price, priceDiff stays 0 rather than -comparePrice, which the
+    // header would show as -100%.
+    if (currentPrice > 0) {
       priceDiff = currentPrice - comparePrice;
     }
   } else if (multichainAssetRates?.rate) {

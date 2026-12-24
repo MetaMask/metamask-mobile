@@ -114,8 +114,10 @@ export interface AssetOverviewContentProps {
   mainBalance: string;
   /** Unformatted token amount, repriced from the streamed quote. */
   balanceAmount?: number;
-  /** CAIP-19 id whose streamed market stats drive the balance and the candle header. */
+  /** CAIP-19 id whose streamed market stats drive the balance and the resting price header. */
   marketStatsAssetId?: string;
+  /** Polled 24h % change, used by the price header when the stream has none. */
+  pricePercentChange1d?: number;
   secondaryBalance: string | undefined;
 
   // Price data
@@ -188,6 +190,7 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
   mainBalance,
   balanceAmount,
   marketStatsAssetId,
+  pricePercentChange1d,
   secondaryBalance,
   currentPrice,
   priceDiff,
@@ -500,6 +503,7 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
             isLoading={isLoading}
             hasInsufficientCoverage={hasInsufficientCoverage}
             marketStatsAssetId={marketStatsAssetId}
+            pricePercentChange1d={pricePercentChange1d}
           >
             <Price.Header />
             {statBar}

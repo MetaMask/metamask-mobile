@@ -5,6 +5,10 @@ import { TokenPriceTitleHub } from './TokenPriceTitleHub';
 import { usePriceChartContext } from './Price.context';
 
 export interface PriceHeaderProps {
+  /**
+   * Show the range label ("Past week") next to the change in line mode.
+   * Candle mode always shows "Today", since its change is always 24h.
+   */
   showPeriodLabel?: boolean;
 }
 
@@ -33,6 +37,7 @@ export const PriceHeader = ({ showPeriodLabel = true }: PriceHeaderProps) => {
     isLineMode,
     isLoading,
     lineAmbientColor,
+    lineTitleComparePrice,
     lineTitleDate,
     lineTitleDiff,
     lineTitlePrice,
@@ -47,7 +52,7 @@ export const PriceHeader = ({ showPeriodLabel = true }: PriceHeaderProps) => {
       <TokenPriceTitleHub
         price={lineTitlePrice}
         displayDiff={lineTitleDiff}
-        comparePrice={comparePrice}
+        comparePrice={lineTitleComparePrice}
         periodLabel={showPeriodLabel ? lineTitleDate : undefined}
         currentCurrency={currentCurrency}
         isLoading={isLoading}
@@ -76,7 +81,7 @@ export const PriceHeader = ({ showPeriodLabel = true }: PriceHeaderProps) => {
         headerComparePrice ??
         (chartType === ChartType.Candles ? comparePrice : null)
       }
-      periodLabel={showPeriodLabel ? displayDate : undefined}
+      periodLabel={displayDate}
       currentCurrency={currentCurrency}
       isLoading={isLoading}
       isChangeLoading={chartLoading}

@@ -182,6 +182,34 @@ describe('useLaunchpadTokenDetails', () => {
     );
   });
 
+  it('subscribes and unsubscribes an EVM token with a lowercase address', () => {
+    const checksummedAssetId =
+      'eip155:8453/erc20:0x4ed4E862860beD51a9570b96d89aF5E1B0Efefed';
+    const lowercaseAssetId =
+      'eip155:8453/erc20:0x4ed4e862860bed51a9570b96d89af5e1b0efefed';
+
+    const { result, unmount } = renderHook(() =>
+      useLaunchpadTokenDetails({ assetId: checksummedAssetId, enabled: true }),
+    );
+    act(() => {
+      getTokenUpdatedHandler()({
+        channel: `launchpad-tokens.v1.${lowercaseAssetId}`,
+        events: [statsEvent({ liquidity: '10', holderCount: 2 })],
+      });
+    });
+    unmount();
+
+    expect(result.current).toEqual({ liquidityUsd: 10, holderCount: 2 });
+    expect(mockCall).toHaveBeenCalledWith(
+      'LaunchpadTokenDetailsService:subscribe',
+      { assetId: lowercaseAssetId },
+    );
+    expect(mockCall).toHaveBeenCalledWith(
+      'LaunchpadTokenDetailsService:unsubscribe',
+      { assetId: lowercaseAssetId },
+    );
+  });
+
   it('returns the live stats from a batch on its channel', () => {
     const { result } = renderHook(() =>
       useLaunchpadTokenDetails({ assetId: ASSET_ID, enabled: true }),

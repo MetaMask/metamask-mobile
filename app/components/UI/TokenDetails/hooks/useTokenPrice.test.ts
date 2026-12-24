@@ -452,4 +452,135 @@ describe('useTokenPrice', () => {
     expect(result.current.isLoading).toBe(false);
     expect(mockGetTokenExchangeRate).toHaveBeenCalledTimes(2);
   });
+
+  describe('token on a network without a native conversion rate', () => {
+    const baseToken = {
+      address: '0x532f27101965dd16442e59d40670faf5ebb142e4',
+      chainId: '0x2105',
+      symbol: 'BRETT',
+    } as TokenI;
+
+    it('prices the token from the fiat spot price', async () => {
+      setupDefaultMocks({
+        tokenMarketData: {},
+        currencyRates: {} as typeof defaultCurrencyRates,
+      });
+      mockUseTokenHistoricalPrices.mockReturnValue({
+        data: [
+          ['1', 0.0025],
+          ['2', 0.0026],
+        ],
+        isLoading: false,
+        error: undefined,
+        hasInsufficientCoverage: false,
+        apiDurationMs: undefined,
+      });
+      mockGetTokenExchangeRate.mockResolvedValue({
+        price: 0.0026,
+      } as unknown as MarketDataDetails);
+
+      const { result } = renderPriceHook(() =>
+        useTokenPrice({ token: baseToken }),
+      );
+
+      await waitFor(() => {
+        expect(result.current.currentPrice).toBe(0.0026);
+      });
+      expect(mockGetTokenExchangeRate).toHaveBeenCalledWith(
+        expect.objectContaining({ chainId: '0x2105', currency: 'usd' }),
+      );
+      expect(result.current.comparePrice).toBe(0.0025);
+      expect(result.current.priceDiff).toBeCloseTo(0.0001);
+    });
+
+    it('reports no change when the fiat spot price has no historical reference', async () => {
+      setupDefaultMocks({
+        tokenMarketData: {},
+        currencyRates: {} as typeof defaultCurrencyRates,
+      });
+      mockGetTokenExchangeRate.mockResolvedValue({
+        price: 0.0026,
+      } as unknown as MarketDataDetails);
+
+      const { result } = renderPriceHook(() =>
+        useTokenPrice({ token: baseToken }),
+      );
+
+      await waitFor(() => {
+        expect(result.current.currentPrice).toBe(0.0026);
+      });
+      expect(result.current.comparePrice).toBe(0);
+      expect(result.current.priceDiff).toBe(0);
+    });
+
+    it('reports no change rather than -100% while there is no price', async () => {
+      setupDefaultMocks({
+        tokenMarketData: {},
+        currencyRates: {} as typeof defaultCurrencyRates,
+      });
+      mockUseTokenHistoricalPrices.mockReturnValue({
+        data: [['1', 0.0025]],
+        isLoading: false,
+        error: undefined,
+        hasInsufficientCoverage: false,
+        apiDurationMs: undefined,
+      });
+      mockGetTokenExchangeRate.mockResolvedValue(undefined);
+
+      const { result } = renderPriceHook(() =>
+        useTokenPrice({ token: baseToken }),
+      );
+
+      await waitFor(() => {
+        expect(mockGetTokenExchangeRate).toHaveBeenCalled();
+      });
+      expect(result.current.currentPrice).toBe(0);
+      expect(result.current.priceDiff).toBe(0);
+    });
+  });
+
+  describe('pricePercentChange1d', () => {
+    const token = {
+      address: '0x6b175474e89094c44da98b954eedeac495271d0f',
+      chainId: '0x1',
+    } as TokenI;
+
+    it('returns the polled 24h change of a token in state, whatever the range', async () => {
+      setupDefaultMocks({
+        tokenMarketData: {
+          '0x1': {
+            '0x6B175474E89094C44Da98b954EedeAC495271d0F': {
+              price: 0.0005,
+              pricePercentChange1d: 2.48,
+              pricePercentChange7d: 7.14,
+            } as unknown as { price: number },
+          },
+        },
+      });
+
+      const { result } = renderPriceHook(() => useTokenPrice({ token }));
+      act(() => {
+        result.current.setTimePeriod('1w');
+      });
+
+      await waitFor(() => {
+        expect(result.current.timePeriod).toBe('1w');
+      });
+      expect(result.current.pricePercentChange1d).toBe(2.48);
+    });
+
+    it('returns the spot 24h change of a token not in state', async () => {
+      setupDefaultMocks({ tokenMarketData: {} });
+      mockGetTokenExchangeRate.mockResolvedValue({
+        price: 1,
+        pricePercentChange1d: -1.06,
+      } as unknown as MarketDataDetails);
+
+      const { result } = renderPriceHook(() => useTokenPrice({ token }));
+
+      await waitFor(() => {
+        expect(result.current.pricePercentChange1d).toBe(-1.06);
+      });
+    });
+  });
 });
