@@ -9,6 +9,7 @@ import {
 } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { navigateWithDetails } from '../../../util/navigation/navUtils';
+import { createWebviewNavDetails } from '../../../util/navigation/webviewNavigation';
 import { useDispatch, useSelector } from 'react-redux';
 import Share from 'react-native-share';
 import {
@@ -103,13 +104,7 @@ const AccountActions = () => {
   );
 
   const goToBrowserUrl = (url: string, title: string) => {
-    navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url,
-        title,
-      },
-    });
+    navigate(...createWebviewNavDetails({ url, title }));
   };
 
   const viewOnBlockExplorer = () => {

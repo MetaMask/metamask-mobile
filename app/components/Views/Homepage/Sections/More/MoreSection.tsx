@@ -1,3 +1,4 @@
+import { createWebviewNavDetails } from '../../../../../util/navigation/webviewNavigation';
 import React, { useCallback } from 'react';
 import { View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -11,7 +12,6 @@ import {
   SectionDivider,
   SectionHeader,
 } from '@metamask/design-system-react-native';
-import Routes from '../../../../../constants/navigation/Routes';
 import { METAMASK_SUPPORT_URL } from '../../../../../constants/urls';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { selectEvmChainId } from '../../../../../selectors/networkController';
@@ -57,13 +57,12 @@ const MoreSection = () => {
   const handleContactSupport = useCallback(() => {
     openSupportWithConsent(
       (url) => {
-        navigation.navigate(Routes.WEBVIEW.MAIN, {
-          screen: Routes.WEBVIEW.SIMPLE,
-          params: {
+        navigation.navigate(
+          ...createWebviewNavDetails({
             url,
             title: strings('app_settings.contact_support'),
-          },
-        });
+          }),
+        );
       },
       METAMASK_SUPPORT_URL,
       // Defer tracking to when support actually opens (consent confirm/reject),
