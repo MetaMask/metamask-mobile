@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   Skeleton,
   TextFieldSearch,
@@ -13,10 +13,20 @@ import { collectionSorts, defaultCollectionFilters } from '../utils/collection';
 
 const tileKeys = ['t1', 't2', 't3', 't4'];
 
-export function CollectionSkeleton() {
+interface Props {
+  query: string;
+  onChangeQuery: (query: string) => void;
+  filters: typeof defaultCollectionFilters;
+  onChangeFilters: (filters: typeof defaultCollectionFilters) => void;
+}
+
+export function CollectionSkeleton({
+  query,
+  onChangeQuery,
+  filters,
+  onChangeFilters,
+}: Props) {
   const autoPlay = getHardwareTier() !== 'LOW';
-  const [query, setQuery] = useState('');
-  const [filters, setFilters] = useState(defaultCollectionFilters);
 
   return (
     <View testID={collectiblesTestIds.collectionSkeleton}>
@@ -25,10 +35,10 @@ export function CollectionSkeleton() {
 
         <TextFieldSearch
           value={query}
-          onChangeText={setQuery}
+          onChangeText={onChangeQuery}
           placeholder={strings('collectibles.collection.search')}
           inputAccessibilityLabel={strings('collectibles.collection.search')}
-          onPressClearButton={() => setQuery('')}
+          onPressClearButton={() => onChangeQuery('')}
           inputProps={{ testID: collectiblesTestIds.collectionSearch }}
         />
 
@@ -40,7 +50,7 @@ export function CollectionSkeleton() {
             sortOptions={collectionSorts}
             wrapSortOptions
             getSortLabel={(sort) => strings(`collectibles.collection.${sort}`)}
-            onChange={setFilters}
+            onChange={onChangeFilters}
           />
         </View>
 

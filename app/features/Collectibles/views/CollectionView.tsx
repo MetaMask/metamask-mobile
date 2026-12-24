@@ -138,7 +138,14 @@ export function CollectionView({ jumpTo }: Props) {
   }
 
   if (isPending) {
-    return <CollectionSkeleton />;
+    return (
+      <CollectionSkeleton
+        query={query}
+        onChangeQuery={setQuery}
+        filters={filters}
+        onChangeFilters={setFilters}
+      />
+    );
   }
 
   const header = (

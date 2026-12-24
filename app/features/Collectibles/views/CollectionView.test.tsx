@@ -304,7 +304,9 @@ describe('CollectionView', () => {
     ).toBeOnTheScreen();
     expect(
       screen.getByTestId(collectiblesTestIds.collectionTile('card-1')),
-    ).not.toHaveTextContent('Buyback');
+    ).not.toHaveTextContent(
+      strings('collectibles.collection.buyback_minutes', { count: 1 }),
+    );
   });
 
   it('opens the card details when a card is pressed', () => {
@@ -332,6 +334,35 @@ describe('CollectionView', () => {
     expect(
       screen.getByLabelText(strings('collectibles.filter_and_sort.title')),
     ).toBeOnTheScreen();
+  });
+
+  it('keeps search text after cards finish loading', () => {
+    mockResult = { isPending: true, isError: false };
+    const { rerender } = render(<CollectionView />);
+
+    fireEvent.changeText(
+      screen.getByPlaceholderText(strings('collectibles.collection.search')),
+      'magna',
+    );
+
+    mockResult = loaded(buildCollectionCards(now));
+    rerender(<CollectionView />);
+
+    expect(screen.getByDisplayValue('magna')).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(collectiblesTestIds.collectionTile('card-5')),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(collectiblesTestIds.collectionFilterSortLine),
+    ).toHaveTextContent(
+      strings('collectibles.packs.filter_sort', {
+        filter: strings('collectibles.collection.item_count', {
+          count: 1,
+          formattedCount: '1',
+        }),
+        sort: strings('collectibles.collection.newest'),
+      }),
+    );
   });
 
   it('opens the Packs tab from the empty state', () => {
