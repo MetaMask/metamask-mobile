@@ -32,17 +32,17 @@ export interface UseOHLCVRealtimeResult {
 const DEBOUNCE_MS = 500;
 
 /** How often the stream's health is checked. */
-export const STALENESS_CHECK_INTERVAL_MS = 1_000;
+const STALENESS_CHECK_INTERVAL_MS = 1_000;
 
 /**
  * With no WS frame for this long, the stream is stale. The gateway sends a
  * frame every 5s, so the margin keeps a slightly late frame from counting as
  * an outage.
  */
-export const STALENESS_THRESHOLD_MS = 6_500;
+const STALENESS_THRESHOLD_MS = 6_500;
 
 /** How often `/latest` is polled while the stream is not delivering. */
-export const LATEST_POLL_INTERVAL_MS = 5_000;
+const LATEST_POLL_INTERVAL_MS = 5_000;
 
 const OHLCV_PATH = '/v3/ohlcv';
 
@@ -53,14 +53,14 @@ const OHLCV_PATH = '/v3/ohlcv';
 async function fetchLatestBar(
   assetId: string,
   timePeriod: string,
-  interval: string,
+  wsInterval: string,
   currency: string,
   baseUrl: string,
   signal?: AbortSignal,
 ): Promise<WSOHLCVBar | null> {
   const url = new URL(`${baseUrl}${OHLCV_PATH}/${assetId}/latest`);
   url.searchParams.set('timePeriod', timePeriod);
-  url.searchParams.set('interval', interval);
+  url.searchParams.set('interval', wsInterval);
   url.searchParams.set('vsCurrency', currency);
 
   const response = await fetch(url.toString(), { signal });

@@ -383,9 +383,7 @@ export const useTokenPrice = ({
     historicalPricesApiMs,
     exchangeRateApiMs,
     spotMarketData: spotQuery.data?.marketData,
-    pricePercentChange1d: Number.isFinite(pricePercentChange1d)
-      ? pricePercentChange1d
-      : undefined,
+    pricePercentChange1d,
   };
 };
 
