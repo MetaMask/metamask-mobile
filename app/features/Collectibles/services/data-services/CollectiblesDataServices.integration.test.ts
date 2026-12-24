@@ -56,7 +56,7 @@ describe('Collectibles data service integration', () => {
 
   it('refreshes Epic intervals through the Messenger query bridge on invalidation', async () => {
     const { ui, collectiblesApi } = setup();
-    const request = { packType: 'pack_partner:pokemon_25', limit: 20 };
+    const request = { packType: 'pack_partner:pokemon_25', limit: 2 };
     const key = collectiblesQueryKeys.api(
       'getPackTypeEpicIntervals',
       'devnet:public',

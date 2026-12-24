@@ -1,6 +1,6 @@
+import type { OpenedPack, Page } from './CollectiblesApi.types';
 import { MockCollectiblesApiClient } from './MockCollectiblesApiClient';
 import fixture from './fixtures/devnet.json';
-import walletCards from './fixtures/walletCards.json';
 
 describe('MockCollectiblesApiClient', () => {
   it('provides at least fifteen distinct packs for catalogue screens', async () => {
@@ -65,7 +65,9 @@ describe('MockCollectiblesApiClient', () => {
 
   it('returns the matching wallet card from getCard', async () => {
     const api = new MockCollectiblesApiClient();
-    const walletCard = walletCards.items[0];
+    const {
+      items: [walletCard],
+    } = await api.getWalletCards();
 
     const detail = await api.getCard(walletCard.cardId);
 
@@ -84,19 +86,23 @@ describe('MockCollectiblesApiClient', () => {
     );
   });
 
-  it('leaves the icon URL unset for categories with unpublished artwork', async () => {
-    const api = new MockCollectiblesApiClient();
+  it.each(['anime', 'dragon-ball-z', 'soccer', 'others'])(
+    'provides a published preview SVG for %s',
+    async (id) => {
+      const api = new MockCollectiblesApiClient();
 
-    const { categories } = await api.getCategories();
+      const { categories } = await api.getCategories();
 
-    expect(categories).toEqual(
-      expect.arrayContaining(
-        ['anime', 'dragon-ball-z', 'soccer', 'others'].map((id) =>
-          expect.objectContaining({ id, iconUrl: null }),
+      expect(
+        categories.find((category) => category.id === id)?.iconUrl,
+      ).toMatch(
+        new RegExp(
+          `^https://raw\\.githubusercontent\\.com/MetaMask/metamask-mobile/[a-f0-9]{40}/assets/collectibles/packCategoryIcons/${id}\\.svg$`,
+          'u',
         ),
-      ),
-    );
-  });
+      );
+    },
+  );
 
   it.each(fixture.openedPacks)(
     'returns the opened card for $card.name',
@@ -150,8 +156,325 @@ describe('MockCollectiblesApiClient', () => {
       const packs = await api.getPacks({ sort });
 
       if (paginated)
-        expect(packs).toEqual({ items: expect.any(Array), nextCursor: null });
+        expect(packs).toEqual({
+          items: expect.any(Array),
+          nextCursor: expect.any(String),
+        });
       else expect(packs).toEqual(expect.any(Array));
     },
   );
+});
+
+describe('Collectibles preview scenarios', () => {
+  it('covers both sides of the trending badge threshold in sales order', async () => {
+    const api = new MockCollectiblesApiClient();
+
+    const { items } = await api.getPackTypes({
+      sort: 'openedCount',
+      order: 'desc',
+    });
+
+    expect(items.slice(0, 5).map((item) => item.stats.openedCount)).toEqual([
+      56432, 32981, 25730, 20000, 19999,
+    ]);
+  });
+
+  it('ranks volume independently of the number of openings', async () => {
+    const api = new MockCollectiblesApiClient();
+
+    const { items } = await api.getPackTypes({ sort: 'volume' });
+
+    expect(items[0].pack.code).toBe('onepiece_50');
+  });
+
+  it('filters category and name before sorting prices', async () => {
+    const api = new MockCollectiblesApiClient();
+
+    const { items } = await api.getPackTypes({
+      category: 'pokemon',
+      text: 'pokémon',
+      sort: 'price',
+      order: 'asc',
+    });
+
+    expect(items.map((item) => item.pack.code)).toEqual([
+      'pokemon_25',
+      'pokemon_50',
+      'pokemon_100',
+      'pokemon_250',
+      'pokemon_500',
+      'pokemon_1000',
+    ]);
+  });
+
+  it('returns the same buyback offers in collection and card detail', async () => {
+    const api = new MockCollectiblesApiClient();
+    const { items } = await api.getWalletCards();
+    const eligible = items.filter(
+      (card) => card.buyback?.status === 'available',
+    );
+
+    const details = await Promise.all(
+      eligible.map(async ({ cardId }) => api.getCard(cardId)),
+    );
+
+    expect(details).toEqual(eligible);
+  });
+
+  it('exposes six positive, unexpired buyback offers', async () => {
+    const api = new MockCollectiblesApiClient();
+
+    const { items, asOf } = await api.getWalletCards();
+    const eligible = items.filter(
+      (card) => card.buyback?.status === 'available',
+    );
+
+    expect(eligible).toHaveLength(6);
+    for (const card of eligible) {
+      expect(Number(card.buyback?.amount)).toBeGreaterThan(0);
+      expect(card.buyback?.expiresAt).toBeGreaterThan(Date.parse(asOf));
+    }
+  });
+
+  it('includes all buyback statuses in the collection', async () => {
+    const api = new MockCollectiblesApiClient();
+
+    const { items } = await api.getWalletCards();
+
+    expect(new Set(items.map((card) => card.buyback?.status))).toEqual(
+      new Set(['available', 'unknown', 'unavailable']),
+    );
+  });
+
+  describe('Just Opened', () => {
+    const request = { sort: 'openedAt' } as const;
+
+    async function readPage(
+      api: MockCollectiblesApiClient,
+      cursor?: string,
+    ): Promise<Page<OpenedPack>> {
+      const result = await api.getPacks({ ...request, cursor });
+      if (Array.isArray(result)) throw new Error('Expected paginated openings');
+      return result;
+    }
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('starts with 20 distinct pulls', async () => {
+      const api = new MockCollectiblesApiClient();
+
+      const first = await readPage(api);
+
+      expect(new Set(first.items.map(({ packId }) => packId)).size).toBe(20);
+    });
+
+    it('releases one pull every five seconds in newest-first order', async () => {
+      const api = new MockCollectiblesApiClient();
+      const first = await readPage(api);
+
+      for (let count = 1; count <= fixture.openedPacks.length; count += 1) {
+        jest.advanceTimersByTime(5000);
+        const refreshed = await readPage(api);
+        expect(
+          refreshed.items.slice(0, count + 1).map(({ packId }) => packId),
+        ).toEqual([
+          ...fixture.openedPacks
+            .slice(0, count)
+            .reverse()
+            .map(({ packId }) => packId),
+          first.items[0].packId,
+        ]);
+      }
+    });
+
+    it('continues from the previous cursor after polling adds new pulls', async () => {
+      const api = new MockCollectiblesApiClient();
+      const first = await readPage(api);
+      if (first.nextCursor === null) throw new Error('Expected a cursor');
+      const next = await readPage(api, first.nextCursor);
+
+      jest.advanceTimersByTime(15000);
+      const refreshed = await readPage(api, first.nextCursor);
+
+      expect(
+        next.items[0].opening.occurredAt < first.items[19].opening.occurredAt,
+      ).toBe(true);
+      expect(refreshed).toEqual(next);
+    });
+  });
+
+  describe('wallet opening', () => {
+    const request = {
+      account: { namespace: 'solana', address: 'viewer' },
+      limit: 1,
+    } as const;
+
+    it('returns the same pack through the detail endpoint', async () => {
+      const api = new MockCollectiblesApiClient();
+      const {
+        items: [pack],
+      } = await api.getWalletPacks(request);
+
+      const detail = await api.getPack({ packId: pack.packId });
+
+      expect(detail).toEqual(pack);
+    });
+
+    it('reports the wallet opening in the card stats', async () => {
+      const api = new MockCollectiblesApiClient();
+      const {
+        items: [pack],
+      } = await api.getWalletPacks(request);
+
+      const stats = await api.getCardStats({ cardId: pack.card?.cardId ?? '' });
+
+      expect(stats.lastOpening?.packId).toBe(pack.packId);
+    });
+
+    it('returns an opened receipt with the wallet card ID', async () => {
+      const api = new MockCollectiblesApiClient();
+      const {
+        items: [pack],
+      } = await api.getWalletPacks(request);
+
+      const receipt = await api.open(pack.packId);
+
+      expect(receipt).toMatchObject({
+        status: 'opened',
+        cardId: pack.card?.cardId,
+      });
+    });
+  });
+
+  it('ranks Greatest Hits by insured value within the selected rarity', async () => {
+    const api = new MockCollectiblesApiClient();
+
+    const hits = await api.getPacks({
+      sort: 'insuredValue',
+      rarity: 'epic',
+      limit: 3,
+      window: '30d',
+    });
+    if (!Array.isArray(hits)) throw new Error('Expected ranked hits');
+
+    expect(hits.map((item) => item.card.rarity)).toEqual([
+      'epic',
+      'epic',
+      'epic',
+    ]);
+    const values = hits.map((item) => Number(item.card.insuredValue));
+    expect(values).toEqual([...values].sort((a, b) => b - a));
+  });
+
+  it('starts the interval chart at the current pack counter', async () => {
+    const api = new MockCollectiblesApiClient();
+    const request = { packType: 'pack_partner:pokemon_25' };
+
+    const { items } = await api.getPackTypeEpicIntervals(request);
+    const stats = await api.getPackTypeStats(request);
+
+    expect(items).toHaveLength(20);
+    expect(items[0]).toMatchObject({
+      status: 'ongoing',
+      pullCount: stats.pulledSinceLastEpic,
+    });
+    expect(items[1].endPackId).toBe(items[0].startPackId);
+  });
+
+  it('paginates the sports pool without exposing an owner offer', async () => {
+    const api = new MockCollectiblesApiClient();
+    const packType = 'pack_partner:sports_25';
+
+    const first = await api.getPackTypeCards(packType, undefined, 2);
+    const second = await api.getPackTypeCards(
+      packType,
+      first.nextCursor ?? undefined,
+      2,
+    );
+
+    expect(first.items).toHaveLength(2);
+    expect(second.items[0].cardId).not.toBe(first.items[0].cardId);
+    expect(first.items[0].buyback).toBeUndefined();
+  });
+
+  describe('wallet buyback history', () => {
+    const request = {
+      account: { namespace: 'solana', address: 'viewer' },
+      status: 'bought_back',
+    } as const;
+
+    it('agrees with the buyback totals in the wallet stats', async () => {
+      const api = new MockCollectiblesApiClient();
+      const stats = await api.getWalletStats();
+
+      const { items } = await api.getWalletPacks(request);
+
+      expect(items.map((pack) => pack.buyback?.amount)).toEqual(
+        stats.buybackAmounts.map(({ amount }) => amount),
+      );
+      expect(items).toHaveLength(stats.buybackCount);
+    });
+
+    it('excludes the sold card from the current collection', async () => {
+      const api = new MockCollectiblesApiClient();
+      const {
+        items: [soldPack],
+      } = await api.getWalletPacks(request);
+
+      const wallet = await api.getWalletCards();
+
+      expect(wallet.items.map(({ cardId }) => cardId)).not.toContain(
+        soldPack.card?.cardId,
+      );
+    });
+  });
+
+  it('returns unlocked and locked species by generation', async () => {
+    const api = new MockCollectiblesApiClient();
+
+    const dex = await api.getWalletsPokedex({ accounts: [], generation: 1 });
+    const summary = await api.getWalletsStats();
+
+    expect(dex.completedCount).toBe(summary.pokedexCompletedCount);
+    expect(dex.entries.map((entry) => entry.unlocked)).toEqual([false, true]);
+  });
+
+  it('ranks wallets by Epic count', async () => {
+    const api = new MockCollectiblesApiClient();
+
+    const { items } = await api.getWalletLeaderboard({
+      sort: 'epic',
+      limit: 2,
+    });
+
+    expect(items.map((item) => item.score)).toEqual(['12', '7']);
+  });
+
+  it('keeps recovery empty for unknown operations', async () => {
+    const api = new MockCollectiblesApiClient();
+
+    const pending = await api.transactions();
+    const opening = await api.opening('missing');
+
+    expect(pending.items).toEqual([]);
+    expect(opening).toEqual({ packId: 'missing', status: 'pending' });
+  });
+
+  it('filters wallet cards by both category and name', async () => {
+    const api = new MockCollectiblesApiClient();
+
+    const { items } = await api.getWalletCards('viewer', undefined, {
+      category: 'pokemon',
+      text: 'pikachu',
+    });
+
+    expect(items).toHaveLength(1);
+    expect(items[0].name).toContain('Pikachu');
+  });
 });
