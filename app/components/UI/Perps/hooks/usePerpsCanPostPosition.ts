@@ -7,10 +7,10 @@ import {
   type Position,
 } from '@metamask/perps-controller';
 import type { Position as SocialPosition } from '@metamask/social-controllers';
+import { resolveSocialProfileId } from '#app/core/Social';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import Engine from '../../../../core/Engine';
 import { areAddressesEqual } from '../../../../util/address';
-import { resolveSocialProfileId } from '../../../../util/social/getSocialProfileId';
 import {
   useNetworkTier,
   type NetworkTier,

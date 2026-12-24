@@ -138,6 +138,7 @@ import { getProfileMetricsServiceMessenger } from './profile-metrics-service-mes
 import { getProofOfOwnershipServiceMessenger } from './proof-of-ownership-service-messenger';
 import { getAiDigestControllerMessenger } from './ai-digest-controller-messenger';
 import { getSocialServiceMessenger } from './social-service-messenger';
+import { getSocialDataServiceMessenger } from './social-data-service-messenger';
 import { getSocialRealtimeServiceMessenger } from './social-realtime-service-messenger';
 import { getSocialControllerMessenger } from './social-controller-messenger';
 import { getProfileServiceMessenger } from './profile-service-messenger';
@@ -463,6 +464,10 @@ export const MESSENGER_FACTORIES = {
   },
   SocialService: {
     getMessenger: getSocialServiceMessenger,
+    getInitMessenger: noop,
+  },
+  SocialDataService: {
+    getMessenger: getSocialDataServiceMessenger,
     getInitMessenger: noop,
   },
   SocialRealtimeService: {

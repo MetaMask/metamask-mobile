@@ -152,12 +152,13 @@ describe('Engine', () => {
     await EngineClass.instance?.destroyEngineInstance();
   });
 
-  it('registers the stateless Collectibles services on the Engine messenger', async () => {
+  it('registers the stateless Collectibles and Social services on the Engine messenger', async () => {
     const engine = Engine.init(TEST_ANALYTICS_ID, {});
 
     for (const name of [
       'CollectiblesApiDataService',
       'CollectiblesSocialApiDataService',
+      'SocialDataService',
     ] as const) {
       expect(engine.context[name].name).toBe(name);
       expect(DATA_SERVICES).toContain(name);
