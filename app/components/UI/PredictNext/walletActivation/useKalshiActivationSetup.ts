@@ -22,19 +22,18 @@ export interface KalshiActivationSetup {
   accountName?: string;
 }
 
+type ActivationSetupResult =
+  | { status: 'loading' }
+  | { status: 'unavailable'; retry?: () => void }
+  | { status: 'ready'; setup: KalshiActivationSetup };
+
 /**
  * What the activation card needs to run the wallet activation: the client, the
  * address to register and the payout destination mode. It needs a signed-in,
- * unlocked user and a resolved payout environment, so it is `undefined` until
- * Account Readiness can tell the account is set up and the environment is
- * known. Home and the verified banner share it, so the card and the banner it
- * replaces agree on when the card can show.
- *
- * @returns The activation's setup data, or `undefined` while it is unknown.
+ * unlocked user and a resolved payout environment. Only a failed catalog
+ * request offers a retry. Missing account data cannot be fixed by a refetch.
  */
-export const useKalshiActivationSetup = ():
-  | KalshiActivationSetup
-  | undefined => {
+export const useKalshiActivationSetup = (): ActivationSetupResult => {
   const config = useSelector(selectPredictConfig);
   const signedIn = useSelector(selectIsSignedIn);
   const unlocked = useSelector(selectIsUnlocked);
@@ -62,14 +61,20 @@ export const useKalshiActivationSetup = ():
     () => (enabled ? createKalshiActivationClient() : undefined),
     [enabled],
   );
+  if (destination.status !== 'ready') {
+    return destination;
+  }
   if (!client || !walletAddress || !mode) {
-    return undefined;
+    return { status: 'unavailable' };
   }
   return {
-    client,
-    walletAddress,
-    mode,
-    accountName:
-      mode.kind === 'production' ? account?.metadata.name : undefined,
+    status: 'ready',
+    setup: {
+      client,
+      walletAddress,
+      mode,
+      accountName:
+        mode.kind === 'production' ? account?.metadata.name : undefined,
+    },
   };
 };

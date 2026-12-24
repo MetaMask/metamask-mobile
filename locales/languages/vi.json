@@ -10737,7 +10737,6 @@
       "lifetime": "Trọn đời",
       "projected_in_1_year": "Dự kiến sau 1 năm",
       "projection_disclaimer": "Dựa trên số dư và APY hiện tại",
-      "payouts_disclaimer": "Tiền lãi được cộng dồn hằng ngày và trả bằng MetaMask USD",
       "chart_bucket_accessibility_label": "{{date}}, {{amount}}",
       "chart_bucket_unavailable_accessibility_label": "{{date}}, không có dữ liệu",
       "add_funds": "Nạp tiền",
@@ -11020,9 +11019,7 @@
       "how_it_works_title": "Cách hoạt động",
       "how_it_works_body": "Tiền lãi được cộng vào số dư theo thời gian thực, rồi tiếp tục sinh lời theo cơ chế lãi kép.",
       "why_it_changes_title": "Vì sao APY thay đổi",
-      "why_it_changes_body": "APY có thể thay đổi và không được đảm bảo. Mức APY tăng giảm theo nhu cầu vay.",
       "where_it_comes_from_title": "Lợi suất đến từ đâu",
-      "where_it_comes_from_body": "Số tiền của bạn được chuyển vào một kho tài sản DeFi để cho vay trên các thị trường đã có chỗ đứng. Veda quản lý kho tài sản này và Steakhouse Financial giám sát rủi ro của kho.",
       "paragraph_3": "Khi bạn liên kết MetaMask Card, các giao dịch mua sẽ được khấu trừ từ số dư này.",
       "paragraph_4": "Money Account được hỗ trợ bởi Monad.",
       "learn_more": "Tìm hiểu thêm"
@@ -11139,7 +11136,6 @@
     "how_it_works_page": {
       "header_title": "Tài chính",
       "section_title": "Cách hoạt động",
-      "description_1": "Nạp mUSD vào Money Account của bạn và tự động sinh lời lên đến {{percentage}}% APY (có thể thay đổi). Tiền sẽ được đưa vào một kho DeFi do Veda quản lý và được giám sát rủi ro bởi Steakhouse Financial. Mức lợi suất được tạo ra từ các nền tảng DeFi bên thứ ba triển khai vốn vào các giao thức chuỗi khối. Không cần ký gửi, không cần nhận, không bị khóa tài sản.",
       "description_2": "Số dư Tài chính của bạn là số dư để chi tiêu. Liên kết Thẻ MetaMask để chi tiêu tại hơn 150 triệu cửa hàng trên toàn cầu. Tiền của bạn vẫn sinh lời cho đến thời điểm bạn sử dụng.",
       "description_3": "Money Account được hỗ trợ bởi Monad.",
       "faq_title": "Câu hỏi thường gặp",
@@ -11161,7 +11157,6 @@
       "faq_a5": "Lãi suất APY lên đến {{percentage}}%. Lãi suất này có thể thay đổi và biến động theo điều kiện thị trường. Lãi suất hiện tại luôn được hiển thị trong Money Account.",
       "faq_a5_no_apy": "Lãi suất có thể thay đổi và biến động theo điều kiện thị trường. Lãi suất hiện tại luôn được hiển thị trong Money Account.",
       "faq_q6": "Lợi suất đến từ đâu?",
-      "faq_a6": "Khi bạn nạp tiền, số tiền của bạn sẽ được phân bổ vào các giao thức DeFi uy tín như Aave và Morpho, nơi tạo lợi nhuận từ các hoạt động kinh tế thực. Sau đó, các khoản lợi nhuận này sẽ được chuyển đến bạn dưới dạng APY.\n\nMột nhà cung cấp dịch vụ bên thứ ba là Steakhouse Financial sẽ giám sát việc phân bổ tiền trong các giao thức. Veda, một nhà cung cấp hạ tầng bên thứ ba, sẽ triển khai và duy trì các hợp đồng thông minh của kho tài sản giữ tiền của bạn.\n\nKhoản lợi nhuận này không phải là tiền lãi do MetaMask hoặc đơn vị phát hành mUSD chi trả. Đây là lợi nhuận trên chuỗi được tạo ra từ các vị thế trong các giao thức DeFi của bên thứ ba.",
       "faq_q7": "Tôi có thể nạp những token nào vào Money Account?",
       "faq_a7": "Bạn có thể nạp các đồng ổn định và aToken sau đây vào Money Account của mình mà không mất phí chuyển đổi:\n\n{{tokenBullets}}\n\nBạn có thể nạp tất cả các token EVM khác vào Money Account, nhưng có thể phải trả phí tiêu chuẩn. Bạn cũng có thể nạp tiền vào Money Account bằng thẻ ghi nợ, thẻ tín dụng, tài khoản ngân hàng, PayPal, Apple Pay hoặc Google Pay.\n\nLưu ý: Hạn mức ban đầu là $100.000 cho mỗi token để đảm bảo thanh khoản.",
       "faq_q8": "Tôi có thể rút tiền khỏi MetaMask Money Account bất cứ lúc nào không?",
@@ -11547,7 +11542,6 @@
       "network_fee": "Phí mạng",
       "bridge_fee": "Phí nhà cung cấp cầu nối",
       "provider_fee": "Phí nhà cung cấp",
-      "lighter_fee": "Phí Lighter",
       "sending": "Đang gửi"
     },
     "title": {
@@ -11725,9 +11719,7 @@
         "how_it_works_title": "Cách hoạt động",
         "how_it_works_body": "Tiền lãi được cộng vào số dư theo thời gian thực, rồi tiếp tục sinh lời theo cơ chế lãi kép.",
         "why_it_changes_title": "Vì sao APY thay đổi",
-        "why_it_changes_body": "APY có thể thay đổi và không được đảm bảo. Mức APY tăng giảm theo nhu cầu vay.",
-        "where_it_comes_from_title": "Lợi suất đến từ đâu",
-        "where_it_comes_from_body": "Số tiền của bạn được chuyển vào một kho tài sản DeFi để cho vay trên các thị trường đã có chỗ đứng. Veda quản lý kho tài sản này và Steakhouse Financial giám sát rủi ro của kho."
+        "where_it_comes_from_title": "Lợi suất đến từ đâu"
       },
       "musd_info_sheet": {
         "title": "Bạn sẽ nhận được {{amount}} MetaMask USD",

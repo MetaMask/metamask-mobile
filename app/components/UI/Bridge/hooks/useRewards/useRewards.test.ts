@@ -4,7 +4,8 @@ import { createBridgeTestState } from '../../testUtils';
 import { getUsdPricePerToken, useRewards } from './useRewards';
 import Engine from '../../../../../core/Engine';
 import { waitFor } from '@testing-library/react-native';
-import { CaipAssetType, Hex } from '@metamask/utils';
+import { CaipAssetType } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import {
   validateQuoteResponseV1,
   QuoteMetadata,

@@ -57,8 +57,6 @@ const newOverrides = [
       // wipe, and later runs silently execute the wrong platform's tests no
       // matter what TEST_OS they export.
       'tests/component-view/platform.ts',
-      'app/components/UI/Collectibles/providers/pack-partner/constants/environment.ts',
-      'app/components/UI/Collectibles/providers/pack-partner/constants/environment.test.ts',
       'app/components/UI/Earn/selectors/featureFlags/index.ts',
       'app/components/UI/Money/selectors/featureFlags.ts',
       'app/components/UI/Money/selectors/featureFlags.test.ts',
@@ -134,6 +132,13 @@ const newOverrides = [
       // iOS Hermes liveness probe reads HERMES_CDP_ORIGIN at runtime
       'tests/llm-workflow/ios/hermes-health.ts',
       'app/core/apiEnv.ts',
+      // Predict cluster and onboarding lane resolve MM_API_ENV at call time.
+      'app/components/UI/PredictNext/adapters/remote/KalshiOnboardingClient.test.ts',
+      'app/components/UI/PredictNext/adapters/remote/kalshiOnboardingSigner.ts',
+      'app/components/UI/PredictNext/adapters/remote/kalshiOnboardingSigner.test.ts',
+      'app/components/UI/PredictNext/auth/venueSigningProfiles.ts',
+      'app/components/UI/PredictNext/auth/venueSigningProfiles.defaultResolver.test.ts',
+      'app/components/UI/PredictNext/config/predictClusterUrls.ts',
       'app/core/Engine/controllers/sentinel-api-service-init.test.ts',
       'app/core/coreBackendApiUrls.ts',
       'app/core/coreBackendApiUrls.test.ts',

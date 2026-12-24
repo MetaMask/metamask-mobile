@@ -16,7 +16,7 @@ let mockAccounts = [
 let mockDestination:
   | { status: 'ready'; mode: Record<string, unknown> }
   | { status: 'loading' }
-  | { status: 'error' } = {
+  | { status: 'unavailable'; reason: 'error'; retry: () => void } = {
   status: 'ready',
   mode: { kind: 'demo', address: '0xdemo', network: 'base' },
 };
@@ -68,10 +68,13 @@ describe('useKalshiActivationSetup', () => {
     const { result } = renderHook(() => useKalshiActivationSetup());
 
     expect(result.current).toEqual({
-      client: mockClient,
-      walletAddress: '0xdemo',
-      mode: { kind: 'demo', address: '0xdemo', network: 'base' },
-      accountName: undefined,
+      status: 'ready',
+      setup: {
+        client: mockClient,
+        walletAddress: '0xdemo',
+        mode: { kind: 'demo', address: '0xdemo', network: 'base' },
+        accountName: undefined,
+      },
     });
   });
 
@@ -83,22 +86,33 @@ describe('useKalshiActivationSetup', () => {
 
     const { result } = renderHook(() => useKalshiActivationSetup());
 
-    expect(result.current?.walletAddress).toBe(toChecksumHexAddress('0xABC'));
-    expect(result.current?.accountName).toBe('Main');
+    expect(result.current).toMatchObject({
+      status: 'ready',
+      setup: {
+        walletAddress: toChecksumHexAddress('0xABC'),
+        accountName: 'Main',
+      },
+    });
   });
+
+  it.each([
+    { status: 'loading' },
+    { status: 'unavailable', reason: 'error', retry: jest.fn() },
+  ] as const)(
+    'preserves the payout destination state while $status',
+    (destination) => {
+      mockDestination = destination;
+
+      const { result } = renderHook(() => useKalshiActivationSetup());
+
+      expect(result.current).toEqual(destination);
+    },
+  );
 
   const unavailableCases: [string, () => void][] = [
     ['signed out', () => (mockSignedIn = false)],
     ['locked', () => (mockUnlocked = false)],
     ['without an auth profile', () => (mockProfile = undefined)],
-    [
-      'before the payout environment is known',
-      () => (mockDestination = { status: 'loading' }),
-    ],
-    [
-      'when the payout environment failed',
-      () => (mockDestination = { status: 'error' }),
-    ],
     [
       'without a matching account',
       () => {
@@ -111,28 +125,34 @@ describe('useKalshiActivationSetup', () => {
     ],
   ];
 
-  it.each(unavailableCases)('stays undefined when %s', (_label, arrange) => {
-    arrange();
+  it.each(unavailableCases)(
+    'reports unavailable when %s',
+    (_label, arrange) => {
+      arrange();
 
-    const { result } = renderHook(() => useKalshiActivationSetup());
+      const { result } = renderHook(() => useKalshiActivationSetup());
 
-    expect(result.current).toBeUndefined();
-  });
+      expect(result.current).toEqual({ status: 'unavailable' });
+    },
+  );
 
   it('keeps the one client across re-renders, and creates it once ready', () => {
     mockSignedIn = false;
     const { result, rerender } = renderHook(() => useKalshiActivationSetup());
-    expect(result.current).toBeUndefined();
+    expect(result.current.status).toBe('unavailable');
     expect(mockCreateClient).not.toHaveBeenCalled();
 
     mockSignedIn = true;
     rerender(undefined);
 
-    const client = result.current?.client;
+    const client =
+      result.current.status === 'ready' && result.current.setup.client;
     rerender(undefined);
 
     expect(client).toBe(mockClient);
-    expect(result.current?.client).toBe(client);
+    expect(
+      result.current.status === 'ready' && result.current.setup.client,
+    ).toBe(client);
     expect(mockCreateClient).toHaveBeenCalledTimes(1);
   });
 });

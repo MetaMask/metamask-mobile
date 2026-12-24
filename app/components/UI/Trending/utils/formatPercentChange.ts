@@ -1,9 +1,17 @@
 import { TextColor } from '@metamask/design-system-react-native';
+import { formatSignedPercent } from '../../AssetOverview/Price/liveBalanceFormat';
 
 interface PercentChangeResult {
   changeLabel: string | undefined;
   changeTextColor: TextColor;
 }
+
+const getChangeTextColor = (n: number): TextColor => {
+  if (n === 0) {
+    return TextColor.TextAlternative;
+  }
+  return n > 0 ? TextColor.SuccessDefault : TextColor.ErrorDefault;
+};
 
 /**
  * Formats a raw percent-change value into a display label and semantic color.
@@ -24,15 +32,8 @@ export function formatPercentChange(
     };
   }
 
-  if (n === 0) {
-    return {
-      changeLabel: '0.00%',
-      changeTextColor: TextColor.TextAlternative,
-    };
-  }
-
   return {
-    changeLabel: `${n > 0 ? '+' : ''}${n.toFixed(2)}%`,
-    changeTextColor: n > 0 ? TextColor.SuccessDefault : TextColor.ErrorDefault,
+    changeLabel: formatSignedPercent(n),
+    changeTextColor: getChangeTextColor(n),
   };
 }

@@ -1,6 +1,7 @@
 // eslint-disable-next-line import-x/no-namespace
 import * as remoteFeatureFlagModule from '../../../../util/remoteFeatureFlag';
 import {
+  DEFAULT_MONEY_EARNINGS_TAB_VISIBILITY_CONFIG,
   selectMoneyAccountDebugEnabledFlag,
   selectMoneyAccountStatusPageEnabled,
   selectMoneyEnableActivityDetailsFlag,
@@ -11,6 +12,7 @@ import {
   selectMoneyEnableMfaFlag,
   selectMoneyHubEnabledFlag,
   selectMoneyEarningSectionEnabledFlag,
+  selectIsMoneySrpBackUpBannerEnabled,
   selectIsMoneyEarningsHistoryEnabledFlag,
   selectIsMoneyDepositBrazeCampaignEnabledFlag,
   selectMoneyDepositMinBalance,
@@ -24,6 +26,7 @@ import {
   selectMoneyCardFlipAnimationEnabledFlag,
   selectMoneyCardTiltAnimationEnabledFlag,
   selectMoneyParallaxAnimationEnabledFlag,
+  selectMoneyEarningsTabVisibilityConfig,
   selectMoneyVaultApyRemoteConfig,
   selectIsMoneyAssetOverviewBalanceCtaEnabledFlag,
   selectIsMoneyAssetOverviewFooterCtaEnabledFlag,
@@ -32,6 +35,7 @@ import {
   selectMoneyDepositCtaTokenAddresses,
 } from './featureFlags';
 import { DEFAULT_MONEY_CARD_ACTIVITY_CASHBACK_MULTISEND_CONTRACTS } from '../utils/accountsApi';
+import Logger from '../../../../util/Logger';
 
 jest.mock('../../../../core/Engine', () => ({
   context: {},
@@ -767,6 +771,67 @@ describe('selectMoneyEarningSectionEnabledFlag', () => {
   });
 });
 
+describe('selectIsMoneySrpBackUpBannerEnabled', () => {
+  const originalEnv = process.env;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env = { ...originalEnv };
+  });
+
+  afterEach(() => {
+    process.env = originalEnv;
+  });
+
+  it('returns true when the remote flag is enabled for the current version', () => {
+    mockedValidate.mockReturnValue(true);
+    const state = createState({
+      moneyAccountMoneySrpBackUpBannerEnabled: {
+        enabled: true,
+        minimumVersion: '0.0.0',
+      },
+    });
+
+    const result = selectIsMoneySrpBackUpBannerEnabled(state as never);
+
+    expect(result).toBe(true);
+  });
+
+  it('returns false when the remote flag is disabled', () => {
+    mockedValidate.mockReturnValue(false);
+    const state = createState({
+      moneyAccountMoneySrpBackUpBannerEnabled: {
+        enabled: false,
+        minimumVersion: '0.0.0',
+      },
+    });
+
+    const result = selectIsMoneySrpBackUpBannerEnabled(state as never);
+
+    expect(result).toBe(false);
+  });
+
+  it('uses the enabled local fallback when the remote flag is unavailable', () => {
+    mockedValidate.mockReturnValue(undefined);
+    process.env.MM_MONEY_SRP_BACKUP_BANNER_ENABLED = 'true';
+    const state = createState({ _unique: 'srp-banner-local-enabled' });
+
+    const result = selectIsMoneySrpBackUpBannerEnabled(state as never);
+
+    expect(result).toBe(true);
+  });
+
+  it('returns false when remote and local flags are unavailable', () => {
+    mockedValidate.mockReturnValue(undefined);
+    delete process.env.MM_MONEY_SRP_BACKUP_BANNER_ENABLED;
+    const state = createState({ _unique: 'srp-banner-no-local-flag' });
+
+    const result = selectIsMoneySrpBackUpBannerEnabled(state as never);
+
+    expect(result).toBe(false);
+  });
+});
+
 describe('selectIsMoneyEarningsHistoryEnabledFlag', () => {
   const originalEnv = process.env;
 
@@ -1402,6 +1467,100 @@ describe('selectMoneyParallaxAnimationEnabledFlag', () => {
     const result = selectMoneyParallaxAnimationEnabledFlag(state as never);
 
     expect(result).toBe(false);
+  });
+});
+
+describe('selectMoneyEarningsTabVisibilityConfig', () => {
+  it('returns standard and premium tab visibility from remote config', () => {
+    const config = {
+      standard: {
+        earnings: true,
+        apy: false,
+        allocation: true,
+      },
+      premium: {
+        earnings: false,
+        apy: true,
+        allocation: false,
+      },
+    };
+    const state = createState({
+      earnMoneyEarningsTabVisibility: config,
+    });
+
+    const result = selectMoneyEarningsTabVisibilityConfig(state as never);
+
+    expect(result).toEqual(config);
+  });
+
+  it('shows all tabs when remote config is absent', () => {
+    const state = createState();
+
+    const result = selectMoneyEarningsTabVisibilityConfig(state as never);
+
+    expect(result).toBe(DEFAULT_MONEY_EARNINGS_TAB_VISIBILITY_CONFIG);
+  });
+
+  it('falls back to all tabs when a vault config disables every tab', () => {
+    const loggerErrorSpy = jest
+      .spyOn(Logger, 'error')
+      .mockImplementation(() => undefined);
+    const state = createState({
+      earnMoneyEarningsTabVisibility: {
+        standard: {
+          earnings: false,
+          apy: false,
+          allocation: false,
+        },
+        premium: {
+          earnings: true,
+          apy: true,
+          allocation: true,
+        },
+      },
+    });
+
+    const result = selectMoneyEarningsTabVisibilityConfig(state as never);
+
+    expect(result).toBe(DEFAULT_MONEY_EARNINGS_TAB_VISIBILITY_CONFIG);
+    expect(loggerErrorSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message:
+          'Invalid earnMoneyEarningsTabVisibility remote feature flag config',
+      }),
+    );
+    loggerErrorSpy.mockRestore();
+  });
+
+  it('reports malformed remote config and shows all tabs', () => {
+    const loggerErrorSpy = jest
+      .spyOn(Logger, 'error')
+      .mockImplementation(() => undefined);
+    const state = createState({
+      earnMoneyEarningsTabVisibility: {
+        standard: {
+          earnings: true,
+          apy: 'false',
+          allocation: true,
+        },
+        premium: {
+          earnings: true,
+          apy: true,
+          allocation: true,
+        },
+      },
+    });
+
+    const result = selectMoneyEarningsTabVisibilityConfig(state as never);
+
+    expect(result).toBe(DEFAULT_MONEY_EARNINGS_TAB_VISIBILITY_CONFIG);
+    expect(loggerErrorSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message:
+          'Invalid earnMoneyEarningsTabVisibility remote feature flag config',
+      }),
+    );
+    loggerErrorSpy.mockRestore();
   });
 });
 

@@ -1,4 +1,4 @@
-import { hasProperty, isObject } from '@metamask/utils';
+import { hasProperty, isObject } from '@metamask/type-utils';
 import migration29 from './029';
 import migration30 from './030';
 import { captureException } from '@sentry/react-native';

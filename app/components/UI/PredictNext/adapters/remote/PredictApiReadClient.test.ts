@@ -8,7 +8,7 @@ import type {
 } from '../../types';
 import { TemplateError } from '../../auth/signing/profileTemplates';
 import {
-  refreshVenueProfileAfterRefusal,
+  refreshVenueProfile,
   resolveVenueProfile,
 } from '../../auth/venueSigningProfiles';
 import {
@@ -32,7 +32,7 @@ jest.mock('../../../../../util/Logger', () => ({
 jest.mock('../../auth/venueSigningProfiles', () => ({
   VENUE_READ_HEADER: 'venue-read',
   resolveVenueProfile: jest.fn().mockResolvedValue({}),
-  refreshVenueProfileAfterRefusal: jest.fn().mockResolvedValue(false),
+  refreshVenueProfile: jest.fn().mockResolvedValue(undefined),
   confirmVenueProfileVersion: jest.fn().mockResolvedValue(undefined),
 }));
 
@@ -117,7 +117,7 @@ describe('PredictApiReadClient', () => {
   beforeEach(() => {
     mockLoggerError.mockClear();
     jest.mocked(resolveVenueProfile).mockClear();
-    jest.mocked(refreshVenueProfileAfterRefusal).mockClear();
+    jest.mocked(refreshVenueProfile).mockClear();
     fetchMock = jest.fn();
     client = new PredictApiReadClient({
       baseUrl: 'https://predict.example/api/',
@@ -127,123 +127,6 @@ describe('PredictApiReadClient', () => {
       fetch: fetchMock,
       getBearerToken: async () => 'secret-token',
       signOperation: async () => SIGNED_OPERATION,
-    });
-  });
-
-  describe('getSigningProfile', () => {
-    it('requests the public endpoint without resolving a bearer token', async () => {
-      const getBearerToken = jest.fn().mockRejectedValue(new Error('locked'));
-      const profile = { id: 'kalshi-demo-signing', version: 1 };
-      fetchMock.mockResolvedValue(createResponse({ json: profile }));
-      client = new PredictApiReadClient({
-        baseUrl: 'https://predict.example/api/',
-        clientVersion: '7.0.0',
-        clientPlatform: 'ios',
-        getAnalyticsEnabled: () => false,
-        fetch: fetchMock,
-        getBearerToken,
-      });
-      const signal = new AbortController().signal;
-
-      await expect(
-        client.getSigningProfile(venueId, { signal }),
-      ).resolves.toEqual(profile);
-
-      expect(getBearerToken).not.toHaveBeenCalled();
-      expect(fetchMock).toHaveBeenCalledWith(
-        'https://predict.example/api/v1/venues/kalshi/signing-profile',
-        {
-          method: 'GET',
-          headers: {
-            Accept: 'application/json',
-            'x-metamask-clientproduct': 'metamask-mobile',
-            'x-metamask-clientversion': '7.0.0',
-            'x-metamask-clientplatform': 'ios',
-            'x-metamask-analyticsenabled': 'false',
-          },
-          signal,
-        },
-      );
-    });
-
-    it('encodes the venue as one path segment', async () => {
-      fetchMock.mockResolvedValue(
-        createResponse({ json: { id: 'kalshi-demo-signing', version: 1 } }),
-      );
-
-      await client.getSigningProfile('venue/one' as PredictVenueId);
-
-      expect(fetchMock).toHaveBeenCalledWith(
-        'https://predict.example/api/v1/venues/venue%2Fone/signing-profile',
-        expect.anything(),
-      );
-    });
-
-    it.each([1, Number.MAX_SAFE_INTEGER])(
-      'accepts positive safe integer version %s',
-      async (version) => {
-        const profile = { id: 'kalshi-demo-signing', version };
-        fetchMock.mockResolvedValue(createResponse({ json: profile }));
-
-        await expect(client.getSigningProfile(venueId)).resolves.toEqual(
-          profile,
-        );
-      },
-    );
-
-    it.each([
-      null,
-      [],
-      'profile',
-      {},
-      { id: 1, version: 1 },
-      { version: 1 },
-      { id: 'kalshi-demo-signing' },
-      ...[
-        0,
-        -1,
-        1.5,
-        Number.MAX_SAFE_INTEGER + 1,
-        NaN,
-        Infinity,
-        '1',
-        null,
-      ].map((version) => ({ id: 'kalshi-demo-signing', version })),
-    ])('rejects an invalid signing profile response %j', async (json) => {
-      fetchMock.mockResolvedValue(createResponse({ json }));
-
-      await expect(client.getSigningProfile(venueId)).rejects.toEqual(
-        new PredictHttpError(200),
-      );
-    });
-
-    it('rejects malformed JSON using the response status', async () => {
-      const response = createResponse();
-      jest.mocked(response.json).mockRejectedValue(new SyntaxError('invalid'));
-      fetchMock.mockResolvedValue(response);
-
-      await expect(client.getSigningProfile(venueId)).rejects.toEqual(
-        new PredictHttpError(200),
-      );
-    });
-
-    it('preserves HTTP error status and code', async () => {
-      fetchMock.mockResolvedValue(errorResponse(503, 'unavailable'));
-
-      await expect(client.getSigningProfile(venueId)).rejects.toMatchObject({
-        status: 503,
-        bodyCode: 'unavailable',
-      });
-    });
-
-    it('does not dispatch an aborted request', async () => {
-      const controller = new AbortController();
-      controller.abort();
-
-      await expect(
-        client.getSigningProfile(venueId, { signal: controller.signal }),
-      ).rejects.toMatchObject({ name: 'AbortError' });
-      expect(fetchMock).not.toHaveBeenCalled();
     });
   });
 
@@ -1420,7 +1303,7 @@ describe('PredictApiReadClient', () => {
         pinnedSigning,
       );
       expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(refreshVenueProfileAfterRefusal).toHaveBeenCalledTimes(1);
+      expect(refreshVenueProfile).toHaveBeenCalledTimes(1);
     });
 
     it('never re-posts a mutation after an ambiguous fetch failure', async () => {

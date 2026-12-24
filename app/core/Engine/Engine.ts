@@ -56,7 +56,8 @@ import {
 import { assetsControllerInit } from './controllers/assets-controller/assets-controller-init';
 import { AppStateWebSocketManager } from '../AppStateWebSocketManager';
 import { backupVault } from '../BackupVault';
-import { Hex, Json } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
+import { Json } from '@metamask/type-utils';
 import { providerErrors } from '@metamask/rpc-errors';
 import { captureException } from '@sentry/react-native';
 
@@ -116,7 +117,7 @@ import { predictControllerInit } from './controllers/predict-controller';
 import {
   collectiblesApiDataServiceInit,
   collectiblesSocialApiDataServiceInit,
-} from '../../components/UI/Collectibles/services/data-services/collectibles-data-services-init';
+} from '#app/features/Collectibles/services/data-services/collectibles-data-services-init';
 import { collectiblesControllerInit } from './controllers/collectibles-controller';
 import {
   predictLiveDataServiceInit,

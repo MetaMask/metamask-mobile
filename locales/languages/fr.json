@@ -10737,7 +10737,6 @@
       "lifetime": "À ce jour",
       "projected_in_1_year": "Prévisions sur 1 an",
       "projection_disclaimer": "Sur la base du solde actuel et du TRA",
-      "payouts_disclaimer": "Les intérêts sont calculés quotidiennement et versés en MetaMask USD",
       "chart_bucket_accessibility_label": "{{date}}, {{amount}}",
       "chart_bucket_unavailable_accessibility_label": "{{date}}, indisponible",
       "add_funds": "Ajouter des fonds",
@@ -11020,9 +11019,7 @@
       "how_it_works_title": "Comment ça marche ",
       "how_it_works_body": "Les intérêts générés sont ajoutés à votre solde en temps réel et sont composés, ce qui signifie que les intérêts sont réinvestis et génèrent ainsi des intérêts supplémentaires.",
       "why_it_changes_title": "Pourquoi ce taux varie-t-il ?",
-      "why_it_changes_body": "Le TRA est variable et n’est pas garanti. Il fluctue en fonction de la demande de crédit.",
       "where_it_comes_from_title": "D’où provient-il ?",
-      "where_it_comes_from_body": "Vos fonds sont placés dans un coffre-fort DeFi qui accorde des prêts sur des marchés établis. Veda gère ce coffre-fort, tandis que Steakhouse Financial en supervise les risques.",
       "paragraph_3": "Lorsque vous associez votre carte MetaMask Card, les achats seront déduits de ce solde.",
       "paragraph_4": "Le Money Account est propulsé par Monad.",
       "learn_more": "En savoir plus"
@@ -11139,7 +11136,6 @@
     "how_it_works_page": {
       "header_title": "Money",
       "section_title": "Comment ça marche ",
-      "description_1": "Ajoutez des mUSD sur votre Money Account et bénéficiez automatiquement d’un taux de rendement annuel pouvant atteindre {{percentage}} % (variable). Les fonds sont placés dans un coffre-fort DeFi, géré par Veda et surveillé par Steakhouse Financial. Le taux est généré par des plateformes DeFi tierces qui investissent les fonds dans des protocoles de la chaîne de blocs. Pas de staking, ni de demande de retrait, ni de période de blocage.",
       "description_2": "Le solde de votre compte Money correspond à votre solde disponible. Associez votre carte MetaMask Card pour effectuer des achats auprès de plus de 150 millions de commerçants dans le monde entier. Votre argent continue de générer des revenus jusqu’à ce que vous le dépensiez.",
       "description_3": "Le Money Account est propulsé par Monad.",
       "faq_title": "FAQ",
@@ -11161,7 +11157,6 @@
       "faq_a5": "Jusqu’à {{percentage}} % de rendement annuel. Ce taux est variable et évolue en fonction des conditions du marché. Le taux actuel est affiché sur votre Money Account.",
       "faq_a5_no_apy": "Le taux est variable et fluctue en fonction des conditions du marché. Le taux actuel est affiché sur votre Money Account.",
       "faq_q6": "D’où provient le rendement ?",
-      "faq_a6": "Lorsque vous déposez des fonds, ceux-ci sont placés dans des protocoles DeFi reconnus, tels qu’Aave et Morpho, où ils génèrent des rendements issus d’une activité économique réelle. Ces rendements vous sont ensuite versés sous forme de taux de rendement annuel.\n\nUn prestataire de services tiers, Steakhouse Financial, supervise la manière dont les fonds sont alloués au sein des protocoles. Veda, un fournisseur d’infrastructure tiers, déploie et gère les contrats intelligents du coffre-fort qui détiennent vos fonds.\n\nLes gains ne constituent pas des intérêts versés par MetaMask ou par l’émetteur de mUSD. Il s’agit des rendements générés par la chaîne de blocs grâce à des placements dans des protocoles DeFi tiers.",
       "faq_q7": "Quels jetons puis-je déposer sur mon Money Account ?",
       "faq_a7": "Vous pouvez déposer les stablecoins et aTokens suivants sur votre Money Account sans frais de conversion :\n\n{{tokenBullets}}\n\nTous les autres jetons EVM peuvent également être déposés sur le Money Account, mais des frais standard peuvent s’appliquer. Vous pouvez également approvisionner votre Money Account à l’aide d’une carte de débit, d’une carte de crédit ou d’un compte bancaire, PayPal, Apple Pay ou Google Pay.\n\nRemarque : un dépôt initial maximal de 100 000 $ par jeton est appliqué afin de garantir un niveau adéquat de liquidités.",
       "faq_q8": "Puis-je effectuer un retrait depuis mon MetaMask Money Account à tout moment ?",
@@ -11547,7 +11542,6 @@
       "network_fee": "Frais de réseau",
       "bridge_fee": "Frais du fournisseur de passerelles",
       "provider_fee": "Commission du fournisseur",
-      "lighter_fee": "Frais Lighter",
       "sending": "Envoi"
     },
     "title": {
@@ -11725,9 +11719,7 @@
         "how_it_works_title": "Comment ça marche ",
         "how_it_works_body": "Les intérêts générés sont ajoutés à votre solde en temps réel et sont composés, ce qui signifie que les intérêts sont réinvestis et génèrent ainsi des intérêts supplémentaires.",
         "why_it_changes_title": "Pourquoi ce taux varie-t-il ?",
-        "why_it_changes_body": "Le TRA est variable et n’est pas garanti. Il fluctue en fonction de la demande de crédit.",
-        "where_it_comes_from_title": "D’où provient-il ?",
-        "where_it_comes_from_body": "Vos fonds sont placés dans un coffre-fort DeFi qui accorde des prêts sur des marchés établis. Veda gère ce coffre-fort, tandis que Steakhouse Financial en supervise les risques."
+        "where_it_comes_from_title": "D’où provient-il ?"
       },
       "musd_info_sheet": {
         "title": "Vous recevrez {{amount}} MetaMask USD",

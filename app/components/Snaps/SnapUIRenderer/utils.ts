@@ -6,7 +6,7 @@ import {
 } from '@metamask/snaps-sdk/jsx';
 import { getJsxChildren, hasChildren } from '@metamask/snaps-utils';
 import { memoize } from 'lodash';
-import { NonEmptyArray, hasProperty } from '@metamask/utils';
+import { NonEmptyArray, hasProperty } from '@metamask/type-utils';
 import { COMPONENT_MAPPING } from './components';
 import { unescape as unescapeFn } from 'he';
 import { FormState, InterfaceState, State } from '@metamask/snaps-sdk';

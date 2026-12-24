@@ -130,6 +130,7 @@ export interface AssetOverviewContentProps {
 
   timePeriod: TimePeriod;
   setTimePeriod: (period: TimePeriod) => void;
+  /** Unused, like `Price`'s own prop of the same name; kept so callers compile. */
   chartNavigationButtons: TimePeriod[];
 
   // Currency
@@ -155,6 +156,8 @@ export interface AssetOverviewContentProps {
   }) => void;
   securityData?: TokenSecurityData | null;
   headerSpacer?: React.ReactNode;
+  /** Rendered between the price header and the chart, as on Token Details V1. */
+  statBar?: React.ReactNode;
   renderTabs?: (overview: React.ReactNode) => React.ReactNode;
 
   // Exit action tracking
@@ -197,7 +200,6 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
   hasInsufficientCoverage,
   timePeriod,
   setTimePeriod,
-  chartNavigationButtons,
   currentCurrency,
   onBuy,
   onSend,
@@ -208,6 +210,7 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
   onMarketInsightsDisplayResolved,
   securityData,
   headerSpacer,
+  statBar,
   renderTabs,
   onExitAction,
   onPerpsMarketResolved,
@@ -486,11 +489,12 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
             <AssetActivateCard token={token} chainName="Stellar" />
           ) : null}
 
-          <Price
+          {/* Composed from its parts, which is what `Price` renders, so the
+              stat bar can sit between the header and the chart. */}
+          <Price.Provider
             asset={token}
             prices={prices}
             timePeriod={timePeriod}
-            chartNavigationButtons={chartNavigationButtons}
             setTimePeriod={setTimePeriod}
             priceDiff={priceDiff}
             currentCurrency={currentCurrency}
@@ -500,8 +504,11 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
             hasInsufficientCoverage={hasInsufficientCoverage}
             marketStatsAssetId={marketStatsAssetId}
             pricePercentChange1d={pricePercentChange1d}
-            isGlass={isGlass}
-          />
+          >
+            <Price.Header />
+            {statBar}
+            <Price.Chart uniformSpacing isGlass={isGlass} />
+          </Price.Provider>
           {!isTokenTradable(token as BridgeToken) && (
             <View style={styles.marketClosedActionButtonContainer}>
               <MarketClosedActionButton
