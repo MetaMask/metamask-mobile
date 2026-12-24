@@ -13,6 +13,11 @@ import type {
 import { hourMs } from '../../Collectibles.constants';
 import { createCollection } from './fixtures/collection';
 import fixture from './fixtures/devnet.json';
+import {
+  epicSamples,
+  historicalEpicPacks,
+  historicalEpicPullCounts,
+} from './fixtures/epicIntervals';
 import walletCards from './fixtures/walletCards.json';
 import { mockRevealedCard } from '#app/features/Collectibles/services/clients/fixtures/revealedCard';
 
@@ -166,9 +171,9 @@ export class MockCollectiblesApiClient implements CollectiblesApiClient {
     }
     const owned = this.collection.cards.find((card) => card.cardId === cardId);
     if (owned) return owned;
-    const opening = fixture.openedPacks.find(
-      ({ card }) => card.cardId === cardId,
-    );
+    const opening =
+      fixture.openedPacks.find(({ card }) => card.cardId === cardId) ??
+      historicalEpicPacks.find(({ card }) => card.cardId === cardId);
     if (!opening || cardId === fixture.card.cardId) {
       return fixture.card as ApiCard;
     }
@@ -258,55 +263,45 @@ export class MockCollectiblesApiClient implements CollectiblesApiClient {
   }: Parameters<
     CollectiblesApiClient['getPackTypeEpicIntervals']
   >[0]): ReturnType<CollectiblesApiClient['getPackTypeEpicIntervals']> {
-    const current = packStats.get(packType)?.pulledSinceLastEpic;
-    if (current === undefined || current === null) return { items: [] };
-    const counts = [
-      current,
-      150,
-      22,
-      47,
-      19,
-      0,
-      86,
-      124,
-      3,
-      92,
-      44,
-      187,
-      12,
-      75,
-      60,
-      15,
-      201,
-      23,
-      9,
-      38,
+    const { pulledSinceLastEpic } = await this.getPackTypeStats({ packType });
+    const sample = epicSamples.find((pack) => pack.packType === packType);
+    if (
+      !sample ||
+      pulledSinceLastEpic === null ||
+      pulledSinceLastEpic === undefined
+    )
+      return { items: [] };
+
+    const latest =
+      this.openings.find(({ packId }) => packId === sample.packId) ?? sample;
+    const packs = [
+      latest,
+      ...historicalEpicPacks.filter((pack) => pack.packType === packType),
     ];
-    const boundary = (
-      day: number,
-    ): Pick<CollectiblesEpicInterval, 'startPackId' | 'startOpenedAt'> => ({
-      startPackId: 'ee' + String(day).padStart(62, '0'),
-      startOpenedAt: new Date(Date.UTC(2026, 10, day)).toISOString(),
-    });
-    const items = counts
-      .slice(0, limit)
-      .map((pullCount, index): CollectiblesEpicInterval => {
-        const start = boundary(counts.length - index);
-        if (!index)
-          return {
-            ...start,
-            pullCount,
-            status: 'ongoing',
-            endPackId: null,
-            endOpenedAt: null,
-          };
-        const end = boundary(counts.length - index + 1);
+    const counts = [pulledSinceLastEpic, ...historicalEpicPullCounts];
+    const items = packs
+      .slice(0, Math.max(0, limit))
+      .map((start, index): CollectiblesEpicInterval => {
+        const interval = {
+          startPackId: start.packId,
+          startOpenedAt: start.opening.occurredAt,
+          pullCount: counts[index],
+        };
+        if (index === 0)
+          return { ...interval, status: 'ongoing', endPack: null };
+
+        const { packId, chainId, packName, card, opening } = packs[index - 1];
         return {
-          ...start,
-          pullCount,
+          ...interval,
           status: 'completed',
-          endPackId: end.startPackId,
-          endOpenedAt: end.startOpenedAt,
+          endPack: {
+            packId,
+            chainId,
+            packType,
+            packName,
+            opening: { occurredAt: opening.occurredAt },
+            card,
+          },
         };
       });
     return { items };
@@ -379,7 +374,10 @@ export class MockCollectiblesApiClient implements CollectiblesApiClient {
   }: {
     packId: string;
   }): ReturnType<CollectiblesApiClient['getPack']> {
-    const pack = this.openings.find((item) => item.packId === packId);
+    const pack =
+      this.openings.find((item) => item.packId === packId) ??
+      epicSamples.find((item) => item.packId === packId) ??
+      historicalEpicPacks.find((item) => item.packId === packId);
     if (!pack) throw new HttpError(404, 'Pack not found');
     return pack;
   }

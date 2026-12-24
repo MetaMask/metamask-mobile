@@ -384,7 +384,109 @@ describe('Collectibles preview scenarios', () => {
       status: 'ongoing',
       pullCount: stats.pulledSinceLastEpic,
     });
-    expect(items[1].endPackId).toBe(items[0].startPackId);
+    for (const [index, interval] of items.slice(1).entries()) {
+      expect(interval.endPack).toMatchObject({
+        packId: items[index].startPackId,
+        opening: { occurredAt: items[index].startOpenedAt },
+      });
+    }
+  });
+
+  it.each(fixture.openedPacks)(
+    'uses the matching Epic for $packType when limiting the history',
+    async ({ packType, packId, packName, chainId, opening, card }) => {
+      const api = new MockCollectiblesApiClient();
+
+      const { items } = await api.getPackTypeEpicIntervals({
+        packType,
+        limit: 2,
+      });
+
+      expect(items).toHaveLength(2);
+      expect(items[1].endPack).toEqual({
+        packId,
+        packType,
+        packName,
+        chainId,
+        opening: { occurredAt: opening.occurredAt },
+        card,
+      });
+    },
+  );
+
+  it('returns no intervals without an Epic for the requested pack type', async () => {
+    const api = new MockCollectiblesApiClient();
+
+    const result = await api.getPackTypeEpicIntervals({
+      packType: 'pack_partner:sports_25',
+    });
+
+    expect(result.items).toEqual([]);
+  });
+
+  it('links each interval to a distinct Epic opening with the same card and timestamp', async () => {
+    const api = new MockCollectiblesApiClient();
+    const packType = 'pack_partner:pokemon_25';
+
+    const { items } = await api.getPackTypeEpicIntervals({ packType });
+    const starts = await Promise.all(
+      items.map(async ({ startPackId }) =>
+        api.getPack({ packId: startPackId }),
+      ),
+    );
+
+    expect(new Set(starts.map((pack) => pack.card?.cardId)).size).toBe(
+      items.length,
+    );
+    for (const [index, item] of items.entries()) {
+      expect(starts[index].opening?.occurredAt).toBe(item.startOpenedAt);
+      if (item.status === 'completed') {
+        expect(item.endPack).toMatchObject({
+          packId: starts[index - 1].packId,
+          opening: { occurredAt: starts[index - 1].opening?.occurredAt },
+          card: starts[index - 1].card,
+        });
+        expect(item.startOpenedAt < item.endPack.opening.occurredAt).toBe(true);
+      }
+    }
+  });
+
+  it('resolves a historical Epic card by the ID embedded in the interval', async () => {
+    const api = new MockCollectiblesApiClient();
+    const { items } = await api.getPackTypeEpicIntervals({
+      packType: 'pack_partner:pokemon_25',
+    });
+    const historical = items[2];
+    if (historical.status !== 'completed')
+      throw new Error('Expected a completed interval');
+
+    const card = await api.getCard(historical.endPack.card.cardId);
+
+    expect(card).toMatchObject(historical.endPack.card);
+  });
+
+  it('returns an empty history for a negative interval limit', async () => {
+    const api = new MockCollectiblesApiClient();
+
+    const result = await api.getPackTypeEpicIntervals({
+      packType: 'pack_partner:pokemon_25',
+      limit: -1,
+    });
+
+    expect(result.items).toEqual([]);
+  });
+
+  it('returns no intervals when the pack has an Epic sample but no current count', async () => {
+    const api = new MockCollectiblesApiClient();
+    const packType = 'pack_partner:pokemon_25';
+    const stats = await api.getPackTypeStats({ packType });
+    jest
+      .spyOn(api, 'getPackTypeStats')
+      .mockResolvedValueOnce({ ...stats, pulledSinceLastEpic: null });
+
+    const result = await api.getPackTypeEpicIntervals({ packType });
+
+    expect(result.items).toEqual([]);
   });
 
   it('paginates the sports pool without exposing an owner offer', async () => {

@@ -78,6 +78,12 @@ describe('Collectibles data service integration', () => {
       'ongoing',
       'completed',
     ]);
+    expect(initial.items[0].endPack).toBeNull();
+    expect(initial.items[1].endPack).toMatchObject({
+      packId: initial.items[0].startPackId,
+      opening: { occurredAt: initial.items[0].startOpenedAt },
+      card: { rarity: 'epic', metadata: expect.any(Object) },
+    });
     expect(result).toEqual(changed);
     expect(read).toHaveBeenCalledTimes(2);
     expect(read).toHaveBeenLastCalledWith(request);
