@@ -61,6 +61,10 @@ export const useHasSufficientGas = ({
     return true;
   }
 
+  if (!quote) {
+    return null;
+  }
+
   const gasAmount = sumAmounts(
     quote?.quote?.feeData?.network,
     quote?.quote?.feeData?.relayer,
@@ -73,24 +77,27 @@ export const useHasSufficientGas = ({
       ? new BigNumber(gasAmount).toFixed()
       : null;
 
+  // A missing or non-numeric quote fee counts as zero, matching the
+  // extension's hasSufficientGasForQuote.
   const atomicQuoteGasFee =
     effectiveGasFee && shouldCheckQuoteGas
       ? ethers.utils.parseUnits(
           effectiveGasFee,
           sourceChainNativeAsset?.decimals,
         )
-      : null;
+      : ethers.constants.Zero;
 
-  if (
-    !gasTokenBalance?.atomicBalance ||
-    (shouldCheckQuoteGas && !atomicQuoteGasFee)
-  ) {
-    return null;
-  }
-
-  const totalAtomicGasFee = (atomicQuoteGasFee ?? ethers.constants.Zero).add(
+  const totalAtomicGasFee = atomicQuoteGasFee.add(
     additionalGasFeeInHex ?? ethers.constants.Zero,
   );
+
+  if (totalAtomicGasFee.lte(0)) {
+    return true;
+  }
+
+  if (!gasTokenBalance?.atomicBalance) {
+    return null;
+  }
 
   return gasTokenBalance.atomicBalance.gte(totalAtomicGasFee);
 };
