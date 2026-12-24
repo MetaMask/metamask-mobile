@@ -10,6 +10,7 @@ import { PrimaryType } from '../../../../../constants/signatures';
 import { useSignatureRequest } from '../../../../../hooks/signatures/useSignatureRequest';
 import {
   isPermitRevoke,
+  isSignedTypedDataField,
   parseAndNormalizeSignTypedData,
 } from '../../../../../utils/signature';
 import InfoRow from '../../../../UI/info-row';
@@ -26,7 +27,6 @@ const styleSheet = () =>
   });
 
 interface TokenDetails {
-  allowed?: string;
   amount: string;
   token: string;
   // ... other properties may exist
@@ -100,6 +100,14 @@ const PermitSimulation = () => {
     labelChangeType = strings('confirm.simulation.label_change_type_revoke');
   }
 
+  // Fields outside the primary type are not signed, so they are not displayed
+  const signedAllowed = isSignedTypedDataField(types, primaryType, 'allowed')
+    ? message.allowed
+    : undefined;
+  const signedValue = isSignedTypedDataField(types, primaryType, 'value')
+    ? message.value
+    : undefined;
+
   const infoText = isRevoke
     ? strings('confirm.simulation.info_revoke')
     : strings('confirm.simulation.info_permit');
@@ -116,33 +124,30 @@ const PermitSimulation = () => {
       <InfoRow label={labelChangeType}>
         {Array.isArray(tokenDetails) ? (
           <>
-            {tokenDetails.map(
-              ({ allowed: tokenDetailAllowed, token, amount }, i: number) => {
-                const tokenContract = safeToChecksumAddress(token);
+            {tokenDetails.map(({ token, amount }, i: number) => {
+              const tokenContract = safeToChecksumAddress(token);
 
-                return (
-                  <View style={styles.permitValues} key={`${token}-${i}`}>
-                    <PermitSimulationValueDisplay
-                      modalHeaderText={labelChangeType}
-                      networkClientId={networkClientId}
-                      primaryType={primaryType}
-                      tokenContract={tokenContract}
-                      value={amount}
-                      chainId={chainId}
-                      allowed={tokenDetailAllowed}
-                    />
-                  </View>
-                );
-              },
-            )}
+              return (
+                <View style={styles.permitValues} key={`${token}-${i}`}>
+                  <PermitSimulationValueDisplay
+                    modalHeaderText={labelChangeType}
+                    networkClientId={networkClientId}
+                    primaryType={primaryType}
+                    tokenContract={tokenContract}
+                    value={amount}
+                    chainId={chainId}
+                  />
+                </View>
+              );
+            })}
           </>
         ) : (
           <PermitSimulationValueDisplay
             modalHeaderText={labelChangeType}
             networkClientId={networkClientId}
             tokenContract={verifyingContract}
-            allowed={message.allowed}
-            value={message.value}
+            allowed={signedAllowed}
+            value={signedValue}
             tokenId={message.tokenId}
             chainId={chainId}
           />

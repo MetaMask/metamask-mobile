@@ -65,6 +65,28 @@ describe('PermitSimulation', () => {
     expect(getByText('0x6B175...71d0F')).toBeTruthy();
   });
 
+  it('reads an undeclared "value" as absent on a DAI permit', async () => {
+    const state = generateStateSignTypedData(SignTypedDataMockType.DAI);
+    const [{ messageParams }] = Object.values(
+      state.engine.backgroundState.SignatureController.signatureRequests,
+    );
+    const data = JSON.parse(messageParams.data as string);
+    // The fixture's stray `tokenId` would render this as an NFT permit
+    delete data.message.tokenId;
+    data.message.allowed = true;
+    data.message.value = '0';
+    messageParams.data = JSON.stringify(data);
+
+    const { getByText, queryByText } = renderWithProvider(
+      <PermitSimulation />,
+      { state },
+    );
+
+    expect(getByText('Spending cap')).toBeTruthy();
+    expect(queryByText('Revoke')).toBeNull();
+    await waitFor(() => expect(getByText('Unlimited')).toBeTruthy());
+  });
+
   it('renders for Permit Batch', async () => {
     const { getByText } = renderWithProvider(<PermitSimulation />, {
       state: generateStateSignTypedData(SignTypedDataMockType.BATCH),
