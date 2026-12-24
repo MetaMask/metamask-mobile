@@ -1,6 +1,6 @@
 import { analytics } from './analytics';
 import { MetaMetricsEvents } from '../../core/Analytics/MetaMetrics.events';
-import { trackWalletConnectEvent } from './walletConnectTracking';
+import { trackRemoteConnectionEvent } from './remoteConnectionTracking';
 
 jest.mock('./analytics', () => ({
   analytics: {
@@ -10,15 +10,18 @@ jest.mock('./analytics', () => ({
 
 const mockTrackEvent = analytics.trackEvent as jest.Mock;
 
-describe('trackWalletConnectEvent', () => {
+describe('trackRemoteConnectionEvent', () => {
   afterEach(() => {
     jest.clearAllMocks();
   });
 
   it('forwards the event and its properties to analytics', () => {
-    trackWalletConnectEvent(MetaMetricsEvents.REMOTE_CONNECTION_ESTABLISHED, {
-      transport_type: 'walletconnect',
-    });
+    trackRemoteConnectionEvent(
+      MetaMetricsEvents.REMOTE_CONNECTION_ESTABLISHED,
+      {
+        transport_type: 'walletconnect',
+      },
+    );
 
     expect(mockTrackEvent).toHaveBeenCalledTimes(1);
     expect(mockTrackEvent).toHaveBeenCalledWith(
@@ -36,7 +39,7 @@ describe('trackWalletConnectEvent', () => {
     });
 
     expect(() =>
-      trackWalletConnectEvent(
+      trackRemoteConnectionEvent(
         MetaMetricsEvents.REMOTE_CONNECTION_ESTABLISHED,
         {},
       ),
