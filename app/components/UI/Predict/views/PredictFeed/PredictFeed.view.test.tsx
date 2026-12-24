@@ -669,6 +669,8 @@ describe('PredictFeed', () => {
         id: 'btc-live-market',
         endDate: new Date(now + 60_000).toISOString(),
       });
+      liveMarket.outcomes[0].tokens[0].price = 0.057;
+      liveMarket.outcomes[0].tokens[1].price = 0.943;
       const nextMarket = buildMockCryptoUpDownMarket({
         id: 'btc-next-market',
         endDate: new Date(now + 360_000).toISOString(),
@@ -697,6 +699,7 @@ describe('PredictFeed', () => {
 
       const {
         getByTestId,
+        getByText,
         findAllByText,
         findByPlaceholderText,
         findByTestId,
@@ -729,6 +732,8 @@ describe('PredictFeed', () => {
         { timeout: FEED_LOAD_TIMEOUT_MS },
       );
       expect(await findAllByText('BTC Up or Down - 5 Minutes')).toHaveLength(1);
+      expect(getByText('Up · 5.7¢')).toBeOnTheScreen();
+      expect(getByText('Down · 94.3¢')).toBeOnTheScreen();
 
       // Re-query immediately before press: the live card clock re-renders every
       // second, so a held element reference can go stale under CI load.
