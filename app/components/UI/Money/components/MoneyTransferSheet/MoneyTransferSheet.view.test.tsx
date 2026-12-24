@@ -16,7 +16,8 @@ import {
   type PredictFundingVenue,
 } from '../../../../../../tests/component-view/renderers/predictFunding';
 import { MoneyTransferSheetTestIds } from './MoneyTransferSheet.testIds';
-import { getRouteProbeTestId } from '../../../../../../tests/component-view/render';
+import { BankWithdrawRecipientOptionsTestIds } from '../../../Ramp/Views/BankWithdraw/BankWithdrawRecipientOptions.testIds';
+import { BankWithdrawRoutes } from '../../../Ramp/Views/BankWithdraw/routes';
 import {
   MoneyTransferHostTestIds,
   renderMoneyTransferSheetForBankWithdraw,
@@ -344,7 +345,7 @@ describeForPlatforms('MoneyTransferSheet withdraw to bank', () => {
     expectComingSoon(view);
   });
 
-  it('opens the bank withdrawal for a VBA user in an open market', async () => {
+  it('opens the saved accounts when the withdraw state cannot load', async () => {
     const view = await openTransferSheet({ offrampUsd: true, hasVba: true });
     const row = view.getByTestId(
       MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW,
@@ -357,9 +358,126 @@ describeForPlatforms('MoneyTransferSheet withdraw to bank', () => {
 
     await waitFor(() =>
       expect(
-        view.getByTestId(getRouteProbeTestId(Routes.RAMP.BANK_WITHDRAW)),
+        view.getByTestId(MoneyTransferHostTestIds.BANK_WITHDRAW_PARAMS),
       ).toBeOnTheScreen(),
     );
+  });
+
+  describe('choosing whose account it goes to', () => {
+    const ownAccount = {
+      id: 'own-1',
+      currency: 'USD',
+      status: 'Registered',
+      isThirdParty: false,
+    } as const;
+
+    const openRecipientChoice = async (
+      withdraw: NonNullable<
+        Parameters<
+          typeof renderMoneyTransferSheetForBankWithdraw
+        >[0]['withdraw']
+      >,
+    ) => {
+      const view = await openTransferSheet({
+        offrampUsd: true,
+        hasVba: true,
+        withdraw,
+      });
+      fireEvent.press(
+        view.getByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW),
+      );
+      await view.findByTestId(BankWithdrawRecipientOptionsTestIds.OWN);
+      return view;
+    };
+
+    it('replaces the Move funds rows in the same sheet', async () => {
+      const view = await openRecipientChoice({ thirdPartyPayout: 'Active' });
+
+      expect(
+        view.getByTestId(MoneyTransferSheetTestIds.CONTAINER),
+      ).toBeOnTheScreen();
+      expect(view.getByText(strings('bank_withdraw.title'))).toBeOnTheScreen();
+      expect(
+        view.queryByText(strings('money.transfer_sheet.move_title')),
+      ).not.toBeOnTheScreen();
+      expect(
+        view.queryByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('offers both options when third-party payouts are active', async () => {
+      const view = await openRecipientChoice({ thirdPartyPayout: 'Active' });
+
+      expect(
+        view.getByText(strings('bank_withdraw.recipient.own.title')),
+      ).toBeOnTheScreen();
+      expect(
+        view.getByText(strings('bank_withdraw.recipient.someone_else.title')),
+      ).toBeOnTheScreen();
+    });
+
+    it.each(['Pending', undefined] as const)(
+      'offers the own account only when third-party payouts are %s',
+      async (thirdPartyPayout) => {
+        const view = await openRecipientChoice({ thirdPartyPayout });
+
+        expect(
+          view.queryByTestId(BankWithdrawRecipientOptionsTestIds.SOMEONE_ELSE),
+        ).not.toBeOnTheScreen();
+      },
+    );
+
+    it('returns to the Move funds rows on back', async () => {
+      const view = await openRecipientChoice({ thirdPartyPayout: 'Active' });
+
+      fireEvent.press(view.getByLabelText(strings('navigation.back')));
+
+      expect(
+        await view.findByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW),
+      ).toBeOnTheScreen();
+      expect(
+        view.queryByTestId(BankWithdrawRecipientOptionsTestIds.OWN),
+      ).not.toBeOnTheScreen();
+      expect(
+        view.queryByTestId(MoneyTransferSheetTestIds.BACK_BUTTON),
+      ).not.toBeOnTheScreen();
+    });
+
+    it.each([
+      [
+        'the amount for the one saved own account',
+        BankWithdrawRecipientOptionsTestIds.OWN,
+        [ownAccount],
+        {
+          screen: BankWithdrawRoutes.AMOUNT,
+          params: { accountId: ownAccount.id },
+        },
+      ],
+      [
+        'the add account form when no account of someone else is saved',
+        BankWithdrawRecipientOptionsTestIds.SOMEONE_ELSE,
+        [ownAccount],
+        {
+          screen: BankWithdrawRoutes.ADD_US_ACCOUNT,
+          params: { recipient: 'someone_else' },
+        },
+      ],
+    ])('closes the sheet and opens %s', async (_, option, accounts, params) => {
+      const view = await openRecipientChoice({
+        thirdPartyPayout: 'Active',
+        accounts,
+      });
+
+      fireEvent.press(view.getByTestId(option));
+
+      const probe = await view.findByTestId(
+        MoneyTransferHostTestIds.BANK_WITHDRAW_PARAMS,
+      );
+      expect(JSON.parse(probe.props.children)).toStrictEqual(params);
+      expect(
+        view.queryByTestId(MoneyTransferSheetTestIds.CONTAINER),
+      ).not.toBeOnTheScreen();
+    });
   });
 
   describe('while the withdraw state loads', () => {
@@ -388,14 +506,14 @@ describeForPlatforms('MoneyTransferSheet withdraw to bank', () => {
         MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_LOADING,
       );
       expect(
-        view.queryByTestId(getRouteProbeTestId(Routes.RAMP.BANK_WITHDRAW)),
+        view.queryByTestId(MoneyTransferHostTestIds.BANK_WITHDRAW_PARAMS),
       ).not.toBeOnTheScreen();
 
       await finishLoad();
 
       await waitFor(() =>
         expect(
-          view.getByTestId(getRouteProbeTestId(Routes.RAMP.BANK_WITHDRAW)),
+          view.getByTestId(MoneyTransferHostTestIds.BANK_WITHDRAW_PARAMS),
         ).toBeOnTheScreen(),
       );
     });
@@ -422,7 +540,7 @@ describeForPlatforms('MoneyTransferSheet withdraw to bank', () => {
       );
 
       expect(
-        view.queryByTestId(getRouteProbeTestId(Routes.RAMP.BANK_WITHDRAW)),
+        view.queryByTestId(MoneyTransferHostTestIds.BANK_WITHDRAW_PARAMS),
       ).not.toBeOnTheScreen();
     });
 

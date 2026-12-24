@@ -1,11 +1,16 @@
 import '../mocks';
 import React from 'react';
-import { Pressable } from 'react-native';
+import { Pressable, Text } from 'react-native';
 import {
   useNavigation,
+  useRoute,
   type NavigationProp,
   type ParamListBase,
 } from '@react-navigation/native';
+import type {
+  NeoBankAbilityStatus,
+  WithdrawalAccount,
+} from '@metamask/ramps-controller';
 import Routes from '../../../app/constants/navigation/Routes';
 import BankWithdrawPlaceholder from '../../../app/components/UI/Ramp/Views/BankWithdraw/BankWithdrawPlaceholder';
 import BankWithdrawUnavailableSheet from '../../../app/components/UI/Ramp/Views/BankWithdraw/BankWithdrawUnavailableSheet';
@@ -54,7 +59,51 @@ export const renderBankWithdrawPlaceholder = (): ReturnType<
 
 export const MoneyTransferHostTestIds = {
   OPEN_SHEET: 'bank-withdraw-renderer-open-transfer-sheet',
+  BANK_WITHDRAW_PARAMS: 'bank-withdraw-renderer-params',
 } as const;
+
+/** Shows which withdraw screen was opened, and with what. */
+const BankWithdrawParamsProbe = (): React.JSX.Element => (
+  <Text testID={MoneyTransferHostTestIds.BANK_WITHDRAW_PARAMS}>
+    {JSON.stringify(useRoute().params)}
+  </Text>
+);
+
+/** Loaded withdraw state for a user whose own USD payouts are active. */
+const loadedWithdrawState = ({
+  thirdPartyPayout,
+  accounts = [],
+}: {
+  thirdPartyPayout?: NeoBankAbilityStatus;
+  accounts?: WithdrawalAccount[];
+}) => ({
+  vbaCustomerAbilities: {
+    fiat_deposit: {},
+    fiat_payout: {
+      usd: {
+        ach: 'Active',
+        ...(thirdPartyPayout ? { ach_thirdparty: thirdPartyPayout } : {}),
+      },
+    },
+    currencies: [
+      {
+        currency: { type: 'Crypto', token: 'mUSD', blockchain: 'Monad' },
+        flows: ['Onramp', 'Offramp'],
+        counterparts: [],
+      },
+    ],
+    blocking_abilities: {},
+  },
+  withdrawalAccounts: accounts,
+  withdrawalAutoramps: accounts.map(({ id, currency }) => ({
+    id: `autoramp-${id}`,
+    status: 'Approved',
+    currency,
+    depositAddress: '0xdeposit',
+    accountId: id,
+  })),
+  withdrawalStateFetchedAt: 1,
+});
 
 const MoneyTransferHost = (): React.JSX.Element => {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
@@ -69,17 +118,19 @@ const MoneyTransferHost = (): React.JSX.Element => {
 };
 
 /**
- * Money's Move funds sheet opened from a host screen, with a route probe for
- * the bank withdrawal stack.
+ * Money's Move funds sheet opened from a host screen, with a probe for the bank
+ * withdrawal stack. Without `withdraw`, the withdraw state is not loaded.
  */
 export const renderMoneyTransferSheetForBankWithdraw = ({
   location = 'US',
   offrampUsd,
   hasVba = false,
+  withdraw,
 }: {
   location?: string;
   offrampUsd?: boolean;
   hasVba?: boolean;
+  withdraw?: Parameters<typeof loadedWithdrawState>[0];
 }): ReturnType<typeof renderScreenWithRoutes> =>
   renderScreenWithRoutes(
     MoneyTransferHost,
@@ -89,7 +140,10 @@ export const renderMoneyTransferSheetForBankWithdraw = ({
         name: Routes.MONEY.MODALS.TRANSFER_MONEY_SHEET,
         Component: MoneyTransferSheet,
       },
-      { name: Routes.RAMP.BANK_WITHDRAW },
+      {
+        name: Routes.RAMP.BANK_WITHDRAW,
+        Component: BankWithdrawParamsProbe,
+      },
     ],
     {
       state: initialStateVba({
@@ -100,6 +154,9 @@ export const renderMoneyTransferSheetForBankWithdraw = ({
         .withOverrides({
           engine: {
             backgroundState: {
+              ...(withdraw
+                ? { RampsController: loadedWithdrawState(withdraw) }
+                : {}),
               // The sheet's Predictions row reads Predict eligibility.
               PredictController: {
                 eligibility: { status: 'eligible', country: location },

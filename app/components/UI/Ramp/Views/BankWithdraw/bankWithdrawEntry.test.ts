@@ -1,12 +1,15 @@
 import {
   AutorampStatus,
   type AutorampAccount,
+  type WithdrawalAccount,
+  type WithdrawalAutoramp,
 } from '@metamask/ramps-controller';
 import Routes from '../../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import Engine from '../../../../../core/Engine';
 import {
   getBankWithdrawDestination,
+  getBankWithdrawRecipientDestination,
   navigateToBankWithdraw,
   resolveBankWithdrawDestination,
   selectBankWithdrawEntryVisibility,
@@ -58,22 +61,10 @@ describe('selectBankWithdrawEntryVisibility', () => {
 });
 
 describe('getBankWithdrawDestination', () => {
-  it('opens the amount for the one own account that can be paid', () => {
-    expect(
-      getBankWithdrawDestination({ status: 'ready', accountId: 'a' }),
-    ).toStrictEqual({ to: 'amount', accountId: 'a' });
-  });
-
-  it('opens the saved accounts when there is more than one', () => {
+  it('asks whose account it goes to when payouts are active', () => {
     expect(getBankWithdrawDestination({ status: 'ready' })).toStrictEqual({
-      to: 'accounts',
+      to: 'recipient',
     });
-  });
-
-  it('asks whose account to add when none is saved', () => {
-    expect(getBankWithdrawDestination({ status: 'add-account' })).toStrictEqual(
-      { to: 'recipient-sheet' },
-    );
   });
 
   it('explains why when the payout ability is not active', () => {
@@ -88,6 +79,7 @@ describe('getBankWithdrawDestination', () => {
   it('falls back to the saved accounts when the state could not load', () => {
     expect(getBankWithdrawDestination({ status: 'loading' })).toStrictEqual({
       to: 'accounts',
+      recipient: 'own',
     });
   });
 
@@ -135,7 +127,7 @@ describe('resolveBankWithdrawDestination', () => {
     rampsState = loaded;
 
     expect(await resolveBankWithdrawDestination(getState)).toStrictEqual({
-      to: 'recipient-sheet',
+      to: 'recipient',
     });
     expect(load).not.toHaveBeenCalled();
   });
@@ -147,7 +139,7 @@ describe('resolveBankWithdrawDestination', () => {
     });
 
     expect(await resolveBankWithdrawDestination(getState)).toStrictEqual({
-      to: 'recipient-sheet',
+      to: 'recipient',
     });
     expect(load).toHaveBeenCalledWith({ payoutCurrencies: ['USD'] });
   });
@@ -159,7 +151,7 @@ describe('resolveBankWithdrawDestination', () => {
     });
 
     expect(await resolveBankWithdrawDestination(getState)).toStrictEqual({
-      to: 'recipient-sheet',
+      to: 'recipient',
     });
   });
 
@@ -171,6 +163,7 @@ describe('resolveBankWithdrawDestination', () => {
 
       expect(await resolveBankWithdrawDestination(getState)).toStrictEqual({
         to: 'accounts',
+        recipient: 'own',
       });
     },
   );
@@ -180,7 +173,106 @@ describe('resolveBankWithdrawDestination', () => {
 
     expect(await resolveBankWithdrawDestination(getState)).toStrictEqual({
       to: 'accounts',
+      recipient: 'own',
     });
+  });
+});
+
+describe('getBankWithdrawRecipientDestination', () => {
+  const account = (
+    id: string,
+    overrides: Partial<WithdrawalAccount> = {},
+  ): WithdrawalAccount => ({
+    id,
+    currency: 'USD',
+    status: 'Registered',
+    isThirdParty: false,
+    accountNumberLast4: '1234',
+    ...overrides,
+  });
+  const readyAutoramp = (accountId: string): WithdrawalAutoramp => ({
+    id: `autoramp-${accountId}`,
+    status: 'Approved',
+    currency: 'USD',
+    depositAddress: '0xdeposit',
+    accountId,
+  });
+  const stateWith = (
+    withdrawalAccounts: WithdrawalAccount[],
+    withdrawalAutoramps: WithdrawalAutoramp[] = [],
+  ) =>
+    ({
+      engine: {
+        backgroundState: {
+          RampsController: { withdrawalAccounts, withdrawalAutoramps },
+        },
+      },
+    }) as unknown as RootState;
+
+  beforeEach(() => {
+    jest.mocked(selectVbaOfframpMarket).mockReturnValue(usdMarket);
+  });
+
+  it('opens the amount for the one own account that can be paid', () => {
+    const state = stateWith(
+      [account('a'), account('theirs', { isThirdParty: true })],
+      [readyAutoramp('a'), readyAutoramp('theirs')],
+    );
+
+    expect(getBankWithdrawRecipientDestination(state, 'own')).toStrictEqual({
+      to: 'amount',
+      accountId: 'a',
+    });
+  });
+
+  it('opens the list when the only own account cannot be paid yet', () => {
+    expect(
+      getBankWithdrawRecipientDestination(stateWith([account('a')]), 'own'),
+    ).toStrictEqual({ to: 'accounts', recipient: 'own' });
+  });
+
+  it('opens the list when there are two own accounts', () => {
+    const state = stateWith(
+      [account('a'), account('b')],
+      [readyAutoramp('a'), readyAutoramp('b')],
+    );
+
+    expect(getBankWithdrawRecipientDestination(state, 'own')).toStrictEqual({
+      to: 'accounts',
+      recipient: 'own',
+    });
+  });
+
+  it('opens the list for the only account of someone else', () => {
+    const state = stateWith(
+      [account('theirs', { isThirdParty: true })],
+      [readyAutoramp('theirs')],
+    );
+
+    expect(
+      getBankWithdrawRecipientDestination(state, 'someone_else'),
+    ).toStrictEqual({ to: 'accounts', recipient: 'someone_else' });
+  });
+
+  it.each([
+    ['own', account('theirs', { isThirdParty: true })],
+    ['someone_else', account('a')],
+    ['own', account('pix', { currency: 'BRL' })],
+  ] as const)(
+    'adds an account for %s when none of theirs is saved in the market currency',
+    (recipient, other) => {
+      expect(
+        getBankWithdrawRecipientDestination(stateWith([other]), recipient),
+      ).toStrictEqual({ to: 'add-account', recipient, currency: 'USD' });
+    },
+  );
+
+  it('goes nowhere when the market closed meanwhile', () => {
+    jest.mocked(selectVbaOfframpMarket).mockReturnValue(undefined);
+
+    expect(
+      getBankWithdrawRecipientDestination(stateWith([]), 'own'),
+    ).toBeUndefined();
   });
 });
 
@@ -192,14 +284,28 @@ describe('navigateToBankWithdraw', () => {
       { screen: BankWithdrawRoutes.AMOUNT, params: { accountId: 'a' } },
     ],
     [
-      { to: 'accounts' },
+      { to: 'accounts', recipient: 'someone_else' },
       Routes.RAMP.BANK_WITHDRAW,
-      { screen: BankWithdrawRoutes.ACCOUNTS, params: { recipient: 'own' } },
+      {
+        screen: BankWithdrawRoutes.ACCOUNTS,
+        params: { recipient: 'someone_else' },
+      },
     ],
     [
-      { to: 'recipient-sheet' },
-      Routes.MONEY.MODALS.ROOT,
-      { screen: Routes.MONEY.MODALS.BANK_WITHDRAW_RECIPIENT_SHEET },
+      { to: 'add-account', recipient: 'own', currency: 'USD' },
+      Routes.RAMP.BANK_WITHDRAW,
+      {
+        screen: BankWithdrawRoutes.ADD_US_ACCOUNT,
+        params: { recipient: 'own' },
+      },
+    ],
+    [
+      { to: 'add-account', recipient: 'someone_else', currency: 'BRL' },
+      Routes.RAMP.BANK_WITHDRAW,
+      {
+        screen: BankWithdrawRoutes.ADD_PIX_RECIPIENT,
+        params: { recipient: 'someone_else' },
+      },
     ],
     [
       { to: 'unavailable-sheet', reason: 'blocked' },
