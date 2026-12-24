@@ -1,26 +1,15 @@
 import type { PushPermissionStatus } from '../../util/notifications/services/NotificationService';
 
 /**
- * Whether the post-CLI-login push nudge should appear. Requires both MetaMask
- * in-app notifications (Settings → Notifications) and native OS push permission.
+ * Registration includes the MetaMask master switch, but OS permission can
+ * change independently of the cached token.
  */
 export function shouldShowCliLoginPushNudge({
-  isMetamaskNotificationsEnabled,
-  isMetaMaskPushNotificationsEnabled,
+  isDevicePushRegistered,
   nativePushStatus,
 }: {
-  isMetamaskNotificationsEnabled: boolean;
-  isMetaMaskPushNotificationsEnabled: boolean;
+  isDevicePushRegistered: boolean;
   nativePushStatus: PushPermissionStatus;
 }): boolean {
-  if (!isMetamaskNotificationsEnabled) {
-    return true;
-  }
-  if (nativePushStatus !== 'granted') {
-    return true;
-  }
-  if (!isMetaMaskPushNotificationsEnabled) {
-    return true;
-  }
-  return false;
+  return !isDevicePushRegistered || nativePushStatus !== 'granted';
 }

@@ -22,10 +22,7 @@ import { useOndoCampaignParticipantOutcome } from '../hooks/useOndoCampaignParti
 import Routes from '../../../../constants/navigation/Routes';
 import { useSelector } from 'react-redux';
 import { selectReferralCode } from '../../../../reducers/rewards/selectors';
-import {
-  selectIsMetamaskNotificationsEnabled,
-  selectIsMetaMaskPushNotificationsEnabled,
-} from '../../../../selectors/notifications';
+import { selectIsMetamaskNotificationsEnabled } from '../../../../selectors/notifications';
 const mockGoBack = jest.fn();
 const mockNavigate = jest.fn();
 const mockRouteState: { params: { campaignId?: string } } = {
@@ -538,9 +535,6 @@ describe('OndoCampaignDetailsView', () => {
         return null;
       }
       if (selector === selectIsMetamaskNotificationsEnabled) {
-        return true;
-      }
-      if (selector === selectIsMetaMaskPushNotificationsEnabled) {
         return true;
       }
       return null;
