@@ -18,6 +18,7 @@ import { PredictError, PredictErrorCode } from '../../errors';
 import {
   PREDICT_VENUE_ACTIONS,
   PREDICT_VENUE_ENVIRONMENTS,
+  type PredictExploreSport,
   type PredictFeedId,
   type PredictFeedKey,
   type PredictHomeSection,
@@ -54,6 +55,7 @@ const venueCatalogSchema = type({
   actions: array(string()),
   feeds: record(string(), unknown()),
   categories: optional(unknown()),
+  exploreSports: optional(unknown()),
   searchSupported: boolean(),
   screens: optional(unknown()),
   home: optional(unknown()),
@@ -113,6 +115,14 @@ const trendingSectionSchema = type({
   title: optional(unknown()),
   limit: optional(unknown()),
   screen: optional(kebabCase),
+});
+
+const exploreSportSchema = type({
+  id: kebabCase,
+  title: refine(string(), 'SportTitle', (value) => value.trim().length > 0),
+  feed: kebabCase,
+  // Checked in parseExploreSports so an unusable reference doesn't drop the sport.
+  screen: optional(unknown()),
 });
 
 const gamesRowSectionSchema = type({
@@ -547,6 +557,48 @@ const optionalHome = (
   home: PredictVenueHome | undefined,
 ): { home?: PredictVenueHome } => (home ? { home } : {});
 
+const parseExploreSports = (
+  value: unknown,
+  feeds: PredictVenueCatalog['feeds'],
+  screens: PredictVenueCatalog['screens'],
+  venueId: PredictVenueId,
+): PredictExploreSport[] => {
+  const sports: PredictExploreSport[] = [];
+  const missingScreens: unknown[] = [];
+  const dropped: unknown[] = Array.isArray(value) ? [] : [value];
+  const entries: unknown[] = Array.isArray(value) ? value : [];
+  for (const entry of entries) {
+    if (
+      !is(entry, exploreSportSchema) ||
+      !hasOwn(feeds, entry.feed) ||
+      sports.some(({ id }) => id === entry.id)
+    ) {
+      dropped.push(entry);
+      continue;
+    }
+    const { id, title, feed, screen } = entry;
+    const sport = { id, title: title.trim(), feed };
+    const usableScreen =
+      typeof screen === 'string' && KEBAB_CASE.test(screen)
+        ? screen
+        : undefined;
+    if (usableScreen && screens.some((item) => item.id === usableScreen)) {
+      sports.push({ ...sport, screen: usableScreen });
+    } else {
+      if (screen !== undefined) {
+        missingScreens.push(screen);
+      }
+      sports.push(sport);
+    }
+  }
+  logDropped(venueId, missingScreens, [
+    'Explore Sport screen reference',
+    'Explore Sport screen references',
+  ]);
+  logDropped(venueId, dropped, ['Explore Sport', 'Explore Sports']);
+  return sports;
+};
+
 const COUNTRY_CODE = /^[A-Z]{2}$/;
 const REGION_CODE = /^[A-Z]{2}-[A-Z0-9]{1,3}$/;
 
@@ -664,6 +716,7 @@ export const parsePredictVenueCatalog = (
   ] as PredictVenueAction[];
 
   const feeds = parseFeeds(value.feeds, expectedVenueId);
+  const screens = parseFeedScreens(value.screens, feeds, expectedVenueId);
   const funding = actions.includes('deposit')
     ? parseFunding(value.funding)
     : undefined;
@@ -678,7 +731,17 @@ export const parsePredictVenueCatalog = (
     feeds,
     categories: parseCategories(value.categories, feeds, expectedVenueId),
     searchSupported: value.searchSupported,
-    screens: parseFeedScreens(value.screens, feeds, expectedVenueId),
+    screens,
+    ...(value.exploreSports === undefined
+      ? {}
+      : {
+          exploreSports: parseExploreSports(
+            value.exploreSports,
+            feeds,
+            screens,
+            expectedVenueId,
+          ),
+        }),
     ...optionalHome(parseHome(value.home, feeds, expectedVenueId)),
     restrictions: parseRestrictions(value.restrictions, expectedVenueId),
   };
