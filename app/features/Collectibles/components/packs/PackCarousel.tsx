@@ -58,7 +58,7 @@ import {
   collectorCryptUrl,
   homeCarouselPacksLimit,
 } from '#app/features/Collectibles/Collectibles.constants';
-import Routes from '#app/constants/navigation/Routes';
+import createWebviewNavDetails from '#app/components/Views/SimpleWebview/SimpleWebview.types';
 import { ArtworkFallback } from '#app/features/Collectibles/components/ArtworkFallback';
 
 export const slotRatio = 0.62;
@@ -266,13 +266,12 @@ function PackCarouselContent({ packs }: Props) {
   const slot = width * slotRatio;
   const centerOffset = (width - slot) / 2;
   const handleCollectorCryptPress = useCallback(() => {
-    navigation.navigate(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
+    navigation.navigate(
+      ...createWebviewNavDetails({
         url: collectorCryptUrl,
         title: strings('collectibles.carousel.provider'),
-      },
-    });
+      }),
+    );
   }, [navigation]);
 
   function animateItem(relativeProgress: number) {

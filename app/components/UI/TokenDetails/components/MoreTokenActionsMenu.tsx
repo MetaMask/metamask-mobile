@@ -29,6 +29,7 @@ import { isNonEvmChainId } from '../../../../core/Multichain/utils';
 import { removeNonEvmToken } from '../../Tokens/util/removeNonEvmToken';
 import { selectSelectedInternalAccountByScope } from '../../../../selectors/multichainAccounts/accounts';
 import { useAssetActivation } from '../hooks/useAssetActivation';
+import createWebviewNavDetails from '../../../Views/SimpleWebview/SimpleWebview.types';
 
 export interface MoreTokenActionsMenuParams {
   hasPerpsMarket: boolean;
@@ -191,10 +192,7 @@ const MoreTokenActionsMenu = () => {
           );
         }
 
-        navigation.navigate(Routes.WEBVIEW.MAIN, {
-          screen: Routes.WEBVIEW.SIMPLE,
-          params: { url, title },
-        });
+        navigation.navigate(...createWebviewNavDetails({ url, title }));
       });
     },
     [closeBottomSheetAndNavigate, navigation],

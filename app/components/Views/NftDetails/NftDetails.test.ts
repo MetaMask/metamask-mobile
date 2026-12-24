@@ -1,12 +1,17 @@
+import { expectedWebviewNavigation } from '../../../util/test/expectedWebviewNavigation';
 import React, { useState } from 'react';
 import { fireEvent } from '@testing-library/react-native';
 import { Pressable, TouchableOpacity } from 'react-native';
 import { ReactTestInstance } from 'react-test-renderer';
 import { Icon, IconName } from '@metamask/design-system-react-native';
+import etherscanLink from '@metamask/etherscan-link';
 import { renderScreen } from '../../../util/test/renderWithProvider';
 import QrScanner from './';
+import NftDetailsBox from './NftDetailsBox';
+import NftDetailsInformationRow from './NftDetailsInformationRow';
 import { backgroundState } from '../../../util/test/initial-root-state';
 import ClipboardManager from '../../../core/ClipboardManager';
+import { strings } from '../../../../locales/i18n';
 import type { AssetsControllerState } from '@metamask/assets-controller';
 import type { CaipAssetType } from '@metamask/utils';
 
@@ -185,7 +190,17 @@ const TEST_COLLECTIBLE = {
 };
 
 let mockUseParamsValues: {
-  collectible: typeof TEST_COLLECTIBLE;
+  collectible: typeof TEST_COLLECTIBLE & {
+    lastSale?: {
+      orderSource?: string;
+      price?: {
+        amount?: {
+          usd?: number;
+          native?: number;
+        };
+      };
+    };
+  };
   source?: 'mobile-nft-list' | 'mobile-nft-list-page';
 } = {
   collectible: TEST_COLLECTIBLE,
@@ -265,6 +280,103 @@ describe('NftDetails', () => {
     );
 
     expect(getByText('$1,206.43')).toBeOnTheScreen();
+  });
+
+  it('opens the floor-price source in the Webview', () => {
+    const { UNSAFE_getAllByType } = renderScreen(
+      QrScanner,
+      { name: 'NftDetails' },
+      { state: initialState },
+    );
+    const floorPriceBoxes = UNSAFE_getAllByType(NftDetailsBox).filter(
+      ({ props }) => props.title === strings('nft_details.highest_floor_price'),
+    );
+    expect(floorPriceBoxes).toHaveLength(1);
+
+    fireEvent.press(floorPriceBoxes[0].findByType(TouchableOpacity));
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
+        url: TEST_COLLECTIBLE.collection.floorAsk.source.url,
+      }),
+    );
+  });
+
+  it('opens the last-sale source in the Webview', () => {
+    const orderSource = 'https://opensea.io/assets/last-sale';
+    mockUseParamsValues = {
+      collectible: {
+        ...TEST_COLLECTIBLE,
+        lastSale: {
+          orderSource,
+          price: { amount: { usd: 10, native: 0.01 } },
+        },
+      },
+    };
+
+    const screen = renderScreen(
+      QrScanner,
+      { name: 'NftDetails' },
+      { state: initialState },
+    );
+    const lastSaleBoxes = screen
+      .UNSAFE_getAllByType(NftDetailsBox)
+      .filter(({ props }) => props.title === strings('nft_details.bought_for'));
+    expect(lastSaleBoxes).toHaveLength(1);
+
+    fireEvent.press(lastSaleBoxes[0].findByType(TouchableOpacity));
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({ url: orderSource }),
+    );
+  });
+
+  it('opens the contract address in the block explorer', () => {
+    const screen = renderScreen(
+      QrScanner,
+      { name: 'NftDetails' },
+      { state: initialState },
+    );
+    const contractBoxes = screen
+      .UNSAFE_getAllByType(NftDetailsBox)
+      .filter(
+        ({ props }) => props.title === strings('nft_details.contract_address'),
+      );
+    expect(contractBoxes).toHaveLength(1);
+
+    fireEvent.press(contractBoxes[0].findAllByType(TouchableOpacity)[0]);
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
+        url: etherscanLink.createTokenTrackerLink(
+          TEST_COLLECTIBLE.address,
+          '0x1',
+        ),
+      }),
+    );
+  });
+
+  it('opens the highest-bid source in the Webview', () => {
+    const screen = renderScreen(
+      QrScanner,
+      { name: 'NftDetails' },
+      { state: initialState },
+    );
+    const bidRows = screen
+      .UNSAFE_getAllByType(NftDetailsInformationRow)
+      .filter(
+        ({ props }) =>
+          props.title === strings('nft_details.highest_current_bid'),
+      );
+    expect(bidRows).toHaveLength(1);
+
+    fireEvent.press(bidRows[0].findByType(TouchableOpacity));
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
+        url: TEST_COLLECTIBLE.topBid.source.url,
+      }),
+    );
   });
 
   it('converts the floor price to the selected currency', () => {
