@@ -329,6 +329,9 @@ describe('CollectionView', () => {
       screen.getByTestId(collectiblesTestIds.collectionSkeleton),
     ).toBeOnTheScreen();
     expect(
+      screen.getByTestId(collectiblesTestIds.collectionSkeleton),
+    ).toHaveProp('accessibilityState', { busy: true });
+    expect(
       screen.getByPlaceholderText(strings('collectibles.collection.search')),
     ).toBeOnTheScreen();
     expect(

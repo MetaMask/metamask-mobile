@@ -29,7 +29,10 @@ export function CollectionSkeleton({
   const autoPlay = getHardwareTier() !== 'LOW';
 
   return (
-    <View testID={collectiblesTestIds.collectionSkeleton}>
+    <View
+      accessibilityState={{ busy: true }}
+      testID={collectiblesTestIds.collectionSkeleton}
+    >
       <View className="gap-3 px-4 pb-3 pt-2">
         <Skeleton autoPlay={autoPlay} className="h-10 w-40" />
 
