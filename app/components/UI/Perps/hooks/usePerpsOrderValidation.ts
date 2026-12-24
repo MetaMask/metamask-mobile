@@ -622,6 +622,52 @@ export function usePerpsOrderValidation(
   // Track whether we've completed the first validation so we can skip the debounce for it
   const hasValidatedOnceRef = useRef(false);
   const wasLocallyValidRef = useRef(isLocallyValid);
+  const inFlightValidationRef = useRef<{
+    requestId: number;
+    inputsKey: string;
+  } | null>(null);
+
+  const orderParams = useMemo(
+    () =>
+      buildOrderParams({
+        orderForm: orderFormValidationData,
+        positionSize,
+        assetPrice,
+        existingPositionLeverage,
+        originalUsdAmount,
+        reduceOnly,
+        isFullClose,
+        triggerPrice,
+        szDecimals,
+        twapDuration,
+        twapRandomize,
+        providerId,
+      }),
+    [
+      orderFormValidationData,
+      positionSize,
+      assetPrice,
+      existingPositionLeverage,
+      originalUsdAmount,
+      reduceOnly,
+      isFullClose,
+      triggerPrice,
+      szDecimals,
+      twapDuration,
+      twapRandomize,
+      providerId,
+    ],
+  );
+  // The request without its live price. A price tick must not supersede an
+  // in-flight validation of the same request: when a provider validates
+  // slower than prices tick, every result would be discarded as stale.
+  // Providers re-derive the size from a USD amount, so a size that moved only
+  // because the price ticked is not a real input change either.
+  const inputsKey = JSON.stringify({
+    ...orderParams,
+    currentPrice: undefined,
+    size: orderParams.usdAmount === undefined ? orderParams.size : undefined,
+  });
 
   const clearValidationTimer = useCallback(() => {
     if (validationTimerRef.current) {
@@ -640,6 +686,9 @@ export function usePerpsOrderValidation(
         input: BuildValidationOutcomeInput,
       ): ValidationAttempt => {
         const outcome = buildValidationOutcome(input);
+        if (inFlightValidationRef.current?.requestId === requestId) {
+          inFlightValidationRef.current = null;
+        }
         if (requestId === validationRequestIdRef.current) {
           setValidation(outcome.state);
         }
@@ -668,21 +717,6 @@ export function usePerpsOrderValidation(
       }
 
       try {
-        const orderParams = buildOrderParams({
-          orderForm: orderFormValidationData,
-          positionSize,
-          assetPrice,
-          existingPositionLeverage,
-          originalUsdAmount,
-          reduceOnly,
-          isFullClose,
-          triggerPrice,
-          szDecimals,
-          twapDuration,
-          twapRandomize,
-          providerId,
-        });
-
         // Get protocol-specific validation
         DevLogger.log(
           'usePerpsOrderValidation: Validating order params',
@@ -731,24 +765,26 @@ export function usePerpsOrderValidation(
     [
       assetPrice,
       existingPositionLeverage,
-      isFullClose,
       minimumOrderSize,
       orderFormValidationData,
-      originalUsdAmount,
+      orderParams,
       positionSize,
-      reduceOnly,
-      szDecimals,
-      triggerPrice,
-      twapDuration,
-      twapRandomize,
       maxLeverage,
-      providerId,
       suppressedProtocolErrors,
       validateOrder,
     ],
   );
 
   useEffect(() => {
+    const inFlight = inFlightValidationRef.current;
+    if (
+      !skipValidation &&
+      inFlight?.requestId === validationRequestIdRef.current &&
+      inFlight.inputsKey === inputsKey
+    ) {
+      // Only the live price moved: let the in-flight request land.
+      return;
+    }
     const requestId = ++validationRequestIdRef.current;
     const becameLocallyValid = !wasLocallyValidRef.current && isLocallyValid;
 
@@ -777,6 +813,7 @@ export function usePerpsOrderValidation(
     if (!hasValidatedOnceRef.current || becameLocallyValid) {
       hasValidatedOnceRef.current = true;
       if (requestId === validationRequestIdRef.current) {
+        inFlightValidationRef.current = { requestId, inputsKey };
         performValidation(requestId, fieldIssues, localErrors).catch(
           (error: unknown) => {
             DevLogger.log(
@@ -791,6 +828,7 @@ export function usePerpsOrderValidation(
 
     validationTimerRef.current = setTimeout(() => {
       if (requestId === validationRequestIdRef.current) {
+        inFlightValidationRef.current = { requestId, inputsKey };
         performValidation(requestId, fieldIssues, localErrors).catch(
           (error: unknown) => {
             DevLogger.log(
@@ -815,6 +853,7 @@ export function usePerpsOrderValidation(
     orderForm.limitPrice,
     orderForm.type,
     fieldIssues,
+    inputsKey,
     isLocallyValid,
     localErrors,
     performValidation,
