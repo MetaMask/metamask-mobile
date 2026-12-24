@@ -24,6 +24,16 @@ export type UseMoneyHistoricalEarningsResult = Omit<
   refresh: () => Promise<void>;
 };
 
+export const getMoneyHistoricalEarningsQueryKey = (
+  normalizedAddress: string,
+  chainId: number,
+) =>
+  [
+    MoneyAccountApiDataServiceQueryKeys.FETCH_INTEREST_HISTORY,
+    normalizedAddress,
+    { chainId },
+  ] as const;
+
 /**
  * Fetches historical earnings for the primary Money account.
  *
@@ -44,11 +54,10 @@ export const useMoneyHistoricalEarnings = ({
     enabled && Boolean(normalizedAddress && chainId !== undefined);
 
   const queryResult = useQuery<InterestHistoryResponse>({
-    queryKey: [
-      MoneyAccountApiDataServiceQueryKeys.FETCH_INTEREST_HISTORY,
+    queryKey: getMoneyHistoricalEarningsQueryKey(
       normalizedAddress as string,
-      { chainId: chainId as number },
-    ],
+      chainId as number,
+    ),
     enabled: isEnabled,
   });
 
@@ -59,11 +68,10 @@ export const useMoneyHistoricalEarnings = ({
 
     await queryClient.invalidateQueries(
       {
-        queryKey: [
-          MoneyAccountApiDataServiceQueryKeys.FETCH_INTEREST_HISTORY,
+        queryKey: getMoneyHistoricalEarningsQueryKey(
           normalizedAddress,
-          { chainId },
-        ],
+          chainId,
+        ),
       },
       { throwOnError: true },
     );
