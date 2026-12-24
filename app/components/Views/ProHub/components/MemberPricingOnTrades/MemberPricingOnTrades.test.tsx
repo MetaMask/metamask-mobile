@@ -54,6 +54,7 @@ describe('MemberPricingOnTrades', () => {
       items: MOCK_TRADE_ALLOWANCES,
       resetsOn: 'Sep 15',
       retry: jest.fn(),
+      lifetimeEarnings: { swaps: 0, perps: 0, predict: 0 },
       benefitsPaused: false,
       isRefreshing: false,
     });
@@ -110,6 +111,7 @@ describe('MemberPricingOnTrades', () => {
       items: [],
       resetsOn: undefined,
       retry: jest.fn(),
+      lifetimeEarnings: { swaps: 0, perps: 0, predict: 0 },
       benefitsPaused: false,
       isRefreshing: false,
     });
@@ -131,6 +133,7 @@ describe('MemberPricingOnTrades', () => {
       items: MOCK_TRADE_ALLOWANCES,
       resetsOn: 'Sep 15',
       retry: jest.fn(),
+      lifetimeEarnings: { swaps: 0, perps: 0, predict: 0 },
       benefitsPaused: false,
       isRefreshing: true,
     });
@@ -152,6 +155,7 @@ describe('MemberPricingOnTrades', () => {
       items: [],
       resetsOn: undefined,
       retry,
+      lifetimeEarnings: { swaps: 0, perps: 0, predict: 0 },
       benefitsPaused: false,
       isRefreshing: false,
     });
@@ -176,6 +180,7 @@ describe('MemberPricingOnTrades', () => {
       items: [],
       resetsOn: undefined,
       retry: jest.fn(),
+      lifetimeEarnings: { swaps: 0, perps: 0, predict: 0 },
       benefitsPaused: false,
       isRefreshing: false,
     });
@@ -200,6 +205,7 @@ describe('MemberPricingOnTrades', () => {
       items: MOCK_TRADE_ALLOWANCES,
       resetsOn: 'Sep 15',
       retry: jest.fn(),
+      lifetimeEarnings: { swaps: 0, perps: 0, predict: 0 },
       benefitsPaused: true,
       isRefreshing: false,
     });
@@ -220,6 +226,7 @@ describe('MemberPricingOnTrades', () => {
       items: [{ id: 'predict', used: 0, allowance: 1, kind: 'count' }],
       resetsOn: 'Sep 15',
       retry: jest.fn(),
+      lifetimeEarnings: { swaps: 0, perps: 0, predict: 0 },
       benefitsPaused: true,
       isRefreshing: false,
     });
@@ -237,6 +244,7 @@ describe('MemberPricingOnTrades', () => {
       items: [],
       resetsOn: undefined,
       retry: jest.fn(),
+      lifetimeEarnings: { swaps: 0, perps: 0, predict: 0 },
       benefitsPaused: false,
       isRefreshing: false,
     });
@@ -258,6 +266,7 @@ describe('MemberPricingOnTrades', () => {
       items: MOCK_TRADE_ALLOWANCES.filter((item) => item.id !== 'predict'),
       resetsOn: 'Sep 15',
       retry: jest.fn(),
+      lifetimeEarnings: { swaps: 0, perps: 0, predict: 0 },
       benefitsPaused: false,
       isRefreshing: false,
     });
@@ -278,6 +287,7 @@ describe('MemberPricingOnTrades', () => {
       items: [],
       resetsOn: 'Sep 15',
       retry: jest.fn(),
+      lifetimeEarnings: { swaps: 0, perps: 0, predict: 0 },
       benefitsPaused: false,
       isRefreshing: false,
     });
