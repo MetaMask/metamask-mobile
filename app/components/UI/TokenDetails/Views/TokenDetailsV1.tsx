@@ -74,6 +74,10 @@ import {
 import TokenDetailsFeedTab from '../components/tabs/FeedTab';
 import { useTokenHolders } from '../components/tabs/holders/useTokenHolders';
 import TokenDetailsHoldersTab from '../components/tabs/HoldersTab';
+import PillRow, {
+  type PillOption,
+} from '../../../Views/TrendingView/components/PillRow';
+import { useHasFollowedHolders } from '../components/followedHolders/useHasFollowedHolders';
 import TokenDetailsActionsSection from '../components/sections/TokenDetailsActionsSection';
 import TokenDetailsV1TabBar, {
   usePinnedTokenDetailsV1TabBar,
@@ -700,6 +704,30 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
     });
   }, [navigation, token, analyticsBase]);
 
+  // "People you follow": the All / Following pills above the Feed and Holders
+  // tabs. They appear only when a followed trader holds the token, and the
+  // filter resets when that stops being true.
+  const showFollowedHolders = useHasFollowedHolders(
+    caip19AssetId ?? null,
+    showSocialTabs,
+  );
+  const [followingOnly, setFollowingOnly] = useState(false);
+  useEffect(() => {
+    if (!showFollowedHolders && followingOnly) {
+      setFollowingOnly(false);
+    }
+  }, [showFollowedHolders, followingOnly]);
+  const followingPills = useMemo<PillOption[]>(
+    () => [
+      { key: 'all', name: strings('token_details_v1.following.all') },
+      { key: 'following', name: strings('token_details_v1.following.label') },
+    ],
+    [],
+  );
+  const handleFollowingPillSelect = useCallback((key: string) => {
+    setFollowingOnly(key === 'following');
+  }, []);
+
   // `isActive` reaches the paginated tabs: every mounted tab sees the page's
   // scroll, and a hidden one must not page itself in behind the active tab.
   const renderTabPage = useCallback(
@@ -738,12 +766,17 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
             onCopyTrade={handleFeedCopyTrade}
             hasBalance={hasBalanceValue}
             onEmptyChange={handleFeedEmptyChange}
+            followingOnly={followingOnly}
           />
         );
       }
       if (tab === 'holders' && showSocialTabs && caip19AssetId) {
         return (
-          <TokenDetailsHoldersTab assetId={caip19AssetId} isActive={isActive} />
+          <TokenDetailsHoldersTab
+            assetId={caip19AssetId}
+            isActive={isActive}
+            followingOnly={followingOnly}
+          />
         );
       }
       return <TokenDetailsV1TabPlaceholder tab={tab} />;
@@ -764,6 +797,7 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
       hasBalanceValue,
       handleFeedEmptyChange,
       handleFeedCopyTrade,
+      followingOnly,
     ],
   );
 
@@ -909,6 +943,16 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
                       tabs={visibleTabs}
                     />
                   </View>
+
+                  {showFollowedHolders &&
+                  (activeTab === 'feed' || activeTab === 'holders') ? (
+                    <PillRow
+                      pills={followingPills}
+                      activeKey={followingOnly ? 'following' : 'all'}
+                      onSelect={handleFollowingPillSelect}
+                      testIdPrefix={TokenDetailsIds.followingPills}
+                    />
+                  ) : null}
 
                   <GestureDetector gesture={swipeGesture}>
                     <View
