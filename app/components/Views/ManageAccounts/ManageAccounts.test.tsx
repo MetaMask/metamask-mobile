@@ -26,14 +26,9 @@ import type { ManageAccountsParams } from './ManageAccounts.types';
 import ManageAccounts from './ManageAccounts';
 import Engine from '../../../core/Engine';
 
-// `AccountListFooter` reaches into Engine.context at render time; not the
-// subject under test.
 jest.mock(
-  '../../../component-library/components-temp/MultichainAccounts/MultichainAccountSelectorList/AccountListFooter',
-  () =>
-    function AccountListFooterMock() {
-      return null;
-    },
+  '../../../component-library/components-temp/MultichainAccounts/MultichainAccountSelectorList/AccountListFooter/AccountListFooter',
+  () => () => null,
 );
 
 const mockNavigate = jest.fn();
