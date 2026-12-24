@@ -18,6 +18,15 @@ import {
   SCREEN_NAMES,
 } from '../../constants/moneyEvents';
 import { selectMoneyAccountAccessBlockReason } from '../../selectors/visibility';
+import {
+  openBankWithdrawEntry,
+  selectBankWithdrawEntryVisibility,
+} from '../../../Ramp/Views/BankWithdraw/bankWithdrawEntry';
+
+jest.mock('../../../Ramp/Views/BankWithdraw/bankWithdrawEntry', () => ({
+  selectBankWithdrawEntryVisibility: jest.fn(() => 'coming-soon'),
+  openBankWithdrawEntry: jest.fn(),
+}));
 
 const mockTrackBottomSheetViewed = jest.fn();
 const mockTrackSurfaceClicked = jest.fn();
@@ -138,6 +147,9 @@ jest.mock('@metamask/design-system-react-native', () => {
 describe('MoneyTransferSheet', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest
+      .mocked(selectBankWithdrawEntryVisibility)
+      .mockReturnValue('coming-soon');
     global.alert = jest.fn();
     mockUseMoneyAccountBalance.mockReturnValue({
       liquidMusd: undefined,
@@ -239,6 +251,88 @@ describe('MoneyTransferSheet', () => {
         strings('money.add_money_sheet.coming_soon'),
       ),
     ).toBeOnTheScreen();
+  });
+
+  describe('withdraw to bank row', () => {
+    it('is labelled "Withdraw to bank"', () => {
+      const { getByTestId } = renderWithProvider(<MoneyTransferSheet />);
+
+      expect(
+        within(
+          getByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW),
+        ).getByText(strings('money.transfer_sheet.bank_withdraw')),
+      ).toBeOnTheScreen();
+    });
+
+    it('stays disabled and does not open the withdrawal while coming soon', () => {
+      const { getByTestId } = renderWithProvider(<MoneyTransferSheet />);
+
+      fireEvent.press(
+        getByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW),
+      );
+
+      expect(
+        getByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW),
+      ).toBeDisabled();
+      expect(mockOnCloseBottomSheet).not.toHaveBeenCalled();
+      expect(mockTrackSurfaceClicked).not.toHaveBeenCalled();
+      expect(openBankWithdrawEntry).not.toHaveBeenCalled();
+    });
+
+    describe('when enabled', () => {
+      beforeEach(() => {
+        jest
+          .mocked(selectBankWithdrawEntryVisibility)
+          .mockReturnValue('enabled');
+      });
+
+      it('is enabled without "Coming soon"', () => {
+        const { getByTestId } = renderWithProvider(<MoneyTransferSheet />);
+        const row = getByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW);
+
+        expect(row).toBeEnabled();
+        expect(
+          within(row).queryByText(strings('money.add_money_sheet.coming_soon')),
+        ).not.toBeOnTheScreen();
+      });
+
+      it('closes the sheet, then opens the withdrawal', () => {
+        let closeCallback: (() => void) | undefined;
+        mockOnCloseBottomSheet.mockImplementationOnce((cb?: () => void) => {
+          closeCallback = cb;
+        });
+        const { getByTestId } = renderWithProvider(<MoneyTransferSheet />);
+
+        fireEvent.press(
+          getByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW),
+        );
+
+        expect(mockOnCloseBottomSheet).toHaveBeenCalledTimes(1);
+        expect(openBankWithdrawEntry).not.toHaveBeenCalled();
+
+        closeCallback?.();
+
+        expect(openBankWithdrawEntry).toHaveBeenCalledWith(
+          expect.objectContaining({ navigate: mockNavigate }),
+        );
+      });
+
+      it('tracks the withdraw to bank click', () => {
+        const { getByTestId } = renderWithProvider(<MoneyTransferSheet />);
+
+        fireEvent.press(
+          getByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW),
+        );
+
+        expect(mockTrackSurfaceClicked).toHaveBeenCalledWith(
+          expect.objectContaining({
+            component_name:
+              COMPONENT_NAMES.MONEY_TRANSFER_MONEY_SHEET_WITHDRAW_TO_BANK,
+            redirect_target: SCREEN_NAMES.BANK_WITHDRAW,
+          }),
+        );
+      });
+    });
   });
 
   describe('mUSD rescue send row', () => {

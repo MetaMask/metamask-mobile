@@ -198,6 +198,10 @@ const removedPaths: [string, () => PollingPath][] = [
 
 describe('Order polling for removed and live providers, V1 and V2 (TRAM-3417)', () => {
   beforeAll(() => {
+    // An earlier file in the same Jest worker may have restored nock.
+    if (!nock.isActive()) {
+      nock.activate();
+    }
     nock.disableNetConnect();
     nock.emitter.on('no match', countUnmatched);
   });
@@ -213,6 +217,8 @@ describe('Order polling for removed and live providers, V1 and V2 (TRAM-3417)', 
   afterAll(() => {
     nock.emitter.removeListener('no match', countUnmatched);
     nock.enableNetConnect();
+    // Left active, nock breaks real requests in the worker's next test file.
+    nock.restore();
   });
 
   describe('a removed provider whose fetch fails with HTTP 500 every time', () => {
