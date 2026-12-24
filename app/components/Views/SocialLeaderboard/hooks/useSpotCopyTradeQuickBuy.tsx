@@ -1,17 +1,13 @@
 import { useCallback, type ReactNode } from 'react';
-import {
-  TOP_TRADERS_QUICK_BUY_FEATURES,
-  type QuickBuyTarget,
-  type QuickBuyTradeMode,
-} from '../../../UI/QuickBuy';
+import { TOP_TRADERS_QUICK_BUY_FEATURES } from '../../../UI/QuickBuy';
 import type { QuickBuySheetSource } from '../../../UI/QuickBuy/analytics';
 import { useQuickBuySheet } from '../../../UI/QuickBuy/QuickBuySheetHost';
 import type { SocialV1FeedItem } from '../../../UI/SocialFeed/types';
 import { toSpotCopyTradeTarget } from '../../../UI/SocialFeed/utils/copyTrade';
-import type { CopyTradeOrigin } from '../../../../util/social/copyTradeIntent';
 import {
   usePostTradeShareReopen,
   type PostTradeShareOwnerId,
+  type PostTradeShareReopen,
 } from '../PostTradeShareBottomSheet';
 
 export interface UseSpotCopyTradeQuickBuyOptions {
@@ -42,23 +38,26 @@ export const useSpotCopyTradeQuickBuy = ({
   const { openQuickBuy: showQuickBuy, quickBuySheet } = useQuickBuySheet();
 
   const openQuickBuy = useCallback(
-    (
-      target: QuickBuyTarget,
-      copyTradeOrigin?: CopyTradeOrigin,
-      tradeMode: QuickBuyTradeMode = 'buy',
-      traderAddress?: string,
-    ) => {
+    ({
+      target,
+      copyTradeOrigin,
+      copyTradeMode,
+      tradeMode,
+      traderAddress,
+      isCopyTrade = true,
+    }: PostTradeShareReopen) => {
       showQuickBuy({
         target,
         copyTradeOrigin,
+        copyTradeMode,
         features: TOP_TRADERS_QUICK_BUY_FEATURES,
         initialTradeMode: tradeMode,
         analyticsContext: {
           source,
-          isCopyTrade: true,
+          isCopyTrade,
           ...(traderAddress ? { traderAddress } : {}),
         },
-        postTradeShare: true,
+        postTradeShare: isCopyTrade,
         postTradeShareOwner,
       });
     },
@@ -76,12 +75,14 @@ export const useSpotCopyTradeQuickBuy = ({
       if (!target) {
         return;
       }
-      openQuickBuy(
+      openQuickBuy({
         target,
-        commentId ? { commentId, authorId: item.author.id } : undefined,
-        'buy',
-        item.author.address,
-      );
+        copyTradeOrigin: commentId
+          ? { commentId, authorId: item.author.id }
+          : undefined,
+        tradeMode: 'buy',
+        traderAddress: item.author.address,
+      });
     },
     [openQuickBuy],
   );

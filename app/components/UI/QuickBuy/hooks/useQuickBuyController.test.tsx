@@ -339,6 +339,7 @@ runQuickBuyControllerCases({
     postTradeShare?: boolean,
     copyTradeOrigin?: CopyTradeOrigin,
     postTradeShareOwner?: string,
+    copyTradeMode?: 'buy' | 'sell',
   ) => {
     const utils = renderHook(
       () =>
@@ -350,6 +351,7 @@ runQuickBuyControllerCases({
           postTradeShare,
           copyTradeOrigin,
           postTradeShareOwner,
+          copyTradeMode,
         ),
       { initialProps },
     );
@@ -422,6 +424,7 @@ runQuickBuyControllerCases({
     postTradeShare?: boolean,
     copyTradeOrigin?: CopyTradeOrigin,
     postTradeShareOwner?: string,
+    copyTradeMode?: 'buy' | 'sell',
   ) => {
     const utils = renderHook(
       () =>
@@ -433,6 +436,7 @@ runQuickBuyControllerCases({
           postTradeShare,
           copyTradeOrigin,
           postTradeShareOwner,
+          copyTradeMode,
         ),
       {
         initialProps,

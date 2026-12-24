@@ -18,9 +18,10 @@ export const isCopyTradeable = (item: SocialV1FeedItem): boolean => {
 };
 
 /**
- * The QuickBuy target a spot copy trade buys into. Undefined for perps, which
- * copy through the Perps order sheet, and for a token whose chain or address
- * QuickBuy cannot resolve.
+ * The QuickBuy target a spot copy trade buys into. The card's side can describe
+ * a recent reduction, but Copy trade mirrors the remaining open position.
+ * Returns undefined for perps (handled by the Perps order sheet) and when
+ * Quick Buy cannot resolve the token's chain or address.
  */
 export const toSpotCopyTradeTarget = (
   item: SocialV1FeedItem,
