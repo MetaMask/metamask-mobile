@@ -4,23 +4,19 @@ import { OHLCVBar } from '../../Charts/AdvancedChart/OHLCVBar/OHLCVBar';
 import { TokenPriceTitleHub } from './TokenPriceTitleHub';
 import { usePriceChartContext } from './Price.context';
 
-/**
- * Where the period label ("Today", "Past week") shows next to the change:
- * - `always`: in both chart types.
- * - `candle`: only in candle mode, where the change is always 24h ("Today").
- * - `never`: hidden.
- */
-export type PriceHeaderPeriodLabel = 'always' | 'candle' | 'never';
-
 export interface PriceHeaderProps {
-  periodLabel?: PriceHeaderPeriodLabel;
+  /**
+   * Show the range label ("Past week") next to the change in line mode.
+   * Candle mode always shows "Today", since its change is always 24h.
+   */
+  showPeriodLabel?: boolean;
 }
 
 /**
  * Price, change, and period label above the chart. Swaps between the line-mode
  * title, the candle crosshair readout, and the default candle title.
  */
-export const PriceHeader = ({ periodLabel = 'always' }: PriceHeaderProps) => {
+export const PriceHeader = ({ showPeriodLabel = true }: PriceHeaderProps) => {
   const {
     ambientColor,
     changePercent,
@@ -51,16 +47,13 @@ export const PriceHeader = ({ periodLabel = 'always' }: PriceHeaderProps) => {
     return null;
   }
 
-  const showLinePeriodLabel = periodLabel === 'always';
-  const showCandlePeriodLabel = periodLabel !== 'never';
-
   if (isLineMode) {
     return (
       <TokenPriceTitleHub
         price={lineTitlePrice}
         displayDiff={lineTitleDiff}
         comparePrice={lineTitleComparePrice}
-        periodLabel={showLinePeriodLabel ? lineTitleDate : undefined}
+        periodLabel={showPeriodLabel ? lineTitleDate : undefined}
         currentCurrency={currentCurrency}
         isLoading={isLoading}
         ambientColor={lineAmbientColor}
@@ -88,7 +81,7 @@ export const PriceHeader = ({ periodLabel = 'always' }: PriceHeaderProps) => {
         headerComparePrice ??
         (chartType === ChartType.Candles ? comparePrice : null)
       }
-      periodLabel={showCandlePeriodLabel ? displayDate : undefined}
+      periodLabel={displayDate}
       currentCurrency={currentCurrency}
       isLoading={isLoading}
       isChangeLoading={chartLoading}

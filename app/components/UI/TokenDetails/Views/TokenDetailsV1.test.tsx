@@ -323,6 +323,7 @@ jest.mock(
 );
 
 // Price hero + chart are integration-tested separately (Price / AdvancedChart).
+const mockPriceHeaderProps: { showPeriodLabel?: boolean }[] = [];
 const mockPriceProviderProps: Record<string, unknown>[] = [];
 
 // The mock renders `children` like the real component so the security &
@@ -340,7 +341,10 @@ jest.mock('../../AssetOverview/Price/Price', () => {
     mockPriceProviderProps.push(props);
     return <MockPrice>{props.children}</MockPrice>;
   };
-  MockPrice.Header = () => null;
+  MockPrice.Header = (props: { showPeriodLabel?: boolean }) => {
+    mockPriceHeaderProps.push(props);
+    return null;
+  };
   MockPrice.Chart = () => null;
   return {
     __esModule: true,
@@ -589,6 +593,7 @@ describe('TokenDetailsV1', () => {
       dataUpdatedAt: undefined,
     }));
     mockOverviewProps.length = 0;
+    mockPriceHeaderProps.length = 0;
     mockSecurityQueryResult.data = null;
     mockSecurityQueryResult.isPending = false;
     mockSecurityQueryResult.dataUpdatedAt = 0;
@@ -736,6 +741,19 @@ describe('TokenDetailsV1', () => {
     ).toHaveTextContent(
       'Time since token creation. Seconds, minutes, hours, then days.',
     );
+  });
+
+  it('hides the line period label (candle mode still says Today)', () => {
+    render(
+      <TokenDetailsV1
+        token={baseToken}
+        variant={TokenDetailsVariant.Memecoin}
+      />,
+    );
+
+    expect(mockPriceHeaderProps[0]).toStrictEqual({
+      showPeriodLabel: false,
+    });
   });
 
   it('gives the price header the polled values and the asset to stream', () => {

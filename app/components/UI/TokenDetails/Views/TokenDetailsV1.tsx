@@ -868,7 +868,7 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
                     marketStatsAssetId={caip19AssetId ?? undefined}
                     pricePercentChange1d={quotedPrice.pricePercentChange1d}
                   >
-                    <Price.Header periodLabel="candle" />
+                    <Price.Header showPeriodLabel={false} />
 
                     <Box className="px-4">
                       <SecuritySocialSection

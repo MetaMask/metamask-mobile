@@ -884,22 +884,13 @@ describe('PriceAdvanced', () => {
     expect(getByTestId('price-label')).toBeOnTheScreen();
   });
 
-  it('shows Today in candle mode when the label is shown in candle mode only', () => {
+  it('shows Today in candle mode even when the line period label is hidden', () => {
     const { getByTestId } = render(
       <PriceProvider {...baseProps}>
-        <PriceHeader periodLabel="candle" />
+        <PriceHeader showPeriodLabel={false} />
       </PriceProvider>,
     );
     expect(getByTestId('price-label')).toHaveTextContent(/Today/);
-  });
-
-  it('hides the period label when it is never shown', () => {
-    const { queryByTestId } = render(
-      <PriceProvider {...baseProps}>
-        <PriceHeader periodLabel="never" />
-      </PriceProvider>,
-    );
-    expect(queryByTestId('price-label')).not.toBeOnTheScreen();
   });
 
   it('calculates percentage from OHLCV close price of the reference candle', () => {
@@ -2368,11 +2359,11 @@ describe('PriceAdvanced', () => {
       expect(getByTestId('price-label')).toBeOnTheScreen();
     });
 
-    it('hides the period label in line mode when it is shown in candle mode only', () => {
+    it('hides the period label in line mode when showPeriodLabel is false', () => {
       enableLineMode();
       const { queryByTestId } = render(
         <PriceProvider {...baseProps}>
-          <PriceHeader periodLabel="candle" />
+          <PriceHeader showPeriodLabel={false} />
         </PriceProvider>,
       );
       expect(queryByTestId('price-label')).not.toBeOnTheScreen();
