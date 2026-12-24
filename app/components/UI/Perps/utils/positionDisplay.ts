@@ -71,6 +71,25 @@ export const formatAccountPnl = (
 };
 
 /**
+ * Text color for an account-level unrealized PnL: green when positive, red
+ * when negative, default when zero or unknown. Privacy mode always uses the
+ * default color so the sign is not revealed.
+ *
+ * @param unrealizedPnl - Unrealized PnL as a number, or undefined while unknown.
+ * @param privacyMode - Whether balances are hidden.
+ * @returns The text color to render the PnL with.
+ */
+export const getAccountPnlColor = (
+  unrealizedPnl: number | undefined,
+  privacyMode: boolean,
+): TextColor => {
+  if (privacyMode || unrealizedPnl === undefined) return TextColor.TextDefault;
+  if (unrealizedPnl > 0) return TextColor.SuccessDefault;
+  if (unrealizedPnl < 0) return TextColor.ErrorDefault;
+  return TextColor.TextDefault;
+};
+
+/**
  * Margin amount to show for a position.
  *
  * Lighter isolated `marginUsed` is required margin, not collateral; its
