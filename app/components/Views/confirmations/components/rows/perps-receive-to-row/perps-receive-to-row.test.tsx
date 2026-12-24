@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { fireEvent } from '@testing-library/react-native';
+import type { ExchangeAccountStatusState } from '@metamask/perps-controller';
 import { TransactionType } from '@metamask/transaction-controller';
 
 import I18n, { strings } from '../../../../../../../locales/i18n';
@@ -81,6 +82,17 @@ function renderRow(
   remoteEnabled: boolean | undefined = true,
   transactionType: TransactionType = TransactionType.perpsDeposit,
   initialDestination: PerpsReceiveDestination = DEFAULT_PERPS_RECEIVE_DESTINATION,
+  perpsBalances: Record<
+    string,
+    { lastUpdated: number; totalBalance: string; unrealizedPnl: string }
+  > = {
+    lighter: {
+      totalBalance: '12.349',
+      unrealizedPnl: '0',
+      lastUpdated: 1,
+    },
+  },
+  exchangeAccountStatuses: { lighter?: ExchangeAccountStatusState } = {},
 ) {
   mockUseTransactionMetadataRequest.mockReturnValue({
     id: 'tx-1',
@@ -108,13 +120,8 @@ function renderRow(
             ...backgroundState,
             PerpsController: {
               ...backgroundState.PerpsController,
-              perpsBalances: {
-                lighter: {
-                  totalBalance: '12.349',
-                  unrealizedPnl: '0',
-                  lastUpdated: 1,
-                },
-              },
+              exchangeAccountStatuses,
+              perpsBalances,
             },
             RemoteFeatureFlagController: {
               ...backgroundState.RemoteFeatureFlagController,
@@ -299,5 +306,31 @@ describe('PerpsReceiveToRow', () => {
     );
 
     expect(queryByTestId(PerpsReceiveToSelectorsIDs.ROW)).toBeNull();
+  });
+
+  it('shows Unavailable in the row and sheet option when Lighter balance is unavailable', () => {
+    const { getByTestId, getByText } = renderRow(
+      true,
+      TransactionType.perpsLighterDeposit,
+      'lighter',
+      {},
+      {
+        lighter: {
+          accountAddress: '0xabc',
+          error: 'PROVIDER_NOT_FOUND',
+          status: 'error',
+        },
+      },
+    );
+
+    expect(
+      getByText(`(${strings('transactions.unavailable')})`, {
+        includeHiddenElements: true,
+      }),
+    ).toBeOnTheScreen();
+
+    fireEvent.press(getByTestId(PerpsReceiveToSelectorsIDs.ROW));
+
+    expect(getByText(strings('transactions.unavailable'))).toBeOnTheScreen();
   });
 });

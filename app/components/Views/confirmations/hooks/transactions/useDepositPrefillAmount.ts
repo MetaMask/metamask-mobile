@@ -280,7 +280,8 @@ export function useDepositPrefillAmount({
     (Boolean(fiatPayment?.selectedPaymentMethodId) && !payToken);
   // `NaN` produces no prefill amount and is not `<= 0`, so treating it as a
   // skip rather than waiting prevents an unbounded loader.
-  const hasUsableBalance = Number.isFinite(balanceUsd) && balanceUsd > 0;
+  const hasUsableBalance =
+    balanceUsd !== undefined && Number.isFinite(balanceUsd) && balanceUsd > 0;
   // With a pay token and a usable balance, the only way to have no prefill
   // amount is a sub-cent dust balance, which is skipped like no balance.
   const isDustBalance =

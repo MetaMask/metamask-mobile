@@ -156,6 +156,11 @@ export interface CustomAmountInfoProps {
    */
   onAmountSubmit?: () => void;
   /**
+   * When true, clearing an edited amount back to `'0'` resets the transaction
+   * back to a `'0'` draft via `updateTransactionPayAmount('0')`.
+   */
+  resetOnZero?: boolean;
+  /**
    * When true, the confirm/continue button is disabled regardless of alert state.
    */
   disableConfirm?: boolean;
@@ -182,6 +187,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
     onAmountSubmit,
     hidePayTokenAmount,
     preferredToken,
+    resetOnZero,
     footerText,
     supportAccountSelection,
   }) => {
@@ -235,6 +241,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
       currency,
       disableDepositPrefill,
       exactOutputAtPar,
+      resetOnZero,
     });
 
     const { hasTokens: hasAvailableTokens } =

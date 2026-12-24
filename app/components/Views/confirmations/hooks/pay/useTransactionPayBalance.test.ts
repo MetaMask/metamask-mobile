@@ -7,10 +7,9 @@ import { Hex } from '@metamask/utils';
 import { merge } from 'lodash';
 
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
+import { usePredictBalance } from '../../../../UI/Predict/hooks/usePredictBalance';
 import { otherControllersMock } from '../../__mocks__/controllers/other-controllers-mock';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
-import { usePredictBalance } from '../../../../UI/Predict/hooks/usePredictBalance';
-import { useLighterWithdrawableBalance } from '../../temp-lighter/useLighterWithdrawableBalance';
 import { usePayTokenAccountBalance } from './usePayTokenAccountBalance';
 import { useTransactionPayBalance } from './useTransactionPayBalance';
 import { useTransactionPayToken } from './useTransactionPayToken';
@@ -19,7 +18,6 @@ jest.mock('../transactions/useTransactionMetadataRequest');
 jest.mock('../../../../UI/Predict/hooks/usePredictBalance');
 jest.mock('./usePayTokenAccountBalance');
 jest.mock('./useTransactionPayToken');
-jest.mock('../../temp-lighter/useLighterWithdrawableBalance');
 
 const MONEY_ACCOUNT_ADDRESS_MOCK = '0xabc123';
 const MONEY_ACCOUNT_KEYRING_ID_MOCK = 'mock-money-keyring-id';
@@ -121,37 +119,71 @@ describe('useTransactionPayBalance', () => {
     mockTransaction({
       type: TransactionType.batch,
       nestedTransactions: [{ type: TransactionType.perpsLighterWithdraw }],
-      txParams: { from: '0xabc' },
     });
-    jest.mocked(useLighterWithdrawableBalance).mockReturnValue('5.570887');
 
-    const { result } = runHook();
+    const { result } = runHook({
+      engine: {
+        backgroundState: {
+          PerpsController: {
+            perpsBalances: {
+              lighter: { withdrawableBalance: '5.570887' },
+            },
+          },
+        },
+      },
+    });
 
     expect(result.current).toStrictEqual({
       balanceRaw: '5570887',
       balanceUsd: 5.570887,
     });
-    expect(useLighterWithdrawableBalance).toHaveBeenCalledWith('0xabc', true);
   });
 
-  it('returns zero for a Lighter withdraw until the balance loads', () => {
+  it('leaves a Lighter withdrawal balance unavailable until confirmed', () => {
     mockTransaction({
       type: TransactionType.perpsLighterWithdraw,
     });
-    jest.mocked(useLighterWithdrawableBalance).mockReturnValue(undefined);
 
-    const { result } = runHook();
+    const { result } = runHook({
+      engine: {
+        backgroundState: {
+          PerpsController: {
+            perpsBalances: {
+              lighter: { totalBalance: '5.570887' },
+            },
+          },
+        },
+      },
+    });
 
-    expect(result.current).toStrictEqual({ balanceRaw: '0', balanceUsd: 0 });
+    expect(result.current).toStrictEqual({
+      balanceRaw: undefined,
+      balanceUsd: undefined,
+    });
   });
 
-  it('does not enable the Lighter lookup for other flows', () => {
-    runHook();
+  it('does not use a confirmed balance belonging to another account', () => {
+    mockTransaction({
+      type: TransactionType.perpsLighterWithdraw,
+      txParams: { from: '0x2222222222222222222222222222222222222222' },
+    });
 
-    expect(useLighterWithdrawableBalance).toHaveBeenCalledWith(
-      undefined,
-      false,
-    );
+    const { result } = runHook({
+      engine: {
+        backgroundState: {
+          PerpsController: {
+            perpsBalances: {
+              lighter: { withdrawableBalance: '5.570887' },
+            },
+          },
+        },
+      },
+    });
+
+    expect(result.current).toStrictEqual({
+      balanceRaw: undefined,
+      balanceUsd: undefined,
+    });
   });
 
   it('returns zero when the pay token is unset', () => {
@@ -240,18 +272,25 @@ describe('useTransactionPayBalance', () => {
     it('returns the Lighter withdrawable balance', () => {
       mockTransaction({
         type: TransactionType.perpsDeposit,
-        txParams: { from: '0xabc' },
       });
       mockPayTokenAssetId('lighter:mainnet/perps:usdc');
-      jest.mocked(useLighterWithdrawableBalance).mockReturnValue('6.87305');
 
-      const { result } = runHook();
+      const { result } = runHook({
+        engine: {
+          backgroundState: {
+            PerpsController: {
+              perpsBalances: {
+                lighter: { withdrawableBalance: '6.87305' },
+              },
+            },
+          },
+        },
+      });
 
       expect(result.current).toStrictEqual({
         balanceRaw: '6873050',
         balanceUsd: 6.87305,
       });
-      expect(useLighterWithdrawableBalance).toHaveBeenCalledWith('0xabc', true);
     });
   });
 

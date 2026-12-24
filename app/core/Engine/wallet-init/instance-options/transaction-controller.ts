@@ -1,6 +1,7 @@
 import {
   GasFeeEstimateLevel,
   TransactionController,
+  TransactionStatus,
   TransactionType,
   UserFeeLevel,
   type SavedGasFees,
@@ -22,9 +23,12 @@ import {
   CONFIRMATION_TRANSACTION_TYPES,
   RELAY_DEPOSIT_TYPES,
 } from '../../../../components/Views/confirmations/constants/confirmations';
+import { isLighterPerpsTransaction } from '../../../../components/Views/confirmations/utils/perps-lighter-transaction-type';
 import { selectShouldUseSmartTransaction } from '../../../../selectors/smartTransactionsController';
 import AppConstants from '../../../../core/AppConstants';
 import { store } from '../../../../store';
+import { ensureError } from '../../../../util/errorUtils';
+import Logger from '../../../../util/Logger';
 import { trace } from '../../../../util/trace';
 import { accountSupports7702 } from '../../../../util/transactions/account-supports-7702';
 import { isSendBundleSupported } from '../../../../util/transactions/sentinel-api';
@@ -136,6 +140,25 @@ export function setupTransactionControllerListeners({
         transactionMeta,
         transactionEventHandlerRequest,
       );
+
+      if (
+        transactionMeta.status === TransactionStatus.confirmed &&
+        isLighterPerpsTransaction(transactionMeta)
+      ) {
+        messenger
+          .call('PerpsController:refreshVenueAccount', {
+            providerId: 'lighter',
+          })
+          .catch((error: unknown) => {
+            Logger.error(
+              ensureError(
+                error,
+                'Failed to refresh Lighter venue account after settlement',
+              ),
+              'Failed to refresh Lighter venue account after settlement',
+            );
+          });
+      }
     },
   );
 

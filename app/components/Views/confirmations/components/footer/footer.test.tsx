@@ -146,6 +146,8 @@ describe('Footer', () => {
       setIsHeadlessBuyInProgress: jest.fn(),
       setIsTransactionDataUpdating: jest.fn(),
       setIsTransactionValueUpdating: jest.fn(),
+      setLighterDepositError: jest.fn(),
+      setLighterProviderSync: jest.fn(),
       isGasFeeModalVisible: false,
       setIsGasFeeModalVisible: jest.fn(),
     });
@@ -275,6 +277,8 @@ describe('Footer', () => {
       setIsHeadlessBuyInProgress: jest.fn(),
       setIsTransactionDataUpdating: jest.fn(),
       setIsTransactionValueUpdating: jest.fn(),
+      setLighterDepositError: jest.fn(),
+      setLighterProviderSync: jest.fn(),
       isGasFeeModalVisible: false,
       setIsGasFeeModalVisible: jest.fn(),
     });
@@ -450,6 +454,8 @@ describe('Footer', () => {
       setIsHeadlessBuyInProgress: jest.fn(),
       setIsTransactionDataUpdating: jest.fn(),
       setIsTransactionValueUpdating: jest.fn(),
+      setLighterDepositError: jest.fn(),
+      setLighterProviderSync: jest.fn(),
       isGasFeeModalVisible: false,
       setIsGasFeeModalVisible: jest.fn(),
     });
@@ -494,6 +500,8 @@ describe('Footer', () => {
       setIsHeadlessBuyInProgress: jest.fn(),
       setIsTransactionDataUpdating: jest.fn(),
       setIsTransactionValueUpdating: jest.fn(),
+      setLighterDepositError: jest.fn(),
+      setLighterProviderSync: jest.fn(),
       isGasFeeModalVisible: false,
       setIsGasFeeModalVisible: jest.fn(),
     });
@@ -592,6 +600,8 @@ describe('Footer', () => {
       setIsHeadlessBuyInProgress: jest.fn(),
       setIsTransactionDataUpdating: jest.fn(),
       setIsTransactionValueUpdating: jest.fn(),
+      setLighterDepositError: jest.fn(),
+      setLighterProviderSync: jest.fn(),
       isGasFeeModalVisible: false,
       setIsGasFeeModalVisible: jest.fn(),
     });
