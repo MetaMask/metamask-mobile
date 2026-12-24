@@ -1,7 +1,7 @@
 import { useSelector } from 'react-redux';
 import { BridgeToken } from '../../types';
 import { getDisplayCurrencyValue } from '../../utils/exchange-rates';
-import { selectTokenMarketData } from '../../../../../selectors/tokenRatesController';
+import { selectFreshTokenMarketData } from '../../selectors/freshTokenMarketData';
 import {
   selectCurrencyRates,
   selectCurrentCurrency,
@@ -14,7 +14,7 @@ export const useDisplayCurrencyValue = (
   token?: BridgeToken,
   tokenFiatRate?: number,
 ) => {
-  const evmMultiChainMarketData = useSelector(selectTokenMarketData);
+  const evmMultiChainMarketData = useSelector(selectFreshTokenMarketData);
   const evmMultiChainCurrencyRates = useSelector(selectCurrencyRates);
   const networkConfigurationsByChainId = useSelector(
     selectNetworkConfigurations,
