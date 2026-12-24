@@ -1,10 +1,16 @@
 import type { AnalyticsEventProperties } from '@metamask/analytics-controller';
 import type { Json } from '@metamask/utils';
+import {
+  PREDICT_ACCOUNT_READINESS,
+  type PredictAccountReadiness,
+} from '../accountReadiness';
 import type {
   PredictConfiguredVenue,
   PredictImplementation,
 } from '../implementation/types';
 import { PredictEventValues } from './eventVocabulary';
+
+export { PREDICT_ACCOUNT_READINESS, type PredictAccountReadiness };
 
 /** Properties that identify Predict's native trade funnel. */
 export const PREDICT_TRADE_FUNNEL_PROPERTIES = {
@@ -22,17 +28,6 @@ export const PREDICT_IMPLEMENTATIONS = [
   PredictEventValues.PREDICT_IMPLEMENTATION.NEXT,
   PredictEventValues.PREDICT_IMPLEMENTATION.LEGACY,
 ] as const satisfies readonly PredictImplementation[];
-
-/** Can this user trade yet. See `accountReadiness.ts` for the mapping. */
-export const PREDICT_ACCOUNT_READINESS = [
-  'ready',
-  'setup_required',
-  'setup_in_progress',
-  'ineligible',
-  'unknown',
-] as const;
-export type PredictAccountReadiness =
-  (typeof PREDICT_ACCOUNT_READINESS)[number];
 
 /** Where the visit came from. See `visitEntry.ts` for the mapping. */
 export const PREDICT_ATTRIBUTION_SOURCES = [

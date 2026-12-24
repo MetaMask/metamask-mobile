@@ -38,8 +38,8 @@ jest.mock('../../../../../core/Engine', () => ({
   },
 }));
 
-jest.mock('../../walletActivation/createKalshiActivationClient', () => ({
-  createKalshiActivationClient: (): typeof mockClient => mockClient,
+jest.mock('../../accountReadiness', () => ({
+  createKalshiOnboardingClient: (): typeof mockClient => mockClient,
 }));
 
 const kalshiOn: PredictConfig = {

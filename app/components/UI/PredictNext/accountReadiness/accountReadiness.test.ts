@@ -13,13 +13,15 @@ import {
   getKalshiOnboardingStateFromKyc,
   getKalshiOnboardingStatusSnapshot,
   getRecordedKalshiOnboardingStatus,
+  invalidateKalshiOnboardingStatus,
   recordKalshiOnboardingRead,
   recordKalshiOnboardingStatus,
   resetKalshiOnboardingStatusForTesting,
+  selectCanReadKalshiOnboarding,
   selectPredictAccountReadiness,
   subscribeToKalshiOnboardingStatus,
+  type PredictAccountReadiness,
 } from './accountReadiness';
-import type { PredictAccountReadiness } from '../analytics/sharedProperties';
 
 describe('getKalshiAccountReadiness', () => {
   const expected: Record<KalshiOnboardingState, PredictAccountReadiness> = {
@@ -177,6 +179,66 @@ describe('recorded Kalshi onboarding status', () => {
       state: undefined,
       read: 'reading',
     });
+  });
+
+  it('clears a recorded status when invalidated after a venue refusal', () => {
+    recordKalshiOnboardingStatus(OWNER, 'active');
+
+    invalidateKalshiOnboardingStatus(OWNER);
+
+    expect(getKalshiOnboardingStatusSnapshot()).toEqual({
+      owner: OWNER,
+      state: undefined,
+      read: 'idle',
+    });
+  });
+});
+
+describe('selectCanReadKalshiOnboarding', () => {
+  const kalshiEnabled = {
+    enabled: true,
+    venues: { kalshi: { enabled: true }, polymarket: { enabled: false } },
+    venueSelection: { enabled: false },
+  };
+  const authState = ({
+    signedIn = true,
+    unlocked = true,
+    predictConfig = kalshiEnabled,
+  }: {
+    signedIn?: boolean;
+    unlocked?: boolean;
+    predictConfig?: unknown;
+  } = {}): RootState =>
+    ({
+      engine: {
+        backgroundState: {
+          AuthenticationController: { isSignedIn: signedIn },
+          KeyringController: { isUnlocked: unlocked },
+          RemoteFeatureFlagController: {
+            remoteFeatureFlags: { predictConfig },
+          },
+        },
+      },
+    }) as unknown as RootState;
+
+  it('is true when signed in, unlocked, and configured with a Kalshi auth profile', () => {
+    expect(selectCanReadKalshiOnboarding(authState())).toBe(true);
+  });
+
+  it.each([
+    ['signed out', { signedIn: false }],
+    ['locked', { unlocked: false }],
+    [
+      'missing Kalshi auth profile',
+      {
+        predictConfig: {
+          ...kalshiEnabled,
+          venues: { kalshi: { enabled: false }, polymarket: { enabled: true } },
+        },
+      },
+    ],
+  ])('is false when %s', (_, overrides) => {
+    expect(selectCanReadKalshiOnboarding(authState(overrides))).toBe(false);
   });
 });
 

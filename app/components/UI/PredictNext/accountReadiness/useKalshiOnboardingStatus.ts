@@ -1,21 +1,32 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
+import { useSelector } from 'react-redux';
 
+import { useNetworkTier } from '../../../../hooks/useNetworkTier';
+import type { RootState } from '../../../../reducers';
 import type { NetworkTier } from '../../../../util/deviceCapability/types';
+import type { KalshiOnboardingClient } from '../adapters/remote/KalshiOnboardingClient';
+import { KALSHI_VENUE_ID } from '../adapters/remote/KalshiRemoteAdapter';
+import type {
+  KalshiOnboardingState,
+  KalshiOnboardingStatus,
+} from '../contracts/v1/onboarding';
+import type { PredictVenueId } from '../types';
 import {
   getKalshiOnboardingStatusSnapshot,
   getRecordedKalshiOnboardingStatus,
   recordKalshiOnboardingRead,
   recordKalshiOnboardingStatus,
+  selectCanReadKalshiOnboarding,
+  selectKalshiKycVendor,
+  selectKalshiOnboardingStatusOwner,
   type KalshiOnboardingStatusOwner,
-} from '../accountReadiness';
-import type {
-  KalshiOnboardingState,
-  KalshiOnboardingStatus,
-} from '../contracts/v1/onboarding';
+} from './accountReadiness';
 import { activationStatusPollDelayMs } from './activationStatusPollDelay';
-import type { KalshiActivationApi } from './useKalshiWalletActivation';
+import { createKalshiOnboardingClient } from './createKalshiOnboardingClient';
+
+type KalshiOnboardingStatusClient = Pick<KalshiOnboardingClient, 'getStatus'>;
 
 /**
  * `unavailable`: Kalshi will not onboard this account as it stands
@@ -58,7 +69,7 @@ const isUnsettled = (status: KalshiActivationStatus | undefined): boolean =>
  * is stuck before its request starts (token or signing).
  */
 export const readStatusWithDeadline = async (
-  client: KalshiActivationApi,
+  client: KalshiOnboardingStatusClient,
   controller: AbortController,
   timeoutMs: number,
 ): Promise<KalshiOnboardingStatus> => {
@@ -93,7 +104,7 @@ export const MAX_ACTIVATION_POLL_FAILURES = 5;
 export const MAX_ACTIVATION_POLL_DURATION_MS = 10 * 60_000;
 
 interface UseKalshiActivationStatusOptions {
-  client?: KalshiActivationApi;
+  client?: KalshiOnboardingStatusClient;
   enabled: boolean;
   /** Whose onboarding is read: the primary keyring's id. */
   owner: KalshiOnboardingStatusOwner;
@@ -113,7 +124,7 @@ type RefreshActivationStatus = (
   source?: KalshiActivationReadSource,
 ) => Promise<KalshiActivationStatus | undefined>;
 
-export interface KalshiActivationStatusRead extends StatusRead {
+export interface KalshiOnboardingStatusRead extends StatusRead {
   refresh: RefreshActivationStatus;
   /** Applies an activation confirmed by the flow without another read. */
   confirmActive: () => void;
@@ -166,7 +177,7 @@ export const useKalshiActivationStatus = ({
   owner,
   pollEnabled = false,
   networkTier = null,
-}: UseKalshiActivationStatusOptions): KalshiActivationStatusRead => {
+}: UseKalshiActivationStatusOptions): KalshiOnboardingStatusRead => {
   const canRead = enabled && client !== undefined && owner !== undefined;
   const [ownedRead, setRead] = useState(() => initialRead(owner, canRead));
   const read =
@@ -404,4 +415,35 @@ export const useKalshiActivationStatus = ({
   }, [canRead, isFocused, needsStatus, networkTier, pollEnabled, refresh]);
 
   return { status: read.status, source: read.source, refresh, confirmActive };
+};
+
+/**
+ * Owns the Kalshi onboarding status read on focus and after KYC approval. It
+ * needs only the user's auth, not a payout wallet, so Account Readiness can
+ * tell an approved KYC decision apart before the activation card can show.
+ *
+ * @param venueId - The Venue being shown. Only Kalshi reads.
+ * @returns The status read, for Account Readiness and the activation card.
+ */
+export const useKalshiOnboardingStatus = (
+  venueId: PredictVenueId,
+): KalshiOnboardingStatusRead => {
+  const canReadOnboarding = useSelector(selectCanReadKalshiOnboarding);
+  const enabled = venueId === KALSHI_VENUE_ID && canReadOnboarding;
+  const owner = useSelector(selectKalshiOnboardingStatusOwner);
+  const kycStatus = useSelector(
+    (state: RootState) => selectKalshiKycVendor(state)?.status,
+  );
+  const networkTier = useNetworkTier();
+  const client = useMemo(
+    () => (enabled ? createKalshiOnboardingClient() : undefined),
+    [enabled],
+  );
+  return useKalshiActivationStatus({
+    client,
+    enabled,
+    owner,
+    pollEnabled: kycStatus === 'approved',
+    networkTier,
+  });
 };

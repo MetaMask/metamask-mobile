@@ -16,7 +16,7 @@ import Engine from '../../../../../core/Engine';
 import Routes from '../../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import {
-  recordKalshiOnboardingStatus,
+  invalidateKalshiOnboardingStatus,
   selectKalshiOnboardingStatusOwner,
   usePredictAccountReadiness,
 } from '../../accountReadiness';
@@ -359,7 +359,7 @@ const SupportedOrderFlowSheet = ({
   }, [admission.status, openSetup]);
   const handleAccountRefusal = useCallback(() => {
     // A venue refusal supersedes cached activation. Require a new status read.
-    recordKalshiOnboardingStatus(owner, undefined);
+    invalidateKalshiOnboardingStatus(owner);
     openSetup();
   }, [openSetup, owner]);
   const canDeposit = usePredictNextDepositAvailable(intent.venueId);

@@ -40,11 +40,15 @@ jest.mock('../selectors/predictConfig', () => ({
 jest.mock('../config/predictConfig', () => ({
   resolveVenueAuthProfile: () => mockProfile,
 }));
+jest.mock('../accountReadiness', () => {
+  const actual = jest.requireActual('../accountReadiness');
+  return {
+    ...actual,
+    createKalshiOnboardingClient: () => mockCreateClient(),
+  };
+});
 jest.mock('./useKalshiPayoutDestinationMode', () => ({
   useKalshiPayoutDestinationMode: () => mockDestination,
-}));
-jest.mock('./createKalshiActivationClient', () => ({
-  createKalshiActivationClient: () => mockCreateClient(),
 }));
 
 describe('useKalshiActivationSetup', () => {
