@@ -2106,6 +2106,7 @@
       "open": "Open",
       "closed": "Closed",
       "no_positions": "No positions yet",
+      "loading": "Loading trader profile",
       "error_loading_profile": "Couldn't load profile",
       "more_options": "More options",
       "profile_options": "Profile options",
