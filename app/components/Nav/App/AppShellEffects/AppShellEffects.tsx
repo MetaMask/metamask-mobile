@@ -41,18 +41,18 @@ const AppShellEffects = () => {
     endTrace({ name: TraceName.UIStartup });
   }, []);
 
-  const firstLoad = useRef(true);
-  // periodically check seedless password outdated when app UI is open
+  const existingUser = useSelector(selectExistingUser);
+  const isUnlocked = useSelector(selectIsUnlocked);
+  // Unlock already checks the password, so only check while unlocked.
   useInterval(
     async () => {
-      if (isSeedlessOnboardingLoginFlow) {
+      if (isSeedlessOnboardingLoginFlow && isUnlocked) {
         await Authentication.checkIsSeedlessPasswordOutdated({
-          skipCache: firstLoad.current,
+          skipCache: false,
           captureSentryError: false,
         }).catch((error) => {
           Logger.error(error, 'App: Error in checkIsSeedlessPasswordOutdated');
         });
-        firstLoad.current = false;
       }
     },
     {
@@ -60,8 +60,6 @@ const AppShellEffects = () => {
       immediate: true,
     },
   );
-  const existingUser = useSelector(selectExistingUser);
-  const isUnlocked = useSelector(selectIsUnlocked);
   const wasExistingUserOnMount = useRef(existingUser);
   const hasQueuedColdHomepageReadyTrace = useRef(false);
 

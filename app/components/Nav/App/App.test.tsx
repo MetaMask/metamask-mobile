@@ -1522,7 +1522,10 @@ describe('App', () => {
         .mockResolvedValue(undefined);
     });
 
-    const renderAppWithSeedlessState = (isSeedless: boolean) => {
+    const renderAppWithSeedlessState = (
+      isSeedless: boolean,
+      isUnlocked = true,
+    ) => {
       (
         selectSeedlessOnboardingLoginFlow as unknown as jest.Mock
       ).mockReturnValue(isSeedless);
@@ -1534,6 +1537,10 @@ describe('App', () => {
           ...initialState.engine,
           backgroundState: {
             ...initialState.engine?.backgroundState,
+            KeyringController: {
+              ...initialState.engine?.backgroundState?.KeyringController,
+              isUnlocked,
+            },
           },
         },
       };
@@ -1552,17 +1559,23 @@ describe('App', () => {
       return render(<App />, { wrapper: Providers });
     };
 
-    it('calls checkIsSeedlessPasswordOutdated when isSeedlessOnboardingLoginFlow is true', async () => {
+    it('calls checkIsSeedlessPasswordOutdated with the cache when seedless and unlocked', async () => {
       renderAppWithSeedlessState(true);
 
       await waitFor(() => {
         expect(mockCheckIsSeedlessPasswordOutdated).toHaveBeenCalledWith(
           expect.objectContaining({
-            skipCache: true,
+            skipCache: false,
             captureSentryError: false,
           }),
         );
       });
+    });
+
+    it('does not call checkIsSeedlessPasswordOutdated while locked', () => {
+      renderAppWithSeedlessState(true, false);
+
+      expect(mockCheckIsSeedlessPasswordOutdated).not.toHaveBeenCalled();
     });
 
     it('does not call checkIsSeedlessPasswordOutdated when isSeedlessOnboardingLoginFlow is false', () => {
