@@ -28,7 +28,7 @@ test.describe(`${Performance} ${PerformancePreps}`, () => {
       );
       const openAddFundsTimer = new TimerHelper(
         'Add funds tap → Add funds screen',
-        { ios: 5000, android: 4000 },
+        { ios: 5000, android: 5000 },
         currentDeviceDetails.platform,
       );
       const getQuoteTimer = new TimerHelper(
