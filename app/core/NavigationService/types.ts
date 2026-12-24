@@ -1103,11 +1103,7 @@ export type RootStackParamList = {
   AgenticCliApprovalConfirm: AgenticCliApprovalParams;
   AgenticCliDashboardConfirmation: AgenticCliDashboardWebviewParams;
   ConfirmationRequestModal: ConfirmationParams | undefined;
-  ConfirmationSwitchAccountType:
-    | NavigatorScreenParams<{
-        ConfirmationSwitchAccountType: { address?: string } | undefined;
-      }>
-    | undefined;
+  ConfirmationSwitchAccountType: { address?: string } | undefined;
   ConfirmationPayWithModal: PayWithModalParams | undefined;
   ConfirmationPayWithBottomSheet:
     | { preferredPaymentToken?: SetPayTokenRequest }
