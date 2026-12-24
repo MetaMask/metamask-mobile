@@ -1,8 +1,7 @@
 import React from 'react';
-import { Linking } from 'react-native';
 import { strings } from '../../../../../../locales/i18n';
 import KalshiStepLayout from './KalshiStepLayout';
-import { logKalshiError } from '../kalshiFlow';
+import { useOpenKycLink } from '../../hooks/useOpenKycLink';
 import { KALSHI_KYC_VENDOR } from '../../vendors/kalshi';
 
 interface ContinueOnKalshiProps {
@@ -15,18 +14,20 @@ interface ContinueOnKalshiProps {
  * sends them to Kalshi and offers nothing else: no consents, no identity
  * check, no retry. Back leaves the flow.
  */
-const ContinueOnKalshi = ({ onBack }: ContinueOnKalshiProps) => (
-  <KalshiStepLayout
-    onBack={onBack}
-    title={strings('kyc.kalshi_continue_on_kalshi.title')}
-    body={strings('kyc.kalshi_continue_on_kalshi.description')}
-    primary={{
-      label: strings('kyc.kalshi_continue_on_kalshi.button'),
-      onPress: () => {
-        Linking.openURL(KALSHI_KYC_VENDOR.webUrl).catch(logKalshiError);
-      },
-    }}
-  />
-);
+const ContinueOnKalshi = ({ onBack }: ContinueOnKalshiProps) => {
+  const openKycLink = useOpenKycLink();
+
+  return (
+    <KalshiStepLayout
+      onBack={onBack}
+      title={strings('kyc.kalshi_continue_on_kalshi.title')}
+      body={strings('kyc.kalshi_continue_on_kalshi.description')}
+      primary={{
+        label: strings('kyc.kalshi_continue_on_kalshi.button'),
+        onPress: () => void openKycLink(KALSHI_KYC_VENDOR.webUrl),
+      }}
+    />
+  );
+};
 
 export default ContinueOnKalshi;
