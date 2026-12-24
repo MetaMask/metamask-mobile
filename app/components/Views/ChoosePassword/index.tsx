@@ -7,8 +7,11 @@ import React, {
   useMemo,
 } from 'react';
 import { AccessibilityInfo, Platform, Keyboard, TextInput } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  KeyboardAwareScrollView,
+  useKeyboardState,
+} from 'react-native-keyboard-controller';
 import { captureException } from '@sentry/react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
@@ -230,6 +233,8 @@ async function reimportPrivateKeyAccounts(
 }
 
 const ChoosePassword = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
+  const isKeyboardVisible = useKeyboardState((state) => state.isVisible);
   const { themeAppearance } = useContext(ThemeContext);
   const tw = useTailwind();
   const [headerInset, setHeaderInset] = useState(0);
@@ -919,12 +924,14 @@ const ChoosePassword = () => {
     const passwordsMatch = password !== '' && password === confirmPassword;
     const canSubmitPassword = passwordMeetsLength && passwordsMatch;
     const showPasswordError = hasLeftPasswordField && !passwordMeetsLength;
+    const scrollContentStyle = [
+      tw.style('flex-1 px-4'),
+      { paddingTop: headerInset },
+      { paddingBottom: isKeyboardVisible ? 0 : bottomInset },
+    ];
 
     return (
-      <SafeAreaView
-        edges={{ bottom: 'additive' }}
-        style={tw.style('flex-1 bg-background-default')}
-      >
+      <Box className="flex-1 bg-background-default">
         <HeaderStandardGlass
           isFloating={false}
           isNativeHeaderEnabled
@@ -936,10 +943,7 @@ const ChoosePassword = () => {
           }}
         />
         <KeyboardAwareScrollView
-          contentContainerStyle={[
-            tw.style('flex-1 px-4'),
-            { paddingTop: headerInset },
-          ]}
+          contentContainerStyle={scrollContentStyle}
           keyboardShouldPersistTaps="handled"
           // Pre-1.21 reflow behavior so the mt-auto CTA lifts with the keyboard
           mode="layout"
@@ -1136,7 +1140,7 @@ const ChoosePassword = () => {
           onConfirm={onConfirmWarningSheet}
           onDismiss={onDismissWarningSheet}
         />
-      </SafeAreaView>
+      </Box>
     );
   };
 
