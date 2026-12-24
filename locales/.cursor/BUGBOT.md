@@ -9,7 +9,8 @@ Keep it link-free: Bugbot loads every linked file into its rules budget.
 
 Review rules for user-facing English copy in `locales/languages/en.json`. Skip other
 `locales/languages/*.json` files (translation-owned), developer-only or debug strings
-(`app_settings.developer_options.*`), and non-locale JS/test files (covered by root
+(any `*.developer_options.*` key, such as `app_settings.developer_options.*` and
+`perps.developer_options.*`), and non-locale JS/test files (covered by root
 `.cursor/BUGBOT.md`). Flag only issues in strings this PR adds or modifies, and judge the
 string a person sees, not the key.
 
