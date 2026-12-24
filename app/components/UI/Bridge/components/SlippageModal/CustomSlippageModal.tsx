@@ -29,14 +29,17 @@ interface CustomSlippageModalContentProps {
   onConfirmSlippage: (slippage: string) => void;
 }
 
-export const CustomSlippageModalContent = ({
+interface CustomSlippageModalBodyProps extends CustomSlippageModalContentProps {
+  onCancel: () => void;
+}
+
+export const CustomSlippageModalBody = ({
   initialSlippage,
   sourceChainId,
   destChainId,
   onConfirmSlippage,
-}: CustomSlippageModalContentProps) => {
-  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
-  const sheetRef = useRef<BottomSheetRef>(null);
+  onCancel,
+}: CustomSlippageModalBodyProps) => {
   const slippageConfig = useSlippageConfig({ sourceChainId, destChainId });
   const [inputAmount, setInputAmount] = useState(initialSlippage ?? '0');
   const [hasAttemptedToExceedMax, setHasAttemptedToExceedMax] = useState(false);
@@ -59,8 +62,8 @@ export const CustomSlippageModalContent = ({
     });
 
   const handleClose = useCallback(() => {
-    sheetRef.current?.onCloseBottomSheet();
-  }, []);
+    onCancel();
+  }, [onCancel]);
 
   const handleConfirm = useCallback(() => {
     const sanitizedInputAmount = inputAmount.endsWith('.')
@@ -68,7 +71,6 @@ export const CustomSlippageModalContent = ({
       : inputAmount;
 
     onConfirmSlippage(sanitizedInputAmount);
-    sheetRef.current?.onCloseBottomSheet();
   }, [inputAmount, onConfirmSlippage]);
 
   const handleOnIncreasePress = useCallback(() => {
@@ -102,16 +104,7 @@ export const CustomSlippageModalContent = ({
   }, [resetCursor, slippageConfig]);
 
   return (
-    <BottomSheet ref={sheetRef}>
-      <HeaderStandardGlass
-        isFloating={false}
-        isGlass={isGlassHeader}
-        title={strings('bridge.slippage')}
-        onClose={handleClose}
-        closeButtonProps={{
-          accessibilityLabel: strings('bridge.close'),
-        }}
-      />
+    <>
       <View style={customSlippageModalStyles.stepperContainer}>
         <InputStepper
           value={inputAmount}
@@ -155,6 +148,45 @@ export const CustomSlippageModalContent = ({
           </Button>
         </View>
       </View>
+    </>
+  );
+};
+
+export const CustomSlippageModalContent = (
+  props: CustomSlippageModalContentProps,
+) => {
+  const { onConfirmSlippage } = props;
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
+  const sheetRef = useRef<BottomSheetRef>(null);
+
+  const handleClose = useCallback(() => {
+    sheetRef.current?.onCloseBottomSheet();
+  }, []);
+
+  const handleConfirmSlippage = useCallback(
+    (slippage: string) => {
+      onConfirmSlippage(slippage);
+      sheetRef.current?.onCloseBottomSheet();
+    },
+    [onConfirmSlippage],
+  );
+
+  return (
+    <BottomSheet ref={sheetRef}>
+      <HeaderStandardGlass
+        isFloating={false}
+        isGlass={isGlassHeader}
+        title={strings('bridge.slippage')}
+        onClose={handleClose}
+        closeButtonProps={{
+          accessibilityLabel: strings('bridge.close'),
+        }}
+      />
+      <CustomSlippageModalBody
+        {...props}
+        onConfirmSlippage={handleConfirmSlippage}
+        onCancel={handleClose}
+      />
     </BottomSheet>
   );
 };
