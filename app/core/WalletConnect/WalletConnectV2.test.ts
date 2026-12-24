@@ -363,24 +363,22 @@ describe('WC2Manager', () => {
     });
 
     it('should return undefined and skip initialization when isWC2Enabled is false', async () => {
-      // Save the current mock implementation
-      const originalMock = jest.requireMock('../AppConstants');
+      // Empty PROJECT_ID makes isWC2Enabled false
+      const projectIdReplacement = jest.replaceProperty(
+        jest.requireMock('../AppConstants').WALLET_CONNECT,
+        'PROJECT_ID',
+        '',
+      );
 
-      // Temporarily mock AppConstants with empty PROJECT_ID
-      jest.doMock('../AppConstants', () => ({
-        ...originalMock,
-        WALLET_CONNECT: {
-          ...originalMock.WALLET_CONNECT,
-          PROJECT_ID: '', // Empty string makes isWC2Enabled false
-        },
-      }));
-
-      // Clear module cache to get fresh imports with the new mock
-      jest.resetModules();
-
-      // Re-require the module with the new mock
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
-      const WalletConnectV2Module = require('./WalletConnectV2');
+      // Re-evaluate the module in an isolated registry so isWC2Enabled is
+      // recomputed from the replaced PROJECT_ID
+      let WalletConnectV2Module = {} as typeof import('./WalletConnectV2');
+      jest.isolateModules(() => {
+        WalletConnectV2Module =
+          jest.requireActual<typeof import('./WalletConnectV2')>(
+            './WalletConnectV2',
+          );
+      });
       const { WC2Manager: TestWC2Manager, isWC2Enabled } =
         WalletConnectV2Module;
 
@@ -398,38 +396,29 @@ describe('WC2Manager', () => {
       // Should return undefined when WC2 is not enabled (early return)
       expect(result).toBeUndefined();
 
-      // Restore the original mock for other tests
-      jest.doMock('../AppConstants', () => originalMock);
-      jest.resetModules();
+      // Restore the original PROJECT_ID for other tests
+      projectIdReplacement.restore();
     });
 
     it('should return undefined and skip initialization when navigation is undefined', async () => {
-      // Mock NavigationService to return undefined navigation
-      jest.doMock('../NavigationService', () => ({
-        __esModule: true,
-        default: {
-          get navigation() {
-            return undefined;
-          },
-        },
-      }));
-
-      // Reset modules to apply the new mock
-      jest.resetModules();
+      // Make NavigationService return undefined navigation
+      const navigationSpy = jest
+        .spyOn(
+          jest.requireMock('../NavigationService').default,
+          'navigation',
+          'get',
+        )
+        .mockReturnValue(undefined);
 
       // Reset singleton state
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
-      const WalletConnectV2Module = require('./WalletConnectV2');
-      const { WC2Manager: TestWC2Manager } = WalletConnectV2Module;
-
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (TestWC2Manager as any).instance = undefined;
+      (WC2Manager as any).instance = undefined;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (TestWC2Manager as any)._initialized = false;
+      (WC2Manager as any)._initialized = false;
 
       const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation();
 
-      const result = await TestWC2Manager.init({});
+      const result = await WC2Manager.init({});
 
       // Should return undefined when navigation is not available
       expect(result).toBeUndefined();
@@ -440,18 +429,7 @@ describe('WC2Manager', () => {
       consoleWarnSpy.mockRestore();
 
       // Restore the original NavigationService mock
-      jest.doMock('../NavigationService', () => ({
-        __esModule: true,
-        default: {
-          get navigation() {
-            return mockNavigation;
-          },
-          set navigation(value) {
-            // Mock setter - does nothing but prevents errors
-          },
-        },
-      }));
-      jest.resetModules();
+      navigationSpy.mockRestore();
     });
 
     it('should return existing instance when already initialized', async () => {
