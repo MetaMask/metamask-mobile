@@ -5,9 +5,12 @@ import { AssetType } from '../../../Views/confirmations/types/token';
 import { MONEY_DEFAULT_FIAT_CURRENCY } from '../constants/fiat';
 import {
   formatSignedUsd,
+  floorFiatForDisplay,
+  floorToCents,
   formatSignedUsdWithThreshold,
   moneyFormatFiat,
   moneyFormatUsd,
+  moneyFormatUsdBalance,
   moneySafeTokenFiatCurrency,
 } from './moneyFormatFiat';
 
@@ -237,6 +240,74 @@ describe('moneyFormatFiat', () => {
       const result = moneySafeTokenFiatCurrency(null);
 
       expect(result).toBe(MONEY_DEFAULT_FIAT_CURRENCY);
+    });
+  });
+
+  describe('moneyFormatUsdBalance', () => {
+    it('floors sub-cent fractions so 4.989989 formats as 4.98 instead of rounding up to 4.99', () => {
+      moneyFormatUsdBalance(new BigNumber('4.989989'));
+
+      expect(mockFormatWithThreshold).toHaveBeenCalledWith(
+        4.98,
+        0.01,
+        'en-US',
+        {
+          style: 'currency',
+          currency: 'USD',
+        },
+      );
+    });
+
+    it('keeps exact cent amounts unchanged', () => {
+      moneyFormatUsdBalance(new BigNumber('4.99'));
+
+      expect(mockFormatWithThreshold).toHaveBeenCalledWith(
+        4.99,
+        0.01,
+        'en-US',
+        {
+          style: 'currency',
+          currency: 'USD',
+        },
+      );
+    });
+
+    it('collapses sub-cent balances to 0', () => {
+      moneyFormatUsdBalance(new BigNumber('0.009999'));
+
+      expect(mockFormatWithThreshold).toHaveBeenCalledWith(0, 0.01, 'en-US', {
+        style: 'currency',
+        currency: 'USD',
+      });
+    });
+  });
+
+  describe('floorFiatForDisplay', () => {
+    it('floors a converted number to cents', () => {
+      expect(floorFiatForDisplay(4.989989, 'USD').toNumber()).toBe(4.98);
+    });
+
+    it('strips binary float noise before flooring (0.7 + 0.1 gives 0.80)', () => {
+      expect(floorFiatForDisplay(0.7 + 0.1, 'USD').toNumber()).toBe(0.8);
+    });
+
+    it('floors to whole units for JPY', () => {
+      expect(floorFiatForDisplay(749.99, 'JPY').toNumber()).toBe(749);
+    });
+  });
+
+  describe('floorToCents', () => {
+    it.each([
+      ['4.989989', 'USD', 4.98],
+      ['-4.989989', 'USD', -4.99],
+      ['4.5', 'USD', 4.5],
+      ['4.99', 'USD', 4.99],
+      ['749.99', 'JPY', 749],
+      ['749.99', 'KRW', 749],
+    ])('floors %s (%s) to %s', (input, currency, expected) => {
+      expect(floorToCents(new BigNumber(input), currency).toNumber()).toBe(
+        expected,
+      );
     });
   });
 });

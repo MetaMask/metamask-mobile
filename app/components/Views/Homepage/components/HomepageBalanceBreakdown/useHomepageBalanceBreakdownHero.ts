@@ -84,7 +84,7 @@ export function useHomepageBalanceBreakdownHero(hero: HeroData) {
   const displayBalance =
     hero.status === 'error' || hero.status === 'ineligible'
       ? '—'
-      : formatCurrency(hero.totalFiat, hero.userCurrency);
+      : formatCurrency(hero.displayTotalFiat, hero.userCurrency);
   const zeroBalance = formatCurrency(0, hero.userCurrency);
   const skipBalanceAnimation = previousPrivacyMode.current && !privacyMode;
   const amountText = useMemo(

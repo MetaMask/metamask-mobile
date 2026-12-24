@@ -2,7 +2,10 @@ import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import BigNumber from 'bignumber.js';
 import useMoneyAccountBalance from '../../Money/hooks/useMoneyAccountBalance';
-import { moneyFormatFiat } from '../../Money/utils/moneyFormatFiat';
+import {
+  floorToCents,
+  moneyFormatFiat,
+} from '../../Money/utils/moneyFormatFiat';
 import { getUsdToFiatConversionRate } from '../../Money/utils/moneyActivityFiat';
 import {
   selectCurrencyRates,
@@ -66,10 +69,16 @@ export const useBridgeMoneyAccountBalance = (
       totalFiat,
       withdrawableFiat,
       totalFiatFormatted: totalFiat
-        ? moneyFormatFiat(totalFiat, currentCurrency)
+        ? moneyFormatFiat(
+            floorToCents(totalFiat, currentCurrency),
+            currentCurrency,
+          )
         : undefined,
       withdrawableFiatFormatted: withdrawableFiat
-        ? moneyFormatFiat(withdrawableFiat, currentCurrency)
+        ? moneyFormatFiat(
+            floorToCents(withdrawableFiat, currentCurrency),
+            currentCurrency,
+          )
         : undefined,
     };
   }, [

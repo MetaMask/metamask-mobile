@@ -35,7 +35,7 @@ export function getAccountListBalance({
       return null;
     }
 
-    return hero.totalFiat;
+    return hero.displayTotalFiat;
   }
 
   if (knownAccountBalance === undefined) {
@@ -58,10 +58,10 @@ export function useAccountListBalance(): AccountListBalanceGetter {
 
     accountBalanceCache.set(
       `${hero.userCurrency}:${selectedAccountGroup.id}`,
-      hero.totalFiat,
+      hero.displayTotalFiat,
     );
   }, [
-    hero.totalFiat,
+    hero.displayTotalFiat,
     hero.userCurrency,
     isHeroComplete,
     selectedAccountGroup?.id,

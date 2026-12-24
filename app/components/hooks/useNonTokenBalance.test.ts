@@ -20,6 +20,7 @@ jest.mock(
 
 const hero = (overrides: Partial<HeroData> = {}): HeroData => ({
   totalFiat: 1_000,
+  displayTotalFiat: overrides.totalFiat ?? 1_000,
   userCurrency: 'USD',
   status: 'ready',
   ...overrides,
@@ -58,6 +59,14 @@ describe('getAccountListBalance', () => {
 
   it('keeps an account blank until it has been selected and fully loaded', () => {
     expect(getBalance({ accountGroupId: 'other' })).toBeNull();
+  });
+
+  it('uses displayTotalFiat so the account list matches the floored homepage hero', () => {
+    expect(
+      getBalance({
+        heroData: hero({ totalFiat: 5.993, displayTotalFiat: 5.98 }),
+      }),
+    ).toBe(5.98);
   });
 
   it('uses the cached complete homepage total for a non-selected row', () => {

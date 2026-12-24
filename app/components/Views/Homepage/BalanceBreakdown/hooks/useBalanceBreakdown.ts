@@ -1,4 +1,6 @@
 import { useMemo } from 'react';
+import BigNumber from 'bignumber.js';
+import { floorFiatForDisplay } from '../../../../UI/Money/utils/moneyFormatFiat';
 import { useTokensSlice } from './slices/useTokensSlice';
 import { useMoneySlice } from './slices/useMoneySlice';
 import { usePerpsSlice } from './slices/usePerpsSlice';
@@ -17,9 +19,13 @@ import {
   type SliceKey,
 } from '../types';
 
-function computePercentages(slices: Record<SliceKey, BalanceSlice>): {
+function computePercentages(
+  slices: Record<SliceKey, BalanceSlice>,
+  userCurrency: string,
+): {
   slices: Record<SliceKey, SliceData>;
   totalFiat: number;
+  displayTotalFiat: number;
 } {
   // A `partial` slice still contributes real money to the total; only its
   // completeness claim is degraded (TAT-4407).
@@ -27,6 +33,15 @@ function computePercentages(slices: Record<SliceKey, BalanceSlice>): {
   // Money vault accounts are not part of AccountsController/account groups, so
   // the Money and Tokens slice sources are disjoint and can be summed directly.
   const totalFiat = ready.reduce((s, k) => s + slices[k].valueFiat, 0);
+  // The hero text is the sum of the floored row values, so it matches what the
+  // user can add up on screen.
+  const displayTotalFiat = ready
+    .reduce(
+      (sum, k) =>
+        sum.plus(floorFiatForDisplay(slices[k].valueFiat, userCurrency)),
+      new BigNumber(0),
+    )
+    .toNumber();
   // Allocation represents positive holdings. Debt still reduces the hero's net
   // total, but cannot be used as the denominator for a proportional asset bar.
   const allocationTotalFiat = ready.reduce(
@@ -46,7 +61,7 @@ function computePercentages(slices: Record<SliceKey, BalanceSlice>): {
           : 0,
     };
   }
-  return { slices: updated, totalFiat };
+  return { slices: updated, totalFiat, displayTotalFiat };
 }
 
 function aggregateStatus(
@@ -110,9 +125,9 @@ export function useBalanceBreakdown(): BreakdownData {
     ],
   );
 
-  const { slices, totalFiat } = useMemo(
-    () => computePercentages(slicesRaw),
-    [slicesRaw],
+  const { slices, totalFiat, displayTotalFiat } = useMemo(
+    () => computePercentages(slicesRaw, userCurrency),
+    [slicesRaw, userCurrency],
   );
 
   const heroStatus = useMemo(
@@ -150,6 +165,7 @@ export function useBalanceBreakdown(): BreakdownData {
 
     return {
       totalFiat,
+      displayTotalFiat,
       userCurrency,
       delta: computeAggregateHero24hDelta({
         totalFiat,
@@ -163,6 +179,7 @@ export function useBalanceBreakdown(): BreakdownData {
     };
   }, [
     totalFiat,
+    displayTotalFiat,
     userCurrency,
     tokensSlice.delta,
     heroStatus,

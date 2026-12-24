@@ -335,6 +335,24 @@ describe('useMoneyAccountBalance', () => {
     expect(result.current.totalFiatFormatted).toBe('$3.00');
   });
 
+  it('floors sub-cent balances to cents so 4.989989 mUSD formats as $4.98', () => {
+    setupDefaultQueries({
+      data: {
+        musdBalance: '0',
+        vmusdValueInMusd: '4989989',
+        totalBalance: '4989989',
+      },
+      isLoading: false,
+      isError: false,
+      isFetching: false,
+    });
+
+    const { result } = renderHook(() => useMoneyAccountBalance());
+
+    expect(result.current.totalFiatFormatted).toBe('$4.98');
+    expect(result.current.withdrawableFiatFormatted).toBe('$4.98');
+  });
+
   it('disables moneyBalanceQuery when no account address', () => {
     setupDefaultSelectors();
     mockUseSelector.mockImplementation((selector) => {

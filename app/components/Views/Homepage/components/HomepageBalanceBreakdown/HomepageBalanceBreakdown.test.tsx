@@ -207,6 +207,7 @@ const makeSlice = (
 const breakdown: BreakdownData = {
   hero: {
     totalFiat: 50,
+    displayTotalFiat: 50,
     userCurrency: 'USD',
     status: 'ready',
     delta: { amount: 2, percent: 0.04 },
@@ -615,6 +616,7 @@ describe('HomepageBalanceBreakdown', () => {
       hero: {
         ...breakdown.hero,
         totalFiat: 75,
+        displayTotalFiat: 75,
       },
     });
     rerender(<HomepageBalanceBreakdown />);
@@ -630,6 +632,7 @@ describe('HomepageBalanceBreakdown', () => {
       hero: {
         ...breakdown.hero,
         totalFiat: 0,
+        displayTotalFiat: 0,
       },
     });
 
@@ -771,6 +774,54 @@ describe('HomepageBalanceBreakdown', () => {
       getByTestId(HomepageBalanceBreakdownTestIds.ROW('tokens')).props
         .accessibilityLabel,
     ).toContain('<USD 0.00');
+  });
+
+  it('floors the Money row display to cents', () => {
+    jest.mocked(useBalanceBreakdown).mockReturnValue({
+      ...breakdown,
+      slices: {
+        ...breakdown.slices,
+        money: makeSlice('money', { valueFiat: 4.989989 }),
+      },
+    });
+
+    const { getByTestId } = render(<HomepageBalanceBreakdown />);
+
+    expect(
+      getByTestId(HomepageBalanceBreakdownTestIds.VALUE('money')),
+    ).toHaveTextContent('USD 4.98');
+  });
+
+  it('floors the Tokens row display to cents like the Money row', () => {
+    jest.mocked(useBalanceBreakdown).mockReturnValue({
+      ...breakdown,
+      slices: {
+        ...breakdown.slices,
+        tokens: makeSlice('tokens', { valueFiat: 4.989989 }),
+      },
+    });
+
+    const { getByTestId } = render(<HomepageBalanceBreakdown />);
+
+    expect(
+      getByTestId(HomepageBalanceBreakdownTestIds.VALUE('tokens')),
+    ).toHaveTextContent('USD 4.98');
+  });
+
+  it('keeps a sub-cent Money balance below the cent label, not zero', () => {
+    jest.mocked(useBalanceBreakdown).mockReturnValue({
+      ...breakdown,
+      slices: {
+        ...breakdown.slices,
+        money: makeSlice('money', { valueFiat: 0.005 }),
+      },
+    });
+
+    const { getByTestId } = render(<HomepageBalanceBreakdown />);
+
+    expect(
+      getByTestId(HomepageBalanceBreakdownTestIds.VALUE('money')),
+    ).toHaveTextContent('<USD 0.00');
   });
 
   it('renders the Money APY loading slot', () => {
