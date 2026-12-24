@@ -1,4 +1,5 @@
 import React, { useCallback } from 'react';
+import { Alert } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
@@ -35,6 +36,7 @@ import {
   setMoneyHomeCardDevOverride,
   useMoneyHomeCardDevOverride,
 } from '../hooks/moneyHomeCardDevOverride';
+import { clearMoneyTitleInsetCache } from './MoneyHeader/useMoneyNativeHeader';
 
 export const MoneyUiDeveloperOptionsSection = () => {
   const dispatch = useDispatch();
@@ -79,6 +81,12 @@ export const MoneyUiDeveloperOptionsSection = () => {
   const handleClearEarnBannerDismissals = useCallback(() => {
     dispatch(clearMoneyEarnBannerDismissedTokens());
   }, [dispatch]);
+
+  const handleClearMoneyTitleInsetCache =
+    useCallback(async (): Promise<void> => {
+      await clearMoneyTitleInsetCache();
+      Alert.alert('Money title inset cache cleared');
+    }, []);
 
   return (
     <Box className="gap-2">
@@ -239,6 +247,31 @@ export const MoneyUiDeveloperOptionsSection = () => {
           isFullWidth
         >
           {'Clear Earn banner dismissals'}
+        </Button>
+      </Box>
+      <Box>
+        <Text
+          color={TextColor.TextAlternative}
+          variant={TextVariant.BodyMd}
+          style={styles.desc}
+        >
+          {'Clear cached UIKit Money title insets'}
+        </Text>
+        <Button
+          variant={ButtonVariant.Secondary}
+          style={styles.accessory}
+          size={ButtonSize.Lg}
+          onPress={() => {
+            handleClearMoneyTitleInsetCache().catch((error: unknown) => {
+              Alert.alert(
+                'Failed to clear Money title inset cache',
+                error instanceof Error ? error.message : String(error),
+              );
+            });
+          }}
+          isFullWidth
+        >
+          {'Clear Money title inset cache'}
         </Button>
       </Box>
     </Box>

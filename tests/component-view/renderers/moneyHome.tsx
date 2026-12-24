@@ -41,6 +41,11 @@ export interface RenderMoneyHomeSrpBackupBannerOptions {
   socialLogin?: boolean;
 }
 
+export interface RenderMoneyHomeMfaOptions {
+  /** Enables the Money brand refresh, including the native header gate. */
+  moneyBrandRefreshEnabled?: boolean;
+}
+
 /**
  * Stored UKYC session. `retryReasons` is not on {@link KycSessionStatus} yet;
  * a proof-of-address retry still arrives with `poa_resubmit`.
@@ -321,14 +326,18 @@ export function renderMoneyHomeVbaCard(
 }
 
 /** Money home with 2-step verification available and the Money modal stack registered. */
-export function renderMoneyHomeMfa(): ReturnType<
-  typeof renderScreenWithRoutes
-> {
+export function renderMoneyHomeMfa(
+  options: RenderMoneyHomeMfaOptions = {},
+): ReturnType<typeof renderScreenWithRoutes> {
   const state = buildMoneyHomeState(
     {},
     {
       [IS_MONEY_MFA_ENABLED_FLAG_NAME]: ENABLED_FLAG,
       [FeatureFlagNames.mfaUiKit]: ENABLED_FLAG,
+      [FeatureFlagNames.moneyBrandRefresh]: {
+        enabled: options.moneyBrandRefreshEnabled ?? false,
+        minimumVersion: '0.0.0',
+      },
     },
   );
   mockMoneyHomeBalance();
