@@ -1,4 +1,9 @@
 import type { MarketInsightsSource } from '@metamask/ai-controllers';
+import {
+  isSchemeCheckedUrl,
+  type SchemeCheckedUrl,
+  type UrlSchemeAllowlist,
+} from '../../../../util/url/schemeCheckedUrl';
 
 export interface RelativeTimeOptions {
   nowLabel?: string;
@@ -71,16 +76,12 @@ export const isXSourceUrl = (source: string): boolean => {
   }
 };
 
-const SAFE_URL_SCHEMES = ['http:', 'https:'];
-
-export const isSafeUrl = (url: string): boolean => {
-  try {
-    const parsed = new URL(url);
-    return SAFE_URL_SCHEMES.includes(parsed.protocol);
-  } catch {
-    return false;
-  }
+const SAFE_URL_ALLOWLIST: UrlSchemeAllowlist = {
+  protocols: ['http:', 'https:'],
 };
+
+export const isSafeUrl = (url: string): url is SchemeCheckedUrl =>
+  isSchemeCheckedUrl(url, SAFE_URL_ALLOWLIST);
 
 export const getUniqueSourcesByFavicon = (
   sources: MarketInsightsSource[],
