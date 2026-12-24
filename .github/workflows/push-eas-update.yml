@@ -184,7 +184,12 @@ jobs:
 
   ota-summary:
     name: OTA Update Summary
-    needs: validate-pr
+    # Waits for rollback-safety so its summary is written after the rollback check's,
+    # which puts the rollback check first on the run page.
+    needs:
+      - validate-pr
+      - rollback-safety
+    if: ${{ always() && needs.validate-pr.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Display OTA Summary
@@ -268,6 +273,102 @@ jobs:
           echo "build_name=$BUILD_NAME" >> "$GITHUB_OUTPUT"
           echo "github_environment=$ENVIRONMENT_NAME" >> "$GITHUB_OUTPUT"
           echo "✅ Mapped ${CHANNEL} to $BUILD_NAME"
+
+  # Warns when rolling this OTA back to the store version would run older code on persisted
+  # state this OTA changed. Never fails: a red job after a publish invites a rerun, and a
+  # rerun publishes a second OTA.
+  rollback-safety:
+    name: Check OTA rollback safety
+    needs:
+      - validate-pr
+      - verify-release-branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      rollback_unsafe: ${{ steps.report.outputs.rollback_unsafe || steps.fallback.outputs.rollback_unsafe }}
+    steps:
+      # Checks out this workflow's own commit, not the OTA commit. The OTA and base commits are
+      # only read as git objects, so no code from them runs in this job.
+      - name: Checkout rollback safety script
+        id: checkout
+        continue-on-error: true
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: .github/scripts/ota-rollback-safety
+
+      - name: Prepare comparison
+        id: prepare
+        continue-on-error: true
+        env:
+          CHECKOUT_OUTCOME: ${{ steps.checkout.outcome }}
+          OTA_COMMIT: ${{ needs.validate-pr.outputs.commit_sha }}
+        run: |
+          set -uo pipefail
+          fail() {
+            echo "error=$1" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+
+          if [[ "$CHECKOUT_OUTCOME" != "success" ]]; then
+            fail "Could not check out the rollback safety script."
+          fi
+          if [[ ! "$OTA_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+            fail "The OTA commit is not a commit SHA."
+          fi
+          if [[ -z "$BASE_BRANCH_REF" || "$BASE_BRANCH_REF" == -* ]]; then
+            fail "The base ref is empty or not a ref name."
+          fi
+          git fetch --depth=1 --no-tags origin "$OTA_COMMIT" ||
+            fail "Could not fetch the OTA commit."
+          git fetch --depth=1 --no-tags origin "$BASE_BRANCH_REF" ||
+            fail "Could not fetch the base ref."
+          base_commit=$(git rev-parse FETCH_HEAD) ||
+            fail "Could not resolve the base ref."
+          git diff --name-only --no-renames "$base_commit" "$OTA_COMMIT" > "$RUNNER_TEMP/changed-files.txt" ||
+            fail "Could not diff the base ref with the OTA commit."
+          git show "${base_commit}:yarn.lock" > "$RUNNER_TEMP/base-yarn.lock" ||
+            fail "Could not read yarn.lock at the base ref."
+          git show "${OTA_COMMIT}:yarn.lock" > "$RUNNER_TEMP/ota-yarn.lock" ||
+            fail "Could not read yarn.lock at the OTA commit."
+
+      - name: Setup Node.js
+        id: node
+        continue-on-error: true
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+
+      # Node runs the TypeScript file directly. The script only imports node:fs, so it needs
+      # no node_modules.
+      - name: Report rollback safety
+        id: report
+        continue-on-error: true
+        if: steps.checkout.outcome == 'success' && steps.node.outcome == 'success'
+        env:
+          CHECK_ERROR: ${{ steps.prepare.outcome != 'success' && 'The comparison step failed.' || steps.prepare.outputs.error }}
+          CHANGED_FILES_PATH: ${{ runner.temp }}/changed-files.txt
+          BASE_YARN_LOCK_PATH: ${{ runner.temp }}/base-yarn.lock
+          HEAD_YARN_LOCK_PATH: ${{ runner.temp }}/ota-yarn.lock
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON .github/scripts/ota-rollback-safety/rollback-unsafe-changes.ts publish-report
+
+      - name: Report that the check could not run
+        id: fallback
+        if: always() && steps.report.outcome != 'success'
+        run: |
+          message="Could not check rollback safety. The publish continues."
+          echo "::warning title=OTA rollback safety::${message}"
+          echo "rollback_unsafe=unknown" >> "$GITHUB_OUTPUT"
+          {
+            echo "### OTA rollback safety"
+            echo ""
+            echo "⚠️ ${message}"
+            echo ""
+            echo "Before rolling this OTA back, compare the rollback target with this OTA by hand."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   fingerprint-comparison:
     name: Compare Expo Fingerprints
@@ -437,8 +538,11 @@ jobs:
       - verify-release-branch
       - setup-dependencies
       - prepare
+      - rollback-safety
     # approval is intentionally skipped for non-production channels, so the default implicit
     # success() (which treats a skipped dependency as failing) must be overridden here.
+    # rollback-safety is listed for ordering only (its warning shows before publishing), so
+    # its result is deliberately not checked.
     if: >
       always() && !cancelled() &&
       needs.fingerprint-comparison.result == 'success' &&
@@ -474,8 +578,11 @@ jobs:
       - verify-release-branch
       - setup-dependencies
       - prepare
+      - rollback-safety
     # approval is intentionally skipped for non-production channels, so the default implicit
     # success() (which treats a skipped dependency as failing) must be overridden here.
+    # rollback-safety is listed for ordering only (its warning shows before publishing), so
+    # its result is deliberately not checked.
     if: >
       always() && !cancelled() &&
       needs.fingerprint-comparison.result == 'success' &&
