@@ -7,12 +7,12 @@ export const CLI_DASHBOARD_TOKEN_PATH = '/api/v2/mm-qr-login/token';
 export const ENGINE_READY_POLL_MS = 250;
 
 export const DASHBOARD_WEBVIEW_URL_BY_ENV: Record<string, string> = {
-  main_dev: 'https://develop-developer.metamask.io/agentic/login',
-  main_uat: 'https://staging-developer.metamask.io/agentic/login',
-  main_prod: 'https://developer.metamask.io/agentic/login',
-  flask_dev: 'https://develop-developer.metamask.io/agentic/login',
-  flask_uat: 'https://staging-developer.metamask.io/agentic/login',
-  flask_prod: 'https://developer.metamask.io/agentic/login',
+  main_dev: 'https://develop-developer.metamask.com/agentic/login',
+  main_uat: 'https://staging-developer.metamask.com/agentic/login',
+  main_prod: 'https://developer.metamask.com/agentic/login',
+  flask_dev: 'https://develop-developer.metamask.com/agentic/login',
+  flask_uat: 'https://staging-developer.metamask.com/agentic/login',
+  flask_prod: 'https://developer.metamask.com/agentic/login',
 };
 
 export const getDashboardWebviewUrl = (): string => {
