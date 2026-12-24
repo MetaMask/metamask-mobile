@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, within } from '@testing-library/react-native';
+import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import BigNumber from 'bignumber.js';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import MoneyTransferSheet from './MoneyTransferSheet';
@@ -19,13 +19,15 @@ import {
 } from '../../constants/moneyEvents';
 import { selectMoneyAccountAccessBlockReason } from '../../selectors/visibility';
 import {
-  openBankWithdrawEntry,
+  navigateToBankWithdraw,
+  resolveBankWithdrawDestination,
   selectBankWithdrawEntryVisibility,
 } from '../../../Ramp/Views/BankWithdraw/bankWithdrawEntry';
 
 jest.mock('../../../Ramp/Views/BankWithdraw/bankWithdrawEntry', () => ({
   selectBankWithdrawEntryVisibility: jest.fn(() => 'coming-soon'),
-  openBankWithdrawEntry: jest.fn(),
+  navigateToBankWithdraw: jest.fn(),
+  resolveBankWithdrawDestination: jest.fn(async () => ({ to: 'accounts' })),
 }));
 
 const mockTrackBottomSheetViewed = jest.fn();
@@ -116,15 +118,21 @@ jest.mock('@react-navigation/native', () => {
   };
 });
 
+let mockDismissSheet: (() => void) | undefined;
 jest.mock('@metamask/design-system-react-native', () => {
   const actual = jest.requireActual('@metamask/design-system-react-native');
   const { forwardRef, useImperativeHandle } = jest.requireActual('react');
   const { View } = jest.requireActual('react-native');
   const MockBottomSheet = forwardRef(
     (
-      { children, testID }: { children: React.ReactNode; testID?: string },
+      {
+        children,
+        testID,
+        goBack,
+      }: { children: React.ReactNode; testID?: string; goBack?: () => void },
       ref: React.Ref<{ onCloseBottomSheet: (cb?: () => void) => void }>,
     ) => {
+      mockDismissSheet = goBack;
       useImperativeHandle(ref, () => ({
         onCloseBottomSheet: mockOnCloseBottomSheet,
         onOpenBottomSheet: jest.fn(),
@@ -276,7 +284,7 @@ describe('MoneyTransferSheet', () => {
       ).toBeDisabled();
       expect(mockOnCloseBottomSheet).not.toHaveBeenCalled();
       expect(mockTrackSurfaceClicked).not.toHaveBeenCalled();
-      expect(openBankWithdrawEntry).not.toHaveBeenCalled();
+      expect(resolveBankWithdrawDestination).not.toHaveBeenCalled();
     });
 
     describe('when enabled', () => {
@@ -296,7 +304,7 @@ describe('MoneyTransferSheet', () => {
         ).not.toBeOnTheScreen();
       });
 
-      it('closes the sheet, then opens the withdrawal', () => {
+      it('closes the sheet, then opens the destination', async () => {
         let closeCallback: (() => void) | undefined;
         mockOnCloseBottomSheet.mockImplementationOnce((cb?: () => void) => {
           closeCallback = cb;
@@ -307,14 +315,37 @@ describe('MoneyTransferSheet', () => {
           getByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW),
         );
 
-        expect(mockOnCloseBottomSheet).toHaveBeenCalledTimes(1);
-        expect(openBankWithdrawEntry).not.toHaveBeenCalled();
+        await waitFor(() =>
+          expect(mockOnCloseBottomSheet).toHaveBeenCalledTimes(1),
+        );
+        expect(navigateToBankWithdraw).not.toHaveBeenCalled();
 
         closeCallback?.();
 
-        expect(openBankWithdrawEntry).toHaveBeenCalledWith(
+        expect(navigateToBankWithdraw).toHaveBeenCalledWith(
           expect.objectContaining({ navigate: mockNavigate }),
+          { to: 'accounts' },
         );
+      });
+
+      it('stays closed when the sheet is dismissed before the load ends', async () => {
+        let finishLoad: (destination: { to: 'accounts' }) => void = jest.fn();
+        jest.mocked(resolveBankWithdrawDestination).mockImplementationOnce(
+          async () =>
+            await new Promise((resolve) => {
+              finishLoad = resolve;
+            }),
+        );
+        const { getByTestId } = renderWithProvider(<MoneyTransferSheet />);
+        fireEvent.press(
+          getByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW),
+        );
+
+        act(() => mockDismissSheet?.());
+        await act(async () => finishLoad({ to: 'accounts' }));
+
+        expect(mockGoBack).toHaveBeenCalledTimes(1);
+        expect(mockOnCloseBottomSheet).not.toHaveBeenCalled();
       });
 
       it('tracks the withdraw to bank click', () => {

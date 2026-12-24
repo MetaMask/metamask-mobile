@@ -1231,7 +1231,14 @@
   },
   "bank_withdraw": {
     "title": "Withdraw to bank",
-    "placeholder": "This step is coming soon."
+    "placeholder": "This step is coming soon.",
+    "unavailable": {
+      "title": "You can't withdraw yet",
+      "pending": "Your account is still being set up for bank withdrawals. Try again later.",
+      "blocked": "Bank withdrawals aren't available for your account.",
+      "unavailable": "Bank withdrawals aren't available right now. Try again later.",
+      "button": "Got it"
+    }
   },
   "virtual_bank_account": {
     "loading_accessibility_label": "Loading",

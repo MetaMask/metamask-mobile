@@ -1,5 +1,6 @@
 import '../../../../../../tests/component-view/mocks';
-import { fireEvent, waitFor, within } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
+import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import Engine from '../../../../../core/Engine';
 import Routes from '../../../../../constants/navigation/Routes';
 import { describeForPlatforms } from '../../../../../../tests/component-view/platform';
@@ -359,5 +360,92 @@ describeForPlatforms('MoneyTransferSheet withdraw to bank', () => {
         view.getByTestId(getRouteProbeTestId(Routes.RAMP.BANK_WITHDRAW)),
       ).toBeOnTheScreen(),
     );
+  });
+
+  describe('while the withdraw state loads', () => {
+    let finishLoad: () => Promise<void>;
+
+    beforeEach(() => {
+      jest
+        .mocked(Engine.context.RampsController.loadWithdrawalState)
+        .mockImplementationOnce(
+          async () =>
+            await new Promise((resolve) => {
+              finishLoad = async () =>
+                await act(async () => resolve({ skipped: false, failed: [] }));
+            }),
+        );
+    });
+
+    it('keeps the sheet open with a loading row, then opens the withdrawal', async () => {
+      const view = await openTransferSheet({ offrampUsd: true, hasVba: true });
+
+      fireEvent.press(
+        view.getByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW),
+      );
+
+      await view.findByTestId(
+        MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_LOADING,
+      );
+      expect(
+        view.queryByTestId(getRouteProbeTestId(Routes.RAMP.BANK_WITHDRAW)),
+      ).not.toBeOnTheScreen();
+
+      await finishLoad();
+
+      await waitFor(() =>
+        expect(
+          view.getByTestId(getRouteProbeTestId(Routes.RAMP.BANK_WITHDRAW)),
+        ).toBeOnTheScreen(),
+      );
+    });
+
+    it('stays put when the sheet is closed before the load ends', async () => {
+      const view = await openTransferSheet({ offrampUsd: true, hasVba: true });
+      fireEvent.press(
+        view.getByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW),
+      );
+      await view.findByTestId(
+        MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_LOADING,
+      );
+
+      fireEvent.press(view.getByTestId(MoneyTransferSheetTestIds.CLOSE_BUTTON));
+      await waitFor(() =>
+        expect(
+          view.queryByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW),
+        ).not.toBeOnTheScreen(),
+      );
+      await finishLoad();
+      // Opening runs in a close callback, so let a late one run first.
+      await act(
+        async () => await new Promise((resolve) => setTimeout(resolve, 0)),
+      );
+
+      expect(
+        view.queryByTestId(getRouteProbeTestId(Routes.RAMP.BANK_WITHDRAW)),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('tells screen readers that the row is loading', async () => {
+      const announce = jest.spyOn(
+        AccessibilityInfo,
+        'announceForAccessibility',
+      );
+      const loading = strings(
+        'virtual_bank_account.loading_accessibility_label',
+      );
+      const view = await openTransferSheet({ offrampUsd: true, hasVba: true });
+      const row = view.getByTestId(
+        MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW,
+      );
+      expect(row).not.toBeBusy();
+
+      fireEvent.press(row);
+
+      await waitFor(() => expect(row).toBeBusy());
+      expect(within(row).getByLabelText(loading)).toBeOnTheScreen();
+      expect(announce).toHaveBeenCalledWith(loading);
+      await finishLoad();
+    });
   });
 });
