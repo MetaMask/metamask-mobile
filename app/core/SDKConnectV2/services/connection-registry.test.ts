@@ -558,8 +558,8 @@ describe('ConnectionRegistry', () => {
         }),
       );
 
-      // Analytics: "received" event is tracked via MetaMetrics pipeline
-      expect(mockTrackEvent).toHaveBeenCalledTimes(1);
+      // Analytics: "received" then "established"
+      expect(mockTrackEvent).toHaveBeenCalledTimes(2);
       const trackedEvent = mockTrackEvent.mock.calls[0][0];
       expect(trackedEvent.name).toBe(eventName);
       expect(trackedEvent.properties).toEqual(
@@ -568,6 +568,16 @@ describe('ConnectionRegistry', () => {
           transport_type: TransportType.MWP,
           sdk_version: '2.0.0',
           sdk_platform: 'JavaScript',
+        }),
+      );
+      const establishedEvent = mockTrackEvent.mock.calls[1][0];
+      expect(establishedEvent.name).toBe(
+        MetaMetricsEvents.REMOTE_CONNECTION_ESTABLISHED.category,
+      );
+      expect(establishedEvent.properties).toEqual(
+        expect.objectContaining({
+          remote_session_id: mockConnectionRequest.sessionRequest.id,
+          transport_type: TransportType.MWP,
         }),
       );
     });
@@ -710,6 +720,29 @@ describe('ConnectionRegistry', () => {
           failure_reason: 'Connection failed',
         }),
       );
+    });
+
+    it('tracks a user rejection as rejected and not failed', async () => {
+      registry = new ConnectionRegistry(
+        RELAY_URL,
+        mockKeyManager,
+        mockHostApp,
+        mockStore,
+      );
+
+      const rejection = Object.assign(new Error('User rejected the request'), {
+        code: 4001,
+      });
+      mockConnection.connect.mockRejectedValue(rejection);
+
+      await registry.handleConnectDeeplink(validDeeplink);
+
+      expect(mockTrackEvent).toHaveBeenCalledTimes(2);
+      const rejectedEvent = mockTrackEvent.mock.calls[1][0];
+      expect(rejectedEvent.name).toBe(
+        MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_REJECTED.category,
+      );
+      expect(rejectedEvent.properties.failure_reason).toBeUndefined();
     });
 
     it('should be idempotent and ignore duplicate deeplink calls', async () => {

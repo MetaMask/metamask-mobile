@@ -14,6 +14,7 @@ import {
 import { IConnectionStore } from '../types/connection-store';
 import { IHostApplicationAdapter } from '../types/host-application-adapter';
 import { Connection } from './connection';
+import { isUserRejectionError } from './user-rejection';
 import { ConnectionInfo } from '../types/connection-info';
 import logger, { redactUrl } from './logger';
 import { ACTIONS, PREFIXES } from '../../../constants/deeplinks';
@@ -31,6 +32,19 @@ import { MetaMetricsEvents } from '../../Analytics/MetaMetrics.events';
 import { trackMwpEvent } from '../utils/trackMwpEvent';
 import { TransportType } from '../../../components/hooks/useAnalytics/useAnalytics.types';
 import Logger from '../../../util/Logger';
+
+/**
+ * The per-connection id, when the SDK sent one. Absent for older SDKs.
+ *
+ * @param analytics - Connection metadata analytics, if the request had any.
+ * @returns Event properties containing the id, or an empty object.
+ */
+function connectionSessionProperties(
+  analytics: { connection_session_id?: string } | undefined,
+): { connection_session_id?: string } {
+  const id = analytics?.connection_session_id;
+  return id ? { connection_session_id: id } : {};
+}
 
 /**
  * Hard cap on the number of simultaneous active connections.
@@ -197,6 +211,7 @@ export class ConnectionRegistry {
     if (conn) {
       trackMwpEvent(MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_RECEIVED, {
         remote_session_id: conn.metadata?.analytics?.remote_session_id ?? id,
+        ...connectionSessionProperties(conn.metadata?.analytics),
         transport_type: TransportType.MWP,
         sdk_version: conn.metadata?.sdk?.version,
         sdk_platform: conn.metadata?.sdk?.platform,
@@ -273,6 +288,7 @@ export class ConnectionRegistry {
         remote_session_id:
           connReq.metadata.analytics?.remote_session_id ??
           connReq.sessionRequest.id,
+        ...connectionSessionProperties(connReq.metadata.analytics),
         transport_type: TransportType.MWP,
         sdk_version: connReq.metadata.sdk.version,
         sdk_platform: connReq.metadata.sdk.platform,
@@ -317,6 +333,15 @@ export class ConnectionRegistry {
       await conn.connect(connReq.sessionRequest);
       this.connections.set(conn.id, conn);
       await this.store.save(connInfo);
+      trackMwpEvent(MetaMetricsEvents.REMOTE_CONNECTION_ESTABLISHED, {
+        remote_session_id:
+          connReq.metadata.analytics?.remote_session_id ??
+          connReq.sessionRequest.id,
+        ...connectionSessionProperties(connReq.metadata.analytics),
+        transport_type: TransportType.MWP,
+        sdk_version: connReq.metadata.sdk.version,
+        sdk_platform: connReq.metadata.sdk.platform,
+      });
       this.hostapp.syncConnectionList(Array.from(this.connections.values()));
 
       logger.debug('Handled connect deeplink.', connInfo?.id);
@@ -349,20 +374,32 @@ export class ConnectionRegistry {
       this.hostapp.showConnectionError();
       didConnectionFail = true;
 
-      // Track the failure before cleanup so the event fires even if
-      // disconnect() throws.
-      trackMwpEvent(MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_FAILED, {
-        remote_session_id:
-          connReq?.metadata?.analytics?.remote_session_id ??
-          connReq?.sessionRequest?.id ??
-          'unknown',
-        transport_type: TransportType.MWP,
-        sdk_version: connReq?.metadata?.sdk?.version,
-        sdk_platform: connReq?.metadata?.sdk?.platform,
-        dapp_name: connReq?.metadata?.dapp?.name,
-        dapp_url: connReq?.metadata?.dapp?.url,
-        failure_reason: error instanceof Error ? error.message : String(error),
-      });
+      // Track the outcome before cleanup so the event fires even if
+      // disconnect() throws. A user rejection is not a failure.
+      const rejected = isUserRejectionError(error);
+      trackMwpEvent(
+        rejected
+          ? MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_REJECTED
+          : MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_FAILED,
+        {
+          remote_session_id:
+            connReq?.metadata?.analytics?.remote_session_id ??
+            connReq?.sessionRequest?.id ??
+            'unknown',
+          ...connectionSessionProperties(connReq?.metadata?.analytics),
+          transport_type: TransportType.MWP,
+          sdk_version: connReq?.metadata?.sdk?.version,
+          sdk_platform: connReq?.metadata?.sdk?.platform,
+          dapp_name: connReq?.metadata?.dapp?.name,
+          dapp_url: connReq?.metadata?.dapp?.url,
+          ...(rejected
+            ? {}
+            : {
+                failure_reason:
+                  error instanceof Error ? error.message : String(error),
+              }),
+        },
+      );
 
       if (conn) await this.cleanupConnection(conn);
     } finally {
