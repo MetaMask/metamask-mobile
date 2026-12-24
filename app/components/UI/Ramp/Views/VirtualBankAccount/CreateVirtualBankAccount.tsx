@@ -46,6 +46,7 @@ import {
 import { useSelector } from 'react-redux';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import { getAndroidVbaButtonRipple } from './androidPressFeedback';
 
 const VENDOR_TERMS_SCREEN_NAME = 'vba_vendor_terms';
 
@@ -400,6 +401,7 @@ const CreateVirtualBankAccount = ({
           // lands in the same commit that removes the screen, Android crashes
           // re-parenting the label ("addViewAt: ... View already has a parent").
           contentWrapperProps={{ collapsable: false }}
+          android_ripple={getAndroidVbaButtonRipple()}
           isDisabled={!canAgreeAndContinue}
           onPress={handleAgreeAndContinue}
           testID={
