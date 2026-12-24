@@ -4963,6 +4963,17 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     status: FeatureFlagStatus.Active,
   },
 
+  mobileRegionFormatting: {
+    name: 'mobileRegionFormatting',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      enabled: false,
+      minimumVersion: '8.25.0',
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
   mobileUxNetworkManagement: {
     name: 'mobileUxNetworkManagement',
     type: FeatureFlagType.Remote,
