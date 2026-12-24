@@ -850,44 +850,6 @@ const MultichainAccountDetails = () => {
   );
 };
 
-const MultichainAddressList = () => {
-  const route = useRoute();
-
-  return (
-    <NativeStack.Navigator
-      screenOptions={{
-        headerShown: false,
-        animation: 'slide_from_right',
-      }}
-    >
-      <NativeStack.Screen
-        name={Routes.MULTICHAIN_ACCOUNTS.ADDRESS_LIST}
-        component={MultichainAccountAddressList}
-        initialParams={route?.params}
-      />
-    </NativeStack.Navigator>
-  );
-};
-
-const MultichainPrivateKeyList = () => {
-  const route = useRoute();
-
-  return (
-    <NativeStack.Navigator
-      screenOptions={{
-        headerShown: false,
-        animation: 'slide_from_right',
-      }}
-    >
-      <NativeStack.Screen
-        name={Routes.MULTICHAIN_ACCOUNTS.PRIVATE_KEY_LIST}
-        component={MultichainAccountPrivateKeyList}
-        initialParams={route?.params}
-      />
-    </NativeStack.Navigator>
-  );
-};
-
 const MultichainAccountGroupDetails = () => {
   const route = useRoute();
   const { colors } = useTheme();
@@ -924,7 +886,7 @@ const MultichainAccountGroupDetails = () => {
 
       <NativeStack.Screen
         name={Routes.MULTICHAIN_ACCOUNTS.ADDRESS_LIST}
-        component={MultichainAddressList}
+        component={MultichainAccountAddressList}
         options={{
           ...slideFromRightNativeOptions,
           presentation: 'card',
@@ -935,7 +897,7 @@ const MultichainAccountGroupDetails = () => {
       />
       <NativeStack.Screen
         name={Routes.MULTICHAIN_ACCOUNTS.PRIVATE_KEY_LIST}
-        component={MultichainPrivateKeyList}
+        component={MultichainAccountPrivateKeyList}
         options={{
           ...slideFromRightNativeOptions,
           presentation: 'card',
@@ -1230,7 +1192,7 @@ const AppFlow = () => {
       />
       <NativeStack.Screen
         name={Routes.MULTICHAIN_ACCOUNTS.ADDRESS_LIST}
-        component={MultichainAddressList}
+        component={MultichainAccountAddressList}
         options={{
           ...slideFromRightNativeOptions,
           presentation: 'card',
@@ -1265,9 +1227,10 @@ const AppFlow = () => {
       </NativeStack.Group>
       <NativeStack.Screen
         name={Routes.MULTICHAIN_ACCOUNTS.PRIVATE_KEY_LIST}
-        component={MultichainPrivateKeyList}
+        component={MultichainAccountPrivateKeyList}
         options={{
           animation: 'slide_from_right',
+          presentation: 'card',
           contentStyle: { backgroundColor: colors.background.default },
         }}
       />
