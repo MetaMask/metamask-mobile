@@ -10,6 +10,10 @@ import {
 } from '@metamask/transaction-pay-controller';
 import type { Hex } from '@metamask/utils';
 import {
+  getPremiumDepositAuthorization,
+  isPremiumDepositCandidate,
+} from '../../../../components/UI/Money/utils/moneyAccountPremiumDeposit';
+import {
   buildMoneyAccountDepositBatch,
   buildMoneyAccountMultiVaultWithdrawBatch,
 } from '../../../../components/UI/Money/utils/moneyAccountTransactions';
@@ -24,6 +28,7 @@ import { calcTokenValue } from '../../../../util/transactions';
 import { getDelegationTransaction } from '../../../../util/transactions/delegation';
 import { getPaymentOverrideData } from './paymentoverride-callback';
 
+jest.mock('../../../../components/UI/Money/utils/moneyAccountPremiumDeposit');
 jest.mock('../../../../components/UI/Money/utils/moneyAccountTransactions');
 jest.mock('../../../../components/UI/Earn/constants/musd', () => ({
   MUSD_DECIMALS: 18,
@@ -119,9 +124,13 @@ const VALID_TX_DATA = {
 
 const mockMessenger = {} as never;
 
+type PaymentOverrideRequest = GetPaymentOverrideDataRequest & {
+  secondLeg?: boolean;
+};
+
 function buildRequest(
-  overrides?: Partial<GetPaymentOverrideDataRequest>,
-): GetPaymentOverrideDataRequest {
+  overrides?: Partial<PaymentOverrideRequest>,
+): PaymentOverrideRequest {
   return {
     amount: AMOUNT_HUMAN,
     transaction: TRANSACTION_META_MOCK,
@@ -146,6 +155,10 @@ const buildMoneyAccountMultiVaultWithdrawBatchMock = jest.mocked(
 const buildMoneyAccountDepositBatchMock = jest.mocked(
   buildMoneyAccountDepositBatch,
 );
+const isPremiumDepositCandidateMock = jest.mocked(isPremiumDepositCandidate);
+const getPremiumDepositAuthorizationMock = jest.mocked(
+  getPremiumDepositAuthorization,
+);
 const getDelegationTransactionMock = jest.mocked(getDelegationTransaction);
 
 describe('getPaymentOverrideData', () => {
@@ -159,6 +172,8 @@ describe('getPaymentOverrideData', () => {
       MOCK_VAULT_CONFIG as never,
     );
     selectMoneyAccountPremiumVaultConfigMock.mockReturnValue(undefined);
+    isPremiumDepositCandidateMock.mockReturnValue(false);
+    getPremiumDepositAuthorizationMock.mockResolvedValue(undefined);
     getProviderByChainIdMock.mockReturnValue(MOCK_PROVIDER);
     calcTokenValueMock.mockReturnValue({
       decimalPlaces: jest.fn().mockReturnValue({
@@ -372,8 +387,8 @@ describe('getPaymentOverrideData', () => {
 
   describe('isPostQuote deposit path', () => {
     function buildPostQuoteRequest(
-      overrides?: Partial<GetPaymentOverrideDataRequest>,
-    ): GetPaymentOverrideDataRequest {
+      overrides?: Partial<PaymentOverrideRequest>,
+    ): PaymentOverrideRequest {
       return buildRequest({
         transactionData: {
           ...VALID_TX_DATA,
@@ -436,10 +451,54 @@ describe('getPaymentOverrideData', () => {
       expect(result).toStrictEqual({ calls: [] });
     });
 
+    it('keeps atomic deposit on base vault without consulting Sentinel even for a premium candidate', async () => {
+      const premiumConfig = {
+        chainId: CHAIN_IDS.MONAD,
+        tellerAddress: '0xPremiumTeller',
+        accountantAddress: '0xPremiumAccountant',
+        boringVault: '0xPremiumVault',
+        lensAddress: '0xPremiumLens',
+      };
+      isPremiumDepositCandidateMock.mockReturnValue(true);
+      selectMoneyAccountPremiumVaultConfigMock.mockReturnValue(
+        premiumConfig as never,
+      );
+
+      await getPaymentOverrideData(
+        buildPostQuoteRequest({ secondLeg: true }),
+        mockMessenger,
+      );
+
+      expect(getPremiumDepositAuthorizationMock).not.toHaveBeenCalled();
+      expect(buildMoneyAccountDepositBatchMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tellerAddress: MOCK_VAULT_CONFIG.tellerAddress,
+          boringVault: MOCK_VAULT_CONFIG.boringVault,
+        }),
+      );
+      expect(
+        buildMoneyAccountDepositBatchMock.mock.calls[0]?.[0]
+          ?.premiumAuthorization,
+      ).toBeUndefined();
+    });
+
     describe('non-atomic deposit path', () => {
+      const MOCK_PREMIUM_VAULT_CONFIG = {
+        chainId: CHAIN_IDS.MONAD,
+        tellerAddress: '0xPremiumTeller',
+        accountantAddress: '0xPremiumAccountant',
+        boringVault: '0xPremiumVault',
+        lensAddress: '0xPremiumLens',
+      };
+      const MOCK_PREMIUM_AUTHORIZATION = {
+        recipient: MONEY_ACCOUNT_ADDRESS as Hex,
+        deadline: 1800000000,
+        signature: '0x1234' as Hex,
+      };
+
       function buildNonAtomicPostQuoteRequest(
-        overrides?: Partial<GetPaymentOverrideDataRequest>,
-      ): GetPaymentOverrideDataRequest {
+        overrides?: Partial<PaymentOverrideRequest>,
+      ): PaymentOverrideRequest {
         return buildRequest({
           transactionData: {
             ...VALID_TX_DATA,
@@ -450,9 +509,29 @@ describe('getPaymentOverrideData', () => {
         });
       }
 
-      it('returns raw approve and deposit calls with recipient but without delegation wrap', async () => {
+      it('returns only recipient before settlement without calling RPC or Sentinel', async () => {
+        isPremiumDepositCandidateMock.mockReturnValue(true);
+        selectMoneyAccountPremiumVaultConfigMock.mockReturnValue(
+          MOCK_PREMIUM_VAULT_CONFIG as never,
+        );
+
         const result = await getPaymentOverrideData(
-          buildNonAtomicPostQuoteRequest(),
+          buildNonAtomicPostQuoteRequest({ amount: '0' }),
+          mockMessenger,
+        );
+
+        expect(result).toStrictEqual({
+          recipient: MONEY_ACCOUNT_ADDRESS,
+          calls: [],
+        });
+        expect(buildMoneyAccountDepositBatchMock).not.toHaveBeenCalled();
+        expect(getPremiumDepositAuthorizationMock).not.toHaveBeenCalled();
+        expect(getDelegationTransactionMock).not.toHaveBeenCalled();
+      });
+
+      it('returns raw approve and deposit calls with recipient on second leg for a non-candidate', async () => {
+        const result = await getPaymentOverrideData(
+          buildNonAtomicPostQuoteRequest({ secondLeg: true }),
           mockMessenger,
         );
 
@@ -463,15 +542,113 @@ describe('getPaymentOverrideData', () => {
             { to: '0xTeller', data: '0xdeposit', value: '0x0' },
           ],
         });
+        expect(getPremiumDepositAuthorizationMock).not.toHaveBeenCalled();
+        expect(getDelegationTransactionMock).not.toHaveBeenCalled();
       });
 
-      it('does not call getDelegationTransaction on non-atomic path', async () => {
-        await getPaymentOverrideData(
-          buildNonAtomicPostQuoteRequest(),
+      it('routes second leg to the premium vault when Sentinel authorizes the settled amount', async () => {
+        isPremiumDepositCandidateMock.mockReturnValue(true);
+        selectMoneyAccountPremiumVaultConfigMock.mockReturnValue(
+          MOCK_PREMIUM_VAULT_CONFIG as never,
+        );
+        getPremiumDepositAuthorizationMock.mockResolvedValue(
+          MOCK_PREMIUM_AUTHORIZATION,
+        );
+        buildMoneyAccountDepositBatchMock.mockResolvedValue({
+          approveTx: MOCK_DEPOSIT_BATCH.approveTx,
+          depositTx: {
+            params: {
+              to: MOCK_PREMIUM_VAULT_CONFIG.tellerAddress as Hex,
+              data: '0xpremium-deposit' as Hex,
+              value: '0x0' as Hex,
+            },
+          },
+        } as never);
+
+        const result = await getPaymentOverrideData(
+          buildNonAtomicPostQuoteRequest({ secondLeg: true }),
           mockMessenger,
         );
 
-        expect(getDelegationTransactionMock).not.toHaveBeenCalled();
+        expect(getPremiumDepositAuthorizationMock).toHaveBeenCalledWith(
+          CHAIN_IDS.MONAD,
+          MONEY_ACCOUNT_ADDRESS,
+          MOCK_AMOUNT_RAW,
+        );
+        expect(buildMoneyAccountDepositBatchMock).toHaveBeenCalledWith({
+          amount: BigInt(MOCK_AMOUNT_RAW),
+          chainId: CHAIN_IDS.MONAD,
+          boringVault: MOCK_PREMIUM_VAULT_CONFIG.boringVault,
+          tellerAddress: MOCK_PREMIUM_VAULT_CONFIG.tellerAddress,
+          accountantAddress: MOCK_PREMIUM_VAULT_CONFIG.accountantAddress,
+          lensAddress: MOCK_PREMIUM_VAULT_CONFIG.lensAddress,
+          provider: MOCK_PROVIDER,
+          premiumAuthorization: MOCK_PREMIUM_AUTHORIZATION,
+        });
+        expect(result).toStrictEqual({
+          recipient: MONEY_ACCOUNT_ADDRESS,
+          calls: [
+            { to: '0xMusd', data: '0xapprove', value: '0x0' },
+            {
+              to: MOCK_PREMIUM_VAULT_CONFIG.tellerAddress,
+              data: '0xpremium-deposit',
+              value: '0x0',
+            },
+          ],
+        });
+      });
+
+      it('falls back to the base vault when Sentinel returns ineligible on second leg', async () => {
+        isPremiumDepositCandidateMock.mockReturnValue(true);
+        selectMoneyAccountPremiumVaultConfigMock.mockReturnValue(
+          MOCK_PREMIUM_VAULT_CONFIG as never,
+        );
+        getPremiumDepositAuthorizationMock.mockResolvedValue(undefined);
+
+        const result = await getPaymentOverrideData(
+          buildNonAtomicPostQuoteRequest({ secondLeg: true }),
+          mockMessenger,
+        );
+
+        expect(getPremiumDepositAuthorizationMock).toHaveBeenCalledWith(
+          CHAIN_IDS.MONAD,
+          MONEY_ACCOUNT_ADDRESS,
+          MOCK_AMOUNT_RAW,
+        );
+        expect(buildMoneyAccountDepositBatchMock).toHaveBeenCalledWith({
+          amount: BigInt(MOCK_AMOUNT_RAW),
+          chainId: CHAIN_IDS.MONAD,
+          boringVault: MOCK_VAULT_CONFIG.boringVault,
+          tellerAddress: MOCK_VAULT_CONFIG.tellerAddress,
+          accountantAddress: MOCK_VAULT_CONFIG.accountantAddress,
+          lensAddress: MOCK_VAULT_CONFIG.lensAddress,
+          provider: MOCK_PROVIDER,
+        });
+        expect(result).toStrictEqual({
+          recipient: MONEY_ACCOUNT_ADDRESS,
+          calls: [
+            { to: '0xMusd', data: '0xapprove', value: '0x0' },
+            { to: '0xTeller', data: '0xdeposit', value: '0x0' },
+          ],
+        });
+      });
+
+      it('propagates Sentinel errors without building deposit calls so settled mUSD stays for CHOMP', async () => {
+        isPremiumDepositCandidateMock.mockReturnValue(true);
+        selectMoneyAccountPremiumVaultConfigMock.mockReturnValue(
+          MOCK_PREMIUM_VAULT_CONFIG as never,
+        );
+        getPremiumDepositAuthorizationMock.mockRejectedValue(
+          new Error('Premium Deposit: timeout'),
+        );
+
+        await expect(
+          getPaymentOverrideData(
+            buildNonAtomicPostQuoteRequest({ secondLeg: true }),
+            mockMessenger,
+          ),
+        ).rejects.toThrow('Premium Deposit: timeout');
+        expect(buildMoneyAccountDepositBatchMock).not.toHaveBeenCalled();
       });
     });
   });
