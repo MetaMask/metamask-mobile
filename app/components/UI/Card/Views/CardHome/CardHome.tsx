@@ -56,6 +56,8 @@ import {
   selectIsCardResidencyBlocked,
   selectMoneyAccountVedaTokenConfig,
   selectCardActiveProviderId,
+  selectCardLinks,
+  selectCardMigrationRegionCode,
   selectCardSelectedCountry,
   selectHasCompletedCardMigration,
 } from '../../../../../selectors/cardController';
@@ -76,6 +78,7 @@ import {
 } from '../../../../../core/Engine/controllers/card-controller/provider-types';
 import {
   isCardUkMigrationEligible,
+  isCardUsMigrationEligible,
   selectCardTravelEnabled,
   selectMetalCardCheckoutFeatureFlag,
 } from '../../../../../selectors/featureFlagController/card';
@@ -86,7 +89,9 @@ import { useCardCapabilities } from '../../hooks/useCardCapabilities';
 import { useCardTransactionHistoryDestination } from '../../hooks/useCardTransactionHistoryDestination';
 import { useMoneyAccountCardLinkage } from '../../hooks/useMoneyAccountCardLinkage';
 import { useCardUkMigrationState } from '../../hooks/useCardUkMigrationState';
+import { useCardUsMigrationState } from '../../hooks/useCardUsMigrationState';
 import { useCardUkMigrationUpdateBadge } from '../../hooks/useCardUkMigrationUpdateBadge';
+import { useIsImmersveMoneyAccountCountry } from '../../hooks/useImmersveFundingChannel';
 import useCreditBalance from '../../hooks/useCreditBalance';
 import useMoneyVaultApy from '../../../Money/hooks/useMoneyVaultApy';
 import MoneyMetaMaskCard from '../../../Money/components/MoneyMetaMaskCard';
@@ -244,12 +249,12 @@ const CardHome = () => {
   const isImmersve = activeProviderId === CardProviderIds.Immersve;
   const { state: ukMigrationState, refresh: refreshUkMigrationState } =
     useCardUkMigrationState();
+  const { state: usMigrationState, refresh: refreshUsMigrationState } =
+    useCardUsMigrationState();
+  const cardLinks = useSelector(selectCardLinks);
   const cardUpdateBadgeSeverity = useCardUkMigrationUpdateBadge();
   const hasCompletedMigration = useSelector(selectHasCompletedCardMigration);
-  // Baanx UK migration uses account.countryOfResidence; Immersve regionCode is
-  // irrelevant because Immersve users are never eligible.
-  const migrationRegionCode =
-    data?.account?.countryOfResidence ?? data?.card?.regionCode ?? null;
+  const migrationRegionCode = useSelector(selectCardMigrationRegionCode);
   const isUkMigrationEligible = isCardUkMigrationEligible(ukMigrationState, {
     providerId: activeProviderId,
     regionCode: migrationRegionCode,
@@ -259,6 +264,31 @@ const CardHome = () => {
     isUkMigrationEligible && ukMigrationState.phase === 'forced';
   const isUkMigrationSoft =
     isUkMigrationEligible && ukMigrationState.phase === 'soft';
+  const isUsMoneyAccountCountry =
+    useIsImmersveMoneyAccountCountry(migrationRegionCode);
+  const isUsMigrationEligible = isCardUsMigrationEligible(usMigrationState, {
+    providerId: activeProviderId,
+    regionCode: migrationRegionCode,
+    linksKnown: cardLinks !== null,
+    hasActiveImmersveLink:
+      cardLinks?.some(
+        (link) =>
+          link.provider === CardProviderIds.Immersve &&
+          link.status === 'active',
+      ) ?? false,
+    hasOnboardingImmersveLink:
+      cardLinks?.some(
+        (link) =>
+          link.provider === CardProviderIds.Immersve &&
+          link.status === 'onboarding',
+      ) ?? false,
+    isMoneyAccountCountry: isUsMoneyAccountCountry,
+  });
+  const isUsMigrationForced =
+    isUsMigrationEligible && usMigrationState.phase === 'forced';
+  const isUsMigrationSoft =
+    isUsMigrationEligible && usMigrationState.phase === 'soft';
+  const isMigrationForced = isUkMigrationForced || isUsMigrationForced;
   const selectedCountry = useSelector(selectCardSelectedCountry);
   const immersveLegalRegionCode = data?.card?.regionCode ?? selectedCountry;
   const {
@@ -640,11 +670,24 @@ const CardHome = () => {
     refundFiatLabel,
   ]);
 
+  const handleOpenMigrationSheet = useCallback(
+    (market: 'uk' | 'us') => {
+      navigation.navigate(
+        Routes.CARD.MODALS.ID,
+        market === 'us'
+          ? {
+              screen: Routes.CARD.MODALS.UK_MIGRATION,
+              params: { market: 'us' },
+            }
+          : { screen: Routes.CARD.MODALS.UK_MIGRATION },
+      );
+    },
+    [navigation],
+  );
+
   const handleOpenUkMigrationSheet = useCallback(() => {
-    navigation.navigate(Routes.CARD.MODALS.ID, {
-      screen: Routes.CARD.MODALS.UK_MIGRATION,
-    });
-  }, [navigation]);
+    handleOpenMigrationSheet('uk');
+  }, [handleOpenMigrationSheet]);
 
   const handleUkMigrationBannerConfirm = useCallback(() => {
     const migrationPhase = mapUkMigrationPhaseToAnalytics(
@@ -675,6 +718,35 @@ const CardHome = () => {
     ukMigrationState.phase,
   ]);
 
+  const handleUsMigrationBannerConfirm = useCallback(() => {
+    const migrationPhase = mapUkMigrationPhaseToAnalytics(
+      usMigrationState.phase,
+    );
+    const badgeReasons = buildCardMigrationBadgeReasons(
+      Boolean(cardUpdateBadgeSeverity),
+    );
+    trackEvent(
+      createEventBuilder(MetaMetricsEvents.CARD_BUTTON_CLICKED)
+        .addProperties(
+          withCardProvider(activeProviderId, {
+            action: CardActions.MIGRATION_ATTENTION_SET_UP_CARD_BUTTON,
+            flow: CardFlow.MIGRATION,
+            ...(migrationPhase ? { migration_phase: migrationPhase } : {}),
+            ...(badgeReasons ? { badge_reasons: badgeReasons } : {}),
+          }),
+        )
+        .build(),
+    );
+    handleOpenMigrationSheet('us');
+  }, [
+    activeProviderId,
+    cardUpdateBadgeSeverity,
+    createEventBuilder,
+    handleOpenMigrationSheet,
+    trackEvent,
+    usMigrationState.phase,
+  ]);
+
   const ukMigrationSoftDeadlineLabel = useMemo(() => {
     if (!ukMigrationState.deadline) {
       return null;
@@ -684,16 +756,42 @@ const CardHome = () => {
 
   const showUkMigrationSoftBanner =
     isUkMigrationSoft && !isUkMigrationSoftBannerDismissed;
+  const [
+    isUsMigrationSoftBannerDismissed,
+    setIsUsMigrationSoftBannerDismissed,
+  ] = useState(false);
+  const showUsMigrationSoftBanner =
+    isUsMigrationSoft && !isUsMigrationSoftBannerDismissed;
 
   const hasOpenedUkMigrationSheet = useRef(false);
   const lastSettledWaitingStepRef = useRef<CardHomeWaitingStep | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (!usMigrationState.isActive) {
+        return;
+      }
+      Engine.context.CardController.fetchCardLinks({ force: true }).catch(
+        () => undefined,
+      );
+    }, [usMigrationState.isActive]),
+  );
+
   useEffect(() => {
-    if (!isUkMigrationSoft || hasOpenedUkMigrationSheet.current || isLoading) {
+    if (
+      (!isUkMigrationSoft && !isUsMigrationSoft) ||
+      hasOpenedUkMigrationSheet.current ||
+      isLoading
+    ) {
       return;
     }
     hasOpenedUkMigrationSheet.current = true;
-    handleOpenUkMigrationSheet();
-  }, [handleOpenUkMigrationSheet, isLoading, isUkMigrationSoft]);
+    handleOpenMigrationSheet(isUsMigrationSoft ? 'us' : 'uk');
+  }, [
+    handleOpenMigrationSheet,
+    isLoading,
+    isUkMigrationSoft,
+    isUsMigrationSoft,
+  ]);
 
   const hasSetupAlerts = alerts.some((a) => SETUP_ALERT_TYPES.has(a.type));
 
@@ -708,7 +806,7 @@ const CardHome = () => {
     () =>
       resolveCardHomeWaitingState({
         isLoading,
-        isUkMigrationForced,
+        isUkMigrationForced: isMigrationForced,
         isAuthenticated,
         isSignedOutKycPending,
         hasDashboardActions: effectiveActions.length > 0,
@@ -717,7 +815,7 @@ const CardHome = () => {
       }),
     [
       isLoading,
-      isUkMigrationForced,
+      isMigrationForced,
       isAuthenticated,
       isSignedOutKycPending,
       effectiveActions,
@@ -757,6 +855,7 @@ const CardHome = () => {
   const handleRefresh = useCallback(async () => {
     setIsRefreshing(true);
     refreshUkMigrationState();
+    refreshUsMigrationState();
     try {
       if (waitingState.kind === 'waiting') {
         // Re-check the thing being waited on: the Immersve reconcile for an
@@ -788,6 +887,7 @@ const CardHome = () => {
   }, [
     refetch,
     refreshUkMigrationState,
+    refreshUsMigrationState,
     refreshRegistrationStatus,
     recheckProvisioning,
     waitingState,
@@ -797,7 +897,7 @@ const CardHome = () => {
 
   const showLinkMoneyAccountCta =
     canLinkMoneyAccount &&
-    !isUkMigrationForced &&
+    !isMigrationForced &&
     !isLoading &&
     !hasSetupActions &&
     !hasSetupAlerts;
@@ -807,7 +907,7 @@ const CardHome = () => {
     data?.primaryFundingAsset?.status === FundingAssetStatus.Limited &&
     isSpendingLimitSupportedToken(data?.primaryFundingAsset?.symbol) &&
     !hasSetupActions &&
-    !isUkMigrationForced;
+    !isMigrationForced;
 
   const isSpendingLimitActive =
     data?.primaryFundingAsset?.status === FundingAssetStatus.Active;
@@ -897,12 +997,12 @@ const CardHome = () => {
     isLoading,
     hasSetupActions,
     hasAlertOnlyState,
-    isManageHidden: isBlocked || isUkMigrationForced,
+    isManageHidden: isBlocked || isMigrationForced,
   });
   const showAddFundsAction =
     isAuthenticated &&
     !isLoading &&
-    !isUkMigrationForced &&
+    !isMigrationForced &&
     !hasSetupActions &&
     effectiveActions.some((a) => a.type === 'add_funds');
   const isCardDetailsVisible =
@@ -1000,7 +1100,7 @@ const CardHome = () => {
     !hasSetupActions &&
     !hasSetupAlerts &&
     !hasAlertOnlyState &&
-    !isUkMigrationForced;
+    !isMigrationForced;
   const showRecentActivity =
     showHomeSegments && activeHomeSegment === CardHomeSegment.Activity;
   const showManageOptions =
@@ -1098,7 +1198,7 @@ const CardHome = () => {
     (a) =>
       !(
         a.type === 'close_to_spending_limit' &&
-        (isSpendingLimitWarningDismissed || isUkMigrationForced)
+        (isSpendingLimitWarningDismissed || isMigrationForced)
       ),
   );
   const hasAlertSectionBanners = dashboardAlerts.some((a) => {
@@ -1118,12 +1218,14 @@ const CardHome = () => {
     return false;
   });
   const showVerificationPendingBanner =
-    !isLoading && pendingDevicesLabel.length > 0 && !isUkMigrationForced;
+    !isLoading && pendingDevicesLabel.length > 0 && !isMigrationForced;
   const hasDashboardBanners =
     hasAlertSectionBanners ||
     (isAuthenticated &&
       (showUkMigrationSoftBanner ||
+        showUsMigrationSoftBanner ||
         isUkMigrationForced ||
+        isUsMigrationForced ||
         isBlocked ||
         showVerificationPendingBanner));
 
@@ -1326,6 +1428,23 @@ const CardHome = () => {
                     />
                   </Box>
                 ) : null}
+                {isAuthenticated && showUsMigrationSoftBanner ? (
+                  <Box testID={CardHomeSelectors.US_MIGRATION_SOFT_BANNER}>
+                    <CardMessageBox
+                      messageType={CardMessageBoxType.UsMigrationSoft}
+                      onConfirm={handleUsMigrationBannerConfirm}
+                      onClose={() => setIsUsMigrationSoftBannerDismissed(true)}
+                    />
+                  </Box>
+                ) : null}
+                {isAuthenticated && isUsMigrationForced ? (
+                  <Box testID={CardHomeSelectors.US_MIGRATION_REQUIRED_BANNER}>
+                    <CardMessageBox
+                      messageType={CardMessageBoxType.UsMigrationRequired}
+                      onConfirm={handleUsMigrationBannerConfirm}
+                    />
+                  </Box>
+                ) : null}
                 {isAuthenticated && isUkMigrationForced ? (
                   <Box testID={CardHomeSelectors.UK_MIGRATION_REQUIRED_BANNER}>
                     <CardMessageBox
@@ -1394,7 +1513,7 @@ const CardHome = () => {
                 </Box>
               </Animated.View>
 
-              {isAuthenticated && !isUkMigrationForced && hasSetupActions && (
+              {isAuthenticated && !isMigrationForced && hasSetupActions && (
                 <Box className="mt-4 w-full">
                   <CardActionsButtons
                     actions={effectiveActions}
@@ -1411,7 +1530,7 @@ const CardHome = () => {
             {isAuthenticated &&
               !isLoading &&
               walletEntry === 'push' &&
-              !isUkMigrationForced && (
+              !isMigrationForced && (
                 <Box className="w-full items-center justify-center px-4 pt-3">
                   {isProvisioning ? (
                     <Box className="h-12 items-center justify-center">
@@ -1442,7 +1561,7 @@ const CardHome = () => {
               <CardHomeActionButtonRow
                 isGlass={isGlassSurface}
                 isTightTop={
-                  !isLoading && walletEntry === 'push' && !isUkMigrationForced
+                  !isLoading && walletEntry === 'push' && !isMigrationForced
                 }
                 add={
                   showAddFundsAction
@@ -1535,7 +1654,7 @@ const CardHome = () => {
               !isResidencyBlocked &&
               !hasSetupActions &&
               !hasAlertOnlyState &&
-              !isUkMigrationForced && (
+              !isMigrationForced && (
                 <Box
                   className="mx-4 mt-4"
                   testID={CardHomeSelectors.CREDIT_BANNER}
@@ -1580,7 +1699,7 @@ const CardHome = () => {
             )}
 
             {isAuthenticated &&
-              !isUkMigrationForced &&
+              !isMigrationForced &&
               ((showManageOptions && !isBlocked) ||
                 showSpendingLimitProgress) && (
                 <ManageCardOptions

@@ -320,6 +320,13 @@ export const selectCardCountryOfResidence = createSelector(
   (data): string | null => data?.account?.countryOfResidence ?? null,
 );
 
+/** Residence when Baanx has one, otherwise the Immersve card region. */
+export const selectCardMigrationRegionCode = createSelector(
+  selectCardHomeData,
+  (data): string | null =>
+    data?.account?.countryOfResidence ?? data?.card?.regionCode ?? null,
+);
+
 export const selectCardSupportRegion = createSelector(
   selectCardHomeData,
   selectCardCountryOfResidence,

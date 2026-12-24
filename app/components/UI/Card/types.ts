@@ -27,6 +27,7 @@ export enum CardStateWarning {
 export enum CardMessageBoxVariant {
   Warning = 'warning',
   Info = 'info',
+  Danger = 'danger',
 }
 
 /**
@@ -47,6 +48,8 @@ export enum CardMessageBoxType {
   CreditAvailableNoMoneyAccount = 'credit_available_no_money_account',
   UkMigrationSoft = 'uk_migration_soft',
   UkMigrationRequired = 'uk_migration_required',
+  UsMigrationSoft = 'us_migration_soft',
+  UsMigrationRequired = 'us_migration_required',
   WalletVerificationPending = 'wallet_verification_pending',
   SetupIncomplete = 'setup_incomplete',
   KycReverify = 'kyc_reverify',

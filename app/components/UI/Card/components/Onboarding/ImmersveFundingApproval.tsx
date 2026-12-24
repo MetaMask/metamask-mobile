@@ -348,9 +348,15 @@ const ImmersveFundingApproval = () => {
   }, [isSettling, refresh, isReapprove]);
 
   const goToCardHome = useCallback(async () => {
-    await Engine.context.CardController.markMigrationCompleted().catch(
-      () => undefined,
-    );
+    const controller = Engine.context.CardController;
+    await controller
+      .completeMigrationAfterCardConfirmed?.()
+      .catch(() => undefined);
+    // US completion owns the record. Marking it done here would hide a failed
+    // link write and still let the next step close Baanx.
+    if (!controller.isUsMigrationAwaitingCompletion?.()) {
+      await controller.markMigrationCompleted().catch(() => undefined);
+    }
     navigation.reset({
       index: 0,
       routes: [{ name: Routes.CARD.HOME }],

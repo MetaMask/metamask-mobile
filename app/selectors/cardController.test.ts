@@ -28,6 +28,7 @@ import {
   selectCardDelegationSettings,
   selectIsMoneyAccountDelegatedForCard,
   selectCardCountryOfResidence,
+  selectCardMigrationRegionCode,
   selectCardSupportRegion,
   selectCardResidencyRegion,
   selectIsCardResidencyBlocked,
@@ -1883,6 +1884,35 @@ describe('selectCardCountryOfResidence', () => {
       } as unknown as CardControllerState['cardHomeData'],
     });
     expect(selectCardCountryOfResidence(state)).toBe('GB');
+  });
+});
+
+describe('selectCardMigrationRegionCode', () => {
+  it('uses the Immersve card region when residence is absent', () => {
+    const state = createMockRootState({
+      cardHomeData: {
+        ...mockCardHomeData,
+        card: { regionCode: 'US' },
+      } as unknown as CardControllerState['cardHomeData'],
+    });
+    expect(selectCardMigrationRegionCode(state)).toBe('US');
+  });
+
+  it('prefers residence over the card region', () => {
+    const state = createMockRootState({
+      cardHomeData: {
+        ...mockCardHomeData,
+        account: {
+          verificationStatus: 'VERIFIED',
+          holderName: 'Test User',
+          shippingAddress: null,
+          countryOfResidence: 'GB',
+          usState: null,
+        },
+        card: { regionCode: 'US' },
+      } as unknown as CardControllerState['cardHomeData'],
+    });
+    expect(selectCardMigrationRegionCode(state)).toBe('GB');
   });
 });
 
