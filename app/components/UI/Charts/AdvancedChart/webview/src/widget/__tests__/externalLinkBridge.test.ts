@@ -64,8 +64,8 @@ describe('installTradingViewExternalOpenBridge', () => {
   });
 
   afterEach(() => {
-    jest.useRealTimers();
     jest.restoreAllMocks();
+    jest.useRealTimers();
     delete (window as unknown as { ReactNativeWebView?: unknown })
       .ReactNativeWebView;
   });
