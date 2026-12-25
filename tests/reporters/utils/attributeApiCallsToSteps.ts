@@ -38,13 +38,26 @@ export interface AttributionWindow {
   startedAt?: number;
   endedAt?: number;
   source?: ApiStepSource;
+  /**
+   * When true and a `testWindow` / `testStartedAt` is known, extends the
+   * attribution window start back to `Math.min(testStartedAt, startedAt)`.
+   */
+  attributeFromTestStart?: boolean;
 }
 
 interface StepWindow {
   name: string;
+  /** Effective containment start (may be extended back to `testStartedAt`). */
   startedAt: number;
   endedAt: number;
   source: ApiStepSource;
+  /**
+   * Measured start used for shortest-window ownership and latest-start
+   * tie-breaks. Kept separate from `startedAt` so `attributeFromTestStart`
+   * can extend containment without making a broad phase look shorter than
+   * the timed step.
+   */
+  ownershipStartedAt: number;
 }
 
 export interface TestWindow {
@@ -54,9 +67,18 @@ export interface TestWindow {
   end: number;
 }
 
-function getStepWindows(steps: AttributionWindow[]): StepWindow[] {
+function getStepWindows(
+  steps: AttributionWindow[],
+  testWindow?: TestWindow | null,
+): StepWindow[] {
   const windows: StepWindow[] = [];
-  for (const { name, startedAt, endedAt, source = 'timed' } of steps) {
+  for (const {
+    name,
+    startedAt,
+    endedAt,
+    source = 'timed',
+    attributeFromTestStart,
+  } of steps) {
     if (
       typeof startedAt === 'number' &&
       typeof endedAt === 'number' &&
@@ -64,7 +86,17 @@ function getStepWindows(steps: AttributionWindow[]): StepWindow[] {
       Number.isFinite(endedAt) &&
       endedAt >= startedAt
     ) {
-      windows.push({ name, startedAt, endedAt, source });
+      const effectiveStart =
+        attributeFromTestStart && testWindow
+          ? Math.min(testWindow.start, startedAt)
+          : startedAt;
+      windows.push({
+        name,
+        startedAt: effectiveStart,
+        endedAt,
+        source,
+        ownershipStartedAt: startedAt,
+      });
     }
   }
   return windows;
@@ -89,11 +121,13 @@ function pickBest(
   return best;
 }
 
-const lengthOf = (win: StepWindow): number => win.endedAt - win.startedAt;
-/** Shortest window wins (innermost), then the latest start. */
+const lengthOf = (win: StepWindow): number =>
+  win.endedAt - win.ownershipStartedAt;
+/** Shortest window wins (innermost), then the latest measured start. */
 const isInnerWindow = (win: StepWindow, best: StepWindow): boolean =>
   lengthOf(win) < lengthOf(best) ||
-  (lengthOf(win) === lengthOf(best) && win.startedAt > best.startedAt);
+  (lengthOf(win) === lengthOf(best) &&
+    win.ownershipStartedAt > best.ownershipStartedAt);
 
 const containing = (windows: StepWindow[], time: number): StepWindow[] =>
   windows.filter((win) => time >= win.startedAt && time <= win.endedAt);
@@ -323,7 +357,7 @@ export function attributeApiCallsToSteps(
   testWindow?: TestWindow | null,
   topN: number = DEFAULT_TOP_ENDPOINTS,
 ): { steps: ApiStepSummary[]; attribution: ApiStepAttribution } {
-  const windows = getStepWindows(steps);
+  const windows = getStepWindows(steps, testWindow);
   const timestamped = apiCalls.filter((call) =>
     Number.isFinite(call.startedAt),
   );
@@ -457,6 +491,9 @@ export function getAttributionWindows(
     Pick<MetricsEntry, 'steps' | 'networkWindows' | 'phaseWindows'>
   >,
 ): AttributionWindow[] {
+  // Keep each step's measured `startedAt`. Extension to `testStartedAt` for
+  // `attributeFromTestStart` happens in `getStepWindows` so ownership length
+  // stays based on the measured interval.
   return [
     ...(metric.steps ?? []).map((step) => ({
       ...step,

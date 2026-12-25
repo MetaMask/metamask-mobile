@@ -2,7 +2,7 @@
  * Earn navigation parameters
  */
 
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import type { TokenI } from '../Tokens/types';
 import type {
   EARN_LENDING_ACTIONS,

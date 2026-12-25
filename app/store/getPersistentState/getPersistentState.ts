@@ -1,5 +1,5 @@
 import { StateConstraint, StateMetadata } from '@metamask/base-controller';
-import { Json } from '@metamask/utils';
+import { Json } from '@metamask/type-utils';
 import { captureException } from '@sentry/react-native';
 
 /**! IMPORTANT: THIS IS MEANT TO BE TEMPORARY, WE SHOULD NOT USE THIS AND USE THE VERSION IN BASE-CONTROLLER INSTEAD.

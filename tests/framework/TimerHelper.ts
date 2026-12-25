@@ -19,6 +19,13 @@ export interface TimerHelperOptions {
    * timing steps, spans, quality gates and the scenario total.
    */
   networkOnly?: boolean;
+  /**
+   * Extends this timer's network-attribution window start back to the test's
+   * `testStartedAt` (epoch ms), without changing the measured `duration`.
+   * Use for cold-start launch steps where the app boots during driver fixture
+   * setup before the test body begins.
+   */
+  attributeFromTestStart?: boolean;
 }
 
 /**
@@ -30,6 +37,7 @@ class TimerHelper {
   private _baseThreshold: number | null;
   private readonly _platform?: 'android' | 'ios';
   readonly networkOnly: boolean;
+  readonly attributeFromTestStart: boolean;
 
   includeInTotal = true;
 
@@ -38,7 +46,7 @@ class TimerHelper {
    * @param id - Timer description/identifier
    * @param threshold - Platform-specific thresholds in ms (effective threshold = base + THRESHOLD_MARGIN_PERCENT)
    * @param currentPlatform - The current platform of the device being tested
-   * @param options - `networkOnly` windows ignore the threshold
+   * @param options - `networkOnly` windows ignore the threshold; `attributeFromTestStart` extends network attribution to `testStartedAt`
    */
   constructor(
     id: string,
@@ -49,6 +57,7 @@ class TimerHelper {
     this._id = id;
     this._platform = currentPlatform;
     this.networkOnly = options.networkOnly === true;
+    this.attributeFromTestStart = options.attributeFromTestStart === true;
     this.includeInTotal = !this.networkOnly;
     this._baseThreshold = this.networkOnly
       ? null

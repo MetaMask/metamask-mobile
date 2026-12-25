@@ -94,11 +94,11 @@ import {
 import { ActionLocation } from '../../../util/analytics/actionButtonTracking';
 import CollectiblesMenuIcon from '../../../images/collectibles-menu.svg';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
-import { selectCollectiblesEnabled } from '#app/features/Collectibles/selectors/featureFlags';
+import { selectCollectiblesEnabled } from '#app/features/Collectibles/featureFlag';
 import {
   collectiblesRoutes,
   type CollectiblesParamList,
-} from '#app/features/Collectibles/routeNames';
+} from '#app/features/Collectibles/navigation';
 
 import BottomShape from './components/BottomShape';
 import OverlayWithHole from './components/OverlayWithHole';

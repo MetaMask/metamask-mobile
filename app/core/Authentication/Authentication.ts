@@ -67,7 +67,7 @@ import {
 import { selectSeedlessOnboardingLoginFlow } from '../../selectors/seedlessOnboardingController';
 import { selectAnalyticsId } from '../../selectors/analyticsController';
 import { selectCompletedOnboarding } from '../../selectors/onboarding';
-import { add0x, bytesToHex, hexToBytes, remove0x } from '@metamask/utils';
+import { add0x, bytesToHex, hexToBytes, remove0x } from '@metamask/byte-utils';
 import { getTraceTags } from '../../util/sentry/tags';
 import { toChecksumHexAddress } from '@metamask/controller-utils';
 import AccountTreeInitService from '../../multichain-accounts/AccountTreeInitService';

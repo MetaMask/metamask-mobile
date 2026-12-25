@@ -3,7 +3,7 @@ import { ensureValidState, ValidState } from './util';
 import { captureException } from '@sentry/react-native';
 import StorageWrapper from '../storage-wrapper';
 import { cloneDeep } from 'lodash';
-import { isObject } from '@metamask/utils';
+import { isObject } from '@metamask/type-utils';
 
 // Import the user initial state
 import { userInitialState } from '../../reducers/user';

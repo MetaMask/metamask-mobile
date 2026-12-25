@@ -5,10 +5,10 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import renderWithProvider from '../../../util/test/renderWithProvider';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { createOpening } from '../testUtils/packPartnerFixtures';
-import { useJustOpened } from '../hooks/presentation/useJustOpened';
+import { useJustOpened } from '#app/features/Collectibles/hooks/useJustOpened';
 import { JustOpenedSection } from './JustOpenedSection';
 
-jest.mock('../hooks/presentation/useJustOpened');
+jest.mock('#app/features/Collectibles/hooks/useJustOpened');
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useIsFocused: jest.fn(),

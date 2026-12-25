@@ -1,5 +1,23 @@
 import { TextColor } from '@metamask/design-system-react-native';
 import { formatPercentageChange, formatAssetPrice } from './formatAssetPrice';
+import I18n from '../../../../../locales/i18n';
+
+describe('in another app language', () => {
+  const originalLocale = I18n.locale;
+
+  afterEach(() => {
+    I18n.locale = originalLocale;
+  });
+
+  it('formats the price and change with German separators', () => {
+    I18n.locale = 'de';
+
+    const result = formatAssetPrice(95000, 2.5, 'USD');
+
+    expect(result.priceText).toBe('95.000,00\u00a0$');
+    expect(result.changeText).toBe('+2,50\u00a0%');
+  });
+});
 
 describe('formatPercentageChange', () => {
   it('returns dash text and alternative color when change is undefined', () => {

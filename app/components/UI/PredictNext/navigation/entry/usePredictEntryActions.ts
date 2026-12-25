@@ -5,7 +5,7 @@ import type { AppNavigationProp } from '../../../../../core/NavigationService/ty
 import { usePredictNavigation } from '../../../Predict/hooks/usePredictNavigation';
 import { usePredictImplementation } from '../../implementation';
 import type { PredictIntent } from './intents';
-import { resolvePredictIntent } from './resolvePredictIntent';
+import { resolveEntryAction } from './resolveEntryAction';
 
 export interface OpenPredictOptions {
   /**
@@ -43,7 +43,7 @@ export const usePredictEntryActions = (): PredictEntryActions => {
 
   const openPredict = useCallback(
     (intent: PredictIntent, options?: OpenPredictOptions): boolean => {
-      const resolution = resolvePredictIntent(intent, implementation);
+      const resolution = resolveEntryAction(intent, implementation);
       if (resolution.status !== 'ready') {
         return false;
       }
@@ -71,7 +71,7 @@ export const usePredictEntryActions = (): PredictEntryActions => {
 
   const canOpenPredict = useCallback(
     (intent: PredictIntent): boolean =>
-      resolvePredictIntent(intent, implementation).status === 'ready',
+      resolveEntryAction(intent, implementation).status === 'ready',
     [implementation],
   );
 

@@ -16,7 +16,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 /* eslint-enable import-x/no-nodejs-modules, import-x/no-namespace */
 
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 
 import {
   FEATURE_FLAG_REGISTRY,

@@ -1,6 +1,6 @@
 import BigNumber from 'bignumber.js';
 import { IconName } from '@metamask/design-system-react-native';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import { strings } from '../../../../../locales/i18n';
 import type { NeobankBankTransferActivity } from '../types/moneyActivity';
 import type { MoneyTransactionDisplayInfo } from '../hooks/useMoneyTransactionDisplayInfo';

@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react-hooks';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { useMusdRampAvailability } from './useMusdRampAvailability';
 import {
   MUSD_BUYABLE_CHAIN_IDS,
