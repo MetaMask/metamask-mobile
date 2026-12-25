@@ -115,7 +115,6 @@ describe('swapQuoteFetchTrace', () => {
   it.each([
     [
       {
-        swapsSWAPS5347AbtestImmediateFirstQuoteFetch: { name: 'treatment' },
         swapsSWAPS5348AbtestYieldAfterFirstQuote: { name: 'treatment' },
         swapsAbtestConnectionWarmup: { name: 'treatment' },
         swapsAbtestSelectAssetInputCache: { name: 'treatment' },
@@ -133,7 +132,6 @@ describe('swapQuoteFetchTrace', () => {
       expect(annotateTraceByRequest).toHaveBeenCalledWith(
         { name: TraceName.SwapQuoteFetch, id: 'quote-trace-id' },
         {
-          immediate_first_quote_fetch_variant: variant,
           yield_after_first_quote_variant: variant,
           connection_warmup_variant: variant,
           select_asset_input_cache_variant: variant,
@@ -184,7 +182,6 @@ describe('swapQuoteFetchTrace', () => {
     expect(annotateTraceByRequest).toHaveBeenCalledWith(
       { name: TraceName.SwapQuoteFetch, id: 'quote-trace-id' },
       {
-        immediate_first_quote_fetch_variant: 'control',
         yield_after_first_quote_variant: 'control',
         connection_warmup_variant: 'control',
         select_asset_input_cache_variant: 'control',

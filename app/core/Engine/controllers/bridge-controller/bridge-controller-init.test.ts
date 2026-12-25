@@ -51,8 +51,7 @@ jest.mock(
     ...jest.requireActual(
       '../../../../components/UI/Bridge/utils/firstQuoteFlushAbTestConfig',
     ),
-    selectFirstQuoteAbTestVariant: (_state: unknown, flagKey: string) =>
-      flagKey.includes('Immediate') ? 'treatment' : 'control',
+    selectFirstQuoteAbTestVariant: () => 'control',
   }),
 );
 
@@ -310,7 +309,7 @@ describe('BridgeController Init', () => {
       );
     });
 
-    it('reads first quote timing options from their A/B flags', () => {
+    it('fetches the first quote immediately even when timing flags default to control', () => {
       bridgeControllerInit(buildInitRequestMock());
 
       const options = bridgeControllerClassMock.mock
