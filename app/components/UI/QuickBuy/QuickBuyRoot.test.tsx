@@ -359,66 +359,72 @@ describe('QuickBuyRoot', () => {
     expect(storedKeyboardAvoidingViewEnabled).toBe(false);
   });
 
-  it.each([true, false])(
-    'replaces the skeleton only when the opening animation settles the sheet open (finished=%s)',
-    async (finished) => {
-      const designSystem = jest.requireMock<
-        typeof import('@metamask/design-system-react-native')
-      >('@metamask/design-system-react-native');
-      const { BottomSheet } = jest.requireActual<typeof designSystem>(
-        '@metamask/design-system-react-native',
+  // Renders QuickBuyRoot with the real design-system BottomSheet, intercepting
+  // the sheet's open timing animation so its completion callback reports the
+  // given `finished` result. Mocks are restored before this returns.
+  const renderWithOpeningAnimationResult = (finished: boolean) => {
+    const designSystem = jest.requireMock<
+      typeof import('@metamask/design-system-react-native')
+    >('@metamask/design-system-react-native');
+    const { BottomSheet } = jest.requireActual<typeof designSystem>(
+      '@metamask/design-system-react-native',
+    );
+    const reanimated = jest.requireMock<
+      typeof import('react-native-reanimated')
+    >('react-native-reanimated');
+    const sheet = jest.replaceProperty(
+      designSystem,
+      'BottomSheet',
+      BottomSheet,
+    );
+    const timing = jest.spyOn(reanimated, 'withTiming');
+    try {
+      // MMDS 0.64 fires onOpen only when the sheet settles open: an open
+      // animation interrupted by a drag (finished=false) has not opened the
+      // sheet unless the drag's settle animation completes at the top.
+      timing.mockImplementationOnce((value, _config, complete) => {
+        complete?.(finished);
+        return value;
+      });
+      renderWithProvider(
+        <QuickBuyRoot
+          isVisible
+          target={{
+            chain: 'eip155:1',
+            tokenAddress: '0x0000000000000000000000000000000000000000',
+            tokenSymbol: 'ETH',
+            tokenName: 'Ether',
+          }}
+          onClose={jest.fn()}
+          analyticsContext={sheetAnalyticsContext}
+        />,
       );
-      const reanimated = jest.requireMock<
-        typeof import('react-native-reanimated')
-      >('react-native-reanimated');
-      const sheet = jest.replaceProperty(
-        designSystem,
-        'BottomSheet',
-        BottomSheet,
-      );
-      const timing = jest.spyOn(reanimated, 'withTiming');
-      try {
-        renderWithProvider(
-          <QuickBuyRoot
-            isVisible
-            target={{
-              chain: 'eip155:1',
-              tokenAddress: '0x0000000000000000000000000000000000000000',
-              tokenSymbol: 'ETH',
-              tokenName: 'Ether',
-            }}
-            onClose={jest.fn()}
-            analyticsContext={sheetAnalyticsContext}
-          />,
-        );
-        // MMDS 0.64 fires onOpen only when the sheet settles open: an open
-        // animation interrupted by a drag (finished=false) has not opened the
-        // sheet unless the drag's settle animation completes at the top.
-        timing.mockImplementationOnce((value, _config, complete) => {
-          complete?.(finished);
-          return value;
-        });
-        fireEvent(screen.getByTestId('mock-skeleton'), 'layout', {
-          nativeEvent: { layout: { height: 600 } },
-        });
+      fireEvent(screen.getByTestId('mock-skeleton'), 'layout', {
+        nativeEvent: { layout: { height: 600 } },
+      });
+    } finally {
+      timing.mockRestore();
+      sheet.restore();
+    }
+  };
 
-        if (finished) {
-          await screen.findByTestId('mock-amount-section');
-          expect(screen.queryByTestId('mock-skeleton')).toBeNull();
-          expect(mockTrack).toHaveBeenCalledTimes(1);
-        } else {
-          await waitFor(() => {
-            expect(screen.queryByTestId('mock-amount-section')).toBeNull();
-            expect(screen.getByTestId('mock-skeleton')).toBeOnTheScreen();
-          });
-          expect(mockTrack).not.toHaveBeenCalled();
-        }
-      } finally {
-        timing.mockRestore();
-        sheet.restore();
-      }
-    },
-  );
+  it('replaces the skeleton with quick buy content once the opening animation completes (finished=true)', async () => {
+    renderWithOpeningAnimationResult(true);
+
+    await screen.findByTestId('mock-amount-section');
+    expect(screen.queryByTestId('mock-skeleton')).toBeNull();
+    expect(mockTrack).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the skeleton when the opening animation is interrupted (finished=false)', async () => {
+    renderWithOpeningAnimationResult(false);
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('mock-amount-section')).toBeNull();
+      expect(screen.getByTestId('mock-skeleton')).toBeOnTheScreen();
+    });
+    expect(mockTrack).not.toHaveBeenCalled();
+  });
 
   it('renders default AmountScreen content when no children are passed', () => {
     renderWithProvider(
