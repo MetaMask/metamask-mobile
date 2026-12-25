@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Pressable, Text } from 'react-native';
 import { TextColor } from '@metamask/design-system-react-native';
 import renderWithProvider from '../../../util/test/renderWithProvider';
@@ -407,8 +407,10 @@ describe('QuickBuyRoot', () => {
           expect(screen.queryByTestId('mock-skeleton')).toBeNull();
           expect(mockTrack).toHaveBeenCalledTimes(1);
         } else {
-          expect(screen.queryByTestId('mock-amount-section')).toBeNull();
-          expect(screen.getByTestId('mock-skeleton')).toBeOnTheScreen();
+          await waitFor(() => {
+            expect(screen.queryByTestId('mock-amount-section')).toBeNull();
+            expect(screen.getByTestId('mock-skeleton')).toBeOnTheScreen();
+          });
           expect(mockTrack).not.toHaveBeenCalled();
         }
       } finally {
