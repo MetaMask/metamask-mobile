@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [8.24.2]
+
+### Changed
+
+- Restored standard fingerprint generation for over-the-air publishing files (#42219)
+
+### Fixed
+
+- Fixed the scroll view (#42479)
+
 ## [8.24.1]
 
 ### Added
@@ -15918,7 +15928,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [#957](https://github.com/MetaMask/metamask-mobile/pull/957): fix timeouts (#957)
 - [#954](https://github.com/MetaMask/metamask-mobile/pull/954): Bugfix: onboarding navigation (#954)
 
-[Unreleased]: https://github.com/MetaMask/metamask-mobile/compare/v8.24.1...HEAD
+[Unreleased]: https://github.com/MetaMask/metamask-mobile/compare/v8.24.2...HEAD
+[8.24.2]: https://github.com/MetaMask/metamask-mobile/compare/v8.24.1...v8.24.2
 [8.24.1]: https://github.com/MetaMask/metamask-mobile/compare/v8.24.0...v8.24.1
 [8.24.0]: https://github.com/MetaMask/metamask-mobile/compare/v8.23.1...v8.24.0
 [8.23.1]: https://github.com/MetaMask/metamask-mobile/compare/v8.23.0...v8.23.1
