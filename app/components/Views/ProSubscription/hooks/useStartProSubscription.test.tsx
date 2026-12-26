@@ -9,7 +9,7 @@ import {
   SubscriptionDelegationServiceErrorMessage,
 } from '@metamask/subscription-controller';
 import { TransactionType } from '@metamask/transaction-controller';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import Engine from '../../../../core/Engine';
 import { ApprovalTypes } from '../../../../core/RPCMethods/RPCMethodMiddleware';
 import Logger from '../../../../util/Logger';
@@ -406,6 +406,50 @@ describe('useStartProSubscription', () => {
     expect(mockResetQueries).toHaveBeenCalledTimes(1);
     expect(Logger.error).not.toHaveBeenCalled();
     expect(result.current.errorMessage).toBeUndefined();
+  });
+
+  it('skips the top-up and uses trial consent when an eligible trial has insufficient balance', async () => {
+    mockedCheckBalance.mockResolvedValue({
+      hasSufficientBalance: false,
+      balance: '0',
+      requiredBalance: '49990000',
+    });
+    mockedStartSubscription.mockResolvedValue({
+      id: 'subscription-1',
+      status: SUBSCRIPTION_STATUSES.provisional,
+    });
+    const { result } = renderHook(() => useStartProSubscription());
+
+    let outcome:
+      | Awaited<ReturnType<typeof result.current.startSubscription>>
+      | undefined;
+    await act(async () => {
+      outcome = await result.current.startSubscription(PLAN, { isTrial: true });
+    });
+
+    const billedOn = formatExpectedMembershipDate(addDays(FIXED_NOW, 14));
+    expect(mockedApprovalAdd).toHaveBeenCalledWith({
+      id: expect.any(String),
+      origin: ORIGIN_METAMASK,
+      type: ApprovalTypes.CONFIRM_MEMBERSHIP,
+      requestData: {
+        monthlyAmount: '4.17',
+        totalAmount: '49.99',
+        isAnnual: true,
+        renewDate: billedOn,
+        isTrial: true,
+        billedOn,
+      },
+    });
+    expect(mockInitiateDeposit).not.toHaveBeenCalled();
+    expect(mockedWaitForMembershipTopUp).not.toHaveBeenCalled();
+    expect(mockedStartSubscription).toHaveBeenCalledWith({
+      product: PRODUCT_TYPES.MONEY_ACCOUNT_PLUS,
+      recurringInterval: RECURRING_INTERVALS.year,
+      chainId: CHAIN_ID,
+      payerAddress: PAYER_ADDRESS,
+    });
+    expect(outcome).toEqual({ outcome: StartProSubscriptionOutcome.Ready });
   });
 
   it('leaves the cached trial answer alone and does not start when the recheck fails', async () => {

@@ -5,7 +5,7 @@ import { getFormatters } from '#app/components/hooks/useFormatters';
 import { strings } from '../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import type { EpicHuntPack } from '#app/features/Collectibles/types/packs';
-import { collectiblesRoutes } from '#app/features/Collectibles/routeNames';
+import { collectiblesRoutes } from '#app/features/Collectibles/navigation';
 import { EpicHuntSection } from '#app/features/Collectibles/components/EpicHuntSection';
 
 let mockResult: { data: EpicHuntPack[]; isLoading: boolean };

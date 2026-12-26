@@ -70,7 +70,17 @@ When a test is retried, each attempt leaves a session. The metrics carry the `se
 
 Every endpoint carries `api.kind`: `app`, `preflight` (OPTIONS), `test_infra` (local mock server `localhost` / `10.0.2.2` on port 8000, `health-check` on local hosts) or `telemetry` (`*.ingest.sentry.io`, `clients2.google.com`); only obvious cases are labelled, everything else is `app`. The summary has app-only totals (`app`), and top endpoints list `app` first so noise cannot crowd them out.
 
-Sentry gets `e2e.performance.network.step` (`api.step`, `api.step.phase`, `api.step.source`, `api.step.requests`, `api.step.requests.app`, `api.step.failed`) and `e2e.performance.network.step_endpoint` (top 10 per step and phase: `api.step`, `api.step.phase`, `api.step.source`, `api.step_endpoint` = `<step> | <METHOD> <endpoint>` (`<step> (after)` for the after phase), `api.method`, `api.kind`, `api.endpoint`, `api.endpoint.requests`, description `[<step>] <METHOD> <endpoint>`), plus the `api_step_attribution` tag. Recommended filters: `api_step_attribution:ok api.step.phase:during api.kind:app`, plus `api.step.source:timed` (or `network_only`) to leave out the broad `phase:` windows.
+Sentry gets `e2e.performance.network.step` (`api.step`, `api.step.phase`, `api.step.source`, `api.chart`, `api.step.requests`, `api.step.requests.app`, `api.step.failed`) and `e2e.performance.network.step_endpoint` (all endpoints per step and phase: `api.step`, `api.step.phase`, `api.step.source`, `api.step_endpoint` = `<step> | <METHOD> <endpoint>` (`<step> (after)` for the after phase), `api.method`, `api.kind`, `api.endpoint`, `api.chart`, `api.endpoint.requests`, description `[<step>] <METHOD> <endpoint>`), plus the `api_step_attribution` tag. Scenario-level `e2e.performance.network.endpoint` spans also carry `api.chart` (`true` for `app` and `snap` calls).
+
+#### Building Sentry widgets
+
+Every `e2e.performance.network.step_endpoint` span carries a plain boolean `api.chart` attribute (`true` when the call is attributed to a timed step — `api.step.source:timed` and not `unattributed`, `pre_test`, or `teardown` — AND `api.kind` is `app` or `snap`; `false` otherwise). Use the 3-filter query in Sentry dashboards and Explore:
+
+```text
+span.op:e2e.performance.network.step_endpoint transaction:"<test>" api.chart:true
+```
+
+Add `api.step.phase:during` if you want to exclude `after` calls.
 
 **WebSockets are out of scope.** The TestMu proxy HAR only holds HTTP/HTTPS. Services on WebSockets are invisible here: `gateway.api.cx.metamask.io`, Polymarket WS, Hyperliquid `WebSocketTransport` and the `mm-sdk-relay`. An HTTP-to-WebSocket migration will therefore look like a drop in request counts, not a real saving.
 

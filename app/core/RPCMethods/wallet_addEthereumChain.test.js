@@ -1,4 +1,3 @@
-import { InteractionManager } from 'react-native';
 import { wallet_addEthereumChain } from './wallet_addEthereumChain';
 import Engine from '../Engine';
 import { mockNetworkState } from '../../util/test/network';
@@ -133,10 +132,6 @@ describe('RPC Method - wallet_addEthereumChain', () => {
       },
     };
 
-    jest
-      .spyOn(InteractionManager, 'runAfterInteractions')
-      .mockImplementation((callback) => callback());
-
     mockFetch = jest.fn().mockImplementation(async (url) => {
       if (url === 'https://rpc.gnosischain.com') {
         return { json: () => Promise.resolve({ result: '0x64' }) };
@@ -158,7 +153,6 @@ describe('RPC Method - wallet_addEthereumChain', () => {
   });
 
   afterEach(() => {
-    InteractionManager.runAfterInteractions.mockClear();
     global.fetch.mockClear();
   });
 
@@ -370,8 +364,13 @@ describe('RPC Method - wallet_addEthereumChain', () => {
   });
 
   describe('Approval Flow', () => {
-    it('clears existing approval requests', async () => {
-      Engine.context.ApprovalController.clearRequests.mockClear();
+    it('allows queued approval cleanup to run before requesting approval', async () => {
+      const cleanup = jest.fn();
+      Engine.context.ApprovalController.clearRequests.mockImplementationOnce(
+        () => {
+          setImmediate(cleanup);
+        },
+      );
 
       await wallet_addEthereumChain({
         req: {
@@ -382,6 +381,10 @@ describe('RPC Method - wallet_addEthereumChain', () => {
 
       expect(Engine.context.ApprovalController.clearRequests).toBeCalledTimes(
         1,
+      );
+      expect(cleanup).toHaveBeenCalledTimes(1);
+      expect(cleanup.mock.invocationCallOrder[0]).toBeLessThan(
+        otherOptions.requestUserApproval.mock.invocationCallOrder[0],
       );
     });
   });

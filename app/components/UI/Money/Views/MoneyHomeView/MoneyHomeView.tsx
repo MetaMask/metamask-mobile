@@ -137,7 +137,7 @@ import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { MONEY_HOME_CARD_ORIGIN } from '../../../Card/hooks/useCardPostAuthRedirect';
 import Logger from '../../../../../util/Logger';
 import { MoneyBalanceDisplayState } from '../../types';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import type { MoneyDepositAsset } from '../../selectors/depositTokens';
 import type { MoneyHomeParams } from '../../types/navigation';
 import { ConfirmationLaunchSource } from '../../../../Views/confirmations/components/confirm/confirm-component';

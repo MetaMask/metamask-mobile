@@ -1,5 +1,5 @@
 import { HttpError } from '@metamask/controller-utils';
-import { hasProperty } from '@metamask/utils';
+import { hasProperty } from '@metamask/type-utils';
 import type {
   PackPartnerErrorCode,
   PackPartnerErrorState,

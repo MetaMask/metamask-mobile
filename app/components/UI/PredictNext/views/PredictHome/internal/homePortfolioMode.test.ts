@@ -91,6 +91,7 @@ describe('getHomePortfolioMode', () => {
     ['setup_in_progress', 'settled', 'setup'],
     ['ineligible', 'settled', 'ineligible'],
     ['unknown', 'settled', 'setup'],
+    ['unknown', 'idle', 'checking'],
     ['unknown', 'checking', 'checking'],
     ['unknown', 'failed', 'check_failed'],
     ['unknown', 'unavailable', 'check_failed'],
