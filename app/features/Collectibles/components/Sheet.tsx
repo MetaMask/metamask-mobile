@@ -50,7 +50,7 @@ export function Sheet({
       cornerRadius={24}
       onDidDismiss={onDismiss}
       testID={testID}
-      style={style('pb-4 pt-2', className)}
+      style={style('pt-2', className)}
     >
       {children}
     </TrueSheet>

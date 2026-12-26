@@ -3,7 +3,6 @@ import {
   BottomSheetFooter,
   BottomSheetHeader,
   FilterButton,
-  FilterButtonSize,
   Text,
   TextVariant,
 } from '@metamask/design-system-react-native';
@@ -77,10 +76,10 @@ function FilterAndSortContent<Sort extends string>({
   const sortRowClassName = wrapSortOptions
     ? 'flex-row flex-wrap gap-2'
     : 'flex-row gap-2';
-  const sortButtonClassName = wrapSortOptions ? 'grow px-3' : 'flex-1';
+  const sortButtonClassName = wrapSortOptions ? undefined : 'flex-1';
 
   return (
-    <View className="gap-4 pb-4">
+    <View className="gap-4">
       <BottomSheetHeader
         onClose={onClose}
         closeButtonProps={{ accessibilityLabel: strings('navigation.close') }}
@@ -129,14 +128,10 @@ function FilterAndSortContent<Sort extends string>({
                     <FilterButton
                       key={sort}
                       variant="secondary"
-                      size={FilterButtonSize.Md}
+                      size="md"
                       isSelected={isSelected}
                       accessibilityState={{ selected: isSelected }}
-                      className={`${sortButtonClassName} border ${
-                        isSelected
-                          ? 'border-border-default'
-                          : 'border-border-muted'
-                      }`}
+                      className={sortButtonClassName}
                       onPress={() => setDraft({ ...draft, sort })}
                     >
                       {getSortLabel(sort)}
