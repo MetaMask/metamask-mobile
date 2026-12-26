@@ -14745,7 +14745,7 @@
       "count": 9
     },
     "typescript/prefer-nullish-coalescing": {
-      "count": 2
+      "count": 1
     },
     "typescript/promise-function-async": {
       "count": 2
