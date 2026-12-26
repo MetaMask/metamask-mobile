@@ -84,10 +84,6 @@
       "message": "このサイトは必要以上に高いネットワーク手数料を提案しています。ネットワーク手数料を編集して支払額を抑えましょう。",
       "edit_action": "ネットワーク手数料を編集"
     },
-    "signed_or_submitted_perps_deposit": {
-      "title": "デポジット処理中",
-      "message": "前回の入金が完了するのを待ってから、次の入金を行ってください。"
-    },
     "signed_or_submitted_pay_token": {
       "title": "保留中のトランザクション",
       "message": "このネットワークに保留中のトランザクションがあります。完了するまで待つか、別のネットワークのトークンを選択してください。"
@@ -129,12 +125,16 @@
     "pay_amount_too_low": {
       "message": "この金額は、このルートの最低額を下回っています。続行するには、これよりも高い金額を入力してください。"
     },
+    "pay_amount_too_high": {
+      "message": "This amount is above the maximum for this route. Enter a lower amount to continue.",
+      "message_with_alternative": "Max deposit per transaction: {{amount}}. You can deposit with {{token}} on {{chain}} for higher limits."
+    },
     "account_no_funds": {
       "message": "利用可能な資金がありません。別のアカウントをお試しください。",
       "title": "資金不足"
     },
     "money_account_no_funds": {
-      "message": "送金を行うには、Money Accountに資金を追加してください。"
+      "message": "Add funds to MetaMask Money to send."
     },
     "fiat_buy_amount_limit": {
       "title": "金額が範囲外です"
@@ -158,6 +158,14 @@
     "mmpay_hardware_account": {
       "title": "未対応のウォレットです",
       "message": "ハードウェアウォレットには対応していません。\n続行するにはウォレットを切り替えてください。"
+    },
+    "predict_deposit_account_unsupported": {
+      "title": "Account not supported",
+      "message": "You can't add funds from this account yet. Switch to another account to continue."
+    },
+    "predict_deposit_plan_expiring": {
+      "message": "This deposit offer is about to expire. Tap the amount, then Continue to get a new one.",
+      "invalidated_message": "This deposit offer is no longer available. Tap the amount, then Continue to get a new one."
     },
     "address_poisoning": {
       "title": "アドレスポイズニングが検出されました",
@@ -1232,7 +1240,7 @@
     "create_virtual_bank_account": {
       "navbar_title": "銀行口座",
       "title": "銀行から入金",
-      "description": "銀行からMoney Accountへ資金を追加するには、口座情報を取得してください。",
+      "description": "Get account details to add funds from your bank to MetaMask Money.",
       "feature_no_fees_title": "MetaMaskからの手数料はかかりません",
       "feature_no_fees_description": "当社側では入金手数料は発生しません。銀行側で手数料がかかる場合があります。",
       "feature_arrives_title": "{{timeframe}}で着金",
@@ -1280,7 +1288,7 @@
       },
       "unavailable": {
         "title": "お住まいの地域はまだサポートされていません",
-        "description": "お住まいの地域の居住者には、Money Accountへの銀行送金はまだ利用できません。",
+        "description": "Bank transfers to MetaMask Money aren’t available yet for residents of your region.",
         "primary": "完了",
         "secondary": "サポートへのお問い合わせ"
       }
@@ -1293,7 +1301,7 @@
     "choose_currency": {
       "title": "通貨を選択してください",
       "description": "銀行からの送金に使用される通貨を選択してください。送金先の口座情報が表示されます。",
-      "footnote": "資金はすべてMoney Accountに到達した時点でmUSDに交換されます。",
+      "footnote": "All funds are converted to mUSD when they arrive in MetaMask Money.",
       "row_label": "{{name}}, {{code}}",
       "currencies": {
         "brl": "ブラジルレアル",
@@ -1303,7 +1311,7 @@
     },
     "vba_details": {
       "title": "Pixを使って入金",
-      "description": "銀行口座から直接入金できます。通常、Money Accountには数分以内着金します。",
+      "description": "Add funds directly from your bank. Funds usually land in MetaMask Money within minutes.",
       "provider_disclosure": "ブラジルのバーチャル資産サービスは、規制当局の監督下にあるサードパーティプロバイダーによって提供されています。",
       "risk_disclosure": "暗号資産の売買にはリスクが伴います。ブロックチェーンにブロードキャストされた後は、暗号資産の移転を取り消すことはできません。",
       "provider_disclosure_link": "詳細。",
@@ -1390,7 +1398,8 @@
       "title": "Enter Kalshi's verification code",
       "description": "Check your email for a 6-digit code from Kalshi. We sent it to {{email}}.",
       "use_kalshi_email": "Use a different email",
-      "email_unavailable": "We couldn’t find the email this code was sent to. Try again."
+      "email_unavailable": "We couldn’t find the email this code was sent to. Try again.",
+      "metamask_code_entered": "That’s your MetaMask code. Enter the code from Kalshi instead."
     },
     "kalshi_email_entry": {
       "title": "Already have a Kalshi account?",
@@ -1401,19 +1410,54 @@
     },
     "kalshi_phone_entry": {
       "title": "Verify your phone number",
-      "description": "Kalshi will text a 6-digit code to this number.",
+      "description": "Kalshi will text a 6-digit code to this number. US numbers only.",
       "send_code": "コードを送信"
     },
     "kalshi_phone_code": {
       "title": "Enter Kalshi's verification code",
       "description": "Check your messages for a 6-digit code from Kalshi. We sent it to {{phoneNumber}}."
     },
+    "kalshi_vendor_mfa_send": {
+      "title": "Link your Kalshi account",
+      "description": "This email already has a Kalshi account. Kalshi will send a 6-digit code to the sign-in method on that account.",
+      "send_code": "Send code"
+    },
+    "kalshi_vendor_mfa_code": {
+      "description_sms": "Check your messages for a 6-digit code from Kalshi. We sent it to your phone number ending in {{lastFour}}.",
+      "description_email": "Check your email for a 6-digit code from Kalshi. We sent it to {{email}}.",
+      "description_authenticator_app": "Open your authenticator app and enter the 6-digit code for Kalshi.",
+      "description_no_hint": "Check for a 6-digit code from Kalshi. We sent it to the sign-in method on your Kalshi account.",
+      "authenticator_app_code_incorrect": "That code is wrong or has expired. Check your authenticator app and try again."
+    },
+    "kalshi_vendor_mfa_unsupported": {
+      "title": "This sign-in method isn’t supported yet",
+      "other": "This Kalshi account uses a sign-in method MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text, email, or an authenticator app, then come back to link your account."
+    },
+    "kalshi_continue_on_kalshi": {
+      "title": "Finish setting up on Kalshi",
+      "description": "Your Kalshi account isn’t fully set up yet. Finish signing up and verifying your identity on Kalshi, then come back to link it to MetaMask.",
+      "button": "Continue on Kalshi"
+    },
+    "kalshi_vendor_mfa_stop": {
+      "title": "Can’t link this Kalshi account"
+    },
+    "kalshi_link_restart": {
+      "title": "Start linking again",
+      "start_again": "Start again"
+    },
     "kalshi_code_not_sent": {
       "title": "Couldn't send your code",
       "email": "Kalshi couldn't send a code to your email right now. Try again in a few minutes.",
       "phone": "Kalshi couldn't send a code to your phone right now. Try again in a few minutes.",
+      "vendor_mfa": "Kalshi couldn't send your code right now. Try again in a few minutes.",
       "cancel": "キャンセル",
       "try_again": "もう一度お試しください"
+    },
+    "kalshi_session_start_failed": {
+      "title": "Couldn't start verification",
+      "description": "We couldn't start your Kalshi verification session right now. Try again in a few minutes.",
+      "cancel": "Cancel",
+      "try_again": "Try again"
     },
     "kyc_email": {
       "error_title": "認証を開始できませんでした",
@@ -1460,8 +1504,8 @@
       "check_again": "もう一度確認",
       "try_again": "もう一度お試しください",
       "generic_error": "問題が発生しました.",
-      "error_title": "セットアップを完了できません",
-      "error_body": "この手順で問題が発生しました。しばらくしてからもう一度お試しください。",
+      "error_title": "Something went wrong",
+      "error_body": "Try again in a moment",
       "continue": "続行",
       "confirm_with_metamask": "MetaMaskを使用して確認",
       "confirm_body": "MetaMaskがご本人確認を行います。その後、Kalshiで使用するメールアドレスを選択してください。",
@@ -1478,18 +1522,56 @@
       "send_code": "コードを送信",
       "verify_phone": "携帯電話を確認",
       "use_another_number": "別の番号を使用",
-      "sumsub_retry_title": "取引を続けるには本人確認が必要です",
-      "sumsub_retry_body": "Kalshiでは、取引を続ける前に本人確認が必要です。これには数分程度かかります。",
       "not_now": "後で",
+      "status_screen": {
+        "titles": {
+          "one_more_step": "One more step to verify",
+          "check_details": "Check your details",
+          "generic": "Let’s finish verifying",
+          "list": "Let’s fix a few things",
+          "step_up": "Kalshi needs to confirm it’s still you",
+          "rejected": "We can’t verify your identity"
+        },
+        "bodies": {
+          "identity": "Take a photo of your ID and a selfie to finish verifying.",
+          "identity_again": "Retake the photo of your ID and your selfie to finish verifying.",
+          "selfie": "Take a quick selfie to finish verifying.",
+          "selfie_again": "Take your selfie again to finish verifying.",
+          "details_address": "Check your home address and enter it again. PO boxes aren’t accepted.",
+          "details_ssn": "Check your Social Security number and enter it again.",
+          "details_name": "Check your legal name and enter it again.",
+          "details_date_of_birth": "Check your date of birth and enter it again.",
+          "details_multiple": "Check these details and enter them again.",
+          "generic": "We need you to redo part of the check.",
+          "list": "Kalshi needs these before you can finish verifying.",
+          "rejected": "You can’t use this feature right now."
+        },
+        "items": {
+          "identity": "ID and selfie",
+          "selfie": "Selfie",
+          "address": "Home address",
+          "ssn": "Social Security number",
+          "name": "Legal name",
+          "date_of_birth": "Date of birth"
+        },
+        "actions": {
+          "got_it": "Got it"
+        }
+      },
       "errors": {
-        "otp_incorrect": "That code isn’t correct. Check it and try again.",
+        "otp_incorrect": "That code is wrong or has expired. Check it, or tap Resend code to get a new one.",
         "otp_expired": "That code has expired. Tap Resend code to get a new one.",
         "phone_invalid": "That phone number isn’t valid. Check the number and try again.",
         "signed_request_rejected": "Kalshiはこのリクエストを確認できませんでした。もう一度お試しください。",
         "signed_request_sub_mismatch": "このKalshiのサインイン情報は、ご利用のMetaMaskアカウントと一致しません。 MetaMaskから一旦サインアウトし、再度サインインしてから、もう一度お試しください。",
         "signed_request_email_mismatch": "Kalshiは、MetaMaskで確認済みのメールアドレスと紐付けられている必要があります。そのメールアドレスを入力して、もう一度お試しください。",
         "signed_request_a2t_invalid": "MetaMaskでは、Kalshiのサインインを証明できませんでした。もう一度お試しください。",
-        "account_exists": "この電話番号には、すでにKalshiアカウントが存在します。既存アカウントの紐付けは、現時点ではサポートされていません。",
+        "account_exists": "This phone number belongs to another Kalshi account. Use a different number, or start again with that account’s email.",
+        "rate_limited": "Kalshi needs a moment before it sends another code. Try again in 30 seconds.",
+        "vendor_account_blocked": "Kalshi can’t link this account. Contact Kalshi support to continue.",
+        "vendor_account_conflict": "This Kalshi account changed while you were linking it. Start again to link it.",
+        "vendor_user_id_bound_to_other_user": "This Kalshi account is already being linked from another MetaMask sign-up of yours. Finish linking it there.",
+        "vendor_refused": "Kalshi didn’t accept this request, and trying again won’t change that. Contact Kalshi support to continue.",
         "relay_unavailable": "認証サービスはご利用いただけません。しばらくしてからもう一度お試しください。",
         "not_found": "Kalshiでこの登録情報が見つかりませんでした。もう一度お試しください。それでも解決しない場合はサポートにお問い合わせください。(not_found)",
         "unknown_code": "MetaMaskからKalshiへこのリクエストを送信できませんでした。もう一度お試しください。({{code}})"
@@ -1569,8 +1651,22 @@
       "success_description": "We’ll review it again and email you at {{email}} with what we decide.",
       "done": "完了"
     },
+    "post_page": {
+      "more_from": "More from {{author}}",
+      "view_profile": "View profile",
+      "view_author": "View {{author}}’s profile",
+      "copy_trade": "Copy trade · {{token}}",
+      "unavailable": "This post is no longer available",
+      "go_to_feed": "Go to Social feed",
+      "load_error": "We couldn’t load this post.",
+      "offline": "You’re offline. Reconnect to load this post.",
+      "retry": "Try again"
+    },
     "entry_options": {
       "title": "オプション",
+      "share_post": "Share post",
+      "copy_link": "Copy link",
+      "link_copied": "Link copied",
       "report": "報告する",
       "hide_post": "投稿を非表示",
       "block_user": "ユーザーをブロック",
@@ -1734,6 +1830,14 @@
       },
       "no_data": "データがありません",
       "add_reaction": "リアクションを追加",
+      "copies_info": {
+        "title": "Times copied",
+        "accessibility_label": {
+          "one": "{{count}} time copied",
+          "other": "{{count}} times copied"
+        },
+        "description": "This number shows how many times the trade shown here was copied."
+      },
       "position_card": {
         "copy_trade": "取引をコピーする",
         "leverage": "レバレッジ",
@@ -1758,6 +1862,7 @@
       "see_more": "もっと見る",
       "see_less": "表示を減らす",
       "translating": "翻訳中…",
+      "translated": "Translated",
       "translated_to_english": "英語に翻訳されました",
       "failed": "翻訳できませんでした。",
       "try_again": "もう一度お試しください"
@@ -1795,6 +1900,7 @@
       "retry": "もう一度お試しください",
       "posting": "投稿中…",
       "post_failed": "投稿を作成できませんでした。もう一度お試しください。",
+      "post_failed_position_closed_cutoff": "Positions closed more than 3 hours ago can't be posted.",
       "toast_add_position": "投稿するポジションを追加",
       "toast_add_words": "投稿するコメントを追加",
       "linked_account_missing": "このウォレットには連携済みのソーシャルアカウントがありません。",
@@ -1925,7 +2031,10 @@
       "profile_description": "{{trader}}のMetaMaskでの取引を見る",
       "position_title": "{{trader}}の{{asset}}取引",
       "position_description": "{{trader}}は{{asset}}を取引しています",
-      "position_title_no_asset": "{{trader}}の取引"
+      "position_title_no_asset": "{{trader}}の取引",
+      "post_title_by_trader": "{{trader}}’s post on MetaMask",
+      "post_title": "Post on MetaMask",
+      "post_description": "View the post on MetaMask."
     },
     "popular_traders": "人気のトレーダー",
     "profiles_to_follow": {
@@ -2353,6 +2462,23 @@
   "perps": {
     "basic_functionality_disabled_title": "パーペチュアルは利用できません",
     "title": "パーペチュアル",
+    "settings": {
+      "title": "設定",
+      "save": "Save",
+      "preferences": "Preferences",
+      "default_exchange": "Default exchange",
+      "default_exchange_description": "Set a default exchange for all orders. You can change it anytime in settings.",
+      "select_default_exchange": "Select default exchange",
+      "markets": "Markets",
+      "fee": "Fee",
+      "maker_taker": "{{maker}} maker / {{taker}} taker",
+      "max_leverage": "Max leverage",
+      "open_interest": "Open interest",
+      "volume_24h": "24h volume",
+      "your_default": "Your default",
+      "not_now": "Not now",
+      "not_now_default_hint": "‘Not now’ will default to Hyperliquid"
+    },
     "recovery": {
       "review_expired": "Your position review needs refreshing. Go back and review your positions and orders before trying again."
     },
@@ -2439,6 +2565,10 @@
       "description": "証拠金を保護して利益を確定します",
       "set_button": "設定",
       "edit_button": "編集"
+    },
+    "other_exchange_position": {
+      "message": "You have an open {{symbol}} position on {{exchange}}.",
+      "view": "View position"
     },
     "stop_loss_prompt": {
       "near_liquidation_title": "あとわずか{{distance}}%で清算となります",
@@ -2547,6 +2677,7 @@
       "review": "出金を確認",
       "withdraw": "出金",
       "withdraw_usdc": "USDCを出金",
+      "route_unavailable": "Withdrawals aren't available on this exchange. Select another exchange to continue.",
       "minimum_amount_error": "最低出金額は{{amount}}です",
       "amount_too_low": "手数料を支払うために、金額は${{minAmount}}より大きい必要があります",
       "confirm": "出金を確定",
@@ -2661,13 +2792,7 @@
         "duration_range": "実行時間は{{minDurationMinutes}}分～{{maxDurationHours}}時間の間でなければなりません。",
         "summary_runtime": "実行時間",
         "summary_size_per_suborder": "サブ注文ごとの数量",
-        "runtime_info": "TWAPの実行時間について",
-        "duration_day": "1日",
-        "duration_days": "{{count}}日",
-        "duration_hour": "1時間",
-        "duration_hours": "{{count}}時間",
-        "duration_minute": "1分",
-        "duration_minutes": "{{count}}分"
+        "runtime_info": "TWAPの実行時間について"
       }
     },
     "pro_positions_panel": {
@@ -2878,7 +3003,6 @@
       "margin": "証拠金",
       "take_profit": "利益確定",
       "stop_loss": "ストップロス",
-      "tp_sl": "自動クローズ",
       "tp": "利確",
       "sl": "損切",
       "long_label": "ロング",
@@ -2980,6 +3104,8 @@
         "backgrounded_notification": "追跡指値注文は、最後の追従価格でリミット注文として板に並びました。",
         "backgrounded_notification_multiple": "{{count}}個の追跡指値注文が、最後の追従価格でリミット注文として板に並びました。",
         "max_distance_reached_title": "追跡指値注文の最大距離に達しました",
+        "max_distance_canceled_notification": "Your {{symbol}} Chase order reached its max distance. No limit order is open.",
+        "waiting": "Waiting for the first Chase order",
         "max_distance_reached_notification": "{{symbol}}の追跡指値注文が最大距離に達し、リミット注文として板に並びました。",
         "tab": "追跡指値",
         "tab_with_count": "追跡指値 ({{count}})",
@@ -3002,6 +3128,9 @@
         "status": {
           "termination_pending": "終了待ち",
           "canceled": "取消済",
+          "canceled_backgrounded": "Canceled when the app left the foreground",
+          "canceled_duration_reached": "Canceled at the time limit",
+          "canceled_max_distance_reached": "Canceled at max distance",
           "backgrounded": "アプリのバックグラウンド移動後に指値待機中",
           "max_distance_reached": "最大距離に到達 · 指値待機中",
           "duration_reached": "期間満了 · 指値待機中",
@@ -3195,21 +3324,13 @@
     "adjust_margin": {
       "title": "証拠金の調整",
       "edit_title": "証拠金を編集",
-      "add_margin": "証拠金を追加",
       "add_margin_sheet": "証拠金を追加",
       "add_toggle": "追加",
-      "add_margin_description": "証拠金を増やして清算のリスクを減らします",
-      "reduce_margin": "証拠金を減額",
       "remove_margin_sheet": "証拠金を減額",
       "remove_toggle": "削除",
-      "reduce_margin_description": "ポジションから余分な証拠金を引き出します",
-      "add_title": "証拠金を追加",
-      "remove_title": "証拠金を減額",
       "amount_accessibility_label": "証拠金額",
       "slider_accessibility_label": "証拠金維持率",
       "margin_in_position": "ポジションの証拠金",
-      "margin_available_to_add": "追加可能な証拠金",
-      "margin_available_to_remove": "減額可能な証拠金",
       "available_to_add": "追加可能な金額",
       "available_to_remove": "減額可能な金額",
       "position_data_unavailable": "ポジションデータが利用できません。もう一度お試しください。",
@@ -3232,12 +3353,8 @@
       "take_profit_short": "利益確定",
       "stop_loss_long": "ストップロス",
       "stop_loss_short": "ストップロス",
-      "trigger_price_placeholder": "トリガー価格",
       "profit_percent_placeholder": "利益",
       "loss_percent_placeholder": "損失",
-      "profit_roe_placeholder": "利益率",
-      "loss_roe_placeholder": "損失率",
-      "gain_roe_placeholder": "利益率",
       "toggle_take_profit_sign": "利益確定の損益の記号を切り替え",
       "toggle_stop_loss_sign": "ストップロスの損益の記号を切り替え",
       "usd_label": "$",
@@ -3251,8 +3368,6 @@
       "above": "上",
       "below": "下",
       "done": "完了",
-      "cancel": "キャンセル",
-      "set": "設定",
       "clear": "消去",
       "expected_profit": "予想利益: {{amount}}",
       "expected_loss": "予想損失: {{amount}}"
@@ -3288,8 +3403,10 @@
       "invalidAddressFormat": "無効なアドレス形式: {{address}}",
       "depositValidation": {
         "assetIdRequired": "入金の検証には資産IDが必要です",
+        "amountInvalid": "Enter a valid deposit amount of at least 1 USDC",
         "amountRequired": "0よりも大きい金額が必要です",
-        "amountPositive": "金額は正の数値でなければなりません"
+        "amountPositive": "金額は正の数値でなければなりません",
+        "invalidConfirmation": "Start a new deposit to continue."
       },
       "withdrawValidation": {
         "missingParams": "出金に必要なパラメーターが欠けています",
@@ -3337,6 +3454,7 @@
         "chaseIntervalInvalid": "追跡間隔が無効です",
         "chaseDurationInvalid": "追跡期間が無効です",
         "chaseLimitReached": "すでに追跡指値注文が上限数まで実行されています",
+        "chaseStoppedCheckOpenOrders": "Chase order stopped. Check whether the last order is still open.",
         "chaseAbandoned": "接続が切れたため追跡指値注文がキャンセルされました",
         "chaseTouchUnavailable": "市場価格が取得できないため、この追跡指値注文を実行できません",
         "chaseMaxDistanceInvalid": "最大追跡距離が許容範囲を超えています",
@@ -3347,6 +3465,7 @@
       },
       "networkToggleFailed": "ネットワークを切り替えられませんでした: {{error}}",
       "accountBalanceFailed": "アカウント残高を取得できませんでした: {{error}}",
+      "tpslProtectionLost": "We couldn't confirm that your previous take profit or stop loss was restored. Check your open orders.",
       "positionsFailed": "ポジションを取得できませんでした",
       "accountStateFailed": "アカウントステートを取得できませんでした",
       "marketsFailed": "市場データを取得できませんでした",
@@ -3372,6 +3491,14 @@
       "batchIncomplete": "一部の注文またはポジションを更新できませんでした。もう一度お試しください。",
       "batchSubmissionUnconfirmed": "Some orders or positions were sent but not confirmed yet. Check your orders and positions before trying again.",
       "strategyCancelUnsupported": "Some orders can't be cancelled together. Cancel them one at a time.",
+      "historyInvalidRequest": "Check the selected account and time range for this activity.",
+      "historyTruncated": "Only part of your funding history is available. Select a shorter time range.",
+      "historyFailed": "We couldn't load your activity history. Try again.",
+      "historyUnsupported": "Activity history isn't available for this account.",
+      "accountTierCapReached": "This account has reached its tier's trading limit. Existing positions can still be closed or reduced.",
+      "integratorApprovalRequired": "Approve MetaMask's trading fee on Lighter before placing this order, then try again.",
+      "integratorApprovalSlotsFull": "Your Lighter account has reached its limit of approved integrators. Revoke an unused approval in Lighter before trying again.",
+      "integratorFeeRejected": "The trading fee on this order was rejected. Refresh your account and try again.",
       "ordersFailed": "注文を読み込めませんでした。もう一度お試しください。",
       "ordersStreamPaused": "Your orders will appear once trading is set up.",
       "orderNoLongerOpen": "この注文は現在有効ではありません。すでに約定済みか、キャンセルされた可能性があります。",
@@ -3752,7 +3879,6 @@
       "positions": "保有ポジション",
       "orders": "注文一覧",
       "orders_load_error": "Couldn’t connect to your trading account. Try again to load your orders.",
-      "activity_load_error": "Couldn't load your trading activity. Try again.",
       "perps": "パーペチュアル",
       "all": "すべて",
       "crypto": "仮想通貨を探す",
@@ -3795,9 +3921,6 @@
       "title": "パーペチュアルの詳細",
       "description": "パーペチュアル取引の仕組みと開始方法を解説します",
       "cta": "詳細"
-    },
-    "settings": {
-      "title": "設定"
     },
     "support": {
       "title": "サポートへのお問い合わせ",
@@ -3937,8 +4060,6 @@
     },
     "exchange_filter": {
       "title": "取引所で絞り込む",
-      "tagline_lighter": "手数料が比較的安く、レバレッジが高め",
-      "tagline_hyperliquid": "取引量が多く、スリッページが少なめ",
       "trigger": "{{count}}か所の取引所",
       "trigger_plural": "{{count}}か所の取引所"
     },
@@ -4035,7 +4156,10 @@
         "title_failed": "ステップ ({{completed}}件完了、{{failed}}件失敗)",
         "approve_funds": "資金を承認",
         "bridge_funds": "資金をブリッジ",
+        "initiate_deposit": "Initiate deposit",
         "receive_usdc": "ArbitrumでUSDCを受取",
+        "receive_usdc_generic": "Receive USDC",
+        "receive_usdc_on_network": "Receive USDC on {{network}}",
         "add_funds": "資金を追加",
         "initiate_withdrawal": "出金を開始",
         "process_withdrawal": "出金を処理",
@@ -4054,7 +4178,7 @@
         "no_transactions": "まだ{{type}}のトランザクションがありません。ここに取引履歴が表示されます。"
       }
     },
-    "risk_disclaimer": "パーペチュアルコントラクトは大きなリスクを伴い、予告なく突然、投資額全額を失う可能性があります。取引はすべてお客様の責任で行ってください。価格チャート提供元: ",
+    "risk_disclaimer": "Perpetual contracts are very risky, and you could suddenly and without notice lose your entire investment. You trade entirely at your own risk. Price chart powered by",
     "order_book": {
       "title": "オーダーブック",
       "bids": "Bid",
@@ -4133,8 +4257,6 @@
     },
     "points": "ポイント",
     "estimated_points": "推定ポイント数",
-    "points_error": "現在、ポイントを読み込めません",
-    "points_error_content": "ポイントは獲得できていますのでご心配なく。ポイントはすぐにアカウントに表示されます。または、後ほど「リワード」タブでご確認ください。",
     "tp_on_chart": "TPをチャートに表示",
     "sl_on_chart": "SLをチャートに表示",
     "pnl_hero_card": {
@@ -4178,6 +4300,7 @@
       "label": "取引所：",
       "subtitle": "この注文の取引所を選択してください。すべての注文のデフォルトを設定するには、設定画面に移動します。",
       "accessibility_label": "取引所：{{venue}}",
+      "at_dex": "at {{dex}}",
       "max_leverage": "最大額",
       "default_tag": "デフォルト"
     }
@@ -4217,8 +4340,8 @@
     "wallet_activation": {
       "card": {
         "title": "Set up withdrawals",
-        "description": "Add a wallet to receive your Kalshi payouts.",
-        "action": "設定"
+        "description": "Your account is now verified. Select your withdrawal wallet to complete setup and start trading.",
+        "action": "Select"
       },
       "sheet": {
         "title": "Withdrawal wallet",
@@ -4252,20 +4375,32 @@
       "description": "利用可能な残高を読み込めません。",
       "retry": "もう一度お試しください"
     },
+    "account_status_unavailable": {
+      "description": "We couldn't check your account status.",
+      "retry": "Check account status"
+    },
     "unavailable_in_region": "お客様の地域では利用できません",
     "venue_unavailable": {
       "title": "お客様の地域では利用できません",
       "description": "{{venue}} isn't available in your region. You can still cash out your positions and withdraw your funds.",
+      "description_switch": "Predictions on {{venue}} aren't available in your region due to legal restrictions. You may be able to trade on {{alternative}} instead.",
       "description_category": "{{category}} markets on {{venue}} aren't available in your region. You can still cash out your positions and withdraw your funds.",
-      "button": "了解"
+      "terms_link": "See {{venue}} terms",
+      "button": "了解",
+      "switch_button": "Switch to {{alternative}}"
     },
     "home_title": "予測",
     "venue_selector": {
       "button_label": "予測市場を選択してください",
-      "title": "予測市場",
+      "title": "Choose where to trade",
+      "subtitle": "Each has its own balance and positions.",
       "venues": {
         "polymarket": "Polymarket",
         "kalshi": "Kalshi"
+      },
+      "venue_descriptions": {
+        "polymarket": "Trade in USDC. Not available in all regions.",
+        "kalshi": "Regulated in the US. Trade in USD after you verify your identity."
       }
     },
     "home_sections": {
@@ -4277,6 +4412,8 @@
       "trending": "人気上昇中",
       "football": "フットボール",
       "basketball": "バスケットボール",
+      "soccer": "Soccer",
+      "tennis": "Tennis",
       "finance": "金融",
       "politics": "政治",
       "culture": "文化",
@@ -4325,6 +4462,7 @@
       "open_section": "{{title}}を表示"
     },
     "get_started_banner": {
+      "loading_accessibility_label": "Checking your verification status",
       "get_started": {
         "title": "数ステップで始められます",
         "description": "予測市場を取引するには、本人確認を行い、Kalshiにサインインしてください。",
@@ -4335,19 +4473,43 @@
         "description": "中断したところから再開してください。Kalshiでは、まだ情報がいくつか必要です。",
         "action": "続行"
       },
-      "step_up": {
-        "title": "取引を続けるには本人確認が必要です",
-        "description": "Kalshiでは、取引を続ける前に本人確認が必要です。これには数分程度かかります。",
-        "action": "続行"
+      "retry_step_up": {
+        "title": "Kalshi needs to confirm it’s still you",
+        "description": "Confirm your identity to keep trading. It takes a few minutes.",
+        "action": "Continue"
+      },
+      "retry_identity": {
+        "title": "One more step to verify",
+        "description": "Take a photo of your ID and a selfie to finish verifying.",
+        "action": "Continue"
+      },
+      "retry_selfie": {
+        "title": "One more step to verify",
+        "description": "Take a quick selfie to finish verifying.",
+        "action": "Continue"
+      },
+      "retry_details": {
+        "title": "Check your details",
+        "description": "Kalshi couldn’t verify some of your details. Check them and enter them again.",
+        "action": "Continue"
+      },
+      "retry_generic": {
+        "title": "Let’s finish verifying",
+        "description": "We need you to redo part of the check.",
+        "action": "Continue"
+      },
+      "retry_list": {
+        "title": "Let’s fix a few things",
+        "description": "Kalshi needs a few things before you can finish verifying.",
+        "action": "Continue"
       },
       "verifying": {
         "title": "本人確認を行っています",
         "description": "情報を確認しています。確認が完了しましたら、お知らせいたします。"
       },
       "cant_verify": {
-        "title": "本人確認ができません",
-        "description": "現在、予測市場はご利用いただけません。",
-        "action": "詳細。"
+        "title": "Kalshi couldn’t verify your identity",
+        "description": "You can’t trade prediction markets right now. Contact Kalshi support for help."
       },
       "verified": {
         "title": "本人確認済み",
@@ -4416,7 +4578,6 @@
       "view_all_markets": "{{count}}件のマーケットをすべて見る",
       "standard_outcome_accessibility_label": "{{title}}、{{outcome}} {{price}}",
       "card_closes": "{{date}}にクローズ",
-      "card_volume": "${{volume}}",
       "market_layout": {
         "markets": "市場",
         "moneyline": "マネーライン",
@@ -4428,13 +4589,35 @@
         "rushing_yards": "ラッシングヤード",
         "receiving_yards": "レシーブヤード",
         "passing_yards": "パスヤード",
-        "full_game": "試合全体",
-        "first_half": "前半",
-        "second_half": "後半",
-        "q1": "第1クォーター",
-        "q2": "第2クォーター",
-        "q3": "第3クォーター",
-        "q4": "第4クォーター"
+        "full_game": "Full Game",
+        "first_half": "1st Half",
+        "second_half": "2nd Half",
+        "q1": "1st Quarter",
+        "q2": "2nd Quarter",
+        "q3": "3rd Quarter",
+        "q4": "4th Quarter",
+        "match_lines": "Match lines",
+        "sets": "Sets",
+        "games": "Games",
+        "match_winner": "Match winner",
+        "soccer": {
+          "match_result": "Match result",
+          "total_goals": "Total goals",
+          "goal_spread": "Goal spread",
+          "both_teams_to_score": "Both teams to score",
+          "regulation": "Regulation"
+        }
+      },
+      "tennis": {
+        "serving": "serving",
+        "seed_accessibility_label": "seed {{seed}}",
+        "sets_won_accessibility_label": {
+          "one": "{{count}} set won",
+          "other": "{{count}} sets won"
+        },
+        "set_tiebreak_accessibility_label": "{{games}}, tiebreak {{tiebreak}}",
+        "games_accessibility_label": "games per set {{games}}",
+        "points_accessibility_label": "{{points}} in the current game"
       },
       "position": {
         "title": "{{side}} · {{name}}",
@@ -4454,6 +4637,10 @@
       "game_quote_price_unavailable_accessibility_label": "{{team}}、価格は取得できません",
       "card_volume_label": "${{volume}}の出来高.",
       "game_draw_label": "引き分け",
+      "game_draw_badge": "X",
+      "soccer_period": {
+        "half_time": "Half-time"
+      },
       "game_status": {
         "scheduled": "予定済み",
         "delayed": "遅延",
@@ -4542,9 +4729,15 @@
       "proceeds_if_fully_filled": "全部約定した場合の利益 (署名済み)",
       "partial_fill_proceeds_description": "この金額はすべての株式が約定することを前提としています。部分約定の場合は、利益が減る可能性があります。一切約定しなかった場合、利益の受け取りはなく、何も売却されません。",
       "to_win": "{{amount}}を獲得するには",
+      "sign_in_for_quote": "Sign in to get a quote.",
       "outcome_at_odds": "{{outcome}} / {{odds}}",
       "pay_with": "支払方法:",
-      "predictions_balance": "予測アカウント残高",
+      "predictions_balance": "Predict balance",
+      "loading_balance": "Loading balance…",
+      "refresh_balance": "Refresh balance",
+      "balance_unavailable_announcement": "Balance unavailable. Try again.",
+      "balance_unavailable": "Balance unavailable",
+      "insufficient_balance": "Not enough balance",
       "odds": "オッズ",
       "contracts_row": "株式",
       "fees": "手数料",
@@ -4563,7 +4756,18 @@
       "retry": "もう一度お試しください",
       "cash_out": "キャッシュアウト",
       "buy": "購入",
-      "venue_changed": "予測市場が変更されました。続行するにはこの注文を閉じてください。"
+      "venue_changed": "予測市場が変更されました。続行するにはこの注文を閉じてください。",
+      "opposite_position": {
+        "reduces_other": "This will sell {{sold}} of your {{held}} {{heldSide}} shares. You'll hold {{remaining}} {{heldSide}} shares.",
+        "reduces_held_one": "This will sell {{sold}} of your {{held}} {{heldSide}} share. You'll hold {{remaining}} {{heldSide}} shares.",
+        "reduces_remaining_one": "This will sell {{sold}} of your {{held}} {{heldSide}} shares. You'll hold {{remaining}} {{heldSide}} share.",
+        "closes_other": "This will sell all {{held}} of your {{heldSide}} shares. You won't hold any shares in this market.",
+        "closes_one": "This will sell your {{held}} {{heldSide}} share. You won't hold any shares in this market.",
+        "flips_other": "This will sell your {{held}} {{heldSide}} shares. You'll hold {{remaining}} {{boughtSide}} shares.",
+        "flips_held_one": "This will sell your {{held}} {{heldSide}} share. You'll hold {{remaining}} {{boughtSide}} shares.",
+        "flips_remaining_one": "This will sell your {{held}} {{heldSide}} shares. You'll hold {{remaining}} {{boughtSide}} share.",
+        "flips_both_one": "This will sell your {{held}} {{heldSide}} share. You'll hold {{remaining}} {{boughtSide}} share."
+      }
     },
     "order_receipt": {
       "filled_title": "注文が約定しました",
@@ -4586,8 +4790,11 @@
       "sell_rejected_description": "取引所がこの注文を拒否しました。売却は成立せず、ポジションにも変更はありません。",
       "reconciling_title": "引き続きご注文の確認中です",
       "reconciling_description": "注文の状況を引き続き確認中です。このままチェックし続けるか、後ほど「履歴」で結果をご確認ください。",
+      "reconciling_sheet_description": "We're still confirming what happened with your order. This can take a few minutes. We'll show the result here.",
       "keep_checking": "チェックし続ける",
       "check_failed": "We couldn't check on your order just now. Tap Keep checking to try again.",
+      "check_unchanged_just_now": "No update yet. Checked just now.",
+      "check_unchanged_minutes": "No update yet. Checked {{count}} min ago.",
       "sell_not_placed_description": "Nothing was sold and your position is untouched. Get a fresh quote to try again.",
       "requote": "もう一度お試しください",
       "needs_review_title": "この注文を確認できませんでした",
@@ -4623,6 +4830,9 @@
       "continue": "続行",
       "add_funds": "資金を追加",
       "plan_mismatch": "この入金の確認ができなかったため、送金は行われませんでした。もう一度お試しください。",
+      "signature_unverified": "This deposit couldn't be verified, so nothing was sent.",
+      "verification_unavailable": "We couldn't verify this deposit right now. Nothing was sent. Try again later.",
+      "address_expired": "This deposit offer expired. Select Add funds to get a new offer.",
       "rejected": "送金がキャンセルされました。資金は移動されませんでした。",
       "failed": "問題が発生しました。アカウントへの入金は行われませんでした。",
       "transfer_mismatch": "この送金と入金の内容が一致しません。サポートまでご連絡ください。",
@@ -4640,6 +4850,7 @@
         "continue": "続行",
         "cancel": "入金をキャンセル",
         "close": "了解",
+        "offer_expired": "This deposit offer expired. Nothing was sent.",
         "cancel_failed": "この入金はキャンセルできませんでした。もう一度お試しください。"
       },
       "status": {
@@ -4665,7 +4876,9 @@
         "amount_rejected": "This amount wasn't accepted. Try a different amount.",
         "address_pending": "The deposit address isn't ready yet. Try again in a moment.",
         "signing_refused": "This deposit couldn't be authorized. Try again.",
-        "offer_expired": "This deposit is no longer available. Try again."
+        "offer_expired": "This deposit offer is no longer available. Review the amount and select Continue.",
+        "address_expired": "This deposit offer expired. Tap the amount and select Continue for a new offer.",
+        "cancel_failed": "We couldn't cancel the previous deposit. Nothing was sent. Select Continue to retry cancellation."
       }
     },
     "withdraw": {
@@ -5135,9 +5348,11 @@
     "unavailable": {
       "title": "お客様の地域では利用できません",
       "description": "法的な制限により、この地域では予測が利用できません。",
+      "description_with_kalshi": "Predictions on Polymarket aren't available in your region due to legal restrictions. You may be able to trade on Kalshi instead.",
       "link": "Polymarketの利用規約を見る",
       "webview_title": "Polymarket利用規約",
-      "button": "了解"
+      "button": "了解",
+      "switch_button": "Switch to Kalshi"
     },
     "market_unavailable": {
       "title": "マーケットを利用できません",
@@ -5465,6 +5680,7 @@
     "search_accessibility_label": "Search",
     "homepage_search_placeholder": "検索",
     "rewards_accessibility_label": "報酬",
+    "rewards_claimable_accessibility_label": "Rewards, available to claim",
     "tokens": "トークン",
     "view_all_nfts": "すべてのNFTを表示",
     "view_all_tokens": "すべてのトークンを表示",
@@ -5915,6 +6131,7 @@
   },
   "collectibles": {
     "title": "コレクティブル",
+    "history": "History",
     "trade_menu": {
       "description": "パックとカードを閲覧"
     },
@@ -5960,11 +6177,12 @@
       "total": "合計",
       "no_fees": "手数料なし",
       "open_packs": {
-        "one": "{{count}}パックを開く",
-        "other": "{{count}}パックを開く"
+        "one": "Open {{count}} pack • {{price}}",
+        "other": "Open {{count}} packs • {{price}}"
       },
       "add_funds": "資金を追加",
       "add_funds_shortfall": "{{amount}}を追加してこの購入を完了してください。",
+      "insufficient_funds_try_usdc": "Add funds to your Solana USDC balance or choose another token.",
       "insufficient_funds": "資金不足",
       "switch_to_usdc_solana": "Switch to USDC on Solana to complete this purchase",
       "adding_funds": "Adding funds…",
@@ -5973,6 +6191,13 @@
       "pack_unavailable": "This pack isn't available right now.",
       "age_disclaimer": "購入するには18歳以上である必要があります",
       "auto_buyback_info": "Commons are bought back at {{rate}} of market value as they're revealed.",
+      "purchase_pending": "Your purchase is still processing. Check its status to continue.",
+      "purchase_status_failed": "We couldn't check your purchase status. Try checking again.",
+      "payment_token_unavailable": "This payment token is unavailable. Choose another token to continue.",
+      "payment_asset_rejected": "This purchase can’t use the selected token. Choose another payment method.",
+      "check_purchase_status": "Check purchase status",
+      "partial_purchase": "Payment confirmed for {{purchased}} of {{quantity}} packs. Some packs did not finish opening.",
+      "view_card": "View card",
       "price_details_title": "価格の詳細",
       "price_details_cta": "了解",
       "price_details_packs": "パック",
@@ -5982,11 +6207,38 @@
       "price_details_bridge_fee_free": "無料"
     },
     "pack_detail": {
-      "stats": "Pack stats",
+      "odds_by_rarity": "Odds by rarity",
       "buyback_rate": "Buyback rate",
       "avg_card_value": "Avg. card value",
       "top_card": "Top card",
-      "info_provided_by": "All information provided by"
+      "info_provided_by": "All information provided by",
+      "load_error": "Couldn't load this pack. Try again later.",
+      "in_this_pack": "In this pack",
+      "cards_error": "Couldn't load the cards in this pack.",
+      "cards_more_error": "Couldn't load more cards.",
+      "cards_empty": "No cards in this pack right now.",
+      "retry": "Try again",
+      "buyback_rate_info": "Sell any card back for {{rate}} of its market value. This is what you get back, not your odds.",
+      "packs_opened_since_epic": {
+        "one": "{{count}} pack opened since last Epic",
+        "other": "{{count}} packs opened since last Epic"
+      },
+      "epic_hunt": "Epic hunt",
+      "epic_hunt_since": "packs opened since last Epic",
+      "epic_hunt_average": "Avg. {{count}}",
+      "epic_hunt_chart_title": {
+        "one": "Packs between the last Epic",
+        "other": "Packs between the last {{count}} Epics"
+      },
+      "epic_hunt_chart_summary": "{{current}} packs opened since last Epic, average {{average}}",
+      "epic_hunt_chart_start": {
+        "one": "{{count}} Epic ago",
+        "other": "{{count}} Epics ago"
+      },
+      "epic_hunt_chart_now": "Now",
+      "epic_hunt_shortest": "Shortest",
+      "epic_hunt_longest": "Longest",
+      "epic_hunt_last": "Last Epic"
     },
     "revealed_card": {
       "unnamed": "Collectible card",
@@ -6002,11 +6254,38 @@
         "epic": "Epic"
       },
       "keep_card": "Keep card",
-      "confirm_buyback": "Confirm buyback · {{amount}}",
+      "confirm_buyback": "Accept buyback · {{amount}}",
       "buyback_unavailable": "Buyback is not available for this card.",
       "load_error": "We couldn't load your card. Try again.",
       "card_safe": "Your card is safe in your collection.",
       "retry": "もう一度お試しください"
+    },
+    "card_details": {
+      "more_actions": "More actions",
+      "details": "Card details",
+      "set": "Set",
+      "grading": "Grading",
+      "grading_company": "Grading company",
+      "grading_id": "Grading ID",
+      "token_details": "Token details",
+      "token_id": "Token ID",
+      "token_standard": "Token standard",
+      "copy_token_id": "Copy token ID",
+      "owner": "Owner",
+      "copy_owner": "Copy owner address",
+      "open_pack": "Open pack",
+      "copied": "Copied",
+      "hours_left": "{{count}}h left to accept buyback",
+      "minutes_left": "{{count}}m left to accept buyback",
+      "replay_reveal": "Replay reveal",
+      "transfer": "Transfer",
+      "options": "Options",
+      "transfer_description": "Send item to a Solana address",
+      "redeem": "Redeem",
+      "redeem_description": "Get physical item shipped to you",
+      "marketplace": "Marketplace",
+      "marketplace_description": "List your item on secondary marketplace",
+      "replay_reveal_description": "Doesn't change your item or its value"
     },
     "sold_card": {
       "sold": "Sold",
@@ -6023,13 +6302,33 @@
       },
       "all_prices": "すべての価格",
       "lowest_price": "最安値",
+      "highest_price": "Highest price",
+      "most_popular": "Most popular",
+      "epic_hunt": "Highest probability",
       "filter_sort": "{{filter}} · {{sort}}",
-      "filter": "パックの絞り込み",
-      "sort": "パックの並べ替え",
+      "filter_sort_with_price": "{{countLabel}} · {{sort}} · {{priceRange}}",
+      "price_summary": {
+        "under": "Under ${{lower}}",
+        "over": "Over ${{upper}}"
+      },
       "open_price": "オープン · {{price}}",
       "open_pack_price": "{{name}}、{{price}}をオープン",
       "tile_label": "{{name}}、{{opens}}",
-      "empty": "現在利用できるパックはありません"
+      "empty": "現在利用できるパックはありません",
+      "no_results": "No packs match your search or filters",
+      "error": "Couldn't load packs"
+    },
+    "filter_and_sort": {
+      "title": "Filter and sort",
+      "price": "Price",
+      "sort_by": "Sort by",
+      "price_range": {
+        "under": "<${{lower}}",
+        "between": "${{lower}}-${{upper}}",
+        "over": ">${{upper}}"
+      },
+      "clear": "Clear",
+      "apply": "Apply"
     },
     "carousel": {
       "powered_by": "提供元:",
@@ -6037,13 +6336,10 @@
     },
     "epic_hunt": {
       "info": "Epic Huntについて",
-      "pulls_line": {
-        "one": "Epic {{odds}} · 前回のEpic以降{{formattedCount}}回引く",
-        "other": "Epic {{odds}} · 前回のEpic以降{{formattedCount}}回引く"
-      },
+      "chance_line": "{{odds}} chance at an Epic",
       "gauge_label": "Epicごとの平均と比較して{{value}}回引く",
       "how_it_works": "報酬獲得の仕組み",
-      "info_ranking": "パックは、前回のEpic以降に開かれた回数と、そのEpicの発生率を比較してランク付けされています。この数値は、前回のEpic以降、そのパックが平均値を上回ったか下回ったかを示します。",
+      "info_ranking": "Counts opens since this pack's last Epic, compared with its average.",
       "info_independent": "開かれたすべてのパックの発生率は同じです。過去の結果によって発生率が変わることはありません。",
       "below_average": "Below average",
       "at_average": "At average",
@@ -6051,6 +6347,29 @@
       "well_past_average": "Well past average",
       "far_past_average": "Far past average",
       "got_it": "了解"
+    },
+    "collection": {
+      "value_label": "Collection value",
+      "no_value": "-",
+      "search": "Search collection",
+      "item_count": {
+        "one": "{{formattedCount}} item",
+        "other": "{{formattedCount}} items"
+      },
+      "newest": "Newest",
+      "oldest": "Oldest",
+      "highest_value": "Highest value",
+      "lowest_value": "Lowest value",
+      "rarity": "Rarity",
+      "grade": "Grade",
+      "name": "A–Z",
+      "card_label": "{{name}}, {{value}}",
+      "buyback_hours": "Buyback · {{count}}h left",
+      "buyback_minutes": "Buyback · {{count}}m left",
+      "empty": "No cards in your collection yet",
+      "browse_packs": "Browse packs",
+      "no_results": "No cards found",
+      "error": "Couldn't load your cards. Try again later."
     }
   },
   "collectible": {
@@ -6229,6 +6548,7 @@
     "notifications": "通知",
     "metamask_orange": "MetaMask Orange",
     "join_metamask_orange": "MetaMask Orangeに参加",
+    "orange_banner_subtitle": "Higher APY, lower trading fees, and more",
     "buy": "購入",
     "scan": "スキャン"
   },
@@ -6305,9 +6625,9 @@
     "reveal_seed_words": "シークレットリカバリーフレーズを確認",
     "reset_account": "アカウントをリセット",
     "state_logs_button": "ステートログをダウンロード",
-    "money_account_status": "Money Accountのステータス",
-    "money_account_status_desc": "Money Accountに関するデバッグ情報をご覧ください。",
-    "money_account_status_button": "Money Accountのステータスを見る",
+    "money_account_status": "MetaMask Money status",
+    "money_account_status_desc": "View debug information about MetaMask Money.",
+    "money_account_status_button": "View MetaMask Money status",
     "reveal_seed_words_button": "シークレットリカバリーフレーズを確認",
     "reset_account_button": "アカウントをリセット",
     "reset_account_confirm_button": "はい、リセットします",
@@ -6342,6 +6662,9 @@
     "seedphrase_not_backed_up": "重要！秘密のリカバリーフレーズがバックアップされていません",
     "seedphrase_backed_up": "秘密のリカバリーフレーズのバックアップ",
     "back_up_now": "今すぐバックアップ",
+    "not_backed_up": "Not backed up",
+    "wallet_not_backed_up": "Important! {{walletName}} isn't backed up",
+    "wallets_not_backed_up": "Important! {{count}} wallets aren't backed up",
     "back_up_again": "もう一度バックアップ",
     "view_hint": "ヒントを表示",
     "privacy_mode": "プライバシーモード",
@@ -6903,6 +7226,8 @@
         "expired_qr_description": "拡張機能で新しいQRコードを生成し、再度60秒以内にスキャンしてください。",
         "connection_failed_title": "接続に失敗しました",
         "connection_failed_description": "拡張機能に接続できませんでした。もう一度スキャンしてみてください。",
+        "camera_error_title": "Couldn't start camera",
+        "camera_error_description": "We couldn't start your camera. Try scanning again.",
         "try_again": "もう一度お試しください",
         "permission_title": "カメラへのアクセスをオンにしてください",
         "permission_description": "QRコードをスキャンするには、デバイスの設定メニューでMetaMaskにカメラへのアクセスを許可する必要があります。",
@@ -6923,7 +7248,9 @@
       "import_failed_description": "拡張機能からアカウントを追加する際に問題が発生しました。もう一度お試しください。",
       "import_failed_button": "閉じる",
       "verification_code_expires_in": "{{time}}で期限切れとなります",
-      "verification_code_expired": "コードの有効期限が切れました。新しいQRコードでやり直してください。",
+      "verification_code_expired_title": "This code expired",
+      "verification_code_expired": "Get a new QR code to try again.",
+      "verification_code_expired_button": "Get new code",
       "import_summary": {
         "one_account_title": "1件のアカウントがインポートされました",
         "accounts_title": "{{count}}件のアカウントがインポートされました",
@@ -7743,6 +8070,11 @@
     "url_redirection_alert_title": "外部リンクにアクセスしようとしています",
     "url_redirection_alert_desc": "リンクは詐欺やフィッシングに利用される場合があるため、信頼できるWebサイトにのみアクセスするようにしてください。",
     "label": "QRコードをスキャン",
+    "requested_by": "Requested by",
+    "consent_title": "Scan a QR code?",
+    "consent_description": "What you scan will be shared with this site or app. Never scan your Secret Recovery Phrase or private key.",
+    "sensitive_content_title": "This QR code can't be shared",
+    "sensitive_content_desc": "It looks like a Secret Recovery Phrase or private key. MetaMask never shares these with websites.",
     "open_settings": "設定",
     "camera_not_available": "カメラを利用できません",
     "tron_address_not_supported": "TRONアドレスは現在サポートされていません"
@@ -8144,8 +8476,8 @@
     "tx_details_free": "無料",
     "tx_details_not_available": "利用できません",
     "smart_contract_interaction": "コントラクトのインタラクション",
-    "money_account_deposit": "Transfer to Money account",
-    "money_account_withdraw": "Money Accountから送金",
+    "money_account_deposit": "Transfer to MetaMask Money",
+    "money_account_withdraw": "Transfer from MetaMask Money",
     "swaps_transaction": "スワップトランザクション",
     "bridge_transaction": "ブリッジ",
     "approve": "承認",
@@ -8791,6 +9123,8 @@
     "erc1155_received_title": "NFTを受け取りました",
     "default_message_title": "MetaMask",
     "default_message_description": "タップして表示",
+    "switched_account_toast_title": "Switched to {{accountName}}",
+    "switched_account_toast_description": "We changed your active account to view this page.",
     "feature_gate": {
       "price_alerts": {
         "title": "価格アラートを見逃さないために",
@@ -9388,6 +9722,7 @@
       "failed": "注文に失敗しました",
       "cancelled": "注文がキャンセルされました",
       "pending": "注文保留中",
+      "provider_removed": "Order status unavailable",
       "failed_description": "問題が発生し、{{provider}}で注文を完了させることができませんでした。もう一度試すか、別のプロバイダーをご利用ください。",
       "continue_order_description": "注文を続けるには、このページの最下部にあるボタンを選択する必要があります。",
       "the_provider": "プロバイダー",
@@ -9887,10 +10222,10 @@
     },
     "settings": {
       "title": "2段階認証",
-      "description": "Money Accountのトランザクション保護を強化します。",
+      "description": "Adds protection to MetaMask Money transactions.",
       "manage": "管理",
-      "notice": "これらの認証方法により、Money Accountのトランザクションに対する保護が強化されます。これらを使ってウォレットを復元することはできません。",
-      "notice_social_login": "これらの認証方法により、Money Accountのトランザクションとウォレットの復元をより安全に行えます。",
+      "notice": "These methods add protection to MetaMask Money transactions. They can’t recover your wallet.",
+      "notice_social_login": "These methods add protection to MetaMask Money transactions and to recovering your wallet.",
       "add": "追加",
       "on": "オン",
       "passkeys": "パスキー",
@@ -10377,7 +10712,7 @@
       "strategies": {
         "rate_unavailable_subtitle": "残高を収益化しよう",
         "money": {
-          "title": "Money Account",
+          "title": "MetaMask Money",
           "info_rows": {
             "row_1": "残高に対して最大約{{percentage}}%のAPYが得られます",
             "row_2": "ロックアップなしで、いつでも取引や引き出しが可能です",
@@ -10570,7 +10905,7 @@
   },
   "earn_module": {
     "new_tag": "新登場",
-    "money_account": "Money Account",
+    "money_account": "MetaMask Money",
     "get_started": "開始",
     "rate_apy": "年換算利率 (APY) {{percentage}}%",
     "rate_apr": "{{percentage}}%のAPR",
@@ -10582,7 +10917,7 @@
     "assets_unavailable": "一部の収益機会を読み込めませんでした。",
     "retry": "再試行",
     "stake_or_lend_description": "暗合資産のステーキングやレンディングで収益を上げましょう。利回りは資産や運用方法によって変わります。",
-    "money_fallback_description": "Money Accountに資産を追加して、収益化を始めましょう",
+    "money_fallback_description": "Add funds to MetaMask Money to start earning.",
     "more_ways_to_earn": "その他の収益化方法",
     "empty_state_description": "現在、利用可能な収益化の手段がありません。",
     "view_more": "さらに表示"
@@ -10598,15 +10933,20 @@
     "balance_unavailable_value": "$—",
     "balance_unavailable_banner_description": "現在、一時的に残高を表示できません。資金は安全に保管されています。しばらくしてからもう一度お試しください。",
     "balance_retry": "再試行",
-    "balance_no_account": "Money Accountが見つかりません",
+    "balance_no_account": "No MetaMask Money account found",
     "balance_hide_hint": "残高を非表示にする",
     "balance_show_hint": "残高を表示する",
+    "srp_backup_banner": {
+      "title": "Back up your Secret Recovery Phrase",
+      "description": "You’ll need it to access MetaMask Money on new devices.",
+      "cta": "Back up now"
+    },
     "onboarding": {
       "step_1": {
         "title": "最大{{apy}}%APYを獲得",
-        "title_no_apy": "Money Accountへの入金",
-        "description": "Money Accountに入金して、残高が最大{{apy}}%のAPY (変動制) で増えていく様子を眺めましょう。",
-        "description_no_apy": "Money Accountに入金して、残高が増えていく様子を眺めましょう。",
+        "title_no_apy": "Add funds to MetaMask Money",
+        "description": "Add funds to MetaMask Money and earn up to {{apy}}% APY (variable).",
+        "description_no_apy": "Add funds to MetaMask Money to start earning.",
         "cta": "資金を追加"
       },
       "step_2": {
@@ -10647,8 +10987,8 @@
     "vba_home_card": {
       "get_started": {
         "title": "デジタルドルへの交換",
-        "description": "銀行からMoney Accountにブラジルレアル、米ドル、またはユーロを送金します。手数料は不要です。",
-        "description_with_currency": "銀行から{{currency}}を送金すると、Money AccountでmUSDを受け取れます。手数料はかかりません。",
+        "description": "Send BRL, USD, or EUR from your bank and get mUSD in MetaMask Money. No fees.",
+        "description_with_currency": "Send {{currency}} from your bank and get mUSD in MetaMask Money. No fees.",
         "cta": "利用を開始する"
       },
       "account_is_ready": {
@@ -10680,16 +11020,16 @@
     },
     "first_time_deposit": {
       "title": "設定が完了しました",
-      "content": "Money Accountに入金されました —\n すでに報酬の獲得が始まっています。",
+      "content": "It’s in MetaMask Money —\n and already earning.",
       "button_text": "完了"
     },
     "rive_onboarding": {
-      "step1_title": "Money Accountが新登場",
+      "step1_title": "MetaMask Money is here",
       "step1_body": "残高に対して最大{{percentage}}%のAPYが得られ、ウォレット内で自由に利用できます。",
       "step1_footer_text": "APYは変動制で、保証されたものではありません。",
       "step2_title": "自動で報酬がもらえる",
       "step2_body": "取引所手数料なしでステーブルコインを移動できます。報酬の獲得はすぐに開始されます。",
-      "step2_footer_text": "Money AccountはVedaインフラストラクチャを使用しています。",
+      "step2_footer_text": "MetaMask Money uses Veda infrastructure.",
       "step3_title": "どこでも使える",
       "step3_body": "Mastercardが使える場所なら、世界中どこでも暗号資産を使えます。",
       "step3_body_coming_soon": "まもなくサービス開始！Mastercardが使える場所なら、世界中どこでも暗号資産を使えます。",
@@ -10716,7 +11056,7 @@
         "current_apy_disclaimer": "現在のAPY (変動制で、保証されたものではありません)。"
       },
       "balance_cta": {
-        "description_prefix": "Money Accountに{{symbol}}を追加すると、1年間で最大",
+        "description_prefix": "Add your {{symbol}} to MetaMask Money and earn up to ",
         "description_suffix": "の利回りが得られます。",
         "earn_apy": "年換算利率 (APY) {{apy}}%を獲得",
         "earnings_tooltip_accessibility_label": "予想収益について"
@@ -10737,6 +11077,7 @@
       "lifetime": "全期間",
       "projected_in_1_year": "1年後の予想",
       "projection_disclaimer": "現在の残高とAPYに基づく",
+      "payouts_disclaimer_v2": "Payouts are accrued daily and paid in MetaMask USD.",
       "chart_bucket_accessibility_label": "{{date}}、{{amount}}",
       "chart_bucket_unavailable_accessibility_label": "{{date}}、利用できません",
       "add_funds": "資金を追加",
@@ -10784,6 +11125,16 @@
         "average_apy": "30日間の平均APY",
         "average_apy_value": "年換算利率 (APY) {{value}}%",
         "average_apy_zero": "—",
+        "incentives_rate": "Incentives rate",
+        "incentives_rate_value": "{{value}}%",
+        "platform_fee": "Platform fee",
+        "platform_fee_value": "{{value}}%",
+        "platform_fee_description": "A yearly fee on your MetaMask Money balance. Your APY already reflects this fee.",
+        "performance_fee": "Performance fee",
+        "performance_fee_value": "{{value}}%",
+        "performance_fee_description": "A share of the yield MetaMask Money earns, charged only when it hits its performance target. Your APY already reflects this fee.",
+        "incentives_rate_description": "Extra yield that MetaMask pays from its own funds, with support from Monad. It’s included in the APY and can change or end at any time.",
+        "fee_tooltip_got_it": "Got it",
         "lockup_period": "ロックアップ期間",
         "lockup_period_value": "なし",
         "managed_by": "管理者：",
@@ -10793,7 +11144,7 @@
       },
       "risks_and_disclosures": {
         "title": "リスクおよび開示事項",
-        "description": "MetaMask Moneyは、銀行口座、普通預金口座、保険対象の預金商品といったものではありません。APYは変動制であり、保証されるものではありません。MetaMask Money Accountには、スマートコントラクト、プロトコル、流動性その他に関するリスクが伴い、資金の一部または全部が失われる可能性があります。地域ごとの制限の対象となります。規約が適用されます。"
+        "description": "MetaMask Money is not a bank account, savings account, or insured deposit product. APY is variable and not guaranteed. MetaMask Money involves smart contract, protocol, liquidity, and other risks, and you may lose some or all of your funds. Subject to regional restrictions. Terms apply."
       },
       "error": "収益情報を読み込めませんでした。もう一度お試しください。",
       "retry": "再試行",
@@ -10801,7 +11152,8 @@
       "estimated_monthly": "月次",
       "estimated_lifetime": "全期間",
       "monthly_info_label": "各月の収益情報",
-      "lifetime_info_label": "全期間の収益情報"
+      "lifetime_info_label": "全期間の収益情報",
+      "loading_earnings": "Loading earnings"
     },
     "how_it_works": {
       "title": "報酬獲得の仕組み",
@@ -10820,7 +11172,7 @@
       "title": "仮想通貨を収益化",
       "description": "仮想通貨をmUSDに換えることで、時間の経過とともにお金がどのように増えるかをご覧ください。",
       "description_with_amounts_prefix": "資産としてお持ちの",
-      "description_with_amounts_middle": "をMoney Accountに追加すれば、最大で次の金額の収益が得られます: ",
+      "description_with_amounts_middle": "in assets to MetaMask Money and you could earn up to",
       "description_with_amounts_suffix": "の報酬を得られる可能性があります。",
       "add": "追加",
       "convert_cta": "仮想通貨を変換",
@@ -10902,7 +11254,7 @@
       "contact_support": "サポートへのお問い合わせ"
     },
     "mfa": {
-      "card_title": "Money Accountを保護",
+      "card_title": "Protect MetaMask Money",
       "card_description": "トランザクションに2段階認証を追加しましょう。",
       "card_cta": "今すぐセットアップ",
       "intro_title": "パスキーでアカウントを保護",
@@ -10911,7 +11263,7 @@
       "intro_benefit_devices": "すべてのデバイスで使用",
       "intro_benefit_approve": "Moneyのトランザクションをすべて承認",
       "intro_cta": "パスキーを追加",
-      "intro_screen_title": "Money Account\nを保護",
+      "intro_screen_title": "Protect\nMetaMask Money",
       "intro_screen_description": "資金の移動前にご本人確認を行うことで、万が一パスワードやリカバリーフレーズが漏洩した場合でも、さらなる保護が確保されます。",
       "intro_continue": "続行",
       "intro_not_now": "後で",
@@ -10921,25 +11273,25 @@
       "failed_description": "問題が発生しました.",
       "failed_retry": "もう一度お試しください",
       "enabled_title": "2段階認証がオンになっています",
-      "enabled_description": "パスキーは、Money Accountのすべてのトランザクションを確認するために使用され、不正な送金からユーザーを保護します。",
+      "enabled_description": "Passkeys are used to confirm every MetaMask Money transaction, protecting you from unauthorized transfers.",
       "got_it": "了解",
       "send_blocked_title": "認証の設定",
-      "send_blocked_description": "セットアップが完了すると、Money Accountをご利用いただけるようになります。これには1分程度かかります。",
+      "send_blocked_description": "MetaMask Money will be ready to use once setup is complete. This takes about a minute.",
       "more_sheet_title": "2段階認証",
       "more_sheet_description": "Moneyでのトランザクションを保護しましょう。",
       "turn_off_title": "2段階認証をオフにする",
-      "turn_off_description": "Money Accountには、追加の保護機能が適用されなくなります。他のセキュリティ方法が侵害された場合、不正なトランザクションが行われる可能性が高くなります。",
+      "turn_off_description": "MetaMask Money will no longer have an extra layer of protection. If another security method is compromised, unauthorized transactions become more likely.",
       "turn_off_cta": "オフにする",
       "turn_off_verify_description": "2段階認証をオフにするには、ご本人確認を行ってください",
       "cancel": "キャンセル",
       "badge_label": "2段階認証がオンになっています",
       "toast_on": "2段階認証がオンになっています",
       "toast_off": "2段階認証がオフになっています",
-      "sign_in_verify_description": "パスキーまたは別の方法を使用してMoney Accountにアクセスしてください。",
-      "sign_in_toast": "Money Accountの準備ができました",
-      "signing_in_title": "Money Accountにサインインしています",
-      "sign_in_failed_title": "Money Accountにサインインできませんでした",
-      "sign_in_failed_description": "お持ちの資金は安全に保管されています。このデバイスでMoney Accountを再度使用してみてください。"
+      "sign_in_verify_description": "Use your passkey or another method to access MetaMask Money.",
+      "sign_in_toast": "MetaMask Money is ready",
+      "signing_in_title": "Signing in to MetaMask Money",
+      "sign_in_failed_title": "Couldn't sign in to MetaMask Money",
+      "sign_in_failed_description": "Your funds are safe. Try again to use MetaMask Money on this device."
     },
     "transfer_sheet": {
       "move_title": "資金を移動",
@@ -10953,7 +11305,7 @@
     "musd_rescue_send": {
       "title": "送金",
       "your_funds_are_safe_title": "Your funds are safe",
-      "your_funds_are_safe_description": "{{amount}} of your mUSD is in your Money account but isn't earning yet. Send the funds back to your MetaMask account, then add them again.",
+      "your_funds_are_safe_description": "{{amount}} of your mUSD is in MetaMask Money but isn't earning yet. Send the funds back to your MetaMask account, then add them again.",
       "to_label": "移動先",
       "receive_label": "受取",
       "est_time_label": "推定所要時間",
@@ -10984,21 +11336,30 @@
       "deposit_success_title_convert": "換金完了",
       "deposit_success_title_add_musd": "入金されました",
       "deposit_success_title_card": "入金されました",
-      "deposit_success_body": "{{amount}}がMoney Accountに追加されました。",
-      "deposit_success_body_no_amount": "Money Accountに追加されました。",
+      "deposit_success_title_swap": "Funds added",
+      "deposit_success_body_swap": "{{amount}} added to MetaMask Money.",
+      "deposit_success_action_button_label_swap": "Take me to Money",
+      "deposit_success_body": "{{amount}} added to MetaMask Money.",
+      "deposit_success_body_no_amount": "Added to MetaMask Money.",
       "withdraw_in_progress_title": "送金中",
+      "withdraw_in_progress_title_swap": "Withdrawal in progress",
       "withdraw_success_title": "送金完了",
+      "withdraw_success_title_swap": "Withdrawal complete",
       "withdraw_success_body": "{{amount}}が{{destination}}に追加されました。",
+      "withdraw_success_body_swap": "{{amount}} moved to {{accountName}}.",
       "withdraw_success_body_no_amount": "{{destination}}に追加されました。",
       "withdraw_fallback_destination": "お客様のアカウント",
       "deposit_failed_title_convert": "換金に失敗しました",
       "deposit_failed_title_add_musd": "資金の追加に失敗しました",
       "deposit_failed_title_card": "資金の追加に失敗しました",
+      "deposit_failed_title_swap": "Failed to add funds",
       "deposit_failed_body_convert": "換金できません。もう一度お試しください。",
       "deposit_failed_body_add_musd": "資金を追加できません。もう一度お試しください。",
+      "deposit_failed_body_swap": "Unable to add funds. Try again.",
       "deposit_declined_title_card": "カード決済が拒否されました",
       "deposit_declined_body_card": "カード決済が拒否されました。もう一度お試しいただくか、別の決済方法を選択してください。",
       "withdraw_failed_title": "送金に失敗しました",
+      "withdraw_failed_title_swap": "Withdrawal failed",
       "withdraw_failed_body": "送金できません。もう一度お試しください。",
       "send_in_progress_title": "送金中",
       "send_success_title": "送金されました",
@@ -11012,16 +11373,18 @@
     "apy_tooltip": {
       "subtitle": "年間利回り",
       "lead": "これは、MetaMask Money残高が現在獲得しているレートです。",
-      "paragraph_1": "Money Accountで最大{{percentage}}%の収益を自動で獲得できます。",
-      "paragraph_1_premium": "MetaMask Orange Premium APYを利用すると、Money Accountで最大{{percentage}}%を獲得できます。",
+      "paragraph_1": "Your MetaMask Money balance earns up to {{percentage}}% automatically.",
+      "paragraph_1_premium": "Your MetaMask Money balance earns up to {{percentage}}% with MetaMask Orange Premium APY.",
       "migration_upgrading": "資金がプレミアムヴォールトに移動中です。表示されているAPYは、現在資金が保管されているヴォールトのものです。",
       "migration_downgrading": "資金が標準ヴォールトに移動中です。表示されているAPYは、現在資金が保管されているヴォールトのものです。",
       "how_it_works_title": "報酬獲得の仕組み",
       "how_it_works_body": "収益はリアルタイムで残高に加算され、複利で運用されるため、その収益からもさらに収益が生まれます。",
       "why_it_changes_title": "変動する理由",
+      "why_it_changes_body_v2": "APY is variable and isn’t guaranteed. It moves with borrowing demand and with incentives from MetaMask and Monad, which can change or end at any time.",
       "where_it_comes_from_title": "出所",
+      "where_it_comes_from_body_v2": "The rate shown is an estimated Annual Percentage Yield (APY) based on current market conditions and current incentives. APY is variable and is not guaranteed. It combines returns from established DeFi lending markets with incentives that MetaMask pays from its own funds, with support from Monad. Incentives can change or end at any time. Funds go into a DeFi vault administered by Veda with risk oversight by Steakhouse Financial.",
       "paragraph_3": "MetaMaskカードをリンクさせると、購入金額がこの残高から引き落とされます。",
-      "paragraph_4": "Money AccountはMonadにより運用されています。",
+      "paragraph_4": "MetaMask Money is powered by Monad.",
       "learn_more": "詳細"
     },
     "estimated_balance_sheet": {
@@ -11039,17 +11402,17 @@
     "earnings_tooltip": {
       "monthly": {
         "title": "各月の収益",
-        "body": "過去30日間にMoney Accountで発生した総収益額。"
+        "body": "The total you've earned on your MetaMask Money balance in the last 30 days."
       },
       "lifetime": {
         "title": "累積報酬額",
-        "body": "これまでMoney Accountで発生した総収益額。"
+        "body": "The total you've earned on your MetaMask Money balance over time."
       }
     },
     "earn_crypto_info_sheet": {
       "title": "仮想通貨を収益化",
       "body": "予想収益では、{{percentage}}%の年換算利率 (APY) が1年間変わらないと仮定されています。APYは変動制で、保証されたものではありません。利益は保証されていません。",
-      "go_to_money_account": "Money Accountに移動"
+      "go_to_money_account": "Go to MetaMask Money"
     },
     "activity": {
       "title": "アクティビティ",
@@ -11082,6 +11445,9 @@
       "card": "カード",
       "purchase": "購入",
       "refund": "返金",
+      "membership": "Membership",
+      "membership_refund": "Membership refund",
+      "metamask": "MetaMask",
       "musd_back": "mUSDの還元",
       "converted": "換金済み",
       "depositing": "資金を追加中",
@@ -11099,6 +11465,7 @@
       "card_title": "カードトランザクション",
       "cashback_title": "mUSDの還元",
       "you_spent": "支払額",
+      "you_paid": "You paid",
       "you_earned": "獲得額",
       "you_were_refunded": "返金が行われました",
       "completed": "完了",
@@ -11129,66 +11496,72 @@
     },
     "earn_banner": {
       "title": "最大{{apy}}%APYを獲得",
-      "title_no_apy": "Money Accountで収益化",
-      "description": "Money Accountに{{symbol}}を追加しよう—ロックアップも最低要件もありません。",
+      "title_no_apy": "Earn with MetaMask Money",
+      "description": "Add {{symbol}} to MetaMask Money—no lockups or minimums.",
       "cta": "{{symbol}}を追加"
     },
     "how_it_works_page": {
       "header_title": "マネー",
       "section_title": "報酬獲得の仕組み",
+      "description_1_v2": "Add mUSD to MetaMask Money and earn up to {{percentage}}% APY (variable) automatically. Funds go into a DeFi vault, administered by Veda with risk monitoring by Steakhouse Financial. The rate comes from third-party DeFi protocols, plus incentives from MetaMask and Monad, which can change or end at any time. No staking, no claiming, no lockups.",
       "description_2": "マネー残高は使用可能な残高です。MetaMaskカードをリンクすれば、世界中の1億5千万以上のマーチャントで使用できます。資金は使うまで収益を生み続けます。",
-      "description_3": "Money AccountはMonadにより運用されています。",
+      "description_3": "MetaMask Money is powered by Monad.",
       "faq_title": "FAQ",
-      "faq_q1": "MetaMask Money Accountとは何ですか？",
-      "faq_a1": "最大{{percentage}}%の変動APY（年換算利回り）が得られるアカウントです。資金を追加すると、資金がmUSDで保持され、最大{{percentage}}%のAPYが得られます。mUSDは、MetaMaskのドル連動型ステーブルコインです。資金はいつでも利用または出金でき、ペナルティは一切ありません。MetaMask Cardを使えば、世界中にある1億5000万を超えるMastercard加盟店で資金を利用できます。",
-      "faq_a1_no_apy": "変動APY（年換算利回り）が得られるアカウントです。入金すると、資金がmUSDで保持されます。mUSDは、MetaMaskのドル連動型ステーブルコインです。資金はいつでも利用または出金でき、ペナルティは一切ありません。MetaMask Cardを使えば、世界中にある1億5000万を超えるMastercard加盟店で資金を利用できます。",
-      "faq_q2": "MetaMask Money Accountは安全ですか？",
-      "faq_a2": "はい。ただし、すべてのDeFiプロダクト同様、リスクが存在します。Money Accountはセルフカストディアルウォレットで、ユーザー自身がシークレットリカバリーフレーズを使ってアカウントを完全に管理します。具体的なリスクとしては、スマートコントラクトの欠陥、プロトコルの悪用、流動性不足、サードパーティの不具合、法令上の制限が挙げられます。Money Accountは、FDICをはじめ、いかなる政府機関の保険制度によっても保護されていません。損失発生のリスクが存在します。",
+      "faq_q1": "What is MetaMask Money?",
+      "faq_a1": "An account that earns up to {{percentage}}% variable APY. You add funds, which are held in the account as mUSD, and earn up to {{percentage}}% APY. mUSD is MetaMask's dollar-backed stablecoin. There are no lockups, notice periods, or penalties. You can spend your funds via MetaMask Card at 150+ million Mastercard merchants worldwide.",
+      "faq_a1_no_apy": "An account that earns variable APY. You add funds, which are held in the account as mUSD. mUSD is MetaMask's dollar-backed stablecoin. There are no lockups, notice periods, or penalties. You can spend your funds via MetaMask Card at 150+ million Mastercard merchants worldwide.",
+      "faq_q2": "Is MetaMask Money safe?",
+      "faq_a2": "Yes, but like all DeFi products, it carries risk. It's a self-custodial wallet, meaning you have full control over your account with your Secret Recovery Phrase. Risks include smart-contract failures, protocol exploits, liquidity shortages, third-party failures, and legal or regulatory restrictions. MetaMask Money isn't insured by the FDIC or any government agency. There is a risk of loss.",
       "faq_q3": "MetaMask Moneyの資金を管理するのは誰ですか？",
       "faq_a3": "ご自身で管理します。MetaMaskは自己管理型（セルフカストディアル）であるため、MetaMaskがユーザーの資金にアクセスしたり、凍結したり、移動させたりすることはできません。これが、銀行やカストディアル型暗号資産プラットフォームとの違いです。第三者がユーザーの資金を預かることはありません。MetaMask Moneyはメインのシークレットリカバリーフレーズと紐付けられているため、必ずバックアップを取り、安全な場所に保管してください。秘密鍵を使ってアカウントをインポートしても、MetaMask Moneyは復元されません。メインのシークレットリカバリーフレーズを紛失すると、MetaMask Moneyの資金にアクセスできなくなります。",
       "faq_q11": "MetaMask Moneyはどのシークレットリカバリーフレーズに紐付けられていますか？",
-      "faq_a11": "MetaMask Moneyはメインのシークレットリカバリーフレーズに紐付けられています。これは、ウォレット内で最初に設定されたフレーズ（MetaMaskのセットアップ時に作成したものか、最初にインポートしたもの）を指します。別のシークレットリカバリーフレーズに紐付けられたアカウントから資金を追加しても、これは変わりません。メインのシークレットリカバリーフレーズをバックアップし、安全な場所に保管してください。このフレーズを紛失すると、MetaMask Moneyの資金にアクセスできなくなります。",
+      "faq_a11": "MetaMask Money is tied to your primary Secret Recovery Phrase. That's the first one in your wallet: the one you created or imported when you first set up MetaMask. Adding funds from an account on a different Secret Recovery Phrase doesn't change this. Back up your primary Secret Recovery Phrase and keep it somewhere safe. If you lose it, you lose access to your MetaMask Money funds.",
       "faq_q12": "MetaMaskを再インストールしたら、MetaMask Moneyの残高が消えてしまいました。これはどういうことですか？",
       "faq_a12": "MetaMask Moneyには、メインのシークレットリカバリーフレーズに関連する資金のみが表示されます。最初に別のシークレットリカバリーフレーズでウォレットを復元した場合は、別のMetaMask Moneyが表示されます。残高を元に戻すには、MetaMaskを再インストールし、まずメインのシークレットリカバリーフレーズをインポートしてください。秘密鍵を使用してアカウントをインポートしてもMetaMask Moneyは復元されません。",
-      "faq_q4": "MetaMask Money Accountの手数料について教えてください",
-      "faq_a4": "Money Accountは無料で開設でき、ステーブルコインの追加にも手数料がかかりません。ステーブルコイン以外のトークンを追加する場合は手数料がかかります。それ以外にも、MetaMask Cardの取引手数料、ATM引き出し手数料、現地通貨へのオフランプ手数料がかかります。",
+      "faq_q4": "What fees does MetaMask Money charge?",
+      "faq_a4": "There's no fee to start using MetaMask Money and no fee to add stablecoins. You will get charged fees when adding non-stablecoin tokens. There are also fees associated with MetaMask Card transactions, ATM withdrawals, and local currency offramp costs. ",
       "faq_a4_link": "カード手数料の詳細については、こちらをご覧ください。",
-      "faq_q5": "MetaMask Money Accountでどの程度の収益を得られますか？",
-      "faq_a5": "最大{{percentage}}%のAPYが得られます。この利率は変動制であり、市場の状況に応じて変動します。現在のレートはMoney Account内に常に表示されます。",
-      "faq_a5_no_apy": "この利率は変動制であり、市場の状況に応じて変動します。最新の利率はMoney Account内に常に表示されます。",
+      "faq_q5": "How much can I earn with MetaMask Money?",
+      "faq_a5": "Up to {{percentage}}% APY. The rate is variable and fluctuates with market conditions. The current rate is always visible in MetaMask Money.",
+      "faq_a5_no_apy": "The rate is variable and fluctuates with market conditions. The current rate is always visible in MetaMask Money.",
       "faq_q6": "利益はどこから生まれるのですか？",
-      "faq_q7": "どのトークンをMoney Accountに追加できますか？",
-      "faq_a7": "変換手数料なしでMoney Accountに追加できるステーブルコインおよびaTokenは以下のとおりです。\n\n{{tokenBullets}}\n\nその他のEVMトークンもすべてMoney Accountに追加できますが、標準の手数料がかかる場合があります。また、デビットカード、クレジットカード、銀行口座、PayPal、Apple Pay、Google Payなどを使用してMoney Accountに入金することも可能です。\n\n注：流動性を確保するため、トークンごとの初回上限額が10万ドルとなっています。",
-      "faq_q8": "MetaMask Money Accountからいつでも引き出すことができますか？",
-      "faq_a8": "はい。MetaMaskに対する通知期間、違約金、出金手数料を設けられておらず、いつでも残高全額を取引、送金、ショッピング、出金にご利用いただけます。流動性が逼迫している場合は、一時的に遅延が発生することがあります。",
-      "faq_q9": "MetaMask Money Accountを使用するには本人確認が必要ですか？",
-      "faq_a9": "いいえ、Money Accountでは本人確認は不要です。ただし、CardやRampsなど、一部の機能については本人確認が必要となります。確認は、MetaMaskではなく、これらの規制対象サービスを運営するサードパーティプロバイダーによって行われます。必要に応じて、サインアップ時にアプリ内で手続きの手順が表示されます。",
-      "faq_q10": "MetaMask Money Accountはどの国で利用できますか？",
+      "faq_a6_intro": "Your APY combines two things:",
+      "faq_a6_yield_item": "Yield: Your funds go into established DeFi protocols, like Aave and Morpho, where borrowers pay interest.",
+      "faq_a6_incentives_item": "Incentives: MetaMask adds incentives from its own funds, with support from Monad. They’re paid in mUSD and included in your APY, so there’s nothing to claim.",
+      "faq_a6_incentives_change_body": "Incentives can change or end at any time, which can lower your APY.",
+      "faq_a6_providers_body": "Steakhouse Financial, a third-party service provider, monitors how funds are allocated. Veda, a third-party infrastructure provider, deploys and maintains the vault smart contracts that hold your funds.",
+      "faq_q7": "What tokens can I add to MetaMask Money?",
+      "faq_a7": "You can add the following stablecoins and aTokens to MetaMask Money with no conversion fees:\n\n{{tokenBullets}}\n\nAll other EVM tokens can be added to MetaMask Money, but standard fees may apply. You can also add funds to MetaMask Money using a debit card, credit card, bank account, PayPal, Apple Pay, or Google Pay.\n\nNote: There's an initial limit of $100,000 per token to ensure liquidity.",
+      "faq_q8": "Are there lockups or withdrawal fees with MetaMask Money?",
+      "faq_a8": "No. MetaMask Money has no lockups, no notice periods or penalties, and no withdrawal fees from MetaMask. You have direct access to trade, send, spend, or withdraw your balance. If liquidity is tight, withdrawals may be temporarily delayed.",
+      "faq_q9": "Do I need to complete identity verification to use MetaMask Money?",
+      "faq_a9": "No, you don't need identity verification to use MetaMask Money. However, certain features, including Card and Ramps, do require verification. Checks are carried out by third-party providers that operate regulated services, not by MetaMask. If needed, you will be guided through the process inside the app during sign-up.",
+      "faq_q10": "Where is MetaMask Money available?",
       "faq_a10": "ほとんどの国でご利用いただけます。英国内、および米国の制裁対象国内では現在ご利用いただけません。",
       "disclosures_title": "リスクおよび開示事項",
-      "disclosures_body": "Money Accountは、銀行口座、普通預金口座、または保険対象の預金商品ではありません。APYは変動制であり、保証されるものではありません。Money Accountには、スマートコントラクト、プロトコル、流動性その他に関するリスクが伴い、資金の一部または全部が失われる可能性があります。地域ごとの制限の対象となります。規約が適用されます。"
+      "disclosures_body": "MetaMask Money is not a bank account, savings account, or insured deposit product. APY is variable and not guaranteed. MetaMask Money involves smart contract, protocol, liquidity, and other risks, and you may lose some or all of your funds. Subject to regional restrictions. Terms apply."
     },
     "geo_block": {
-      "title": "Money Accountは利用できません",
-      "description": "お住まいの地域では、現地の制限または制裁により、Money Accountをご利用いただけません。",
+      "title": "MetaMask Money unavailable",
+      "description": "MetaMask Money isn't available in your location due to local restrictions or sanctions.",
       "button": "了解"
     },
     "deeplink_modal": {
       "button": "了解",
       "money_account_disabled": {
-        "title": "Money Accountは一時的にご利用いただけません",
-        "description": "現在対応中です。Money Accountはまもなく復旧予定ですので、後ほどご確認ください。"
+        "title": "MetaMask Money is temporarily unavailable",
+        "description": "We're working on it. MetaMask Money will be back up shortly — check back soon."
       },
       "excluded_from_gradual_rollout": {
-        "title": "Money Accountは現在準備中です",
-        "description": "Money Accountは、慎重を期すために順次サービスを開始しています。近日中に再度ご確認ください。"
+        "title": "MetaMask Money is on its way",
+        "description": "We're rolling out MetaMask Money gradually to make sure everything works smoothly. Check back soon."
       }
     },
     "account_status": {
-      "title": "Money Accountのステータス",
+      "title": "MetaMask Money status",
       "loading": "読み込み中…",
-      "no_account": "このウォレットに紐づくMoney Accountは見つかりませんでした。",
-      "address_title": "Money Accountのアドレス",
+      "no_account": "No MetaMask Money account found for this wallet.",
+      "address_title": "MetaMask Money address",
       "copy": "{{label}}をコピー",
       "copied": "{{label}}をコピーしました",
       "not_available": "利用できません",
@@ -11485,7 +11858,7 @@
   "confirm": {
     "cancel": "キャンセル",
     "confirm": "確定",
-    "membership_top_up_info": "この支払いに充てるため、お客様のMoneyアカウントに{{amount}}を追加いたします。",
+    "membership_top_up_info": "We’ll add {{amount}} to MetaMask Money to cover this payment.",
     "pay_with_bottom_sheet": {
       "title": "支払方法:",
       "receive_title": "受取",
@@ -11501,7 +11874,7 @@
       "other_assets": "その他の資産",
       "other_assets_description": "お持ちのトークンからお選びください",
       "other_assets_receive_description": "受け取りたいトークンを選択してください",
-      "money_account": "Money Account",
+      "money_account": "MetaMask Money",
       "no_deposit_fee": "入金手数料はかかりません"
     },
     "staking_footer": {
@@ -11729,7 +12102,7 @@
         "bullet_backed_title": "信頼できる企業による裏付け",
         "bullet_backed_body": "準備金をブラックロックが管理し、JPモルガン・チェースが保有しています。 mUSDは、Stripe傘下のBridgeによって発行されています。",
         "bullet_earns_title_prefix": "獲得可能な収益最大 ",
-        "bullet_earns_body": "MetaMask Money Accountで自動的に収益が開始されます。",
+        "bullet_earns_body": "It starts earning automatically in MetaMask Money.",
         "bullet_no_lockups_title": "ロックアップなし",
         "bullet_no_lockups_body": "資金の交換や送金に、事前通知期間やペナルティは一切ありません。"
       }
@@ -12174,6 +12547,8 @@
     "quote_stream_complete_retry": "現在クォートを取得できません。もう一度お試しください。",
     "quote_stream_complete_amount_too_high": "利用可能なクォートがありません。より小さい額をお試しください。",
     "quote_stream_complete_amount_too_low": "利用可能なクォートがありません。より大きい額をお試しください。",
+    "quote_stream_complete_money_account_operation": "Use MetaMask Money to add funds or withdraw {{symbol}} on {{networkName}}.",
+    "quote_stream_complete_money_account_operation_cta": "Go to MetaMask Money",
     "quote_stream_complete_slippage_too_high": "スリッページが大きすぎます。スリッページ設定を下げてみてください。",
     "quote_stream_complete_slippage_too_low": "スリッページが低すぎます。スリッページ設定を上げてみてください。",
     "quote_stream_complete_token_not_supported": "このトークンはサポートされていません。別のトークンの使用をお試しください。",
@@ -12445,10 +12820,16 @@
       "confirm_button": "確定"
     },
     "add_wallet": "ウォレットを追加",
+    "add_wallet_create": "Create a new wallet",
+    "add_wallet_create_description": "Generate a new Secret Recovery Phrase",
     "add_wallet_srp_description": "シークレットリカバリーフレーズを使用",
     "add_wallet_private_key_description": "秘密鍵を使用",
     "add_wallet_hardware_description": "BluetoothまたはQRコードを使用",
     "add_hardware_wallet": "ハードウェアウォレットを追加",
+    "create_wallet_error_title": "Couldn't create wallet",
+    "create_wallet_error_message": "Something went wrong while creating your wallet. Please try again.",
+    "wallet_created_toast": "{{walletName}} created",
+    "wallet_created_toast_fallback": "Wallet created",
     "syncing": "同期中",
     "link_metamask_extension": "MetaMask Extensionからインポート",
     "link_metamask_extension_description": "拡張機能内のQRコードをスキャン",
@@ -12646,6 +13027,7 @@
         "name": "バーチャルカード",
         "price": "無料",
         "feature_1": "Apple PayとGoogle Payで使えるバーチャルカード",
+        "feature_1_google_pay": "Virtual card for Google Pay",
         "feature_2": "仮想通貨でお支払い (USDC、USDT、WETHなど)"
       },
       "metal_card": {
@@ -13177,7 +13559,8 @@
         "contact_details": "連絡先情報",
         "contact_details_description": "メールアドレスと電話番号を更新してください",
         "add_to_digital_wallet": "デジタルウォレットに追加",
-        "add_to_digital_wallet_description": "Apple PayまたはGoogle Payの設定"
+        "add_to_digital_wallet_description": "Apple PayまたはGoogle Payの設定",
+        "add_to_digital_wallet_description_google_pay": "Set up Google Pay"
       }
     },
     "contact_details": {
@@ -13615,7 +13998,7 @@
     "rebate": {
       "banner": "手数料の{{percent}}%が還元されます",
       "tooltip_title": "取引リワード",
-      "tooltip_content": "この取引にかかるMetaMask手数料の{{percent}}%が報酬として還元され、Money AccountにmUSDで支払われます。詳細は「リワード」タブでご確認ください。"
+      "tooltip_content": "Get {{percent}}% of the MetaMask fee on this trade back as a reward, paid in mUSD to MetaMask Money. Network fees aren’t included. See the Rewards tab for details."
     },
     "auth_fail_title": "不明なエラーです。",
     "auth_fail_description": "このアカウントをMetaMaskリワードで認証中に不明なエラーが発生しました。後でもう一度お試しください。",
@@ -13719,6 +14102,7 @@
     "main_title": "報酬",
     "pro_member_badge_label": "Member",
     "vip": {
+      "dashboard_button_label": "VIP",
       "progress_to_next_tier": "次のレベルまであと{{pointsRemaining}}ポイント",
       "bps_unit": "bps",
       "badge_label": "VIP {{tier}}",
@@ -14016,6 +14400,11 @@
       "opting_in": "オプトインしています...",
       "opted_in": "このキャンペーンにオプトインしました",
       "opt_in_error": "オプトインに失敗しました。もう一度お試しください。",
+      "opt_in_error_social_profile_already_joined": "This social profile has already joined this campaign with another account, so it can't join again.",
+      "opt_in_error_social_profile_required": "Set up a social profile with a username to join this campaign.",
+      "opt_in_error_social_profile_ambiguous": "Several social profiles are linked to your wallets, so we can't tell which one to use.",
+      "opt_in_error_social_profile_unavailable": "We couldn't check your social profile right now. Try again in a moment.",
+      "opt_in_error_subscription_deleted": "Your Rewards account was deleted, so it can't join this campaign.",
       "join_campaign": "キャンペーンに参加",
       "competition_closed_title": "コンテストの参加受付が終了しました",
       "competition_closed_description": "申し訳ございませんが、このコンテストは参加受付が終了しました。以下でリーダーボードを確認できます。今後のキャンペーンの情報がないかまたご確認ください。",
@@ -14224,7 +14613,7 @@
       "title": "報酬を獲得しましょう",
       "musd_money_title": "最大{{percentage}}%APYを獲得",
       "musd_disclaimer_accessibility_label": "mUSDのAPYに関する免責事項",
-      "musd_subtitle": "Money Accountが新登場"
+      "musd_subtitle": "MetaMask Money is here"
     },
     "campaigns_view": {
       "title": "キャンペーン",
@@ -14293,8 +14682,8 @@
       "predict_claim": "報酬を請求しました",
       "predict_deposit": "Predictアカウントに入金しました",
       "predict_withdraw": "出金",
-      "money_account_deposit": "Transfer to Money account",
-      "money_account_withdraw": "Money Accountから送金",
+      "money_account_deposit": "Transfer to MetaMask Money",
+      "money_account_withdraw": "Transfer from MetaMask Money",
       "default": "トランザクションの詳細"
     },
     "label": {
@@ -14317,7 +14706,7 @@
       "you_sent": "送金額",
       "you_received": "受取額",
       "token_received": "トークンを受け取りました",
-      "money_account": "Money Account",
+      "money_account": "MetaMask Money",
       "perps_account": "アカウント1のパーペチュアル取引",
       "predictions_account": "アカウント1の予測",
       "steps_completed": "手順（{{count}}件完了）",
@@ -14688,6 +15077,7 @@
       "related_assets": "関連する資産",
       "perpetuals": "パーペチュアル",
       "predictions": "予測",
+      "rewards": "Rewards",
       "top_traders": "トップトレーダー",
       "defi": "DeFi",
       "nfts": "NFT",
@@ -14794,8 +15184,8 @@
       "active": "アクティブ",
       "free_trial": "無料トライアル",
       "overdue": "期限切れ",
-      "deactivated": "無効化済み",
-      "cancelled": "キャンセル済み",
+      "deactivated": "Inactive",
+      "cancelled": "Canceled",
       "unavailable": "利用不可"
     },
     "membership_value": "Membership value",
@@ -14914,10 +15304,10 @@
     },
     "money_upsell": {
       "pay_for_itself_prefix": "Your membership could pay for itself if you add",
-      "pay_for_itself_suffix": "to your Money account",
+      "pay_for_itself_suffix": "to MetaMask Money",
       "earn_more_prefix": "トークンに対して年間",
       "earn_more_suffix": "if you add your idle assets",
-      "add_funds": "Add funds to your Money account to start earning"
+      "add_funds": "Add funds to MetaMask Money to start earning"
     },
     "musd_back_locked": "Locked during free trial",
     "member_pricing": {
@@ -14951,28 +15341,28 @@
     "membership_alert": {
       "low_balance": {
         "title": "{{date}}までに入金してください",
-        "title_no_date": "Your Money account is low.",
-        "description": "Money Accountの残高が少なくなっています。メンバーシップを維持するには入金してください。",
+        "title_no_date": "Your MetaMask Money balance is low.",
+        "description": "Your MetaMask Money balance is low. Add funds to keep your membership.",
         "description_no_date": "Add funds to keep your membership.",
         "action": "もう一度お試しください"
       },
       "renewal_failed": {
         "title": "更新に失敗しました",
-        "description": "残高が不足しています。メンバーシップを復元するには、Money Accountに入金してください。",
+        "description": "Your balance is too low. Add funds to MetaMask Money to restore your membership.",
         "action": "資金を追加"
       },
       "payment_failed": {
         "title": "支払いに失敗しました",
-        "description": "メンバーシップを復元するには、Money Accountに入金してください。",
+        "description": "Add funds to MetaMask Money to restore your membership.",
         "action": "資金を追加"
       },
       "inactive": {
         "title": "メンバーシップが無効になっています",
-        "description": "特典を再度利用できるようにするには、Money Accountに入金してください。",
+        "description": "Add funds to MetaMask Money to regain access to your benefits.",
         "action": "資金を追加"
       },
       "cancelled": {
-        "title": "メンバーシップがキャンセルされました",
+        "title": "Your membership is canceled",
         "description": "Renew before {{date}} to continue receiving {{rate}} APY, 3% mUSD back, and more.",
         "description_no_rate": "Renew before {{date}} to continue receiving the member rate, 3% mUSD back, and more.",
         "action": "メンバーシップを更新"
@@ -14993,33 +15383,40 @@
       "paid_for_itself_title": "Proプランの元が取れました",
       "paid_for_itself_description": "参加以来、{{fee}}の会費の{{multiplier}}倍を還元により獲得しました。",
       "grow_title": "残高を増やしましょう",
-      "grow_description": "Every $1,000 in your Money account earns about {{yearly}} a year at up to {{rate}} APY.",
-      "grow_description_unavailable": "Every $1,000 in your Money account earns more with the member rate.",
+      "grow_description": "Every $1,000 in MetaMask Money earns about {{yearly}} a year at up to {{rate}} APY.",
+      "grow_description_unavailable": "Every $1,000 in MetaMask Money earns more with the member rate.",
       "add_money": "お金を追加"
     },
     "membership": {
       "header_title": "メンバーシップの管理",
       "title": "現在のプラン",
+      "status": "Status",
       "plan": "プラン",
-      "membership_value": "Membership value",
+      "membership_value": "Your benefits",
       "payment_details": "支払いの詳細",
       "total": "合計",
-      "total_with_original_a11y": "Was {{original}}, now {{total}}",
       "paying_with": "支払方法",
       "money_account": "MetaMaskマネー",
       "renews_on": "更新日",
+      "billed_on": "Billed on",
       "ends_on": "終了予定日：",
       "ended_on": "終了日：",
-      "saved_per_year": "Saved {{amount}} a year",
       "manage": "プランの管理",
       "invoices": "Billing history",
       "invoices_in_progress": "Opening billing history",
       "invoices_failed": "We couldn't open your billing history. Try again.",
+      "withdraw_from_contract": "Withdraw from contract",
+      "withdraw_from_contract_description": "Within 14 days of joining. Full refund.",
       "cancel_membership": "メンバーシップの解約",
       "cancel_not_allowed": "現在キャンセルは受け付けておりません。",
       "resume_membership": "メンバーシップを再開する",
       "resume_in_progress": "メンバーシップを再開しています",
-      "resume_failed": "メンバーシップを再開できませんでした。もう一度お試しください。"
+      "resume_failed": "メンバーシップを再開できませんでした。もう一度お試しください。",
+      "resume_sheet": {
+        "title": "Welcome back to Orange",
+        "description": "Your membership is active again. You're back to earning {{apy}} APY, {{rate}} mUSD back and all your other member benefits.",
+        "cta": "Let's go"
+      }
     },
     "cancel_membership": {
       "title": "Why are you canceling your plan?",
@@ -15037,8 +15434,10 @@
       "cancellation_failed": "メンバー登録を解約できませんでした。もう一度お試しください。",
       "post_cancel_sheet": {
         "title": "メンバーシップがキャンセルされました",
-        "period_end_description": "{{date}}までに更新すると、引き続き{{apy}}のAPY、{{rate}}のmUSD還元といった特典が受けられます。",
+        "period_end_title": "Your membership ends {{date}}",
+        "period_end_description": "You'll keep {{apy}} APY, {{rate}} mUSD back, and all your member benefits until then. Changed your mind? Resume anytime before {{date}}.",
         "immediate_description": "メンバーシップが終了したため、{{apy}}のAPY、{{rate}}のmUSD還元、またはその他のメンバーシップ特典をご利用いただけなくなりました。",
+        "resume": "Resume membership",
         "got_it": "了解"
       }
     }
@@ -15049,10 +15448,10 @@
     "join_error": "Orangeメンバーシップを開始できませんでした。もう一度お試しください。",
     "join_error_geo_blocked": "お住まいの地域ではMetaMask Orangeをご利用いただけないため、メンバーシップを開始できませんでした。",
     "join_error_feature_disabled": "現在MetaMask Orangeをご利用いただけないため、メンバーシップを開始できませんでした。",
-    "join_orange": "Orangeに加入",
+    "join_orange": "Join MetaMask Orange",
     "start_free_trial": "無料トライアルを開始",
     "free_trial_description": "No commitment, cancel anytime",
-    "insufficient_balance": "Money Accountには、Orangeメンバーシップを開始するのに十分な残高がありません。",
+    "insufficient_balance": "You don't have enough in MetaMask Money to start Orange membership.",
     "enable_stripe_test_clocks": "Stripe Testクロックを有効にする（開発およびテスト用限定）",
     "pro": "オレンジ",
     "splash": {
@@ -15104,7 +15503,7 @@
     },
     "benefits": {
       "apy": {
-        "title": "Money AccountのAPYが最大7%",
+        "title": "Up to 7% APY on MetaMask Money",
         "subtitle": "mUSDで支払い、ロックアップなし"
       },
       "cashback": {
@@ -15147,7 +15546,7 @@
     },
     "benefits_description": {
       "apy": {
-        "description": "Orangeメンバーの場合、Money Accountで最大約7%のAPYが得られ、mUSDで支払われます。メンバー以外の方は、APYが最大約4%となります。",
+        "description": "As an Orange member, your MetaMask Money balance earns up to ~7% APY, paid in mUSD. Non-members earn up to ~4% APY.",
         "description2": "APYは変動制で、保証されたものではありません。"
       },
       "cashback": {
@@ -15190,7 +15589,7 @@
       "active_title": "メンバーシップは有効です",
       "view_membership": "メンバーシップを見る",
       "failed_title": "支払いに失敗しました",
-      "failed_body": "特典を引き続き利用できるように、Money Accountに資金を移動してください。",
+      "failed_body": "Add funds to MetaMask Money to keep access to your benefits.",
       "try_again": "もう一度お試しください",
       "ended_title": "Your membership didn’t start",
       "ended_body": "We couldn’t complete your membership payment. Join again to restart.",
