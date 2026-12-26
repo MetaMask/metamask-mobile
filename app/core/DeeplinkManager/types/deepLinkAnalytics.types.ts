@@ -71,6 +71,7 @@ export enum DeepLinkRoute {
   SDK_MMSDK = 'sdk-mmsdk',
   MONEY = 'money',
   MONEY_ACCOUNT_DEPOSIT = 'money-account-deposit',
+  ORANGE = 'orange',
   PRIVACY = 'privacy',
   NOTIFICATIONS_SETTINGS = 'notifications-settings',
   INVALID = 'invalid',

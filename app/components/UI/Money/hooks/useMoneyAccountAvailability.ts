@@ -10,8 +10,19 @@ import {
   type MoneyAccountAccessBlockReason,
 } from '../utils/moneyAccountAccess';
 
+interface MoneyAccountAccessNoticeNavigation {
+  navigate(
+    screen: typeof Routes.MONEY.MODALS.ROOT,
+    params: { screen: typeof Routes.MONEY.MODALS.GEO_BLOCK_SHEET },
+  ): void;
+  navigate(
+    screen: typeof Routes.MONEY.MODALS.DEEPLINK_MODAL,
+    params: { title: string; description: string },
+  ): void;
+}
+
 export const navigateToMoneyAccountAccessNotice = (
-  navigation: AppNavigationProp,
+  navigation: MoneyAccountAccessNoticeNavigation,
   reason: MoneyAccountAccessBlockReason,
 ): void => {
   if (reason === 'geo_blocked') {

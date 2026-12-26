@@ -27,6 +27,7 @@ import { handleBatchSellUrl } from '../legacy/handleBatchSellUrl';
 import { handleAssetUrl } from '../legacy/handleAssetUrl';
 import { handlePrivacyUrl } from '../legacy/handlePrivacyUrl';
 import { handleMoney } from '../legacy/handleMoney';
+import { handleOrangeUrl } from '../legacy/handleOrangeUrl';
 import {
   createMoneyDepositDeeplinkIntent,
   handleMoneyDeposit,
@@ -83,6 +84,7 @@ jest.mock('../legacy/handleBatchSellUrl');
 jest.mock('../legacy/handleAssetUrl');
 jest.mock('../legacy/handlePrivacyUrl');
 jest.mock('../legacy/handleMoney');
+jest.mock('../legacy/handleOrangeUrl');
 jest.mock('../intent/handleMoneyDeposit');
 jest.mock('../intent/handleNotificationsSettingsUrl');
 jest.mock('../intent/handleBrowserUrl');
@@ -180,6 +182,9 @@ describe('handleUniversalLink', () => {
   >;
   const mockHandleMoneyDeposit = handleMoneyDeposit as jest.MockedFunction<
     typeof handleMoneyDeposit
+  >;
+  const mockHandleOrangeUrl = handleOrangeUrl as jest.MockedFunction<
+    typeof handleOrangeUrl
   >;
   const mockCreateMoneyDepositDeeplinkIntent =
     createMoneyDepositDeeplinkIntent as jest.MockedFunction<
@@ -2144,6 +2149,55 @@ describe('handleUniversalLink', () => {
         moneyDepositPath: '?tokenType=atoken&utm_source=braze',
       });
       expect(mockHandleMoneyDeposit).not.toHaveBeenCalled();
+      expect(handled).toHaveBeenCalled();
+    });
+  });
+
+  describe('ACTIONS.ORANGE', () => {
+    it('dispatches to handleOrangeUrl without showing the interstitial modal', async () => {
+      const orangeUrl = `https://${AppConstants.MM_IO_UNIVERSAL_LINK_HOST}/${ACTIONS.ORANGE}`;
+      const orangeUrlObj = {
+        ...urlObj,
+        hostname: AppConstants.MM_IO_UNIVERSAL_LINK_HOST,
+        pathname: `/${ACTIONS.ORANGE}`,
+        href: orangeUrl,
+      };
+
+      await handleUniversalLink({
+        instance,
+        handled,
+        urlObj: orangeUrlObj,
+        browserCallBack: mockBrowserCallBack,
+        url: orangeUrl,
+        source: 'test-source',
+      });
+
+      expect(mockHandleDeepLinkModalDisplay).not.toHaveBeenCalled();
+      expect(mockHandleOrangeUrl).toHaveBeenCalledTimes(1);
+      expect(handled).toHaveBeenCalled();
+    });
+
+    it('returns null in resolve mode', async () => {
+      const orangeUrl = `https://${AppConstants.MM_IO_UNIVERSAL_LINK_HOST}/${ACTIONS.ORANGE}`;
+      const orangeUrlObj = {
+        ...urlObj,
+        hostname: AppConstants.MM_IO_UNIVERSAL_LINK_HOST,
+        pathname: `/${ACTIONS.ORANGE}`,
+        href: orangeUrl,
+      };
+
+      const result = await handleUniversalLink({
+        instance,
+        handled,
+        urlObj: orangeUrlObj,
+        browserCallBack: mockBrowserCallBack,
+        url: orangeUrl,
+        source: 'test-source',
+        mode: 'resolve',
+      });
+
+      expect(result).toBeNull();
+      expect(mockHandleOrangeUrl).not.toHaveBeenCalled();
       expect(handled).toHaveBeenCalled();
     });
   });

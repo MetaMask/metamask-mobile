@@ -64,6 +64,7 @@ export enum ACTIONS {
   ON_RAMP = 'on-ramp',
   MONEY = 'money',
   MONEY_ACCOUNT_DEPOSIT = 'money-account-deposit',
+  ORANGE = 'orange',
   /**
    * `https://link.metamask.io/kyc?sessionId=:sessionId`. Opens the Money
    * account screen until that link has its own KYC screen. The session id is
