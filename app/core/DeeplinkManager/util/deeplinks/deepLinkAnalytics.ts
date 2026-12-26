@@ -478,6 +478,7 @@ const routeExtractors: Record<
   [DeepLinkRoute.INVALID]: extractInvalidProperties,
   [DeepLinkRoute.MONEY]: extractInvalidProperties,
   [DeepLinkRoute.MONEY_ACCOUNT_DEPOSIT]: extractInvalidProperties,
+  [DeepLinkRoute.ORANGE]: extractInvalidProperties,
   [DeepLinkRoute.PRIVACY]: extractInvalidProperties,
   [DeepLinkRoute.NOTIFICATIONS_SETTINGS]: extractInvalidProperties,
 };
@@ -642,6 +643,8 @@ export const mapSupportedActionToRoute = (
       return DeepLinkRoute.MONEY;
     case ACTIONS.MONEY_ACCOUNT_DEPOSIT:
       return DeepLinkRoute.MONEY_ACCOUNT_DEPOSIT;
+    case ACTIONS.ORANGE:
+      return DeepLinkRoute.ORANGE;
     case ACTIONS.PRIVACY:
       return DeepLinkRoute.PRIVACY;
     case ACTIONS.NOTIFICATIONS_SETTINGS:
@@ -736,6 +739,8 @@ export const extractRouteFromUrl = (url: string): DeepLinkRoute => {
         return DeepLinkRoute.MONEY;
       case 'money-account-deposit':
         return DeepLinkRoute.MONEY_ACCOUNT_DEPOSIT;
+      case 'orange':
+        return DeepLinkRoute.ORANGE;
       case 'privacy':
         return DeepLinkRoute.PRIVACY;
       case 'notifications-settings':

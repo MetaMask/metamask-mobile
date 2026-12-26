@@ -9,6 +9,8 @@ import {
 import ProSubscription from './ProSubscription';
 import { MoneyAccountPlusAccess } from '../../../hooks/useMoneyAccountPlusAccess';
 import { selectMoneyAccountAccessBlockReason } from '../../UI/Money/selectors/visibility';
+import { selectGeolocationStatus } from '../../../selectors/geolocationController';
+import { getDetectedGeolocation } from '../../../reducers/fiatOrders';
 import Routes from '../../../constants/navigation/Routes';
 import { strings } from '../../../../locales/i18n';
 
@@ -58,12 +60,25 @@ const expectProHubReplacesSubscriptionModal = () => {
     }),
   );
 };
-const mockRoute = { params: {} };
+const mockRoute: { params: { source?: string; initialPlan?: string } } = {
+  params: {},
+};
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => mockNavigation,
   useRoute: () => mockRoute,
+}));
+
+const mockServiceNavigate = jest.fn();
+
+jest.mock('../../../core/NavigationService', () => ({
+  __esModule: true,
+  default: {
+    navigation: {
+      navigate: (...args: unknown[]): unknown => mockServiceNavigate(...args),
+    },
+  },
 }));
 
 jest.mock('@metamask/design-system-twrnc-preset', () => ({
@@ -194,13 +209,36 @@ jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
 }));
 
+const mockSelectors = ({
+  accessBlockReason,
+  geolocationStatus = 'complete',
+  detectedGeolocation,
+}: {
+  accessBlockReason?: 'geo_blocked' | 'feature_disabled';
+  geolocationStatus?: 'idle' | 'loading' | 'complete' | 'error' | undefined;
+  detectedGeolocation?: string;
+} = {}): void => {
+  mockUseSelector.mockImplementation((selector: unknown) => {
+    if (selector === selectMoneyAccountAccessBlockReason) {
+      return accessBlockReason;
+    }
+    if (selector === selectGeolocationStatus) {
+      return geolocationStatus;
+    }
+    if (selector === getDetectedGeolocation) {
+      return detectedGeolocation;
+    }
+    return undefined;
+  });
+};
+
 describe('ProSubscription', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockRoute.params = {};
     mockGetSubscriptions.mockResolvedValue(MEMBERSHIP_SUBSCRIPTIONS);
     mockSubscriptionsSettled = undefined;
-    mockUseSelector.mockReturnValue(undefined);
+    mockSelectors();
     mockUseMoneyAccountPlusAccess.mockReturnValue(
       MoneyAccountPlusAccess.Eligible,
     );
@@ -225,26 +263,19 @@ describe('ProSubscription', () => {
     });
 
     it('navigates back when a resolved country is geo-blocked', () => {
-      mockUseSelector.mockImplementation((selector: unknown) =>
-        selector === selectMoneyAccountAccessBlockReason
-          ? 'geo_blocked'
-          : undefined,
-      );
+      mockSelectors({ accessBlockReason: 'geo_blocked' });
 
       render(<ProSubscription />);
 
       expect(mockGoBack).toHaveBeenCalledTimes(1);
+      expect(mockServiceNavigate).not.toHaveBeenCalled();
     });
 
     it('stays on checkout while membership access is still unknown', () => {
       mockUseMoneyAccountPlusAccess.mockReturnValue(
         MoneyAccountPlusAccess.Unknown,
       );
-      mockUseSelector.mockImplementation((selector: unknown) =>
-        selector === selectMoneyAccountAccessBlockReason
-          ? 'geo_blocked'
-          : undefined,
-      );
+      mockSelectors({ accessBlockReason: 'geo_blocked' });
 
       render(<ProSubscription />);
 
@@ -252,24 +283,150 @@ describe('ProSubscription', () => {
     });
 
     it('navigates back when Money Account is turned off', () => {
-      mockUseSelector.mockImplementation((selector: unknown) =>
-        selector === selectMoneyAccountAccessBlockReason
-          ? 'feature_disabled'
-          : undefined,
-      );
+      mockSelectors({ accessBlockReason: 'feature_disabled' });
+
+      render(<ProSubscription />);
+
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+      expect(mockServiceNavigate).not.toHaveBeenCalled();
+    });
+
+    it('hides Benefits and stays open while geolocation is loading for geo_blocked', () => {
+      mockSelectors({
+        accessBlockReason: 'geo_blocked',
+        geolocationStatus: 'loading',
+      });
+
+      const { queryByTestId, rerender } = render(<ProSubscription />);
+
+      expect(queryByTestId('mock-benefits')).toBeNull();
+      expect(mockGoBack).not.toHaveBeenCalled();
+
+      mockSelectors({
+        accessBlockReason: 'geo_blocked',
+        geolocationStatus: 'complete',
+      });
+      rerender(<ProSubscription />);
+
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('hides Benefits and stays open while geolocation is idle with no detected location', () => {
+      mockSelectors({
+        accessBlockReason: 'geo_blocked',
+        geolocationStatus: 'idle',
+        detectedGeolocation: undefined,
+      });
+
+      const { queryByTestId, rerender } = render(<ProSubscription />);
+
+      expect(queryByTestId('mock-benefits')).toBeNull();
+      expect(mockGoBack).not.toHaveBeenCalled();
+
+      mockSelectors({
+        accessBlockReason: 'geo_blocked',
+        geolocationStatus: 'error',
+      });
+      rerender(<ProSubscription />);
+
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('closes immediately when geolocation is idle with a known blocked location', () => {
+      mockSelectors({
+        accessBlockReason: 'geo_blocked',
+        geolocationStatus: 'idle',
+        detectedGeolocation: 'US',
+      });
 
       render(<ProSubscription />);
 
       expect(mockGoBack).toHaveBeenCalledTimes(1);
     });
 
+    it('closes after the 10-second geolocation fallback timeout', () => {
+      jest.useFakeTimers();
+      try {
+        mockSelectors({
+          accessBlockReason: 'geo_blocked',
+          geolocationStatus: 'loading',
+        });
+
+        render(<ProSubscription />);
+
+        expect(mockGoBack).not.toHaveBeenCalled();
+
+        act(() => {
+          jest.advanceTimersByTime(10000);
+        });
+
+        expect(mockGoBack).toHaveBeenCalledTimes(1);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it.each(['loading', 'idle'] as const)(
+      'closes immediately on feature_disabled even while geolocation is %s',
+      (geolocationStatus) => {
+        mockSelectors({
+          accessBlockReason: 'feature_disabled',
+          geolocationStatus,
+        });
+
+        render(<ProSubscription />);
+
+        expect(mockGoBack).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('dismisses only once on re-render and opens the geo-block notice for deeplink entries', () => {
+      mockRoute.params = { source: 'deeplink' };
+      mockSelectors({ accessBlockReason: 'geo_blocked' });
+
+      const { rerender } = render(<ProSubscription />);
+      rerender(<ProSubscription />);
+
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+      expect(mockServiceNavigate).toHaveBeenCalledTimes(1);
+      expect(mockServiceNavigate).toHaveBeenCalledWith(
+        Routes.MONEY.MODALS.ROOT,
+        { screen: Routes.MONEY.MODALS.GEO_BLOCK_SHEET },
+      );
+    });
+
+    it('opens the disabled notice for blocked deeplink entries when Money Account is disabled', () => {
+      mockRoute.params = { source: 'deeplink' };
+      mockSelectors({ accessBlockReason: 'feature_disabled' });
+
+      render(<ProSubscription />);
+
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+      expect(mockServiceNavigate).toHaveBeenCalledTimes(1);
+      expect(mockServiceNavigate).toHaveBeenCalledWith(
+        Routes.MONEY.MODALS.DEEPLINK_MODAL,
+        {
+          title: strings('money.deeplink_modal.money_account_disabled.title'),
+          description: strings(
+            'money.deeplink_modal.money_account_disabled.description',
+          ),
+        },
+      );
+    });
+
+    it('does not open the blocked notice for non-deeplink entries', () => {
+      mockRoute.params = { source: 'accounts_menu' };
+      mockSelectors({ accessBlockReason: 'geo_blocked' });
+
+      render(<ProSubscription />);
+
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+      expect(mockServiceNavigate).not.toHaveBeenCalled();
+    });
+
     it('sends a member to the hub when Money Account is turned off', () => {
       mockUseHasProMembership.mockReturnValue(true);
-      mockUseSelector.mockImplementation((selector: unknown) =>
-        selector === selectMoneyAccountAccessBlockReason
-          ? 'feature_disabled'
-          : undefined,
-      );
+      mockSelectors({ accessBlockReason: 'feature_disabled' });
 
       render(<ProSubscription />);
 
@@ -279,11 +436,7 @@ describe('ProSubscription', () => {
 
     it('sends a geo-blocked member to the hub', () => {
       mockUseHasProMembership.mockReturnValue(true);
-      mockUseSelector.mockImplementation((selector: unknown) =>
-        selector === selectMoneyAccountAccessBlockReason
-          ? 'geo_blocked'
-          : undefined,
-      );
+      mockSelectors({ accessBlockReason: 'geo_blocked' });
 
       render(<ProSubscription />);
 
