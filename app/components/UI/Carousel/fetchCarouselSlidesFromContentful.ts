@@ -92,6 +92,16 @@ export async function fetchCarouselSlidesFromContentful(
           if (signal?.aborted) {
             throw new Error('Carousel request cancelled');
           }
+          // Contentful reuses error.config after backoff. Keep the signal
+          // transport-only so Axios cannot reject a queued retry before
+          // it reaches the cancellation guard above.
+          if (
+            signal &&
+            axios.isAxiosError(error) &&
+            error.config?.signal === signal
+          ) {
+            error.config = config;
+          }
           throw error;
         }
       },

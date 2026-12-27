@@ -1,5 +1,5 @@
 import { ContentfulClientApi, createClient } from 'contentful';
-import axios, { AxiosHeaders } from 'axios';
+import axios, { AxiosError, AxiosHeaders } from 'axios';
 // eslint-disable-next-line import-x/no-namespace
 import * as DeviceInfoModule from 'react-native-device-info';
 import {
@@ -196,6 +196,32 @@ describe('fetchCarouselSlidesFromContentful', () => {
 
       await expect(adapter?.(config)).rejects.toThrow(
         'Carousel request cancelled',
+      );
+      expect(send).toHaveBeenCalledTimes(1);
+    } finally {
+      getAdapter.mockRestore();
+    }
+  });
+
+  it('keeps the transport signal out of the SDK retry config during backoff', async () => {
+    arrangeMocks();
+    const controller = new AbortController();
+    const send = jest.fn().mockImplementation(async (config) => {
+      throw new AxiosError('Offline', 'ERR_NETWORK', config);
+    });
+    const getAdapter = jest.spyOn(axios, 'getAdapter').mockReturnValue(send);
+    try {
+      await fetchCarouselSlidesFromContentful(controller.signal);
+      const { adapter } = jest.mocked(createClient).mock.calls[0][0];
+      const config = { headers: new AxiosHeaders(), url: '/entries' };
+      const failure = await adapter?.(config).catch((error) => error);
+
+      expect(failure).toBeInstanceOf(AxiosError);
+      expect(failure.config.url).toBe('/entries');
+      controller.abort();
+      expect(failure.config.signal).toBeUndefined();
+      await expect(adapter?.(failure.config)).rejects.not.toHaveProperty(
+        'config',
       );
       expect(send).toHaveBeenCalledTimes(1);
     } finally {
