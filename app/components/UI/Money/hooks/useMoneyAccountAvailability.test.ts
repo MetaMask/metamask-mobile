@@ -7,7 +7,6 @@ import {
   useMoneyAccountAvailability,
 } from './useMoneyAccountAvailability';
 import type { MoneyAccountAccessBlockReason } from '../utils/moneyAccountAccess';
-import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 
 const mockNavigate = jest.fn();
 let mockAccessBlockReason: MoneyAccountAccessBlockReason | undefined;
@@ -110,7 +109,7 @@ describe('navigateToMoneyAccountAccessNotice', () => {
 
   it('opens the geo-block sheet for a geo restriction', () => {
     navigateToMoneyAccountAccessNotice(
-      { navigate: mockNavigate } as unknown as AppNavigationProp,
+      { navigate: mockNavigate },
       'geo_blocked',
     );
 
@@ -121,7 +120,7 @@ describe('navigateToMoneyAccountAccessNotice', () => {
 
   it('opens the disabled notice when the feature is disabled', () => {
     navigateToMoneyAccountAccessNotice(
-      { navigate: mockNavigate } as unknown as AppNavigationProp,
+      { navigate: mockNavigate },
       'feature_disabled',
     );
 
