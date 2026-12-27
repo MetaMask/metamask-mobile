@@ -213,16 +213,22 @@ describe('fetchCarouselSlidesFromContentful', () => {
     try {
       await fetchCarouselSlidesFromContentful(controller.signal);
       const { adapter } = jest.mocked(createClient).mock.calls[0][0];
-      const config = { headers: new AxiosHeaders(), url: '/entries' };
-      const failure = await adapter?.(config).catch((error) => error);
+      expect(adapter).toEqual(expect.any(Function));
+      const failure = await axios
+        .request({ url: '/entries', adapter })
+        .catch((error) => error);
 
       expect(failure).toBeInstanceOf(AxiosError);
       expect(failure.config.url).toBe('/entries');
       controller.abort();
+
+      // Contentful retries through Axios, which checks for cancellation
+      // before calling the adapter. A leaked signal produces a retryable
+      // CanceledError with a config instead of the adapter's plain error.
+      const retry = axios.request(failure.config);
+      await expect(retry).rejects.toThrow('Carousel request cancelled');
+      await expect(retry).rejects.not.toHaveProperty('config');
       expect(failure.config.signal).toBeUndefined();
-      await expect(adapter?.(failure.config)).rejects.not.toHaveProperty(
-        'config',
-      );
       expect(send).toHaveBeenCalledTimes(1);
     } finally {
       getAdapter.mockRestore();
