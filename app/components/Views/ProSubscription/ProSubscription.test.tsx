@@ -297,10 +297,18 @@ describe('ProSubscription', () => {
         geolocationStatus: 'loading',
       });
 
-      const { queryByTestId, rerender } = render(<ProSubscription />);
+      const { queryByTestId } = render(<ProSubscription />);
 
       expect(queryByTestId('mock-benefits')).toBeNull();
       expect(mockGoBack).not.toHaveBeenCalled();
+    });
+
+    it('closes once geolocation completes as geo_blocked', () => {
+      mockSelectors({
+        accessBlockReason: 'geo_blocked',
+        geolocationStatus: 'loading',
+      });
+      const { rerender } = render(<ProSubscription />);
 
       mockSelectors({
         accessBlockReason: 'geo_blocked',
@@ -318,10 +326,19 @@ describe('ProSubscription', () => {
         detectedGeolocation: undefined,
       });
 
-      const { queryByTestId, rerender } = render(<ProSubscription />);
+      const { queryByTestId } = render(<ProSubscription />);
 
       expect(queryByTestId('mock-benefits')).toBeNull();
       expect(mockGoBack).not.toHaveBeenCalled();
+    });
+
+    it('closes once geolocation errors while geo_blocked', () => {
+      mockSelectors({
+        accessBlockReason: 'geo_blocked',
+        geolocationStatus: 'idle',
+        detectedGeolocation: undefined,
+      });
+      const { rerender } = render(<ProSubscription />);
 
       mockSelectors({
         accessBlockReason: 'geo_blocked',
