@@ -1,4 +1,5 @@
 import { createClient, type EntrySkeletonType } from 'contentful';
+import axios from 'axios';
 import compareVersions from 'compare-versions';
 import { getVersion } from 'react-native-device-info';
 import { isProduction } from '../../../util/environment';
@@ -49,10 +50,16 @@ interface ContentfulSysField {
   sys: { id: string };
 }
 
-export async function fetchCarouselSlidesFromContentful(): Promise<{
+export async function fetchCarouselSlidesFromContentful(
+  signal?: AbortSignal,
+): Promise<{
   prioritySlides: CarouselSlide[];
   regularSlides: CarouselSlide[];
 }> {
+  if (signal?.aborted) {
+    return { prioritySlides: [], regularSlides: [] };
+  }
+
   const { spaceId, accessToken, environment, domain } =
     getContentfulEnvironmentDetails();
 
@@ -70,6 +77,24 @@ export async function fetchCarouselSlidesFromContentful(): Promise<{
       accessToken,
       environment,
       host: domain,
+      // Contentful exposes an Axios adapter, but no signal on getEntries.
+      // Check every attempt, including retries scheduled before unmount.
+      adapter: async (config) => {
+        if (signal?.aborted) {
+          throw new Error('Carousel request cancelled');
+        }
+        const send = axios.getAdapter(axios.defaults.adapter);
+        try {
+          return await send({ ...config, signal });
+        } catch (error) {
+          // Contentful retries even cancellations if the error carries an
+          // Axios request config. Drop it only when this load was aborted.
+          if (signal?.aborted) {
+            throw new Error('Carousel request cancelled');
+          }
+          throw error;
+        }
+      },
     });
 
     const entries = await contentfulClient.getEntries({
@@ -82,6 +107,9 @@ export async function fetchCarouselSlidesFromContentful(): Promise<{
     );
     return { prioritySlides, regularSlides };
   } catch (err) {
+    if (signal?.aborted) {
+      return { prioritySlides: [], regularSlides: [] };
+    }
     // If the Contentful SDK fails, fall back to a direct fetch
     console.warn('Contentful SDK failed, falling back to direct fetch', err);
   }
@@ -94,7 +122,7 @@ export async function fetchCarouselSlidesFromContentful(): Promise<{
     url.searchParams.set('content_type', CONTENT_TYPE);
     url.searchParams.set('fields.showInMobile', 'true');
 
-    const response = await fetch(url.toString());
+    const response = await fetch(url.toString(), { signal });
     const json = await response.json();
     const { prioritySlides, regularSlides } = mapContentfulEntriesToSlides(
       json.items,
@@ -102,6 +130,9 @@ export async function fetchCarouselSlidesFromContentful(): Promise<{
     );
     return { prioritySlides, regularSlides };
   } catch (fallbackError) {
+    if (signal?.aborted) {
+      return { prioritySlides: [], regularSlides: [] };
+    }
     console.warn(
       '[fetchCarouselSlidesFromContentful] Fallback fetch failed, gracefully failing.',
       fallbackError,

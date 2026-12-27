@@ -3565,9 +3565,6 @@
     }
   },
   "app/components/UI/Carousel/index.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-misused-promises": {
       "count": 3
     },
