@@ -1,9 +1,6 @@
 import Routes from '../../../../../../constants/navigation/Routes';
 import type { RootState } from '../../../../../../reducers';
-import {
-  selectPredictHomeCategoriesConfig,
-  selectPredictHomeRedesignEnabledFlag,
-} from '../../../../Predict/selectors/featureFlags';
+import { readLegacyLinkFeeds } from '../readLegacyLinkFeeds';
 import {
   resolveVenueImplementation,
   selectActiveVenue,
@@ -79,24 +76,6 @@ export const resolvePredictLink = (
   return resolution.status === 'ready'
     ? { status: 'ready', navigation: toAppNavigation(resolution.target) }
     : notFound(resolution.reason);
-};
-
-/**
- * The legacy flags a V1 list link depends on. As before intents, an
- * unreadable flag means the redesign is off and the bundled categories apply.
- */
-const readLegacyLinkFeeds = (state: RootState): LegacyLinkFeedContext => {
-  const read = <T>(select: (rootState: RootState) => T): T | undefined => {
-    try {
-      return select(state);
-    } catch {
-      return undefined;
-    }
-  };
-  return {
-    homeRedesignEnabled: read(selectPredictHomeRedesignEnabledFlag) ?? false,
-    homeCategories: read(selectPredictHomeCategoriesConfig),
-  };
 };
 
 export interface PredictLinkStore {
