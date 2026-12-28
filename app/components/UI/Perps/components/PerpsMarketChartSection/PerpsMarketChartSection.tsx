@@ -57,7 +57,9 @@ import {
 import PerpsAdvancedChart from '../PerpsAdvancedChart/PerpsAdvancedChart';
 import { CandlePeriodSelector } from '../../../Charts/CandlePeriodSelector';
 import PerpsChartFullscreenModal from '../PerpsChartFullscreenModal/PerpsChartFullscreenModal';
-import PerpsOHLCVBar from '../PerpsOHLCVBar';
+import PerpsMarketCrosshairReadout, {
+  type PerpsCrosshairReadoutHandle,
+} from './PerpsMarketCrosshairReadout';
 import PerpsPriceDeviationWarning from '../PerpsPriceDeviationWarning';
 import { type OhlcData } from '../TradingViewChart';
 import PerpsMarketSummary from '../PerpsMarketSummary';
@@ -197,7 +199,10 @@ const PerpsMarketChartSection = ({
   const [isFullscreenChartVisible, setIsFullscreenChartVisible] =
     useState(false);
   const [inlineViewportRevision, setInlineViewportRevision] = useState(0);
-  const [ohlcData, setOhlcData] = useState<OhlcData | null>(null);
+  const readoutRef = useRef<PerpsCrosshairReadoutHandle>(null);
+  const handleCrosshairDataChange = useCallback((data: OhlcData | null) => {
+    readoutRef.current?.show(data);
+  }, []);
 
   // The Advanced Chart unmounts while collapsed, so drop its last
   // reported close. Symbol/period resets are owned by
@@ -238,7 +243,6 @@ const PerpsMarketChartSection = ({
   }, [deliveryRevision, effectiveChartLibrary, onFreshDelivery]);
   useEffect(() => {
     if (!isMarketContextReady) {
-      setOhlcData(null);
       setIsFullscreenChartVisible(false);
     }
   }, [isMarketContextReady, marketContextKey]);
@@ -387,7 +391,7 @@ const PerpsMarketChartSection = ({
         szDecimals={
           marketData?.name === symbol ? marketData.szDecimals : undefined
         }
-        onCrosshairDataChange={setOhlcData}
+        onCrosshairDataChange={handleCrosshairDataChange}
         onLatestPriceChange={onLatestPriceChange}
         onResolved={handleAdvancedChartResolved}
         onFreshDelivery={onFreshDelivery}
@@ -503,18 +507,13 @@ const PerpsMarketChartSection = ({
                       testID={testIDs.edgeGuard}
                     />
                   )}
-                  {isMarketContextReady && ohlcData ? (
-                    <Box className="absolute inset-x-0 top-0 z-10">
-                      <PerpsOHLCVBar
-                        open={ohlcData.open}
-                        high={ohlcData.high}
-                        low={ohlcData.low}
-                        close={ohlcData.close}
-                        volume={ohlcData.volume}
-                        testID={testIDs.ohlcv}
-                      />
-                    </Box>
-                  ) : null}
+                  {isMarketContextReady && (
+                    <PerpsMarketCrosshairReadout
+                      key={`${chartContextKey}|${selectedCandlePeriod}|${inlineViewportRevision}|${chartResetKey}`}
+                      ref={readoutRef}
+                      testID={testIDs.ohlcv}
+                    />
+                  )}
                   {chartContent}
                 </Box>
               </ComponentErrorBoundary>

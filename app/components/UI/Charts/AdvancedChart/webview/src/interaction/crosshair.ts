@@ -33,6 +33,7 @@ interface CrosshairSession {
   dismissUntil: number;
   tooltipInteractSent: boolean;
   mouseDownAt: number;
+  lastReportedBar: CrosshairData | null;
 }
 
 const session: CrosshairSession = {
@@ -41,6 +42,7 @@ const session: CrosshairSession = {
   dismissUntil: 0,
   tooltipInteractSent: false,
   mouseDownAt: 0,
+  lastReportedBar: null,
 };
 
 const SHORT_TAP_MS = 400;
@@ -63,16 +65,30 @@ function nearestBar(timeSec: number, data: OHLCVBar[]): OHLCVBar | null {
   return best;
 }
 
-function toCrosshairData(bar: OHLCVBar | null): CrosshairData | null {
-  if (!bar) return null;
-  return {
-    time: bar.time,
-    open: bar.open,
-    high: bar.high,
-    low: bar.low,
-    close: bar.close,
-    volume: bar.volume,
-  };
+function reportCrosshairBar(bar: OHLCVBar | null): void {
+  const previous = session.lastReportedBar;
+  if (!bar) {
+    if (!previous) return;
+    session.lastReportedBar = null;
+    postToRN('CROSSHAIR_MOVE', { data: null });
+    return;
+  }
+
+  if (
+    previous?.time === bar.time &&
+    previous.open === bar.open &&
+    previous.high === bar.high &&
+    previous.low === bar.low &&
+    previous.close === bar.close &&
+    previous.volume === bar.volume
+  ) {
+    return;
+  }
+
+  const { time, open, high, low, close, volume } = bar;
+  const data = { time, open, high, low, close, volume };
+  session.lastReportedBar = data;
+  postToRN('CROSSHAIR_MOVE', { data });
 }
 
 // ----- Legend follow (H2) ----------------------------------------------
@@ -115,11 +131,11 @@ export function attachCrosshairListener(chart: TVActiveChart): void {
       if (params?.price === undefined || params?.time === undefined) {
         cancelPendingLegendFrame();
         onLegendCrosshairDismissed();
-        postToRN('CROSSHAIR_MOVE', { data: null });
+        reportCrosshairBar(null);
         return;
       }
       if (Date.now() < session.dismissUntil) {
-        postToRN('CROSSHAIR_MOVE', { data: null });
+        reportCrosshairBar(null);
         return;
       }
       scheduleLegendFromCrosshair(params);
@@ -132,7 +148,7 @@ export function attachCrosshairListener(chart: TVActiveChart): void {
         postToRN('CHART_INTERACTED', { interaction_type: 'tooltip' });
         session.tooltipInteractSent = true;
       }
-      postToRN('CROSSHAIR_MOVE', { data: toCrosshairData(bar) });
+      reportCrosshairBar(bar);
     });
   } catch (error) {
     reportErrorToRN(error);
@@ -165,7 +181,7 @@ export function attachTapDismiss(widget: TVChartingLibraryWidget): void {
       cancelPendingLegendFrame();
       setTimeout(() => {
         session.tooltipInteractSent = false;
-        postToRN('CROSSHAIR_MOVE', { data: null });
+        reportCrosshairBar(null);
         onLegendCrosshairDismissed();
       }, DISMISS_RN_DELAY_MS);
     });
@@ -181,5 +197,6 @@ export function __resetCrosshairForTests(): void {
   session.dismissUntil = 0;
   session.tooltipInteractSent = false;
   session.mouseDownAt = 0;
+  session.lastReportedBar = null;
   cancelPendingLegendFrame();
 }
