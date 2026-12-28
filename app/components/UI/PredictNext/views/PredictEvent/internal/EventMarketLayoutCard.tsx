@@ -20,8 +20,15 @@ import type {
 import type { TeamLogoVariant } from '../../../events/shared/ui';
 import type { MarketLayoutCard } from './createMarketLayoutProjection';
 
+export type EventMarketCardPresentation = 'section' | 'standalone';
+
 export interface EventMarketLayoutCardProps {
   card: MarketLayoutCard;
+  /**
+   * `section` sits under a section header (no card title on spread/total);
+   * `standalone` renders unlaid-out spread/total pickers with their own title.
+   */
+  presentation?: EventMarketCardPresentation;
   game?: PredictGame;
   /** `flag` for tennis Players. Defaults to Team logos. */
   logoVariant?: TeamLogoVariant;
@@ -174,21 +181,116 @@ export const getLayoutCardMarketIds = (
   return selectedMarket ? [selectedMarket.id] : [];
 };
 
+const LinePickerCard = ({
+  card,
+  presentation,
+  game,
+  selectedMarketId,
+  onSelectMarket,
+  onOrder,
+  onRulesPress,
+}: {
+  card: Extract<MarketLayoutCard, { type: 'marketSelector' }>;
+  presentation: EventMarketCardPresentation;
+  game?: PredictGame;
+  selectedMarketId?: PredictMarket['id'];
+  onSelectMarket: EventMarketLayoutCardProps['onSelectMarket'];
+  onOrder: EventMarketLayoutCardProps['onOrder'];
+  onRulesPress: EventMarketLayoutCardProps['onRulesPress'];
+}): React.ReactElement | null => {
+  const handleSelectMarket = useCallback(
+    (marketId: PredictMarket['id']): void => {
+      onSelectMarket(card.key, marketId);
+    },
+    [card.key, onSelectMarket],
+  );
+
+  const selectedMarket =
+    card.markets.find((market) => market.id === selectedMarketId) ??
+    card.markets[0];
+  if (!selectedMarket) {
+    return null;
+  }
+
+  const groupProps = {
+    groupKey: card.key,
+    markets: card.markets,
+    selectedMarket,
+    onSelectMarket: handleSelectMarket,
+    onOrder,
+  };
+  const isStandalone = presentation === 'standalone';
+  const standaloneRulesPress = isStandalone ? onRulesPress : undefined;
+  const outcomeRulesPress = isStandalone && !game ? undefined : onRulesPress;
+
+  switch (card.marketType) {
+    case PREDICT_MARKET_TYPES.SPREAD:
+      return (
+        <SpreadMarketGroupCard
+          {...groupProps}
+          title={
+            isStandalone ? strings('predict.market_groups.spread') : undefined
+          }
+          game={game}
+          onRulesPress={standaloneRulesPress}
+          onOutcomeRulesPress={outcomeRulesPress}
+        />
+      );
+    case PREDICT_MARKET_TYPES.TOTAL:
+      return (
+        <TotalMarketGroupCard
+          {...groupProps}
+          title={
+            isStandalone
+              ? strings('predict.market_groups.total_points')
+              : undefined
+          }
+          onRulesPress={standaloneRulesPress}
+          onOutcomeRulesPress={outcomeRulesPress}
+        />
+      );
+    case PREDICT_MARKET_TYPES.THRESHOLD:
+      return (
+        <ThresholdMarketGroupCard {...groupProps} onRulesPress={onRulesPress} />
+      );
+    case PREDICT_MARKET_TYPES.TEAM_TOTAL:
+      return (
+        <TotalMarketGroupCard
+          {...groupProps}
+          title={getTeamTotalTitle(card.markets, game)}
+          onOutcomeRulesPress={onRulesPress}
+        />
+      );
+    default:
+      return (
+        <UnknownLineCards
+          marketType={card.marketType}
+          markets={card.markets}
+          onOrder={onOrder}
+          onRulesPress={onRulesPress}
+        />
+      );
+  }
+};
+
 /**
  * Renders each projected card with the component for its group's shape.
- * Game Lines rules open from Outcome labels; a team total's title names the
- * Team but stays inert. A threshold picker opens rules from its title.
+ * Inside a section, spread and total pickers omit their title and open rules
+ * from Outcome labels; standalone pickers carry their own title and rules
+ * action. A team total's title names the Team but stays inert. A threshold
+ * picker opens rules from its title.
  */
 export const EventMarketLayoutCard = React.memo(
   ({
     card,
+    presentation = 'section',
     game,
     logoVariant,
     selectedMarketId,
     onSelectMarket,
     onOrder,
     onRulesPress,
-  }: EventMarketLayoutCardProps): React.ReactElement => {
+  }: EventMarketLayoutCardProps): React.ReactElement | null => {
     if (card.type === 'standard') {
       return (
         <MarketStandardCard
@@ -235,58 +337,16 @@ export const EventMarketLayoutCard = React.memo(
       );
     }
 
-    const selectedMarket =
-      card.markets.find((market) => market.id === selectedMarketId) ??
-      card.markets[0];
-    const groupProps = {
-      groupKey: card.key,
-      markets: card.markets,
-      selectedMarket,
-      onSelectMarket: (marketId: PredictMarket['id']): void =>
-        onSelectMarket(card.key, marketId),
-      onOrder,
-    };
-
-    switch (card.marketType) {
-      case PREDICT_MARKET_TYPES.SPREAD:
-        return (
-          <SpreadMarketGroupCard
-            {...groupProps}
-            game={game}
-            onOutcomeRulesPress={onRulesPress}
-          />
-        );
-      case PREDICT_MARKET_TYPES.TOTAL:
-        return (
-          <TotalMarketGroupCard
-            {...groupProps}
-            onOutcomeRulesPress={onRulesPress}
-          />
-        );
-      case PREDICT_MARKET_TYPES.THRESHOLD:
-        return (
-          <ThresholdMarketGroupCard
-            {...groupProps}
-            onRulesPress={onRulesPress}
-          />
-        );
-      case PREDICT_MARKET_TYPES.TEAM_TOTAL:
-        return (
-          <TotalMarketGroupCard
-            {...groupProps}
-            title={getTeamTotalTitle(card.markets, game)}
-            onOutcomeRulesPress={onRulesPress}
-          />
-        );
-      default:
-        return (
-          <UnknownLineCards
-            marketType={card.marketType}
-            markets={card.markets}
-            onOrder={onOrder}
-            onRulesPress={onRulesPress}
-          />
-        );
-    }
+    return (
+      <LinePickerCard
+        card={card}
+        presentation={presentation}
+        game={game}
+        selectedMarketId={selectedMarketId}
+        onSelectMarket={onSelectMarket}
+        onOrder={onOrder}
+        onRulesPress={onRulesPress}
+      />
+    );
   },
 );

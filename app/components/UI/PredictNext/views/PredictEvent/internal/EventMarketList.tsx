@@ -20,14 +20,8 @@ import { useNetworkTier } from '../../../../../../hooks/useNetworkTier';
 import { selectPrivacyMode } from '../../../../../../selectors/preferencesController';
 import { getHardwareTier } from '../../../../../../util/deviceCapability';
 import { strings } from '../../../../../../../locales/i18n';
-import { PREDICT_MARKET_TYPES } from '../../../constants';
 import { getEventGame, getEventTeamLogoVariant } from '../../../events/game';
-import {
-  MarketList,
-  MarketStandardCard,
-  SpreadMarketGroupCard,
-  TotalMarketGroupCard,
-} from '../../../events/markets';
+import { MarketList } from '../../../events/markets';
 import type {
   PredictEvent,
   PredictMarket,
@@ -38,11 +32,6 @@ import {
   EventPositionCard,
   type EventPositionCardTestIds,
 } from './EventPositionCard';
-import {
-  createMarketGroupProjection,
-  refreshMarketGroupProjection,
-  type MarketGroupProjection,
-} from './createMarketGroupProjection';
 import {
   createMarketLayoutProjection,
   refreshMarketLayoutProjection,
@@ -189,7 +178,7 @@ interface PositionRow {
   market?: PredictMarket;
   testIds: EventPositionCardTestIds;
 }
-type ContentRow = MarketGroupProjection | SectionRow | PositionRow;
+type ContentRow = MarketLayoutCard | SectionRow | PositionRow;
 
 const areContentRowsEqual = (
   previous: ContentRow,
@@ -276,7 +265,7 @@ interface MarketTab {
   label: string;
   testID: string;
   sections: readonly SectionEntry[];
-  flatRows: readonly MarketGroupProjection[];
+  standaloneCards: readonly MarketLayoutCard[];
 }
 
 const getRowKey = (row: ContentRow): string => {
@@ -297,9 +286,9 @@ const getRowKey = (row: ContentRow): string => {
   if (row.type === 'sectionViewAll') {
     return `markets:view-all:${row.stateKey}`;
   }
-  return row.type === 'group'
-    ? `markets:group:${row.key}`
-    : `markets:market:${row.market.id}`;
+  return row.type === 'standard'
+    ? `markets:market:${row.market.id}`
+    : `markets:group:${row.key}`;
 };
 
 /**
@@ -316,14 +305,9 @@ const getRowMarketIds = (
     case 'sectionCard':
       return getLayoutCardMarketIds(row.card, selectedMarketIds[row.card.key]);
     case 'standard':
-      return [row.market.id];
-    case 'group': {
-      const selectedMarket =
-        row.markets.find(
-          (market) => market.id === selectedMarketIds[row.key],
-        ) ?? row.markets[0];
-      return selectedMarket ? [selectedMarket.id] : [];
-    }
+    case 'choice':
+    case 'marketSelector':
+      return getLayoutCardMarketIds(row, selectedMarketIds[row.key]);
     default:
       return [];
   }
@@ -403,15 +387,14 @@ const getAnalyticsTabId = (tabKey: string | undefined): string | undefined =>
 
 /**
  * One tab per layout tab, with its sections; Markets without layout follow
- * the first tab's sections. Without layout, one Markets tab of flat rows.
+ * the first tab's sections. Without layout, one Markets tab of standalone cards.
  */
 const toMarketTabs = (
   event: PredictEvent,
-  { tabs }: MarketLayoutProjection,
-  flatRows: readonly MarketGroupProjection[],
+  { tabs, remainingCards }: MarketLayoutProjection,
 ): MarketTab[] => {
   if (tabs.length === 0) {
-    return flatRows.length === 0
+    return remainingCards.length === 0
       ? []
       : [
           {
@@ -423,7 +406,7 @@ const toMarketTabs = (
             ),
             testID: EventMarketListTestIds.MARKETS_TAB,
             sections: [],
-            flatRows,
+            standaloneCards: remainingCards,
           },
         ];
   }
@@ -437,7 +420,7 @@ const toMarketTabs = (
       section,
       index,
     })),
-    flatRows: tabIndex === 0 ? flatRows : [],
+    standaloneCards: tabIndex === 0 ? remainingCards : [],
   }));
 };
 
@@ -450,7 +433,6 @@ const useMarketTabs = (event: PredictEvent): MarketTab[] => {
   const cacheRef = useRef<{
     markets: readonly PredictMarket[];
     projection: MarketLayoutProjection;
-    flatRows: readonly MarketGroupProjection[];
     isGame: boolean;
     sportId?: string;
     tabs: MarketTab[];
@@ -465,31 +447,17 @@ const useMarketTabs = (event: PredictEvent): MarketTab[] => {
           event.markets,
         )
       : createMarketLayoutProjection(event.markets);
-    const flatRows =
-      cached === null
-        ? createMarketGroupProjection(projection.remainingMarkets)
-        : cached.projection.remainingMarkets === projection.remainingMarkets
-          ? cached.flatRows
-          : refreshMarketGroupProjection(
-              cached.projection.remainingMarkets,
-              cached.flatRows,
-              projection.remainingMarkets,
-            );
     const isGame = Boolean(getEventGame(event));
     const sportId = event.sports?.sport.id;
     const reuseTabs =
       cached?.projection === projection &&
-      cached?.flatRows === flatRows &&
       cached?.isGame === isGame &&
       cached?.sportId === sportId;
     const tabs =
-      reuseTabs && cached
-        ? cached.tabs
-        : toMarketTabs(event, projection, flatRows);
+      reuseTabs && cached ? cached.tabs : toMarketTabs(event, projection);
     cacheRef.current = {
       markets: event.markets,
       projection,
-      flatRows,
       isGame,
       sportId,
       tabs,
@@ -650,7 +618,7 @@ const EventMarketListContent = ({
                 expandedSections,
               }),
             ),
-            ...tab.flatRows,
+            ...tab.standaloneCards,
           ]
         : [];
     }
@@ -768,27 +736,6 @@ const EventMarketListContent = ({
     },
     [],
   );
-  // One callback per group, stable across quotes, so a line picker whose
-  // Markets did not change can skip rendering.
-  const selectMarketByGroupRef = useRef(
-    new Map<string, (marketId: PredictMarket['id']) => void>(),
-  );
-  const handleGroupMarketSelectRef = useRef(handleGroupMarketSelect);
-  handleGroupMarketSelectRef.current = handleGroupMarketSelect;
-  const onSelectMarketInGroup = useCallback(
-    (groupKey: string): ((marketId: PredictMarket['id']) => void) => {
-      const existing = selectMarketByGroupRef.current.get(groupKey);
-      if (existing) {
-        return existing;
-      }
-      const selectMarket = (marketId: PredictMarket['id']): void => {
-        handleGroupMarketSelectRef.current(groupKey, marketId);
-      };
-      selectMarketByGroupRef.current.set(groupKey, selectMarket);
-      return selectMarket;
-    },
-    [],
-  );
   const handleSectionToggle = useCallback(
     (stateKey: string, open: boolean): void => {
       trackInteractionRef.current(
@@ -868,8 +815,26 @@ const EventMarketListContent = ({
         );
       }
 
-      if (projection.type === 'sectionCard') {
-        const { card } = projection;
+      const isSectionCard = projection.type === 'sectionCard';
+      const card = isSectionCard ? projection.card : projection;
+      const cardElement = (
+        <EventMarketLayoutCard
+          card={card}
+          presentation={isSectionCard ? 'section' : 'standalone'}
+          game={game}
+          logoVariant={logoVariant}
+          selectedMarketId={
+            card.type === 'marketSelector'
+              ? selectedMarketIds[card.key]
+              : undefined
+          }
+          onSelectMarket={handleGroupMarketSelect}
+          onOrder={onOrder}
+          onRulesPress={onRulesPress}
+        />
+      );
+
+      if (isSectionCard) {
         // A card can render several standard cards; gap spaces them.
         return (
           <Box
@@ -879,63 +844,12 @@ const EventMarketListContent = ({
               card.key,
             )}
           >
-            <EventMarketLayoutCard
-              card={card}
-              game={game}
-              logoVariant={logoVariant}
-              selectedMarketId={
-                card.type === 'standard'
-                  ? undefined
-                  : selectedMarketIds[card.key]
-              }
-              onSelectMarket={handleGroupMarketSelect}
-              onOrder={onOrder}
-              onRulesPress={onRulesPress}
-            />
+            {cardElement}
           </Box>
         );
       }
 
-      if (projection.type === 'standard') {
-        return (
-          <MarketStandardCard
-            market={projection.market}
-            onOrder={onOrder}
-            onRulesPress={onRulesPress}
-          />
-        );
-      }
-
-      const selectedMarket =
-        projection.markets.find(
-          (market) => market.id === selectedMarketIds[projection.key],
-        ) ?? projection.markets[0];
-      if (!selectedMarket) {
-        return null;
-      }
-
-      const groupProps = {
-        groupKey: projection.key,
-        markets: projection.markets,
-        selectedMarket,
-        onSelectMarket: onSelectMarketInGroup(projection.key),
-        onOrder,
-        onRulesPress,
-        onOutcomeRulesPress: game ? onRulesPress : undefined,
-      };
-
-      return projection.marketType === PREDICT_MARKET_TYPES.TOTAL ? (
-        <TotalMarketGroupCard
-          {...groupProps}
-          title={strings('predict.market_groups.total_points')}
-        />
-      ) : (
-        <SpreadMarketGroupCard
-          {...groupProps}
-          title={strings('predict.market_groups.spread')}
-          game={game}
-        />
-      );
+      return cardElement;
     },
     [
       game,
@@ -946,7 +860,6 @@ const EventMarketListContent = ({
       logoVariant,
       onOrder,
       onRulesPress,
-      onSelectMarketInGroup,
       selectedMarketIds,
       sportId,
     ],

@@ -20,6 +20,7 @@ import type { MarketLayoutCard } from './createMarketLayoutProjection';
 import {
   EventMarketLayoutCard,
   getLayoutCardMarketIds,
+  type EventMarketCardPresentation,
 } from './EventMarketLayoutCard';
 
 jest.mock('../../../../../../core/SDKConnect/utils/DevLogger', () => ({
@@ -92,9 +93,14 @@ const lines = (
 const renderCard = (
   card: MarketLayoutCard,
   {
+    presentation,
     withGame = true,
     selectedMarketId,
-  }: { withGame?: boolean; selectedMarketId?: string } = {},
+  }: {
+    presentation?: EventMarketCardPresentation;
+    withGame?: boolean;
+    selectedMarketId?: string;
+  } = {},
 ) => {
   const props = {
     onSelectMarket: jest.fn(),
@@ -104,6 +110,7 @@ const renderCard = (
   render(
     <EventMarketLayoutCard
       card={card}
+      presentation={presentation}
       game={withGame ? game : undefined}
       selectedMarketId={selectedMarketId as PredictEntityId | undefined}
       {...props}
@@ -254,6 +261,51 @@ describe('EventMarketLayoutCard', () => {
   });
 
   it.each([
+    ['spread', 'spreads', strings('predict.market_groups.spread')],
+    ['total', 'totals', strings('predict.market_groups.total_points')],
+  ])(
+    'renders a standalone %s line picker with its title and title rules action',
+    (type, key, expectedTitle) => {
+      const { onRulesPress } = renderCard(lines(key, type), {
+        presentation: 'standalone',
+        selectedMarketId: 'over-2',
+      });
+
+      const title = screen.getByTestId(MarketGroupCardTestIds.title(key));
+      expect(title).toHaveTextContent(expectedTitle);
+
+      fireEvent.press(title);
+      expect(onRulesPress).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'over-2' }),
+      );
+    },
+  );
+
+  it('opens rules from Outcome labels on a standalone picker only when the Event is a Game', () => {
+    const withoutGame = renderCard(lines('totals', 'total'), {
+      presentation: 'standalone',
+      withGame: false,
+    });
+    fireEvent.press(
+      screen.getByTestId(MarketGroupCardTestIds.label('totals', 'over', 'yes')),
+    );
+    expect(withoutGame.onRulesPress).not.toHaveBeenCalled();
+
+    const withGame = renderCard(lines('spreads', 'spread', 'away'), {
+      presentation: 'standalone',
+      withGame: true,
+    });
+    fireEvent.press(
+      screen.getByTestId(
+        MarketGroupCardTestIds.label('spreads', 'over', 'yes'),
+      ),
+    );
+    expect(withGame.onRulesPress).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'over' }),
+    );
+  });
+
+  it.each([
     ['away', game.awayTeam.name],
     ['home', game.homeTeam.name],
   ] as const)(
@@ -364,6 +416,19 @@ describe('EventMarketLayoutCard', () => {
     expect(
       screen.getByTestId(MarketGroupCardTestIds.option('totals', 'over')),
     ).toHaveProp('accessibilityState', { selected: true });
+  });
+
+  it('renders nothing for a line picker with no Markets', () => {
+    renderCard({
+      type: 'marketSelector',
+      key: 'empty',
+      marketType: 'total',
+      markets: [],
+    });
+
+    expect(
+      screen.queryByTestId(MarketGroupCardTestIds.card('empty')),
+    ).not.toBeOnTheScreen();
   });
 
   it('renders lines of an unknown market type as standard cards and warns in development', () => {

@@ -57,11 +57,7 @@ import RulesBottomSheet from './internal/RulesBottomSheet';
 import { EventMarketList } from './internal/EventMarketList';
 import { EventScreenChrome } from './internal/EventScreenChrome';
 import { UpDownEventContent } from './internal/upDown/UpDownEventContent';
-import {
-  createMarketGroupProjection,
-  refreshMarketGroupProjection,
-  type MarketGroupProjection,
-} from './internal/createMarketGroupProjection';
+import { getFirstProjectedMarket } from './internal/createMarketLayoutProjection';
 import { usePredictNextEventShare } from './internal/usePredictNextEventShare';
 import { markPredictEventViewed } from '../../analytics/predictSession';
 import { PredictEventScreenTestIds } from './PredictEventScreen.testIds';
@@ -84,20 +80,8 @@ const NO_MARKETS: readonly PredictMarket[] = [];
  * The single Market the header charts when there is neither a Game chart nor
  * a top-Markets chart: the first moneyline, else the first listed Market.
  */
-const getHistoryMarket = (
-  event: PredictEvent,
-  marketProjection: readonly MarketGroupProjection[],
-): PredictMarket | undefined => {
-  const firstProjectedMarket =
-    marketProjection[0]?.type === 'group'
-      ? marketProjection[0].markets[0]
-      : marketProjection[0]?.market;
-  return (
-    getGameMoneylineMarkets(event)[0] ??
-    firstProjectedMarket ??
-    event.markets[0]
-  );
-};
+const getHistoryMarket = (event: PredictEvent): PredictMarket | undefined =>
+  getGameMoneylineMarkets(event)[0] ?? getFirstProjectedMarket(event.markets);
 
 /**
  * Market ids the header chart prices, following the same choice as
@@ -122,10 +106,7 @@ const getChartMarketIds = (
   if (!game && event.markets.length > 1) {
     return topChartMarketIds;
   }
-  const historyMarket = getHistoryMarket(
-    event,
-    createMarketGroupProjection(event.markets),
-  );
+  const historyMarket = getHistoryMarket(event);
   return historyMarket ? [historyMarket.id] : NO_MARKET_IDS;
 };
 
@@ -276,17 +257,18 @@ const StandardEventContent = ({
   }>();
   const topChartMarketIds =
     topChart?.eventId === restEvent.id ? topChart?.marketIds : undefined;
+  const chartMarketIds = useMemo(
+    () => getChartMarketIds(restEvent, topChartMarketIds ?? NO_MARKET_IDS),
+    [restEvent, topChartMarketIds],
+  );
   // Live prices follow what is on screen: the chart's Markets and the list's,
   // never the whole Event, so a full Game stays under the connection cap.
   const marketScope = useMemo<LiveMarketWatchScope>(
     () => ({
       type: 'visible',
-      marketIds: [
-        ...getChartMarketIds(restEvent, topChartMarketIds ?? NO_MARKET_IDS),
-        ...listMarketIds,
-      ],
+      marketIds: [...chartMarketIds, ...listMarketIds],
     }),
-    [listMarketIds, restEvent, topChartMarketIds],
+    [chartMarketIds, listMarketIds],
   );
   const event =
     useEventWithLiveData(venueId, restEvent, { marketScope }) ?? restEvent;
@@ -339,22 +321,6 @@ const StandardEventContent = ({
     prevWinnerQuotesRef.current = next;
     return next;
   }, [event]);
-  const marketGroupCache = useRef<{
-    markets: readonly PredictMarket[];
-    projection: readonly MarketGroupProjection[];
-  } | null>(null);
-  const liveMarkets = event.markets;
-  // The header only needs which Market to chart. Reuse the grouping across
-  // quotes and swap in the quoted Market instead of regrouping the Event.
-  const marketProjection = useMemo(() => {
-    const markets = liveMarkets;
-    const cached = marketGroupCache.current;
-    const projection = cached
-      ? refreshMarketGroupProjection(cached.markets, cached.projection, markets)
-      : createMarketGroupProjection(markets);
-    marketGroupCache.current = { markets, projection };
-    return projection;
-  }, [liveMarkets]);
   useEffect(() => {
     setRulesTarget(null);
   }, [event.id]);
@@ -396,7 +362,20 @@ const StandardEventContent = ({
   const eventRules = event.rules?.trim();
   const onEventRulesPress = eventRules ? handleEventRulesPress : undefined;
   const isGameEvent = Boolean(getEventGame(event));
-  const historyMarket = getHistoryMarket(event, marketProjection);
+  const needsHistoryMarket = isGameEvent
+    ? !winnerQuotes
+    : event.markets.length <= 1;
+  // Live quotes keep Market identity, order, layout, and group untouched, so
+  // picking the charted Market id from the REST Event avoids re-projecting on
+  // every quote or Game tick.
+  const historyMarketId = useMemo(
+    () => (needsHistoryMarket ? getHistoryMarket(restEvent)?.id : undefined),
+    [needsHistoryMarket, restEvent],
+  );
+  const historyMarket =
+    historyMarketId === undefined
+      ? undefined
+      : event.markets.find((market) => market.id === historyMarketId);
   const rulesMarket =
     rulesTarget?.type === 'market'
       ? event.markets.find((market) => market.id === rulesTarget.marketId)
