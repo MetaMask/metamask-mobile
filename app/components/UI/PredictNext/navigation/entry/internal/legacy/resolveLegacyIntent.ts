@@ -8,7 +8,10 @@ import type {
 import type { PredictRootScreenParamList } from '../../../appRoutes';
 import { isPredictTabKey } from '../../../../../Predict/constants/feedTabs';
 import { resolvePredictFeedConfig } from '../../../../../Predict/constants/feedConfig';
-import type { PredictHomeCategoriesConfig } from '../../../../../Predict/types/flags';
+import type {
+  PredictHomeCategoriesConfig,
+  PredictSportsFeedConfig,
+} from '../../../../../Predict/types/flags';
 import { readPredictEventRef } from '../../eventRef';
 import type {
   PredictEntryPoint,
@@ -61,6 +64,7 @@ const legacyScreen = <TScreen extends keyof PredictStackParamList>(
  */
 export interface LegacyLinkFeedContext {
   homeRedesignEnabled: boolean;
+  sportsFeedConfig?: PredictSportsFeedConfig;
   homeCategories?: PredictHomeCategoriesConfig;
 }
 
@@ -116,6 +120,28 @@ export const resolveLegacyIntent = (
           ? { transactionActiveAbTests: intent.transactionActiveAbTests }
           : {}),
       });
+    case 'sport': {
+      // Catalog sport ids double as legacy sports tab ids.
+      const { id } = intent.sport;
+      if (
+        linkFeeds.homeRedesignEnabled &&
+        id !== 'all' &&
+        resolvePredictFeedConfig(
+          'sports',
+          linkFeeds.sportsFeedConfig,
+        )?.tabs.some((tab) => tab.id === id)
+      ) {
+        return legacyScreen(Routes.PREDICT.FEED, {
+          feedId: 'sports',
+          initialTabId: id,
+          ...withEntryPoint(intent.entryPoint),
+        });
+      }
+      return legacyScreen(
+        Routes.PREDICT.MARKET_LIST,
+        withEntryPoint(intent.entryPoint),
+      );
+    }
     case 'feed':
       return legacyScreen(Routes.PREDICT.MARKET_LIST, {
         ...withEntryPoint(intent.entryPoint),
