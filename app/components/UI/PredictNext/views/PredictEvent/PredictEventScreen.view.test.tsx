@@ -25,7 +25,7 @@ import { renderPredictEventScreen } from '../../../../../../tests/component-view
 import Engine from '../../../../../core/Engine';
 import { AppThemeKey, type Theme } from '../../../../../util/theme/models';
 import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
-import { focusManager } from '@tanstack/react-query';
+import { focusManager, onlineManager } from '@tanstack/react-query';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import {
@@ -74,6 +74,8 @@ import {
 import { EVENT_LIST_LIVE_MARKET_BUDGET } from './internal/EventMarketList';
 // eslint-disable-next-line import-x/no-namespace -- spy on the named `GameEventHeader` export
 import * as EventHeaders from './internal/EventHeaders';
+// eslint-disable-next-line import-x/no-namespace -- spy on named `endTrace` export
+import * as Trace from '../../../../../util/trace';
 import { TOP_CHART_MARKET_LIMIT } from './internal/selectTopChartMarkets';
 import {
   buildPredictEventShareUrl,
@@ -412,6 +414,7 @@ describe('PredictEventScreen', () => {
 
   afterEach(() => {
     focusManager.setFocused(undefined);
+    onlineManager.setOnline(true);
     netInfoMock.__resetMockNetInfo();
   });
 
@@ -4257,6 +4260,63 @@ describe('PredictEventScreen', () => {
       expect(
         view.queryByTestId(EventMarketListTestIds.POSITIONS_TAB),
       ).not.toBeOnTheScreen();
+    });
+  });
+
+  describe('screen performance trace', () => {
+    let endTraceSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      endTraceSpy = jest.spyOn(Trace, 'endTrace');
+    });
+
+    afterEach(() => {
+      endTraceSpy.mockRestore();
+    });
+
+    it('ends PredictNextEventView with settled Event attributes once loaded', async () => {
+      configurePredictNextFeeds({
+        details: [createEvent()],
+      });
+
+      const view = renderPredictEventScreen(routeParams);
+      await view.findByTestId(PredictEventScreenTestIds.STANDARD_HEADER);
+
+      await waitFor(() =>
+        expect(endTraceSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            name: Trace.TraceName.PredictNextEventView,
+            data: {
+              hasEvent: true,
+              error: false,
+              marketCount: 1,
+              isUpDown: false,
+              success: true,
+            },
+          }),
+        ),
+      );
+    });
+
+    it('keeps PredictNextEventView open while the first Event read is paused offline', async () => {
+      onlineManager.setOnline(false);
+      configurePredictNextFeeds({
+        details: [createEvent()],
+      });
+
+      const view = renderPredictEventScreen(routeParams);
+
+      await waitFor(() =>
+        expect(
+          view.getByTestId(PredictEventScreenTestIds.LOADING),
+        ).toBeOnTheScreen(),
+      );
+      expect(endTraceSpy).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: Trace.TraceName.PredictNextEventView,
+          data: expect.objectContaining({ success: true }),
+        }),
+      );
     });
   });
 });

@@ -521,7 +521,7 @@ const PredictEventRoute = (): React.ReactElement => {
   const upDownWindow = useEventWindow(query.data);
   usePredictNextMeasurement({
     traceName: TraceName.PredictNextEventView,
-    conditions: [!query.isLoading],
+    conditions: [!query.isPending],
     debugContext: {
       hasEvent: Boolean(query.data),
       error: query.isError,
