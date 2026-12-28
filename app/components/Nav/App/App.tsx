@@ -1494,7 +1494,7 @@ const App: React.FC = () => {
         {__DEV__ && <AgentStepHud />}
         <ControllerEventToastBridge registrations={toastRegistrations} />
         <PostTradeShareBottomSheet />
-        <ProfilerManager />
+        <ProfilerManager enabled />
         {/* Dev/QA-only visual inspector — no-op unless DESIGNER_MODE=true (see docs/designer-mode.md) */}
         <DesignerModeOverlay />
         <AppShellEffects />
