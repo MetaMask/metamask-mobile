@@ -3,6 +3,7 @@ import {
   type PredictEntryActions,
 } from '../../../../UI/PredictNext';
 import {
+  navigateToExploreSport,
   navigateToExplorePredictionsList,
   navigateToPredictionsList,
 } from './predictionsNavigation';
@@ -98,6 +99,34 @@ describe('navigateToPredictionsList', () => {
     expect(openPredict).toHaveBeenCalledWith({
       type: 'feed',
       category: 'trending',
+      entryPoint: PredictEventValues.ENTRY_POINT.EXPLORE,
+    });
+  });
+});
+
+describe('navigateToExploreSport', () => {
+  it('attributes a sport entry to Explore', () => {
+    const openPredict = createOpenPredict();
+    const sport = { id: 'tennis' };
+
+    navigateToExploreSport(openPredict, sport);
+
+    expect(openPredict).toHaveBeenCalledWith({
+      type: 'sport',
+      sport,
+      entryPoint: PredictEventValues.ENTRY_POINT.EXPLORE,
+    });
+  });
+
+  it('forwards the sport screen reference', () => {
+    const openPredict = createOpenPredict();
+    const sport = { id: 'football', screen: 'sports-football-nfl' };
+
+    navigateToExploreSport(openPredict, sport);
+
+    expect(openPredict).toHaveBeenCalledWith({
+      type: 'sport',
+      sport,
       entryPoint: PredictEventValues.ENTRY_POINT.EXPLORE,
     });
   });
