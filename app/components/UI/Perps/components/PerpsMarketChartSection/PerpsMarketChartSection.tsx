@@ -61,6 +61,7 @@ import PerpsOHLCVBar from '../PerpsOHLCVBar';
 import PerpsPriceDeviationWarning from '../PerpsPriceDeviationWarning';
 import { type OhlcData } from '../TradingViewChart';
 import PerpsMarketSummary from '../PerpsMarketSummary';
+import { usePerpsMarketChartPrice } from '../PerpsMarketChartPrice';
 
 // Section stays 344px (Figma): 288 chart + 32 nav row + 8 gap + 16 padding.
 const CHART_HEIGHT = 288;
@@ -130,7 +131,7 @@ export interface PerpsMarketChartSectionProps {
    * Parent-owned display price (`usePerpsSyncedChartPrice`), same value as
    * the compact header. Shown in the summary and chart current-price line.
    */
-  currentPrice: number;
+  currentPrice?: number;
   /** Forwards Advanced Chart latest-bar close into `usePerpsSyncedChartPrice`. */
   onLatestPriceChange?: (price: number | undefined) => void;
   /**
@@ -176,8 +177,8 @@ const PerpsMarketChartSection = ({
   onCandlePeriodChange,
   onMorePress,
   onChartError,
-  currentPrice,
-  onLatestPriceChange,
+  currentPrice: currentPriceOverride,
+  onLatestPriceChange: onLatestPriceChangeOverride,
   onResolvedStateChange,
   onFreshDelivery,
   marketId: marketIdProp,
@@ -185,6 +186,11 @@ const PerpsMarketChartSection = ({
   summaryHeader,
   onSummaryLayout,
 }: PerpsMarketChartSectionProps) => {
+  const chartPrice = usePerpsMarketChartPrice();
+  const currentPrice =
+    currentPriceOverride ?? chartPrice?.syncedChartCurrentPrice ?? 0;
+  const onLatestPriceChange =
+    onLatestPriceChangeOverride ?? chartPrice?.setAdvancedChartCurrentPrice;
   const { track } = usePerpsEventTracking();
   const { playSelection } = useHaptics();
   const { isChartExpanded: isChartExpandedPreference, setChartExpanded } =

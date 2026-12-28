@@ -3971,6 +3971,14 @@ describe('PerpsMarketDetailsView', () => {
     });
 
     it('gives the stop loss prompt the venue mark price, not the oracle price', () => {
+      mockUseHasExistingPosition.mockReturnValue({
+        hasPosition: true,
+        isLoading: false,
+        error: null,
+        existingPosition: marginTestPosition,
+        refreshPosition: jest.fn(),
+        positionOpenedTimestamp: undefined,
+      });
       mockUsePerpsLivePrices.mockReturnValue({
         BTC: { price: '45000', markPrice: '45100', oraclePrice: '44900' },
       });
