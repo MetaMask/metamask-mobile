@@ -27,11 +27,9 @@ import {
   Linking,
   View,
   type LayoutChangeEvent,
-  type NativeScrollEvent,
   type ScrollView,
 } from 'react-native';
 import { useAnimatedScrollHandler } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
 import {
   type PerpsProviderType,
   PerpsMode,
@@ -83,7 +81,7 @@ import PerpsMoreSection, {
 } from '../../components/PerpsMoreSection';
 import PerpsNotificationTooltip from '../../components/PerpsNotificationTooltip';
 import PerpsOICapWarning from '../../components/PerpsOICapWarning';
-import PerpsPositionCard from '../../components/PerpsPositionCard';
+import PerpsMarketLivePositionCard from './PerpsMarketLivePositionCard';
 import PerpsRelatedMarkets from '../../components/PerpsRelatedMarkets';
 import PerpsHomeSection from '../../components/PerpsHomeSection/PerpsHomeSection';
 import PerpsHomeSectionList from '../../components/PerpsHomeSectionList';
@@ -107,7 +105,7 @@ import PerpsTradeOnRow from '../../components/PerpsTradeOnSheet/PerpsTradeOnRow'
 import PerpsTradeOnSheet from '../../components/PerpsTradeOnSheet/PerpsTradeOnSheet';
 import { PERPS_TRADE_ON_INTERACTION } from '../../constants/perpsAnalytics';
 import PerpsServiceInterruptionBanner from '../../components/PerpsServiceInterruptionBanner';
-import PerpsStopLossPromptBanner from '../../components/PerpsStopLossPromptBanner';
+import PerpsMarketLiveStopLossPrompt from './PerpsMarketLiveStopLossPrompt';
 import PerpsOtherExchangePositionBanner from '../../components/PerpsOtherExchangePositionBanner';
 import { usePerpsOtherVenueMarket } from '../../hooks/usePerpsOtherVenueMarket';
 import { useOtherExchangePositionBannerDismissal } from '../../hooks/useOtherExchangePositionBannerDismissal';
@@ -145,7 +143,6 @@ import {
   usePerpsLiveAvailableToTrade,
 } from '../../hooks/stream/usePerpsLiveAvailableToTrade';
 import { usePerpsLiveAccount, usePerpsLiveOrders } from '../../hooks/stream';
-import { usePerpsMarketPrice } from '../../hooks/usePerpsMarketPrice';
 import { useHasExistingPosition } from '../../hooks/useHasExistingPosition';
 import { useIsPriceDeviatedAboveThreshold } from '../../hooks/useIsPriceDeviatedAboveThreshold';
 import {
@@ -160,18 +157,16 @@ import { usePerpsMarketStats } from '../../hooks/usePerpsMarketStats';
 import { usePerpsMarketContext } from '../../hooks/usePerpsMarketContext';
 import { usePerpsMeasurement } from '../../hooks/usePerpsMeasurement';
 import { usePerpsPrewarmDepositOrder } from '../../hooks/usePerpsPrewarmDepositOrder';
-import { usePerpsMarketDetailLiveMeasurement } from '../../hooks/usePerpsMarketDetailLiveMeasurement';
+import { PerpsMarketDetailMeasurement } from '../../components/PerpsMarketChartPrice/PerpsMarketDetailMeasurement';
 import {
   PERPS_MARKET_DETAIL_SECTION,
   type PerpsMarketDetailSectionState,
-  usePerpsMarketDetailSession,
 } from '../../hooks/usePerpsMarketDetailSession';
-import { usePerpsSyncedChartPrice } from '../../hooks/usePerpsSyncedChartPrice';
+import { PerpsMarketChartPriceProvider } from '../../components/PerpsMarketChartPrice';
 import { usePerpsOICap } from '../../hooks/usePerpsOICap';
 import { usePerpsSharePosition } from '../../hooks/usePerpsSharePosition';
 import { PERPS_SHARE_POSITION_SOURCE } from '../PerpsSharePositionView/PerpsSharePositionView.constants';
 import { usePerpsTPSLUpdate } from '../../hooks/usePerpsTPSLUpdate';
-import { useStopLossPrompt } from '../../hooks/useStopLossPrompt';
 import usePerpsToasts from '../../hooks/usePerpsToasts';
 import { PERPS_CONFIGURED_CHART_LIBRARY } from '../../utils/chartAnalytics';
 import {
@@ -486,16 +481,10 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   const [selectedTooltip, setSelectedTooltip] =
     useState<PerpsTooltipContentKey | null>(null);
 
-  // Stop loss prompt banner state - for loading/success when setting stop loss via banner
-  const [isSettingStopLoss, setIsSettingStopLoss] = useState(false);
-  const [isStopLossSuccess, setIsStopLossSuccess] = useState(false);
-  // Preserve banner variant during success fade-out (hook's variant becomes null after SL is set)
-  const preservedBannerVariantRef = useRef<'stop_loss' | 'add_margin' | null>(
-    null,
-  );
   // Track current market symbol for staleness checks in async callbacks
   // Using a ref allows reading the CURRENT value at execution time, not closure-captured value
-  const currentMarketSymbolRef = useRef<string | undefined>(market?.symbol);
+  const currentMarketKey = `${market?.symbol ?? ''}|${market?.providerId ?? ''}`;
+  const currentMarketKeyRef = useRef(currentMarketKey);
   // Track current position for callbacks that are stored (e.g., route params) and called later
   // This prevents stale closure issues where the captured position is outdated
   // Initialized to null, will be updated via useEffect when existingPosition is available
@@ -575,10 +564,9 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     backFallback: 'home',
   });
 
-  // Keep current market symbol ref in sync for staleness checks in async callbacks
   useEffect(() => {
-    currentMarketSymbolRef.current = market?.symbol;
-  }, [market?.symbol]);
+    currentMarketKeyRef.current = currentMarketKey;
+  }, [currentMarketKey]);
 
   // Auto-scroll to top when navigating to a different market (e.g. related markets)
   useEffect(() => {
@@ -607,37 +595,12 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     [setTitleSectionHeight],
   );
 
-  const handleAboutScrollEvent = useCallback(
-    (scrollY: number, viewportHeight: number) => {
-      handleAboutScroll({
-        nativeEvent: {
-          contentOffset: { x: 0, y: scrollY },
-          layoutMeasurement: { width: 0, height: viewportHeight },
-        } as NativeScrollEvent,
-      });
-    },
-    [handleAboutScroll],
-  );
-
-  const handleAboutScrollEventRef = useRef(handleAboutScrollEvent);
-  handleAboutScrollEventRef.current = handleAboutScrollEvent;
-  const scheduleAboutScrollOnRN = useCallback(
-    (scrollY: number, viewportHeight: number) => {
-      handleAboutScrollEventRef.current(scrollY, viewportHeight);
-    },
-    [],
-  );
-
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: (event) => {
       'worklet';
       // eslint-disable-next-line react-compiler/react-compiler -- Reanimated shared values are intentionally mutated from worklets.
       scrollYShared.value = event.contentOffset.y;
-      scheduleOnRN(
-        scheduleAboutScrollOnRN,
-        event.contentOffset.y,
-        event.layoutMeasurement.height,
-      );
+      handleAboutScroll(event);
     },
   });
 
@@ -686,12 +649,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       }),
     [openOrders],
   );
-
-  // Mark price, also used for stop loss calculations.
-  const currentPrice = usePerpsMarketPrice({
-    symbol: market?.symbol,
-    providerId: market?.providerId,
-  });
 
   usePerpsConnection();
 
@@ -742,20 +699,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     chartErrorMessage: 'Chart rendering error in market details view',
   });
 
-  const {
-    isLoading: isLoadingHistory,
-    syncedChartCurrentPrice,
-    setAdvancedChartCurrentPrice,
-    priceDeliveryRevision,
-  } = usePerpsSyncedChartPrice({
-    symbol: market?.symbol || '',
-    interval: selectedCandlePeriod,
-    marketContextKey,
-    isMarketContextReady,
-    providerId: market?.providerId,
-    // Show the live price right away instead of waiting for the first candle.
-    fallbackPrice: currentPrice,
-  });
+  const [isLoadingHistory, setIsLoadingHistory] = useState(true);
 
   // Check if user has an existing position for this market
   const {
@@ -892,43 +836,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       }),
     [sortedOrders, existingPosition],
   );
-
-  // Stop loss prompt banner logic
-  // Hook handles visibility orchestration including fade-out animation
-  const {
-    variant: bannerVariantFromHook,
-    liquidationDistance,
-    suggestedStopLossPrice,
-    suggestedStopLossPercent,
-    isVisible: isBannerVisible,
-    onDismissComplete: handleBannerDismissComplete,
-  } = useStopLossPrompt({
-    position: existingPosition,
-    currentPrice,
-    positionOpenedTimestamp,
-  });
-
-  // Reset stop loss success state when market or position changes.
-  // Runs before the preserve effect below so a remount/symbol change clears
-  // first, then the current variant is re-captured.
-  useEffect(() => {
-    setIsStopLossSuccess(false);
-    preservedBannerVariantRef.current = null;
-  }, [market?.symbol, existingPosition?.symbol]);
-
-  // Preserve banner variant when we have a valid one (for use during success fade-out)
-  // The hook's variant becomes null after SL is set, but we need to keep rendering
-  // Use useEffect to avoid ref mutation during render (React best practice)
-  useEffect(() => {
-    if (bannerVariantFromHook && !isStopLossSuccess) {
-      preservedBannerVariantRef.current = bannerVariantFromHook;
-    }
-  }, [bannerVariantFromHook, isStopLossSuccess]);
-
-  // Use preserved variant during success fade-out, otherwise use hook's variant
-  const bannerVariant = isStopLossSuccess
-    ? preservedBannerVariantRef.current
-    : bannerVariantFromHook;
 
   // Track Perps asset screen load performance with simplified API
   usePerpsMeasurement({
@@ -1085,8 +992,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     isLoadingMarketData,
     Boolean(marketDataError),
   );
-  const priceSectionState: PerpsMarketDetailSectionState =
-    isMarketContextReady && syncedChartCurrentPrice > 0 ? 'content' : 'loading';
   const currentAdvancedChartState =
     advancedChartResolution?.key === advancedChartReadinessKey
       ? advancedChartResolution.state
@@ -1126,7 +1031,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   const detailSections = useMemo(
     () => ({
       [PERPS_MARKET_DETAIL_SECTION.MARKET]: marketSectionState,
-      [PERPS_MARKET_DETAIL_SECTION.PRICE]: priceSectionState,
       [PERPS_MARKET_DETAIL_SECTION.CHART]: chartSectionState,
       [PERPS_MARKET_DETAIL_SECTION.STATS]: statsSectionState,
       [PERPS_MARKET_DETAIL_SECTION.INSIGHTS]: insightsSectionState,
@@ -1140,38 +1044,9 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       insightsSectionState,
       marketSectionState,
       positionsOrdersSectionState,
-      priceSectionState,
       statsSectionState,
     ],
   );
-  const detailSession = usePerpsMarketDetailSession({
-    mode: 'lite',
-    symbol: market?.symbol,
-    deliveryRevisions: {
-      account: accountDeliveryRevision,
-      chart: chartDeliveryRevision,
-      orders: ordersDeliveryRevision,
-      positions: positionsDeliveryRevision,
-      price: priceDeliveryRevision,
-    },
-    configuredChartLibrary,
-    renderedChartLibrary: chartLibrary,
-    marketSource: detailMarketSource,
-    surfaceTrigger: generationTrigger,
-    entrySource: source,
-    configurationKey: String(isPerpsInsightsEnabled),
-    sections: detailSections,
-  });
-
-  usePerpsMarketDetailLiveMeasurement({
-    detailMode: 'lite',
-    detailSession,
-    marketSectionState,
-    priceSectionState,
-    statsSectionState,
-    accountSectionState,
-    totalBalance: account?.totalBalance,
-  });
 
   const handleTradeAction = useCallback(
     (direction: 'long' | 'short') => {
@@ -1279,58 +1154,54 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   }, []);
 
   // Position card handlers
-  const handleAutoClosePress = useCallback(() => {
-    if (!existingPosition) return;
+  const handleAutoClosePress = useCallback(
+    (currentPrice: number) => {
+      if (!existingPosition) return;
 
-    return gate(async () => {
-      // Geo-restriction check for auto-close (TP/SL) action
-      if (!isEligible) {
-        track(MetaMetricsEvents.PERPS_SCREEN_VIEWED, {
-          [PERPS_EVENT_PROPERTY.SCREEN_TYPE]:
-            PERPS_EVENT_VALUE.SCREEN_TYPE.GEO_BLOCK_NOTIF,
-          [PERPS_EVENT_PROPERTY.SOURCE]:
-            PERPS_EVENT_VALUE.SOURCE.AUTO_CLOSE_ACTION,
+      return gate(async () => {
+        // Geo-restriction check for auto-close (TP/SL) action
+        if (!isEligible) {
+          track(MetaMetricsEvents.PERPS_SCREEN_VIEWED, {
+            [PERPS_EVENT_PROPERTY.SCREEN_TYPE]:
+              PERPS_EVENT_VALUE.SCREEN_TYPE.GEO_BLOCK_NOTIF,
+            [PERPS_EVENT_PROPERTY.SOURCE]:
+              PERPS_EVENT_VALUE.SOURCE.AUTO_CLOSE_ACTION,
+          });
+          setIsEligibilityModalVisible(true);
+          return;
+        }
+
+        navigation.navigate(Routes.PERPS.TPSL, {
+          asset: existingPosition.symbol,
+          currentPrice,
+          position: existingPosition,
+          initialTakeProfitPrice: existingPosition.takeProfitPrice,
+          initialStopLossPrice: existingPosition.stopLossPrice,
+          onConfirm: async (
+            positionFromRoute?: Position,
+            takeProfitPrice?: string,
+            stopLossPrice?: string,
+            trackingData?: TPSLTrackingData,
+          ) => {
+            // Prefer position passed from TPSL view (from route params); fallback to ref to avoid "No position found" when ref is stale
+            const positionToUse =
+              positionFromRoute ?? currentPositionRef.current;
+            if (!positionToUse) {
+              return { success: false };
+            }
+            const result = await handleUpdateTPSL(
+              positionToUse,
+              takeProfitPrice,
+              stopLossPrice,
+              trackingData,
+            );
+            return result;
+          },
         });
-        setIsEligibilityModalVisible(true);
-        return;
-      }
-
-      navigation.navigate(Routes.PERPS.TPSL, {
-        asset: existingPosition.symbol,
-        currentPrice,
-        position: existingPosition,
-        initialTakeProfitPrice: existingPosition.takeProfitPrice,
-        initialStopLossPrice: existingPosition.stopLossPrice,
-        onConfirm: async (
-          positionFromRoute?: Position,
-          takeProfitPrice?: string,
-          stopLossPrice?: string,
-          trackingData?: TPSLTrackingData,
-        ) => {
-          // Prefer position passed from TPSL view (from route params); fallback to ref to avoid "No position found" when ref is stale
-          const positionToUse = positionFromRoute ?? currentPositionRef.current;
-          if (!positionToUse) {
-            return { success: false };
-          }
-          const result = await handleUpdateTPSL(
-            positionToUse,
-            takeProfitPrice,
-            stopLossPrice,
-            trackingData,
-          );
-          return result;
-        },
       });
-    });
-  }, [
-    gate,
-    existingPosition,
-    currentPrice,
-    navigation,
-    handleUpdateTPSL,
-    isEligible,
-    track,
-  ]);
+    },
+    [gate, existingPosition, navigation, handleUpdateTPSL, isEligible, track],
+  );
 
   const handleMarginPress = useCallback(() => {
     if (!existingPosition) return;
@@ -1353,15 +1224,18 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     });
   }, [gate, existingPosition, isEligible, track, navigateToAdjustMargin]);
 
-  const handleSharePress = useCallback(() => {
-    if (!existingPosition) return;
+  const handleSharePress = useCallback(
+    (currentPrice: number) => {
+      if (!existingPosition) return;
 
-    sharePosition(
-      existingPosition,
-      currentPrice.toString(),
-      PERPS_SHARE_POSITION_SOURCE.POSITION_CARD_SHARE_ICON,
-    );
-  }, [existingPosition, currentPrice, sharePosition]);
+      sharePosition(
+        existingPosition,
+        currentPrice.toString(),
+        PERPS_SHARE_POSITION_SOURCE.POSITION_CARD_SHARE_ICON,
+      );
+    },
+    [existingPosition, sharePosition],
+  );
 
   // Stats card tooltip handler
   const handleTooltipPress = useCallback(
@@ -1472,104 +1346,93 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   }, [gate, existingPosition, track, isEligible, navigateToAdjustMargin]);
 
   // Handler for "Set Stop Loss" from stop loss prompt banner
-  const handleSetStopLossFromBanner = useCallback(() => {
-    if (!existingPosition || !suggestedStopLossPrice) return;
+  const handleSetStopLossFromBanner = useCallback(
+    async (suggestedStopLossPrice: string) => {
+      if (!existingPosition) return false;
 
-    return gate(async () => {
-      // Geo-restriction check for set stop loss from banner
-      if (!isEligible) {
-        track(MetaMetricsEvents.PERPS_SCREEN_VIEWED, {
-          [PERPS_EVENT_PROPERTY.SCREEN_TYPE]:
-            PERPS_EVENT_VALUE.SCREEN_TYPE.GEO_BLOCK_NOTIF,
-          [PERPS_EVENT_PROPERTY.SOURCE]:
-            PERPS_EVENT_VALUE.SOURCE.STOP_LOSS_PROMPT_SET_SL,
-        });
-        setIsEligibilityModalVisible(true);
-        return;
-      }
-
-      // Capture symbol before async to detect market changes during API call
-      const originalSymbol = existingPosition.symbol;
-
-      setIsSettingStopLoss(true);
-
-      try {
-        // Build tracking data
-        const riskSource =
-          PERPS_EVENT_VALUE.RISK_MANAGEMENT_SOURCE.STOP_LOSS_PROMPT_BANNER;
-        const trackingData: TPSLTrackingData = {
-          direction: parseFloat(existingPosition.size) >= 0 ? 'long' : 'short',
-          source: riskSource,
-          ...toPerpsEntryAttribution({ source: riskSource }),
-          positionSize: Math.abs(parseFloat(existingPosition.size)),
-        };
-
-        // Set the stop loss using the suggested price (keep existing TP if any)
-        const result = await handleUpdateTPSL(
-          existingPosition,
-          existingPosition.takeProfitPrice, // Keep existing TP
-          suggestedStopLossPrice, // Use suggested SL
-          trackingData,
-        );
-
-        // Only trigger success state if the update actually succeeded
-        if (!result.success) {
-          // Error toast is already shown by handleUpdateTPSL
+      const success = await gate(async () => {
+        // Geo-restriction check for set stop loss from banner
+        if (!isEligible) {
+          track(MetaMetricsEvents.PERPS_SCREEN_VIEWED, {
+            [PERPS_EVENT_PROPERTY.SCREEN_TYPE]:
+              PERPS_EVENT_VALUE.SCREEN_TYPE.GEO_BLOCK_NOTIF,
+            [PERPS_EVENT_PROPERTY.SOURCE]:
+              PERPS_EVENT_VALUE.SOURCE.STOP_LOSS_PROMPT_SET_SL,
+          });
+          setIsEligibilityModalVisible(true);
           return;
         }
 
-        // Staleness check: user may have navigated to a different market during API call
-        // Use ref to get CURRENT market symbol, not the closure-captured value
-        if (originalSymbol !== currentMarketSymbolRef.current) {
-          return;
-        }
+        if (currentMarketKey !== currentMarketKeyRef.current) return;
 
-        // Trigger success state to start fade-out animation
-        setIsStopLossSuccess(true);
+        try {
+          // Build tracking data
+          const riskSource =
+            PERPS_EVENT_VALUE.RISK_MANAGEMENT_SOURCE.STOP_LOSS_PROMPT_BANNER;
+          const trackingData: TPSLTrackingData = {
+            direction:
+              parseFloat(existingPosition.size) >= 0 ? 'long' : 'short',
+            source: riskSource,
+            ...toPerpsEntryAttribution({ source: riskSource }),
+            positionSize: Math.abs(parseFloat(existingPosition.size)),
+          };
 
-        // Track the interaction - use STOP_LOSS_ONE_CLICK_PROMPT for one-click stop loss from banner
-        track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
-          [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
-            PERPS_EVENT_VALUE.INTERACTION_TYPE.STOP_LOSS_ONE_CLICK_PROMPT,
-          [PERPS_EVENT_PROPERTY.ASSET]: existingPosition.symbol,
-          [PERPS_EVENT_PROPERTY.SOURCE]:
-            PERPS_EVENT_VALUE.SOURCE.STOP_LOSS_PROMPT_BANNER,
-          [PERPS_EVENT_PROPERTY.STOP_LOSS_PRICE]: suggestedStopLossPrice,
-        });
-      } catch (error) {
-        Logger.error(
-          ensureError(
-            error,
-            'PerpsMarketDetailsView.handleSetStopLossFromBanner',
-          ),
-          {
-            tags: { feature: PERPS_CONSTANTS.FeatureName },
-            context: {
-              name: 'PerpsMarketDetailsView.handleSetStopLossFromBanner',
-              data: {},
+          // Set the stop loss using the suggested price (keep existing TP if any)
+          const result = await handleUpdateTPSL(
+            existingPosition,
+            existingPosition.takeProfitPrice, // Keep existing TP
+            suggestedStopLossPrice, // Use suggested SL
+            trackingData,
+          );
+
+          // Only trigger success state if the update actually succeeded
+          if (!result.success) {
+            // Error toast is already shown by handleUpdateTPSL
+            return;
+          }
+
+          if (currentMarketKey !== currentMarketKeyRef.current) {
+            return;
+          }
+
+          // Track the interaction - use STOP_LOSS_ONE_CLICK_PROMPT for one-click stop loss from banner
+          track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
+            [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+              PERPS_EVENT_VALUE.INTERACTION_TYPE.STOP_LOSS_ONE_CLICK_PROMPT,
+            [PERPS_EVENT_PROPERTY.ASSET]: existingPosition.symbol,
+            [PERPS_EVENT_PROPERTY.SOURCE]:
+              PERPS_EVENT_VALUE.SOURCE.STOP_LOSS_PROMPT_BANNER,
+            [PERPS_EVENT_PROPERTY.STOP_LOSS_PRICE]: suggestedStopLossPrice,
+          });
+          return true;
+        } catch (error) {
+          Logger.error(
+            ensureError(
+              error,
+              'PerpsMarketDetailsView.handleSetStopLossFromBanner',
+            ),
+            {
+              tags: { feature: PERPS_CONSTANTS.FeatureName },
+              context: {
+                name: 'PerpsMarketDetailsView.handleSetStopLossFromBanner',
+                data: {},
+              },
             },
-          },
-        );
-      } finally {
-        setIsSettingStopLoss(false);
-      }
-    });
-  }, [
-    gate,
-    existingPosition,
-    suggestedStopLossPrice,
-    handleUpdateTPSL,
-    track,
-    isEligible,
-  ]);
-
-  // Handler for when banner fade-out animation completes
-  const handleBannerFadeOutComplete = useCallback(() => {
-    // Reset success state for potential future displays
-    setIsStopLossSuccess(false);
-    // Notify hook that dismiss animation is complete
-    handleBannerDismissComplete();
-  }, [handleBannerDismissComplete]);
+          );
+        }
+        return false;
+      });
+      return success === true;
+    },
+    [
+      currentMarketKey,
+      gate,
+      existingPosition,
+      handleUpdateTPSL,
+      track,
+      isEligible,
+    ],
+  );
 
   // Handler for market insights card tap - navigates to full market insights view
   const handleMarketInsightsPress = useCallback(() => {
@@ -1681,9 +1544,9 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         key: 'position',
         visible: Boolean(existingPosition),
         content: existingPosition ? (
-          <PerpsPositionCard
+          <PerpsMarketLivePositionCard
             position={existingPosition}
-            currentPrice={currentPrice}
+            providerId={market?.providerId}
             szDecimals={marketData?.szDecimals}
             onAutoClosePress={handleAutoClosePress}
             onMarginPress={handleMarginPress}
@@ -1733,7 +1596,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     ],
     [
       existingPosition,
-      currentPrice,
+      market?.providerId,
       marketData?.szDecimals,
       handleAutoClosePress,
       existingSocialPosition,
@@ -1974,8 +1837,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         onCandlePeriodChange={handleCandlePeriodChange}
         onMorePress={handleMorePress}
         onChartError={handleChartError}
-        currentPrice={syncedChartCurrentPrice}
-        onLatestPriceChange={setAdvancedChartCurrentPrice}
         onResolvedStateChange={handleChartResolvedStateChange}
         onFreshDelivery={() =>
           setChartDeliveryRevision((revision) => revision + 1)
@@ -2017,24 +1878,15 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         </Box>
       )}
 
-      {/* Stop Loss Prompt Banner - Shows when position needs attention */}
-      {/* Keep mounted while isStopLossSuccess is true to allow fade animation to complete */}
-      {(isBannerVisible || isStopLossSuccess) && bannerVariant && (
-        <Box className="mb-4 px-4">
-          <PerpsStopLossPromptBanner
-            variant={bannerVariant}
-            liquidationDistance={liquidationDistance ?? 0}
-            suggestedStopLossPrice={suggestedStopLossPrice ?? undefined}
-            suggestedStopLossPercent={suggestedStopLossPercent ?? undefined}
-            onSetStopLoss={handleSetStopLossFromBanner}
-            onAddMargin={handleAddMarginFromBanner}
-            isLoading={isSettingStopLoss}
-            isSuccess={isStopLossSuccess}
-            onFadeOutComplete={handleBannerFadeOutComplete}
-            testID={PerpsMarketDetailsViewSelectorsIDs.STOP_LOSS_PROMPT_BANNER}
-          />
-        </Box>
-      )}
+      <PerpsMarketLiveStopLossPrompt
+        key={currentMarketKey}
+        symbol={market.symbol}
+        providerId={market.providerId}
+        position={existingPosition ?? null}
+        positionOpenedTimestamp={positionOpenedTimestamp}
+        onSetStopLoss={handleSetStopLossFromBanner}
+        onAddMargin={handleAddMarginFromBanner}
+      />
 
       {shouldShowPerpsMarketInsightsSection && !isPerpsSocialEnabled ? (
         <Box className="mb-4">{marketInsightsCard}</Box>
@@ -2080,7 +1932,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   );
   const renderScreenContent = (): React.ReactNode => screenContent;
 
-  return (
+  const content = (
     <View
       style={styles.mainContainer}
       testID={PerpsMarketDetailsViewSelectorsIDs.CONTAINER}
@@ -2116,7 +1968,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
           enableModeHaptics={isPerpsProModeEnabled}
           scrollY={scrollYShared}
           priceSectionHeight={titleSectionHeightSv}
-          currentPrice={syncedChartCurrentPrice}
           topInset={headerTopInset}
         />
         {isFeedScroller ? (
@@ -2359,6 +2210,38 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         />
       )}
     </View>
+  );
+  return (
+    <PerpsMarketChartPriceProvider
+      symbol={market.symbol}
+      interval={selectedCandlePeriod}
+      marketContextKey={marketContextKey}
+      isMarketContextReady={isMarketContextReady}
+      providerId={market.providerId}
+      onHistoryLoadingChange={setIsLoadingHistory}
+    >
+      <PerpsMarketDetailMeasurement
+        {...{
+          mode: 'lite',
+          symbol: market?.symbol,
+          deliveryRevisions: {
+            account: accountDeliveryRevision,
+            chart: chartDeliveryRevision,
+            orders: ordersDeliveryRevision,
+            positions: positionsDeliveryRevision,
+          },
+          configuredChartLibrary,
+          renderedChartLibrary: chartLibrary,
+          marketSource: detailMarketSource,
+          surfaceTrigger: generationTrigger,
+          entrySource: source,
+          configurationKey: String(isPerpsInsightsEnabled),
+          sections: detailSections,
+        }}
+        totalBalance={account?.totalBalance}
+      />
+      {content}
+    </PerpsMarketChartPriceProvider>
   );
 };
 

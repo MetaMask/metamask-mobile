@@ -82,6 +82,25 @@ describe('attachCrosshairListener', () => {
       .ReactNativeWebView;
   });
 
+  it('measures bridge messages during a same-bar scrub and repeated dismiss events', () => {
+    const bridge = installRNBridge();
+    setOhlcvData([{ time: 0, open: 1, high: 1, low: 1, close: 1 }]);
+    const { chart, emit } = makeChart();
+    attachCrosshairListener(chart);
+    for (let offsetX = 0; offsetX < 60; offsetX += 1) {
+      emit({ time: 0, price: 1, offsetX });
+    }
+    for (let index = 0; index < 10; index += 1) {
+      emit({ time: undefined, price: undefined });
+    }
+    const messages = bridge.postMessage.mock.calls.filter(([message]) =>
+      message.includes('CROSSHAIR_MOVE'),
+    );
+    expect(messages[0][0]).toContain('"time":0');
+    expect(messages.at(-1)?.[0]).toContain('"data":null');
+    expect(messages).toHaveLength(2);
+  });
+
   it('posts CROSSHAIR_MOVE with the nearest bar as payload.data', () => {
     const bridge = installRNBridge();
     setOhlcvData([
@@ -98,11 +117,31 @@ describe('attachCrosshairListener', () => {
     expect(crosshair?.[0]).toContain('"time":60000');
   });
 
+  it('reports changed OHLCV on the same bar but skips duplicate moves', () => {
+    const bridge = installRNBridge();
+    const bar = { time: 0, open: 1, high: 2, low: 1, close: 1 };
+    setOhlcvData([bar]);
+    const { chart, emit } = makeChart();
+    attachCrosshairListener(chart);
+    emit({ time: 0, price: 1 });
+    bridge.postMessage.mockClear();
+
+    setOhlcvData([{ ...bar, close: 2 }]);
+    emit({ time: 0, price: 1 });
+    emit({ time: 0, price: 1 });
+
+    expect(bridge.postMessage).toHaveBeenCalledTimes(1);
+    expect(bridge.postMessage).toHaveBeenCalledWith(
+      expect.stringContaining('"close":2'),
+    );
+  });
+
   it('posts CROSSHAIR_MOVE with data=null on dismiss params', () => {
     const bridge = installRNBridge();
     setOhlcvData([{ time: 0, open: 1, high: 1, low: 1, close: 1 }]);
     const { chart, emit } = makeChart();
     attachCrosshairListener(chart);
+    emit({ time: 0, price: 1 });
     emit({ time: undefined, price: undefined });
     const last = bridge.postMessage.mock.calls.at(-1)?.[0];
     expect(last).toContain('"data":null');
@@ -210,10 +249,9 @@ describe('attachTapDismiss', () => {
     jest.advanceTimersByTime(60);
     bridge.postMessage.mockClear();
 
-    // Any crosshair-move during the dismiss window emits data:null.
+    // The readout is already dismissed. No update should reopen it.
     emit({ time: 0, price: 1 });
-    const last = bridge.postMessage.mock.calls.at(-1)?.[0];
-    expect(last).toContain('"data":null');
+    expect(bridge.postMessage).not.toHaveBeenCalled();
   });
 });
 

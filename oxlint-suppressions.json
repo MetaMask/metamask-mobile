@@ -5842,13 +5842,13 @@
   },
   "app/components/UI/Perps/Views/PerpsMarketDetailsView/PerpsMarketDetailsView.tsx": {
     "typescript/no-misused-promises": {
-      "count": 7
+      "count": 6
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 3
     },
     "typescript/promise-function-async": {
-      "count": 9
+      "count": 8
     }
   },
   "app/components/UI/Perps/Views/PerpsMarketDetailsView/PerpsMarketDetailsView.view.test.tsx": {
@@ -6015,7 +6015,7 @@
       "count": 1
     },
     "typescript/prefer-nullish-coalescing": {
-      "count": 4
+      "count": 3
     }
   },
   "app/components/UI/Perps/Views/PerpsProMarketView/PerpsProMarketView.view.test.tsx": {
@@ -7087,7 +7087,7 @@
   },
   "app/components/UI/Perps/hooks/usePerpsMarketAboutTracking.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     }
   },
   "app/components/UI/Perps/hooks/usePerpsMarketData.test.ts": {
