@@ -1,6 +1,6 @@
 import React, { useImperativeHandle, useState, type Ref } from 'react';
 import { Box } from '@metamask/design-system-react-native';
-import type { OhlcData } from '../PerpsCandlestickChart';
+import type { OhlcData } from '../TradingViewChart';
 import PerpsOHLCVBar from '../PerpsOHLCVBar';
 
 export interface PerpsCrosshairReadoutHandle {
