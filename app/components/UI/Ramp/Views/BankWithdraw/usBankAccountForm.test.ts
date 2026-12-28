@@ -105,6 +105,17 @@ describe('toUsBankAccountDetails', () => {
     });
   });
 
+  it.each([
+    ['94607', '94607'],
+    ['94607-1234', '94607-1234'],
+    ['94607 1234', '94607-1234'],
+    ['946071234', '94607-1234'],
+  ])('sends the ZIP code "%s" as "%s"', (postalCode, expected) => {
+    const details = toUsBankAccountDetails({ ...validForm, postalCode }, 'own');
+
+    expect(details.address.postalCode).toBe(expected);
+  });
+
   it('leaves the label out of an own account without a nickname', () => {
     const details = toUsBankAccountDetails(validForm, 'own');
 

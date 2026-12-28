@@ -31,6 +31,10 @@ type RequiredField = Exclude<UsBankAccountField, 'nickname'>;
 
 const digitsOf = (value: string) => value.replace(/[\s-]/gu, '');
 
+/** Writes a valid ZIP code as 12345 or 12345-6789. */
+const toZipCode = (value: string) =>
+  digitsOf(value).replace(/^(\d{5})(\d{4})$/u, '$1-$2');
+
 const isFilled = (value: string) => value.trim() !== '';
 
 const RULES: Record<RequiredField, (value: string) => boolean> = {
@@ -81,7 +85,7 @@ export const toUsBankAccountDetails = (
     holder: {
       type: 'Individual',
       givenName: names.slice(0, -1).join(' '),
-      familyName: names[names.length - 1],
+      familyName: names.at(-1) ?? '',
     },
     bankName: form.bankName.trim(),
     routingNumber: digitsOf(form.routingNumber),
@@ -90,7 +94,7 @@ export const toUsBankAccountDetails = (
       street: form.street.trim(),
       city: form.city.trim(),
       state: form.state,
-      postalCode: form.postalCode.trim(),
+      postalCode: toZipCode(form.postalCode),
     },
     isThirdParty: recipient === 'someone_else',
     ...(nickname ? { label: nickname } : {}),
