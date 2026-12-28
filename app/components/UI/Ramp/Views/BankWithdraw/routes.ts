@@ -1,3 +1,5 @@
+import type { OptionSelectorModalParams } from '../Modals/OptionSelectorModal/OptionSelectorModal';
+
 /** Screens of the bank withdrawal stack, hosted by `Routes.RAMP.BANK_WITHDRAW`. */
 export const BankWithdrawRoutes = {
   ACCOUNTS: 'BankWithdrawAccounts',
@@ -7,6 +9,9 @@ export const BankWithdrawRoutes = {
   REVIEW: 'BankWithdrawReview',
   SUBMITTED: 'BankWithdrawSubmitted',
 } as const;
+
+/** The sheet over the add US account form that picks a state. */
+export const BANK_WITHDRAW_STATE_SELECTOR = 'BankWithdrawStateSelector';
 
 /** Whose bank account a withdrawal goes to. */
 export type BankWithdrawRecipient = 'own' | 'someone_else';
@@ -34,4 +39,5 @@ export type BankWithdrawParamList = {
   BankWithdrawAmount: BankWithdrawAccountParams;
   BankWithdrawReview: BankWithdrawSelectionParams;
   BankWithdrawSubmitted: BankWithdrawSelectionParams;
+  BankWithdrawStateSelector: OptionSelectorModalParams;
 };
