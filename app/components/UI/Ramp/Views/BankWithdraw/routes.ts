@@ -44,7 +44,6 @@ export interface BankWithdrawAccountSheetParams
   extends BankWithdrawRecipientParams,
     BankWithdrawAccountParams {
   currency: NeoBankPayoutCurrency;
-  onSelect: (accountId: string) => void;
 }
 
 export interface BankWithdrawSelectionParams extends BankWithdrawAccountParams {

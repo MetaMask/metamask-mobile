@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { ScrollView } from 'react-native-gesture-handler';
-import { useNavigation } from '@react-navigation/native';
+import { CommonActions, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSelector } from 'react-redux';
 import {
@@ -19,6 +19,7 @@ import { strings } from '../../../../../../locales/i18n';
 import BankWithdrawAccountRow from './BankWithdrawAccountRow';
 import { BankWithdrawAccountSheetTestIds } from './BankWithdrawAmount.testIds';
 import {
+  BankWithdrawRoutes,
   getAddAccountRoute,
   type BankWithdrawAccountSheetParams,
   type BankWithdrawParamList,
@@ -30,10 +31,23 @@ const BankWithdrawAccountSheet = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled);
   const navigation =
     useNavigation<NativeStackNavigationProp<BankWithdrawParamList>>();
-  const { recipient, currency, accountId, onSelect } =
+  const { recipient, currency, accountId } =
     useParams<BankWithdrawAccountSheetParams>();
   const { state } = useBankWithdrawAccounts(recipient);
   const sheetRef = useRef<BottomSheetRef>(null);
+
+  const handleSelect = (id: string) => {
+    navigation
+      .getState()
+      .routes.filter(({ name }) => name === BankWithdrawRoutes.AMOUNT)
+      .forEach(({ key }) =>
+        navigation.dispatch({
+          ...CommonActions.setParams({ accountId: id }),
+          source: key,
+        }),
+      );
+    sheetRef.current?.onCloseBottomSheet();
+  };
 
   return (
     <BottomSheet
@@ -56,10 +70,7 @@ const BankWithdrawAccountSheet = () => {
               account={account}
               status={status}
               isSelected={account.id === accountId}
-              onPress={() => {
-                onSelect(account.id);
-                sheetRef.current?.onCloseBottomSheet();
-              }}
+              onPress={() => handleSelect(account.id)}
               testID={BankWithdrawAccountSheetTestIds.row(account.id)}
             />
           ))}

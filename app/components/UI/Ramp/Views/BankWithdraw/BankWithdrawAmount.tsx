@@ -32,6 +32,7 @@ import HeaderStandardGlass from '../../../../../component-library/components-tem
 import { Skeleton } from '../../../../../component-library/components-temp/Skeleton';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 import { selectRampsControllerState } from '../../../../../selectors/rampsController';
+import { useAnnounce } from '../../../../../hooks/useAnnounce';
 import { getHardwareTier } from '../../../../../util/deviceCapability';
 import { useParams } from '../../../../../util/navigation/navUtils';
 import { strings } from '../../../../../../locales/i18n';
@@ -119,7 +120,9 @@ const BankWithdrawAmount = () => {
     musd && balance ? getAmountProblem({ musd, balance, check }) : undefined;
   // An amount over the balance never needs MoonPay's answer.
   const musdToQuote =
-    musd && !isEmpty && problem !== 'over_balance' ? musd : undefined;
+    musd && balance && !isEmpty && problem !== 'over_balance'
+      ? musd
+      : undefined;
   if (musdToQuote?.toFixed() !== quotedMusd?.toFixed()) {
     setQuotedMusd(musdToQuote);
   }
@@ -130,6 +133,10 @@ const BankWithdrawAmount = () => {
     selected?.isReady && balance && !isEmpty && !problem && !hasLoadFailed,
   );
   const canContinue = canQuote && check === 'ok';
+
+  const errorKey = problem ?? (hasLoadFailed ? 'load_failed' : undefined);
+  const errorMessage = errorKey ? text(errorKey) : '';
+  useAnnounce(Boolean(errorMessage), errorMessage);
 
   const converted = convertEntry({ value, entry, rate });
 
@@ -158,7 +165,6 @@ const BankWithdrawAmount = () => {
       recipient: selected?.recipient ?? 'own',
       currency,
       accountId,
-      onSelect: (id) => navigation.setParams({ accountId: id }),
     });
   };
 
@@ -191,11 +197,15 @@ const BankWithdrawAmount = () => {
     if (!amount?.isFinite()) {
       return <Skeleton width={96} height={20} className="rounded" />;
     }
+    const conversion = isMusdEntry
+      ? `≈ ${moneyFormatFiat(amount, currency)}`
+      : `≈ ${formatMusd(amount)} ${MUSD}`;
     return (
       <Pressable
         onPress={handleSwitchCurrency}
         hitSlop={12}
         accessibilityRole="button"
+        accessibilityLabel={conversion}
         accessibilityHint={text('switch_to', {
           currency: isMusdEntry ? currency : MUSD,
         })}
@@ -203,9 +213,7 @@ const BankWithdrawAmount = () => {
         testID={BankWithdrawAmountTestIds.SWITCH_CURRENCY}
       >
         <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
-          {isMusdEntry
-            ? `≈ ${moneyFormatFiat(amount, currency)}`
-            : `≈ ${formatMusd(amount)} ${MUSD}`}
+          {conversion}
         </Text>
         <Icon name={IconName.SwapVertical} size={IconSize.Sm} />
       </Pressable>
@@ -213,7 +221,7 @@ const BankWithdrawAmount = () => {
   };
 
   const renderDetails = () => {
-    if (problem || hasLoadFailed) {
+    if (errorMessage) {
       return (
         <Text
           variant={TextVariant.BodyMd}
@@ -221,7 +229,7 @@ const BankWithdrawAmount = () => {
           accessibilityRole="alert"
           className="text-center"
         >
-          {text(problem ?? 'load_failed')}
+          {errorMessage}
         </Text>
       );
     }

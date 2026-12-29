@@ -1,5 +1,6 @@
 import '../../../../../../tests/component-view/mocks';
-import { fireEvent, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
+import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import NetInfo from '@react-native-community/netinfo';
 import type { WithdrawalAccount } from '@metamask/ramps-controller';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
@@ -8,6 +9,7 @@ import Engine from '../../../../../core/Engine';
 import {
   BankWithdrawStepsTestIds,
   fillUsBankAndAddress,
+  renderBankWithdrawAccounts,
   renderBankWithdrawAmount,
 } from '../../../../../../tests/component-view/renderers/bankWithdraw';
 import { describeForPlatforms } from '../../../../../../tests/component-view/platform';
@@ -70,6 +72,21 @@ const givenRate = (rate: string) =>
       rate,
     };
   });
+
+const fillAndSubmitAccount = async (
+  view: ReturnType<typeof renderBankWithdrawAmount>,
+) => {
+  fireEvent.changeText(
+    await view.findByTestId(
+      BankWithdrawAddUsAccountTestIds.field('holderName'),
+    ),
+    'Alex Chen',
+  );
+  await fillUsBankAndAddress(view);
+  fireEvent.press(
+    view.getByTestId(BankWithdrawAddUsAccountTestIds.CONTINUE_BUTTON),
+  );
+};
 
 const openAmount = async (
   accountId: string,
@@ -193,6 +210,10 @@ describeForPlatforms('BankWithdrawAmount', () => {
     type(view, '100');
     await view.findByText('≈ 80.00 mUSD');
 
+    expect(view.getByTestId(TestIds.SWITCH_CURRENCY)).toHaveProp(
+      'accessibilityLabel',
+      '≈ 80.00 mUSD',
+    );
     fireEvent.press(view.getByTestId(TestIds.SWITCH_CURRENCY));
 
     expectAmount(view, '80 mUSD');
@@ -214,6 +235,53 @@ describeForPlatforms('BankWithdrawAmount', () => {
     expect(mockGetQuote).not.toHaveBeenCalledWith(
       expect.objectContaining({ amountIn: '3000' }),
     );
+  });
+
+  it('does not ask for a quote before the balance is known', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    getBalance.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const view = await openAmount('checking');
+    type(view, '3000');
+    await view.findByText('≈ 3,000.00 mUSD');
+
+    await expect(
+      waitFor(
+        () =>
+          expect(mockGetQuote).toHaveBeenCalledWith(
+            expect.objectContaining({ amountIn: '3000' }),
+          ),
+        // Past the 300ms debounce of the amount check.
+        { timeout: 1000 },
+      ),
+    ).rejects.toThrow();
+
+    await act(async () =>
+      answer({
+        totalBalance: '150000000',
+        vmusdValueInMusd: '150000000',
+        musdBalance: '0',
+        source: 'api',
+        usedFallback: false,
+      }),
+    );
+    expect(await view.findByText(text('over_balance'))).toBeOnTheScreen();
+  });
+
+  it('announces why an amount is refused', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    const view = await openAmount('checking');
+    await view.findByText(text('available', { amount: '2,480.52' }));
+    announce.mockClear();
+
+    type(view, '3000');
+    await view.findByText(text('over_balance'));
+
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith(text('over_balance'));
   });
 
   it('refuses an amount under the minimum until it is raised', async () => {
@@ -298,16 +366,7 @@ describeForPlatforms('BankWithdrawAmount', () => {
       type(view, '20');
       fireEvent.press(view.getByTestId(TestIds.ACCOUNT_ROW));
       fireEvent.press(await view.findByTestId(SheetTestIds.ADD_ROW));
-      fireEvent.changeText(
-        await view.findByTestId(
-          BankWithdrawAddUsAccountTestIds.field('holderName'),
-        ),
-        'Alex Chen',
-      );
-      await fillUsBankAndAddress(view);
-      fireEvent.press(
-        view.getByTestId(BankWithdrawAddUsAccountTestIds.CONTINUE_BUTTON),
-      );
+      await fillAndSubmitAccount(view);
       if (!ready) {
         fireEvent.press(
           await view.findByTestId(BankWithdrawAccountsTestIds.row('mom')),
@@ -325,6 +384,32 @@ describeForPlatforms('BankWithdrawAmount', () => {
       );
     },
   );
+
+  it('keeps the amount typed after the list when the added account is still processing', async () => {
+    engineContext.RampsController.addUsBankWithdrawalAccount = jest
+      .fn()
+      .mockResolvedValue({ ready: false, account: { id: 'new-account' } });
+    const view = renderBankWithdrawAccounts({
+      recipient: 'someone_else',
+      withdraw: { accounts: [mom] },
+    });
+    fireEvent.press(view.getByTestId(BankWithdrawStepsTestIds.OPEN));
+    const momRow = BankWithdrawAccountsTestIds.row('mom');
+    fireEvent.press(await view.findByTestId(momRow));
+    await view.findByText(text('title'));
+    type(view, '20');
+    fireEvent.press(view.getByTestId(TestIds.ACCOUNT_ROW));
+    fireEvent.press(await view.findByTestId(SheetTestIds.ADD_ROW));
+    await fillAndSubmitAccount(view);
+    await expectStep(view, BankWithdrawRoutes.ACCOUNTS, {
+      recipient: 'someone_else',
+    });
+
+    fireEvent.press(await view.findByTestId(momRow));
+
+    await expectStep(view, BankWithdrawRoutes.AMOUNT, { accountId: 'mom' });
+    expectAmount(view, '$20');
+  });
 
   it('does not continue with an account that is not ready', async () => {
     const view = await openAmount('checking', [
