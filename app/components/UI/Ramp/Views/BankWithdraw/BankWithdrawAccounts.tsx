@@ -187,7 +187,11 @@ const BankWithdrawAccounts = () => {
       case 'unavailable':
         return (
           <Box gap={2} className="flex-1 items-center justify-center px-4 py-8">
-            <Text variant={TextVariant.HeadingSm} className="text-center">
+            <Text
+              variant={TextVariant.HeadingSm}
+              accessibilityRole="header"
+              className="text-center"
+            >
               {strings('bank_withdraw.unavailable.title')}
             </Text>
             <Text
@@ -206,6 +210,9 @@ const BankWithdrawAccounts = () => {
               variant={TextVariant.BodySm}
               color={TextColor.TextAlternative}
               fontWeight={FontWeight.Medium}
+              accessibilityRole={
+                state.accounts.length > 0 ? 'header' : undefined
+              }
               className="px-4 py-2"
             >
               {text(state.accounts.length > 0 ? 'saved' : 'empty')}

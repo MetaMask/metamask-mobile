@@ -129,4 +129,42 @@ describe('useBankWithdrawAccounts', () => {
 
     expect(load).toHaveBeenCalledTimes(1);
   });
+
+  it('keeps the accounts when an older load fails after a newer one worked', async () => {
+    let tier: NetworkTier = 'WIFI';
+    jest.mocked(useNetworkTier).mockImplementation(() => tier);
+    jest.mocked(selectRampsControllerState).mockReturnValue({
+      vbaCustomerAbilities: {
+        fiat_deposit: {},
+        fiat_payout: { usd: { ach: 'Active' } },
+        currencies: [
+          {
+            currency: { type: 'Crypto', token: 'mUSD', blockchain: 'Monad' },
+            flows: ['Offramp'],
+            counterparts: [],
+          },
+        ],
+        blocking_abilities: {},
+      },
+    } as unknown as ReturnType<typeof selectRampsControllerState>);
+    let failOlderLoad: (error: Error) => void = () => undefined;
+    load.mockReturnValueOnce(
+      new Promise((_, reject) => {
+        failOlderLoad = reject;
+      }),
+    );
+    const { result, rerender } = renderHook(() =>
+      useBankWithdrawAccounts('own'),
+    );
+    tier = 'NONE';
+    rerender({});
+    tier = 'WIFI';
+    rerender({});
+    await act(async () => await jest.advanceTimersByTimeAsync(0));
+    expect(load).toHaveBeenCalledTimes(2);
+
+    await act(async () => failOlderLoad(new Error('timeout')));
+
+    expect(result.current.state.status).toBe('loaded');
+  });
 });

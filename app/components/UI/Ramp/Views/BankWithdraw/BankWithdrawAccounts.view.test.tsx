@@ -1,5 +1,5 @@
 import '../../../../../../tests/component-view/mocks';
-import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import NetInfo from '@react-native-community/netinfo';
 import type { WithdrawalAccount } from '@metamask/ramps-controller';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
@@ -85,10 +85,13 @@ describeForPlatforms('BankWithdrawAccounts', () => {
       withdraw: { accounts: [checking, savings, mom] },
     });
 
-    expect(view.getByText('Everyday checking')).toBeOnTheScreen();
-    expect(view.getByText('Chase •••• 4821')).toBeOnTheScreen();
-    expect(view.getByText('Golden 1 Credit Union')).toBeOnTheScreen();
-    expect(view.getByText('•••• 6612')).toBeOnTheScreen();
+    expect(view.getByRole('header', { name: text('saved') })).toBeOnTheScreen();
+    const checkingRow = within(view.getByTestId(TestIds.row('checking')));
+    expect(checkingRow.getByText('Everyday checking')).toBeOnTheScreen();
+    expect(checkingRow.getByText('Chase •••• 4821')).toBeOnTheScreen();
+    const savingsRow = within(view.getByTestId(TestIds.row('savings')));
+    expect(savingsRow.getByText('Golden 1 Credit Union')).toBeOnTheScreen();
+    expect(savingsRow.getByText('•••• 6612')).toBeOnTheScreen();
     expect(view.queryByText('Mom')).not.toBeOnTheScreen();
   });
 
@@ -155,6 +158,9 @@ describeForPlatforms('BankWithdrawAccounts', () => {
     const view = await openAccounts({ recipient: 'own', withdraw: {} });
 
     expect(view.getByText(text('empty'))).toBeOnTheScreen();
+    expect(
+      view.queryByRole('header', { name: text('empty') }),
+    ).not.toBeOnTheScreen();
     expect(view.getByTestId(TestIds.ADD_ROW)).toBeOnTheScreen();
   });
 
@@ -226,7 +232,9 @@ describeForPlatforms('BankWithdrawAccounts', () => {
     });
 
     expect(
-      view.getByText(strings('bank_withdraw.unavailable.title')),
+      view.getByRole('header', {
+        name: strings('bank_withdraw.unavailable.title'),
+      }),
     ).toBeOnTheScreen();
     expect(view.queryByText('Everyday checking')).not.toBeOnTheScreen();
     expect(view.queryByTestId(TestIds.ADD_ROW)).not.toBeOnTheScreen();
