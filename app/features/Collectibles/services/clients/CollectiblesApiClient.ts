@@ -42,7 +42,7 @@ export function createCollectiblesApiHttpClient(
         query: { limit },
       }),
     getPacks: async (query) => read('packs', { query: { ...query } }),
-    getPackCategories: async () => read('pack-categories'),
+    getCategories: async () => read('categories'),
     getCardStats: async ({ cardId }) =>
       read(`cards/${encodeURIComponent(cardId)}/stats`),
     getPack: async ({ packId }) => read(`packs/${encodeURIComponent(packId)}`),

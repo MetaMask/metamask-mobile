@@ -26,7 +26,7 @@ import { useNetworkTier } from '#app/hooks/useNetworkTier';
 import { Image } from '#app/components/UI/primitives/Image';
 import { View } from '#app/components/UI/primitives/View';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
-import { CardRarityGlow } from '#app/features/Collectibles/components/CardRarityGlow';
+import { CardRarityGlow } from '#app/features/Collectibles/components/cards/CardRarityGlow';
 import type { ApiCard } from '#app/features/Collectibles/services/clients/CollectiblesApiCard.schema';
 import { usdFromBaseUnits } from '#app/features/Collectibles/providers/pack-partner/utils/format';
 import { StatsRow } from '#app/features/Collectibles/components/StatsRow';

@@ -423,6 +423,14 @@ describe('resolvePredictIntent', () => {
         { type: 'feed', category: 'crypto', entryPoint: 'explore' },
         { entryPoint: 'explore', attributionSource: 'organic' },
       ],
+      [
+        {
+          type: 'sport',
+          sport: { id: 'tennis' },
+          entryPoint: 'explore',
+        },
+        { entryPoint: 'explore', attributionSource: 'organic' },
+      ],
     ])(
       'opens %o with today legacy navigation and its visit entry, for the root router to resolve',
       (intent, predictEntry) => {
@@ -619,4 +627,76 @@ describe('resolvePredictIntent', () => {
       });
     });
   });
+});
+
+describe('Explore sport destinations', () => {
+  const intent: PredictIntent = {
+    type: 'sport',
+    sport: { id: 'football', screen: 'football' },
+    entryPoint: 'explore',
+  };
+  it('opens the dedicated screen with Explore attribution', () => {
+    expect(resolvePredictIntent(intent, NEXT_KALSHI)).toMatchObject({
+      target: {
+        params: {
+          screen: PredictNextRoutes.FEED,
+          params: { feedScreenId: 'football', venueId: 'kalshi' },
+          predictEntry: { entryPoint: 'explore' },
+        },
+      },
+    });
+  });
+  it('opens Home without a dedicated screen', () => {
+    expect(
+      resolvePredictIntent({ ...intent, sport: { id: 'tennis' } }, NEXT_KALSHI),
+    ).toMatchObject({
+      target: {
+        params: {
+          screen: PredictNextRoutes.HOME,
+          predictEntry: { entryPoint: 'explore' },
+        },
+      },
+    });
+  });
+  it.each(['football', 'soccer'])(
+    'selects the %s tab on the legacy sports feed',
+    (id) => {
+      expect(
+        resolvePredictIntent({ ...intent, sport: { id } }, LEGACY, {
+          homeRedesignEnabled: true,
+        }),
+      ).toMatchObject({
+        target: {
+          params: {
+            screen: Routes.PREDICT.FEED,
+            params: {
+              feedId: 'sports',
+              initialTabId: id,
+              entryPoint: 'explore',
+            },
+          },
+        },
+      });
+    },
+  );
+  it.each([
+    ['unknown', true],
+    ['football', false],
+  ] as const)(
+    'falls back to the market list for %s when unsupported',
+    (id, homeRedesignEnabled) => {
+      expect(
+        resolvePredictIntent({ ...intent, sport: { id } }, LEGACY, {
+          homeRedesignEnabled,
+        }),
+      ).toMatchObject({
+        target: {
+          params: {
+            screen: Routes.PREDICT.MARKET_LIST,
+            params: { entryPoint: 'explore' },
+          },
+        },
+      });
+    },
+  );
 });

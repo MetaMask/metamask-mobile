@@ -36,6 +36,7 @@ export const getHomePortfolioMode = (
     return 'ineligible';
   }
   switch (check) {
+    case 'idle':
     case 'checking':
       return 'checking';
     case 'failed':

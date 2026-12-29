@@ -64,6 +64,8 @@ describe('findFullRunFallbackMatch', () => {
   it.each([
     ['tests/component-view/mocks.ts', 'cv-framework'],
     ['jest.config.view.js', 'jest-config'],
+    ['scripts/jest/duration-sequencer.mjs', 'jest-config'],
+    ['scripts/jest/suite-durations.json', 'jest-config'],
     ['coverage-thresholds.json', 'jest-config'],
     ['app/util/test/testSetupView.js', 'jest-setup-and-test-utils'],
     ['app/features/foo/__mocks__/bar.ts', 'jest-setup-and-test-utils'],

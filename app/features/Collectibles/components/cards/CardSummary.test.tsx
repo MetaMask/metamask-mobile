@@ -2,7 +2,7 @@ import React from 'react';
 import { screen } from '@testing-library/react-native';
 import render from '#app/util/test/renderWithProvider';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
-import { mockRevealedCard } from '#app/features/Collectibles/mocks/revealedCard';
+import { mockRevealedCard } from '#app/features/Collectibles/services/clients/fixtures/revealedCard';
 import { CardSummary } from '#app/features/Collectibles/components/cards/CardSummary';
 
 jest.mock('#app/util/deviceCapability', () => ({

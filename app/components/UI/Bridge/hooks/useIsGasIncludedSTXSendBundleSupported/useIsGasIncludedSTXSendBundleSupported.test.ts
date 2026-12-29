@@ -2,7 +2,7 @@ import { renderHookWithProvider } from '../../../../../util/test/renderWithProvi
 import { useIsGasIncludedSTXSendBundleSupported } from './index';
 import { useIsSendBundleSupported } from '../useIsSendBundleSupported';
 import { selectShouldUseSmartTransaction } from '../../../../../selectors/smartTransactionsController';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { act } from '@testing-library/react-native';
 
 // Mock dependencies

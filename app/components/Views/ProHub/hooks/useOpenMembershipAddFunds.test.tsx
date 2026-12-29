@@ -165,6 +165,21 @@ describe('useOpenMembershipAddFunds', () => {
     expect(result.current.isCheckingBalance).toBe(false);
   });
 
+  it('skips the balance check when crypto payment details are missing', async () => {
+    const { result } = renderHook(useOpenMembershipAddFunds);
+
+    await act(async () => {
+      await result.current.openAddFunds({
+        ...subscription,
+        paymentMethod: { type: PAYMENT_TYPES.byCrypto },
+      });
+    });
+
+    expect(checkBalance).not.toHaveBeenCalled();
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.MODALS.ROOT, sheet);
+    expect(mockInitiateDeposit).not.toHaveBeenCalled();
+  });
+
   it('ignores a second tap during the check and does not navigate after unmount', async () => {
     let resolveBalance: (balance: typeof shortfall) => void = () => undefined;
     checkBalance.mockReturnValue(

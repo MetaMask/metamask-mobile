@@ -20,7 +20,7 @@ import {
 } from '../../../../tests/component-view/render';
 import { strings } from '../../../../locales/i18n';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import { collectiblesRoutes } from '../routeNames';
+import { collectiblesRoutes } from '#app/features/Collectibles/navigation';
 import { createOpening } from '../testUtils/packPartnerFixtures';
 import type { OpenedPack } from '../services/clients/CollectiblesApi.types';
 import { JustOpenedSection } from './JustOpenedSection';
@@ -33,10 +33,8 @@ const renderJustOpenedWithRoutes = (
     { name: collectiblesRoutes.home },
     [
       {
-        name: collectiblesRoutes.cardDetails,
-        Component: createRouteNameAndParamsProbe(
-          collectiblesRoutes.cardDetails,
-        ),
+        name: collectiblesRoutes.cardDetail,
+        Component: createRouteNameAndParamsProbe(collectiblesRoutes.cardDetail),
       },
     ],
     {
@@ -110,7 +108,7 @@ describeForPlatforms('JustOpenedSection', () => {
     await waitFor(() =>
       expect(
         screen.getByTestId(
-          getRouteParamsProbeTestId(collectiblesRoutes.cardDetails),
+          getRouteParamsProbeTestId(collectiblesRoutes.cardDetail),
         ),
       ).toHaveTextContent(JSON.stringify({ cardId: card.cardId })),
     );

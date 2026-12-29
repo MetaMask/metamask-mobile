@@ -4,7 +4,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   collectiblesRoutes,
   type CollectiblesStackParamList,
-} from '#app/features/Collectibles/routeNames';
+} from '#app/features/Collectibles/navigation';
 import { strings } from '../../../../locales/i18n';
 import type { CollectiblesInventoryCard } from '../types/collectibles';
 import { useCollectiblesPacks } from '../hooks/collectibles-api/useCollectiblesPacks';
@@ -12,9 +12,9 @@ import { openingsFrom } from '../utils/packOpenings';
 import { FlashList } from '#app/components/UI/primitives/FlashList';
 import { View } from '#app/components/UI/primitives/View';
 import { CollectiblesCarouselSkeleton, TileGap } from './CollectiblesCarousel';
-import { CardTile } from './CardTile';
+import { CardTile } from '#app/features/Collectibles/components/cards/CardTile';
 import { LandingSection } from './LandingSection';
-import { packTileWidth } from './PackTile';
+import { packTileWidth } from '#app/features/Collectibles/components/packs/PackTile';
 
 function keyExtractor(card: CollectiblesInventoryCard) {
   return card.cardId;
@@ -47,7 +47,7 @@ export function GreatestHitsSection() {
         <CardTile
           card={item}
           onPress={() =>
-            navigate(collectiblesRoutes.cardDetails, {
+            navigate(collectiblesRoutes.cardDetail, {
               cardId: item.cardId,
             })
           }

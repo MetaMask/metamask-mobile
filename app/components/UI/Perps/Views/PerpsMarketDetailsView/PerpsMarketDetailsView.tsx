@@ -144,12 +144,8 @@ import {
   readMaxAvailableToTradeUsd,
   usePerpsLiveAvailableToTrade,
 } from '../../hooks/stream/usePerpsLiveAvailableToTrade';
-import {
-  usePerpsLiveAccount,
-  usePerpsLiveOrders,
-  usePerpsLivePrices,
-  usePerpsLiveFocusedPrice,
-} from '../../hooks/stream';
+import { usePerpsLiveAccount, usePerpsLiveOrders } from '../../hooks/stream';
+import { usePerpsMarketPrice } from '../../hooks/usePerpsMarketPrice';
 import { useHasExistingPosition } from '../../hooks/useHasExistingPosition';
 import { useIsPriceDeviatedAboveThreshold } from '../../hooks/useIsPriceDeviatedAboveThreshold';
 import {
@@ -691,38 +687,11 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     [openOrders],
   );
 
-  // Subscribe to live prices for current position price (allMids baseline, ~2 s)
-  const livePrices = usePerpsLivePrices({
+  // Mark price, also used for stop loss calculations.
+  const currentPrice = usePerpsMarketPrice({
+    symbol: market?.symbol,
     providerId: market?.providerId,
-    symbols: market?.symbol ? [market.symbol] : [],
-    throttleMs: 1000,
   });
-
-  // Fast focused price via activeAssetCtx projection (~0.5 s).
-  // Prefer focused price on this detail screen; fall back to the allMids
-  // baseline so the display is never blank on first render.
-  const focusedPrice = usePerpsLiveFocusedPrice({
-    providerId: market?.providerId,
-    symbol: market?.symbol ?? '',
-    enabled: Boolean(market?.symbol),
-  });
-
-  // Get current price for the symbol
-  // Use the venue mark price for stop loss calculations: HyperLiquid triggers
-  // TP/SL on mark, and it resists manipulation better than the mid
-  // Falls back to mid price if mark price unavailable
-  const currentPrice = useMemo(() => {
-    if (!market?.symbol) return 0;
-    // Prefer the fast focused price; fall back to allMids baseline
-    const priceData = focusedPrice ?? livePrices[market.symbol];
-    if (priceData?.markPrice) {
-      return parseFloat(priceData.markPrice);
-    }
-    if (priceData?.price) {
-      return parseFloat(priceData.price);
-    }
-    return 0;
-  }, [focusedPrice, livePrices, market?.symbol]);
 
   usePerpsConnection();
 

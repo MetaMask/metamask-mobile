@@ -1,23 +1,34 @@
 import { MoneyAccountLifecycleController } from '@metamask/money-account-lifecycle-controller';
+import { createMoneyAccountPlusPayerMigrator } from '@metamask/subscription-controller';
 import { MOCK_ANY_NAMESPACE, MockAnyNamespace } from '@metamask/messenger';
 import { ExtendedMessenger } from '../../ExtendedMessenger';
 import { buildMessengerClientInitRequestMock } from '../utils/test-utils';
-import { getMoneyAccountLifecycleControllerMessenger } from '../messengers/money-account-lifecycle-controller-messenger';
+import {
+  getMoneyAccountLifecycleControllerInitMessenger,
+  getMoneyAccountLifecycleControllerMessenger,
+} from '../messengers/money-account-lifecycle-controller-messenger';
 import { moneyAccountLifecycleControllerInit } from './money-account-lifecycle-controller-init';
 import { isMoneyAccountEnabled } from '../../../lib/Money/feature-flags';
 
 jest.mock('@metamask/money-account-lifecycle-controller');
+jest.mock('@metamask/subscription-controller', () => ({
+  createMoneyAccountPlusPayerMigrator: jest.fn(() => ({
+    id: 'money-account-plus-payer',
+  })),
+}));
 
 function getInitRequestMock() {
   const baseMessenger = new ExtendedMessenger<MockAnyNamespace, never, never>({
     namespace: MOCK_ANY_NAMESPACE,
   });
 
-  return buildMessengerClientInitRequestMock(
-    getMoneyAccountLifecycleControllerMessenger(
-      baseMessenger,
-    ) as unknown as Parameters<typeof buildMessengerClientInitRequestMock>[0],
-  );
+  return {
+    ...buildMessengerClientInitRequestMock(baseMessenger),
+    controllerMessenger:
+      getMoneyAccountLifecycleControllerMessenger(baseMessenger),
+    initMessenger:
+      getMoneyAccountLifecycleControllerInitMessenger(baseMessenger),
+  };
 }
 
 describe('moneyAccountLifecycleControllerInit', () => {
@@ -36,6 +47,23 @@ describe('moneyAccountLifecycleControllerInit', () => {
       state: initRequest.persistedState.MoneyAccountLifecycleController,
       hooks: { isEnabled: isMoneyAccountEnabled },
     });
+  });
+
+  it('registers the Money Account Plus payer migrator before initializing', () => {
+    const initRequest = getInitRequestMock();
+
+    const { controller } = moneyAccountLifecycleControllerInit(initRequest);
+
+    expect(createMoneyAccountPlusPayerMigrator).toHaveBeenCalledWith({
+      messenger: initRequest.initMessenger,
+    });
+    const migrator = jest.mocked(createMoneyAccountPlusPayerMigrator).mock
+      .results[0].value;
+    expect(controller.registerBindingMigrator).toHaveBeenCalledWith(migrator);
+    const registerOrder = jest.mocked(controller.registerBindingMigrator).mock
+      .invocationCallOrder[0];
+    const initOrder = jest.mocked(controller.init).mock.invocationCallOrder[0];
+    expect(registerOrder).toBeLessThan(initOrder);
   });
 
   it('initializes the controller', () => {

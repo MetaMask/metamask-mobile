@@ -32,7 +32,7 @@ describe('formatTokenStats', () => {
     const stats = formatTokenStats(buildRaw(), usd);
 
     expect(stats[TokenStatKey.MarketCap]?.value).toBe('$12.4M');
-    expect(stats[TokenStatKey.Liquidity]?.value).toBe('$560.0K');
+    expect(stats[TokenStatKey.Liquidity]?.value).toBe('$560K');
     expect(stats[TokenStatKey.Holders]?.value).toBe('12.9K');
     expect(stats[TokenStatKey.Top10]?.value).toBe('18.4%');
     expect(stats[TokenStatKey.Tax]?.value).toBe('1% / 2%');
@@ -49,7 +49,7 @@ describe('formatTokenStats', () => {
       isMarketDataLoading: false,
     });
 
-    expect(stats[TokenStatKey.Liquidity]?.value).toBe('€504.0K');
+    expect(stats[TokenStatKey.Liquidity]?.value).toBe('€504K');
   });
 
   it('falls back to price-API liquidity when a non-USD rate is missing', () => {
@@ -58,13 +58,13 @@ describe('formatTokenStats', () => {
       { currentCurrency: 'eur', isMarketDataLoading: false },
     );
 
-    expect(stats[TokenStatKey.Liquidity]?.value).toBe('€450.0K');
+    expect(stats[TokenStatKey.Liquidity]?.value).toBe('€450K');
   });
 
   it('treats USD as a rate of 1 when the rate is missing', () => {
     const stats = formatTokenStats(buildRaw({ usdToSelectedRate: null }), usd);
 
-    expect(stats[TokenStatKey.Liquidity]?.value).toBe('$560.0K');
+    expect(stats[TokenStatKey.Liquidity]?.value).toBe('$560K');
   });
 
   it('prefers price-API volume over the USD trade volume fallback', () => {
@@ -86,7 +86,7 @@ describe('formatTokenStats', () => {
       { currentCurrency: 'eur', isMarketDataLoading: false },
     );
 
-    expect(stats[TokenStatKey.Volume24h]?.value).toBe('€500.0K');
+    expect(stats[TokenStatKey.Volume24h]?.value).toBe('€500K');
   });
 
   it('omits the trade volume fallback when a non-USD rate is missing', () => {
@@ -112,7 +112,7 @@ describe('formatTokenStats', () => {
       usd,
     );
 
-    expect(stats[TokenStatKey.Volume24h]?.value).toBe('$1.0M');
+    expect(stats[TokenStatKey.Volume24h]?.value).toBe('$1M');
   });
 
   // 560k / 12.4m = 4.52%, under the low-liquidity threshold.

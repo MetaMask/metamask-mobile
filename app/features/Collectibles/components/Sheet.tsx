@@ -13,6 +13,7 @@ export interface SheetRef {
 interface Props {
   ref?: Ref<SheetRef>;
   children: React.ReactNode;
+  className?: string;
   detents?: TrueSheetProps['detents'];
   onDismiss?: () => void;
   testID?: string;
@@ -21,6 +22,7 @@ interface Props {
 export function Sheet({
   ref,
   children,
+  className,
   detents = ['auto'],
   onDismiss,
   testID,
@@ -48,7 +50,7 @@ export function Sheet({
       cornerRadius={24}
       onDidDismiss={onDismiss}
       testID={testID}
-      style={style('pb-4 pt-2')}
+      style={style('pb-4 pt-2', className)}
     >
       {children}
     </TrueSheet>

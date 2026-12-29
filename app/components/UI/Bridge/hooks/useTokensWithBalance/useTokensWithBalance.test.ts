@@ -7,7 +7,7 @@ import { renderHookWithProvider } from '../../../../../util/test/renderWithProvi
 import { useTokensWithBalance } from '.';
 import { constants } from 'ethers';
 import { waitFor } from '@testing-library/react-native';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { SolScope } from '@metamask/keyring-api';
 
 jest.mock('../../../Tokens/util', () => ({

@@ -4,7 +4,7 @@ import { getAddressAccountType } from '../address';
 import NotificationManager from '../../core/NotificationManager';
 import { WALLET_CONNECT_ORIGIN } from '../walletconnect';
 import AppConstants from '../../core/AppConstants';
-import { InteractionManager } from 'react-native';
+import { rethrowDeferredError } from '../rethrowDeferredError';
 import { strings } from '../../../locales/i18n';
 import { selectEvmChainId } from '../../selectors/networkController';
 import { store } from '../../store';
@@ -74,34 +74,39 @@ export const showWalletConnectNotification = (
   confirmation = false,
   isError = false,
 ) => {
-  InteractionManager.runAfterInteractions(() => {
-    /**
-     * FIXME: need to rewrite the way BackgroundBridge sets the origin.
-     */
-    const origin = messageParams.origin.toLowerCase().replaceAll(':', '');
-    const isWCOrigin = origin.startsWith(
-      WALLET_CONNECT_ORIGIN.replaceAll(':', '').toLowerCase(),
-    );
+  setImmediate(() => {
+    try {
+      /**
+       * FIXME: need to rewrite the way BackgroundBridge sets the origin.
+       */
+      const origin = messageParams.origin.toLowerCase().replaceAll(':', '');
+      const isWCOrigin = origin.startsWith(
+        WALLET_CONNECT_ORIGIN.replaceAll(':', '').toLowerCase(),
+      );
 
-    // Check for both V1 and V2 SDK origins
-    const v1OriginPrefix = AppConstants.MM_SDK.SDK_REMOTE_ORIGIN.replaceAll(
-      ':',
-      '',
-    ).toLowerCase();
-    const v2OriginPrefix = AppConstants.MM_SDK.SDK_CONNECT_V2_ORIGIN.replaceAll(
-      ':',
-      '',
-    ).toLowerCase();
-    const isSDKOrigin =
-      origin.startsWith(v1OriginPrefix) || origin.startsWith(v2OriginPrefix);
+      // Check for both V1 and V2 SDK origins
+      const v1OriginPrefix = AppConstants.MM_SDK.SDK_REMOTE_ORIGIN.replaceAll(
+        ':',
+        '',
+      ).toLowerCase();
+      const v2OriginPrefix =
+        AppConstants.MM_SDK.SDK_CONNECT_V2_ORIGIN.replaceAll(
+          ':',
+          '',
+        ).toLowerCase();
+      const isSDKOrigin =
+        origin.startsWith(v1OriginPrefix) || origin.startsWith(v2OriginPrefix);
 
-    if (isWCOrigin || isSDKOrigin) {
-      NotificationManager.showSimpleNotification({
-        status: `simple_notification${!confirmation ? '_rejected' : ''}`,
-        duration: 5000,
-        title: walletConnectNotificationTitle(confirmation, isError),
-        description: strings('notifications.wc_description'),
-      });
+      if (isWCOrigin || isSDKOrigin) {
+        NotificationManager.showSimpleNotification({
+          status: `simple_notification${!confirmation ? '_rejected' : ''}`,
+          duration: 5000,
+          title: walletConnectNotificationTitle(confirmation, isError),
+          description: strings('notifications.wc_description'),
+        });
+      }
+    } catch (error) {
+      rethrowDeferredError(error);
     }
   });
 };

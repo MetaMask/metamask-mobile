@@ -9,6 +9,8 @@ export const rarityColors = {
   epic: brandColor.lime100,
 };
 
+export const rarities = ['epic', 'rare', 'uncommon', 'common'] as const;
+
 export const flameColors = {
   [Theme.Light]: {
     warm: lightTheme.colors.warning.default,

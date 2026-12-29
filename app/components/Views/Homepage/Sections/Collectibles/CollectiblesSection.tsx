@@ -23,7 +23,7 @@ import { homepageSectionTitleTestId } from '../../Homepage.testIds';
 import { useHomePacks } from '#app/features/Collectibles/hooks/useHomePacks';
 import { useFormatters } from '../../../../hooks/useFormatters';
 import type { HomePack } from '#app/features/Collectibles/types/packs';
-import { PackTile } from '#app/features/Collectibles/components/PackTile';
+import { PackTile } from '#app/features/Collectibles/components/packs/PackTile';
 import { FlameCounter } from '#app/features/Collectibles/components/FlameCounter';
 import {
   homeCarouselPacksLimit,
@@ -32,7 +32,7 @@ import {
 import {
   collectiblesRoutes,
   type CollectiblesParamList,
-} from '#app/features/Collectibles/routeNames';
+} from '#app/features/Collectibles/navigation';
 import {
   CollectiblesCarousel,
   CollectiblesCarouselEmpty,

@@ -1,6 +1,6 @@
 import type { AnyAction } from 'redux';
 import type { ThunkAction } from 'redux-thunk';
-import { type Hex, isStrictHexString } from '@metamask/utils';
+import { type Hex, isStrictHexString } from '@metamask/byte-utils';
 import { isMoneyAccountUpgradeStepError } from '@metamask/money-account-upgrade-controller';
 import type { MoneyAccountLifecycle } from '@metamask/money-account-lifecycle-controller';
 import type { RootState } from '../../reducers';

@@ -1050,3 +1050,105 @@ describe('parsePredictVenueCatalog', () => {
     expectInvalidCatalog(createCatalog({ venueId: 'polymarket' }));
   });
 });
+
+describe('Explore sports', () => {
+  beforeEach(() => {
+    jest.mocked(Logger.log).mockClear();
+  });
+  it.each([{}, null])(
+    'logs a malformed Explore sports field: %j',
+    (exploreSports) => {
+      expect(
+        parsePredictVenueCatalog(createCatalog({ exploreSports }), venueId)
+          .exploreSports,
+      ).toEqual([]);
+      expect(Logger.log).toHaveBeenCalledWith(
+        '[PredictNext] Dropped 1 Venue catalog Explore Sport for kalshi',
+        { dropped: [exploreSports] },
+      );
+    },
+  );
+  it('preserves an explicitly empty list', () => {
+    expect(
+      parsePredictVenueCatalog(createCatalog({ exploreSports: [] }), venueId)
+        .exploreSports,
+    ).toEqual([]);
+    expect(Logger.log).not.toHaveBeenCalled();
+  });
+  it('keeps the first usable sport per id in server order and resolves only available screens', () => {
+    const tennis = { id: 'tennis', title: 'Tennis', feed: 'tennis-games' };
+    const football = {
+      id: 'football',
+      title: 'Football',
+      feed: 'football-games',
+      screen: 'football',
+    };
+    const catalog = parsePredictVenueCatalog(
+      createCatalog({
+        feeds: {
+          'football-games': 'football-feed',
+          'tennis-games': 'tennis-feed',
+        },
+        screens: [
+          {
+            id: 'football',
+            title: 'Football',
+            tabs: [{ id: 'games', title: 'Games', feed: 'football-games' }],
+          },
+        ],
+        exploreSports: [
+          null,
+          { ...tennis, title: ' ' },
+          { ...football, feed: 'missing' },
+          { ...tennis, id: 'Bad ID' },
+          { ...tennis, title: ' Tennis ', screen: 'missing' },
+          football,
+          { ...football, title: 'Duplicate' },
+        ],
+      }),
+      venueId,
+    );
+    expect(catalog.exploreSports).toEqual([tennis, football]);
+    expect(Logger.log).toHaveBeenCalledWith(
+      '[PredictNext] Dropped 1 Venue catalog Explore Sport screen reference for kalshi',
+      { dropped: ['missing'] },
+    );
+    expect(Logger.log).toHaveBeenCalledWith(
+      '[PredictNext] Dropped 5 Venue catalog Explore Sports for kalshi',
+      {
+        dropped: [
+          null,
+          { ...tennis, title: ' ' },
+          { ...football, feed: 'missing' },
+          { ...tennis, id: 'Bad ID' },
+          { ...football, title: 'Duplicate' },
+        ],
+      },
+    );
+  });
+  it.each(['', null, 'Bad Screen'])(
+    'keeps the sport and drops its unusable screen reference: %j',
+    (screen) => {
+      const tennis = { id: 'tennis', title: 'Tennis', feed: 'tennis-games' };
+
+      const catalog = parsePredictVenueCatalog(
+        createCatalog({
+          feeds: { 'tennis-games': 'tennis-feed' },
+          exploreSports: [{ ...tennis, screen }],
+        }),
+        venueId,
+      );
+
+      expect(catalog.exploreSports).toEqual([tennis]);
+      expect(Logger.log).toHaveBeenCalledWith(
+        '[PredictNext] Dropped 1 Venue catalog Explore Sport screen reference for kalshi',
+        { dropped: [screen] },
+      );
+    },
+  );
+  it('accepts older catalogs without Explore sports', () => {
+    expect(
+      parsePredictVenueCatalog(createCatalog(), venueId).exploreSports,
+    ).toBeUndefined();
+  });
+});

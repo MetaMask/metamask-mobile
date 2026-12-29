@@ -1,4 +1,4 @@
-import { isStrictHexString, type Hex } from '@metamask/utils';
+import { isStrictHexString, type Hex } from '@metamask/byte-utils';
 import { isAddress } from 'ethers/lib/utils';
 import type { RootState } from '../../../../reducers';
 import { selectMoneyAccountPremiumVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';

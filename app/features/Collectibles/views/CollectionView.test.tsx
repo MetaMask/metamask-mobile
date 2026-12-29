@@ -6,7 +6,7 @@ import { strings } from '../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import walletCards from '#app/features/Collectibles/services/clients/fixtures/walletCards.json';
 import type { CollectiblesCard } from '#app/features/Collectibles/types/collectibles';
-import { collectiblesRoutes } from '#app/features/Collectibles/routeNames';
+import { collectiblesRoutes } from '#app/features/Collectibles/navigation';
 import { CollectionView } from '#app/features/Collectibles/views/CollectionView';
 import { priceLimits } from '#app/features/Collectibles/utils/price';
 
@@ -290,7 +290,7 @@ describe('CollectionView', () => {
       screen.getByTestId(collectiblesTestIds.collectionTile('card-1')),
     );
 
-    expect(mockNavigate).toHaveBeenCalledWith(collectiblesRoutes.cardDetails, {
+    expect(mockNavigate).toHaveBeenCalledWith(collectiblesRoutes.cardDetail, {
       cardId: 'card-1',
     });
   });
