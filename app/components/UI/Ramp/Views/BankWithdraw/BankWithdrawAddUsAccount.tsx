@@ -78,6 +78,8 @@ const BankWithdrawAddUsAccount = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [footerHeight, setFooterHeight] = useState(0);
   const isMountedRef = useRef(true);
+  // `isSaving` alone would let a second press in before the next render.
+  const isSavingRef = useRef(false);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -125,6 +127,10 @@ const BankWithdrawAddUsAccount = () => {
   };
 
   const handleContinue = async () => {
+    if (isSavingRef.current) {
+      return;
+    }
+    isSavingRef.current = true;
     Keyboard.dismiss();
     setSaveError(undefined);
     setIsSaving(true);
@@ -152,6 +158,7 @@ const BankWithdrawAddUsAccount = () => {
       });
       setSaveError(getUsBankAccountSaveError(error));
       setIsSaving(false);
+      isSavingRef.current = false;
     }
   };
 
@@ -206,6 +213,7 @@ const BankWithdrawAddUsAccount = () => {
                   variant={TextVariant.BodySm}
                   onPress={() => change('holderName', suggestedName)}
                   disabled={isSaving}
+                  accessibilityState={{ disabled: isSaving }}
                   testID={BankWithdrawAddUsAccountTestIds.SUGGESTED_NAME}
                 >
                   {suggestedName}

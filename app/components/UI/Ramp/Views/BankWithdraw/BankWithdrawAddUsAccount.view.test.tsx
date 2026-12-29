@@ -1,5 +1,5 @@
 import '../../../../../../tests/component-view/mocks';
-import { fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import NetInfo from '@react-native-community/netinfo';
 import { WithdrawalAccountError } from '@metamask/ramps-controller';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
@@ -258,24 +258,47 @@ describeForPlatforms('BankWithdrawAddUsAccount', () => {
     });
   });
 
+  it('saves once when Continue is pressed twice at the same time', async () => {
+    mockAddAccount.mockReturnValue(new Promise(() => undefined));
+    const view = await openForm('own');
+    await view.findByDisplayValue('Jane Doe');
+    await fillBankAndAddress(view);
+    const button = view.getByTestId(TestIds.CONTINUE_BUTTON);
+
+    // One act, so the second press comes before the form shows it is saving.
+    act(() => {
+      fireEvent.press(button);
+      fireEvent.press(button);
+    });
+    await view.findByText(text('saving'));
+
+    expect(mockAddAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the state picker as one button', async () => {
+    const view = await openForm('own');
+    await fillBankAndAddress(view);
+
+    expect(
+      view.getByRole('button', { name: `${text('labels.state')}, New York` }),
+    ).toBeOnTheScreen();
+    expect(
+      view.queryByDisplayValue('New York', { includeHiddenElements: false }),
+    ).not.toBeOnTheScreen();
+  });
+
   it('locks the suggested name while saving', async () => {
     mockAddAccount.mockReturnValue(new Promise(() => undefined));
     const view = await openForm('own');
     await view.findByDisplayValue('Jane Doe');
     await fillBankAndAddress(view);
     type(view, 'holderName', 'Janet Doe');
-    expect(view.getByTestId(TestIds.SUGGESTED_NAME)).toHaveProp(
-      'disabled',
-      false,
-    );
+    expect(view.getByTestId(TestIds.SUGGESTED_NAME)).toBeEnabled();
 
     fireEvent.press(view.getByTestId(TestIds.CONTINUE_BUTTON));
     await view.findByText(text('saving'));
 
-    expect(view.getByTestId(TestIds.SUGGESTED_NAME)).toHaveProp(
-      'disabled',
-      true,
-    );
+    expect(view.getByTestId(TestIds.SUGGESTED_NAME)).toBeDisabled();
   });
 
   it('locks the form while saving and opens nothing after the user leaves', async () => {
@@ -289,9 +312,7 @@ describeForPlatforms('BankWithdrawAddUsAccount', () => {
     const view = await submitOwnAccount();
 
     expect(await view.findByText(text('saving'))).toBeOnTheScreen();
-    expect(
-      view.getByLabelText(text('labels.accountNumber')).props.editable,
-    ).toBe(false);
+    expect(view.getByLabelText(text('labels.accountNumber'))).toBeDisabled();
     fireEvent.press(view.getByTestId(TestIds.BACK_BUTTON));
     await waitFor(() =>
       expect(view.queryByText(text('title.own'))).not.toBeOnTheScreen(),
