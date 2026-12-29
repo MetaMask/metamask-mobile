@@ -1,0 +1,12 @@
+diff --git a/dist/initialization/instances/subscription-controller/subscription-controller.js b/dist/initialization/instances/subscription-controller/subscription-controller.js
+index 4ff6337794e2ba773fb1000621229f6ced8fe252..8fef95b2a96782e9dad081b3717d3a2a0b6c2d97 100644
+--- a/dist/initialization/instances/subscription-controller/subscription-controller.js
++++ b/dist/initialization/instances/subscription-controller/subscription-controller.js
+@@ -19,6 +19,7 @@ const SUBSCRIPTION_SERVICE_ACTIONS = [
+     'SubscriptionService:getPricing',
+     'SubscriptionService:getBillingPortalUrl',
+     'SubscriptionService:getBenefits',
++    'SubscriptionService:getRefundEligibility',
+ ];
+ export const subscriptionController = {
+     name: 'SubscriptionController',
