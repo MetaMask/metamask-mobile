@@ -16,10 +16,6 @@ import { useRefundEligibility } from './useRefundEligibility';
 
 const mockGetRefundEligibility = jest.fn();
 
-jest.mock('react-native-device-info', () => ({
-  getVersion: () => '7.99.0',
-}));
-
 jest.mock('../../../../core/Engine', () => ({
   __esModule: true,
   default: {
@@ -67,21 +63,12 @@ const eligible = {
 };
 
 const render = ({
-  flagEnabled = true,
   subscriptions = [subscription],
-}: { flagEnabled?: boolean; subscriptions?: Subscription[] } = {}) => {
+}: { subscriptions?: Subscription[] } = {}) => {
   const state = {
     engine: {
       backgroundState: {
         SubscriptionController: { subscriptions, trialedProducts: [] },
-        RemoteFeatureFlagController: {
-          remoteFeatureFlags: {
-            moneyAccountRefund: {
-              enabled: flagEnabled,
-              minimumVersion: '0.0.0',
-            },
-          },
-        },
       },
     },
   } as unknown as RootState;
@@ -107,12 +94,6 @@ describe('useRefundEligibility', () => {
     expect(mockGetRefundEligibility).toHaveBeenCalledWith({
       subscriptionId: 'sub-1',
     });
-  });
-
-  it('does not call the API when the flag is off', () => {
-    render({ flagEnabled: false });
-
-    expect(mockGetRefundEligibility).not.toHaveBeenCalled();
   });
 
   it('does not call the API for a canceled subscription', () => {

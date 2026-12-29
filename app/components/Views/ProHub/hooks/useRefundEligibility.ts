@@ -6,7 +6,6 @@ import {
   type RefundEligibilityResponse,
 } from '@metamask/subscription-controller';
 import Engine from '../../../../core/Engine';
-import { selectMoneyAccountRefundEnabled } from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectDisplayedMoneyAccountPlusSubscription } from '../../../../selectors/subscriptionController';
 import Logger from '../../../../util/Logger';
 import { ensureError } from '../../../../util/errorUtils';
@@ -24,14 +23,13 @@ export const getRefundEligibilityQueryKey = (subscriptionId?: string) =>
 /**
  * Previews whether the Plus subscription can be withdrawn with a refund.
  *
- * The query runs only when the remote flag is on and the subscription has
- * no withdrawal yet. A failed request is logged and counts as "not
- * eligible", so the entry point stays hidden.
+ * The query runs only when the subscription is not canceled and has no
+ * withdrawal yet. A failed request is logged and counts as "not eligible", so
+ * the entry point stays hidden.
  *
  * @returns The query result. `data.eligible` is the gate for the UI.
  */
 export function useRefundEligibility(): UseQueryResult<RefundEligibilityResponse> {
-  const isRefundEnabled = useSelector(selectMoneyAccountRefundEnabled);
   const subscription = useSelector(selectDisplayedMoneyAccountPlusSubscription);
 
   const isWithdrawable =
@@ -44,7 +42,7 @@ export function useRefundEligibility(): UseQueryResult<RefundEligibilityResponse
 
   return useQuery({
     queryKey: getRefundEligibilityQueryKey(subscription?.id),
-    enabled: isRefundEnabled && isWithdrawable,
+    enabled: isWithdrawable,
     staleTime: REFUND_ELIGIBILITY_STALE_TIME_MS,
     retry: false,
     queryFn: async () => {

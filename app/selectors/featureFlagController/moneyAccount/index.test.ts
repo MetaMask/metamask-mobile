@@ -1,7 +1,6 @@
 import {
   selectMoneyAccountDepositEnabledFlag,
   selectMoneyAccountWithdrawEnabledFlag,
-  selectMoneyAccountRefundEnabled,
   selectMoneyAccountVaultConfig,
   selectMoneyAccountPremiumVaultConfig,
   selectMoneyAccountDepositQuotePipelineEnabled,
@@ -77,41 +76,6 @@ describe('Money Account feature flag selectors', () => {
       });
 
       expect(result).toBe(false);
-    });
-  });
-
-  describe('selectMoneyAccountRefundEnabled', () => {
-    it('returns true when the flag is enabled and the version is allowed', () => {
-      const result = selectMoneyAccountRefundEnabled.resultFunc({
-        moneyAccountRefund: { enabled: true, minimumVersion: '7.0.0' },
-      });
-
-      expect(result).toBe(true);
-    });
-
-    it('returns false when the app version is below the minimum', () => {
-      const result = selectMoneyAccountRefundEnabled.resultFunc({
-        moneyAccountRefund: { enabled: true, minimumVersion: '100.0.0' },
-      });
-
-      expect(result).toBe(false);
-    });
-
-    it('returns false when the flag is disabled', () => {
-      const result = selectMoneyAccountRefundEnabled.resultFunc({
-        moneyAccountRefund: { enabled: false, minimumVersion: '7.0.0' },
-      });
-
-      expect(result).toBe(false);
-    });
-
-    it('returns false when the flag is missing or invalid', () => {
-      expect(selectMoneyAccountRefundEnabled.resultFunc({})).toBe(false);
-      expect(
-        selectMoneyAccountRefundEnabled.resultFunc({
-          moneyAccountRefund: true,
-        }),
-      ).toBe(false);
     });
   });
 
