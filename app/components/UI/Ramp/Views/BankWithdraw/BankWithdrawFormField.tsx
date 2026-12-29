@@ -62,6 +62,9 @@ const BankWithdrawFormField = ({
           isReadOnly
           isError={Boolean(error)}
           pointerEvents="none"
+          // The button already reads out the label and the value.
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
           endAccessory={<Icon name={IconName.ArrowDown} size={IconSize.Sm} />}
         />
       </Pressable>
