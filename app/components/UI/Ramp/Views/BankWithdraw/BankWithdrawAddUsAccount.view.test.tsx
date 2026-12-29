@@ -7,6 +7,7 @@ import { strings } from '../../../../../../locales/i18n';
 import Engine from '../../../../../core/Engine';
 import {
   BankWithdrawStepsTestIds,
+  fillUsBankAndAddress,
   renderBankWithdrawAccounts,
   renderBankWithdrawAddUsAccount,
 } from '../../../../../../tests/component-view/renderers/bankWithdraw';
@@ -41,24 +42,6 @@ const type = (view: Form, label: string, value: string) => {
   fireEvent(input, 'blur');
 };
 
-const fillBankAndAddress = async (view: Form) => {
-  type(view, 'street', '2 Main St');
-  type(view, 'city', 'Oakland');
-  type(view, 'postalCode', '94607');
-  type(view, 'routingNumber', '026009593');
-  type(view, 'accountNumber', '4430087390');
-  type(view, 'bankName', 'Bank of America');
-  fireEvent.press(view.getByTestId(TestIds.field('state')));
-  fireEvent.changeText(
-    await view.findByPlaceholderText(
-      strings('deposit.option_selector_modal.search'),
-    ),
-    'New York',
-  );
-  fireEvent.press(await view.findByText('New York'));
-  await view.findByLabelText(`${text('labels.state')}, New York`);
-};
-
 const expectStep = async (view: Form, name: string, params: object) =>
   await waitFor(() =>
     expect(
@@ -72,7 +55,7 @@ const expectStep = async (view: Form, name: string, params: object) =>
 const submitOwnAccount = async () => {
   const view = await openForm('own');
   await view.findByDisplayValue('Jane Doe');
-  await fillBankAndAddress(view);
+  await fillUsBankAndAddress(view);
   fireEvent.press(view.getByTestId(TestIds.CONTINUE_BUTTON));
   return view;
 };
@@ -196,7 +179,7 @@ describeForPlatforms('BankWithdrawAddUsAccount', () => {
       await view.findByTestId(BankWithdrawAccountsTestIds.ADD_ROW),
     );
     await view.findByDisplayValue('Jane Doe');
-    await fillBankAndAddress(view);
+    await fillUsBankAndAddress(view);
     fireEvent.press(view.getByTestId(TestIds.CONTINUE_BUTTON));
     await expectStep(view, BankWithdrawRoutes.ACCOUNTS, { recipient: 'own' });
 
@@ -262,7 +245,7 @@ describeForPlatforms('BankWithdrawAddUsAccount', () => {
     mockAddAccount.mockReturnValue(new Promise(() => undefined));
     const view = await openForm('own');
     await view.findByDisplayValue('Jane Doe');
-    await fillBankAndAddress(view);
+    await fillUsBankAndAddress(view);
     const button = view.getByTestId(TestIds.CONTINUE_BUTTON);
 
     // One act, so the second press comes before the form shows it is saving.
@@ -277,7 +260,7 @@ describeForPlatforms('BankWithdrawAddUsAccount', () => {
 
   it('reads the state picker as one button', async () => {
     const view = await openForm('own');
-    await fillBankAndAddress(view);
+    await fillUsBankAndAddress(view);
 
     expect(
       view.getByRole('button', { name: `${text('labels.state')}, New York` }),
@@ -291,7 +274,7 @@ describeForPlatforms('BankWithdrawAddUsAccount', () => {
     mockAddAccount.mockReturnValue(new Promise(() => undefined));
     const view = await openForm('own');
     await view.findByDisplayValue('Jane Doe');
-    await fillBankAndAddress(view);
+    await fillUsBankAndAddress(view);
     type(view, 'holderName', 'Janet Doe');
     expect(view.getByTestId(TestIds.SUGGESTED_NAME)).toBeEnabled();
 

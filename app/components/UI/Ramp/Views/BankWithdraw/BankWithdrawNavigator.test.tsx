@@ -6,6 +6,7 @@ import {
 import { act, render } from '@testing-library/react-native';
 import BankWithdrawNavigator from './BankWithdrawNavigator';
 import {
+  BANK_WITHDRAW_ACCOUNT_SELECTOR,
   BANK_WITHDRAW_STATE_SELECTOR,
   BankWithdrawRoutes,
   type BankWithdrawParamList,
@@ -13,6 +14,8 @@ import {
 
 jest.mock('./BankWithdrawPlaceholder', () => () => null);
 jest.mock('./BankWithdrawAccounts', () => () => null);
+jest.mock('./BankWithdrawAccountSheet', () => () => null);
+jest.mock('./BankWithdrawAmount', () => () => null);
 jest.mock('../Modals/OptionSelectorModal', () => () => null);
 jest.mock('./BankWithdrawAddUsAccount', () => {
   const { Text } = jest.requireActual('react-native');
@@ -68,6 +71,7 @@ describe('BankWithdrawNavigator', () => {
     expect(navigationRef.getRootState().routeNames).toStrictEqual([
       ...Object.values(BankWithdrawRoutes),
       BANK_WITHDRAW_STATE_SELECTOR,
+      BANK_WITHDRAW_ACCOUNT_SELECTOR,
     ]);
   });
 

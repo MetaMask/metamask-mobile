@@ -25,6 +25,9 @@ export const getAddAccountRoute = (currency: NeoBankPayoutCurrency) =>
 /** The sheet over the add US account form that picks a state. */
 export const BANK_WITHDRAW_STATE_SELECTOR = 'BankWithdrawStateSelector';
 
+/** The sheet over the amount that switches the account. */
+export const BANK_WITHDRAW_ACCOUNT_SELECTOR = 'BankWithdrawAccountSelector';
+
 /** Whose bank account a withdrawal goes to. */
 export type BankWithdrawRecipient = 'own' | 'someone_else';
 
@@ -35,6 +38,13 @@ export interface BankWithdrawRecipientParams {
 export interface BankWithdrawAccountParams {
   /** Id of a saved withdrawal account from `RampsController`. */
   accountId: string;
+}
+
+export interface BankWithdrawAccountSheetParams
+  extends BankWithdrawRecipientParams,
+    BankWithdrawAccountParams {
+  currency: NeoBankPayoutCurrency;
+  onSelect: (accountId: string) => void;
 }
 
 export interface BankWithdrawSelectionParams extends BankWithdrawAccountParams {
@@ -52,4 +62,5 @@ export type BankWithdrawParamList = {
   BankWithdrawReview: BankWithdrawSelectionParams;
   BankWithdrawSubmitted: BankWithdrawSelectionParams;
   BankWithdrawStateSelector: OptionSelectorModalParams;
+  BankWithdrawAccountSelector: BankWithdrawAccountSheetParams;
 };

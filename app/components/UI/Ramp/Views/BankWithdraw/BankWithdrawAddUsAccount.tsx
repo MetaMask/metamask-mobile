@@ -144,7 +144,8 @@ const BankWithdrawAddUsAccount = () => {
         return;
       }
       if (ready) {
-        navigation.replace(BankWithdrawRoutes.AMOUNT, {
+        // Back to the amount the form was opened from, if any.
+        navigation.popTo(BankWithdrawRoutes.AMOUNT, {
           accountId: account.id,
         });
       } else {

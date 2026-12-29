@@ -14,23 +14,19 @@ import {
   ButtonSize,
   ButtonVariant,
   FontWeight,
-  Icon,
-  IconColor,
   IconName,
-  IconSize,
   Text,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import type { WithdrawalAccount } from '@metamask/ramps-controller';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { Skeleton } from '../../../../../component-library/components-temp/Skeleton';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 import { getHardwareTier } from '../../../../../util/deviceCapability';
 import { useParams } from '../../../../../util/navigation/navUtils';
 import { strings } from '../../../../../../locales/i18n';
-import type { BankWithdrawAccount } from './savedWithdrawAccounts';
+import BankWithdrawAccountRow from './BankWithdrawAccountRow';
 import { BankWithdrawAccountsTestIds } from './BankWithdrawAccounts.testIds';
 import {
   getAddAccountRoute,
@@ -42,73 +38,7 @@ import { useBankWithdrawAccounts } from './useBankWithdrawAccounts';
 
 const SKELETON_ROWS = ['first', 'second'];
 
-const text = (key: string, params?: Record<string, string>) =>
-  strings(`bank_withdraw.accounts.${key}`, params);
-
-const describeAccount = ({
-  accountNumberLast4,
-  bankName,
-  currency,
-  label,
-}: WithdrawalAccount) => {
-  const kind =
-    bankName ?? text(currency === 'BRL' ? 'pix_key' : 'bank_account');
-  const title = label ?? kind;
-  const names = label ? [kind] : [];
-  return {
-    title,
-    description: [
-      ...names,
-      ...(accountNumberLast4 ? [`•••• ${accountNumberLast4}`] : []),
-    ].join(' '),
-    // Screen readers would read out every dot.
-    spoken: [
-      title,
-      ...names,
-      ...(accountNumberLast4
-        ? [text('ending_in', { digits: accountNumberLast4 })]
-        : []),
-    ].join(', '),
-  };
-};
-
-interface AccountRowProps extends BankWithdrawAccount {
-  onPress: () => void;
-}
-
-const AccountRow = ({ account, status, onPress }: AccountRowProps) => {
-  const { title, description, spoken } = describeAccount(account);
-  const isReady = status === 'ready';
-
-  return (
-    <ActionListItem
-      label={title}
-      labelTextProps={{ fontWeight: FontWeight.Medium, numberOfLines: 1 }}
-      description={description}
-      startAccessory={
-        <AvatarIcon iconName={IconName.Bank} size={AvatarIconSize.Lg} />
-      }
-      endAccessory={
-        isReady ? (
-          <Icon
-            name={IconName.ArrowRight}
-            size={IconSize.Sm}
-            color={IconColor.IconAlternative}
-          />
-        ) : (
-          <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
-            {text(status)}
-          </Text>
-        )
-      }
-      isDisabled={!isReady}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={isReady ? spoken : `${spoken}, ${text(status)}`}
-      testID={BankWithdrawAccountsTestIds.row(account.id)}
-    />
-  );
-};
+const text = (key: string) => strings(`bank_withdraw.accounts.${key}`);
 
 const LoadingRows = () => {
   const motion = getHardwareTier() === 'LOW' ? { autoPlay: false } : {};
@@ -218,15 +148,19 @@ const BankWithdrawAccounts = () => {
               {text(state.accounts.length > 0 ? 'saved' : 'empty')}
             </Text>
             {state.accounts.map(({ account, status }) => (
-              <AccountRow
+              <BankWithdrawAccountRow
                 key={account.id}
                 account={account}
                 status={status}
                 onPress={() =>
-                  navigation.navigate(BankWithdrawRoutes.AMOUNT, {
-                    accountId: account.id,
-                  })
+                  // Back to the amount the list was opened over, if any.
+                  navigation.navigate(
+                    BankWithdrawRoutes.AMOUNT,
+                    { accountId: account.id },
+                    { pop: true },
+                  )
                 }
+                testID={BankWithdrawAccountsTestIds.row(account.id)}
               />
             ))}
             <ActionListItem

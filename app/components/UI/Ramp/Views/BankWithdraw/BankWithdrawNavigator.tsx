@@ -6,10 +6,13 @@ import {
 } from '../../../../../constants/navigation/clearStackNavigatorOptions';
 import { useTheme } from '../../../../../util/theme';
 import OptionSelectorModal from '../Modals/OptionSelectorModal';
+import BankWithdrawAccountSheet from './BankWithdrawAccountSheet';
 import BankWithdrawAccounts from './BankWithdrawAccounts';
 import BankWithdrawAddUsAccount from './BankWithdrawAddUsAccount';
+import BankWithdrawAmount from './BankWithdrawAmount';
 import BankWithdrawPlaceholder from './BankWithdrawPlaceholder';
 import {
+  BANK_WITHDRAW_ACCOUNT_SELECTOR,
   BANK_WITHDRAW_STATE_SELECTOR,
   BankWithdrawRoutes,
   type BankWithdrawParamList,
@@ -20,6 +23,7 @@ const Stack = createNativeStackNavigator<BankWithdrawParamList>();
 const SCREENS: Partial<Record<string, React.ComponentType>> = {
   [BankWithdrawRoutes.ACCOUNTS]: BankWithdrawAccounts,
   [BankWithdrawRoutes.ADD_US_ACCOUNT]: BankWithdrawAddUsAccount,
+  [BankWithdrawRoutes.AMOUNT]: BankWithdrawAmount,
 };
 
 /**
@@ -50,14 +54,21 @@ const BankWithdrawNavigator = () => {
           }
         />
       ))}
-      <Stack.Screen
-        name={BANK_WITHDRAW_STATE_SELECTOR}
-        component={OptionSelectorModal}
-        options={{
+      <Stack.Group
+        screenOptions={{
           ...clearNativeStackNavigatorOptions,
           ...transparentModalScreenOptions,
         }}
-      />
+      >
+        <Stack.Screen
+          name={BANK_WITHDRAW_STATE_SELECTOR}
+          component={OptionSelectorModal}
+        />
+        <Stack.Screen
+          name={BANK_WITHDRAW_ACCOUNT_SELECTOR}
+          component={BankWithdrawAccountSheet}
+        />
+      </Stack.Group>
     </Stack.Navigator>
   );
 };
