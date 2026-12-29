@@ -197,7 +197,10 @@ describe('useOpenMembershipAddFunds', () => {
     });
 
     expect(checkBalance).not.toHaveBeenCalled();
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.MODALS.ROOT, sheet);
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.PRO_HUB.MONEY_MODALS,
+      sheet,
+    );
     expect(mockInitiateDeposit).not.toHaveBeenCalled();
   });
 
