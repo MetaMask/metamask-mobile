@@ -1,8 +1,5 @@
 import { createSelector } from 'reselect';
-import {
-  getWithdrawableAccounts,
-  type NeoBankPayoutCurrency,
-} from '@metamask/ramps-controller';
+import type { NeoBankPayoutCurrency } from '@metamask/ramps-controller';
 import Routes from '../../../../../constants/navigation/Routes';
 import Engine from '../../../../../core/Engine';
 import type { RootState } from '../../../../../reducers';
@@ -13,6 +10,7 @@ import {
 } from '../../../../../selectors/rampsController';
 import Logger from '../../../../../util/Logger';
 import { selectVbaOfframpMarket } from '../VirtualBankAccount/vbaMarket';
+import { getBankWithdrawAccounts } from './savedWithdrawAccounts';
 import {
   getBankWithdrawReadiness,
   getPayoutCurrency,
@@ -20,7 +18,11 @@ import {
   type BankWithdrawReadiness,
   type BankWithdrawUnavailableReason,
 } from './bankWithdrawReadiness';
-import { BankWithdrawRoutes, type BankWithdrawRecipient } from './routes';
+import {
+  BankWithdrawRoutes,
+  getAddAccountRoute,
+  type BankWithdrawRecipient,
+} from './routes';
 
 /**
  * How the Move funds "Withdraw to bank" row renders.
@@ -99,17 +101,18 @@ export const getBankWithdrawRecipientDestination = (
   }
   const { withdrawalAccounts = [], withdrawalAutoramps = [] } =
     selectRampsControllerState(state) ?? {};
-  const isThirdParty = recipient === 'someone_else';
-  const accounts = withdrawalAccounts.filter(
-    (account) =>
-      account.currency === currency && account.isThirdParty === isThirdParty,
-  );
+  const accounts = getBankWithdrawAccounts({
+    accounts: withdrawalAccounts,
+    autoramps: withdrawalAutoramps,
+    currency,
+    recipient,
+  });
   if (accounts.length === 0) {
     return { to: 'add-account', recipient, currency };
   }
-  const [withdrawable] = getWithdrawableAccounts(accounts, withdrawalAutoramps);
-  return !isThirdParty && accounts.length === 1 && withdrawable
-    ? { to: 'amount', accountId: withdrawable.account.id }
+  const [{ account, status }] = accounts;
+  return recipient === 'own' && accounts.length === 1 && status === 'ready'
+    ? { to: 'amount', accountId: account.id }
     : { to: 'accounts', recipient };
 };
 
@@ -138,10 +141,7 @@ export const navigateToBankWithdraw = (
       return;
     case 'add-account':
       navigation.navigate(Routes.RAMP.BANK_WITHDRAW, {
-        screen:
-          destination.currency === 'BRL'
-            ? BankWithdrawRoutes.ADD_PIX_RECIPIENT
-            : BankWithdrawRoutes.ADD_US_ACCOUNT,
+        screen: getAddAccountRoute(destination.currency),
         params: { recipient: destination.recipient },
       });
       return;
