@@ -108,12 +108,23 @@ interface TranslationState {
 }
 
 /**
+ * The fields the translate control reads. A feed post satisfies it, and so does
+ * a position-sheet comment, which has no feed envelope.
+ */
+export type TranslatableCommentPost = Pick<
+  SocialV1FeedPost,
+  'id' | 'commentId' | 'isPending' | 'sourceLanguage' | 'translations'
+> & {
+  item: { comment?: string };
+};
+
+/**
  * Shown under a saved Call when the comment has translatable text whose
  * detected language differs from the user's normalized language.
  * A pending composer post stays as written until the Call exists on the server.
  */
 export const showsTranslationControl = (
-  post: SocialV1FeedPost,
+  post: TranslatableCommentPost,
   userLanguage: string = DEFAULT_LANGUAGE,
 ): boolean =>
   Boolean(
@@ -259,7 +270,7 @@ const TranslationStatus = ({
 };
 
 export interface SocialFeedPostTranslationProps {
-  post: SocialV1FeedPost;
+  post: TranslatableCommentPost;
   /**
    * User's normalized ISO 639-1 language code. When omitted, reads live
    * locale from `useUserLanguage`.
