@@ -74,7 +74,7 @@ const MyComponent = () => {
     <TabsList
       initialActiveIndex={1}
       onChangeTab={handleTabChange}
-      twClassName="bg-background-alternative"
+      className="bg-background-alternative"
       padding={4}
       flexDirection={BoxFlexDirection.Column}
     >
@@ -242,7 +242,3 @@ Run tests with:
 ```bash
 yarn jest Tabs
 ```
-
-## Storybook
-
-View component examples in Storybook under "Components Temp / Tabs".

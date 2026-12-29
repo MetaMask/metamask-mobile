@@ -1,9 +1,13 @@
 import { useNavigation } from '@react-navigation/native';
 import { TransactionType } from '@metamask/transaction-controller';
+import { waitFor } from '@testing-library/react-native';
+import { merge } from 'lodash';
 
 import Engine from '../../../../core/Engine';
 import { renderHookWithProvider } from '../../../../util/test/renderWithProvider';
 import {
+  getAppStateForConfirmation,
+  mockTransaction,
   personalSignatureConfirmationState,
   stakingDepositConfirmationState,
 } from '../../../../util/test/confirm-data-helpers';
@@ -81,8 +85,6 @@ jest.mock('./signatures/useSignatureMetrics', () => ({
   }),
 }));
 
-const flushPromises = async () => await new Promise(process.nextTick);
-
 describe('useConfirmAction', () => {
   const useTransactionConfirmMock = jest.mocked(useTransactionConfirm);
   const useNavigationMock = jest.mocked(useNavigation);
@@ -103,6 +105,10 @@ describe('useConfirmAction', () => {
     });
   });
 
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('passes the confirmation from address to hardware wallet confirmation hooks', () => {
     renderHookWithProvider(() => useConfirmActions(), {
       state: personalSignatureConfirmationState,
@@ -120,6 +126,31 @@ describe('useConfirmAction', () => {
       }),
     );
   });
+
+  it.each([
+    TransactionType.moneyAccountDeposit,
+    TransactionType.membershipSubscription,
+  ])(
+    'passes the transaction id for batch signing when transaction is %s',
+    (type) => {
+      const transactionId = '699ca2f0-e459-11ef-b6f6-d182277cf5e1';
+      renderHookWithProvider(() => useConfirmActions(), {
+        state: merge({}, stakingDepositConfirmationState, {
+          engine: {
+            backgroundState: {
+              TransactionController: {
+                transactions: [{ id: transactionId, type }],
+              },
+            },
+          },
+        }),
+      });
+
+      expect(mockUseLedgerConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({ transactionId }),
+      );
+    },
+  );
 
   it('passes the transaction metadata from address when approval request has no from address', () => {
     renderHookWithProvider(() => useConfirmActions(), {
@@ -153,12 +184,11 @@ describe('useConfirmAction', () => {
     const { result } = renderHookWithProvider(() => useConfirmActions(), {
       state: personalSignatureConfirmationState,
     });
-    result?.current?.onConfirm();
+    await result?.current?.onConfirm();
     expect(mockSetSigningConfirmed).toHaveBeenCalledTimes(1);
     expect(mockSetScannerVisible).toHaveBeenCalledTimes(1);
     expect(mockSetScannerVisible).toHaveBeenLastCalledWith(true);
     expect(Engine.acceptPendingApproval).toHaveBeenCalledTimes(0);
-    await flushPromises();
     expect(mockCaptureSignatureMetrics).toHaveBeenCalledTimes(0);
     expect(clearSecurityAlertResponseSpy).toHaveBeenCalledTimes(0);
   });
@@ -205,10 +235,9 @@ describe('useConfirmAction', () => {
     const { result } = renderHookWithProvider(() => useConfirmActions(), {
       state: personalSignatureConfirmationState,
     });
-    result?.current?.onConfirm();
+    await result?.current?.onConfirm();
     expect(mockSetSigningConfirmed).toHaveBeenCalledTimes(1);
     expect(Engine.acceptPendingApproval).toHaveBeenCalledTimes(1);
-    await flushPromises();
   });
 
   it('calls setSigningConfirmed before confirming a transaction', async () => {
@@ -255,6 +284,53 @@ describe('useConfirmAction', () => {
     useIsConfirmationFromLedgerAccount.mockReturnValue(false);
   });
 
+  it('passes requireBlindSigning true for non-simpleSend transactions', () => {
+    renderHookWithProvider(() => useConfirmActions(), {
+      state: stakingDepositConfirmationState,
+    });
+
+    expect(mockUseLedgerConfirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ensureDeviceReadyOptions: { requireBlindSigning: true },
+      }),
+    );
+  });
+
+  it('passes requireBlindSigning false for signature requests without transaction metadata', () => {
+    renderHookWithProvider(() => useConfirmActions(), {
+      state: personalSignatureConfirmationState,
+    });
+
+    expect(mockUseLedgerConfirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ensureDeviceReadyOptions: { requireBlindSigning: false },
+      }),
+    );
+  });
+
+  it.each([
+    { description: 'without calldata', data: undefined, expected: false },
+    { description: 'with empty calldata', data: '0x', expected: false },
+    { description: 'with calldata', data: '0x123456', expected: true },
+  ] as const)(
+    'passes requireBlindSigning $expected for simpleSend transactions $description',
+    ({ data, expected }) => {
+      renderHookWithProvider(() => useConfirmActions(), {
+        state: getAppStateForConfirmation({
+          ...mockTransaction,
+          type: TransactionType.simpleSend,
+          txParams: { ...mockTransaction.txParams, data },
+        }),
+      });
+
+      expect(mockUseLedgerConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ensureDeviceReadyOptions: { requireBlindSigning: expected },
+        }),
+      );
+    },
+  );
+
   it('does not call signature related methods when onConfirm is called if confirmation is not of type signature', async () => {
     const clearSecurityAlertResponseSpy = jest.spyOn(
       PPOMUtil,
@@ -263,8 +339,7 @@ describe('useConfirmAction', () => {
     const { result } = renderHookWithProvider(() => useConfirmActions(), {
       state: stakingDepositConfirmationState,
     });
-    result?.current?.onConfirm();
-    await flushPromises();
+    await result?.current?.onConfirm();
     expect(mockCaptureSignatureMetrics).not.toHaveBeenCalled();
     expect(clearSecurityAlertResponseSpy).not.toHaveBeenCalled();
   });
@@ -277,42 +352,41 @@ describe('useConfirmAction', () => {
     const { result } = renderHookWithProvider(() => useConfirmActions(), {
       state: personalSignatureConfirmationState,
     });
-    result?.current?.onConfirm();
+    await result?.current?.onConfirm();
     expect(Engine.acceptPendingApproval).toHaveBeenCalledTimes(1);
-    await flushPromises();
     expect(mockCaptureSignatureMetrics).toHaveBeenCalledTimes(1);
     expect(clearSecurityAlertResponseSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('sets waitForResult to false when approvalType is TransactionBatch', async () => {
-    const transactionBatchState = {
-      engine: {
-        backgroundState: {
-          ...stakingDepositConfirmationState.engine.backgroundState,
-          ApprovalController: {
-            pendingApprovals: {
-              'batch-approval-id': {
-                id: 'batch-approval-id',
-                origin: 'metamask',
-                type: 'transaction_batch',
-                time: 1738825814816,
-                requestData: { batchId: '0x123456789abcdef' },
-                requestState: null,
-                expectsResult: false,
-              },
+  const transactionBatchState = {
+    engine: {
+      backgroundState: {
+        ...stakingDepositConfirmationState.engine.backgroundState,
+        ApprovalController: {
+          pendingApprovals: {
+            'batch-approval-id': {
+              id: 'batch-approval-id',
+              origin: 'metamask',
+              type: 'transaction_batch',
+              time: 1738825814816,
+              requestData: { batchId: '0x123456789abcdef' },
+              requestState: null,
+              expectsResult: false,
             },
-            pendingApprovalCount: 1,
-            approvalFlows: [],
           },
+          pendingApprovalCount: 1,
+          approvalFlows: [],
         },
       },
-    };
+    },
+  };
 
+  it('sets waitForResult to false when approvalType is TransactionBatch', async () => {
     const { result } = renderHookWithProvider(() => useConfirmActions(), {
       state: transactionBatchState,
     });
 
-    result?.current?.onConfirm();
+    await result?.current?.onConfirm();
     expect(Engine.acceptPendingApproval).toHaveBeenCalledTimes(1);
     const callArgs = (Engine.acceptPendingApproval as jest.Mock).mock.calls[0];
     expect(callArgs[0]).toBe('batch-approval-id');
@@ -321,7 +395,18 @@ describe('useConfirmAction', () => {
       deleteAfterResult: true,
       handleErrors: false,
     });
-    await flushPromises();
+  });
+
+  it('passes requireBlindSigning true for transaction batches', () => {
+    renderHookWithProvider(() => useConfirmActions(), {
+      state: transactionBatchState,
+    });
+
+    expect(mockUseLedgerConfirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ensureDeviceReadyOptions: { requireBlindSigning: true },
+      }),
+    );
   });
 
   it('sets waitForResult to true when approvalType is not TransactionBatch', async () => {
@@ -329,7 +414,7 @@ describe('useConfirmAction', () => {
       state: personalSignatureConfirmationState,
     });
 
-    result?.current?.onConfirm();
+    await result?.current?.onConfirm();
     expect(Engine.acceptPendingApproval).toHaveBeenCalledTimes(1);
     const callArgs = (Engine.acceptPendingApproval as jest.Mock).mock.calls[0];
     expect(callArgs[0]).toBe('76b33b40-7b5c-11ef-bc0a-25bce29dbc09');
@@ -338,7 +423,6 @@ describe('useConfirmAction', () => {
       deleteAfterResult: true,
       handleErrors: false,
     });
-    await flushPromises();
   });
 
   it('navigates to transactions view when confirming batch transaction', async () => {
@@ -385,10 +469,11 @@ describe('useConfirmAction', () => {
       state: lendingDepositBatchState,
     });
 
-    result?.current?.onConfirm();
-    await flushPromises();
+    await result?.current?.onConfirm();
+    await waitFor(() => {
+      expect(navigateMock).toHaveBeenCalledTimes(1);
+    });
 
-    expect(navigateMock).toHaveBeenCalledTimes(1);
     expect(navigateMock).toHaveBeenCalledWith('TransactionsView');
   });
 });

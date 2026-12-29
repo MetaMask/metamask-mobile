@@ -16,6 +16,7 @@ import {
 } from '@metamask/design-system-react-native';
 import type { CampaignLeaderboardEntry } from '../../../../../core/Engine/controllers/rewards-controller/types';
 import { strings } from '../../../../../../locales/i18n';
+import { formatNumber } from '../../utils/formatUtils';
 import Routes from '../../../../../constants/navigation/Routes';
 import RewardsErrorBanner from '../RewardsErrorBanner';
 import {
@@ -151,7 +152,7 @@ const OndoLeaderboard: React.FC<CampaignLeaderboardProps> = ({
 
   if (hasError && entries.length === 0) {
     return (
-      <Box twClassName="px-4 py-2">
+      <Box className="px-4 py-2">
         <RewardsErrorBanner
           title={strings('rewards.ondo_campaign_leaderboard.error_loading')}
           description={strings(
@@ -169,11 +170,11 @@ const OndoLeaderboard: React.FC<CampaignLeaderboardProps> = ({
 
   if (isLeaderboardNotYetComputed && !isLoading && entries.length === 0) {
     return (
-      <Box twClassName="p-4 items-center">
+      <Box className="items-center p-4">
         <Text
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
-          twClassName="text-center"
+          className="text-center"
           testID={CAMPAIGN_LEADERBOARD_TEST_IDS.NOT_YET_COMPUTED}
         >
           {strings('rewards.ondo_campaign_leaderboard.not_yet_computed')}
@@ -184,11 +185,11 @@ const OndoLeaderboard: React.FC<CampaignLeaderboardProps> = ({
 
   if (tierNames.length === 0) {
     return (
-      <Box twClassName="p-4 items-center">
+      <Box className="items-center p-4">
         <Text
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
-          twClassName="text-center"
+          className="text-center"
           testID={CAMPAIGN_LEADERBOARD_TEST_IDS.EMPTY}
         >
           {strings('rewards.ondo_campaign_leaderboard.no_data')}
@@ -209,7 +210,7 @@ const OndoLeaderboard: React.FC<CampaignLeaderboardProps> = ({
             <Box
               flexDirection={BoxFlexDirection.Row}
               alignItems={BoxAlignItems.Center}
-              twClassName="gap-2 mb-2 px-4"
+              className="mb-2 gap-2 px-4"
             >
               {totalParticipants > 0 && (
                 <Text
@@ -219,7 +220,7 @@ const OndoLeaderboard: React.FC<CampaignLeaderboardProps> = ({
                   {strings(
                     'rewards.ondo_campaign_leaderboard.total_participants',
                     {
-                      count: totalParticipants.toLocaleString(),
+                      count: formatNumber(totalParticipants),
                     },
                   )}
                 </Text>
@@ -272,11 +273,11 @@ const OndoLeaderboard: React.FC<CampaignLeaderboardProps> = ({
           )}
         </Box>
       ) : (
-        <Box twClassName="p-4 items-center">
+        <Box className="items-center p-4">
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
-            twClassName="text-center"
+            className="text-center"
           >
             {strings('rewards.ondo_campaign_leaderboard.no_entries_in_tier')}
           </Text>

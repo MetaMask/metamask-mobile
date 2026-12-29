@@ -10,6 +10,7 @@ import {
   usePerpsOrderValidation,
   type ValidationAttempt,
 } from './usePerpsOrderValidation';
+import I18n from '../../../../../locales/i18n';
 import { usePerpsTrading } from './usePerpsTrading';
 import { usePerpsNetwork } from './usePerpsNetwork';
 
@@ -28,6 +29,8 @@ jest.mock('../../../../core/SDKConnect/utils/DevLogger', () => ({
   },
 }));
 jest.mock('../../../../../locales/i18n', () => ({
+  __esModule: true,
+  default: { locale: 'en', translations: { en: {}, de: {} } },
   strings: jest.fn((key: string, values?: Record<string, unknown>) => {
     const translations: Record<string, string> = {
       'perps.order.validation.existing_position': `Existing position for ${values?.asset}`,
@@ -214,22 +217,23 @@ describe('usePerpsOrderValidation', () => {
       // Arrange
       mockValidateOrder.mockResolvedValue({
         isValid: false,
-        error: 'Minimum order size is $10.00',
+        error: PERPS_ERROR_CODES.ORDER_SIZE_MIN,
       });
       const { result, rerender } = renderHook(
         (params) => usePerpsOrderValidation(params),
-        { initialProps: defaultParams },
+        { initialProps: { ...defaultParams, minimumOrderAmount: 10 } },
       );
       await act(async () => {
         await Promise.resolve();
       });
       await fastWaitFor(() => {
-        expect(result.current.errors).toContain('Minimum order size is $10.00');
+        expect(result.current.errors).toContain('Minimum order size is $10');
       });
 
       // Act
       rerender({
         ...defaultParams,
+        minimumOrderAmount: 10,
         positionSize: '0',
       });
 
@@ -266,14 +270,35 @@ describe('usePerpsOrderValidation', () => {
       expect(result.current.errors).toEqual([]);
     });
 
-    it('returns false when protocol validation fails', async () => {
-      mockValidateOrder.mockResolvedValue({
-        isValid: false,
-        error: 'Minimum order size is $10.00',
-      });
+    it.each([
+      'Limit order requires a price',
+      'Order size must be positive',
+      'Unknown Lighter market: BTC',
+    ])('uses validation fallback for unclassified text: %s', async (error) => {
+      mockValidateOrder.mockResolvedValue({ isValid: false, error });
 
       const { result } = renderHook(() =>
         usePerpsOrderValidation(defaultParams),
+      );
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+
+      await fastWaitFor(() => {
+        expect(result.current.isValidating).toBe(false);
+      });
+      expect(result.current.isValid).toBe(false);
+      expect(result.current.errors).toEqual(['Order validation failed']);
+    });
+
+    it('returns false when protocol validation fails', async () => {
+      mockValidateOrder.mockResolvedValue({
+        isValid: false,
+        error: PERPS_ERROR_CODES.ORDER_SIZE_MIN,
+      });
+
+      const { result } = renderHook(() =>
+        usePerpsOrderValidation({ ...defaultParams, minimumOrderAmount: 10 }),
       );
 
       // Wait a tick for initial validation
@@ -291,7 +316,7 @@ describe('usePerpsOrderValidation', () => {
       });
 
       expect(result.current.isValid).toBe(false);
-      expect(result.current.errors).toContain('Minimum order size is $10.00');
+      expect(result.current.errors).toContain('Minimum order size is $10');
     });
   });
 
@@ -344,6 +369,47 @@ describe('usePerpsOrderValidation', () => {
       });
     });
 
+    it('reports no insufficient balance while the balance is unknown', async () => {
+      mockValidateOrder.mockResolvedValue({ isValid: true });
+
+      const { result } = renderHook(() =>
+        usePerpsOrderValidation({
+          ...defaultParams,
+          spendableBalance: undefined,
+          marginRequired: '10.00',
+        }),
+      );
+
+      await fastWaitFor(() => {
+        expect(result.current.isValidating).toBe(false);
+      });
+
+      expect(result.current.insufficientBalanceErrors).toEqual([]);
+    });
+
+    it('blocks the order while the balance is unknown', async () => {
+      mockValidateOrder.mockResolvedValue({ isValid: true });
+
+      const { result } = renderHook(() =>
+        usePerpsOrderValidation({
+          ...defaultParams,
+          spendableBalance: undefined,
+          marginRequired: '10.00',
+        }),
+      );
+
+      await fastWaitFor(() => {
+        expect(result.current.isValidating).toBe(false);
+      });
+
+      expect(result.current.isValid).toBe(false);
+      let attempt: ValidationAttempt | undefined;
+      await act(async () => {
+        attempt = await result.current.validateNow();
+      });
+      expect(attempt?.isValid).toBe(false);
+    });
+
     it('excludes the minimum amount error from the insufficient balance errors', async () => {
       mockValidateOrder.mockResolvedValue({ isValid: true });
 
@@ -353,6 +419,7 @@ describe('usePerpsOrderValidation', () => {
           spendableBalance: 5,
           marginRequired: '10.00',
           originalUsdAmount: '3.59',
+          minimumOrderAmount: 10,
         }),
       );
 
@@ -899,11 +966,76 @@ describe('usePerpsOrderValidation', () => {
       expect(mockValidateOrder).toHaveBeenCalledTimes(2);
     });
 
+    it('shows the venue minimum in the app language', async () => {
+      mockValidateOrder.mockResolvedValue({ isValid: true });
+      I18n.locale = 'de';
+
+      const { result } = renderHook(() =>
+        usePerpsOrderValidation({
+          ...defaultParams,
+          originalUsdAmount: '1',
+          minimumOrderAmount: 10.5,
+        }),
+      );
+      I18n.locale = 'en';
+
+      await fastWaitFor(() => {
+        expect(result.current.errors).toContain('Minimum order size is $10,50');
+      });
+    });
+
+    it('skips the local minimum check while the minimum is unknown', async () => {
+      // Arrange
+      mockValidateOrder.mockResolvedValue({ isValid: true });
+
+      // Act
+      const { result } = renderHook(() =>
+        usePerpsOrderValidation({
+          ...defaultParams,
+          originalUsdAmount: '1',
+          minimumOrderAmount: undefined,
+        }),
+      );
+      await fastWaitFor(() => {
+        expect(result.current.isValidating).toBe(false);
+      });
+
+      // Assert: no Hyperliquid $10 fallback; protocol validation still runs
+      expect(result.current.errors).not.toContain('Minimum order size is $10');
+      expect(mockValidateOrder).toHaveBeenCalled();
+    });
+
+    it('shows the placeholder minimum in a protocol minimum error while the minimum is unknown', async () => {
+      // Arrange
+      mockValidateOrder.mockResolvedValue({
+        isValid: false,
+        error: PERPS_ERROR_CODES.ORDER_SIZE_MIN,
+      });
+
+      // Act
+      const { result } = renderHook(() =>
+        usePerpsOrderValidation({
+          ...defaultParams,
+          originalUsdAmount: '1',
+          minimumOrderAmount: undefined,
+        }),
+      );
+
+      // Assert
+      await fastWaitFor(() => {
+        expect(result.current.errors).toContain('Minimum order size is $---');
+      });
+      expect(result.current.errors).not.toContain(
+        'Minimum order size is $undefined',
+      );
+    });
+
     it('validates immediately when the amount crosses above the minimum', async () => {
       mockValidateOrder.mockResolvedValue({ isValid: true });
       const belowMinimumParams = {
         ...defaultParams,
         originalUsdAmount: '1',
+        minimumOrderAmount: 10,
       };
       const { result, rerender } = renderHook(
         (props) => usePerpsOrderValidation(props),
@@ -1182,10 +1314,11 @@ describe('usePerpsOrderValidation', () => {
   });
 
   describe('multiple errors', () => {
-    it('combines multiple validation errors', async () => {
+    it('combines a local balance error with the validation fallback for unclassified protocol text', async () => {
+      const unclassifiedProtocolError = 'Order too small';
       mockValidateOrder.mockResolvedValue({
         isValid: false,
-        error: 'Order too small',
+        error: unclassifiedProtocolError,
       });
 
       const { result } = renderHook(() =>
@@ -1207,7 +1340,8 @@ describe('usePerpsOrderValidation', () => {
 
       expect(result.current.isValid).toBe(false);
       expect(result.current.errors).toHaveLength(2);
-      expect(result.current.errors).toContain('Order too small');
+      expect(result.current.errors).toContain('Order validation failed');
+      expect(result.current.errors).not.toContain(unclassifiedProtocolError);
       expect(result.current.errors).toContain(
         'Insufficient balance: need 10.00, have 5',
       );
@@ -1255,6 +1389,7 @@ describe('usePerpsOrderValidation', () => {
           ...defaultParams,
           orderForm: { ...defaultOrderForm, amount: '5' },
           originalUsdAmount: '5',
+          minimumOrderAmount: 10,
           reduceOnly: true,
           isFullClose: true,
           marginRequired: '0',

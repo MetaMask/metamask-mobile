@@ -1,9 +1,10 @@
 import React from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
 import { TextColor, TextVariant } from '@metamask/design-system-react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
+import { mockTheme } from '../../../util/theme';
 import AnimatedAmountDisplay from './AnimatedAmountDisplay';
 
 jest.mock('react-native-reanimated', () => ({
@@ -12,13 +13,15 @@ jest.mock('react-native-reanimated', () => ({
 }));
 
 jest.mock('../../../util/theme', () => {
-  const { mockTheme } = jest.requireActual('../../../util/theme');
+  const actual = jest.requireActual('../../../util/theme');
   return {
-    useTheme: jest.fn(() => mockTheme),
+    ...actual,
+    useTheme: jest.fn(() => actual.mockTheme),
   };
 });
 
 const mockUseReducedMotion = jest.mocked(useReducedMotion);
+const LARGE_AMOUNT_STYLE = { fontSize: 88 };
 
 describe('AnimatedAmountDisplay', () => {
   beforeEach(() => {
@@ -162,5 +165,63 @@ describe('AnimatedAmountDisplay', () => {
     );
 
     expect(getByTestId('amount-cursor')).toHaveStyle({ opacity: 1 });
+  });
+
+  it.each([
+    ['ios', -4],
+    ['android', 2],
+  ] as const)(
+    'derives default cursor height and translateY from style fontSize on %s',
+    (os, expectedTranslateY) => {
+      jest.replaceProperty(Platform, 'OS', os);
+
+      const { getByTestId } = render(
+        <AnimatedAmountDisplay
+          cursor={{ animated: false, testID: 'amount-cursor' }}
+          style={LARGE_AMOUNT_STYLE}
+          value="10"
+        />,
+      );
+
+      expect(getByTestId('amount-cursor')).toHaveStyle({
+        width: 1,
+        backgroundColor: mockTheme.colors.text.muted,
+        height: 84,
+        transform: [{ translateY: expectedTranslateY }],
+      });
+    },
+  );
+
+  it('falls back to default cursor height when no fontSize is provided', () => {
+    const { getByTestId } = render(
+      <AnimatedAmountDisplay
+        cursor={{ animated: false, testID: 'amount-cursor' }}
+        value="10"
+      />,
+    );
+
+    expect(getByTestId('amount-cursor')).toHaveStyle({
+      width: 1,
+      backgroundColor: mockTheme.colors.text.muted,
+      height: 40,
+    });
+  });
+
+  it('allows cursor.style to override the default cursor style', () => {
+    const { getByTestId } = render(
+      <AnimatedAmountDisplay
+        cursor={{
+          animated: false,
+          style: { height: 24 },
+          testID: 'amount-cursor',
+        }}
+        style={LARGE_AMOUNT_STYLE}
+        value="10"
+      />,
+    );
+
+    expect(getByTestId('amount-cursor')).toHaveStyle({
+      height: 24,
+    });
   });
 });

@@ -1,8 +1,7 @@
 /**
  * A deeplink target rendered as a tab inside the bottom `HOME_TABS` navigator
- * (e.g. Wallet, Trending, Browser). `params` may use React
- * Navigation's nested `{ screen, params }` form to reach a screen within the
- * tab's own stack.
+ * (e.g. Wallet, Trending, Browser). Wallet and Browser receive their params
+ * directly on the tab route.
  */
 export interface HomeTabDeeplinkNavigationTarget {
   type: 'home-tab';

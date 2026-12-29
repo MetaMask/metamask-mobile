@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { BannerAlertSeverity } from '../../component-library/components/Banners/Banner';
+import { BannerAlertSeverity } from '../../component-library/components/Banners/Banner/variants/BannerAlert/BannerAlert.types';
 import { strings } from '../../../locales/i18n';
 import { PopularList } from '../../util/networks/customNetworks';
 

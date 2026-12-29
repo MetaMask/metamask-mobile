@@ -140,46 +140,6 @@ describe('usePerpsProvider', () => {
     });
   });
 
-  describe('switchProvider', () => {
-    it('uses context preparation before switching provider', async () => {
-      (
-        Engine.context.PerpsController.switchProvider as jest.Mock
-      ).mockResolvedValue({ success: true });
-      const { result } = renderHook(() => usePerpsProvider());
-
-      await result.current.switchProvider('hyperliquid');
-
-      expect(
-        PerpsConnectionManager.runWithContextChangePreparation,
-      ).toHaveBeenCalledTimes(1);
-    });
-
-    it('calls PerpsController.switchProvider with the given providerId', async () => {
-      (
-        Engine.context.PerpsController.switchProvider as jest.Mock
-      ).mockResolvedValue({ success: true });
-
-      const { result } = renderHook(() => usePerpsProvider());
-      await result.current.switchProvider('lighter');
-
-      expect(
-        Engine.context.PerpsController.switchProvider,
-      ).toHaveBeenCalledWith('lighter');
-    });
-
-    it('returns the result from PerpsController.switchProvider', async () => {
-      const mockResult = { success: false, error: 'Not supported' };
-      (
-        Engine.context.PerpsController.switchProvider as jest.Mock
-      ).mockResolvedValue(mockResult);
-
-      const { result } = renderHook(() => usePerpsProvider());
-      const response = await result.current.switchProvider('lighter');
-
-      expect(response).toEqual(mockResult);
-    });
-  });
-
   describe('isProviderAvailable', () => {
     it('returns true for available provider', () => {
       const { result } = renderHook(() => usePerpsProvider());

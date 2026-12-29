@@ -1,8 +1,8 @@
+import { expectedWebviewNavigation } from '../../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { Linking } from 'react-native';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { CardProviderIds } from '../../../../../core/Engine/controllers/card-controller/provider-types';
-import Routes from '../../../../../constants/navigation/Routes';
 import {
   CARD_SUPPORT_EMAIL,
   DEFAULT_IMMERSVE_REPORT_TRANSACTION_URL,
@@ -65,19 +65,10 @@ jest.mock('react-redux', () => ({
   useSelector: (selector: unknown) => mockUseSelector(selector),
 }));
 
-jest.mock('../../../../../component-library/components/Toast', () => {
-  const ReactActual = jest.requireActual('react');
-  return {
-    ToastContext: ReactActual.createContext({
-      toastRef: {
-        current: {
-          showToast: (...args: unknown[]) => mockShowToast(...args),
-        },
-      },
-    }),
-    ToastVariants: { Icon: 'Icon' },
-  };
-});
+jest.mock('@metamask/design-system-react-native', () => ({
+  ...jest.requireActual('@metamask/design-system-react-native'),
+  toast: (...args: unknown[]) => mockShowToast(...args),
+}));
 
 jest.mock('../../../../../../locales/i18n', () => ({
   strings: (key: string, params?: { transactionId?: string }) => {
@@ -213,19 +204,10 @@ describe('CardReportTransaction', () => {
     fireEvent.press(getByTestId('card-report-transaction-file-button'));
 
     expect(mockNavigate).toHaveBeenCalledTimes(1);
-    const [route, navParams] = mockNavigate.mock.calls[0] as [
-      string,
-      { screen: string; params: { url: string } },
-    ];
-    expect(route).toBe(Routes.WEBVIEW.MAIN);
-    expect(navParams.screen).toBe(Routes.WEBVIEW.SIMPLE);
-    const parsed = new URL(navParams.params.url);
-    expect(parsed.origin + parsed.pathname).toBe(
-      'https://help.example.com/report',
-    );
-    expect(parsed.searchParams.get('foo')).toBe('1');
-    expect(parsed.searchParams.get(IMMERSVE_REPORT_TRANSACTION_ID_PARAM)).toBe(
-      'tx-123',
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
+        url: `https://help.example.com/report?foo=1&${IMMERSVE_REPORT_TRANSACTION_ID_PARAM}=tx-123`,
+      }),
     );
     expect(Linking.openURL).not.toHaveBeenCalled();
   });
@@ -243,10 +225,9 @@ describe('CardReportTransaction', () => {
       DEFAULT_IMMERSVE_REPORT_TRANSACTION_URL,
       'tx-123',
     );
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: { url: expectedUrl },
-    });
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({ url: expectedUrl }),
+    );
   });
 
   it('falls back to the default Immersve url when the remote url is malformed', () => {
@@ -258,15 +239,14 @@ describe('CardReportTransaction', () => {
 
     fireEvent.press(getByTestId('card-report-transaction-file-button'));
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: buildReportTransactionUrl(
           DEFAULT_IMMERSVE_REPORT_TRANSACTION_URL,
           'tx-123',
         ),
-      },
-    });
+      }),
+    );
     expect(mockShowToast).not.toHaveBeenCalled();
   });
 
@@ -279,15 +259,14 @@ describe('CardReportTransaction', () => {
 
     fireEvent.press(getByTestId('card-report-transaction-file-button'));
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: buildReportTransactionUrl(
           DEFAULT_IMMERSVE_REPORT_TRANSACTION_URL,
           'tx-123',
         ),
-      },
-    });
+      }),
+    );
   });
 
   it('opens a mailto link with the transaction id for non-Immersve providers', async () => {
@@ -327,7 +306,7 @@ describe('CardReportTransaction', () => {
     await waitFor(() => {
       expect(mockShowToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          labelOptions: [{ label: 'card.transactions.report_open_error' }],
+          title: 'card.transactions.report_open_error',
         }),
       );
     });

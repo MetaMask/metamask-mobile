@@ -21,7 +21,7 @@ test.describe(`${Performance} ${PerformanceAssetLoading}`, () => {
       await enableHermesAppProfiling();
 
       const balanceStableTimer = new TimerHelper(
-        'Time since the user navigates to wallet tab until the balance stabilizes',
+        'Wallet home → Balance stabilized',
         { ios: 40000, android: 20000 },
         currentDeviceDetails.platform,
       );

@@ -1,4 +1,4 @@
-import { AppState, type AppStateStatus } from 'react-native';
+import { AppState, Platform, type AppStateStatus } from 'react-native';
 import { waitFor } from '@testing-library/react-native';
 import NotificationService, {
   canOsPromptForPushPermission,
@@ -8,6 +8,7 @@ import NotificationService, {
 } from '../../../../util/notifications/services/NotificationService';
 import Logger from '../../../../util/Logger';
 import {
+  canShowOsPushPermissionDialog,
   LEAVE_FOREGROUND_TIMEOUT_MS,
   promptOsPushPermissionIfNeeded,
 } from './promptOsPushPermission';
@@ -172,5 +173,47 @@ describe('promptOsPushPermissionIfNeeded', () => {
     await expect(promptOsPushPermissionIfNeeded()).resolves.toBe(false);
 
     expect(Logger.error).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('canShowOsPushPermissionDialog', () => {
+  const originalPlatform = Platform.OS;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.mocked(canOsPromptForPushPermission).mockReturnValue(true);
+  });
+
+  afterEach(() => {
+    Platform.OS = originalPlatform;
+  });
+
+  it('follows the promptable state on iOS', async () => {
+    Platform.OS = 'ios';
+    jest.mocked(isPushPermissionPromptable).mockResolvedValue(true);
+
+    await expect(canShowOsPushPermissionDialog(true)).resolves.toBe(true);
+
+    jest.mocked(isPushPermissionPromptable).mockResolvedValue(false);
+
+    await expect(canShowOsPushPermissionDialog(false)).resolves.toBe(false);
+  });
+
+  it('shows the dialog on Android 13+ only before the OS prompt is requested', async () => {
+    Platform.OS = 'android';
+    jest.mocked(isPushPermissionPromptable).mockResolvedValue(true);
+
+    await expect(canShowOsPushPermissionDialog(false)).resolves.toBe(true);
+    await expect(canShowOsPushPermissionDialog(true)).resolves.toBe(false);
+    expect(isPushPermissionPromptable).not.toHaveBeenCalled();
+  });
+
+  it('never shows the dialog when the OS cannot prompt', async () => {
+    Platform.OS = 'android';
+    jest.mocked(canOsPromptForPushPermission).mockReturnValue(false);
+    jest.mocked(isPushPermissionPromptable).mockResolvedValue(true);
+
+    await expect(canShowOsPushPermissionDialog(false)).resolves.toBe(false);
+    expect(isPushPermissionPromptable).not.toHaveBeenCalled();
   });
 });

@@ -5,7 +5,7 @@ import {
   TransactionType,
 } from '@metamask/transaction-controller';
 import { IconName } from '@metamask/design-system-react-native';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import { MUSD_TOKEN_ADDRESS } from '../../Earn/constants/musd';
 import {
   classifyMoneyActivity,
@@ -50,6 +50,14 @@ describe('classifyMoneyActivity', () => {
     const tx = makeTx({
       type: TransactionType.moneyAccountDeposit,
       metamaskPay: { fiat: { orderId: 'o-1', provider: 'transak-native' } },
+    });
+    expect(classifyMoneyActivity(tx)).toBe('deposited');
+  });
+
+  it('classifies a fiat-strategy deposit as a deposit before order metadata exists', () => {
+    const tx = makeTx({
+      type: TransactionType.moneyAccountDeposit,
+      metamaskPay: { strategy: 'fiat', targetFiat: '4.96' },
     });
     expect(classifyMoneyActivity(tx)).toBe('deposited');
   });

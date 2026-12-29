@@ -187,23 +187,23 @@ const PredictGamePosition: React.FC<PredictGamePositionProps> = ({
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       justifyContent={BoxJustifyContent.Between}
-      twClassName="py-3"
+      className="py-3"
       testID={testID}
     >
       {/* Left side: Team indicator and bet info */}
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
-        twClassName="gap-3 flex-1"
+        className="gap-3 flex-1"
       >
         {/* Team color dot */}
         <Box
-          twClassName="w-3 h-3 rounded-full"
+          className="w-3 h-3 rounded-full"
           style={{ backgroundColor: teamColor }}
         />
 
         {/* Bet details */}
-        <Box twClassName="flex-1">
+        <Box className="flex-1">
           {isResolved ? (
             <Text
               variant={TextVariant.BodyMd}
@@ -288,7 +288,7 @@ const PredictGamePositionsSection: React.FC<PredictGamePositionsSectionProps> = 
   }
 
   return (
-    <Box twClassName="mt-4" testID={testID}>
+    <Box className="mt-4" testID={testID}>
       <Text
         variant={TextVariant.BodyMd}
         color={TextColor.TextAlternative}
@@ -307,7 +307,7 @@ const PredictGamePositionsSection: React.FC<PredictGamePositionsSectionProps> = 
             testID={`${testID}-position-${index}`}
           />
           {index < positions.length - 1 && (
-            <Box twClassName="h-px bg-border-muted" />
+            <Box className="h-px bg-border-muted" />
           )}
         </React.Fragment>
       ))}

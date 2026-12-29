@@ -3,18 +3,25 @@ import ManualBackupStep2 from './';
 import configureMockStore from 'redux-mock-store';
 import { Provider } from 'react-redux';
 import renderWithProvider from '../../../util/test/renderWithProvider';
-import { CommonActions, useNavigation } from '@react-navigation/native';
+import {
+  CommonActions,
+  StackActions,
+  useNavigation,
+} from '@react-navigation/native';
 import { fireEvent, waitFor } from '@testing-library/react-native';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { ManualBackUpStepsSelectorsIDs } from '../ManualBackupStep1/ManualBackUpSteps.testIds';
 import { ManualBackupConfirmErrorSheetSelectorsIDs } from './ManualBackupConfirmErrorSheet.testIds';
 import Routes from '../../../constants/navigation/Routes';
+import { seedphraseBackedUp, srpBackedUp } from '../../../actions/user';
+import Logger from '../../../util/Logger';
 import { InteractionManager, Platform } from 'react-native';
 import {
   AccountType,
   ONBOARDING_SUCCESS_FLOW,
 } from '../../../constants/onboarding';
 import { ReactTestInstance } from 'react-test-renderer';
+import trackOnboarding from '../../../util/metrics/TrackOnboarding/trackOnboarding';
 
 const mockStore = configureMockStore();
 const initialState = {
@@ -72,11 +79,18 @@ mockMath.random = () => 0.5;
 
 // mock useAnalytics
 const mockMetricsIsEnabled = jest.fn().mockReturnValue(true);
+jest.mock('../../../util/metrics/TrackOnboarding/trackOnboarding', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+
 jest.mock('../../hooks/useAnalytics/useAnalytics', () => ({
   useAnalytics: () => ({
     isEnabled: mockMetricsIsEnabled,
   }),
 }));
+
+const mockToast = jest.fn();
 
 jest.mock('@metamask/design-system-react-native', () => {
   const ReactActual = jest.requireActual('react');
@@ -85,6 +99,7 @@ jest.mock('@metamask/design-system-react-native', () => {
 
   return {
     ...actual,
+    toast: (...args: unknown[]) => mockToast(...args),
     BottomSheet: ReactActual.forwardRef(
       (
         {
@@ -136,6 +151,22 @@ describe('ManualBackupStep2', () => {
     settingsBackup: false,
     steps: ['one', 'two', 'three'],
   };
+  const moneyCompletionRoute = {
+    name: Routes.HOME_TABS,
+    params: {
+      screen: Routes.MONEY.ROOT,
+      params: {
+        screen: Routes.MONEY.HOME,
+      },
+    },
+  };
+  const moneyBackupFlowContext = {
+    analytics: {
+      referrer: 'money_backup_srp_banner',
+      hdEntropyIndex: 0,
+    },
+    completionRoute: moneyCompletionRoute,
+  };
 
   const createMockNavigationProps = (
     overrides: Record<string, jest.Mock> = {},
@@ -161,12 +192,15 @@ describe('ManualBackupStep2', () => {
   });
 
   describe('with mockWords', () => {
-    beforeEach(() => {
-      Platform.OS = 'ios';
-    });
-
     const mockRoute = jest.fn().mockReturnValue({
       params: { ...defaultRouteParams },
+    });
+
+    beforeEach(() => {
+      Platform.OS = 'ios';
+      mockRoute.mockReturnValue({
+        params: { ...defaultRouteParams },
+      });
     });
 
     const setupTest = () => {
@@ -404,6 +438,210 @@ describe('ManualBackupStep2', () => {
         ],
       });
       expect(mockNavigationDispatch).toHaveBeenCalledWith(resetAction);
+    });
+
+    it('returns through the supplied completion route after primary SRP backup', () => {
+      mockRoute.mockReturnValue({
+        params: {
+          ...defaultRouteParams,
+          backupFlow: true,
+          backupFlowContext: moneyBackupFlowContext,
+        },
+      });
+
+      const { wrapper, mockDispatch, mockNavigationDispatch } = setupTest();
+
+      fillMissingWordsInCorrectOrder(wrapper);
+
+      expect(mockDispatch).toHaveBeenCalledWith(seedphraseBackedUp());
+      expect(mockNavigationDispatch).toHaveBeenCalledWith(
+        CommonActions.navigate(
+          moneyCompletionRoute.name,
+          moneyCompletionRoute.params,
+          { pop: true },
+        ),
+      );
+      expect(mockNavigationDispatch).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'RESET' }),
+      );
+    });
+
+    it('adds backup analytics context to confirmation events', () => {
+      const mockTrackOnboarding = trackOnboarding as unknown as jest.Mock;
+      mockTrackOnboarding.mockClear();
+      mockRoute.mockReturnValue({
+        params: {
+          ...defaultRouteParams,
+          backupFlow: true,
+          backupFlowContext: moneyBackupFlowContext,
+        },
+      });
+
+      const { wrapper } = setupTest();
+
+      fillMissingWordsInCorrectOrder(wrapper);
+
+      const trackedEvents = mockTrackOnboarding.mock.calls.map(
+        ([event]) => event,
+      );
+      expect(
+        trackedEvents.find(({ name }) => name === 'SRP Backup Confirmed'),
+      ).toEqual(
+        expect.objectContaining({
+          properties: {
+            referrer: 'money_backup_srp_banner',
+            hd_entropy_index: 0,
+          },
+        }),
+      );
+      expect(
+        trackedEvents.find(({ name }) => name === 'Phrase Confirmed'),
+      ).toEqual(
+        expect.objectContaining({
+          properties: {
+            referrer: 'money_backup_srp_banner',
+          },
+        }),
+      );
+    });
+
+    it('backs up a specific SRP and returns to the wallet for a new wallet', async () => {
+      mockRoute.mockReturnValue({
+        params: {
+          ...defaultRouteParams,
+          isNewWallet: true,
+          keyringId: 'keyring:2',
+        },
+      });
+      mockMetricsIsEnabled.mockReturnValue(true);
+
+      const { wrapper, mockNavigate, mockNavigationDispatch, mockDispatch } =
+        setupTest();
+
+      fillMissingWordsInCorrectOrder(wrapper);
+
+      expect(mockDispatch).toHaveBeenCalledWith(srpBackedUp('keyring:2'));
+      expect(mockNavigationDispatch).toHaveBeenCalledWith(
+        StackActions.popTo(Routes.ONBOARDING.HOME_NAV),
+      );
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          severity: 'success',
+          showCloseButton: false,
+        }),
+      );
+      expect(mockNavigate).not.toHaveBeenCalled();
+
+      mockRoute.mockReturnValue({ params: { ...defaultRouteParams } });
+    });
+
+    it('logs an error when completing new-wallet backup without keyringId', () => {
+      const loggerErrorSpy = jest
+        .spyOn(Logger, 'error')
+        .mockImplementation(() => undefined);
+
+      mockRoute.mockReturnValue({
+        params: {
+          ...defaultRouteParams,
+          isNewWallet: true,
+          keyringId: undefined,
+        },
+      });
+      mockMetricsIsEnabled.mockReturnValue(true);
+
+      const { wrapper, mockNavigationDispatch, mockDispatch } = setupTest();
+
+      fillMissingWordsInCorrectOrder(wrapper);
+
+      expect(loggerErrorSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message:
+            'ManualBackupStep2: missing keyringId when completing new-wallet backup',
+        }),
+      );
+      expect(mockDispatch).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'SRP_BACKED_UP' }),
+      );
+      expect(mockNavigationDispatch).toHaveBeenCalledWith(
+        StackActions.popTo(Routes.ONBOARDING.HOME_NAV),
+      );
+
+      loggerErrorSpy.mockRestore();
+      mockRoute.mockReturnValue({ params: { ...defaultRouteParams } });
+    });
+
+    it('pops back to SecuritySettings without wallet-created toast when settingsBackup is true', () => {
+      mockToast.mockClear();
+      mockRoute.mockReturnValue({
+        params: {
+          ...defaultRouteParams,
+          isNewWallet: true,
+          settingsBackup: true,
+          keyringId: 'keyring:2',
+        },
+      });
+      mockMetricsIsEnabled.mockReturnValue(true);
+
+      const { wrapper, mockNavigationDispatch, mockDispatch } = setupTest();
+
+      fillMissingWordsInCorrectOrder(wrapper);
+
+      expect(mockDispatch).toHaveBeenCalledWith(srpBackedUp('keyring:2'));
+      expect(mockNavigationDispatch).toHaveBeenCalledWith(
+        StackActions.popTo('SecuritySettings'),
+      );
+      expect(mockToast).not.toHaveBeenCalled();
+
+      mockRoute.mockReturnValue({ params: { ...defaultRouteParams } });
+    });
+
+    it('tags the post-onboarding create flow with the create_wallet source', () => {
+      const mockTrackOnboarding = trackOnboarding as unknown as jest.Mock;
+      mockTrackOnboarding.mockClear();
+      mockRoute.mockReturnValue({
+        params: {
+          ...defaultRouteParams,
+          isNewWallet: true,
+          keyringId: 'keyring:2',
+        },
+      });
+      mockMetricsIsEnabled.mockReturnValue(true);
+
+      const { wrapper } = setupTest();
+
+      fillMissingWordsInCorrectOrder(wrapper);
+
+      const sources = mockTrackOnboarding.mock.calls.map(
+        ([event]) => event?.properties?.source,
+      );
+      expect(sources).toContain('create_wallet');
+
+      mockRoute.mockReturnValue({ params: { ...defaultRouteParams } });
+    });
+
+    it('does not tag settings-started backups with the create_wallet source', () => {
+      const mockTrackOnboarding = trackOnboarding as unknown as jest.Mock;
+      mockTrackOnboarding.mockClear();
+      mockRoute.mockReturnValue({
+        params: {
+          ...defaultRouteParams,
+          isNewWallet: true,
+          settingsBackup: true,
+          keyringId: 'keyring:2',
+        },
+      });
+      mockMetricsIsEnabled.mockReturnValue(true);
+
+      const { wrapper } = setupTest();
+
+      fillMissingWordsInCorrectOrder(wrapper);
+
+      const sources = mockTrackOnboarding.mock.calls.map(
+        ([event]) => event?.properties?.source,
+      );
+      expect(sources).not.toContain('create_wallet');
+
+      mockRoute.mockReturnValue({ params: { ...defaultRouteParams } });
     });
 
     it('disables a missing-word option after it is used', async () => {

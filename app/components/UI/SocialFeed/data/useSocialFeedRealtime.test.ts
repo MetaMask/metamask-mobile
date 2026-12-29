@@ -394,6 +394,74 @@ describe('useSocialFeedRealtime', () => {
     expect(result.current?.realtime.hasPendingUpdate('pos-a')).toBe(false);
   });
 
+  it('drops a revision once its server row is evicted, so a refetched row shows the server copy', () => {
+    const rows = [
+      buildRow({ positionId: 'pos-a', revision: 1, pnlValueUsd: 5 }),
+    ];
+    const { result, rerender } = renderRealtime({ rows, nearTop: false });
+
+    emit(buildEvent('pos-a', { revision: 2, data: { pnlValueUsd: 99 } }));
+    expect(result.current?.posts[0]?.position?.pnlValueUsd).toBe(99);
+
+    rerender({ rows: NO_ROWS, nearTop: false });
+    rerender({ rows, nearTop: false });
+
+    expect(result.current?.posts[0]?.position?.pnlValueUsd).toBe(5);
+  });
+
+  it('ignores realtime updates to server rows evicted from the loaded window until they return', () => {
+    const rows = [
+      buildRow({ positionId: 'pos-a', revision: 1, pnlValueUsd: 5 }),
+    ];
+    const { result, rerender } = renderRealtime({ rows, nearTop: false });
+
+    rerender({ rows: NO_ROWS, nearTop: false });
+    emit(buildEvent('pos-a', { revision: 2, data: { pnlValueUsd: 99 } }));
+
+    expect(result.current?.realtime.pendingNewCount).toBe(0);
+    expect(result.current?.posts).toEqual([]);
+
+    rerender({ rows, nearTop: false });
+    emit(buildEvent('pos-a', { revision: 3, data: { pnlValueUsd: 120 } }));
+
+    expect(result.current?.posts[0]?.position?.pnlValueUsd).toBe(120);
+  });
+
+  it('ignores updates to an evicted server row that carries no revision', () => {
+    const rows = [buildRow({ positionId: 'pos-a', revision: undefined })];
+    const { result, rerender } = renderRealtime({ rows, nearTop: false });
+
+    rerender({ rows: NO_ROWS, nearTop: false });
+    emit(buildEvent('pos-a', { revision: 1 }));
+
+    expect(result.current?.realtime.pendingNewCount).toBe(0);
+    expect(result.current?.posts).toEqual([]);
+  });
+
+  it('keeps ignoring window-evicted posts after a later update hits the shared ledger', () => {
+    // A later socket write used to re-cap the shared ledger at the socket
+    // buffer size and forget the newest window-evicted posts.
+    const rows = Array.from(
+      { length: SOCIAL_FEED_REALTIME_BUFFER_SIZE + 5 },
+      (_, index) => buildRow({ positionId: `pos-${index}`, revision: 1 }),
+    );
+    const { result, rerender } = renderRealtime({ rows, nearTop: false });
+
+    act(() => {
+      rerender({ rows: NO_ROWS, nearTop: false });
+    });
+    emit(buildEvent('pos-0', { revision: 2, data: { pnlValueUsd: 99 } }));
+    emit(
+      buildEvent(`pos-${SOCIAL_FEED_REALTIME_BUFFER_SIZE + 4}`, {
+        revision: 2,
+        data: { pnlValueUsd: 99 },
+      }),
+    );
+
+    expect(result.current?.realtime.pendingNewCount).toBe(0);
+    expect(result.current?.posts).toEqual([]);
+  });
+
   it('handles a held new post as new away from the top once its server copy loads', async () => {
     const rows = [buildRow({ positionId: 'pos-a', revision: 1 })];
     const { result, rerender } = renderRealtime({ nearTop: false });

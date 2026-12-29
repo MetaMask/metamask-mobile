@@ -4,13 +4,8 @@ import {
   isNonEvmChainId,
   isNativeAddress,
 } from '@metamask/bridge-controller';
-import {
-  Hex,
-  CaipAssetType,
-  CaipChainId,
-  isStrictHexString,
-  isCaipChainId,
-} from '@metamask/utils';
+import { CaipAssetType, CaipChainId, isCaipChainId } from '@metamask/utils';
+import { Hex, isStrictHexString } from '@metamask/byte-utils';
 import { selectMultichainAssetsRates } from '../../../../selectors/multichain';
 import { balanceToFiatNumber } from '../../../../util/number';
 import { BridgeToken } from '../types';
@@ -24,6 +19,7 @@ import {
 import { safeToChecksumAddress } from '../../../../util/address';
 import { toAssetId } from '../hooks/useAssetMetadata/utils';
 import { formatCurrency } from './currencyUtils';
+import { getFormatters } from '../../../hooks/useFormatters';
 
 /**
  * Converts a fiat value from the user's current currency to USD.
@@ -236,6 +232,7 @@ export const calcTokenFiatValue = ({
 
 interface GetDisplayCurrencyValueParams extends CalcTokenFiatValueParams {
   currentCurrency: string;
+  tokenFiatRate?: number;
 }
 
 export const getDisplayCurrencyValue = ({
@@ -246,26 +243,32 @@ export const getDisplayCurrencyValue = ({
   evmMultiChainCurrencyRates,
   currentCurrency,
   nonEvmMultichainAssetRates,
+  tokenFiatRate,
 }: GetDisplayCurrencyValueParams): string => {
-  const currencyValue = calcTokenFiatValue({
-    token,
-    amount,
-    evmMultiChainMarketData,
-    networkConfigurationsByChainId,
-    evmMultiChainCurrencyRates,
-    nonEvmMultichainAssetRates,
-  });
-
   if (!token || !amount) {
     return formatCurrency('0', currentCurrency);
   }
 
-  const formattedCurrencyValue = formatCurrency(currencyValue, currentCurrency);
-  if (currencyValue >= 0.01 || currencyValue === 0) {
-    return formattedCurrencyValue;
+  const currencyValue =
+    tokenFiatRate === undefined
+      ? calcTokenFiatValue({
+          token,
+          amount,
+          evmMultiChainMarketData,
+          networkConfigurationsByChainId,
+          evmMultiChainCurrencyRates,
+          nonEvmMultichainAssetRates,
+        })
+      : Number(balanceToFiatNumber(amount, tokenFiatRate, 1));
+
+  if (!Number.isFinite(currencyValue)) {
+    return formatCurrency('0', currentCurrency);
   }
 
-  return `< ${formatCurrency('0.01', currentCurrency)}`;
+  return getFormatters().formatCurrencyWithMinThreshold(
+    currencyValue,
+    currentCurrency || 'USD',
+  );
 };
 
 /**

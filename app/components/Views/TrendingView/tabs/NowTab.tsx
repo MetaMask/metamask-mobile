@@ -183,7 +183,7 @@ const PerpsBlock: React.FC<PerpsBlockProps> = ({ refresh, navigation }) => {
         tabName="Now"
         sectionName="perps_movers"
       />
-      <Box twClassName="px-4 mb-3">
+      <Box className="mb-3 px-4">
         <SegmentedControl
           value={activeMoverDirection}
           onChange={handleMoverPillSelect}
@@ -221,6 +221,8 @@ const NowTabContent: React.FC<TabProps> = ({
   refreshing,
   onRefresh,
 }) => {
+  const isScreenFocused = useIsFocused();
+  const activeExploreTab = useExploreActiveTab();
   const navigation = useNavigation<AppNavigationProp>();
   const { openPredict } = usePredictEntryActions();
   const perpsNavigation =
@@ -452,6 +454,7 @@ const NowTabContent: React.FC<TabProps> = ({
     <ExploreScroll
       refreshing={refreshing}
       onRefresh={onRefresh}
+      isActive={isScreenFocused && activeExploreTab === 'Now'}
       testID={TrendingViewSelectorsIDs.EXPLORE_NOW_SCROLL_VIEW}
     >
       <ExploreSectionList sections={sections} />

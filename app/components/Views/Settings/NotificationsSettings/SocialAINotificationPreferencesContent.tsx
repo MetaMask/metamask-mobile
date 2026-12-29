@@ -15,7 +15,6 @@ import React, { useCallback } from 'react';
 import { Switch, TouchableOpacity, View } from 'react-native';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../locales/i18n';
-import Routes from '../../../../constants/navigation/Routes';
 import type { RootStackParamList } from '../../../../core/NavigationService/types';
 import { selectCurrentCurrency } from '../../../../selectors/currencyRateController';
 import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
@@ -39,7 +38,6 @@ import {
   useNotificationPreferences,
   type TxAmountThreshold,
 } from '../../SocialLeaderboard/NotificationPreferences/hooks';
-import { isSocialV1Treatment } from '../../SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
 import { areTradingSignalsChannelsDisabled } from '../../SocialLeaderboard/NotificationPreferences/hooks/tradingSignalsChannels';
 import { NotificationPreferencesSelectorsIDs } from '../../SocialLeaderboard/NotificationPreferences/NotificationPreferences.testIds';
 import { navigateToSocialV1Profile } from '../../SocialLeaderboard/navigation/navigateToSocialV1Profile';
@@ -77,7 +75,7 @@ const TraderNotificationRow: React.FC<TraderNotificationRowProps> = ({
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       justifyContent={BoxJustifyContent.Between}
-      twClassName={`${withHorizontalPadding ? 'px-4' : ''} py-3${
+      className={`${withHorizontalPadding ? 'px-4' : ''} py-3${
         isDisabled ? ' opacity-50' : ''
       }`}
       testID={NotificationPreferencesSelectorsIDs.TRADER_ROW(traderId)}
@@ -101,7 +99,7 @@ const TraderNotificationRow: React.FC<TraderNotificationRowProps> = ({
           fontWeight={FontWeight.Medium}
           color={TextColor.TextDefault}
           numberOfLines={1}
-          twClassName="flex-1"
+          className="flex-1"
         >
           {username}
         </Text>
@@ -163,19 +161,12 @@ const SocialAINotificationPreferencesContent = ({
 
   const handleTraderPress = useCallback(
     (traderId: string, traderName: string) => {
-      if (isSocialV1Treatment()) {
-        const trader = followedTraders.find((item) => item.id === traderId);
-        navigateToSocialV1Profile(navigation, {
-          traderId,
-          traderName,
-          traderAddress: trader?.address,
-          traderAvatarUri: trader?.avatarUri,
-        });
-        return;
-      }
-      navigation.navigate(Routes.SOCIAL.PROFILE, {
+      const trader = followedTraders.find((item) => item.id === traderId);
+      navigateToSocialV1Profile(navigation, {
         traderId,
         traderName,
+        traderAddress: trader?.address,
+        traderAvatarUri: trader?.avatarUri,
       });
     },
     [followedTraders, navigation],
@@ -250,7 +241,7 @@ const SocialAINotificationPreferencesContent = ({
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
                 justifyContent={BoxJustifyContent.Between}
-                twClassName={`${horizontalPaddingClassName} py-4`}
+                className={`${horizontalPaddingClassName} py-4`}
               >
                 <Text
                   variant={TextVariant.BodyMd}
@@ -297,7 +288,7 @@ const SocialAINotificationPreferencesContent = ({
       )}
 
       <Box
-        twClassName={`${horizontalPaddingClassName} pt-5 pb-2`}
+        className={`${horizontalPaddingClassName} pb-2 pt-5`}
         testID={NotificationPreferencesSelectorsIDs.TRADERS_SECTION}
       >
         <Text
@@ -320,7 +311,7 @@ const SocialAINotificationPreferencesContent = ({
               ? TextColor.TextMuted
               : TextColor.TextAlternative
           }
-          twClassName="mt-0.5"
+          className="mt-0.5"
         >
           {strings(
             'social_leaderboard.notification_preferences.traders_you_follow_desc',
@@ -343,13 +334,13 @@ const SocialAINotificationPreferencesContent = ({
         </View>
       ) : showFollowedEmpty ? (
         <Box
-          twClassName={`${horizontalPaddingClassName} py-6`}
+          className={`${horizontalPaddingClassName} py-6`}
           testID={NotificationPreferencesSelectorsIDs.TRADERS_EMPTY}
         >
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
-            twClassName="text-center"
+            className="text-center"
           >
             {strings(
               'social_leaderboard.notification_preferences.traders_you_follow_empty',

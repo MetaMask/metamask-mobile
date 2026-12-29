@@ -18,7 +18,7 @@ import { PlatformDetector } from '../../framework/PlatformLocator';
 import { getWindowSize } from '../../framework/DeviceInfoCache.ts';
 import { resolveE2EWaitTimeoutMs } from '../../framework/Constants';
 import TabBarComponent from './TabBarComponent';
-import { pixelsToClearTabBar } from './tabBarClearance';
+import { floatingTabBarBandTop, pixelsToClearTabBar } from './tabBarClearance';
 
 const WALLET_HOME_SWIPE_PERCENT = 0.5;
 const MAX_TAB_BAR_CLEARANCE_SCROLLS = 3;
@@ -227,6 +227,26 @@ export class WalletHomeScroll {
     description: string,
   ): Promise<AppiumElement> {
     const windowHeight = getWindowSize().height;
+    // Querying the floating tab bar takes seconds on Android, so only do it
+    // when the target sits low enough for the bar to cover it.
+    const initial = await this.resolveFreshWalletHomeTarget(target);
+    const [initialLocation, initialSize] = await Promise.all([
+      initial.unwrap().getLocation(),
+      initial.unwrap().getSize(),
+    ]);
+    const bandTop = floatingTabBarBandTop(windowHeight, this.isAndroidAppium());
+    if (
+      pixelsToClearTabBar(
+        { y: initialLocation.y, height: initialSize.height },
+        bandTop - TAB_BAR_TOUCH_SLOP_PX,
+      ) === 0
+    ) {
+      logger.info(
+        `"${description}" is above the tab bar band (bottom=${initialLocation.y + initialSize.height}, bandTop=${bandTop}); skipping tab bar query`,
+      );
+      return initial;
+    }
+
     let tabBarTop = Math.floor(windowHeight * 0.82);
     const tabBarButton = TabBarComponent.tabBarWalletButton;
     if (await Utilities.isElementVisible(tabBarButton, 1_000)) {

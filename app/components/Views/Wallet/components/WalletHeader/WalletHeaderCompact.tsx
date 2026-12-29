@@ -31,6 +31,7 @@ import {
 } from '../../../../../component-library/components-temp/MultichainAccounts/avatarAccountVariant';
 import { useAccountsMenuAttention } from '../../../../hooks/useAccountsMenuAttention';
 import { WalletViewSelectorsIDs } from '../../WalletView.testIds';
+import WalletHeaderRewardsButton from './WalletHeaderRewardsButton';
 
 interface TouchAreaSlop {
   top: number;
@@ -83,7 +84,7 @@ const WalletHeaderCompact = ({
       title={
         useSearchHeaderLayout ? (
           <Box
-            twClassName={
+            className={
               isSearchReturnTransitionActive ? 'flex-1 opacity-0' : 'flex-1'
             }
             pointerEvents={isSearchReturnTransitionActive ? 'none' : 'auto'}
@@ -131,7 +132,7 @@ const WalletHeaderCompact = ({
           accessibilityRole="button"
           accessibilityLabel={displayName}
         >
-          <Box twClassName="h-10 w-10 items-center justify-center rounded-full bg-section">
+          <Box className="size-10 items-center justify-center rounded-full bg-section">
             <BadgeWrapper
               style={styles.badgeWrapperCenter}
               position={BadgeWrapperPosition.BottomRight}
@@ -161,18 +162,11 @@ const WalletHeaderCompact = ({
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="gap-2"
+          className="gap-2"
         >
-          <ButtonIcon
-            iconProps={{
-              color: MMDSIconColor.IconDefault,
-            }}
+          <WalletHeaderRewardsButton
             onPress={handleRewardsPress}
-            iconName={MMDSIconName.Gift}
-            size={ButtonIconSize.Md}
-            testID={WalletViewSelectorsIDs.WALLET_REWARDS_BUTTON}
-            accessibilityLabel={strings('wallet.rewards_accessibility_label')}
-            hitSlop={touchAreaSlop}
+            touchAreaSlop={touchAreaSlop}
           />
           {!useSearchHeaderLayout && handleSearchPress ? (
             <ButtonIcon
@@ -189,7 +183,7 @@ const WalletHeaderCompact = ({
           ) : null}
         </Box>
       }
-      twClassName="pl-4 pr-3"
+      className="pl-4 pr-3"
     />
   );
 };

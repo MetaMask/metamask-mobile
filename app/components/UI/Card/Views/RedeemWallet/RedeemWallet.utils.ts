@@ -1,6 +1,7 @@
 import BigNumber from 'bignumber.js';
 import { safeParseBigNumber } from '../../../../../util/number/bignumber';
 import { REDEEM_AMOUNT_DECIMALS } from '../../../../../core/Engine/controllers/card-controller/utils/redeemAmount';
+import { getAppLocale, getFormatters } from '../../../../hooks/useFormatters';
 
 const CURRENCY_DISPLAY_MAP: Record<string, string> = {
   musd: 'mUSD',
@@ -14,15 +15,17 @@ const ZERO = new BigNumber(0);
 export const formatCurrency = (raw: string): string =>
   CURRENCY_DISPLAY_MAP[raw.toLowerCase()] ?? raw.toUpperCase();
 
+/** Truncates to DISPLAY_PRECISION and shows 2 to DISPLAY_PRECISION decimals in the app language ("1.20", German "1,20"). */
 export const formatAmount = (value: string | number): string => {
   const parsedValue = safeParseBigNumber(value);
-  if (!parsedValue.isFinite()) return '0.00';
-  const truncated = parsedValue.decimalPlaces(
-    DISPLAY_PRECISION,
-    BigNumber.ROUND_FLOOR,
-  );
-  const formatted = truncated.toFixed(DISPLAY_PRECISION).replace(/0{1,2}$/, '');
-  return formatted;
+  const truncated = parsedValue.isFinite()
+    ? parsedValue.decimalPlaces(DISPLAY_PRECISION, BigNumber.ROUND_FLOOR)
+    : ZERO;
+  return getFormatters(getAppLocale()).formatNumber(truncated.toNumber(), {
+    minimumFractionDigits: DISPLAY_PRECISION - 2,
+    maximumFractionDigits: DISPLAY_PRECISION,
+    useGrouping: false,
+  });
 };
 
 const roundFeeUpToDisplayPrecision = (fee: string | number): BigNumber => {

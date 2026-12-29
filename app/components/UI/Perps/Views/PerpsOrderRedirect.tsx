@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import {
   useNavigation,
@@ -16,16 +16,17 @@ import {
 import Routes from '../../../../constants/navigation/Routes';
 import { usePerpsConnection } from '../hooks/usePerpsConnection';
 import { usePerpsTrading } from '../hooks/usePerpsTrading';
-import { selectPerpsProvider } from '../selectors/perpsController';
+import { selectPerpsOrderProvider } from '../selectors/perpsController';
 import usePerpsToasts from '../hooks/usePerpsToasts';
 import PerpsLoader from '../components/PerpsLoader';
 import Logger from '../../../../util/Logger';
 import { ensureError } from '../../../../util/errorUtils';
 import { PERPS_CONSTANTS, PERPS_EVENT_VALUE } from '@metamask/perps-controller';
-import { CONFIRMATION_HEADER_CONFIG } from '../constants/perpsConfig';
+import { providerErrors } from '@metamask/rpc-errors';
+import Engine from '../../../../core/Engine';
+import { isVenueBalanceFunded } from '../utils/venueFunding';
 import type { PerpsNavigationParamList } from '../types/navigation';
 import { withPendingTransactionActiveAbTests } from '../../../../util/transactions/transaction-active-ab-test-attribution-registry';
-import { usePerpsScreenVsBottomSheetAbTest } from '../hooks/usePerpsScreenVsBottomSheetAbTest';
 import {
   failPerpsTradeSheetInteractiveTrace,
   startPerpsTradeSheetInteractiveTrace,
@@ -33,8 +34,8 @@ import {
 
 type RouteParams = RouteProp<PerpsNavigationParamList, 'PerpsOrderRedirect'>;
 
-/** How long a sheet entry waits for the Perps websocket before giving up. */
-const SHEET_CONNECTION_TIMEOUT_MS = 15_000;
+/** How long a sheet entry waits for its approval before giving up. */
+const SHEET_ENTRY_TIMEOUT_MS = 15_000;
 
 /**
  * PerpsOrderRedirect
@@ -56,9 +57,7 @@ const PerpsOrderRedirect: React.FC = () => {
     direction,
     asset,
     leverage,
-    fromTokenDetails,
     transactionActiveAbTests,
-    useBottomSheet: useBottomSheetParam,
     stayOnCurrentScreen,
     source,
     copyTradeOrigin,
@@ -68,69 +67,156 @@ const PerpsOrderRedirect: React.FC = () => {
 
   const { isConnected, isInitialized } = usePerpsConnection();
   const { depositWithOrder } = usePerpsTrading();
-  const activeProvider = useSelector(selectPerpsProvider);
+  const orderProvider = useSelector(selectPerpsOrderProvider);
   const { showToast, PerpsToastOptions } = usePerpsToasts();
-  const { useBottomSheet: isBottomSheetExperiment } =
-    usePerpsScreenVsBottomSheetAbTest();
-  const useBottomSheet = useBottomSheetParam ?? isBottomSheetExperiment;
 
   const hasStartedRef = useRef(false);
+  const hasBlurredRef = useRef(false);
+  const hasOpenedSheetRef = useRef(false);
+  const hasSheetEntrySettledRef = useRef(false);
+  // A sheet entry opens the confirmation sheet right away, with its own
+  // loader, instead of waiting for the connection and the deposit transaction.
+  // Lighter has no deposit transaction and keeps its balance order route.
+  const opensSheetFirst =
+    Boolean(stayOnCurrentScreen) && !isVenueBalanceFunded(orderProvider);
+
+  const confirmationParams = useMemo(
+    () => ({
+      direction,
+      asset,
+      leverage,
+      source: orderSource,
+      useBottomSheet: true,
+      forceBottomSheet: true,
+      ...(opensSheetFirst ? { dismissibleLoader: true } : {}),
+      ...(stayOnCurrentScreen ? { stayOnCurrentScreen: true } : {}),
+      ...(copyTradeOrigin ? { copyTradeOrigin } : {}),
+      ...(isCopyTrade ? { isCopyTrade: true } : {}),
+    }),
+    [
+      direction,
+      asset,
+      leverage,
+      orderSource,
+      opensSheetFirst,
+      stayOnCurrentScreen,
+      copyTradeOrigin,
+      isCopyTrade,
+    ],
+  );
+
+  // Pushed rather than replacing this screen, so the deposit below keeps
+  // running here while the sheet shows its loader.
+  useEffect(() => {
+    if (!opensSheetFirst || hasOpenedSheetRef.current) {
+      return;
+    }
+    hasOpenedSheetRef.current = true;
+    startPerpsTradeSheetInteractiveTrace(orderSource);
+    navigation.dispatch(
+      StackActions.push(
+        Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+        confirmationParams,
+      ),
+    );
+  }, [opensSheetFirst, orderSource, navigation, confirmationParams]);
+
+  // This screen is only a host: once the sheet above it closes, leave too.
+  useEffect(() => {
+    if (!opensSheetFirst) {
+      return;
+    }
+    const unsubscribeBlur = navigation.addListener('blur', () => {
+      hasBlurredRef.current = true;
+    });
+    const unsubscribeFocus = navigation.addListener('focus', () => {
+      if (hasBlurredRef.current) {
+        hasBlurredRef.current = false;
+        if (!hasSheetEntrySettledRef.current) {
+          hasSheetEntrySettledRef.current = true;
+          failPerpsTradeSheetInteractiveTrace('dismissed_before_interactive');
+        }
+        navigation.goBack();
+      }
+    });
+    return () => {
+      unsubscribeBlur();
+      unsubscribeFocus();
+    };
+  }, [opensSheetFirst, navigation]);
+
+  // Leaves a failed entry: the sheet above this screen first, when it is open.
+  const dismissAfterFailure = useCallback(() => {
+    if (hasOpenedSheetRef.current) {
+      navigation.dispatch(StackActions.popToTop());
+      return;
+    }
+    navigation.goBack();
+  }, [navigation]);
+
+  // Derived so the sheet-first path keeps one timer: `isConnected` flipping
+  // must not clear and restart the 15s deadline.
+  const needsEntryTimeout =
+    Boolean(stayOnCurrentScreen) && (opensSheetFirst || !isConnected);
 
   useEffect(() => {
-    if (!useBottomSheetParam || isConnected) {
+    // Venue-balance entries keep their original connection-only timeout. The
+    // sheet-first entry instead gets one deadline for its entire preparation.
+    if (!needsEntryTimeout) {
       return;
     }
     const timeoutId = setTimeout(() => {
-      if (hasStartedRef.current) {
+      if (opensSheetFirst) {
+        if (hasSheetEntrySettledRef.current) {
+          return;
+        }
+        hasSheetEntrySettledRef.current = true;
+        failPerpsTradeSheetInteractiveTrace('transaction_creation_timeout');
+      } else if (hasStartedRef.current) {
         return;
       }
       showToast(
         PerpsToastOptions.accountManagement.oneClickTrade.txCreationFailed,
       );
-      navigation.goBack();
-    }, SHEET_CONNECTION_TIMEOUT_MS);
+      dismissAfterFailure();
+    }, SHEET_ENTRY_TIMEOUT_MS);
     return () => clearTimeout(timeoutId);
   }, [
-    isConnected,
-    navigation,
+    needsEntryTimeout,
+    opensSheetFirst,
+    dismissAfterFailure,
     showToast,
     PerpsToastOptions,
-    useBottomSheetParam,
   ]);
 
   useEffect(() => {
     // Wait for WebSocket to be ready
     if (!isConnected || !isInitialized) return;
+    // A dismissed or timed-out sheet must not start new transaction work.
+    if (hasSheetEntrySettledRef.current) return;
     // Prevent double execution
     if (hasStartedRef.current) return;
     hasStartedRef.current = true;
 
-    if (activeProvider === 'lighter') {
-      const balanceOrderParams = {
-        direction,
-        asset,
-        leverage,
-        fromTokenDetails,
-        source: orderSource,
-        transactionActiveAbTests,
-        ...(stayOnCurrentScreen ? { stayOnCurrentScreen: true } : {}),
-        ...(copyTradeOrigin ? { copyTradeOrigin } : {}),
-        ...(isCopyTrade ? { isCopyTrade: true } : {}),
-      };
-      // Lighter has no sheet. From the transparent modal stack, the full
-      // order screen lives in the Perps stack, so leave the modal first.
-      if (useBottomSheetParam) {
-        if (navigation.canGoBack()) {
-          navigation.goBack();
-        }
-        navigation.navigate(Routes.PERPS.ROOT, {
-          screen: Routes.PERPS.BALANCE_ORDER,
-          params: balanceOrderParams,
-        });
-        return;
-      }
+    if (!opensSheetFirst) {
+      startPerpsTradeSheetInteractiveTrace(orderSource);
+    }
+
+    // Venue-balance orders (Lighter) have no deposit transaction; they open the
+    // same sheet, funded from the venue.
+    if (isVenueBalanceFunded(orderProvider)) {
       navigation.dispatch(
-        StackActions.replace(Routes.PERPS.BALANCE_ORDER, balanceOrderParams),
+        StackActions.replace(Routes.PERPS.BALANCE_ORDER, {
+          direction,
+          asset,
+          leverage,
+          providerId: orderProvider,
+          source: orderSource,
+          transactionActiveAbTests,
+          ...(stayOnCurrentScreen ? { stayOnCurrentScreen: true } : {}),
+          ...(copyTradeOrigin ? { copyTradeOrigin } : {}),
+          ...(isCopyTrade ? { isCopyTrade: true } : {}),
+        }),
       );
       return;
     }
@@ -141,42 +227,48 @@ const PerpsOrderRedirect: React.FC = () => {
     });
 
     const runDepositFlow = async (): Promise<void> => {
-      if (useBottomSheet) {
-        startPerpsTradeSheetInteractiveTrace(orderSource);
-      }
       try {
-        await withPendingTransactionActiveAbTests(
+        const deposit = await withPendingTransactionActiveAbTests(
           transactionActiveAbTests,
           async () => depositWithOrder(),
         );
+        if (hasSheetEntrySettledRef.current) {
+          // This call site never passes providerId, so depositWithOrder's
+          // `result` is already the transaction id (not a user-action promise
+          // from depositWithConfirmation). Reject without awaiting so a
+          // hanging confirmation result cannot stall cleanup.
+          void deposit.result
+            .then((transactionId) => {
+              Engine.rejectPendingApproval(
+                transactionId,
+                providerErrors.userRejectedRequest(),
+                { ignoreMissing: true, logErrors: false },
+              );
+            })
+            .catch(() => undefined);
+          return;
+        }
+        hasSheetEntrySettledRef.current = true;
         Logger.log(
           '[PerpsOrderRedirect] depositWithOrder resolved, navigating to confirmation',
         );
+        // The open sheet picks the new approval up on its own.
+        if (hasOpenedSheetRef.current) {
+          return;
+        }
         // Replace current screen with confirmation (no back to loader)
         navigation.dispatch(
           StackActions.replace(
-            Routes.FULL_SCREEN_CONFIRMATIONS.REDESIGNED_CONFIRMATIONS,
-            {
-              direction,
-              asset,
-              leverage,
-              fromTokenDetails,
-              source: orderSource,
-              ...(useBottomSheet
-                ? { useBottomSheet: true, forceBottomSheet: true }
-                : {}),
-              ...(stayOnCurrentScreen ? { stayOnCurrentScreen: true } : {}),
-              ...(copyTradeOrigin ? { copyTradeOrigin } : {}),
-              ...(isCopyTrade ? { isCopyTrade: true } : {}),
-              showPerpsHeader:
-                CONFIRMATION_HEADER_CONFIG.ShowPerpsHeaderForDepositAndTrade,
-            },
+            Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+            confirmationParams,
           ),
         );
       } catch (error: unknown) {
-        if (useBottomSheet) {
-          failPerpsTradeSheetInteractiveTrace('transaction_creation_failed');
+        if (hasSheetEntrySettledRef.current) {
+          return;
         }
+        hasSheetEntrySettledRef.current = true;
+        failPerpsTradeSheetInteractiveTrace('transaction_creation_failed');
         const err = ensureError(error, 'PerpsOrderRedirect.depositWithOrder');
         Logger.error(err, {
           tags: {
@@ -191,7 +283,7 @@ const PerpsOrderRedirect: React.FC = () => {
           PerpsToastOptions.accountManagement.oneClickTrade.txCreationFailed,
         );
         // Go back to token details on failure
-        navigation.goBack();
+        dismissAfterFailure();
       }
     };
 
@@ -212,27 +304,33 @@ const PerpsOrderRedirect: React.FC = () => {
     direction,
     asset,
     leverage,
-    fromTokenDetails,
     stayOnCurrentScreen,
     copyTradeOrigin,
     isCopyTrade,
     orderSource,
+    opensSheetFirst,
+    confirmationParams,
+    dismissAfterFailure,
     transactionActiveAbTests,
-    useBottomSheet,
-    useBottomSheetParam,
     depositWithOrder,
-    activeProvider,
+    orderProvider,
     navigation,
     showToast,
     PerpsToastOptions,
   ]);
 
-  // An explicit sheet request arrives through the transparent Perps modal
-  // stack. The pending indicator does not fill the page, and it does not take
-  // touches, so the feed stays usable until the sheet replaces this screen.
-  if (useBottomSheetParam) {
+  // The sheet above carries the loader.
+  if (opensSheetFirst) {
+    return null;
+  }
+
+  // Lighter keeps the balance order route. The redirect arrives through the
+  // transparent Perps modal stack, and its pending indicator does not fill the
+  // page or take touches, so the feed stays usable until the sheet replaces
+  // this screen.
+  if (stayOnCurrentScreen) {
     return (
-      <Box twClassName="flex-1 items-center pt-20" pointerEvents="box-none">
+      <Box className="flex-1 items-center pt-20" pointerEvents="box-none">
         <Box pointerEvents="none">
           <PerpsLoader message="Preparing order..." fullScreen={false} />
         </Box>
@@ -243,7 +341,7 @@ const PerpsOrderRedirect: React.FC = () => {
   // Match PerpsLoader connecting layout so both loaders look the same: top-aligned, centered, pt-20
   return (
     <Box
-      twClassName="flex-1 bg-default pt-20"
+      className="flex-1 bg-default pt-20"
       alignItems={BoxAlignItems.Center}
       justifyContent={BoxJustifyContent.Start}
     >

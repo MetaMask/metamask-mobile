@@ -17,6 +17,8 @@ import {
   FontWeight,
 } from '@metamask/design-system-react-native';
 import Routes from '../../../../../constants/navigation/Routes';
+import I18n from '../../../../../../locales/i18n';
+import { getIntlDateTimeFormatter } from '../../../../../util/intl';
 import {
   PredictMarket,
   PredictOutcome,
@@ -124,7 +126,7 @@ const FeaturedCarouselCard: React.FC<FeaturedCarouselCardProps> = ({
   const totalVolume = calculateTotalVolume(market.outcomes);
 
   const formattedEndDate = market.endDate
-    ? new Intl.DateTimeFormat(undefined, {
+    ? getIntlDateTimeFormatter(I18n.locale, {
         day: 'numeric',
         month: 'long',
         year: 'numeric',
@@ -137,11 +139,11 @@ const FeaturedCarouselCard: React.FC<FeaturedCarouselCardProps> = ({
       onPress={handleCardPress}
       activeOpacity={0.9}
     >
-      <Box twClassName="bg-section rounded-xl p-4 h-full justify-between">
-        <Box twClassName="flex-1">
-          {market.image && (
-            <Box alignItems={BoxAlignItems.Center} twClassName="mb-3">
-              <Box twClassName="w-6 h-6 rounded-lg bg-muted overflow-hidden">
+      <Box className="h-full justify-between rounded-xl bg-section p-4">
+        <Box className="flex-1">
+          {market.image ? (
+            <Box alignItems={BoxAlignItems.Center} className="mb-3">
+              <Box className="size-6 overflow-hidden rounded-lg bg-muted">
                 <Image
                   source={{ uri: market.image }}
                   style={tw.style('w-full h-full')}
@@ -150,14 +152,14 @@ const FeaturedCarouselCard: React.FC<FeaturedCarouselCardProps> = ({
                 />
               </Box>
             </Box>
-          )}
+          ) : null}
 
           <Text
             testID={FEATURED_CAROUSEL_TEST_IDS.CARD_TITLE(index)}
             variant={TextVariant.HeadingMd}
             color={TextColor.TextDefault}
             numberOfLines={2}
-            twClassName="text-center mb-4"
+            className="mb-4 text-center"
           >
             {market.title}
           </Text>
@@ -165,7 +167,7 @@ const FeaturedCarouselCard: React.FC<FeaturedCarouselCardProps> = ({
           <Box
             flexDirection={BoxFlexDirection.Row}
             justifyContent={BoxJustifyContent.Center}
-            twClassName="gap-6"
+            className="gap-6"
           >
             {displayItems.map((item, itemIdx) => {
               const percentage = Math.round(item.token.price * 100);
@@ -178,7 +180,7 @@ const FeaturedCarouselCard: React.FC<FeaturedCarouselCardProps> = ({
                     itemIdx,
                   )}
                   alignItems={BoxAlignItems.Center}
-                  twClassName="flex-1"
+                  className="flex-1"
                 >
                   <Text
                     variant={TextVariant.BodyMd}
@@ -191,14 +193,14 @@ const FeaturedCarouselCard: React.FC<FeaturedCarouselCardProps> = ({
 
                   <FeaturedCarouselPayoutRow price={item.token.price} />
 
-                  <Box twClassName="w-full mt-2">
+                  <Box className="mt-2 w-full">
                     <Button
                       testID={FEATURED_CAROUSEL_TEST_IDS.CARD_BUY_BUTTON(
                         index,
                         itemIdx,
                       )}
                       onPress={() => handleBuy(item.outcome, item.token)}
-                      twClassName="bg-success-muted"
+                      className="bg-success-muted"
                       isFullWidth
                       size={ButtonBaseSize.Lg}
                     >

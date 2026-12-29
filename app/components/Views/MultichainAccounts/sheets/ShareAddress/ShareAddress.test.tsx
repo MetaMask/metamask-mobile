@@ -209,19 +209,6 @@ jest.mock('react-native-qrcode-svg', () => {
   };
 });
 
-// Mock ToastContext to prevent context errors in QRAccountDisplay
-jest.mock('../../../../../component-library/components/Toast', () => {
-  const actualReact = jest.requireActual('react');
-  return {
-    ToastContext: actualReact.createContext({
-      toastRef: { current: null },
-    }),
-    ToastVariants: {
-      Plain: 'plain',
-    },
-  };
-});
-
 const render = (account: InternalAccount = internalAccount1) => {
   // Update the mock account before rendering
   mockAccount = account;

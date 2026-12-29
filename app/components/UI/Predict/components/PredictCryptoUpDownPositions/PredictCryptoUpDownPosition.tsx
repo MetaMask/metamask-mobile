@@ -10,7 +10,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { useIsFocused, useNavigation } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../locales/i18n';
@@ -31,25 +31,20 @@ import { PredictEventValues } from '../../constants/eventNames';
 import { usePredictActionGuard } from '../../hooks/usePredictActionGuard';
 import { usePredictCashOut } from '../../hooks/usePredictCashOut';
 import { usePredictClaim } from '../../hooks/usePredictClaim';
-import { usePredictOrderPreview } from '../../hooks/usePredictOrderPreview';
 import {
   getPredictCryptoUpDownPositionSelector,
   PredictCryptoUpDownPositionsSelectorsIDs,
 } from '../../Predict.testIds';
 import {
   PredictMarketStatus,
-  Side,
   type PredictMarket,
   type PredictPosition,
 } from '../../types';
-import { selectPredictFeeCollectionFlag } from '../../selectors/featureFlags';
 import { formatCents, formatPrice } from '../../utils/format';
 import {
   getPredictPositionDisplay,
-  getPredictPositionNetValue,
+  roundDownToCents,
 } from '../../utils/orders';
-
-const AUTO_REFRESH_TIMEOUT = 5000;
 
 export interface PredictCryptoUpDownPositionProps {
   position: PredictPosition;
@@ -62,8 +57,6 @@ const PredictCryptoUpDownPosition: React.FC<
 > = ({ position, market, marketStatus }) => {
   const tw = useTailwind();
   const privacyMode = useSelector(selectPrivacyMode);
-  const feeCollection = useSelector(selectPredictFeeCollectionFlag);
-  const isFocused = useIsFocused();
   const navigation = useNavigation<AppNavigationProp>();
 
   const { onCashOut } = usePredictCashOut({
@@ -76,17 +69,6 @@ const PredictCryptoUpDownPosition: React.FC<
   });
 
   const isOpen = marketStatus === PredictMarketStatus.OPEN;
-  const autoRefreshTimeout =
-    isFocused && isOpen ? AUTO_REFRESH_TIMEOUT : undefined;
-
-  const { preview, isLoading: isPreviewLoading } = usePredictOrderPreview({
-    marketId: position.marketId,
-    outcomeId: position.outcomeId,
-    outcomeTokenId: position.outcomeTokenId,
-    side: Side.SELL,
-    size: position.size,
-    autoRefreshTimeout,
-  });
 
   const outcomeToken = useMemo(
     () =>
@@ -113,20 +95,16 @@ const PredictCryptoUpDownPosition: React.FC<
     position.avgPrice,
   )}`;
 
-  const netValue = getPredictPositionNetValue({
-    sellable: isOpen,
-    grossValue: position.currentValue,
-    preview,
-    feeCollection,
-  });
   const { value: currentValue, cashPnl } = getPredictPositionDisplay({
     initialValue: position.initialValue,
-    netValue,
+    value: isOpen
+      ? position.currentValue
+      : roundDownToCents(position.currentValue),
   });
 
   const isPnlPositive = cashPnl >= 0;
   const isClaimable = !isOpen && position.claimable && cashPnl > 0;
-  const showSkeleton = isOpen && (position.optimistic || isPreviewLoading);
+  const showSkeleton = isOpen && position.optimistic;
 
   const formattedAmount = formatPrice(Math.abs(cashPnl));
   const signedAmount = isPnlPositive
@@ -198,14 +176,14 @@ const PredictCryptoUpDownPosition: React.FC<
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       justifyContent={BoxJustifyContent.Between}
-      twClassName="w-full py-3 gap-3"
+      className="w-full gap-3 py-3"
       testID={getPredictCryptoUpDownPositionSelector.row(position.id)}
     >
-      <Box twClassName="flex-1 gap-1">
+      <Box className="flex-1 gap-1">
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="gap-1"
+          className="gap-1"
         >
           <Text
             variant={TextVariant.BodyMd}

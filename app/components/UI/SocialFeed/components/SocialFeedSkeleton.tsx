@@ -3,7 +3,7 @@ import React, { Fragment } from 'react';
 import SocialFeedPostSkeleton from './SocialFeedPostSkeleton';
 import { getSocialV1FeedEntryDividerTestId } from './SocialV1FeedPostList.testIds';
 
-/** Placeholder rows while the first feed page loads (matches V0 feed). */
+/** Placeholder rows while the first feed page loads. */
 export const SOCIAL_FEED_SKELETON_DEFAULT_COUNT = 4;
 
 export interface SocialFeedSkeletonProps {
@@ -29,7 +29,7 @@ const SocialFeedSkeleton: React.FC<SocialFeedSkeletonProps> = ({
             testID={getSocialV1FeedEntryDividerTestId(`loading-${index}`)}
           />
         ) : null}
-        <Box twClassName="px-4">
+        <Box className="px-4">
           <SocialFeedPostSkeleton index={index} />
         </Box>
       </Fragment>

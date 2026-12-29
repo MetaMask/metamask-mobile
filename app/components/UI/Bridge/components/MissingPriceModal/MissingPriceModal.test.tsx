@@ -9,7 +9,7 @@ import { useSelector } from 'react-redux';
 import { selectSourceToken } from '../../../../../core/redux/slices/bridge';
 import { MetaMetricsSwapsEventSource } from '@metamask/bridge-controller';
 import { strings } from '../../../../../../locales/i18n';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { mockQuoteWithMetadata } from '../../_mocks_/bridgeQuoteWithMetadata';
 
 jest.mock('@metamask/design-system-react-native', () => {
@@ -144,5 +144,45 @@ describe('MissingPriceModal', () => {
     await waitFor(() => {
       expect(mockConfirmBridge).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('passes transactionActiveAbTests from route params to useBridgeConfirm', () => {
+    const abTests = [
+      {
+        key: 'testAbFlag',
+        value: 'treatment',
+        key_value_pair: 'testAbFlag=treatment',
+      },
+    ];
+    mockUseParams.mockReturnValue({
+      location: MetaMetricsSwapsEventSource.MainView,
+      transactionActiveAbTests: abTests,
+    });
+
+    renderModal();
+
+    expect(mockUseBridgeConfirm).toHaveBeenCalledWith({
+      activeQuote: mockQuoteWithMetadata,
+      location: MetaMetricsSwapsEventSource.MainView,
+      transactionActiveAbTests: abTests,
+    });
+  });
+
+  it.each([
+    [
+      'the quote has expired',
+      { activeQuote: mockQuoteWithMetadata, needsNewQuote: true },
+    ],
+    ['there is no active quote', { activeQuote: undefined }],
+  ])('disables Proceed when %s', (_, quoteData) => {
+    mockUseBridgeQuoteData.mockReturnValue(
+      quoteData as ReturnType<typeof useBridgeQuoteDataContext>,
+    );
+    const { getByTestId } = renderModal();
+
+    fireEvent.press(getByTestId('footer-secondary-button'));
+
+    expect(getByTestId('footer-secondary-button')).toBeDisabled();
+    expect(mockConfirmBridge).not.toHaveBeenCalled();
   });
 });

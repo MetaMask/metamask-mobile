@@ -17,5 +17,6 @@ export function getActivityDetailsRoute(
   return {
     chainId: item.chainId,
     txIdentifier,
+    activityKind: item.type,
   };
 }

@@ -8,13 +8,16 @@ export type MoneyMetaMaskCardMode =
   | 'manage'
   | 'verifying'
   | 'loading'
-  | 'setup';
+  | 'setup'
+  | 'sign_in';
 
 export type MoneyCardSetupView =
   | { kind: 'reconciling' }
   | { kind: 'kyc_under_review' }
   | { kind: 'provisioning' }
-  | { kind: 'action_required'; step: CardSetupStep };
+  | { kind: 'action_required'; step: CardSetupStep }
+  /** Has a card, but the provider asks the cardholder to verify again. */
+  | { kind: 'kyc_reverify' };
 
 const CARD_SETUP_POLL_INTERVAL_MS = 5_000;
 const CARD_SETUP_SLOW_POLL_INTERVAL_MS = 15_000;
@@ -38,11 +41,17 @@ export function deriveMoneyCardSetupView({
   hasProvisioningAlert,
   provisioningView,
   setupStep,
+  needsKycReverify = false,
 }: {
   hasProvisioningAlert: boolean;
   provisioningView: CardProvisioningView;
   setupStep: CardSetupStep | null;
+  needsKycReverify?: boolean;
 }): MoneyCardSetupView | null {
+  if (needsKycReverify) {
+    return { kind: 'kyc_reverify' };
+  }
+
   if (!hasProvisioningAlert) {
     return null;
   }
@@ -101,7 +110,6 @@ export const deriveMoneyMetaMaskCardMode = ({
   isCardVerified,
   isResidencyBlocked,
   isMoneyAccountVisible,
-  hasMoneyAccountBaseRequirements,
   hasMoneyAccountRequirements,
   isCardStateResolved,
   isCardHomeDataResolved,
@@ -131,13 +139,13 @@ export const deriveMoneyMetaMaskCardMode = ({
     return 'setup';
   }
 
+  // A logged-out cardholder never sees a balance or a link offer. Log in first.
+  if (isCardholder && !isCardAuthenticated) {
+    return 'sign_in';
+  }
+
   // Card already linked to the Money account -> manage it.
   if (isCardLinkedToMoneyAccount) return 'manage';
-
-  // Cardholder who hasn't authenticated yet -> offer to link (needs base reqs).
-  if (isCardholder && !isCardAuthenticated) {
-    return hasMoneyAccountBaseRequirements ? 'link' : null;
-  }
 
   // Residency-blocked users can't link.
   if (isResidencyBlocked) return null;

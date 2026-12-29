@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { View, TouchableOpacity } from 'react-native';
 import { Alignment, Fit, RiveView, useRiveFile } from '@rive-app/react-native';
 import Animated from 'react-native-reanimated';
@@ -14,6 +14,7 @@ import {
   RewardAnimationState,
   REWARDS_ICON_STATE_MACHINE_NAME,
 } from '../../hooks/useRewardsAnimation';
+import { getFormatters } from '../../../../hooks/useFormatters';
 import styleSheet from './index.styles';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires, import-x/no-commonjs
@@ -21,7 +22,6 @@ const RewardsIconAnimation = require('../../../../../animations/rewards_icon_ani
 
 /**
  * Animated rewards points display with Rive fox mascot
- * Refer to app/components/UI/Rewards/components/RewardPointsAnimation/index.stories.tsx for usage examples
  *
  * @param value - Points value to display
  * @param bonusBips - Bonus multiplier in basis points (100 = 1%)
@@ -32,7 +32,7 @@ const RewardsIconAnimation = require('../../../../../animations/rewards_icon_ani
  * @param width - Rive icon width (default: 20)
  * @param state - Animation state (Loading | ErrorState | Idle)
  * @param infoOnPress - Callback for info icon press (shown in error state)
- * @param locale - Locale for number formatting (default: 'en-US')
+ * @param locale - Locale for number formatting (default: the app language)
  * @param formatOptions - Intl.NumberFormat options for customizing number display
  */
 interface RewardPointsAnimationProps {
@@ -58,22 +58,22 @@ const RewardPointsAnimation: React.FC<RewardPointsAnimationProps> = ({
   width = 16,
   state = RewardAnimationState.Idle,
   infoOnPress,
-  locale = 'en-US',
+  locale,
   formatOptions,
 }) => {
   const theme = useTheme();
   const isErrorState = state === RewardAnimationState.ErrorState;
 
-  // Create number formatter with provided options
-  const formatter = useMemo(
-    () => new Intl.NumberFormat(locale, formatOptions),
+  const formatPoints = useCallback(
+    (points: number) =>
+      getFormatters(locale).formatNumber(points, formatOptions),
     [locale, formatOptions],
   );
 
   // Format the display value
   const formattedValue = useMemo(
-    () => formatter.format(value),
-    [formatter, value],
+    () => formatPoints(value),
+    [formatPoints, value],
   );
 
   // Calculate container width to prevent layout jitter during animation
@@ -133,7 +133,7 @@ const RewardPointsAnimation: React.FC<RewardPointsAnimationProps> = ({
         <Animated.View style={animatedStyle as any}>
           <View style={styles.infoIconContainer}>
             <Text variant={variant} style={styles.counterText}>
-              {displayText || (hideValue ? '' : formatter.format(displayValue))}
+              {displayText || (hideValue ? '' : formatPoints(displayValue))}
             </Text>
             {isErrorState && infoOnPress && (
               <TouchableOpacity onPress={infoOnPress}>

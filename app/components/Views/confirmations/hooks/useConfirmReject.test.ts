@@ -10,6 +10,7 @@ import PPOMUtil from '../../../../lib/ppom/ppom-util';
 // eslint-disable-next-line import-x/no-namespace
 import * as QRHardwareHook from '../context/qr-hardware-context/qr-hardware-context';
 import { useConfirmReject } from './useConfirmReject';
+import Routes from '../../../../constants/navigation/Routes';
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
@@ -43,13 +44,14 @@ const flushPromises = async () => await new Promise(process.nextTick);
 
 describe('useConfirmReject', () => {
   const useNavigationMock = jest.mocked(useNavigation);
+  const navigateSpy = jest.fn();
 
   beforeEach(() => {
     jest.clearAllMocks();
 
     useNavigationMock.mockReturnValue({
       goBack: jest.fn(),
-      navigate: jest.fn(),
+      navigate: navigateSpy,
     } as unknown as ReturnType<typeof useNavigation>);
   });
 
@@ -130,5 +132,19 @@ describe('useConfirmReject', () => {
     result?.current?.onReject(undefined, true);
 
     expect(goBackSpy).not.toHaveBeenCalled();
+  });
+
+  it('navigates to the wallet tab when navigateToHome is set', async () => {
+    jest.spyOn(QRHardwareHook, 'useQRHardwareContext').mockReturnValue({
+      cancelQRScanRequestIfPresent: jest.fn().mockResolvedValue(undefined),
+    } as unknown as QRHardwareHook.QRHardwareContextType);
+
+    const { result } = renderHookWithProvider(() => useConfirmReject(), {
+      state: personalSignatureConfirmationState,
+    });
+
+    await result?.current?.onReject(undefined, true, true);
+
+    expect(navigateSpy).toHaveBeenCalledWith(Routes.WALLET.HOME);
   });
 });

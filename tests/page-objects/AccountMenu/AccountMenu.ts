@@ -14,6 +14,10 @@ class AccountMenu {
     return Matchers.getElementByID(AccountsMenuSelectorsIDs.BACK_BUTTON);
   }
 
+  get activityButton(): Promise<AppiumElement> {
+    return Matchers.getElementByID(AccountsMenuSelectorsIDs.ACTIVITY_BUTTON);
+  }
+
   get settingsButton(): Promise<AppiumElement> {
     return Matchers.getElementByID(AccountsMenuSelectorsIDs.SETTINGS);
   }
@@ -49,6 +53,12 @@ class AccountMenu {
   async tapBack(): Promise<void> {
     await Gestures.waitAndTap(this.backButton, {
       elemDescription: 'Back button',
+    });
+  }
+
+  async tapActivity(): Promise<void> {
+    await Gestures.waitAndTap(this.activityButton, {
+      elemDescription: 'Accounts menu Activity button',
     });
   }
 

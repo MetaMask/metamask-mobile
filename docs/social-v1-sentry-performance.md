@@ -1,7 +1,7 @@
 # Social V1 Sentry performance
 
-Social V1 records data-fetch and first-content spans only for the active
-`socialAiTSA1122AbtestSocialBundleV1` treatment. Attributes are bounded and
+Social V1 records data-fetch and first-content spans only while the Social
+kill switch (`aiSocialLeaderboardEnabled`) is on. Attributes are bounded and
 contain no addresses, usernames, profile/post/position/transaction identifiers,
 entered text, route parameters, raw errors, or API payloads.
 

@@ -130,6 +130,31 @@ describe('MoneylineMarketGroupCard', () => {
     );
   });
 
+  it("opens each option's own rules from its name, the tie included", () => {
+    const onRulesPress = jest.fn();
+    const withRules = [away, tie, home].map((market) => ({
+      ...market,
+      rules: `${market.id} rules`,
+    }));
+    render(
+      <MoneylineMarketGroupCard
+        groupKey={GROUP}
+        markets={withRules}
+        game={game}
+        onRulesPress={onRulesPress}
+      />,
+    );
+
+    fireEvent.press(screen.getByRole('button', { name: 'Carolina Panthers' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Tie' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Green Bay Packers' }));
+
+    expect(onRulesPress).toHaveBeenCalledTimes(3);
+    expect(onRulesPress).toHaveBeenNthCalledWith(1, withRules[0]);
+    expect(onRulesPress).toHaveBeenNthCalledWith(2, withRules[1]);
+    expect(onRulesPress).toHaveBeenNthCalledWith(3, withRules[2]);
+  });
+
   it('renders a period moneyline with the tie between the Teams', () => {
     renderCard([away, tie, home]);
 
@@ -141,6 +166,38 @@ describe('MoneylineMarketGroupCard', () => {
     expect(screen.getByTestId(TestIds.row(GROUP, tie.id))).toHaveTextContent(
       /Tie.*7¢/,
     );
+  });
+
+  it('renders a 3-way result with a labelled Draw between the Teams', () => {
+    const draw = createMarket({
+      id: 'GAME-TIE',
+      label: 'Tie',
+      askPrice: '0.25',
+      gameSelection: 'draw',
+      displayOrder: 1,
+    });
+    const onOrder = jest.fn();
+    renderCard([away, draw, home], onOrder);
+
+    expect(rowIds([away, draw, home])).toEqual([
+      TestIds.row(GROUP, away.id),
+      TestIds.row(GROUP, draw.id),
+      TestIds.row(GROUP, home.id),
+    ]);
+    expect(screen.getByTestId(TestIds.row(GROUP, draw.id))).toHaveTextContent(
+      /Draw.*25¢/,
+    );
+    expect(
+      screen.getByTestId(TestIds.drawBadge(GROUP, draw.id), HIDDEN),
+    ).toHaveTextContent('X');
+    expect(screen.getByTestId(TestIds.line(GROUP, draw.id))).toHaveStyle({
+      width: '25%',
+      backgroundColor: lightTheme.colors.text.alternative,
+    });
+
+    fireEvent.press(screen.getByTestId(TestIds.price(GROUP, draw.id)));
+
+    expect(onOrder).toHaveBeenCalledWith(draw, draw.outcomes[0]);
   });
 
   it('shows Team logos, falling back to the abbreviation', () => {
@@ -203,12 +260,31 @@ describe('MoneylineMarketGroupCard', () => {
     renderCard([unpriced, home]);
 
     expect(screen.getByTestId(TestIds.price(GROUP, away.id))).toHaveTextContent(
-      '—',
+      '-',
     );
     expect(
       screen.getByLabelText('Carolina Panthers, price unavailable'),
     ).toBeOnTheScreen();
     expect(screen.queryByTestId(TestIds.line(GROUP, away.id))).toBeNull();
+  });
+
+  it('shows a dash and disables the empty-book Ask Price of 1', () => {
+    const emptyBook = createMarket({
+      id: 'Q1-CAR',
+      label: 'Carolina',
+      askPrice: '1',
+      gameSelection: 'away',
+      displayOrder: 0,
+    });
+    renderCard([emptyBook, home]);
+
+    expect(
+      screen.getByTestId(TestIds.price(GROUP, emptyBook.id)),
+    ).toHaveTextContent('-');
+    expect(
+      screen.getByLabelText('Carolina Panthers, price unavailable'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByTestId(TestIds.line(GROUP, emptyBook.id))).toBeNull();
   });
 
   it('renders nothing without an option', () => {

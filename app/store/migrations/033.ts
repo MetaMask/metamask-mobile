@@ -1,7 +1,7 @@
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 import { SEPOLIA } from '../../constants/network';
 import { captureException } from '@sentry/react-native';
-import { isObject } from '@metamask/utils';
+import { isObject } from '@metamask/type-utils';
 import NetworkList from '../../util/networks';
 
 export default async function migrate(stateAsync: unknown) {

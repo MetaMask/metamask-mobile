@@ -1,8 +1,9 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import TrendingQuickBuy from '../../components/TrendingQuickBuy/TrendingQuickBuy';
-import { View, RefreshControl } from 'react-native';
+import { View } from 'react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
+import { PullToRefresh } from '../../../../../component-library/components-temp/PullToRefresh';
 import { strings } from '../../../../../../locales/i18n';
 import TrendingTokensList, {
   TrendingFilterContext,
@@ -86,7 +87,6 @@ export const TrendingTokensData = (props: TrendingTokensDataProps) => {
     handleRefresh,
     selectedTimeOption,
     filterContext,
-    theme,
     onLoadMore,
     isLoadingMore,
     onQuickTrade,
@@ -98,7 +98,10 @@ export const TrendingTokensData = (props: TrendingTokensDataProps) => {
   const isSearching = search.searchQuery.trim().length > 0;
   const hasSearchResults = search.searchResults.length > 0;
 
-  if (isLoading) {
+  // Keep the list and PullToRefresh mounted during pull-to-refresh so the
+  // Fox Rive indicator plays its full refreshing and outro animation instead
+  // of unmounting for the skeleton loader.
+  if (isLoading && !refreshing) {
     return (
       <View style={tw`flex-1 px-4`} testID="trending-tokens-skeleton">
         {Array.from({ length: 12 }).map((_, index) => (
@@ -118,23 +121,22 @@ export const TrendingTokensData = (props: TrendingTokensDataProps) => {
 
   return (
     <View style={tw`flex-1 px-4`}>
-      <TrendingTokensList
-        trendingTokens={trendingTokens}
-        selectedTimeOption={selectedTimeOption}
-        filterContext={filterContext}
-        onLoadMore={onLoadMore}
-        isLoadingMore={isLoadingMore}
-        onQuickTrade={onQuickTrade}
-        tokenDetailsSource={tokenDetailsSource}
-        refreshControl={
-          <RefreshControl
-            colors={[theme.colors.primary.default]}
-            tintColor={theme.colors.icon.default}
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
+      <PullToRefresh refreshing={refreshing} onRefresh={handleRefresh}>
+        {({ scrollProps, refreshControl, renderScrollComponent }) => (
+          <TrendingTokensList
+            trendingTokens={trendingTokens}
+            selectedTimeOption={selectedTimeOption}
+            filterContext={filterContext}
+            onLoadMore={onLoadMore}
+            isLoadingMore={isLoadingMore}
+            onQuickTrade={onQuickTrade}
+            tokenDetailsSource={tokenDetailsSource}
+            pullToRefreshScrollProps={scrollProps}
+            renderScrollComponent={renderScrollComponent}
+            refreshControl={refreshControl}
           />
-        }
-      />
+        )}
+      </PullToRefresh>
     </View>
   );
 };
@@ -279,7 +281,7 @@ const TrendingTokensFullView = () => {
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      refetchTokensSection?.();
+      await refetchTokensSection?.();
     } catch (error) {
       console.warn('Failed to refresh trending tokens:', error);
     } finally {

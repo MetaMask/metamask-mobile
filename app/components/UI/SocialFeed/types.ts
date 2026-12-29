@@ -53,6 +53,8 @@ export interface SocialV1FeedAuthor {
    * Absent or null hides the trust mark.
    */
   xHandle?: string | null;
+  /** Profile API verified this trader. Absent or false hides the badge. */
+  verified?: boolean;
 }
 
 interface SocialV1FeedItemBase {
@@ -193,7 +195,8 @@ export interface SocialV1FeedPost {
   commentId?: string;
   /**
    * Language the Call was written in. `null` when the API has not detected
-   * one. Absent on older payloads. The translate control hides only for `en`.
+   * one. Absent on older payloads. The translate control hides when the
+   * comment language matches the user's normalized language.
    */
   sourceLanguage?: string | null;
   /** Translations already returned with the Call, keyed by language code. */

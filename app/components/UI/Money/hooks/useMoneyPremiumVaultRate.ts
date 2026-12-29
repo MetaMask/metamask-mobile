@@ -2,14 +2,15 @@ import { useSelector } from 'react-redux';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { PositionResponse } from '@metamask/money-account-api-data-service';
 import { useQuery } from '@metamask/react-data-query';
+import { MONEY_VAULT_POLL_INTERVAL_MS } from '../constants/polling';
+import type { MoneyRefetchInterval } from '../utils/moneyPolling';
 import { selectMoneyAccountPlusSubscription } from '../../../../selectors/subscriptionController';
 import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
+import { selectMoneyVaultApyRemoteConfig } from '../selectors/featureFlags';
 import { parseApy, toApyPercent } from '../utils/apy';
-import { matchesVault } from '../utils/moneyVaultState';
+import { findVault } from '../utils/moneyVaultState';
 import { readVaultAddress } from '../utils/readVaultAddress';
 import useMoneyAccountInfo from './useMoneyAccountInfo';
-
-const FIVE_MINUTES_MS = 5 * 60 * 1000;
 
 export interface UseMoneyPremiumVaultRateOptions {
   /**
@@ -27,13 +28,17 @@ export interface UseMoneyPremiumVaultRateOptions {
    * observer on this query key already polls, so this observer does not keep
    * a timer of its own.
    */
-  refetchInterval?: number | false;
+  refetchInterval?: MoneyRefetchInterval;
 }
 
 interface UseMoneyPremiumVaultRateResult {
   /** Positions query that carries `current_apy` per vault. */
   vaultRateQuery: UseQueryResult<PositionResponse>;
-  /** Raw `current_apy` decimal for the premium vault, when the position has one. */
+  /**
+   * Premium vault APY decimal: `premiumVaultApyOverride` when set, else the
+   * position's `current_apy`, else `premiumVaultApyFallback` once the query
+   * settles without a usable rate.
+   */
   rate: string | undefined;
   /** `current_apy` as a one-decimal percentage (for example `7.1` for `0.071`). */
   ratePercent: number | undefined;
@@ -47,9 +52,14 @@ interface UseMoneyPremiumVaultRateResult {
  * Reads `current_apy` from the premium position. The vault address comes from
  * the Plus subscription's crypto payment method, then from `options.vaultAddress`
  * when that payment method has no token. A position at that address wins.
- * Otherwise the position is the one `matchesVault` accepts for `premium`
+ * Otherwise the position is the one `findVault` picks for `premium`
  * (`vault_key`), including when no vault address is available yet. The account
  * address comes from the primary Money account.
+ *
+ * The `earnMoneyVaultApyControl` remote flag can replace the rate
+ * (`premiumVaultApyOverride`) or fill it in when no usable rate is available
+ * (`premiumVaultApyFallback`), including while the query is disabled. The
+ * fallback is not used during the first load, so it does not flash.
  *
  * @param options - Optional enable flag and fallback vault. `enabled` defaults
  * to true. When false the positions query does not run, even if an account
@@ -59,10 +69,13 @@ interface UseMoneyPremiumVaultRateResult {
 const useMoneyPremiumVaultRate = ({
   enabled = true,
   vaultAddress: fallbackVaultAddress,
-  refetchInterval = FIVE_MINUTES_MS,
+  refetchInterval = MONEY_VAULT_POLL_INTERVAL_MS,
 }: UseMoneyPremiumVaultRateOptions = {}): UseMoneyPremiumVaultRateResult => {
   const { primaryMoneyAccount } = useMoneyAccountInfo();
   const plusSubscription = useSelector(selectMoneyAccountPlusSubscription);
+  const { premiumVaultApyOverride, premiumVaultApyFallback } = useSelector(
+    selectMoneyVaultApyRemoteConfig,
+  );
   const address = primaryMoneyAccount?.address?.toLowerCase();
   const vaultAddress =
     readVaultAddress(plusSubscription?.paymentMethod) ?? fallbackVaultAddress;
@@ -78,17 +91,14 @@ const useMoneyPremiumVaultRate = ({
   }) as UseQueryResult<PositionResponse>;
 
   const positions = vaultRateQuery.data?.positions;
-  const normalizedVaultAddress = vaultAddress?.toLowerCase();
-  // Address wins when it is known. `matchesVault` is also true for `vault_key`,
-  // so one find would take an earlier key hit over the configured vault.
-  const position =
-    (normalizedVaultAddress
-      ? positions?.find(
-          (item) => item.vault_address.toLowerCase() === normalizedVaultAddress,
-        )
-      : undefined) ??
-    positions?.find((item) => matchesVault(item, undefined, 'premium'));
-  const rate = position?.current_apy;
+  const position = findVault(positions, vaultAddress, 'premium');
+  const liveRate = position?.current_apy;
+  const shouldUseFallback =
+    !vaultRateQuery.isLoading && parseApy(liveRate) === undefined;
+  const fallbackApy = shouldUseFallback ? premiumVaultApyFallback : undefined;
+  const configuredApy = premiumVaultApyOverride ?? fallbackApy;
+  const rate =
+    configuredApy === undefined ? liveRate : configuredApy.toString();
   const ratePercent = toApyPercent(parseApy(rate));
   const ratePercentFormatted =
     ratePercent !== undefined ? `${ratePercent}%` : undefined;

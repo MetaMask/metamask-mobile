@@ -1,5 +1,8 @@
 import React from 'react';
-import { fireEvent } from '@testing-library/react-native';
+import { act, fireEvent } from '@testing-library/react-native';
+import { lightTheme } from '@metamask/design-tokens';
+import { Image } from 'expo-image';
+import { METAMASK_PERPS_ICONS_BASE_URL } from '@metamask/perps-controller';
 import { Icon, IconName, Text } from '@metamask/design-system-react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
@@ -83,6 +86,34 @@ describe('PerpsMarketIdentity', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
+  it('dims the content without a pressed background when pressed', () => {
+    const { getByTestId } = renderWithProvider(
+      <PerpsMarketIdentity
+        symbol="BTC"
+        name="Bitcoin"
+        onPress={jest.fn()}
+        testIDs={{ marketListButton: 'identity-pressable' }}
+      />,
+      { state: initialState },
+    );
+
+    act(() => {
+      fireEvent(getByTestId('identity-pressable'), 'responderGrant', {
+        nativeEvent: { touches: [] },
+        persist: jest.fn(),
+      });
+    });
+
+    const pressable = getByTestId('identity-pressable');
+    const content = pressable.findAll(
+      (node) => (node.type as string) === 'View' && node !== pressable,
+    )[0];
+    expect(content).toHaveStyle({ opacity: 0.7 });
+    expect(content).not.toHaveStyle({
+      backgroundColor: lightTheme.colors.background.pressed,
+    });
+  });
+
   it('renders a down arrow when onPress is provided', () => {
     const { UNSAFE_getAllByType } = renderWithProvider(
       <PerpsMarketIdentity
@@ -148,5 +179,42 @@ describe('PerpsMarketIdentity', () => {
 
     expect(getByTestId('custom-subtitle')).toHaveTextContent('$45,000');
     expect(queryByTestId('identity-subtitle')).not.toBeOnTheScreen();
+  });
+
+  describe('token logo', () => {
+    const renderLogoUri = (
+      props: Partial<React.ComponentProps<typeof PerpsMarketIdentity>>,
+    ) => {
+      const { UNSAFE_getByType } = renderWithProvider(
+        <PerpsMarketIdentity symbol="XAU" {...props} />,
+        { state: initialState },
+      );
+      return UNSAFE_getByType(Image).props.source.uri as string;
+    };
+
+    it('keys a Lighter icon by marketKey, with the badge hidden', () => {
+      const uri = renderLogoUri({
+        marketKey: 'xyz:GOLD',
+        iconProviderId: 'lighter',
+      });
+
+      expect(uri).toBe(`${METAMASK_PERPS_ICONS_BASE_URL}hip3:xyz_GOLD.svg`);
+    });
+
+    it('uses the bare symbol when no marketKey is passed', () => {
+      const uri = renderLogoUri({ iconProviderId: 'lighter' });
+
+      expect(uri).toBe(`${METAMASK_PERPS_ICONS_BASE_URL}XAU.svg`);
+    });
+
+    it('keeps a Hyperliquid icon on its symbol even with a marketKey', () => {
+      const uri = renderLogoUri({
+        symbol: 'BTC',
+        marketKey: 'bitcoin',
+        iconProviderId: 'hyperliquid',
+      });
+
+      expect(uri).toBe(`${METAMASK_PERPS_ICONS_BASE_URL}BTC.svg`);
+    });
   });
 });

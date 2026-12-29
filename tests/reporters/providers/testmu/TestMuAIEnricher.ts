@@ -156,6 +156,7 @@ export class TestMuAIEnricher extends BaseSessionDataEnricher {
         session.networkLogsEntries = [];
         return;
       }
+      session.rawNetworkHar = har;
       session.networkLogsEntries = parseHarToEntries(har);
       this.logger.info(
         `Network logs fetched for ${testTitle}: ${session.networkLogsEntries.length} request(s)`,

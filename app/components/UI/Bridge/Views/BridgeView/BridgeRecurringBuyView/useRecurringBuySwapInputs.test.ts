@@ -17,6 +17,7 @@ import {
 import { createMockToken } from '../../../testUtils/fixtures';
 import { TokenSelectorType, type BridgeToken } from '../../../types';
 import Routes from '../../../../../../constants/navigation/Routes';
+import { useRecurringOrderMinAmount } from '../../../hooks/useRecurringOrderMinAmount';
 
 const mockDispatch = jest.fn();
 
@@ -59,6 +60,10 @@ jest.mock('../../../hooks/useLiveTokenFiatRate', () => ({
   useLiveTokenFiatRate: jest.fn(),
 }));
 
+jest.mock('../../../hooks/useRecurringOrderMinAmount', () => ({
+  useRecurringOrderMinAmount: jest.fn(),
+}));
+
 const mockSyncFiatAmountToTokenAmount = jest.fn();
 const mockUseSourceAmountInput = jest.fn();
 jest.mock('../../../hooks/useSourceAmountInput', () => ({
@@ -88,12 +93,12 @@ jest.mock('../../../hooks/useSwitchTokens', () => ({
 }));
 
 jest.mock('../../../hooks/useBridgeSession', () => ({
-  useBridgeSession: jest.fn().mockReturnValue({
-    latestSourceBalance: undefined,
-  }),
+  useBridgeSession: jest.fn(),
 }));
 
 import { useSelector } from 'react-redux';
+import { useBridgeSession } from '../../../hooks/useBridgeSession';
+import { BridgeTabKey } from '../BridgeView.constants';
 import { useLiveTokenFiatRate } from '../../../hooks/useLiveTokenFiatRate';
 const mockUseSelector = jest.mocked(useSelector);
 
@@ -140,6 +145,16 @@ describe('useRecurringBuySwapInputs', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockIsHardwareWallet = false;
+    jest.mocked(useBridgeSession).mockReturnValue({
+      latestSourceBalance: undefined,
+      renderedTab: BridgeTabKey.Recurring,
+    } as unknown as ReturnType<typeof useBridgeSession>);
+    jest.mocked(useRecurringOrderMinAmount).mockReturnValue({
+      formattedMinAmountInSelectedCurrency: '$50.00',
+      hasError: false,
+      isBelowMinAmount: false,
+      minAmountUsd: 50,
+    });
   });
 
   it('preserves a same-chain token pair and source amount on mount', () => {
@@ -283,6 +298,55 @@ describe('useRecurringBuySwapInputs', () => {
       renderRecurringBuySwapInputsHook(validInputs, ENABLED_CHAIN_IDS);
 
       expect(mockUpdateQuoteParams).not.toHaveBeenCalled();
+    });
+
+    it('does not request a quote while another tab is rendered', () => {
+      jest.mocked(useBridgeSession).mockReturnValue({
+        latestSourceBalance: undefined,
+        renderedTab: BridgeTabKey.Limit,
+      } as unknown as ReturnType<typeof useBridgeSession>);
+
+      renderRecurringBuySwapInputsHook(validInputs, ENABLED_CHAIN_IDS);
+
+      expect(mockUpdateQuoteParams).not.toHaveBeenCalled();
+    });
+
+    it('does not request a quote below the recurring minimum', () => {
+      jest.mocked(useRecurringOrderMinAmount).mockReturnValue({
+        formattedMinAmountInSelectedCurrency: '$50.00',
+        hasError: false,
+        isBelowMinAmount: true,
+        minAmountUsd: 50,
+      });
+
+      renderRecurringBuySwapInputsHook(validInputs, ENABLED_CHAIN_IDS);
+
+      expect(mockUpdateQuoteParams).not.toHaveBeenCalled();
+    });
+
+    it('requests a quote when the amount is no longer below the recurring minimum', () => {
+      const selectorState = { ...validInputs };
+      jest.mocked(useRecurringOrderMinAmount).mockReturnValue({
+        formattedMinAmountInSelectedCurrency: '$50.00',
+        hasError: false,
+        isBelowMinAmount: true,
+        minAmountUsd: 50,
+      });
+      const { rerender } = renderRecurringBuySwapInputsHook(
+        selectorState,
+        ENABLED_CHAIN_IDS,
+      );
+      jest.mocked(useRecurringOrderMinAmount).mockReturnValue({
+        formattedMinAmountInSelectedCurrency: '$50.00',
+        hasError: false,
+        isBelowMinAmount: false,
+        minAmountUsd: 50,
+      });
+      selectorState.sourceAmount = '2';
+
+      rerender(undefined);
+
+      expect(mockUpdateQuoteParams).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -435,7 +499,7 @@ describe('useRecurringBuySwapInputs', () => {
       expect(mockDispatch).toHaveBeenCalledWith(
         setDestToken(
           expect.objectContaining({
-            symbol: 'USDT',
+            symbol: 'BSC-USD',
             chainId: '0x38',
           }),
         ),
@@ -510,7 +574,7 @@ describe('useRecurringBuySwapInputs', () => {
     });
   });
 
-  it('requests quotes without a Recurring slippage override', () => {
+  it('requests quotes without a recurring price tolerance override', () => {
     const sourceToken = getNativeSourceToken('eip155:1');
     const destToken = createMockToken({
       chainId: '0x1',

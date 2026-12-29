@@ -11,7 +11,6 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import { PERPS_CONSTANTS } from '@metamask/perps-controller';
 import React from 'react';
 import { strings } from '../../../../../../../../locales/i18n';
 import { PERPS_TWAP_UI_CONFIG } from '../../../../constants/perpsConfig';
@@ -46,63 +45,19 @@ export const formatCompactTwapDuration = (
   return parts.join(' ');
 };
 
-const durationDayLabel = (count: number) =>
-  count === 1
-    ? strings('perps.pro_order_form.twap.duration_day')
-    : strings('perps.pro_order_form.twap.duration_days', { count });
-
-const durationHourLabel = (count: number) =>
-  count === 1
-    ? strings('perps.pro_order_form.twap.duration_hour')
-    : strings('perps.pro_order_form.twap.duration_hours', { count });
-
-const durationMinuteLabel = (count: number) =>
-  count === 1
-    ? strings('perps.pro_order_form.twap.duration_minute')
-    : strings('perps.pro_order_form.twap.duration_minutes', { count });
-
-/**
- * Spells the runtime out for the summary section — "30 mins", "1 hr 30 mins" —
- * rather than the compact "0h 30m" used inside the runtime field itself.
- */
-export const formatTwapRuntimeSummary = (durationMinutes: number): string => {
-  if (durationMinutes <= 0) {
-    return PERPS_CONSTANTS.FallbackDataDisplay;
-  }
-
-  const { MinutesPerHour, HoursPerDay } = PERPS_TWAP_UI_CONFIG;
-  const minutesPerDay = MinutesPerHour * HoursPerDay;
-  const days = Math.floor(durationMinutes / minutesPerDay);
-  const hours = Math.floor((durationMinutes % minutesPerDay) / MinutesPerHour);
-  const minutes = durationMinutes % MinutesPerHour;
-  const parts: string[] = [];
-
-  if (days > 0) {
-    parts.push(durationDayLabel(days));
-  }
-  if (hours > 0) {
-    parts.push(durationHourLabel(hours));
-  }
-  if (minutes > 0) {
-    parts.push(durationMinuteLabel(minutes));
-  }
-
-  return parts.join(' ');
-};
-
 const PerpsProTwapFields = ({
   twap,
   onDurationPress,
 }: PerpsProTwapFieldsProps) => (
-  <Box twClassName="border-t border-muted" testID={ids.TWAP_DURATION_SECTION}>
+  <Box className="border-t border-muted" testID={ids.TWAP_DURATION_SECTION}>
     <ButtonBase
       size={ButtonBaseSize.Sm}
       onPress={onDurationPress}
-      twClassName="h-[54px] w-full bg-transparent px-3"
-      contentWrapperProps={{ twClassName: 'w-full justify-start' }}
+      className="h-[54px] w-full bg-transparent px-3"
+      contentWrapperProps={{ className: 'w-full justify-start' }}
       testID={ids.TWAP_DURATION_BUTTON}
     >
-      <Box twClassName="items-start">
+      <Box className="items-start">
         <Text
           variant={TextVariant.BodyXs}
           color={TextColor.TextAlternative}
@@ -124,7 +79,7 @@ const PerpsProTwapFields = ({
     </ButtonBase>
     {/* Sibling of the runtime button, not a child: a nested button collapses
         into the parent's accessibility node and competes for the tap. */}
-    <Box twClassName="absolute right-3 top-1.5">
+    <Box className="absolute right-3 top-1.5">
       <ButtonIcon
         iconName={IconName.Info}
         size={ButtonIconSize.Xs}
@@ -134,7 +89,7 @@ const PerpsProTwapFields = ({
         accessibilityLabel={strings('perps.pro_order_form.twap.runtime_info')}
       />
     </Box>
-    <Box twClassName="h-[54px] justify-center border-t border-muted px-3">
+    <Box className="h-[54px] justify-center border-t border-muted px-3">
       <Checkbox
         // A string label is wrapped in the design system's own Text with a
         // hardcoded `ml-3` that overrides `labelProps`. Under
@@ -146,7 +101,7 @@ const PerpsProTwapFields = ({
             variant={TextVariant.BodySm}
             fontWeight={FontWeight.Regular}
             color={TextColor.TextAlternative}
-            twClassName="flex-1"
+            className="flex-1"
           >
             {strings('perps.pro_order_form.twap.randomize')}
           </Text>
@@ -159,7 +114,7 @@ const PerpsProTwapFields = ({
           'perps.pro_order_form.twap.randomize_description',
           PERPS_TWAP_UI_CONFIG.RandomizeI18nValues,
         )}
-        twClassName="w-full flex-row-reverse justify-between"
+        className="w-full flex-row-reverse justify-between"
       />
     </Box>
   </Box>

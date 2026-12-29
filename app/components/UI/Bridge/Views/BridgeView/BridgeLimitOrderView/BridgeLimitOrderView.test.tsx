@@ -190,11 +190,13 @@ jest.mock('../../../../../../hooks/useNetworkTier', () => ({
 }));
 
 const mockNavigate = jest.fn();
+const mockUseIsFocused = jest.fn();
 
 jest.mock('@react-navigation/native', () => {
   const actualNav = jest.requireActual('@react-navigation/native');
   return {
     ...actualNav,
+    useIsFocused: () => mockUseIsFocused(),
     useNavigation: () => ({
       navigate: mockNavigate,
     }),
@@ -448,6 +450,7 @@ function buildSwapInputsMock() {
       handleFocus: jest.fn(),
       handleSelectionChange: jest.fn(),
       canToggle: false,
+      fiatRate: undefined,
       handleToggle: jest.fn(),
       inputPrefix: undefined,
       secondaryValue: undefined,
@@ -550,6 +553,7 @@ describe('BridgeLimitOrderView', () => {
     mockSourceAmount = '';
     mockHardwareTier = 'HIGH';
     mockNetworkTier = 'WIFI';
+    mockUseIsFocused.mockReturnValue(true);
     mockInitialLimitOrdersTab = OrdersTabKey.OpenOrders;
     mockOrdersActiveTab = undefined;
 
@@ -1486,6 +1490,18 @@ describe('BridgeLimitOrderView', () => {
     },
   );
 
+  it('does not poll either orders query while the screen is hidden', () => {
+    mockUseIsFocused.mockReturnValue(false);
+
+    renderLimitOrderView();
+
+    const calls = jest.mocked(useLimitOrders).mock.calls;
+    expect(calls.length).toBeGreaterThan(0);
+    calls.forEach(([params]) => {
+      expect(params.refetchInterval).toBeUndefined();
+    });
+  });
+
   describe('limit price loading', () => {
     it.each([true, false])(
       'passes isLimitPriceLoading %s from the price adjust hook to the card',
@@ -1534,6 +1550,10 @@ describe('BridgeLimitOrderView', () => {
     beforeEach(() => {
       mockRefreshOpenOrders.mockResolvedValue(undefined);
       mockRefreshHistory.mockResolvedValue(undefined);
+      // Offline forces the native RefreshControl fallback, which is the
+      // contract these tests exercise; the Fox gate itself is covered by the
+      // PullToRefresh primitive tests.
+      mockNetworkTier = 'NONE';
     });
 
     it('refreshes the open orders while their tab is selected', async () => {
@@ -1568,7 +1588,7 @@ describe('BridgeLimitOrderView', () => {
       );
       const { UNSAFE_getByType } = renderLimitOrderView();
 
-      act(() => {
+      await act(async () => {
         fireEvent(UNSAFE_getByType(RefreshControl), 'refresh');
       });
 

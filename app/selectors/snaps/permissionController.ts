@@ -8,8 +8,7 @@ import { createDeepEqualSelector } from '../util';
 import { createSelector } from 'reselect';
 
 export const selectPermissionControllerState = (state: RootState) =>
-  state.engine.backgroundState
-    .PermissionController as GenericPermissionController['state'];
+  state.engine.backgroundState.PermissionController;
 
 const selectOrigin = (_state: RootState, origin?: string) => origin;
 

@@ -1,6 +1,7 @@
 import {
   CHAIN_IDS,
   TransactionType,
+  WalletDevice,
   type TransactionParams,
   type SecurityAlertResponse,
   type TransactionMeta,
@@ -11,7 +12,10 @@ import { ParseOutput } from 'eth-url-parser';
 import { v4 as uuid } from 'uuid';
 
 import { addTransaction } from '../../../../util/transaction-controller';
-import { generateTransferData } from '../../../../util/transactions';
+import {
+  generateApprovalData,
+  generateTransferData,
+} from '../../../../util/transactions';
 import { safeToChecksumAddress } from '../../../../util/address';
 import { ETH_ACTIONS } from '../../../../constants/deeplinks';
 import Engine from '../../../../core/Engine';
@@ -30,18 +34,26 @@ const getNetworkClientIdForChainId = (chainId: Hex) => {
   return networkClientId;
 };
 
-export function isDeeplinkRedesignedConfirmationCompatible(
-  functionName?: string,
-) {
-  switch (functionName) {
-    case ETH_ACTIONS.APPROVE: {
-      return false;
-    }
-    case ETH_ACTIONS.TRANSFER:
-    default: {
-      return true;
-    }
+/**
+ * Chain a deeplink request runs on. Without a chain in the link, approvals
+ * keep the selected network and every other request falls back to mainnet.
+ */
+export function getDeeplinkChainId({
+  chain_id,
+  function_name,
+}: Pick<ParseOutput, 'chain_id' | 'function_name'>): Hex {
+  if (chain_id) {
+    return toHex(chain_id);
   }
+
+  if (function_name === ETH_ACTIONS.APPROVE) {
+    const { NetworkController } = Engine.context;
+    return NetworkController.getNetworkClientById(
+      NetworkController.state.selectedNetworkClientId,
+    ).configuration.chainId;
+  }
+
+  return CHAIN_IDS.MAINNET;
 }
 
 // This will prevent back to back deeplink requests
@@ -69,14 +81,7 @@ export async function addTransactionForDeeplink({
     const selectedAccountAddress =
       AccountsController.getSelectedAccount().address;
 
-    let chainId: Hex;
-    if (chain_id) {
-      chainId = toHex(chain_id as string);
-    } else {
-      // Deeplinks are fallback to mainnet rather than the selected network
-      chainId = CHAIN_IDS.MAINNET;
-    }
-
+    const chainId = getDeeplinkChainId({ chain_id, function_name });
     const networkClientId = getNetworkClientIdForChainId(chainId);
     const from = safeToChecksumAddress(selectedAccountAddress) as string;
     const to = safeToChecksumAddress(target_address);
@@ -84,26 +89,40 @@ export async function addTransactionForDeeplink({
       parameters?.address ?? '',
     );
 
+    const isApprove = function_name === ETH_ACTIONS.APPROVE;
     const isErc20Transfer = function_name === ETH_ACTIONS.TRANSFER;
 
-    const txParams: TransactionParams = isErc20Transfer
-      ? {
-          from,
-          to,
-          data: generateTransferData('transfer', {
-            toAddress: checkSummedParamAddress,
-            amount: toHex(parameters?.uint256 as string),
-          }),
-        }
-      : {
-          from,
-          to,
-          value: toHex(parameters?.value as string),
-        };
-
-    const transactionType = isErc20Transfer
-      ? TransactionType.tokenMethodTransfer
-      : TransactionType.simpleSend;
+    let txParams: TransactionParams;
+    let transactionType: TransactionType;
+    if (isApprove) {
+      txParams = {
+        from,
+        to,
+        value: '0x0',
+        data: generateApprovalData({
+          spender: checkSummedParamAddress ?? null,
+          value: toHex(parameters?.uint256 as string),
+        }),
+      };
+      transactionType = TransactionType.tokenMethodApprove;
+    } else if (isErc20Transfer) {
+      txParams = {
+        from,
+        to,
+        data: generateTransferData('transfer', {
+          toAddress: checkSummedParamAddress,
+          amount: toHex(parameters?.uint256 as string),
+        }),
+      };
+      transactionType = TransactionType.tokenMethodTransfer;
+    } else {
+      txParams = {
+        from,
+        to,
+        value: toHex(parameters?.value as string),
+      };
+      transactionType = TransactionType.simpleSend;
+    }
 
     const securityAlertResponse = validateWithPPOM({
       txParams,
@@ -113,6 +132,7 @@ export async function addTransactionForDeeplink({
     });
 
     await addTransaction(txParams, {
+      ...(isApprove && { deviceConfirmedOn: WalletDevice.MM_MOBILE }),
       networkClientId,
       origin,
       type: transactionType,

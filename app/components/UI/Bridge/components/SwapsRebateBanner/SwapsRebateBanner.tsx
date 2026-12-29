@@ -7,7 +7,8 @@ export const SWAPS_REBATE_BANNER_TEST_ID = 'swaps-rebate-banner';
 
 interface SwapsRebateBannerProps {
   quote?: QuoteResponse['quote'];
-  twClassName?: string;
+  /** Additional Tailwind classes for the shared banner. */
+  className?: string;
 }
 
 /**
@@ -15,7 +16,7 @@ interface SwapsRebateBannerProps {
  */
 const SwapsRebateBanner: React.FC<SwapsRebateBannerProps> = ({
   quote,
-  twClassName,
+  className,
 }) => {
   const rebatePercent = useSwapsRebate(quote);
 
@@ -27,7 +28,7 @@ const SwapsRebateBanner: React.FC<SwapsRebateBannerProps> = ({
     <RebateBanner
       rebatePercent={rebatePercent}
       testID={SWAPS_REBATE_BANNER_TEST_ID}
-      twClassName={twClassName}
+      className={className}
     />
   );
 };

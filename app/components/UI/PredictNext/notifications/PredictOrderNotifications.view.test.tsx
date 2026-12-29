@@ -9,60 +9,50 @@ import {
   type MockAnyNamespace,
 } from '@metamask/messenger';
 
-import { renderComponentViewScreen } from '../../../../../tests/component-view/render';
-import { initialStatePredict } from '../../../../../tests/component-view/presets/predict';
 import {
   composePredictNextOrderService,
+  makePredictNextEvent,
   mockPredictNextMessenger,
   resetPredictNextCatalog,
+  routeControllerMessengerEventsTo,
 } from '../../../../../tests/component-view/fixtures/predictNext';
+import { renderPredictToastShell } from '../../../../../tests/component-view/renderers/predictNext';
 import Engine from '../../../../core/Engine';
-import { updateBgState } from '../../../../core/redux/slices/engine';
-import { ToastContext } from '../../../../component-library/components/Toast';
-import type { ToastRef } from '../../../../component-library/components/Toast/Toast.types';
-import { ControllerEventToastBridge } from '../../../Nav/App/ControllerEventToastBridge';
 import { usePredictToastRegistrations } from '../../Predict/hooks/usePredictToastRegistrations';
 import { KALSHI_VENUE_ID } from '../adapters/remote/KalshiRemoteAdapter';
-import type { PredictConfig } from '../config/predictConfig';
 import { PredictImplementationSwitch } from '../implementation';
-import type { PredictVenueControllerState } from '../implementation/PredictVenueController';
 import type { PredictConfiguredVenue } from '../implementation/types';
 import type { PredictOrderService } from '../services/PredictOrderService';
-import type { PredictDecimal, PredictEntityId } from '../types';
+import type { PredictDecimal, PredictEntityId, PredictEvent } from '../types';
 import {
   PredictOrderFlowProvider,
   usePredictOrderFlow,
 } from '../views/PredictOrderFlow';
 import { PredictOrderFlowTestIds } from '../views/PredictOrderFlow/internal/PredictOrderFlow.testIds';
+import { analytics } from '../../../../util/analytics/analytics';
 import { usePredictOrderToastRegistrations } from '.';
+import { usePredictOrderAnalyticsRegistrations } from '../views/PredictOrderFlow/analytics/usePredictOrderAnalyticsRegistrations';
+import { resetOrderResultReporterForTesting } from '../views/PredictOrderFlow/analytics/orderResultReporter';
 
 /**
- * Notification continuity across Active Venue changes (PRED-1383,
- * PRED-1390). The toast bridge and both Predict registrations are mounted
- * the way App.tsx mounts them: outside the Predict navigator, whatever the
- * Active Venue. The Order sheet is mounted under the real implementation
- * switch, so a Venue change unmounts it the way it does in production.
+ * Notification continuity across Active Venue changes. The toast bridge and
+ * both Predict registrations are mounted the way App.tsx mounts them: outside
+ * the Predict navigator, whatever the Active Venue. The Order sheet is
+ * mounted under the real implementation switch, so a Venue change unmounts it
+ * the way it does in production.
  */
-
-const BOTH_VENUES: PredictConfig = {
-  enabled: true,
-  venues: { polymarket: { enabled: true }, kalshi: { enabled: true } },
-  venueSelection: { enabled: true },
-};
 
 const PROBE_BUTTON = 'order-notification-probe-open';
 const LEGACY_HOME = 'order-notification-legacy-home';
 const PREVIEW_ID = 'b3c2a1d0-1111-4222-8333-444455556666';
 
 const fetchMock = jest.fn<Promise<Response>, [string, RequestInit?]>();
-const showToast = jest.fn();
-const toastRef = {
-  current: { showToast, closeToast: jest.fn() },
-} as unknown as React.RefObject<ToastRef>;
 
 /** One root for the Order service and the toast bridge, standing in for
  * Engine.controllerMessenger. */
 let rootMessenger: Messenger<MockAnyNamespace, never, never>;
+let restoreControllerEvents: (() => void) | undefined;
+let latestShell: ReturnType<typeof renderPredictToastShell> | undefined;
 
 /** A $20 buy the device can actually sign: 41 contracts at 0.4651 plus the
  * 2¢/contract fee ceiling is $19.89, inside the approved $20. */
@@ -127,22 +117,42 @@ const stubOrderRoutes = () => {
   };
 };
 
+const probeEvent: PredictEvent = (() => {
+  const base = makePredictNextEvent(
+    'event-1',
+    'Buffalo Bills vs. Kansas City Chiefs',
+  );
+  const [market] = base.markets;
+  const [yesOutcome, noOutcome] = market.outcomes;
+  return {
+    ...base,
+    venueId: KALSHI_VENUE_ID,
+    markets: [
+      {
+        ...market,
+        id: 'KXTEST-26-A' as PredictEntityId,
+        outcomes: [
+          {
+            ...yesOutcome,
+            label: 'Buffalo Bills',
+            askPrice: '0.53' as PredictDecimal,
+          },
+          noOutcome,
+        ],
+      },
+    ],
+  };
+})();
+
 const OrderProbe = () => {
-  const { openOrderFlow } = usePredictOrderFlow();
+  const { openBuyOrder } = usePredictOrderFlow();
+  const [market] = probeEvent.markets;
+  const [outcome] = market.outcomes;
   return (
     <Button
       testID={PROBE_BUTTON}
       onPress={() =>
-        openOrderFlow({
-          action: 'buy',
-          eventId: 'event-1' as PredictEntityId,
-          venueId: KALSHI_VENUE_ID,
-          marketId: 'KXTEST-26-A' as PredictEntityId,
-          side: 'yes',
-          outcomeLabel: 'Buffalo Bills',
-          eventTitle: 'Buffalo Bills vs. Kansas City Chiefs',
-          askPrice: '0.53' as PredictDecimal,
-        })
+        openBuyOrder(probeEvent, market, outcome, 'event_market_card')
       }
     >
       <Text>Open order flow</Text>
@@ -150,77 +160,38 @@ const OrderProbe = () => {
   );
 };
 
-/** App.tsx's toast composition, reduced to the two Predict lanes. */
-const PredictToasts = () => {
+const useRegistrations = () => {
   const legacy = usePredictToastRegistrations();
   const next = usePredictOrderToastRegistrations();
-  const registrations = useMemo(() => [...legacy, ...next], [legacy, next]);
-  return <ControllerEventToastBridge registrations={registrations} />;
+  const orderAnalytics = usePredictOrderAnalyticsRegistrations();
+  return useMemo(
+    () => [...legacy, ...next, ...orderAnalytics],
+    [legacy, next, orderAnalytics],
+  );
 };
 
-const AppShell = () => (
-  <ToastContext.Provider value={{ toastRef }}>
-    <PredictToasts />
-    <PredictImplementationSwitch
-      legacy={<Text testID={LEGACY_HOME}>Polymarket</Text>}
-      next={
-        <PredictOrderFlowProvider>
-          <OrderProbe />
-        </PredictOrderFlowProvider>
-      }
-      resolving={null}
-    />
-  </ToastContext.Provider>
-);
-
-const venueState = (
-  venue: PredictConfiguredVenue,
-): PredictVenueControllerState => ({
-  venueSelectionPreference: venue,
-  lastActiveVenue: venue,
-  sessionDefault: null,
-});
-
-const renderApp = (venue: PredictConfiguredVenue) =>
-  renderComponentViewScreen(
-    AppShell,
-    { name: 'PredictOrderNotificationsProbe' },
-    {
-      state: initialStatePredict()
-        .withRemoteFeatureFlags({ predictConfig: BOTH_VENUES })
-        .withOverrides({
-          engine: {
-            backgroundState: { PredictVenueController: venueState(venue) },
-          },
-        })
-        .build(),
-    },
-  );
-
-const engine = Engine as unknown as { state: Record<string, unknown> };
-const originalEngineState = engine.state;
-
-/** Writes the Venue Selection Preference the way the picker does. */
-const selectVenue = (
-  view: ReturnType<typeof renderApp>,
-  venue: PredictConfiguredVenue,
-) =>
-  act(() => {
-    engine.state = {
-      ...engine.state,
-      PredictVenueController: venueState(venue),
-    };
-    view.store.dispatch(updateBgState({ key: 'PredictVenueController' }));
+const renderApp = (venue: PredictConfiguredVenue) => {
+  latestShell = renderPredictToastShell({
+    useRegistrations,
+    screen: (
+      <PredictImplementationSwitch
+        legacy={<Text testID={LEGACY_HOME}>Polymarket</Text>}
+        next={
+          <PredictOrderFlowProvider>
+            <OrderProbe />
+          </PredictOrderFlowProvider>
+        }
+        resolving={null}
+      />
+    ),
+    venue,
+    name: 'PredictOrderNotificationsProbe',
   });
+  return latestShell;
+};
 
-const toastTitles = (): string[] =>
-  showToast.mock.calls.map(
-    ([options]: [{ labelOptions: { label: string }[] }]) =>
-      options.labelOptions[0].label,
-  );
-
-/** Opens the sheet, quotes $20 and approves it: the Commit is on the wire. */
-const approveOrder = async () => {
+/** Opens the sheet, quotes $20 and submits the buy: the Commit is on the wire. */
+const submitOrder = async () => {
   fireEvent.press(await screen.findByTestId(PROBE_BUTTON));
   await screen.findByTestId(PredictOrderFlowTestIds.SHEET);
   fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT));
@@ -229,12 +200,10 @@ const approveOrder = async () => {
       screen.getByTestId(PredictOrderFlowTestIds.KEYPAD_KEY(key)),
     );
   }
-  await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
   await waitFor(() =>
     expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
   );
   fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
-  fireEvent.press(await screen.findByTestId(PredictOrderFlowTestIds.APPROVE));
   await screen.findByTestId(PredictOrderFlowTestIds.SUBMITTING);
 };
 
@@ -243,33 +212,14 @@ describe('Predict order notifications across Active Venue changes', () => {
 
   beforeEach(() => {
     fetchMock.mockReset();
-    showToast.mockReset();
     resetPredictNextCatalog();
+    resetOrderResultReporterForTesting();
     mockPredictNextMessenger(() => Promise.resolve(undefined));
     globalThis.fetch = fetchMock as unknown as typeof fetch;
     rootMessenger = new Messenger({ namespace: MOCK_ANY_NAMESPACE });
     // The bridge subscribes on Engine.controllerMessenger; route it to the
     // root the services publish on.
-    const controllerMessenger = Engine.controllerMessenger as unknown as {
-      subscribe: jest.Mock;
-      unsubscribe: jest.Mock;
-    };
-    controllerMessenger.subscribe.mockImplementation(
-      (event: string, handler: () => void) =>
-        (
-          rootMessenger as unknown as {
-            subscribe: (e: string, h: () => void) => void;
-          }
-        ).subscribe(event, handler),
-    );
-    controllerMessenger.unsubscribe.mockImplementation(
-      (event: string, handler: () => void) =>
-        (
-          rootMessenger as unknown as {
-            unsubscribe: (e: string, h: () => void) => void;
-          }
-        ).unsubscribe(event, handler),
-    );
+    restoreControllerEvents = routeControllerMessengerEventsTo(rootMessenger);
     orderService = composePredictNextOrderService(rootMessenger);
     (Engine.context as Record<string, unknown>).PredictOrderService =
       orderService;
@@ -277,16 +227,19 @@ describe('Predict order notifications across Active Venue changes', () => {
 
   afterEach(() => {
     orderService.destroy();
-    engine.state = originalEngineState;
+    restoreControllerEvents?.();
+    restoreControllerEvents = undefined;
+    latestShell?.restoreEngineState();
+    latestShell = undefined;
     jest.restoreAllMocks();
   });
 
   it('fires the Kalshi completion notification exactly once after a switch to Polymarket mid-commit', async () => {
     const routes = stubOrderRoutes();
     const view = renderApp('kalshi');
-    await approveOrder();
+    await submitOrder();
 
-    selectVenue(view, 'polymarket');
+    view.selectVenue('polymarket');
     // The Kalshi branch, and the sheet with it, is gone.
     expect(await screen.findByTestId(LEGACY_HOME)).toBeOnTheScreen();
     expect(
@@ -297,12 +250,13 @@ describe('Predict order notifications across Active Venue changes', () => {
       routes.answerCommit(filledReceipt);
     });
 
-    await waitFor(() => expect(showToast).toHaveBeenCalledTimes(1));
-    expect(toastTitles()).toEqual(['Order filled']);
+    await waitFor(() => expect(view.showToast).toHaveBeenCalledTimes(1));
+    expect(view.toastTitles()).toEqual(['Order filled']);
 
-    // Nothing is observed or notified again.
-    await act(() => new Promise((resolve) => setTimeout(resolve, 700)));
-    expect(showToast).toHaveBeenCalledTimes(1);
+    // Nothing is observed or notified again: flush the pending one-shot
+    // chains (zero-delay) and assert the toast and commit counts stay put.
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(view.showToast).toHaveBeenCalledTimes(1);
     expect(routes.commitCount()).toBe(1);
   });
 
@@ -314,8 +268,8 @@ describe('Predict order notifications across Active Venue changes', () => {
     async (status, title) => {
       const routes = stubOrderRoutes();
       const view = renderApp('kalshi');
-      await approveOrder();
-      selectVenue(view, 'polymarket');
+      await submitOrder();
+      view.selectVenue('polymarket');
       expect(await screen.findByTestId(LEGACY_HOME)).toBeOnTheScreen();
 
       await act(async () => {
@@ -331,26 +285,67 @@ describe('Predict order notifications across Active Venue changes', () => {
         });
       });
 
-      await waitFor(() => expect(showToast).toHaveBeenCalledTimes(1));
-      expect(toastTitles()).toEqual([title]);
+      await waitFor(() => expect(view.showToast).toHaveBeenCalledTimes(1));
+      expect(view.toastTitles()).toEqual([title]);
       if (status === 'needs_manual_review') {
-        expect(showToast.mock.calls[0][0].labelOptions).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({
-              label:
-                'Order outcome could not be confirmed. Check your activity or contact support.',
-            }),
-          ]),
+        expect(view.showToast.mock.calls[0][0].description).toBe(
+          'Order outcome could not be confirmed. Check your activity or contact support.',
         );
-        expect(toastTitles()).not.toContain('Order not filled');
+        expect(view.toastTitles()).not.toContain('Order not filled');
       }
       expect(routes.commitCount()).toBe(1);
     },
   );
+  /** The Predict Order statuses sent so far, in order. */
+  const orderStatuses = (trackEvent: jest.SpyInstance) =>
+    trackEvent.mock.calls
+      .map(
+        ([event]) =>
+          event as { name: string; properties: Record<string, unknown> },
+      )
+      .filter((event) => event.name === 'Predict Order')
+      .map((event) => event.properties);
+
+  it('reports the result of an order whose sheet closed with a Venue switch, once, as the sheet opened it', async () => {
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    const routes = stubOrderRoutes();
+    const view = renderApp('kalshi');
+    await submitOrder();
+    view.selectVenue('polymarket');
+    expect(await screen.findByTestId(LEGACY_HOME)).toBeOnTheScreen();
+
+    await act(async () => {
+      routes.answerCommit(filledReceipt);
+    });
+
+    await waitFor(() =>
+      expect(orderStatuses(trackEvent).map((event) => event.status)).toContain(
+        'filled',
+      ),
+    );
+    const sent = orderStatuses(trackEvent);
+    const submitted = sent.find((event) => event.status === 'submitted');
+    const filled = sent.filter((event) => event.status === 'filled');
+    expect(filled).toHaveLength(1);
+    expect(filled[0]).toMatchObject({
+      venue: 'kalshi',
+      order_action: 'buy',
+      order_attempt_id: submitted?.order_attempt_id,
+      client_order_id: submitted?.client_order_id,
+      preview_id: PREVIEW_ID,
+      operation_id: filledReceipt.operationId,
+      predict_component: 'event_market_card',
+      share_count: submitted?.share_count,
+      share_price: submitted?.share_price,
+      is_observed_in_sheet: false,
+    });
+    expect(filled[0]).not.toHaveProperty('quoted_metamask_fee_usd');
+  });
+
   it('does not repeat a completion the open Order sheet already shows', async () => {
     const routes = stubOrderRoutes();
-    renderApp('kalshi');
-    await approveOrder();
+    const view = renderApp('kalshi');
+    await submitOrder();
 
     await act(async () => {
       routes.answerCommit(filledReceipt);
@@ -359,7 +354,7 @@ describe('Predict order notifications across Active Venue changes', () => {
     expect(
       await screen.findByTestId(PredictOrderFlowTestIds.RECEIPT_FILLED),
     ).toBeOnTheScreen();
-    expect(showToast).not.toHaveBeenCalled();
+    expect(view.showToast).not.toHaveBeenCalled();
   });
 
   it('still toasts a pending Polymarket completion after switching to Kalshi', async () => {
@@ -367,7 +362,7 @@ describe('Predict order notifications across Active Venue changes', () => {
     const view = renderApp('polymarket');
     expect(await screen.findByTestId(LEGACY_HOME)).toBeOnTheScreen();
 
-    selectVenue(view, 'kalshi');
+    view.selectVenue('kalshi');
     expect(await screen.findByTestId(PROBE_BUTTON)).toBeOnTheScreen();
 
     // The legacy controller reports the Order it was already working on.
@@ -384,7 +379,7 @@ describe('Predict order notifications across Active Venue changes', () => {
       });
     });
 
-    expect(showToast).toHaveBeenCalledTimes(1);
-    expect(toastTitles()).toEqual(['Prediction placed']);
+    expect(view.showToast).toHaveBeenCalledTimes(1);
+    expect(view.toastTitles()).toEqual(['Prediction placed']);
   });
 });

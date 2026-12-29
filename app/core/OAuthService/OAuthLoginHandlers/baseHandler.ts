@@ -9,14 +9,13 @@ import {
 } from '../OAuthInterface';
 import { OAuthError, OAuthErrorType } from '../error';
 import {
-  fromBase64UrlSafe,
+  decodeJwtPayload,
   isRetryableError,
   retryWithDelay,
   toBase64UrlSafe,
 } from './utils';
 import Logger from '../../../util/Logger';
-import { bytesToString } from '@metamask/utils';
-import { toByteArray, fromByteArray } from 'react-native-quick-base64';
+import { fromByteArray } from 'react-native-quick-base64';
 import QuickCrypto from 'react-native-quick-crypto';
 
 /**
@@ -65,6 +64,8 @@ export interface BaseHandlerOptions {
   authServerUrl: string;
   clientId: string;
   web3AuthNetwork: string;
+  /** Caller-supplied nonce. Defaults to a random UUID when omitted. */
+  nonce?: string;
 }
 
 /**
@@ -87,11 +88,15 @@ export abstract class BaseLoginHandler {
 
   abstract get authServerPath(): string;
 
-  abstract login(): Promise<LoginHandlerResult | undefined>;
+  /**
+   * @param nonce - Optional OIDC nonce to embed in the provider ID token. When
+   * omitted, handlers use their generated nonce.
+   */
+  abstract login(nonce?: string): Promise<LoginHandlerResult | undefined>;
 
   constructor(options: BaseHandlerOptions) {
     this.options = options;
-    this.nonce = this.generateNonce();
+    this.nonce = options.nonce ?? this.generateNonce();
   }
 
   /**
@@ -151,12 +156,7 @@ export abstract class BaseLoginHandler {
    * @returns The user's information from the JWT Token.
    */
   decodeIdToken(idToken: string): string {
-    const [, idTokenPayload] = idToken.split('.');
-    const base64String = fromBase64UrlSafe(idTokenPayload);
-    // Using buffer here instead of atob because userinfo can contain emojis which are not supported by atob
-    // the browser replacement for atob is https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array/fromBase64
-    // which is not supported in all chrome yet
-    return bytesToString(toByteArray(base64String));
+    return decodeJwtPayload(idToken);
   }
 
   /**

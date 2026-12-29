@@ -85,11 +85,12 @@ describe('useAccountListBalance', () => {
         perps: primitiveValue,
         predict: primitiveValue,
         defi: primitiveValue,
+        collectibles: primitiveValue,
       };
 
       return {
         hero: hero({
-          totalFiat: tokenValue + 100 + primitiveValue * 3,
+          totalFiat: tokenValue + 100 + primitiveValue * 4,
         }),
         slices: Object.fromEntries(
           Object.entries(values).map(([key, valueFiat]) => [
@@ -125,7 +126,7 @@ describe('useAccountListBalance', () => {
     });
     rerender(undefined);
 
-    expect(result.current('group-main')).toBe(1_088.33);
+    expect(result.current('group-main')).toBe(1_388.33);
     expect(result.current('group-other')).toBe(50);
     expect(result.current('group-never-selected')).toBeNull();
   });

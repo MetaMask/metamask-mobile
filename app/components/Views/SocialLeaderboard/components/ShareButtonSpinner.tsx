@@ -29,7 +29,7 @@ const ShareButtonSpinner = ({
     <Box
       alignItems={BoxAlignItems.Center}
       justifyContent={BoxJustifyContent.Center}
-      twClassName="h-8 w-8"
+      className="size-8"
       accessibilityRole="progressbar"
       accessibilityLabel={strings('social_leaderboard.share_preparing')}
       testID={testID}
@@ -41,9 +41,7 @@ const ShareButtonSpinner = ({
     </Box>
   );
   return isCapsule ? (
-    <CapsuleGlass twClassName="h-10 w-10 justify-center">
-      {spinner}
-    </CapsuleGlass>
+    <CapsuleGlass className="size-10 justify-center">{spinner}</CapsuleGlass>
   ) : (
     spinner
   );

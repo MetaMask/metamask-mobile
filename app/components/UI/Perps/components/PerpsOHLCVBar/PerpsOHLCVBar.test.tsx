@@ -3,7 +3,7 @@ import { render } from '@testing-library/react-native';
 import PerpsOHLCVBar from './PerpsOHLCVBar';
 import {
   formatPerpsFiat,
-  formatCoinVolume,
+  formatPerpsCompact,
   PRICE_RANGES_UNIVERSAL,
 } from '../../utils/formatUtils';
 import { PerpsOHLCVBarSelectorsIDs } from '../../Perps.testIds';
@@ -23,22 +23,28 @@ jest.mock('../../../../../component-library/hooks', () => ({
 
 jest.mock('../../utils/formatUtils', () => ({
   formatPerpsFiat: jest.fn(),
-  formatCoinVolume: jest.fn(),
+  formatPerpsCompact: jest.fn(),
   PRICE_RANGES_UNIVERSAL: [],
+}));
+
+let mockLocale = 'en-US';
+jest.mock('../../hooks/usePerpsLocale', () => ({
+  usePerpsLocale: () => mockLocale,
 }));
 
 describe('PerpsOHLCVBar', () => {
   const mockFormatPerpsFiat = formatPerpsFiat as jest.MockedFunction<
     typeof formatPerpsFiat
   >;
-  const mockFormatCoinVolume = formatCoinVolume as jest.MockedFunction<
-    typeof formatCoinVolume
+  const mockFormatPerpsCompact = formatPerpsCompact as jest.MockedFunction<
+    typeof formatPerpsCompact
   >;
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockLocale = 'en-US';
     mockFormatPerpsFiat.mockReturnValue('$1000.00');
-    mockFormatCoinVolume.mockReturnValue('1.2M');
+    mockFormatPerpsCompact.mockReturnValue('1.2M');
   });
 
   afterEach(() => {
@@ -106,22 +112,26 @@ describe('PerpsOHLCVBar', () => {
       expect(mockFormatPerpsFiat).toHaveBeenCalledWith('27750.00', {
         ranges: PRICE_RANGES_UNIVERSAL,
         stripTrailingZeros: true,
+        formatters: expect.any(Object),
       });
       expect(mockFormatPerpsFiat).toHaveBeenCalledWith('27890.00', {
         ranges: PRICE_RANGES_UNIVERSAL,
         stripTrailingZeros: true,
+        formatters: expect.any(Object),
       });
       expect(mockFormatPerpsFiat).toHaveBeenCalledWith('27680.00', {
         ranges: PRICE_RANGES_UNIVERSAL,
         stripTrailingZeros: true,
+        formatters: expect.any(Object),
       });
       expect(mockFormatPerpsFiat).toHaveBeenCalledWith('27820.00', {
         ranges: PRICE_RANGES_UNIVERSAL,
         stripTrailingZeros: true,
+        formatters: expect.any(Object),
       });
     });
 
-    it('calls formatCoinVolume when volume is provided', () => {
+    it('calls formatPerpsCompact when volume is provided', () => {
       render(
         <PerpsOHLCVBar
           open="1000.00"
@@ -133,10 +143,13 @@ describe('PerpsOHLCVBar', () => {
         />,
       );
 
-      expect(mockFormatCoinVolume).toHaveBeenCalledWith('1234567.89');
+      expect(mockFormatPerpsCompact).toHaveBeenCalledWith('1234567.89', {
+        field: 'orderBookSize',
+        formatters: expect.any(Object),
+      });
     });
 
-    it('does not call formatCoinVolume when volume is not provided', () => {
+    it('does not call formatPerpsCompact when volume is not provided', () => {
       render(
         <PerpsOHLCVBar
           open="1000.00"
@@ -147,11 +160,11 @@ describe('PerpsOHLCVBar', () => {
         />,
       );
 
-      expect(mockFormatCoinVolume).not.toHaveBeenCalled();
+      expect(mockFormatPerpsCompact).not.toHaveBeenCalled();
     });
 
     it('renders coin volume without a USD prefix', () => {
-      mockFormatCoinVolume.mockReturnValue('0.33');
+      mockFormatPerpsCompact.mockReturnValue('0.33');
 
       const { getByTestId } = render(
         <PerpsOHLCVBar
@@ -200,7 +213,10 @@ describe('PerpsOHLCVBar', () => {
 
       expect(getByTestId(PerpsOHLCVBarSelectorsIDs.CONTAINER)).toBeDefined();
       expect(mockFormatPerpsFiat).toHaveBeenCalledTimes(4);
-      expect(mockFormatCoinVolume).toHaveBeenCalledWith('999999999999');
+      expect(mockFormatPerpsCompact).toHaveBeenCalledWith('999999999999', {
+        field: 'orderBookSize',
+        formatters: expect.any(Object),
+      });
     });
 
     it('handles high decimal precision', () => {
@@ -227,6 +243,42 @@ describe('PerpsOHLCVBar', () => {
         '0.0012344',
         expect.any(Object),
       );
+    });
+  });
+
+  describe('Locale', () => {
+    it('reformats the same OHLC values when the app language changes', () => {
+      // Arrange
+      mockFormatPerpsFiat.mockImplementation(
+        (value, options) =>
+          options?.formatters?.formatNumber(Number(value)) ?? '',
+      );
+      const props = {
+        open: '1000.5',
+        high: '1100.5',
+        low: '900.5',
+        close: '1050.5',
+      };
+      const { getByTestId, rerender } = render(<PerpsOHLCVBar {...props} />);
+      expect(
+        getByTestId(PerpsOHLCVBarSelectorsIDs.OPEN_VALUE),
+      ).toHaveTextContent('1,000.5');
+      mockFormatPerpsFiat.mockClear();
+
+      // Act
+      mockLocale = 'de-DE';
+      rerender(<PerpsOHLCVBar {...props} />);
+
+      // Assert
+      expect(
+        getByTestId(PerpsOHLCVBarSelectorsIDs.OPEN_VALUE),
+      ).toHaveTextContent('1.000,5');
+      expect(mockFormatPerpsFiat.mock.calls.map(([value]) => value)).toEqual([
+        '1000.5',
+        '1100.5',
+        '900.5',
+        '1050.5',
+      ]);
     });
   });
 });

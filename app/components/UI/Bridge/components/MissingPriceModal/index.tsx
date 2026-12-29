@@ -6,10 +6,10 @@ import { strings } from '../../../../../../locales/i18n';
 import { useParams } from '../../../../../util/navigation/navUtils';
 import { useBridgeConfirm } from '../../hooks/useBridgeConfirm';
 import { useBridgeQuoteDataContext } from '../../hooks/useBridgeQuoteData/BridgeQuoteDataContext';
+import type { TransactionActiveAbTestEntry } from '../../../../../util/transactions/transaction-active-ab-test-attribution-registry';
 import {
   BottomSheet,
   BottomSheetFooter,
-  BottomSheetHeader,
   BottomSheetRef,
   Box,
   BoxAlignItems,
@@ -22,22 +22,30 @@ import {
   Text,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { useSelector } from 'react-redux';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 export interface MissingPriceModalParams {
   location: MetaMetricsSwapsEventSource;
+  transactionActiveAbTests?: TransactionActiveAbTestEntry[];
 }
 
 export const MissingPriceModal = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const sheetRef = useRef<BottomSheetRef>(null);
   const [loading, setLoading] = useState(false);
-  const { location } = useParams<MissingPriceModalParams>();
-  const { activeQuote } = useBridgeQuoteDataContext();
+  const { location, transactionActiveAbTests } =
+    useParams<MissingPriceModalParams>();
+  const { activeQuote, needsNewQuote } = useBridgeQuoteDataContext();
 
   const confirmBridge = useBridgeConfirm({
     activeQuote,
     location,
+    transactionActiveAbTests,
   });
+  const isProceedDisabled = needsNewQuote || !activeQuote;
 
   const handleClose = useCallback(() => {
     sheetRef.current?.onCloseBottomSheet();
@@ -54,7 +62,8 @@ export const MissingPriceModal = () => {
 
   return (
     <BottomSheet ref={sheetRef} goBack={navigation.goBack}>
-      <BottomSheetHeader
+      <BottomSheetHeaderGlass
+        isGlass={isGlassHeader}
         onClose={handleClose}
         closeButtonProps={{
           size: ButtonIconSize.Md,
@@ -66,17 +75,17 @@ export const MissingPriceModal = () => {
           size={IconSize.Xl}
           color={IconColor.ErrorDefault}
         />
-      </BottomSheetHeader>
+      </BottomSheetHeaderGlass>
       <Box
         alignItems={BoxAlignItems.Center}
         paddingBottom={4}
         paddingHorizontal={4}
         gap={2}
       >
-        <Text variant={TextVariant.BodyLg} twClassName="text-center">
+        <Text variant={TextVariant.BodyLg} className="text-center">
           {strings('swaps.market_price_unavailable_title')}
         </Text>
-        <Text variant={TextVariant.BodyMd} twClassName="text-center">
+        <Text variant={TextVariant.BodyMd} className="text-center">
           {strings('swaps.market_price_unavailable')}
         </Text>
       </Box>
@@ -85,7 +94,7 @@ export const MissingPriceModal = () => {
         secondaryButtonProps={{
           children: strings('bridge.proceed'),
           onPress: handleProceed,
-          isDisabled: loading,
+          isDisabled: loading || isProceedDisabled,
           isLoading: loading,
           testID: 'footer-secondary-button',
         }}

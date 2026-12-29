@@ -50,12 +50,12 @@ describe('ReviewModal', () => {
     // once before this point; re-invoking `open` here simulates the sheet
     // resolving with the token-enriched URL, which lands as the last call.
     const [open] = mockOpenSupportWithConsent.mock.calls[0];
-    open('https://support.metamask.io/?customer_service_token=jwt-token');
+    open('https://support.metamask.com/?customer_service_token=jwt-token');
 
     expect(mockNavigate).toHaveBeenLastCalledWith('Webview', {
       screen: 'SimpleWebview',
       params: {
-        url: 'https://support.metamask.io/?customer_service_token=jwt-token',
+        url: 'https://support.metamask.com/?customer_service_token=jwt-token',
       },
     });
   });

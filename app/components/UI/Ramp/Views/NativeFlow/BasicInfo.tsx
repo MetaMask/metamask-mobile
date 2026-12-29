@@ -32,6 +32,8 @@ import { strings } from '../../../../../../locales/i18n';
 import DepositTextField from '../../components/DepositTextField';
 import { useForm } from '../../hooks/useForm';
 import DepositProgressBar from '../../components/DepositProgressBar';
+import { useKycProgress } from '../../hooks/useKycProgress';
+import { KYC_STEP } from '../../utils/kycProgress';
 import DepositDateField from '../../components/DepositDateField';
 import { VALIDATION_REGEX } from '../../constants/transak';
 import PoweredByTransak from '../../components/PoweredByTransak';
@@ -55,6 +57,7 @@ import {
 import type { AddressFormData } from '../../types/transakNativeForms';
 import { parseUserFacingError } from '../../utils/parseUserFacingError';
 import { useHeadlessRampProps } from '../../headless/useHeadlessRampProps';
+import { getSession } from '../../headless/sessionRegistry';
 import { BASIC_INFO_TEST_IDS } from './BasicInfo.testIds';
 import { createV2EnterEmailNavDetails } from './EnterEmail';
 import PhoneField from './components/PhoneField';
@@ -82,6 +85,7 @@ export interface V2BasicInfoParams {
 }
 
 const V2BasicInfo = (): React.JSX.Element => {
+  const kycProgress = useKycProgress(KYC_STEP.BASIC_INFO);
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const { styles } = useStyles(styleSheet, {});
@@ -277,9 +281,12 @@ const V2BasicInfo = (): React.JSX.Element => {
       // TransakBuyQuote uses plain strings for fiatCurrency / cryptoCurrency
       // (not `{ symbol }` / `{ assetId }` objects).
       currency: quote?.fiatCurrency,
-      // CAIP asset id for post-logout OTP quote fetch — prefer controller
-      // (seeded in headless buy) over quote.cryptoCurrency (a display ticker).
-      assetId: selectedToken?.assetId,
+      // CAIP asset id for post-logout OTP quote fetch: prefer the live headless
+      // session's assetId over controller selectedToken (which may be unset or
+      // stale in headless mode).
+      assetId:
+        getSession(headlessSessionId)?.params?.assetId ??
+        selectedToken?.assetId,
     }),
     [headlessSessionId, quote, selectedToken?.assetId],
   );
@@ -354,7 +361,7 @@ const V2BasicInfo = (): React.JSX.Element => {
           showsVerticalScrollIndicator={false}
         >
           <ScreenLayout.Content>
-            <DepositProgressBar steps={4} currentStep={2} />
+            <DepositProgressBar {...kycProgress} />
             <Text variant={TextVariant.HeadingMd} style={styles.title}>
               {strings('deposit.basic_info.title')}
             </Text>

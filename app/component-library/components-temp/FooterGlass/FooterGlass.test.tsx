@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
 import { GlassView } from 'expo-glass-effect';
 
@@ -141,5 +142,21 @@ describe('FooterGlass', () => {
     expect(onPrimaryPress).toHaveBeenCalledTimes(1);
     expect(onSecondaryPress).toHaveBeenCalledTimes(1);
     expect(onTertiaryPress).toHaveBeenCalledTimes(1);
+  });
+
+  describe('className', () => {
+    it('applies className', () => {
+      const { getByTestId } = render(
+        <FooterGlass
+          primaryButtonProps={{ children: 'Continue', onPress: jest.fn() }}
+          testID="footer"
+          className="mt-4"
+        />,
+      );
+
+      expect(StyleSheet.flatten(getByTestId('footer').props.style)).toEqual(
+        expect.objectContaining({ marginTop: 16 }),
+      );
+    });
   });
 });

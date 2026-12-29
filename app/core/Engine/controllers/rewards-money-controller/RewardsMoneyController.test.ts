@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { earnRatesFixture } from '../../../../../tests/component-view/presets/rewardsMoney';
 import {
   RewardsMoneyController,
   getRewardsMoneyControllerDefaultState,
@@ -41,14 +42,14 @@ const mockReferralMe: ReferralMeDto = {
   },
   referral_code_status: 'ACTIVE',
   referred_by: null,
-  earn_rates: {
-    cashback_rate_bps: null,
-    cashback_earning_start: null,
-    cashback_earning_end: null,
+  earn_rates: earnRatesFixture({
     revshare_rate_bps: 1000,
-    revshare_earning_start: null,
-    revshare_earning_end: null,
-  },
+    revshare_by_product: {
+      perps: { rate_bps: 1000, source: 'DEFAULT' },
+      swaps: { rate_bps: 1000, source: 'DEFAULT' },
+      predict: null,
+    },
+  }),
   // No assertion reads copy keys; the server always sends all of them.
   localized_text: {} as ReferralLocalizedText,
   invite_hero: null,
@@ -454,6 +455,9 @@ describe('RewardsMoneyController', () => {
       await expect(controller.getCommissions()).rejects.toThrow(
         'Rewards Money is disabled',
       );
+      await expect(controller.getCardEarningsSummary()).rejects.toThrow(
+        'Rewards Money is disabled',
+      );
       expect(mockMessenger.call).not.toHaveBeenCalledWith(
         expect.stringMatching(/^RewardsMoneyDataService:/),
       );
@@ -806,6 +810,50 @@ describe('RewardsMoneyController', () => {
       expect(
         controller.state.earningsLedgerFirstPage[key]?.payload.results,
       ).toHaveLength(1);
+    });
+
+    it('shares one in-flight first-page ledger read per scope', async () => {
+      let resolveLedger: (value: typeof mockLedgerPage) => void = () =>
+        undefined;
+      mockMessenger.call.mockImplementation((action, ..._args): any => {
+        if (action === 'AuthenticationController:getSessionProfile') {
+          return sessionProfile(PROFILE_A);
+        }
+        if (action === 'RewardsMoneyDataService:getEarningsLedger') {
+          return new Promise<typeof mockLedgerPage>((resolve) => {
+            resolveLedger = resolve;
+          });
+        }
+        return undefined;
+      });
+
+      const first = controller.getEarningsLedger({ includeClaims: false });
+      const second = controller.getEarningsLedger({ includeClaims: false });
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(dataServiceCalls(mockMessenger.call)).toHaveLength(1);
+
+      resolveLedger(mockLedgerPage);
+      await jest.advanceTimersByTimeAsync(0);
+
+      await expect(first).resolves.toEqual(mockLedgerPage);
+      await expect(second).resolves.toEqual(mockLedgerPage);
+      const key = profileCacheKey(PROFILE_A, ledgerScopeKey(undefined, false));
+      expect(controller.state.earningsLedgerFirstPage[key]?.payload).toEqual(
+        mockLedgerPage,
+      );
+    });
+
+    it('refetches the first-page ledger on forceFresh inside the TTL', async () => {
+      withProfileAndData(
+        'RewardsMoneyDataService:getEarningsLedger',
+        mockLedgerPage,
+      );
+
+      await controller.getEarningsLedger();
+      await controller.getEarningsLedger({ forceFresh: true });
+
+      expect(dataServiceCalls(mockMessenger.call)).toHaveLength(2);
     });
 
     it('does not persist claim history cursor pages', async () => {
@@ -1546,6 +1594,90 @@ describe('RewardsMoneyController', () => {
       ).toHaveLength(1);
     });
 
+    it('shares one request between concurrent reads of the same scope', async () => {
+      let resolveRead: (page: CommissionsPageDto) => void = () => undefined;
+      mockMessenger.call.mockImplementation((action, ..._args): any => {
+        if (action === 'AuthenticationController:getSessionProfile') {
+          return sessionProfile(PROFILE_A);
+        }
+        if (action === 'RewardsMoneyDataService:getCommissions') {
+          return new Promise<CommissionsPageDto>((resolve) => {
+            resolveRead = resolve;
+          });
+        }
+        return undefined;
+      });
+
+      const reads = Promise.all([
+        controller.getCommissions({ originType: 'SOCIAL_FOLLOW_TRADE' }),
+        controller.getCommissions({ originType: 'SOCIAL_FOLLOW_TRADE' }),
+        controller.getCommissions({ originType: 'SOCIAL_FOLLOW_TRADE' }),
+      ]);
+      await jest.advanceTimersByTimeAsync(0);
+      resolveRead(mockCommissions);
+
+      await expect(reads).resolves.toEqual([
+        mockCommissions,
+        mockCommissions,
+        mockCommissions,
+      ]);
+      expect(
+        dataServiceCalls(mockMessenger.call).filter(
+          (call: unknown[]) =>
+            call[0] === 'RewardsMoneyDataService:getCommissions',
+        ),
+      ).toHaveLength(1);
+    });
+
+    it('does not share a rejected read with a later call', async () => {
+      let calls = 0;
+      mockMessenger.call.mockImplementation((action, ..._args): any => {
+        if (action === 'AuthenticationController:getSessionProfile') {
+          return sessionProfile(PROFILE_A);
+        }
+        if (action === 'RewardsMoneyDataService:getCommissions') {
+          calls += 1;
+          return calls === 1
+            ? Promise.reject(new Error('commissions down'))
+            : Promise.resolve(mockCommissions);
+        }
+        return undefined;
+      });
+
+      await expect(controller.getCommissions()).rejects.toThrow(
+        'commissions down',
+      );
+      await expect(controller.getCommissions()).resolves.toEqual(
+        mockCommissions,
+      );
+      expect(calls).toBe(2);
+    });
+
+    it('fetches again for forceFresh while a normal read is in flight', async () => {
+      const resolvers: ((page: CommissionsPageDto) => void)[] = [];
+      mockMessenger.call.mockImplementation((action, ..._args): any => {
+        if (action === 'AuthenticationController:getSessionProfile') {
+          return sessionProfile(PROFILE_A);
+        }
+        if (action === 'RewardsMoneyDataService:getCommissions') {
+          return new Promise<CommissionsPageDto>((resolve) => {
+            resolvers.push(resolve);
+          });
+        }
+        return undefined;
+      });
+
+      const reads = Promise.all([
+        controller.getCommissions(),
+        controller.getCommissions({ forceFresh: true }),
+      ]);
+      await jest.advanceTimersByTimeAsync(0);
+      expect(resolvers).toHaveLength(2);
+      resolvers.forEach((resolve) => resolve(mockCommissions));
+
+      await expect(reads).resolves.toHaveLength(2);
+    });
+
     it('keeps separate mechanisms in separate buckets', async () => {
       await controller.getCommissions({ originType: 'REFERRAL_REV_SHARE' });
       await controller.getCommissions({ originType: 'SOCIAL_FOLLOW_TRADE' });
@@ -1762,6 +1894,31 @@ describe('RewardsMoneyController', () => {
         refusal,
       );
       await expect(controller.getPerpsRebateQuote()).rejects.toBe(refusal);
+    });
+  });
+
+  describe('getCardEarningsSummary', () => {
+    it('returns the card earnings summary from the data service', async () => {
+      const cardSummary = {
+        lifetime_total: '12500000',
+        claimable: '5000000',
+        held: '0',
+        blocked: '0',
+        voided: '0',
+        pending: '0',
+        claimed: '7500000',
+        minimum_musd_base_units: '10000',
+        blocking_reason: null,
+        pairing_pending: false,
+      };
+      mockMessenger.call.mockResolvedValue(cardSummary);
+
+      const result = await controller.getCardEarningsSummary();
+
+      expect(result).toEqual(cardSummary);
+      expect(mockMessenger.call).toHaveBeenCalledWith(
+        'RewardsMoneyDataService:getCardEarningsSummary',
+      );
     });
   });
 });

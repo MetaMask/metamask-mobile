@@ -1,5 +1,6 @@
 import { NetworkEnablementControllerState } from '@metamask/network-enablement-controller';
-import { CaipChainId, Hex, KnownCaipNamespace } from '@metamask/utils';
+import { CaipChainId, KnownCaipNamespace } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { RootState } from '../../reducers';
 import { createDeepEqualSelector } from '../util';
 

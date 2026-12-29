@@ -4,7 +4,12 @@ import {
   type UsePredictMarketDataResult,
 } from '../../hooks/usePredictMarketData';
 import type { PredictMarket } from '../../types';
+import {
+  fetchWithTimeout,
+  POLYMARKET_READ_TIMEOUT_MS,
+} from '../../providers/polymarket/fetchWithTimeout';
 import { getPolymarketEndpoints } from '../../providers/polymarket/utils';
+import { shouldRetryPredictQuery } from '../../queries/retry';
 
 interface UseHomepagePredictWorldCupMarketsArgs {
   enabled: boolean;
@@ -90,8 +95,10 @@ const fetchHomepagePredictWorldCupEventCount = async (
 ): Promise<number | null> => {
   const { GAMMA_API_ENDPOINT } = getPolymarketEndpoints();
 
-  const response = await fetch(
+  const response = await fetchWithTimeout(
     `${GAMMA_API_ENDPOINT}/events/pagination?${queryParams}`,
+    {},
+    { timeoutMs: POLYMARKET_READ_TIMEOUT_MS },
   );
 
   if (!response.ok) {
@@ -120,6 +127,7 @@ export function useHomepagePredictWorldCupEventCount({
     queryFn: () =>
       fetchHomepagePredictWorldCupEventCount(eventCountQueryParams),
     staleTime: HOMEPAGE_PREDICT_WORLD_CUP_EVENT_COUNT_STALE_TIME,
+    retry: shouldRetryPredictQuery,
     enabled,
   });
   const refetch = async () => {

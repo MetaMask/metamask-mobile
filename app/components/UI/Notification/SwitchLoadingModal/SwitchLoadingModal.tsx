@@ -6,10 +6,12 @@ const SwitchLoadingModal = ({
   loading,
   loadingText,
   error,
+  onDismiss,
 }: {
   loading: boolean;
   loadingText: string;
   error?: string;
+  onDismiss?: () => void;
 }) => {
   const [isVisible, setIsVisible] = useState(false);
 
@@ -19,7 +21,10 @@ const SwitchLoadingModal = ({
 
   const handleVisibility = useCallback(() => {
     setIsVisible(false);
-  }, []);
+    if (error) {
+      onDismiss?.();
+    }
+  }, [error, onDismiss]);
 
   return (
     <LoaderModal isVisible={isVisible} onCancel={handleVisibility}>

@@ -21,10 +21,6 @@ class SnapSettingsView {
     return Matchers.getElementByID('snap-settings-back-button');
   }
 
-  get listBackButton(): Promise<AppiumElement> {
-    return Matchers.getElementByID('snaps-settings-list-back-button');
-  }
-
   /**
    * Ensure the Snap details enable Switch is in the requested state.
    * Re-taps with fresh queries until the native value matches (Appium iOS
@@ -81,12 +77,6 @@ class SnapSettingsView {
   async tapBackButton(): Promise<void> {
     await Gestures.tap(this.backButton, {
       elemDescription: 'Snap Settings - Back Button',
-    });
-  }
-
-  async tapListBackButton(): Promise<void> {
-    await Gestures.tap(this.listBackButton, {
-      elemDescription: 'Snaps List - Back Button',
     });
   }
 }

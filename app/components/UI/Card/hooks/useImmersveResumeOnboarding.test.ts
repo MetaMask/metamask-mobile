@@ -522,6 +522,38 @@ describe('useImmersveResumeOnboarding', () => {
     );
   });
 
+  it('routes a KYC prompt with hasExistingCard true when the user already has a card', async () => {
+    mockGetResumeCardInfo.mockResolvedValue({
+      cardProgramId: 'program-1',
+      fundingSourceIds: ['fs-existing'],
+    });
+    mockGetSpendingPrerequisites.mockResolvedValue({
+      prerequisites: [
+        {
+          stage: 'kyc',
+          status: 'action-required',
+          actionType: 'follow_kyc_url',
+          ctaHint: 'KYC_INFORMATION_NEEDED',
+          params: { kycUrl: 'https://kyc' },
+        },
+      ],
+    });
+
+    const { result } = renderHook(() => useImmersveResumeOnboarding());
+    await act(async () => {
+      await result.current(PARAMS);
+    });
+
+    expect(mockGetSpendingPrerequisites).toHaveBeenCalledWith(
+      'fs-existing',
+      expect.objectContaining({ kycRegion: 'GB' }),
+    );
+    expect(mockRoute).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'kyc' }),
+      expect.objectContaining({ hasExistingCard: true }),
+    );
+  });
+
   it('routes to `rejected` when a prerequisite is blocked', async () => {
     mockGetFundingSources.mockResolvedValue([
       { id: 'fs-existing', fundingChannelId: 'base-channel' },
@@ -538,8 +570,6 @@ describe('useImmersveResumeOnboarding', () => {
     expect(mockRoute).toHaveBeenCalledWith(
       {
         type: 'rejected',
-        canRetry: false,
-        retryUrl: undefined,
         reasons: [],
       },
       {

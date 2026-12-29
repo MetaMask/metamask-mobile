@@ -6,13 +6,13 @@ import { EventMarketPeriodChipsTestIds as TestIds } from './EventMarketPeriodChi
 jest.mock('react-native-linear-gradient', () => 'LinearGradient');
 
 const PERIODS = [
-  { key: 'full_game', label: 'Full game' },
-  { key: 'first_half', label: '1st half' },
-  { key: 'second_half', label: '2nd half' },
-  { key: 'q1', label: '1st quarter' },
-  { key: 'q2', label: '2nd quarter' },
-  { key: 'q3', label: '3rd quarter' },
-  { key: 'q4', label: '4th quarter' },
+  { key: 'full_game', label: 'Full Game' },
+  { key: 'first_half', label: '1st Half' },
+  { key: 'second_half', label: '2nd Half' },
+  { key: 'q1', label: '1st Quarter' },
+  { key: 'q2', label: '2nd Quarter' },
+  { key: 'q3', label: '3rd Quarter' },
+  { key: 'q4', label: '4th Quarter' },
 ];
 
 const renderChips = (

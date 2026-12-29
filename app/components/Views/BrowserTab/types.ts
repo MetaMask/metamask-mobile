@@ -144,6 +144,11 @@ export type BrowserTabProps = SharedTabProps & {
    */
   fromBenefit?: boolean;
   /**
+   * Whether browser was opened from a Rewards screen (e.g. the claims-paused
+   * sheet's terms link). Closing must goBack() to that screen, not jump to Explore.
+   */
+  fromRewards?: boolean;
+  /**
    * Whether browser was opened from Card (e.g. manage card / travel in-app)
    */
   fromCard?: boolean;

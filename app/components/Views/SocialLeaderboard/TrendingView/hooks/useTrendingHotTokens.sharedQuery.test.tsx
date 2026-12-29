@@ -93,6 +93,7 @@ jest.mock('../../../../UI/SocialFeed/socialFeedTracking', () => ({
     children,
   useSocialFeedTracking: () => ({}),
   useSocialFeedScreenView: jest.fn(),
+  useSocialFeedSessionAnalytics: () => ({ recordScroll: jest.fn() }),
   socialFeedTracksLocation: () => false,
 }));
 
@@ -112,8 +113,6 @@ jest.mock(
     __esModule: true,
     default: ({ children }: { children: React.ReactNode }) => children,
     createFeedItemEntryScheduler: () => () => 0,
-    FEED_ROW_LAYOUT_TRANSITION: undefined,
-    FEED_ROW_LAYOUT_TRANSITION_LOW: undefined,
   }),
 );
 
@@ -121,6 +120,7 @@ jest.mock('react-native-reanimated', () => {
   const Reanimated = jest.requireActual('react-native-reanimated/mock');
   return {
     ...Reanimated,
+    useReducedMotion: jest.fn(() => false),
     useAnimatedScrollHandler: jest.fn(() => undefined),
     useComposedEventHandler: jest.fn(() => undefined),
   };

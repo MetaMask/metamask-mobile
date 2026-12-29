@@ -37,6 +37,7 @@ import {
   WEB_DOWNLOAD_MESSAGE_TYPE,
   buildWebDownloadInterceptorScript,
   buildDocumentUrlForUrlBarScript,
+  buildBlobIframeSrcdocScript,
 } from '../../../util/browserScripts';
 import {
   handleWebShare,
@@ -74,7 +75,10 @@ import {
 import Routes from '../../../constants/navigation/Routes';
 import { useNavigateToPerpsHome } from '../../UI/Perps/utils/perpsModeSwitch';
 import { usePredictEntryActions } from '../../UI/PredictNext';
-import { isInternalDeepLink } from '../../../core/DeeplinkManager/util/deeplinks';
+import {
+  isInternalDeepLink,
+  isTransactionDeepLink,
+} from '../../../core/DeeplinkManager/util/deeplinks';
 import SharedDeeplinkManager from '../../../core/DeeplinkManager/DeeplinkManager';
 import {
   selectIpfsGateway,
@@ -123,6 +127,7 @@ import BrowserUrlBar, {
 import {
   createRequestId,
   getMaskedUrl,
+  getTransactionDeeplinkOrigin,
   isDisallowedExplicitPort,
   isDocumentUrlForUrlBarPayload,
   isENSUrl,
@@ -170,6 +175,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
     fromExploreSearch,
     fromPerps,
     fromBenefit,
+    fromRewards,
     fromCard,
     fromWhatsHappening,
     fromMarketInsights,
@@ -451,7 +457,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
         }: { hostname: string; pathname: string; query: string },
       ): Promise<IpfsContentResult | undefined | null> => {
         const { provider } =
-          Engine.context.NetworkController.getProviderAndBlockTracker();
+          Engine.context.NetworkController.getSelectedNetworkClient() ?? {};
         let gatewayUrl;
         try {
           const { type, hash } = await resolveEnsToIpfsContentId({
@@ -591,16 +597,22 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
 
       const getEntryScriptWeb3 = async () => {
         const entryScriptWeb3Fetched = await EntryScriptWeb3.get();
+        // The blob shim has to run in nested frames (TradingView creates the
+        // chart iframe inside its own document). The provider and the rest of
+        // the bridge stay on the top frame.
         setEntryScriptWeb3(
-          webBrowserBridgeScript +
+          buildBlobIframeSrcdocScript() +
+            `(function(){try{if(window.top!==window)return;}catch(e){return;}\n` +
+            webBrowserBridgeScript +
             entryScriptWeb3Fetched +
             SPA_urlChangeListener +
-            SCROLL_TRACKER_SCRIPT,
+            SCROLL_TRACKER_SCRIPT +
+            `\n}).call(window);\n`,
         );
       };
 
-      getEntryScriptWeb3();
-      handleFirstUrl();
+      void getEntryScriptWeb3();
+      void handleFirstUrl();
     }, [isTabActive, handleFirstUrl, webBrowserBridgeScript]);
 
     const teardownBackgroundBridge = useCallback(() => {
@@ -825,7 +837,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
         // Send the active account after the bridge has been initialized for the
         // committed origin, so account data is delivered through a bridge whose
         // origin matches the rendered page.
-        sendActiveAccount(siteInfo.url);
+        void sendActiveAccount(siteInfo.url);
 
         // Prevent url from being set when the url bar is focused
         !isUrlBarFocused &&
@@ -908,7 +920,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
           );
         }
 
-        handleSuccessfulPageResolution({
+        void handleSuccessfulPageResolution({
           title: usedPageReportedUrl
             ? (payload.title ?? pendingNav.title ?? titleRef.current)
             : (pendingNav.title ?? titleRef.current),
@@ -953,7 +965,13 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
      * Return `true` to continue loading the request and `false` to stop loading.
      */
     const onShouldStartLoadWithRequest = useCallback(
-      ({ url: urlToLoad }: { url: string }) => {
+      ({
+        url: urlToLoad,
+        isTopFrame,
+      }: {
+        url: string;
+        isTopFrame?: boolean;
+      }) => {
         if (!isTabActive) return false;
 
         if (isDisallowedExplicitPort(urlToLoad)) {
@@ -970,10 +988,19 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
 
         // Check if this is an internal MetaMask deeplink that should be handled within the app
         if (isInternalDeepLink(urlToLoad)) {
+          // Transaction requests are attributed to the page that sent them so
+          // they are checked against that page's permissions.
+          const deeplinkOrigin = isTransactionDeepLink(urlToLoad)
+            ? getTransactionDeeplinkOrigin({
+                isTopFrame,
+                resolvedUrl: resolvedUrlRef.current,
+                loadingUrl: loadingUrlRef.current,
+              })
+            : AppConstants.DEEPLINKS.ORIGIN_IN_APP_BROWSER;
           // Handle the deeplink internally instead of passing to OS
           SharedDeeplinkManager.getInstance()
             .parse(urlToLoad, {
-              origin: AppConstants.DEEPLINKS.ORIGIN_IN_APP_BROWSER,
+              origin: deeplinkOrigin,
               browserCallBack: (url: string) => {
                 // If the deeplink handler wants to navigate to a different URL in the browser
                 if (url) {
@@ -993,14 +1020,21 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
         const { protocol } = new URLParse(urlToLoad);
 
         if (trustedProtocolToDeeplink.includes(protocol)) {
-          allowLinkOpen(urlToLoad);
+          void allowLinkOpen(urlToLoad);
 
           // Webview should not load deeplink protocols
           // We redirect them to the OS linking system instead
           return false;
         }
 
-        if (protocolAllowList.includes(protocol)) {
+        // Chart embeds navigate an iframe to a blob: document. Blocking it
+        // shows a false "external application" alert and leaves the chart
+        // blank. A top-level blob: page stays blocked: it is never
+        // phishing-scanned and has no real address for the URL bar.
+        // A request that does not report its frame is treated as top-level.
+        const isAllowedBlob = protocol === 'blob:' && isTopFrame === false;
+
+        if (protocolAllowList.includes(protocol) || isAllowedBlob) {
           // Continue with the URL loading on the Webview
           return true;
         }
@@ -1085,7 +1119,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
         loadingUrlRef.current = '';
         // Always resolve a completed load, including JS cross-origin
         // redirects that never fire a matching onLoadStart (#33815).
-        handleSuccessfulPageResolution({
+        void handleSuccessfulPageResolution({
           title,
           url,
           icon: favicon,
@@ -1201,7 +1235,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
                 typeof url === 'string' && url.trim().length > 0,
             );
             if (validIframeUrls.length > 0) {
-              checkIFrameUrls(validIframeUrls);
+              void checkIFrameUrls(validIframeUrls);
             }
             return;
           }
@@ -1341,7 +1375,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
      * Check whenever permissions change / account changes for Dapp
      */
     useEffect(() => {
-      sendActiveAccount();
+      void sendActiveAccount();
     }, [sendActiveAccount, permittedEvmAccountsList]);
 
     /**
@@ -1440,7 +1474,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
      * Reload current page
      */
     const reload = useCallback(() => {
-      onSubmitEditing(resolvedUrlRef.current);
+      void onSubmitEditing(resolvedUrlRef.current);
       triggerDappViewedEvent(resolvedUrlRef.current);
     }, [onSubmitEditing, triggerDappViewedEvent]);
 
@@ -1466,7 +1500,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
      * Return to the MetaMask Dapp Homepage
      */
     const returnHome = useCallback(() => {
-      onSubmitEditing(HOMEPAGE_HOST);
+      void onSubmitEditing(HOMEPAGE_HOST);
     }, [onSubmitEditing]);
 
     /**
@@ -1554,7 +1588,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
           case UrlAutocompleteCategory.Recents:
           case UrlAutocompleteCategory.Favorites:
           default:
-            onSubmitEditing(item.url);
+            void onSubmitEditing(item.url);
             break;
         }
       },
@@ -1596,6 +1630,9 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
         navigateToPerpsHome();
       } else if (fromBenefit) {
         navigation.goBack();
+      } else if (fromRewards) {
+        // The Rewards screen that opened the browser is the previous screen; goBack returns to it.
+        navigation.goBack();
       } else if (fromCard) {
         navigation.navigate(
           Routes.CARD.ROOT,
@@ -1636,6 +1673,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
       fromExploreSearch,
       fromPerps,
       fromBenefit,
+      fromRewards,
       fromCard,
       fromWhatsHappening,
       fromMarketInsights,
@@ -1778,7 +1816,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
         if (!loading && url && url !== resolvedUrlRef.current) {
           const incomingOrigin = new URLParse(url).origin;
           if (incomingOrigin) {
-            handleSuccessfulPageResolution({
+            void handleSuccessfulPageResolution({
               title: title ?? titleRef.current,
               url,
               icon: favicon,
@@ -1850,7 +1888,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
             <Box
               flexDirection={BoxFlexDirection.Row}
               alignItems={BoxAlignItems.Center}
-              twClassName="gap-2"
+              className="gap-2"
             >
               {!isUrlBarFocused && (
                 <ButtonIcon
@@ -1860,7 +1898,7 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
                   testID="browser-tab-close-button"
                 />
               )}
-              <Box twClassName="flex-1">
+              <Box className="flex-1">
                 <BrowserUrlBar
                   ref={urlBarRef}
                   connectionType={connectionType}
@@ -1902,6 +1940,9 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
                         renderError={renderError}
                         source={webViewSource}
                         injectedJavaScriptBeforeContentLoaded={entryScriptWeb3}
+                        injectedJavaScriptBeforeContentLoadedForMainFrameOnly={
+                          false
+                        }
                         injectedJavaScript={webBrowserBridgeScript}
                         style={styles.webview}
                         onLoadStart={handleWebviewNavigationChange(OnLoadStart)}

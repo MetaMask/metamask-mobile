@@ -38,6 +38,9 @@ import TradeWalletActions, {
   TRADE_FOCUSED_BORDER_OPACITY,
 } from './TradeWalletActions';
 import { springboardEnter } from './TradeWalletActions.animations';
+import { selectCollectiblesEnabled } from '#app/features/Collectibles/featureFlag';
+import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
+import { collectiblesRoutes } from '#app/features/Collectibles/navigation';
 import {
   TRADE_TRAY_GLASS_FILL_OPACITY,
   TRADE_TRAY_GLASS_RADIUS,
@@ -140,6 +143,10 @@ jest.mock('react-native-reanimated', () => {
   };
 });
 
+jest.mock('#app/features/Collectibles/featureFlag', () => ({
+  selectCollectiblesEnabled: jest.fn(),
+}));
+
 jest.mock('../../UI/Perps', () => ({
   selectPerpsEnabledFlag: jest.fn(),
 }));
@@ -151,7 +158,6 @@ jest.mock('../../UI/Perps/selectors/perpsController', () => {
   return {
     selectIsFirstTimePerpsUser: jest.fn(),
     selectPerpsMode: jest.fn(() => MockedPerpsMode.Lite),
-    selectPerpsLastViewedMarketSymbol: jest.fn(() => 'BTC'),
     selectPerpsWatchlistMarkets: jest.fn(() => []),
   };
 });
@@ -614,6 +620,30 @@ describe('TradeWalletActions', () => {
     expect(
       queryByTestId(WalletActionsBottomSheetSelectorsIDs.PREDICT_BUTTON),
     ).toBeNull();
+  });
+
+  it('shows the collectibles row when the flag is on', () => {
+    jest.mocked(selectCollectiblesEnabled).mockReturnValue(true);
+
+    const { getByTestId } = renderScreen(
+      TradeWalletActions,
+      { name: 'TradeWalletActions' },
+      { state: mockInitialState },
+    );
+
+    expect(getByTestId(collectiblesTestIds.tradeMenuItem)).toBeOnTheScreen();
+  });
+
+  it('hides the collectibles row when the flag is off', () => {
+    jest.mocked(selectCollectiblesEnabled).mockReturnValue(false);
+
+    const { queryByTestId } = renderScreen(
+      TradeWalletActions,
+      { name: 'TradeWalletActions' },
+      { state: mockInitialState },
+    );
+
+    expect(queryByTestId(collectiblesTestIds.tradeMenuItem)).toBeNull();
   });
 
   it('renders the notched bottom edge by default', () => {
@@ -1466,7 +1496,7 @@ describe('TradeWalletActions', () => {
       });
     });
 
-    it('navigates to the default Pro market instead of Perps home when Pro mode is already active', async () => {
+    it('navigates to the market list instead of Perps home when Pro mode is already active', async () => {
       (
         selectPerpsEnabledFlag as jest.MockedFunction<
           typeof selectPerpsEnabledFlag
@@ -1499,10 +1529,11 @@ describe('TradeWalletActions', () => {
       );
 
       expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
-        screen: Routes.PERPS.MARKET_DETAILS,
-        params: expect.objectContaining({
-          market: expect.objectContaining({ symbol: 'BTC' }),
-        }),
+        screen: Routes.PERPS.MARKET_LIST,
+        params: {
+          showWatchlistOnly: false,
+          defaultMarketTypeFilter: 'all',
+        },
       });
     });
 
@@ -1641,6 +1672,21 @@ describe('TradeWalletActions', () => {
           entryPoint: PredictEventValues.ENTRY_POINT.MAIN_TRADE_BUTTON,
         },
       });
+    });
+
+    it('opens Collectibles after dismissing RootModalFlow', async () => {
+      jest.mocked(selectCollectiblesEnabled).mockReturnValue(true);
+
+      const { getByTestId } = renderScreen(
+        TradeWalletActions,
+        { name: 'TradeWalletActions' },
+        { state: mockInitialState },
+      );
+
+      await pressActionButton(getByTestId, collectiblesTestIds.tradeMenuItem);
+
+      expect(mockParentGoBack).toHaveBeenCalled();
+      expect(mockNavigate).toHaveBeenCalledWith(collectiblesRoutes.root);
     });
 
     it('calls navigation goBack when parent navigator cannot go back', async () => {

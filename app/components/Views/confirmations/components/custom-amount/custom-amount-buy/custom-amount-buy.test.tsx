@@ -7,22 +7,23 @@ import { simpleSendTransactionControllerMock } from '../../../__mocks__/controll
 import { transactionApprovalControllerMock } from '../../../__mocks__/controllers/approval-controller-mock';
 import { otherControllersMock } from '../../../__mocks__/controllers/other-controllers-mock';
 import { useRampNavigation } from '../../../../../UI/Ramp/hooks/useRampNavigation';
-import { useAccountTokens } from '../../../hooks/send/useAccountTokens';
 import { useTransactionPayRequiredTokens } from '../../../hooks/pay/useTransactionPayData';
 import { strings } from '../../../../../../../locales/i18n';
+import Logger from '../../../../../../util/Logger';
 import {
   TransactionMeta,
   TransactionType,
 } from '@metamask/transaction-controller';
-import { AssetType } from '../../../types/token';
 import { TransactionPayRequiredToken } from '@metamask/transaction-pay-controller';
+import { getNativeTokenAddress } from '@metamask/assets-controllers';
 import { Hex } from '@metamask/utils';
 
 jest.mock('../../../../../UI/Ramp/hooks/useRampNavigation');
-jest.mock('../../../hooks/send/useAccountTokens');
 jest.mock('../../../hooks/pay/useTransactionPayData');
 
-const mockGoToBuy = jest.fn();
+type GoToBuy = ReturnType<typeof useRampNavigation>['goToBuy'];
+
+const mockGoToBuy: jest.MockedFunction<GoToBuy> = jest.fn();
 
 const TOKEN_ADDRESS_MOCK = '0x123' as Hex;
 const CHAIN_ID_MOCK = '0x1' as Hex;
@@ -40,7 +41,6 @@ function render() {
 
 describe('CustomAmountBuy', () => {
   const useRampNavigationMock = jest.mocked(useRampNavigation);
-  const useAccountTokensMock = jest.mocked(useAccountTokens);
   const useTransactionPayRequiredTokensMock = jest.mocked(
     useTransactionPayRequiredTokens,
   );
@@ -48,11 +48,14 @@ describe('CustomAmountBuy', () => {
   beforeEach(() => {
     jest.resetAllMocks();
 
-    useRampNavigationMock.mockReturnValue({
-      goToBuy: mockGoToBuy,
-    } as never);
+    mockGoToBuy.mockResolvedValue(undefined);
 
-    useAccountTokensMock.mockReturnValue([]);
+    useRampNavigationMock.mockReturnValue({
+      goToAggregator: jest.fn(),
+      goToBuy: mockGoToBuy,
+      goToSell: jest.fn(),
+    });
+
     useTransactionPayRequiredTokensMock.mockReturnValue([]);
   });
 
@@ -72,16 +75,13 @@ describe('CustomAmountBuy', () => {
     ).toBeOnTheScreen();
   });
 
-  it('calls goToBuy when the buy button is pressed', () => {
-    useAccountTokensMock.mockReturnValue([
-      {
-        address: TOKEN_ADDRESS_MOCK,
-        assetId: TOKEN_ADDRESS_MOCK,
-        chainId: CHAIN_ID_MOCK,
-      } as AssetType,
-    ]);
-
+  it('calls goToBuy with the first EVM non-native required token assetId when the buy button is pressed', () => {
     useTransactionPayRequiredTokensMock.mockReturnValue([
+      { address: '0xabc', assetId: 'solana:mainnet/token:abc' },
+      {
+        address: getNativeTokenAddress(CHAIN_ID_MOCK),
+        chainId: CHAIN_ID_MOCK,
+      },
       {
         address: TOKEN_ADDRESS_MOCK,
         chainId: CHAIN_ID_MOCK,
@@ -100,12 +100,82 @@ describe('CustomAmountBuy', () => {
       { surface: 'confirmation' },
     );
   });
+
+  it('opens token selection when no non-native required token is available', () => {
+    useTransactionPayRequiredTokensMock.mockReturnValue([
+      {
+        address: getNativeTokenAddress(CHAIN_ID_MOCK),
+        chainId: CHAIN_ID_MOCK,
+      },
+    ] as TransactionPayRequiredToken[]);
+
+    const { getByText } = render();
+
+    fireEvent.press(getByText(strings('confirm.custom_amount.buy_button')));
+
+    expect(mockGoToBuy).toHaveBeenCalledTimes(1);
+    expect(mockGoToBuy).toHaveBeenCalledWith(undefined, {
+      surface: 'confirmation',
+    });
+  });
+
+  it('opens token selection when required tokens are empty', () => {
+    const { getByText } = render();
+
+    fireEvent.press(getByText(strings('confirm.custom_amount.buy_button')));
+
+    expect(mockGoToBuy).toHaveBeenCalledTimes(1);
+    expect(mockGoToBuy).toHaveBeenCalledWith(undefined, {
+      surface: 'confirmation',
+    });
+  });
+
+  it('logs an error when goToBuy rejects', async () => {
+    const error = new Error('navigation failed');
+    const loggerErrorSpy = jest.spyOn(Logger, 'error').mockImplementation();
+    mockGoToBuy.mockRejectedValueOnce(error);
+
+    const { getByText } = render();
+
+    fireEvent.press(getByText(strings('confirm.custom_amount.buy_button')));
+
+    await Promise.resolve();
+
+    expect(loggerErrorSpy).toHaveBeenCalledWith(
+      error,
+      'CustomAmountBuy: failed to open buy',
+    );
+  });
+
+  it('wraps non-Error rejections when logging goToBuy failures', async () => {
+    const loggerErrorSpy = jest.spyOn(Logger, 'error').mockImplementation();
+    mockGoToBuy.mockRejectedValueOnce('navigation failed');
+
+    const { getByText } = render();
+
+    fireEvent.press(getByText(strings('confirm.custom_amount.buy_button')));
+
+    await Promise.resolve();
+
+    expect(loggerErrorSpy).toHaveBeenCalledWith(
+      new Error('navigation failed'),
+      'CustomAmountBuy: failed to open buy',
+    );
+  });
 });
 
 describe('getBuyMessage', () => {
   it('returns the perps buy message for a perps deposit', () => {
     expect(
       getBuyMessage({ type: TransactionType.perpsDeposit } as TransactionMeta),
+    ).toBe(strings('confirm.custom_amount.buy_perps'));
+  });
+
+  it('returns the perps buy message for a Lighter perps deposit', () => {
+    expect(
+      getBuyMessage({
+        type: TransactionType.perpsLighterDeposit,
+      } as TransactionMeta),
     ).toBe(strings('confirm.custom_amount.buy_perps'));
   });
 

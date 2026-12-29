@@ -1,4 +1,8 @@
 import { renderHook, act } from '@testing-library/react-native';
+import {
+  PERPS_ERROR_CODES,
+  type MarginResult,
+} from '@metamask/perps-controller';
 import Logger from '../../../../util/Logger';
 import { usePerpsMarginAdjustment } from './usePerpsMarginAdjustment';
 
@@ -8,19 +12,27 @@ const mockShowToast = jest.fn();
 const mockTrack = jest.fn();
 
 jest.mock('./usePerpsTrading', () => ({
-  usePerpsTrading: () => ({
+  usePerpsTrading: (): {
+    updateMargin: typeof mockUpdateMargin;
+    getPositions: typeof mockGetPositions;
+  } => ({
     updateMargin: mockUpdateMargin,
     getPositions: mockGetPositions,
   }),
 }));
 
 jest.mock('./usePerpsEventTracking', () => ({
-  usePerpsEventTracking: () => ({ track: mockTrack }),
+  usePerpsEventTracking: (): { track: typeof mockTrack } => ({
+    track: mockTrack,
+  }),
 }));
 
 jest.mock('./usePerpsToasts', () => ({
   __esModule: true,
-  default: () => ({
+  default: (): { showToast: typeof mockShowToast } & Record<
+    'PerpsToastOptions',
+    { positionManagement: { margin: Record<string, jest.Mock> } }
+  > => ({
     showToast: mockShowToast,
     PerpsToastOptions: {
       positionManagement: {
@@ -60,40 +72,16 @@ jest.mock('../../../../../locales/i18n', () => ({
   strings: jest.fn((key) => key),
 }));
 
-jest.mock('../utils/translatePerpsError', () => ({
-  translatePerpsError: (error: unknown) => {
-    if (error instanceof Error) {
-      return error.message;
-    }
-    return typeof error === 'string' ? error : 'perps.errors.unknownError';
-  },
-}));
-
 jest.mock('../../../../core/SDKConnect/utils/DevLogger', () => ({
   DevLogger: {
     log: jest.fn(),
   },
 }));
 
-jest.mock('../constants/perpsConfig', () => ({
-  MARGIN_REMOVAL_PRICE_MOVE_BUFFER: 0.01,
+const mockGuardWatchOnly = jest.fn(() => false);
+jest.mock('../../../hooks/useWatchOnlyGuard', () => ({
+  useWatchOnlyGuard: () => ({ guard: mockGuardWatchOnly }),
 }));
-
-jest.mock('@metamask/perps-controller', () => ({
-  MARGIN_ADJUSTMENT_CONFIG: { MarginRemovalSafetyBuffer: 0.1 },
-  PERPS_CONSTANTS: { FeatureName: 'perps' },
-  PERPS_EVENT_PROPERTY: {
-    ACTION: 'action',
-    ASSET: 'asset',
-    ERROR_MESSAGE: 'error_message',
-    STATUS: 'status',
-  },
-  PERPS_EVENT_VALUE: {
-    STATUS: { FAILED: 'failed', SUCCESS: 'success' },
-  },
-  getPerpsDisplaySymbol: jest.fn((symbol: string) => symbol),
-}));
-
 describe('usePerpsMarginAdjustment', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -108,6 +96,17 @@ describe('usePerpsMarginAdjustment', () => {
         leverage: { type: 'isolated', value: 10 },
       })),
     );
+  });
+
+  it('refuses a watch-only account without updating margin', async () => {
+    mockGuardWatchOnly.mockReturnValueOnce(true);
+    const { result } = renderHook(() => usePerpsMarginAdjustment());
+
+    await act(async () => {
+      await result.current.handleAddMargin('ETH', 100);
+    });
+
+    expect(mockUpdateMargin).not.toHaveBeenCalled();
   });
 
   it('returns handleAddMargin, handleRemoveMargin functions and isAdjusting state', () => {
@@ -164,6 +163,22 @@ describe('usePerpsMarginAdjustment', () => {
       });
     });
 
+    it('routes the update to the position venue', async () => {
+      mockUpdateMargin.mockResolvedValue({ success: true });
+
+      const { result } = renderHook(() => usePerpsMarginAdjustment());
+
+      await act(async () => {
+        await result.current.handleAddMargin('ETH', 100, 'lighter');
+      });
+
+      expect(mockUpdateMargin).toHaveBeenCalledWith({
+        symbol: 'ETH',
+        amount: '100',
+        providerId: 'lighter',
+      });
+    });
+
     it('ignores duplicate submissions while an adjustment is pending', async () => {
       let resolveMargin: (value: { success: boolean }) => void;
       mockUpdateMargin.mockImplementation(
@@ -205,22 +220,15 @@ describe('usePerpsMarginAdjustment', () => {
         }),
       );
       expect(mockOnSuccess).toHaveBeenCalled();
-      expect(mockTrack).toHaveBeenCalledWith(
-        expect.objectContaining({
-          category: 'Perp Margin Adjustment Transaction',
-        }),
-        {
-          action: 'add',
-          asset: 'BTC',
-          status: 'success',
-        },
-      );
+      // Core's updateMargin emits Perp Risk Management; no second event.
+      expect(mockTrack).not.toHaveBeenCalled();
     });
 
     it('shows error toast on failed add margin', async () => {
       mockUpdateMargin.mockResolvedValue({
         success: false,
-        error: 'Insufficient funds',
+        error: PERPS_ERROR_CODES.INSUFFICIENT_MARGIN,
+        errorCode: PERPS_ERROR_CODES.INSUFFICIENT_MARGIN,
       });
       const mockOnError = jest.fn();
 
@@ -237,18 +245,10 @@ describe('usePerpsMarginAdjustment', () => {
           type: 'error',
         }),
       );
-      expect(mockOnError).toHaveBeenCalledWith('Insufficient funds');
-      expect(mockTrack).toHaveBeenCalledWith(
-        expect.objectContaining({
-          category: 'Perp Margin Adjustment Transaction',
-        }),
-        {
-          action: 'add',
-          asset: 'ETH',
-          error_message: 'Insufficient funds',
-          status: 'failed',
-        },
+      expect(mockOnError).toHaveBeenCalledWith(
+        'perps.errors.insufficientMargin',
       );
+      expect(mockTrack).not.toHaveBeenCalled();
     });
   });
 
@@ -291,7 +291,8 @@ describe('usePerpsMarginAdjustment', () => {
     it('shows error toast on failed remove margin', async () => {
       mockUpdateMargin.mockResolvedValue({
         success: false,
-        error: 'Cannot reduce below minimum',
+        error: PERPS_ERROR_CODES.MARGIN_ADJUSTMENT_FAILED,
+        errorCode: PERPS_ERROR_CODES.MARGIN_ADJUSTMENT_FAILED,
       });
       const mockOnError = jest.fn();
 
@@ -308,7 +309,41 @@ describe('usePerpsMarginAdjustment', () => {
           type: 'error',
         }),
       );
-      expect(mockOnError).toHaveBeenCalledWith('Cannot reduce below minimum');
+      expect(mockOnError).toHaveBeenCalledWith(
+        'perps.errors.marginAdjustmentFailed',
+      );
+    });
+
+    it('shows translated copy for a coded margin failure, never the raw diagnostic', async () => {
+      const diagnostic =
+        'Hyperliquid signer 0xabc returned an internal stack trace';
+      mockUpdateMargin.mockResolvedValue({
+        success: false,
+        error: diagnostic,
+        errorCode: PERPS_ERROR_CODES.INSUFFICIENT_BALANCE,
+        errorDetails: {
+          code: PERPS_ERROR_CODES.INSUFFICIENT_BALANCE,
+          provider: 'hyperliquid',
+        },
+      } satisfies MarginResult);
+      const mockOnError = jest.fn();
+      const { result } = renderHook(() =>
+        usePerpsMarginAdjustment({ onError: mockOnError }),
+      );
+
+      await act(async () => {
+        await result.current.handleRemoveMargin('ETH', 500);
+      });
+
+      expect(mockOnError).toHaveBeenCalledWith(
+        'perps.errors.insufficientBalance',
+      );
+      expect(mockOnError).not.toHaveBeenCalledWith(diagnostic);
+      expect(mockShowToast).toHaveBeenCalledWith({
+        type: 'error',
+        error: 'perps.errors.insufficientBalance',
+      });
+      expect(mockTrack).not.toHaveBeenCalled();
     });
   });
 
@@ -348,6 +383,41 @@ describe('usePerpsMarginAdjustment', () => {
       expect(mockOnError).not.toHaveBeenCalled();
       expect(mockTrack).not.toHaveBeenCalled();
       expect(result.current.isAdjusting).toBe(false);
+    });
+
+    it('checks a Lighter removal against the allocated margin, not the required margin', async () => {
+      mockGetPositions.mockResolvedValue([
+        { ...freshPosition, marginUsed: '30', allocatedMargin: '40' },
+      ]);
+      const mockOnAmountChanged = jest.fn();
+      const { result } = renderHook(() =>
+        usePerpsMarginAdjustment({ onAmountChanged: mockOnAmountChanged }),
+      );
+
+      await act(async () => {
+        await result.current.handleRemoveMargin('ETH', 12);
+      });
+
+      expect(mockUpdateMargin).not.toHaveBeenCalled();
+      expect(mockOnAmountChanged).toHaveBeenCalledWith(7);
+    });
+
+    it('re-checks the position on the venue being adjusted', async () => {
+      mockGetPositions.mockResolvedValue([
+        { ...freshPosition, providerId: 'hyperliquid', marginUsed: '100000' },
+        { ...freshPosition, providerId: 'lighter' },
+      ]);
+      const mockOnAmountChanged = jest.fn();
+      const { result } = renderHook(() =>
+        usePerpsMarginAdjustment({ onAmountChanged: mockOnAmountChanged }),
+      );
+
+      await act(async () => {
+        await result.current.handleRemoveMargin('ETH', 12, 'lighter');
+      });
+
+      expect(mockUpdateMargin).not.toHaveBeenCalled();
+      expect(mockOnAmountChanged).toHaveBeenCalledWith(7);
     });
 
     it.each<[string, object[] | Error, number]>([
@@ -417,7 +487,7 @@ describe('usePerpsMarginAdjustment', () => {
     });
 
     it('handles exceptions and logs via Logger.error', async () => {
-      const testError = new Error('Network error');
+      const testError = new Error('NETWORK_ERROR');
       mockUpdateMargin.mockRejectedValue(testError);
       const mockOnError = jest.fn();
 
@@ -449,18 +519,10 @@ describe('usePerpsMarginAdjustment', () => {
           }),
         }),
       );
-      expect(mockOnError).toHaveBeenCalledWith('Network error');
-      expect(mockTrack).toHaveBeenCalledWith(
-        expect.objectContaining({
-          category: 'Perp Margin Adjustment Transaction',
-        }),
-        {
-          action: 'add',
-          asset: 'ETH',
-          error_message: 'Network error',
-          status: 'failed',
-        },
+      expect(mockOnError).toHaveBeenCalledWith(
+        'perps.errors.networkErrorSimple',
       );
+      expect(mockTrack).not.toHaveBeenCalled();
     });
 
     it('captures remove action in Logger context', async () => {
@@ -490,7 +552,7 @@ describe('usePerpsMarginAdjustment', () => {
       );
     });
 
-    it('handles non-Error exceptions', async () => {
+    it('logs a non-Error rejection and reports the retryable fallback', async () => {
       mockUpdateMargin.mockRejectedValue('String error');
       const mockOnError = jest.fn();
 
@@ -515,7 +577,7 @@ describe('usePerpsMarginAdjustment', () => {
           }),
         }),
       );
-      expect(mockOnError).toHaveBeenCalledWith('String error');
+      expect(mockOnError).toHaveBeenCalledWith('perps.errors.unknownError');
     });
   });
 

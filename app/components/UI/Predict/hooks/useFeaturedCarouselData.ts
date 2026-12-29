@@ -1,7 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
-import Logger from '../../../../util/Logger';
 import { PREDICT_CONSTANTS } from '../constants/errors';
 import { predictQueries } from '../queries';
 import { selectPredictUpDownEnabledFlag } from '../selectors/featureFlags';
@@ -9,7 +8,7 @@ import type { PredictMarket } from '../types';
 import { isCryptoUpDown } from '../utils/cryptoUpDown';
 import { filterStandaloneMarkets } from '../utils/feed';
 import { getVisiblePredictMarkets } from '../utils/marketStaleness';
-import { ensureError } from '../utils/predictErrorHandler';
+import { reportPredictError } from '../utils/predictErrorHandler';
 
 export interface UseFeaturedCarouselDataResult {
   markets: PredictMarket[];
@@ -25,7 +24,7 @@ export const useFeaturedCarouselData = (): UseFeaturedCarouselDataResult => {
   useEffect(() => {
     if (!query.error) return;
 
-    Logger.error(ensureError(query.error), {
+    reportPredictError(query.error, {
       tags: {
         feature: PREDICT_CONSTANTS.FEATURE_NAME,
         component: 'useFeaturedCarouselData',

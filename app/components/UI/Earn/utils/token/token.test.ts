@@ -30,7 +30,7 @@ describe('tokenUtils', () => {
         'ETH',
       );
 
-      expect(result.estimatedAnnualRewardsFormatted).toBe('$100.00');
+      expect(result.estimatedAnnualRewardsFormatted).toBe('$100');
       expect(result.estimatedAnnualRewardsFiatNumber).toBe(100);
       expect(result.estimatedAnnualRewardsTokenMinimalUnit).toBe(
         '100000000000000000000',
@@ -54,6 +54,54 @@ describe('tokenUtils', () => {
         '50000000000000000',
       );
       expect(result.estimatedAnnualRewardsTokenFormatted).toBe('0.05 ETH');
+    });
+
+    it('shows a rounded-up estimate above 1 without cents', () => {
+      const result = getEstimatedAnnualRewards(
+        '10',
+        182,
+        '182000000000000000000',
+        'eur',
+        18,
+        'ETH',
+      );
+
+      expect(result.estimatedAnnualRewardsFormatted).toBe('€19');
+    });
+
+    it.each([
+      ['jpy', '¥0'],
+      ['krw', '₩0'],
+      ['clp', 'CLP\u00a00'],
+      ['idr', 'IDR\u00a00'],
+      ['huf', 'HUF\u00a00'],
+    ])(
+      'follows %s having no decimals for an estimate below 1',
+      (currency, expected) => {
+        const result = getEstimatedAnnualRewards(
+          '10',
+          4.2,
+          '4200000000000000000',
+          currency,
+          18,
+          'ETH',
+        );
+
+        expect(result.estimatedAnnualRewardsFormatted).toBe(expected);
+      },
+    );
+
+    it('keeps the amount before the code for a crypto display currency', () => {
+      const result = getEstimatedAnnualRewards(
+        '10',
+        0.5,
+        '500000000000000000',
+        'btc',
+        18,
+        'ETH',
+      );
+
+      expect(result.estimatedAnnualRewardsFormatted).toBe('0.05 btc');
     });
 
     it('returns empty strings and zero values for invalid inputs', () => {

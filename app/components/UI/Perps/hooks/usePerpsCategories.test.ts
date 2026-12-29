@@ -11,7 +11,7 @@ const mockUsePerpsMarkets = usePerpsMarkets as jest.MockedFunction<
 >;
 
 interface MockMarket {
-  isHip3: boolean;
+  isHip3?: boolean;
   marketType?: string;
   tags?: string[];
 }
@@ -42,6 +42,24 @@ describe('usePerpsCategories', () => {
 
     expect(result.current).toEqual([
       { id: 'crypto', label: strings('perps.home.tabs.crypto') },
+    ]);
+  });
+
+  it('buckets Lighter markets (isHip3 unset) by their marketType, not under crypto', () => {
+    mockMarkets([
+      { marketType: MarketCategory.CryptoCurrency },
+      { marketType: MarketCategory.Stock },
+      { marketType: MarketCategory.Commodity },
+      { marketType: MarketCategory.Etf },
+    ]);
+
+    const { result } = renderHook(() => usePerpsCategories());
+
+    expect(result.current.map((c) => c.id)).toEqual([
+      'crypto',
+      'stock',
+      'commodity',
+      'etf',
     ]);
   });
 

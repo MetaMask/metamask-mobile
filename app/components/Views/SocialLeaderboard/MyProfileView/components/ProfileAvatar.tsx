@@ -112,7 +112,7 @@ const ProfileAvatar: React.FC<ProfileAvatarProps> = ({
     <Box
       alignItems={BoxAlignItems.Center}
       justifyContent={BoxJustifyContent.Center}
-      twClassName={`${sizeClassName} rounded-full overflow-hidden`}
+      className={`${sizeClassName} overflow-hidden rounded-full`}
       style={tw.style(sizeStyle, { backgroundColor: background?.color })}
       testID={testID}
       accessibilityLabel={accessibilityLabel}

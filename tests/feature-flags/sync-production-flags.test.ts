@@ -5,7 +5,12 @@ jest.mock('prettier', () => ({
   },
 }));
 
+jest.mock('child_process', () => ({
+  execFileSync: jest.fn(),
+}));
+
 /* eslint-disable import-x/no-nodejs-modules -- Node.js script for CI/sync */
+import { execFileSync } from 'child_process';
 import fs from 'fs';
 import {
   getProductionRemoteFlagApiResponse,
@@ -16,6 +21,7 @@ import {
   EXCLUDED_FLAGS,
   findDuplicateRegistryKeys,
   pinScopedVariantsToDefault,
+  readLatestMainRegistry,
   updateRegistryFile,
   validateRegistryFile,
 } from './sync-production-flags';
@@ -64,6 +70,33 @@ export const FEATURE_FLAG_REGISTRY = {
 // Helper Functions
 // ============================================================================
 `;
+
+// Inserts a registry entry named `name` right before flagB in the fixture.
+const withRegistryEntryBeforeFlagB = (
+  name: string,
+  {
+    inProd,
+    productionDefault,
+  }: { inProd: boolean; productionDefault: boolean },
+) =>
+  REGISTRY_FIXTURE.replace(
+    '  flagB: {',
+    `  ${name}: {
+    name: '${name}',
+    type: FeatureFlagType.Remote,
+    inProd: ${inProd},
+    productionDefault: ${productionDefault},
+    status: FeatureFlagStatus.Active,
+  },
+
+  flagB: {`,
+  );
+
+// Returns the text of the registry entry `name`, up to the entry `nextName`.
+const getRegistryBlock = (written: string, name: string, nextName: string) =>
+  (written.split(new RegExp(`\\n {2}${name}:`, 'u'))[1] ?? '').split(
+    new RegExp(`\\n {2}${nextName}:`, 'u'),
+  )[0];
 
 const createThresholdVariant = (
   name: string,
@@ -599,9 +632,7 @@ describe('updateRegistryFile', () => {
     expect(writeFileSyncMock).toHaveBeenCalledTimes(1);
     const written = writeFileSyncMock.mock.calls[0][1] as string;
     expect(written).toContain('flagB');
-    const flagBBlock = (written.split(/\n {2}flagB:/u)[1] ?? '').split(
-      /\n {2}flagToRemove:/u,
-    )[0];
+    const flagBBlock = getRegistryBlock(written, 'flagB', 'flagToRemove');
     expect(flagBBlock).toMatch(/inProd:\s*true/u);
     expect(flagBBlock).toMatch(/productionDefault:\s*true/u);
     expect(flagBBlock).not.toMatch(/inProd:\s*false/u);
@@ -625,7 +656,7 @@ describe('updateRegistryFile', () => {
     );
   });
 
-  it('skips appending a new flag that already exists in the registry', async () => {
+  it('updates a new flag that already exists in the registry instead of appending it', async () => {
     const consoleSpy = jest.spyOn(console, 'warn').mockImplementation();
     const result = {
       newInProduction: [{ name: 'flagA', value: { updated: true } }],
@@ -639,10 +670,54 @@ describe('updateRegistryFile', () => {
     const written = writeFileSyncMock.mock.calls[0][1] as string;
     const matches = written.match(/flagA:\s*\{/gu) ?? [];
     expect(matches).toHaveLength(1);
+    const flagABlock = getRegistryBlock(written, 'flagA', 'flagB');
+    expect(flagABlock).toMatch(/"updated":\s*true/u);
     expect(consoleSpy).toHaveBeenCalledWith(
-      expect.stringContaining('Skipping duplicate: "flagA"'),
+      expect.stringContaining('"flagA" already exists in registry'),
     );
     consoleSpy.mockRestore();
+  });
+
+  it('writes on top of the base content and updates a flag main added', async () => {
+    jest.spyOn(console, 'warn').mockImplementation();
+    const baseContent = withRegistryEntryBeforeFlagB('mainAddedFlag', {
+      inProd: false,
+      productionDefault: false,
+    });
+    const result = {
+      newInProduction: [{ name: 'mainAddedFlag', value: { enabled: true } }],
+      removedFromProduction: [],
+      valueMismatches: [],
+      inProdMismatches: [],
+      hasDrift: true,
+    };
+    await updateRegistryFile(result, { baseContent });
+    expect(writeFileSyncMock).toHaveBeenCalledTimes(1);
+    const written = writeFileSyncMock.mock.calls[0][1] as string;
+    expect(findDuplicateRegistryKeys(written)).toHaveLength(0);
+    expect(written.match(/mainAddedFlag:\s*\{/gu) ?? []).toHaveLength(1);
+    expect(written).not.toMatch(/"mainAddedFlag":\s*\{/u);
+    const block = getRegistryBlock(written, 'mainAddedFlag', 'flagB');
+    expect(block).toMatch(/inProd:\s*true/u);
+    expect(block).toMatch(/"enabled":\s*true/u);
+  });
+
+  it('does not write a registry that has duplicate keys', async () => {
+    const baseContent = withRegistryEntryBeforeFlagB('flagA', {
+      inProd: true,
+      productionDefault: true,
+    });
+    const result = {
+      newInProduction: [],
+      removedFromProduction: [],
+      valueMismatches: [],
+      inProdMismatches: [],
+      hasDrift: true,
+    };
+    await expect(updateRegistryFile(result, { baseContent })).rejects.toThrow(
+      'Duplicate key "flagA"',
+    );
+    expect(writeFileSyncMock).not.toHaveBeenCalled();
   });
 
   it('serializes object values with sorted keys for deterministic output', async () => {
@@ -663,6 +738,45 @@ describe('updateRegistryFile', () => {
     const zebraIdx = written.indexOf('"zebra"');
     expect(alphaIdx).toBeLessThan(middleIdx);
     expect(middleIdx).toBeLessThan(zebraIdx);
+  });
+});
+
+describe('readLatestMainRegistry', () => {
+  const execFileSyncMock = execFileSync as jest.Mock;
+
+  afterEach(() => {
+    execFileSyncMock.mockReset();
+  });
+
+  it('fetches origin/main and returns the registry file from it', () => {
+    execFileSyncMock.mockReturnValueOnce('').mockReturnValueOnce('registry');
+
+    expect(readLatestMainRegistry()).toBe('registry');
+    expect(execFileSyncMock).toHaveBeenNthCalledWith(
+      1,
+      'git',
+      ['fetch', '--depth=1', 'origin', 'main'],
+      expect.any(Object),
+    );
+    expect(execFileSyncMock).toHaveBeenNthCalledWith(
+      2,
+      'git',
+      ['show', 'FETCH_HEAD:./feature-flag-registry.ts'],
+      expect.objectContaining({ encoding: 'utf-8' }),
+    );
+  });
+
+  it('returns undefined and warns when main cannot be read', () => {
+    const consoleSpy = jest.spyOn(console, 'warn').mockImplementation();
+    execFileSyncMock.mockImplementation(() => {
+      throw new Error('offline');
+    });
+
+    expect(readLatestMainRegistry()).toBeUndefined();
+    expect(consoleSpy).toHaveBeenCalledWith(
+      expect.stringContaining('using the local file: offline'),
+    );
+    consoleSpy.mockRestore();
   });
 });
 

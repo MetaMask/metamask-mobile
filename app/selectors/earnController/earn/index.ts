@@ -5,7 +5,7 @@ import {
   selectLendingMarketsByChainIdAndTokenAddress,
 } from '@metamask/earn-controller';
 import { toHex } from '@metamask/controller-utils';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import BigNumber from 'bignumber.js';
 import BN4 from 'bnjs4';
 import { createSelector } from 'reselect';

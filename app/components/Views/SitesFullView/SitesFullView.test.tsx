@@ -22,18 +22,18 @@ jest.mock('@react-navigation/native', () => {
   const actualNav = jest.requireActual('@react-navigation/native');
   return {
     ...actualNav,
-    useNavigation: () => ({
+    useNavigation: (): { navigate: jest.Mock; goBack: jest.Mock } => ({
       navigate: mockNavigate,
       goBack: mockGoBack,
     }),
-    useRoute: () => ({ params: {} }),
+    useRoute: (): { params: Record<string, unknown> } => ({ params: {} }),
   };
 });
 
 jest.mock('../../../util/theme', () => {
   const { mockTheme } = jest.requireActual('../../../util/theme');
   return {
-    useAppThemeFromContext: () => mockTheme,
+    useAppThemeFromContext: (): unknown => mockTheme,
   };
 });
 
@@ -45,25 +45,20 @@ jest.mock('@metamask/design-system-twrnc-preset', () => {
 
   return {
     Theme,
-    useTailwind: () => tw,
-    useTheme: () => Theme.Light,
+    useTailwind: (): typeof tw => tw,
+    useTheme: (): typeof Theme.Light => Theme.Light,
   };
 });
 
 jest.mock('../../UI/Sites/components/SitesList/SitesList', () => {
   const ReactNative = jest.requireActual('react-native');
-  return jest.fn(({ sites, refreshControl, ListFooterComponent }) => (
+  return jest.fn(({ sites, ListFooterComponent }) => (
     <ReactNative.View testID="sites-list">
       {sites.map((site: SiteData) => (
         <ReactNative.View key={site.id} testID={`site-item-${site.id}`}>
           <ReactNative.Text>{site.name}</ReactNative.Text>
         </ReactNative.View>
       ))}
-      {refreshControl && (
-        <ReactNative.View testID="refresh-control">
-          {refreshControl}
-        </ReactNative.View>
-      )}
       {ListFooterComponent}
     </ReactNative.View>
   ));
@@ -125,7 +120,7 @@ describe('SitesFullView', () => {
     },
   ];
 
-  const setupMockWithSearchFilter = () => {
+  const setupMockWithSearchFilter = (): void => {
     mockUseSitesData.mockImplementation((searchQuery: string) => {
       let filteredSites = mockSites;
 
@@ -200,16 +195,22 @@ describe('SitesFullView', () => {
       expect(skeletons.length).toBe(15);
     });
 
-    it('renders RefreshControl', () => {
+    it('wires pull to refresh on the sites list', () => {
       mockUseSitesData.mockReturnValue({
         sites: mockSites,
         isLoading: false,
         refetch: mockRefetch,
       });
 
-      const { getByTestId } = renderWithProvider(<SitesFullView />);
+      renderWithProvider(<SitesFullView />);
 
-      expect(getByTestId('refresh-control')).toBeOnTheScreen();
+      const SitesListMock = jest.requireMock(
+        '../../UI/Sites/components/SitesList/SitesList',
+      );
+      const sitesListProps = SitesListMock.mock.calls[0][0];
+
+      expect(sitesListProps.refreshing).toBe(false);
+      expect(sitesListProps.onRefresh).toEqual(expect.any(Function));
     });
   });
 
@@ -388,20 +389,64 @@ describe('SitesFullView', () => {
         '../../UI/Sites/components/SitesList/SitesList',
       );
 
-      // Get the refreshControl prop passed to SitesList
       const sitesListProps = SitesListMock.mock.calls[0][0];
-      const refreshControl = sitesListProps.refreshControl;
 
-      expect(refreshControl).toBeDefined();
+      expect(sitesListProps.onRefresh).toEqual(expect.any(Function));
 
       // Simulate refresh by calling onRefresh directly
       await act(async () => {
-        refreshControl.props.onRefresh();
+        sitesListProps.onRefresh();
       });
 
       await waitFor(() => {
         expect(mockRefetch).toHaveBeenCalledTimes(1);
       });
+    });
+
+    it('keeps SitesList mounted with refreshing=true until refetch resolves', async () => {
+      let resolveRefetch!: () => void;
+      const pendingRefetch = new Promise<void>((resolve) => {
+        resolveRefetch = resolve;
+      });
+      mockRefetch.mockReturnValueOnce(pendingRefetch);
+
+      let hookLoading = false;
+      mockUseSitesData.mockImplementation(() => ({
+        sites: mockSites,
+        isLoading: hookLoading,
+        refetch: mockRefetch,
+      }));
+
+      const { getByTestId, queryByTestId, rerender } = renderWithProvider(
+        <SitesFullView />,
+      );
+
+      const SitesListMock = jest.requireMock(
+        '../../UI/Sites/components/SitesList/SitesList',
+      );
+
+      const initialProps = SitesListMock.mock.calls[0][0];
+
+      let refreshPromise!: Promise<void>;
+      act(() => {
+        refreshPromise = initialProps.onRefresh();
+      });
+
+      // Simulate useSitesData setting isLoading=true while refetch is in flight
+      hookLoading = true;
+      rerender(<SitesFullView />);
+
+      expect(getByTestId('sites-list')).toBeOnTheScreen();
+      expect(queryByTestId('site-skeleton')).toBeNull();
+      expect(SitesListMock.mock.lastCall?.[0].refreshing).toBe(true);
+
+      await act(async () => {
+        hookLoading = false;
+        resolveRefetch();
+        await refreshPromise;
+      });
+
+      expect(SitesListMock.mock.lastCall?.[0].refreshing).toBe(false);
     });
   });
 

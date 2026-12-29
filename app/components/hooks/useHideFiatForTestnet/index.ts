@@ -1,5 +1,5 @@
 import { useSelector } from 'react-redux';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import { selectEvmChainId } from '../../../selectors/networkController';
 import { selectShowFiatInTestnets } from '../../../selectors/settings';
 import { TEST_NETWORK_IDS } from '../../../constants/network';

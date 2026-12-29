@@ -11,7 +11,10 @@ import type { Trade } from '@metamask/social-controllers';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { ImpactMoment, playImpact } from '../../../../../util/haptics';
 import TradeRow from './TradeRow';
-import { formatTradeTime } from '../../../../UI/SocialFeed/utils/formatters';
+import {
+  formatTradeDate,
+  formatTradeTime,
+} from '../../../../UI/SocialFeed/utils/formatters';
 
 jest.mock('../../../../../util/haptics', () => ({
   playImpact: jest.fn(),
@@ -79,6 +82,19 @@ describe('TradeRow', () => {
     expect(
       screen.getByText(formatTradeTime(baseTrade.timestamp)),
     ).toBeOnTheScreen();
+  });
+
+  it('renders the full date with the time when showFullDate is set', () => {
+    renderWithProvider(
+      <TradeRow trade={baseTrade} action="opened" showFullDate />,
+    );
+
+    expect(
+      screen.getByText(formatTradeDate(baseTrade.timestamp)),
+    ).toBeOnTheScreen();
+    expect(
+      screen.queryByText(formatTradeTime(baseTrade.timestamp)),
+    ).not.toBeOnTheScreen();
   });
 
   it('renders the avatar image when a real image url is provided', () => {

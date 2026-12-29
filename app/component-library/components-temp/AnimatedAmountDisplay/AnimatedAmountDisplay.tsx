@@ -1,6 +1,7 @@
 import React, { memo, useMemo } from 'react';
 import {
   Animated as RNAnimated,
+  Platform,
   Pressable,
   StyleSheet,
   View,
@@ -56,7 +57,7 @@ export interface AnimatedAmountDisplayProps {
   animated?: boolean;
   color?: TextColor;
   containerStyle?: StyleProp<ViewStyle>;
-  cursor?: false | AnimatedAmountCursorProps;
+  cursor?: boolean | AnimatedAmountCursorProps;
   /** Use native text autosizing for legacy high-precision displays. */
   fitToWidth?: boolean;
   fontFamily?: FontFamily;
@@ -111,18 +112,35 @@ const AnimatedAmountDisplay = ({
       typeof suffix === 'string' ? suffix : ''
     }`;
   const contentAccessible = accessibleProp ?? !onPress;
+  const cursorConfig = typeof cursor === 'object' ? cursor : undefined;
+  const showCursor = Boolean(cursor);
   const cursorAnimated =
-    cursor !== false && cursor.animated !== false && !reduceMotion;
+    showCursor && cursorConfig?.animated !== false && !reduceMotion;
   const cursorOpacity = useBlinkingCursor(cursorAnimated);
+  const fontSize = StyleSheet.flatten(style)?.fontSize;
 
-  const defaultCursorStyle = useMemo(
-    () => ({
+  const defaultCursorStyle = useMemo<ViewStyle>(() => {
+    if (typeof fontSize === 'number') {
+      return {
+        ...styles.cursor,
+        backgroundColor: colors.text.muted,
+        height: Math.round(fontSize * 0.95),
+        transform: [
+          {
+            translateY: Math.round(
+              fontSize * (Platform.OS === 'android' ? 0.02 : -0.04),
+            ),
+          },
+        ],
+      };
+    }
+
+    return {
       ...styles.cursor,
       backgroundColor: colors.text.muted,
       height: 40,
-    }),
-    [colors.text.muted],
-  );
+    };
+  }, [colors.text.muted, fontSize]);
   const cursorOpacityStyle = useMemo(
     () => ({ opacity: cursorAnimated ? cursorOpacity : 1 }),
     [cursorAnimated, cursorOpacity],
@@ -195,10 +213,14 @@ const AnimatedAmountDisplay = ({
         <>
           {renderAffix(prefix)}
           {amount}
-          {cursor !== false ? (
+          {showCursor ? (
             <RNAnimated.View
-              style={[defaultCursorStyle, cursor.style, cursorOpacityStyle]}
-              testID={cursor.testID}
+              style={[
+                defaultCursorStyle,
+                cursorConfig?.style,
+                cursorOpacityStyle,
+              ]}
+              testID={cursorConfig?.testID}
             />
           ) : null}
           {renderAffix(suffix, suffixStyle, suffixColor)}

@@ -1,5 +1,5 @@
 import { PREDICT_MARKET_TYPES } from '../../constants';
-import { PredictErrorCode } from '../../errors';
+import { PredictError, PredictErrorCode } from '../../errors';
 import type {
   PredictAmount,
   PredictDecimal,
@@ -7,9 +7,18 @@ import type {
   PredictFeedId,
   PredictMarketHistoryRange,
 } from '../../types';
-import type { InvariantDisplay } from '../../auth/signing/profileTemplates';
-import type { SignOperationInput } from '../../auth/signing/signOperationTypes';
+import type {
+  SignOperationInput,
+  VenueOperationPreview,
+} from '../../auth/signing/signOperationTypes';
 import { KalshiRemoteAdapter } from './KalshiRemoteAdapter';
+import { VenueProfilePreviewExpiredError } from './signedVenueCall';
+import { VENUE_SIGNING_LANES } from '../../auth/venueProfileContract';
+import {
+  setVenueProfileResolverForTesting,
+  VenueProfileResolver,
+} from '../../auth/venueSigningProfiles';
+import { installVenueProfileFixture } from '../../../../../../tests/helpers/predict/venueProfile';
 
 const USER_APPROVAL = { kind: 'user-approved' as const };
 const REVIEW_DISPLAY = {
@@ -18,8 +27,9 @@ const REVIEW_DISPLAY = {
   payout: '43.00',
   minProceeds: '19.00',
 };
+const REVIEW_PROFILE = { version: 1, sha256: 'sha-1' };
 const reviewOperation = jest.fn<
-  Promise<InvariantDisplay | undefined>,
+  Promise<VenueOperationPreview | undefined>,
   ['order.place', SignOperationInput]
 >();
 
@@ -110,8 +120,12 @@ describe('KalshiRemoteAdapter', () => {
   let approvalGeneration: number | undefined;
 
   beforeEach(() => {
+    installVenueProfileFixture();
     approvalGeneration = 0;
-    reviewOperation.mockReset().mockResolvedValue({ ...REVIEW_DISPLAY });
+    reviewOperation.mockReset().mockResolvedValue({
+      display: { ...REVIEW_DISPLAY },
+      profile: REVIEW_PROFILE,
+    });
     client = createClient();
     adapter = new KalshiRemoteAdapter(client, {
       getApprovalGeneration: () => approvalGeneration,
@@ -132,10 +146,26 @@ describe('KalshiRemoteAdapter', () => {
     };
     client.fetchVenueCatalog.mockResolvedValue(catalog);
 
-    await expect(adapter.marketData.fetchVenueCatalog()).resolves.toEqual(
-      catalog,
-    );
+    await expect(adapter.marketData.fetchVenueCatalog()).resolves.toEqual({
+      ...catalog,
+      screens: [],
+      restrictions: [],
+    });
     expect(client.fetchVenueCatalog).toHaveBeenCalledWith('kalshi', undefined);
+  });
+
+  it('serves the location rules the API catalog lists', async () => {
+    client.fetchVenueCatalog.mockResolvedValue({
+      venueId: 'kalshi',
+      actions: ['buy'],
+      feeds: {},
+      searchSupported: true,
+      restrictions: [{ effect: 'allow', country: 'US' }],
+    });
+
+    await expect(adapter.marketData.fetchVenueCatalog()).resolves.toMatchObject(
+      { restrictions: [{ effect: 'allow', country: 'US' }] },
+    );
   });
 
   it('keeps withdraw when the deployment advertises it', async () => {
@@ -895,7 +925,7 @@ describe('KalshiRemoteAdapter', () => {
     });
     afterEach(() => jest.restoreAllMocks());
 
-    it('sends the sell intent through the transport unchanged', async () => {
+    it('sends the sell intent without the fractional buy opt-in', async () => {
       adapter.trading.invalidatePreviews();
       client.fetchOrderPreview.mockResolvedValue(sellPreviewPayload);
 
@@ -953,7 +983,7 @@ describe('KalshiRemoteAdapter', () => {
       expect(result).toMatchObject({ requestedAmount: '20.00' });
     });
 
-    it('sends the legacy buy wire shape without an action key', async () => {
+    it('opts in to fractional buys without sending an action key', async () => {
       client.fetchOrderPreview.mockResolvedValue(previewPayload);
 
       await adapter.trading.previewOrder(previewParams);
@@ -965,6 +995,7 @@ describe('KalshiRemoteAdapter', () => {
           marketId,
           side: 'yes',
           amount: '20',
+          allowFractionalContracts: true,
           idempotencyKey: previewParams.idempotencyKey,
         },
         undefined,
@@ -1166,7 +1197,7 @@ describe('KalshiRemoteAdapter', () => {
           inputs: expect.objectContaining({
             idempotencyKey: previewParams.idempotencyKey,
           }),
-          values: { count: '40.00', price: '0.4700' },
+          values: { count: '40.81', price: '0.4700' },
           confirmed: true,
         }),
       );
@@ -1215,8 +1246,9 @@ describe('KalshiRemoteAdapter', () => {
             outcome: 'yes',
             amountCents: 2000,
           },
-          values: { count: '40.00', price: '0.4700' },
+          values: { count: '40.81', price: '0.4700' },
           approvalGeneration: 0,
+          profile: REVIEW_PROFILE,
           confirmed: true,
         },
       );
@@ -1231,7 +1263,10 @@ describe('KalshiRemoteAdapter', () => {
       expect(client.commitOrder).not.toHaveBeenCalled();
 
       const display = { ...REVIEW_DISPLAY };
-      reviewOperation.mockResolvedValueOnce(display);
+      reviewOperation.mockResolvedValueOnce({
+        display,
+        profile: REVIEW_PROFILE,
+      });
       const review = await adapter.trading.reviewOrder(
         previewPayload.previewId,
       );
@@ -1254,6 +1289,66 @@ describe('KalshiRemoteAdapter', () => {
       expect(client.commitOrder.mock.calls[0][3]).toMatchObject({
         ...reviewInput,
         confirmed: true,
+      });
+    });
+
+    it('passes the reviewed profile snapshot to the commit signature', async () => {
+      adapter.trading.invalidatePreviews();
+      await adapter.trading.previewOrder(previewParams);
+      await adapter.trading.reviewOrder(previewPayload.previewId);
+      client.commitOrder.mockResolvedValue(receiptPayload);
+
+      await adapter.trading.commitOrder(
+        previewPayload.previewId,
+        USER_APPROVAL,
+      );
+
+      expect(client.commitOrder.mock.calls[0][3]).toMatchObject({
+        profile: REVIEW_PROFILE,
+      });
+    });
+
+    it('maps a changed signing profile to another preview review', async () => {
+      await adapter.trading.previewOrder(previewParams);
+      await adapter.trading.reviewOrder(previewPayload.previewId);
+      client.commitOrder.mockRejectedValue(
+        new VenueProfilePreviewExpiredError(),
+      );
+
+      await expect(
+        adapter.trading.commitOrder(previewPayload.previewId, USER_APPROVAL),
+      ).rejects.toMatchObject({
+        code: PredictErrorCode.PREVIEW_EXPIRED,
+        metadata: { phase: 'commit', requestSent: true, outcome: 'not_placed' },
+      });
+      expect(client.commitOrder).toHaveBeenCalledTimes(1);
+    });
+
+    it('recovers buy sizing after an initially unavailable profile without trusting returned-preview drift', async () => {
+      adapter.trading.invalidatePreviews();
+      setVenueProfileResolverForTesting(
+        new VenueProfileResolver({
+          getPin: () => undefined,
+          profileId: VENUE_SIGNING_LANES.demo.v1ProfileId,
+        }),
+      );
+      const preview = await adapter.trading.previewOrder(previewParams);
+
+      await expect(
+        adapter.trading.reviewOrder(preview.previewId),
+      ).rejects.toMatchObject({ code: PredictErrorCode.VENUE_SIGNING_REFUSED });
+      if (preview.action === 'buy') {
+        preview.estimatedContracts = 999;
+        preview.limitPrice = '0.0100' as PredictDecimal;
+      }
+      installVenueProfileFixture();
+      await adapter.trading.reviewOrder(preview.previewId);
+      client.commitOrder.mockResolvedValue(receiptPayload);
+      await adapter.trading.commitOrder(preview.previewId, USER_APPROVAL);
+
+      expect(client.commitOrder.mock.calls[0][3]).toMatchObject({
+        values: { count: '40.81', price: '0.4700' },
+        profile: REVIEW_PROFILE,
       });
     });
 
@@ -1320,7 +1415,7 @@ describe('KalshiRemoteAdapter', () => {
     });
 
     it('does not expose a review completed after auth generation revocation', async () => {
-      let resolveReview!: (value: InvariantDisplay) => void;
+      let resolveReview!: (value: VenueOperationPreview) => void;
       reviewOperation.mockImplementationOnce(
         () =>
           new Promise((resolve) => {
@@ -1329,7 +1424,7 @@ describe('KalshiRemoteAdapter', () => {
       );
       const reviewing = adapter.trading.reviewOrder(previewPayload.previewId);
       approvalGeneration = 1;
-      resolveReview(REVIEW_DISPLAY);
+      resolveReview({ display: REVIEW_DISPLAY, profile: REVIEW_PROFILE });
       await expect(reviewing).rejects.toMatchObject({
         code: PredictErrorCode.UNAUTHENTICATED,
       });
@@ -1427,6 +1522,7 @@ describe('KalshiRemoteAdapter', () => {
           },
           values: { count: '70.00', price: '0.4000' },
           approvalGeneration: 0,
+          profile: REVIEW_PROFILE,
           confirmed: true,
         },
       );
@@ -1469,7 +1565,7 @@ describe('KalshiRemoteAdapter', () => {
         undefined,
         expect.objectContaining({
           inputs: expect.objectContaining({ marketId, amountCents: 2000 }),
-          values: { count: '40.00', price: '0.4700' },
+          values: { count: '40.81', price: '0.4700' },
           confirmed: true,
         }),
       );
@@ -1504,8 +1600,6 @@ describe('KalshiRemoteAdapter', () => {
           status: 404,
           bodyCode: 'operation_not_found',
           phase: 'observe',
-          mutationRelay: 'not_a_mutation',
-          operationOutcome: 'unknown',
         },
       });
     });
@@ -1882,8 +1976,8 @@ describe('KalshiRemoteAdapter', () => {
         code: PredictErrorCode.VENUE_UNAVAILABLE,
         metadata: {
           phase: 'commit',
-          // The admin request may have reached Kalshi before it faulted.
-          mutationRelay: 'unknown',
+          // No outcome in the body: the admin request may have reached Kalshi.
+          outcome: 'unknown',
         },
       });
     });
@@ -1924,21 +2018,22 @@ describe('KalshiRemoteAdapter', () => {
       ).rejects.toBe(abortError);
     });
 
-    it('never calls a failed withdrawal observation a mutation-free read', async () => {
+    it('never carries a commit outcome on a failed withdrawal observation', async () => {
+      // The GET replays the stored submission before it answers, so even a
+      // not_placed body cannot speak for that submission.
       client.observeWithdraw.mockRejectedValue(
-        new PredictHttpError(503, 'venue_unavailable'),
+        new PredictHttpError(503, 'venue_unavailable', undefined, 'not_placed'),
       );
 
-      await expect(
-        adapter.funding.observeWithdraw(withdrawPreviewId),
-      ).rejects.toMatchObject({
+      const error = await adapter.funding
+        .observeWithdraw(withdrawPreviewId)
+        .catch((caught: unknown) => caught);
+
+      expect(error).toMatchObject({
         code: PredictErrorCode.VENUE_UNAVAILABLE,
-        metadata: {
-          phase: 'observe',
-          // The GET replays the stored submission before it answers.
-          mutationRelay: 'unknown',
-        },
+        metadata: { phase: 'observe' },
       });
+      expect((error as PredictError).metadata).not.toHaveProperty('outcome');
     });
   });
 });

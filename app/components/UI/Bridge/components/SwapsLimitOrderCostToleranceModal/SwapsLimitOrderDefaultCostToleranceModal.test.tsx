@@ -132,7 +132,7 @@ describe('SwapsLimitOrderDefaultCostToleranceModal', () => {
   it('preselects the default cost tolerance when no cost tolerance is stored', () => {
     const { getByText } = render(<SwapsLimitOrderDefaultCostToleranceModal />);
 
-    fireEvent.press(getByText(strings('bridge.submit')));
+    fireEvent.press(getByText(strings('bridge.confirm')));
 
     expect(mockDispatch).toHaveBeenCalledWith(setLimitOrderCostTolerance('3'));
   });
@@ -141,7 +141,7 @@ describe('SwapsLimitOrderDefaultCostToleranceModal', () => {
     mockCostTolerance(undefined, '0.5');
     const { getByText } = render(<SwapsLimitOrderDefaultCostToleranceModal />);
 
-    fireEvent.press(getByText(strings('bridge.submit')));
+    fireEvent.press(getByText(strings('bridge.confirm')));
 
     expect(mockDispatch).toHaveBeenCalledWith(
       setLimitOrderCostTolerance('0.5'),
@@ -156,7 +156,7 @@ describe('SwapsLimitOrderDefaultCostToleranceModal', () => {
     fireEvent.press(
       getByTestId(SwapsLimitOrderCostToleranceModalSelectorsIDs.OPTION('0.5')),
     );
-    fireEvent.press(getByText(strings('bridge.submit')));
+    fireEvent.press(getByText(strings('bridge.confirm')));
 
     expect(mockDispatch).toHaveBeenCalledWith(
       setLimitOrderCostTolerance('0.5'),
@@ -168,7 +168,7 @@ describe('SwapsLimitOrderDefaultCostToleranceModal', () => {
 
     const { getByText } = render(<SwapsLimitOrderDefaultCostToleranceModal />);
 
-    fireEvent.press(getByText(strings('bridge.submit')));
+    fireEvent.press(getByText(strings('bridge.confirm')));
 
     expect(mockDispatch).toHaveBeenCalledWith(setLimitOrderCostTolerance('3'));
   });
@@ -178,7 +178,7 @@ describe('SwapsLimitOrderDefaultCostToleranceModal', () => {
 
     const { getByText } = render(<SwapsLimitOrderDefaultCostToleranceModal />);
 
-    fireEvent.press(getByText(strings('bridge.submit')));
+    fireEvent.press(getByText(strings('bridge.confirm')));
 
     expect(mockDispatch).toHaveBeenCalledWith(
       setLimitOrderCostTolerance('1.25'),

@@ -1,6 +1,6 @@
 import useIntentAmount from './useIntentAmount';
 import type { RampSDK } from '../sdk';
-import type { CryptoCurrency, FiatCurrency } from '@consensys/on-ramp-sdk';
+import type { CryptoCurrency, FiatCurrency } from '@metamask/money-mvmt-sdk';
 import { renderHook } from '@testing-library/react-native';
 
 const mockCryptoCurrenciesData = [

@@ -20,10 +20,20 @@ Pro membership is a fee-waiver benefit, not a client-side permission system.
 
 ## Feature flag
 
-The waiver is gated by the version-gated remote flag
-`predictSubscriptionFeeWaiverEnabled` (`{ enabled, minimumVersion }`). It is
-resolved as `isMembershipFeeWaiverEnabled` in `resolvePredictFeatureFlags` and
-defaults to off when missing, malformed, or below the minimum version.
+The waiver is gated by the remote flag `predictSubscriptionFeeWaiverEnabled`.
+The flag may arrive in any of three shapes:
+
+- a plain boolean (`true` or `false`);
+- an object with a boolean `enabled` field, for example `{ enabled: true }`;
+- a progressive-rollout wrapper that holds that object, for example
+  `{ name: 'rollout', value: { enabled: true } }`.
+
+`resolvePredictFeatureFlags` reads the flag with `resolveBooleanFlag` and
+exposes the result as `isMembershipFeeWaiverEnabled`. A plain boolean is used
+as delivered. An object uses its `enabled` value. The flag defaults to off
+when the value is missing or malformed, such as a string or an object whose
+`enabled` is not a boolean. No version gate applies to this flag;
+`minimumVersion` is not checked.
 
 When the flag is off, `PredictController` does not call
 `SubscriptionController:getBenefits` and every order uses standard fees.

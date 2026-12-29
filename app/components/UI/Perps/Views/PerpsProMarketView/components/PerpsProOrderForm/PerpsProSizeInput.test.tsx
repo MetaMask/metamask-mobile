@@ -399,7 +399,7 @@ describe('PerpsProSizeInput', () => {
       height: 78,
     });
     expect(screen.getByTestId(ids.SIZE_INPUT)).toHaveProp(
-      'twClassName',
+      'className',
       expect.stringContaining('h-8'),
     );
     expect(screen.getByTestId(ids.SIZE_INPUT)).toHaveProp(
@@ -428,6 +428,22 @@ describe('PerpsProSizeInput', () => {
       paddingLeft: 12,
       paddingRight: 12,
     });
+  });
+
+  it('keeps size editable when only the slider is unavailable', () => {
+    const onChangeText = jest.fn();
+    renderInput({
+      sizeSlider: createSizeSlider({ disabled: true, maximumValue: 0 }),
+      onChangeText,
+    });
+
+    fireEvent.changeText(screen.getByTestId(ids.SIZE_INPUT), '125');
+
+    expect(onChangeText).toHaveBeenCalledWith('125');
+    expect(screen.UNSAFE_getByType(host('PerpsSlider'))).toHaveProp(
+      'disabled',
+      true,
+    );
   });
 
   it('passes the amount-domain slider model to PerpsSlider', () => {

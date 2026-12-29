@@ -97,6 +97,25 @@ jest.mock('./Perps/usePerpsDetailsItem', () => ({
   })),
 }));
 
+// The perps connection provider polls the singleton every 100 ms; the dispatch
+// tests only care whether it is mounted, so it records its mount instead.
+const mockPerpsConnectionProvider = jest.fn(
+  ({ children }: { children: React.ReactNode }) => <>{children}</>,
+);
+const mockPerpsStreamProvider = jest.fn(
+  ({ children }: { children: React.ReactNode }) => <>{children}</>,
+);
+
+jest.mock('../../../UI/Perps/providers/PerpsConnectionProvider', () => ({
+  PerpsConnectionProvider: ({ children }: { children: React.ReactNode }) =>
+    mockPerpsConnectionProvider({ children }),
+}));
+
+jest.mock('../../../UI/Perps/providers/PerpsStreamManager', () => ({
+  PerpsStreamProvider: ({ children }: { children: React.ReactNode }) =>
+    mockPerpsStreamProvider({ children }),
+}));
+
 const RAMP_DETAILS_STUB_TEST_ID = 'ramp-details-stub';
 jest.mock('./Ramps/RampDetails', () => {
   const actual = jest.requireActual('./Ramps/RampDetails');
@@ -308,6 +327,21 @@ const claimMusdBonusItem: ActivityListItem = {
   },
 } as ActivityListItem;
 
+const perpsFundsItem: ActivityListItem = {
+  type: 'perpsAddFunds',
+  chainId: 'eip155:42161',
+  status: 'success',
+  timestamp: 1,
+  hash: '0xperps',
+  data: {
+    token: {
+      amount: '100',
+      symbol: 'USDC',
+      direction: 'in',
+    },
+  },
+} as ActivityListItem;
+
 const depositItem: ActivityListItem = {
   type: 'deposit',
   chainId: 'eip155:1',
@@ -391,9 +425,27 @@ const smartAccountUpgradeItem: ActivityListItem = {
 } as ActivityListItem;
 
 describe('TemplateLoader', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
   it('renders nothing when there is no item', () => {
     const { toJSON } = renderWithProvider(<TemplateLoader item={undefined} />);
     expect(toJSON()).toBeNull();
+  });
+
+  it('does not mount the Perps providers for a non-perps row', () => {
+    renderWithProvider(<TemplateLoader item={sendItem} />);
+
+    expect(mockPerpsConnectionProvider).not.toHaveBeenCalled();
+    expect(mockPerpsStreamProvider).not.toHaveBeenCalled();
+  });
+
+  it('mounts the Perps providers around a perps row', () => {
+    renderWithProvider(<TemplateLoader item={perpsFundsItem} />);
+
+    expect(mockPerpsConnectionProvider).toHaveBeenCalled();
+    expect(mockPerpsStreamProvider).toHaveBeenCalled();
   });
 
   it('renders the SendDetails template (with total row) for send/receive', () => {
@@ -427,22 +479,8 @@ describe('TemplateLoader', () => {
   });
 
   it('renders the PerpsDetails template for perps activity', () => {
-    const perpsItem: ActivityListItem = {
-      type: 'perpsAddFunds',
-      chainId: 'eip155:42161',
-      status: 'success',
-      timestamp: 1,
-      hash: '0xperps',
-      data: {
-        token: {
-          amount: '100',
-          symbol: 'USDC',
-          direction: 'in',
-        },
-      },
-    } as ActivityListItem;
     const { getByTestId, queryByTestId } = renderWithProvider(
-      <TemplateLoader item={perpsItem} />,
+      <TemplateLoader item={perpsFundsItem} />,
     );
 
     expect(

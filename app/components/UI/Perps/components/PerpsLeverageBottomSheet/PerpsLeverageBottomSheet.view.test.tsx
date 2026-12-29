@@ -11,9 +11,9 @@ import { describeForPlatforms } from '../../../../../../tests/component-view/pla
 import { createLongPositionForViews } from '../../../../../../tests/component-view/fixtures/perpsViewFixtures';
 import {
   openMarginModeSheet,
-  resetMarginModeControllerMocks,
   selectCrossMarginMode,
 } from '../../../../../../tests/component-view/helpers/perpsMarginModeTestHelpers';
+import { resetMarginModeControllerMocks } from '../../__mocks__/perpsViewControllerMocks';
 import { strings } from '../../../../../../locales/i18n';
 import {
   getPerpsLeveragePickerItemTestId,
@@ -30,12 +30,10 @@ describeForPlatforms('PerpsLeverageBottomSheet Cross margin', () => {
     renderPerpsCrossMarginOrderFormPanel();
     await screen.findByTestId(formIds.LEVERAGE_BUTTON);
     fireEvent.press(screen.getByTestId(formIds.LEVERAGE_BUTTON));
-    await waitFor(
-      () =>
-        expect(
-          screen.getByTestId(leverageIds.LIQUIDATION_PRICE_VALUE),
-        ).not.toHaveTextContent('--'),
-      { timeout: 5000 },
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(leverageIds.LIQUIDATION_PRICE_VALUE),
+      ).not.toHaveTextContent('--'),
     );
     expect(
       screen.getByTestId(leverageIds.LIQUIDATION_DISTANCE_VALUE),

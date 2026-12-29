@@ -1,4 +1,5 @@
 import Logger from '../../util/Logger';
+import AppConstants from '../AppConstants';
 import TransactionTypes from '../TransactionTypes';
 import Engine from '../Engine';
 import {
@@ -10,7 +11,6 @@ import {
 } from '@metamask/chain-agnostic-permission';
 import {
   Caveat,
-  PermissionDoesNotExistError,
   PermissionSubjectEntry,
   ValidPermission,
 } from '@metamask/permission-controller';
@@ -29,7 +29,9 @@ import {
   getPermittedCaipChainIds,
   removePermittedChain,
 } from '.';
-import { CaipAccountId, CaipChainId, Hex, Json } from '@metamask/utils';
+import { CaipAccountId, CaipChainId } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
+import { Json } from '@metamask/type-utils';
 
 jest.mock('../../util/Logger', () => ({
   log: jest.fn(),
@@ -467,24 +469,10 @@ describe('Permission Utility Functions', () => {
     });
 
     it('should return undefined when permission does not exist', () => {
-      mockGetCaveat.mockImplementation(() => {
-        throw new PermissionDoesNotExistError(
-          'Permission does not exist',
-          Caip25EndowmentPermissionName,
-        );
-      });
+      mockGetCaveat.mockReturnValue(undefined);
 
       const result = getCaip25Caveat('https://example.com');
       expect(result).toBeUndefined();
-    });
-
-    it('should throw error for other errors', () => {
-      const error = new Error('Some other error');
-      mockGetCaveat.mockImplementation(() => {
-        throw error;
-      });
-
-      expect(() => getCaip25Caveat('https://example.com')).toThrow(error);
     });
   });
 
@@ -1056,6 +1044,32 @@ describe('Permission Utility Functions', () => {
       expect(result).toEqual(['0x123']);
     });
 
+    it('returns no accounts for the in-app browser placeholder origin', () => {
+      mockGetCaveat.mockReturnValue({
+        type: Caip25CaveatType,
+        value: {
+          optionalScopes: {
+            'eip155:1': { accounts: ['eip155:1:0x123'] },
+          },
+          requiredScopes: {},
+          isMultichainOrigin: false,
+          sessionProperties: {},
+        },
+      });
+      mockIsUnlocked.mockReturnValue(true);
+      (getEthAccounts as jest.Mock).mockReturnValue(['0x123']);
+
+      expect(
+        getPermittedAccounts(AppConstants.DEEPLINKS.ORIGIN_IN_APP_BROWSER),
+      ).toEqual([]);
+      expect(
+        getPermittedAccounts(AppConstants.DEEPLINKS.ORIGIN_IN_APP_BROWSER, {
+          scope: 'eip155:1',
+        }),
+      ).toEqual([]);
+      expect(mockGetCaveat).not.toHaveBeenCalled();
+    });
+
     it('should return permitted accounts for external origins when wallet is unlocked', () => {
       const mockCaveat = {
         type: Caip25CaveatType,
@@ -1136,24 +1150,10 @@ describe('Permission Utility Functions', () => {
     });
 
     it('should return empty array when permission does not exist', () => {
-      mockGetCaveat.mockImplementation(() => {
-        throw new PermissionDoesNotExistError(
-          'Permission does not exist',
-          Caip25EndowmentPermissionName,
-        );
-      });
+      mockGetCaveat.mockReturnValue(undefined);
 
       const result = getPermittedAccounts('https://example.com');
       expect(result).toEqual([]);
-    });
-
-    it('should throw error for other errors', () => {
-      const error = new Error('Some other error');
-      mockGetCaveat.mockImplementation(() => {
-        throw error;
-      });
-
-      expect(() => getPermittedAccounts('https://example.com')).toThrow(error);
     });
   });
 

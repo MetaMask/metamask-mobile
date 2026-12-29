@@ -7,6 +7,7 @@ import { useShouldRenderMaxOption } from '../../hooks/useShouldRenderMaxOption';
 import { BridgeToken } from '../../types';
 import { BigNumber } from 'bignumber.js';
 import Engine from '../../../../../core/Engine';
+import { playSelection } from '../../../../../util/haptics';
 
 const QUICK_PICK_ACTIONS = [25, 50, 75, 'MAX'] as const;
 const QUICK_PICK_ACTIONS_WITHOUT_MAX = [25, 50, 75, 90] as const;
@@ -52,12 +53,14 @@ export const GaslessQuickPickOptions = ({
       const balance = new BigNumber(tokenBalance);
       const amount = balance
         .multipliedBy(percentage / 100)
-        .decimalPlaces(token?.decimals ?? 18, BigNumber.ROUND_DOWN);
+        .decimalPlaces(token?.decimals ?? 18, BigNumber.ROUND_DOWN)
+        .toFixed();
 
-      onAmountSelect(amount.toString());
+      playSelection().catch(() => undefined);
+      onAmountSelect(amount);
 
       const preset = `${percentage}%`;
-      trackInputAmountChange({ inputValue: amount.toString(), preset });
+      trackInputAmountChange({ inputValue: amount, preset });
     },
     [tokenBalance, token?.decimals, onAmountSelect, trackInputAmountChange],
   );

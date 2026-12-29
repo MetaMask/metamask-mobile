@@ -1,5 +1,7 @@
 # E2E Testing Architecture and Framework
 
+> Bugbot reviews with a condensed copy of these rules in [`tests/.cursor/BUGBOT.md`](../.cursor/BUGBOT.md). When you change a rule here, update that copy in the same PR.
+
 > **⚠️ ESSENTIAL:** Read [E2E Testing Overview](../../docs/readme/e2e-testing.md) for complete setup guide
 
 - [E2E Framework Structure](#e2e-framework-structure)
@@ -84,7 +86,7 @@ await withFixtures(
 - Include `description` parameters in ALL assertions and gestures
 - Control application state programmatically via fixtures, not UI
 - Use proper element state configuration (visibility, enabled, stability)
-- Handle expected failures with try/catch, not broad timeouts
+- Do not use `try`/`catch` in page object methods; let `Assertions` and `Gestures` fail, or use `Utilities.executeWithRetry` for taps that sometimes do not register
 
 **API Mocking (ESSENTIAL):**
 
@@ -108,19 +110,19 @@ We need this shim mechanism because some app dependencies patch CommonJS package
 
 ```typescript
 // Default behavior (recommended for most cases)
-await Gestures.tap(button, { description: 'tap button' });
+await Gestures.tap(button, { elemDescription: 'tap button' });
 // checkVisibility: true, checkEnabled: true, checkStability: false
 
 // For animated elements
 await Gestures.tap(animatedButton, {
   checkStability: true,
-  description: 'tap animated button',
+  elemDescription: 'tap animated button',
 });
 
 // For loading/disabled elements
 await Gestures.tap(loadingButton, {
   checkEnabled: false,
-  description: 'tap loading button',
+  elemDescription: 'tap loading button',
 });
 ```
 
@@ -138,37 +140,35 @@ await Gestures.tap(loadingButton, {
 **Basic E2E Test Structure:**
 
 ```typescript
-import { SmokeE2E } from '../../tags';
-import { loginToApp } from '../../tests/flows/wallet.flow';
-import { withFixtures } from '../../framework/fixtures/FixtureHelper';
-import FixtureBuilder from '../../framework/fixtures/FixtureBuilder';
-import WalletView from '../../pages/wallet/WalletView';
-import Assertions from '../../framework/Assertions';
+import { test as appiumTest } from '../../framework/fixtures/playwright/index.js';
+import { SmokeAccounts } from '../../tags.js';
+import { withFixtures } from '../../framework/fixtures/FixtureHelper.js';
+import FixtureBuilder from '../../framework/fixtures/FixtureBuilder.js';
+import { Assertions } from '../../framework/index.js';
+import { loginToAppPlaywright } from '../../flows/wallet.flow.js';
+import WalletView from '../../page-objects/wallet/WalletView.js';
 
-describe(SmokeE2E('Feature Name'), () => {
-  beforeAll(async () => {
-    jest.setTimeout(150000);
-  });
+appiumTest.describe(SmokeAccounts('Feature Name'), () => {
+  appiumTest(
+    'shows the wallet after login',
+    async ({ driver: _driver, currentDeviceDetails }) => {
+      await withFixtures(
+        {
+          fixture: new FixtureBuilder().build(),
+          restartDevice: true,
+          currentDeviceDetails,
+        },
+        async () => {
+          await loginToAppPlaywright({ scenarioType: 'e2e' });
 
-  it('performs expected behavior', async () => {
-    await withFixtures(
-      {
-        fixture: new FixtureBuilder().build(),
-        restartDevice: true,
-      },
-      async () => {
-        await loginToApp();
-
-        // Use page object methods, never direct selectors
-        await WalletView.tapSendButton();
-
-        // Use framework assertions with descriptions
-        await Assertions.expectElementToBeVisible(WalletView.sendButton, {
-          description: 'send button should be visible',
-        });
-      },
-    );
-  });
+          // Use page object getters and methods, never direct selectors
+          await Assertions.expectElementToBeVisible(WalletView.container, {
+            description: 'wallet should be visible',
+          });
+        },
+      );
+    },
+  );
 });
 ```
 
@@ -177,12 +177,12 @@ describe(SmokeE2E('Feature Name'), () => {
 ```typescript
 import { Mockttp } from 'mockttp';
 import { setupRemoteFeatureFlagsMock } from '../../api-mocking/helpers/remoteFeatureFlagsHelper';
-import { confirmationsRedesignedFeatureFlags } from '../../api-mocking/mock-responses/feature-flags-mocks';
+import { confirmationFeatureFlags } from '../../api-mocking/mock-responses/feature-flags-mocks';
 
 const testSpecificMock = async (mockServer: Mockttp) => {
   await setupRemoteFeatureFlagsMock(
     mockServer,
-    Object.assign({}, ...confirmationsRedesignedFeatureFlags),
+    Object.assign({}, ...confirmationFeatureFlags),
   );
 };
 
@@ -215,11 +215,8 @@ new FixtureBuilder()
   .withPermissionControllerConnectedToTestDapp(buildPermissions(['0x539']))
   .build();
 
-// With tokens and contacts
-new FixtureBuilder()
-  .withAddressBookControllerContactBob()
-  .withTokensControllerERC20()
-  .build();
+// With tokens
+new FixtureBuilder().withTokens([testToken]).build();
 ```
 
 **Page Object Implementation Example:**
@@ -239,7 +236,7 @@ class WalletView {
 
   async tapSendButton(): Promise<void> {
     await Gestures.tap(this.sendButton, {
-      description: 'tap send button',
+      elemDescription: 'tap send button',
     });
   }
 
@@ -295,7 +292,7 @@ await Assertions.expectElementToBeVisible(element, {
 });
 
 // DO: Use modern framework methods
-await Gestures.tap(button, { description: 'tap submit button' });
+await Gestures.tap(button, { elemDescription: 'tap submit button' });
 
 // DO: Use Page Object methods
 await WalletView.tapSendButton();
@@ -322,7 +319,7 @@ await Utilities.executeWithRetry(
 - [ ] No fixed delays (`setTimeout` / bare `sleep`) when waiting for UI — use Assertions instead
 - [ ] No deprecated methods (check `@deprecated` tags)
 - [ ] All assertions have descriptive `description` parameters
-- [ ] All gestures have descriptive `description` parameters
+- [ ] All gestures have descriptive `elemDescription` parameters
 - [ ] Page Object pattern used (no direct selectors in tests)
 - [ ] Element selectors defined in page objects or selector files
 - [ ] Appropriate timeouts for operations (not magic numbers)
@@ -336,6 +333,6 @@ await Utilities.executeWithRetry(
 | Tool                      | Type              | Current use          | When to use                                                                                                         | Notes and Limitations                                                                                                                                                                                                              |
 | ------------------------- | ----------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Component View Tests      | White box testing | UI integration tests | - When following a full user flow is not needed <br> - When we want to test individual component and view rendering | - Does **not** require builds <br> - Low cost (faster runtime) <br> - Fast feedback loop                                                                                                                                           |
-| Appium smoke (Playwright) | Black box testing | E2E                  | - Smoke / user-flow coverage <br> - PR and CI smoke (`tests/smoke-appium/`)                                         | - Uses `main-e2e` builds and Playwright fixture <br> - See [appium-smoke-testing.md](./appium-smoke-testing.md) <br> - Page objects use `Gestures` / `Assertions` / `Matchers`                                    |
+| Appium smoke (Playwright) | Black box testing | E2E                  | - Smoke / user-flow coverage <br> - PR and CI smoke (`tests/smoke-appium/`)                                         | - Uses `main-e2e` builds and Playwright fixture <br> - See [appium-smoke-testing.md](./appium-smoke-testing.md) <br> - Page objects use `Gestures` / `Assertions` / `Matchers`                                                     |
 | Maestro                   | Black box testing | TBD                  | TBD                                                                                                                 | - **Still in experimentation phase (!)** <br> - Struggles with deeply nested elements <br> - YAML based spec files <br> - Allows runs with local builds <br> - Can run on real devices (cloud) but can't be used with real devices |
 | Appium (WDIO / cloud)     | Black box testing | Performance tests    | - When we want to test user flows as an end user <br> - When we want to measure and report performance stats        | - High cost <br> - Struggles with deeply nested elements <br> - Uses a cloud provider for real device testing <br> - Separate from Appium smoke / Playwright path                                                                  |

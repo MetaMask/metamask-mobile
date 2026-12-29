@@ -38,7 +38,7 @@ const WhatsHappeningExpandedCardSkeleton: React.FC<
     >
       <Box
         flexDirection={BoxFlexDirection.Column}
-        twClassName="rounded-2xl bg-background-muted overflow-hidden flex-1 mt-4"
+        className="mt-4 flex-1 overflow-hidden rounded-2xl bg-background-muted"
       >
         <WhatsHappeningSkeletonShimmer>
           <View>

@@ -37,10 +37,12 @@ const PERPS_WITHDRAW_HOLDINGS: TokenHolding[] = [
 
 appiumTest.describe(SmokeConfirmations('MM Pay - Perps withdraw'), () => {
   // Multi-step CI path (Trade→Perps, pay picker, keypad, confirm, wallet
-  // settle, Activity) finishes in ~174–240s when it passes, and main kills it
-  // at 250s. 300s matches the other Perps pay specs (perps-deposit,
-  // perps-withdraw-to-money-account, predict-withdraw-to-money-account).
-  appiumTest.describe.configure({ timeout: 300_000 });
+  // settle, Activity). Passing CI runs take ~270s (p90 ~295s): 3 emulators
+  // share one runner and UiAutomator2 calls stall under that contention, so
+  // 300s left no headroom. 420s matches the other Perps pay specs
+  // (perps-deposit, perps-withdraw-to-money-account,
+  // predict-withdraw-to-money-account).
+  appiumTest.describe.configure({ timeout: 420_000 });
 
   appiumTest(
     'withdraws Perps balance to Arbitrum ETH',

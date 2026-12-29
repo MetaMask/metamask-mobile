@@ -63,6 +63,23 @@ class PredictPositions {
       },
     );
   }
+
+  /**
+   * Opens market details for an open position by title text. Prefer this over
+   * wallet-home `scrollAndTapPredictionsPosition` — homepage position rows sit
+   * below the short scroll budget on Android (MMQA-2676 family).
+   */
+  async tapOpenPositionByName(
+    positionName: string,
+    options: { timeout?: number } = {},
+  ): Promise<void> {
+    const timeout = options.timeout ?? resolveE2EWaitTimeoutMs(20_000);
+    await Gestures.waitAndTap(Matchers.getElementByText(positionName), {
+      elemDescription: `Predict Positions open position: ${positionName}`,
+      timeout,
+      waitForInteractive: true,
+    });
+  }
 }
 
 export default new PredictPositions();

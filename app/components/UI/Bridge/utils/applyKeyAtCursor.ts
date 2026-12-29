@@ -92,7 +92,13 @@ export const applyKeyAtCursor = ({
   }
 
   if (pressedKey === Keys.Period) {
-    if (decimals === 0 || normalizedCurrentValue.includes('.')) {
+    const fractionLength =
+      normalizedCurrentValue.length - boundedCursorPosition;
+    if (
+      decimals === 0 ||
+      normalizedCurrentValue.includes('.') ||
+      fractionLength > decimals
+    ) {
       return {
         value: normalizedCurrentValue,
         cursorPosition: boundedCursorPosition,

@@ -5,8 +5,12 @@ import { useSelector } from 'react-redux';
 import { MULTICHAIN_NETWORK_DECIMAL_PLACES } from '@metamask/multichain-network-controller';
 import type { CaipChainId } from '@metamask/utils';
 import { ChainId } from '@metamask/stake-sdk';
-import I18n, { strings } from '../../../../../locales/i18n';
-import { getLocaleLanguageCode } from '../../../../components/hooks/useFormatters';
+import { strings } from '../../../../../locales/i18n';
+import {
+  getAppLocale,
+  getFormatters,
+  getLocaleLanguageCode,
+} from '../../../../components/hooks/useFormatters';
 import useTronStakingRewardsSummary from '../../Earn/components/Tron/TronStakingRewardsRows/useTronStakingRewardsSummary';
 import type { TronClaimableRewardsRowProps } from '../../Earn/components/Tron/TronStakingRewardsRows/TronClaimableRewardsRow';
 import type { TronEstimatedAnnualRewardsRowProps } from '../../Earn/components/Tron/TronStakingRewardsRows/TronEstimatedAnnualRewardsRow';
@@ -146,7 +150,7 @@ const useTronAssetOverviewSection = ({
   } = useTronStakingRewardsSummary({
     tokenAddress,
   });
-  const appLocale = I18n.locale;
+  const appLocale = getAppLocale();
   const localeLanguageCode = getLocaleLanguageCode();
 
   return useMemo(() => {
@@ -201,13 +205,12 @@ const useTronAssetOverviewSection = ({
               .multipliedBy(new BigNumber(apyDecimal as string).dividedBy(100))
               .decimalPlaces(3, BigNumber.ROUND_HALF_UP);
             const estimatedTrxNum = rewardRounded.toNumber();
-            const formattedEstimatedTrx = `${estimatedTrxNum.toLocaleString(
+            const formattedEstimatedTrx = `${getFormatters(
               appLocale,
-              {
-                minimumFractionDigits: 3,
-                maximumFractionDigits: 3,
-              },
-            )} TRX`;
+            ).formatNumber(estimatedTrxNum, {
+              minimumFractionDigits: 3,
+              maximumFractionDigits: 3,
+            })} TRX`;
             const estimatedFiatNum =
               fiatRate != null ? estimatedTrxNum * fiatRate : null;
             const formattedEstimatedFiat =

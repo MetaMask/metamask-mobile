@@ -4,6 +4,7 @@ import {
   type MessengerEvents,
 } from '@metamask/messenger';
 import type { MoneyAccountLifecycleControllerMessenger } from '@metamask/money-account-lifecycle-controller';
+import type { MoneyAccountPlusPayerMigratorMessenger } from '@metamask/subscription-controller';
 import type { RootMessenger } from '../types';
 
 /**
@@ -32,21 +33,48 @@ export function getMoneyAccountLifecycleControllerMessenger(
       'MoneyAccountController:createMoneyAccount',
       'MoneyAccountController:getMoneyAccount',
       'MoneyAccountController:setDefaultMoneyAccount',
-      'MoneyAccountUpgradeController:getRegistrationStatus',
       'MoneyAccountUpgradeController:registerMigrationIntents',
       'MoneyAccountUpgradeController:upgradeAccount',
       'MoneyAccountUpgradeController:upgradeSuccessorAccount',
       'RemoteFeatureFlagController:getState',
-      'SubscriptionController:getPricing',
-      'SubscriptionController:getSubscriptions',
-      'SubscriptionController:updatePaymentMethod',
-      'SubscriptionDelegationService:prepareDelegation',
     ],
     events: [
       'KeyringController:stateChange',
       'MoneyAccountController:stateChange',
       'RemoteFeatureFlagController:stateChange',
     ],
+    messenger,
+  });
+  return messenger;
+}
+
+/**
+ * Get a messenger restricted to the actions that the Money Account Plus payer
+ * binding migrator needs during controller initialization.
+ *
+ * @param rootMessenger - The root messenger to restrict.
+ * @returns The restricted init messenger for the payer migrator.
+ */
+export function getMoneyAccountLifecycleControllerInitMessenger(
+  rootMessenger: RootMessenger<
+    MessengerActions<MoneyAccountPlusPayerMigratorMessenger>,
+    MessengerEvents<MoneyAccountPlusPayerMigratorMessenger>
+  >,
+): MoneyAccountPlusPayerMigratorMessenger {
+  const messenger: MoneyAccountPlusPayerMigratorMessenger = new Messenger({
+    namespace: 'MoneyAccountPlusPayerMigrator',
+    parent: rootMessenger,
+  });
+  rootMessenger.delegate({
+    actions: [
+      'ChompApiService:getDerivedIdentityByAddress',
+      'SubscriptionController:getPricing',
+      'SubscriptionController:getState',
+      'SubscriptionController:getSubscriptions',
+      'SubscriptionController:replacePaymentMethod',
+      'SubscriptionDelegationService:prepareDelegation',
+    ],
+    events: [],
     messenger,
   });
   return messenger;

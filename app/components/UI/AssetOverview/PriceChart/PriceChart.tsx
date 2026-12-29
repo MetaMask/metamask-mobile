@@ -30,6 +30,12 @@ import styleSheet from './PriceChart.styles';
 import PriceChartContext from './PriceChart.context';
 import NoDataOverlay from '../NoDataOverlay/NoDataOverlay';
 import ChartLineSkeleton from '../../Charts/ChartLineSkeleton';
+import {
+  LineChartAvatarMarkers,
+  useLineChartMarkerTap,
+  type LineChartAvatarMarkersProps,
+  type LineChartMarkerTap,
+} from '../../Charts/socialMarkers/LineChartAvatarMarkers';
 
 interface LineProps {
   line: string;
@@ -77,6 +83,8 @@ export function findNearestIndex(
 interface ChartPanHandlers {
   updatePosition: (pixelX: number) => void;
   setIsChartBeingTouched: (isTouched: boolean) => void;
+  /** Avatar marker tap-vs-scrub gate; absent when no markers are shown. */
+  markerTap?: Pick<LineChartMarkerTap, 'gate' | 'release'>;
 }
 
 interface ChartPanResponder {
@@ -97,11 +105,22 @@ const createChartPanResponder = (): ChartPanResponder => {
     onMoveShouldSetPanResponderCapture: () => true,
     onPanResponderTerminationRequest: () => true,
     onPanResponderGrant: (evt: GestureResponderEvent) => {
-      prevTouch.x = evt.nativeEvent.locationX;
-      prevTouch.y = evt.nativeEvent.locationY;
-      handlers.updatePosition(evt.nativeEvent.locationX);
+      const { locationX, locationY } = evt.nativeEvent;
+      prevTouch.x = locationX;
+      prevTouch.y = locationY;
+      // A touch on an avatar marker holds the scrub until it moves past the tap tolerance.
+      if (handlers.markerTap?.gate.start(locationX, locationY)) return;
+      handlers.updatePosition(locationX);
     },
     onPanResponderMove: (evt: GestureResponderEvent) => {
+      if (
+        handlers.markerTap?.gate.move(
+          evt.nativeEvent.locationX,
+          evt.nativeEvent.locationY,
+        )
+      ) {
+        return;
+      }
       const deltaX = evt.nativeEvent.locationX - prevTouch.x;
       const deltaY = evt.nativeEvent.locationY - prevTouch.y;
       const isHorizontalSwipe = Math.abs(deltaX) > Math.abs(deltaY);
@@ -115,6 +134,7 @@ const createChartPanResponder = (): ChartPanResponder => {
       prevTouch.y = evt.nativeEvent.locationY;
     },
     onPanResponderRelease: () => {
+      handlers.markerTap?.release();
       handlers.setIsChartBeingTouched(false);
       handlers.updatePosition(-1);
     },
@@ -125,6 +145,7 @@ const createChartPanResponder = (): ChartPanResponder => {
     setHandlers: (next: ChartPanHandlers) => {
       handlers.updatePosition = next.updatePosition;
       handlers.setIsChartBeingTouched = next.setIsChartBeingTouched;
+      handlers.markerTap = next.markerTap;
     },
   };
 };
@@ -151,6 +172,20 @@ interface PriceChartProps {
    * omitted (e.g. "ALL") the chart falls back to index-based x-axis.
    */
   timePeriodMs?: number;
+  /**
+   * Followed-trader avatar markers (ASSETS-4102). Omit to draw none; touch
+   * handling is then unchanged.
+   */
+  avatarMarkers?: PriceChartAvatarMarkers;
+}
+
+export interface PriceChartAvatarMarkers
+  extends Pick<
+    LineChartAvatarMarkersProps,
+    'markers' | 'avatars' | 'successColor' | 'errorColor'
+  > {
+  /** Tap on a face: ids of every trade grouped under it. */
+  onPress: (ids: string[]) => void;
 }
 
 const PriceChart = ({
@@ -162,6 +197,7 @@ const PriceChart = ({
   chartColorOverride,
   hasInsufficientCoverage = false,
   timePeriodMs,
+  avatarMarkers,
 }: PriceChartProps) => {
   const { trackEvent, createEventBuilder } = useAnalytics();
   const emptyDisplayTrackedRef = useRef(false);
@@ -312,13 +348,23 @@ const PriceChart = ({
     ],
   );
 
+  const showAvatarMarkers = Boolean(avatarMarkers?.markers.length);
+  const markerTap = useLineChartMarkerTap(avatarMarkers?.onPress);
+
   const [chartPan] = useState(() => createChartPanResponder());
   useEffect(() => {
     chartPan.setHandlers({
       updatePosition,
       setIsChartBeingTouched,
+      markerTap: showAvatarMarkers ? markerTap : undefined,
     });
-  }, [chartPan, setIsChartBeingTouched, updatePosition]);
+  }, [
+    chartPan,
+    setIsChartBeingTouched,
+    updatePosition,
+    showAvatarMarkers,
+    markerTap,
+  ]);
 
   const Line = (props: Partial<LineProps>) => {
     const { line, lineStrokeActive } = props as LineProps;
@@ -442,6 +488,16 @@ const PriceChart = ({
             {!isLoading && <Line lineStrokeActive />}
             {!isLoading && <Tooltip />}
             {!isLoading && <EndDot />}
+            {!isLoading && avatarMarkers && showAvatarMarkers && (
+              <LineChartAvatarMarkers
+                markers={avatarMarkers.markers}
+                avatars={avatarMarkers.avatars}
+                successColor={avatarMarkers.successColor}
+                errorColor={avatarMarkers.errorColor}
+                isTimeBased={isTimeBased}
+                onGroupsChange={markerTap.onGroupsChange}
+              />
+            )}
           </AreaChart>
         ) : null}
         {isLoading && (

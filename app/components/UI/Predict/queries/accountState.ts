@@ -11,6 +11,7 @@ import {
   POLYGON_MAINNET_CHAIN_ID,
   POLYGON_MAINNET_CAIP_CHAIN_ID,
 } from '../providers/polymarket/constants';
+import { shouldRetryPredictQuery } from './retry';
 
 const InfuraKey = process.env.MM_INFURA_PROJECT_ID ?? '';
 const infuraProjectId = InfuraKey === 'null' ? '' : InfuraKey;
@@ -98,4 +99,5 @@ export const predictAccountStateOptions = () =>
       return Engine.context.PredictController.getAccountState({});
     },
     staleTime: 10_000,
+    retry: shouldRetryPredictQuery,
   });

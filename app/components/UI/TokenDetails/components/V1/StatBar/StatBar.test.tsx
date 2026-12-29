@@ -9,7 +9,7 @@ import {
   TokenStatKey,
   type TokenStatValues,
 } from '../../../constants/tokenStats';
-import { STAT_KEYS_BY_VARIANT } from './StatBar.constants';
+import { MEMECOIN_STAT_KEYS, STAT_KEYS_BY_VARIANT } from './StatBar.constants';
 import { TokenDetailsVariant } from '../../../constants/constants';
 import { mockTheme } from '../../../../../../util/theme';
 
@@ -30,13 +30,12 @@ const STATS: TokenStatValues = {
   [TokenStatKey.CirculatingSupply]: { value: null },
 };
 
-const MEMECOIN_KEYS = STAT_KEYS_BY_VARIANT[TokenDetailsVariant.Memecoin];
 const ALL_STAT_KEYS: TokenStatKey[] = Object.values(TokenStatKey);
 
 describe('StatBar', () => {
   it('renders the memecoin stats in the order ASSETS-4019 fixes', () => {
     const { queryAllByTestId } = render(
-      <StatBar variant={TokenDetailsVariant.Memecoin} stats={STATS} />,
+      <StatBar statKeys={MEMECOIN_STAT_KEYS} stats={STATS} />,
     );
 
     // Asserts the sequence, not just presence: the ticket makes the order
@@ -45,12 +44,18 @@ describe('StatBar', () => {
       (node) => node.props.testID,
     );
 
-    expect(rendered).toEqual(MEMECOIN_KEYS.map(StatBarSelectors.value));
+    expect(rendered).toEqual(MEMECOIN_STAT_KEYS.map(StatBarSelectors.value));
+  });
+
+  it('resolves the memecoin variant to the memecoin preset', () => {
+    expect(STAT_KEYS_BY_VARIANT[TokenDetailsVariant.Memecoin]).toBe(
+      MEMECOIN_STAT_KEYS,
+    );
   });
 
   it('renders a gray dash for a stat whose value is null', () => {
     const { getByTestId } = render(
-      <StatBar variant={TokenDetailsVariant.Memecoin} stats={STATS} />,
+      <StatBar statKeys={MEMECOIN_STAT_KEYS} stats={STATS} />,
     );
 
     const supply = getByTestId(
@@ -63,7 +68,7 @@ describe('StatBar', () => {
 
   it('renders a gray dash for a stat the data omits entirely', () => {
     const { getByTestId } = render(
-      <StatBar variant={TokenDetailsVariant.Memecoin} stats={{}} />,
+      <StatBar statKeys={MEMECOIN_STAT_KEYS} stats={{}} />,
     );
 
     expect(
@@ -76,7 +81,7 @@ describe('StatBar', () => {
   it('renders a zero value rather than treating it as missing', () => {
     const { getByTestId } = render(
       <StatBar
-        variant={TokenDetailsVariant.Memecoin}
+        statKeys={MEMECOIN_STAT_KEYS}
         stats={{ [TokenStatKey.Tax]: { value: '0% / 0%' } }}
       />,
     );
@@ -90,7 +95,7 @@ describe('StatBar', () => {
   it('renders a warning stat in amber', () => {
     const { getByTestId } = render(
       <StatBar
-        variant={TokenDetailsVariant.Memecoin}
+        statKeys={MEMECOIN_STAT_KEYS}
         stats={{
           [TokenStatKey.LiquidityToMarketCap]: {
             value: '0.4%',
@@ -109,7 +114,7 @@ describe('StatBar', () => {
   // appears once layout has run.
   it('draws the label underline at the measured label width', () => {
     const { getByTestId, queryByTestId } = render(
-      <StatBar variant={TokenDetailsVariant.Memecoin} stats={STATS} />,
+      <StatBar statKeys={MEMECOIN_STAT_KEYS} stats={STATS} />,
     );
 
     const underlineId = StatBarSelectors.underline(TokenStatKey.MarketCap);
@@ -128,7 +133,7 @@ describe('StatBar', () => {
     const onStatPress = jest.fn();
     const { getByTestId } = render(
       <StatBar
-        variant={TokenDetailsVariant.Memecoin}
+        statKeys={MEMECOIN_STAT_KEYS}
         stats={STATS}
         onStatPress={onStatPress}
       />,
@@ -142,7 +147,7 @@ describe('StatBar', () => {
   it('renders a skeleton for a stat still loading', () => {
     const { getByTestId, queryByTestId } = render(
       <StatBar
-        variant={TokenDetailsVariant.Memecoin}
+        statKeys={MEMECOIN_STAT_KEYS}
         stats={{ [TokenStatKey.MarketCap]: { value: null, isLoading: true } }}
       />,
     );
@@ -160,7 +165,7 @@ describe('StatBar', () => {
   it('skeletons only the loading stats, leaving the rest readable', () => {
     const { getByTestId, queryByTestId } = render(
       <StatBar
-        variant={TokenDetailsVariant.Memecoin}
+        statKeys={MEMECOIN_STAT_KEYS}
         stats={{
           [TokenStatKey.MarketCap]: { value: null, isLoading: true },
           [TokenStatKey.Holders]: { value: '12.9K' },
@@ -184,7 +189,7 @@ describe('StatBar', () => {
   it('keeps showing a value that is being refreshed', () => {
     const { getByTestId, queryByTestId } = render(
       <StatBar
-        variant={TokenDetailsVariant.Memecoin}
+        statKeys={MEMECOIN_STAT_KEYS}
         stats={{
           [TokenStatKey.MarketCap]: { value: '$12.4M', isLoading: true },
         }}
@@ -199,32 +204,28 @@ describe('StatBar', () => {
     ).toBeNull();
   });
 
-  it('renders only the stats its variant lists', () => {
-    // Stands in for a future variant with a shorter bar, which is the whole
-    // reason the stats are keyed off the variant rather than hardcoded.
-    // `replaceProperty` rather than assignment, since the list is `as const`
-    // so that `BarStatKey` can be derived from it.
-    jest.replaceProperty(STAT_KEYS_BY_VARIANT, TokenDetailsVariant.Memecoin, [
-      TokenStatKey.MarketCap,
-      TokenStatKey.Holders,
-    ]);
-
-    const { getByTestId, queryByTestId } = render(
-      <StatBar variant={TokenDetailsVariant.Memecoin} stats={STATS} />,
+  // Stands in for another page (e.g. the legacy Token Details page) mounting
+  // the bar with a shorter list of its own.
+  it('renders only the stats it is given, in that order', () => {
+    const { queryByTestId, queryAllByTestId } = render(
+      <StatBar
+        statKeys={[TokenStatKey.Holders, TokenStatKey.MarketCap]}
+        stats={STATS}
+      />,
     );
 
     expect(
-      getByTestId(StatBarSelectors.cell(TokenStatKey.MarketCap)),
-    ).toBeOnTheScreen();
-    expect(
-      getByTestId(StatBarSelectors.cell(TokenStatKey.Holders)),
-    ).toBeOnTheScreen();
+      queryAllByTestId(/-value$/).map((node) => node.props.testID),
+    ).toEqual([
+      StatBarSelectors.value(TokenStatKey.Holders),
+      StatBarSelectors.value(TokenStatKey.MarketCap),
+    ]);
     expect(queryByTestId(StatBarSelectors.cell(TokenStatKey.Tax))).toBeNull();
   });
 
   it('fades the trailing edge while more stats sit off screen', () => {
     const { getByTestId, queryByTestId } = render(
-      <StatBar variant={TokenDetailsVariant.Memecoin} stats={STATS} />,
+      <StatBar statKeys={MEMECOIN_STAT_KEYS} stats={STATS} />,
     );
     const scroll = getByTestId(StatBarSelectors.SCROLL);
 

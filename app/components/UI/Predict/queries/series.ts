@@ -2,6 +2,7 @@ import { queryOptions } from '@tanstack/react-query';
 import Engine from '../../../../core/Engine';
 import type { GetSeriesParams, PredictMarket } from '../types';
 import { SERIES_MAX_EVENTS } from '../utils/series';
+import { shouldRetryPredictQuery } from './retry';
 
 export const predictSeriesKeys = {
   all: () => ['predict', 'series'] as const,
@@ -23,4 +24,5 @@ export const predictSeriesOptions = (params: GetSeriesParams) =>
       return controller.getMarketSeries(params);
     },
     staleTime: 10_000,
+    retry: shouldRetryPredictQuery,
   });

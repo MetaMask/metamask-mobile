@@ -23,6 +23,7 @@ const controllerBackedProfile = (
   getXAuthorizationUrl: jest.fn(),
   checkUsernameAvailability: jest.fn(),
   checkDisplayNameValidity: jest.fn().mockResolvedValue({ valid: true }),
+  searchProfiles: jest.fn(),
   ...overrides,
 });
 

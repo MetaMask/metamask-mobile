@@ -1,5 +1,8 @@
 import { MOCK_ANY_NAMESPACE, Messenger } from '@metamask/messenger';
-import { getProfileMetricsControllerMessenger } from './profile-metrics-controller-messenger';
+import {
+  getProfileMetricsControllerInitMessenger,
+  getProfileMetricsControllerMessenger,
+} from './profile-metrics-controller-messenger';
 
 const getRootMessenger = () =>
   new Messenger({
@@ -25,6 +28,7 @@ describe('getProfileMetricsControllerMessenger', () => {
       expect.objectContaining({
         actions: expect.arrayContaining([
           'AccountsController:getState',
+          'KeyringController:isUnlocked',
           'ProfileMetricsService:submitMetrics',
           'ProfileMetricsService:fetchNonces',
           'ProofOfOwnershipService:sign',
@@ -48,6 +52,35 @@ describe('getProfileMetricsControllerMessenger', () => {
           'KeyringController:unlock',
           'TransactionController:transactionSubmitted',
         ]),
+      }),
+    );
+  });
+});
+
+describe('getProfileMetricsControllerInitMessenger', () => {
+  it('returns a restricted messenger', () => {
+    const messenger = getRootMessenger();
+    const initMessenger = getProfileMetricsControllerInitMessenger(messenger);
+
+    expect(initMessenger).toBeInstanceOf(Messenger);
+  });
+
+  it('delegates the analytics actions and telemetry events', () => {
+    const rootMessenger = getRootMessenger();
+    const delegateSpy = jest.spyOn(rootMessenger, 'delegate');
+
+    getProfileMetricsControllerInitMessenger(rootMessenger);
+
+    expect(delegateSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actions: [
+          'AnalyticsController:getState',
+          'AnalyticsController:trackEvent',
+        ],
+        events: [
+          'ProfileMetricsController:syncQueueProcessed',
+          'ProfileMetricsController:proofReconciliationCompleted',
+        ],
       }),
     );
   });

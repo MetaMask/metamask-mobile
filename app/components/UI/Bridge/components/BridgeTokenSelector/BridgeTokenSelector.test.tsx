@@ -29,6 +29,7 @@ import {
 import { TokenDetailsSource } from '../../../TokenDetails/constants/constants';
 import Routes from '../../../../../constants/navigation/Routes';
 import { selectRWAEnabledFlag } from '../../../../../selectors/featureFlagController/rwa';
+import { MONEY_AS_DEFAULT_DESTINATION_AB_KEY } from '../../utils/moneyAsDefaultDestinationAbTestConfig';
 
 let mockBridgeFeatureFlags: {
   chainRanking?: { chainId: CaipChainId; name?: string }[];
@@ -65,7 +66,10 @@ interface MockBridgeAction {
 }
 
 // Create a Redux store with all the state needed by the component
-const createMockStore = (bridgeStateOverrides: Partial<MockBridgeState> = {}) =>
+const createMockStore = (
+  bridgeStateOverrides: Partial<MockBridgeState> = {},
+  remoteFeatureFlags: Record<string, unknown> = {},
+) =>
   configureStore({
     reducer: {
       user: () => ({ appTheme: 'light' }),
@@ -92,6 +96,10 @@ const createMockStore = (bridgeStateOverrides: Partial<MockBridgeState> = {}) =>
             bridgeState: {
               bridgeFeatureFlags: mockBridgeFeatureFlags,
             },
+          },
+          RemoteFeatureFlagController: {
+            remoteFeatureFlags,
+            cacheTimestamp: 0,
           },
         },
       }),
@@ -375,7 +383,8 @@ jest.mock('../../../../hooks/useAnalytics/useAnalytics', () => ({
 }));
 
 jest.mock('../../../../../../locales/i18n', () => ({
-  strings: (key: string) => key,
+  strings: (key: string) =>
+    key === 'money.splash.eyebrow' ? 'MetaMask Money' : key,
 }));
 
 const mockTrackEvent = jest.fn();
@@ -661,6 +670,23 @@ jest.mock(
   },
 );
 
+const mockUseMoneyToken = jest.fn(
+  (): ReturnType<typeof createMockToken> | undefined => undefined,
+);
+
+jest.mock('../../hooks/useBridgeMoneyToken', () => ({
+  useBridgeMoneyToken: () => mockUseMoneyToken(),
+}));
+
+jest.mock('../TokenSelectorMoneyItem', () => ({
+  TokenSelectorMoneyItem: () => {
+    const { createElement } = jest.requireActual('react');
+    const { Text } = jest.requireActual('react-native');
+
+    return createElement(Text, { testID: 'money-token-row' }, 'Money');
+  },
+}));
+
 jest.mock('../TokenSelectorItem', () => ({
   TokenSelectorItem: ({
     token,
@@ -770,6 +796,8 @@ const resetMocks = () => {
   mockIsNonEvmChainId.mockReturnValue(false);
   mockNavigationDispatch.mockReset();
   mockGoBack.mockReset();
+  mockUseMoneyToken.mockReset();
+  mockUseMoneyToken.mockReturnValue(undefined);
   mockUsePopularTokens.mockClear();
   mockUseSearchTokens.mockClear();
   mockUseBalancesByAssetId.mockClear();
@@ -1176,6 +1204,40 @@ describe('BridgeTokenSelector', () => {
         expect(dispatchedSourceToken?.chainId).toBe(
           dispatchedDestToken?.chainId,
         );
+      } finally {
+        restoreDefaultAllowedChainRankingMock();
+      }
+    });
+
+    it('re-anchors dest to the money token for A/B treatment when Ethereum is enabled', async () => {
+      const moneyToken = createMockToken({
+        symbol: 'MUSD',
+        name: 'MetaMask Money',
+        isMoneyToken: true,
+      });
+      mockUseMoneyToken.mockReturnValue(moneyToken);
+      mockRouteParams = {
+        type: 'source',
+        enabledChainIds: [MOCK_CHAIN_IDS.ethereum],
+      };
+
+      jest
+        .mocked(selectAllowedChainRanking)
+        .mockImplementation(() => [
+          { chainId: MOCK_CHAIN_IDS.ethereum, name: 'Ethereum' },
+        ]);
+
+      const store = createMockStore(
+        { tokenSelectorNetworkFilter: MOCK_CHAIN_IDS.polygon },
+        { [MONEY_AS_DEFAULT_DESTINATION_AB_KEY]: 'treatment' },
+      );
+
+      try {
+        renderWithReduxProvider(<BridgeTokenSelector />, store);
+
+        await waitFor(() => {
+          expect(setDestToken).toHaveBeenCalledWith(moneyToken);
+        });
       } finally {
         restoreDefaultAllowedChainRankingMock();
       }
@@ -3028,6 +3090,84 @@ describe('BridgeTokenSelectorContent', () => {
       await waitFor(() => expect(getByTestId('token-PEPE2')).toBeOnTheScreen());
       expect(queryByTestId('token-PEPE')).not.toBeOnTheScreen();
     });
+  });
+
+  describe('money token row', () => {
+    const moneyToken = createMockToken({
+      symbol: 'MUSD',
+      name: 'MetaMask Money',
+      address: '0xmoney',
+      chainId: MOCK_CHAIN_IDS.polygon,
+      isMoneyToken: true,
+    });
+
+    beforeEach(() => {
+      mockUseMoneyToken.mockReturnValue(moneyToken);
+    });
+
+    it('shows the money token when All networks is selected', () => {
+      const { getByTestId } = renderWithReduxProvider(<BridgeTokenSelector />);
+
+      expect(getByTestId('money-token-row')).toBeOnTheScreen();
+    });
+
+    it('shows the money token when a different network is selected', () => {
+      const { getByTestId } = renderWithReduxProvider(<BridgeTokenSelector />);
+
+      fireEvent.press(getByTestId('select-eth-network'));
+
+      expect(getByTestId('money-token-row')).toBeOnTheScreen();
+    });
+
+    it('hides the money token when search query does not match', () => {
+      const { getByTestId, queryByTestId } = renderWithReduxProvider(
+        <BridgeTokenSelector />,
+      );
+
+      fireEvent.changeText(getByTestId('bridge-token-search-input'), 'zzz');
+
+      expect(queryByTestId('money-token-row')).not.toBeOnTheScreen();
+    });
+
+    it.each([
+      { query: 'money', field: 'name' },
+      { query: 'musd', field: 'symbol' },
+      { query: '0xmoney', field: 'address' },
+    ] as const)(
+      'shows the money token when search matches $field',
+      ({ query }) => {
+        const { getByTestId } = renderWithReduxProvider(
+          <BridgeTokenSelector />,
+        );
+
+        fireEvent.changeText(getByTestId('bridge-token-search-input'), query);
+
+        expect(getByTestId('money-token-row')).toBeOnTheScreen();
+      },
+    );
+
+    it('shows the money token for unified swap bridge', () => {
+      mockUseSwapsFeatureId.mockReturnValue(FeatureId.UNIFIED_SWAP_BRIDGE);
+      mockUseMoneyToken.mockReturnValue(moneyToken);
+
+      const { getByTestId } = renderWithReduxProvider(<BridgeTokenSelector />);
+
+      expect(getByTestId('money-token-row')).toBeOnTheScreen();
+    });
+
+    it.each([FeatureId.LIMIT_ORDER, FeatureId.RECURRING_ORDER] as const)(
+      'hides the money token for %s',
+      (featureId) => {
+        mockUseSwapsFeatureId.mockReturnValue(featureId);
+        mockUseMoneyToken.mockReturnValue(undefined);
+
+        const { queryByTestId } = renderWithReduxProvider(
+          <BridgeTokenSelector />,
+        );
+
+        expect(queryByTestId('money-token-row')).not.toBeOnTheScreen();
+      },
+    );
   });
 
   describe('hostManagesNetworkFilter', () => {

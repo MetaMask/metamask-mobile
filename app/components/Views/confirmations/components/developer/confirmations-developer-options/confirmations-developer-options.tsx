@@ -8,9 +8,6 @@ import {
   Text,
   TextVariant,
   TextColor,
-  Button,
-  ButtonSize,
-  ButtonVariant,
   Text as DSText,
   TextColor as DSTextColor,
   TextVariant as DSTextVariant,
@@ -43,6 +40,8 @@ import Logger from '../../../../../../util/Logger';
 import { selectMmPayDebugEnabled } from '../../../../../../reducers/experimentalSettings/selectors';
 import { setMmPayDebugEnabled } from '../../../../../../actions/experimental';
 import { isRc, isTestEnvironment } from '../../../../../../util/test/utils';
+import { DeveloperButton } from '../developer-button';
+import { NonEvmTargetOption } from '../non-evm-target';
 
 const POLYGON_USDCE_ADDRESS =
   '0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174' as Hex;
@@ -81,7 +80,7 @@ export function ConfirmationsDeveloperOptions() {
       >
         Confirmations
       </Text>
-      <Box twClassName="mt-4 gap-2">
+      <Box className="mt-4 gap-2">
         {isMoneyAccountDepositEnabled && (
           <>
             <ConfirmMembership />
@@ -91,6 +90,7 @@ export function ConfirmationsDeveloperOptions() {
           </>
         )}
         {isMoneyAccountWithdrawEnabled && <MoneyAccountWithdraw />}
+        <NonEvmTargetOption />
         <PerpsDeposit />
         <PerpsWithdraw />
         <PredictClaim />
@@ -146,11 +146,13 @@ function PerpsDeposit() {
   const { depositWithConfirmation } = usePerpsDepositConfirmation();
 
   const handleDeposit = useCallback(() => {
-    depositWithConfirmation();
+    depositWithConfirmation().catch(logError('Perps deposit'));
   }, [depositWithConfirmation]);
 
   const handleDepositBottomSheet = useCallback(() => {
-    depositWithConfirmation({ forceBottomSheet: true });
+    depositWithConfirmation({ forceBottomSheet: true }).catch(
+      logError('Perps deposit'),
+    );
   }, [depositWithConfirmation]);
 
   return (
@@ -175,7 +177,7 @@ function PerpsWithdraw() {
   const { withdrawWithConfirmation } = usePerpsWithdrawConfirmation();
 
   const handleWithdraw = useCallback(() => {
-    withdrawWithConfirmation();
+    withdrawWithConfirmation().catch(logError('Perps withdraw'));
   }, [withdrawWithConfirmation]);
 
   return (
@@ -194,7 +196,7 @@ function PredictWithdraw() {
     addTransactionBatchAndNavigate({
       loader: ConfirmationLoader.CustomAmount,
       transactionType: TransactionType.predictWithdraw,
-    });
+    }).catch(logError('Predict withdraw'));
   }, [addTransactionBatchAndNavigate]);
 
   return <DeveloperButton label="Predict Withdraw" onPress={handleWithdraw} />;
@@ -208,7 +210,7 @@ function PredictClaim() {
       headerShown: false,
       transactionType: TransactionType.predictClaim,
       loader: ConfirmationLoader.PredictClaim,
-    });
+    }).catch(logError('Predict claim'));
   }, [addTransactionBatchAndNavigate]);
 
   return <DeveloperButton label="Predict Claim" onPress={handleClaim} />;
@@ -217,11 +219,11 @@ function PredictClaim() {
 function PredictDeposit() {
   const { addTransactionBatchAndNavigate } = useAddTransactionBatch();
 
-  const handleDeposit = useCallback(async () => {
+  const handleDeposit = useCallback(() => {
     addTransactionBatchAndNavigate({
       loader: ConfirmationLoader.CustomAmount,
       transactionType: TransactionType.predictDeposit,
-    });
+    }).catch(logError('Predict deposit'));
   }, [addTransactionBatchAndNavigate]);
 
   return <DeveloperButton label="Predict Deposit" onPress={handleDeposit} />;
@@ -377,7 +379,7 @@ function MoneyAccountWithdraw() {
     addTransactionBatchAndNavigate({
       loader: ConfirmationLoader.CustomAmount,
       transactionType: TransactionType.moneyAccountWithdraw,
-    });
+    }).catch(logError('Money Account withdraw'));
   }, [addTransactionBatchAndNavigate]);
 
   return (
@@ -506,24 +508,7 @@ function MmPayDebugToggle({
   );
 }
 
-function DeveloperButton({
-  label,
-  onPress,
-  testID,
-}: {
-  label: string;
-  onPress: () => void;
-  testID?: string;
-}) {
-  return (
-    <Button
-      variant={ButtonVariant.Secondary}
-      size={ButtonSize.Lg}
-      onPress={onPress}
-      testID={testID}
-      isFullWidth
-    >
-      {label}
-    </Button>
-  );
+function logError(action: string) {
+  return (error: unknown) =>
+    Logger.error(error as Error, `Developer Options: ${action} failed`);
 }

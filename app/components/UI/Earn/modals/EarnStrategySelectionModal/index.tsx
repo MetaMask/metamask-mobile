@@ -49,7 +49,7 @@ import useEarnOpportunityNavigation, {
 } from '../../hooks/useEarnOpportunityNavigation';
 import { useEarnAnalytics } from '../../hooks/useEarnAnalytics';
 import useMountEffect from '../../../Money/hooks/useMountEffect';
-import { selectMoneyCtaEntryContext } from '../../../Money/selectors/entry';
+import { selectMoneyEntryContext } from '../../../Money/selectors/entry';
 import {
   EARN_MODULE_BUTTON_INTENTS,
   EARN_MODULE_BUTTON_TYPES,
@@ -188,7 +188,7 @@ const EarnStrategySelectionModal = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const { params } = useRoute<EarnStrategySelectionModalRoute>();
   const { earnAsset } = params;
-  const moneyEntryContext = useSelector(selectMoneyCtaEntryContext);
+  const moneyEntryContext = useSelector(selectMoneyEntryContext);
 
   const [selectedStrategyId, setSelectedStrategyId] = useState<string>();
   const { navigateToDepositForExperience, resolveEarnDepositNavigationRoute } =
@@ -281,7 +281,8 @@ const EarnStrategySelectionModal = () => {
 
   const handleGetStartedPress = useCallback(() => {
     if (!selectedStrategy || !earnAsset) {
-      handleGetStartedAfterClose();
+      // eslint-disable-next-line no-void -- The handler catches its own navigation errors.
+      void handleGetStartedAfterClose();
       return;
     }
 
@@ -351,7 +352,7 @@ const EarnStrategySelectionModal = () => {
   }, []);
 
   const strategyContent = (
-    <Box gap={4} twClassName="mt-1">
+    <Box gap={4} className="mt-1">
       {strategies.map((strategy) => {
         if (isMoneyAccountDepositExperience(strategy)) {
           return renderMoneyStrategyCard(strategy, {
@@ -380,7 +381,7 @@ const EarnStrategySelectionModal = () => {
       goBack={handleGoBack}
       isInteractable
       testID={EarnStrategySelectionModalTestIds.MODAL}
-      twClassName="flex-1"
+      className="flex-1"
     >
       <BottomSheetHeaderGlass
         isGlass={isGlassHeader}
@@ -399,7 +400,7 @@ const EarnStrategySelectionModal = () => {
         {strategyContent}
       </ScrollView>
 
-      <Box twClassName="px-4 pt-3 pb-3">
+      <Box className="px-4 py-3">
         <Button
           variant={ButtonVariant.Primary}
           size={ButtonSize.Lg}

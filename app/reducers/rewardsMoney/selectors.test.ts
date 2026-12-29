@@ -1,8 +1,13 @@
 import type { RootState } from '..';
+import {
+  earnRatesFixture,
+  referralEarningRow,
+} from '../../../tests/component-view/presets/rewardsMoney';
 import type {
   ClaimDto,
   EarningsSummaryDto,
   ReferralMeDto,
+  ReferralRole,
 } from '../../core/Engine/controllers/rewards-money-controller/types';
 import { selectRewardsMoneyControllerEnabled } from '../../selectors/featureFlagController/rewardsMoneyController';
 import { selectSessionProfileId } from '../../selectors/identity';
@@ -11,10 +16,15 @@ import initialRootState from '../../util/test/initial-root-state';
 import type { EarningsSummaryEntry, ReferralMeEntry } from '.';
 import {
   canAcceptMoneyReferralInvite,
+  isCopyTradingOnly,
+  usesCopyTradingEmptyActivity,
   moneyDashboardPersona,
+  moneyEarnSections,
+  moneyReferralInviteRefusal,
   refereeMoneySections,
   selectCashbackLedger,
   selectClaimLock,
+  selectReferralEarningsLedger,
   selectClaimWaitingUntil,
   selectCommissionMechanisms,
   selectCommissions,
@@ -66,14 +76,14 @@ const mockReferralMe: ReferralMeDto = {
   },
   referral_code_status: 'ACTIVE',
   referred_by: null,
-  earn_rates: {
-    cashback_rate_bps: null,
-    cashback_earning_start: null,
-    cashback_earning_end: null,
+  earn_rates: earnRatesFixture({
     revshare_rate_bps: 1000,
-    revshare_earning_start: null,
-    revshare_earning_end: null,
-  },
+    revshare_by_product: {
+      perps: { rate_bps: 1000, source: 'DEFAULT' },
+      swaps: { rate_bps: 1000, source: 'DEFAULT' },
+      predict: null,
+    },
+  }),
   localized_text: mockLocalizedText,
   invite_hero: null,
   excluded_regions: [],
@@ -174,34 +184,94 @@ describe('rewardsMoney selectors', () => {
   });
 
   describe('moneyDashboardPersona', () => {
-    it('treats a referrer as the referrer screen even when they are also a referee', () => {
+    it('treats a referrer who was also referred as the referee persona', () => {
+      expect(moneyDashboardPersona({ roles: ['REFERRER', 'REFEREE'] })).toBe(
+        'referee',
+      );
+    });
+
+    it('treats a referrer who also copy trades as the referrer persona', () => {
       expect(
-        moneyDashboardPersona({
-          roles: ['REFERRER', 'REFEREE'],
-          ui_variant: 'REFERRER',
-        }),
+        moneyDashboardPersona({ roles: ['REFERRER', 'COPY_TRADING'] }),
       ).toBe('referrer');
     });
 
+    it('treats a referrer in the cashback experiment as the referrer persona', () => {
+      expect(
+        moneyDashboardPersona({ roles: ['REFERRER', 'CASHBACK_EXPERIMENT'] }),
+      ).toBe('referrer');
+    });
+
+    it('treats a referrer with no referee role as the referrer persona', () => {
+      expect(moneyDashboardPersona({ roles: ['REFERRER'] })).toBe('referrer');
+    });
+
     it.each(['REFEREE', 'CASHBACK_EXPERIMENT', 'COPY_TRADING'] as const)(
-      'treats %s on the referee screen as a referee',
+      'treats %s as the referee persona',
       (role) => {
-        expect(
-          moneyDashboardPersona({
-            roles: [role],
-            ui_variant: 'REFEREE',
-          }),
-        ).toBe('referee');
+        expect(moneyDashboardPersona({ roles: [role] })).toBe('referee');
       },
     );
 
-    it('keeps an empty role list on the points dashboard even when the screen is forced to referee', () => {
-      expect(moneyDashboardPersona({ roles: [], ui_variant: 'REFEREE' })).toBe(
-        'plain',
+    it('treats an empty role list as plain', () => {
+      expect(moneyDashboardPersona({ roles: [] })).toBe('plain');
+    });
+
+    it('treats a cashback-experiment member who also shares copy trades as a referee', () => {
+      expect(
+        moneyDashboardPersona({
+          roles: ['CASHBACK_EXPERIMENT', 'COPY_TRADING'],
+        }),
+      ).toBe('referee');
+    });
+
+    it('treats null or missing referral me as plain', () => {
+      expect(moneyDashboardPersona(null)).toBe('plain');
+      expect(moneyDashboardPersona(undefined)).toBe('plain');
+    });
+  });
+
+  describe('isCopyTradingOnly', () => {
+    it('keeps the cashback identity for a member who is also a copy-trading sharer', () => {
+      expect(isCopyTradingOnly(['CASHBACK_EXPERIMENT', 'COPY_TRADING'])).toBe(
+        false,
       );
-      expect(moneyDashboardPersona({ roles: [], ui_variant: 'NONE' })).toBe(
-        'plain',
+      expect(isCopyTradingOnly(['REFEREE', 'COPY_TRADING'])).toBe(false);
+    });
+
+    it('drops the cashback identity only for a copy-trading sharer with no rebates', () => {
+      expect(isCopyTradingOnly(['COPY_TRADING'])).toBe(true);
+      expect(isCopyTradingOnly(['CASHBACK_EXPERIMENT'])).toBe(false);
+      expect(isCopyTradingOnly(['REFERRER'])).toBe(false);
+      expect(isCopyTradingOnly([])).toBe(false);
+    });
+  });
+
+  describe('usesCopyTradingEmptyActivity', () => {
+    it('returns true for copy-trading-only sharers and plain users when Social V1 is on', () => {
+      expect(usesCopyTradingEmptyActivity(['COPY_TRADING'], true)).toBe(true);
+      expect(usesCopyTradingEmptyActivity(['COPY_TRADING'], false)).toBe(true);
+      expect(usesCopyTradingEmptyActivity([], true)).toBe(true);
+    });
+
+    it('returns false for plain users when Social V1 is off', () => {
+      expect(usesCopyTradingEmptyActivity([], false)).toBe(false);
+    });
+
+    it('returns false when roles are missing or include trading rebates or referrer', () => {
+      expect(usesCopyTradingEmptyActivity(undefined, true)).toBe(false);
+      expect(usesCopyTradingEmptyActivity(null, true)).toBe(false);
+      expect(usesCopyTradingEmptyActivity(['REFEREE'], true)).toBe(false);
+      expect(usesCopyTradingEmptyActivity(['CASHBACK_EXPERIMENT'], true)).toBe(
+        false,
       );
+      expect(
+        usesCopyTradingEmptyActivity(
+          ['CASHBACK_EXPERIMENT', 'COPY_TRADING'],
+          true,
+        ),
+      ).toBe(false);
+      expect(usesCopyTradingEmptyActivity(['REFERRER'], true)).toBe(false);
     });
   });
 
@@ -225,17 +295,86 @@ describe('rewardsMoney selectors', () => {
     );
   });
 
+  describe('moneyReferralInviteRefusal', () => {
+    it.each<[string, ReferralMeDto['roles'], ReferralMeDto['user_type']]>([
+      ['a plain user', [], 'REGULAR'],
+      ['a cashback-experiment member', ['CASHBACK_EXPERIMENT'], 'REGULAR'],
+      ['a regular referrer', ['REFERRER'], 'REGULAR'],
+    ])('is null for %s', (_label, roles, user_type) => {
+      expect(moneyReferralInviteRefusal({ roles, user_type })).toBeNull();
+    });
+
+    it.each<
+      [string, ReferralMeDto['roles'], ReferralMeDto['user_type'], string]
+    >([
+      ['a referee', ['REFEREE'], 'REGULAR', 'already_referred'],
+      [
+        'a dual-role regular user',
+        ['REFERRER', 'REFEREE'],
+        'REGULAR',
+        'already_referred',
+      ],
+      ['a KOL referrer', ['REFERRER'], 'KOL', 'kol_referrer'],
+      [
+        'a referrer with no user_type, which fails closed',
+        ['REFERRER'],
+        undefined as unknown as ReferralMeDto['user_type'],
+        'kol_referrer',
+      ],
+    ])('is the reason for %s', (_label, roles, user_type, expected) => {
+      expect(moneyReferralInviteRefusal({ roles, user_type })).toBe(expected);
+    });
+  });
+
+  describe('moneyEarnSections', () => {
+    it('turns referrals on only for a referrer', () => {
+      expect(moneyEarnSections(['REFERRER'])).toEqual({
+        referrals: true,
+        socialRewards: false,
+        tradingRebates: false,
+      });
+      expect(moneyEarnSections(['REFEREE']).referrals).toBe(false);
+    });
+
+    it('matches refereeMoneySections for the rebate and social sections', () => {
+      const roles: ReferralRole[] = ['REFERRER', 'CASHBACK_EXPERIMENT'];
+
+      expect(moneyEarnSections(roles)).toEqual({
+        referrals: true,
+        ...refereeMoneySections(roles),
+      });
+    });
+
+    it('shows no referrals row for missing roles', () => {
+      expect(moneyEarnSections(undefined).referrals).toBe(false);
+    });
+  });
+
   describe('canAcceptMoneyReferralInvite', () => {
-    it('stays open for a plain user and a cashback-experiment member', () => {
-      expect(canAcceptMoneyReferralInvite({ roles: [] })).toBe(true);
+    it.each<[string, ReferralMeDto['roles'], ReferralMeDto['user_type']]>([
+      ['a plain user', [], 'REGULAR'],
+      ['a cashback-experiment member', ['CASHBACK_EXPERIMENT'], 'REGULAR'],
+      ['a plain KOL', [], 'KOL'],
+    ])('accepts an invite for %s', (_label, roles, user_type) => {
+      expect(canAcceptMoneyReferralInvite({ roles, user_type })).toBe(true);
+    });
+
+    it('accepts an invite for a regular referrer', () => {
       expect(
-        canAcceptMoneyReferralInvite({ roles: ['CASHBACK_EXPERIMENT'] }),
+        canAcceptMoneyReferralInvite({
+          roles: ['REFERRER'],
+          user_type: 'REGULAR',
+        }),
       ).toBe(true);
     });
 
-    it('closes for a referrer or an existing referee', () => {
-      expect(canAcceptMoneyReferralInvite({ roles: ['REFERRER'] })).toBe(false);
-      expect(canAcceptMoneyReferralInvite({ roles: ['REFEREE'] })).toBe(false);
+    it.each<[string, ReferralMeDto['roles'], ReferralMeDto['user_type']]>([
+      ['a KOL referrer', ['REFERRER'], 'KOL'],
+      ['a referee', ['REFEREE'], 'REGULAR'],
+      ['a dual-role regular user', ['REFERRER', 'REFEREE'], 'REGULAR'],
+      ['a dual-role KOL', ['REFERRER', 'REFEREE'], 'KOL'],
+    ])('refuses an invite for %s', (_label, roles, user_type) => {
+      expect(canAcceptMoneyReferralInvite({ roles, user_type })).toBe(false);
     });
   });
 
@@ -386,6 +525,23 @@ describe('rewardsMoney selectors', () => {
     });
   });
 
+  describe('selectReferralEarningsLedger', () => {
+    it('returns the cached first page for the profile', () => {
+      const items = [referralEarningRow(1)];
+      const state = {
+        ...initialRootState,
+        rewardsMoney: {
+          ...initialRootState.rewardsMoney,
+          referralEarningsLedger: { [PROFILE_A]: items },
+        },
+      } as RootState;
+
+      expect(selectReferralEarningsLedger(state, PROFILE_A)).toEqual(items);
+      expect(selectReferralEarningsLedger(state, PROFILE_B)).toBeUndefined();
+      expect(selectReferralEarningsLedger(state, undefined)).toBeUndefined();
+    });
+  });
+
   describe('selectInFlightClaims', () => {
     it('returns the open claims stored for the profile', () => {
       const claims = [{ id: 'claim-open' }] as ClaimDto[];
@@ -412,6 +568,7 @@ describe('rewardsMoney selectors', () => {
       expect(selectCommissions(state, PROFILE_A)).toBeUndefined();
       expect(selectCommissionMechanisms(state, PROFILE_A)).toBeUndefined();
       expect(selectCashbackLedger(state, PROFILE_A)).toBeUndefined();
+      expect(selectReferralEarningsLedger(state, PROFILE_A)).toBeUndefined();
       expect(selectEarningsHistory(state, PROFILE_A)).toBeUndefined();
       expect(selectInFlightClaims(state, PROFILE_A)).toBeUndefined();
       expect(selectClaimWaitingUntil(state, PROFILE_A)).toBeUndefined();
@@ -516,20 +673,40 @@ describe('rewardsMoney selectors', () => {
       expect(selectSettingsReferralAvailable(state)).toBe(false);
     });
 
-    it('is unavailable when roles include REFERRER on another screen variant', () => {
-      const state = buildState({
+    const stateFor = (
+      roles: ReferralMeDto['roles'],
+      user_type: ReferralMeDto['user_type'],
+    ): ReturnType<typeof buildState> =>
+      buildState({
         [PROFILE_A]: {
           loading: false,
           error: false,
-          data: {
-            ...plainReferralMe,
-            roles: ['REFERRER'],
-            ui_variant: 'NONE',
-          },
+          data: { ...plainReferralMe, roles, user_type },
         },
       });
 
-      expect(selectSettingsReferralAvailable(state)).toBe(false);
+    it.each<[string, ReferralMeDto['roles'], ReferralMeDto['user_type']]>([
+      ['a regular referrer, for the entry field', ['REFERRER'], 'REGULAR'],
+      [
+        'a dual-role regular user, for the read-only code',
+        ['REFERRER', 'REFEREE'],
+        'REGULAR',
+      ],
+      [
+        'a dual-role KOL, for the read-only code',
+        ['REFERRER', 'REFEREE'],
+        'KOL',
+      ],
+    ])('is available for %s', (_label, roles, user_type) => {
+      expect(selectSettingsReferralAvailable(stateFor(roles, user_type))).toBe(
+        true,
+      );
+    });
+
+    it('is unavailable for a KOL referrer', () => {
+      expect(
+        selectSettingsReferralAvailable(stateFor(['REFERRER'], 'KOL')),
+      ).toBe(false);
     });
 
     it('is unavailable when the device country is excluded', () => {

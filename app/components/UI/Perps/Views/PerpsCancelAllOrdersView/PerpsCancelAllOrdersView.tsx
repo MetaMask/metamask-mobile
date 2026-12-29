@@ -106,9 +106,6 @@ const PerpsCancelAllOrdersView: React.FC<PerpsCancelAllOrdersViewProps> = ({
             feedback.totalCount,
           ),
         );
-        if (feedback.shouldCloseOverlay) {
-          closeSheetIfOverlay();
-        }
       }
     },
     [showToast, PerpsToastOptions, closeSheetIfOverlay],
@@ -214,7 +211,7 @@ const PerpsCancelAllOrdersView: React.FC<PerpsCancelAllOrdersViewProps> = ({
           buttonsAlignment={ButtonsAlignment.Horizontal}
           secondaryButtonProps={secondaryButtonProps}
           primaryButtonProps={primaryButtonProps}
-          twClassName="pt-6"
+          className="pt-6"
         />
       ) : null}
     </BottomSheet>

@@ -7,7 +7,7 @@ import { useLatestBalance } from '.';
 import { getProviderByChainId } from '../../../../../util/notifications/methods/common';
 import { BigNumber, constants } from 'ethers';
 import { waitFor } from '@testing-library/react-native';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { SolScope } from '@metamask/keyring-api';
 
 const mockUseNonEvmTokensWithBalance = jest.fn();
@@ -18,6 +18,14 @@ jest.mock('../../../../../util/notifications/methods/common', () => ({
 
 jest.mock('../useNonEvmTokensWithBalance', () => ({
   useNonEvmTokensWithBalance: () => mockUseNonEvmTokensWithBalance(),
+}));
+
+jest.mock('../../../Money/hooks/useMoneyAccountBalance', () => ({
+  __esModule: true,
+  default: () => ({
+    withdrawableMusd: undefined,
+    refetchBalance: jest.fn(),
+  }),
 }));
 
 describe('useLatestBalance EVM/non-EVM dependencies', () => {

@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent, waitFor, act } from '@testing-library/react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useDispatch } from 'react-redux';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import EarnMusdConversionEducationView from './index';
 import {
   setMusdConversionEducationSeen,
@@ -421,12 +421,6 @@ describe('EarnMusdConversionEducationView', () => {
       await waitFor(() => {
         expect(mockNavigation.navigate).toHaveBeenCalledWith(
           Routes.WALLET.HOME,
-          {
-            screen: Routes.WALLET.TAB_STACK_FLOW,
-            params: {
-              screen: Routes.WALLET_VIEW,
-            },
-          },
         );
       });
     });
@@ -463,12 +457,6 @@ describe('EarnMusdConversionEducationView', () => {
       await waitFor(() => {
         expect(mockNavigation.navigate).toHaveBeenCalledWith(
           Routes.WALLET.HOME,
-          {
-            screen: Routes.WALLET.TAB_STACK_FLOW,
-            params: {
-              screen: Routes.WALLET_VIEW,
-            },
-          },
         );
       });
     });
@@ -588,12 +576,6 @@ describe('EarnMusdConversionEducationView', () => {
         expect(mockInitiateConversion).not.toHaveBeenCalled();
         expect(mockNavigation.navigate).toHaveBeenCalledWith(
           Routes.WALLET.HOME,
-          {
-            screen: Routes.WALLET.TAB_STACK_FLOW,
-            params: {
-              screen: Routes.WALLET_VIEW,
-            },
-          },
         );
       });
     });
@@ -668,10 +650,6 @@ describe('EarnMusdConversionEducationView', () => {
       await waitFor(() => {
         expect(mockNavigation.navigate).toHaveBeenCalledWith(
           Routes.WALLET.HOME,
-          {
-            screen: Routes.WALLET.TAB_STACK_FLOW,
-            params: { screen: Routes.WALLET_VIEW },
-          },
         );
         expect(mockNavigation.navigate).not.toHaveBeenCalledWith(
           Routes.WALLET.CASH_TOKENS_FULL_VIEW,

@@ -7,6 +7,10 @@ import '../../../../../../tests/component-view/mocks';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { strings } from '../../../../../../locales/i18n';
 import { renderPerpsTransactionsView } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
+import { describeForPlatforms } from '../../../../../../tests/component-view/platform';
+import { buildActivityCvPerpsOverviewEngineSeed } from '../../../../../../tests/component-view/presets/activity';
+import Engine from '../../../../../core/Engine';
+import { PerpsTransactionSelectorsIDs } from '../../Perps.testIds';
 
 describe('PerpsTransactionsView', () => {
   it('renders filter tabs when connected', async () => {
@@ -85,6 +89,49 @@ describe('PerpsTransactionsView', () => {
       expect(
         screen.queryByText(strings('perps.transactions.aggregated')),
       ).toBeNull();
+    });
+  });
+});
+
+describeForPlatforms('PerpsTransactionsView', () => {
+  afterEach(() => {
+    const controller = Engine.context.PerpsController;
+    jest
+      .mocked(controller.getActiveProviderOrNull)
+      .mockReset()
+      .mockReturnValue(null);
+    jest.mocked(controller.getOrderFills).mockReset().mockResolvedValue([]);
+    jest.mocked(controller.getFunding).mockReset().mockResolvedValue([]);
+  });
+
+  it('shows trades from both venues when the funding read fails', async () => {
+    const { fills } = buildActivityCvPerpsOverviewEngineSeed();
+    const controller = Engine.context.PerpsController;
+    jest
+      .mocked(controller.getActiveProviderOrNull)
+      .mockReturnValue(controller.getActiveProvider());
+    jest.mocked(controller.getOrderFills).mockResolvedValue([
+      { ...fills[2], providerId: 'hyperliquid' },
+      { ...fills[3], providerId: 'lighter' },
+    ]);
+    jest
+      .mocked(controller.getFunding)
+      .mockRejectedValue(new Error('Funding unavailable'));
+
+    const { getAllByTestId } = renderPerpsTransactionsView({
+      overrides: {
+        engine: {
+          backgroundState: {
+            PerpsController: { activeProvider: 'aggregated' },
+          },
+        },
+      },
+    });
+
+    await waitFor(() => {
+      expect(
+        getAllByTestId(PerpsTransactionSelectorsIDs.TRANSACTION_ITEM),
+      ).toHaveLength(2);
     });
   });
 });

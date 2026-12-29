@@ -3,7 +3,7 @@ import {
   TransactionType,
   WalletDevice,
 } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { ethers } from 'ethers';
@@ -478,7 +478,7 @@ const EarnLendingWithdrawalConfirmationView = () => {
           <InfoSection>
             <View style={styles.infoSectionContainer}>
               <KeyValueRow
-                twClassName={KEY_VALUE_ROW_CLASSNAME}
+                className={KEY_VALUE_ROW_CLASSNAME}
                 keyLabel={strings('earn.withdrawal_time')}
                 keyTextProps={KEY_VALUE_ROW_KEY_TEXT_PROPS}
                 keyEndButtonIconProps={tooltipProps(
@@ -493,7 +493,7 @@ const EarnLendingWithdrawalConfirmationView = () => {
           <InfoSection>
             <View style={styles.infoSectionContainer}>
               <KeyValueRow
-                twClassName={KEY_VALUE_ROW_CLASSNAME}
+                className={KEY_VALUE_ROW_CLASSNAME}
                 keyLabel={strings('earn.withdrawing_to')}
                 keyTextProps={KEY_VALUE_ROW_KEY_TEXT_PROPS}
                 value={
@@ -508,7 +508,7 @@ const EarnLendingWithdrawalConfirmationView = () => {
                 }
               />
               <KeyValueRow
-                twClassName={KEY_VALUE_ROW_CLASSNAME}
+                className={KEY_VALUE_ROW_CLASSNAME}
                 keyLabel={strings('earn.protocol')}
                 keyTextProps={KEY_VALUE_ROW_KEY_TEXT_PROPS}
                 keyEndButtonIconProps={tooltipProps(
@@ -527,7 +527,7 @@ const EarnLendingWithdrawalConfirmationView = () => {
             <InfoRowDivider />
             <View style={styles.infoSectionContainer}>
               <KeyValueRow
-                twClassName={KEY_VALUE_ROW_CLASSNAME}
+                className={KEY_VALUE_ROW_CLASSNAME}
                 keyLabel={strings('earn.network')}
                 keyTextProps={KEY_VALUE_ROW_KEY_TEXT_PROPS}
                 value={

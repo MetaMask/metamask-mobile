@@ -27,10 +27,7 @@ import Port from './Port';
 import { store } from '../../store';
 import { rpcErrors } from '@metamask/rpc-errors';
 import snapMethodMiddlewareBuilder from '../Snaps/SnapsMethodMiddleware';
-import {
-  PermissionDoesNotExistError,
-  SubjectType,
-} from '@metamask/permission-controller';
+import { SubjectType } from '@metamask/permission-controller';
 
 import {
   multichainMethodCallValidatorMiddleware,
@@ -62,7 +59,6 @@ import {
   Caip25CaveatType,
   Caip25EndowmentPermissionName,
   getPermittedAccountsForScopes,
-  getPermittedEthChainIds,
   getSessionProperties,
   getSessionScopes,
   KnownSessionProperties,
@@ -79,8 +75,7 @@ import {
 import { createEip5792Middleware } from '../RPCMethods/createEip5792Middleware';
 import {
   buildGetCapabilitiesHooks,
-  getPermittedEip155ChainIds,
-  getSessionCapabilities,
+  sessionCapabilities,
 } from '../RPCMethods/getSessionCapabilities';
 import { createOriginThrottlingMiddleware } from '../RPCMethods/OriginThrottlingMiddleware';
 import { getAuthorizedScopes } from '../../selectors/permissions';
@@ -782,14 +777,7 @@ export class BackgroundBridge extends EventEmitter {
         ),
         sortAccountIdsByLastSelected: sortMultichainAccountsByLastSelected,
         trackSessionCreatedEvent: () => undefined,
-        // Resolve the caveat at call time: wallet_createSession grants the
-        // permission before hydrating session properties, so the fresh
-        // caveat is visible here.
-        getCapabilities: ({ address }) =>
-          getSessionCapabilities(
-            address,
-            getPermittedEip155ChainIds(this.channelIdOrOrigin),
-          ),
+        getCapabilities: sessionCapabilities.getCapabilities,
       }),
     );
 
@@ -1147,16 +1135,12 @@ export class BackgroundBridge extends EventEmitter {
     ) {
       this.lastSelectedSolanaAccountAddress = account.address;
 
-      let caip25Caveat;
-      try {
-        caip25Caveat = Engine.context.PermissionController.getCaveat(
-          this.channelIdOrOrigin,
-          Caip25EndowmentPermissionName,
-          Caip25CaveatType,
-        );
-      } catch {
-        // noop
-      }
+      const caip25Caveat = Engine.context.PermissionController.getCaveat(
+        this.channelIdOrOrigin,
+        Caip25EndowmentPermissionName,
+        Caip25CaveatType,
+      );
+
       if (!caip25Caveat) {
         return;
       }
@@ -1201,28 +1185,22 @@ export class BackgroundBridge extends EventEmitter {
    * changes, to update the account ordering for the current origin's session.
    */
   handleSessionChangedFromSelectedAccountGroupChanges = () => {
-    try {
-      const caip25Caveat = Engine.context.PermissionController.getCaveat(
-        this.channelIdOrOrigin,
-        Caip25EndowmentPermissionName,
-        Caip25CaveatType,
-      );
-      if (caip25Caveat) {
-        this.notifyCaipAuthorizationChange(caip25Caveat.value).catch((err) => {
-          Logger.error(
-            err,
-            'BackgroundBridge: failed to notify CAIP authorization change',
-          );
-        });
-      }
-    } catch (err) {
-      if (err instanceof PermissionDoesNotExistError) {
-        // suppress expected error in case that the origin
-        // does not have the target permission yet
-      } else {
-        throw err;
-      }
+    const caip25Caveat = Engine.context.PermissionController.getCaveat(
+      this.channelIdOrOrigin,
+      Caip25EndowmentPermissionName,
+      Caip25CaveatType,
+    );
+
+    if (!caip25Caveat) {
+      return;
     }
+
+    this.notifyCaipAuthorizationChange(caip25Caveat.value).catch((err) => {
+      Logger.error(
+        err,
+        'BackgroundBridge: failed to notify CAIP authorization change',
+      );
+    });
   };
 
   getSolanaAccountFromSelectedAccountGroup() {
@@ -1301,16 +1279,12 @@ export class BackgroundBridge extends EventEmitter {
     ) {
       this.lastSelectedTronAccountAddress = account.address;
 
-      let caip25Caveat;
-      try {
-        caip25Caveat = Engine.context.PermissionController.getCaveat(
-          this.channelIdOrOrigin,
-          Caip25EndowmentPermissionName,
-          Caip25CaveatType,
-        );
-      } catch {
-        // noop
-      }
+      const caip25Caveat = Engine.context.PermissionController.getCaveat(
+        this.channelIdOrOrigin,
+        Caip25EndowmentPermissionName,
+        Caip25CaveatType,
+      );
+
       if (!caip25Caveat) {
         return;
       }
@@ -1472,14 +1446,8 @@ export class BackgroundBridge extends EventEmitter {
     // drop the sessionScopes update, so fall back to emitting scopes only.
     let sessionProperties;
     try {
-      // Scope hydration to the authorization's own permitted eip155 chains:
-      // avoids fanning out capability RPCs to (and disclosing) networks the
-      // dapp was not granted. Derived from newAuthorization directly since
-      // the updated caveat may not be persisted yet.
-      const permittedChainIds = getPermittedEthChainIds(newAuthorization);
       sessionProperties = await getSessionProperties(newAuthorization, {
-        getCapabilities: ({ address }) =>
-          getSessionCapabilities(address, permittedChainIds),
+        getCapabilities: sessionCapabilities.getCapabilities,
       });
     } catch (err) {
       Logger.error(
@@ -1514,21 +1482,11 @@ export class BackgroundBridge extends EventEmitter {
    * @param {string} origin - The origin to notify with the current Solana account
    */
   notifySolanaAccountChangedForCurrentAccount() {
-    let caip25Caveat;
-    try {
-      caip25Caveat = Engine.context.PermissionController.getCaveat(
-        this.channelIdOrOrigin,
-        Caip25EndowmentPermissionName,
-        Caip25CaveatType,
-      );
-    } catch (err) {
-      if (err instanceof PermissionDoesNotExistError) {
-        // suppress expected error in case that the origin
-        // does not have the target permission yet
-        return;
-      }
-      throw err;
-    }
+    const caip25Caveat = Engine.context.PermissionController.getCaveat(
+      this.channelIdOrOrigin,
+      Caip25EndowmentPermissionName,
+      Caip25CaveatType,
+    );
     if (!caip25Caveat) {
       return;
     }
@@ -1581,21 +1539,12 @@ export class BackgroundBridge extends EventEmitter {
    * @param {string} origin - The origin to notify with the current Tron account
    */
   notifyTronAccountChangedForCurrentAccount() {
-    let caip25Caveat;
-    try {
-      caip25Caveat = Engine.context.PermissionController.getCaveat(
-        this.channelIdOrOrigin,
-        Caip25EndowmentPermissionName,
-        Caip25CaveatType,
-      );
-    } catch (err) {
-      if (err instanceof PermissionDoesNotExistError) {
-        // suppress expected error in case that the origin
-        // does not have the target permission yet
-        return;
-      }
-      throw err;
-    }
+    const caip25Caveat = Engine.context.PermissionController.getCaveat(
+      this.channelIdOrOrigin,
+      Caip25EndowmentPermissionName,
+      Caip25CaveatType,
+    );
+
     if (!caip25Caveat) {
       return;
     }

@@ -122,7 +122,7 @@ describe('PerpsProCompactInput', () => {
       expect(mockInputFocus).toHaveBeenCalledTimes(1);
       expect(mockInputFocus).toHaveBeenCalledWith(
         expect.objectContaining({
-          twClassName: 'flex-1 border-0 bg-transparent p-0',
+          className: 'flex-1 border-0 bg-transparent p-0',
         }),
       );
       expect(
@@ -539,7 +539,7 @@ describe('PerpsProCompactInput', () => {
         expect(mockInputFocus).toHaveBeenCalledWith(
           expect.objectContaining({
             placeholder: '0.00',
-            twClassName: 'flex-1 border-0 bg-transparent p-0',
+            className: 'flex-1 border-0 bg-transparent p-0',
           }),
         );
         expect(mockInputUnmount).not.toHaveBeenCalled();

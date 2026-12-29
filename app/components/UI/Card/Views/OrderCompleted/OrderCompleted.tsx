@@ -83,14 +83,14 @@ const OrderCompleted: React.FC = () => {
       title={strings('card.order_completed.title')}
       titleProps={{
         testID: OrderCompletedSelectors.TITLE,
-        twClassName: 'px-10',
+        className: 'px-10',
       }}
       description={
         <Box flexDirection={BoxFlexDirection.Column} gap={2}>
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
-            twClassName="text-center"
+            className="text-center"
             testID={OrderCompletedSelectors.SUBTITLE}
           >
             {strings('card.order_completed.subtitle')}
@@ -98,7 +98,7 @@ const OrderCompleted: React.FC = () => {
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
-            twClassName="text-center"
+            className="text-center"
             testID={OrderCompletedSelectors.DESCRIPTION}
           >
             {strings('card.order_completed.description')}

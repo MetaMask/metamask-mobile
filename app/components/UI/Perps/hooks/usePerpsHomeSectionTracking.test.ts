@@ -241,7 +241,7 @@ describe('usePerpsHomeSectionTracking', () => {
 
     act(() => {
       result.current.handleSectionLayout(
-        PERPS_EVENT_VALUE.SECTION_NAME.RECENT_ACTIVITY,
+        PERPS_EVENT_VALUE.SECTION_NAME.RECENTLY_ADDED,
       )(createLayoutEvent(300, 100));
     });
 
@@ -345,27 +345,6 @@ describe('usePerpsHomeSectionTracking', () => {
       expect.objectContaining({
         [PERPS_EVENT_PROPERTY.SECTION_VIEWED]:
           PERPS_EVENT_VALUE.SECTION_NAME.EXPLORE_STOCKS,
-      }),
-    );
-  });
-
-  it('uses the stable section_name for recent_activity in the slide event', () => {
-    const { result } = renderHook(() => usePerpsHomeSectionTracking());
-
-    act(() => {
-      result.current.handleSectionLayout(
-        PERPS_EVENT_VALUE.SECTION_NAME.RECENT_ACTIVITY,
-      )(createLayoutEvent(100, 100));
-    });
-
-    act(() => {
-      result.current.handleScroll(createScrollEvent(50, 200));
-    });
-
-    expect(mockAddProperties).toHaveBeenCalledWith(
-      expect.objectContaining({
-        [PERPS_EVENT_PROPERTY.SECTION_VIEWED]:
-          PERPS_EVENT_VALUE.SECTION_NAME.RECENT_ACTIVITY,
       }),
     );
   });

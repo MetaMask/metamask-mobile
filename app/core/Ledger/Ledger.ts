@@ -16,7 +16,8 @@ import {
 import PAGINATION_OPERATIONS from '../../constants/pagination';
 import { strings } from '../../../locales/i18n';
 import { keyringTypeToName } from '@metamask/accounts-controller';
-import { getChecksumAddress, Hex } from '@metamask/utils';
+import { getChecksumAddress } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { removeAccountsFromPermissions } from '../Permissions';
 import { isEthAppNotOpenError, isDisconnectError } from './ledgerErrors';
 

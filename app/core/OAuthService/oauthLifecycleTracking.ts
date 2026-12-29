@@ -32,12 +32,14 @@ interface OAuthLifecycleState {
   totalBackgroundMs: number;
   lastBackgroundedAt?: number;
   resumeOutcome?: OAuthResumeOutcome;
+  usedBrowserFallback: boolean;
 }
 
 const createDefaultState = (): OAuthLifecycleState => ({
   inProgress: false,
   backgroundCount: 0,
   totalBackgroundMs: 0,
+  usedBrowserFallback: false,
 });
 
 let lifecycleState: OAuthLifecycleState = createDefaultState();
@@ -54,6 +56,29 @@ export function getOAuthBackgroundAnalyticsProperties(
       resume_outcome: outcome,
     }),
   };
+}
+
+/**
+ * Whether this attempt retried in the system browser after the native sign-in
+ * failed (Android Google One Tap). Kept apart from
+ * {@link getOAuthBackgroundAnalyticsProperties}, which feeds events where a
+ * fallback is not meaningful; spread it onto the terminal events of an attempt.
+ */
+export function getOAuthBrowserFallbackAnalyticsProperties(): {
+  used_browser_fallback: boolean;
+} {
+  return { used_browser_fallback: lifecycleState.usedBrowserFallback };
+}
+
+/**
+ * Records that the current attempt retried in the system browser. Ignored when
+ * no attempt is tracked, so a stale value cannot leak into the next one.
+ */
+export function recordOAuthBrowserFallback(): void {
+  if (!lifecycleState.inProgress) {
+    return;
+  }
+  lifecycleState.usedBrowserFallback = true;
 }
 
 export function isOAuthLifecycleInProgress(): boolean {
@@ -74,6 +99,7 @@ export async function startOAuthLifecycleTracking(
     startedAt,
     backgroundCount: 0,
     totalBackgroundMs: 0,
+    usedBrowserFallback: false,
   };
 
   const persisted: PersistedOAuthInProgress = {
@@ -117,7 +143,12 @@ export async function finalizeOAuthLifecycle(
 
   lifecycleState.resumeOutcome = outcome;
   const properties = getOAuthBackgroundAnalyticsProperties();
+  const usedBrowserFallback =
+    outcome === OAUTH_RESUME_OUTCOME.ABANDONED
+      ? lifecycleState.usedBrowserFallback
+      : false;
   lifecycleState = createDefaultState();
+  lifecycleState.usedBrowserFallback = usedBrowserFallback;
   await StorageWrapper.removeItem(OAUTH_IN_PROGRESS);
   return properties;
 }

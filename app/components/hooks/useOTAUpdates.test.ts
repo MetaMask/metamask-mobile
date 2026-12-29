@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react-hooks';
 import { waitFor } from '@testing-library/react-native';
-import { InteractionManager } from 'react-native';
+import { createDeferredPromise } from '@metamask/utils';
 import {
   checkForUpdateAsync,
   fetchUpdateAsync,
@@ -78,19 +78,6 @@ const mockManifest = {
   metadata: {},
   extra: undefined,
 };
-
-const mockRunAfterInteractions = jest.fn().mockImplementation((cb) => {
-  cb();
-  return {
-    then: (onfulfilled: () => void) => Promise.resolve(onfulfilled()),
-    done: (onfulfilled: () => void, onrejected: () => void) =>
-      Promise.resolve().then(onfulfilled, onrejected),
-    cancel: jest.fn(),
-  };
-});
-jest
-  .spyOn(InteractionManager, 'runAfterInteractions')
-  .mockImplementation(mockRunAfterInteractions);
 
 describe('useOTAUpdates', () => {
   const mockCheckForUpdateAsync = checkForUpdateAsync as jest.MockedFunction<
@@ -202,7 +189,6 @@ describe('useOTAUpdates', () => {
     await waitFor(() => {
       expect(mockCheckForUpdateAsync).toHaveBeenCalledTimes(1);
       expect(mockFetchUpdateAsync).toHaveBeenCalledTimes(1);
-      expect(mockRunAfterInteractions).toHaveBeenCalledTimes(1);
       expect(mockNavigate).toHaveBeenCalledWith(
         'RootModalFlow',
         expect.objectContaining({
@@ -213,7 +199,7 @@ describe('useOTAUpdates', () => {
     });
   });
 
-  it('does not reload or show modal when a new update is available and user has not completed onboarding (applies on next launch)', async () => {
+  it('leaves a download started during onboarding for the next launch', async () => {
     mockSelectCompletedOnboarding.mockReturnValue(false);
     mockCheckForUpdateAsync.mockResolvedValue({
       isAvailable: true,
@@ -231,12 +217,13 @@ describe('useOTAUpdates', () => {
       typeof reloadAsync
     >;
 
-    renderHook(() => useOTAUpdates());
+    const { rerender } = renderHook(() => useOTAUpdates());
+    mockSelectCompletedOnboarding.mockReturnValue(true);
+    rerender();
 
     await waitFor(() => {
       expect(mockCheckForUpdateAsync).toHaveBeenCalledTimes(1);
       expect(mockFetchUpdateAsync).toHaveBeenCalledTimes(1);
-      expect(mockRunAfterInteractions).toHaveBeenCalledTimes(1);
       expect(mockReloadAsync).not.toHaveBeenCalled();
       expect(mockNavigate).not.toHaveBeenCalled();
       expect(mockLoggerLog).toHaveBeenCalledWith(
@@ -245,7 +232,7 @@ describe('useOTAUpdates', () => {
     });
   });
 
-  it('waits for unlock to reset to Home before showing the OTA update modal', async () => {
+  it('shows one OTA modal across unlock and repeated Home events', async () => {
     mockGetState.mockReturnValue(loginState);
     mockCheckForUpdateAsync.mockResolvedValue({
       isAvailable: true,
@@ -265,13 +252,37 @@ describe('useOTAUpdates', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
 
     mockGetState.mockReturnValue(homeState);
-    act(() => mockStateListener?.());
+    act(() => {
+      mockStateListener?.();
+      mockStateListener?.();
+    });
 
     expect(mockNavigate).toHaveBeenCalledTimes(1);
     expect(mockNavigate).toHaveBeenCalledWith(
       'RootModalFlow',
       expect.objectContaining({ screen: 'OTAUpdatesModal' }),
     );
+  });
+
+  it('discards a late update check after unmount', async () => {
+    const check =
+      createDeferredPromise<Awaited<ReturnType<typeof checkForUpdateAsync>>>();
+    mockCheckForUpdateAsync.mockReturnValueOnce(check.promise);
+
+    const { unmount } = renderHook(() => useOTAUpdates());
+    unmount();
+    await act(async () => {
+      check.resolve({
+        isAvailable: true,
+        isRollBackToEmbedded: false,
+        manifest: mockManifest,
+        reason: undefined,
+      });
+      await check.promise;
+    });
+
+    expect(mockFetchUpdateAsync).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('logs error on update check failure', async () => {

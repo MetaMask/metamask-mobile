@@ -17,16 +17,23 @@ import Logger from '../../../../../util/Logger';
 import { useMfa } from '../../../../../util/identity/mfa';
 import { selectKycSessionStatus } from '../../../../../selectors/kycController';
 import { selectNeobankMarkets } from '../../../../../selectors/featureFlagController/moneyAccount';
+import { selectHasKalshiKycData } from '../../../../UI/KYC/Kalshi/selectHasKalshiKycData';
 import { SECURITY_SETTINGS_DELETE_IDENTITY_DATA_BUTTON } from '../SecuritySettings.constants';
 
 /**
  * Security settings section that deletes the encrypted identity data MetaMask
- * stores. Hidden when no neobank market is open, or until the customer has
- * started verification, since there is nothing to delete otherwise.
+ * stores for every service the customer verified with: the neobank account
+ * and Kalshi prediction markets. One button removes it all.
+ *
+ * Hidden until there is something to delete: a neobank customer needs an open
+ * market and a started verification, a Kalshi customer needs to be past the
+ * Kalshi terms.
  */
 const DeleteIdentityData = () => {
   const neobankMarkets = useSelector(selectNeobankMarkets);
   const kycSessionStatus = useSelector(selectKycSessionStatus);
+  const hasKalshiKycData = useSelector(selectHasKalshiKycData);
+  const hasBankData = neobankMarkets.length > 0 && Boolean(kycSessionStatus);
   const [isDeleting, setIsDeleting] = useState(false);
   const { verifyOrEnroll } = useMfa();
 
@@ -81,12 +88,12 @@ const DeleteIdentityData = () => {
     );
   }, [deleteIdentityData]);
 
-  if (neobankMarkets.length === 0 || !kycSessionStatus) {
+  if (!hasBankData && !hasKalshiKycData) {
     return null;
   }
 
   return (
-    <Box twClassName="mt-6">
+    <Box className="mt-6">
       <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
         {strings('identity_verification.delete_section_title')}
       </Text>
@@ -94,14 +101,14 @@ const DeleteIdentityData = () => {
         variant={TextVariant.BodySm}
         fontWeight={FontWeight.Medium}
         color={TextColor.TextAlternative}
-        twClassName="mt-2"
+        className="mt-2"
       >
         {strings('identity_verification.delete_section_description')}
       </Text>
-      <Box twClassName="mt-4">
+      <Box className="mt-4">
         <ButtonSemantic
           severity={ButtonSemanticSeverity.Danger}
-          twClassName="w-full"
+          className="w-full"
           onPress={handleDeletePress}
           isLoading={isDeleting}
           isDisabled={isDeleting}

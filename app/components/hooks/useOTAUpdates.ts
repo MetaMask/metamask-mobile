@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { checkForUpdateAsync, fetchUpdateAsync } from 'expo-updates';
-import { InteractionManager } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../core/NavigationService/types';
 import Logger from '../../util/Logger';
@@ -49,23 +48,34 @@ export const useOTAUpdates = () => {
   // while Login or the fox loader was focused, so wait for Home to be focused.
   useEffect(() => {
     if (!isUpdateReady) {
-      return;
+      return undefined;
     }
 
+    let pending = true;
     const showModalWhenHomeIsFocused = () => {
-      if (!isHomeFocused(navigation.getState())) {
+      if (!pending || !isHomeFocused(navigation.getState())) {
         return;
       }
+      // Navigation can emit another state event before React commits the reset.
+      pending = false;
       setIsUpdateReady(false);
       navigateWithDetails(navigation, createOTAUpdatesModalNavDetails());
     };
 
     showModalWhenHomeIsFocused();
-    return navigation.addListener('state', showModalWhenHomeIsFocused);
+    const unsubscribe = navigation.addListener(
+      'state',
+      showModalWhenHomeIsFocused,
+    );
+    return () => {
+      pending = false;
+      unsubscribe();
+    };
   }, [isUpdateReady, navigation]);
 
   useEffect(() => {
     const hadCompletedOnboarding = completedOnboarding;
+    let cancelled = false;
 
     const checkForUpdates = async () => {
       if (!otaUpdatesEnabled || __DEV__) {
@@ -74,20 +84,24 @@ export const useOTAUpdates = () => {
 
       try {
         const update = await checkForUpdateAsync();
+        if (cancelled) {
+          return;
+        }
 
         if (update.isAvailable) {
           const fetchResult = await fetchUpdateAsync();
+          if (cancelled) {
+            return;
+          }
 
           if (fetchResult.isNew) {
-            InteractionManager.runAfterInteractions(() => {
-              if (hadCompletedOnboarding) {
-                setIsUpdateReady(true);
-              } else {
-                Logger.log(
-                  'OTA Updates: New update available on onboarding, will apply on next launch',
-                );
-              }
-            });
+            if (hadCompletedOnboarding) {
+              setIsUpdateReady(true);
+            } else {
+              Logger.log(
+                'OTA Updates: New update available on onboarding, will apply on next launch',
+              );
+            }
           } else {
             Logger.log('OTA Updates: Update fetched but not new');
           }
@@ -103,6 +117,9 @@ export const useOTAUpdates = () => {
     };
 
     checkForUpdates();
+    return () => {
+      cancelled = true;
+    };
     // Intentionally omit completedOnboarding: we use its value at check start time
     // so that finishing onboarding in the same session does not re-run the check
     // and show the modal (update stays deferred to next launch).

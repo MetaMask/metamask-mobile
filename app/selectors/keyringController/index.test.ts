@@ -1,6 +1,7 @@
 import {
   selectKeyrings,
   selectFlattenedKeyringAccounts,
+  selectIsMfaKeyringAddress,
   selectIsMoneyKeyringAddress,
   selectIsUnlocked,
   selectMoneyKeyringAddresses,
@@ -179,6 +180,16 @@ describe('KeyringController Selectors', () => {
           selectIsMoneyKeyringAddress(buildState(moneyKeyrings()), undefined),
         ).toBe(false);
       });
+    });
+
+    it.each([
+      ['an MPC money address', MPC_MONEY_ADDRESS, true],
+      ['an SRP money address', MONEY_ADDRESS, false],
+      ['no address', undefined, false],
+    ])('selectIsMfaKeyringAddress checks %s', (_, address, expected) => {
+      expect(
+        selectIsMfaKeyringAddress(buildState(moneyKeyrings()), address),
+      ).toBe(expected);
     });
   });
 });

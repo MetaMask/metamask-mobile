@@ -30,3 +30,97 @@ index 1cdecb225fe77bb921dc87e8aa57757d6c19dabc..f89e7e77b8a751af01aa7177fe4e9a66
      tabItemNeedsAppearanceUpdate = YES;
    }
  
+diff --git a/ios/RNSScreenStack.mm b/ios/RNSScreenStack.mm
+index c233036..7f61105 100644
+--- a/ios/RNSScreenStack.mm
++++ b/ios/RNSScreenStack.mm
+@@ -511,8 +511,10 @@ RNS_IGNORE_SUPER_CALL_END
+ 
+   // This check is for external modals that are not owned by this stack. They can prevent the dismissal of the modal by
+   // extending RNSDismissibleModalProtocol and returning NO from isDismissible method.
+-  if (![firstModalToBeDismissed conformsToProtocol:@protocol(RNSDismissibleModalProtocol)] ||
+-      [(id<RNSDismissibleModalProtocol>)firstModalToBeDismissed isDismissible]) {
++  BOOL shouldDismissFirstModal = ![firstModalToBeDismissed conformsToProtocol:@protocol(RNSDismissibleModalProtocol)] ||
++      [(id<RNSDismissibleModalProtocol>)firstModalToBeDismissed isDismissible];
++
++  if (shouldDismissFirstModal) {
+     if (firstModalToBeDismissed != nil) {
+       const BOOL firstModalToBeDismissedIsOwned = [firstModalToBeDismissed isKindOfClass:RNSScreen.class];
+       const BOOL firstModalToBeDismissedIsOwnedByThisStack =
+@@ -570,6 +572,50 @@ RNS_IGNORE_SUPER_CALL_END
+         return;
+       }
+     }
++  } else {
++    // Modal is non-dismissible (e.g., third-party modal like TrueSheet)
++    // Check if the external modal provides a presenting controller
++    if (firstModalToBeDismissed != nil) {
++      id<RNSDismissibleModalProtocol> dismissibleModal = (id<RNSDismissibleModalProtocol>)firstModalToBeDismissed;
++      UIViewController *presentingController = nil;
++
++      // Check if the external modal implements the optional method
++      if ([dismissibleModal respondsToSelector:@selector(newPresentingViewController)]) {
++        presentingController = [dismissibleModal newPresentingViewController];
++      }
++
++      // Only handle the non-dismissible modal if it provides a presenting controller
++      if (presentingController != nil) {
++        changeRootController = presentingController;
++
++        // Check if the presenting controller has presented modals that need to be dismissed
++        UIViewController *modalPresentedByController = presentingController.presentedViewController;
++        if (modalPresentedByController != nil && [_presentedModals containsObject:modalPresentedByController]) {
++          // The presenting controller has presented one of our modals
++          // We need to dismiss it before presenting new ones
++          const BOOL modalPrefersAnimation =
++              static_cast<RNSScreen *>(modalPresentedByController).screenView.stackAnimation !=
++              RNSScreenStackAnimationNone;
++          if (modalPresentedByController.isBeingDismissed) {
++            [[modalPresentedByController transitionCoordinator]
++                animateAlongsideTransition:nil
++                                completion:^(id<UIViewControllerTransitionCoordinatorContext> context) {
++                                  // A cancelled interactive dismissal leaves the modal presented
++                                  if (context.isCancelled &&
++                                      modalPresentedByController.presentingViewController != nil) {
++                                    [presentingController dismissViewControllerAnimated:modalPrefersAnimation
++                                                                             completion:finish];
++                                    return;
++                                  }
++                                  finish();
++                                }];
++            return;
++          }
++          [presentingController dismissViewControllerAnimated:modalPrefersAnimation completion:finish];
++          return;
++        }
++      }
++    }
+   }
+ 
+   // We didn't detect any controllers for dismissal, thus we start presenting new VCs
+diff --git a/ios/integrations/RNSDismissibleModalProtocol.h b/ios/integrations/RNSDismissibleModalProtocol.h
+index dd08f3a..07003a1 100644
+--- a/ios/integrations/RNSDismissibleModalProtocol.h
++++ b/ios/integrations/RNSDismissibleModalProtocol.h
+@@ -1,5 +1,7 @@
+ #pragma once
+ 
++#import <UIKit/UIKit.h>
++
+ NS_ASSUME_NONNULL_BEGIN
+ 
+ @protocol RNSDismissibleModalProtocol <NSObject>
+@@ -8,6 +10,13 @@ NS_ASSUME_NONNULL_BEGIN
+ // Use it on your own responsibility, as it can lead to unexpected behavior.
+ - (BOOL)isDismissible;
+ 
++@optional
++// If the modal is non-dismissible, it can optionally provide a view controller
++// that should be used as the presenting controller for subsequent modals.
++// This gives the external modal implementation control over the presentation chain.
++// If not implemented or returns nil, the original implementation will continue.
++- (nullable UIViewController *)newPresentingViewController;
++
+ @end
+ 
+ NS_ASSUME_NONNULL_END

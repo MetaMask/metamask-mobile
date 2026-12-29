@@ -30,8 +30,8 @@ const PredictChipList: React.FC<PredictChipListProps> = ({
   activeChipKey,
   onChipSelect,
   testID = PREDICT_CHIP_LIST_TEST_IDS.CONTAINER,
-  containerTwClassName = DEFAULT_CONTAINER_CLASS,
-  chipTwClassName = DEFAULT_CHIP_CLASS,
+  containerClassName = DEFAULT_CONTAINER_CLASS,
+  chipClassName = DEFAULT_CHIP_CLASS,
   getChipTestId = getPredictChipTestId,
   useGestureHandlerScrollView = false,
 }) => {
@@ -67,7 +67,7 @@ const PredictChipList: React.FC<PredictChipListProps> = ({
         onPress={() => handlePress(chip.key, index)}
         onLayout={(event) => handleChipLayout(index, event)}
         style={tw.style(
-          chipTwClassName,
+          chipClassName,
           isActive ? 'bg-icon-default' : 'bg-muted',
         )}
         testID={getChipTestId(chip.key)}
@@ -106,7 +106,7 @@ const PredictChipList: React.FC<PredictChipListProps> = ({
   };
 
   return (
-    <Box testID={testID} twClassName={containerTwClassName}>
+    <Box testID={testID} className={containerClassName}>
       {useGestureHandlerScrollView ? (
         <GestureHandlerScrollView
           ref={scrollViewRef}

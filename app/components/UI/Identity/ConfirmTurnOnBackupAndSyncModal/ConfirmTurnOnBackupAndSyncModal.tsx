@@ -12,10 +12,10 @@ import ModalContent from '../../Notification/Modal';
 import { toggleBasicFunctionality } from '../../../../actions/settings';
 import { useParams } from '../../../../util/navigation/navUtils';
 import { ConfirmTurnOnBackupAndSyncModalNavigateParams } from '../BackupAndSyncToggle/BackupAndSyncToggle';
-import { InteractionManager } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import useThunkDispatch from '../../../hooks/useThunkDispatch';
+import { runWhenSheetCloses } from '../../../../util/navigation/runWhenSheetCloses';
 
 const ConfirmTurnOnBackupAndSyncModal = () => {
   const bottomSheetRef = useRef<BottomSheetRef>(null);
@@ -30,12 +30,12 @@ const ConfirmTurnOnBackupAndSyncModal = () => {
   };
 
   const handleEnableBackupAndSync = () => {
-    bottomSheetRef.current?.onCloseBottomSheet(async () => {
-      InteractionManager.runAfterInteractions(async () => {
+    runWhenSheetCloses(bottomSheetRef.current?.onCloseBottomSheet, () => {
+      void (async () => {
         trackEnableBackupAndSyncEvent();
         await enableBasicFunctionality();
         await enableBackupAndSync();
-      });
+      })();
     });
   };
 

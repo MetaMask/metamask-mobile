@@ -11,9 +11,10 @@ import { useDefaultPaySelectedSection } from '../../../hooks/pay/useDefaultPaySe
 
 export function PredictWithdrawInfo() {
   useNavbar(strings('confirm.title.predict_withdraw'));
-  useDefaultPaySelectedSection();
 
   const { canSelectWithdrawToken } = useTransactionPayWithdraw();
+
+  useDefaultPaySelectedSection({ disable: !canSelectWithdrawToken });
 
   useAddToken({
     chainId: CHAIN_IDS.POLYGON,

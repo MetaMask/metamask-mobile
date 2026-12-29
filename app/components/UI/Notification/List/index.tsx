@@ -4,6 +4,7 @@ import {
   FlatList,
   FlatListProps,
   Linking,
+  Platform,
   View,
 } from 'react-native';
 import { NavigationProp, ParamListBase } from '@react-navigation/native';
@@ -28,6 +29,7 @@ import {
 } from '../../../../util/notifications/hooks/useNotifications';
 import { notificationAnalyticsProperties } from '../../../../util/notifications/methods/notification-analytics';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
+import { useBottomSafeAreaInset } from '../../../hooks/useBottomSafeAreaInset';
 import Empty from '../Empty';
 import { NotificationMenuItem } from '../NotificationMenuItem';
 import useStyles from './useStyles';
@@ -169,6 +171,18 @@ function useNotificationListProps(props: {
 }) {
   const { styles } = useStyles();
   const { listNotifications, isLoading } = useListNotifications();
+  // Keeps the last item clear of the "Mark all as read" button, which sits
+  // above the Android navigation bar.
+  const bottomInset = useBottomSafeAreaInset();
+  const contentContainerStyle = useMemo(
+    () => [
+      styles.list,
+      Platform.OS === 'android' && {
+        paddingBottom: styles.list.paddingBottom + bottomInset,
+      },
+    ],
+    [styles.list, bottomInset],
+  );
   const getListProps = useCallback(
     (data: INotification[], tabLabel?: string) => {
       const listProps: FlatListProps<INotification> = {
@@ -179,7 +193,7 @@ function useNotificationListProps(props: {
             testID={NotificationsViewSelectorsIDs.NO_NOTIFICATIONS_CONTAINER}
           />
         ),
-        contentContainerStyle: styles.list,
+        contentContainerStyle,
         renderItem: ({ item }: { item: INotification }) => (
           <NotificationsListItem
             notification={item}
@@ -196,7 +210,7 @@ function useNotificationListProps(props: {
 
       return { ...listProps, tabLabel: tabLabel ?? '' };
     },
-    [isLoading, listNotifications, props.navigation, styles.list],
+    [contentContainerStyle, isLoading, listNotifications, props.navigation],
   );
 
   return getListProps;

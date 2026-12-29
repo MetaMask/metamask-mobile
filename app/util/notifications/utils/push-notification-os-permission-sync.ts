@@ -1,3 +1,4 @@
+import { enablePushNotifications } from '../../../actions/notification/helpers';
 import { MetaMetricsEvents } from '../../../core/Analytics';
 import Engine from '../../../core/Engine';
 import { analytics } from '../../analytics/analytics';
@@ -41,6 +42,11 @@ const areNotificationsEnabled = (): boolean =>
       ?.isNotificationServicesEnabled,
   );
 
+const isPushRegistered = (): boolean => {
+  const pushState = Engine.context.NotificationServicesPushController?.state;
+  return Boolean(pushState?.isPushEnabled && pushState?.fcmToken);
+};
+
 const trackPushNotificationsDisabled = (): void => {
   analytics.trackEvent(
     AnalyticsEventBuilder.createEventBuilder(
@@ -68,6 +74,13 @@ const runSync = async (): Promise<void> => {
     // change made while the user was opted out is not reported later as if it
     // had just happened.
     writeLastOsPermissionGranted(osPermissionGranted);
+
+    // Returning from system settings with OS permission granted leaves
+    // NotificationServicesPushController disabled / without an FCM token until
+    // the next app restart unless we re-register push here.
+    if (notificationsEnabled && osPermissionGranted && !isPushRegistered()) {
+      await enablePushNotifications();
+    }
 
     if (
       wasOsPermissionGranted === osPermissionGranted ||

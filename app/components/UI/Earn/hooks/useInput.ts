@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux';
 import { strings } from '../../../../../locales/i18n';
 import { selectCurrentCurrency } from '../../../../selectors/currencyRateController';
 import {
+  addCurrencySymbol,
   balanceToFiatNumber,
   fiatNumberToTokenMinimalUnit,
   fromTokenMinimalUnit,
@@ -11,7 +12,8 @@ import {
   toTokenMinimalUnit,
 } from '../../../../util/number';
 import { selectChainId } from '../../../../selectors/networkController';
-import { selectStablecoinLendingEnabledFlag } from '../selectors/featureFlags';
+import { isCryptoDisplayCurrency } from '../../../../util/isCryptoDisplayCurrency';
+import { useFormatters } from '../../../hooks/useFormatters';
 import { Keys } from '../../../Base/Keypad/constants';
 import type { QuickAmount } from '../types/lending.types';
 
@@ -47,10 +49,7 @@ const useInputHandler = ({
   const currentCurrency = useSelector(selectCurrentCurrency);
   // the current selected chain id
   const chainId = useSelector(selectChainId);
-  // Stablecoin lending feature flag
-  const isStablecoinLendingEnabled = useSelector(
-    selectStablecoinLendingEnabledFlag,
-  );
+  const { formatCurrency } = useFormatters();
 
   const isNonZeroAmount = useMemo(
     () => amountTokenMinimalUnit.gt(new BN4(0)),
@@ -184,17 +183,13 @@ const useInputHandler = ({
   );
 
   const currencyToggleValue = useMemo(() => {
-    const upperCaseCurrentCurrency = currentCurrency.toUpperCase();
-    let currencySymbol = '';
-    let currencyTicker = ` ${currentCurrency.toUpperCase()}`;
-    if (upperCaseCurrentCurrency === 'USD') {
-      currencySymbol = '$';
-      currencyTicker = '';
-    }
     const amountTokenText = `${amountToken} ${ticker}`;
-    const amountFiatText = isStablecoinLendingEnabled
-      ? `${currencySymbol}${amountFiatNumber}${currencyTicker}`
-      : `${amountFiatNumber} ${currentCurrency.toUpperCase()}`;
+    const amountFiatText = isCryptoDisplayCurrency(currentCurrency)
+      ? addCurrencySymbol(amountFiatNumber, currentCurrency.toUpperCase())
+      : formatCurrency(
+          Number.parseFloat(amountFiatNumber) || 0,
+          currentCurrency.toUpperCase(),
+        );
     return isFiat ? amountTokenText : amountFiatText;
   }, [
     isFiat,
@@ -202,7 +197,7 @@ const useInputHandler = ({
     ticker,
     amountFiatNumber,
     currentCurrency,
-    isStablecoinLendingEnabled,
+    formatCurrency,
   ]);
 
   useEffect(() => {

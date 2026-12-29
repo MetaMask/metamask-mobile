@@ -48,6 +48,9 @@ export interface RiveError {
 /** Shared so tests can assert `triggerInput` across RiveView remounts. */
 export const __mockRiveTriggerInput = jest.fn();
 
+/** `trigger()` calls on any `instance.triggerProperty(path)` handle. */
+export const mockRiveTriggerPropertyFire = jest.fn();
+
 /** `set` calls on any `instance.imageProperty(path)` handle. */
 export const __mockRiveImagePropertySet = jest.fn();
 
@@ -55,6 +58,9 @@ interface RiveViewMethodsMock {
   play: jest.Mock;
   pause: jest.Mock;
   playIfNeeded: jest.Mock;
+  awaitViewReady: jest.Mock;
+  reset: jest.Mock;
+  bindViewModelInstance: jest.Mock;
   setBooleanInputValue: jest.Mock;
   triggerInput: jest.Mock;
 }
@@ -63,6 +69,9 @@ const createRiveViewMethods = (): RiveViewMethodsMock => ({
   play: jest.fn().mockResolvedValue(undefined),
   pause: jest.fn().mockResolvedValue(undefined),
   playIfNeeded: jest.fn(),
+  awaitViewReady: jest.fn().mockResolvedValue(undefined),
+  reset: jest.fn().mockResolvedValue(undefined),
+  bindViewModelInstance: jest.fn(),
   setBooleanInputValue: jest.fn(),
   triggerInput: __mockRiveTriggerInput,
 });
@@ -73,6 +82,12 @@ const propertyValues = new Map<string, unknown>();
 const propertyListeners = new Map<string, Set<(value: unknown) => void>>();
 const triggerCallbacks = new Map<string, Set<() => void>>();
 const unavailableProperties = new Set<string>();
+
+const useRiveViewMethods: RiveViewMethodsMock[] = [];
+
+/** View methods handed out by `useRive`, in the order the hooks first ran. */
+export const getUseRiveViewMethods = (): RiveViewMethodsMock[] =>
+  useRiveViewMethods;
 
 export const __getLastRiveViewMethods = (): RiveViewMethodsMock | undefined =>
   lastRiveViewMethods;
@@ -121,17 +136,29 @@ export const __fireRiveTrigger = (path: string): void => {
 };
 
 let lastRiveViewOnError: ((error: RiveError) => void) | undefined;
+let riveFileError: Error | null = null;
+const useRiveFileCalls: unknown[] = [];
 
 /** Fires the `onError` passed to the most recently rendered `RiveView`. */
 export const __fireRiveViewError = (error: RiveError): void => {
   lastRiveViewOnError?.(error);
 };
 
+export const __setRiveFileError = (error: Error | null): void => {
+  riveFileError = error;
+};
+
+export const __getUseRiveFileCalls = (): unknown[] => useRiveFileCalls;
+
 export const __resetRiveMocks = (): void => {
   __mockRiveTriggerInput.mockClear();
   __mockRiveImagePropertySet.mockClear();
+  mockRiveTriggerPropertyFire.mockClear();
   lastRiveViewMethods = undefined;
   lastRiveViewOnError = undefined;
+  riveFileError = null;
+  useRiveFileCalls.length = 0;
+  useRiveViewMethods.length = 0;
   propertySetters.clear();
   propertyValues.clear();
   propertyListeners.clear();
@@ -186,6 +213,9 @@ const MOCK_RIVE_FILE = { __mockRiveFile: true };
 const MOCK_VIEW_MODEL_INSTANCE = {
   __mockViewModelInstance: true,
   imageProperty: () => ({ set: __mockRiveImagePropertySet }),
+  triggerProperty: (): { trigger: jest.Mock } => ({
+    trigger: mockRiveTriggerPropertyFire,
+  }),
   numberProperty: (path: string) =>
     unavailableProperties.has(path)
       ? undefined
@@ -203,14 +233,35 @@ export const RiveImages = {
   loadFromBytesAsync: jest.fn(() => Promise.resolve(MOCK_RIVE_IMAGE)),
 };
 
-export const useRiveFile = (_input?: unknown, _options?: unknown) => ({
-  riveFile: MOCK_RIVE_FILE,
-  isLoading: false,
-  error: null,
-});
+export const useRiveFile = (input?: unknown, _options?: unknown) => {
+  useRiveFileCalls.push(input);
+  if (input == null) {
+    return {
+      riveFile: null,
+      isLoading: false,
+      error: new Error('No Rive file input provided.'),
+    };
+  }
+  if (riveFileError) {
+    return {
+      riveFile: null,
+      isLoading: false,
+      error: riveFileError,
+    };
+  }
+  return {
+    riveFile: MOCK_RIVE_FILE,
+    isLoading: false,
+    error: null,
+  };
+};
 
 export const useRive = () => {
-  const methods = useMemo(() => createRiveViewMethods(), []);
+  const methods = useMemo(() => {
+    const created = createRiveViewMethods();
+    useRiveViewMethods.push(created);
+    return created;
+  }, []);
   // Stable ref object across renders, mirroring the real useRive's useRef —
   // call sites listing riveRef in deps must not tear down effects each render.
   const riveRef = useRef(methods);

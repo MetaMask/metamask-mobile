@@ -1,6 +1,4 @@
 import {
-  boolean,
-  enums,
   number,
   optional,
   string,
@@ -63,50 +61,6 @@ export const parseKalshiOnboardingStatus = (
   };
 };
 
-const IntentStruct = type({
-  intentStatus: string(),
-  expireTs,
-  supersededPrevious: boolean(),
-});
-
-export const parseKalshiEnrollmentIntent = (value: unknown) =>
-  create(value, IntentStruct);
-
-export const KALSHI_MFA_METHODS = [
-  'sms',
-  'email',
-  'authenticator-app',
-] as const;
-
-export type KalshiMfaMethod = (typeof KALSHI_MFA_METHODS)[number];
-
-/** The second factor Kalshi still wants after the first code was accepted. */
-export interface KalshiMfaChallenge {
-  method: KalshiMfaMethod;
-  phoneLast4?: string;
-  obfuscatedEmail?: string;
-}
-
-const VerifyStruct = type({
-  verified: boolean(),
-  mfa: optional(
-    type({
-      method: enums(KALSHI_MFA_METHODS),
-      phoneLast4: optional(string()),
-      obfuscatedEmail: optional(string()),
-    }),
-  ),
-});
-
-export interface KalshiLinkVerify {
-  verified: boolean;
-  /** Set when `verified` is false: submit that code to the same route. */
-  mfa?: KalshiMfaChallenge;
-}
-
-export const parseKalshiLinkVerify = (value: unknown): KalshiLinkVerify =>
-  create(value, VerifyStruct);
-
 const ActivateStruct = type({
   intentStatus: string(),
   payoutMethodId: optional(string()),
@@ -114,11 +68,3 @@ const ActivateStruct = type({
 
 export const parseKalshiActivate = (value: unknown) =>
   create(value, ActivateStruct);
-
-const DemoKycStruct = type({ state: string() });
-
-export const parseKalshiDemoKyc = (
-  value: unknown,
-): { state: KalshiOnboardingState } => ({
-  state: toState(create(value, DemoKycStruct).state),
-});

@@ -30,29 +30,13 @@ never performs this join.
 
 ## Ubiquitous language
 
-- **Feed** — a product-owned, ordered, paginated selection of Events for a navigation surface. A Feed can represent a Category, curated collection, or supported filter combination.
-- **Event** — one canonical Event with one parent Venue Event and one or more
-  related Markets. A Game detail read can append validated Markets from
-  authoritative sibling Venue Events without changing that parent identity.
-- **Market** — one binary prediction question within an Event.
-- **Market Group** — optional metadata on each Market that tells the Event
-  Screen how related Markets can be presented together.
-- **Outcome** — the Yes or No side of a Market. Labels may be customized.
-- **Category** — the Event's optional primary MetaMask product classification, such as Sports, Crypto, or Politics.
-- **Series** — an optional Venue-backed grouping of related Events.
-- **Collection Series** — a Series whose Events can be independently current or browsable, such as NFL Games.
-- **Rolling Series** — a Series for which the product follows one backend-selected current Event at a time, such as a five-minute BTC up-or-down Series.
-- **Sport** — a stable product classification for one kind of athletic competition, such as American football.
-- **Competition** — a league or tournament within a Sport, such as the NFL or college football.
-- **Game** — an optional snapshot of the sports contest associated with an Event. Game status is independent of Market lifecycle.
-- **Team** — the home or away participant in a Game.
-- **Game Selection** — an Outcome's optional authoritative association with the home Team, away Team, or draw.
+Canonical domain terms (`Feed`, `Event`, `Market`, `Market Group`, `Outcome`, `Category`, `Series`, `Collection Series`, `Rolling Series`, `Sport`, `Competition`, `Game`, `Team`, and `Game Selection`) are defined in [`../CONTEXT.md`](../CONTEXT.md).
 
 `Trump` is not a second Category alongside `Politics`; it is a future Topic concept. Topic arrays are deferred until a product slice needs them.
 
 ## Canonical TypeScript sketch
 
-Names are illustrative. Runtime schemas remain the executable trust boundary when this contract is implemented.
+Names are illustrative; runtime schemas in `contracts/v1/marketData.ts` and types in `types/index.ts` are the executable mobile contract. Current mobile differences from the cross-repo sketch below: `PredictEvent.category` is `string` (not `PredictCategory`), `volume` and `volume24h` are `string`, `PredictMarket` carries `resolvesAt` rather than `expectedResolutionAt`/`latestResolutionAt`/`finalizedAt`, and `PredictSeries` plus `/series/{seriesId}/events/current` are not yet wired on mobile.
 
 ```ts
 type PredictVenueId = string & { readonly __brand: 'PredictVenueId' };
@@ -261,6 +245,7 @@ interface PredictFeed {
 - `settlementSources` contains optional approved sources for outcome verification. Each source has a non-empty name and an absolute HTTPS URL.
 - Amounts and prices are decimal strings. Mobile must not use binary floating-point arithmetic for financial calculations.
 - `imageUrl` and `logoUrl` are optional backend-approved absolute HTTPS URLs. Mobile must not derive media from titles, tickers, or slugs.
+- `PredictMarket.imageUrl` is omitted when the Venue has only fallback or generic art (for example Kalshi's diamond placeholder), or when the Market's image is the same as the Event's. Mobile never falls back from Market to Event `imageUrl` on multi-Market cards, so a row without its own `imageUrl` renders no avatar.
 - `primaryColor` is a backend-approved six-digit hexadecimal RGB color such as `#E31837`; it is decorative and must not be the only way UI communicates meaning.
 - Nested Category, Series, Market, and Outcome IDs inherit Venue scope from the containing Event.
 - `recurrence` describes a regular cadence but is not authoritative current-Event selection logic.
@@ -652,20 +637,6 @@ Event: Will Trump win the election?
 ```
 
 `Trump` is not represented as another Category. Add Topics only when topic navigation becomes a real product requirement.
-
-## Change from the walking-skeleton v1 contract
-
-The implemented walking-skeleton contract currently returns paginated `PredictEvent` values directly and uses a reduced Market status enum. The next contract slice will need to:
-
-1. add `PredictFeed`, `PredictCategory`, and `PredictSeries`;
-2. add optional Event and Market `volume`, `volume24h`, and `imageUrl`;
-3. add optional Sports, Competition, Game, Team, Game status, and Game Selection metadata;
-4. replace the reduced Market status enum with the canonical Kalshi lifecycle;
-5. replace Event-list reads with Feed reads where product Feed semantics are required;
-6. add the rolling-Series current-Event read;
-7. update runtime validation, adapter transport, query keys, service actions, fixtures, and tests together.
-
-Until that implementation lands, code and tests remain the executable contract.
 
 ## Intentionally deferred
 

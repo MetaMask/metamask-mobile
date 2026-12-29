@@ -64,7 +64,9 @@ describe('Remote Feature Flags Helper', () => {
         'earnMoneyBalanceAnimationEnabled',
         'brazeBannerHomeMinVersion',
         'cardIntercomSupport',
+        'cardLinkApi',
         'crossmintApplePayCheckout',
+        'rewardsMoneyControllerEnabled',
       ];
 
       for (const flagName of disabledFlagNames) {
@@ -100,6 +102,31 @@ describe('Remote Feature Flags Helper', () => {
       });
       expect(flagByName(overrideResponse, 'defiControllerV2')).toEqual({
         enabled: true,
+      });
+    });
+
+    it('pins the Social kill switch off and lets a test override win', () => {
+      const defaultResponse = createRemoteFeatureFlagsMock().response as Record<
+        string,
+        unknown
+      >[];
+      const overrideResponse = createRemoteFeatureFlagsMock({
+        aiSocialLeaderboardEnabled: { enabled: true, minimumVersion: '0.0.0' },
+      }).response as Record<string, unknown>[];
+      const flagByName = (response: Record<string, unknown>[], name: string) =>
+        response.find((obj) => name in obj)?.[name];
+
+      expect(flagByName(defaultResponse, 'aiSocialLeaderboardEnabled')).toEqual(
+        {
+          enabled: false,
+          minimumVersion: '0.0.0',
+        },
+      );
+      expect(
+        flagByName(overrideResponse, 'aiSocialLeaderboardEnabled'),
+      ).toEqual({
+        enabled: true,
+        minimumVersion: '0.0.0',
       });
     });
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Engine from '../../../../core/Engine';
 import type { OrderbookData } from '../../Charts/LivelineChart/LivelineChart.types';
 import type { OrderbookSnapshot } from '../types';
+import { usePredictEdgeBlocked } from './usePredictEdgeBlocked';
 
 export interface UsePredictOrderbookOptions {
   enabled?: boolean;
@@ -31,7 +32,9 @@ export function usePredictOrderbook(
   tokenId?: string,
   options: UsePredictOrderbookOptions = {},
 ): UsePredictOrderbookResult {
-  const { enabled = true } = options;
+  const { enabled: isRequested = true } = options;
+  const isEdgeBlocked = usePredictEdgeBlocked();
+  const enabled = isRequested && !isEdgeBlocked;
 
   const [orderbook, setOrderbook] = useState<OrderbookData | null>(null);
   const [loading, setLoading] = useState(true);

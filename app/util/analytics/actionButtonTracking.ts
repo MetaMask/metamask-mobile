@@ -7,6 +7,8 @@ export enum ActionLocation {
   NAVBAR = 'navbar',
   /** Wallet home post-onboarding checklist (TMCU-680). */
   ONBOARDING_CHECKLIST = 'onboarding_checklist',
+  /** TMCU-1950 treatment Home funding list (entry_point `home_funding_sheet`). */
+  HOME_FUNDING_SHEET = 'home_funding_sheet',
 }
 
 export enum ActionButtonType {

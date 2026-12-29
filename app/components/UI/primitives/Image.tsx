@@ -6,12 +6,13 @@ interface Props extends ImageProps {
   className?: string;
 }
 
-export function Image({ className, style, ...rest }: Props) {
+export function Image({ className, style, transition = 200, ...rest }: Props) {
   const tw = useTailwind();
 
   return (
     <ExpoImage
       {...rest}
+      transition={transition}
       style={className ? [tw.style(className), style] : style}
     />
   );

@@ -13,10 +13,26 @@ import { initialStateWallet } from '../presets/wallet';
 interface RenderWalletViewOptions {
   overrides?: DeepPartial<RootState>;
   deterministicFiat?: boolean;
+  configure?: (
+    builder: ReturnType<typeof initialStateWallet>,
+  ) => ReturnType<typeof initialStateWallet>;
 }
 
 interface RenderWalletViewWithRoutesOptions extends RenderWalletViewOptions {
   extraRoutes: { name: string; Component?: React.ComponentType<unknown> }[];
+}
+
+function walletProviders({
+  overrides,
+  deterministicFiat,
+  configure,
+}: RenderWalletViewOptions) {
+  const builder = initialStateWallet({ deterministicFiat });
+  if (overrides) {
+    builder.withOverrides(overrides);
+  }
+  const state = (configure ? configure(builder) : builder).build();
+  return { state, routeMessenger: createMockRouteMessenger() };
 }
 
 /**
@@ -26,18 +42,10 @@ interface RenderWalletViewWithRoutesOptions extends RenderWalletViewOptions {
 export function renderWalletView(
   options: RenderWalletViewOptions = {},
 ): ReturnType<typeof renderComponentViewScreen> {
-  const { overrides, deterministicFiat } = options;
-
-  const builder = initialStateWallet({ deterministicFiat });
-  if (overrides) {
-    builder.withOverrides(overrides);
-  }
-  const state = builder.build();
-
   return renderComponentViewScreen(
     Wallet as unknown as React.ComponentType,
-    { name: Routes.WALLET_VIEW },
-    { state, routeMessenger: createMockRouteMessenger() },
+    { name: Routes.WALLET.HOME },
+    walletProviders(options),
   );
 }
 
@@ -48,19 +56,11 @@ export function renderWalletView(
 export function renderWalletViewWithRoutes(
   options: RenderWalletViewWithRoutesOptions,
 ): ReturnType<typeof renderScreenWithRoutes> {
-  const { overrides, deterministicFiat, extraRoutes } = options;
-
-  const builder = initialStateWallet({ deterministicFiat });
-  if (overrides) {
-    builder.withOverrides(overrides);
-  }
-  const state = builder.build();
-
   return renderScreenWithRoutes(
     Wallet as unknown as React.ComponentType,
-    { name: Routes.WALLET_VIEW },
-    extraRoutes,
-    { state, routeMessenger: createMockRouteMessenger() },
+    { name: Routes.WALLET.HOME },
+    options.extraRoutes,
+    walletProviders(options),
   );
 }
 

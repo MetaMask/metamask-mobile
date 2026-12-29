@@ -1,8 +1,7 @@
 import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import Logger from '../../../../util/Logger';
 import { PREDICT_CONSTANTS } from '../constants/errors';
-import { ensureError } from '../utils/predictErrorHandler';
+import { reportPredictError } from '../utils/predictErrorHandler';
 import { predictQueries } from '../queries';
 import { predictMarketKeys } from '../queries/market';
 import type { GetSeriesParams } from '../types';
@@ -33,7 +32,7 @@ export const usePredictSeries = (
   useEffect(() => {
     if (!query.error || options.enabled === false) return;
 
-    Logger.error(ensureError(query.error), {
+    reportPredictError(query.error, {
       tags: {
         feature: PREDICT_CONSTANTS.FEATURE_NAME,
         component: 'usePredictSeries',

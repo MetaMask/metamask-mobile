@@ -52,4 +52,10 @@ describe('shouldShowApplePaySplash', () => {
       false,
     );
   });
+
+  it('hides when Apple Pay is unavailable in the card region', () => {
+    expect(
+      shouldShowApplePaySplash({ ...ready, applePayUnavailable: true }),
+    ).toBe(false);
+  });
 });

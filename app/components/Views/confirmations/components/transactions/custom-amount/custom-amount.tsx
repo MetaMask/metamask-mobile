@@ -93,7 +93,6 @@ export const CustomAmount: React.FC<CustomAmountProps> = React.memo((props) => {
         cursorVisible
           ? {
               animated: true,
-              style: styles.cursor,
               testID: 'custom-amount-cursor',
             }
           : false
@@ -143,7 +142,7 @@ export function CustomAmountSkeleton({
       style={styles.container}
       testID="custom-amount-skeleton"
     >
-      <Skeleton height={88} twClassName="rounded-lg" width={80} />
+      <Skeleton height={88} className="rounded-lg" width={80} />
     </Pressable>
   );
 }

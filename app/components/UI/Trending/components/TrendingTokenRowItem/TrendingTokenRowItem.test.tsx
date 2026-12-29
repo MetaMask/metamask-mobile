@@ -1,5 +1,6 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { StyleSheet } from 'react-native';
 import { fireEvent, waitFor } from '@testing-library/react-native';
 import { StackActions } from '@react-navigation/native';
 import { ButtonIcon, IconName } from '@metamask/design-system-react-native';
@@ -7,7 +8,10 @@ import renderWithProviderBase from '../../../../../util/test/renderWithProvider'
 import TrendingTokenRowItem, {
   getAssetNavigationParams,
 } from './TrendingTokenRowItem';
-import { getTrendingTokenRowAddButtonTestId } from './TrendingTokenRowItem.testIds';
+import {
+  getTrendingTokenRowAddButtonTestId,
+  getTrendingTokenRowItemTestId,
+} from './TrendingTokenRowItem.testIds';
 import type { TrendingAsset } from '@metamask/assets-controllers';
 import { TimeOption, PriceChangeOption } from '../TrendingTokensBottomSheet';
 import type { TrendingFilterContext } from '../TrendingTokensList/TrendingTokensList';
@@ -353,7 +357,7 @@ describe('TrendingTokenRowItem', () => {
       false,
     );
 
-    expect(getByText(/\$76B cap • \$974\.2M vol/)).toBeTruthy();
+    expect(getByText(/\$75\.6B cap • \$974\.2M vol/)).toBeTruthy();
   });
 
   it('renders the symbol and market cap subtitle for search rows', () => {
@@ -365,7 +369,7 @@ describe('TrendingTokenRowItem', () => {
       false,
     );
 
-    expect(getByText('USDC · $76B cap')).toBeTruthy();
+    expect(getByText('USDC · $75.6B cap')).toBeTruthy();
   });
 
   it('renders a dash market cap and omits volume when search rows have no market cap', () => {
@@ -405,7 +409,7 @@ describe('TrendingTokenRowItem', () => {
       false,
     );
 
-    expect(getByText('USDC · €76B cap')).toBeTruthy();
+    expect(getByText('USDC · €75.6B cap')).toBeTruthy();
   });
 
   it('renders formatted price', () => {
@@ -451,7 +455,7 @@ describe('TrendingTokenRowItem', () => {
     expect(getByText('-2.50%')).toBeTruthy();
   });
 
-  it('renders zero percentage change without indicator', () => {
+  it('renders zero percentage change as +0.00%', () => {
     const token = createMockToken({
       priceChangePct: {
         h24: '0.00',
@@ -467,7 +471,7 @@ describe('TrendingTokenRowItem', () => {
       false,
     );
 
-    expect(getByText('0.00%')).toBeTruthy();
+    expect(getByText('+0.00%')).toBeTruthy();
   });
 
   it('renders dash when price is zero', () => {
@@ -724,7 +728,7 @@ describe('TrendingTokenRowItem', () => {
       false,
     );
 
-    expect(getByText(/\$1500B cap • \$5B vol/)).toBeTruthy();
+    expect(getByText(/\$1\.5T cap • \$5B vol/)).toBeTruthy();
   });
 
   describe('time options', () => {
@@ -1941,7 +1945,7 @@ describe('TrendingTokenRowItem', () => {
       // No variant → outline style, mirroring PerpsMarketRowItem.
       expect(button.props.variant).toBeUndefined();
       // The star is vertically centered against the row's text columns.
-      expect(button.props.twClassName).toBe('self-center');
+      expect(button.props.className).toBe('self-center');
     });
 
     it('does not trigger row navigation when the add button is pressed', async () => {

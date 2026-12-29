@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, InteractionManager } from 'react-native';
+import { View, Text } from 'react-native';
 import Modal from 'react-native-modal';
 import FeatherIcon from 'react-native-vector-icons/Feather';
 import { useTheme } from '../../../util/theme';
@@ -110,17 +110,15 @@ const ProtectWalletMandatoryModal = () => {
       'SetPasswordFlow',
       passwordSet ? { screen: 'AccountBackupStep1' } : undefined,
     );
-    InteractionManager.runAfterInteractions(() => {
-      metrics.trackEvent(
-        metrics
-          .createEventBuilder(MetaMetricsEvents.WALLET_SECURITY_PROTECT_ENGAGED)
-          .addProperties({
-            wallet_protection_required: true,
-            source: 'Modal',
-          })
-          .build(),
-      );
-    });
+    metrics.trackEvent(
+      metrics
+        .createEventBuilder(MetaMetricsEvents.WALLET_SECURITY_PROTECT_ENGAGED)
+        .addProperties({
+          wallet_protection_required: true,
+          source: 'Modal',
+        })
+        .build(),
+    );
   };
 
   return (

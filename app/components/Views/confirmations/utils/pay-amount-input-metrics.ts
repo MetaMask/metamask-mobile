@@ -29,18 +29,13 @@ export const MM_PAY_AMOUNT_INPUT_TYPE_PREFILLED_50 = 'prefilled_50';
 
 /**
  * Maps an applied deposit prefill to the analytics input-type value.
- * Limit-capped / non-percentage prefills use the generic `prefilled` label.
+ * Non-percentage prefills use the generic `prefilled` label.
  */
 export function getDepositPrefillAmountInputType({
   percentage,
-  isLimitCapped,
 }: {
   percentage: number | undefined;
-  isLimitCapped: boolean;
 }): string {
-  if (isLimitCapped || percentage === undefined) {
-    return MM_PAY_AMOUNT_INPUT_TYPE_PREFILLED;
-  }
   if (percentage === 100) {
     return MM_PAY_AMOUNT_INPUT_TYPE_PREFILLED_MAX;
   }
@@ -52,7 +47,7 @@ export function getDepositPrefillAmountInputType({
 
 /**
  * Whether Money Account deposit confirmation will present an amount prefill.
- * Uses forceAddMusd so addMusd matches the loader / always-prefill path.
+ * Uses forceFullBalanceIntent so full-balance intents match the always-prefill path.
  */
 export function resolveMoneyAccountDepositPrefillPresented(
   transactionMeta: TransactionMeta,
@@ -89,6 +84,6 @@ export function resolveMoneyAccountDepositPrefillPresented(
     remotePrefillEnabled: prefillConfig.enabled,
     abTestPrefillEnabled,
     intent,
-    forceAddMusd: true,
+    forceFullBalanceIntent: true,
   });
 }

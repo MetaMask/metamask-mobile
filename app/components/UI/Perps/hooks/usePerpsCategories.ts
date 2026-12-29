@@ -7,6 +7,7 @@ import { strings } from '../../../../../locales/i18n';
 import { usePerpsMarkets } from './usePerpsMarkets';
 import {
   CATEGORY_DISPLAY_ORDER,
+  isCryptoMarket,
   isHip3Filter,
   isMemecoinMarket,
   normalizeFilterKey,
@@ -55,7 +56,9 @@ export const usePerpsCategories = (): PerpsCategory[] => {
     };
 
     for (const market of markets) {
-      const id: Exclude<MarketTypeFilter, 'all'> | undefined = !market.isHip3
+      const id: Exclude<MarketTypeFilter, 'all'> | undefined = isCryptoMarket(
+        market,
+      )
         ? 'crypto'
         : isHip3Filter(market.marketType)
           ? market.marketType

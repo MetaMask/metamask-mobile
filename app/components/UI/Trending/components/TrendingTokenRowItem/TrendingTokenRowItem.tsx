@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   getTrendingTokenRowAddButtonTestId,
   getTrendingTokenRowItemTestId,
@@ -44,23 +45,14 @@ import { TokenDetailsSource } from '../../../TokenDetails/constants/constants';
 import { useTrendingTokenPress } from '../../hooks/useTrendingTokenPress/useTrendingTokenPress';
 import SecurityTrustInlineBadge from '../../../SecurityTrust/components/SecurityTrustInlineBadge/SecurityTrustInlineBadge';
 import { selectCurrentCurrency } from '../../../../../selectors/currencyRateController';
+import { formatSignedPercent } from '../../../AssetOverview/Price/liveBalanceFormat';
+import { useUsdToFiatRate } from '../../../TokenDetails/TraderPositionPnl/useUsdToFiatRate';
 /**
  * Gets the text color for price percentage change
  */
 const getPriceChangeColor = (priceChange: number): TextColor => {
   if (priceChange === 0) return TextColor.Default;
   return priceChange > 0 ? TextColor.Success : TextColor.Error;
-};
-
-/**
- * Gets the prefix symbol for price percentage change
- */
-const getPriceChangePrefix = (
-  priceChange: number,
-  isPositive: boolean,
-): string => {
-  if (priceChange === 0) return '';
-  return isPositive ? '+' : '-';
 };
 
 export type TrendingTokenRowSubtitle = 'marketStats' | 'search';
@@ -96,6 +88,8 @@ interface TrendingTokenRowItemProps {
   testIdInstanceKey?: string;
   /** Optional trailing action button rendered on the right of the row. */
   endAction?: QuickActionButton;
+  /** Optional utility classes applied to the interactive row root. */
+  className?: string;
   /**
    * Subtitle layout. `marketStats` is market cap and volume.
    * `search` is the token symbol and market cap.
@@ -165,10 +159,13 @@ const TrendingTokenRowItem = ({
   onCardPress,
   testIdInstanceKey,
   endAction,
+  className,
   subtitle: subtitleVariant = 'marketStats',
 }: TrendingTokenRowItemProps) => {
   const { styles } = useStyles(styleSheet, {});
+  const tw = useTailwind();
   const currentCurrency = useSelector(selectCurrentCurrency) || 'usd';
+  const { rate: usdToCurrencyRate } = useUsdToFiatRate();
 
   const caipChainId = useMemo(
     () => getCaipChainIdFromAssetId(token.assetId),
@@ -192,6 +189,7 @@ const TrendingTokenRowItem = ({
           token.marketCap ?? 0,
           token.aggregatedUsdVolume ?? 0,
           currentCurrency,
+          usdToCurrencyRate,
         );
 
   const priceChangeFieldKey = getPriceChangeFieldKey(selectedTimeOption);
@@ -202,7 +200,6 @@ const TrendingTokenRowItem = ({
 
   const hasPercentageChange =
     pricePercentChange !== undefined && !isNaN(pricePercentChange);
-  const isPositiveChange = hasPercentageChange && pricePercentChange > 0;
 
   const { onPress: defaultOnPress } = useTrendingTokenPress({
     token,
@@ -222,20 +219,25 @@ const TrendingTokenRowItem = ({
     await defaultOnPress();
   }, [onPress, onCardPress, token, defaultOnPress]);
 
+  const rowClassName = className ?? '';
+
   const rowTestId = testIdInstanceKey
     ? getTrendingTokenRowItemTestId(`${testIdInstanceKey}-${token.assetId}`)
     : getTrendingTokenRowItemTestId(token.assetId);
 
   return (
     <TouchableOpacity
-      style={styles.container}
+      style={[
+        styles.container,
+        rowClassName ? tw.style(rowClassName) : undefined,
+      ]}
       onPress={handlePress}
       testID={rowTestId}
     >
       <BadgeWrapper
         position={BadgeWrapperPosition.BottomRight}
         badge={
-          <BadgeNetwork src={networkBadgeImageSource} twClassName="h-5 w-5" />
+          <BadgeNetwork src={networkBadgeImageSource} className="size-5" />
         }
       >
         <TrendingTokenLogo
@@ -289,8 +291,7 @@ const TrendingTokenRowItem = ({
               variant={TextVariant.BodySM}
               color={getPriceChangeColor(pricePercentChange)}
             >
-              {getPriceChangePrefix(pricePercentChange, isPositiveChange)}
-              {Math.abs(pricePercentChange).toFixed(2)}%
+              {formatSignedPercent(pricePercentChange)}
             </Text>
           )
         )}
@@ -302,7 +303,7 @@ const TrendingTokenRowItem = ({
           onPress={() => endAction.onPress(token)}
           accessibilityLabel={strings('token_watchlist.add_to_watchlist')}
           testID={getTrendingTokenRowAddButtonTestId(token.assetId)}
-          twClassName="self-center"
+          className="self-center"
         />
       )}
       {endAction?.type === 'quick-trade' && (
@@ -322,7 +323,7 @@ const TrendingTokenRowItem = ({
           <Icon
             name={IconName.Flash}
             size={IconSize.Md}
-            twClassName="text-icon-default"
+            className="text-icon-default"
           />
         </Pressable>
       )}

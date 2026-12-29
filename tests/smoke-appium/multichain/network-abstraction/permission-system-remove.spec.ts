@@ -1,6 +1,9 @@
 import { test as appiumTest } from '../../../framework/fixtures/playwright/index.js';
 import { SmokeNetworkAbstractions } from '../../../tags.js';
-import { loginToAppPlaywright } from '../../../flows/wallet.flow.js';
+import {
+  loginToAppPlaywright,
+  navigateBackFromTokensFullView,
+} from '../../../flows/wallet.flow.js';
 import {
   connectToTestDapp,
   navigateToBrowserView,
@@ -16,7 +19,6 @@ import Browser from '../../../page-objects/Browser/BrowserView.js';
 import ConnectedAccountsModal from '../../../page-objects/Browser/ConnectedAccountsModal.js';
 import NetworkListModal from '../../../page-objects/Network/NetworkListModal.js';
 import WalletView from '../../../page-objects/wallet/WalletView.js';
-import NetworkManager from '../../../page-objects/wallet/NetworkManager.js';
 import TabBarComponent from '../../../page-objects/wallet/TabBarComponent.js';
 import ToastModal from '../../../page-objects/wallet/ToastModal.js';
 import { NetworkNonPemittedBottomSheetSelectorsText } from '../../../../app/components/Views/NetworkConnect/NetworkNonPemittedBottomSheet.testIds.js';
@@ -67,7 +69,7 @@ appiumTest.describe(
 
             await NetworkListModal.closeNetworkManager();
             await ToastModal.waitForToastToDismiss();
-            await NetworkManager.navigateBackFromTokensFullView();
+            await navigateBackFromTokensFullView();
 
             await navigateToBrowserView();
             await Browser.navigateToTestDApp();

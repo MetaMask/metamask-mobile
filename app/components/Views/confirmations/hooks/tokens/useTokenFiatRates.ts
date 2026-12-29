@@ -28,6 +28,11 @@ export function useTokenFiatRates(requests: TokenFiatRateRequest[]) {
   const result = useMemo(
     () =>
       safeRequests.map(({ address, chainId, currency: currencyOverride }) => {
+        // A caller without a pending transaction has no token to price.
+        if (!address || !chainId) {
+          return undefined;
+        }
+
         const currency = currencyOverride ?? selectedCurrency;
         const isUsd = currency.toLowerCase() === 'usd';
 

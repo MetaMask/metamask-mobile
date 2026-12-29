@@ -4,8 +4,8 @@ import {
   KnownCaipNamespace,
   CaipChainId,
   parseCaipChainId,
-  Hex,
 } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 

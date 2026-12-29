@@ -45,6 +45,7 @@ const PerpsProOrderEditSheets = ({
         <PerpsLimitPriceBottomSheet
           isVisible
           asset={editingOrder.symbol}
+          providerId={editingOrder.providerId}
           limitPrice={getOrderEditableLimitPrice(editingOrder)}
           direction={getOrderPositionDirection(editingOrder)}
           isClosingPosition={isClosingOrder(editingOrder)}
@@ -69,6 +70,8 @@ const PerpsProOrderEditSheets = ({
         szDecimals={editingOrderSzDecimals}
         leverage={editingOrderLeverage}
         reduceOnly={editingOrder.reduceOnly}
+        direction={getOrderPositionDirection(editingOrder)}
+        providerId={editingOrder.providerId}
         isMarketDataReady={isEditingOrderMarketDataReady}
         onClose={onClose}
         onConfirm={onConfirmSize}

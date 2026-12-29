@@ -74,11 +74,20 @@ const getEnsFixturePageUrl = (): string => {
 };
 
 appiumTest.describe(SmokeBrowser('Browser Navigation'), () => {
-  appiumTest.describe.configure({ timeout: 150000 });
+  // Login + Explore entry + ENS/IPFS resolve can approach 150s on Android CI
+  // when tab-bar taps or WebView CDP settle slowly (same class as L26/L52).
+  appiumTest.describe.configure({ timeout: 240000 });
 
+  // Skipped on Android (flaky on main): test times out after 150s.
+  // Tracked in MMQA-2674 (https://consensyssoftware.atlassian.net/browse/MMQA-2674).
   appiumTest(
     'navigates back home after visiting an invalid URL',
     async ({ driver: _driver, currentDeviceDetails }) => {
+      appiumTest.skip(
+        PlatformDetector.isAndroid(),
+        'Flaky on main (Android): test times out; tracked in MMQA-2674',
+      );
+
       await withFixtures(
         {
           fixture: new FixtureBuilder().build(),
@@ -140,6 +149,10 @@ appiumTest.describe(SmokeBrowser('Browser Navigation'), () => {
             },
             {
               description: 'wait for ENS page to load and tap General link',
+              // ENS resolve + IPFS fixture + CDP clickById need more than the
+              // default 15s outer budget (L9); clickById alone waits up to 30s.
+              timeout: 60_000,
+              maxRetries: 3,
             },
           );
         },

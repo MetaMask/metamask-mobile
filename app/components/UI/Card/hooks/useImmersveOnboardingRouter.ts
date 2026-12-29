@@ -1,10 +1,10 @@
-import { useCallback, useContext } from 'react';
+import { useCallback } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { useStore } from 'react-redux';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { navigateWithDetails } from '../../../../util/navigation/navUtils';
 import Routes from '../../../../constants/navigation/Routes';
 import { strings } from '../../../../../locales/i18n';
-import { useTheme } from '../../../../util/theme';
 import type { RootState } from '../../../../reducers';
 import { selectCardSelectedCountry } from '../../../../selectors/cardController';
 import {
@@ -12,16 +12,14 @@ import {
   isMoneyAccountFundingChannel,
   selectCardImmersveCountryFunding,
 } from '../../../../selectors/featureFlagController/card';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../component-library/components/Toast';
-import { IconName } from '../../../../component-library/components/Icons/Icon';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import Engine from '../../../../core/Engine';
 import { CardProviderIds } from '../../../../core/Engine/controllers/card-controller/provider-types';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
-import type { ImmersveNextAction } from '../util/immersvePrerequisites';
+import {
+  autoOpensKycWebview,
+  type ImmersveNextAction,
+} from '../util/immersvePrerequisites';
 import { CardActions, withCardProvider } from '../util/metrics';
 
 interface RouteContext {
@@ -56,11 +54,15 @@ function isMoneyAccountFundingCountry(
 function destinationForAction(
   action: ImmersveNextAction,
   skipFundingApproval?: boolean,
+  hasExistingCard?: boolean,
 ): string {
   switch (action.type) {
     case 'contact':
       return Routes.CARD.ONBOARDING.SIGN_UP;
     case 'kyc':
+      return hasExistingCard
+        ? Routes.CARD.HOME
+        : Routes.CARD.ONBOARDING.KYC_PROCESSING;
     case 'pending':
     case 'expected_spend':
       return Routes.CARD.ONBOARDING.KYC_PROCESSING;
@@ -69,9 +71,7 @@ function destinationForAction(
         ? Routes.CARD.HOME
         : Routes.CARD.ONBOARDING.FUNDING_APPROVAL;
     case 'rejected':
-      return action.canRetry
-        ? Routes.CARD.ONBOARDING.KYC_PROCESSING
-        : Routes.CARD.ONBOARDING.KYC_FAILED;
+      return Routes.CARD.ONBOARDING.KYC_FAILED;
     case 'active':
       return Routes.CARD.HOME;
     default:
@@ -98,8 +98,6 @@ function destinationForAction(
 export const useImmersveOnboardingRouter = () => {
   const navigation = useNavigation();
   const store = useStore<RootState>();
-  const { toastRef } = useContext(ToastContext);
-  const { colors } = useTheme();
   const { trackEvent, createEventBuilder } = useAnalytics();
 
   return useCallback(
@@ -126,7 +124,11 @@ export const useImmersveOnboardingRouter = () => {
             withCardProvider(CardProviderIds.Immersve, {
               action: CardActions.IMMERSVE_ONBOARDING_ROUTED,
               next_action: action.type,
-              destination: destinationForAction(action, skipFundingApproval),
+              destination: destinationForAction(
+                action,
+                skipFundingApproval,
+                hasExistingCard,
+              ),
             }),
           )
           .build(),
@@ -183,10 +185,18 @@ export const useImmersveOnboardingRouter = () => {
         case 'kyc':
         case 'pending':
         case 'expected_spend':
+          // Card Home shows the re-verification banner for an existing card.
+          if (action.type === 'kyc' && hasExistingCard) {
+            goToCardHome();
+            break;
+          }
           Engine.context.CardController.setSignInLinkStage('identity');
           goToOnboarding(Routes.CARD.ONBOARDING.KYC_PROCESSING, {
             countryKey,
-            kycUrl: action.type === 'kyc' ? action.url : undefined,
+            kycUrl:
+              action.type === 'kyc' && autoOpensKycWebview(action.ctaHint)
+                ? action.url
+                : undefined,
           });
           break;
         case 'funding':
@@ -200,28 +210,23 @@ export const useImmersveOnboardingRouter = () => {
             ...(fundingAddress ? { fundingAddress } : {}),
           });
           break;
-        case 'rejected':
-          if (action.canRetry) {
-            Engine.context.CardController.setSignInLinkStage('identity');
-            goToOnboarding(Routes.CARD.ONBOARDING.KYC_PROCESSING, {
-              countryKey,
-              kycUrl: action.retryUrl,
-            });
-            break;
-          }
+        case 'rejected': {
+          const params = { reasons: action.reasons };
           if (navigateFromOutsideCard) {
-            enterCardOnboarding(Routes.CARD.ONBOARDING.KYC_FAILED);
+            enterCardOnboarding(Routes.CARD.ONBOARDING.KYC_FAILED, params);
           } else if (navigateFromRoot) {
             navigation.navigate(Routes.CARD.ONBOARDING.ROOT, {
               screen: Routes.CARD.ONBOARDING.KYC_FAILED,
+              params,
             });
           } else {
             navigation.reset({
               index: 0,
-              routes: [{ name: Routes.CARD.ONBOARDING.KYC_FAILED }],
+              routes: [{ name: Routes.CARD.ONBOARDING.KYC_FAILED, params }],
             });
           }
           break;
+        }
         case 'active':
           Engine.context.CardController.markMigrationCompleted().catch(
             () => undefined,
@@ -231,18 +236,13 @@ export const useImmersveOnboardingRouter = () => {
             address: fundingAddress,
           }).catch(() => undefined);
           if (showAccountExistsToast !== false) {
-            toastRef?.current?.showToast({
-              variant: ToastVariants.Icon,
-              labelOptions: [
-                {
-                  label: strings(
-                    'card.card_onboarding.sign_up.account_exists_toast',
-                  ),
-                },
-              ],
-              iconName: IconName.Confirmation,
-              iconColor: colors.success.default,
+            toast({
+              title: strings(
+                'card.card_onboarding.sign_up.account_exists_toast',
+              ),
+              severity: ToastSeverity.Success,
               hasNoTimeout: false,
+              showCloseButton: false,
             });
           }
           goToCardHome();
@@ -251,6 +251,6 @@ export const useImmersveOnboardingRouter = () => {
           break;
       }
     },
-    [navigation, store, toastRef, colors, trackEvent, createEventBuilder],
+    [navigation, store, trackEvent, createEventBuilder],
   );
 };

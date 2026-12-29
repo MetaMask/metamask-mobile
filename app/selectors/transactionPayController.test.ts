@@ -12,9 +12,11 @@ import {
   selectTransactionPaySourceAmountsByTransactionId,
   selectTransactionPayIsMaxAmountByTransactionId,
   selectTransactionPayIsPostQuoteByTransactionId,
+  selectTransactionPayIsTrueExactOutputByTransactionId,
   selectTransactionPayFiatPaymentByTransactionId,
   selectTransactionPayTransactionData,
   selectAccountOverrideByTransactionId,
+  selectAccountOverrideAddressByTransactionId,
   selectPaymentOverrideByTransactionId,
 } from './transactionPayController';
 
@@ -22,10 +24,14 @@ const TRANSACTION_ID_MOCK = 'tx-1';
 
 function createMockRootState(
   transactionData: Record<string, Record<string, unknown>> = {},
+  accounts: Record<string, { id: string; address: string }> = {},
 ): RootState {
   return {
     engine: {
       backgroundState: {
+        AccountsController: {
+          internalAccounts: { accounts, selectedAccount: '' },
+        },
         TransactionPayController: {
           transactionData,
         },
@@ -190,7 +196,7 @@ describe('transactionPayController selectors', () => {
 
   describe('selectTransactionPaymentTokenByTransactionId', () => {
     it('returns payment token from transaction data', () => {
-      const paymentToken = { address: '0xToken', chainId: '0x1' };
+      const paymentToken = { assetId: 'eip155:1/erc20:0xToken' };
       const state = createMockRootState({
         [TRANSACTION_ID_MOCK]: { paymentToken },
       });
@@ -309,7 +315,7 @@ describe('transactionPayController selectors', () => {
   describe('selectAccountOverrideByTransactionId', () => {
     it('returns accountOverride from transaction data', () => {
       const state = createMockRootState({
-        [TRANSACTION_ID_MOCK]: { accountOverride: '0xOverrideAddress' },
+        [TRANSACTION_ID_MOCK]: { accountOverride: 'override-account-id' },
       });
 
       const result = selectAccountOverrideByTransactionId(
@@ -317,7 +323,7 @@ describe('transactionPayController selectors', () => {
         TRANSACTION_ID_MOCK,
       );
 
-      expect(result).toBe('0xOverrideAddress');
+      expect(result).toBe('override-account-id');
     });
 
     it('returns undefined when accountOverride is not set', () => {
@@ -337,6 +343,51 @@ describe('transactionPayController selectors', () => {
       const state = createMockRootState({});
 
       const result = selectAccountOverrideByTransactionId(state, 'nonexistent');
+
+      expect(result).toBeUndefined();
+    });
+  });
+
+  describe('selectAccountOverrideAddressByTransactionId', () => {
+    it('returns the address of the account override', () => {
+      const state = createMockRootState(
+        { [TRANSACTION_ID_MOCK]: { accountOverride: 'override-account-id' } },
+        {
+          'override-account-id': {
+            id: 'override-account-id',
+            address: '0xOverrideAddress',
+          },
+        },
+      );
+
+      const result = selectAccountOverrideAddressByTransactionId(
+        state,
+        TRANSACTION_ID_MOCK,
+      );
+
+      expect(result).toBe('0xOverrideAddress');
+    });
+
+    it('returns undefined when the account override is not a known account', () => {
+      const state = createMockRootState({
+        [TRANSACTION_ID_MOCK]: { accountOverride: 'unknown-account-id' },
+      });
+
+      const result = selectAccountOverrideAddressByTransactionId(
+        state,
+        TRANSACTION_ID_MOCK,
+      );
+
+      expect(result).toBeUndefined();
+    });
+
+    it('returns undefined when accountOverride is not set', () => {
+      const state = createMockRootState({ [TRANSACTION_ID_MOCK]: {} });
+
+      const result = selectAccountOverrideAddressByTransactionId(
+        state,
+        TRANSACTION_ID_MOCK,
+      );
 
       expect(result).toBeUndefined();
     });
@@ -386,13 +437,11 @@ describe('transactionPayController selectors', () => {
     };
 
     const MATCHING_PAYMENT_TOKEN = {
-      address: '0xrequiredtoken',
-      chainId: '0xa4b1',
+      assetId: 'eip155:42161/erc20:0xrequiredtoken',
     };
 
     const OTHER_PAYMENT_TOKEN = {
-      address: '0xOtherToken',
-      chainId: '0x1',
+      assetId: 'eip155:1/erc20:0xOtherToken',
     };
 
     it('returns true when an executable quote is in state', () => {
@@ -454,7 +503,30 @@ describe('transactionPayController selectors', () => {
       expect(result).toBe(false);
     });
 
-    it('returns true for a direct route paying with the required token itself', () => {
+    it('returns true for a direct route paying with the required token and a matching no-op quote', () => {
+      const state = createMockRootState({
+        [TRANSACTION_ID_MOCK]: {
+          quotes: [
+            {
+              request: { sourceAssetId: MATCHING_PAYMENT_TOKEN.assetId },
+              strategy: TransactionPayStrategy.None,
+            },
+          ],
+          tokens: [REQUIRED_TOKEN],
+          paymentToken: MATCHING_PAYMENT_TOKEN,
+          sourceAmounts: [],
+        },
+      });
+
+      const result = selectIsTransactionPaySubmitReadyByTransactionId(
+        state,
+        TRANSACTION_ID_MOCK,
+      );
+
+      expect(result).toBe(true);
+    });
+
+    it('returns false when paying with the required token but no matching no-op quote exists yet', () => {
       const state = createMockRootState({
         [TRANSACTION_ID_MOCK]: {
           quotes: [],
@@ -469,7 +541,30 @@ describe('transactionPayController selectors', () => {
         TRANSACTION_ID_MOCK,
       );
 
-      expect(result).toBe(true);
+      expect(result).toBe(false);
+    });
+
+    it('returns false when a no-op quote is for a different asset than the selected payment token', () => {
+      const state = createMockRootState({
+        [TRANSACTION_ID_MOCK]: {
+          quotes: [
+            {
+              request: { sourceAssetId: OTHER_PAYMENT_TOKEN.assetId },
+              strategy: TransactionPayStrategy.None,
+            },
+          ],
+          tokens: [REQUIRED_TOKEN],
+          paymentToken: MATCHING_PAYMENT_TOKEN,
+          sourceAmounts: [],
+        },
+      });
+
+      const result = selectIsTransactionPaySubmitReadyByTransactionId(
+        state,
+        TRANSACTION_ID_MOCK,
+      );
+
+      expect(result).toBe(false);
     });
 
     it('returns false when a required conversion is pending without a quote', () => {
@@ -490,11 +585,67 @@ describe('transactionPayController selectors', () => {
       expect(result).toBe(false);
     });
 
-    it('returns true for a fiat-funded deposit with an order created', () => {
+    it('returns false when an optional conversion is pending without a quote', () => {
+      const state = createMockRootState({
+        [TRANSACTION_ID_MOCK]: {
+          quotes: [
+            {
+              request: { sourceAssetId: MATCHING_PAYMENT_TOKEN.assetId },
+              strategy: TransactionPayStrategy.None,
+            },
+          ],
+          tokens: [
+            REQUIRED_TOKEN,
+            {
+              address: '0x0000000000000000000000000000000000000000',
+              chainId: '0xa4b1',
+              skipIfBalance: true,
+            },
+          ],
+          paymentToken: MATCHING_PAYMENT_TOKEN,
+          sourceAmounts: [
+            {
+              targetTokenAddress: '0x0000000000000000000000000000000000000000',
+            },
+          ],
+        },
+      });
+
+      const result = selectIsTransactionPaySubmitReadyByTransactionId(
+        state,
+        TRANSACTION_ID_MOCK,
+      );
+
+      expect(result).toBe(false);
+    });
+
+    it('returns false for a fiat-funded deposit without an executable quote', () => {
       const state = createMockRootState({
         [TRANSACTION_ID_MOCK]: {
           quotes: [],
-          fiatPayment: { orderId: 'order-1' },
+          fiatPayment: {
+            orderId: 'order-1',
+            selectedPaymentMethodId: 'pm-1',
+          },
+        },
+      });
+
+      const result = selectIsTransactionPaySubmitReadyByTransactionId(
+        state,
+        TRANSACTION_ID_MOCK,
+      );
+
+      expect(result).toBe(false);
+    });
+
+    it('returns true for a fiat-funded deposit with an executable fiat quote', () => {
+      const state = createMockRootState({
+        [TRANSACTION_ID_MOCK]: {
+          quotes: [{ strategy: TransactionPayStrategy.Fiat }],
+          fiatPayment: {
+            orderId: 'order-1',
+            selectedPaymentMethodId: 'pm-1',
+          },
         },
       });
 
@@ -504,6 +655,63 @@ describe('transactionPayController selectors', () => {
       );
 
       expect(result).toBe(true);
+    });
+
+    it.each([
+      { isHyperliquidSource: true },
+      { isPolymarketDepositWallet: true },
+      { isQuoteRequired: true },
+      { paymentOverride: 'money-account' },
+    ])(
+      'returns false when %j is active without an executable quote',
+      (override) => {
+        const state = createMockRootState({
+          [TRANSACTION_ID_MOCK]: {
+            paymentToken: MATCHING_PAYMENT_TOKEN,
+            quotes: [
+              {
+                request: { sourceAssetId: MATCHING_PAYMENT_TOKEN.assetId },
+                strategy: TransactionPayStrategy.None,
+              },
+            ],
+            tokens: [REQUIRED_TOKEN],
+            ...override,
+          },
+        });
+
+        const result = selectIsTransactionPaySubmitReadyByTransactionId(
+          state,
+          TRANSACTION_ID_MOCK,
+        );
+
+        expect(result).toBe(false);
+      },
+    );
+  });
+
+  describe('selectTransactionPayIsTrueExactOutputByTransactionId', () => {
+    it('returns true when the transaction asks for an exact output', () => {
+      const state = createMockRootState({
+        [TRANSACTION_ID_MOCK]: { isTrueExactOutput: true },
+      });
+
+      const result = selectTransactionPayIsTrueExactOutputByTransactionId(
+        state,
+        TRANSACTION_ID_MOCK,
+      );
+
+      expect(result).toBe(true);
+    });
+
+    it('returns false when the transaction has no pay data', () => {
+      const state = createMockRootState({});
+
+      const result = selectTransactionPayIsTrueExactOutputByTransactionId(
+        state,
+        TRANSACTION_ID_MOCK,
+      );
+
+      expect(result).toBe(false);
     });
   });
 });

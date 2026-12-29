@@ -1,8 +1,6 @@
 import type { MarketTypeFilter } from '@metamask/perps-controller';
 import Routes from '../../../../constants/navigation/Routes';
-import type { PerpsHeaderNavVariantConfig } from '../abTestConfig';
 import {
-  PERPS_DEFAULT_PRO_MARKET_SYMBOL,
   resolvePerpsHomeNavigationTarget,
   type PerpsHomeNavigationTarget,
 } from './perpsModeSwitch';
@@ -20,15 +18,13 @@ export const PERPS_SECTION_HEADER_BUTTON_LOCATION = 'perps_section_header';
 export interface ResolvePerpsHeaderEntryTargetArgs {
   /** Pro mode is active, or the user is committing a switch into Pro. */
   isEligible: boolean;
-  destination: PerpsHeaderNavVariantConfig['destination'];
   watchlistCount: number;
   /**
-   * When false, saved symbols cannot be shown, so treatment opens All.
+   * When false, saved symbols cannot be shown, so the market list opens on All.
    * Defaults to on so callers that have not read the flag keep Watchlist.
    */
   isWatchlistEnabled?: boolean;
   extraParams?: Record<string, unknown>;
-  lastViewedMarketSymbol?: string;
 }
 
 const marketListParams = (
@@ -55,25 +51,18 @@ const marketListParams = (
 /**
  * Resolves where a Pro entry point opens.
  *
- * Ineligible (Lite/casual) callers keep today's home target and must not
- * branch on `destination`. Treatment opens the market list on Watchlist when
- * the watchlist feature is on and it has at least one symbol, otherwise All.
- * Control keeps the last-viewed market, or BTC.
+ * Ineligible (Lite/casual) callers keep the Perps Home target. Eligible
+ * callers open the market list on Watchlist when the watchlist feature is on
+ * and it has at least one symbol, otherwise All.
  */
 export const resolvePerpsHeaderEntryTarget = ({
   isEligible,
-  destination,
   watchlistCount,
   isWatchlistEnabled = true,
   extraParams = {},
-  lastViewedMarketSymbol = PERPS_DEFAULT_PRO_MARKET_SYMBOL,
 }: ResolvePerpsHeaderEntryTargetArgs): PerpsHomeNavigationTarget => {
-  if (!isEligible || destination !== 'marketList') {
-    return resolvePerpsHomeNavigationTarget(
-      isEligible,
-      extraParams,
-      lastViewedMarketSymbol,
-    );
+  if (!isEligible) {
+    return resolvePerpsHomeNavigationTarget(false, extraParams);
   }
 
   const visibleWatchlistCount = isWatchlistEnabled ? watchlistCount : 0;

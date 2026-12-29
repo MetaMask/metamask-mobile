@@ -31,6 +31,13 @@ export const getAuthMocks = (
         response: authNonceResponse.response,
         responseCode: 200,
       },
+      {
+        // No verified accounts by default; tests can override this response.
+        urlEndpoint:
+          'https://authentication.api.cx.metamask.io/api/v2/profile/accounts?verified_only=true',
+        response: [],
+        responseCode: 200,
+      },
     ],
     POST: [
       {

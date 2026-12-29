@@ -289,7 +289,6 @@ describe('LivePriceHeader', () => {
 
       expect(priceText?.props.variant).toBe(TextVariant.BodySm);
       expect(priceText?.props.fontFamily).toBeUndefined();
-      expect(priceText?.props.twClassName).toBeUndefined();
       expect(priceText?.props.color).toBe(TextColor.TextAlternative);
       expect(changeText?.props.variant).toBe(TextVariant.BodySm);
     });

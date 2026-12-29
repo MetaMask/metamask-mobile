@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTransactionMetadataRequest } from './useTransactionMetadataRequest';
-import { useDispatch, useSelector } from 'react-redux';
-import { selectSingleTokenByAddressAndChainId } from '../../../../../selectors/tokensController';
-import { RootState } from '../../../../../reducers';
+import { useDispatch } from 'react-redux';
 import { Hex } from '@metamask/utils';
 import {
   calcTokenValue,
@@ -16,12 +14,15 @@ import { BigNumber } from 'bignumber.js';
 import { parseStandardTokenTransactionData } from '../../utils/transaction';
 import { getTokenTransferData } from '../../utils/transaction-pay';
 import { useConfirmationContext } from '../../context/confirmation-context';
+import { useTransactionPayIsMaxAmount } from '../pay/useTransactionPayData';
 import Logger from '../../../../../util/Logger';
+import { useTokenDecimals } from '../tokens/useTokenDecimals';
 
 export function useUpdateTokenAmount() {
   const dispatch = useDispatch();
   const { setIsTransactionDataUpdating } = useConfirmationContext();
   const transactionMeta = useTransactionMetadataRequest();
+  const isMaxAmount = useTransactionPayIsMaxAmount();
   const { chainId } = transactionMeta ?? {};
   const transactionId = transactionMeta?.id ?? '';
   const [previousAmountRaw, setPreviousAmountRaw] = useState<string>();
@@ -32,15 +33,7 @@ export function useUpdateTokenAmount() {
     index: nestedCallIndex,
   } = (transactionMeta && getTokenTransferData(transactionMeta)) ?? {};
 
-  const { decimals } =
-    useSelector((state: RootState) => {
-      if (!to) return { decimals: undefined };
-      return selectSingleTokenByAddressAndChainId(
-        state,
-        to as Hex,
-        chainId as Hex,
-      );
-    }) ?? {};
+  const decimals = useTokenDecimals(to, chainId);
 
   const amountRaw = useMemo(() => {
     const transactionData = parseStandardTokenTransactionData(data);
@@ -59,11 +52,21 @@ export function useUpdateTokenAmount() {
   }, [dispatch, isUpdating, transactionId, setIsTransactionDataUpdating]);
 
   const updateTokenAmount = useCallback(
-    (amountHuman: string) => {
-      const newAmountRaw = calcTokenValue(
-        amountHuman,
-        decimals ?? 18,
-      ).decimalPlaces(0, BigNumber.ROUND_UP);
+    async (amountHuman: string) => {
+      if (decimals === undefined) {
+        const error = new Error(
+          `Cannot update token amount: unknown decimals for token ${to ?? 'unknown'} on chain ${chainId ?? 'unknown'}`,
+        );
+        Logger.error(error, 'Failed to update token amount: unknown decimals');
+        throw error;
+      }
+
+      // ROUND_DOWN on Max so direct same-token transfers never overshoot
+      // balanceRaw; keep ROUND_UP for non-Max so exact-output orders stay funded.
+      const newAmountRaw = calcTokenValue(amountHuman, decimals).decimalPlaces(
+        0,
+        isMaxAmount ? BigNumber.ROUND_DOWN : BigNumber.ROUND_UP,
+      );
 
       if (newAmountRaw.isEqualTo(amountRaw)) {
         return;
@@ -99,7 +102,16 @@ export function useUpdateTokenAmount() {
         updateType: false,
       });
     },
-    [amountRaw, data, decimals, nestedCallIndex, transactionId],
+    [
+      amountRaw,
+      chainId,
+      data,
+      decimals,
+      isMaxAmount,
+      nestedCallIndex,
+      to,
+      transactionId,
+    ],
   );
 
   return {

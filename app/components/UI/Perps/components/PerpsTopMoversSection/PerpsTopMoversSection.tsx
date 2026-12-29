@@ -27,6 +27,7 @@ import { PerpsHomeViewSelectorsIDs } from '../../Perps.testIds';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import type { PerpsFeedItem } from '../../types/perpsFeedTypes';
 import type { TransactionActiveAbTestEntry } from '../../../../../util/transactions/transaction-active-ab-test-attribution-registry';
+import { buildVenueSymbolKey } from '../../providers/venueKeys';
 
 const TOP_MOVERS_ROW_COUNT = 2;
 const TOP_MOVERS_MAX_PILLS = 8;
@@ -101,7 +102,7 @@ const PerpsTopMoversSectionInner: React.FC<PerpsTopMoversSectionProps> = ({
         onPress={handleViewAll}
         testID={PerpsHomeViewSelectorsIDs.TOP_MOVERS_HEADER}
       />
-      <Box twClassName="px-4 mb-3">
+      <Box className="mb-3 px-4">
         <SegmentedControl
           value={direction === 'desc' ? 'gainers' : 'losers'}
           onChange={(value) =>
@@ -127,11 +128,13 @@ const PerpsTopMoversSectionInner: React.FC<PerpsTopMoversSectionProps> = ({
         data={data}
         isLoading={isLoading}
         renderItem={renderPill}
-        keyExtractor={(item) => item.symbol}
+        keyExtractor={(item) =>
+          buildVenueSymbolKey(item.symbol, item.providerId)
+        }
         Skeleton={SectionPillsSkeleton}
         rowCount={TOP_MOVERS_ROW_COUNT}
         maxPills={TOP_MOVERS_MAX_PILLS}
-        wrapperTwClassName="bg-transparent"
+        wrapperClassName="bg-transparent"
         listTestId={PerpsHomeViewSelectorsIDs.TOP_MOVERS_LIST}
       />
     </Box>

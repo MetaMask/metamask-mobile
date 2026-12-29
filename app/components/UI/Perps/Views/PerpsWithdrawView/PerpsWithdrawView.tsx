@@ -1,7 +1,13 @@
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 
-import React, { useCallback, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -36,23 +42,23 @@ import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import PerpsBottomSheetTooltip from '../../components/PerpsBottomSheetTooltip';
 import { PerpsTooltipContentKey } from '../../components/PerpsBottomSheetTooltip/PerpsBottomSheetTooltip.types';
 import {
-  HYPERLIQUID_ASSET_CONFIGS,
   PERPS_CONSTANTS,
   USDC_DECIMALS,
   USDC_SYMBOL,
   USDC_TOKEN_ICON_URL,
   PERPS_EVENT_PROPERTY,
   PERPS_EVENT_VALUE,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
 import {
   usePerpsMeasurement,
   usePerpsNetwork,
   usePerpsWithdrawQuote,
-  useWithdrawTokens,
 } from '../../hooks';
 import { TraceName } from '../../../../../util/trace';
 import { usePerpsLiveAccount } from '../../hooks/stream';
 import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
+import { usePerpsLighterAvailable } from '../../hooks/usePerpsLighterAvailable';
 import { useWithdrawValidation } from '../../hooks/useWithdrawValidation';
 import {
   formatPerpsFiat,
@@ -60,7 +66,8 @@ import {
   truncateToTwoDecimals,
 } from '../../utils/formatUtils';
 
-import type { Hex } from '@metamask/utils';
+import { parseCaipChainId } from '@metamask/utils';
+import { toHex } from '@metamask/controller-utils';
 import { AvatarSize } from '../../../../../component-library/components/Avatars/Avatar/Avatar.types';
 import AvatarToken from '../../../../../component-library/components/Avatars/Avatar/variants/AvatarToken';
 import Badge, {
@@ -73,12 +80,21 @@ import usePerpsToasts from '../../hooks/usePerpsToasts';
 import { useSelector } from 'react-redux';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
+import {
+  selectPerpsDefaultProvider,
+  selectPerpsProvider,
+} from '../../selectors/perpsController';
+import { PROVIDER_CONFIG } from '../../constants/perpsConfig';
+import { resolveDepositOrderProvider } from '../../utils/prewarmedDepositOrder';
 
 // Constants
 const MAX_INPUT_LENGTH = 20;
 
 const PerpsWithdrawView: React.FC = () => {
   const isBrandRefresh = useSelector(selectPerpsBrandRefreshEnabled) === true;
+  const activeProvider = useSelector(selectPerpsProvider);
+  const defaultProvider = useSelector(selectPerpsDefaultProvider);
+  const isLighterAvailable = usePerpsLighterAvailable();
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
 
@@ -94,17 +110,27 @@ const PerpsWithdrawView: React.FC = () => {
 
   // Hooks
   const { showToast, PerpsToastOptions } = usePerpsToasts();
-  const { account } = usePerpsLiveAccount();
+  // One venue for the balance, limits, route and submission.
+  const resolvedProvider = resolveDepositOrderProvider(
+    activeProvider,
+    defaultProvider,
+    isLighterAvailable,
+  );
+  const providerId: PerpsProviderType | undefined =
+    resolvedProvider === PROVIDER_CONFIG.DefaultProvider ||
+    resolvedProvider === PROVIDER_CONFIG.LighterProvider
+      ? resolvedProvider
+      : undefined;
+  const { account, isInitialLoading: isAccountLoading } = usePerpsLiveAccount({
+    providerId,
+  });
 
   const perpsNetwork = usePerpsNetwork();
   const isTestnet = perpsNetwork === 'testnet';
 
-  // Get withdrawal tokens from hook
-  const { destToken } = useWithdrawTokens();
-
   // Truncate to 2 decimals so the user can withdraw exactly what they see.
   const withdrawableBalance = useMemo(() => {
-    if (!account?.withdrawableBalance) return 0;
+    if (account?.withdrawableBalance === undefined) return undefined;
     return truncateToTwoDecimals(
       parseCurrencyString(account.withdrawableBalance),
     );
@@ -115,7 +141,8 @@ const PerpsWithdrawView: React.FC = () => {
     [withdrawableBalance],
   );
 
-  const hasPositiveBalance = withdrawableBalance > 0;
+  const hasPositiveBalance =
+    withdrawableBalance !== undefined && withdrawableBalance > 0;
 
   // Get withdrawal validation
   const {
@@ -123,35 +150,45 @@ const PerpsWithdrawView: React.FC = () => {
     isBelowMinimum,
     hasInsufficientBalance,
     getMinimumAmount,
-  } = useWithdrawValidation({ withdrawAmount: withdrawAmountDetailed });
+    withdrawalRoute,
+    isLoadingRoute,
+  } = useWithdrawValidation({
+    withdrawAmount: withdrawAmountDetailed,
+    providerId,
+  });
+  const destinationChainId = withdrawalRoute
+    ? toHex(Number(parseCaipChainId(withdrawalRoute.chainId).reference))
+    : undefined;
+  const isRouteUnavailable = !isLoadingRoute && !withdrawalRoute;
 
   // Check if inputs are valid
   const hasValidInputs =
+    Boolean(withdrawalRoute) &&
     hasAmount &&
     !isBelowMinimum &&
     !hasInsufficientBalance &&
     hasPositiveBalance;
 
   // Get withdrawal quote
-  const { formattedQuoteData } = usePerpsWithdrawQuote({
+  const { formattedQuoteData, networkFeeAmount } = usePerpsWithdrawQuote({
     amount: withdrawAmountDetailed,
+    withdrawalRoute,
   });
 
-  // Calculate destination amount (for now, same as withdrawal amount minus fees)
+  // Calculate destination amount (for now, same as withdrawal amount minus fees).
+  // Uses the numeric fee: the display string is localized and grouped.
   const destAmount = useMemo(() => {
-    if (!withdrawAmountDetailed || !formattedQuoteData?.networkFee) return '';
+    if (!withdrawalRoute || !withdrawAmountDetailed) return '';
     const amount = parseFloat(withdrawAmountDetailed) || 0;
-    const fee = parseFloat(formattedQuoteData.networkFee.replace('$', '')) || 0;
-    const result = Math.max(0, amount - fee);
+    const result = Math.max(0, amount - networkFeeAmount);
     return result.toFixed(2);
-  }, [withdrawAmountDetailed, formattedQuoteData]);
+  }, [withdrawalRoute, withdrawAmountDetailed, networkFeeAmount]);
 
   // Performance tracking: Measure withdrawal screen load time until core data is ready
   usePerpsMeasurement({
     traceName: TraceName.PerpsWithdrawView,
     conditions: [
       !!account?.withdrawableBalance,
-      !!destToken,
       withdrawableBalance !== undefined,
     ],
   });
@@ -165,6 +202,27 @@ const PerpsWithdrawView: React.FC = () => {
       [PERPS_EVENT_PROPERTY.SOURCE]: PERPS_EVENT_VALUE.SOURCE.WITHDRAW_BUTTON,
     },
   });
+
+  const { track } = usePerpsEventTracking();
+  // Before the account loads, validation compares against a zero balance; the
+  // event latches, so judging then would record `withdrawable` as 0.
+  const isWithdrawBlocked =
+    !isAccountLoading && Boolean(hasAmount) && hasInsufficientBalance;
+  const wasWithdrawBlockedRef = useRef(false);
+  useEffect(() => {
+    if (isWithdrawBlocked && !wasWithdrawBlockedRef.current) {
+      track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
+        [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+          PERPS_EVENT_VALUE.INTERACTION_TYPE
+            .WITHDRAW_BLOCKED_INSUFFICIENT_WITHDRAWABLE,
+        [PERPS_EVENT_PROPERTY.REQUESTED]: Number.parseFloat(
+          withdrawAmountDetailed,
+        ),
+        [PERPS_EVENT_PROPERTY.WITHDRAWABLE]: withdrawableBalance,
+      });
+    }
+    wasWithdrawBlockedRef.current = isWithdrawBlocked;
+  }, [isWithdrawBlocked, track, withdrawAmountDetailed, withdrawableBalance]);
 
   const handleKeypadChange = useCallback(
     ({ value }: { value: string; valueAsNumber: number }) => {
@@ -224,7 +282,7 @@ const PerpsWithdrawView: React.FC = () => {
   }, [handlePercentagePress]);
 
   const handleContinue = useCallback(async () => {
-    if (!hasValidInputs || isSubmittingTx) return;
+    if (!withdrawalRoute || !hasValidInputs || isSubmittingTx) return;
 
     setIsSubmittingTx(true);
 
@@ -236,31 +294,23 @@ const PerpsWithdrawView: React.FC = () => {
     // Navigate back immediately to close the withdrawal screen
     navigation.goBack();
 
-    // Execute withdrawal asynchronously
-    // Get the correct assetId for USDC on Arbitrum (declare outside try block for error handling)
-    const assetId = isTestnet
-      ? HYPERLIQUID_ASSET_CONFIGS.usdc.testnet
-      : HYPERLIQUID_ASSET_CONFIGS.usdc.mainnet;
+    const { assetId, chainId } = withdrawalRoute;
+    const withdrawalProviderId = withdrawalRoute.providerId ?? providerId;
 
     try {
       // Execute withdrawal directly using controller
       const controller = Engine.context.PerpsController;
 
-      // Construct assetId in CAIP format: eip155:{chainId}/erc20:{tokenAddress}/default
-      // Convert hex chainId to decimal for CAIP format
-      const chainIdDecimal = parseInt(destToken.chainId, 16).toString();
-
       DevLogger.log('Initiating withdrawal with params:', {
         amount: withdrawAmountDetailed,
-        destination: destToken.address,
         assetId,
-        chainId: destToken.chainId,
-        chainIdDecimal,
+        chainId,
       });
 
       const result = await controller.withdraw({
         amount: withdrawAmountDetailed,
-        assetId, // Required CAIP format for USDC withdrawal (with /default suffix)
+        assetId,
+        ...(withdrawalProviderId && { providerId: withdrawalProviderId }),
       });
 
       if (result.success) {
@@ -282,8 +332,7 @@ const PerpsWithdrawView: React.FC = () => {
           data: {
             amount: withdrawAmountDetailed,
             assetId,
-            destination: destToken.address,
-            chainId: destToken.chainId,
+            chainId,
             isTestnet,
             rawError:
               error instanceof Error
@@ -305,9 +354,9 @@ const PerpsWithdrawView: React.FC = () => {
     showToast,
     PerpsToastOptions.accountManagement.withdrawal.withdrawalInProgress,
     navigation,
-    destToken.chainId,
-    destToken.address,
+    withdrawalRoute,
     isTestnet,
+    providerId,
     withdrawAmountDetailed,
   ]);
 
@@ -347,7 +396,7 @@ const PerpsWithdrawView: React.FC = () => {
 
   return (
     <SafeAreaView style={tw.style('flex-1 bg-default')}>
-      <Box twClassName="flex-1 bg-default">
+      <Box className="flex-1 bg-default">
         {/* Header */}
         <HeaderStandardGlass
           isGlass={isBrandRefresh}
@@ -361,7 +410,7 @@ const PerpsWithdrawView: React.FC = () => {
 
         {/* Amount Display */}
         <Pressable onPress={handleAmountPress}>
-          <Box alignItems={BoxAlignItems.Center} twClassName="py-12 px-4">
+          <Box alignItems={BoxAlignItems.Center} className="px-4 py-12">
             <Box
               flexDirection={BoxFlexDirection.Row}
               alignItems={BoxAlignItems.Center}
@@ -396,12 +445,12 @@ const PerpsWithdrawView: React.FC = () => {
           flexDirection={BoxFlexDirection.Row}
           justifyContent={BoxJustifyContent.Between}
           alignItems={BoxAlignItems.Center}
-          twClassName="px-5 py-2"
+          className="px-5 py-2"
         >
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="gap-2"
+            className="gap-2"
           >
             <Text
               variant={TextVariant.BodyMd}
@@ -422,40 +471,42 @@ const PerpsWithdrawView: React.FC = () => {
               />
             </Pressable>
           </Box>
-          <Box
-            flexDirection={BoxFlexDirection.Row}
-            alignItems={BoxAlignItems.Center}
-            twClassName="gap-2"
-          >
-            <BadgeWrapper
-              badgePosition={BadgePosition.BottomRight}
-              badgeElement={
-                <Badge
-                  variant={BadgeVariant.Network}
-                  imageSource={NetworkBadgeSource(destToken.chainId as Hex)}
-                />
-              }
+          {destinationChainId && (
+            <Box
+              flexDirection={BoxFlexDirection.Row}
+              alignItems={BoxAlignItems.Center}
+              className="gap-2"
             >
-              <AvatarToken
-                name={destToken.symbol}
-                // hardcoding usdc token image url until we support other withdrawal token types
-                imageSource={{ uri: USDC_TOKEN_ICON_URL }}
-                size={AvatarSize.Sm}
-              />
-            </BadgeWrapper>
-            <Text variant={TextVariant.BodyMd}>{USDC_SYMBOL}</Text>
-          </Box>
+              <BadgeWrapper
+                badgePosition={BadgePosition.BottomRight}
+                badgeElement={
+                  <Badge
+                    variant={BadgeVariant.Network}
+                    imageSource={NetworkBadgeSource(destinationChainId)}
+                  />
+                }
+              >
+                <AvatarToken
+                  name={USDC_SYMBOL}
+                  // hardcoding usdc token image url until we support other withdrawal token types
+                  imageSource={{ uri: USDC_TOKEN_ICON_URL }}
+                  size={AvatarSize.Sm}
+                />
+              </BadgeWrapper>
+              <Text variant={TextVariant.BodyMd}>{USDC_SYMBOL}</Text>
+            </Box>
+          )}
         </Box>
 
         {/* Provider Fee */}
-        <Box twClassName="px-5 py-2">
+        <Box className="px-5 py-2">
           <KeyValueRow
             field={{
               label: (
                 <Box
                   flexDirection={BoxFlexDirection.Row}
                   alignItems={BoxAlignItems.Center}
-                  twClassName="gap-2"
+                  className="gap-2"
                 >
                   <Text
                     variant={TextVariant.BodyMd}
@@ -483,7 +534,9 @@ const PerpsWithdrawView: React.FC = () => {
                   color={TextColor.TextAlternative}
                   testID={PerpsWithdrawViewSelectorsIDs.FEE_VALUE}
                 >
-                  {formattedQuoteData?.networkFee || '$1.00'}
+                  {withdrawalRoute
+                    ? formattedQuoteData.networkFee
+                    : formatPerpsFiat(undefined)}
                 </Text>
               ),
             }}
@@ -491,14 +544,14 @@ const PerpsWithdrawView: React.FC = () => {
         </Box>
 
         {/* Estimated Time */}
-        <Box twClassName="px-5 py-2">
+        <Box className="px-5 py-2">
           <KeyValueRow
             field={{
               label: (
                 <Box
                   flexDirection={BoxFlexDirection.Row}
                   alignItems={BoxAlignItems.Center}
-                  twClassName="gap-2"
+                  className="gap-2"
                 >
                   <Text
                     variant={TextVariant.BodyMd}
@@ -516,7 +569,7 @@ const PerpsWithdrawView: React.FC = () => {
                   color={TextColor.TextAlternative}
                   testID={PerpsWithdrawViewSelectorsIDs.TIME_VALUE}
                 >
-                  {formattedQuoteData?.estimatedTime}
+                  {withdrawalRoute && formattedQuoteData.estimatedTime}
                 </Text>
               ),
             }}
@@ -524,7 +577,7 @@ const PerpsWithdrawView: React.FC = () => {
         </Box>
 
         {/* You'll Receive */}
-        <Box twClassName="px-5 py-2">
+        <Box className="px-5 py-2">
           <KeyValueRow
             field={{
               label: (
@@ -547,12 +600,12 @@ const PerpsWithdrawView: React.FC = () => {
         </Box>
 
         {/* Spacer to push content to bottom */}
-        <Box twClassName="flex-1" />
+        <Box className="flex-1" />
 
         {/* Bottom Section - Always at bottom */}
-        <Box twClassName="px-4 pb-6">
+        <Box className="px-4 pb-6">
           {/* Error Message - Always present, visibility controlled */}
-          <Box twClassName="mb-4">
+          <Box className="mb-4">
             <Text
               variant={TextVariant.BodySm}
               color={TextColor.ErrorDefault}
@@ -560,23 +613,26 @@ const PerpsWithdrawView: React.FC = () => {
                 'text-center',
                 // Control visibility - opacity 0 when no error
                 !(
+                  isRouteUnavailable ||
                   (isBelowMinimum && hasAmount) ||
                   (hasInsufficientBalance && hasAmount)
                 ) && 'opacity-0',
               )}
             >
-              {hasInsufficientBalance
-                ? strings('perps.withdrawal.insufficient_funds')
-                : strings('perps.withdrawal.minimum_amount_error', {
-                    amount: getMinimumAmount(),
-                  })}
+              {isRouteUnavailable
+                ? strings('perps.withdrawal.route_unavailable')
+                : hasInsufficientBalance
+                  ? strings('perps.withdrawal.insufficient_funds')
+                  : strings('perps.withdrawal.minimum_amount_error', {
+                      amount: getMinimumAmount(),
+                    })}
             </Text>
           </Box>
           {/* Dynamic action row - either percentage buttons or withdrawal button */}
-          <Box twClassName="mb-4">
+          <Box className="mb-4">
             {showPercentageButtons && isInputFocused ? (
               /* Show percentage buttons */
-              <Box twClassName="flex-row justify-between gap-2 pt-1">
+              <Box className="flex-row justify-between gap-2 pt-1">
                 <Pressable
                   style={({ pressed }) =>
                     tw.style(

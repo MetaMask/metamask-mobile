@@ -4,6 +4,7 @@ import { withFixtures } from '../../framework/fixtures/FixtureHelper.js';
 import {
   navigateToPerpsOrderEntry,
   navigateToPerpsProEntry,
+  placeOrderAndWaitForOpenPosition,
 } from '../../flows/perps.flow.js';
 import PerpsOrderView from '../../page-objects/Perps/PerpsOrderView.js';
 import PerpsMarketDetailsView from '../../page-objects/Perps/PerpsMarketDetailsView.js';
@@ -41,10 +42,7 @@ appiumTest.describe(SmokePerps('Perps - Take profit trigger'), () => {
 
           await PerpsOrderView.tapTakeProfitButton();
           await PerpsOrderView.enterCustomTakeProfitTriggerPrice('2800');
-          await PerpsOrderView.tapPlaceOrderButton();
-
-          await PerpsMarketDetailsView.waitForScreenReady();
-          await PerpsMarketDetailsView.expectClosePositionButtonVisible();
+          await placeOrderAndWaitForOpenPosition();
 
           await PerpsE2EModifiers.updateMarketPriceServer(
             commandQueueServer,
@@ -110,7 +108,7 @@ appiumTest.describe(SmokePerps('Perps Pro - Take profit trigger'), () => {
 
           await Utilities.executeWithRetry(
             async () => {
-              await PerpsProMarketView.expectPositionRowNotVisible(
+              await PerpsProMarketView.expectPositionRowGone(
                 PERPS_SMOKE_MARKET_SYMBOL,
               );
             },

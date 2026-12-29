@@ -4,7 +4,7 @@ import {
   KeyboardAvoidingView,
   ActivityIndicator,
   Alert,
-  InteractionManager,
+  BackHandler,
   TouchableOpacity,
   TextInput,
 } from 'react-native';
@@ -94,13 +94,14 @@ enum ViewState {
 const getCommonButtonProps = () => ({
   variant: ButtonVariant.Primary,
   size: ButtonSize.Lg,
-  twClassName: 'w-full',
+  className: 'w-full',
 });
 
 interface ResetPasswordNavigation {
   goBack(): void;
   navigate(screen: string, params?: Record<string, unknown>): void;
   replace(screen: string, params?: Record<string, unknown>): void;
+  setOptions?(options: { gestureEnabled?: boolean }): void;
 }
 
 interface ResetPasswordRoute {
@@ -229,12 +230,34 @@ const ResetPassword = ({ navigation, route }: ResetPasswordProps) => {
     initAuth();
   }, [reauthenticate]);
 
+  // Freeze user-initiated back navigation while a password change is in flight
+  // so the user cannot leave with an active seedless operation lifecycle.
+  useEffect(() => {
+    if (!loading) {
+      return undefined;
+    }
+
+    navigation.setOptions?.({ gestureEnabled: false });
+    const backSubscription = BackHandler.addEventListener(
+      'hardwareBackPress',
+      () => true,
+    );
+
+    return (): void => {
+      navigation.setOptions?.({ gestureEnabled: true });
+      backSubscription.remove();
+    };
+  }, [navigation, loading]);
+
   const toggleSelection = useCallback(() => {
     setIsSelected((prev) => !prev);
   }, []);
 
   const handleSeedlessChangePasswordError = useCallback(() => {
-    navigation.navigate(Routes.MODAL.ROOT_MODAL_FLOW, {
+    // Vault recreation locks the wallet and resets navigation to Login before
+    // rethrowing, so use the root navigator and only dismiss the sheet on
+    // confirm instead of navigating back into Security Settings while locked.
+    NavigationService.navigation?.navigate(Routes.MODAL.ROOT_MODAL_FLOW, {
       screen: Routes.SHEET.SUCCESS_ERROR_SHEET,
       params: {
         title: strings(
@@ -249,16 +272,13 @@ const ResetPassword = ({ navigation, route }: ResetPasswordProps) => {
         type: 'error',
         icon: IconName.Danger,
         isInteractable: false,
-        onPrimaryButtonPress: async () => {
-          navigation.replace(Routes.SETTINGS.SECURITY_SETTINGS);
-        },
         closeOnPrimaryButtonPress: true,
       },
     });
-  }, [navigation]);
+  }, []);
 
   const handleSeedlessPasswordOutdated = useCallback(() => {
-    navigation.navigate(Routes.MODAL.ROOT_MODAL_FLOW, {
+    NavigationService.navigation?.navigate(Routes.MODAL.ROOT_MODAL_FLOW, {
       screen: Routes.SHEET.SUCCESS_ERROR_SHEET,
       params: {
         title: strings('login.seedless_password_outdated_modal_title'),
@@ -278,7 +298,7 @@ const ResetPassword = ({ navigation, route }: ResetPasswordProps) => {
         closeOnPrimaryButtonPress: true,
       },
     });
-  }, [navigation, handleSeedlessChangePasswordError]);
+  }, [handleSeedlessChangePasswordError]);
 
   const recreateVault = useCallback(async () => {
     await recreateVaultsWithNewPassword(
@@ -339,13 +359,11 @@ const ResetPassword = ({ navigation, route }: ResetPasswordProps) => {
 
       setLoading(false);
       navigation.navigate(Routes.SETTINGS.SECURITY_SETTINGS);
-      InteractionManager.runAfterInteractions(() => {
-        NotificationManager.showSimpleNotification({
-          status: 'success',
-          duration: 5000,
-          title: strings('reset_password.password_updated'),
-          description: strings('reset_password.successfully_changed'),
-        });
+      NotificationManager.showSimpleNotification({
+        status: 'success',
+        duration: 5000,
+        title: strings('reset_password.password_updated'),
+        description: strings('reset_password.successfully_changed'),
       });
     } catch (err) {
       const castError = err as Error;
@@ -355,7 +373,10 @@ const ResetPassword = ({ navigation, route }: ResetPasswordProps) => {
           strings('choose_password.security_alert_message'),
         );
         setLoading(false);
-      } else if (castError.message.includes('SeedlessOnboardingController')) {
+      } else if (
+        isSeedlessOnboardingLoginFlow ||
+        castError.message.includes('SeedlessOnboardingController')
+      ) {
         Logger.error(castError);
         if (
           castError.message ===
@@ -377,6 +398,7 @@ const ResetPassword = ({ navigation, route }: ResetPasswordProps) => {
     biometryChoice,
     rememberMe,
     biometryType,
+    isSeedlessOnboardingLoginFlow,
     recreateVault,
     handleSeedlessPasswordOutdated,
     handleSeedlessChangePasswordError,
@@ -427,7 +449,9 @@ const ResetPassword = ({ navigation, route }: ResetPasswordProps) => {
     if (!pwd) {
       return;
     }
-    reauthenticate(pwd);
+    reauthenticate(pwd).catch((error) => {
+      Logger.error(error as Error);
+    });
   }, [reauthenticate]);
 
   const isError = useCallback(
@@ -513,12 +537,10 @@ const ResetPassword = ({ navigation, route }: ResetPasswordProps) => {
     <Box
       alignItems={BoxAlignItems.Center}
       paddingHorizontal={10}
-      twClassName="flex-1 pb-[30px]"
+      className="flex-1 pb-[30px]"
     >
       <Box
-        twClassName={`mt-[30px] mb-[30px] ${
-          Device.isIos() ? 'w-[90px] h-[90px]' : 'w-20 h-20'
-        }`}
+        className={`my-[30px] ${Device.isIos() ? 'size-[90px]' : 'size-20'}`}
       >
         <LottieView
           style={tw.style('self-center w-20 h-20')}
@@ -558,7 +580,7 @@ const ResetPassword = ({ navigation, route }: ResetPasswordProps) => {
     <Box
       alignItems={BoxAlignItems.Center}
       paddingHorizontal={10}
-      twClassName="flex-1 pb-[30px]"
+      className="flex-1 pb-[30px]"
     >
       <ActivityIndicator size="small" />
     </Box>
@@ -577,9 +599,9 @@ const ResetPassword = ({ navigation, route }: ResetPasswordProps) => {
           flexDirection={BoxFlexDirection.Column}
           justifyContent={BoxJustifyContent.Between}
           padding={4}
-          twClassName="flex-1 gap-y-4 h-full"
+          className="h-full flex-1 gap-y-4"
         >
-          <Box alignItems={BoxAlignItems.Start} twClassName="flex-1 h-full">
+          <Box alignItems={BoxAlignItems.Start} className="h-full flex-1">
             <Label
               fontWeight={FontWeight.Medium}
               color={TextColor.TextDefault}
@@ -603,7 +625,7 @@ const ResetPassword = ({ navigation, route }: ResetPasswordProps) => {
             />
             {renderWarningText(warningIncorrectPassword)}
           </Box>
-          <Box justifyContent={BoxJustifyContent.End} twClassName="flex-1">
+          <Box justifyContent={BoxJustifyContent.End} className="flex-1">
             <Button
               {...getCommonButtonProps()}
               onPress={reauthenticateWithPassword}
@@ -630,7 +652,7 @@ const ResetPassword = ({ navigation, route }: ResetPasswordProps) => {
     return (
       <Box
         backgroundColor={BoxBackgroundColor.BackgroundDefault}
-        twClassName="flex-1"
+        className="flex-1"
       >
         {loading ? (
           renderLoadingState()
@@ -640,12 +662,12 @@ const ResetPassword = ({ navigation, route }: ResetPasswordProps) => {
             contentContainerStyle={tw.style('flex-grow')}
             resetScrollToCoords={{ x: 0, y: 0 }}
           >
-            <Box twClassName="flex-1 flex-col">
+            <Box className="flex-1 flex-col">
               <Box
                 testID={ChoosePasswordSelectorsIDs.CONTAINER_ID}
                 flexDirection={BoxFlexDirection.Column}
                 gap={4}
-                twClassName="grow pt-4"
+                className="grow pt-4"
               >
                 <Text
                   variant={TextVariant.BodyMd}
@@ -657,7 +679,7 @@ const ResetPassword = ({ navigation, route }: ResetPasswordProps) => {
                 </Text>
 
                 {/* New password field */}
-                <Box twClassName="relative flex-col gap-2">
+                <Box className="relative flex-col gap-2">
                   <Label
                     fontWeight={FontWeight.Medium}
                     color={TextColor.TextDefault}
@@ -706,7 +728,7 @@ const ResetPassword = ({ navigation, route }: ResetPasswordProps) => {
                 </Box>
 
                 {/* Confirm password field */}
-                <Box twClassName="relative flex-col gap-2">
+                <Box className="relative flex-col gap-2">
                   <Label
                     fontWeight={FontWeight.Medium}
                     color={TextColor.TextDefault}
@@ -775,7 +797,7 @@ const ResetPassword = ({ navigation, route }: ResetPasswordProps) => {
                     color={TextColor.TextDefault}
                     testID={ChoosePasswordSelectorsIDs.CHECKBOX_TEXT_ID}
                     onPress={toggleSelection}
-                    twClassName="flex-row items-center w-[90%]"
+                    className="w-[90%] flex-row items-center"
                   >
                     {isSrp
                       ? strings('reset_password.i_understand')
@@ -793,7 +815,7 @@ const ResetPassword = ({ navigation, route }: ResetPasswordProps) => {
 
                 <Box
                   flexDirection={BoxFlexDirection.Column}
-                  twClassName={`w-full gap-[18px] mt-auto ${
+                  className={`mt-auto w-full gap-[18px] ${
                     Platform.OS === 'android' ? 'mb-6' : 'mb-4'
                   }`}
                 >
@@ -804,7 +826,9 @@ const ResetPassword = ({ navigation, route }: ResetPasswordProps) => {
                       if (isSeedlessOnboardingLoginFlow) {
                         handleConfirmAction();
                       } else {
-                        onPressCreate();
+                        onPressCreate().catch((error) => {
+                          Logger.error(error as Error);
+                        });
                       }
                     }}
                     testID={ChoosePasswordSelectorsIDs.SUBMIT_BUTTON_ID}
@@ -846,11 +870,15 @@ const ResetPassword = ({ navigation, route }: ResetPasswordProps) => {
         isFloating={false}
         testID="header"
         title={strings('password_reset.change_password')}
-        onBack={() => navigation.goBack()}
+        onBack={() => {
+          if (!loading) {
+            navigation.goBack();
+          }
+        }}
         backButtonProps={{ isDisabled: loading }}
         includesTopInset
       />
-      <Box twClassName="flex-1" testID={'account-backup-step-4-screen'}>
+      <Box className="flex-1" testID={'account-backup-step-4-screen'}>
         {view === ViewState.ResetForm
           ? renderResetPassword()
           : renderConfirmPassword()}

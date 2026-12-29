@@ -26,7 +26,6 @@ import { formatAddress } from '../../../../util/address';
 import { getNetworkImageSource } from '../../../../util/networks';
 import { ACCOUNT_TYPE_LABELS } from '../../../../constants/account-type-labels';
 import type {
-  CopyToastOptions,
   Icon,
   MultichainAddressRowProps,
 } from './MultichainAddressRow.types';
@@ -75,23 +74,6 @@ const MultichainAddressRow = ({
     iconTimerRef.current = setTimeout(() => {
       setIconState('copy');
     }, 400);
-
-    if (copyParams.toastRef?.current && copyParams.toastMessage) {
-      const toastOptions: CopyToastOptions = {
-        variant: 'Plain',
-        labelOptions: [{ label: copyParams.toastMessage ?? '' }],
-        hasNoTimeout: false,
-        closeButtonOptions: {
-          variant: 'Icon',
-          iconName: IconName.Close,
-          onPress: () => copyParams.toastRef?.current?.closeToast(),
-        },
-      };
-      const showToast = copyParams.toastRef.current.showToast as (
-        toastOptions: CopyToastOptions,
-      ) => void;
-      showToast(toastOptions);
-    }
   }, [copyParams]);
 
   // Cleanup effect for icon timer
@@ -124,7 +106,7 @@ const MultichainAddressRow = ({
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       justifyContent={BoxJustifyContent.Between}
-      twClassName="p-4 gap-4"
+      className="gap-4 p-4"
       testID={testID}
       {...viewProps}
     >
@@ -137,19 +119,19 @@ const MultichainAddressRow = ({
       <Box
         flexDirection={BoxFlexDirection.Column}
         alignItems={BoxAlignItems.Start}
-        twClassName="flex-1"
+        className="flex-1"
       >
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="gap-1"
+          className="gap-1"
         >
           <Text
             variant={TextVariant.BodyMd}
             fontWeight={FontWeight.Medium}
             color={TextColor.TextDefault}
             numberOfLines={1}
-            twClassName="shrink"
+            className="shrink"
             testID={MULTICHAIN_ADDRESS_ROW_NETWORK_NAME_TEST_ID}
           >
             {networkName}
@@ -157,7 +139,7 @@ const MultichainAddressRow = ({
           {accountTypeLabel && (
             <Tag
               testID={MULTICHAIN_ADDRESS_ROW_ACCOUNT_TYPE_LABEL_TEST_ID}
-              twClassName="self-center"
+              className="self-center"
             >
               {accountTypeLabel}
             </Tag>
@@ -175,7 +157,7 @@ const MultichainAddressRow = ({
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
-        twClassName="gap-4"
+        className="gap-4"
       >
         {copyParams && (
           <ButtonIcon

@@ -190,19 +190,21 @@ describe('TestMuAIEnricher', () => {
       expect(session.networkLogsEntries).toBeUndefined();
     });
 
-    it('parses network logs into entries when enabled', async () => {
+    it('parses network logs into entries and preserves the raw HAR when enabled', async () => {
       process.env.TESTMU_NETWORK_LOGS = 'true';
-      getApiMock().getNetworkLogs.mockResolvedValue([
+      const rawHar = [
         {
           request: { method: 'GET', url: 'https://api.example.com/x' },
           response: { status: 200 },
           time: 42,
         },
-      ]);
+      ];
+      getApiMock().getNetworkLogs.mockResolvedValue(rawHar);
       const session = makeSession();
 
       await enricher.enrichSession(session);
 
+      expect(session.rawNetworkHar).toEqual(rawHar);
       expect(session.networkLogsEntries).toEqual([
         {
           method: 'GET',

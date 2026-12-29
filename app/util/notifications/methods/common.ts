@@ -430,9 +430,20 @@ export const getUsdAmount = (amount: string, decimals: string, usd: string) => {
   return formatAmount(numericAmount);
 };
 
-export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  const timeout = new Promise<never>((_, reject) =>
-    setTimeout(() => reject(new Error(strings('notifications.timeout'))), ms),
-  );
-  return Promise.race([promise, timeout]);
+export async function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+): Promise<T> {
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timeoutId = setTimeout(
+      () => reject(new Error(strings('notifications.timeout'))),
+      ms,
+    );
+  });
+  try {
+    return await Promise.race([promise, timeout]);
+  } finally {
+    clearTimeout(timeoutId);
+  }
 }

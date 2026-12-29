@@ -7,6 +7,7 @@ import {
 } from '@rive-app/react-native';
 import { useDeviceOrientation } from './useDeviceOrientation';
 import {
+  PARALLAX_REST_VALUE,
   RIVE_TILT_WRITE_EPSILON,
   pitchToParallaxValue,
   tiltToParallaxValue,
@@ -15,6 +16,16 @@ import {
 /** ViewModel numbers (0-100, rest 50) driving the tilt per axis. */
 const RIVE_PROPERTY_X = 'xValue';
 const RIVE_PROPERTY_Y = 'yValue';
+
+/**
+ * Puts both axes at their rest value. An instance keeps what was last written
+ * to it, and a freshly loaded one carries whatever the artboard was authored
+ * with, so this is what a caller binds with before any sensor sample arrives.
+ */
+export const setParallaxRestPose = (instance: ViewModelInstance): void => {
+  instance.numberProperty(RIVE_PROPERTY_X)?.set(PARALLAX_REST_VALUE);
+  instance.numberProperty(RIVE_PROPERTY_Y)?.set(PARALLAX_REST_VALUE);
+};
 
 interface UseRiveParallaxTiltOptions {
   /** Rive artboard whose default view model drives the tilt. */
@@ -29,6 +40,12 @@ interface UseRiveParallaxTiltOptions {
    * samples. Must be referentially stable.
    */
   shapeTilt: (x: number, y: number, hz: number) => { x: number; y: number };
+  /**
+   * Runs on each new instance before the hook returns it, so values written
+   * here are in place when a `RiveView` first binds it. Changing it does not
+   * recreate the instance.
+   */
+  onInit?: (instance: ViewModelInstance) => void;
 }
 
 /**
@@ -54,11 +71,12 @@ interface UseRiveParallaxTiltOptions {
  */
 export const useRiveParallaxTilt = (
   riveFile: RiveFile | null | undefined,
-  { artboardName, enabled, shapeTilt }: UseRiveParallaxTiltOptions,
+  { artboardName, enabled, shapeTilt, onInit }: UseRiveParallaxTiltOptions,
 ): ViewModelInstance | null => {
   const { instance } = useViewModelInstance(riveFile, {
     artboardName,
     async: true,
+    onInit,
   });
 
   const xPropertyRef = useRef<ViewModelNumberProperty | null>(null);

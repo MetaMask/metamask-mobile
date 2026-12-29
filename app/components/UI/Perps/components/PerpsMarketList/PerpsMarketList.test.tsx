@@ -71,11 +71,13 @@ jest.mock('../PerpsMarketRowItem', () => {
     onPress,
     iconSize,
     displayMetric,
+    venueProviderId,
   }: {
     market: PerpsMarketData;
     onPress: (market: PerpsMarketData) => void;
     iconSize?: number;
     displayMetric?: SortField;
+    venueProviderId?: string;
   }) {
     ReactActual.useEffect(() => {
       mockRowMountCount.value += 1;
@@ -92,6 +94,9 @@ jest.mock('../PerpsMarketRowItem', () => {
         <Text>{market.name}</Text>
         {iconSize && <Text testID="icon-size">{iconSize}</Text>}
         {displayMetric && <Text testID="display-metric">{displayMetric}</Text>}
+        {venueProviderId && (
+          <Text testID={`venue-${market.symbol}`}>{venueProviderId}</Text>
+        )}
       </TouchableOpacity>
     );
   };
@@ -387,6 +392,37 @@ describe('PerpsMarketList', () => {
   });
 
   describe('Props Configuration', () => {
+    it('passes the venue badge provider to every row', () => {
+      render(
+        <PerpsMarketList
+          markets={mockMarkets}
+          onMarketPress={mockOnMarketPress}
+          venueBadgeProviderId="lighter"
+        />,
+      );
+
+      mockMarkets.forEach((market) => {
+        expect(screen.getByTestId(`venue-${market.symbol}`)).toHaveTextContent(
+          'lighter',
+        );
+      });
+    });
+
+    it('shows no venue badge on any row when no provider is given', () => {
+      render(
+        <PerpsMarketList
+          markets={mockMarkets}
+          onMarketPress={mockOnMarketPress}
+        />,
+      );
+
+      mockMarkets.forEach((market) => {
+        expect(
+          screen.queryByTestId(`venue-${market.symbol}`),
+        ).not.toBeOnTheScreen();
+      });
+    });
+
     it('passes iconSize to market rows', () => {
       render(
         <PerpsMarketList
@@ -774,6 +810,28 @@ describe('PerpsMarketList', () => {
   });
 
   describe('Filter changes (no remount)', () => {
+    it('passes the venue badge provider via extraData so rows re-render when it changes', () => {
+      const { rerender } = render(
+        <PerpsMarketList
+          markets={mockMarkets}
+          onMarketPress={mockOnMarketPress}
+        />,
+      );
+
+      rerender(
+        <PerpsMarketList
+          markets={mockMarkets}
+          onMarketPress={mockOnMarketPress}
+          venueBadgeProviderId="lighter"
+        />,
+      );
+
+      const lastProps = mockFlashListProps[mockFlashListProps.length - 1];
+      expect(lastProps.extraData).toEqual(
+        expect.objectContaining({ venueBadgeProviderId: 'lighter' }),
+      );
+    });
+
     it('passes filterKey via extraData instead of keying the FlashList', () => {
       render(
         <PerpsMarketList
@@ -784,7 +842,9 @@ describe('PerpsMarketList', () => {
       );
 
       const lastProps = mockFlashListProps[mockFlashListProps.length - 1];
-      expect(lastProps.extraData).toBe('perps');
+      expect(lastProps.extraData).toEqual(
+        expect.objectContaining({ filterKey: 'perps' }),
+      );
       // `key` is consumed by React and must never be forwarded as a prop here.
       expect(lastProps.key).toBeUndefined();
     });

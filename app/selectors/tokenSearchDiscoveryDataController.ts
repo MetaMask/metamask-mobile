@@ -1,4 +1,4 @@
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { createDeepEqualSelector } from './util';
 import { RootState } from '../reducers';
 import { selectCurrentCurrency } from './currencyRateController';

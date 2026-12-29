@@ -14,7 +14,6 @@ import {
   type GetOrderCapabilitiesParams,
   type PerpsActiveProviderMode,
   type PerpsOrderCapabilities,
-  type SwitchProviderResult,
   type TriggerOrderType,
 } from '@metamask/perps-controller';
 import {
@@ -26,7 +25,6 @@ import {
   PERPS_ORDER_CAPABILITIES_MAX_RETRIES,
   PERPS_ORDER_CAPABILITIES_RETRY_BASE_DELAY_MS,
 } from '../constants/perpsConfig';
-import { PerpsConnectionManager } from '../services/PerpsConnectionManager';
 import { isLighterProviderEnabled } from '../utils/lighterFeatureFlags';
 import { selectPerpsLighterProviderEnabledFlag } from '../selectors/featureFlags';
 
@@ -54,7 +52,6 @@ const EMPTY_ORDER_CAPABILITIES_STATE: OrderCapabilitiesState = {
  * Provides:
  * - Current active provider
  * - Providers available in Mobile
- * - Method to switch between providers
  */
 export function usePerpsProvider(
   orderCapabilitiesParams?: GetOrderCapabilitiesParams,
@@ -82,21 +79,6 @@ export function usePerpsProvider(
     return providers;
   }, [isLighterBuildEnabled, lighterEnabled]);
   const isProviderSelectorEnabled = isLighterBuildEnabled && lighterEnabled;
-
-  /**
-   * Switch to a different provider
-   */
-  const switchProvider = useCallback(
-    async (
-      providerId: PerpsActiveProviderMode,
-    ): Promise<SwitchProviderResult> => {
-      const controller = Engine.context.PerpsController;
-      return PerpsConnectionManager.runWithContextChangePreparation(() =>
-        controller.switchProvider(providerId),
-      );
-    },
-    [],
-  );
 
   /**
    * Check if a specific provider is available
@@ -351,9 +333,6 @@ export function usePerpsProvider(
     // Current state
     activeProvider,
     availableProviders,
-
-    // Actions
-    switchProvider,
 
     // Helpers
     isProviderAvailable,

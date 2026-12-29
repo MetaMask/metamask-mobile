@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -15,14 +15,11 @@ import {
   TextColor,
   TextVariant,
   FontWeight,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useSelector } from 'react-redux';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../../component-library/components/Toast';
-import { IconName as LegacyIconName } from '../../../../../component-library/components/Icons/Icon';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import type { CardScreensStackParamList } from '../../types/navigation';
 import { strings } from '../../../../../../locales/i18n';
@@ -31,7 +28,6 @@ import {
   selectCardUserLocation,
 } from '../../../../../selectors/cardController';
 import { selectCardImmersveConfig } from '../../../../../selectors/featureFlagController/card';
-import Routes from '../../../../../constants/navigation/Routes';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { useCardHeaderHandlers } from '../../hooks/useCardHeaderHandlers';
@@ -46,6 +42,7 @@ import { CardActions, withCardProvider } from '../../util/metrics';
 import { CardProviderIds } from '../../../../../core/Engine/controllers/card-controller/provider-types';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import createWebviewNavDetails from '../../../../Views/SimpleWebview/SimpleWebview.types';
 
 type CardReportTransactionRouteProp = RouteProp<
   CardScreensStackParamList,
@@ -74,7 +71,6 @@ const CardReportTransaction = () => {
   const tw = useTailwind();
   const headerHandlers = useCardHeaderHandlers('back');
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
-  const { toastRef } = useContext(ToastContext);
   const { trackEvent, createEventBuilder } = useAnalytics();
 
   const providerId = useSelector(selectCardActiveProviderId);
@@ -94,21 +90,14 @@ const CardReportTransaction = () => {
     navigation.goBack();
   }, [navigation]);
 
-  const showReportErrorToast = useCallback(
-    (messageKey: string) => {
-      toastRef?.current?.showToast({
-        variant: ToastVariants.Icon,
-        labelOptions: [
-          {
-            label: strings(messageKey),
-          },
-        ],
-        iconName: LegacyIconName.Warning,
-        hasNoTimeout: false,
-      });
-    },
-    [toastRef],
-  );
+  const showReportErrorToast = useCallback((messageKey: string) => {
+    toast({
+      title: strings(messageKey),
+      severity: ToastSeverity.Warning,
+      hasNoTimeout: false,
+      showCloseButton: false,
+    });
+  }, []);
 
   const handleFileReport = useCallback(async () => {
     if (isImmersve) {
@@ -139,10 +128,7 @@ const CardReportTransaction = () => {
           )
           .build(),
       );
-      navigation.navigate(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: { url },
-      });
+      navigation.navigate(...createWebviewNavDetails({ url }));
       return;
     }
 
@@ -183,10 +169,10 @@ const CardReportTransaction = () => {
         isFloating={false}
         title=""
         includesTopInset
-        twClassName="bg-background-default"
+        className="bg-background-default"
         {...headerHandlers}
       />
-      <Box twClassName="flex-1 gap-4 px-4 pt-2">
+      <Box className="flex-1 gap-4 px-4 pt-2">
         <Text variant={TextVariant.HeadingLg} fontWeight={FontWeight.Bold}>
           {strings('card.transactions.report_title')}
         </Text>
@@ -197,7 +183,7 @@ const CardReportTransaction = () => {
           {strings('card.transactions.report_body_continue')}
         </Text>
       </Box>
-      <Box twClassName="gap-3 px-4 pb-4 pt-4">
+      <Box className="gap-3 p-4">
         <Button
           variant={ButtonVariant.Primary}
           size={ButtonSize.Lg}

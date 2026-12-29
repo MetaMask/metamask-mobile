@@ -1,5 +1,8 @@
+import { ethers } from 'ethers';
 import { inspectMissingRequirements } from './inspectMissingRequirements';
 import type { V2AllowanceRequirement } from './v2AllowanceRequirements';
+
+const maxAllowance = ethers.constants.MaxUint256.toBigInt();
 
 const requirements: V2AllowanceRequirement[] = [
   {
@@ -24,7 +27,7 @@ describe('inspectMissingRequirements', () => {
     const missing = await inspectMissingRequirements({
       address: '0x1111111111111111111111111111111111111111',
       requirements,
-      readAllowance: jest.fn().mockResolvedValue(1n),
+      readAllowance: jest.fn().mockResolvedValue(maxAllowance),
       readIsApprovedForAll: jest.fn().mockResolvedValue(true),
     });
 
@@ -35,7 +38,7 @@ describe('inspectMissingRequirements', () => {
     const readAllowance = jest
       .fn()
       .mockResolvedValueOnce(0n)
-      .mockResolvedValueOnce(1n);
+      .mockResolvedValueOnce(maxAllowance);
 
     const missing = await inspectMissingRequirements({
       address: '0x1111111111111111111111111111111111111111',
@@ -47,13 +50,23 @@ describe('inspectMissingRequirements', () => {
     expect(missing).toEqual([requirements[0]]);
   });
 
+  it('treats a partial ERC-20 allowance as missing', async () => {
+    const missing = await inspectMissingRequirements({
+      address: '0x1111111111111111111111111111111111111111',
+      requirements: [requirements[0]],
+      readAllowance: jest.fn().mockResolvedValue(maxAllowance - 1n),
+    });
+
+    expect(missing).toEqual([requirements[0]]);
+  });
+
   it('returns missing erc1155 requirements', async () => {
     const readIsApprovedForAll = jest.fn().mockResolvedValue(false);
 
     const missing = await inspectMissingRequirements({
       address: '0x1111111111111111111111111111111111111111',
       requirements,
-      readAllowance: jest.fn().mockResolvedValue(1n),
+      readAllowance: jest.fn().mockResolvedValue(maxAllowance),
       readIsApprovedForAll,
     });
 

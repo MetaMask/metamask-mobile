@@ -2,11 +2,6 @@ import trackOnboarding from './trackOnboarding';
 import { AnalyticsEventBuilder } from '../../../util/analytics/AnalyticsEventBuilder';
 import { analytics } from '../../../util/analytics/analytics';
 
-const { InteractionManager } = jest.requireActual('react-native');
-InteractionManager.runAfterInteractions = jest.fn(async (callback) =>
-  callback(),
-);
-
 const mockIsEnabled = jest.fn();
 const mockTrackEvent = jest.fn();
 
@@ -84,5 +79,21 @@ describe('trackOnboarding', () => {
     const expectedEvent =
       AnalyticsEventBuilder.createEventBuilder(mockEvent).build();
     expect(mockTrackEvent).toHaveBeenCalledWith(expectedEvent);
+  });
+
+  it('records the event in the current turn', () => {
+    const mockEvent = AnalyticsEventBuilder.createEventBuilder({
+      category: 'testEvent',
+    }).build();
+    const order: string[] = [];
+    mockIsEnabled.mockReturnValue(true);
+    mockTrackEvent.mockImplementation(() => {
+      order.push('track');
+    });
+
+    trackOnboarding(mockEvent);
+    order.push('after');
+
+    expect(order).toEqual(['track', 'after']);
   });
 });

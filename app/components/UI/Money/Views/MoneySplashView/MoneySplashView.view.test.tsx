@@ -130,7 +130,6 @@ describeForPlatforms('MoneySplashView', () => {
   it('falls back to Money home when deposit setup fails', async () => {
     const { getByTestId, findByTestId } = renderMoneySplashView({
       hasVaultConfig: false,
-      onboardingSeen: true,
       params: {
         postOnboardingRedirect: {
           type: 'deposit',
@@ -146,13 +145,22 @@ describeForPlatforms('MoneySplashView', () => {
     ).toBeOnTheScreen();
   });
 
-  it('does not chain into Rive onboarding when deposit setup fails', async () => {
+  it('returns to Money home when the splash has no deposit redirect', async () => {
+    const { getByTestId, findByTestId } = renderMoneySplashView();
+
+    fireEvent.press(getByTestId(MoneySplashViewTestIds.CTA));
+
+    expect(
+      await findByTestId(getRouteProbeTestId(Routes.HOME_TABS)),
+    ).toBeOnTheScreen();
+  });
+
+  it('returns to the Card screen when the splash has a card redirect', async () => {
     const { getByTestId, findByTestId } = renderMoneySplashView({
-      hasVaultConfig: false,
       params: {
         postOnboardingRedirect: {
-          type: 'deposit',
-          preferredPaymentToken: PREFERRED_PAYMENT_TOKEN,
+          type: 'card',
+          cardScreen: 'authentication',
         },
       },
     });
@@ -160,24 +168,8 @@ describeForPlatforms('MoneySplashView', () => {
     fireEvent.press(getByTestId(MoneySplashViewTestIds.CTA));
 
     expect(
-      await findByTestId(getRouteProbeTestId(Routes.HOME_TABS)),
-    ).toBeOnTheScreen();
-  });
-
-  it('returns to Money home without Rive onboarding when the splash has no deposit redirect', async () => {
-    const { getByTestId, queryByTestId, findByTestId } = renderMoneySplashView({
-      onboardingSeen: false,
-      onboardingEnabled: true,
-    });
-
-    fireEvent.press(getByTestId(MoneySplashViewTestIds.CTA));
-
-    expect(
-      await findByTestId(getRouteProbeTestId(Routes.HOME_TABS)),
-    ).toBeOnTheScreen();
-    expect(
-      queryByTestId(getRouteProbeTestId(Routes.MONEY.ONBOARDING)),
-    ).not.toBeOnTheScreen();
+      await findByTestId(getRouteParamsProbeTestId(Routes.CARD.ROOT)),
+    ).toHaveTextContent(new RegExp(Routes.CARD.AUTHENTICATION));
   });
 
   it('starts only one deposit when the CTA is pressed twice', async () => {
@@ -217,6 +209,22 @@ describeForPlatforms('MoneySplashView', () => {
     });
   });
 
+  it('hides the CTA and FAQ in info mode and does not mark the splash as seen', async () => {
+    const { store, getByTestId, queryByTestId } = renderMoneySplashView({
+      params: { infoMode: true },
+    });
+
+    await act(async () => undefined);
+
+    expect(getByTestId(MoneySplashViewTestIds.HERO)).toBeOnTheScreen();
+    expect(getByTestId(MoneySplashViewTestIds.CLOSE_BUTTON)).toBeOnTheScreen();
+    expect(queryByTestId(MoneySplashViewTestIds.CTA)).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(MoneySplashViewTestIds.FAQ_TITLE),
+    ).not.toBeOnTheScreen();
+    expect(store.getState().user.moneySplashSeen).toBe(false);
+  });
+
   it('expands a FAQ answer', async () => {
     const { getByText, findByText } = renderMoneySplashView();
 
@@ -239,5 +247,41 @@ describeForPlatforms('MoneySplashView', () => {
     await waitFor(() => {
       expect(queryByTestId(MoneySplashViewTestIds.CTA)).not.toBeOnTheScreen();
     });
+  });
+
+  it('returns to the previous screen when the CTA is pressed with a back redirect', async () => {
+    const { findByTestId, getByTestId, queryByTestId } = renderMoneySplashView({
+      pushedOverProbe: true,
+      params: { postOnboardingRedirect: { type: 'back' } },
+    });
+
+    fireEvent.press(await findByTestId(MoneySplashViewTestIds.CTA));
+
+    await waitFor(() => {
+      expect(queryByTestId(MoneySplashViewTestIds.CTA)).not.toBeOnTheScreen();
+    });
+    expect(
+      getByTestId(getRouteParamsProbeTestId(Routes.MONEY.CONFIRMATIONS_ROOT)),
+    ).toBeOnTheScreen();
+  });
+
+  it('redirects once when the back CTA is pressed twice', async () => {
+    const { findByTestId, getByTestId, queryByTestId } = renderMoneySplashView({
+      pushedOverProbe: true,
+      params: { postOnboardingRedirect: { type: 'back' } },
+    });
+
+    const cta = await findByTestId(MoneySplashViewTestIds.CTA);
+    act(() => {
+      fireEvent.press(cta);
+      fireEvent.press(cta);
+    });
+
+    await waitFor(() => {
+      expect(queryByTestId(MoneySplashViewTestIds.CTA)).not.toBeOnTheScreen();
+    });
+    expect(
+      getByTestId(getRouteParamsProbeTestId(Routes.MONEY.CONFIRMATIONS_ROOT)),
+    ).toBeOnTheScreen();
   });
 });

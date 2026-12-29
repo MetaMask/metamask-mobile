@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect } from 'react';
 
-import { View, Switch, Linking, InteractionManager } from 'react-native';
+import { View, Switch, Linking } from 'react-native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 
 import {
@@ -47,7 +47,8 @@ const BackupAndSyncToggle = ({
 
   const { colors } = theme;
 
-  const { setIsBackupAndSyncFeatureEnabled, error } = useBackupAndSync();
+  const { setIsBackupAndSyncFeatureEnabled, error, dismissError } =
+    useBackupAndSync();
 
   const isBackupAndSyncEnabled = useSelector(selectIsBackupAndSyncEnabled);
   const isBackupAndSyncUpdateLoading = useSelector(
@@ -61,17 +62,9 @@ const BackupAndSyncToggle = ({
   );
 
   useEffect(() => {
-    const reactToBasicFunctionalityBeingDisabled = async () => {
-      if (!isBasicFunctionalityEnabled && isBackupAndSyncEnabled) {
-        InteractionManager.runAfterInteractions(async () => {
-          await setIsBackupAndSyncFeatureEnabled(
-            BACKUPANDSYNC_FEATURES.main,
-            false,
-          );
-        });
-      }
-    };
-    reactToBasicFunctionalityBeingDisabled();
+    if (!isBasicFunctionalityEnabled && isBackupAndSyncEnabled) {
+      void setIsBackupAndSyncFeatureEnabled(BACKUPANDSYNC_FEATURES.main, false);
+    }
   }, [
     isBasicFunctionalityEnabled,
     setIsBackupAndSyncFeatureEnabled,
@@ -106,45 +99,35 @@ const BackupAndSyncToggle = ({
   );
 
   const handleLink = () => {
-    Linking.openURL(AppConstants.URLS.PROFILE_SYNC);
+    void Linking.openURL(AppConstants.URLS.PROFILE_SYNC);
   };
 
-  const handleBackupAndSyncToggleSetValue = async () => {
-    if (isBackupAndSyncEnabled) {
-      trackBackupAndSyncToggleEvent(false);
+  const handleBackupAndSyncToggleSetValue = (nextValue: boolean) => {
+    trackBackupAndSyncToggleEvent(nextValue);
 
-      InteractionManager.runAfterInteractions(async () => {
-        await setIsBackupAndSyncFeatureEnabled(
-          BACKUPANDSYNC_FEATURES.main,
-          false,
-        );
-      });
-    } else {
-      trackBackupAndSyncToggleEvent(true);
-
-      if (!isBasicFunctionalityEnabled) {
-        navigation.navigate(Routes.MODAL.ROOT_MODAL_FLOW, {
-          screen: Routes.SHEET.CONFIRM_TURN_ON_BACKUP_AND_SYNC,
-          params: {
-            enableBackupAndSync: async () => {
-              await setIsBackupAndSyncFeatureEnabled(
-                BACKUPANDSYNC_FEATURES.main,
-                true,
-              );
-            },
-            trackEnableBackupAndSyncEvent: () =>
-              trackBackupAndSyncToggleEvent(true),
-          },
-        });
-      } else {
-        InteractionManager.runAfterInteractions(async () => {
-          await setIsBackupAndSyncFeatureEnabled(
-            BACKUPANDSYNC_FEATURES.main,
-            true,
-          );
-        });
-      }
+    if (!nextValue) {
+      void setIsBackupAndSyncFeatureEnabled(BACKUPANDSYNC_FEATURES.main, false);
+      return;
     }
+
+    if (!isBasicFunctionalityEnabled) {
+      navigation.navigate(Routes.MODAL.ROOT_MODAL_FLOW, {
+        screen: Routes.SHEET.CONFIRM_TURN_ON_BACKUP_AND_SYNC,
+        params: {
+          enableBackupAndSync: async () => {
+            await setIsBackupAndSyncFeatureEnabled(
+              BACKUPANDSYNC_FEATURES.main,
+              true,
+            );
+          },
+          trackEnableBackupAndSyncEvent: () =>
+            trackBackupAndSyncToggleEvent(true),
+        },
+      });
+      return;
+    }
+
+    void setIsBackupAndSyncFeatureEnabled(BACKUPANDSYNC_FEATURES.main, true);
   };
 
   return (
@@ -185,6 +168,7 @@ const BackupAndSyncToggle = ({
         loading={isBackupAndSyncUpdateLoading}
         loadingText=""
         error={error || undefined}
+        onDismiss={dismissError}
       />
     </View>
   );

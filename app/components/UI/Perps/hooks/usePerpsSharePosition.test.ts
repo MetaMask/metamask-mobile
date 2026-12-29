@@ -10,10 +10,6 @@ import { getDefaultProfileControllerState } from '@metamask/profile-controller';
 import Routes from '../../../../constants/navigation/Routes';
 import type { RootState } from '../../../../reducers';
 import { PERPS_SOCIAL_ENABLED_FLAG_KEY } from '../selectors/featureFlags';
-import {
-  SOCIAL_V1_AB_KEY,
-  SocialV1Variant,
-} from '../../../Views/SocialLeaderboard/SocialV1View/abTestConfig';
 import { usePerpsSharePosition } from './usePerpsSharePosition';
 
 const PERPS_ACCOUNT_ADDRESS = '0x0000000000000000000000000000000000000001';
@@ -68,6 +64,7 @@ jest.mock(
       openError: null,
       closedError: null,
       refetch: jest.fn(),
+      refetchOpen: jest.fn(),
     }),
   }),
 );
@@ -79,6 +76,7 @@ jest.mock('react-redux', () => ({
 
 jest.mock('react-native-device-info', () => ({
   getVersion: jest.fn(),
+  getTotalMemorySync: () => 0,
 }));
 
 const mockUseSelector = useSelector as jest.MockedFunction<typeof useSelector>;
@@ -174,9 +172,10 @@ const renderWithGates = (
       enabled: true,
       minimumVersion: '0.0.0',
     },
-    [SOCIAL_V1_AB_KEY]: perpsSocialEnabled
-      ? SocialV1Variant.Treatment
-      : SocialV1Variant.Control,
+    aiSocialLeaderboardEnabled: {
+      enabled: perpsSocialEnabled,
+      minimumVersion: '0.0.0',
+    },
   };
   const state = {
     engine: {

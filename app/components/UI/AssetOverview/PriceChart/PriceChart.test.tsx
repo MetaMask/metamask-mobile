@@ -5,6 +5,7 @@ import { TokenPrice } from '../../../hooks/useTokenHistoricalPrices';
 import { PriceChartProvider } from './PriceChart.context';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { createMockUseAnalyticsHook } from '../../../../util/test/analyticsMock';
+import { LINE_CHART_AVATAR_MARKER_TEST_ID } from '../../Charts/socialMarkers/LineChartAvatarMarkers';
 
 jest.mock('../../../hooks/useAnalytics/useAnalytics');
 
@@ -396,6 +397,149 @@ describe('PriceChart', () => {
       const idx = mockOnChartIndexChange.mock.calls[0][0];
       expect(idx).toBeGreaterThanOrEqual(0);
       expect(idx).toBeLessThan(prices.length);
+    });
+  });
+
+  describe('Avatar markers', () => {
+    const FIXED_TIMESTAMP = 1_736_761_237_983;
+
+    const responderEvent = (locationX: number, locationY: number) => ({
+      nativeEvent: {
+        locationX,
+        locationY,
+        pageX: locationX,
+        pageY: locationY,
+        identifier: 1,
+        target: 0,
+        timestamp: FIXED_TIMESTAMP,
+      },
+      touchHistory: {
+        indexOfSingleActiveTouch: 0,
+        mostRecentTimeStamp: FIXED_TIMESTAMP,
+        numberActiveTouches: 1,
+        touchBank: [
+          {
+            touchActive: true,
+            startPageX: locationX,
+            startPageY: locationY,
+            startTimeStamp: FIXED_TIMESTAMP,
+            currentPageX: locationX,
+            currentPageY: locationY,
+            currentTimeStamp: FIXED_TIMESTAMP,
+            previousPageX: locationX,
+            previousPageY: locationY,
+            previousTimeStamp: FIXED_TIMESTAMP,
+          },
+        ],
+      },
+    });
+
+    const renderWithMarkers = (onPress = jest.fn()) => {
+      const prices = fiveTokenPrices();
+      const result = render(
+        <PriceChartProvider>
+          <PriceChart
+            {...defaultProps}
+            prices={prices}
+            priceDiff={4}
+            avatarMarkers={{
+              markers: [
+                {
+                  id: 'm1',
+                  time: Number(prices[2][0]),
+                  intent: 'enter',
+                  rank: 0,
+                  traderName: 'Alice',
+                },
+                {
+                  id: 'm2',
+                  time: Number(prices[2][0]) + 1,
+                  intent: 'exit',
+                  rank: 1,
+                },
+              ],
+              avatars: {},
+              onPress,
+            }}
+          />
+        </PriceChartProvider>,
+      );
+      const chartArea = result.getByTestId('price-chart-area');
+      chartArea
+        .findAll((node) => typeof node.props?.onLayout === 'function')
+        .forEach((v) =>
+          fireEvent(v, 'layout', {
+            nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 200 } },
+          }),
+        );
+      const face = result.getByTestId(LINE_CHART_AVATAR_MARKER_TEST_ID);
+      const { cx, cy } = face.findAll(
+        (node) => typeof node.props?.cx === 'number',
+      )[0].props;
+      return { ...result, chartArea, cx: cx as number, cy: cy as number };
+    };
+
+    it('draws one face with a count badge for trades close together', () => {
+      const { getAllByTestId } = renderWithMarkers();
+
+      const faces = getAllByTestId(LINE_CHART_AVATAR_MARKER_TEST_ID);
+      // SVG text lands in TSpan `content` (initials, then the count badge).
+      const labels = new Set(
+        faces[0]
+          .findAll((node) => typeof node.props?.content === 'string')
+          .map((node) => node.props.content),
+      );
+      expect(faces).toHaveLength(1);
+      expect([...labels]).toEqual(['A', '2']);
+    });
+
+    it('opens the tapped trades without scrubbing on a tap', () => {
+      const onPress = jest.fn();
+      const { chartArea, cx, cy } = renderWithMarkers(onPress);
+
+      fireEvent(chartArea, 'responderGrant', responderEvent(cx, cy));
+      fireEvent(chartArea, 'responderMove', responderEvent(cx + 3, cy + 2));
+      fireEvent(chartArea, 'responderRelease', responderEvent(cx + 3, cy + 2));
+
+      expect(onPress).toHaveBeenCalledWith(['m1', 'm2']);
+      // Only the release reset (-1): the crosshair never moved.
+      expect(mockOnChartIndexChange).toHaveBeenCalledTimes(1);
+      expect(mockOnChartIndexChange).toHaveBeenLastCalledWith(-1);
+    });
+
+    it('scrubs instead when a touch on a face drags away', () => {
+      const onPress = jest.fn();
+      const { chartArea, cx, cy } = renderWithMarkers(onPress);
+
+      fireEvent(chartArea, 'responderGrant', responderEvent(cx, cy));
+      fireEvent(chartArea, 'responderMove', responderEvent(cx + 60, cy + 2));
+      fireEvent(chartArea, 'responderRelease', responderEvent(cx + 60, cy));
+
+      expect(onPress).not.toHaveBeenCalled();
+      expect(mockOnChartIndexChange).toHaveBeenCalledTimes(2);
+      expect(mockOnChartIndexChange.mock.calls[0][0]).toBeGreaterThanOrEqual(0);
+    });
+
+    it('scrubs as before when a touch starts off every face', () => {
+      const onPress = jest.fn();
+      const { chartArea, cy } = renderWithMarkers(onPress);
+
+      fireEvent(chartArea, 'responderGrant', responderEvent(5, cy + 80));
+      fireEvent(chartArea, 'responderRelease', responderEvent(5, cy + 80));
+
+      expect(onPress).not.toHaveBeenCalled();
+      expect(mockOnChartIndexChange).toHaveBeenCalledTimes(2);
+      expect(mockOnChartIndexChange.mock.calls[0][0]).toBe(0);
+    });
+
+    it('draws no faces without markers', () => {
+      const { queryByTestId } = render(
+        <PriceChart {...defaultProps} prices={fiveTokenPrices()} />,
+      );
+
+      expect(
+        queryByTestId(LINE_CHART_AVATAR_MARKER_TEST_ID),
+      ).not.toBeOnTheScreen();
     });
   });
 

@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { usePerpsLiveFills } from './stream';
-import { PERPS_CONSTANTS, type OrderFill } from '@metamask/perps-controller';
+import {
+  PERPS_CONSTANTS,
+  type OrderFill,
+  type PerpsProviderType,
+} from '@metamask/perps-controller';
 import { mergeOrderFills } from '../utils/transactionTransforms';
+import { matchesPerpsProvider } from '../utils/marketUtils';
 import Engine from '../../../../core/Engine';
 import Logger from '../../../../util/Logger';
 import { ensureError } from '../../../../util/errorUtils';
@@ -15,10 +20,20 @@ interface UsePerpsMarketFillsParams {
    */
   symbol: string;
   /**
+   * Venue of the market. When set, fills tagged to a different venue are
+   * excluded; untagged fills are kept.
+   */
+  providerId?: PerpsProviderType;
+  /**
    * Throttle interval for WebSocket updates in milliseconds
    * @default 0 (instant updates)
    */
   throttleMs?: number;
+  /**
+   * When false, skips the REST history fetch (live fills still stream).
+   * @default true
+   */
+  enabled?: boolean;
 }
 
 type RestHistoryStatus = 'pending' | 'loading' | 'ready' | 'error';
@@ -60,7 +75,9 @@ interface UsePerpsMarketFillsReturn {
  */
 export const usePerpsMarketFills = ({
   symbol,
+  providerId,
   throttleMs = 0,
+  enabled = true,
 }: UsePerpsMarketFillsParams): UsePerpsMarketFillsReturn => {
   // Get current selected account address for debugging context
   const selectedAddress = useSelector(selectSelectedInternalAccountByScope)(
@@ -175,7 +192,7 @@ export const usePerpsMarketFills = ({
   // connection becomes ready (background, non-blocking).
   // Clear stale fills and refetch when account changes to prevent data leakage.
   useEffect(() => {
-    if (!isConnected || !isInitialized || isConnecting) {
+    if (!enabled || !isConnected || !isInitialized || isConnecting) {
       // Invalidate any request from the previous connection context before
       // clearing its data.
       requestIdRef.current += 1;
@@ -185,9 +202,10 @@ export const usePerpsMarketFills = ({
     }
 
     setRestFills([]);
-    fetchRestFills();
+    void fetchRestFills();
   }, [
     fetchRestFills,
+    enabled,
     selectedAddress,
     isConnected,
     isInitialized,
@@ -204,15 +222,16 @@ export const usePerpsMarketFills = ({
     }
   }, [fetchRestFills]);
 
-  // Merge REST + WebSocket fills with deduplication, filtered by symbol
-  const fills = useMemo(
-    () =>
-      mergeOrderFills(
-        restFills.filter((f) => f.symbol === symbol),
-        liveFills.filter((f) => f.symbol === symbol),
-      ),
-    [restFills, liveFills, symbol],
-  );
+  // Merge REST + WebSocket fills with deduplication, filtered by symbol and venue
+  const fills = useMemo(() => {
+    const isMarketFill = (fill: OrderFill): boolean =>
+      fill.symbol === symbol &&
+      matchesPerpsProvider(fill.providerId, providerId);
+    return mergeOrderFills(
+      restFills.filter(isMarketFill),
+      liveFills.filter(isMarketFill),
+    );
+  }, [restFills, liveFills, symbol, providerId]);
 
   return {
     fills,

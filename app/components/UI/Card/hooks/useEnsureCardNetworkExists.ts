@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { useSelector } from 'react-redux';
-import { CaipChainId, Hex } from '@metamask/utils';
+import { CaipChainId } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { RpcEndpointType } from '@metamask/network-controller';
 import { toHex } from '@metamask/controller-utils';
 import Engine from '../../../../core/Engine';

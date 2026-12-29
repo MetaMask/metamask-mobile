@@ -22,6 +22,10 @@ class EnsWebsite {
     if (PlatformDetector.isAndroid()) {
       // Android Chromedriver context switch fails under LavaMoat ShadowRoot
       // scuttling — click the fixture link via CDP in the MetaMask WebView.
+      // Drop a stale webview_devtools_remote cache after fixture restart /
+      // session reuse so waitForCdpTarget attaches to the ENS page, not a
+      // previous browser-smoke target (same pattern as history disclosure).
+      ChromeCdpHelpers.resetMetaMaskWebViewCache();
       const clicked = await ChromeCdpHelpers.clickByIdInWebView(
         pageUrl,
         ENS_GENERAL_LINK_ID,

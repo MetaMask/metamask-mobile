@@ -338,6 +338,33 @@ describe('mapPerpsTransaction', () => {
       expect(tokenOf(result)?.assetId).toBe('eip155:42161/erc20:0xusdc');
     });
 
+    it('prefers transaction.chainId over the caller fallback and omits mismatched collateralAssetId', () => {
+      const ethDeposit: PerpsTransaction = {
+        ...depositTx('completed'),
+        chainId: 'eip155:1',
+      };
+      const ethWithdrawal: PerpsTransaction = {
+        ...withdrawalTx,
+        chainId: 'eip155:1',
+      };
+
+      const mappedDeposit = mapPerpsTransaction({
+        transaction: ethDeposit,
+        chainId: ARBITRUM,
+        collateralAssetId: 'eip155:42161/erc20:0xusdc',
+      });
+      const mappedWithdrawal = mapPerpsTransaction({
+        transaction: ethWithdrawal,
+        chainId: ARBITRUM,
+        collateralAssetId: 'eip155:42161/erc20:0xusdc',
+      });
+
+      expect(mappedDeposit?.chainId).toBe('eip155:1');
+      expect(tokenOf(mappedDeposit)?.assetId).toBeUndefined();
+      expect(mappedWithdrawal?.chainId).toBe('eip155:1');
+      expect(tokenOf(mappedWithdrawal)?.assetId).toBeUndefined();
+    });
+
     it('falls back to the source id when depositWithdrawal.txHash is empty', () => {
       const completed = depositTx('completed');
       const dw = completed.depositWithdrawal;

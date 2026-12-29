@@ -783,8 +783,9 @@ export default class ChromeCdpHelpers {
   private static async waitForCdpTarget(
     endpoint: string,
     dappUrl: string,
+    timeoutMs: number = DAPP_PAGE_TIMEOUT_MS,
   ): Promise<CdpTarget> {
-    const deadline = Date.now() + DAPP_PAGE_TIMEOUT_MS;
+    const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
       try {
         const response = await fetch(`${endpoint}/json/list`);
@@ -805,7 +806,7 @@ export default class ChromeCdpHelpers {
       await new Promise((r) => setTimeout(r, POLL_MS));
     }
     throw new Error(
-      `No Chrome CDP target matched ${dappUrl} within ${DAPP_PAGE_TIMEOUT_MS}ms`,
+      `No Chrome CDP target matched ${dappUrl} within ${timeoutMs}ms`,
     );
   }
 
@@ -915,10 +916,15 @@ export default class ChromeCdpHelpers {
   private static async withMetaMaskWebViewSession<T>(
     dappUrl: string,
     fn: (session: CdpSession) => Promise<T>,
+    options: { targetTimeoutMs?: number } = {},
   ): Promise<T> {
     try {
       const endpoint = await this.resolveMetaMaskWebViewEndpoint();
-      const target = await this.waitForCdpTarget(endpoint, dappUrl);
+      const target = await this.waitForCdpTarget(
+        endpoint,
+        dappUrl,
+        options.targetTimeoutMs ?? DAPP_PAGE_TIMEOUT_MS,
+      );
       if (!target.webSocketDebuggerUrl) {
         throw new Error(
           `MetaMask WebView CDP target for ${dappUrl} has no webSocketDebuggerUrl`,
@@ -942,15 +948,22 @@ export default class ChromeCdpHelpers {
    * Evaluate arbitrary JavaScript in the MetaMask in-app WebView page at `dappUrl`.
    * Android: CDP Runtime.evaluate. iOS: Appium WebView context + execute().
    * Note: expression must be synchronous — do not return Promises.
+   *
+   * @param options.targetTimeoutMs - Cap how long Android waits for a matching
+   * CDP page target. Poll loops after `location.reload()` should pass a short
+   * value so one missing target cannot consume the caller's full budget.
    */
   static async evaluateInWebView<T>(
     dappUrl: string,
     expression: string,
+    options: { targetTimeoutMs?: number } = {},
   ): Promise<T | null> {
     if (PlatformDetector.isAndroid()) {
       try {
-        return await this.withMetaMaskWebViewSession(dappUrl, (session) =>
-          session.evaluate<T>(expression),
+        return await this.withMetaMaskWebViewSession(
+          dappUrl,
+          (session) => session.evaluate<T>(expression),
+          options,
         );
       } catch {
         return null;

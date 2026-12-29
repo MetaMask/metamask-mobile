@@ -1,6 +1,8 @@
 import {
+  caip25CaveatBuilder,
   Caip25CaveatType,
   Caip25CaveatValue,
+  caip25EndowmentBuilder,
   Caip25EndowmentPermissionName,
 } from '@metamask/chain-agnostic-permission';
 import {
@@ -21,11 +23,7 @@ import {
 import { store } from '../../store';
 import Engine from '../Engine';
 import { getPermittedAccounts } from '../Permissions';
-import {
-  getCaveatSpecifications,
-  getPermissionSpecifications,
-  unrestrictedMethods,
-} from '../Permissions/specifications';
+import { unrestrictedMethods } from '../Permissions/specifications';
 import { Connection } from './Connection';
 import removeChannel from './ConnectionManagement/removeChannel';
 import checkPermissions from './handlers/checkPermissions';
@@ -80,13 +78,18 @@ const createPermissionController = (addApprovalRequest: jest.Mock) => {
 
   return new PermissionController({
     messenger,
-    caveatSpecifications: getCaveatSpecifications({
-      listAccounts: () => [{ address: ACCOUNT, type: 'eip155:eoa' }],
-      findNetworkClientIdByChainId: () => 'mainnet',
-      isNonEvmScopeSupported: () => false,
-      getNonEvmAccountAddresses: () => [],
-    }),
-    permissionSpecifications: getPermissionSpecifications(),
+    caveatSpecifications: {
+      [Caip25CaveatType]: caip25CaveatBuilder({
+        listAccounts: () => [{ address: ACCOUNT, type: 'eip155:eoa' }],
+        findNetworkClientIdByChainId: () => 'mainnet',
+        isNonEvmScopeSupported: () => false,
+        getNonEvmAccountAddresses: () => [],
+      }),
+    },
+    permissionSpecifications: {
+      [caip25EndowmentBuilder.targetName]:
+        caip25EndowmentBuilder.specificationBuilder({}),
+    },
     unrestrictedMethods,
   });
 };

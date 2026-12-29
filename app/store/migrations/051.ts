@@ -1,5 +1,5 @@
 import { captureException } from '@sentry/react-native';
-import { isObject } from '@metamask/utils';
+import { isObject } from '@metamask/type-utils';
 import { ensureValidState } from './util';
 
 /**

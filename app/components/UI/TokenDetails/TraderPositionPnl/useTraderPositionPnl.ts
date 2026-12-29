@@ -1,6 +1,7 @@
+import { SocialEvent } from '../../../Views/SocialLeaderboard/analytics';
 import { useCallback, useLayoutEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { useOpenSocialPostComposer } from '../../../Views/SocialLeaderboard/hooks/useOpenSocialPostComposer';
 import type { TokenDetailsRouteParams } from '../constants/constants';
 import type { TraderPositionPnlProps } from './TraderPositionPnl';
@@ -35,7 +36,7 @@ export const useTraderPositionPnl = ({
   const [isExpanded, setIsExpanded] = useState(false);
   const header = useOpenPositionHeader(token);
   const { openComposer } = useOpenSocialPostComposer();
-  const isSocialV1Enabled = useSelector(selectIsSocialV1Enabled);
+  const isSocialV1Enabled = useSelector(selectSocialLeaderboardEnabled);
 
   // The composer and profile onboarding are registered on MainNavigator only
   // under this gate. Without a position to attach, Share to feed is omitted.
@@ -48,6 +49,7 @@ export const useTraderPositionPnl = ({
     openComposer({
       position: toComposerPosition(sharePosition),
       entryPoint: 'token_details',
+      postTrigger: SocialEvent.PostTrigger.TOKEN_DETAILS_POST_BUTTON,
     });
   }, [sharePosition, openComposer]);
 

@@ -10,6 +10,7 @@ import { Image as ExpoImage } from 'expo-image';
 import type { PredictTeam } from '../../../types';
 
 export type TeamLogoSize =
+  | 'xs'
   | 'small'
   | 'medium'
   | 'large'
@@ -17,6 +18,7 @@ export type TeamLogoSize =
   | 'xlarge';
 
 const SIZE_CLASS_NAMES: Record<TeamLogoSize, string> = {
+  xs: 'h-7 w-7',
   small: 'h-8 w-8',
   medium: 'h-10 w-10',
   large: 'h-12 w-12',
@@ -35,6 +37,7 @@ const FALLBACK_TEXT: Record<
   TeamLogoSize,
   { variant: TextVariant; fontWeight: FontWeight }
 > = {
+  xs: { variant: TextVariant.BodyXs, fontWeight: FontWeight.Medium },
   small: { variant: TextVariant.BodyXs, fontWeight: FontWeight.Medium },
   medium: { variant: TextVariant.BodyXs, fontWeight: FontWeight.Medium },
   large: { variant: TextVariant.BodyXs, fontWeight: FontWeight.Medium },
@@ -42,11 +45,18 @@ const FALLBACK_TEXT: Record<
   xlarge: { variant: TextVariant.BodySm, fontWeight: FontWeight.Bold },
 };
 
+/**
+ * `logo` draws Team art whole. `flag` crops a Player's country flag to a
+ * circle, as tennis shows Players.
+ */
+export type TeamLogoVariant = 'logo' | 'flag';
+
 export interface TeamLogoProps {
   team: PredictTeam;
   /** Shown when the Team has no logo or it fails to load. */
   abbreviation: string;
   size?: TeamLogoSize;
+  variant?: TeamLogoVariant;
   /**
    * Mirror the image horizontally so it faces its opponent; see
    * `shouldMirrorTeamLogo`. The abbreviation fallback is never mirrored.
@@ -61,6 +71,7 @@ export const TeamLogo = ({
   team,
   abbreviation,
   size = 'small',
+  variant = 'logo',
   flipped = false,
   testID,
   fallbackTestID,
@@ -68,11 +79,16 @@ export const TeamLogo = ({
   const tw = useTailwind();
   const [failed, setFailed] = useState(false);
   const showImage = team.logoUrl && !failed;
-  const sizeClassName = SIZE_CLASS_NAMES[size];
+  const isFlag = variant === 'flag';
+  // A flag is never mirrored: it has no direction and text may read wrong.
+  const mirrored = flipped && !isFlag;
+  const sizeClassName = isFlag
+    ? `${FALLBACK_CLASS_NAMES[size]} rounded-full`
+    : SIZE_CLASS_NAMES[size];
 
   return (
     <Box
-      twClassName={`${sizeClassName} items-center justify-center`}
+      className={`${sizeClassName} items-center justify-center${isFlag ? ' overflow-hidden' : ''}`}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
@@ -80,18 +96,18 @@ export const TeamLogo = ({
         <ExpoImage
           source={team.logoUrl}
           style={
-            flipped
+            mirrored
               ? [tw.style(sizeClassName), { transform: [{ scaleX: -1 }] }]
               : tw.style(sizeClassName)
           }
-          contentFit="contain"
+          contentFit={isFlag ? 'cover' : 'contain'}
           recyclingKey={team.logoUrl}
           onError={() => setFailed(true)}
           testID={testID}
         />
       ) : (
         <Box
-          twClassName={`${FALLBACK_CLASS_NAMES[size]} items-center justify-center rounded-full bg-muted`}
+          className={`${FALLBACK_CLASS_NAMES[size]} items-center justify-center rounded-full bg-muted`}
         >
           <Text
             variant={FALLBACK_TEXT[size].variant}

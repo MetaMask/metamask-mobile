@@ -1,5 +1,5 @@
 import React from 'react';
-import { LayoutChangeEvent } from 'react-native';
+import { LayoutChangeEvent, StyleSheet } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
 import { Text } from '@metamask/design-system-react-native';
 import { mockTheme } from '../../../util/theme';
@@ -50,5 +50,23 @@ describe('DottedUnderline', () => {
     fireEvent(getByTestId(TEST_ID), 'layout', layoutEvent(0));
 
     expect(queryByTestId(`${TEST_ID}-underline`)).not.toBeOnTheScreen();
+  });
+
+  describe('className', () => {
+    it('applies className to the wrapper', () => {
+      const { getByTestId } = render(
+        <DottedUnderline
+          color={UNDERLINE_COLOR}
+          testID={TEST_ID}
+          className="mb-3"
+        >
+          <Text>4% APY</Text>
+        </DottedUnderline>,
+      );
+
+      expect(StyleSheet.flatten(getByTestId(TEST_ID).props.style)).toEqual(
+        expect.objectContaining({ marginBottom: 12 }),
+      );
+    });
   });
 });

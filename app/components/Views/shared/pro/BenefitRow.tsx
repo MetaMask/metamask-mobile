@@ -43,16 +43,16 @@ const BenefitRow = ({
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Start}
-      twClassName="w-full py-2.5 gap-x-3"
+      className="w-full gap-x-3 py-2.5"
     >
       <Icon
         name={IconName.CheckBold}
         size={IconSize.Md}
         color={IconColor.IconDefault}
-        twClassName="shrink-0 mt-0.5"
+        className="mt-0.5 shrink-0"
       />
 
-      <Box twClassName="flex-1 min-w-0 flex-col gap-y-0.5">
+      <Box className="min-w-0 flex-1 flex-col gap-y-0.5">
         <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
           {strings(item.title)}
         </Text>
@@ -62,7 +62,7 @@ const BenefitRow = ({
       </Box>
 
       {showArrow ? (
-        <Box twClassName="self-center ml-2 shrink-0">
+        <Box className="ml-2 shrink-0 self-center">
           <Icon
             name={IconName.ArrowRight}
             size={IconSize.Sm}
@@ -91,7 +91,7 @@ const BenefitRow = ({
     <Box
       accessibilityLabel={strings(item.title)}
       testID={BenefitRowTestIds.ROW(item.id)}
-      twClassName="w-full"
+      className="w-full"
     >
       {content}
     </Box>

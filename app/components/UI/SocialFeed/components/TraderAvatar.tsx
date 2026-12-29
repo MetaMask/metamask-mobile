@@ -91,7 +91,7 @@ const TraderAvatar: React.FC<TraderAvatarProps> = ({
           tw.style('bg-muted'),
         ]}
         contentFit="cover"
-        cachePolicy="memory-disk"
+        cachePolicy="disk"
         recyclingKey={recyclingKey}
         testID={testID}
       />
@@ -103,7 +103,8 @@ const TraderAvatar: React.FC<TraderAvatarProps> = ({
       variant={AvatarAccountVariant.Maskicon}
       address={avatarSeed}
       size={toAvatarAccountSize(size)}
-      twClassName={`w-[${size}px] h-[${size}px] rounded-full`}
+      // eslint-disable-next-line tailwindcss/no-custom-classname
+      className={`w-[${size}px] h-[${size}px] rounded-full`}
       maskiconProps={{ size }}
       testID={testID}
     />

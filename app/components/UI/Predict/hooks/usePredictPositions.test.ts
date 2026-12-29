@@ -1,5 +1,5 @@
 import React from 'react';
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type PredictPosition, PredictPositionStatus } from '../types';
 import { usePredictPositions } from './usePredictPositions';
@@ -42,25 +42,37 @@ jest.mock('./usePredictLivePositions', () => ({
   usePredictLivePositions: jest.fn(),
 }));
 
+const mockIsPositionsSettling = jest.fn<boolean, [string]>();
 const mockGetPositions = jest.fn<
   Promise<PredictPosition[]>,
   [{ address: string }]
 >();
-jest.mock('../queries', () => ({
-  predictQueries: {
-    positions: {
-      keys: {
-        all: () => ['predict', 'positions'] as const,
-        byAddress: (address: string) =>
-          ['predict', 'positions', address] as const,
-      },
-      options: ({ address }: { address: string }) => ({
-        queryKey: ['predict', 'positions', address] as const,
-        queryFn: () => mockGetPositions({ address }),
-      }),
+jest.mock('../../../../core/Engine', () => ({
+  context: {
+    PredictController: {
+      isPositionsSettling: (address: string) =>
+        mockIsPositionsSettling(address),
+      getPositions: async (params: { address: string }) =>
+        mockGetPositions(params),
     },
   },
 }));
+
+jest.mock('../queries', () => {
+  const { predictPositionsOptions } = jest.requireActual(
+    '../queries/positions',
+  );
+  return {
+    predictQueries: {
+      positions: {
+        options: (params: { address: string }) => ({
+          ...predictPositionsOptions(params),
+          retry: false,
+        }),
+      },
+    },
+  };
+});
 
 const createPosition = (
   id: string,
@@ -112,6 +124,7 @@ describe('usePredictPositions', () => {
       type: 'eip155:eoa',
     });
     mockGetPositions.mockResolvedValue([]);
+    mockIsPositionsSettling.mockReturnValue(false);
     mockUsePredictLivePositions.mockImplementation(() => undefined);
   });
 
@@ -670,5 +683,299 @@ describe('usePredictPositions', () => {
         claimablePosition,
       ]);
     });
+  });
+
+  describe('polling while an order settles', () => {
+    const POLL_INTERVAL = 2_000;
+
+    const advance = async (ms: number) => {
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(ms);
+        // Query results reach React through setTimeout(0), which fake timers
+        // only run once the clock moves
+        await jest.advanceTimersByTimeAsync(1);
+      });
+    };
+
+    const renderPositions = () => {
+      const { Wrapper, queryClient } = createWrapper();
+      const invalidateQueries = jest.spyOn(queryClient, 'invalidateQueries');
+      const view = renderHook(() => usePredictPositions(), {
+        wrapper: Wrapper,
+      });
+      return { ...view, invalidateQueries, queryClient };
+    };
+
+    // The provider ends settling inside the positions read that sees the fill
+    const settleOnNextRead = (positions: PredictPosition[]) => {
+      let settling = true;
+      mockIsPositionsSettling.mockImplementation(() => settling);
+      return () => {
+        mockGetPositions.mockImplementationOnce(async () => {
+          settling = false;
+          return positions;
+        });
+      };
+    };
+
+    const expectSingleBalanceRefresh = (
+      invalidateQueries: jest.SpyInstance,
+    ) => {
+      expect(invalidateQueries).toHaveBeenCalledTimes(1);
+      expect(invalidateQueries).toHaveBeenCalledWith({
+        queryKey: ['predict', 'balance'],
+      });
+    };
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('polls a buy that settles without an optimistic row, then stops after the read that sees the fill', async () => {
+      const filled = createPosition('filled');
+      const fillOnNextRead = settleOnNextRead([filled]);
+      const { result, invalidateQueries } = renderPositions();
+      await advance(0);
+      expect(mockGetPositions).toHaveBeenCalledTimes(1);
+      expect(mockIsPositionsSettling).toHaveBeenCalledWith(MOCK_ADDRESS);
+
+      await advance(POLL_INTERVAL);
+      await advance(POLL_INTERVAL);
+      expect(mockGetPositions).toHaveBeenCalledTimes(3);
+      expect(invalidateQueries).not.toHaveBeenCalled();
+
+      fillOnNextRead();
+      await advance(POLL_INTERVAL);
+
+      expect(result.current.data).toEqual([filled]);
+      expectSingleBalanceRefresh(invalidateQueries);
+
+      const fetchesAfterSettling = mockGetPositions.mock.calls.length;
+      await advance(POLL_INTERVAL * 5);
+      expect(mockGetPositions).toHaveBeenCalledTimes(fetchesAfterSettling);
+    });
+
+    it('polls while a sold position is hidden, then refreshes the balance once when the read ends settling', async () => {
+      const remaining = createPosition('remaining');
+      mockGetPositions.mockResolvedValue([remaining]);
+      const fillOnNextRead = settleOnNextRead([]);
+      const { result, invalidateQueries } = renderPositions();
+      await advance(0);
+
+      await advance(POLL_INTERVAL);
+      expect(mockGetPositions).toHaveBeenCalledTimes(2);
+      expect(result.current.data).toEqual([remaining]);
+      expect(invalidateQueries).not.toHaveBeenCalled();
+
+      fillOnNextRead();
+      await advance(POLL_INTERVAL);
+
+      expect(result.current.data).toEqual([]);
+      expectSingleBalanceRefresh(invalidateQueries);
+      const fetchesAfterSettling = mockGetPositions.mock.calls.length;
+      await advance(POLL_INTERVAL * 5);
+      expect(mockGetPositions).toHaveBeenCalledTimes(fetchesAfterSettling);
+      expect(invalidateQueries).toHaveBeenCalledTimes(1);
+    });
+
+    it('refreshes the balance once when several hooks share the settling query', async () => {
+      const fillOnNextRead = settleOnNextRead([createPosition('filled')]);
+      const { Wrapper, queryClient } = createWrapper();
+      const invalidateQueries = jest.spyOn(queryClient, 'invalidateQueries');
+      renderHook(
+        () => {
+          usePredictPositions();
+          usePredictPositions({ claimable: false });
+          usePredictPositions({ marketId: 'market-1' });
+        },
+        { wrapper: Wrapper },
+      );
+      await advance(0);
+      expect(mockGetPositions).toHaveBeenCalledTimes(1);
+
+      fillOnNextRead();
+      await advance(POLL_INTERVAL);
+
+      expect(mockGetPositions).toHaveBeenCalledTimes(2);
+      expectSingleBalanceRefresh(invalidateQueries);
+    });
+
+    it('starts polling an already-mounted idle query when an order invalidates positions, then stops once settled', async () => {
+      const filled = createPosition('filled-after-mount');
+      const { result, invalidateQueries, queryClient } = renderPositions();
+      await advance(0);
+
+      expect(mockGetPositions).toHaveBeenCalledTimes(1);
+      expect(result.current.data).toEqual([]);
+
+      // Stay idle while no order is settling
+      await advance(POLL_INTERVAL * 3);
+      expect(mockGetPositions).toHaveBeenCalledTimes(1);
+
+      // Order completes while query is already mounted -> settling turns on and
+      // invalidateOrderQueries / order-confirmed invalidates positions
+      let settling = true;
+      mockIsPositionsSettling.mockImplementation(() => settling);
+      await act(async () => {
+        await queryClient.invalidateQueries({
+          queryKey: ['predict', 'positions'],
+        });
+      });
+      await advance(0);
+
+      expect(mockGetPositions).toHaveBeenCalledTimes(2);
+      expect(result.current.data).toEqual([]);
+
+      // Polls within one settling interval
+      await advance(POLL_INTERVAL);
+      expect(mockGetPositions).toHaveBeenCalledTimes(3);
+
+      // Next poll sees the fill and stops settling
+      invalidateQueries.mockClear();
+      mockGetPositions.mockImplementationOnce(async () => {
+        settling = false;
+        return [filled];
+      });
+      await advance(POLL_INTERVAL);
+
+      expect(result.current.data).toEqual([filled]);
+      expectSingleBalanceRefresh(invalidateQueries);
+
+      const fetchesAfterSettling = mockGetPositions.mock.calls.length;
+      await advance(POLL_INTERVAL * 5);
+      expect(mockGetPositions).toHaveBeenCalledTimes(fetchesAfterSettling);
+    });
+
+    it('runs one final refetch when settling times out before a re-render so a hidden cash-out is not stranded', async () => {
+      const restored = createPosition('restored-after-timeout');
+      const orderPlacedAt = Date.now();
+      mockIsPositionsSettling.mockImplementation(
+        () => Date.now() - orderPlacedAt <= 60_000,
+      );
+      mockGetPositions.mockImplementation(async () =>
+        Date.now() - orderPlacedAt > 60_000 ? [restored] : [],
+      );
+      const { result, invalidateQueries } = renderPositions();
+      await advance(0);
+      expect(result.current.data).toEqual([]);
+
+      // Advance past the 60s fetch: the post-fetch render crosses the timeout
+      // before the next 2s interval and triggers one final refetch.
+      while (Date.now() - orderPlacedAt < 60_000) {
+        await advance(POLL_INTERVAL);
+      }
+      await advance(0);
+
+      expect(result.current.data).toEqual([restored]);
+      expect(invalidateQueries).not.toHaveBeenCalled();
+
+      const fetchesAfterRestore = mockGetPositions.mock.calls.length;
+      await advance(POLL_INTERVAL * 5);
+      expect(mockGetPositions).toHaveBeenCalledTimes(fetchesAfterRestore);
+    });
+
+    it('stops polling when settling times out after 60 seconds', async () => {
+      const orderPlacedAt = Date.now();
+      mockIsPositionsSettling.mockImplementation(
+        () => Date.now() - orderPlacedAt <= 60_000,
+      );
+      const { invalidateQueries } = renderPositions();
+      await advance(0);
+
+      while (Date.now() - orderPlacedAt < 58_000) {
+        await advance(POLL_INTERVAL);
+      }
+      expect(mockGetPositions).toHaveBeenCalledTimes(30);
+
+      await advance(POLL_INTERVAL);
+      await advance(POLL_INTERVAL);
+      expect(mockGetPositions).toHaveBeenCalledTimes(32);
+
+      await advance(POLL_INTERVAL * 5);
+      expect(mockGetPositions).toHaveBeenCalledTimes(32);
+      expect(invalidateQueries).not.toHaveBeenCalled();
+    });
+
+    it('stops polling on unmount without leaving timers behind', async () => {
+      mockIsPositionsSettling.mockReturnValue(true);
+      const { unmount, invalidateQueries } = renderPositions();
+      await advance(POLL_INTERVAL);
+      const fetchesBeforeUnmount = mockGetPositions.mock.calls.length;
+
+      unmount();
+      await advance(POLL_INTERVAL * 5);
+
+      expect(mockGetPositions).toHaveBeenCalledTimes(fetchesBeforeUnmount);
+      expect(invalidateQueries).not.toHaveBeenCalled();
+      expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it('keeps polling while the cache holds an optimistic position', async () => {
+      const optimistic = createPosition('optimistic', { optimistic: true });
+      const confirmed = createPosition('optimistic');
+      mockGetPositions.mockResolvedValue([optimistic]);
+      const { result, invalidateQueries } = renderPositions();
+      await advance(0);
+
+      await advance(POLL_INTERVAL);
+      expect(mockGetPositions).toHaveBeenCalledTimes(2);
+
+      mockGetPositions.mockResolvedValue([confirmed]);
+      await advance(POLL_INTERVAL);
+      expect(result.current.data).toEqual([confirmed]);
+
+      const fetchesAfterConfirm = mockGetPositions.mock.calls.length;
+      await advance(POLL_INTERVAL * 5);
+      expect(mockGetPositions).toHaveBeenCalledTimes(fetchesAfterConfirm);
+      expect(invalidateQueries).not.toHaveBeenCalled();
+    });
+  });
+
+  it('does not re-render when a cache write leaves the selected positions unchanged', async () => {
+    const { Wrapper, queryClient } = createWrapper();
+    const activePosition = createPosition('active-unselected', {
+      claimable: false,
+    });
+    const claimablePosition = createPosition('claimable-selected', {
+      claimable: true,
+      marketId: 'market-2',
+    });
+    mockGetPositions.mockResolvedValue([activePosition, claimablePosition]);
+    let renderCount = 0;
+
+    const { result } = renderHook(
+      () => {
+        renderCount += 1;
+        return usePredictPositions({ claimable: true });
+      },
+      { wrapper: Wrapper },
+    );
+
+    await waitFor(() => {
+      expect(result.current.data).toEqual([claimablePosition]);
+    });
+    const rendersAfterLoad = renderCount;
+    const selectedBeforeWrite = result.current.data;
+    const queryKey = ['predict', 'positions', MOCK_ADDRESS];
+    const updatedAtBeforeWrite =
+      queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? 0;
+
+    act(() => {
+      queryClient.setQueryData(
+        queryKey,
+        [{ ...activePosition, currentValue: 150 }, claimablePosition],
+        { updatedAt: updatedAtBeforeWrite + 1_000 },
+      );
+    });
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(renderCount).toBe(rendersAfterLoad);
+    expect(result.current.data).toBe(selectedBeforeWrite);
   });
 });

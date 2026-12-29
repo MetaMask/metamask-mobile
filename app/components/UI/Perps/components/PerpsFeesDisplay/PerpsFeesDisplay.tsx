@@ -6,10 +6,11 @@ import PerpsFeeDiscountLabel from './PerpsFeeDiscountLabel';
 import { createStyles } from './PerpsFeesDisplay.styles';
 import { useTheme } from '../../../../../util/theme';
 import {
+  formatPercentageNumber,
   formatPerpsFiat,
   PRICE_RANGES_MINIMAL_VIEW,
 } from '../../utils/formatUtils';
-import { PERPS_FEE_RATE_DISPLAY_DECIMALS } from '../../constants/perpsConfig';
+import { PERPS_DISPLAY_PRECISION } from '@metamask/perps-controller';
 import {
   Text,
   TextVariant,
@@ -61,7 +62,9 @@ interface PerpsFeesDisplayProps {
 const formatRateValue = (rate: number | undefined): string | undefined =>
   rate === undefined || Number.isNaN(rate)
     ? undefined
-    : (rate * 100).toFixed(PERPS_FEE_RATE_DISPLAY_DECIMALS);
+    : formatPercentageNumber(rate * 100, {
+        decimals: PERPS_DISPLAY_PRECISION.FeeRatePercent,
+      });
 
 const strikethroughStyle = { textDecorationLine: 'line-through' as const };
 
@@ -171,7 +174,7 @@ const PerpsFeesDisplay: React.FC<PerpsFeesDisplayProps> = ({
           color={TextColor.TextAlternative}
           style={strikethroughStyle}
           testID={testID ? `${testID}-original` : undefined}
-          twClassName="tabular-nums"
+          className="tabular-nums"
           accessibilityLabel={
             isPromotionalDiscount
               ? strings('perps.tooltips.fees.original_fee_value', {
@@ -192,7 +195,7 @@ const PerpsFeesDisplay: React.FC<PerpsFeesDisplayProps> = ({
             numberOfLines={1}
             style={styles.percentageRate}
             testID={testID ? `${testID}-taker` : undefined}
-            twClassName="tabular-nums"
+            className="tabular-nums"
           >
             {takerMakerFeeText.taker}
           </Text>
@@ -203,7 +206,7 @@ const PerpsFeesDisplay: React.FC<PerpsFeesDisplayProps> = ({
             numberOfLines={1}
             style={styles.percentageRate}
             testID={testID ? `${testID}-maker` : undefined}
-            twClassName="tabular-nums"
+            className="tabular-nums"
           >
             {takerMakerFeeText.maker}
           </Text>
@@ -214,7 +217,7 @@ const PerpsFeesDisplay: React.FC<PerpsFeesDisplayProps> = ({
           color={discountedFeeColor}
           fontWeight={fontWeight}
           testID={testID}
-          twClassName="tabular-nums"
+          className="tabular-nums"
         >
           {feeText}
         </Text>

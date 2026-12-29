@@ -1,6 +1,6 @@
 import { createSelector } from 'reselect';
 import { selectRemoteFeatureFlags } from '..';
-import { hasProperty } from '@metamask/utils';
+import { hasProperty } from '@metamask/type-utils';
 import {
   validatedVersionGatedFeatureFlag,
   VersionGatedFeatureFlag,
@@ -29,6 +29,3 @@ export const selectOtaUpdatesEnabledFlag = createSelector(
     );
   },
 );
-
-/** @deprecated Use selectOtaUpdatesEnabledFlag — basic functionality is gated centrally. */
-export const selectOtaUpdatesEnabledRawFlag = selectOtaUpdatesEnabledFlag;

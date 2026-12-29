@@ -4,9 +4,11 @@ import {
   detectOAuthProcessRestart,
   finalizeOAuthLifecycle,
   getOAuthBackgroundAnalyticsProperties,
+  getOAuthBrowserFallbackAnalyticsProperties,
   isOAuthLifecycleInProgress,
   OAUTH_RESUME_OUTCOME,
   recordOAuthBackgrounded,
+  recordOAuthBrowserFallback,
   recordOAuthResumed,
   resetOAuthLifecycleTrackingForTests,
   startOAuthLifecycleTracking,
@@ -105,6 +107,88 @@ describe('oauthLifecycleTracking', () => {
       resume_outcome: OAUTH_RESUME_OUTCOME.PROCESS_RESTARTED,
     });
     expect(StorageWrapper.removeItem).toHaveBeenCalledWith(OAUTH_IN_PROGRESS);
+  });
+
+  describe('browser fallback', () => {
+    it('reports no fallback until one is recorded', async () => {
+      await startOAuthLifecycleTracking('google');
+
+      expect(getOAuthBrowserFallbackAnalyticsProperties()).toStrictEqual({
+        used_browser_fallback: false,
+      });
+    });
+
+    it('reports a recorded fallback for the attempt in progress', async () => {
+      await startOAuthLifecycleTracking('google');
+
+      recordOAuthBrowserFallback();
+
+      expect(getOAuthBrowserFallbackAnalyticsProperties()).toStrictEqual({
+        used_browser_fallback: true,
+      });
+    });
+
+    it('ignores a fallback recorded when no attempt is tracked', () => {
+      recordOAuthBrowserFallback();
+
+      expect(getOAuthBrowserFallbackAnalyticsProperties()).toStrictEqual({
+        used_browser_fallback: false,
+      });
+    });
+
+    it('clears the fallback when the attempt is finalized', async () => {
+      await startOAuthLifecycleTracking('google');
+      recordOAuthBrowserFallback();
+
+      await finalizeOAuthLifecycle(OAUTH_RESUME_OUTCOME.FAILED);
+
+      expect(getOAuthBrowserFallbackAnalyticsProperties()).toStrictEqual({
+        used_browser_fallback: false,
+      });
+    });
+
+    it('keeps the fallback after an abandoned finalize so a late Completed can report it', async () => {
+      await startOAuthLifecycleTracking('google');
+      recordOAuthBrowserFallback();
+
+      await finalizeOAuthLifecycle(OAUTH_RESUME_OUTCOME.ABANDONED);
+
+      expect(getOAuthBrowserFallbackAnalyticsProperties()).toStrictEqual({
+        used_browser_fallback: true,
+      });
+    });
+
+    it('clears a preserved abandoned fallback when the next attempt starts', async () => {
+      await startOAuthLifecycleTracking('google');
+      recordOAuthBrowserFallback();
+      await finalizeOAuthLifecycle(OAUTH_RESUME_OUTCOME.ABANDONED);
+
+      await startOAuthLifecycleTracking('google');
+
+      expect(getOAuthBrowserFallbackAnalyticsProperties()).toStrictEqual({
+        used_browser_fallback: false,
+      });
+    });
+
+    it('does not carry a fallback into the next attempt', async () => {
+      await startOAuthLifecycleTracking('google');
+      recordOAuthBrowserFallback();
+
+      await startOAuthLifecycleTracking('google');
+
+      expect(getOAuthBrowserFallbackAnalyticsProperties()).toStrictEqual({
+        used_browser_fallback: false,
+      });
+    });
+
+    it('is not part of the background analytics properties', async () => {
+      await startOAuthLifecycleTracking('google');
+      recordOAuthBrowserFallback();
+
+      expect(getOAuthBackgroundAnalyticsProperties()).not.toHaveProperty(
+        'used_browser_fallback',
+      );
+    });
   });
 
   it('does not report process restart when OAuth is still active in memory', async () => {

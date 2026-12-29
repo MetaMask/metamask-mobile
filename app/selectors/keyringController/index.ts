@@ -1,4 +1,5 @@
 import ExtendedKeyringTypes, {
+  KEYRING_TYPES_REQUIRING_MFA,
   MONEY_KEYRING_TYPES,
 } from '../../constants/keyringTypes';
 import {
@@ -89,6 +90,34 @@ export const selectIsMoneyKeyringAddress = (
 ): boolean =>
   address !== undefined &&
   selectMoneyKeyringAddresses(state).includes(address.toLowerCase());
+
+/**
+ * A memoized selector that returns the lowercased addresses of every account
+ * whose keyring requires multi-factor authentication to sign.
+ */
+export const selectMfaKeyringAddresses = createDeepEqualSelector(
+  selectKeyrings,
+  (keyrings): string[] =>
+    keyrings
+      .filter((keyring) => KEYRING_TYPES_REQUIRING_MFA.includes(keyring.type))
+      .flatMap((keyring) =>
+        keyring.accounts.map((account) => account.toLowerCase()),
+      ),
+);
+
+/**
+ * Whether signing with the address requires multi-factor authentication.
+ *
+ * @param state - The Redux state.
+ * @param address - The account address to check.
+ * @returns True when the address is held by a keyring that requires MFA.
+ */
+export const selectIsMfaKeyringAddress = (
+  state: RootState,
+  address: string | undefined,
+): boolean =>
+  address !== undefined &&
+  selectMfaKeyringAddresses(state).includes(address.toLowerCase());
 
 /**
  * A memoized selector that returns the list of accounts from all keyrings in the form of a flattened array of strings.

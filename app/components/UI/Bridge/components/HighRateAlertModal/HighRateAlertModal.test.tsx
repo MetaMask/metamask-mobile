@@ -1,11 +1,16 @@
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { HighRateAlertModal } from './index';
 import { HighRateAlertModalSelectorsIDs } from './HighRateAlertModal.testIds';
 import { BridgeToken } from '../../types';
 
 const mockGoToSwaps = jest.fn();
+
+jest.mock('react-redux', () => ({
+  ...jest.requireActual('react-redux'),
+  useSelector: jest.fn(() => false),
+}));
 
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ goBack: jest.fn() }),

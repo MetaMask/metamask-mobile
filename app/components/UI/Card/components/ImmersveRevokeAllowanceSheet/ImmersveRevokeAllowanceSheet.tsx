@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useRef } from 'react';
+import React, { useCallback, useRef } from 'react';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import {
   BottomSheet,
@@ -7,24 +7,19 @@ import {
   ButtonSize,
   ButtonVariant,
   FontWeight,
-  Icon,
   IconColor,
   IconSize,
   Spinner,
   Text,
   TextVariant,
+  toast,
+  ToastSeverity,
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import Engine from '../../../../../core/Engine';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { strings } from '../../../../../../locales/i18n';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../../component-library/components/Toast';
-import { IconName } from '../../../../../component-library/components/Icons/Icon';
-import { useTheme } from '../../../../../util/theme';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { useImmersveFunding } from '../../hooks/useImmersveFunding';
 import { useFundingAccountName } from '../../hooks/useFundingAccountName';
@@ -49,8 +44,6 @@ const ImmersveRevokeAllowanceSheet = () => {
   const sheetRef = useRef<BottomSheetRef>(null);
   const navigation = useNavigation<AppNavigationProp>();
   const route = useRoute();
-  const theme = useTheme();
-  const { toastRef } = useContext(ToastContext);
   const { trackEvent, createEventBuilder } = useAnalytics();
   const { revokeFunding } = useImmersveFunding();
   const fundingAccountName = useFundingAccountName();
@@ -69,17 +62,12 @@ const ImmersveRevokeAllowanceSheet = () => {
   }, []);
 
   const showPendingToast = useCallback(() => {
-    toastRef?.current?.showToast({
-      variant: ToastVariants.Icon,
-      labelOptions: [
-        {
-          label: strings('card.revoke_allowance_sheet.pending_title', {
-            accountName: fundingAccountName,
-          }),
-        },
-      ],
-      iconName: IconName.Loading,
+    toast({
+      title: strings('card.revoke_allowance_sheet.pending_title', {
+        accountName: fundingAccountName,
+      }),
       hasNoTimeout: true,
+      showCloseButton: false,
       startAccessory: (
         <Spinner
           color={IconColor.IconDefault}
@@ -87,51 +75,25 @@ const ImmersveRevokeAllowanceSheet = () => {
         />
       ),
     });
-  }, [fundingAccountName, toastRef]);
+  }, [fundingAccountName]);
 
   const showSuccessToast = useCallback(() => {
-    toastRef?.current?.showToast({
-      variant: ToastVariants.Icon,
-      labelOptions: [
-        {
-          label: strings('card.revoke_allowance_sheet.success_title', {
-            accountName: fundingAccountName,
-          }),
-        },
-      ],
-      iconName: IconName.Confirmation,
-      iconColor: theme.colors.success.default,
-      hasNoTimeout: false,
-      startAccessory: (
-        <Icon
-          name={IconName.Confirmation}
-          color={IconColor.SuccessDefault}
-          size={IconSize.Lg}
-        />
-      ),
+    toast({
+      severity: ToastSeverity.Success,
+      title: strings('card.revoke_allowance_sheet.success_title', {
+        accountName: fundingAccountName,
+      }),
+      showCloseButton: false,
     });
-  }, [fundingAccountName, theme.colors.success.default, toastRef]);
+  }, [fundingAccountName]);
 
   const showErrorToast = useCallback(() => {
-    toastRef?.current?.showToast({
-      variant: ToastVariants.Icon,
-      labelOptions: [
-        {
-          label: strings('card.revoke_allowance_sheet.error'),
-        },
-      ],
-      iconName: IconName.Error,
-      iconColor: theme.colors.error.default,
-      hasNoTimeout: false,
-      startAccessory: (
-        <Icon
-          name={IconName.Error}
-          color={IconColor.ErrorDefault}
-          size={IconSize.Lg}
-        />
-      ),
+    toast({
+      severity: ToastSeverity.Danger,
+      title: strings('card.revoke_allowance_sheet.error'),
+      showCloseButton: false,
     });
-  }, [theme.colors.error.default, toastRef]);
+  }, []);
 
   const handleRevoke = useCallback(() => {
     trackEvent(
@@ -159,7 +121,7 @@ const ImmersveRevokeAllowanceSheet = () => {
           if (error instanceof UserCancelledError) {
             // Nothing to report, but the pending toast has no timeout — it
             // would otherwise stay on screen forever.
-            toastRef?.current?.closeToast();
+            toast.dismiss();
             return;
           }
           showErrorToast();
@@ -173,7 +135,6 @@ const ImmersveRevokeAllowanceSheet = () => {
     showPendingToast,
     showSuccessToast,
     showErrorToast,
-    toastRef,
   ]);
 
   return (
@@ -198,16 +159,16 @@ const ImmersveRevokeAllowanceSheet = () => {
           {strings('card.revoke_allowance_sheet.title')}
         </Text>
       </BottomSheetHeaderGlass>
-      <Box twClassName="px-4">
+      <Box className="px-4">
         <Text
           variant={TextVariant.BodyMd}
           fontWeight={FontWeight.Regular}
-          twClassName="text-alternative pb-4"
+          className="pb-4 text-alternative"
           testID={ImmersveRevokeAllowanceSheetTestIds.DESCRIPTION}
         >
           {strings('card.revoke_allowance_sheet.description')}
         </Text>
-        <Box twClassName="gap-4 pt-4">
+        <Box className="gap-4 pt-4">
           <Button
             variant={ButtonVariant.Primary}
             size={ButtonSize.Lg}

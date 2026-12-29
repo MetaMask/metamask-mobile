@@ -51,9 +51,27 @@ export function augmentArcExcludedAssets(
 }
 
 /**
+ * Removes ERC-20 assets that duplicate native gas tokens (Arc USDC, Stable
+ * USDT0) from token search / trending results, so the native token is the
+ * only entry shown.
+ *
+ * @param assets - Search or trending results keyed by CAIP-19 asset id.
+ * @returns Copy of the list without excluded ERC-20 aliases.
+ */
+export function filterArcExcludedSearchAssets<
+  AssetGeneric extends { assetId: string },
+>(assets: AssetGeneric[]): AssetGeneric[] {
+  return assets.filter(
+    ({ assetId }) =>
+      !EXCLUDED_UNIFIED_BALANCE_ASSET_IDS.has(assetId.toLowerCase()),
+  );
+}
+
+/**
  * Checks whether an asset id is the Arc ERC-20 representation of native USDC.
- * This representation is tracked by the assets controller but hidden from
- * token lists to avoid displaying the shared balance twice.
+ * The app no longer imports this representation as a custom asset (migration
+ * 165 removes it). Bridge token lists still filter it out so the shared
+ * balance is never shown twice.
  *
  * @param assetId - CAIP-19 asset id to inspect.
  * @returns Whether the asset is Arc ERC-20 USDC.

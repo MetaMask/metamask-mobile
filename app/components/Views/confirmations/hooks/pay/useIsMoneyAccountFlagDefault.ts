@@ -7,13 +7,18 @@ import { selectMetaMaskPayFlags } from '../../../../../selectors/featureFlagCont
 import { useParams } from '../../../../../util/navigation/navUtils';
 import { ConfirmationParams } from '../../components/confirm/confirm-component';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
+import {
+  PERPS_DEPOSIT_AND_ORDER_TYPES,
+  PERPS_DEPOSIT_TYPES,
+  PERPS_WITHDRAW_TYPES,
+} from '../../constants/confirmations';
 import { getTransactionType } from '../../utils/transaction';
 import { usePayMoneyAccountAvailable } from './usePayMoneyAccountAvailable';
 
 const PERPS_PREDICT_TRANSACTION_TYPES: TransactionType[] = [
-  TransactionType.perpsDeposit,
-  TransactionType.perpsDepositAndOrder,
-  TransactionType.perpsWithdraw,
+  ...PERPS_DEPOSIT_TYPES,
+  ...PERPS_DEPOSIT_AND_ORDER_TYPES,
+  ...PERPS_WITHDRAW_TYPES,
   TransactionType.predictDeposit,
   TransactionType.predictDepositAndOrder,
   TransactionType.predictWithdraw,

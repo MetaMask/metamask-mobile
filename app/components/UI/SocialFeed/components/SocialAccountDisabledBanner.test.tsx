@@ -1,7 +1,8 @@
+import { expectedWebviewNavigation } from '../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
-import Routes from '../../../../constants/navigation/Routes';
+import { strings } from '../../../../../locales/i18n';
 import { METAMASK_SUPPORT_URL } from '../../../../constants/urls';
 import { getBetaSupportUrl } from '../../../../util/support/betaSupportUrl';
 import SocialAccountDisabledBanner from './SocialAccountDisabledBanner';
@@ -87,14 +88,13 @@ describe('SocialAccountDisabledBanner', () => {
       METAMASK_SUPPORT_URL,
     );
     const openWebview = mockOpenSupportWithConsent.mock.calls[0][0];
-    openWebview('https://support.metamask.io/?x=1');
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
-        url: 'https://support.metamask.io/?x=1',
-        title: expect.any(String),
-      },
-    });
+    openWebview('https://support.metamask.com/?x=1');
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
+        url: 'https://support.metamask.com/?x=1',
+        title: strings('app_settings.contact_support'),
+      }),
+    );
   });
 
   it('opens the beta support site directly on beta builds', () => {
@@ -106,9 +106,9 @@ describe('SocialAccountDisabledBanner', () => {
 
     expect(mockOpenSupportWithConsent).not.toHaveBeenCalled();
     expect(mockNavigate).toHaveBeenCalledWith(
-      Routes.WEBVIEW.MAIN,
-      expect.objectContaining({
-        params: expect.objectContaining({ url: 'https://beta.support' }),
+      ...expectedWebviewNavigation({
+        url: 'https://beta.support',
+        title: strings('app_settings.contact_support'),
       }),
     );
   });

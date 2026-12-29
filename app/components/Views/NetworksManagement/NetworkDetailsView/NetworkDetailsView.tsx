@@ -330,7 +330,7 @@ const NetworkDetailsView = () => {
         bottomOffset={Platform.OS === 'android' ? 120 : 20}
         disableScrollOnKeyboardHide
       >
-        <Box twClassName="flex-1 gap-4 pt-4 mb-6">
+        <Box className="mb-6 flex-1 gap-4 pt-4">
           {/* Network Name */}
           <NetworkNameField
             formHook={formHook}
@@ -373,7 +373,7 @@ const NetworkDetailsView = () => {
       </KeyboardAwareScrollView>
 
       {/* Save / Add button — sticky footer */}
-      <Box twClassName="px-4 pt-2 pb-4">
+      <Box className="px-4 pb-4 pt-2">
         <Button
           variant={ButtonVariant.Primary}
           onPress={handleSave}
@@ -425,10 +425,7 @@ const NetworkDetailsView = () => {
               <Text variant={TextVariant.BodyMd}>
                 {strings('networks.network_warning_desc')}
               </Text>{' '}
-              <Text
-                variant={TextVariant.BodyMd}
-                twClassName="text-info-default"
-              >
+              <Text variant={TextVariant.BodyMd} className="text-info-default">
                 {strings('networks.learn_more')}
               </Text>
             </Text>

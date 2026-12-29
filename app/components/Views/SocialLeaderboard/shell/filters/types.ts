@@ -1,8 +1,6 @@
-import type { SocialShellTab } from '../types';
-
 /**
- * Asset-class filter for the unified Filters sheet. Extends the V0
- * `SocialTypeFilter` with `predictions` (per TSA-1115 designs).
+ * Asset-class filter for the unified Filters sheet. Extends
+ * `SocialTypeFilter` (`components/Filters/types`) with `predictions` (per TSA-1115 designs).
  */
 export type SocialFilterType = 'all' | 'tokens' | 'perps' | 'predictions';
 
@@ -26,9 +24,15 @@ export type SocialFilterVerification = 'all' | 'verified' | 'unverified';
  */
 export type SocialFilterPositionStatus = 'all' | 'open' | 'closed';
 
+/** Feed-tab minimum 30-day win rate, as a whole percent. */
+export type SocialFilterMinWinRate = 'all' | '25' | '50' | '75';
+
+/** Feed-tab minimum position size, in USD put into the position. */
+export type SocialFilterMinPositionSize = 'all' | '100' | '1000' | '10000';
+
 /**
- * Trailing window for the unified Filters sheet. The V0 sheet only offered
- * `7d` / `30d`; TSA-1115 adds `1h` / `24h` to match the new designs.
+ * Trailing window for the unified Filters sheet. TSA-1115 adds `1h` / `24h`
+ * to the `7d` / `30d` windows to match the new designs.
  */
 export type SocialFilterTimeframe = '1h' | '24h' | '7d' | '30d';
 
@@ -68,6 +72,13 @@ export interface SocialShellFilters {
    * the section, so a leftover value must not light their filter icon.
    */
   positionStatus: SocialFilterPositionStatus;
+  /**
+   * Trending, Following, and Live. Applied on the client to posts already
+   * loaded. The Leaderboard does not show the section.
+   */
+  minWinRate: SocialFilterMinWinRate;
+  /** Same tabs and behavior as `minWinRate`. */
+  minPositionSize: SocialFilterMinPositionSize;
   timeframe: SocialFilterTimeframe;
   network: SocialFilterNetwork;
   marketCap: SocialRangeFilter;
@@ -84,15 +95,10 @@ export interface SocialShellTabFilterState {
   draft: SocialShellFilters;
 }
 
-export type SocialShellFilterState = Record<
-  SocialShellTab,
-  SocialShellTabFilterState
->;
-
 /**
  * API-ready params derived from a tab's `applied` filters. The fields are
  * shaped to drop into the existing `useTopTraders` / `useTraderFeed` hooks
- * once the V1 lists land. `chains` reuses the V0 chain sets; the range
+ * once the V1 lists land. `chains` reuses the `TYPE_CHAINS` sets; the range
  * fields are forwarded verbatim so the future endpoint can scale them.
  */
 export interface SocialFilterApiParams {

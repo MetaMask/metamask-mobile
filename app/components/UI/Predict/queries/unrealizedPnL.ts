@@ -2,6 +2,7 @@ import { queryOptions } from '@tanstack/react-query';
 import Engine from '../../../../core/Engine';
 import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
 import type { UnrealizedPnL } from '../types';
+import { shouldRetryPredictQuery } from './retry';
 
 export const predictUnrealizedPnLKeys = {
   all: () => ['predict', 'unrealizedPnL'] as const,
@@ -24,4 +25,5 @@ export const predictUnrealizedPnLOptions = ({ address }: { address: string }) =>
       return result ?? null;
     },
     staleTime: 10_000,
+    retry: shouldRetryPredictQuery,
   });

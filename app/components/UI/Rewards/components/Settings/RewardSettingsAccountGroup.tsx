@@ -14,6 +14,7 @@ import {
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { isEmpty } from 'lodash';
 import { strings } from '../../../../../../locales/i18n';
+import { formatNumber } from '../../utils/formatUtils';
 import AvatarAccount, {
   AvatarAccountType,
 } from '../../../../../component-library/components/Avatars/Avatar/variants/AvatarAccount';
@@ -134,7 +135,7 @@ const RewardSettingsAccountGroup: React.FC<RewardSettingsAccountGroupProps> = ({
   return (
     <View style={tw.style('h-16 w-full flex-row items-center px-4 bg-default')}>
       <Box
-        twClassName="flex-1 flex-row items-center rounded-lg gap-3"
+        className="flex-1 flex-row items-center gap-3 rounded-lg"
         flexDirection={BoxFlexDirection.Row}
         testID={
           testID || `rewards-account-group-${accountGroup?.id || 'unknown'}`
@@ -152,7 +153,7 @@ const RewardSettingsAccountGroup: React.FC<RewardSettingsAccountGroupProps> = ({
 
         {/* Account Name */}
         <Box
-          twClassName={`flex-1 flex-col`}
+          className={`flex-1 flex-col`}
           testID={`rewards-account-group-info-${accountGroup.id}`}
         >
           <Text
@@ -171,8 +172,8 @@ const RewardSettingsAccountGroup: React.FC<RewardSettingsAccountGroupProps> = ({
             testID={`rewards-account-group-tracked-${accountGroup.id}`}
           >
             {strings('rewards.link_account_group.tracked_count', {
-              optedIn: optedInCount.toString(),
-              total: totalTrackableCount.toString(),
+              optedIn: formatNumber(optedInCount),
+              total: formatNumber(totalTrackableCount),
             })}
           </Text>
         </Box>
@@ -180,7 +181,7 @@ const RewardSettingsAccountGroup: React.FC<RewardSettingsAccountGroupProps> = ({
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="gap-2"
+          className="gap-2"
           testID={`rewards-account-group-actions-${accountGroup.id}`}
         >
           {/* Menu button to show account addresses */}
@@ -190,12 +191,12 @@ const RewardSettingsAccountGroup: React.FC<RewardSettingsAccountGroupProps> = ({
             onPress={handleShowAddresses}
             isDisabled={isLoading}
             testID={`rewards-account-addresses-${accountGroup.id}`}
-            twClassName="rounded-xl"
+            className="rounded-xl"
           />
 
           {isLoading ? (
             <Box
-              twClassName="rounded-xl h-10 w-10 items-center justify-center"
+              className="size-10 items-center justify-center rounded-xl"
               testID={`rewards-account-group-link-button-loading-${accountGroup.id}`}
             >
               <ActivityIndicator
@@ -212,7 +213,7 @@ const RewardSettingsAccountGroup: React.FC<RewardSettingsAccountGroupProps> = ({
               }
               onPress={handleLinkAccountGroup}
               testID={`rewards-account-group-link-button-${accountGroup.id}`}
-              twClassName="rounded-xl"
+              className="rounded-xl"
             />
           )}
         </Box>

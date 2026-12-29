@@ -29,7 +29,7 @@ const AddAssetTokenRow = ({ asset }: AddAssetTokenRowProps) => {
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      twClassName="flex-1 h-16"
+      className="h-16 flex-1"
     >
       <Box>
         <BadgeWrapper
@@ -38,7 +38,7 @@ const AddAssetTokenRow = ({ asset }: AddAssetTokenRowProps) => {
             <BadgeNetwork
               src={NetworkBadgeSource(asset.chainId as `0x${string}`)}
               name={networkName}
-              twClassName="h-5 w-5"
+              className="size-5"
             />
           }
         >
@@ -51,7 +51,7 @@ const AddAssetTokenRow = ({ asset }: AddAssetTokenRowProps) => {
           )}
         </BadgeWrapper>
       </Box>
-      <Box twClassName="flex-1 ml-5 justify-center">
+      <Box className="ml-5 flex-1 justify-center">
         <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
           {asset.name}
         </Text>

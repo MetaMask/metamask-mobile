@@ -54,6 +54,7 @@ import Routes from '../../../../../constants/navigation/Routes';
 import { cardQueries } from '../../queries';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import createWebviewNavDetails from '../../../../Views/SimpleWebview/SimpleWebview.types';
 
 type CardTransactionDetailsRouteProp = RouteProp<
   CardScreensStackParamList,
@@ -226,10 +227,7 @@ const CardTransactionDetails = () => {
     if (!url) {
       return;
     }
-    navigation.navigate(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: { url, title },
-    });
+    navigation.navigate(...createWebviewNavDetails({ url, title }));
   }, [
     fundingSource?.chainId,
     fundingSource?.txHash,
@@ -261,10 +259,10 @@ const CardTransactionDetails = () => {
           isFloating={false}
           title={strings('card.transactions.details_title')}
           includesTopInset
-          twClassName="bg-background-default"
+          className="bg-background-default"
           {...headerHandlers}
         />
-        <Box twClassName="flex-1 items-center justify-center px-8">
+        <Box className="flex-1 items-center justify-center px-8">
           <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
             {strings('card.transactions.load_error')}
           </Text>

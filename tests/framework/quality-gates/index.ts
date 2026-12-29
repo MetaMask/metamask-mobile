@@ -1,4 +1,11 @@
-export { default as QualityGateError } from './QualityGateError';
+export {
+  default as QualityGateError,
+  QualityGateRetryAbortedError,
+  QUALITY_GATE_RETRY_ABORTED_ERROR_NAME,
+  QUALITY_GATE_RETRY_ABORTED_ANNOTATION,
+  isQualityGateRetryAbortedResult,
+} from './QualityGateError';
+export type { QualityGateResultLike } from './QualityGateError';
 export { default as QualityGatesValidator } from './QualityGatesValidator';
 export { default as QualityGatesReportFormatter } from './QualityGatesReportFormatter';
 export {

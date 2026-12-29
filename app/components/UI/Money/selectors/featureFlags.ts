@@ -14,10 +14,7 @@ import {
   MUSD_TOKEN_ADDRESS,
   getTokenDisplaySymbol,
 } from '../../Earn/constants/musd';
-import {
-  getWildcardTokenListFromConfig,
-  WildcardTokenList,
-} from '../../Earn/utils/wildcardTokenList';
+import { WildcardTokenList } from '../../Earn/utils/wildcardTokenList';
 import {
   Erc20TokenAddressList,
   getErc20TokenAddressListFromConfig,
@@ -28,7 +25,12 @@ import {
 } from '../utils/depositFaqTokens';
 import { getRelayFixedSpreadRoutesWithSymbols } from '../../../Views/confirmations/utils/relayFixedSpread';
 import { parseNonNegativeFinite } from '../utils/number';
-import { MoneyVaultApyRemoteConfig } from './featureFlags.types';
+import Logger from '../../../../util/Logger';
+import {
+  MoneyEarningsTabVisibility,
+  MoneyEarningsTabVisibilityConfig,
+  MoneyVaultApyRemoteConfig,
+} from './featureFlags.types';
 import { DEFAULT_MONEY_CARD_ACTIVITY_CASHBACK_MULTISEND_CONTRACTS } from '../utils/accountsApi';
 /**
  * Selects whether the Money activity detail view is enabled.
@@ -282,6 +284,28 @@ export const selectMoneyEarningSectionEnabledFlag = createSelector(
   },
 );
 
+export const selectIsMoneySrpBackUpBannerEnabled = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags) => {
+    const localFlag = process.env.MM_MONEY_SRP_BACKUP_BANNER_ENABLED === 'true';
+    const remoteFlag =
+      remoteFeatureFlags?.moneyAccountMoneySrpBackUpBannerEnabled as unknown as VersionGatedFeatureFlag;
+
+    return validatedVersionGatedFeatureFlag(remoteFlag) ?? localFlag;
+  },
+);
+
+export const selectIsMoneyEarningsHistoryEnabledFlag = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags) => {
+    const localFlag = process.env.MM_MONEY_EARNING_HISTORY_ENABLED === 'true';
+    const remoteFlag =
+      remoteFeatureFlags?.earnMoneyEarningHistoryEnabled as unknown as VersionGatedFeatureFlag;
+
+    return validatedVersionGatedFeatureFlag(remoteFlag) ?? localFlag;
+  },
+);
+
 /**
  * Selects whether the Money deposit Braze campaign can emit its trigger event.
  */
@@ -364,6 +388,79 @@ export const selectMoneyDepositMinBalance = createSelector(
   },
 );
 
+export const DEFAULT_MONEY_EARNINGS_TAB_VISIBILITY_CONFIG: MoneyEarningsTabVisibilityConfig =
+  {
+    standard: {
+      earnings: true,
+      apy: true,
+      allocation: true,
+    },
+    premium: {
+      earnings: true,
+      apy: true,
+      allocation: true,
+    },
+  };
+
+const isMoneyEarningsTabVisibility = (
+  value: unknown,
+): value is MoneyEarningsTabVisibility => {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+
+  const visibility = value as Record<string, unknown>;
+  return (
+    typeof visibility.earnings === 'boolean' &&
+    typeof visibility.apy === 'boolean' &&
+    typeof visibility.allocation === 'boolean' &&
+    Boolean(visibility.earnings || visibility.apy || visibility.allocation)
+  );
+};
+
+const isMoneyEarningsTabVisibilityConfig = (
+  value: unknown,
+): value is MoneyEarningsTabVisibilityConfig => {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+
+  const config = value as Record<string, unknown>;
+  return (
+    isMoneyEarningsTabVisibility(config.standard) &&
+    isMoneyEarningsTabVisibility(config.premium)
+  );
+};
+
+/**
+ * Selects per-vault Money Earnings tab visibility from remote config.
+ *
+ * This config intentionally has no minimum-version requirement. Missing
+ * config preserves the current all-visible experience. Malformed supplied
+ * config also falls back to all visible and reports the configuration error.
+ */
+export const selectMoneyEarningsTabVisibilityConfig = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags): MoneyEarningsTabVisibilityConfig => {
+    const raw = remoteFeatureFlags?.earnMoneyEarningsTabVisibility;
+
+    if (raw === undefined) {
+      return DEFAULT_MONEY_EARNINGS_TAB_VISIBILITY_CONFIG;
+    }
+
+    if (isMoneyEarningsTabVisibilityConfig(raw)) {
+      return raw;
+    }
+
+    Logger.error(
+      new Error(
+        'Invalid earnMoneyEarningsTabVisibility remote feature flag config',
+      ),
+    );
+    return DEFAULT_MONEY_EARNINGS_TAB_VISIBILITY_CONFIG;
+  },
+);
+
 export const selectMoneyVaultApyRemoteConfig = createSelector(
   selectRemoteFeatureFlags,
   (remoteFeatureFlags): MoneyVaultApyRemoteConfig => {
@@ -374,7 +471,19 @@ export const selectMoneyVaultApyRemoteConfig = createSelector(
     const vaultApyFallback = parseNonNegativeFinite(raw?.vaultApyFallback);
     const vaultApyOverride = parseNonNegativeFinite(raw?.vaultApyOverride);
 
-    return { vaultApyFallback, vaultApyOverride };
+    const premiumVaultApyFallback = parseNonNegativeFinite(
+      raw?.premiumVaultApyFallback,
+    );
+    const premiumVaultApyOverride = parseNonNegativeFinite(
+      raw?.premiumVaultApyOverride,
+    );
+
+    return {
+      vaultApyFallback,
+      vaultApyOverride,
+      premiumVaultApyFallback,
+      premiumVaultApyOverride,
+    };
   },
 );
 

@@ -8,6 +8,7 @@ import Logger from '../../util/Logger';
 import {
   ControllerStorage,
   createPersistController,
+  createPersistedStateReadStats,
 } from '../../store/persistConfig';
 import { BACKGROUND_STATE_CHANGE_EVENT_NAMES } from '../Engine/constants';
 import { getPersistentState } from '../../store/getPersistentState/getPersistentState';
@@ -18,13 +19,13 @@ import {
 import { getTraceTags } from '../../util/sentry/tags';
 import { trace, endTrace, TraceName, TraceOperation } from '../../util/trace';
 import getUIStartupSpan from '../Performance/UIStartup';
+import {
+  markStartup,
+  setStartupPersistedStateStats,
+  timeStartupStep,
+} from '../Performance/startupStageSpans';
 
 import ReduxService from '../redux';
-import {
-  FIRST_QUOTE_FLUSH_AB_KEY,
-  FirstQuoteAbTestVariant,
-  selectFirstQuoteAbTestVariant,
-} from '../../components/UI/Bridge/utils/firstQuoteFlushAbTestConfig';
 import NavigationService from '../NavigationService';
 import Routes from '../../constants/navigation/Routes';
 import { VaultBackupResult } from './types';
@@ -44,12 +45,6 @@ import { hydrateSocialFollowing } from '../Engine/controllers/social-controller-
 const getPersistedAnalyticsId = (state: unknown): unknown =>
   (state as { AnalyticsController?: { analyticsId?: unknown } })
     ?.AnalyticsController?.analyticsId;
-
-const isFirstQuoteFlushTreatment = (): boolean =>
-  selectFirstQuoteAbTestVariant(
-    ReduxService.store.getState(),
-    FIRST_QUOTE_FLUSH_AB_KEY,
-  ) === FirstQuoteAbTestVariant.Treatment;
 
 export class EngineService {
   private engineInitialized = false;
@@ -116,10 +111,7 @@ export class EngineService {
         controllerName === 'BridgeController' &&
         engine.context.BridgeController.state.quotes.length === 1;
 
-      if (
-        controllerName === 'ApprovalController' ||
-        (isFirstBridgeQuote && isFirstQuoteFlushTreatment())
-      ) {
+      if (controllerName === 'ApprovalController' || isFirstBridgeQuote) {
         this.updateBatcher.flush();
       }
     };
@@ -164,8 +156,15 @@ export class EngineService {
    * - V8: SES_UNHANDLED_REJECTION
    */
   start = async () => {
+    markStartup('engineStart');
     const reduxState = ReduxService.store.getState();
-    const persistedState = await ControllerStorage.getAllPersistedState();
+    const persistedStateStats = createPersistedStateReadStats();
+    const persistedState = await ControllerStorage.getAllPersistedState(
+      [],
+      persistedStateStats,
+    );
+    setStartupPersistedStateStats(persistedStateStats);
+    markStartup('controllerStateLoaded');
 
     if (reduxState?.user?.existingUser) {
       Logger.log(
@@ -177,6 +176,7 @@ export class EngineService {
       name: TraceName.EngineInitialization,
       op: TraceOperation.EngineInitialization,
       parentContext: getUIStartupSpan(),
+      parentTraceName: TraceName.UIStartup,
       tags: getTraceTags(reduxState),
     });
 
@@ -196,14 +196,29 @@ export class EngineService {
       // It is also used as a random source for other controllers like RemoteFeatureFlagController.
       // Passing it to engine ensures all controllers are initialized with the same analyticsId.
       // The persisted controller copy is passed as a recovery source for MMKV loss.
+      const stopAnalyticsId = timeStartupStep(
+        'engine_initialization',
+        'startup.engine.analytics_id_ms',
+      );
       const analyticsId = await getAnalyticsId(getPersistedAnalyticsId(state));
+      stopAnalyticsId();
+      const stopEngineInit = timeStartupStep(
+        'engine_initialization',
+        'startup.engine.init_ms',
+      );
       Engine.init(analyticsId, state);
+      stopEngineInit();
       // `Engine.init()` call mutates `typeof UntypedEngine` to `TypedEngine`
       // Pass state to detect controllers that changed during init
+      const stopInitializeControllers = timeStartupStep(
+        'engine_initialization',
+        'startup.engine.redux_and_persistence_ms',
+      );
       this.initializeControllers(
         Engine as unknown as TypedEngine,
         state as Record<string, unknown>,
       );
+      stopInitializeControllers();
 
       // Fire-and-forget: refresh social following state from the server.
       // Non-blocking — persisted state covers the UI until this resolves.
@@ -229,6 +244,7 @@ export class EngineService {
         });
       }, 150);
     }
+    markStartup('engineEnd');
     endTrace({ name: TraceName.EngineInitialization });
   };
 
@@ -314,7 +330,7 @@ export class EngineService {
 
               if (hasChanged) {
                 // Reuse the same debounced function for consistency
-                persistController(filteredState, controllerName);
+                void persistController(filteredState, controllerName);
                 Logger.log(
                   `${LOG_TAG}: ${controllerName} state changed during init, queued for persist`,
                 );

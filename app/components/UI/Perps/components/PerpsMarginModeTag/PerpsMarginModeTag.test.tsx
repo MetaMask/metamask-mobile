@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
 import { PERPS_CONSTANTS } from '@metamask/perps-controller';
 import PerpsMarginModeTag from './PerpsMarginModeTag';
@@ -21,5 +22,29 @@ describe('PerpsMarginModeTag', () => {
     );
     expect(screen.queryByText('Isolated')).not.toBeOnTheScreen();
     expect(screen.queryByText('Cross')).not.toBeOnTheScreen();
+  });
+
+  it.each([
+    [undefined, 'flex-start'],
+    ['self-center', 'center'],
+  ])('aligns the tag with className %s', (className, expectedAlignSelf) => {
+    render(
+      <PerpsMarginModeTag
+        marginMode="isolated"
+        testID="margin-mode"
+        className={className}
+      />,
+    );
+
+    const alignSelfValues: unknown[] = [];
+    let node = screen.getByTestId('margin-mode').parent;
+    while (node) {
+      if (typeof node.type === 'string') {
+        alignSelfValues.push(StyleSheet.flatten(node.props.style)?.alignSelf);
+      }
+      node = node.parent;
+    }
+
+    expect(alignSelfValues).toContain(expectedAlignSelf);
   });
 });

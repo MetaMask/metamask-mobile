@@ -9,8 +9,12 @@ export interface NextActivityEntryResult {
 
 /**
  * Finds a canonical Activity entry by its id in the Venue's Activity pages.
- * The Activity list reads the same query, so an entry opened from the list is
- * already cached. The id is opaque and matched exactly.
+ * `usePredictActivityDetailsItem` calls this when resolving a Predict details
+ * route, so opening details still observes the shared Activity query and may
+ * refresh it even with a warm cache. The Trade details template renders the
+ * mapped item and does not call this. A read paused offline is not treated as
+ * loading, so a cold details route does not stay blank. The id is opaque and
+ * matched exactly.
  *
  * @param venueId - The Venue the entry belongs to, or `undefined` to skip.
  * @param id - The canonical entry id, or `undefined` to skip.
@@ -21,7 +25,7 @@ export const useNextActivityEntry = (
   id: string | undefined,
 ): NextActivityEntryResult => {
   const isEnabled = venueId !== undefined && Boolean(id);
-  const { data, isPending } = useNextActivity(venueId, isEnabled);
+  const { data, isPending, fetchStatus } = useNextActivity(venueId, isEnabled);
 
   const entry = useMemo(() => {
     if (!isEnabled || !data) {
@@ -36,5 +40,8 @@ export const useNextActivityEntry = (
     return undefined;
   }, [data, id, isEnabled]);
 
-  return { entry, isLoading: isEnabled && isPending };
+  return {
+    entry,
+    isLoading: isEnabled && isPending && fetchStatus !== 'paused',
+  };
 };

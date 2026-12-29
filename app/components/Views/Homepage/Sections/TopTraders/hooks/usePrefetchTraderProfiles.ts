@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { InteractionManager } from 'react-native';
 import { useSelector } from 'react-redux';
 import ReactQueryService from '../../../../../../core/ReactQueryService';
-import { selectIsSocialV1Enabled } from '../../../../../../selectors/featureFlagController/socialV1';
+import { selectSocialLeaderboardEnabled } from '../../../../../../selectors/featureFlagController/socialLeaderboard';
 import { selectIsUnlocked } from '../../../../../../selectors/keyringController';
 import { prefetchPaginatedTraderPositions } from '../../../../../../util/social/traderPositionsPagination';
 import { prefetchTraderProfileData } from '../../../../../../util/social/traderProfileQueries';
@@ -36,7 +36,7 @@ export const usePrefetchTraderProfiles = (
   options: UsePrefetchTraderProfilesOptions,
 ) => {
   const isUnlocked = useSelector(selectIsUnlocked);
-  const isSocialV1 = useSelector(selectIsSocialV1Enabled);
+  const isSocialV1 = useSelector(selectSocialLeaderboardEnabled);
   const isSocialV1Ref = useRef(isSocialV1);
   isSocialV1Ref.current = isSocialV1;
   const previouslyVisibleRef = useRef<string[]>([]);

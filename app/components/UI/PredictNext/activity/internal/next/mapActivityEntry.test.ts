@@ -64,21 +64,50 @@ describe('mapActivityEntry', () => {
         },
         eventTitle: 'Kansas City at Buffalo',
         icon: 'https://example.com/kc-buf.png',
+        outcomeLabel: 'Kansas City',
+        marketQuestion: 'Kansas City to win?',
+        side: 'yes',
+        price: '0.61',
+        shares: '10',
+        realizedPnl: '0.27',
       },
     });
   });
 
-  it('maps a buy to a placed prediction debit', () => {
+  it('maps a buy to a placed prediction debit and leaves sell PnL absent', () => {
     const item = map({
       ...sell,
       action: 'buy',
       realizedPnl: undefined,
-    } as PredictTradeEntry);
+    });
 
     expect(item.type).toBe('predictionPlaced');
     expect(item.data).toMatchObject({
       token: { amount: '5.93', direction: 'out' },
+      outcomeLabel: 'Kansas City',
+      marketQuestion: 'Kansas City to win?',
+      side: 'yes',
+      price: '0.61',
+      shares: '10',
     });
+    expect(item.data).not.toHaveProperty('realizedPnl', expect.anything());
+  });
+
+  it('maps a Trade without context and leaves the Outcome label off the item', () => {
+    const item = map({
+      ...sell,
+      context: undefined,
+      realizedPnl: undefined,
+    });
+
+    expect(item.data).toMatchObject({
+      side: 'yes',
+      price: '0.61',
+      shares: '10',
+      eventTitle: undefined,
+      marketQuestion: undefined,
+    });
+    expect(item.data).not.toHaveProperty('outcomeLabel', expect.anything());
   });
 
   it('maps a Settlement with its typed extras, and no context', () => {
@@ -112,7 +141,7 @@ describe('mapActivityEntry', () => {
       ...settlement,
       realizedPnl: undefined,
       context,
-    } as PredictSettlementEntry);
+    });
 
     expect(item.data).toMatchObject({
       outcomeLabel: 'Kansas City',

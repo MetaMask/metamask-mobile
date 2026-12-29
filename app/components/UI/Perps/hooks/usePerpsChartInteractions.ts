@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { CandlePeriod, PERPS_CONSTANTS } from '@metamask/perps-controller';
 import {
@@ -8,24 +8,41 @@ import {
 import { setPerpsChartPreferredCandlePeriod } from '../../../../actions/settings';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import Logger from '../../../../util/Logger';
-import type { PerpsChartAnalyticsProperties } from '../utils/chartAnalytics';
+import {
+  getPerpsChartAnalyticsProperties,
+  PERPS_CONFIGURED_CHART_LIBRARY,
+} from '../utils/chartAnalytics';
 import { usePerpsEventTracking } from './usePerpsEventTracking';
 
 interface UsePerpsChartInteractionsOptions {
   asset?: string;
-  chartAnalyticsProperties: PerpsChartAnalyticsProperties;
+  /** Resets the chart library back to the configured one when it changes. */
+  resetKey: string;
   chartErrorMessage: string;
-  isAdvancedChartEnabled: boolean;
-  onAdvancedChartError: () => void;
 }
 
 export const usePerpsChartInteractions = ({
   asset,
-  chartAnalyticsProperties,
+  resetKey,
   chartErrorMessage,
-  isAdvancedChartEnabled,
-  onAdvancedChartError,
 }: UsePerpsChartInteractionsOptions) => {
+  const configuredChartLibrary = PERPS_CONFIGURED_CHART_LIBRARY;
+  const [effectiveChartLibrary, setEffectiveChartLibrary] = useState(
+    configuredChartLibrary,
+  );
+  const chartAnalyticsProperties = useMemo(
+    () => getPerpsChartAnalyticsProperties(effectiveChartLibrary),
+    [effectiveChartLibrary],
+  );
+
+  useEffect(() => {
+    setEffectiveChartLibrary(configuredChartLibrary);
+  }, [configuredChartLibrary, resetKey]);
+
+  const resetChartLibrary = useCallback(() => {
+    setEffectiveChartLibrary(configuredChartLibrary);
+  }, [configuredChartLibrary]);
+
   const dispatch = useDispatch();
   const { track } = usePerpsEventTracking();
 
@@ -64,22 +81,17 @@ export const usePerpsChartInteractions = ({
         ...chartAnalyticsProperties,
       });
 
-      if (isAdvancedChartEnabled) {
-        onAdvancedChartError();
-      }
+      // Fall back to the Lightweight chart after an Advanced chart failure.
+      setEffectiveChartLibrary(PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT);
     },
-    [
-      asset,
-      chartAnalyticsProperties,
-      chartErrorMessage,
-      isAdvancedChartEnabled,
-      onAdvancedChartError,
-      track,
-    ],
+    [asset, chartAnalyticsProperties, chartErrorMessage, track],
   );
 
   return {
+    effectiveChartLibrary,
+    chartAnalyticsProperties,
     handleCandlePeriodChange,
     handleChartError,
+    resetChartLibrary,
   };
 };

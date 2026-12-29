@@ -5,7 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
 import { navigateWithDetails } from '../../../../../../util/navigation/navUtils';
 import { useSelector } from 'react-redux';
-import { OrderOrderTypeEnum } from '@consensys/on-ramp-sdk/dist/API';
+import { OrderOrderTypeEnum } from '@metamask/money-mvmt-sdk';
 
 import { createOrderDetailsNavDetails } from '../OrderDetails/OrderDetails';
 import { createRampsOrderDetailsNavDetails } from '../../../Views/OrderDetails';
@@ -34,10 +34,7 @@ import {
   type DisplayOrder,
 } from '../../../utils/displayOrder';
 import { toDateFormat } from '../../../../../../util/date';
-import {
-  addCurrencySymbol,
-  renderFiat,
-} from '../../../../../../util/number/bigint';
+import { useFormatters } from '../../../../../hooks/useFormatters';
 import Text, {
   TextColor,
   TextVariant,
@@ -123,6 +120,7 @@ function DisplayOrderListItem({
     item.orderType,
   );
   const typeSlug = getOrderTypeSlug(item.orderType);
+  const { formatCurrency } = useFormatters();
 
   const title = item.providerName
     ? `${item.providerName}: ${strings(
@@ -164,12 +162,10 @@ function DisplayOrderListItem({
           variant={TextVariant.BodySM}
           color={TextColor.Alternative}
         >
-          {item.fiatAmount == null
+          {item.fiatAmount == null || !item.fiatCurrencyCode
             ? '...'
-            : addCurrencySymbol(
-                renderFiat(Number(item.fiatAmount), ''),
-                item.fiatCurrencyCode,
-              )}
+            : formatCurrency(Number(item.fiatAmount), item.fiatCurrencyCode) ||
+              '...'}
         </Text>
       </ListItemColumnEnd>
     </ListItem>
@@ -309,14 +305,14 @@ function OrdersList() {
   return (
     <FlatList
       ListHeaderComponent={
-        <Box twClassName="px-4 py-2 bg-default">
+        <Box className="bg-default px-4 py-2">
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={tw.style('flex-row gap-2')}
           >
             <ButtonFilter
-              twClassName="min-w-0"
+              className="min-w-0"
               onPress={() => setCurrentFilter('ALL')}
               isActive={currentFilter === 'ALL'}
               size={ButtonBaseSize.Md}
@@ -325,7 +321,7 @@ function OrdersList() {
               {strings('fiat_on_ramp_aggregator.All')}
             </ButtonFilter>
             <ButtonFilter
-              twClassName="min-w-0"
+              className="min-w-0"
               onPress={() => setCurrentFilter('PURCHASE')}
               isActive={currentFilter === 'PURCHASE'}
               size={ButtonBaseSize.Md}
@@ -334,7 +330,7 @@ function OrdersList() {
               {strings('fiat_on_ramp_aggregator.Purchased')}
             </ButtonFilter>
             <ButtonFilter
-              twClassName="min-w-0"
+              className="min-w-0"
               onPress={() => setCurrentFilter('SELL')}
               isActive={currentFilter === 'SELL'}
               size={ButtonBaseSize.Md}
@@ -349,7 +345,7 @@ function OrdersList() {
       renderItem={renderItem}
       keyExtractor={(item) => `${item.source}-${item.id}`}
       ListEmptyComponent={
-        <Box twClassName="w-full items-center py-10">
+        <Box className="w-full items-center py-10">
           <TabEmptyState
             description={
               currentFilter === 'ALL'

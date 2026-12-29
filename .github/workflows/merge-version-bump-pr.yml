@@ -2,6 +2,7 @@ name: Merge Version Bump PR
 
 on:
   # Trigger the workflow when a comment is created on an issue or pull request
+  # zizmor: ignore[dangerous-triggers] only MEMBER/OWNER commenters; no checkout, so PR code never runs; merge-approved-pr enforces the head/base branch pattern
   issue_comment:
     types: [created]
 

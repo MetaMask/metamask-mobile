@@ -11,6 +11,9 @@ import { SwapsFeatureIdProvider } from '../../providers/SwapsFeatureIdProvider';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import Engine from '../../../../../core/Engine';
+import { playSelection } from '../../../../../util/haptics';
+
+jest.mock('../../../../../util/haptics');
 
 jest.mock('../../../../../core/Engine', () => ({
   __esModule: true,
@@ -69,6 +72,7 @@ describe('GaslessQuickPickOptions', () => {
       ...actualUseAnalytics(),
       trackEvent: jest.fn(),
     }));
+    jest.mocked(playSelection).mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -204,6 +208,7 @@ describe('GaslessQuickPickOptions', () => {
       });
 
       expect(mockOnMaxPress).toHaveBeenCalledTimes(1);
+      expect(playSelection).not.toHaveBeenCalled();
     });
   });
 
@@ -376,6 +381,7 @@ describe('GaslessQuickPickOptions', () => {
       });
 
       expect(mockOnAmountSelect).toHaveBeenCalledWith('75.375');
+      expect(playSelection).toHaveBeenCalledTimes(3);
 
       act(() => {
         fireEvent.press(getByText('Max'));
@@ -404,6 +410,35 @@ describe('GaslessQuickPickOptions', () => {
 
       expect(mockOnAmountSelect).toHaveBeenCalledWith('90.45');
     });
+
+    it.each([
+      ['0.0000004', '0.0000001'],
+      ['5000000000000000000000', '1250000000000000000000'],
+    ])(
+      'emits a plain decimal amount for 25%% of balance %s',
+      (tokenBalance, expectedAmount) => {
+        const { getByText } = renderWithRedux(
+          <SwapsFeatureIdProvider featureId={FeatureId.UNIFIED_SWAP_BRIDGE}>
+            <GaslessQuickPickOptions
+              onAmountSelect={mockOnAmountSelect}
+              token={mockToken}
+              tokenBalance={tokenBalance}
+              onMaxPress={mockOnMaxPress}
+            />
+          </SwapsFeatureIdProvider>,
+        );
+
+        act(() => {
+          fireEvent.press(getByText('25%'));
+        });
+
+        expect(mockOnAmountSelect).toHaveBeenCalledWith(expectedAmount);
+        expect(mockTrackUnifiedSwapBridgeEvent).toHaveBeenCalledWith(
+          UnifiedSwapBridgeEventName.InputChanged,
+          expect.objectContaining({ input_value: expectedAmount }),
+        );
+      },
+    );
 
     it('tracks the amount change with the feature id of the flow rendering the presets', () => {
       mockUseShouldRenderMaxOption.mockReturnValue(true);
@@ -450,6 +485,7 @@ describe('GaslessQuickPickOptions', () => {
       });
 
       expect(mockOnAmountSelect).not.toHaveBeenCalled();
+      expect(playSelection).not.toHaveBeenCalled();
     });
   });
 });

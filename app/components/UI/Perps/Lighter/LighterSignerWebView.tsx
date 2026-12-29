@@ -176,11 +176,21 @@ export function parseLighterPageMessage(
   }
 }
 
+// TODO: Core owns the Lighter signer operation map and its result types but
+// ships no runtime result validator for clients (@metamask/perps-controller
+// 29.1.1). If it exports one, e.g. a `validateLighterSignerResult` next to
+// `LighterSignerOperationMap`, replace this client-side shape check with it.
 export function isValidLighterSignerResult(
   functionName: LighterExecutorCall['function'],
   result: unknown,
 ): boolean {
-  if (!isRecord(result) || !hasOptionalString(result, 'error')) {
+  // The page removes the venue private key from every signer result; a result
+  // that still carries one is refused rather than passed to the controller.
+  if (
+    !isRecord(result) ||
+    'prv' in result ||
+    !hasOptionalString(result, 'error')
+  ) {
     return false;
   }
   if (functionName === '_createClient') {
@@ -197,6 +207,13 @@ export function isValidLighterSignerResult(
       typeof result.deadline === 'number' &&
       Number.isFinite(result.deadline)
     );
+  }
+  if (
+    functionName === '_getTransferTransaction' ||
+    functionName === '_getApproveIntegratorTransaction'
+  ) {
+    // The plaintext to sign with the L1 account, not a signed tx.
+    return typeof result.body === 'string';
   }
   return (
     typeof result.txInfo === 'string' && hasOptionalString(result, 'txHash')

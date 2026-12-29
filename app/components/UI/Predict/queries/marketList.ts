@@ -4,6 +4,7 @@ import type {
   PredictMarketListParams,
   PredictMarketListResponse,
 } from '../types';
+import { shouldRetryPredictQuery } from './retry';
 
 export const PREDICT_MARKET_LIST_PAGE_SIZE = 20;
 
@@ -101,4 +102,5 @@ export const predictMarketListOptions = (
   getNextPageParam: (lastPage: PredictMarketListResponse) =>
     lastPage.nextCursor ?? undefined,
   staleTime: 10_000,
+  retry: shouldRetryPredictQuery,
 });

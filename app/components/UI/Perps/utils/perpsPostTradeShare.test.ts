@@ -138,6 +138,13 @@ describe('perpsPostTradeShare', () => {
         activeProvider: 'hyperliquid',
       }),
     ).toBe(false);
+    expect(
+      canBeginPerpsPostTradeShare({
+        copyTradeOrigin,
+        orderType: 'market',
+        activeProvider: 'lighter',
+      }),
+    ).toBe(false);
   });
 
   it('keeps a low-value copy-trade on the normal toast path', () => {

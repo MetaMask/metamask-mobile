@@ -13,9 +13,11 @@ import { hasTestOverrides } from '../../../../util/test/utils';
 import PerpsConnectionErrorView from '../components/PerpsConnectionErrorView';
 import {
   PERPS_CONSTANTS,
+  isAbortError,
   type ReconnectOptions,
 } from '@metamask/perps-controller';
 import Logger from '../../../../util/Logger';
+import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
 import { ensureError } from '../../../../util/errorUtils';
 
 export interface PerpsConnectionContextValue {
@@ -162,16 +164,23 @@ export const PerpsConnectionProvider: React.FC<
         source: PERPS_CONNECTION_SOURCE.PERPS_CONNECTION_PROVIDER,
       });
     } catch (err) {
-      const providerName = PerpsConnectionManager.getActiveProviderName();
-      Logger.error(ensureError(err, 'PerpsConnectionProvider.connect'), {
-        tags: {
-          feature: PERPS_CONSTANTS.FeatureName,
-          component: 'PerpsConnectionManager',
-          action: 'connection_connection',
-          ...(providerName && { provider: providerName }),
-        },
-        context: { name: 'PerpsConnectionProvider.connect', data: {} },
-      });
+      if (isAbortError(err)) {
+        // Expected when in-flight work is cancelled (teardown, reconnect, backgrounding)
+        DevLogger.log('PerpsConnectionProvider: connect aborted', {
+          error: ensureError(err, 'PerpsConnectionProvider.connect').message,
+        });
+      } else {
+        const providerName = PerpsConnectionManager.getActiveProviderName();
+        Logger.error(ensureError(err, 'PerpsConnectionProvider.connect'), {
+          tags: {
+            feature: PERPS_CONSTANTS.FeatureName,
+            component: 'PerpsConnectionManager',
+            action: 'connection_connection',
+            ...(providerName && { provider: providerName }),
+          },
+          context: { name: 'PerpsConnectionProvider.connect', data: {} },
+        });
+      }
     }
     // Always update state after connect attempt
     const state = PerpsConnectionManager.getConnectionState();

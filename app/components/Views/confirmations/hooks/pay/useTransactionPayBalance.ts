@@ -17,10 +17,14 @@ import {
 import { RootState } from '../../../../../reducers';
 import { selectPrimaryMoneyAccount } from '../../../../../selectors/moneyAccountController';
 import { selectPaymentOverrideByTransactionId } from '../../../../../selectors/transactionPayController';
+import { useLighterWithdrawableBalance } from '../../temp-lighter/useLighterWithdrawableBalance';
+import { getPerpsBalanceProvider } from '../../utils/perps-balance-asset';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 import { usePayTokenAccountBalance } from './usePayTokenAccountBalance';
+import { useTransactionPayToken } from './useTransactionPayToken';
 
 const PERPS_TOKEN_DECIMALS = 8;
+const LIGHTER_TOKEN_DECIMALS = 6;
 
 const ZERO: TransactionPayBalance = {
   balanceRaw: '0',
@@ -42,9 +46,11 @@ export interface TransactionPayBalance {
  * Resolves the correct source for every Pay flow whose balance is not the plain
  * pay-token wallet balance:
  * - Perps withdraw — HyperLiquid withdrawable balance (USDC, 1:1 USD).
+ * - Lighter perps withdraw — Lighter withdrawable balance (USDC, 1:1 USD).
  * - Money-account withdraw — mUSD + vmUSD redeemable.
  * - Predict withdraw — Polymarket balance (USDC).
  * - MoneyAccount payment override — mUSD + vmUSD redeemable.
+ * - Perps deposit paid from a Perps balance — that provider's withdrawable balance.
  * - Everything else — the selected pay-token wallet balance.
  *
  * This is the read-path counterpart to the atomic `getBalance` callback that
@@ -66,13 +72,27 @@ export function useTransactionPayBalance({
     selectPaymentOverrideByTransactionId(state, transactionId),
   );
 
+  const { payToken } = useTransactionPayToken();
   const moneyAccountBalance = useMoneyAccountPayBalance();
   const perpsBalance = usePerpsBalance();
+  const isLighterWithdraw = hasTransactionType(transactionMeta, [
+    TransactionType.perpsLighterWithdraw,
+  ]);
+  // A Perps deposit can be paid from the other Perps account's balance.
+  const perpsSourceProvider = getPerpsBalanceProvider(payToken?.assetId);
+  const lighterBalance = useLighterBalance(
+    transactionMeta?.txParams?.from,
+    isLighterWithdraw || perpsSourceProvider === 'lighter',
+  );
   const predictBalance = usePredictBalance();
   const tokenBalance = useTokenBalance();
 
   if (hasTransactionType(transactionMeta, [TransactionType.perpsWithdraw])) {
     return perpsBalance;
+  }
+
+  if (isLighterWithdraw) {
+    return lighterBalance;
   }
 
   if (hasTransactionType(transactionMeta, [TransactionType.predictWithdraw])) {
@@ -86,6 +106,14 @@ export function useTransactionPayBalance({
     paymentOverride === PaymentOverride.MoneyAccount
   ) {
     return moneyAccountBalance;
+  }
+
+  if (perpsSourceProvider === 'hyperliquid') {
+    return perpsBalance;
+  }
+
+  if (perpsSourceProvider === 'lighter') {
+    return lighterBalance;
   }
 
   return tokenBalance;
@@ -127,6 +155,23 @@ function usePerpsBalance(): TransactionPayBalance {
   // HyperLiquid balance is USDC, so USD equals the human balance 1:1.
   return {
     balanceRaw: toRaw(withdrawableBalance, PERPS_TOKEN_DECIMALS),
+    balanceUsd: new BigNumber(withdrawableBalance).toNumber(),
+  };
+}
+
+function useLighterBalance(
+  address: string | undefined,
+  enabled: boolean,
+): TransactionPayBalance {
+  const withdrawableBalance = useLighterWithdrawableBalance(address, enabled);
+
+  if (!withdrawableBalance) {
+    return ZERO;
+  }
+
+  // Lighter balance is USDC, so USD equals the human balance 1:1.
+  return {
+    balanceRaw: toRaw(withdrawableBalance, LIGHTER_TOKEN_DECIMALS),
     balanceUsd: new BigNumber(withdrawableBalance).toNumber(),
   };
 }

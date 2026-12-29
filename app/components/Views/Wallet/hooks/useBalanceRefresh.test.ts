@@ -4,7 +4,6 @@ import Engine from '../../../../core/Engine';
 import Logger from '../../../../util/Logger';
 
 let mockPopularEvmNetworks: string[] = ['0x1', '0x89'];
-const mockSelectedAccountGroupAccounts = [{ id: 'account-1' }];
 
 jest.mock('react-redux', () => ({
   useSelector: jest.fn((selector) => selector()),
@@ -19,21 +18,6 @@ jest.mock('../../../hooks/useNetworkEnablement/useNetworkEnablement', () => ({
 jest.mock('../../../../selectors/preferencesController', () => ({
   selectUseNftDetection: jest.fn(() => true),
 }));
-
-jest.mock(
-  '../../../../selectors/multichainAccounts/accountTreeController',
-  () => ({
-    // accounts.ts (transitively imported for FUNGIBLE_ASSET_TYPES) builds
-    // its own selectors from this module's other exports at import time,
-    // so keep those real and only override the one this hook uses.
-    ...jest.requireActual(
-      '../../../../selectors/multichainAccounts/accountTreeController',
-    ),
-    selectSelectedAccountGroupInternalAccounts: jest.fn(
-      () => mockSelectedAccountGroupAccounts,
-    ),
-  }),
-);
 
 jest.mock('../../../../core/Engine', () => ({
   context: {
@@ -87,20 +71,14 @@ describe('useBalanceRefresh', () => {
     expect(result.current.refreshing).toBe(false);
   });
 
-  it('calls AssetsController.getAssets with accounts and popular chain IDs', async () => {
+  it('does not call AssetsController.getAssets', async () => {
     const { result } = renderHook(() => useBalanceRefresh());
 
     await act(async () => {
       await result.current.refreshBalance();
     });
 
-    expect(Engine.context.AssetsController.getAssets).toHaveBeenCalledWith(
-      mockSelectedAccountGroupAccounts,
-      expect.objectContaining({
-        forceUpdate: true,
-        chainIds: ['eip155:1', 'eip155:137'],
-      }),
-    );
+    expect(Engine.context.AssetsController.getAssets).not.toHaveBeenCalled();
   });
 
   describe('NftDetectionController', () => {
@@ -137,7 +115,7 @@ describe('useBalanceRefresh', () => {
   it('does not log errors when individual refresh promises reject', async () => {
     const mockError = new Error('Refresh failed');
     (
-      Engine.context.AssetsController.getAssets as jest.Mock
+      Engine.context.NftDetectionController.detectNfts as jest.Mock
     ).mockRejectedValueOnce(mockError);
 
     const { result } = renderHook(() => useBalanceRefresh());
@@ -153,7 +131,9 @@ describe('useBalanceRefresh', () => {
   it('logs timeout as non-error without emitting error events', async () => {
     jest.useFakeTimers();
 
-    (Engine.context.AssetsController.getAssets as jest.Mock).mockImplementation(
+    (
+      Engine.context.NftDetectionController.detectNfts as jest.Mock
+    ).mockImplementation(
       () =>
         new Promise(() => {
           // eslint-disable-next-line @typescript-eslint/no-empty-function
@@ -179,7 +159,7 @@ describe('useBalanceRefresh', () => {
   it('logs unexpected refresh exceptions as errors', async () => {
     const unexpectedError = new Error('Unexpected refresh failure');
     (
-      Engine.context.AssetsController.getAssets as jest.Mock
+      Engine.context.NftDetectionController.detectNfts as jest.Mock
     ).mockImplementationOnce(() => {
       throw unexpectedError;
     });
@@ -193,36 +173,6 @@ describe('useBalanceRefresh', () => {
     expect(Logger.error).toHaveBeenCalledWith(
       unexpectedError,
       'Error refreshing balance',
-    );
-  });
-
-  it('calls AssetsController.getAssets only for popular EVM chain IDs', async () => {
-    mockPopularEvmNetworks = ['0x1'];
-
-    const { result } = renderHook(() => useBalanceRefresh());
-
-    await act(async () => {
-      await result.current.refreshBalance();
-    });
-
-    expect(Engine.context.AssetsController.getAssets).toHaveBeenCalledWith(
-      mockSelectedAccountGroupAccounts,
-      expect.objectContaining({ chainIds: ['eip155:1'] }),
-    );
-  });
-
-  it('calls AssetsController.getAssets with empty array when no popular chains', async () => {
-    mockPopularEvmNetworks = [];
-
-    const { result } = renderHook(() => useBalanceRefresh());
-
-    await act(async () => {
-      await result.current.refreshBalance();
-    });
-
-    expect(Engine.context.AssetsController.getAssets).toHaveBeenCalledWith(
-      mockSelectedAccountGroupAccounts,
-      expect.objectContaining({ chainIds: [] }),
     );
   });
 });

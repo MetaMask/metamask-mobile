@@ -169,6 +169,7 @@ const buildPostToFeedLink = (
       trackPostToFeedToast({
         composerEntry,
         source: prompt.analyticsSource,
+        tradeType: SocialEvent.Trade.SPOT,
         shareId,
         transactionHash,
       });
@@ -178,6 +179,7 @@ const buildPostToFeedLink = (
           chain: prompt.tradeInFlightChain,
           preview: prompt.preview,
           analyticsSource: prompt.analyticsSource,
+          postTrigger: SocialEvent.PostTrigger.FILL_TOAST,
           spotComposerEntry: composerEntry,
           shareId,
         }),

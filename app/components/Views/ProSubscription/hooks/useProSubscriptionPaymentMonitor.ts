@@ -23,11 +23,18 @@ import {
   getActivationToastOwed,
   subscribeActivationToastDebt,
 } from '../utils/activationToastDebt';
-import { isFundingSubscriptionStatus } from '../../../../util/subscription/moneyAccountPlusStatus';
+import { requestCardOrangePremiumApproval } from '../../../UI/Card/util/requestCardOrangePremiumApproval';
+import { selectCardActiveProviderId } from '../../../../selectors/cardController';
+import { selectCardOrangeEnabledByProvider } from '../../../../selectors/featureFlagController/card';
+import {
+  isConfirmedSubscriptionStatus,
+  isFundingSubscriptionStatus,
+} from '../../../../util/subscription/moneyAccountPlusStatus';
 import {
   ProvisionalPaymentTransition,
   getProvisionalSubscriptionPollIntervalMs,
   resolveProvisionalPaymentTransition,
+  type PaymentFailedSheetTransition,
 } from '../utils/proSubscriptionPaymentStatus';
 import { useProSubscriptionPaymentToasts } from './useProSubscriptionPaymentToasts';
 
@@ -53,22 +60,24 @@ const UNSEEN_STATUS = Symbol('unseen-subscription-status');
  * While that checkout is still funding, subscriptions refresh faster than
  * the five-minute access poll. The interval follows the device and network
  * tiers in `getProvisionalSubscriptionPollIntervalMs`. No usable network
- * skips this extra poll. The query stays gated on sign-in and unlock, same
- * as `useSubscriptions`.
+ * skips this extra poll. The query and the Orange admission request stay
+ * gated on sign-in and unlock, same as `useSubscriptions`.
  *
- * @returns Whether the payment-failed sheet is open, and how to close it.
+ * @returns The open sheet's transition, if any, and how to close it.
  */
 export function useProSubscriptionPaymentMonitor(): {
-  isPaymentFailedSheetOpen: boolean;
+  paymentFailedSheetTransition: PaymentFailedSheetTransition | null;
   closePaymentFailedSheet: () => void;
 } {
   const subscription = useSelector(selectMoneyAccountPlusSubscription);
+  const activeProviderId = useSelector(selectCardActiveProviderId);
+  const cardOrangeByProvider = useSelector(selectCardOrangeEnabledByProvider);
   const isSignedIn = useSelector(selectIsSignedIn);
   const isUnlocked = Boolean(useSelector(selectIsUnlocked));
   const { showActiveToast, dismissPaymentToast } =
     useProSubscriptionPaymentToasts();
-  const [isPaymentFailedSheetOpen, setIsPaymentFailedSheetOpen] =
-    useState(false);
+  const [paymentFailedSheetTransition, setPaymentFailedSheetTransition] =
+    useState<PaymentFailedSheetTransition | null>(null);
   const [sawProvisionalCheckout, setSawProvisionalCheckout] = useState(false);
   const hardwareTier = getHardwareTier();
   const networkTier = useNetworkTier();
@@ -85,6 +94,7 @@ export function useProSubscriptionPaymentMonitor(): {
   const isCheckoutInFlight =
     isProvisional ||
     (status === SUBSCRIPTION_STATUSES.awaitingFunds && ownsCheckout);
+  const isSessionActive = isSignedIn && isUnlocked;
   const pollInterval = getProvisionalSubscriptionPollIntervalMs(
     hardwareTier,
     networkTier,
@@ -94,14 +104,13 @@ export function useProSubscriptionPaymentMonitor(): {
   >(UNSEEN_STATUS);
 
   const closePaymentFailedSheet = useCallback(() => {
-    setIsPaymentFailedSheetOpen(false);
+    setPaymentFailedSheetTransition(null);
   }, []);
 
   useQuery({
     queryKey: SUBSCRIPTIONS_QUERY_KEY,
     queryFn: () => Engine.context.SubscriptionController.getSubscriptions(),
-    enabled:
-      isCheckoutInFlight && pollInterval !== false && isSignedIn && isUnlocked,
+    enabled: isCheckoutInFlight && pollInterval !== false && isSessionActive,
     refetchInterval: pollInterval === false ? false : pollInterval,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -135,22 +144,47 @@ export function useProSubscriptionPaymentMonitor(): {
     }
 
     if (
-      transition === ProvisionalPaymentTransition.Failed &&
-      observedThisCheckout
+      observedThisCheckout &&
+      (transition === ProvisionalPaymentTransition.Failed ||
+        transition === ProvisionalPaymentTransition.Ended)
     ) {
       clearActivationToastDebt();
       dismissPaymentToast();
-      setIsPaymentFailedSheetOpen(true);
+      setPaymentFailedSheetTransition(transition);
+    } else if (
+      paymentFailedSheetTransition === ProvisionalPaymentTransition.Failed &&
+      transition === ProvisionalPaymentTransition.Ended
+    ) {
+      setPaymentFailedSheetTransition(transition);
     }
   }, [
     activationToastOwed,
     dismissPaymentToast,
     isProvisional,
     ownsCheckout,
+    paymentFailedSheetTransition,
     sawProvisionalCheckout,
     showActiveToast,
     status,
   ]);
 
-  return { isPaymentFailedSheetOpen, closePaymentFailedSheet };
+  const cardOrangeOpen = Boolean(
+    activeProviderId && cardOrangeByProvider?.[activeProviderId],
+  );
+
+  useEffect(() => {
+    if (
+      !isSessionActive ||
+      !cardOrangeOpen ||
+      !isConfirmedSubscriptionStatus(status)
+    ) {
+      return;
+    }
+    requestCardOrangePremiumApproval({
+      subscriptionId: subscription?.id,
+      status,
+    });
+  }, [cardOrangeOpen, isSessionActive, status, subscription?.id]);
+
+  return { paymentFailedSheetTransition, closePaymentFailedSheet };
 }

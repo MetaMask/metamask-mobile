@@ -1,5 +1,6 @@
 import I18n from '../../../../../../locales/i18n';
 import { getIntlDateTimeFormatter } from '../../../../../util/intl';
+import { formatPrice } from '../../utils/format';
 import {
   PredictGameStatus,
   PredictMarketGame,
@@ -56,11 +57,8 @@ export const formatScheduledTime = (startTime: string): string => {
 };
 
 export const getPayoutDisplay = (price: number): string => {
-  if (price <= 0 || price >= 1) {
-    return `$${BET_AMOUNT.toFixed(2)}`;
-  }
-
-  return `$${(BET_AMOUNT / price).toFixed(2)}`;
+  const payout = price <= 0 || price >= 1 ? BET_AMOUNT : BET_AMOUNT / price;
+  return formatPrice(payout, { minimumDecimals: 2 });
 };
 
 export const calculateTotalVolume = (outcomes: PredictOutcome[]): number =>

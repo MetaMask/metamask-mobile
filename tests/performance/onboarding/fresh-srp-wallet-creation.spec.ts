@@ -68,18 +68,17 @@ const POST_ONBOARDING_DESTINATION_LABELS: Record<
   PostOnboardingDestination,
   string
 > = {
-  'interest-questionnaire': 'onboarding interest questionnaire',
-  'push-notification': 'push notification sheet',
-  'push-notification-existing-user': 'personalized alerts sheet',
-  wallet: 'usable wallet',
+  'interest-questionnaire': 'Interest questionnaire',
+  'push-notification': 'Push notification sheet',
+  'push-notification-existing-user': 'Personalized alerts sheet',
+  wallet: 'Wallet home',
 };
 
 const POST_ONBOARDING_SOURCE_LABELS: Record<PostOnboardingSource, string> = {
-  metametrics: '"Agree" on MetaMetrics',
-  'interest-questionnaire': '"Skip" on the onboarding interest questionnaire',
-  'push-notification': '"Not now" on the push notification sheet',
-  'push-notification-existing-user':
-    '"Not now" on the personalized alerts sheet',
+  metametrics: 'MetaMetrics agree tap',
+  'interest-questionnaire': 'Questionnaire skip tap',
+  'push-notification': 'Push prompt skip tap',
+  'push-notification-existing-user': 'Alerts prompt skip tap',
 };
 
 // 0ms implicit wait: non-existent elements return immediately (just Appium RTT)
@@ -345,25 +344,25 @@ perfTest.describe(`${Performance} ${System} ${PerformanceOnboarding}`, () => {
       // These are conservative initial guardrails to calibrate against CI
       // performance baselines once this coverage is running consistently.
       const onboardingSheetTimer = new TimerHelper(
-        'Time since the user taps "Create a new wallet" until the onboarding sheet is visible',
+        'Create wallet tap → Onboarding sheet',
         // Measured 0.8–1.0s.
         { ios: 1_200, android: 2_000 },
         currentDeviceDetails.platform,
       );
       const passwordScreenTimer = new TimerHelper(
-        'Time since the user selects SRP wallet creation until the password fields are visible',
+        'Create SRP tap → Password screen',
         // Measured 0.4–0.6s.
         { ios: 1_000, android: 2_000 },
         currentDeviceDetails.platform,
       );
       const walletCreationTimer = new TimerHelper(
-        'Time since the user taps "Create Password" until the wallet backup screen is visible',
+        'Create password → Backup screen',
         // Measured 1.6–1.8s.
         { ios: 2_500, android: 3_000 },
         currentDeviceDetails.platform,
       );
       const backupSkipTimer = new TimerHelper(
-        'Time since the user taps "Remind me later" until the MetaMetrics screen is visible',
+        'Remind me later tap → MetaMetrics screen',
         // Measured 0.4–0.8s.
         { ios: 1_200, android: 2_500 },
         currentDeviceDetails.platform,
@@ -434,7 +433,7 @@ perfTest.describe(`${Performance} ${System} ${PerformanceOnboarding}`, () => {
           await closePredictModal({ timeoutMs: 1_000 });
 
           transitionTimer.changeName(
-            `Time since the user taps ${POST_ONBOARDING_SOURCE_LABELS[source]} until ${POST_ONBOARDING_DESTINATION_LABELS[destination]} is visible`,
+            `${POST_ONBOARDING_SOURCE_LABELS[source]} → ${POST_ONBOARDING_DESTINATION_LABELS[destination]}`,
           );
           postOnboardingTimers.push(transitionTimer);
 

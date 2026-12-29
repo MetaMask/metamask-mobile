@@ -94,6 +94,7 @@ describe('actionButtonTracking', () => {
       expect(ActionLocation.ASSET_DETAILS).toBe('asset details');
       expect(ActionLocation.NAVBAR).toBe('navbar');
       expect(ActionLocation.ONBOARDING_CHECKLIST).toBe('onboarding_checklist');
+      expect(ActionLocation.HOME_FUNDING_SHEET).toBe('home_funding_sheet');
     });
 
     it('covers all location types', () => {
@@ -103,6 +104,7 @@ describe('actionButtonTracking', () => {
         'asset details',
         'navbar',
         'onboarding_checklist',
+        'home_funding_sheet',
       ];
 
       // When: checking enum values
@@ -112,7 +114,7 @@ describe('actionButtonTracking', () => {
       expect(actualLocations).toEqual(
         expect.arrayContaining(expectedLocations),
       );
-      expect(actualLocations).toHaveLength(4);
+      expect(actualLocations).toHaveLength(5);
     });
   });
 

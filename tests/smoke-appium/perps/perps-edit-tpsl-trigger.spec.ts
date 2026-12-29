@@ -92,7 +92,7 @@ appiumTest.describe(SmokePerps('Perps Pro - Edit TP/SL trigger'), () => {
             PERPS_SMOKE_MARKET_SYMBOL,
             '2250.00',
             () =>
-              PerpsProMarketView.expectPositionRowNotVisible(
+              PerpsProMarketView.expectPositionRowGone(
                 PERPS_SMOKE_MARKET_SYMBOL,
               ),
             {

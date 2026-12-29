@@ -13,6 +13,7 @@ import {
   MOCK_STAKED_ETH_MAINNET_ASSET,
 } from '../../__mocks__/stakeMockData';
 import StakingBalance from './StakingBalance';
+import { END_OF_SERVICE_BANNER_TEST_IDS } from './StakingBanners/EndOfServiceBanner/EndOfServiceBanner';
 import { GLASS_SURFACE_SHEEN_TEST_ID } from '../../../../../component-library/components-temp/BoxGlass';
 
 // The glass test needs the OS to draw glass, which Jest can't.
@@ -462,5 +463,43 @@ describe('StakingBalance', () => {
     expect(
       queryAllByTestId(GLASS_SURFACE_SHEEN_TEST_ID).length,
     ).toBeGreaterThan(0);
+  });
+
+  it('renders the end-of-service warning banner when user has staked ETH to unstake', () => {
+    const { getByTestId, getByText } = renderWithProvider(
+      <StakingBalance asset={MOCK_STAKED_ETH_MAINNET_ASSET} />,
+      { state: mockInitialState },
+    );
+
+    expect(
+      getByTestId(END_OF_SERVICE_BANNER_TEST_IDS.BANNER),
+    ).toBeOnTheScreen();
+    expect(
+      getByText(strings('stake.end_of_service_banner.description')),
+    ).toBeOnTheScreen();
+    expect(
+      getByText(strings('stake.end_of_service_banner.cta')),
+    ).toBeOnTheScreen();
+  });
+
+  it('does not render the end-of-service warning banner when user has no ETH to unstake', () => {
+    (usePooledStakes as jest.Mock).mockReturnValue({
+      pooledStakesData: {
+        ...mockPooledStakeData,
+        assets: '0',
+        exitRequests: [],
+      },
+      exchangeRate: mockExchangeRate,
+      hasStakedPositions: false,
+      hasEthToUnstake: false,
+      isLoadingPooledStakesData: false,
+    });
+
+    const { queryByTestId } = renderWithProvider(
+      <StakingBalance asset={MOCK_ETH_MAINNET_ASSET} />,
+      { state: mockInitialState },
+    );
+
+    expect(queryByTestId(END_OF_SERVICE_BANNER_TEST_IDS.BANNER)).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 import { defaultBridgeControllerState } from './bridgeControllerState';
 import { initialRecurringState } from '../utils/recurringSchedule';
-import { CaipAssetId, Hex } from '@metamask/utils';
+import { CaipAssetId } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import {
   SolScope,
   EthScope,
@@ -20,6 +21,7 @@ import { AccountTreeControllerState } from '@metamask/account-tree-controller';
 import type { RootState } from '../../../../reducers';
 
 jest.mock('../../../../util/remoteFeatureFlag', () => ({
+  ...jest.requireActual('../../../../util/remoteFeatureFlag'),
   hasMinimumRequiredVersion: jest.fn().mockReturnValue(true),
   validatedVersionGatedFeatureFlag: jest.fn(),
 }));
@@ -75,6 +77,7 @@ export const bridgeTestState = {
   engine: {
     backgroundState: {
       RemoteFeatureFlagController: {
+        cacheTimestamp: 1,
         remoteFeatureFlags: {
           bridgeConfig: {
             minimumVersion: '0.0.0',
@@ -166,6 +169,10 @@ export const bridgeTestState = {
         },
       },
       BridgeController: defaultBridgeControllerState,
+      MoneyAccountController: {
+        moneyAccounts: {},
+        defaultMoneyAccountId: null,
+      },
       TokenBalancesController: {
         tokenBalances: {
           [evmAccountAddress]: {
@@ -1008,6 +1015,7 @@ export const bridgeTestState = {
     isSelectingToken: false,
     tokenSelectorNetworkFilter: undefined,
     recurring: initialRecurringState,
+    recurringPriceTolerance: undefined,
     limitOrderCostTolerance: undefined,
     limitOrderExpirationMinutes: undefined,
     limitOrderMarketComparison: undefined,

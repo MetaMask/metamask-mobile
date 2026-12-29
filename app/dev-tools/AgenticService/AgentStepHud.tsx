@@ -161,7 +161,7 @@ const AgentStepHudInner = () => {
         : styles.badgeTextRunning;
 
   const content = (
-    <View style={containerStyle} pointerEvents="none">
+    <View testID="agent-step-hud" style={containerStyle} pointerEvents="none">
       <Text style={styles.line}>
         <Text style={[styles.badgeText, badgeTextStyle]}>{badge}</Text>
         {intent ? `  ${intent}` : ''}

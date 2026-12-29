@@ -1,19 +1,11 @@
-import React, {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import {
   useNavigation,
-  useIsFocused,
   useRoute,
   type NavigationProp,
   type RouteProp,
 } from '@react-navigation/native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { View } from 'react-native';
 import { useSelector } from 'react-redux';
 import {
   SafeAreaView,
@@ -26,9 +18,6 @@ import PerpsOutreachBanner from '../../components/PerpsOutreachBanner';
 import { usePerpsOutreachCampaign } from '../../hooks/usePerpsOutreachCampaign';
 import { usePerpsProModeEnabled } from './usePerpsProModeEnabled';
 import type { PerpsStackParamList } from '../../types/navigation';
-import { usePerpsProvider } from '../../hooks/usePerpsProvider';
-import PerpsLoader from '../../components/PerpsLoader';
-import PerpsConnectionErrorView from '../../components/PerpsConnectionErrorView';
 import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
 
 const SAFE_AREA_EDGES: Edge[] = ['top', 'bottom', 'left', 'right'];
@@ -73,8 +62,6 @@ function resolveGenerationTrigger(
 const PerpsMarketDetailsRouter: React.FC = () => {
   const tw = useTailwind();
   const isProModeEnabled = usePerpsProModeEnabled();
-  const isFocused = useIsFocused();
-  const { activeProvider, switchProvider } = usePerpsProvider();
   const { campaign: outreachCampaign } = usePerpsOutreachCampaign();
   const isBrandRefresh = useSelector(selectPerpsBrandRefreshEnabled) === true;
   const safeAreaInsets = useSafeAreaInsets();
@@ -89,48 +76,6 @@ const PerpsMarketDetailsRouter: React.FC = () => {
   const navigation =
     useNavigation<NavigationProp<PerpsStackParamList, 'PerpsMarketDetails'>>();
   const symbol = route.params?.market?.symbol;
-  const providerId = route.params?.market?.providerId;
-  const requiresVenueSwitch =
-    isProModeEnabled &&
-    providerId !== undefined &&
-    activeProvider !== providerId;
-  const [venueSwitch, setVenueSwitch] = useState<
-    'idle' | 'pending' | 'ready' | 'failed'
-  >('idle');
-  const isVenueReady =
-    !isProModeEnabled ||
-    (!requiresVenueSwitch &&
-      venueSwitch !== 'pending' &&
-      venueSwitch !== 'failed');
-  const requestedProviderRef = useRef<typeof providerId>(undefined);
-  const selectVenue = useCallback(() => {
-    if (!providerId) return;
-    requestedProviderRef.current = providerId;
-    setVenueSwitch('pending');
-    switchProvider(providerId).then(
-      (result) => setVenueSwitch(result.success ? 'ready' : 'failed'),
-      () => setVenueSwitch('failed'),
-    );
-  }, [providerId, switchProvider]);
-  useEffect(() => {
-    if (
-      (!isProModeEnabled && venueSwitch === 'failed') ||
-      (venueSwitch === 'ready' && !requiresVenueSwitch) ||
-      ((venueSwitch === 'ready' || venueSwitch === 'failed') &&
-        requestedProviderRef.current !== providerId)
-    ) {
-      setVenueSwitch('idle');
-    } else if (requiresVenueSwitch && isFocused && venueSwitch === 'idle') {
-      selectVenue();
-    }
-  }, [
-    isFocused,
-    isProModeEnabled,
-    providerId,
-    requiresVenueSwitch,
-    selectVenue,
-    venueSwitch,
-  ]);
   const mode = isProModeEnabled ? 'pro' : 'lite';
   const previousIdentityRef = useRef<
     { symbol?: string; mode: string } | undefined
@@ -148,13 +93,12 @@ const PerpsMarketDetailsRouter: React.FC = () => {
   );
 
   useLayoutEffect(() => {
-    if (!isVenueReady) return;
     previousIdentityRef.current = { symbol, mode };
     consumedExplicitTriggerRef.current = true;
     if (explicitGenerationTrigger) {
       navigation.setParams({ detailGenerationTrigger: undefined });
     }
-  }, [explicitGenerationTrigger, isVenueReady, mode, navigation, symbol]);
+  }, [explicitGenerationTrigger, mode, navigation, symbol]);
 
   return (
     <>
@@ -169,22 +113,7 @@ const PerpsMarketDetailsRouter: React.FC = () => {
               : SAFE_AREA_EDGES
         }
       >
-        {isProModeEnabled && venueSwitch === 'failed' ? (
-          <View
-            style={tw.style('flex-1', {
-              paddingTop: edgeInsets?.top,
-              paddingBottom: edgeInsets?.bottom,
-            })}
-          >
-            <PerpsConnectionErrorView
-              error="Unable to select the market's trading provider"
-              onRetry={selectVenue}
-              showBackButton
-            />
-          </View>
-        ) : !isVenueReady ? (
-          <PerpsLoader />
-        ) : isProModeEnabled ? (
+        {isProModeEnabled ? (
           <PerpsProMarketView
             generationTrigger={generationTrigger}
             edgeInsets={edgeInsets}

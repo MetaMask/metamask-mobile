@@ -21,6 +21,8 @@ export interface EventMarketLayoutSectionHeaderProps {
   /** Identifies the section's UI state; unique across tabs. */
   stateKey: string;
   section: MarketLayoutSection;
+  /** The Event's Sport id, for titles a Sport names its own way. */
+  sportId?: string;
   /** Sections after the first get a divider above them. */
   showDivider: boolean;
   open: boolean;
@@ -39,6 +41,7 @@ export const EventMarketLayoutSectionHeader = React.memo(
   ({
     stateKey,
     section,
+    sportId,
     showDivider,
     open,
     onToggle,
@@ -49,9 +52,9 @@ export const EventMarketLayoutSectionHeader = React.memo(
       () =>
         section.periods.map((period) => ({
           key: periodKeyOf(period),
-          label: getMarketLayoutPeriodTitle(period.key),
+          label: getMarketLayoutPeriodTitle(period.key, sportId),
         })),
-      [section.periods],
+      [section.periods, sportId],
     );
     const volume = formatVolume(section.volume);
     const handleToggle = useCallback(
@@ -66,18 +69,18 @@ export const EventMarketLayoutSectionHeader = React.memo(
     return (
       // Full width: the list pads its rows, the header pads its own content.
       <Box
-        twClassName="-mx-4"
+        className="-mx-4"
         testID={EventMarketLayoutSectionTestIds.section(section.key)}
       >
         {showDivider ? <SectionDivider /> : null}
         <EventMarketSection
-          title={getMarketLayoutTitle(section.key)}
+          title={getMarketLayoutTitle(section.key, sportId)}
           volume={volume === undefined ? undefined : `$${volume}`}
           open={open}
           onToggle={handleToggle}
         >
           {chips.length > 1 ? (
-            <Box twClassName="px-4">
+            <Box className="px-4">
               <EventMarketPeriodChips
                 items={chips}
                 selectedKey={selectedPeriodKey}

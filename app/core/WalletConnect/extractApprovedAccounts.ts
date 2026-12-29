@@ -1,5 +1,5 @@
 import { Caveat, ValidPermission } from '@metamask/permission-controller';
-import { Json } from '@metamask/utils';
+import { Json } from '@metamask/type-utils';
 
 export const extractApprovedAccounts = (
   accountPermission: // TODO: Replace "any" with type

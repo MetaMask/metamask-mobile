@@ -3,10 +3,12 @@ import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 
 import { Hex } from '@metamask/utils';
+import type { PerpsProviderType } from '@metamask/perps-controller';
 import { CHAIN_IDS, TransactionType } from '@metamask/transaction-controller';
 import { ORIGIN_METAMASK } from '@metamask/controller-utils';
 import { useSelector } from 'react-redux';
 import { addTransactionBatch } from '../../../../util/transaction-controller';
+import { isPerpsVenueId } from '../constants/venueIds';
 import { selectDefaultEndpointByChainId } from '../../../../selectors/networkController';
 import { selectSelectedInternalAccountByScope } from '../../../../selectors/multichainAccounts/accounts';
 import { generateTransferData } from '../../../../util/transactions';
@@ -47,10 +49,15 @@ export function usePerpsWithdrawConfirmation() {
   }) as Hex;
 
   const withdrawWithConfirmation = useCallback(
-    async function runWithdrawWithConfirmation() {
+    async function runWithdrawWithConfirmation(providerId?: PerpsProviderType) {
+      const transactionType =
+        providerId === 'lighter'
+          ? TransactionType.perpsLighterWithdraw
+          : TransactionType.perpsWithdraw;
       navigateToConfirmation({
         loader: ConfirmationLoader.CustomAmount,
         stack: Routes.PERPS.ROOT,
+        ...(isPerpsVenueId(providerId) ? { perpsProvider: providerId } : {}),
       });
 
       try {
@@ -68,7 +75,7 @@ export function usePerpsWithdrawConfirmation() {
                 to: ARBITRUM_USDC.address,
                 data: transferData,
               },
-              type: TransactionType.perpsWithdraw,
+              type: transactionType,
             },
           ],
         });
@@ -85,7 +92,8 @@ export function usePerpsWithdrawConfirmation() {
         navigation.goBack();
         showToast(
           PerpsToastOptions.accountManagement.withdrawal.withdrawalStartFailed(
-            () => runWithdrawWithConfirmation().catch(() => undefined),
+            () =>
+              runWithdrawWithConfirmation(providerId).catch(() => undefined),
           ),
         );
         throw errorObj;

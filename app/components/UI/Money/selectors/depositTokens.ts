@@ -1,12 +1,15 @@
 import type { Asset } from '@metamask/assets-controllers';
 import { TransactionType } from '@metamask/transaction-controller';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import {
   getBlockedTokensForTransactionType,
   isTokenBlocked,
 } from '../../../Views/confirmations/utils/transaction-pay';
 import { selectAssetsBySelectedAccountGroup } from '../../../../selectors/assets/assets-list';
-import { selectMetaMaskPayTokensFlags } from '../../../../selectors/featureFlagController/confirmations';
+import {
+  getPreferredTokenOverride,
+  selectMetaMaskPayTokensFlags,
+} from '../../../../selectors/featureFlagController/confirmations';
 import { createDeepEqualSelector } from '../../../../selectors/util';
 import { selectMoneyDepositMinBalance } from './featureFlags';
 
@@ -79,6 +82,15 @@ export const selectMoneyDepositBlockedTokens = createDeepEqualSelector(
     ),
 );
 
+export const selectMoneyDepositPayTokens = createDeepEqualSelector(
+  [selectMetaMaskPayTokensFlags],
+  (payTokenFlags) =>
+    getPreferredTokenOverride(
+      payTokenFlags.preferredTokens,
+      TransactionType.moneyAccountDeposit,
+    ),
+);
+
 export const selectMoneyDepositAssetsMeetingMinimumBalance =
   createDeepEqualSelector(
     [
@@ -99,4 +111,10 @@ export const selectMoneyDepositAssetsMeetingMinimumBalance =
           (first, second) =>
             (second.fiat?.balance ?? 0) - (first.fiat?.balance ?? 0),
         ),
+  );
+
+export const selectHasMoneyDepositAssetsMeetingMinimumBalance =
+  createDeepEqualSelector(
+    [selectMoneyDepositAssetsMeetingMinimumBalance],
+    (assets) => assets.length > 0,
   );

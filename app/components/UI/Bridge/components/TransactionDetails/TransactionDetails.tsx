@@ -64,6 +64,7 @@ import { Transaction } from '@metamask/keyring-api';
 import { getMultichainTxFees } from '../../../../hooks/useMultichainTransactionDisplay/useMultichainTransactionDisplay';
 import { useMultichainBlockExplorerTxUrl } from '../../hooks/useMultichainBlockExplorerTxUrl';
 import { toDateFormat } from '../../../../../util/date';
+import { useFormatters } from '../../../../hooks/useFormatters';
 import TagColored, {
   TagColor,
 } from '../../../../../component-library/components-temp/TagColored';
@@ -128,6 +129,7 @@ export const BridgeTransactionDetails = (
   const dispatch = useDispatch();
   const tw = useTailwind();
   const { trackEvent, createEventBuilder } = useAnalytics();
+  const { formatCurrency } = useFormatters();
 
   const evmTxMeta = props.route.params.evmTxMeta;
   const multiChainTx = props.route.params.multiChainTx;
@@ -320,7 +322,7 @@ export const BridgeTransactionDetails = (
       : undefined;
   const totalAmountText =
     totalAmountUsd !== undefined && Number.isFinite(totalAmountUsd)
-      ? `$${totalAmountUsd.toFixed(2)}`
+      ? formatCurrency(totalAmountUsd, 'USD')
       : undefined;
 
   const activityStatus: Status = isBridge
@@ -390,7 +392,7 @@ export const BridgeTransactionDetails = (
       edges={{ bottom: 'additive' }}
       style={tw.style('flex-1 bg-default')}
     >
-      <Box twClassName="flex-1 bg-default">
+      <Box className="flex-1 bg-default">
         <HeaderStandardGlass
           isGlass={isGlassHeader}
           isFloating={false}
@@ -500,7 +502,7 @@ export const BridgeTransactionDetails = (
                   <Button
                     variant={ButtonVariant.Secondary}
                     size={ButtonSize.Lg}
-                    twClassName="w-full"
+                    className="w-full"
                     onPress={handleViewBlockExplorer}
                     testID="bridge-transaction-details-view-block-explorer"
                   >

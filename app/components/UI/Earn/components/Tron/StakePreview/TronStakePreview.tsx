@@ -18,6 +18,7 @@ import {
 } from '../../../../../../selectors/assets/assets-list';
 import type { ComputeFeeResult } from '../../../types/tron-staking.types';
 import useTronStakeApy from '../../../hooks/useTronStakeApy';
+import { useFormatters } from '../../../../../hooks/useFormatters';
 
 export interface TronStakePreviewProps {
   fee?: ComputeFeeResult | ComputeFeeResult[0];
@@ -34,7 +35,7 @@ const Row = ({ label, value }: { label: string; value: React.ReactNode }) => (
     flexDirection={BoxFlexDirection.Row}
     alignItems={BoxAlignItems.Center}
     justifyContent={BoxJustifyContent.Between}
-    twClassName="mt-1"
+    className="mt-1"
   >
     <Text variant={TextVariant.BodyMd}>{label}</Text>
     <Box>{typeof value === 'string' ? <Text>{value}</Text> : value}</Box>
@@ -47,6 +48,7 @@ const TronStakePreview = ({
   mode = 'stake',
 }: TronStakePreviewProps) => {
   const tw = useTailwind();
+  const { formatToken } = useFormatters();
 
   const {
     status: stakingDataStatus,
@@ -100,10 +102,10 @@ const TronStakePreview = ({
     const reward = totalForRewards.multipliedBy(stakingApr);
     const rewardRounded = reward.decimalPlaces(3, BigNumber.ROUND_HALF_UP);
 
-    return `${rewardRounded.toNumber().toLocaleString(undefined, {
+    return formatToken(rewardRounded.toNumber(), 'TRX', {
       minimumFractionDigits: 3,
       maximumFractionDigits: 3,
-    })} TRX`;
+    });
   }, [
     stakeAmount,
     totalStakedTrx,
@@ -112,6 +114,7 @@ const TronStakePreview = ({
     stakingDataStatus,
     stakedTrxForEnergy,
     stakedTrxForBandwidth,
+    formatToken,
   ]);
 
   const translateY = React.useRef(new Animated.Value(40)).current;
@@ -144,10 +147,7 @@ const TronStakePreview = ({
         },
       ]}
     >
-      <Box
-        twClassName="w-full bg-default pl-6 pr-6 rounded-lg"
-        style={tw.style()}
-      >
+      <Box className="w-full rounded-lg bg-default px-6">
         {mode === 'stake' && (
           <Row
             label={strings('stake.tron.estimated_annual_reward')}

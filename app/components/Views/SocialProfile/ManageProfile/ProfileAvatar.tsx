@@ -29,7 +29,7 @@ interface ProfileAvatarProps {
   /** Diameter in pixels. Defaults to {@link DEFAULT_PROFILE_AVATAR_SIZE}. */
   size?: number;
   /** Optional Tailwind classes for the circle itself, e.g. a background color. */
-  twClassName?: string;
+  className?: string;
   /** Passthrough to the underlying image, e.g. `{ contentFit: 'contain' }`. */
   imageProps?: ImageOrSvgProps['imageProps'];
   accessibilityLabel?: string;
@@ -44,14 +44,14 @@ interface ProfileAvatarProps {
 const ProfileAvatar = ({
   src,
   size = DEFAULT_PROFILE_AVATAR_SIZE,
-  twClassName,
+  className,
   imageProps,
   accessibilityLabel,
   testID,
 }: ProfileAvatarProps) => (
   <AvatarBase
     shape={AvatarBaseShape.Circle}
-    twClassName={twClassName}
+    className={className}
     style={{ width: size, height: size }}
     accessible
     accessibilityRole="image"

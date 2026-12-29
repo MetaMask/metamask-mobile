@@ -18,6 +18,12 @@ const BARE_TIMEOUT_MESSAGE = `A bare { timeout } on waitFor/findBy* is not a fix
 
 const CLEAR_ALL_MOCKS_MESSAGE = `jest.clearAllMocks() drops call history but keeps the last mockImplementation / mockResolvedValue, so a later test flakes ("Expected number of calls: N, Received: M"). Call mockReset() or jest.resetAllMocks() in beforeEach when a test changes implementations (mockRestore() / jest.restoreAllMocks() also drops that implementation). To drop call history only, mockClear() the specific mock. See the mobile-testing skill: ${SKILL_URL}`;
 
+const SAFE_ASSERTION_FORM = 'await waitFor(() => expect(getBy*(...)).<matcher>())';
+
+const EXPECT_AWAIT_FIND_MESSAGE = `Do not assert on await findBy*(...) inside expect(). The node resolves before the next render commits and can detach or go stale before the matcher runs. Await a marker that only the loaded tree renders, then re-query with getBy*; or use ${SAFE_ASSERTION_FORM}. See the mobile-testing skill: ${SKILL_URL}`;
+
+const SYNC_READ_AFTER_AWAIT_MESSAGE = `This synchronous getBy* read asserts content that may have its own async source (a child query, a debounce, a skeleton swap) while the test only awaited a sibling element. On a loaded runner the content settles after this read and the test flakes. Await the asserted content itself with ${SAFE_ASSERTION_FORM}; scope reads to an awaited element with within(). See the mobile-testing skill: ${SKILL_URL}`;
+
 /**
  * @param {import('estree').Node | undefined | null} callee
  * @returns {string | undefined}
@@ -43,13 +49,19 @@ function calleeName(callee) {
 /**
  * @param {import('estree').Node} node
  * @param {(node: import('estree').Node) => void} visit
+ * @param {(node: import('estree').Node) => boolean} [prune] When it returns
+ *   true for a node, its subtree is excluded from this walk so it can be
+ *   handled on its own terms.
  * @returns {void}
  */
-function walk(node, visit) {
+function walk(node, visit, prune = () => false) {
   if (!node || typeof node !== 'object') {
     return;
   }
   visit(node);
+  if (prune(node)) {
+    return;
+  }
   for (const key of Object.keys(node)) {
     if (key === 'parent') {
       continue;
@@ -58,11 +70,11 @@ function walk(node, visit) {
     if (Array.isArray(child)) {
       for (const entry of child) {
         if (entry && typeof entry.type === 'string') {
-          walk(entry, visit);
+          walk(entry, visit, prune);
         }
       }
     } else if (child && typeof child.type === 'string') {
-      walk(child, visit);
+      walk(child, visit, prune);
     }
   }
 }
@@ -411,6 +423,272 @@ const noClearAllMocksWithoutReset = {
     };
   },
 };
+const GET_QUERY_NAME = /^(?:get|getAll)By[A-Z]/u;
+
+/** Whether a subtree contains a findBy* call (any query object shape). */
+function containsFindQueryCall(node) {
+  let found = false;
+  walk(node, (child) => {
+    if (child.type === 'CallExpression' && FIND_QUERY_NAME.test(calleeName(child.callee) ?? '')) {
+      found = true;
+    }
+  });
+  return found;
+}
+
+const CONTENT_MATCHER_NAME = /^toHave(?:TextContent|DisplayValue|Prop|Style)$/u;
+const WINDOW_CLOSER_NAMES = new Set([
+  'act',
+  'waitFor',
+  'waitUntil',
+  'render',
+  'renderHook',
+  'unmount',
+  'fireEvent',
+  'userEvent',
+]);
+
+/** @param {import('estree').Node} node @returns {boolean} */
+function isFunctionLike(node) {
+  return (
+    node.type === 'ArrowFunctionExpression' ||
+    node.type === 'FunctionExpression' ||
+    node.type === 'FunctionDeclaration'
+  );
+}
+
+/** @param {import('estree').Node} node @returns {boolean} */
+function containsWithinCall(node) {
+  let found = false;
+  walk(node, (child) => {
+    if (child.type === 'CallExpression' && calleeName(child.callee) === 'within') {
+      found = true;
+    }
+  });
+  return found;
+}
+
+/**
+ * Whether a sync `query.getBy*(...)` reads through a variable initialized
+ * from `within(...)`, like `const row = within(await findBy*())` — those
+ * reads are already scoped to an element the test awaited.
+ *
+ * @param {import('eslint').SourceCode} sourceCode
+ * @param {import('estree').CallExpression} call
+ * @returns {boolean}
+ */
+function isWithinBoundQuery(sourceCode, call) {
+  const { callee } = call;
+  if (
+    callee.type !== 'MemberExpression' ||
+    callee.computed ||
+    callee.object.type !== 'Identifier'
+  ) {
+    return false;
+  }
+  const declarator = variableDeclarator(
+    findVariable(scopeAt(sourceCode, call), callee.object.name),
+  );
+  const init = declarator?.init;
+  return init?.type === 'CallExpression' && calleeName(init.callee) === 'within';
+}
+
+/**
+ * Whether one statement opens the await window (an awaited findBy or waitFor
+ * of its own) or closes it (an interaction or explicit wait, which restarts
+ * causality). Callback bodies are pruned: they run at their own time and
+ * never open or close the enclosing statement's window.
+ *
+ * @param {import('estree').Node} statement
+ * @returns {{ opensAwait: boolean, closesWindow: boolean }}
+ */
+function classifyStatement(statement) {
+  let opensAwait = false;
+  let closesWindow = false;
+  walk(
+    statement,
+    (node) => {
+      if (node.type === 'CallExpression' && WINDOW_CLOSER_NAMES.has(calleeName(node.callee) ?? '')) {
+        closesWindow = true;
+      }
+      if (node.type === 'AwaitExpression' && containsFindQueryCall(node.argument)) {
+        opensAwait = true;
+      }
+    },
+    isFunctionLike,
+  );
+  return { opensAwait, closesWindow };
+}
+
+const noExpectAwaitFind = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description:
+        'Disallow expect(await findBy*(...)) — the awaited node can detach before the matcher runs',
+      url: SKILL_URL,
+    },
+    schema: [],
+    messages: { awaitFind: EXPECT_AWAIT_FIND_MESSAGE },
+  },
+  create(context) {
+    return {
+      CallExpression(node) {
+        if (calleeName(node.callee) !== 'expect') {
+          return;
+        }
+        for (const argument of node.arguments) {
+          walk(argument, (child) => {
+            if (child.type === 'AwaitExpression' && containsFindQueryCall(child.argument)) {
+              context.report({ node: child, messageId: 'awaitFind' });
+            }
+          });
+        }
+      },
+    };
+  },
+};
+
+const noSyncReadAfterAwait = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description:
+        'Disallow synchronous getBy* content reads after awaiting a sibling element',
+      url: SKILL_URL,
+    },
+    schema: [],
+    messages: { syncReadAfterAwait: SYNC_READ_AFTER_AWAIT_MESSAGE },
+  },
+  create(context) {
+    const sourceCode = context.sourceCode ?? context.getSourceCode();
+
+    /**
+     * Flag sync getBy* content assertions in one statement while the await
+     * window is open. Nested callback bodies are pruned: they run at their
+     * own time and never inherit the window.
+     *
+     * @param {import('estree').Node} statement
+     * @returns {void}
+     */
+    function reportStatement(statement) {
+      walk(
+        statement,
+        (node) => {
+          if (node.type !== 'CallExpression' || calleeName(node.callee) !== 'expect') {
+            return;
+          }
+          // expect(x).matcher(...) — the expect call is the object of the
+          // member expression the matcher is called on.
+          const matcherName =
+            node.parent?.type === 'MemberExpression' &&
+            node.parent.parent?.type === 'CallExpression' &&
+            node.parent.parent.callee === node.parent
+              ? calleeName(node.parent.parent.callee)
+              : '';
+          if (!CONTENT_MATCHER_NAME.test(matcherName ?? '')) {
+            return;
+          }
+          for (const argument of node.arguments) {
+            walk(argument, (child) => {
+              if (
+                child.type !== 'CallExpression' ||
+                !GET_QUERY_NAME.test(calleeName(child.callee) ?? '')
+              ) {
+                return;
+              }
+              if (containsWithinCall(argument) || isWithinBoundQuery(sourceCode, child)) {
+                return;
+              }
+              context.report({ node: child, messageId: 'syncReadAfterAwait' });
+            });
+          }
+        },
+        isFunctionLike,
+      );
+    }
+
+    /** Scan one callback body with a fresh window: it runs at its own time. */
+    function scanFunctionBody(node) {
+      if (node.body?.type === 'BlockStatement') {
+        scanSequence(node.body.body, { open: false });
+      }
+    }
+
+    /** Recurse into one statement's nested blocks; callbacks start fresh. */
+    function scanStatement(statement, state) {
+      if (isFunctionLike(statement)) {
+        scanFunctionBody(statement);
+        return;
+      }
+      switch (statement.type) {
+        case 'BlockStatement':
+          scanSequence(statement.body, state);
+          return;
+        case 'IfStatement':
+          scanStatement(statement.consequent, state);
+          if (statement.alternate) scanStatement(statement.alternate, state);
+          return;
+        case 'ForStatement':
+        case 'ForInStatement':
+        case 'ForOfStatement':
+        case 'WhileStatement':
+        case 'DoWhileStatement':
+          scanStatement(statement.body, state);
+          return;
+        case 'TryStatement':
+          scanStatement(statement.block, state);
+          if (statement.handler) scanStatement(statement.handler.body, state);
+          if (statement.finalizer) scanStatement(statement.finalizer, state);
+          return;
+        case 'SwitchStatement':
+          for (const switchCase of statement.cases) {
+            scanSequence(switchCase.consequent, state);
+          }
+          return;
+        case 'LabeledStatement':
+          scanStatement(statement.body, state);
+          return;
+        default:
+          walk(
+            statement,
+            (child) => {
+              if (isFunctionLike(child)) {
+                scanFunctionBody(child);
+              }
+            },
+            isFunctionLike,
+          );
+      }
+    }
+
+    /**
+     * Scan one statement list as a sequence: the await window opens on an
+     * awaited findBy or waitFor and closes on an interaction or explicit
+     * wait.
+     */
+    function scanSequence(statements, state) {
+      for (const statement of statements) {
+        const { opensAwait, closesWindow } = classifyStatement(statement);
+        if (state.open && !closesWindow) {
+          reportStatement(statement);
+        }
+        if (closesWindow) {
+          state.open = false;
+        } else if (opensAwait) {
+          state.open = true;
+        }
+        scanStatement(statement, state);
+      }
+    }
+
+    return {
+      'Program:exit'(program) {
+        scanSequence(program.body, { open: false });
+      },
+    };
+  },
+};
 
 module.exports = {
   meta: {
@@ -423,5 +701,7 @@ module.exports = {
     ),
     'no-bare-query-timeout': noBareQueryTimeout,
     'no-clear-all-mocks-without-reset': noClearAllMocksWithoutReset,
+    'no-expect-await-find': noExpectAwaitFind,
+    'no-sync-read-after-await': noSyncReadAfterAwait,
   },
 };

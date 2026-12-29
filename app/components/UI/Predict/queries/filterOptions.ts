@@ -2,6 +2,7 @@ import { queryOptions } from '@tanstack/react-query';
 import Engine from '../../../../core/Engine';
 import type { PredictFilterOption, PredictFilterOptionsParams } from '../types';
 import { normalizeMarketListParams } from './marketList';
+import { shouldRetryPredictQuery } from './retry';
 
 /**
  * Deterministic, query-key-safe view of the filter-options params so the React
@@ -40,4 +41,5 @@ export const predictFilterOptionsOptions = (
       return controller.listFilterOptions(params);
     },
     staleTime: 10_000,
+    retry: shouldRetryPredictQuery,
   });

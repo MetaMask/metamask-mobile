@@ -147,7 +147,10 @@ interface MatrixCase {
   timing: Timing;
 }
 
-/** The PRED-1377 resolution order, stated independently of the code. */
+/**
+ * The resolution order in docs/active-venue.md, stated independently of the
+ * code.
+ */
 const expectedActiveVenue = ({
   rollout,
   venueSelection,

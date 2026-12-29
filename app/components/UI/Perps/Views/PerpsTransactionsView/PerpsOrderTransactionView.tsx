@@ -34,6 +34,7 @@ import {
   getValidPerpsPrice,
   resolvePerpsTransactionOrderType,
 } from '../../utils/orderUtils';
+import { PERPS_CONSTANTS } from '@metamask/perps-controller';
 import { styleSheet } from './PerpsOrderTransactionView.styles';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { trackBlockExplorerLinkClicked } from '../../../../../util/analytics/externalLinkTracking';
@@ -154,7 +155,7 @@ const PerpsOrderTransactionViewContent: React.FC = () => {
     {
       key: 'size',
       label: strings('perps.transactions.order.size'),
-      value: formatPerpsFiat(transaction.order?.size ?? 0),
+      value: formatPerpsFiat(transaction.order?.size),
     },
     ...priceRows,
     {
@@ -165,13 +166,10 @@ const PerpsOrderTransactionViewContent: React.FC = () => {
   ];
 
   // Use universal ranges to show the exact recorded fee instead of "< $0.01".
-  const formatFee = (fee: number) =>
-    formatPerpsFiat(fee, { ranges: PRICE_RANGES_UNIVERSAL });
-
   const feeValue =
     isFeeLoading || hasFeeError || totalFee === undefined
-      ? '—'
-      : formatFee(totalFee);
+      ? PERPS_CONSTANTS.FallbackDataDisplay
+      : formatPerpsFiat(totalFee, { ranges: PRICE_RANGES_UNIVERSAL });
 
   const feeRows = [
     {

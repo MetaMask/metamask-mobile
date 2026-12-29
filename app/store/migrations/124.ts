@@ -1,4 +1,4 @@
-import { isObject, hasProperty } from '@metamask/utils';
+import { isObject, hasProperty } from '@metamask/type-utils';
 import { ensureValidState } from './util';
 
 export const migrationVersion = 124;

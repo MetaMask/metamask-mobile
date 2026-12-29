@@ -9,6 +9,7 @@ import {
 import { POLYMARKET_PROVIDER_ID } from '../../providers/polymarket/constants';
 // Mock strings function from i18n
 jest.mock('../../../../../../locales/i18n', () => ({
+  locale: 'en',
   strings: jest.fn((key: string, params?: Record<string, string | number>) => {
     const translations: Record<string, string> = {
       'predict.market_details.resolved_early': 'Resolved early',

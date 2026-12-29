@@ -154,7 +154,8 @@ export function MarketGroupOptionSelector({
   );
 
   return (
-    <Box twClassName={`relative h-[${SELECTOR_HEIGHT}px]`}>
+    // eslint-disable-next-line tailwindcss/classnames-order, tailwindcss/no-custom-classname
+    <Box className={`relative h-[${SELECTOR_HEIGHT}px]`}>
       <MaskedView
         style={tw.style('flex-1 overflow-hidden')}
         maskElement={fadeMask}

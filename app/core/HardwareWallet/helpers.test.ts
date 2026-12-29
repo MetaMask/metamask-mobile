@@ -3,7 +3,9 @@ import {
   getHardwareWalletTypeForAddress,
   getConnectionTipsForWalletType,
   getDeviceIdForAddress,
+  requiresBlindSigningForTransaction,
 } from './helpers';
+import { TransactionType } from '@metamask/transaction-controller';
 import { HardwareWalletType } from '@metamask/hw-wallet-sdk';
 
 jest.mock('../../../locales/i18n', () => ({
@@ -219,5 +221,58 @@ describe('HardwareWallet helpers', () => {
       await expect(getDeviceIdForAddress(testAddress)).resolves.toBeUndefined();
       expect(mockGetDeviceId).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('requiresBlindSigningForTransaction', () => {
+  it.each([
+    {
+      description: 'a simpleSend without calldata',
+      type: TransactionType.simpleSend,
+      data: undefined,
+      expected: false,
+    },
+    {
+      description: 'a simpleSend with empty calldata',
+      type: TransactionType.simpleSend,
+      data: '0x',
+      expected: false,
+    },
+    {
+      description: 'a simpleSend with calldata',
+      type: TransactionType.simpleSend,
+      data: '0x123456',
+      expected: true,
+    },
+    {
+      description: 'a non-simpleSend type',
+      type: TransactionType.tokenMethodTransfer,
+      data: undefined,
+      expected: true,
+    },
+  ] as const)(
+    'returns $expected for $description',
+    ({ type, data, expected }) => {
+      expect(
+        requiresBlindSigningForTransaction({
+          type,
+          txParams: { data },
+        } as never),
+      ).toBe(expected);
+    },
+  );
+
+  it('returns true for a simpleSend with batch transactions', () => {
+    expect(
+      requiresBlindSigningForTransaction({
+        type: TransactionType.simpleSend,
+        txParams: { data: '0x' },
+        batchTransactions: [{ type: TransactionType.tokenMethodTransfer }],
+      } as never),
+    ).toBe(true);
+  });
+
+  it('returns true when the transaction is missing', () => {
+    expect(requiresBlindSigningForTransaction(undefined)).toBe(true);
   });
 });

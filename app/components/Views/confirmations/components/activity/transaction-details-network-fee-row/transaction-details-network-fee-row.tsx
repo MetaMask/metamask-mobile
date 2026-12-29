@@ -11,10 +11,11 @@ import { BigNumber } from 'bignumber.js';
 import { TransactionDetailsSelectorIDs } from '../TransactionDetailsModal.testIds';
 import { usePayFiatFormatter } from '../../../hooks/pay/usePayFiatFormatter';
 import { Text } from '@metamask/design-system-react-native';
+import { PERPS_WITHDRAW_TYPES } from '../../../../../../util/transactions/perps';
 
 const FALLBACK_TYPES = [
   TransactionType.moneyAccountWithdraw,
-  TransactionType.perpsWithdraw,
+  ...PERPS_WITHDRAW_TYPES,
   TransactionType.predictClaim,
   TransactionType.predictWithdraw,
   TransactionType.musdClaim,

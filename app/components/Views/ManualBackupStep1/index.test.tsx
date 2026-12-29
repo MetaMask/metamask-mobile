@@ -1,9 +1,14 @@
 import React from 'react';
 import ManualBackupStep1 from './';
+import Routes from '../../../constants/navigation/Routes';
 import configureMockStore from 'redux-mock-store';
 import { Provider } from 'react-redux';
 import renderWithProvider from '../../../util/test/renderWithProvider';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import {
+  StackActions,
+  useNavigation,
+  useRoute,
+} from '@react-navigation/native';
 import { fireEvent, waitFor, act } from '@testing-library/react-native';
 import { ManualBackUpStepsSelectorsIDs } from './ManualBackUpSteps.testIds';
 import { AppThemeKey } from '../../../util/theme/models';
@@ -13,6 +18,7 @@ import {
   AccountType,
   ONBOARDING_SUCCESS_FLOW,
 } from '../../../constants/onboarding';
+import type { BackupFlowContext } from '../../../util/onboarding/backupFlow.types';
 
 const mockStore = configureMockStore();
 const store = mockStore({ user: { appTheme: AppThemeKey.light } });
@@ -161,6 +167,9 @@ interface SetupOptions {
   seedPhrase?: string[];
   backupFlow?: boolean;
   settingsBackup?: boolean;
+  isNewWallet?: boolean;
+  keyringId?: string;
+  backupFlowContext?: BackupFlowContext;
 }
 
 const renderComponent = (routeParams: SetupOptions = {}) => {
@@ -289,7 +298,20 @@ describe('ManualBackupStep1', () => {
     });
 
     it('navigates to ManualBackupStep2 after reveal and continue', async () => {
-      const { wrapper, navigate } = renderComponent();
+      const backupFlowContext = {
+        analytics: {
+          referrer: 'money_backup_srp_banner',
+          hdEntropyIndex: 0,
+        },
+        completionRoute: {
+          name: Routes.HOME_TABS,
+        },
+      };
+      const { wrapper, navigate } = renderComponent({
+        backupFlow: true,
+        settingsBackup: false,
+        backupFlowContext,
+      });
 
       revealSeedPhrase(wrapper);
 
@@ -306,7 +328,10 @@ describe('ManualBackupStep1', () => {
             'Confirm Secret Recovery Phrase',
           ],
           backupFlow: true,
-          settingsBackup: true,
+          settingsBackup: false,
+          isNewWallet: false,
+          keyringId: undefined,
+          backupFlowContext,
         });
       });
     });
@@ -539,6 +564,9 @@ describe('ManualBackupStep1', () => {
         steps: expect.any(Array),
         backupFlow: false,
         settingsBackup: false,
+        isNewWallet: false,
+        keyringId: undefined,
+        backupFlowContext: undefined,
       });
     });
   });
@@ -785,6 +813,80 @@ describe('ManualBackupStep1', () => {
       });
 
       expect(mockExportSeedPhrase).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('post-onboarding new wallet flow (isNewWallet / keyringId)', () => {
+    it('passes keyringId to exportSeedPhrase when recovering a specific SRP', async () => {
+      mockGetPassword.mockResolvedValue({ password: 'test-password' });
+      mockExportSeedPhrase.mockResolvedValue(new Uint8Array([1, 2, 3]));
+
+      const { wrapper } = renderComponent({
+        seedPhrase: undefined,
+        backupFlow: false,
+        settingsBackup: false,
+        isNewWallet: true,
+        keyringId: 'keyring-2',
+      });
+
+      await waitFor(() => {
+        expect(mockExportSeedPhrase).toHaveBeenCalledWith(
+          { password: 'test-password' },
+          'keyring-2',
+        );
+      });
+
+      expect(
+        wrapper.getByTestId(ManualBackUpStepsSelectorsIDs.BLUR_BUTTON),
+      ).toBeOnTheScreen();
+    });
+
+    it('refuses to export the primary SRP when isNewWallet is true without keyringId', async () => {
+      mockGetPassword.mockResolvedValue({ password: 'test-password' });
+      mockExportSeedPhrase.mockClear();
+
+      const { wrapper } = renderComponent({
+        seedPhrase: undefined,
+        backupFlow: false,
+        settingsBackup: false,
+        isNewWallet: true,
+        keyringId: undefined,
+      });
+
+      await waitFor(() => {
+        expect(
+          wrapper.getByTestId(
+            ManualBackUpStepsSelectorsIDs.CONFIRM_PASSWORD_INPUT,
+          ),
+        ).toBeOnTheScreen();
+      });
+
+      expect(mockExportSeedPhrase).not.toHaveBeenCalled();
+    });
+
+    it('shows Remind me later and pops to HomeNav even when another account has funds', async () => {
+      mockHasFunds.mockReturnValue(true);
+
+      const { wrapper, dispatch } = renderComponent({
+        seedPhrase: MOCK_WORDS,
+        backupFlow: false,
+        settingsBackup: false,
+        isNewWallet: true,
+        keyringId: 'keyring-2',
+      });
+
+      const remindLaterButton = wrapper.getByTestId(
+        ManualBackUpStepsSelectorsIDs.REMIND_ME_LATER_BUTTON,
+      );
+      expect(remindLaterButton).toBeOnTheScreen();
+
+      await act(async () => {
+        fireEvent.press(remindLaterButton);
+      });
+
+      expect(dispatch).toHaveBeenCalledWith(
+        StackActions.popTo(Routes.ONBOARDING.HOME_NAV),
+      );
     });
   });
 });

@@ -8,6 +8,7 @@ import { DEFAULT_FILTERS } from './filters';
 import { TopTradersViewSelectorsIDs } from '../TopTradersView/TopTradersView.testIds';
 import { getTypeFilterOptionTestId } from '../components/Filters';
 import type { SocialTabPageHandle } from '../shared/tabPageScroll';
+import { PullToRefreshTestIds } from '../../../../component-library/components-temp/PullToRefresh';
 
 const LEADERBOARD_TEST_ID = 'social-leaderboard-mock';
 
@@ -44,6 +45,10 @@ jest.mock('../../../UI/SocialLeaderboard', () => {
             style: virtualizedListProps?.style,
             contentContainerStyle: virtualizedListProps?.contentContainerStyle,
             refreshControl: virtualizedListProps?.refreshControl,
+            renderScrollComponent: virtualizedListProps?.renderScrollComponent,
+            accessibilityActions: virtualizedListProps?.accessibilityActions,
+            accessibilityState: virtualizedListProps?.accessibilityState,
+            onAccessibilityAction: virtualizedListProps?.onAccessibilityAction,
             onScroll: virtualizedListProps?.onScroll,
             scrollEventThrottle: virtualizedListProps?.scrollEventThrottle,
           },
@@ -72,7 +77,23 @@ jest.mock('../analytics', () => ({
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
+  useIsFocused: () => true,
   useRoute: () => ({ params: { source: 'home_banner' } }),
+}));
+
+jest.mock('../../../../hooks/useNetworkTier', () => ({
+  useNetworkTier: jest.fn(() => 'WIFI'),
+}));
+
+jest.mock('../../../../util/deviceCapability', () => ({
+  ...jest.requireActual('../../../../util/deviceCapability'),
+  getHardwareTier: jest.fn(() => 'HIGH'),
+}));
+
+jest.mock('../../../../util/haptics', () => ({
+  ...jest.requireActual('../../../../util/haptics'),
+  fireImpact: jest.fn(),
+  playSelection: jest.fn().mockResolvedValue(undefined),
 }));
 
 jest.mock('../../../../../locales/i18n', () => ({
@@ -244,9 +265,12 @@ describe('LeaderboardShellTabPage', () => {
     const scroll = screen.getByTestId(TopTradersViewSelectorsIDs.TRADER_LIST);
 
     await act(async () => {
-      const pending = scroll.props.refreshControl.props.onRefresh();
+      scroll.props.onAccessibilityAction({
+        nativeEvent: { actionName: 'activate' },
+      });
+      await Promise.resolve();
       jest.advanceTimersByTime(1000);
-      await pending;
+      await Promise.resolve();
     });
 
     expect(mockRefresh).toHaveBeenCalledTimes(1);
@@ -279,6 +303,28 @@ describe('LeaderboardShellTabPage', () => {
     expect(StyleSheet.flatten(scroll.props.contentContainerStyle)).toEqual(
       expect.objectContaining({ paddingTop: 148 }),
     );
-    expect(scroll.props.refreshControl.props.progressViewOffset).toBe(148);
+    expect(
+      StyleSheet.flatten(
+        screen.getByTestId(PullToRefreshTestIds.INDICATOR).props.style,
+      ),
+    ).toEqual(expect.objectContaining({ top: 132, height: 96 }));
+    expect(typeof scroll.props.renderScrollComponent).toBe('function');
+  });
+
+  it('unmounts the Rive indicator when the tab becomes inactive', () => {
+    const { rerender } = renderWithProvider(
+      <LeaderboardShellTabPage isActive containerTestID="leaderboard-page" />,
+    );
+
+    expect(screen.getByTestId(PullToRefreshTestIds.RIVE)).toBeTruthy();
+
+    rerender(
+      <LeaderboardShellTabPage
+        isActive={false}
+        containerTestID="leaderboard-page"
+      />,
+    );
+
+    expect(screen.queryByTestId(PullToRefreshTestIds.RIVE)).toBeNull();
   });
 });

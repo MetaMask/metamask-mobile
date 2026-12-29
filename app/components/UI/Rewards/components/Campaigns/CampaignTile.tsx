@@ -30,6 +30,8 @@ import useGetCampaignParticipantStatus from '../../hooks/useGetCampaignParticipa
 import { useMoneyAccountSweepstakesParticipation } from '../../hooks/useMoneyAccountSweepstakesParticipation';
 import { useCampaignReminderActions } from '../../hooks/useCampaignReminderActions';
 import { navigateToRewardsRoute } from '../../utils';
+import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
 
 interface CampaignTileProps {
   campaign: CampaignDto;
@@ -57,6 +59,7 @@ const CampaignTile: React.FC<CampaignTileProps> = ({ campaign, onPress }) => {
   const colorScheme = useColorScheme();
   const { colors } = useTheme();
   const navigation = useNavigation<AppNavigationProp>();
+  const analytics = useAnalytics();
 
   const {
     status: campaignStatus,
@@ -122,6 +125,16 @@ const CampaignTile: React.FC<CampaignTileProps> = ({ campaign, onPress }) => {
   const handlePress = () => {
     if (!isInteractive) return;
 
+    analytics.trackEvent(
+      analytics
+        .createEventBuilder(MetaMetricsEvents.REWARDS_PAGE_BUTTON_CLICKED)
+        .addProperties({
+          button_type: 'campaign_tile',
+          campaign_id: campaign.id,
+        })
+        .build(),
+    );
+
     if (onPress) {
       onPress();
     } else if (campaign.type === CampaignType.ONDO_HOLDING) {
@@ -186,7 +199,8 @@ const CampaignTile: React.FC<CampaignTileProps> = ({ campaign, onPress }) => {
   };
 
   return (
-    <Box twClassName="h-50 overflow-hidden rounded-xl bg-muted">
+    // eslint-disable-next-line tailwindcss/no-custom-classname
+    <Box className="h-50 overflow-hidden rounded-xl bg-muted">
       <Pressable
         onPress={handlePress}
         disabled={!isInteractive}
@@ -268,12 +282,12 @@ const CampaignTile: React.FC<CampaignTileProps> = ({ campaign, onPress }) => {
           <Box
             flexDirection={BoxFlexDirection.Column}
             justifyContent={BoxJustifyContent.End}
-            twClassName="p-4 flex-1"
+            className="flex-1 p-4"
           >
             <Box
               flexDirection={BoxFlexDirection.Row}
               alignItems={BoxAlignItems.Center}
-              twClassName="gap-1"
+              className="gap-1"
               testID="campaign-tile-status-label"
             >
               {participantStatus?.optedIn === true ? (
@@ -322,7 +336,7 @@ const CampaignTile: React.FC<CampaignTileProps> = ({ campaign, onPress }) => {
             <Text
               variant={TextVariant.HeadingLg}
               color={TextColor.OverlayInverse}
-              twClassName={
+              className={
                 isMoneyAccountSweepstakes ? 'w-3/5 font-bold' : 'font-bold'
               }
               testID="campaign-tile-name"
@@ -332,7 +346,7 @@ const CampaignTile: React.FC<CampaignTileProps> = ({ campaign, onPress }) => {
           </Box>
           <Box
             pointerEvents="none"
-            twClassName="absolute inset-0 rounded-xl border border-border-muted"
+            className="absolute inset-0 rounded-xl border border-border-muted"
           />
         </ImageBackground>
       </Pressable>

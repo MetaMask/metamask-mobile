@@ -14,10 +14,19 @@ describe('getAskPricePercent', () => {
     expect(result).toBe(58);
   });
 
-  it('caps the percent at 100', () => {
+  it('keeps a sub-cent percent unrounded', () => {
+    expect(getAskPricePercent('0.003' as PredictDecimal)).toBeCloseTo(0.3);
+    expect(getAskPricePercent('0.999' as PredictDecimal)).toBeCloseTo(99.9);
+  });
+
+  it('omits the empty-book Ask Price of 1', () => {
+    expect(getAskPricePercent('1' as PredictDecimal)).toBeUndefined();
+  });
+
+  it('omits an Ask Price above 1', () => {
     const result = getAskPricePercent('1.5' as PredictDecimal);
 
-    expect(result).toBe(100);
+    expect(result).toBeUndefined();
   });
 
   it('returns 0 for a zero Ask Price', () => {

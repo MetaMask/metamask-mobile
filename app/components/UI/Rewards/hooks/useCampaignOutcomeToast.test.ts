@@ -1,10 +1,11 @@
-import { renderHook } from '@testing-library/react-hooks';
-import { InteractionManager } from 'react-native';
-import { useContext } from 'react';
+import { createElement, type PropsWithChildren } from 'react';
+import { renderHook, act } from '@testing-library/react-hooks';
 import { useDispatch, useSelector } from 'react-redux';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { NavigationContext } from '@react-navigation/native';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { playNotification, NotificationMoment } from '../../../../util/haptics';
 import { useCampaignOutcomeToast } from './useCampaignOutcomeToast';
+import { SCREEN_TRANSITION_FALLBACK_MS } from '../../../hooks/useScreenTransitionComplete';
 import { navigateToRewardsRoute } from '../utils';
 import { dismissCampaignOutcomeToast } from '../../../../reducers/rewards';
 import {
@@ -16,38 +17,10 @@ import {
   CampaignType,
   type BaseCampaignParticipantOutcomeDto,
 } from '../../../../core/Engine/controllers/rewards-controller/types';
-const ToastVariants = { Icon: 'Icon', App: 'App', Plain: 'Plain' };
-const ButtonIconVariant = { Icon: 'Icon' };
-const IconName = { Close: 'Close', Confirmation: 'Confirmation', Star: 'Star' };
-
-jest.mock('../../../../component-library/components/Toast', () => ({
-  ToastContext: { Consumer: jest.fn(), Provider: jest.fn() },
-}));
-
-jest.mock('../../../../component-library/components/Toast/Toast.types', () => ({
-  ToastVariants: { Icon: 'Icon', App: 'App', Plain: 'Plain' },
-  ButtonIconVariant: { Icon: 'Icon' },
-}));
-
-jest.mock('../../../../component-library/components/Icons/Icon', () => ({
-  IconName: { Close: 'Close', Confirmation: 'Confirmation', Star: 'Star' },
-}));
-
-jest.mock('react', () => ({
-  ...jest.requireActual('react'),
-  useContext: jest.fn(),
-  useCallback: jest.fn((fn) => fn),
-  useMemo: jest.fn((fn) => fn()),
-}));
 
 jest.mock('react-redux', () => ({
   useDispatch: jest.fn(),
   useSelector: jest.fn(),
-}));
-
-jest.mock('@react-navigation/native', () => ({
-  useFocusEffect: jest.fn(),
-  useNavigation: jest.fn(),
 }));
 
 jest.mock('../../../../util/haptics', () => ({
@@ -97,20 +70,48 @@ jest.mock('../utils', () => ({
 
 const mockDispatch = jest.fn();
 const mockNavigate = jest.fn();
-const mockShowToast = jest.fn();
-const mockCloseToast = jest.fn();
-const mockToastRef = {
-  current: { showToast: mockShowToast, closeToast: mockCloseToast },
+const mockToast = jest.mocked(toast);
+const mockIsFocused = jest.fn(() => true);
+let settleTransitionOnSchedule = true;
+interface NavigationEvent {
+  data?: { closing?: boolean };
+}
+const navigationListeners = {
+  focus: new Set<(event: NavigationEvent) => void>(),
+  blur: new Set<(event: NavigationEvent) => void>(),
+  transitionEnd: new Set<(event: NavigationEvent) => void>(),
 };
+
+const mockNavigation = {
+  navigate: mockNavigate,
+  isFocused: () => mockIsFocused(),
+  addListener: (
+    event: keyof typeof navigationListeners,
+    listener: (event: NavigationEvent) => void,
+  ) => {
+    navigationListeners[event].add(listener);
+    if (event === 'transitionEnd' && settleTransitionOnSchedule) {
+      listener({ data: { closing: false } });
+    }
+    return () => {
+      navigationListeners[event].delete(listener);
+    };
+  },
+};
+
+function emitTransition(event: NavigationEvent) {
+  navigationListeners.transitionEnd.forEach((listener) => listener(event));
+}
+
+function setFocused(focused: boolean) {
+  mockIsFocused.mockReturnValue(focused);
+  navigationListeners[focused ? 'focus' : 'blur'].forEach((listener) =>
+    listener({}),
+  );
+}
 
 const mockUseDispatch = useDispatch as jest.MockedFunction<typeof useDispatch>;
 const mockUseSelector = useSelector as jest.MockedFunction<typeof useSelector>;
-const mockUseFocusEffect = useFocusEffect as jest.MockedFunction<
-  typeof useFocusEffect
->;
-const mockUseNavigation = useNavigation as jest.MockedFunction<
-  typeof useNavigation
->;
 const mockDismissCampaignOutcomeToast =
   dismissCampaignOutcomeToast as jest.MockedFunction<
     typeof dismissCampaignOutcomeToast
@@ -148,6 +149,24 @@ const mockConfig = {
   getNonWinnerNavigation: jest.fn(() => NON_WINNER_NAV),
 };
 
+function renderOutcomeToast() {
+  const wrapper = ({ children }: PropsWithChildren) =>
+    createElement(
+      NavigationContext.Provider,
+      { value: mockNavigation as never },
+      children,
+    );
+  return renderHook(
+    () =>
+      useCampaignOutcomeToast({
+        ...mockConfig,
+        getWinnerNavigation: () => mockConfig.getWinnerNavigation(),
+        getNonWinnerNavigation: () => mockConfig.getNonWinnerNavigation(),
+      }),
+    { wrapper },
+  );
+}
+
 function setupDefaults({
   campaigns = [makeCompletedCampaign()],
   dismissed = {},
@@ -172,30 +191,15 @@ function setupDefaults({
   });
 }
 
-beforeAll(() => {
-  jest
-    .spyOn(InteractionManager, 'runAfterInteractions')
-    .mockImplementation((task) => {
-      if (typeof task === 'function') {
-        task();
-      }
-      return {
-        then: (onfulfilled?: () => void) => Promise.resolve(onfulfilled?.()),
-        done: () => Promise.resolve(),
-        cancel: jest.fn(),
-      } as ReturnType<typeof InteractionManager.runAfterInteractions>;
-    });
-});
-
 describe('useCampaignOutcomeToast', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    settleTransitionOnSchedule = true;
+    Object.values(navigationListeners).forEach((listeners) =>
+      listeners.clear(),
+    );
+    mockIsFocused.mockReturnValue(true);
     mockUseDispatch.mockReturnValue(mockDispatch);
-    mockUseNavigation.mockReturnValue({ navigate: mockNavigate } as never);
-    (useContext as jest.Mock).mockReturnValue({ toastRef: mockToastRef });
-    mockUseFocusEffect.mockImplementation((cb) => {
-      cb();
-    });
     mockDismissCampaignOutcomeToast.mockReturnValue({
       type: 'rewards/dismissCampaignOutcomeToast',
     } as never);
@@ -203,25 +207,27 @@ describe('useCampaignOutcomeToast', () => {
     mockConfig.getNonWinnerNavigation.mockReturnValue(NON_WINNER_NAV);
   });
 
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   describe('does not show toast when', () => {
     it('outcome is null', () => {
       setupDefaults({ outcome: null });
-      renderHook(() => useCampaignOutcomeToast(mockConfig));
-      expect(mockShowToast).not.toHaveBeenCalled();
+      renderOutcomeToast();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('no campaigns match the campaignType', () => {
       setupDefaults({ campaigns: [] });
-      renderHook(() => useCampaignOutcomeToast(mockConfig));
-      expect(mockShowToast).not.toHaveBeenCalled();
+      renderOutcomeToast();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('campaigns are missing from persisted state', () => {
       setupDefaults({ campaigns: undefined });
-      expect(() =>
-        renderHook(() => useCampaignOutcomeToast(mockConfig)),
-      ).not.toThrow();
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(renderOutcomeToast).not.toThrow();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('subscriptionId is missing', () => {
@@ -233,8 +239,8 @@ describe('useCampaignOutcomeToast', () => {
           winnerVerificationCode: 'CODE',
         },
       });
-      renderHook(() => useCampaignOutcomeToast(mockConfig));
-      expect(mockShowToast).not.toHaveBeenCalled();
+      renderOutcomeToast();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('winner toast was already dismissed', () => {
@@ -247,8 +253,8 @@ describe('useCampaignOutcomeToast', () => {
         },
         dismissed: { [key]: true },
       });
-      renderHook(() => useCampaignOutcomeToast(mockConfig));
-      expect(mockShowToast).not.toHaveBeenCalled();
+      renderOutcomeToast();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('non_winner toast was already dismissed', () => {
@@ -261,8 +267,8 @@ describe('useCampaignOutcomeToast', () => {
         },
         dismissed: { [key]: true },
       });
-      renderHook(() => useCampaignOutcomeToast(mockConfig));
-      expect(mockShowToast).not.toHaveBeenCalled();
+      renderOutcomeToast();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('outcome is finalized with a verification code (neither variant)', () => {
@@ -273,8 +279,8 @@ describe('useCampaignOutcomeToast', () => {
           winnerVerificationCode: 'CODE',
         },
       });
-      renderHook(() => useCampaignOutcomeToast(mockConfig));
-      expect(mockShowToast).not.toHaveBeenCalled();
+      renderOutcomeToast();
+      expect(mockToast).not.toHaveBeenCalled();
     });
   });
 
@@ -285,12 +291,11 @@ describe('useCampaignOutcomeToast', () => {
       winnerVerificationCode: 'WINNER-XYZ',
     };
 
-    it('shows Plain variant toast with trophy startAccessory', () => {
+    it('shows a persistent toast with trophy startAccessory', () => {
       setupDefaults({ outcome: winnerOutcome });
-      renderHook(() => useCampaignOutcomeToast(mockConfig));
-      expect(mockShowToast).toHaveBeenCalledWith(
+      renderOutcomeToast();
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          variant: ToastVariants.Plain,
           hasNoTimeout: true,
           startAccessory: expect.anything(),
         }),
@@ -299,41 +304,29 @@ describe('useCampaignOutcomeToast', () => {
 
     it('uses consolidated winner locale keys', () => {
       setupDefaults({ outcome: winnerOutcome });
-      renderHook(() => useCampaignOutcomeToast(mockConfig));
-      expect(mockShowToast).toHaveBeenCalledWith(
+      renderOutcomeToast();
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          labelOptions: [
-            {
-              label: 'rewards.campaign_outcome_toast.winner.title',
-              isBold: true,
-            },
-          ],
-          descriptionOptions: {
-            description: `rewards.campaign_outcome_toast.winner.description:${CAMPAIGN_NAME}`,
-          },
-          linkButtonOptions: expect.objectContaining({
-            label: 'rewards.campaign_outcome_toast.winner.cta',
-          }),
+          title: 'rewards.campaign_outcome_toast.winner.title',
+          description: `rewards.campaign_outcome_toast.winner.description:${CAMPAIGN_NAME}`,
+          actionButtonLabel: 'rewards.campaign_outcome_toast.winner.cta',
         }),
       );
     });
 
-    it('shows close button with correct config', () => {
+    it('passes an onClose handler', () => {
       setupDefaults({ outcome: winnerOutcome });
-      renderHook(() => useCampaignOutcomeToast(mockConfig));
-      expect(mockShowToast).toHaveBeenCalledWith(
+      renderOutcomeToast();
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          closeButtonOptions: expect.objectContaining({
-            variant: ButtonIconVariant.Icon,
-            iconName: IconName.Close,
-          }),
+          onClose: expect.any(Function),
         }),
       );
     });
 
     it('fires success haptic via playNotification', () => {
       setupDefaults({ outcome: winnerOutcome });
-      renderHook(() => useCampaignOutcomeToast(mockConfig));
+      renderOutcomeToast();
       expect(playNotification).toHaveBeenCalledWith(NotificationMoment.Success);
     });
   });
@@ -345,14 +338,12 @@ describe('useCampaignOutcomeToast', () => {
       winnerVerificationCode: null,
     };
 
-    it('shows Icon variant toast with Confirmation icon', () => {
+    it('shows a Success severity toast', () => {
       setupDefaults({ outcome: nonWinnerOutcome });
-      renderHook(() => useCampaignOutcomeToast(mockConfig));
-      expect(mockShowToast).toHaveBeenCalledWith(
+      renderOutcomeToast();
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          variant: ToastVariants.Icon,
-          iconName: IconName.Confirmation,
-          backgroundColor: 'transparent',
+          severity: ToastSeverity.Success,
           hasNoTimeout: true,
         }),
       );
@@ -360,28 +351,19 @@ describe('useCampaignOutcomeToast', () => {
 
     it('uses consolidated non_winner locale keys', () => {
       setupDefaults({ outcome: nonWinnerOutcome });
-      renderHook(() => useCampaignOutcomeToast(mockConfig));
-      expect(mockShowToast).toHaveBeenCalledWith(
+      renderOutcomeToast();
+      expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          labelOptions: [
-            {
-              label: 'rewards.campaign_outcome_toast.non_winner.title',
-              isBold: true,
-            },
-          ],
-          descriptionOptions: {
-            description: `rewards.campaign_outcome_toast.non_winner.description:${CAMPAIGN_NAME}`,
-          },
-          linkButtonOptions: expect.objectContaining({
-            label: 'rewards.campaign_outcome_toast.non_winner.cta',
-          }),
+          title: 'rewards.campaign_outcome_toast.non_winner.title',
+          description: `rewards.campaign_outcome_toast.non_winner.description:${CAMPAIGN_NAME}`,
+          actionButtonLabel: 'rewards.campaign_outcome_toast.non_winner.cta',
         }),
       );
     });
 
     it('fires warning haptic via playNotification', () => {
       setupDefaults({ outcome: nonWinnerOutcome });
-      renderHook(() => useCampaignOutcomeToast(mockConfig));
+      renderOutcomeToast();
       expect(playNotification).toHaveBeenCalledWith(NotificationMoment.Warning);
     });
   });
@@ -395,18 +377,17 @@ describe('useCampaignOutcomeToast', () => {
           winnerVerificationCode: 'CODE',
         },
       });
-      renderHook(() => useCampaignOutcomeToast(mockConfig));
+      renderOutcomeToast();
 
-      const closeButtonOptions =
-        mockShowToast.mock.calls[0][0].closeButtonOptions;
-      closeButtonOptions.onPress();
+      const { onClose } = mockToast.mock.calls[0][0];
+      onClose?.();
 
       expect(mockDismissCampaignOutcomeToast).toHaveBeenCalledWith({
         campaignId: CAMPAIGN_ID,
         subscriptionId: SUBSCRIPTION_ID,
         variant: 'winner',
       });
-      expect(mockCloseToast).toHaveBeenCalled();
+      expect(mockToast.dismiss).toHaveBeenCalled();
     });
 
     it('dispatches dismissCampaignOutcomeToast with variant non_winner', () => {
@@ -417,11 +398,10 @@ describe('useCampaignOutcomeToast', () => {
           winnerVerificationCode: null,
         },
       });
-      renderHook(() => useCampaignOutcomeToast(mockConfig));
+      renderOutcomeToast();
 
-      const closeButtonOptions =
-        mockShowToast.mock.calls[0][0].closeButtonOptions;
-      closeButtonOptions.onPress();
+      const { onClose } = mockToast.mock.calls[0][0];
+      onClose?.();
 
       expect(mockDismissCampaignOutcomeToast).toHaveBeenCalledWith({
         campaignId: CAMPAIGN_ID,
@@ -440,13 +420,13 @@ describe('useCampaignOutcomeToast', () => {
           winnerVerificationCode: 'CODE',
         },
       });
-      renderHook(() => useCampaignOutcomeToast(mockConfig));
+      renderOutcomeToast();
 
-      const { onPress } = mockShowToast.mock.calls[0][0].linkButtonOptions;
-      onPress();
+      const { actionButtonOnPress } = mockToast.mock.calls[0][0];
+      actionButtonOnPress?.({} as never);
 
       expect(mockNavigateToRewardsRoute).toHaveBeenCalledWith(
-        { navigate: mockNavigate },
+        expect.objectContaining({ navigate: mockNavigate }),
         WINNER_NAV.route,
         WINNER_NAV.params,
       );
@@ -463,13 +443,13 @@ describe('useCampaignOutcomeToast', () => {
           winnerVerificationCode: null,
         },
       });
-      renderHook(() => useCampaignOutcomeToast(mockConfig));
+      renderOutcomeToast();
 
-      const { onPress } = mockShowToast.mock.calls[0][0].linkButtonOptions;
-      onPress();
+      const { actionButtonOnPress } = mockToast.mock.calls[0][0];
+      actionButtonOnPress?.({} as never);
 
       expect(mockNavigateToRewardsRoute).toHaveBeenCalledWith(
-        { navigate: mockNavigate },
+        expect.objectContaining({ navigate: mockNavigate }),
         NON_WINNER_NAV.route,
         NON_WINNER_NAV.params,
       );
@@ -481,12 +461,6 @@ describe('useCampaignOutcomeToast', () => {
 
   describe('cleanup on blur', () => {
     it('calls closeToast in cleanup when screen blurs', () => {
-      let cleanupFn: (() => void) | undefined;
-      mockUseFocusEffect.mockImplementation((cb) => {
-        const cleanup = cb();
-        if (typeof cleanup === 'function') cleanupFn = cleanup;
-      });
-
       setupDefaults({
         outcome: {
           subscriptionId: SUBSCRIPTION_ID,
@@ -494,30 +468,15 @@ describe('useCampaignOutcomeToast', () => {
           winnerVerificationCode: 'CODE',
         },
       });
-      renderHook(() => useCampaignOutcomeToast(mockConfig));
+      renderOutcomeToast();
 
-      expect(cleanupFn).toBeDefined();
-      cleanupFn?.();
-      expect(mockCloseToast).toHaveBeenCalled();
+      act(() => setFocused(false));
+
+      expect(mockToast.dismiss).toHaveBeenCalled();
     });
 
-    it('does not return cleanup when variant is null', () => {
-      let cleanupFn: (() => void) | undefined;
-      mockUseFocusEffect.mockImplementation((cb) => {
-        const result = cb();
-        if (typeof result === 'function') cleanupFn = result;
-      });
-
-      setupDefaults({ outcome: null });
-      renderHook(() => useCampaignOutcomeToast(mockConfig));
-
-      expect(cleanupFn).toBeUndefined();
-    });
-  });
-
-  describe('edge cases', () => {
-    it('handles null toastRef gracefully', () => {
-      (useContext as jest.Mock).mockReturnValue({ toastRef: null });
+    it('keeps the toast pending until the opening transition ends', () => {
+      settleTransitionOnSchedule = false;
       setupDefaults({
         outcome: {
           subscriptionId: SUBSCRIPTION_ID,
@@ -525,9 +484,159 @@ describe('useCampaignOutcomeToast', () => {
           winnerVerificationCode: 'CODE',
         },
       });
-      expect(() =>
-        renderHook(() => useCampaignOutcomeToast(mockConfig)),
-      ).not.toThrow();
+
+      renderOutcomeToast();
+      expect(mockToast).not.toHaveBeenCalled();
+
+      act(() => {
+        emitTransition({ data: { closing: false } });
+      });
+
+      expect(mockToast).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the toast once when transition end fires twice on the same focus', () => {
+      settleTransitionOnSchedule = false;
+      setupDefaults({
+        outcome: {
+          subscriptionId: SUBSCRIPTION_ID,
+          outcomeStatus: 'pending',
+          winnerVerificationCode: 'CODE',
+        },
+      });
+
+      renderOutcomeToast();
+
+      act(() => {
+        emitTransition({ data: { closing: false } });
+        emitTransition({ data: { closing: false } });
+      });
+
+      expect(mockToast).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the toast after the fallback while the screen stays focused', () => {
+      jest.useFakeTimers();
+      settleTransitionOnSchedule = false;
+      setupDefaults({
+        outcome: {
+          subscriptionId: SUBSCRIPTION_ID,
+          outcomeStatus: 'pending',
+          winnerVerificationCode: 'CODE',
+        },
+      });
+
+      renderOutcomeToast();
+
+      act(() => {
+        jest.advanceTimersByTime(SCREEN_TRANSITION_FALLBACK_MS);
+      });
+
+      expect(mockToast).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['winner', 'pending', 'CODE'],
+      ['non_winner', 'finalized', null],
+    ])(
+      'shows the %s toast immediately when outcome data arrives after transition end',
+      (variant, outcomeStatus, winnerVerificationCode) => {
+        jest.useFakeTimers();
+        settleTransitionOnSchedule = false;
+        setupDefaults();
+        const { rerender } = renderOutcomeToast();
+
+        act(() => emitTransition({ data: { closing: false } }));
+        expect(mockToast).not.toHaveBeenCalled();
+        mockUseOutcome.mockReturnValue({
+          outcome: {
+            subscriptionId: SUBSCRIPTION_ID,
+            outcomeStatus,
+            winnerVerificationCode,
+          },
+        });
+        rerender();
+        rerender();
+
+        expect(mockToast).toHaveBeenCalledTimes(1);
+        expect(mockToast).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: `rewards.campaign_outcome_toast.${variant}.title`,
+          }),
+        );
+      },
+    );
+
+    it('uses the original fallback deadline when outcome data arrives mid-transition', () => {
+      jest.useFakeTimers();
+      settleTransitionOnSchedule = false;
+      setupDefaults();
+      const { rerender } = renderOutcomeToast();
+
+      act(() => jest.advanceTimersByTime(SCREEN_TRANSITION_FALLBACK_MS - 1));
+      mockUseOutcome.mockReturnValue({
+        outcome: {
+          subscriptionId: SUBSCRIPTION_ID,
+          outcomeStatus: 'pending',
+          winnerVerificationCode: 'CODE',
+        },
+      });
+      rerender();
+      expect(mockToast).not.toHaveBeenCalled();
+
+      act(() => jest.advanceTimersByTime(1));
+
+      expect(mockToast).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not show the toast when blur cancels the wait', () => {
+      jest.useFakeTimers();
+      settleTransitionOnSchedule = false;
+      setupDefaults({
+        outcome: {
+          subscriptionId: SUBSCRIPTION_ID,
+          outcomeStatus: 'pending',
+          winnerVerificationCode: 'CODE',
+        },
+      });
+
+      renderOutcomeToast();
+      act(() => {
+        setFocused(false);
+        emitTransition({ data: { closing: false } });
+        jest.advanceTimersByTime(SCREEN_TRANSITION_FALLBACK_MS);
+      });
+
+      expect(mockToast).not.toHaveBeenCalled();
+    });
+
+    it('shows the toast again after a later focus settles', () => {
+      settleTransitionOnSchedule = false;
+      setupDefaults({
+        outcome: {
+          subscriptionId: SUBSCRIPTION_ID,
+          outcomeStatus: 'pending',
+          winnerVerificationCode: 'CODE',
+        },
+      });
+
+      renderOutcomeToast();
+      act(() => {
+        emitTransition({ data: { closing: false } });
+      });
+      expect(mockToast).toHaveBeenCalledTimes(1);
+
+      act(() => {
+        setFocused(false);
+        setFocused(true);
+      });
+      expect(mockToast).toHaveBeenCalledTimes(1);
+
+      act(() => {
+        emitTransition({ data: { closing: false } });
+      });
+
+      expect(mockToast).toHaveBeenCalledTimes(2);
     });
   });
 });

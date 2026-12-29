@@ -65,6 +65,7 @@ const accountFor = (
 const renderList = (
   accounts: LinkableSocialAccount[],
   onSelect: jest.Mock = jest.fn(),
+  unsupportedAccounts: LinkableSocialAccount[] = [],
 ): jest.Mock => {
   renderWithProvider(
     <SocialAccountSectionList
@@ -72,6 +73,7 @@ const renderList = (
       onSelect={onSelect}
       rowTestIdPrefix={ROW_PREFIX}
       selectedAccountId={accounts[0]?.id}
+      unsupportedAccounts={unsupportedAccounts}
     />,
     {
       state: {
@@ -107,6 +109,49 @@ describe('SocialAccountSectionList', () => {
     expect(screen.getByText('Wallet B')).toBeOnTheScreen();
     expect(screen.getByText('Account A')).toBeOnTheScreen();
     expect(screen.getByText('Account B')).toBeOnTheScreen();
+  });
+
+  it('lists unsupported accounts last under Unsupported, disabled and never selected', () => {
+    const verified = accountFor(groupA, 'Wallet A', 'account-a');
+    const unsupported = accountFor(groupB, 'Wallet B', 'account-b');
+
+    const onSelect = renderList([verified], jest.fn(), [unsupported]);
+
+    expect(screen.getByText('Unsupported')).toBeOnTheScreen();
+    expect(screen.getByTestId(`${ROW_PREFIX}-account-b`)).toHaveProp(
+      'accessibilityState',
+      { disabled: true, selected: false },
+    );
+    // Two wallets in the list, so the unsupported wallet is titled too.
+    expect(screen.getByText('Wallet B')).toBeOnTheScreen();
+    fireEvent.press(screen.getByTestId(`${ROW_PREFIX}-account-b`));
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('groups unsupported accounts under their own wallet titles', () => {
+    const unsupportedA = accountFor(groupA, 'Wallet A', 'account-a');
+    const unsupportedB = accountFor(groupB, 'Wallet B', 'account-b');
+
+    renderList([], jest.fn(), [unsupportedA, unsupportedB]);
+
+    expect(screen.getByText('Unsupported')).toBeOnTheScreen();
+    expect(screen.getByText('Wallet A')).toBeOnTheScreen();
+    expect(screen.getByText('Wallet B')).toBeOnTheScreen();
+  });
+
+  it('leaves out wallet titles when the whole list is one wallet', () => {
+    renderList([accountFor(groupA, 'Wallet A', 'account-a')], jest.fn(), [
+      accountFor(groupA, 'Wallet A', 'account-a2'),
+    ]);
+
+    expect(screen.getByText('Unsupported')).toBeOnTheScreen();
+    expect(screen.queryByText('Wallet A')).not.toBeOnTheScreen();
+  });
+
+  it('leaves out the Unsupported title when every account is supported', () => {
+    renderList([accountFor(groupA, 'Wallet A', 'account-a')]);
+
+    expect(screen.queryByText('Unsupported')).not.toBeOnTheScreen();
   });
 
   it('returns the social account when a row is pressed', () => {

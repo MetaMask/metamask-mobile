@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { toHex } from '@metamask/controller-utils';
 import Engine from '../../../../../../core/Engine';
 import type { PredictDepositNetwork } from '../../../config/depositEnvironment';
+import { findDepositNetworkClientId } from '../../../funding/deposit/depositEngine';
 
 export type UsdcBalance =
   | { status: 'loading' }
@@ -10,24 +10,11 @@ export type UsdcBalance =
   /** Unknown: offline, no network client for the chain, or a failed read. */
   | { status: 'unavailable' };
 
-/** The wallet's network client for a chain, or nothing when it has none. */
-export const findNetworkClientId = (chainId: number): string | undefined => {
-  try {
-    return (
-      Engine.context.NetworkController.findNetworkClientIdByChainId(
-        toHex(chainId),
-      ) || undefined
-    );
-  } catch {
-    return undefined;
-  }
-};
-
 const readUsdcBalance = async (
   network: PredictDepositNetwork,
   address: string,
 ): Promise<bigint> => {
-  const networkClientId = findNetworkClientId(network.chainId);
+  const networkClientId = findDepositNetworkClientId(network.chainId);
   if (!networkClientId) {
     throw new Error('No network client for the deposit chain');
   }
@@ -55,34 +42,56 @@ export const useUsdcBalance = ({
   address,
   enabled,
 }: {
-  network: PredictDepositNetwork;
+  network: PredictDepositNetwork | undefined;
   address: string | undefined;
   enabled: boolean;
 }): UsdcBalance => {
-  const [balance, setBalance] = useState<UsdcBalance>({ status: 'loading' });
+  const requestKey =
+    network && address && enabled
+      ? `${network.chainId}:${network.usdc.address}:${address}`
+      : undefined;
+  const [state, setState] = useState<{
+    key: string;
+    balance: UsdcBalance;
+  }>();
 
   useEffect(() => {
-    if (!address || !enabled) {
-      setBalance({ status: 'unavailable' });
+    if (!requestKey || !network || !address) {
+      setState(undefined);
       return undefined;
     }
     let isCurrent = true;
-    setBalance({ status: 'loading' });
+    setState({ key: requestKey, balance: { status: 'loading' } });
     readUsdcBalance(network, address)
       .then((baseUnits) => {
         if (isCurrent) {
-          setBalance({ status: 'ready', baseUnits });
+          setState({
+            key: requestKey,
+            balance: { status: 'ready', baseUnits },
+          });
         }
       })
       .catch(() => {
         if (isCurrent) {
-          setBalance({ status: 'unavailable' });
+          setState({
+            key: requestKey,
+            balance: { status: 'unavailable' },
+          });
         }
       });
     return () => {
       isCurrent = false;
     };
-  }, [address, enabled, network]);
+  }, [address, network, requestKey]);
 
-  return balance;
+  if (!address || !enabled) {
+    return { status: 'unavailable' };
+  }
+  if (!network || !requestKey) {
+    return { status: 'loading' };
+  }
+  if (state?.key === requestKey) {
+    return state.balance;
+  }
+  return { status: 'loading' };
 };

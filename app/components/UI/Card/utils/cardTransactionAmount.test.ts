@@ -1,31 +1,24 @@
+import I18n from '../../../../../locales/i18n';
 import {
   formatCardAmount,
   formatNetworkFeeLabel,
+  formatNetworkFeeUsd,
 } from './cardTransactionAmount';
 
 jest.mock('../../../../../locales/i18n', () => ({
-  default: { locale: 'en-US' },
+  __esModule: true,
+  default: { locale: 'en-US', translations: { en: {}, de: {} } },
 }));
 
-jest.mock('../../../../util/intl', () => ({
-  getIntlNumberFormatter: (
-    _locale: string,
-    options?: Intl.NumberFormatOptions,
-  ) => ({
-    format: (value: number) => {
-      if (options?.currency === 'BRL') {
-        return `R$${value.toFixed(2)}`;
-      }
-      if (options?.currency === 'USD') {
-        return `$${value.toFixed(2)}`;
-      }
-      if (options?.currency === 'INVALID') {
-        throw new RangeError('Invalid currency code');
-      }
-      return `${value} ${options?.currency ?? ''}`;
-    },
-  }),
-}));
+const withLocale = <Result>(locale: string, run: () => Result): Result => {
+  const originalLocale = I18n.locale;
+  I18n.locale = locale;
+  try {
+    return run();
+  } finally {
+    I18n.locale = originalLocale;
+  }
+};
 
 describe('formatCardAmount', () => {
   it('formats a USD amount with a narrow dollar symbol', () => {
@@ -78,6 +71,34 @@ describe('formatCardAmount', () => {
 
     expect(result).toBe('10.00 INVALID');
   });
+
+  it('shows the amount without a code when the API sends no currency', () => {
+    const amount = { value: '12.5', currency: 'USD' };
+    Reflect.deleteProperty(amount, 'currency');
+
+    expect(formatCardAmount(amount, true)).toBe('-12.5');
+  });
+
+  it('keeps token amounts as sent and applies only its own sign', () => {
+    expect(formatCardAmount({ value: '1234.5', currency: 'USDC' }, true)).toBe(
+      '-1234.5 USDC',
+    );
+    expect(formatCardAmount({ value: '-5', currency: 'USDC' }, false)).toBe(
+      '+5 USDC',
+    );
+  });
+
+  it('keeps the decimals of a three-letter crypto code', () => {
+    expect(formatCardAmount({ value: '0.000123', currency: 'ETH' }, true)).toBe(
+      '-0.000123 ETH',
+    );
+  });
+
+  it('formats a token amount the API sent as a number', () => {
+    const amount = JSON.parse('{"value":12.5,"currency":"USDC"}');
+
+    expect(formatCardAmount(amount, true)).toBe('-12.5 USDC');
+  });
 });
 
 describe('formatNetworkFeeLabel', () => {
@@ -128,5 +149,86 @@ describe('formatNetworkFeeLabel', () => {
     const result = formatNetworkFeeLabel({ value: '0.02', currency: 'USDC' });
 
     expect(result).toBe('0.02 USDC');
+  });
+});
+
+describe('formatNetworkFeeUsd', () => {
+  it('returns undefined when feeAmount is undefined', () => {
+    expect(formatNetworkFeeUsd(undefined)).toBeUndefined();
+  });
+
+  it('formats a USD fee with a dollar symbol', () => {
+    expect(formatNetworkFeeUsd({ value: '0.02', currency: 'USDC' })).toBe(
+      '$0.02',
+    );
+    expect(formatNetworkFeeUsd({ value: '1.5', currency: 'USDC' })).toBe(
+      '$1.50',
+    );
+  });
+
+  it('renders <$0.01 when the fee is below one cent', () => {
+    expect(formatNetworkFeeUsd({ value: '0.005', currency: 'USDC' })).toBe(
+      '<$0.01',
+    );
+    expect(formatNetworkFeeUsd({ value: '0', currency: 'USDC' })).toBe(
+      '<$0.01',
+    );
+  });
+
+  it('falls back to the raw value string when the value is not numeric', () => {
+    expect(formatNetworkFeeUsd({ value: 'n/a', currency: 'USDC' })).toBe(
+      'n/a USD',
+    );
+  });
+});
+
+describe('in another app language and currency', () => {
+  it('formats EUR card amounts with the euro symbol', () => {
+    expect(formatCardAmount({ value: '12.5', currency: 'EUR' }, true)).toBe(
+      '-€12.50',
+    );
+    expect(
+      withLocale('de', () =>
+        formatCardAmount({ value: '1234.5', currency: 'EUR' }, true),
+      ),
+    ).toBe('-1.234,50\u00a0€');
+  });
+
+  it('formats USD card amounts in German', () => {
+    expect(
+      withLocale('de', () =>
+        formatCardAmount({ value: '11.95', currency: 'usd' }, false),
+      ),
+    ).toBe('+11,95\u00a0$');
+  });
+
+  it('formats card network fees in German, keeping the tiny-fee floor', () => {
+    withLocale('de', () => {
+      expect(formatNetworkFeeLabel({ value: '0.123', currency: 'USDC' })).toBe(
+        '0,12 USDC',
+      );
+      expect(formatNetworkFeeLabel({ value: '0.004', currency: 'USDC' })).toBe(
+        '<0,01 USDC',
+      );
+    });
+  });
+
+  it('keeps the Money activity fee in US dollars to match its headline', () => {
+    withLocale('de', () => {
+      expect(formatNetworkFeeUsd({ value: '0.004', currency: 'USDC' })).toBe(
+        '<$0.01',
+      );
+      expect(formatNetworkFeeUsd({ value: '1234.5', currency: 'USDC' })).toBe(
+        '$1,234.50',
+      );
+    });
+  });
+
+  it('formats token amounts in German', () => {
+    expect(
+      withLocale('de', () =>
+        formatCardAmount({ value: '1234.5', currency: 'USDC' }, true),
+      ),
+    ).toBe('-1234,5 USDC');
   });
 });

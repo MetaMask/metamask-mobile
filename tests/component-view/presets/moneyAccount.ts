@@ -1,5 +1,13 @@
 import type { MoneyAccount } from '@metamask/money-account-controller';
+import {
+  BtcAccountType,
+  BtcScope,
+  SolAccountType,
+  SolScope,
+} from '@metamask/keyring-api';
 import ExtendedKeyringTypes from '../../../app/constants/keyringTypes';
+import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
+import type { RootState } from '../../../app/reducers';
 
 export const MONEY_TEST_ACCOUNT_ADDRESS =
   '0x1111111111111111111111111111111111111111';
@@ -65,4 +73,95 @@ export function withMoneyAccountOverrides(
       },
     },
   };
+}
+
+export type MoneyAccountSelection = 'evm' | 'bitcoin' | 'solana';
+
+// Ids from withMinimalAccounts() and withAccountTreeForSelectedAccount().
+const EVM_TEST_ACCOUNT_ID = 'acc-1';
+export const MONEY_TEST_EVM_ACCOUNT_ADDRESS =
+  '0x0000000000000000000000000000000000000001';
+const ACCOUNT_GROUP_ID = 'entropy:wallet1/0';
+const WALLET_ID = 'entropy:wallet1';
+
+const NON_EVM_TEST_ACCOUNTS = {
+  bitcoin: {
+    id: 'money-test-bitcoin',
+    address: 'bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh',
+    type: BtcAccountType.P2wpkh,
+    scopes: [BtcScope.Mainnet],
+  },
+  solana: {
+    id: 'money-test-solana',
+    address: '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d',
+    type: SolAccountType.DataAccount,
+    scopes: [SolScope.Mainnet],
+  },
+} as const;
+
+/**
+ * Overrides for a Money transfer sheet whose selected group holds an EVM
+ * account. `evm` leaves the fixture's selected account alone; `bitcoin` and
+ * `solana` select a non-EVM account in the same group. `vaultConfig` of `null`
+ * models a missing vault config flag.
+ */
+export function withMoneyWithdrawState({
+  selection = 'evm',
+  vaultConfig = MONAD_VAULT,
+}: {
+  selection?: MoneyAccountSelection;
+  vaultConfig?: typeof MONAD_VAULT | null;
+} = {}): DeepPartial<RootState> {
+  const account =
+    selection === 'evm' ? undefined : NON_EVM_TEST_ACCOUNTS[selection];
+
+  return {
+    engine: {
+      backgroundState: {
+        RemoteFeatureFlagController: {
+          remoteFeatureFlags: {
+            moneyAccountVaultConfig: vaultConfig,
+          },
+        },
+        ...(account
+          ? {
+              MultichainNetworkController: {
+                isEvmSelected: false,
+                selectedMultichainNetworkChainId: account.scopes[0],
+              },
+              AccountsController: {
+                internalAccounts: {
+                  accounts: {
+                    [account.id]: {
+                      id: account.id,
+                      address: account.address,
+                      metadata: { name: account.id },
+                      options: {},
+                      methods: [],
+                      type: account.type,
+                      scopes: account.scopes,
+                    },
+                  },
+                  selectedAccount: account.id,
+                },
+              },
+              AccountTreeController: {
+                accountTree: {
+                  wallets: {
+                    [WALLET_ID]: {
+                      groups: {
+                        [ACCOUNT_GROUP_ID]: {
+                          accounts: [EVM_TEST_ACCOUNT_ID, account.id],
+                        },
+                      },
+                    },
+                  },
+                },
+                selectedAccountGroup: ACCOUNT_GROUP_ID,
+              },
+            }
+          : {}),
+      },
+    },
+  } as unknown as DeepPartial<RootState>;
 }

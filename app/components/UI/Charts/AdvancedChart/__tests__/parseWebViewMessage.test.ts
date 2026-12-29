@@ -12,6 +12,56 @@ describe('parseWebViewMessage', () => {
     });
   });
 
+  describe('CHART_LAYOUT_SETTLED', () => {
+    it('parses the visible bars range', () => {
+      expect(
+        parseWebViewMessage({
+          type: 'CHART_LAYOUT_SETTLED',
+          payload: { visibleFromMs: 1000, visibleToMs: 2000 },
+        }),
+      ).toEqual({
+        type: 'CHART_LAYOUT_SETTLED',
+        payload: { visibleFromMs: 1000, visibleToMs: 2000 },
+      });
+    });
+
+    it.each([
+      [undefined],
+      [{}],
+      [{ visibleFromMs: 'a', visibleToMs: Number.NaN }],
+    ])('returns an empty payload for %p', (payload) => {
+      expect(
+        parseWebViewMessage({ type: 'CHART_LAYOUT_SETTLED', payload }),
+      ).toEqual({ type: 'CHART_LAYOUT_SETTLED', payload: {} });
+    });
+  });
+
+  describe('AVATAR_MARKER_PRESSED', () => {
+    it('parses a non-empty list of string ids', () => {
+      expect(
+        parseWebViewMessage({
+          type: 'AVATAR_MARKER_PRESSED',
+          payload: { ids: ['a', 'b'] },
+        }),
+      ).toEqual({
+        type: 'AVATAR_MARKER_PRESSED',
+        payload: { ids: ['a', 'b'] },
+      });
+    });
+
+    it.each([[[]], [['a', 2]], [['']], ['a'], [undefined]])(
+      'returns null for invalid ids %p',
+      (ids) => {
+        expect(
+          parseWebViewMessage({
+            type: 'AVATAR_MARKER_PRESSED',
+            payload: { ids },
+          }),
+        ).toBeNull();
+      },
+    );
+  });
+
   it('parses VISIBLE_CANDLE_COUNT_CHANGED', () => {
     expect(
       parseWebViewMessage({

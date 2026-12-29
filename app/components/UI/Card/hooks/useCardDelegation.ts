@@ -14,6 +14,8 @@ import { encodeErc20ApproveCalldata } from '../../../../core/Engine/controllers/
 import TransactionTypes from '../../../../core/TransactionTypes';
 import Logger from '../../../../util/Logger';
 import { selectSelectedInternalAccountByScope } from '../../../../selectors/multichainAccounts/accounts';
+import { selectMoneyAccountVedaTokenConfig } from '../../../../selectors/cardController';
+import { isMoneyAccountFundingToken } from '../util/isMoneyAccountEntry';
 import { CardNetwork, CardFundingToken } from '../types';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { useEnsureCardNetworkExists } from './useEnsureCardNetworkExists';
@@ -86,6 +88,7 @@ export const useCardDelegation = (token?: CardFundingToken | null) => {
   const selectAccountByScope = useSelector(
     selectSelectedInternalAccountByScope,
   );
+  const vedaConfig = useSelector(selectMoneyAccountVedaTokenConfig);
   const { trackEvent, createEventBuilder } = useAnalytics();
   const [state, setState] = useState<DelegationState>({
     isLoading: false,
@@ -390,6 +393,14 @@ export const useCardDelegation = (token?: CardFundingToken | null) => {
    */
   const submitDelegation = useCallback(
     async (params: DelegationParams) => {
+      if (token && isMoneyAccountFundingToken(token, vedaConfig)) {
+        const refused = new Error(
+          'Money Account tokens cannot be delegated from a non-Money-Account wallet',
+        );
+        Logger.error(refused, 'useCardDelegation: refused Money Account token');
+        throw refused;
+      }
+
       setState({ isLoading: true, error: null });
 
       const metricsProps = withCardProvider(CardProviderIds.Baanx, {
@@ -502,7 +513,8 @@ export const useCardDelegation = (token?: CardFundingToken | null) => {
       executeEVMApprovalTransaction,
       executeSolanaApprovalTransaction,
       signSolanaMessage,
-      token?.caipChainId,
+      token,
+      vedaConfig,
       trackEvent,
       createEventBuilder,
       needsFaucet,

@@ -1,33 +1,67 @@
 import handleBrowserUrl, {
   createBrowserDeeplinkIntent,
 } from '../handleBrowserUrl';
-import { InteractionManager } from 'react-native';
+import Logger from '../../../../../util/Logger';
+import { executeDeeplinkIntent } from '../../../utils/executeDeeplinkIntent';
 import Routes from '../../../../../constants/navigation/Routes';
 import { EXTERNAL_LINK_TYPE } from '../../../../../constants/browser';
 
-jest.mock('react-native', () => ({
-  InteractionManager: {
-    runAfterInteractions: jest.fn((callback) => {
-      callback();
-    }),
-  },
-}));
+jest.mock('../../../../../util/Logger');
+jest.mock('../../../utils/executeDeeplinkIntent');
 
 describe('handleBrowserUrl', () => {
-  const mockRunAfterInteractions =
-    InteractionManager.runAfterInteractions as jest.Mock;
-
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.useFakeTimers();
   });
 
-  it('calls runAfterInteractions', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('defers the callback and skips browser navigation', () => {
     const callback = jest.fn();
     const testUrl = 'https://test.com';
 
     handleBrowserUrl({ url: testUrl, callback });
 
-    expect(mockRunAfterInteractions).toHaveBeenCalledWith(expect.any(Function));
+    expect(callback).not.toHaveBeenCalled();
+    jest.runOnlyPendingTimers();
+    expect(callback).toHaveBeenCalledTimes(1);
+    expect(callback).toHaveBeenCalledWith(testUrl);
+    expect(executeDeeplinkIntent).not.toHaveBeenCalled();
+  });
+
+  it('surfaces a synchronous callback failure on a separate timer', () => {
+    const error = new Error('callback failed');
+    handleBrowserUrl({
+      url: 'https://test.com',
+      callback: () => {
+        throw error;
+      },
+    });
+
+    jest.runOnlyPendingTimers();
+
+    expect(() => jest.runOnlyPendingTimers()).toThrow(error);
+  });
+
+  it('logs rejected navigation after deferred dispatch', async () => {
+    const error = new Error('navigation failed');
+    jest.mocked(executeDeeplinkIntent).mockRejectedValueOnce(error);
+    const url = 'https://test.com';
+
+    handleBrowserUrl({ url });
+
+    expect(executeDeeplinkIntent).not.toHaveBeenCalled();
+    await jest.runOnlyPendingTimersAsync();
+    expect(executeDeeplinkIntent).toHaveBeenCalledWith(
+      createBrowserDeeplinkIntent({ url }),
+    );
+    expect(Logger.error).toHaveBeenCalledWith(
+      error,
+      'DeepLinkManager: handleBrowserUrl failed',
+    );
   });
 
   it('creates a browser tab startup intent', () => {
@@ -37,15 +71,12 @@ describe('handleBrowserUrl', () => {
 
     expect(intent).toEqual({
       target: {
-        type: 'home-tab',
+        type: 'main-stack',
         routeName: Routes.BROWSER.HOME,
         params: {
-          screen: Routes.BROWSER.VIEW,
-          params: {
-            newTabUrl: 'https://test.com',
-            linkType: EXTERNAL_LINK_TYPE,
-            timestamp: expect.any(Number),
-          },
+          newTabUrl: 'https://test.com',
+          linkType: EXTERNAL_LINK_TYPE,
+          timestamp: expect.any(Number),
         },
       },
     });

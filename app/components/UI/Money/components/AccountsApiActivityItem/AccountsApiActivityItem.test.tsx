@@ -1,7 +1,7 @@
 import React from 'react';
 import { render } from '@testing-library/react-native';
 import { IconName } from '@metamask/design-system-react-native';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import AccountsApiActivityItem from './AccountsApiActivityItem';
 import type { AccountsApiActivity } from '../../types/moneyActivity';
 import { selectMoneyEnableActivityDetailsFlag } from '../../selectors/featureFlags';
@@ -148,7 +148,7 @@ describe('AccountsApiActivityItem', () => {
     const props = lastRowProps();
     expect(props.display.fiatAmount).toBe('-$6.57');
     expect(props.display.showPrimaryAmount).toBe(false);
-    expect(props.display.primaryAmount).toBe('-6.57 mUSD');
+    expect(props.display.primaryAmount).toBe('-$6.57');
   });
 
   it('feeds a cashback credit (incoming amount) into the row view', () => {

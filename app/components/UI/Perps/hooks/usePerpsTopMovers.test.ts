@@ -165,6 +165,40 @@ describe('usePerpsTopMovers', () => {
     });
   });
 
+  it('ranks on the live change, not the raw value the row was built with', () => {
+    mockUsePerpsMarkets.mockReturnValue({
+      markets: [
+        {
+          ...buildMarket('BTC', '1.0'),
+          numericValues: { change24hPercent: 1 },
+        },
+        {
+          ...buildMarket('ETH', '5.0'),
+          numericValues: { change24hPercent: 5 },
+        },
+      ],
+      isLoading: false,
+      error: null,
+      refresh: jest.fn(),
+      isRefreshing: false,
+    });
+    mockUsePerpsLivePrices.mockReturnValue({
+      BTC: {
+        symbol: 'BTC',
+        price: '1',
+        timestamp: 0,
+        isTradable: true,
+        percentChange24h: '9',
+      },
+    });
+
+    const { result } = renderHook(() =>
+      usePerpsTopMovers({ direction: 'desc' }),
+    );
+
+    expect(result.current.data.map((m) => m.symbol)).toEqual(['BTC', 'ETH']);
+  });
+
   describe('losers sort (asc)', () => {
     it('returns the top markets ordered from lowest to highest price change', () => {
       mockUsePerpsMarkets.mockReturnValue({
@@ -294,6 +328,37 @@ describe('usePerpsTopMovers', () => {
 
       expect(result.current.data[0].symbol).toBe('ETH');
       expect(result.current.data[1].symbol).toBe('BTC');
+    });
+
+    it('sorts using the live change when rows carry stale numericValues', () => {
+      mockUsePerpsMarkets.mockReturnValue({
+        markets: [
+          buildMarket('BTC', '10.0', {
+            numericValues: { change24hPercent: 10 },
+          }),
+          buildMarket('ETH', '1.0', {
+            numericValues: { change24hPercent: 1 },
+          }),
+        ],
+        isLoading: false,
+        error: null,
+        refresh: jest.fn(),
+        isRefreshing: false,
+      });
+      mockUsePerpsLivePrices.mockReturnValue({
+        ...buildPrice('BTC', '0.5'),
+        ...buildPrice('ETH', '20.0'),
+      });
+
+      const { result } = renderHook(() =>
+        usePerpsTopMovers({ direction: 'desc' }),
+      );
+
+      expect(result.current.data.map((market) => market.symbol)).toStrictEqual([
+        'ETH',
+        'BTC',
+      ]);
+      expect(result.current.data[0].numericValues?.change24hPercent).toBe(20);
     });
 
     it('ignores a live percentChange24h value that is not a valid number', () => {

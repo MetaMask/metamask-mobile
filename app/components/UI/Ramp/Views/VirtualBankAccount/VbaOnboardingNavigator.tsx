@@ -11,6 +11,7 @@ import {
 } from './modules/VbaStatusAdapters';
 import VbaAccountCreateErrorAdapter from './modules/AccountCreateErrorAdapter';
 import VbaVendorTermsAdapter from './modules/VbaVendorTermsAdapter';
+import VbaSplashAdapter from './modules/VbaSplashAdapter';
 import VbaOnboardingLoading from './VbaOnboardingLoading';
 import VbaChooseCurrency from './VbaChooseCurrency';
 import {
@@ -28,10 +29,10 @@ import {
 
 const Stack = createNativeStackNavigator<VbaOnboardingParamList>();
 
-const InstrumentedLoading = withScreenPerformance(
-  VbaOnboardingLoading,
+const InstrumentedSplash = withScreenPerformance(
+  VbaSplashAdapter,
   VBA_SCREEN_PERFORMANCE_CONFIG,
-  VBA_SCREEN_ID.ONBOARDING_LOADING,
+  VBA_SCREEN_ID.SPLASH,
 );
 const InstrumentedEmail = withScreenPerformance(
   KycEmailAdapter,
@@ -72,14 +73,22 @@ const InstrumentedOnboardingError = withScreenPerformance(
 );
 
 const VbaOnboardingStack = () => (
-  <Stack.Navigator screenOptions={{ headerShown: false, animation: 'none' }}>
+  <Stack.Navigator
+    initialRouteName={VbaOnboardingRoutes.LOADING}
+    screenOptions={{ headerShown: false, animation: 'none' }}
+  >
+    <Stack.Screen
+      name={VbaOnboardingRoutes.SPLASH}
+      component={InstrumentedSplash}
+    />
     <Stack.Screen
       name={VbaOnboardingRoutes.VENDOR_TERMS}
       component={VbaVendorTermsAdapter}
     />
+    {/* Records its own screen id, which is the splash while it shows one. */}
     <Stack.Screen
       name={VbaOnboardingRoutes.LOADING}
-      component={InstrumentedLoading}
+      component={VbaOnboardingLoading}
     />
     <Stack.Screen
       name={VbaOnboardingRoutes.EMAIL}

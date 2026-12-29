@@ -1,32 +1,32 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Platform, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSelector } from 'react-redux';
 import {
   INotification,
   isNotificationsFeatureEnabled,
 } from '../../../../util/notifications';
-import { useTheme } from '../../../../util/theme';
-
 import { NavigationProp, ParamListBase } from '@react-navigation/native';
-import Icon, {
-  IconName,
-  IconSize,
-} from '../../../../component-library/components/Icons/Icon';
+import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
+import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
+import { useBottomSafeAreaInset } from '../../../hooks/useBottomSafeAreaInset';
 import { useMarkNotificationAsRead } from '../../../../util/notifications/hooks/useNotifications';
 import {
   hasNotificationComponents,
   isValidNotificationComponent,
   NotificationComponentState,
 } from '../../../../util/notifications/notification-states';
-import Header from './Title';
-import { createStyles } from './styles';
+import useStyles from './useStyles';
 import ModalField from './Fields';
 import ModalHeader from './Headers';
 import ModalFooter from './Footers';
 import { toLocaleDate } from '../../../../util/date';
 import { NotificationDetailsViewSelectorsIDs } from './NotificationDetailsView.testIds';
 import { NotificationModalDetails } from '../../../../util/notifications/notification-states/types/NotificationModalDetails';
+
+const CTA_BOTTOM_SPACING_IOS = 40;
+const CTA_BOTTOM_SPACING_ANDROID = 24;
 
 interface NotificationDetailsContainerProps {
   navigation: NavigationProp<ParamListBase>;
@@ -50,8 +50,7 @@ const NotificationsDetails = ({
 }: NotificationDetailsProps) => {
   const { markNotificationAsRead } = useMarkNotificationAsRead();
   const [isCollapsed, setIsCollapsed] = useState<boolean>(true);
-  const theme = useTheme();
-  const styles = createStyles(theme);
+  const { styles } = useStyles();
 
   // Effect - Mark As Read, on open
   useEffect(() => {
@@ -66,31 +65,9 @@ const NotificationsDetails = ({
     }
   }, [notification, markNotificationAsRead]);
 
-  const HeaderLeft = useCallback(
-    () => (
-      <TouchableOpacity
-        onPress={() => navigation.goBack()}
-        testID={NotificationDetailsViewSelectorsIDs.BACK_BUTTON}
-      >
-        <Icon
-          name={IconName.ArrowLeft}
-          size={IconSize.Md}
-          style={styles.backIcon}
-        />
-      </TouchableOpacity>
-    ),
-    [navigation, styles.backIcon],
-  );
-
-  const HeaderTitle = useCallback(
-    () => (
-      <Header
-        title={state.title ?? ''}
-        subtitle={toLocaleDate(state.createdAt)}
-      />
-    ),
-    [state.title, state.createdAt],
-  );
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled);
+  const handleBack = useCallback(() => navigation.goBack(), [navigation]);
+  const createdAtLabel = toLocaleDate(state.createdAt);
 
   useEffect(() => {
     navigation.setOptions({
@@ -98,27 +75,46 @@ const NotificationsDetails = ({
     });
   });
 
-  const insets = useSafeAreaInsets();
+  // Matches the "Mark all as read" button on the Notifications list. The root
+  // SafeAreaView has no bottom edge, and on Android `useSafeAreaInsets` can
+  // report 0 under edge-to-edge, so reserve the navigation bar explicitly.
+  const bottomInset = useBottomSafeAreaInset();
+  const scrollContentStyle = useMemo(
+    () => [
+      styles.scrollContent,
+      {
+        paddingBottom:
+          Platform.OS === 'android'
+            ? CTA_BOTTOM_SPACING_ANDROID + bottomInset
+            : CTA_BOTTOM_SPACING_IOS,
+      },
+    ],
+    [styles.scrollContent, bottomInset],
+  );
 
   return (
-    <View style={styles.modalContainer} testID="notification-details">
-      {/* Header */}
-      <View
-        style={[
-          styles.navContainer,
-          {
-            paddingTop: insets.top,
-          },
-        ]}
-      >
-        <HeaderLeft />
-        <HeaderTitle />
-      </View>
+    <SafeAreaView
+      edges={['top']}
+      style={styles.modalContainer}
+      testID="notification-details"
+    >
+      <HeaderStandardGlass
+        isGlass={isGlassHeader}
+        isFloating={false}
+        // HeaderStandard renders nothing when the title is empty, so fall back
+        // to the date to keep it visible.
+        title={state.title || createdAtLabel}
+        titleProps={{ testID: NotificationDetailsViewSelectorsIDs.TITLE }}
+        subtitle={state.title ? createdAtLabel : undefined}
+        onBack={handleBack}
+        backButtonProps={{
+          testID: NotificationDetailsViewSelectorsIDs.BACK_BUTTON,
+        }}
+      />
 
-      {/* Body */}
       <ScrollView
         style={styles.scrollContainer}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={scrollContentStyle}
       >
         <View>
           {/* Modal Headers */}
@@ -146,7 +142,7 @@ const NotificationsDetails = ({
           </View>
         )}
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 };
 

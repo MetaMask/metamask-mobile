@@ -1,5 +1,4 @@
 import React, { useCallback, useState } from 'react';
-import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import {
   Box,
@@ -9,16 +8,17 @@ import {
   IconName,
 } from '@metamask/design-system-react-native';
 import type { CampaignDto } from '../../../../../core/Engine/controllers/rewards-controller/types';
-import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import type { UseGetCampaignParticipantStatusResult } from '../../hooks/useGetCampaignParticipantStatus';
 import { selectProfileControllerProfile } from '../../../../../selectors/profileController';
-import { selectIsSocialV1Enabled } from '../../../../../selectors/featureFlagController/socialV1';
-import { navigateToSocialTab } from '../../../../Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
+import { selectSocialLeaderboardEnabled } from '../../../../../selectors/featureFlagController/socialLeaderboard';
+import { useOpenSocialPostComposer } from '../../../../Views/SocialLeaderboard/hooks/useOpenSocialPostComposer';
 import CampaignOptInSheet from './CampaignOptInSheet';
 import { getCampaignStatus } from './CampaignTile.utils';
 import { strings } from '../../../../../../locales/i18n';
 import useCampaignGeoRestriction from '../../hooks/useCampaignGeoRestriction';
 import useRewardsToast from '../../hooks/useRewardsToast';
+import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
 
 /**
  * Social V1 treatment plus a campaign that requires a profile, and this user
@@ -66,11 +66,12 @@ const CampaignOptInCta: React.FC<CampaignOptInCtaProps> = ({
   isFeatureGeoRestricted,
 }) => {
   const [isOptInSheetOpen, setIsOptInSheetOpen] = useState(false);
-  const navigation = useNavigation<AppNavigationProp>();
-  const isSocialV1Enabled = useSelector(selectIsSocialV1Enabled);
+  const { openComposer } = useOpenSocialPostComposer();
+  const isSocialV1Enabled = useSelector(selectSocialLeaderboardEnabled);
   const hasSocialProfile = Boolean(
     useSelector(selectProfileControllerProfile)?.profileId,
   );
+  const analytics = useAnalytics();
   const { showToast, RewardsToastOptions } = useRewardsToast();
   const { isGeoRestricted, isGeoLoading } = useCampaignGeoRestriction(
     campaign,
@@ -85,13 +86,22 @@ const CampaignOptInCta: React.FC<CampaignOptInCtaProps> = ({
   const isActive = !isLoading && campaignStatus === 'active';
 
   const handleGeoLockedPress = useCallback(() => {
+    analytics.trackEvent(
+      analytics
+        .createEventBuilder(MetaMetricsEvents.REWARDS_PAGE_BUTTON_CLICKED)
+        .addProperties({
+          button_type: 'campaign_geo_locked',
+          campaign_id: campaign.id,
+        })
+        .build(),
+    );
     showToast(
       RewardsToastOptions.entriesClosed(
         strings('rewards.campaign.geo_locked_toast_title'),
         strings('rewards.campaign.geo_locked_toast_description'),
       ),
     );
-  }, [showToast, RewardsToastOptions]);
+  }, [analytics, campaign.id, showToast, RewardsToastOptions]);
 
   const opensSocialOnboarding = shouldOpenSocialTabBeforeCampaignOptIn({
     isSocialV1Enabled,
@@ -105,7 +115,7 @@ const CampaignOptInCta: React.FC<CampaignOptInCtaProps> = ({
 
   if (!isGeoLoading && isGeoRestricted) {
     return (
-      <Box twClassName="p-4 mb-2">
+      <Box className="mb-2 p-4">
         <Button
           variant={ButtonVariant.Primary}
           size={ButtonSize.Lg}
@@ -122,7 +132,7 @@ const CampaignOptInCta: React.FC<CampaignOptInCtaProps> = ({
 
   return (
     <>
-      <Box twClassName="p-4 mb-2">
+      <Box className="mb-2 p-4">
         <Button
           variant={ButtonVariant.Primary}
           size={ButtonSize.Lg}
@@ -132,10 +142,35 @@ const CampaignOptInCta: React.FC<CampaignOptInCtaProps> = ({
           onPress={() => {
             if (isGeoLoading) return;
             if (opensSocialOnboarding) {
-              navigateToSocialTab(navigation.navigate);
+              analytics.trackEvent(
+                analytics
+                  .createEventBuilder(
+                    MetaMetricsEvents.REWARDS_PAGE_BUTTON_CLICKED,
+                  )
+                  .addProperties({
+                    button_type: 'campaign_create_username',
+                    campaign_id: campaign.id,
+                  })
+                  .build(),
+              );
+              openComposer();
               return;
             }
-            onJoinPress?.();
+            if (onJoinPress) {
+              onJoinPress();
+            } else {
+              analytics.trackEvent(
+                analytics
+                  .createEventBuilder(
+                    MetaMetricsEvents.REWARDS_PAGE_BUTTON_CLICKED,
+                  )
+                  .addProperties({
+                    button_type: 'campaign_join',
+                    campaign_id: campaign.id,
+                  })
+                  .build(),
+              );
+            }
             setIsOptInSheetOpen(true);
           }}
           testID={CAMPAIGN_CTA_TEST_IDS.CTA_BUTTON}

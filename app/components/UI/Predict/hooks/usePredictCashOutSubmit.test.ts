@@ -306,6 +306,49 @@ describe('usePredictCashOutSubmit', () => {
     expect(placeOrder).toHaveBeenCalledTimes(1);
   });
 
+  it('starts no new check or sale on any entry point after the sell succeeded', async () => {
+    const fresh = createSellPreview({ sharePrice: 0.58, worstFillPrice: 0.58 });
+    const refetchPreview = jest.fn().mockResolvedValue(okResult(fresh));
+    const { result, placeOrder } = setup({ refetchPreview });
+
+    await act(async () => {
+      await result.current.cashOut();
+    });
+    // The price moved more than one tick, so the user is asked to confirm.
+    expect(placeOrder).not.toHaveBeenCalled();
+    await act(async () => {
+      await result.current.confirmCashOut();
+    });
+    expect(placeOrder).toHaveBeenCalledTimes(1);
+    expect(refetchPreview).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      await result.current.cashOut();
+      await result.current.retryCashOut();
+      await result.current.confirmCashOut();
+    });
+
+    expect(refetchPreview).toHaveBeenCalledTimes(2);
+    expect(placeOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it('still allows a new attempt after a sell that did not succeed', async () => {
+    const refetchPreview = jest
+      .fn()
+      .mockResolvedValue(okResult(createSellPreview()));
+    const { result, placeOrder } = setup({ refetchPreview });
+    placeOrder.mockResolvedValueOnce({ status: 'deposit_required' });
+
+    await act(async () => {
+      await result.current.cashOut();
+    });
+    await act(async () => {
+      await result.current.cashOut();
+    });
+
+    expect(placeOrder).toHaveBeenCalledTimes(2);
+  });
+
   it('checks against the same approved price on Try again', async () => {
     const refetchPreview = jest
       .fn()

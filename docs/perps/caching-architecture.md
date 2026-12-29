@@ -18,23 +18,32 @@ Code: `app/components/UI/Perps/providers/PerpsStreamManager.tsx` `PerpsStreamMan
 
 ## Stream channels
 
-| Channel        | Cache key             | Scope                   | Stores                       | Fed by                      |
-| -------------- | --------------------- | ----------------------- | ---------------------------- | --------------------------- |
-| `prices`       | `priceCache` Map      | Global                  | Per-symbol price updates     | WebSocket                   |
-| `positions`    | `'positions'`         | Account                 | Positions                    | WebSocket and user snapshot |
-| `orders`       | `'orders'`            | Account                 | Open orders                  | WebSocket and user snapshot |
-| `account`      | `'account'`           | Account                 | Account state                | WebSocket and user snapshot |
-| `fills`        | `'fills'`             | Account                 | Recent fills, max 100        | WebSocket                   |
-| `marketData`   | `'markets'`           | Global                  | Market list                  | REST or Terminal snapshot   |
-| `oiCaps`       | `'oiCaps'`            | Global                  | Symbols at open-interest cap | WebSocket                   |
-| `topOfBook`    | `cachedTopOfBook`     | Per symbol              | Best bid, ask, spread        | WebSocket                   |
-| `focusedPrice` | `cachedPriceUpdate`   | Per symbol              | Price of the focused market  | WebSocket                   |
-| `candles`      | `CandleStreamChannel` | Per symbol and interval | Candles                      | WebSocket and history fetch |
+| Channel        | Cache key             | Scope                             | Stores                       | Fed by                      |
+| -------------- | --------------------- | --------------------------------- | ---------------------------- | --------------------------- |
+| `prices`       | `priceCache` Map      | Global                            | Per-symbol price updates     | WebSocket                   |
+| `positions`    | `'positions'`         | Account                           | Positions                    | WebSocket and user snapshot |
+| `orders`       | `'orders'`            | Account                           | Open orders                  | WebSocket and user snapshot |
+| `account`      | `'account'`           | Account                           | Account state                | WebSocket and user snapshot |
+| `fills`        | `'fills'`             | Account                           | Recent fills, max 100        | WebSocket                   |
+| `marketData`   | `'markets'`           | Global                            | Market list                  | Terminal snapshot           |
+| `oiCaps`       | `'oiCaps'`            | Global                            | Symbols at open-interest cap | WebSocket                   |
+| `marginLimits` | `limits`              | Account, per provider and symbol  | Margin a position can move   | WebSocket                   |
+| `topOfBook`    | `cachedTopOfBook`     | Per symbol                        | Best bid, ask, spread        | WebSocket                   |
+| `focusedPrice` | `cachedPriceUpdate`   | Per symbol                        | Price of the focused market  | WebSocket                   |
+| `candles`      | `CandleStreamChannel` | Per provider, symbol and interval | Candles                      | WebSocket and history fetch |
+
+For accounts spanning multiple venues, the account channel caches Core's combined snapshot and its per-venue states. Market order forms and withdrawals select the account for their execution venue. An unavailable venue never inherits the combined balance.
+
+The price and top-of-book channels cache venue-tagged updates by symbol and provider. The Pro order form reads the quote for its execution venue, including when two venues list the same symbol.
+
+Routed candle subscriptions cache separately from the default route. History fetches and stale-cache refreshes pass the route's `providerId`, so the controller reads history from that venue.
 
 - Every channel supports `pause()` and `resume()`. Except in `candles`, pauses are counted and the last `resume()` replays the latest cached value. `candles` uses a boolean flag and replays nothing. The controller pauses channels by name through the `streamManager` platform dependency.
 - `clearCache()` drops the cache, unsubscribes, and sends each subscriber its empty value so it shows loading.
-- `clearAllChannels()` reconnects every channel, then requests a user snapshot. Caches are kept, except `topOfBook` and `focusedPrice`, which clear and send their empty value.
+- `clearAllChannels()` reconnects every channel, then requests a user snapshot. Caches are kept, except `topOfBook`, `focusedPrice` and `marginLimits`, which clear and send their empty value.
 - `retryOrderStreams()` clears and reconnects `orders` and `fills` after a trading-key failure.
+- `topOfBook` drops ticks that repeat the cached best bid, ask and spread; the venue resends the book far more often than its top changes. `subscribeToSymbol` takes an optional `throttleMs` (the Pro order form uses `PRO_ORDER_FORM_TOP_OF_BOOK_THROTTLE_MS`).
+- `focusedPrice` owns the focused market's price row and its stream errors. The price display and the market stats (`usePerpsMarketStats`) share one controller subscription through it. Data and errors reach only the subscribers of the focused venue and symbol, and a focus change or the last unsubscribe drops the old market's error. An error stays recorded until a row this subscription received first arrives: a row another price subscription received first (the aggregated provider re-sends each venue's last row) is shown but does not clear it (`providers/priceRowSource.ts`). Each subscriber reports its own errors; `usePerpsMarketStats` logs them with the venue and network.
 
 Code: `app/components/UI/Perps/providers/PerpsStreamManager.tsx` `StreamChannel.pause`, `resume`, `clearCache`, `TopOfBookStreamChannel.reconnect`, `FocusedPriceStreamChannel.reconnect`, `PerpsStreamManager.clearAllChannels`, `retryOrderStreams`; `app/components/UI/Perps/providers/channels/CandleStreamChannel.ts` `pause`, `resume`; `app/components/UI/Perps/adapters/mobileInfrastructure.ts` `createStreamManagerAdapter`.
 
@@ -51,7 +60,7 @@ Hooks seed their initial state from the channel snapshot, then from the controll
 | `usePerpsMarkets`       | `marketData` snapshot, else `getPreloadedData('cachedMarketData')` | Either exists                                   |
 | `usePerpsPrices`        | Nothing                                                            | Subscribes only once the manager is initialized |
 
-- `MarketDataChannel` falls back to `getCachedMarketDataForActiveProvider()` without `skipTTL`. Disk-hydrated entries are stamped older than the TTL, so on cold start this fallback returns null and the hook's `getPreloadedData` path supplies first paint. Under the Terminal global snapshot or the Terminal backend flag it accepts only a complete snapshot.
+- `MarketDataChannel` falls back to `getCachedMarketDataForActiveProvider()` without `skipTTL`. Disk-hydrated entries are stamped older than the TTL, so on cold start this fallback returns null and the hook's `getPreloadedData` path supplies first paint. Under the Terminal global snapshot it accepts only a complete snapshot.
 - On the first subscriber, `requestUserDataSnapshot` seeds `positions`, `orders` and `account` from `getCachedUserDataForActiveProvider({ skipTTL: true })` when no live data has arrived. It then fetches `getUserDataSnapshot()` and publishes the result to all three channels before any subscriber is notified, unless live data or a context change came first. HyperLiquid only.
 
 Code: `app/components/UI/Perps/hooks/stream/hasCachedPerpsData.ts` `getPreloadedData`, `hasPreloadedData`; `app/components/UI/Perps/hooks/stream/usePerpsLivePositions.ts`; `app/components/UI/Perps/hooks/stream/usePerpsLiveOrders.ts`; `app/components/UI/Perps/hooks/stream/usePerpsLiveAccount.ts`; `app/components/UI/Perps/hooks/stream/usePerpsLiveFills.ts`; `app/components/UI/Perps/hooks/usePerpsMarkets.ts`; `app/components/UI/Perps/hooks/usePerpsPrices.ts`; `app/components/UI/Perps/providers/PerpsStreamManager.tsx` `MarketDataChannel.getCachedData`, `requestUserDataSnapshot`, `publishUserDataSnapshot`.
@@ -83,13 +92,13 @@ Code: `app/components/UI/Perps/providers/PerpsStreamManager.tsx` `persistMarketD
 
 | Trigger                                                 | Stream channels                                                                                                                                                                           | MMKV              |
 | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| Account change while connected                          | `positions`, `orders`, `account`, `fills` cleared at once and again in `performReconnection()`. Global channels kept.                                                                     | User key deleted  |
-| Perps network, provider or HIP-3 change while connected | All 10 cleared at once and again in `performReconnection()`                                                                                                                               | Both keys deleted |
-| App to background                                       | Nothing during the 20 s grace period. Android then clears all 10, unless a tutorial reference kept the count above 0. iOS does not disconnect. Chase suspension can delay the disconnect. | Kept              |
-| App to foreground, healthy ping                         | Kept except `topOfBook` and `focusedPrice`; every channel resubscribes                                                                                                                    | Kept              |
-| App to foreground, failed ping                          | Kept (`preserveCaches: true`) except `topOfBook` and `focusedPrice`; channels resubscribe after the reconnect                                                                             | Kept              |
-| Forced retry or network restore                         | All 10 cleared in `performReconnection()`                                                                                                                                                 | Kept              |
-| Grace period expires after unmount or Perps disabled    | All 10 cleared                                                                                                                                                                            | Kept              |
+| Account change while connected                          | `positions`, `orders`, `account`, `fills`, `marginLimits` cleared at once and again in `performReconnection()`. Global channels kept.                                                     | User key deleted  |
+| Perps network, provider or HIP-3 change while connected | All 11 cleared at once and again in `performReconnection()`                                                                                                                               | Both keys deleted |
+| App to background                                       | Nothing during the 20 s grace period. Android then clears all 11, unless a tutorial reference kept the count above 0. iOS does not disconnect. Chase suspension can delay the disconnect. | Kept              |
+| App to foreground, healthy ping                         | Kept except `topOfBook`, `focusedPrice` and `marginLimits`; every channel resubscribes                                                                                                    | Kept              |
+| App to foreground, failed ping                          | Kept (`preserveCaches: true`) except `topOfBook`, `focusedPrice` and `marginLimits`; channels resubscribe after the reconnect                                                             | Kept              |
+| Forced retry or network restore                         | All 11 cleared in `performReconnection()`                                                                                                                                                 | Kept              |
+| Grace period expires after unmount or Perps disabled    | All 11 cleared                                                                                                                                                                            | Kept              |
 
 What the controller and providers clear on the same triggers is in Core [architecture.md](https://github.com/MetaMask/core/blob/main/packages/perps-controller/docs/architecture.md#state-caches-and-persistence).
 

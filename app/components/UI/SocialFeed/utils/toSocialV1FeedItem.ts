@@ -23,9 +23,20 @@ import { splitKlipyGifFromCommentText } from './klipyGifComment';
 import { readAuthorComment } from '../reactions';
 import { asFeedCardItem, toWholePercent } from './feedCardStats';
 import { readXHandle } from './xHandle';
+import { isProfileVerified } from './profileVerified';
 
 const isPresentNumber = (value: number | null | undefined): value is number =>
   value != null && Number.isFinite(value);
+
+/**
+ * USD the trader put into the position: cost on spot, margin on a perp. Backs
+ * the card's Cost / Margin row. `boughtUsd` is what the P&L percent is
+ * already measured against, so the row and the percent agree by construction.
+ */
+export const derivePositionCostUsd = (
+  core: Pick<Position, 'boughtUsd'>,
+): number | null =>
+  isPresentNumber(core.boughtUsd) ? Math.abs(core.boughtUsd) : null;
 
 export const toUnitPrice = (trade: Trade): number | null => {
   const tokenAmount = Math.abs(trade.tokenAmount);
@@ -278,6 +289,7 @@ export function toSocialV1FeedItem(
     tradeCount30d: card.actor.tradeCount30d ?? null,
     followerCount: card.actor.followerCount ?? null,
     xHandle: readXHandle(card.actor.socialHandles),
+    verified: isProfileVerified(card.actor),
   };
 
   const authorComment = readAuthorComment(core);
@@ -296,6 +308,7 @@ export function toSocialV1FeedItem(
     displaySymbol,
   );
 
+  const costUsd = derivePositionCostUsd(core);
   const base = {
     id: item.id,
     author,
@@ -318,11 +331,7 @@ export function toSocialV1FeedItem(
     pnlValueLabel: isPresentNumber(core.pnlValueUsd)
       ? formatSignedAbbreviatedUsd(core.pnlValueUsd)
       : undefined,
-    // `boughtUsd` is what the P&L percent is already measured against, so a
-    // card's Cost and its percent agree by construction.
-    costLabel: isPresentNumber(core.boughtUsd)
-      ? formatUsd(Math.abs(core.boughtUsd))
-      : undefined,
+    costLabel: costUsd == null ? undefined : formatUsd(costUsd),
     isPnlPositive: item.isPnlPositive,
   };
 
@@ -409,13 +418,3 @@ export function toSocialV1FeedItem(
     ...(live ? { live } : {}),
   };
 }
-
-/** Maps a page of loaded rows, preserving order. */
-/**
- * Maps a page of loaded rows, preserving order. One `now` for the whole page so
- * every open position's hold time is measured against the same instant.
- */
-export const toSocialV1FeedItems = (
-  rows: TraderFeedRow[],
-  now: number = Date.now(),
-): SocialV1FeedItem[] => rows.map((row) => toSocialV1FeedItem(row, now));

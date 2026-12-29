@@ -30,6 +30,8 @@ jest.mock('../transactions/useTransactionMetadataRequest', () => ({
 const MONEY_ACCOUNT_FLAG = {
   defaultPaySelectedSection: {
     perpsDepositAndOrder: 'money-account',
+    perpsLighterDepositAndOrder: 'money-account',
+    perpsLighterWithdraw: 'money-account',
     perpsWithdraw: 'money-account',
     predictDepositAndOrder: 'money-account',
     predictWithdraw: 'money-account',
@@ -68,6 +70,8 @@ describe('useIsMoneyAccountFlagDefault', () => {
 
   it.each([
     TransactionType.perpsDepositAndOrder,
+    TransactionType.perpsLighterDepositAndOrder,
+    TransactionType.perpsLighterWithdraw,
     TransactionType.perpsWithdraw,
     TransactionType.predictDepositAndOrder,
     TransactionType.predictWithdraw,
@@ -84,18 +88,19 @@ describe('useIsMoneyAccountFlagDefault', () => {
     },
   );
 
-  it.each([TransactionType.perpsDeposit, TransactionType.predictDeposit])(
-    'returns false for %s when type has no key in the flag object',
-    (type) => {
-      (selectMetaMaskPayFlags as unknown as jest.Mock).mockReturnValue(
-        MONEY_ACCOUNT_FLAG,
-      );
-      (useTransactionMetadataRequest as jest.Mock).mockReturnValue({ type });
+  it.each([
+    TransactionType.perpsDeposit,
+    TransactionType.perpsLighterDeposit,
+    TransactionType.predictDeposit,
+  ])('returns false for %s when type has no key in the flag object', (type) => {
+    (selectMetaMaskPayFlags as unknown as jest.Mock).mockReturnValue(
+      MONEY_ACCOUNT_FLAG,
+    );
+    (useTransactionMetadataRequest as jest.Mock).mockReturnValue({ type });
 
-      const { result } = render();
-      expect(result.current).toBe(false);
-    },
-  );
+    const { result } = render();
+    expect(result.current).toBe(false);
+  });
 
   it('returns false when the money account is unavailable (missing or unfunded)', () => {
     (usePayMoneyAccountAvailable as jest.Mock).mockReturnValue({

@@ -139,7 +139,7 @@ export const PostTradeTokenSuggestions = ({
 
   return (
     <Box
-      twClassName="pb-4"
+      className="pb-4"
       testID={PostTradeBottomSheetTestIds.SUGGESTIONS_SECTION}
     >
       <SectionHeader
@@ -154,7 +154,7 @@ export const PostTradeTokenSuggestions = ({
         rowCount={2}
         maxPills={20}
         listTestId={PostTradeBottomSheetTestIds.SUGGESTIONS_LIST}
-        wrapperTwClassName="bg-transparent"
+        wrapperClassName="bg-transparent"
       />
     </Box>
   );

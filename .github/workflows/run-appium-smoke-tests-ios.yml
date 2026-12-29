@@ -19,11 +19,6 @@ on:
         required: false
         type: string
         default: 'e2e'
-      runner_provider:
-        description: 'Runner provider (namespace or current)'
-        required: false
-        type: string
-        default: 'namespace'
       selected_tags:
         description: 'JSON array of tags from smart E2E selector (e.g. ["SmokeAccounts"] or ["ALL"])'
         required: false
@@ -51,11 +46,6 @@ on:
         required: false
         type: string
         default: 'e2e'
-      runner_provider:
-        description: 'Runner provider (namespace or current)'
-        required: false
-        type: string
-        default: 'namespace'
       selected_tags:
         description: 'JSON array of tags from smart E2E selector'
         required: false
@@ -159,7 +149,6 @@ jobs:
       test-timeout-minutes: 25
       build_type: ${{ inputs.build_type || 'main' }}
       metamask_environment: ${{ inputs.metamask_environment || 'e2e' }}
-      runner_provider: ${{ inputs.runner_provider || 'current' }}
       ios-device-pool-size: ${{ inputs.ios-device-pool-size }}
       changed_spec_files: ${{ inputs.changed_spec_files }}
     secrets: inherit

@@ -1,3 +1,4 @@
+import type { PredictLinkAttribution } from '../../../analytics';
 import type { PredictConfiguredVenue } from '../../../implementation';
 import type { PredictEntityId } from '../../../types';
 import {
@@ -54,24 +55,30 @@ const toEntryPoint = (
   ) as PredictLinkEntryPoint;
 };
 
+/** What every intent a link opens carries about where it came from. */
+interface PredictLinkEntry {
+  entryPoint: PredictLinkEntryPoint;
+  link: PredictLinkAttribution;
+}
+
 const polymarketEvent = (
   marketId: string,
-  entryPoint: PredictLinkEntryPoint,
+  from: PredictLinkEntry,
 ): PredictIntent => ({
   type: 'event',
   eventRef: createLegacyPredictEventRef({ marketId, providerId: 'polymarket' }),
-  entryPoint,
+  ...from,
 });
 
 /** Today's Polymarket vocabulary: `market`/`marketId`, else list params. */
 const parsePolymarketIntent = (
   params: URLSearchParams,
-  entryPoint: PredictLinkEntryPoint,
+  from: PredictLinkEntry,
 ): PredictIntent => {
   const marketId =
     nonEmpty(params.get('market')) ?? nonEmpty(params.get('marketId'));
   if (marketId) {
-    return polymarketEvent(marketId, entryPoint);
+    return polymarketEvent(marketId, from);
   }
   return {
     type: 'linkList',
@@ -79,7 +86,7 @@ const parsePolymarketIntent = (
     tab: nonEmpty(params.get('tab')?.toLowerCase()),
     filter: nonEmpty(params.get('filter')?.toLowerCase()),
     query: nonEmpty(params.get('query')) ?? nonEmpty(params.get('q')),
-    entryPoint,
+    ...from,
   };
 };
 
@@ -89,14 +96,14 @@ const parsePolymarketIntent = (
  */
 const parseKalshiIntent = (
   params: URLSearchParams,
-  entryPoint: PredictLinkEntryPoint,
+  from: PredictLinkEntry,
 ): PredictIntent | null => {
   const eventId = nonEmpty(params.get('event'));
   if (eventId) {
     return {
       type: 'event',
       eventRef: createNextPredictEventRef('kalshi', eventId as PredictEntityId),
-      entryPoint,
+      ...from,
     };
   }
   if (nonEmpty(params.get('market')) || nonEmpty(params.get('marketId'))) {
@@ -110,10 +117,10 @@ const parseKalshiIntent = (
       type: 'feedScreen',
       feedScreenId,
       tabId: nonEmpty(params.get('tab')?.toLowerCase()),
-      entryPoint,
+      ...from,
     };
   }
-  return { type: 'home', entryPoint };
+  return { type: 'home', ...from };
 };
 
 /**
@@ -126,7 +133,8 @@ const parseKalshiIntent = (
  * `feed=<Feed Screen>` (+ `tab`), or nothing for Home. Any other `venue`
  * opens nothing (not found).
  *
- * Every intent carries the link's entry point, which holds its `utm_source`.
+ * Every intent carries the link's entry point, which holds its `utm_source`,
+ * and its `link` attribution: the origin and the link's own UTM tags.
  */
 export const parsePredictLink = ({
   predictPath,
@@ -136,11 +144,22 @@ export const parsePredictLink = ({
   origin?: string;
 }): PredictLink => {
   const params = readQuery(predictPath);
-  const entryPoint = toEntryPoint(origin, nonEmpty(params.get('utm_source')));
+  const utmSource = nonEmpty(params.get('utm_source'));
+  const utmMedium = nonEmpty(params.get('utm_medium'));
+  const utmCampaign = nonEmpty(params.get('utm_campaign'));
+  const from: PredictLinkEntry = {
+    entryPoint: toEntryPoint(origin, utmSource),
+    link: {
+      origin: nonEmpty(origin) ?? 'deeplink',
+      ...(utmSource ? { utmSource } : {}),
+      ...(utmMedium ? { utmMedium } : {}),
+      ...(utmCampaign ? { utmCampaign } : {}),
+    },
+  };
   const marker = params.get('venue')?.toLowerCase();
 
   if (!marker) {
-    return { venue: null, intent: parsePolymarketIntent(params, entryPoint) };
+    return { venue: null, intent: parsePolymarketIntent(params, from) };
   }
   if (!isLinkVenue(marker)) {
     return { venue: null, intent: null };
@@ -150,9 +169,9 @@ export const parsePredictLink = ({
     return {
       venue: marker,
       intent: eventId
-        ? polymarketEvent(eventId, entryPoint)
-        : parsePolymarketIntent(params, entryPoint),
+        ? polymarketEvent(eventId, from)
+        : parsePolymarketIntent(params, from),
     };
   }
-  return { venue: marker, intent: parseKalshiIntent(params, entryPoint) };
+  return { venue: marker, intent: parseKalshiIntent(params, from) };
 };

@@ -7,7 +7,6 @@ import TabBarComponent from '../../page-objects/wallet/TabBarComponent.js';
 import SettingsView from '../../page-objects/Settings/SettingsView.js';
 import SecurityAndPrivacy from '../../page-objects/Settings/SecurityAndPrivacy/SecurityAndPrivacyView.js';
 import ChangePasswordView from '../../page-objects/Settings/SecurityAndPrivacy/ChangePasswordView.js';
-import ToastModal from '../../page-objects/wallet/ToastModal.js';
 import { ChangePasswordViewSelectorsText } from '../../selectors/Settings/SecurityAndPrivacy/ChangePasswordView.selectors.js';
 import { dismissToWalletHomePlaywright } from '../../flows/wallet.flow.js';
 import {
@@ -53,19 +52,14 @@ appiumTest.describe.skip(
               NEW_PASSWORD,
             );
 
-            await Assertions.expectElementToBeVisible(
-              ToastModal.notificationTitle,
+            // The password-updated notification renders as a design-system
+            // toast, which has no title test ID, so match on its text.
+            await Assertions.expectTextDisplayed(
+              ChangePasswordViewSelectorsText.PASSWORD_UPDATED_TOAST,
               {
                 description:
                   'Password updated toast should appear after successful change',
                 timeout: 30000,
-              },
-            );
-            await Assertions.expectElementToHaveText(
-              ToastModal.notificationTitle,
-              ChangePasswordViewSelectorsText.PASSWORD_UPDATED_TOAST,
-              {
-                description: 'Toast title should say password was saved',
               },
             );
 

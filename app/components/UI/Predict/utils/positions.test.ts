@@ -1,5 +1,8 @@
 import { PredictPositionStatus, type PredictPosition } from '../types';
-import { isActionableClaimablePosition } from './positions';
+import {
+  getOpenPositionsPnl,
+  isActionableClaimablePosition,
+} from './positions';
 
 const createPosition = (
   overrides: Partial<PredictPosition> = {},
@@ -48,5 +51,44 @@ describe('isActionableClaimablePosition', () => {
     });
 
     expect(isActionableClaimablePosition(pushBoughtAbove50c)).toBe(true);
+  });
+});
+
+describe('getOpenPositionsPnl', () => {
+  it('returns zero amount and undefined percent for an empty list', () => {
+    expect(getOpenPositionsPnl([])).toEqual({
+      amount: 0,
+      percent: undefined,
+    });
+  });
+
+  it('sums current and initial values across positions', () => {
+    const positions = [
+      createPosition({ currentValue: 12, initialValue: 10 }),
+      createPosition({ currentValue: 3, initialValue: 5 }),
+    ];
+
+    const result = getOpenPositionsPnl(positions);
+
+    expect(result.amount).toBeCloseTo(0);
+    expect(result.percent).toBeCloseTo(0);
+  });
+
+  it('returns the position P&L for a single position', () => {
+    const positions = [createPosition({ currentValue: 15, initialValue: 10 })];
+
+    const result = getOpenPositionsPnl(positions);
+
+    expect(result.amount).toBeCloseTo(5);
+    expect(result.percent).toBeCloseTo(50);
+  });
+
+  it('returns undefined percent when total initial value is zero', () => {
+    const positions = [createPosition({ currentValue: 4, initialValue: 0 })];
+
+    expect(getOpenPositionsPnl(positions)).toEqual({
+      amount: 4,
+      percent: undefined,
+    });
   });
 });

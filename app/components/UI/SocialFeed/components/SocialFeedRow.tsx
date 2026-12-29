@@ -25,10 +25,15 @@ export interface SocialFeedRowProps {
   onAuthorPress?: (post: SocialV1FeedPost) => void;
   onCopyTrade?: SocialFeedPostShellProps['onCopyTrade'];
   onPositionPress?: (post: SocialV1FeedPost) => void;
-  requireSocialTerms?: boolean;
-  requireSocialProfile?: boolean;
   /** Viewer's profile ID to hide copy trade on their own posts. */
   viewerProfileId?: string;
+  /**
+   * Decodes an attached GIF only while the row is on screen. Off-screen rows
+   * keep the frame so recycling does not jump.
+   */
+  gifVisible?: boolean;
+  /** User's normalized ISO 639-1 language code for comment translation. */
+  userLanguage?: string;
 }
 
 const areReactionsEqual = (
@@ -57,15 +62,17 @@ export const areSocialFeedRowPropsEqual = (
   previous.onAuthorPress === next.onAuthorPress &&
   previous.onCopyTrade === next.onCopyTrade &&
   previous.onPositionPress === next.onPositionPress &&
-  previous.requireSocialTerms === next.requireSocialTerms &&
-  previous.requireSocialProfile === next.requireSocialProfile &&
   previous.viewerProfileId === next.viewerProfileId &&
+  previous.gifVisible === next.gifVisible &&
+  previous.userLanguage === next.userLanguage &&
   previous.post.id === next.post.id &&
   previous.post.realtimeEventId === next.post.realtimeEventId &&
   previous.post.authorHandle === next.post.authorHandle &&
   previous.post.authorImageUrl === next.post.authorImageUrl &&
   previous.post.timestampMs === next.post.timestampMs &&
   previous.post.commentId === next.post.commentId &&
+  previous.post.sourceLanguage === next.post.sourceLanguage &&
+  previous.post.translations === next.post.translations &&
   previous.post.copyCount === next.post.copyCount &&
   previous.post.gifUri === next.post.gifUri &&
   previous.post.userReaction === next.post.userReaction &&
@@ -91,9 +98,9 @@ const SocialFeedRow: React.FC<SocialFeedRowProps> = ({
   onAuthorPress,
   onCopyTrade,
   onPositionPress,
-  requireSocialTerms,
-  requireSocialProfile,
   viewerProfileId,
+  gifVisible = true,
+  userLanguage,
 }) => {
   const eventId = useSocialFeedEntranceEventId(entrances, post.realtimeEventId);
   return (
@@ -104,15 +111,15 @@ const SocialFeedRow: React.FC<SocialFeedRowProps> = ({
       onAnimationComplete={entrances.markPlayed}
       reducedMotion={reducedMotion}
     >
-      <Box twClassName="px-4">
+      <Box className="px-4">
         <SocialFeedPostShell
           post={post}
-          requireSocialTerms={requireSocialTerms}
-          requireSocialProfile={requireSocialProfile}
           onAuthorPress={onAuthorPress}
           onCopyTrade={onCopyTrade}
           onPositionPress={post.position ? onPositionPress : undefined}
           showCopyTrade={post.item.author.id !== viewerProfileId}
+          gifVisible={gifVisible}
+          userLanguage={userLanguage}
         />
       </Box>
       {dividerTestID ? (

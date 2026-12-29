@@ -23,20 +23,46 @@ const BAR_STAT_KEYS = [
 /** Only the stats the bar can show, so `STAT_LABEL_KEYS` stays exhaustive. */
 export type BarStatKey = (typeof BAR_STAT_KEYS)[number];
 
+/** Memecoin order, fixed by ASSETS-4019 and not user-reorderable. */
+export const MEMECOIN_STAT_KEYS: readonly BarStatKey[] = BAR_STAT_KEYS;
+
 /**
- * Which stats each variant shows, in the order they appear.
+ * Native assets (ETH, SOL, BNB, …) on the legacy Token Details page.
  *
- * This is the whole of the bar's per-variant behaviour: the component renders
- * whatever this lists and nothing else. Keyed by `TokenDetailsVariant`, so
- * adding a variant fails type checking here until it declares its stats.
+ * Only the price API stats: with no contract behind them, the token API and
+ * Blockaid return no holders, markets, top holders or fees for a native asset.
+ */
+export const NATIVE_STAT_KEYS: readonly BarStatKey[] = [
+  TokenStatKey.MarketCap,
+  TokenStatKey.Volume24h,
+  TokenStatKey.HighLow24h,
+  TokenStatKey.CirculatingSupply,
+];
+
+/**
+ * Every other token on the legacy Token Details page, stablecoins included.
  *
- * Memecoin order is fixed by ASSETS-4019 and is not user-reorderable in V1.
+ * Liquidity, Top 10, Liq/MC and Tax stay memecoin-only: for established
+ * tokens they are missing or misleading. Stablecoins get their own list once
+ * the API returns a peg and an issuer.
+ */
+export const STANDARD_STAT_KEYS: readonly BarStatKey[] = [
+  ...NATIVE_STAT_KEYS,
+  TokenStatKey.Holders,
+];
+
+/**
+ * Which stats each Token Details V1 variant shows, in the order they appear.
+ *
+ * Keyed by `TokenDetailsVariant`, so adding a variant fails type checking here
+ * until it declares its stats. Pages outside V1 pass their own list to
+ * `StatBar` directly rather than adding a variant here.
  */
 export const STAT_KEYS_BY_VARIANT: Record<
   TokenDetailsVariant,
   readonly BarStatKey[]
 > = {
-  [TokenDetailsVariant.Memecoin]: BAR_STAT_KEYS,
+  [TokenDetailsVariant.Memecoin]: MEMECOIN_STAT_KEYS,
 };
 
 /**

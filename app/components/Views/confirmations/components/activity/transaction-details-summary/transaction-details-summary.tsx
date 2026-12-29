@@ -17,6 +17,10 @@ import {
   hasTransactionType,
 } from '@metamask/transaction-controller';
 import { RELAY_DEPOSIT_TYPES } from '../../../constants/confirmations';
+import {
+  PERPS_DEPOSIT_TYPES,
+  PERPS_WITHDRAW_TYPES,
+} from '../../../../../../util/transactions/perps';
 import { ProgressList } from '../../progress-list';
 import { SourceHashSummaryLine } from './source-hash-summary-line';
 import { DepositSummaryLine } from './deposit-summary-line';
@@ -156,8 +160,8 @@ function SummaryLine({
   if (
     hasTransactionType(transactionMeta, [
       TransactionType.moneyAccountDeposit,
-      TransactionType.perpsDeposit,
-      TransactionType.perpsWithdraw,
+      ...PERPS_DEPOSIT_TYPES,
+      ...PERPS_WITHDRAW_TYPES,
       TransactionType.predictDeposit,
       TransactionType.musdConversion,
       TransactionType.predictWithdraw,

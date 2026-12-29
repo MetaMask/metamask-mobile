@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback } from 'react';
 import { TouchableOpacity } from 'react-native';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
@@ -31,6 +31,8 @@ import { strings } from '../../../../../../../locales/i18n';
 import type { PopularToken } from '../hooks/usePopularTokens';
 import { useRampsButtonClickedEvent } from '../hooks';
 import { TokenDetailsSource } from '../../../../../UI/TokenDetails/constants/constants';
+import { getFormatters } from '../../../../../hooks/useFormatters';
+import { formatSignedPercent } from '../../../../../UI/AssetOverview/Price/liveBalanceFormat';
 
 // Zero address used for native EVM tokens (ETH, BNB, etc.)
 const NATIVE_TOKEN_ADDRESS = '0x0000000000000000000000000000000000000000';
@@ -101,21 +103,13 @@ interface PopularTokenRowProps {
   token: PopularToken;
 }
 
-/**
- * Formats a price for display with appropriate decimal places
- */
-const formatPrice = (price: number, currency: string): string => {
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency: currency.toUpperCase(),
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(price);
-  } catch {
-    return `${currency.toUpperCase()} ${price.toFixed(2)}`;
-  }
-};
+// The user's own currency uses its narrow symbol (`$` for USD and CAD), per TMCU-386.
+const formatPrice = (price: number, currency: string): string =>
+  getFormatters().formatCurrency(price, currency.toUpperCase(), {
+    currencyDisplay: 'narrowSymbol',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 
 /**
  * Formats percentage change with sign and color
@@ -127,8 +121,7 @@ const formatPercentageChange = (
     return { text: '', color: TextColor.Alternative };
   }
 
-  const sign = change >= 0 ? '+' : '';
-  const text = `${sign}${change.toFixed(2)}%`;
+  const text = formatSignedPercent(change);
 
   let color = TextColor.Alternative;
   if (change > 0) {
@@ -174,17 +167,10 @@ const PopularTokenRow: React.FC<PopularTokenRowProps> = ({ token }) => {
     goToBuy({ assetId: token.assetId }, { buyFlowOrigin: 'homeTokenList' });
   }, [trackBuyButtonClicked, goToBuy, token.assetId, token.symbol]);
 
-  const priceDisplay = useMemo(() => {
-    if (token.price === undefined) {
-      return '—';
-    }
-    return formatPrice(token.price, currentCurrency);
-  }, [token.price, currentCurrency]);
-
-  const percentageChange = useMemo(
-    () => formatPercentageChange(token.priceChange1d),
-    [token.priceChange1d],
-  );
+  // Not memoized: the app language can change while the row stays mounted.
+  const priceDisplay =
+    token.price === undefined ? '—' : formatPrice(token.price, currentCurrency);
+  const percentageChange = formatPercentageChange(token.priceChange1d);
 
   return (
     <TouchableOpacity
@@ -203,7 +189,7 @@ const PopularTokenRow: React.FC<PopularTokenRowProps> = ({ token }) => {
       {/* Token Info - matches TokenListItem balances style: flex-1, justify-center, ml-5 */}
       <Box
         flexDirection={BoxFlexDirection.Column}
-        twClassName="flex-1 justify-center ml-5"
+        className="ml-5 flex-1 justify-center"
       >
         <Text variant={TextVariant.BodyMDMedium} numberOfLines={1}>
           {token.name}
@@ -231,7 +217,7 @@ const PopularTokenRow: React.FC<PopularTokenRowProps> = ({ token }) => {
       </Box>
 
       {/* Buy Button */}
-      <Box twClassName="self-center">
+      <Box className="self-center">
         <Button
           variant={ButtonVariant.Secondary}
           size={ButtonSize.Md}

@@ -12,7 +12,10 @@ import {
   getNativeSourceToken,
 } from '../../utils/tokenUtils';
 import { areAddressesEqual } from '../../../../../util/address';
-import { BridgeToken } from '../../types';
+import { BridgeToken, TokenSelectorType } from '../../types';
+import { useBridgeMoneyToken } from '../useBridgeMoneyToken';
+import { useMoneyAsDefaultDestinationAbTest } from '../useMoneyAsDefaultDestinationAbTest';
+import { useSwapsFeatureId } from '../useSwapsFeatureId';
 
 /**
  * Hook that provides a function to auto-update the destination token when the source changes.
@@ -32,7 +35,13 @@ export const useAutoUpdateDestToken = () => {
   const dispatch = useDispatch();
   const selectedDestToken = useSelector(selectDestToken);
   const isDestTokenManuallySet = useSelector(selectIsDestTokenManuallySet);
+  const featureId = useSwapsFeatureId();
 
+  const { shouldUseMoneyAsDefaultDest } = useMoneyAsDefaultDestinationAbTest();
+  const moneyToken = useBridgeMoneyToken({
+    type: TokenSelectorType.Dest,
+    featureId,
+  });
   const autoUpdateDestToken = useCallback(
     (newSourceToken: BridgeToken) => {
       // Never auto-update if dest was manually set by user
@@ -42,6 +51,15 @@ export const useAutoUpdateDestToken = () => {
 
       // No dest token set yet, nothing to update from
       if (!selectedDestToken?.chainId) {
+        return;
+      }
+
+      if (
+        shouldUseMoneyAsDefaultDest &&
+        moneyToken &&
+        !newSourceToken.isMoneyToken
+      ) {
+        dispatch(setDestToken(moneyToken));
         return;
       }
 
@@ -95,7 +113,13 @@ export const useAutoUpdateDestToken = () => {
         dispatch(setDestToken(expectedDestToken));
       }
     },
-    [dispatch, selectedDestToken, isDestTokenManuallySet],
+    [
+      dispatch,
+      selectedDestToken,
+      isDestTokenManuallySet,
+      shouldUseMoneyAsDefaultDest,
+      moneyToken,
+    ],
   );
 
   return { autoUpdateDestToken };

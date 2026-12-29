@@ -251,6 +251,22 @@ describe('useMultichainInputHandlers', () => {
       expect(result.current.currencyToggleValue).toBe('10 TRX');
     });
 
+    it('shows a zero fiat value instead of a blank label for a lone decimal point', () => {
+      const evmHandlers = createMockEvmHandlers({
+        handleTokenInput: jest.fn(),
+        amountToken: '0',
+        isFiat: false,
+      });
+
+      const { result } = renderHook(mockTronToken, evmHandlers);
+
+      act(() => {
+        result.current.handleFiatInput('.');
+      });
+
+      expect(result.current.currencyToggleValue).toBe('$0.00');
+    });
+
     it('converts fiat input to token amount using multichain rate', () => {
       const mockTokenInput = jest.fn();
       const evmHandlers = createMockEvmHandlers({

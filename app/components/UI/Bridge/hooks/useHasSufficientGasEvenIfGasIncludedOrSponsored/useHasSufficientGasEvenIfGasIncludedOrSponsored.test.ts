@@ -217,7 +217,7 @@ describe('useHasSufficientGasEvenIfGasIncludedOrSponsored', () => {
       mockUseLatestBalance.mockReturnValue({
         displayBalance: '0.01',
         atomicBalance: undefined,
-      } as unknown as ReturnType<typeof useLatestBalance>);
+      });
 
       const { result } = renderHookWithProvider(
         () =>

@@ -77,7 +77,7 @@ describe('useTokenStats', () => {
     const stats = renderStats();
 
     expect(stats[TokenStatKey.MarketCap]?.value).toBe('$12.4M');
-    expect(stats[TokenStatKey.Liquidity]?.value).toBe('$560.0K');
+    expect(stats[TokenStatKey.Liquidity]?.value).toBe('$560K');
     expect(stats[TokenStatKey.Volume24h]?.value).toBe('$48.3M');
     expect(stats[TokenStatKey.Holders]?.value).toBe('12.9K');
     expect(stats[TokenStatKey.Top10]?.value).toBe('18.4%');
@@ -156,7 +156,41 @@ describe('useTokenStats', () => {
       currentCurrency: 'eur',
     });
 
-    expect(stats[TokenStatKey.Liquidity]?.value).toBe('€280.0K');
+    expect(stats[TokenStatKey.Liquidity]?.value).toBe('€280K');
+  });
+
+  it('converts the USD trade volume fallback into the selected currency', () => {
+    const stats = renderStats({
+      marketData: buildMarketData({
+        price: 0.5,
+        usdPrice: 1,
+        totalVolume: undefined,
+      }),
+      securityData: buildSecurityData({
+        financialStats: {
+          ...buildSecurityData().financialStats,
+          tradeVolume24h: 1_000_000,
+        },
+      }),
+      currentCurrency: 'eur',
+    });
+
+    expect(stats[TokenStatKey.Volume24h]?.value).toBe('€500K');
+  });
+
+  it('omits the trade volume fallback when the rate is underivable and the currency is not USD', () => {
+    const stats = renderStats({
+      marketData: null,
+      securityData: buildSecurityData({
+        financialStats: {
+          ...buildSecurityData().financialStats,
+          tradeVolume24h: 1_000_000,
+        },
+      }),
+      currentCurrency: 'eur',
+    });
+
+    expect(stats[TokenStatKey.Volume24h]?.value).toBeNull();
   });
 
   // Showing an unconverted dollar figure under a euro sign would be a wrong
@@ -171,7 +205,7 @@ describe('useTokenStats', () => {
   it('shows liquidity unconverted when the rate is underivable but the currency is USD', () => {
     const stats = renderStats({ marketData: null, currentCurrency: 'usd' });
 
-    expect(stats[TokenStatKey.Liquidity]?.value).toBe('$560.0K');
+    expect(stats[TokenStatKey.Liquidity]?.value).toBe('$560K');
   });
 
   // Liquidity cannot be labelled before the rate arrives, so it waits with the
@@ -401,9 +435,9 @@ describe('useTokenStats', () => {
       }),
     });
 
-    expect(stats[TokenStatKey.MarketCap]?.value).toBe('$24.0K');
-    expect(stats[TokenStatKey.Liquidity]?.value).toBe('$9.2K');
-    expect(stats[TokenStatKey.Volume24h]?.value).toBe('$8.4K');
+    expect(stats[TokenStatKey.MarketCap]?.value).toBe('$23.98K');
+    expect(stats[TokenStatKey.Liquidity]?.value).toBe('$9.18K');
+    expect(stats[TokenStatKey.Volume24h]?.value).toBe('$8.36K');
     expect(stats[TokenStatKey.LiquidityToMarketCap]?.value).toBe('38.30%');
   });
 
@@ -421,7 +455,7 @@ describe('useTokenStats', () => {
       tokenApiHoldersCount: 1_250,
     });
 
-    expect(stats[TokenStatKey.Holders]?.value).toBe('1.3K');
+    expect(stats[TokenStatKey.Holders]?.value).toBe('1.25K');
     expect(stats[TokenStatKey.Top10]?.value).toBe('18.4%');
   });
 
@@ -431,5 +465,66 @@ describe('useTokenStats', () => {
     });
 
     expect(stats[TokenStatKey.Holders]?.value).toBe('12.9K');
+  });
+
+  describe('launchpad live stats', () => {
+    it('prefers live liquidity over Blockaid liquidity', () => {
+      const stats = renderStats({
+        launchpadLiveStats: { liquidityUsd: 3_815, holderCount: null },
+      });
+
+      expect(stats[TokenStatKey.Liquidity]?.value).toBe('$3.82K');
+    });
+
+    // Live liquidity is USD, like Blockaid's: price 0.9 / usdPrice 1 = 0.9 EUR per USD.
+    it('converts live liquidity into the selected currency', () => {
+      const stats = renderStats({
+        marketData: buildMarketData({ price: 0.9, usdPrice: 1 }),
+        currentCurrency: 'eur',
+        launchpadLiveStats: { liquidityUsd: 10_000, holderCount: null },
+      });
+
+      expect(stats[TokenStatKey.Liquidity]?.value).toBe('€9K');
+    });
+
+    // 3,815 / 12.4m = 0.03%.
+    it('derives Liq/MC from live liquidity', () => {
+      const stats = renderStats({
+        launchpadLiveStats: { liquidityUsd: 3_815, holderCount: null },
+      });
+
+      expect(stats[TokenStatKey.LiquidityToMarketCap]?.value).toBe('0.03%');
+    });
+
+    it('prefers live holders over the token API count', () => {
+      const stats = renderStats({
+        tokenApiHoldersCount: 1_250,
+        launchpadLiveStats: { liquidityUsd: null, holderCount: 69 },
+      });
+
+      expect(stats[TokenStatKey.Holders]?.value).toBe('69');
+    });
+
+    it('falls back to fetched values for fields the live stats lack', () => {
+      const stats = renderStats({
+        tokenApiHoldersCount: 1_250,
+        launchpadLiveStats: { liquidityUsd: null, holderCount: null },
+      });
+
+      expect(stats[TokenStatKey.Liquidity]?.value).toBe('$560K');
+      expect(stats[TokenStatKey.Holders]?.value).toBe('1.25K');
+    });
+
+    it('leaves Top 10 on Blockaid', () => {
+      const stats = renderStats({
+        launchpadLiveStats: { liquidityUsd: 3_815, holderCount: 69 },
+      });
+
+      expect(stats[TokenStatKey.Top10]?.value).toBe('18.4%');
+    });
+
+    it('matches the fetched-only output when live stats are null', () => {
+      expect(renderStats({ launchpadLiveStats: null })).toEqual(renderStats());
+    });
   });
 });

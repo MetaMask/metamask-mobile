@@ -90,7 +90,7 @@ const VipSplashScreenLayout: React.FC<VipSplashScreenLayoutProps> = ({
       description={strings('rewards.vip.splash_description')}
       descriptionProps={{
         testID: testIDs.description,
-        twClassName: 'text-center px-6',
+        className: 'text-center px-6',
       }}
       artwork={
         <Image

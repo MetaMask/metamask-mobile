@@ -1,5 +1,7 @@
 import { create, isAxiosError, type AxiosInstance } from 'axios';
+import { validate as isUuid } from 'uuid';
 import Logger from '../../../../../util/Logger';
+import type { CardOrangeServerAdmission } from '../cardOrangeWork';
 import { CardProviderIds, type CardProviderId } from '../provider-types';
 import type { CardClientInfo, CardLink, CardLinkWriteBody } from '../types';
 import { CardApiError } from './BaanxService';
@@ -8,6 +10,8 @@ import type { CardApiSupportedRegionsResponse } from './card-supported-regions.t
 const DEFAULT_TIMEOUT_MS = 15_000;
 
 const CARD_LINKS_PATH = '/v1/card/links';
+const CARD_ORANGE_ADMISSION_PATH = '/v1/card/orange/admission';
+const BAANX_REGISTRATION_PATH = `${CARD_LINKS_PATH}/baanx/registration`;
 
 export const CARD_LINK_CLIENT_NOT_ALLOWED = 'CARD_LINK_CLIENT_NOT_ALLOWED';
 
@@ -27,6 +31,33 @@ const CARD_LINK_CLOSED_REASONS = new Set<string>(['migrated', 'terminated']);
 
 const stringOrNull = (value: unknown): string | null =>
   typeof value === 'string' ? value : null;
+
+const parseOrangeAdmission = (data: unknown): CardOrangeServerAdmission => {
+  if (typeof data !== 'object' || data === null) {
+    throw new CardApiError(
+      200,
+      CARD_ORANGE_ADMISSION_PATH,
+      'Expected an Orange admission object',
+    );
+  }
+  const row = data as Record<string, unknown>;
+  if (
+    typeof row.admitNewIntegrations !== 'boolean' ||
+    typeof row.executeSwitches !== 'boolean' ||
+    typeof row.acceptBoostOptIns !== 'boolean'
+  ) {
+    throw new CardApiError(
+      200,
+      CARD_ORANGE_ADMISSION_PATH,
+      'Orange admission is missing a decision',
+    );
+  }
+  return {
+    admitNewIntegrations: row.admitNewIntegrations,
+    executeSwitches: row.executeSwitches,
+    acceptBoostOptIns: row.acceptBoostOptIns,
+  };
+};
 
 // Keeps only the providers, statuses and fields this build knows, so a newer
 // API cannot persist a row the app cannot route to.
@@ -60,7 +91,7 @@ const toCardLink = (item: unknown): CardLink | null => {
 
 interface CardServiceRequest {
   path: string;
-  method: 'GET' | 'PUT';
+  method: 'GET' | 'PUT' | 'POST';
   bearerToken?: string;
   body?: unknown;
   withClientHeaders?: boolean;
@@ -129,6 +160,23 @@ export class CardService {
     return links.length === 0 && data.length > 0 ? null : links;
   }
 
+  /**
+   * Fresh card-api admission for new Orange work. A malformed body throws so
+   * the caller defers instead of treating an unexpected payload as open.
+   */
+  async getOrangeAdmission(
+    providerId: CardProviderId,
+    bearerToken: string,
+  ): Promise<CardOrangeServerAdmission> {
+    const data = await this.request<unknown>({
+      path: `${CARD_ORANGE_ADMISSION_PATH}?provider=${encodeURIComponent(providerId)}`,
+      method: 'GET',
+      bearerToken,
+      withClientHeaders: true,
+    });
+    return parseOrangeAdmission(data);
+  }
+
   async putCardLink(
     provider: CardProviderId,
     body: CardLinkWriteBody,
@@ -141,6 +189,24 @@ export class CardService {
       body,
       withClientHeaders: true,
     });
+  }
+
+  async postBaanxRegistration(bearerToken: string): Promise<string> {
+    const data = await this.request<{ userExternalId?: unknown } | null>({
+      path: BAANX_REGISTRATION_PATH,
+      method: 'POST',
+      bearerToken,
+      withClientHeaders: true,
+    });
+    const reference = data?.userExternalId;
+    if (typeof reference !== 'string' || !isUuid(reference)) {
+      throw new CardApiError(
+        200,
+        BAANX_REGISTRATION_PATH,
+        'Expected a registration reference',
+      );
+    }
+    return reference;
   }
 
   private buildHeaders({

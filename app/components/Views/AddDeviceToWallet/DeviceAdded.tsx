@@ -1,92 +1,75 @@
-import React, { useEffect } from 'react';
+import React, { memo } from 'react';
+import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Box,
   FontWeight,
+  HeaderStandard,
   Text,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import Animated, {
-  cancelAnimation,
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from 'react-native-reanimated';
 import { strings } from '../../../../locales/i18n';
-import { useTheme } from '../../../util/theme';
+import ExtensionHandoffAnimation from './ExtensionHandoffAnimation';
 
-const LOADER_SIZE = 48;
-const LOADER_BORDER_WIDTH = 4;
+const BACK_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 } as const;
 
-const DeviceAddedLoader = () => {
-  const tw = useTailwind();
-  const { colors } = useTheme();
-  const rotation = useSharedValue(0);
+const styles = StyleSheet.create({
+  header: {
+    zIndex: 2,
+  },
+});
 
-  useEffect(() => {
-    rotation.value = withRepeat(
-      withTiming(360, {
-        duration: 1000,
-        easing: Easing.linear,
-      }),
-      -1,
+interface DeviceAddedProps {
+  onCancel: () => void;
+}
+
+const DeviceAdded = memo(
+  ({ onCancel }: DeviceAddedProps): React.ReactElement => {
+    const tw = useTailwind();
+
+    return (
+      <SafeAreaView
+        edges={['bottom', 'left', 'right']}
+        style={tw.style('flex-1 bg-default')}
+      >
+        <HeaderStandard
+          includesTopInset
+          style={styles.header}
+          onBack={onCancel}
+          backButtonProps={{
+            accessibilityLabel: strings('navigation.back'),
+            testID: 'device-added-back-button',
+            hitSlop: BACK_HIT_SLOP,
+            onPress: onCancel,
+          }}
+        />
+        <Box className="flex-1 items-center justify-center gap-3 px-4">
+          <ExtensionHandoffAnimation />
+          <Text
+            variant={TextVariant.HeadingLg}
+            color={TextColor.TextDefault}
+            fontWeight={FontWeight.Bold}
+            className="text-center"
+          >
+            {strings('app_settings.add_device.waiting_for_extension')}
+          </Text>
+          <Text
+            variant={TextVariant.BodyMd}
+            color={TextColor.TextAlternative}
+            className="text-center"
+          >
+            {strings(
+              'app_settings.add_device.waiting_for_extension_description',
+            )}
+          </Text>
+        </Box>
+      </SafeAreaView>
     );
+  },
+);
 
-    return () => {
-      cancelAnimation(rotation);
-    };
-  }, [rotation]);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${rotation.value}deg` }],
-  }));
-
-  return (
-    <Animated.View
-      testID="device-added-loader"
-      style={[
-        tw.style('rounded-full', {
-          width: LOADER_SIZE,
-          height: LOADER_SIZE,
-          borderWidth: LOADER_BORDER_WIDTH,
-          borderColor: colors.border.muted,
-          borderTopColor: colors.primary.default,
-        }),
-        animatedStyle,
-      ]}
-    />
-  );
-};
-
-const DeviceAdded = () => {
-  const tw = useTailwind();
-
-  return (
-    <SafeAreaView style={tw.style('flex-1 bg-default')}>
-      <Box twClassName="flex-1 px-4 justify-center items-center gap-4">
-        <DeviceAddedLoader />
-        <Text
-          variant={TextVariant.HeadingLg}
-          color={TextColor.TextDefault}
-          fontWeight={FontWeight.Bold}
-          twClassName="text-center"
-        >
-          {strings('app_settings.add_device.waiting_for_extension')}
-        </Text>
-        <Text
-          variant={TextVariant.BodyMd}
-          color={TextColor.TextAlternative}
-          twClassName="text-center px-4"
-        >
-          {strings('app_settings.add_device.waiting_for_extension_description')}
-        </Text>
-      </Box>
-    </SafeAreaView>
-  );
-};
+DeviceAdded.displayName = 'DeviceAdded';
 
 export default DeviceAdded;

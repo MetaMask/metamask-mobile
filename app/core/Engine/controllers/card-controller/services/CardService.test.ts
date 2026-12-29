@@ -230,6 +230,38 @@ describe('CardService', () => {
       );
     });
 
+    it('POSTs /v1/card/links/baanx/registration with the bearer and returns the reference', async () => {
+      const reference = '7f1c2a9e-4b3d-4c8e-9a1f-2d6b5e8c0a3b';
+      mockRequest.mockResolvedValue({
+        data: { userExternalId: reference },
+        status: 200,
+      });
+
+      const result = await createLinksService().postBaanxRegistration('jwt');
+
+      expect(result).toBe(reference);
+      expect(mockRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          url: '/v1/card/links/baanx/registration',
+          method: 'POST',
+          data: undefined,
+          headers: expect.objectContaining({ Authorization: 'Bearer jwt' }),
+        }),
+      );
+    });
+
+    it.each([
+      ['an empty body', null],
+      ['a missing reference', {}],
+      ['a reference that is not a UUID', { userExternalId: 'profile-1' }],
+    ])('rejects %s from the registration endpoint', async (_, data) => {
+      mockRequest.mockResolvedValue({ data, status: 200 });
+
+      await expect(
+        createLinksService().postBaanxRegistration('jwt'),
+      ).rejects.toThrow(CardApiError);
+    });
+
     it('omits the build header when the host has no build number', async () => {
       mockRequest.mockResolvedValue({ data: [], status: 200 });
       const service = new CardService({
@@ -262,6 +294,43 @@ describe('CardService', () => {
       expect(getCardApiErrorBodyCode(error)).toBe(
         'CARD_LINK_CLIENT_NOT_ALLOWED',
       );
+    });
+  });
+
+  describe('getOrangeAdmission', () => {
+    it('sends the client version and returns the three decisions', async () => {
+      const admission = {
+        admitNewIntegrations: false,
+        executeSwitches: false,
+        acceptBoostOptIns: true,
+      };
+      mockRequest.mockResolvedValue({ data: admission, status: 200 });
+
+      await expect(
+        createService().getOrangeAdmission(CardProviderIds.Immersve, 'jwt'),
+      ).resolves.toEqual(admission);
+
+      expect(mockRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          url: '/v1/card/orange/admission?provider=immersve',
+          method: 'GET',
+          headers: expect.objectContaining({
+            Authorization: 'Bearer jwt',
+            'x-metamask-clientversion': '7.60.0',
+          }),
+        }),
+      );
+    });
+
+    it('rejects a body that is missing a decision', async () => {
+      mockRequest.mockResolvedValue({
+        data: { admitNewIntegrations: true },
+        status: 200,
+      });
+
+      await expect(
+        createService().getOrangeAdmission(CardProviderIds.Baanx, 'jwt'),
+      ).rejects.toBeInstanceOf(CardApiError);
     });
   });
 });
