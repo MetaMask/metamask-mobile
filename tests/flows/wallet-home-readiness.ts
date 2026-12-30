@@ -52,8 +52,30 @@ export const isTestIdDisplayed = async (
   }
 };
 
-export const isLoginScreenDisplayed = (): Promise<boolean> =>
-  isTestIdDisplayed(LoginViewSelectors.CONTAINER);
+/**
+ * Login chrome that can report displayed while the parent `login` container
+ * exists with `displayed === false` (same Appium a11y class as wallet-home).
+ * Prefer password / Unlock — `login-title` is not mounted on the unlock screen.
+ */
+const LOGIN_CHILD_INDICATOR_IDS = [
+  LoginViewSelectors.PASSWORD_INPUT,
+  LoginViewSelectors.LOGIN_BUTTON_ID,
+] as const;
+
+/**
+ * True when the unlock / login screen is showing.
+ * Prefer child indicators (password / Unlock) over the parent `login`
+ * container — on iOS the container can sit in the tree with
+ * `isDisplayed=false` while children are already visible.
+ */
+export const isLoginScreenDisplayed = async (): Promise<boolean> => {
+  for (const testId of LOGIN_CHILD_INDICATOR_IDS) {
+    if (await isTestIdDisplayed(testId)) {
+      return true;
+    }
+  }
+  return isTestIdDisplayed(LoginViewSelectors.CONTAINER);
+};
 
 export const isWalletContainerDisplayed = (): Promise<boolean> =>
   isTestIdDisplayed(WalletViewSelectorsIDs.WALLET_CONTAINER);
@@ -71,20 +93,19 @@ const isAnyWalletHomeChildIndicatorDisplayed = async (): Promise<boolean> => {
  * iOS only. `wallet-screen` may exist while `isDisplayed` is false.
  * Android must not use this: the wallet node can exist under the lock screen
  * before login is mounted (`waitForAppReady` in general.flow.ts).
+ * Use child-aware login detection so Unlock password/button count as login
+ * even when the parent `login` node reports `displayed=false`.
  */
 const isWalletScreenExistsWithLoginHiddenOnIOS = async (): Promise<boolean> => {
+  if (await isLoginScreenDisplayed()) {
+    return false;
+  }
   try {
     return await withImplicitWait(500, async () => {
       const walletScreen = (await Matchers.getElementByID(
         WalletViewSelectorsIDs.WALLET_CONTAINER,
       )) as AppiumElement;
-      if (!(await walletScreen.unwrap().isExisting())) {
-        return false;
-      }
-      const loginContainer = (await Matchers.getElementByID(
-        LoginViewSelectors.CONTAINER,
-      )) as AppiumElement;
-      return !(await loginContainer.isVisible());
+      return walletScreen.unwrap().isExisting();
     });
   } catch {
     return false;
@@ -138,8 +159,12 @@ export const isWalletHomeReadyOnAndroidStable = async (): Promise<boolean> => {
 /**
  * iOS Appium wallet readiness — `wallet-screen` may exist but report
  * `displayed === false` while child indicators are visible.
+ * Login / Unlock must be hidden first (child-aware), matching Android.
  */
 export const isWalletHomeReadyOnIOS = async (): Promise<boolean> => {
+  if (await isLoginScreenDisplayed()) {
+    return false;
+  }
   if (await isAnyWalletHomeChildIndicatorDisplayed()) {
     return true;
   }
