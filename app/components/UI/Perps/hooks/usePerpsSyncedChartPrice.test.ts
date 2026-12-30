@@ -1,11 +1,20 @@
 import { renderHook, act } from '@testing-library/react-native';
 import { CandlePeriod, type CandleData } from '@metamask/perps-controller';
 import { usePerpsLiveCandles } from './stream/usePerpsLiveCandles';
+import { usePerpsMarketPrice } from './usePerpsMarketPrice';
 import { usePerpsSyncedChartPrice } from './usePerpsSyncedChartPrice';
 
 jest.mock('./stream/usePerpsLiveCandles', () => ({
   usePerpsLiveCandles: jest.fn(),
 }));
+
+jest.mock('./usePerpsMarketPrice', () => ({
+  usePerpsMarketPrice: jest.fn(() => 0),
+}));
+
+const mockUsePerpsMarketPrice = usePerpsMarketPrice as jest.MockedFunction<
+  typeof usePerpsMarketPrice
+>;
 
 const mockUsePerpsLiveCandles = usePerpsLiveCandles as jest.MockedFunction<
   typeof usePerpsLiveCandles
@@ -232,6 +241,61 @@ describe('usePerpsSyncedChartPrice', () => {
       const { result } = renderSyncedPrice({ fallbackPrice: 0 });
 
       expect(result.current.syncedChartCurrentPrice).toBe(0);
+    });
+  });
+
+  describe('useLiveFallback', () => {
+    const emptyCandles = {
+      candleData: null,
+      isLoading: true,
+      isLoadingMore: false,
+      hasHistoricalData: false,
+      error: null,
+      fetchMoreHistory: jest.fn(),
+    };
+
+    beforeEach(() => {
+      mockUsePerpsMarketPrice.mockReturnValue(101);
+    });
+
+    it('uses the live price while candles have not loaded', () => {
+      mockUsePerpsLiveCandles.mockReturnValue(emptyCandles);
+
+      const { result } = renderSyncedPrice({ useLiveFallback: true });
+
+      expect(result.current.syncedChartCurrentPrice).toBe(101);
+      expect(mockUsePerpsMarketPrice).toHaveBeenLastCalledWith(
+        expect.objectContaining({ symbol: 'BTC', enabled: true }),
+      );
+    });
+
+    it('drops the live price subscriptions once a candle exists', () => {
+      const { result } = renderSyncedPrice({ useLiveFallback: true });
+
+      expect(mockUsePerpsMarketPrice).toHaveBeenLastCalledWith(
+        expect.objectContaining({ enabled: false }),
+      );
+      expect(result.current.syncedChartCurrentPrice).toBe(50500);
+    });
+
+    it('disables the live price when useLiveFallback is not set', () => {
+      mockUsePerpsLiveCandles.mockReturnValue(emptyCandles);
+
+      renderSyncedPrice();
+
+      expect(mockUsePerpsMarketPrice).toHaveBeenLastCalledWith(
+        expect.objectContaining({ enabled: false }),
+      );
+    });
+
+    it('disables the live price when a fallback price is given', () => {
+      mockUsePerpsLiveCandles.mockReturnValue(emptyCandles);
+
+      renderSyncedPrice({ useLiveFallback: true, fallbackPrice: 50123 });
+
+      expect(mockUsePerpsMarketPrice).toHaveBeenLastCalledWith(
+        expect.objectContaining({ enabled: false }),
+      );
     });
   });
 });

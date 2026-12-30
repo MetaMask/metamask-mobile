@@ -53,6 +53,8 @@ export const PredictHomeTestIds = {
   HOME_GAMES_RETRY: 'predict-next-home-games-retry',
   GET_STARTED_BANNER: 'predict-next-home-get-started-banner',
   GET_STARTED_BANNER_DISMISS: 'predict-next-home-get-started-banner-dismiss',
+  /** Stands in for the banner while its state is unknown. */
+  GET_STARTED_BANNER_LOADING: 'predict-next-home-get-started-banner-loading',
   SECTIONS_LOADING: 'predict-next-home-sections-loading',
   SECTIONS_ERROR: 'predict-next-home-sections-error',
   SECTIONS_RETRY: 'predict-next-home-sections-retry',

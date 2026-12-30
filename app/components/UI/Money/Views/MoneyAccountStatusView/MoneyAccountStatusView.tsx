@@ -3,7 +3,7 @@ import { AccessibilityInfo } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   BannerAlert,

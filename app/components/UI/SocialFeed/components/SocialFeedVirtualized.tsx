@@ -46,7 +46,10 @@ import { SOCIAL_FEED_REVEAL_BATCH_SIZE } from '../data/socialFeedRealtime';
 import { useSocialFeed } from '../data/useSocialFeed';
 import { useSocialLivePrices } from '../live/SocialLivePricesContext';
 import { SocialFeedSurfaceProvider } from '../SocialFeedSurface';
-import { useSocialFeedScreenView } from '../socialFeedTracking';
+import {
+  useSocialFeedScreenView,
+  useSocialFeedSessionAnalytics,
+} from '../socialFeedTracking';
 import type { SocialV1FeedPost } from '../types';
 import {
   buildSocialFeedListItems,
@@ -373,6 +376,23 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
     [isLoading || awaitingResult, Boolean(error), posts.length > 0],
     isActive,
   );
+  // `PerpsMarketDetailsView` passes `isActive={false}` to keep the native
+  // refresh control and toggles feed visibility via `enabled`.
+  const isFeedVisible =
+    isFocused &&
+    enabled &&
+    (location === 'perps_market_details' || (isActive ?? true));
+  const { recordScroll: recordFeedScroll } = useSocialFeedSessionAnalytics(
+    location,
+    analyticsSource,
+    {
+      enabled: analyticsEnabled !== false,
+      isActive: isFeedVisible,
+    },
+  );
+  const handleScrollBeginDrag = useCallback(() => {
+    recordFeedScroll();
+  }, [recordFeedScroll]);
 
   // The socket brings the post in, so this feed never polls for it. A feed
   // without a pending surface passes its posts through (Following pins none).
@@ -740,6 +760,7 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
                   onScroll={scrollHandler}
                   scrollEventThrottle={16}
                   onMomentumScrollEnd={handleScrollSettled}
+                  onScrollBeginDrag={handleScrollBeginDrag}
                   onScrollEndDrag={handleScrollSettled}
                   onStartReached={
                     enabled && hasPreviousPage ? loadPrevious : undefined

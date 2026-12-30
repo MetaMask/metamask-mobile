@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { useDispatch } from 'react-redux';
-import { Hex, CaipChainId } from '@metamask/utils';
+import { CaipChainId } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { setIsGasIncluded7702Supported } from '../../../../../core/redux/slices/bridge';
 import { useAsyncResult } from '../../../../hooks/useAsyncResult';
 import { isRelaySupported } from '../../../../../util/transactions/transaction-relay';

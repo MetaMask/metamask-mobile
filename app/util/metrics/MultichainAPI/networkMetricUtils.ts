@@ -1,10 +1,5 @@
-import {
-  CaipChainId,
-  Hex,
-  isCaipChainId,
-  isHexString,
-  toCaipChainId,
-} from '@metamask/utils';
+import { CaipChainId, isCaipChainId, toCaipChainId } from '@metamask/utils';
+import { Hex, isHexString } from '@metamask/byte-utils';
 import { store } from '../../../store';
 import { UserProfileProperty } from '../UserSettingsAnalyticsMetaData/UserProfileAnalyticsMetaData.types';
 import { toEvmCaipChainId } from '@metamask/multichain-network-controller';

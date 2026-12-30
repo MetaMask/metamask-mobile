@@ -43,6 +43,8 @@ import { isNonEvmChainId } from '../../../../core/Multichain/utils';
 import { localizeLargeNumber } from '../../../../util/number/bigint';
 import { TokenI } from '../../Tokens/types';
 import ShareTokenCard from './ShareTokenCard';
+import { getFormatters } from '../../../hooks/useFormatters';
+import { useUsdToFiatRate } from '../TraderPositionPnl/useUsdToFiatRate';
 import BottomSheetHeaderGlass from '../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
@@ -63,16 +65,10 @@ function formatSharePrice(value: number, currency: string): string {
     return '—';
   }
 
-  try {
-    return new Intl.NumberFormat(i18n.locale, {
-      style: 'currency',
-      currency,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: value < 1 ? 6 : 2,
-    }).format(value);
-  } catch {
-    return `${value.toFixed(2)} ${currency.toUpperCase()}`;
-  }
+  return getFormatters().formatCurrency(value, currency.toUpperCase(), {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: value < 1 ? 6 : 2,
+  });
 }
 
 function formatCompactCount(value: number | null | undefined): string | null {
@@ -88,10 +84,34 @@ function formatCompactCount(value: number | null | undefined): string | null {
   return localizeLargeNumber(i18nAdapter, value, { includeK: true });
 }
 
+/**
+ * Blockaid reports amounts in USD: convert them, or label them USD when the
+ * rate is unknown.
+ */
+function formatUsdAmount(
+  usdValue: number,
+  locale: string,
+  currentCurrency: string,
+  usdToCurrencyRate: number | undefined,
+): string | null {
+  return formatMarketDetails(
+    { marketCap: usdValue },
+    usdToCurrencyRate
+      ? {
+          locale,
+          currentCurrency,
+          needsConversion: true,
+          conversionRate: usdToCurrencyRate,
+        }
+      : { locale, currentCurrency: 'usd', needsConversion: false },
+  ).marketCap;
+}
+
 function formatLiquidityUsd(
   markets: TokenSecurityData['financialStats']['markets'] | undefined,
   locale: string,
   currentCurrency: string,
+  usdToCurrencyRate: number | undefined,
 ): string | null {
   if (!markets?.length) {
     return null;
@@ -106,10 +126,12 @@ function formatLiquidityUsd(
     return null;
   }
 
-  return formatMarketDetails(
-    { marketCap: totalReserveUsd },
-    { locale, currentCurrency, needsConversion: false },
-  ).marketCap;
+  return formatUsdAmount(
+    totalReserveUsd,
+    locale,
+    currentCurrency,
+    usdToCurrencyRate,
+  );
 }
 
 const ShareTokenBottomSheet = ({
@@ -140,6 +162,7 @@ const ShareTokenBottomSheet = ({
   );
   const conversionRate = selectedConversionRate ?? 1;
   const currentCurrencyCode = useSelector(selectCurrentCurrency);
+  const { rate: usdToCurrencyRate } = useUsdToFiatRate();
 
   const reduxMarketEntry = useSelector(
     (state: RootState) =>
@@ -242,8 +265,13 @@ const ShareTokenBottomSheet = ({
         securityData?.financialStats?.markets,
         i18n.locale,
         currentCurrencyCode,
+        usdToCurrencyRate,
       ),
-    [securityData?.financialStats?.markets, currentCurrencyCode],
+    [
+      securityData?.financialStats?.markets,
+      currentCurrencyCode,
+      usdToCurrencyRate,
+    ],
   );
 
   const marketTotalVolume = marketDetails?.totalVolume;
@@ -258,15 +286,18 @@ const ShareTokenBottomSheet = ({
       return null;
     }
 
-    return formatMarketDetails(
-      { totalVolume: tradeVolume24h },
-      {
-        locale: i18n.locale,
-        currentCurrency: currentCurrencyCode,
-        needsConversion: false,
-      },
-    ).totalVolume;
-  }, [marketTotalVolume, tradeVolume24h, currentCurrencyCode]);
+    return formatUsdAmount(
+      tradeVolume24h,
+      i18n.locale,
+      currentCurrencyCode,
+      usdToCurrencyRate,
+    );
+  }, [
+    marketTotalVolume,
+    tradeVolume24h,
+    currentCurrencyCode,
+    usdToCurrencyRate,
+  ]);
 
   const formattedPrice = useMemo(
     () => formatSharePrice(currentPrice, currentCurrency),

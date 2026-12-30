@@ -450,7 +450,8 @@ const PerpsProMarketView = ({
   const userSectionContextKey = `${marketContextKey}|${selectedAddress ?? ''}`;
 
   // Same parent-owned merge as Lite: last candle close, overridden by the
-  // Advanced Chart latest-bar close while that chart is reporting.
+  // Advanced Chart latest-bar close while that chart is reporting. The live
+  // price fills in until the first candle arrives.
   const {
     syncedChartCurrentPrice,
     setAdvancedChartCurrentPrice,
@@ -461,6 +462,7 @@ const PerpsProMarketView = ({
     marketContextKey: marketSectionContextKey,
     isMarketContextReady,
     providerId: market?.providerId,
+    useLiveFallback: true,
   });
   const {
     account,

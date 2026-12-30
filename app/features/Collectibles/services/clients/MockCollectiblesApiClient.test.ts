@@ -1,5 +1,6 @@
 import { MockCollectiblesApiClient } from './MockCollectiblesApiClient';
 import fixture from './fixtures/devnet.json';
+import walletCards from './fixtures/walletCards.json';
 
 describe('MockCollectiblesApiClient', () => {
   it('provides at least fifteen distinct packs for catalogue screens', async () => {
@@ -45,19 +46,56 @@ describe('MockCollectiblesApiClient', () => {
     const api = new MockCollectiblesApiClient();
     const catalogue = await api.getPackTypes({});
 
-    const result = await api.getPackCategories();
+    const result = await api.getCategories();
 
     expect(result.categoryByPackType).toEqual(
       Object.fromEntries(
         catalogue.items.map(({ pack }) => [pack.packType, pack.categoryId]),
       ),
     );
-    expect(result.categories).toEqual(catalogue.categories);
+    expect(result.categories).toContainEqual(
+      expect.objectContaining({ id: 'comics', name: 'Comics' }),
+    );
     for (const { pack } of catalogue.items) {
       expect(result.categories).toContainEqual(
         expect.objectContaining({ id: pack.categoryId, name: pack.category }),
       );
     }
+  });
+
+  it('returns the matching wallet card from getCard', async () => {
+    const api = new MockCollectiblesApiClient();
+    const walletCard = walletCards.items[0];
+
+    const detail = await api.getCard(walletCard.cardId);
+
+    expect(detail).toEqual(walletCard);
+  });
+
+  it('uses the shared categories and order in the catalogue', async () => {
+    const api = new MockCollectiblesApiClient();
+
+    const { items, categories } = await api.getPackTypes({});
+    const shared = await api.getCategories();
+
+    const catalogueIds = new Set(items.map(({ pack }) => pack.categoryId));
+    expect(categories).toEqual(
+      shared.categories.filter(({ id }) => catalogueIds.has(id)),
+    );
+  });
+
+  it('leaves the icon URL unset for categories with unpublished artwork', async () => {
+    const api = new MockCollectiblesApiClient();
+
+    const { categories } = await api.getCategories();
+
+    expect(categories).toEqual(
+      expect.arrayContaining(
+        ['anime', 'dragon-ball-z', 'soccer', 'others'].map((id) =>
+          expect.objectContaining({ id, iconUrl: null }),
+        ),
+      ),
+    );
   });
 
   it.each(fixture.openedPacks)(

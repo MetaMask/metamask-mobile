@@ -56,6 +56,7 @@ import {
   type PullToRefreshGestureState,
   usePullToRefreshGesture,
 } from './usePullToRefreshGesture';
+import { usePullToRefreshFoxKillSwitch } from './usePullToRefreshFoxKillSwitch';
 import { usePullToRefreshRive } from './usePullToRefreshRive';
 
 const FallbackNavigationContext = createContext<
@@ -64,7 +65,7 @@ const FallbackNavigationContext = createContext<
 const SafeNavigationContext = NavigationContext ?? FallbackNavigationContext;
 
 interface PullToRefreshScrollContextValue {
-  scrollViewNativeGesture: ReturnType<typeof Gesture.Native>;
+  scrollViewNativeGesture?: ReturnType<typeof Gesture.Native>;
   internalScrollY?: SharedValue<number>;
 }
 
@@ -121,6 +122,14 @@ PullToRefreshScrollComponent.displayName = 'PullToRefreshScrollComponent';
 const renderPullToRefreshScrollComponent = (
   props: ScrollViewProps & { ref?: React.Ref<ScrollView> },
 ) => <PullToRefreshScrollComponent {...props} />;
+
+const renderDirectScrollComponent = (
+  props: ScrollViewProps & { ref?: React.Ref<ScrollView> },
+) => <ScrollView {...props} />;
+
+const renderDirectAnimatedScrollComponent = (
+  props: ScrollViewProps & { ref?: React.Ref<ScrollView> },
+) => <Animated.ScrollView {...props} />;
 
 interface RefreshAttempt {
   mode: 'rive' | 'native';
@@ -187,7 +196,12 @@ const PullToRefresh = ({
     };
   }, [navigation]);
 
+  // Latch on mount so a mid-session flag update never remounts the scroll subtree.
+  const liveFoxKillSwitchActive = usePullToRefreshFoxKillSwitch();
+  const [isFoxKillSwitchActive] = useState(liveFoxKillSwitchActive);
+
   const isRiveEligible =
+    !isFoxKillSwitchActive &&
     !prefersReducedMotion &&
     !screenReaderEnabled &&
     networkTier !== 'NONE' &&
@@ -597,14 +611,16 @@ const PullToRefresh = ({
   const nativeRefreshEnabled =
     isActive && isScreenFocused && (!isRiveEligible || hasRiveError);
 
+  const handleNativeRefresh = useCallback(() => {
+    startRefresh('native');
+  }, [startRefresh]);
+
   const fallbackRefreshControl = (
     <RefreshControl
       enabled={nativeRefreshEnabled}
       progressViewOffset={refreshControlTopInset}
       refreshing={nativeRefreshEnabled && refreshing}
-      onRefresh={
-        nativeRefreshEnabled ? () => startRefresh('native') : undefined
-      }
+      onRefresh={nativeRefreshEnabled ? handleNativeRefresh : undefined}
       tintColor={nativeRefreshEnabled ? colors.icon.default : 'transparent'}
       colors={[colors.primary.default]}
       testID={nativeRefreshEnabled ? PullToRefreshTestIds.FALLBACK : undefined}
@@ -614,7 +630,11 @@ const PullToRefresh = ({
   const scrollProps: PullToRefreshScrollProps = {
     ...(externalScrollY
       ? {}
-      : { onScroll: handleScroll, scrollEventThrottle: 16 }),
+      : isFoxKillSwitchActive
+        ? onScroll
+          ? { onScroll, scrollEventThrottle: 16 }
+          : {}
+        : { onScroll: handleScroll, scrollEventThrottle: 16 }),
     bounces:
       useCustomGesture || (Platform.OS === 'ios' && !nativeRefreshEnabled)
         ? false
@@ -625,13 +645,37 @@ const PullToRefresh = ({
     onAccessibilityAction: handleAccessibilityAction,
   };
 
-  const scrollComponentContextValue = useMemo<PullToRefreshScrollContextValue>(
-    () => ({
-      scrollViewNativeGesture,
-      internalScrollY: externalScrollY ? undefined : internalScrollY,
-    }),
-    [externalScrollY, internalScrollY, scrollViewNativeGesture],
-  );
+  const scrollComponentContextValue =
+    useMemo<PullToRefreshScrollContextValue | null>(
+      () =>
+        isFoxKillSwitchActive
+          ? null
+          : {
+              scrollViewNativeGesture,
+              internalScrollY: externalScrollY ? undefined : internalScrollY,
+            },
+      [
+        externalScrollY,
+        internalScrollY,
+        isFoxKillSwitchActive,
+        scrollViewNativeGesture,
+      ],
+    );
+
+  if (isFoxKillSwitchActive) {
+    return (
+      <>
+        {children({
+          scrollProps,
+          refreshControl: fallbackRefreshControl,
+          isCustomGestureActive: false,
+          renderScrollComponent: externalScrollY
+            ? renderDirectAnimatedScrollComponent
+            : renderDirectScrollComponent,
+        })}
+      </>
+    );
+  }
 
   return (
     <PullToRefreshScrollContext.Provider value={scrollComponentContextValue}>

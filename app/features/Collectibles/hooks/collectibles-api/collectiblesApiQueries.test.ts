@@ -2,7 +2,7 @@ import { focusManager, onlineManager } from '@tanstack/react-query';
 import { createEngineStateHarness } from '../../../../../tests/component-view/helpers/createEngineStateHarness';
 import { useCollectiblesCardStats } from './useCollectiblesCardStats';
 import { useCollectiblesPack } from './useCollectiblesPack';
-import { usePackCategories } from './usePackCategories';
+import { useCollectiblesCategories } from './useCollectiblesCategories';
 import { usePackType } from './usePackType';
 import { useCollectiblesPackTypeStats } from './useCollectiblesPackTypeStats';
 import { usePackTypes } from './usePackTypes';
@@ -248,11 +248,12 @@ const readCases = [
       ),
   },
   {
-    method: 'getPackCategories',
+    method: 'getCategories',
     request: undefined,
     useRead: (
       options?: CollectiblesQueryOptions,
-    ): ReturnType<typeof usePackCategories> => usePackCategories(options),
+    ): ReturnType<typeof useCollectiblesCategories> =>
+      useCollectiblesCategories(options),
   },
   {
     method: 'getPackTypes',

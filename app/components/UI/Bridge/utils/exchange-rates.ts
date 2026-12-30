@@ -4,13 +4,8 @@ import {
   isNonEvmChainId,
   isNativeAddress,
 } from '@metamask/bridge-controller';
-import {
-  Hex,
-  CaipAssetType,
-  CaipChainId,
-  isStrictHexString,
-  isCaipChainId,
-} from '@metamask/utils';
+import { CaipAssetType, CaipChainId, isCaipChainId } from '@metamask/utils';
+import { Hex, isStrictHexString } from '@metamask/byte-utils';
 import { selectMultichainAssetsRates } from '../../../../selectors/multichain';
 import { balanceToFiatNumber } from '../../../../util/number';
 import { BridgeToken } from '../types';

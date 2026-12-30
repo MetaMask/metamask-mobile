@@ -1,12 +1,18 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { KycApiError } from '@metamask/kyc-controller';
 import Engine from '../../../../../core/Engine';
+import EngineService from '../../../../../core/EngineService';
 import { MfaFlowError } from '../../../../../util/identity/mfa/engine/errors';
 import { useKalshiAction } from './useKalshiAction';
 
 jest.mock('../../../../../util/Logger', () => ({
   __esModule: true,
   default: { log: jest.fn(), error: jest.fn() },
+}));
+
+jest.mock('../../../../../core/EngineService', () => ({
+  __esModule: true,
+  default: { flushState: jest.fn() },
 }));
 
 jest.mock('../../../../../core/Engine', () => ({
@@ -18,6 +24,8 @@ jest.mock('../../../../../core/Engine', () => ({
 
 const refreshStep = Engine.context.VendorOnboardingController
   .refreshStep as jest.Mock;
+
+const mockFlushState = EngineService.flushState as jest.Mock;
 
 const runFailing = async (error: unknown) => {
   const { result } = renderHook(() => useKalshiAction());
@@ -54,6 +62,41 @@ describe('useKalshiAction', () => {
     });
     expect(result.current.busy).toBe(false);
     expect(result.current.error).toBeUndefined();
+  });
+
+  it('hands the saved step to the router before it stops being busy', async () => {
+    const renders: string[] = [];
+    const { result } = renderHook(() => {
+      const action = useKalshiAction();
+      renders.push(action.busy ? 'busy' : 'idle');
+      return action;
+    });
+    mockFlushState.mockImplementation(() => {
+      renders.push('flush');
+    });
+
+    await act(async () => {
+      result.current.run(async () => undefined);
+    });
+
+    const flushedAt = renders.indexOf('flush');
+    expect(flushedAt).toBeGreaterThan(0);
+    expect(renders.slice(1, flushedAt)).not.toContain('idle');
+    expect(renders.at(-1)).toBe('idle');
+  });
+
+  it('hands nothing to the router when the action fails', async () => {
+    await runFailing(new Error('nope'));
+
+    expect(mockFlushState).not.toHaveBeenCalled();
+  });
+
+  it('hands the refreshed step to the router when the step was stale', async () => {
+    await runFailing(
+      new KycApiError(412, 'Not waiting', 'session_not_in_email_verification'),
+    );
+
+    expect(mockFlushState).toHaveBeenCalledTimes(1);
   });
 
   it('shows the generic message for an unrecognized kyc-api code without its raw text', async () => {

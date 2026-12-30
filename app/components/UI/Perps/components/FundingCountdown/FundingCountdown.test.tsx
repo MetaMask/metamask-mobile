@@ -4,6 +4,7 @@ import FundingCountdown from './FundingCountdown';
 import { calculateFundingCountdown } from '@metamask/perps-controller';
 
 jest.mock('@metamask/perps-controller', () => ({
+  ...jest.requireActual('@metamask/perps-controller'),
   calculateFundingCountdown: jest.fn(),
 }));
 

@@ -528,6 +528,24 @@ describe('useRampNavigation', () => {
           ...createRampUnsupportedModalNavigationDetails(),
         );
       });
+
+      it('routes a malformed assetId to TokenSelection even while the catalog loads (matches handleRampUrl)', async () => {
+        // A structurally malformed id must never reach BuildQuote. The guard
+        // fails closed to manual token selection before the catalog gate or the
+        // controller is consulted, matching `handleRampUrl`.
+        mockTokens = undefined;
+
+        const { result } = renderUseRampNavigation();
+
+        await act(async () => {
+          await result.current.goToBuy({ assetId: 'not-a-caip' });
+        });
+
+        expect(mockGetCanonicalAssetId).not.toHaveBeenCalled();
+        expect(mockSetSelectedToken).not.toHaveBeenCalled();
+        expect(mockCreateBuildQuoteNavDetails).not.toHaveBeenCalled();
+        expect(mockCreateTokenSelectionNavigationDetails).toHaveBeenCalled();
+      });
     });
 
     describe('empty V2 catalog routing', () => {

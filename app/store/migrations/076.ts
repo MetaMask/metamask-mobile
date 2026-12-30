@@ -1,16 +1,14 @@
 import { captureException } from '@sentry/react-native';
 import { cloneDeep } from 'lodash';
 import { ensureValidState } from './util';
+import type { CaipChainId, CaipAccountId } from '@metamask/utils';
 import {
   hasProperty,
-  hexToBigInt,
   isObject,
-  type CaipChainId,
-  type CaipAccountId,
   type Json,
-  type Hex,
   type NonEmptyArray,
-} from '@metamask/utils';
+} from '@metamask/type-utils';
+import { hexToBigInt, type Hex } from '@metamask/byte-utils';
 import type {
   Caveat,
   PermissionConstraint,

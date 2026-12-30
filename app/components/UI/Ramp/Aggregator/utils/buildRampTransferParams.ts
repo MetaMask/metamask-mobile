@@ -1,5 +1,5 @@
 import { TransactionParams } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 
 import { NATIVE_ADDRESS } from '../../../../../constants/on-ramp';
 import {

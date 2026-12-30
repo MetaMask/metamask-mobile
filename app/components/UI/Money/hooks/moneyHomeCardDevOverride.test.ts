@@ -24,6 +24,14 @@ describe('moneyHomeCardDevOverride', () => {
     expect(getMoneyHomeCardDevOverride()).toBeNull();
   });
 
+  it('provides an SRP backup banner override', () => {
+    const override = getMoneyHomeCardDevOverrideById(
+      'money_account_srp_backup',
+    );
+
+    expect(override?.card).toEqual({ type: 'money_account_srp_backup' });
+  });
+
   it('stores a VBA-region Get started override and notifies subscribers', () => {
     const listener = jest.fn();
     const unsubscribe = subscribeMoneyHomeCardDevOverride(listener);

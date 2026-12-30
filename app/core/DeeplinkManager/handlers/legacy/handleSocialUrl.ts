@@ -24,7 +24,7 @@ interface HandleSocialUrlParams {
  * - https://link.metamask.io/social/post/decision?kind=<kind>&handle=<handle>&reason=<reason>[&text=<text>]
  * - https://link.metamask.io/social/post/<commentId>?traderId=<traderId>
  *
- * Legacy Social v0 links stay on their own actions: `top-traders` and
+ * Legacy Social links stay on their own actions: `top-traders` and
  * `social-trader-position`. `social-trader` remains accepted as an alias.
  */
 export const handleSocialUrl = ({

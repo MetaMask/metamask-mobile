@@ -1,4 +1,4 @@
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import { toChecksumAddress } from '../../../../util/address';
 import { selectAccountsByChainId } from '../../../../selectors/accountTrackerController';
 import { selectTokensBalances } from '../../../../selectors/tokenBalancesController';

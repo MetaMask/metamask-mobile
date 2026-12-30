@@ -92,3 +92,5 @@ export {
   type PredictSearchResultRowProps,
   type PredictSearchResults,
 } from './searchResults';
+export type { PredictExploreSport } from './types';
+export { getExploreSportTitle } from './exploreSports';

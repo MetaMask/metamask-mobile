@@ -101,6 +101,7 @@ const ManualBackupStep1 = () => {
   // only the post-onboarding create flow is tagged as `create_wallet`.
   const isCreateWalletFlow = isNewWallet && !backupFlow && !settingsBackup;
   const keyringId = route?.params?.keyringId;
+  const backupFlowContext = route?.params?.backupFlowContext;
 
   useScreenPerformance({
     screenId: OnboardingScreenIds.MANUAL_BACKUP_STEP1,
@@ -228,6 +229,7 @@ const ManualBackupStep1 = () => {
       settingsBackup,
       isNewWallet,
       keyringId,
+      backupFlowContext,
     });
   };
 

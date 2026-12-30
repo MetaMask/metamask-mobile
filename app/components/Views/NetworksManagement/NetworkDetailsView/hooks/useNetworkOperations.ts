@@ -6,7 +6,7 @@ import {
   ParamListBase,
 } from '@react-navigation/native';
 import { toHex } from '@metamask/controller-utils';
-import { Hex, hexToNumber } from '@metamask/utils';
+import { Hex, hexToNumber } from '@metamask/byte-utils';
 import type {
   AddNetworkFields,
   UpdateNetworkFields,

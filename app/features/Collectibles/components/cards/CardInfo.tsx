@@ -11,6 +11,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import ClipboardManager from '#app/core/ClipboardManager';
+import { renderShortAddress } from '#app/util/address';
 import { View } from '#app/components/UI/primitives/View';
 import type { ApiCard } from '#app/features/Collectibles/services/clients/CollectiblesApiCard.schema';
 
@@ -72,14 +73,8 @@ function CopyRow({ label, value, copyLabel }: CopyRowProps) {
         {label}
       </Text>
       <View className="min-w-0 flex-1 flex-row items-center justify-end gap-1">
-        <Text
-          variant={TextVariant.BodySm}
-          fontWeight={FontWeight.Medium}
-          numberOfLines={1}
-          ellipsizeMode="middle"
-          className="shrink"
-        >
-          {value}
+        <Text variant={TextVariant.BodySm} fontWeight={FontWeight.Medium}>
+          {renderShortAddress(value)}
         </Text>
         <ButtonIcon
           iconName={isCopied ? IconName.Check : IconName.Copy}
@@ -121,6 +116,7 @@ interface Props {
     | 'grade'
     | 'external_id'
     | 'nftStandard'
+    | 'owner'
   >;
 }
 
@@ -132,6 +128,13 @@ export function CardInfo({ card }: Props) {
           label={strings('collectibles.card_details.set')}
           value={card.set}
         />
+        {card.owner && (
+          <CopyRow
+            label={strings('collectibles.card_details.owner')}
+            value={card.owner}
+            copyLabel={strings('collectibles.card_details.copy_owner')}
+          />
+        )}
       </InfoSection>
 
       <InfoSection title={strings('collectibles.card_details.grading')}>

@@ -1,11 +1,11 @@
-import React, { useState, useEffect, memo } from 'react';
+import React, { memo } from 'react';
 import type { TextStyle } from 'react-native';
 import {
   Text,
   TextVariant,
   TextColor,
 } from '@metamask/design-system-react-native';
-import { calculateFundingCountdown } from '@metamask/perps-controller';
+import { useFundingCountdown } from '../../hooks/useFundingCountdown';
 
 interface FundingCountdownProps {
   variant?: TextVariant;
@@ -35,25 +35,10 @@ const FundingCountdown: React.FC<FundingCountdownProps> = ({
   nextFundingTime,
   fundingIntervalHours,
 }) => {
-  const [countdown, setCountdown] = useState(() =>
-    calculateFundingCountdown({ nextFundingTime, fundingIntervalHours }),
-  );
-
-  useEffect(() => {
-    const updateCountdown = () => {
-      setCountdown(
-        calculateFundingCountdown({ nextFundingTime, fundingIntervalHours }),
-      );
-    };
-
-    // Update immediately
-    updateCountdown();
-
-    // Then update every second
-    const interval = setInterval(updateCountdown, 1000);
-
-    return () => clearInterval(interval);
-  }, [nextFundingTime, fundingIntervalHours]);
+  const countdown = useFundingCountdown({
+    nextFundingTime,
+    fundingIntervalHours,
+  });
 
   return (
     <Text variant={variant} color={color} style={style} testID={testID}>

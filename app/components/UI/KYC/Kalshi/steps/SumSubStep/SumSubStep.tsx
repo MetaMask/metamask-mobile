@@ -22,6 +22,11 @@ import { getKalshiRetryScreenContent } from '../../kalshiStatusScreenContent';
 interface SumSubStepProps {
   onBack: () => void;
   /**
+   * SumSub took a submission. The controller has already saved the step that
+   * follows, and the router decides what to show for it.
+   */
+  onSubmitted: () => void;
+  /**
    * How kyc-api reports verification. `retry` shows the reason-specific retry
    * screen before SumSub opens. Any other value, or none, opens SumSub as soon
    * as the page mounts.
@@ -31,8 +36,7 @@ interface SumSubStepProps {
   reasons?: readonly string[] | null;
   /**
    * Opens SumSub at once on a `retry` too, without the retry screen. Closing
-   * SumSub then leaves the flow, as it does for a first submission. If SumSub
-   * still wants something after it, the retry screen shows.
+   * SumSub then leaves the flow, as it does for a first submission.
    */
   skipRetryScreen?: boolean;
 }
@@ -43,16 +47,17 @@ interface SumSubStepProps {
  * The fox stays underneath the SumSub experience. If SumSub cannot open, the
  * step is read again, since kyc-api may have moved the user past SumSub. If
  * it has not, a dialog offers another try or a way out. Closing SumSub early
- * leaves the flow.
+ * leaves the flow. A submission goes back to the router through `onSubmitted`.
  *
- * When SumSub still wants something after a submission (`retry`), nothing
- * opens by itself. A screen mapped from `reasons` explains what is needed and
- * the user chooses to continue. Closing SumSub from that screen returns to it.
- * With `skipRetryScreen` the screen is left out and SumSub opens as it does
- * for a first submission.
+ * When kyc-api asks for a retry (`retry`), nothing opens by itself. A screen
+ * mapped from `reasons` explains what is needed and the user chooses to
+ * continue. Closing SumSub from that screen returns to it. With
+ * `skipRetryScreen` the screen is left out and SumSub opens as it does for a
+ * first submission.
  */
 const SumSubStep = ({
   onBack,
+  onSubmitted,
   status,
   reasons,
   skipRetryScreen = false,
@@ -62,8 +67,6 @@ const SumSubStep = ({
   const isRetry = status === 'retry';
   /** The SDK opens by itself once per visit. Continue and Try again do not count. */
   const [autoStarted, setAutoStarted] = useState(false);
-  /** SumSub has been through a submission, so what it still wants is news. */
-  const [submitted, setSubmitted] = useState(false);
   /**
    * The retry screen has been on screen this visit. Skipping it after that
    * would open SumSub without the user asking, so the skip no longer applies.
@@ -123,10 +126,10 @@ const SumSubStep = ({
           openRetryDialog();
           throw new Error(strings('kyc.sumsub_kyc.error_description'));
         }
-        setSubmitted(true);
+        onSubmitted();
       });
     },
-    [onBack, run],
+    [onBack, onSubmitted, run],
   );
 
   launchRef.current = launchSumSub;
@@ -147,7 +150,7 @@ const SumSubStep = ({
     launchSumSub(true);
   }, [launchSumSub]);
 
-  if (!isRetry || busy || (skipsRetryScreen && !submitted)) {
+  if (!isRetry || busy || skipsRetryScreen) {
     return (
       <SafeAreaView
         edges={['right', 'bottom', 'left']}

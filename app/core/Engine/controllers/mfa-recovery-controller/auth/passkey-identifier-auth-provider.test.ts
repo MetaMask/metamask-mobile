@@ -4,7 +4,7 @@ import {
   getEscrowPasskeyChallenge,
   type Identifier,
 } from '@metamask/mfa-recovery-controller';
-import { bytesToBase64 } from '@metamask/utils';
+import { bytesToBase64 } from '@metamask/byte-utils';
 import { PlatformPasskeyIdentifierAuthProvider } from './passkey-identifier-auth-provider';
 
 const PASSKEY: Identifier = {

@@ -9,7 +9,7 @@ import {
   type NetInfoState,
 } from '@react-native-community/netinfo';
 import { createUIQueryClient } from '@metamask/react-data-query';
-import { Json } from '@metamask/utils';
+import { Json } from '@metamask/type-utils';
 import { MessengerActions, MessengerEvents } from '@metamask/messenger';
 import Engine from '../Engine/Engine';
 import { RootMessenger } from '../Engine/types';
