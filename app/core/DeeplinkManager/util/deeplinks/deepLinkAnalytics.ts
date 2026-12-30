@@ -478,6 +478,7 @@ const routeExtractors: Record<
   [DeepLinkRoute.INVALID]: extractInvalidProperties,
   [DeepLinkRoute.MONEY]: extractInvalidProperties,
   [DeepLinkRoute.MONEY_ACCOUNT_DEPOSIT]: extractInvalidProperties,
+  [DeepLinkRoute.ORANGE]: extractInvalidProperties,
   [DeepLinkRoute.PRIVACY]: extractInvalidProperties,
   [DeepLinkRoute.NOTIFICATIONS_SETTINGS]: extractInvalidProperties,
 };
@@ -564,92 +565,63 @@ export const determineSignatureStatus = (
   }
 };
 
+const SUPPORTED_ACTION_TO_ROUTE: Partial<
+  Record<SupportedAction, DeepLinkRoute>
+> = {
+  [ACTIONS.SWAP]: DeepLinkRoute.SWAP,
+  [ACTIONS.BATCH_SELL]: DeepLinkRoute.BATCH_SELL,
+  [ACTIONS.PERPS]: DeepLinkRoute.PERPS,
+  [ACTIONS.PERPS_MARKETS]: DeepLinkRoute.PERPS,
+  [ACTIONS.PERPS_ASSET]: DeepLinkRoute.PERPS,
+  [ACTIONS.PERPS_OUTREACH]: DeepLinkRoute.PERPS,
+  [ACTIONS.SEND]: DeepLinkRoute.TRANSACTION,
+  [ACTIONS.BUY]: DeepLinkRoute.BUY,
+  [ACTIONS.BUY_CRYPTO]: DeepLinkRoute.BUY,
+  [ACTIONS.ON_RAMP]: DeepLinkRoute.BUY,
+  [ACTIONS.SELL]: DeepLinkRoute.SELL,
+  [ACTIONS.SELL_CRYPTO]: DeepLinkRoute.SELL,
+  [ACTIONS.HOME]: DeepLinkRoute.HOME,
+  [ACTIONS.ASSET]: DeepLinkRoute.ASSET,
+  [ACTIONS.DAPP]: DeepLinkRoute.DAPP,
+  [ACTIONS.WC]: DeepLinkRoute.WC,
+  [ACTIONS.REWARDS]: DeepLinkRoute.REWARDS,
+  [ACTIONS.CREATE_ACCOUNT]: DeepLinkRoute.CREATE_ACCOUNT,
+  [ACTIONS.ONBOARDING]: DeepLinkRoute.ONBOARDING,
+  [ACTIONS.PREDICT]: DeepLinkRoute.PREDICT,
+  [ACTIONS.SHIELD]: DeepLinkRoute.SHIELD,
+  [ACTIONS.TRENDING]: DeepLinkRoute.TRENDING,
+  [ACTIONS.WHATS_HAPPENING]: DeepLinkRoute.WHATS_HAPPENING,
+  [ACTIONS.TOP_TRADERS]: DeepLinkRoute.TOP_TRADERS,
+  [ACTIONS.SOCIAL]: DeepLinkRoute.TOP_TRADERS,
+  [ACTIONS.SOCIAL_TRADER]: DeepLinkRoute.SOCIAL_TRADER,
+  [ACTIONS.SOCIAL_TRADER_POSITION]: DeepLinkRoute.SOCIAL_TRADER_POSITION,
+  [ACTIONS.CARD_ONBOARDING]: DeepLinkRoute.CARD_ONBOARDING,
+  [ACTIONS.CARD_HOME]: DeepLinkRoute.CARD_HOME,
+  [ACTIONS.NFT]: DeepLinkRoute.NFT,
+  [ACTIONS.AGENTIC_CLI]: DeepLinkRoute.AGENTIC_CLI,
+  // MetaMask SDK connection deeplinks (`@metamask/sdk` / sdk-communication-
+  // layer, a.k.a. "SDKv1"). `connect` (iOS/universal) and `bind`
+  // (ACTIONS.ANDROID_SDK) are the same connect surface, so both map to
+  // SDK_CONNECT; `mmsdk` is the separate RPC message channel. This is NOT
+  // MetaMask Connect (a.k.a. "SDKv2" / SDKConnectV2): MMC arrives over MWP and
+  // is tracked as MMC_MWP in handleDeeplink.ts, intercepted before this path.
+  [ACTIONS.CONNECT]: DeepLinkRoute.SDK_CONNECT,
+  [ACTIONS.ANDROID_SDK]: DeepLinkRoute.SDK_CONNECT,
+  [ACTIONS.MMSDK]: DeepLinkRoute.SDK_MMSDK,
+  [ACTIONS.KYC]: DeepLinkRoute.MONEY,
+  [ACTIONS.MONEY]: DeepLinkRoute.MONEY,
+  [ACTIONS.MONEY_ACCOUNT_DEPOSIT]: DeepLinkRoute.MONEY_ACCOUNT_DEPOSIT,
+  [ACTIONS.ORANGE]: DeepLinkRoute.ORANGE,
+  [ACTIONS.PRIVACY]: DeepLinkRoute.PRIVACY,
+  [ACTIONS.NOTIFICATIONS_SETTINGS]: DeepLinkRoute.NOTIFICATIONS_SETTINGS,
+};
+
 /**
  * Map SupportedAction to DeepLinkRoute
  */
 export const mapSupportedActionToRoute = (
   action: SupportedAction,
-): DeepLinkRoute => {
-  switch (action) {
-    case ACTIONS.SWAP:
-      return DeepLinkRoute.SWAP;
-    case ACTIONS.BATCH_SELL:
-      return DeepLinkRoute.BATCH_SELL;
-    case ACTIONS.PERPS:
-    case ACTIONS.PERPS_MARKETS:
-    case ACTIONS.PERPS_ASSET:
-    case ACTIONS.PERPS_OUTREACH:
-      return DeepLinkRoute.PERPS;
-    case ACTIONS.SEND:
-      return DeepLinkRoute.TRANSACTION;
-    case ACTIONS.BUY:
-    case ACTIONS.BUY_CRYPTO:
-    case ACTIONS.ON_RAMP:
-      return DeepLinkRoute.BUY;
-    case ACTIONS.SELL:
-    case ACTIONS.SELL_CRYPTO:
-      return DeepLinkRoute.SELL;
-    case ACTIONS.HOME:
-      return DeepLinkRoute.HOME;
-    case ACTIONS.ASSET:
-      return DeepLinkRoute.ASSET;
-    case ACTIONS.DAPP:
-      return DeepLinkRoute.DAPP;
-    case ACTIONS.WC:
-      return DeepLinkRoute.WC;
-    case ACTIONS.REWARDS:
-      return DeepLinkRoute.REWARDS;
-    case ACTIONS.CREATE_ACCOUNT:
-      return DeepLinkRoute.CREATE_ACCOUNT;
-    case ACTIONS.ONBOARDING:
-      return DeepLinkRoute.ONBOARDING;
-    case ACTIONS.PREDICT:
-      return DeepLinkRoute.PREDICT;
-    case ACTIONS.SHIELD:
-      return DeepLinkRoute.SHIELD;
-    case ACTIONS.TRENDING:
-      return DeepLinkRoute.TRENDING;
-    case ACTIONS.WHATS_HAPPENING:
-      return DeepLinkRoute.WHATS_HAPPENING;
-    case ACTIONS.TOP_TRADERS:
-    case ACTIONS.SOCIAL:
-      return DeepLinkRoute.TOP_TRADERS;
-    case ACTIONS.SOCIAL_TRADER:
-      return DeepLinkRoute.SOCIAL_TRADER;
-    case ACTIONS.SOCIAL_TRADER_POSITION:
-      return DeepLinkRoute.SOCIAL_TRADER_POSITION;
-    case ACTIONS.CARD_ONBOARDING:
-      return DeepLinkRoute.CARD_ONBOARDING;
-    case ACTIONS.CARD_HOME:
-      return DeepLinkRoute.CARD_HOME;
-    case ACTIONS.NFT:
-      return DeepLinkRoute.NFT;
-    case ACTIONS.AGENTIC_CLI:
-      return DeepLinkRoute.AGENTIC_CLI;
-    // MetaMask SDK connection deeplinks (`@metamask/sdk` / sdk-communication-
-    // layer, a.k.a. "SDKv1"). `connect` (iOS/universal) and `bind`
-    // (ACTIONS.ANDROID_SDK) are the same connect surface, so both map to
-    // SDK_CONNECT; `mmsdk` is the separate RPC message channel. This is NOT
-    // MetaMask Connect (a.k.a. "SDKv2" / SDKConnectV2): MMC arrives over MWP and
-    // is tracked as MMC_MWP in handleDeeplink.ts, intercepted before this path.
-    case ACTIONS.CONNECT:
-    case ACTIONS.ANDROID_SDK:
-      return DeepLinkRoute.SDK_CONNECT;
-    case ACTIONS.MMSDK:
-      return DeepLinkRoute.SDK_MMSDK;
-    case ACTIONS.KYC:
-    case ACTIONS.MONEY:
-      return DeepLinkRoute.MONEY;
-    case ACTIONS.MONEY_ACCOUNT_DEPOSIT:
-      return DeepLinkRoute.MONEY_ACCOUNT_DEPOSIT;
-    case ACTIONS.PRIVACY:
-      return DeepLinkRoute.PRIVACY;
-    case ACTIONS.NOTIFICATIONS_SETTINGS:
-      return DeepLinkRoute.NOTIFICATIONS_SETTINGS;
-    default:
-      return DeepLinkRoute.INVALID;
-  }
-};
+): DeepLinkRoute => SUPPORTED_ACTION_TO_ROUTE[action] ?? DeepLinkRoute.INVALID;
 
 const mapSocialSegmentsToRoute = (pathSegments: string[]): DeepLinkRoute => {
   switch (resolveSocialDeeplinkTarget(pathSegments.join('/'))) {
@@ -736,6 +708,8 @@ export const extractRouteFromUrl = (url: string): DeepLinkRoute => {
         return DeepLinkRoute.MONEY;
       case 'money-account-deposit':
         return DeepLinkRoute.MONEY_ACCOUNT_DEPOSIT;
+      case 'orange':
+        return DeepLinkRoute.ORANGE;
       case 'privacy':
         return DeepLinkRoute.PRIVACY;
       case 'notifications-settings':

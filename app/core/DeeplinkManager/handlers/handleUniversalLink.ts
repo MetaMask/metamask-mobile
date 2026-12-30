@@ -103,6 +103,7 @@ import Logger from '../../../util/Logger';
 import type { DeeplinkParseMode } from '../utils/parseDeeplink';
 import type { DeeplinkIntent } from '../types/DeeplinkIntent';
 import { handleMoney } from './legacy/handleMoney';
+import { handleOrangeUrl } from './legacy/handleOrangeUrl';
 import {
   createMoneyDepositDeeplinkIntent,
   handleMoneyDeposit,
@@ -145,6 +146,7 @@ const SUPPORTED_ACTIONS = {
   PRIVACY: ACTIONS.PRIVACY,
   NOTIFICATIONS_SETTINGS: ACTIONS.NOTIFICATIONS_SETTINGS,
   MONEY_ACCOUNT_DEPOSIT: ACTIONS.MONEY_ACCOUNT_DEPOSIT,
+  ORANGE: ACTIONS.ORANGE,
   KYC: ACTIONS.KYC,
   // MetaMask SDK specific actions
   ANDROID_SDK: ACTIONS.ANDROID_SDK,
@@ -190,6 +192,7 @@ const WHITELISTED_ACTIONS: SUPPORTED_ACTIONS[] = [
   SUPPORTED_ACTIONS.ON_RAMP,
   SUPPORTED_ACTIONS.MONEY,
   SUPPORTED_ACTIONS.MONEY_ACCOUNT_DEPOSIT,
+  SUPPORTED_ACTIONS.ORANGE,
   SUPPORTED_ACTIONS.KYC,
   SUPPORTED_ACTIONS.ASSET,
   SUPPORTED_ACTIONS.NOTIFICATIONS_SETTINGS,
@@ -925,6 +928,10 @@ async function handleUniversalLink({
     }
     case SUPPORTED_ACTIONS.MONEY: {
       handleMoney({ moneyPath: actionBasedRampPath });
+      break;
+    }
+    case SUPPORTED_ACTIONS.ORANGE: {
+      handleOrangeUrl();
       break;
     }
     case SUPPORTED_ACTIONS.KYC: {

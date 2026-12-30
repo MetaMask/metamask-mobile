@@ -189,6 +189,7 @@ Routes are extracted from the deep link action and mapped to standardized route 
 | `SELL`               | "sell"               | `ACTIONS.SELL`, `ACTIONS.SELL_CRYPTO`                           |
 | `CARD_HOME`          | "card-home"          | `ACTIONS.CARD_HOME`                                             |
 | `CARD_ONBOARDING`    | "card-onboarding"    | `ACTIONS.CARD_ONBOARDING`                                       |
+| `ORANGE`             | "orange"             | `ACTIONS.ORANGE`                                                |
 | `ENABLE_CARD_BUTTON` | "enable-card-button" | `ACTIONS.ENABLE_CARD_BUTTON`                                    |
 | `INVALID`            | "invalid"            | All other actions or invalid URLs                               |
 

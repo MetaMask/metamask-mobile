@@ -495,6 +495,11 @@ describe('deepLinkAnalytics', () => {
       expect(result).toBe(DeepLinkRoute.MONEY_ACCOUNT_DEPOSIT);
     });
 
+    it('maps ORANGE action to ORANGE route', () => {
+      const result = mapSupportedActionToRoute(ACTIONS.ORANGE);
+      expect(result).toBe(DeepLinkRoute.ORANGE);
+    });
+
     it('maps PRIVACY action to PRIVACY route', () => {
       const result = mapSupportedActionToRoute(ACTIONS.PRIVACY);
       expect(result).toBe(DeepLinkRoute.PRIVACY);
@@ -537,6 +542,11 @@ describe('deepLinkAnalytics', () => {
         'https://link.metamask.io/money-account-deposit',
       );
       expect(result).toBe(DeepLinkRoute.MONEY_ACCOUNT_DEPOSIT);
+    });
+
+    it('extracts Orange route from URL', () => {
+      const result = extractRouteFromUrl('https://link.metamask.io/orange');
+      expect(result).toBe(DeepLinkRoute.ORANGE);
     });
 
     it('extract transaction route', () => {

@@ -14,6 +14,9 @@ import {
   IconName,
 } from '@metamask/design-system-react-native';
 import { selectMoneyAccountAccessBlockReason } from '../../UI/Money/selectors/visibility';
+import { navigateToMoneyAccountAccessNotice } from '../../UI/Money/hooks/useMoneyAccountAvailability';
+import { selectGeolocationStatus } from '../../../selectors/geolocationController';
+import { getDetectedGeolocation } from '../../../reducers/fiatOrders';
 import { useHasProMembership } from '../../../hooks/useHasProMembership';
 import { hasMoneyAccountPlusMembership } from '../../../selectors/subscriptionController';
 import {
@@ -23,6 +26,7 @@ import {
   useMoneyAccountPlusAccessState,
 } from '../../../hooks/useMoneyAccountPlusAccess';
 import Engine from '../../../core/Engine';
+import NavigationService from '../../../core/NavigationService';
 import Logger from '../../../util/Logger';
 import { ensureError } from '../../../util/errorUtils';
 import { strings } from '../../../../locales/i18n';
@@ -36,6 +40,8 @@ import {
 import type { SelectedPlusPlan } from './screens/Benefits/utils/getSelectedPlusPlan';
 import { useProSubscriptionPaymentToasts } from './hooks/useProSubscriptionPaymentToasts';
 import { openProHubFromSubscriptionModal } from './utils/openProHubFromSubscriptionModal';
+
+const GEOLOCATION_READINESS_TIMEOUT_MS = 10000;
 
 const ProSubscriptionScreen = {
   Benefits: 'benefits',
@@ -60,6 +66,9 @@ const ProSubscription = () => {
     useMoneyAccountPlusAccessState();
   const hasMembership = useHasProMembership();
   const accessBlockReason = useSelector(selectMoneyAccountAccessBlockReason);
+  const geolocationStatus = useSelector(selectGeolocationStatus);
+  const detectedGeolocation = useSelector(getDetectedGeolocation);
+  const [hasGeolocationTimedOut, setHasGeolocationTimedOut] = useState(false);
   const [currentScreen, setCurrentScreen] = useState<ProSubscriptionScreen>(
     ProSubscriptionScreen.Benefits,
   );
@@ -75,6 +84,7 @@ const ProSubscription = () => {
   const isContinuingRef = useRef(false);
   const continueAttemptRef = useRef(0);
   const sawCheckoutMembershipRef = useRef(false);
+  const hasDismissedRef = useRef(false);
   const isMountedRef = useRef(true);
   const { showProcessingToast } = useProSubscriptionPaymentToasts();
 
@@ -93,12 +103,42 @@ const ProSubscription = () => {
     isSubscriptionsSettled,
   });
 
+  const isGeolocationUnresolved =
+    geolocationStatus === 'loading' ||
+    ((geolocationStatus === undefined || geolocationStatus === 'idle') &&
+      !detectedGeolocation);
+
+  const isWaitingForGeolocation =
+    !hasMembership &&
+    accessBlockReason === 'geo_blocked' &&
+    isGeolocationUnresolved &&
+    !hasGeolocationTimedOut;
+
+  useEffect(() => {
+    if (!isWaitingForGeolocation) {
+      return;
+    }
+
+    const timeout = setTimeout(
+      () => setHasGeolocationTimedOut(true),
+      GEOLOCATION_READINESS_TIMEOUT_MS,
+    );
+
+    return () => clearTimeout(timeout);
+  }, [isWaitingForGeolocation]);
+
+  const routeSource = route.params?.source;
+
   // Dismiss when the Pro flag is off, or when Money Account is blocked and
   // the user has no membership. Unknown access waits so a restored member's
   // fetch can finish before a blocked country closes checkout. A member still
   // goes to Pro Hub, including while geolocation is loading, so they can cancel.
   useEffect(() => {
     if (entry === MoneyAccountPlusEntry.Disabled) {
+      if (hasDismissedRef.current) {
+        return;
+      }
+      hasDismissedRef.current = true;
       navigation.goBack();
       return;
     }
@@ -106,9 +146,22 @@ const ProSubscription = () => {
     if (
       proAccess !== MoneyAccountPlusAccess.Unknown &&
       accessBlockReason !== undefined &&
-      !hasMembership
+      !hasMembership &&
+      !isWaitingForGeolocation
     ) {
+      if (hasDismissedRef.current) {
+        return;
+      }
+      hasDismissedRef.current = true;
       navigation.goBack();
+      if (routeSource === 'deeplink') {
+        // NavigationService.navigation.navigate defers to the next frame so
+        // AppFlow's native-stack pop does not race MainNavigator's modal.
+        navigateToMoneyAccountAccessNotice(
+          NavigationService.navigation,
+          accessBlockReason,
+        );
+      }
       return;
     }
 
@@ -127,6 +180,8 @@ const ProSubscription = () => {
     proAccess,
     hasMembership,
     accessBlockReason,
+    isWaitingForGeolocation,
+    routeSource,
     currentScreen,
     isCheckoutInProgress,
     navigation,
@@ -252,12 +307,19 @@ const ProSubscription = () => {
   }
 
   // Membership statuses leave for the hub. Everyone else, including a
-  // still-loading fetch, sees Benefits instead of a blank page.
+  // still-loading subscriptions fetch, sees Benefits unless geolocation is
+  // still resolving a potential geo-block or checkout is dismissing.
+  const isBlockedNonMember =
+    proAccess !== MoneyAccountPlusAccess.Unknown &&
+    accessBlockReason !== undefined &&
+    !hasMembership;
   const isContentVisible =
     currentScreen === ProSubscriptionScreen.Success ||
     isCheckoutInProgress ||
     (entry !== MoneyAccountPlusEntry.Hub &&
-      entry !== MoneyAccountPlusEntry.Disabled);
+      entry !== MoneyAccountPlusEntry.Disabled &&
+      !isWaitingForGeolocation &&
+      !isBlockedNonMember);
 
   // Benefits is a full-bleed splash. It draws under the status bar and owns
   // its own close button and insets.
