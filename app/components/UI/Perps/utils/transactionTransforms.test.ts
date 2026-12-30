@@ -2691,6 +2691,21 @@ describe('transactionTransforms', () => {
       });
     });
 
+    it('keeps funding from different venues distinct for the same market and time', () => {
+      const result = transformFundingToTransactions([
+        { ...mockFunding, providerId: 'hyperliquid' },
+        { ...mockFunding, providerId: 'lighter' },
+      ]);
+
+      expect(result.map(({ id, providerId }) => ({ id, providerId }))).toEqual([
+        {
+          id: 'funding-hyperliquid-1640995200000-ETH',
+          providerId: 'hyperliquid',
+        },
+        { id: 'funding-lighter-1640995200000-ETH', providerId: 'lighter' },
+      ]);
+    });
+
     it('transforms negative funding correctly', () => {
       const negativeFunding = {
         ...mockFunding,
@@ -2777,6 +2792,18 @@ describe('transactionTransforms', () => {
         synthetic: false,
       },
     };
+
+    it('keeps completed ledger entries from different venues distinct', () => {
+      const result = transformUserHistoryToTransactions([
+        { ...mockUserHistoryItem, providerId: 'hyperliquid' },
+        { ...mockUserHistoryItem, providerId: 'lighter' },
+      ]);
+
+      expect(result.map(({ id, providerId }) => ({ id, providerId }))).toEqual([
+        { id: 'deposit-hyperliquid-deposit1', providerId: 'hyperliquid' },
+        { id: 'deposit-lighter-deposit1', providerId: 'lighter' },
+      ]);
+    });
 
     it('transforms completed deposit correctly', () => {
       const result = transformUserHistoryToTransactions([mockUserHistoryItem]);
@@ -3361,6 +3388,7 @@ describe('transactionTransforms', () => {
       expect(result).toHaveLength(1);
       expect(result[0]).toEqual({
         id: 'wallet-withdrawal-tx-1',
+        providerId: 'hyperliquid',
         timestamp: 1640995200000,
         amount: '0.26',
         asset: 'USDC',
@@ -3422,7 +3450,10 @@ describe('transactionTransforms', () => {
 
       expect(requests[0].chainId).toBe('eip155:1');
       const transformed = transformWithdrawalRequestsToTransactions(requests);
-      expect(transformed[0].chainId).toBe('eip155:1');
+      expect(transformed[0]).toMatchObject({
+        chainId: 'eip155:1',
+        providerId: 'lighter',
+      });
     });
   });
 });

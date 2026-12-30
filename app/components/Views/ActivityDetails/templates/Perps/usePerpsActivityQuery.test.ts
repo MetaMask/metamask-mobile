@@ -1,9 +1,15 @@
 import { createElement, type PropsWithChildren } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import { TransactionType } from '@metamask/transaction-controller';
 import { selectSelectedAccountGroupEvmInternalAccount } from '../../../../../selectors/multichainAccounts/accountTreeController';
+import {
+  HistoryDiscoveryError,
+  PERPS_ERROR_CODES,
+  type Funding,
+} from '@metamask/perps-controller';
+import { DAY } from '../../../../../constants/time';
 import { selectNonReplacedTransactions } from '../../../../../selectors/transactionController';
 import { usePerpsActivityQuery } from './usePerpsActivityQuery';
 import Engine from '../../../../../core/Engine';
@@ -97,6 +103,86 @@ describe('usePerpsActivityQuery', () => {
       type: 'deposit',
     });
   });
+
+  it.each(['aggregated', 'direct'] as const)(
+    'pages from successive %s funding cutoffs without reporting a venue outage',
+    async (mode) => {
+      const now = Date.now();
+      const boundary = (daysAgo: number): Funding => ({
+        symbol: 'BTC',
+        amountUsd: '1',
+        providerId: 'lighter',
+        timestamp: now - daysAgo * DAY,
+        historyTruncated: true,
+      });
+      const first = boundary(1);
+      const second = boundary(3);
+      const older: Funding = {
+        symbol: 'ETH',
+        amountUsd: '2',
+        providerId: mode === 'direct' ? 'lighter' : 'hyperliquid',
+        timestamp: now - 7 * DAY,
+      };
+      const truncated = (row: Funding) => {
+        if (mode === 'aggregated') {
+          throw new HistoryDiscoveryError({
+            partial: { method: 'getFunding', rows: [row] },
+            failures: [
+              {
+                providerId: 'lighter',
+                errorCode: PERPS_ERROR_CODES.HISTORY_TRUNCATED,
+              },
+            ],
+          });
+        }
+        return [row];
+      };
+      controller.getFunding.mockImplementationOnce(async () =>
+        truncated(first),
+      );
+      const getFunding = jest.fn(
+        async ({
+          startTime,
+          endTime,
+        }: {
+          startTime: number;
+          endTime: number;
+        }) => {
+          if (endTime === first.timestamp) return truncated(second);
+          return startTime <= older.timestamp && older.timestamp <= endTime
+            ? [older]
+            : [];
+        },
+      );
+      controller.getActiveProviderOrNull.mockReturnValue({
+        getFunding,
+        getUserHistory: jest.fn().mockResolvedValue([]),
+      });
+      const { result } = renderHook(
+        () => usePerpsActivityQuery('eip155:42161:0xabc', true),
+        { wrapper },
+      );
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      for (const cutoff of [first, second]) {
+        expect(result.current.historyFailures).toEqual([]);
+        await act(async () => {
+          await result.current.fetchNextPage();
+        });
+        expect(getFunding).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            endTime: cutoff.timestamp,
+            throwOnUnavailable: true,
+          }),
+        );
+      }
+      await waitFor(() =>
+        expect(
+          result.current.transactions.map(({ timestamp }) => timestamp),
+        ).toEqual([first.timestamp, second.timestamp, older.timestamp]),
+      );
+      expect(result.current.historyFailures).toEqual([]);
+    },
+  );
 
   it('keeps both executions when two fills of one order share timestamp, size and price', async () => {
     // HyperLiquid does not document orderId + timestamp + size + price as identifying one

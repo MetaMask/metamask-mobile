@@ -13,8 +13,14 @@ import {
   buildPendingLocalSendTransaction,
   initialStateActivityWithLocalTransactions,
   initialStateActivityWithAccountsApi,
+  initialStateActivityWithPerpsDetails,
   ACTIVITY_CV_ACCOUNT,
 } from '../../../../tests/component-view/presets/activity';
+import {
+  ActivityTypeFilter,
+  // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
+} from '../ActivityScreen/types';
+import { strings } from '../../../../locales/i18n';
 import {
   setupAccountsTransactionsApiMock,
   clearAccountsTransactionsApiMocks,
@@ -22,6 +28,8 @@ import {
 import {
   renderActivityListView,
   renderActivityListViewWithRoutes,
+  restorePerpsOverviewEngine,
+  stubPerpsOverviewEngine,
 } from '../../../../tests/component-view/renderers/activity';
 import { getRouteProbeTestId } from '../../../../tests/component-view/render';
 import {
@@ -175,5 +183,56 @@ describeForPlatforms('ActivityList — accounts API transactions', () => {
     expect(
       await findByTestId(activityListRowSubtitleTestId(outgoingHash)),
     ).toHaveTextContent('To: 0x80181...229cC');
+  });
+});
+
+describeForPlatforms('ActivityList — perps and EVM dedup', () => {
+  afterEach(() => {
+    clearAccountsTransactionsApiMocks();
+  });
+
+  it('shows one row under the All filter when an Accounts API tx shares the ledger deposit hash', async () => {
+    const hash = `0x${'b'.repeat(64)}`;
+    const { perpsController, provider, seed } = stubPerpsOverviewEngine();
+    const deposit = {
+      ...seed.userHistory[0],
+      txHash: hash,
+      providerId: 'hyperliquid',
+    };
+    provider.getUserHistory.mockResolvedValue([deposit]);
+
+    setupAccountsTransactionsApiMock([
+      {
+        hash,
+        timestamp: new Date().toISOString(),
+        chainId: 42161,
+        from: ACTIVITY_CV_ACCOUNT,
+        to: ACTIVITY_CV_ACCOUNT,
+        value: '0',
+        valueTransfers: [],
+        isError: false,
+        transactionCategory: 'STANDARD',
+      },
+    ]);
+
+    try {
+      const { findByTestId, queryByTestId } = renderActivityListView({
+        state: initialStateActivityWithPerpsDetails().build(),
+        typeFilter: ActivityTypeFilter.All,
+      });
+
+      expect(
+        await findByTestId(activityListRowTitleTestId(hash)),
+      ).toHaveTextContent(
+        strings('transactions.activity_perps_account_funded'),
+      );
+      expect(
+        queryByTestId(
+          activityListRowTitleTestId(`deposit-hyperliquid-${deposit.id}`),
+        ),
+      ).toBeNull();
+    } finally {
+      restorePerpsOverviewEngine(perpsController);
+    }
   });
 });

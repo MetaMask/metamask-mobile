@@ -4,58 +4,42 @@ import type { AppNavigationProp } from '../../../../../core/NavigationService/ty
 import BigNumber from 'bignumber.js';
 import {
   FontWeight,
-  SectionDivider,
   Text,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
 import {
-  hasTransactionType,
-  type MetamaskPayMetadata,
-} from '@metamask/transaction-controller';
-import {
-  ARBITRUM_MAINNET_CAIP_CHAIN_ID as arbitrumMainnetCaipChainId,
-  ARBITRUM_TESTNET_CAIP_CHAIN_ID as arbitrumTestnetCaipChainId,
   PERPS_CONSTANTS,
   PERPS_EVENT_VALUE,
   getPerpsDisplaySymbol,
   type PerpsMarketData,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
 import { strings } from '../../../../../../locales/i18n';
 import { formatFundingPayment } from '../../../../UI/Perps/utils/formatUtils';
 import Routes from '../../../../../constants/navigation/Routes';
-import { useNavigateToPerpsHome } from '../../../../UI/Perps/utils/perpsModeSwitch';
 import type { ActivityListItem } from '../../../../../util/activity-adapters';
 import {
   ActivityDetailRow,
   ActivityDetailSection,
   ActivityDetailsDoItAgainButton,
-  ActivityDetailsPayFeesAndTotal,
   ActivityDetailsStatus,
   ActivityDetailsTemplateFrame,
-  useActivityPayFiat,
-  useFormatActivityTokenAmount,
 } from '../../components';
 import { ActivityDetailsSelectorsIDs } from '../../ActivityDetails.testIds';
 import { ActivityDetailsPerpsExplorerButton } from './ActivityDetailsPerpsExplorerButton';
 import { ActivityDetailsPerpsHero } from './ActivityDetailsPerpsHero';
-import { ActivityDetailsPerpsMetadata } from './ActivityDetailsPerpsMetadata';
-import { ActivityDetailsPerpsStepTimeline } from './ActivityDetailsPerpsStepTimeline';
+import { ActivityDetailsPerpsVenueRow } from './ActivityDetailsPerpsMetadata';
 import {
   formatPerpsFiat,
   formatPerpsOrderFee,
   formatPerpsTransactionDate,
-  getPerpsDepositRoute,
-  getPerpsFundsCtaLabel,
   getPerpsPositionSize,
   getPerpsPriceValue,
   shouldShowPerpsPnl,
   type PerpsActivityListItem,
-  type PerpsDepositWithdrawalStatus,
   type PerpsTransaction,
 } from './ActivityDetailsPerps.utils';
-import { useActivityNetworkName } from '../../hooks/useActivityNetworkName';
-import { useLocalTransactionMeta } from '../../hooks/useLocalTransactionMeta';
 import { usePerpsDetailsItem } from './usePerpsDetailsItem';
 import { DefaultDetails } from '../DefaultDetails';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
@@ -66,30 +50,19 @@ import {
   resolvePerpsTransactionOrderType,
 } from '../../../../UI/Perps/utils/orderUtils';
 import { resolvePerpsOrderStatusLabel } from '../../../../UI/ActivityListItemRow/titleLabels';
-import { PERPS_LIGHTER_DEPOSIT_TYPES } from '../../../../../util/transactions/perps';
+import { FundsDetails, LocalFundsDetails } from './PerpsFundsDetails';
 
-/**
- * The local row's activity status in the terms the step timeline speaks. A
- * cancelled deposit reads as failed — the timeline has no cancelled state, and
- * neither outcome credited the account.
- */
-function toPerpsFundsStatus(
-  status: ActivityListItem['status'],
-): PerpsDepositWithdrawalStatus {
-  if (status === 'success') {
-    return 'completed';
-  }
-  if (status === 'failed' || status === 'cancelled') {
-    return 'failed';
-  }
-  return 'pending';
-}
-
-function useTradeAgain(asset: string | undefined) {
+function useTradeAgain(
+  asset: string | undefined,
+  providerId?: PerpsProviderType,
+) {
   const navigation = useNavigation<AppNavigationProp>();
   const market = useMemo<Partial<PerpsMarketData> | undefined>(
-    () => (asset ? { symbol: asset, name: asset } : undefined),
-    [asset],
+    () =>
+      asset
+        ? { symbol: asset, name: asset, ...(providerId && { providerId }) }
+        : undefined,
+    [asset, providerId],
   );
 
   return useCallback(() => {
@@ -146,7 +119,10 @@ function TradeDetails({
   transaction: PerpsTransaction;
 }) {
   const fill = transaction.fill;
-  const handleTradeAgain = useTradeAgain(transaction.asset);
+  const handleTradeAgain = useTradeAgain(
+    transaction.asset,
+    transaction.providerId,
+  );
 
   return (
     <ActivityDetailsTemplateFrame
@@ -160,6 +136,7 @@ function TradeDetails({
       metadata={
         <ActivityDetailSection>
           <StatusAndDateRows item={item} />
+          <ActivityDetailsPerpsVenueRow providerId={transaction.providerId} />
           <ActivityDetailRow
             label={strings('perps.transactions.position.size')}
             value={getPerpsPositionSize(fill)}
@@ -206,7 +183,9 @@ function TradeDetails({
       }
       footer={
         <>
-          <ActivityDetailsPerpsExplorerButton />
+          <ActivityDetailsPerpsExplorerButton
+            providerId={transaction.providerId}
+          />
           <ActivityDetailsDoItAgainButton
             label={strings('perps.transactions.trade_again')}
             onPress={handleTradeAgain}
@@ -225,7 +204,10 @@ function OrderDetails({
   transaction: PerpsTransaction;
 }) {
   const order = transaction.order;
-  const handleTryAgain = useTradeAgain(transaction.asset);
+  const handleTryAgain = useTradeAgain(
+    transaction.asset,
+    transaction.providerId,
+  );
   const shouldShowTryAgain =
     item.status === 'cancelled' || item.status === 'failed';
   const {
@@ -285,6 +267,7 @@ function OrderDetails({
             item={item}
             statusLabel={resolvePerpsOrderStatusLabel(item.status)}
           />
+          <ActivityDetailsPerpsVenueRow providerId={transaction.providerId} />
           <ActivityDetailRow
             label={strings('perps.transactions.order.size')}
             value={order?.size ? getPerpsPriceValue(order.size) : undefined}
@@ -309,7 +292,9 @@ function OrderDetails({
       }
       footer={
         <>
-          <ActivityDetailsPerpsExplorerButton />
+          <ActivityDetailsPerpsExplorerButton
+            providerId={transaction.providerId}
+          />
           {shouldShowTryAgain ? (
             <ActivityDetailsDoItAgainButton
               label={strings('perps.transactions.try_again')}
@@ -346,6 +331,7 @@ function FundingDetails({
       metadata={
         <ActivityDetailSection>
           <StatusAndDateRows item={item} />
+          <ActivityDetailsPerpsVenueRow providerId={transaction.providerId} />
           <ActivityDetailRow
             label={strings('perps.transactions.funding.rate')}
             value={funding?.rate}
@@ -372,180 +358,9 @@ function FundingDetails({
           />
         </ActivityDetailSection>
       }
-      footer={<ActivityDetailsPerpsExplorerButton />}
-    />
-  );
-}
-
-/**
- * The MetaMask Pay fee block above the step timeline, with the divider only
- * when both are present. Perps labels the network fee "Transaction fee".
- */
-function PerpsFundsDetailsBody({
-  pay,
-  timeline,
-}: {
-  pay: MetamaskPayMetadata | undefined;
-  timeline: React.ReactNode;
-}) {
-  if (!pay) {
-    return <>{timeline}</>;
-  }
-
-  return (
-    <>
-      <ActivityDetailsPayFeesAndTotal
-        pay={pay}
-        networkFeeLabel={strings('activity_details.transaction_fee')}
-      />
-      <SectionDivider marginVertical={0} />
-      {timeline}
-    </>
-  );
-}
-
-function usePerpsDepositTimelineConfig(item: PerpsActivityListItem) {
-  const localTx = useLocalTransactionMeta(item.hash);
-  const networkName = useActivityNetworkName(item.chainId);
-  const isLighterDeposit =
-    localTx !== undefined &&
-    (hasTransactionType(localTx, PERPS_LIGHTER_DEPOSIT_TYPES) ||
-      (localTx.originalType !== undefined &&
-        PERPS_LIGHTER_DEPOSIT_TYPES.includes(localTx.originalType)));
-  const isLighterOrNonArbitrum =
-    isLighterDeposit ||
-    (item.chainId !== arbitrumMainnetCaipChainId &&
-      item.chainId !== arbitrumTestnetCaipChainId);
-
-  if (!isLighterOrNonArbitrum) {
-    return {};
-  }
-
-  const destinationNetwork =
-    networkName !== item.chainId ? networkName : undefined;
-
-  return {
-    depositRoute: getPerpsDepositRoute(item.chainId, localTx),
-    destinationNetwork,
-  };
-}
-
-function FundsDetails({
-  item,
-  transaction,
-}: {
-  item: PerpsActivityListItem;
-  transaction: PerpsTransaction;
-}) {
-  const depositWithdrawal = transaction.depositWithdrawal;
-  const openPerpsHome = useNavigateToPerpsHome();
-  // Provider-backed rows carry no `metamaskPay`; it is resolved from the local
-  // transaction behind this row's hash.
-  const pay = useActivityPayFiat(item);
-  const { depositRoute, destinationNetwork } =
-    usePerpsDepositTimelineConfig(item);
-  // The perps source prefixes wallet-originated funds movements with `wallet-`;
-  // only those carry a real on-chain `txHash` we can link to a block explorer.
-  // Other deposit/withdrawal ids (e.g. internal transfers) have no explorer tx.
-  const isWalletOriginated = transaction.id.startsWith('wallet-');
-  const stepExplorerTarget =
-    isWalletOriginated && depositWithdrawal?.txHash
-      ? { chainId: item.chainId, hash: depositWithdrawal.txHash }
-      : undefined;
-
-  if (!depositWithdrawal) {
-    return null;
-  }
-
-  const isDeposit = transaction.type === 'deposit';
-
-  return (
-    <ActivityDetailsTemplateFrame
-      hero={
-        <ActivityDetailsPerpsHero
-          amount={depositWithdrawal.amount}
-          isPositive={depositWithdrawal.isPositive}
-          symbol={depositWithdrawal.asset}
-        />
-      }
-      metadata={
-        <ActivityDetailsPerpsMetadata item={item} isDeposit={isDeposit} />
-      }
-      details={
-        <PerpsFundsDetailsBody
-          pay={isDeposit ? pay : undefined}
-          timeline={
-            <ActivityDetailsPerpsStepTimeline
-              depositRoute={isDeposit ? depositRoute : undefined}
-              destinationNetwork={isDeposit ? destinationNetwork : undefined}
-              explorerTarget={stepExplorerTarget}
-              status={depositWithdrawal.status}
-              timestamp={item.timestamp}
-              type={depositWithdrawal.type}
-            />
-          }
-        />
-      }
       footer={
-        <ActivityDetailsDoItAgainButton
-          label={getPerpsFundsCtaLabel(item.status, isDeposit)}
-          onPress={openPerpsHome}
-        />
-      }
-    />
-  );
-}
-
-/**
- * A perps deposit/withdrawal that only exists as a local transaction — the
- * HyperLiquid feed has not returned it yet, which is the state the funding
- * toast's "Track" opens into. Renders the same shape as {@link FundsDetails}
- * from the local row, so both entry points land on the same screen.
- */
-function LocalFundsDetails({ item }: { item: PerpsActivityListItem }) {
-  const openPerpsHome = useNavigateToPerpsHome();
-  const pay = useActivityPayFiat(item);
-  const { depositRoute, destinationNetwork } =
-    usePerpsDepositTimelineConfig(item);
-  const formatActivityTokenAmount = useFormatActivityTokenAmount();
-  const isDeposit = item.type === 'perpsAddFunds';
-  const token = 'token' in item.data ? item.data.token : undefined;
-
-  return (
-    <ActivityDetailsTemplateFrame
-      hero={
-        <ActivityDetailsPerpsHero
-          amount={formatActivityTokenAmount(token)}
-          isPositive={isDeposit && item.status !== 'failed'}
-          symbol={token?.symbol}
-        />
-      }
-      metadata={
-        <ActivityDetailsPerpsMetadata item={item} isDeposit={isDeposit} />
-      }
-      details={
-        <PerpsFundsDetailsBody
-          pay={isDeposit ? pay : undefined}
-          timeline={
-            <ActivityDetailsPerpsStepTimeline
-              depositRoute={isDeposit ? depositRoute : undefined}
-              destinationNetwork={isDeposit ? destinationNetwork : undefined}
-              explorerTarget={
-                item.hash
-                  ? { chainId: item.chainId, hash: item.hash }
-                  : undefined
-              }
-              status={toPerpsFundsStatus(item.status)}
-              timestamp={item.timestamp}
-              type={isDeposit ? 'deposit' : 'withdrawal'}
-            />
-          }
-        />
-      }
-      footer={
-        <ActivityDetailsDoItAgainButton
-          label={getPerpsFundsCtaLabel(item.status, isDeposit)}
-          onPress={openPerpsHome}
+        <ActivityDetailsPerpsExplorerButton
+          providerId={transaction.providerId}
         />
       }
     />

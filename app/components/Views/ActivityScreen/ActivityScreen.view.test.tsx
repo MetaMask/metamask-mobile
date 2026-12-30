@@ -1,6 +1,14 @@
 import '../../../../tests/component-view/mocks';
+import { createElement } from 'react';
 import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  HistoryDiscoveryError,
+  PERPS_ERROR_CODES,
+  PERPS_EVENT_VALUE,
+} from '@metamask/perps-controller';
+import { TransactionType } from '@metamask/transaction-controller';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../__mocks__/@react-native-community/netinfo';
 
@@ -20,6 +28,9 @@ import {
   renderActivityScreenView,
   renderActivityScreenViewWithRoutes,
   ActivityDetailsWithProviders,
+  restorePerpsOverviewEngine,
+  stubPerpsOverviewEngine,
+  type PerpsControllerOverviewStubs,
 } from '../../../../tests/component-view/renderers/activity';
 import {
   ACTIVITY_CV_ACCOUNT,
@@ -39,6 +50,7 @@ import {
   activityCvPendingBridgeMonToBaseHistoryEntry,
   activityCvPerpsCanceledTakeProfitRowHash,
   activityCvPerpsFundingRowHash,
+  buildActivityCvPerpsPayTransaction,
   activityCvPerpsTradeRowHash,
   activityLineaNetworkOverride,
   activityMonToBaseTokenRatesOverride,
@@ -1470,43 +1482,6 @@ describeForPlatforms('ActivityScreen — prediction rows', () => {
   });
 });
 
-interface PerpsControllerOverviewStubs {
-  getActiveProvider: jest.Mock;
-  getActiveProviderOrNull: jest.Mock;
-  getOrderFills: jest.Mock;
-  getOrders: jest.Mock;
-  getFunding: jest.Mock;
-}
-
-const stubPerpsOverviewEngine = () => {
-  const seed = buildActivityCvPerpsOverviewEngineSeed();
-  const perpsController = Engine.context
-    .PerpsController as unknown as PerpsControllerOverviewStubs;
-  const provider = {
-    ping: jest.fn().mockResolvedValue(true),
-    getUserHistory: jest.fn().mockResolvedValue(seed.userHistory),
-    getFunding: jest.fn().mockResolvedValue(seed.funding),
-    getOrderFills: jest.fn().mockResolvedValue(seed.fills),
-  };
-
-  perpsController.getActiveProvider.mockReturnValue(provider);
-  perpsController.getActiveProviderOrNull.mockReturnValue(provider);
-  perpsController.getOrderFills.mockResolvedValue(seed.fills);
-  perpsController.getOrders.mockResolvedValue(seed.orders);
-  perpsController.getFunding.mockResolvedValue(seed.funding);
-
-  return { perpsController, seed };
-};
-
-const restorePerpsOverviewEngine = (
-  perpsController: PerpsControllerOverviewStubs,
-) => {
-  perpsController.getActiveProviderOrNull.mockReturnValue(null);
-  perpsController.getOrderFills.mockResolvedValue([]);
-  perpsController.getOrders.mockResolvedValue([]);
-  perpsController.getFunding.mockResolvedValue([]);
-};
-
 const renderPerpsOverview = (
   initialPerpsFilter?: PerpsActivityFilter,
   activeProvider: 'aggregated' | 'hyperliquid' = 'hyperliquid',
@@ -1927,18 +1902,165 @@ describeForPlatforms('ActivityScreen — limit orders', () => {
   });
 });
 
+let activityDetailsQueryClient: ReturnType<typeof useQueryClient> | undefined;
+
+/** Captures the shared QueryClient so a test can force the details refetch. */
+function ActivityDetailsWithQueryClientProbe() {
+  activityDetailsQueryClient = useQueryClient();
+  return createElement(ActivityDetailsWithProviders);
+}
+
 describeForPlatforms('ActivityScreen — perps funds', () => {
-  let perpsController: PerpsControllerOverviewStubs;
+  let overview: ReturnType<typeof stubPerpsOverviewEngine>;
 
   beforeEach(() => {
-    ({ perpsController } = stubPerpsOverviewEngine());
+    overview = stubPerpsOverviewEngine();
     setupAccountsTransactionsApiMock([]);
   });
 
   afterEach(() => {
-    restorePerpsOverviewEngine(perpsController);
+    restorePerpsOverviewEngine(overview.perpsController);
     clearAccountsTransactionsApiMocks();
   });
+
+  const renderWithDepositDetails = (
+    walletDeposit?: ReturnType<typeof buildActivityCvPerpsPayTransaction>,
+    DetailsComponent: React.ComponentType<object> = ActivityDetailsWithProviders,
+  ) =>
+    renderActivityScreenViewWithRoutes({
+      state: initialStateActivityWithPerpsDetails(
+        walletDeposit ? [walletDeposit] : [],
+      )
+        .withOverrides({
+          engine: {
+            backgroundState: {
+              PerpsController: { activeProvider: 'aggregated' },
+            },
+          },
+        })
+        .build(),
+      params: {
+        initialTypeFilter: ActivityTypeFilter.Perps,
+        initialPerpsFilter: PerpsActivityFilter.Deposits,
+      },
+      extraRoutes: [
+        {
+          name: Routes.ACTIVITY_DETAILS,
+          Component: DetailsComponent,
+        },
+        {
+          name: Routes.WEBVIEW.MAIN,
+          Component: createRouteParamsProbe(Routes.WEBVIEW.MAIN),
+        },
+      ],
+    });
+
+  it('shows venue badges on deposits and withdrawals from exchange history', async () => {
+    const { provider, seed } = overview;
+    provider.getUserHistory.mockResolvedValue([
+      { ...seed.userHistory[0], providerId: 'hyperliquid' },
+      { ...seed.userHistory[1], providerId: 'lighter' },
+    ]);
+    const { getByLabelText } = renderPerpsOverview(
+      PerpsActivityFilter.Deposits,
+      'aggregated',
+    );
+
+    await waitFor(() => {
+      expect(getByLabelText('HyperLiquid')).toBeOnTheScreen();
+      expect(getByLabelText('Lighter')).toBeOnTheScreen();
+    });
+  });
+
+  it('opens the correct venue details when venue ledger ids collide', async () => {
+    const { provider, seed } = overview;
+    // Venue ledger ids without an on-chain hash: each venue must keep its own
+    // row and resolve its own details.
+    const deposit = { ...seed.userHistory[0], txHash: '' };
+    provider.getUserHistory.mockResolvedValue([
+      { ...deposit, providerId: 'hyperliquid' },
+      { ...deposit, providerId: 'lighter' },
+    ]);
+    const { findByTestId, getByText } = renderWithDepositDetails();
+
+    fireEvent.press(
+      await findByTestId(
+        activityListRowTitleTestId(`deposit-lighter-${deposit.id}`),
+      ),
+    );
+
+    await waitFor(() => expect(getByText('Lighter')).toBeOnTheScreen());
+  });
+
+  it('renders a matched ledger deposit from the wallet row when a refetch drops the venue history', async () => {
+    const { provider, seed } = overview;
+    const hash = `0x${'b'.repeat(64)}`;
+    provider.getUserHistory.mockResolvedValue([
+      { ...seed.userHistory[0], txHash: hash, providerId: 'lighter' },
+    ]);
+    activityDetailsQueryClient = undefined;
+    const { findByTestId, getByText, getByTestId, queryByText } =
+      renderWithDepositDetails(
+        {
+          ...buildActivityCvPerpsPayTransaction(hash),
+          type: TransactionType.perpsLighterDeposit,
+        },
+        ActivityDetailsWithQueryClientProbe,
+      );
+
+    fireEvent.press(await findByTestId(activityListRowTitleTestId(hash)));
+    await waitFor(() => expect(getByText('Lighter')).toBeOnTheScreen());
+
+    provider.getUserHistory.mockRejectedValue(new Error('history unavailable'));
+    await act(async () => {
+      await activityDetailsQueryClient?.invalidateQueries({
+        predicate: (query) => query.queryKey[0] === 'perpsActivity',
+      });
+    });
+
+    await waitFor(() => {
+      // Only the wallet copy links the timeline steps.
+      expect(getByTestId('activity-details-step-0-icon')).toBeOnTheScreen();
+      expect(queryByText(strings('activity_details.not_found'))).toBeNull();
+      expect(getByText('Lighter')).toBeOnTheScreen();
+      expect(getByText(strings('activity_details.status'))).toBeOnTheScreen();
+    });
+    fireEvent.press(
+      getByText(strings('activity_details.view_on_block_explorer')),
+    );
+    await waitFor(() =>
+      expect(
+        getByTestId(getRouteParamsProbeTestId(Routes.WEBVIEW.MAIN)),
+      ).toHaveTextContent(`https://arbiscan.io/tx/${hash}`, { exact: false }),
+    );
+  });
+
+  it.each(['lighter', undefined] as const)(
+    'opens the verified transaction for a matched ledger deposit (venue: %s)',
+    async (providerId) => {
+      const { provider, seed } = overview;
+      const hash = `0x${'a'.repeat(64)}`;
+      const deposit = {
+        ...seed.userHistory[0],
+        txHash: hash,
+        providerId,
+      };
+      provider.getUserHistory.mockResolvedValue([deposit]);
+      const { findByTestId, findByText, getByTestId } =
+        renderWithDepositDetails(buildActivityCvPerpsPayTransaction(hash));
+      fireEvent.press(await findByTestId(activityListRowTitleTestId(hash)));
+
+      fireEvent.press(
+        await findByText(strings('activity_details.view_on_block_explorer')),
+      );
+
+      await waitFor(() => {
+        expect(
+          getByTestId(getRouteParamsProbeTestId(Routes.WEBVIEW.MAIN)),
+        ).toHaveTextContent(`https://arbiscan.io/tx/${hash}`, { exact: false });
+      });
+    },
+  );
 
   it('shows Account funded and Perps withdrawal under Perps Deposits after load, and hides a Perps trade', async () => {
     const { findByTestId, getAllByText, queryByTestId } = renderPerpsOverview(
@@ -2010,16 +2132,265 @@ describeForPlatforms('ActivityScreen — perps funds', () => {
 
 describeForPlatforms('ActivityScreen — perps trades', () => {
   let perpsController: PerpsControllerOverviewStubs;
+  let announce: jest.SpiedFunction<
+    typeof AccessibilityInfo.announceForAccessibility
+  >;
 
   beforeEach(() => {
     ({ perpsController } = stubPerpsOverviewEngine());
     setupAccountsTransactionsApiMock([]);
+    announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
   });
 
   afterEach(() => {
+    announce.mockRestore();
     restorePerpsOverviewEngine(perpsController);
     clearAccountsTransactionsApiMocks();
   });
+
+  it.each([true, false])(
+    'distinguishes an orders read failure (%s) from a successful empty read',
+    async (failed) => {
+      if (failed) {
+        perpsController.getOrders.mockRejectedValue(
+          new Error('Orders unavailable'),
+        );
+      } else {
+        perpsController.getOrders.mockResolvedValue([]);
+      }
+      const { getByText, queryByText } = renderPerpsOverview(
+        PerpsActivityFilter.Orders,
+        'aggregated',
+      );
+      const warning = strings('activity_view.perps_history_unavailable');
+      const empty = strings(
+        'activity_view.empty_state.perps_sub_filter.description',
+      );
+
+      await waitFor(() => {
+        expect(getByText(failed ? warning : empty)).toBeOnTheScreen();
+        expect(queryByText(failed ? empty : warning)).not.toBeOnTheScreen();
+        if (failed) {
+          expect(announce).toHaveBeenCalledWith(warning);
+        } else {
+          expect(announce).not.toHaveBeenCalled();
+        }
+      });
+    },
+  );
+
+  const warning = strings('activity_view.perps_history_unavailable');
+  const countAnnouncements = (text: string) =>
+    announce.mock.calls.filter(([message]) => message === text).length;
+
+  const refreshActivityList = async (
+    getByTestId: ReturnType<typeof renderPerpsOverview>['getByTestId'],
+  ) => {
+    const updated = strings('common.updated');
+    const previousRefreshes = countAnnouncements(updated);
+    await act(async () => {
+      getByTestId(
+        ACTIVITY_LIST_CONTAINER,
+      ).props.refreshControl.props.onRefresh();
+    });
+    // The native refresh handler starts the request without returning its promise.
+    await waitFor(() =>
+      expect(countAnnouncements(updated)).toBe(previousRefreshes + 1),
+    );
+  };
+
+  const renderFailedOrdersOverview = () => {
+    perpsController.getOrders.mockRejectedValue(
+      new Error('Orders unavailable'),
+    );
+    return renderPerpsOverview(PerpsActivityFilter.Orders, 'aggregated');
+  };
+
+  it('announces a history warning once and exposes it as an alert', async () => {
+    const { getByRole } = renderFailedOrdersOverview();
+
+    await waitFor(() => {
+      expect(getByRole('alert')).toHaveTextContent(warning);
+      expect(countAnnouncements(warning)).toBe(1);
+    });
+  });
+
+  it('does not re-announce a history warning on refresh while it stays visible', async () => {
+    const { getByText, getByTestId } = renderFailedOrdersOverview();
+
+    await waitFor(() => {
+      expect(getByText(warning)).toBeOnTheScreen();
+      expect(countAnnouncements(warning)).toBe(1);
+    });
+
+    await refreshActivityList(getByTestId);
+
+    await waitFor(() => expect(getByText(warning)).toBeOnTheScreen());
+    expect(countAnnouncements(warning)).toBe(1);
+  });
+
+  it('re-announces a history warning after it clears and returns', async () => {
+    const readError = new Error('Orders unavailable');
+    perpsController.getOrders.mockRejectedValue(readError);
+    const { getByText, getByTestId, queryByText } = renderPerpsOverview(
+      PerpsActivityFilter.Orders,
+      'aggregated',
+    );
+
+    await waitFor(() => {
+      expect(getByText(warning)).toBeOnTheScreen();
+      expect(countAnnouncements(warning)).toBe(1);
+    });
+
+    perpsController.getOrders.mockResolvedValue([]);
+    await refreshActivityList(getByTestId);
+    await waitFor(() => expect(queryByText(warning)).not.toBeOnTheScreen());
+
+    perpsController.getOrders.mockRejectedValue(readError);
+    await refreshActivityList(getByTestId);
+    await waitFor(() => {
+      expect(getByText(warning)).toBeOnTheScreen();
+      expect(countAnnouncements(warning)).toBe(2);
+    });
+  });
+
+  it.each([true, false])(
+    'shows an incomplete history warning instead of an empty state (healthy venue has trades: %s)',
+    async (hasTrades) => {
+      const { fills } = buildActivityCvPerpsOverviewEngineSeed();
+      const healthyFills = hasTrades
+        ? [{ ...fills[2], providerId: 'hyperliquid' as const }]
+        : [];
+      jest
+        .mocked(Engine.context.PerpsController.getOrderFills)
+        .mockImplementation(async (params) => {
+          if (params?.throwOnUnavailable) {
+            throw new HistoryDiscoveryError({
+              partial: { method: 'getOrderFills', rows: healthyFills },
+              failures: [
+                {
+                  providerId: 'lighter',
+                  errorCode: PERPS_ERROR_CODES.HISTORY_FAILED,
+                },
+              ],
+            });
+          }
+          return healthyFills;
+        });
+
+      const { getByText, queryByText, queryByLabelText } = renderPerpsOverview(
+        PerpsActivityFilter.Trades,
+        'aggregated',
+      );
+
+      const warning = strings('activity_view.perps_venue_unavailable', {
+        venue: 'Lighter',
+      });
+      await waitFor(() => {
+        expect(getByText(warning)).toBeOnTheScreen();
+        expect(announce).toHaveBeenCalledWith(warning);
+        if (hasTrades) {
+          expect(queryByLabelText('HyperLiquid')).toBeOnTheScreen();
+        } else {
+          expect(queryByLabelText('HyperLiquid')).not.toBeOnTheScreen();
+        }
+        expect(queryByLabelText('Lighter')).not.toBeOnTheScreen();
+        expect(
+          queryByText(
+            strings('activity_view.empty_state.perps_sub_filter.description'),
+          ),
+        ).toBeNull();
+        expect(
+          queryByText(strings('activity_view.empty_state.perps.description')),
+        ).toBeNull();
+      });
+    },
+  );
+
+  it.each(['explorer', 'trade again'] as const)(
+    'opens a Lighter trade detail and routes %s to its venue',
+    async (action) => {
+      const { fills } = buildActivityCvPerpsOverviewEngineSeed();
+      perpsController.getOrderFills.mockResolvedValue([
+        { ...fills[2], providerId: 'lighter' },
+      ]);
+      const state = initialStateActivityWithPerpsDetails()
+        .withRemoteFeatureFlags(activityPerpsTradingEnabledFlag)
+        .build();
+      const explorer = jest.mocked(
+        Engine.context.PerpsController.getBlockExplorerUrl,
+      );
+      const explorerUrl = 'https://app.lighter.xyz/explorer/accounts/test';
+
+      await explorer.withImplementation(
+        () => explorerUrl,
+        async () => {
+          const { findByText, getByText, getByTestId } =
+            renderActivityScreenViewWithRoutes({
+              state,
+              params: {
+                initialTypeFilter: ActivityTypeFilter.Perps,
+                initialPerpsFilter: PerpsActivityFilter.Trades,
+              },
+              extraRoutes: [
+                {
+                  name: Routes.ACTIVITY_DETAILS,
+                  Component: ActivityDetailsWithProviders,
+                },
+                {
+                  name: Routes.WEBVIEW.MAIN,
+                  Component: createRouteParamsProbe(Routes.WEBVIEW.MAIN),
+                },
+                {
+                  name: Routes.PERPS.ROOT,
+                  Component: createRouteParamsProbe(Routes.PERPS.ROOT),
+                },
+              ],
+            });
+
+          fireEvent.press(
+            await findByText(strings('transactions.activity_perps_close_long')),
+          );
+          await waitFor(() => {
+            expect(
+              getByText(strings('perps.trade_on.label')),
+            ).toBeOnTheScreen();
+            expect(getByText('Lighter')).toBeOnTheScreen();
+          });
+
+          if (action === 'trade again') {
+            fireEvent.press(
+              getByText(strings('perps.transactions.trade_again')),
+            );
+            await waitFor(() => {
+              expect(
+                getByTestId(getRouteParamsProbeTestId(Routes.PERPS.ROOT)),
+              ).toHaveTextContent(/"providerId":"lighter"/);
+            });
+            return;
+          }
+
+          fireEvent.press(
+            getByText(strings('activity_details.view_on_block_explorer')),
+          );
+          await waitFor(() => {
+            expect(
+              getByTestId(getRouteParamsProbeTestId(Routes.WEBVIEW.MAIN)),
+            ).toHaveTextContent(
+              JSON.stringify({
+                screen: Routes.WEBVIEW.SIMPLE,
+                params: { url: explorerUrl },
+              }),
+            );
+          });
+          expect(explorer).toHaveBeenCalledWith({
+            address: ACTIVITY_CV_ACCOUNT,
+            providerId: 'lighter',
+          });
+        },
+      );
+    },
+  );
 
   it('keeps both trade venues visible when funding fails and refreshes rows when the provider changes', async () => {
     const { fills } = buildActivityCvPerpsOverviewEngineSeed();
@@ -2136,6 +2507,64 @@ describeForPlatforms('ActivityScreen — perps orders', () => {
     clearAccountsTransactionsApiMocks();
   });
 
+  it('routes Try again on a canceled Lighter order to the Lighter market even when both venues list the symbol', async () => {
+    const {
+      orders: [order],
+    } = buildActivityCvPerpsOverviewEngineSeed();
+    perpsController.getOrders.mockResolvedValue([
+      { ...order, orderId: 'other-venue-order', providerId: 'hyperliquid' },
+      { ...order, providerId: 'lighter' },
+    ]);
+    const { findByTestId, findByText } = renderActivityScreenViewWithRoutes({
+      state: initialStateActivityWithPerpsDetails()
+        .withRemoteFeatureFlags(activityPerpsTradingEnabledFlag)
+        .withOverrides({
+          engine: {
+            backgroundState: {
+              PerpsController: { activeProvider: 'aggregated' },
+            },
+          },
+        })
+        .build(),
+      params: {
+        initialTypeFilter: ActivityTypeFilter.Perps,
+        initialPerpsFilter: PerpsActivityFilter.Orders,
+      },
+      extraRoutes: [
+        {
+          name: Routes.ACTIVITY_DETAILS,
+          Component: ActivityDetailsWithProviders,
+        },
+        {
+          name: Routes.PERPS.ROOT,
+          Component: createRouteParamsProbe(Routes.PERPS.ROOT),
+        },
+      ],
+    });
+    fireEvent.press(
+      await findByTestId(
+        activityListRowTitleTestId(activityCvPerpsCanceledTakeProfitRowHash()),
+      ),
+    );
+    fireEvent.press(await findByText(strings('perps.transactions.try_again')));
+    const route = await findByTestId(
+      getRouteParamsProbeTestId(Routes.PERPS.ROOT),
+    );
+    expect(route).toHaveTextContent(
+      JSON.stringify({
+        screen: Routes.PERPS.MARKET_DETAILS,
+        params: {
+          market: {
+            symbol: order.symbol,
+            name: order.symbol,
+            providerId: 'lighter',
+          },
+          source: PERPS_EVENT_VALUE.SOURCE.TRADE_DETAILS,
+        },
+      }),
+    );
+  });
+
   it('shows canceled take-profit close short under Perps Orders after load, and hides a Perps trade', async () => {
     const orderHash = activityCvPerpsCanceledTakeProfitRowHash();
     const tradeHash = activityCvPerpsTradeRowHash('openLong');
@@ -2181,6 +2610,24 @@ describeForPlatforms('ActivityScreen — perps funding', () => {
   afterEach(() => {
     restorePerpsOverviewEngine(perpsController);
     clearAccountsTransactionsApiMocks();
+  });
+
+  it('shows separate funding rows and venue badges for payments on the same market at the same time', async () => {
+    const { funding } = buildActivityCvPerpsOverviewEngineSeed();
+    perpsController.getFunding.mockResolvedValue([
+      { ...funding[0], providerId: 'hyperliquid' },
+      { ...funding[0], providerId: 'lighter' },
+    ]);
+
+    const { getByLabelText } = renderPerpsOverview(
+      PerpsActivityFilter.Fundings,
+      'aggregated',
+    );
+
+    await waitFor(() => {
+      expect(getByLabelText('HyperLiquid')).toBeOnTheScreen();
+      expect(getByLabelText('Lighter')).toBeOnTheScreen();
+    });
   });
 
   it('shows Paid and Received funding fees under Perps Fundings after load, and hides a Perps trade', async () => {

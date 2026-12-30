@@ -27,7 +27,10 @@ import {
   initialStateActivityWithPerpsDetails,
 } from '../../../../../../tests/component-view/presets/activity';
 import { renderActivityDetailsView } from '../../../../../../tests/component-view/renderers/activity';
-import { getRouteProbeTestId } from '../../../../../../tests/component-view/render';
+import {
+  findRouteParams,
+  getRouteProbeTestId,
+} from '../../../../../../tests/component-view/render';
 import Engine from '../../../../../core/Engine';
 import Routes from '../../../../../constants/navigation/Routes';
 import { usePerpsActivityQuery } from './usePerpsActivityQuery';
@@ -240,7 +243,6 @@ describeForPlatforms('ActivityDetails — Perps funds', () => {
     ).toBeOnTheScreen();
 
     expect(getByTestId(TOTAL_ROW)).toHaveTextContent(/\$/);
-    expect(queryByTestId(BLOCK_EXPLORER_BUTTON)).toBeNull();
 
     expect(
       getByText(
@@ -334,7 +336,6 @@ describeForPlatforms('ActivityDetails — Perps funds', () => {
       within(bridgeFeeRow).getByTestId(FEE_TOKEN_AVATAR),
     ).toBeOnTheScreen();
     expect(getByTestId(TOTAL_ROW)).toHaveTextContent(/\$/);
-    expect(queryByTestId(BLOCK_EXPLORER_BUTTON)).toBeNull();
 
     expect(
       getByText(
@@ -456,7 +457,6 @@ describeForPlatforms('ActivityDetails — Perps funds', () => {
       within(bridgeFeeRow).getByTestId(FEE_TOKEN_AVATAR),
     ).toBeOnTheScreen();
     expect(getByTestId(TOTAL_ROW)).toHaveTextContent(/\$/);
-    expect(queryByTestId(BLOCK_EXPLORER_BUTTON)).toBeNull();
 
     expect(
       getByText(
@@ -510,6 +510,26 @@ describeForPlatforms('ActivityDetails — Perps funds', () => {
       await findByTestId(getRouteProbeTestId(Routes.PERPS.ROOT)),
     ).toBeOnTheScreen();
   });
+
+  it.each([
+    ['confirmed', buildActivityCvPerpsCompletedDepositItem],
+    ['pending', buildActivityCvPerpsPendingDepositItem],
+    ['failed', buildActivityCvPerpsFailedDepositItem],
+  ] as const)(
+    'opens the on-chain explorer URL for a %s deposit',
+    async (_status, buildItem) => {
+      const item = buildItem();
+      const { findByTestId, getByTestId } = renderPerpsDetails(item);
+
+      await findByTestId(BLOCK_EXPLORER_BUTTON);
+      fireEvent.press(getByTestId(BLOCK_EXPLORER_BUTTON));
+
+      const webview = await findRouteParams(findByTestId, Routes.WEBVIEW.MAIN);
+      expect(webview).toMatchObject({
+        params: { url: `https://arbiscan.io/tx/${item.hash}` },
+      });
+    },
+  );
 
   it('shows confirmed Perps withdrawal details with completed steps and Withdraw', async () => {
     const item = buildActivityCvPerpsCompletedWithdrawalItem();

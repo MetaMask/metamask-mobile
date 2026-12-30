@@ -1,10 +1,14 @@
 import { useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
+import type { PerpsProviderType } from '@metamask/perps-controller';
 import { selectSelectedInternalAccountByScope } from '../../../../selectors/multichainAccounts/accounts';
 import Engine from '../../../../core/Engine';
 
 export interface UsePerpsBlockExplorerUrlResult {
-  getExplorerUrl: (address?: string) => string | null;
+  getExplorerUrl: (
+    address?: string,
+    providerId?: PerpsProviderType,
+  ) => string | null;
   baseExplorerUrl: string | null;
 }
 
@@ -31,13 +35,15 @@ export const usePerpsBlockExplorerUrl = (
   }, [controller]);
 
   const getExplorerUrl = useCallback(
-    (address?: string) => {
+    (address?: string, providerId?: PerpsProviderType) => {
       try {
         const targetAddress = address || defaultAddress || selectedAddress;
         if (!targetAddress) {
           return null;
         }
-        return controller.getBlockExplorerUrl(targetAddress);
+        return controller.getBlockExplorerUrl(
+          providerId ? { address: targetAddress, providerId } : targetAddress,
+        );
       } catch (error) {
         console.error('Failed to get explorer URL:', error);
         return null;

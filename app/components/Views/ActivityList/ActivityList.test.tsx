@@ -27,6 +27,7 @@ import {
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
+  useIsFocused: jest.fn(() => true),
   useNavigation: jest.fn(),
 }));
 

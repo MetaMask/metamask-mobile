@@ -26,10 +26,13 @@ function getPerpsTransaction(
     return undefined;
   }
 
-  return transactions.find(
-    (transaction) =>
-      equalsIgnoreCase(transaction.id, identifier) ||
+  return (
+    transactions.find((transaction) =>
+      equalsIgnoreCase(transaction.id, identifier),
+    ) ??
+    transactions.find((transaction) =>
       equalsIgnoreCase(transaction.depositWithdrawal?.txHash, identifier),
+    )
   );
 }
 

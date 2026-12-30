@@ -42,6 +42,7 @@ export function usePerpsActivityItems({
     isLoading,
     refetch,
     transactions,
+    historyFailures,
   } = usePerpsActivityQuery(accountId, enabled && isInitialized, {
     fillDisplay: aggregateFills ? 'aggregated' : 'individual',
   });
@@ -79,6 +80,7 @@ export function usePerpsActivityItems({
 
   return {
     items,
+    historyFailures,
     isLoading: (enabled && !isInitialized) || isLoading,
     error: error ? error.message : null,
     refetch,

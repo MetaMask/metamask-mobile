@@ -5885,6 +5885,8 @@
     "search_placeholder": "Search tokens, transaction types...",
     "filter_all_networks": "All networks",
     "aggregated": "Aggregated",
+    "perps_venue_unavailable": "We couldn't load all activity from {{venue}}. Pull to refresh.",
+    "perps_history_unavailable": "We couldn't load all perps activity. Pull to refresh.",
     "type_filter": {
       "title": "Types",
       "all": "All types",
