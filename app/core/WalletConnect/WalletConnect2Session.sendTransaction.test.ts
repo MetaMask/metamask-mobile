@@ -361,11 +361,15 @@ describe('WalletConnect2Session eth_sendTransaction account scoping', () => {
       'eip155:10': { chainId: '0xa' },
     });
 
-    await expect(
-      sendTransaction('eip155:10', buildTxParams(ACCOUNT_BOTH_SCOPES)),
-    ).rejects.toThrow(
+    const response = await sendTransaction(
+      'eip155:10',
+      buildTxParams(ACCOUNT_BOTH_SCOPES),
+    );
+
+    expect(mockAddTransaction).not.toHaveBeenCalled();
+    expect(respondSessionRequest).toHaveBeenCalledTimes(1);
+    expect(response.error.message).toBe(
       'Invalid parameters: active chainId is different than the one provided.',
     );
-    expect(mockAddTransaction).not.toHaveBeenCalled();
   });
 });
