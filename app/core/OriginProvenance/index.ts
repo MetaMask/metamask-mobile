@@ -61,9 +61,11 @@ function exhaustiveCheck(transport: never): never {
  * This is the mobile-internal shape for the provenance contract. At the
  * Snap boundary the same split is expressed with the snaps-sdk
  * `OriginMetadata` field: `connectionId` stays the request `origin`, and
- * `selfReported.url` is what `originMetadata.selfReportedOrigin` carries
- * (see `WalletConnect2Session.handleRequest`, which builds it from the
- * same session peer metadata this stamp records).
+ * `originMetadata.selfReportedOrigin` is derived from `selfReported.url` by
+ * the multichain engine's origin-metadata middleware
+ * (`BackgroundBridge.setupProviderEngineCaip`, via
+ * `resolveSessionMetricsOrigin`): the URL's `scheme://host[:port]` only, or
+ * a transport-wide constant when the URL is not http(s) — never the raw URL.
  */
 export interface OriginProvenance {
   /**

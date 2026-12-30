@@ -1,30 +1,35 @@
-jest.mock('../../Engine', () => ({
-  __esModule: true,
-  default: {
-    controllerMessenger: {
-      call: jest.fn(),
-    },
-  },
-}));
+import type { CaipChainId, Json } from '@metamask/utils';
+import {
+  createSnapCaller,
+  METAMASK_CONNECT_UNKNOWN_ORIGIN,
+  resolveSessionMetricsOrigin,
+  WALLETCONNECT_UNKNOWN_ORIGIN,
+} from './router';
+import type { MultichainEngineCaller } from './types';
 
-import type { CaipAccountId, CaipChainId } from '@metamask/utils';
-import Engine from '../../Engine';
-import { createSnapCaller } from './router';
+const SCOPE: CaipChainId = 'tron:728126428';
 
-const mockedCall = Engine.controllerMessenger.call as jest.Mock;
-
-const MOCK_ORIGIN_METADATA = {
-  transport: 'WalletConnect',
-  selfReportedOrigin: 'https://metamask.io',
-};
+const createMockEngineCaller = ({
+  resolves,
+  rejects,
+}: {
+  resolves?: Json;
+  rejects?: Error;
+} = {}): MultichainEngineCaller =>
+  jest.fn(async () => {
+    if (rejects !== undefined) {
+      throw rejects;
+    }
+    return resolves ?? {};
+  });
 
 interface TestSpec {
-  test_method: {
+  signTransaction: {
     params: { foo: string };
     response: { signature: string };
   };
-  test_method_no_params: {
-    params: undefined;
+  test_method: {
+    params: { foo: string };
     response: { signature: string };
   };
 }
@@ -34,88 +39,95 @@ describe('createSnapCaller', () => {
     jest.clearAllMocks();
   });
 
-  it('forwards the per-session origin to the MultichainRoutingService', async () => {
-    // Security invariant: the Snap-visible origin must be the unspoofable
-    // per-session channel id, so each WalletConnect session remains a
-    // distinct principal. It must never be replaced by a shared constant or
-    // the dapp's self-reported URL.
-    mockedCall.mockResolvedValue({ signature: '0xsig' });
+  it('routes the mapped request through the injected engine caller', async () => {
+    // The Snap-visible origin is decided inside the multichain engine.
+    const callMultichainEngine = createMockEngineCaller({
+      resolves: { signature: '0xsig' },
+    });
     const callSnap = createSnapCaller<TestSpec>();
 
     const result = await callSnap({
-      origin: 'channel-id-1',
-      originMetadata: MOCK_ORIGIN_METADATA,
-      connectedAddresses: ['tron:728126428:TAddr' as CaipAccountId],
-      scope: 'tron:728126428' as CaipChainId,
-      requestId: 42,
+      scope: SCOPE,
       request: { method: 'test_method', params: { foo: 'bar' } },
+      callMultichainEngine,
     });
 
-    expect(mockedCall).toHaveBeenCalledWith(
-      'MultichainRoutingService:handleRequest',
-      {
-        connectedAddresses: ['tron:728126428:TAddr'],
-        origin: 'channel-id-1',
-        originMetadata: MOCK_ORIGIN_METADATA,
-        scope: 'tron:728126428',
-        request: {
-          jsonrpc: '2.0',
-          id: 42,
-          method: 'test_method',
-          params: { foo: 'bar' },
-        },
-      },
-    );
+    expect(callMultichainEngine).toHaveBeenCalledTimes(1);
+    expect(callMultichainEngine).toHaveBeenCalledWith({
+      scope: SCOPE,
+      request: { method: 'test_method', params: { foo: 'bar' } },
+    });
     expect(result).toStrictEqual({ signature: '0xsig' });
   });
 
-  it('keeps distinct sessions as distinct Snap origins', async () => {
-    mockedCall.mockResolvedValue({ signature: '0xsig' });
+  it('passes engine outcomes through unchanged', async () => {
+    // SEP-43 error envelopes are resolved results reported by the multichain
+    // middleware before the caller sees them; pass them through unchanged.
+    const result = {
+      error: { code: -32000, data: { failurePhase: 'broadcast' } },
+    };
+    const callMultichainEngine = createMockEngineCaller({
+      resolves: result as unknown as Json,
+    });
     const callSnap = createSnapCaller<TestSpec>();
 
-    await callSnap({
-      origin: 'channel-id-1',
-      originMetadata: MOCK_ORIGIN_METADATA,
-      connectedAddresses: ['tron:728126428:TAddr' as CaipAccountId],
-      scope: 'tron:728126428' as CaipChainId,
-      requestId: 1,
-      request: { method: 'test_method', params: { foo: 'bar' } },
-    });
-    await callSnap({
-      origin: 'channel-id-2',
-      originMetadata: MOCK_ORIGIN_METADATA,
-      connectedAddresses: ['tron:728126428:TAddr' as CaipAccountId],
-      scope: 'tron:728126428' as CaipChainId,
-      requestId: 1,
-      request: { method: 'test_method', params: { foo: 'bar' } },
-    });
-
-    const origins = mockedCall.mock.calls.map(([, args]) => args.origin);
-    expect(origins).toStrictEqual(['channel-id-1', 'channel-id-2']);
+    await expect(
+      callSnap({
+        scope: SCOPE,
+        request: { method: 'signTransaction', params: { foo: 'bar' } },
+        callMultichainEngine,
+      }),
+    ).resolves.toBe(result);
   });
 
-  it('omits params when the request has none', async () => {
-    mockedCall.mockResolvedValue({ signature: '0xsig' });
+  it('rethrows engine errors unchanged without emitting analytics', async () => {
+    const error = Object.assign(new Error('User rejected the request.'), {
+      code: 4001,
+    });
+    const callMultichainEngine = createMockEngineCaller({ rejects: error });
     const callSnap = createSnapCaller<TestSpec>();
 
-    await callSnap({
-      origin: 'channel-id-1',
-      originMetadata: MOCK_ORIGIN_METADATA,
-      connectedAddresses: [],
-      scope: 'tron:728126428' as CaipChainId,
-      requestId: 7,
-      request: { method: 'test_method_no_params', params: undefined },
-    });
-
-    expect(mockedCall).toHaveBeenCalledWith(
-      'MultichainRoutingService:handleRequest',
-      expect.objectContaining({
-        request: {
-          jsonrpc: '2.0',
-          id: 7,
-          method: 'test_method_no_params',
-        },
+    await expect(
+      callSnap({
+        scope: SCOPE,
+        request: { method: 'signTransaction', params: { foo: 'bar' } },
+        callMultichainEngine,
       }),
+    ).rejects.toBe(error);
+  });
+});
+
+describe('resolveSessionMetricsOrigin', () => {
+  it('reports only the origin of an http(s) self-reported URL', () => {
+    expect(
+      resolveSessionMetricsOrigin(
+        'https://dapp.example/swap?referrer=x&token=secret#section',
+        WALLETCONNECT_UNKNOWN_ORIGIN,
+      ),
+    ).toBe('https://dapp.example');
+    expect(
+      resolveSessionMetricsOrigin(
+        'http://dapp.example/path',
+        WALLETCONNECT_UNKNOWN_ORIGIN,
+      ),
+    ).toBe('http://dapp.example');
+  });
+
+  it('reports the transport constant for a non-http(s) URL', () => {
+    expect(
+      resolveSessionMetricsOrigin(
+        'ftp://files.example.com/pub',
+        WALLETCONNECT_UNKNOWN_ORIGIN,
+      ),
+    ).toBe(WALLETCONNECT_UNKNOWN_ORIGIN);
+  });
+
+  it('reports the transport constant for a missing or unparsable URL', () => {
+    expect(resolveSessionMetricsOrigin('', WALLETCONNECT_UNKNOWN_ORIGIN)).toBe(
+      WALLETCONNECT_UNKNOWN_ORIGIN,
     );
+    expect(
+      resolveSessionMetricsOrigin('not-a-url', METAMASK_CONNECT_UNKNOWN_ORIGIN),
+    ).toBe(METAMASK_CONNECT_UNKNOWN_ORIGIN);
   });
 });

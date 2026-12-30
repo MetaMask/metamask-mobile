@@ -1,9 +1,5 @@
 import type { Caip25CaveatValue } from '@metamask/chain-agnostic-permission';
-import {
-  type CaipAccountId,
-  type CaipChainId,
-  KnownCaipNamespace,
-} from '@metamask/utils';
+import { type CaipChainId, KnownCaipNamespace } from '@metamask/utils';
 import {
   buildSessionPropertiesByAdapters,
   enrichCaveatValueByAdapters,
@@ -29,11 +25,6 @@ jest.mock('../../SDKConnect/utils/DevLogger', () => ({
 const mockedGetAdapter = getAdapter as jest.Mock;
 
 const mockedGetAllAdapters = getAllAdapters as jest.Mock;
-
-const MOCK_ORIGIN_METADATA = {
-  transport: 'WalletConnect',
-  selfReportedOrigin: 'https://metamask.io',
-};
 
 function createFakeAdapter(
   overrides: Partial<ChainAdapter> = {},
@@ -337,13 +328,10 @@ describe('handleRequestByAdapter', () => {
     mockedGetAdapter.mockReturnValue(fakeAdapter);
 
     const args = {
-      origin: 'channelId',
-      originMetadata: MOCK_ORIGIN_METADATA,
-      connectedAddresses: ['tron:0x2b6653dc:TAddr' as CaipAccountId],
-      scope: 'tron:0x2b6653dc' as CaipChainId,
-      requestId: 1,
+      scope: 'tron:728126428' as CaipChainId,
       method: 'tron_signMessage',
       params: [{ address: 'TAddr', message: 'hello' }],
+      callMultichainEngine: jest.fn(),
     };
 
     const result = await handleRequestByAdapter(args);
@@ -358,13 +346,10 @@ describe('handleRequestByAdapter', () => {
 
     await expect(
       handleRequestByAdapter({
-        origin: 'channelId',
-        originMetadata: MOCK_ORIGIN_METADATA,
-        connectedAddresses: [],
-        scope: 'tron:0x2b6653dc',
-        requestId: 1,
+        scope: 'tron:728126428',
         method: 'tron_signMessage',
         params: [],
+        callMultichainEngine: jest.fn(),
       }),
     ).rejects.toThrow('No WalletConnect adapter registered for tron');
   });

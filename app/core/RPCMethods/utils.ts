@@ -5,6 +5,7 @@ import {
   methodHandlers as multichainMethodHandlers,
   type MethodHandlerHooks as MultichainHandlerHooks,
 } from '@metamask/multichain-api-middleware';
+import type { MultichainApiMethodMiddlewareMessenger } from '../Engine/messengers/multichain-api-method-middleware-messenger';
 
 import Engine from '../Engine';
 
@@ -24,20 +25,23 @@ const onError = (error: unknown) => {
  * Handles methods specific to the MultiChain API (e.g., `wallet_createSession`,
  * `wallet_invokeMethod`).
  *
- * The `wallet_invokeMethod` handler unwraps the inner request, mutates `req`
- * in place, and forwards it via `next()`. The unwrapped request is intended
- * to be handled by {@link createMultichainInvokedMethodMiddleware}, which must be
- * pushed onto the engine immediately after the middleware returned here.
+ * The handlers resolve wallet interactions through the delegated actions on the
+ * passed messenger. The `wallet_invokeMethod` handler unwraps EVM requests,
+ * mutates `req` in place, and forwards them via `next()`, while routing
+ * non-EVM requests through `MultichainRoutingService:handleRequest` itself.
  *
+ * @param messenger - The messenger the handlers resolve actions through.
  * @param hooks - The hooks required by the MultiChain API method handlers.
  * @returns A JSON-RPC middleware that handles MultiChain API methods.
  */
 export const createMultichainApiMethodMiddleware = (
+  messenger: MultichainApiMethodMiddlewareMessenger,
   hooks: MultichainHandlerHooks,
 ) =>
   createMethodMiddleware({
     handlers: multichainMethodHandlers,
     hooks,
+    messenger,
     onError,
   });
 

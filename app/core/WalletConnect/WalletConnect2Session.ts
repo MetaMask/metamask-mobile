@@ -8,11 +8,10 @@ import { IWalletKit, WalletKitTypes } from '@reown/walletkit';
 import { SessionTypes } from '@walletconnect/types';
 import { ImageSourcePropType, Linking, Platform } from 'react-native';
 import { isEqual } from 'lodash';
-import type { OriginMetadata } from '@metamask/snaps-sdk';
 
 import {
-  CaipAccountId,
   CaipChainId,
+  Json,
   KnownCaipNamespace,
   parseCaipChainId,
 } from '@metamask/utils';
@@ -703,14 +702,9 @@ class WalletConnect2Session {
       }
 
       return this.handleAdapterRequest({
-        // The channel id is the unspoofable per-session identifier and is
-        // what Snaps must receive as the request origin, never the dapp's
-        // self-reported metadata URL.
-        origin: this.channelId,
-        originMetadata: {
-          transport: 'WalletConnect',
-          selfReportedOrigin: this.selfReportedUrl,
-        },
+        // The request origin is stamped inside the multichain engine by its
+        // origin middleware: the unspoofable per-session channel id, never
+        // the dapp's self-reported metadata URL.
         requestEvent,
         scope: normalizedRequestChainId,
       });
@@ -839,30 +833,25 @@ class WalletConnect2Session {
    * the request namespace.
    */
   private handleAdapterRequest = async ({
-    origin,
-    originMetadata,
     requestEvent,
     scope,
   }: {
-    origin: string;
-    originMetadata: OriginMetadata;
     requestEvent: WalletKitTypes.SessionRequest;
     scope: CaipChainId;
   }) => {
     const { method, params } = requestEvent.params.request;
-    const { namespace } = parseCaipChainId(scope);
-    const connectedAddresses = (this.session.namespaces?.[namespace]
-      ?.accounts ?? []) as CaipAccountId[];
 
     try {
       const result = await handleMultichainRequestByAdapter({
-        origin,
-        originMetadata,
-        connectedAddresses,
         scope,
-        requestId: requestEvent.id,
         method,
         params,
+        callMultichainEngine: async ({ request }) =>
+          this.invokeMultichainEngine({
+            scope,
+            request,
+            requestId: requestEvent.id,
+          }),
       });
       await this.approveRequest({
         id: requestEvent.id + '',
@@ -873,6 +862,42 @@ class WalletConnect2Session {
     } finally {
       this._isHandlingRequest = false;
     }
+  };
+
+  /**
+   * Route a mapped Snap-spec request through this session's multichain
+   * engine as a `wallet_invokeMethod` request: the engine's origin middleware
+   * stamps the unspoofable channel id as the request origin, and its
+   * origin-metadata middleware adds the analytics-safe `originMetadata` the
+   * multichain middleware reports on `Dapp Transaction Failed`. The
+   * WalletConnect request id is carried as the JSON-RPC id.
+   */
+  private readonly invokeMultichainEngine = async ({
+    scope,
+    request,
+    requestId,
+  }: {
+    scope: CaipChainId;
+    request: { method: string; params: unknown };
+    requestId: number;
+  }): Promise<Json> => {
+    const response = (await this.backgroundBridge.handleMultichainRequest({
+      jsonrpc: '2.0',
+      id: requestId,
+      method: 'wallet_invokeMethod',
+      params: { scope, request },
+    })) as { result?: Json; error?: { code: number; message: string } };
+
+    if (response.error) {
+      // The engine serializes thrown errors into JSON-RPC error objects with
+      // the original message preserved; restore an Error so the WalletConnect
+      // rejection keeps its meaning.
+      throw Object.assign(new Error(response.error.message), {
+        code: response.error.code,
+      });
+    }
+
+    return response.result as Json;
   };
 
   removeListeners = async () => {
