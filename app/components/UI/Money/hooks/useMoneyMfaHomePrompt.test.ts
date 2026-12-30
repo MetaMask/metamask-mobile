@@ -83,7 +83,6 @@ const arrange = ({
     turnOn: jest.fn(),
     addPasskey: jest.fn(),
     retry: jest.fn(),
-    turnOff: jest.fn(),
     signIn: jest.fn(),
     refreshCredentials: jest.fn(),
     hasUnseenEnabledConfirmation: false,
@@ -204,20 +203,17 @@ describe('useMoneyMfaHomePrompt', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
-  it.each<MoneyMfaStatus>([
-    'unavailable',
-    'setting_up',
-    'failed',
-    'enabled',
-    'off',
-  ])('does nothing when the status is %s', async (status) => {
-    arrange({ status });
+  it.each<MoneyMfaStatus>(['unavailable', 'setting_up', 'failed', 'enabled'])(
+    'does nothing when the status is %s',
+    async (status) => {
+      arrange({ status });
 
-    await flushPromises();
+      await flushPromises();
 
-    expect(mockRefreshEnrolledCredentials).not.toHaveBeenCalled();
-    expect(mockNavigate).not.toHaveBeenCalled();
-  });
+      expect(mockRefreshEnrolledCredentials).not.toHaveBeenCalled();
+      expect(mockNavigate).not.toHaveBeenCalled();
+    },
+  );
 
   it('does nothing when the wallet balance is zero', async () => {
     arrange({ totalBalance: 0 });

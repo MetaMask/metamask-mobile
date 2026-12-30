@@ -41,8 +41,14 @@ import {
 } from '../../MpcMoneyKeyring/mpc-money-keyring-builder';
 import { isMpcMoneyKeyringBuildEnabled } from '../../../constants/featureFlags';
 import { createMpcTwoFactorApproval } from '../../MpcMoneyKeyring/mpc-two-factor-approval';
-import { MONEY_MPC_SIGN_OPERATION } from '../../MpcMoneyKeyring/constants';
+import {
+  MONEY_MPC_KEY_SHARE_OPERATION,
+  MONEY_MPC_RESTORE_OPERATION,
+  MONEY_MPC_SIGN_OPERATION,
+} from '../../MpcMoneyKeyring/constants';
 import { MfaFlowError } from '../../../util/identity/mfa/engine/errors';
+import type { MfaReason } from '../../../util/identity/mfa/engine/types';
+import { MONEY_MFA_METHODS } from '../../../lib/Money/mfa/constants';
 // eslint-disable-next-line import-x/no-namespace
 import type * as WatchOnlyKeyringBuilderModule from '../../WatchOnly/watch-only-keyring-builder';
 
@@ -71,7 +77,7 @@ export const qrKeyringBridge = new QrKeyringDeferredPromiseBridge({
   },
 });
 
-// Restore follows turning on 2FA, so it reuses a verification this recent.
+// Restore and setup follow a fresh verification, so they reuse one this recent.
 const MONEY_MPC_RESTORE_MAX_SESSION_AGE_MS = 2 * 60_000;
 
 /**
@@ -82,15 +88,12 @@ const MONEY_MPC_RESTORE_MAX_SESSION_AGE_MS = 2 * 60_000;
  * @returns The 2FA-verified profile token.
  */
 async function verifyMoneyMpc(
-  operation: string,
+  operation: MfaReason['operation'],
   maxSessionAgeMs: number,
 ): Promise<string> {
   // Loaded lazily: the MFA flow pulls in UI and store modules that import the Engine.
   /* eslint-disable @typescript-eslint/no-require-imports */
   const { verifyMoneyMfa } = require('../../../lib/Money/mfa/verifyMoneyMfa');
-  const {
-    MONEY_MFA_METHODS,
-  } = require('../../../components/UI/Money/hooks/useMoneyMfa');
   const { selectEnrolledCredentials } = require('../../../selectors/identity');
   /* eslint-enable @typescript-eslint/no-require-imports */
   let token: { accessToken: string } | undefined;
@@ -151,8 +154,27 @@ function getMpcMoneyKeyringBuilder(
         await verifyMoneyMpc(MONEY_MPC_SIGN_OPERATION, 0);
       },
     }),
-    getTwoFactorToken: async () =>
-      verifyMoneyMpc('money.mpcRestore', MONEY_MPC_RESTORE_MAX_SESSION_AGE_MS),
+    getTwoFactorToken: async () => {
+      // Loaded lazily: the restore module imports the Engine.
+      /* eslint-disable @typescript-eslint/no-require-imports */
+      const {
+        moneyAccountRestore,
+      } = require('../../../lib/Money/mfa/moneyAccountRestore');
+      const {
+        moneyAccountMigration,
+      } = require('../../../lib/Money/mfa/moneyAccountMigration');
+      /* eslint-enable @typescript-eslint/no-require-imports */
+      if (
+        moneyAccountRestore.getStatus() === 'restoring' ||
+        moneyAccountMigration.getStatus() === 'migrating'
+      ) {
+        return verifyMoneyMpc(
+          MONEY_MPC_RESTORE_OPERATION,
+          MONEY_MPC_RESTORE_MAX_SESSION_AGE_MS,
+        );
+      }
+      return verifyMoneyMpc(MONEY_MPC_KEY_SHARE_OPERATION, 0);
+    },
   });
 }
 

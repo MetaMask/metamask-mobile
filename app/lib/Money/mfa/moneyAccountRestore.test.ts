@@ -1,8 +1,17 @@
 import Logger from '../../../util/Logger';
 import { moneyAccountRestore } from './moneyAccountRestore';
-import { restoreMpcMoneyAccount } from './restoreMpcMoneyAccount';
+import {
+  MpcMoneyAccountMismatchError,
+  MpcMoneyAccountNoActiveKeyError,
+  restoreMpcMoneyAccount,
+} from './restoreMpcMoneyAccount';
+
+jest.mock('../../../core/MpcMoneyKeyring/mpc-active-key', () => ({
+  hasActiveMpcKey: jest.fn(),
+}));
 
 jest.mock('./restoreMpcMoneyAccount', () => ({
+  ...jest.requireActual('./restoreMpcMoneyAccount'),
   restoreMpcMoneyAccount: jest.fn(),
 }));
 
@@ -41,6 +50,36 @@ describe('moneyAccountRestore', () => {
       'Money MPC account restore failed',
     );
     expect(moneyAccountRestore.getStatus()).toBe('failed');
+  });
+
+  it('logs an address mismatch with its own tag', async () => {
+    const error = new MpcMoneyAccountMismatchError('0xdef', '0xabc');
+    mockRestore.mockRejectedValue(error);
+
+    const result = await moneyAccountRestore.restore('0xabc');
+
+    expect(result).toBe('failed');
+    expect(Logger.error).toHaveBeenCalledWith(error, {
+      tags: {
+        feature: 'money-mfa',
+        money_mfa_restore_failure: 'address_mismatch',
+      },
+    });
+  });
+
+  it('logs a missing active MPC key with its own tag', async () => {
+    const error = new MpcMoneyAccountNoActiveKeyError();
+    mockRestore.mockRejectedValue(error);
+
+    const result = await moneyAccountRestore.restore('0xabc');
+
+    expect(result).toBe('failed');
+    expect(Logger.error).toHaveBeenCalledWith(error, {
+      tags: {
+        feature: 'money-mfa',
+        money_mfa_restore_failure: 'no_active_key',
+      },
+    });
   });
 
   it('begin starts verification', () => {

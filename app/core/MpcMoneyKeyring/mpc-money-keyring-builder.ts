@@ -47,9 +47,9 @@ export interface MpcMoneyKeyringBuilderOptions {
   /** Returns the wallet's primary mnemonic as UTF-8 byte values. */
   getPrimaryMnemonic: () => Promise<number[]>;
   /** Returns a one-time 2FA approval for a signature hash. */
-  getTwoFactorApproval?: (hash: Uint8Array) => Promise<string>;
+  getTwoFactorApproval: (hash: Uint8Array) => Promise<string>;
   /** Returns a 2FA-verified profile token, for 2FA calls without a hash. */
-  getTwoFactorToken?: () => Promise<string>;
+  getTwoFactorToken: () => Promise<string>;
 }
 
 /**
@@ -57,7 +57,7 @@ export interface MpcMoneyKeyringBuilderOptions {
  * DKLS23/CL24 libraries from `@metamask/mpc-react-native` and the MPC service.
  *
  * Calls that need 2FA use `getTwoFactorApproval` (with a signature hash) or
- * `getTwoFactorToken` (without one); otherwise they use the bearer token.
+ * `getTwoFactorToken` (without one); other calls use the bearer token.
  *
  * @param options - Builder options.
  * @param options.getBearerToken - Returns the profile access token.
@@ -84,15 +84,9 @@ export function buildMpcMoneyKeyringBuilder({
       if (!options?.twoFactor) {
         return getBearerToken();
       }
-      if (options.challenge && getTwoFactorApproval) {
-        return getTwoFactorApproval(options.challenge);
-      }
-      if (!options.challenge && getTwoFactorToken) {
-        return getTwoFactorToken();
-      }
-      throw new Error(
-        'MPC Money keyring: 2-step verification provider not configured',
-      );
+      return options.challenge
+        ? getTwoFactorApproval(options.challenge)
+        : getTwoFactorToken();
     };
 
     return new MpcMoneyKeyring({
