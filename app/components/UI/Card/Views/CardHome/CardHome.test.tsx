@@ -2348,6 +2348,61 @@ describe('CardHome Component', () => {
       });
     });
 
+    it('skips the other vault token when the provider names it by its token symbol', () => {
+      const walletAddress = '0xabc';
+      const vaultAddress = '0x1C8a336051D2024E318A229d01F9F6CF96efD316';
+      const premiumVaultToken = {
+        ...moneyAccountPriorityToken,
+        address: '0xBFeC8c2b1ccea3931a1363E4CaC27352c1C908B7',
+        symbol: 'pvmUSD',
+        walletAddress,
+      };
+      const standardVaultToken = {
+        ...mockPriorityToken,
+        address: vaultAddress,
+        symbol: 'vmUSD',
+        name: 'vmUSD',
+        caipChainId: 'eip155:143',
+        walletAddress,
+        fundingStatus: FundingStatus.Enabled,
+      };
+      const usdtToken = {
+        ...mockPriorityToken,
+        address: '0x456',
+        symbol: 'USDT',
+        name: 'Tether USD',
+        walletAddress,
+        fundingStatus: FundingStatus.Enabled,
+      };
+      setupMockSelectors({
+        isAuthenticated: true,
+        primaryMoneyAccount: { address: walletAddress },
+        vedaConfig: {
+          caipChainId: 'eip155:143',
+          address: vaultAddress,
+          decimals: 6,
+        },
+      });
+      setupLoadCardDataMock({
+        priorityToken: premiumVaultToken,
+        allTokens: [premiumVaultToken, standardVaultToken, usdtToken],
+      });
+      render();
+      mockNavigate.mockClear();
+
+      fireEvent.press(
+        screen.getByTestId(CardHomeSelectors.UNLINK_MONEY_ACCOUNT_ITEM),
+      );
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.CARD.MODALS.ID, {
+        screen: Routes.CARD.MODALS.UNLINK_MONEY_ACCOUNT,
+        params: {
+          fundingSource: 'USDT',
+          entrypoint: CardEntryPoint.CARD_HOME_UNLINK_MONEY_ACCOUNT,
+        },
+      });
+    });
+
     it('navigates to MoneyAddMoneySheet and skips switchToFundingAccountIfNeeded when add funds is pressed', async () => {
       setupLoadCardDataMock({
         priorityToken: moneyAccountPriorityToken,
