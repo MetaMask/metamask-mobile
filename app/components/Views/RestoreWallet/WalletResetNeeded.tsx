@@ -5,7 +5,7 @@ import { createStyles } from './styles';
 import Text, {
   TextVariant,
 } from '../../../component-library/components/Texts/Text';
-import StyledButton from '../../UI/StyledButton';
+import { Button, ButtonVariant } from '@metamask/design-system-react-native';
 import { createNavigationDetails } from '../../../util/navigation/navUtils';
 import Routes from '../../../constants/navigation/Routes';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -44,7 +44,7 @@ const WalletResetNeeded = () => {
     );
   }, [trackEvent, deviceMetaData, createEventBuilder]);
 
-  const handleCreateNewWallet = useCallback(async () => {
+  const handleCreateNewWallet = useCallback(() => {
     trackEvent(
       createEventBuilder(
         MetaMetricsEvents.VAULT_CORRUPTION_WALLET_RESET_NEEDED_CREATE_NEW_WALLET_BUTTON_PRESSED,
@@ -57,7 +57,7 @@ const WalletResetNeeded = () => {
     });
   }, [deviceMetaData, navigation, trackEvent, createEventBuilder]);
 
-  const handleTryAgain = useCallback(async () => {
+  const handleTryAgain = useCallback(() => {
     trackEvent(
       createEventBuilder(
         MetaMetricsEvents.VAULT_CORRUPTION_WALLET_RESET_NEEDED_TRY_AGAIN_BUTTON_PRESSED,
@@ -100,24 +100,26 @@ const WalletResetNeeded = () => {
         </Text>
       </ScrollView>
       <View style={styles.actionButtonWrapper}>
-        <StyledButton
-          type="confirm"
-          containerStyle={styles.actionButton}
+        <Button
+          variant={ButtonVariant.Primary}
+          isFullWidth
+          className="my-2"
           onPress={handleTryAgain}
         >
           {strings(
             'new_wallet_needed.new_wallet_needed_create_try_again_action',
           )}
-        </StyledButton>
-        <StyledButton
-          type="normal"
-          containerStyle={styles.actionButton}
+        </Button>
+        <Button
+          variant={ButtonVariant.Secondary}
+          isFullWidth
+          className="my-2"
           onPress={handleCreateNewWallet}
         >
           {strings(
             'new_wallet_needed.new_wallet_needed_create_new_wallet_action',
           )}
-        </StyledButton>
+        </Button>
       </View>
     </SafeAreaView>
   );
