@@ -57,6 +57,11 @@ jest.mock('../Money/hooks/useMoneyVaultApy', () => ({
   default: (options?: UseMoneyVaultApyOptions) => mockUseMoneyVaultApy(options),
 }));
 
+jest.mock('../Money/hooks/useMoneyAccountFunded', () => ({
+  __esModule: true,
+  default: () => ({ isMoneyFunded: false, isMoneyBalanceLoading: false }),
+}));
+
 const mockOnReceivePress = jest.fn();
 const mockOnBuyPress = jest.fn();
 jest.mock('./useWalletHomeFundingListActions', () => ({

@@ -188,6 +188,68 @@ describe('useWalletHomeOnboardingFundStepBalanceGate', () => {
     expect(result.current).toBe(false);
   });
 
+  it('advances when the account is funded only in Money', () => {
+    const { result, rerender } = renderHook(
+      (
+        props: Parameters<typeof useWalletHomeOnboardingFundStepBalanceGate>[0],
+      ) => useWalletHomeOnboardingFundStepBalanceGate(props),
+      {
+        initialProps: {
+          enabled: true,
+          accountGroupBalance: { totalBalanceInUserCurrency: 0 },
+          groupId: 'wallet-1/group-1',
+          isMoneyFunded: false,
+        },
+      },
+    );
+
+    rerender({
+      enabled: true,
+      accountGroupBalance: { totalBalanceInUserCurrency: 0 },
+      groupId: 'wallet-1/group-1',
+      isMoneyFunded: true,
+    });
+
+    act(() => {
+      jest.advanceTimersByTime(
+        WALLET_HOME_ONBOARDING_FUND_STEP_POSITIVE_BALANCE_DEBOUNCE_MS,
+      );
+    });
+
+    expect(result.current).toBe(true);
+  });
+
+  it('does not advance when a Money-funded reading corrects to zero before debounce', () => {
+    const { result, rerender } = renderHook(
+      (
+        props: Parameters<typeof useWalletHomeOnboardingFundStepBalanceGate>[0],
+      ) => useWalletHomeOnboardingFundStepBalanceGate(props),
+      {
+        initialProps: {
+          enabled: true,
+          accountGroupBalance: { totalBalanceInUserCurrency: 0 },
+          groupId: 'wallet-1/group-1',
+          isMoneyFunded: true,
+        },
+      },
+    );
+
+    rerender({
+      enabled: true,
+      accountGroupBalance: { totalBalanceInUserCurrency: 0 },
+      groupId: 'wallet-1/group-1',
+      isMoneyFunded: false,
+    });
+
+    act(() => {
+      jest.advanceTimersByTime(
+        WALLET_HOME_ONBOARDING_FUND_STEP_POSITIVE_BALANCE_DEBOUNCE_MS + 100,
+      );
+    });
+
+    expect(result.current).toBe(false);
+  });
+
   it('opens the gate when accountGroupBalance catches up after groupBalance was already positive', () => {
     const { result, rerender } = renderHook(
       (

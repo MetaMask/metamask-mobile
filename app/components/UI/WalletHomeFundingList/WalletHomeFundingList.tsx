@@ -22,6 +22,7 @@ import { suppressWalletHomeOnboardingSteps } from '../../../actions/onboarding';
 import { selectAccountGroupBalanceForEmptyState } from '../../../selectors/assets/balances';
 import { selectSelectedAccountGroupId } from '../../../selectors/multichainAccounts/accountTreeController';
 import useMoneyVaultApy from '../Money/hooks/useMoneyVaultApy';
+import useMoneyAccountFunded from '../Money/hooks/useMoneyAccountFunded';
 import { selectIsMoneyAccountVisible } from '../Money/selectors/visibility';
 import { useIsScreenFocused } from '../../../hooks/useIsScreenFocused';
 import { useNetworkTier } from '../../../hooks/useNetworkTier';
@@ -169,12 +170,16 @@ const WalletHomeFundingList = ({
     positionsRefetchInterval: refetchInterval,
   });
   const { onReceivePress, onBuyPress } = useWalletHomeFundingListActions();
+  // Money funded is funded: the account-group balance alone reports an empty
+  // wallet for an account funded only through Money.
+  const { isMoneyFunded } = useMoneyAccountFunded();
 
   // Match control: ignore funded flashes while the balance shell is visible.
   const isFundedAfterBalance = useWalletHomeOnboardingFundStepBalanceGate({
     enabled: !isAwaitingBalance,
     accountGroupBalance,
     groupId: selectedAccountGroupId ?? null,
+    isMoneyFunded,
   });
 
   useEffect(() => {

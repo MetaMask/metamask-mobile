@@ -36,7 +36,7 @@ export const getLiveVedaVaultExchangeRate = async () =>
     .call('MoneyAccountBalanceService:getExchangeRate', { staleTime: 0 })
     .then(({ rate }) => rate);
 
-interface UseMoneyAccountBalanceResult {
+export interface UseMoneyAccountBalanceResult {
   moneyBalanceQuery: UseQueryResult<CanonicalMoneyAccountBalanceResponse>;
   isBalanceLoading: boolean;
   isBalanceFetchError: boolean;

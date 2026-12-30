@@ -40,6 +40,19 @@ jest.mock('../../../Ramp/hooks/useRampNavigation', () => ({
   useRampNavigation: () => ({ goToBuy: jest.fn() }),
 }));
 
+let mockMoneyFunded = false;
+jest.mock('../../../Money/hooks/useMoneyAccountFunded', () => {
+  const useMoneyAccountFunded = () => ({
+    isMoneyFunded: mockMoneyFunded,
+    isMoneyBalanceLoading: false,
+  });
+  return {
+    __esModule: true,
+    default: useMoneyAccountFunded,
+    useMoneyAccountFunded,
+  };
+});
+
 jest.mock('../../../../Views/Wallet/hooks/useBalanceRefresh', () => ({
   useBalanceRefresh: jest.fn(() => ({ refreshBalance: jest.fn() })),
 }));
@@ -167,6 +180,7 @@ describe('AccountGroupBalance', () => {
     );
     jest.mocked(useAccountGroupBalanceFetchState).mockReturnValue(false);
     jest.mocked(selectCurrentCurrency).mockReturnValue('usd');
+    mockMoneyFunded = false;
   });
 
   it('renders without crashing when balance is not ready', () => {
@@ -255,6 +269,42 @@ describe('AccountGroupBalance', () => {
       WalletViewSelectorsIDs.BALANCE_EMPTY_STATE_CONTAINER,
     );
     expect(el).toBeOnTheScreen();
+  });
+
+  it('does not render the empty state when the account is funded only in Money', () => {
+    const {
+      selectAccountGroupBalanceForEmptyState,
+      selectUnifiedBalanceBySelectedAccountGroup,
+    } = jest.requireMock('../../../../../selectors/assets/balances');
+    jest.mocked(useAccountGroupBalanceFetchState).mockReturnValue(true);
+    mockMoneyFunded = true;
+
+    (
+      selectUnifiedBalanceBySelectedAccountGroup as jest.Mock
+    ).mockImplementation(() => () => ({
+      walletId: 'wallet-1',
+      groupId: 'wallet-1/group-1',
+      totalBalanceInUserCurrency: 0,
+      userCurrency: 'usd',
+    }));
+    (selectAccountGroupBalanceForEmptyState as jest.Mock).mockImplementation(
+      () => ({
+        totalBalanceInUserCurrency: 0,
+        userCurrency: 'usd',
+      }),
+    );
+
+    const { getByTestId, queryByTestId } = renderWithProvider(
+      <AccountGroupBalance />,
+      { state: testState },
+    );
+
+    expect(
+      queryByTestId(WalletViewSelectorsIDs.BALANCE_EMPTY_STATE_CONTAINER),
+    ).not.toBeOnTheScreen();
+    expect(
+      getByTestId(WalletViewSelectorsIDs.TOTAL_BALANCE_TEXT),
+    ).toBeOnTheScreen();
   });
 
   it('does not recreate the balance selector on re-render when popularNetworks content is unchanged', () => {
