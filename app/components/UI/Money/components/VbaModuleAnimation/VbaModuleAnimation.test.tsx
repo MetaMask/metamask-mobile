@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { act, render, type RenderResult } from '@testing-library/react-native';
 import {
   RiveErrorType,
@@ -807,6 +807,62 @@ describe('VbaModuleAnimation', () => {
       await flushViewReady();
 
       expect(getHardwareTier).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('Android focus retention', () => {
+    const originalPlatformOs = Platform.OS;
+
+    beforeEach(() => {
+      Platform.OS = 'android';
+    });
+
+    afterEach(() => {
+      Platform.OS = originalPlatformOs;
+    });
+
+    it('keeps a warm banner RiveView mounted on focus return without remounting', async () => {
+      const { rerender, queryByTestId } = renderAnimation('banner');
+      await flushViewReady();
+      act(() => {
+        jest.advanceTimersByTime(VBA_MODULE_INTRO_REVEAL_DELAY_MS);
+      });
+      expect(mockOnRiveViewMount).toHaveBeenCalledTimes(1);
+      expect(
+        queryByTestId(VbaModuleAnimationTestIds.FALLBACK),
+      ).not.toBeOnTheScreen();
+
+      mockIsFocused = false;
+      rerender(<VbaModuleAnimation mode="banner" fallback={FALLBACK} />);
+      mockIsFocused = true;
+      rerender(<VbaModuleAnimation mode="banner" fallback={FALLBACK} />);
+
+      expect(mockOnRiveViewMount).toHaveBeenCalledTimes(1);
+      expect(
+        queryByTestId(VbaModuleAnimationTestIds.FALLBACK),
+      ).not.toBeOnTheScreen();
+      expect(mockUseRiveParallaxTilt).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.objectContaining({ enabled: true }),
+      );
+    });
+
+    it('still remounts on focus return after a load timeout on Android', async () => {
+      mockRiveViewNeverReady = true;
+      const { rerender } = renderAnimation('banner');
+      act(() => {
+        jest.advanceTimersByTime(RIVE_LOAD_TIMEOUT_MS);
+      });
+      expect(mockOnRiveViewMount).toHaveBeenCalledTimes(1);
+
+      mockRiveViewNeverReady = false;
+      mockIsFocused = false;
+      rerender(<VbaModuleAnimation mode="banner" fallback={FALLBACK} />);
+      mockIsFocused = true;
+      rerender(<VbaModuleAnimation mode="banner" fallback={FALLBACK} />);
+      await flushViewReady();
+
+      expect(mockOnRiveViewMount).toHaveBeenCalledTimes(2);
     });
   });
 });

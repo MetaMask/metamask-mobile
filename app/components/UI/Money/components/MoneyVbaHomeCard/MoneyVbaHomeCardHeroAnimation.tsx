@@ -1,5 +1,11 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Image, StyleSheet } from 'react-native';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { Image, Platform, StyleSheet } from 'react-native';
 import { Box } from '@metamask/design-system-react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import {
@@ -13,7 +19,8 @@ import {
   type RiveViewRef,
 } from '@rive-app/react-native';
 import Logger from '../../../../../util/Logger';
-import { useReduceMotion } from '../../hooks/useReduceMotion';
+import { getHardwareTier } from '../../../../../util/deviceCapability';
+import { useReduceMotionState } from '../../hooks/useReduceMotion';
 import type {
   MoneyVbaHomeCardHeroAnimation as MoneyVbaHomeCardHeroAnimationSpec,
   MoneyVbaHomeCardHeroArt,
@@ -50,13 +57,19 @@ const MoneyVbaHomeCardHeroAnimation = ({
   animation,
   fallback,
 }: MoneyVbaHomeCardHeroAnimationProps) => {
-  const reduceMotion = useReduceMotion();
+  const reduceMotion = useReduceMotionState();
+  const isLowHardware = useMemo(() => getHardwareTier() === 'LOW', []);
   const [hasRiveError, setHasRiveError] = useState(false);
-  const { riveFile } = useRiveFile(animation.source);
+  const shouldLoadRiveFile = reduceMotion === false && !isLowHardware;
+  // Pass undefined when animation cannot run so the .riv asset is not decoded
+  // on LOW-tier devices or when Reduce Motion is enabled/unresolved.
+  const { riveFile } = useRiveFile(
+    shouldLoadRiveFile ? animation.source : undefined,
+  );
   // Non-null only once the native view resolves awaitViewReady.
   const { riveViewRef, setHybridRef } = useRive();
 
-  const animate = !reduceMotion && !hasRiveError;
+  const animate = shouldLoadRiveFile && !hasRiveError;
   const isRiveReady = animate && Boolean(riveFile) && Boolean(riveViewRef);
 
   const handleError = useCallback(
@@ -109,8 +122,10 @@ const MoneyVbaHomeCardHeroAnimation = ({
       }
       const view = riveViewRefLatest.current;
       // Not ready yet: autoplay will start it once it is. Reduce Motion or a
-      // Rive error: nothing animates.
-      if (!view || !animateLatest.current) return;
+      // Rive error: nothing animates. On Android, `@rive-app/react-native`
+      // `reset()` reloads the artboard without its state machine and freezes
+      // the animation, so keep the mounted view warm instead of resetting it.
+      if (!view || !animateLatest.current || Platform.OS === 'android') return;
       const replay = async () => {
         await view.reset();
         await view.play();

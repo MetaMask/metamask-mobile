@@ -23,6 +23,7 @@ import { useSelector } from 'react-redux';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 import { fireImpact, ImpactMoment } from '../../../../../util/haptics';
+import { getAndroidVbaButtonRipple } from './androidPressFeedback';
 
 export const VbaAccountCreateErrorSelectorsIDs = {
   CONTAINER: 'vba-account-create-error-container',
@@ -165,6 +166,7 @@ const VbaAccountCreateError = ({
           // lands in the same commit that removes the screen, Android crashes
           // ("addViewAt: ... View already has a parent").
           contentWrapperProps={{ collapsable: false }}
+          android_ripple={getAndroidVbaButtonRipple()}
           isDisabled={pendingAction !== null}
           onPress={() => runAction('primary', onPrimary)}
           testID={VbaAccountCreateErrorSelectorsIDs.PRIMARY_BUTTON}
@@ -179,6 +181,7 @@ const VbaAccountCreateError = ({
           // See the primary button: avoids the Android "addViewAt: ... View
           // already has a parent" crash when navigating away while loading.
           contentWrapperProps={{ collapsable: false }}
+          android_ripple={getAndroidVbaButtonRipple()}
           isDisabled={pendingAction !== null}
           onPress={() => runAction('secondary', onSecondary)}
           testID={VbaAccountCreateErrorSelectorsIDs.SECONDARY_BUTTON}

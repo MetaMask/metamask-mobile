@@ -49,6 +49,7 @@ import {
   METAMASK_TERMS_URL,
 } from '../../constants';
 import SentenceWithLinks from '../../components/SentenceWithLinks';
+import { getAndroidVbaButtonRipple } from '../../../Ramp/Views/VirtualBankAccount/androidPressFeedback';
 
 /** Pages the identity-verification terms are split across ("1 of 2"). */
 const TOTAL_PAGES = 2;
@@ -333,6 +334,11 @@ const KycVerifyIdentity = ({ onContinue, onExit }: KycVerifyIdentityProps) => {
             isFullWidth
             isDisabled={!canContinue}
             isLoading={isLoading}
+            // The loading state toggles whether Fabric flattens this row. If
+            // that lands in the same commit that removes the screen, Android
+            // crashes ("addViewAt: ... View already has a parent").
+            contentWrapperProps={{ collapsable: false }}
+            android_ripple={getAndroidVbaButtonRipple()}
             onPress={handleContinue}
             testID={KycVerifyIdentitySelectorsIDs.CONTINUE_BUTTON}
           >

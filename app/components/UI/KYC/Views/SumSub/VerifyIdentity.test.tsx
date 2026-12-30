@@ -2,6 +2,8 @@ import React from 'react';
 import { Linking } from 'react-native';
 import { fireEvent } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
+import { strings } from '../../../../../../locales/i18n';
+import { expectButtonContentWrapperNotCollapsable } from '../../../../../util/test/expectButtonContentWrapperNotCollapsable';
 import KycVerifyIdentity from './VerifyIdentity';
 import { KycVerifyIdentitySelectorsIDs } from './VerifyIdentity.testIds';
 import {
@@ -276,5 +278,14 @@ describe('KycVerifyIdentity', () => {
         jest.mocked(trackKycEvent).mock.invocationCallOrder.at(-1),
       ).toBeLessThan(mockOnContinue.mock.invocationCallOrder[0]);
     });
+  });
+
+  it('keeps the continue button content wrapper non-collapsable', () => {
+    const { getByTestId } = renderScreen();
+
+    expectButtonContentWrapperNotCollapsable(
+      getByTestId(KycVerifyIdentitySelectorsIDs.CONTINUE_BUTTON),
+      strings('kyc.verify_identity.agree_and_continue_button'),
+    );
   });
 });

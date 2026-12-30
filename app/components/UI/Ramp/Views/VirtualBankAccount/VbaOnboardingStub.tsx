@@ -21,6 +21,7 @@ import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagC
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { buildVbaBaseProperties, trackVbaEvent } from './vbaAnalytics';
 import { fireImpact, ImpactMoment } from '../../../../../util/haptics';
+import { getAndroidVbaButtonRipple } from './androidPressFeedback';
 
 export type VbaOnboardingStubVariant = 'account_provisioning_error' | 'error';
 
@@ -118,6 +119,7 @@ const VbaOnboardingStub = ({ variant, onContinue }: VbaOnboardingStubProps) => {
           // lands in the same commit that removes the screen, Android crashes
           // ("addViewAt: ... View already has a parent").
           contentWrapperProps={{ collapsable: false }}
+          android_ripple={getAndroidVbaButtonRipple()}
           isDisabled={isContinuing}
           onPress={handleContinue}
           testID={VbaOnboardingStubSelectorsIDs.CONTINUE_BUTTON}
