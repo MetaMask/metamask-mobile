@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { merge } from 'lodash';
 import { mockTheme } from '../../../../../../../util/theme';
 import renderWithProvider, {
@@ -20,6 +20,7 @@ import { useSendActions } from '../../../../hooks/send/useSendActions';
 // eslint-disable-next-line import-x/no-namespace
 import * as AmountValidation from '../../../../hooks/send/useAmountValidation';
 import { useUnreliableNetworkAlert } from '../../../../hooks/send/alerts/useUnreliableNetworkAlert';
+import { useAmountSelectionMetrics } from '../../../../hooks/send/metrics/useAmountSelectionMetrics';
 import { getBackgroundColor } from './amount-keyboard.styles';
 import { AmountKeyboard } from './amount-keyboard';
 
@@ -67,6 +68,10 @@ jest.mock('../../../../hooks/send/alerts/useUnreliableNetworkAlert', () => ({
   useUnreliableNetworkAlert: jest.fn(),
 }));
 
+jest.mock('../../../../hooks/send/metrics/useAmountSelectionMetrics', () => ({
+  useAmountSelectionMetrics: jest.fn(),
+}));
+
 const mockGoBack = jest.fn();
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
@@ -104,10 +109,12 @@ const mockUsePercentageAmount = usePercentageAmount as jest.MockedFunction<
 const mockUseParams = jest.mocked(useParams);
 const mockUseSendActions = jest.mocked(useSendActions);
 const mockUseUnreliableNetworkAlert = jest.mocked(useUnreliableNetworkAlert);
+const mockUseAmountSelectionMetrics = jest.mocked(useAmountSelectionMetrics);
 
 const renderComponent = (
   mockState?: ProviderValues['state'],
   amount = '100',
+  updateAmount: (value: string) => void = () => undefined,
 ) => {
   const state = mockState
     ? merge(evmSendStateMock, mockState)
@@ -119,7 +126,7 @@ const renderComponent = (
       <AmountKeyboard
         amount={amount}
         fiatMode={false}
-        updateAmount={() => undefined}
+        updateAmount={updateAmount}
       />
     );
   };
@@ -132,6 +139,8 @@ const renderComponent = (
 describe('Amount', () => {
   const mockUseSendType = jest.mocked(useSendType);
   const mockHandleSubmitPress = jest.fn();
+  const mockSetAmountInputMethodPressedMax = jest.fn();
+  const mockCaptureAmountSelected = jest.fn();
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -151,6 +160,10 @@ describe('Amount', () => {
       alert: null,
       navigateToEditNetwork: jest.fn(),
     });
+    mockUseAmountSelectionMetrics.mockReturnValue({
+      captureAmountSelected: mockCaptureAmountSelected,
+      setAmountInputMethodPressedMax: mockSetAmountInputMethodPressedMax,
+    } as unknown as ReturnType<typeof useAmountSelectionMetrics>);
   });
 
   it('renders correctly', () => {
@@ -191,6 +204,170 @@ describe('Amount', () => {
     fireEvent.press(getByRole('button', { name: 'Max' }));
     await waitFor(() => expect(mockUpdateValue).toHaveBeenCalledWith(10, true));
     expect(mockGetMaxAmount).toHaveBeenCalled();
+  });
+
+  it('fills the amount with the async Max quote and marks Max as input method', async () => {
+    const mockUpdateAmount = jest.fn();
+    const mockUpdateValue = jest.fn();
+    const mockGetMaxAmount = jest.fn().mockResolvedValue('9.5');
+    mockUsePercentageAmount.mockReturnValue({
+      getPercentageAmount: jest.fn(),
+      getMaxAmount: mockGetMaxAmount,
+      isMaxAmountSupported: true,
+    });
+    mockUseSendContext.mockReturnValue({
+      asset: MOCK_EVM_ASSET,
+      updateValue: mockUpdateValue,
+      updateAsset: jest.fn(),
+    } as unknown as ReturnType<typeof useSendContext>);
+
+    const { getByRole } = renderComponent(undefined, '', mockUpdateAmount);
+    fireEvent.press(getByRole('button', { name: 'Max' }));
+
+    await waitFor(() =>
+      expect(mockUpdateValue).toHaveBeenCalledWith('9.5', true),
+    );
+    expect(mockUpdateAmount).toHaveBeenCalledWith('9.5');
+    expect(mockSetAmountInputMethodPressedMax).toHaveBeenCalledTimes(1);
+  });
+
+  it('updates 25 percent from the plain balance without requesting Max', async () => {
+    const mockUpdateAmount = jest.fn();
+    const mockUpdateValue = jest.fn();
+    const mockGetPercentageAmount = jest.fn().mockReturnValue('0.25');
+    const mockGetMaxAmount = jest.fn();
+    mockUsePercentageAmount.mockReturnValue({
+      getPercentageAmount: mockGetPercentageAmount,
+      getMaxAmount: mockGetMaxAmount,
+      isMaxAmountSupported: true,
+    });
+    mockUseSendContext.mockReturnValue({
+      asset: MOCK_EVM_ASSET,
+      updateValue: mockUpdateValue,
+      updateAsset: jest.fn(),
+    } as unknown as ReturnType<typeof useSendContext>);
+
+    const { getByRole } = renderComponent(undefined, '', mockUpdateAmount);
+    fireEvent.press(getByRole('button', { name: '25%' }));
+
+    await waitFor(() =>
+      expect(mockUpdateValue).toHaveBeenCalledWith('0.25', false),
+    );
+    expect(mockUpdateAmount).toHaveBeenCalledWith('0.25');
+    expect(mockGetPercentageAmount).toHaveBeenCalledWith(25);
+    expect(mockGetMaxAmount).not.toHaveBeenCalled();
+    expect(mockSetAmountInputMethodPressedMax).not.toHaveBeenCalled();
+  });
+
+  it('ignores a stale Max quote when another percentage is pressed first', async () => {
+    const mockUpdateAmount = jest.fn();
+    const mockUpdateValue = jest.fn();
+    let resolveMaxAmount: (amount: string) => void = () => undefined;
+    const maxAmountPromise = new Promise<string>((resolve) => {
+      resolveMaxAmount = resolve;
+    });
+    mockUsePercentageAmount.mockReturnValue({
+      getPercentageAmount: jest.fn().mockReturnValue('0.25'),
+      getMaxAmount: jest.fn().mockReturnValue(maxAmountPromise),
+      isMaxAmountSupported: true,
+    });
+    mockUseSendContext.mockReturnValue({
+      asset: MOCK_EVM_ASSET,
+      updateValue: mockUpdateValue,
+      updateAsset: jest.fn(),
+    } as unknown as ReturnType<typeof useSendContext>);
+
+    const { getByRole } = renderComponent(undefined, '', mockUpdateAmount);
+    fireEvent.press(getByRole('button', { name: 'Max' }));
+    fireEvent.press(getByRole('button', { name: '25%' }));
+    await waitFor(() =>
+      expect(mockUpdateValue).toHaveBeenCalledWith('0.25', false),
+    );
+
+    await act(async () => {
+      resolveMaxAmount('9.5');
+      await maxAmountPromise;
+    });
+
+    expect(mockUpdateAmount).toHaveBeenCalledTimes(1);
+    expect(mockUpdateAmount).toHaveBeenCalledWith('0.25');
+    expect(mockUpdateValue).toHaveBeenCalledTimes(1);
+    expect(mockSetAmountInputMethodPressedMax).not.toHaveBeenCalled();
+  });
+
+  it('keeps the latest Max quote when Max is pressed twice', async () => {
+    const mockUpdateAmount = jest.fn();
+    const mockUpdateValue = jest.fn();
+    let resolveFirstMax: (amount: string) => void = () => undefined;
+    let resolveSecondMax: (amount: string) => void = () => undefined;
+    const firstMaxPromise = new Promise<string>((resolve) => {
+      resolveFirstMax = resolve;
+    });
+    const secondMaxPromise = new Promise<string>((resolve) => {
+      resolveSecondMax = resolve;
+    });
+    const mockGetMaxAmount = jest
+      .fn()
+      .mockReturnValueOnce(firstMaxPromise)
+      .mockReturnValueOnce(secondMaxPromise);
+    mockUsePercentageAmount.mockReturnValue({
+      getPercentageAmount: jest.fn(),
+      getMaxAmount: mockGetMaxAmount,
+      isMaxAmountSupported: true,
+    });
+    mockUseSendContext.mockReturnValue({
+      asset: MOCK_EVM_ASSET,
+      updateValue: mockUpdateValue,
+      updateAsset: jest.fn(),
+    } as unknown as ReturnType<typeof useSendContext>);
+
+    const { getByRole } = renderComponent(undefined, '', mockUpdateAmount);
+    const maxButton = getByRole('button', { name: 'Max' });
+    fireEvent.press(maxButton);
+    fireEvent.press(maxButton);
+
+    await act(async () => {
+      resolveSecondMax('8.5');
+      await secondMaxPromise;
+    });
+    await waitFor(() =>
+      expect(mockUpdateValue).toHaveBeenCalledWith('8.5', true),
+    );
+
+    await act(async () => {
+      resolveFirstMax('9.5');
+      await firstMaxPromise;
+    });
+
+    expect(mockUpdateAmount).toHaveBeenCalledTimes(1);
+    expect(mockUpdateAmount).toHaveBeenCalledWith('8.5');
+    expect(mockUpdateValue).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to the plain balance when the Max quote fails', async () => {
+    const mockUpdateAmount = jest.fn();
+    const mockUpdateValue = jest.fn();
+    const mockGetPercentageAmount = jest.fn().mockReturnValue('10');
+    mockUsePercentageAmount.mockReturnValue({
+      getPercentageAmount: mockGetPercentageAmount,
+      getMaxAmount: jest.fn().mockRejectedValue(new Error('Snap unavailable')),
+      isMaxAmountSupported: true,
+    });
+    mockUseSendContext.mockReturnValue({
+      asset: MOCK_EVM_ASSET,
+      updateValue: mockUpdateValue,
+      updateAsset: jest.fn(),
+    } as unknown as ReturnType<typeof useSendContext>);
+
+    const { getByRole } = renderComponent(undefined, '', mockUpdateAmount);
+    fireEvent.press(getByRole('button', { name: 'Max' }));
+
+    await waitFor(() =>
+      expect(mockUpdateValue).toHaveBeenCalledWith('10', true),
+    );
+    expect(mockUpdateAmount).toHaveBeenCalledWith('10');
+    expect(mockGetPercentageAmount).toHaveBeenCalledWith(100);
+    expect(mockSetAmountInputMethodPressedMax).toHaveBeenCalledTimes(1);
   });
 
   it('call validateNonEvmAmountAsync when continue button is pressed', () => {
