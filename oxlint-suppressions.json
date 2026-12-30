@@ -4977,11 +4977,6 @@
       "count": 13
     }
   },
-  "app/components/UI/Money/Views/MoneyApiActivityDetailsView/MoneyApiActivityDetailsView.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 2
-    }
-  },
   "app/components/UI/Money/Views/MoneyFirstTimeDepositView/MoneyFirstTimeDepositView.test.tsx": {
     "typescript/promise-function-async": {
       "count": 1
@@ -4990,9 +4985,6 @@
   "app/components/UI/Money/Views/MoneyHomeView/MoneyHomeView.tsx": {
     "typescript/no-misused-promises": {
       "count": 2
-    },
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
     },
     "typescript/no-unnecessary-type-assertion": {
       "count": 4
@@ -5004,9 +4996,6 @@
   "app/components/UI/Money/Views/MoneyPotentialEarningsView/MoneyPotentialEarningsView.tsx": {
     "typescript/no-misused-promises": {
       "count": 3
-    },
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
     },
     "typescript/no-unnecessary-type-assertion": {
       "count": 6
@@ -5042,19 +5031,9 @@
       "count": 3
     }
   },
-  "app/components/UI/Money/components/MoneyBalanceInfoSheet/MoneyBalanceInfoSheet.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
   "app/components/UI/Money/components/MoneyBalanceSummary/MoneyBalanceSummary.tsx": {
     "typescript/promise-function-async": {
       "count": 2
-    }
-  },
-  "app/components/UI/Money/components/MoneyDeeplinkModal/MoneyDeeplinkModal.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
     }
   },
   "app/components/UI/Money/components/MoneyDepositDeeplinkBridge/MoneyDepositDeeplinkBridge.test.tsx": {
@@ -5072,26 +5051,8 @@
       "count": 1
     }
   },
-  "app/components/UI/Money/components/MoneyEarnCryptoInfoSheet/MoneyEarnCryptoInfoSheet.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Money/components/MoneyEarningsInfoSheet/MoneyEarningsInfoSheet.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Money/components/MoneyGeoBlockSheet/MoneyGeoBlockSheet.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
   "app/components/UI/Money/components/MoneyLinkCardSheet/MoneyLinkCardSheet.tsx": {
     "typescript/no-floating-promises": {
-      "count": 1
-    },
-    "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     },
     "typescript/unbound-method": {
@@ -5101,11 +5062,6 @@
   "app/components/UI/Money/components/MoneyMetaMaskCard/MoneyMetaMaskCard.tsx": {
     "typescript/unbound-method": {
       "count": 2
-    }
-  },
-  "app/components/UI/Money/components/MoneyMoreSheet/MoneyMoreSheet.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
     }
   },
   "app/components/UI/Money/components/MoneyOnboardingCard/MoneyOnboardingCard.tsx": {
@@ -5124,11 +5080,6 @@
   "app/components/UI/Money/components/MoneyTransferSheet/MoneyTransferSheet.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
-    }
-  },
-  "app/components/UI/Money/components/MoneyTransferSheet/MoneyTransferSheet.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
     }
   },
   "app/components/UI/Money/components/MoneyUiDeveloperOptionsSection.test.tsx": {
@@ -5156,11 +5107,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Money/components/MusdRescueSendSheet/MusdRescueRecipientSelector.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
   "app/components/UI/Money/components/MusdRescueSendSheet/MusdRescueSendSheet.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 3
@@ -5168,9 +5114,6 @@
   },
   "app/components/UI/Money/components/MusdRescueSendSheet/MusdRescueSendSheet.tsx": {
     "typescript/no-misused-promises": {
-      "count": 1
-    },
-    "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     }
   },

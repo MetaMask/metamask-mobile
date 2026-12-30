@@ -60,7 +60,7 @@ import { selectMoneyBrandRefreshEnabled } from '../../../../../selectors/feature
  * the full liquid mUSD balance — it cannot be edited here.
  */
 const MusdRescueSendScreen = () => {
-  const isGlassHeader = useSelector(selectMoneyBrandRefreshEnabled) === true;
+  const isGlassHeader = useSelector(selectMoneyBrandRefreshEnabled);
   const navigation = useNavigation<AppNavigationProp>();
   const insets = useSafeAreaInsets();
   const { params } =

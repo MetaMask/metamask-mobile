@@ -70,7 +70,7 @@ const fullWidthStyle: ViewStyle = { width: '100%' };
  * gesture / overlay tap) does nothing on-chain.
  */
 const MoneyLinkCardSheet = () => {
-  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled);
   const sheetRef = useRef<BottomSheetRef>(null);
   const hasTrackedViewRef = useRef(false);
   const startDelayRef = useRef<ReturnType<typeof setTimeout> | null>(null);

@@ -517,7 +517,7 @@ interface MoneyApiActivityDetailsContentProps {
 function MoneyApiActivityDetailsContent({
   activity,
 }: MoneyApiActivityDetailsContentProps): React.JSX.Element {
-  const isGlassHeader = useSelector(selectMoneyBrandRefreshEnabled) === true;
+  const isGlassHeader = useSelector(selectMoneyBrandRefreshEnabled);
   const tw = useTailwind();
   const { networkName, networkImage } = useNetworkInfo(activity.chainId);
   const handleBack = useGoBack();
@@ -693,7 +693,7 @@ interface NeobankBankTransferDetailsContentProps {
 function NeobankBankTransferDetailsContent({
   activity,
 }: NeobankBankTransferDetailsContentProps): React.JSX.Element {
-  const isGlassHeader = useSelector(selectMoneyBrandRefreshEnabled) === true;
+  const isGlassHeader = useSelector(selectMoneyBrandRefreshEnabled);
   const tw = useTailwind();
   const handleBack = useGoBack();
 

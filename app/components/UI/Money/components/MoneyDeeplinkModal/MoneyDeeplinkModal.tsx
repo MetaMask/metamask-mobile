@@ -36,7 +36,7 @@ const MoneyDeeplinkModal = ({
   content,
   onDismiss,
 }: MoneyDeeplinkModalProps = {}) => {
-  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled);
   const navigation = useNavigation<AppStackNavigationProp>();
 
   const route =

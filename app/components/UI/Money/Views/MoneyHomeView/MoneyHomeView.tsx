@@ -862,7 +862,7 @@ const MoneyHomeView = () => {
     navigation.goBack();
   }, [navigation]);
 
-  const isBrandRefresh = useSelector(selectMoneyBrandRefreshEnabled) === true;
+  const isBrandRefresh = useSelector(selectMoneyBrandRefreshEnabled);
   const isGlass = useIsGlassSurfaceEnabled(selectMoneyBrandRefreshEnabled);
   const isNativeHeader = useMoneyNativeHeader({
     onMenuPress: handleMenuPress,
