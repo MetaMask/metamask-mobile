@@ -558,6 +558,187 @@ describe('SocialV1View initial tab', () => {
   });
 });
 
+describe('SocialV1View feed navigation', () => {
+  const CLOSED_PERP_POSITION_ID = 'cv-closed-perp';
+  const CLOSED_PERP_POST_ID = `${CLOSED_PERP_POSITION_ID}-${OPEN_PERP_TIMESTAMP}`;
+  const closedPerpFeedItem = mockPerpFeedItem({
+    positionId: CLOSED_PERP_POSITION_ID,
+    tokenSymbol: 'ETH',
+    isOpen: false,
+    timestamp: OPEN_PERP_TIMESTAMP,
+    lastTradeAt: OPEN_PERP_TIMESTAMP,
+    authorComment: {
+      uid: `${CLOSED_PERP_POSITION_ID}-comment`,
+      text: 'Took profit',
+      timestamp: OPEN_PERP_TIMESTAMP,
+      engagement: { reactions: [], userReaction: null },
+    },
+  });
+
+  const navigationRoutes = [
+    {
+      name: Routes.SOCIAL.POSITION_SHEET,
+      Component: createRouteNameAndParamsProbe(Routes.SOCIAL.POSITION_SHEET),
+    },
+    {
+      name: Routes.SOCIAL.V1_PROFILE,
+      Component: createRouteNameAndParamsProbe(Routes.SOCIAL.V1_PROFILE),
+    },
+  ];
+
+  const identityPressTestId = (postId: string): string =>
+    `${SocialFeedPostShellSelectorsIDs.IDENTITY_PRESS}-${postId}`;
+  const positionPressTestId = (postId: string): string =>
+    `${SocialFeedPostShellSelectorsIDs.POSITION_PRESS}-${postId}`;
+  const pressTab = (index: number): void => {
+    fireEvent.press(
+      screen.getByTestId(`${SocialV1ViewSelectorsIDs.TABS}-tab-${index}`),
+    );
+  };
+
+  beforeEach(() => {
+    setupLeaderboardApiMock({
+      feedItems: [openPerpFeedItem, closedPerpFeedItem],
+    });
+  });
+
+  afterEach(() => {
+    clearLeaderboardApiMock();
+  });
+
+  it('opens another trader profile from a trending post', async () => {
+    renderSocialV1ViewWithRoutes(navigationRoutes);
+    const trendingPage = within(
+      screen.getByTestId(SocialV1ViewSelectorsIDs.TRENDING_PAGE),
+    );
+
+    fireEvent.press(
+      await trendingPage.findByTestId(identityPressTestId(OPEN_PERP_POST_ID)),
+    );
+
+    expect(
+      await findRouteParams(screen.findByTestId, Routes.SOCIAL.V1_PROFILE),
+    ).toEqual(
+      expect.objectContaining({
+        traderId: 'profile-2',
+        source: 'trader_feed',
+      }),
+    );
+  });
+
+  it.each([
+    {
+      state: 'open',
+      postId: OPEN_PERP_POST_ID,
+      positionId: OPEN_PERP_POSITION_ID,
+      isClosed: false,
+    },
+    {
+      state: 'closed',
+      postId: CLOSED_PERP_POST_ID,
+      positionId: CLOSED_PERP_POSITION_ID,
+      isClosed: true,
+    },
+  ])(
+    'opens the $state position sheet from a trending post with the trending source',
+    async ({ postId, positionId, isClosed }) => {
+      renderSocialV1ViewWithRoutes(navigationRoutes);
+      const trendingPage = within(
+        screen.getByTestId(SocialV1ViewSelectorsIDs.TRENDING_PAGE),
+      );
+
+      fireEvent.press(
+        await trendingPage.findByTestId(positionPressTestId(postId)),
+      );
+
+      expect(
+        await findRouteParams(
+          screen.findByTestId,
+          Routes.SOCIAL.POSITION_SHEET,
+        ),
+      ).toEqual(
+        expect.objectContaining({
+          positionId,
+          isClosed,
+          isSnapshotLive: true,
+          orderSource: 'social_trending',
+          analyticsSource: 'social_trending',
+          shareSource: 'social_trending',
+        }),
+      );
+    },
+  );
+
+  it('opens the position sheet from a following post with the following source', async () => {
+    renderSocialV1ViewWithRoutes(navigationRoutes);
+    pressTab(1);
+    const followingPage = within(
+      await screen.findByTestId(SocialV1ViewSelectorsIDs.FOLLOWING_PAGE),
+    );
+
+    fireEvent.press(
+      await followingPage.findByTestId(positionPressTestId(OPEN_PERP_POST_ID)),
+    );
+
+    expect(
+      await findRouteParams(screen.findByTestId, Routes.SOCIAL.POSITION_SHEET),
+    ).toEqual(
+      expect.objectContaining({
+        positionId: OPEN_PERP_POSITION_ID,
+        orderSource: 'social_following',
+        analyticsSource: 'social_following',
+        shareSource: 'social_following',
+      }),
+    );
+  });
+
+  it('opens another trader profile from a live post', async () => {
+    renderSocialV1ViewWithRoutes(navigationRoutes);
+    pressTab(3);
+    const livePage = within(
+      await screen.findByTestId(SocialV1ViewSelectorsIDs.LIVE_PAGE),
+    );
+
+    fireEvent.press(
+      await livePage.findByTestId(identityPressTestId(OPEN_PERP_POST_ID)),
+    );
+
+    expect(
+      await findRouteParams(screen.findByTestId, Routes.SOCIAL.V1_PROFILE),
+    ).toEqual(
+      expect.objectContaining({
+        traderId: 'profile-2',
+        source: 'trader_feed',
+      }),
+    );
+  });
+
+  it('opens the position sheet from a live post with the live trades source', async () => {
+    renderSocialV1ViewWithRoutes(navigationRoutes);
+    pressTab(3);
+    const livePage = within(
+      await screen.findByTestId(SocialV1ViewSelectorsIDs.LIVE_PAGE),
+    );
+
+    fireEvent.press(
+      await livePage.findByTestId(positionPressTestId(OPEN_PERP_POST_ID)),
+    );
+
+    expect(
+      await findRouteParams(screen.findByTestId, Routes.SOCIAL.POSITION_SHEET),
+    ).toEqual(
+      expect.objectContaining({
+        positionId: OPEN_PERP_POSITION_ID,
+        isClosed: false,
+        isSnapshotLive: true,
+        orderSource: 'social_live_trades',
+        analyticsSource: 'social_live_trades',
+        shareSource: 'social_live_trades',
+      }),
+    );
+  });
+});
+
 describe('SocialV1View post-trade Quick Buy reopen', () => {
   const target: QuickBuyTarget = {
     tokenAddress: '0x7fc66500c84a76ad7e9c93437bfc5ac33e2ddae9',
