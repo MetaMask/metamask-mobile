@@ -1022,6 +1022,10 @@ export const useAssetBalances = (
             currency: 'USD',
           });
           rawFiatNumber = musdBalance;
+          balanceFormatted = formatCardTokenBalance(
+            musdBalance,
+            token.displaySymbol ?? token.symbol,
+          );
         }
       }
 

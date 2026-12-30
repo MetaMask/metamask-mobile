@@ -1759,6 +1759,21 @@ describe('useAssetBalances', () => {
       expect(balanceInfo?.balanceFiat).toBe('$100.00');
     });
 
+    it('names the balance mUSD instead of the raw vault token', () => {
+      setExchangeRate('1020000');
+      setupSelectorMock({});
+      const vaultToken = {
+        ...mockMoneyAccountToken,
+        symbol: 'VEDA',
+        displaySymbol: 'mUSD',
+      };
+
+      const { result } = renderHook(() => useAssetBalances([vaultToken]));
+
+      const [balanceInfo] = [...result.current.values()];
+      expect(balanceInfo.balanceFormatted).toBe('102.000000 mUSD');
+    });
+
     it('falls back to the raw share balance (1:1 USD) when the vault exchange rate is unavailable', () => {
       // No exchange rate → vmUSD shares are shown 1:1 as USD (no worse than
       // today, and correct once the rate loads).

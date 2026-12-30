@@ -68,22 +68,25 @@ describe('getCardTransactionHeroToken', () => {
     expect(result.isMoneyAccount).toBe(true);
   });
 
-  it('returns mUSD for veda funding currency', () => {
-    const result = getCardTransactionHeroToken(
-      createTransaction({
-        fundingSources: [
-          {
-            currency: 'veda',
-            walletAddress: '0xabc',
-            chainId: 'eip155:143',
-          },
-        ],
-      }),
-    );
+  it.each(['veda', 'PVMUSD', 'vmUSD'])(
+    'returns mUSD for %s funding currency',
+    (currency) => {
+      const result = getCardTransactionHeroToken(
+        createTransaction({
+          fundingSources: [
+            {
+              currency,
+              walletAddress: '0xabc',
+              chainId: 'eip155:143',
+            },
+          ],
+        }),
+      );
 
-    expect(result.symbol).toBe(MONEY_ACCOUNT_DISPLAY_SYMBOL);
-    expect(result.isMoneyAccount).toBe(true);
-  });
+      expect(result.symbol).toBe(MONEY_ACCOUNT_DISPLAY_SYMBOL);
+      expect(result.isMoneyAccount).toBe(true);
+    },
+  );
 
   it('returns the resolved funding token when currency is present', () => {
     const result = getCardTransactionHeroToken(
