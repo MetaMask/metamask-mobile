@@ -229,6 +229,8 @@ builds:
       <<: *public_envs
       METAMASK_ENVIRONMENT: 'rc'
       METAMASK_BUILD_TYPE: 'main'
+      # TEMP (Lighter RC test branch): ships the Lighter signer, mirrors main-exp.
+      MM_PERPS_LIGHTER_PROVIDER_ENABLED: 'true'
 
   # BrowserStack performance builds — seedless onboarding (E2E_MOCK_OAUTH baked in)
   # IS_PERFORMANCE_TEST suppresses E2E startup overhead (ReadOnlyNetworkStore, command
