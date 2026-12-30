@@ -45,6 +45,7 @@ import {
   isMoneyAccountDelegatedForCard,
   isAnyMoneyAccountDelegatedForCard,
 } from '../core/Engine/controllers/card-controller/utils/moneyAccountCardToken';
+import { selectMoneyAccountPremiumVaultConfig } from './featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from './moneyAccountController';
 import { selectRemoteFeatureFlags } from './featureFlagController';
 import {
@@ -585,21 +586,47 @@ export const selectCardDelegationToken = createSelector(
  * CTA and by `useMoneyAccountCardLinkage` to make `canLink` fail closed
  * for already-delegated users.
  */
+const selectPremiumMoneyAccountToken = (
+  state: RootState,
+): { address: string; caipChainId: CaipChainId } | undefined => {
+  const vault = selectMoneyAccountPremiumVaultConfig(state);
+  if (!vault?.boringVault || !vault.chainId) {
+    return undefined;
+  }
+  try {
+    return {
+      address: vault.boringVault,
+      caipChainId: `eip155:${BigInt(vault.chainId).toString()}` as CaipChainId,
+    };
+  } catch {
+    return undefined;
+  }
+};
+
 export const selectIsMoneyAccountDelegatedForCard = createSelector(
   selectCardFundingTokens,
   selectPrimaryMoneyAccount,
   selectMoneyAccountVedaTokenConfig,
-  (fundingTokens, primaryMoneyAccount, vedaConfig): boolean =>
+  selectPremiumMoneyAccountToken,
+  (fundingTokens, primaryMoneyAccount, vedaConfig, premiumToken): boolean =>
     isMoneyAccountDelegatedForCard({
       fundingTokens,
       moneyAccountAddress: primaryMoneyAccount?.address,
       vedaConfig,
+      premiumTokenAddress: premiumToken?.address,
+      premiumCaipChainId: premiumToken?.caipChainId,
     }),
 );
 
 export const selectIsAnyMoneyAccountDelegatedForCard = createSelector(
   selectCardFundingTokens,
   selectMoneyAccountVedaTokenConfig,
-  (fundingTokens, vedaConfig): boolean =>
-    isAnyMoneyAccountDelegatedForCard({ fundingTokens, vedaConfig }),
+  selectPremiumMoneyAccountToken,
+  (fundingTokens, vedaConfig, premiumToken): boolean =>
+    isAnyMoneyAccountDelegatedForCard({
+      fundingTokens,
+      vedaConfig,
+      premiumTokenAddress: premiumToken?.address,
+      premiumCaipChainId: premiumToken?.caipChainId,
+    }),
 );
