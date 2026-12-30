@@ -31,6 +31,12 @@ function getSolanaTestDappBaseUrl(
 }
 
 const DAPP_LOAD_TIMEOUT_MS = 30_000;
+/**
+ * First CDP probe before re-driving URL-bar navigation. Failure screenshots
+ * for the Solana load timeout show the fixture health-check (or a prior BTC
+ * tab) still loaded — a single URL-bar submit can miss under session reuse.
+ */
+const DAPP_LOAD_FIRST_PROBE_MS = 12_000;
 const CONNECT_TIMEOUT_MS = 30_000;
 /**
  * Refresh reconnect budget — align with Bitcoin open-modal (2×30s) so multiple
@@ -83,9 +89,23 @@ class SolanaTestDApp {
     await loginToAppPlaywright({ scenarioType: 'e2e' });
     await navigateToBrowserView();
     await dismissPushNotificationExistingUserSheet();
-    await BrowserView.tapUrlInputBox();
-    await BrowserView.navigateToURL(getSolanaTestDappBaseUrl());
-    await this.waitForDappLoaded();
+    // Android: close stale WebView tabs before the Solana URL (same opt-in as
+    // TestSnaps). Then waitForDappLoaded may re-drive the URL bar once.
+    await this.navigateToDappInBrowser({ closeAllTabsIfOpen: true });
+    await this.waitForDappLoaded(DAPP_LOAD_TIMEOUT_MS, {
+      allowUrlRenavigate: true,
+    });
+  }
+
+  private async navigateToDappInBrowser(
+    options: { closeAllTabsIfOpen?: boolean } = {},
+  ): Promise<void> {
+    if (!options.closeAllTabsIfOpen) {
+      await BrowserView.tapUrlInputBox();
+    }
+    await BrowserView.navigateToURL(getSolanaTestDappBaseUrl(), {
+      closeAllTabsIfOpen: options.closeAllTabsIfOpen,
+    });
   }
 
   private async evaluate<T>(expression: string): Promise<T | null> {
@@ -95,18 +115,43 @@ class SolanaTestDApp {
     );
   }
 
-  /** Waits until the dapp header has rendered (connection status is readable). */
-  private async waitForDappLoaded(
-    timeoutMs = DAPP_LOAD_TIMEOUT_MS,
-  ): Promise<void> {
+  /** True when the Solana dapp header connection status is readable via CDP. */
+  private async isDappHeaderReadable(timeoutMs: number): Promise<boolean> {
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
-      const text = await this.evaluate<string>(
-        `document.querySelector(${JSON.stringify(sel(header.connectionStatus))})?.textContent?.trim() || null`,
-      ).catch(() => null);
-      if (text) return;
-      await wait(POLL_MS);
+      const text = await this.getConnectionStatus();
+      if (text) return true;
+      await wait(Math.min(POLL_MS, Math.max(0, deadline - Date.now())));
     }
+    return false;
+  }
+
+  /**
+   * Waits until the dapp header has rendered (connection status is readable).
+   * When `allowUrlRenavigate` is set (setup path only), re-drives URL-bar
+   * navigation once after the first probe misses — reload/reconnect callers
+   * keep a pure CDP wait so short budgets are not spent on a second navigate.
+   */
+  private async waitForDappLoaded(
+    timeoutMs = DAPP_LOAD_TIMEOUT_MS,
+    options: { allowUrlRenavigate?: boolean } = {},
+  ): Promise<void> {
+    const deadline = Date.now() + timeoutMs;
+    const firstProbeMs = Math.min(DAPP_LOAD_FIRST_PROBE_MS, timeoutMs);
+    if (await this.isDappHeaderReadable(firstProbeMs)) {
+      return;
+    }
+
+    if (options.allowUrlRenavigate) {
+      ChromeCdpHelpers.resetMetaMaskWebViewCache();
+      await this.navigateToDappInBrowser({ closeAllTabsIfOpen: false });
+    }
+
+    const remaining = Math.max(0, deadline - Date.now());
+    if (remaining > 0 && (await this.isDappHeaderReadable(remaining))) {
+      return;
+    }
+
     throw new Error(
       `Timed out waiting for Solana test dapp to load within ${timeoutMs}ms`,
     );
