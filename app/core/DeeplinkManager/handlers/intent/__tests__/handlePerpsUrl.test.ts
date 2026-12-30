@@ -745,7 +745,6 @@ describe('handlePerpsUrl', () => {
 
       expect(mockGetMarkets).toHaveBeenCalledWith({
         standalone: true,
-        useTerminalApi: true,
       });
       expect(getNavigatedMarket().symbol).toBe('kPEPE');
     });

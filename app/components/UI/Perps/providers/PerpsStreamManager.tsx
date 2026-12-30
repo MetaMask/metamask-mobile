@@ -1266,9 +1266,7 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
     // Start market fetch in background (non-blocking)
     // We need the symbols to register subscribers, but we can return immediately
     controller
-      .getMarkets({
-        useTerminalApi: true,
-      })
+      .getMarkets()
       .then((markets) => {
         // If this promise is from a stale cycle, don't set up subscription
         // This prevents leaks when prewarm is called multiple times rapidly
@@ -3123,7 +3121,6 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
         const preFetchNetworkKey = sourceKey;
 
         const data = await controller.getMarketDataWithPrices({
-          useTerminalApi: true,
           standalone: true,
         });
         const fetchTime = Date.now() - fetchStartTime;

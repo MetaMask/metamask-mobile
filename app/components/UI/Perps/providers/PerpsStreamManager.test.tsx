@@ -3020,7 +3020,7 @@ describe('PerpsStreamManager', () => {
       unsubscribe();
     });
 
-    it('passes useTerminalApi: true to getMarketDataWithPrices', async () => {
+    it('requests standalone market data from getMarketDataWithPrices', async () => {
       const callback = jest.fn();
 
       const unsubscribe = testStreamManager.marketData.subscribe({
@@ -3030,7 +3030,6 @@ describe('PerpsStreamManager', () => {
 
       await waitFor(() => {
         expect(mockGetMarketDataWithPrices).toHaveBeenCalledWith({
-          useTerminalApi: true,
           standalone: true,
         });
       });
@@ -3038,7 +3037,7 @@ describe('PerpsStreamManager', () => {
       unsubscribe();
     });
 
-    it('passes useTerminalApi: true to getMarkets during prewarm', async () => {
+    it('calls getMarkets without params during prewarm', async () => {
       await testStreamManager.prices.prewarm();
 
       const mockController = (
@@ -3047,9 +3046,7 @@ describe('PerpsStreamManager', () => {
         }
       ).PerpsController;
       await waitFor(() => {
-        expect(mockController.getMarkets).toHaveBeenCalledWith({
-          useTerminalApi: true,
-        });
+        expect(mockController.getMarkets).toHaveBeenCalledWith();
       });
     });
 
@@ -3458,9 +3455,9 @@ describe('PerpsStreamManager', () => {
       await waitFor(() => {
         expect(mockGetMarketDataWithPrices).toHaveBeenCalledTimes(1);
       });
-      expect(mockGetMarketDataWithPrices).toHaveBeenCalledWith(
-        expect.objectContaining({ useTerminalApi: true }),
-      );
+      expect(mockGetMarketDataWithPrices).toHaveBeenCalledWith({
+        standalone: true,
+      });
 
       await waitFor(() => {
         expect(callback).toHaveBeenCalledWith(mockMarketData);
@@ -3511,7 +3508,6 @@ describe('PerpsStreamManager', () => {
       await waitFor(() => {
         expect(mockGetMarketDataWithPrices).toHaveBeenCalledWith({
           standalone: true,
-          useTerminalApi: true,
         });
         expect(callback).toHaveBeenCalledWith(mockMarketData);
       });
@@ -3597,7 +3593,6 @@ describe('PerpsStreamManager', () => {
 
       expect(mockGetMarketDataWithPrices).toHaveBeenCalledWith({
         standalone: true,
-        useTerminalApi: true,
       });
       unsubscribe();
     });
