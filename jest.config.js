@@ -273,6 +273,7 @@ const config = {
     '.*/e2e/selectors/',
     '.*\\.integration\\.test\\.(ts|tsx)$',
     '.*\\.view\\.test\\.(ts|tsx)$',
+    '.*\\.property\\.test\\.(ts|tsx)$',
   ],
   coverageReporters: ['text-summary', 'lcov'],
   coverageDirectory: '<rootDir>/tests/coverage',
