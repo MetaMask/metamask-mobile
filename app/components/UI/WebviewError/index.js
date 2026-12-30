@@ -1,7 +1,7 @@
 import React, { PureComponent } from 'react';
 import PropTypes from 'prop-types';
 import { Image, StyleSheet, View, Text } from 'react-native';
-import StyledButton from '../StyledButton';
+import { Button, ButtonVariant } from '@metamask/design-system-react-native';
 import { strings } from '../../../../locales/i18n';
 import { fontStyles } from '../../../styles/common';
 import { ThemeContext, mockTheme } from '../../../util/theme';
@@ -115,9 +115,13 @@ export default class WebviewError extends PureComponent {
           style={styles.buttonWrapper}
           testID={WebviewErrorSelectorsIDs.RETURN_BUTTON}
         >
-          <StyledButton type={'confirm'} onPress={this.returnHome}>
+          <Button
+            variant={ButtonVariant.Primary}
+            isFullWidth
+            onPress={this.returnHome}
+          >
             {strings('webview_error.return_home')}
-          </StyledButton>
+          </Button>
         </View>
       </View>
     ) : null;

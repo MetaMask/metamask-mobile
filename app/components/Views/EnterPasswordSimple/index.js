@@ -1,21 +1,14 @@
 import React, { PureComponent } from 'react';
 import PropTypes from 'prop-types';
-import {
-  ActivityIndicator,
-  Alert,
-  Text,
-  View,
-  TextInput,
-  StyleSheet,
-} from 'react-native';
+import { Alert, Text, View, TextInput, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import {
+  Button,
+  ButtonVariant,
   HeaderStandard,
   TextColor,
 } from '@metamask/design-system-react-native';
-import StyledButton from '../../UI/StyledButton';
-
 import { baseStyles, fontStyles } from '../../../styles/common';
 import { strings } from '../../../../locales/i18n';
 import { passwordRequirementsMet } from '../../../util/password';
@@ -138,25 +131,20 @@ export default class EnterPasswordSimple extends PureComponent {
                 />
               </View>
               <View style={styles.ctaWrapper}>
-                <StyledButton
-                  type={'blue'}
-                  onPress={this.onPressConfirm}
-                  disabled={
+                <Button
+                  variant={ButtonVariant.Primary}
+                  isFullWidth
+                  isLoading={this.state.loading}
+                  isDisabled={
                     !(
                       this.state.password !== '' ||
                       !passwordRequirementsMet(this.state.password)
                     )
                   }
+                  onPress={this.onPressConfirm}
                 >
-                  {this.state.loading ? (
-                    <ActivityIndicator
-                      size="small"
-                      color={colors.primary.inverse}
-                    />
-                  ) : (
-                    strings('enter_password.confirm_button')
-                  )}
-                </StyledButton>
+                  {strings('enter_password.confirm_button')}
+                </Button>
               </View>
             </View>
           </KeyboardAwareScrollView>
