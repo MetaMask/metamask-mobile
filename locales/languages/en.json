@@ -1261,6 +1261,19 @@
       "error": "We couldn't load your saved accounts.",
       "retry": "Try again"
     },
+    "amount": {
+      "title": "Withdraw",
+      "available": "{{amount}} mUSD available",
+      "over_balance": "More than your available balance",
+      "too_low": "This amount is below the minimum",
+      "load_failed": "We couldn't load your withdrawal details. Try again.",
+      "switch_to": "Enter the amount in {{currency}}",
+      "to": "To",
+      "choose_account": "Choose an account",
+      "withdraw_to": "Withdraw to",
+      "continue": "Continue",
+      "retry": "Try again"
+    },
     "add_us_account": {
       "title": {
         "own": "Add bank account",

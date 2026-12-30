@@ -1,6 +1,7 @@
 import '../mocks';
 import React from 'react';
 import { Pressable, Text } from 'react-native';
+import { fireEvent } from '@testing-library/react-native';
 import {
   useNavigation,
   useNavigationState,
@@ -12,7 +13,9 @@ import type {
   NeoBankAbilityStatus,
   WithdrawalAccount,
 } from '@metamask/ramps-controller';
+import { strings } from '../../../locales/i18n';
 import Routes from '../../../app/constants/navigation/Routes';
+import { BankWithdrawAddUsAccountTestIds } from '../../../app/components/UI/Ramp/Views/BankWithdraw/BankWithdrawAddUsAccount.testIds';
 import BankWithdrawNavigator from '../../../app/components/UI/Ramp/Views/BankWithdraw/BankWithdrawNavigator';
 import BankWithdrawPlaceholder from '../../../app/components/UI/Ramp/Views/BankWithdraw/BankWithdrawPlaceholder';
 import BankWithdrawUnavailableSheet from '../../../app/components/UI/Ramp/Views/BankWithdraw/BankWithdrawUnavailableSheet';
@@ -229,7 +232,7 @@ export const BankWithdrawStepsTestIds = {
  */
 const renderBankWithdrawStep = (
   screen: string,
-  recipient: BankWithdrawRecipient,
+  params: { recipient: BankWithdrawRecipient } | { accountId: string },
   withdraw?: Parameters<typeof loadedWithdrawState>[0],
 ): ReturnType<typeof renderScreenWithRoutes> => {
   const Host = (): React.JSX.Element => {
@@ -244,7 +247,7 @@ const renderBankWithdrawStep = (
           onPress={() =>
             navigation.navigate(Routes.RAMP.BANK_WITHDRAW, {
               screen,
-              params: { recipient },
+              params,
             })
           }
         />
@@ -286,7 +289,7 @@ const renderBankWithdrawStep = (
 /** The add US account form in the withdraw stack. */
 export const renderBankWithdrawAddUsAccount = (
   recipient: BankWithdrawRecipient,
-) => renderBankWithdrawStep(BankWithdrawRoutes.ADD_US_ACCOUNT, recipient);
+) => renderBankWithdrawStep(BankWithdrawRoutes.ADD_US_ACCOUNT, { recipient });
 
 /** The saved accounts list in the withdraw stack. */
 export const renderBankWithdrawAccounts = ({
@@ -295,4 +298,44 @@ export const renderBankWithdrawAccounts = ({
 }: {
   recipient: BankWithdrawRecipient;
   withdraw: Parameters<typeof loadedWithdrawState>[0];
-}) => renderBankWithdrawStep(BankWithdrawRoutes.ACCOUNTS, recipient, withdraw);
+}) =>
+  renderBankWithdrawStep(BankWithdrawRoutes.ACCOUNTS, { recipient }, withdraw);
+
+/** The amount step in the withdraw stack, for one of the saved accounts. */
+export const renderBankWithdrawAmount = ({
+  accountId,
+  withdraw,
+}: {
+  accountId: string;
+  withdraw: Parameters<typeof loadedWithdrawState>[0];
+}) =>
+  renderBankWithdrawStep(BankWithdrawRoutes.AMOUNT, { accountId }, withdraw);
+
+/** Fills everything in the open add US account form but the holder's name. */
+export const fillUsBankAndAddress = async (
+  view: ReturnType<typeof renderScreenWithRoutes>,
+) => {
+  const text = (key: string) => strings(`bank_withdraw.add_us_account.${key}`);
+  const fields = {
+    street: '2 Main St',
+    city: 'Oakland',
+    postalCode: '94607',
+    routingNumber: '026009593',
+    accountNumber: '4430087390',
+    bankName: 'Bank of America',
+  };
+  for (const [field, value] of Object.entries(fields)) {
+    fireEvent.changeText(view.getByLabelText(text(`labels.${field}`)), value);
+  }
+  fireEvent.press(
+    view.getByTestId(BankWithdrawAddUsAccountTestIds.field('state')),
+  );
+  fireEvent.changeText(
+    await view.findByPlaceholderText(
+      strings('deposit.option_selector_modal.search'),
+    ),
+    'New York',
+  );
+  fireEvent.press(await view.findByText('New York'));
+  await view.findByLabelText(`${text('labels.state')}, New York`);
+};
