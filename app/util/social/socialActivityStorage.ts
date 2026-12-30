@@ -26,6 +26,7 @@ const SOCIAL_TRADE_SOURCES = new Set<string>([
   'profile_position',
   'leaderboard',
   'trader_feed',
+  'token_details_feed',
   'social_trending',
   'social_following',
   'social_live_trades',
