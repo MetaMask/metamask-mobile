@@ -143,15 +143,15 @@ const BankWithdrawAddUsAccount = () => {
       if (!isMountedRef.current) {
         return;
       }
+      const steps = navigation.getState().routes.map(({ name }) => name);
       if (ready) {
         // Back to the amount the form was opened from, if any.
         navigation.popTo(BankWithdrawRoutes.AMOUNT, {
           accountId: account.id,
         });
       } else if (
-        navigation
-          .getState()
-          .routes.some(({ name }) => name === BankWithdrawRoutes.AMOUNT)
+        steps.lastIndexOf(BankWithdrawRoutes.AMOUNT) >
+        steps.lastIndexOf(BankWithdrawRoutes.ACCOUNTS)
       ) {
         // Over the amount, which going back to an earlier list would lose.
         navigation.replace(BankWithdrawRoutes.ACCOUNTS, { recipient });

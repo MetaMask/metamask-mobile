@@ -23,7 +23,7 @@ interface TypedAmount {
 }
 
 const readRate = (rate: string | undefined): BigNumber | undefined => {
-  const parsed = new BigNumber(rate ?? NaN);
+  const parsed = new BigNumber(rate ?? Number.NaN);
   return parsed.isFinite() && parsed.gt(0) ? parsed : undefined;
 };
 

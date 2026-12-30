@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -8,17 +7,15 @@ import { useSelector } from 'react-redux';
 import {
   Box,
   BoxAlignItems,
-  BoxFlexDirection,
   BoxJustifyContent,
   Button,
+  ButtonBase,
+  ButtonBaseSize,
   ButtonSize,
   ButtonVariant,
   FontFamily,
   FontWeight,
-  Icon,
-  IconColor,
   IconName,
-  IconSize,
   Text,
   TextColor,
   TextVariant,
@@ -41,8 +38,8 @@ import useCurrency from '../../../../Base/Keypad/useCurrency';
 import { formatAmountWithLocaleSeparators } from '../../../Bridge/utils/formatAmountWithLocaleSeparators';
 import useMoneyAccountBalance from '../../../Money/hooks/useMoneyAccountBalance';
 import { moneyFormatFiat } from '../../../Money/utils/moneyFormatFiat';
-import { describeAccount } from './BankWithdrawAccountRow';
 import { BankWithdrawAmountTestIds } from './BankWithdrawAmount.testIds';
+import BankWithdrawToRow from './BankWithdrawToRow';
 import {
   BANK_WITHDRAW_ACCOUNT_SELECTOR,
   type BankWithdrawAccountParams,
@@ -84,6 +81,89 @@ const useSelectedAccount = (accountId: string) => {
     recipient,
   }).some(({ status }) => status === 'ready');
   return { account, recipient, isReady } as const;
+};
+
+/** How the typed amount is drawn, and read by a screen reader. */
+const getAmountDisplay = ({
+  value,
+  isMusdEntry,
+  symbol,
+}: {
+  value: string;
+  isMusdEntry: boolean;
+  symbol: string;
+}) => {
+  const typedAmount = formatAmountWithLocaleSeparators(value, '.');
+  if (isMusdEntry) {
+    return {
+      prefix: '',
+      typedAmount,
+      spokenAmount: `${typedAmount} ${MUSD}`,
+      // The token name is drawn smaller than the digits.
+      fontSize: getFontSizeForInputLength(typedAmount.length + 3),
+    };
+  }
+  const spokenAmount = `${symbol}${typedAmount}`;
+  return {
+    prefix: symbol,
+    typedAmount,
+    spokenAmount,
+    fontSize: getFontSizeForInputLength(spokenAmount.length),
+  };
+};
+
+interface ConversionProps {
+  value: string;
+  isMusdEntry: boolean;
+  musd: BigNumber | undefined;
+  rate: string | undefined;
+  currency: string;
+}
+
+/** The typed amount in the other currency, once its rate is known. */
+const getConversion = ({
+  value,
+  isMusdEntry,
+  musd,
+  rate,
+  currency,
+}: ConversionProps): string | undefined => {
+  if (!isMusdEntry) {
+    return musd?.isFinite() ? `≈ ${formatMusd(musd)} ${MUSD}` : undefined;
+  }
+  const typed = new BigNumber(value);
+  const fiat = typed.isZero() ? typed : typed.times(rate ?? Number.NaN);
+  return fiat.isFinite() ? `≈ ${moneyFormatFiat(fiat, currency)}` : undefined;
+};
+
+/** Shows the amount in the other currency, and switches to typing in it. */
+const CurrencySwitch = ({
+  onPress,
+  ...amount
+}: ConversionProps & { onPress: () => void }) => {
+  const conversion = getConversion(amount);
+  if (!conversion) {
+    return <Skeleton width={96} height={20} className="rounded" />;
+  }
+  return (
+    <ButtonBase
+      size={ButtonBaseSize.Md}
+      onPress={onPress}
+      hitSlop={12}
+      accessibilityHint={text('switch_to', {
+        currency: amount.isMusdEntry ? amount.currency : MUSD,
+      })}
+      endIconName={IconName.SwapVertical}
+      textProps={{
+        color: TextColor.TextAlternative,
+        fontWeight: FontWeight.Regular,
+      }}
+      className="h-auto self-center rounded-none bg-transparent px-0"
+      testID={BankWithdrawAmountTestIds.SWITCH_CURRENCY}
+    >
+      {conversion}
+    </ButtonBase>
+  );
 };
 
 /** How much to withdraw, and to which saved account. */
@@ -178,46 +258,16 @@ const BankWithdrawAmount = () => {
   };
 
   const isAnimated = getHardwareTier() !== 'LOW';
-  const typedAmount = formatAmountWithLocaleSeparators(value, '.');
-  const prefix = isMusdEntry ? '' : (symbol ?? '');
-  const fontSize = getFontSizeForInputLength(
-    prefix.length + typedAmount.length + (isMusdEntry ? 3 : 0),
-  );
+  const { prefix, typedAmount, spokenAmount, fontSize } = getAmountDisplay({
+    value,
+    isMusdEntry,
+    symbol: symbol ?? '',
+  });
   const getAmountColor = () => {
     if (problem) {
       return TextColor.ErrorDefault;
     }
     return isEmpty ? TextColor.TextMuted : TextColor.TextDefault;
-  };
-
-  const renderConversion = () => {
-    const amount = isMusdEntry
-      ? new BigNumber(value).times(isEmpty ? 0 : (rate ?? NaN))
-      : musd;
-    if (!amount?.isFinite()) {
-      return <Skeleton width={96} height={20} className="rounded" />;
-    }
-    const conversion = isMusdEntry
-      ? `≈ ${moneyFormatFiat(amount, currency)}`
-      : `≈ ${formatMusd(amount)} ${MUSD}`;
-    return (
-      <Pressable
-        onPress={handleSwitchCurrency}
-        hitSlop={12}
-        accessibilityRole="button"
-        accessibilityLabel={conversion}
-        accessibilityHint={text('switch_to', {
-          currency: isMusdEntry ? currency : MUSD,
-        })}
-        style={tw.style('flex-row items-center gap-1')}
-        testID={BankWithdrawAmountTestIds.SWITCH_CURRENCY}
-      >
-        <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
-          {conversion}
-        </Text>
-        <Icon name={IconName.SwapVertical} size={IconSize.Sm} />
-      </Pressable>
-    );
   };
 
   const renderDetails = () => {
@@ -235,7 +285,14 @@ const BankWithdrawAmount = () => {
     }
     return (
       <>
-        {renderConversion()}
+        <CurrencySwitch
+          value={value}
+          isMusdEntry={isMusdEntry}
+          musd={musd}
+          rate={rate}
+          currency={currency}
+          onPress={handleSwitchCurrency}
+        />
         {balance ? (
           <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
             {text('available', { amount: formatMusd(balance) })}
@@ -272,7 +329,7 @@ const BankWithdrawAmount = () => {
         <AnimatedAmountDisplay
           animated={isAnimated}
           cursor={{ animated: isAnimated }}
-          accessibilityLabel={`${prefix}${typedAmount}${isMusdEntry ? ` ${MUSD}` : ''}`}
+          accessibilityLabel={spokenAmount}
           color={getAmountColor()}
           fontFamily={FontFamily.Hero}
           fontWeight={FontWeight.Regular}
@@ -300,50 +357,11 @@ const BankWithdrawAmount = () => {
           {renderDetails()}
         </Box>
       </Box>
-      <Pressable
+      <BankWithdrawToRow
+        account={selected?.account}
         onPress={handleSelectAccount}
-        accessibilityRole="button"
-        accessibilityLabel={`${text('to')}, ${
-          selected
-            ? describeAccount(selected.account).spoken
-            : text('choose_account')
-        }`}
-        style={tw.style('px-4 py-4')}
         testID={BankWithdrawAmountTestIds.ACCOUNT_ROW}
-      >
-        <Box
-          flexDirection={BoxFlexDirection.Row}
-          alignItems={BoxAlignItems.Center}
-          justifyContent={BoxJustifyContent.Between}
-          gap={4}
-        >
-          <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
-            {text('to')}
-          </Text>
-          <Box
-            flexDirection={BoxFlexDirection.Row}
-            alignItems={BoxAlignItems.Center}
-            gap={2}
-            className="shrink"
-          >
-            <Text
-              variant={TextVariant.BodyMd}
-              fontWeight={FontWeight.Medium}
-              numberOfLines={1}
-              className="shrink"
-            >
-              {selected
-                ? describeAccount(selected.account).summary
-                : text('choose_account')}
-            </Text>
-            <Icon
-              name={IconName.ArrowDown}
-              size={IconSize.Sm}
-              color={IconColor.IconAlternative}
-            />
-          </Box>
-        </Box>
-      </Pressable>
+      />
       <Box className="px-4 pb-4" gap={3}>
         {hasLoadFailed ? (
           <Button

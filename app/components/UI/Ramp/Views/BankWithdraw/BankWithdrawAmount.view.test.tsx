@@ -238,12 +238,7 @@ describeForPlatforms('BankWithdrawAmount', () => {
   });
 
   it('does not ask for a quote before the balance is known', async () => {
-    let answer: (value: unknown) => void = () => undefined;
-    getBalance.mockReturnValue(
-      new Promise((resolve) => {
-        answer = resolve;
-      }),
-    );
+    getBalance.mockReturnValue(new Promise(() => undefined));
     const view = await openAmount('checking');
     type(view, '3000');
     await view.findByText('≈ 3,000.00 mUSD');
@@ -258,6 +253,18 @@ describeForPlatforms('BankWithdrawAmount', () => {
         { timeout: 1000 },
       ),
     ).rejects.toThrow();
+  });
+
+  it('refuses an amount typed before a smaller balance loads', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    getBalance.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const view = await openAmount('checking');
+    type(view, '3000');
+    await view.findByText('≈ 3,000.00 mUSD');
 
     await act(async () =>
       answer({
@@ -268,6 +275,7 @@ describeForPlatforms('BankWithdrawAmount', () => {
         usedFallback: false,
       }),
     );
+
     expect(await view.findByText(text('over_balance'))).toBeOnTheScreen();
   });
 
@@ -406,6 +414,31 @@ describeForPlatforms('BankWithdrawAmount', () => {
     });
 
     fireEvent.press(await view.findByTestId(momRow));
+
+    await expectStep(view, BankWithdrawRoutes.AMOUNT, { accountId: 'mom' });
+    expectAmount(view, '$20');
+  });
+
+  it('shows the accounts list once after adding two accounts that are still processing', async () => {
+    engineContext.RampsController.addUsBankWithdrawalAccount = jest
+      .fn()
+      .mockResolvedValue({ ready: false, account: { id: 'new-account' } });
+    const view = await openAmount('mom');
+    type(view, '20');
+    fireEvent.press(view.getByTestId(TestIds.ACCOUNT_ROW));
+    fireEvent.press(await view.findByTestId(SheetTestIds.ADD_ROW));
+    await fillAndSubmitAccount(view);
+    fireEvent.press(
+      await view.findByTestId(BankWithdrawAccountsTestIds.ADD_ROW),
+    );
+    await fillAndSubmitAccount(view);
+    await expectStep(view, BankWithdrawRoutes.ACCOUNTS, {
+      recipient: 'someone_else',
+    });
+
+    fireEvent.press(
+      await view.findByTestId(BankWithdrawAccountsTestIds.BACK_BUTTON),
+    );
 
     await expectStep(view, BankWithdrawRoutes.AMOUNT, { accountId: 'mom' });
     expectAmount(view, '$20');
