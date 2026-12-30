@@ -54,6 +54,7 @@ import {
   selectCardHomeDataStatus,
   selectCardRedemptionDestinationIsMoneyAccount,
   selectIsCardResidencyBlocked,
+  selectMoneyAccountPremiumTokenConfig,
   selectMoneyAccountVedaTokenConfig,
   selectCardActiveProviderId,
   selectCardSelectedCountry,
@@ -70,6 +71,7 @@ import {
 import {
   CardStatus,
   FundingAssetStatus,
+  type CardFundingAsset,
   CardProviderIds,
   type CardAction,
   type CardAlert,
@@ -209,6 +211,7 @@ const CardHome = () => {
   const userLocation = useSelector(selectCardUserLocation);
   const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
   const vedaConfig = useSelector(selectMoneyAccountVedaTokenConfig);
+  const premiumConfig = useSelector(selectMoneyAccountPremiumTokenConfig);
   const { data: registrationSettings } = useRegistrationSettings();
   const privacyMode = useSelector(selectPrivacyMode);
   const isMetalCardCheckoutEnabled = useSelector(
@@ -834,6 +837,18 @@ const CardHome = () => {
     if (!canUnlinkMoneyAccount) return undefined;
 
     const primary = data?.primaryFundingAsset;
+    const isMoneyAsset = (asset: CardFundingAsset) =>
+      isMoneyAccountVaultSymbol(asset.symbol) ||
+      isMoneyAccountEntry(
+        {
+          address: asset.address,
+          stagingTokenAddress: asset.stagingTokenAddress,
+          caipChainId: asset.chainId,
+          symbol: asset.symbol,
+        },
+        vedaConfig,
+        premiumConfig,
+      );
     const fallback = data?.fundingAssets.find((asset) => {
       const isDelegated =
         asset.status === FundingAssetStatus.Active ||
@@ -843,8 +858,7 @@ const CardHome = () => {
       // The other vault token of this Money Account goes with it.
       const isSameMoneyAccount =
         asset.walletAddress?.toLowerCase() ===
-          primary?.walletAddress?.toLowerCase() &&
-        isMoneyAccountVaultSymbol(asset.symbol);
+          primary?.walletAddress?.toLowerCase() && isMoneyAsset(asset);
       if (isSameMoneyAccount) return false;
 
       return (
@@ -856,21 +870,14 @@ const CardHome = () => {
 
     if (!fallback) return undefined;
 
-    return isMoneyAccountEntry(
-      {
-        address: fallback.address,
-        stagingTokenAddress: fallback.stagingTokenAddress,
-        caipChainId: fallback.chainId,
-        symbol: fallback.symbol,
-      },
-      vedaConfig,
-    )
+    return isMoneyAsset(fallback)
       ? strings('money.metamask_card.unlink_card_sheet_another_money_account')
       : fallback.symbol;
   }, [
     canUnlinkMoneyAccount,
     data?.fundingAssets,
     data?.primaryFundingAsset,
+    premiumConfig,
     vedaConfig,
   ]);
 
