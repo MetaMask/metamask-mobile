@@ -414,15 +414,21 @@ jest.mock('../../../../../core/Engine', () => ({
   },
 }));
 
-jest.mock('../../utils/moneyFormatFiat', () => ({
-  DUST_THRESHOLD: 0.01,
-  moneySafeTokenFiatCurrency: jest.fn(
-    (token: { fiat?: { currency?: string } } | null | undefined) =>
-      token?.fiat?.currency ?? 'usd',
-  ),
-  moneyFormatFiat: jest.fn(() => '$0.12'),
-  moneyFormatUsd: jest.fn(() => '$0.12'),
-}));
+jest.mock('../../utils/moneyFormatFiat', () => {
+  const actual = jest.requireActual('../../utils/moneyFormatFiat');
+  return {
+    DUST_THRESHOLD: 0.01,
+    moneySafeTokenFiatCurrency: jest.fn(
+      (token: { fiat?: { currency?: string } } | null | undefined) =>
+        token?.fiat?.currency ?? 'usd',
+    ),
+    moneyFormatFiat: jest.fn(() => '$0.12'),
+    moneyFormatUsd: jest.fn(() => '$0.12'),
+    // Keep the real formatter so card balance text reflects the amount.
+    floorFiatForDisplay: actual.floorFiatForDisplay,
+    moneyFormatUsdBalance: actual.moneyFormatUsdBalance,
+  };
+});
 
 jest.mock('../../../../../selectors/cardController', () => ({
   ...jest.createMockFromModule<

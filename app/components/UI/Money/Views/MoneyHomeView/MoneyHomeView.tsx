@@ -109,7 +109,12 @@ import { MONEY_BALANCE_POLL_DEADLINE } from '../../utils/moneyPolling';
 import useMoneyVaultState from '../../hooks/useMoneyVaultState';
 import { MoneyVaultStatus } from '../../utils/moneyVaultState';
 import useMoneyAccountInfo from '../../hooks/useMoneyAccountInfo';
-import { moneyFormatUsd, DUST_THRESHOLD } from '../../utils/moneyFormatFiat';
+import {
+  floorFiatForDisplay,
+  moneyFormatUsd,
+  moneyFormatUsdBalance,
+  DUST_THRESHOLD,
+} from '../../utils/moneyFormatFiat';
 import { convertSelectedFiatToUsd } from '../../utils/moneyActivityFiat';
 import { TOKEN_BALANCE_LOADING } from '../../../Tokens/constants';
 import { selectCurrencyRates } from '../../../../../selectors/currencyRateController';
@@ -1406,7 +1411,7 @@ const MoneyHomeView = () => {
     }
     return usd === undefined || Number.isNaN(usd)
       ? '—'
-      : moneyFormatUsd(new BigNumber(usd));
+      : moneyFormatUsdBalance(floorFiatForDisplay(usd, 'USD'));
   }, [cardPrimaryToken, currencyRates]);
 
   const cardState = deriveCardState({

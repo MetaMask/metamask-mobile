@@ -1,5 +1,6 @@
 import BigNumber from 'bignumber.js';
 import { formatWithThreshold } from '../../../../util/assets';
+import { getIntlNumberFormatter } from '../../../../util/intl';
 import { getLocaleLanguageCode } from '../../../hooks/useFormatters';
 import { MONEY_DEFAULT_FIAT_CURRENCY } from '../constants/fiat';
 
@@ -50,6 +51,62 @@ export const moneyFormatFiat = (
  */
 export const moneyFormatUsd = (value: BigNumber): string =>
   formatMoney(value, 'en-US', 'USD');
+
+const getCurrencyFractionDigits = (currency: string): number => {
+  try {
+    return (
+      getIntlNumberFormatter('en-US', {
+        style: 'currency',
+        currency,
+      }).resolvedOptions().maximumFractionDigits ?? 2
+    );
+  } catch {
+    return 2;
+  }
+};
+
+/**
+ * Floors a balance to the minor units of `currency` (2 decimal places for USD,
+ * 0 for JPY/KRW, etc.) so it is never rounded up past a price or threshold
+ * (e.g. `4.989989` USD becomes `4.98`, `749.99` JPY becomes `749`). Uses
+ * `ROUND_FLOOR` (toward negative infinity), so negative values such as DeFi
+ * debt also round down conservatively (`-4.989989` becomes `-4.99`).
+ *
+ * @param value - The balance to floor.
+ * @param currency - ISO 4217 currency code (defaults to `'USD'`).
+ * @returns The floored balance.
+ */
+export const floorToCents = (
+  value: BigNumber,
+  currency = MONEY_DEFAULT_FIAT_CURRENCY,
+): BigNumber =>
+  value.decimalPlaces(
+    getCurrencyFractionDigits(currency),
+    BigNumber.ROUND_FLOOR,
+  );
+
+/**
+ * Floors a summed or converted fiat number for the Homepage balance breakdown.
+ * Strips binary float noise first (`0.7 + 0.1` is `0.7999999999999999`), so
+ * it floors to `0.80`, not `0.79`.
+ *
+ * @param value - The fiat number to floor.
+ * @param currency - ISO 4217 currency code.
+ * @returns The floored amount as a BigNumber.
+ */
+export const floorFiatForDisplay = (
+  value: number,
+  currency: string,
+): BigNumber => floorToCents(new BigNumber(value.toPrecision(15)), currency);
+
+/**
+ * Formats a US-dollar balance floored to cents, for every balance display.
+ *
+ * @param value - The dollar balance to format.
+ * @returns The formatted dollar balance, floored to cents.
+ */
+export const moneyFormatUsdBalance = (value: BigNumber): string =>
+  moneyFormatUsd(floorToCents(value));
 
 interface FormatSignedUsdOptions {
   preserveSubCent?: boolean;

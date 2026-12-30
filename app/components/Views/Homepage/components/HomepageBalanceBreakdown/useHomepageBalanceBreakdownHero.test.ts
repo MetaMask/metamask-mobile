@@ -44,6 +44,7 @@ jest.mock('../../../../hooks/useFormatters', () => ({
 const baseHero: HeroData = {
   status: 'ready',
   totalFiat: 100,
+  displayTotalFiat: 100,
   userCurrency: 'USD',
   delta: { amount: 10, percent: 0.1 },
 };
@@ -184,6 +185,19 @@ describe('useHomepageBalanceBreakdownHero', () => {
 
     expect(cancelAnimation).toHaveBeenCalled();
     expect(withRepeat).not.toHaveBeenCalled();
+  });
+
+  it('shows the displayed total without triggering empty state for sub-cent balances', () => {
+    const { result } = renderHook(() =>
+      useHomepageBalanceBreakdownHero({
+        ...baseHero,
+        totalFiat: 4.989989,
+        displayTotalFiat: 4.98,
+      }),
+    );
+
+    expect(result.current.displayBalance).toBe('USD 4.98');
+    expect(result.current.shouldShowEmptyState).toBe(false);
   });
 });
 

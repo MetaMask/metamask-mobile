@@ -71,6 +71,32 @@ describe('useBalanceBreakdown', () => {
     expect(result.current.hero.isPartiallyLoaded).toBe(false);
   });
 
+  it('sums the floored row values for the displayed hero total', () => {
+    mockUseMoneySlice.mockReturnValue(makeSlice('money', 4.989));
+    mockUseTokensSlice.mockReturnValue(makeSlice('tokens', 1.004));
+    mockUsePerpsSlice.mockReturnValue(makeSlice('perps', 0));
+    mockUsePredictSlice.mockReturnValue(makeSlice('predict', 0));
+    mockUseDefiSlice.mockReturnValue(makeSlice('defi', 0));
+
+    const { result } = renderHook(() => useBalanceBreakdown());
+
+    // Raw total 5.993 would floor to 5.99. Rows show 4.98 + 1.00 = 5.98.
+    expect(result.current.hero.totalFiat).toBeCloseTo(5.993);
+    expect(result.current.hero.displayTotalFiat).toBe(5.98);
+  });
+
+  it('does not lose a cent to binary float noise in the displayed total', () => {
+    mockUseTokensSlice.mockReturnValue(makeSlice('tokens', 0.7));
+    mockUseMoneySlice.mockReturnValue(makeSlice('money', 0.1));
+    mockUsePerpsSlice.mockReturnValue(makeSlice('perps', 0));
+    mockUsePredictSlice.mockReturnValue(makeSlice('predict', 0));
+    mockUseDefiSlice.mockReturnValue(makeSlice('defi', 0));
+
+    const { result } = renderHook(() => useBalanceBreakdown());
+
+    expect(result.current.hero.displayTotalFiat).toBe(0.8);
+  });
+
   it('includes a reported subtotal without marking it as complete or still loading', () => {
     mockUsePerpsSlice.mockReturnValue(makeSlice('perps', 1500, 'partial'));
     const { result } = renderHook(() => useBalanceBreakdown());

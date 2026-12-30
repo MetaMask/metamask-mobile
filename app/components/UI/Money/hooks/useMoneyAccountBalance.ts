@@ -4,7 +4,7 @@ import { type CanonicalMoneyAccountBalanceResponse } from '@metamask/money-accou
 import { useQuery } from '@metamask/react-data-query';
 import type { UseQueryResult } from '@tanstack/react-query';
 import BigNumber from 'bignumber.js';
-import { moneyFormatUsd } from '../utils/moneyFormatFiat';
+import { moneyFormatUsdBalance } from '../utils/moneyFormatFiat';
 import { selectCurrentCurrency } from '../../../../selectors/currencyRateController';
 import { MUSD_DECIMALS } from '../../Earn/constants/musd';
 import Engine from '../../../../core/Engine';
@@ -197,14 +197,16 @@ const useMoneyAccountBalance = ({
   }, [isBalanceLoading, isBalanceFetchError, moneyBalanceQuery.data]);
 
   const totalFiatFormatted =
-    !isBalanceFetchError && totalFiat ? moneyFormatUsd(totalFiat) : undefined;
+    !isBalanceFetchError && totalFiat
+      ? moneyFormatUsdBalance(totalFiat)
+      : undefined;
 
   const totalFiatRaw =
     !isBalanceFetchError && totalFiat ? totalFiat.toString() : undefined;
 
   const withdrawableFiatFormatted =
     !isBalanceFetchError && withdrawableFiat
-      ? moneyFormatUsd(withdrawableFiat)
+      ? moneyFormatUsdBalance(withdrawableFiat)
       : undefined;
 
   const withdrawableFiatRaw =

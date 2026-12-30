@@ -2056,6 +2056,31 @@ describe('useAssetBalances', () => {
       expect(balanceInfo?.rawFiatNumber).toBeCloseTo(0.74, 5);
     });
 
+    it('floors sub-cent live Money balances to cents while keeping rawFiatNumber', () => {
+      setMoneyBalance({ withdrawable: '4.989989' });
+
+      const { result } = renderHook(() =>
+        useAssetBalances([moneyAccountToken]),
+      );
+      const balanceInfo = result.current.get(balanceKey(moneyAccountToken));
+
+      expect(balanceInfo?.rawFiatNumber).toBeCloseTo(4.989989, 6);
+      expect(balanceInfo?.balanceFiat).toBe('$4.98');
+    });
+
+    it('strips binary float noise before flooring on the fallback vmUSD path', () => {
+      setExchangeRate('1050000');
+      setMoneyBalance({ isBalanceFetchError: true });
+
+      const { result } = renderHook(() =>
+        useAssetBalances([{ ...moneyAccountToken, spendableBalance: '3.8' }]),
+      );
+      const balanceInfo = result.current.get(balanceKey(moneyAccountToken));
+
+      // 3.8 * 1.05 is 3.9899999999999998 in IEEE 754; must display $3.99, not $3.98.
+      expect(balanceInfo?.balanceFiat).toBe('$3.99');
+    });
+
     it('keeps a not-yet-enabled Money placeholder on the existing path', () => {
       setMoneyBalance({ withdrawable: '31.2' });
 
