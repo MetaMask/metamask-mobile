@@ -507,9 +507,8 @@ export function useImmersveCardProvisioning(
             if (cancelled) {
               return;
             }
-            if (plan.kind === 'defer' && plan.reason === 'both_funded') {
-              throw new Error('Money account funding source is ambiguous');
-            }
+            // Balances that cannot be read, and money in both vaults, reuse
+            // an existing source. Setup does not stop, and no vault is chosen.
             if (plan.kind === 'defer') {
               reuseOnly = true;
             }

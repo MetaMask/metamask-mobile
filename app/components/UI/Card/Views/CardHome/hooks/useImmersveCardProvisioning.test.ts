@@ -777,7 +777,7 @@ describe('useImmersveCardProvisioning', () => {
       jest.useRealTimers();
     });
 
-    it('does not resolve a source when both vaults are funded', async () => {
+    it('reuses an existing source when both vaults hold money', async () => {
       useMoneyAccount();
       mockSelectAdmittedMoneyAccountLink.mockResolvedValue({
         kind: 'defer',
@@ -787,9 +787,17 @@ describe('useImmersveCardProvisioning', () => {
       const { result } = renderHook(() =>
         useImmersveCardProvisioning(provisioningData),
       );
-      await waitFor(() => expect(result.current.isReconciling).toBe(false));
 
-      expect(mockResolve).not.toHaveBeenCalled();
+      await waitFor(() => expect(result.current.isReconciling).toBe(false));
+      expect(mockResolve).toHaveBeenCalledWith(
+        expect.objectContaining({
+          fundingChannelId: 'money-channel',
+          moneyAccountAddress: '0x000000000000000000000000000000000000dEaD',
+          reuseOnly: true,
+        }),
+      );
+      expect(mockResolve.mock.calls[0]?.[0]).not.toHaveProperty('fundedVault');
+      expect(controller.createCard).toHaveBeenCalledWith('fs-base');
     });
 
     it('does not resolve a source after leaving during card lookup', async () => {

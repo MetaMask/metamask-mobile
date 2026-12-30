@@ -155,6 +155,99 @@ describe('Card Money Account dual link', () => {
     ]);
   });
 
+  it('reuses the only source on the other vault and approves both', async () => {
+    const premiumSpender = '0x4444444444444444444444444444444444444444';
+    const { controller, batches, posts, confirm } = buildCardMoneyLinkHarness({
+      moneyAccountAddress: MONEY,
+      channels: {
+        standard: channel(STANDARD, 'standard-channel'),
+        premium: {
+          ...channel(PREMIUM, 'premium-channel'),
+          spenderAddress: premiumSpender,
+        },
+      },
+      sources: [
+        {
+          id: 'fs-standard',
+          fundingChannelId: 'standard-channel',
+          fundingAddress: MONEY,
+        },
+      ],
+      prerequisites: [
+        {
+          status: 'action-required',
+          actionType: 'smart_contract_write',
+          params: { params: { _spender: SPENDER } },
+        },
+      ],
+    });
+
+    const link = controller.linkMoneyAccountCard({
+      moneyAccountAddress: MONEY,
+      delegationAmountHuman: '1',
+      approveBothVaults: true,
+      fundedVault: 'premium',
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    confirm('tx-1', '0xfirst');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    confirm('tx-2', '0xsecond');
+    await link;
+
+    expect(posts.filter(([path]) => path === '/api/funding-sources')).toEqual(
+      [],
+    );
+    expect(batches).toHaveLength(2);
+    expect(
+      batches.map(
+        (batch) =>
+          (batch as { transactions: { params: { to: string } }[] })
+            .transactions[0]?.params.to,
+      ),
+    ).toEqual([STANDARD, PREMIUM]);
+  });
+
+  it('rejects the other vault source when its spender disagrees', async () => {
+    const premiumSpender = '0x4444444444444444444444444444444444444444';
+    const { controller, batches, posts } = buildCardMoneyLinkHarness({
+      moneyAccountAddress: MONEY,
+      channels: {
+        standard: channel(STANDARD, 'standard-channel'),
+        premium: {
+          ...channel(PREMIUM, 'premium-channel'),
+          spenderAddress: premiumSpender,
+        },
+      },
+      sources: [
+        {
+          id: 'fs-standard',
+          fundingChannelId: 'standard-channel',
+          fundingAddress: MONEY,
+        },
+      ],
+      prerequisites: [
+        {
+          status: 'action-required',
+          actionType: 'smart_contract_write',
+          params: { params: { _spender: premiumSpender } },
+        },
+      ],
+    });
+
+    await expect(
+      controller.linkMoneyAccountCard({
+        moneyAccountAddress: MONEY,
+        delegationAmountHuman: '1',
+        approveBothVaults: true,
+        fundedVault: 'premium',
+      }),
+    ).rejects.toThrow(/does not match the funding channel/);
+    expect(batches).toHaveLength(0);
+    expect(posts.filter(([path]) => path === '/api/funding-sources')).toEqual(
+      [],
+    );
+  });
+
   it('does not approve when the funded spender does not match', async () => {
     const { controller, batches } = buildCardMoneyLinkHarness({
       moneyAccountAddress: MONEY,

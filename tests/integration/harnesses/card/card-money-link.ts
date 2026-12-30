@@ -14,7 +14,7 @@ import type { DelegationSettingsResponse } from '../../../../app/components/UI/C
 type MockModule = Record<string, unknown>;
 
 /** Live remote flags the card link reads while a harness scenario runs. */
-const harnessRemoteFlags: Record<string, unknown> = {};
+const mockHarnessRemoteFlags: Record<string, unknown> = {};
 
 const vaultFlag = (
   boringVault: string,
@@ -62,7 +62,7 @@ jest.mock(
           engine: {
             backgroundState: {
               RemoteFeatureFlagController: {
-                remoteFeatureFlags: { ...harnessRemoteFlags },
+                remoteFeatureFlags: { ...mockHarnessRemoteFlags },
               },
             },
           },
@@ -146,8 +146,8 @@ export const buildCardMoneyLinkHarness = ({
   pendingTransactions?: Record<string, unknown>[];
   receipt?: unknown;
 }): CardMoneyLinkHandle => {
-  for (const key of Object.keys(harnessRemoteFlags)) {
-    delete harnessRemoteFlags[key];
+  for (const key of Object.keys(mockHarnessRemoteFlags)) {
+    delete mockHarnessRemoteFlags[key];
   }
   const posts: unknown[][] = [];
   const batches: unknown[] = [];
@@ -307,8 +307,9 @@ export const buildBaanxSharedHashHarness = ({
   premiumToken: string;
   delegationContract: string;
 }): CardMoneyLinkHandle => {
-  harnessRemoteFlags.moneyAccountVaultConfig = vaultFlag(standardToken);
-  harnessRemoteFlags.moneyAccountPremiumVaultConfig = vaultFlag(premiumToken);
+  mockHarnessRemoteFlags.moneyAccountVaultConfig = vaultFlag(standardToken);
+  mockHarnessRemoteFlags.moneyAccountPremiumVaultConfig =
+    vaultFlag(premiumToken);
   const settings = {
     networks: [
       {

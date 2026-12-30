@@ -2386,16 +2386,18 @@ describe('ImmersveProvider', () => {
       expect(service.post).not.toHaveBeenCalled();
     });
 
-    it('does not create a second source when the funded vault has none', async () => {
+    it('reuses the only Money source when the funded vault has none', async () => {
       const { provider, service } = openSources([
         owned('fs-standard', MONEY_ACCOUNT_CHANNEL.fundingChannelId),
       ]);
 
-      await expect(
-        provider.resolveMoneyAccountFundingSource(ADDRESS, TOKENS, {
-          fundedVault: 'premium',
-        }),
-      ).rejects.toThrow(/ambiguous/);
+      const source = await provider.resolveMoneyAccountFundingSource(
+        ADDRESS,
+        TOKENS,
+        { fundedVault: 'premium' },
+      );
+
+      expect(source.id).toBe('fs-standard');
       expect(service.post).not.toHaveBeenCalled();
     });
 
@@ -2424,18 +2426,75 @@ describe('ImmersveProvider', () => {
       expect(service.post).not.toHaveBeenCalled();
     });
 
-    it('prepareMoneyAccountLink rejects a source on another channel before reading prerequisites', async () => {
+    it('approves both vaults from the only source on the other vault', async () => {
       const { provider, service } = openSources([
         owned('fs-standard', MONEY_ACCOUNT_CHANNEL.fundingChannelId),
       ]);
-      jest
-        .spyOn(provider, 'resolveMoneyAccountFundingSource')
-        .mockResolvedValue({
-          id: 'fs-standard',
-          network: 'monad-mainnet',
-          fundingChannelId: MONEY_ACCOUNT_CHANNEL.fundingChannelId,
-          fundingAddress: ADDRESS,
-        });
+      service.post.mockImplementation(async (path: string) => {
+        if (path === '/api/spending-prerequisites') {
+          return {
+            prerequisites: [
+              {
+                status: 'action-required',
+                actionType: 'smart_contract_write',
+                params: {
+                  params: { _spender: MONEY_ACCOUNT_CHANNEL.spenderAddress },
+                },
+              },
+            ],
+          };
+        }
+        return {};
+      });
+
+      const preparation = await provider.prepareMoneyAccountLink(
+        {
+          moneyAccountAddress: ADDRESS,
+          amountHuman: '1',
+          approveBothVaults: true,
+          fundedVault: 'premium',
+        },
+        TOKENS,
+      );
+
+      expect(
+        service.post.mock.calls.some(
+          ([path]) => path === '/api/funding-sources',
+        ),
+      ).toBe(false);
+      expect(preparation.context).toEqual({ fundingSourceId: 'fs-standard' });
+      expect(preparation.approvals).toEqual([
+        expect.objectContaining({
+          vault: 'standard',
+          tokenAddress: MONEY_ACCOUNT_CHANNEL.tokenAddress,
+          spender: MONEY_ACCOUNT_CHANNEL.spenderAddress,
+        }),
+        expect.objectContaining({
+          vault: 'premium',
+          tokenAddress: PREMIUM_TOKEN,
+          spender: PREMIUM_SPENDER,
+        }),
+      ]);
+    });
+
+    it('rejects a source on the other vault when its spender disagrees', async () => {
+      const { provider, service } = openSources([
+        owned('fs-standard', MONEY_ACCOUNT_CHANNEL.fundingChannelId),
+      ]);
+      service.post.mockImplementation(async (path: string) => {
+        if (path === '/api/spending-prerequisites') {
+          return {
+            prerequisites: [
+              {
+                status: 'action-required',
+                actionType: 'smart_contract_write',
+                params: { params: { _spender: PREMIUM_SPENDER } },
+              },
+            ],
+          };
+        }
+        return {};
+      });
 
       await expect(
         provider.prepareMoneyAccountLink(
@@ -2450,7 +2509,12 @@ describe('ImmersveProvider', () => {
       ).rejects.toThrow(
         'Money account approve spender does not match the funding channel',
       );
-      expect(service.post).not.toHaveBeenCalled();
+
+      expect(
+        service.post.mock.calls.some(
+          ([path]) => path === '/api/funding-sources',
+        ),
+      ).toBe(false);
     });
 
     it('prepareMoneyAccountLink rejects a funded spender the prerequisites disagree with', async () => {
