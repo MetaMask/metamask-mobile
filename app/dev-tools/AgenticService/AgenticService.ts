@@ -1777,6 +1777,13 @@ function clearPostToFeedProofMock(): { ok: boolean } {
 // ─── AgenticService ─────────────────────────────────────────────────────────
 
 /**
+ * Found by scripts/check-release-bundle-agentic.mjs when this module reaches a
+ * release bundle. Release minification empties `install()`, which removes every
+ * other marker the script looks for. Keep this export and its value.
+ */
+export const RELEASE_BUNDLE_MARKER = 'AgenticService';
+
+/**
  * __DEV__-only service that installs the `globalThis.__AGENTIC__` bridge.
  *
  * The bridge exposes navigation primitives, account helpers, and UI

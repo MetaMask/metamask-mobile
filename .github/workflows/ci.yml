@@ -649,6 +649,11 @@ jobs:
             trap 'kill "${MONITOR_PID}" 2>/dev/null || true' EXIT
             yarn gen-bundle:ios
 
+      # AgenticService is a debug-only bridge that can import wallet secrets. Runs whenever
+      # this job builds a bundle, before the size check, so a size failure cannot hide a leak.
+      - name: Check release bundle excludes AgenticService
+        run: node scripts/check-release-bundle-agentic.mjs ios/main.jsbundle
+
       - name: Report bundle-step peak memory
         if: ${{ always() }}
         run: |
