@@ -3,10 +3,7 @@ import { AppState } from 'react-native';
 import { useSelector } from 'react-redux';
 import { toast } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
-import {
-  selectIsMetamaskNotificationsEnabled,
-  selectIsMetaMaskPushNotificationsEnabled,
-} from '../../../../selectors/notifications';
+import { selectIsMetamaskNotificationsEnabled } from '../../../../selectors/notifications';
 import { isNotificationsFeatureEnabled } from '../../../../util/notifications/constants';
 import { useEnableNotifications } from '../../../../util/notifications/hooks/useNotifications';
 import NotificationService, {
@@ -52,11 +49,8 @@ export function useRewardsNotificationsNudge(
   const { enabled = true, onNotificationsEnabled } = options;
   const onNotificationsEnabledRef = useRef(onNotificationsEnabled);
   onNotificationsEnabledRef.current = onNotificationsEnabled;
-  const isMetamaskNotificationsEnabled = useSelector(
+  const areNotificationsEnabled = useSelector(
     selectIsMetamaskNotificationsEnabled,
-  );
-  const isMetaMaskPushNotificationsEnabled = useSelector(
-    selectIsMetaMaskPushNotificationsEnabled,
   );
   const { showToast, RewardsToastOptions } = useRewardsToast();
   const { enableNotifications } = useEnableNotifications({
@@ -69,8 +63,6 @@ export function useRewardsNotificationsNudge(
   > | null>(null);
 
   const canPromptToEnableNotifications = isNotificationsFeatureEnabled();
-  const areNotificationsEnabled =
-    isMetamaskNotificationsEnabled && isMetaMaskPushNotificationsEnabled;
   const shouldPromptToEnableNotifications =
     enabled && canPromptToEnableNotifications && !areNotificationsEnabled;
 

@@ -34,17 +34,17 @@ export function useNotificationsToggle() {
     useDisableNotifications();
 
   const switchNotifications = useCallback(
-    async (val: boolean) => {
+    async (val: boolean): Promise<boolean> => {
       assertIsFeatureEnabled();
       if (val) {
-        await enableNotifications();
-        return;
+        return await enableNotifications();
       }
 
       const notificationsDisabled = await disableNotifications();
       if (!notificationsDisabled) {
         throw new Error('Failed to disable notifications');
       }
+      return true;
     },
     [disableNotifications, enableNotifications],
   );

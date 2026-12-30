@@ -67,7 +67,9 @@ describe('useSwitchNotifications - useNotificationsToggle', () => {
     const hook = renderHookWithProvider(() => useNotificationsToggle());
 
     // Act
-    await act(() => hook.result.current.switchNotifications(val));
+    await act(async () => {
+      await hook.result.current.switchNotifications(val);
+    });
 
     return { mocks, hook };
   };
@@ -94,7 +96,9 @@ describe('useSwitchNotifications - useNotificationsToggle', () => {
     const hook = renderHookWithProvider(() => useNotificationsToggle());
 
     await expect(
-      act(() => hook.result.current.switchNotifications(false)),
+      act(async () => {
+        await hook.result.current.switchNotifications(false);
+      }),
     ).rejects.toThrow('Failed to disable notifications');
   });
 });

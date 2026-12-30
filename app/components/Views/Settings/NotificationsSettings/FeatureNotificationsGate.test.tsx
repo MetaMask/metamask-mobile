@@ -24,7 +24,8 @@ import * as NotificationStorageKeys from '../../../../util/notifications/constan
 import { useNotificationStoragePreferences } from './hooks/useNotificationStoragePreferences';
 import { useMainNotificationToggle } from './MainNotificationToggle.hooks';
 // eslint-disable-next-line import-x/no-namespace
-import * as OsPushPermission from './promptOsPushPermission';
+import * as OsPushPermission from '../../../../util/notifications/utils/promptOsPushPermission';
+import { syncPushNotificationOsPermission } from '../../../../util/notifications/utils/push-notification-os-permission-sync';
 // eslint-disable-next-line import-x/no-namespace
 import * as UsePushNotifications from '../../../../util/notifications/hooks/usePushNotifications';
 import { strings } from '../../../../../locales/i18n';
@@ -33,6 +34,13 @@ jest.mock('./hooks/useNotificationStoragePreferences');
 jest.mock('./MainNotificationToggle.hooks');
 jest.mock('../../../hooks/useAnalytics/useAnalytics');
 jest.mock('../../../../util/notifications/hooks/usePushNotifications');
+jest.mock(
+  '../../../../util/notifications/utils/push-notification-os-permission-sync',
+  () => ({
+    syncPushNotificationOsPermission: jest.fn(),
+    notifyOsPushPermissionChanged: jest.fn(),
+  }),
+);
 jest.mock('../../../../util/notifications/constants', () => ({
   isNotificationsFeatureEnabled: () => true,
 }));
@@ -228,6 +236,14 @@ describe('FeatureNotificationsGate', () => {
   });
 
   describe('opening the sheet', () => {
+    it('opens the sheet for a first-time user without stored preferences', () => {
+      arrangePreferences({ hasPreferences: false });
+
+      renderGate();
+
+      expect(mockNavigate).toHaveBeenCalledWith(...SHEET_ROUTE_ARGS);
+    });
+
     it('does nothing while stored preferences are loading', () => {
       arrangePreferences({ isLoading: true, hasPreferences: false });
 
@@ -332,6 +348,41 @@ describe('FeatureNotificationsGate', () => {
   });
 
   describe('OS push permission', () => {
+    it.each([true, false])(
+      'leaves the permission prompt to the sheet when master is off and feature push is %s',
+      async (isPushEnabled) => {
+        arrangePreferences({ isPushEnabled });
+        const { rerender } = renderGate();
+        await act(flushPromises);
+        expect(mockNavigate).toHaveBeenCalledWith(...SHEET_ROUTE_ARGS);
+
+        mockIsFocused = false;
+        mockIsMasterEnabled = true;
+        arrangePreferences({ isPushEnabled: true, isInAppEnabled: true });
+        rerender(<FeatureNotificationsGate feature="priceAlerts" />);
+        mockIsFocused = true;
+        rerender(<FeatureNotificationsGate feature="priceAlerts" />);
+        await act(flushPromises);
+
+        expect(isPushPermissionGranted).not.toHaveBeenCalled();
+      },
+    );
+
+    it('syncs a granted permission only when the already-enabled screen is focused', async () => {
+      mockIsFocused = false;
+      mockIsMasterEnabled = true;
+      arrangePreferences({ isPushEnabled: true });
+      const { rerender } = renderGate();
+      await act(flushPromises);
+      expect(isPushPermissionGranted).not.toHaveBeenCalled();
+
+      mockIsFocused = true;
+      rerender(<FeatureNotificationsGate feature="priceAlerts" />);
+      await act(flushPromises);
+
+      expect(syncPushNotificationOsPermission).toHaveBeenCalledTimes(1);
+    });
+
     it('shows the OS prompt when push is on and the OS can still ask', async () => {
       mockIsMasterEnabled = true;
       jest.mocked(isPushPermissionGranted).mockResolvedValue(false);
@@ -557,7 +608,7 @@ describe('FeatureNotificationsGateSheet', () => {
     });
 
     it.each(['priceAlerts', 'socialAI'] as const)(
-      'enables in-app notifications when OS push permission is denied for %s',
+      'keeps push intent on and enables in-app notifications when OS push permission is denied for %s',
       async (feature) => {
         const updatePreferencesSection = jest.fn().mockResolvedValue(undefined);
         jest
@@ -579,11 +630,11 @@ describe('FeatureNotificationsGateSheet', () => {
         ) => Record<string, boolean>;
         expect(
           sectionUpdater({
-            pushNotificationsEnabled: true,
+            pushNotificationsEnabled: false,
             inAppNotificationsEnabled: false,
           }),
         ).toEqual({
-          pushNotificationsEnabled: false,
+          pushNotificationsEnabled: true,
           inAppNotificationsEnabled: true,
         });
         expect(mockGoBack).toHaveBeenCalledTimes(1);
@@ -624,7 +675,7 @@ describe('FeatureNotificationsGateSheet', () => {
       },
     );
 
-    it('turns push off when first-time setup seeds it on and OS push permission is denied', async () => {
+    it('keeps first-time seeded push on even when OS push permission is denied', async () => {
       const updatePreferencesSection = jest.fn().mockResolvedValue(undefined);
       jest
         .spyOn(OsPushPermission, 'promptOsPushPermissionIfNeeded')
@@ -646,19 +697,25 @@ describe('FeatureNotificationsGateSheet', () => {
       });
 
       expect(mockEnableNotifications).toHaveBeenCalled();
-      const sectionUpdater = updatePreferencesSection.mock.calls[0][1] as (
-        section: Record<string, boolean>,
-      ) => Record<string, boolean>;
-      expect(
-        sectionUpdater({
-          pushNotificationsEnabled: true,
-          inAppNotificationsEnabled: true,
-        }),
-      ).toEqual({
-        pushNotificationsEnabled: false,
-        inAppNotificationsEnabled: true,
-      });
+      expect(updatePreferencesSection).not.toHaveBeenCalled();
       expect(mockGoBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('forwards pushNotificationOsPromptRequested from Redux when prompting', async () => {
+      arrangePreferences();
+      renderWithProvider(<FeatureNotificationsGateSheet />, {
+        state: { onboarding: { pushNotificationOsPromptRequested: true } },
+      });
+
+      await act(async () => {
+        fireEvent.press(screen.getByTestId(TURN_ON_BUTTON));
+      });
+
+      expect(
+        OsPushPermission.promptOsPushPermissionIfNeeded,
+      ).toHaveBeenCalledWith({
+        hasRequestedOsPrompt: true,
+      });
     });
 
     it('refreshes preferences after creating the preferences row', async () => {

@@ -36,7 +36,7 @@ import {
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { UserProfileProperty } from '../../../../util/metrics/UserSettingsAnalyticsMetaData/UserProfileAnalyticsMetaData.types';
 import { enablePushNotifications } from '../../../../actions/notification/helpers';
-import { selectIsMetaMaskPushNotificationsEnabled } from '../../../../selectors/notifications';
+import { selectIsDevicePushRegistered } from '../../../../selectors/notifications';
 import type { RootState } from '../../../../reducers';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { createStyles } from './GeneralSettings.styles';
@@ -368,7 +368,7 @@ const mapStateToProps = (state: SettingsRootState): StateProps => ({
   selectedAddress: selectSelectedInternalAccountFormattedAddress(state) ?? '',
   hideZeroBalanceTokens: state.settings.hideZeroBalanceTokens,
   hapticsEnabled: state.settings.hapticsEnabled !== false,
-  isPushNotificationsEnabled: selectIsMetaMaskPushNotificationsEnabled(state),
+  isPushNotificationsEnabled: selectIsDevicePushRegistered(state),
   // appTheme: state.user.appTheme,
 });
 

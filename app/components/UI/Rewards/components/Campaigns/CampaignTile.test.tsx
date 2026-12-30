@@ -15,10 +15,7 @@ import { useMoneyAccountSweepstakesParticipation } from '../../hooks/useMoneyAcc
 import Routes from '../../../../../constants/navigation/Routes';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { selectRewardsSubscriptionId } from '../../../../../selectors/rewards';
-import {
-  selectIsMetamaskNotificationsEnabled,
-  selectIsMetaMaskPushNotificationsEnabled,
-} from '../../../../../selectors/notifications';
+import { selectIsMetamaskNotificationsEnabled } from '../../../../../selectors/notifications';
 import { isNotificationsFeatureEnabled } from '../../../../../util/notifications/constants';
 import { subscribeCampaignReminder } from '../../../../../reducers/rewards';
 import { selectSubscribedCampaignReminders } from '../../../../../reducers/rewards/selectors';
@@ -209,10 +206,7 @@ function mockDefaultSelectors({
     if (selector === selectSubscribedCampaignReminders) {
       return subscribedCampaignReminders;
     }
-    if (
-      selector === selectIsMetamaskNotificationsEnabled ||
-      selector === selectIsMetaMaskPushNotificationsEnabled
-    ) {
+    if (selector === selectIsMetamaskNotificationsEnabled) {
       return notificationsEnabled;
     }
     return undefined;
@@ -950,10 +944,7 @@ describe('CampaignTile', () => {
         if (selector === selectSubscribedCampaignReminders) {
           return mockSubscribedCampaignReminders;
         }
-        if (
-          selector === selectIsMetamaskNotificationsEnabled ||
-          selector === selectIsMetaMaskPushNotificationsEnabled
-        ) {
+        if (selector === selectIsMetamaskNotificationsEnabled) {
           return notificationsEnabled;
         }
         return undefined;
@@ -1029,10 +1020,7 @@ describe('CampaignTile', () => {
         if (selector === selectSubscribedCampaignReminders) {
           return mockSubscribedCampaignReminders;
         }
-        if (
-          selector === selectIsMetamaskNotificationsEnabled ||
-          selector === selectIsMetaMaskPushNotificationsEnabled
-        ) {
+        if (selector === selectIsMetamaskNotificationsEnabled) {
           return notificationsEnabled;
         }
         return undefined;
@@ -1087,10 +1075,7 @@ describe('CampaignTile', () => {
         if (selector === selectSubscribedCampaignReminders) {
           return mockSubscribedCampaignReminders;
         }
-        if (
-          selector === selectIsMetamaskNotificationsEnabled ||
-          selector === selectIsMetaMaskPushNotificationsEnabled
-        ) {
+        if (selector === selectIsMetamaskNotificationsEnabled) {
           return true;
         }
         return undefined;

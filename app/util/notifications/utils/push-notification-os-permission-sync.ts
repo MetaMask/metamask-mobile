@@ -10,6 +10,29 @@ import { isPushPermissionGranted } from '../services/NotificationService';
 import { mmStorage } from '../settings';
 import { STORAGE_IDS } from '../settings/storage/constants';
 
+type OsPushPermissionListener = () => void;
+
+const permissionListeners = new Set<OsPushPermissionListener>();
+
+/**
+ * Subscribe to OS push permission sync/prompt completions so settings views
+ * refresh immediately even when a dialog resolves without an AppState change.
+ */
+export const subscribeOsPushPermissionChanged = (
+  listener: OsPushPermissionListener,
+): (() => void) => {
+  permissionListeners.add(listener);
+  return () => {
+    permissionListeners.delete(listener);
+  };
+};
+
+export const notifyOsPushPermissionChanged = (): void => {
+  permissionListeners.forEach((listener) => {
+    listener();
+  });
+};
+
 /**
  * Persisted result of the last OS notification-permission check. Comparing it
  * against the live permission on each sync is what lets us detect a change
@@ -81,6 +104,8 @@ const runSync = async (): Promise<void> => {
     if (notificationsEnabled && osPermissionGranted && !isPushRegistered()) {
       await enablePushNotifications();
     }
+
+    notifyOsPushPermissionChanged();
 
     if (
       wasOsPermissionGranted === osPermissionGranted ||

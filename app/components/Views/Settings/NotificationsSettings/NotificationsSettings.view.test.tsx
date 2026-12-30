@@ -162,7 +162,7 @@ describeForPlatforms('Notifications settings (toggles + visibility)', () => {
           { state: buildNotificationsState({ notificationsEnabled }) },
         );
 
-      it('requests push permission once when the OS can prompt', async () => {
+      it('requests permission only when the gate does not need a confirmation sheet', async () => {
         setPushPermissionStatus(
           Platform.OS === 'android'
             ? AuthorizationStatus.DENIED
@@ -176,15 +176,16 @@ describeForPlatforms('Notifications settings (toggles + visibility)', () => {
         const { queryAllByTestId } = renderGate();
 
         await waitFor(() => {
-          expect(request).toHaveBeenCalledWith(true);
           expect(queryAllByTestId(modalId)).toHaveLength(
             notificationsEnabled ? 0 : 1,
           );
+          expect(request.mock.calls).toEqual(
+            notificationsEnabled ? [[true]] : [],
+          );
         });
-        expect(request).toHaveBeenCalledTimes(1);
       });
 
-      it('offers Settings once when the OS requires manual permission', async () => {
+      it('offers Settings only when the gate does not need a confirmation sheet', async () => {
         setPushPermissionStatus(AuthorizationStatus.DENIED);
         if (Platform.OS === 'android') {
           jest.spyOn(Platform, 'Version', 'get').mockReturnValue(32);
@@ -199,14 +200,19 @@ describeForPlatforms('Notifications settings (toggles + visibility)', () => {
           expect(queryAllByTestId(modalId)).toHaveLength(
             notificationsEnabled ? 0 : 1,
           );
-          expect(settingsAlert).toHaveBeenCalledWith(
-            strings('notifications.prompt_title'),
-            strings('notifications.prompt_desc'),
-            expect.any(Array),
-            expect.any(Object),
+          expect(settingsAlert.mock.calls).toEqual(
+            notificationsEnabled
+              ? [
+                  [
+                    strings('notifications.prompt_title'),
+                    strings('notifications.prompt_desc'),
+                    expect.any(Array),
+                    expect.any(Object),
+                  ],
+                ]
+              : [],
           );
         });
-        expect(settingsAlert).toHaveBeenCalledTimes(1);
       });
     },
   );
@@ -493,7 +499,80 @@ describeForPlatforms('Notifications settings (toggles + visibility)', () => {
     }
   });
 
-  it('keeps the master toggle usable and sections hidden when enabling fails', async () => {
+  itForPlatforms(
+    'prompts for OS permission when turning the master toggle on while OS permission is promptable',
+    async ({ os }) => {
+      if (os === 'android') {
+        jest.spyOn(Platform, 'Version', 'get').mockReturnValue(34);
+      }
+      setPushPermissionStatus(AuthorizationStatus.NOT_DETERMINED);
+      const enableSpy = jest
+        .spyOn(
+          Engine.context.NotificationServicesController,
+          'enableMetamaskNotifications',
+        )
+        .mockResolvedValue(undefined);
+      const requestAllPermissionsSpy = jest
+        .spyOn(NotificationService, 'getAllPermissions')
+        .mockResolvedValue({ permission: 'authorized' });
+
+      try {
+        const { getByTestId } = renderSettings({ notificationsEnabled: false });
+
+        fireEvent(
+          getByTestId(
+            NotificationSettingsViewSelectorsIDs.NOTIFICATIONS_TOGGLE,
+          ),
+          'onValueChange',
+          true,
+        );
+
+        await waitFor(() => {
+          expect(enableSpy).toHaveBeenCalledTimes(1);
+          expect(requestAllPermissionsSpy).toHaveBeenCalledWith(true);
+        });
+      } finally {
+        enableSpy.mockRestore();
+        requestAllPermissionsSpy.mockRestore();
+      }
+    },
+  );
+
+  it('enables notifications and prompts for system settings when turning the master toggle on while OS permission is denied', async () => {
+    setPushPermissionStatus(AuthorizationStatus.DENIED);
+    const enableSpy = jest
+      .spyOn(
+        Engine.context.NotificationServicesController,
+        'enableMetamaskNotifications',
+      )
+      .mockResolvedValue(undefined);
+    const settingsAlertSpy = jest
+      .spyOn(NotificationService, 'requestPushNotificationsPermission')
+      .mockResolvedValue(false);
+
+    try {
+      const { getByTestId } = renderSettings(
+        { notificationsEnabled: false },
+        { onboarding: { pushNotificationOsPromptRequested: true } },
+      );
+
+      fireEvent(
+        getByTestId(NotificationSettingsViewSelectorsIDs.NOTIFICATIONS_TOGGLE),
+        'onValueChange',
+        true,
+      );
+
+      await waitFor(() => {
+        expect(enableSpy).toHaveBeenCalledTimes(1);
+        expect(settingsAlertSpy).toHaveBeenCalledTimes(1);
+      });
+    } finally {
+      enableSpy.mockRestore();
+      settingsAlertSpy.mockRestore();
+    }
+  });
+
+  it('rolls back the master toggle and keeps sections hidden when enabling fails', async () => {
     const enableSpy = jest
       .spyOn(
         Engine.context.NotificationServicesController,
@@ -515,13 +594,10 @@ describeForPlatforms('Notifications settings (toggles + visibility)', () => {
         expect(enableSpy).toHaveBeenCalled();
       });
 
-      // The enable hook swallows the rejection: the toggle must not stay
-      // stuck updating, keeps the optimistic on value until the controller
-      // update lands, and no section may render as if the enable succeeded.
       await waitFor(() => {
         expect(UNSAFE_getByType(Switch).props.disabled).toBe(false);
+        expect(UNSAFE_getByType(Switch).props.value).toBe(false);
       });
-      expect(UNSAFE_getByType(Switch).props.value).toBe(true);
       await waitFor(() => {
         expect(queryByText(SECTION_TITLES.walletActivity)).toBeNull();
       });

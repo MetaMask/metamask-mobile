@@ -1,4 +1,6 @@
+import React from 'react';
 import { act, renderHook } from '@testing-library/react-native';
+import { NavigationContext } from '@react-navigation/native';
 import { AppState, Platform } from 'react-native';
 import { useSelector } from 'react-redux';
 import NotificationService, {
@@ -7,7 +9,10 @@ import NotificationService, {
   isPushPermissionPromptable,
   requestPushPermissions,
 } from '../../../../../util/notifications/services/NotificationService';
-import { syncPushNotificationOsPermission } from '../../../../../util/notifications/utils/push-notification-os-permission-sync';
+import {
+  notifyOsPushPermissionChanged,
+  syncPushNotificationOsPermission,
+} from '../../../../../util/notifications/utils/push-notification-os-permission-sync';
 import { useOsPushPermissionMissing } from './useOsPushPermissionMissing';
 
 jest.mock('react-redux', () => ({
@@ -28,9 +33,21 @@ jest.mock(
 
 jest.mock(
   '../../../../../util/notifications/utils/push-notification-os-permission-sync',
-  () => ({
-    syncPushNotificationOsPermission: jest.fn(),
-  }),
+  () => {
+    const listeners = new Set<() => void>();
+    return {
+      syncPushNotificationOsPermission: jest.fn(),
+      subscribeOsPushPermissionChanged: (listener: () => void) => {
+        listeners.add(listener);
+        return () => {
+          listeners.delete(listener);
+        };
+      },
+      notifyOsPushPermissionChanged: () => {
+        listeners.forEach((listener) => listener());
+      },
+    };
+  },
 );
 
 const originalPlatform = Platform.OS;
@@ -194,5 +211,80 @@ describe('useOsPushPermissionMissing', () => {
     expect(NotificationService.openSystemSettings).toHaveBeenCalledTimes(1);
     expect(isPushPermissionPromptable).not.toHaveBeenCalled();
     expect(requestPushPermissions).not.toHaveBeenCalled();
+  });
+
+  it('ignores stale permission checks when a newer check resolves first', async () => {
+    let resolveMountCheck!: (status: 'denied' | 'granted') => void;
+    let resolveEventCheck!: (status: 'denied' | 'granted') => void;
+    jest
+      .mocked(getPushPermissionStatus)
+      .mockImplementationOnce(
+        async () =>
+          new Promise((resolve) => {
+            resolveMountCheck = resolve;
+          }),
+      )
+      .mockImplementationOnce(
+        async () =>
+          new Promise((resolve) => {
+            resolveEventCheck = resolve;
+          }),
+      );
+
+    const { result } = renderHook(() => useOsPushPermissionMissing());
+
+    await act(async () => {
+      notifyOsPushPermissionChanged();
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      resolveEventCheck('granted');
+      await Promise.resolve();
+    });
+    expect(result.current.isMissing).toBe(false);
+
+    await act(async () => {
+      resolveMountCheck('denied');
+      await Promise.resolve();
+    });
+    expect(result.current.isMissing).toBe(false);
+  });
+
+  it('refreshes permission state when the hosting screen regains focus', async () => {
+    let focusHandler: (() => void) | undefined;
+    const mockNavigation = {
+      addListener: jest.fn((event: string, cb: () => void) => {
+        if (event === 'focus') {
+          focusHandler = cb;
+        }
+        return jest.fn();
+      }),
+    };
+    jest
+      .mocked(getPushPermissionStatus)
+      .mockResolvedValueOnce('denied')
+      .mockResolvedValueOnce('granted');
+
+    const wrapper = ({ children }: { children: React.ReactNode }) =>
+      React.createElement(
+        NavigationContext.Provider,
+        { value: mockNavigation as never },
+        children,
+      );
+
+    const { result } = renderHook(() => useOsPushPermissionMissing(), {
+      wrapper,
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(result.current.isMissing).toBe(true);
+
+    await act(async () => {
+      focusHandler?.();
+      await Promise.resolve();
+    });
+    expect(result.current.isMissing).toBe(false);
   });
 });
