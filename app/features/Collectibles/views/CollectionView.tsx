@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
-import { FlashList } from '@shopify/flash-list';
 import {
   FontFamily,
   TabEmptyState,
@@ -11,6 +10,8 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../locales/i18n';
 import { useFormatters } from '#app/components/hooks/useFormatters';
+import { FlashList } from '#app/components/UI/primitives/FlashList';
+import { View } from '#app/components/UI/primitives/View';
 import { minuteMs } from '../Collectibles.constants';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import {
@@ -33,7 +34,6 @@ import { FilterAndSortControl } from '../components/filters/FilterAndSortControl
 import { PackCategoryFilter } from '../components/filters/PackCategoryFilter';
 import { CardTile } from '#app/features/Collectibles/components/cards/CardTile';
 import { CollectionSkeleton } from '../components/CollectionSkeleton';
-import { View } from '#app/components/UI/primitives/View';
 
 interface Props {
   jumpTo?: (tab: CollectiblesTab) => void;
@@ -59,7 +59,7 @@ function getEmptyMessage(
 export function CollectionView({ jumpTo }: Props) {
   const { formatCurrency, formatNumber } = useFormatters();
 
-  const navigation = useNavigation<NavigationProp<CollectiblesParamList>>();
+  const { navigate } = useNavigation<NavigationProp<CollectiblesParamList>>();
 
   const {
     data: cards,
@@ -90,7 +90,7 @@ export function CollectionView({ jumpTo }: Props) {
   useAnnounce(!isPending && !visibleCards.length, emptyMessage);
 
   function openCard(card: CollectiblesCard) {
-    navigation.navigate(collectiblesRoutes.cardDetail, {
+    navigate(collectiblesRoutes.cardDetail, {
       cardId: card.cardId,
     });
   }
@@ -138,7 +138,14 @@ export function CollectionView({ jumpTo }: Props) {
   }
 
   if (isPending) {
-    return <CollectionSkeleton />;
+    return (
+      <CollectionSkeleton
+        query={query}
+        onChangeQuery={setQuery}
+        filters={filters}
+        onChangeFilters={setFilters}
+      />
+    );
   }
 
   const header = (
