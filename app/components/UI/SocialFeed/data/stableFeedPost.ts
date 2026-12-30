@@ -55,6 +55,16 @@ export const retainStableFeedPost = (
   return post;
 };
 
+/** Returns `previous` when `next` holds the same posts in the same order. */
+export const retainStableFeedPosts = (
+  previous: SocialV1FeedPost[],
+  next: SocialV1FeedPost[],
+): SocialV1FeedPost[] =>
+  previous.length === next.length &&
+  next.every((post, index) => post === previous[index])
+    ? previous
+    : next;
+
 export const pruneStableFeedPosts = (
   cache: Map<string, StableFeedPostEntry>,
   activeIds: ReadonlySet<string>,
