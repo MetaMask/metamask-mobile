@@ -31,15 +31,15 @@ describe('usePredictNextMeasurement', () => {
     jest.clearAllMocks();
   });
 
-  it('starts a trace on mount and ends it when conditions become true', () => {
+  it('starts a trace on mount and ends it with the latest debugContext when conditions become true', () => {
     const { rerender } = renderHook(
-      ({ ready }) =>
+      ({ ready, eventCount }) =>
         usePredictNextMeasurement({
           traceName: TraceName.PredictNextHomeView,
           conditions: [ready],
-          debugContext: { eventCount: 0 },
+          debugContext: { eventCount },
         }),
-      { initialProps: { ready: false } },
+      { initialProps: { ready: false, eventCount: 0 } },
     );
 
     expect(mockTrace).toHaveBeenCalledWith({
@@ -51,12 +51,32 @@ describe('usePredictNextMeasurement', () => {
     });
     expect(mockEndTrace).not.toHaveBeenCalled();
 
+    rerender({ ready: true, eventCount: 12 });
+
+    expect(mockEndTrace).toHaveBeenCalledWith({
+      name: TraceName.PredictNextHomeView,
+      id: 'trace-id-1',
+      data: { eventCount: 12, success: true },
+    });
+  });
+
+  it('keeps lifecycle fields authoritative even if debugContext contains success or reason', () => {
+    const { rerender } = renderHook(
+      ({ ready }) =>
+        usePredictNextMeasurement({
+          traceName: TraceName.PredictNextHomeView,
+          conditions: [ready],
+          debugContext: { success: false, eventCount: 4 },
+        }),
+      { initialProps: { ready: false } },
+    );
+
     rerender({ ready: true });
 
     expect(mockEndTrace).toHaveBeenCalledWith({
       name: TraceName.PredictNextHomeView,
       id: 'trace-id-1',
-      data: { success: true },
+      data: { eventCount: 4, success: true },
     });
   });
 
@@ -76,20 +96,24 @@ describe('usePredictNextMeasurement', () => {
     expect(mockEndTrace).toHaveBeenCalledTimes(1);
   });
 
-  it('ends the open span as unmounted when the consumer leaves before conditions', () => {
-    const { unmount } = renderHook(() =>
-      usePredictNextMeasurement({
-        traceName: TraceName.PredictNextHomeView,
-        conditions: [false],
-      }),
+  it('ends the open span as unmounted with the latest debugContext when the consumer leaves before conditions', () => {
+    const { rerender, unmount } = renderHook(
+      ({ sectionCount }) =>
+        usePredictNextMeasurement({
+          traceName: TraceName.PredictNextHomeView,
+          conditions: [false],
+          debugContext: { sectionCount, reason: 'caller', success: true },
+        }),
+      { initialProps: { sectionCount: 0 } },
     );
 
+    rerender({ sectionCount: 3 });
     unmount();
 
     expect(mockEndTrace).toHaveBeenCalledWith({
       name: TraceName.PredictNextHomeView,
       id: 'trace-id-1',
-      data: { success: false, reason: 'unmounted' },
+      data: { sectionCount: 3, success: false, reason: 'unmounted' },
     });
   });
 

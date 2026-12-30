@@ -56,7 +56,10 @@ export const usePredictNextMeasurement = ({
       endTrace({
         name: traceName,
         id: traceId.current,
-        data: { success: true },
+        data: {
+          ...debugContextRef.current,
+          success: true,
+        },
       });
       traceStarted.current = false;
       hasCompleted.current = true;
@@ -72,7 +75,11 @@ export const usePredictNextMeasurement = ({
       endTrace({
         name: traceNameRef.current,
         id: traceId.current,
-        data: { success: false, reason: 'unmounted' },
+        data: {
+          ...debugContextRef.current,
+          success: false,
+          reason: 'unmounted',
+        },
       });
       traceStarted.current = false;
     },

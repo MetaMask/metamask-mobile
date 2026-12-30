@@ -16,14 +16,19 @@ export interface WithPredictNextTraceOptions<T> {
   resultData?: (result: T) => Record<string, TraceValue>;
 }
 
+let nextTraceSerial = 0;
+
 /**
  * Starts a Sentry span around an async PredictNext operation and always ends it.
+ * Each call receives a monotonic serial so concurrent calls to the same method
+ * within one millisecond never collide in `tracesByKey`.
  */
 export async function withPredictNextTrace<T>(
   options: WithPredictNextTraceOptions<T>,
   fn: () => Promise<T>,
 ): Promise<T> {
-  const traceId = `${options.method}-${Date.now()}`;
+  nextTraceSerial += 1;
+  const traceId = `${options.method}-${nextTraceSerial}`;
   let endData: Record<string, TraceValue> | undefined;
 
   trace({

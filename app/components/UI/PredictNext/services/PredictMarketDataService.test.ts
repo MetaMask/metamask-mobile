@@ -6,6 +6,7 @@ import {
   trace,
   TraceName,
   TraceOperation,
+  type TraceRequest,
 } from '../../../../util/trace';
 import type { VenueMarketDataAdapter } from '../adapters/types';
 import { PREDICT_NEXT_FEATURE_NAME } from '../constants';
@@ -345,6 +346,42 @@ describe('PredictMarketDataService', () => {
       name: TraceName.PredictNextGetFeed,
       id: expect.stringMatching(/^getFeed-\d+$/u),
       data: { success: true, eventCount: 1 },
+    });
+  });
+
+  it('uses distinct trace ids for concurrent same-millisecond Feed fetches', async () => {
+    const otherFeedId = 'sports-basketball-nba-games' as PredictFeedId;
+    const marketData = createMarketData();
+    marketData.fetchFeed.mockImplementation(async (requestedFeedId) => ({
+      venueId: KALSHI_VENUE_ID,
+      id: requestedFeedId,
+      title: requestedFeedId,
+      events:
+        requestedFeedId === feedId
+          ? ([{ id: 'event-1' }] as never)
+          : ([{ id: 'event-2' }, { id: 'event-3' }] as never),
+    }));
+    const service = buildService(marketData);
+
+    await Promise.all([
+      service.getFeed(KALSHI_VENUE_ID, feedId, { limit: 20 }),
+      service.getFeed(KALSHI_VENUE_ID, otherFeedId, { limit: 20 }),
+    ]);
+
+    const startedIds = (jest.mocked(trace).mock.calls as [TraceRequest][]).map(
+      ([req]) => req.id,
+    );
+    expect(startedIds).toHaveLength(2);
+    expect(startedIds[1]).not.toBe(startedIds[0]);
+    expect(endTrace).toHaveBeenCalledWith({
+      name: TraceName.PredictNextGetFeed,
+      id: startedIds[0],
+      data: { success: true, eventCount: 1 },
+    });
+    expect(endTrace).toHaveBeenCalledWith({
+      name: TraceName.PredictNextGetFeed,
+      id: startedIds[1],
+      data: { success: true, eventCount: 2 },
     });
   });
 

@@ -193,7 +193,12 @@ describe('PredictPortfolioScreen', () => {
       expect(endTraceSpy).toHaveBeenCalledWith(
         expect.objectContaining({
           name: Trace.TraceName.PredictNextPortfolioView,
-          data: { success: true },
+          data: {
+            hasSummary: true,
+            error: false,
+            tab: 'positions',
+            success: true,
+          },
         }),
       ),
     );
@@ -372,7 +377,7 @@ describe('PredictPortfolioScreen', () => {
     expect(endTraceSpy).not.toHaveBeenCalledWith(
       expect.objectContaining({
         name: Trace.TraceName.PredictNextPortfolioView,
-        data: { success: true },
+        data: expect.objectContaining({ success: true }),
       }),
     );
   });
@@ -493,7 +498,7 @@ describe('PredictPortfolioScreen', () => {
     expect(endTraceSpy).not.toHaveBeenCalledWith(
       expect.objectContaining({
         name: Trace.TraceName.PredictNextPortfolioView,
-        data: { success: true },
+        data: expect.objectContaining({ success: true }),
       }),
     );
   });
