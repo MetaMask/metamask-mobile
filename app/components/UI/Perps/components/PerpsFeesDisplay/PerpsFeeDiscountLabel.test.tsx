@@ -23,20 +23,15 @@ describe('PerpsFeeDiscountLabel', () => {
     ).toBeOnTheScreen();
   });
 
-  it('renders member treatment for subscription attribution', () => {
-    render(
+  it('renders nothing for a member discount', () => {
+    const { toJSON } = render(
       <PerpsFeeDiscountLabel
         feeDiscountPercentage={75}
         feeDiscountKind="member"
       />,
     );
 
-    expect(
-      screen.getByTestId(MembershipVipBadgeSelectorsIDs.MEMBER_BADGE),
-    ).toBeOnTheScreen();
-    expect(
-      screen.queryByTestId(MembershipVipBadgeSelectorsIDs.VIP_BADGE),
-    ).not.toBeOnTheScreen();
+    expect(toJSON()).toBeNull();
   });
 
   it('renders the promo seal without VIP treatment for a grant', () => {

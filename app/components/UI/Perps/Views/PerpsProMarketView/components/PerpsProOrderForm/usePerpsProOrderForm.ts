@@ -650,6 +650,10 @@ export interface UsePerpsProOrderFormResult {
   feeMetamaskFeeRate: number | undefined;
   feeProtocolFeeRate: number | undefined;
   feeOriginalMetamaskFeeRate: number | undefined;
+  feeMetamaskFee: number | undefined;
+  feeProtocolFee: number | undefined;
+  feeTotalFee: number | undefined;
+  feeUndiscountedTotalFee: number | undefined;
   feeDiscountPercentage: number | undefined;
   feeDiscountKind: PerpsFeeDiscountKind | undefined;
 }
@@ -4985,6 +4989,10 @@ export const usePerpsProOrderForm = ({
     feeMetamaskFeeRate: feeResults.metamaskFeeRate,
     feeProtocolFeeRate: feeResults.protocolFeeRate,
     feeOriginalMetamaskFeeRate: feeResults.originalMetamaskFeeRate,
+    feeMetamaskFee: feeResults.metamaskFee,
+    feeProtocolFee: feeResults.protocolFee,
+    feeTotalFee: feeResults.totalFee,
+    feeUndiscountedTotalFee: feeResults.undiscountedTotalFee,
     feeDiscountPercentage: feeResults.feeDiscountPercentage,
     feeDiscountKind: feeResults.feeDiscountKind,
   };

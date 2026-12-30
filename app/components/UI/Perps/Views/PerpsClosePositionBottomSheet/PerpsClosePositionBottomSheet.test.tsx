@@ -912,7 +912,7 @@ describe('PerpsClosePositionBottomSheet', () => {
   });
 
   describe('fee disclaimer', () => {
-    it('renders the combined fee rate above the CTA', () => {
+    it('renders the combined fee rate below the CTA', () => {
       const { getByTestId } = renderSheet();
 
       expect(
@@ -932,6 +932,24 @@ describe('PerpsClosePositionBottomSheet', () => {
           PerpsClosePositionBottomSheetSelectorsIDs.FEE_DISCLAIMER,
         ),
       ).toBeNull();
+    });
+
+    it('keeps the error row above the confirm button when there is no error', () => {
+      const { getByTestId, toJSON } = renderSheet();
+      const renderedTree = JSON.stringify(toJSON());
+      const errorSlotIndex = renderedTree.indexOf(
+        PerpsClosePositionBottomSheetSelectorsIDs.ERROR_SLOT,
+      );
+      const confirmButtonIndex = renderedTree.indexOf(
+        PerpsClosePositionBottomSheetSelectorsIDs.CONFIRM_BUTTON,
+      );
+
+      expect(
+        getByTestId(PerpsClosePositionBottomSheetSelectorsIDs.ERROR_SLOT).props
+          .children,
+      ).toBeFalsy();
+      expect(errorSlotIndex).toBeGreaterThanOrEqual(0);
+      expect(confirmButtonIndex).toBeGreaterThan(errorSlotIndex);
     });
 
     it('hides the fee rate while an error is showing', () => {

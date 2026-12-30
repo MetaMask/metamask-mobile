@@ -260,18 +260,21 @@ describe('PerpsFeesDisplay', () => {
   });
 
   describe('Fee discount presentation', () => {
-    it('renders the member badge (not VIP) for a member discount', () => {
+    it('does not render a badge for a member discount', () => {
       const { getByTestId, queryByTestId } = render(
         <PerpsFeesDisplay
           fee={8.5}
           originalFee={10}
           feeDiscountPercentage={15}
           feeDiscountKind="member"
+          testID="fee"
         />,
       );
 
-      expect(getByTestId('rewards-member-badge')).toBeTruthy();
-      expect(queryByTestId('rewards-vip-badge')).toBeNull();
+      expect(queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
+      expect(queryByTestId('rewards-vip-badge')).not.toBeOnTheScreen();
+      expect(getByTestId('fee-original')).toBeOnTheScreen();
+      expect(getByTestId('fee')).toBeOnTheScreen();
     });
 
     it('does not show a badge or strikethrough for a subscription without a discount percentage', () => {
@@ -284,9 +287,9 @@ describe('PerpsFeesDisplay', () => {
         />,
       );
 
-      expect(queryByTestId('rewards-member-badge')).toBeNull();
-      expect(queryByTestId('rewards-vip-badge')).toBeNull();
-      expect(queryByTestId('fee-original')).toBeNull();
+      expect(queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
+      expect(queryByTestId('rewards-vip-badge')).not.toBeOnTheScreen();
+      expect(queryByTestId('fee-original')).not.toBeOnTheScreen();
     });
 
     it('renders the VIP badge for a VIP discount', () => {
@@ -299,8 +302,8 @@ describe('PerpsFeesDisplay', () => {
         />,
       );
 
-      expect(getByTestId('rewards-vip-badge')).toBeTruthy();
-      expect(queryByTestId('rewards-member-badge')).toBeNull();
+      expect(getByTestId('rewards-vip-badge')).toBeOnTheScreen();
+      expect(queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
     });
 
     it('renders generic discount copy without a badge', () => {
@@ -313,9 +316,9 @@ describe('PerpsFeesDisplay', () => {
         />,
       );
 
-      expect(queryByTestId('rewards-member-badge')).toBeNull();
-      expect(queryByTestId('rewards-vip-badge')).toBeNull();
-      expect(getByText('Fee discount')).toBeTruthy();
+      expect(queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
+      expect(queryByTestId('rewards-vip-badge')).not.toBeOnTheScreen();
+      expect(getByText('Fee discount')).toBeOnTheScreen();
     });
 
     it('falls back to generic discount copy when the kind is omitted', () => {
@@ -327,9 +330,9 @@ describe('PerpsFeesDisplay', () => {
         />,
       );
 
-      expect(queryByTestId('rewards-vip-badge')).toBeNull();
-      expect(queryByTestId('rewards-member-badge')).toBeNull();
-      expect(getByText('Fee discount')).toBeTruthy();
+      expect(queryByTestId('rewards-vip-badge')).not.toBeOnTheScreen();
+      expect(queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
+      expect(getByText('Fee discount')).toBeOnTheScreen();
     });
   });
 

@@ -27,14 +27,11 @@ import RewardsAnimations, {
 } from '../../../../../Rewards/components/RewardPointsAnimation';
 import PredictFeeTotal from '../../../../components/PredictFeeTotal/PredictFeeTotal';
 import { usePredictRewards } from '../../../../hooks/usePredictRewards';
-import type { PredictFeePolicy } from '../../../../types';
 
 interface PredictFeeSummaryProps {
   disabled: boolean;
   loading?: boolean;
   total: number;
-  originalTotal?: number;
-  feePolicy?: PredictFeePolicy;
   rewardsFeeAmountUsd?: number;
   rewardsLoadingOverride?: boolean;
   handleFeesInfoPress: () => void;
@@ -45,8 +42,6 @@ const PredictFeeSummary: React.FC<PredictFeeSummaryProps> = ({
   loading = false,
   handleFeesInfoPress,
   total,
-  originalTotal,
-  feePolicy,
   rewardsFeeAmountUsd,
   rewardsLoadingOverride = false,
 }) => {
@@ -107,12 +102,7 @@ const PredictFeeSummary: React.FC<PredictFeeSummaryProps> = ({
                 {strings('predict.fee_summary.total')}
               </Text>
             </DottedUnderline>
-            <PredictFeeTotal
-              total={total}
-              originalTotal={originalTotal}
-              feePolicy={feePolicy}
-              fontWeight={FontWeight.Medium}
-            />
+            <PredictFeeTotal total={total} fontWeight={FontWeight.Medium} />
           </Box>
         </TouchableOpacity>
 

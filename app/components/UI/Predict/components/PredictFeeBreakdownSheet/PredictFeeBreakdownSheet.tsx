@@ -52,7 +52,6 @@ const FeeRow = ({ title, description, amount }: FeeRowProps) => (
 interface PredictFeeBreakdownSheetProps {
   providerFee: number;
   metamaskFee: number;
-  originalTotal?: number;
   feePolicy?: PredictFeePolicy;
   depositFee?: number;
   sharePrice: number;
@@ -72,7 +71,6 @@ const PredictFeeBreakdownSheet = forwardRef<
     {
       providerFee,
       metamaskFee,
-      originalTotal,
       feePolicy,
       sharePrice,
       depositFee,
@@ -156,7 +154,13 @@ const PredictFeeBreakdownSheet = forwardRef<
                     description={strings(
                       'predict.fee_summary.metamask_fee_description',
                     )}
-                    amount={formatPrice(metamaskFee, { maximumDecimals: 2 })}
+                    amount={
+                      feePolicy?.builderCode && metamaskFee === 0
+                        ? strings('predict.fee_summary.zero_fee_with_orange', {
+                            amount: formatPrice(0, { maximumDecimals: 2 }),
+                          })
+                        : formatPrice(metamaskFee, { maximumDecimals: 2 })
+                    }
                   />
 
                   <FeeRow
@@ -210,8 +214,6 @@ const PredictFeeBreakdownSheet = forwardRef<
                     </Text>
                     <PredictFeeTotal
                       total={total}
-                      originalTotal={originalTotal}
-                      feePolicy={feePolicy}
                       fontWeight={FontWeight.Bold}
                     />
                   </Box>

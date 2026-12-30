@@ -149,19 +149,6 @@ jest.mock('../../hooks/usePredictDeposit', () => ({
   }),
 }));
 
-jest.mock('../../../shared/MembershipVipBadge/MembershipVipBadge', () => {
-  const ReactActual = jest.requireActual('react');
-  const { Text } = jest.requireActual('react-native');
-  return ({ hasProEntitlement }: { hasProEntitlement?: boolean }) =>
-    hasProEntitlement
-      ? ReactActual.createElement(
-          Text,
-          { testID: 'rewards-member-badge' },
-          'Member',
-        )
-      : null;
-});
-
 // Mock usePredictRewards hook
 let mockRewardsEnabled = false;
 let mockRewardsLoading = false;
@@ -1437,7 +1424,7 @@ describe('PredictBuyPreview', () => {
       expect(screen.queryByText('Fees')).not.toBeOnTheScreen();
     });
 
-    it('shows the original total and member badge for a membership fee waiver', () => {
+    it('shows only the charged total for a membership fee waiver', () => {
       mockPreviewOverride = {
         marketId: 'market-123',
         outcomeId: 'outcome-456',
@@ -1475,9 +1462,11 @@ describe('PredictBuyPreview', () => {
       fireEvent.press(screen.getByText('$50'));
       fireEvent.press(screen.getByText('Done'));
 
-      expect(screen.getByText('$53')).toBeOnTheScreen();
       expect(screen.getByText('$51')).toBeOnTheScreen();
-      expect(screen.getByTestId('rewards-member-badge')).toBeOnTheScreen();
+      expect(screen.queryByText('$53')).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId('rewards-member-badge'),
+      ).not.toBeOnTheScreen();
     });
   });
 

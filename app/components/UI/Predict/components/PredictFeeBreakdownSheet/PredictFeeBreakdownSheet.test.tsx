@@ -16,19 +16,6 @@ jest.mock('../../utils/format', () => ({
   ),
 }));
 
-jest.mock('../../../shared/MembershipVipBadge/MembershipVipBadge', () => {
-  const ReactActual = jest.requireActual('react');
-  const { Text } = jest.requireActual('react-native');
-  return ({ hasProEntitlement }: { hasProEntitlement?: boolean }) =>
-    hasProEntitlement
-      ? ReactActual.createElement(
-          Text,
-          { testID: 'rewards-member-badge' },
-          'Member',
-        )
-      : null;
-});
-
 jest.mock('../../../../../../locales/i18n', () => ({
   strings: jest.fn((key: string, params?: Record<string, string>) => {
     if (key === 'predict.fee_summary.price_details') {
@@ -42,6 +29,9 @@ jest.mock('../../../../../../locales/i18n', () => ({
     }
     if (key === 'predict.fee_summary.metamask_fee') {
       return 'MetaMask fee';
+    }
+    if (key === 'predict.fee_summary.zero_fee_with_orange') {
+      return `${params?.amount} with Orange`;
     }
     if (key === 'predict.fee_summary.metamask_fee_description') {
       return 'Service fee for processing this prediction';
@@ -283,24 +273,45 @@ describe('PredictFeeBreakdownSheet', () => {
       expect(getByText('$10.15')).toBeOnTheScreen();
     });
 
-    it('displays original and waived totals for membership fees', () => {
+    it('shows a waived MetaMask fee as zero with Orange and only the charged total', () => {
       const TestComponent = () => {
         const ref = useRef<BottomSheetRef>(null);
         return (
           <PredictFeeBreakdownSheet
             ref={ref}
             {...defaultProps}
-            originalTotal={10.2}
+            metamaskFee={0}
             feePolicy={{ builderCode: 'predict-pro-builder' }}
           />
         );
       };
 
-      const { getByText, getByTestId } = render(<TestComponent />);
+      const { getByText, queryByTestId, queryByText } = render(
+        <TestComponent />,
+      );
 
-      expect(getByText('$10.20')).toBeOnTheScreen();
+      expect(getByText('$0.00 with Orange')).toBeOnTheScreen();
       expect(getByText('$10.15')).toBeOnTheScreen();
-      expect(getByTestId('rewards-member-badge')).toBeOnTheScreen();
+      expect(queryByText('$10.20')).not.toBeOnTheScreen();
+      expect(queryByTestId('rewards-member-badge')).not.toBeOnTheScreen();
+    });
+
+    it('shows the charged MetaMask fee when a builder code is present and the fee is not zero', () => {
+      const TestComponent = () => {
+        const ref = useRef<BottomSheetRef>(null);
+        return (
+          <PredictFeeBreakdownSheet
+            ref={ref}
+            {...defaultProps}
+            feePolicy={{ builderCode: 'predict-pro-builder' }}
+          />
+        );
+      };
+
+      const { getByText, queryByText } = render(<TestComponent />);
+
+      expect(getByText('$0.05')).toBeOnTheScreen();
+      expect(queryByText(/with Orange/)).not.toBeOnTheScreen();
     });
   });
   describe('Bottom sheet behavior', () => {

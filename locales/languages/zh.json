@@ -12118,7 +12118,6 @@
     "fee_includes": "包含",
     "fee_percentage": "{{feePercentage}}%",
     "fee_percentage_meta_mask": "{{feePercentage}}% MetaMask 费用",
-    "no_fees_with_orange": "No fees with Orange",
     "fee_disclaimer": "包含 {{feePercentage}}% MetaMask 费用",
     "discount_badge_promo": "促销",
     "discount_badge_free": "免费",

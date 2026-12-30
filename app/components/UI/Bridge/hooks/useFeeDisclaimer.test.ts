@@ -29,7 +29,7 @@ describe('useFeeDisclaimer', () => {
 
     expect(result.current.infoText).toBeUndefined();
     expect(result.current.infoSuffix).toBe(
-      strings('bridge.no_fees_with_orange'),
+      strings('bridge.no_mm_fee_with_orange'),
     );
     expect(result.current.baseFeePercentage).toBe(
       strings('bridge.fee_percentage', { feePercentage: 0.875 }),
@@ -39,7 +39,7 @@ describe('useFeeDisclaimer', () => {
     });
   });
 
-  it('returns the regular MetaMask fee line when a subscription quote has no fee cut', () => {
+  it('returns the Orange fee line when a subscription quote has no fee cut', () => {
     const { result } = renderHook(() =>
       useFeeDisclaimer({
         activeQuote: quoteWithFee({
@@ -50,10 +50,10 @@ describe('useFeeDisclaimer', () => {
       }),
     );
 
-    expect(result.current.infoText).toBe(
-      strings('bridge.fee_disclaimer', { feePercentage: 0.875 }),
+    expect(result.current.infoText).toBeUndefined();
+    expect(result.current.infoSuffix).toBe(
+      strings('bridge.fee_with_orange', { feePercentage: 0.875 }),
     );
-    expect(result.current.infoSuffix).toBeUndefined();
     expect(result.current.baseFeePercentage).toBeUndefined();
   });
 

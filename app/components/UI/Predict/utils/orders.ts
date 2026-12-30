@@ -244,18 +244,15 @@ export function getPredictBuyAllInCost(preview?: OrderPreview | null): number {
 }
 
 /**
- * Builds the effective fee breakdown and, when applicable, the standard
- * breakdown before the membership fee waiver.
+ * Builds the effective fee breakdown for a Predict order.
  */
 export function buildPredictFeeBreakdowns({
-  preview,
   side,
   order,
   metamaskFee,
   depositFee,
   total,
 }: {
-  preview?: OrderPreview | null;
   side: Side;
   order: number;
   metamaskFee: number;
@@ -263,49 +260,14 @@ export function buildPredictFeeBreakdowns({
   total: number;
 }): {
   feeBreakdown: PredictFeeBreakdownAmounts;
-  originalFeeBreakdown?: PredictFeeBreakdownAmounts;
 } {
-  const feeBreakdown = buildPredictFeeBreakdownAmounts({
-    side,
-    order,
-    metamaskFee,
-    depositFee,
-    total,
-  });
-
-  if (!preview?.feePolicy) {
-    return { feeBreakdown };
-  }
-
-  if (!preview?.originalFees) {
-    return { feeBreakdown };
-  }
-
-  // if a fee policy and originalFees are provided,
-  // we need to calculate the original fee breakdown
-  // this is just to show the original total fee in the UI
-  // beside the waived membership total fee
-
-  const originalFees = preview.originalFees;
-  const previewWithOriginalFees = {
-    ...preview,
-    fees: originalFees,
-  };
-  const originalTotal =
-    side === Side.BUY
-      ? getPredictBuyAllInCost(previewWithOriginalFees) + (depositFee ?? 0)
-      : getPredictSellNetProceeds(previewWithOriginalFees);
-
-  const originalFeeBreakdown = buildPredictFeeBreakdownAmounts({
-    side,
-    order,
-    metamaskFee: originalFees.metamaskFee,
-    depositFee,
-    total: originalTotal,
-  });
-
   return {
-    feeBreakdown,
-    originalFeeBreakdown,
+    feeBreakdown: buildPredictFeeBreakdownAmounts({
+      side,
+      order,
+      metamaskFee,
+      depositFee,
+      total,
+    }),
   };
 }
