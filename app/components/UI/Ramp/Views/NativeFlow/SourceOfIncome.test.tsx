@@ -372,6 +372,7 @@ describe('SourceOfIncome', () => {
     expect(mockGetKycRequirement).toHaveBeenCalledWith('test-quote-id');
     expect(mockRouteAfterAuthentication).toHaveBeenCalledWith(
       mockUseParamsReturn.quote,
+      undefined,
     );
   });
 

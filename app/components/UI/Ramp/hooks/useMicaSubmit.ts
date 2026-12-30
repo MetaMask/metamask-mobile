@@ -17,6 +17,7 @@ interface UseMicaSubmitOptions {
   quote: TransakBuyQuote;
   quoteId: string;
   headlessSessionId?: string;
+  amount?: number;
   getKycRequirement: (quoteId: string) => Promise<unknown>;
   getAdditionalRequirements: (
     quoteId: string,
@@ -34,6 +35,7 @@ export function useMicaSubmit({
   quote,
   quoteId,
   headlessSessionId,
+  amount,
   getKycRequirement,
   getAdditionalRequirements,
   submitError,
@@ -76,7 +78,7 @@ export function useMicaSubmit({
 
         await getKycRequirement(quoteId);
         await getAdditionalRequirements(quoteId);
-        await routeAfterAuthentication(quote);
+        await routeAfterAuthentication(quote, amount);
       } catch (err) {
         Logger.error(err as Error, `${logContext}: ${failureLogMessage}`);
         setError(parseUserFacingError(err, submitError));
@@ -91,6 +93,7 @@ export function useMicaSubmit({
       quoteId,
       routeAfterAuthentication,
       quote,
+      amount,
       logContext,
     ],
   );

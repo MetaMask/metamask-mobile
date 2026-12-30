@@ -26,20 +26,33 @@ export const createKycWebviewNavDetails =
 function KycWebview() {
   const { workFlowRunId, quote, amount } = useParams<KycWebviewParams>();
   const hasNavigatedRef = useRef(false);
+  const initialStatusRef = useRef<'SUBMITTED' | 'NOT_SUBMITTED' | null>(null);
 
   const { routeAfterAuthentication } = useTransakRouting({
     screenLocation: 'KycWebview Screen',
   });
 
+  const shouldStartPolling = !!workFlowRunId && workFlowRunId.length > 0;
   const { idProofStatus } = useTransakIdProofPolling(
     workFlowRunId,
     2000,
-    true,
+    shouldStartPolling,
     0,
   );
 
   useEffect(() => {
-    if (idProofStatus === 'SUBMITTED' && quote && !hasNavigatedRef.current) {
+    if (idProofStatus !== null && initialStatusRef.current === null) {
+      initialStatusRef.current = idProofStatus;
+    }
+  }, [idProofStatus]);
+
+  useEffect(() => {
+    if (
+      idProofStatus === 'SUBMITTED' &&
+      initialStatusRef.current !== 'SUBMITTED' &&
+      quote &&
+      !hasNavigatedRef.current
+    ) {
       hasNavigatedRef.current = true;
       const navigate = async () => {
         try {
