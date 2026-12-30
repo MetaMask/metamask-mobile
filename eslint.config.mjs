@@ -401,14 +401,46 @@ export default [
   // the disable comment itself.
   {
     files: ['app/**/*.{js,jsx,ts,tsx}'],
-    ignores: [
-      '**/*.test.{js,jsx,ts,tsx}',
-      '**/__mocks__/**',
-    ],
+    ignores: ['**/*.test.{js,jsx,ts,tsx}', '**/__mocks__/**'],
     plugins: { '@metamask/design-tokens': designTokens },
     rules: {
       '@metamask/design-tokens/spacing-grid': 'error',
       '@metamask/design-tokens/spacing-grid-disable-reason': 'error',
+    },
+  },
+  // Pull-to-refresh is owned by the shared Fox primitive. A direct native
+  // `RefreshControl` import skips the Fox refresh experience and its
+  // device-capability fallback, and it forces each consumer to hand-wire the
+  // native control. `@typescript-eslint/no-restricted-imports` is used instead
+  // of the core rule so the expo-haptics fences above stay intact; ESLint
+  // replaces a rule per config block rather than merging it.
+  // Files that still own a native control are baselined in
+  // eslint-suppressions.json. Remove a baseline entry when its import goes.
+  {
+    files: ['app/**/*.{js,jsx,ts,tsx}'],
+    ignores: ['**/*.test.{js,jsx,ts,tsx}', '**/__mocks__/**'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'react-native',
+              importNames: ['RefreshControl'],
+              allowTypeImports: true,
+              message:
+                'Import PullToRefresh or PullToRefreshScrollView from app/component-library/components-temp/PullToRefresh instead of react-native RefreshControl. Direct native controls skip the Fox pull-to-refresh experience and its device-capability fallback. If native RefreshControl is genuinely required, suppress with `// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- <reason>`.',
+            },
+            {
+              name: 'react-native-gesture-handler',
+              importNames: ['RefreshControl'],
+              allowTypeImports: true,
+              message:
+                'Import PullToRefresh or PullToRefreshScrollView from app/component-library/components-temp/PullToRefresh instead of react-native-gesture-handler RefreshControl. Direct native controls skip the Fox pull-to-refresh experience and its device-capability fallback. If native RefreshControl is genuinely required, suppress with `// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- <reason>`.',
+            },
+          ],
+        },
+      ],
     },
   },
 ];

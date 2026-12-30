@@ -12,15 +12,21 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
-import { Linter, Rule } from 'eslint';
+import { Linter, Rule, type ESLint } from 'eslint';
 
 const require = createRequire(__filename);
+
+const typescriptPlugin = require(
+  '@typescript-eslint/eslint-plugin',
+) as ESLint.Plugin;
+const typescriptParser = require('@typescript-eslint/parser') as Linter.Parser;
 const componentViewPlugin = require('./eslint/component-view-plugin') as {
   meta: { name: string; version: string };
   rules: Record<string, Rule.RuleModule>;
 };
 
 const RULE = 'no-restricted-syntax';
+const IMPORT_RULE = '@typescript-eslint/no-restricted-imports';
 const PLUGIN_RULES = [
   'component-view/no-restricted-syntax',
   'component-view/no-bare-query-timeout',
@@ -165,6 +171,7 @@ const FENCE_CASES: FenceCase[] = [
 
 interface ResolvedConfig {
   syntax: Record<string, Linter.RuleEntry | null>;
+  imports: Record<string, Linter.RuleEntry | null>;
   plugin: Record<string, Record<string, Linter.RuleEntry | null>>;
 }
 
@@ -189,16 +196,18 @@ const outPath = ${JSON.stringify(outPath)};
 const eslint = new ESLint({ cwd });
 (async () => {
   const syntax = {};
+  const imports = {};
   const plugin = {};
   for (const file of files) {
     const config = await eslint.calculateConfigForFile(path.join(cwd, file));
     syntax[file] = config.rules[${JSON.stringify(RULE)}] ?? null;
+    imports[file] = config.rules[${JSON.stringify('@typescript-eslint/no-restricted-imports')}] ?? null;
     plugin[file] = {};
     for (const ruleId of pluginRules) {
       plugin[file][ruleId] = config.rules[ruleId] ?? null;
     }
   }
-  fs.writeFileSync(outPath, JSON.stringify({ syntax, plugin }));
+  fs.writeFileSync(outPath, JSON.stringify({ syntax, imports, plugin }));
 })().catch((error) => {
   console.error(error);
   process.exit(1);
@@ -219,7 +228,11 @@ const eslint = new ESLint({ cwd });
   return parsed;
 };
 
-const { syntax: resolvedRules, plugin: resolvedPluginRules } = loadResolvedRules(
+const {
+  syntax: resolvedRules,
+  imports: resolvedImportRules,
+  plugin: resolvedPluginRules,
+} = loadResolvedRules(
   [
     ...FENCE_CASES.map((item) => item.file),
     'app/core/Engine/Engine.ts',
@@ -265,6 +278,75 @@ const selectorsOf = (rule: Linter.RuleEntry | null): string[] => {
     return [];
   });
 };
+
+describe('restricted RefreshControl imports', () => {
+  const lintImport = (file: string, code: string): string[] => {
+    const rule = resolvedImportRules[file];
+    if (rule == null) {
+      throw new Error(`No ${IMPORT_RULE} config was resolved for ${file}`);
+    }
+    return linter
+      .verify(
+        code,
+        {
+          files: ['**/*.{js,jsx,ts,tsx}'],
+          languageOptions: {
+            ecmaVersion: 2022,
+            sourceType: 'module',
+            parser: typescriptParser,
+          },
+          plugins: { '@typescript-eslint': typescriptPlugin },
+          rules: { [IMPORT_RULE]: rule },
+        },
+        { filename: path.join(REPO_ROOT, file) },
+      )
+      .filter((message) => message.ruleId === IMPORT_RULE)
+      .map((message) => message.message);
+  };
+
+  it('bans a direct react-native RefreshControl import', () => {
+    expect(
+      lintImport(SPACING_FILE, 'import { RefreshControl } from "react-native";\n'),
+    ).toHaveLength(1);
+  });
+
+  it('bans an aliased react-native RefreshControl import', () => {
+    expect(
+      lintImport(
+        SPACING_FILE,
+        'import { RefreshControl as NativeRefresh } from "react-native";\n',
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('bans a direct react-native-gesture-handler RefreshControl import', () => {
+    expect(
+      lintImport(
+        SPACING_FILE,
+        'import { RefreshControl } from "react-native-gesture-handler";\n',
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('allows type-only RefreshControl imports', () => {
+    expect(
+      lintImport(
+        SPACING_FILE,
+        'import type { RefreshControl } from "react-native";\n',
+      ),
+    ).toStrictEqual([]);
+  });
+
+  it('allows other react-native imports', () => {
+    expect(
+      lintImport(SPACING_FILE, 'import { View } from "react-native";\n'),
+    ).toStrictEqual([]);
+  });
+
+  it('does not apply to test files', () => {
+    expect(resolvedImportRules[SPACING_TEST_FILE]).toBeNull();
+  });
+});
 
 describe('no-restricted-syntax fences', () => {
   it('keeps the base with and sequence bans on an ordinary TypeScript file', () => {

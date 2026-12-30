@@ -19,6 +19,11 @@
       "count": 1
     }
   },
+  "app/component-library/components-temp/PullToRefresh/PullToRefresh.tsx": {
+    "@typescript-eslint/no-restricted-imports": {
+      "count": 1
+    }
+  },
   "app/components/Approvals/SnapAccountCustomNameApproval/SnapAccountCustomNameApproval.styles.ts": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 2
@@ -96,6 +101,11 @@
   },
   "app/components/UI/BlockingActionModal/index.tsx": {
     "@metamask/design-tokens/spacing-grid": {
+      "count": 1
+    }
+  },
+  "app/components/UI/Bridge/Views/BridgeView/BridgeRecurringBuyView/index.tsx": {
+    "@typescript-eslint/no-restricted-imports": {
       "count": 1
     }
   },
@@ -182,6 +192,11 @@
   "app/components/UI/ConnectHeader/index.tsx": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 2
+    }
+  },
+  "app/components/UI/DeFiPositions/DeFiPositionsList.tsx": {
+    "@typescript-eslint/no-restricted-imports": {
+      "count": 1
     }
   },
   "app/components/UI/DeFiPositions/DeFiPositionsListItem.styles.ts": {
@@ -429,6 +444,11 @@
       "count": 1
     }
   },
+  "app/components/UI/Perps/Views/PerpsTransactionsView/PerpsTransactionsView.tsx": {
+    "@typescript-eslint/no-restricted-imports": {
+      "count": 1
+    }
+  },
   "app/components/UI/Perps/Views/PerpsWithdrawView/PerpsWithdrawView.view.test.tsx": {
     "component-view/no-clear-all-mocks-without-reset": {
       "count": 1
@@ -579,6 +599,11 @@
   },
   "app/components/UI/QuickBuy/QuickBuySheet.view.test.tsx": {
     "component-view/no-clear-all-mocks-without-reset": {
+      "count": 1
+    }
+  },
+  "app/components/UI/Ramp/Aggregator/Views/OrderDetails/OrderDetails.tsx": {
+    "@typescript-eslint/no-restricted-imports": {
       "count": 1
     }
   },
@@ -1070,6 +1095,11 @@
   },
   "app/components/Views/SocialLeaderboard/PositionDetailsSheet/components/PositionSheetChart.tsx": {
     "@metamask/design-tokens/spacing-grid": {
+      "count": 1
+    }
+  },
+  "app/components/Views/SocialLeaderboard/TraderPositionView/TraderPositionView.tsx": {
+    "@typescript-eslint/no-restricted-imports": {
       "count": 1
     }
   },
