@@ -9,7 +9,8 @@ import {
 } from '../../util/test/accountsControllerTestUtils';
 import { mockNetworkState } from '../../util/test/network';
 import type { AssetsControllerState } from '@metamask/assets-controller';
-import { createDeferredPromise, Hex } from '@metamask/utils';
+import { createDeferredPromise } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { SolScope } from '@metamask/keyring-api';
 import { Slip44Service } from '@metamask/network-enablement-controller';
 import { SnapController } from '@metamask/snaps-controllers';

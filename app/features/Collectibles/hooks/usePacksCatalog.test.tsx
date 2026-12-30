@@ -8,7 +8,7 @@ let mockResult: { data?: PackCatalogue; isLoading: boolean };
 jest.mock(
   '#app/features/Collectibles/hooks/collectibles-api/usePackTypes',
   () => ({
-    usePackTypes: () => mockResult,
+    usePackTypes: () => ({ isError: false, ...mockResult }),
   }),
 );
 
@@ -100,6 +100,7 @@ describe('usePacksCatalog', () => {
       packs: [],
       categories: [],
       isLoading: false,
+      isError: false,
     });
   });
 });

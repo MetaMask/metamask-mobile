@@ -18,7 +18,8 @@ import {
   MOCK_ACCOUNT_BIP122_P2WPKH,
   MOCK_SOLANA_ACCOUNT,
 } from '../../util/test/accountsControllerTestUtils';
-import { CaipAssetType, Hex } from '@metamask/utils';
+import { CaipAssetType } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { selectAccountBalanceByChainId } from '../accountTrackerController';
 import { toChecksumHexAddress } from '@metamask/controller-utils';
 import { selectIsEvmNetworkSelected } from '../multichainNetworkController';

@@ -1,6 +1,6 @@
 import { ensureValidState } from './util';
 import { captureException } from '@sentry/react-native';
-import { hasProperty, isObject } from '@metamask/utils';
+import { hasProperty, isObject } from '@metamask/type-utils';
 import StorageWrapper from '../storage-wrapper';
 import { validate as uuidValidate, version as uuidVersion } from 'uuid';
 import {

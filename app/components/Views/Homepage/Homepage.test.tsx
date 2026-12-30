@@ -227,13 +227,13 @@ jest.mock('#app/features/Collectibles/hooks/useHomePacks', () => ({
   useHomePacks: () => ({ isLoading: true, refetch: jest.fn() }),
 }));
 
-jest.mock('#app/features/Collectibles/selectors/featureFlags', () => ({
+jest.mock('#app/features/Collectibles/featureFlag', () => ({
   selectCollectiblesEnabled: jest.fn(() => false),
 }));
 
 const mockCollectiblesSection = (enabled: boolean) => {
   jest
-    .requireMock('#app/features/Collectibles/selectors/featureFlags')
+    .requireMock('#app/features/Collectibles/featureFlag')
     .selectCollectiblesEnabled.mockReturnValue(enabled);
 };
 

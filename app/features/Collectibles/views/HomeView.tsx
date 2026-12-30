@@ -10,7 +10,10 @@ import { PopularView } from './PopularView';
 import { PackListingsView } from './PackListingsView';
 import { CollectionView } from './CollectionView';
 import { MarketplaceView } from './MarketplaceView';
-import { collectiblesTabs, type CollectiblesTab } from '../routeNames';
+import {
+  collectiblesTabs,
+  type CollectiblesTab,
+} from '#app/features/Collectibles/navigation';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 
 interface Props {

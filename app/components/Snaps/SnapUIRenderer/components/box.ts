@@ -1,6 +1,6 @@
 import { BoxElement, JSXElement, BoxProps } from '@metamask/snaps-sdk/jsx';
 import { getJsxChildren } from '@metamask/snaps-utils';
-import { NonEmptyArray } from '@metamask/utils';
+import { NonEmptyArray } from '@metamask/type-utils';
 import { mapToTemplate } from '../utils';
 import { UIComponent, UIComponentFactory } from './types';
 import { TextColor } from '../../../../component-library/components/Texts/Text/Text.types';

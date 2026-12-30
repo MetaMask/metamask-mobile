@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useNavigation } from '@react-navigation/native';
+import { isCaipAssetType } from '@metamask/utils';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { navigateWithDetails } from '../../../../util/navigation/navUtils';
 import { useSelector } from 'react-redux';
@@ -155,14 +156,26 @@ export const useRampNavigation = () => {
       }
 
       if (intent?.assetId && !overrideUnifiedRouting) {
+        // Fail closed on a structurally malformed id, independent of catalog
+        // load state: a bad CAIP-19 id must never reach BuildQuote. Mirror
+        // `handleRampUrl` and fall back to manual token selection so the user
+        // can still buy.
+        if (!isCaipAssetType(intent.assetId)) {
+          startBuyCufIfUnified();
+          navigateWithDetails(navigation, createTokenSelectionNavDetails());
+          return;
+        }
+
         // Ask the controller for the catalog's canonical spelling. Pure read:
-        // `undefined` means malformed, unlisted, or the catalog has not loaded.
+        // `undefined` means unlisted or the catalog has not loaded (structurally
+        // malformed ids were already routed to token selection above).
         const canonicalAssetId =
           Engine.context.RampsController.getCanonicalAssetId(intent.assetId);
 
         if (rampsTokens) {
-          // Catalog is loaded: fail closed. A malformed/unlisted id yields no
-          // canonical match, so the gate routes it to the unsupported modal.
+          // Catalog is loaded: fail closed. An unlisted id yields no canonical
+          // match, so the gate routes it to the unsupported modal (malformed
+          // ids were already routed to token selection above).
           const matchedToken = canonicalAssetId
             ? rampsTokens.allTokens.find(
                 (tok) => tok.assetId === canonicalAssetId,
@@ -178,13 +191,14 @@ export const useRampNavigation = () => {
         }
 
         // Pass the raw intent id to the controller; it validates and
-        // canonicalizes at its own boundary. It throws on a malformed id or
-        // before the catalog has loaded, both of which we tolerate here.
+        // canonicalizes at its own boundary. It can throw before the catalog
+        // has loaded (the id is a valid CAIP type by now, just not yet listed),
+        // which we tolerate here.
         try {
           setSelectedToken(intent.assetId);
         } catch {
-          // Token may not be in controller's list yet (still loading), or the
-          // id is malformed — navigate with the best id we have.
+          // Token may not be in the controller's list yet (still loading) or
+          // unlisted, so navigate with the best id we have.
         }
         startBuyCufIfUnified();
         // When the catalog has not loaded `canonicalAssetId` is undefined; fall

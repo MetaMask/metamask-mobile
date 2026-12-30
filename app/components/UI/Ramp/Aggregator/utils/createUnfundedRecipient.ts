@@ -1,5 +1,5 @@
 import { toChecksumHexAddress } from '@metamask/controller-utils';
-import { bytesToHex, Hex } from '@metamask/utils';
+import { bytesToHex, Hex } from '@metamask/byte-utils';
 
 /**
  * Creates a random, never-funded EVM address used only as the recipient of a

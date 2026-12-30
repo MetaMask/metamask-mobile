@@ -5,7 +5,8 @@ import {
   formatAddressToAssetId,
   toBridgeAssetV2,
 } from '@metamask/bridge-controller';
-import { CaipAssetType, Hex } from '@metamask/utils';
+import { CaipAssetType } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 
 import Engine from '../../../../../core/Engine';
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';

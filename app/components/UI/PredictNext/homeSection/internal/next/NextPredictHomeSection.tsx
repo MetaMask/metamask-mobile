@@ -36,7 +36,10 @@ import { WalletViewSelectorsIDs } from '../../../../../Views/Wallet/WalletView.t
 import { PredictEventValues, toPredictVisitEntry } from '../../../analytics';
 import { useNextVenueId } from '../../../implementation';
 import { PredictNextRoutes } from '../../../navigation/routes';
-import { usePortfolioSummaryState } from '../../../portfolio';
+import {
+  usePortfolioSummaryState,
+  useWalletHomePortfolioAccess,
+} from '../../../portfolio';
 import { marketDataQueries } from '../../../queries/marketDataQueries';
 import { portfolioQueries } from '../../../queries/portfolioQueries';
 import type { PredictPosition } from '../../../types';
@@ -101,7 +104,8 @@ export const NextPredictHomeSection = forwardRef<
   const sectionViewRef = useRef<View>(null);
   const title = strings('homepage.sections.predictions');
 
-  const showsPositions = mode !== 'sports';
+  const { enabled: showsPositions, refreshAccount } =
+    useWalletHomePortfolioAccess(mode === 'sports' ? undefined : venueId);
   const positions = useHomePositions(venueId, { enabled: showsPositions });
   const summary = usePortfolioSummaryState(venueId, {
     enabled: showsPositions,
@@ -156,6 +160,9 @@ export const NextPredictHomeSection = forwardRef<
    */
   const refresh = useCallback(async () => {
     const reads: Promise<unknown>[] = [];
+    if (refreshAccount) {
+      reads.push(refreshAccount({ cancelRefetch: false }));
+    }
     if (showsPositions) {
       reads.push(
         queryClient.invalidateQueries({
@@ -178,7 +185,14 @@ export const NextPredictHomeSection = forwardRef<
       );
     }
     await Promise.all(reads);
-  }, [queryClient, refreshUiSlots, showsDiscovery, showsPositions, venueId]);
+  }, [
+    queryClient,
+    refreshAccount,
+    refreshUiSlots,
+    showsDiscovery,
+    showsPositions,
+    venueId,
+  ]);
   useImperativeHandle(ref, () => ({ refresh }), [refresh]);
 
   const { onLayout: onViewedLayout } = useHomeViewedEvent({

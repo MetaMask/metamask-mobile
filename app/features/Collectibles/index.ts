@@ -1,3 +1,3 @@
-export { CollectiblesLayout } from './routes/CollectiblesLayout';
-export { collectiblesRoutes } from './routeNames';
-export { selectCollectiblesEnabled } from './selectors/featureFlags';
+export { CollectiblesLayout } from './routes/Layout';
+export { collectiblesRoutes } from './navigation';
+export { selectCollectiblesEnabled } from './featureFlag';

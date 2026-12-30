@@ -1,7 +1,7 @@
 import { createSelector } from 'reselect';
 import { selectRemoteFeatureFlags } from '../.';
 import { FEATURE_FLAG_NAME, MinimumAppVersionType } from './types';
-import { Json, hasProperty, isObject } from '@metamask/utils';
+import { Json, hasProperty, isObject } from '@metamask/type-utils';
 import { defaultValues } from './constants';
 
 const isMinimumAppVersionType = (obj: Json): obj is MinimumAppVersionType =>

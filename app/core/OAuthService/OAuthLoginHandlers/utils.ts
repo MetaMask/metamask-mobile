@@ -1,4 +1,4 @@
-import { bytesToString } from '@metamask/utils';
+import { bytesToString } from '@metamask/byte-utils';
 import { toByteArray } from 'react-native-quick-base64';
 import Device from '../../../util/device';
 import { OAuthError } from '../error';

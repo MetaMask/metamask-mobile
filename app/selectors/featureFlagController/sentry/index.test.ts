@@ -1,4 +1,4 @@
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 import { SENTRY_FLAG_KEY, selectSentryTransactionSampleRates } from '.';
 import { getInvalidMockedFeatureFlag } from '../mocks';
 

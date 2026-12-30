@@ -42,14 +42,10 @@ describe('MoneyDepositApySheet', () => {
     ).toBeOnTheScreen();
     expect(getByText('Why it changes')).toBeOnTheScreen();
     expect(
-      getByText(
-        "APY is variable and isn't guaranteed. It moves up and down with borrowing demand.",
-      ),
+      getByText(strings('money.apy_tooltip.why_it_changes_body_v2')),
     ).toBeOnTheScreen();
     expect(
-      getByText(
-        'Your funds go into a DeFi vault that lends across established markets. Veda manages the vault, and Steakhouse Financial oversees its risk.',
-      ),
+      getByText(strings('money.apy_tooltip.where_it_comes_from_body_v2')),
     ).toBeOnTheScreen();
   });
 

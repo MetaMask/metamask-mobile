@@ -1,7 +1,7 @@
 import Utilities, { BASE_DEFAULTS, stripJsonKeys } from './Utilities.ts';
 import { AssertionOptions } from './types.ts';
 import type { AppiumElement } from './AppiumElement.ts';
-import { Json } from '@metamask/utils';
+import { Json } from '@metamask/type-utils';
 import { PlatformDetector } from './PlatformLocator.ts';
 import AppiumAssertions from './AppiumAssertions.ts';
 

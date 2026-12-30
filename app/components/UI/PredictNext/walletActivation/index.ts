@@ -1,3 +1,4 @@
+export { useKalshiActivationSetup } from './useKalshiActivationSetup';
 export { KalshiWalletActivationCard } from './KalshiWalletActivationCard';
 export { KalshiWalletActivationSheet } from './KalshiWalletActivationSheet';
 export {

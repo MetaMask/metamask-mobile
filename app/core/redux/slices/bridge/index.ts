@@ -1,12 +1,12 @@
 import { PayloadAction, createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import type { RootState } from '../../../../reducers';
 import {
-  Hex,
   CaipChainId,
   parseCaipChainId,
   parseCaipAssetType,
   CaipAssetType,
 } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { createSelector } from 'reselect';
 import {
   selectChainId,

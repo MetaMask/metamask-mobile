@@ -31,7 +31,7 @@ import {
   MOCK_ANY_NAMESPACE,
   type MockAnyNamespace,
 } from '@metamask/messenger';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 
 jest.mock('../../core/Engine', () => ({
   context: {

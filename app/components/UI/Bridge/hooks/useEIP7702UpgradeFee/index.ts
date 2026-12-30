@@ -5,7 +5,7 @@ import {
   GasFeeEstimateType,
   type GasFeeEstimates,
 } from '@metamask/transaction-controller';
-import { isStrictHexString, type Hex } from '@metamask/utils';
+import { isStrictHexString, type Hex } from '@metamask/byte-utils';
 import { useSelector } from 'react-redux';
 
 import Engine from '../../../../../core/Engine';

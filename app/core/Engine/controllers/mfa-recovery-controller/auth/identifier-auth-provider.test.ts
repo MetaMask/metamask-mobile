@@ -4,7 +4,8 @@ import {
   getEscrowPasskeyChallenge,
   type Identifier,
 } from '@metamask/mfa-recovery-controller';
-import { bytesToHex, sha256, stringToBytes } from '@metamask/utils';
+import { sha256 } from '@metamask/utils';
+import { bytesToHex, stringToBytes } from '@metamask/byte-utils';
 import {
   createSiweIdentifier,
   keyBoundDigest,

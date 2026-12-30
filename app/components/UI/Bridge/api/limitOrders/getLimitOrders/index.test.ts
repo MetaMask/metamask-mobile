@@ -534,6 +534,8 @@ describe('getLimitOrders', () => {
     });
 
     it('reloads the orders from the API on the refetch interval', async () => {
+      // The interval outlasts waitFor. The test then runs the callback the hook registered.
+      const setIntervalSpy = jest.spyOn(global, 'setInterval');
       globalFetchSpy
         .mockResolvedValueOnce(
           createPageResponse({
@@ -547,10 +549,20 @@ describe('getLimitOrders', () => {
             hasNextPage: false,
           }),
         );
-      const { result, tearDown } = setUp({ refetchInterval: 50 });
+      const { result, tearDown } = setUp({ refetchInterval: 60_000 });
 
       try {
         await waitFor(() => expect(result.current.orders).toHaveLength(1));
+
+        const refetch = setIntervalSpy.mock.calls.find(
+          ([, delay]) => delay === 60_000,
+        )?.[0];
+        if (typeof refetch !== 'function') {
+          throw new Error('The orders refetch interval was not registered');
+        }
+        await act(async () => {
+          refetch();
+        });
 
         await waitFor(() =>
           expect(result.current.orders.map(({ id }) => id)).toStrictEqual([
@@ -559,6 +571,7 @@ describe('getLimitOrders', () => {
           ]),
         );
       } finally {
+        setIntervalSpy.mockRestore();
         tearDown();
       }
     });

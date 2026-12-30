@@ -44,6 +44,7 @@ export const resolvePredictIntent = (
   if (implementation.status === 'resolving') {
     if (
       (intent.type === 'home' && campaign === undefined) ||
+      intent.type === 'sport' ||
       intent.type === 'feed' ||
       intent.type === 'linkList'
     ) {
