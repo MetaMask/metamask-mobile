@@ -68,6 +68,75 @@ describe('resolveBaanxVaultTokens', () => {
       ).ok,
     ).toBe(false);
   });
+
+  const bothTokens = {
+    veda: { symbol: 'veda', address: VEDA, decimals: 6 },
+    pvmusd: { symbol: 'pvmusd', address: PVMUSD, decimals: 6 },
+  };
+
+  it('does not approve both vaults when either expected address is missing', () => {
+    expect(
+      resolveBaanxVaultTokens(settings(bothTokens), { standard: VEDA }).ok,
+    ).toBe(false);
+    expect(
+      resolveBaanxVaultTokens(settings(bothTokens), { premium: PVMUSD }).ok,
+    ).toBe(false);
+    expect(resolveBaanxVaultTokens(settings(bothTokens), {}).ok).toBe(false);
+  });
+
+  it('rejects a delegation chain that is not the configured vault chain', () => {
+    expect(
+      resolveBaanxVaultTokens(settings(bothTokens), {
+        standard: VEDA,
+        premium: PVMUSD,
+        chainId: '0x1',
+      }).ok,
+    ).toBe(false);
+    expect(
+      resolveBaanxVaultTokens(settings(bothTokens), {
+        standard: VEDA,
+        premium: PVMUSD,
+        chainId: '0x8f',
+        premiumChainId: '0x1',
+      }).ok,
+    ).toBe(false);
+  });
+
+  it('accepts the configured chain written as a hex chain id', () => {
+    expect(
+      resolveBaanxVaultTokens(settings(bothTokens), {
+        standard: VEDA,
+        premium: PVMUSD,
+        chainId: '0x8f',
+        premiumChainId: 'eip155:143',
+      }).ok,
+    ).toBe(true);
+  });
+
+  it('rejects a missing contract, a bad chain, identical tokens, and bad decimals', () => {
+    const missingContract = settings(bothTokens);
+    missingContract.networks[0].delegationContract = 'not-an-address';
+    expect(resolveBaanxVaultTokens(missingContract).ok).toBe(false);
+    const badChain = settings(bothTokens);
+    badChain.networks[0].chainId = '0x0';
+    expect(resolveBaanxVaultTokens(badChain).ok).toBe(false);
+    expect(
+      resolveBaanxVaultTokens(
+        settings({
+          veda: { symbol: 'veda', address: VEDA, decimals: 6 },
+          pvmusd: { symbol: 'pvmusd', address: VEDA, decimals: 6 },
+        }),
+      ).ok,
+    ).toBe(false);
+    expect(
+      resolveBaanxVaultTokens(
+        settings({
+          veda: { symbol: 'veda', address: VEDA, decimals: 1.5 },
+          pvmusd: { symbol: 'pvmusd', address: PVMUSD, decimals: 6 },
+        }),
+      ).ok,
+    ).toBe(false);
+  });
 });
 
 describe('receiptConfirmsApprovals', () => {
@@ -95,6 +164,36 @@ describe('receiptConfirmsApprovals', () => {
         },
       ),
     ).toBe(true);
+  });
+
+  it('rejects a receipt that is not a successful approval log', () => {
+    expect(
+      receiptConfirmsApprovals(null, {
+        owner: OWNER,
+        approvals: [{ tokenAddress: VEDA, spender: SPENDER, amount: '10' }],
+      }),
+    ).toBe(false);
+    expect(
+      receiptConfirmsApprovals(
+        { status: '0x0', logs: [log(VEDA, '10')] },
+        {
+          owner: OWNER,
+          approvals: [{ tokenAddress: VEDA, spender: SPENDER, amount: '10' }],
+        },
+      ),
+    ).toBe(false);
+    expect(
+      receiptConfirmsApprovals(
+        {
+          status: '0x1',
+          logs: [{ address: VEDA, topics: ['0xdead'], data: '0x' }, 'nope'],
+        },
+        {
+          owner: OWNER,
+          approvals: [{ tokenAddress: VEDA, spender: SPENDER, amount: '10' }],
+        },
+      ),
+    ).toBe(false);
   });
 
   it('rejects a receipt that approved only one token', () => {
@@ -131,6 +230,24 @@ describe('reorderFundedVaultPriority', () => {
       { id: 3, priority: 3 },
       { id: 4, priority: 2 },
     ]);
+  });
+
+  it('returns null when a vault row is missing or has no id', () => {
+    expect(
+      reorderFundedVaultPriority(
+        [{ id: 2, currency: 'veda', priority: 1 }],
+        'pvmusd',
+      ),
+    ).toBeNull();
+    expect(
+      reorderFundedVaultPriority(
+        [
+          { id: 0, currency: 'veda', priority: 2 },
+          { id: 4, currency: 'pvmusd', priority: 1 },
+        ],
+        'pvmusd',
+      ),
+    ).toBeNull();
   });
 
   it('leaves an already ordered funded vault alone', () => {

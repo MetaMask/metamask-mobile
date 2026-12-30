@@ -2333,4 +2333,469 @@ describe('BaanxProvider money account link', () => {
       tokens,
     );
   });
+
+  const mine = '0x000000000000000000000000000000000000dEaD';
+  const other = '0x0000000000000000000000000000000000000002';
+  const premium = '0x2222222222222222222222222222222222222222';
+  const veda = delegationSettings.networks[0].tokens.veda.address;
+  const dualSettings = {
+    ...delegationSettings,
+    networks: [
+      {
+        ...delegationSettings.networks[0],
+        tokens: {
+          ...delegationSettings.networks[0].tokens,
+          pvmusd: { symbol: 'pvmusd', address: premium, decimals: 6 },
+        },
+      },
+    ],
+  };
+  const approvalTokens = [
+    {
+      currency: 'veda' as const,
+      tokenAddress: veda,
+      vault: 'standard' as const,
+    },
+    {
+      currency: 'pvmusd' as const,
+      tokenAddress: premium,
+      vault: 'premium' as const,
+    },
+  ];
+  const walletRow = (address: string, currency: string, allowance: string) => ({
+    address,
+    currency,
+    balance: '0',
+    allowance,
+    network: 'monad',
+  });
+  const priorityRow = (
+    id: number,
+    address: string,
+    currency: string,
+    priority: number,
+  ) => ({
+    id,
+    address,
+    currency,
+    network: 'monad',
+    priority,
+  });
+
+  it('prepareMoneyAccountLink does not approve both vaults when an expected address is missing', async () => {
+    const provider = new BaanxProvider({
+      service: { get: jest.fn(), apiKey: 'k' } as unknown as BaanxService,
+    });
+
+    await expect(
+      provider.prepareMoneyAccountLink(
+        {
+          moneyAccountAddress: mine,
+          amountHuman: '1',
+          approveBothVaults: true,
+          fundedVault: 'premium',
+          delegationSettings: dualSettings,
+          expectedVaultTokens: { standard: veda },
+        },
+        tokens,
+      ),
+    ).rejects.toThrow('Vault token address is missing');
+  });
+
+  it('prepareMoneyAccountLink rejects a delegation chain that is not the vault chain', async () => {
+    const provider = new BaanxProvider({
+      service: { get: jest.fn(), apiKey: 'k' } as unknown as BaanxService,
+    });
+
+    await expect(
+      provider.prepareMoneyAccountLink(
+        {
+          moneyAccountAddress: mine,
+          amountHuman: '1',
+          approveBothVaults: true,
+          fundedVault: 'premium',
+          delegationSettings: dualSettings,
+          expectedVaultTokens: {
+            standard: veda,
+            premium,
+            chainId: '0x1',
+          },
+        },
+        tokens,
+      ),
+    ).rejects.toThrow('Monad delegation chain does not match the vault config');
+  });
+
+  it('registers a second Money Account that shares a currency with another account', async () => {
+    const post = jest.fn().mockResolvedValue(undefined);
+    const put = jest.fn().mockResolvedValue(undefined);
+    const get = jest.fn().mockImplementation(async (path: string) => {
+      if (path.startsWith('/v1/delegation/token')) {
+        return {
+          token: 'delegation-token',
+          expiresAt: '2099-01-01T00:00:00.000Z',
+          nonce: 'nonce-1',
+        };
+      }
+      if (path === '/v1/wallet/external') {
+        return [walletRow(other, 'veda', '5'), walletRow(other, 'pvmusd', '5')];
+      }
+      if (path === '/v1/wallet/external/priority') {
+        return [
+          priorityRow(2, mine, 'veda', 1),
+          priorityRow(4, mine, 'pvmusd', 2),
+        ];
+      }
+      return [];
+    });
+    const provider = new BaanxProvider({
+      service: { get, post, put, apiKey: 'k' } as unknown as BaanxService,
+    });
+
+    await provider.completeMoneyAccountLink(
+      {
+        moneyAccountAddress: mine,
+        amountHuman: '1',
+        txHash: '0xshared',
+        signMessage: jest.fn().mockResolvedValue('0xsig'),
+        confirmedApprovals: [
+          { vault: 'standard', tokenAddress: veda, txHash: '0xshared' },
+          { vault: 'premium', tokenAddress: premium, txHash: '0xshared' },
+        ],
+        context: {
+          network: 'monad',
+          currency: 'pvmusd',
+          fundedVault: 'premium',
+          approvalTokens,
+        },
+      },
+      tokens,
+    );
+
+    const approvalPosts = post.mock.calls.filter(
+      (call) => call[0] === '/v1/delegation/evm/post-approval',
+    );
+    expect(approvalPosts.map((call) => call[1].address)).toEqual([mine, mine]);
+    expect(approvalPosts.map((call) => call[1].currency)).toEqual([
+      'veda',
+      'pvmusd',
+    ]);
+  });
+
+  it('reads the spending order again after the approvals are reported', async () => {
+    let reported = 0;
+    const post = jest.fn().mockImplementation(async (path: string) => {
+      if (path === '/v1/delegation/evm/post-approval') {
+        reported += 1;
+      }
+    });
+    const put = jest.fn().mockResolvedValue(undefined);
+    const get = jest.fn().mockImplementation(async (path: string) => {
+      if (path.startsWith('/v1/delegation/token')) {
+        return {
+          token: 'delegation-token',
+          expiresAt: '2099-01-01T00:00:00.000Z',
+          nonce: 'nonce-1',
+        };
+      }
+      if (path === '/v1/wallet/external') {
+        return [walletRow(mine, 'veda', '0'), walletRow(mine, 'pvmusd', '0')];
+      }
+      if (path === '/v1/wallet/external/priority') {
+        if (reported < 2) {
+          return [];
+        }
+        return [
+          priorityRow(2, mine, 'veda', 1),
+          priorityRow(4, mine, 'pvmusd', 2),
+        ];
+      }
+      return [];
+    });
+    const provider = new BaanxProvider({
+      service: { get, post, put, apiKey: 'k' } as unknown as BaanxService,
+    });
+
+    await provider.completeMoneyAccountLink(
+      {
+        moneyAccountAddress: mine,
+        amountHuman: '1',
+        txHash: '0xshared',
+        signMessage: jest.fn().mockResolvedValue('0xsig'),
+        confirmedApprovals: [
+          { vault: 'standard', tokenAddress: veda, txHash: '0xshared' },
+          { vault: 'premium', tokenAddress: premium, txHash: '0xshared' },
+        ],
+        context: {
+          fundedVault: 'premium',
+          approvalTokens,
+        },
+      },
+      tokens,
+    );
+
+    expect(put).toHaveBeenCalledWith(
+      '/v1/wallet/external/priority',
+      {
+        wallets: [
+          { id: 2, priority: 2 },
+          { id: 4, priority: 1 },
+        ],
+      },
+      tokens,
+    );
+  });
+
+  it('fails when a vault approval was not confirmed', async () => {
+    const provider = new BaanxProvider({
+      service: {
+        get: jest.fn().mockImplementation(async (path: string) => {
+          if (path === '/v1/wallet/external') {
+            return [
+              walletRow(mine, 'veda', '0'),
+              walletRow(mine, 'pvmusd', '0'),
+            ];
+          }
+          return [];
+        }),
+        post: jest.fn(),
+        put: jest.fn(),
+        apiKey: 'k',
+      } as unknown as BaanxService,
+    });
+
+    await expect(
+      provider.completeMoneyAccountLink(
+        {
+          moneyAccountAddress: mine,
+          amountHuman: '1',
+          txHash: '0xshared',
+          signMessage: jest.fn().mockResolvedValue('0xsig'),
+          confirmedApprovals: [],
+          context: { fundedVault: 'premium', approvalTokens },
+        },
+        tokens,
+      ),
+    ).rejects.toThrow('Money Account approval proof is unavailable');
+  });
+
+  it('approves only premium for a card linked before Orange', async () => {
+    const post = jest.fn().mockResolvedValue(undefined);
+    const provider = new BaanxProvider({
+      service: {
+        get: jest.fn().mockImplementation(async (path: string) => {
+          if (path.startsWith('/v1/delegation/token')) {
+            return {
+              token: 'delegation-token',
+              expiresAt: '2099-01-01T00:00:00.000Z',
+              nonce: 'nonce-1',
+            };
+          }
+          if (path === '/v1/wallet/external') {
+            return [
+              walletRow(mine, 'veda', '0'),
+              walletRow(mine, 'pvmusd', '0'),
+            ];
+          }
+          if (path === '/v1/wallet/external/priority') {
+            return [
+              priorityRow(2, mine, 'veda', 2),
+              priorityRow(4, mine, 'pvmusd', 1),
+            ];
+          }
+          return [];
+        }),
+        post,
+        put: jest.fn().mockResolvedValue(undefined),
+        apiKey: 'k',
+      } as unknown as BaanxService,
+    });
+
+    await provider.completeMoneyAccountLink(
+      {
+        moneyAccountAddress: mine,
+        amountHuman: '1',
+        txHash: '0xshared',
+        signMessage: jest.fn().mockResolvedValue('0xsig'),
+        confirmedApprovals: [
+          { vault: 'premium', tokenAddress: premium, txHash: '0xshared' },
+        ],
+        context: {
+          fundedVault: 'premium',
+          linkedCard: true,
+          approvalTokens,
+        },
+      },
+      tokens,
+    );
+
+    const approvalPosts = post.mock.calls.filter(
+      (call) => call[0] === '/v1/delegation/evm/post-approval',
+    );
+    expect(approvalPosts.map((call) => call[1].currency)).toEqual(['pvmusd']);
+  });
+
+  it('fails a pre-Orange link when the premium approval is missing', async () => {
+    const provider = new BaanxProvider({
+      service: {
+        get: jest.fn().mockResolvedValue([]),
+        post: jest.fn(),
+        apiKey: 'k',
+      } as unknown as BaanxService,
+    });
+
+    await expect(
+      provider.completeMoneyAccountLink(
+        {
+          moneyAccountAddress: mine,
+          amountHuman: '1',
+          txHash: '',
+          signMessage: jest.fn().mockResolvedValue('0xsig'),
+          confirmedApprovals: [],
+          context: { linkedCard: true, approvalTokens },
+        },
+        tokens,
+      ),
+    ).rejects.toThrow('Money Account approval proof is unavailable');
+  });
+
+  it('fails when the delegation signature is empty', async () => {
+    const provider = new BaanxProvider({
+      service: {
+        get: jest.fn().mockImplementation(async (path: string) => {
+          if (path.startsWith('/v1/delegation/token')) {
+            return {
+              token: 'delegation-token',
+              expiresAt: '2099-01-01T00:00:00.000Z',
+              nonce: 'nonce-1',
+            };
+          }
+          if (path === '/v1/wallet/external/priority') {
+            return [
+              priorityRow(2, mine, 'veda', 2),
+              priorityRow(4, mine, 'pvmusd', 1),
+            ];
+          }
+          return [walletRow(mine, 'veda', '0'), walletRow(mine, 'pvmusd', '0')];
+        }),
+        post: jest.fn(),
+        put: jest.fn(),
+        apiKey: 'k',
+      } as unknown as BaanxService,
+    });
+
+    await expect(
+      provider.completeMoneyAccountLink(
+        {
+          moneyAccountAddress: mine,
+          amountHuman: '1',
+          txHash: '0xshared',
+          signMessage: jest.fn().mockResolvedValue(''),
+          confirmedApprovals: [
+            { vault: 'standard', tokenAddress: veda, txHash: '0xshared' },
+            { vault: 'premium', tokenAddress: premium, txHash: '0xshared' },
+          ],
+          context: { fundedVault: 'premium', approvalTokens },
+        },
+        tokens,
+      ),
+    ).rejects.toThrow('Delegation signature was empty');
+  });
+
+  it('fails when the link has no delegation signer', async () => {
+    const provider = new BaanxProvider({
+      service: { get: jest.fn(), apiKey: 'k' } as unknown as BaanxService,
+    });
+
+    await expect(
+      provider.completeMoneyAccountLink(
+        {
+          moneyAccountAddress: mine,
+          amountHuman: '1',
+          txHash: '0xshared',
+          context: { approvalTokens },
+        },
+        tokens,
+      ),
+    ).rejects.toThrow('missing the delegation signature');
+  });
+
+  it('fails when the spending order still cannot be read after reporting', async () => {
+    const provider = new BaanxProvider({
+      service: {
+        get: jest.fn().mockImplementation(async (path: string) => {
+          if (path.startsWith('/v1/delegation/token')) {
+            return {
+              token: 'delegation-token',
+              expiresAt: '2099-01-01T00:00:00.000Z',
+              nonce: 'nonce-1',
+            };
+          }
+          if (path === '/v1/wallet/external/priority') {
+            return [priorityRow(2, mine, 'veda', 1)];
+          }
+          return [walletRow(mine, 'veda', '0'), walletRow(mine, 'pvmusd', '0')];
+        }),
+        post: jest.fn().mockResolvedValue(undefined),
+        put: jest.fn(),
+        apiKey: 'k',
+      } as unknown as BaanxService,
+    });
+
+    await expect(
+      provider.completeMoneyAccountLink(
+        {
+          moneyAccountAddress: mine,
+          amountHuman: '1',
+          txHash: '0xshared',
+          signMessage: jest.fn().mockResolvedValue('0xsig'),
+          confirmedApprovals: [
+            { vault: 'standard', tokenAddress: veda, txHash: '0xshared' },
+            { vault: 'premium', tokenAddress: premium, txHash: '0xshared' },
+          ],
+          context: { fundedVault: 'premium', approvalTokens },
+        },
+        tokens,
+      ),
+    ).rejects.toThrow('Money Account spending priority is unavailable');
+  });
+
+  it('lists allowances for the asked account only', async () => {
+    const provider = new BaanxProvider({
+      service: {
+        get: jest.fn().mockImplementation(async (path: string) => {
+          if (path === '/v1/wallet/external') {
+            return [
+              walletRow(other, 'veda', '9'),
+              walletRow(mine, 'pvmusd', '0'),
+            ];
+          }
+          return [];
+        }),
+        apiKey: 'k',
+      } as unknown as BaanxService,
+    });
+
+    await expect(
+      provider.listedMoneyAccountAllowances(mine, tokens),
+    ).resolves.toEqual([{ currency: 'pvmusd', allowance: '0' }]);
+  });
+
+  it('fails an allowance read when the chain has no RPC', async () => {
+    const provider = new BaanxProvider({
+      service: { apiKey: 'k' } as unknown as BaanxService,
+    });
+
+    await expect(
+      provider.readMoneyAccountApprovalAllowances(mine, [
+        {
+          vault: 'standard',
+          tokenAddress: veda,
+          spender: '0x2222222222222222222222222222222222222222',
+          decimals: 6,
+          caipChainId: 'eip155:999999',
+        },
+      ]),
+    ).rejects.toThrow('allowance read is unavailable');
+  });
 });
