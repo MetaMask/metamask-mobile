@@ -1,5 +1,5 @@
 import { LendingPositionHistory } from '@metamask/stake-sdk';
-import { Hex, hexToNumber } from '@metamask/utils';
+import { Hex, hexToNumber } from '@metamask/byte-utils';
 import { useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import Engine from '../../../../core/Engine';

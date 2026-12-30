@@ -3,7 +3,7 @@ import {
   type PermittedRpcMethodHooks,
 } from '@metamask/snaps-rpc-methods';
 import { SubjectType } from '@metamask/permission-controller';
-import { Json } from '@metamask/utils';
+import { Json } from '@metamask/type-utils';
 import { captureException } from '@sentry/react-native';
 import { AppState } from 'react-native';
 import { getVersion } from 'react-native-device-info';

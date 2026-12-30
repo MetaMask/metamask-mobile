@@ -1,6 +1,6 @@
 import { useAsyncResult } from '../../../../hooks/useAsyncResult';
 import { isSendBundleSupported } from '../../../../../util/transactions/sentinel-api';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 
 /**
  * Hook that checks if sendBundle is supported for the given chain

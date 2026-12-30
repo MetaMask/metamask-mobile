@@ -23,8 +23,3 @@ export function resolvePackPartnerUrl(
     return undefined;
   }
 }
-
-/** Optional link for external browsing. Signing never depends on this URL. */
-export const PACK_PARTNER_WEBSITE_URL = resolvePackPartnerUrl(
-  process.env.MM_PACK_PARTNER_WEBSITE_URL,
-);

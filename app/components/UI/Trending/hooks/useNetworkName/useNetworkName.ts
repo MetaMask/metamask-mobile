@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
-import { CaipChainId, Hex, parseCaipChainId } from '@metamask/utils';
+import { CaipChainId, parseCaipChainId } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { selectNetworkConfigurationsByCaipChainId } from '../../../../../selectors/networkController';
 import { PopularList } from '../../../../../util/networks/customNetworks';
 import { strings } from '../../../../../../locales/i18n';

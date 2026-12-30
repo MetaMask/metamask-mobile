@@ -4,11 +4,11 @@ import TransactionTypes from '../TransactionTypes';
 import {
   CaipAccountId,
   CaipChainId,
-  Hex,
   KnownCaipNamespace,
   parseCaipAccountId,
   parseCaipChainId,
 } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { InternalAccount } from '@metamask/keyring-internal-api';
 import {
   Caip25CaveatType,

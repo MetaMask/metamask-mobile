@@ -46,7 +46,7 @@ export type CollectiblesInventoryCard = Pick<
       | 'gradingCompany'
       | 'gradingId'
       | 'year'
-      | 'category'
+      | 'externalCategoryId'
       | 'categoryId'
       | 'listedPrice'
       | 'sourcePackType'

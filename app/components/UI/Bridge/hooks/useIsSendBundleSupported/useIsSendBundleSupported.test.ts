@@ -1,7 +1,7 @@
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
 import { useIsSendBundleSupported } from './index';
 import { useAsyncResult } from '../../../../hooks/useAsyncResult';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 
 // Mock dependencies
 jest.mock('../../../../hooks/useAsyncResult');

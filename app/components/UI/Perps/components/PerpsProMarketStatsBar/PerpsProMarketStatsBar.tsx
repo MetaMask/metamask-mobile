@@ -8,21 +8,17 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import {
-  calculateFundingCountdown,
-  PERPS_CONSTANTS,
-} from '@metamask/perps-controller';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { ScrollView } from 'react-native';
 import { strings } from '../../../../../../locales/i18n';
 import { PerpsProMarketViewSelectorsIDs } from '../../Perps.testIds';
 import { usePerpsLivePrices } from '../../hooks/stream';
 import { usePerpsMarketStats } from '../../hooks/usePerpsMarketStats';
+import { useFundingCountdown } from '../../hooks/useFundingCountdown';
 import {
-  formatFundingRate,
-  formatPerpsFiat,
-  PRICE_RANGES_UNIVERSAL,
-} from '../../utils/formatUtils';
+  formatStatPrice,
+  getFundingRateDisplay,
+} from '../../utils/marketStatsDisplay';
 import type { PerpsProMarketStatsBarProps } from './PerpsProMarketStatsBar.types';
 
 interface StatItemProps {
@@ -72,17 +68,6 @@ const StatItem: React.FC<StatItemProps> = ({
     </Text>
   </Box>
 );
-
-const formatLivePrice = (rawPrice: string | undefined): string => {
-  if (!rawPrice) {
-    return '-';
-  }
-  const parsed = Number.parseFloat(rawPrice);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return '-';
-  }
-  return formatPerpsFiat(parsed, { ranges: PRICE_RANGES_UNIVERSAL });
-};
 
 /**
  * Pro-mode market stats bar.
@@ -136,63 +121,27 @@ const PerpsProMarketStatsBar: React.FC<PerpsProMarketStatsBarProps> = ({
   const livePriceUpdate = symbol ? livePrices[symbol] : undefined;
   const liveFunding = livePriceUpdate?.funding;
 
-  // Prefer the live WebSocket funding value, fall back to the stats hook, then
-  // to the unknown-rate placeholder — identical precedence to
-  // PerpsMarketStatisticsCard. An unknown rate is never shown as zero.
-  const fundingRateDisplay = useMemo(() => {
-    if (liveFunding !== undefined) {
-      return formatFundingRate(liveFunding);
-    }
-    return marketStats.fundingRate || formatFundingRate(undefined);
-  }, [liveFunding, marketStats.fundingRate]);
-
-  // Funding countdown — same calculator as FundingCountdown, formatted as
-  // "rate / HH:MM:SS" to match the Figma value (not the parenthesized lite form).
-  const [fundingCountdown, setFundingCountdown] = useState(() =>
-    calculateFundingCountdown({ nextFundingTime, fundingIntervalHours }),
+  // Same funding rules as PerpsMarketStatisticsCard: live value first, then the
+  // stats hook, then the unknown-rate placeholder (never shown as zero).
+  const { text: fundingRateDisplay, color: fundingValueColor } = useMemo(
+    () => getFundingRateDisplay(liveFunding, marketStats.fundingRate),
+    [liveFunding, marketStats.fundingRate],
   );
 
-  useEffect(() => {
-    const updateCountdown = () => {
-      setFundingCountdown(
-        calculateFundingCountdown({ nextFundingTime, fundingIntervalHours }),
-      );
-    };
-    updateCountdown();
-    const interval = setInterval(updateCountdown, 1000);
-    return () => clearInterval(interval);
-  }, [nextFundingTime, fundingIntervalHours]);
-
+  // Formatted as "rate / HH:MM:SS" to match the Figma value (not the
+  // parenthesized lite form).
+  const fundingCountdown = useFundingCountdown({
+    nextFundingTime,
+    fundingIntervalHours,
+  });
   const fundingValue = `${fundingRateDisplay} / ${fundingCountdown}`;
-
-  const fundingValueColor: TextColor = useMemo(() => {
-    if (liveFunding !== undefined) {
-      if (liveFunding === 0) return TextColor.TextDefault;
-      return liveFunding > 0
-        ? TextColor.SuccessDefault
-        : TextColor.ErrorDefault;
-    }
-
-    // The unknown-rate placeholder starts with '-' but is not a negative rate.
-    if (
-      !marketStats.fundingRate ||
-      marketStats.fundingRate === formatFundingRate(0) ||
-      marketStats.fundingRate === PERPS_CONSTANTS.FallbackPercentageDisplay
-    ) {
-      return TextColor.TextDefault;
-    }
-
-    return marketStats.fundingRate.startsWith('-')
-      ? TextColor.ErrorDefault
-      : TextColor.SuccessDefault;
-  }, [liveFunding, marketStats.fundingRate]);
 
   // Mark and oracle are two distinct values and must come from two distinct
   // fields (TAT-4024). In PriceUpdate, `price` is the live mid, `markPrice` is
   // the venue mark (HyperLiquid markPx) and `oraclePrice` is the exchange
   // oracle. Neither row falls back to the mid.
-  const markPriceDisplay = formatLivePrice(livePriceUpdate?.markPrice);
-  const oraclePriceDisplay = formatLivePrice(livePriceUpdate?.oraclePrice);
+  const markPriceDisplay = formatStatPrice(livePriceUpdate?.markPrice);
+  const oraclePriceDisplay = formatStatPrice(livePriceUpdate?.oraclePrice);
 
   return (
     <Box testID={testID} className="border-b border-border-muted">

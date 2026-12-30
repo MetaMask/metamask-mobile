@@ -47,6 +47,13 @@ import { HOME_SCREEN_CONFIG } from '../../constants/perpsConfig';
 import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
 import { MetaMetricsEvents } from '../../../../../core/Analytics/MetaMetrics.events';
 
+// Dim the row on press (like spot token rows) instead of the default
+// design-system pressed background.
+const rowPressStyle = ({ pressed }: { pressed: boolean }) => ({
+  backgroundColor: 'transparent',
+  opacity: pressed ? 0.7 : 1,
+});
+
 interface OrderListDisplay {
   title: string;
   description: string;
@@ -225,6 +232,7 @@ const PerpsCardContent: React.FC<PerpsCardContentProps> = ({
   return (
     <ListItem
       isInteractive
+      style={rowPressStyle}
       variant={ListItemVariant.TwoLines}
       className={rowClassName}
       avatar={

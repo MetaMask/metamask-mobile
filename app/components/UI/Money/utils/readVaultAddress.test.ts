@@ -34,6 +34,12 @@ describe('readVaultAddress', () => {
     expect(result).toBeUndefined();
   });
 
+  it('returns undefined when crypto payment details are missing', () => {
+    const result = readVaultAddress({ type: 'crypto' });
+
+    expect(result).toBeUndefined();
+  });
+
   it('returns undefined when the crypto payment has no token address', () => {
     const result = readVaultAddress(cryptoPaymentMethod());
 

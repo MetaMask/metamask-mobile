@@ -1,5 +1,6 @@
 import { captureException } from '@sentry/react-native';
-import { getErrorMessage, hasProperty, isObject } from '@metamask/utils';
+import { getErrorMessage } from '@metamask/error-utils';
+import { hasProperty, isObject } from '@metamask/type-utils';
 import { ensureValidState } from './util';
 
 /**

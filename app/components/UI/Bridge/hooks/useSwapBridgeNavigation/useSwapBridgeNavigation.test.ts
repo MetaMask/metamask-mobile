@@ -8,7 +8,7 @@ import {
 } from '.';
 import Engine from '../../../../../core/Engine';
 import { BridgeToken, BridgeViewMode } from '../../types';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { EthScope, SolScope, BtcScope } from '@metamask/keyring-api';
 import { selectChainId } from '../../../../../selectors/networkController';
 import { ethers } from 'ethers';

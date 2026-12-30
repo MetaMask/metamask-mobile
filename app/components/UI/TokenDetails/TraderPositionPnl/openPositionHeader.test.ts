@@ -2,6 +2,7 @@ import {
   EM_DASH,
   formatTradeUnitPrice,
 } from '../../SocialFeed/utils/formatters';
+import I18n from '../../../../../locales/i18n';
 import { formatFiat, formatFiatAmount } from './fiat';
 import { toOpenPositionHeader } from './openPositionHeader';
 import type { OpenPositionPnl } from './types';
@@ -74,6 +75,24 @@ describe('toOpenPositionHeader', () => {
     expect(result.expandedDetails?.averageCost).toBe(
       formatTradeUnitPrice(0.00001).replace('$', '€'),
     );
+  });
+
+  it('shows one currency symbol where the app language puts it', () => {
+    const originalLocale = I18n.locale;
+    I18n.locale = 'de';
+    let averageCost: string | undefined;
+    try {
+      averageCost = toOpenPositionHeader({
+        position: { ...readyPosition, costBasis: 2.25 },
+        isLoading: false,
+        walletFiatBalance: '2,25 €',
+        conversion: { currency: 'EUR', rate: 1 },
+      }).expandedDetails?.averageCost;
+    } finally {
+      I18n.locale = originalLocale;
+    }
+
+    expect(averageCost).toBe('2,25\u00a0€');
   });
 
   it('falls back to the position current value when the wallet balance is missing', () => {

@@ -1,4 +1,4 @@
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 
 /**
  * Build-time rollout flag for consolidated Basic Functionality. Remote flags
@@ -65,6 +65,7 @@ export enum FeatureFlagNames {
   tronClaimUnstakedTrxButtonEnabled = 'tronClaimUnstakedTrxButtonEnabled',
   qrSyncEnabled = 'mobileQRUi',
   hapticsKillSwitch = 'hapticsKillSwitch',
+  pullToRefreshFoxKillSwitch = 'pullToRefreshFoxKillSwitch',
   ledgerDmk = 'ledgerDmk',
   tokenDetailsBrandRefresh = 'tokenDetailsBrandRefresh',
   crossmintApplePayCheckout = 'crossmintApplePayCheckout',

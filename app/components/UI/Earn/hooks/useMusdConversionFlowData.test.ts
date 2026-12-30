@@ -1,7 +1,8 @@
 import { renderHook } from '@testing-library/react-hooks';
 import { useSelector } from 'react-redux';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
-import { Hex, KnownCaipNamespace } from '@metamask/utils';
+import { KnownCaipNamespace } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { useMusdConversionFlowData } from './useMusdConversionFlowData';
 import { useMusdConversionTokens } from './useMusdConversionTokens';
 import { useMusdConversionEligibility } from './useMusdConversionEligibility';

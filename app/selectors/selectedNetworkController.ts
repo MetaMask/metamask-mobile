@@ -15,7 +15,7 @@ import {
   selectEvmNetworkConfigurationsByChainId,
 } from './networkController';
 import { NetworkConfiguration } from '@metamask/network-controller';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { isNonEvmChainId } from '../core/Multichain/utils';
 import { getRegistryNetworkImagesByChainId } from './configRegistry';
 

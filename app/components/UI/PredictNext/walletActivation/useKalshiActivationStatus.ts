@@ -57,7 +57,7 @@ const isUnsettled = (status: KalshiActivationStatus | undefined): boolean =>
  * `controller` aborts. The returned promise settles then even if the client
  * is stuck before its request starts (token or signing).
  */
-const readStatusWithDeadline = async (
+export const readStatusWithDeadline = async (
   client: KalshiActivationApi,
   controller: AbortController,
   timeoutMs: number,

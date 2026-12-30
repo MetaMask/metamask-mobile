@@ -8,6 +8,7 @@ import { ChainId } from '@metamask/stake-sdk';
 import { strings } from '../../../../../locales/i18n';
 import {
   getAppLocale,
+  getFormatters,
   getLocaleLanguageCode,
 } from '../../../../components/hooks/useFormatters';
 import useTronStakingRewardsSummary from '../../Earn/components/Tron/TronStakingRewardsRows/useTronStakingRewardsSummary';
@@ -204,13 +205,12 @@ const useTronAssetOverviewSection = ({
               .multipliedBy(new BigNumber(apyDecimal as string).dividedBy(100))
               .decimalPlaces(3, BigNumber.ROUND_HALF_UP);
             const estimatedTrxNum = rewardRounded.toNumber();
-            const formattedEstimatedTrx = `${estimatedTrxNum.toLocaleString(
+            const formattedEstimatedTrx = `${getFormatters(
               appLocale,
-              {
-                minimumFractionDigits: 3,
-                maximumFractionDigits: 3,
-              },
-            )} TRX`;
+            ).formatNumber(estimatedTrxNum, {
+              minimumFractionDigits: 3,
+              maximumFractionDigits: 3,
+            })} TRX`;
             const estimatedFiatNum =
               fiatRate != null ? estimatedTrxNum * fiatRate : null;
             const formattedEstimatedFiat =

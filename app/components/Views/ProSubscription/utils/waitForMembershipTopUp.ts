@@ -4,7 +4,7 @@ import {
   TransactionStatus,
   TransactionType,
 } from '@metamask/transaction-controller';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import Engine from '../../../../core/Engine';
 
 const USER_REJECTED_TOP_UP_MESSAGE = 'User rejected the request';

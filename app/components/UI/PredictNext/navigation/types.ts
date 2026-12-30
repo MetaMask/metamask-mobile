@@ -1,7 +1,18 @@
-import type { PredictEntityId, PredictFeedKey, PredictVenueId } from '../types';
+import type {
+  PredictEntityId,
+  PredictFeedKey,
+  PredictVenueId,
+  PredictOutcomeSide,
+} from '../types';
 import type { FeedScreenId } from './feedScreens';
 
+interface BuySelection {
+  marketId: PredictEntityId;
+  side: PredictOutcomeSide;
+}
+
 export interface PredictNextEventParams {
+  resumeBuy?: BuySelection;
   venueId: PredictVenueId;
   eventId: PredictEntityId;
   titleSnapshot: string;
@@ -39,6 +50,7 @@ export interface PredictNextWithdrawParams {
 }
 
 export interface PredictNextKalshiOnboardingParams {
+  returnTo?: Omit<PredictNextEventParams, 'resumeBuy'> & BuySelection;
   /**
    * Go straight to SumSub when kyc-api is on a SumSub `retry`, instead of the
    * retry screen that lists what to redo. A multi-group retry (the list

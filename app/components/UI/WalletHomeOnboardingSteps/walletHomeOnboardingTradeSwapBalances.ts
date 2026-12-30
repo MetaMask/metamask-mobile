@@ -1,6 +1,6 @@
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 import { BigNumber } from 'ethers';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { createSelector } from 'reselect';
 import { selectSelectedInternalAccountAddress } from '../../../selectors/accountsController';
 import { selectTokensBalances } from '../../../selectors/tokenBalancesController';

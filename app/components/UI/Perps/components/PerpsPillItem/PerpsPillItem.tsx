@@ -9,6 +9,7 @@ import {
 import PerpsTokenLogo from '../PerpsTokenLogo';
 import Routes from '../../../../../constants/navigation/Routes';
 import { formatPercentChange } from '../../../Trending/utils/formatPercentChange';
+import { formatPercentage } from '../../utils/formatUtils';
 import { ExplorePill } from '../../../Trending/components/ExplorePill';
 import type { PerpsFeedItem } from '../../types/perpsFeedTypes';
 import type { TransactionActiveAbTestEntry } from '../../../../../util/transactions/transaction-active-ab-test-attribution-registry';
@@ -50,10 +51,16 @@ const PerpsPillItem: React.FC<PerpsPillItemProps> = ({
   const navigation = useNavigation<AppNavigationProp>();
   const { market } = item;
 
-  const { changeLabel, changeTextColor } = useMemo(
-    () => formatPercentChange(market.change24hPercent),
-    [market.change24hPercent],
-  );
+  // Color from the shared helper, label from the Perps formatter, so the pill
+  // reads like the Perps market list.
+  const { changeLabel, changeTextColor } = useMemo(() => {
+    const change = formatPercentChange(market.change24hPercent);
+    return {
+      changeTextColor: change.changeTextColor,
+      changeLabel:
+        change.changeLabel && formatPercentage(market.change24hPercent),
+    };
+  }, [market.change24hPercent]);
 
   const onPress = () => {
     onCardPress?.();

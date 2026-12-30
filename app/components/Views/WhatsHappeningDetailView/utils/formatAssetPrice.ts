@@ -1,5 +1,7 @@
 import { TextColor } from '@metamask/design-system-react-native';
 import { formatPerpsFiat } from '@metamask/perps-controller';
+import { getFormatters } from '../../../hooks/useFormatters';
+import { formatSignedPercent } from '../../../UI/AssetOverview/Price/liveBalanceFormat';
 
 export interface FormattedAssetPrice {
   priceText: string;
@@ -19,8 +21,7 @@ export function formatPercentageChange(change: number | undefined): {
     return { text: undefined, color: TextColor.TextAlternative };
   }
 
-  const sign = change >= 0 ? '+' : '';
-  const text = `${sign}${change.toFixed(2)}%`;
+  const text = formatSignedPercent(change);
 
   let color: TextColor = TextColor.TextAlternative;
   if (change > 0) {
@@ -47,6 +48,7 @@ export function formatAssetPrice(
       ? formatPerpsFiat(price, {
           currency: currency ?? 'USD',
           stripTrailingZeros: false,
+          formatters: getFormatters(),
         })
       : '—';
 

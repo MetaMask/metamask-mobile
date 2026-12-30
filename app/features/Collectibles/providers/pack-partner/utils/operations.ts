@@ -3,24 +3,7 @@ import type {
   PackPartnerCard,
   PackPartnerSale,
   PackPartnerPackOperation,
-  PackPartnerPackOperationStatus,
 } from '../types/packPartner';
-
-const RESUMABLE_STATUSES = new Set<PackPartnerPackOperationStatus>([
-  'generated',
-  'submitted',
-  'paid',
-]);
-
-/**
- * Whether `completePack` can still move the operation forward.
- *
- * @param operation - Pack operation.
- * @returns True for generated, submitted and paid.
- */
-export const isOperationResumable = (
-  operation: PackPartnerPackOperation,
-): boolean => RESUMABLE_STATUSES.has(operation.status);
 
 /**
  * Show submitted and paid purchases, unfinished card reveals, expirations and

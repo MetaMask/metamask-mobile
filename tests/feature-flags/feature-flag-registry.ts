@@ -16,7 +16,7 @@
  * @see {@link https://client-config.api.cx.metamask.io/v1/flags?client=mobile&distribution=main&environment=prod}
  */
 
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 
 // ============================================================================
 // Types
@@ -9226,6 +9226,17 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
   },
   earnHomeSectionEnabled: {
     name: 'earnHomeSectionEnabled',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      enabled: false,
+      minimumVersion: '0.0.0',
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
+  moneyAccountMoneySrpBackUpBannerEnabled: {
+    name: 'moneyAccountMoneySrpBackUpBannerEnabled',
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: {

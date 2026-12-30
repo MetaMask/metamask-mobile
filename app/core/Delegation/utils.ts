@@ -1,16 +1,15 @@
 /* eslint-disable no-plusplus */
 import { keccak256 } from '@metamask/native-utils';
+import { isValidChecksumAddress, isValidHexAddress } from '@metamask/utils';
 import {
   bytesToHex,
   isHexString,
   isStrictHexString,
-  isValidChecksumAddress,
-  isValidHexAddress,
   numberToHex,
   remove0x,
   stringToBytes,
   type Hex,
-} from '@metamask/utils';
+} from '@metamask/byte-utils';
 
 type Address = Hex;
 
