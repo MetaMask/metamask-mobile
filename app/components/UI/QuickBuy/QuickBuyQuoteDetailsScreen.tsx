@@ -66,13 +66,7 @@ const QuickBuyQuoteDetailsScreen: React.FC = () => {
   const hasQuoteDetails = Boolean(activeQuote);
 
   const handleEditSlippage = () => {
-    navigation.navigate(Routes.BRIDGE.MODALS.ROOT, {
-      screen: Routes.BRIDGE.MODALS.SWAP_DEFAULT_SLIPPAGE_MODAL,
-      params: {
-        sourceChainId: sourceToken?.chainId,
-        destChainId: destToken?.chainId,
-      },
-    });
+    setActiveScreen('slippage');
   };
 
   const minReceivedLabel = formattedMinimumReceivedFiat
