@@ -1,3 +1,4 @@
+import { createWebviewNavDetails } from '../../../../util/navigation/webviewNavigation';
 import React, { useCallback } from 'react';
 import { Pressable } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -15,7 +16,6 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
-import Routes from '../../../../constants/navigation/Routes';
 import { ButtonIconSizes } from '../../../../component-library/components/Buttons/ButtonIcon';
 import { IconColor as LegacyIconColor } from '../../../../component-library/components/Icons/Icon';
 import type { Status, TokenAmount } from '../../../../util/activity-adapters';
@@ -87,10 +87,7 @@ export function RampStatusWithProviderLink({
     if (!providerOrderLink) {
       return;
     }
-    navigation.navigate(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: { url: providerOrderLink },
-    });
+    navigation.navigate(...createWebviewNavDetails({ url: providerOrderLink }));
   }, [navigation, providerOrderLink]);
 
   const showProviderLink = Boolean(providerOrderLink);

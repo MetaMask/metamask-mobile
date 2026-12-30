@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import SettingsModal from './SettingsModal';
 import InAppBrowser from 'react-native-inappbrowser-reborn';
@@ -237,8 +238,7 @@ describe('SettingsModal', () => {
       });
 
       expect(mockNavigate).toHaveBeenCalledWith(
-        'Webview',
-        expect.objectContaining({ screen: 'SimpleWebview' }),
+        ...expectedWebviewNavigation({ url: MOCK_SUPPORT_URL }),
       );
     });
 

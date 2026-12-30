@@ -1,3 +1,4 @@
+import { createWebviewNavDetails } from '../../../../../util/navigation/webviewNavigation';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Linking } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -17,7 +18,6 @@ import {
   FontWeight,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
-import Routes from '../../../../../constants/navigation/Routes';
 import { METAMASK_SUPPORT_URL } from '../../../../../constants/urls';
 import ClipboardManager from '../../../../../core/ClipboardManager';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
@@ -139,10 +139,9 @@ export const TransactionProtection = () => {
   // article and terms URLs are available.
   const openHelpCenter = useCallback(
     (title: string) => {
-      navigation.navigate(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: { url: METAMASK_SUPPORT_URL, title },
-      });
+      navigation.navigate(
+        ...createWebviewNavDetails({ url: METAMASK_SUPPORT_URL, title }),
+      );
     },
     [navigation],
   );

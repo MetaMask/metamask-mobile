@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { Provider } from 'react-redux';
 import { AccessibilityInfo, Linking, StyleSheet } from 'react-native';
@@ -379,13 +380,12 @@ describe('ProHubDetail screens', () => {
         ProHubDetailTestIds.TRANSACTION_PROTECTION,
       );
 
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: {
+      expect(mockNavigate).toHaveBeenCalledWith(
+        ...expectedWebviewNavigation({
           url: METAMASK_SUPPORT_URL,
           title: strings('pro_hub.also_included.transaction_protection.title'),
-        },
-      });
+        }),
+      );
     });
   });
 
@@ -946,13 +946,12 @@ describe('ProHubDetail screens', () => {
         ),
       );
 
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: {
+      expect(mockNavigate).toHaveBeenCalledWith(
+        ...expectedWebviewNavigation({
           url: METAMASK_SUPPORT_URL,
           title: strings('pro_hub.details.terms_apply'),
-        },
-      });
+        }),
+      );
     });
 
     it('opens the extension download page from the banner', () => {

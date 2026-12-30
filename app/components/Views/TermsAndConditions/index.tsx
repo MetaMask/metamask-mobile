@@ -1,3 +1,4 @@
+import { createWebviewNavDetails } from '../../../util/navigation/webviewNavigation';
 import React from 'react';
 import { Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { fontStyles } from '../../../styles/common';
@@ -33,15 +34,14 @@ const TermsAndConditions = ({ navigation }: TermsAndConditionsProps) => {
   const styles = createStyles(colors);
 
   const handlePress = () => {
-    navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    navigation.navigate(
+      ...createWebviewNavDetails({
         url: AppConstants.URLS.TERMS_AND_CONDITIONS,
         title: strings('terms_and_conditions.title'),
         hideShareButton: true,
         useGlassHeader: true,
-      },
-    });
+      }),
+    );
   };
 
   return (

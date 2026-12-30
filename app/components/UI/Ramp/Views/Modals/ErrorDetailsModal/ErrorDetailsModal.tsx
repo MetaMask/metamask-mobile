@@ -29,6 +29,7 @@ import styleSheet from './ErrorDetailsModal.styles';
 import HeaderStandardGlass from '../../../../../../component-library/components-temp/HeaderStandardGlass';
 import { useSelector } from 'react-redux';
 import { selectGlassHeadersEnabled } from '../../../../../../selectors/featureFlagController/glassHeaders';
+import createWebviewNavDetails from '../../../../../Views/SimpleWebview/SimpleWebview.types';
 
 export interface ErrorDetailsModalParams {
   errorMessage: string;
@@ -73,13 +74,12 @@ function ErrorDetailsModal() {
         await InAppBrowser.open(providerSupportUrl);
       } else {
         handleClose();
-        navigation.navigate('Webview', {
-          screen: 'SimpleWebview',
-          params: {
+        navigation.navigate(
+          ...createWebviewNavDetails({
             url: providerSupportUrl,
             title: providerName,
-          },
-        });
+          }),
+        );
       }
     } catch (error) {
       Logger.error(

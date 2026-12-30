@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { render, fireEvent, act } from '@testing-library/react-native';
 import { Alert } from 'react-native';
@@ -1017,13 +1018,12 @@ describe('AccountsMenu', () => {
 
         fireEvent.press(requestFeatureButton);
 
-        expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-          screen: 'SimpleWebview',
-          params: {
+        expect(mockNavigate).toHaveBeenCalledWith(
+          ...expectedWebviewNavigation({
             url: 'https://community.metamask.io/c/feature-requests-ideas/',
             title: 'app_settings.request_feature',
-          },
-        });
+          }),
+        );
       });
     });
 
@@ -1041,13 +1041,12 @@ describe('AccountsMenu', () => {
 
         fireEvent.press(supportButton);
 
-        expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-          screen: 'SimpleWebview',
-          params: {
+        expect(mockNavigate).toHaveBeenCalledWith(
+          ...expectedWebviewNavigation({
             url: 'https://intercom.help/internal-beta-testing/en/',
             title: 'app_settings.contact_support',
-          },
-        });
+          }),
+        );
         expect(mockCreateEventBuilder).toHaveBeenCalledWith('Get Help');
         expect(mockTrackEvent).toHaveBeenCalled();
         expect(mockOpenSupportWithConsent).not.toHaveBeenCalled();
@@ -1097,13 +1096,12 @@ describe('AccountsMenu', () => {
           const opener = mockOpenSupportWithConsent.mock.calls[0][0];
           opener('https://support.metamask.io/enriched');
 
-          expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-            screen: 'SimpleWebview',
-            params: {
+          expect(mockNavigate).toHaveBeenCalledWith(
+            ...expectedWebviewNavigation({
               url: 'https://support.metamask.io/enriched',
               title: 'app_settings.contact_support',
-            },
-          });
+            }),
+          );
         });
       });
     });
@@ -1216,13 +1214,12 @@ describe('AccountsMenu', () => {
 
       expect(mockCreateEventBuilder).toHaveBeenCalledWith('Send Feedback');
       expect(mockTrackEvent).toHaveBeenCalled();
-      expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
+      expect(mockNavigate).toHaveBeenCalledWith(
+        ...expectedWebviewNavigation({
           url: 'https://community.metamask.io/c/feature-requests-ideas/',
           title: 'app_settings.request_feature',
-        },
-      });
+        }),
+      );
     });
 
     // Covers the beta direct-open branch, which tracks inline on press. The
@@ -1237,13 +1234,12 @@ describe('AccountsMenu', () => {
 
       expect(mockCreateEventBuilder).toHaveBeenCalledWith('Get Help');
       expect(mockTrackEvent).toHaveBeenCalled();
-      expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
+      expect(mockNavigate).toHaveBeenCalledWith(
+        ...expectedWebviewNavigation({
           url: 'https://intercom.help/internal-beta-testing/en/',
           title: 'app_settings.contact_support',
-        },
-      });
+        }),
+      );
     });
   });
 });

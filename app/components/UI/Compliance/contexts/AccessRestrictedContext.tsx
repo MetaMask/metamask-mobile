@@ -10,7 +10,6 @@ import { playWarningNotification } from '../../../../util/haptics';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { strings } from '../../../../../locales/i18n';
-import Routes from '../../../../constants/navigation/Routes';
 import { METAMASK_SUPPORT_URL } from '../../../../constants/urls';
 import { useSupportConsent } from '../../../hooks/useSupportConsent';
 import AccessRestrictedModal from '../AccessRestrictedModal';
@@ -20,6 +19,7 @@ import {
   PERPS_EVENT_PROPERTY,
   PERPS_EVENT_VALUE,
 } from '@metamask/perps-controller';
+import createWebviewNavDetails from '../../../Views/SimpleWebview/SimpleWebview.types';
 
 interface AccessRestrictedContextType {
   showAccessRestrictedModal: () => void;
@@ -59,13 +59,12 @@ export const AccessRestrictedProvider = ({
     hideAccessRestrictedModal();
     openSupportWithConsent(
       (url) =>
-        navigation.navigate(Routes.WEBVIEW.MAIN, {
-          screen: Routes.WEBVIEW.SIMPLE,
-          params: {
+        navigation.navigate(
+          ...createWebviewNavDetails({
             url,
             title: strings('access_restricted.contact_support'),
-          },
-        }),
+          }),
+        ),
       METAMASK_SUPPORT_URL,
     );
   }, [hideAccessRestrictedModal, navigation, openSupportWithConsent]);

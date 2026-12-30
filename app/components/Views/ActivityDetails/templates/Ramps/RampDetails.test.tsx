@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -7,7 +8,6 @@ import {
   FIAT_ORDER_PROVIDERS,
   FIAT_ORDER_STATES,
 } from '../../../../../constants/on-ramp';
-import Routes from '../../../../../constants/navigation/Routes';
 import { getProviderName } from '../../../../../reducers/fiatOrders';
 import type { FiatOrder } from '../../../../../reducers/fiatOrders/types';
 import {
@@ -160,10 +160,9 @@ describe('RampDetails', () => {
       getByText('Card purchases typically take a few minutes'),
     ).toBeOnTheScreen();
     fireEvent.press(getByTestId('ramp-provider-order-link'));
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: { url: 'https://mercuryo.io/order/abc' },
-    });
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({ url: 'https://mercuryo.io/order/abc' }),
+    );
 
     fireEvent.press(getByTestId('ramp-order-id-copy'));
     await waitFor(() => {
@@ -235,10 +234,12 @@ describe('RampDetails', () => {
 
     fireEvent.press(getByText('View on block explorer'));
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: { url: 'https://etherscan.io/tx/0xhash', title: 'etherscan.io' },
-    });
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
+        url: 'https://etherscan.io/tx/0xhash',
+        title: 'etherscan.io',
+      }),
+    );
   });
 
   it('renders native RampsOrder details via RampRampsOrderDetails', async () => {
@@ -289,10 +290,9 @@ describe('RampDetails', () => {
     expect(getByText('$6.27')).toBeOnTheScreen();
 
     fireEvent.press(getByTestId('ramp-provider-order-link'));
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: { url: 'https://example.com' },
-    });
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({ url: 'https://example.com' }),
+    );
 
     fireEvent.press(getByTestId('ramp-order-id-copy'));
     await waitFor(() => {

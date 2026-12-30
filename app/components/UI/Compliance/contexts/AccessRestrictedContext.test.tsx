@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { render, fireEvent, act } from '@testing-library/react-native';
 import { Text, Pressable } from 'react-native';
@@ -162,12 +163,11 @@ describe('AccessRestrictedContext', () => {
       onReject();
     });
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: METAMASK_SUPPORT_URL,
         title: 'Contact support',
-      },
-    });
+      }),
+    );
   });
 });

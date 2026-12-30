@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import MoreSection from './MoreSection';
@@ -135,13 +136,12 @@ describe('MoreSection', () => {
       await onReject();
     });
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: expect.stringContaining(METAMASK_SUPPORT_URL),
         title: 'Contact support',
-      },
-    });
+      }),
+    );
     expect(mockTrackEvent).toHaveBeenCalledWith(
       expect.objectContaining({
         name: 'Navigation Drawer',

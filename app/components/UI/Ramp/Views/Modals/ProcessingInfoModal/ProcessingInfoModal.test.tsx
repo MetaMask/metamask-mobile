@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { fireEvent, waitFor, screen } from '@testing-library/react-native';
 import InAppBrowser from 'react-native-inappbrowser-reborn';
@@ -159,13 +160,12 @@ describe('ProcessingInfoModal', () => {
     fireEvent.press(screen.getByText('Go to Transak support page'));
 
     await waitFor(() => {
-      expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
+      expect(mockNavigate).toHaveBeenCalledWith(
+        ...expectedWebviewNavigation({
           url: 'https://transak.com/support',
           title: 'Transak',
-        },
-      });
+        }),
+      );
     });
     expect(mockOnCloseBottomSheet).not.toHaveBeenCalled();
   });
