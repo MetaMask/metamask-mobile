@@ -4,7 +4,7 @@ import { MUSD_TOKEN } from '../../Earn/constants/musd';
 import type { CardFundingToken } from '../types';
 import { getCardTokenDisplay } from '../util/getCardTokenDisplay';
 import {
-  MONEY_ACCOUNT_DELEGATION_TOKEN_KEY,
+  isMoneyAccountVaultSymbol,
   MONEY_ACCOUNT_DISPLAY_SYMBOL,
 } from '../util/vedaToken';
 
@@ -14,11 +14,9 @@ export interface CardTransactionHeroToken {
   isMoneyAccount?: boolean;
 }
 
-const MONEY_ACCOUNT_CURRENCIES = new Set([
-  MONEY_ACCOUNT_DELEGATION_TOKEN_KEY,
-  'musd',
-  MONEY_ACCOUNT_DISPLAY_SYMBOL.toLowerCase(),
-]);
+const isMoneyAccountCurrency = (currency: string): boolean =>
+  isMoneyAccountVaultSymbol(currency) ||
+  currency === MONEY_ACCOUNT_DISPLAY_SYMBOL.toLowerCase();
 
 function asMoneyAccountHero(
   display: ReturnType<typeof getCardTokenDisplay>,
@@ -46,7 +44,7 @@ export function getCardTransactionHeroToken(
   }
 
   const currency = source.currency?.toLowerCase() ?? '';
-  if (MONEY_ACCOUNT_CURRENCIES.has(currency)) {
+  if (isMoneyAccountCurrency(currency)) {
     return asMoneyAccountHero(
       getCardTokenDisplay({
         displaySymbol: MONEY_ACCOUNT_DISPLAY_SYMBOL,

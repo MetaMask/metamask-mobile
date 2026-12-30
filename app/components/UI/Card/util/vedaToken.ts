@@ -12,6 +12,13 @@ export const MONEY_ACCOUNT_PREMIUM_DELEGATION_TOKEN_KEY = 'pvmusd';
 
 export const MONEY_ACCOUNT_DISPLAY_SYMBOL = 'mUSD';
 
+const MONEY_ACCOUNT_VAULT_SYMBOLS = new Set([
+  MONEY_ACCOUNT_DELEGATION_TOKEN_KEY,
+  MONEY_ACCOUNT_PREMIUM_DELEGATION_TOKEN_KEY,
+  // Immersve and the token contract name the standard vault token this way.
+  'vmusd',
+]);
+
 export interface VedaTokenConfig {
   caipChainId: CaipChainId;
   address: string;
@@ -153,13 +160,9 @@ export const isPremiumVaultToken = (
   );
 };
 
-export const isMoneyAccountVaultSymbol = (symbol?: string | null): boolean => {
-  const normalized = symbol?.toLowerCase();
-  return (
-    normalized === MONEY_ACCOUNT_DELEGATION_TOKEN_KEY ||
-    normalized === MONEY_ACCOUNT_PREMIUM_DELEGATION_TOKEN_KEY
-  );
-};
+/** True for either vault token. Users only ever see these as Money Account. */
+export const isMoneyAccountVaultSymbol = (symbol?: string | null): boolean =>
+  MONEY_ACCOUNT_VAULT_SYMBOLS.has(symbol?.toLowerCase() ?? '');
 
 /**
  * True when the Money Account spending token (VEDA) is present and enabled in

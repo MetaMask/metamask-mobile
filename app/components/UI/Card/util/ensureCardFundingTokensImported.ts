@@ -48,6 +48,12 @@ export async function ensureCardFundingTokensImported(
     try {
       await ensureNetworkExists(token.caipChainId);
 
+      // Vault shares sit in the Money Account, not in this wallet. Importing
+      // them would list the raw vault token next to the user's own assets.
+      if (token.isMoneyAccountEntry) {
+        continue;
+      }
+
       const selectedAccount = selectSelectedInternalAccountByScope(
         store.getState(),
       )(token.caipChainId as CaipChainId);

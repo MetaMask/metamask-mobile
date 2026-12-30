@@ -50,18 +50,20 @@ describe('parseDeclineAttempt', () => {
 });
 
 describe('isMoneyAccountDecline', () => {
-  it('returns true only for MONAD + VEDA declines', () => {
-    expect(
-      isMoneyAccountDecline(
-        createTransaction({
-          declineReason: {
-            message:
-              'You attempted this MONAD transaction with a balance of 0.500000 VEDA. The total transaction cost was $11.95.',
-          },
-        }),
-      ),
-    ).toBe(true);
-  });
+  it.each(['VEDA', 'PVMUSD'])(
+    'returns true for MONAD + %s declines',
+    (symbol) => {
+      expect(
+        isMoneyAccountDecline(
+          createTransaction({
+            declineReason: {
+              message: `You attempted this MONAD transaction with a balance of 0.500000 ${symbol}. The total transaction cost was $11.95.`,
+            },
+          }),
+        ),
+      ).toBe(true);
+    },
+  );
 
   it('returns false for MONAD + USDC declines', () => {
     expect(
@@ -91,22 +93,25 @@ describe('isMoneyAccountDecline', () => {
 });
 
 describe('isMoneyAccountCardTransaction', () => {
-  it('returns true for settled veda funding on the Money Account chain', () => {
-    expect(
-      isMoneyAccountCardTransaction(
-        createTransaction({
-          status: CardTransactionStatus.Completed,
-          fundingSources: [
-            {
-              currency: MONEY_ACCOUNT_DELEGATION_TOKEN_KEY,
-              chainId: MONEY_ACCOUNT_DELEGATION_CAIP_CHAIN_ID,
-              txHash: '0xabc',
-            },
-          ],
-        }),
-      ),
-    ).toBe(true);
-  });
+  it.each([MONEY_ACCOUNT_DELEGATION_TOKEN_KEY, 'PVMUSD'])(
+    'returns true for settled %s funding on the Money Account chain',
+    (currency) => {
+      expect(
+        isMoneyAccountCardTransaction(
+          createTransaction({
+            status: CardTransactionStatus.Completed,
+            fundingSources: [
+              {
+                currency,
+                chainId: MONEY_ACCOUNT_DELEGATION_CAIP_CHAIN_ID,
+                txHash: '0xabc',
+              },
+            ],
+          }),
+        ),
+      ).toBe(true);
+    },
+  );
 
   it('returns false for settled funding on a different chain', () => {
     expect(

@@ -1,8 +1,8 @@
 import { strings } from '../../../../../locales/i18n';
 import type { CardTransaction } from '../../../../core/Engine/controllers/card-controller/provider-types';
 import {
+  isMoneyAccountVaultSymbol,
   MONEY_ACCOUNT_DELEGATION_CAIP_CHAIN_ID,
-  MONEY_ACCOUNT_DELEGATION_TOKEN_KEY,
 } from '../util/vedaToken';
 
 /**
@@ -41,8 +41,7 @@ export function isMoneyAccountDecline(tx: CardTransaction): boolean {
     return false;
   }
   return (
-    attempt.network === 'MONAD' &&
-    attempt.symbol === MONEY_ACCOUNT_DELEGATION_TOKEN_KEY.toUpperCase()
+    attempt.network === 'MONAD' && isMoneyAccountVaultSymbol(attempt.symbol)
   );
 }
 
@@ -52,7 +51,7 @@ export function isMoneyAccountCardTransaction(tx: CardTransaction): boolean {
   }
   return tx.fundingSources.some(
     (fs) =>
-      fs.currency?.toLowerCase() === MONEY_ACCOUNT_DELEGATION_TOKEN_KEY &&
+      isMoneyAccountVaultSymbol(fs.currency) &&
       fs.chainId === MONEY_ACCOUNT_DELEGATION_CAIP_CHAIN_ID,
   );
 }
