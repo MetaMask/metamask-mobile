@@ -1,9 +1,14 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
+import { useIsFocused } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
-import type BigNumber from 'bignumber.js';
-import type { NeoBankPayoutCurrency } from '@metamask/ramps-controller';
+import BigNumber from 'bignumber.js';
+import type {
+  NeoBankPayoutCurrency,
+  NeoBankWithdrawalQuotePreview,
+} from '@metamask/ramps-controller';
 import Engine from '../../../../../core/Engine';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
+import { getHardwareTier } from '../../../../../util/deviceCapability';
 import Logger from '../../../../../util/Logger';
 import { useDebouncedValue } from '../../../../hooks/useDebouncedValue';
 import type { AmountCheck } from './withdrawAmount';
@@ -13,26 +18,51 @@ const RATE_AMOUNT = '100';
 const DEBOUNCE_MS = 300;
 const SLOW_DEBOUNCE_MS = 1000;
 const STALE_MS = 30_000;
+const SLOW_REFRESH_MS = 60_000;
 
-type Quote = { check: 'too_low' } | { check: 'ok'; rate: string };
+export interface WithdrawEstimate {
+  /** Payout currency per mUSD. */
+  rate: string;
+  /** Everything taken from the withdrawal, in mUSD. */
+  fee: string;
+  /** What arrives, in the payout currency. */
+  received: string;
+}
+
+type Quote = { check: 'too_low' } | ({ check: 'ok' } & WithdrawEstimate);
 
 interface QuoteRequest {
   currency: NeoBankPayoutCurrency;
   isThirdParty: boolean;
 }
 
+const readFee = ({ customer_fees }: NeoBankWithdrawalQuotePreview): string => {
+  const fee = (customer_fees as { total?: { amount?: string } } | undefined)
+    ?.total?.amount;
+  if (!new BigNumber(fee ?? Number.NaN).isFinite()) {
+    throw new Error('Withdrawal quote has no readable fee');
+  }
+  return fee as string;
+};
+
 const fetchQuote = async (
   { currency, isThirdParty }: QuoteRequest,
   amountIn: string,
 ): Promise<Quote> => {
   try {
-    const { rate } =
-      await Engine.context.NeoBankService.getWithdrawalQuotePreview({
+    const quote = await Engine.context.NeoBankService.getWithdrawalQuotePreview(
+      {
         destinationCurrency: currency,
         isThirdParty,
         amountIn,
-      });
-    return { check: 'ok', rate };
+      },
+    );
+    return {
+      check: 'ok',
+      rate: quote.rate,
+      fee: readFee(quote),
+      received: quote.amount_out.amount,
+    };
   } catch (error) {
     if ((error as Error).message?.includes('AMOUNT_TOO_LOW')) {
       return { check: 'too_low' };
@@ -45,7 +75,15 @@ const fetchQuote = async (
   }
 };
 
-const useQuote = (request: QuoteRequest, amountIn: string, enabled: boolean) =>
+const useQuote = (
+  request: QuoteRequest,
+  amountIn: string,
+  enabled: boolean,
+  {
+    refetchInterval = false,
+    staleTime = STALE_MS,
+  }: { refetchInterval?: number | false; staleTime?: number } = {},
+) =>
   useQuery({
     queryKey: [
       'bank-withdraw',
@@ -56,11 +94,12 @@ const useQuote = (request: QuoteRequest, amountIn: string, enabled: boolean) =>
     ],
     queryFn: async () => fetchQuote(request, amountIn),
     enabled,
+    refetchInterval,
     // The service already retries what is worth retrying.
     retry: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
-    staleTime: STALE_MS,
+    staleTime,
     gcTime: STALE_MS,
   });
 
@@ -123,4 +162,68 @@ export const useWithdrawQuote = ({
   }, [check, isOnline, isSettled, rate, refetchCheck, refetchRate]);
 
   return { rate, check, hasFailed, retry };
+};
+
+/**
+ * What a withdrawal costs and what arrives, refreshed while the screen shows.
+ * Only an estimate: MoonPay sets the final rate when the mUSD lands.
+ *
+ * @param options - What to estimate.
+ * @param options.currency - The payout currency.
+ * @param options.isThirdParty - Whether the account belongs to someone else.
+ * @param options.musdAmount - The mUSD to withdraw, as a decimal string.
+ * @returns The last estimate, whether it is out of date, and `retry`.
+ */
+export const useWithdrawEstimate = ({
+  currency,
+  isThirdParty,
+  musdAmount,
+}: QuoteRequest & { musdAmount: string }): {
+  estimate: WithdrawEstimate | undefined;
+  isTooLow: boolean;
+  isStale: boolean;
+  hasFailed: boolean;
+  retry: () => void;
+} => {
+  const networkTier = useNetworkTier();
+  const isOnline = networkTier !== 'NONE';
+  const isSlow = networkTier === 'SLOW_CELLULAR' || getHardwareTier() === 'LOW';
+  const isFocused = useIsFocused();
+  const [hasDisconnected, setHasDisconnected] = useState(false);
+  const { data, dataUpdatedAt, isError, refetch } = useQuote(
+    { currency, isThirdParty },
+    musdAmount,
+    isOnline && isFocused,
+    {
+      refetchInterval: isSlow ? SLOW_REFRESH_MS : STALE_MS,
+      // Asks again as soon as the connection is back.
+      staleTime: hasDisconnected ? 0 : STALE_MS,
+    },
+  );
+  const estimate = data?.check === 'ok' ? data : undefined;
+  const isUnavailable = isError || !isOnline;
+
+  // An estimate from before a disconnection is out of date until the next one.
+  const [lastUpdate, setLastUpdate] = useState(dataUpdatedAt);
+  if (!isOnline && !hasDisconnected) {
+    setHasDisconnected(true);
+  }
+  if (dataUpdatedAt !== lastUpdate) {
+    setLastUpdate(dataUpdatedAt);
+    setHasDisconnected(!isOnline);
+  }
+
+  const retry = useCallback(() => {
+    if (isOnline) {
+      refetch().catch(() => undefined);
+    }
+  }, [isOnline, refetch]);
+
+  return {
+    estimate,
+    isTooLow: data?.check === 'too_low',
+    isStale: Boolean(estimate) && (isUnavailable || hasDisconnected),
+    hasFailed: !data && isUnavailable,
+    retry,
+  };
 };

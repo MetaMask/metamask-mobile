@@ -1274,6 +1274,24 @@
       "continue": "Continue",
       "retry": "Try again"
     },
+    "review": {
+      "title": "Withdraw",
+      "edit_amount": "Edit the amount",
+      "arrival": "Est. arrival",
+      "arrival_time": {
+        "USD": "Up to 1 business day",
+        "BRL": "In seconds"
+      },
+      "rate": "Est. rate",
+      "rate_value": "1 mUSD = {{amount}}",
+      "processing_fee": "Est. processing fee",
+      "processing_fee_title": "Processing fee",
+      "processing_fee_info": "This covers the cost of processing your transfer. It's taken out of the amount you withdraw.",
+      "network_fee": "Network fee",
+      "receive": "Est. receive",
+      "stale": "We couldn't update this estimate. It may be out of date.",
+      "submit": "Submit"
+    },
     "add_us_account": {
       "title": {
         "own": "Add bank account",

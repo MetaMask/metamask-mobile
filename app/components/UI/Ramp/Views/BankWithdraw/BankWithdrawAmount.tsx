@@ -28,7 +28,6 @@ import {
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { Skeleton } from '../../../../../component-library/components-temp/Skeleton';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
-import { selectRampsControllerState } from '../../../../../selectors/rampsController';
 import { useAnnounce } from '../../../../../hooks/useAnnounce';
 import { getHardwareTier } from '../../../../../util/deviceCapability';
 import { useParams } from '../../../../../util/navigation/navUtils';
@@ -46,7 +45,7 @@ import {
   type BankWithdrawParamList,
   BankWithdrawRoutes,
 } from './routes';
-import { getBankWithdrawAccounts } from './savedWithdrawAccounts';
+import { useSelectedWithdrawAccount } from './useSelectedWithdrawAccount';
 import { useWithdrawQuote } from './useWithdrawQuote';
 import {
   type AmountEntry,
@@ -63,25 +62,6 @@ const MAX_TYPED_LENGTH = 12;
 
 const text = (key: string, params?: Record<string, string>) =>
   strings(`bank_withdraw.amount.${key}`, params);
-
-/** The saved account a withdrawal goes to, and whether it can be paid now. */
-const useSelectedAccount = (accountId: string) => {
-  const rampsState = useSelector(selectRampsControllerState);
-  const account = rampsState?.withdrawalAccounts?.find(
-    ({ id }) => id === accountId,
-  );
-  if (!account) {
-    return undefined;
-  }
-  const recipient = account.isThirdParty ? 'someone_else' : 'own';
-  const isReady = getBankWithdrawAccounts({
-    accounts: [account],
-    autoramps: rampsState?.withdrawalAutoramps ?? [],
-    currency: account.currency,
-    recipient,
-  }).some(({ status }) => status === 'ready');
-  return { account, recipient, isReady } as const;
-};
 
 /** How the typed amount is drawn, and read by a screen reader. */
 const getAmountDisplay = ({
@@ -173,7 +153,7 @@ const BankWithdrawAmount = () => {
   const navigation =
     useNavigation<NativeStackNavigationProp<BankWithdrawParamList>>();
   const { accountId } = useParams<BankWithdrawAccountParams>();
-  const selected = useSelectedAccount(accountId);
+  const selected = useSelectedWithdrawAccount(accountId);
   const currency = selected?.account.currency ?? 'USD';
   const { symbol } = useCurrency(currency);
 
