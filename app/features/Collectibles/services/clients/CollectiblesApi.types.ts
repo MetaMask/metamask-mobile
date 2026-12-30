@@ -90,14 +90,23 @@ export interface IndexedPack {
   enrichmentStatus: 'pending' | 'complete' | null;
 }
 
+/** Display data for the Epic that closed an interval. */
+type EpicIntervalEndPack = Pick<
+  IndexedPack,
+  'packId' | 'chainId' | 'packType' | 'packName'
+> & {
+  opening: Pick<NonNullable<IndexedPack['opening']>, 'occurredAt'>;
+  card: IndexedCard;
+};
+
 /** Ordinary openings between Epics; both Epic boundaries are excluded. */
 export type CollectiblesEpicInterval = {
   startPackId: string;
   startOpenedAt: string;
   pullCount: number;
 } & (
-  | { status: 'ongoing'; endPackId: null; endOpenedAt: null }
-  | { status: 'completed'; endPackId: string; endOpenedAt: string }
+  | { status: 'ongoing'; endPack: null }
+  | { status: 'completed'; endPack: EpicIntervalEndPack }
 );
 
 /** Newest first, including the ongoing interval. Empty until an Epic is observed. */
