@@ -58,6 +58,11 @@ const FAILED_STATUSES = new Set<string>([
   'cancelled',
 ]);
 
+export interface ObservedApprovalCall {
+  to?: string;
+  data?: string;
+}
+
 export interface ObservedApprovalTransaction {
   id: string;
   status: string;
@@ -66,6 +71,8 @@ export interface ObservedApprovalTransaction {
   to?: string;
   from?: string;
   data?: string;
+  /** Calls inside a sponsored EIP-7702 batch. The parent owns their status. */
+  nestedTransactions?: ObservedApprovalCall[];
 }
 
 export type ApprovalObservation =
@@ -328,10 +335,37 @@ const sameChain = (
   }
 };
 
+const matchingApproval = (
+  transaction: ObservedApprovalTransaction,
+  target: {
+    tokenAddress: string;
+    spender: string;
+    amount?: string;
+  },
+): { spender: string; amount: string } | null => {
+  const calls = [
+    { to: transaction.to, data: transaction.data },
+    ...(transaction.nestedTransactions ?? []),
+  ];
+  for (const call of calls) {
+    const decoded = decodeApprove(call.data);
+    if (
+      decoded &&
+      sameAddress(call.to, target.tokenAddress) &&
+      sameAddress(decoded.spender, target.spender) &&
+      (target.amount === undefined || decoded.amount === target.amount)
+    ) {
+      return decoded;
+    }
+  }
+  return null;
+};
+
 /**
- * The newest exact approve wins. Calldata must decode as
- * approve(spender, amount) for this owner, token and chain. A confirmed
- * transaction without a hash stays unknown.
+ * The newest exact approve wins. A direct approve or a call nested in a
+ * sponsored batch must decode as approve(spender, amount) for this owner,
+ * token and chain. The parent transaction supplies the id, status and hash.
+ * A confirmed transaction without a hash stays unknown.
  */
 export const observeApprovalTransaction = (
   transactions: ObservedApprovalTransaction[],
@@ -343,39 +377,43 @@ export const observeApprovalTransaction = (
     amount?: string;
   },
 ): ApprovalObservation => {
-  const matches = transactions.filter((transaction) => {
-    const decoded = decodeApprove(transaction.data);
-    return (
-      decoded !== null &&
-      sameAddress(transaction.to, target.tokenAddress) &&
-      sameAddress(transaction.from, target.from) &&
-      sameAddress(decoded.spender, target.spender) &&
-      sameChain(transaction.chainId, target.chainId) &&
-      (target.amount === undefined || decoded.amount === target.amount)
-    );
+  const matches = transactions.flatMap((transaction) => {
+    const decoded = matchingApproval(transaction, target);
+    if (
+      !decoded ||
+      !sameAddress(transaction.from, target.from) ||
+      !sameChain(transaction.chainId, target.chainId)
+    ) {
+      return [];
+    }
+    return [{ transaction, decoded }];
   });
   const latest = matches[matches.length - 1];
-  const decoded = latest ? decodeApprove(latest.data) : null;
+  const decoded = latest?.decoded ?? null;
   if (!latest || !decoded) {
     return { kind: 'none' };
   }
-  if (latest.status === TransactionStatus.confirmed) {
-    return latest.hash
+  if (latest.transaction.status === TransactionStatus.confirmed) {
+    return latest.transaction.hash
       ? {
           kind: 'confirmed',
-          id: latest.id,
-          hash: latest.hash,
+          id: latest.transaction.id,
+          hash: latest.transaction.hash,
           amount: decoded.amount,
         }
-      : { kind: 'unknown', status: latest.status };
+      : { kind: 'unknown', status: latest.transaction.status };
   }
-  if (PENDING_STATUSES.has(latest.status)) {
-    return { kind: 'pending', id: latest.id, amount: decoded.amount };
+  if (PENDING_STATUSES.has(latest.transaction.status)) {
+    return {
+      kind: 'pending',
+      id: latest.transaction.id,
+      amount: decoded.amount,
+    };
   }
-  if (FAILED_STATUSES.has(latest.status)) {
+  if (FAILED_STATUSES.has(latest.transaction.status)) {
     return { kind: 'failed' };
   }
-  return { kind: 'unknown', status: latest.status };
+  return { kind: 'unknown', status: latest.transaction.status };
 };
 
 export interface VaultFundingChannelLike {
