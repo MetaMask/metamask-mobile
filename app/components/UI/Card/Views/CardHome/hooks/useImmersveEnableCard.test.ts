@@ -833,20 +833,29 @@ describe('useImmersveEnableCard', () => {
       expect(mockRoute).toHaveBeenCalled();
     });
 
-    it('does not resolve a source when both vaults are funded', async () => {
+    it('reuses a source without choosing a vault when both vaults are funded', async () => {
       selectMoneyAccount();
       mockSelectAdmittedMoneyAccountLink.mockResolvedValue({
         kind: 'defer',
         reason: 'both_funded',
       });
+      mockResolveFundingSourceId.mockResolvedValue('fs-existing');
       const { result } = renderHook(() => useImmersveEnableCard(REVERIFY_DATA));
 
       await act(async () => {
         result.current.continueVerification();
       });
 
-      expect(mockResolveFundingSourceId).not.toHaveBeenCalled();
-      expect(mockRoute).not.toHaveBeenCalled();
+      expect(mockResolveFundingSourceId).toHaveBeenCalledWith(
+        expect.objectContaining({
+          reuseOnly: true,
+          moneyAccountAddress: '0x000000000000000000000000000000000000dEaD',
+        }),
+      );
+      expect(mockResolveFundingSourceId.mock.calls[0]?.[0]).not.toHaveProperty(
+        'fundedVault',
+      );
+      expect(mockRoute).toHaveBeenCalled();
     });
 
     it('does not route when the funding source cannot be resolved', async () => {
