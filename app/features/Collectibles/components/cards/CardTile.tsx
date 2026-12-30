@@ -9,7 +9,6 @@ import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '#app/components/hooks/useFormatters';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import type { CollectiblesInventoryCard } from '#app/features/Collectibles/types/collectibles';
-import CapsuleGlass from '#app/component-library/components-temp/CapsuleGlass';
 import { Image } from '#app/components/UI/primitives/Image';
 import { Pressable } from '#app/components/UI/primitives/Pressable';
 import { View } from '#app/components/UI/primitives/View';
@@ -49,7 +48,6 @@ export function CardTile({ card, buybackLabel, onPress }: Readonly<Props>) {
       })}
       className="gap-2"
       pressedClassName="opacity-70"
-      testID={collectiblesTestIds.collectionTile(card.cardId)}
     >
       <View className="overflow-hidden rounded-xl border border-muted bg-default">
         {card.rarity ? <CardRarityGlow rarity={card.rarity} /> : null}
@@ -78,14 +76,14 @@ export function CardTile({ card, buybackLabel, onPress }: Readonly<Props>) {
               className="absolute left-2 top-2"
               testID={collectiblesTestIds.collectionBuyback(card.cardId)}
             >
-              <CapsuleGlass className="h-6 px-2">
+              <View className="h-6 flex-row items-center overflow-hidden rounded-full border border-muted bg-default/80 px-2">
                 <Text
                   variant={TextVariant.BodyXs}
                   fontWeight={FontWeight.Medium}
                 >
                   {buybackLabel}
                 </Text>
-              </CapsuleGlass>
+              </View>
             </View>
           ) : null}
         </View>

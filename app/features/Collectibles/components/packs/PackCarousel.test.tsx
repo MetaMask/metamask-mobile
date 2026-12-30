@@ -84,12 +84,8 @@ describe('PackCarousel', () => {
     expect(
       screen.getByTestId(collectiblesTestIds.packCarousel),
     ).toBeOnTheScreen();
-    expect(
-      screen.getByTestId(collectiblesTestIds.packCarouselName),
-    ).toHaveTextContent(first.name);
-    expect(
-      screen.getByTestId(collectiblesTestIds.packCarouselMeta),
-    ).toHaveTextContent(first.subtitle);
+    expect(screen.getByRole('header', { name: first.name })).toBeOnTheScreen();
+    expect(screen.getByText(first.subtitle)).toBeOnTheScreen();
     expect(
       screen.getByText(
         strings('collectibles.packs.open_price', {
@@ -99,9 +95,7 @@ describe('PackCarousel', () => {
         }),
       ),
     ).toBeOnTheScreen();
-    expect(
-      screen.getByTestId(collectiblesTestIds.packCarouselPack(first.code)),
-    ).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: first.name })).toBeOnTheScreen();
     expect(
       screen.getByTestId(collectiblesTestIds.packCarouselPackArt(first.code)),
     ).toBeOnTheScreen();
@@ -131,12 +125,8 @@ describe('PackCarousel', () => {
     mockQuery = { data: [second, first, third] };
     rerender(<PackCarousel />);
 
-    expect(
-      screen.getByTestId(collectiblesTestIds.packCarouselName),
-    ).toHaveTextContent(second.name);
-    expect(
-      screen.getByTestId(collectiblesTestIds.packCarouselPack(second.code)),
-    ).toBeSelected();
+    expect(screen.getByRole('header', { name: second.name })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: second.name })).toBeSelected();
   });
 
   it('opens the pack detail when the focused pack is pressed', () => {
@@ -145,9 +135,7 @@ describe('PackCarousel', () => {
 
     renderWithProvider(<PackCarousel />);
 
-    fireEvent.press(
-      screen.getByTestId(collectiblesTestIds.packCarouselPack(first.code)),
-    );
+    fireEvent.press(screen.getByRole('button', { name: first.name }));
 
     expect(mockNavigate).toHaveBeenCalledWith(collectiblesRoutes.packDetail, {
       packType: first.code,

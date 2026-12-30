@@ -1,68 +1,31 @@
-import React, { useId } from 'react';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import React from 'react';
+import { Image } from '#app/components/UI/primitives/Image';
 import { View } from '#app/components/UI/primitives/View';
 import { rarityColors } from '#app/features/Collectibles/Collectibles.constants';
+import rarityGlow from '#app/features/Collectibles/assets/rarity-glow.png';
 
 type Rarity = keyof typeof rarityColors;
 
-const glowPresets = {
-  corner: {
-    cx: '85%',
-    cy: '10%',
-    rx: '75%',
-    ry: '60%',
-    stops: [
-      { offset: '0', opacity: 0.45 },
-      { offset: '0.5', opacity: 0.18 },
-      { offset: '1', opacity: 0 },
-    ],
-  },
-  center: {
-    cx: '45%',
-    cy: '48%',
-    rx: '44%',
-    ry: '47%',
-    stops: [
-      { offset: '0', opacity: 0.55 },
-      { offset: '0.55', opacity: 0.26 },
-      { offset: '1', opacity: 0 },
-    ],
-  },
+const glowClassNames = {
+  corner: 'absolute left-[10%] top-[-50%] h-[120%] w-[150%] opacity-45',
+  center: 'absolute left-[1%] top-[1%] h-[94%] w-[88%] opacity-55',
 } as const;
 
 interface Props {
   rarity: Rarity;
-  variant?: keyof typeof glowPresets;
+  variant?: keyof typeof glowClassNames;
 }
 
 export function CardRarityGlow({ rarity, variant = 'corner' }: Props) {
-  const gradientId = useId();
-  const color = rarityColors[rarity];
-  const preset = glowPresets[variant];
-
   return (
-    <View className="absolute inset-0" pointerEvents="none">
-      <Svg width="100%" height="100%">
-        <Defs>
-          <RadialGradient
-            id={gradientId}
-            cx={preset.cx}
-            cy={preset.cy}
-            rx={preset.rx}
-            ry={preset.ry}
-          >
-            {preset.stops.map((stop) => (
-              <Stop
-                key={stop.offset}
-                offset={stop.offset}
-                stopColor={color}
-                stopOpacity={stop.opacity}
-              />
-            ))}
-          </RadialGradient>
-        </Defs>
-        <Rect width="100%" height="100%" fill={`url(#${gradientId})`} />
-      </Svg>
+    <View className="absolute inset-0 overflow-hidden" pointerEvents="none">
+      <Image
+        source={rarityGlow}
+        contentFit="fill"
+        tintColor={rarityColors[rarity]}
+        transition={0}
+        className={glowClassNames[variant]}
+      />
     </View>
   );
 }

@@ -7,7 +7,6 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import type { PackCategory } from '../../types/packs';
-import { collectiblesTestIds } from '../../Collectibles.testIds';
 
 const allChipId = 'all';
 const categoryIconSize = 14;
@@ -39,7 +38,6 @@ export function PackCategoryFilter({
         value={allChipId}
         accessibilityState={{ selected: activeId === allChipId }}
         startIconName={IconName.Category}
-        testID={collectiblesTestIds.packsCategoryChip(allChipId)}
       >
         {strings('collectibles.packs.all')}
       </FilterButton>
@@ -59,7 +57,6 @@ export function PackCategoryFilter({
               />
             ) : undefined
           }
-          testID={collectiblesTestIds.packsCategoryChip(id)}
         >
           {name}
         </FilterButton>

@@ -1,6 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
-import { FlashList } from '@shopify/flash-list';
 import {
   Icon,
   IconColor,
@@ -13,6 +12,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../locales/i18n';
+import { FlashList } from '#app/components/UI/primitives/FlashList';
 import { View } from '#app/components/UI/primitives/View';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import {
@@ -37,9 +37,14 @@ import { priceLimits } from '../utils/price';
 
 const keyExtractor = (pack: ListedPack) => pack.code;
 
-export function PackListingsView({ isActive = true }: { isActive?: boolean }) {
+interface Props {
+  isActive?: boolean;
+  headerInset?: number;
+}
+
+export function PackListingsView({ isActive = true, headerInset = 0 }: Props) {
   const { packs, categories, isLoading, isError } = usePacksCatalog();
-  const navigation = useNavigation<NavigationProp<CollectiblesParamList>>();
+  const { navigate } = useNavigation<NavigationProp<CollectiblesParamList>>();
   const buySheetRef = useRef<SheetRef>(null);
   const [buyPackType, setBuyPackType] = useState<string>();
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>();
@@ -93,7 +98,7 @@ export function PackListingsView({ isActive = true }: { isActive?: boolean }) {
   }
 
   function openPackDetail(pack: ListedPack) {
-    navigation.navigate(collectiblesRoutes.packDetail, { packType: pack.code });
+    navigate(collectiblesRoutes.packDetail, { packType: pack.code });
   }
 
   function renderItem({ item, index }: { item: ListedPack; index: number }) {
@@ -113,11 +118,15 @@ export function PackListingsView({ isActive = true }: { isActive?: boolean }) {
   }
 
   if (isLoading) {
-    return <PackListingsSkeleton />;
+    return (
+      <View className="flex-1" style={{ paddingTop: headerInset }}>
+        <PackListingsSkeleton />
+      </View>
+    );
   }
 
   const header = (
-    <View className="gap-3 px-4 pb-3 pt-2">
+    <View className="gap-4 p-4">
       <TextFieldSearch
         value={searchQuery}
         onChangeText={setSearchQuery}
@@ -143,18 +152,14 @@ export function PackListingsView({ isActive = true }: { isActive?: boolean }) {
         />
       </View>
 
-      <Text
-        variant={TextVariant.BodySm}
-        color={TextColor.TextAlternative}
-        testID={collectiblesTestIds.packsFilterSortLine}
-      >
+      <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
         {summary}
       </Text>
     </View>
   );
 
   return (
-    <View className="flex-1" testID={collectiblesTestIds.packsView}>
+    <View className="flex-1">
       <FlashList
         data={visiblePacks}
         numColumns={2}
@@ -162,6 +167,7 @@ export function PackListingsView({ isActive = true }: { isActive?: boolean }) {
         keyExtractor={keyExtractor}
         keyboardShouldPersistTaps="handled"
         maintainVisibleContentPosition={{ disabled: true }}
+        contentContainerStyle={{ paddingTop: headerInset }}
         ListHeaderComponent={header}
         ListEmptyComponent={
           <TabEmptyState

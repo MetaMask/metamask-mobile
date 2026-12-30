@@ -22,7 +22,7 @@ interface Props {
 export function CardLoadError({ onRetry, isDisabled, testID }: Props) {
   return (
     <View
-      className="items-center gap-3 rounded-xl bg-muted p-5"
+      className="items-center gap-2 rounded-xl bg-muted p-6"
       testID={testID}
     >
       <Icon

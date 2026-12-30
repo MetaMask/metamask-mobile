@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import renderWithProvider from '#app/util/test/renderWithProvider';
+import { getFormatters } from '#app/components/hooks/useFormatters';
 import { strings } from '../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import {
@@ -114,7 +115,13 @@ async function renderPage() {
 }
 
 function openButton() {
-  return screen.getByTestId(collectiblesTestIds.packDetailOpenButton);
+  return screen.getByRole('button', {
+    name: strings('collectibles.packs.open_price', {
+      price: getFormatters().formatCurrency(50, 'USD', {
+        maximumFractionDigits: 0,
+      }),
+    }),
+  });
 }
 
 describe('PackDetailView', () => {
@@ -167,7 +174,7 @@ describe('PackDetailView', () => {
 
     expect(openButton()).toBeDisabled();
     expect(
-      screen.getByTestId(collectiblesTestIds.collectionTile('card-1')),
+      screen.getByRole('button', { name: /^Charizard,/ }),
     ).toBeOnTheScreen();
   });
 
@@ -191,7 +198,7 @@ describe('PackDetailView', () => {
       screen.getByText(strings('collectibles.pack_detail.cards_more_error')),
     ).toBeOnTheScreen();
     expect(
-      screen.getByTestId(collectiblesTestIds.collectionTile('card-1')),
+      screen.getByRole('button', { name: /^Charizard,/ }),
     ).toBeOnTheScreen();
     expect(openButton()).toBeEnabled();
 

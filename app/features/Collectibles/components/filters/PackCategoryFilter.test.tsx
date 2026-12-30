@@ -1,8 +1,12 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { SvgUri } from 'react-native-svg';
 import { strings } from '../../../../../locales/i18n';
-import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
 import { PackCategoryFilter } from '#app/features/Collectibles/components/filters/PackCategoryFilter';
 
 jest.mock('react-native-svg', () => ({
@@ -19,24 +23,25 @@ describe('PackCategoryFilter', () => {
   it('shows "All" first, then the categories', () => {
     render(<PackCategoryFilter categories={categories} onSelect={jest.fn()} />);
 
-    const chipIds = screen
-      .getAllByTestId(/^collectibles-packs-chip-/)
-      .map((chip) => chip.props.testID);
+    const chips = within(
+      screen.getByLabelText(strings('collectibles.packs.categories')),
+    ).getAllByRole('button');
 
-    expect(chipIds).toEqual(
-      ['all', 'pokemon', 'sports'].map(collectiblesTestIds.packsCategoryChip),
-    );
+    expect(
+      chips.map((chip) => chip.props.accessibilityState?.selected),
+    ).toEqual([true, false, false]);
+    expect(
+      chips.map((chip) => within(chip).getByText(/./).props.children),
+    ).toEqual([strings('collectibles.packs.all'), 'Pokémon', 'Sports']);
   });
 
   it('marks "All" as selected when no category is selected', () => {
     render(<PackCategoryFilter categories={categories} onSelect={jest.fn()} />);
 
     expect(
-      screen.getByTestId(collectiblesTestIds.packsCategoryChip('all')),
+      screen.getByRole('button', { name: strings('collectibles.packs.all') }),
     ).toBeSelected();
-    expect(
-      screen.getByTestId(collectiblesTestIds.packsCategoryChip('pokemon')),
-    ).not.toBeSelected();
+    expect(screen.getByRole('button', { name: 'Pokémon' })).not.toBeSelected();
   });
 
   it('reports the pressed category', () => {

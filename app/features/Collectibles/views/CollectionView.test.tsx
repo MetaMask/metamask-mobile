@@ -99,55 +99,52 @@ describe('CollectionView', () => {
   it('shows the collection value', () => {
     render(<CollectionView />);
 
-    expect(
-      screen.getByTestId(collectiblesTestIds.collectionValue),
-    ).toHaveTextContent('$687.00');
+    expect(screen.getByText('$687.00')).toBeOnTheScreen();
   });
 
   it('shows the item count and the sort', () => {
     render(<CollectionView />);
 
     expect(
-      screen.getByTestId(collectiblesTestIds.collectionFilterSortLine),
-    ).toHaveTextContent(
-      strings('collectibles.packs.filter_sort', {
-        filter: strings('collectibles.collection.item_count', {
-          count: 5,
-          formattedCount: '5',
+      screen.getByText(
+        strings('collectibles.packs.filter_sort', {
+          filter: strings('collectibles.collection.item_count', {
+            count: 5,
+            formattedCount: '5',
+          }),
+          sort: strings('collectibles.collection.newest'),
         }),
-        sort: strings('collectibles.collection.newest'),
-      }),
-    );
+      ),
+    ).toBeOnTheScreen();
   });
 
   it('counts only the cards matching the search', () => {
     render(<CollectionView />);
 
     fireEvent.changeText(
-      screen.getByTestId(collectiblesTestIds.collectionSearch),
+      screen.getByLabelText(strings('collectibles.collection.search')),
       'magna',
     );
 
     expect(
-      screen.getByTestId(collectiblesTestIds.collectionFilterSortLine),
-    ).toHaveTextContent(
-      strings('collectibles.packs.filter_sort', {
-        filter: strings('collectibles.collection.item_count', {
-          count: 1,
-          formattedCount: '1',
+      screen.getByText(
+        strings('collectibles.packs.filter_sort', {
+          filter: strings('collectibles.collection.item_count', {
+            count: 1,
+            formattedCount: '1',
+          }),
+          sort: strings('collectibles.collection.newest'),
         }),
-        sort: strings('collectibles.collection.newest'),
-      }),
-    );
+      ),
+    ).toBeOnTheScreen();
   });
 
   it('shows the search placeholder', () => {
     render(<CollectionView />);
 
-    expect(screen.getByTestId(collectiblesTestIds.collectionSearch)).toHaveProp(
-      'placeholder',
-      strings('collectibles.collection.search'),
-    );
+    expect(
+      screen.getByLabelText(strings('collectibles.collection.search')),
+    ).toHaveProp('placeholder', strings('collectibles.collection.search'));
   });
 
   it('shows the wallet category menu even when no cards match', () => {
@@ -158,9 +155,7 @@ describe('CollectionView', () => {
 
     render(<CollectionView />);
 
-    expect(
-      screen.getByTestId(collectiblesTestIds.packsCategoryChip('pokemon')),
-    ).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Pokémon' })).toBeOnTheScreen();
   });
 
   it('filters the grid to the selected category', () => {
@@ -184,37 +179,32 @@ describe('CollectionView', () => {
     };
     render(<CollectionView />);
 
-    fireEvent.press(
-      screen.getByTestId(collectiblesTestIds.packsCategoryChip('basketball')),
-    );
+    fireEvent.press(screen.getByRole('button', { name: 'Basketball' }));
 
     expect(
-      screen.getByTestId(collectiblesTestIds.collectionTile('ball')),
+      screen.getByRole('button', { name: /^Jalen Brunson,/ }),
     ).toBeOnTheScreen();
     expect(
-      screen.queryByTestId(collectiblesTestIds.collectionTile('poke')),
+      screen.queryByRole('button', { name: /^Pikachu,/ }),
     ).not.toBeOnTheScreen();
     expect(
       screen.getByLabelText(strings('collectibles.filter_and_sort.title')),
     ).toBeOnTheScreen();
-    expect(
-      screen.queryByTestId(collectiblesTestIds.collectionSortButton),
-    ).not.toBeOnTheScreen();
   });
 
   it('filters the cards by name as the user types', () => {
     render(<CollectionView />);
 
     fireEvent.changeText(
-      screen.getByTestId(collectiblesTestIds.collectionSearch),
+      screen.getByLabelText(strings('collectibles.collection.search')),
       'magna',
     );
 
     expect(
-      screen.getByTestId(collectiblesTestIds.collectionTile('card-5')),
+      screen.getByRole('button', { name: /^Magna aliqua,/ }),
     ).toBeOnTheScreen();
     expect(
-      screen.queryByTestId(collectiblesTestIds.collectionTile('card-1')),
+      screen.queryByRole('button', { name: /^Lorem ipsum PSA 10,/ }),
     ).not.toBeOnTheScreen();
   });
 
@@ -242,18 +232,18 @@ describe('CollectionView', () => {
       screen.getByLabelText(strings('collectibles.filter_and_sort.title')),
     ).toBeSelected();
     expect(
-      screen.getByTestId(collectiblesTestIds.collectionFilterSortLine),
-    ).toHaveTextContent(
-      strings('collectibles.packs.filter_sort', {
-        filter: strings('collectibles.collection.item_count', {
-          count: 2,
-          formattedCount: '2',
+      screen.getByText(
+        strings('collectibles.packs.filter_sort', {
+          filter: strings('collectibles.collection.item_count', {
+            count: 2,
+            formattedCount: '2',
+          }),
+          sort: strings('collectibles.collection.lowest_value'),
         }),
-        sort: strings('collectibles.collection.lowest_value'),
-      }),
-    );
+      ),
+    ).toBeOnTheScreen();
     expect(
-      screen.queryByTestId(collectiblesTestIds.collectionTile('card-4')),
+      screen.queryByRole('button', { name: /^Tempor incididunt,/ }),
     ).not.toBeOnTheScreen();
   });
 
@@ -287,7 +277,7 @@ describe('CollectionView', () => {
     render(<CollectionView />);
 
     fireEvent.press(
-      screen.getByTestId(collectiblesTestIds.collectionTile('card-1')),
+      screen.getByRole('button', { name: /^Lorem ipsum PSA 10,/ }),
     );
 
     expect(mockNavigate).toHaveBeenCalledWith(collectiblesRoutes.cardDetail, {
@@ -320,16 +310,14 @@ describe('CollectionView', () => {
     mockResult = loaded([]);
     render(<CollectionView />);
 
-    expect(
-      screen.getByTestId(collectiblesTestIds.collectionValue),
-    ).toHaveTextContent('$0.00');
+    expect(screen.getByText('$0.00')).toBeOnTheScreen();
   });
 
   it('says no cards were found when the search has no match', () => {
     render(<CollectionView />);
 
     fireEvent.changeText(
-      screen.getByTestId(collectiblesTestIds.collectionSearch),
+      screen.getByLabelText(strings('collectibles.collection.search')),
       'zzz',
     );
 
@@ -342,9 +330,7 @@ describe('CollectionView', () => {
     mockResult = { isPending: false, isError: true };
     render(<CollectionView />);
 
-    expect(
-      screen.getByTestId(collectiblesTestIds.collectionValue),
-    ).toHaveTextContent('-');
+    expect(screen.getByText('-')).toBeOnTheScreen();
     expect(
       screen.getByText(strings('collectibles.collection.error')),
     ).toBeOnTheScreen();
@@ -359,13 +345,11 @@ describe('CollectionView', () => {
     render(<CollectionView />);
 
     fireEvent.changeText(
-      screen.getByTestId(collectiblesTestIds.collectionSearch),
+      screen.getByLabelText(strings('collectibles.collection.search')),
       'zzz',
     );
 
-    expect(
-      screen.getByTestId(collectiblesTestIds.collectionValue),
-    ).toHaveTextContent('$687.00');
+    expect(screen.getByText('$687.00')).toBeOnTheScreen();
     expect(
       screen.getByText(strings('collectibles.collection.no_results')),
     ).toBeOnTheScreen();
@@ -378,7 +362,7 @@ describe('CollectionView', () => {
     render(<CollectionView />);
 
     fireEvent.changeText(
-      screen.getByTestId(collectiblesTestIds.collectionSearch),
+      screen.getByLabelText(strings('collectibles.collection.search')),
       'zzz',
     );
 

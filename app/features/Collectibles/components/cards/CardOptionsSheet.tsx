@@ -63,10 +63,7 @@ export function CardOptionsSheet({ ref, showTransfer, showReplay }: Props) {
         {strings('collectibles.card_details.options')}
       </Text>
       {options.map((option) => (
-        <View
-          key={option.label}
-          className="flex-row items-center gap-4 px-4 py-3"
-        >
+        <View key={option.label} className="flex-row items-center gap-4 p-4">
           <Icon
             name={option.iconName}
             size={IconSize.Md}

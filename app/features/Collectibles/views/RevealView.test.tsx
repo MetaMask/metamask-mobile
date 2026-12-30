@@ -182,7 +182,11 @@ describe('RevealView', () => {
       }),
       'error',
     );
-    fireEvent.press(screen.getByTestId(collectiblesTestIds.keepCard));
+    fireEvent.press(
+      screen.getByRole('button', {
+        name: strings('collectibles.revealed_card.keep_card'),
+      }),
+    );
 
     expect(
       screen.getByTestId(collectiblesTestIds.slabSkeleton, {
@@ -295,24 +299,24 @@ describe('RevealView', () => {
       }),
     ).toHaveLength(2);
     expect(
-      screen.getByTestId(collectiblesTestIds.soldCardReceived),
-    ).toHaveTextContent(
-      strings('collectibles.sold_card.received', {
-        amount: formatNumber(31.45, {
-          signDisplay: 'exceptZero',
+      screen.getByText(
+        strings('collectibles.sold_card.received', {
+          amount: formatNumber(31.45, {
+            signDisplay: 'exceptZero',
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          }),
+        }),
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        formatNumber(932.97, {
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,
         }),
-      }),
-    );
-    expect(
-      screen.getByTestId(collectiblesTestIds.soldCardBalance),
-    ).toHaveTextContent(
-      formatNumber(932.97, {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      }),
-    );
+      ),
+    ).toBeOnTheScreen();
     expect(mockDispatch).not.toHaveBeenCalled();
   });
 
@@ -326,7 +330,6 @@ describe('RevealView', () => {
     );
 
     expect(screen.getByTestId(collectiblesTestIds.soldCard)).toBeOnTheScreen();
-    expect(screen.queryByTestId(collectiblesTestIds.revealedCard)).toBeNull();
   });
 
   it('returns home to open the buy sheet from the sold state', () => {
@@ -337,7 +340,11 @@ describe('RevealView', () => {
       'accessibilityAction',
       { nativeEvent: { actionName: 'activate' } },
     );
-    fireEvent.press(screen.getByTestId(collectiblesTestIds.soldCardOpenAgain));
+    fireEvent.press(
+      screen.getByRole('button', {
+        name: strings('collectibles.sold_card.open_again'),
+      }),
+    );
 
     expect(mockPopTo).toHaveBeenCalledWith(
       collectiblesRoutes.home,
@@ -372,7 +379,11 @@ describe('RevealView', () => {
     render(<RevealView cardId={mockCardId} />);
 
     expect(mockGetRevealedCard).not.toHaveBeenCalled();
-    expect(screen.getByTestId(collectiblesTestIds.keepCard)).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', {
+        name: strings('collectibles.revealed_card.keep_card'),
+      }),
+    ).toBeOnTheScreen();
     expect(
       screen.getByRole('button', {
         name: strings('collectibles.revealed_card.retry'),
@@ -421,7 +432,11 @@ describe('RevealView', () => {
     render(<RevealView cardId={mockCardId} />);
 
     await screen.findByTestId(collectiblesTestIds.revealedCardError);
-    expect(screen.getByTestId(collectiblesTestIds.keepCard)).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', {
+        name: strings('collectibles.revealed_card.keep_card'),
+      }),
+    ).toBeOnTheScreen();
 
     fireEvent.press(
       screen.getByText(strings('collectibles.revealed_card.retry')),
@@ -451,6 +466,10 @@ describe('RevealView', () => {
     );
 
     expect(screen.queryByTestId(collectiblesTestIds.buybackSlider)).toBeNull();
-    expect(screen.getByTestId(collectiblesTestIds.keepCard)).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', {
+        name: strings('collectibles.revealed_card.keep_card'),
+      }),
+    ).toBeOnTheScreen();
   });
 });

@@ -101,10 +101,7 @@ export const JustOpenedSection = ({
   );
 
   return (
-    <LandingSection
-      name="just-opened"
-      title={strings('collectibles.landing.just_opened')}
-    >
+    <LandingSection title={strings('collectibles.landing.just_opened')}>
       {data?.length ? (
         <FlashList
           horizontal
