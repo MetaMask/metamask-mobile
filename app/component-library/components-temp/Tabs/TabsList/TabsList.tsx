@@ -11,12 +11,74 @@ import React, {
 import { Box } from '@metamask/design-system-react-native';
 import { GestureDetector, Gesture } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
-import { InteractionManager } from 'react-native';
 
 import TabsBar from '../TabsBar';
 import { TabsListProps, TabsListRef, TabItem } from './TabsList.types';
 
-const TAB_LOAD_FALLBACK_TIMEOUT_MS = 250;
+/** First tab body still appears within this bound when the thread never goes idle. */
+export const TAB_LOAD_FALLBACK_TIMEOUT_MS = 250;
+
+interface IdleCallbackHost {
+  requestIdleCallback?: (
+    callback: () => void,
+    options?: { timeout?: number },
+  ) => number;
+  cancelIdleCallback?: (handle: number) => void;
+}
+
+/**
+ * Waits for an idle turn, and for the fallback timeout, before showing a tab
+ * body for the first time. The returned cancel drops both waits so a later
+ * tab is the only one that can still load.
+ */
+const scheduleTabContentLoad = (onLoad: () => void): (() => void) => {
+  const idleHost = globalThis as typeof globalThis & IdleCallbackHost;
+  let cancelled = false;
+  let settled = false;
+  let idleHandle: number | null = null;
+  let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+
+  const clearWait = () => {
+    if (idleHandle !== null) {
+      idleHost.cancelIdleCallback?.(idleHandle);
+      idleHandle = null;
+    }
+    if (timeoutHandle !== null) {
+      clearTimeout(timeoutHandle);
+      timeoutHandle = null;
+    }
+  };
+
+  const finish = () => {
+    if (cancelled || settled) {
+      return;
+    }
+    settled = true;
+    clearWait();
+    onLoad();
+  };
+
+  // Arm the bound first so a synchronous idle callback can clear it.
+  timeoutHandle = setTimeout(finish, TAB_LOAD_FALLBACK_TIMEOUT_MS);
+
+  if (typeof idleHost.requestIdleCallback === 'function') {
+    idleHandle = idleHost.requestIdleCallback(finish, {
+      timeout: TAB_LOAD_FALLBACK_TIMEOUT_MS,
+    });
+    if (settled && idleHandle !== null) {
+      idleHost.cancelIdleCallback?.(idleHandle);
+      idleHandle = null;
+    }
+  }
+
+  return () => {
+    if (settled) {
+      return;
+    }
+    cancelled = true;
+    clearWait();
+  };
+};
 
 const TabsList = forwardRef<TabsListRef, TabsListProps>(
   (
@@ -77,56 +139,32 @@ const TabsList = forwardRef<TabsListRef, TabsListProps>(
       normalizeTabIndex(initialActiveIndex),
     );
     const [loadedTabs, setLoadedTabs] = useState<Set<number>>(new Set());
-    const interactionHandleRef = useRef<{ cancel?: () => void } | null>(null);
-    const fallbackTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
-      null,
-    );
+    const cancelPendingLoadRef = useRef<(() => void) | null>(null);
 
-    // Cancel any pending InteractionManager + fallback timeout
-    const cancelPendingLoad = useCallback(() => {
-      if (interactionHandleRef.current) {
-        interactionHandleRef.current.cancel?.();
-        interactionHandleRef.current = null;
-      }
-      if (fallbackTimeoutRef.current) {
-        clearTimeout(fallbackTimeoutRef.current);
-        fallbackTimeoutRef.current = null;
-      }
-    }, []);
-
-    // Schedule tab content loading via InteractionManager with a fallback timeout
-    // in case the InteractionManager callback never fires (observed in repeated
-    // Perps Home -> Activity navigation)
     useEffect(() => {
-      if (activeIndex >= 0 && activeIndex < tabs.length) {
-        cancelPendingLoad();
-
-        if (loadedTabs.has(activeIndex)) {
-          return;
-        }
-
-        const markLoaded = () => {
+      if (
+        activeIndex >= 0 &&
+        activeIndex < tabs.length &&
+        !loadedTabs.has(activeIndex)
+      ) {
+        const indexToLoad = activeIndex;
+        cancelPendingLoadRef.current = scheduleTabContentLoad(() => {
           setLoadedTabs((prev) => {
-            if (prev.has(activeIndex)) return prev;
+            if (prev.has(indexToLoad)) {
+              return prev;
+            }
             const next = new Set(prev);
-            next.add(activeIndex);
+            next.add(indexToLoad);
             return next;
           });
-        };
-
-        interactionHandleRef.current =
-          InteractionManager.runAfterInteractions(markLoaded);
-
-        fallbackTimeoutRef.current = setTimeout(
-          markLoaded,
-          TAB_LOAD_FALLBACK_TIMEOUT_MS,
-        );
+        });
       }
 
       return () => {
-        cancelPendingLoad();
+        cancelPendingLoadRef.current?.();
+        cancelPendingLoadRef.current = null;
       };
-    }, [activeIndex, tabs.length, loadedTabs, cancelPendingLoad]);
+    }, [activeIndex, tabs.length, loadedTabs]);
 
     useEffect(() => {
       const currentActiveTabKey =

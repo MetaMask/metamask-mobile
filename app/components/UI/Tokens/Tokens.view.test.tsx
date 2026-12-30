@@ -1,15 +1,16 @@
 import '../../../../tests/component-view/mocks';
 import { renderTokenList } from '../../../../tests/component-view/renderers/networkManager';
 import { describeForPlatforms } from '../../../../tests/component-view/platform';
-import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import { fireEvent, waitFor } from '@testing-library/react-native';
 import { getAssetTestId } from '../../../../tests/selectors/Wallet/WalletView.selectors';
 import { WalletViewSelectorsIDs } from '../../Views/Wallet/WalletView.testIds';
 import { strings } from '../../../../locales/i18n';
 
-/** Flushes Tokens' InteractionManager callback so its list replaces loading skeleton. */
-const waitForTokenListLoad = async () => {
-  await act(async () => {
-    await new Promise(setImmediate);
+const waitForTokenList = async (getByTestId: (testId: string) => unknown) => {
+  await waitFor(() => {
+    expect(
+      getByTestId(WalletViewSelectorsIDs.TOKENS_CONTAINER),
+    ).toBeOnTheScreen();
   });
 };
 
@@ -27,7 +28,7 @@ describeForPlatforms('Tokens — network filtering', () => {
       activeEvmChainId: '0x1',
     });
 
-    await waitForTokenListLoad();
+    await waitForTokenList(getByTestId);
 
     const ethToken = getByTestId(getAssetTestId('ETH'));
     expect(ethToken).toBeOnTheScreen();
@@ -41,12 +42,12 @@ describeForPlatforms('Tokens — network filtering', () => {
   // E2E test 9: "should filter tokens by custom enabled networks"
   // Proves: when Sepolia (custom testnet) is enabled, mainnet tokens are NOT visible.
   it('hides mainnet tokens when custom network (Sepolia) is enabled', async () => {
-    const { queryByTestId } = renderTokenList({
+    const { getByTestId, queryByTestId } = renderTokenList({
       enabledNetworks: { eip155: { '0xaa36a7': true } },
       activeEvmChainId: '0xaa36a7',
     });
 
-    await waitForTokenListLoad();
+    await waitForTokenList(getByTestId);
 
     // Mainnet tokens should NOT be visible when filtered to Sepolia
     await waitFor(() => {
@@ -63,7 +64,7 @@ describeForPlatforms('Tokens — network filtering', () => {
       activeEvmChainId: '0x1',
     });
 
-    await waitForTokenListLoad();
+    await waitForTokenList(getByTestId);
 
     const ethToken = getByTestId(getAssetTestId('ETH'));
     expect(ethToken).toBeOnTheScreen();
@@ -83,7 +84,7 @@ describeForPlatforms('Tokens — search', () => {
       enabledNetworks: { eip155: { '0x1': true } },
       activeEvmChainId: '0x1',
     });
-    await waitForTokenListLoad();
+    await waitForTokenList(result.getByTestId);
     return result;
   };
 
