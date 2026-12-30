@@ -1,3 +1,4 @@
+import { lightTheme } from '@metamask/design-tokens';
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
@@ -45,6 +46,25 @@ describe('PopularTraderCard', () => {
     expect(screen.getByText('Pain')).toBeOnTheScreen();
     expect(screen.getByText('65.7K followers')).toBeOnTheScreen();
   });
+
+  it.each([
+    [false, lightTheme.colors.icon.default],
+    [true, lightTheme.colors.background.muted],
+  ] as const)(
+    'sets the action color for isFollowing=%s',
+    (isFollowing, backgroundColor) => {
+      renderWithProvider(
+        <PopularTraderCard
+          trader={{ ...baseTrader, isFollowing }}
+          onFollowPress={mockOnFollowPress}
+        />,
+      );
+
+      expect(
+        screen.getByTestId(getPopularTraderCardFollowTestId('trader-1')),
+      ).toHaveStyle({ backgroundColor });
+    },
+  );
 
   it('calls onFollowPress when Follow is tapped', () => {
     renderWithProvider(
