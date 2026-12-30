@@ -10,7 +10,10 @@ import '../mocks';
 import React, { useEffect } from 'react';
 import { Text, View } from 'react-native';
 import { CommonActions, useNavigation } from '@react-navigation/native';
-import type { AppNavigationProp } from '../../../app/core/NavigationService/types';
+import type {
+  AppNavigationProp,
+  SocialV1ProfileViewParams,
+} from '../../../app/core/NavigationService/types';
 import { AccountGroupType, AccountWalletType } from '@metamask/account-api';
 import type { AccountTreeControllerState } from '@metamask/account-tree-controller';
 import { SolAccountType, SolScope } from '@metamask/keyring-api';
@@ -193,10 +196,14 @@ export function renderSocialPostPage(options: RenderSocialPostPageOptions) {
   );
 }
 
+export interface RenderMyProfileViewOptions
+  extends RenderSocialLeaderboardOptions {
+  /** Route params for another trader's profile (Social V1 profile route). */
+  params?: SocialV1ProfileViewParams & Record<string, unknown>;
+}
+
 /** Renders the owner profile with the shared linked-profile Redux preset. */
-export function renderMyProfileView(
-  options: RenderSocialLeaderboardOptions = {},
-) {
+export function renderMyProfileView(options: RenderMyProfileViewOptions = {}) {
   const builder = initialStateSocialLeaderboard({
     ...options.presetOptions,
     linkedSocialProfile: true,
@@ -205,8 +212,13 @@ export function renderMyProfileView(
 
   return renderComponentViewScreen(
     MyProfileView,
-    { name: Routes.SOCIAL.MY_PROFILE },
+    {
+      name: options.params
+        ? Routes.SOCIAL.V1_PROFILE
+        : Routes.SOCIAL.MY_PROFILE,
+    },
     { state: builder.build() },
+    options.params,
   );
 }
 

@@ -1419,11 +1419,27 @@ describe('MyProfileView', () => {
     });
   });
 
+  it('hides an unknown trader identity without a skeleton when no request is active', () => {
+    mockProfileRouteParams = { traderId: 'trader-1' };
+
+    renderWithProvider(<MyProfileView />);
+
+    expect(
+      screen.queryByTestId(MyProfileViewSelectorsIDs.LOADING_SKELETON),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(MyProfileViewSelectorsIDs.HEADER_COMPACT_SKELETON),
+    ).not.toBeOnTheScreen();
+    expect(screen.queryByText(/trader-1/u)).not.toBeOnTheScreen();
+    expect(screen.queryByLabelText(/trader-1/u)).not.toBeOnTheScreen();
+  });
+
   it('opens another trader following with addressOrId', () => {
     mockProfileRouteParams = {
       traderId: 'trader-1',
       traderAddress: '0xabc',
     };
+    mockUseTraderProfile.mockReturnValue(foreignTraderProfileResult());
 
     renderWithProvider(<MyProfileView />);
 
