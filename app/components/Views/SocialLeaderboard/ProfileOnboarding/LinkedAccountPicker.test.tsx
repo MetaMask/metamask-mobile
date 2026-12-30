@@ -1,5 +1,6 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
+import { ScrollView } from 'react-native-gesture-handler';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import type { LinkableSocialAccount } from '../hooks/useLinkableSocialAccounts';
 import LinkedAccountPicker from './LinkedAccountPicker';
@@ -80,6 +81,23 @@ describe('LinkedAccountPicker', () => {
     );
 
     expect(onSelect).toHaveBeenCalledWith(account);
+  });
+
+  // Jest cannot run native gestures, so this guards the component that lets the
+  // list scroll inside the draggable sheet on Android.
+  it('lists the sheet accounts in a gesture-handler ScrollView', () => {
+    renderPicker();
+
+    fireEvent.press(
+      screen.getByTestId(SocialProfileOnboardingSelectorsIDs.ACCOUNT_SELECTOR),
+    );
+
+    const accountList = screen.UNSAFE_getByType(ScrollView);
+    expect(
+      within(accountList).getByTestId(
+        `${SocialProfileOnboardingSelectorsIDs.ACCOUNT_ROW}-${account.id}`,
+      ),
+    ).toBeOnTheScreen();
   });
 
   it('lists unsupported accounts in the sheet without letting them be selected', () => {
