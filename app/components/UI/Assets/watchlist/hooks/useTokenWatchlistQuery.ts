@@ -15,7 +15,11 @@ import {
   type AssetsByChain,
   type WatchlistTokenWithBalance,
 } from '../utils/addBalanceToTokens';
-import { getTokens, type WatchlistTokenMetadata } from '../utils/getTokens';
+import {
+  getTokens,
+  toPersistedWatchlistTokens,
+  type WatchlistTokenMetadata,
+} from '../utils/getTokens';
 import { tokenWatchlistQueryKeys } from './watchlist-query-keys';
 
 export const WATCHLIST_QUERY_STALE_TIME_MS = 60_000;
@@ -65,6 +69,11 @@ export const useTokenWatchlistQuery = (
       : tokenWatchlistQueryKeys.hydrated,
     staleTime: WATCHLIST_QUERY_STALE_TIME_MS,
     enabled: isWatchlistEnabled && enabled && !skipRemoteFetch,
+    meta: {
+      persist: true,
+      persistTransform: toPersistedWatchlistTokens,
+      persistHoldMutationKey: tokenWatchlistQueryKeys.all,
+    },
     queryFn: async (): Promise<WatchlistTokenMetadata[]> => {
       if (suggestedTokens) {
         return getTokens(suggestedTokens);

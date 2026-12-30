@@ -64,6 +64,7 @@ export const useUnifiedWatchlist = (): UnifiedWatchlistResult => {
     error: tokenError,
     refetch: refetchTokens,
   } = useTokenWatchlistQuery({ skipRemoteFetch: isOffline });
+  const hasTokenData = tokenData !== undefined;
   const {
     markets,
     isLoading: isPerpsLoading,
@@ -238,6 +239,7 @@ export const useUnifiedWatchlist = (): UnifiedWatchlistResult => {
     isInitialLoading:
       isRefreshing ||
       (isTokenWatchlistEnabled &&
+        !hasTokenData &&
         (isTokenMembershipLoading || (!isOffline && isTokenLoading))) ||
       (isPerpsEnabled && isPerpsLoading && !isOffline) ||
       isOrderLoading,

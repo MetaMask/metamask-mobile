@@ -2,7 +2,10 @@ import '../mocks';
 import React from 'react';
 import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../app/reducers';
-import { renderScreenWithRoutes } from '../render';
+import {
+  renderScreenWithRoutes,
+  createComponentViewQueryClient,
+} from '../render';
 import Routes from '../../../app/constants/navigation/Routes';
 import WatchlistSection from '../../../app/components/Views/Homepage/Sections/Watchlist/WatchlistSection';
 import WatchlistFullScreenView from '../../../app/components/UI/Assets/watchlist/Views/WatchlistFullScreenView/WatchlistFullScreenView';
@@ -10,6 +13,13 @@ import { TokenDetails } from '../../../app/components/UI/TokenDetails/Views/Toke
 import { AccessRestrictedProvider } from '../../../app/components/UI/Compliance';
 import { HardwareWalletProvider } from '../../../app/core/HardwareWallet/HardwareWalletProvider';
 import { initialStateWatchlist } from '../presets/watchlist';
+import { tokenWatchlistQueryKeys } from '../../../app/components/UI/Assets/watchlist/hooks/watchlist-query-keys';
+import {
+  createQueryCachePersistence,
+  QUERY_CACHE_VERSION,
+} from '../../../app/core/ReactQueryService/queryCachePersistence';
+import { WATCHLIST_QUERY_STALE_TIME_MS } from '../../../app/components/UI/Assets/watchlist/hooks/useTokenWatchlistQuery';
+import type { WatchlistTokenMetadata } from '../../../app/components/UI/Assets/watchlist/utils/getTokens';
 import {
   createTestStreamManager,
   type PerpsStreamOverrides,
@@ -22,7 +32,39 @@ interface RenderWatchlistOptions {
   unifiedWatchlist?: boolean;
   perpsWatchlistSymbols?: string[];
   streamOverrides?: PerpsStreamOverrides;
+  /**
+   * Seeds the hydrated query with a stale disk snapshot before the first
+   * paint, as `hydrateWatchlistQueryCache` does on a warm start.
+   */
+  restoredWatchlistTokens?: readonly WatchlistTokenMetadata[];
 }
+
+const createRestoredWatchlistQueryClient = (
+  tokens: readonly WatchlistTokenMetadata[],
+) => {
+  const queryClient = createComponentViewQueryClient();
+  const now = Date.now();
+  const snapshot = JSON.stringify({
+    version: QUERY_CACHE_VERSION,
+    entries: [
+      {
+        queryKey: tokenWatchlistQueryKeys.hydrated,
+        data: [...tokens],
+        updatedAt: now - WATCHLIST_QUERY_STALE_TIME_MS - 1,
+      },
+    ],
+  });
+  createQueryCachePersistence({
+    storage: {
+      read: () => snapshot,
+      write: () => undefined,
+      remove: () => undefined,
+    },
+    now: () => now,
+    logger: () => undefined,
+  }).hydrate(queryClient);
+  return queryClient;
+};
 
 function TokenDetailsWithProviders() {
   return (
@@ -77,6 +119,10 @@ export function renderWatchlistSectionWithRoutes(
     <WatchlistFullScreenView testStreamManager={streamManager} />
   );
 
+  const queryClient = options.restoredWatchlistTokens
+    ? createRestoredWatchlistQueryClient(options.restoredWatchlistTokens)
+    : undefined;
+
   return renderScreenWithRoutes(
     WatchlistSectionWithPerps as unknown as React.ComponentType,
     { name: 'WatchlistSection' },
@@ -89,6 +135,7 @@ export function renderWatchlistSectionWithRoutes(
     ],
     { state: buildWatchlistState(options) },
     { sectionIndex: 3, totalSectionsLoaded: 5 },
+    queryClient,
   );
 }
 

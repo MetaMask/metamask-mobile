@@ -39,6 +39,7 @@ import {
   setReactNativeDefaultHandler,
 } from './app/core/ErrorHandler';
 import AppLockService from './app/core/AppLock/AppLockService';
+import reactQueryService from './app/core/ReactQueryService';
 
 import { enableFreeze } from 'react-native-screens';
 
@@ -51,6 +52,10 @@ enableFreeze(true);
 // Subscribe to AppState before Engine and any screen hooks do, so the privacy
 // screen is raised first when the app backgrounds.
 AppLockService.initialize();
+
+// Restore persisted query data before any surface mounts so returning users
+// render cached content on the first frame.
+reactQueryService.initialize();
 
 // Setup Sentry
 setupSentry(__DEV__);

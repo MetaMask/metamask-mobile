@@ -195,9 +195,13 @@ const WatchlistSectionShell = forwardRef<
 
     const renderContent = (): React.ReactNode => {
       if (showInitialSkeletons) {
-        return Array.from({ length: MAX_ITEMS_DISPLAYED }, (_, index) => (
-          <TrendingTokensSkeleton key={`watchlist-skeleton-${index}`} />
-        ));
+        return (
+          <Box testID="watchlist-section-skeleton">
+            {Array.from({ length: MAX_ITEMS_DISPLAYED }, (_, index) => (
+              <TrendingTokensSkeleton key={`watchlist-skeleton-${index}`} />
+            ))}
+          </Box>
+        );
       }
 
       if (showFallback) {
