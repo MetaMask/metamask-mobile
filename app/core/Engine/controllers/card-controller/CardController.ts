@@ -64,6 +64,7 @@ import {
   type CardHomeData,
   type CardInitiateAuthOptions,
   type CardProviderCapabilities,
+  type CardResumeInfo,
   type CardDetailsView,
   type CardSecureView,
   type CardSecureViewParams,
@@ -134,10 +135,7 @@ import {
   type CardOrangeServerAdmission,
 } from './cardOrangeWork';
 import type { SubscriptionStatus } from '@metamask/subscription-controller';
-import {
-  ImmersveProvider,
-  type CardResumeInfo,
-} from './providers/ImmersveProvider';
+import { ImmersveProvider } from './providers/ImmersveProvider';
 import {
   CARD_LINK_CLIENT_NOT_ALLOWED,
   CardService,
