@@ -203,11 +203,19 @@ describe('requestCardOrangePremiumApproval', () => {
     expect(linkMoneyAccountCard).toHaveBeenCalledTimes(1);
   });
 
+  it('does not approve when Card refuses the work', async () => {
+    resolveCardOrangeWork.mockResolvedValueOnce(false);
+
+    requestCardOrangePremiumApproval(checkout);
+    await flushPromises();
+
+    expect(linkMoneyAccountCard).not.toHaveBeenCalled();
+  });
+
   it('retries a refused approval on a later confirmed status', async () => {
     resolveCardOrangeWork.mockResolvedValueOnce(false);
     requestCardOrangePremiumApproval(checkout);
     await flushPromises();
-    expect(linkMoneyAccountCard).not.toHaveBeenCalled();
 
     requestCardOrangePremiumApproval({
       ...checkout,
@@ -218,11 +226,19 @@ describe('requestCardOrangePremiumApproval', () => {
     expect(linkMoneyAccountCard).toHaveBeenCalledTimes(1);
   });
 
-  it('logs a failed approval and retries it on the next request', async () => {
+  it('logs a failed approval', async () => {
+    linkMoneyAccountCard.mockRejectedValueOnce(new Error('rpc down'));
+
+    requestCardOrangePremiumApproval(checkout);
+    await flushPromises();
+
+    expect(Logger.error).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries a failed approval on the next request', async () => {
     linkMoneyAccountCard.mockRejectedValueOnce(new Error('rpc down'));
     requestCardOrangePremiumApproval(checkout);
     await flushPromises();
-    expect(Logger.error).toHaveBeenCalledTimes(1);
 
     requestCardOrangePremiumApproval(checkout);
     await flushPromises();

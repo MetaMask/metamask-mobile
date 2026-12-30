@@ -2421,6 +2421,127 @@ describe('BaanxProvider money account link', () => {
         { id: 4, priority: 2 },
       ]);
     });
+
+    const premiumFirst = [
+      { id: 4, priority: 1 },
+      { id: 2, priority: 2 },
+      { id: 1, priority: 3 },
+    ];
+
+    const openLinkedCard = () => {
+      let premiumListed = false;
+      let priorityWrites = 0;
+      const put = jest.fn().mockImplementation(async () => {
+        priorityWrites += 1;
+        if (priorityWrites === 1) {
+          throw new Error('priority failed');
+        }
+      });
+      const post = jest.fn().mockImplementation(async () => {
+        premiumListed = true;
+      });
+      const get = jest.fn().mockImplementation(async (path: string) => {
+        if (path.startsWith('/v1/delegation/token')) {
+          return { token: 'jwt', nonce: 'n', expiresAt: '2099-01-01' };
+        }
+        if (path === '/v1/wallet/external/priority') {
+          return [
+            listed(1, 'usdc', 1),
+            listed(2, 'veda', 2),
+            ...(premiumListed ? [listed(4, 'pvmusd', 3)] : []),
+          ];
+        }
+        return ['veda', ...(premiumListed ? ['pvmusd'] : [])].map(
+          (currency) => ({
+            address: MONEY_ACCOUNT,
+            currency,
+            balance: '0',
+            allowance: '100',
+            network: 'monad',
+          }),
+        );
+      });
+      const provider = new BaanxProvider({
+        service: { get, post, put, apiKey: 'k' } as unknown as BaanxService,
+      });
+      const run = async () =>
+        provider.completeMoneyAccountLink(
+          {
+            moneyAccountAddress: MONEY_ACCOUNT,
+            amountHuman: '1',
+            txHash: '0xpremium',
+            signMessage: jest.fn().mockResolvedValue('0xsig'),
+            confirmedApprovals: [
+              { vault: 'standard', tokenAddress: VEDA, txHash: '' },
+              { vault: 'premium', tokenAddress: PREMIUM, txHash: '0xpremium' },
+            ],
+            context: {
+              network: 'monad',
+              currency: 'pvmusd',
+              fundedVault: 'premium',
+              linkedCard: true,
+              approvalTokens: [
+                { currency: 'veda', tokenAddress: VEDA, vault: 'standard' },
+                {
+                  currency: 'pvmusd',
+                  tokenAddress: PREMIUM,
+                  vault: 'premium',
+                },
+              ],
+            },
+          },
+          tokens,
+        );
+      const priorityPuts = () =>
+        put.mock.calls
+          .filter((call) => call[0] === '/v1/wallet/external/priority')
+          .map((call) => call[1].wallets);
+      return { provider, run, priorityPuts };
+    };
+
+    it('puts premium first when a failed reorder is retried', async () => {
+      const { run, priorityPuts } = openLinkedCard();
+
+      await expect(run()).rejects.toThrow('priority failed');
+      await run();
+
+      expect(priorityPuts()).toEqual([premiumFirst, premiumFirst]);
+    });
+
+    it('keeps a spending order chosen while the first reorder is still pending', async () => {
+      const { provider, run, priorityPuts } = openLinkedCard();
+      const asset = (
+        externalId: number,
+        symbol: string,
+        walletAddress: string,
+      ): CardFundingAsset =>
+        ({
+          externalId,
+          symbol,
+          priority: 1,
+          walletAddress,
+          chainId:
+            walletAddress === MONEY_ACCOUNT ? 'eip155:143' : 'eip155:59144',
+        }) as CardFundingAsset;
+      const usdc = asset(1, 'USDC', '0xeoa');
+      const standard = asset(2, 'VEDA', MONEY_ACCOUNT);
+      const premium = asset(4, 'PVMUSD', MONEY_ACCOUNT);
+      const memberOrder = [
+        { id: 1, priority: 1 },
+        { id: 2, priority: 2 },
+        { id: 4, priority: 3 },
+      ];
+
+      await expect(run()).rejects.toThrow('priority failed');
+      await provider.updateAssetPriority(
+        usdc,
+        [standard, usdc, premium],
+        tokens,
+      );
+      await run();
+
+      expect(priorityPuts().at(-1)).toEqual(memberOrder);
+    });
   });
 
   it('completeMoneyAccountLink posts the EVM approval', async () => {

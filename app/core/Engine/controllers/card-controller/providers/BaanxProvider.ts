@@ -425,6 +425,21 @@ export class BaanxProvider implements ICardProvider {
   };
   private readonly service: BaanxService;
   private readonly getCardFeatureFlag: () => CardFeatureFlag | null;
+  /**
+   * Money accounts whose first premium-first reorder was decided and has not
+   * been written. Reporting the premium token is not that write: a failed
+   * attempt stays pending so the retry still puts premium first.
+   */
+  readonly #premiumFirstReorderPending = new Set<string>();
+  /**
+   * Order a member chose while that first reorder was still pending. The
+   * retry writes this once, then leaves later choices alone.
+   */
+  readonly #memberSpendingOrder = new Map<
+    string,
+    { id: number; priority: number }[]
+  >();
+  readonly #keptMemberSpendingOrder = new Set<string>();
 
   constructor({
     service,
@@ -910,6 +925,35 @@ export class BaanxProvider implements ICardProvider {
     }));
 
     await this.service.put('/v1/wallet/external/priority', { wallets }, tokens);
+    this.#noteMemberSpendingOrder(
+      wallets,
+      assetsWithIds.map((fundingAsset) => fundingAsset.walletAddress),
+    );
+  }
+
+  /**
+   * A member reorder that lands while the join-time reorder is still pending
+   * replaces it. Later automatic writes must not put premium ahead of that
+   * choice.
+   */
+  #noteMemberSpendingOrder(
+    wallets: { id: number; priority: number }[],
+    walletAddresses: string[],
+  ): void {
+    const accounts = new Set(
+      walletAddresses.map((address) => address.toLowerCase()),
+    );
+    for (const account of accounts) {
+      const owed =
+        this.#premiumFirstReorderPending.has(account) ||
+        this.#memberSpendingOrder.has(account);
+      if (!owed) {
+        continue;
+      }
+      this.#premiumFirstReorderPending.delete(account);
+      this.#keptMemberSpendingOrder.delete(account);
+      this.#memberSpendingOrder.set(account, wallets);
+    }
   }
 
   async fetchDelegationChallenge(
@@ -1243,10 +1287,35 @@ export class BaanxProvider implements ICardProvider {
         tokens,
       );
     }
+    const orderKey = params.moneyAccountAddress.toLowerCase();
+    if (
+      params.context.linkedCard &&
+      this.#keptMemberSpendingOrder.has(orderKey)
+    ) {
+      return;
+    }
+    const chosenOrder = params.context.linkedCard
+      ? this.#memberSpendingOrder.get(orderKey)
+      : undefined;
+    if (chosenOrder) {
+      await this.service.put(
+        '/v1/wallet/external/priority',
+        { wallets: chosenOrder },
+        tokens,
+      );
+      this.#memberSpendingOrder.delete(orderKey);
+      this.#premiumFirstReorderPending.delete(orderKey);
+      this.#keptMemberSpendingOrder.add(orderKey);
+      return;
+    }
     // Read the order after reporting. A token reported just now was not in the
     // earlier list.
     const { priorities } = await this.fetchWalletDetails(tokens);
-    if (params.context.linkedCard && !reported('pvmusd')) {
+    const owesPremiumFirst =
+      params.context.linkedCard === true &&
+      (this.#premiumFirstReorderPending.has(orderKey) || !reported('pvmusd'));
+    if (owesPremiumFirst) {
+      this.#premiumFirstReorderPending.add(orderKey);
       const joined = premiumFirstPriority(
         priorities,
         params.moneyAccountAddress,
@@ -1257,11 +1326,30 @@ export class BaanxProvider implements ICardProvider {
           'Money Account spending priority is unavailable',
         );
       }
-      await this.service.put(
-        '/v1/wallet/external/priority',
-        { wallets: joined },
-        tokens,
-      );
+      try {
+        await this.service.put(
+          '/v1/wallet/external/priority',
+          { wallets: joined },
+          tokens,
+        );
+      } catch (error) {
+        const chosenDuringWrite = this.#memberSpendingOrder.get(orderKey);
+        if (chosenDuringWrite) {
+          this.#premiumFirstReorderPending.delete(orderKey);
+        }
+        throw error;
+      }
+      const chosenDuringWrite = this.#memberSpendingOrder.get(orderKey);
+      if (chosenDuringWrite) {
+        await this.service.put(
+          '/v1/wallet/external/priority',
+          { wallets: chosenDuringWrite },
+          tokens,
+        );
+        this.#memberSpendingOrder.delete(orderKey);
+        this.#keptMemberSpendingOrder.add(orderKey);
+      }
+      this.#premiumFirstReorderPending.delete(orderKey);
       return;
     }
     const fundedCurrency =
