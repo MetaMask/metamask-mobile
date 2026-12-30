@@ -1,7 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Modal, View } from 'react-native';
 import { useSelector } from 'react-redux';
-import type { PerpsProviderType } from '@metamask/perps-controller';
 import {
   BottomSheet,
   BottomSheetFooter,
@@ -18,142 +17,46 @@ import {
   IconName,
   SensitiveText,
   SensitiveTextLength,
-  Tag,
   Text,
   TextColor,
   TextVariant,
   TitleHub,
 } from '@metamask/design-system-react-native';
+import { PERPS_CONSTANTS } from '@metamask/perps-controller';
 import { strings } from '../../../../../../locales/i18n';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
 import { PROVIDER_CONFIG } from '../../constants/perpsConfig';
-import { PERPS_AVAILABLE_BALANCE_LOGO_SIZE } from '../../constants/perpsUIConfig';
-import { isPerpsVenueId } from '../../constants/venueIds';
 import { usePerpsProvider } from '../../hooks/usePerpsProvider';
-import {
-  usePerpsLiveAccount,
-  usePerpsVenueBalances,
-  type PerpsVenueBalance,
-} from '../../hooks/stream';
+import { usePerpsLiveAccount, usePerpsVenueBalances } from '../../hooks/stream';
+import { selectPerpsCrossMarginEnabledFlag } from '../../selectors/featureFlags';
 import { selectPerpsDefaultProvider } from '../../selectors/perpsController';
-import { PROVIDER_DISPLAY_INFO } from '../PerpsProviderSelector/PerpsProviderSelector.constants';
-import PerpsProviderLogos from '../PerpsProviderLogos';
 import { usePerpsHomeActions } from '../../hooks/usePerpsHomeActions';
 import { usePerpsCrossMarginSummary } from '../../hooks/usePerpsCrossMarginSummary';
 import { formatPerpsBalance } from '../../utils/formatUtils';
-import { formatAccountPnl } from '../../utils/positionDisplay';
+import { getPerpsBalanceBreakdown } from '../../utils/perpsBalanceBreakdown';
+import {
+  formatAccountPnl,
+  getAccountPnlColor,
+} from '../../utils/positionDisplay';
 import PerpsBottomSheetTooltip from '../PerpsBottomSheetTooltip';
 import { PerpsInlineInfoScreen } from '../PerpsInlineInfoScreen/PerpsInlineInfoScreen';
-import {
-  PerpsBalanceBottomSheetSelectorsIDs,
-  getPerpsBalanceVenueSelector,
-} from '../../Perps.testIds';
+import { PerpsBalanceBottomSheetSelectorsIDs } from '../../Perps.testIds';
 import { PerpsBalanceBottomSheetProps } from './PerpsBalanceBottomSheet.types';
 import ModalSafeAreaProvider from '../../../../../component-library/components-temp/ModalSafeAreaProvider';
 import PerpsCrossMarginSummary, {
   type PerpsCrossMarginSummaryTooltipKey,
 } from './PerpsCrossMarginSummary';
-
-const VENUE_ROW_LOGO_SIZE = PERPS_AVAILABLE_BALANCE_LOGO_SIZE * 2;
-
-const PerpsVenueBalanceRow: React.FC<{
-  venue: PerpsVenueBalance;
-  isDefault: boolean;
-  isHidden: boolean;
-  onDeposit: (providerId: PerpsProviderType) => void;
-  onWithdraw: (providerId: PerpsProviderType) => void;
-}> = ({ venue, isDefault, isHidden, onDeposit, onWithdraw }) => {
-  const { providerId } = venue;
-  if (!isPerpsVenueId(providerId)) {
-    return null;
-  }
-  const name = PROVIDER_DISPLAY_INFO[providerId].name;
-  const rowTestId = getPerpsBalanceVenueSelector.row(providerId);
-  const canMoveFunds = venue.status === 'available';
-
-  return (
-    <Box
-      flexDirection={BoxFlexDirection.Row}
-      alignItems={BoxAlignItems.Center}
-      gap={3}
-      className="w-full"
-      testID={rowTestId}
-    >
-      <PerpsProviderLogos
-        providerIds={[providerId]}
-        size={VENUE_ROW_LOGO_SIZE}
-        isDecorative
-      />
-      <Box className="flex-1">
-        <Box
-          flexDirection={BoxFlexDirection.Row}
-          alignItems={BoxAlignItems.Center}
-          gap={2}
-        >
-          <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
-            {name}
-          </Text>
-          {isDefault ? (
-            <Tag testID={getPerpsBalanceVenueSelector.defaultTag(providerId)}>
-              {strings('perps.trade_on.default_tag')}
-            </Tag>
-          ) : null}
-        </Box>
-        {venue.status === 'available' ? (
-          <SensitiveText
-            variant={TextVariant.BodySm}
-            color={TextColor.TextAlternative}
-            isHidden={isHidden}
-            length={SensitiveTextLength.Short}
-            testID={getPerpsBalanceVenueSelector.balance(providerId)}
-          >
-            {formatPerpsBalance(venue.state.spendableBalance)}
-          </SensitiveText>
-        ) : null}
-        {venue.status === 'pending' ? (
-          <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
-            {strings('perps.balance_bottom_sheet.venue_pending')}
-          </Text>
-        ) : null}
-        {venue.status === 'unavailable' ? (
-          <Text
-            variant={TextVariant.BodySm}
-            color={TextColor.ErrorDefault}
-            testID={getPerpsBalanceVenueSelector.error(providerId)}
-          >
-            {strings('perps.balance_bottom_sheet.venue_unavailable')}
-          </Text>
-        ) : null}
-      </Box>
-      {canMoveFunds ? (
-        <Box flexDirection={BoxFlexDirection.Row} gap={2}>
-          <ButtonIcon
-            size={ButtonIconSize.Md}
-            iconName={IconName.Minus}
-            onPress={() => onWithdraw(providerId)}
-            accessibilityLabel={`${strings('perps.withdraw')} ${name}`}
-            testID={getPerpsBalanceVenueSelector.withdraw(providerId)}
-          />
-          <ButtonIcon
-            size={ButtonIconSize.Md}
-            iconName={IconName.Add}
-            onPress={() => onDeposit(providerId)}
-            accessibilityLabel={`${strings('perps.add_funds')} ${name}`}
-            testID={getPerpsBalanceVenueSelector.deposit(providerId)}
-          />
-        </Box>
-      ) : null}
-    </Box>
-  );
-};
+import PerpsVenueBalanceCard from './PerpsVenueBalanceCard';
 
 /**
  * Perps account balance bottom sheet.
  *
- * Shows total balance, available balance, and unrealized P&L, with quick
- * access to Withdraw / Add funds. When the account holds cross margin
- * exposure it also shows the cross margin metrics. Opened from the wallet
- * icon in the Pro market header and from the Perps home balance.
+ * With one exchange, or the Lighter flag off, it shows total balance,
+ * available balance, unrealized P&L and the cross margin metrics, with
+ * Withdraw / Add funds. With two exchanges reporting it is the per-exchange
+ * breakdown: a total, and a card per exchange with its own figures. Opened
+ * from the wallet icon in the Pro market header and from the Perps home
+ * balance.
  */
 const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
   isVisible,
@@ -164,32 +67,34 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
 }) => {
   const bottomSheetRef = useRef<BottomSheetRef>(null);
   const privacyMode = useSelector(selectPrivacyMode);
-  const { account: perpsAccount } = usePerpsLiveAccount({ throttleMs: 1000 });
+  const { account: perpsAccount, aggregate } = usePerpsLiveAccount({
+    throttleMs: 1000,
+  });
   const { isMultiProviderEnabled } = usePerpsProvider();
   const { venues } = usePerpsVenueBalances({ throttleMs: 1000 });
+  const isCrossMarginEnabled = useSelector(selectPerpsCrossMarginEnabledFlag);
   const defaultProvider =
     useSelector(selectPerpsDefaultProvider) ?? PROVIDER_CONFIG.DefaultProvider;
-  const orderedVenues = useMemo(
-    () =>
-      venues
-        .filter((venue): venue is PerpsVenueBalance =>
-          isPerpsVenueId(venue.providerId),
-        )
-        .sort((a, b) => {
-          if (a.providerId === defaultProvider) return -1;
-          if (b.providerId === defaultProvider) return 1;
-          return a.providerId.localeCompare(b.providerId);
-        }),
-    [defaultProvider, venues],
-  );
   // With two or more venues reporting, the sheet is the per-exchange breakdown:
-  // each row carries its own deposit and withdraw, so the combined available,
-  // unrealized P&L and the Add funds / Withdraw footer are intentionally not
-  // drawn. Margin is per venue, so the cross margin summary shows one venue's
-  // metrics (`providerId`, else the order venue) under that venue's name, never
-  // a combined ratio. One venue, or Lighter off, keeps the full single-pool
-  // sheet below.
-  const showVenueBreakdown = isMultiProviderEnabled && orderedVenues.length > 1;
+  // each exchange card carries its own figures, and the cross margin metrics
+  // are shown per exchange, never summed. One venue, or Lighter off, keeps the
+  // full single-pool sheet below, where the cross margin summary follows
+  // `providerId` (else the order venue).
+  const {
+    orderedVenues,
+    showVenueBreakdown,
+    isPartialTotal,
+    showAddFundsFooter,
+  } = useMemo(
+    () =>
+      getPerpsBalanceBreakdown({
+        venues,
+        defaultProvider,
+        isMultiProviderEnabled,
+        aggregateStatus: aggregate?.status,
+      }),
+    [aggregate?.status, defaultProvider, isMultiProviderEnabled, venues],
+  );
   const {
     hasCrossExposure,
     accountRatio,
@@ -197,8 +102,10 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
     accountLeverage,
     crossMarginUsage,
     tone,
-    providerId: summaryProviderId,
-  } = usePerpsCrossMarginSummary({ enabled: isVisible, providerId });
+  } = usePerpsCrossMarginSummary({
+    enabled: isVisible && !showVenueBreakdown,
+    providerId,
+  });
   const [activeTooltip, setActiveTooltip] =
     useState<PerpsCrossMarginSummaryTooltipKey | null>(null);
   const closeTooltip = useCallback(() => setActiveTooltip(null), []);
@@ -212,8 +119,6 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
   const {
     handleAddFunds,
     handleWithdraw,
-    handleDepositToProvider,
-    handleWithdrawFromProvider,
     isEligible,
     isEligibilityModalVisible,
     closeEligibilityModal,
@@ -226,14 +131,7 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
   const pnlValue =
     unrealizedPnl === undefined ? undefined : parseFloat(unrealizedPnl);
 
-  const pnlColor =
-    privacyMode || pnlValue === undefined
-      ? TextColor.TextDefault
-      : pnlValue > 0
-        ? TextColor.SuccessDefault
-        : pnlValue < 0
-          ? TextColor.ErrorDefault
-          : TextColor.TextDefault;
+  const pnlColor = getAccountPnlColor(pnlValue, privacyMode);
 
   const handleClose = useCallback(() => {
     bottomSheetRef.current?.onCloseBottomSheet();
@@ -273,27 +171,40 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
     });
   }, [isEligible, handleAddFunds]);
 
-  const handleVenueDeposit = useCallback(
-    (providerId: PerpsProviderType) => {
-      if (!isEligible) {
-        void handleAddFunds();
-        return;
-      }
-      bottomSheetRef.current?.onCloseBottomSheet(() => {
-        void handleDepositToProvider(providerId);
-      });
-    },
-    [handleAddFunds, handleDepositToProvider, isEligible],
-  );
-
-  const handleVenueWithdraw = useCallback(
-    (providerId: PerpsProviderType) => {
-      bottomSheetRef.current?.onCloseBottomSheet(() => {
-        void handleWithdrawFromProvider(providerId);
-      });
-    },
-    [handleWithdrawFromProvider],
-  );
+  // The exchange breakdown has no withdraw; it only offers Add funds when
+  // nothing is funded.
+  let footer: React.ReactNode = null;
+  if (!showVenueBreakdown) {
+    footer = (
+      <BottomSheetFooter
+        buttonsAlignment={ButtonsAlignment.Horizontal}
+        secondaryButtonProps={{
+          children: strings('perps.withdraw'),
+          onPress: handleWithdrawPress,
+          size: ButtonSize.Lg,
+          testID: PerpsBalanceBottomSheetSelectorsIDs.WITHDRAW_BUTTON,
+        }}
+        primaryButtonProps={{
+          children: strings('perps.add_funds'),
+          onPress: handleAddFundsPress,
+          size: ButtonSize.Lg,
+          testID: PerpsBalanceBottomSheetSelectorsIDs.ADD_FUNDS_BUTTON,
+        }}
+      />
+    );
+  } else if (showAddFundsFooter) {
+    footer = (
+      <BottomSheetFooter
+        buttonsAlignment={ButtonsAlignment.Vertical}
+        primaryButtonProps={{
+          children: strings('perps.add_funds'),
+          onPress: handleAddFundsPress,
+          size: ButtonSize.Lg,
+          testID: PerpsBalanceBottomSheetSelectorsIDs.ADD_FUNDS_BUTTON,
+        }}
+      />
+    );
+  }
 
   if (!isVisible) return null;
 
@@ -312,31 +223,79 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
           />
         ) : (
           <>
-            <Box className="w-full pb-3 pt-2">
-              <Box
-                flexDirection={BoxFlexDirection.Row}
-                alignItems={BoxAlignItems.Start}
-                gap={3}
-                className="w-full px-4"
-              >
-                <TitleHub
-                  className="flex-1 py-2"
-                  title={strings('perps.title')}
-                  amount={
+            {showVenueBreakdown ? (
+              <Box className="w-full gap-4 px-4 pb-4 pt-2">
+                <Box alignItems={BoxAlignItems.Center}>
+                  <Text variant={TextVariant.HeadingSm}>
+                    {strings('perps.balance_bottom_sheet.title')}
+                  </Text>
+                </Box>
+                <Box>
+                  <SensitiveText
+                    variant={TextVariant.AmountDisplayLg}
+                    fontFamily={FontFamily.Hero}
+                    color={TextColor.TextDefault}
+                    isHidden={privacyMode}
+                    length={SensitiveTextLength.Medium}
+                    testID={PerpsBalanceBottomSheetSelectorsIDs.BALANCE_VALUE}
+                  >
+                    {isPartialTotal
+                      ? PERPS_CONSTANTS.FallbackPriceDisplay
+                      : formatPerpsBalance(totalBalance)}
+                  </SensitiveText>
+                  <Box
+                    flexDirection={BoxFlexDirection.Row}
+                    alignItems={BoxAlignItems.Center}
+                    gap={2}
+                  >
                     <SensitiveText
-                      variant={TextVariant.AmountDisplayLg}
-                      fontFamily={FontFamily.Hero}
-                      color={TextColor.TextDefault}
+                      variant={TextVariant.BodySm}
+                      fontWeight={FontWeight.Medium}
+                      color={isPartialTotal ? TextColor.TextDefault : pnlColor}
                       isHidden={privacyMode}
-                      length={SensitiveTextLength.Medium}
-                      testID={PerpsBalanceBottomSheetSelectorsIDs.BALANCE_VALUE}
+                      length={SensitiveTextLength.Short}
+                      testID={PerpsBalanceBottomSheetSelectorsIDs.PNL_VALUE}
                     >
-                      {formatPerpsBalance(totalBalance)}
+                      {isPartialTotal
+                        ? PERPS_CONSTANTS.FallbackDataDisplay
+                        : formatAccountPnl(perpsAccount)}
                     </SensitiveText>
-                  }
-                  amountWrapperProps={{ className: 'w-full' }}
-                  bottomLabel={
-                    showVenueBreakdown ? undefined : (
+                    <Text
+                      variant={TextVariant.BodySm}
+                      color={TextColor.TextAlternative}
+                    >
+                      {strings('perps.unrealized_pnl')}
+                    </Text>
+                  </Box>
+                </Box>
+              </Box>
+            ) : (
+              <Box className="w-full pb-3 pt-2">
+                <Box
+                  flexDirection={BoxFlexDirection.Row}
+                  alignItems={BoxAlignItems.Start}
+                  gap={3}
+                  className="w-full px-4"
+                >
+                  <TitleHub
+                    className="flex-1 py-2"
+                    title={strings('perps.title')}
+                    amount={
+                      <SensitiveText
+                        variant={TextVariant.AmountDisplayLg}
+                        fontFamily={FontFamily.Hero}
+                        color={TextColor.TextDefault}
+                        isHidden={privacyMode}
+                        length={SensitiveTextLength.Medium}
+                        testID={
+                          PerpsBalanceBottomSheetSelectorsIDs.BALANCE_VALUE
+                        }
+                      >
+                        {formatPerpsBalance(totalBalance)}
+                      </SensitiveText>
+                    }
+                    amountWrapperProps={{ className: 'w-full' }}
+                    bottomLabel={
                       <Box
                         flexDirection={BoxFlexDirection.Row}
                         alignItems={BoxAlignItems.Center}
@@ -384,74 +343,53 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
                           </SensitiveText>
                         </Box>
                       </Box>
-                    )
-                  }
-                  bottomLabelWrapperProps={{ className: 'w-full' }}
-                />
-
-                <Box alignItems={BoxAlignItems.Center}>
-                  <ButtonIcon
-                    size={ButtonIconSize.Md}
-                    iconName={IconName.Close}
-                    onPress={handleClose}
-                    accessibilityLabel={strings(
-                      'perps.balance_bottom_sheet.close_button',
-                    )}
-                    testID={PerpsBalanceBottomSheetSelectorsIDs.CLOSE_BUTTON}
+                    }
+                    bottomLabelWrapperProps={{ className: 'w-full' }}
                   />
+
+                  <Box alignItems={BoxAlignItems.Center}>
+                    <ButtonIcon
+                      size={ButtonIconSize.Md}
+                      iconName={IconName.Close}
+                      onPress={handleClose}
+                      accessibilityLabel={strings(
+                        'perps.balance_bottom_sheet.close_button',
+                      )}
+                      testID={PerpsBalanceBottomSheetSelectorsIDs.CLOSE_BUTTON}
+                    />
+                  </Box>
                 </Box>
               </Box>
-            </Box>
+            )}
 
             {showVenueBreakdown ? (
               <Box className="w-full gap-2 px-4 pb-4">
                 {orderedVenues.map((venue) => (
-                  <PerpsVenueBalanceRow
+                  <PerpsVenueBalanceCard
                     key={venue.providerId}
                     venue={venue}
                     isDefault={venue.providerId === defaultProvider}
-                    isHidden={privacyMode}
-                    onDeposit={handleVenueDeposit}
-                    onWithdraw={handleVenueWithdraw}
+                    privacyMode={privacyMode}
+                    showCrossMargin={isCrossMarginEnabled}
+                    onInfoPress={handleInfoPress}
                   />
                 ))}
               </Box>
             ) : null}
 
-            {hasCrossExposure && (
+            {!showVenueBreakdown && hasCrossExposure && (
               <PerpsCrossMarginSummary
                 accountRatio={accountRatio}
                 maintenanceMargin={maintenanceMargin}
                 accountLeverage={accountLeverage}
                 crossMarginUsage={crossMarginUsage}
                 accountRatioTone={tone}
-                venueName={
-                  showVenueBreakdown && isPerpsVenueId(summaryProviderId)
-                    ? PROVIDER_DISPLAY_INFO[summaryProviderId].name
-                    : undefined
-                }
                 privacyMode={privacyMode}
                 onInfoPress={handleInfoPress}
               />
             )}
 
-            {showVenueBreakdown ? null : (
-              <BottomSheetFooter
-                buttonsAlignment={ButtonsAlignment.Horizontal}
-                secondaryButtonProps={{
-                  children: strings('perps.withdraw'),
-                  onPress: handleWithdrawPress,
-                  size: ButtonSize.Lg,
-                  testID: PerpsBalanceBottomSheetSelectorsIDs.WITHDRAW_BUTTON,
-                }}
-                primaryButtonProps={{
-                  children: strings('perps.add_funds'),
-                  onPress: handleAddFundsPress,
-                  size: ButtonSize.Lg,
-                  testID: PerpsBalanceBottomSheetSelectorsIDs.ADD_FUNDS_BUTTON,
-                }}
-              />
-            )}
+            {footer}
           </>
         )}
       </BottomSheet>

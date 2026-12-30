@@ -61,6 +61,14 @@ const SCENARIOS = {
       createBtcMarketForViews({ providerId: 'lighter' }),
     ],
   },
+  // Both exchanges reported and neither holds funds.
+  noneFunded: {
+    balances: { hyperliquid: { total: '0' }, lighter: { total: '0' } },
+    markets: [
+      eth('hyperliquid'),
+      createBtcMarketForViews({ providerId: 'lighter' }),
+    ],
+  },
   sameMarketOnBoth: {
     balances: {
       hyperliquid: { total: '100' },

@@ -2,6 +2,7 @@ import { TagSeverity, TextColor } from '@metamask/design-system-react-native';
 import type { Position } from '@metamask/perps-controller';
 import {
   formatAccountPnl,
+  getAccountPnlColor,
   getDisplayedPositionMargin,
   getPerpsPositionHeaderDisplay,
   parsePositionRoePercentage,
@@ -51,6 +52,22 @@ describe('formatAccountPnl', () => {
   ])('formats %o as %s', (account, expected) => {
     expect(formatAccountPnl(account)).toBe(expected);
   });
+});
+
+describe('getAccountPnlColor', () => {
+  it.each([
+    [12.5, false, TextColor.SuccessDefault],
+    [-12.5, false, TextColor.ErrorDefault],
+    [0, false, TextColor.TextDefault],
+    [undefined, false, TextColor.TextDefault],
+    [12.5, true, TextColor.TextDefault],
+    [-12.5, true, TextColor.TextDefault],
+  ])(
+    'returns the color for pnl %s with privacy mode %s',
+    (pnl, privacyMode, expected) => {
+      expect(getAccountPnlColor(pnl, privacyMode)).toBe(expected);
+    },
+  );
 });
 
 describe('getDisplayedPositionMargin', () => {

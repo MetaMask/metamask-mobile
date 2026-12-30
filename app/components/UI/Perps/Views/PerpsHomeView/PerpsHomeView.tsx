@@ -405,8 +405,18 @@ const PerpsHomeView = () => {
   const showPositionLoadingSkeleton = networkTier !== 'NONE';
   const crossMarginBannerSeverity = getCrossMarginRatioAlert(crossMarginTone);
 
+  // Every exchange reported and none holds funds. Home's own Add funds action
+  // stays where it is; the per-exchange sheet remains reachable through the
+  // Available entry so the empty exchange cards and their Add funds action
+  // are not orphaned.
+  const isConfirmedEmptyBreakdown =
+    isBalanceEmpty &&
+    !isAggregatePartial &&
+    isMultiProviderEnabled &&
+    isAggregatedBalance;
+
   let availableBalance: React.ReactNode;
-  if (!isBalanceEmpty && !isBalanceUnknown) {
+  if ((!isBalanceEmpty || isConfirmedEmptyBreakdown) && !isBalanceUnknown) {
     const availableBalanceLabel = (
       <PerpsAvailableBalanceLabel
         spendableBalance={spendableBalance}
