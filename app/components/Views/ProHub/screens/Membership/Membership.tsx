@@ -274,8 +274,8 @@ const Membership = () => {
   }, [openInvoices]);
 
   const handleWithdrawFromContract = useCallback(() => {
-    // Withdrawal flow is not implemented yet.
-  }, []);
+    navigation.navigate(Routes.PRO_HUB.WITHDRAW_FROM_CONTRACT);
+  }, [navigation]);
 
   const handleCancelMembership = useCallback(() => {
     navigation.navigate(Routes.PRO_HUB.CANCEL_MEMBERSHIP);
