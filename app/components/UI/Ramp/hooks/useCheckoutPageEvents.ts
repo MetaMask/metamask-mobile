@@ -23,6 +23,7 @@ export interface UseCheckoutPageEventsParams {
   chainId?: string;
   /** Headless has no UI for the fallback action, so a limit event fails like any error. */
   isHeadless: boolean;
+  headlessSessionId?: string;
   analyticsBaseProps: FunnelBaseProps;
   onCompleted: () => void;
   onError: (message: string, ctaMode?: CheckoutErrorCtaMode) => void;
@@ -44,6 +45,7 @@ export function useCheckoutPageEvents({
   walletAddress,
   chainId,
   isHeadless,
+  headlessSessionId,
   analyticsBaseProps,
   onCompleted,
   onError,
@@ -219,6 +221,7 @@ export function useCheckoutPageEvents({
         orderId: hostedBuyWidget.orderId,
         walletAddress,
         chainId,
+        headlessSessionId,
       });
     } catch (fallbackError) {
       Logger.error(fallbackError as Error, {
@@ -241,6 +244,7 @@ export function useCheckoutPageEvents({
     openHostedBuyWidget,
     walletAddress,
     chainId,
+    headlessSessionId,
     onError,
   ]);
 
