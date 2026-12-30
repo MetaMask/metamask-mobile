@@ -1242,6 +1242,60 @@
         "description": "Family, friends or others"
       }
     },
+    "add_us_account": {
+      "title": {
+        "own": "Add bank account",
+        "someone_else": "Add someone else's account"
+      },
+      "trust_warning": "Only send to people you trust. Bank transfers can't be reversed.",
+      "labels": {
+        "holderName": "Account holder name",
+        "recipientName": "Recipient's full name",
+        "street": "Street address",
+        "city": "City",
+        "state": "State",
+        "postalCode": "ZIP code",
+        "routingNumber": "Routing number",
+        "accountNumber": "Account number",
+        "bankName": "Bank name",
+        "nickname": "Nickname (optional)"
+      },
+      "placeholders": {
+        "holderName": "Full name",
+        "recipientName": "As shown on their bank account",
+        "street": "Street and apartment",
+        "state": "Select a state",
+        "postalCode": "5 digits",
+        "routingNumber": "9 digits",
+        "accountNumber": "4 to 17 digits",
+        "bankName": "e.g. Bank of America",
+        "nickname": "e.g. BofA checking",
+        "recipientNickname": "e.g. Mom's account"
+      },
+      "errors": {
+        "holderName": "Enter the first and last name",
+        "street": "Enter the street address",
+        "city": "Enter the city",
+        "state": "Select a state",
+        "postalCode": "Enter a 5-digit ZIP code",
+        "routingNumber": "Enter a 9-digit routing number",
+        "accountNumber": "Enter 4 to 17 digits",
+        "bankName": "Enter the bank name"
+      },
+      "refused": {
+        "routingNumber": "This routing number isn't valid. Check it and try again.",
+        "street": "This address wasn't accepted. Check it and try again.",
+        "invalid_details": "These details weren't accepted. Check them and try again.",
+        "third_party_not_allowed": "You can't withdraw to someone else's account right now.",
+        "not_accepted": "This account couldn't be added. Try a different account.",
+        "limit_reached": "You've reached the limit of saved bank accounts.",
+        "unknown": "Something went wrong. Try again."
+      },
+      "name_mismatch": "Should match the name on your account.",
+      "suggested": "Suggested:",
+      "continue": "Continue",
+      "saving": "Adding account"
+    },
     "unavailable": {
       "title": "You can't withdraw yet",
       "pending": "Your account is still being set up for bank withdrawals. Try again later.",

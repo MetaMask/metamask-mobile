@@ -5,9 +5,18 @@ import {
 } from '@react-navigation/native';
 import { act, render } from '@testing-library/react-native';
 import BankWithdrawNavigator from './BankWithdrawNavigator';
-import { BankWithdrawRoutes, type BankWithdrawParamList } from './routes';
+import {
+  BANK_WITHDRAW_STATE_SELECTOR,
+  BankWithdrawRoutes,
+  type BankWithdrawParamList,
+} from './routes';
 
 jest.mock('./BankWithdrawPlaceholder', () => () => null);
+jest.mock('../Modals/OptionSelectorModal', () => () => null);
+jest.mock('./BankWithdrawAddUsAccount', () => {
+  const { Text } = jest.requireActual('react-native');
+  return () => <Text>add US account form</Text>;
+});
 
 describe('BankWithdrawNavigator', () => {
   beforeEach(() => {
@@ -55,9 +64,10 @@ describe('BankWithdrawNavigator', () => {
       </NavigationContainer>,
     );
 
-    expect(navigationRef.getRootState().routeNames).toStrictEqual(
-      Object.values(BankWithdrawRoutes),
-    );
+    expect(navigationRef.getRootState().routeNames).toStrictEqual([
+      ...Object.values(BankWithdrawRoutes),
+      BANK_WITHDRAW_STATE_SELECTOR,
+    ]);
   });
 
   it('opens a step with its params', () => {
@@ -81,5 +91,22 @@ describe('BankWithdrawNavigator', () => {
         params: { accountId: 'account-1', musdAmount: '25' },
       }),
     );
+  });
+
+  it('opens the form for adding a US account', () => {
+    const navigationRef = createNavigationContainerRef<BankWithdrawParamList>();
+
+    const { getByText } = render(
+      <NavigationContainer ref={navigationRef}>
+        <BankWithdrawNavigator />
+      </NavigationContainer>,
+    );
+    act(() => {
+      navigationRef.navigate(BankWithdrawRoutes.ADD_US_ACCOUNT, {
+        recipient: 'own',
+      });
+    });
+
+    expect(getByText('add US account form')).toBeOnTheScreen();
   });
 });

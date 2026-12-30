@@ -1,8 +1,18 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import {
+  clearNativeStackNavigatorOptions,
+  transparentModalScreenOptions,
+} from '../../../../../constants/navigation/clearStackNavigatorOptions';
 import { useTheme } from '../../../../../util/theme';
+import OptionSelectorModal from '../Modals/OptionSelectorModal';
+import BankWithdrawAddUsAccount from './BankWithdrawAddUsAccount';
 import BankWithdrawPlaceholder from './BankWithdrawPlaceholder';
-import { BankWithdrawRoutes, type BankWithdrawParamList } from './routes';
+import {
+  BANK_WITHDRAW_STATE_SELECTOR,
+  BankWithdrawRoutes,
+  type BankWithdrawParamList,
+} from './routes';
 
 const Stack = createNativeStackNavigator<BankWithdrawParamList>();
 
@@ -25,7 +35,11 @@ const BankWithdrawNavigator = () => {
         <Stack.Screen
           key={name}
           name={name}
-          component={BankWithdrawPlaceholder}
+          component={
+            name === BankWithdrawRoutes.ADD_US_ACCOUNT
+              ? BankWithdrawAddUsAccount
+              : BankWithdrawPlaceholder
+          }
           // Opening the stack without a screen lands here, so it needs params.
           initialParams={
             name === BankWithdrawRoutes.ACCOUNTS
@@ -34,6 +48,14 @@ const BankWithdrawNavigator = () => {
           }
         />
       ))}
+      <Stack.Screen
+        name={BANK_WITHDRAW_STATE_SELECTOR}
+        component={OptionSelectorModal}
+        options={{
+          ...clearNativeStackNavigatorOptions,
+          ...transparentModalScreenOptions,
+        }}
+      />
     </Stack.Navigator>
   );
 };

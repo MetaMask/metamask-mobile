@@ -3,6 +3,7 @@ import React from 'react';
 import { Pressable, Text } from 'react-native';
 import {
   useNavigation,
+  useNavigationState,
   useRoute,
   type NavigationProp,
   type ParamListBase,
@@ -12,10 +13,14 @@ import type {
   WithdrawalAccount,
 } from '@metamask/ramps-controller';
 import Routes from '../../../app/constants/navigation/Routes';
+import BankWithdrawNavigator from '../../../app/components/UI/Ramp/Views/BankWithdraw/BankWithdrawNavigator';
 import BankWithdrawPlaceholder from '../../../app/components/UI/Ramp/Views/BankWithdraw/BankWithdrawPlaceholder';
 import BankWithdrawUnavailableSheet from '../../../app/components/UI/Ramp/Views/BankWithdraw/BankWithdrawUnavailableSheet';
 import type { BankWithdrawUnavailableReason } from '../../../app/components/UI/Ramp/Views/BankWithdraw/bankWithdrawReadiness';
-import { BankWithdrawRoutes } from '../../../app/components/UI/Ramp/Views/BankWithdraw/routes';
+import {
+  BankWithdrawRoutes,
+  type BankWithdrawRecipient,
+} from '../../../app/components/UI/Ramp/Views/BankWithdraw/routes';
 import { renderScreenWithRoutes } from '../render';
 import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../app/reducers';
@@ -202,5 +207,61 @@ export const renderBankWithdrawUnavailableSheet = (
       },
     ],
     { state: initialStateMoney().build() },
+  );
+};
+
+export const AddUsAccountRendererTestIds = {
+  OPEN: 'bank-withdraw-renderer-open-add-us-account',
+  CURRENT_STEP: 'bank-withdraw-renderer-current-step',
+  COVER: 'bank-withdraw-renderer-cover',
+} as const;
+
+/**
+ * The add US account form of a user with a USD VBA, in the real withdraw stack
+ * opened from a host that names the current withdraw step.
+ */
+export const renderBankWithdrawAddUsAccount = (
+  recipient: BankWithdrawRecipient,
+): ReturnType<typeof renderScreenWithRoutes> => {
+  const Host = (): React.JSX.Element => {
+    const navigation = useNavigation<NavigationProp<ParamListBase>>();
+    const step = useNavigationState((state) =>
+      state.routes[1]?.state?.routes.at(-1),
+    );
+    return (
+      <>
+        <Pressable
+          testID={AddUsAccountRendererTestIds.OPEN}
+          onPress={() =>
+            navigation.navigate(Routes.RAMP.BANK_WITHDRAW, {
+              screen: BankWithdrawRoutes.ADD_US_ACCOUNT,
+              params: { recipient },
+            })
+          }
+        />
+        <Pressable
+          testID={AddUsAccountRendererTestIds.COVER}
+          onPress={() => navigation.navigate('Cover')}
+        />
+        <Text testID={AddUsAccountRendererTestIds.CURRENT_STEP}>
+          {step ? JSON.stringify([step.name, step.params]) : 'closed'}
+        </Text>
+      </>
+    );
+  };
+  return renderScreenWithRoutes(
+    Host,
+    { name: Routes.MONEY.HOME },
+    [
+      { name: Routes.RAMP.BANK_WITHDRAW, Component: BankWithdrawNavigator },
+      { name: 'Cover' },
+    ],
+    {
+      state: initialStateVba({
+        location: 'US',
+        offrampUsd: true,
+        hasActiveAccount: true,
+      }).build(),
+    },
   );
 };
