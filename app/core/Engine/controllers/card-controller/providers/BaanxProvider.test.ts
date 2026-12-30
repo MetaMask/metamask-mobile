@@ -2514,15 +2514,20 @@ describe('BaanxProvider money account link', () => {
         externalId: number,
         symbol: string,
         walletAddress: string,
-      ): CardFundingAsset =>
-        ({
-          externalId,
-          symbol,
-          priority: 1,
-          walletAddress,
-          chainId:
-            walletAddress === MONEY_ACCOUNT ? 'eip155:143' : 'eip155:59144',
-        }) as CardFundingAsset;
+      ): CardFundingAsset => ({
+        externalId,
+        symbol,
+        name: symbol,
+        address: '0x0',
+        decimals: 6,
+        spendableBalance: '0',
+        spendingCap: '0',
+        status: FundingAssetStatus.Active,
+        priority: 1,
+        walletAddress,
+        chainId:
+          walletAddress === MONEY_ACCOUNT ? 'eip155:143' : 'eip155:59144',
+      });
       const usdc = asset(1, 'USDC', '0xeoa');
       const standard = asset(2, 'VEDA', MONEY_ACCOUNT);
       const premium = asset(4, 'PVMUSD', MONEY_ACCOUNT);
