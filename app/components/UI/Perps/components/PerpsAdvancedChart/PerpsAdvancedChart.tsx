@@ -54,6 +54,8 @@ export interface PerpsAdvancedChartProps {
   providerId?: PerpsProviderType;
   interval: CandlePeriod;
   visibleCandleCount: number;
+  /** Change to re-frame the chart without remounting it. */
+  reframeRevision?: number;
   height: number;
   tpslLines?: TPSLLines;
   /** Signed position size string; used to derive long/short side for position lines. */
@@ -233,6 +235,7 @@ const PerpsAdvancedChart: React.FC<PerpsAdvancedChartProps> = ({
   providerId,
   interval,
   visibleCandleCount,
+  reframeRevision,
   height,
   tpslLines,
   positionSize,
@@ -655,6 +658,8 @@ const PerpsAdvancedChart: React.FC<PerpsAdvancedChartProps> = ({
   if (hasFailed) {
     return (
       <TradingViewChart
+        // The fallback re-frames by remounting.
+        key={reframeRevision}
         candleData={fallbackCandleData}
         height={height}
         visibleCandleCount={visibleCandleCount}
@@ -699,6 +704,7 @@ const PerpsAdvancedChart: React.FC<PerpsAdvancedChartProps> = ({
       onVisibleCandleCountChange={onVisibleCandleCountChange}
       visibleFromMs={visibleFromMs}
       visibleToMs={visibleToMs}
+      reframeRevision={reframeRevision}
       currentPriceLineColorOverride={positionLineColors.currentPrice}
       volumeSuccessColorOverride={volumeColors.success}
       volumeErrorColorOverride={volumeColors.error}

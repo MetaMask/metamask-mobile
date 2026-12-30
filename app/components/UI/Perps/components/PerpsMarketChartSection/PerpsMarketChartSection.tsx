@@ -335,8 +335,8 @@ const PerpsMarketChartSection = ({
   const handleFullscreenChartClose = useCallback(() => {
     setIsFullscreenChartVisible(false);
     // The inline WebView remains mounted behind the modal and does not
-    // reframe from a count-only prop update. Remount it after closing so both
-    // chart libraries initialize from the fullscreen chart's persisted count.
+    // reframe from a count-only prop update. Bump the revision so the chart
+    // re-frames to the fullscreen chart's candle count without remounting.
     setInlineViewportRevision((revision) => revision + 1);
   }, []);
 
@@ -375,10 +375,11 @@ const PerpsMarketChartSection = ({
   if (isMarketContextReady) {
     chartContent = (
       <PerpsAdvancedChart
-        key={`${symbol}|${providerId ?? ''}|${marketContextKey}|${inlineViewportRevision}|${chartResetKey}`}
+        key={`${symbol}|${providerId ?? ''}|${marketContextKey}|${chartResetKey}`}
         symbol={symbol}
         providerId={providerId}
         interval={selectedCandlePeriod}
+        reframeRevision={inlineViewportRevision}
         visibleCandleCount={visibleCandleCount}
         height={CHART_HEIGHT}
         tpslLines={tpslLines}
