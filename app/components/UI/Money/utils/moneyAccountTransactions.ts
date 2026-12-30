@@ -35,6 +35,7 @@ import { updateAtomicBatchData } from '../../../../util/transaction-controller';
 import { calcTokenValue } from '../../../../util/transactions';
 import { decodeErc20Transfer } from '../../../../util/transactions/erc20-transfer';
 import { decodePaymentTokenAssetId } from '../../../../util/transactions/payment-token';
+import { getBankWithdrawDepositAddress } from './bankWithdrawal';
 
 const LENS_ABI = [
   'function previewDeposit(address depositAsset, uint256 depositAmount, address boringVault, address accountant) view returns (uint256 shares)',
@@ -366,7 +367,8 @@ function findWithdrawTransferIndex(
 
 /**
  * Re-points the mUSD transfer of a withdrawal when its receive token changes.
- * Skips the zero-amount placeholder, since the amount commit sets its target.
+ * Skips the zero-amount placeholder, since the amount commit sets its target,
+ * and a withdrawal to a bank account, which always goes to its deposit address.
  */
 export function syncMoneyAccountWithdrawTransfer(
   transactionMeta: TransactionMeta | undefined,
@@ -379,8 +381,13 @@ export function syncMoneyAccountWithdrawTransfer(
     return;
   }
 
+  const state = ReduxService.store.getState() as RootState;
+  if (getBankWithdrawDepositAddress(state, transactionMeta)) {
+    return;
+  }
+
   const recipient = selectAccountOverrideAddressByTransactionId(
-    ReduxService.store.getState() as RootState,
+    state,
     transactionMeta.id,
   );
   const transfer = findWithdrawTransferIndex(transactionMeta);
@@ -408,6 +415,7 @@ export function syncMoneyAccountWithdrawTransfer(
  * Reads base and premium vault configs, primary money account, and recipient
  * from Redux, selects the vault(s) holding sufficient shares, and re-encodes
  * the withdraw(s) + single ERC-20 transfer nested calls at the new amount.
+ * A withdrawal to a bank account keeps its deposit address as the recipient.
  */
 export async function updateMoneyAccountWithdrawTokenAmount(
   transactionMeta: TransactionMeta,
@@ -418,7 +426,9 @@ export async function updateMoneyAccountWithdrawTokenAmount(
   const baseVaultConfig = selectMoneyAccountVaultConfig(state);
   const premiumVaultConfig = selectMoneyAccountPremiumVaultConfig(state);
   const primaryMoneyAccount = selectPrimaryMoneyAccount(state);
+  const depositAddress = getBankWithdrawDepositAddress(state, transactionMeta);
   const recipient =
+    depositAddress ??
     recipientOverride ??
     selectSelectedAccountGroupEvmInternalAccount(state)?.address;
   if (
@@ -458,7 +468,12 @@ export async function updateMoneyAccountWithdrawTokenAmount(
     ),
   );
   const transferData = buildErc20TransferData(
-    getWithdrawTransferTarget(transactionMeta, recipient as Hex, paymentToken),
+    depositAddress ??
+      getWithdrawTransferTarget(
+        transactionMeta,
+        recipient as Hex,
+        paymentToken,
+      ),
     amount,
   );
 

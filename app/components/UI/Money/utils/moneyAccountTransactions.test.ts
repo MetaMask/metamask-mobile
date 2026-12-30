@@ -151,6 +151,23 @@ const MOCK_VAULT_CONFIG: MoneyAccountVaultConfig = {
   lensAddress: MOCK_LENS,
 };
 
+const MOCK_DEPOSIT_ADDRESS =
+  '0x5555555555555555555555555555555555555555' as Hex;
+
+/** Saves one bank account that MoonPay pays out to. */
+const givenSavedBankAccount = () =>
+  (jest.mocked(ReduxService).store.getState as jest.Mock).mockReturnValue({
+    engine: {
+      backgroundState: {
+        RampsController: {
+          withdrawalAutoramps: [
+            { status: 'Approved', depositAddress: MOCK_DEPOSIT_ADDRESS },
+          ],
+        },
+      },
+    },
+  });
+
 const encodeTransfer = (to: Hex, amount: bigint) =>
   new ethers.utils.Interface([
     'function transfer(address to, uint256 amount)',
@@ -753,6 +770,44 @@ describe('moneyAccountTransactions', () => {
       );
     });
 
+    it.each([
+      ['nothing else is picked', undefined, undefined],
+      ['another account is picked', MOCK_RECIPIENT, undefined],
+      ['another receive token is picked', undefined, MOCK_OTHER_TOKEN_ADDRESS],
+    ])(
+      'keeps paying the bank deposit address at a new amount when %s',
+      async (_, accountOverride, receiveToken) => {
+        givenSavedBankAccount();
+        mockSelectPaymentToken.mockReturnValue(
+          receiveToken &&
+            ({
+              assetId: `eip155:${parseInt(MOCK_CHAIN_ID, 16)}/erc20:${receiveToken}`,
+            } as ReturnType<
+              typeof selectTransactionPaymentTokenByTransactionId
+            >),
+        );
+
+        const result = await updateMoneyAccountWithdrawTokenAmount(
+          {
+            ...MOCK_TX_META,
+            nestedTransactions: [
+              { type: TransactionType.moneyAccountWithdraw, data: '0x' },
+              {
+                type: TransactionType.tokenMethodTransfer,
+                data: encodeTransfer(MOCK_DEPOSIT_ADDRESS, 1000000n) as Hex,
+              },
+            ],
+          },
+          '2',
+          accountOverride,
+        );
+
+        expect(result[1].transactionData).toBe(
+          encodeTransfer(MOCK_DEPOSIT_ADDRESS, 2000000n),
+        );
+      },
+    );
+
     it('uses the receive token selected while the rate loads', async () => {
       mockGetRate.mockImplementation(async () => {
         mockSelectPaymentToken.mockReturnValue({
@@ -825,6 +880,27 @@ describe('moneyAccountTransactions', () => {
     it('leaves the zero-amount placeholder alone', () => {
       syncMoneyAccountWithdrawTransfer(
         buildWithdrawMeta(RECIPIENT, 0n),
+        OTHER_TOKEN,
+      );
+
+      expect(mockUpdateAtomicBatchData).not.toHaveBeenCalled();
+    });
+
+    it('never moves a transfer to a bank deposit address', () => {
+      givenSavedBankAccount();
+
+      syncMoneyAccountWithdrawTransfer(
+        {
+          ...buildWithdrawMeta(MOCK_DEPOSIT_ADDRESS, 5n),
+          type: TransactionType.batch,
+          nestedTransactions: [
+            { type: TransactionType.moneyAccountWithdraw, data: '0x' },
+            {
+              type: TransactionType.tokenMethodTransfer,
+              data: encodeTransfer(MOCK_DEPOSIT_ADDRESS, 5n) as Hex,
+            },
+          ],
+        },
         OTHER_TOKEN,
       );
 
