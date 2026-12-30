@@ -1,5 +1,5 @@
 import '../../../../../../tests/component-view/mocks';
-import { fireEvent, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import Engine from '../../../../../core/Engine';
 import Routes from '../../../../../constants/navigation/Routes';
 import { describeForPlatforms } from '../../../../../../tests/component-view/platform';
@@ -325,6 +325,22 @@ describeForPlatforms('MoneyTransferSheet withdraw to bank', () => {
     const view = await openTransferSheet({ offrampUsd: false, hasVba: true });
 
     expectComingSoon(view);
+  });
+
+  it('does nothing when the coming soon row is pressed', async () => {
+    const view = await openTransferSheet({ offrampUsd: false, hasVba: true });
+
+    fireEvent.press(
+      view.getByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW),
+    );
+    // Opening runs in a close callback, so let a late one run first.
+    await act(
+      async () => await new Promise((resolve) => setTimeout(resolve, 0)),
+    );
+
+    expect(
+      view.getByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW),
+    ).toBeOnTheScreen();
   });
 
   it('keeps the row coming soon for a user without a VBA', async () => {
