@@ -390,6 +390,8 @@ const mockTronUsdtOrder = {
 
 const STELLAR_WALLET_ADDRESS =
   'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF';
+const STELLAR_DEPOSIT_ADDRESS =
+  'GBZXN7PIRZGNMHGA7MUUUF4GWPY5AYPV6LY4UV2GL6VJGIQRXFDNMADI';
 
 const mockStellarAccount = {
   id: 'stellar-account-id',
@@ -429,6 +431,7 @@ const mockStellarOrder = {
     },
     network: 'stellar:pubnet',
     walletAddress: STELLAR_WALLET_ADDRESS,
+    depositWallet: STELLAR_DEPOSIT_ADDRESS,
   } as DeepPartial<SellOrder>,
 } as FiatOrder;
 
@@ -1179,6 +1182,44 @@ describe('SendTransaction View', () => {
       `);
     });
 
+    it('sends a Stellar order via the Snap and stores the returned transaction id', async () => {
+      mockUseParamsValues = { orderId: 'test-id-stellar' };
+      mockGetInternalAccountByAddress.mockReturnValue(mockStellarAccount);
+      mockSendMultichainTransactionForReview.mockResolvedValueOnce({
+        transactionId: 'stellar-tx-hash-789',
+      });
+
+      render(SendTransaction);
+      const nextButton = screen.getByRole('button', { name: 'Next' });
+      expect(nextButton).not.toBeDisabled();
+      await act(async () => fireEvent.press(nextButton));
+
+      expect(mockAddTransaction).not.toHaveBeenCalled();
+      expect(mockValidateSnapTransferAmount).toHaveBeenCalledWith(
+        mockStellarAccount,
+        {
+          accountId: mockStellarAccount.id,
+          assetId: 'stellar:pubnet/slip44:148',
+          value: '1.5',
+          toAddress: STELLAR_DEPOSIT_ADDRESS,
+        },
+      );
+      expect(mockSendMultichainTransactionForReview).toHaveBeenCalledWith(
+        mockStellarAccount,
+        {
+          fromAccountId: mockStellarAccount.id,
+          toAddress: STELLAR_DEPOSIT_ADDRESS,
+          assetId: 'stellar:pubnet/slip44:148',
+          amount: '1.5',
+        },
+      );
+      expect(mockDispatch).toHaveBeenCalledWith({
+        type: 'FIAT_SET_SELL_TX_HASH',
+        payload: { orderId: 'test-id-stellar', txHash: 'stellar-tx-hash-789' },
+      });
+      expect(mockGoBack).toHaveBeenCalled();
+    });
+
     it('blocks a Tron transfer when the account lacks TRX or network resources', async () => {
       mockUseParamsValues = { orderId: 'test-id-tron' };
       mockGetInternalAccountByAddress.mockReturnValue(mockTronAccount);
@@ -1523,20 +1564,6 @@ describe('SendTransaction View', () => {
           screen.getByTestId('send-transaction-retry-validation'),
         ).toHaveProp('accessibilityState', { busy: false, disabled: false });
       });
-    });
-
-    it('blocks Stellar sends until provider memo support is wired', async () => {
-      mockUseParamsValues = { orderId: 'test-id-stellar' };
-      mockGetInternalAccountByAddress.mockReturnValue(mockStellarAccount);
-
-      render(SendTransaction);
-      const nextButton = screen.getByRole('button', { name: 'Next' });
-
-      expect(nextButton).toBeDisabled();
-      fireEvent.press(nextButton);
-      expect(mockSendMultichainTransactionForReview).not.toHaveBeenCalled();
-      expect(mockDispatch).not.toHaveBeenCalled();
-      expect(mockGoBack).not.toHaveBeenCalled();
     });
 
     // The memo is chain-agnostic (Stellar sell is still blocked above), so it
