@@ -158,19 +158,8 @@ export const useImmersveResumeOnboarding = () => {
                   })
               : undefined,
           });
-          if (plan.kind === 'defer' && plan.reason === 'both_funded') {
-            Logger.error(
-              new Error('Money Account funding source is ambiguous'),
-              {
-                tags: { feature: 'card', provider: 'immersve' },
-                context: {
-                  name: 'useImmersveResumeOnboarding',
-                  data: { method: 'resume' },
-                },
-              },
-            );
-            return;
-          }
+          // Unreadable balances, and money in both vaults, reuse an existing
+          // source. Neither case chooses a vault or creates a source.
           if (plan.kind === 'defer') {
             reuseOnly = true;
           }

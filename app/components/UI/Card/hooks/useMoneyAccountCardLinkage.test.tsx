@@ -69,6 +69,7 @@ jest.mock('@react-navigation/native', () => {
 });
 
 const mockLinkMoneyAccountCard = jest.fn();
+const mockResolveMoneyAccountFundingSourceId = jest.fn();
 const mockIsLinkageInProgress = jest.fn<boolean, []>();
 const mockGetCapabilities = jest.fn();
 const mockResolveCardOrangeWork = jest.fn();
@@ -80,6 +81,8 @@ jest.mock('../../../../core/Engine', () => ({
       CardController: {
         linkMoneyAccountCard: (...args: unknown[]) =>
           mockLinkMoneyAccountCard(...args),
+        resolveMoneyAccountFundingSourceId: (...args: unknown[]) =>
+          mockResolveMoneyAccountFundingSourceId(...args),
         isLinkageInProgress: () => mockIsLinkageInProgress(),
         getCapabilities: (...args: unknown[]) => mockGetCapabilities(...args),
         resolveCardOrangeWork: (...args: unknown[]): unknown =>
@@ -227,6 +230,7 @@ const buildSelectors = (
       providerId: string;
       status?: 'started' | 'completed' | 'linked';
     } | null;
+    activeProviderId?: string;
   } = {},
 ) => ({
   primaryMoneyAccount: { address: MONEY_ACCOUNT_ADDRESS },
@@ -266,6 +270,7 @@ const buildSelectors = (
   },
   isResidencyBlocked: false,
   signInLink: null,
+  activeProviderId: 'baanx',
   ...overrides,
 });
 
@@ -297,7 +302,7 @@ const applySelectorMocks = (state: ReturnType<typeof buildSelectors>) => {
     if (selector === selectMoneyAccountVedaTokenConfig) return state.vedaConfig;
     if (selector === selectIsCardResidencyBlocked)
       return state.isResidencyBlocked;
-    if (selector === selectCardActiveProviderId) return 'baanx';
+    if (selector === selectCardActiveProviderId) return state.activeProviderId;
     if (selector === selectCardSignInLink) return state.signInLink;
     return undefined;
   });
@@ -1641,6 +1646,7 @@ describe('useMoneyAccountCardLinkage', () => {
 
     const confirm = async (
       positions?: Record<string, unknown>[],
+      activeProviderId: 'baanx' | 'immersve' = 'baanx',
     ): Promise<ReturnType<typeof useMoneyAccountCardLinkage>> => {
       const queryClient = new QueryClient({
         defaultOptions: { queries: { retry: false, gcTime: 0 } },
@@ -1652,6 +1658,7 @@ describe('useMoneyAccountCardLinkage', () => {
         buildSelectors({
           vaultConfig: { chainId: '0x8f', boringVault: STANDARD },
           premiumVaultConfig: { chainId: '0x8f', boringVault: PREMIUM },
+          activeProviderId,
         }),
       );
       mockLinkMoneyAccountCard.mockResolvedValue(undefined);
@@ -1744,12 +1751,54 @@ describe('useMoneyAccountCardLinkage', () => {
       );
     });
 
-    it('does not link when both vaults are funded', async () => {
+    it('approves both Exodus vaults with premium first when both hold money', async () => {
       mockResolveCardOrangeWork.mockResolvedValue(true);
-      const rendered = await confirm([
+      await confirm([
         { vault_address: STANDARD, current_value_usd: '1' },
         { vault_address: PREMIUM, current_value_usd: '2' },
       ]);
+      expect(mockResolveMoneyAccountFundingSourceId).not.toHaveBeenCalled();
+      expect(mockLinkMoneyAccountCard).toHaveBeenCalledWith(
+        expect.objectContaining({
+          moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
+          approveBothVaults: true,
+          fundedVault: 'premium',
+        }),
+      );
+    });
+
+    it('reuses an Immersve source and does not approve both when both vaults hold money', async () => {
+      mockResolveCardOrangeWork.mockResolvedValue(true);
+      mockResolveMoneyAccountFundingSourceId.mockResolvedValue('fs-existing');
+      await confirm(
+        [
+          { vault_address: STANDARD, current_value_usd: '1' },
+          { vault_address: PREMIUM, current_value_usd: '2' },
+        ],
+        'immersve',
+      );
+      expect(mockResolveMoneyAccountFundingSourceId).toHaveBeenCalledWith(
+        MONEY_ACCOUNT_ADDRESS,
+        { reuseOnly: true },
+      );
+      expect(mockLinkMoneyAccountCard).toHaveBeenCalledWith({
+        moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
+        delegationAmountHuman: BAANX_MAX_LIMIT,
+      });
+    });
+
+    it('does not create an Immersve source when both vaults hold money and none exists', async () => {
+      mockResolveCardOrangeWork.mockResolvedValue(true);
+      mockResolveMoneyAccountFundingSourceId.mockRejectedValue(
+        new Error('Money account funding source is unavailable'),
+      );
+      const rendered = await confirm(
+        [
+          { vault_address: STANDARD, current_value_usd: '1' },
+          { vault_address: PREMIUM, current_value_usd: '2' },
+        ],
+        'immersve',
+      );
       expect(mockLinkMoneyAccountCard).not.toHaveBeenCalled();
       expect(rendered.status).toBe('error');
     });

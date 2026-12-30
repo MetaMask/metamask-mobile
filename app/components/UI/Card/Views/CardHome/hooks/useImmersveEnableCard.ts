@@ -163,9 +163,8 @@ export function useImmersveEnableCard(
                 })
             : undefined,
         });
-        if (plan.kind === 'defer' && plan.reason === 'both_funded') {
-          throw new Error('Money account funding source is ambiguous');
-        }
+        // Unreadable balances, and money in both vaults, reuse an existing
+        // source. Neither case chooses a vault or creates a source.
         if (plan.kind === 'defer') {
           reuseOnly = true;
         }
