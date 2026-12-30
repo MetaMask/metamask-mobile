@@ -27,11 +27,9 @@ import {
   Linking,
   View,
   type LayoutChangeEvent,
-  type NativeScrollEvent,
   type ScrollView,
 } from 'react-native';
 import { useAnimatedScrollHandler } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
 import {
   type PerpsProviderType,
   PerpsMode,
@@ -607,37 +605,12 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     [setTitleSectionHeight],
   );
 
-  const handleAboutScrollEvent = useCallback(
-    (scrollY: number, viewportHeight: number) => {
-      handleAboutScroll({
-        nativeEvent: {
-          contentOffset: { x: 0, y: scrollY },
-          layoutMeasurement: { width: 0, height: viewportHeight },
-        } as NativeScrollEvent,
-      });
-    },
-    [handleAboutScroll],
-  );
-
-  const handleAboutScrollEventRef = useRef(handleAboutScrollEvent);
-  handleAboutScrollEventRef.current = handleAboutScrollEvent;
-  const scheduleAboutScrollOnRN = useCallback(
-    (scrollY: number, viewportHeight: number) => {
-      handleAboutScrollEventRef.current(scrollY, viewportHeight);
-    },
-    [],
-  );
-
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: (event) => {
       'worklet';
       // eslint-disable-next-line react-compiler/react-compiler -- Reanimated shared values are intentionally mutated from worklets.
       scrollYShared.value = event.contentOffset.y;
-      scheduleOnRN(
-        scheduleAboutScrollOnRN,
-        event.contentOffset.y,
-        event.layoutMeasurement.height,
-      );
+      handleAboutScroll(event);
     },
   });
 

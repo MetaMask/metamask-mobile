@@ -14,6 +14,19 @@ import {
 } from '../components/PerpsMarketAboutSection/PerpsMarketAboutSection.constants';
 
 jest.mock('./usePerpsEventTracking');
+// The stock Reanimated mock recreates shared values after every render.
+jest.mock('react-native-reanimated', () => {
+  const reanimated = jest.requireActual('react-native-reanimated/mock');
+  const { useState } = jest.requireActual('react');
+  return {
+    ...reanimated,
+    useSharedValue: (initial: unknown) =>
+      useState(() => reanimated.useSharedValue(initial))[0],
+  };
+});
+const worklets = jest.requireMock<typeof import('react-native-worklets')>(
+  'react-native-worklets',
+);
 
 const mockImperativeTrack = jest.fn();
 
@@ -25,16 +38,10 @@ const createLayoutEvent = (y: number, height: number): LayoutChangeEvent =>
 const createScrollEvent = (
   scrollY: number,
   viewportHeight: number,
-): { nativeEvent: NativeScrollEvent } =>
-  ({
-    nativeEvent: {
-      contentOffset: { x: 0, y: scrollY },
-      layoutMeasurement: { width: 400, height: viewportHeight },
-      contentSize: { width: 400, height: 2000 },
-      contentInset: { top: 0, left: 0, bottom: 0, right: 0 },
-      zoomScale: 1,
-    },
-  }) as { nativeEvent: NativeScrollEvent };
+): Pick<NativeScrollEvent, 'contentOffset' | 'layoutMeasurement'> => ({
+  contentOffset: { x: 0, y: scrollY },
+  layoutMeasurement: { width: 400, height: viewportHeight },
+});
 
 /**
  * Finds the declarative usePerpsEventTracking invocation (called with an options
@@ -49,6 +56,11 @@ const getDeclarativeOptions = () =>
 describe('usePerpsMarketAboutTracking', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest
+      .spyOn(worklets, 'scheduleOnRN')
+      .mockImplementation((callback, ...args) => {
+        callback(...args);
+      });
     jest.mocked(usePerpsEventTracking).mockReturnValue({
       track: mockImperativeTrack,
     } as unknown as ReturnType<typeof usePerpsEventTracking>);
@@ -172,7 +184,7 @@ describe('usePerpsMarketAboutTracking', () => {
       );
     });
 
-    it('does not fire again on subsequent scrolls (once per session)', () => {
+    it('schedules one RN call across 60 scroll events that cross the threshold', () => {
       const { result } = renderHook(() =>
         usePerpsMarketAboutTracking({
           symbol: 'CL',
@@ -186,11 +198,13 @@ describe('usePerpsMarketAboutTracking', () => {
       });
 
       act(() => {
-        result.current.handleAboutScroll(createScrollEvent(400, 200));
-        result.current.handleAboutScroll(createScrollEvent(500, 200));
+        for (let index = 0; index < 60; index += 1) {
+          result.current.handleAboutScroll(createScrollEvent(index * 10, 200));
+        }
       });
 
       expect(mockImperativeTrack).toHaveBeenCalledTimes(1);
+      expect(worklets.scheduleOnRN).toHaveBeenCalledTimes(1);
     });
 
     it('does not fire before the section is scrolled into view', () => {

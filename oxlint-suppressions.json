@@ -7087,7 +7087,7 @@
   },
   "app/components/UI/Perps/hooks/usePerpsMarketAboutTracking.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     }
   },
   "app/components/UI/Perps/hooks/usePerpsMarketData.test.ts": {

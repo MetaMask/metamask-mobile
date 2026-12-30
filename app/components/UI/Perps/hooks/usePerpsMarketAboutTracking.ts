@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import type { LayoutChangeEvent, NativeScrollEvent } from 'react-native';
+import { useSharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import {
   MarketCategory,
@@ -44,7 +46,9 @@ export interface UsePerpsMarketAboutTrackingResult {
    * onScroll handler for the scroll container. Fires the "viewed" event at most
    * once per screen session when the section scrolls into the viewport.
    */
-  handleAboutScroll: (event: { nativeEvent: NativeScrollEvent }) => void;
+  handleAboutScroll: (
+    event: Pick<NativeScrollEvent, 'contentOffset' | 'layoutMeasurement'>,
+  ) => void;
 }
 
 /**
@@ -66,19 +70,17 @@ export function usePerpsMarketAboutTracking({
   const trimmedDescription = description?.trim() ?? '';
   const hasDescription = trimmedDescription.length > 0;
 
-  // Section layout relative to its parent; containerTopRef converts it to
-  // scroll-content coordinates (contentOffset space) when the parent is nested.
-  const layoutRef = useRef<{ top: number; height: number } | null>(null);
-  const containerTopRef = useRef(0);
-  const isTrackingEnabledRef = useRef(true);
-  // One-shot guard for the "viewed" event, scoped to the screen session.
-  const viewedTrackedRef = useRef(false);
+  const sectionThreshold = useSharedValue<number | null>(null);
+  const containerTop = useSharedValue(0);
+  const trackingEnabled = useSharedValue(true);
+  const session = useSharedValue({ generation: 0, viewed: false });
+  const generation = useRef(0);
 
-  // Reset per-session state whenever the market (screen session) changes.
-  useEffect(() => {
-    viewedTrackedRef.current = false;
-    layoutRef.current = null;
-  }, [symbol]);
+  useLayoutEffect(() => {
+    generation.current += 1;
+    sectionThreshold.set(null);
+    session.set({ generation: generation.current, viewed: false });
+  }, [sectionThreshold, session, symbol]);
 
   const baseProperties = useMemo(
     () => ({
@@ -103,58 +105,69 @@ export function usePerpsMarketAboutTracking({
     },
   });
 
-  const handleAboutLayout = useCallback((event: LayoutChangeEvent) => {
-    const { y, height } = event.nativeEvent.layout;
-    if (height === 0) {
-      layoutRef.current = null;
-      return;
-    }
-    layoutRef.current = { top: y, height };
-  }, []);
+  const handleAboutLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const { y, height } = event.nativeEvent.layout;
+      const threshold = y + height * PERPS_MARKET_ABOUT_VISIBILITY_THRESHOLD;
+      sectionThreshold.set(height === 0 ? null : threshold);
+    },
+    [sectionThreshold],
+  );
 
-  const handleAboutContainerLayout = useCallback((event: LayoutChangeEvent) => {
-    containerTopRef.current = event.nativeEvent.layout.y;
-  }, []);
+  const handleAboutContainerLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      containerTop.set(event.nativeEvent.layout.y);
+    },
+    [containerTop],
+  );
 
-  const setAboutTrackingEnabled = useCallback((enabled: boolean) => {
-    isTrackingEnabledRef.current = enabled;
-    if (!enabled) {
-      layoutRef.current = null;
-    }
-  }, []);
+  const setAboutTrackingEnabled = useCallback(
+    (enabled: boolean) => {
+      trackingEnabled.set(enabled);
+      if (!enabled) sectionThreshold.set(null);
+    },
+    [sectionThreshold, trackingEnabled],
+  );
+
+  const trackViewed = useCallback(
+    (viewedGeneration: number) => {
+      // Drop work queued by a previous market before the RN thread caught up.
+      if (viewedGeneration !== generation.current) return;
+      track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
+        [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+          PERPS_MARKET_ABOUT_INTERACTION_TYPE.VIEWED,
+        ...baseProperties,
+      });
+    },
+    [track, baseProperties],
+  );
 
   const handleAboutScroll = useCallback(
-    (event: { nativeEvent: NativeScrollEvent }) => {
-      if (
-        !hasDescription ||
-        viewedTrackedRef.current ||
-        !isTrackingEnabledRef.current
-      ) {
-        return;
-      }
+    ({
+      contentOffset,
+      layoutMeasurement,
+    }: Pick<NativeScrollEvent, 'contentOffset' | 'layoutMeasurement'>) => {
+      'worklet';
+      if (!hasDescription || !trackingEnabled.get()) return;
+      const currentSession = session.get();
+      if (currentSession.viewed) return;
 
-      const layout = layoutRef.current;
-      if (!layout) {
-        return;
-      }
-
-      const { contentOffset, layoutMeasurement } = event.nativeEvent;
+      const threshold = sectionThreshold.get();
+      if (threshold === null) return;
       const viewportBottom = contentOffset.y + layoutMeasurement.height;
-      const visibleThreshold =
-        containerTopRef.current +
-        layout.top +
-        layout.height * PERPS_MARKET_ABOUT_VISIBILITY_THRESHOLD;
-
-      if (viewportBottom >= visibleThreshold) {
-        viewedTrackedRef.current = true;
-        track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
-          [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
-            PERPS_MARKET_ABOUT_INTERACTION_TYPE.VIEWED,
-          ...baseProperties,
-        });
+      if (viewportBottom >= containerTop.get() + threshold) {
+        session.set({ ...currentSession, viewed: true });
+        scheduleOnRN(trackViewed, currentSession.generation);
       }
     },
-    [hasDescription, track, baseProperties],
+    [
+      containerTop,
+      hasDescription,
+      sectionThreshold,
+      session,
+      trackViewed,
+      trackingEnabled,
+    ],
   );
 
   return {
