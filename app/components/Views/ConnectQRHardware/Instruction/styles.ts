@@ -45,12 +45,6 @@ export const createStyles = (theme: Theme, insets: EdgeInsets) =>
       paddingHorizontal: 16,
       marginBottom: insets.bottom + 20,
     },
-    buttonContainer: {
-      width: '100%',
-    },
-    button: {
-      padding: 5,
-    },
     keystone: {
       color: theme.colors.text.default,
       height: 48,

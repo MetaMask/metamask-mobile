@@ -65,9 +65,4 @@ export const createStyle = (colors: any) =>
       paddingTop: 30,
       paddingBottom: Device.isIphoneX() ? 20 : 10,
     },
-    button: {
-      width: '100%',
-      justifyContent: 'flex-end',
-      paddingTop: 15,
-    },
   });
