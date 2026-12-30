@@ -258,51 +258,63 @@ describe('useTransactionPayToken', () => {
       );
     });
 
-    it('updates transaction with selectedGasFeeToken for predictDepositAndOrder when pay token matches required token', async () => {
-      const { result } = runHook({
-        payToken: PAYMENT_TOKEN_MOCK,
-        type: TransactionType.predictDepositAndOrder,
-        requiredTokens: [REQUIRED_TOKEN_MOCK],
-      });
+    it.each([
+      TransactionType.predictDepositAndOrder,
+      TransactionType.predictKalshiDeposit,
+    ])(
+      'updates transaction with selectedGasFeeToken for %s when pay token matches required token',
+      async (type) => {
+        const { result } = runHook({
+          payToken: PAYMENT_TOKEN_MOCK,
+          type,
+          requiredTokens: [REQUIRED_TOKEN_MOCK],
+        });
 
-      result.current.setPayToken({ assetId: PAYMENT_TOKEN_MOCK.assetId });
+        result.current.setPayToken({ assetId: PAYMENT_TOKEN_MOCK.assetId });
 
-      await flushPromises();
+        await flushPromises();
 
-      expect(updateTransactionMock).toHaveBeenCalledWith(
-        expect.objectContaining({
-          selectedGasFeeToken: PAY_TOKEN_ASSET_MOCK.address,
-          isGasFeeTokenIgnoredIfBalance: true,
-        }),
-        TRANSACTION_ID_MOCK,
-      );
-    });
+        expect(updateTransactionMock).toHaveBeenCalledWith(
+          expect.objectContaining({
+            selectedGasFeeToken: PAY_TOKEN_ASSET_MOCK.address,
+            isGasFeeTokenIgnoredIfBalance: true,
+          }),
+          TRANSACTION_ID_MOCK,
+        );
+      },
+    );
 
-    it('resets selectedGasFeeToken for predictDepositAndOrder when pay token does not match required token', async () => {
-      const differentToken = {
-        address: '0xDifferentTokenAddress1234567890123456789012',
-        chainId: ChainId.mainnet,
-        skipIfBalance: false,
-      } as unknown as TransactionPayRequiredToken;
+    it.each([
+      TransactionType.predictDepositAndOrder,
+      TransactionType.predictKalshiDeposit,
+    ])(
+      'resets selectedGasFeeToken for %s when pay token does not match required token',
+      async (type) => {
+        const differentToken = {
+          address: '0xDifferentTokenAddress1234567890123456789012',
+          chainId: ChainId.mainnet,
+          skipIfBalance: false,
+        } as unknown as TransactionPayRequiredToken;
 
-      const { result } = runHook({
-        payToken: PAYMENT_TOKEN_MOCK,
-        type: TransactionType.predictDepositAndOrder,
-        requiredTokens: [differentToken],
-      });
+        const { result } = runHook({
+          payToken: PAYMENT_TOKEN_MOCK,
+          type,
+          requiredTokens: [differentToken],
+        });
 
-      result.current.setPayToken({ assetId: PAYMENT_TOKEN_MOCK.assetId });
+        result.current.setPayToken({ assetId: PAYMENT_TOKEN_MOCK.assetId });
 
-      await flushPromises();
+        await flushPromises();
 
-      expect(updateTransactionMock).toHaveBeenCalledWith(
-        expect.objectContaining({
-          selectedGasFeeToken: undefined,
-          isGasFeeTokenIgnoredIfBalance: undefined,
-        }),
-        TRANSACTION_ID_MOCK,
-      );
-    });
+        expect(updateTransactionMock).toHaveBeenCalledWith(
+          expect.objectContaining({
+            selectedGasFeeToken: undefined,
+            isGasFeeTokenIgnoredIfBalance: undefined,
+          }),
+          TRANSACTION_ID_MOCK,
+        );
+      },
+    );
 
     it('does not update transaction for non-predictDeposit transaction types', async () => {
       const { result } = runHook({
