@@ -521,35 +521,34 @@ jobs:
             exit 0
           fi
           echo "has-advisories=true" >> "$GITHUB_OUTPUT"
-          echo "::warning title=Dependency audit::Production dependency advisories found at moderate severity or above. This does not block merge. The audit owner is being notified by the dependency-audit-escalation workflow."
+          echo "::warning title=Dependency audit::Production dependency advisories found at moderate severity or above. This does not block merge. On main, the dependency-audit-escalation workflow files a tracking issue and starts the audit autofix."
           {
             echo '### Dependency audit'
             echo
             echo 'Advisories found at moderate severity or above. This check is advisory only and does not block merge.'
             echo
-            echo "The [dependency-audit-escalation](../actions/workflows/dependency-audit-escalation.yml) workflow owns triage and tracking-issue escalation."
+            echo "On main, the [dependency-audit-escalation](../actions/workflows/dependency-audit-escalation.yml) workflow files a tracking issue and starts the [audit autofix](../actions/workflows/audit-autofix.yml)."
           } >> "$GITHUB_STEP_SUMMARY"
           exit 0
 
-  # Only runs when the job above actually found something — most ci.yml runs
-  # (the overwhelming majority) skip this entirely, so there's no fixed cron
-  # spinning up a fresh checkout+install+audit for nothing.
+  # Only on main, and only when the job above found something: advisories are tracked
+  # for main, and a PR run would only find the same ones again.
   dependency-audit-escalation:
     name: Dependency audit escalation
     needs:
       - dependency-audit
-    if: ${{ needs.dependency-audit.outputs.has-advisories == 'true' }}
+    if: ${{ needs.dependency-audit.outputs.has-advisories == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule') }}
     # A reusable workflow's own `permissions:` block can only narrow what its
     # caller grants here, never widen it — this must be a superset of
     # dependency-audit-escalation.yml's own permissions block, or the call
     # fails at startup (zero jobs run) rather than at any individual step.
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
       issues: write
-      id-token: write # required by MetaMask/github-tools/.github/actions/get-token
+      actions: write # start audit-autofix.yml
     uses: ./.github/workflows/dependency-audit-escalation.yml
-    secrets: inherit
+    secrets:
+      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
 
   js-bundle-size-check:
     # Stays on 8x16 (MCWP-813). It is the thinnest margin on the profile — 14.3 GB

@@ -193,8 +193,7 @@ jobs:
           # emits raw `import`/`export` syntax, which Node then reparses as ESM
           # (no "type": "module" in package.json) — making `require` undefined
           # and silently skipping this script's `require.main === module` entry
-          # guard. Forcing CommonJS output here keeps that guard meaningful; see
-          # the matching comment in dependency-audit-escalation.yml.
+          # guard. Forcing CommonJS output here keeps that guard meaningful.
           TS_NODE_COMPILER_OPTIONS: '{"module":"commonjs","moduleResolution":"node"}'
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           SLACK_NIGHTLY_NOTIFICATION_DRY_RUN: ${{ inputs.dry_run || false }}
