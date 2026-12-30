@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Linking, ScrollView } from 'react-native';
+import { AccessibilityInfo, ScrollView } from 'react-native';
 import {
   Box,
   BoxAlignItems,
@@ -29,6 +29,7 @@ import {
 } from '../../../constants';
 import SentenceWithLinks from '../../../components/SentenceWithLinks';
 import { useConsentScrollGate } from '../../../hooks/useConsentScrollGate';
+import { useOpenKycLink } from '../../../hooks/useOpenKycLink';
 import CrossfadeButton from '../../../Views/SumSub/CrossfadeButton';
 import { KalshiTermsSelectorsIDs } from './KalshiTerms.testIds';
 
@@ -47,10 +48,7 @@ const DocumentRow = ({
 }: {
   legalDocument: KalshiTermsDocument;
 }) => {
-  const openLink = useCallback(
-    () => void Linking.openURL(legalDocument.url),
-    [legalDocument.url],
-  );
+  const openKycLink = useOpenKycLink();
 
   return (
     <ListItem
@@ -64,7 +62,7 @@ const DocumentRow = ({
           color={IconColor.IconAlternative}
         />
       }
-      onPress={openLink}
+      onPress={() => void openKycLink(legalDocument.url)}
       accessibilityRole="link"
       testID={`${KalshiTermsSelectorsIDs.DOCUMENT_LINK}-${legalDocument.key}`}
     />

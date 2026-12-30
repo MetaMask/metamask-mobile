@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect } from 'react';
-import { Linking, ScrollView } from 'react-native';
+import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   AvatarIcon,
@@ -44,7 +44,9 @@ import {
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 import { fireImpact, ImpactMoment } from '../../../../../util/haptics';
+import { useOpenKycLink } from '../../hooks/useOpenKycLink';
 import {
+  IDENTITY_VERIFICATION_LEARN_MORE_URL,
   METAMASK_PRIVACY_POLICY_URL,
   METAMASK_TERMS_URL,
 } from '../../constants';
@@ -52,9 +54,6 @@ import SentenceWithLinks from '../../components/SentenceWithLinks';
 
 /** Pages the identity-verification terms are split across ("1 of 2"). */
 const TOTAL_PAGES = 2;
-
-const IDENTITY_VERIFICATION_LEARN_MORE_URL =
-  'https://support.metamask.io/trade/identity-verification';
 
 const VERIFICATION_STEPS = [
   {
@@ -163,10 +162,7 @@ const KycVerifyIdentity = ({ onContinue, onExit }: KycVerifyIdentityProps) => {
     onContinue(disclaimers);
   }, [disclaimers, onContinue]);
 
-  const handleLearnMore = useCallback(
-    () => Linking.openURL(IDENTITY_VERIFICATION_LEARN_MORE_URL),
-    [],
-  );
+  const openKycLink = useOpenKycLink();
 
   const stepIndicator = (
     <Text
@@ -226,7 +222,9 @@ const KycVerifyIdentity = ({ onContinue, onExit }: KycVerifyIdentityProps) => {
                 </Text>{' '}
                 <TextButton
                   variant={TextVariant.BodySm}
-                  onPress={handleLearnMore}
+                  onPress={() =>
+                    void openKycLink(IDENTITY_VERIFICATION_LEARN_MORE_URL)
+                  }
                   testID={KycVerifyIdentitySelectorsIDs.LEARN_MORE_LINK}
                 >
                   {strings('kyc.verify_identity.learn_more')}

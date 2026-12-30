@@ -1,6 +1,6 @@
 import React from 'react';
-import { Linking } from 'react-native';
 import { fireEvent } from '@testing-library/react-native';
+import { mockKycBrowser, pressKycLink } from '../../kycLinkTestUtils';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import KycPartnerTermsV2 from './PartnerTermsV2';
 import { KycPartnerTermsV2SelectorsIDs } from './VerifyIdentityV2.testIds';
@@ -183,25 +183,21 @@ describe('KycPartnerTermsV2', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('opens each idOS document URL from its row', () => {
-    const openUrlSpy = jest
-      .spyOn(Linking, 'openURL')
-      .mockResolvedValue(undefined);
+  it('opens each idOS document URL from its row', async () => {
+    const openSheet = mockKycBrowser();
     const { getByTestId } = renderScreen();
 
-    fireEvent.press(
+    await pressKycLink(
       getByTestId(
         `${KycPartnerTermsV2SelectorsIDs.DISCLAIMER_LINK}-idOS:idos-privacy`,
       ),
     );
 
-    expect(openUrlSpy).toHaveBeenCalledWith('https://idos.example/privacy');
+    expect(openSheet).toHaveBeenCalledWith('https://idos.example/privacy');
   });
 
-  it('links the Sumsub notice inline in the acknowledgement', () => {
-    const openUrlSpy = jest
-      .spyOn(Linking, 'openURL')
-      .mockResolvedValue(undefined);
+  it('links the Sumsub notice inline in the acknowledgement', async () => {
+    const openSheet = mockKycBrowser();
     const { getByTestId, queryByText } = renderScreen();
 
     expect(
@@ -211,27 +207,25 @@ describe('KycPartnerTermsV2', () => {
     );
     expect(queryByText(/Applicable to US residents only/)).toBeNull();
 
-    fireEvent.press(
+    await pressKycLink(
       getByTestId(KycPartnerTermsV2SelectorsIDs.SUMSUB_NOTICE_LINK),
     );
-    expect(openUrlSpy).toHaveBeenCalledWith('https://sumsub.example/notice');
+    expect(openSheet).toHaveBeenCalledWith('https://sumsub.example/notice');
   });
 
-  it('falls back to the Sumsub notice URL when the catalog has no match', () => {
-    const openUrlSpy = jest
-      .spyOn(Linking, 'openURL')
-      .mockResolvedValue(undefined);
+  it('falls back to the Sumsub notice URL when the catalog has no match', async () => {
+    const openSheet = mockKycBrowser();
     const { getByTestId } = renderScreen([
       IDOS_TERMS,
       IDOS_PRIVACY_NOTICE,
       IDOS_TRANSPARENCY,
     ]);
 
-    fireEvent.press(
+    await pressKycLink(
       getByTestId(KycPartnerTermsV2SelectorsIDs.SUMSUB_NOTICE_LINK),
     );
 
-    expect(openUrlSpy).toHaveBeenCalledWith(
+    expect(openSheet).toHaveBeenCalledWith(
       'https://sumsub.com/notification-to-processing-of-personal-data/',
     );
   });
@@ -246,17 +240,15 @@ describe('KycPartnerTermsV2', () => {
     );
   });
 
-  it('links the US privacy notice even when the catalog has no Sumsub privacy document', () => {
-    const openUrlSpy = jest
-      .spyOn(Linking, 'openURL')
-      .mockResolvedValue(undefined);
+  it('links the US privacy notice even when the catalog has no Sumsub privacy document', async () => {
+    const openSheet = mockKycBrowser();
     const { getByTestId } = renderScreen(DISCLAIMERS, 'US-NY');
 
-    fireEvent.press(
+    await pressKycLink(
       getByTestId(KycPartnerTermsV2SelectorsIDs.SUMSUB_PRIVACY_NOTICE_LINK),
     );
 
-    expect(openUrlSpy).toHaveBeenCalledWith(
+    expect(openSheet).toHaveBeenCalledWith(
       'https://sumsub.com/privacy-notice-service/',
     );
   });
@@ -351,10 +343,8 @@ describe('KycPartnerTermsV2', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('links the biometric consent to the idOS privacy notice, not the policy', () => {
-    const openUrlSpy = jest
-      .spyOn(Linking, 'openURL')
-      .mockResolvedValue(undefined);
+  it('links the biometric consent to the idOS privacy notice, not the policy', async () => {
+    const openSheet = mockKycBrowser();
     const { getByTestId, getByText } = renderScreen();
 
     expect(
@@ -365,10 +355,10 @@ describe('KycPartnerTermsV2', () => {
     // Policy stays listed as a row; notice is reserved for the sentence link.
     expect(getByText('idOS Privacy Policy')).toBeOnTheScreen();
 
-    fireEvent.press(
+    await pressKycLink(
       getByTestId(KycPartnerTermsV2SelectorsIDs.BIOMETRIC_CONSENT_LINK),
     );
-    expect(openUrlSpy).toHaveBeenCalledWith(
+    expect(openSheet).toHaveBeenCalledWith(
       'https://idos.example/privacy-notice',
     );
     expect(
@@ -404,10 +394,8 @@ describe('KycPartnerTermsV2', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('links the footer agreement to the idOS terms document', () => {
-    const openUrlSpy = jest
-      .spyOn(Linking, 'openURL')
-      .mockResolvedValue(undefined);
+  it('links the footer agreement to the idOS terms document', async () => {
+    const openSheet = mockKycBrowser();
     const { getByTestId } = renderScreen();
 
     expect(
@@ -416,22 +404,20 @@ describe('KycPartnerTermsV2', () => {
       'By tapping Agree and continue, I agree to idOS Terms and Conditions.',
     );
 
-    fireEvent.press(
+    await pressKycLink(
       getByTestId(KycPartnerTermsV2SelectorsIDs.AGREEMENT_TERMS_LINK),
     );
-    expect(openUrlSpy).toHaveBeenCalledWith('https://idos.example/terms');
+    expect(openSheet).toHaveBeenCalledWith('https://idos.example/terms');
   });
 
-  it('falls back to the idOS user agreement URL when the catalog has no terms document', () => {
-    const openUrlSpy = jest
-      .spyOn(Linking, 'openURL')
-      .mockResolvedValue(undefined);
+  it('falls back to the idOS user agreement URL when the catalog has no terms document', async () => {
+    const openSheet = mockKycBrowser();
     const { getByTestId } = renderScreen([IDOS_PRIVACY, SUMSUB_NOTICE]);
 
-    fireEvent.press(
+    await pressKycLink(
       getByTestId(KycPartnerTermsV2SelectorsIDs.AGREEMENT_TERMS_LINK),
     );
-    expect(openUrlSpy).toHaveBeenCalledWith(
+    expect(openSheet).toHaveBeenCalledWith(
       'https://www.idos.network/legal/user-agreement',
     );
   });

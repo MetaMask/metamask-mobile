@@ -1,16 +1,17 @@
 import React from 'react';
-import { Linking } from 'react-native';
+import { Alert } from 'react-native';
 import type { ReactTestRendererNode } from 'react-test-renderer';
-import { act, fireEvent } from '@testing-library/react-native';
+import { fireEvent } from '@testing-library/react-native';
+import { useOpenLink } from '#app/platform/links';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
-import Logger from '../../../../../util/Logger';
+import { pressKycLink } from '../../kycLinkTestUtils';
 import { KalshiOnboardingTestIds } from '../KalshiOnboarding.testIds';
 import ContinueOnKalshi from './ContinueOnKalshi';
 
-jest.mock('../../../../../util/Logger', () => ({
-  __esModule: true,
-  default: { log: jest.fn(), error: jest.fn() },
-}));
+jest.mock('#app/platform/links', () => ({ useOpenLink: jest.fn() }));
+const openLink: jest.MockedFunction<
+  ReturnType<typeof useOpenLink>['openLink']
+> = jest.fn();
 
 const render = (onBack = jest.fn()) => ({
   onBack,
@@ -35,6 +36,7 @@ const collectText = (
 describe('ContinueOnKalshi', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.mocked(useOpenLink).mockReturnValue({ openLink, isOpening: false });
   });
 
   afterEach(() => {
@@ -55,27 +57,46 @@ describe('ContinueOnKalshi', () => {
     expect(screen.queryByTestId(KalshiOnboardingTestIds.TERTIARY)).toBeNull();
   });
 
-  it('opens Kalshi from Continue on Kalshi', () => {
-    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  it('requests a browser sheet with an in-app WebView fallback for Kalshi', async () => {
+    openLink.mockResolvedValueOnce({ status: 'opened', mode: 'webview' });
     const screen = render();
 
-    fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
+    await pressKycLink(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
 
-    expect(openURL).toHaveBeenCalledWith('https://kalshi.com');
+    expect(openLink).toHaveBeenCalledWith('https://kalshi.com', {
+      mode: 'sheet',
+      fallback: 'webview',
+      logContext: 'kyc',
+    });
+    expect(screen.onBack).not.toHaveBeenCalled();
   });
 
-  it('logs a failure to open Kalshi instead of throwing', async () => {
-    const failure = new Error('no browser');
-    jest.spyOn(Linking, 'openURL').mockRejectedValue(failure);
+  it.each([
+    { status: 'failed', error: new Error('no browser') },
+    { status: 'rejected', reason: 'invalid-url' },
+  ] as const)(
+    'alerts without leaving onboarding when opening is $status',
+    async (result) => {
+      openLink.mockResolvedValueOnce(result);
+      const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation();
+      const screen = render();
+
+      await pressKycLink(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
+
+      expect(alertSpy).toHaveBeenCalledTimes(1);
+      expect(screen.onBack).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not alert or retry when the platform reports an in-flight link', async () => {
+    openLink.mockResolvedValueOnce({ status: 'rejected', reason: 'in-flight' });
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation();
     const screen = render();
 
-    await act(async () => {
-      fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
-    });
+    await pressKycLink(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
 
-    expect(Logger.error).toHaveBeenCalledWith(failure, {
-      tags: { feature: 'kalshi-kyc' },
-    });
+    expect(openLink).toHaveBeenCalledTimes(1);
+    expect(alertSpy).not.toHaveBeenCalled();
   });
 
   it('leaves the flow from Back', () => {

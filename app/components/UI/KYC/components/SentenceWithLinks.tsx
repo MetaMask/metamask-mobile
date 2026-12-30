@@ -1,9 +1,5 @@
 import React, { useMemo } from 'react';
-import {
-  Linking,
-  type GestureResponderEvent,
-  type TextStyle,
-} from 'react-native';
+import type { GestureResponderEvent, TextStyle } from 'react-native';
 import {
   FontWeight,
   Text,
@@ -13,6 +9,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../locales/i18n';
+import { useOpenKycLink } from '../hooks/useOpenKycLink';
 
 /**
  * Separator wrapped around each placeholder name before the sentence is split
@@ -75,6 +72,7 @@ const SentenceWithLinks = ({
   suppressHighlighting,
 }: SentenceWithLinksProps) => {
   const tw = useTailwind();
+  const openKycLink = useOpenKycLink();
   const segments = useMemo<string[]>(() => {
     const params = Object.fromEntries(
       Object.keys(links).map((name) => [name, `${TOKEN}${name}${TOKEN}`]),
@@ -108,7 +106,8 @@ const SentenceWithLinks = ({
           ? { color: tw.color(link.color) }
           : undefined;
 
-        if (!link.url) {
+        const { url } = link;
+        if (!url) {
           return (
             <Text
               key={index}
@@ -127,7 +126,7 @@ const SentenceWithLinks = ({
             key={index}
             variant={variant}
             style={linkStyle}
-            onPress={() => Linking.openURL(link.url as string)}
+            onPress={() => void openKycLink(url)}
             accessibilityRole="link"
             testID={link.testID}
           >

@@ -1,6 +1,7 @@
 import React from 'react';
-import { AccessibilityInfo, Linking } from 'react-native';
+import { AccessibilityInfo } from 'react-native';
 import { fireEvent, waitFor } from '@testing-library/react-native';
+import { mockKycBrowser, pressKycLink } from '../../../kycLinkTestUtils';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import {
   SOCURE_PRIVACY_NOTICE_URL,
@@ -45,19 +46,19 @@ const tickSocureConsent = (screen: ReturnType<typeof renderPage>) =>
   );
 
 describe('KalshiTerms', () => {
-  let openUrlSpy: jest.SpyInstance;
+  let openSheet: ReturnType<typeof mockKycBrowser>;
   let announceSpy: jest.SpyInstance;
 
   beforeEach(() => {
-    openUrlSpy = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    openSheet = mockKycBrowser();
     announceSpy = jest
       .spyOn(AccessibilityInfo, 'announceForAccessibility')
       .mockImplementation(() => undefined);
   });
 
   afterEach(() => {
-    openUrlSpy.mockRestore();
     announceSpy.mockRestore();
+    jest.restoreAllMocks();
   });
 
   it('labels the Socure checkbox with the consent sentence', () => {
@@ -87,18 +88,20 @@ describe('KalshiTerms', () => {
     ).toHaveTextContent(/shares them with Socure/u);
   });
 
-  it('opens a Kalshi legalDocument from its row', () => {
-    const { getByTestId } = renderPage();
+  it.each(DOCUMENTS)(
+    'opens $title in-app from its row',
+    async (legalDocument) => {
+      const { getByTestId } = renderPage();
 
-    DOCUMENTS.forEach((legalDocument) => {
-      fireEvent.press(
+      await pressKycLink(
         getByTestId(
           `${KalshiTermsSelectorsIDs.DOCUMENT_LINK}-${legalDocument.key}`,
         ),
       );
-      expect(openUrlSpy).toHaveBeenLastCalledWith(legalDocument.url);
-    });
-  });
+
+      expect(openSheet).toHaveBeenCalledWith(legalDocument.url);
+    },
+  );
 
   it('keeps the button off until the Socure consent is ticked', async () => {
     const screen = renderPage();
@@ -139,24 +142,26 @@ describe('KalshiTerms', () => {
     await waitFor(() => expect(screen.onAccept).toHaveBeenCalledTimes(1));
   });
 
-  it('opens the Socure links without ticking the consent', () => {
+  it('opens the Socure links without ticking the consent', async () => {
     const { getByTestId } = renderPage();
 
-    fireEvent.press(getByTestId(KalshiTermsSelectorsIDs.SOCURE_TERMS_LINK));
-    expect(openUrlSpy).toHaveBeenLastCalledWith(SOCURE_TERMS_OF_USE_URL);
-    fireEvent.press(getByTestId(KalshiTermsSelectorsIDs.SOCURE_PRIVACY_LINK));
-    expect(openUrlSpy).toHaveBeenLastCalledWith(SOCURE_PRIVACY_NOTICE_URL);
+    await pressKycLink(getByTestId(KalshiTermsSelectorsIDs.SOCURE_TERMS_LINK));
+    expect(openSheet).toHaveBeenLastCalledWith(SOCURE_TERMS_OF_USE_URL);
+    await pressKycLink(
+      getByTestId(KalshiTermsSelectorsIDs.SOCURE_PRIVACY_LINK),
+    );
+    expect(openSheet).toHaveBeenLastCalledWith(SOCURE_PRIVACY_NOTICE_URL);
     expect(getByTestId(KalshiTermsSelectorsIDs.AGREE_BUTTON)).toBeDisabled();
   });
 
-  it('links the privacy policy from the catalog in the footer', () => {
+  it('links the privacy policy from the catalog in the footer', async () => {
     const { getByTestId } = renderPage();
 
-    fireEvent.press(
+    await pressKycLink(
       getByTestId(KalshiTermsSelectorsIDs.AGREEMENT_PRIVACY_LINK),
     );
 
-    expect(openUrlSpy).toHaveBeenLastCalledWith(
+    expect(openSheet).toHaveBeenLastCalledWith(
       'https://kalshi.example/privacy',
     );
   });
@@ -172,7 +177,7 @@ describe('KalshiTerms', () => {
     ).toBeNull();
   });
 
-  it('uses the privacy policy from the catalog when its id has another prefix', () => {
+  it('uses the privacy policy from the catalog when its id has another prefix', async () => {
     const { getByTestId } = renderPage({
       documents: [
         ...DOCUMENTS.slice(0, 2),
@@ -184,11 +189,11 @@ describe('KalshiTerms', () => {
       ],
     });
 
-    fireEvent.press(
+    await pressKycLink(
       getByTestId(KalshiTermsSelectorsIDs.AGREEMENT_PRIVACY_LINK),
     );
 
-    expect(openUrlSpy).toHaveBeenLastCalledWith(
+    expect(openSheet).toHaveBeenLastCalledWith(
       'https://kalshi.example/privacy-v1',
     );
   });

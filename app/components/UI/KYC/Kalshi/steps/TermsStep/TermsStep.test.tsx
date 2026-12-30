@@ -3,6 +3,7 @@ import { Linking } from 'react-native';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import Engine from '../../../../../../core/Engine';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
+import { mockKycBrowser, pressKycLink } from '../../../kycLinkTestUtils';
 import { trackKycEvent } from '../../../utils/trackKycEvent';
 import {
   KycPartnerTermsV2SelectorsIDs,
@@ -157,11 +158,14 @@ async function acceptKalshiTerms(screen: Screen) {
 describe('TermsStep', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     flow.submitTerms.mockResolvedValue({ id: 'kalshi_email_link' });
     kycController.state = { geoCountry: 'USA' };
     service.getGeoCountry.mockResolvedValue('USA');
     kycController.fetchSessionDisclaimers.mockResolvedValue(catalog());
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   it('shows MetaMask, partner, and Kalshi terms as three pages', async () => {
@@ -299,15 +303,22 @@ describe('TermsStep', () => {
     ]);
   });
 
-  it('links to the Kalshi documents on the last page', async () => {
+  it('keeps the last page and checked consent after dismissing the rulebook', async () => {
+    const openSheet = mockKycBrowser();
+    const openExternal = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
     const screen = render();
     await reachKalshiTerms(screen);
+    tickSocureConsent(screen);
 
-    fireEvent.press(screen.getByText('Rulebook'));
+    await pressKycLink(screen.getByText('Rulebook'));
 
-    expect(Linking.openURL).toHaveBeenCalledWith(
-      'https://kalshi.example/rulebook',
-    );
+    expect(openSheet).toHaveBeenCalledWith('https://kalshi.example/rulebook');
+    expect(openExternal).not.toHaveBeenCalled();
+    expect(screen.getByText('Step 3 of 3')).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(KalshiTermsSelectorsIDs.AGREE_BUTTON),
+    ).toBeEnabled();
+    expect(flow.submitTerms).not.toHaveBeenCalled();
   });
 
   it('sends every acceptance in one call after the last page', async () => {

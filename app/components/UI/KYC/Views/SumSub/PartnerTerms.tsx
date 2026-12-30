@@ -5,7 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Linking, ScrollView } from 'react-native';
+import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Box,
@@ -37,6 +37,7 @@ import {
 import { KycPartnerTermsSelectorsIDs } from './VerifyIdentity.testIds';
 import type { KycCatalogDisclaimerLink } from '../../hooks/useKycSessionDisclaimers';
 import { useConsentScrollGate } from '../../hooks/useConsentScrollGate';
+import { useOpenKycLink } from '../../hooks/useOpenKycLink';
 import {
   trackIdentityTerms,
   type KycIdentityTermsStatus,
@@ -71,10 +72,7 @@ const DisclaimerRow = ({
 }: {
   disclaimer: KycCatalogDisclaimerLink;
 }) => {
-  const openLink = useCallback(
-    () => Linking.openURL(disclaimer.url),
-    [disclaimer.url],
-  );
+  const openKycLink = useOpenKycLink();
 
   return (
     <ListItem
@@ -88,7 +86,7 @@ const DisclaimerRow = ({
           color={IconColor.IconAlternative}
         />
       }
-      onPress={openLink}
+      onPress={() => void openKycLink(disclaimer.url)}
       accessibilityRole="link"
       testID={`${KycPartnerTermsSelectorsIDs.DISCLAIMER_LINK}-${disclaimer.id}`}
     />

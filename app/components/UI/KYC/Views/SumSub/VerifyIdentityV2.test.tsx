@@ -1,6 +1,6 @@
 import React from 'react';
-import { Linking } from 'react-native';
 import { fireEvent } from '@testing-library/react-native';
+import { mockKycBrowser, pressKycLink } from '../../kycLinkTestUtils';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import KycVerifyIdentityV2 from './VerifyIdentityV2';
 import { KycVerifyIdentityV2SelectorsIDs } from './VerifyIdentityV2.testIds';
@@ -150,37 +150,33 @@ describe('KycVerifyIdentityV2', () => {
     );
   });
 
-  it('opens the MetaMask legal URLs from the agreement links', () => {
-    const openUrlSpy = jest
-      .spyOn(Linking, 'openURL')
-      .mockResolvedValue(undefined);
+  it('opens the MetaMask legal URLs from the agreement links', async () => {
+    const openSheet = mockKycBrowser();
     const { getByTestId } = renderScreen();
 
-    fireEvent.press(
+    await pressKycLink(
       getByTestId(KycVerifyIdentityV2SelectorsIDs.METAMASK_TERMS_LINK),
     );
-    fireEvent.press(
+    await pressKycLink(
       getByTestId(KycVerifyIdentityV2SelectorsIDs.METAMASK_PRIVACY_POLICY_LINK),
     );
 
-    expect(openUrlSpy.mock.calls).toEqual([
+    expect(openSheet.mock.calls).toEqual([
       [METAMASK_TERMS_URL],
       [METAMASK_PRIVACY_POLICY_URL],
     ]);
   });
 
-  it('opens identity verification help from the inline Learn more link', () => {
-    const openUrlSpy = jest
-      .spyOn(Linking, 'openURL')
-      .mockResolvedValue(undefined);
+  it('opens identity verification help from the inline Learn more link', async () => {
+    const openSheet = mockKycBrowser();
     const { getByTestId } = renderScreen();
 
-    fireEvent.press(
+    await pressKycLink(
       getByTestId(KycVerifyIdentityV2SelectorsIDs.LEARN_MORE_LINK),
     );
 
-    expect(openUrlSpy).toHaveBeenCalledWith(
-      'https://support.metamask.io/trade/identity-verification',
+    expect(openSheet).toHaveBeenCalledWith(
+      'https://support.metamask.com/trade/identity-verification',
     );
   });
 
