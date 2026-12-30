@@ -18,8 +18,9 @@ setup_permissions(['Bluetooth', 'Camera', 'Microphone'])
 # Ensures that versions from Gemfile is respected
 ensure_bundler!
 
-# Release-Internal is the side-by-side MetaMask Internal app (MetaMask-Internal scheme); Pods must build it as Release
-project 'MetaMask', 'Debug' => :debug, 'Release' => :release, 'Release-Internal' => :release
+# Debug-Internal and Release-Internal are the side-by-side MetaMask Internal app (MetaMask-Internal scheme); Pods must
+# build them as Debug and Release respectively
+project 'MetaMask', 'Debug' => :debug, 'Release' => :release, 'Debug-Internal' => :debug, 'Release-Internal' => :release
 
 install! 'cocoapods',
   :deterministic_uuids => false
