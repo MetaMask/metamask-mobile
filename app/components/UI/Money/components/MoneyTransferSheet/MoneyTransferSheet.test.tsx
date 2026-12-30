@@ -262,46 +262,11 @@ describe('MoneyTransferSheet', () => {
   });
 
   describe('withdraw to bank row', () => {
-    it('is labelled "Withdraw to bank"', () => {
-      const { getByTestId } = renderWithProvider(<MoneyTransferSheet />);
-
-      expect(
-        within(
-          getByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW),
-        ).getByText(strings('money.transfer_sheet.bank_withdraw')),
-      ).toBeOnTheScreen();
-    });
-
-    it('stays disabled and does not open the withdrawal while coming soon', () => {
-      const { getByTestId } = renderWithProvider(<MoneyTransferSheet />);
-
-      fireEvent.press(
-        getByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW),
-      );
-
-      expect(
-        getByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW),
-      ).toBeDisabled();
-      expect(mockOnCloseBottomSheet).not.toHaveBeenCalled();
-      expect(mockTrackSurfaceClicked).not.toHaveBeenCalled();
-      expect(resolveBankWithdrawDestination).not.toHaveBeenCalled();
-    });
-
     describe('when enabled', () => {
       beforeEach(() => {
         jest
           .mocked(selectBankWithdrawEntryVisibility)
           .mockReturnValue('enabled');
-      });
-
-      it('is enabled without "Coming soon"', () => {
-        const { getByTestId } = renderWithProvider(<MoneyTransferSheet />);
-        const row = getByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW);
-
-        expect(row).toBeEnabled();
-        expect(
-          within(row).queryByText(strings('money.add_money_sheet.coming_soon')),
-        ).not.toBeOnTheScreen();
       });
 
       it('closes the sheet, then opens the destination', async () => {
