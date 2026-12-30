@@ -8,7 +8,7 @@ import {
 } from '../types';
 import { SUPPORTED_ASSET_NETWORKS } from '../constants';
 import {
-  MONEY_ACCOUNT_DELEGATION_TOKEN_KEY,
+  isMoneyAccountVaultSymbol,
   MONEY_ACCOUNT_DISPLAY_SYMBOL,
 } from './vedaToken';
 
@@ -105,9 +105,7 @@ export function buildDelegationTokenList({
         continue;
       }
 
-      const isVedaEntry = tokenKey === MONEY_ACCOUNT_DELEGATION_TOKEN_KEY;
-
-      if (isVedaEntry) {
+      if (isMoneyAccountVaultSymbol(tokenKey)) {
         tokens.push({
           address: tokenConfig.address,
           symbol: tokenConfig.symbol,

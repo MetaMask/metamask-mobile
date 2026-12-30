@@ -61,6 +61,7 @@ import {
 } from '../../../../../selectors/cardController';
 import { selectPrimaryMoneyAccount } from '../../../../../selectors/moneyAccountController';
 import { isMoneyAccountEntry } from '../../util/isMoneyAccountEntry';
+import { isMoneyAccountVaultSymbol } from '../../util/vedaToken';
 import useRegistrationSettings from '../../hooks/useRegistrationSettings';
 import {
   getCardSupportEmail,
@@ -838,6 +839,13 @@ const CardHome = () => {
         asset.status === FundingAssetStatus.Active ||
         asset.status === FundingAssetStatus.Limited;
       if (!isDelegated) return false;
+
+      // The other vault token of this Money Account goes with it.
+      const isSameMoneyAccount =
+        asset.walletAddress?.toLowerCase() ===
+          primary?.walletAddress?.toLowerCase() &&
+        isMoneyAccountVaultSymbol(asset.symbol);
+      if (isSameMoneyAccount) return false;
 
       return (
         asset.address !== primary?.address ||

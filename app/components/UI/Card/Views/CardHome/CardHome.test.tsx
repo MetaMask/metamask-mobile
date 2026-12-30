@@ -2301,6 +2301,53 @@ describe('CardHome Component', () => {
       });
     });
 
+    it('skips the other vault token of the same Money Account when naming the fallback', () => {
+      const walletAddress = '0xabc';
+      const standardVaultToken = {
+        ...moneyAccountPriorityToken,
+        walletAddress,
+      };
+      const premiumVaultToken = {
+        ...mockPriorityToken,
+        address: '',
+        symbol: 'PVMUSD',
+        name: 'pvmUSD',
+        caipChainId: 'eip155:143',
+        walletAddress,
+        fundingStatus: FundingStatus.Enabled,
+      };
+      const usdtToken = {
+        ...mockPriorityToken,
+        address: '0x456',
+        symbol: 'USDT',
+        name: 'Tether USD',
+        walletAddress,
+        fundingStatus: FundingStatus.Enabled,
+      };
+      setupMockSelectors({
+        isAuthenticated: true,
+        primaryMoneyAccount: { address: walletAddress },
+      });
+      setupLoadCardDataMock({
+        priorityToken: standardVaultToken,
+        allTokens: [standardVaultToken, premiumVaultToken, usdtToken],
+      });
+      render();
+      mockNavigate.mockClear();
+
+      fireEvent.press(
+        screen.getByTestId(CardHomeSelectors.UNLINK_MONEY_ACCOUNT_ITEM),
+      );
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.CARD.MODALS.ID, {
+        screen: Routes.CARD.MODALS.UNLINK_MONEY_ACCOUNT,
+        params: {
+          fundingSource: 'USDT',
+          entrypoint: CardEntryPoint.CARD_HOME_UNLINK_MONEY_ACCOUNT,
+        },
+      });
+    });
+
     it('navigates to MoneyAddMoneySheet and skips switchToFundingAccountIfNeeded when add funds is pressed', async () => {
       setupLoadCardDataMock({
         priorityToken: moneyAccountPriorityToken,

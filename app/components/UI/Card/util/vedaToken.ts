@@ -8,6 +8,8 @@ export const MONEY_ACCOUNT_DELEGATION_CAIP_CHAIN_ID =
 
 export const MONEY_ACCOUNT_DELEGATION_TOKEN_KEY = 'veda';
 
+export const MONEY_ACCOUNT_PREMIUM_DELEGATION_TOKEN_KEY = 'pvmusd';
+
 export const MONEY_ACCOUNT_DISPLAY_SYMBOL = 'mUSD';
 
 export interface VedaTokenConfig {
@@ -15,6 +17,11 @@ export interface VedaTokenConfig {
   address: string;
   decimals: number;
   delegationContract?: string;
+}
+
+export interface PremiumVaultTokenConfig {
+  caipChainId: CaipChainId;
+  address: string;
 }
 
 const parseEvmCaipChainId = (chainId: string): CaipChainId => {
@@ -113,6 +120,44 @@ export const isVedaToken = (
     token.address?.toLowerCase() === target ||
     token.stagingTokenAddress?.toLowerCase() === target ||
     token.symbol?.toLowerCase() === MONEY_ACCOUNT_DELEGATION_TOKEN_KEY
+  );
+};
+
+/**
+ * True for the premium vault share token. Baanx reports the token by currency
+ * and leaves its address empty when the card feature flag does not list it, so
+ * the symbol counts on the Money Account chain.
+ */
+export const isPremiumVaultToken = (
+  token: {
+    address?: string | null;
+    stagingTokenAddress?: string | null;
+    caipChainId?: CaipChainId | string | null;
+    symbol?: string | null;
+  },
+  premiumConfig?: PremiumVaultTokenConfig | null,
+): boolean => {
+  if (
+    token.caipChainId === MONEY_ACCOUNT_DELEGATION_CAIP_CHAIN_ID &&
+    token.symbol?.toLowerCase() === MONEY_ACCOUNT_PREMIUM_DELEGATION_TOKEN_KEY
+  ) {
+    return true;
+  }
+  if (!premiumConfig || token.caipChainId !== premiumConfig.caipChainId) {
+    return false;
+  }
+  const target = premiumConfig.address.toLowerCase();
+  return (
+    token.address?.toLowerCase() === target ||
+    token.stagingTokenAddress?.toLowerCase() === target
+  );
+};
+
+export const isMoneyAccountVaultSymbol = (symbol?: string | null): boolean => {
+  const normalized = symbol?.toLowerCase();
+  return (
+    normalized === MONEY_ACCOUNT_DELEGATION_TOKEN_KEY ||
+    normalized === MONEY_ACCOUNT_PREMIUM_DELEGATION_TOKEN_KEY
   );
 };
 

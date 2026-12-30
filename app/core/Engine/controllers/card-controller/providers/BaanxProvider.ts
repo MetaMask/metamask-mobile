@@ -83,6 +83,7 @@ import {
   type CardTransactionPage,
 } from '../provider-types';
 import { decodeCardCursor, encodeCardCursor } from '../utils/transactionCursor';
+import { reorderAssets } from '../utils/assetPriority';
 import { resolveMoneyAccountCardToken } from '../utils/moneyAccountCardToken';
 import {
   reorderFundedVaultPriority,
@@ -902,15 +903,9 @@ export class BaanxProvider implements ICardProvider {
 
     const sorted = [...assetsWithIds].sort((a, b) => a.priority - b.priority);
 
-    let nextPriority = 2;
-    const wallets = sorted.map((a) => ({
+    const wallets = reorderAssets(asset, sorted).map((a) => ({
       id: a.externalId as number,
-      priority:
-        a.walletAddress === asset.walletAddress &&
-        a.symbol.toLowerCase() === asset.symbol.toLowerCase() &&
-        a.chainId === asset.chainId
-          ? 1
-          : nextPriority++,
+      priority: a.priority,
     }));
 
     await this.service.put('/v1/wallet/external/priority', { wallets }, tokens);

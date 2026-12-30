@@ -5,6 +5,7 @@ import useGetDelegationSettings from './useGetDelegationSettings';
 import { CardFundingToken, DelegationSettingsResponse } from '../types';
 import { selectIsCardAuthenticated } from '../../../../selectors/cardController';
 import { buildDelegationTokenList } from '../util/buildTokenList';
+import { collapseMoneyAccountEntries } from '../util/collapseMoneyAccountEntries';
 
 interface UseSpendingLimitDataReturn {
   availableTokens: CardFundingToken[];
@@ -32,17 +33,19 @@ const useSpendingLimitData = (): UseSpendingLimitDataReturn => {
 
   const availableTokens = useMemo<CardFundingToken[]>(
     () =>
-      buildDelegationTokenList({
-        delegationSettings,
-        getSupportedTokensByChainId: sdk
-          ? (chainId) =>
-              sdk.getSupportedTokensByChainId(chainId) as {
-                address?: string;
-                symbol?: string;
-                name?: string;
-              }[]
-          : () => [],
-      }),
+      collapseMoneyAccountEntries(
+        buildDelegationTokenList({
+          delegationSettings,
+          getSupportedTokensByChainId: sdk
+            ? (chainId) =>
+                sdk.getSupportedTokensByChainId(chainId) as {
+                  address?: string;
+                  symbol?: string;
+                  name?: string;
+                }[]
+            : () => [],
+        }),
+      ),
     [sdk, delegationSettings],
   );
 

@@ -5,9 +5,11 @@ import {
 } from '../../../../../components/UI/Card/types';
 import {
   getVedaTokenConfig,
+  isPremiumVaultToken,
   isVedaToken,
   MONEY_ACCOUNT_DELEGATION_TOKEN_KEY,
   MONEY_ACCOUNT_DISPLAY_SYMBOL,
+  type PremiumVaultTokenConfig,
   type VedaTokenConfig,
 } from '../../../../../components/UI/Card/util/vedaToken';
 
@@ -52,10 +54,7 @@ interface MoneyAccountDelegatedForCardParams {
   fundingTokens: CardFundingToken[];
   moneyAccountAddress?: string | null;
   vedaConfig: VedaTokenConfig | null;
-  /** pvmUSD address from the premium vault config. */
-  premiumTokenAddress?: string | null;
-  /** Chain of that premium vault, as a CAIP id such as `eip155:143`. */
-  premiumCaipChainId?: string | null;
+  premiumConfig?: PremiumVaultTokenConfig | null;
 }
 
 const sameAddress = (
@@ -64,40 +63,23 @@ const sameAddress = (
 ): boolean =>
   Boolean(left && right && left.toLowerCase() === right.toLowerCase());
 
-const isPremiumVaultToken = (
-  token: {
-    address?: string | null;
-    stagingTokenAddress?: string | null;
-    caipChainId?: string | null;
-  },
-  premiumTokenAddress: string | null | undefined,
-  premiumCaipChainId: string | null | undefined,
-): boolean =>
-  Boolean(premiumCaipChainId) &&
-  token.caipChainId === premiumCaipChainId &&
-  (sameAddress(token.address, premiumTokenAddress) ||
-    sameAddress(token.stagingTokenAddress, premiumTokenAddress));
-
 const isApprovedForMoneyAccount = (
   token: CardFundingToken,
   moneyAccountAddress: string,
   vedaConfig: VedaTokenConfig | null,
-  premiumTokenAddress: string | null | undefined,
-  premiumCaipChainId: string | null | undefined,
+  premiumConfig: PremiumVaultTokenConfig | null | undefined,
 ): boolean =>
   token.walletAddress?.toLowerCase() === moneyAccountAddress.toLowerCase() &&
   token.fundingStatus !== FundingStatus.NotEnabled &&
-  (isVedaToken(token, vedaConfig) ||
-    isPremiumVaultToken(token, premiumTokenAddress, premiumCaipChainId));
+  (isVedaToken(token, vedaConfig) || isPremiumVaultToken(token, premiumConfig));
 
 export const isMoneyAccountDelegatedForCard = ({
   fundingTokens,
   moneyAccountAddress,
   vedaConfig,
-  premiumTokenAddress,
-  premiumCaipChainId,
+  premiumConfig,
 }: MoneyAccountDelegatedForCardParams): boolean => {
-  if (!moneyAccountAddress || (!vedaConfig && !premiumTokenAddress)) {
+  if (!moneyAccountAddress || (!vedaConfig && !premiumConfig)) {
     return false;
   }
   return fundingTokens.some((token) =>
@@ -105,8 +87,7 @@ export const isMoneyAccountDelegatedForCard = ({
       token,
       moneyAccountAddress,
       vedaConfig,
-      premiumTokenAddress,
-      premiumCaipChainId,
+      premiumConfig,
     ),
   );
 };
@@ -115,49 +96,34 @@ export const areBothMoneyAccountVaultsApproved = ({
   fundingTokens,
   moneyAccountAddress,
   vedaConfig,
-  premiumTokenAddress,
-  premiumCaipChainId,
+  premiumConfig,
 }: MoneyAccountDelegatedForCardParams): boolean => {
-  if (
-    !moneyAccountAddress ||
-    !vedaConfig?.address ||
-    !premiumTokenAddress ||
-    !premiumCaipChainId
-  ) {
+  if (!moneyAccountAddress || !vedaConfig || !premiumConfig) {
     return false;
   }
-  const approved = (tokenAddress: string, caipChainId: string): boolean =>
-    fundingTokens.some(
-      (token) =>
-        token.walletAddress?.toLowerCase() ===
-          moneyAccountAddress.toLowerCase() &&
-        token.fundingStatus !== FundingStatus.NotEnabled &&
-        token.caipChainId === caipChainId &&
-        (sameAddress(token.address, tokenAddress) ||
-          sameAddress(token.stagingTokenAddress, tokenAddress) ||
-          (sameAddress(tokenAddress, vedaConfig.address) &&
-            isVedaToken(token, vedaConfig))),
-    );
+  const approved = fundingTokens.filter(
+    (token) =>
+      sameAddress(token.walletAddress, moneyAccountAddress) &&
+      token.fundingStatus !== FundingStatus.NotEnabled,
+  );
   return (
-    approved(vedaConfig.address, vedaConfig.caipChainId) &&
-    approved(premiumTokenAddress, premiumCaipChainId)
+    approved.some((token) => isVedaToken(token, vedaConfig)) &&
+    approved.some((token) => isPremiumVaultToken(token, premiumConfig))
   );
 };
 
 export const isAnyMoneyAccountDelegatedForCard = ({
   fundingTokens,
   vedaConfig,
-  premiumTokenAddress,
-  premiumCaipChainId,
+  premiumConfig,
 }: {
   fundingTokens: CardFundingToken[];
   vedaConfig: VedaTokenConfig | null;
-  premiumTokenAddress?: string | null;
-  premiumCaipChainId?: string | null;
+  premiumConfig?: PremiumVaultTokenConfig | null;
 }): boolean =>
   fundingTokens.some(
     (token) =>
       token.fundingStatus !== FundingStatus.NotEnabled &&
       (isVedaToken(token, vedaConfig) ||
-        isPremiumVaultToken(token, premiumTokenAddress, premiumCaipChainId)),
+        isPremiumVaultToken(token, premiumConfig)),
   );

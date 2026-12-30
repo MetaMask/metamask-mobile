@@ -81,6 +81,42 @@ describe('reorderAssets', () => {
   });
 });
 
+describe('reorderAssets with both Money Account vault tokens', () => {
+  const onMonad = (symbol: string, priority: number, walletAddress = '0xma') =>
+    makeAsset({ symbol, priority, walletAddress, chainId: 'eip155:143' });
+  const usdc = makeAsset({ walletAddress: '0xeoa', priority: 1 });
+  const order = (assets: CardFundingAsset[]) =>
+    assets.map(({ symbol, priority }) => `${symbol}:${priority}`);
+
+  it('puts the other vault token right behind the selected one', () => {
+    const premium = onMonad('PVMUSD', 2);
+    const standard = onMonad('VEDA', 4);
+    const other = { ...usdc, symbol: 'USDT', priority: 3 };
+
+    const result = reorderAssets(premium, [usdc, premium, other, standard]);
+
+    expect(order(result)).toEqual(['PVMUSD:1', 'VEDA:2', 'USDC:3', 'USDT:4']);
+  });
+
+  it('keeps the vault tokens in order when another token is selected', () => {
+    const premium = onMonad('PVMUSD', 1);
+    const standard = onMonad('VEDA', 2);
+
+    const result = reorderAssets(usdc, [premium, standard, usdc]);
+
+    expect(order(result)).toEqual(['USDC:1', 'PVMUSD:2', 'VEDA:3']);
+  });
+
+  it('does not pull forward a vault token of another Money Account', () => {
+    const premium = onMonad('PVMUSD', 2);
+    const otherAccount = onMonad('VEDA', 3, '0xother');
+
+    const result = reorderAssets(premium, [usdc, premium, otherAccount]);
+
+    expect(order(result)).toEqual(['PVMUSD:1', 'USDC:2', 'VEDA:3']);
+  });
+});
+
 describe('pickPrimaryFromReordered', () => {
   it('returns null when there are no assets', () => {
     expect(pickPrimaryFromReordered([])).toBeNull();
