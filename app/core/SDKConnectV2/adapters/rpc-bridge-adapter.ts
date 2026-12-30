@@ -177,6 +177,12 @@ export class RPCBridgeAdapter
               AppConstants.MM_SDK.UNKNOWN_PARAM,
             remote_session_id:
               this.connInfo.metadata.analytics?.remote_session_id ?? '',
+            ...(this.connInfo.metadata.analytics?.connection_session_id
+              ? {
+                  connection_session_id:
+                    this.connInfo.metadata.analytics.connection_session_id,
+                }
+              : {}),
           },
         }),
       isMainFrame: true,

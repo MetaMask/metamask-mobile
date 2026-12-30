@@ -158,6 +158,12 @@ export function isConnectionRequest(data: unknown): data is ConnectionRequest {
       !isUUID(metadata.analytics.remote_session_id)
     ) {
       delete (metadata as unknown as Record<string, unknown>).analytics;
+    } else if (
+      metadata.analytics.connection_session_id !== undefined &&
+      (typeof metadata.analytics.connection_session_id !== 'string' ||
+        !isUUID(metadata.analytics.connection_session_id))
+    ) {
+      delete metadata.analytics.connection_session_id;
     }
   }
 

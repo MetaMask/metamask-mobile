@@ -16,34 +16,7 @@ import { IHostApplicationAdapter } from '../types/host-application-adapter';
 import { errorCodes, providerErrors } from '@metamask/rpc-errors';
 import Engine from '../../Engine';
 import NavigationService from '../../NavigationService';
-
-/**
- * Known user-rejection error codes across ecosystems.
- * - 4001: EVM standard (EIP-1193)
- * - 5000: Solana wallet standard (user rejected)
- */
-const REJECTION_CODES: ReadonlySet<number> = new Set([
-  errorCodes.provider.userRejectedRequest, // 4001
-  5000, // Solana wallet-standard user rejection
-]);
-
-/**
- * Message patterns that indicate a user rejection even when the original
- * error code has been lost. The SnapKeyring strips the 4001 code from
- * approval rejections and re-throws a plain Error, which serializeError
- * then wraps with the fallback code -32603. We match on the message to
- * recover the user-rejection intent.
- */
-const REJECTION_MESSAGE_PATTERNS: readonly string[] = [
-  'request rejected by user or snap',
-  'user rejected',
-];
-
-const isRejectionMessage = (message: unknown): boolean => {
-  if (typeof message !== 'string') return false;
-  const lower = message.toLowerCase();
-  return REJECTION_MESSAGE_PATTERNS.some((pattern) => lower.includes(pattern));
-};
+import { isRejectionMessage } from './user-rejection';
 
 /**
  * Standard JSON-RPC internal error range: -32603, and server errors -32000 to -32099.
@@ -217,7 +190,8 @@ export class Connection {
             });
 
             if (
-              REJECTION_CODES.has(errCode) ||
+              errCode === errorCodes.provider.userRejectedRequest ||
+              errCode === 5000 ||
               isRejectionMessage(errMessage)
             ) {
               this.hostApp.showConfirmationRejectionError(this.info);
