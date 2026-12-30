@@ -11,6 +11,7 @@ import type {
 } from '../../../types';
 import {
   createMarketLayoutProjection,
+  getFirstProjectedMarket,
   refreshMarketLayoutProjection,
   type MarketLayoutCard,
   type MarketLayoutProjection,
@@ -107,12 +108,12 @@ interface DescribedProjection {
       }[];
     }[];
   }[];
-  remainingMarkets: string[];
+  remainingCards: DescribedCard[];
 }
 
 const describeProjection = ({
   tabs,
-  remainingMarkets,
+  remainingCards,
 }: MarketLayoutProjection): DescribedProjection => ({
   tabs: tabs.map((tab) => ({
     key: tab.key,
@@ -125,7 +126,7 @@ const describeProjection = ({
       })),
     })),
   })),
-  remainingMarkets: remainingMarkets.map(({ id }) => id),
+  remainingCards: remainingCards.map(describeCard),
 });
 
 const sectionsOf = (
@@ -234,7 +235,7 @@ describe('createMarketLayoutProjection', () => {
           ],
         },
       ],
-      remainingMarkets: [],
+      remainingCards: [],
     });
   });
 
@@ -477,7 +478,7 @@ describe('createMarketLayoutProjection', () => {
       createMarketLayoutProjection(markets),
     );
 
-    expect(projection.remainingMarkets).toEqual([]);
+    expect(projection.remainingCards).toEqual([]);
     expect(projection.tabs[0].sections[0].periods).toEqual([
       {
         key: 'first_half',
@@ -492,7 +493,7 @@ describe('createMarketLayoutProjection', () => {
     ]);
   });
 
-  it('returns Markets without layout in response order and leaves them out of tabs', () => {
+  it('projects Markets without layout into remainingCards and leaves them out of tabs', () => {
     const markets = [
       createMarket('flat-1'),
       composedGame.markets[0],
@@ -504,7 +505,10 @@ describe('createMarketLayoutProjection', () => {
       createMarketLayoutProjection(markets),
     );
 
-    expect(projection.remainingMarkets).toEqual(['flat-1', 'flat-2']);
+    expect(projection.remainingCards).toEqual([
+      { type: 'standard', key: 'market:flat-1', markets: ['flat-1'] },
+      { type: 'standard', key: 'market:flat-2', markets: ['flat-2'] },
+    ]);
     expect(projection.tabs[0].sections[0].periods[0].cards).toEqual([
       expect.objectContaining({
         markets: [composedGame.markets[0].id, composedGame.markets[1].id],
@@ -517,8 +521,163 @@ describe('createMarketLayoutProjection', () => {
 
     expect(createMarketLayoutProjection(markets)).toEqual({
       tabs: [],
-      remainingMarkets: markets,
+      remainingCards: [
+        { type: 'standard', key: 'market:flat', market: markets[0] },
+      ],
     });
+  });
+
+  it('groups total and spread Markets without layout in position, ordered by display order', () => {
+    const markets = [
+      createMarket('moneyline'),
+      createMarket('spread-high', {
+        group: line('spreads', PREDICT_MARKET_TYPES.SPREAD, 2.5, 1),
+      }),
+      createMarket('total-high', {
+        group: line('totals', PREDICT_MARKET_TYPES.TOTAL, 220.5, 1),
+      }),
+      createMarket('spread-low', {
+        group: line('spreads', PREDICT_MARKET_TYPES.SPREAD, 1.5, 0),
+      }),
+      createMarket('total-low', {
+        group: line('totals', PREDICT_MARKET_TYPES.TOTAL, 218.5, 0),
+      }),
+      createMarket('after-standard'),
+    ];
+
+    expect(
+      describeProjection(createMarketLayoutProjection(markets)).remainingCards,
+    ).toEqual([
+      { type: 'standard', key: 'market:moneyline', markets: ['moneyline'] },
+      {
+        type: 'marketSelector',
+        key: 'spreads',
+        marketType: PREDICT_MARKET_TYPES.SPREAD,
+        markets: ['spread-low', 'spread-high'],
+      },
+      {
+        type: 'marketSelector',
+        key: 'totals',
+        marketType: PREDICT_MARKET_TYPES.TOTAL,
+        markets: ['total-low', 'total-high'],
+      },
+      {
+        type: 'standard',
+        key: 'market:after-standard',
+        markets: ['after-standard'],
+      },
+    ]);
+  });
+
+  it('keeps distinct spread group keys in separate remaining cards and preserves response order without display order', () => {
+    const markets = [
+      createMarket('spread-home-high', {
+        group: line('home-spreads', PREDICT_MARKET_TYPES.SPREAD, 2.5),
+      }),
+      createMarket('spread-away-high', {
+        group: line('away-spreads', PREDICT_MARKET_TYPES.SPREAD, 2.5),
+      }),
+      createMarket('spread-home-low', {
+        group: line('home-spreads', PREDICT_MARKET_TYPES.SPREAD, 1.5),
+      }),
+      createMarket('spread-away-low', {
+        group: line('away-spreads', PREDICT_MARKET_TYPES.SPREAD, 1.5),
+      }),
+    ];
+
+    expect(
+      describeProjection(createMarketLayoutProjection(markets)).remainingCards,
+    ).toEqual([
+      {
+        type: 'marketSelector',
+        key: 'home-spreads',
+        marketType: PREDICT_MARKET_TYPES.SPREAD,
+        markets: ['spread-home-high', 'spread-home-low'],
+      },
+      {
+        type: 'marketSelector',
+        key: 'away-spreads',
+        marketType: PREDICT_MARKET_TYPES.SPREAD,
+        markets: ['spread-away-high', 'spread-away-low'],
+      },
+    ]);
+  });
+
+  it('orders unlaid-out spread Markets by backend display order and allows matching magnitudes', () => {
+    const markets = [
+      createMarket('spread-home-high', {
+        group: line('spreads', PREDICT_MARKET_TYPES.SPREAD, 2.5, 0),
+      }),
+      createMarket('spread-away-high', {
+        group: line('spreads', PREDICT_MARKET_TYPES.SPREAD, -2.5, 3),
+      }),
+      createMarket('spread-home-low', {
+        group: line('spreads', PREDICT_MARKET_TYPES.SPREAD, 1.5, 1),
+      }),
+      createMarket('spread-away-low', {
+        group: line('spreads', PREDICT_MARKET_TYPES.SPREAD, -1.5, 2),
+      }),
+      createMarket('spread-dup-mag', {
+        group: line('spreads', PREDICT_MARKET_TYPES.SPREAD, 2.5, 4),
+      }),
+    ];
+
+    expect(
+      describeProjection(createMarketLayoutProjection(markets)).remainingCards,
+    ).toEqual([
+      {
+        type: 'marketSelector',
+        key: 'spreads',
+        marketType: PREDICT_MARKET_TYPES.SPREAD,
+        markets: [
+          'spread-home-high',
+          'spread-home-low',
+          'spread-away-low',
+          'spread-away-high',
+          'spread-dup-mag',
+        ],
+      },
+    ]);
+  });
+
+  it('keeps unsupported unlaid-out groups, whitespace keys, mixed types, and duplicate total lines as standard cards', () => {
+    const markets = [
+      createMarket('future', {
+        group: { key: 'future', groupType: 'futureGroup' },
+      }),
+      createMarket('unlaid-choice', { group: choice('choices', 0) }),
+      createMarket('unlaid-threshold', {
+        group: line('thresholds', PREDICT_MARKET_TYPES.THRESHOLD, 10, 0),
+      }),
+      createMarket('unlaid-team-total', {
+        group: line('team-totals', PREDICT_MARKET_TYPES.TEAM_TOTAL, 21.5, 0),
+      }),
+      createMarket('blank-key', {
+        group: line('   ', PREDICT_MARKET_TYPES.TOTAL, 44.5, 0),
+      }),
+      createMarket('mixed-total', {
+        group: line('mixed', PREDICT_MARKET_TYPES.TOTAL, 44.5, 0),
+      }),
+      createMarket('mixed-spread', {
+        group: line('mixed', PREDICT_MARKET_TYPES.SPREAD, 3.5, 1),
+      }),
+      createMarket('duplicate', {
+        group: line('bad', PREDICT_MARKET_TYPES.TOTAL, 1, 0),
+      }),
+      createMarket('duplicate-again', {
+        group: line('bad', PREDICT_MARKET_TYPES.TOTAL, 1, 1),
+      }),
+    ];
+
+    expect(
+      describeProjection(createMarketLayoutProjection(markets)).remainingCards,
+    ).toEqual(
+      markets.map(({ id }) => ({
+        type: 'standard',
+        key: `market:${id}`,
+        markets: [id],
+      })),
+    );
   });
 
   it('orders tabs, sections and periods by order, then first appearance', () => {
@@ -710,17 +869,124 @@ describe('refreshMarketLayoutProjection', () => {
     expect(refreshed.tabs[0].sections[1]).toBe(projection.tabs[0].sections[1]);
   });
 
-  it('rebuilds when a Market changes group', () => {
-    const layout = layoutOf('props', 0);
+  it('keeps an untouched remaining card and matches a full rebuild after a quote', () => {
     const markets = [
+      createMarket('standard'),
+      createMarket('total-high', {
+        group: line('totals', PREDICT_MARKET_TYPES.TOTAL, 220.5, 1),
+      }),
+      createMarket('total-low', {
+        group: line('totals', PREDICT_MARKET_TYPES.TOTAL, 218.5, 0),
+      }),
+    ];
+    const projection = createMarketLayoutProjection(markets);
+    const nextMarkets = [markets[0], retick(markets[1]), markets[2]];
+    const refreshed = refreshMarketLayoutProjection(
+      markets,
+      projection,
+      nextMarkets,
+    );
+
+    expect(refreshed).toEqual(createMarketLayoutProjection(nextMarkets));
+    expect(refreshed.remainingCards[0]).toBe(projection.remainingCards[0]);
+    expect(refreshed.remainingCards[1]).not.toBe(projection.remainingCards[1]);
+    expect(refreshed.remainingCards[1]).toMatchObject({
+      markets: [markets[2], nextMarkets[1]],
+    });
+  });
+
+  it('keeps tabs or remainingCards identical when only the other side receives a quote', () => {
+    const markets = [
+      createMarket('laid-out', { layout: layoutOf('spread', 0, FULL_GAME) }),
+      createMarket('flat'),
+    ];
+    const projection = createMarketLayoutProjection(markets);
+
+    const flatQuoted = refreshMarketLayoutProjection(markets, projection, [
+      markets[0],
+      retick(markets[1]),
+    ]);
+    expect(flatQuoted.tabs).toBe(projection.tabs);
+    expect(flatQuoted.remainingCards).not.toBe(projection.remainingCards);
+
+    const layoutQuoted = refreshMarketLayoutProjection(markets, projection, [
+      retick(markets[0]),
+      markets[1],
+    ]);
+    expect(layoutQuoted.tabs).not.toBe(projection.tabs);
+    expect(layoutQuoted.remainingCards).toBe(projection.remainingCards);
+  });
+
+  it('rebuilds when a laid-out or remaining Market changes group', () => {
+    const layout = layoutOf('props', 0);
+    const laidOut = [
       createMarket('a', { group: choice('a', 0), layout }),
       createMarket('b', { group: choice('a', 1), layout }),
     ];
-    const projection = createMarketLayoutProjection(markets);
-    const nextMarkets = [markets[0], { ...markets[1], group: choice('b', 0) }];
+    const laidOutProjection = createMarketLayoutProjection(laidOut);
+    const nextLaidOut = [laidOut[0], { ...laidOut[1], group: choice('b', 0) }];
 
     expect(
-      refreshMarketLayoutProjection(markets, projection, nextMarkets),
-    ).toEqual(createMarketLayoutProjection(nextMarkets));
+      refreshMarketLayoutProjection(laidOut, laidOutProjection, nextLaidOut),
+    ).toEqual(createMarketLayoutProjection(nextLaidOut));
+
+    const flat = [
+      createMarket('total-low', {
+        group: line('totals', PREDICT_MARKET_TYPES.TOTAL, 218.5, 0),
+      }),
+      createMarket('total-high', {
+        group: line('totals', PREDICT_MARKET_TYPES.TOTAL, 220.5, 1),
+      }),
+    ];
+    const flatProjection = createMarketLayoutProjection(flat);
+    const nextFlat = [
+      flat[0],
+      createMarket('total-high', {
+        group: line('totals', PREDICT_MARKET_TYPES.TOTAL, 230, 1),
+      }),
+    ];
+    const refreshedFlat = refreshMarketLayoutProjection(
+      flat,
+      flatProjection,
+      nextFlat,
+    );
+
+    expect(refreshedFlat).toEqual(createMarketLayoutProjection(nextFlat));
+    expect(refreshedFlat).not.toBe(flatProjection);
+  });
+});
+
+describe('getFirstProjectedMarket', () => {
+  it('returns undefined when there are no Markets', () => {
+    expect(getFirstProjectedMarket([])).toBeUndefined();
+  });
+
+  it('returns the sole Market directly', () => {
+    const market = createMarket('only');
+
+    expect(getFirstProjectedMarket([market])).toBe(market);
+  });
+
+  it('returns the first Market of the first layout tab when layout is present', () => {
+    const markets = [
+      createMarket('flat'),
+      createMarket('second-section', { layout: layoutOf('spread', 1) }),
+      createMarket('first-section', { layout: layoutOf('moneyline', 0) }),
+    ];
+
+    expect(getFirstProjectedMarket(markets)?.id).toBe('first-section');
+  });
+
+  it('returns the first ordered Market of the first remaining group when no Market has layout', () => {
+    const markets = [
+      createMarket('total-high', {
+        group: line('totals', PREDICT_MARKET_TYPES.TOTAL, 220.5, 1),
+      }),
+      createMarket('total-low', {
+        group: line('totals', PREDICT_MARKET_TYPES.TOTAL, 218.5, 0),
+      }),
+    ];
+
+    expect(getFirstProjectedMarket(markets)?.id).toBe('total-low');
   });
 });

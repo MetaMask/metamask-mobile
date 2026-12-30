@@ -1,14 +1,66 @@
 import BigNumber from 'bignumber.js';
+import { PREDICT_MARKET_TYPES } from '../../../constants';
 import { parsePredictDecimal } from '../../../events/shared/formatting';
 import type {
   PredictMarket,
+  PredictMarketGroup,
   PredictMarketLayout,
+  PredictMarketOption,
   PredictMarketType,
 } from '../../../types';
-import {
-  hasConsistentLines,
-  isMarketSelectorMarket,
-} from './marketSelectorGroup';
+
+/** A Market that is one line of a `marketSelector` group (a line picker). */
+type MarketSelectorMarket = PredictMarket & {
+  group: PredictMarketGroup & {
+    groupType: 'marketSelector';
+    marketType: PredictMarketType;
+    option: PredictMarketOption;
+  };
+};
+
+function isMarketSelectorMarket(
+  market: PredictMarket,
+): market is MarketSelectorMarket {
+  const { group } = market;
+  return (
+    group !== undefined &&
+    group.key.trim().length > 0 &&
+    group.groupType === 'marketSelector' &&
+    group.marketType !== undefined &&
+    group.marketType.trim().length > 0 &&
+    group.option?.type === 'number' &&
+    Number.isFinite(group.option.value)
+  );
+}
+
+/**
+ * Only total and spread pickers stand on their own without layout; other
+ * unlaid-out groups keep the standard card presentation.
+ */
+function isStandaloneLinePicker(market: PredictMarket): boolean {
+  return (
+    isMarketSelectorMarket(market) &&
+    (market.group.marketType === PREDICT_MARKET_TYPES.TOTAL ||
+      market.group.marketType === PREDICT_MARKET_TYPES.SPREAD)
+  );
+}
+
+/**
+ * Whether one group's lines can share a picker: a single market type, and no
+ * repeated line except for spreads, where Kalshi has one Market per Team for
+ * each magnitude.
+ */
+function hasConsistentLines(markets: readonly MarketSelectorMarket[]): boolean {
+  const marketType = markets[0]?.group.marketType;
+  if (markets.some((market) => market.group.marketType !== marketType)) {
+    return false;
+  }
+  if (marketType === PREDICT_MARKET_TYPES.SPREAD) {
+    return true;
+  }
+  const lines = new Set(markets.map((market) => market.group.option.value));
+  return lines.size === markets.length;
+}
 
 export type MarketLayoutCard =
   | { type: 'choice'; key: string; markets: readonly PredictMarket[] }
@@ -46,8 +98,8 @@ export interface MarketLayoutTab {
 
 export interface MarketLayoutProjection {
   tabs: readonly MarketLayoutTab[];
-  /** Markets without layout, in response order. */
-  remainingMarkets: readonly PredictMarket[];
+  /** Cards for Markets without layout, in response order. */
+  remainingCards: readonly MarketLayoutCard[];
 }
 
 interface IndexedMarket {
@@ -226,20 +278,32 @@ function getGroupLayouts(
   return layouts;
 }
 
+const addToGroup = (
+  groups: Map<string, IndexedMarket[]>,
+  key: string,
+  member: IndexedMarket,
+): void => {
+  const members = groups.get(key) ?? [];
+  members.push(member);
+  groups.set(key, members);
+};
+
 /**
- * Projects an Event's laid-out Markets into tabs › sections › periods › cards.
+ * Projects an Event's Markets into tabs > sections > periods > cards, and
+ * remaining cards for Markets without layout.
  * Every key the API sends is kept; the card type follows the group's shape:
- * a `choice` group, a `marketSelector` line picker (any `marketType`), or a
- * standard card for a Market without a group or in a group that can't make
- * one card. Which sections and market types to render is the caller's call.
- * A Market without layout joins its group's layout when another member has
- * one; otherwise it goes to `remainingMarkets`.
+ * a `choice` group, a `marketSelector` line picker (any `marketType` inside
+ * layout, or total/spread outside layout), or a standard card for a Market
+ * without a group or in a group that can't make one card. Which sections and
+ * market types to render is the caller's call. A Market without layout joins
+ * its group's layout when another member has one; otherwise it goes to
+ * `remainingCards`.
  */
 export function createMarketLayoutProjection(
   markets: readonly PredictMarket[],
 ): MarketLayoutProjection {
   const tabs = new Map<string, TabLevel>();
-  const remainingMarkets: PredictMarket[] = [];
+  const remaining: PeriodMarkets = { groups: new Map(), ungrouped: [] };
   const groupLayouts = getGroupLayouts(markets);
 
   markets.forEach((market, index) => {
@@ -248,7 +312,11 @@ export function createMarketLayoutProjection(
       market.layout ??
       (groupKey === undefined ? undefined : groupLayouts.get(groupKey));
     if (layout === undefined) {
-      remainingMarkets.push(market);
+      if (groupKey !== undefined && isStandaloneLinePicker(market)) {
+        addToGroup(remaining.groups, groupKey, { market, index });
+      } else {
+        remaining.ungrouped.push({ market, index });
+      }
       return;
     }
 
@@ -278,9 +346,7 @@ export function createMarketLayoutProjection(
       period.children.ungrouped.push({ market, index });
       return;
     }
-    const members = period.children.groups.get(groupKey) ?? [];
-    members.push({ market, index });
-    period.children.groups.set(groupKey, members);
+    addToGroup(period.children.groups, groupKey, { market, index });
   });
 
   return {
@@ -289,8 +355,24 @@ export function createMarketLayoutProjection(
       order: tab.order,
       sections: [...tab.children.values()].sort(compareLevels).map(toSection),
     })),
-    remainingMarkets,
+    remainingCards: toCards(remaining),
   };
+}
+
+/**
+ * The first Market the Event screen lists: the first card of the first layout
+ * tab when any Market has layout, else the first remaining card.
+ */
+export function getFirstProjectedMarket(
+  markets: readonly PredictMarket[],
+): PredictMarket | undefined {
+  if (markets.length <= 1) {
+    return markets[0];
+  }
+  const { tabs, remainingCards } = createMarketLayoutProjection(markets);
+  const firstCard =
+    tabs[0]?.sections[0]?.periods[0]?.cards[0] ?? remainingCards[0];
+  return (firstCard ? marketsOfCard(firstCard)[0] : undefined) ?? markets[0];
 }
 
 /**
@@ -299,7 +381,7 @@ export function createMarketLayoutProjection(
  * tick stays true. A new group or layout object does not, and the caller
  * rebuilds.
  */
-export function marketsShareProjectionStructure(
+function marketsShareProjectionStructure(
   previous: readonly PredictMarket[],
   next: readonly PredictMarket[],
 ): boolean {
@@ -326,6 +408,21 @@ export function marketsShareProjectionStructure(
   return true;
 }
 
+function mapPreservingIdentity<Item>(
+  items: readonly Item[],
+  mapItem: (item: Item) => Item,
+): readonly Item[] {
+  let changed = false;
+  const next = items.map((item) => {
+    const mapped = mapItem(item);
+    if (mapped !== item) {
+      changed = true;
+    }
+    return mapped;
+  });
+  return changed ? next : items;
+}
+
 const replaceMarketInCard = (
   card: MarketLayoutCard,
   replace: (market: PredictMarket) => PredictMarket,
@@ -335,15 +432,8 @@ const replaceMarketInCard = (
     return market === card.market ? card : { ...card, market };
   }
 
-  let changed = false;
-  const markets = card.markets.map((market) => {
-    const next = replace(market);
-    if (next !== market) {
-      changed = true;
-    }
-    return next;
-  });
-  return changed ? { ...card, markets } : card;
+  const markets = mapPreservingIdentity(card.markets, replace);
+  return markets === card.markets ? card : { ...card, markets };
 };
 
 const sectionWithVolume = (
@@ -410,63 +500,35 @@ export function refreshMarketLayoutProjection(
       ),
     );
 
-  let tabsChanged = false;
-  const tabs = previousProjection.tabs.map((tab) => {
-    let sectionsChanged = false;
-    const sections = tab.sections.map((section) => {
-      let periodsChanged = false;
-      const periods = section.periods.map((period) => {
-        let cardsChanged = false;
-        const cards = period.cards.map((card) => {
-          const next = replaceMarketInCard(card, replace);
-          if (next !== card) {
-            cardsChanged = true;
-          }
-          return next;
-        });
-        if (!cardsChanged) {
-          return period;
-        }
-        periodsChanged = true;
-        return { ...period, cards };
+  const replaceCard = (card: MarketLayoutCard): MarketLayoutCard =>
+    replaceMarketInCard(card, replace);
+
+  const tabs = mapPreservingIdentity(previousProjection.tabs, (tab) => {
+    const sections = mapPreservingIdentity(tab.sections, (section) => {
+      const periods = mapPreservingIdentity(section.periods, (period) => {
+        const cards = mapPreservingIdentity(period.cards, replaceCard);
+        return cards === period.cards ? period : { ...period, cards };
       });
-      const nextPeriods = periodsChanged ? periods : section.periods;
-      const volumeDirty = touchesVolume(nextPeriods);
-      if (!periodsChanged && !volumeDirty) {
+      const volumeDirty = touchesVolume(periods);
+      if (periods === section.periods && !volumeDirty) {
         return section;
       }
-      const volume = volumeDirty
-        ? sumSectionVolume(nextPeriods)
-        : section.volume;
-      const nextSection = sectionWithVolume(section, nextPeriods, volume);
-      if (nextSection !== section) {
-        sectionsChanged = true;
-      }
-      return nextSection;
+      const volume = volumeDirty ? sumSectionVolume(periods) : section.volume;
+      return sectionWithVolume(section, periods, volume);
     });
-    if (!sectionsChanged) {
-      return tab;
-    }
-    tabsChanged = true;
-    return { ...tab, sections };
+    return sections === tab.sections ? tab : { ...tab, sections };
   });
 
-  let remainingChanged = false;
-  const remainingMarkets = previousProjection.remainingMarkets.map((market) => {
-    const next = replace(market);
-    if (next !== market) {
-      remainingChanged = true;
-    }
-    return next;
-  });
+  const remainingCards = mapPreservingIdentity(
+    previousProjection.remainingCards,
+    replaceCard,
+  );
 
-  if (!tabsChanged && !remainingChanged) {
+  if (
+    tabs === previousProjection.tabs &&
+    remainingCards === previousProjection.remainingCards
+  ) {
     return previousProjection;
   }
-  return {
-    tabs: tabsChanged ? tabs : previousProjection.tabs,
-    remainingMarkets: remainingChanged
-      ? remainingMarkets
-      : previousProjection.remainingMarkets,
-  };
+  return { tabs, remainingCards };
 }
