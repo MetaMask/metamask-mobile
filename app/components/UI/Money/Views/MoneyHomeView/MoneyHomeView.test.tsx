@@ -441,6 +441,10 @@ jest.mock('../../selectors/featureFlags', () => ({
   ...jest.createMockFromModule<typeof import('../../selectors/featureFlags')>(
     '../../selectors/featureFlags',
   ),
+  selectMoneyEarningsTabVisibilityConfig: jest.fn(() => ({
+    standard: { earnings: true, apy: true, allocation: true },
+    premium: { earnings: true, apy: true, allocation: true },
+  })),
   selectIsMoneyEarningsHistoryEnabledFlag: jest.fn(() => true),
   selectMoneyEarningSectionEnabledFlag: jest.fn(() => true),
 }));
@@ -448,6 +452,11 @@ jest.mock('../../selectors/featureFlags', () => ({
 jest.mock('../../selectors/visibility', () => ({
   selectIsMoneyAccountVisible: jest.fn(() => true),
   selectMoneyAccountAccessBlockReason: jest.fn(() => undefined),
+}));
+
+jest.mock('../../hooks/usePrefetchMoneyHistoricalEarnings', () => ({
+  __esModule: true,
+  default: jest.fn(),
 }));
 
 const mockUseProSubscriptionEnabled = jest.fn(() => ({

@@ -8,12 +8,18 @@ import { VBA_KYC_VENDOR } from '../../../app/components/UI/Ramp/Views/VirtualBan
 import MoneyHomeView from '../../../app/components/UI/Money/Views/MoneyHomeView';
 import Routes from '../../../app/constants/navigation/Routes';
 import VbaOnboardingNavigator from '../../../app/components/UI/Ramp/Views/VirtualBankAccount/VbaOnboardingNavigator';
-import { renderScreenWithRoutes } from '../render';
+import {
+  createComponentViewQueryClient,
+  renderScreenWithRoutes,
+} from '../render';
 import { initialStateVba, VBA_TEST_MONEY_ADDRESS } from '../presets/vba';
+import { initialStateMoney, MONEY_ACCOUNT_ADDRESS } from '../presets/money';
 import { MoneyModalStack } from '../../../app/components/UI/Money/routes';
 import { IS_MONEY_MFA_ENABLED_FLAG_NAME } from '../../../app/lib/Money/feature-flags';
 import { FeatureFlagNames } from '../../../app/constants/featureFlags';
 import { MoneyAccountBalanceServiceQueryKeys } from '../../../app/components/UI/Money/queryKeys';
+import MoneyEarningsView from '../../../app/components/UI/Money/Views/MoneyEarningsView';
+import { getMoneyAccountBalanceQueryKey } from '../../../app/components/UI/Money/utils/moneyAccountBalanceQueryKey';
 
 /** KYC `finalStatus` values the Money home card splits. */
 export type MoneyHomeVbaKycFinalStatus = 'retry' | 'rejected' | 'approved';
@@ -341,6 +347,92 @@ export function renderMoneyHomeMfa(): ReturnType<
       { name: Routes.MONEY.MODALS.ROOT, Component: MoneyModalStack },
     ],
     { state },
+  );
+  bindMoneyHomeStore(view.store);
+  return view;
+}
+
+interface RenderMoneyHomeWithEarningsOptions {
+  earningsHistoryEnabled?: boolean;
+}
+
+/**
+ * Funded Money Home with the full Earnings destination registered.
+ *
+ * Call `setupMoneyEarningsApiMock` before rendering so the wrapped messenger
+ * implementation can serve positions and historical earnings.
+ */
+export function renderMoneyHomeWithEarnings({
+  earningsHistoryEnabled = true,
+}: RenderMoneyHomeWithEarningsOptions = {}): ReturnType<
+  typeof renderScreenWithRoutes
+> {
+  const state = initialStateMoney({
+    remoteFeatureFlags: {
+      moneyEnableMoneyAccount: ENABLED_FLAG,
+      earnMoneyEarningSectionEnabled: ENABLED_FLAG,
+      earnMoneyEarningHistoryEnabled: earningsHistoryEnabled
+        ? ENABLED_FLAG
+        : { enabled: false, minimumVersion: '0.0.0' },
+      earnMoneyCardTiltAnimationEnabled: {
+        enabled: false,
+        minimumVersion: '0.0.0',
+      },
+      earnMoneyCardFlipAnimationEnabled: {
+        enabled: false,
+        minimumVersion: '0.0.0',
+      },
+    },
+  })
+    .withOverrides({
+      engine: {
+        backgroundState: {
+          GeolocationController: { location: 'US' },
+          AccountTreeController: {
+            accountTree: {
+              wallets: {
+                'wallet-1': {
+                  groups: {
+                    'group-1': {
+                      accounts: ['money-account-1'],
+                    },
+                  },
+                },
+              },
+            },
+            selectedAccountGroup: 'group-1',
+          },
+          PreferencesController: {
+            tokenSortConfig: {
+              key: 'tokenFiatAmount',
+              order: 'dsc',
+              sortCallback: 'stringNumeric',
+            },
+          },
+        },
+      },
+    } as unknown as DeepPartial<RootState>)
+    .build();
+
+  mockMoneyHomeBalance();
+
+  const queryClient = createComponentViewQueryClient();
+  queryClient.setQueryData(
+    getMoneyAccountBalanceQueryKey(MONEY_ACCOUNT_ADDRESS),
+    MONEY_HOME_BALANCE,
+  );
+  const view = renderScreenWithRoutes(
+    MoneyHomeView,
+    { name: Routes.MONEY.HOME },
+    [
+      {
+        name: Routes.MONEY.EARNINGS,
+        Component: MoneyEarningsView,
+      },
+    ],
+    { state },
+    undefined,
+    queryClient,
   );
   bindMoneyHomeStore(view.store);
   return view;
