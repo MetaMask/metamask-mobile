@@ -49,7 +49,7 @@ export const OAUTH_CONFIG: Record<BUILD_TYPE, OAUTH_CONFIG_TYPE> = {
     GOOGLE_GROUPED_AUTH_CONNECTION_ID: 'mm-google-dev',
     APPLE_GROUPED_AUTH_CONNECTION_ID: 'mm-apple-dev',
     TELEGRAM_GROUPED_AUTH_CONNECTION_ID: 'mm-telegram-auth-dev',
-    AUTH_SERVER_URL: 'https://auth-service.dev-api.cx.metamask.io',
+    AUTH_SERVER_URL: 'https://auth-service.dev-api.cx.metamask.com',
     WEB3AUTH_NETWORK: 'sapphire_devnet',
 
     ANDROID_GOOGLE_AUTH_CONNECTION_ID: 'mm-google-dev-android',
@@ -74,7 +74,7 @@ export const OAUTH_CONFIG: Record<BUILD_TYPE, OAUTH_CONFIG_TYPE> = {
     GOOGLE_GROUPED_AUTH_CONNECTION_ID: 'mm-google-main',
     APPLE_GROUPED_AUTH_CONNECTION_ID: 'mm-apple-main',
     TELEGRAM_GROUPED_AUTH_CONNECTION_ID: 'mm-telegram-main',
-    AUTH_SERVER_URL: 'https://auth-service.api.cx.metamask.io',
+    AUTH_SERVER_URL: 'https://auth-service.api.cx.metamask.com',
     WEB3AUTH_NETWORK: 'sapphire_mainnet',
 
     ANDROID_GOOGLE_AUTH_CONNECTION_ID: 'mm-google-main-android',
@@ -99,7 +99,7 @@ export const OAUTH_CONFIG: Record<BUILD_TYPE, OAUTH_CONFIG_TYPE> = {
     GOOGLE_GROUPED_AUTH_CONNECTION_ID: 'mm-google-uat',
     APPLE_GROUPED_AUTH_CONNECTION_ID: 'mm-apple-uat',
     TELEGRAM_GROUPED_AUTH_CONNECTION_ID: 'mm-telegram-uat',
-    AUTH_SERVER_URL: 'https://auth-service.uat-api.cx.metamask.io',
+    AUTH_SERVER_URL: 'https://auth-service.uat-api.cx.metamask.com',
     WEB3AUTH_NETWORK: 'sapphire_mainnet',
 
     ANDROID_GOOGLE_AUTH_CONNECTION_ID: 'mm-google-uat-android',
@@ -124,7 +124,7 @@ export const OAUTH_CONFIG: Record<BUILD_TYPE, OAUTH_CONFIG_TYPE> = {
     GOOGLE_GROUPED_AUTH_CONNECTION_ID: 'mm-google-dev',
     APPLE_GROUPED_AUTH_CONNECTION_ID: 'mm-apple-dev',
     TELEGRAM_GROUPED_AUTH_CONNECTION_ID: 'mm-telegram-auth-dev',
-    AUTH_SERVER_URL: 'https://auth-service.dev-api.cx.metamask.io',
+    AUTH_SERVER_URL: 'https://auth-service.dev-api.cx.metamask.com',
     WEB3AUTH_NETWORK: 'sapphire_devnet',
 
     ANDROID_GOOGLE_AUTH_CONNECTION_ID: 'mm-google-dev-android',
@@ -149,7 +149,7 @@ export const OAUTH_CONFIG: Record<BUILD_TYPE, OAUTH_CONFIG_TYPE> = {
     GOOGLE_GROUPED_AUTH_CONNECTION_ID: 'mm-google-flask-main',
     APPLE_GROUPED_AUTH_CONNECTION_ID: 'mm-apple-flask-main',
     TELEGRAM_GROUPED_AUTH_CONNECTION_ID: 'mm-telegram-flask-main',
-    AUTH_SERVER_URL: 'https://auth-service.api.cx.metamask.io',
+    AUTH_SERVER_URL: 'https://auth-service.api.cx.metamask.com',
     WEB3AUTH_NETWORK: 'sapphire_mainnet',
 
     ANDROID_GOOGLE_AUTH_CONNECTION_ID: 'mm-google-flask-main-android',
@@ -174,7 +174,7 @@ export const OAUTH_CONFIG: Record<BUILD_TYPE, OAUTH_CONFIG_TYPE> = {
     GOOGLE_GROUPED_AUTH_CONNECTION_ID: 'mm-google-flask-uat',
     APPLE_GROUPED_AUTH_CONNECTION_ID: 'mm-apple-flask-uat',
     TELEGRAM_GROUPED_AUTH_CONNECTION_ID: 'mm-telegram-flask-uat',
-    AUTH_SERVER_URL: 'https://auth-service.api.cx.metamask.io',
+    AUTH_SERVER_URL: 'https://auth-service.api.cx.metamask.com',
     WEB3AUTH_NETWORK: 'sapphire_mainnet',
 
     ANDROID_GOOGLE_AUTH_CONNECTION_ID: 'mm-google-flask-uat-android',
@@ -199,7 +199,7 @@ export const OAUTH_CONFIG: Record<BUILD_TYPE, OAUTH_CONFIG_TYPE> = {
     GOOGLE_GROUPED_AUTH_CONNECTION_ID: 'mm-google-flask-dev',
     APPLE_GROUPED_AUTH_CONNECTION_ID: 'mm-apple-flask-dev',
     TELEGRAM_GROUPED_AUTH_CONNECTION_ID: 'mm-telegram-flask-dev',
-    AUTH_SERVER_URL: 'https://auth-service.dev-api.cx.metamask.io',
+    AUTH_SERVER_URL: 'https://auth-service.dev-api.cx.metamask.com',
     WEB3AUTH_NETWORK: 'sapphire_devnet',
 
     ANDROID_GOOGLE_AUTH_CONNECTION_ID: 'mm-google-flask-dev-android',

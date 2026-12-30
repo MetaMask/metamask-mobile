@@ -28,7 +28,7 @@ jest.mock('./OAuthLoginHandlers/constants', () => ({
   web3AuthNetwork: 'sapphire_mainnet',
   AuthServerUrl: 'https://auth.example.com',
   E2E_QA_MOCK_OAUTH_TOKEN_URL:
-    'https://auth-service.uat-api.cx.metamask.io/api/v1/qa/mock/oauth/token',
+    'https://auth-service.uat-api.cx.metamask.com/api/v1/qa/mock/oauth/token',
   AUTH_SERVER_MARKETING_OPT_IN_PATH: '/api/v1/oauth/marketing_opt_in_status',
   SupportedPlatforms: {
     Android: 'android',
@@ -1291,7 +1291,7 @@ describe('OAuth login service', () => {
       expect(result.accountName).toBe('swnam909@gmail.com');
       expect(fetchSpy).toHaveBeenCalledTimes(1);
       expect(fetchSpy).toHaveBeenCalledWith(
-        'https://auth-service.uat-api.cx.metamask.io/api/v1/qa/mock/oauth/token',
+        'https://auth-service.uat-api.cx.metamask.com/api/v1/qa/mock/oauth/token',
         expect.objectContaining({
           method: 'POST',
           headers: {

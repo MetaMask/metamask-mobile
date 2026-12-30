@@ -17,9 +17,9 @@ export const MAX_MESSAGE_LENGTH = 16 * 1024;
 export const DEFAULT_APPROVAL_PAGE_PATH = '/agentic/approval';
 
 const AGENTIC_CLI_APPROVAL_HOST = {
-  dev: 'https://develop-developer.metamask.io',
-  uat: 'https://staging-developer.metamask.io',
-  prod: 'https://developer.metamask.io',
+  dev: 'https://develop-developer.metamask.com',
+  uat: 'https://staging-developer.metamask.com',
+  prod: 'https://developer.metamask.com',
 } as const;
 
 /**
