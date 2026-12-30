@@ -16,6 +16,7 @@ jest.mock('./BankWithdrawPlaceholder', () => () => null);
 jest.mock('./BankWithdrawAccounts', () => () => null);
 jest.mock('./BankWithdrawAccountSheet', () => () => null);
 jest.mock('./BankWithdrawAmount', () => () => null);
+jest.mock('./BankWithdrawReview', () => () => null);
 jest.mock('../Modals/OptionSelectorModal', () => () => null);
 jest.mock('./BankWithdrawAddUsAccount', () => {
   const { Text } = jest.requireActual('react-native');

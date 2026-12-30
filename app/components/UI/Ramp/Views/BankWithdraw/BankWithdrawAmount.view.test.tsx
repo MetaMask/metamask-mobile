@@ -70,6 +70,7 @@ const givenRate = (rate: string) =>
       amount_in: { amount: amountIn },
       amount_out: { amount: '1' },
       rate,
+      customer_fees: { total: { amount: '0' } },
     };
   });
 

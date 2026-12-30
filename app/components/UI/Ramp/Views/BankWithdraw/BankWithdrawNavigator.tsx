@@ -11,6 +11,7 @@ import BankWithdrawAccounts from './BankWithdrawAccounts';
 import BankWithdrawAddUsAccount from './BankWithdrawAddUsAccount';
 import BankWithdrawAmount from './BankWithdrawAmount';
 import BankWithdrawPlaceholder from './BankWithdrawPlaceholder';
+import BankWithdrawReview from './BankWithdrawReview';
 import {
   BANK_WITHDRAW_ACCOUNT_SELECTOR,
   BANK_WITHDRAW_STATE_SELECTOR,
@@ -24,6 +25,7 @@ const SCREENS: Partial<Record<string, React.ComponentType>> = {
   [BankWithdrawRoutes.ACCOUNTS]: BankWithdrawAccounts,
   [BankWithdrawRoutes.ADD_US_ACCOUNT]: BankWithdrawAddUsAccount,
   [BankWithdrawRoutes.AMOUNT]: BankWithdrawAmount,
+  [BankWithdrawRoutes.REVIEW]: BankWithdrawReview,
 };
 
 /**

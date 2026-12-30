@@ -39,7 +39,11 @@ const BankWithdrawAccountSheet = () => {
   const handleSelect = (id: string) => {
     navigation
       .getState()
-      .routes.filter(({ name }) => name === BankWithdrawRoutes.AMOUNT)
+      .routes.filter(
+        ({ name }) =>
+          name === BankWithdrawRoutes.AMOUNT ||
+          name === BankWithdrawRoutes.REVIEW,
+      )
       .forEach(({ key }) =>
         navigation.dispatch({
           ...CommonActions.setParams({ accountId: id }),

@@ -2,6 +2,7 @@ import '../mocks';
 import React from 'react';
 import { Pressable, Text } from 'react-native';
 import { fireEvent } from '@testing-library/react-native';
+import type { QueryClient } from '@tanstack/react-query';
 import {
   useNavigation,
   useNavigationState,
@@ -232,8 +233,11 @@ export const BankWithdrawStepsTestIds = {
  */
 const renderBankWithdrawStep = (
   screen: string,
-  params: { recipient: BankWithdrawRecipient } | { accountId: string },
+  params:
+    | { recipient: BankWithdrawRecipient }
+    | { accountId: string; musdAmount?: string },
   withdraw?: Parameters<typeof loadedWithdrawState>[0],
+  queryClient?: QueryClient,
 ): ReturnType<typeof renderScreenWithRoutes> => {
   const Host = (): React.JSX.Element => {
     const navigation = useNavigation<NavigationProp<ParamListBase>>();
@@ -283,6 +287,8 @@ const renderBankWithdrawStep = (
         } as unknown as DeepPartial<RootState>)
         .build(),
     },
+    undefined,
+    queryClient,
   );
 };
 
@@ -310,6 +316,25 @@ export const renderBankWithdrawAmount = ({
   withdraw: Parameters<typeof loadedWithdrawState>[0];
 }) =>
   renderBankWithdrawStep(BankWithdrawRoutes.AMOUNT, { accountId }, withdraw);
+
+/** The review step in the withdraw stack, for one of the saved accounts. */
+export const renderBankWithdrawReview = ({
+  accountId,
+  musdAmount,
+  withdraw,
+  queryClient,
+}: {
+  accountId: string;
+  musdAmount: string;
+  withdraw: Parameters<typeof loadedWithdrawState>[0];
+  queryClient: QueryClient;
+}) =>
+  renderBankWithdrawStep(
+    BankWithdrawRoutes.REVIEW,
+    { accountId, musdAmount },
+    withdraw,
+    queryClient,
+  );
 
 /** Fills everything in the open add US account form but the holder's name. */
 export const fillUsBankAndAddress = async (

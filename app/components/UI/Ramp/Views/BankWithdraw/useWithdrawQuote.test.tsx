@@ -1,13 +1,15 @@
 import React from 'react';
 import { act, renderHook } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { Json } from '@metamask/utils';
 import BigNumber from 'bignumber.js';
 import Engine from '../../../../../core/Engine';
 import {
   useNetworkTier,
   type NetworkTier,
 } from '../../../../../hooks/useNetworkTier';
-import { useWithdrawQuote } from './useWithdrawQuote';
+import { getHardwareTier } from '../../../../../util/deviceCapability';
+import { useWithdrawEstimate, useWithdrawQuote } from './useWithdrawQuote';
 
 jest.mock('../../../../../core/Engine', () => ({
   context: { NeoBankService: { getWithdrawalQuotePreview: jest.fn() } },
@@ -16,6 +18,13 @@ jest.mock('../../../../../hooks/useNetworkTier', () => ({
   useNetworkTier: jest.fn(),
 }));
 jest.mock('../../../../../util/Logger', () => ({ error: jest.fn() }));
+jest.mock('../../../../../util/deviceCapability', () => ({
+  getHardwareTier: jest.fn(),
+}));
+const mockUseIsFocused = jest.fn();
+jest.mock('@react-navigation/native', () => ({
+  useIsFocused: () => mockUseIsFocused(),
+}));
 
 const getQuote = jest.mocked(
   Engine.context.NeoBankService.getWithdrawalQuotePreview,
@@ -58,6 +67,7 @@ describe('useWithdrawQuote', () => {
       amount_in: { amount: amountIn as string },
       amount_out: { amount: '1' },
       rate: '5.67775',
+      customer_fees: { total: { amount: '0.2' } },
     }));
   });
 
@@ -117,6 +127,7 @@ describe('useWithdrawQuote', () => {
         amount_in: { amount: '1' },
         amount_out: { amount: '1' },
         rate: '1',
+        customer_fees: { total: { amount: '0' } },
       };
     });
     const { result } = await renderQuote('0.5');
@@ -163,5 +174,160 @@ describe('useWithdrawQuote', () => {
     await wait(1000);
 
     expect(requestedAmounts()).toEqual(['25']);
+  });
+});
+
+describe('useWithdrawEstimate', () => {
+  const quote = (rate: string, received: string) => ({
+    amount_in: { amount: '100' },
+    amount_out: { amount: received },
+    rate,
+    customer_fees: { total: { amount: '0.20007325' } },
+  });
+
+  const renderEstimate = async () => {
+    const client = new QueryClient();
+    const view = renderHook(
+      () =>
+        useWithdrawEstimate({
+          currency: 'BRL',
+          isThirdParty: true,
+          musdAmount: '100',
+        }),
+      {
+        wrapper: ({ children }: { children: React.ReactNode }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      },
+    );
+    await wait(0);
+    return view;
+  };
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    setNetwork('WIFI');
+    jest.mocked(getHardwareTier).mockReturnValue('HIGH');
+    mockUseIsFocused.mockReturnValue(true);
+    getQuote.mockReset().mockResolvedValue(quote('5.6911', '567.97'));
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('reads the rate, the fee and what arrives', async () => {
+    const { result } = await renderEstimate();
+
+    expect(result.current).toMatchObject({
+      estimate: { rate: '5.6911', fee: '0.20007325', received: '567.97' },
+      isStale: false,
+      hasFailed: false,
+    });
+    expect(getQuote).toHaveBeenCalledWith({
+      destinationCurrency: 'BRL',
+      isThirdParty: true,
+      amountIn: '100',
+    });
+  });
+
+  it('refreshes every 30 seconds', async () => {
+    const { result } = await renderEstimate();
+    getQuote.mockResolvedValue(quote('5.7', '568.86'));
+
+    await wait(29_000);
+    expect(getQuote).toHaveBeenCalledTimes(1);
+    await wait(1_001);
+
+    expect(result.current.estimate?.received).toBe('568.86');
+  });
+
+  it.each([
+    ['slow mobile data', 'SLOW_CELLULAR', 'HIGH'],
+    ['a low-end phone', 'WIFI', 'LOW'],
+  ] as const)('refreshes every minute on %s', async (_, network, hardware) => {
+    setNetwork(network);
+    jest.mocked(getHardwareTier).mockReturnValue(hardware);
+    await renderEstimate();
+
+    await wait(59_000);
+    expect(getQuote).toHaveBeenCalledTimes(1);
+    await wait(1_001);
+
+    expect(getQuote).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops while the screen is covered', async () => {
+    const { rerender } = await renderEstimate();
+    mockUseIsFocused.mockReturnValue(false);
+    rerender({});
+
+    await wait(120_000);
+
+    expect(getQuote).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the last estimate as stale until a refresh works', async () => {
+    const { result } = await renderEstimate();
+    getQuote.mockRejectedValueOnce(new Error('failed with status 503'));
+
+    await wait(30_001);
+    expect(result.current).toMatchObject({
+      estimate: { received: '567.97' },
+      isStale: true,
+      hasFailed: false,
+    });
+
+    await wait(30_001);
+    expect(result.current.isStale).toBe(false);
+  });
+
+  it('keeps the last estimate as stale while offline', async () => {
+    const { result, rerender } = await renderEstimate();
+    setNetwork('NONE');
+    rerender({});
+
+    await wait(60_000);
+
+    expect(result.current).toMatchObject({
+      estimate: { received: '567.97' },
+      isStale: true,
+    });
+    expect(getQuote).toHaveBeenCalledTimes(1);
+  });
+
+  it.each<Json | undefined>([
+    undefined,
+    { total: {} },
+    { total: { amount: 'free' } },
+  ])(
+    'fails rather than hide a fee it cannot read (%j)',
+    async (customer_fees) => {
+      getQuote.mockResolvedValue({ ...quote('1', '100'), customer_fees });
+      const { result } = await renderEstimate();
+
+      expect(result.current).toMatchObject({
+        estimate: undefined,
+        hasFailed: true,
+      });
+
+      getQuote.mockResolvedValue(quote('1', '99.8'));
+      act(() => result.current.retry());
+      await wait(0);
+      expect(result.current.estimate?.received).toBe('99.8');
+    },
+  );
+
+  it('says when MoonPay no longer accepts the amount', async () => {
+    getQuote.mockRejectedValue(
+      new Error('failed with status 400 - {"code":"AMOUNT_TOO_LOW"}'),
+    );
+    const { result } = await renderEstimate();
+
+    expect(result.current).toMatchObject({
+      estimate: undefined,
+      isTooLow: true,
+      hasFailed: false,
+    });
   });
 });
