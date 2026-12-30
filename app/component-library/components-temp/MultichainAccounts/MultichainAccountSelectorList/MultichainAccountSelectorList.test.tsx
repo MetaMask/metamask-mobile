@@ -52,7 +52,12 @@ import {
 } from '../test-utils';
 import { AccountCellIds } from '../AccountCell/AccountCell.testIds';
 import { ACCOUNT_LIST_CELL_CHECKBOX_ICON_TEST_ID } from './AccountListCell/AccountListCell.testIds';
-import { endTrace, TraceName } from '../../../../util/trace';
+import { endTrace, trace, TraceName } from '../../../../util/trace';
+
+jest.mock(
+  '../../../../components/Views/MultichainAccounts/WalletDetails/hooks/useWalletInfo',
+  () => ({ useWalletInfo: () => ({ keyringId: 'test-keyring' }) }),
+);
 
 jest.mock('../../../../core/Engine', () => ({
   context: {
@@ -1151,7 +1156,7 @@ describe('MultichainAccountSelectorList', () => {
       const internalAccounts = createMockInternalAccountsFromGroups([account1]);
       const mockState = createMockState([wallet1], internalAccounts);
 
-      renderWithProvider(
+      const { getByText } = renderWithProvider(
         <MultichainAccountSelectorList
           onSelectAccount={mockOnSelectAccount}
           selectedAccountGroups={[account1]}
@@ -1159,11 +1164,19 @@ describe('MultichainAccountSelectorList', () => {
         { state: mockState },
       );
 
+      fireEvent.press(getByText('Add account'));
       mockFocusCleanup?.();
 
       expect(endTrace).toHaveBeenCalledWith({
         name: TraceName.CreateMultichainAccount,
+        id: expect.any(String),
       });
+      expect(trace).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: TraceName.CreateMultichainAccount,
+          id: jest.mocked(endTrace).mock.calls[0][0].id,
+        }),
+      );
     });
 
     it('renders AccountListFooter with correct props', () => {

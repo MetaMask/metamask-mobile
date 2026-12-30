@@ -1,4 +1,2 @@
-export {
-  default,
-  abandonCreateMultichainAccountTrace,
-} from './AccountListFooter';
+export { default } from './AccountListFooter';
+export { useCreateMultichainAccount } from './useCreateMultichainAccount';

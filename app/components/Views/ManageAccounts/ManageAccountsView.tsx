@@ -8,7 +8,9 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import type { AccountGroupObject } from '@metamask/account-tree-controller';
 import { strings } from '../../../../locales/i18n';
 import type { AccountAvatarVariant } from '../../../component-library/components-temp/MultichainAccounts/avatarAccountVariant';
-import AccountListFooter from '../../../component-library/components-temp/MultichainAccounts/MultichainAccountSelectorList/AccountListFooter';
+import AccountListFooter, {
+  useCreateMultichainAccount,
+} from '../../../component-library/components-temp/MultichainAccounts/MultichainAccountSelectorList/AccountListFooter';
 import AddWalletButton from '../../../component-library/components-temp/MultichainAccounts/AddWalletButton';
 import ManageAccountRow, {
   ManageAccountRowVariant,
@@ -92,6 +94,7 @@ const ManageAccountsView = ({
 }: ManageAccountsViewProps) => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
+  const { createAccount, creatingWallets } = useCreateMultichainAccount();
 
   const renderRows = useCallback(
     (section: ManageAccountsSection) =>
@@ -145,6 +148,10 @@ const ManageAccountsView = ({
               >
                 <AccountListFooter
                   walletId={section.walletId as AccountWalletId}
+                  createAccount={createAccount}
+                  isLoading={creatingWallets.has(
+                    section.walletId as AccountWalletId,
+                  )}
                   onAccountCreated={() => onAddAccount(section.walletName)}
                 />
               </Box>
