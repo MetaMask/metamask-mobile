@@ -17,6 +17,16 @@ const mockTrace = jest.fn();
 const mockUseOHLCVChart = jest.fn();
 const mockUseOHLCVRealtime = jest.fn();
 const mockUseLiveQuote = jest.fn();
+const mockUseNetworkTier = jest.fn();
+const mockGetHardwareTier = jest.fn();
+
+jest.mock('../../../../hooks/useNetworkTier', () => ({
+  useNetworkTier: () => mockUseNetworkTier(),
+}));
+
+jest.mock('../../../../util/deviceCapability', () => ({
+  getHardwareTier: () => mockGetHardwareTier(),
+}));
 
 jest.mock('../../../../hooks/assets/market-stats', () => ({
   useLiveQuote: (assetId: string | undefined) => mockUseLiveQuote(assetId),
@@ -153,6 +163,8 @@ describe('usePriceChartState', () => {
     });
     mockUseOHLCVRealtime.mockReturnValue({ latestBar: null });
     mockUseLiveQuote.mockReturnValue(undefined);
+    mockUseNetworkTier.mockReturnValue('WIFI');
+    mockGetHardwareTier.mockReturnValue('HIGH');
     setChart({ closes: [40, 50, 100], isLoading: false });
   });
 
@@ -445,13 +457,26 @@ describe('usePriceChartState', () => {
     });
   });
 
-  describe('market stats header', () => {
-    const withAsset = (): UsePriceChartStateParams => ({
+  describe('resting header', () => {
+    const withAsset = (
+      overrides: Partial<UsePriceChartStateParams> = {},
+    ): UsePriceChartStateParams => ({
       ...paramsFor('usd', ASSET_A),
       marketStatsAssetId: ASSET_A,
+      ...overrides,
+    });
+    const liveBar = (close: number) => ({
+      latestBar: {
+        timestamp: Math.floor(Date.now() / 1000),
+        open: close,
+        high: close,
+        low: close,
+        close,
+        volume: 1,
+      },
     });
 
-    it('shows the OHLCV price and the streamed 24h change', () => {
+    it('shows the streamed price and 24h change in candle mode', () => {
       mockUseLiveQuote.mockReturnValue({
         price: 120,
         pricePercentChange1d: 20,
@@ -459,34 +484,43 @@ describe('usePriceChartState', () => {
       const { result } = renderHook(() => usePriceChartState(withAsset()));
 
       expect(mockUseLiveQuote).toHaveBeenCalledWith(ASSET_A);
-      expect(result.current.displayPrice).toBe(100);
+      expect(result.current.displayPrice).toBe(120);
       expect(result.current.headerComparePrice).toBeCloseTo(100);
       expect(result.current.displayDiff).toBeCloseTo(20);
     });
 
-    it('prefers the realtime OHLCV close over the streamed price', () => {
-      flags.wsEnabled = true;
-      mockUseOHLCVRealtime.mockReturnValue({
-        latestBar: {
-          timestamp: Math.floor(Date.now() / 1000),
-          open: 100,
-          high: 110,
-          low: 100,
-          close: 110,
-          volume: 1,
-        },
-      });
+    it('shows the same price and 24h change in line mode on 1D', () => {
+      flags.chartType = ChartType.Line;
       mockUseLiveQuote.mockReturnValue({
         price: 120,
         pricePercentChange1d: 20,
       });
       const { result } = renderHook(() => usePriceChartState(withAsset()));
 
-      expect(result.current.displayPrice).toBe(110);
+      expect(mockUseLiveQuote).toHaveBeenCalledWith(ASSET_A);
+      expect(result.current.lineTitlePrice).toBe(120);
+      expect(result.current.lineTitleComparePrice).toBeCloseTo(100);
+      expect(result.current.lineTitleDiff).toBeCloseTo(20);
     });
 
-    it('falls back to the streamed price when there is no OHLCV data', () => {
-      setChart({ closes: [], isLoading: false });
+    it('keeps the range change in line mode on other ranges', () => {
+      flags.chartType = ChartType.Line;
+      mockUseLiveQuote.mockReturnValue({
+        price: 120,
+        pricePercentChange1d: 20,
+      });
+      const { result } = renderHook(() => usePriceChartState(withAsset()));
+
+      act(() => result.current.handleLineTimeRangeSelect('1W'));
+
+      expect(result.current.lineTitlePrice).toBe(120);
+      expect(result.current.lineTitleComparePrice).toBe(4);
+      expect(result.current.lineTitleDiff).toBe(116);
+    });
+
+    it('prefers the streamed price over the realtime OHLCV close', () => {
+      flags.wsEnabled = true;
+      mockUseOHLCVRealtime.mockReturnValue(liveBar(110));
       mockUseLiveQuote.mockReturnValue({
         price: 120,
         pricePercentChange1d: 20,
@@ -494,14 +528,44 @@ describe('usePriceChartState', () => {
       const { result } = renderHook(() => usePriceChartState(withAsset()));
 
       expect(result.current.displayPrice).toBe(120);
-      expect(result.current.displayDiff).toBeCloseTo(20);
     });
 
-    it('falls back to the polled price with no OHLCV data and no quote', () => {
-      setChart({ closes: [], isLoading: false });
+    it('uses the realtime OHLCV close when there is no streamed price', () => {
+      flags.wsEnabled = true;
+      mockUseOHLCVRealtime.mockReturnValue(liveBar(110));
       const { result } = renderHook(() => usePriceChartState(withAsset()));
 
+      expect(result.current.displayPrice).toBe(110);
+    });
+
+    it('falls back to the last candle close, then the polled price', () => {
+      const { result, rerender } = renderHook(() =>
+        usePriceChartState(withAsset()),
+      );
+      expect(result.current.displayPrice).toBe(100);
+
+      setChart({ closes: [], isLoading: false });
+      rerender();
+
       expect(result.current.displayPrice).toBe(5);
+    });
+
+    it('uses the polled 24h % when the stream has none', () => {
+      mockUseLiveQuote.mockReturnValue({ price: 120 });
+      const { result } = renderHook(() =>
+        usePriceChartState(withAsset({ pricePercentChange1d: 50 })),
+      );
+
+      expect(result.current.headerComparePrice).toBeCloseTo(80);
+      expect(result.current.displayDiff).toBeCloseTo(40);
+    });
+
+    it('uses the OHLCV bar about 24h back when no 24h % is known', () => {
+      mockUseLiveQuote.mockReturnValue({ price: 120 });
+      const { result } = renderHook(() => usePriceChartState(withAsset()));
+
+      expect(result.current.headerComparePrice).toBe(40);
+      expect(result.current.displayDiff).toBe(80);
     });
 
     it('keeps the OHLCV values while a candle is selected', () => {
@@ -526,14 +590,99 @@ describe('usePriceChartState', () => {
       expect(result.current.headerComparePrice).toBe(40);
       expect(result.current.displayDiff).toBe(30);
     });
+  });
 
-    it('reads no quote in line mode and keeps the polled values', () => {
+  describe('OHLCV subscription', () => {
+    const expectedArgs = {
+      assetId: ASSET_A,
+      interval: '15m',
+      currency: 'usd',
+      timePeriod: '1d',
+      enabled: true,
+    };
+
+    beforeEach(() => {
+      flags.wsEnabled = true;
+    });
+
+    it('keeps one subscription across chart types and line ranges', () => {
+      const { result, rerender } = renderHook(() =>
+        usePriceChartState(paramsFor('usd', ASSET_A)),
+      );
+
       flags.chartType = ChartType.Line;
-      const { result } = renderHook(() => usePriceChartState(withAsset()));
+      rerender();
+      act(() => result.current.handleLineTimeRangeSelect('1W'));
+      act(() => result.current.handleLineTimeRangeSelect('1Y'));
+      flags.chartType = ChartType.Candles;
+      rerender();
 
-      expect(mockUseLiveQuote).toHaveBeenCalledWith(undefined);
-      expect(result.current.lineTitlePrice).toBe(5);
-      expect(result.current.lineTitleDiff).toBe(1);
+      const distinctArgs = new Set(
+        mockUseOHLCVRealtime.mock.calls.map(([args]) => JSON.stringify(args)),
+      );
+      expect([...distinctArgs]).toStrictEqual([JSON.stringify(expectedArgs)]);
+    });
+
+    it('subscribes before the candle data has loaded', () => {
+      setChart({ closes: [], isLoading: true });
+
+      renderHook(() => usePriceChartState(paramsFor('usd', ASSET_A)));
+
+      expect(mockUseOHLCVRealtime).toHaveBeenLastCalledWith(expectedArgs);
+    });
+
+    it.each([
+      {
+        name: 'there is no usable internet',
+        hardware: 'HIGH',
+        network: 'NONE',
+      },
+      {
+        name: 'LOW hardware is on slow cellular',
+        hardware: 'LOW',
+        network: 'SLOW_CELLULAR',
+      },
+    ])('does not stream when $name', ({ hardware, network }) => {
+      mockGetHardwareTier.mockReturnValue(hardware);
+      mockUseNetworkTier.mockReturnValue(network);
+
+      renderHook(() => usePriceChartState(paramsFor('usd', ASSET_A)));
+
+      expect(mockUseOHLCVRealtime).toHaveBeenLastCalledWith({
+        ...expectedArgs,
+        enabled: false,
+      });
+    });
+
+    it.each([
+      { name: 'both tiers are unknown', hardware: null, network: null },
+      { name: 'LOW hardware is on Wi-Fi', hardware: 'LOW', network: 'WIFI' },
+      {
+        name: 'HIGH hardware is on slow cellular',
+        hardware: 'HIGH',
+        network: 'SLOW_CELLULAR',
+      },
+    ])('streams when $name', ({ hardware, network }) => {
+      mockGetHardwareTier.mockReturnValue(hardware);
+      mockUseNetworkTier.mockReturnValue(network);
+
+      renderHook(() => usePriceChartState(paramsFor('usd', ASSET_A)));
+
+      expect(mockUseOHLCVRealtime).toHaveBeenLastCalledWith(expectedArgs);
+    });
+
+    it('resubscribes when the candle interval changes', () => {
+      const { result } = renderHook(() =>
+        usePriceChartState(paramsFor('usd', ASSET_A)),
+      );
+
+      act(() => result.current.handleInlineIntervalSelect('1H'));
+
+      expect(mockUseOHLCVRealtime).toHaveBeenLastCalledWith({
+        ...expectedArgs,
+        interval: '1h',
+        timePeriod: '1w',
+      });
     });
   });
 });

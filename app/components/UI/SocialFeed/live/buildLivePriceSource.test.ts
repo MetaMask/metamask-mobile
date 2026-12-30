@@ -8,13 +8,13 @@ const derived = {
 };
 
 describe('buildLivePriceSource', () => {
-  it('keys an open spot position on its CAIP-19 asset id', () => {
+  it('keys an open spot position on its lowercase CAIP-19 asset id', () => {
     const source = buildLivePriceSource(mockSpotFeedItem(), false, derived);
 
     expect(source).toStrictEqual({
-      key: 'spot:eip155:1/erc20:0x6982508145454Ce325dDbE47a25d4ec3d2311933',
+      key: 'spot:eip155:1/erc20:0x6982508145454ce325ddbe47a25d4ec3d2311933',
       kind: 'spot',
-      assetId: 'eip155:1/erc20:0x6982508145454Ce325dDbE47a25d4ec3d2311933',
+      assetId: 'eip155:1/erc20:0x6982508145454ce325ddbe47a25d4ec3d2311933',
       positionAmount: 1000,
       direction: 1,
       snapshotPrice: 123.0005,

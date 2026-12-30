@@ -1229,7 +1229,7 @@ describe('toSocialV1FeedItem live price source', () => {
     expect(result.variant).toBe('spotOpen');
     if (result.variant !== 'spotOpen') return;
     expect(result.live?.key).toBe(
-      'spot:eip155:1/erc20:0x6982508145454Ce325dDbE47a25d4ec3d2311933',
+      'spot:eip155:1/erc20:0x6982508145454ce325ddbe47a25d4ec3d2311933',
     );
     expect(result.live?.snapshotPrice).toBe(123.0005);
   });

@@ -17,15 +17,30 @@ describe('resolveOhlcvChartAssetId', () => {
     expect(assetId).toBe(caipAssetId);
   });
 
-  it('checksums the address when no caipAssetId is supplied', () => {
+  it('lowercases the ERC-20 address of a supplied checksummed caipAssetId', () => {
     const assetId = resolveOhlcvChartAssetId({
-      address: USDC_LOWERCASE,
+      caipAssetId: 'eip155:1/erc20:0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
+    });
+
+    expect(assetId).toBe(`eip155:1/erc20:${USDC_LOWERCASE}`);
+  });
+
+  it('builds a lowercase ERC-20 asset id when no caipAssetId is supplied', () => {
+    const assetId = resolveOhlcvChartAssetId({
+      address: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
       chainId: '0x1',
     });
 
-    expect(assetId).toBe(
-      'eip155:1/erc20:0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
-    );
+    expect(assetId).toBe(`eip155:1/erc20:${USDC_LOWERCASE}`);
+  });
+
+  it('keeps the case of a Solana token address', () => {
+    const caipAssetId =
+      'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/token:DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263';
+
+    const assetId = resolveOhlcvChartAssetId({ caipAssetId });
+
+    expect(assetId).toBe(caipAssetId);
   });
 
   it('maps the Polygon native placeholder to the chain SLIP-44 id', () => {

@@ -3620,7 +3620,7 @@
   },
   "app/components/UI/Charts/AdvancedChart/useOHLCVRealtime.ts": {
     "typescript/no-floating-promises": {
-      "count": 4
+      "count": 3
     },
     "typescript/no-misused-promises": {
       "count": 1

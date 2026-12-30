@@ -1,9 +1,7 @@
 import { renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
-import { formatAddressToAssetId } from '@metamask/bridge-controller';
 import type { OHLCVBar } from '@metamask/core-backend';
 import { createMockToken } from '../../testUtils/fixtures';
-import { normalizeTokenAddress } from '../../utils/tokenUtils';
 import { useOHLCVRealtime } from '../../../Charts/AdvancedChart/useOHLCVRealtime';
 import { useTokenFiatRate } from '../useTokenFiatRate';
 import { useLiveTokenFiatRate, useLiveTokenFiatRateState } from './index';
@@ -34,10 +32,8 @@ const token = createMockToken({
   chainId: '0x1',
 });
 
-const assetId = formatAddressToAssetId(
-  normalizeTokenAddress(token.address, token.chainId),
-  token.chainId,
-) as string;
+// The channel id keeps the ERC-20 address lowercase, as the gateway does.
+const assetId = 'eip155:1/erc20:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48';
 
 function createBar(close: number): OHLCVBar {
   return {

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { buildChannel, type LaunchpadTokenEvent } from '@metamask/core-backend';
+import type { CaipAssetType } from '@metamask/utils';
 import Engine from '../../../../core/Engine';
+import { normalizeEvmAssetId } from '../../Bridge/utils/tokenUtils';
 
 /**
  * The launchpad stream's latest readings for the stats this screen shows live.
@@ -157,7 +159,11 @@ export function useLaunchpadTokenDetails({
       return;
     }
 
-    const channel = buildChannel(assetId);
+    // The gateway acknowledges channels in lowercase and core-backend matches
+    // unsubscribes against that list. A checksummed ERC-20 channel would never
+    // be unsubscribed and would keep streaming after the page closes.
+    const channelAssetId = normalizeEvmAssetId(assetId as CaipAssetType);
+    const channel = buildChannel(channelAssetId);
     // Scoped to this subscription, so a new asset or a fresh visit starts over.
     let hasMigrated = false;
 
@@ -178,7 +184,10 @@ export function useLaunchpadTokenDetails({
       handleTokenUpdated,
     );
 
-    callSubscriptionAction('LaunchpadTokenDetailsService:subscribe', assetId);
+    callSubscriptionAction(
+      'LaunchpadTokenDetailsService:subscribe',
+      channelAssetId,
+    );
 
     return (): void => {
       Engine.controllerMessenger.unsubscribe(
@@ -188,7 +197,7 @@ export function useLaunchpadTokenDetails({
       // A failed unsubscribe is left to the service's grace period.
       callSubscriptionAction(
         'LaunchpadTokenDetailsService:unsubscribe',
-        assetId,
+        channelAssetId,
       );
       setLiveStats(null);
     };

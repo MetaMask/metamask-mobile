@@ -46,6 +46,7 @@ import {
 } from '../../../../../tests/component-view/api-mocking/socialLeaderboard';
 import ClipboardManager from '../../../../core/ClipboardManager';
 import { TokenOverviewSelectorsIDs } from '../../AssetOverview/TokenOverview.testIds';
+import { ChartType } from '../../Charts/AdvancedChart/AdvancedChart.types';
 import { TokenDetailsIds } from '../testIds';
 import { ActivitiesViewSelectorsIDs } from '../../../Views/ActivityView/ActivitiesView.testIds';
 import { StatBarSelectors } from '../components/V1/StatBar/StatBar.testIds';
@@ -103,6 +104,8 @@ const serveQuoteTokens = (
 // Token details hydrate through a chain of metadata, pricing and security
 // reads; those chains regularly outlast the 5s default on a loaded CV shard.
 const FIND_TIMEOUT = { timeout: 15000 };
+/** The period label next to the price change (TokenPriceTitleHub). */
+const PRICE_PERIOD_LABEL_TEST_ID = 'price-label';
 const OVERVIEW_TAB_DESCRIPTION_TEST_ID = TokenDetailsIds.overview.description;
 const OVERVIEW_TAB_PERFORMANCE_TEST_ID = TokenDetailsIds.overview.performance;
 const TokenHolderRowSelectorsIDs = TokenDetailsIds.holderRow;
@@ -161,6 +164,36 @@ describeForPlatforms('TokenDetailsV1', () => {
     clearLeaderboardApiMock();
     clearTokenDetailsV1ApiMocks();
     ReactQueryService.queryClient.clear();
+  });
+
+  describe('price header', () => {
+    it('shows the 24h change with Today in candle mode', async () => {
+      const { getByTestId } = renderTokenDetailsV1View({
+        overrides: { user: { tokenOverviewChartType: ChartType.Candles } },
+      });
+
+      await waitFor(() => {
+        expect(getByTestId(PRICE_PERIOD_LABEL_TEST_ID)).toHaveTextContent(
+          strings('asset_overview.chart_time_period.1d'),
+        );
+        expect(
+          getByTestId(TokenOverviewSelectorsIDs.TODAYS_CHANGE),
+        ).toHaveTextContent(/\(\+12\.50%\)/);
+      }, FIND_TIMEOUT);
+    });
+
+    it('shows the same 24h change without a period label in line mode on 1D', async () => {
+      const { getByTestId, queryByTestId } = renderTokenDetailsV1View({
+        overrides: { user: { tokenOverviewChartType: ChartType.Line } },
+      });
+
+      await waitFor(() => {
+        expect(
+          getByTestId(TokenOverviewSelectorsIDs.TODAYS_CHANGE),
+        ).toHaveTextContent(/\(\+12\.50%\)/);
+      }, FIND_TIMEOUT);
+      expect(queryByTestId(PRICE_PERIOD_LABEL_TEST_ID)).not.toBeOnTheScreen();
+    });
   });
 
   it('fills the launchpad page from the asset, security and price APIs', async () => {

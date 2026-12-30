@@ -67,7 +67,7 @@ describe('calculateAssetPrice', () => {
     });
   });
 
-  it('should handle missing rates', () => {
+  it('reports no change rather than -100% when EVM rates are missing', () => {
     const result = calculateAssetPrice({
       _asset: mockAsset,
       isEvmAssetSelected: true,
@@ -77,7 +77,7 @@ describe('calculateAssetPrice', () => {
 
     expect(result).toEqual({
       currentPrice: 0,
-      priceDiff: -100, // 0 - 100
+      priceDiff: 0,
       comparePrice: 100,
       pricePercentChange: undefined,
     });

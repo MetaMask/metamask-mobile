@@ -30,7 +30,7 @@ export type PriceProps = PriceSharedProps & {
   chartNavigationButtons?: TimePeriod[];
   setTimePeriod?: (period: TimePeriod) => void;
   onPriceDirectionChange?: (isPositive: boolean) => void;
-  /** CAIP-19 id whose streamed market stats drive the candle header. Line mode ignores it. */
+  /** CAIP-19 id whose streamed market-stats quote drives the resting header in both modes. */
   marketStatsAssetId?: string;
   /** Draws the controls under the chart as glass; the screen passes its flag. */
   isGlass?: boolean;

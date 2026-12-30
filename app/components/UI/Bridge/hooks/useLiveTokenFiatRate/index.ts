@@ -4,7 +4,10 @@ import { formatAddressToAssetId } from '@metamask/bridge-controller';
 import { selectCurrentCurrency } from '../../../../../selectors/currencyRateController';
 import { useOHLCVRealtime } from '../../../Charts/AdvancedChart/useOHLCVRealtime';
 import type { BridgeToken } from '../../types';
-import { normalizeTokenAddress } from '../../utils/tokenUtils';
+import {
+  normalizeEvmAssetId,
+  normalizeTokenAddress,
+} from '../../utils/tokenUtils';
 import { useTokenFiatRate } from '../useTokenFiatRate';
 import { LiveTokenFiatRateState, UseLiveTokenFiatRateOptions } from './types';
 
@@ -49,12 +52,13 @@ export const useLiveTokenFiatRateState = (
     }
 
     try {
-      return (
-        formatAddressToAssetId(
-          normalizeTokenAddress(token.address, token.chainId),
-          token.chainId,
-        ) ?? ''
+      const formatted = formatAddressToAssetId(
+        normalizeTokenAddress(token.address, token.chainId),
+        token.chainId,
       );
+      // Lowercase ERC-20s: a checksummed channel is never unsubscribed (the
+      // gateway acknowledges channels in lowercase).
+      return formatted ? normalizeEvmAssetId(formatted) : '';
     } catch {
       // Throws for chains outside XChain Swaps/Bridge support, which have no
       // OHLCV channel anyway.
