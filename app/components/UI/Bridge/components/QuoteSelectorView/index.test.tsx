@@ -56,6 +56,8 @@ const mockSourceToken = {
   symbol: 'ETH',
 };
 
+let mockDestToken: typeof mockSourceToken | undefined;
+
 const mockCurrency = 'USD';
 const mockDispatch = jest.fn();
 
@@ -70,6 +72,7 @@ jest.mock('react-redux', () => {
       const mockState = {
         bridge: {
           sourceToken: mockSourceToken,
+          destToken: mockDestToken,
           selectedQuoteRequestId: mockSelectedQuoteRequestId,
         },
         engine: {
@@ -101,8 +104,10 @@ jest.mock('../../../../Base/ScreenView', () => {
   };
 });
 
+const mockQuoteList = jest.fn();
 jest.mock('./QuoteList', () => ({
   QuoteList: ({ data }: { data: unknown[] }) => {
+    mockQuoteList(data);
     const { View, Text } = jest.requireActual('react-native');
     return (
       <View testID="quote-list">
@@ -197,6 +202,7 @@ describe('QuoteSelectorView', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockDestToken = undefined;
     mockUseBridgeQuoteData.mockReturnValue({
       validQuotes: [],
       bestQuote: null,
@@ -474,6 +480,41 @@ describe('QuoteSelectorView', () => {
   });
 
   describe('quote data fields', () => {
+    it('keeps every digit of a receive amount for a 24-decimal token', () => {
+      mockDestToken = {
+        address: 'wrap.near',
+        decimals: 24,
+        chainId: '0x1',
+        symbol: 'NEAR',
+      };
+      const largeAmountQuote = {
+        ...mockQuote,
+        quote: {
+          ...mockQuote.quote,
+          dest: {
+            ...mockQuote.quote.dest,
+            amount: '1234567890123456789012345',
+          },
+        },
+      };
+      mockUseBridgeQuoteData.mockReturnValue({
+        validQuotes: [largeAmountQuote],
+        bestQuote: largeAmountQuote,
+        isLoading: false,
+        blockaidError: null,
+        quoteFetchError: null,
+        isExpired: false,
+      });
+
+      render(<QuoteSelectorView />);
+
+      expect(mockQuoteList).toHaveBeenLastCalledWith([
+        expect.objectContaining({
+          receiveAmount: '1.234567890123456789012345',
+        }),
+      ]);
+    });
+
     it('includes provider name from bridges', () => {
       mockUseBridgeQuoteData.mockReturnValue({
         validQuotes: [mockQuote],
