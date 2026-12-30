@@ -107,7 +107,11 @@ const KEYS: Record<string, string> = {
 
 const type = (view: View, keys: string) => {
   for (const key of keys) {
-    fireEvent.press(view.getByTestId(KEYS[key] ?? `keypad-key-${key}`));
+    fireEvent.press(
+      view.getByTestId(
+        KEYS[key] ?? KeypadTestIds[`KEY_${key}` as keyof typeof KeypadTestIds],
+      ),
+    );
   }
 };
 
