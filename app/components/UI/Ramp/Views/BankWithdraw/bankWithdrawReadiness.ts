@@ -1,11 +1,8 @@
 import { createSelector } from 'reselect';
 import {
-  getWithdrawableAccounts,
   getWithdrawalPayoutReadiness,
   type NeoBankCustomerAbilities,
   type NeoBankPayoutCurrency,
-  type WithdrawalAccount,
-  type WithdrawalAutoramp,
 } from '@metamask/ramps-controller';
 import {
   selectRampsControllerState,
@@ -36,33 +33,28 @@ export type BankWithdrawUnavailableReason =
   | 'unavailable';
 
 /**
- * Where a bank withdrawal can go for this user.
+ * Whether this user can withdraw to a bank account.
  *
  * - `not-eligible`: no open withdrawal market serves the user's location.
  * - `no-vba`: the first release is for users with a VBA only.
  * - `loading`: the withdraw state has not loaded yet.
  * - `payout-unavailable`: MoonPay's payout ability is not active.
- * - `add-account`: no own account saved in the market's currency.
- * - `ready`: with `accountId` when one own account can be paid now, so the
- * account list is skipped; otherwise the list.
+ * - `ready`: MoonPay can pay out to an account of their own.
  */
 export type BankWithdrawReadiness =
   | { status: 'not-eligible' }
   | { status: 'no-vba' }
   | { status: 'loading' }
   | { status: 'payout-unavailable'; reason: BankWithdrawUnavailableReason }
-  | { status: 'add-account' }
-  | { status: 'ready'; accountId?: string };
+  | { status: 'ready' };
 
 interface WithdrawState {
   vbaCustomerAbilities?: NeoBankCustomerAbilities | null;
-  withdrawalAccounts?: WithdrawalAccount[];
-  withdrawalAutoramps?: WithdrawalAutoramp[];
   withdrawalStateFetchedAt?: number | null;
 }
 
 /**
- * Reads where a bank withdrawal can go for this user.
+ * Reads whether this user can withdraw to a bank account.
  *
  * @param inputs - Inputs of the rule.
  * @param inputs.market - The open withdrawal market serving the user.
@@ -90,31 +82,14 @@ export const getBankWithdrawReadiness = ({
   if (!usableVbaAutoramp) {
     return { status: 'no-vba' };
   }
-  const {
-    vbaCustomerAbilities: abilities,
-    withdrawalAccounts = [],
-    withdrawalAutoramps = [],
-  } = withdrawState ?? {};
+  const abilities = withdrawState?.vbaCustomerAbilities;
   if (!abilities || !isLoaded) {
     return { status: 'loading' };
   }
   const payout = getWithdrawalPayoutReadiness(abilities, currency);
-  if (payout !== 'active') {
-    return { status: 'payout-unavailable', reason: payout };
-  }
-  const ownAccounts = withdrawalAccounts.filter(
-    (account) => !account.isThirdParty && account.currency === currency,
-  );
-  if (ownAccounts.length === 0) {
-    return { status: 'add-account' };
-  }
-  const withdrawable = getWithdrawableAccounts(
-    ownAccounts,
-    withdrawalAutoramps,
-  );
-  return ownAccounts.length === 1 && withdrawable.length === 1
-    ? { status: 'ready', accountId: withdrawable[0].account.id }
-    : { status: 'ready' };
+  return payout === 'active'
+    ? { status: 'ready' }
+    : { status: 'payout-unavailable', reason: payout };
 };
 
 export const selectBankWithdrawReadiness = createSelector(
@@ -126,4 +101,21 @@ export const selectBankWithdrawReadiness = createSelector(
       withdrawState: rampsState,
       isLoaded: Boolean(rampsState?.withdrawalStateFetchedAt),
     }),
+);
+
+/** MoonPay turns on payouts to other people's accounts separately. */
+export const selectCanWithdrawToSomeoneElse = createSelector(
+  [selectVbaOfframpMarket, selectRampsControllerState],
+  (market, rampsState): boolean => {
+    const currency = getPayoutCurrency(market?.currency);
+    const abilities = rampsState?.vbaCustomerAbilities;
+    if (!currency || !abilities) {
+      return false;
+    }
+    return (
+      getWithdrawalPayoutReadiness(abilities, currency, {
+        thirdParty: true,
+      }) === 'active'
+    );
+  },
 );

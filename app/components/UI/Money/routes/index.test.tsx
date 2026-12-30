@@ -465,20 +465,6 @@ describe('MoneyModalStack', () => {
     expect(getByTestId(`money-screen-${name}`)).toBeOnTheScreen();
   });
 
-  it('registers the bank withdraw recipient sheet when an off-ramp market is open', () => {
-    mockSelectHasOpenOfframpMarket.mockReturnValue(true);
-
-    const { getByTestId } = renderWithProvider(<MoneyModalStack />, {
-      theme: themeWithCustomBackground,
-    });
-
-    expect(
-      getByTestId(
-        `money-screen-${Routes.MONEY.MODALS.BANK_WITHDRAW_RECIPIENT_SHEET}`,
-      ),
-    ).toBeOnTheScreen();
-  });
-
   it('registers the bank withdraw unavailable sheet when an off-ramp market is open', () => {
     mockSelectHasOpenOfframpMarket.mockReturnValue(true);
 
@@ -503,20 +489,6 @@ describe('MoneyModalStack', () => {
     expect(
       queryByTestId(
         `money-screen-${Routes.MONEY.MODALS.BANK_WITHDRAW_UNAVAILABLE_SHEET}`,
-      ),
-    ).not.toBeOnTheScreen();
-  });
-
-  it('does not register the bank withdraw recipient sheet when every off-ramp market is closed', () => {
-    mockSelectHasOpenOfframpMarket.mockReturnValue(false);
-
-    const { queryByTestId } = renderWithProvider(<MoneyModalStack />, {
-      theme: themeWithCustomBackground,
-    });
-
-    expect(
-      queryByTestId(
-        `money-screen-${Routes.MONEY.MODALS.BANK_WITHDRAW_RECIPIENT_SHEET}`,
       ),
     ).not.toBeOnTheScreen();
   });

@@ -44,7 +44,6 @@ import Engine from '../../../../core/Engine';
 import { strings } from '../../../../../locales/i18n';
 import { selectMoneyEnableMoneyAccountFlag } from '../selectors/featureFlags';
 import { selectHasOpenOfframpMarket } from '../../Ramp/Views/VirtualBankAccount/vbaMarket';
-import BankWithdrawPlaceholder from '../../Ramp/Views/BankWithdraw/BankWithdrawPlaceholder';
 import BankWithdrawUnavailableSheet from '../../Ramp/Views/BankWithdraw/BankWithdrawUnavailableSheet';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 
@@ -215,18 +214,11 @@ const MoneyModalStack = () => {
         options={{ headerShown: false }}
       />
       {hasOpenOfframpMarket && (
-        <>
-          <ModalStack.Screen
-            name={Routes.MONEY.MODALS.BANK_WITHDRAW_RECIPIENT_SHEET}
-            component={BankWithdrawPlaceholder}
-            options={{ headerShown: false }}
-          />
-          <ModalStack.Screen
-            name={Routes.MONEY.MODALS.BANK_WITHDRAW_UNAVAILABLE_SHEET}
-            component={BankWithdrawUnavailableSheet}
-            options={{ headerShown: false }}
-          />
-        </>
+        <ModalStack.Screen
+          name={Routes.MONEY.MODALS.BANK_WITHDRAW_UNAVAILABLE_SHEET}
+          component={BankWithdrawUnavailableSheet}
+          options={{ headerShown: false }}
+        />
       )}
     </ModalStack.Navigator>
   );

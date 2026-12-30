@@ -1,4 +1,8 @@
 import { createSelector } from 'reselect';
+import {
+  getWithdrawableAccounts,
+  type NeoBankPayoutCurrency,
+} from '@metamask/ramps-controller';
 import Routes from '../../../../../constants/navigation/Routes';
 import Engine from '../../../../../core/Engine';
 import type { RootState } from '../../../../../reducers';
@@ -16,7 +20,7 @@ import {
   type BankWithdrawReadiness,
   type BankWithdrawUnavailableReason,
 } from './bankWithdrawReadiness';
-import { BankWithdrawRoutes } from './routes';
+import { BankWithdrawRoutes, type BankWithdrawRecipient } from './routes';
 
 /**
  * How the Move funds "Withdraw to bank" row renders.
@@ -37,12 +41,22 @@ export const selectBankWithdrawEntryVisibility = createSelector(
     market && usableVbaAutoramp ? 'enabled' : 'coming-soon',
 );
 
-/** Where the bank withdrawal entry leads. */
-export type BankWithdrawDestination =
+/** A screen or sheet outside Move funds that the bank withdrawal opens. */
+export type BankWithdrawScreen =
   | { to: 'amount'; accountId: string }
-  | { to: 'accounts' }
-  | { to: 'recipient-sheet' }
+  | { to: 'accounts'; recipient: BankWithdrawRecipient }
+  | {
+      to: 'add-account';
+      recipient: BankWithdrawRecipient;
+      currency: NeoBankPayoutCurrency;
+    }
   | { to: 'unavailable-sheet'; reason: BankWithdrawUnavailableReason };
+
+/**
+ * Where the bank withdrawal entry leads. `recipient` is the choice of whose
+ * account it goes to, shown inside the Move funds sheet.
+ */
+export type BankWithdrawDestination = { to: 'recipient' } | BankWithdrawScreen;
 
 /**
  * Where the entry leads for a readiness. A state that never loaded opens the
@@ -56,29 +70,58 @@ export const getBankWithdrawDestination = (
 ): BankWithdrawDestination | undefined => {
   switch (readiness.status) {
     case 'ready':
-      return readiness.accountId
-        ? { to: 'amount', accountId: readiness.accountId }
-        : { to: 'accounts' };
-    case 'add-account':
-      return { to: 'recipient-sheet' };
+      return { to: 'recipient' };
     case 'payout-unavailable':
       return { to: 'unavailable-sheet', reason: readiness.reason };
     case 'loading':
-      return { to: 'accounts' };
+      return { to: 'accounts', recipient: 'own' };
     default:
       return undefined;
   }
 };
 
 /**
- * Opens the destination of the bank withdrawal entry.
+ * Where picking a recipient leads. One own account that can be paid skips the
+ * list. An account of someone else is always picked from the list, so money is
+ * never sent to another person by default.
+ *
+ * @param state - Redux state with the withdraw state loaded.
+ * @param recipient - Whose account the withdrawal goes to.
+ * @returns The screen, or undefined when no open market serves the user.
+ */
+export const getBankWithdrawRecipientDestination = (
+  state: RootState,
+  recipient: BankWithdrawRecipient,
+): BankWithdrawScreen | undefined => {
+  const currency = getPayoutCurrency(selectVbaOfframpMarket(state)?.currency);
+  if (!currency) {
+    return undefined;
+  }
+  const { withdrawalAccounts = [], withdrawalAutoramps = [] } =
+    selectRampsControllerState(state) ?? {};
+  const isThirdParty = recipient === 'someone_else';
+  const accounts = withdrawalAccounts.filter(
+    (account) =>
+      account.currency === currency && account.isThirdParty === isThirdParty,
+  );
+  if (accounts.length === 0) {
+    return { to: 'add-account', recipient, currency };
+  }
+  const [withdrawable] = getWithdrawableAccounts(accounts, withdrawalAutoramps);
+  return !isThirdParty && accounts.length === 1 && withdrawable
+    ? { to: 'amount', accountId: withdrawable.account.id }
+    : { to: 'accounts', recipient };
+};
+
+/**
+ * Opens a screen or sheet of the bank withdrawal.
  *
  * @param navigation - Navigation of the screen the entry was tapped on.
- * @param destination - From `resolveBankWithdrawDestination`.
+ * @param destination - The screen to open.
  */
 export const navigateToBankWithdraw = (
   navigation: AppNavigationProp,
-  destination: BankWithdrawDestination,
+  destination: BankWithdrawScreen,
 ): void => {
   switch (destination.to) {
     case 'amount':
@@ -90,12 +133,16 @@ export const navigateToBankWithdraw = (
     case 'accounts':
       navigation.navigate(Routes.RAMP.BANK_WITHDRAW, {
         screen: BankWithdrawRoutes.ACCOUNTS,
-        params: { recipient: 'own' },
+        params: { recipient: destination.recipient },
       });
       return;
-    case 'recipient-sheet':
-      navigation.navigate(Routes.MONEY.MODALS.ROOT, {
-        screen: Routes.MONEY.MODALS.BANK_WITHDRAW_RECIPIENT_SHEET,
+    case 'add-account':
+      navigation.navigate(Routes.RAMP.BANK_WITHDRAW, {
+        screen:
+          destination.currency === 'BRL'
+            ? BankWithdrawRoutes.ADD_PIX_RECIPIENT
+            : BankWithdrawRoutes.ADD_US_ACCOUNT,
+        params: { recipient: destination.recipient },
       });
       return;
     case 'unavailable-sheet':

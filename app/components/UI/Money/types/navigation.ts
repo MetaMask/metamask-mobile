@@ -143,7 +143,6 @@ export type MoneyModalsNavigationParamList = {
   MoneyMfaEnabledSheet: undefined;
   MoneyMfaSettingUpSheet: undefined;
   MoneyMfaTurnOffSheet: undefined;
-  MoneyBankWithdrawRecipientSheet: undefined;
   MoneyBankWithdrawUnavailableSheet: BankWithdrawUnavailableSheetParams;
 };
 

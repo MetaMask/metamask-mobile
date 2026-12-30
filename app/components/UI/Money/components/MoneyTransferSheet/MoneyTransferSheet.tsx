@@ -43,10 +43,15 @@ import { useMoneyAccountAccessRedirect } from '../../hooks/useMoneyAccountAvaila
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 import {
+  getBankWithdrawRecipientDestination,
   navigateToBankWithdraw,
   resolveBankWithdrawDestination,
   selectBankWithdrawEntryVisibility,
+  type BankWithdrawScreen,
 } from '../../../Ramp/Views/BankWithdraw/bankWithdrawEntry';
+import BankWithdrawRecipientOptions from '../../../Ramp/Views/BankWithdraw/BankWithdrawRecipientOptions';
+import type { BankWithdrawRecipient } from '../../../Ramp/Views/BankWithdraw/routes';
+import SheetSlidePanels from './SheetSlidePanels';
 
 type TransferAction = 'withdraw' | 'perps' | 'predict' | 'rescueSend';
 
@@ -235,6 +240,18 @@ const MoneyTransferSheetContent = () => {
     startAction('rescueSend');
   }, [startAction, trackSurfaceClicked]);
 
+  const [isChoosingBankRecipient, setIsChoosingBankRecipient] = useState(false);
+
+  // Close first: pushed over the open sheet, iOS adds a second top inset.
+  const closeAndOpenBankWithdraw = useCallback(
+    (screen: BankWithdrawScreen) => {
+      sheetRef.current?.onCloseBottomSheet(() => {
+        navigateToBankWithdraw(navigation, screen);
+      });
+    },
+    [navigation],
+  );
+
   const handleWithdrawToBank = useCallback(async () => {
     if (isOpeningBankWithdrawRef.current) {
       return;
@@ -257,13 +274,30 @@ const MoneyTransferSheetContent = () => {
       return;
     }
     cancelBankWithdraw();
-    if (destination) {
-      // Close first: pushed over the open sheet, iOS adds a second top inset.
-      sheetRef.current?.onCloseBottomSheet(() => {
-        navigateToBankWithdraw(navigation, destination);
-      });
+    if (destination?.to === 'recipient') {
+      setIsChoosingBankRecipient(true);
+    } else if (destination) {
+      closeAndOpenBankWithdraw(destination);
     }
-  }, [cancelBankWithdraw, navigation, store, trackSurfaceClicked]);
+  }, [
+    cancelBankWithdraw,
+    closeAndOpenBankWithdraw,
+    store,
+    trackSurfaceClicked,
+  ]);
+
+  const handleBankRecipient = useCallback(
+    (recipient: BankWithdrawRecipient) => {
+      const screen = getBankWithdrawRecipientDestination(
+        store.getState(),
+        recipient,
+      );
+      if (screen) {
+        closeAndOpenBankWithdraw(screen);
+      }
+    },
+    [closeAndOpenBankWithdraw, store],
+  );
 
   const options: MoneySheetOption[] = [
     {
@@ -348,19 +382,42 @@ const MoneyTransferSheetContent = () => {
     >
       <BottomSheetHeaderGlass
         isGlass={isGlassHeader}
+        onBack={
+          isChoosingBankRecipient
+            ? () => setIsChoosingBankRecipient(false)
+            : undefined
+        }
+        backButtonProps={{
+          testID: MoneyTransferSheetTestIds.BACK_BUTTON,
+          accessibilityLabel: strings('navigation.back'),
+        }}
         onClose={() => {
           cancelBankWithdraw();
           sheetRef.current?.onCloseBottomSheet();
         }}
-        closeButtonProps={{ testID: MoneyTransferSheetTestIds.CLOSE_BUTTON }}
+        closeButtonProps={{
+          testID: MoneyTransferSheetTestIds.CLOSE_BUTTON,
+          accessibilityLabel: strings('navigation.close'),
+        }}
       >
         <Text variant={TextVariant.HeadingSm}>
-          {strings('money.transfer_sheet.move_title')}
+          {isChoosingBankRecipient
+            ? strings('bank_withdraw.title')
+            : strings('money.transfer_sheet.move_title')}
         </Text>
       </BottomSheetHeaderGlass>
-      <View style={styles.list}>
-        <MoneySheetOptionsList options={orderedOptions} />
-      </View>
+      <SheetSlidePanels
+        root={
+          <View style={styles.list}>
+            <MoneySheetOptionsList options={orderedOptions} />
+          </View>
+        }
+        detail={
+          isChoosingBankRecipient ? (
+            <BankWithdrawRecipientOptions onSelect={handleBankRecipient} />
+          ) : undefined
+        }
+      />
     </BottomSheet>
   );
 };

@@ -5,10 +5,11 @@ import {
   type NeoBankAbilityStatus,
   type NeoBankCustomerAbilities,
   type RampsControllerState,
-  type WithdrawalAccount,
-  type WithdrawalAutoramp,
 } from '@metamask/ramps-controller';
-import { selectBankWithdrawReadiness } from './bankWithdrawReadiness';
+import {
+  selectBankWithdrawReadiness,
+  selectCanWithdrawToSomeoneElse,
+} from './bankWithdrawReadiness';
 
 const usdMarket = { currency: 'USD' as const, regions: ['US'] };
 const vba: AutorampAccount = {
@@ -22,9 +23,12 @@ const vba: AutorampAccount = {
 
 const usdPayoutAbilities = (
   ach: NeoBankAbilityStatus = 'Active',
+  thirdParty?: NeoBankAbilityStatus,
 ): NeoBankCustomerAbilities => ({
   fiat_deposit: {},
-  fiat_payout: { usd: { ach } },
+  fiat_payout: {
+    usd: { ach, ...(thirdParty ? { ach_thirdparty: thirdParty } : {}) },
+  },
   currencies: [
     {
       currency: { type: 'Crypto', token: 'mUSD', blockchain: 'Monad' },
@@ -35,37 +39,16 @@ const usdPayoutAbilities = (
   blocking_abilities: {},
 });
 
-const ownAccount = (id: string): WithdrawalAccount => ({
-  id,
-  currency: 'USD',
-  status: 'Registered',
-  isThirdParty: false,
-  accountNumberLast4: '1234',
-});
-const readyAutoramp = (accountId: string): WithdrawalAutoramp => ({
-  id: `autoramp-${accountId}`,
-  status: 'Approved',
-  currency: 'USD',
-  depositAddress: '0xdeposit',
-  accountId,
-});
-
 const withdrawState = ({
   abilities = usdPayoutAbilities(),
-  accounts = [],
-  autoramps = [],
   fetchedAt = 1,
 }: {
   abilities?: NeoBankCustomerAbilities | null;
-  accounts?: WithdrawalAccount[];
-  autoramps?: WithdrawalAutoramp[];
   fetchedAt?: number | null;
 } = {}) =>
   // Only the withdraw fields matter to the selector.
   ({
     vbaCustomerAbilities: abilities,
-    withdrawalAccounts: accounts,
-    withdrawalAutoramps: autoramps,
     withdrawalStateFetchedAt: fetchedAt,
   }) as unknown as RampsControllerState;
 
@@ -132,60 +115,58 @@ describe('selectBankWithdrawReadiness', () => {
         selectBankWithdrawReadiness.resultFunc(
           usdMarket,
           vba,
-          withdrawState({
-            abilities: usdPayoutAbilities(ach),
-            accounts: [ownAccount('a')],
-          }),
+          withdrawState({ abilities: usdPayoutAbilities(ach) }),
         ),
       ).toStrictEqual({ status: 'payout-unavailable', reason });
     },
   );
 
-  it('asks to add an account when the user has no own account in the market currency', () => {
+  it('is ready when payouts are active', () => {
     expect(
-      selectBankWithdrawReadiness.resultFunc(
-        usdMarket,
-        vba,
-        withdrawState({
-          accounts: [{ ...ownAccount('other'), isThirdParty: true }],
-        }),
-      ),
-    ).toStrictEqual({ status: 'add-account' });
-  });
-
-  it('is ready with the account when the user has one withdrawable own account', () => {
-    expect(
-      selectBankWithdrawReadiness.resultFunc(
-        usdMarket,
-        vba,
-        withdrawState({
-          accounts: [ownAccount('a')],
-          autoramps: [readyAutoramp('a')],
-        }),
-      ),
-    ).toStrictEqual({ status: 'ready', accountId: 'a' });
-  });
-
-  it('is ready for the list when the user has two own accounts', () => {
-    expect(
-      selectBankWithdrawReadiness.resultFunc(
-        usdMarket,
-        vba,
-        withdrawState({
-          accounts: [ownAccount('a'), ownAccount('b')],
-          autoramps: [readyAutoramp('a'), readyAutoramp('b')],
-        }),
-      ),
+      selectBankWithdrawReadiness.resultFunc(usdMarket, vba, withdrawState()),
     ).toStrictEqual({ status: 'ready' });
   });
+});
 
-  it('is ready for the list when the only own account is still being saved', () => {
+describe('selectCanWithdrawToSomeoneElse', () => {
+  it('is true when the third-party payout ability is active', () => {
     expect(
-      selectBankWithdrawReadiness.resultFunc(
+      selectCanWithdrawToSomeoneElse.resultFunc(
         usdMarket,
-        vba,
-        withdrawState({ accounts: [ownAccount('a')] }),
+        withdrawState({ abilities: usdPayoutAbilities('Active', 'Active') }),
       ),
-    ).toStrictEqual({ status: 'ready' });
+    ).toBe(true);
+  });
+
+  it.each([undefined, 'Pending', 'Blocked'] as const)(
+    'is false when the third-party payout ability is %s',
+    (thirdParty) => {
+      expect(
+        selectCanWithdrawToSomeoneElse.resultFunc(
+          usdMarket,
+          withdrawState({
+            abilities: usdPayoutAbilities('Active', thirdParty),
+          }),
+        ),
+      ).toBe(false);
+    },
+  );
+
+  it('is false before the abilities have loaded', () => {
+    expect(
+      selectCanWithdrawToSomeoneElse.resultFunc(
+        usdMarket,
+        withdrawState({ abilities: null }),
+      ),
+    ).toBe(false);
+  });
+
+  it('is false when no open market serves the user', () => {
+    expect(
+      selectCanWithdrawToSomeoneElse.resultFunc(
+        undefined,
+        withdrawState({ abilities: usdPayoutAbilities('Active', 'Active') }),
+      ),
+    ).toBe(false);
   });
 });

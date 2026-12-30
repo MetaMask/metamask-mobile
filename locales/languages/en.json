@@ -1232,6 +1232,16 @@
   "bank_withdraw": {
     "title": "Withdraw to bank",
     "placeholder": "This step is coming soon.",
+    "recipient": {
+      "own": {
+        "title": "Your own bank account",
+        "description": "An account in your name"
+      },
+      "someone_else": {
+        "title": "Someone else's bank account",
+        "description": "Family, friends or others"
+      }
+    },
     "unavailable": {
       "title": "You can't withdraw yet",
       "pending": "Your account is still being set up for bank withdrawals. Try again later.",
