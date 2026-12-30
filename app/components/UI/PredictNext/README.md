@@ -25,5 +25,6 @@ Product UI
 - [`docs/active-venue.md`](./docs/active-venue.md). Active Venue resolution, controller persistence, flag semantics, and Venue-change order handling.
 - [`docs/v1-deep-links.md`](./docs/v1-deep-links.md). V1 `/predict` deep link mapping, non-fallback rules, and attribution.
 - [`docs/live-data-subscriptions.md`](./docs/live-data-subscriptions.md). Viewport-driven live-data subscriptions, `index` topic rules, live-game gating, and cap degradation.
+- [`docs/kyc-flow.md`](./docs/kyc-flow.md). Kalshi KYC from Predict Home: verification card states, onboarding status read, wallet activation card, and Account Readiness.
 - [`docs/kalshi-device-key.md`](./docs/kalshi-device-key.md). Kalshi P-256 device key in SecureKeychain and the native keystore contract that replaces it.
 - [`docs/adr/`](./docs/adr/). Accepted Architecture Decision Records (`0001` through `0005`).
