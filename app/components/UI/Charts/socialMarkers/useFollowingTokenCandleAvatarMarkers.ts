@@ -1,23 +1,13 @@
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
-import type { CaipAssetType } from '@metamask/utils';
 import { selectIsChartSocialMarkersAvailable } from '../../../../selectors/featureFlagController/chartSocialMarkers';
-import { selectIsUnlocked } from '../../../../selectors/keyringController';
-import { getHardwareTier } from '../../../../util/deviceCapability';
-import { useNetworkTier } from '../../../../hooks/useNetworkTier';
-import { useFeedChains } from '../../SocialFeed/data/supportedNetworks';
-import {
-  assetChainScope,
-  isOpenPositionChain,
-} from '../../TokenDetails/TraderPositionPnl/openPositionWallet';
 import type { AvatarMarker } from '../AdvancedChart/AdvancedChart.types';
-import { useFollowingTokenPositions } from './useFollowingTokenPositions';
+import { useFollowedTokenPositions } from './useFollowedTokenPositions';
 import {
   mapFollowingPositionsToCandleAvatarMarkersWithLookup,
   type CandleAvatarMarkerLookup,
 } from './mapFollowingPositionsToCandleAvatarMarkers';
 import { useResolvedAvatarMarkers } from './useResolvedAvatarMarkers';
-import { getSocialMarkersDevicePolicy } from './socialMarkersDevicePolicy';
 import { EMPTY_CANDLE_AVATAR_MARKERS } from './constants';
 
 /** Avatar markers for the chart overlay, their image table, and the id→trade
@@ -68,26 +58,8 @@ export const useFollowingTokenCandleAvatarMarkers = (
   { enabled = true }: UseFollowingTokenCandleAvatarMarkersOptions = {},
 ): FollowingTokenCandleAvatarMarkers => {
   const isFlagEnabled = useSelector(selectIsChartSocialMarkersAvailable);
-  const isUnlocked = useSelector(selectIsUnlocked);
-  const wantsMarkers = isFlagEnabled && enabled;
-  const supportedChains = useFeedChains(wantsMarkers && isUnlocked);
-  const isServedChain = isOpenPositionChain(
-    assetChainScope(assetId as CaipAssetType),
-    supportedChains,
-  );
-  const isEnabled = wantsMarkers && isServedChain;
-
-  const networkTier = useNetworkTier();
-  const { canFetch, maxPages, canDownloadAvatars, maxAvatarImages } = useMemo(
-    () => getSocialMarkersDevicePolicy(getHardwareTier(), networkTier),
-    [networkTier],
-  );
-
-  const { data, isLoading } = useFollowingTokenPositions(assetId, {
-    enabled: isEnabled,
-    canFetch,
-    maxPages,
-  });
+  const { data, isLoading, isEnabled, canDownloadAvatars, maxAvatarImages } =
+    useFollowedTokenPositions(assetId, { enabled: isFlagEnabled && enabled });
 
   const { markers, byId } = useMemo(() => {
     if (!isEnabled) return EMPTY_CANDLE_AVATAR_MARKERS;

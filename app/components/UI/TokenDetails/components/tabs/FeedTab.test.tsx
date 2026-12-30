@@ -1,7 +1,8 @@
-import { render } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 import type { CaipAssetType } from '@metamask/utils';
 import React from 'react';
 import { View } from 'react-native';
+import { strings } from '../../../../../../locales/i18n';
 import TokenDetailsFeedTab from './FeedTab';
 import { SocialFeed, type SocialFeedProps } from '../../../SocialFeed';
 
@@ -88,5 +89,27 @@ describe('TokenDetailsFeedTab', () => {
     render(<TokenDetailsFeedTab assetId={assetId} onCopyTrade={onCopyTrade} />);
 
     expect(feedProps().onCopyTrade).toBe(onCopyTrade);
+  });
+
+  it('queries posts from followed traders on the following_v1 scope when followingOnly is set', () => {
+    render(<TokenDetailsFeedTab assetId={assetId} followingOnly />);
+
+    expect(feedProps()).toEqual(
+      expect.objectContaining({
+        scope: 'following_v1',
+        chains: ['eip155:1'],
+        assetIds: [assetId],
+      }),
+    );
+  });
+
+  it('shows the following empty copy in place of the post prompt when followingOnly is set', () => {
+    render(<TokenDetailsFeedTab assetId={assetId} followingOnly />);
+
+    render(<>{feedProps().emptyState}</>);
+
+    expect(
+      screen.getByText(strings('token_details_v1.following.feed_empty')),
+    ).toBeOnTheScreen();
   });
 });

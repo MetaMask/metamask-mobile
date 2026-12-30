@@ -7837,6 +7837,12 @@
         "retry": "Try again"
       }
     },
+    "following": {
+      "label": "Following",
+      "all": "All",
+      "feed_empty": "None of the people you follow have posted about this token",
+      "holders_empty": "None of the people you follow hold this token"
+    },
     "performance": {
       "title": "Performance"
     },

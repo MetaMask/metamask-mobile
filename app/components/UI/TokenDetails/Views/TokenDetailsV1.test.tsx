@@ -147,6 +147,10 @@ const withHolders = (overrides: Record<string, unknown> = {}) => {
   );
 };
 
+jest.mock('../components/followedHolders/useHasFollowedHolders', () => ({
+  useHasFollowedHolders: () => false,
+}));
+
 jest.mock('../../SocialFeed', () => {
   const { Pressable: FeedPressable } = jest.requireActual('react-native');
   const { mockOpenSpotFeedItem } = jest.requireActual(

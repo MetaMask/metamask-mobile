@@ -459,6 +459,15 @@ export function setupLeaderboardApiMock(
         }) as ReturnType<typeof Engine.controllerMessenger.call>;
       }
 
+      // Signed-in viewer for the direct social fetches that read the bearer
+      // token through the messenger (e.g. `followed-by-me`). Answered here too
+      // because this spy replaces the shared Engine mock's implementation.
+      if (action === 'AuthenticationController:getBearerToken') {
+        return Promise.resolve('mock-bearer-token') as ReturnType<
+          typeof Engine.controllerMessenger.call
+        >;
+      }
+
       return Reflect.apply(
         originalCall,
         Engine.controllerMessenger,

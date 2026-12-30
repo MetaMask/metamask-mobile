@@ -2,6 +2,7 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import type { CaipAssetType } from '@metamask/utils';
 import React from 'react';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
+import { strings } from '../../../../../../locales/i18n';
 import { selectSocialLeaderboardEnabled } from '../../../../../selectors/featureFlagController/socialLeaderboard';
 import type { TraderFeedRow } from '../../../SocialFeed/types';
 import { mapFeedItem } from '../../../SocialFeed/utils/mapFeedItem';
@@ -101,9 +102,16 @@ const mockState = (overrides: Partial<TokenHoldersState> = {}) => {
   return state;
 };
 
-const renderTab = ({ isActive = true }: { isActive?: boolean } = {}) =>
+const renderTab = ({
+  isActive = true,
+  followingOnly = false,
+}: { isActive?: boolean; followingOnly?: boolean } = {}) =>
   renderWithProvider(
-    <TokenDetailsHoldersTab assetId={assetId} isActive={isActive} />,
+    <TokenDetailsHoldersTab
+      assetId={assetId}
+      isActive={isActive}
+      followingOnly={followingOnly}
+    />,
     {},
   );
 
@@ -135,6 +143,7 @@ describe('TokenDetailsHoldersTab', () => {
     expect(mockUseTokenHolders).toHaveBeenCalledWith({
       assetId,
       enabled: true,
+      followingOnly: false,
     });
   });
 
@@ -146,6 +155,7 @@ describe('TokenDetailsHoldersTab', () => {
     expect(mockUseTokenHolders).toHaveBeenCalledWith({
       assetId,
       enabled: false,
+      followingOnly: false,
     });
   });
 
@@ -297,6 +307,26 @@ describe('TokenDetailsHoldersTab', () => {
     expect(mockLoadMoreOptions).toHaveBeenCalledWith(
       expect.objectContaining({ enabled: false }),
     );
+  });
+
+  it('lists only the followed holders when followingOnly is set', () => {
+    renderTab({ followingOnly: true });
+
+    expect(mockUseTokenHolders).toHaveBeenCalledWith({
+      assetId,
+      enabled: true,
+      followingOnly: true,
+    });
+  });
+
+  it('shows the following empty copy when no followed trader holds the token', () => {
+    mockState({ rows: [] });
+
+    renderTab({ followingOnly: true });
+
+    expect(
+      screen.getByText(strings('token_details_v1.following.holders_empty')),
+    ).toBeOnTheScreen();
   });
 
   describe('social onboarding', () => {

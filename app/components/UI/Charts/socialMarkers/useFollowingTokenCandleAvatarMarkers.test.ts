@@ -98,6 +98,7 @@ describe('useFollowingTokenCandleAvatarMarkers', () => {
     mockUseFollowingTokenPositions.mockReturnValue({
       data: RESPONSE,
       isLoading: false,
+      isFetching: false,
       error: null,
     });
     mockUseResolvedAvatarMarkers.mockImplementation((markers) => ({
