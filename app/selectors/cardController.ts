@@ -113,6 +113,12 @@ export const selectCardSelectedCountry = createSelector(
     cardState?.selectedCountry ?? null,
 );
 
+export const selectPremiumFirstReorderPending = createSelector(
+  selectCardControllerState,
+  (cardState: CardControllerState | undefined): string[] =>
+    cardState?.premiumFirstReorderPending ?? [],
+);
+
 export const selectCardActiveProviderId = createSelector(
   selectCardControllerState,
   (cardState: CardControllerState | undefined) =>

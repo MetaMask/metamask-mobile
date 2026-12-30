@@ -8,6 +8,7 @@ import {
   selectIsCardAuthenticated,
   selectIsCardResidencyBlocked,
   selectIsMoneyAccountDelegatedForCard,
+  selectPremiumFirstReorderPending,
 } from '../../../../selectors/cardController';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
 import Logger from '../../../../util/Logger';
@@ -49,6 +50,7 @@ jest.mock('../../../../selectors/cardController', () => ({
   selectIsCardAuthenticated: jest.fn(),
   selectIsCardResidencyBlocked: jest.fn(),
   selectIsMoneyAccountDelegatedForCard: jest.fn(),
+  selectPremiumFirstReorderPending: jest.fn(() => []),
   selectMoneyAccountVedaTokenConfig: () => ({
     caipChainId: 'eip155:143',
     address: '0x2222222222222222222222222222222222222222',
@@ -171,6 +173,20 @@ describe('requestCardOrangePremiumApproval', () => {
 
     expect(resolveCardOrangeWork).not.toHaveBeenCalled();
     expect(linkMoneyAccountCard).not.toHaveBeenCalled();
+  });
+
+  it('retries when premium is first but the reorder is still pending', async () => {
+    jest
+      .mocked(selectCardFundingTokens)
+      .mockReturnValue([vaultToken(PREMIUM, 1), vaultToken(STANDARD, 2)]);
+    jest
+      .mocked(selectPremiumFirstReorderPending)
+      .mockReturnValue([MONEY_ACCOUNT.toLowerCase()]);
+
+    requestCardOrangePremiumApproval(checkout);
+    await flushPromises();
+
+    expect(linkMoneyAccountCard).toHaveBeenCalledTimes(1);
   });
 
   it('runs when both vaults are approved but the standard one is spent first', async () => {

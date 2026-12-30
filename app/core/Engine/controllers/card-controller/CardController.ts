@@ -354,6 +354,12 @@ const metadata: StateMetadata<CardControllerState> = {
     includeInStateLogs: true,
     usedInUi: true,
   },
+  premiumFirstReorderPending: {
+    persist: true,
+    includeInDebugSnapshot: false,
+    includeInStateLogs: false,
+    usedInUi: true,
+  },
 };
 
 export const defaultCardControllerState: CardControllerState = {
@@ -376,6 +382,7 @@ export const defaultCardControllerState: CardControllerState = {
   cardLinks: null,
   cardLinksFetchedAt: null,
   cardLinkApiBlocked: false,
+  premiumFirstReorderPending: [],
 };
 
 /**
@@ -3253,6 +3260,41 @@ export class CardController extends BaseController<
 
   isLinkageInProgress(): boolean {
     return this.state.moneyAccountCardLinkInProgress;
+  }
+
+  /** True when this Money account still owes a premium-first spending order. */
+  isPremiumFirstReorderPending(address: string): boolean {
+    const key = address.toLowerCase();
+    return (this.state.premiumFirstReorderPending ?? []).some(
+      (item) => item.toLowerCase() === key,
+    );
+  }
+
+  /** Remember that this Money account still owes a premium-first order. */
+  markPremiumFirstReorderPending(address: string): void {
+    const key = address.toLowerCase();
+    if (this.isPremiumFirstReorderPending(key)) {
+      return;
+    }
+    this.update((state) => {
+      state.premiumFirstReorderPending = [
+        ...(state.premiumFirstReorderPending ?? []),
+        key,
+      ];
+    });
+  }
+
+  /** The premium-first order landed, or the member chose their own order. */
+  clearPremiumFirstReorderPending(address: string): void {
+    const key = address.toLowerCase();
+    if (!this.isPremiumFirstReorderPending(key)) {
+      return;
+    }
+    this.update((state) => {
+      state.premiumFirstReorderPending = (
+        state.premiumFirstReorderPending ?? []
+      ).filter((item) => item.toLowerCase() !== key);
+    });
   }
 
   async #linkMoneyAccountCardUnsafe(params: {

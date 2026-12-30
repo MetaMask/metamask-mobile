@@ -9,7 +9,10 @@ import type {
   CardSha256,
 } from './types';
 import { BaanxService } from './services/BaanxService';
-import { BaanxProvider } from './providers/BaanxProvider';
+import {
+  BaanxProvider,
+  type PremiumFirstReorderStore,
+} from './providers/BaanxProvider';
 import { resolveBaanxConfig } from './services/baanx-config';
 import { ImmersveService } from './services/ImmersveService';
 import { ImmersveProvider } from './providers/ImmersveProvider';
@@ -71,9 +74,20 @@ export const cardControllerInit: MessengerClientInitFunction<
     );
 
   const baanxConfig = resolveBaanxConfig();
+  let readPremiumFirstPending: (address: string) => boolean = () => false;
+  let writePremiumFirstPending: (
+    address: string,
+    pending: boolean,
+  ) => void = () => undefined;
+  const premiumFirstReorder: PremiumFirstReorderStore = {
+    isPending: (address) => readPremiumFirstPending(address),
+    markPending: (address) => writePremiumFirstPending(address, true),
+    clearPending: (address) => writePremiumFirstPending(address, false),
+  };
   const baanxProvider = new BaanxProvider({
     service: new BaanxService(baanxConfig),
     getCardFeatureFlag,
+    premiumFirstReorder,
   });
 
   let readSelectedCountry: () => string | null = () => null;
@@ -128,6 +142,15 @@ export const cardControllerInit: MessengerClientInitFunction<
   });
 
   readSelectedCountry = () => controller.state.selectedCountry;
+  readPremiumFirstPending = (address) =>
+    controller.isPremiumFirstReorderPending(address);
+  writePremiumFirstPending = (address, pending) => {
+    if (pending) {
+      controller.markPremiumFirstReorderPending(address);
+    } else {
+      controller.clearPremiumFirstReorderPending(address);
+    }
+  };
 
   return { controller };
 };

@@ -2428,15 +2428,25 @@ describe('BaanxProvider money account link', () => {
       { id: 1, priority: 3 },
     ];
 
-    const openLinkedCard = () => {
-      let premiumListed = false;
+    const openLinkedCard = (
+      priorityPut?: jest.Mock,
+      premiumFirstReorder?: {
+        isPending(address: string): boolean;
+        markPending(address: string): void;
+        clearPending(address: string): void;
+      },
+      premiumAlreadyListed = false,
+    ) => {
+      let premiumListed = premiumAlreadyListed;
       let priorityWrites = 0;
-      const put = jest.fn().mockImplementation(async () => {
-        priorityWrites += 1;
-        if (priorityWrites === 1) {
-          throw new Error('priority failed');
-        }
-      });
+      const put =
+        priorityPut ??
+        jest.fn().mockImplementation(async () => {
+          priorityWrites += 1;
+          if (priorityWrites === 1) {
+            throw new Error('priority failed');
+          }
+        });
       const post = jest.fn().mockImplementation(async () => {
         premiumListed = true;
       });
@@ -2463,6 +2473,7 @@ describe('BaanxProvider money account link', () => {
       });
       const provider = new BaanxProvider({
         service: { get, post, put, apiKey: 'k' } as unknown as BaanxService,
+        ...(premiumFirstReorder ? { premiumFirstReorder } : {}),
       });
       const run = async () =>
         provider.completeMoneyAccountLink(
@@ -2508,8 +2519,7 @@ describe('BaanxProvider money account link', () => {
       expect(priorityPuts()).toEqual([premiumFirst, premiumFirst]);
     });
 
-    it('keeps a spending order chosen while the first reorder is still pending', async () => {
-      const { provider, run, priorityPuts } = openLinkedCard();
+    const memberAssets = () => {
       const asset = (
         externalId: number,
         symbol: string,
@@ -2528,24 +2538,74 @@ describe('BaanxProvider money account link', () => {
         chainId:
           walletAddress === MONEY_ACCOUNT ? 'eip155:143' : 'eip155:59144',
       });
-      const usdc = asset(1, 'USDC', '0xeoa');
-      const standard = asset(2, 'VEDA', MONEY_ACCOUNT);
-      const premium = asset(4, 'PVMUSD', MONEY_ACCOUNT);
-      const memberOrder = [
-        { id: 1, priority: 1 },
-        { id: 2, priority: 2 },
-        { id: 4, priority: 3 },
-      ];
+      return {
+        usdc: asset(1, 'USDC', '0xeoa'),
+        standard: asset(2, 'VEDA', MONEY_ACCOUNT),
+        premium: asset(4, 'PVMUSD', MONEY_ACCOUNT),
+      };
+    };
+    const memberOrder = [
+      { id: 1, priority: 1 },
+      { id: 2, priority: 2 },
+      { id: 4, priority: 3 },
+    ];
 
-      await expect(run()).rejects.toThrow('priority failed');
-      await provider.updateAssetPriority(
+    it('writes a member reorder after the premium-first write already in flight', async () => {
+      let releaseFirst: () => void = () => undefined;
+      let markHeld: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => {
+        markHeld = resolve;
+      });
+      let writes = 0;
+      const put = jest.fn().mockImplementation(async () => {
+        writes += 1;
+        if (writes === 1) {
+          markHeld();
+          await new Promise<void>((resolve) => {
+            releaseFirst = resolve;
+          });
+        }
+      });
+      const { provider, run, priorityPuts } = openLinkedCard(put);
+      const { usdc, standard, premium } = memberAssets();
+      const link = run();
+      await held;
+      const memberWrite = provider.updateAssetPriority(
         usdc,
         [standard, usdc, premium],
         tokens,
       );
-      await run();
+      releaseFirst?.();
+      await link;
+      await memberWrite;
 
-      expect(priorityPuts().at(-1)).toEqual(memberOrder);
+      expect(priorityPuts()).toEqual([premiumFirst, memberOrder]);
+    });
+
+    it('puts premium first after a restart while the reorder is still pending', async () => {
+      const pending = new Set<string>();
+      const store = {
+        isPending: (address: string) => pending.has(address.toLowerCase()),
+        markPending: (address: string) => {
+          pending.add(address.toLowerCase());
+        },
+        clearPending: (address: string) => {
+          pending.delete(address.toLowerCase());
+        },
+      };
+      const first = openLinkedCard(undefined, store);
+      await expect(first.run()).rejects.toThrow('priority failed');
+      expect(store.isPending(MONEY_ACCOUNT)).toBe(true);
+
+      const restarted = openLinkedCard(
+        jest.fn().mockResolvedValue(undefined),
+        store,
+        true,
+      );
+      await restarted.run();
+
+      expect(restarted.priorityPuts()).toEqual([premiumFirst]);
+      expect(store.isPending(MONEY_ACCOUNT)).toBe(false);
     });
   });
 

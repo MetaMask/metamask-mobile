@@ -13,6 +13,7 @@ import {
   selectIsMoneyAccountDelegatedForCard,
   selectMoneyAccountPremiumTokenConfig,
   selectMoneyAccountVedaTokenConfig,
+  selectPremiumFirstReorderPending,
 } from '../../../../selectors/cardController';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
 import Logger from '../../../../util/Logger';
@@ -34,6 +35,13 @@ const isPremiumVaultReady = (
   const fundingTokens = selectCardFundingTokens(state);
   const vedaConfig = selectMoneyAccountVedaTokenConfig(state);
   const premiumConfig = selectMoneyAccountPremiumTokenConfig(state);
+  if (
+    selectPremiumFirstReorderPending(state).some(
+      (address) => address.toLowerCase() === moneyAccountAddress.toLowerCase(),
+    )
+  ) {
+    return false;
+  }
   if (
     !areBothMoneyAccountVaultsApproved({
       fundingTokens,

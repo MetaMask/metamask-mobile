@@ -777,6 +777,7 @@
     "cardLinks": null,
     "cardLinksFetchedAt": null,
     "cardLinkApiBlocked": false,
+    "premiumFirstReorderPending": [],
     "accountLookupCache": {}
   },
   "UiSlotsController": {

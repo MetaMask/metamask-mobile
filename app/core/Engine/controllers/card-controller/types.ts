@@ -206,6 +206,11 @@ export type CardControllerState = {
   cardLinksFetchedAt: number | null;
   /** Card API refused this client version (403); treated as the flag being off. */
   cardLinkApiBlocked: boolean;
+  /**
+   * Money accounts that still owe a premium-first spending order. Kept out of
+   * providerData, which login and logout replace.
+   */
+  premiumFirstReorderPending: string[];
 };
 
 export type CardControllerActions = ControllerGetStateAction<
