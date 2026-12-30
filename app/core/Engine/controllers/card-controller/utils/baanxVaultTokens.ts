@@ -25,6 +25,16 @@ export type BaanxVaultTokenResult =
   | { ok: true; standard: BaanxVaultToken; premium: BaanxVaultToken }
   | { ok: false; reason: string };
 
+/** Vault config the dual approval must match before either token is approved. */
+export interface ExpectedBaanxVaultTokens {
+  standard?: string;
+  premium?: string;
+  /** Configured standard-vault chain. A different delegation chain is rejected. */
+  chainId?: string;
+  /** Configured premium-vault chain, when it is stored separately. */
+  premiumChainId?: string;
+}
+
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 
 const parseChainId = (chainId: string): CaipChainId | null => {
@@ -40,13 +50,44 @@ const parseChainId = (chainId: string): CaipChainId | null => {
 const isDecimals = (value: number): boolean =>
   Number.isInteger(value) && value >= 0;
 
+const chainReference = (value: string): bigint | null => {
+  const body = value.startsWith('eip155:')
+    ? value.slice('eip155:'.length)
+    : value;
+  try {
+    const numeric = BigInt(body);
+    return numeric > 0n ? numeric : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * An omitted chain is not a mismatch. A present chain that does not parse,
+ * or that is not the delegation chain, is.
+ */
+const delegationChainMatches = (
+  actual: CaipChainId,
+  expected: string | undefined,
+): boolean => {
+  if (!expected) {
+    return true;
+  }
+  const wanted = chainReference(expected);
+  const got = chainReference(actual);
+  return wanted !== null && got !== null && wanted === got;
+};
+
+const hasVaultAddress = (value: string | undefined): value is string =>
+  Boolean(value && ADDRESS.test(value));
+
 /**
  * Reads veda and pvmusd from the same Monad delegation row.
  * A veda-only payload is not enough for a dual approval.
  */
 export const resolveBaanxVaultTokens = (
   settings: DelegationSettingsResponse | null | undefined,
-  expected?: { standard?: string; premium?: string },
+  expected?: ExpectedBaanxVaultTokens,
 ): BaanxVaultTokenResult => {
   const row = settings?.networks?.find(
     (network) =>
@@ -74,6 +115,22 @@ export const resolveBaanxVaultTokens = (
   }
   if (!isDecimals(veda.decimals) || !isDecimals(pvmusd.decimals)) {
     return { ok: false, reason: 'Monad vault token decimals are missing' };
+  }
+  if (
+    expected &&
+    (!hasVaultAddress(expected.standard) || !hasVaultAddress(expected.premium))
+  ) {
+    return { ok: false, reason: 'Vault token address is missing' };
+  }
+  if (
+    expected &&
+    (!delegationChainMatches(caipChainId, expected.chainId) ||
+      !delegationChainMatches(caipChainId, expected.premiumChainId))
+  ) {
+    return {
+      ok: false,
+      reason: 'Monad delegation chain does not match the vault config',
+    };
   }
   const matches = (actual: string, configured: string | undefined): boolean =>
     configured === undefined ||

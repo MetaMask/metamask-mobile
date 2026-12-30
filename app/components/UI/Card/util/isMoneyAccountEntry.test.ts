@@ -165,4 +165,19 @@ describe('isMoneyAccountFundingToken', () => {
       ),
     ).toBe(false);
   });
+
+  it('recognizes a premium token by its configured address when the symbol does not match', () => {
+    const premiumAddress = '0x8b5bA7A24c30106F712217285Fc9702d6A0e0D1C';
+
+    const token = {
+      address: premiumAddress,
+      caipChainId: MONAD_CAIP,
+      symbol: 'mUSD',
+    };
+    const premiumConfig = { address: premiumAddress, caipChainId: MONAD_CAIP };
+
+    expect(
+      isMoneyAccountFundingToken(token, makeVedaConfig(), premiumConfig),
+    ).toBe(true);
+  });
 });

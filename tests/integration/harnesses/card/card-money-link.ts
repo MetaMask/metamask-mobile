@@ -13,6 +13,25 @@ import type { DelegationSettingsResponse } from '../../../../app/components/UI/C
 
 type MockModule = Record<string, unknown>;
 
+/** Live remote flags the card link reads while a harness scenario runs. */
+const mockHarnessRemoteFlags: Record<string, unknown> = {};
+
+const vaultFlag = (
+  boringVault: string,
+): {
+  chainId: string;
+  boringVault: string;
+  tellerAddress: string;
+  accountantAddress: string;
+  lensAddress: string;
+} => ({
+  chainId: '0x8f',
+  boringVault,
+  tellerAddress: '0x0000000000000000000000000000000000000001',
+  accountantAddress: '0x0000000000000000000000000000000000000002',
+  lensAddress: '0x0000000000000000000000000000000000000003',
+});
+
 jest.mock(
   '../../../../app/core/Engine/controllers/card-controller/CardTokenStore',
   (): MockModule => ({
@@ -42,7 +61,9 @@ jest.mock(
         getState: (): object => ({
           engine: {
             backgroundState: {
-              RemoteFeatureFlagController: { remoteFeatureFlags: {} },
+              RemoteFeatureFlagController: {
+                remoteFeatureFlags: { ...mockHarnessRemoteFlags },
+              },
             },
           },
         }),
@@ -125,6 +146,9 @@ export const buildCardMoneyLinkHarness = ({
   pendingTransactions?: Record<string, unknown>[];
   receipt?: unknown;
 }): CardMoneyLinkHandle => {
+  for (const key of Object.keys(mockHarnessRemoteFlags)) {
+    delete mockHarnessRemoteFlags[key];
+  }
   const posts: unknown[][] = [];
   const batches: unknown[] = [];
   const confirmed: ((meta: { id: string; hash: string }) => void)[] = [];
@@ -283,6 +307,9 @@ export const buildBaanxSharedHashHarness = ({
   premiumToken: string;
   delegationContract: string;
 }): CardMoneyLinkHandle => {
+  mockHarnessRemoteFlags.moneyAccountVaultConfig = vaultFlag(standardToken);
+  mockHarnessRemoteFlags.moneyAccountPremiumVaultConfig =
+    vaultFlag(premiumToken);
   const settings = {
     networks: [
       {
@@ -331,6 +358,24 @@ export const buildBaanxSharedHashHarness = ({
           nonce: 'nonce-1',
           expiresAt: '2099-01-01T00:00:00.000Z',
         };
+      }
+      if (path === '/v1/wallet/external/priority') {
+        return [
+          {
+            id: 2,
+            address: moneyAccountAddress,
+            currency: 'veda',
+            network: 'monad',
+            priority: 2,
+          },
+          {
+            id: 4,
+            address: moneyAccountAddress,
+            currency: 'pvmusd',
+            network: 'monad',
+            priority: 1,
+          },
+        ];
       }
       return [];
     }),

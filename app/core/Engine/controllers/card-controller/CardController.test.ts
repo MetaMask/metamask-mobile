@@ -4712,6 +4712,223 @@ describe('CardController — data pass-throughs', () => {
         );
       });
 
+      const positiveAllowances = (
+        premiumAddress: string,
+      ): { tokenAddress: string; spender: string; allowance: string }[] => [
+        {
+          tokenAddress: TOKEN_ADDRESS,
+          spender: DELEGATION_CONTRACT,
+          allowance: '1000000',
+        },
+        {
+          tokenAddress: premiumAddress,
+          spender: DELEGATION_CONTRACT,
+          allowance: '1000000',
+        },
+      ];
+
+      const approvalLogs = (
+        premiumAddress: string,
+        amount: string,
+      ): {
+        status: string;
+        logs: { address: string; topics: string[]; data: string }[];
+      } => {
+        const approvalLog = new ethers.utils.Interface([
+          'event Approval(address indexed owner, address indexed spender, uint256 value)',
+        ]);
+        const logFor = (
+          token: string,
+        ): { address: string; topics: string[]; data: string } => {
+          const encoded = approvalLog.encodeEventLog('Approval', [
+            MONEY_ACCOUNT_ADDRESS,
+            DELEGATION_CONTRACT,
+            amount,
+          ]);
+          return {
+            address: token,
+            topics: encoded.topics,
+            data: encoded.data,
+          };
+        };
+        return {
+          status: '0x1',
+          logs: [logFor(TOKEN_ADDRESS), logFor(premiumAddress)],
+        };
+      };
+
+      it('sends the approval again when Exodus has no listing and the hash was not saved', async () => {
+        const premium = '0x0000000000000000000000000000000000000333';
+        const amount = toTokenMinimalUnit('10', 6).toString();
+        const provider = buildMockProvider({
+          prepareMoneyAccountLink: jest.fn().mockResolvedValue({
+            ...defaultLinkPreparation,
+            approvalBatch: 'atomic',
+            context: {
+              approvalTokens: [
+                {
+                  currency: 'veda',
+                  tokenAddress: TOKEN_ADDRESS,
+                  vault: 'standard',
+                },
+                {
+                  currency: 'pvmusd',
+                  tokenAddress: premium,
+                  vault: 'premium',
+                },
+              ],
+              fundedVault: 'premium',
+            },
+            approvals: bothApprovals(premium),
+          }),
+          completeMoneyAccountLink: jest.fn().mockResolvedValue(undefined),
+          readMoneyAccountApprovalAllowances: jest
+            .fn()
+            .mockResolvedValue(positiveAllowances(premium)),
+          listedMoneyAccountAllowances: jest.fn().mockResolvedValue([]),
+        });
+        const handle = buildLinkMessenger({
+          receipt: approvalLogs(premium, amount),
+          transactionsStateOverride: [
+            { id: 'tx-1', batchId: 'batch-1' },
+            {
+              id: 'lost-standard',
+              status: 'confirmed',
+              chainId: '0x8f',
+              txParams: {
+                to: TOKEN_ADDRESS,
+                from: MONEY_ACCOUNT_ADDRESS,
+                data: encodeErc20ApproveCalldata(DELEGATION_CONTRACT, amount),
+              },
+            },
+            {
+              id: 'lost-premium',
+              status: 'confirmed',
+              chainId: '0x8f',
+              txParams: {
+                to: premium,
+                from: MONEY_ACCOUNT_ADDRESS,
+                data: encodeErc20ApproveCalldata(DELEGATION_CONTRACT, amount),
+              },
+            },
+          ],
+        });
+        const controller = buildLinkController({
+          provider,
+          messenger: handle.messenger,
+        });
+        const sharedHash = `0x${'ab'.repeat(32)}`;
+        const linkPromise = controller.linkMoneyAccountCard({
+          moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
+          delegationAmountHuman: '10',
+          approveBothVaults: true,
+          fundedVault: 'premium',
+        });
+        await waitFor(() => handle.addTransactionBatchCalls.length === 1);
+        handle.emitConfirmed({ hash: sharedHash });
+        await linkPromise;
+
+        expect(handle.addTransactionBatchCalls).toHaveLength(1);
+        expect(provider.completeMoneyAccountLink).toHaveBeenCalledWith(
+          expect.objectContaining({
+            confirmedApprovals: [
+              expect.objectContaining({
+                tokenAddress: TOKEN_ADDRESS,
+                txHash: sharedHash,
+              }),
+              expect.objectContaining({
+                tokenAddress: premium,
+                txHash: sharedHash,
+              }),
+            ],
+          }),
+          mockTokenSet,
+        );
+      });
+
+      it('does not send another approval when Exodus already lists this account', async () => {
+        const premium = '0x0000000000000000000000000000000000000333';
+        const provider = buildMockProvider({
+          prepareMoneyAccountLink: jest.fn().mockResolvedValue({
+            ...defaultLinkPreparation,
+            approvalBatch: 'atomic',
+            context: { fundedVault: 'premium' },
+            approvals: bothApprovals(premium),
+          }),
+          completeMoneyAccountLink: jest.fn().mockResolvedValue(undefined),
+          readMoneyAccountApprovalAllowances: jest
+            .fn()
+            .mockResolvedValue(positiveAllowances(premium)),
+          listedMoneyAccountAllowances: jest.fn().mockResolvedValue([
+            { currency: 'veda', allowance: '1' },
+            { currency: 'pvmusd', allowance: '1' },
+          ]),
+        });
+        const handle = buildLinkMessenger({ transactionsStateOverride: [] });
+        const controller = buildLinkController({
+          provider,
+          messenger: handle.messenger,
+        });
+
+        await controller.linkMoneyAccountCard({
+          moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
+          delegationAmountHuman: '10',
+          approveBothVaults: true,
+          fundedVault: 'premium',
+        });
+
+        expect(handle.addTransactionBatchCalls).toHaveLength(0);
+        expect(provider.completeMoneyAccountLink).toHaveBeenCalledWith(
+          expect.objectContaining({ confirmedApprovals: [] }),
+          mockTokenSet,
+        );
+      });
+
+      it('does not submit a second approval when an earlier transaction status is unknown', async () => {
+        const premium = '0x0000000000000000000000000000000000000333';
+        const amount = toTokenMinimalUnit('10', 6).toString();
+        const provider = buildMockProvider({
+          prepareMoneyAccountLink: jest.fn().mockResolvedValue({
+            ...defaultLinkPreparation,
+            approvalBatch: 'atomic',
+            approvals: bothApprovals(premium),
+          }),
+          completeMoneyAccountLink: jest.fn().mockResolvedValue(undefined),
+          readMoneyAccountApprovalAllowances: jest
+            .fn()
+            .mockResolvedValue(zeroAllowances(premium)),
+        });
+        const handle = buildLinkMessenger({
+          transactionsStateOverride: [
+            {
+              id: 'mystery',
+              status: 'unknown',
+              chainId: '0x8f',
+              txParams: {
+                to: TOKEN_ADDRESS,
+                from: MONEY_ACCOUNT_ADDRESS,
+                data: encodeErc20ApproveCalldata(DELEGATION_CONTRACT, amount),
+              },
+            },
+          ],
+        });
+        const controller = buildLinkController({
+          provider,
+          messenger: handle.messenger,
+        });
+
+        await expect(
+          controller.linkMoneyAccountCard({
+            moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
+            delegationAmountHuman: '10',
+            approveBothVaults: true,
+            fundedVault: 'premium',
+          }),
+        ).rejects.toThrow(/unresolved/);
+        expect(handle.addTransactionBatchCalls).toHaveLength(0);
+        expect(provider.completeMoneyAccountLink).not.toHaveBeenCalled();
+      });
+
       it('does not submit over a conflicting pending approval', async () => {
         const premium = '0x0000000000000000000000000000000000000333';
         const provider = buildMockProvider({

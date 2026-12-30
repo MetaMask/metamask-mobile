@@ -504,6 +504,9 @@ export interface MoneyAccountLinkContext {
     vault: 'standard' | 'premium';
   }[];
   fundedVault?: 'standard' | 'premium';
+  /**
+   * The card was linked before Orange. Only the premium approval is required.
+   */
   linkedCard?: boolean;
 }
 
@@ -529,8 +532,16 @@ export interface PrepareMoneyAccountLinkParams {
   moneyAccountAddress: string;
   amountHuman: string;
   delegationSettings?: DelegationSettingsResponse | null;
-  /** Configured vault token addresses. A mismatch defers a dual approval. */
-  expectedVaultTokens?: { standard?: string; premium?: string };
+  /**
+   * Configured vault tokens. A missing address, a mismatch, or a different
+   * chain defers a dual approval.
+   */
+  expectedVaultTokens?: {
+    standard?: string;
+    premium?: string;
+    chainId?: string;
+    premiumChainId?: string;
+  };
   /** Ask for both vault approvals. Providers without a second token ignore it. */
   approveBothVaults?: boolean;
   /** Vault that should become the card's initial funding source. */
@@ -919,6 +930,14 @@ export interface ICardProvider {
     owner: string,
     targets: MoneyAccountApprovalTarget[],
   ): Promise<MoneyAccountAllowanceReading[]>;
+  /**
+   * Allowances Exodus already lists for this Money Account address.
+   * Other accounts that share a currency are not included.
+   */
+  listedMoneyAccountAllowances?(
+    address: string,
+    tokens: CardAuthTokens,
+  ): Promise<{ currency: string; allowance: string }[]>;
   createFundingSource?(
     tokens: CardAuthTokens,
   ): Promise<CardFundingSourceResult>;

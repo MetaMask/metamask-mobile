@@ -19,6 +19,10 @@ import {
 } from '@metamask/transaction-controller';
 import TransactionTypes from '../../../../core/TransactionTypes';
 import { encodeErc20ApproveCalldata } from '../../../../core/Engine/controllers/card-controller/utils/encodeErc20ApproveCalldata';
+import {
+  selectMoneyAccountPremiumTokenConfig,
+  selectMoneyAccountVedaTokenConfig,
+} from '../../../../selectors/cardController';
 
 // Mock dependencies
 jest.mock('react-redux', () => ({
@@ -194,12 +198,19 @@ describe('useCardDelegation', () => {
       }),
     );
 
-    // Setup selector mock - returns a function that returns account
-    mockUseSelector.mockReturnValue(
-      jest.fn().mockReturnValue({
+    // Account selector returns a scope lookup. Token configs stay unset
+    // unless a test supplies them, so a function is not treated as an address.
+    mockUseSelector.mockImplementation((selector) => {
+      if (
+        selector === selectMoneyAccountVedaTokenConfig ||
+        selector === selectMoneyAccountPremiumTokenConfig
+      ) {
+        return null;
+      }
+      return jest.fn().mockReturnValue({
         address: mockAddress,
-      }),
-    );
+      });
+    });
 
     // Setup Engine mocks
     Engine.context.KeyringController.signPersonalMessage = jest

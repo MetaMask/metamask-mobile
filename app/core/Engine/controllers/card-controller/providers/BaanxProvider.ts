@@ -1188,6 +1188,20 @@ export class BaanxProvider implements ICardProvider {
     return readings;
   }
 
+  async listedMoneyAccountAllowances(
+    address: string,
+    tokens: CardAuthTokens,
+  ): Promise<{ currency: string; allowance: string }[]> {
+    const { details } = await this.fetchWalletDetails(tokens);
+    const owner = address.toLowerCase();
+    return details
+      .filter((detail) => (detail.walletAddress ?? '').toLowerCase() === owner)
+      .map((detail) => ({
+        currency: detail.currency,
+        allowance: detail.allowance ?? '0',
+      }));
+  }
+
   async #postFreshDelegationApproval(
     params: {
       address: string;
@@ -1244,10 +1258,13 @@ export class BaanxProvider implements ICardProvider {
         'Money account link completion is missing the delegation signature',
       );
     }
+    const account = params.moneyAccountAddress.toLowerCase();
     const { details } = await this.fetchWalletDetails(tokens);
     const reported = (currency: string): number => {
       const row = details.find(
-        (detail) => detail.currency.toLowerCase() === currency,
+        (detail) =>
+          detail.currency.toLowerCase() === currency.toLowerCase() &&
+          (detail.walletAddress ?? '').toLowerCase() === account,
       );
       const value = Number(row?.allowance ?? '0');
       return Number.isFinite(value) ? value : 0;
@@ -1264,11 +1281,19 @@ export class BaanxProvider implements ICardProvider {
           approval.tokenAddress.toLowerCase() ===
           token.tokenAddress.toLowerCase(),
       );
-      if (!confirmed) {
-        continue;
-      }
       if (reported(token.currency) > 0) {
         continue;
+      }
+      // A card linked before Orange only approves premium. A missing
+      // standard approval is the earlier link, not a failed one.
+      if (!confirmed) {
+        if (params.context.linkedCard === true && token.currency !== 'pvmusd') {
+          continue;
+        }
+        throw new CardProviderError(
+          CardProviderErrorCode.Unknown,
+          'Money Account approval proof is unavailable',
+        );
       }
       if (!confirmed.txHash) {
         throw new CardProviderError(
@@ -1287,7 +1312,7 @@ export class BaanxProvider implements ICardProvider {
         tokens,
       );
     }
-    const orderKey = params.moneyAccountAddress.toLowerCase();
+    const orderKey = account;
     if (
       params.context.linkedCard &&
       this.#keptMemberSpendingOrder.has(orderKey)
@@ -1308,9 +1333,18 @@ export class BaanxProvider implements ICardProvider {
       this.#keptMemberSpendingOrder.add(orderKey);
       return;
     }
-    // Read the order after reporting. A token reported just now was not in the
-    // earlier list.
+    // Read the order after reporting. A token reported just now was not in
+    // the earlier list, so that read cannot place the funded vault first.
     const { priorities } = await this.fetchWalletDetails(tokens);
+    // This account's rows, plus other assets. Another account's vault tokens
+    // stay out, so they are not treated as this link's two vaults.
+    const accountPriorities = priorities.filter((wallet) => {
+      if ((wallet.address ?? '').toLowerCase() === account) {
+        return true;
+      }
+      const currency = wallet.currency.toLowerCase();
+      return currency !== 'veda' && currency !== 'pvmusd';
+    });
     const owesPremiumFirst =
       params.context.linkedCard === true &&
       (this.#premiumFirstReorderPending.has(orderKey) || !reported('pvmusd'));
@@ -1354,13 +1388,18 @@ export class BaanxProvider implements ICardProvider {
     }
     const fundedCurrency =
       params.context.fundedVault === 'premium' ? 'pvmusd' : 'veda';
-    const wallets = reorderFundedVaultPriority(priorities, fundedCurrency);
-    if (!wallets && priorities.length > 0) {
-      const vaults = priorities.filter((wallet) => {
+    const wallets = reorderFundedVaultPriority(
+      accountPriorities,
+      fundedCurrency,
+    );
+    if (!wallets) {
+      const vaultRows = accountPriorities.filter((wallet) => {
         const currency = wallet.currency.toLowerCase();
         return currency === 'veda' || currency === 'pvmusd';
       });
-      if (vaults.length === 2 && vaults.some((wallet) => wallet.id <= 0)) {
+      const readable =
+        vaultRows.length === 2 && vaultRows.every((wallet) => wallet.id > 0);
+      if (!readable) {
         throw new CardProviderError(
           CardProviderErrorCode.Unknown,
           'Money Account spending priority is unavailable',

@@ -34,5 +34,7 @@ export const isMoneyAccountFundingToken = (
     isMoneyAccountEntry?: boolean;
   },
   vedaConfig: VedaTokenConfig | null,
+  premiumConfig?: PremiumVaultTokenConfig | null,
 ): boolean =>
-  token.isMoneyAccountEntry === true || isMoneyAccountEntry(token, vedaConfig);
+  token.isMoneyAccountEntry === true ||
+  isMoneyAccountEntry(token, vedaConfig, premiumConfig);

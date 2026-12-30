@@ -1134,14 +1134,9 @@ export class ImmersveProvider implements ICardProvider {
       if (onVault) {
         return onVault;
       }
-      // A requested vault is strict. A channel preference still reuses the
-      // only Money source, including one left on another channel.
-      if (options?.fundedVault !== undefined && owned.length > 0) {
-        throw new CardProviderError(
-          CardProviderErrorCode.Unknown,
-          'Money account funding source is ambiguous',
-        );
-      }
+      // Nothing sits on the funded vault. One source on the other vault is
+      // reused below, and card-api switches it. This never creates a second
+      // source. Two owned sources stay ambiguous.
     } else if (!existingId && !options?.fundingChannelId) {
       const active = owned.find(
         (source) => source.fundingChannelId === requested.fundingChannelId,
@@ -1354,12 +1349,10 @@ export class ImmersveProvider implements ICardProvider {
     const sourceChannel = this.#moneyAccountChannels().find(
       (channel) => channel.fundingChannelId === source.fundingChannelId,
     );
-    if (
-      !source.fundingChannelId ||
-      source.fundingChannelId !== funded.fundingChannelId ||
-      !sourceChannel ||
-      !areAddressesEqual(sourceChannel.spenderAddress, funded.spenderAddress)
-    ) {
+    // The source can live on the vault that does not hold the money. Its
+    // spender is checked against that source's own channel. Both vaults are
+    // still approved, and card-api switches the source.
+    if (!source.fundingChannelId || !sourceChannel) {
       throw new CardProviderError(
         CardProviderErrorCode.Unknown,
         'Money account approve spender does not match the funding channel',
@@ -1378,7 +1371,7 @@ export class ImmersveProvider implements ICardProvider {
       : undefined;
     if (
       reportedSpender &&
-      !areAddressesEqual(reportedSpender, funded.spenderAddress)
+      !areAddressesEqual(reportedSpender, sourceChannel.spenderAddress)
     ) {
       throw new CardProviderError(
         CardProviderErrorCode.Unknown,
