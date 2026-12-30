@@ -1,13 +1,11 @@
 import { useEffect } from 'react';
-import type { QuickBuyTarget } from '../../../UI/QuickBuy';
-import type { CopyTradeOrigin } from '../../../../util/social/copyTradeIntent';
-import type { QuickBuyTradeMode } from '../../../UI/QuickBuy/types';
 import {
   consumePostTradeShareReopen,
   getPostTradeShareSession,
   registerPostTradeShareReopenOwner,
   subscribePostTradeShareSession,
   type PostTradeShareOwnerId,
+  type PostTradeShareReopen,
 } from './postTradeShareSession';
 
 /**
@@ -17,12 +15,7 @@ import {
  * by the screen that started the swap.
  */
 export const usePostTradeShareReopen = (
-  onReopen: (
-    target: QuickBuyTarget,
-    copyTradeOrigin?: CopyTradeOrigin,
-    tradeMode?: QuickBuyTradeMode,
-    traderAddress?: string,
-  ) => void,
+  onReopen: (retry: PostTradeShareReopen) => void,
   owner?: PostTradeShareOwnerId,
 ): void => {
   useEffect(() => {
@@ -41,12 +34,7 @@ export const usePostTradeShareReopen = (
       }
       const reopened = consumePostTradeShareReopen();
       if (reopened) {
-        onReopen(
-          reopened.target,
-          reopened.copyTradeOrigin,
-          reopened.tradeMode,
-          reopened.traderAddress,
-        );
+        onReopen(reopened);
       }
     });
     return () => {

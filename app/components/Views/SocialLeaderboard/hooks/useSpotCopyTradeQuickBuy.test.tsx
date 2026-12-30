@@ -87,6 +87,21 @@ describe('useSpotCopyTradeQuickBuy', () => {
     );
   });
 
+  it('copies the remaining position as Buy after a partial sale', () => {
+    const { result } = renderUseSpotCopyTradeQuickBuy();
+    const item = mockOpenSpotFeedItem({ side: 'sell' });
+
+    result.current.onCopyTrade(item, 'comment-1');
+
+    expect(mockShowQuickBuy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        initialTradeMode: 'buy',
+        copyTradeMode: undefined,
+        analyticsContext: expect.objectContaining({ isCopyTrade: true }),
+      }),
+    );
+  });
+
   it('ignores a perps post, which copies through the Perps order sheet', () => {
     const { result } = renderUseSpotCopyTradeQuickBuy();
 
@@ -133,21 +148,56 @@ describe('useSpotCopyTradeQuickBuy', () => {
     );
   });
 
-  it('reopens Quick Buy with the session target, origin and trade mode', () => {
+  it('reopens the opposite-side sale with its original copy entry', () => {
     renderUseSpotCopyTradeQuickBuy();
     const [onReopen] = mockUsePostTradeShareReopen.mock.calls[0];
 
-    onReopen(PUMP_TARGET, { commentId: 'comment-1' }, 'sell', '0xtrader');
+    onReopen({
+      target: PUMP_TARGET,
+      copyTradeOrigin: { commentId: 'comment-1' },
+      copyTradeMode: 'buy',
+      tradeMode: 'sell',
+      traderAddress: '0xtrader',
+      isCopyTrade: true,
+    });
 
     expect(mockShowQuickBuy).toHaveBeenCalledWith(
       expect.objectContaining({
         target: PUMP_TARGET,
         copyTradeOrigin: { commentId: 'comment-1' },
+        copyTradeMode: 'buy',
         initialTradeMode: 'sell',
         analyticsContext: expect.objectContaining({
           isCopyTrade: true,
           traderAddress: '0xtrader',
         }),
+      }),
+    );
+  });
+
+  it('retries a session without a copy entry as a regular swap', () => {
+    renderUseSpotCopyTradeQuickBuy();
+    const [onReopen] = mockUsePostTradeShareReopen.mock.calls[0];
+
+    onReopen({
+      target: PUMP_TARGET,
+      tradeMode: 'sell',
+      traderAddress: '0xtrader',
+      isCopyTrade: false,
+    });
+
+    expect(mockShowQuickBuy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        target: PUMP_TARGET,
+        copyTradeOrigin: undefined,
+        initialTradeMode: 'sell',
+        analyticsContext: {
+          source: 'trader_feed',
+          isCopyTrade: false,
+          traderAddress: '0xtrader',
+        },
+        postTradeShare: false,
+        postTradeShareOwner: PostTradeShareOwner.socialV1Profile,
       }),
     );
   });

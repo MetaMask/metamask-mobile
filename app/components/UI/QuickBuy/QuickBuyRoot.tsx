@@ -92,6 +92,7 @@ interface QuickBuyRootInnerProps {
   analyticsContext: QuickBuyAnalyticsContext;
   postTradeShare?: boolean;
   postTradeShareOwner?: string;
+  copyTradeMode?: QuickBuyTradeMode;
   copyTradeOrigin: QuickBuyRootProps['copyTradeOrigin'];
   children?: React.ReactNode;
 }
@@ -104,6 +105,7 @@ const QuickBuyRootInner: React.FC<QuickBuyRootInnerProps> = ({
   analyticsContext,
   postTradeShare,
   postTradeShareOwner,
+  copyTradeMode,
   copyTradeOrigin,
   children,
 }) => {
@@ -217,6 +219,7 @@ const QuickBuyRootInner: React.FC<QuickBuyRootInnerProps> = ({
           analyticsContext={analyticsContext}
           postTradeShare={postTradeShare}
           postTradeShareOwner={postTradeShareOwner}
+          copyTradeMode={copyTradeMode}
           copyTradeOrigin={copyTradeOrigin}
           activeScreen={activeScreen}
           setActiveScreen={navigateToScreen}
@@ -259,6 +262,7 @@ const QuickBuyRoot: React.FC<QuickBuyRootProps> = ({
   analyticsContext,
   postTradeShare,
   postTradeShareOwner,
+  copyTradeMode,
   copyTradeOrigin,
   children,
 }) => {
@@ -310,6 +314,7 @@ const QuickBuyRoot: React.FC<QuickBuyRootProps> = ({
           analyticsContext={analyticsContext}
           postTradeShare={postTradeShare}
           postTradeShareOwner={postTradeShareOwner}
+          copyTradeMode={copyTradeMode}
           copyTradeOrigin={copyTradeOrigin}
         >
           {children}

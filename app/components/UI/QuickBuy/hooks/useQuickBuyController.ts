@@ -312,6 +312,7 @@ export function useQuickBuyController(
   postTradeShare = false,
   copyTradeOrigin?: CopyTradeOrigin,
   postTradeShareOwner?: string,
+  copyTradeMode: QuickBuyTradeMode = initialTradeMode,
 ): UseQuickBuyControllerResult {
   const hiddenInputRef = useRef<TextInput>(null);
   const dispatch = useDispatch();
@@ -329,6 +330,13 @@ export function useQuickBuyController(
 
   const [tradeMode, setTradeMode] =
     useState<QuickBuyTradeMode>(initialTradeMode);
+
+  const openedAsCopyTrade = isQuickBuyCopyTrade({
+    copyTradeOrigin,
+    isCopyTrade: analyticsContext.isCopyTrade,
+  });
+  const isCopyTrade = openedAsCopyTrade && tradeMode === copyTradeMode;
+  const activeCopyTradeOrigin = isCopyTrade ? copyTradeOrigin : undefined;
 
   const {
     refs: { lastInputMethodRef, lastTrackedAmountRef, submitStartedAtRef },
@@ -1688,10 +1696,7 @@ export function useQuickBuyController(
               }
             : {}),
           [QuickBuyEventProperties.TRADE_TYPE]: tradeMode,
-          [QuickBuyEventProperties.IS_COPY_TRADE]: isQuickBuyCopyTrade({
-            copyTradeOrigin,
-            isCopyTrade: analyticsContext.isCopyTrade,
-          }),
+          [QuickBuyEventProperties.IS_COPY_TRADE]: isCopyTrade,
           ...(submittedPayWith
             ? {
                 [QuickBuyEventProperties.PAY_WITH_TOKEN]: submittedPayWith,
@@ -1804,6 +1809,7 @@ export function useQuickBuyController(
     const canPostTradeShare =
       isSpotPostTradeShareEligible(amountUsdValue) &&
       !isUnsupportedPostTradeAsset(target.tokenAddress, target.chain);
+    // Sharing and retry follow the entry flow, regardless of trade attribution.
     const isForcedPostTradeShare = postTradeShare;
     const shouldForcePostTradeShare =
       isForcedPostTradeShare && canPostTradeShare && canShareCopyTrade();
@@ -1829,10 +1835,7 @@ export function useQuickBuyController(
         kind: 'post_to_feed_toast',
         tradeInFlightChain,
         preview: sharePreview,
-        isCopyTrade: isQuickBuyCopyTrade({
-          copyTradeOrigin,
-          isCopyTrade: analyticsContext.isCopyTrade,
-        }),
+        isCopyTrade,
         ...(shareAnalyticsSource
           ? { analyticsSource: shareAnalyticsSource }
           : {}),
@@ -1864,10 +1867,13 @@ export function useQuickBuyController(
                   })
                 : undefined,
             tradeInFlightChain,
-            copyTradeOrigin,
-            isCopyTrade: isQuickBuyCopyTrade({
-              copyTradeOrigin,
-              isCopyTrade: analyticsContext.isCopyTrade,
+            copyTradeOrigin: activeCopyTradeOrigin,
+            isCopyTrade,
+            ...(openedAsCopyTrade && {
+              copyTradeEntry: {
+                tradeMode: copyTradeMode,
+                origin: copyTradeOrigin,
+              },
             }),
             ...(submittedTraderAddress
               ? { traderAddress: submittedTraderAddress }
@@ -1903,12 +1909,12 @@ export function useQuickBuyController(
       // notification once submitTx resolves.
       beginQuickBuySubmission();
       dispatch(setIsSubmittingTx(true));
-      if (copyTradeOrigin) {
+      if (activeCopyTradeOrigin) {
         postCopyTradeIntent(
           () =>
             sourceToken && activeQuote.quoteId
               ? buildCopyTradeIntentOptions(
-                  copyTradeOrigin,
+                  activeCopyTradeOrigin,
                   `${formatChainIdToCaip(sourceToken.chainId)}:${walletAddress}`,
                   {
                     product: 'swaps',
@@ -2072,13 +2078,16 @@ export function useQuickBuyController(
     postTradeShare,
     resolvePostTradePrompt,
     canShareCopyTrade,
+    activeCopyTradeOrigin,
     copyTradeOrigin,
+    copyTradeMode,
+    openedAsCopyTrade,
     postTradeShareOwner,
     sourceTokenAmount,
     estimatedReceiveAmount,
     target,
     analyticsContext.source,
-    analyticsContext.isCopyTrade,
+    isCopyTrade,
   ]);
 
   // Preformatted headline value in the user's display currency (correct symbol
