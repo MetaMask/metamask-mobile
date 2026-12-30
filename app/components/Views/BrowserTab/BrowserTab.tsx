@@ -1222,7 +1222,10 @@ export const BrowserTab: React.FC<BrowserTabProps> = React.memo(
           }
           if (dataParsed.type === 'SCROLL_POSITION') {
             // Update scroll position - gesture wrapper derives "at top" directly from this value
-            scrollY.value = dataParsed.payload?.scrollY || 0;
+            const reportedScrollY = dataParsed.payload?.scrollY;
+            scrollY.value = Number.isFinite(reportedScrollY)
+              ? reportedScrollY
+              : 0;
             return;
           }
           if (

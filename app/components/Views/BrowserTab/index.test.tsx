@@ -6,6 +6,7 @@ import renderWithProvider from '../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../util/test/initial-root-state';
 import { MOCK_ACCOUNTS_CONTROLLER_STATE } from '../../../util/test/accountsControllerTestUtils';
 import BrowserTab from './BrowserTab';
+import GestureWebViewWrapper from './GestureWebViewWrapper';
 import UrlAutocomplete, {
   UrlAutocompleteCategory,
 } from '../../UI/UrlAutocomplete';
@@ -1527,6 +1528,61 @@ describe('BrowserTab', () => {
 
       expect(handleWebDownload).toHaveBeenCalledWith(downloadPayload);
     });
+  });
+
+  describe('WebView onMessage scroll position', () => {
+    const renderAndSendScrollPositions = async (payloads: unknown[]) => {
+      renderWithProvider(<BrowserTab {...mockProps} />, {
+        state: mockInitialState,
+      });
+      await waitFor(() =>
+        expect(screen.getByTestId('browser-webview')).toBeVisible(),
+      );
+
+      const { onMessage } = screen.getByTestId('browser-webview').props;
+      const { scrollY } = screen.UNSAFE_getByType(GestureWebViewWrapper).props;
+
+      act(() => {
+        payloads.forEach((payload) =>
+          onMessage({
+            nativeEvent: {
+              data: JSON.stringify({ type: 'SCROLL_POSITION', payload }),
+            },
+          }),
+        );
+      });
+
+      return scrollY;
+    };
+
+    it.each([120, 0.5, 0, -40])(
+      'stores a reported scroll position of %s',
+      async (reportedScrollY) => {
+        const scrollY = await renderAndSendScrollPositions([
+          { scrollY: 75 },
+          { scrollY: reportedScrollY },
+        ]);
+
+        expect(scrollY.value).toBe(reportedScrollY);
+      },
+    );
+
+    it.each([
+      { name: 'is a string', payload: { scrollY: '120' } },
+      { name: 'is null', payload: { scrollY: null } },
+      { name: 'is missing', payload: {} },
+      { name: 'has no payload', payload: undefined },
+    ])(
+      'resets the scroll position to 0 when scrollY $name',
+      async ({ payload }) => {
+        const scrollY = await renderAndSendScrollPositions([
+          { scrollY: 75 },
+          payload,
+        ]);
+
+        expect(scrollY.value).toBe(0);
+      },
+    );
   });
 
   describe('BackgroundBridge lifecycle on navigation', () => {
