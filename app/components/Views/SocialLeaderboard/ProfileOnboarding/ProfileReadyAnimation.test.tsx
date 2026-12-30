@@ -19,6 +19,7 @@ import {
 const mockUseRiveEnabled = jest.fn<boolean, []>();
 const mockUseRiveFile = jest.fn();
 const mockUseViewModelInstance = jest.fn();
+const mockUseRive = jest.fn();
 const mockRiveViewProps: {
   current?: {
     artboardName?: string;
@@ -46,6 +47,7 @@ jest.mock('@rive-app/react-native', () => {
     },
     useRiveFile: (input: unknown, options: unknown) =>
       mockUseRiveFile(input, options) ?? actual.useRiveFile(input, options),
+    useRive: () => mockUseRive() ?? actual.useRive(),
     useViewModelInstance: (source: unknown, params: unknown) =>
       mockUseViewModelInstance(source, params) ??
       actual.useViewModelInstance(source, params),
@@ -95,6 +97,7 @@ describe('ProfileReadyAnimation', () => {
     jest.clearAllMocks();
     mockUseRiveFile.mockReset();
     mockUseViewModelInstance.mockReset();
+    mockUseRive.mockReset();
     __resetRiveMocks();
     mockRiveViewProps.current = undefined;
     mockUseRiveEnabled.mockReturnValue(true);
@@ -112,6 +115,66 @@ describe('ProfileReadyAnimation', () => {
         stateMachineName: PROFILE_READY_RIVE_STATE_MACHINE,
       }),
     );
+  });
+
+  describe('playback', () => {
+    const PROFILE_READY_PROPS = {
+      displayName: 'Wen Cat',
+      handle: 'wen-cat',
+      avatarPresetId: 'visor',
+      avatarBackgroundId: 'lime',
+      fallback,
+    };
+
+    const viewMethods = {
+      play: jest.fn().mockResolvedValue(undefined),
+      pause: jest.fn().mockResolvedValue(undefined),
+    };
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      viewMethods.play.mockClear();
+      viewMethods.pause.mockClear();
+      mockUseRive.mockReturnValue({
+        riveRef: { current: viewMethods },
+        riveViewRef: viewMethods,
+        setHybridRef: { f: jest.fn() },
+      });
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('keeps playing instead of pausing after a delay', () => {
+      render(<ProfileReadyAnimation {...PROFILE_READY_PROPS} />);
+
+      act(() => {
+        jest.advanceTimersByTime(60_000);
+      });
+
+      expect(viewMethods.play).toHaveBeenCalled();
+      expect(viewMethods.pause).not.toHaveBeenCalled();
+    });
+
+    it('pauses when the parent pauses playback', () => {
+      render(<ProfileReadyAnimation {...PROFILE_READY_PROPS} paused />);
+
+      expect(viewMethods.pause).toHaveBeenCalled();
+    });
+
+    it('resumes playing when the parent resumes playback', () => {
+      const { rerender } = render(
+        <ProfileReadyAnimation {...PROFILE_READY_PROPS} paused />,
+      );
+      viewMethods.play.mockClear();
+
+      rerender(
+        <ProfileReadyAnimation {...PROFILE_READY_PROPS} paused={false} />,
+      );
+
+      expect(viewMethods.play).toHaveBeenCalled();
+    });
   });
 
   it('sets lightMode from the app theme', () => {
