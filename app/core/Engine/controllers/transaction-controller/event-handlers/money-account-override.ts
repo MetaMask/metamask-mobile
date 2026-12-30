@@ -4,6 +4,8 @@ import {
   hasTransactionType,
 } from '@metamask/transaction-controller';
 import { isEvmAccountType } from '@metamask/keyring-api';
+import type { Hex } from '@metamask/utils';
+import { getBankWithdrawDepositAddress } from '../../../../../components/UI/Money/utils/bankWithdrawal';
 import { getMoneyAccountDepositAtomic } from '../../../../../components/UI/Money/utils/moneyAccountDepositAtomic';
 import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../../../../components/Views/confirmations/constants/confirmations';
 
@@ -56,6 +58,7 @@ function isMoneyAccountWithdraw(transaction: TransactionMeta): boolean {
  * is added and no override is already set. Skips non-EVM selected accounts.
  * Handles both single transactions (withdraw) and EIP-7702 batches (deposit),
  * where the `moneyAccountDeposit` type sits in `nestedTransactions`.
+ * A withdrawal to a bank account is marked post-quote instead.
  */
 export function handleUnapprovedTransactionAddedForMoneyAccount(
   transaction: TransactionMeta,
@@ -71,6 +74,18 @@ export function handleUnapprovedTransactionAddedForMoneyAccount(
    * In this case the transactionConfig overrides are set by the bridge-status-controller
    */
   if (isBridgeDepositTx(transaction) || isBridgeWithdrawTx(transaction)) {
+    return;
+  }
+
+  // The bank gets the money, not the selected account. There is no confirmation
+  // screen to mark it post-quote, and publishing fails without that.
+  if (
+    getBankWithdrawDepositAddress(ReduxService.store.getState(), transaction)
+  ) {
+    TransactionPayController.setTransactionConfig(transaction.id, (config) => {
+      config.isPostQuote = true;
+      config.refundTo = transaction.txParams.from as Hex;
+    });
     return;
   }
 

@@ -46,13 +46,13 @@ jest.mock('../../../../Engine', () => ({
   },
 }));
 
+const mockState = { engine: { backgroundState: {} } };
+
 jest.mock('../../../../redux', () => ({
   __esModule: true,
   default: {
     store: {
-      getState: () => ({
-        engine: { backgroundState: {} },
-      }),
+      getState: () => mockState,
     },
   },
 }));
@@ -116,6 +116,7 @@ describe('money-account-override', () => {
     TransactionType.membershipSubscription;
   beforeEach(() => {
     jest.clearAllMocks();
+    mockState.engine.backgroundState = {};
     Engine.context.TransactionPayController.state = { transactionData: {} };
     Engine.context.BridgeStatusController.state = {
       txHistory: {},
@@ -191,6 +192,36 @@ describe('money-account-override', () => {
 
       expect(config.accountOverride).toBe(EVM_ACCOUNT_ID_MOCK);
       expect(config.isQuoteRequired).toBeUndefined();
+    });
+
+    it('marks a withdrawal to a bank account as post-quote, without an account override', () => {
+      const depositAddress = '0x6666666666666666666666666666666666666666';
+      mockState.engine.backgroundState = {
+        RampsController: { withdrawalAutoramps: [{ depositAddress }] },
+      };
+
+      handleUnapprovedTransactionAddedForMoneyAccount(
+        buildTransactionMeta({
+          type: TransactionType.batch,
+          nestedTransactions: [
+            { type: TransactionType.moneyAccountWithdraw },
+            {
+              type: TransactionType.tokenMethodTransfer,
+              data: `0xa9059cbb${depositAddress
+                .slice(2)
+                .padStart(64, '0')}${'5'.padStart(64, '0')}`,
+            },
+          ],
+        }),
+      );
+
+      expect(setTransactionConfigMock).toHaveBeenCalledWith(
+        TRANSACTION_ID_MOCK,
+        expect.any(Function),
+      );
+      const config = {};
+      setTransactionConfigMock.mock.calls[0][1](config);
+      expect(config).toStrictEqual({ isPostQuote: true, refundTo: '0x123' });
     });
 
     it.each([

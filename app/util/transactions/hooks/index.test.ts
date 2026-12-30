@@ -888,6 +888,35 @@ describe('getTransactionControllerHooks', () => {
       );
     });
 
+    it('does not throw for a money account withdraw to a bank account, which has no payment token', async () => {
+      const hooks = getTransactionControllerHooks(
+        buildPayStateRequest({
+          isPostQuote: true,
+          refundTo: MOCK_TRANSACTION_META.txParams.from,
+          quotes: [],
+          sourceAmounts: [],
+          tokens: [
+            {
+              address: MUSD_ADDRESS,
+              chainId: MONAD_CHAIN_ID,
+              skipIfBalance: false,
+            },
+          ],
+        }),
+      );
+
+      const result = await hooks.publish?.({
+        ...MONEY_ACCOUNT_WITHDRAW_TX,
+        type: TransactionType.batch,
+        nestedTransactions: [
+          { type: TransactionType.moneyAccountWithdraw },
+          { type: TransactionType.tokenMethodTransfer },
+        ],
+      });
+
+      expect(result).toStrictEqual({ transactionHash: undefined });
+    });
+
     it('does not throw for direct same-token money account withdraw', async () => {
       const assetId = `eip155:143/erc20:${MUSD_ADDRESS}`;
       const hooks = getTransactionControllerHooks(
