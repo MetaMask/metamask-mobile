@@ -99,6 +99,7 @@ import type {
   VbaOnboardingParamList,
   VbaOnboardingRootParams,
 } from '../../components/UI/Ramp/Views/VirtualBankAccount/routes';
+import type { BankWithdrawParamList } from '../../components/UI/Ramp/Views/BankWithdraw/routes';
 import type {
   CardModalsNavigationParamList,
   CardOnboardingStackParamList,
@@ -586,6 +587,7 @@ export type RootStackParamList = {
     | VbaOnboardingRootParams
     | undefined;
   RampVbaDetails: undefined;
+  RampBankWithdraw: NavigatorScreenParams<BankWithdrawParamList> | undefined;
 
   // Deposit routes
   Deposit: DepositNavigationParams | undefined;
@@ -899,6 +901,7 @@ export type RootStackParamList = {
   MoneyConfirmations:
     | NavigatorScreenParams<MoneyConfirmationsNavigationParamList>
     | undefined;
+  MoneyBankWithdrawRecipientSheet: MoneyNavigationParamList['MoneyBankWithdrawRecipientSheet'];
   MoneyHome: MoneyNavigationParamList['MoneyHome'];
   MoneyActivity: MoneyNavigationParamList['MoneyActivity'];
   MoneyHowItWorks: MoneyNavigationParamList['MoneyHowItWorks'];

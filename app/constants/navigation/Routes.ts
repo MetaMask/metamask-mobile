@@ -48,6 +48,8 @@ const Routes = {
     // Virtual Bank Account (Brazil neobank MVP) flow — Iron KYC, not Transak.
     VBA_ONBOARDING: 'RampVbaOnboarding',
     VBA_DETAILS: 'RampVbaDetails',
+    // Bank withdrawal (off-ramp); its steps are `BankWithdrawRoutes`.
+    BANK_WITHDRAW: 'RampBankWithdraw',
     MODALS: {
       ID: 'RampModals',
       TOKEN_SELECTOR: 'RampTokenSelectorModal',
@@ -574,6 +576,7 @@ const Routes = {
       MFA_ENABLED_SHEET: 'MoneyMfaEnabledSheet',
       MFA_SETTING_UP_SHEET: 'MoneyMfaSettingUpSheet',
       MFA_TURN_OFF_SHEET: 'MoneyMfaTurnOffSheet',
+      BANK_WITHDRAW_RECIPIENT_SHEET: 'MoneyBankWithdrawRecipientSheet',
     },
   },
   FULL_SCREEN_CONFIRMATIONS: {
