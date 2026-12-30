@@ -13,6 +13,10 @@ import {
 import type { Hex } from '@metamask/utils';
 import BigNumber from 'bignumber.js';
 import {
+  getPremiumDepositAuthorization,
+  isPremiumDepositCandidate,
+} from '../../../../components/UI/Money/utils/moneyAccountPremiumDeposit';
+import {
   buildMoneyAccountDepositBatch,
   buildMoneyAccountMultiVaultWithdrawBatch,
 } from '../../../../components/UI/Money/utils/moneyAccountTransactions';
@@ -122,12 +126,18 @@ async function getMoneyAccountWithdrawPaymentOverrideData<
   ];
 }
 
+// shortcut: remove local secondLeg intersection once @metamask/transaction-pay-controller ships MetaMask/core#12218
+type PaymentOverrideDataRequest = GetPaymentOverrideDataRequest & {
+  secondLeg?: boolean;
+};
+
 async function getMoneyAccountDepositPaymentOverrideData<
   T extends SignMessenger,
 >(
   messenger: T,
   amountHuman: string,
   atomic: boolean,
+  secondLeg?: boolean,
 ): Promise<{
   calls: BatchTransactionParams[];
   recipient?: Hex;
@@ -135,10 +145,17 @@ async function getMoneyAccountDepositPaymentOverrideData<
 }> {
   const state = ReduxService.store.getState() as RootState;
   const primaryMoneyAccount = selectPrimaryMoneyAccount(state);
-  const vaultConfig = selectMoneyAccountVaultConfig(state);
-  if (!primaryMoneyAccount?.address || !vaultConfig) return { calls: [] };
+  const baseVaultConfig = selectMoneyAccountVaultConfig(state);
+  if (!primaryMoneyAccount?.address || !baseVaultConfig) return { calls: [] };
 
   const moneyAccountAddress = primaryMoneyAccount.address as Hex;
+
+  // Non-atomic post-quote calls before settlement (quote-time recipient lookup
+  // and resume) only need `recipient`; skip RPC and Sentinel until the second leg.
+  if (!atomic && !secondLeg) {
+    return { calls: [], recipient: moneyAccountAddress };
+  }
+
   const chainId = CHAIN_IDS.MONAD as Hex;
 
   const provider = getProviderByChainId(chainId);
@@ -152,6 +169,22 @@ async function getMoneyAccountDepositPaymentOverrideData<
       .toFixed(0),
   );
 
+  const premiumVaultConfig =
+    !atomic && secondLeg && isPremiumDepositCandidate(state, chainId)
+      ? selectMoneyAccountPremiumVaultConfig(state)
+      : undefined;
+  const premiumAuthorization = premiumVaultConfig
+    ? await getPremiumDepositAuthorization(
+        chainId,
+        moneyAccountAddress,
+        amount.toString(),
+      )
+    : undefined;
+  const vaultConfig =
+    premiumVaultConfig && premiumAuthorization
+      ? premiumVaultConfig
+      : baseVaultConfig;
+
   const { approveTx, depositTx } = await buildMoneyAccountDepositBatch({
     amount,
     chainId,
@@ -160,6 +193,7 @@ async function getMoneyAccountDepositPaymentOverrideData<
     accountantAddress: vaultConfig.accountantAddress,
     lensAddress: vaultConfig.lensAddress,
     provider,
+    ...(premiumAuthorization && { premiumAuthorization }),
   });
 
   const rawCalls: BatchTransactionParams[] = [
@@ -214,10 +248,10 @@ async function getMoneyAccountDepositPaymentOverrideData<
 }
 
 export async function getPaymentOverrideData<T extends SignMessenger>(
-  request: GetPaymentOverrideDataRequest,
+  request: PaymentOverrideDataRequest,
   messenger: T,
 ): Promise<GetPaymentOverrideDataResponse & { recipient?: Hex }> {
-  const { amount, transaction, transactionData } = request;
+  const { amount, secondLeg, transaction, transactionData } = request;
 
   if (transactionData?.paymentOverride === PaymentOverride.MoneyAccount) {
     const atomic = transactionData.atomic !== false;
@@ -227,6 +261,7 @@ export async function getPaymentOverrideData<T extends SignMessenger>(
         messenger,
         amount,
         atomic,
+        secondLeg,
       );
     }
 
