@@ -94,6 +94,16 @@ jest.mock('../../../../../util/notifications/hooks/useNotifications', () => ({
   })),
 }));
 
+jest.mock(
+  '../../../../../util/notifications/services/NotificationService',
+  () => ({
+    ...jest.requireActual(
+      '../../../../../util/notifications/services/NotificationService',
+    ),
+    getPushPermission: jest.fn().mockResolvedValue('authorized'),
+  }),
+);
+
 jest.mock('../../../../../util/notifications/constants', () => ({
   isNotificationsFeatureEnabled: jest.fn(() => true),
 }));

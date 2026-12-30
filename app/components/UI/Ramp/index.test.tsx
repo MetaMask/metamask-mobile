@@ -25,6 +25,8 @@ jest.mock('@react-navigation/native', () => {
   };
 });
 
+jest.mock('./Aggregator/hooks/useFetchRampNetworks', () => jest.fn());
+
 // Mock WebView component
 jest.mock('@metamask/react-native-webview', () => () => null);
 
