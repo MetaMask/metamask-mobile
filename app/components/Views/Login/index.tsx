@@ -73,6 +73,7 @@ import {
 } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import ReduxService from '../../../core/redux';
+import Engine from '../../../core/Engine';
 import trackOnboarding from '../../../util/metrics/TrackOnboarding/trackOnboarding';
 import type { AnalyticsTrackingEvent } from '../../../util/analytics/AnalyticsEventBuilder';
 import { useOnboardingLoadingStallTracker } from '../../../util/onboarding/hooks/useOnboardingLoadingStallTracker';
@@ -369,7 +370,7 @@ const Login: React.FC<LoginProps> = ({ saveOnboardingEvent }) => {
   );
 
   const unlockWithPassword = useCallback(async () => {
-    if (loading) return;
+    if (loading || password.length === 0) return;
 
     lastSubmittedPasswordRef.current = password;
     fieldRef.current?.clear();
@@ -388,7 +389,7 @@ const Login: React.FC<LoginProps> = ({ saveOnboardingEvent }) => {
     markLoginInteractionCompleted();
 
     try {
-      await trace(
+      const didUnlock = await trace(
         {
           name: TraceName.AuthenticateUser,
           op: TraceOperation.Login,
@@ -400,12 +401,15 @@ const Login: React.FC<LoginProps> = ({ saveOnboardingEvent }) => {
               skipCache: false,
               captureSentryError: true,
             });
-          await unlockWallet(
+          const unlockOutcome = await unlockWallet(
             resumeOverlay
               ? { password, handBackAt, navigationBehavior: 'preserve' }
               : { password, handBackAt },
           );
-          if (resumeOverlay) {
+          const unlocked =
+            unlockOutcome === 'unlocked' &&
+            Engine.context.KeyringController.isUnlocked();
+          if (resumeOverlay && unlocked) {
             dismissResumeOverlay();
           }
           lastSubmittedPasswordRef.current = '';
@@ -428,12 +432,17 @@ const Login: React.FC<LoginProps> = ({ saveOnboardingEvent }) => {
               );
             }
           }
+          return unlocked;
         },
       );
-      trackAppUnlocked({
-        unlockType: UNLOCK_TYPE.PASSWORD,
-        saveOnboardingEvent,
-      });
+      if (didUnlock) {
+        trackAppUnlocked({
+          unlockType: UNLOCK_TYPE.PASSWORD,
+          saveOnboardingEvent,
+        });
+      } else {
+        cancelUnlockTraces(unlockTraceTokens);
+      }
     } catch (loginErr) {
       cancelUnlockTraces(unlockTraceTokens);
       await handleLoginError(loginErr as Error, UNLOCK_TYPE.PASSWORD);
@@ -470,25 +479,33 @@ const Login: React.FC<LoginProps> = ({ saveOnboardingEvent }) => {
     markLoginInteractionCompleted();
 
     try {
-      await trace(
+      const didUnlock = await trace(
         {
           name: TraceName.LoginBiometricAuthentication,
           op: TraceOperation.Login,
           tags: loginPerformanceTags.current,
         },
         async () => {
-          await unlockWallet(
+          const unlockOutcome = await unlockWallet(
             resumeOverlay ? { navigationBehavior: 'preserve' } : undefined,
           );
-          if (resumeOverlay) {
+          const unlocked =
+            unlockOutcome === 'unlocked' &&
+            Engine.context.KeyringController.isUnlocked();
+          if (resumeOverlay && unlocked) {
             dismissResumeOverlay();
           }
+          return unlocked;
         },
       );
-      trackAppUnlocked({
-        unlockType: UNLOCK_TYPE.BIOMETRIC,
-        saveOnboardingEvent,
-      });
+      if (didUnlock) {
+        trackAppUnlocked({
+          unlockType: UNLOCK_TYPE.BIOMETRIC,
+          saveOnboardingEvent,
+        });
+      } else {
+        cancelUnlockTraces(unlockTraceTokens);
+      }
     } catch (loginerror) {
       cancelUnlockTraces(unlockTraceTokens);
       await handleLoginError(loginerror as Error, UNLOCK_TYPE.BIOMETRIC);

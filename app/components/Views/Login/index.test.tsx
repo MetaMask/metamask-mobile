@@ -46,11 +46,13 @@ import { trackVaultCorruption } from '../../../util/analytics/vaultCorruptionTra
 import { downloadStateLogs } from '../../../util/logs';
 import { getVaultFromBackup } from '../../../core/BackupVault';
 import { parseVaultValue } from '../../../util/validators';
+import type Authentication from '../../../core/Authentication';
 import { AuthCapabilities } from '../../../core/Authentication/types';
 import { IconName } from '@metamask/design-system-react-native';
 import Logger from '../../../util/Logger';
 import { UNLOCK_WALLET_ERROR_MESSAGES } from '../../../core/Authentication/constants';
 import ReduxService from '../../../core/redux/ReduxService';
+import Engine from '../../../core/Engine';
 import { checkForDeeplink } from '../../../actions/user';
 import { RecursivePartial } from '../../../core/Authentication/Authentication.test';
 import { RootState } from '../../../reducers';
@@ -72,7 +74,9 @@ const mockRoute = jest.fn().mockReturnValue({
 
 const mockGetAuthType = jest.fn();
 const mockComponentAuthenticationType = jest.fn();
-const mockUnlockWallet = jest.fn();
+const mockUnlockWallet: jest.MockedFunction<
+  typeof Authentication.unlockWallet
+> = jest.fn();
 const mockLockApp = jest.fn();
 const mockReauthenticate = jest.fn();
 const mockRevealSRP = jest.fn();
@@ -381,6 +385,10 @@ describe('Login', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    jest
+      .mocked(Engine.context.KeyringController.isUnlocked)
+      .mockReset()
+      .mockReturnValue(false);
     resetLoginAppStartTypeForTesting();
     Alert.alert = mockAlertAlert;
     mockNavigate.mockClear();
@@ -395,7 +403,7 @@ describe('Login', () => {
 
     BackHandler.addEventListener = mockBackHandlerAddEventListener;
 
-    mockUnlockWallet.mockResolvedValue(true);
+    mockUnlockWallet.mockReset().mockResolvedValue('unlocked');
     (passwordRequirementsMet as jest.Mock).mockReturnValue(true);
     mockComponentAuthenticationType.mockResolvedValue({
       currentAuthType: 'password',
@@ -702,14 +710,14 @@ describe('Login', () => {
     });
 
     it('authenticates with biometrics and navigates to home', async () => {
-      mockUnlockWallet.mockResolvedValueOnce(true);
+      mockUnlockWallet.mockResolvedValueOnce('unlocked');
       (StorageWrapper.getItem as jest.Mock).mockReturnValueOnce(null);
       (passcodeType as jest.Mock).mockReturnValueOnce('device_passcode');
       mockGetAuthType.mockResolvedValueOnce({
         currentAuthType: AUTHENTICATION_TYPE.PASSCODE,
         availableBiometryType: 'TouchID',
       });
-      mockUnlockWallet.mockResolvedValueOnce(true);
+      mockUnlockWallet.mockResolvedValueOnce('unlocked');
 
       const { getByTestId } = renderWithProvider(<Login />);
 
@@ -834,8 +842,11 @@ describe('Login', () => {
 
     it('dismisses Login after a password unlock and checks for a deeplink', async () => {
       mockRoute.mockReturnValue(resumeRoute);
+      jest
+        .mocked(Engine.context.KeyringController.isUnlocked)
+        .mockReturnValue(true);
       mockUnlockWallet.mockReset();
-      mockUnlockWallet.mockResolvedValue(true);
+      mockUnlockWallet.mockResolvedValue('unlocked');
 
       await submitPassword();
 
@@ -848,12 +859,19 @@ describe('Login', () => {
       expect(mockLoginReduxStore.store.dispatch).toHaveBeenCalledWith(
         checkForDeeplink(),
       );
+      expect(mockTrackAppUnlocked).toHaveBeenCalledWith(
+        expect.objectContaining({ unlockType: 'password' }),
+      );
+      expect(mockCancelUnlockTraces).not.toHaveBeenCalled();
     });
 
     it('dismisses Login after a biometric unlock and checks for a deeplink', async () => {
       mockRoute.mockReturnValue(resumeRoute);
+      jest
+        .mocked(Engine.context.KeyringController.isUnlocked)
+        .mockReturnValue(true);
       mockUnlockWallet.mockReset();
-      mockUnlockWallet.mockResolvedValue(true);
+      mockUnlockWallet.mockResolvedValue('unlocked');
       const { getByTestId } = renderWithProvider(<Login />);
       await waitForDeviceAuthIcon();
 
@@ -870,6 +888,92 @@ describe('Login', () => {
       expect(mockLoginReduxStore.store.dispatch).toHaveBeenCalledWith(
         checkForDeeplink(),
       );
+      expect(mockTrackAppUnlocked).toHaveBeenCalledWith(
+        expect.objectContaining({ unlockType: 'biometric' }),
+      );
+      expect(mockCancelUnlockTraces).not.toHaveBeenCalled();
+    });
+
+    const unsuccessfulUnlocks = [
+      {
+        reason: 'the keyring stays locked',
+        isUnlocked: false,
+        outcome: 'unlocked',
+      },
+      {
+        reason: 'there are no credentials',
+        isUnlocked: true,
+        outcome: 'no_credentials',
+      },
+      {
+        reason: 'authentication redirects',
+        isUnlocked: true,
+        outcome: 'redirected',
+      },
+    ] as const;
+
+    it.each(unsuccessfulUnlocks)(
+      'keeps Login open without tracking a password unlock when $reason',
+      async ({ isUnlocked, outcome }) => {
+        mockRoute.mockReturnValue(resumeRoute);
+        jest
+          .mocked(Engine.context.KeyringController.isUnlocked)
+          .mockReturnValue(isUnlocked);
+        mockUnlockWallet.mockResolvedValueOnce(outcome);
+
+        await submitPassword();
+
+        expect(mockGoBack).not.toHaveBeenCalled();
+        expect(mockLoginReduxStore.store.dispatch).not.toHaveBeenCalledWith(
+          checkForDeeplink(),
+        );
+        expect(mockTrackAppUnlocked).not.toHaveBeenCalled();
+        expect(mockCancelUnlockTraces).toHaveBeenCalledWith(
+          UNLOCK_TRACE_TOKENS,
+        );
+      },
+    );
+
+    it.each(unsuccessfulUnlocks)(
+      'keeps Login open without tracking a biometric unlock when $reason',
+      async ({ isUnlocked, outcome }) => {
+        mockRoute.mockReturnValue(resumeRoute);
+        jest
+          .mocked(Engine.context.KeyringController.isUnlocked)
+          .mockReturnValue(isUnlocked);
+        mockUnlockWallet.mockResolvedValueOnce(outcome);
+        const { getByTestId } = renderWithProvider(<Login />);
+        await waitForDeviceAuthIcon();
+
+        await act(async () => {
+          fireEvent.press(
+            getByTestId(LoginViewSelectors.DEVICE_AUTHENTICATION_ICON),
+          );
+        });
+
+        expect(mockGoBack).not.toHaveBeenCalled();
+        expect(mockLoginReduxStore.store.dispatch).not.toHaveBeenCalledWith(
+          checkForDeeplink(),
+        );
+        expect(mockTrackAppUnlocked).not.toHaveBeenCalled();
+        expect(mockCancelUnlockTraces).toHaveBeenCalledWith(
+          UNLOCK_TRACE_TOKENS,
+        );
+      },
+    );
+
+    it('skips unlockWallet when password field is submitted empty', async () => {
+      mockRoute.mockReturnValue(resumeRoute);
+      mockUnlockWallet.mockReset();
+      const { getByTestId } = renderWithProvider(<Login />);
+      const passwordInput = getByTestId(LoginViewSelectors.PASSWORD_INPUT);
+
+      await act(async () => {
+        fireEvent(passwordInput, 'submitEditing');
+      });
+
+      expect(mockUnlockWallet).not.toHaveBeenCalled();
+      expect(mockGoBack).not.toHaveBeenCalled();
     });
   });
 
@@ -936,7 +1040,7 @@ describe('Login', () => {
       // Isolate auth mocks so previous tests cannot leave stale implementations
       // (e.g. mockRejectedValue or mockResolvedValueOnce from other describe blocks).
       mockUnlockWallet.mockReset();
-      mockUnlockWallet.mockResolvedValue(true);
+      mockUnlockWallet.mockResolvedValue('unlocked');
       mockGetAuthType.mockReset();
       mockGetAuthType.mockResolvedValue({
         currentAuthType: 'password',
@@ -1134,6 +1238,9 @@ describe('Login', () => {
     });
 
     it('tracks App Unlocked on password unlock', async () => {
+      jest
+        .mocked(Engine.context.KeyringController.isUnlocked)
+        .mockReturnValue(true);
       const { getByTestId } = renderWithProvider(<Login />);
       const passwordInput = getByTestId(LoginViewSelectors.PASSWORD_INPUT);
 
@@ -1396,18 +1503,18 @@ describe('Login', () => {
       (StorageWrapper.getItem as jest.Mock).mockReset();
 
       mockUnlockWallet.mockReset();
-      mockUnlockWallet.mockResolvedValue(true);
+      mockUnlockWallet.mockResolvedValue('unlocked');
     });
 
     it('authenticates with biometrics successfully', async () => {
-      mockUnlockWallet.mockResolvedValueOnce(true);
+      mockUnlockWallet.mockResolvedValueOnce('unlocked');
       (StorageWrapper.getItem as jest.Mock).mockReturnValueOnce(null);
       (passcodeType as jest.Mock).mockReturnValueOnce('device_passcode');
       mockGetAuthType.mockResolvedValueOnce({
         currentAuthType: AUTHENTICATION_TYPE.PASSCODE,
         availableBiometryType: 'TouchID',
       });
-      mockUnlockWallet.mockResolvedValueOnce(true);
+      mockUnlockWallet.mockResolvedValueOnce('unlocked');
 
       const { getByTestId } = renderWithProvider(<Login />);
       await waitForDeviceAuthIcon();
@@ -1693,7 +1800,7 @@ describe('Login', () => {
         params: { locked: false, oauthLoginSuccess: false },
       });
       mockUnlockWallet.mockReset();
-      mockUnlockWallet.mockResolvedValue(true);
+      mockUnlockWallet.mockResolvedValue('unlocked');
       mockGetAuthType.mockReset();
       mockGetAuthType.mockResolvedValue({
         currentAuthType: 'password',
@@ -2282,7 +2389,7 @@ describe('Login', () => {
         currentAuthType: AUTHENTICATION_TYPE.DEVICE_AUTHENTICATION,
         availableBiometryType: 'TouchID',
       });
-      mockUnlockWallet.mockResolvedValueOnce(true);
+      mockUnlockWallet.mockResolvedValueOnce('unlocked');
 
       const { getByTestId } = renderWithProvider(<Login />);
 
@@ -2316,7 +2423,10 @@ describe('Login', () => {
       );
     });
 
-    it('starts the unlock CUF traces on password submit', async () => {
+    it('starts the unlock CUF traces and keeps them open after a password unlock', async () => {
+      jest
+        .mocked(Engine.context.KeyringController.isUnlocked)
+        .mockReturnValue(true);
       const { getByTestId } = renderWithProvider(<Login />);
       const passwordInput = getByTestId(LoginViewSelectors.PASSWORD_INPUT);
 

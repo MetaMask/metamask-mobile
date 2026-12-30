@@ -2,6 +2,14 @@ import { IconName } from '@metamask/design-system-react-native';
 import AUTHENTICATION_TYPE from '../../constants/userProperties';
 
 /**
+ * Outcomes for an unlock attempt that did not throw:
+ * - `unlocked`: The wallet was unlocked by this attempt.
+ * - `no_credentials`: No wallet password was supplied or retrieved; prompt for one.
+ * - `redirected`: The flow handed off to onboarding or rehydration without unlocking.
+ */
+export type UnlockResult = 'unlocked' | 'no_credentials' | 'redirected';
+
+/**
  * Verbose error types for unlocking the wallet.
  */
 export enum UnlockWalletErrorType {

@@ -89,7 +89,11 @@ import { Alert, Platform } from 'react-native';
 import { strings } from '../../../locales/i18n';
 import trackErrorAsAnalytics from '../../util/metrics/TrackError/trackErrorAsAnalytics';
 import { mnemonicPhraseToBytes } from '@metamask/key-tree';
-import { AuthCapabilities, ReauthenticateErrorType } from './types';
+import {
+  AuthCapabilities,
+  ReauthenticateErrorType,
+  type UnlockResult,
+} from './types';
 import {
   isEnrolledAsync,
   supportedAuthenticationTypesAsync,
@@ -968,7 +972,8 @@ class AuthenticationService {
    * @param options.handBackAt - `performance.now()` when the user submitted `password`. `Unlock To Homepage Ready` starts here; defaults to when `unlockWallet` was called.
    * @param options.onBeforeNavigate - When set, awaited after unlock succeeds and before navigation to home/opt-in.
    * @param options.navigationBehavior - `preserve` leaves the current route in place. Resume uses it because the privacy cover is hiding that route. The default navigates to Home, a pending deeplink, or the metrics opt-in screen.
-   * @returns - void
+   * @returns The unlock result. Missing credentials are a normal fallback to Login.
+   * @throws If authentication or another unlock step fails.
    */
   unlockWallet = async (
     {
@@ -992,7 +997,7 @@ class AuthenticationService {
       password: undefined,
       authPreference: undefined,
     },
-  ) => {
+  ): Promise<UnlockResult> => {
     const unlockEnteredAt = performance.now();
     let passwordToUse: string | undefined;
     let unlockToHomepageReadyToken: UnlockToHomepageReadyToken | null = null;
@@ -1102,7 +1107,7 @@ class AuthenticationService {
 
           // Resume already has a route under the privacy cover. Leave it.
           if (navigationBehavior === 'preserve') {
-            return;
+            return 'unlocked';
           }
 
           // TODO: Refactor this orchestration to sagas.
@@ -1146,22 +1151,24 @@ class AuthenticationService {
             await navigateToPostUnlockHome();
           }
           markUnlockCompleted();
-        } else {
-          // No password provided or derived. Navigate to login.
+          return 'unlocked';
+        }
+
+        // No password provided or derived. Navigate to login unless the caller
+        // explicitly asked to preserve the current route.
+        if (navigationBehavior !== 'preserve') {
           NavigationService.navigation?.reset({
-            routes: [
-              {
-                name: Routes.ONBOARDING.LOGIN,
-              },
-            ],
+            routes: [{ name: Routes.ONBOARDING.LOGIN }],
           });
         }
-      } else {
-        // User is new. Navigate to onboarding.
-        NavigationService.navigation?.reset({
-          routes: [{ name: Routes.ONBOARDING.ROOT_NAV }],
-        });
+        return 'no_credentials';
       }
+
+      // User is new. Navigate to onboarding.
+      NavigationService.navigation?.reset({
+        routes: [{ name: Routes.ONBOARDING.ROOT_NAV }],
+      });
+      return 'redirected';
       // eslint-disable-next-line no-useless-catch
     } catch (error) {
       // Error while submitting password.
@@ -1745,11 +1752,13 @@ class AuthenticationService {
   /**
    * Prompts biometric unlock after checking whether the seedless password is
    * outdated. Shared by cold start and resume so both prompt identically.
-   * Rejects when unlock fails; callers decide the Login fallback.
+   * @param options - Navigation behavior for the unlock attempt.
+   * @returns The unlock result, or `redirected` if rehydration is required.
+   * @throws If authentication fails; callers decide the Login fallback.
    */
   tryBiometricUnlock = async (options?: {
     navigationBehavior?: 'default' | 'preserve';
-  }): Promise<void> => {
+  }): Promise<UnlockResult> => {
     const isColdStartAttempt = options?.navigationBehavior !== 'preserve';
     if (isColdStartAttempt) {
       const state = ReduxService.store.getState();
@@ -1784,16 +1793,15 @@ class AuthenticationService {
           },
         ],
       });
-      return;
+      return 'redirected';
     }
 
     if (options?.navigationBehavior === 'preserve') {
-      await this.unlockWallet({ navigationBehavior: 'preserve' });
-      return;
+      return await this.unlockWallet({ navigationBehavior: 'preserve' });
     }
 
     try {
-      await this.unlockWallet();
+      return await this.unlockWallet();
     } catch (error) {
       discardColdHomepageReadyTrace();
       throw error;
