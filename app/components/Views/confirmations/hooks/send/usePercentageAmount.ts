@@ -12,10 +12,10 @@ import { useNonEvmMaxAmount } from './useNonEvmMaxAmount';
  * Returns a percentage of the balance.
  *
  * Max returns the full balance, except for non-EVM networks that can quote it
- * through `useNonEvmMaxAmount` (Tron today, where the Snap leaves room for the
- * fees and the account activation reserve). For native EVM sends, the gas fee
- * is subtracted on the confirmation by `useMaxValueRefresher`, using the gas
- * estimated by `TransactionController`.
+ * through `useNonEvmMaxAmount` (where the Snap leaves room for fees and any
+ * network-specific reserves). For native EVM sends, the gas fee is subtracted
+ * on the confirmation by `useMaxValueRefresher`, using the gas estimated by
+ * `TransactionController`.
  *
  * @param args - The calculation arguments.
  * @param args.asset - The asset being sent.

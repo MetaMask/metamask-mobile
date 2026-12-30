@@ -12199,10 +12199,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/solana-wallet-snap@npm:^7.3.0":
-  version: 7.3.0
-  resolution: "@metamask/solana-wallet-snap@npm:7.3.0"
-  checksum: 10/91306254161447d1661909966992f2268838c06d753fefa12ad5afb1c8292542c83c1a434f0c0f291df62fa077dcb6b52e47cb3bad9f3f0d8b66e2789175e401
+"@metamask/solana-wallet-snap@npm:^7.5.0":
+  version: 7.5.0
+  resolution: "@metamask/solana-wallet-snap@npm:7.5.0"
+  checksum: 10/a8916f5ff7fafcc23fb6758f9b28d2b92518e94065e720e54bfc1f2dc7bc3be087d81c8abcebc6be35c211e4f8e54d3c5af20298f75b4e139daf6dd2c6b9ed56
   languageName: node
   linkType: hard
 
@@ -37824,7 +37824,7 @@ __metadata:
     "@metamask/snaps-sdk": "npm:^13.0.1"
     "@metamask/snaps-utils": "npm:^12.6.6"
     "@metamask/social-controllers": "npm:^5.0.1"
-    "@metamask/solana-wallet-snap": "npm:^7.3.0"
+    "@metamask/solana-wallet-snap": "npm:^7.5.0"
     "@metamask/solana-wallet-standard": "npm:^0.6.0"
     "@metamask/stake-sdk": "npm:^3.4.0"
     "@metamask/stellar-wallet-snap": "npm:^2.2.0"

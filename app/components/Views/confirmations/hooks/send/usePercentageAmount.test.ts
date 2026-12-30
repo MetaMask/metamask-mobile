@@ -138,6 +138,7 @@ describe('usePercentageAmount', () => {
       asset: SOLANA_ASSET,
     } as unknown as ReturnType<typeof useSendContext>);
     setBalance('10', 0);
+    setNonEvmMax(false);
 
     const { result } = renderHookWithProvider(
       () => usePercentageAmount(),
@@ -149,7 +150,7 @@ describe('usePercentageAmount', () => {
     expect(result.current.getPercentageAmount(100)).toBeUndefined();
   });
 
-  it('uses the non-EVM Max quote when the network supports it', async () => {
+  it('uses the non-EVM Max quote for a Solana asset', async () => {
     mockUseSendContext.mockReturnValue({
       asset: SOLANA_ASSET,
     } as unknown as ReturnType<typeof useSendContext>);
@@ -164,6 +165,25 @@ describe('usePercentageAmount', () => {
 
     expect(result.current.isMaxAmountSupported).toBe(true);
     await expect(result.current.getMaxAmount()).resolves.toBe('9.5');
+    expect(mockGetNonEvmMaxAmount).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses the non-EVM Max quote for a Bitcoin asset', async () => {
+    mockUseSendContext.mockReturnValue({
+      asset: BITCOIN_ASSET,
+    } as unknown as ReturnType<typeof useSendContext>);
+    setBalance('100000000', 8);
+    mockGetNonEvmMaxAmount.mockResolvedValue('0.99');
+    setNonEvmMax(true);
+
+    const { result } = renderHookWithProvider(
+      () => usePercentageAmount(),
+      mockState,
+    );
+
+    expect(result.current.isMaxAmountSupported).toBe(true);
+    await expect(result.current.getMaxAmount()).resolves.toBe('0.99');
+    expect(mockGetNonEvmMaxAmount).toHaveBeenCalledTimes(1);
   });
 
   it('falls back to the full balance when the non-EVM network cannot quote', async () => {
@@ -182,26 +202,13 @@ describe('usePercentageAmount', () => {
     await expect(result.current.getMaxAmount()).resolves.toBe('1');
   });
 
-  it('does not support Max for a Bitcoin asset', () => {
-    mockUseSendContext.mockReturnValue({
-      asset: BITCOIN_ASSET,
-    } as unknown as ReturnType<typeof useSendContext>);
-    setBalance('100000000', 8);
-
-    const { result } = renderHookWithProvider(
-      () => usePercentageAmount(),
-      mockState,
-    );
-
-    expect(result.current.isMaxAmountSupported).toBe(false);
-  });
-
   it('returns the full Bitcoin balance when the Snap cannot quote Max', async () => {
     mockUseSendContext.mockReturnValue({
       asset: BITCOIN_ASSET,
     } as unknown as ReturnType<typeof useSendContext>);
     setBalance('100000000', 8);
     mockGetNonEvmMaxAmount.mockResolvedValue(undefined);
+    setNonEvmMax(true);
 
     const { result } = renderHookWithProvider(
       () => usePercentageAmount(),
@@ -209,6 +216,25 @@ describe('usePercentageAmount', () => {
     );
 
     await expect(result.current.getMaxAmount()).resolves.toBe('1');
+    expect(mockGetNonEvmMaxAmount).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps 25, 50 and 75 percent as plain balance math for a supported non-EVM asset', () => {
+    mockUseSendContext.mockReturnValue({
+      asset: BITCOIN_ASSET,
+    } as unknown as ReturnType<typeof useSendContext>);
+    setBalance('100000000', 8);
+    setNonEvmMax(true);
+
+    const { result } = renderHookWithProvider(
+      () => usePercentageAmount(),
+      mockState,
+    );
+
+    expect(result.current.getPercentageAmount(25)).toBe('0.25');
+    expect(result.current.getPercentageAmount(50)).toBe('0.5');
+    expect(result.current.getPercentageAmount(75)).toBe('0.75');
+    expect(result.current.getPercentageAmount(100)).toBeUndefined();
     expect(mockGetNonEvmMaxAmount).not.toHaveBeenCalled();
   });
 });
