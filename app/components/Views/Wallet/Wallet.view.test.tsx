@@ -41,6 +41,7 @@ import {
   mockRwaTokensData,
   mockTrendingTokensData,
   setupTrendingApiFetchMock,
+  waitForTokenSearchRequest,
 } from '../../../../tests/component-view/api-mocking/trending';
 import { strings } from '../../../../locales/i18n';
 import StorageWrapper from '../../../store/storage-wrapper';
@@ -384,7 +385,7 @@ describeForPlatforms('Wallet', () => {
       jest.mocked(Clipboard.hasString).mockResolvedValue(true);
       jest.mocked(Clipboard.getString).mockResolvedValue(PASTED_ADDRESS);
 
-      const { findByTestId, findByText, findByDisplayValue, queryByTestId } =
+      const { findByTestId, getByText, getByDisplayValue, queryByTestId } =
         renderWalletHomepageSearch(walletHomeOverrides('treatment'));
 
       fireEvent.press(
@@ -393,8 +394,13 @@ describeForPlatforms('Wallet', () => {
         ),
       );
 
-      expect(await findByDisplayValue(PASTED_ADDRESS)).toBeOnTheScreen();
-      expect(await findByText('Clipboard Token')).toBeOnTheScreen();
+      await waitFor(() =>
+        expect(getByDisplayValue(PASTED_ADDRESS)).toBeOnTheScreen(),
+      );
+      await waitForTokenSearchRequest();
+      await waitFor(() =>
+        expect(getByText('Clipboard Token')).toBeOnTheScreen(),
+      );
       expect(
         queryByTestId(WalletViewSelectorsIDs.HOMEPAGE_SEARCH_CLIPBOARD_BUTTON),
       ).not.toBeOnTheScreen();

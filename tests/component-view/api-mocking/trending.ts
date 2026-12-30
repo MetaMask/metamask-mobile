@@ -142,6 +142,24 @@ export const mockRwaTokensData: MockRwaToken[] = [
   },
 ];
 
+let tokenSearchRequested: Promise<void> | null = null;
+
+/**
+ * Resolves once the token search endpoint from the latest
+ * `setupTrendingApiFetchMock` call has been requested. Await it before a
+ * `findBy*` on search results.
+ *
+ * Nothing here has a wall-clock deadline. In a cold Jest worker the first
+ * render of the search results loads and transforms its modules synchronously,
+ * which can use up a whole `findBy*` budget before the request is even sent.
+ */
+export async function waitForTokenSearchRequest(): Promise<void> {
+  if (!tokenSearchRequested) {
+    throw new Error('Call setupTrendingApiFetchMock before waiting for search');
+  }
+  await tokenSearchRequested;
+}
+
 /**
  * Sets up the nock mock for the trending tokens API.
  * Intercepts GET requests to the trending URL (any query params) and replies with the given data.
@@ -156,6 +174,10 @@ export function setupTrendingApiFetchMock(
 ): void {
   clearAllNockMocks();
   disableNetConnect();
+  let markTokenSearchRequested: () => void;
+  tokenSearchRequested = new Promise((resolve) => {
+    markTokenSearchRequested = resolve;
+  });
 
   const replyBody =
     customReply === undefined
@@ -171,9 +193,12 @@ export function setupTrendingApiFetchMock(
   nock(TRENDING_ORIGIN)
     .get(TOKEN_SEARCH_PATH)
     .query(true)
-    .reply(200, {
-      count: searchResponseData.length,
-      data: searchResponseData,
+    .reply(200, () => {
+      markTokenSearchRequested();
+      return {
+        count: searchResponseData.length,
+        data: searchResponseData,
+      };
     })
     .persist();
 
@@ -220,5 +245,6 @@ export function setupTrendingApiFetchMock(
 export function clearTrendingApiMocks(): void {
   jest.clearAllMocks();
   clearSitesCache();
+  tokenSearchRequested = null;
   teardownNock();
 }
