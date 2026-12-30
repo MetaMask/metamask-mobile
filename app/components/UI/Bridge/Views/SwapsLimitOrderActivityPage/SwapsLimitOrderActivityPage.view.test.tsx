@@ -301,11 +301,11 @@ describeForPlatforms('SwapsLimitOrderActivityPage', () => {
     const networkFeeRow = await findByTestId(NETWORK_FEE_ROW);
 
     expect(
-      within(getByTestId(TRIGGER_CONDITION_ROW)).getByText('$2,160.00'),
+      within(getByTestId(TRIGGER_CONDITION_ROW)).getByText('US$2,160.00'),
     ).toBeOnTheScreen();
-    expect(within(networkFeeRow).getByText('$1.23')).toBeOnTheScreen();
+    expect(within(networkFeeRow).getByText('US$1.23')).toBeOnTheScreen();
     // 0.1 ETH at $2160.
-    expect(getByTestId(TOTAL_ROW)).toHaveTextContent('$216.00', {
+    expect(getByTestId(TOTAL_ROW)).toHaveTextContent('US$216.00', {
       exact: false,
     });
   });

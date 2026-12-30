@@ -1,7 +1,12 @@
 import BigNumber from 'bignumber.js';
 import { formatWithThreshold } from '../../../../util/assets';
-import { getLocaleLanguageCode } from '../../../hooks/useFormatters';
+import {
+  getFormatters,
+  getLocaleLanguageCode,
+} from '../../../hooks/useFormatters';
 import { MONEY_DEFAULT_FIAT_CURRENCY } from '../constants/fiat';
+
+export const MONEY_USD_LOCALE = 'en-US';
 
 // One cent. Values strictly below this collapse to $0.00 — mUSD is USD-pegged
 // so sub-cent fiat is economically meaningless.
@@ -12,21 +17,9 @@ export const moneySafeTokenFiatCurrency = (
   token: { fiat?: { currency?: string } } | undefined | null,
 ): string => token?.fiat?.currency ?? MONEY_DEFAULT_FIAT_CURRENCY;
 
-/**
- * Shared core: collapses sub-cent dust to zero, then formats via
- * formatWithThreshold so `<$0.01` is never shown in the Money domain.
- */
-const formatMoney = (
-  value: BigNumber,
-  locale: string,
-  currency: string,
-): string => {
-  const effective = value.abs().lt(DUST_THRESHOLD) ? new BigNumber(0) : value;
-  return formatWithThreshold(effective.toNumber(), DUST_THRESHOLD, locale, {
-    style: 'currency',
-    currency,
-  });
-};
+/** Sub-cent dust reads as zero, so `<$0.01` is never shown in the Money domain. */
+const collapseDust = (value: BigNumber): BigNumber =>
+  value.abs().lt(DUST_THRESHOLD) ? new BigNumber(0) : value;
 
 /**
  * Formats a fiat value in the user's selected currency and locale.
@@ -38,18 +31,30 @@ const formatMoney = (
 export const moneyFormatFiat = (
   value: BigNumber,
   currentCurrency: string,
-): string => formatMoney(value, getLocaleLanguageCode(), currentCurrency);
+): string =>
+  formatWithThreshold(
+    collapseDust(value).toNumber(),
+    DUST_THRESHOLD,
+    getLocaleLanguageCode(),
+    { style: 'currency', currency: currentCurrency },
+  );
 
 /**
- * Formats a US-dollar value with proper dollar formatting ($1,234.56),
- * independent of the user's preferred currency or locale. Money Account
- * amounts are mUSD (USD-pegged) and are always shown in dollars.
+ * Formats a US-dollar value with en-US number layout ($1,234.56), whatever
+ * the app language. Money Account amounts are mUSD (USD-pegged) and are
+ * always shown in dollars. A user whose own currency is not USD sees the
+ * dollar named (US$1,234.56).
  *
+ * @deprecated Use `formatCurrency(amount, 'USD')` from `useFormatters()` or
+ * `getFormatters()`. Turn amounts under one cent into zero first.
  * @param value - The dollar value to format.
- * @returns The formatted dollar value.
+ * @returns The formatted dollar value, or an empty string when it is not a number.
  */
 export const moneyFormatUsd = (value: BigNumber): string =>
-  formatMoney(value, 'en-US', 'USD');
+  getFormatters(MONEY_USD_LOCALE).formatCurrency(
+    collapseDust(value).toNumber(),
+    'USD',
+  );
 
 interface FormatSignedUsdOptions {
   preserveSubCent?: boolean;
@@ -58,6 +63,8 @@ interface FormatSignedUsdOptions {
 /**
  * Formats a signed US-dollar value.
  *
+ * @deprecated Use `formatCurrency(amount, 'USD', { signDisplay: 'exceptZero' })`
+ * from `useFormatters()` or `getFormatters()`.
  * @param amountUsd - The dollar amount to format.
  * @param options - Formatting options.
  * @param options.preserveSubCent - Whether to preserve values below one cent.
@@ -67,33 +74,37 @@ export const formatSignedUsd = (
   amountUsd: number,
   { preserveSubCent = true }: FormatSignedUsdOptions = {},
 ): string => {
+  const { formatCurrency } = getFormatters(MONEY_USD_LOCALE);
   if (
     preserveSubCent &&
     amountUsd !== 0 &&
     Math.abs(amountUsd) < DUST_THRESHOLD
   ) {
-    const preciseAmount = amountUsd
-      .toFixed(4)
-      .replace(/0+$/, '')
-      .replace(/\.$/, '');
-    return `${amountUsd > 0 ? '+' : ''}$${preciseAmount}`;
+    return formatCurrency(amountUsd, 'USD', {
+      signDisplay: 'exceptZero',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 4,
+    });
   }
 
-  const formattedAmountUsd = moneyFormatUsd(new BigNumber(amountUsd));
-  return amountUsd > 0 ? `+${formattedAmountUsd}` : formattedAmountUsd;
+  return formatCurrency(
+    collapseDust(new BigNumber(amountUsd)).toNumber(),
+    'USD',
+    { signDisplay: 'exceptZero' },
+  );
 };
 
 /**
  * Formats a signed US-dollar value with non-zero sub-cent values shown as
  * less than one cent.
  *
+ * @deprecated Use `formatCurrency(amount, 'USD', { signDisplay: 'exceptZero', minThreshold: true })`
+ * from `useFormatters()` or `getFormatters()`.
  * @param amountUsd - The dollar amount to format.
  * @returns The formatted signed dollar amount.
  */
-export const formatSignedUsdWithThreshold = (amountUsd: number): string => {
-  if (amountUsd !== 0 && Math.abs(amountUsd) < DUST_THRESHOLD) {
-    return `${amountUsd > 0 ? '+' : ''}<$0.01`;
-  }
-
-  return formatSignedUsd(amountUsd, { preserveSubCent: false });
-};
+export const formatSignedUsdWithThreshold = (amountUsd: number): string =>
+  getFormatters(MONEY_USD_LOCALE).formatCurrency(amountUsd, 'USD', {
+    signDisplay: 'exceptZero',
+    minThreshold: true,
+  });

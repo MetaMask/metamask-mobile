@@ -131,7 +131,7 @@ describeForPlatforms('OpenLimitOrderDetailsModal', () => {
     expect(await findByTestId(SHEET)).toBeOnTheScreen();
 
     const triggerRow = getByTestId(TRIGGER_CONDITION);
-    expect(within(triggerRow).getByText('$2,160.00')).toBeOnTheScreen();
+    expect(within(triggerRow).getByText('US$2,160.00')).toBeOnTheScreen();
     expect(within(triggerRow).queryByText('€2,000.00')).not.toBeOnTheScreen();
   });
 

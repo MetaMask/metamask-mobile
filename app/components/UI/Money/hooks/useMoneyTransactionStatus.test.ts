@@ -1946,7 +1946,7 @@ describe('useMoneyTransactionStatus', () => {
 
       expect(depositSuccessFn).toHaveBeenCalledTimes(1);
       const amountFiat = depositSuccessFn.mock.calls[0][0].amountFiat;
-      expect(amountFiat).toMatch(/^\$/);
+      expect(amountFiat).toMatch(/^US\$/);
       expect(amountFiat).not.toContain('€');
     });
 
@@ -1972,7 +1972,7 @@ describe('useMoneyTransactionStatus', () => {
 
       expect(withdrawSuccessFn).toHaveBeenCalledTimes(1);
       const amountFiat = withdrawSuccessFn.mock.calls[0][0].amountFiat;
-      expect(amountFiat).toMatch(/^\$/);
+      expect(amountFiat).toMatch(/^US\$/);
       expect(amountFiat).not.toContain('€');
     });
 
@@ -1994,7 +1994,7 @@ describe('useMoneyTransactionStatus', () => {
 
       expect(sendSuccessFn).toHaveBeenCalledTimes(1);
       const amountFiat = sendSuccessFn.mock.calls[0][0].amountFiat;
-      expect(amountFiat).toMatch(/^\$/);
+      expect(amountFiat).toMatch(/^US\$/);
       expect(amountFiat).not.toContain('€');
     });
   });

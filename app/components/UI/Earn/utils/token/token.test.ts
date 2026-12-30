@@ -72,9 +72,9 @@ describe('tokenUtils', () => {
     it.each([
       ['jpy', '¥0'],
       ['krw', '₩0'],
-      ['clp', 'CLP\u00a00'],
-      ['idr', 'IDR\u00a00'],
-      ['huf', 'HUF\u00a00'],
+      ['clp', '$0'],
+      ['idr', 'Rp\u00a00'],
+      ['huf', 'Ft\u00a00'],
     ])(
       'follows %s having no decimals for an estimate below 1',
       (currency, expected) => {

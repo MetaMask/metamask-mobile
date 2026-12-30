@@ -171,9 +171,9 @@ describe('EarningsHistory Utils', () => {
       ['jpy', 0.42, '¥0'],
       ['jpy', 1234.56, '¥1,235'],
       ['krw', 0.42, '₩0'],
-      ['clp', 0.42, 'CLP\u00a00'],
-      ['idr', 0.42, 'IDR\u00a00'],
-      ['huf', 0.42, 'HUF\u00a00'],
+      ['clp', 0.42, '$0'],
+      ['idr', 0.42, 'Rp\u00a00'],
+      ['huf', 0.42, 'Ft\u00a00'],
     ])(
       'shows %s, which has no decimals, rounded to whole units (%s → %s)',
       (currency, conversionRate, expected) => {

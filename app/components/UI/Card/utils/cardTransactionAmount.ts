@@ -1,9 +1,8 @@
-import BigNumber from 'bignumber.js';
 import type { CardTransactionAmount } from '../../../../core/Engine/controllers/card-controller/provider-types';
 import { isCryptoDisplayCurrency } from '../../../../util/isCryptoDisplayCurrency';
 import { INTL_CURRENCY_CODE } from '../../../../util/subscription/formatSubscriptionFiat';
 import { getAppLocale, getFormatters } from '../../../hooks/useFormatters';
-import { moneyFormatUsd } from '../../Money/utils/moneyFormatFiat';
+import { MONEY_USD_LOCALE } from '../../Money/utils/moneyFormatFiat';
 import { formatCardRawBalance } from '../util/formatCardTokenBalance';
 
 const TWO_DECIMALS = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
@@ -38,11 +37,12 @@ export function formatNetworkFeeUsd(
   if (!Number.isFinite(num)) {
     return `${feeAmount.value} USD`;
   }
-  // Only Money activity shows this fee, so it matches Money's en-US headline.
-  if (num < 0.01) {
-    return '<$0.01';
-  }
-  return moneyFormatUsd(new BigNumber(num));
+  // Money activity only, so en-US; zero and negative fees still show the floor.
+  return getFormatters(MONEY_USD_LOCALE).formatCurrency(
+    Math.max(num, Number.MIN_VALUE),
+    'USD',
+    { minThreshold: true },
+  );
 }
 
 export function formatCardAmount(
