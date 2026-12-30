@@ -8,12 +8,18 @@ import {
 } from '../../../../../selectors/featureFlagController/moneyAccount';
 import { getGasFeesSponsoredNetworkEnabled } from '../../../../../selectors/featureFlagController/gasFeesSponsored';
 import Engine from '../../../../../core/Engine';
-import { isHardwareAccount } from '../../../../../util/address';
+import type {
+  ClaimInitiateDto,
+  ClaimProofChallengeDto,
+  InitiateClaimBody,
+  InitiateClaimResult,
+} from '../../../../../core/Engine/controllers/rewards-money-controller/types';
 import {
   runEarningsClaim,
   submitClaimVoucher,
 } from '../../../Rewards/utils/claimEarnings';
 import {
+  resetCardCashbackClaimLock,
   useCardCashbackClaim,
   type CardCashbackClaimResult,
 } from './useCardCashbackClaim';
@@ -43,12 +49,11 @@ jest.mock(
 jest.mock('../../../../../core/Engine', () => ({
   context: {
     RewardsMoneyController: { initiateClaim: jest.fn() },
-    KeyringController: { signPersonalMessage: jest.fn() },
+    KeyringController: {
+      signPersonalMessage: jest.fn(),
+      state: { keyrings: [] },
+    },
   },
-}));
-
-jest.mock('../../../../../util/address', () => ({
-  isHardwareAccount: jest.fn(() => false),
 }));
 
 jest.mock('../../../Rewards/utils/claimEarnings', () => {
@@ -73,6 +78,14 @@ const vaultConfig = {
   lensAddress: '0x7777777777777777777777777777777777777777',
 } as MoneyAccountVaultConfig;
 
+function setKeyrings(keyrings: { type: string; accounts: string[] }[]) {
+  (
+    Engine.context.KeyringController as unknown as {
+      state: { keyrings: { type: string; accounts: string[] }[] };
+    }
+  ).state = { keyrings };
+}
+
 function givenAccount({
   vault = vaultConfig,
   sponsored = true,
@@ -89,6 +102,7 @@ function givenAccount({
 
 async function startedClaim() {
   givenAccount();
+  setKeyrings([{ type: 'HD Key Tree', accounts: [moneyAccount.address] }]);
   let captured: Parameters<typeof runEarningsClaim>[0] | undefined;
   jest.mocked(runEarningsClaim).mockImplementation(async (input) => {
     captured = input;
@@ -106,9 +120,16 @@ async function startedClaim() {
 
 describe('useCardCashbackClaim', () => {
   beforeEach(() => {
+    resetCardCashbackClaimLock();
     jest.mocked(runEarningsClaim).mockReset();
     jest.mocked(submitClaimVoucher).mockReset();
-    jest.mocked(isHardwareAccount).mockReturnValue(false);
+    jest
+      .mocked(Engine.context.RewardsMoneyController.initiateClaim)
+      .mockReset();
+    jest
+      .mocked(Engine.context.KeyringController.signPersonalMessage)
+      .mockReset();
+    setKeyrings([{ type: 'HD Key Tree', accounts: [moneyAccount.address] }]);
   });
 
   it('does not offer a claim without a vault config', () => {
@@ -159,6 +180,47 @@ describe('useCardCashbackClaim', () => {
     });
     await expect(first).resolves.toEqual({ status: 'submitted' });
     await expect(second).resolves.toEqual({ status: 'skipped' });
+  });
+
+  it('does not start another claim after the screen is opened again', async () => {
+    givenAccount();
+    let resolveClaim: (value: { submitted: boolean }[]) => void = () =>
+      undefined;
+    jest.mocked(runEarningsClaim).mockImplementation(
+      async () =>
+        new Promise((resolve) => {
+          resolveClaim = resolve as typeof resolveClaim;
+        }),
+    );
+    const first = renderHook(() => useCardCashbackClaim());
+    let running: Promise<CardCashbackClaimResult> = Promise.resolve({
+      status: 'skipped',
+    });
+
+    act(() => {
+      running = first.result.current.claim();
+    });
+
+    expect(first.result.current.isClaiming).toBe(true);
+    first.unmount();
+
+    const reopened = renderHook(() => useCardCashbackClaim());
+    let second: CardCashbackClaimResult | undefined;
+
+    expect(reopened.result.current.isClaiming).toBe(true);
+    await act(async () => {
+      second = await reopened.result.current.claim();
+    });
+
+    expect(second).toEqual({ status: 'skipped' });
+    expect(runEarningsClaim).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveClaim([{ submitted: true }]);
+      await running;
+    });
+
+    expect(reopened.result.current.isClaiming).toBe(false);
   });
 
   it('reports why a claim whose routes were not submitted failed', async () => {
@@ -251,10 +313,116 @@ describe('useCardCashbackClaim', () => {
 
   it('refuses a hardware earning address', async () => {
     const input = await startedClaim();
-    jest.mocked(isHardwareAccount).mockReturnValueOnce(true);
+    setKeyrings([
+      { type: 'Ledger Hardware', accounts: [moneyAccount.address] },
+    ]);
 
     expect(input.canSignEarningAddress(`eip155:${moneyAccount.address}`)).toBe(
       false,
+    );
+  });
+
+  it('refuses an earning address this phone does not hold', async () => {
+    const input = await startedClaim();
+    const missing = '0x9999999999999999999999999999999999999999';
+
+    expect(input.canSignEarningAddress(`eip155:${missing}`)).toBe(false);
+  });
+
+  it('claims the addresses this phone can sign when another is missing', async () => {
+    givenAccount();
+    const missing = '0x9999999999999999999999999999999999999999';
+    const onThisPhone = `eip155:${moneyAccount.address}`;
+    const opened = (): ClaimInitiateDto => ({
+      claim: { id: 'claim-1' } as ClaimInitiateDto['claim'],
+      voucher: {
+        claim_id: 'claim-1',
+        from: moneyAccount.address,
+        to: '0x4444444444444444444444444444444444444444',
+        value: '1000000',
+        valid_after: 0,
+        valid_before: 60,
+        nonce: `0x${'11'.repeat(32)}`,
+        signature: `0x${'22'.repeat(65)}`,
+      },
+      excluded: [],
+      status: 'OPENED',
+    });
+    const proofRequired = (
+      claimIntentId: string,
+      challenges: ClaimProofChallengeDto[],
+    ): InitiateClaimResult => ({
+      kind: 'proof_required',
+      body: {
+        reason: 'PROOF_REQUIRED',
+        claim_intent_id: claimIntentId,
+        expires_at: '2026-09-29T00:00:00.000Z',
+        challenges,
+      },
+    });
+    jest
+      .mocked(Engine.context.RewardsMoneyController.initiateClaim)
+      .mockImplementation(async (_route, body: InitiateClaimBody) => {
+        if (body.proofs) {
+          return { kind: 'authorized', body: opened() };
+        }
+        if (body.earning_addresses) {
+          return proofRequired('intent-narrow', [
+            {
+              earning_address: onThisPhone,
+              amount_musd_base_units: '1000000',
+              message: 'sign me',
+            },
+          ]);
+        }
+        return proofRequired('intent-all', [
+          {
+            earning_address: onThisPhone,
+            amount_musd_base_units: '1000000',
+            message: 'sign me',
+          },
+          {
+            earning_address: `eip155:${missing}`,
+            amount_musd_base_units: '1000000',
+            message: 'missing key',
+          },
+        ]);
+      });
+    jest
+      .mocked(Engine.context.KeyringController.signPersonalMessage)
+      .mockImplementation(async ({ from }) => {
+        if (from.toLowerCase() === missing.toLowerCase()) {
+          throw new Error('no key');
+        }
+        return `0x${'ab'.repeat(65)}`;
+      });
+    const actual = jest.requireActual<
+      typeof import('../../../Rewards/utils/claimEarnings')
+    >('../../../Rewards/utils/claimEarnings');
+    jest
+      .mocked(runEarningsClaim)
+      .mockImplementation(async (input) => actual.runEarningsClaim(input));
+    const { result } = renderHook(() => useCardCashbackClaim());
+    let outcome: CardCashbackClaimResult | undefined;
+
+    await act(async () => {
+      outcome = await result.current.claim();
+    });
+
+    expect(outcome).toEqual({ status: 'submitted' });
+    expect(
+      Engine.context.RewardsMoneyController.initiateClaim,
+    ).toHaveBeenCalledWith(
+      'card-cashback',
+      expect.objectContaining({ earning_addresses: [onThisPhone] }),
+    );
+    expect(
+      Engine.context.KeyringController.signPersonalMessage,
+    ).toHaveBeenCalledTimes(1);
+    expect(
+      Engine.context.KeyringController.signPersonalMessage,
+    ).toHaveBeenCalledWith(
+      expect.objectContaining({ from: moneyAccount.address }),
     );
   });
 

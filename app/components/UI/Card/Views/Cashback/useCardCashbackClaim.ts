@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { useSelector } from 'react-redux';
 import { Hex } from '@metamask/utils';
 import Engine from '../../../../../core/Engine';
@@ -7,8 +7,8 @@ import { selectPrimaryMoneyAccount } from '../../../../../selectors/moneyAccount
 import { selectMoneyAccountVaultConfig } from '../../../../../selectors/featureFlagController/moneyAccount';
 import { getGasFeesSponsoredNetworkEnabled } from '../../../../../selectors/featureFlagController/gasFeesSponsored';
 import { isMonadMainnetChainId } from '../../../../../util/networks';
-import { isHardwareAccount } from '../../../../../util/address';
 import {
+  canSignEarningAddress,
   claimFailureReason,
   evmAddressFromEarningAddress,
   isClaimSubmittable,
@@ -16,6 +16,38 @@ import {
   submitClaimVoucher,
 } from '../../../Rewards/utils/claimEarnings';
 import type { ClaimVoucherDto } from '../../../../../core/Engine/controllers/rewards-money-controller/types';
+
+/**
+ * Claim lock for card cashback. It lives outside the screen, as the Rewards
+ * claim lock does, so leaving mUSD back and opening it again cannot start a
+ * second claim while the first is still running.
+ */
+let cardCashbackClaimLocked = false;
+const cardCashbackClaimLockListeners = new Set<() => void>();
+
+function subscribeCardCashbackClaimLock(listener: () => void): () => void {
+  cardCashbackClaimLockListeners.add(listener);
+  return () => {
+    cardCashbackClaimLockListeners.delete(listener);
+  };
+}
+
+function readCardCashbackClaimLock(): boolean {
+  return cardCashbackClaimLocked;
+}
+
+function setCardCashbackClaimLock(locked: boolean): void {
+  if (cardCashbackClaimLocked === locked) {
+    return;
+  }
+  cardCashbackClaimLocked = locked;
+  cardCashbackClaimLockListeners.forEach((listener) => listener());
+}
+
+/** Clears a lock left behind by a test that did not finish its claim. */
+export function resetCardCashbackClaimLock(): void {
+  setCardCashbackClaimLock(false);
+}
 
 /**
  * `failed` carries the refusal category from `claimFailureReason`
@@ -36,8 +68,11 @@ export function useCardCashbackClaim(onSubmitted?: () => Promise<void>) {
   moneyAccountRef.current = moneyAccount;
   const vaultConfig = useSelector(selectMoneyAccountVaultConfig);
   const isSponsorshipEnabled = useSelector(getGasFeesSponsoredNetworkEnabled);
-  const [isClaiming, setIsClaiming] = useState(false);
-  const isClaimingRef = useRef(false);
+  const isClaiming = useSyncExternalStore(
+    subscribeCardCashbackClaimLock,
+    readCardCashbackClaimLock,
+    readCardCashbackClaimLock,
+  );
   const softwareAccount =
     moneyAccount !== undefined && isMnemonicMoneyAccount(moneyAccount);
   const moneyAccountAddress = softwareAccount
@@ -56,22 +91,18 @@ export function useCardCashbackClaim(onSubmitted?: () => Promise<void>) {
       !moneyAccountAddress ||
       !vaultConfig ||
       !submittable ||
-      isClaimingRef.current
+      readCardCashbackClaimLock()
     ) {
       return { status: 'skipped' };
     }
-    isClaimingRef.current = true;
-    setIsClaiming(true);
+    setCardCashbackClaimLock(true);
     try {
       const outcomes = await runEarningsClaim({
         moneyAccountAddress,
         routes: ['card-cashback'],
         initiateClaim: async (route, body) =>
           Engine.context.RewardsMoneyController.initiateClaim(route, body),
-        canSignEarningAddress: (earningAddress) => {
-          const from = evmAddressFromEarningAddress(earningAddress);
-          return from !== null && !isHardwareAccount(from);
-        },
+        canSignEarningAddress,
         signMessage: async (message, earningAddress) => {
           const from = evmAddressFromEarningAddress(earningAddress);
           if (!from) throw new Error('SIGN_FAILED');
@@ -114,8 +145,7 @@ export function useCardCashbackClaim(onSubmitted?: () => Promise<void>) {
     } catch {
       return { status: 'failed', category: 'retry' };
     } finally {
-      isClaimingRef.current = false;
-      setIsClaiming(false);
+      setCardCashbackClaimLock(false);
     }
   }, [moneyAccountAddress, onSubmitted, submittable, vaultConfig]);
 

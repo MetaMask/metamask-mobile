@@ -135,6 +135,8 @@ export function cardCashbackClaimFailure(category: string): string {
     case 'retry':
     case 'payout_migrated':
       return strings(`${KEY}.claim_failed`);
+    // `payout_not_money_account` waits for #42451. Until that category
+    // exists, a refusal that is not listed above uses the support sentence.
     default:
       return strings(`${KEY}.claim_failed_support`);
   }

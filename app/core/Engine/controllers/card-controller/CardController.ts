@@ -1219,11 +1219,14 @@ export class CardController extends BaseController<
    * stays onboarding. A failed lookup writes nothing, so a stored active
    * link is not replaced.
    */
-  #recordImmersveLoginFromCard(tokens: CardAuthTokens): void {
+  #recordImmersveLoginFromCard(
+    tokens: CardAuthTokens,
+    signedInAddress?: string,
+  ): void {
     this.#immersveLoginLinkPhase(tokens)
       .then((phase) => {
         if (phase) {
-          this.#recordImmersveLoginWithProof(phase);
+          this.#recordImmersveLoginWithProof(phase, signedInAddress);
         }
       })
       .catch((error) =>
@@ -1247,15 +1250,23 @@ export class CardController extends BaseController<
     return card ? 'active' : 'onboarding';
   }
 
-  #recordImmersveLoginWithProof(phase: CardLinkWriteStatus): void {
+  #recordImmersveLoginWithProof(
+    phase: CardLinkWriteStatus,
+    signedInAddress?: string,
+  ): void {
     this.#writeCardLink(
       CardProviderIds.Immersve,
       phase,
       () => {
         const address =
-          this.#loginAccountForLinkedRef(CardProviderIds.Immersve) ?? undefined;
+          this.#loginAccountForLinkedRef(
+            CardProviderIds.Immersve,
+            signedInAddress,
+          ) ?? undefined;
+        // Login records a hardware wallet and does not open it.
         const prompt =
           address !== undefined &&
+          !this.#isHardwareWallet(address) &&
           !this.#cardLinkProofPrompted.has(CardProviderIds.Immersve);
         if (prompt) {
           this.#cardLinkProofPrompted.add(CardProviderIds.Immersve);
@@ -1278,7 +1289,8 @@ export class CardController extends BaseController<
    * An Immersve link written without a proof (no address at card creation,
    * a hardware or MPC account, or a declined signature) stays unverified.
    * The proof is signed by the account the link already names, or by the
-   * selected account when it names none.
+   * selected account when it names none. A hardware wallet is not opened
+   * from this fetch.
    */
   #reaskUnverifiedImmersveLink(): void {
     if (this.#cardLinkProofPrompted.has(CardProviderIds.Immersve)) return;
@@ -1310,7 +1322,7 @@ export class CardController extends BaseController<
     const address = link.linkedAccountRef
       ? await this.#accountForLinkedRef(link.linkedAccountRef)
       : this.#getSelectedEvmAddress();
-    if (!address) return;
+    if (!address || this.#isHardwareWallet(address)) return;
     if (this.#cardLinkProofPrompted.has(CardProviderIds.Immersve)) return;
     this.#cardLinkProofPrompted.add(CardProviderIds.Immersve);
     await this.#writeCardLink(
@@ -1324,13 +1336,16 @@ export class CardController extends BaseController<
   #recordProviderLoginWithLogging(
     provider: CardProviderId,
     phase: CardLinkWriteStatus,
+    signedInAddress?: string,
   ): void {
     // Resolved when the queued write runs, so a write ahead of it is visible.
     this.#writeCardLink(
       provider,
       phase,
       () => ({
-        address: this.#loginAccountForLinkedRef(provider) ?? undefined,
+        address:
+          this.#loginAccountForLinkedRef(provider, signedInAddress) ??
+          undefined,
       }),
       'recordProviderLogin',
     ).catch((error) =>
@@ -1347,10 +1362,14 @@ export class CardController extends BaseController<
   // Writes for one provider run in order, so a slow `onboarding` PUT cannot
   // land after `active` and replace the stored row with the older state.
   // card-api replaces linkedAccountRef on every write that carries one, so a
-  // login sends the selected account only when the stored link has no ref yet.
-  #loginAccountForLinkedRef(provider: CardProviderId): string | null {
-    const selected = this.#getSelectedEvmAddress();
-    if (!selected) return null;
+  // login sends an address only when the stored link has no ref yet. That
+  // address is the wallet that signed in, not whichever account is selected.
+  #loginAccountForLinkedRef(
+    provider: CardProviderId,
+    signedInAddress?: string,
+  ): string | null {
+    const account = signedInAddress ?? this.#getSelectedEvmAddress();
+    if (!account) return null;
     const { cardLinks, cardLinksFetchedAt } = this.state;
     const linksAreFresh =
       cardLinks !== null &&
@@ -1360,7 +1379,16 @@ export class CardController extends BaseController<
     const existing = latestByUpdatedAt(
       cardLinks.filter((l) => l.provider === provider),
     );
-    return existing?.linkedAccountRef ? null : selected;
+    return existing?.linkedAccountRef ? null : account;
+  }
+
+  /** True when this address is a hardware wallet, or the keyrings cannot be read. */
+  #isHardwareWallet(address: string): boolean {
+    try {
+      return this.#isHardwareAddress(address);
+    } catch {
+      return true;
+    }
   }
 
   #writeCardLink(
@@ -2447,10 +2475,9 @@ export class CardController extends BaseController<
 
       const completesWalletSignIn =
         credentials.type === 'siwe' || credentials.type === 'mfa_code';
+      const signedInAddress = sessionAddress ?? tokenSet.accountAddress;
       const linkAddress = completesWalletSignIn
-        ? (sessionAddress ??
-          tokenSet.accountAddress ??
-          this.#getSelectedEvmAddress())
+        ? (signedInAddress ?? this.#getSelectedEvmAddress())
         : undefined;
 
       if (this.#migrationInProgress) {
@@ -2476,17 +2503,17 @@ export class CardController extends BaseController<
         });
       }
       if (pid === CardProviderIds.Baanx) {
-        this.#recordProviderLoginWithLogging(pid, 'active');
+        this.#recordProviderLoginWithLogging(pid, 'active', signedInAddress);
       } else if (pid === CardProviderIds.Immersve) {
-        this.#recordImmersveLoginFromCard(tokenSet);
+        this.#recordImmersveLoginFromCard(tokenSet, signedInAddress);
       }
 
       this.invalidateFetch();
       this.#fetchCardHomeDataWithLogging('submitCredentials/fetchCardHomeData');
     } else if (result.onboardingRequired && pid === CardProviderIds.Baanx) {
-      this.#recordProviderLoginWithLogging(pid, 'onboarding');
+      this.#recordProviderLoginWithLogging(pid, 'onboarding', sessionAddress);
     } else if (result.onboardingRequired && pid === CardProviderIds.Immersve) {
-      this.#recordImmersveLoginWithProof('onboarding');
+      this.#recordImmersveLoginWithProof('onboarding', sessionAddress);
     }
 
     return result;

@@ -1342,6 +1342,121 @@ describe('CardController card links', () => {
       );
     });
 
+    it('records the wallet that signed in', async () => {
+      const signature = `0x${'ab'.repeat(65)}`;
+      const profileId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+      const bearer = `e30.${Buffer.from(JSON.stringify({ sub: profileId })).toString('base64url')}.sig`;
+      const submitCredentials = jest.fn().mockResolvedValue({
+        done: true,
+        tokenSet: {
+          accessToken: 'at',
+          accessTokenExpiresAt: Date.now() + 60_000,
+          location: 'international',
+        },
+      });
+      const signPersonalMessage = jest.fn().mockResolvedValue(signature);
+      const getResumeCardInfo = jest.fn().mockResolvedValue({
+        cardProgramId: 'program',
+        fundingSourceIds: ['fs-1'],
+      });
+      const { controller, cardService } = setup({
+        provider: { submitCredentials, getResumeCardInfo },
+        getBearerToken: jest.fn().mockResolvedValue(bearer),
+        signPersonalMessage,
+        accounts: [SELECTED_ADDRESS, CARDHOLDER_ADDRESS],
+        keyrings: [
+          {
+            type: 'HD Key Tree',
+            accounts: [SELECTED_ADDRESS, CARDHOLDER_ADDRESS],
+          },
+        ],
+        state: {
+          activeProviderId: 'immersve',
+          cardLinks: [],
+          cardLinksFetchedAt: Date.now(),
+        },
+      });
+      jest.spyOn(CardTokenStore, 'set').mockResolvedValue(true);
+      (controller as unknown as { currentSession: unknown }).currentSession = {
+        id: 's',
+        currentStep: { type: 'siwe' },
+        _metadata: { address: CARDHOLDER_ADDRESS },
+      };
+
+      await controller.submitCredentials({ type: 'siwe', signature: 'sig' });
+      await flush();
+
+      expect(signPersonalMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ from: CARDHOLDER_ADDRESS }),
+      );
+      expect(cardService.putCardLink).toHaveBeenCalledWith(
+        'immersve',
+        expect.objectContaining({
+          status: 'active',
+          linkedAccountRef: refFor(CARDHOLDER_ADDRESS),
+        }),
+        bearer,
+      );
+    });
+
+    it('does not prompt a hardware wallet that signed in', async () => {
+      const profileId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+      const bearer = `e30.${Buffer.from(JSON.stringify({ sub: profileId })).toString('base64url')}.sig`;
+      const submitCredentials = jest.fn().mockResolvedValue({
+        done: true,
+        tokenSet: {
+          accessToken: 'at',
+          accessTokenExpiresAt: Date.now() + 60_000,
+          location: 'international',
+        },
+      });
+      const signPersonalMessage = jest
+        .fn()
+        .mockResolvedValue(`0x${'ab'.repeat(65)}`);
+      const getResumeCardInfo = jest.fn().mockResolvedValue({
+        cardProgramId: 'program',
+        fundingSourceIds: ['fs-1'],
+      });
+      const { controller, cardService } = setup({
+        provider: { submitCredentials, getResumeCardInfo },
+        getBearerToken: jest.fn().mockResolvedValue(bearer),
+        signPersonalMessage,
+        accounts: [SELECTED_ADDRESS, CARDHOLDER_ADDRESS],
+        keyrings: [
+          { type: 'HD Key Tree', accounts: [SELECTED_ADDRESS] },
+          { type: 'Ledger Hardware', accounts: [CARDHOLDER_ADDRESS] },
+        ],
+        state: {
+          activeProviderId: 'immersve',
+          cardLinks: [],
+          cardLinksFetchedAt: Date.now(),
+        },
+      });
+      jest.spyOn(CardTokenStore, 'set').mockResolvedValue(true);
+      (controller as unknown as { currentSession: unknown }).currentSession = {
+        id: 's',
+        currentStep: { type: 'siwe' },
+        _metadata: { address: CARDHOLDER_ADDRESS },
+      };
+
+      await controller.submitCredentials({ type: 'siwe', signature: 'sig' });
+      await flush();
+
+      expect(signPersonalMessage).not.toHaveBeenCalled();
+      expect(cardService.putCardLink).toHaveBeenCalledWith(
+        'immersve',
+        expect.not.objectContaining({ walletProof: expect.anything() }),
+        bearer,
+      );
+      expect(cardService.putCardLink).toHaveBeenCalledWith(
+        'immersve',
+        expect.objectContaining({
+          linkedAccountRef: refFor(CARDHOLDER_ADDRESS),
+        }),
+        bearer,
+      );
+    });
+
     it('keeps an Immersve login onboarding until a card exists', async () => {
       const signature = `0x${'cd'.repeat(65)}`;
       const profileId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
@@ -1591,6 +1706,36 @@ describe('CardController card links', () => {
         cardService.putCardLink as jest.Mock
       ).mock.calls.filter((call) => call[1]?.walletProof);
       expect(proofWrites).toHaveLength(1);
+    });
+
+    it('does not prompt a hardware wallet named by an unverified link', async () => {
+      const signature = `0x${'cd'.repeat(65)}`;
+      const profileId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+      const bearer = `e30.${Buffer.from(JSON.stringify({ sub: profileId })).toString('base64url')}.sig`;
+      const signPersonalMessage = jest.fn().mockResolvedValue(signature);
+      const { controller, cardService } = setup({
+        accounts: [SELECTED_ADDRESS, CARDHOLDER_ADDRESS],
+        keyrings: [
+          { type: 'HD Key Tree', accounts: [SELECTED_ADDRESS] },
+          { type: 'Ledger Hardware', accounts: [CARDHOLDER_ADDRESS] },
+        ],
+        getBearerToken: jest.fn().mockResolvedValue(bearer),
+        signPersonalMessage,
+      });
+      cardService.getCardLinks.mockResolvedValue([
+        link({
+          provider: 'immersve',
+          status: 'active',
+          linkedAccountRef: refFor(CARDHOLDER_ADDRESS),
+          cardholderVerified: false,
+        }),
+      ]);
+
+      await controller.fetchCardLinks();
+      await flush();
+
+      expect(signPersonalMessage).not.toHaveBeenCalled();
+      expect(cardService.putCardLink).not.toHaveBeenCalled();
     });
 
     it('does not ask for a proof when the named account is not on this phone', async () => {
