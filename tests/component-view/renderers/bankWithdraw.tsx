@@ -74,19 +74,26 @@ const BankWithdrawParamsProbe = (): React.JSX.Element => (
   </Text>
 );
 
-/** Loaded withdraw state for a user whose own USD payouts are active. */
+/**
+ * Withdraw state of a user whose own USD payouts are active unless
+ * `ownPayout` says otherwise. `isLoaded: false` is a load that never finished.
+ */
 const loadedWithdrawState = ({
+  ownPayout = 'Active',
   thirdPartyPayout,
   accounts = [],
+  isLoaded = true,
 }: {
+  ownPayout?: NeoBankAbilityStatus;
   thirdPartyPayout?: NeoBankAbilityStatus;
   accounts?: WithdrawalAccount[];
+  isLoaded?: boolean;
 }) => ({
   vbaCustomerAbilities: {
     fiat_deposit: {},
     fiat_payout: {
       usd: {
-        ach: 'Active',
+        ach: ownPayout,
         ...(thirdPartyPayout ? { ach_thirdparty: thirdPartyPayout } : {}),
       },
     },
@@ -107,7 +114,7 @@ const loadedWithdrawState = ({
     depositAddress: '0xdeposit',
     accountId: id,
   })),
-  withdrawalStateFetchedAt: 1,
+  withdrawalStateFetchedAt: isLoaded ? 1 : null,
 });
 
 const MoneyTransferHost = (): React.JSX.Element => {
@@ -210,18 +217,20 @@ export const renderBankWithdrawUnavailableSheet = (
   );
 };
 
-export const AddUsAccountRendererTestIds = {
-  OPEN: 'bank-withdraw-renderer-open-add-us-account',
+export const BankWithdrawStepsTestIds = {
+  OPEN: 'bank-withdraw-renderer-open-step',
   CURRENT_STEP: 'bank-withdraw-renderer-current-step',
   COVER: 'bank-withdraw-renderer-cover',
 } as const;
 
 /**
- * The add US account form of a user with a USD VBA, in the real withdraw stack
- * opened from a host that names the current withdraw step.
+ * A step of the real withdraw stack for a user with a USD VBA, opened from a
+ * host that names the current step.
  */
-export const renderBankWithdrawAddUsAccount = (
+const renderBankWithdrawStep = (
+  screen: string,
   recipient: BankWithdrawRecipient,
+  withdraw?: Parameters<typeof loadedWithdrawState>[0],
 ): ReturnType<typeof renderScreenWithRoutes> => {
   const Host = (): React.JSX.Element => {
     const navigation = useNavigation<NavigationProp<ParamListBase>>();
@@ -231,19 +240,19 @@ export const renderBankWithdrawAddUsAccount = (
     return (
       <>
         <Pressable
-          testID={AddUsAccountRendererTestIds.OPEN}
+          testID={BankWithdrawStepsTestIds.OPEN}
           onPress={() =>
             navigation.navigate(Routes.RAMP.BANK_WITHDRAW, {
-              screen: BankWithdrawRoutes.ADD_US_ACCOUNT,
+              screen,
               params: { recipient },
             })
           }
         />
         <Pressable
-          testID={AddUsAccountRendererTestIds.COVER}
+          testID={BankWithdrawStepsTestIds.COVER}
           onPress={() => navigation.navigate('Cover')}
         />
-        <Text testID={AddUsAccountRendererTestIds.CURRENT_STEP}>
+        <Text testID={BankWithdrawStepsTestIds.CURRENT_STEP}>
           {step ? JSON.stringify([step.name, step.params]) : 'closed'}
         </Text>
       </>
@@ -261,7 +270,29 @@ export const renderBankWithdrawAddUsAccount = (
         location: 'US',
         offrampUsd: true,
         hasActiveAccount: true,
-      }).build(),
+      })
+        .withOverrides({
+          engine: {
+            backgroundState: withdraw
+              ? { RampsController: loadedWithdrawState(withdraw) }
+              : {},
+          },
+        } as unknown as DeepPartial<RootState>)
+        .build(),
     },
   );
 };
+
+/** The add US account form in the withdraw stack. */
+export const renderBankWithdrawAddUsAccount = (
+  recipient: BankWithdrawRecipient,
+) => renderBankWithdrawStep(BankWithdrawRoutes.ADD_US_ACCOUNT, recipient);
+
+/** The saved accounts list in the withdraw stack. */
+export const renderBankWithdrawAccounts = ({
+  recipient,
+  withdraw,
+}: {
+  recipient: BankWithdrawRecipient;
+  withdraw: Parameters<typeof loadedWithdrawState>[0];
+}) => renderBankWithdrawStep(BankWithdrawRoutes.ACCOUNTS, recipient, withdraw);

@@ -1,3 +1,4 @@
+import type { NeoBankPayoutCurrency } from '@metamask/ramps-controller';
 import type { OptionSelectorModalParams } from '../Modals/OptionSelectorModal/OptionSelectorModal';
 
 /** Screens of the bank withdrawal stack, hosted by `Routes.RAMP.BANK_WITHDRAW`. */
@@ -9,6 +10,17 @@ export const BankWithdrawRoutes = {
   REVIEW: 'BankWithdrawReview',
   SUBMITTED: 'BankWithdrawSubmitted',
 } as const;
+
+/**
+ * The form that adds an account in a payout currency.
+ *
+ * @param currency - The payout currency.
+ * @returns The screen name.
+ */
+export const getAddAccountRoute = (currency: NeoBankPayoutCurrency) =>
+  currency === 'BRL'
+    ? BankWithdrawRoutes.ADD_PIX_RECIPIENT
+    : BankWithdrawRoutes.ADD_US_ACCOUNT;
 
 /** The sheet over the add US account form that picks a state. */
 export const BANK_WITHDRAW_STATE_SELECTOR = 'BankWithdrawStateSelector';

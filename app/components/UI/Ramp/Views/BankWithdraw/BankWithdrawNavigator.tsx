@@ -6,6 +6,7 @@ import {
 } from '../../../../../constants/navigation/clearStackNavigatorOptions';
 import { useTheme } from '../../../../../util/theme';
 import OptionSelectorModal from '../Modals/OptionSelectorModal';
+import BankWithdrawAccounts from './BankWithdrawAccounts';
 import BankWithdrawAddUsAccount from './BankWithdrawAddUsAccount';
 import BankWithdrawPlaceholder from './BankWithdrawPlaceholder';
 import {
@@ -15,6 +16,11 @@ import {
 } from './routes';
 
 const Stack = createNativeStackNavigator<BankWithdrawParamList>();
+
+const SCREENS: Partial<Record<string, React.ComponentType>> = {
+  [BankWithdrawRoutes.ACCOUNTS]: BankWithdrawAccounts,
+  [BankWithdrawRoutes.ADD_US_ACCOUNT]: BankWithdrawAddUsAccount,
+};
 
 /**
  * Bank withdrawal (off-ramp) steps. Each step shows a placeholder until
@@ -35,11 +41,7 @@ const BankWithdrawNavigator = () => {
         <Stack.Screen
           key={name}
           name={name}
-          component={
-            name === BankWithdrawRoutes.ADD_US_ACCOUNT
-              ? BankWithdrawAddUsAccount
-              : BankWithdrawPlaceholder
-          }
+          component={SCREENS[name] ?? BankWithdrawPlaceholder}
           // Opening the stack without a screen lands here, so it needs params.
           initialParams={
             name === BankWithdrawRoutes.ACCOUNTS

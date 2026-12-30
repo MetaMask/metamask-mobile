@@ -1242,6 +1242,25 @@
         "description": "Family, friends or others"
       }
     },
+    "accounts": {
+      "title": {
+        "own": "Your bank accounts",
+        "someone_else": "Someone else"
+      },
+      "saved": "Saved accounts",
+      "add": {
+        "own": "Add a new bank account",
+        "someone_else": "Add someone else's account"
+      },
+      "bank_account": "Bank account",
+      "pix_key": "Pix key",
+      "ending_in": "ending in {{digits}}",
+      "pending": "Pending",
+      "failed": "Couldn't be added",
+      "empty": "You don't have any saved accounts yet.",
+      "error": "We couldn't load your saved accounts.",
+      "retry": "Try again"
+    },
     "add_us_account": {
       "title": {
         "own": "Add bank account",

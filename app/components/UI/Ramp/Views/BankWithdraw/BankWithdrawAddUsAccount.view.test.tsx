@@ -6,11 +6,13 @@ import type NetInfoMock from '../../../../../__mocks__/@react-native-community/n
 import { strings } from '../../../../../../locales/i18n';
 import Engine from '../../../../../core/Engine';
 import {
-  AddUsAccountRendererTestIds,
+  BankWithdrawStepsTestIds,
+  renderBankWithdrawAccounts,
   renderBankWithdrawAddUsAccount,
 } from '../../../../../../tests/component-view/renderers/bankWithdraw';
 import { describeForPlatforms } from '../../../../../../tests/component-view/platform';
 import { clearCachedDepositInstructions } from '../VirtualBankAccount/vbaDepositInstructionsCache';
+import { BankWithdrawAccountsTestIds } from './BankWithdrawAccounts.testIds';
 import { BankWithdrawAddUsAccountTestIds as TestIds } from './BankWithdrawAddUsAccount.testIds';
 import { BankWithdrawRoutes, type BankWithdrawRecipient } from './routes';
 
@@ -26,7 +28,7 @@ const mockGetDepositInstructions = jest.fn();
 
 const openForm = async (recipient: BankWithdrawRecipient) => {
   const view = renderBankWithdrawAddUsAccount(recipient);
-  fireEvent.press(view.getByTestId(AddUsAccountRendererTestIds.OPEN));
+  fireEvent.press(view.getByTestId(BankWithdrawStepsTestIds.OPEN));
   await view.findByText(text(`title.${recipient}`));
   return view;
 };
@@ -61,7 +63,7 @@ const expectStep = async (view: Form, name: string, params: object) =>
   await waitFor(() =>
     expect(
       // The host is covered by the withdraw stack.
-      view.getByTestId(AddUsAccountRendererTestIds.CURRENT_STEP, {
+      view.getByTestId(BankWithdrawStepsTestIds.CURRENT_STEP, {
         includeHiddenElements: true,
       }),
     ).toHaveTextContent(JSON.stringify([name, params])),
@@ -183,6 +185,30 @@ describeForPlatforms('BankWithdrawAddUsAccount', () => {
     await expectStep(view, BankWithdrawRoutes.ACCOUNTS, { recipient: 'own' });
   });
 
+  it('returns to the list it was opened from while the account is processing', async () => {
+    mockAddAccount.mockResolvedValue({
+      ready: false,
+      account: { id: 'account-1' },
+    });
+    const view = renderBankWithdrawAccounts({ recipient: 'own', withdraw: {} });
+    fireEvent.press(view.getByTestId(BankWithdrawStepsTestIds.OPEN));
+    fireEvent.press(
+      await view.findByTestId(BankWithdrawAccountsTestIds.ADD_ROW),
+    );
+    await view.findByDisplayValue('Jane Doe');
+    await fillBankAndAddress(view);
+    fireEvent.press(view.getByTestId(TestIds.CONTINUE_BUTTON));
+    await expectStep(view, BankWithdrawRoutes.ACCOUNTS, { recipient: 'own' });
+
+    fireEvent.press(view.getByTestId(BankWithdrawAccountsTestIds.BACK_BUTTON));
+
+    await waitFor(() =>
+      expect(
+        view.getByTestId(BankWithdrawStepsTestIds.CURRENT_STEP),
+      ).toHaveTextContent('closed'),
+    );
+  });
+
   it('shows a refused routing number on its field until it is changed', async () => {
     mockAddAccount.mockRejectedValue(
       new WithdrawalAccountError('invalid_details', {
@@ -221,7 +247,7 @@ describeForPlatforms('BankWithdrawAddUsAccount', () => {
 
     const view = await submitOwnAccount();
     fireEvent.press(
-      view.getByTestId(AddUsAccountRendererTestIds.COVER, {
+      view.getByTestId(BankWithdrawStepsTestIds.COVER, {
         includeHiddenElements: true,
       }),
     );
@@ -296,7 +322,7 @@ describeForPlatforms('BankWithdrawAddUsAccount', () => {
 
     await waitFor(() =>
       expect(
-        view.getByTestId(AddUsAccountRendererTestIds.CURRENT_STEP),
+        view.getByTestId(BankWithdrawStepsTestIds.CURRENT_STEP),
       ).toHaveTextContent('closed'),
     );
   });
