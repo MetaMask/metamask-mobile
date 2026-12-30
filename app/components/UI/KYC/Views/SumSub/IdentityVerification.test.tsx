@@ -39,6 +39,21 @@ jest.mock('../../../../../util/Logger', () => ({
   },
 }));
 
+const mockOpenAsOnlyOnboardingRoute = jest.fn();
+const mockResolveVbaOnboarding = jest.fn();
+jest.mock(
+  '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaOnboardingRouting',
+  () => ({
+    ...jest.requireActual(
+      '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaOnboardingRouting',
+    ),
+    openAsOnlyOnboardingRoute: (...args: unknown[]) =>
+      mockOpenAsOnlyOnboardingRoute(...args),
+    resolveVbaOnboarding: (...args: unknown[]) =>
+      mockResolveVbaOnboarding(...args),
+  }),
+);
+
 jest.mock('../../../../../hooks/useScreenPerformance', () => ({
   ...jest.requireActual('../../../../../hooks/useScreenPerformance'),
   useScreenPerformance: jest.fn(),
@@ -166,6 +181,39 @@ describe('KycIdentityVerificationModule', () => {
         });
       });
       expect(queryByTestId(KycSumSubSelectorsIDs.CONTAINER)).toBeOnTheScreen();
+    },
+    NAVIGATOR_RENDER_TIMEOUT_MS,
+  );
+
+  it(
+    'opens KYC pending without reading status once SumSub reports a submission',
+    async () => {
+      mockKycController.launchProviderFlow.mockResolvedValue('submitted');
+
+      renderWithProvider(
+        <KycIdentityVerificationModule
+          route={termsAcceptedRoute}
+          navigation={moduleNavigation}
+          onExit={jest.fn()}
+        />,
+      );
+
+      await waitFor(() => {
+        expect(mockOpenAsOnlyOnboardingRoute).toHaveBeenCalled();
+      });
+      expect({
+        openedScreens: mockOpenAsOnlyOnboardingRoute.mock.calls.map(
+          ([, screen]) => screen,
+        ),
+        statusReads: mockResolveVbaOnboarding.mock.calls.length,
+      }).toMatchInlineSnapshot(`
+        {
+          "openedScreens": [
+            "VbaKycPending",
+          ],
+          "statusReads": 0,
+        }
+      `);
     },
     NAVIGATOR_RENDER_TIMEOUT_MS,
   );

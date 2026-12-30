@@ -150,11 +150,22 @@ jest.mock('../../../../../../core/Engine', () => ({
 }));
 
 const mockStoreDispatch = jest.fn();
+const mockStoreUnsubscribe = jest.fn();
+const mockStoreListeners: (() => void)[] = [];
 jest.mock('../../../../../../core/redux', () => ({
   store: {
     getState: () => mockGetState(),
     dispatch: (...args: unknown[]): unknown => mockStoreDispatch(...args),
+    subscribe: (listener: () => void) => {
+      mockStoreListeners.push(listener);
+      return mockStoreUnsubscribe;
+    },
   },
+}));
+
+jest.mock('../../../../../../selectors/keyringController', () => ({
+  ...jest.requireActual('../../../../../../selectors/keyringController'),
+  selectIsUnlocked: (state: { keyring?: string }) => state.keyring !== 'locked',
 }));
 jest.mock('../vbaCufTrace', () => ({
   startVbaCufChildTrace: jest.fn(() => 'vba-hydrate-id'),
@@ -200,6 +211,7 @@ jest.mock('../vbaVendorTermsStorage', () => ({
 describe('useOpenVbaOnboarding', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockStoreListeners.length = 0;
     mockGetState.mockReturnValue(seenSplashState);
     mockHasAcceptedVbaVendorTerms.mockResolvedValue(false);
     mockHasAcceptedVbaVendorTermsSync.mockReturnValue(false);
@@ -564,7 +576,10 @@ describe('useOpenVbaOnboarding', () => {
   });
 
   it('opens the error screen when no wallet address is selected', async () => {
-    mockGetState.mockReturnValue({ address: null });
+    mockGetState.mockReturnValue({
+      address: null,
+      engine: { backgroundState: {} },
+    });
 
     const { result } = renderHook(() => useOpenVbaOnboarding());
 
@@ -572,6 +587,86 @@ describe('useOpenVbaOnboarding', () => {
 
     expect(mockHydrate).not.toHaveBeenCalled();
     expectResetTo({ name: VbaOnboardingRoutes.ERROR });
+  });
+
+  it('waits for the wallet to unlock before reading onboarding status', async () => {
+    mockGetState.mockReturnValue({ ...seenSplashState, keyring: 'locked' });
+    const { result } = renderHook(() => useOpenVbaOnboarding());
+
+    const opening = result.current();
+    await Promise.resolve();
+    const hydrateCallsWhileLocked = mockHydrate.mock.calls.length;
+    mockGetState.mockReturnValue(seenSplashState);
+    mockStoreListeners.forEach((listener) => listener());
+    await opening;
+
+    expect({
+      hydrateCallsWhileLocked,
+      hydrateCallsAfterUnlock: mockHydrate.mock.calls.length,
+      unsubscribed: mockStoreUnsubscribe.mock.calls.length,
+    }).toMatchInlineSnapshot(`
+      {
+        "hydrateCallsAfterUnlock": 1,
+        "hydrateCallsWhileLocked": 0,
+        "unsubscribed": 1,
+      }
+    `);
+    expectResetTo({ name: VbaOnboardingRoutes.VENDOR_TERMS });
+  });
+
+  it('opens KYC pending only when a failed status read follows a submitted SumSub flow', async () => {
+    const openedScreens: Record<string, unknown> = {};
+    const localKycStates = {
+      submittedPending: {
+        providerFlowStatus: 'submitted',
+        sessionStatus: { finalStatus: 'pending', kycStatus: 'pending' },
+      },
+      submittedRejected: {
+        providerFlowStatus: 'submitted',
+        sessionStatus: { finalStatus: 'rejected', kycStatus: 'rejected' },
+      },
+      submittedRetry: {
+        providerFlowStatus: 'submitted',
+        sessionStatus: { finalStatus: 'pending', kycStatus: 'retry' },
+      },
+      submittedApproved: {
+        providerFlowStatus: 'submitted',
+        sessionStatus: { finalStatus: 'approved', kycStatus: 'approved' },
+      },
+      submittedWithoutSession: {
+        providerFlowStatus: 'submitted',
+        sessionStatus: null,
+      },
+      abandonedPending: {
+        providerFlowStatus: 'abandoned',
+        sessionStatus: { finalStatus: 'pending', kycStatus: 'pending' },
+      },
+    };
+
+    for (const [label, KycController] of Object.entries(localKycStates)) {
+      mockDispatch.mockClear();
+      mockGetState.mockReturnValue({
+        address: null,
+        engine: { backgroundState: { KycController } },
+      });
+      const { result } = renderHook(() => useOpenVbaOnboarding());
+
+      await result.current();
+
+      const [action] = mockDispatch.mock.calls[0];
+      openedScreens[label] = action.payload.routes[1].state.routes[0].name;
+    }
+
+    expect(openedScreens).toMatchInlineSnapshot(`
+      {
+        "abandonedPending": "VbaError",
+        "submittedApproved": "VbaError",
+        "submittedPending": "VbaKycPending",
+        "submittedRejected": "VbaError",
+        "submittedRetry": "VbaError",
+        "submittedWithoutSession": "VbaError",
+      }
+    `);
   });
 
   it('logs failures with the default source when none is supplied', async () => {
@@ -1694,7 +1789,7 @@ describe('resolveVbaOnboarding', () => {
     });
   });
 
-  it('returns an error when no wallet address is selected', async () => {
+  it('returns and logs an error when no wallet address is selected', async () => {
     mockGetState.mockReturnValue({ address: null });
 
     await expect(
@@ -1703,6 +1798,25 @@ describe('resolveVbaOnboarding', () => {
       status: 'error',
     });
     expect(mockHydrate).not.toHaveBeenCalled();
+    expect(jest.mocked(Logger.error).mock.calls).toMatchInlineSnapshot(`
+      [
+        [
+          [Error: VBA onboarding has no Money wallet address],
+          {
+            "context": {
+              "data": {
+                "source": "money-add-money-bank-account",
+                "step": "walletAddress",
+              },
+              "name": "useOpenVbaOnboarding",
+            },
+            "tags": {
+              "feature": "vba-onboarding",
+            },
+          },
+        ],
+      ]
+    `);
   });
 
   it('returns an error when hydrate throws', async () => {
