@@ -11,6 +11,7 @@ const mockGetStatus = jest.fn();
 const mockClient = { getStatus: mockGetStatus };
 const mockGetStep = jest.fn();
 const mockGetIdosRelayBaseUrl = jest.fn();
+const mockProbeKalshiSignature = jest.fn();
 
 jest.mock(
   '../../../../../core/Engine/controllers/kyc/kyc-service-init',
@@ -40,6 +41,10 @@ jest.mock('../../../../../core/Engine', () => ({
 
 jest.mock('../../walletActivation/createKalshiActivationClient', () => ({
   createKalshiActivationClient: (): typeof mockClient => mockClient,
+}));
+
+jest.mock('./probeKalshiSignature', () => ({
+  probeKalshiSignature: (): unknown => mockProbeKalshiSignature(),
 }));
 
 const kalshiOn: PredictConfig = {
@@ -113,6 +118,9 @@ describe('KalshiUserDebugPanel', () => {
     });
     mockGetIdosRelayBaseUrl.mockReturnValue(
       'https://relay.staging.idos.network',
+    );
+    mockProbeKalshiSignature.mockResolvedValue(
+      'Kalshi accepted signature (HTTP 200)',
     );
     mockState.config = kalshiOn;
     mockEnvironment.isFlaskBuild = false;
@@ -307,5 +315,32 @@ describe('KalshiUserDebugPanel', () => {
     fireEvent.press(button);
     expect(mockGetStep).not.toHaveBeenCalled();
     expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('shows the Kalshi signature probe result', async () => {
+    messengerCall.mockResolvedValue(a2tWithProfileId(profileId));
+    mockProbeKalshiSignature.mockResolvedValue(
+      'Kalshi accepted signature · account not enabled (venue_account_not_enabled)',
+    );
+
+    const view = renderPanel();
+    fireEvent.press(view.getByTestId(TestIds.OPEN));
+
+    expect(await view.findByTestId(TestIds.SIGNATURE_CHECK)).toHaveTextContent(
+      'Kalshi accepted signature · account not enabled (venue_account_not_enabled)',
+    );
+    expect(mockProbeKalshiSignature).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a signature probe failure inline', async () => {
+    messengerCall.mockResolvedValue(a2tWithProfileId(profileId));
+    mockProbeKalshiSignature.mockRejectedValue(new Error('probe boom'));
+
+    const view = renderPanel();
+    fireEvent.press(view.getByTestId(TestIds.OPEN));
+
+    expect(await view.findByTestId(TestIds.SIGNATURE_CHECK)).toHaveTextContent(
+      'error: probe boom',
+    );
   });
 });
