@@ -30,6 +30,8 @@ Automated test quality enforcement and bug detection for MetaMask Mobile React N
   `.cursor/bugbot/design-system-ui.md` and `.cursor/bugbot/component-view.md`.
 - `tests/component-view/.cursor/BUGBOT.md`: component view tests, through
   `.cursor/bugbot/component-view.md`.
+- `locales/.cursor/BUGBOT.md`: user-facing English copy rules for
+  `locales/languages/en.json`.
 
 Flag only issues in code this PR adds or modifies. Do not flag what lint or type checks
 already catch, but flag a new `eslint-disable` or `oxlint-disable` comment that gives no
