@@ -1,5 +1,5 @@
 import { BigNumber } from 'bignumber.js';
-import { Hex, add0x } from '@metamask/utils';
+import { Hex, add0x } from '@metamask/byte-utils';
 import { Interface } from '@ethersproject/abi';
 
 import { strings } from '../../../../../locales/i18n';

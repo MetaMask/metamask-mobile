@@ -1,5 +1,5 @@
 import { ChainId } from '@metamask/controller-utils';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
 import { useTransactionPayToken } from './useTransactionPayToken';
 import { cloneDeep, merge } from 'lodash';

@@ -12,7 +12,7 @@ import * as TransactionControllerUtils from './index';
 import Engine from '../../core/Engine';
 import { store } from '../../store';
 import { RootState } from '../../reducers';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { checkIsValidTempoTransaction } from '../tempo/tempo-tx-utils';
 import { accountSupports7702 } from '../transactions/account-supports-7702';
 

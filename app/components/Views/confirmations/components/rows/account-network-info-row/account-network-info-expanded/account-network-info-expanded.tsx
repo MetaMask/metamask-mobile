@@ -6,7 +6,7 @@ import useAccountInfo from '../../../../hooks/useAccountInfo';
 import InfoSection from '../../../UI/info-row/info-section';
 import InfoRow from '../../../UI/info-row';
 import Network from '../../../UI/info-row/info-value/network';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { renderShortAddress } from '../../../../../../../util/address';
 import { useSelectedAccountMultichainBalances } from '../../../../../../hooks/useMultichainBalances';
 import { useApprovalInfo } from '../../../../hooks/useApprovalInfo';

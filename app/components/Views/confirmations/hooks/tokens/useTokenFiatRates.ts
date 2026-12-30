@@ -1,6 +1,6 @@
 import { useSelector } from 'react-redux';
 import { selectTokenMarketData } from '../../../../../selectors/tokenRatesController';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import {
   selectCurrencyRates,
   selectCurrentCurrency,

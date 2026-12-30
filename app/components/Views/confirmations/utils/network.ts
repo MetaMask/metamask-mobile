@@ -1,4 +1,5 @@
-import { Hex, isCaipChainId } from '@metamask/utils';
+import { isCaipChainId } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import {
   isTestNet,
   getTestNetImageByChainId,

@@ -9,7 +9,7 @@ import {
 } from '../../../../../util/test/renderWithProvider';
 import { useSignedOrSubmittedAlert } from './useSignedOrSubmittedAlert';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { AlertKeys } from '../../constants/alerts';
 import { strings } from '../../../../../../locales/i18n';
 import { Severity } from '../../types/alerts';

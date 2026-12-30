@@ -34,7 +34,8 @@ import { TooltipModal } from '../../UI/Tooltip/Tooltip';
 import { useAlerts } from '../../../context/alert-system-context';
 import useFiatFormatter from '../../../../../UI/SimulationDetails/FiatDisplay/useFiatFormatter';
 import { ConfirmationRowComponentIDs } from '../../../ConfirmationView.testIds';
-import { Hex, Json } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
+import { Json } from '@metamask/type-utils';
 import { useConfirmationContext } from '../../../context/confirmation-context';
 import Icon, {
   IconColor,

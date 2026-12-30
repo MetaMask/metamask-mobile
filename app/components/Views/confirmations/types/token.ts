@@ -1,4 +1,5 @@
-import { CaipAssetType, Hex } from '@metamask/utils';
+import { CaipAssetType } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { ImageSourcePropType } from 'react-native';
 
 import { TokenI } from '../../../UI/Tokens/types';

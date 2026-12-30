@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import Engine from '../../../../../core/Engine';
-import { createProjectLogger, type Hex } from '@metamask/utils';
+import { createProjectLogger } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import {
   TransactionType,
   hasTransactionType,

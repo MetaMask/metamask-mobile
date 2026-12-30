@@ -5,7 +5,7 @@ import {
   DecodingDataStateChange,
   DecodingDataStateChanges,
 } from '@metamask/signature-controller';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 
 import { TokenStandard } from '../../../../../../../UI/SimulationDetails/types';
 import { strings } from '../../../../../../../../../locales/i18n';

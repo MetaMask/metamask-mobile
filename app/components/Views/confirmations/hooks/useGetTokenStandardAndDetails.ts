@@ -1,5 +1,5 @@
 import { NetworkClientId } from '@metamask/network-controller';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 
 import { TokenStandard } from '../../../UI/SimulationDetails/types';
 import { useAsyncResult } from '../../../hooks/useAsyncResult';

@@ -1,4 +1,4 @@
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 
 import { getSIWEDetails } from '../utils/signature';
 import { useSignatureRequest } from './signatures/useSignatureRequest';

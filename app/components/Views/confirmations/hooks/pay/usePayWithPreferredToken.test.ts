@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react-hooks';
 import type { TransactionPaymentToken } from '@metamask/transaction-pay-controller';
 import { toChecksumHexAddress } from '@metamask/controller-utils';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { useAutomaticTransactionPayToken } from './useAutomaticTransactionPayToken';
 import { usePayWithPreferredToken } from './usePayWithPreferredToken';
 import { useTransactionPayAvailableTokens } from './useTransactionPayAvailableTokens';

@@ -13,7 +13,8 @@ import {
   TransactionPayTotals,
 } from '@metamask/transaction-pay-controller';
 import { PREDICT_MINIMUM_DEPOSIT } from '../constants/predict';
-import { Hex, KnownCaipNamespace, parseCaipAssetType } from '@metamask/utils';
+import { KnownCaipNamespace, parseCaipAssetType } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { PERPS_MINIMUM_DEPOSIT } from '../constants/perps';
 import { AssetType, TokenStandard } from '../types/token';
 import { BigNumber } from 'bignumber.js';

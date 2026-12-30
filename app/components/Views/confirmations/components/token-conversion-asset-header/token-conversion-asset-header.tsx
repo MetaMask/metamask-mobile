@@ -25,7 +25,7 @@ import {
   useIsTransactionPayLoading,
   useTransactionPayTotals,
 } from '../../hooks/pay/useTransactionPayData';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { useNetworkName } from '../../hooks/useNetworkName';
 
 export const TokenConversionAssetHeaderTestIds = {

@@ -7,7 +7,9 @@ import {
 import { RootState } from '../../../../../reducers';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 import { useDeepMemo } from '../useDeepMemo';
-import { Hex, Json, isCaipChainId, isHexString } from '@metamask/utils';
+import { isCaipChainId } from '@metamask/utils';
+import { Hex, isHexString } from '@metamask/byte-utils';
+import { Json } from '@metamask/type-utils';
 import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
 import {
   TransactionType,

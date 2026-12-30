@@ -1,5 +1,5 @@
 import React from 'react';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { NestedTransactionMetadata } from '@metamask/transaction-controller';
 
 import { strings } from '../../../../../../locales/i18n';

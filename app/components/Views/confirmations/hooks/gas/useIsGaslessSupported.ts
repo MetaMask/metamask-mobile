@@ -1,7 +1,7 @@
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 import { useAsyncResult } from '../../../../hooks/useAsyncResult';
 import { isRelaySupported } from '../../../../../util/transactions/transaction-relay';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 import { isHardwareAccount } from '../../../../../util/address';
 import { isAtomicBatchSupported } from '../../../../../util/transaction-controller';

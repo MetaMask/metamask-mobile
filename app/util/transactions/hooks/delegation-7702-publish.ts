@@ -12,7 +12,8 @@ import {
   TransactionType,
   decodeAuthorizationSignature,
 } from '@metamask/transaction-controller';
-import { Hex, createProjectLogger } from '@metamask/utils';
+import { createProjectLogger } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { recoverAuthorizationAddress } from 'viem/utils';
 import {
   ANY_BENEFICIARY,

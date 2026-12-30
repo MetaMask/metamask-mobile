@@ -13,7 +13,7 @@ import { selectInternalEvmAccounts } from '../../../../../../selectors/accountsC
 import styleSheet from './AddressList.styles';
 import { toChecksumHexAddress } from '@metamask/controller-utils';
 import { selectAddressBook } from '../../../../../../selectors/addressBookController';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { RootState } from '../../../../../../reducers';
 import {
   AddressListProps,
