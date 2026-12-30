@@ -355,6 +355,17 @@ const UNIVERSAL_LINK_ACTION_HANDLERS: Partial<
   },
 };
 
+/**
+ * Actions whose universal-link handler can resolve to a deeplink intent
+ * without navigating. The resolve-mode contract suite uses this list to guard
+ * URI fixture coverage.
+ */
+export const RESOLVE_CAPABLE_ACTIONS: readonly string[] = Object.entries(
+  UNIVERSAL_LINK_ACTION_HANDLERS,
+)
+  .filter(([, handler]) => typeof handler?.resolve === 'function')
+  .map(([action]) => action);
+
 const resolveUniversalLinkRoute = (
   action: string,
   pathname: string,
