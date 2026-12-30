@@ -60,6 +60,7 @@ jest.mock('../../../../util/identity/mfa/bindings', () => ({
 }));
 
 jest.mock('../../../../lib/Money/mfa/restoreMpcMoneyAccount', () => ({
+  ...jest.requireActual('../../../../lib/Money/mfa/restoreMpcMoneyAccount'),
   restoreMpcMoneyAccount: jest.fn(),
 }));
 
@@ -261,12 +262,12 @@ describe('useMoneyMfa', () => {
       expect(result.current.status).toBe('enabled');
     });
 
-    it('returns off when the migration is done and 2FA is off', () => {
+    it('returns enabled when the migration is done before the store records it', () => {
       setMigration('done');
 
       const { result } = arrange();
 
-      expect(result.current.status).toBe('off');
+      expect(result.current.status).toBe('enabled');
     });
 
     it('returns failed when the migration failed', () => {
@@ -311,17 +312,60 @@ describe('useMoneyMfa', () => {
       expect(result.current.status).toBe('enabled');
     });
 
-    it('does not resume while the flag is off', () => {
+    it('resumes an interrupted migration while the flag is off', async () => {
+      const finish = deferMigration();
       setMigration('migrating');
 
       const { result } = arrange({ isFlagEnabled: false });
 
+      expect(result.current.status).toBe('setting_up');
+      expect(mockStart).toHaveBeenCalledWith('resume');
+      await act(async () => {
+        finish(true);
+      });
+      expect(result.current.status).toBe('enabled');
+    });
+
+    it('returns sign_in_required while the flag is off when the mfa account is not restored', () => {
+      const { result } = arrange({
+        isFlagEnabled: false,
+        lifecycle: mfaLifecycle,
+        primaryAddress: EOA_ADDRESS,
+      });
+
+      expect(result.current.status).toBe('sign_in_required');
+    });
+
+    it('returns enabled while the flag is off when 2FA is on', () => {
+      setMigration('done');
+      moneyMfaStore.setState({ isMoneyAccountMfaEnabled: true });
+
+      const { result } = arrange({ isFlagEnabled: false });
+
+      expect(result.current.status).toBe('enabled');
+    });
+
+    it('returns unavailable while the flag is off without an mfa account', () => {
+      setMigration('failed');
+
+      const { result } = arrange({ isFlagEnabled: false });
+
       expect(result.current.status).toBe('unavailable');
-      expect(mockStart).not.toHaveBeenCalled();
     });
   });
 
   describe('turnOn', () => {
+    it('does nothing while the flag is off', async () => {
+      const { result } = arrange({ isFlagEnabled: false });
+
+      await act(async () => {
+        await result.current.turnOn();
+      });
+
+      expect(mockVerifyOrEnroll).not.toHaveBeenCalled();
+      expect(mockStart).not.toHaveBeenCalled();
+    });
+
     it('asks the kit to verify or set up passkey and authenticator app with a fresh check', async () => {
       const { result } = arrange();
 
@@ -518,27 +562,6 @@ describe('useMoneyMfa', () => {
   });
 
   describe('showEnabledConfirmation', () => {
-    it('drops a pending confirmation when 2FA is turned off', async () => {
-      moneyMfaStore.setState({
-        isMoneyAccountMfaEnabled: true,
-        hasUnseenEnabledConfirmation: true,
-      });
-      setMigration('done');
-      const { result } = arrange();
-
-      await act(async () => {
-        await result.current.turnOff();
-      });
-      jest.mocked(toast).mockClear();
-      let shown = true;
-      act(() => {
-        shown = result.current.showEnabledConfirmation();
-      });
-
-      expect(shown).toBe(false);
-      expect(toast).not.toHaveBeenCalled();
-    });
-
     it('shows the success toast once after setup', async () => {
       moneyMfaStore.setState({ hasUnseenEnabledConfirmation: true });
       const { result } = arrange();
@@ -584,81 +607,16 @@ describe('useMoneyMfa', () => {
       expect(result.current.status).toBe('enabled');
       expectConfirmationPending();
     });
-  });
 
-  describe('turnOff', () => {
-    beforeEach(() => {
-      setMigration('done');
-      moneyMfaStore.setState({ isMoneyAccountMfaEnabled: true });
-    });
-
-    it('verifies with a Money method, turns 2FA off and shows a toast', async () => {
-      const { result } = arrange({ credentials: [activePasskey, activeTotp] });
+    it('does nothing while the flag is off', async () => {
+      setMigration('failed');
+      const { result } = arrange({ isFlagEnabled: false });
 
       await act(async () => {
-        await result.current.turnOff();
+        await result.current.retry();
       });
 
-      expect(mockVerifyOrEnroll).toHaveBeenCalledWith({
-        methods: ['passkey', 'totp'],
-        verifyWith: ['passkey', 'totp'],
-        maxSessionAgeMs: 0,
-        verifyOnly: true,
-        reason: expect.objectContaining({ operation: 'money.mfa.turnOff' }),
-      });
-      expect(result.current.status).toBe('off');
-      expectToast('money.mfa.toast_off');
-    });
-
-    it('still asks for verification without setting anything up when no credentials are loaded', async () => {
-      const { result } = arrange({ credentials: [] });
-
-      await act(async () => {
-        await result.current.turnOff();
-      });
-
-      expect(mockVerifyOrEnroll).toHaveBeenCalledWith(
-        expect.objectContaining({
-          methods: ['passkey', 'totp'],
-          verifyWith: ['passkey', 'totp'],
-          maxSessionAgeMs: 0,
-          verifyOnly: true,
-        }),
-      );
-    });
-
-    it('asks for a passkey or authenticator app even when email is the only active method', async () => {
-      const activeEmail: EnrolledCredential = {
-        id: 'email',
-        type: 'email_otp',
-        status: 'active',
-        verified: true,
-      };
-      const { result } = arrange({ credentials: [activeEmail] });
-
-      await act(async () => {
-        await result.current.turnOff();
-      });
-
-      expect(mockVerifyOrEnroll).toHaveBeenCalledWith(
-        expect.objectContaining({
-          methods: ['passkey', 'totp'],
-          verifyWith: ['passkey', 'totp'],
-          verifyOnly: true,
-        }),
-      );
-    });
-
-    it('keeps 2FA on when verification is cancelled', async () => {
-      mockVerifyOrEnroll.mockRejectedValue(new Error('flow_cancelled'));
-      const { result } = arrange({ credentials: [activePasskey] });
-
-      await act(async () => {
-        await result.current.turnOff();
-      });
-
-      expect(result.current.status).toBe('enabled');
-      expect(toast).not.toHaveBeenCalled();
+      expect(mockStart).not.toHaveBeenCalled();
     });
   });
 
