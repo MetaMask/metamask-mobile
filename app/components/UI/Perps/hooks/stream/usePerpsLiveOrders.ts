@@ -9,6 +9,8 @@ import { selectPerpsSelectedAccountAddress } from '../../selectors/selectedAccou
 const EMPTY_ORDERS: Order[] = [];
 
 export interface UsePerpsLiveOrdersOptions {
+  /** Whether to subscribe to the orders stream (default: true) */
+  enabled?: boolean;
   /** Throttle delay in milliseconds (default: 0 - no throttling for instant updates) */
   throttleMs?: number;
   /** Filter out TP/SL orders (Stop Market, Stop Limit, Take Profit Limit) */
@@ -41,7 +43,12 @@ export interface UsePerpsLiveOrdersReturn {
 export function usePerpsLiveOrders(
   options: UsePerpsLiveOrdersOptions = {},
 ): UsePerpsLiveOrdersReturn {
-  const { throttleMs = 0, hideTpSl = false, hideReduceOnly = false } = options; // No throttling by default for instant updates
+  const {
+    enabled = true,
+    throttleMs = 0,
+    hideTpSl = false,
+    hideReduceOnly = false,
+  } = options; // No throttling by default for instant updates
   const stream = usePerpsStream();
   const [error, setError] = useState<Error | null>(null);
   const selectedAddress = useSelector(selectPerpsSelectedAccountAddress);
@@ -67,6 +74,7 @@ export function usePerpsLiveOrders(
   const acceptedDeliveryRef = useRef(false);
 
   useEffect(() => {
+    if (!enabled) return;
     const unsubscribe = stream.orders.subscribe({
       onError: (failure) => {
         setOrdersAddress(selectedAddress);
@@ -120,7 +128,7 @@ export function usePerpsLiveOrders(
     return () => {
       unsubscribe();
     };
-  }, [selectedAddress, stream, throttleMs]);
+  }, [enabled, selectedAddress, stream, throttleMs]);
 
   const retry = useCallback(() => {
     stream.retryOrderStreams();

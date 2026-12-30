@@ -2039,7 +2039,7 @@ describeForPlatforms('ActivityScreen — perps trades', () => {
     );
 
     await waitFor(() => {
-      expect(getByLabelText('HyperLiquid')).toBeOnTheScreen();
+      expect(getByLabelText('Hyperliquid')).toBeOnTheScreen();
       expect(getByLabelText('Lighter')).toBeOnTheScreen();
     });
 
@@ -2051,7 +2051,7 @@ describeForPlatforms('ActivityScreen — perps trades', () => {
     });
 
     await waitFor(() => {
-      expect(getByLabelText('HyperLiquid')).toBeOnTheScreen();
+      expect(getByLabelText('Hyperliquid')).toBeOnTheScreen();
       expect(queryByLabelText('Lighter')).toBeNull();
     });
   });

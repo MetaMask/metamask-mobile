@@ -78,12 +78,12 @@ describe('badge appearance (matches the token-row venue badge)', () => {
 
     const badges = UNSAFE_getAllByType(BadgeNetwork);
     expect(badges.map((badge) => badge.props.name)).toEqual([
-      'HyperLiquid',
+      'Hyperliquid',
       'Lighter',
     ]);
     expect(badges[0].props.src).toBe(VENUE_DISPLAY.hyperliquid.logo);
     expect(badges[1].props.src).toBe(VENUE_DISPLAY.lighter.logo);
-    expect(screen.getByLabelText('HyperLiquid, Lighter')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Hyperliquid, Lighter')).toBeOnTheScreen();
   });
 
   it('does not draw the squared hairline mark', () => {
@@ -130,10 +130,10 @@ describe('PerpsProviderLogos', () => {
     ).toBeNull();
   });
 
-  it('announces HyperLiquid for a single Hyperliquid mark', () => {
+  it('announces Hyperliquid for a single Hyperliquid mark', () => {
     render(<PerpsProviderLogos providerIds={['hyperliquid']} />);
 
-    expect(screen.getByLabelText('HyperLiquid')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Hyperliquid')).toBeOnTheScreen();
     expect(
       screen.getByTestId(PerpsProviderLogosSelectorsIDs.HYPERLIQUID),
     ).toBeOnTheScreen();
@@ -157,7 +157,7 @@ describe('PerpsProviderLogos', () => {
   it('announces both names when the marks overlap', () => {
     render(<PerpsProviderLogos providerIds={['hyperliquid', 'lighter']} />);
 
-    expect(screen.getByLabelText('HyperLiquid, Lighter')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Hyperliquid, Lighter')).toBeOnTheScreen();
     expect(
       screen.getByTestId(PerpsProviderLogosSelectorsIDs.HYPERLIQUID),
     ).toBeOnTheScreen();

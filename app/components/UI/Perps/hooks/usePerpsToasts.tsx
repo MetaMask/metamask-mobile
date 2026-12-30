@@ -140,6 +140,7 @@ export interface PerpsToastOptionsConfig {
         successCount: number,
         totalCount: number,
       ) => PerpsToastOptions;
+      batchSubmissionUnconfirmed: PerpsToastOptions;
       cancelAllFailed: (error?: string) => PerpsToastOptions;
     };
     limit: {
@@ -884,6 +885,12 @@ const usePerpsToasts = (): {
               }),
             ),
           }),
+          batchSubmissionUnconfirmed: {
+            ...perpsBaseToastOptions.warning,
+            ...getPerpsToastLabels(
+              strings('perps.errors.batchSubmissionUnconfirmed'),
+            ),
+          },
           cancelAllFailed: (error?: string) => ({
             ...perpsBaseToastOptions.error,
             ...getPerpsToastLabels(

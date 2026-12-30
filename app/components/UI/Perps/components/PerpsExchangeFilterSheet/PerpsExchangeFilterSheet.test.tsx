@@ -58,7 +58,7 @@ describe('PerpsExchangeFilterSheet', () => {
 
     expect(screen.getByText('Filter by exchange')).toBeOnTheScreen();
     expect(screen.getByText('Lighter')).toBeOnTheScreen();
-    expect(screen.getByText('HyperLiquid')).toBeOnTheScreen();
+    expect(screen.getByText('Hyperliquid')).toBeOnTheScreen();
     expect(screen.queryByText('All Providers')).toBeNull();
 
     const container = screen.getByTestId(
@@ -67,7 +67,7 @@ describe('PerpsExchangeFilterSheet', () => {
     const rows = within(container).getAllByRole('checkbox', {
       // Each row is a checkbox; its inner Checkbox control is also focusable,
       // so select the rows by their accessibility label.
-      name: /Lighter|HyperLiquid/,
+      name: /Lighter|Hyperliquid/,
     });
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveProp('testID', LIGHTER);

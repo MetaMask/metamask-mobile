@@ -1,3 +1,5 @@
+import NetInfo from '@react-native-community/netinfo';
+import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
 import PerpsCloseAllPositionsView from './PerpsCloseAllPositionsView';
@@ -51,14 +53,6 @@ jest.mock('../../hooks/usePerpsEventTracking', () => ({
   usePerpsEventTracking: jest.fn(),
 }));
 
-const mockPerpsCloseTotals = jest.fn((_props: Record<string, unknown>) => null);
-jest.mock(
-  '../PerpsClosePositionBottomSheet/components/PerpsCloseTotals',
-  () => ({
-    __esModule: true,
-    default: (props: Record<string, unknown>) => mockPerpsCloseTotals(props),
-  }),
-);
 const mockPerpsRebateBanner = jest.fn(
   (_props: Record<string, unknown>) => null,
 );
@@ -79,9 +73,16 @@ const mockUsePerpsCloseAllPositions =
     typeof usePerpsCloseAllPositions
   >;
 
+const netInfo = NetInfo as unknown as typeof NetInfoMock;
+beforeEach(() =>
+  netInfo.__setMockNetInfo({ type: 'wifi', isInternetReachable: true }),
+);
+afterEach(() => netInfo.__resetMockNetInfo());
+
 describe('PerpsCloseAllPositionsView', () => {
   const mockPositions = [
     {
+      providerId: 'hyperliquid' as const,
       symbol: 'BTC',
       size: '0.5',
       entryPrice: '50000',
@@ -122,8 +123,9 @@ describe('PerpsCloseAllPositionsView', () => {
     avgProtocolFeeRate: 0.00045,
     avgOriginalMetamaskFeeRate: 0.015,
     isLoading: false,
-    isFetchingInBackground: false,
     hasError: false,
+    retry: jest.fn(),
+    hasAllPrices: true,
     shouldShowRewards: true,
   };
 
@@ -266,7 +268,7 @@ describe('PerpsCloseAllPositionsView', () => {
   describe('copy naming the markets being closed', () => {
     const mockStrings = strings as jest.MockedFunction<typeof strings>;
 
-    it('names the count in the description for multiple positions', () => {
+    it('names the count and exchange in the description for multiple positions', () => {
       mockUsePerpsLivePositions.mockReturnValue({
         positions: [mockPositions[0], { ...mockPositions[0], symbol: 'ETH' }],
         isInitialLoading: false,
@@ -275,8 +277,8 @@ describe('PerpsCloseAllPositionsView', () => {
       render(<PerpsCloseAllPositionsView />);
 
       expect(mockStrings).toHaveBeenCalledWith(
-        'perps.close_all_modal.description',
-        { count: 2 },
+        'perps.close_all_modal.description_exchange',
+        { count: 2, exchange: 'Hyperliquid' },
       );
     });
 
@@ -286,8 +288,8 @@ describe('PerpsCloseAllPositionsView', () => {
       render(<PerpsCloseAllPositionsView />);
 
       expect(mockStrings).toHaveBeenCalledWith(
-        'perps.close_all_modal.description',
-        { count: 1 },
+        'perps.close_all_modal.description_exchange',
+        { count: 1, exchange: 'Hyperliquid' },
       );
     });
 
@@ -334,21 +336,32 @@ describe('PerpsCloseAllPositionsView', () => {
     ).toBeOnTheScreen();
   });
 
-  it('renders the close totals when not closing', () => {
+  it('renders the close summary rows when not closing', () => {
     // Arrange & Act
-    const { getByTestId } = render(<PerpsCloseAllPositionsView />);
+    const { getByTestId, queryByTestId } = render(
+      <PerpsCloseAllPositionsView />,
+    );
 
     // Assert
     expect(
       getByTestId(PerpsCloseAllPositionsViewSelectorsIDs.DESCRIPTION),
     ).toBeOnTheScreen();
-    expect(mockPerpsCloseTotals).toHaveBeenCalledWith(
-      expect.objectContaining({
-        pnl: mockCalculations.totalPnl,
-        receiveAmount: mockCalculations.receiveAmount,
-        margin: mockCalculations.totalMargin,
-      }),
-    );
+    expect(
+      getByTestId(PerpsCloseAllPositionsViewSelectorsIDs.MARGIN_VALUE),
+    ).toBeOnTheScreen();
+    expect(
+      getByTestId(PerpsCloseAllPositionsViewSelectorsIDs.FEES_VALUE),
+    ).toBeOnTheScreen();
+    expect(
+      getByTestId(PerpsCloseAllPositionsViewSelectorsIDs.RECEIVE_VALUE),
+    ).toBeOnTheScreen();
+    expect(
+      getByTestId(PerpsCloseAllPositionsViewSelectorsIDs.PNL_ROW),
+    ).toBeOnTheScreen();
+    // One exchange only: the picker stays hidden and the copy names it.
+    expect(
+      queryByTestId(PerpsCloseAllPositionsViewSelectorsIDs.EXCHANGE_SELECTOR),
+    ).not.toBeOnTheScreen();
   });
 
   it('renders the close-all rebate banner', () => {

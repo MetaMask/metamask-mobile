@@ -101,15 +101,34 @@ describe('PerpsCloseTotals', () => {
     ).toHaveTextContent(strings('perps.margin_mode.cross_title'));
   });
 
-  it('omits the margin row when showMargin is set without a margin mode', () => {
+  it('shows the margin row without a mode tag when the margin mode is unknown', () => {
     render(
       <PerpsCloseTotals pnl={2} receiveAmount={17} margin={15} showMargin />,
     );
 
     expect(
-      screen.queryByTestId(
+      screen.getByTestId(
         PerpsClosePositionBottomSheetSelectorsIDs.MARGIN_VALUE,
       ),
+    ).toHaveTextContent('$15');
+    expect(
+      screen.queryByTestId(
+        PerpsClosePositionBottomSheetSelectorsIDs.MARGIN_MODE_TAG,
+      ),
     ).not.toBeOnTheScreen();
+  });
+
+  it('shows the optional fees row with its test ID', () => {
+    render(
+      <PerpsCloseTotals
+        pnl={2}
+        receiveAmount={17}
+        fees={1.25}
+        showFees
+        testIDs={{ feesValue: 'close-fees' }}
+      />,
+    );
+
+    expect(screen.getByTestId('close-fees')).toHaveTextContent('$1.25');
   });
 });

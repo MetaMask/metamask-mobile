@@ -305,11 +305,102 @@ export function buildLighterRecoveryHarness(
     .mockImplementation(async (input, init) => {
       const url = new URL(String(input));
       requests.push(url);
-      if (url.pathname !== '/api/v1/sendTx' && responses.has(url.pathname)) {
+      if (
+        url.pathname !== '/api/v1/sendTx' &&
+        url.pathname !== '/api/v1/sendTxBatch' &&
+        responses.has(url.pathname)
+      ) {
         return new Response(JSON.stringify(await responses.get(url.pathname)), {
           status: 200,
         });
       }
+      const acceptSubmission = (txType: number, txInfo: string): string => {
+        const signed = signedTransactions.get(txInfo);
+        if (!signed || init?.method !== 'POST') {
+          throw new Error(
+            'Synthetic venue received an unknown signed submission',
+          );
+        }
+        const { call, txHash, nonce } = signed;
+        submissions.push({ txType, txHash, nonce });
+        if (venue.submission === 'unknown') {
+          throw new Error(
+            'Synthetic venue transport uncertainty before acceptance',
+          );
+        }
+        if (call.function === '_signCancelOrder' && txType === 15) {
+          const at = venue.active.findIndex(
+            (order) => String(order.orderIndex) === String(call.params[2]),
+          );
+          if (at !== -1) {
+            const [cancelled] = venue.active.splice(at, 1);
+            venue.inactive.push({ ...cancelled, status: 'canceled' });
+          }
+        } else if (
+          (call.function === '_signCreateOrder' && txType === 14) ||
+          (call.function === '_signCreateGroupedOrders' && txType === 28)
+        ) {
+          const wireOrders =
+            call.function === '_signCreateOrder'
+              ? [call.params.slice(1, 11)]
+              : Array.from({ length: Number(call.params[2]) }, (_, index) =>
+                  call.params.slice(3 + index * 10, 13 + index * 10),
+                );
+          const created: RecoveryTrigger[] = wireOrders.map((wire) => ({
+            orderIndex: venue.nextOrderIndex++,
+            clientOrderIndex: Number(wire[1]),
+            marketIndex: Number(wire[0]),
+            ownerAccountIndex: ACCOUNT_INDEX,
+            nonce,
+            filledBaseAmount: '0',
+            filledQuoteAmount: '0',
+            initialBaseAmount: String(
+              Number(wire[2]) / 10 ** marketFixture.supportedSizeDecimals,
+            ),
+            remainingBaseAmount: String(
+              Number(wire[2]) / 10 ** marketFixture.supportedSizeDecimals,
+            ),
+            price: String(
+              Number(wire[3]) / 10 ** marketFixture.supportedPriceDecimals,
+            ),
+            isAsk: Number(wire[4]) === 1,
+            type:
+              Number(wire[5]) === 0
+                ? 'limit'
+                : Number(wire[5]) === 4
+                  ? 'take-profit'
+                  : 'stop-loss',
+            timeInForce:
+              Number(wire[6]) === 1
+                ? 'good-till-time'
+                : Number(wire[6]) === 2
+                  ? 'post-only'
+                  : 'immediate-or-cancel',
+            reduceOnly: Number(wire[7]),
+            status: 'open',
+            orderExpiry:
+              Number(wire[9]) === -1
+                ? Date.now() + 28 * 24 * 60 * 60 * 1000
+                : Number(wire[9]),
+            timestamp: Date.now(),
+            triggerPrice: String(
+              Number(wire[8]) / 10 ** marketFixture.supportedPriceDecimals,
+            ),
+          }));
+          if (created.length === 2) {
+            created[0].toCancelOrderId0 = String(created[1].orderIndex);
+            created[1].toCancelOrderId0 = String(created[0].orderIndex);
+          }
+          venue.active.push(...created);
+        } else {
+          throw new Error(
+            'Synthetic venue transaction type does not match its signer call',
+          );
+        }
+        venue.nonce = Math.max(venue.nonce, nonce + 1);
+        venue.transactions.set(txHash, { nonce, status: 2 });
+        return txHash;
+      };
       const account = { ...accountFixture, l1Address: selectedAccount.address };
       let payload: unknown;
       switch (url.pathname) {
@@ -389,92 +480,37 @@ export function buildLighterRecoveryHarness(
             );
           }
           const form = new URLSearchParams(String(init?.body ?? ''));
-          const txType = Number(form.get('tx_type'));
-          const signed = signedTransactions.get(form.get('tx_info') ?? '');
-          if (!signed || init?.method !== 'POST') {
+          payload = {
+            code: 200,
+            txHash: acceptSubmission(
+              Number(form.get('tx_type')),
+              form.get('tx_info') ?? '',
+            ),
+          };
+          break;
+        }
+        case '/api/v1/sendTxBatch': {
+          if (mode !== 'isolated-write') {
             throw new Error(
-              'Synthetic venue received an unknown signed submission',
+              'Recovery reads must not submit financial transactions',
             );
           }
-          const { call, txHash, nonce } = signed;
-          submissions.push({ txType, txHash, nonce });
-          if (venue.submission === 'unknown') {
+          const form = new URLSearchParams(
+            typeof init?.body === 'string' ? init.body : '',
+          );
+          const txTypes = JSON.parse(form.get('tx_types') ?? '[]') as number[];
+          const txInfos = JSON.parse(form.get('tx_infos') ?? '[]') as string[];
+          if (txTypes.length !== txInfos.length) {
             throw new Error(
-              'Synthetic venue transport uncertainty before acceptance',
+              'Synthetic venue received mismatched batch type and payload counts',
             );
           }
-          if (call.function === '_signCancelOrder' && txType === 15) {
-            const at = venue.active.findIndex(
-              (order) => String(order.orderIndex) === String(call.params[2]),
-            );
-            if (at !== -1) {
-              const [cancelled] = venue.active.splice(at, 1);
-              venue.inactive.push({ ...cancelled, status: 'canceled' });
-            }
-          } else if (
-            (call.function === '_signCreateOrder' && txType === 14) ||
-            (call.function === '_signCreateGroupedOrders' && txType === 28)
-          ) {
-            const wireOrders =
-              call.function === '_signCreateOrder'
-                ? [call.params.slice(1, 11)]
-                : Array.from({ length: Number(call.params[2]) }, (_, index) =>
-                    call.params.slice(3 + index * 10, 13 + index * 10),
-                  );
-            const created: RecoveryTrigger[] = wireOrders.map((wire) => ({
-              orderIndex: venue.nextOrderIndex++,
-              clientOrderIndex: Number(wire[1]),
-              marketIndex: Number(wire[0]),
-              ownerAccountIndex: ACCOUNT_INDEX,
-              nonce,
-              filledBaseAmount: '0',
-              filledQuoteAmount: '0',
-              initialBaseAmount: String(
-                Number(wire[2]) / 10 ** marketFixture.supportedSizeDecimals,
-              ),
-              remainingBaseAmount: String(
-                Number(wire[2]) / 10 ** marketFixture.supportedSizeDecimals,
-              ),
-              price: String(
-                Number(wire[3]) / 10 ** marketFixture.supportedPriceDecimals,
-              ),
-              isAsk: Number(wire[4]) === 1,
-              type:
-                Number(wire[5]) === 0
-                  ? 'limit'
-                  : Number(wire[5]) === 4
-                    ? 'take-profit'
-                    : 'stop-loss',
-              timeInForce:
-                Number(wire[6]) === 1
-                  ? 'good-till-time'
-                  : Number(wire[6]) === 2
-                    ? 'post-only'
-                    : 'immediate-or-cancel',
-              reduceOnly: Number(wire[7]),
-              status: 'open',
-              orderExpiry:
-                Number(wire[9]) === -1
-                  ? Date.now() + 28 * 24 * 60 * 60 * 1000
-                  : Number(wire[9]),
-              timestamp: Date.now(),
-              triggerPrice: String(
-                Number(wire[8]) / 10 ** marketFixture.supportedPriceDecimals,
-              ),
-            }));
-            if (created.length === 2) {
-              created[0].toCancelOrderId0 = String(created[1].orderIndex);
-              created[1].toCancelOrderId0 = String(created[0].orderIndex);
-            }
-            venue.active.push(...created);
-          } else {
-            throw new Error(
-              'Synthetic venue transaction type does not match its signer call',
-            );
-          }
-          venue.nonce = Math.max(venue.nonce, nonce + 1);
-          venue.transactions.set(txHash, { nonce, status: 2 });
-          payload = { code: 200, txHash };
+          payload = {
+            code: 200,
+            txHash: txTypes.map((txType, index) =>
+              acceptSubmission(txType, txInfos[index]),
+            ),
+          };
           break;
         }
         default:

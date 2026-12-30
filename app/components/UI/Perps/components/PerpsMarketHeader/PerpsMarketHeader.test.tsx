@@ -148,7 +148,7 @@ describe('PerpsMarketHeader', () => {
 
       expect(getByTestId(badgeTestID)).toHaveProp(
         'accessibilityLabel',
-        'HyperLiquid',
+        'Hyperliquid',
       );
     });
 
@@ -159,7 +159,7 @@ describe('PerpsMarketHeader', () => {
 
       expect(getByTestId(badgeTestID)).toHaveProp(
         'accessibilityLabel',
-        'HyperLiquid',
+        'Hyperliquid',
       );
     });
 

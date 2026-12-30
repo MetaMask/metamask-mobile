@@ -10,7 +10,7 @@ export const PROVIDER_DISPLAY_INFO: Record<
 > = {
   hyperliquid: {
     id: 'hyperliquid',
-    name: 'HyperLiquid',
+    name: 'Hyperliquid',
     description: 'High-performance L1 perps',
   },
   lighter: {

@@ -754,6 +754,7 @@ jest.mock('../../app/core/Engine', () => {
         }),
         clearDepositResult: jest.fn(),
         calculateFees: jest.fn().mockResolvedValue({}),
+        subscribeToFeeRates: jest.fn(() => () => undefined),
         calculateLiquidationPrice: jest.fn().mockResolvedValue('0.00'),
         estimateCrossLiquidation: jest.fn().mockResolvedValue({
           status: 'unavailable',
