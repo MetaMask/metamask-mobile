@@ -320,9 +320,11 @@ describe('Card Money Account dual link', () => {
       approveBothVaults: true,
       fundedVault: 'premium',
     });
+    const settled = jest.fn();
+    link.then(settled, settled);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(batches).toHaveLength(0);
-    link.catch(() => undefined);
+    expect(settled).not.toHaveBeenCalled();
   });
 });
 

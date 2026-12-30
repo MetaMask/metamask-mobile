@@ -392,7 +392,7 @@ describe('useImmersveResumeOnboarding', () => {
     expect(mockCreateFundingSource).not.toHaveBeenCalled();
   });
 
-  it('does not resolve a source when both vaults are funded', async () => {
+  it('reuses a source without choosing a vault when both vaults are funded', async () => {
     mockCountryFunding = {
       GB: { source: 'moneyAccount', fundingChannelId: 'money-channel' },
     };
@@ -403,15 +403,25 @@ describe('useImmersveResumeOnboarding', () => {
       kind: 'defer',
       reason: 'both_funded',
     });
+    mockResolveMoneyAccountFundingSourceId.mockResolvedValue('fs-existing');
 
     const { result } = renderHook(() => useImmersveResumeOnboarding());
     await act(async () => {
       await result.current(PARAMS);
     });
 
-    expect(mockResolveMoneyAccountFundingSourceId).not.toHaveBeenCalled();
+    expect(mockResolveMoneyAccountFundingSourceId).toHaveBeenCalledWith(
+      '0x000000000000000000000000000000000000dEaD',
+      expect.objectContaining({
+        fundingChannelId: 'money-channel',
+        reuseOnly: true,
+      }),
+    );
+    expect(
+      mockResolveMoneyAccountFundingSourceId.mock.calls[0]?.[1],
+    ).not.toHaveProperty('fundedVault');
     expect(mockCreateFundingSource).not.toHaveBeenCalled();
-    expect(mockRoute).not.toHaveBeenCalled();
+    expect(mockRoute).toHaveBeenCalled();
   });
 
   it('does not create a wallet source when the Money account address is missing', async () => {

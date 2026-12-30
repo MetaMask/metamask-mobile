@@ -58,6 +58,7 @@ import {
 } from '../../../../core/Engine/controllers/card-controller/utils/moneyAccountCardToken';
 import {
   CardLinkageInProgressError,
+  CardProviderIds,
   type CardProviderId,
 } from '../../../../core/Engine/controllers/card-controller/provider-types';
 import { BAANX_MAX_LIMIT } from '../constants';
@@ -778,7 +779,24 @@ export const useMoneyAccountCardLinkage = ({
                 ).resolveCardOrangeWork?.bind(Engine.context.CardController),
               })
             : { kind: 'single' as const };
-        if (admittedLink.kind === 'defer') {
+        const bothVaultsFunded =
+          admittedLink.kind === 'defer' &&
+          admittedLink.reason === 'both_funded';
+        if (admittedLink.kind === 'defer' && !bothVaultsFunded) {
+          throw new Error('Money Account funding source is ambiguous');
+        }
+        // Immersve cannot choose a vault while both hold money. Reuse the
+        // existing source, and stop when there is none, so this never creates
+        // one. Exodus approves both and puts premium first.
+        if (bothVaultsFunded && activeProviderId === CardProviderIds.Immersve) {
+          await Engine.context.CardController.resolveMoneyAccountFundingSourceId(
+            primaryMoneyAccount.address,
+            { reuseOnly: true },
+          );
+        } else if (
+          bothVaultsFunded &&
+          activeProviderId !== CardProviderIds.Baanx
+        ) {
           throw new Error('Money Account funding source is ambiguous');
         }
         await Engine.context.CardController.linkMoneyAccountCard({
@@ -790,7 +808,12 @@ export const useMoneyAccountCardLinkage = ({
                 approveBothVaults: true,
                 fundedVault: admittedLink.fundedVault,
               }
-            : {}),
+            : bothVaultsFunded && activeProviderId === CardProviderIds.Baanx
+              ? {
+                  approveBothVaults: true,
+                  fundedVault: 'premium',
+                }
+              : {}),
         });
         trackMoneyAccountLinkingEvent(
           MetaMetricsEvents.CARD_MONEY_ACCOUNT_LINKING_COMPLETED,
@@ -870,6 +893,7 @@ export const useMoneyAccountCardLinkage = ({
       }
     },
     [
+      activeProviderId,
       canSubmitDelegation,
       primaryMoneyAccount?.address,
       showErrorToast,
