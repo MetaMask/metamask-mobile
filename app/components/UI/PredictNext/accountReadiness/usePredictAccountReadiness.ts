@@ -1,10 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { useSelector } from 'react-redux';
 import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
-import type { RootState } from '../../../../reducers';
-import { KALSHI_KYC_VENDOR } from '../../KYC/vendors/kalshi';
 import { KALSHI_VENUE_ID } from '../adapters/remote/KalshiRemoteAdapter';
-import type { PredictAccountReadiness } from '../analytics/sharedProperties';
 import type { KalshiOnboardingState } from '../contracts/v1/onboarding';
 import type { PredictVenueId } from '../types';
 import {
@@ -12,17 +9,12 @@ import {
   getKalshiOnboardingStateFromKyc,
   getKalshiOnboardingStatusFor,
   getKalshiOnboardingStatusSnapshot,
+  selectKalshiKycVendor,
   selectKalshiOnboardingStatusOwner,
   subscribeToKalshiOnboardingStatus,
   type KalshiOnboardingStatusReadPhase,
+  type PredictAccountReadiness,
 } from './accountReadiness';
-
-const selectKalshiKyc = (
-  state: RootState,
-): Pick<KalshiOnboardingStateView, 'step' | 'status'> | undefined =>
-  state.engine.backgroundState.VendorOnboardingController?.vendors?.[
-    KALSHI_KYC_VENDOR.id
-  ];
 
 export interface KalshiOnboardingStateView {
   step: KycStepObject | null | undefined;
@@ -46,7 +38,7 @@ export interface KalshiOnboardingStateView {
  * the read is kept outside Redux, so a selector alone would miss it.
  */
 export const useKalshiOnboardingState = (): KalshiOnboardingStateView => {
-  const kyc = useSelector(selectKalshiKyc);
+  const kyc = useSelector(selectKalshiKycVendor);
   const owner = useSelector(selectKalshiOnboardingStatusOwner);
   const snapshot = useSyncExternalStore(
     subscribeToKalshiOnboardingStatus,

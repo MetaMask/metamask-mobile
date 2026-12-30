@@ -1,11 +1,31 @@
-import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
+import type {
+  KycStepObject,
+  KycStepStatus,
+  OnboardingVendorState,
+} from '@metamask/kyc-controller';
 import type { RootState } from '../../../../reducers';
 import { selectSelectedInternalAccount } from '../../../../selectors/accountsController';
-import { selectPrimaryHDKeyring } from '../../../../selectors/keyringController';
+import { selectIsSignedIn } from '../../../../selectors/identity';
+import {
+  selectIsUnlocked,
+  selectPrimaryHDKeyring,
+} from '../../../../selectors/keyringController';
 import { KALSHI_KYC_VENDOR } from '../../KYC/vendors/kalshi';
+import { resolveVenueAuthProfile } from '../config/predictConfig';
 import type { KalshiOnboardingState } from '../contracts/v1/onboarding';
 import type { PredictConfiguredVenue } from '../implementation/types';
-import type { PredictAccountReadiness } from '../analytics/sharedProperties';
+import { selectPredictConfig } from '../selectors/predictConfig';
+
+/** Can this user trade yet. */
+export const PREDICT_ACCOUNT_READINESS = [
+  'ready',
+  'setup_required',
+  'setup_in_progress',
+  'ineligible',
+  'unknown',
+] as const;
+export type PredictAccountReadiness =
+  (typeof PREDICT_ACCOUNT_READINESS)[number];
 
 /**
  * The one mapping from a Kalshi onboarding state to `account_readiness`.
@@ -97,6 +117,14 @@ export const recordKalshiOnboardingStatus = (
 };
 
 /**
+ * Clears a cached Kalshi onboarding state after a venue refusal
+ * (`VENUE_ACCOUNT_NOT_ENABLED`) so the next read re-verifies the account.
+ */
+export const invalidateKalshiOnboardingStatus = (
+  owner: KalshiOnboardingStatusOwner,
+): void => recordKalshiOnboardingStatus(owner, undefined);
+
+/**
  * Records where `owner`'s onboarding read is, keeping the last state it read
  * for the same owner. A new owner starts with no state.
  */
@@ -138,6 +166,28 @@ export const selectKalshiOnboardingStatusOwner = (
   state.engine.backgroundState.KeyringController?.keyrings
     ? selectPrimaryHDKeyring(state)?.metadata?.id
     : undefined;
+
+/**
+ * The Kalshi vendor state mirrored in Redux from `VendorOnboardingController`.
+ * The controller refreshes it while a decision is open.
+ */
+export const selectKalshiKycVendor = (
+  state: RootState,
+): OnboardingVendorState | undefined =>
+  state.engine.backgroundState.VendorOnboardingController?.vendors?.[
+    KALSHI_KYC_VENDOR.id
+  ];
+
+/**
+ * Whether this wallet can send authenticated Kalshi onboarding requests:
+ * signed in, unlocked, and configured with a venue auth profile.
+ */
+export const selectCanReadKalshiOnboarding = (state: RootState): boolean =>
+  Boolean(
+    resolveVenueAuthProfile(selectPredictConfig(state)) &&
+      selectIsSignedIn(state) &&
+      selectIsUnlocked(state),
+  );
 
 export const subscribeToKalshiOnboardingStatus = (
   listener: () => void,
@@ -191,10 +241,7 @@ export const getKalshiOnboardingStateFromKyc = (
 export const selectKalshiOnboardingState = (
   state: RootState,
 ): KalshiOnboardingState | undefined => {
-  const vendor =
-    state.engine.backgroundState.VendorOnboardingController?.vendors?.[
-      KALSHI_KYC_VENDOR.id
-    ];
+  const vendor = selectKalshiKycVendor(state);
   return getKalshiOnboardingStateFromKyc(
     vendor?.step,
     vendor?.status,

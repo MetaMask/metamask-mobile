@@ -4,11 +4,13 @@ import { strings } from '../../../../../locales/i18n';
 import KalshiOnboarding from '../../KYC/Kalshi/KalshiOnboarding';
 import KycPendingV2 from '../../KYC/Views/Status/KycPendingV2';
 import KalshiStepLayout from '../../KYC/Kalshi/components/KalshiStepLayout';
-import { useKalshiOnboardingState } from '../accountReadiness';
+import {
+  useKalshiOnboardingState,
+  useKalshiOnboardingStatus,
+} from '../accountReadiness';
 import { useVenueActionGuard } from '../venueRestrictions';
 import {
   KalshiWalletActivationCard,
-  useHomeKalshiActivationStatus,
   useKalshiActivationSetup,
 } from '../walletActivation';
 import { PredictNextRoutes } from './routes';
@@ -30,7 +32,7 @@ const CompleteBuySetup = ({
   navigation: Props['navigation'];
   selection: NonNullable<PredictNextKalshiOnboardingParams['returnTo']>;
 }): React.JSX.Element => {
-  const activation = useHomeKalshiActivationStatus(selection.venueId);
+  const activation = useKalshiOnboardingStatus(selection.venueId);
   const wallet = useKalshiActivationSetup();
   const guard = useVenueActionGuard(selection.venueId);
   const { read, recordedState } = useKalshiOnboardingState();

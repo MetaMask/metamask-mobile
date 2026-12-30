@@ -22,13 +22,15 @@ import { dismissBanner } from '../../../../../../reducers/banners';
 import { selectDismissedBanners } from '../../../../../../selectors/banner';
 import MoneyVbaHomeCardHeroAnimation from '../../../../Money/components/MoneyVbaHomeCard/MoneyVbaHomeCardHeroAnimation';
 import { MONEY_VBA_HOME_CARD_CONFIG } from '../../../../Money/components/MoneyVbaHomeCard/MoneyVbaHomeCardConfig';
+import type { KalshiOnboardingStatusRead } from '../../../accountReadiness';
 import { HomeBannerRow, VerifiedArt } from '../../../components/HomeBannerRow';
 import { PredictNextRoutes } from '../../../navigation/routes';
 import type { PredictNextStackParamList } from '../../../navigation/types';
 import type { VenueActionGuard } from '../../../venueRestrictions';
-import { KalshiWalletActivationCard } from '../../../walletActivation/KalshiWalletActivationCard';
-import type { KalshiActivationStatusRead } from '../../../walletActivation/useKalshiActivationStatus';
-import { useKalshiActivationSetup } from '../../../walletActivation/useKalshiActivationSetup';
+import {
+  KalshiWalletActivationCard,
+  useKalshiActivationSetup,
+} from '../../../walletActivation';
 import { PredictHomeTestIds } from '../PredictHome.testIds';
 import cantVerifyArt from './assets/cant-verify-x.png';
 import { useVerificationCardAnalytics } from './useVerificationCardAnalytics';
@@ -209,7 +211,7 @@ export const GetStartedBanner = ({
 }: {
   setupGuard: Pick<VenueActionGuard, 'guard'>;
   /** Home's onboarding status read, which the activation card follows. */
-  activationStatus: KalshiActivationStatusRead;
+  activationStatus: KalshiOnboardingStatusRead;
 }) => {
   const { state: bannerState, isLoading } = useKalshiBannerState();
   const activationSetup = useKalshiActivationSetup();

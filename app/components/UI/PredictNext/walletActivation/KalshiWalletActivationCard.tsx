@@ -11,11 +11,11 @@ import {
 } from '../../../../util/deviceCapability';
 import { ensureError } from '../../../../util/errorUtils';
 import Logger from '../../../../util/Logger';
+import type { KalshiOnboardingStatusRead } from '../accountReadiness';
 import { KALSHI_VENUE_ID } from '../adapters/remote/KalshiRemoteAdapter';
 import { HomeBannerRow, VerifiedArt } from '../components/HomeBannerRow';
 import { portfolioQueryFamilies } from '../queries/portfolioQueries';
 import type { VenueActionGuard } from '../venueRestrictions';
-import type { KalshiActivationStatusRead } from './useKalshiActivationStatus';
 import type { KalshiActivationSetup } from './useKalshiActivationSetup';
 import { useKalshiWalletActivation } from './useKalshiWalletActivation';
 import { KalshiWalletActivationSheet } from './KalshiWalletActivationSheet';
@@ -113,7 +113,7 @@ interface KalshiWalletActivationCardProps {
   setupGuard: SetupGuard;
   /** Home's onboarding status read. The card shows while it says
    * `approved`, and applies a confirmed activation to it. */
-  activationStatus: KalshiActivationStatusRead;
+  activationStatus: KalshiOnboardingStatusRead;
 }
 
 /**

@@ -1,11 +1,10 @@
 import { useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
-import type { RootState } from '../../../../reducers';
-import { selectPrimaryHDKeyring } from '../../../../selectors/keyringController';
 import type { PredictConfiguredVenue } from '../implementation/types';
 import {
   getKalshiAccountReadiness,
+  selectKalshiOnboardingStatusOwner,
   useKalshiOnboardingState,
 } from '../accountReadiness';
 import {
@@ -14,9 +13,6 @@ import {
   writeLastPredictAccountReadiness,
 } from './accountReadinessChange';
 import { usePredictAnalytics } from './usePredictAnalytics';
-
-const selectPrimaryKeyringId = (state: RootState): string | undefined =>
-  selectPrimaryHDKeyring(state)?.metadata?.id;
 
 /**
  * Sends `Predict Account Readiness Changed` once each time the Kalshi
@@ -38,7 +34,7 @@ const selectPrimaryKeyringId = (state: RootState): string | undefined =>
 export const usePredictAccountReadinessTracking = (
   venue: PredictConfiguredVenue,
 ): void => {
-  const keyringId = useSelector(selectPrimaryKeyringId);
+  const keyringId = useSelector(selectKalshiOnboardingStatusOwner);
   const isTracked = venue === 'kalshi' && keyringId !== undefined;
   const { step, status, onboardingState } = useKalshiOnboardingState();
   const { trackEvent } = usePredictAnalytics();

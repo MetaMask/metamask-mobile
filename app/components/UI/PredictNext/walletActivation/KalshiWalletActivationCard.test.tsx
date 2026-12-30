@@ -7,15 +7,15 @@ import {
 } from '@testing-library/react-native';
 
 import { strings } from '../../../../../locales/i18n';
+import type {
+  KalshiActivationReadSource,
+  KalshiActivationStatus,
+  KalshiOnboardingStatusRead,
+} from '../accountReadiness';
 import { DEMO_PAYOUT_WALLET } from './walletActivationConfig';
 import { KalshiWalletActivationCard } from './KalshiWalletActivationCard';
 import { KalshiWalletActivationTestIds as TestIds } from './KalshiWalletActivation.testIds';
 import type { KalshiActivationSetup } from './useKalshiActivationSetup';
-import type {
-  KalshiActivationReadSource,
-  KalshiActivationStatus,
-  KalshiActivationStatusRead,
-} from './useKalshiActivationStatus';
 
 const mockRefresh = jest
   .fn<Promise<undefined>, []>()
@@ -77,7 +77,7 @@ const blockedGuard = { guard: jest.fn() };
 const statusRead = (
   status: KalshiActivationStatus = 'approved',
   source: KalshiActivationReadSource = 'focus',
-): KalshiActivationStatusRead => ({
+): KalshiOnboardingStatusRead => ({
   status,
   source,
   refresh: mockRefresh,
