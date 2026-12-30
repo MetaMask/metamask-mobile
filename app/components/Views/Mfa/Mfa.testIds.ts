@@ -34,6 +34,7 @@ export const MfaSettingsSelectorsIDs = {
   TOTP_ROW: 'mfa-settings-totp-row',
   QA_PRESETS: 'mfa-settings-qa-presets',
   QA_RESULT: 'mfa-settings-qa-result',
+  ADD_LOADING: 'mfa-settings-add-loading',
 } as const;
 
 export const MfaPasskeysSelectorsIDs = {
