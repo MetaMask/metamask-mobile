@@ -51,7 +51,11 @@ function createPhishingMock(domain: string): TestSpecificMock {
 }
 
 appiumTest.describe(SmokeBrowser('Browser Phishing Detection'), () => {
-  appiumTest.describe.configure({ timeout: 150000 });
+  // Match browser-navigation / browser-security (240s). Login + wallet home +
+  // Explore entry can consume most of a 150s budget on Android CI; the iframe
+  // case then times out before Back-to-safety / URL asserts (post-#42195
+  // Explore harden still left this suite on 150s — L26 / L52 headroom).
+  appiumTest.describe.configure({ timeout: 240000 });
 
   // Skipped on Android (flaky on main): test times out after 150s.
   // Tracked in MMQA-2673 (https://consensyssoftware.atlassian.net/browse/MMQA-2673).
