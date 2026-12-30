@@ -318,6 +318,58 @@ describe('useWithdrawEstimate', () => {
     },
   );
 
+  it('stays stale after a short disconnection until a new estimate arrives', async () => {
+    const { result, rerender } = await renderEstimate();
+    await wait(5_000);
+    setNetwork('NONE');
+    rerender({});
+    let answer: (value: ReturnType<typeof quote>) => void = () => undefined;
+    getQuote.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+
+    setNetwork('WIFI');
+    rerender({});
+    await wait(0);
+
+    expect(getQuote).toHaveBeenCalledTimes(2);
+    expect(result.current.isStale).toBe(true);
+
+    answer(quote('5.7', '568.86'));
+    await wait(0);
+
+    expect(result.current).toMatchObject({
+      estimate: { received: '568.86' },
+      isStale: false,
+    });
+  });
+
+  it('does not ask again on retry while offline', async () => {
+    setNetwork('NONE');
+    const { result } = await renderEstimate();
+    expect(result.current.hasFailed).toBe(true);
+
+    act(() => result.current.retry());
+    await wait(0);
+
+    expect(getQuote).not.toHaveBeenCalled();
+  });
+
+  it('loads instead of failing once back online without an estimate', async () => {
+    setNetwork('NONE');
+    const { result, rerender } = await renderEstimate();
+    getQuote.mockReturnValueOnce(new Promise(() => undefined));
+
+    setNetwork('WIFI');
+    rerender({});
+    await wait(0);
+
+    expect(getQuote).toHaveBeenCalledTimes(1);
+    expect(result.current.hasFailed).toBe(false);
+  });
+
   it('says when MoonPay no longer accepts the amount', async () => {
     getQuote.mockRejectedValue(
       new Error('failed with status 400 - {"code":"AMOUNT_TOO_LOW"}'),

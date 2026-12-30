@@ -13,6 +13,7 @@ import {
 } from '../../../../../../tests/component-view/renderers/bankWithdraw';
 import { createManagedQueryClient } from '../../../../../../tests/component-view/render';
 import { describeForPlatforms } from '../../../../../../tests/component-view/platform';
+import { KeypadTestIds } from '../../../../Base/Keypad/Keypad.testIds';
 import { MoneyAccountBalanceServiceQueryKeys } from '../../../Money/queryKeys';
 import {
   BankWithdrawAccountSheetTestIds as SheetTestIds,
@@ -304,8 +305,8 @@ describeForPlatforms('BankWithdrawReview', () => {
       });
       fireEvent.press(view.getByTestId(BankWithdrawStepsTestIds.OPEN));
       await view.findByText(text('amount.available', { amount: '2,500.00' }));
-      fireEvent.press(view.getByTestId('keypad-key-2'));
-      fireEvent.press(view.getByTestId('keypad-key-0'));
+      fireEvent.press(view.getByTestId(KeypadTestIds.KEY_2));
+      fireEvent.press(view.getByTestId(KeypadTestIds.KEY_0));
       await waitFor(() =>
         expect(
           view.getByTestId(BankWithdrawAmountTestIds.CONTINUE_BUTTON),

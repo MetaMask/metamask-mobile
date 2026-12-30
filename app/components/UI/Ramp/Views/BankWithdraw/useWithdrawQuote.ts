@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
 import BigNumber from 'bignumber.js';
@@ -79,7 +79,10 @@ const useQuote = (
   request: QuoteRequest,
   amountIn: string,
   enabled: boolean,
-  refetchInterval: number | false = false,
+  {
+    refetchInterval = false,
+    staleTime = STALE_MS,
+  }: { refetchInterval?: number | false; staleTime?: number } = {},
 ) =>
   useQuery({
     queryKey: [
@@ -96,7 +99,7 @@ const useQuote = (
     retry: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
-    staleTime: STALE_MS,
+    staleTime,
     gcTime: STALE_MS,
   });
 
@@ -186,14 +189,29 @@ export const useWithdrawEstimate = ({
   const isOnline = networkTier !== 'NONE';
   const isSlow = networkTier === 'SLOW_CELLULAR' || getHardwareTier() === 'LOW';
   const isFocused = useIsFocused();
-  const { data, isError, refetch } = useQuote(
+  const [hasDisconnected, setHasDisconnected] = useState(false);
+  const { data, dataUpdatedAt, isError, refetch } = useQuote(
     { currency, isThirdParty },
     musdAmount,
     isOnline && isFocused,
-    isSlow ? SLOW_REFRESH_MS : STALE_MS,
+    {
+      refetchInterval: isSlow ? SLOW_REFRESH_MS : STALE_MS,
+      // Asks again as soon as the connection is back.
+      staleTime: hasDisconnected ? 0 : STALE_MS,
+    },
   );
   const estimate = data?.check === 'ok' ? data : undefined;
-  const isOutdated = isError || !isOnline;
+  const isUnavailable = isError || !isOnline;
+
+  // An estimate from before a disconnection is out of date until the next one.
+  const [lastUpdate, setLastUpdate] = useState(dataUpdatedAt);
+  if (!isOnline && !hasDisconnected) {
+    setHasDisconnected(true);
+  }
+  if (dataUpdatedAt !== lastUpdate) {
+    setLastUpdate(dataUpdatedAt);
+    setHasDisconnected(!isOnline);
+  }
 
   const retry = useCallback(() => {
     if (isOnline) {
@@ -204,8 +222,8 @@ export const useWithdrawEstimate = ({
   return {
     estimate,
     isTooLow: data?.check === 'too_low',
-    isStale: Boolean(estimate) && isOutdated,
-    hasFailed: !data && isOutdated,
+    isStale: Boolean(estimate) && (isUnavailable || hasDisconnected),
+    hasFailed: !data && isUnavailable,
     retry,
   };
 };
