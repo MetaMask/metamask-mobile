@@ -551,6 +551,17 @@ jobs:
     uses: ./.github/workflows/dependency-audit-escalation.yml
     secrets: inherit
 
+  dependency-audit-escalation-check:
+    name: Dependency audit escalation check
+    if: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write # required by MetaMask/github-tools/.github/actions/get-token
+    uses: ./.github/workflows/dependency-audit-escalation.yml
+    secrets: inherit
+
   js-bundle-size-check:
     # Stays on 8x16 (MCWP-813). It is the thinnest margin on the profile — 14.3 GB
     # peak of 16 post-#35071, ~11% headroom — but the heap fix took it from a 13.6%
