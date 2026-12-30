@@ -168,25 +168,93 @@ class NetworkManager {
   }
 
   /**
-   * Some lists are virtualized and require scrolling
+   * Some lists are virtualized and require scrolling.
    *
    * @param symbol - Token symbol to scroll to.
+   * @param options - Scroll overrides.
+   * @param options.timeout - Bound Appium scroll budget (maps to maxScrolls).
+   * Pass a short value from {@link waitForTokenInAssetList} so each retry
+   * pass fails fast instead of burning the outer timeout.
    */
-  async scrollToToken(symbol: string): Promise<void> {
+  async scrollToToken(
+    symbol: string,
+    options?: { timeout?: number },
+  ): Promise<void> {
     const container = Matchers.scrollContainer(
       WalletViewSelectorsIDs.TOKENS_CONTAINER_LIST,
     );
+    const scrollOptions = {
+      scrollAmount: 50 as const,
+      ...(options?.timeout !== undefined ? { timeout: options.timeout } : {}),
+    };
     try {
       await Gestures.scrollToElement(this.getTokenBySymbol(symbol), container, {
         direction: 'down',
-        scrollAmount: 50,
+        ...scrollOptions,
       });
     } catch {
       await Gestures.scrollToElement(this.getTokenBySymbol(symbol), container, {
         direction: 'up',
-        scrollAmount: 50,
+        ...scrollOptions,
       });
     }
+  }
+
+  /**
+   * Reset the Tokens FlashList viewport toward the top after a failed
+   * down-scroll. Without this, retry passes can start near the bottom and miss
+   * a row that remounted above the current offset after fiat updates.
+   */
+  async scrollAssetListTowardTop(): Promise<void> {
+    await Gestures.swipe(
+      Matchers.getElementByID(WalletViewSelectorsIDs.TOKENS_CONTAINER_LIST),
+      'down',
+      {
+        speed: 'fast',
+        elemDescription: 'Tokens list scroll toward top',
+      },
+    );
+  }
+
+  /**
+   * Prove a token row is in the asset list by scrolling it into view.
+   *
+   * FlashList virtualizes off-screen rows and can remount/reorder after fiat
+   * updates, so a one-shot {@link scrollToToken} followed by a bare
+   * {@link checkTokenExists} can fail even when the token is still held — the
+   * row was scrolled into view then unmounted before the hierarchy check.
+   * Retry short scroll passes until the outer timeout (L13 scroll-to-prove).
+   *
+   * @param symbol - Token symbol rendered on the asset row.
+   * @param options - Retry overrides.
+   * @param options.timeout - Outer budget for all short scroll passes.
+   */
+  async waitForTokenInAssetList(
+    symbol: string,
+    options?: { timeout?: number },
+  ): Promise<void> {
+    // Default 90s so remounts after fiat updates get multiple short scroll
+    // passes (each ~10s). A single long scroll + bare existence check races
+    // FlashList unmounts on iOS.
+    const timeout = options?.timeout ?? 90_000;
+    let attempt = 0;
+    await Utilities.executeWithRetry(
+      async () => {
+        if (attempt > 0) {
+          await this.scrollAssetListTowardTop();
+        }
+        attempt += 1;
+        await this.scrollToToken(symbol, {
+          // ~3 scrolls per attempt (Gestures.scrollToElement: timeout/5000, capped 3–12)
+          timeout: 10_000,
+        });
+      },
+      {
+        timeout,
+        interval: 1_000,
+        description: `Token ${symbol} in asset list`,
+      },
+    );
   }
 
   /**
