@@ -1,4 +1,4 @@
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import type { BridgeToken } from '../../Bridge/types';
 import { selectDefaultReceiveToken } from './selectDefaultReceiveToken';
 

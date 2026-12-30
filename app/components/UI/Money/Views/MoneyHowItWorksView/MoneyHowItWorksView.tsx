@@ -139,7 +139,7 @@ const MoneyHowItWorksView = () => {
             color={TextColor.TextAlternative}
             testID={MoneyHowItWorksViewTestIds.DESCRIPTION_1}
           >
-            {strings('money.how_it_works_page.description_1', {
+            {strings('money.how_it_works_page.description_1_v2', {
               percentage: apyPercent ?? '-',
             })}
           </Text>
@@ -174,7 +174,7 @@ const MoneyHowItWorksView = () => {
         <MoneyFaqList
           apyPercent={apyPercent}
           tokenBullets={tokenBullets}
-          onCardFeesPress={handleCardFeesPress}
+          linkActions={{ 'card-fees': handleCardFeesPress }}
           itemTestId={MoneyHowItWorksViewTestIds.FAQ_ITEM}
           linkTestId={MoneyHowItWorksViewTestIds.FAQ_LINK}
         />

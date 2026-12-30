@@ -3,6 +3,16 @@ import { Image } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
+import {
+  Box,
+  FontWeight,
+  IconColor,
+  IconSize,
+  Skeleton,
+  Spinner,
+  Text,
+  TextVariant,
+} from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../../locales/i18n';
 import {
   type KalshiBannerState,
@@ -138,6 +148,45 @@ const SKIP_RETRY_SCREEN_STATES: ReadonlySet<KalshiBannerState> = new Set([
   'retryDetails',
   'retryGeneric',
 ]);
+
+/** The copy of the get-started card, which the banner falls back to. */
+const GET_STARTED_COPY_PATH = 'predict_next.get_started_banner.get_started';
+
+/**
+ * Stands in for the banner while its state is unknown: a spinner in the art
+ * slot, and placeholders over the get-started card's own title and
+ * description, laid out but not drawn.
+ */
+const LoadingBannerRow = () => (
+  <Box
+    className="flex-row items-center gap-4 rounded-xl bg-section px-4 py-3"
+    accessible
+    accessibilityRole="progressbar"
+    accessibilityLabel={strings(
+      'predict_next.get_started_banner.loading_accessibility_label',
+    )}
+    testID={PredictHomeTestIds.GET_STARTED_BANNER_LOADING}
+  >
+    <Box className="size-[72px] shrink-0 items-center justify-center">
+      <Spinner
+        color={IconColor.IconAlternative}
+        spinnerIconProps={{ size: IconSize.Xl }}
+      />
+    </Box>
+    <Box className="flex-1 gap-0.5">
+      <Skeleton hideChildren className="self-start rounded-md">
+        <Text fontWeight={FontWeight.Medium} variant={TextVariant.BodyMd}>
+          {strings(`${GET_STARTED_COPY_PATH}.title`)}
+        </Text>
+      </Skeleton>
+      <Skeleton hideChildren className="rounded-md">
+        <Text variant={TextVariant.BodySm}>
+          {strings(`${GET_STARTED_COPY_PATH}.description`)}
+        </Text>
+      </Skeleton>
+    </Box>
+  </Box>
+);
 /**
  * Home's banner for the user's Kalshi account. It follows the vendor status
  * and retry reasons kyc-api reports: it invites the user in, resumes the flow,
@@ -162,8 +211,10 @@ export const GetStartedBanner = ({
   /** Home's onboarding status read, which the activation card follows. */
   activationStatus: KalshiActivationStatusRead;
 }) => {
-  const bannerState = useKalshiBannerState();
-  const setup = useKalshiActivationSetup();
+  const { state: bannerState, isLoading } = useKalshiBannerState();
+  const activationSetup = useKalshiActivationSetup();
+  const setup =
+    activationSetup.status === 'ready' ? activationSetup.setup : undefined;
   const navigation =
     useNavigation<NativeStackNavigationProp<PredictNextStackParamList>>();
   const dispatch = useDispatch();
@@ -181,7 +232,21 @@ export const GetStartedBanner = ({
     showsActivationCard ||
     !config.isDismissible ||
     !dismissedBanners.includes(getDismissedBannerId(bannerState));
-  const analytics = useVerificationCardAnalytics(bannerState, isShown);
+  // The placeholder is not a card state, so it reports nothing.
+  const analytics = useVerificationCardAnalytics(
+    bannerState,
+    isShown && !isLoading,
+  );
+
+  if (isLoading) {
+    // A user who closed the verified card most likely gets it again, closed,
+    // so a placeholder would only flash before nothing.
+    return dismissedBanners.includes(
+      getDismissedBannerId('verified'),
+    ) ? null : (
+      <LoadingBannerRow />
+    );
+  }
 
   if (!isShown) {
     return null;

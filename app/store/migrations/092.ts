@@ -1,4 +1,4 @@
-import { isObject } from '@metamask/utils';
+import { isObject } from '@metamask/type-utils';
 import { captureException } from '@sentry/react-native';
 import { ensureValidState } from './util';
 import Logger from '../../util/Logger';

@@ -1,5 +1,5 @@
 import { captureException } from '@sentry/react-native';
-import { hasProperty, isObject } from '@metamask/utils';
+import { hasProperty, isObject } from '@metamask/type-utils';
 import { DEFAULT_PRO_LAYOUT_PREFERENCES } from '@metamask/perps-controller';
 import { MOBILE_PRO_LAYOUT_DEFAULTS } from '../../components/UI/Perps/constants/perpsConfig';
 import { ensureValidState } from './util';

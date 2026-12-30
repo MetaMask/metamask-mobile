@@ -1,5 +1,6 @@
 import { renderHook } from '@testing-library/react-native';
-import { Hex, CaipChainId, CaipAssetType } from '@metamask/utils';
+import { CaipChainId, CaipAssetType } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { BtcAccountType } from '@metamask/keyring-api';
 import { useBalancesByAssetId } from './index';
 import { useTokensWithBalance } from '../useTokensWithBalance';

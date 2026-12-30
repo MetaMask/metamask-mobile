@@ -1,10 +1,7 @@
 import { toChecksumHexAddress } from '@metamask/controller-utils';
-import {
-  getErrorMessage,
-  hasProperty,
-  isHexString,
-  isObject,
-} from '@metamask/utils';
+import { getErrorMessage } from '@metamask/error-utils';
+import { hasProperty, isObject } from '@metamask/type-utils';
+import { isHexString } from '@metamask/byte-utils';
 import { captureException } from '@sentry/react-native';
 
 import { ensureValidState } from './util';

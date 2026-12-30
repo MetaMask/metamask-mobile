@@ -15,7 +15,7 @@ import styleSheet from './EarnTokenList.styles';
 import { getDecimalChainId } from '../../../../../util/networks';
 import { TokenI } from '../../../Tokens/types';
 import { FlatList } from 'react-native-gesture-handler';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import Routes from '../../../../../constants/navigation/Routes';

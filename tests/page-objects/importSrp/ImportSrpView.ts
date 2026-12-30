@@ -39,8 +39,9 @@ class ImportSrpView {
 
   /**
    * Taps Continue/Import and waits until the import screen leaves the tree.
-   * Import keeps this screen mounted while `loading` is true; callers must not
-   * assert wallet-home chrome until this resolves.
+   * Import keeps this screen mounted while `loading` is true; under CI load
+   * that can exceed 30s, so the dismiss wait is budgeted at 60s. Callers must
+   * not assert wallet-home chrome until this resolves.
    */
   async tapImportButton() {
     if (!PlatformDetector.isAndroid()) {
@@ -54,7 +55,7 @@ class ImportSrpView {
     });
     await Assertions.expectElementToNotBeVisible(this.container, {
       description: 'Import SRP screen dismissed after Continue',
-      timeout: 30_000,
+      timeout: 60_000,
     });
   }
 

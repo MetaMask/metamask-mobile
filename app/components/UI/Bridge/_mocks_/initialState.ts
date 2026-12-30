@@ -1,6 +1,7 @@
 import { defaultBridgeControllerState } from './bridgeControllerState';
 import { initialRecurringState } from '../utils/recurringSchedule';
-import { CaipAssetId, Hex } from '@metamask/utils';
+import { CaipAssetId } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import {
   SolScope,
   EthScope,

@@ -1,5 +1,6 @@
 import { toHex } from '@metamask/controller-utils';
-import { Hex, hasProperty, isObject } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
+import { hasProperty, isObject } from '@metamask/type-utils';
 import { regex } from '../../../app/util/regex';
 
 import { isHexString } from 'ethereumjs-util';

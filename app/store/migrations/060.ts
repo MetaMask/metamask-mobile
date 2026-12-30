@@ -1,5 +1,5 @@
 import { ensureValidState } from './util';
-import { hasProperty, isObject } from '@metamask/utils';
+import { hasProperty, isObject } from '@metamask/type-utils';
 
 export const DEFAULT_NOTIFICATION_SERVICES_CONTROLLER = {
   isCheckingAccountsPresence: false,

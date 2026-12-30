@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react';
-import { Hex, KnownCaipNamespace } from '@metamask/utils';
+import { KnownCaipNamespace } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { useSelector } from 'react-redux';
 import { AssetType } from '../../../Views/confirmations/types/token';
 import { useMusdConversionTokens } from './useMusdConversionTokens';

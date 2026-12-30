@@ -4,7 +4,8 @@ import {
   TransactionMeta,
   TransactionType,
 } from '@metamask/transaction-controller';
-import { type Hex, hexToBigInt, toCaipAssetType } from '@metamask/utils';
+import { toCaipAssetType } from '@metamask/utils';
+import { type Hex, hexToBigInt } from '@metamask/byte-utils';
 import { NATIVE_ADDRESS } from '../../../../constants/on-ramp';
 import { POLYGON_NATIVE_TOKEN } from '../../Bridge/constants/assets';
 import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../../Views/confirmations/constants/confirmations';

@@ -6,6 +6,12 @@ import {
 } from '../../SocialFeed/utils/formatters';
 import { tradeTimestampToMs } from '../../SocialFeed/utils/tradeTimestamp';
 import {
+  formatPerpsFiat,
+  PRICE_RANGES_UNIVERSAL,
+} from '../../Perps/utils/formatUtils';
+import { formatSubscriptNotation } from '../../../../util/number/subscriptNotation';
+import { getFormatters } from '../../../hooks/useFormatters';
+import {
   convertUsdToFiat,
   formatFiat,
   formatFiatAmount,
@@ -52,21 +58,29 @@ const formatSignedFiat = (usd: number, conversion: UsdToFiatRate): string => {
   return formatFiat(converted.value, converted.currency);
 };
 
-/** Same precision as the USD unit price, with the selected currency symbol. */
+/** Same precision as the USD unit price, in the selected currency. */
 const formatUnitPrice = (value: number, currency: string): string => {
-  const usdLabel = formatTradeUnitPrice(value);
-  if (usdLabel === EM_DASH || currency === 'USD') {
-    return usdLabel;
+  if (currency === 'USD') {
+    return formatTradeUnitPrice(value);
   }
 
-  const amount = usdLabel.startsWith('$') ? usdLabel.slice(1) : usdLabel;
+  const absoluteValue = Math.abs(value);
+  const subscript = formatSubscriptNotation(absoluteValue);
+  if (!subscript) {
+    return formatPerpsFiat(absoluteValue, {
+      ranges: PRICE_RANGES_UNIVERSAL,
+      currency,
+      formatters: getFormatters(),
+    });
+  }
+
   // Hermes has no NumberFormat.formatToParts, so the symbol comes from a
   // formatted zero, which every device can produce.
   const sample = formatFiatAmount(0, currency);
   const symbol = sample.replace(/[\d\s.,\u00a0\u202f+-]+/g, '') || currency;
   const symbolComesFirst = sample.trim().startsWith(symbol);
 
-  return symbolComesFirst ? `${symbol}${amount}` : `${amount} ${symbol}`;
+  return symbolComesFirst ? `${symbol}${subscript}` : `${subscript} ${symbol}`;
 };
 
 const formatAverageCost = (

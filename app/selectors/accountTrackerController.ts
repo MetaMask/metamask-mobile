@@ -3,7 +3,7 @@ import { RootState } from '../reducers';
 import { createDeepEqualSelector } from './util';
 import { selectEvmChainId } from './networkController';
 import { selectSelectedInternalAccountFormattedAddress } from './accountsController';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { getAccountTrackerControllerAccountsByChainId } from './assets/assets-migration';
 
 export { getAccountTrackerControllerAccountsByChainId as selectAccountsByChainId };

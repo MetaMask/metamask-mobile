@@ -13,7 +13,7 @@ import {
   QrKeyringBridge,
 } from '@metamask/eth-qr-keyring';
 import { QrKeyring } from '@metamask/eth-qr-keyring/v2';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import { removeAccountsFromPermissions } from '../../../core/Permissions';
 import { MetaMetricsEvents } from '../../../core/Analytics';
 import { HardwareDeviceTypes } from '../../../constants/keyringTypes';

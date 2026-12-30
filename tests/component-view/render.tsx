@@ -6,7 +6,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { CancelledError, notifyManager } from '@tanstack/query-core';
 import { createUIQueryClient } from '@metamask/react-data-query';
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 import { Toaster } from '@metamask/design-system-react-native';
 import type { DataServiceGranularCacheUpdatedPayload } from '@metamask/base-data-service';
 import renderWithProvider, {

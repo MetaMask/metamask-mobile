@@ -53,8 +53,7 @@ export const buildSocialFeedQueryKey = (
 
 /**
  * Partial keys matching every cached feed of the viewer's follow graph,
- * whatever its chains or page size: V0's `following` (`useTraderFeed`) and
- * V1's `following_v1`.
+ * whatever its chains or page size: the `following` and `following_v1` scopes.
  */
 export const FOLLOWING_FEED_QUERY_KEY_PREFIXES = (
   ['following', 'following_v1'] as const satisfies readonly FeedScope[]

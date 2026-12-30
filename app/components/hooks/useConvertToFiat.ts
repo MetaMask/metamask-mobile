@@ -5,7 +5,8 @@ import {
   MUSD_TOKEN,
   MUSD_TOKEN_ADDRESS_BY_CHAIN,
 } from '@metamask/money-account-utils';
-import { isCaipAssetType, type Hex } from '@metamask/utils';
+import { isCaipAssetType } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import type { RootState } from '../../reducers';
 import {
   selectConversionRateByChainId,

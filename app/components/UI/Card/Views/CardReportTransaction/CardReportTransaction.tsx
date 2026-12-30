@@ -28,7 +28,6 @@ import {
   selectCardUserLocation,
 } from '../../../../../selectors/cardController';
 import { selectCardImmersveConfig } from '../../../../../selectors/featureFlagController/card';
-import Routes from '../../../../../constants/navigation/Routes';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { useCardHeaderHandlers } from '../../hooks/useCardHeaderHandlers';
@@ -43,6 +42,7 @@ import { CardActions, withCardProvider } from '../../util/metrics';
 import { CardProviderIds } from '../../../../../core/Engine/controllers/card-controller/provider-types';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import createWebviewNavDetails from '../../../../Views/SimpleWebview/SimpleWebview.types';
 
 type CardReportTransactionRouteProp = RouteProp<
   CardScreensStackParamList,
@@ -128,10 +128,7 @@ const CardReportTransaction = () => {
           )
           .build(),
       );
-      navigation.navigate(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: { url },
-      });
+      navigation.navigate(...createWebviewNavDetails({ url }));
       return;
     }
 

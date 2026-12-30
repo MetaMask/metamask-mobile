@@ -1,4 +1,5 @@
 import { handleSignatureAction } from './signatureUtils';
+import NotificationManager from '../../core/NotificationManager';
 import { analytics } from '../analytics/analytics';
 import { AnalyticsEventBuilder } from '../analytics/AnalyticsEventBuilder';
 import { MetaMetricsEvents } from '../../core/Analytics/MetaMetrics.events';
@@ -46,10 +47,6 @@ jest.mock('../blockaid', () => ({
   getBlockaidMetricsParams: jest.fn(() => ({})),
 }));
 
-jest.mock('react-native', () => ({
-  InteractionManager: { runAfterInteractions: jest.fn() },
-}));
-
 jest.mock('../../core/NotificationManager', () => ({
   showSimpleNotification: jest.fn(),
 }));
@@ -66,6 +63,28 @@ describe('handleSignatureAction', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('notifies WalletConnect after the signature action and analytics', async () => {
+    await handleSignatureAction(
+      jest.fn().mockResolvedValue(undefined),
+      { ...mockMessageParams, origin: 'wc::example' },
+      'eth_signTypedData_v4',
+      null,
+      true,
+    );
+
+    expect(analytics.trackEvent).toHaveBeenCalled();
+    expect(NotificationManager.showSimpleNotification).not.toHaveBeenCalled();
+    jest.runOnlyPendingTimers();
+    expect(NotificationManager.showSimpleNotification).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'simple_notification' }),
+    );
   });
 
   it('tracks SIGNATURE_APPROVED event on confirmation', async () => {

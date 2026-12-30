@@ -9,7 +9,7 @@ import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import { mockQuoteWithMetadata } from '../../_mocks_/bridgeQuoteWithMetadata';
 import { mockUseBridgeQuoteData } from '../../_mocks_/useBridgeQuoteData.mock';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { SolScope } from '@metamask/keyring-api';
 import { isHardwareAccount } from '../../../../../util/address';
 import { getDeviceIdForAddress } from '../../../../../core/HardwareWallet/helpers';

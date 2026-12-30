@@ -1,5 +1,5 @@
 import { CHAIN_IDS } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import type { PreferredToken } from '../../../../selectors/featureFlagController/confirmations';
 import { MUSD_TOKEN_ADDRESS } from '../../Earn/constants/musd';
 import {

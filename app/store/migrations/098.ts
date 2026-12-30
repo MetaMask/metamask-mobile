@@ -1,6 +1,6 @@
 import { captureException } from '@sentry/react-native';
 import { ensureValidState } from './util';
-import { hasProperty, isObject } from '@metamask/utils';
+import { hasProperty, isObject } from '@metamask/type-utils';
 
 // Example MM SDK channel ID: 217e651d-6d18-49ef-b929-8773496c11df
 // Example WC channel ID: 901035548d5fae607be1f7ebff2aff0617b9d16fd0ad7b93e2e94647de06a07b

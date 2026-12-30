@@ -6,7 +6,7 @@ import {
   MetaMetricsSwapsEventSource,
   MetricsSwapType,
 } from '@metamask/bridge-controller';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { merge } from 'lodash';
 import { strings } from '../../../../../../../locales/i18n';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';

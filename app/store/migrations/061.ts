@@ -1,4 +1,4 @@
-import { hasProperty } from '@metamask/utils';
+import { hasProperty } from '@metamask/type-utils';
 import { ensureValidState } from './util';
 
 export default function migrate(state: unknown) {

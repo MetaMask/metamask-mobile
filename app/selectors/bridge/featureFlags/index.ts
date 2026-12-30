@@ -1,5 +1,6 @@
 import { createSelector } from 'reselect';
-import { CaipChainId, Json } from '@metamask/utils';
+import { CaipChainId } from '@metamask/utils';
+import { Json } from '@metamask/type-utils';
 import { selectRemoteFeatureFlags } from '../../featureFlagController';
 import { parseLimitOrderCostTolerance } from '../../../components/UI/Bridge/components/SwapsLimitOrderCostToleranceModal/constants';
 import { LIMIT_ORDER_DEFAULT_COST_TOLERANCE } from '../../../components/UI/Bridge/constants/limitOrders';

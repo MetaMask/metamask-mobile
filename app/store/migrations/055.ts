@@ -2,7 +2,7 @@ import { captureException } from '@sentry/react-native';
 import { TransactionMeta } from '@metamask/transaction-controller';
 import { parse, equal } from 'uri-js';
 import { SelectedNetworkControllerState } from '@metamask/selected-network-controller';
-import { hasProperty, isObject, RuntimeObject } from '@metamask/utils';
+import { hasProperty, isObject, RuntimeObject } from '@metamask/type-utils';
 import { ensureValidState } from './util';
 
 export const version = 55;

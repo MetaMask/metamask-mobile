@@ -176,6 +176,7 @@ import { getPerpsOrderTpSlWarnings } from '../../utils/tpslValidation';
 import {
   deriveOrderSizing,
   getPayWithTokenDepositAmount,
+  getPayWithTokenQuoteAmount,
 } from '../../utils/orderSizing';
 import {
   buildPerpsOrderParams,
@@ -1080,6 +1081,68 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   // These validate the relay quote totals (input + fees) against the actual
   // token balance, catching cases the margin-only check above misses.
   const insufficientPayAlerts = useInsufficientPayTokenBalanceAlert();
+  // Amount written to the Pay quote. On a market order `depositAmount` follows
+  // the mark price, and every new amount re-quotes and drops the current
+  // quote, so the quote never settles. Keep the quoted amount while it covers
+  // the order; a new size, leverage, order type or pay token quotes again.
+  // Once Pay reports the headroom as unfunded on settled totals newer than the
+  // ones seen when this amount was written, quote the exact deposit for these
+  // inputs, and drop a rejected quote so a lower deposit can be retried. This
+  // compares totals objects; it does not match a result to a request ID. A new
+  // amount or pay token takes the totals of that moment as its baseline, so the
+  // previous token's settled totals cannot reject the new quote.
+  // Limit and trigger orders keep the exact required deposit.
+  const payQuoteInputsKey = [
+    orderForm.amount,
+    orderForm.leverage,
+    orderForm.type,
+    payTokenIdentity,
+  ].join('|');
+  const [payQuote, setPayQuote] = useState({
+    inputsKey: '',
+    amount: '',
+    isExact: false,
+    payTokenIdentity,
+    payTotalsAtRequest: payTotals,
+  });
+  const isSamePayQuoteInputs = payQuote.inputsKey === payQuoteInputsKey;
+  const hasNewSettledPayTotals =
+    Boolean(payTotals) &&
+    payTotals !== payQuote.payTotalsAtRequest &&
+    !isPayTotalsLoading;
+  const isPayQuoteRejected =
+    isSamePayQuoteInputs &&
+    hasNewSettledPayTotals &&
+    insufficientPayAlerts.length > 0;
+  const isPayQuoteExact =
+    isSamePayQuoteInputs && (payQuote.isExact || isPayQuoteRejected);
+  const quotedDepositAmount = isMarketOrder
+    ? getPayWithTokenQuoteAmount({
+        requiredAmount: depositAmount,
+        quotedAmount:
+          isSamePayQuoteInputs && !isPayQuoteRejected ? payQuote.amount : '',
+        balanceUsd: payTokenBalanceUsd,
+        isExact: isPayQuoteExact,
+      })
+    : depositAmount;
+  if (
+    !isSamePayQuoteInputs ||
+    payQuote.amount !== quotedDepositAmount ||
+    payQuote.isExact !== isPayQuoteExact
+  ) {
+    setPayQuote({
+      inputsKey: payQuoteInputsKey,
+      amount: quotedDepositAmount,
+      isExact: isPayQuoteExact,
+      payTokenIdentity,
+      payTotalsAtRequest:
+        payQuote.amount === quotedDepositAmount &&
+        payQuote.payTokenIdentity === payTokenIdentity
+          ? payQuote.payTotalsAtRequest
+          : payTotals,
+    });
+  }
+
   const noQuotesAlerts = useNoPayTokenQuotesAlert();
 
   const blockingPayAlerts = useMemo(() => {
@@ -2404,20 +2467,19 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   const { updateTokenAmount: updateTokenAmountCallback } =
     useUpdateTokenAmount();
 
-  // Set deposit amount when depositAmount changes
+  // Set deposit amount when the quoted deposit amount changes
   useEffect(() => {
-    if (depositAmount && depositAmount.trim() !== '' && activeTransactionMeta) {
-      updatePendingAmount(depositAmount);
+    if (quotedDepositAmount && activeTransactionMeta) {
+      updatePendingAmount(quotedDepositAmount);
     }
-  }, [depositAmount, activeTransactionMeta, updatePendingAmount]);
+  }, [quotedDepositAmount, activeTransactionMeta, updatePendingAmount]);
 
   // Update token amount when amountHuman changes (after updatePendingAmount has updated it)
   useEffect(() => {
     if (
       amountHuman &&
       amountHuman !== '0' &&
-      depositAmount &&
-      depositAmount.trim() !== '' &&
+      quotedDepositAmount &&
       activeTransactionMeta
     ) {
       // useUpdateTokenAmount logs a failed update before rethrowing it.
@@ -2425,7 +2487,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     }
   }, [
     amountHuman,
-    depositAmount,
+    quotedDepositAmount,
     activeTransactionMeta,
     updateTokenAmountCallback,
   ]);
