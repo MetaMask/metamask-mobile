@@ -107,7 +107,10 @@ export interface CalcTokenFiatValueParams {
   token: BridgeToken | undefined;
   amount: string | undefined;
   evmMultiChainMarketData:
-    | Record<Hex, Record<Hex, { price: number | undefined }>>
+    | Record<
+        Hex,
+        Record<Hex, { price: number | undefined; lastUpdated?: number }>
+      >
     | undefined;
   networkConfigurationsByChainId: Record<Hex, { nativeCurrency: string }>;
   evmMultiChainCurrencyRates:
@@ -117,6 +120,14 @@ export interface CalcTokenFiatValueParams {
 }
 
 export type CalcTokenFiatRateParams = Omit<CalcTokenFiatValueParams, 'amount'>;
+
+export const MAX_ASSET_PRICE_AGE_MS = 5 * 60 * 1000;
+
+const isTokenMarketDataFresh = (tokenMarketData?: {
+  lastUpdated?: number;
+}): boolean =>
+  tokenMarketData?.lastUpdated === undefined ||
+  Date.now() - tokenMarketData.lastUpdated <= MAX_ASSET_PRICE_AGE_MS;
 
 /**
  * Gets the rate of one token in the user's current fiat currency.
@@ -158,11 +169,22 @@ export const calcTokenFiatRate = ({
     return multiChainConversionRate;
   }
 
-  if (multiChainConversionRate && evmTokenMarketData?.price) {
+  if (
+    typeof token.currencyExchangeRate === 'number' &&
+    token.currencyExchangeRate > 0
+  ) {
+    return token.currencyExchangeRate;
+  }
+
+  if (
+    multiChainConversionRate &&
+    evmTokenMarketData?.price &&
+    isTokenMarketDataFresh(evmTokenMarketData)
+  ) {
     return multiChainConversionRate * evmTokenMarketData.price;
   }
 
-  return token.currencyExchangeRate;
+  return undefined;
 };
 
 /**
@@ -212,7 +234,18 @@ export const calcTokenFiatValue = ({
     return Number(balanceToFiatNumber(amount, multiChainConversionRate, 1));
   }
 
-  if (multiChainConversionRate && evmTokenMarketData?.price) {
+  if (
+    typeof token?.currencyExchangeRate === 'number' &&
+    token.currencyExchangeRate > 0
+  ) {
+    return Number(amount) * token.currencyExchangeRate;
+  }
+
+  if (
+    multiChainConversionRate &&
+    evmTokenMarketData?.price &&
+    isTokenMarketDataFresh(evmTokenMarketData)
+  ) {
     return Number(
       balanceToFiatNumber(
         amount,
@@ -222,12 +255,7 @@ export const calcTokenFiatValue = ({
     );
   }
 
-  const currentCurrencyValue =
-    token?.currencyExchangeRate && amount
-      ? Number(amount) * token?.currencyExchangeRate
-      : 0;
-
-  return currentCurrencyValue;
+  return 0;
 };
 
 interface GetDisplayCurrencyValueParams extends CalcTokenFiatValueParams {

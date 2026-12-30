@@ -21,7 +21,7 @@ const unpricedToken = createMockToken({
 
 describe('MissingAssetsPriceDataBanner', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
+    jest.useFakeTimers({ now: 1700000000000 });
   });
 
   afterEach(() => {
