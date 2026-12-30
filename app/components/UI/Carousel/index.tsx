@@ -92,25 +92,29 @@ export function useFetchCarouselSlides() {
     CarouselSlide[]
   >([]);
 
-  const fetchCallback = useCallback(async () => {
-    if (!isContentfulCarouselEnabled) return;
-    try {
-      const { prioritySlides, regularSlides } =
-        await fetchCarouselSlidesFromContentful();
-      setPriorityContentfulSlides(
-        prioritySlides.filter((slides) => isActive(slides)),
-      );
-      setRegularContentfulSlides(
-        regularSlides.filter((slides) => isActive(slides)),
-      );
-    } catch (err) {
-      console.warn('Failed to fetch Contentful slides:', err);
-    }
-  }, [isContentfulCarouselEnabled]);
-
   useEffect(() => {
-    fetchCallback();
-  }, [fetchCallback]);
+    if (!isContentfulCarouselEnabled) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    fetchCarouselSlidesFromContentful(signal)
+      .then(({ prioritySlides, regularSlides }) => {
+        if (signal.aborted) return;
+        setPriorityContentfulSlides(
+          prioritySlides.filter((slide) => isActive(slide)),
+        );
+        setRegularContentfulSlides(
+          regularSlides.filter((slide) => isActive(slide)),
+        );
+      })
+      .catch((err) => {
+        if (!signal.aborted) {
+          console.warn('Failed to fetch Contentful slides:', err);
+        }
+      });
+
+    return () => controller.abort();
+  }, [isContentfulCarouselEnabled]);
 
   return {
     priorityContentfulSlides,

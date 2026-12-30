@@ -653,6 +653,17 @@ describe('Carousel UI Behavior', () => {
 });
 
 describe('useFetchCarouselSlides()', () => {
+  it('cancels the pending load when the carousel unmounts', () => {
+    mockFetchCarouselSlides.mockReturnValueOnce(new Promise(() => undefined));
+    const { unmount } = renderHook(() => useFetchCarouselSlides());
+    const [signal] = mockFetchCarouselSlides.mock.calls[0];
+    expect(signal?.aborted).toBe(false);
+
+    unmount();
+
+    expect(signal?.aborted).toBe(true);
+  });
+
   it('fetches initial content', async () => {
     mockFetchCarouselSlides.mockResolvedValue({
       prioritySlides: [],
