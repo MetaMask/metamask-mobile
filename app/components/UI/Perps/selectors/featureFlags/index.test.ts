@@ -25,6 +25,7 @@ import {
   selectPerpsClosePositionLimitOrderEnabledFlag,
   PERPS_SHOW_FULL_ASSET_NAMES_FLAG_KEY,
   selectPerpsMobileChaseEnabledFlag,
+  selectPerpsPersistentChartEnabledFlag,
   selectPerpsPositionModifyPreviewEnabledFlag,
   selectPerpsCrossMarginEnabledFlag,
   PERPS_CROSS_MARGIN_ENABLED_FLAG_KEY,
@@ -86,6 +87,39 @@ describe('Perps Feature Flag Selectors', () => {
   afterEach(() => {
     process.env = originalEnv;
     mockHasMinimumRequiredVersion?.mockRestore();
+  });
+
+  describe('selectPerpsPersistentChartEnabledFlag', () => {
+    const stateWithFlag = (flag?: Json): StateWithPartialEngine => ({
+      engine: {
+        backgroundState: {
+          RemoteFeatureFlagController: {
+            remoteFeatureFlags: flag
+              ? { perpsPersistentChartEnabled: flag }
+              : {},
+            cacheTimestamp: 0,
+          },
+        },
+      },
+    });
+
+    it('defaults off when the remote flag is absent', () => {
+      expect(selectPerpsPersistentChartEnabledFlag(stateWithFlag())).toBe(
+        false,
+      );
+    });
+
+    it('returns true for an enabled flag at the minimum app version', () => {
+      const state = stateWithFlag({ enabled: true, minimumVersion: '1.0.0' });
+
+      expect(selectPerpsPersistentChartEnabledFlag(state)).toBe(true);
+    });
+
+    it('returns false below the minimum app version', () => {
+      const state = stateWithFlag({ enabled: true, minimumVersion: '99.0.0' });
+
+      expect(selectPerpsPersistentChartEnabledFlag(state)).toBe(false);
+    });
   });
 
   describe('selectPerpsMobileChaseEnabledFlag', () => {

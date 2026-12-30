@@ -38133,6 +38133,7 @@ __metadata:
     react-native-svg-transformer: "npm:^1.5.3"
     react-native-tab-view: "npm:4.3.4"
     react-native-tcp-socket: "npm:^6.3.0"
+    react-native-teleport: "npm:1.3.0"
     react-native-url-polyfill: "npm:^1.3.0"
     react-native-vector-icons: "npm:10.2.0"
     react-native-video: "npm:^6.19.2"
@@ -44640,6 +44641,22 @@ __metadata:
   peerDependencies:
     react-native: ">=0.60.0"
   checksum: 10/6c7b4b00e52a733baf36f3aed07a833f35865670ae586e4fe2d1665e970eddc55606d0c00a94a8f077bccdcc0ecddb59226c26d363ca1db29b4039ae5c0dce35
+  languageName: node
+  linkType: hard
+
+"react-native-teleport@npm:1.3.0":
+  version: 1.3.0
+  resolution: "react-native-teleport@npm:1.3.0"
+  dependencies:
+    use-sync-external-store: "npm:^1.5.0"
+  peerDependencies:
+    react: "*"
+    react-dom: "*"
+    react-native: "*"
+  peerDependenciesMeta:
+    react-dom:
+      optional: true
+  checksum: 10/ba55496a71e8aa05af59538563d01980b032b8eb2b8b8d69317a4ad84e1b5b4d0b546d3bb613216b8332df430a2c978b939f9151e6f328b42f89b6e007d74db1
   languageName: node
   linkType: hard
 

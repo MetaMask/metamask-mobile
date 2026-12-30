@@ -24,6 +24,8 @@ import type { OhlcData } from '../TradingViewChart';
 import { PerpsProMarketViewSelectorsIDs } from '../../Perps.testIds';
 import { playSelection } from '../../../../../util/haptics';
 import PerpsMarketChartSection from './PerpsMarketChartSection';
+import ComponentErrorBoundary from '../../../ComponentErrorBoundary';
+import { perpsChartPortalStore } from '../PerpsChartPortal/perpsChartPortalStore';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import Routes from '../../../../../constants/navigation/Routes';
@@ -195,6 +197,20 @@ jest.mock('../PerpsPriceDeviationWarning', () => ({
     mockPerpsPriceDeviationWarning(props),
 }));
 
+const mockUsePerpsPersistentChart = jest.fn();
+jest.mock('../PerpsChartPortal/usePerpsPersistentChart', () => ({
+  usePerpsPersistentChart: () => mockUsePerpsPersistentChart(),
+}));
+
+const mockPerpsChartSlot = jest.fn(
+  ({ chart }: { chart: React.ReactElement | null }) => chart,
+);
+jest.mock('../PerpsChartPortal/PerpsChartSlot', () => ({
+  __esModule: true,
+  default: (props: { chart: React.ReactElement | null }) =>
+    mockPerpsChartSlot(props),
+}));
+
 const getLastAdvancedChartProps = () => {
   const lastCall = mockPerpsAdvancedChart.mock.calls.at(-1);
   if (!lastCall) {
@@ -253,26 +269,32 @@ const PerpsProChartPanel = ({
   />
 );
 
+const chartPanelElement = (
+  overrides: Partial<PerpsProChartPanelProps> = {},
+) => (
+  <PerpsProChartPanel
+    symbol="BTC"
+    selectedCandlePeriod={CandlePeriod.FifteenMinutes}
+    effectiveChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
+    marketContextKey="testnet|hyperliquid|1"
+    chartContextKey="chart-key"
+    isMarketContextReady
+    onCandlePeriodChange={mockOnCandlePeriodChange}
+    onMorePress={mockOnMorePress}
+    onChartError={mockOnChartError}
+    currentPrice={50500}
+    {...overrides}
+  />
+);
+
 const renderChartPanel = (overrides: Partial<PerpsProChartPanelProps> = {}) =>
-  render(
-    <PerpsProChartPanel
-      symbol="BTC"
-      selectedCandlePeriod={CandlePeriod.FifteenMinutes}
-      effectiveChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
-      marketContextKey="testnet|hyperliquid|1"
-      chartContextKey="chart-key"
-      isMarketContextReady
-      onCandlePeriodChange={mockOnCandlePeriodChange}
-      onMorePress={mockOnMorePress}
-      onChartError={mockOnChartError}
-      currentPrice={50500}
-      {...overrides}
-    />,
-  );
+  render(chartPanelElement(overrides));
 
 describe('PerpsMarketChartSection (Pro configuration)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    perpsChartPortalStore.reset();
+    mockUsePerpsPersistentChart.mockReturnValue(false);
     mockVisibleCandleCount = 30;
     jest.mocked(playSelection).mockClear();
     mockUsePerpsLiveCandles.mockReturnValue({
@@ -1144,5 +1166,228 @@ describe('PerpsMarketChartSection (Pro configuration)', () => {
         assetId: 'BTC',
       }),
     );
+  });
+
+  describe('persistent chart', () => {
+    const lastSlotProps = () => {
+      const lastCall = mockPerpsChartSlot.mock.calls.at(-1);
+      if (!lastCall) {
+        throw new Error('PerpsChartSlot was not rendered');
+      }
+      return lastCall[0] as unknown as {
+        chart: React.ReactElement<{ onError: () => void }>;
+        isReady: boolean;
+      };
+    };
+    const renderPersistent = (
+      overrides: Partial<PerpsProChartPanelProps> = {},
+    ) => {
+      mockUsePerpsPersistentChart.mockReturnValue(true);
+      return renderChartPanel(overrides);
+    };
+
+    it('renders the chart inline by default', () => {
+      renderChartPanel();
+
+      expect(mockPerpsChartSlot).not.toHaveBeenCalled();
+      expect(getLastAdvancedChartProps().persistentWebView).toBe(false);
+      expect(getLastAdvancedChartProps().onIndicatorBarLayout).toBeUndefined();
+    });
+
+    it('hands the chart to the slot inside its own error boundary', () => {
+      renderPersistent();
+
+      expect(getLastAdvancedChartProps().persistentWebView).toBe(true);
+      expect(lastSlotProps().chart.type).toBe(ComponentErrorBoundary);
+      expect(lastSlotProps().chart.props).toMatchObject({
+        componentLabel: 'PerpsProMarketChart',
+        onError: expect.any(Function),
+      });
+    });
+
+    it('shares the chart identity between markets but not between exchanges or contexts', () => {
+      const { rerender } = renderPersistent({ providerId: 'hyperliquid' });
+      const key = lastSlotProps().chart.key;
+
+      rerender(chartPanelElement({ providerId: 'hyperliquid', symbol: 'ETH' }));
+      expect(lastSlotProps().chart.key).toBe(key);
+
+      rerender(chartPanelElement({ providerId: 'lighter' }));
+      expect(lastSlotProps().chart.key).not.toBe(key);
+
+      rerender(
+        chartPanelElement({
+          providerId: 'hyperliquid',
+          marketContextKey: 'testnet|hyperliquid|2',
+        }),
+      );
+      expect(lastSlotProps().chart.key).not.toBe(key);
+    });
+
+    it('is not ready until the chart resolves this market and period', () => {
+      renderPersistent();
+      expect(lastSlotProps().isReady).toBe(false);
+
+      act(() => getLastAdvancedChartProps().onResolved?.('ETH|15m', 'content'));
+      expect(lastSlotProps().isReady).toBe(false);
+
+      act(() => getLastAdvancedChartProps().onResolved?.('BTC|1h', 'content'));
+      expect(lastSlotProps().isReady).toBe(false);
+
+      act(() => getLastAdvancedChartProps().onResolved?.('BTC|15m', 'content'));
+      expect(lastSlotProps().isReady).toBe(true);
+    });
+
+    it('reports a resolution once, for this market only', () => {
+      const onResolvedStateChange = jest.fn();
+      renderPersistent({ onResolvedStateChange });
+      onResolvedStateChange.mockClear();
+
+      act(() => getLastAdvancedChartProps().onResolved?.('ETH|15m', 'content'));
+      expect(onResolvedStateChange).not.toHaveBeenCalled();
+
+      act(() => getLastAdvancedChartProps().onResolved?.('BTC|15m', 'empty'));
+      expect(onResolvedStateChange).toHaveBeenCalledWith(
+        'BTC',
+        'empty',
+        'chart-key',
+      );
+    });
+
+    it('reports the chart as resolved to a screen that takes it over', () => {
+      perpsChartPortalStore.set({
+        resolved: {
+          chartKey: 'persistent|0||testnet|hyperliquid|1|',
+          seriesKey: 'BTC|15m',
+          state: 'content',
+        },
+      });
+      const onResolvedStateChange = jest.fn();
+
+      renderPersistent({ onResolvedStateChange });
+
+      expect(onResolvedStateChange).toHaveBeenCalledWith(
+        'BTC',
+        'content',
+        'chart-key',
+      );
+    });
+
+    it('ignores a resolution that belongs to a chart that has been replaced', () => {
+      perpsChartPortalStore.set({
+        resolved: {
+          chartKey: 'persistent|0|lighter|testnet|hyperliquid|1|',
+          seriesKey: 'BTC|15m',
+          state: 'content',
+        },
+      });
+      const onResolvedStateChange = jest.fn();
+
+      renderPersistent({ onResolvedStateChange });
+
+      expect(onResolvedStateChange).not.toHaveBeenCalledWith(
+        'BTC',
+        'content',
+        'chart-key',
+      );
+      expect(lastSlotProps().isReady).toBe(false);
+    });
+
+    it('is not ready again after the exchange changes on the same screen', () => {
+      const onResolvedStateChange = jest.fn();
+      const { rerender } = renderPersistent({
+        providerId: 'hyperliquid',
+        onResolvedStateChange,
+      });
+      act(() => getLastAdvancedChartProps().onResolved?.('BTC|15m', 'content'));
+      expect(lastSlotProps().isReady).toBe(true);
+      onResolvedStateChange.mockClear();
+
+      rerender(
+        chartPanelElement({ providerId: 'lighter', onResolvedStateChange }),
+      );
+
+      expect(lastSlotProps().isReady).toBe(false);
+      expect(onResolvedStateChange).not.toHaveBeenCalledWith(
+        'BTC',
+        'content',
+        expect.anything(),
+      );
+    });
+
+    it('gives each market its own chart once the shared one has crashed', () => {
+      const { rerender } = renderPersistent();
+      const sharedKey = lastSlotProps().chart.key;
+      act(() =>
+        perpsChartPortalStore.set({
+          resolved: {
+            chartKey: sharedKey as string,
+            seriesKey: 'BTC|15m',
+            state: 'content',
+          },
+        }),
+      );
+
+      act(() => lastSlotProps().chart.props.onError());
+
+      expect(perpsChartPortalStore.get()).toMatchObject({
+        hasCrashed: true,
+        resolved: null,
+      });
+      expect(mockOnChartError).toHaveBeenCalled();
+      const btcKey = lastSlotProps().chart.key;
+      expect(btcKey).not.toBe(sharedKey);
+
+      rerender(chartPanelElement({ symbol: 'ETH' }));
+      expect(lastSlotProps().chart.key).not.toBe(btcKey);
+    });
+
+    it('does not report the chart while the Pro section is collapsed', () => {
+      mockUsePerpsProChartExpanded.mockReturnValue({
+        isChartExpanded: false,
+        setChartExpanded: mockSetChartExpanded,
+      });
+      perpsChartPortalStore.set({
+        resolved: {
+          chartKey: 'persistent|0||testnet|hyperliquid|1|',
+          seriesKey: 'BTC|15m',
+          state: 'content',
+        },
+      });
+      const onResolvedStateChange = jest.fn();
+
+      renderPersistent({ onResolvedStateChange });
+
+      expect(onResolvedStateChange).not.toHaveBeenCalledWith(
+        'BTC',
+        'content',
+        'chart-key',
+      );
+    });
+
+    it('reports the indicator bar height to the portal', () => {
+      renderPersistent();
+
+      act(() => getLastAdvancedChartProps().onIndicatorBarLayout?.(24));
+
+      expect(perpsChartPortalStore.get().extraHeight).toBe(24);
+    });
+
+    it('asks for a fresh chart on every screen when this one resets it', () => {
+      const { rerender } = renderPersistent({ chartResetKey: 0 });
+      const key = lastSlotProps().chart.key;
+      expect(perpsChartPortalStore.get().resetEpoch).toBe(0);
+
+      rerender(chartPanelElement({ chartResetKey: 1 }));
+
+      expect(perpsChartPortalStore.get().resetEpoch).toBe(1);
+      expect(lastSlotProps().chart.key).not.toBe(key);
+    });
+
+    it('shows the skeleton instead of a slot while the market context loads', () => {
+      renderPersistent({ isMarketContextReady: false });
+
+      expect(mockPerpsChartSlot).not.toHaveBeenCalled();
+    });
   });
 });

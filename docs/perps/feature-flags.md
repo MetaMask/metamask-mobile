@@ -44,6 +44,7 @@ Redux key, selector, env fallback and default (flag missing, a field of the wron
 | `perpsMobileScale`                                 | `selectPerpsMobileScaleEnabledFlag`                  | none                                           | false   |
 | `perpsMobileTwap`                                  | `selectPerpsProTwapEnabledFlag`                      | none                                           | false   |
 | `perpsMobileChase`                                 | `selectPerpsMobileChaseEnabledFlag`                  | none                                           | false   |
+| `perpsPersistentChartEnabled`                      | `selectPerpsPersistentChartEnabledFlag`              | none                                           | false   |
 | `perpsPositionModifyPreviewEnabled`                | `selectPerpsPositionModifyPreviewEnabledFlag`        | none                                           | false   |
 | `perpsCrossMarginEnabled`                          | `selectPerpsCrossMarginEnabledFlag`                  | none                                           | false   |
 | `perpsShowFullAssetNames`                          | `selectPerpsShowFullAssetNamesFlag`                  | none                                           | false   |
@@ -62,6 +63,7 @@ Redux key, selector, env fallback and default (flag missing, a field of the wron
 - Social UI gates on `usePerpsSocialEnabled`, never on the flag. It is true only when `perpsSocialEnabled` is on and the Social kill switch (`aiSocialLeaderboardEnabled`) is on. Non-React code uses `selectIsPerpsSocialEnabled`.
 - Lighter is selectable only when `MM_PERPS_LIGHTER_PROVIDER_ENABLED` is `true` at build time and `selectPerpsLighterProviderEnabledFlag` is true. See [lighter-api-keys.md](./lighter-api-keys.md). Core reads the same remote flag; see Core [contracts/feature-flags.md](https://github.com/MetaMask/core/blob/main/packages/perps-controller/docs/contracts/feature-flags.md).
 - Mobile always passes `useTerminalApi: true` on market and price fetches; the former `perpsTerminalBackendEnabled` flag is retired. The schema-v4 snapshot is not a flag; see [Env passed to Core](#env-passed-to-core).
+- `perpsPersistentChartEnabled` keeps one market-chart WebView alive across market screens (re-parented with `react-native-teleport`). It is skipped on low-end devices (`getHardwareTier() === 'LOW'`) and is decided once per Perps stack mount. It needs a binary that includes `react-native-teleport`, so set `minimumVersion` to the first release that ships it.
 - `vipProgramEnabled` is not a Perps selector. `selectVipProgramEnabled` drives `RewardsController`'s `isVipDisabled`, which changes the Perps fee discount indirectly.
 
 Code: `app/components/UI/Perps/selectors/featureFlags/index.ts`; `app/components/UI/Perps/hooks/usePerpsSocialEnabled.ts`; `app/selectors/featureFlagController/socialLeaderboard/index.ts` `selectSocialLeaderboardEnabled`; `app/components/UI/Perps/hooks/usePerpsProvider.ts`; `app/selectors/featureFlagController/vipProgram/index.ts` `selectVipProgramEnabled`; `app/core/Engine/controllers/rewards-controller/index.ts`.

@@ -60,6 +60,8 @@ export function convertCandlesToOHLCVBars(
 }
 
 export interface UsePerpsAdvancedChartAdapterOptions {
+  /** Keep one WebView across markets instead of one per market. */
+  persistentWebView?: boolean;
   symbol: string;
   interval: CandlePeriod;
   visibleCandleCount: number;
@@ -108,6 +110,7 @@ export function usePerpsAdvancedChartAdapter({
   visibleCandleCount,
   paginationDuration = TimeDuration.OneWeek,
   providerId,
+  persistentWebView = false,
 }: UsePerpsAdvancedChartAdapterOptions): UsePerpsAdvancedChartAdapterResult {
   const stream = usePerpsStream();
 
@@ -172,7 +175,9 @@ export function usePerpsAdvancedChartAdapter({
     hasReceivedFirstUpdateRef.current = false;
 
     // A new symbol already gets a new WebView key, so nothing is shown in it.
-    if (shownSeriesRef.current?.symbol !== symbol) {
+    // A persistent WebView keeps its bars across symbols, so it must remember
+    // them to be replaced when the new market has none.
+    if (!persistentWebView && shownSeriesRef.current?.symbol !== symbol) {
       shownSeriesRef.current = null;
     }
     const seriesKey = `${symbol}|${interval}`;
@@ -280,7 +285,7 @@ export function usePerpsAdvancedChartAdapter({
     });
 
     return unsubscribe;
-  }, [symbol, interval, stream, providerId]);
+  }, [symbol, interval, stream, providerId, persistentWebView]);
 
   const ohlcvSeriesKey = useMemo(
     () =>
@@ -354,7 +359,9 @@ export function usePerpsAdvancedChartAdapter({
     deliveryRevision,
     hasFreshCurrentSeriesDelivery:
       freshDeliverySeriesKey === `${symbol}|${interval}`,
-    webViewInstanceKey: `${symbol}|perps|${webViewEpoch}`,
+    webViewInstanceKey: persistentWebView
+      ? `perps-persistent|${webViewEpoch}`
+      : `${symbol}|perps|${webViewEpoch}`,
     handleFetchOlderBarsRequest,
   };
 }

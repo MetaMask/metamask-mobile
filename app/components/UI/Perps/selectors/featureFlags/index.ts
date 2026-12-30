@@ -85,6 +85,25 @@ export const selectPerpsMobileChaseEnabledFlag = createSelector(
 );
 
 /**
+ * Client-config / Redux key for keeping the market chart alive across market
+ * screens. LaunchDarkly key (kebab-case): `perps-persistent-chart-enabled`.
+ */
+export const PERPS_PERSISTENT_CHART_FLAG_KEY =
+  'perpsPersistentChartEnabled' as const;
+
+/** Persistent chart is default-off and may only reach supported app versions. */
+export const selectPerpsPersistentChartEnabledFlag = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags) => {
+    const remoteFlag = remoteFeatureFlags?.[
+      PERPS_PERSISTENT_CHART_FLAG_KEY
+    ] as unknown as VersionGatedFeatureFlag;
+
+    return validatedVersionGatedFeatureFlag(remoteFlag) ?? false;
+  },
+);
+
+/**
  * Client-config / Redux key for the Perps show full asset names feature flag.
  * LaunchDarkly key (kebab-case): `perps-show-full-asset-names`
  */
