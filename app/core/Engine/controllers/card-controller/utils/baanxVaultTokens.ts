@@ -231,3 +231,37 @@ export const reorderFundedVaultPriority = (
       return { id: wallet.id, priority: wallet.priority };
     });
 };
+
+/**
+ * Order for a card whose owner just joined Orange: premium, standard, then
+ * every other asset in its current order. Null until both vault tokens of the
+ * Money Account are listed.
+ */
+export const premiumFirstPriority = (
+  wallets: (VaultPriorityWallet & { address: string })[],
+  moneyAccountAddress: string,
+): { id: number; priority: number }[] | null => {
+  const vaultOrder: string[] = [
+    BaanxVaultCurrency.Pvmusd,
+    BaanxVaultCurrency.Veda,
+  ];
+  const rankOf = (wallet: { address: string; currency: string }): number => {
+    const isOwned =
+      wallet.address.toLowerCase() === moneyAccountAddress.toLowerCase();
+    const rank = isOwned
+      ? vaultOrder.indexOf(wallet.currency.toLowerCase())
+      : -1;
+    return rank === -1 ? vaultOrder.length : rank;
+  };
+  const listed = wallets.filter((wallet) => wallet.id > 0);
+  const vaults = listed.filter((wallet) => rankOf(wallet) < vaultOrder.length);
+  if (vaults.length !== vaultOrder.length) {
+    return null;
+  }
+  return [...listed]
+    .sort(
+      (left, right) =>
+        rankOf(left) - rankOf(right) || left.priority - right.priority,
+    )
+    .map((wallet, index) => ({ id: wallet.id, priority: index + 1 }));
+};

@@ -86,6 +86,7 @@ import { decodeCardCursor, encodeCardCursor } from '../utils/transactionCursor';
 import { reorderAssets } from '../utils/assetPriority';
 import { resolveMoneyAccountCardToken } from '../utils/moneyAccountCardToken';
 import {
+  premiumFirstPriority,
   reorderFundedVaultPriority,
   resolveBaanxVaultTokens,
 } from '../utils/baanxVaultTokens';
@@ -1093,6 +1094,7 @@ export class BaanxProvider implements ICardProvider {
         network: MONEY_ACCOUNT_DELEGATION_NETWORK,
         currency: funded.currency,
         fundedVault: funded.vault,
+        ...(params.linkedCard ? { linkedCard: true } : {}),
         approvalTokens: [resolved.standard, resolved.premium].map((token) => ({
           currency: token.currency,
           tokenAddress: token.address,
@@ -1198,7 +1200,7 @@ export class BaanxProvider implements ICardProvider {
         'Money account link completion is missing the delegation signature',
       );
     }
-    const { details, priorities } = await this.fetchWalletDetails(tokens);
+    const { details } = await this.fetchWalletDetails(tokens);
     const reported = (currency: string): number => {
       const row = details.find(
         (detail) => detail.currency.toLowerCase() === currency,
@@ -1240,6 +1242,27 @@ export class BaanxProvider implements ICardProvider {
         },
         tokens,
       );
+    }
+    // Read the order after reporting. A token reported just now was not in the
+    // earlier list.
+    const { priorities } = await this.fetchWalletDetails(tokens);
+    if (params.context.linkedCard && !reported('pvmusd')) {
+      const joined = premiumFirstPriority(
+        priorities,
+        params.moneyAccountAddress,
+      );
+      if (!joined) {
+        throw new CardProviderError(
+          CardProviderErrorCode.Unknown,
+          'Money Account spending priority is unavailable',
+        );
+      }
+      await this.service.put(
+        '/v1/wallet/external/priority',
+        { wallets: joined },
+        tokens,
+      );
+      return;
     }
     const fundedCurrency =
       params.context.fundedVault === 'premium' ? 'pvmusd' : 'veda';

@@ -2208,6 +2208,64 @@ describe('ImmersveProvider', () => {
       expect(preparation.context).toEqual({ fundingSourceId: 'fs-premium' });
     });
 
+    it('prepareMoneyAccountLink leaves the funding sources of a linked card alone', async () => {
+      const { provider, service } = openSources([]);
+
+      const preparation = await provider.prepareMoneyAccountLink(
+        {
+          moneyAccountAddress: ADDRESS,
+          amountHuman: '1',
+          approveBothVaults: true,
+          fundedVault: 'premium',
+          linkedCard: true,
+        },
+        TOKENS,
+      );
+
+      expect(service.get).not.toHaveBeenCalled();
+      expect(service.post).not.toHaveBeenCalled();
+      expect(preparation.context).toEqual({ linkedCard: true });
+      expect(preparation.approvals?.map(({ vault }) => vault)).toEqual([
+        'standard',
+        'premium',
+      ]);
+    });
+
+    it('prepareMoneyAccountLink rejects a linked card without a premium channel', async () => {
+      const { provider, service } = openSources([], null);
+
+      await expect(
+        provider.prepareMoneyAccountLink(
+          {
+            moneyAccountAddress: ADDRESS,
+            amountHuman: '1',
+            approveBothVaults: true,
+            fundedVault: 'premium',
+            linkedCard: true,
+          },
+          TOKENS,
+        ),
+      ).rejects.toThrow('Premium vault funding channel is unavailable');
+
+      expect(service.post).not.toHaveBeenCalled();
+    });
+
+    it('completeMoneyAccountLink does not create a card for a linked card', async () => {
+      const { provider, service } = openSources([]);
+
+      await provider.completeMoneyAccountLink(
+        {
+          moneyAccountAddress: ADDRESS,
+          amountHuman: '1',
+          txHash: '0xpremium',
+          context: { linkedCard: true },
+        },
+        TOKENS,
+      );
+
+      expect(service.post).not.toHaveBeenCalled();
+    });
+
     it('prepareMoneyAccountLink stays on one source when the second vault channel is missing', async () => {
       const { provider, service } = openSources([], null);
       service.post.mockImplementation(async (path: string) => {

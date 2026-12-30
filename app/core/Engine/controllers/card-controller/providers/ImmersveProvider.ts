@@ -1241,6 +1241,12 @@ export class ImmersveProvider implements ICardProvider {
       if (both) {
         return both;
       }
+      if (params.linkedCard) {
+        throw new CardProviderError(
+          CardProviderErrorCode.Unknown,
+          'Premium vault funding channel is unavailable',
+        );
+      }
     }
 
     const match = await this.resolveMoneyAccountFundingSource(
@@ -1310,6 +1316,32 @@ export class ImmersveProvider implements ICardProvider {
     ) {
       return null;
     }
+    const approval = (
+      vault: 'standard' | 'premium',
+      channel: ImmersveFundingChannel,
+    ): MoneyAccountApprovalTarget => ({
+      vault,
+      tokenAddress: channel.tokenAddress,
+      spender: channel.spenderAddress,
+      decimals: channel.decimals,
+      caipChainId: channel.caipChainId,
+    });
+    const approvals = [
+      approval('standard', standard),
+      approval('premium', premium),
+    ];
+    // card-api creates the premium source and switches a card that is already
+    // linked, so only the approval happens here.
+    if (params.linkedCard) {
+      return {
+        tokenAddress: premium.tokenAddress,
+        spender: premium.spenderAddress,
+        decimals: premium.decimals,
+        caipChainId: premium.caipChainId,
+        context: { linkedCard: true },
+        approvals,
+      };
+    }
     const source = await this.resolveMoneyAccountFundingSource(
       params.moneyAccountAddress,
       tokens,
@@ -1353,23 +1385,13 @@ export class ImmersveProvider implements ICardProvider {
         'Money account approve spender does not match the funding channel',
       );
     }
-    const approval = (
-      vault: 'standard' | 'premium',
-      channel: ImmersveFundingChannel,
-    ): MoneyAccountApprovalTarget => ({
-      vault,
-      tokenAddress: channel.tokenAddress,
-      spender: channel.spenderAddress,
-      decimals: channel.decimals,
-      caipChainId: channel.caipChainId,
-    });
     return {
       tokenAddress: funded.tokenAddress,
       spender: funded.spenderAddress,
       decimals: funded.decimals,
       caipChainId: funded.caipChainId,
       context: { fundingSourceId: source.id },
-      approvals: [approval('standard', standard), approval('premium', premium)],
+      approvals,
     };
   }
 
@@ -1416,6 +1438,9 @@ export class ImmersveProvider implements ICardProvider {
     params: CompleteMoneyAccountLinkParams,
     tokens: CardAuthTokens,
   ): Promise<void> {
+    if (params.context.linkedCard) {
+      return;
+    }
     const fundingSourceId = params.context.fundingSourceId;
     if (!fundingSourceId) {
       Logger.error(

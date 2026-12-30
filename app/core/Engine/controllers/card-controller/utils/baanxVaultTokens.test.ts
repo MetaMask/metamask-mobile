@@ -3,6 +3,7 @@ import { ethers } from 'ethers';
 import type { DelegationSettingsResponse } from '../../../../../components/UI/Card/types';
 import {
   receiptConfirmsApprovals,
+  premiumFirstPriority,
   reorderFundedVaultPriority,
   resolveBaanxVaultTokens,
 } from './baanxVaultTokens';
@@ -143,5 +144,52 @@ describe('reorderFundedVaultPriority', () => {
         'veda',
       ),
     ).toBeNull();
+  });
+});
+
+describe('premiumFirstPriority', () => {
+  const MONEY_ACCOUNT = '0xAbC';
+  const wallet = (
+    id: number,
+    currency: string,
+    priority: number,
+    address = MONEY_ACCOUNT,
+  ) => ({ id, currency, priority, address });
+
+  it('puts premium first, standard second and keeps the rest in order', () => {
+    const order = premiumFirstPriority(
+      [
+        wallet(1, 'usdc', 1, '0xeoa'),
+        wallet(2, 'veda', 2),
+        wallet(3, 'usdt', 3, '0xeoa'),
+        wallet(4, 'pvmusd', 4, '0xabc'),
+      ],
+      MONEY_ACCOUNT,
+    );
+
+    expect(order).toEqual([
+      { id: 4, priority: 1 },
+      { id: 2, priority: 2 },
+      { id: 1, priority: 3 },
+      { id: 3, priority: 4 },
+    ]);
+  });
+
+  it('returns null while the premium token is not listed', () => {
+    const order = premiumFirstPriority(
+      [wallet(1, 'usdc', 1, '0xeoa'), wallet(2, 'veda', 2)],
+      MONEY_ACCOUNT,
+    );
+
+    expect(order).toBeNull();
+  });
+
+  it('ignores vault tokens of another Money Account', () => {
+    const order = premiumFirstPriority(
+      [wallet(2, 'veda', 1), wallet(4, 'pvmusd', 2, '0xother')],
+      MONEY_ACCOUNT,
+    );
+
+    expect(order).toBeNull();
   });
 });

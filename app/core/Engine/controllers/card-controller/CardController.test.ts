@@ -4201,6 +4201,90 @@ describe('CardController — data pass-throughs', () => {
         );
       });
 
+      describe('when the card was linked before Orange', () => {
+        const premium = '0x0000000000000000000000000000000000000333';
+        const target = (vault: 'standard' | 'premium') => ({
+          vault,
+          tokenAddress: vault === 'premium' ? premium : TOKEN_ADDRESS,
+          spender: DELEGATION_CONTRACT,
+          decimals: 6,
+          caipChainId: 'eip155:143' as const,
+        });
+        const setup = (standardAllowance: string, premiumAllowance: string) => {
+          const provider = buildMockProvider({
+            prepareMoneyAccountLink: jest.fn().mockResolvedValue({
+              ...defaultLinkPreparation,
+              context: { linkedCard: true },
+              approvals: [target('standard'), target('premium')],
+            }),
+            completeMoneyAccountLink: jest.fn().mockResolvedValue(undefined),
+            readMoneyAccountApprovalAllowances: jest.fn().mockResolvedValue([
+              {
+                tokenAddress: TOKEN_ADDRESS,
+                spender: DELEGATION_CONTRACT,
+                allowance: standardAllowance,
+              },
+              {
+                tokenAddress: premium,
+                spender: DELEGATION_CONTRACT,
+                allowance: premiumAllowance,
+              },
+            ]),
+          });
+          const handle = buildLinkMessenger();
+          const controller = buildLinkController({
+            provider,
+            messenger: handle.messenger,
+          });
+          const approve = async () =>
+            controller.linkMoneyAccountCard({
+              moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
+              delegationAmountHuman: '2199023255551',
+              approveBothVaults: true,
+              fundedVault: 'premium',
+              linkedCard: true,
+            });
+          return { provider, handle, approve };
+        };
+
+        it.each([
+          ['has its standard approval', '100'],
+          ['had its standard approval revoked', '0'],
+        ])(
+          'sends only the premium approval when the card %s',
+          async (_label, standardAllowance) => {
+            const { handle, approve } = setup(standardAllowance, '0');
+
+            const approval = approve();
+            await waitFor(() => handle.addTransactionBatchCalls.length === 1);
+            handle.emitConfirmed();
+            await approval;
+
+            expect(handle.addTransactionBatchCalls).toHaveLength(1);
+            expect(handle.addTransactionBatchCalls[0][0]).toEqual(
+              expect.objectContaining({
+                requireApproval: false,
+                isGasFeeSponsored: true,
+                transactions: [
+                  expect.objectContaining({
+                    params: expect.objectContaining({ to: premium }),
+                  }),
+                ],
+              }),
+            );
+          },
+        );
+
+        it('sends nothing when premium is already approved', async () => {
+          const { provider, handle, approve } = setup('100', '100');
+
+          await approve();
+
+          expect(handle.addTransactionBatchCalls).toHaveLength(0);
+          expect(provider.completeMoneyAccountLink).toHaveBeenCalledTimes(1);
+        });
+      });
+
       it('does not complete or replay the first approval when the second fails', async () => {
         const premium = '0x0000000000000000000000000000000000000333';
         const provider = buildMockProvider({

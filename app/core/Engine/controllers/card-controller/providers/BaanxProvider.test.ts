@@ -2300,6 +2300,129 @@ describe('BaanxProvider money account link', () => {
     );
   });
 
+  describe('completeMoneyAccountLink spending order', () => {
+    const MONEY_ACCOUNT = '0x000000000000000000000000000000000000dEaD';
+    const PREMIUM = '0x2222222222222222222222222222222222222222';
+    const VEDA = delegationSettings.networks[0].tokens.veda.address;
+    const listed = (id: number, currency: string, priority: number) => ({
+      id,
+      currency,
+      priority,
+      address: currency === 'usdc' ? '0xeoa' : MONEY_ACCOUNT,
+      network: currency === 'usdc' ? 'linea' : 'monad',
+    });
+
+    const complete = async ({
+      premiumReported,
+      linkedCard,
+    }: {
+      premiumReported: boolean;
+      linkedCard: boolean;
+    }) => {
+      let isPremiumListed = premiumReported;
+      const post = jest.fn().mockImplementation(async () => {
+        isPremiumListed = true;
+      });
+      const put = jest.fn().mockResolvedValue(undefined);
+      const get = jest.fn().mockImplementation(async (path: string) => {
+        if (path.startsWith('/v1/delegation/token')) {
+          return { token: 'jwt', nonce: 'n', expiresAt: '2099-01-01' };
+        }
+        if (path === '/v1/wallet/external/priority') {
+          return [
+            listed(1, 'usdc', 1),
+            listed(2, 'veda', 2),
+            ...(isPremiumListed ? [listed(4, 'pvmusd', 3)] : []),
+          ];
+        }
+        return ['veda', ...(isPremiumListed ? ['pvmusd'] : [])].map(
+          (currency) => ({
+            address: MONEY_ACCOUNT,
+            currency,
+            balance: '0',
+            allowance: '100',
+            network: 'monad',
+          }),
+        );
+      });
+      const provider = new BaanxProvider({
+        service: { get, post, put, apiKey: 'k' } as unknown as BaanxService,
+      });
+
+      await provider.completeMoneyAccountLink(
+        {
+          moneyAccountAddress: MONEY_ACCOUNT,
+          amountHuman: '1',
+          txHash: '0xpremium',
+          signMessage: jest.fn().mockResolvedValue('0xsig'),
+          confirmedApprovals: [
+            { vault: 'standard', tokenAddress: VEDA, txHash: '' },
+            {
+              vault: 'premium',
+              tokenAddress: PREMIUM,
+              txHash: '0xpremium',
+            },
+          ],
+          context: {
+            network: 'monad',
+            currency: 'pvmusd',
+            fundedVault: 'premium',
+            ...(linkedCard ? { linkedCard } : {}),
+            approvalTokens: [
+              { currency: 'veda', tokenAddress: VEDA, vault: 'standard' },
+              { currency: 'pvmusd', tokenAddress: PREMIUM, vault: 'premium' },
+            ],
+          },
+        },
+        tokens,
+      );
+      return { post, wallets: put.mock.calls[0]?.[1]?.wallets };
+    };
+
+    it('reports only premium and puts it first on a card linked before Orange', async () => {
+      const { post, wallets } = await complete({
+        premiumReported: false,
+        linkedCard: true,
+      });
+
+      expect(post.mock.calls.map((call) => call[1].currency)).toEqual([
+        'pvmusd',
+      ]);
+      expect(wallets).toEqual([
+        { id: 4, priority: 1 },
+        { id: 2, priority: 2 },
+        { id: 1, priority: 3 },
+      ]);
+    });
+
+    it('keeps the member order of other assets when premium was already reported', async () => {
+      const { post, wallets } = await complete({
+        premiumReported: true,
+        linkedCard: true,
+      });
+
+      expect(post).not.toHaveBeenCalled();
+      expect(wallets).toEqual([
+        { id: 1, priority: 1 },
+        { id: 2, priority: 3 },
+        { id: 4, priority: 2 },
+      ]);
+    });
+
+    it('orders a premium token that a new link has just reported', async () => {
+      const { wallets } = await complete({
+        premiumReported: false,
+        linkedCard: false,
+      });
+
+      expect(wallets).toEqual([
+        { id: 1, priority: 1 },
+        { id: 2, priority: 3 },
+        { id: 4, priority: 2 },
+      ]);
+    });
+  });
+
   it('completeMoneyAccountLink posts the EVM approval', async () => {
     const post = jest.fn().mockResolvedValue(undefined);
     const provider = new BaanxProvider({
