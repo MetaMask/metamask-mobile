@@ -114,31 +114,72 @@ describe('PerpsDepositView keypad recovery & clearing', () => {
   });
 
   describe('clearAmountIfPrefilled', () => {
-    it('does nothing when amount is already 0', async () => {
-      mockAmountValueElement('0', { 'content-desc': '0' });
+    const mockAmountValueSequence = (
+      labels: { text: string; contentDesc?: string }[],
+    ): void => {
+      let callIndex = 0;
+      jest
+        .mocked(Matchers.getElementByID)
+        .mockImplementation((id: string | RegExp) => {
+          if (String(id) === TransactionPayComponentIDs.AMOUNT_VALUE) {
+            const current = labels[Math.min(callIndex, labels.length - 1)];
+            callIndex += 1;
+            return Promise.resolve({
+              textContent: jest.fn().mockResolvedValue(current.text),
+              getAttribute: jest
+                .fn()
+                .mockImplementation(async (attr: string) =>
+                  attr === 'content-desc'
+                    ? (current.contentDesc ?? current.text)
+                    : null,
+                ),
+            }) as never;
+          }
+          return Promise.resolve({ id: String(id) }) as never;
+        });
+    };
 
-      await PerpsDepositView.clearAmountIfPrefilled();
+    it.each(['0', '$0', '$0.00'])(
+      'does nothing when amount is already zero (%j)',
+      async (label) => {
+        mockAmountValueElement(label, { 'content-desc': label });
 
-      expect(Gestures.longPress).not.toHaveBeenCalled();
-      expect(Assertions.expectElementToHaveLabel).not.toHaveBeenCalled();
-    });
+        await PerpsDepositView.clearAmountIfPrefilled();
 
-    it('long-presses keypad-delete-button until amount is 0 when prefilled', async () => {
-      mockAmountValueElement('7.03', { 'content-desc': '7.03' });
+        expect(Gestures.longPress).not.toHaveBeenCalled();
+        expect(Assertions.expectElementToHaveLabel).not.toHaveBeenCalled();
+      },
+    );
+
+    it('long-presses keypad-delete-button for 1200ms until amount is zero when prefilled', async () => {
+      mockAmountValueSequence([
+        { text: '7.03', contentDesc: '7.03' },
+        { text: '0', contentDesc: '0' },
+      ]);
 
       await PerpsDepositView.clearAmountIfPrefilled(5_000);
 
       expect(Gestures.longPress).toHaveBeenCalledWith(
         expect.any(Promise),
         expect.objectContaining({
-          duration: 600,
+          duration: 1200,
           elemDescription: 'Keypad delete button (clear prefilled amount)',
         }),
       );
-      expect(Assertions.expectElementToHaveLabel).toHaveBeenCalledWith(
+      expect(Assertions.expectElementToHaveLabel).not.toHaveBeenCalled();
+    });
+
+    it('accepts $0 as a cleared amount after long-press', async () => {
+      mockAmountValueSequence([
+        { text: '7.03', contentDesc: '7.03' },
+        { text: '$0', contentDesc: '$0' },
+      ]);
+
+      await PerpsDepositView.clearAmountIfPrefilled(5_000);
+
+      expect(Gestures.longPress).toHaveBeenCalledWith(
         expect.any(Promise),
-        '0',
-        expect.objectContaining({ exact: true }),
+        expect.objectContaining({ duration: 1200 }),
       );
     });
 

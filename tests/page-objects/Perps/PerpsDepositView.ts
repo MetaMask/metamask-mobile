@@ -115,7 +115,15 @@ class PerpsDepositView {
 
   /**
    * Clears any prefilled amount (e.g. "$7.03") via long-press on the keypad
-   * delete button until the amount reads "0". No-op when already "0".
+   * delete button until the amount reads as zero. No-op when already zero.
+   *
+   * Duration must stay well above Keypad.DeleteButton's delayLongPress={500}
+   * and AppiumGestures.longPress's 1000 ms default: under Android/TestMu
+   * latency, 600 ms intermittently fires onPress (single backspace) instead of
+   * onLongPress (Keys.Initial → reset to 0).
+   *
+   * Post-clear verification uses isZeroAmountLabel (not exact "0") because
+   * AnimatedAmountDisplay / custom-amount can expose "0", "$0", or "$0.00".
    */
   async clearAmountIfPrefilled(
     timeout: number = TIMEOUT.CLEAR_AMOUNT,
@@ -128,15 +136,14 @@ class PerpsDepositView {
     await Utilities.executeWithRetry(
       async () => {
         await Gestures.longPress(this.keypadDeleteButton, {
-          duration: 600,
+          duration: 1200,
           elemDescription: 'Keypad delete button (clear prefilled amount)',
           timeout,
         });
-        await Assertions.expectElementToHaveLabel(this.amountValue, '0', {
-          description: 'Amount should be 0 after clearing prefilled value',
-          exact: true,
-          timeout: 2000,
-        });
+        await Utilities.waitUntil(
+          async () => isZeroAmountLabel(await this.readAmountLabel()),
+          { timeout: 2000, interval: 200 },
+        );
       },
       {
         timeout,
