@@ -1658,7 +1658,12 @@ const MainNavigator = () => {
       <NativeStack.Screen
         name={Routes.BROWSER.HOME}
         component={Browser}
-        options={{ ...slideFromRightNativeOptions, headerShown: false }}
+        options={{
+          ...slideFromRightNativeOptions,
+          headerShown: false,
+          // Let web content handle horizontal drags away from the screen edge.
+          fullScreenGestureEnabled: false,
+        }}
       />
       <NativeStack.Screen
         name={Routes.BROWSER.ASSET_LOADER}
