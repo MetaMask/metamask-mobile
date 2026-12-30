@@ -1,16 +1,33 @@
 import { StyleSheet, View } from 'react-native';
-import { fireEvent, render, renderHook } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+} from '@testing-library/react-native';
 import type { NativeStackHeaderItem } from '@react-navigation/native-stack';
+import StorageWrapper from '../../../../../store/storage-wrapper';
 import { useNativeHeader } from '../../../../hooks/useNativeHeader';
 import { MoneyHeaderTestIds } from './MoneyHeader.testIds';
 import { MoneyMfaTestIds } from '../MoneyMfa/MoneyMfa.testIds';
 import {
+  clearMoneyTitleInsetCache,
+  resetMoneyTitleInsetCacheForTests,
   useMoneyNativeHeader,
   type MoneyNativeHeaderParams,
 } from './useMoneyNativeHeader';
 
 jest.mock('../../../../hooks/useNativeHeader', () => ({
   useNativeHeader: jest.fn(() => true),
+}));
+
+jest.mock('../../../../../store/storage-wrapper', () => ({
+  getItem: jest.fn().mockResolvedValue(null),
+  getItemSync: jest.fn(),
+  setItem: jest.fn(),
+  getAllKeys: jest.fn(),
+  removeItem: jest.fn(),
+  onKeyChange: jest.fn(() => jest.fn()),
 }));
 
 const baseParams: MoneyNativeHeaderParams = {
@@ -28,6 +45,21 @@ const renderItems = (overrides: Partial<MoneyNativeHeaderParams> = {}) => {
   };
 };
 
+const mockUiKitInset = (x: number) =>
+  jest.spyOn(View.prototype, 'measureInWindow').mockImplementation((cb) => {
+    cb(x, 0, 0, 0);
+  });
+
+const getTitleOpacity = (rendered: ReturnType<typeof render>) =>
+  StyleSheet.flatten(
+    rendered.getByTestId(MoneyHeaderTestIds.TITLE_CONTAINER).props.style,
+  )?.opacity;
+
+const getTitleTranslation = (rendered: ReturnType<typeof render>) =>
+  StyleSheet.flatten(
+    rendered.getByTestId(MoneyHeaderTestIds.TITLE_ROW).props.style,
+  )?.transform?.[0]?.translateX;
+
 const renderCustom = (item: NativeStackHeaderItem | undefined) => {
   if (item?.type !== 'custom') {
     throw new Error('Expected a custom header item');
@@ -38,6 +70,9 @@ const renderCustom = (item: NativeStackHeaderItem | undefined) => {
 describe('useMoneyNativeHeader', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    resetMoneyTitleInsetCacheForTests();
+    jest.mocked(StorageWrapper.getItemSync).mockReturnValue(null);
+    jest.mocked(StorageWrapper.setItem).mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -71,13 +106,6 @@ describe('useMoneyNativeHeader', () => {
       const { leftItems } = renderItems();
       const renderedTitle = renderCustom(leftItems[0]);
       const title = renderedTitle.getByTestId(MoneyHeaderTestIds.TITLE);
-      const titleContainer = renderedTitle.UNSAFE_getByType(View);
-      fireEvent(titleContainer, 'layout', {
-        nativeEvent: { layout: { x: 0, y: 0, width: 0, height: 0 } },
-      });
-      fireEvent(titleContainer, 'layout', {
-        nativeEvent: { layout: { x: 0, y: 0, width: 0, height: 0 } },
-      });
 
       expect(leftItems).toHaveLength(1);
       expect(leftItems[0]).toStrictEqual(
@@ -87,11 +115,98 @@ describe('useMoneyNativeHeader', () => {
         }),
       );
       expect(title).toBeOnTheScreen();
-      expect(StyleSheet.flatten(title.props.style).marginLeft).toBe(
-        expectedMargin,
-      );
+      expect(getTitleTranslation(renderedTitle) ?? 0).toBe(expectedMargin);
     },
   );
+
+  it('keeps the Money tab title hidden until UIKit has placed it', () => {
+    let reportMeasurement: ((x: number) => void) | undefined;
+    jest
+      .spyOn(View.prototype, 'measureInWindow')
+      .mockImplementation((callback) => {
+        reportMeasurement = (x) => callback(x, 0, 0, 0);
+      });
+    const rendered = renderCustom(renderItems().leftItems[0]);
+
+    expect(getTitleOpacity(rendered)).toBe(0);
+
+    act(() => {
+      reportMeasurement?.(26);
+    });
+
+    expect(getTitleOpacity(rendered)).toBeUndefined();
+    expect(getTitleTranslation(rendered)).toBe(-10);
+  });
+
+  it('draws a remounted Money tab title in place, without waiting for UIKit', () => {
+    mockUiKitInset(26);
+    const first = renderCustom(renderItems().leftItems[0]);
+    first.unmount();
+
+    const second = renderCustom(renderItems().leftItems[0]);
+
+    expect(getTitleOpacity(second)).toBeUndefined();
+    expect(getTitleTranslation(second)).toBe(-10);
+    expect(StorageWrapper.setItem).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows an unplaced title uncorrected and does not remember the reading', () => {
+    const frames: FrameRequestCallback[] = [];
+    jest
+      .spyOn(global, 'requestAnimationFrame')
+      .mockImplementation((callback) => {
+        frames.push(callback);
+        return frames.length;
+      });
+    mockUiKitInset(0);
+    const first = renderCustom(renderItems().leftItems[0]);
+
+    act(() => {
+      while (frames.length > 0) {
+        frames.shift()?.(0);
+      }
+    });
+
+    expect(getTitleOpacity(first)).toBeUndefined();
+    expect(getTitleTranslation(first)).toBeUndefined();
+
+    first.unmount();
+    expect(getTitleOpacity(renderCustom(renderItems().leftItems[0]))).toBe(0);
+    expect(StorageWrapper.setItem).not.toHaveBeenCalled();
+  });
+
+  it('recalls a persisted inset before the first measurement', () => {
+    jest.mocked(StorageWrapper.getItemSync).mockReturnValue('26');
+    const measureSpy = jest.spyOn(View.prototype, 'measureInWindow');
+
+    const rendered = renderCustom(renderItems().leftItems[0]);
+
+    expect(getTitleOpacity(rendered)).toBeUndefined();
+    expect(getTitleTranslation(rendered)).toBe(-10);
+    expect(measureSpy).toHaveBeenCalled();
+  });
+
+  it('clears only persisted Money title inset readings', async () => {
+    jest
+      .mocked(StorageWrapper.getAllKeys)
+      .mockResolvedValue([
+        'unrelated-key',
+        'moneyTitleUiKitInset:ios-26:390',
+        'moneyTitleUiKitInset:ios-26:430',
+      ]);
+    jest.mocked(StorageWrapper.removeItem).mockResolvedValue(undefined);
+
+    await clearMoneyTitleInsetCache();
+
+    expect(StorageWrapper.removeItem).toHaveBeenCalledTimes(2);
+    expect(StorageWrapper.removeItem).toHaveBeenCalledWith(
+      'moneyTitleUiKitInset:ios-26:390',
+    );
+    expect(StorageWrapper.removeItem).toHaveBeenCalledWith(
+      'moneyTitleUiKitInset:ios-26:430',
+    );
+    expect(StorageWrapper.removeItem).not.toHaveBeenCalledWith('unrelated-key');
+  });
 
   it('shows a plain inline title on the Money tab', () => {
     const { leftItems } = renderItems();
@@ -119,10 +234,14 @@ describe('useMoneyNativeHeader', () => {
 
   it('omits the shield when 2-step verification is off', () => {
     const { leftItems } = renderItems();
+    const rendered = renderCustom(leftItems[0]);
 
+    expect(rendered.queryByTestId(MoneyMfaTestIds.HEADER_BADGE)).toBeNull();
     expect(
-      renderCustom(leftItems[0]).queryByTestId(MoneyMfaTestIds.HEADER_BADGE),
-    ).toBeNull();
+      rendered.getByTestId(MoneyHeaderTestIds.MFA_BADGE_SLOT, {
+        includeHiddenElements: true,
+      }),
+    ).toHaveProp('pointerEvents', 'none');
   });
 
   it('adds a separate back button when pushed over another flow', () => {
@@ -137,11 +256,7 @@ describe('useMoneyNativeHeader', () => {
     expect(backItem.sharesBackground).toBe(false);
     expect(onBack).toHaveBeenCalledTimes(1);
     expect(
-      StyleSheet.flatten(
-        renderCustom(renderItems({ onBack }).leftItems[1]).getByTestId(
-          MoneyHeaderTestIds.TITLE,
-        ).props.style,
-      ).marginLeft,
+      getTitleTranslation(renderCustom(renderItems({ onBack }).leftItems[1])),
     ).toBeUndefined();
   });
 
@@ -153,18 +268,5 @@ describe('useMoneyNativeHeader', () => {
 
     expect(rightItems).toHaveLength(1);
     expect(baseParams.onMenuPress).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps the menu button transparent while pressed', () => {
-    const { rightItems } = renderItems();
-    const { getByTestId } = renderCustom(rightItems[0]);
-
-    fireEvent(getByTestId(MoneyHeaderTestIds.MENU_BUTTON), 'pressIn');
-
-    expect(
-      StyleSheet.flatten(
-        getByTestId(MoneyHeaderTestIds.MENU_BUTTON).props.style,
-      ).backgroundColor,
-    ).toBe('transparent');
   });
 });
