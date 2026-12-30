@@ -27,6 +27,10 @@ export const SUMSUB_BIOMETRICS_CONSENT_URL =
 export const IDOS_TERMS_AND_CONDITIONS_URL =
   'https://www.idos.network/legal/user-agreement';
 
+/** Published biometric consent Notice, distinct from the listed Privacy Policy. */
+export const IDOS_PRIVACY_NOTICE_URL =
+  'https://www.idos.network/legal/privacy-notice';
+
 /** Socure documents linked from the Kalshi biometric consent. */
 export const SOCURE_TERMS_OF_USE_URL =
   'https://www.socure.com/docv-terms-of-use';
