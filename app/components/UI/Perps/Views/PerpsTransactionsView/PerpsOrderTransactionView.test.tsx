@@ -5,7 +5,8 @@ import {
   PERPS_CONSTANTS,
   type OrdinaryOrderType,
 } from '@metamask/perps-controller';
-import Routes from '../../../../../constants/navigation/Routes';
+import { selectSelectedInternalAccountByScope } from '../../../../../selectors/multichainAccounts/accounts';
+import { expectedWebviewNavigation } from '../../../../../util/test/expectedWebviewNavigation';
 import PerpsOrderTransactionView from './PerpsOrderTransactionView';
 import {
   usePerpsBlockExplorerUrl,
@@ -122,9 +123,7 @@ jest.mock('react-redux', () => ({
 }));
 
 jest.mock('../../../../../selectors/multichainAccounts/accounts', () => ({
-  selectSelectedInternalAccountByScope: jest.fn(() => () => ({
-    address: '0x1234567890abcdef1234567890abcdef12345678',
-  })),
+  selectSelectedInternalAccountByScope: jest.fn(),
 }));
 
 jest.mock('../../hooks', () => ({
@@ -144,6 +143,7 @@ jest.mock('../../providers/PerpsStreamManager', () => ({
 }));
 
 describe('PerpsOrderTransactionView', () => {
+  const accountByScope = jest.fn();
   const mockUsePerpsNetwork = usePerpsNetwork as jest.MockedFunction<
     typeof usePerpsNetwork
   >;
@@ -159,10 +159,16 @@ describe('PerpsOrderTransactionView', () => {
   beforeEach(() => {
     jest.clearAllMocks();
 
-    // Mock useSelector to return a function that returns the account
-    (useSelector as jest.Mock).mockImplementation(() => () => ({
+    accountByScope.mockReturnValue({
       address: '0x1234567890abcdef1234567890abcdef12345678',
-    }));
+    });
+    jest
+      .mocked(useSelector)
+      .mockImplementation((selector) =>
+        selector === selectSelectedInternalAccountByScope
+          ? accountByScope
+          : false,
+      );
 
     mockUsePerpsNetwork.mockReturnValue('mainnet');
     mockUsePerpsBlockExplorerUrl.mockReturnValue({
@@ -293,7 +299,7 @@ describe('PerpsOrderTransactionView', () => {
     expect(getByText('$0.005')).toBeTruthy();
   });
 
-  it('navigates to block explorer in browser tab when button is pressed', () => {
+  it('opens the account explorer in Webview when the button is pressed', () => {
     const mockNavigate = jest.fn();
     mockUseNavigation.mockReturnValue({
       navigate: mockNavigate,
@@ -307,12 +313,11 @@ describe('PerpsOrderTransactionView', () => {
     );
     fireEvent.press(blockExplorerButton);
 
-    expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: 'https://app.hyperliquid.xyz/explorer/address/0x1234567890abcdef1234567890abcdef12345678',
-      },
-    });
+      }),
+    );
   });
 
   it('uses testnet URL when network is testnet', () => {
@@ -331,12 +336,11 @@ describe('PerpsOrderTransactionView', () => {
     );
     fireEvent.press(blockExplorerButton);
 
-    expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: 'https://app.hyperliquid-testnet.xyz/explorer/address/0x1234567890abcdef1234567890abcdef12345678',
-      },
-    });
+      }),
+    );
   });
 
   it('does not navigate to block explorer when no selected account', () => {
@@ -346,8 +350,7 @@ describe('PerpsOrderTransactionView', () => {
       setOptions: jest.fn(),
     });
 
-    // Mock useSelector to return null for no account
-    (useSelector as jest.Mock).mockImplementationOnce(() => () => null);
+    accountByScope.mockReturnValue(undefined);
 
     const { getByTestId } = render(<PerpsOrderTransactionView />);
 
@@ -356,10 +359,8 @@ describe('PerpsOrderTransactionView', () => {
     );
     fireEvent.press(blockExplorerButton);
 
-    expect(mockNavigate).not.toHaveBeenCalledWith(
-      Routes.BROWSER_TAB_HOME,
-      expect.anything(),
-    );
+    expect(accountByScope).toHaveBeenCalledWith('eip155:1');
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('renders error message when transaction is not found', () => {

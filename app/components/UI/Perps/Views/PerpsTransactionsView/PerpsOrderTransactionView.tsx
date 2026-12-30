@@ -38,6 +38,7 @@ import { PERPS_CONSTANTS } from '@metamask/perps-controller';
 import { styleSheet } from './PerpsOrderTransactionView.styles';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { trackBlockExplorerLinkClicked } from '../../../../../util/analytics/externalLinkTracking';
+import createWebviewNavDetails from '../../../../Views/SimpleWebview/SimpleWebview.types';
 import { PerpsConnectionProvider } from '../../providers/PerpsConnectionProvider';
 import { PerpsStreamProvider } from '../../providers/PerpsStreamManager';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
@@ -89,27 +90,6 @@ const PerpsOrderTransactionViewContent: React.FC = () => {
       </ScreenView>
     );
   }
-
-  const handleViewOnBlockExplorer = () => {
-    if (!selectedInternalAccount) {
-      return;
-    }
-    const explorerUrl = getExplorerUrl(selectedInternalAccount.address);
-    if (!explorerUrl) {
-      return;
-    }
-    trackBlockExplorerLinkClicked(trackEvent, createEventBuilder, {
-      location: 'perps_transaction_details',
-      text: strings('perps.transactions.view_on_explorer'),
-      url: explorerUrl,
-    });
-    navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url: explorerUrl,
-      },
-    });
-  };
 
   const order = transaction.order;
   const orderType = order ? resolvePerpsTransactionOrderType(order) : undefined;
@@ -177,6 +157,22 @@ const PerpsOrderTransactionViewContent: React.FC = () => {
       value: feeValue,
     },
   ];
+
+  const handleViewOnBlockExplorer = () => {
+    if (!selectedInternalAccount) {
+      return;
+    }
+    const explorerUrl = getExplorerUrl(selectedInternalAccount.address);
+    if (!explorerUrl) {
+      return;
+    }
+    trackBlockExplorerLinkClicked(trackEvent, createEventBuilder, {
+      location: 'perps_transaction_details',
+      text: strings('perps.transactions.view_on_explorer'),
+      url: explorerUrl,
+    });
+    navigation.navigate(...createWebviewNavDetails({ url: explorerUrl }));
+  };
 
   return (
     <ScreenView>

@@ -2,6 +2,7 @@ import React from 'react';
 import { act, render, fireEvent, within } from '@testing-library/react-native';
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import PerpsHomeView from './PerpsHomeView';
+import { expectedWebviewNavigation } from '../../../../../util/test/expectedWebviewNavigation';
 import PerpsCompetitionBanner from '../../components/PerpsCompetitionBanner';
 import PerpsMarketBalanceActions from '../../components/PerpsMarketBalanceActions';
 import { FLOATING_HEADER_FADE_TEST_ID } from '../../../../../component-library/components-temp/HeaderGlass';
@@ -1313,13 +1314,12 @@ describe('PerpsHomeView', () => {
       fireEvent.press(getByTestId('perps-home-feedback-button'));
 
       // Assert - Should navigate to in-app browser (same pattern as Contact Support)
-      expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
+      expect(mockNavigate).toHaveBeenCalledWith(
+        ...expectedWebviewNavigation({
           url: 'https://survey.alchemer.com/s3/8649911/MetaMask-Perps-Trading-Feedback',
           title: 'perps.feedback.title',
-        },
-      });
+        }),
+      );
     });
   });
 
@@ -1350,13 +1350,12 @@ describe('PerpsHomeView', () => {
       const [open] = mockOpenSupportWithConsent.mock.calls[0];
       open(SUPPORT_CONFIG.Url);
 
-      expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
+      expect(mockNavigate).toHaveBeenCalledWith(
+        ...expectedWebviewNavigation({
           url: SUPPORT_CONFIG.Url,
           title: 'perps.support.title',
-        },
-      });
+        }),
+      );
     });
   });
 

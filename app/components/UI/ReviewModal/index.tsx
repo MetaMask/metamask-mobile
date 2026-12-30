@@ -16,6 +16,7 @@ import ReviewManager from '../../../core/ReviewManager';
 import { createStyles } from './styles';
 import { useTheme } from '../../../util/theme';
 import { useSupportConsent } from '../../hooks/useSupportConsent';
+import createWebviewNavDetails from '../../Views/SimpleWebview/SimpleWebview.types';
 
 interface HelpOption {
   label: string;
@@ -64,10 +65,7 @@ const ReviewModal = () => {
 
   const openUrl = useCallback(
     async (url: string) => {
-      navigation.navigate('Webview', {
-        screen: 'SimpleWebview',
-        params: { url },
-      });
+      navigation.navigate(...createWebviewNavDetails({ url }));
     },
     [navigation],
   );

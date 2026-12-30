@@ -2,6 +2,7 @@ import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import Routes from '../../../../constants/navigation/Routes';
+import { expectedWebviewNavigation } from '../../../../util/test/expectedWebviewNavigation';
 import {
   ActivityDetailsBlockExplorerButton,
   ActivityDetailsBridgeExplorerButtons,
@@ -46,13 +47,12 @@ describe('ActivityDetailsFooter components', () => {
 
       fireEvent.press(getByText('View on Polymarket'));
 
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: {
-          title: 'Polymarket',
+      expect(mockNavigate).toHaveBeenCalledWith(
+        ...expectedWebviewNavigation({
           url: 'https://polymarket.com/event/test-market',
-        },
-      });
+          title: 'Polymarket',
+        }),
+      );
     });
   });
 
@@ -68,10 +68,12 @@ describe('ActivityDetailsFooter components', () => {
       );
 
       fireEvent.press(getByTestId(BLOCK_EXPLORER_BUTTON));
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: { url: 'https://etherscan.io/tx/0x1', title: 'Etherscan' },
-      });
+      expect(mockNavigate).toHaveBeenCalledWith(
+        ...expectedWebviewNavigation({
+          url: 'https://etherscan.io/tx/0x1',
+          title: 'Etherscan',
+        }),
+      );
     });
 
     it('renders nothing when there is no explorer link', () => {
@@ -159,8 +161,10 @@ describe('ActivityDetailsFooter components', () => {
       expect(getByTestId(`${BLOCK_EXPLORER_BUTTON}-source`)).toBeOnTheScreen();
       fireEvent.press(getByTestId(`${BLOCK_EXPLORER_BUTTON}-dest`));
       expect(mockNavigate).toHaveBeenCalledWith(
-        Routes.WEBVIEW.MAIN,
-        expect.objectContaining({ screen: Routes.WEBVIEW.SIMPLE }),
+        ...expectedWebviewNavigation({
+          url: 'u-eip155:8453',
+          title: 't-eip155:8453',
+        }),
       );
     });
 

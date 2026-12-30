@@ -30,6 +30,7 @@ import {
 import { styleSheet } from './PerpsFundingTransactionView.styles';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { trackBlockExplorerLinkClicked } from '../../../../../util/analytics/externalLinkTracking';
+import createWebviewNavDetails from '../../../../Views/SimpleWebview/SimpleWebview.types';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
 
@@ -79,12 +80,7 @@ const PerpsFundingTransactionView: React.FC = () => {
       text: strings('perps.transactions.view_on_explorer'),
       url: explorerUrl,
     });
-    navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url: explorerUrl,
-      },
-    });
+    navigation.navigate(...createWebviewNavDetails({ url: explorerUrl }));
   };
 
   // Funding detail rows based on design

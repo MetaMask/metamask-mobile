@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { makeMutable } from 'react-native-reanimated';
+import { expectedWebviewNavigation } from '../../../../../util/test/expectedWebviewNavigation';
 import PerpsServiceInterruptionBanner, {
   buildDescriptionSegments,
   SERVICE_INTERRUPTION_BANNER_COLLAPSE_SCROLL_PX,
@@ -122,13 +123,12 @@ describe('PerpsServiceInterruptionBanner', () => {
     fireEvent.press(getByTestId(`${TEST_ID}-faq-link`));
 
     expect(SERVICE_INTERRUPTION_CONFIG.FaqUrl).toBe(PERPS_TROUBLESHOOT_URL);
-    expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: PERPS_TROUBLESHOOT_URL,
         title: strings(SERVICE_INTERRUPTION_CONFIG.FaqTitleKey),
-      },
-    });
+      }),
+    );
     expect(mockOpenSupportWithConsent).not.toHaveBeenCalled();
   });
 
@@ -154,13 +154,12 @@ describe('PerpsServiceInterruptionBanner', () => {
     const [open] = mockOpenSupportWithConsent.mock.calls[0];
     open(METAMASK_SUPPORT_URL);
 
-    expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: METAMASK_SUPPORT_URL,
         title: strings(SUPPORT_CONFIG.TitleKey),
-      },
-    });
+      }),
+    );
   });
 
   it('uses custom testID when provided', () => {

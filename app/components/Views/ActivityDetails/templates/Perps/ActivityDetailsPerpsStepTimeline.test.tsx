@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
-import Routes from '../../../../../constants/navigation/Routes';
+import { expectedWebviewNavigation } from '../../../../../util/test/expectedWebviewNavigation';
 import { useActivityBlockExplorer } from '../../hooks/useActivityBlockExplorer';
 import {
   getActivityDetailsStepIconTestId,
@@ -40,13 +40,12 @@ describe('ActivityDetailsPerpsStepTimeline', () => {
 
     fireEvent.press(getByTestId(getActivityDetailsStepTestId(0)));
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: 'https://arbiscan.io/tx/0xdeposit',
         title: 'Arbiscan',
-      },
-    });
+      }),
+    );
   });
 
   it('does not render step explorer icons when no explorer link is available', () => {
