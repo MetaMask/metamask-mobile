@@ -18,7 +18,7 @@ import { ActionType } from '../../actions/sdk';
 import * as waitUtil from '../SDKConnect/utils/wait.util';
 import { MetaMetricsEvents } from '../Analytics/MetaMetrics.events';
 import { getWalletConnectSessionId } from './wc-analytics';
-import { trackWalletConnectEvent } from '../../util/analytics/walletConnectTracking';
+import { trackRemoteConnectionEvent } from '../../util/analytics/remoteConnectionTracking';
 
 jest.mock('../AppConstants', () => ({
   WALLET_CONNECT: {
@@ -60,8 +60,8 @@ jest.mock('../NavigationService', () => ({
 
 // Stub only the emitter. getWalletConnectSessionId stays real so the
 // assertions below exercise the actual id derivation.
-jest.mock('../../util/analytics/walletConnectTracking', () => ({
-  trackWalletConnectEvent: jest.fn(),
+jest.mock('../../util/analytics/remoteConnectionTracking', () => ({
+  trackRemoteConnectionEvent: jest.fn(),
 }));
 
 jest.mock('@reown/walletkit', () => {
@@ -1254,7 +1254,7 @@ describe('WC2Manager', () => {
 
   describe('WalletConnect connection telemetry', () => {
     const PAIRING_TOPIC = 'telemetry-pairing-topic';
-    const mockTrack = trackWalletConnectEvent as jest.Mock;
+    const mockTrack = trackRemoteConnectionEvent as jest.Mock;
 
     const createProposal = (url = 'https://example.com') => ({
       id: 1,
