@@ -40,11 +40,17 @@ import useMountEffect from '../../hooks/useMountEffect';
 import { useMoneyAccountAccessRedirect } from '../../hooks/useMoneyAccountAvailability';
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import {
+  openBankWithdrawEntry,
+  selectBankWithdrawEntryVisibility,
+} from '../../../Ramp/Views/BankWithdraw/bankWithdrawEntry';
 
 type TransferAction = 'withdraw' | 'perps' | 'predict' | 'rescueSend';
 
 const MoneyTransferSheetContent = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
+  const isBankWithdrawEnabled =
+    useSelector(selectBankWithdrawEntryVisibility) === 'enabled';
   const sheetRef = useRef<BottomSheetRef>(null);
   const navigation = useNavigation<AppNavigationProp>();
   const { styles } = useStyles(styleSheet, {});
@@ -210,6 +216,18 @@ const MoneyTransferSheetContent = () => {
     startAction('rescueSend');
   }, [startAction, trackSurfaceClicked]);
 
+  const handleWithdrawToBank = useCallback(() => {
+    trackSurfaceClicked({
+      component_name:
+        COMPONENT_NAMES.MONEY_TRANSFER_MONEY_SHEET_WITHDRAW_TO_BANK,
+      redirect_target: SCREEN_NAMES.BANK_WITHDRAW,
+    });
+    // Close first: pushed over the open sheet, iOS adds a second top inset.
+    sheetRef.current?.onCloseBottomSheet(() => {
+      openBankWithdrawEntry(navigation);
+    });
+  }, [navigation, trackSurfaceClicked]);
+
   const options: MoneySheetOption[] = [
     {
       label: strings('money.transfer_sheet.withdraw_to_accounts'),
@@ -253,11 +271,12 @@ const MoneyTransferSheetContent = () => {
         ]
       : []),
     {
-      label: strings('money.transfer_sheet.withdraw_to_bank'),
+      label: strings('money.transfer_sheet.bank_withdraw'),
       icon: IconName.Bank,
       testID: MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW,
-      disabled: true,
-      comingSoon: true,
+      onPress: handleWithdrawToBank,
+      disabled: !isBankWithdrawEnabled,
+      comingSoon: !isBankWithdrawEnabled,
     },
   ];
 
