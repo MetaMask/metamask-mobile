@@ -58,6 +58,7 @@ import {
   limitAssetAmountDecimals,
   resolveTypedCloseAssetAmount,
 } from '../utils/assetAmountInput';
+import { formatPerpsFiat } from '../utils/formatUtils';
 import { matchesPerpsProvider } from '../utils/marketUtils';
 import { resolveOracleReferencePrice } from '../utils/orderUtils';
 import { toPerpsEntryAttribution } from '../utils/perpsAnalyticsAttribution';
@@ -1054,8 +1055,9 @@ export function usePerpsClosePositionForm(
   }, []);
 
   // Hide provider-level limit price required error on this UI. Surface the
-  // minimum amount error (e.g. minimum $10) and the "limit price too far"
-  // band error — both are blocking, so Close must explain why it is disabled.
+  // minimum amount error (e.g. minimum $10), the must-close-100% error for a
+  // position below that minimum, and the "limit price too far" band error.
+  // All three are blocking, so Close must explain why it is disabled.
   const filteredErrors = useMemo(() => {
     const minimumAmountErrorPrefix = strings(
       'perps.order.validation.minimum_amount',
@@ -1063,6 +1065,12 @@ export function usePerpsClosePositionForm(
         amount: '',
       },
     ).trimEnd();
+    const mustCloseFullBelowMinimumError =
+      minimumOrderAmount !== undefined
+        ? strings('perps.close_position.must_close_full_below_minimum', {
+            minimum: formatPerpsFiat(minimumOrderAmount, { symbol: false }),
+          })
+        : undefined;
     const limitPriceTooFarError = strings(
       'perps.order.limit_price_modal.limit_price_too_far',
     );
@@ -1070,9 +1078,11 @@ export function usePerpsClosePositionForm(
     return validationResult.errors.filter(
       (err) =>
         err.startsWith(minimumAmountErrorPrefix) ||
+        (mustCloseFullBelowMinimumError !== undefined &&
+          err.startsWith(mustCloseFullBelowMinimumError)) ||
         err.startsWith(limitPriceTooFarError),
     );
-  }, [validationResult.errors]);
+  }, [validationResult.errors, minimumOrderAmount]);
 
   const summaryPnl = closeEstimate.realizedPnl;
   // While the flag is off, a cross position keeps the isolated presentation,
