@@ -671,6 +671,64 @@ describe('usePerpsAdvancedChartAdapter loading lifecycle', () => {
     expect(result.current.ohlcvData).toEqual([]);
   });
 
+  it('measures conversions for 60 ticks against 1,000 candles', () => {
+    const { result } = renderAdapter();
+    let closeReads = 0;
+    const countedCandle = (time: number, close: string): TestCandle => ({
+      ...candle(time),
+      get close(): string {
+        closeReads += 1;
+        return close;
+      },
+    });
+    const candles = Array.from({ length: 1000 }, (_, index) =>
+      countedCandle(index * 3_600_000, '105'),
+    );
+    const deliver = (series: TestCandle[]): void => {
+      act(() => {
+        subscribeParams().callback({
+          symbol: SYMBOL,
+          interval: INTERVAL,
+          candles: series,
+        });
+      });
+    };
+    deliver(candles);
+    const initial = closeReads;
+    expect(initial).toBe(1000);
+    const history = candles.slice(0, -1);
+    for (let tick = 1; tick <= 60; tick += 1) {
+      deliver([
+        ...history,
+        countedCandle(candles[999].time, String(105 + tick)),
+      ]);
+    }
+    expect(result.current.realtimeBar?.close).toBe(165);
+    expect(closeReads - initial).toBe(60);
+  });
+
+  it('uses the preceding valid candle when the realtime tail is invalid', () => {
+    const { result } = renderAdapter();
+    const { callback } = subscribeParams();
+    act(() => {
+      callback({ symbol: SYMBOL, interval: INTERVAL, candles: [candle(1000)] });
+    });
+
+    act(() => {
+      callback({
+        symbol: SYMBOL,
+        interval: INTERVAL,
+        candles: [
+          candle(1000),
+          candle(2000),
+          { ...candle(3000), close: 'invalid' },
+        ],
+      });
+    });
+
+    expect(result.current.realtimeBar?.time).toBe(2000);
+  });
+
   it('emits realtimeBar when the latest candle values change', () => {
     const { result } = renderAdapter();
     const updated = { ...candle(1000), close: '106' };

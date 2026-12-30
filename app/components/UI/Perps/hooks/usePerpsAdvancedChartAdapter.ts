@@ -31,31 +31,47 @@ export const INTERVAL_MS: Partial<Record<string, number>> = {
   '1M': 30 * 24 * 60 * 60_000,
 };
 
+function convertCandle(
+  candle: CandleData['candles'][number],
+): OHLCVBar | undefined {
+  const open = Number(candle.open);
+  const high = Number(candle.high);
+  const low = Number(candle.low);
+  const close = Number(candle.close);
+  const volume = Number(candle.volume ?? 0);
+  if (
+    !Number.isFinite(open) ||
+    !Number.isFinite(high) ||
+    !Number.isFinite(low) ||
+    !Number.isFinite(close) ||
+    !Number.isFinite(volume)
+  ) {
+    return undefined;
+  }
+  return { time: candle.time, open, high, low, close, volume };
+}
+
+function findLatestValidBar(
+  candles: CandleData['candles'],
+): OHLCVBar | undefined {
+  for (let index = candles.length - 1; index >= 0; index -= 1) {
+    const bar = convertCandle(candles[index]);
+    if (bar) return bar;
+  }
+  return undefined;
+}
+
 /**
  * Converts Perps CandleData candles (string-typed OHLCV) to OHLCVBar[].
  * Drops any bar whose numeric fields are non-finite after parsing.
- * Exported for unit testing.
  */
 export function convertCandlesToOHLCVBars(
   candles: CandleData['candles'],
 ): OHLCVBar[] {
-  return candles.reduce<OHLCVBar[]>((acc, c) => {
-    const open = Number(c.open);
-    const high = Number(c.high);
-    const low = Number(c.low);
-    const close = Number(c.close);
-    const volume = Number(c.volume ?? 0);
-    if (
-      !Number.isFinite(open) ||
-      !Number.isFinite(high) ||
-      !Number.isFinite(low) ||
-      !Number.isFinite(close) ||
-      !Number.isFinite(volume)
-    ) {
-      return acc;
-    }
-    acc.push({ time: c.time, open, high, low, close, volume });
-    return acc;
+  return candles.reduce<OHLCVBar[]>((bars, candle) => {
+    const bar = convertCandle(candle);
+    if (bar) bars.push(bar);
+    return bars;
   }, []);
 }
 
@@ -214,8 +230,6 @@ export function usePerpsAdvancedChartAdapter({
         latestCandleDataRef.current = candleData;
         acceptedDeliveryRef.current = true;
 
-        const converted = convertCandlesToOHLCVBars(candleData.candles);
-
         // Clear the skeleton on the first delivery for this subscription, even if the
         // frame is empty (matches usePerpsLiveCandles). Otherwise an empty initial frame
         // leaves the loading overlay up indefinitely.
@@ -224,7 +238,18 @@ export function usePerpsAdvancedChartAdapter({
           setIsLoading(false);
         }
 
-        if (converted.length === 0) {
+        const prev = prevLastBarRef.current;
+        // History is needed to hydrate the chart; the realtime path only uses its tail.
+        let initialBars: OHLCVBar[] | undefined;
+        let lastBar: OHLCVBar | undefined;
+        if (prev) {
+          lastBar = findLatestValidBar(candleData.candles);
+        } else {
+          initialBars = convertCandlesToOHLCVBars(candleData.candles);
+          lastBar = initialBars.at(-1);
+        }
+
+        if (!lastBar) {
           setOhlcvData([]);
           setLatestBarSeriesKey(`${symbol}|${interval}`);
           prevLastBarRef.current = null;
@@ -233,21 +258,19 @@ export function usePerpsAdvancedChartAdapter({
           return;
         }
 
-        const lastBar = converted[converted.length - 1];
-        const prev = prevLastBarRef.current;
-
-        if (prev === null) {
+        if (initialBars) {
           // First data for this symbol+interval — send full dataset.
-          setOhlcvData(converted);
+          setOhlcvData(initialBars);
           shownSeriesRef.current = { symbol, seriesKey };
           setLatestBarSeriesKey(`${symbol}|${interval}`);
           // realtimeBar stays undefined; AdvancedChart uses ohlcvData for initial render.
         } else if (
-          lastBar.time !== prev.time ||
-          lastBar.close !== prev.close ||
-          lastBar.high !== prev.high ||
-          lastBar.low !== prev.low ||
-          lastBar.volume !== prev.volume
+          prev &&
+          (lastBar.time !== prev.time ||
+            lastBar.close !== prev.close ||
+            lastBar.high !== prev.high ||
+            lastBar.low !== prev.low ||
+            lastBar.volume !== prev.volume)
         ) {
           // Tick update: only the last candle changed — emit realtimeBar only.
           // Do NOT update ohlcvData; that would cause a full WebView data replacement.
