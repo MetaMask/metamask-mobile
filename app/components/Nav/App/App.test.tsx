@@ -19,14 +19,16 @@ import {
   ParamListBase,
   StackActions,
   PartialState,
+  RouteProp,
 } from '@react-navigation/native';
+import type { RootStackParamList } from '../../../core/NavigationService/types';
 import configureMockStore from 'redux-mock-store';
 import { legacy_createStore as createStore } from 'redux';
 import { Provider } from 'react-redux';
 import { mockTheme, ThemeContext } from '../../../util/theme';
 import { UIMessengerProvider } from '../../../contexts/ui-messenger';
 import { createMockUIMessenger } from '../../../util/test/mock-ui-messenger';
-import { View as MockView } from 'react-native';
+import { Text as MockText, View as MockView } from 'react-native';
 import StorageWrapper from '../../../store/storage-wrapper';
 import { internalAccount1 as mockAccount } from '../../../util/test/accountsControllerTestUtils';
 import { KeyringTypes } from '@metamask/keyring-controller';
@@ -249,7 +251,15 @@ jest.mock('../../Views/confirmations/components/confirm', () => ({
 }));
 jest.mock(
   '../../Views/confirmations/components/modals/switch-account-type-modal',
-  () => () => <MockView testID="mock-switch-account" />,
+  () =>
+    ({
+      route,
+    }: {
+      route: RouteProp<
+        RootStackParamList,
+        typeof Routes.CONFIRMATION_SWITCH_ACCOUNT_TYPE
+      >;
+    }) => <MockText>{route.params?.address}</MockText>,
 );
 jest.mock(
   '../../Views/confirmations/components/modals/pay-with-modal/pay-with-modal',
@@ -2108,16 +2118,22 @@ describe('App', () => {
       });
     });
 
-    it('renders the ConfirmationSwitchAccountType screen', async () => {
+    it('passes the AppFlow address directly to the switch account modal', async () => {
+      const address = mockAccount.address;
       const routeState = {
         index: 0,
-        routes: [{ name: Routes.CONFIRMATION_SWITCH_ACCOUNT_TYPE }],
+        routes: [
+          {
+            name: Routes.CONFIRMATION_SWITCH_ACCOUNT_TYPE,
+            params: { address },
+          },
+        ],
       };
 
-      const { getByTestId } = renderAppAtRoute(routeState);
+      const { getByText } = renderAppAtRoute(routeState);
 
       await waitFor(() => {
-        expect(getByTestId('mock-switch-account')).toBeTruthy();
+        expect(getByText(address)).toBeOnTheScreen();
       });
     });
 

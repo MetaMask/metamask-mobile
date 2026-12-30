@@ -207,6 +207,25 @@ describe('Switch Account Type Modal', () => {
       // Should not render the normal content
       expect(queryByTestId('network-data-loader')).toBeNull();
     });
+
+    it('displays fallback when the route address is not a valid hex address', () => {
+      mockRouteAddress = 'not-a-hex-address';
+      jest.spyOn(Networks7702, 'useEIP7702Networks').mockReturnValue({
+        pending: false,
+        network7702List: [],
+        networkSupporting7702Present: false,
+      });
+
+      const { getByTestId, getByText, queryByTestId } = renderWithProvider(
+        <SwitchAccountTypeModal />,
+        { state: MOCK_STATE },
+      );
+
+      // Should render fallback UI instead of rendering an invalid address
+      expect(getByTestId('no-address-fallback')).toBeOnTheScreen();
+      expect(getByText('No account selected')).toBeOnTheScreen();
+      expect(queryByTestId('network-data-loader')).toBeNull();
+    });
   });
 
   describe('navigation', () => {
