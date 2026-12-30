@@ -6,24 +6,29 @@
  * Docs - https://docs.expo.dev/versions/latest/sdk/fingerprint/#fingerprintconfigjs
  */
 
-// This config runs in a Node build environment (not in the React Native
-// bundle), so importing a Node.js builtin is safe here. `child_process` is
-// required to invoke the `expo-modules-autolinking` CLI synchronously — the
-// config is loaded via CommonJS `require` with no top-level `await`, so the
-// CLI's async programmatic API can't be used in its place.
-// eslint-disable-next-line import-x/no-nodejs-modules
+// Expo loads this CommonJS config synchronously in Node. These builtins run
+// the autolinking CLI and resolve patch paths from the Yarn lockfile.
+/* eslint-disable import-x/no-nodejs-modules */
 const { execSync } = require('node:child_process');
-const { readdirSync, readFileSync } = process.getBuiltinModule('fs');
-const { posix } = process.getBuiltinModule('path');
-const { load } = require('js-yaml');
+const { readdirSync, readFileSync } = require('node:fs');
+const { posix } = require('node:path');
+/* eslint-enable import-x/no-nodejs-modules */
 
 const PATCHES_DIRECTORY = '.yarn/patches';
 const PATCH_SOURCE_REASON = 'Detect native dependency patch changes.';
 
+// These packages shape the native build independently of autolinking.
+const ALWAYS_NATIVE_PACKAGES = [
+  'react-native',
+  '@react-native/gradle-plugin',
+  '@react-native/codegen',
+  'expo-modules-autolinking',
+  'expo-modules-core',
+];
+
 /**
- * Returns package names backed by native code. Expo resolution supplies Expo
- * modules, React Native resolution supplies community libraries, and React
- * Native core is included directly as a native build dependency.
+ * Combines native build dependencies with Expo modules and React Native
+ * libraries discovered on iOS and Android.
  *
  * Falls back to `null` when discovery is unavailable so callers can hash every
  * dependency source conservatively.
@@ -54,7 +59,7 @@ function getNativePackageNames() {
     );
 
     return new Set([
-      'react-native',
+      ...ALWAYS_NATIVE_PACKAGES,
       ...expoResolutions.flatMap(({ modules }) =>
         modules.map(({ packageName }) => packageName),
       ),
@@ -78,6 +83,8 @@ const nativePackages = getNativePackageNames();
  * @returns {Map<string, boolean>}
  */
 function getNativeStatusByPatchPath(packageNames) {
+  // Keep parser load failures inside the patch-directory fallback.
+  const { load } = require('js-yaml');
   const lockfile = load(readFileSync('yarn.lock', 'utf8'));
   const patchStatusByPath = new Map();
 

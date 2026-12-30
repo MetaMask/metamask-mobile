@@ -4,6 +4,7 @@ import {
   type NormalizedOptions,
   SourceSkips,
 } from '@expo/fingerprint';
+import { loadConfigAsync } from '@expo/fingerprint/build/Config';
 import { createFingerprintFromSourcesAsync } from '@expo/fingerprint/build/hash/Hash';
 import {
   mkdir,
@@ -26,6 +27,11 @@ const workspaceRoot = process.cwd();
 const fixturesRoot = path.join(workspaceRoot, 'temp');
 const patchesDirectory = '.yarn/patches';
 const patchSourceReason = 'Detect native dependency patch changes.';
+const patchDirectorySource: HashSource = {
+  type: 'dir',
+  filePath: patchesDirectory,
+  reasons: [patchSourceReason],
+};
 
 const nativePatchesByPackage = {
   '@acme/native-file-module': [
@@ -41,6 +47,14 @@ const nativePatchesByPackage = {
     '.yarn/patches/react-native-aes-crypto-forked-https-9ebec3d485.patch',
   ],
   'react-native': ['.yarn/patches/react-native-npm-0.86.3-2292697f2f.patch'],
+  '@react-native/gradle-plugin': [
+    '.yarn/patches/@react-native-gradle-plugin-npm-0.86.3.patch',
+  ],
+  '@react-native/codegen': ['.yarn/patches/@react-native-codegen-npm-0.86.3.patch'],
+  'expo-modules-autolinking': [
+    '.yarn/patches/expo-modules-autolinking-npm-57.0.18.patch',
+  ],
+  'expo-modules-core': ['.yarn/patches/expo-modules-core-npm-57.0.18.patch'],
   '@rive-app/react-native': [
     '.yarn/patches/@rive-app-react-native-git+https-b7e4a91c02.patch',
   ],
@@ -365,8 +379,10 @@ const loadFingerprintConfig = async (
   process.chdir(fixtureRoot);
 
   try {
-    const loadedConfig = await import('../fingerprint.config');
-    const config = (loadedConfig.default ?? loadedConfig) as Config;
+    const config = await loadConfigAsync(workspaceRoot);
+    if (!config) {
+      throw new Error('Expected Expo to locate fingerprint.config.js');
+    }
 
     return {
       config,
@@ -388,13 +404,11 @@ const getPatchSources = (config: Config): HashSource[] =>
 const createPatchFingerprint = async (config: Config): Promise<string> => {
   const options: NormalizedOptions = {
     concurrentIoLimit: 4,
-    configPluginSourceType: 'package',
     enableReactImportsPatcher: false,
     fileHookTransform: config.fileHookTransform,
     hashAlgorithm: 'sha1',
     ignoreDirMatchObjects: [],
     ignorePathMatchObjects: [],
-    nativeModuleSourceType: 'package',
     platforms: [],
     sourceSkips: SourceSkips.None,
     useCNGForPlatforms: { android: false, ios: false },
@@ -436,7 +450,7 @@ describe('fingerprint config', () => {
     expect(config.concurrentIoLimit).toBeGreaterThan(0);
   });
 
-  it('discovers Expo modules and React Native libraries', async () => {
+  it('includes patches for autolinked libraries and native build tools', async () => {
     const { commands, config } = await loadFingerprintConfig();
 
     const patchSources = getPatchSources(config);
@@ -560,13 +574,7 @@ describe('fingerprint config', () => {
   it('falls back to a single dir source for .yarn/patches when native package discovery fails', async () => {
     const { config } = await loadFingerprintConfig(false);
 
-    expect(getPatchSources(config)).toEqual([
-      {
-        type: 'dir',
-        filePath: patchesDirectory,
-        reasons: [patchSourceReason],
-      },
-    ]);
+    expect(getPatchSources(config)).toEqual([patchDirectorySource]);
   });
 
   it('changes the fingerprint when a patch is edited without native package discovery', async () => {
@@ -580,18 +588,39 @@ describe('fingerprint config', () => {
     expect(updatedFingerprint).not.toBe(originalFingerprint);
   });
 
+  it('keeps the Expo config and tracks the patch directory when loading js-yaml throws', async () => {
+    jest.doMock('js-yaml', () => {
+      throw new Error('Failed to load js-yaml');
+    });
+
+    try {
+      const { config } = await loadFingerprintConfig();
+      const directories = config.extraSources
+        ?.filter((source) => source.type === 'dir')
+        .map(({ filePath }) => filePath);
+
+      expect(getPatchSources(config)).toEqual([patchDirectorySource]);
+      expect(directories).toEqual(
+        expect.arrayContaining([
+          '.github/workflows',
+          '.github/scripts',
+          './scripts/inpage-bridge',
+        ]),
+      );
+      expect(config.ignorePaths).toContain('.gitignore');
+      expect(typeof config.fileHookTransform).toBe('function');
+      expect(config.concurrentIoLimit).toBe(4);
+    } finally {
+      jest.dontMock('js-yaml');
+    }
+  });
+
   it('hashes every patch when the lockfile cannot be read', async () => {
     await unlink(toFixturePath('yarn.lock'));
 
     const { config } = await loadFingerprintConfig();
 
-    expect(getPatchSources(config)).toEqual([
-      {
-        type: 'dir',
-        filePath: patchesDirectory,
-        reasons: [patchSourceReason],
-      },
-    ]);
+    expect(getPatchSources(config)).toEqual([patchDirectorySource]);
   });
 
   it('hashes a patch when the lockfile cannot identify its package', async () => {
