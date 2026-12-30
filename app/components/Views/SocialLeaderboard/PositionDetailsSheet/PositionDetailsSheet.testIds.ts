@@ -13,9 +13,6 @@ export const PositionDetailsSheetSelectorsIDs = {
   PRICE: 'position-details-sheet-price',
   DAILY_CHANGE: 'position-details-sheet-daily-change',
   CHART_CONTROLS: 'position-details-sheet-chart-controls',
-  CHART_PERIODS: 'position-details-sheet-chart-periods',
-  chartPeriod: (period: string) =>
-    `position-details-sheet-chart-period-${period}`,
   VALUE_TOGGLE: 'position-details-sheet-value-toggle',
   VALUE_TOGGLE_PRICE: 'position-details-sheet-value-toggle-price',
   VALUE_TOGGLE_MARKET_CAP: 'position-details-sheet-value-toggle-market-cap',

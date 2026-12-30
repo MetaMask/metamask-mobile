@@ -331,8 +331,6 @@ const buildSheetData = (
   currentPrice: 120,
   dailyChangePercent: 3.49,
   marketCap: undefined,
-  chartPeriod: '1D',
-  setChartPeriod: jest.fn(),
   summaryTitle: '2 PEPE',
   summaryTagLabel: undefined,
   summarySubtitle: '2 hr ago',
@@ -576,19 +574,6 @@ describe('PositionDetailsSheet', () => {
 
     expect(marketCapToggle).toHaveTextContent('MC');
     expect(marketCapToggle.props.accessibilityLabel).toBe('Market cap');
-  });
-
-  it('changes the chart period from the range control', () => {
-    const setChartPeriod = jest.fn();
-    mockSheetData = buildSheetData({ setChartPeriod });
-
-    render(<PositionDetailsSheet />);
-
-    fireEvent.press(
-      screen.getByTestId(PositionDetailsSheetSelectorsIDs.chartPeriod('1W')),
-    );
-
-    expect(setChartPeriod).toHaveBeenCalledWith('1W');
   });
 
   it('scrubs the headline in the selected price or market cap format', () => {

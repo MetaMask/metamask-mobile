@@ -171,6 +171,7 @@ const PositionSheetChart = ({
           height,
           insetTop: CHART_INSET_TOP,
           insetBottom: CHART_INSET_BOTTOM,
+          insetLeft: MARKER_RING_SIZE / 2,
           insetRight: axisInset,
         },
       }),

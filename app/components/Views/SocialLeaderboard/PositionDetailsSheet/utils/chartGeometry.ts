@@ -9,6 +9,8 @@ export interface ChartFrame {
   /** Vertical breathing room so the line and pills never touch the edges. */
   insetTop: number;
   insetBottom: number;
+  /** Room kept free on the left, e.g. so a marker at index 0 isn't clipped. Defaults to 0. */
+  insetLeft?: number;
   /** Room kept free on the right, e.g. for price labels. Defaults to 0. */
   insetRight?: number;
 }
@@ -60,7 +62,9 @@ export function buildChartScale({
   frame: ChartFrame;
 }): ChartScale | null {
   const count = values.length;
-  const plotWidth = frame.width - (frame.insetRight ?? 0);
+  const insetLeft = frame.insetLeft ?? 0;
+  const insetRight = frame.insetRight ?? 0;
+  const plotWidth = frame.width - insetLeft - insetRight;
   if (count < 2 || plotWidth <= 0 || frame.height <= 0) return null;
 
   const domain = buildValueDomain(values, extraValues);
@@ -71,11 +75,11 @@ export function buildChartScale({
   const lastIndex = count - 1;
 
   return {
-    toX: (index) => (index / lastIndex) * plotWidth,
+    toX: (index) => insetLeft + (index / lastIndex) * plotWidth,
     toY: (value) =>
       frame.insetTop + (1 - (value - min) / (max - min)) * plotHeight,
     indexAtX: (x) => {
-      const clamped = Math.min(Math.max(x, 0), plotWidth);
+      const clamped = Math.min(Math.max(x - insetLeft, 0), plotWidth);
       return Math.round((clamped / plotWidth) * lastIndex);
     },
   };
