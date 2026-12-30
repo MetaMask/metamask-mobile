@@ -5,6 +5,7 @@ const loadGetBetaSupportUrl = (isBetaBuild: boolean) => {
   jest.isolateModules(() => {
     jest.doMock('../environment', () => ({ isBetaBuild }));
     ({ getBetaSupportUrl } = jest.requireActual('./betaSupportUrl'));
+    getBetaSupportUrl();
   });
   return getBetaSupportUrl;
 };
