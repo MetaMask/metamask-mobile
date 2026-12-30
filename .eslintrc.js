@@ -14,6 +14,22 @@ const {
   predictBoundaryZones,
 } = require('./scripts/eslint-predict-boundary-zones');
 
+const socialBoundaryZones = [
+  {
+    // Match siblings of Social at each level, leaving its own imports alone.
+    target: ['!(app){,/**}', 'app/!(core){,/**}', 'app/core/!(Social){,/**}'],
+    from: 'app/core/Social',
+    except: ['./index.ts', './testUtils/index.ts'],
+    message: 'Import from #app/core/Social instead of its internal modules.',
+  },
+  {
+    target: ['app/**/!(*.test.*|*.spec.*|*.mock.*)', 'index.js'],
+    from: 'app/core/Social/testUtils/index.ts',
+    message: '#app/core/Social/testUtils is for tests only.',
+  },
+];
+const appBoundaryZones = [...predictBoundaryZones, ...socialBoundaryZones];
+
 // Existing BN.js migration zone, kept in a named const so it can be
 // re-declared by the route-isolation overrides below without duplicating
 // the message text.
@@ -888,11 +904,10 @@ module.exports = {
         // rule, so allow-listed files remain exempt.
         //
         // ESLint replaces this rule per override instead of merging it, so
-        // every override that sets it must spread `predictBoundaryZones`
-        // (scripts/eslint-predict-boundary-zones.test.ts checks that).
+        // every override that sets it must retain `appBoundaryZones`.
         'import-x/no-restricted-paths': [
           'error',
-          { zones: [utilNumberDeprecationZone, ...predictBoundaryZones] },
+          { zones: [utilNumberDeprecationZone, ...appBoundaryZones] },
         ],
       },
     },
@@ -942,7 +957,7 @@ module.exports = {
             zones: [
               utilNumberDeprecationZone,
               ...routeIsolationZones,
-              ...predictBoundaryZones,
+              ...appBoundaryZones,
             ],
           },
         ],
@@ -954,30 +969,25 @@ module.exports = {
       // those files complete their BigInt migration; route isolation must
       // still apply so new cross-route imports added to a burn-down file
       // are caught. Route-isolation zones target only `Views/<route>`
-      // paths, so they are a no-op for non-Views burn-down files; the
-      // Predict boundary zones apply to every burn-down file.
+      // paths, so they are a no-op for non-Views burn-down files.
       files: utilNumberImportBurndownFiles,
       rules: {
         'import-x/no-restricted-paths': [
           'error',
-          { zones: [...routeIsolationZones, ...predictBoundaryZones] },
+          { zones: [...routeIsolationZones, ...appBoundaryZones] },
         ],
       },
     },
     {
       // The default import-fence override excludes these trees (for
       // expo-haptics and the legacy number utils), which also drops its
-      // `import-x/no-restricted-paths` zones. Give them the Predict boundary
-      // so no file under `app/` falls outside it.
+      // `import-x/no-restricted-paths` zones. Keep both module boundaries.
       files: [
         'app/util/haptics/**/*.{ts,tsx,js,jsx}',
         'app/util/number/**/*.{ts,tsx,js,jsx}',
       ],
       rules: {
-        'import-x/no-restricted-paths': [
-          'error',
-          { zones: predictBoundaryZones },
-        ],
+        'import-x/no-restricted-paths': ['error', { zones: appBoundaryZones }],
       },
     },
   ],
@@ -1011,6 +1021,7 @@ module.exports = {
   },
 
   rules: {
+    'import-x/no-restricted-paths': ['error', { zones: socialBoundaryZones }],
     // Set to error once all warnings reported by React Compiler are resolved
     'react-compiler/react-compiler': 'warn',
     'no-catch-shadow': 'off',
