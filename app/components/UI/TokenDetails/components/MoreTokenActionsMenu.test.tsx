@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { userEvent, waitFor } from '@testing-library/react-native';
 import MoreTokenActionsMenu, {
@@ -482,13 +483,12 @@ describe('MoreTokenActionsMenu', () => {
       await userEvent.press(getByTestId('more-actions-view-explorer'));
 
       await waitFor(() => {
-        expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-          screen: 'SimpleWebview',
-          params: {
+        expect(mockNavigate).toHaveBeenCalledWith(
+          ...expectedWebviewNavigation({
             url: 'https://etherscan.io/token/0x123',
             title: 'Etherscan',
-          },
-        });
+          }),
+        );
       });
 
       expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME);

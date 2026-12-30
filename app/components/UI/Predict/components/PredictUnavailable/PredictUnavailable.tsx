@@ -18,6 +18,7 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { InteractionManager, TouchableOpacity } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
+import createWebviewNavDetails from '../../../../Views/SimpleWebview/SimpleWebview.types';
 import { strings } from '../../../../../../locales/i18n';
 
 // Internal dependencies.
@@ -81,6 +82,17 @@ const PredictUnavailable = forwardRef<
     closeSheet();
   };
 
+  const handlePolymarketTermsPress = useCallback(() => {
+    InteractionManager.runAfterInteractions(() => {
+      navigation.navigate(
+        ...createWebviewNavDetails({
+          url: 'https://polymarket.com/tos',
+          title: strings('predict.unavailable.webview_title'),
+        }),
+      );
+    });
+  }, [navigation]);
+
   const handleGotItPress = () => {
     handleClose();
   };
@@ -90,18 +102,6 @@ const PredictUnavailable = forwardRef<
       selectVenue('kalshi');
     });
   }, [closeSheet, selectVenue]);
-
-  const handlePolymarketTermsPress = useCallback(() => {
-    InteractionManager.runAfterInteractions(() => {
-      navigation.navigate('Webview', {
-        screen: 'SimpleWebview',
-        params: {
-          url: 'https://polymarket.com/tos',
-          title: strings('predict.unavailable.webview_title'),
-        },
-      });
-    });
-  }, [navigation]);
 
   useImperativeHandle(
     ref,

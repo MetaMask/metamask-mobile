@@ -1,3 +1,4 @@
+import { createWebviewNavDetails } from '../../../../../util/navigation/webviewNavigation';
 import React, {
   useState,
   useEffect,
@@ -267,13 +268,12 @@ const AddCustomToken = ({
   }, []);
 
   const navigateToSecurityTips = useCallback(() => {
-    navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    navigation.navigate(
+      ...createWebviewNavDetails({
         url: AppConstants.URLS.SECURITY,
         title: strings('add_asset.banners.custom_security_tips'),
-      },
-    });
+      }),
+    );
   }, [navigation]);
 
   const addToken = useCallback(async (): Promise<void> => {
@@ -568,13 +568,12 @@ const AddCustomToken = ({
                     ImportTokenViewSelectorsIDs.PRECISION_WARNING_EXPLORER_LINK
                   }
                   onPress={() => {
-                    navigation.navigate('Webview', {
-                      screen: 'SimpleWebview',
-                      params: {
+                    navigation.navigate(
+                      ...createWebviewNavDetails({
                         url: explorerUrl ?? undefined,
                         title: explorerTitle ?? undefined,
-                      },
-                    });
+                      }),
+                    );
                   }}
                 >
                   {explorerTitle}{' '}

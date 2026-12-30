@@ -1,6 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
 import { InteractionManager } from 'react-native';
+import { expectedWebviewNavigation } from '../../../../../util/test/expectedWebviewNavigation';
 import PredictUnavailable, {
   PredictUnavailableRef,
 } from './PredictUnavailable';
@@ -38,7 +39,7 @@ jest.mock('../../../PredictNext/venueSelection', () => ({
 }));
 
 jest.mock('../../../../../../locales/i18n', () => ({
-  strings: jest.fn((key: string) => {
+  strings: (key: string) => {
     const mockStrings: Record<string, string> = {
       'predict.unavailable.title': 'Unavailable in your region',
       'predict.unavailable.description':
@@ -48,7 +49,7 @@ jest.mock('../../../../../../locales/i18n', () => ({
       'predict.unavailable.button': 'Got it',
     };
     return mockStrings[key] || key;
-  }),
+  },
 }));
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -220,7 +221,7 @@ describe('PredictUnavailable', () => {
       expect(mockOnDismiss).toHaveBeenCalledTimes(1);
     });
 
-    it('navigates to Polymarket terms webview when terms link is pressed', () => {
+    it('queues one Polymarket Webview per press while the sheet stays open', () => {
       const ref = React.createRef<PredictUnavailableRef>();
 
       render(<PredictUnavailable ref={ref} onDismiss={mockOnDismiss} />);
@@ -228,21 +229,21 @@ describe('PredictUnavailable', () => {
         ref.current?.onOpenBottomSheet();
       });
 
-      fireEvent.press(screen.getByTestId('polymarket-terms-link'));
+      const link = screen.getByTestId('polymarket-terms-link');
+      fireEvent.press(link);
+      fireEvent.press(link);
+      expect(mockNavigate).not.toHaveBeenCalled();
+
       act(() => {
         runAfterInteractionsCallbacks.forEach((callback) => callback());
       });
 
-      expect(mockNavigate).toHaveBeenCalledTimes(1);
-      expect(mockNavigate).toHaveBeenCalledWith(
-        'Webview',
-        expect.objectContaining({
-          screen: 'SimpleWebview',
-          params: expect.objectContaining({
-            url: 'https://polymarket.com/tos',
-          }),
-        }),
-      );
+      const terms = expectedWebviewNavigation({
+        url: 'https://polymarket.com/tos',
+        title: 'Polymarket Terms',
+      });
+      expect(mockNavigate.mock.calls).toEqual([terms, terms]);
+      expect(mockOnDismiss).not.toHaveBeenCalled();
     });
   });
 

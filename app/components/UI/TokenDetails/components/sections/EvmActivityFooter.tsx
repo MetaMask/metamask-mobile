@@ -11,6 +11,7 @@ import { trackBlockExplorerLinkClicked } from '../../../../../util/analytics/ext
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { strings } from '../../../../../../locales/i18n';
 import TransactionsFooter from '../../../Transactions/TransactionsFooter';
+import createWebviewNavDetails from '../../../../Views/SimpleWebview/SimpleWebview.types';
 
 interface EvmActivityFooterProps {
   chainId: Hex | undefined;
@@ -57,10 +58,7 @@ export default function EvmActivityFooter({
             url,
           },
         );
-        navigation.navigate('Webview', {
-          screen: 'SimpleWebview',
-          params: { url, title },
-        });
+        navigation.navigate(...createWebviewNavDetails({ url, title }));
       }}
     />
   );

@@ -1,6 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
 import { InteractionManager } from 'react-native';
+import { expectedWebviewNavigation } from '../../../../../util/test/expectedWebviewNavigation';
 import RwaUnavailableBottomSheet, {
   RwaUnavailableBottomSheetRef,
 } from './RwaUnavailableBottomSheet';
@@ -156,7 +157,7 @@ describe('RwaUnavailableBottomSheet', () => {
     expect(screen.getByText('Got it')).toBeOnTheScreen();
   });
 
-  it('navigates to the Ondo eligibility webview when the link is pressed', () => {
+  it('queues one Ondo Webview per press while the sheet stays open', () => {
     const ref = React.createRef<RwaUnavailableBottomSheetRef>();
     render(<RwaUnavailableBottomSheet ref={ref} onDismiss={mockOnDismiss} />);
 
@@ -164,22 +165,21 @@ describe('RwaUnavailableBottomSheet', () => {
       ref.current?.onOpenBottomSheet();
     });
 
-    fireEvent.press(
-      screen.getByTestId('rwa-unavailable-ondo-eligibility-link'),
-    );
+    const link = screen.getByTestId('rwa-unavailable-ondo-eligibility-link');
+    fireEvent.press(link);
+    fireEvent.press(link);
+    expect(mockNavigate).not.toHaveBeenCalled();
+
     act(() => {
       runAfterInteractionsCallbacks.forEach((cb) => cb());
     });
 
-    expect(mockNavigate).toHaveBeenCalledWith(
-      'Webview',
-      expect.objectContaining({
-        screen: 'SimpleWebview',
-        params: expect.objectContaining({
-          url: 'https://docs.ondo.finance/ondo-global-markets/eligibility',
-        }),
-      }),
-    );
+    const eligibility = expectedWebviewNavigation({
+      url: 'https://docs.ondo.finance/ondo-global-markets/eligibility',
+      title: 'See Ondo eligibility requirements',
+    });
+    expect(mockNavigate.mock.calls).toEqual([eligibility, eligibility]);
+    expect(mockOnDismiss).not.toHaveBeenCalled();
   });
 
   it('calls onDismiss when "Got it" is pressed', () => {
