@@ -49,18 +49,14 @@ import PerpsBalanceBottomSheet from '../../components/PerpsBalanceBottomSheet';
 import { CandlePeriodBottomSheet } from '../../../Charts/CandlePeriodSelector';
 import PerpsProMarketStatsBar from '../../components/PerpsProMarketStatsBar';
 import { useMinimumOrderAmount, usePerpsMarketData } from '../../hooks';
-import { usePerpsLiveAccount } from '../../hooks/stream';
 import { usePerpsChartInteractions } from '../../hooks/usePerpsChartInteractions';
 import { usePerpsCrossMarginSummary } from '../../hooks/usePerpsCrossMarginSummary';
 import { usePerpsCrossMarginTierTracking } from '../../hooks/usePerpsCrossMarginTierTracking';
 import { getCrossMarginRatioAlert } from '../../utils/crossMarginSummary';
 import { getCrossMarginSummaryProperties } from '../../utils/crossMarginAnalytics';
 import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
-import {
-  type PerpsMarketDetailSectionState,
-  usePerpsMarketDetailSession,
-} from '../../hooks/usePerpsMarketDetailSession';
-import { usePerpsMarketDetailLiveMeasurement } from '../../hooks/usePerpsMarketDetailLiveMeasurement';
+import { type PerpsMarketDetailSectionState } from '../../hooks/usePerpsMarketDetailSession';
+import { PerpsProMarketDetailMeasurement } from '../../components/PerpsMarketChartPrice/PerpsMarketDetailMeasurement';
 import { usePerpsMarketRoute } from '../../hooks/usePerpsMarketRoute';
 import { usePerpsMarketHeaderActions } from '../../hooks/usePerpsMarketHeaderActions';
 import type { PerpsOrderPriceField } from '../../hooks/usePerpsOrderForm';
@@ -68,7 +64,7 @@ import { usePerpsProOrderBookExpanded } from '../../hooks/usePerpsProOrderBookEx
 import { usePerpsProOrderBookPosition } from '../../hooks/usePerpsProOrderBookPosition';
 import { usePerpsRecordMarketViewed } from '../../hooks/usePerpsRecordMarketViewed';
 import { usePerpsMarketContext } from '../../hooks/usePerpsMarketContext';
-import { usePerpsSyncedChartPrice } from '../../hooks/usePerpsSyncedChartPrice';
+import { PerpsMarketChartPriceProvider } from '../../components/PerpsMarketChartPrice';
 import {
   PerpsOrderProvider,
   usePerpsOrderContext,
@@ -269,14 +265,6 @@ const resolveProMarketSectionState = (
   return isLoading ? 'loading' : 'empty';
 };
 
-const resolveProAccountSectionState = (
-  isLoading: boolean,
-  hasAccount: boolean,
-): PerpsMarketDetailSectionState => {
-  if (isLoading) return 'loading';
-  return hasAccount ? 'content' : 'empty';
-};
-
 const resolveProMarketSource = (
   hasRouteMarket: boolean,
   hasEnrichedMarket: boolean,
@@ -449,26 +437,6 @@ const PerpsProMarketView = ({
   const marketSectionContextKey = `${currentMarketIdentityKey}|${marketContextKey}`;
   const userSectionContextKey = `${marketContextKey}|${selectedAddress ?? ''}`;
 
-  // Same parent-owned merge as Lite: last candle close, overridden by the
-  // Advanced Chart latest-bar close while that chart is reporting. The live
-  // price fills in until the first candle arrives.
-  const {
-    syncedChartCurrentPrice,
-    setAdvancedChartCurrentPrice,
-    priceDeliveryRevision,
-  } = usePerpsSyncedChartPrice({
-    symbol: market?.symbol || '',
-    interval: selectedCandlePeriod,
-    marketContextKey: marketSectionContextKey,
-    isMarketContextReady,
-    providerId: market?.providerId,
-    useLiveFallback: true,
-  });
-  const {
-    account,
-    isInitialLoading: isLoadingAccount,
-    deliveryRevision: accountDeliveryRevision = 0,
-  } = usePerpsLiveAccount();
   const {
     tone: crossMarginTone,
     accountRatio: crossMarginRatio,
@@ -579,57 +547,23 @@ const PerpsProMarketView = ({
     Boolean(marketsError),
     areMarketsLoading || !haveMarketsResolved,
   );
-  const priceSectionState: PerpsMarketDetailSectionState =
-    isMarketContextReady && syncedChartCurrentPrice > 0 ? 'content' : 'loading';
-  const accountSectionState = resolveProAccountSectionState(
-    !isMarketContextReady || !isUserContextReady || isLoadingAccount,
-    Boolean(account),
-  );
   const {
     onChartResolved: handleChartResolvedStateChange,
     onOrderBookResolved: handleOrderBookResolvedStateChange,
     onPositionsOrdersResolved: handlePositionsOrdersResolvedStateChange,
     onStatsResolved: handleStatsResolvedStateChange,
     sections: detailSections,
-    statsState: statsSectionState,
     positionsOrdersDeliveryRevisions,
   } = usePerpsProSectionReadiness({
-    accountState: accountSectionState,
+    accountState: 'loading',
     chartContextKey,
     currentSymbol,
     isOrderBookCollapsed,
     isUserContextReady,
     marketContextKey: marketSectionContextKey,
     marketState: marketSectionState,
-    priceState: priceSectionState,
+    priceState: 'loading',
     userContextKey: userSectionContextKey,
-  });
-  const detailSession = usePerpsMarketDetailSession({
-    mode: 'pro',
-    symbol: currentSymbol,
-    deliveryRevisions: {
-      account: accountDeliveryRevision,
-      chart: chartDeliveryRevision,
-      price: priceDeliveryRevision,
-      orders: positionsOrdersDeliveryRevisions?.orders ?? 0,
-      positions: positionsOrdersDeliveryRevisions?.positions ?? 0,
-    },
-    configuredChartLibrary,
-    renderedChartLibrary: effectiveChartLibrary,
-    marketSource: resolveProMarketSource(!needsCatalog, isCatalogMatch),
-    surfaceTrigger: generationTrigger,
-    entrySource: source,
-    sections: detailSections,
-  });
-
-  usePerpsMarketDetailLiveMeasurement({
-    detailMode: 'pro',
-    detailSession,
-    marketSectionState,
-    priceSectionState,
-    statsSectionState,
-    accountSectionState,
-    totalBalance: account?.totalBalance,
   });
 
   const {
@@ -674,7 +608,7 @@ const PerpsProMarketView = ({
     return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
   })();
 
-  return (
+  const content = (
     <View
       style={styles.container}
       testID={PerpsProMarketViewSelectorsIDs.CONTAINER}
@@ -705,7 +639,6 @@ const PerpsProMarketView = ({
           enableHaptics
           scrollY={scrollY}
           priceSectionHeight={titleSectionHeightSv}
-          currentPrice={syncedChartCurrentPrice}
           topInset={headerTopInset}
         />
         <Animated.ScrollView
@@ -739,8 +672,6 @@ const PerpsProMarketView = ({
             onCandlePeriodChange={handleProCandlePeriodChange}
             onMorePress={() => setIsMoreCandlePeriodsVisible(true)}
             onChartError={handleChartError}
-            currentPrice={syncedChartCurrentPrice}
-            onLatestPriceChange={setAdvancedChartCurrentPrice}
             onResolvedStateChange={handleChartResolvedStateChange}
             marketId={market.id}
             onFreshDelivery={() =>
@@ -849,6 +780,37 @@ const PerpsProMarketView = ({
         providerId={market?.providerId}
       />
     </View>
+  );
+
+  return (
+    <PerpsMarketChartPriceProvider
+      symbol={market.symbol}
+      interval={selectedCandlePeriod}
+      marketContextKey={marketSectionContextKey}
+      isMarketContextReady={isMarketContextReady}
+      providerId={market.providerId}
+    >
+      <PerpsProMarketDetailMeasurement
+        {...{
+          mode: 'pro',
+          symbol: currentSymbol,
+          deliveryRevisions: {
+            chart: chartDeliveryRevision,
+            orders: positionsOrdersDeliveryRevisions?.orders ?? 0,
+            positions: positionsOrdersDeliveryRevisions?.positions ?? 0,
+          },
+          configuredChartLibrary,
+          renderedChartLibrary: effectiveChartLibrary,
+          marketSource: resolveProMarketSource(!needsCatalog, isCatalogMatch),
+          surfaceTrigger: generationTrigger,
+          entrySource: source,
+          sections: detailSections,
+        }}
+        isMarketContextReady={isMarketContextReady}
+        isUserContextReady={isUserContextReady}
+      />
+      {content}
+    </PerpsMarketChartPriceProvider>
   );
 };
 

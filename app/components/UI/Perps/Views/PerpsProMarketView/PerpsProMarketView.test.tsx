@@ -121,8 +121,6 @@ interface MockChartPanelProps {
   onSummaryLayout?: (event: {
     nativeEvent: { layout: { height: number } };
   }) => void;
-  currentPrice?: number;
-  onLatestPriceChange?: (price: number | undefined) => void;
 }
 
 interface MockCandlePeriodBottomSheetProps {
@@ -204,6 +202,7 @@ const mockUsePerpsMarketDetailSession = jest.fn((_params?: unknown) => ({
   liveResetKey: 'detail-session',
 }));
 
+const mockChartPrice = jest.fn();
 const mockPerpsMarketChartSection = jest.fn(
   ({
     symbol,
@@ -280,7 +279,14 @@ const mockBalanceBottomSheet = jest.fn(
 
 jest.mock('../../components/PerpsMarketChartSection', () => ({
   __esModule: true,
-  default: (props: MockChartPanelProps) => mockPerpsMarketChartSection(props),
+  default: function MockChartSection(props: MockChartPanelProps) {
+    const { usePerpsMarketChartPrice } = jest.requireActual(
+      '../../components/PerpsMarketChartPrice',
+    );
+    const chartPrice = usePerpsMarketChartPrice();
+    mockChartPrice(chartPrice);
+    return mockPerpsMarketChartSection(props);
+  },
 }));
 
 jest.mock('../../components/PerpsBalanceBottomSheet', () => ({
@@ -1065,13 +1071,13 @@ describe('PerpsProMarketView', () => {
     ).toBeOnTheScreen();
   });
 
-  it('wires the chart-synced price into the compact header', () => {
+  it('provides the synced price and price setter to the chart', () => {
     renderView();
 
-    expect(mockPerpsMarketChartSection).toHaveBeenCalledWith(
+    expect(mockChartPrice).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        currentPrice: expect.any(Number),
-        onLatestPriceChange: expect.any(Function),
+        syncedChartCurrentPrice: expect.any(Number),
+        setAdvancedChartCurrentPrice: expect.any(Function),
       }),
     );
   });
@@ -1085,8 +1091,8 @@ describe('PerpsProMarketView', () => {
     try {
       renderView();
 
-      expect(mockPerpsMarketChartSection).toHaveBeenLastCalledWith(
-        expect.objectContaining({ currentPrice: 101 }),
+      expect(mockChartPrice).toHaveBeenLastCalledWith(
+        expect.objectContaining({ syncedChartCurrentPrice: 101 }),
       );
     } finally {
       mockFocusedPrice.mockReturnValue(undefined);

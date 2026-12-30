@@ -35,6 +35,7 @@ import {
 import { usePerpsProvider } from '../../hooks/usePerpsProvider';
 import LivePriceHeader from '../LivePriceDisplay/LivePriceHeader';
 import PerpsMarketIdentity from '../PerpsMarketIdentity';
+import { usePerpsMarketChartPrice } from '../PerpsMarketChartPrice';
 import PerpsModeToggle from '../PerpsModeToggle';
 import ButtonIconGlass from '../../../../../component-library/components-temp/ButtonIconGlass';
 import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
@@ -154,9 +155,12 @@ const PerpsMarketHeader = ({
   providerId,
   scrollY,
   priceSectionHeight,
-  currentPrice: currentPriceOverride,
+  currentPrice: currentPriceProp,
   topInset,
 }: PerpsMarketHeaderProps) => {
+  const chartPrice = usePerpsMarketChartPrice();
+  const currentPriceOverride =
+    currentPriceProp ?? chartPrice?.syncedChartCurrentPrice;
   const { playImpact, playSelection } = useHaptics();
   const isBrandRefresh = useSelector(selectPerpsBrandRefreshEnabled) === true;
   const { isMultiProviderEnabled } = usePerpsProvider();
