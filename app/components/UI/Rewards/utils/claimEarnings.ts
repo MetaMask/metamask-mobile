@@ -934,7 +934,10 @@ function toastKeyForReason(
   reason: string,
   retryAfterSeconds?: number,
 ): ClaimToastKey {
-  if (reason === 'ADDRESS_BLOCKED') {
+  if (
+    reason === 'ADDRESS_BLOCKED' ||
+    reason === 'PAYOUT_ADDRESS_NOT_MONEY_ACCOUNT'
+  ) {
     return 'claimFailureAddressBlockedToast';
   }
   if (reason === 'BELOW_MINIMUM') {
@@ -949,8 +952,7 @@ function toastKeyForReason(
   if (
     reason === 'EARNING_ADDRESS_UNSCREENABLE' ||
     reason === 'UNSUPPORTED_EARNING_ADDRESS' ||
-    reason === 'TAX_DETERMINATION_REQUIRED' ||
-    reason === 'PAYOUT_ADDRESS_NOT_MONEY_ACCOUNT'
+    reason === 'TAX_DETERMINATION_REQUIRED'
   ) {
     return 'claimFailureUnavailableToast';
   }
@@ -1076,6 +1078,9 @@ export function claimFailureReason(reason: string): string {
   }
   if (reason === 'PAYOUT_ADDRESS_MIGRATED') {
     return 'payout_migrated';
+  }
+  if (reason === 'PAYOUT_ADDRESS_NOT_MONEY_ACCOUNT') {
+    return 'payout_not_money_account';
   }
   if (WAIT_REASONS.has(reason)) {
     return 'wait';

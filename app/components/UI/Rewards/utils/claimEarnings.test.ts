@@ -888,7 +888,7 @@ describe('claimToastKey', () => {
     ['UNSUPPORTED_EARNING_ADDRESS', 'claimFailureUnavailableToast'],
     ['EARNING_ADDRESS_MISSING', 'claimFailureContactSupportToast'],
     ['TAX_DETERMINATION_REQUIRED', 'claimFailureUnavailableToast'],
-    ['PAYOUT_ADDRESS_NOT_MONEY_ACCOUNT', 'claimFailureUnavailableToast'],
+    ['PAYOUT_ADDRESS_NOT_MONEY_ACCOUNT', 'claimFailureAddressBlockedToast'],
   ] as const)(
     'uses the %s sentence when the claim pays nothing',
     (reason, toast) => {
@@ -2218,7 +2218,7 @@ describe('claim metrics', () => {
     ['PROOF_UNAVAILABLE', 'retry'],
     ['MONEY_ACCOUNT_CHECK_UNAVAILABLE', 'retry'],
     ['VOIDED', 'other'],
-    ['PAYOUT_ADDRESS_NOT_MONEY_ACCOUNT', 'other'],
+    ['PAYOUT_ADDRESS_NOT_MONEY_ACCOUNT', 'payout_not_money_account'],
     ['UNKNOWN', 'other'],
   ])('maps %s to %s', (reason, failureReason) => {
     expect(claimFailureReason(reason)).toBe(failureReason);
