@@ -1806,11 +1806,15 @@ export class CardController extends BaseController<
 
   /**
    * Writes the active Immersve link with the authenticated address, refreshes
-   * links, and for a US migration asks Baanx to close once the stored link is
-   * active for that wallet and an open Baanx link is still on file. A missing
-   * Baanx session does not block completion.
+   * links, and for a US migration asks Exodus to close the old Baanx account
+   * once that Immersve link is active for the wallet. Closure is requested
+   * when an open Baanx link is still on file, and also when card-api has
+   * already closed that link and marked it migrated to Immersve. An expired
+   * Baanx access token is refreshed first. A failed refresh or closure leaves
+   * the migration started so it can be requested again. A missing session, or
+   * one whose refresh token can no longer be used, does not block completion.
    * Does not create another card. A failed link write stays retryable and
-   * does not request closure again.
+   * does not request closure.
    *
    * @returns Whether a started migration was finalized.
    */
@@ -1848,9 +1852,13 @@ export class CardController extends BaseController<
     if (!(await this.#verifiedActiveImmersveLink(link.address))) {
       return false;
     }
-    if (!this.#legacyClosureRequested && this.#hasOpenBaanxLink()) {
+    if (!this.#legacyClosureRequested && this.#needsLegacyAccountClosure()) {
       this.#legacyClosureRequested = true;
-      await this.requestLegacyAccountClosure();
+      const closed = await this.#requestLegacyAccountClosure();
+      if (!closed) {
+        this.#legacyClosureRequested = false;
+        return false;
+      }
     }
     await this.markMigrationCompleted();
     this.#migrationCountry = null;
@@ -1905,10 +1913,17 @@ export class CardController extends BaseController<
     return link?.market === 'US' || this.#migrationCountry === 'US';
   }
 
-  #hasOpenBaanxLink(): boolean {
+  /**
+   * An open Baanx link still needs Exodus told to close. Card-api also closes
+   * that link itself once the new card is active, and marks the closed row as
+   * migrated to Immersve. That row still needs the closure request.
+   */
+  #needsLegacyAccountClosure(): boolean {
     return (this.state.cardLinks ?? []).some(
       (item) =>
-        item.provider === CardProviderIds.Baanx && item.status !== 'closed',
+        item.provider === CardProviderIds.Baanx &&
+        (item.status !== 'closed' ||
+          item.migratedToProvider === CardProviderIds.Immersve),
     );
   }
 
@@ -1971,31 +1986,90 @@ export class CardController extends BaseController<
   /**
    * Best-effort signal to Baanx (Exodus) that a UK migration user started
    * Immersve onboarding. Targets the fallback provider directly because the
-   * active provider may already be Immersve. Failures are logged and never
-   * thrown — the user proceeds with sign-up either way.
+   * active provider may already be Immersve. An expired access token is
+   * refreshed first. Failures are logged and never thrown — the user proceeds
+   * with sign-up either way.
    */
   async requestLegacyAccountClosure(): Promise<void> {
+    await this.#requestLegacyAccountClosure();
+  }
+
+  /**
+   * Sends `POST /v1/user/closure` for the stored Baanx session.
+   *
+   * @returns False when refreshing the session or the closure request failed.
+   * True when the request was sent, or when no usable session remains.
+   */
+  async #requestLegacyAccountClosure(): Promise<boolean> {
     const provider = this.providers[FALLBACK_CARD_PROVIDER_ID];
     if (!provider?.requestAccountClosure) {
-      return;
+      return true;
     }
 
-    const tokens = await CardTokenStore.get(FALLBACK_CARD_PROVIDER_ID);
-    if (!tokens || provider.validateTokens(tokens) === 'expired') {
-      return;
+    const stored = await CardTokenStore.get(FALLBACK_CARD_PROVIDER_ID);
+    if (!stored) {
+      return true;
+    }
+
+    let tokens = stored;
+    const validity = provider.validateTokens(stored);
+    if (validity === 'expired') {
+      return true;
+    }
+    if (validity === 'needs_refresh') {
+      try {
+        tokens = await this.#refreshLegacyTokens(provider, stored);
+      } catch (error) {
+        this.#logLegacyClosureFailure(error);
+        if (this.#isUnrecoverableLegacySession(error)) {
+          return true;
+        }
+        return false;
+      }
     }
 
     try {
       await provider.requestAccountClosure(tokens);
+      return true;
     } catch (error) {
-      Logger.error(error as Error, {
-        tags: { feature: 'card', provider: FALLBACK_CARD_PROVIDER_ID },
-        context: {
-          name: 'CardController',
-          data: { method: 'requestLegacyAccountClosure' },
-        },
-      });
+      this.#logLegacyClosureFailure(error);
+      return false;
     }
+  }
+
+  async #refreshLegacyTokens(
+    provider: ICardProvider,
+    tokens: CardAuthTokens,
+  ): Promise<CardAuthTokens> {
+    const refreshed = await provider.refreshTokens(tokens);
+    const providerUserId =
+      refreshed.providerUserId ??
+      tokens.providerUserId ??
+      tokens.cardholderAccountId;
+    const fresh: CardAuthTokens = {
+      ...refreshed,
+      ...(providerUserId ? { providerUserId } : {}),
+      ...(tokens.profileId ? { profileId: tokens.profileId } : {}),
+    };
+    await CardTokenStore.set(FALLBACK_CARD_PROVIDER_ID, fresh);
+    return fresh;
+  }
+
+  #isUnrecoverableLegacySession(error: unknown): boolean {
+    return (
+      error instanceof CardProviderError &&
+      error.code === CardProviderErrorCode.InvalidCredentials
+    );
+  }
+
+  #logLegacyClosureFailure(error: unknown): void {
+    Logger.error(error as Error, {
+      tags: { feature: 'card', provider: FALLBACK_CARD_PROVIDER_ID },
+      context: {
+        name: 'CardController',
+        data: { method: 'requestLegacyAccountClosure' },
+      },
+    });
   }
 
   getSignInOptions(country: string): CardSignInOption[] {
