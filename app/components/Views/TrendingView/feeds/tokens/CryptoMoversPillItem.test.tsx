@@ -61,7 +61,7 @@ describe('CryptoMoversPillItem', () => {
         timeOption={TimeOption.OneHour}
       />,
     );
-    expect(getByText('0.00%')).toBeTruthy();
+    expect(getByText('+0.00%')).toBeTruthy();
 
     rerender(
       <CryptoMoversPillItem

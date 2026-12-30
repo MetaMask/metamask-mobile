@@ -1,5 +1,5 @@
 import { createSelector } from 'reselect';
-import { isObject } from '@metamask/utils';
+import { isObject } from '@metamask/type-utils';
 import { selectRemoteFeatureFlags } from '..';
 import { FeatureFlagNames } from '../../../constants/featureFlags';
 import { validatedVersionGatedFeatureFlag } from '../../../util/remoteFeatureFlag';

@@ -1,6 +1,6 @@
 import { TrxScope } from '@metamask/keyring-api';
 import type { CaipAssetType } from '@metamask/snaps-sdk';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { useCallback, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { TronResourceType } from '../../../../core/Multichain/constants';

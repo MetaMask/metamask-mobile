@@ -1,6 +1,6 @@
 import type { NetworkConfiguration } from '@metamask/network-controller';
 import type { Result } from '@metamask/transaction-controller';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 
 import Engine from '../../../../../core/Engine';
 import { awaitTransactionConfirmed } from '../../../../../core/Engine/controllers/card-controller/utils/awaitTransactionConfirmed';

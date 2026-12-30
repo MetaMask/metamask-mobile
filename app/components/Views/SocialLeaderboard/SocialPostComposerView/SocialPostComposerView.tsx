@@ -93,6 +93,7 @@ import type {
 } from '../../../UI/SocialFeed/types';
 import { appendKlipyGifUrlToCommentText } from '../../../UI/SocialFeed/utils/klipyGifComment';
 import { buildPendingPost } from './buildPendingPost';
+import { isPositionClosedCutoffError } from './closedPositionCutoff';
 import { createSwapComment } from './createSwapCommentApi';
 import {
   CreateSwapCommentTimeoutError,
@@ -814,13 +815,21 @@ const SocialPostComposerEditor: React.FC = () => {
           ...(profile?.profileId ? { profileId: profile.profileId } : {}),
         });
       }
+      const isClosedCutoff = isPositionClosedCutoffError(error);
+      const failureTitle = strings(
+        isClosedCutoff
+          ? 'social_leaderboard.composer.post_failed_position_closed_cutoff'
+          : 'social_leaderboard.composer.post_failed',
+      );
       // The toast is visual only, so announce the failure for screen readers.
       AccessibilityInfo.announceForAccessibility(
-        strings('social_leaderboard.composer.post_failed_announcement'),
+        isClosedCutoff
+          ? failureTitle
+          : strings('social_leaderboard.composer.post_failed_announcement'),
       );
       toast({
         severity: ToastSeverity.Danger,
-        title: strings('social_leaderboard.composer.post_failed'),
+        title: failureTitle,
         showCloseButton: false,
       });
     } finally {

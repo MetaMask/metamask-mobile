@@ -12,12 +12,10 @@ import {
 } from '../../core/Multichain/utils';
 import {
   getChecksumAddress,
-  type Hex,
   isCaipAccountId,
-  isHexString,
-  isStrictHexString,
   parseCaipAccountId,
 } from '@metamask/utils';
+import { type Hex, isHexString, isStrictHexString } from '@metamask/byte-utils';
 import punycode from 'punycode/punycode';
 import ExtendedKeyringTypes from '../../constants/keyringTypes';
 import Engine from '../../core/Engine';

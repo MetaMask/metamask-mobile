@@ -1,5 +1,5 @@
 import type { FeatureFlags } from '@metamask/remote-feature-flag-controller';
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 import { getVersion } from 'react-native-device-info';
 import { BASE_USDC_TOKEN_ADDRESS } from '../../../components/UI/Card/constants';
 import { validatedVersionGatedFeatureFlag } from '../../../util/remoteFeatureFlag';

@@ -1,4 +1,4 @@
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import type { DeleGatorEnvironment } from '..';
 import { specificActionERC20TransferBatchBuilder } from './specificActionERC20TransferBatchBuilder';
 

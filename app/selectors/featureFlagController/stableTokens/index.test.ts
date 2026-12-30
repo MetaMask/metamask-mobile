@@ -1,5 +1,6 @@
 import { CHAIN_IDS } from '@metamask/transaction-controller';
-import { type Json, Hex } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
+import { Hex } from '@metamask/byte-utils';
 import { selectStablecoins, STABLE_TOKENS_FLAG } from '.';
 import mockedEngine from '../../../core/__mocks__/MockedEngine';
 import { mockedEmptyFlagsState, mockedUndefinedFlagsState } from '../mocks';

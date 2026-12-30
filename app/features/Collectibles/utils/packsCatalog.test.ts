@@ -1,5 +1,9 @@
 import { createPackTypeItem } from '#app/features/Collectibles/testUtils/packPartnerFixtures';
-import { buildPacksCatalog } from './packsCatalog';
+import {
+  buildPacksCatalog,
+  defaultPackFilters,
+  getVisiblePacks,
+} from './packsCatalog';
 
 function item(packType: string, price: string, categoryId = 'others') {
   return createPackTypeItem({ packType, price, categoryId });
@@ -65,6 +69,143 @@ describe('buildPacksCatalog', () => {
     expect(packs.map(({ code, categoryId }) => [code, categoryId])).toEqual([
       ['b', undefined],
       ['a', undefined],
+    ]);
+  });
+});
+
+describe('getVisiblePacks', () => {
+  const { packs } = buildPacksCatalog(
+    [
+      createPackTypeItem(
+        {
+          packType: 'cheap',
+          name: 'Café',
+          price: '99000000',
+          categoryId: 'sports',
+        },
+        { openedCount: 15, epicDelta: -2 },
+      ),
+      createPackTypeItem(
+        {
+          packType: 'lower-bound',
+          name: 'Standard',
+          price: '100000000',
+          categoryId: 'pokemon',
+        },
+        { openedCount: 20, epicDelta: 0 },
+      ),
+      createPackTypeItem(
+        {
+          packType: 'upper-bound',
+          name: 'Deluxe',
+          price: '500000000',
+          categoryId: 'pokemon',
+        },
+        { openedCount: 20, epicDelta: 5 },
+      ),
+      createPackTypeItem(
+        {
+          packType: 'expensive',
+          name: 'Premium',
+          price: '501000000',
+          categoryId: 'sports',
+        },
+        { openedCount: 0 },
+      ),
+    ],
+    categories,
+  );
+
+  it.each([
+    ['under', ['cheap']],
+    ['between', ['lower-bound', 'upper-bound']],
+    ['over', ['expensive']],
+  ] as const)('filters USD prices in the %s range', (priceRange, codes) => {
+    const results = getVisiblePacks(
+      packs,
+      { ...defaultPackFilters, priceRange },
+      '',
+    );
+
+    expect(results.map(({ code }) => code)).toEqual(codes);
+  });
+
+  it.each([
+    [' CAFE ', ['cheap']],
+    ['POKEMON', ['lower-bound', 'upper-bound']],
+  ])('matches %s against names and categories', (query, codes) => {
+    const results = getVisiblePacks(packs, defaultPackFilters, query);
+
+    expect(results.map(({ code }) => code)).toEqual(codes);
+  });
+
+  it('combines name or category search with category, price and sort', () => {
+    const results = getVisiblePacks(
+      packs,
+      { priceRange: 'between', sort: 'highest_price' },
+      'pokemon',
+      'pokemon',
+    );
+
+    expect(results.map(({ code }) => code)).toEqual([
+      'upper-bound',
+      'lower-bound',
+    ]);
+    expect(
+      getVisiblePacks(packs, defaultPackFilters, 'pokemon', 'sports'),
+    ).toEqual([]);
+  });
+
+  it('sorts popularity by the seven-day count', () => {
+    const results = getVisiblePacks(
+      packs,
+      { ...defaultPackFilters, sort: 'most_popular' },
+      '',
+    );
+
+    expect(results.map(({ code }) => code)).toEqual([
+      'lower-bound',
+      'upper-bound',
+      'cheap',
+      'expensive',
+    ]);
+  });
+
+  it('ranks Epic hunt by opens over average and puts missing metrics below negative deltas', () => {
+    const results = getVisiblePacks(
+      packs,
+      { ...defaultPackFilters, sort: 'epic_hunt' },
+      '',
+    );
+
+    expect(results.map(({ code }) => code)).toEqual([
+      'upper-bound',
+      'lower-bound',
+      'cheap',
+      'expensive',
+    ]);
+  });
+
+  it('breaks equal rankings by price and then chip order', () => {
+    const { packs: tiedPacks } = buildPacksCatalog(
+      [
+        item('sports', '100000000', 'sports'),
+        item('pokemon', '100000000', 'pokemon'),
+        item('cheap', '50000000', 'sports'),
+      ],
+      categories,
+    );
+
+    const results = getVisiblePacks(
+      tiedPacks,
+      { ...defaultPackFilters, sort: 'most_popular' },
+      '',
+    );
+
+    expect(results.map(({ code }) => code)).toEqual([
+      'cheap',
+      'pokemon',
+      'sports',
     ]);
   });
 });

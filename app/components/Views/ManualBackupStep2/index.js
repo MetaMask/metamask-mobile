@@ -75,6 +75,9 @@ const ManualBackupStep2 = ({
     isNewWallet && !backupFlow && !settingsBackup,
   );
   const keyringId = route?.params?.keyringId;
+  const backupFlowContext = route?.params?.backupFlowContext;
+  const backupAnalytics = backupFlowContext?.analytics;
+  const completionRoute = backupFlowContext?.completionRoute;
 
   const tw = useTailwind();
 
@@ -109,6 +112,22 @@ const ManualBackupStep2 = ({
 
   const { isEnabled: isMetricsEnabled } = useAnalytics();
 
+  const trackPhraseConfirmed = useCallback(() => {
+    const confirmedEventBuilder = AnalyticsEventBuilder.createEventBuilder(
+      MetaMetricsEvents.WALLET_SECURITY_PHRASE_CONFIRMED,
+    );
+    const properties = {
+      ...(isCreateWalletFlow ? { source: 'create_wallet' } : {}),
+      ...(backupAnalytics?.referrer
+        ? { referrer: backupAnalytics.referrer }
+        : {}),
+    };
+    if (Object.keys(properties).length > 0) {
+      confirmedEventBuilder.addProperties(properties);
+    }
+    trackOnboarding(confirmedEventBuilder.build(), saveOnboardingEvent);
+  }, [backupAnalytics?.referrer, isCreateWalletFlow, saveOnboardingEvent]);
+
   const goNext = useCallback(() => {
     if (validateWords()) {
       // Post-onboarding create flow: record this specific SRP as backed up and
@@ -123,13 +142,7 @@ const ManualBackupStep2 = ({
             ),
           );
         }
-        const confirmedEventBuilder = AnalyticsEventBuilder.createEventBuilder(
-          MetaMetricsEvents.WALLET_SECURITY_PHRASE_CONFIRMED,
-        );
-        if (isCreateWalletFlow) {
-          confirmedEventBuilder.addProperties({ source: 'create_wallet' });
-        }
-        trackOnboarding(confirmedEventBuilder.build(), saveOnboardingEvent);
+        trackPhraseConfirmed();
         navigation.dispatch(
           StackActions.popTo(
             settingsBackup ? 'SecuritySettings' : Routes.ONBOARDING.HOME_NAV,
@@ -154,6 +167,16 @@ const ManualBackupStep2 = ({
       }
 
       seedphraseBackedUp();
+      if (completionRoute) {
+        trackPhraseConfirmed();
+        navigation.dispatch(
+          CommonActions.navigate(completionRoute.name, completionRoute.params, {
+            pop: true,
+          }),
+        );
+        return;
+      }
+
       if (backupFlow || settingsBackup) {
         const resetAction = CommonActions.reset({
           index: 0,
@@ -199,24 +222,19 @@ const ManualBackupStep2 = ({
           });
         }
       }
-      trackOnboarding(
-        AnalyticsEventBuilder.createEventBuilder(
-          MetaMetricsEvents.WALLET_SECURITY_PHRASE_CONFIRMED,
-        ).build(),
-        saveOnboardingEvent,
-      );
+      trackPhraseConfirmed();
     }
   }, [
     backupFlow,
-    isCreateWalletFlow,
+    completionRoute,
     isMetricsEnabled,
     isNewWallet,
     keyringId,
     navigation,
-    saveOnboardingEvent,
     seedphraseBackedUp,
     srpBackedUp,
     settingsBackup,
+    trackPhraseConfirmed,
     validateWords,
   ]);
 
@@ -438,8 +456,17 @@ const ManualBackupStep2 = ({
       const completedEventBuilder = AnalyticsEventBuilder.createEventBuilder(
         MetaMetricsEvents.WALLET_SECURITY_COMPLETED,
       );
-      if (isCreateWalletFlow) {
-        completedEventBuilder.addProperties({ source: 'create_wallet' });
+      const properties = {
+        ...(isCreateWalletFlow ? { source: 'create_wallet' } : {}),
+        ...(backupAnalytics?.referrer
+          ? { referrer: backupAnalytics.referrer }
+          : {}),
+        ...(backupAnalytics?.hdEntropyIndex !== undefined
+          ? { hd_entropy_index: backupAnalytics.hdEntropyIndex }
+          : {}),
+      };
+      if (Object.keys(properties).length > 0) {
+        completedEventBuilder.addProperties(properties);
       }
       trackOnboarding(completedEventBuilder.build(), saveOnboardingEvent);
       goNext();
@@ -447,7 +474,14 @@ const ManualBackupStep2 = ({
     }
 
     setIsErrorSheetVisible(true);
-  }, [goNext, isCreateWalletFlow, saveOnboardingEvent, validateWords]);
+  }, [
+    backupAnalytics?.hdEntropyIndex,
+    backupAnalytics?.referrer,
+    goNext,
+    isCreateWalletFlow,
+    saveOnboardingEvent,
+    validateWords,
+  ]);
 
   useEffect(() => {
     if (!areAllWordsPlaced || hasTriggeredValidationRef.current) {

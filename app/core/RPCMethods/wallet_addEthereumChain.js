@@ -1,5 +1,4 @@
 import { equal } from 'uri-js';
-import { InteractionManager } from 'react-native';
 import { ChainId, toHex } from '@metamask/controller-utils';
 import Engine from '../Engine';
 import { providerErrors, rpcErrors } from '@metamask/rpc-errors';
@@ -22,11 +21,9 @@ import { RpcEndpointType } from '@metamask/network-controller';
 import { addItemToChainIdList } from '../../util/metrics/MultichainAPI/networkMetricUtils';
 import Logger from '../../util/Logger';
 
-const waitForInteraction = async () =>
+const waitForApprovalCleanup = async () =>
   new Promise((resolve) => {
-    InteractionManager.runAfterInteractions(() => {
-      resolve();
-    });
+    setImmediate(resolve);
   });
 
 // Utility function to find or add an item in an array and return the updated array and index
@@ -150,9 +147,8 @@ export const wallet_addEthereumChain = async ({
     // Remove all existing approvals, including other add network requests.
     ApprovalController.clearRequests(providerErrors.userRejectedRequest());
 
-    // If existing approval request was an add network request, wait for
-    // it to be rejected and for the corresponding approval flow to be ended.
-    await waitForInteraction();
+    // Give rejected approvals one immediate turn before requesting the next one.
+    await waitForApprovalCleanup();
 
     try {
       await requestUserApproval({

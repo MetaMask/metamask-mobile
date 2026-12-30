@@ -12,7 +12,7 @@ import { TokenI } from '../../Tokens/types';
 import { MUSD_TOKEN_ADDRESS_BY_CHAIN } from '../constants/musd';
 import { toHex } from '@metamask/controller-utils';
 import { BigNumber } from 'bignumber.js';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { safeFormatChainIdToHex } from '../../Card/util/safeFormatChainIdToHex';
 
 /**

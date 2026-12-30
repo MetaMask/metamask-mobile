@@ -1,6 +1,6 @@
 import React, { type ReactNode } from 'react';
 import { QuoteStreamCompleteReason } from '@metamask/bridge-controller';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { createBridgeTestState, createMockToken } from '../../../testUtils';
 import type { BridgeToken } from '../../../types';

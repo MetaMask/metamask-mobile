@@ -1,5 +1,7 @@
 import { createAsyncMiddleware } from '@metamask/json-rpc-engine';
-import type { Hex, Json, JsonRpcRequest } from '@metamask/utils';
+import type { JsonRpcRequest } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
+import type { Json } from '@metamask/type-utils';
 import type { PhishingController } from '@metamask/phishing-controller';
 import type { NetworkController } from '@metamask/network-controller';
 import type { PreferencesController } from '@metamask/preferences-controller';

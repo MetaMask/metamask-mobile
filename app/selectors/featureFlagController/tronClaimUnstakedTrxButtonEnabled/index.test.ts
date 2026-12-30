@@ -1,4 +1,4 @@
-import { Json } from '@metamask/utils';
+import { Json } from '@metamask/type-utils';
 import { selectTronClaimUnstakedTrxButtonEnabled } from '.';
 import {
   DEFAULT_FEATURE_FLAG_VALUES,

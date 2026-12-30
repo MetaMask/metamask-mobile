@@ -32,9 +32,18 @@ function getSolanaTestDappBaseUrl(
 
 const DAPP_LOAD_TIMEOUT_MS = 30_000;
 const CONNECT_TIMEOUT_MS = 30_000;
-/** Refresh reconnect needs more budget than initial connect (provider remount). */
-const RECONNECT_TIMEOUT_MS = 45_000;
+/**
+ * Refresh reconnect budget — align with Bitcoin open-modal (2×30s) so multiple
+ * provider-ready remount iterations can fit after a light Connect re-drive.
+ */
+const RECONNECT_TIMEOUT_MS = 60_000;
+/** Minimum gap between provider-ready remount escalations. */
 const PROVIDER_REMOUNT_CADENCE_MS = 12_000;
+/**
+ * Soft floor so a late remount can still run one capped cycle when remaining
+ * budget is positive but below a full cadence window (post-#42294 residual).
+ */
+const PROVIDER_REMOUNT_MIN_BUDGET_MS = 8_000;
 const CLICK_TIMEOUT_MS = 15_000;
 const POLL_MS = 300;
 
@@ -273,13 +282,21 @@ class SolanaTestDApp {
    * sheet when it is visible, and otherwise re-drive Connect from the dapp —
    * same recovery shape as BitcoinTestDapp.waitForReconnect (L32).
    *
+   * Ownership split (complete-fix gap from #42294):
+   * - {@link attemptDappReconnectBestEffort} is a light Connect re-drive only
+   * (short register + Connect + wallet wait). Empty/timeout returns immediately
+   * so nested register+reload cannot burn the outer deadline.
+   * - {@link reconnectWithProviderReadyRemount} owns recovery: loop register →
+   * remount → Connect → wallet → native approve (Bitcoin openWalletSelectionModal
+   * shape).
+   *
    * Native-sheet probes are throttled by advancing `lastNativeConnectAttemptAt`
    * every cadence tick even when the sheet is absent — otherwise a 500ms
    * visibility miss runs on every poll and starves dapp Connect recovery.
    *
-   * Post-#42196 residual: when Connect + modal never yield a wallet option
-   * (timeout, not only empty), or the adapter stays on "Connecting...",
-   * escalate to a provider-ready remount before the outer deadline.
+   * Remount cadence uses `lastProviderRemountAt`; the remaining-budget gate is a
+   * soft floor (`PROVIDER_REMOUNT_MIN_BUDGET_MS`) so a late remount can still run
+   * one capped cycle instead of requiring a full cadence window left.
    */
   private async waitForReconnect(
     timeoutMs = RECONNECT_TIMEOUT_MS,
@@ -311,7 +328,7 @@ class SolanaTestDApp {
         }
       }
 
-      // Native sheet never appeared — re-open wallet adapter from the dapp.
+      // Native sheet never appeared — light Connect re-drive from the dapp.
       if (
         actual === 'Not connected' &&
         Date.now() - lastDappConnectAttemptAt >= 4_000 &&
@@ -324,12 +341,12 @@ class SolanaTestDApp {
       }
 
       // Light reconnect still stalled, or Connect is stuck on "Connecting..." —
-      // provider-ready remount (register → remount → Connect → approve).
+      // provider-ready remount loop owns recovery (register → remount → Connect).
       const stuckConnecting = await this.isConnectButtonConnecting();
       if (
         (actual === 'Not connected' || stuckConnecting) &&
         Date.now() - lastProviderRemountAt >= PROVIDER_REMOUNT_CADENCE_MS &&
-        deadline - Date.now() > PROVIDER_REMOUNT_CADENCE_MS
+        deadline - Date.now() > PROVIDER_REMOUNT_MIN_BUDGET_MS
       ) {
         lastProviderRemountAt = Date.now();
         await this.reconnectWithProviderReadyRemount(deadline);
@@ -363,40 +380,87 @@ class SolanaTestDApp {
   }
 
   /**
-   * Escalation after light reconnect stalls: wait for wallet-standard
-   * registration, remount the dapp, then drive Connect → wallet → native
-   * approve within the remaining reconnect budget.
+   * Provider-ready remount loop after light reconnect stalls — mirrors Bitcoin
+   * `openWalletSelectionModal`: while budget remains, wait for wallet-standard
+   * registration, remount, Connect, wait for wallet option; on wallet click +
+   * native approve and return; otherwise close and continue.
+   *
+   * Each iteration caps waits so multiple remounts fit in the outer deadline.
+   * Solana path has no standard button — Connect → wallet option → native approve.
    */
   private async reconnectWithProviderReadyRemount(
     deadline: number,
   ): Promise<void> {
     const remaining = () => Math.max(0, deadline - Date.now());
-    if (remaining() <= 0) {
+    const connectSelector = `${sel(header.connect)} button`;
+    const walletOptionSelector = SolanaTestDappSelectorsWebIDs.WALLET_BUTTON;
+    let attempts = 0;
+
+    while (remaining() > 0) {
+      if (attempts > 0) {
+        await this.closeWalletSelectionModalBestEffort();
+      }
+      attempts += 1;
+
+      // Provider must be present before remount so the adapter mount sees
+      // MetaMask instead of wallets=[] (same race as Bitcoin L32).
+      await this.waitForSolanaWalletRegistered(Math.min(8_000, remaining()));
+      if (remaining() <= 0) {
+        return;
+      }
+
+      const reloaded = await this.reloadDappWithin(
+        Math.min(10_000, remaining()),
+      );
+      if (remaining() <= 0) {
+        return;
+      }
+      if (!reloaded) {
+        continue;
+      }
+
+      if (!(await this.clickInPage(connectSelector))) {
+        continue;
+      }
+
+      const walletOutcome = await this.waitForWalletOptionOrEmpty(
+        Math.max(POLL_MS, Math.min(6_000, remaining())),
+      );
+      if (walletOutcome !== 'wallet') {
+        continue;
+      }
+
+      if (!(await this.clickInPage(walletOptionSelector))) {
+        await this.closeWalletSelectionModalBestEffort();
+        continue;
+      }
+
+      const nativeBudget = Math.min(5_000, remaining());
+      if (nativeBudget <= 0) {
+        return;
+      }
+      const nativeConnectVisible = await Utilities.isElementVisible(
+        DappConnectionModal.connectButton,
+        nativeBudget,
+      );
+      const tapBudget = Math.min(5_000, remaining());
+      if (nativeConnectVisible && tapBudget > 0) {
+        await this.tapNativeConnectBestEffort(tapBudget);
+      }
       return;
     }
-
-    await this.waitForSolanaWalletRegistered(Math.min(10_000, remaining()));
-    if (remaining() <= 0) {
-      return;
-    }
-
-    const reloaded = await this.reloadDappWithin(Math.min(10_000, remaining()));
-    if (!reloaded || remaining() <= 0) {
-      return;
-    }
-
-    await this.attemptDappReconnectBestEffort(deadline);
   }
 
   /**
-   * Re-drive Connect from the Solana test dapp after refresh. Returns without
-   * throwing so {@link waitForReconnect} can keep polling. Each wait uses only
-   * the time left until `deadline`.
+   * Light Connect re-drive after refresh. Returns without throwing so
+   * {@link waitForReconnect} can keep polling. Each wait uses only the time
+   * left until `deadline`.
    *
-   * Solana wallet-adapter path: Connect → MetaMask wallet option → native approve.
-   * Prefer provider registration before Connect. If the modal is empty
-   * ("You'll need a wallet on Solana") OR never appears (timeout), close, wait
-   * for registration, reload, and re-click Connect in the same attempt.
+   * Solana wallet-adapter path: short register wait → Connect → wallet option →
+   * native approve. On empty modal OR missing modal (timeout), close best-effort
+   * and return — do **not** nest register+reload+reclick here; that burned
+   * ~39–44s of the outer budget post-#42294 and starved
+   * {@link reconnectWithProviderReadyRemount}. Outer remount owns recovery.
    */
   private async attemptDappReconnectBestEffort(
     deadline: number,
@@ -405,43 +469,21 @@ class SolanaTestDApp {
     const connectSelector = `${sel(header.connect)} button`;
     const walletOptionSelector = SolanaTestDappSelectorsWebIDs.WALLET_BUTTON;
 
-    // Prefer provider registration before Connect so the adapter is less
-    // likely to open with wallets=[] (same shape as Bitcoin L32 residual).
+    // Prefer a short provider registration wait before Connect so the adapter
+    // is less likely to open with wallets=[] (same shape as Bitcoin L32).
     await this.waitForSolanaWalletRegistered(Math.min(5_000, remaining()));
     if (remaining() <= 0 || !(await this.clickInPage(connectSelector))) {
       return;
     }
 
-    let walletOutcome = await this.waitForWalletOptionOrEmpty(
-      Math.min(8_000, remaining()),
+    const walletOutcome = await this.waitForWalletOptionOrEmpty(
+      Math.min(6_000, remaining()),
     );
 
-    // Empty modal OR no modal (timeout) — remount after registration so the
-    // next Connect sees a non-empty wallets list (#42196 residual).
+    // Empty or missing modal — hand off to outer remount; do not nest reload.
     if (walletOutcome === 'empty' || walletOutcome === 'timeout') {
-      const stillLoaded = await this.getConnectionStatus();
-      if (!stillLoaded || remaining() <= 0) {
-        return;
-      }
-
-      const registered = await this.waitForSolanaWalletRegistered(
-        Math.min(8_000, remaining()),
-      );
       await this.closeWalletSelectionModalBestEffort();
-      if (!registered || remaining() <= 0) {
-        return;
-      }
-
-      const reloaded = await this.reloadDappWithin(
-        Math.min(10_000, remaining()),
-      );
-      if (!reloaded || !(await this.clickInPage(connectSelector))) {
-        return;
-      }
-
-      walletOutcome = await this.waitForWalletOptionOrEmpty(
-        Math.min(8_000, remaining()),
-      );
+      return;
     }
 
     if (walletOutcome !== 'wallet') {

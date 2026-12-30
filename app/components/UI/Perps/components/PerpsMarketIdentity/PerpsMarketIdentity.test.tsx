@@ -1,5 +1,6 @@
 import React from 'react';
-import { fireEvent } from '@testing-library/react-native';
+import { act, fireEvent } from '@testing-library/react-native';
+import { lightTheme } from '@metamask/design-tokens';
 import { Image } from 'expo-image';
 import { METAMASK_PERPS_ICONS_BASE_URL } from '@metamask/perps-controller';
 import { Icon, IconName, Text } from '@metamask/design-system-react-native';
@@ -83,6 +84,34 @@ describe('PerpsMarketIdentity', () => {
     fireEvent.press(getByTestId('identity-pressable'));
 
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('dims the content without a pressed background when pressed', () => {
+    const { getByTestId } = renderWithProvider(
+      <PerpsMarketIdentity
+        symbol="BTC"
+        name="Bitcoin"
+        onPress={jest.fn()}
+        testIDs={{ marketListButton: 'identity-pressable' }}
+      />,
+      { state: initialState },
+    );
+
+    act(() => {
+      fireEvent(getByTestId('identity-pressable'), 'responderGrant', {
+        nativeEvent: { touches: [] },
+        persist: jest.fn(),
+      });
+    });
+
+    const pressable = getByTestId('identity-pressable');
+    const content = pressable.findAll(
+      (node) => (node.type as string) === 'View' && node !== pressable,
+    )[0];
+    expect(content).toHaveStyle({ opacity: 0.7 });
+    expect(content).not.toHaveStyle({
+      backgroundColor: lightTheme.colors.background.pressed,
+    });
   });
 
   it('renders a down arrow when onPress is provided', () => {

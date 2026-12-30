@@ -1,5 +1,5 @@
 import { CaipChainId } from '@metamask/keyring-api';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { areAddressesEqual } from '../../../../util/address';
 import { DefaultSwapDestTokens } from '../constants/default-swap-dest-tokens';
 import { BridgeToken } from '../types';

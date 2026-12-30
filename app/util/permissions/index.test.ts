@@ -6,7 +6,7 @@ import {
 } from '.';
 import { providerErrors } from '@metamask/rpc-errors';
 import { ApprovalRequest } from '@metamask/approval-controller';
-import { Json } from '@metamask/utils';
+import { Json } from '@metamask/type-utils';
 
 jest.mock('../../core/Engine', () => ({
   controllerMessenger: {

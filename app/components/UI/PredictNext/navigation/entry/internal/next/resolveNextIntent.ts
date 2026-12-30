@@ -46,6 +46,17 @@ export const resolveNextIntent = (
         { screen: PredictNextRoutes.HOME },
         toPredictVisitEntry(intent),
       );
+    case 'sport':
+      return resolveNextIntent(
+        intent.sport.screen && FEED_SCREEN_ID.test(intent.sport.screen)
+          ? {
+              type: 'feedScreen',
+              feedScreenId: intent.sport.screen,
+              entryPoint: intent.entryPoint,
+            }
+          : { type: 'home', entryPoint: intent.entryPoint },
+        venueId,
+      );
     case 'event': {
       const eventRef = readPredictEventRef(intent.eventRef);
       if (eventRef.implementation !== 'next' || eventRef.venue !== venueId) {

@@ -5,7 +5,7 @@ import {
   selectActiveVenue,
 } from '../../implementation';
 import type { PredictIntent } from './intents';
-import { resolvePredictIntent } from './resolvePredictIntent';
+import { resolveEntryAction } from './resolveEntryAction';
 import { toAppNavigation, type PredictIntentTarget } from './targets';
 
 /** Performs a resolved navigation on the app navigator. */
@@ -23,7 +23,7 @@ const navigateFromService = (target: PredictIntentTarget): void => {
  * the Active Venue, and nothing happened.
  */
 export const openPredict = (intent: PredictIntent): boolean => {
-  const resolution = resolvePredictIntent(
+  const resolution = resolveEntryAction(
     intent,
     resolveVenueImplementation(
       selectActiveVenue(ReduxService.store.getState()),

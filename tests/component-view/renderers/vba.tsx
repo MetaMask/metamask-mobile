@@ -401,6 +401,7 @@ const VbaHomeCardHost = () => {
     isKycDecisionDismissed: false,
     isMusdAvailabilityLoading: false,
     isMusdUnavailable: false,
+    showSrpBackupBanner: false,
   });
 
   return homeCard.type === 'vba' ? (

@@ -17,6 +17,7 @@ import {
   type SocialBlockedHandler,
   type SocialBlockedReason,
   type SocialCopyTradeAnalyticsProperties,
+  type SocialFeedSessionProperties,
   type SocialPositionAnalyticsProperties,
   type SocialScreenName,
   type SocialScreenViewedProperties,
@@ -105,10 +106,22 @@ export const useSocialAnalytics = () => {
     },
     [isSocialV1Enabled, track, trackMilestone],
   );
+  const trackFeedSession = useCallback(
+    (properties: SocialFeedSessionProperties) => {
+      if (isSocialV1Enabled) {
+        track(
+          MetaMetricsEvents.SOCIAL_FEED_VIEWED,
+          withSocialAppBuild(properties),
+        );
+      }
+    },
+    [isSocialV1Enabled, track],
+  );
   return {
     isSocialV1Enabled,
     trackInteraction,
     trackScreenViewed,
+    trackFeedSession,
     trackMilestone,
   };
 };

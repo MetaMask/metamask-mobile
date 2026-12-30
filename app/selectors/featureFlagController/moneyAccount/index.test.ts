@@ -20,7 +20,7 @@ import {
   MONEY_MOVEMENT_NEOBANK_OFFRAMP_USD_FLAG_KEY,
   DEV_VAULT_CONFIG,
 } from './index';
-import type { Json } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 import { getVersion } from 'react-native-device-info';
 
 jest.mock('react-native-device-info', () => ({

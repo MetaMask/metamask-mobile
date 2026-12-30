@@ -2,7 +2,17 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createLogger } from '../../../framework/logger';
 import type { MetricsOutput } from '../../PerformanceTracker';
-import type { ApiCallsSummary, ProfilingSummary } from '../../types';
+import type {
+  ApiCallsSummary,
+  ApiKind,
+  ApiStepSummary,
+  ProfilingSummary,
+} from '../../types';
+import {
+  PRE_TEST_STEP,
+  TEARDOWN_STEP,
+  UNATTRIBUTED_STEP,
+} from '../../utils/attributeApiCallsToSteps';
 
 const logger = createLogger({ name: 'PerformanceSentryPublisher' });
 
@@ -727,6 +737,45 @@ export const API_COUNT_ATTRIBUTES = {
 } as const;
 const MAX_CAPTURE_ERROR_LENGTH = 200;
 
+const NON_CHARTABLE_STEPS = new Set<string>([
+  UNATTRIBUTED_STEP,
+  PRE_TEST_STEP,
+  TEARDOWN_STEP,
+]);
+
+/**
+ * Whether an `api.kind` represents product traffic (`app` or `snap`) rather
+ * than native SDKs, OS, proxy tunnels, preflights, test infra, or telemetry.
+ */
+export function isChartableApiKind(kind: ApiKind): boolean {
+  return kind === 'app' || kind === 'snap';
+}
+
+/**
+ * Whether a step bucket represents a measured timed step (excluding
+ * `unattributed`, `pre_test`, `teardown`, `phase`, `network_only`, and
+ * `lifecycle` buckets).
+ */
+export function isChartableApiStep(
+  step: string,
+  source: ApiStepSummary['source'],
+): boolean {
+  return source === 'timed' && !NON_CHARTABLE_STEPS.has(step);
+}
+
+/**
+ * Single boolean flag (`api.chart`) for Sentry dashboard widgets: true when a
+ * step-endpoint call is attributed to a timed step AND `api.kind` is `app` or
+ * `snap`; false otherwise.
+ */
+export function isChartableApiCall(
+  step: string,
+  source: ApiStepSummary['source'],
+  kind: ApiKind,
+): boolean {
+  return isChartableApiStep(step, source) && isChartableApiKind(kind);
+}
+
 interface PublishApiCallsSummaryOptions extends ScenarioIdentityOptions {
   summary: ApiCallsSummary;
   /** Scenario duration is reused so the transaction lines up with the timing one. */
@@ -787,7 +836,7 @@ export async function publishApiCallsSummaryToSentry(
   interface SpanBlueprint {
     op: string;
     description: string;
-    data: Record<string, string | number | null>;
+    data: Record<string, string | number | boolean | null>;
   }
 
   interface MaterializedSpan {
@@ -799,7 +848,7 @@ export async function publishApiCallsSummaryToSentry(
     start_timestamp: number;
     timestamp: number;
     status: string;
-    data: Record<string, string | number | null>;
+    data: Record<string, string | number | boolean | null>;
   }
 
   const materializeSpan = (
@@ -891,6 +940,7 @@ export async function publishApiCallsSummaryToSentry(
           'api.method': endpoint.method,
           'api.kind': endpoint.kind,
           'api.endpoint': endpoint.url,
+          'api.chart': isChartableApiKind(endpoint.kind),
           [API_COUNT_ATTRIBUTES.endpointRequests]: endpoint.count,
           [API_COUNT_ATTRIBUTES.endpointFailed]: endpoint.failed,
         },
@@ -907,6 +957,7 @@ export async function publishApiCallsSummaryToSentry(
           'api.step': step,
           'api.step.phase': phase,
           'api.step.source': source,
+          'api.chart': isChartableApiStep(step, source),
           [API_COUNT_ATTRIBUTES.stepRequests]: stepSummary.total,
           [API_COUNT_ATTRIBUTES.stepAppRequests]: stepSummary.appTotal,
           [API_COUNT_ATTRIBUTES.stepFailed]: stepSummary.failed,
@@ -925,6 +976,7 @@ export async function publishApiCallsSummaryToSentry(
             'api.method': endpoint.method,
             'api.kind': endpoint.kind,
             'api.endpoint': endpoint.url,
+            'api.chart': isChartableApiCall(step, source, endpoint.kind),
             [API_COUNT_ATTRIBUTES.endpointRequests]: endpoint.count,
             [API_COUNT_ATTRIBUTES.endpointFailed]: endpoint.failed,
           },

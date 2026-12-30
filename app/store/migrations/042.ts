@@ -1,4 +1,4 @@
-import { isObject, hasProperty } from '@metamask/utils';
+import { isObject, hasProperty } from '@metamask/type-utils';
 import { captureException } from '@sentry/react-native';
 import { ValidState, ensureValidState } from './util';
 import {
