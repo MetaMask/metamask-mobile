@@ -1,3 +1,4 @@
+import { buildMoneyAccountMultiVaultWithdrawBatch } from '@metamask/money-account-utils';
 import {
   CHAIN_IDS,
   TransactionMeta,
@@ -12,10 +13,7 @@ import {
 } from '@metamask/transaction-pay-controller';
 import type { Hex } from '@metamask/utils';
 import BigNumber from 'bignumber.js';
-import {
-  buildMoneyAccountDepositBatch,
-  buildMoneyAccountMultiVaultWithdrawBatch,
-} from '../../../../components/UI/Money/utils/moneyAccountTransactions';
+import { buildMoneyAccountDepositBatch } from '../../../../components/UI/Money/utils/moneyAccountTransactions';
 import { MUSD_DECIMALS } from '../../../../components/UI/Earn/constants/musd';
 import Engine from '../../../../core/Engine';
 import ReduxService from '../../../../core/redux/ReduxService';
@@ -44,17 +42,28 @@ async function getMoneyAccountWithdrawPaymentOverrideData<
   const primaryMoneyAccount = selectPrimaryMoneyAccount(state);
   const baseVaultConfig = selectMoneyAccountVaultConfig(state);
   const premiumVaultConfig = selectMoneyAccountPremiumVaultConfig(state);
+  const monadChainId = CHAIN_IDS.MONAD as Hex;
+  if (!primaryMoneyAccount?.address) {
+    throw new Error('Money Account primary account address is missing');
+  }
+
+  // Core requires the base vault config. Returning [] here would be read as
+  // "no override" and the deposit would be submitted without the withdraw.
   if (
-    !primaryMoneyAccount?.address ||
-    (!baseVaultConfig && !premiumVaultConfig)
-  )
-    return [];
+    !baseVaultConfig ||
+    baseVaultConfig.chainId.toLowerCase() !== monadChainId.toLowerCase()
+  ) {
+    throw new Error(
+      'Money Account base vault config is missing or not on Monad',
+    );
+  }
 
   const moneyAccountAddress = primaryMoneyAccount.address as Hex;
-  const chainId = CHAIN_IDS.MONAD as Hex;
 
-  const provider = getProviderByChainId(chainId);
-  if (!provider) return [];
+  const provider = getProviderByChainId(monadChainId);
+  if (!provider) {
+    throw new Error('Money Account provider for Monad is unavailable');
+  }
 
   // ROUND_DOWN so Max / near-Max never requests more atomic units than the
   // withdrawable money-account balance (ROUND_UP was pushing past balance).
@@ -67,7 +76,6 @@ async function getMoneyAccountWithdrawPaymentOverrideData<
   const { withdrawTxs, transferTx } =
     await buildMoneyAccountMultiVaultWithdrawBatch({
       amount,
-      chainId,
       baseVaultConfig,
       premiumVaultConfig,
       moneyAccountAddress,
@@ -97,11 +105,11 @@ async function getMoneyAccountWithdrawPaymentOverrideData<
 
   const { NetworkController } = Engine.context;
   const networkClientId =
-    NetworkController.findNetworkClientIdByChainId(chainId);
+    NetworkController.findNetworkClientIdByChainId(monadChainId);
 
   const transactionMeta = {
     id: `money-account-withdraw-${Date.now()}`,
-    chainId,
+    chainId: monadChainId,
     networkClientId,
     status: TransactionStatus.unapproved,
     time: Date.now(),

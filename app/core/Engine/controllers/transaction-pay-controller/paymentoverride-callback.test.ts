@@ -1,3 +1,4 @@
+import { buildMoneyAccountMultiVaultWithdrawBatch } from '@metamask/money-account-utils';
 import {
   CHAIN_IDS,
   TransactionStatus,
@@ -9,10 +10,7 @@ import {
   type GetPaymentOverrideDataRequest,
 } from '@metamask/transaction-pay-controller';
 import type { Hex } from '@metamask/utils';
-import {
-  buildMoneyAccountDepositBatch,
-  buildMoneyAccountMultiVaultWithdrawBatch,
-} from '../../../../components/UI/Money/utils/moneyAccountTransactions';
+import { buildMoneyAccountDepositBatch } from '../../../../components/UI/Money/utils/moneyAccountTransactions';
 import ReduxService from '../../../../core/redux/ReduxService';
 import {
   selectMoneyAccountPremiumVaultConfig,
@@ -24,6 +22,10 @@ import { calcTokenValue } from '../../../../util/transactions';
 import { getDelegationTransaction } from '../../../../util/transactions/delegation';
 import { getPaymentOverrideData } from './paymentoverride-callback';
 
+jest.mock('@metamask/money-account-utils', () => ({
+  ...jest.requireActual('@metamask/money-account-utils'),
+  buildMoneyAccountMultiVaultWithdrawBatch: jest.fn(),
+}));
 jest.mock('../../../../components/UI/Money/utils/moneyAccountTransactions');
 jest.mock('../../../../components/UI/Earn/constants/musd', () => ({
   MUSD_DECIMALS: 18,
@@ -60,6 +62,7 @@ const MOCK_AUTHORIZATION_LIST = [
 ];
 
 const MOCK_VAULT_CONFIG = {
+  chainId: CHAIN_IDS.MONAD,
   tellerAddress: '0xTeller',
   accountantAddress: '0xAccountant',
   boringVault: '0xBoringVault',
@@ -206,30 +209,81 @@ describe('getPaymentOverrideData', () => {
     expect(result).toStrictEqual({ calls: [] });
   });
 
-  it('returns empty array when primary money account is missing', async () => {
+  it('rejects when primary money account is missing', async () => {
     selectPrimaryMoneyAccountMock.mockReturnValue(undefined);
 
-    const result = await getPaymentOverrideData(buildRequest(), mockMessenger);
-
-    expect(result).toStrictEqual({ calls: [] });
+    await expect(
+      getPaymentOverrideData(buildRequest(), mockMessenger),
+    ).rejects.toThrow('primary account address is missing');
     expect(buildMoneyAccountMultiVaultWithdrawBatchMock).not.toHaveBeenCalled();
   });
 
-  it('returns empty array when money account has no address', async () => {
+  it('rejects when money account has no address', async () => {
     selectPrimaryMoneyAccountMock.mockReturnValue({} as never);
 
-    const result = await getPaymentOverrideData(buildRequest(), mockMessenger);
-
-    expect(result).toStrictEqual({ calls: [] });
+    await expect(
+      getPaymentOverrideData(buildRequest(), mockMessenger),
+    ).rejects.toThrow('primary account address is missing');
+    expect(buildMoneyAccountMultiVaultWithdrawBatchMock).not.toHaveBeenCalled();
   });
 
-  it('returns empty array when vault config is missing', async () => {
+  it('rejects when base vault config is missing, even if a premium config exists', async () => {
     selectMoneyAccountVaultConfigMock.mockReturnValue(undefined as never);
+    selectMoneyAccountPremiumVaultConfigMock.mockReturnValue(
+      MOCK_VAULT_CONFIG as never,
+    );
 
-    const result = await getPaymentOverrideData(buildRequest(), mockMessenger);
-
-    expect(result).toStrictEqual({ calls: [] });
+    await expect(
+      getPaymentOverrideData(buildRequest(), mockMessenger),
+    ).rejects.toThrow('base vault config is missing');
+    expect(buildMoneyAccountMultiVaultWithdrawBatchMock).not.toHaveBeenCalled();
   });
+
+  it('rejects when base vault config is for another chain', async () => {
+    selectMoneyAccountVaultConfigMock.mockReturnValue({
+      ...MOCK_VAULT_CONFIG,
+      chainId: '0x1',
+    } as never);
+
+    await expect(
+      getPaymentOverrideData(buildRequest(), mockMessenger),
+    ).rejects.toThrow('base vault config is missing');
+    expect(buildMoneyAccountMultiVaultWithdrawBatchMock).not.toHaveBeenCalled();
+  });
+
+  it('throws when Monad provider is unavailable', async () => {
+    getProviderByChainIdMock.mockReturnValue(undefined as never);
+
+    await expect(
+      getPaymentOverrideData(buildRequest(), mockMessenger),
+    ).rejects.toThrow('Money Account provider for Monad is unavailable');
+    expect(buildMoneyAccountMultiVaultWithdrawBatchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['zero amount', '0', '0'],
+    ['dust amount rounding down to 0n', '0.0000001', '0'],
+    ['negative amount', '-1', '-1000000'],
+  ])(
+    'rejects for %s when Core builder throws',
+    async (_, amount, rawRounded) => {
+      const coreError = new Error(
+        'Cannot encode a zero-amount Money Account vault call — use buildMoneyAccountWithdrawPlaceholderBatch for placeholder batches',
+      );
+      calcTokenValueMock.mockReturnValueOnce({
+        decimalPlaces: jest.fn().mockReturnValue({
+          toFixed: jest.fn().mockReturnValue(rawRounded),
+        }),
+      } as never);
+      buildMoneyAccountMultiVaultWithdrawBatchMock.mockRejectedValueOnce(
+        coreError,
+      );
+
+      await expect(
+        getPaymentOverrideData(buildRequest({ amount }), mockMessenger),
+      ).rejects.toThrow(coreError);
+    },
+  );
 
   it('returns empty array when transaction has no from', async () => {
     const result = await getPaymentOverrideData(
@@ -245,16 +299,14 @@ describe('getPaymentOverrideData', () => {
   it('calls buildMoneyAccountMultiVaultWithdrawBatch with correct params', async () => {
     await getPaymentOverrideData(buildRequest(), mockMessenger);
 
-    expect(buildMoneyAccountMultiVaultWithdrawBatchMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        amount: BigInt(MOCK_AMOUNT_RAW),
-        chainId: CHAIN_IDS.MONAD,
-        baseVaultConfig: MOCK_VAULT_CONFIG,
-        premiumVaultConfig: undefined,
-        moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
-        recipient: USER_EOA,
-      }),
-    );
+    expect(buildMoneyAccountMultiVaultWithdrawBatchMock).toHaveBeenCalledWith({
+      amount: BigInt(MOCK_AMOUNT_RAW),
+      baseVaultConfig: MOCK_VAULT_CONFIG,
+      premiumVaultConfig: undefined,
+      moneyAccountAddress: MONEY_ACCOUNT_ADDRESS,
+      recipient: USER_EOA,
+      provider: MOCK_PROVIDER,
+    });
   });
 
   it('passes split withdraw calls followed by one transfer into delegation', async () => {
