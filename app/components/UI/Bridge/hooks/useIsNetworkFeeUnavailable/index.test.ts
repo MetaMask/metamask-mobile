@@ -78,8 +78,58 @@ describe('isQuoteNetworkFeeUnavailable', () => {
     ).toBe(true);
   });
 
+  it('returns true for a BTC quote with empty network fee amount', () => {
+    expect(
+      isQuoteNetworkFeeUnavailable(
+        createQuote({
+          quote: {
+            feeData: {
+              network: [{ normalizedAmount: '' }],
+            },
+          },
+        }),
+      ),
+    ).toBe(true);
+  });
+
   it('returns false for a BTC quote with positive network fee', () => {
     expect(isQuoteNetworkFeeUnavailable(createQuote())).toBe(false);
+  });
+
+  it('returns false for a gasless Tron quote with missing network fee amount', () => {
+    expect(
+      isQuoteNetworkFeeUnavailable(
+        createQuote({
+          chainId: formatChainIdToCaip(ChainId.TRON),
+          quote: {
+            gasSponsored: true,
+            feeData: {
+              network: [{ normalizedAmount: undefined }],
+            },
+          },
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it('returns false for a BTC quote whose fee is only provided as an atomic amount', () => {
+    expect(
+      isQuoteNetworkFeeUnavailable(
+        createQuote({
+          quote: {
+            feeData: {
+              network: [
+                {
+                  normalizedAmount: undefined,
+                  amount: '10000',
+                  asset: toBridgeAssetV2(getNativeAssetForChainId(ChainId.BTC)),
+                },
+              ],
+            },
+          },
+        }),
+      ),
+    ).toBe(false);
   });
 
   it('returns false for a non-BTC/non-Tron/non-Stellar quote with zero network fee', () => {

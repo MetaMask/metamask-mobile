@@ -605,22 +605,26 @@ describe('BatchSellFinalReviewModal', () => {
     ).not.toBe(true);
   });
 
-  it('blocks Sell all when the network fee is unavailable even if trades are available', () => {
-    const { getByTestId, getByText } = renderModal({
+  it('allows Sell all when trades are available but the network fee is missing', () => {
+    const { getByTestId, getByText, queryByText } = renderModal({
       isBatchSellTradeAvailable: true,
       isBatchSellTradesLoading: false,
-      isNetworkFeeUnavailable: true,
+      isNetworkFeeUnavailable: false,
       networkFee: {
         formatted: '--',
         formattedFiat: '-',
       },
     });
+    const getTextColor = (text: string) =>
+      StyleSheet.flatten(getByText(text).props.style).color;
 
-    expect(getByText('Insufficient balance')).toBeOnTheScreen();
+    expect(getByText('Sell all')).toBeOnTheScreen();
+    expect(queryByText('Insufficient balance')).toBeNull();
+    expect(getTextColor('Network fee')).not.toBe(errorTextColor);
     expect(
       getByTestId(BatchSellFinalReviewModalSelectorsIDs.SELL_ALL_BUTTON).props
         .accessibilityState.disabled,
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it('shows insufficient funds when gasless destination-token fee cannot be covered', () => {

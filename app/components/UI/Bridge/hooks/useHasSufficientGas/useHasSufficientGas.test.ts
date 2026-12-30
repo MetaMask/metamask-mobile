@@ -324,6 +324,9 @@ describe('useHasSufficientGas', () => {
                 network: [
                   {
                     normalizedAmount: '0.001',
+                    asset: toBridgeAssetV2(
+                      getNativeAssetForChainId(ChainId.ETH),
+                    ),
                   },
                 ],
               },
@@ -340,7 +343,41 @@ describe('useHasSufficientGas', () => {
         expect(result.current).toBe(null);
       });
 
-      it('should return null when gas fee amount is not available', () => {
+      it.each([undefined, ''])(
+        'returns true when gas fee amount is %p, treating it as zero',
+        (normalizedAmount) => {
+          const mockQuote: ReturnType<
+            typeof useBridgeQuoteData
+          >['activeQuote'] = {
+            chainId: 'eip155:1',
+            quote: {
+              gasIncluded: false,
+              gasIncluded7702: false,
+              feeData: {
+                network: [
+                  {
+                    normalizedAmount,
+                    asset: toBridgeAssetV2(
+                      getNativeAssetForChainId(ChainId.ETH),
+                    ),
+                  },
+                ],
+              },
+            },
+          } as unknown as ReturnType<typeof useBridgeQuoteData>['activeQuote'];
+
+          mockUseLatestBalance.mockReturnValue(undefined);
+
+          const { result } = renderHookWithProvider(
+            () => useHasSufficientGas({ quote: mockQuote }),
+            { state: {} },
+          );
+
+          expect(result.current).toBe(true);
+        },
+      );
+
+      it('checks only the additional fee when gas fee amount is not available', () => {
         const mockQuote: ReturnType<typeof useBridgeQuoteData>['activeQuote'] =
           {
             chainId: 'eip155:1',
@@ -351,6 +388,9 @@ describe('useHasSufficientGas', () => {
                 network: [
                   {
                     normalizedAmount: undefined,
+                    asset: toBridgeAssetV2(
+                      getNativeAssetForChainId(ChainId.ETH),
+                    ),
                   },
                 ],
               },
@@ -358,16 +398,20 @@ describe('useHasSufficientGas', () => {
           } as unknown as ReturnType<typeof useBridgeQuoteData>['activeQuote'];
 
         mockUseLatestBalance.mockReturnValue({
-          displayBalance: '0.01',
-          atomicBalance: BigNumber.from('10000000000000000'),
+          displayBalance: '0.0005',
+          atomicBalance: BigNumber.from('500000000000000'),
         });
 
         const { result } = renderHookWithProvider(
-          () => useHasSufficientGas({ quote: mockQuote }),
+          () =>
+            useHasSufficientGas({
+              additionalGasFeeInHex: '0x38d7ea4c68000',
+              quote: mockQuote,
+            }),
           { state: {} },
         );
 
-        expect(result.current).toBe(null);
+        expect(result.current).toBe(false);
       });
 
       it('should return null when gas token balance atomicBalance is not available', () => {
@@ -381,6 +425,9 @@ describe('useHasSufficientGas', () => {
                 network: [
                   {
                     normalizedAmount: '0.001',
+                    asset: toBridgeAssetV2(
+                      getNativeAssetForChainId(ChainId.ETH),
+                    ),
                   },
                 ],
               },
