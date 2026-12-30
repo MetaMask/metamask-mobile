@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import ResetPassword from './';
 import {
@@ -766,13 +767,12 @@ describe('ResetPassword', () => {
         fireEvent.press(learnMoreLink);
       });
 
-      expect(mockNavigation.navigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(
+        ...expectedWebviewNavigation({
           url: PASSWORD_GUIDE_URL,
           title: 'support.metamask.io',
-        },
-      });
+        }),
+      );
     });
 
     it('opens SRP support URL for non-seedless flow', async () => {
@@ -785,13 +785,12 @@ describe('ResetPassword', () => {
         fireEvent.press(learnMoreLink);
       });
 
-      expect(mockNavigation.navigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(
+        ...expectedWebviewNavigation({
           url: RESET_PASSWORD_GUIDE_URL,
           title: 'support.metamask.io',
-        },
-      });
+        }),
+      );
     });
 
     it('opens social-login support URL from seedless warning modal learn more', async () => {
@@ -815,13 +814,12 @@ describe('ResetPassword', () => {
         learnMoreOnPress();
       });
 
-      expect(mockNavigation.navigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(
+        ...expectedWebviewNavigation({
           url: RESET_PASSWORD_SOCIAL_LOGIN_URL,
           title: 'support.metamask.io',
-        },
-      });
+        }),
+      );
     });
   });
 

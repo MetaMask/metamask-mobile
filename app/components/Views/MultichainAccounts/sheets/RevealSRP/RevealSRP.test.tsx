@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
 import { Platform, StatusBar } from 'react-native';
@@ -115,12 +116,11 @@ describe('RevealSRP', () => {
       strings('multichain_accounts.reveal_srp.learn_more'),
     );
     fireEvent.press(learnMoreButton);
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: SRP_GUIDE_URL,
-      },
-    });
+      }),
+    );
   });
 
   it('renders on Android when status bar height is available', () => {

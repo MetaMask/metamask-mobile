@@ -1,4 +1,5 @@
 /* eslint-disable no-mixed-spaces-and-tabs */
+import { createWebviewNavDetails } from '../../../util/navigation/webviewNavigation';
 import React, {
   useEffect,
   useState,
@@ -196,12 +197,11 @@ const RevealPrivateCredential = ({
 
   const handleLearnMoreClick = useCallback(() => {
     if (hasNavigation) {
-      navigation.navigate(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: {
+      navigation.navigate(
+        ...createWebviewNavDetails({
           url: SRP_GUIDE_URL,
-        },
-      });
+        }),
+      );
     } else {
       Linking.openURL(SRP_GUIDE_URL);
     }

@@ -31,6 +31,7 @@ import { AnalyticsEventBuilder } from '../../../util/analytics/AnalyticsEventBui
 import { selectSeedlessOnboardingLoginFlow } from '../../../selectors/seedlessOnboardingController';
 
 import protectWalletImage from '../../../images/explain-backup-seedphrase.png';
+import createWebviewNavDetails from '../../Views/SimpleWebview/SimpleWebview.types';
 
 class ProtectYourWalletModal extends PureComponent {
   static propTypes = {
@@ -61,13 +62,12 @@ class ProtectYourWalletModal extends PureComponent {
 
   onLearnMore = () => {
     this.props.protectWalletModalNotVisible();
-    this.props.navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    this.props.navigation.navigate(
+      ...createWebviewNavDetails({
         url: LEARN_MORE_URL,
         title: strings('protect_wallet_modal.title'),
-      },
-    });
+      }),
+    );
   };
 
   onDismiss = () => {

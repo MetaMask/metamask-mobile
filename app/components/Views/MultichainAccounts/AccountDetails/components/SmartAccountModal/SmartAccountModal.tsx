@@ -1,3 +1,4 @@
+import { createWebviewNavDetails } from '../../../../../../util/navigation/webviewNavigation';
 import React, { useLayoutEffect, useState } from 'react';
 import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -56,13 +57,12 @@ const SmartAccountModal = () => {
   }, []);
 
   const handleLearnMore = () => {
-    navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    navigation.navigate(
+      ...createWebviewNavDetails({
         url: AppConstants.URLS.SMART_ACCOUNTS,
         title: 'Smart Accounts',
-      },
-    });
+      }),
+    );
   };
 
   if (!isEvmAccountType(account.type)) {

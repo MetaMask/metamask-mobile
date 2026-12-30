@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import AccountBackupStep1B from './';
 import renderWithProvider from '../../../util/test/renderWithProvider';
@@ -202,13 +203,12 @@ describe('AccountBackupStep1B', () => {
         );
       });
 
-      expect(mockNav.navigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
+      expect(mockNav.navigate).toHaveBeenCalledWith(
+        ...expectedWebviewNavigation({
           url: LEARN_MORE_URL,
           title: strings('drawer.metamask_support'),
-        },
-      });
+        }),
+      );
     });
   });
 

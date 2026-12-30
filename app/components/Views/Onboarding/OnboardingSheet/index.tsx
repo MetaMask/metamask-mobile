@@ -1,3 +1,4 @@
+import { createWebviewNavDetails } from '../../../../util/navigation/webviewNavigation';
 import React, { useCallback, useRef, useState } from 'react';
 import { strings } from '../../../../../locales/i18n';
 import { useTheme } from '../../../../util/theme';
@@ -12,7 +13,6 @@ import { useSelector } from 'react-redux';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { AuthConnection } from '../../../../core/OAuthService/OAuthInterface';
 import AppConstants from '../../../../core/AppConstants';
-import Routes from '../../../../constants/navigation/Routes';
 import { colors as commonColors } from '../../../../styles/common';
 import {
   Box,
@@ -112,15 +112,14 @@ const OnboardingSheet = ({
     (url: string, title: string) => {
       // Onboarding lives under OnboardingRootNav, which only registers the
       // parent `Webview` stack (not `SimpleWebview` at this level).
-      navigation.navigate(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: {
+      navigation.navigate(
+        ...createWebviewNavDetails({
           url,
           title,
           hideShareButton: true,
           useGlassHeader: true,
-        },
-      });
+        }),
+      );
     },
     [navigation],
   );

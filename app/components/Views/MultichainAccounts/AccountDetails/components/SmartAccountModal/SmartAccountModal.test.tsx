@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
 import { SmartAccountModal } from './SmartAccountModal';
@@ -89,13 +90,12 @@ describe('SmartAccountModal', () => {
     );
     fireEvent.press(learnMoreButton);
 
-    expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: AppConstants.URLS.SMART_ACCOUNTS,
         title: 'Smart Accounts',
-      },
-    });
+      }),
+    );
   });
 
   it('returns null for non-EVM account types', () => {
