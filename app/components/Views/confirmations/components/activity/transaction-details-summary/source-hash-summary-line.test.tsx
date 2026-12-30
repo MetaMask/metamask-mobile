@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
 import {
@@ -8,7 +9,6 @@ import { Hex } from '@metamask/utils';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { strings } from '../../../../../../../locales/i18n';
 import { useMultichainBlockExplorerTxUrl } from '../../../../../UI/Bridge/hooks/useMultichainBlockExplorerTxUrl';
-import Routes from '../../../../../../constants/navigation/Routes';
 import { useNetworkName } from '../../../hooks/useNetworkName';
 import { useTokenWithBalance } from '../../../hooks/tokens/useTokenWithBalance';
 import { selectBridgeHistoryForAccount } from '../../../../../../selectors/bridgeStatusController';
@@ -153,13 +153,12 @@ describe('SourceHashSummaryLine', () => {
 
     fireEvent.press(getByTestId('block-explorer-button'));
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: 'https://explorer.example',
         title: 'Explorer',
-      },
-    });
+      }),
+    );
   });
 
   it('renders predict-withdraw title with pUSD and target network', () => {

@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
 import {
@@ -6,7 +7,6 @@ import {
 } from '@metamask/transaction-controller';
 import { Hex } from '@metamask/utils';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
-import Routes from '../../../../../../constants/navigation/Routes';
 import { useMultichainBlockExplorerTxUrl } from '../../../../../UI/Bridge/hooks/useMultichainBlockExplorerTxUrl';
 import { TransactionSummaryLine } from './transaction-summary-line';
 import { useAnalytics } from '../../../../../hooks/useAnalytics/useAnalytics';
@@ -114,12 +114,11 @@ describe('TransactionSummaryLine', () => {
         })
         .build(),
     );
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: 'https://explorer.example',
         title: 'Explorer',
-      },
-    });
+      }),
+    );
   });
 });
