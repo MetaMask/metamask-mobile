@@ -24,7 +24,7 @@ describe('verifyMoneyMfa', () => {
     mockVerifyOrEnroll.mockReset();
   });
 
-  it('opens the passkey directly when the user also has another method', async () => {
+  it('opens the passkey directly, immediate-only, when the user also has another method', async () => {
     mockVerifyOrEnroll.mockResolvedValueOnce(result);
 
     const actual = await verifyMoneyMfa(options, [
@@ -38,10 +38,11 @@ describe('verifyMoneyMfa', () => {
       ...options,
       verifyOnly: true,
       verifyWith: 'passkey',
+      passkeyImmediateOnly: true,
     });
   });
 
-  it('shows every method when the passkey sheet is cancelled', async () => {
+  it('shows every method, with the full passkey sheet, when the automatic passkey attempt is cancelled', async () => {
     mockVerifyOrEnroll
       .mockRejectedValueOnce(new MfaFlowError('flow_cancelled'))
       .mockResolvedValueOnce(result);
@@ -57,6 +58,9 @@ describe('verifyMoneyMfa', () => {
       verifyOnly: true,
       verifyWith: ['passkey', 'totp'],
     });
+    expect(mockVerifyOrEnroll.mock.calls[1][0]).not.toHaveProperty(
+      'passkeyImmediateOnly',
+    );
   });
 
   it('rethrows other passkey errors', async () => {
