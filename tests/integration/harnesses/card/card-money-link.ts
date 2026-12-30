@@ -283,10 +283,11 @@ export const buildBaanxSharedHashHarness = ({
   premiumToken: string;
   delegationContract: string;
 }): CardMoneyLinkHandle => {
-  const settings: DelegationSettingsResponse = {
+  const settings = {
     networks: [
       {
         network: 'monad',
+        environment: 'production',
         chainId: '143',
         delegationContract,
         tokens: {
@@ -295,7 +296,9 @@ export const buildBaanxSharedHashHarness = ({
         },
       },
     ],
-  };
+    count: 1,
+    _links: { self: '/v1/delegation/chain/config' },
+  } satisfies DelegationSettingsResponse;
   const amount = '1000000';
   const receipt = {
     status: '0x1',

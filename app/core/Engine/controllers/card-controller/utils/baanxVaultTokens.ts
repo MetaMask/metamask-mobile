@@ -147,6 +147,7 @@ export const receiptConfirmsApprovals = (
     if (typeof entry.address !== 'string' || !Array.isArray(entry.topics)) {
       continue;
     }
+    const logAddress = entry.address.toLowerCase();
     let parsed: ethers.utils.LogDescription;
     try {
       parsed = APPROVAL_IFACE.parseLog({
@@ -164,7 +165,7 @@ export const receiptConfirmsApprovals = (
     const value = parsed.args.value.toString();
     const hit = params.approvals.find(
       (approval) =>
-        entry.address?.toLowerCase() === approval.tokenAddress.toLowerCase() &&
+        logAddress === approval.tokenAddress.toLowerCase() &&
         owner.toLowerCase() === params.owner.toLowerCase() &&
         spender.toLowerCase() === approval.spender.toLowerCase() &&
         value === approval.amount,
