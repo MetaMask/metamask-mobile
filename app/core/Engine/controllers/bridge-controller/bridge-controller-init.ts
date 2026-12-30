@@ -19,7 +19,6 @@ import Logger from '../../../../util/Logger';
 import ReduxService from '../../../redux';
 import {
   FirstQuoteAbTestVariant,
-  IMMEDIATE_FIRST_QUOTE_FETCH_AB_KEY,
   YIELD_AFTER_FIRST_QUOTE_AB_KEY,
   selectFirstQuoteAbTestVariant,
 } from '../../../../components/UI/Bridge/utils/firstQuoteFlushAbTestConfig';
@@ -122,11 +121,7 @@ export const bridgeControllerInit: MessengerClientInitFunction<
         buildAndTrackEvent(initMessenger, event, properties);
       },
       traceFn: trace,
-      getShouldFetchFirstQuoteImmediately: () =>
-        selectFirstQuoteAbTestVariant(
-          ReduxService.store.getState(),
-          IMMEDIATE_FIRST_QUOTE_FETCH_AB_KEY,
-        ) === FirstQuoteAbTestVariant.Treatment,
+      getShouldFetchFirstQuoteImmediately: () => true,
       getShouldYieldAfterFirstQuote: () =>
         selectFirstQuoteAbTestVariant(
           ReduxService.store.getState(),

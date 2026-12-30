@@ -9713,29 +9713,6 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     status: FeatureFlagStatus.Active,
   },
 
-  swapsSWAPS5347AbtestImmediateFirstQuoteFetch: {
-    name: 'swapsSWAPS5347AbtestImmediateFirstQuoteFetch',
-    type: FeatureFlagType.Remote,
-    inProd: true,
-    productionDefault: [
-      {
-        name: 'control',
-        scope: {
-          type: 'threshold',
-          value: 1,
-        },
-      },
-      {
-        name: 'treatment',
-        scope: {
-          type: 'threshold',
-          value: 0,
-        },
-      },
-    ],
-    status: FeatureFlagStatus.Active,
-  },
-
   swapsSWAPS5348AbtestYieldAfterFirstQuote: {
     name: 'swapsSWAPS5348AbtestYieldAfterFirstQuote',
     type: FeatureFlagType.Remote,
