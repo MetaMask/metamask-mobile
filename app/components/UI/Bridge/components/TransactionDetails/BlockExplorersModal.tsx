@@ -23,7 +23,6 @@ import Badge, {
 import { Theme } from '../../../../../util/theme/models';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
-import Routes from '../../../../../constants/navigation/Routes';
 import { strings } from '../../../../../../locales/i18n';
 import { useStyles } from '../../../../../component-library/hooks';
 import { useMultichainBlockExplorerTxUrl } from '../../hooks/useMultichainBlockExplorerTxUrl';
@@ -34,6 +33,7 @@ import { BlockExplorersModalSelectorsIDs } from './BlockExplorersModal.testIds';
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { useSelector } from 'react-redux';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import createWebviewNavDetails from '../../../../Views/SimpleWebview/SimpleWebview.types';
 
 const styleSheet = (params: { theme: Theme }) =>
   StyleSheet.create({
@@ -95,12 +95,11 @@ const BlockExplorersModal = () => {
       // Navigating while the modal is still presented leaves a touch-blocking
       // overlay on top and freezes the app.
       sheetRef.current?.onCloseBottomSheet(() => {
-        navigation.navigate(Routes.WEBVIEW.MAIN, {
-          screen: Routes.WEBVIEW.SIMPLE,
-          params: {
+        navigation.navigate(
+          ...createWebviewNavDetails({
             url,
-          },
-        });
+          }),
+        );
       });
     },
     [trackEvent, createEventBuilder, navigation],

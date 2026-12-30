@@ -40,6 +40,7 @@ import { EVENT_LOCATIONS, EVENT_PROVIDERS } from '../../constants/events';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { useSelector } from 'react-redux';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import createWebviewNavDetails from '../../../../Views/SimpleWebview/SimpleWebview.types';
 
 interface PoolStakingLearnMoreModalRouteParams {
   chainId: Hex;
@@ -110,12 +111,11 @@ const PoolStakingLearnMoreModal = () => {
     );
 
     sheetRef.current?.onCloseBottomSheet(() => {
-      navigation.navigate('Webview', {
-        screen: 'SimpleWebview',
-        params: {
+      navigation.navigate(
+        ...createWebviewNavDetails({
           url: POOLED_STAKING_FAQ_URL,
-        },
-      });
+        }),
+      );
     });
   };
 

@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
 import type { Hex } from '@metamask/byte-utils';
@@ -522,12 +523,9 @@ describe('MoneyApiActivityDetailsView', () => {
         'https://monadscan.com',
       );
       expect(mockNavigate).toHaveBeenCalledWith(
-        'Webview',
-        expect.objectContaining({
-          params: {
-            url: 'https://monadscan.com/tx/0x2b45',
-            title: 'monadscan.com',
-          },
+        ...expectedWebviewNavigation({
+          url: 'https://monadscan.com/tx/0x2b45',
+          title: 'monadscan.com',
         }),
       );
     });
@@ -667,12 +665,9 @@ describe('MoneyApiActivityDetailsView', () => {
         'https://monadscan.com',
       );
       expect(mockNavigate).toHaveBeenCalledWith(
-        'Webview',
-        expect.objectContaining({
-          params: {
-            url: 'https://monadscan.com/tx/0x2b45',
-            title: 'monadscan.com',
-          },
+        ...expectedWebviewNavigation({
+          url: 'https://monadscan.com/tx/0x2b45',
+          title: 'monadscan.com',
         }),
       );
     });
@@ -801,12 +796,9 @@ describe('MoneyApiActivityDetailsView', () => {
         'https://monadscan.com',
       );
       expect(mockNavigate).toHaveBeenCalledWith(
-        'Webview',
-        expect.objectContaining({
-          params: {
-            url: 'https://monadscan.com/tx/0x2b45',
-            title: 'monadscan.com',
-          },
+        ...expectedWebviewNavigation({
+          url: 'https://monadscan.com/tx/0x2b45',
+          title: 'monadscan.com',
         }),
       );
     });

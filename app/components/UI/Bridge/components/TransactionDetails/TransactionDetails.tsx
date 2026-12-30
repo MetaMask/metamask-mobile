@@ -79,6 +79,7 @@ import {
 } from '../../hooks/useSwapBridgeNavigation';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import createWebviewNavDetails from '../../../../Views/SimpleWebview/SimpleWebview.types';
 
 const styles = StyleSheet.create({
   detailRow: {
@@ -280,10 +281,9 @@ export const BridgeTransactionDetails = (
         text: strings('bridge_transaction_details.view_on_block_explorer'),
         url: swapSrcExplorerData.explorerTxUrl,
       });
-      navigation.navigate(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: { url: swapSrcExplorerData.explorerTxUrl },
-      });
+      navigation.navigate(
+        ...createWebviewNavDetails({ url: swapSrcExplorerData.explorerTxUrl }),
+      );
     } else if (isBridge) {
       navigation.navigate(Routes.BRIDGE.MODALS.ROOT, {
         screen: Routes.BRIDGE.MODALS.TRANSACTION_DETAILS_BLOCK_EXPLORER,

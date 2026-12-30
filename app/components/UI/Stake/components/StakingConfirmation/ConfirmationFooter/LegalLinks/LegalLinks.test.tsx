@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import renderWithProvider from '../../../../../../../util/test/renderWithProvider';
 import FooterLegalLinks from './LegalLinks';
@@ -35,10 +36,11 @@ describe('FooterLegalLinks', () => {
     fireEvent.press(getByText(strings('stake.terms_of_service')));
 
     expect(mockNavigate).toHaveBeenCalledTimes(1);
-    expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      params: { url: AppConstants.URLS.TERMS_AND_CONDITIONS },
-      screen: 'SimpleWebview',
-    });
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
+        url: AppConstants.URLS.TERMS_AND_CONDITIONS,
+      }),
+    );
   });
 
   it('navigates to risk disclosure web page', () => {
@@ -47,9 +49,10 @@ describe('FooterLegalLinks', () => {
     fireEvent.press(getByText(strings('stake.risk_disclosure')));
 
     expect(mockNavigate).toHaveBeenCalledTimes(1);
-    expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      params: { url: AppConstants.URLS.STAKING_RISK_DISCLOSURE },
-      screen: 'SimpleWebview',
-    });
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
+        url: AppConstants.URLS.STAKING_RISK_DISCLOSURE,
+      }),
+    );
   });
 });

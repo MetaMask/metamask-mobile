@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { BridgeTransactionDetails } from './TransactionDetails';
 import {
@@ -288,12 +289,11 @@ describe('BridgeTransactionDetails', () => {
     fireEvent.press(
       getByTestId('bridge-transaction-details-view-block-explorer'),
     );
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: expect.objectContaining({
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: expect.stringContaining('solana-tx-hash-123'),
       }),
-    });
+    );
   });
 
   it('shows "Paid by MetaMask" and the sponsored sent amount for a gas-sponsored bridge', () => {

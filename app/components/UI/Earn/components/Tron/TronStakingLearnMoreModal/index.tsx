@@ -28,6 +28,7 @@ import {
   EVENT_PROVIDERS,
 } from '../../../../../UI/Stake/constants/events';
 import { useAnalytics } from '../../../../../hooks/useAnalytics/useAnalytics';
+import createWebviewNavDetails from '../../../../../Views/SimpleWebview/SimpleWebview.types';
 
 const TronStakingLearnMoreModal = () => {
   const { styles } = useStyles(styleSheet, {});
@@ -55,12 +56,11 @@ const TronStakingLearnMoreModal = () => {
     );
 
     sheetRef.current?.onCloseBottomSheet(() => {
-      navigation.navigate('Webview', {
-        screen: 'SimpleWebview',
-        params: {
+      navigation.navigate(
+        ...createWebviewNavDetails({
           url: TRON_STAKING_FAQ_URL,
-        },
-      });
+        }),
+      );
     });
   };
 

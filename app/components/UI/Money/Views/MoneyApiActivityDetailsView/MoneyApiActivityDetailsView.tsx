@@ -30,7 +30,6 @@ import {
 } from '../../../../../util/networks';
 import { getIntlDateTimeFormatter } from '../../../../../util/intl';
 import { RPC } from '../../../../../constants/network';
-import Routes from '../../../../../constants/navigation/Routes';
 import I18n, { strings } from '../../../../../../locales/i18n';
 import { TransactionDetailDivider } from '../../../../Views/confirmations/components/activity/transaction-detail-divider/transaction-detail-divider';
 import { TransactionDetailsRow } from '../../../../Views/confirmations/components/activity/transaction-details-row/transaction-details-row';
@@ -81,6 +80,7 @@ import type { MoneyTransactionDisplayInfo } from '../../hooks/useMoneyTransactio
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectMoneyBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/moneyBrandRefresh';
 import { MoneyApiActivityDetailsViewTestIds } from './MoneyApiActivityDetailsView.testIds';
+import createWebviewNavDetails from '../../../../Views/SimpleWebview/SimpleWebview.types';
 
 /** Hero asset for Money Activity card details — always the Money Account token. */
 const MONEY_ACCOUNT_HERO_TOKEN = {
@@ -350,10 +350,7 @@ function useOpenTxOnExplorer(
     if (!url) {
       return;
     }
-    navigation.navigate(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: { url, title },
-    });
+    navigation.navigate(...createWebviewNavDetails({ url, title }));
   }, [chainId, txHash, navigation, networkConfigurations]);
 
   return canOpen ? open : undefined;

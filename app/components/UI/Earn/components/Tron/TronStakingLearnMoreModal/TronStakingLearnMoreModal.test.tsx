@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
 import TronStakingLearnMoreModal from '.';
@@ -185,12 +186,11 @@ describe('TronStakingLearnMoreModal', () => {
 
       fireEvent.press(getByText('Learn more'));
 
-      expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
+      expect(mockNavigate).toHaveBeenCalledWith(
+        ...expectedWebviewNavigation({
           url: TRON_STAKING_FAQ_URL,
-        },
-      });
+        }),
+      );
     });
 
     it('closes the bottom sheet before navigating to webview', () => {
