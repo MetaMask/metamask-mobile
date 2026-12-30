@@ -4,7 +4,7 @@ import {
   StorageGetResult,
   STORAGE_KEY_PREFIX,
 } from '@metamask/storage-service';
-import { Json } from '@metamask/utils';
+import { Json } from '@metamask/type-utils';
 import Device from '../../../util/device';
 import Logger from '../../../util/Logger';
 import { reportStorageWriteError } from '../../../util/storage/diskSpaceError';

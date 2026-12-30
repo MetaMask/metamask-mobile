@@ -3,7 +3,7 @@ import { renderHookWithProvider } from '../../../../util/test/renderWithProvider
 import { toHex } from '@metamask/controller-utils';
 import useStakingChain, { useStakingChainByChainId } from './useStakingChain';
 import { mockNetworkState } from '../../../../util/test/network';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 
 const buildStateWithNetwork = (chainId: string, nickname: string) => ({
   engine: {

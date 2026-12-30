@@ -15,7 +15,7 @@ import { View, ScrollView, ViewStyle } from 'react-native';
 import BottomSheetHeader from '../../../component-library/components/BottomSheets/BottomSheetHeader';
 import ApprovalModal from '../../Approvals/ApprovalModal';
 import { State } from '@metamask/snaps-sdk';
-import { isObject } from '@metamask/utils';
+import { isObject } from '@metamask/type-utils';
 
 export interface SnapUISelectorProps {
   name: string;

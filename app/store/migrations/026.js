@@ -1,5 +1,5 @@
 import { captureException } from '@sentry/react-native';
-import { isObject } from '@metamask/utils';
+import { isObject } from '@metamask/type-utils';
 
 /**
  * This migration is to free space of unused data in the user devices

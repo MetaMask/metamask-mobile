@@ -68,7 +68,7 @@ const EarningsSummary = (props: EarningsSummaryProps): React.ReactElement => {
           testID={MoneyEarningsViewTestIds.SUMMARY_NOTE}
           className="pb-1 pt-6"
         >
-          {strings('money.earnings.payouts_disclaimer')}
+          {strings('money.earnings.payouts_disclaimer_v2')}
         </Text>
       </Box>
     );
@@ -116,7 +116,7 @@ const EarningsSummary = (props: EarningsSummaryProps): React.ReactElement => {
         testID={MoneyEarningsViewTestIds.SUMMARY_NOTE}
         className="pb-1 pt-2"
       >
-        {strings('money.earnings.payouts_disclaimer')}
+        {strings('money.earnings.payouts_disclaimer_v2')}
       </Text>
     </Box>
   );

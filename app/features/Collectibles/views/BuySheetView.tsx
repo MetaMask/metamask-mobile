@@ -48,7 +48,7 @@ import { InlineInfo } from '#app/components/UI/InlineInfo/InlineInfo';
 import { useBuyPacks } from '../hooks/useBuyPacks';
 import { selectWalletPayToken } from '../../../selectors/payTokens';
 import { getBuyFlowState, type BuyFlowState } from './buyFlow';
-import { collectiblesRoutes } from '../routeNames';
+import { collectiblesRoutes } from '#app/features/Collectibles/navigation';
 import type { CataloguePack } from '../services/clients/CollectiblesApi.types';
 import { parseBaseUnits } from '../providers/pack-partner/utils/format';
 
@@ -129,7 +129,7 @@ export function BuySheetView({ pack, onDismiss }: Props) {
     onDismiss(() => {
       resetPurchase();
       navigation.dispatch(
-        StackActions.push(collectiblesRoutes.card, { cardId }),
+        StackActions.push(collectiblesRoutes.reveal, { cardId }),
       );
     });
 

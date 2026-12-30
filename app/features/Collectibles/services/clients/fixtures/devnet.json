@@ -934,28 +934,28 @@
         "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/one-piece.svg"
       },
       {
-        "id": "dragon-ball-z",
-        "name": "Dragon Ball Z",
-        "sortOrder": 3,
-        "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/dragon-ball-z.svg"
-      },
-      {
-        "id": "sports",
-        "name": "Sports",
-        "sortOrder": 4,
-        "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/sports.svg"
-      },
-      {
         "id": "disney-lorcana",
         "name": "Disney Lorcana",
-        "sortOrder": 5,
+        "sortOrder": 3,
         "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/disney-lorcana.svg"
+      },
+      {
+        "id": "dragon-ball-z",
+        "name": "Dragon Ball Z",
+        "sortOrder": 4,
+        "iconUrl": null
       },
       {
         "id": "riftbound",
         "name": "Riftbound",
-        "sortOrder": 6,
+        "sortOrder": 5,
         "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/riftbound.svg"
+      },
+      {
+        "id": "sports",
+        "name": "Sports",
+        "sortOrder": 7,
+        "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/sports.svg"
       }
     ],
     "from": "2026-11-19T19:08:03.882Z",
@@ -1460,7 +1460,7 @@
     "rarity": "epic",
     "pokedexEntryId": null,
     "acquiredAt": null,
-    "category": null,
+    "externalCategoryId": null,
     "nftStandard": null,
     "backImageUrl": null,
     "backThumbnailUrl": null,
@@ -1471,7 +1471,7 @@
     "set": null,
     "categoryId": null
   },
-  "packCategories": {
+  "categories": {
     "categories": [
       {
         "id": "pokemon",
@@ -1486,28 +1486,76 @@
         "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/one-piece.svg"
       },
       {
-        "id": "dragon-ball-z",
-        "name": "Dragon Ball Z",
-        "sortOrder": 3,
-        "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/dragon-ball-z.svg"
-      },
-      {
-        "id": "sports",
-        "name": "Sports",
-        "sortOrder": 4,
-        "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/sports.svg"
-      },
-      {
         "id": "disney-lorcana",
         "name": "Disney Lorcana",
-        "sortOrder": 5,
+        "sortOrder": 3,
         "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/disney-lorcana.svg"
+      },
+      {
+        "id": "dragon-ball-z",
+        "name": "Dragon Ball Z",
+        "sortOrder": 4,
+        "iconUrl": null
       },
       {
         "id": "riftbound",
         "name": "Riftbound",
-        "sortOrder": 6,
+        "sortOrder": 5,
         "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/riftbound.svg"
+      },
+      {
+        "id": "anime",
+        "name": "Anime",
+        "sortOrder": 6,
+        "iconUrl": null
+      },
+      {
+        "id": "sports",
+        "name": "Sports",
+        "sortOrder": 7,
+        "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/sports.svg"
+      },
+      {
+        "id": "baseball",
+        "name": "Baseball",
+        "sortOrder": 8,
+        "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/baseball.svg"
+      },
+      {
+        "id": "basketball",
+        "name": "Basketball",
+        "sortOrder": 9,
+        "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/basketball.svg"
+      },
+      {
+        "id": "football",
+        "name": "Football",
+        "sortOrder": 10,
+        "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/football.svg"
+      },
+      {
+        "id": "soccer",
+        "name": "Soccer",
+        "sortOrder": 11,
+        "iconUrl": null
+      },
+      {
+        "id": "watches",
+        "name": "Watches",
+        "sortOrder": 12,
+        "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/watches.svg"
+      },
+      {
+        "id": "comics",
+        "name": "Comics",
+        "sortOrder": 13,
+        "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/comics.svg"
+      },
+      {
+        "id": "others",
+        "name": "Others",
+        "sortOrder": 99,
+        "iconUrl": null
       }
     ],
     "categoryByPackType": {

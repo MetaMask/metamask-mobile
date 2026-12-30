@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import Engine from '../../../../core/Engine';
 import { ensureError } from '../../../../util/errorUtils';
 import type {

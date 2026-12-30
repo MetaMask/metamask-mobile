@@ -1,5 +1,5 @@
 import { DELEGATOR_CONTRACTS } from '@metamask/delegation-deployments';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 
 /**
  * A version agnostic blob of contract addresses required for the DeleGator system to function.

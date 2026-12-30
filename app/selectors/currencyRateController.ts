@@ -8,7 +8,7 @@ import {
   selectNetworkConfigurationByChainId,
 } from './networkController';
 import { isTestNet } from '../../app/util/networks';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import {
   getCurrencyRateControllerCurrentCurrency,
   getCurrencyRateControllerCurrencyRates,

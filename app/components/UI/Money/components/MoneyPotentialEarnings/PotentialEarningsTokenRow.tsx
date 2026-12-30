@@ -31,7 +31,7 @@ import {
   PROJECTION_YEARS,
 } from '../../utils/projections';
 import { tokenFiatValue } from '../../../Earn/hooks/useMusdConversionTokens';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { isPositiveNumber } from '../../utils/number';
 import type { MoneyDepositAsset } from '../../selectors/depositTokens';
 import { PotentialEarningsTokenRowTestIds } from './PotentialEarningsTokenRow.testIds';

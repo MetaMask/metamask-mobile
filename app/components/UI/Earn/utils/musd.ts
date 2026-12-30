@@ -3,7 +3,7 @@
  */
 
 import { TransactionType } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import { BigNumber } from 'bignumber.js';
 import { areAddressesEqual } from '../../../../util/address';
 import { calcTokenAmount } from '../../../../util/transactions';

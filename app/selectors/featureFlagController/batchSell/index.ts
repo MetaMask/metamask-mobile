@@ -1,5 +1,5 @@
 import { createSelector } from 'reselect';
-import { Json, hasProperty, isObject } from '@metamask/utils';
+import { Json, hasProperty, isObject } from '@metamask/type-utils';
 import { BATCH_SELL_ENABLED } from '../../../constants/bridge';
 import { isRemoteFeatureFlagOverrideActivated } from '../../../core/Engine/controllers/remote-feature-flag-controller';
 import { selectRemoteFeatureFlags } from '..';

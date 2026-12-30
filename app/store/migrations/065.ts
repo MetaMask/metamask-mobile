@@ -1,5 +1,5 @@
 import { captureException } from '@sentry/react-native';
-import { isObject, hasProperty } from '@metamask/utils';
+import { isObject, hasProperty } from '@metamask/type-utils';
 import { NetworkState, RpcEndpointType } from '@metamask/network-controller';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 

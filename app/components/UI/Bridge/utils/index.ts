@@ -1,6 +1,7 @@
 import { CaipChainId } from '@metamask/keyring-api';
 import AppConstants from '../../../../core/AppConstants';
-import { CaipAssetType, Hex } from '@metamask/utils';
+import { CaipAssetType } from '@metamask/utils';
+import { Hex } from '@metamask/byte-utils';
 import Engine from '../../../../core/Engine';
 import {
   ALLOWED_BRIDGE_CHAIN_IDS,

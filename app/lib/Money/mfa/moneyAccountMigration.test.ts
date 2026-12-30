@@ -73,17 +73,66 @@ const mockRefresh = jest.mocked(
   Engine.context.MoneyAccountLifecycleController.refresh,
 );
 const mockIsUnlocked = jest.mocked(Engine.context.KeyringController.isUnlocked);
-const lifecycleState = Engine.context.MoneyAccountLifecycleController.state as {
-  moneyAccounts: Record<string, { type: string }>;
+interface MockLifecycleState {
+  moneyAccounts: Record<
+    string,
+    { type: string; identity?: { migration: null } }
+  >;
+  bindingMigrations?: {
+    migrationId: `0x${string}`;
+    previousAddress: `0x${string}`;
+    currentAddress: `0x${string}`;
+    migrators: Record<
+      string,
+      {
+        phase: 'afterLink' | 'afterDone';
+        status: 'pending' | 'completed';
+        details: null;
+        lastResult: null;
+        lastError: null;
+      }
+    >;
+  } | null;
+}
+const setLifecycleState = (patch: Partial<MockLifecycleState>) => {
+  const current = Engine.context.MoneyAccountLifecycleController
+    .state as unknown as MockLifecycleState;
+  Engine.context.MoneyAccountLifecycleController.state = {
+    ...current,
+    ...patch,
+  } as unknown as typeof Engine.context.MoneyAccountLifecycleController.state;
 };
 const setMoneyAccountType = (type: string) => {
-  lifecycleState.moneyAccounts = { '0xabc': { type } };
+  setLifecycleState({
+    moneyAccounts: {
+      '0xabc': { type, identity: { migration: null } },
+    },
+  });
+};
+const setPendingBindingMigration = (phase: 'afterLink' | 'afterDone') => {
+  setLifecycleState({
+    bindingMigrations: {
+      migrationId: '0x1',
+      previousAddress: '0xabc',
+      currentAddress: '0xdef',
+      migrators: {
+        'money-account-plus-payer': {
+          phase,
+          status: 'pending',
+          details: null,
+          lastResult: null,
+          lastError: null,
+        },
+      },
+    },
+  });
 };
 
 describe('moneyAccountMigration', () => {
   beforeEach(() => {
     // Not yet MFA: turn_on must call startMigration. Completing migration
     // marks the account MFA so wait/finish succeeds without grace polls.
+    setLifecycleState({ bindingMigrations: null });
     setMoneyAccountType('sfa');
     mockStartMigration.mockReset();
     mockStartMigration.mockImplementation(async () => {
@@ -477,6 +526,33 @@ describe('moneyAccountMigration', () => {
     expect(moneyAccountMigration.getStatus()).toBe('done');
   });
 
+  it('retries startMigration when migrating has unfinished binding migrations', async () => {
+    setMoneyAccountType('migrating');
+    setPendingBindingMigration('afterLink');
+    mockStartMigration.mockImplementationOnce(async () => {
+      setLifecycleState({ bindingMigrations: null });
+      setMoneyAccountType('mfa');
+    });
+
+    await moneyAccountMigration.start('retry');
+
+    expect(mockStartMigration).toHaveBeenCalledTimes(1);
+    expect(moneyAccountMigration.getStatus()).toBe('done');
+  });
+
+  it('keeps a failed migration failed when binding migrations are still unfinished', async () => {
+    setMoneyAccountType('standard');
+    mockStartMigration.mockRejectedValueOnce(new Error('boom'));
+    await moneyAccountMigration.start().catch(() => undefined);
+    setMoneyAccountType('mfa');
+    setPendingBindingMigration('afterDone');
+
+    const finished = await moneyAccountMigration.recheckFailed();
+
+    expect(finished).toBe(false);
+    expect(moneyAccountMigration.getStatus()).toBe('failed');
+  });
+
   it('keeps a failed migration failed while CHOMP is still migrating', async () => {
     setMoneyAccountType('standard');
     mockStartMigration.mockRejectedValueOnce(new Error('boom'));
@@ -487,6 +563,28 @@ describe('moneyAccountMigration', () => {
 
     expect(finished).toBe(false);
     expect(moneyAccountMigration.getStatus()).toBe('failed');
+  });
+
+  it('fails when the migration finishes with unfinished binding migrations', async () => {
+    jest.useFakeTimers();
+    setMoneyAccountType('mfa');
+    setPendingBindingMigration('afterDone');
+    mockStartMigration.mockImplementationOnce(async () => undefined);
+
+    const result = moneyAccountMigration.start().catch((error: Error) => error);
+    await jest.advanceTimersByTimeAsync(
+      MIGRATION_POLL_INTERVAL_MS * MIGRATION_COMPLETION_GRACE_ATTEMPTS,
+    );
+
+    await expect(result).resolves.toEqual(
+      expect.objectContaining({
+        message:
+          'Money account migration finished with unfinished binding migrations',
+      }),
+    );
+
+    expect(moneyAccountMigration.getStatus()).toBe('failed');
+    jest.useRealTimers();
   });
 
   it('fails when the migration stops without an MFA Money account', async () => {

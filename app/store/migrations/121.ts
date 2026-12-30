@@ -1,4 +1,4 @@
-import { hasProperty } from '@metamask/utils';
+import { hasProperty } from '@metamask/type-utils';
 import { ensureValidState } from './util';
 import { checkNetworkEnablementState } from './121_utils';
 import { captureException } from '@sentry/react-native';

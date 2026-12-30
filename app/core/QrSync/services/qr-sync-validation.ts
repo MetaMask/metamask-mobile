@@ -4,7 +4,7 @@ import {
   type AccountWalletMnemonicPayload,
 } from '@metamask/account-tree-controller';
 import type { SessionRequest } from '@metamask/mobile-wallet-protocol-core';
-import { base64ToBytes, bytesToString } from '@metamask/utils';
+import { base64ToBytes, bytesToString } from '@metamask/byte-utils';
 
 import {
   QrSyncProvisioningStatuses,

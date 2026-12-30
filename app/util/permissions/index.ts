@@ -1,4 +1,5 @@
-import { createProjectLogger, Json } from '@metamask/utils';
+import { createProjectLogger } from '@metamask/utils';
+import { Json } from '@metamask/type-utils';
 import Engine from '../../core/Engine';
 import {
   Caip25CaveatValue,

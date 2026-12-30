@@ -12,6 +12,8 @@ interface Timer {
   includeInTotal?: boolean;
   /** Window-only timer: kept out of steps, thresholds and the total. */
   networkOnly?: boolean;
+  /** Extend network attribution window start back to `testStartedAt`. */
+  attributeFromTestStart?: boolean;
   getDuration(): number | null;
   /** Epoch-ms start/end of the stopped timer; null when unavailable. */
   getWindow?(): { start: number; end: number } | null;
@@ -136,6 +138,9 @@ export class PerformanceTracker {
           ...(timerWindow && {
             startedAt: timerWindow.start,
             endedAt: timerWindow.end,
+          }),
+          ...(timer.attributeFromTestStart && {
+            attributeFromTestStart: true,
           }),
           baseThreshold: timer.baseThreshold,
           threshold: timer.threshold,

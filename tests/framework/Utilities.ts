@@ -12,7 +12,7 @@ import {
 } from './services/appium/sessionRecovery.ts';
 // eslint-disable-next-line import-x/no-nodejs-modules
 import { setTimeout as asyncSetTimeout } from 'node:timers/promises';
-import { Json } from '@metamask/utils';
+import { Json } from '@metamask/type-utils';
 
 const TEST_CONFIG_DEFAULTS = {
   timeout: resolveE2EWaitTimeoutMs(15000),

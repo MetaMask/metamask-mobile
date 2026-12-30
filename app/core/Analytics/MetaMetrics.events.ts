@@ -920,6 +920,11 @@ enum EVENT_NAME {
   SOCIAL_TRADER_FEED_ITEM_TRADE_CLICKED = 'Trader Feed Item Trade Clicked',
   SOCIAL_UI_INTERACTION = 'Social UI Interaction',
   SOCIAL_SCREEN_VIEWED = 'Social Screen Viewed',
+  /**
+   * One Social feed session: sent on feed open (`is_session_end: false`) and
+   * on leaving the feed or backgrounding the app (`is_session_end: true`).
+   */
+  SOCIAL_FEED_VIEWED = 'Social Feed Viewed',
   // Social V1 milestone events (TSA-1860). Emitted alongside the legacy
   // generic events above. TODO(TSA-1860): remove the legacy events once
   // dashboards and funnels read these.
@@ -2489,6 +2494,7 @@ const events = {
   ),
   SOCIAL_UI_INTERACTION: generateOpt(EVENT_NAME.SOCIAL_UI_INTERACTION),
   SOCIAL_SCREEN_VIEWED: generateOpt(EVENT_NAME.SOCIAL_SCREEN_VIEWED),
+  SOCIAL_FEED_VIEWED: generateOpt(EVENT_NAME.SOCIAL_FEED_VIEWED),
   // Social V1 milestone events (TSA-1860)
   SOCIAL_ONBOARDING_VIEWED: generateOpt(EVENT_NAME.SOCIAL_ONBOARDING_VIEWED),
   SOCIAL_ONBOARDING_STEP_VIEWED: generateOpt(

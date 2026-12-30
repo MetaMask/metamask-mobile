@@ -1,4 +1,4 @@
-import { isObject, hasProperty } from '@metamask/utils';
+import { isObject, hasProperty } from '@metamask/type-utils';
 import { captureException } from '@sentry/react-native';
 import { mapValues } from 'lodash';
 import ambiguousNetworks from './migration-data/amibiguous-networks.json';

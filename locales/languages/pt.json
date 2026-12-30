@@ -10737,7 +10737,6 @@
       "lifetime": "Vitalício",
       "projected_in_1_year": "Projeção para 1 ano",
       "projection_disclaimer": "Com base no saldo e no APY atuais",
-      "payouts_disclaimer": "Os rendimentos são acumulados diariamente e pagos em MetaMask USD",
       "chart_bucket_accessibility_label": "{{date}}, {{amount}}",
       "chart_bucket_unavailable_accessibility_label": "{{date}}, indisponível",
       "add_funds": "Adicionar fundos",
@@ -11020,9 +11019,7 @@
       "how_it_works_title": "Como funciona",
       "how_it_works_body": "Os rendimentos são adicionados ao seu saldo em tempo real e são compostos, então eles também geram rendimentos.",
       "why_it_changes_title": "Por que varia",
-      "why_it_changes_body": "O APY é variável e não é garantido. Ele sobe ou desce conforme a demanda por empréstimos.",
       "where_it_comes_from_title": "De onde vem",
-      "where_it_comes_from_body": "Seus fundos são alocados em um cofre DeFi que concede empréstimos em mercados consolidados. A Veda gerencia o cofre, e a Steakhouse Financial supervisiona os riscos.",
       "paragraph_3": "Ao vincular seu cartão MetaMask, as compras serão deduzidas desse saldo.",
       "paragraph_4": "A Money Account tem tecnologia da Monad.",
       "learn_more": "Saiba mais"
@@ -11139,7 +11136,6 @@
     "how_it_works_page": {
       "header_title": "Money",
       "section_title": "Como funciona",
-      "description_1": "Adicione mUSD à sua Money Account e ganhe até {{percentage}}% APY (variável) automaticamente. Os fundos são depositados em um cofre DeFi, administrado pela Veda e com monitoramento de risco pela Steakhouse Financial. A taxa é gerada por plataformas DeFi de terceiros que alocam fundos em protocolos blockchain. Sem staking, sem reivindicações, sem bloqueios.",
       "description_2": "O saldo da sua conta Money é o seu saldo disponível para gastos. Vincule seu cartão MetaMask para gastar em mais de 150 milhões de estabelecimentos comerciais em todo o mundo. Seu dinheiro continua rendendo até o momento em que você o utiliza.",
       "description_3": "A Money Account tem tecnologia da Monad.",
       "faq_title": "Perguntas Frequentes (FAQs)",
@@ -11161,7 +11157,6 @@
       "faq_a5": "Até {{percentage}}% APY. A taxa é variável e flutua com as condições do mercado. A taxa atual fica sempre visível dentro da Money Account.",
       "faq_a5_no_apy": "A taxa é variável e oscila de acordo com as condições de mercado. A taxa atual fica sempre visível na conta Money.",
       "faq_q6": "De onde vem o rendimento?",
-      "faq_a6": "Quando você adiciona fundos, eles são alocados em protocolos DeFi consolidados, como Aave e Morpho, onde geram rendimentos com atividades econômicas reais. Esses rendimentos são repassados a você na forma de APY.\n\nUm prestador de serviços terceirizado chamado Steakhouse Financial monitora a alocação dos fundos nos protocolos. A Veda, prestadora terceirizada de infraestrutura, implanta e mantém os contratos inteligentes dos cofres que armazenam seus fundos.\n\nOs rendimentos não são juros pagos pela MetaMask nem pelo emissor do mUSD. Eles são os retornos onchain gerados por posições em protocolos DeFi de terceiros.",
       "faq_q7": "Quais tokens posso adicionar à minha Money Account?",
       "faq_a7": "Você pode adicionar as seguintes stablecoins e aTokens à sua Money Account sem taxas de conversão:\n\n{{tokenBullets}}\n\nTodos os outros tokens EVM podem ser adicionados à Money Account, mas podem ser aplicadas as taxas padrão. Você também pode adicionar fundos à Money Account usando cartão de débito, cartão de crédito, conta bancária, PayPal, Apple Pay ou Google Pay.\n\nObservação: há um limite inicial de US$ 100.000 por token para garantir a liquidez.",
       "faq_q8": "Posso sacar da MetaMask Money Account a qualquer momento?",
@@ -11724,9 +11719,7 @@
         "how_it_works_title": "Como funciona",
         "how_it_works_body": "Os rendimentos são adicionados ao seu saldo em tempo real e compostos, então também geram rendimentos.",
         "why_it_changes_title": "Por que varia",
-        "why_it_changes_body": "O APY é variável e não é garantido. Ele varia conforme a demanda por empréstimos.",
-        "where_it_comes_from_title": "De onde vem",
-        "where_it_comes_from_body": "Seus fundos são alocados em um cofre DeFi que concede empréstimos em mercados consolidados. A Veda gerencia o cofre, e a Steakhouse Financial supervisiona os riscos."
+        "where_it_comes_from_title": "De onde vem"
       },
       "musd_info_sheet": {
         "title": "Você receberá {{amount}} em MetaMask USD",

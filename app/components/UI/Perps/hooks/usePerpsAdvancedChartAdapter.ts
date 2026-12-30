@@ -144,7 +144,13 @@ export function usePerpsAdvancedChartAdapter({
     // Only the selected period: prewarming every period competes with it for
     // network and JS time, and switching periods fetches on demand.
     stream.candles
-      .prewarmCandles(symbol, interval, TimeDuration.OneWeek, false, providerId)
+      .prewarmCandles(
+        symbol,
+        interval,
+        TimeDuration.YearToDate,
+        false,
+        providerId,
+      )
       .catch((error: unknown) => {
         DevLogger.log('usePerpsAdvancedChartAdapter: prewarm failed', {
           symbol,

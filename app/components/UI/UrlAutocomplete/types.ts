@@ -2,7 +2,7 @@
  * Props for the UrlAutocomplete component
  */
 
-import type { Hex } from '@metamask/utils';
+import type { Hex } from '@metamask/byte-utils';
 import type { MarketType } from '@metamask/perps-controller';
 import type { PredictSearchResult } from '../PredictNext';
 

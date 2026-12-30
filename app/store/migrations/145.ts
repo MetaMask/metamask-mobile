@@ -1,12 +1,8 @@
 import { captureException } from '@sentry/react-native';
-import {
-  getErrorMessage,
-  hasProperty,
-  Hex,
-  isHexString,
-  isObject,
-  KnownCaipNamespace,
-} from '@metamask/utils';
+import { KnownCaipNamespace } from '@metamask/utils';
+import { getErrorMessage } from '@metamask/error-utils';
+import { hasProperty, isObject } from '@metamask/type-utils';
+import { Hex, isHexString } from '@metamask/byte-utils';
 import { v4 as uuidV4 } from 'uuid';
 
 import { ensureValidState, ValidState } from './util';

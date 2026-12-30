@@ -6,7 +6,7 @@ interface ShareCardInput {
   imageUrl: string | null;
 }
 
-export function buildShareCardContent({
+function buildShareCardContent({
   name,
 }: Pick<ShareCardInput, 'name'>): ShareContent {
   const message = name ?? '';

@@ -17,11 +17,32 @@ const baseInputs: MoneyHomeCardInputs = {
   isKycDecisionDismissed: false,
   isMusdAvailabilityLoading: false,
   isMusdUnavailable: false,
+  showSrpBackupBanner: false,
 };
 
 const card = (type: VbaHomeCard['type']): VbaHomeCard => ({ type });
 
 describe('getMoneyHomeCard', () => {
+  it('returns the SRP backup banner before a VBA card', () => {
+    const result = getMoneyHomeCard({
+      ...baseInputs,
+      showSrpBackupBanner: true,
+      vbaCard: card('finish_verification'),
+    });
+
+    expect(result).toEqual({ type: 'money_account_srp_backup' });
+  });
+
+  it('returns the SRP backup banner before onboarding', () => {
+    const result = getMoneyHomeCard({
+      ...baseInputs,
+      showSrpBackupBanner: true,
+      isVbaEligible: false,
+    });
+
+    expect(result).toEqual({ type: 'money_account_srp_backup' });
+  });
+
   it('returns none while VBA eligibility is loading', () => {
     const result = getMoneyHomeCard({
       ...baseInputs,

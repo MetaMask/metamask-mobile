@@ -1,4 +1,5 @@
-import type { CaipAccountId, CaipChainId, Json } from '@metamask/utils';
+import type { CaipAccountId, CaipChainId } from '@metamask/utils';
+import type { Json } from '@metamask/type-utils';
 import type { OriginMetadata } from '@metamask/snaps-sdk';
 import Engine from '../../Engine';
 import type { RpcMethod, RpcResponse, RpcSpec } from './types';
