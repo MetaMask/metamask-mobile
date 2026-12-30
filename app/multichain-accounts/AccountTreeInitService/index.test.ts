@@ -8,8 +8,8 @@ const mockIsMoneyAccountEnabled = jest.requireMock(
   '../../lib/Money/feature-flags',
 ).isMoneyAccountEnabled as jest.Mock;
 
-const mockUpdateAccounts = jest.fn();
-const mockAccountTreeInit = jest.fn();
+const mockAccountsEnsureReady = jest.fn();
+const mockAccountTreeEnsureReady = jest.fn();
 const mockAccountTreeClearState = jest.fn();
 const mockMoneyAccountInit = jest.fn();
 const mockMoneyAccountClearState = jest.fn();
@@ -18,12 +18,14 @@ jest.mock('../../core/Engine', () => ({
   default: {
     context: {
       AccountsController: {
-        updateAccounts: jest
+        ensureReady: jest
           .fn()
-          .mockImplementation(() => mockUpdateAccounts()),
+          .mockImplementation(() => mockAccountsEnsureReady()),
       },
       AccountTreeController: {
-        init: jest.fn().mockImplementation(() => mockAccountTreeInit()),
+        ensureReady: jest
+          .fn()
+          .mockImplementation(() => mockAccountTreeEnsureReady()),
         clearState: jest
           .fn()
           .mockImplementation(() => mockAccountTreeClearState()),
@@ -51,14 +53,38 @@ describe('AccountTreeInitService', () => {
   });
 
   describe('initializeAccountTree', () => {
-    it('calls AccountsController.updateAccounts', async () => {
-      await service.initializeAccountTree();
-      expect(mockUpdateAccounts).toHaveBeenCalled();
+    it('waits for Accounts reconciliation before starting the account tree', async () => {
+      let resolveAccounts!: () => void;
+      mockAccountsEnsureReady.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          resolveAccounts = resolve;
+        }),
+      );
+
+      const initialization = service.initializeAccountTree();
+
+      expect(mockAccountTreeEnsureReady).not.toHaveBeenCalled();
+      resolveAccounts();
+      await initialization;
+      expect(mockAccountTreeEnsureReady).toHaveBeenCalledTimes(1);
     });
 
-    it('calls AccountTreeController.init', async () => {
-      await service.initializeAccountTree();
-      expect(mockAccountTreeInit).toHaveBeenCalled();
+    it('waits for the account tree before initializing money accounts', async () => {
+      let resolveTree!: () => void;
+      mockAccountTreeEnsureReady.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          resolveTree = resolve;
+        }),
+      );
+
+      const initialization = service.initializeAccountTree();
+      await Promise.resolve();
+
+      expect(mockAccountTreeEnsureReady).toHaveBeenCalledTimes(1);
+      expect(mockMoneyAccountInit).not.toHaveBeenCalled();
+      resolveTree();
+      await initialization;
+      expect(mockMoneyAccountInit).toHaveBeenCalledTimes(1);
     });
 
     it('calls MoneyAccountController.init when the flag is enabled', async () => {

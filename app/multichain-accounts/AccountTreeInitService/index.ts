@@ -11,9 +11,9 @@ export class AccountTreeInitService {
     } = Engine.context;
     const { remoteFeatureFlags } = RemoteFeatureFlagController.state;
 
-    await AccountsController.updateAccounts();
+    await AccountsController.ensureReady();
 
-    AccountTreeController.init();
+    await AccountTreeController.ensureReady();
 
     // Money accounts are not part of the account-tree nor the accounts controller, so
     // we need to initialize them separately.

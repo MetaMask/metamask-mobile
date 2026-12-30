@@ -1916,6 +1916,7 @@ describe('selectAsset', () => {
     ].groups[group2Id] = {
       id: group2Id,
       type: AccountGroupType.MultichainAccount,
+      status: 'uninitialized' as const,
       accounts: [account2Id],
       metadata: {
         name: 'Account Group 2',

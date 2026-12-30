@@ -315,7 +315,7 @@ class AuthenticationService {
     await AccountTreeInitService.initializeAccountTree();
 
     const { MultichainAccountService } = Engine.context;
-    await MultichainAccountService.init();
+    await MultichainAccountService.ensureReady();
 
     ReduxService.store.dispatch(logIn());
     ReduxService.store.dispatch(setCompletedOnboarding(true));
