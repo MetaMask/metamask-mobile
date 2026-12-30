@@ -32,6 +32,7 @@ function NetworkMainAssetLogo({
       big={big}
       biggest={biggest}
       symbol={ticker}
+      nativeChainId={chainId}
       style={style}
       testID={testID}
     />
