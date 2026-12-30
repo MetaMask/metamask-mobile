@@ -62,7 +62,7 @@ export interface FeatureFlagRegistryEntry {
  * Remote flag values are stored in the exact format returned by the production
  * client-config API, so they can be served directly by the E2E mock server.
  *
- * Production defaults last synced: 2026-12-15
+ * Production defaults last synced: 2026-12-22
  * Source: https://client-config.api.cx.metamask.io/v1/flags?client=mobile&distribution=main&environment=prod
  */
 export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
@@ -3154,6 +3154,7 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
         hyperliquid: '0x539',
         linea: '0xe708',
         monad: '0x8f',
+        polygon: '0x89',
       },
       routes: [
         ['monad', 'musd', 'monad', 'musd'],
@@ -3171,6 +3172,8 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
         ['eth', 'musd', 'monad', 'musd'],
         ['linea', 'musd', 'monad', 'musd'],
         ['monad', 'musd', 'hyperliquid', 'hypercore_usdc'],
+        ['polygon', 'pusd', 'monad', 'musd'],
+        ['monad', 'musd', 'polygon', 'pusd'],
       ],
       tokens: {
         arbitrum_ausdcn: '0x724dc807b04555b71ed48a6896b6f41593b8c637',
@@ -3190,6 +3193,7 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
         hypercore_usdc: '0x00000000000000000000000000000000',
         monad_usdc: '0x754704bc059f8c67012fed69bc8a327a5aafb603',
         musd: '0xaca92e438df0b2401ff60da7e4337b687a2435da',
+        pusd: '0xc011a7e12a19f7b1f670d46f03b03f3342e82dfb',
       },
     },
     status: FeatureFlagStatus.Active,
@@ -6201,19 +6205,7 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: {
-      versions: {
-        '8.23.0': {
-          baseUrl: 'https://bridge.api.cx.metamask.io',
-          defaultPriceTolerance: 3,
-          enabled: true,
-          enabledChainIds: [
-            'eip155:1',
-            'eip155:56',
-            'eip155:4663',
-            'eip155:8453',
-          ],
-        },
-      },
+      versions: {},
     },
     status: FeatureFlagStatus.Active,
   },
@@ -8221,14 +8213,18 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     inProd: true,
     productionDefault: {
       versions: {
-        '8.22.0': [
+        '8.24.0': [
           {
             name: 'control',
             scope: {
               type: 'percentage_rollout',
               value: 1,
             },
-            thresholdVersion: 1,
+            thresholdVersion: 3,
+            value: {
+              enabled: false,
+              minimumVersion: '8.24.0',
+            },
           },
           {
             name: 'treatment',
@@ -8236,7 +8232,11 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
               type: 'percentage_rollout',
               value: 0,
             },
-            thresholdVersion: 1,
+            thresholdVersion: 3,
+            value: {
+              enabled: true,
+              minimumVersion: '8.24.0',
+            },
           },
         ],
       },
@@ -8410,6 +8410,10 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
         '0xa9251ca9de909cb71783723713b21e4233fbf1b1',
       ],
       '0x539': ['0x00000000000000000000000000000000'],
+      '0x89': [
+        '0x2791bca1f2de4661ed88a30c99a7a9449aa84174',
+        '0xc011a7e12a19f7b1f670d46f03b03f3342e82dfb',
+      ],
       '0x8f': [
         '0x754704bc059f8c67012fed69bc8a327a5aafb603',
         '0xaca92e438df0b2401ff60da7e4337b687a2435da',
@@ -8858,8 +8862,8 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     type: FeatureFlagType.Remote,
     inProd: true,
     productionDefault: {
-      enabled: false,
-      minimumVersion: '8.11.0',
+      enabled: true,
+      minimumVersion: '8.24.0',
     },
     status: FeatureFlagStatus.Active,
   },
@@ -9085,13 +9089,6 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
         scope: {
           type: 'percentage_rollout',
           value: 1,
-        },
-      },
-      {
-        name: 'treatment_1',
-        scope: {
-          type: 'percentage_rollout',
-          value: 0,
         },
       },
       {
@@ -9689,7 +9686,7 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
       transactionSampleRates: {
         'Swap Quote Fetch': {
           android: 0.3,
-          expiresAt: '2026-12-20',
+          expiresAt: '2027-01-03',
         },
       },
     },
@@ -9840,20 +9837,29 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
           {
             scope: {
               type: 'threshold',
-              value: 0,
+              value: 1,
             },
-            thresholdName: 'control — 0%',
+            thresholdName: 'control — 34%',
             thresholdVersion: 2,
             value: 'control',
           },
           {
             scope: {
               type: 'threshold',
-              value: 1,
+              value: 0,
             },
-            thresholdName: 'treatment — 100%',
+            thresholdName: 'treatment — 33%',
             thresholdVersion: 2,
             value: 'treatment',
+          },
+          {
+            scope: {
+              type: 'threshold',
+              value: 0,
+            },
+            thresholdName: 'contextualSheet — 33%',
+            thresholdVersion: 2,
+            value: 'contextualSheet',
           },
         ],
       },
@@ -9935,6 +9941,103 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     productionDefault: {
       enabled: true,
       minimumVersion: '8.1.0',
+    },
+    status: FeatureFlagStatus.Active,
+  },
+  cardUsMigration: {
+    name: 'cardUsMigration',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      enabled: true,
+      endDate: '2026-12-17T00:00:00.000Z',
+      minimumVersion: '8.25.0',
+      startDate: '2026-12-01T00:00:00.000Z',
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
+  mobileRegionFormatting: {
+    name: 'mobileRegionFormatting',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      enabled: false,
+      minimumVersion: '8.25.0',
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
+  perpsTAT4021AbtestPerpsHeaderMarketList: {
+    name: 'perpsTAT4021AbtestPerpsHeaderMarketList',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      versions: {
+        '8.20.0': [
+          {
+            scope: {
+              type: 'threshold',
+              value: 1,
+            },
+            thresholdName: 'treatment — full rollout',
+            thresholdVersion: 2,
+            value: 'treatment',
+          },
+        ],
+      },
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
+  pullToRefreshFoxKillSwitch: {
+    name: 'pullToRefreshFoxKillSwitch',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      enabled: false,
+      minimumVersion: '0.0.0',
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
+  socialAiTSA1122AbtestSocialBundleV1: {
+    name: 'socialAiTSA1122AbtestSocialBundleV1',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      versions: {
+        '8.21.0': [
+          {
+            scope: {
+              type: 'threshold',
+              value: 0,
+            },
+            thresholdName: 'control — 0%',
+            thresholdVersion: 2,
+            value: 'control',
+          },
+          {
+            scope: {
+              type: 'threshold',
+              value: 1,
+            },
+            thresholdName: 'treatment — 100%',
+            thresholdVersion: 2,
+            value: 'treatment',
+          },
+        ],
+      },
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
+  swapsUndelegateRecurring: {
+    name: 'swapsUndelegateRecurring',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      versions: {},
     },
     status: FeatureFlagStatus.Active,
   },
