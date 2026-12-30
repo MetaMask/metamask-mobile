@@ -2,10 +2,8 @@ import { ERC1155, ERC721 } from '@metamask/controller-utils';
 import { useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 
-import {
-  getFormatters,
-  getLocaleLanguageCode,
-} from '../../../../hooks/useFormatters';
+import { getFormatters } from '../../../../hooks/useFormatters';
+import { getFormattingLocale } from '../../../../../util/locale';
 import { getIntlNumberFormatter } from '../../../../../util/intl';
 import { selectCurrentCurrency } from '../../../../../selectors/currencyRateController';
 import { selectShowFiatInTestnets } from '../../../../../selectors/settings';
@@ -64,7 +62,7 @@ const DECIMAL_DIGIT = /\p{Nd}/u;
  */
 export function getNarrowCurrencyAffix(
   currency: string | undefined,
-  locale: string = getLocaleLanguageCode(),
+  locale: string = getFormattingLocale(),
 ): { prefix: string; suffix: string } {
   if (!currency) {
     return { prefix: '', suffix: '' };
