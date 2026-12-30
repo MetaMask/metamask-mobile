@@ -49,14 +49,78 @@ exports[`SnapUIAddressInput renders the matched address info in a disabled state
       }
       testID="snap-ui-avatar"
     >
-      <View
+      <RNSVGSvgView
+        align="xMidYMid"
+        bbHeight={24}
+        bbWidth={24}
+        focusable={false}
+        height={24}
+        meetOrSlice={0}
+        minX={0}
+        minY={0}
         style={
-          {
-            "height": 24,
-            "width": 24,
-          }
+          [
+            {
+              "backgroundColor": "transparent",
+              "borderWidth": 0,
+            },
+            {
+              "borderRadius": 6,
+            },
+            {
+              "flex": 0,
+              "height": 24,
+              "width": 24,
+            },
+          ]
         }
-      />
+        vbHeight={24}
+        vbWidth={24}
+        width={24}
+        xml="<svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><rect width="24" height="24" fill="#FFA680" /><path d="M18,18 h-6 v-6z M12,12 v6 h-6z M6,6 h6 v6 h-6z M18,12 h-6 v-6z " fill="#661800" /></svg>"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <RNSVGGroup
+          fill={
+            {
+              "payload": 4278190080,
+              "type": 0,
+            }
+          }
+        >
+          <RNSVGRect
+            fill={
+              {
+                "payload": 4294944384,
+                "type": 0,
+              }
+            }
+            height={24}
+            propList={
+              [
+                "fill",
+              ]
+            }
+            width={24}
+            x={0}
+            y={0}
+          />
+          <RNSVGPath
+            d="M18,18 h-6 v-6z M12,12 v6 h-6z M6,6 h6 v6 h-6z M18,12 h-6 v-6z "
+            fill={
+              {
+                "payload": 4284880896,
+                "type": 0,
+              }
+            }
+            propList={
+              [
+                "fill",
+              ]
+            }
+          />
+        </RNSVGGroup>
+      </RNSVGSvgView>
     </View>
     <View
       flexDirection="column"

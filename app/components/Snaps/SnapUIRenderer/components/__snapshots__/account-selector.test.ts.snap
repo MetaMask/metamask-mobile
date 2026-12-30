@@ -163,14 +163,78 @@ exports[`SnapUIAccountSelector renders an account selector 1`] = `
                       }
                     }
                   >
-                    <View
+                    <RNSVGSvgView
+                      align="xMidYMid"
+                      bbHeight={32}
+                      bbWidth={32}
+                      focusable={false}
+                      height={32}
+                      meetOrSlice={0}
+                      minX={0}
+                      minY={0}
                       style={
-                        {
-                          "height": 32,
-                          "width": 32,
-                        }
+                        [
+                          {
+                            "backgroundColor": "transparent",
+                            "borderWidth": 0,
+                          },
+                          {
+                            "borderRadius": 8,
+                          },
+                          {
+                            "flex": 0,
+                            "height": 32,
+                            "width": 32,
+                          },
+                        ]
                       }
-                    />
+                      vbHeight={32}
+                      vbWidth={32}
+                      width={32}
+                      xml="<svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><rect width="32" height="32" fill="#131416" /><path d="M16,24 v-8 h8z M24,8 v8 h-8z M8,8 h8 v8 h-8z M8,16 h8 v8 h-8z " fill="#89B0FF" /></svg>"
+                      xmlns="http://www.w3.org/2000/svg"
+                    >
+                      <RNSVGGroup
+                        fill={
+                          {
+                            "payload": 4278190080,
+                            "type": 0,
+                          }
+                        }
+                      >
+                        <RNSVGRect
+                          fill={
+                            {
+                              "payload": 4279440406,
+                              "type": 0,
+                            }
+                          }
+                          height={32}
+                          propList={
+                            [
+                              "fill",
+                            ]
+                          }
+                          width={32}
+                          x={0}
+                          y={0}
+                        />
+                        <RNSVGPath
+                          d="M16,24 v-8 h8z M24,8 v8 h-8z M8,8 h8 v8 h-8z M8,16 h8 v8 h-8z "
+                          fill={
+                            {
+                              "payload": 4287213823,
+                              "type": 0,
+                            }
+                          }
+                          propList={
+                            [
+                              "fill",
+                            ]
+                          }
+                        />
+                      </RNSVGGroup>
+                    </RNSVGSvgView>
                   </View>
                   <View
                     flexDirection="column"
@@ -475,14 +539,78 @@ exports[`SnapUIAccountSelector renders inside a field 1`] = `
                       }
                     }
                   >
-                    <View
+                    <RNSVGSvgView
+                      align="xMidYMid"
+                      bbHeight={32}
+                      bbWidth={32}
+                      focusable={false}
+                      height={32}
+                      meetOrSlice={0}
+                      minX={0}
+                      minY={0}
                       style={
-                        {
-                          "height": 32,
-                          "width": 32,
-                        }
+                        [
+                          {
+                            "backgroundColor": "transparent",
+                            "borderWidth": 0,
+                          },
+                          {
+                            "borderRadius": 8,
+                          },
+                          {
+                            "flex": 0,
+                            "height": 32,
+                            "width": 32,
+                          },
+                        ]
                       }
-                    />
+                      vbHeight={32}
+                      vbWidth={32}
+                      width={32}
+                      xml="<svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><rect width="32" height="32" fill="#131416" /><path d="M16,24 v-8 h8z M24,8 v8 h-8z M8,8 h8 v8 h-8z M8,16 h8 v8 h-8z " fill="#89B0FF" /></svg>"
+                      xmlns="http://www.w3.org/2000/svg"
+                    >
+                      <RNSVGGroup
+                        fill={
+                          {
+                            "payload": 4278190080,
+                            "type": 0,
+                          }
+                        }
+                      >
+                        <RNSVGRect
+                          fill={
+                            {
+                              "payload": 4279440406,
+                              "type": 0,
+                            }
+                          }
+                          height={32}
+                          propList={
+                            [
+                              "fill",
+                            ]
+                          }
+                          width={32}
+                          x={0}
+                          y={0}
+                        />
+                        <RNSVGPath
+                          d="M16,24 v-8 h8z M24,8 v8 h-8z M8,8 h8 v8 h-8z M8,16 h8 v8 h-8z "
+                          fill={
+                            {
+                              "payload": 4287213823,
+                              "type": 0,
+                            }
+                          }
+                          propList={
+                            [
+                              "fill",
+                            ]
+                          }
+                        />
+                      </RNSVGGroup>
+                    </RNSVGSvgView>
                   </View>
                   <View
                     flexDirection="column"

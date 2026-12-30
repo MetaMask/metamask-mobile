@@ -78,14 +78,78 @@ exports[`SnapUIAddress renders Bitcoin address 1`] = `
               }
               testID="snap-ui-avatar"
             >
-              <View
+              <RNSVGSvgView
+                align="xMidYMid"
+                bbHeight={16}
+                bbWidth={16}
+                focusable={false}
+                height={16}
+                meetOrSlice={0}
+                minX={0}
+                minY={0}
                 style={
-                  {
-                    "height": 16,
-                    "width": 16,
-                  }
+                  [
+                    {
+                      "backgroundColor": "transparent",
+                      "borderWidth": 0,
+                    },
+                    {
+                      "borderRadius": 4,
+                    },
+                    {
+                      "flex": 0,
+                      "height": 16,
+                      "width": 16,
+                    },
+                  ]
                 }
-              />
+                vbHeight={16}
+                vbWidth={16}
+                width={16}
+                xml="<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg"><rect width="16" height="16" fill="#89B0FF" /><path d="M8,8 h4 v4 h-4z M4,8 h4 v4z M4,4 h4 v4 h-4z M12,8 h-4 v-4z " fill="#FCFCFC" /></svg>"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <RNSVGGroup
+                  fill={
+                    {
+                      "payload": 4278190080,
+                      "type": 0,
+                    }
+                  }
+                >
+                  <RNSVGRect
+                    fill={
+                      {
+                        "payload": 4287213823,
+                        "type": 0,
+                      }
+                    }
+                    height={16}
+                    propList={
+                      [
+                        "fill",
+                      ]
+                    }
+                    width={16}
+                    x={0}
+                    y={0}
+                  />
+                  <RNSVGPath
+                    d="M8,8 h4 v4 h-4z M4,8 h4 v4z M4,4 h4 v4 h-4z M12,8 h-4 v-4z "
+                    fill={
+                      {
+                        "payload": 4294769916,
+                        "type": 0,
+                      }
+                    }
+                    propList={
+                      [
+                        "fill",
+                      ]
+                    }
+                  />
+                </RNSVGGroup>
+              </RNSVGSvgView>
             </View>
             <Text
               accessibilityRole="text"
@@ -313,14 +377,78 @@ exports[`SnapUIAddress renders Cosmos address 1`] = `
               }
               testID="snap-ui-avatar"
             >
-              <View
+              <RNSVGSvgView
+                align="xMidYMid"
+                bbHeight={16}
+                bbWidth={16}
+                focusable={false}
+                height={16}
+                meetOrSlice={0}
+                minX={0}
+                minY={0}
                 style={
-                  {
-                    "height": 16,
-                    "width": 16,
-                  }
+                  [
+                    {
+                      "backgroundColor": "transparent",
+                      "borderWidth": 0,
+                    },
+                    {
+                      "borderRadius": 4,
+                    },
+                    {
+                      "flex": 0,
+                      "height": 16,
+                      "width": 16,
+                    },
+                  ]
                 }
-              />
+                vbHeight={16}
+                vbWidth={16}
+                width={16}
+                xml="<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg"><rect width="16" height="16" fill="#190066" /><path d="M8,8 h4 v4z M8,12 h-4 v-4z M4,4 h4 v4 h-4z M12,4 v4 h-4z " fill="#FFA680" /></svg>"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <RNSVGGroup
+                  fill={
+                    {
+                      "payload": 4278190080,
+                      "type": 0,
+                    }
+                  }
+                >
+                  <RNSVGRect
+                    fill={
+                      {
+                        "payload": 4279828582,
+                        "type": 0,
+                      }
+                    }
+                    height={16}
+                    propList={
+                      [
+                        "fill",
+                      ]
+                    }
+                    width={16}
+                    x={0}
+                    y={0}
+                  />
+                  <RNSVGPath
+                    d="M8,8 h4 v4z M8,12 h-4 v-4z M4,4 h4 v4 h-4z M12,4 v4 h-4z "
+                    fill={
+                      {
+                        "payload": 4294944384,
+                        "type": 0,
+                      }
+                    }
+                    propList={
+                      [
+                        "fill",
+                      ]
+                    }
+                  />
+                </RNSVGGroup>
+              </RNSVGSvgView>
             </View>
             <Text
               accessibilityRole="text"
@@ -548,14 +676,78 @@ exports[`SnapUIAddress renders Ethereum address 1`] = `
               }
               testID="snap-ui-avatar"
             >
-              <View
+              <RNSVGSvgView
+                align="xMidYMid"
+                bbHeight={16}
+                bbWidth={16}
+                focusable={false}
+                height={16}
+                meetOrSlice={0}
+                minX={0}
+                minY={0}
                 style={
-                  {
-                    "height": 16,
-                    "width": 16,
-                  }
+                  [
+                    {
+                      "backgroundColor": "transparent",
+                      "borderWidth": 0,
+                    },
+                    {
+                      "borderRadius": 4,
+                    },
+                    {
+                      "flex": 0,
+                      "height": 16,
+                      "width": 16,
+                    },
+                  ]
                 }
-              />
+                vbHeight={16}
+                vbWidth={16}
+                width={16}
+                xml="<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg"><rect width="16" height="16" fill="#FF5C16" /><path d="M8,12 v-4 h4z M12,4 v4 h-4z M4,4 h4 v4z M8,12 h-4 v-4z " fill="#FFA680" /></svg>"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <RNSVGGroup
+                  fill={
+                    {
+                      "payload": 4278190080,
+                      "type": 0,
+                    }
+                  }
+                >
+                  <RNSVGRect
+                    fill={
+                      {
+                        "payload": 4294925334,
+                        "type": 0,
+                      }
+                    }
+                    height={16}
+                    propList={
+                      [
+                        "fill",
+                      ]
+                    }
+                    width={16}
+                    x={0}
+                    y={0}
+                  />
+                  <RNSVGPath
+                    d="M8,12 v-4 h4z M12,4 v4 h-4z M4,4 h4 v4z M8,12 h-4 v-4z "
+                    fill={
+                      {
+                        "payload": 4294944384,
+                        "type": 0,
+                      }
+                    }
+                    propList={
+                      [
+                        "fill",
+                      ]
+                    }
+                  />
+                </RNSVGGroup>
+              </RNSVGSvgView>
             </View>
             <Text
               accessibilityRole="text"
@@ -783,14 +975,78 @@ exports[`SnapUIAddress renders Hedera address 1`] = `
               }
               testID="snap-ui-avatar"
             >
-              <View
+              <RNSVGSvgView
+                align="xMidYMid"
+                bbHeight={16}
+                bbWidth={16}
+                focusable={false}
+                height={16}
+                meetOrSlice={0}
+                minX={0}
+                minY={0}
                 style={
-                  {
-                    "height": 16,
-                    "width": 16,
-                  }
+                  [
+                    {
+                      "backgroundColor": "transparent",
+                      "borderWidth": 0,
+                    },
+                    {
+                      "borderRadius": 4,
+                    },
+                    {
+                      "flex": 0,
+                      "height": 16,
+                      "width": 16,
+                    },
+                  ]
                 }
-              />
+                vbHeight={16}
+                vbWidth={16}
+                width={16}
+                xml="<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg"><rect width="16" height="16" fill="#CCE7FF" /><path d="M8,8 h4 v4 h-4z M8,8 v4 h-4z M8,4 v4 h-4z M12,8 h-4 v-4z " fill="#190066" /></svg>"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <RNSVGGroup
+                  fill={
+                    {
+                      "payload": 4278190080,
+                      "type": 0,
+                    }
+                  }
+                >
+                  <RNSVGRect
+                    fill={
+                      {
+                        "payload": 4291618815,
+                        "type": 0,
+                      }
+                    }
+                    height={16}
+                    propList={
+                      [
+                        "fill",
+                      ]
+                    }
+                    width={16}
+                    x={0}
+                    y={0}
+                  />
+                  <RNSVGPath
+                    d="M8,8 h4 v4 h-4z M8,8 v4 h-4z M8,4 v4 h-4z M12,8 h-4 v-4z "
+                    fill={
+                      {
+                        "payload": 4279828582,
+                        "type": 0,
+                      }
+                    }
+                    propList={
+                      [
+                        "fill",
+                      ]
+                    }
+                  />
+                </RNSVGGroup>
+              </RNSVGSvgView>
             </View>
             <Text
               accessibilityRole="text"
@@ -1018,14 +1274,78 @@ exports[`SnapUIAddress renders Polkadot address 1`] = `
               }
               testID="snap-ui-avatar"
             >
-              <View
+              <RNSVGSvgView
+                align="xMidYMid"
+                bbHeight={16}
+                bbWidth={16}
+                focusable={false}
+                height={16}
+                meetOrSlice={0}
+                minX={0}
+                minY={0}
                 style={
-                  {
-                    "height": 16,
-                    "width": 16,
-                  }
+                  [
+                    {
+                      "backgroundColor": "transparent",
+                      "borderWidth": 0,
+                    },
+                    {
+                      "borderRadius": 4,
+                    },
+                    {
+                      "flex": 0,
+                      "height": 16,
+                      "width": 16,
+                    },
+                  ]
                 }
-              />
+                vbHeight={16}
+                vbWidth={16}
+                width={16}
+                xml="<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg"><rect width="16" height="16" fill="#131416" /><path d="M8,8 h4 v4 h-4z M4,8 h4 v4 h-4z M4,4 h4 v4 h-4z M8,4 h4 v4 h-4z " fill="#D075FF" /></svg>"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <RNSVGGroup
+                  fill={
+                    {
+                      "payload": 4278190080,
+                      "type": 0,
+                    }
+                  }
+                >
+                  <RNSVGRect
+                    fill={
+                      {
+                        "payload": 4279440406,
+                        "type": 0,
+                      }
+                    }
+                    height={16}
+                    propList={
+                      [
+                        "fill",
+                      ]
+                    }
+                    width={16}
+                    x={0}
+                    y={0}
+                  />
+                  <RNSVGPath
+                    d="M8,8 h4 v4 h-4z M4,8 h4 v4 h-4z M4,4 h4 v4 h-4z M8,4 h4 v4 h-4z "
+                    fill={
+                      {
+                        "payload": 4291851775,
+                        "type": 0,
+                      }
+                    }
+                    propList={
+                      [
+                        "fill",
+                      ]
+                    }
+                  />
+                </RNSVGGroup>
+              </RNSVGSvgView>
             </View>
             <Text
               accessibilityRole="text"
@@ -1253,14 +1573,78 @@ exports[`SnapUIAddress renders Starknet address 1`] = `
               }
               testID="snap-ui-avatar"
             >
-              <View
+              <RNSVGSvgView
+                align="xMidYMid"
+                bbHeight={16}
+                bbWidth={16}
+                focusable={false}
+                height={16}
+                meetOrSlice={0}
+                minX={0}
+                minY={0}
                 style={
-                  {
-                    "height": 16,
-                    "width": 16,
-                  }
+                  [
+                    {
+                      "backgroundColor": "transparent",
+                      "borderWidth": 0,
+                    },
+                    {
+                      "borderRadius": 4,
+                    },
+                    {
+                      "flex": 0,
+                      "height": 16,
+                      "width": 16,
+                    },
+                  ]
                 }
-              />
+                vbHeight={16}
+                vbWidth={16}
+                width={16}
+                xml="<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg"><rect width="16" height="16" fill="#89B0FF" /><path d="M8,8 h4 v4 h-4z M8,4 h4 v4 h-4z M4,4 h4 v4z M8,8 v4 h-4z " fill="#FCFCFC" /></svg>"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <RNSVGGroup
+                  fill={
+                    {
+                      "payload": 4278190080,
+                      "type": 0,
+                    }
+                  }
+                >
+                  <RNSVGRect
+                    fill={
+                      {
+                        "payload": 4287213823,
+                        "type": 0,
+                      }
+                    }
+                    height={16}
+                    propList={
+                      [
+                        "fill",
+                      ]
+                    }
+                    width={16}
+                    x={0}
+                    y={0}
+                  />
+                  <RNSVGPath
+                    d="M8,8 h4 v4 h-4z M8,4 h4 v4 h-4z M4,4 h4 v4z M8,8 v4 h-4z "
+                    fill={
+                      {
+                        "payload": 4294769916,
+                        "type": 0,
+                      }
+                    }
+                    propList={
+                      [
+                        "fill",
+                      ]
+                    }
+                  />
+                </RNSVGGroup>
+              </RNSVGSvgView>
             </View>
             <Text
               accessibilityRole="text"
@@ -1488,14 +1872,78 @@ exports[`SnapUIAddress renders legacy Ethereum address 1`] = `
               }
               testID="snap-ui-avatar"
             >
-              <View
+              <RNSVGSvgView
+                align="xMidYMid"
+                bbHeight={16}
+                bbWidth={16}
+                focusable={false}
+                height={16}
+                meetOrSlice={0}
+                minX={0}
+                minY={0}
                 style={
-                  {
-                    "height": 16,
-                    "width": 16,
-                  }
+                  [
+                    {
+                      "backgroundColor": "transparent",
+                      "borderWidth": 0,
+                    },
+                    {
+                      "borderRadius": 4,
+                    },
+                    {
+                      "flex": 0,
+                      "height": 16,
+                      "width": 16,
+                    },
+                  ]
                 }
-              />
+                vbHeight={16}
+                vbWidth={16}
+                width={16}
+                xml="<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg"><rect width="16" height="16" fill="#FF5C16" /><path d="M8,12 v-4 h4z M12,4 v4 h-4z M4,4 h4 v4z M8,12 h-4 v-4z " fill="#FFA680" /></svg>"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <RNSVGGroup
+                  fill={
+                    {
+                      "payload": 4278190080,
+                      "type": 0,
+                    }
+                  }
+                >
+                  <RNSVGRect
+                    fill={
+                      {
+                        "payload": 4294925334,
+                        "type": 0,
+                      }
+                    }
+                    height={16}
+                    propList={
+                      [
+                        "fill",
+                      ]
+                    }
+                    width={16}
+                    x={0}
+                    y={0}
+                  />
+                  <RNSVGPath
+                    d="M8,12 v-4 h4z M12,4 v4 h-4z M4,4 h4 v4z M8,12 h-4 v-4z "
+                    fill={
+                      {
+                        "payload": 4294944384,
+                        "type": 0,
+                      }
+                    }
+                    propList={
+                      [
+                        "fill",
+                      ]
+                    }
+                  />
+                </RNSVGGroup>
+              </RNSVGSvgView>
             </View>
             <Text
               accessibilityRole="text"

@@ -359,56 +359,79 @@ describe('QuickBuyRoot', () => {
     expect(storedKeyboardAvoidingViewEnabled).toBe(false);
   });
 
-  it.each([true, false])(
-    'replaces the skeleton once when the opening animation reports finished=%s',
-    async (finished) => {
-      const designSystem = jest.requireMock<
-        typeof import('@metamask/design-system-react-native')
-      >('@metamask/design-system-react-native');
-      const { BottomSheet } = jest.requireActual<typeof designSystem>(
-        '@metamask/design-system-react-native',
+  // Renders QuickBuyRoot with the real MMDS BottomSheet swapped into the
+  // module mock and the dialog's first withTiming completion driven by the
+  // caller, so the open-settlement contract can be exercised directly.
+  const renderQuickBuySheetWithTimedOpen = (
+    completeOpenWith: (complete?: (finished: boolean) => void) => void,
+  ) => {
+    const designSystem = jest.requireMock<
+      typeof import('@metamask/design-system-react-native')
+    >('@metamask/design-system-react-native');
+    const { BottomSheet } = jest.requireActual<typeof designSystem>(
+      '@metamask/design-system-react-native',
+    );
+    const reanimated = jest.requireMock<
+      typeof import('react-native-reanimated')
+    >('react-native-reanimated');
+    const sheet = jest.replaceProperty(
+      designSystem,
+      'BottomSheet',
+      BottomSheet,
+    );
+    const timing = jest.spyOn(reanimated, 'withTiming');
+    try {
+      renderWithProvider(
+        <QuickBuyRoot
+          isVisible
+          target={{
+            chain: 'eip155:1',
+            tokenAddress: '0x0000000000000000000000000000000000000000',
+            tokenSymbol: 'ETH',
+            tokenName: 'Ether',
+          }}
+          onClose={jest.fn()}
+          analyticsContext={sheetAnalyticsContext}
+        />,
       );
-      const reanimated = jest.requireMock<
-        typeof import('react-native-reanimated')
-      >('react-native-reanimated');
-      const sheet = jest.replaceProperty(
-        designSystem,
-        'BottomSheet',
-        BottomSheet,
-      );
-      const timing = jest.spyOn(reanimated, 'withTiming');
-      try {
-        renderWithProvider(
-          <QuickBuyRoot
-            isVisible
-            target={{
-              chain: 'eip155:1',
-              tokenAddress: '0x0000000000000000000000000000000000000000',
-              tokenSymbol: 'ETH',
-              tokenName: 'Ether',
-            }}
-            onClose={jest.fn()}
-            analyticsContext={sheetAnalyticsContext}
-          />,
-        );
-        // A drag can cancel the first timing animation and still settle the sheet open.
-        timing.mockImplementationOnce((value, _config, complete) => {
-          complete?.(finished);
-          return value;
-        });
-        fireEvent(screen.getByTestId('mock-skeleton'), 'layout', {
-          nativeEvent: { layout: { height: 600 } },
-        });
+      timing.mockImplementationOnce((value, _config, complete) => {
+        completeOpenWith(complete);
+        return value;
+      });
+      fireEvent(screen.getByTestId('mock-skeleton'), 'layout', {
+        nativeEvent: { layout: { height: 600 } },
+      });
+    } finally {
+      timing.mockRestore();
+      sheet.restore();
+    }
+  };
 
-        await screen.findByTestId('mock-amount-section');
-        expect(screen.queryByTestId('mock-skeleton')).toBeNull();
-        expect(mockTrack).toHaveBeenCalledTimes(1);
-      } finally {
-        timing.mockRestore();
-        sheet.restore();
-      }
-    },
-  );
+  it('replaces the skeleton once when the opening animation settles open', async () => {
+    renderQuickBuySheetWithTimedOpen((complete) => {
+      complete?.(true);
+    });
+
+    // MMDS PR #1797: onOpen fires when the open animation completes and the
+    // sheet settles open, replacing the skeleton exactly once.
+    await screen.findByTestId('mock-amount-section');
+    expect(screen.queryByTestId('mock-skeleton')).toBeNull();
+    expect(mockTrack).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the skeleton when the opening animation is interrupted before the sheet settles open', () => {
+    renderQuickBuySheetWithTimedOpen((complete) => {
+      complete?.(false);
+    });
+
+    // MMDS PR #1797: an open that is cancelled before it settles (e.g. a drag
+    // that dismisses the sheet) reports finished=false and must not fire
+    // onOpen, so the skeleton stays until a later animation settles the
+    // sheet open.
+    expect(screen.queryByTestId('mock-amount-section')).toBeNull();
+    expect(screen.queryByTestId('mock-skeleton')).toBeOnTheScreen();
+    expect(mockTrack).not.toHaveBeenCalled();
+  });
 
   it('renders default AmountScreen content when no children are passed', () => {
     renderWithProvider(
