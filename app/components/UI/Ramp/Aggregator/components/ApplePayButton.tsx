@@ -1,51 +1,12 @@
 import React from 'react';
-import { Image, StyleSheet } from 'react-native';
-import { colors as importedColors } from '../../../../../styles/common';
+import { Image } from 'react-native';
+import { ButtonBase, FontWeight } from '@metamask/design-system-react-native';
 import { useAssetFromTheme } from '../../../../../util/theme';
-import Text from '../../../../Base/Text';
-import StyledButton from '../../../StyledButton';
 
 /* eslint-disable import-x/no-commonjs, @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports */
 const ApplePayLogoLight = require('images/ApplePayLogo-light.png');
 const ApplePayLogoDark = require('images/ApplePayLogo-dark.png');
 /* eslint-enable import-x/no-commonjs, @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports */
-
-const styles = StyleSheet.create({
-  applePayButton: {
-    padding: 12,
-    alignItems: 'center',
-  },
-  applePayButtonContentDisabled: {
-    opacity: 0.6,
-  },
-  applePayLogo: {
-    marginLeft: 4,
-  },
-});
-
-const applePayButtonStylesLight = StyleSheet.create({
-  applePayButtonText: { color: importedColors.applePayWhite },
-  applePayButton: { backgroundColor: importedColors.applePayBlack },
-});
-
-const applePayButtonStylesDark = StyleSheet.create({
-  applePayButtonText: { color: importedColors.applePayBlack },
-  applePayButton: { backgroundColor: importedColors.applePayWhite },
-});
-
-const ApplePay = ({ disabled }: { disabled?: boolean }) => {
-  const applePayLogo = useAssetFromTheme(ApplePayLogoLight, ApplePayLogoDark);
-
-  return (
-    <Image
-      source={applePayLogo}
-      style={[
-        styles.applePayLogo,
-        disabled && styles.applePayButtonContentDisabled,
-      ]}
-    />
-  );
-};
 
 const ApplePayButton = ({
   label,
@@ -56,21 +17,26 @@ const ApplePayButton = ({
   onPress: () => any;
   label: string;
 }) => {
-  const appleButtonColors = useAssetFromTheme(
-    applePayButtonStylesLight,
-    applePayButtonStylesDark,
+  const applePayLogo = useAssetFromTheme(ApplePayLogoLight, ApplePayLogoDark);
+  // Apple's brand rules require the native Apple Pay look: a black button with
+  // a white label in light theme, and the inverse in dark theme. This button is
+  // a deliberate exception to the standard design-system Button variants.
+  const applePayColors = useAssetFromTheme(
+    { button: 'bg-black', text: 'text-white' },
+    { button: 'bg-white', text: 'text-black' },
   );
+
   return (
-    <StyledButton
-      type={'blue'}
+    <ButtonBase
+      isFullWidth
       onPress={onPress}
-      containerStyle={[styles.applePayButton, appleButtonColors.applePayButton]}
+      textProps={{ fontWeight: FontWeight.Bold }}
+      textClassName={(): string => applePayColors.text}
+      className={applePayColors.button}
+      endAccessory={<Image source={applePayLogo} />}
     >
-      <Text centered bold style={[appleButtonColors.applePayButtonText]}>
-        {label}
-      </Text>{' '}
-      <ApplePay />
-    </StyledButton>
+      {label}
+    </ButtonBase>
   );
 };
 export default ApplePayButton;
