@@ -252,13 +252,6 @@ const MoneyTransferSheetContent = () => {
           },
         ]
       : []),
-    {
-      label: strings('money.transfer_sheet.withdraw_to_bank'),
-      icon: IconName.Bank,
-      testID: MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW,
-      disabled: true,
-      comingSoon: true,
-    },
   ];
 
   // Always place disabled options last.

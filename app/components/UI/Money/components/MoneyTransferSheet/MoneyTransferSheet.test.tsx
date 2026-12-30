@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, within } from '@testing-library/react-native';
+import { fireEvent } from '@testing-library/react-native';
 import BigNumber from 'bignumber.js';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import MoneyTransferSheet from './MoneyTransferSheet';
@@ -210,8 +210,8 @@ describe('MoneyTransferSheet', () => {
     ).toBeOnTheScreen();
   });
 
-  it('renders all five list items', () => {
-    const { getByTestId, queryByTestId } = renderWithProvider(
+  it('renders the three default options and no coming-soon placeholder', () => {
+    const { getByTestId, queryByText } = renderWithProvider(
       <MoneyTransferSheet />,
     );
 
@@ -225,20 +225,8 @@ describe('MoneyTransferSheet', () => {
       getByTestId(MoneyTransferSheetTestIds.PREDICTIONS_ACCOUNT_OPTION),
     ).toBeOnTheScreen();
     expect(
-      getByTestId(MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW),
-    ).toBeOnTheScreen();
-  });
-
-  it('renders "Coming soon" for withdraw to bank option', () => {
-    const { getByTestId } = renderWithProvider(<MoneyTransferSheet />);
-    const withdrawOption = getByTestId(
-      MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW,
-    );
-    expect(
-      within(withdrawOption).getByText(
-        strings('money.add_money_sheet.coming_soon'),
-      ),
-    ).toBeOnTheScreen();
+      queryByText(strings('money.add_money_sheet.coming_soon')),
+    ).not.toBeOnTheScreen();
   });
 
   describe('mUSD rescue send row', () => {

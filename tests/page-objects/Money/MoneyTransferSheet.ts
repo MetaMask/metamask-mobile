@@ -33,12 +33,6 @@ class MoneyTransferSheet {
     return Matchers.getElementByID(MoneyTransferSheetTestIds.SEND_EXTERNAL_ROW);
   }
 
-  get withdrawToBankRow(): Promise<AppiumElement> {
-    return Matchers.getElementByID(
-      MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW,
-    );
-  }
-
   async expectVisible(): Promise<void> {
     await Assertions.expectElementToBeVisible(this.betweenAccountsOption, {
       description: 'Money transfer sheet should be visible',
