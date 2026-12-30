@@ -1,9 +1,7 @@
 import {
-  formatChainIdToCaip,
   formatChainIdToHex,
+  hasSufficientGasForQuote,
   isNonEvmChainId,
-  isNativeAddress,
-  sumAmounts,
 } from '@metamask/bridge-controller';
 import { useLatestBalance } from '../useLatestBalance';
 import { ethers } from 'ethers';
@@ -11,8 +9,11 @@ import { CaipChainId } from '@metamask/utils';
 import { Hex } from '@metamask/byte-utils';
 import { useBridgeQuoteData } from '../useBridgeQuoteData';
 import { getNativeSourceToken } from '../../utils/tokenUtils';
-import { BigNumber } from 'bignumber.js';
-import { isNumberValue } from '../../../../../util/number/bigint';
+import { useSelector } from 'react-redux';
+import { getAssetsBalance } from '../../../../../selectors/assets/assets-controller';
+import { selectSelectedInternalAccountByScope } from '../../../../../selectors/multichainAccounts/accounts';
+import { getFromBalances } from '../../utils/getFromBalances';
+import { useBridgeSession } from '../useBridgeSession';
 
 interface Props {
   quote: ReturnType<typeof useBridgeQuoteData>['activeQuote'];
@@ -32,7 +33,7 @@ export const useHasSufficientGasEvenIfGasIncludedOrSponsored = ({
   let hexOrCaipChainId: CaipChainId | Hex | undefined;
   if (sourceChainId) {
     if (isNonEvmChainId(sourceChainId)) {
-      hexOrCaipChainId = formatChainIdToCaip(sourceChainId);
+      hexOrCaipChainId = sourceChainId;
     } else {
       hexOrCaipChainId = formatChainIdToHex(sourceChainId);
     }
@@ -47,23 +48,40 @@ export const useHasSufficientGasEvenIfGasIncludedOrSponsored = ({
     decimals: sourceChainNativeAsset?.decimals,
   });
 
-  const gasAmount = sumAmounts(
-    quote?.quote?.feeData?.network,
-    quote?.quote?.feeData?.relayer,
-    quote?.quote?.src?.asset && !isNativeAddress(quote.quote.src.asset.assetId)
-      ? quote.quote.feeData.reserve
-      : undefined,
-  )?.normalizedAmount;
-  const effectiveGasFee =
-    isNumberValue(gasAmount) && gasAmount != null
-      ? new BigNumber(gasAmount).toFixed()
-      : null;
+  const { latestSourceBalance } = useBridgeSession();
 
-  const atomicGasFee = effectiveGasFee
-    ? ethers.utils.parseUnits(effectiveGasFee, sourceChainNativeAsset?.decimals)
-    : null;
+  const assetsBalance = useSelector(getAssetsBalance);
+  const getSelectedAccountByScope = useSelector(
+    selectSelectedInternalAccountByScope,
+  );
 
-  return gasTokenBalance?.atomicBalance && atomicGasFee
-    ? gasTokenBalance.atomicBalance.gte(atomicGasFee)
-    : null;
+  if (!quote) {
+    return null;
+  }
+
+  if (!gasTokenBalance?.atomicBalance) {
+    return null;
+  }
+
+  if (!quote.chainId) {
+    return null;
+  }
+
+  const selectedAccount = getSelectedAccountByScope(quote.chainId);
+
+  const accountAssetsBalance = selectedAccount?.id
+    ? assetsBalance[selectedAccount.id]
+    : undefined;
+
+  return hasSufficientGasForQuote({
+    quote: quote.quote,
+    ignoreGasLessFlags: true,
+    balances: getFromBalances({
+      fromNativeBalance: gasTokenBalance.displayBalance,
+      fromTokenBalance: latestSourceBalance?.displayBalance,
+      fromToken: quote.quote.src.asset,
+      chainId: quote.chainId,
+      accountAssetsBalance,
+    }),
+  });
 };

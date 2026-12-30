@@ -221,7 +221,9 @@ describe('formatNetworkFee', () => {
       expect(result).toBe('-');
     });
 
-    it('returns "-" when totalNetworkFee.amount is null', () => {
+    it('formats from valueInCurrency when totalNetworkFee.amount is missing', () => {
+      mockFormatFiat.mockReturnValue('$100.00');
+
       const quote = {
         totalNetworkFee: {
           amount: undefined,
@@ -233,7 +235,9 @@ describe('formatNetworkFee', () => {
         'USD',
         toQuoteMetadataV2(quote, mockPartialQuote),
       );
-      expect(result).toBe('-');
+
+      expect(formatFiat).toHaveBeenCalledWith(new BigNumber('100'), 'USD');
+      expect(result).toBe('$100.00');
     });
 
     it('returns "-" when totalNetworkFee.valueInCurrency is null', () => {
@@ -251,7 +255,9 @@ describe('formatNetworkFee', () => {
       expect(result).toBe('-');
     });
 
-    it('returns "-" when totalNetworkFee.amount is not a valid number', () => {
+    it('formats from valueInCurrency when totalNetworkFee.amount is not a valid number', () => {
+      mockFormatFiat.mockReturnValue('$100.00');
+
       const quote = {
         totalNetworkFee: {
           amount: 'invalid',
@@ -263,7 +269,9 @@ describe('formatNetworkFee', () => {
         'USD',
         toQuoteMetadataV2(quote, mockPartialQuote),
       );
-      expect(result).toBe('-');
+
+      expect(formatFiat).toHaveBeenCalledWith(new BigNumber('100'), 'USD');
+      expect(result).toBe('$100.00');
     });
 
     it('returns "-" when totalNetworkFee.valueInCurrency is not a valid number', () => {
@@ -340,9 +348,7 @@ describe('formatNetworkFee', () => {
       expect(result).toBe('<$0.01');
     });
 
-    it('handles zero network fee', () => {
-      mockFormatFiat.mockReturnValue('$0');
-
+    it('returns "-" when network fee is 0', () => {
       const quote = {
         gasFee: {
           total: {
@@ -357,8 +363,8 @@ describe('formatNetworkFee', () => {
         toQuoteMetadataV2(quote, mockPartialQuote),
       );
 
-      expect(formatFiat).toHaveBeenCalledWith(new BigNumber('0'), 'USD');
-      expect(result).toBe('$0');
+      expect(formatFiat).not.toHaveBeenCalled();
+      expect(result).toBe('-');
     });
   });
 });

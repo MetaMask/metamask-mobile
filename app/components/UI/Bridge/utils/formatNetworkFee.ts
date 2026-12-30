@@ -2,6 +2,7 @@ import {
   type QuoteResponse,
   sumAmounts,
   type DeepPartial,
+  hasNetworkFee,
 } from '@metamask/bridge-controller';
 import formatFiat from '../../../../util/formatFiat';
 import { BigNumber } from 'bignumber.js';
@@ -17,11 +18,7 @@ export const formatNetworkFee = (
     ? sumAmounts(quote.quote?.feeData?.txFee)
     : sumAmounts(quote.quote?.feeData?.network);
 
-  if (
-    !fee?.valueInCurrency ||
-    Number.isNaN(Number(fee.valueInCurrency)) ||
-    Number.isNaN(Number(fee.normalizedAmount))
-  )
+  if (!quote.quote || !hasNetworkFee(quote.quote) || !fee?.valueInCurrency)
     return '-';
 
   return formatFiat(new BigNumber(fee.valueInCurrency), currency);
