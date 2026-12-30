@@ -1,5 +1,6 @@
 import React from 'react';
 import { AccessibilityInfo, SectionList, Text } from 'react-native';
+import { PullToRefreshTestIds } from '../../../../../component-library/components-temp/PullToRefresh';
 import {
   act,
   render,
@@ -922,7 +923,9 @@ describe('PredictTransactionsView', () => {
         />,
       );
       await waitFor(() =>
-        expect(getControl()?.props.enabled).toBe(screenReaderEnabled),
+        expect(getControl()?.props.testID).toBe(
+          screenReaderEnabled ? PullToRefreshTestIds.FALLBACK : undefined,
+        ),
       );
     };
 

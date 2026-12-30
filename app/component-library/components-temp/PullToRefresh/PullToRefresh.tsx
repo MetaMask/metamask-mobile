@@ -1,6 +1,5 @@
 import React, {
   createContext,
-  forwardRef,
   useCallback,
   useContext,
   useEffect,
@@ -13,20 +12,13 @@ import {
   Platform,
   RefreshControl,
   ScrollView,
-  type NativeScrollEvent,
+  View,
   type NativeSyntheticEvent,
   type ScrollViewProps,
 } from 'react-native';
-import { type Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
-  type SharedValue,
-  useAnimatedRef,
-  useAnimatedStyle,
   useReducedMotion,
-  useScrollOffset,
   useSharedValue,
-  withSpring,
-  withTiming,
 } from 'react-native-reanimated';
 import {
   NavigationContext,
@@ -48,14 +40,14 @@ import type {
 } from './PullToRefresh.types';
 import {
   getRefreshHoldDistance,
-  PULL_REFRESH_OUTRO_SPRING,
+  PULL_REFRESH_THRESHOLD,
   REFRESH_OUTRO_DURATION_MS,
   REFRESH_OUTRO_LEAD_IN_DURATION_MS,
 } from './pullToRefreshConstants';
-import {
-  type PullToRefreshGestureState,
-  usePullToRefreshGesture,
-} from './usePullToRefreshGesture';
+import FoxRefreshControl, {
+  type PullProgressEvent,
+  type PullStateChangeEvent,
+} from './specs/FoxRefreshControlNativeComponent';
 import { usePullToRefreshFoxKillSwitch } from './usePullToRefreshFoxKillSwitch';
 import { usePullToRefreshRive } from './usePullToRefreshRive';
 
@@ -64,80 +56,23 @@ const FallbackNavigationContext = createContext<
 >(undefined);
 const SafeNavigationContext = NavigationContext ?? FallbackNavigationContext;
 
-interface PullToRefreshScrollContextValue {
-  scrollViewNativeGesture?: ReturnType<typeof Gesture.Native>;
-  internalScrollY?: SharedValue<number>;
-}
-
-const PullToRefreshScrollContext =
-  createContext<PullToRefreshScrollContextValue | null>(null);
-
-const PullToRefreshScrollComponent = forwardRef<ScrollView, ScrollViewProps>(
-  (props, ref) => {
-    const scrollContext = useContext(PullToRefreshScrollContext);
-    const animatedScrollRef = useAnimatedRef<ScrollView>();
-    // An external scroll value can be driven by a caller's scroll worklet.
-    const ScrollComponent =
-      scrollContext && !scrollContext.internalScrollY
-        ? Animated.ScrollView
-        : ScrollView;
-
-    // Track scroll offset directly on the UI thread when the caller does not
-    // supply an external Reanimated `scrollY` shared value. This avoids JS
-    // `onScroll` throttle lag when scrolling back to the top in one drag.
-    useScrollOffset(
-      scrollContext?.internalScrollY ? animatedScrollRef : null,
-      scrollContext?.internalScrollY,
-    );
-
-    const mergedRef = useCallback(
-      (node: ScrollView | null) => {
-        if (typeof animatedScrollRef === 'function') {
-          animatedScrollRef(node);
-        }
-
-        if (typeof ref === 'function') {
-          ref(node);
-        } else if (ref) {
-          ref.current = node;
-        }
-      },
-      [animatedScrollRef, ref],
-    );
-
-    if (!scrollContext?.scrollViewNativeGesture) {
-      return <ScrollComponent ref={mergedRef} {...props} />;
-    }
-
-    return (
-      <GestureDetector gesture={scrollContext.scrollViewNativeGesture}>
-        <ScrollComponent ref={mergedRef} {...props} />
-      </GestureDetector>
-    );
-  },
-);
-
-PullToRefreshScrollComponent.displayName = 'PullToRefreshScrollComponent';
-
-const renderPullToRefreshScrollComponent = (
-  props: ScrollViewProps & { ref?: React.Ref<ScrollView> },
-) => <PullToRefreshScrollComponent {...props} />;
-
 const renderDirectScrollComponent = (
   props: ScrollViewProps & { ref?: React.Ref<ScrollView> },
-) => <ScrollView {...props} />;
+): React.JSX.Element => <ScrollView {...props} />;
 
 const renderDirectAnimatedScrollComponent = (
   props: ScrollViewProps & { ref?: React.Ref<ScrollView> },
-) => <Animated.ScrollView {...props} />;
+): React.JSX.Element => <Animated.ScrollView {...props} />;
 
 interface RefreshAttempt {
   mode: 'rive' | 'native';
 }
 
 /**
- * Container-agnostic pull-to-refresh primitive that drives the Fox Rive
- * animation and falls back to the native `RefreshControl` when Rive is
+ * Container-agnostic pull-to-refresh primitive backed by the custom Fabric
+ * `FoxRefreshControl` native component. Preserves native scroll bounce /
+ * overscroll on both platforms while hosting the Fox Rive animation and its
+ * outro, and falls back to the platform `RefreshControl` when Rive is
  * inactive, disabled by device/network/accessibility constraints, or fails.
  */
 const PullToRefresh = ({
@@ -148,7 +83,6 @@ const PullToRefresh = ({
   refreshControlTopInset = indicatorTopInset,
   indicatorBottomInset = 0,
   scrollY: externalScrollY,
-  topScrollOffset = 0,
   isActive = true,
   onScroll,
   bounces,
@@ -161,6 +95,7 @@ const PullToRefresh = ({
 }: PullToRefreshProps): React.JSX.Element => {
   const tw = useTailwind();
   const { colors } = useTheme();
+  const isIos = Platform.OS === 'ios';
   const refreshHoldDistance = getRefreshHoldDistance(indicatorBottomInset);
   const hardwareTier = useMemo(() => getHardwareTier(), []);
   const networkTier = useNetworkTier();
@@ -217,42 +152,16 @@ const PullToRefresh = ({
   const activeRefreshRef = useRef<RefreshAttempt | null>(null);
   const [controlledAttempt, setControlledAttempt] =
     useState<RefreshAttempt | null>(null);
+  const [nativeHolding, setNativeHolding] = useState(false);
+  const [isRefreshLocked, setIsRefreshLocked] = useState(false);
   const outroTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const previousTopScrollOffsetRef = useRef(topScrollOffset);
 
-  const internalScrollY = useSharedValue(topScrollOffset);
-  const topScrollOffsetShared = useSharedValue(topScrollOffset);
-  const activeScrollY = externalScrollY ?? internalScrollY;
   const pullDistance = useSharedValue(0);
   const pullProgress = useSharedValue(0);
-  const initialTouchY = useSharedValue(0);
-  const initialTouchX = useSharedValue(0);
-  const activationTranslationY = useSharedValue<number | null>(null);
-  const gestureType = useSharedValue<'pending' | 'active' | null>(null);
-  const pullingStateSent = useSharedValue(false);
   const refreshingShared = useSharedValue(refreshing);
   const refreshLock = useSharedValue(false);
   const indicatorOutroActive = useSharedValue(false);
   const refreshCommitRequested = useSharedValue(false);
-  const thresholdHapticSent = useSharedValue(false);
-
-  useEffect(() => {
-    topScrollOffsetShared.value = topScrollOffset;
-
-    if (
-      !externalScrollY &&
-      internalScrollY.value === previousTopScrollOffsetRef.current
-    ) {
-      internalScrollY.value = topScrollOffset;
-    }
-    previousTopScrollOffsetRef.current = topScrollOffset;
-  }, [
-    externalScrollY,
-    internalScrollY,
-    previousTopScrollOffsetRef,
-    topScrollOffset,
-    topScrollOffsetShared,
-  ]);
 
   const {
     canRenderRive,
@@ -260,7 +169,6 @@ const PullToRefresh = ({
     hasRiveError,
     instance,
     riveFile,
-    riveReadyShared,
     riveViewRef,
     setHybridRef,
     handleRiveError,
@@ -325,26 +233,41 @@ const PullToRefresh = ({
     }
   }, []);
 
+  const unlockAfterOutro = useCallback(() => {
+    cancelOutroTimer();
+    refreshLock.value = false;
+    indicatorOutroActive.value = false;
+    pullDistance.value = 0;
+    pullProgress.value = 0;
+    setIsRefreshLocked(false);
+  }, [
+    cancelOutroTimer,
+    indicatorOutroActive,
+    pullDistance,
+    pullProgress,
+    refreshLock,
+  ]);
+
   const startOutroLock = useCallback(() => {
     refreshLock.value = true;
     indicatorOutroActive.value = true;
     refreshCommitRequested.value = false;
+    setIsRefreshLocked(true);
     cancelOutroTimer();
     outroTimerRef.current = setTimeout(() => {
-      pullDistance.value = withSpring(0, PULL_REFRESH_OUTRO_SPRING);
+      // Release native hold inset/translation after the Fox outro lead-in.
+      // Native retracts in a single spring and emits `idle` when settled.
+      setNativeHolding(false);
       outroTimerRef.current = setTimeout(() => {
-        refreshLock.value = false;
-        indicatorOutroActive.value = false;
-        pullDistance.value = 0;
-        outroTimerRef.current = null;
+        unlockAfterOutro();
       }, REFRESH_OUTRO_DURATION_MS);
     }, REFRESH_OUTRO_LEAD_IN_DURATION_MS);
   }, [
     cancelOutroTimer,
     indicatorOutroActive,
-    pullDistance,
     refreshCommitRequested,
     refreshLock,
+    unlockAfterOutro,
   ]);
 
   useEffect(
@@ -358,7 +281,9 @@ const PullToRefresh = ({
   const resetRivePull = useCallback(() => {
     writeRivePulling(false);
     writeRiveProgress(0);
-  }, [writeRiveProgress, writeRivePulling]);
+    pullDistance.value = 0;
+    pullProgress.value = 0;
+  }, [pullDistance, pullProgress, writeRiveProgress, writeRivePulling]);
 
   const finishRiveRefresh = useCallback(() => {
     refreshingShared.value = false;
@@ -366,6 +291,8 @@ const PullToRefresh = ({
     writeRiveProgress(0);
     if (riveViewRef || refreshCommitRequested.value) {
       startOutroLock();
+    } else {
+      setNativeHolding(false);
     }
   }, [
     refreshCommitRequested,
@@ -413,9 +340,8 @@ const PullToRefresh = ({
       refreshingShared.value = true;
 
       if (mode === 'rive') {
-        pullDistance.value = withTiming(refreshHoldDistance, {
-          duration: 200,
-        });
+        refreshCommitRequested.value = true;
+        setNativeHolding(true);
         writeRiveRefreshing(true);
         writeRivePulling(false);
       }
@@ -425,7 +351,7 @@ const PullToRefresh = ({
         const result = onRefresh();
         if (result) {
           announceRefreshStart();
-          const finish = () => {
+          const finish = (): void => {
             if (activeRefreshRef.current !== attempt) {
               return;
             }
@@ -452,8 +378,7 @@ const PullToRefresh = ({
       announceRefreshStart,
       finishAttempt,
       onRefresh,
-      pullDistance,
-      refreshHoldDistance,
+      refreshCommitRequested,
       refreshLock,
       refreshingShared,
       writeRivePulling,
@@ -491,9 +416,8 @@ const PullToRefresh = ({
       refreshLock.value = false;
       indicatorOutroActive.value = false;
       refreshCommitRequested.value = false;
-      pullDistance.value = withTiming(refreshHoldDistance, {
-        duration: 200,
-      });
+      setIsRefreshLocked(false);
+      setNativeHolding(true);
       writeRivePulling(false);
       writeRiveRefreshing(true);
       writeRiveProgress(0);
@@ -510,9 +434,7 @@ const PullToRefresh = ({
     finishAttempt,
     finishRiveRefresh,
     indicatorOutroActive,
-    pullDistance,
     refreshCommitRequested,
-    refreshHoldDistance,
     refreshingShared,
     riveViewRef,
     refreshLock,
@@ -521,59 +443,43 @@ const PullToRefresh = ({
     writeRiveRefreshing,
   ]);
 
-  const cancelPull = useCallback(() => {
-    resetRivePull();
-  }, [resetRivePull]);
-
-  const triggerThresholdHaptic = useCallback(() => {
-    fireImpact(ImpactMoment.PullToRefreshEngage);
-  }, []);
-
-  const gestureState: PullToRefreshGestureState = {
-    scrollY: activeScrollY,
-    pullDistance,
-    pullProgress,
-    initialTouchY,
-    initialTouchX,
-    activationTranslationY,
-    gestureType,
-    pullingStateSent,
-    riveReady: riveReadyShared,
-    refreshing: refreshingShared,
-    refreshLock,
-    indicatorOutroActive,
-    refreshCommitRequested,
-    thresholdHapticSent,
-    topScrollOffset: topScrollOffsetShared,
-  };
-
-  const { combinedGesture, scrollViewNativeGesture } = usePullToRefreshGesture({
-    state: gestureState,
-    refreshHoldDistance,
-    onCancel: cancelPull,
-    onCommit: commitRefresh,
-    onThreshold: triggerThresholdHaptic,
-    writeRivePulling,
-    writeRiveProgress,
-  });
-
-  const handleScroll = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      internalScrollY.value = event.nativeEvent.contentOffset.y;
-      onScroll?.(event);
+  const handleNativePullProgress = useCallback(
+    (event: NativeSyntheticEvent<PullProgressEvent>): void => {
+      const { progress, distance, isPulling } = event.nativeEvent;
+      pullProgress.value = progress;
+      pullDistance.value = distance;
+      if (isPulling) {
+        writeRiveProgress(progress);
+      }
     },
-    [internalScrollY, onScroll],
+    [pullDistance, pullProgress, writeRiveProgress],
   );
 
-  const contentAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [
-      {
-        translateY: Math.max(pullDistance.value, 0),
-      },
+  const handleNativePullStateChange = useCallback(
+    (event: NativeSyntheticEvent<PullStateChangeEvent>) => {
+      const { state } = event.nativeEvent;
+      if (state === 'pulling') {
+        indicatorOutroActive.value = false;
+        writeRivePulling(true);
+      } else if (state === 'threshold') {
+        fireImpact(ImpactMoment.PullToRefreshEngage);
+      } else if (state === 'cancelled') {
+        resetRivePull();
+      } else if (state === 'idle' && refreshLock.value) {
+        unlockAfterOutro();
+      }
+    },
+    [
+      indicatorOutroActive,
+      refreshLock,
+      resetRivePull,
+      unlockAfterOutro,
+      writeRivePulling,
     ],
-  }));
+  );
 
   const useCustomGesture = canRenderRive && bindingReady;
+
   const accessibilityActions = useMemo(() => {
     if (!useCustomGesture) {
       return callerAccessibilityActions;
@@ -605,9 +511,6 @@ const PullToRefresh = ({
     [callerOnAccessibilityAction, commitRefresh, useCustomGesture],
   );
 
-  // Keep the same ScrollView subtree when fallback eligibility changes. On
-  // Android honors `enabled`; iOS needs bouncing disabled whenever the
-  // native control is inactive, including before Rive binds and on blur.
   const nativeRefreshEnabled =
     isActive && isScreenFocused && (!isRiveEligible || hasRiveError);
 
@@ -621,46 +524,29 @@ const PullToRefresh = ({
       progressViewOffset={refreshControlTopInset}
       refreshing={nativeRefreshEnabled && refreshing}
       onRefresh={nativeRefreshEnabled ? handleNativeRefresh : undefined}
-      tintColor={nativeRefreshEnabled ? colors.icon.default : 'transparent'}
+      tintColor={colors.icon.default}
       colors={[colors.primary.default]}
       testID={nativeRefreshEnabled ? PullToRefreshTestIds.FALLBACK : undefined}
     />
   );
 
+  const renderScrollComponent = externalScrollY
+    ? renderDirectAnimatedScrollComponent
+    : renderDirectScrollComponent;
+
   const scrollProps: PullToRefreshScrollProps = {
-    ...(externalScrollY
-      ? {}
-      : isFoxKillSwitchActive
-        ? onScroll
-          ? { onScroll, scrollEventThrottle: 16 }
-          : {}
-        : { onScroll: handleScroll, scrollEventThrottle: 16 }),
-    bounces:
-      useCustomGesture || (Platform.OS === 'ios' && !nativeRefreshEnabled)
-        ? false
-        : bounces,
-    overScrollMode: useCustomGesture ? 'never' : overScrollMode,
+    ...((isFoxKillSwitchActive || !externalScrollY) && onScroll
+      ? { onScroll, scrollEventThrottle: 16 }
+      : {}),
+    ...(!isIos && !isFoxKillSwitchActive && !nativeRefreshEnabled
+      ? { nestedScrollEnabled: true }
+      : {}),
+    bounces,
+    overScrollMode,
     accessibilityActions,
     accessibilityState,
     onAccessibilityAction: handleAccessibilityAction,
   };
-
-  const scrollComponentContextValue =
-    useMemo<PullToRefreshScrollContextValue | null>(
-      () =>
-        isFoxKillSwitchActive
-          ? null
-          : {
-              scrollViewNativeGesture,
-              internalScrollY: externalScrollY ? undefined : internalScrollY,
-            },
-      [
-        externalScrollY,
-        internalScrollY,
-        isFoxKillSwitchActive,
-        scrollViewNativeGesture,
-      ],
-    );
 
   if (isFoxKillSwitchActive) {
     return (
@@ -669,44 +555,114 @@ const PullToRefresh = ({
           scrollProps,
           refreshControl: fallbackRefreshControl,
           isCustomGestureActive: false,
-          renderScrollComponent: externalScrollY
-            ? renderDirectAnimatedScrollComponent
-            : renderDirectScrollComponent,
+          renderScrollComponent,
         })}
       </>
     );
   }
 
+  const indicatorNode =
+    canRenderRive && riveFile && instance ? (
+      <PullToRefreshIndicator
+        riveFile={riveFile}
+        instance={instance}
+        setHybridRef={setHybridRef}
+        onError={handleRiveError}
+        pullProgress={pullProgress}
+        refreshingShared={refreshingShared}
+        indicatorOutroActive={indicatorOutroActive}
+        refreshCommitRequested={refreshCommitRequested}
+        indicatorBottomInset={indicatorBottomInset}
+      />
+    ) : null;
+
+  if (nativeRefreshEnabled) {
+    return (
+      <>
+        {children({
+          scrollProps,
+          refreshControl: fallbackRefreshControl,
+          isCustomGestureActive: false,
+          renderScrollComponent,
+        })}
+      </>
+    );
+  }
+
+  const nativeControlRefreshing = refreshing || nativeHolding;
+  const nativeControlEnabled =
+    isActive && isScreenFocused && useCustomGesture && !isRefreshLocked;
+
+  if (isIos) {
+    const iosFoxRefreshControl = (
+      <FoxRefreshControl
+        style={tw.style('absolute top-0 left-0 right-0 h-0 overflow-visible')}
+        refreshing={nativeControlRefreshing}
+        enabled={nativeControlEnabled}
+        pullThreshold={PULL_REFRESH_THRESHOLD}
+        holdHeight={refreshHoldDistance}
+        indicatorTopInset={refreshControlTopInset}
+        onPullProgress={handleNativePullProgress}
+        onRefresh={commitRefresh}
+        onPullStateChange={handleNativePullStateChange}
+      >
+        {indicatorNode}
+      </FoxRefreshControl>
+    );
+
+    return (
+      <>
+        {children({
+          scrollProps,
+          refreshControl: iosFoxRefreshControl,
+          isCustomGestureActive: useCustomGesture,
+          renderScrollComponent,
+        })}
+      </>
+    );
+  }
+
+  // Android: ScrollView clones `refreshControl` and replaces its children with
+  // the inner ScrollView, so we wrap [scrollable, indicator] directly in
+  // FoxRefreshControl (a NestedScrollingParent3 container). Rendering the
+  // indicator second guarantees it paints above the ScrollView background
+  // without relying on `zIndex` (which reorders Fabric native child indices).
+  // `collapsable={false}` prevents Fabric view-flattening from collapsing
+  // either wrapper.
   return (
-    <PullToRefreshScrollContext.Provider value={scrollComponentContextValue}>
-      <Animated.View style={tw.style('flex-1')}>
-        <Animated.View style={[tw.style('flex-1'), contentAnimatedStyle]}>
-          <GestureDetector gesture={combinedGesture}>
-            {children({
-              scrollProps,
-              refreshControl: fallbackRefreshControl,
-              isCustomGestureActive: useCustomGesture,
-              renderScrollComponent: renderPullToRefreshScrollComponent,
-            })}
-          </GestureDetector>
-        </Animated.View>
-        {canRenderRive && riveFile && instance ? (
-          <PullToRefreshIndicator
-            riveFile={riveFile}
-            instance={instance}
-            setHybridRef={setHybridRef}
-            onError={handleRiveError}
-            pullDistance={pullDistance}
-            pullProgress={pullProgress}
-            refreshingShared={refreshingShared}
-            indicatorOutroActive={indicatorOutroActive}
-            refreshCommitRequested={refreshCommitRequested}
-            indicatorTopInset={indicatorTopInset}
-            indicatorBottomInset={indicatorBottomInset}
-          />
-        ) : null}
-      </Animated.View>
-    </PullToRefreshScrollContext.Provider>
+    <FoxRefreshControl
+      style={tw.style('flex-1')}
+      refreshing={nativeControlRefreshing}
+      enabled={nativeControlEnabled}
+      pullThreshold={PULL_REFRESH_THRESHOLD}
+      holdHeight={refreshHoldDistance}
+      indicatorTopInset={indicatorTopInset}
+      onPullProgress={handleNativePullProgress}
+      onRefresh={commitRefresh}
+      onPullStateChange={handleNativePullStateChange}
+    >
+      <View collapsable={false} style={tw.style('flex-1')}>
+        {children({
+          scrollProps,
+          refreshControl: undefined,
+          isCustomGestureActive: useCustomGesture,
+          renderScrollComponent,
+        })}
+      </View>
+      <View
+        collapsable={false}
+        pointerEvents="none"
+        style={[
+          tw.style('absolute left-0 right-0'),
+          {
+            top: indicatorTopInset,
+            height: refreshHoldDistance,
+          },
+        ]}
+      >
+        {indicatorNode}
+      </View>
+    </FoxRefreshControl>
   );
 };
 

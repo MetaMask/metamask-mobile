@@ -18,3 +18,7 @@
 // which would create type-identity conflicts with `import BrazeKit` in Swift.
 id _Nonnull BrazeHelperInit(id _Nonnull configuration);
 void BrazeHelperPopulateInitialPayload(NSDictionary * _Nullable launchOptions);
+
+// Explicit Fabric component registration so DEAD_CODE_STRIPPING + LLVM_LTO do
+// not strip RCTFoxRefreshControlComponentView (only referenced by string in ReactCodegen).
+void RCTRegisterFoxRefreshControlComponentView(void);
