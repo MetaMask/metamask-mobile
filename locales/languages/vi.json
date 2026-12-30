@@ -11014,8 +11014,6 @@
       "lead": "Đây là mức lợi suất hiện tại trên số dư MetaMask Tài chính của bạn.",
       "paragraph_1": "Money Account của bạn tự động sinh lời lên đến {{percentage}}%.",
       "paragraph_1_premium": "Money Account của bạn được hưởng mức APY Cao cấp lên đến {{percentage}}% với MetaMask Orange.",
-      "migration_upgrading": "Số tiền của bạn đang được chuyển sang kho tài sản Cao cấp. Mức APY hiển thị là mức của kho tài sản đang giữ tiền của bạn.",
-      "migration_downgrading": "Số tiền của bạn đang được chuyển sang kho tài sản tiêu chuẩn. Mức APY hiển thị là mức của kho tài sản đang giữ tiền của bạn.",
       "how_it_works_title": "Cách hoạt động",
       "how_it_works_body": "Tiền lãi được cộng vào số dư theo thời gian thực, rồi tiếp tục sinh lời theo cơ chế lãi kép.",
       "why_it_changes_title": "Vì sao APY thay đổi",

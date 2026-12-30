@@ -11014,8 +11014,6 @@
       "lead": "Esta é a taxa a que o saldo da sua MetaMask Money Account está rendendo no momento.",
       "paragraph_1": "Sua Money Account rende até {{percentage}}% automaticamente.",
       "paragraph_1_premium": "Sua Money Account rende até {{percentage}}% de APY com o MetaMask Orange Premium.",
-      "migration_upgrading": "Seus fundos estão sendo transferidos para o cofre Premium. O APY exibido é do cofre em que seus fundos estão no momento.",
-      "migration_downgrading": "Seus fundos estão sendo transferidos para o cofre padrão. O APY exibido é do cofre em que seus fundos estão no momento.",
       "how_it_works_title": "Como funciona",
       "how_it_works_body": "Os rendimentos são adicionados ao seu saldo em tempo real e são compostos, então eles também geram rendimentos.",
       "why_it_changes_title": "Por que varia",

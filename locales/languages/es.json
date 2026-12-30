@@ -11014,8 +11014,6 @@
       "lead": "Esta es la tasa de rendimiento que genera tu saldo de MetaMask Money en este momento.",
       "paragraph_1": "Tu Money Account gana hasta {{percentage}} % automáticamente.",
       "paragraph_1_premium": "Tu Money Account gana hasta un {{percentage}} % con el APY de MetaMask Orange Premium.",
-      "migration_upgrading": "Tus fondos se están transfiriendo a la bóveda Premium. El APY que se muestra corresponde a la bóveda en la que están tus fondos en este momento.",
-      "migration_downgrading": "Tus fondos se están transfiriendo a la bóveda estándar. El APY que se muestra corresponde a la bóveda en la que están tus fondos en este momento.",
       "how_it_works_title": "Cómo funciona",
       "how_it_works_body": "Las ganancias se agregan a tu saldo en tiempo real y se reinvierten, por lo que también generan ganancias.",
       "why_it_changes_title": "Por qué cambia",

@@ -11014,8 +11014,6 @@
       "lead": "현재 MetaMask Money 잔액에 적용되는 수익률입니다.",
       "paragraph_1": "회원님의 Money Account는 자동으로 최대 {{percentage}}%의 수익을 올릴 수 있습니다.",
       "paragraph_1_premium": "MetaMask Orange 프리미엄 APY를 통해 Money account에서 최대 {{percentage}}%의 수익률을 얻을 수 있습니다.",
-      "migration_upgrading": "자금이 프리미엄 볼트로 이동 중입니다. 표시된 APY는 현재 자금이 예치된 볼트에 적용되는 APY입니다.",
-      "migration_downgrading": "자금이 기본 볼트로 이동 중입니다. 표시된 APY는 현재 자금이 예치된 볼트에 적용되는 APY입니다.",
       "how_it_works_title": "작동 방식",
       "how_it_works_body": "수익이 실시간으로 잔액에 추가되고 복리가 적용되므로 수익에 대해서도 추가 수익이 발생합니다.",
       "why_it_changes_title": "변동 이유",

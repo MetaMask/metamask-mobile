@@ -11014,8 +11014,6 @@
       "lead": "您的 MetaMask Money 余额正按这一年化收益率累积收益。",
       "paragraph_1": "您的 Money Account 可自动赚取最高 {{percentage}}% 的收益。",
       "paragraph_1_premium": "您的 Money Account 可享 MetaMask Orange 的 Premium 年化收益率，最高可达 {{percentage}}%。",
-      "migration_upgrading": "您的资金正在转入 Premium 金库。显示的年化收益率为资金当前所在金库的收益率。",
-      "migration_downgrading": "您的资金正在转入标准金库。显示的年化收益率为资金当前所在金库的收益率。",
       "how_it_works_title": "如何运行",
       "how_it_works_body": "收益实时计入余额，并自动复利，让已获得的收益也能继续赚取收益。",
       "why_it_changes_title": "收益率为何变化",

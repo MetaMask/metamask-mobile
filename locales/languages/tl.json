@@ -11014,8 +11014,6 @@
       "lead": "Ito ang rate na kinikita ng iyong balanse sa MetaMask Money sa ngayon.",
       "paragraph_1": "Awtomatikong kumikita ang Money account mo ng hanggang {{percentage}}%.",
       "paragraph_1_premium": "Ang iyong Money account ay kumikita ng hanggang {{percentage}}% gamit ang MetaMask Orange Premium APY.",
-      "migration_upgrading": "Ang iyong mga pondo ay ililipat sa Premium vault. Ang APY na ipinapakita ay para sa vault kung nasaan ang mga pondo mo sa ngayon.",
-      "migration_downgrading": "Ang iyong mga pondo ay ililipat sa standard vault. Ang APY na ipinapakita ay para sa vault kung nasaan ang mga pondo mo sa ngayon.",
       "how_it_works_title": "Paano ito gumagana",
       "how_it_works_body": "Ang kinikita mo ay idinaragdag sa iyong balanse sa totoong oras at compound, kaya kumikita rin ang kinita mo.",
       "why_it_changes_title": "Bakit ito nagbabago",

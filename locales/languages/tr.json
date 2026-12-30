@@ -11014,8 +11014,6 @@
       "lead": "Bu, MetaMask Money bakiyenizin şu anda kazandığı orandır.",
       "paragraph_1": "Money account hesabınız otomatik olarak %{{percentage}} orana kadar kazanır.",
       "paragraph_1_premium": "Money account hesabınız, MetaMask Orange Premium APY ile %{{percentage}} orana kadar kazanç sağlar.",
-      "migration_upgrading": "Fonlarınız Premium kasaya aktarılıyor. Gösterilen APY, fonlarınızın şu anda bulunduğu kasaya aittir.",
-      "migration_downgrading": "Fonlarınız standart kasaya aktarılıyor. Gösterilen APY, fonlarınızın şu anda bulunduğu kasaya aittir.",
       "how_it_works_title": "Nasıl çalışır?",
       "how_it_works_body": "Kazançlar gerçek zamanlı ve bileşik olarak bakiyenize eklenir, böylece kazançlarınızdan da kazanç sağlarsınız.",
       "why_it_changes_title": "Neden değişir",

@@ -91,14 +91,9 @@ const MoneyApyInfoSheet = () => {
   const isPremiumCopy = vaultStatus === MoneyVaultStatus.Premium;
   const showLearnMore =
     vaultStatus === MoneyVaultStatus.Base && isEarningsHistoryEnabled;
-  const downgradingCopyKey =
-    vaultStatus === MoneyVaultStatus.Downgrading
-      ? 'money.apy_tooltip.migration_downgrading'
-      : undefined;
-  const migrationCopyKey =
-    vaultStatus === MoneyVaultStatus.Upgrading
-      ? 'money.apy_tooltip.migration_upgrading'
-      : downgradingCopyKey;
+  const isMigrating =
+    vaultStatus === MoneyVaultStatus.Upgrading ||
+    vaultStatus === MoneyVaultStatus.Downgrading;
 
   return (
     <BottomSheet
@@ -149,12 +144,12 @@ const MoneyApyInfoSheet = () => {
                 )}
               </Text>
             ) : null}
-            {migrationCopyKey ? (
+            {isMigrating ? (
               <Text
                 variant={TextVariant.BodyMd}
                 color={TextColor.TextAlternative}
               >
-                {strings(migrationCopyKey)}
+                {strings('money.apy_tooltip.migration_in_progress')}
               </Text>
             ) : null}
           </Box>

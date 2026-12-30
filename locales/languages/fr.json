@@ -11014,8 +11014,6 @@
       "lead": "Il s'agit du taux de rendement que votre solde MetaMask Money génère actuellement.",
       "paragraph_1": "Votre Money Account génère automatiquement un rendement allant jusqu’à {{percentage}} %.",
       "paragraph_1_premium": "Votre Money Account vous rapporte jusqu’à {{percentage}} % par an grâce au TRA MetaMask Orange Premium.",
-      "migration_upgrading": "Vos fonds sont en cours de transfert vers le coffre-fort Premium. Le TRA affiché est le taux applicable au coffre-fort dans lequel se trouvent actuellement vos fonds.",
-      "migration_downgrading": "Vos fonds sont en cours de transfert vers le coffre-fort standard. Le TRA affiché est le taux applicable au coffre-fort dans lequel se trouvent actuellement vos fonds.",
       "how_it_works_title": "Comment ça marche ",
       "how_it_works_body": "Les intérêts générés sont ajoutés à votre solde en temps réel et sont composés, ce qui signifie que les intérêts sont réinvestis et génèrent ainsi des intérêts supplémentaires.",
       "why_it_changes_title": "Pourquoi ce taux varie-t-il ?",

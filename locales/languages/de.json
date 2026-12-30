@@ -11014,8 +11014,6 @@
       "lead": "Dies ist der Zinssatz, den Ihr MetaMask-Guthaben derzeit erzielt.",
       "paragraph_1": "Ihr Money Account verdient automatisch bis zu {{percentage}} %.",
       "paragraph_1_premium": "Ihr Money Account erzielt mit der MetaMask Orange Premium-APY bis zu {{percentage}} % Rendite.",
-      "migration_upgrading": "Ihr Geld wird in den Premium-Tresor übertragen. Die angezeigte APY gilt für den Tresor, in dem sich Ihr Geld derzeit befindet.",
-      "migration_downgrading": "Ihr Geld wird in den Standard-Tresor übertragen. Die angezeigte APY gilt für den Tresor, in dem sich Ihr Geld derzeit befindet.",
       "how_it_works_title": "Wie es funktioniert",
       "how_it_works_body": "Ihre Erträge werden Ihrem Guthaben in Echtzeit gutgeschrieben und verzinst, sodass auch Ihre Erträge weitere Erträge generieren.",
       "why_it_changes_title": "Warum sich dies ändert",

@@ -11014,8 +11014,6 @@
       "lead": "これは、MetaMask Money残高が現在獲得しているレートです。",
       "paragraph_1": "Money Accountで最大{{percentage}}%の収益を自動で獲得できます。",
       "paragraph_1_premium": "MetaMask Orange Premium APYを利用すると、Money Accountで最大{{percentage}}%を獲得できます。",
-      "migration_upgrading": "資金がプレミアムヴォールトに移動中です。表示されているAPYは、現在資金が保管されているヴォールトのものです。",
-      "migration_downgrading": "資金が標準ヴォールトに移動中です。表示されているAPYは、現在資金が保管されているヴォールトのものです。",
       "how_it_works_title": "報酬獲得の仕組み",
       "how_it_works_body": "収益はリアルタイムで残高に加算され、複利で運用されるため、その収益からもさらに収益が生まれます。",
       "why_it_changes_title": "変動する理由",

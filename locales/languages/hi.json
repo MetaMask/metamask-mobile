@@ -11014,8 +11014,6 @@
       "lead": "यह वह दर है जिस पर आपके MetaMask Money बैलेंस से अभी कमाई हो रही है।",
       "paragraph_1": "आपका Money Account अपने आप {{percentage}}% तक कमाता है।",
       "paragraph_1_premium": "आपके Money account से MetaMask Orange Premium APY के तहत {{percentage}}% तक की कमाई होती है।",
-      "migration_upgrading": "आपके फंड Premium वॉल्ट में ट्रांसफ़र हो रहे हैं। दिखाया गया APY उस वॉल्ट का है जिसमें आपके फंड अभी मौजूद हैं।",
-      "migration_downgrading": "आपके फंड स्टैंडर्ड वॉल्ट में ट्रांसफ़र हो रहे हैं। दिखाया गया APY उस वॉल्ट का है जिसमें आपके फंड अभी मौजूद हैं।",
       "how_it_works_title": "ये कैसे काम करता है",
       "how_it_works_body": "कमाई रियल टाइम में आपके बैलेंस में जुड़ जाती है और उस पर कंपाउंडिंग होती है, जिससे आपकी कमाई से भी और कमाई होती है।",
       "why_it_changes_title": "इसमें बदलाव क्यों होता है",

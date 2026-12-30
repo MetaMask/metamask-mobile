@@ -164,7 +164,20 @@ describe('MoneyApyInfoSheet', () => {
     ).toBeNull();
   });
 
-  it('renders the upgrading migration line with the standard lead', () => {
+  it.each(['upgrading', 'downgrading'])(
+    'renders the same migration line when vaultStatus is %s',
+    (vaultStatus) => {
+      mockUseParams.mockReturnValue({ apy: DEFAULT_APY, vaultStatus });
+
+      const { getByText } = renderWithProvider(<MoneyApyInfoSheet />);
+
+      expect(
+        getByText(strings('money.apy_tooltip.migration_in_progress')),
+      ).toBeOnTheScreen();
+    },
+  );
+
+  it('keeps the standard lead while upgrading', () => {
     mockUseParams.mockReturnValue({
       apy: DEFAULT_APY,
       vaultStatus: 'upgrading',
@@ -173,27 +186,24 @@ describe('MoneyApyInfoSheet', () => {
     const { getByText } = renderWithProvider(<MoneyApyInfoSheet />);
 
     expect(
-      getByText(strings('money.apy_tooltip.migration_upgrading')),
-    ).toBeOnTheScreen();
-    expect(
       getByText(
         strings('money.apy_tooltip.paragraph_1', { percentage: DEFAULT_APY }),
       ),
     ).toBeOnTheScreen();
   });
 
-  it('renders the downgrading migration line', () => {
-    mockUseParams.mockReturnValue({
-      apy: DEFAULT_APY,
-      vaultStatus: 'downgrading',
-    });
+  it.each(['base', 'premium'])(
+    'omits the migration line when vaultStatus is %s',
+    (vaultStatus) => {
+      mockUseParams.mockReturnValue({ apy: DEFAULT_APY, vaultStatus });
 
-    const { getByText } = renderWithProvider(<MoneyApyInfoSheet />);
+      const { queryByText } = renderWithProvider(<MoneyApyInfoSheet />);
 
-    expect(
-      getByText(strings('money.apy_tooltip.migration_downgrading')),
-    ).toBeOnTheScreen();
-  });
+      expect(
+        queryByText(strings('money.apy_tooltip.migration_in_progress')),
+      ).toBeNull();
+    },
+  );
 
   it('falls back to the live APY when the route omits it', () => {
     mockUseParams.mockReturnValue({});
