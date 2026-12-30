@@ -465,6 +465,9 @@ jest.mock('../../app/core/Engine', () => {
           autorampStatus: 'not_ready',
         }),
         transakSetApiKey: jest.fn(),
+        loadWithdrawalState: jest
+          .fn()
+          .mockResolvedValue({ skipped: false, failed: [] }),
       },
       AssetsContractController: {
         getTokenStandardAndDetails: jest.fn().mockResolvedValue({}),

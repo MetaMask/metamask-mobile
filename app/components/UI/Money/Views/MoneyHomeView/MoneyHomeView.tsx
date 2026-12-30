@@ -91,6 +91,7 @@ import styleSheet from './MoneyHomeView.styles';
 import { useMoneyDepositTokens } from '../../hooks/useMoneyDepositTokens';
 import { useMoneyActivityItems } from '../../hooks/useMoneyActivityItems';
 import { useVbaTransactionRefresh } from '../../hooks/useVbaTransactionRefresh';
+import { useLoadBankWithdrawState } from '../../../Ramp/Views/BankWithdraw/useLoadBankWithdrawState';
 import { useVbaDetailsNewDot } from '../../hooks/useVbaDetailsNewDot';
 import { MoneyActivityFilter } from '../../constants/moneyActivity';
 import {
@@ -328,6 +329,7 @@ const MoneyHomeView = () => {
   // controller owns the last-seen-status record, so repeated reads do not
   // emit duplicate Money VBA Transaction Updated events.
   useVbaTransactionRefresh();
+  useLoadBankWithdrawState();
   // The Details button is live for every VBA-eligible user (flag + IP region,
   // the same eligibility gate the home cards use) and for an existing account.
   // An approved account opens its details directly; otherwise the loading

@@ -12,6 +12,7 @@ import type {
 import type { NavigationAnalyticsRouteParams } from '../../../../util/analytics/navigationAnalyticsAttribution';
 import type { MoneyAccountDepositIntent } from '../utils/moneyAccountDepositIntent';
 import type { MoneyVaultStatus } from '../utils/moneyVaultState';
+import type { BankWithdrawUnavailableSheetParams } from '../../Ramp/Views/BankWithdraw/BankWithdrawUnavailableSheet';
 
 export enum MoneyPostOnboardingRedirectType {
   DEPOSIT = 'deposit',
@@ -143,6 +144,7 @@ export type MoneyModalsNavigationParamList = {
   MoneyMfaSettingUpSheet: undefined;
   MoneyMfaTurnOffSheet: undefined;
   MoneyBankWithdrawRecipientSheet: undefined;
+  MoneyBankWithdrawUnavailableSheet: BankWithdrawUnavailableSheetParams;
 };
 
 interface MoneyPotentialEarningsParams {

@@ -902,6 +902,7 @@ export type RootStackParamList = {
     | NavigatorScreenParams<MoneyConfirmationsNavigationParamList>
     | undefined;
   MoneyBankWithdrawRecipientSheet: MoneyNavigationParamList['MoneyBankWithdrawRecipientSheet'];
+  MoneyBankWithdrawUnavailableSheet: MoneyNavigationParamList['MoneyBankWithdrawUnavailableSheet'];
   MoneyHome: MoneyNavigationParamList['MoneyHome'];
   MoneyActivity: MoneyNavigationParamList['MoneyActivity'];
   MoneyHowItWorks: MoneyNavigationParamList['MoneyHowItWorks'];

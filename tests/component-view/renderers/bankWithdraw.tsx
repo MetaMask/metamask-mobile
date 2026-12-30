@@ -8,6 +8,8 @@ import {
 } from '@react-navigation/native';
 import Routes from '../../../app/constants/navigation/Routes';
 import BankWithdrawPlaceholder from '../../../app/components/UI/Ramp/Views/BankWithdraw/BankWithdrawPlaceholder';
+import BankWithdrawUnavailableSheet from '../../../app/components/UI/Ramp/Views/BankWithdraw/BankWithdrawUnavailableSheet';
+import type { BankWithdrawUnavailableReason } from '../../../app/components/UI/Ramp/Views/BankWithdraw/bankWithdrawReadiness';
 import { BankWithdrawRoutes } from '../../../app/components/UI/Ramp/Views/BankWithdraw/routes';
 import { renderScreenWithRoutes } from '../render';
 import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
@@ -18,6 +20,7 @@ import MoneyTransferSheet from '../../../app/components/UI/Money/components/Mone
 
 export const BankWithdrawRendererTestIds = {
   OPEN_WITHDRAW: 'bank-withdraw-renderer-open-withdraw',
+  OPEN_UNAVAILABLE: 'bank-withdraw-renderer-open-unavailable',
 } as const;
 
 const BankWithdrawHost = (): React.JSX.Element => {
@@ -113,3 +116,34 @@ export const renderMoneyTransferSheetForBankWithdraw = ({
         .build(),
     },
   );
+
+/** A host screen whose button opens the payout-unavailable sheet. */
+export const renderBankWithdrawUnavailableSheet = (
+  reason: BankWithdrawUnavailableReason,
+): ReturnType<typeof renderScreenWithRoutes> => {
+  const Host = (): React.JSX.Element => {
+    const navigation = useNavigation<NavigationProp<ParamListBase>>();
+    return (
+      <Pressable
+        testID={BankWithdrawRendererTestIds.OPEN_UNAVAILABLE}
+        onPress={() =>
+          navigation.navigate(
+            Routes.MONEY.MODALS.BANK_WITHDRAW_UNAVAILABLE_SHEET,
+            { reason },
+          )
+        }
+      />
+    );
+  };
+  return renderScreenWithRoutes(
+    Host,
+    { name: Routes.MONEY.HOME },
+    [
+      {
+        name: Routes.MONEY.MODALS.BANK_WITHDRAW_UNAVAILABLE_SHEET,
+        Component: BankWithdrawUnavailableSheet,
+      },
+    ],
+    { state: initialStateMoney().build() },
+  );
+};

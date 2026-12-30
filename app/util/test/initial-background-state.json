@@ -978,6 +978,10 @@
     "moneyAccountWalletRegistrations": [],
     "vbaAutorampListFetchedAt": null,
     "vbaCustomerAbilities": null,
+    "withdrawalAccounts": [],
+    "withdrawalAutoramps": [],
+    "withdrawalLimit": null,
+    "withdrawalStateFetchedAt": null,
     "userRegion": null,
     "userSelectedProviderId": null,
     "countries": {
