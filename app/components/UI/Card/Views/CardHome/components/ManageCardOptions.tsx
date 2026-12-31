@@ -84,11 +84,6 @@ interface ManageCardOptionsProps {
    * `useApplePayUnavailable`.
    */
   applePayUnavailable?: boolean;
-  showUnlinkMoneyAccount: boolean;
-  onUnlinkMoneyAccount: () => void;
-  showRevokeAllowance?: boolean;
-  onRevokeAllowance?: () => void;
-  fundingAccountName?: string;
   onOrderMetalCard: () => void;
   isSpendingLimitActive: boolean;
   /**
@@ -235,11 +230,6 @@ const ManageCardOptions = ({
   showHowToUseApplePay = false,
   onHowToUseApplePay,
   applePayUnavailable = false,
-  showUnlinkMoneyAccount,
-  onUnlinkMoneyAccount,
-  showRevokeAllowance = false,
-  onRevokeAllowance,
-  fundingAccountName,
   onOrderMetalCard,
   isSpendingLimitActive,
   showLimitedSpendingAmounts = false,
@@ -397,7 +387,6 @@ const ManageCardOptions = ({
           />
         )}
         {capabilities?.supportsFundingLimits &&
-          !showUnlinkMoneyAccount &&
           isAuthenticated &&
           !isLoading &&
           card && (
@@ -602,35 +591,6 @@ const ManageCardOptions = ({
               testID={CardHomeSelectors.CONTACT_DETAILS_ITEM}
             />
           )}
-        {isFullySetUp && showUnlinkMoneyAccount && (
-          <ManageCardListItem
-            title={strings(
-              'card.card_home.manage_card_options.unlink_money_account',
-            )}
-            description={strings(
-              'card.card_home.manage_card_options.unlink_money_account_description',
-            )}
-            rightIcon={IconName.ArrowRight}
-            onPress={onUnlinkMoneyAccount}
-            avatar={<RowIcon name={IconName.Logout} />}
-            testID={CardHomeSelectors.UNLINK_MONEY_ACCOUNT_ITEM}
-          />
-        )}
-        {isFullySetUp && showRevokeAllowance && onRevokeAllowance && (
-          <ManageCardListItem
-            title={strings(
-              'card.card_home.manage_card_options.unlink_funding_account',
-            )}
-            description={strings(
-              'card.card_home.manage_card_options.unlink_funding_account_description',
-              { accountName: fundingAccountName },
-            )}
-            rightIcon={IconName.ArrowRight}
-            onPress={onRevokeAllowance}
-            avatar={<RowIcon name={IconName.Logout} />}
-            testID={CardHomeSelectors.REVOKE_ALLOWANCE_ITEM}
-          />
-        )}
       </Box>
       {showTransactionHistory ? (
         <ManageCardListItem
