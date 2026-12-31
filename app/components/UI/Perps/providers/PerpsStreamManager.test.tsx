@@ -437,6 +437,17 @@ describe('PerpsStreamManager', () => {
     });
   });
 
+  it('does not count the disk cache as a fresh account delivery', () => {
+    const { account } = testStreamManager;
+
+    account.publish(null, 'cache');
+    expect(account.getLastFreshDeliveryAt()).toBeNull();
+
+    account.publish(null, 'fresh');
+    account.clearCache();
+    expect(account.getLastFreshDeliveryAt()).toEqual(expect.any(Number));
+  });
+
   describe('price symbols added after the subscription opened', () => {
     const subscribeTo = (symbol: string) =>
       testStreamManager.prices.subscribeToSymbols({

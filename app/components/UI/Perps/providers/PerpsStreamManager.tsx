@@ -278,6 +278,9 @@ abstract class StreamChannel<T> {
   // attribute an already-present value to the instant it was delivered rather
   // than to when the caller happened to look.
   protected lastDeliveredAt: number | null = null;
+  // Same, for provider data only. Survives cache clears, so a caller holding a
+  // value read elsewhere can tell whether the stream has since superseded it.
+  private lastFreshDeliveryAt: number | null = null;
   protected deliveryRevision = 0;
   // Set when a delivery is dropped because the channel is paused, so resume()
   // knows the cache holds data the subscribers never saw.
@@ -304,6 +307,9 @@ abstract class StreamChannel<T> {
     }
 
     this.lastDeliveredAt = Date.now();
+    if (source === 'fresh') {
+      this.lastFreshDeliveryAt = this.lastDeliveredAt;
+    }
     this.subscribers.forEach((subscriber) => {
       const payload = this.getPayloadForSubscriber(subscriber, updates);
       if (payload !== undefined) {
@@ -341,6 +347,11 @@ abstract class StreamChannel<T> {
    */
   public getLastDeliveredAt(): number | null {
     return this.lastDeliveredAt;
+  }
+
+  /** When provider data, not the disk cache, was last delivered. */
+  public getLastFreshDeliveryAt(): number | null {
+    return this.lastFreshDeliveryAt;
   }
 
   /** Current provider failure, retained while other providers keep delivering. */

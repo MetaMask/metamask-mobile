@@ -1,8 +1,8 @@
-import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useQuery } from '@tanstack/react-query';
 import type { AccountAggregateMetadata } from '@metamask/perps-controller';
 import Engine from '../../../../core/Engine';
+import { usePerpsStream } from '../providers/PerpsStreamManager';
 import {
   selectPerpsNetwork,
   selectPerpsProvider,
@@ -54,12 +54,12 @@ export function usePerpsBalanceAccount({
     enabled: enabled && hasOpenedSurface,
     throttleMs,
   });
-  const [wasMountedClosed] = useState(!hasOpenedSurface);
+  const lastFreshStreamAt = usePerpsStream().account.getLastFreshDeliveryAt();
   const address = useSelector(selectPerpsSelectedAccountAddress);
   const network = useSelector(selectPerpsNetwork);
   const provider = useSelector(selectPerpsProvider);
 
-  const { data, isError } = useQuery({
+  const { data, dataUpdatedAt, isError } = useQuery({
     queryKey: ['perps', 'closedStreamAccount', address ?? null, network],
     queryFn: async () =>
       Engine.context.PerpsController.getAccountState({
@@ -71,9 +71,10 @@ export function usePerpsBalanceAccount({
   });
 
   // The stream's first delivery can be last session's disk cache. Keep the read
-  // until fresh data arrives, and never return to it afterwards.
-  const hasFreshStreamData = Boolean(live.deliveryRevision);
-  if (!data || !wasMountedClosed || hasFreshStreamData) {
+  // until the stream has fresher data, and do not return to it in a later gap.
+  const isReadSuperseded =
+    hasOpenedSurface && (lastFreshStreamAt ?? 0) >= dataUpdatedAt;
+  if (!data || isReadSuperseded) {
     return {
       account: live.account,
       aggregate: live.aggregate,

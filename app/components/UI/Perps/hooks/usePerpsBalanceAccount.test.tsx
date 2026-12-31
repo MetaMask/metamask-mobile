@@ -24,6 +24,13 @@ jest.mock('./stream/usePerpsLiveAccount', () => ({
   usePerpsLiveAccount: jest.fn(),
 }));
 
+let mockLastFreshDeliveryAt: number | null = null;
+jest.mock('../providers/PerpsStreamManager', () => ({
+  usePerpsStream: () => ({
+    account: { getLastFreshDeliveryAt: () => mockLastFreshDeliveryAt },
+  }),
+}));
+
 const mockGetAccountState = jest.mocked(
   Engine.context.PerpsController.getAccountState,
 );
@@ -38,19 +45,17 @@ const accountWith = (totalBalance: string): AccountState => ({
   totalBalance,
 });
 
-const renderBalance = (enabled = true) => {
-  const client = new QueryClient({
+const createClient = () =>
+  new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity } },
   });
-  return renderHook(
-    () => usePerpsBalanceAccount({ enabled, throttleMs: 1000 }),
-    {
-      wrapper: ({ children }: { children: React.ReactNode }) => (
-        <QueryClientProvider client={client}>{children}</QueryClientProvider>
-      ),
-    },
-  );
-};
+
+const renderBalance = (enabled = true, client = createClient()) =>
+  renderHook(() => usePerpsBalanceAccount({ enabled, throttleMs: 1000 }), {
+    wrapper: ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
 
 describe('usePerpsBalanceAccount', () => {
   let provider: string;
@@ -59,6 +64,7 @@ describe('usePerpsBalanceAccount', () => {
     jest.clearAllMocks();
     startPerpsSurfaceSession();
     provider = 'hyperliquid';
+    mockLastFreshDeliveryAt = null;
     jest.mocked(useSelector).mockImplementation((selector) => {
       if (selector === selectPerpsSelectedAccountAddress) return '0xabc';
       if (selector === selectPerpsNetwork) return 'mainnet';
@@ -105,7 +111,8 @@ describe('usePerpsBalanceAccount', () => {
   });
 
   it('keeps the read through the disk cache until fresh stream data', async () => {
-    const { result, rerender } = renderBalance();
+    const client = createClient();
+    const { result, rerender } = renderBalance(true, client);
     await waitFor(() =>
       expect(result.current.account?.totalBalance).toBe('42'),
     );
@@ -117,7 +124,6 @@ describe('usePerpsBalanceAccount', () => {
     mockUsePerpsLiveAccount.mockReturnValue({
       account: accountWith('999'),
       isInitialLoading: false,
-      deliveryRevision: 0,
     });
     let closeSurface: () => void = () => undefined;
     act(() => {
@@ -128,11 +134,16 @@ describe('usePerpsBalanceAccount', () => {
       throttleMs: 1000,
     });
     expect(result.current.account?.totalBalance).toBe('42');
+    const lateConsumer = renderBalance(true, client);
+    expect(lateConsumer.result.current).toMatchObject({
+      account: { totalBalance: '42' },
+      isLive: false,
+    });
 
+    mockLastFreshDeliveryAt = Date.now();
     mockUsePerpsLiveAccount.mockReturnValue({
       account: accountWith('50'),
       isInitialLoading: false,
-      deliveryRevision: 1,
     });
     rerender({});
     expect(result.current).toMatchObject({
@@ -143,7 +154,6 @@ describe('usePerpsBalanceAccount', () => {
     mockUsePerpsLiveAccount.mockReturnValue({
       account: null,
       isInitialLoading: true,
-      deliveryRevision: 1,
     });
     rerender({});
     expect(result.current.account).toBeNull();
