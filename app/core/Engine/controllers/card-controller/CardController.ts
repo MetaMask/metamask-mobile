@@ -2442,6 +2442,8 @@ export class CardController extends BaseController<
       this.currentSession = null;
     }
 
+    const signedInAddress = sessionAddress ?? result.tokenSet?.accountAddress;
+
     if (result.done && result.tokenSet) {
       const { tokenSet } = result;
       const profileId = await this.#currentProfileId();
@@ -2475,7 +2477,6 @@ export class CardController extends BaseController<
 
       const completesWalletSignIn =
         credentials.type === 'siwe' || credentials.type === 'mfa_code';
-      const signedInAddress = sessionAddress ?? tokenSet.accountAddress;
       const linkAddress = completesWalletSignIn
         ? (signedInAddress ?? this.#getSelectedEvmAddress())
         : undefined;
@@ -2511,9 +2512,9 @@ export class CardController extends BaseController<
       this.invalidateFetch();
       this.#fetchCardHomeDataWithLogging('submitCredentials/fetchCardHomeData');
     } else if (result.onboardingRequired && pid === CardProviderIds.Baanx) {
-      this.#recordProviderLoginWithLogging(pid, 'onboarding', sessionAddress);
+      this.#recordProviderLoginWithLogging(pid, 'onboarding', signedInAddress);
     } else if (result.onboardingRequired && pid === CardProviderIds.Immersve) {
-      this.#recordImmersveLoginWithProof('onboarding', sessionAddress);
+      this.#recordImmersveLoginWithProof('onboarding', signedInAddress);
     }
 
     return result;

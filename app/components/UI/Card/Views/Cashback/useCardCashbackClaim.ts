@@ -10,6 +10,7 @@ import { isMonadMainnetChainId } from '../../../../../util/networks';
 import {
   canSignEarningAddress,
   claimFailureReason,
+  confirmationTimeoutMs,
   evmAddressFromEarningAddress,
   isClaimSubmittable,
   runEarningsClaim,
@@ -18,12 +19,30 @@ import {
 import type { ClaimVoucherDto } from '../../../../../core/Engine/controllers/rewards-money-controller/types';
 
 /**
- * Claim lock for card cashback. It lives outside the screen, as the Rewards
- * claim lock does, so leaving mUSD back and opening it again cannot start a
- * second claim while the first is still running.
+ * How long a step before a voucher may hang before this account can claim
+ * again. A voucher, once issued, keeps the lock until it expires: it can
+ * still be submitted, so another claim must not start.
  */
-let cardCashbackClaimLocked = false;
+export const CARD_CASHBACK_CLAIM_STEP_TIMEOUT_MS = 10_000;
+
+interface CardCashbackClaimLock {
+  address: string;
+  /** A timed-out step must not submit a voucher that arrives afterwards. */
+  abandoned: boolean;
+  releaseTimer?: ReturnType<typeof setTimeout>;
+}
+
+/**
+ * One lock per Money account. It lives outside the screen, as the Rewards
+ * claim lock does, so leaving mUSD back and opening it again cannot start a
+ * second claim for the same account while the first is still running.
+ */
+const cardCashbackClaimLocks = new Map<string, CardCashbackClaimLock>();
 const cardCashbackClaimLockListeners = new Set<() => void>();
+
+function claimLockKey(address: string): string {
+  return address.toLowerCase();
+}
 
 function subscribeCardCashbackClaimLock(listener: () => void): () => void {
   cardCashbackClaimLockListeners.add(listener);
@@ -32,21 +51,62 @@ function subscribeCardCashbackClaimLock(listener: () => void): () => void {
   };
 }
 
-function readCardCashbackClaimLock(): boolean {
-  return cardCashbackClaimLocked;
-}
-
-function setCardCashbackClaimLock(locked: boolean): void {
-  if (cardCashbackClaimLocked === locked) {
-    return;
-  }
-  cardCashbackClaimLocked = locked;
+function notifyCardCashbackClaimLock(): void {
   cardCashbackClaimLockListeners.forEach((listener) => listener());
 }
 
-/** Clears a lock left behind by a test that did not finish its claim. */
+function readCardCashbackClaimLock(address: string | undefined): boolean {
+  return (
+    address !== undefined && cardCashbackClaimLocks.has(claimLockKey(address))
+  );
+}
+
+function lockCardCashbackClaim(address: string): CardCashbackClaimLock {
+  const lock: CardCashbackClaimLock = {
+    address: claimLockKey(address),
+    abandoned: false,
+  };
+  cardCashbackClaimLocks.set(lock.address, lock);
+  notifyCardCashbackClaimLock();
+  return lock;
+}
+
+function unlockCardCashbackClaim(lock: CardCashbackClaimLock): void {
+  if (cardCashbackClaimLocks.get(lock.address) !== lock) {
+    return;
+  }
+  if (lock.releaseTimer) {
+    clearTimeout(lock.releaseTimer);
+  }
+  cardCashbackClaimLocks.delete(lock.address);
+  notifyCardCashbackClaimLock();
+}
+
+function holdCardCashbackClaimUntil(
+  lock: CardCashbackClaimLock,
+  releaseAt: number,
+): void {
+  if (lock.releaseTimer) {
+    clearTimeout(lock.releaseTimer);
+  }
+  lock.releaseTimer = setTimeout(
+    () => unlockCardCashbackClaim(lock),
+    Math.max(0, releaseAt - Date.now()),
+  );
+}
+
+/** Clears locks left behind by a test that did not finish its claim. */
 export function resetCardCashbackClaimLock(): void {
-  setCardCashbackClaimLock(false);
+  for (const lock of cardCashbackClaimLocks.values()) {
+    if (lock.releaseTimer) {
+      clearTimeout(lock.releaseTimer);
+    }
+  }
+  if (cardCashbackClaimLocks.size === 0) {
+    return;
+  }
+  cardCashbackClaimLocks.clear();
+  notifyCardCashbackClaimLock();
 }
 
 /**
@@ -68,16 +128,16 @@ export function useCardCashbackClaim(onSubmitted?: () => Promise<void>) {
   moneyAccountRef.current = moneyAccount;
   const vaultConfig = useSelector(selectMoneyAccountVaultConfig);
   const isSponsorshipEnabled = useSelector(getGasFeesSponsoredNetworkEnabled);
-  const isClaiming = useSyncExternalStore(
-    subscribeCardCashbackClaimLock,
-    readCardCashbackClaimLock,
-    readCardCashbackClaimLock,
-  );
   const softwareAccount =
     moneyAccount !== undefined && isMnemonicMoneyAccount(moneyAccount);
   const moneyAccountAddress = softwareAccount
     ? moneyAccount.address
     : undefined;
+  const isClaiming = useSyncExternalStore(
+    subscribeCardCashbackClaimLock,
+    () => readCardCashbackClaimLock(moneyAccountAddress),
+    () => readCardCashbackClaimLock(moneyAccountAddress),
+  );
   const chainId = vaultConfig?.chainId;
   const submittable = isClaimSubmittable({
     moneyAccountAddress,
@@ -91,11 +151,16 @@ export function useCardCashbackClaim(onSubmitted?: () => Promise<void>) {
       !moneyAccountAddress ||
       !vaultConfig ||
       !submittable ||
-      readCardCashbackClaimLock()
+      readCardCashbackClaimLock(moneyAccountAddress)
     ) {
       return { status: 'skipped' };
     }
-    setCardCashbackClaimLock(true);
+    const lock = lockCardCashbackClaim(moneyAccountAddress);
+    let voucherHeld = false;
+    const stepTimer = setTimeout(() => {
+      lock.abandoned = true;
+      unlockCardCashbackClaim(lock);
+    }, CARD_CASHBACK_CLAIM_STEP_TIMEOUT_MS);
     try {
       const outcomes = await runEarningsClaim({
         moneyAccountAddress,
@@ -122,13 +187,26 @@ export function useCardCashbackClaim(onSubmitted?: () => Promise<void>) {
           voucher: ClaimVoucherDto,
           voucherMoneyAccountAddress: string,
         ) => {
+          if (lock.abandoned) {
+            throw new Error('CLAIM_ABANDONED');
+          }
+          clearTimeout(stepTimer);
+          voucherHeld = true;
+          const releaseAt = Date.now() + confirmationTimeoutMs(voucher);
+          if (Number.isFinite(releaseAt)) {
+            holdCardCashbackClaimUntil(lock, releaseAt);
+          }
           await submitClaimVoucher({
             voucher,
             vaultConfig,
             moneyAccountAddress: voucherMoneyAccountAddress,
           });
+          unlockCardCashbackClaim(lock);
         },
       });
+      if (lock.abandoned) {
+        return { status: 'skipped' };
+      }
       if (outcomes.some((outcome) => outcome.submitted)) {
         try {
           await onSubmitted?.();
@@ -143,9 +221,15 @@ export function useCardCashbackClaim(onSubmitted?: () => Promise<void>) {
         category: reason ? claimFailureReason(reason) : 'other',
       };
     } catch {
+      if (lock.abandoned) {
+        return { status: 'skipped' };
+      }
       return { status: 'failed', category: 'retry' };
     } finally {
-      setCardCashbackClaimLock(false);
+      clearTimeout(stepTimer);
+      if (!voucherHeld) {
+        unlockCardCashbackClaim(lock);
+      }
     }
   }, [moneyAccountAddress, onSubmitted, submittable, vaultConfig]);
 

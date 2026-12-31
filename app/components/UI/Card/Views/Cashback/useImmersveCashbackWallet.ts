@@ -17,6 +17,7 @@ import {
   cardCashbackBreakdown,
   cardCashbackClaimFailure,
   cardCashbackCopy,
+  formatMusd,
   musdFromBaseUnits,
 } from './cardCashbackCopy';
 
@@ -122,7 +123,10 @@ const useImmersveCashbackWallet = (): RedeemableWalletState => {
 
   const failureLabel =
     outcome.status === 'failed'
-      ? cardCashbackClaimFailure(outcome.category)
+      ? cardCashbackClaimFailure(
+          outcome.category,
+          summary ? formatMusd(summary.minimum_musd_base_units) : undefined,
+        )
       : undefined;
 
   // The failure toast is visual; say it to screen readers too.

@@ -160,7 +160,7 @@ describe('useImmersveCashbackWallet', () => {
 
     await waitFor(() =>
       expect(result.current.labels?.failure).toBe(
-        'Claiming is busy right now. Try again in a few minutes.',
+        "We couldn't process your claim right now. Try again in a few minutes.",
       ),
     );
     expect(result.current.monitoringStatus).toBe('failed');

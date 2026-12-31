@@ -1843,6 +1843,48 @@ describe('CardController card links', () => {
       );
     });
 
+    it('records onboarding against the wallet in the token set when the session has no address', async () => {
+      const submitCredentials = jest.fn().mockResolvedValue({
+        done: false,
+        tokenSet: {
+          accessToken: 'at',
+          accessTokenExpiresAt: Date.now() + 60_000,
+          location: 'international',
+          accountAddress: CARDHOLDER_ADDRESS,
+        },
+        onboardingRequired: { sessionId: 'u-1', phase: 'PHONE_NUMBER' },
+      });
+      const { controller, cardService } = setup({
+        provider: { submitCredentials },
+        accounts: [SELECTED_ADDRESS, CARDHOLDER_ADDRESS],
+        keyrings: [
+          {
+            type: 'HD Key Tree',
+            accounts: [SELECTED_ADDRESS, CARDHOLDER_ADDRESS],
+          },
+        ],
+        state: { cardLinks: [], cardLinksFetchedAt: Date.now() },
+      });
+      (controller as unknown as { currentSession: unknown }).currentSession = {
+        id: 's',
+        currentStep: { type: 'email_password' },
+        _metadata: {},
+      };
+
+      await controller.submitCredentials({
+        type: 'email_password',
+        email: 'e',
+        password: 'p',
+      });
+      await flush();
+
+      expect(cardService.putCardLink).toHaveBeenCalledWith(
+        'baanx',
+        { status: 'onboarding', linkedAccountRef: refFor(CARDHOLDER_ADDRESS) },
+        'token-1',
+      );
+    });
+
     it('records a Baanx login as onboarding when the session still needs onboarding', async () => {
       const submitCredentials = jest.fn().mockResolvedValue({
         done: false,

@@ -120,14 +120,17 @@ export function cardCashbackBreakdown(
 }
 
 /** Toast after a refused claim, by `claimFailureReason` category. */
-export function cardCashbackClaimFailure(category: string): string {
+export function cardCashbackClaimFailure(
+  category: string,
+  amount?: string,
+): string {
   switch (category) {
     case 'not_claimable':
       return strings(`${KEY}.claim_failed_not_claimable`);
     case 'paused':
       return strings(`${KEY}.claim_failed_paused`);
     case 'below_minimum':
-      return strings(`${KEY}.claim_failed_below_minimum`);
+      return strings(`${KEY}.claim_failed_below_minimum`, { amount });
     case 'nothing_to_claim':
       return strings(`${KEY}.claim_failed_nothing`);
     case 'wait':
@@ -135,8 +138,8 @@ export function cardCashbackClaimFailure(category: string): string {
     case 'retry':
     case 'payout_migrated':
       return strings(`${KEY}.claim_failed`);
-    // `payout_not_money_account` waits for #42451. Until that category
-    // exists, a refusal that is not listed above uses the support sentence.
+    case 'payout_not_money_account':
+      return strings(`${KEY}.claim_failed_address_blocked`);
     default:
       return strings(`${KEY}.claim_failed_support`);
   }

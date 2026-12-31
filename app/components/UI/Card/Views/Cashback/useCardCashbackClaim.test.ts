@@ -15,10 +15,12 @@ import type {
   InitiateClaimResult,
 } from '../../../../../core/Engine/controllers/rewards-money-controller/types';
 import {
+  confirmationTimeoutMs,
   runEarningsClaim,
   submitClaimVoucher,
 } from '../../../Rewards/utils/claimEarnings';
 import {
+  CARD_CASHBACK_CLAIM_STEP_TIMEOUT_MS,
   resetCardCashbackClaimLock,
   useCardCashbackClaim,
   type CardCashbackClaimResult,
@@ -180,6 +182,157 @@ describe('useCardCashbackClaim', () => {
     });
     await expect(first).resolves.toEqual({ status: 'submitted' });
     await expect(second).resolves.toEqual({ status: 'skipped' });
+  });
+
+  it('lets another Money account claim while this one is still claiming', async () => {
+    const otherAddress = '0x3333333333333333333333333333333333333333';
+    givenAccount();
+    let resolveClaim: (value: { submitted: boolean }[]) => void = () =>
+      undefined;
+    jest.mocked(runEarningsClaim).mockImplementation(
+      async () =>
+        new Promise((resolve) => {
+          resolveClaim = resolve as typeof resolveClaim;
+        }),
+    );
+    const first = renderHook(() => useCardCashbackClaim());
+    let running: Promise<CardCashbackClaimResult> = Promise.resolve({
+      status: 'skipped',
+    });
+
+    act(() => {
+      running = first.result.current.claim();
+    });
+
+    expect(first.result.current.isClaiming).toBe(true);
+    jest.mocked(selectPrimaryMoneyAccount).mockReturnValue({
+      ...moneyAccount,
+      address: otherAddress,
+    });
+    setKeyrings([{ type: 'HD Key Tree', accounts: [otherAddress] }]);
+    jest
+      .mocked(runEarningsClaim)
+      .mockResolvedValue([
+        { route: 'card-cashback', submitted: true, opened: true },
+      ]);
+    const second = renderHook(() => useCardCashbackClaim());
+    let outcome: CardCashbackClaimResult | undefined;
+
+    await act(async () => {
+      outcome = await second.result.current.claim();
+    });
+
+    expect(outcome).toEqual({ status: 'submitted' });
+    expect(runEarningsClaim).toHaveBeenCalledTimes(2);
+    expect(runEarningsClaim).toHaveBeenLastCalledWith(
+      expect.objectContaining({ moneyAccountAddress: otherAddress }),
+    );
+    expect(first.result.current.isClaiming).toBe(true);
+
+    await act(async () => {
+      resolveClaim([{ submitted: true }]);
+      await running;
+    });
+  });
+
+  it('releases the lock when a step before the voucher does not finish', async () => {
+    jest.useFakeTimers();
+    try {
+      givenAccount();
+      let captured: Parameters<typeof runEarningsClaim>[0] | undefined;
+      jest.mocked(runEarningsClaim).mockImplementation(async (input) => {
+        captured = input;
+        return new Promise(() => undefined);
+      });
+      const { result } = renderHook(() => useCardCashbackClaim());
+
+      act(() => {
+        result.current.claim().catch(() => undefined);
+      });
+
+      expect(result.current.isClaiming).toBe(true);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(
+          CARD_CASHBACK_CLAIM_STEP_TIMEOUT_MS,
+        );
+      });
+
+      expect(result.current.isClaiming).toBe(false);
+      const voucher = {
+        claim_id: 'claim-1',
+        from: moneyAccount.address,
+        to: moneyAccount.address,
+        value: '1000000',
+        valid_after: 0,
+        valid_before: Math.floor(Date.now() / 1000) + 60,
+        nonce: `0x${'11'.repeat(32)}`,
+        signature: `0x${'22'.repeat(65)}`,
+      };
+      await expect(
+        captured?.submitVoucher(voucher, moneyAccount.address),
+      ).rejects.toThrow('CLAIM_ABANDONED');
+      expect(submitClaimVoucher).not.toHaveBeenCalled();
+
+      jest
+        .mocked(runEarningsClaim)
+        .mockResolvedValue([
+          { route: 'card-cashback', submitted: true, opened: true },
+        ]);
+      await act(async () => {
+        await result.current.claim();
+      });
+      expect(runEarningsClaim).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('keeps the lock until the voucher expires when submission does not finish', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+    try {
+      givenAccount();
+      const voucher = {
+        claim_id: 'claim-1',
+        from: moneyAccount.address,
+        to: moneyAccount.address,
+        value: '1000000',
+        valid_after: 0,
+        valid_before: Math.floor(Date.now() / 1000) + 60,
+        nonce: `0x${'11'.repeat(32)}`,
+        signature: `0x${'22'.repeat(65)}`,
+      };
+      jest
+        .mocked(submitClaimVoucher)
+        .mockImplementation(async () => new Promise(() => undefined));
+      jest.mocked(runEarningsClaim).mockImplementation(async (input) => {
+        await input.submitVoucher(voucher, moneyAccount.address);
+        return [{ route: 'card-cashback', submitted: true, opened: true }];
+      });
+      const { result } = renderHook(() => useCardCashbackClaim());
+
+      act(() => {
+        result.current.claim().catch(() => undefined);
+      });
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(result.current.isClaiming).toBe(true);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(
+          CARD_CASHBACK_CLAIM_STEP_TIMEOUT_MS,
+        );
+      });
+      expect(result.current.isClaiming).toBe(true);
+
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(confirmationTimeoutMs(voucher));
+      });
+      expect(result.current.isClaiming).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('does not start another claim after the screen is opened again', async () => {

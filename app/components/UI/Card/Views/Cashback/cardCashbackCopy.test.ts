@@ -63,7 +63,7 @@ describe('cardCashbackCopy', () => {
     [
       'a voided balance',
       { blocking_reason: 'VOIDED' as const },
-      'This mUSD back is no longer payable.',
+      "This mUSD back can't be claimed. Contact support for help.",
     ],
     [
       'a balance under the minimum',
@@ -87,7 +87,7 @@ describe('cardCashbackCopy', () => {
     );
 
     expect(copy.notice?.description).toBe(
-      "Claiming isn't available right now.",
+      "Claiming isn't available right now. Contact support for help.",
     );
   });
 
@@ -148,16 +148,25 @@ describe('cardCashbackClaimFailure', () => {
   it.each([
     ['not_claimable', "Claiming mUSD back isn't available yet."],
     ['paused', 'Claiming is paused. Contact support for help.'],
-    ['below_minimum', 'Your balance is below the minimum to claim.'],
+    ['below_minimum', "You'll need at least 0.01 mUSD to claim."],
     ['nothing_to_claim', "There's nothing to claim yet."],
-    ['wait', 'Claiming is busy right now. Try again in a few minutes.'],
+    [
+      'wait',
+      "We couldn't process your claim right now. Try again in a few minutes.",
+    ],
     ['retry', 'Claim failed. Try again.'],
+    ['payout_not_money_account', "This address can't claim."],
     [
       'address_blocked',
       "We couldn't complete this claim. Contact support for help.",
     ],
   ])('explains a %s refusal', (category, message) => {
-    expect(cardCashbackClaimFailure(category)).toBe(message);
+    expect(
+      cardCashbackClaimFailure(
+        category,
+        category === 'below_minimum' ? '0.01 mUSD' : undefined,
+      ),
+    ).toBe(message);
   });
 });
 

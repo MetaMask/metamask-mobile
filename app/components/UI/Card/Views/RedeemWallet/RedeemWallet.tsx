@@ -22,6 +22,7 @@ import {
   toast,
   ToastSeverity,
 } from '@metamask/design-system-react-native';
+import { AccessibilityInfo } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { useSelector } from 'react-redux';
@@ -276,8 +277,11 @@ export const RedeemWalletView: React.FC<RedeemWalletViewProps> = ({
     if (monitoringStatus === 'monitoring' || isWithdrawing) return;
 
     if (isSuccess) {
+      const successMessage =
+        labels?.success ?? strings(config.strings.withdrawalSuccess);
+      AccessibilityInfo.announceForAccessibility(successMessage);
       toast({
-        title: labels?.success ?? strings(config.strings.withdrawalSuccess),
+        title: successMessage,
         description:
           !labels?.success && config.strings.withdrawalSuccessDescription
             ? strings(config.strings.withdrawalSuccessDescription)
@@ -449,6 +453,7 @@ export const RedeemWalletView: React.FC<RedeemWalletViewProps> = ({
         isGlass={isGlassHeader}
         isFloating={false}
         includesTopInset
+        accessibilityRole="header"
         className="bg-background-default"
         {...headerHandlers}
       />
