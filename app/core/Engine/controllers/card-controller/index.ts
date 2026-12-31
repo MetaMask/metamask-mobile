@@ -16,15 +16,20 @@ import { ImmersveProvider } from './providers/ImmersveProvider';
 import { resolveImmersveConfig } from './services/immersve-config';
 import { CardService } from './services/CardService';
 import { CardProviderIds } from './provider-types';
+import { getMoneyAccountPremiumVaultConfig } from '@metamask/money-account-utils';
 import { getDefaultCardApiBaseUrlForMetaMaskEnv } from '../../../../components/UI/Card/util/mapCardApiUrl';
+import { getMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
+import { matchMoneyAccountVaultChannels } from './utils/moneyAccountVaultApprovals';
 import { selectBasicFunctionalityEnabled } from '../../../../selectors/settings';
 import {
   findImmersveFundingChannelById,
   readCardFeatureFlag,
   readCardImmersveMfaEnabled,
   readCardProviderConfig,
+  readImmersveFundingChannels,
   resolveImmersveFundingChannel,
   type CardFeatureFlag,
+  type ImmersveFundingChannel,
   type ImmersveProgramConfig,
 } from '../../../../selectors/featureFlagController/card';
 
@@ -88,6 +93,16 @@ export const cardControllerInit: MessengerClientInitFunction<
       ),
     findFundingChannelById: (channelId) =>
       findImmersveFundingChannelById(getRemoteFeatureFlags(), channelId),
+    getMoneyAccountVaultChannels: (): ReturnType<
+      typeof matchMoneyAccountVaultChannels<ImmersveFundingChannel>
+    > =>
+      matchMoneyAccountVaultChannels(
+        Object.values(readImmersveFundingChannels(getRemoteFeatureFlags())),
+        {
+          standard: getMoneyAccountVaultConfig(getRemoteFeatureFlags()),
+          premium: getMoneyAccountPremiumVaultConfig(getRemoteFeatureFlags()),
+        },
+      ),
     isMfaEnabled: () => readCardImmersveMfaEnabled(getRemoteFeatureFlags()),
   });
 

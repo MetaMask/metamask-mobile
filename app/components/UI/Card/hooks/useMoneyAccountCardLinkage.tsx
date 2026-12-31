@@ -1,4 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { useDispatch, useSelector } from 'react-redux';
@@ -17,7 +24,11 @@ import Routes from '../../../../constants/navigation/Routes';
 import { strings } from '../../../../../locales/i18n';
 import Logger from '../../../../util/Logger';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
-import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
+import {
+  selectMoneyAccountPremiumVaultConfig,
+  selectMoneyAccountVaultConfig,
+} from '../../../../selectors/featureFlagController/moneyAccount';
+import { selectAdmittedMoneyAccountLink } from '../util/selectAdmittedMoneyAccountLink';
 import { getGasFeesSponsoredNetworkEnabled } from '../../../../selectors/featureFlagController/gasFeesSponsored';
 import { selectCardFeatureFlag } from '../../../../selectors/featureFlagController/card';
 import {
@@ -47,6 +58,7 @@ import {
 } from '../../../../core/Engine/controllers/card-controller/utils/moneyAccountCardToken';
 import {
   CardLinkageInProgressError,
+  CardProviderIds,
   type CardProviderId,
 } from '../../../../core/Engine/controllers/card-controller/provider-types';
 import { BAANX_MAX_LIMIT } from '../constants';
@@ -218,6 +230,8 @@ export const useMoneyAccountCardLinkage = ({
 
   const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
   const vaultConfig = useSelector(selectMoneyAccountVaultConfig);
+  const premiumVaultConfig = useSelector(selectMoneyAccountPremiumVaultConfig);
+  const queryClient = useContext(QueryClientContext);
   const isMoneyAccountVisible = useSelector(selectIsMoneyAccountVisible);
   const isCardAuthenticated = useSelector(selectIsCardAuthenticated);
   const isCardVerified = useSelector(selectIsCardVerified);
@@ -749,10 +763,57 @@ export const useMoneyAccountCardLinkage = ({
             is_revoke: isRevoke,
           },
         );
+        const admittedLink =
+          action === 'link'
+            ? await selectAdmittedMoneyAccountLink({
+                address: primaryMoneyAccount.address,
+                queryClient,
+                baseVaultAddress: vaultConfig?.boringVault,
+                premiumVaultAddress: premiumVaultConfig?.boringVault,
+                resolveCardOrangeWork: (
+                  Engine.context.CardController as {
+                    resolveCardOrangeWork?: (request: {
+                      work: string;
+                    }) => Promise<boolean>;
+                  }
+                ).resolveCardOrangeWork?.bind(Engine.context.CardController),
+              })
+            : { kind: 'single' as const };
+        const bothVaultsFunded =
+          admittedLink.kind === 'defer' &&
+          admittedLink.reason === 'both_funded';
+        if (admittedLink.kind === 'defer' && !bothVaultsFunded) {
+          throw new Error('Money Account funding source is ambiguous');
+        }
+        // Immersve cannot choose a vault while both hold money. Reuse the
+        // existing source, and stop when there is none, so this never creates
+        // one. Exodus approves both and puts premium first.
+        if (bothVaultsFunded && activeProviderId === CardProviderIds.Immersve) {
+          await Engine.context.CardController.resolveMoneyAccountFundingSourceId(
+            primaryMoneyAccount.address,
+            { reuseOnly: true },
+          );
+        } else if (
+          bothVaultsFunded &&
+          activeProviderId !== CardProviderIds.Baanx
+        ) {
+          throw new Error('Money Account funding source is ambiguous');
+        }
         await Engine.context.CardController.linkMoneyAccountCard({
           moneyAccountAddress: primaryMoneyAccount.address,
           delegationAmountHuman:
             options?.delegationAmountHuman ?? BAANX_MAX_LIMIT,
+          ...(admittedLink.kind === 'both'
+            ? {
+                approveBothVaults: true,
+                fundedVault: admittedLink.fundedVault,
+              }
+            : bothVaultsFunded && activeProviderId === CardProviderIds.Baanx
+              ? {
+                  approveBothVaults: true,
+                  fundedVault: 'premium',
+                }
+              : {}),
         });
         trackMoneyAccountLinkingEvent(
           MetaMetricsEvents.CARD_MONEY_ACCOUNT_LINKING_COMPLETED,
@@ -832,6 +893,7 @@ export const useMoneyAccountCardLinkage = ({
       }
     },
     [
+      activeProviderId,
       canSubmitDelegation,
       primaryMoneyAccount?.address,
       showErrorToast,
@@ -840,6 +902,9 @@ export const useMoneyAccountCardLinkage = ({
       trackMoneyAccountLinkingEvent,
       isResidencyBlocked,
       isAlreadyDelegated,
+      premiumVaultConfig?.boringVault,
+      queryClient,
+      vaultConfig?.boringVault,
     ],
   );
 

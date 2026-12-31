@@ -44,7 +44,7 @@ describe('planAdmittedMoneyAccountLink', () => {
         baseVaultAddress: STANDARD,
         premiumVaultAddress: PREMIUM,
       }),
-    ).toEqual({ kind: 'defer' });
+    ).toEqual({ kind: 'defer', reason: 'positions_unavailable' });
   });
 
   it('defers when both vaults hold funds', () => {
@@ -57,7 +57,7 @@ describe('planAdmittedMoneyAccountLink', () => {
         baseVaultAddress: STANDARD,
         premiumVaultAddress: PREMIUM,
       }),
-    ).toEqual({ kind: 'defer' });
+    ).toEqual({ kind: 'defer', reason: 'both_funded' });
   });
 
   it('uses the vault that holds the funds', () => {
@@ -510,7 +510,7 @@ describe('resolveAdmittedDualLink', () => {
         baseVaultAddress: STANDARD,
         premiumVaultAddress: PREMIUM,
       }),
-    ).resolves.toEqual({ kind: 'defer' });
+    ).resolves.toEqual({ kind: 'defer', reason: 'positions_unavailable' });
   });
 
   it('plans both vaults only after admission', async () => {

@@ -36,9 +36,13 @@ export interface MoneyAccountAllowanceReading {
   allowance: string;
 }
 
+export type AdmittedMoneyAccountLinkDeferReason =
+  | 'positions_unavailable'
+  | 'both_funded';
+
 export type AdmittedMoneyAccountLinkPlan =
   | { kind: 'single' }
-  | { kind: 'defer' }
+  | { kind: 'defer'; reason: AdmittedMoneyAccountLinkDeferReason }
   | {
       kind: 'both';
       fundedVault: MoneyAccountVault;
@@ -135,7 +139,7 @@ export const planAdmittedMoneyAccountLink = ({
   premiumVaultAddress?: string;
 }): AdmittedMoneyAccountLinkPlan => {
   if (positions === undefined) {
-    return { kind: 'defer' };
+    return { kind: 'defer', reason: 'positions_unavailable' };
   }
   const { inBase, inPremium } = getVaultPresence({
     positions,
@@ -143,7 +147,7 @@ export const planAdmittedMoneyAccountLink = ({
     premiumVaultAddress,
   });
   if (inBase && inPremium) {
-    return { kind: 'defer' };
+    return { kind: 'defer', reason: 'both_funded' };
   }
   if (inPremium) {
     return { kind: 'both', fundedVault: MoneyAccountVault.Premium };
