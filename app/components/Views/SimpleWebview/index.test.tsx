@@ -340,6 +340,64 @@ describe('SimpleWebview', () => {
       expect(dismissWebviewAuthSession).toHaveBeenCalledWith('stale-session');
     });
 
+    it('includes metamask://* in originWhitelist during auth sessions', () => {
+      mockRouteParams({
+        url: AUTH_URL,
+        authSessionId: 'session-1',
+      });
+
+      const { getByTestId } = render(<SimpleWebview />);
+
+      expect(getByTestId('simple-webview').props.originWhitelist).toEqual([
+        'https://*',
+        'http://*',
+        'about:blank',
+        'about:srcdoc',
+        'metamask://*',
+      ]);
+    });
+
+    it('intercepts metamask:// auth redirects and closes the modal', () => {
+      mockRouteParams({
+        url: AUTH_URL,
+        authSessionId: 'session-metamask',
+      });
+      jest.mocked(handleWebviewAuthRedirect).mockReturnValueOnce(true);
+      const { getByTestId } = render(<SimpleWebview />);
+      const redirectUrl = 'metamask://x-oauth-redirect?code=abc&state=xyz';
+
+      const shouldLoad = getByTestId(
+        'simple-webview',
+      ).props.onShouldStartLoadWithRequest({
+        url: redirectUrl,
+      });
+
+      expect(handleWebviewAuthRedirect).toHaveBeenCalledWith(
+        'session-metamask',
+        redirectUrl,
+      );
+      expect(shouldLoad).toBe(false);
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('blocks non-matching metamask:// navigation requests without closing', () => {
+      mockRouteParams({
+        url: AUTH_URL,
+        authSessionId: 'session-metamask-block',
+      });
+      jest.mocked(handleWebviewAuthRedirect).mockReturnValueOnce(false);
+      const { getByTestId } = render(<SimpleWebview />);
+
+      const shouldLoad = getByTestId(
+        'simple-webview',
+      ).props.onShouldStartLoadWithRequest({
+        url: 'metamask://send?value=1',
+      });
+
+      expect(shouldLoad).toBe(false);
+      expect(mockGoBack).not.toHaveBeenCalled();
+    });
+
     it('blocks subsequent loads after closing via header close button', () => {
       mockRouteParams({
         useGlassHeader: true,

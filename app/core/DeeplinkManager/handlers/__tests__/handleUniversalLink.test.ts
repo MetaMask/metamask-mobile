@@ -3027,6 +3027,14 @@ describe('handleUniversalLink', () => {
         link: `https://link.metamask.io/${ACTIONS.X_OAUTH_REDIRECT}?code=test-code&state=test-state`,
         shouldSkip: true,
       },
+      {
+        link: `metamask://${ACTIONS.X_OAUTH_REDIRECT}`,
+        shouldSkip: true,
+      },
+      {
+        link: `metamask://${ACTIONS.X_OAUTH_REDIRECT}?code=test-code&state=test-state`,
+        shouldSkip: true,
+      },
     ];
 
     testLinkCases.forEach((testCase) => {
