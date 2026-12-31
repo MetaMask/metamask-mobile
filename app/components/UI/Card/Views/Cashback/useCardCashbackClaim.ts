@@ -19,9 +19,10 @@ import {
 import type { ClaimVoucherDto } from '../../../../../core/Engine/controllers/rewards-money-controller/types';
 
 /**
- * How long a step before a voucher may hang before this account can claim
- * again. A voucher, once issued, keeps the lock until it expires: it can
- * still be submitted, so another claim must not start.
+ * How long one step before a voucher may hang before this account can claim
+ * again. Each step gets its own limit. A voucher, once issued, keeps the
+ * lock until it expires: it can still be submitted, so another claim must
+ * not start.
  */
 export const CARD_CASHBACK_CLAIM_STEP_TIMEOUT_MS = 10_000;
 
@@ -157,31 +158,79 @@ export function useCardCashbackClaim(onSubmitted?: () => Promise<void>) {
     }
     const lock = lockCardCashbackClaim(moneyAccountAddress);
     let voucherHeld = false;
-    const stepTimer = setTimeout(() => {
+    let stepTimer: ReturnType<typeof setTimeout> | undefined;
+    let rejectStep: ((error: Error) => void) | undefined;
+    const stepExpired = new Promise<never>((_, reject) => {
+      rejectStep = reject;
+    });
+    const abandonStep = () => {
+      if (lock.abandoned) {
+        return;
+      }
       lock.abandoned = true;
       unlockCardCashbackClaim(lock);
-    }, CARD_CASHBACK_CLAIM_STEP_TIMEOUT_MS);
+      rejectStep?.(new Error('CLAIM_ABANDONED'));
+    };
+    const armStep = () => {
+      if (stepTimer) {
+        clearTimeout(stepTimer);
+      }
+      stepTimer = setTimeout(abandonStep, CARD_CASHBACK_CLAIM_STEP_TIMEOUT_MS);
+    };
+    const clearStep = () => {
+      if (stepTimer) {
+        clearTimeout(stepTimer);
+      }
+      stepTimer = undefined;
+    };
+    const runStep = async <T>(step: () => Promise<T>): Promise<T> => {
+      if (lock.abandoned) {
+        throw new Error('CLAIM_ABANDONED');
+      }
+      armStep();
+      try {
+        const value = await step();
+        if (lock.abandoned) {
+          throw new Error('CLAIM_ABANDONED');
+        }
+        return value;
+      } finally {
+        if (!lock.abandoned) {
+          armStep();
+        }
+      }
+    };
+    const timedOut = (): CardCashbackClaimResult => ({
+      status: 'failed',
+      category: 'retry',
+    });
     try {
-      const outcomes = await runEarningsClaim({
+      armStep();
+      const claimRun = runEarningsClaim({
         moneyAccountAddress,
         routes: ['card-cashback'],
         initiateClaim: async (route, body) =>
-          Engine.context.RewardsMoneyController.initiateClaim(route, body),
+          runStep(async () =>
+            Engine.context.RewardsMoneyController.initiateClaim(route, body),
+          ),
         canSignEarningAddress,
-        signMessage: async (message, earningAddress) => {
-          const from = evmAddressFromEarningAddress(earningAddress);
-          if (!from) throw new Error('SIGN_FAILED');
-          const data = ('0x' +
-            Buffer.from(message, 'utf8').toString('hex')) as Hex;
-          try {
-            return await Engine.context.KeyringController.signPersonalMessage({
-              data,
-              from,
-            });
-          } catch {
-            throw new Error('SIGN_FAILED');
-          }
-        },
+        signMessage: async (message, earningAddress) =>
+          runStep(async () => {
+            const from = evmAddressFromEarningAddress(earningAddress);
+            if (!from) throw new Error('SIGN_FAILED');
+            const data = ('0x' +
+              Buffer.from(message, 'utf8').toString('hex')) as Hex;
+            try {
+              return await Engine.context.KeyringController.signPersonalMessage(
+                {
+                  data,
+                  from,
+                },
+              );
+            } catch {
+              throw new Error('SIGN_FAILED');
+            }
+          }),
         getMoneyAccountAddress: () => moneyAccountRef.current?.address,
         submitVoucher: async (
           voucher: ClaimVoucherDto,
@@ -190,22 +239,39 @@ export function useCardCashbackClaim(onSubmitted?: () => Promise<void>) {
           if (lock.abandoned) {
             throw new Error('CLAIM_ABANDONED');
           }
-          clearTimeout(stepTimer);
-          voucherHeld = true;
           const releaseAt = Date.now() + confirmationTimeoutMs(voucher);
+          const submit = async () =>
+            submitClaimVoucher({
+              voucher,
+              vaultConfig,
+              moneyAccountAddress: voucherMoneyAccountAddress,
+            });
+          // A readable expiry bounds the lock, so the on-chain submit is
+          // not cut off at the step limit. An unreadable expiry does not
+          // get that hold: the step limit still applies, and the lock
+          // ends with the attempt.
           if (Number.isFinite(releaseAt)) {
+            clearStep();
+            voucherHeld = true;
             holdCardCashbackClaimUntil(lock, releaseAt);
+            await submit();
+            return;
           }
-          await submitClaimVoucher({
-            voucher,
-            vaultConfig,
-            moneyAccountAddress: voucherMoneyAccountAddress,
-          });
-          unlockCardCashbackClaim(lock);
+          await runStep(submit);
         },
-      });
+      }).then(
+        (value) => value,
+        async (error: unknown) => {
+          if (lock.abandoned) {
+            return [];
+          }
+          throw error;
+        },
+      );
+      const outcomes = await Promise.race([claimRun, stepExpired]);
+      clearStep();
       if (lock.abandoned) {
-        return { status: 'skipped' };
+        return timedOut();
       }
       if (outcomes.some((outcome) => outcome.submitted)) {
         try {
@@ -213,6 +279,8 @@ export function useCardCashbackClaim(onSubmitted?: () => Promise<void>) {
         } catch {
           return { status: 'submitted_stale' };
         }
+        unlockCardCashbackClaim(lock);
+        voucherHeld = false;
         return { status: 'submitted' };
       }
       const reason = outcomes.find((outcome) => outcome.reason)?.reason;
@@ -222,11 +290,11 @@ export function useCardCashbackClaim(onSubmitted?: () => Promise<void>) {
       };
     } catch {
       if (lock.abandoned) {
-        return { status: 'skipped' };
+        return timedOut();
       }
       return { status: 'failed', category: 'retry' };
     } finally {
-      clearTimeout(stepTimer);
+      clearStep();
       if (!voucherHeld) {
         unlockCardCashbackClaim(lock);
       }

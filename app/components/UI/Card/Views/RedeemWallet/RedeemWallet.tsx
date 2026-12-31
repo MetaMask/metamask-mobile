@@ -271,10 +271,16 @@ export const RedeemWalletView: React.FC<RedeemWalletViewProps> = ({
       !!withdrawError &&
       !(withdrawError instanceof CardRedeemWithdrawalInProgressError);
 
-    // A rejected submit while the controller still reports a withdrawal in
-    // flight means a duplicate press was rejected, not that the withdrawal
-    // failed. The controller owns the outcome, so wait for it.
-    if (monitoringStatus === 'monitoring' || isWithdrawing) return;
+    // A withdrawal still in flight has no result yet, so wait. A known
+    // failure is shown immediately: the claim lock can stay held so the
+    // same voucher is not submitted again.
+    const hasKnownFailure = isFailed || submitFailed;
+    if (
+      monitoringStatus === 'monitoring' ||
+      (isWithdrawing && !hasKnownFailure)
+    ) {
+      return;
+    }
 
     if (isSuccess) {
       const successMessage =

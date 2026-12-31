@@ -245,9 +245,15 @@ describe('useCardCashbackClaim', () => {
         return new Promise(() => undefined);
       });
       const { result } = renderHook(() => useCardCashbackClaim());
+      let outcome: CardCashbackClaimResult | undefined;
 
       act(() => {
-        result.current.claim().catch(() => undefined);
+        result.current
+          .claim()
+          .then((value) => {
+            outcome = value;
+          })
+          .catch(() => undefined);
       });
 
       expect(result.current.isClaiming).toBe(true);
@@ -258,6 +264,7 @@ describe('useCardCashbackClaim', () => {
       });
 
       expect(result.current.isClaiming).toBe(false);
+      expect(outcome).toEqual({ status: 'failed', category: 'retry' });
       const voucher = {
         claim_id: 'claim-1',
         from: moneyAccount.address,
@@ -333,6 +340,116 @@ describe('useCardCashbackClaim', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it('gives each step its own time limit', async () => {
+    jest.useFakeTimers();
+    try {
+      givenAccount();
+      const delay = async (ms: number) =>
+        new Promise<void>((resolve) => {
+          setTimeout(resolve, ms);
+        });
+      jest
+        .mocked(Engine.context.RewardsMoneyController.initiateClaim)
+        .mockImplementation(async () => {
+          await delay(6_000);
+          return { kind: 'authorized', body: {} as never };
+        });
+      jest
+        .mocked(Engine.context.KeyringController.signPersonalMessage)
+        .mockImplementation(async () => {
+          await delay(6_000);
+          return '0xsig';
+        });
+      jest.mocked(runEarningsClaim).mockImplementation(async (input) => {
+        await input.initiateClaim('card-cashback', {
+          money_account_address: moneyAccount.address,
+        });
+        await input.signMessage('sign me', `eip155:${moneyAccount.address}`);
+        return [{ route: 'card-cashback', submitted: true, opened: true }];
+      });
+      const { result } = renderHook(() => useCardCashbackClaim());
+      let outcome: CardCashbackClaimResult | undefined;
+
+      await act(async () => {
+        const pending = result.current.claim();
+        await jest.advanceTimersByTimeAsync(6_000);
+        await jest.advanceTimersByTimeAsync(6_000);
+        outcome = await pending;
+      });
+
+      expect(outcome).toEqual({ status: 'submitted' });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('keeps the lock until the balance has refreshed', async () => {
+    givenAccount();
+    let resolveRefresh: () => void = () => undefined;
+    jest
+      .mocked(runEarningsClaim)
+      .mockResolvedValue([
+        { route: 'card-cashback', submitted: true, opened: true },
+      ]);
+    const { result } = renderHook(() =>
+      useCardCashbackClaim(
+        async () =>
+          new Promise<void>((resolve) => {
+            resolveRefresh = resolve;
+          }),
+      ),
+    );
+    let pending: Promise<CardCashbackClaimResult> = Promise.resolve({
+      status: 'skipped',
+    });
+
+    act(() => {
+      pending = result.current.claim();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(result.current.isClaiming).toBe(true);
+
+    await act(async () => {
+      resolveRefresh();
+      await pending;
+    });
+
+    expect(result.current.isClaiming).toBe(false);
+  });
+
+  it('releases the lock when a voucher expiry cannot be read', async () => {
+    givenAccount();
+    const voucher = {
+      claim_id: 'claim-1',
+      from: moneyAccount.address,
+      to: moneyAccount.address,
+      value: '1000000',
+      valid_after: 0,
+      valid_before: Number.NaN,
+      nonce: `0x${'11'.repeat(32)}`,
+      signature: `0x${'22'.repeat(65)}`,
+    };
+    jest
+      .mocked(submitClaimVoucher)
+      .mockRejectedValue(new Error('submit failed'));
+    jest.mocked(runEarningsClaim).mockImplementation(async (input) => {
+      await input.submitVoucher(voucher, moneyAccount.address);
+      return [{ route: 'card-cashback', submitted: true, opened: true }];
+    });
+    const { result } = renderHook(() => useCardCashbackClaim());
+    let outcome: CardCashbackClaimResult | undefined;
+
+    await act(async () => {
+      outcome = await result.current.claim();
+    });
+
+    expect(outcome).toEqual({ status: 'failed', category: 'retry' });
+    expect(result.current.isClaiming).toBe(false);
   });
 
   it('does not start another claim after the screen is opened again', async () => {
