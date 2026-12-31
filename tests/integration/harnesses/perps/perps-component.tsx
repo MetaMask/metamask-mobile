@@ -333,9 +333,13 @@ function createTestStreamManager(
   const accountChannel = {
     ...channelWithInitialValue(account),
     getAggregateMetadata: (): null => null,
+    getLastFreshDeliveryAt: (): number | null => Date.now(),
   } satisfies Pick<
     PerpsStreamManager['account'],
-    'getSnapshot' | 'subscribe' | 'getAggregateMetadata'
+    | 'getSnapshot'
+    | 'subscribe'
+    | 'getAggregateMetadata'
+    | 'getLastFreshDeliveryAt'
   >;
   const oiCaps = channelWithInitialValue<string[]>([]);
   const candleChannel = channelWithInitialValue([]);

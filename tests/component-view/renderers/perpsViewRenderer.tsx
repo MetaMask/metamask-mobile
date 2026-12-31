@@ -665,6 +665,7 @@ export function createTestStreamManager(
     getAggregateMetadata: (): AccountAggregateMetadata | null =>
       streamOverrides?.aggregate ?? null,
     getVenueAccountStates: (): unknown[] => [],
+    getLastFreshDeliveryAt: (): number | null => Date.now(),
   };
   const prices = createPricesChannel(
     streamOverrides?.prices,
