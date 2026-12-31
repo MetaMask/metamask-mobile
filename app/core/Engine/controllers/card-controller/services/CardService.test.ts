@@ -262,6 +262,52 @@ describe('CardService', () => {
       ).rejects.toThrow(CardApiError);
     });
 
+    it('GETs /v1/card/funding and keeps a known asset', async () => {
+      mockRequest.mockResolvedValue({
+        data: { state: 'switching', asset: 'pvmUSD' },
+        status: 200,
+      });
+
+      await expect(createLinksService().getCardFunding('jwt')).resolves.toEqual(
+        { state: 'switching', asset: 'pvmUSD' },
+      );
+      expect(mockRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          url: '/v1/card/funding',
+          method: 'GET',
+          headers: expect.objectContaining({ Authorization: 'Bearer jwt' }),
+        }),
+      );
+    });
+
+    it('POSTs /v1/card/funding/sync', async () => {
+      mockRequest.mockResolvedValue({
+        data: { state: 'in_sync', asset: null },
+        status: 200,
+      });
+
+      await expect(
+        createLinksService().syncCardFunding('jwt'),
+      ).resolves.toEqual({ state: 'in_sync', asset: null });
+      expect(mockRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          url: '/v1/card/funding/sync',
+          method: 'POST',
+        }),
+      );
+    });
+
+    it('rejects a funding body with an unknown state', async () => {
+      mockRequest.mockResolvedValue({
+        data: { state: 'pending' },
+        status: 200,
+      });
+
+      await expect(createLinksService().getCardFunding('jwt')).rejects.toThrow(
+        CardApiError,
+      );
+    });
+
     it('omits the build header when the host has no build number', async () => {
       mockRequest.mockResolvedValue({ data: [], status: 200 });
       const service = new CardService({

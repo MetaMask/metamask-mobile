@@ -148,6 +148,7 @@ import { useIsGlassSurfaceEnabled } from '../../../../hooks/useIsGlassSurfaceEna
 import { selectMoneyBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/moneyBrandRefresh';
 import { useCardArrivalAnimation } from './hooks/useCardArrivalAnimation';
 import { useReduceMotionState } from '../../../Money/hooks/useReduceMotion';
+import { useCardFundingToast } from './hooks/useCardFundingToast';
 import { useCardHomeActions } from './hooks/useCardHomeActions';
 import { useCardHomeAnalytics } from './hooks/useCardHomeAnalytics';
 import { useCardIntercomSupport } from './hooks/useCardIntercomSupport';
@@ -406,7 +407,13 @@ const CardHome = () => {
     canLink: canLinkMoneyAccount,
     startLinkFlow: startMoneyAccountLink,
     isLinking: isMoneyAccountLinkInProgress,
+    openLinkCardSheet,
   } = useMoneyAccountCardLinkage();
+  useCardFundingToast({
+    enabled: isAuthenticated && isFocused,
+    isExodus: activeProviderId === CardProviderIds.Baanx,
+    openLinkCardSheet,
+  });
   const { apyPercent: moneyAccountApyPercent } = useMoneyVaultApy();
   const credit = useCreditBalance();
   const currentCurrency = useSelector(selectCurrentCurrency);

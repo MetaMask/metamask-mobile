@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added a notice on Card home while the card's spending asset is updating
+
 ## [8.24.1]
 
 ### Added

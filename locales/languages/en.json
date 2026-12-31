@@ -13395,6 +13395,7 @@
       },
       "authentication_error": "Your session has expired. Log in again.",
       "onboarding_token_revoked": "We couldn't continue your Card session. Log in again.",
+      "funding_switch_toast": "Updating what your card spends",
       "available_balance": "Available balance",
       "available_balance_info": "Learn what makes up your available balance",
       "action_buttons": {

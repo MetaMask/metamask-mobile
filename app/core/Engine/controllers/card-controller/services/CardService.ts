@@ -10,10 +10,50 @@ import type { CardApiSupportedRegionsResponse } from './card-supported-regions.t
 const DEFAULT_TIMEOUT_MS = 15_000;
 
 const CARD_LINKS_PATH = '/v1/card/links';
+const CARD_FUNDING_PATH = '/v1/card/funding';
 const CARD_ORANGE_ADMISSION_PATH = '/v1/card/orange/admission';
 const BAANX_REGISTRATION_PATH = `${CARD_LINKS_PATH}/baanx/registration`;
 
 export const CARD_LINK_CLIENT_NOT_ALLOWED = 'CARD_LINK_CLIENT_NOT_ALLOWED';
+
+export type CardFundingState =
+  | 'in_sync'
+  | 'switching'
+  | 'failed'
+  | 'needs_action';
+
+export interface CardFundingStatus {
+  state: CardFundingState;
+  asset: 'vmUSD' | 'pvmUSD' | null;
+}
+
+const CARD_FUNDING_STATES = new Set<string>([
+  'in_sync',
+  'switching',
+  'failed',
+  'needs_action',
+]);
+
+const parseCardFunding = (data: unknown): CardFundingStatus => {
+  if (typeof data !== 'object' || data === null) {
+    throw new CardApiError(
+      200,
+      CARD_FUNDING_PATH,
+      'Expected a card funding status',
+    );
+  }
+  const row = data as Record<string, unknown>;
+  if (typeof row.state !== 'string' || !CARD_FUNDING_STATES.has(row.state)) {
+    throw new CardApiError(
+      200,
+      CARD_FUNDING_PATH,
+      'Card funding status is missing a state',
+    );
+  }
+  const asset =
+    row.asset === 'vmUSD' || row.asset === 'pvmUSD' ? row.asset : null;
+  return { state: row.state as CardFundingState, asset };
+};
 
 export function getCardApiErrorBodyCode(error: unknown): string | undefined {
   if (!(error instanceof CardApiError)) return undefined;
@@ -189,6 +229,26 @@ export class CardService {
       body,
       withClientHeaders: true,
     });
+  }
+
+  async getCardFunding(bearerToken: string): Promise<CardFundingStatus> {
+    const data = await this.request<unknown>({
+      path: CARD_FUNDING_PATH,
+      method: 'GET',
+      bearerToken,
+      withClientHeaders: true,
+    });
+    return parseCardFunding(data);
+  }
+
+  async syncCardFunding(bearerToken: string): Promise<CardFundingStatus> {
+    const data = await this.request<unknown>({
+      path: `${CARD_FUNDING_PATH}/sync`,
+      method: 'POST',
+      bearerToken,
+      withClientHeaders: true,
+    });
+    return parseCardFunding(data);
   }
 
   async postBaanxRegistration(bearerToken: string): Promise<string> {
