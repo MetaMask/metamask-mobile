@@ -66,6 +66,7 @@ import {
   TRADE_TRAY_GLASS_RADIUS,
 } from '../../../component-library/components/Navigation/TabBarFloating/TabBarFloating.constants';
 import { getTabBarFloatingBottomPadding } from '../../../component-library/components/Navigation/TabBarFloating/TabBarFloating.utils';
+import { selectBasicFunctionalityEnabled } from '../../../selectors/settings';
 import { selectNativeTabBarEnabled } from '../../../selectors/featureFlagController/nativeTabBar';
 /* eslint-disable import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog. */
 import { useHomeNavBarConfig } from '../Homepage/hooks/useHomeNavBarConfig';
@@ -313,8 +314,15 @@ function TradeWalletActions() {
 
   const canSignTransactions = useSelector(selectCanSignTransactions);
   const isPerpsEnabled = useSelector(selectPerpsEnabledFlag);
+  const isBasicFunctionalityEnabled = useSelector(
+    selectBasicFunctionalityEnabled,
+  );
   // Perps takes seconds to connect, so start while the user is choosing.
-  usePerpsStreamPrewarm(isPerpsEnabled && canSignTransactions);
+  usePerpsStreamPrewarm(
+    isPerpsEnabled &&
+      canSignTransactions &&
+      Boolean(isBasicFunctionalityEnabled),
+  );
   const isPerpsProModeEnabled = useSelector(selectPerpsProModeEnabledFlag);
   const isPredictEnabled = useSelector(selectPredictAvailability);
   const { openPredict } = usePredictEntryActions();

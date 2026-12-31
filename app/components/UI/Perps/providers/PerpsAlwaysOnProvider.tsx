@@ -568,7 +568,8 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
     };
     const syncStreams = () => {
       hasSeenSurface ||= hasOpenedPerpsSurface();
-      if (!hasStartedStreams && shouldRunPerpsStreams()) {
+      const canStart = hasOpenedPerpsSurface() || lastAppState !== 'background';
+      if (!hasStartedStreams && shouldRunPerpsStreams() && canStart) {
         startStreams();
       } else if (
         hasStartedStreams &&
@@ -588,6 +589,10 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
         // iOS drops a disconnect that was requested in the background.
         if (hasReleasedStreams && nextState === 'active') {
           void PerpsConnectionManager.disconnect();
+        }
+        // A prewarm that became possible in the background starts now.
+        if (nextState === 'active') {
+          syncStreams();
         }
         return;
       }

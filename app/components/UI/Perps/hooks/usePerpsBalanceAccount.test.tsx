@@ -231,6 +231,17 @@ describe('usePerpsBalanceAccount', () => {
     expect(result.current.aggregate).toBeNull();
   });
 
+  it('keeps a multi-venue read partial when only one venue answered', async () => {
+    provider = 'aggregated';
+    mockIsInitialized = true;
+
+    const { result } = renderBalance();
+
+    await waitFor(() =>
+      expect(result.current.aggregate?.status).toBe('partial'),
+    );
+  });
+
   it('keeps the venue coverage a multi-venue read reports', async () => {
     mockIsInitialized = true;
     provider = 'aggregated';

@@ -454,6 +454,25 @@ describe('PerpsAlwaysOnProvider', () => {
       },
     );
 
+    it('waits for the foreground when it becomes possible in the background', () => {
+      mockUseNetworkTier.mockReturnValue('SLOW_CELLULAR');
+      const view = renderRoot();
+      const closeMenu = openMenu();
+      act(() => mockAppStateListener?.('background'));
+
+      mockUseNetworkTier.mockReturnValue('WIFI');
+      view.rerender(
+        <PerpsAlwaysOnProvider>
+          <Text>child</Text>
+        </PerpsAlwaysOnProvider>,
+      );
+      expect(mockResumeFromForeground).not.toHaveBeenCalled();
+
+      act(() => mockAppStateListener?.('active'));
+      expect(mockResumeFromForeground).toHaveBeenCalledTimes(1);
+      closeMenu();
+    });
+
     it('hands over to Perps without a disconnect or a second connect', async () => {
       renderRoot();
 

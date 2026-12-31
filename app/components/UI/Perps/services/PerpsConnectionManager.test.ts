@@ -947,6 +947,49 @@ describe('PerpsConnectionManager', () => {
       expect(mockPerpsController.disconnect).toHaveBeenCalledTimes(1);
     });
 
+    it('closes the controller when a released connect outlives its timeout', async () => {
+      jest.useFakeTimers();
+      let finishPing: () => void = () => undefined;
+      mockPerpsController.getActiveProvider.mockReturnValueOnce({
+        ping: jest.fn(
+          async () =>
+            new Promise<void>((resolve) => {
+              finishPing = resolve;
+            }),
+        ),
+      });
+      const connecting = PerpsConnectionManager.connect({
+        suppressError: true,
+      });
+      await PerpsConnectionManager.disconnect();
+      await jest.advanceTimersByTimeAsync(
+        PERPS_CONSTANTS.ConnectionAttemptTimeoutMs,
+      );
+      finishPing();
+      await connecting;
+      jest.useRealTimers();
+
+      expect(mockPerpsController.disconnect).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not reconnect when released during the teardown', async () => {
+      await PerpsConnectionManager.connect();
+      mockPerpsController.init.mockClear();
+      let finishDisconnect: () => void = () => undefined;
+      mockPerpsController.disconnect.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishDisconnect = resolve;
+        }),
+      );
+
+      const ensuring = PerpsConnectionManager.ensureConnected();
+      await PerpsConnectionManager.disconnect();
+      finishDisconnect();
+      await ensuring;
+
+      expect(mockPerpsController.init).not.toHaveBeenCalled();
+    });
+
     it('honors a disconnect requested during an account switch reconnect', async () => {
       await PerpsConnectionManager.connect();
       let finishInit: () => void = () => undefined;
@@ -967,6 +1010,26 @@ describe('PerpsConnectionManager', () => {
       expect(PerpsConnectionManager.getConnectionState().isInGracePeriod).toBe(
         true,
       );
+    });
+
+    it('closes the controller when a released reconnect fails', async () => {
+      await PerpsConnectionManager.connect();
+      let failInit: (error: Error) => void = () => undefined;
+      mockPerpsController.init.mockReturnValueOnce(
+        new Promise<void>((_resolve, reject) => {
+          failInit = reject;
+        }),
+      );
+      const reconnecting = PerpsConnectionManager.reconnectWithNewContext();
+      await jest
+        .requireActual<typeof import('timers/promises')>('timers/promises')
+        .setImmediate();
+      await PerpsConnectionManager.disconnect();
+      mockPerpsController.disconnect.mockClear();
+      failInit(new Error('offline'));
+
+      await expect(reconnecting).rejects.toThrow('offline');
+      expect(mockPerpsController.disconnect).toHaveBeenCalledTimes(1);
     });
 
     it('stays connected when a new reference arrives before the connect settles', async () => {

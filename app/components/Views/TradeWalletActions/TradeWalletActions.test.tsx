@@ -1236,12 +1236,13 @@ describe('TradeWalletActions', () => {
   });
 
   it.each([
-    { isPerpsEnabled: true, canSign: true, prewarms: true },
-    { isPerpsEnabled: false, canSign: true, prewarms: false },
-    { isPerpsEnabled: true, canSign: false, prewarms: false },
+    { isPerpsEnabled: true, canSign: true, basic: true, prewarms: true },
+    { isPerpsEnabled: false, canSign: true, basic: true, prewarms: false },
+    { isPerpsEnabled: true, canSign: false, basic: true, prewarms: false },
+    { isPerpsEnabled: true, canSign: true, basic: false, prewarms: false },
   ])(
     'runs the Perps streams while open only when Perps can be picked: %p',
-    ({ isPerpsEnabled, canSign, prewarms }) => {
+    ({ isPerpsEnabled, canSign, basic, prewarms }) => {
       jest.mocked(selectPerpsEnabledFlag).mockReturnValue(isPerpsEnabled);
       jest.mocked(selectCanSignTransactions).mockReturnValue(canSign);
       startPerpsSurfaceSession();
@@ -1250,7 +1251,12 @@ describe('TradeWalletActions', () => {
       const { unmount } = renderScreen(
         TradeWalletActions,
         { name: 'TradeWalletActions' },
-        { state: mockInitialState },
+        {
+          state: {
+            ...mockInitialState,
+            settings: { basicFunctionalityEnabled: basic },
+          },
+        },
       );
       expect(shouldRunPerpsStreams()).toBe(prewarms);
 

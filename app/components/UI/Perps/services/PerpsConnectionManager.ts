@@ -1322,13 +1322,6 @@ class PerpsConnectionManagerClass {
         // Clear connection timeout on error
         this.clearConnectionTimeout();
 
-        if (this.connectionRefCount <= 0) {
-          // Released while connecting, so no retry will clean this up.
-          await Engine.context.PerpsController.disconnect().catch(
-            () => undefined,
-          );
-        }
-
         traceData = {
           success: false,
           error: ensureError(error, 'PerpsConnectionManager.connect').message,
@@ -1357,8 +1350,8 @@ class PerpsConnectionManagerClass {
           this.initializationTraceId = null;
         }
         if (this.initPromise === initPromise) {
+          await this.disconnectIfUnreferenced();
           this.initPromise = null;
-          this.disconnectIfUnreferenced();
         }
       }
     })();
@@ -1448,8 +1441,8 @@ class PerpsConnectionManagerClass {
       await reconnectPromise;
     } finally {
       if (this.pendingReconnectPromise === reconnectPromise) {
+        await this.disconnectIfUnreferenced();
         this.pendingReconnectPromise = null;
-        this.disconnectIfUnreferenced();
       }
     }
   }
@@ -1862,7 +1855,12 @@ class PerpsConnectionManagerClass {
         this.advanceConnectionGeneration();
         this.setInitializedMarketContextKey(null);
       }
+      const hadReference = this.connectionRefCount > 0;
       await this.performActualDisconnection({ force: true, preserveCaches });
+      // Released during the teardown: there is nobody left to reconnect for.
+      if (hadReference && this.connectionRefCount <= 0) {
+        return;
+      }
     }
 
     // Reset refCount so connect() brings it to exactly 1.
@@ -1890,12 +1888,14 @@ class PerpsConnectionManagerClass {
    * Honors a disconnect that arrived while a connect or reconnect was running,
    * when there was nothing to tear down yet.
    */
-  private disconnectIfUnreferenced(): void {
-    if (
-      this.connectionRefCount <= 0 &&
-      this.isConnected &&
-      !this.isInGracePeriod
-    ) {
+  private async disconnectIfUnreferenced(): Promise<void> {
+    if (this.connectionRefCount > 0) {
+      return;
+    }
+    if (!this.isConnected) {
+      // It failed or timed out, and no retry will clean up the controller.
+      await Engine.context.PerpsController.disconnect().catch(() => undefined);
+    } else if (!this.isInGracePeriod) {
       this.scheduleGracePeriodDisconnection();
     }
   }

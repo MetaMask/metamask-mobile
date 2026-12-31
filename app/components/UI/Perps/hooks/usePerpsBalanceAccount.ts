@@ -103,12 +103,15 @@ export function usePerpsBalanceAccount({
     };
   }
 
+  // Multi-venue mode answers without coverage details when only one venue loaded.
+  const isSingleVenue =
+    provider === 'hyperliquid' ||
+    (data.isFromConfiguredProvider && provider !== 'aggregated');
   return {
     account: data.account,
     aggregate:
-      data.isFromConfiguredProvider || provider === 'hyperliquid'
-        ? (data.account.aggregate ?? null)
-        : HYPERLIQUID_ONLY_AGGREGATE,
+      data.account.aggregate ??
+      (isSingleVenue ? null : HYPERLIQUID_ONLY_AGGREGATE),
     isInitialLoading: false,
     isLive: false,
     hasError: false,
