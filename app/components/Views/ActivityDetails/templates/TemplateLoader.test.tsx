@@ -424,6 +424,11 @@ const smartAccountUpgradeItem: ActivityListItem = {
   },
 } as ActivityListItem;
 
+jest.mock('../../../UI/Perps/selectors/featureFlags', () => ({
+  ...jest.requireActual('../../../UI/Perps/selectors/featureFlags'),
+  selectPerpsEnabledFlag: () => true,
+}));
+
 describe('TemplateLoader', () => {
   beforeEach(() => {
     jest.clearAllMocks();

@@ -130,6 +130,12 @@ jest.mock('../../../../UI/SocialFeed/hooks/useOpenSocialSupport', () => ({
   useOpenSocialSupport: () => mockOpenSupport,
 }));
 
+const mockSelectPerpsEnabledFlag = jest.fn(() => true);
+jest.mock('../../../../UI/Perps/selectors/featureFlags', () => ({
+  ...jest.requireActual('../../../../UI/Perps/selectors/featureFlags'),
+  selectPerpsEnabledFlag: () => mockSelectPerpsEnabledFlag(),
+}));
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const renderScreen = (Screen: React.ComponentType) =>
@@ -671,6 +677,17 @@ describe('ProHubDetail screens', () => {
       expect(rowValue(id, 'left')).toHaveTextContent('$400.00');
       expect(rowValue(id, 'used')).toHaveTextContent('$600.00 / $1,000.00');
       expect(progressOf(id).props.accessibilityValue.now).toBe(60);
+    });
+
+    it('keeps the Perps earnings but hides the button when Perps is disabled', () => {
+      mockSelectPerpsEnabledFlag.mockReturnValueOnce(false);
+      renderScreen(PerpsEarnings);
+      const id = ProHubDetailTestIds.PERPS_EARNINGS;
+
+      expect(rowValue(id, 'left')).toHaveTextContent('$400.00');
+      expect(
+        screen.queryByTestId(ProHubDetailTestIds.CTA_BUTTON(id)),
+      ).toBeNull();
     });
 
     it('shows the Perps empty offer copy when nothing is saved', () => {

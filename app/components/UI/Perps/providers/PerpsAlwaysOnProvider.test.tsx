@@ -303,6 +303,31 @@ describe('PerpsAlwaysOnProvider', () => {
     });
   });
 
+  it('opens no connection with Basic functionality off and a local flag of true', () => {
+    const originalFlag = process.env.MM_PERPS_ENABLED;
+    process.env.MM_PERPS_ENABLED = 'true';
+    const { selectPerpsEnabledFlag: actualSelectPerpsEnabledFlag } =
+      jest.requireActual('../selectors/featureFlags');
+    mockUseSelector.mockImplementation((selector) =>
+      selector === selectPerpsEnabledFlag
+        ? actualSelectPerpsEnabledFlag({
+            settings: { basicFunctionalityEnabled: false },
+            engine: { backgroundState: {} },
+          })
+        : undefined,
+    );
+
+    render(
+      <PerpsAlwaysOnProvider>
+        <Text>child</Text>
+      </PerpsAlwaysOnProvider>,
+    );
+    process.env.MM_PERPS_ENABLED = originalFlag;
+
+    expect(mockResumeFromForeground).not.toHaveBeenCalled();
+    expect(mockStartMarketDataPreload).not.toHaveBeenCalled();
+  });
+
   it('starts market data preload on mount when perps is enabled', () => {
     render(
       <PerpsAlwaysOnProvider>

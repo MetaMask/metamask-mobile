@@ -229,7 +229,11 @@ export const PositionCardBody: React.FC<PositionCardBodyProps> = ({
     ];
 
     const showCopyTradeButton =
-      showCopyTrade && mode === 'open' && isCopyTradeable(item);
+      showCopyTrade &&
+      mode === 'open' &&
+      isCopyTradeable(item) &&
+      // No perp handler means the Perps kill switch is off.
+      (item.variant !== 'perpsOpen' || Boolean(onCopyTrade));
 
     return (
       <PositionCardShell

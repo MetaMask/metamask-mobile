@@ -5,6 +5,7 @@ import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { selectBridgeLimitOrderTabEnabledFlag } from '../../../../../selectors/bridge/featureFlags';
+import { selectPerpsEnabledFlag } from '../../../../UI/Perps/selectors/featureFlags';
 import {
   createNavigationDetails,
   useParams,
@@ -55,6 +56,8 @@ const ActivityTypeFilterSheet: React.FC = () => {
     selectBridgeLimitOrderTabEnabledFlag,
   );
 
+  const isPerpsEnabled = useSelector(selectPerpsEnabledFlag);
+
   const handleGoBack = useCallback(() => {
     if (navigation.canGoBack()) {
       navigation.goBack();
@@ -64,7 +67,10 @@ const ActivityTypeFilterSheet: React.FC = () => {
   return (
     <FilterOptionSheet
       title={strings('activity_view.type_filter.title')}
-      options={getSelectableActivityTypeFilters(isLimitOrdersEnabled)}
+      options={getSelectableActivityTypeFilters({
+        isLimitOrdersEnabled,
+        isPerpsEnabled,
+      })}
       selected={selected}
       getLabel={(filter) => strings(ACTIVITY_TYPE_FILTER_LABEL_KEY[filter])}
       onSelect={onSelect}

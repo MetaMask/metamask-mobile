@@ -17,6 +17,12 @@ jest.mock('../../../hooks/activity/useTransactionDetails');
 jest.mock('../../../hooks/useConfirmNavigation');
 jest.mock('../../../hooks/useTokenAmount');
 
+const mockSelectPerpsEnabledFlag = jest.fn(() => true);
+jest.mock('../../../../../UI/Perps/selectors/featureFlags', () => ({
+  ...jest.requireActual('../../../../../UI/Perps/selectors/featureFlags'),
+  selectPerpsEnabledFlag: () => mockSelectPerpsEnabledFlag(),
+}));
+
 const FIAT_MOCK = '123.45';
 
 const TRANSACTION_META_MOCK = {
@@ -35,6 +41,7 @@ describe('TransactionDetailsRetry', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+    mockSelectPerpsEnabledFlag.mockReturnValue(true);
 
     useTransactionDetailsMock.mockReturnValue({
       transactionMeta: TRANSACTION_META_MOCK,
@@ -55,6 +62,16 @@ describe('TransactionDetailsRetry', () => {
     expect(
       getByText(strings('transaction_details.label.retry_button')),
     ).toBeDefined();
+  });
+
+  it('does not render when Perps is disabled', () => {
+    mockSelectPerpsEnabledFlag.mockReturnValue(false);
+
+    const { queryByText } = render();
+
+    expect(
+      queryByText(strings('transaction_details.label.retry_button')),
+    ).toBeNull();
   });
 
   it('does not render if transaction is not a perps deposit', () => {

@@ -127,7 +127,10 @@ describe('activityKindMatchesTypeFilter', () => {
 
 describe('getSelectableActivityTypeFilters', () => {
   it('offers Limit orders right after Buy/Sell when limit orders are enabled', () => {
-    const filters = getSelectableActivityTypeFilters(true);
+    const filters = getSelectableActivityTypeFilters({
+      isLimitOrdersEnabled: true,
+      isPerpsEnabled: true,
+    });
 
     expect(filters).toEqual(ACTIVITY_TYPE_FILTER_ORDER);
     expect(filters.indexOf(ActivityTypeFilter.LimitOrders)).toBe(
@@ -136,13 +139,31 @@ describe('getSelectableActivityTypeFilters', () => {
   });
 
   it('drops only Limit orders when limit orders are disabled', () => {
-    expect(getSelectableActivityTypeFilters(false)).toEqual([
+    expect(
+      getSelectableActivityTypeFilters({
+        isLimitOrdersEnabled: false,
+        isPerpsEnabled: true,
+      }),
+    ).toEqual([
       ActivityTypeFilter.Transactions,
       ActivityTypeFilter.BuySell,
       ActivityTypeFilter.Perps,
       ActivityTypeFilter.Predictions,
       ActivityTypeFilter.MetamaskCard,
     ]);
+  });
+
+  it('drops only Perps when Perps is disabled', () => {
+    expect(
+      getSelectableActivityTypeFilters({
+        isLimitOrdersEnabled: true,
+        isPerpsEnabled: false,
+      }),
+    ).toEqual(
+      ACTIVITY_TYPE_FILTER_ORDER.filter(
+        (filter) => filter !== ActivityTypeFilter.Perps,
+      ),
+    );
   });
 });
 

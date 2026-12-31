@@ -59,6 +59,7 @@ import {
   type ActivityScreenParams,
 } from './types';
 import { useNetworkFilterOptions } from './hooks/useNetworkFilterOptions';
+import { selectPerpsEnabledFlag } from '../../UI/Perps/selectors/featureFlags';
 import { selectBridgeLimitOrderFeatureFlags } from '../../../selectors/bridge/featureFlags';
 import {
   navigateWithDetails,
@@ -111,9 +112,15 @@ const ActivityScreen = () => {
     initialPerpsFilter: initialPerpsFilterParam,
     entryPoint,
   } = params;
-  const [typeFilter, setTypeFilter] = useState<ActivityTypeFilter>(() =>
+  const [selectedTypeFilter, setTypeFilter] = useState<ActivityTypeFilter>(() =>
     resolveInitialActivityTypeFilter(params),
   );
+  const isPerpsEnabled = useSelector(selectPerpsEnabledFlag);
+  // Redirects can still ask for Perps while its kill switch is off.
+  const typeFilter =
+    !isPerpsEnabled && selectedTypeFilter === ActivityTypeFilter.Perps
+      ? ActivityTypeFilter.Transactions
+      : selectedTypeFilter;
   const [networkFilter, setNetworkFilter] = useState<CaipChainId[] | null>(
     null,
   );

@@ -10,6 +10,7 @@ import {
   createMobileClientConfig,
 } from '../../../../components/UI/Perps/adapters/mobileInfrastructure';
 import { MOBILE_PRO_LAYOUT_DEFAULTS } from '../../../../components/UI/Perps/constants/perpsConfig';
+import { selectBasicFunctionalityEnabled } from '../../../../selectors/settings';
 
 /**
  * Initialize the PerpsController.
@@ -21,7 +22,7 @@ export const perpsControllerInit: MessengerClientInitFunction<
   PerpsController,
   PerpsControllerMessenger
 > = (request) => {
-  const { controllerMessenger, persistedState } = request;
+  const { controllerMessenger, getState, persistedState } = request;
 
   const defaultState = getDefaultPerpsControllerState();
   const baseState = persistedState.PerpsController ?? {
@@ -43,6 +44,9 @@ export const perpsControllerInit: MessengerClientInitFunction<
     state: perpsControllerState,
     infrastructure: createMobileInfrastructure(),
     clientConfig: createMobileClientConfig(),
+    // The eligibility check calls the geolocation API. Engine starts it when
+    // Basic functionality is turned back on.
+    deferEligibilityCheck: !selectBasicFunctionalityEnabled(getState()),
   });
 
   // Apply E2E mocks if configured via bridge

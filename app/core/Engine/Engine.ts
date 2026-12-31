@@ -901,7 +901,11 @@ export class Engine {
         remoteFeatureFlagController
           .updateRemoteFeatureFlags()
           .catch((error) => Logger.log('Feature flags update failed: ', error));
+        this.context.PerpsController.startEligibilityMonitoring();
       } else {
+        // Stop first: clearing the flags below triggers an eligibility refresh,
+        // which calls the geolocation API.
+        this.context.PerpsController.stopEligibilityMonitoring();
         remoteFeatureFlagController.disable();
         clearRemoteFeatureFlags();
       }

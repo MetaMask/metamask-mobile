@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useNavigation } from '@react-navigation/native';
+import { useSelector } from 'react-redux';
 import {
   useSafeAreaFrame,
   useSafeAreaInsets,
@@ -31,6 +32,7 @@ import Routes from '../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { useParams } from '../../../../util/navigation/navUtils';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
+import { selectPerpsEnabledFlag } from '../../../UI/Perps/selectors/featureFlags';
 import { useIsCopyTradeAllowed } from '../../../UI/SocialFeed/hooks/useIsCopyTradeAllowed';
 import type { TokenPrice } from '../../../hooks/useTokenHistoricalPrices';
 import { toAssetId } from '../../../UI/Bridge/hooks/useAssetMetadata/utils';
@@ -158,6 +160,7 @@ const PositionDetailsSheet = () => {
   // price fetch and the line draw.
   const networkTier = useNetworkTier();
   const copyTradeAllowed = useIsCopyTradeAllowed();
+  const isPerpsEnabled = useSelector(selectPerpsEnabledFlag);
   const isNetworkAvailable = networkTier !== 'NONE';
 
   // The caller's flag describes its snapshot; a newer copy carries its own.
@@ -794,8 +797,9 @@ const PositionDetailsSheet = () => {
 
   // A perp the viewer holds offers Modify and Close. Otherwise Copy trade is
   // for another trader's open position, and every other position offers a
-  // fresh Long, Short, Buy, or Sell in the same market.
-  const footer = data.isPerp ? (
+  // fresh Long, Short, Buy, or Sell in the same market. A perp offers nothing
+  // while the Perps kill switch is off.
+  const perpsFooter = isPerpsEnabled ? (
     <PerpsHoldingFooter
       perpTradeSymbol={data.perpTradeSymbol}
       isClosed={data.isClosed}
@@ -808,6 +812,9 @@ const PositionDetailsSheet = () => {
       onModifyPosition={handleModifyPosition}
       onClosePosition={handleClosePosition}
     />
+  ) : null;
+  const footer = data.isPerp ? (
+    perpsFooter
   ) : (
     <PositionSheetFooter
       isPerp={false}
@@ -891,7 +898,9 @@ const PositionDetailsSheet = () => {
                 changePercent={headerChange}
                 changeCaption={headerCaption}
                 position={position}
-                onPressAsset={handleOpenAsset}
+                onPressAsset={
+                  data.isPerp && !isPerpsEnabled ? undefined : handleOpenAsset
+                }
               />
               <PositionSheetChartControls
                 period={data.chartPeriod}

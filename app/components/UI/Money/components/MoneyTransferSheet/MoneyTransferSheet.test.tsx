@@ -135,9 +135,16 @@ jest.mock('@metamask/design-system-react-native', () => {
   };
 });
 
+const mockSelectPerpsEnabledFlag = jest.fn(() => true);
+jest.mock('../../../Perps/selectors/featureFlags', () => ({
+  ...jest.requireActual('../../../Perps/selectors/featureFlags'),
+  selectPerpsEnabledFlag: () => mockSelectPerpsEnabledFlag(),
+}));
+
 describe('MoneyTransferSheet', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSelectPerpsEnabledFlag.mockReturnValue(true);
     global.alert = jest.fn();
     mockUseMoneyAccountBalance.mockReturnValue({
       liquidMusd: undefined,
@@ -448,6 +455,20 @@ describe('MoneyTransferSheet', () => {
       initiatePerpsDeposit: mockInitiatePerpsDeposit,
     });
     (selectPerpsEligibility as unknown as jest.Mock).mockReturnValue(false);
+
+    const { queryByTestId } = renderWithProvider(<MoneyTransferSheet />);
+
+    expect(
+      queryByTestId(MoneyTransferSheetTestIds.PERPS_ACCOUNT_OPTION),
+    ).toBeNull();
+  });
+
+  it('hides the "Perps account" option when Perps is disabled', () => {
+    (useMoneyPerpsDeposit as jest.Mock).mockReturnValue({
+      isEnabled: true,
+      initiatePerpsDeposit: mockInitiatePerpsDeposit,
+    });
+    mockSelectPerpsEnabledFlag.mockReturnValue(false);
 
     const { queryByTestId } = renderWithProvider(<MoneyTransferSheet />);
 

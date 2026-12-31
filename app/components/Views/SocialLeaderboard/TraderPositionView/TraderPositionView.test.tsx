@@ -391,6 +391,12 @@ const makePerpAdapterBars = () =>
     volume: 10,
   }));
 
+const mockSelectPerpsEnabledFlag = jest.fn(() => true);
+jest.mock('../../../UI/Perps/selectors/featureFlags', () => ({
+  ...jest.requireActual('../../../UI/Perps/selectors/featureFlags'),
+  selectPerpsEnabledFlag: () => mockSelectPerpsEnabledFlag(),
+}));
+
 describe('TraderPositionView', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -434,6 +440,7 @@ describe('TraderPositionView', () => {
       isLoading: false,
     });
     mockSelectSocialLeaderboardPerpsEnabled.mockReturnValue(true);
+    mockSelectPerpsEnabledFlag.mockReturnValue(true);
     mockCreateSocialOgImage.mockReset();
     mockCreateSocialOgImage.mockResolvedValue(
       'https://social.test/api/v1/og-images/card.png?v=1',
@@ -951,6 +958,22 @@ describe('TraderPositionView', () => {
       expect(
         screen.queryByTestId(TraderPositionViewSelectorsIDs.BUY_BUTTON),
       ).not.toBeOnTheScreen();
+    });
+
+    it('hides Trade and keeps the history view when Perps is disabled', () => {
+      mockSelectPerpsEnabledFlag.mockReturnValue(false);
+
+      renderWithProvider(<TraderPositionView />, { state: mockState });
+
+      expect(
+        screen.queryByTestId(TraderPositionViewSelectorsIDs.TRADE_BUTTON),
+      ).toBeNull();
+      expect(
+        screen.queryByTestId(TraderPositionViewSelectorsIDs.BUY_BUTTON),
+      ).toBeNull();
+      expect(
+        screen.getByTestId(TraderPositionViewSelectorsIDs.TOKEN_INFO_ROW),
+      ).toBeOnTheScreen();
     });
 
     it('hides Trade for a flagged perp position and keeps the history view', () => {

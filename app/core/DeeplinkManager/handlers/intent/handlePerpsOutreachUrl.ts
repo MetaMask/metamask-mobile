@@ -1,6 +1,8 @@
 import Routes from '../../../../constants/navigation/Routes';
 import NavigationService from '../../../NavigationService';
 import DevLogger from '../../../SDKConnect/utils/DevLogger';
+import ReduxService from '../../../redux';
+import { selectPerpsEnabledFlag } from '../../../../components/UI/Perps/selectors/featureFlags';
 import type { DeeplinkIntent } from '../../types/DeeplinkIntent';
 import { executeDeeplinkIntent } from '../../utils/executeDeeplinkIntent';
 
@@ -16,16 +18,25 @@ import { executeDeeplinkIntent } from '../../utils/executeDeeplinkIntent';
  * the tap can be retargeted server-side without a mobile release; today it
  * always resolves to the outreach details modal registered under
  * `Routes.PERPS.MODALS.OUTREACH_DETAILS`.
+ *
+ * With the Perps kill switch off that modal is not registered, so the link
+ * opens wallet home.
  */
-export const createPerpsOutreachDeeplinkIntent = (): DeeplinkIntent => ({
-  target: {
-    type: 'main-stack',
-    routeName: Routes.PERPS.MODALS.ROOT,
-    params: {
-      screen: Routes.PERPS.MODALS.OUTREACH_DETAILS,
+export const createPerpsOutreachDeeplinkIntent = (): DeeplinkIntent => {
+  if (!selectPerpsEnabledFlag(ReduxService.store.getState())) {
+    return { target: { type: 'home-tab', routeName: Routes.WALLET.HOME } };
+  }
+
+  return {
+    target: {
+      type: 'main-stack',
+      routeName: Routes.PERPS.MODALS.ROOT,
+      params: {
+        screen: Routes.PERPS.MODALS.OUTREACH_DETAILS,
+      },
     },
-  },
-});
+  };
+};
 
 export const handlePerpsOutreachUrl = async () => {
   DevLogger.log(

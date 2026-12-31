@@ -580,6 +580,23 @@ describe('Perps Feature Flag Selectors', () => {
         const result = selectPerpsEnabledFlag(stateWithUndefinedController);
         expect(result).toBe(false);
       });
+
+      it.each([
+        { basicFunctionalityEnabled: true, expected: true },
+        { basicFunctionalityEnabled: false, expected: false },
+      ])(
+        'returns $expected with a local flag of true when basicFunctionalityEnabled is $basicFunctionalityEnabled',
+        ({ basicFunctionalityEnabled, expected }) => {
+          process.env.MM_PERPS_ENABLED = 'true';
+
+          const result = selectPerpsEnabledFlag({
+            ...mockedEmptyFlagsState,
+            settings: { basicFunctionalityEnabled },
+          });
+
+          expect(result).toBe(expected);
+        },
+      );
     });
   });
 

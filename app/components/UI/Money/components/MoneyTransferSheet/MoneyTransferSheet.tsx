@@ -19,6 +19,7 @@ import { useMoneyAccountWithdrawal } from '../../hooks/useMoneyAccount';
 import useMoneyAccountBalance from '../../hooks/useMoneyAccountBalance';
 import { useMoneyPerpsDeposit } from '../../../../Views/confirmations/hooks/pay/useMoneyPerpsDeposit';
 import { useMoneyPredictDeposit } from '../../../../Views/confirmations/hooks/pay/useMoneyPredictDeposit';
+import { selectPerpsEnabledFlag } from '../../../Perps/selectors/featureFlags';
 import { selectPerpsEligibility } from '../../../Perps/selectors/perpsController';
 import {
   usePredictLegacyDeposit,
@@ -53,6 +54,7 @@ const MoneyTransferSheetContent = () => {
     useMoneyPerpsDeposit();
   const { isEnabled: isPredictEnabled, initiatePredictDeposit } =
     useMoneyPredictDeposit();
+  const isPerpsTradingEnabled = useSelector(selectPerpsEnabledFlag);
   const isPerpsEligible = useSelector(selectPerpsEligibility);
   const isPredictEligible = usePredictLegacyDepositEligibility();
   // The Predictions account transfer is the legacy Polymarket deposit. It is
@@ -217,7 +219,7 @@ const MoneyTransferSheetContent = () => {
       onPress: handleBetweenAccounts,
       testID: MoneyTransferSheetTestIds.BETWEEN_ACCOUNTS_OPTION,
     },
-    ...(isPerpsEligible
+    ...(isPerpsTradingEnabled && isPerpsEligible
       ? [
           {
             label: strings('money.transfer_sheet.perps_account'),

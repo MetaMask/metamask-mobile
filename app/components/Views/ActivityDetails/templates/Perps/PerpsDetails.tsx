@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo } from 'react';
 import { useNavigation } from '@react-navigation/native';
+import { useSelector } from 'react-redux';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import BigNumber from 'bignumber.js';
 import {
@@ -22,6 +23,7 @@ import {
   type PerpsMarketData,
 } from '@metamask/perps-controller';
 import { strings } from '../../../../../../locales/i18n';
+import { selectPerpsEnabledFlag } from '../../../../UI/Perps/selectors/featureFlags';
 import { formatFundingPayment } from '../../../../UI/Perps/utils/formatUtils';
 import Routes from '../../../../../constants/navigation/Routes';
 import { useNavigateToPerpsHome } from '../../../../UI/Perps/utils/perpsModeSwitch';
@@ -430,6 +432,29 @@ function usePerpsDepositTimelineConfig(item: PerpsActivityListItem) {
   };
 }
 
+/** Hidden while the Perps kill switch is off: there is no Perps to open. */
+function PerpsFundsCta({
+  item,
+  isDeposit,
+}: {
+  item: PerpsActivityListItem;
+  isDeposit: boolean;
+}) {
+  const isPerpsEnabled = useSelector(selectPerpsEnabledFlag);
+  const openPerpsHome = useNavigateToPerpsHome();
+
+  if (!isPerpsEnabled) {
+    return null;
+  }
+
+  return (
+    <ActivityDetailsDoItAgainButton
+      label={getPerpsFundsCtaLabel(item.status, isDeposit)}
+      onPress={openPerpsHome}
+    />
+  );
+}
+
 function FundsDetails({
   item,
   transaction,
@@ -438,7 +463,6 @@ function FundsDetails({
   transaction: PerpsTransaction;
 }) {
   const depositWithdrawal = transaction.depositWithdrawal;
-  const openPerpsHome = useNavigateToPerpsHome();
   // Provider-backed rows carry no `metamaskPay`; it is resolved from the local
   // transaction behind this row's hash.
   const pay = useActivityPayFiat(item);
@@ -486,12 +510,7 @@ function FundsDetails({
           }
         />
       }
-      footer={
-        <ActivityDetailsDoItAgainButton
-          label={getPerpsFundsCtaLabel(item.status, isDeposit)}
-          onPress={openPerpsHome}
-        />
-      }
+      footer={<PerpsFundsCta item={item} isDeposit={isDeposit} />}
     />
   );
 }
@@ -503,7 +522,6 @@ function FundsDetails({
  * from the local row, so both entry points land on the same screen.
  */
 function LocalFundsDetails({ item }: { item: PerpsActivityListItem }) {
-  const openPerpsHome = useNavigateToPerpsHome();
   const pay = useActivityPayFiat(item);
   const { depositRoute, destinationNetwork } =
     usePerpsDepositTimelineConfig(item);
@@ -542,12 +560,7 @@ function LocalFundsDetails({ item }: { item: PerpsActivityListItem }) {
           }
         />
       }
-      footer={
-        <ActivityDetailsDoItAgainButton
-          label={getPerpsFundsCtaLabel(item.status, isDeposit)}
-          onPress={openPerpsHome}
-        />
-      }
+      footer={<PerpsFundsCta item={item} isDeposit={isDeposit} />}
     />
   );
 }

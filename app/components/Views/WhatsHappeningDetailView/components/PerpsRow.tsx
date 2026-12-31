@@ -28,7 +28,7 @@ interface PerpsRowProps {
  * A single row for a perps asset in the expanded What's Happening card.
  * Shows logo, name, optional verified badge (for assets that also have caip19),
  * live price/change when `hlPerpsMarket` is set, and a Trade button only when a
- * perps market symbol exists.
+ * perps market symbol exists and Perps is enabled.
  */
 const PerpsRow: React.FC<PerpsRowProps> = ({
   asset,
@@ -37,7 +37,7 @@ const PerpsRow: React.FC<PerpsRowProps> = ({
   source,
   perpsPriceBySymbol,
 }) => {
-  const { handleTrade } = useTradeNavigation(asset);
+  const { handleTrade, canTrade } = useTradeNavigation(asset);
   const { trackEvent, createEventBuilder } = useAnalytics();
 
   const perpsMarketSymbol = asset.hlPerpsMarket?.[0];
@@ -91,15 +91,13 @@ const PerpsRow: React.FC<PerpsRowProps> = ({
   return (
     <AssetRow
       asset={asset}
-      actionLabel={perpsMarketSymbol ? strings('bottom_nav.trade') : undefined}
+      actionLabel={canTrade ? strings('bottom_nav.trade') : undefined}
       accessibilityLabel={
-        perpsMarketSymbol
-          ? `${strings('bottom_nav.trade')} ${asset.symbol}`
-          : undefined
+        canTrade ? `${strings('bottom_nav.trade')} ${asset.symbol}` : undefined
       }
-      onAction={perpsMarketSymbol ? handleTradeWithTracking : undefined}
+      onAction={canTrade ? handleTradeWithTracking : undefined}
       secondaryLine={secondaryLine}
-      isPriceLoading={Boolean(perpsMarketSymbol) && !hasFinitePrice}
+      isPriceLoading={canTrade && !hasFinitePrice}
     />
   );
 };

@@ -41,12 +41,19 @@ jest.mock('../../Perps/components/PerpsBottomSheetTooltip', () => {
   };
 });
 
+const mockSelectPerpsEnabledFlag = jest.fn(() => true);
+jest.mock('../../Perps/selectors/featureFlags', () => ({
+  ...jest.requireActual('../../Perps/selectors/featureFlags'),
+  selectPerpsEnabledFlag: () => mockSelectPerpsEnabledFlag(),
+}));
+
 const position = { symbol: 'ETH', size: '1' } as Position;
 
 describe('useOpenPerpsOrder', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockSelectPerpsEligibility.mockReturnValue(true);
+    mockSelectPerpsEnabledFlag.mockReturnValue(true);
   });
 
   it('opens the order redirect in the Perps modal stack', () => {
@@ -120,5 +127,17 @@ describe('useOpenPerpsOrder', () => {
     expect(
       screen.getByTestId(SOCIAL_FEED_COPY_TRADE_GEO_BLOCK_TEST_ID),
     ).toBeOnTheScreen();
+  });
+
+  it('does nothing when Perps is disabled', () => {
+    mockSelectPerpsEnabledFlag.mockReturnValue(false);
+    const { result } = renderHook(() => useOpenPerpsOrder());
+
+    act(() => {
+      result.current.openPerpsOrder({ direction: 'long', asset: 'ETH' });
+    });
+
+    expect(mockGate).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 });

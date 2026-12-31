@@ -1,29 +1,32 @@
 import { useCallback } from 'react';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
+import { useSelector } from 'react-redux';
 import {
   PERPS_EVENT_VALUE,
   type PerpsMarketData,
 } from '@metamask/perps-controller';
 import type { RelatedAsset } from '@metamask/ai-controllers';
+import { selectPerpsEnabledFlag } from '../../../UI/Perps/selectors/featureFlags';
 import type { PerpsNavigationParamList } from '../../../UI/Perps/types/navigation';
 import Routes from '../../../../constants/navigation/Routes';
 
 interface UseTradeNavigationResult {
   /** Navigate to the Perps market details view. No-op when `canTrade` is false. */
   handleTrade: () => void;
-  /** True when the asset has at least one `hlPerpsMarket` entry. */
+  /** True when Perps is enabled and the asset has an `hlPerpsMarket` entry. */
   canTrade: boolean;
 }
 
 /**
  * Provides a stable `handleTrade` callback and a `canTrade` flag for an asset.
  * `handleTrade` is always a valid function — it is a no-op when the asset has
- * no `hlPerpsMarket` entry. Use `canTrade` to decide whether to show a Trade
+ * no `hlPerpsMarket` entry or Perps is disabled. Use `canTrade` to decide whether to show a Trade
  * button at all.
  */
 const useTradeNavigation = (asset: RelatedAsset): UseTradeNavigationResult => {
   const navigation = useNavigation<NavigationProp<PerpsNavigationParamList>>();
-  const hlPerpsMarket = asset.hlPerpsMarket?.[0];
+  const isPerpsEnabled = useSelector(selectPerpsEnabledFlag);
+  const hlPerpsMarket = isPerpsEnabled ? asset.hlPerpsMarket?.[0] : undefined;
 
   const handleTrade = useCallback(() => {
     if (!hlPerpsMarket) return;

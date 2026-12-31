@@ -82,6 +82,7 @@ import {
   CandlePeriodBottomSheet,
   getCandlePeriodLabel,
 } from '../../../UI/Charts/CandlePeriodSelector';
+import { selectPerpsEnabledFlag } from '../../../UI/Perps/selectors/featureFlags';
 import { PerpsStreamProvider } from '../../../UI/Perps/providers/PerpsStreamManager';
 import TraderPositionPnLCard from './components/TraderPositionPnLCard';
 import TraderTradesSection, {
@@ -175,6 +176,7 @@ const TraderPositionView = () => {
   const { track } = useSocialLeaderboardAnalytics();
   const { trackInteraction: trackSocialPost } = useSocialAnalytics();
   const isPerpsEnabled = useSelector(selectSocialLeaderboardPerpsEnabled);
+  const isPerpsTradingEnabled = useSelector(selectPerpsEnabledFlag);
   const hasSocialV1Access = useSelector(selectSocialLeaderboardEnabled);
   const onBlocked = useTrackSocialActionBlocked(
     SocialEvent.Screen.TRADER_POSITION,
@@ -851,9 +853,10 @@ const TraderPositionView = () => {
     },
   );
 
-  // Flagged positions stay on the history screen with Buy and Trade hidden.
+  // Flagged positions stay on the history screen with Buy and Trade hidden. So
+  // do perps while the Perps kill switch is off.
   let copyTradeAction: ReactNode;
-  if (isFlaggedPosition) {
+  if (isFlaggedPosition || (isPerp && !isPerpsTradingEnabled)) {
     copyTradeAction = null;
   } else if (isPerp && displayPosition) {
     copyTradeAction = (

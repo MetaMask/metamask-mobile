@@ -9,6 +9,7 @@ import Routes from '../../../../constants/navigation/Routes';
 import { selectSelectedInternalAccountAddress } from '../../../../selectors/accountsController';
 import { useComplianceGate } from '../../Compliance';
 import PerpsBottomSheetTooltip from '../../Perps/components/PerpsBottomSheetTooltip';
+import { selectPerpsEnabledFlag } from '../../Perps/selectors/featureFlags';
 import { selectPerpsEligibility } from '../../Perps/selectors/perpsController';
 import type { PerpsModalsNavigationParamList } from '../../Perps/types/navigation';
 import ModalSafeAreaProvider from '../../../../component-library/components-temp/ModalSafeAreaProvider';
@@ -71,6 +72,7 @@ export interface UseOpenPerpsOrderResult {
  * Inside the gate, an ineligible region gets the geo block; otherwise the
  * perps order redirect in the transparent Perps modal stack brings the
  * websocket up and opens the trade bottom sheet over the current page.
+ * Does nothing while the Perps kill switch is off; callers hide their trigger.
  */
 export const useOpenPerpsOrder = ({
   runNavigation,
@@ -80,6 +82,7 @@ export const useOpenPerpsOrder = ({
   const surface = useSocialFeedSurface();
   const orderSource =
     source ?? socialFeedSurfaceOrderSource(surface.location) ?? 'trader_feed';
+  const isPerpsEnabled = useSelector(selectPerpsEnabledFlag);
   const isEligible = useSelector(selectPerpsEligibility);
   const selectedAddress = useSelector(selectSelectedInternalAccountAddress);
   const { gate } = useComplianceGate(selectedAddress ?? '');
@@ -89,6 +92,9 @@ export const useOpenPerpsOrder = ({
   // than on top of a Perps screen.
   const openPerpsModal = useCallback<OpenPerpsModal>(
     (screen, params) => {
+      if (!isPerpsEnabled) {
+        return;
+      }
       const open = (): Promise<void> => {
         if (!isEligible) {
           setIsGeoBlockVisible(true);
@@ -110,7 +116,7 @@ export const useOpenPerpsOrder = ({
       };
       gate(open).catch(() => undefined);
     },
-    [gate, isEligible, navigation, runNavigation],
+    [gate, isEligible, isPerpsEnabled, navigation, runNavigation],
   );
 
   // After submit we stay here; the same Perps toasts report the order.

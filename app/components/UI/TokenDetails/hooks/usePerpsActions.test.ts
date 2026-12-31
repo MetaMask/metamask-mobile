@@ -23,9 +23,21 @@ const mockUseNavigation = jest.mocked(useNavigation);
 const mockUsePerpsMarketForAsset = jest.mocked(usePerpsMarketForAsset);
 const mockUseIsPerpsProModeActive = jest.mocked(useIsPerpsProModeActive);
 
+const mockSelectPerpsEnabledFlag = jest.fn(() => true);
+jest.mock('../../Perps/selectors/featureFlags', () => ({
+  ...jest.requireActual('../../Perps/selectors/featureFlags'),
+  selectPerpsEnabledFlag: () => mockSelectPerpsEnabledFlag(),
+}));
+
+jest.mock('react-redux', () => ({
+  ...jest.requireActual('react-redux'),
+  useSelector: (selector: () => unknown) => selector(),
+}));
+
 describe('usePerpsActions', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSelectPerpsEnabledFlag.mockReturnValue(true);
     mockUseIsPerpsProModeActive.mockReturnValue(false);
     mockUseNavigation.mockReturnValue({ navigate: mockNavigate } as never);
   });
@@ -299,6 +311,36 @@ describe('usePerpsActions', () => {
         'AAPL',
         false,
       );
+    });
+  });
+
+  it('skips the market lookup and offers no action when Perps is disabled', () => {
+    mockSelectPerpsEnabledFlag.mockReturnValue(false);
+    // A market found before the kill switch was turned off.
+    mockUsePerpsMarketForAsset.mockReturnValue({
+      hasPerpsMarket: true,
+      marketData: {
+        symbol: 'ETH',
+        name: 'ETH',
+        maxLeverage: '50x',
+        price: '',
+        change24h: '',
+        change24hPercent: '',
+        volume: '',
+      },
+      isLoading: true,
+      error: null,
+    });
+
+    const { result } = renderHook(() => usePerpsActions({ symbol: 'ETH' }));
+
+    expect(mockUsePerpsMarketForAsset).toHaveBeenCalledWith(null, false);
+    expect(result.current).toEqual({
+      hasPerpsMarket: false,
+      marketData: null,
+      isLoading: false,
+      error: null,
+      handlePerpsAction: undefined,
     });
   });
 });

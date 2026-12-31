@@ -35,7 +35,15 @@ jest.mock('../../../../../util/navigation/navUtils', () => ({
 const mockIsLimitOrdersEnabled = jest.fn(() => true);
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
-  useSelector: () => mockIsLimitOrdersEnabled(),
+  useSelector: (selector: () => unknown) => selector(),
+}));
+jest.mock('../../../../../selectors/bridge/featureFlags', () => ({
+  selectBridgeLimitOrderTabEnabledFlag: () => mockIsLimitOrdersEnabled(),
+}));
+const mockSelectPerpsEnabledFlag = jest.fn(() => true);
+jest.mock('../../../../UI/Perps/selectors/featureFlags', () => ({
+  ...jest.requireActual('../../../../UI/Perps/selectors/featureFlags'),
+  selectPerpsEnabledFlag: () => mockSelectPerpsEnabledFlag(),
 }));
 
 const mockFilterOptionSheet = jest.fn();
@@ -54,6 +62,7 @@ describe('ActivityTypeFilterSheet', () => {
     mockOnSelect.mockClear();
     mockCanGoBack.mockReturnValue(true);
     mockIsLimitOrdersEnabled.mockReturnValue(true);
+    mockSelectPerpsEnabledFlag.mockReturnValue(true);
   });
 
   const lastProps = () =>
@@ -93,6 +102,18 @@ describe('ActivityTypeFilterSheet', () => {
     expect(options).toEqual(
       ACTIVITY_TYPE_FILTER_ORDER.filter(
         (filter) => filter !== ActivityTypeFilter.LimitOrders,
+      ),
+    );
+  });
+
+  it('omits the Perps option when Perps is disabled', () => {
+    mockSelectPerpsEnabledFlag.mockReturnValue(false);
+
+    render(<ActivityTypeFilterSheet />);
+
+    expect(lastProps().options).toEqual(
+      ACTIVITY_TYPE_FILTER_ORDER.filter(
+        (filter) => filter !== ActivityTypeFilter.Perps,
       ),
     );
   });

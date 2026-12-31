@@ -82,6 +82,7 @@ describe('perps controller init', () => {
     // Mock getState to return proper Redux state structure for feature flags
     // Using Partial since we only need RemoteFeatureFlagController for this test
     initRequestMock.getState.mockReturnValue({
+      settings: { basicFunctionalityEnabled: true },
       engine: {
         backgroundState: {
           RemoteFeatureFlagController: {
@@ -102,6 +103,25 @@ describe('perps controller init', () => {
       PerpsController,
     );
   });
+
+  it.each([
+    { basicFunctionalityEnabled: true, deferEligibilityCheck: false },
+    { basicFunctionalityEnabled: false, deferEligibilityCheck: true },
+  ])(
+    'passes deferEligibilityCheck $deferEligibilityCheck when basicFunctionalityEnabled is $basicFunctionalityEnabled',
+    ({ basicFunctionalityEnabled, deferEligibilityCheck }) => {
+      initRequestMock.getState.mockReturnValue({
+        ...initRequestMock.getState(),
+        settings: { basicFunctionalityEnabled },
+      });
+
+      perpsControllerInit(initRequestMock);
+
+      expect(perpsControllerClassMock).toHaveBeenCalledWith(
+        expect.objectContaining({ deferEligibilityCheck }),
+      );
+    },
+  );
 
   it('controller state should be default state with the mobile pro-layout defaults when no initial state is passed in', () => {
     const defaultPerpsControllerState = jest
