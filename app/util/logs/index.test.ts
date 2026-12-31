@@ -864,7 +864,7 @@ describe('logs :: generateStateLogs', () => {
     });
 
     const setControllerMetadata = (
-      controllerName: 'QrSyncController' | 'CardController',
+      controllerName: 'QrSyncController' | 'CardController' | 'PerpsController',
       metadata: Record<string, ReturnType<typeof stateLogsMetadata>>,
     ) => {
       Reflect.set(Engine.context, controllerName, { metadata });
@@ -882,9 +882,39 @@ describe('logs :: generateStateLogs', () => {
     afterEach(() => {
       Reflect.deleteProperty(Engine.context, 'QrSyncController');
       Reflect.deleteProperty(Engine.context, 'CardController');
+      Reflect.deleteProperty(Engine.context, 'PerpsController');
       Reflect.deleteProperty(Engine.context, 'AuthenticationController');
       Reflect.deleteProperty(Engine.context, 'AssetsController');
     });
+
+    it.each([
+      ['accountState', { totalBalance: 'sensitive-value' }],
+      [
+        'perpsBalances',
+        { 'sensitive-value': { totalBalance: 'sensitive-value' } },
+      ],
+      [
+        'withdrawalRequests',
+        [{ accountAddress: 'sensitive-value', txHash: 'sensitive-value' }],
+      ],
+      [
+        'depositRequests',
+        [{ accountAddress: 'sensitive-value', txHash: 'sensitive-value' }],
+      ],
+      ['perpsAccess', { address: 'sensitive-value' }],
+    ])(
+      'omits PerpsController %s even when metadata includes it in state logs',
+      (key, value) => {
+        setControllerMetadata('PerpsController', {
+          [key]: stateLogsMetadata(true),
+        });
+
+        const logs = generateParsedLogs({ PerpsController: { [key]: value } });
+
+        expect(logs).not.toHaveProperty(['PerpsController', key]);
+        expect(JSON.stringify(logs)).not.toContain('sensitive-value');
+      },
+    );
 
     it('drops fields marked false and applies sanitizer functions', () => {
       setControllerMetadata('QrSyncController', {
