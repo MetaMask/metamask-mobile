@@ -856,9 +856,16 @@ const CardHome = () => {
       if (!isDelegated) return false;
 
       // The other vault token of this Money Account goes with it.
+      // A missing address is not a match: two assets with no wallet are
+      // different accounts.
+      const primaryWalletAddress = primary?.walletAddress;
+      const assetWalletAddress = asset.walletAddress;
       const isSameMoneyAccount =
-        asset.walletAddress?.toLowerCase() ===
-          primary?.walletAddress?.toLowerCase() && isMoneyAsset(asset);
+        !!primaryWalletAddress &&
+        !!assetWalletAddress &&
+        assetWalletAddress.toLowerCase() ===
+          primaryWalletAddress.toLowerCase() &&
+        isMoneyAsset(asset);
       if (isSameMoneyAccount) return false;
 
       return (
