@@ -723,6 +723,8 @@ const Routes = {
     CANCEL_MEMBERSHIP: 'ProHubCancelMembership',
     /** Withdraw from contract flow — 14-day withdrawal statement and confirmation. */
     WITHDRAW_FROM_CONTRACT: 'ProHubWithdrawFromContract',
+    /** Receipt of a withdrawal, opened from the Pro Hub refund banner. */
+    WITHDRAWAL_RECEIPT: 'ProHubWithdrawalReceipt',
     /** Lifetime membership value — total earned across all benefits. */
     MEMBERSHIP_VALUE: 'ProHubMembershipValue',
     /** Earnings from the Money balance. */

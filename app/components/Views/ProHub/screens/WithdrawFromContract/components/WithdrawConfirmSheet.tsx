@@ -16,12 +16,17 @@ import { WithdrawFromContractTestIds } from '../WithdrawFromContract.testIds';
 
 export interface WithdrawConfirmSheetProps {
   refundAmount: string;
+  /** Shown above the buttons, for example when the amount changed. */
+  errorMessage?: string | null;
+  isSubmitting?: boolean;
   onConfirm: () => void;
   onKeepOrange: () => void;
 }
 
 const WithdrawConfirmSheet = ({
   refundAmount,
+  errorMessage = null,
+  isSubmitting = false,
   onConfirm,
   onKeepOrange,
 }: WithdrawConfirmSheetProps) => (
@@ -72,12 +77,26 @@ const WithdrawConfirmSheet = ({
         </Box>
       </Box>
 
+      {errorMessage ? (
+        <Text
+          variant={TextVariant.BodySm}
+          color={TextColor.ErrorDefault}
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          testID={WithdrawFromContractTestIds.ERROR_MESSAGE}
+        >
+          {errorMessage}
+        </Text>
+      ) : null}
+
       <Box className="gap-3">
         <Button
           variant={ButtonVariant.Primary}
           size={ButtonSize.Lg}
           isFullWidth
           onPress={onConfirm}
+          isDisabled={isSubmitting}
+          isLoading={isSubmitting}
           testID={WithdrawFromContractTestIds.CONFIRM_WITHDRAWAL_BUTTON}
         >
           {strings('pro_hub.withdraw_from_contract.confirm_withdrawal')}
@@ -87,6 +106,7 @@ const WithdrawConfirmSheet = ({
           size={ButtonSize.Lg}
           isFullWidth
           onPress={onKeepOrange}
+          isDisabled={isSubmitting}
           testID={WithdrawFromContractTestIds.KEEP_ORANGE_BUTTON}
         >
           {strings('pro_hub.withdraw_from_contract.keep_orange')}

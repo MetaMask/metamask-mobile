@@ -121,7 +121,7 @@ jest.mock('../../core/Engine', () => ({
       init: jest.fn(),
     },
     AccountsController: {
-      updateAccounts: jest.fn(),
+      ensureReady: jest.fn(),
     },
     ApprovalController: {
       clearRequests: jest.fn(),

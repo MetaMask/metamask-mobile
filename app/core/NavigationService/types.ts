@@ -1128,6 +1128,7 @@ export type RootStackParamList = {
     | undefined;
   ProHubCancelMembership: undefined;
   ProHubWithdrawFromContract: undefined;
+  ProHubWithdrawalReceipt: undefined;
   ProHubMembershipValue: undefined;
   ProHubMoneyEarnings: undefined;
   ProHubCardEarnings: undefined;
