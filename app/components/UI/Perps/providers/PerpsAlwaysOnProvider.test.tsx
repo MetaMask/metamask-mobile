@@ -465,6 +465,31 @@ describe('PerpsAlwaysOnProvider', () => {
       expect(mockDisconnect).toHaveBeenCalledTimes(1);
     });
 
+    it('disconnects a slow connect after Perps is disabled', async () => {
+      let finishConnect: () => void = () => undefined;
+      mockResumeFromForeground.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishConnect = resolve;
+        }),
+      );
+      const view = renderRoot();
+      const closeMenu = openMenu();
+
+      mockUseSelector.mockImplementation((selector) =>
+        selector === selectPerpsEnabledFlag ? false : undefined,
+      );
+      view.rerender(
+        <PerpsAlwaysOnProvider>
+          <Text>child</Text>
+        </PerpsAlwaysOnProvider>,
+      );
+      expect(mockDisconnect).not.toHaveBeenCalled();
+
+      await act(async () => finishConnect());
+      expect(mockDisconnect).toHaveBeenCalledTimes(1);
+      closeMenu();
+    });
+
     it('stays connected when the menu reopens before that connect settles', async () => {
       let finishConnect: () => void = () => undefined;
       mockResumeFromForeground.mockReturnValueOnce(

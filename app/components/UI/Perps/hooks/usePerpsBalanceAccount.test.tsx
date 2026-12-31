@@ -58,6 +58,7 @@ const renderBalance = (enabled = true, client = createClient()) =>
   });
 
 describe('usePerpsBalanceAccount', () => {
+  const frozenNow = Date.now;
   let provider: string;
 
   beforeEach(() => {
@@ -76,6 +77,10 @@ describe('usePerpsBalanceAccount', () => {
       isInitialLoading: true,
     });
     mockGetAccountState.mockResolvedValue(accountWith('42'));
+  });
+
+  afterEach(() => {
+    Date.now = frozenNow;
   });
 
   it('reads the balance once over REST while the streams are closed', async () => {
@@ -162,7 +167,6 @@ describe('usePerpsBalanceAccount', () => {
 
   it('ignores a read that finishes after fresh stream data', async () => {
     // The Jest setup freezes Date.now, so this test moves its own clock.
-    const frozenNow = Date.now;
     let now = 1000;
     Date.now = () => now;
     let finishRead: (account: AccountState) => void = () => undefined;
@@ -195,7 +199,6 @@ describe('usePerpsBalanceAccount', () => {
       isLive: true,
     });
     closeSurface();
-    Date.now = frozenNow;
   });
 
   it('marks the Hyperliquid-only read as partial for other provider modes', async () => {
@@ -206,6 +209,20 @@ describe('usePerpsBalanceAccount', () => {
     await waitFor(() =>
       expect(result.current.aggregate?.status).toBe('partial'),
     );
+  });
+
+  it('keeps the venue coverage a multi-venue read reports', async () => {
+    provider = 'aggregated';
+    const aggregate: AccountState['aggregate'] = {
+      status: 'complete',
+      availableProviders: ['hyperliquid', 'lighter'],
+      unavailableProviders: [],
+    };
+    mockGetAccountState.mockResolvedValue({ ...accountWith('42'), aggregate });
+
+    const { result } = renderBalance();
+
+    await waitFor(() => expect(result.current.aggregate).toEqual(aggregate));
   });
 
   it('reports a failed read instead of loading forever', async () => {

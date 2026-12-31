@@ -2265,6 +2265,18 @@ describe('PerpsConnectionManager', () => {
       ).not.toHaveBeenCalled();
     });
 
+    it('replaces a backgrounded timer when asked to disconnect again while active', async () => {
+      armGracePeriodWhileAppIs('background');
+      AppState.currentState = 'active';
+
+      await PerpsConnectionManager.disconnect();
+      jest.advanceTimersByTime(PERPS_CONSTANTS.ConnectionGracePeriodMs);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(mockPerpsController.disconnect).toHaveBeenCalledTimes(1);
+    });
+
     it('still disconnects when the grace period was armed while the app is active', async () => {
       // In-app reference-count drop: the timer runs on schedule, so the normal
       // grace-period disconnection must be preserved.

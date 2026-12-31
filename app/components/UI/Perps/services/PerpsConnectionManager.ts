@@ -133,6 +133,7 @@ class PerpsConnectionManagerClass {
   private previousHip3Version: number = 0;
   private gracePeriodTimer: number | null = null;
   private isInGracePeriod = false;
+  private isGracePeriodInert = false;
   private pendingReconnectPromise: Promise<void> | null = null;
   private pendingReconnectRequest: PendingReconnectRequest | null = null;
   private connectionTimeoutRef: ReturnType<typeof setTimeout> | null = null;
@@ -866,6 +867,7 @@ class PerpsConnectionManagerClass {
       `PerpsConnectionManager: Starting grace period for ${PERPS_CONSTANTS.ConnectionGracePeriodMs}ms`,
     );
     this.isInGracePeriod = true;
+    this.isGracePeriodInert = false;
 
     if (Device.isIos()) {
       // iOS: Start background timer, schedule with setTimeout, then stop immediately
@@ -904,6 +906,7 @@ class PerpsConnectionManagerClass {
       // is deliberate: distinguishing it would need an elapsed-time threshold,
       // which is exactly what left a 20-25s blind band in an earlier revision.
       const armedWhileBackgrounded = AppState.currentState !== 'active';
+      this.isGracePeriodInert = armedWhileBackgrounded;
       BackgroundTimer.start();
       this.gracePeriodTimer = setTimeout(() => {
         if (armedWhileBackgrounded) {
@@ -1880,8 +1883,11 @@ class PerpsConnectionManagerClass {
     if (this.connectionRefCount <= 0) {
       this.connectionRefCount = 0; // Ensure it doesn't go negative
 
-      // If we're already in grace period, no need to restart it
-      if (this.isInGracePeriod) {
+      // If we're already in grace period, no need to restart it, unless its
+      // timer was armed in the iOS background and will not disconnect.
+      const canReplaceInertTimer =
+        this.isGracePeriodInert && AppState.currentState === 'active';
+      if (this.isInGracePeriod && !canReplaceInertTimer) {
         DevLogger.log(
           'PerpsConnectionManager: Already in grace period, keeping existing timer',
         );

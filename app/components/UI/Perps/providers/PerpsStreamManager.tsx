@@ -66,6 +66,7 @@ import {
   isPriceRowFrom,
 } from './priceRowSource';
 import { getPreloadedData } from '../hooks/stream/hasCachedPerpsData';
+import { hasOpenedPerpsSurface } from '../services/PerpsSurfaceActivation';
 import { InternalAccount } from '@metamask/keyring-internal-api';
 import { TERMINAL_GLOBAL_SNAPSHOT_DATA_SOURCE } from '../constants/terminalApi';
 import {
@@ -278,7 +279,8 @@ abstract class StreamChannel<T> {
   // attribute an already-present value to the instant it was delivered rather
   // than to when the caller happened to look.
   protected lastDeliveredAt: number | null = null;
-  // Same, for provider data only. Survives cache clears, so a caller holding a
+  // Same, for provider data only. Survives cache clears once a Perps surface has
+  // opened, so a caller holding a
   // value read elsewhere can tell whether the stream has since superseded it.
   private lastFreshDeliveryAt: number | null = null;
   protected deliveryRevision = 0;
@@ -889,6 +891,10 @@ abstract class StreamChannel<T> {
     this.cacheAccountAddress = null;
     this.wsConnectionStartTime = null;
     this.lastDeliveredAt = null;
+    // A prewarm that never led to Perps must not make its data look current.
+    if (!hasOpenedPerpsSurface()) {
+      this.lastFreshDeliveryAt = null;
+    }
 
     // Clear the cache
     this.cache.clear();

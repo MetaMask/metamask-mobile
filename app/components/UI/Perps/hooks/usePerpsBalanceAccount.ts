@@ -16,7 +16,7 @@ import { useHasOpenedPerpsSurface } from './usePerpsSurface';
 
 const CLOSED_STREAM_BALANCE_STALE_MS = 60_000;
 
-/** The standalone read covers Hyperliquid only. */
+/** Without an initialized provider, the standalone read covers Hyperliquid only. */
 const HYPERLIQUID_ONLY_AGGREGATE: AccountAggregateMetadata = {
   status: 'partial',
   availableProviders: ['hyperliquid'],
@@ -92,7 +92,10 @@ export function usePerpsBalanceAccount({
 
   return {
     account: data.account,
-    aggregate: provider === 'hyperliquid' ? null : HYPERLIQUID_ONLY_AGGREGATE,
+    // Present when a prewarmed multi-venue provider answered the read.
+    aggregate:
+      data.account.aggregate ??
+      (provider === 'hyperliquid' ? null : HYPERLIQUID_ONLY_AGGREGATE),
     isInitialLoading: false,
     isLive: false,
     hasError: false,

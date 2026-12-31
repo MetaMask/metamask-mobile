@@ -1,4 +1,8 @@
 import React from 'react';
+import {
+  openPerpsSurface,
+  startPerpsSurfaceSession,
+} from '../services/PerpsSurfaceActivation';
 import { render, waitFor, act } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import {
@@ -437,15 +441,30 @@ describe('PerpsStreamManager', () => {
     });
   });
 
-  it('does not count the disk cache as a fresh account delivery', () => {
+  it('counts only provider data as a fresh account delivery', () => {
     const { account } = testStreamManager;
+    startPerpsSurfaceSession();
 
     account.publish(null, 'cache');
     expect(account.getLastFreshDeliveryAt()).toBeNull();
 
     account.publish(null, 'fresh');
+    expect(account.getLastFreshDeliveryAt()).toEqual(expect.any(Number));
+  });
+
+  it('forgets a fresh delivery on clear only before Perps is opened', () => {
+    const { account } = testStreamManager;
+    startPerpsSurfaceSession();
+
+    account.publish(null, 'fresh');
+    account.clearCache();
+    expect(account.getLastFreshDeliveryAt()).toBeNull();
+
+    const closeSurface = openPerpsSurface();
+    account.publish(null, 'fresh');
     account.clearCache();
     expect(account.getLastFreshDeliveryAt()).toEqual(expect.any(Number));
+    closeSurface();
   });
 
   describe('price symbols added after the subscription opened', () => {

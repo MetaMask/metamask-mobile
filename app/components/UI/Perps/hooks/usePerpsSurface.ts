@@ -1,4 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { useNetworkTier } from '../../../../hooks/useNetworkTier';
+import { getHardwareTier } from '../../../../util/deviceCapability';
 import {
   hasOpenedPerpsSurface,
   openPerpsSurface,
@@ -6,6 +8,7 @@ import {
   shouldRunPerpsStreams,
   subscribeToPerpsSurface,
 } from '../services/PerpsSurfaceActivation';
+import { getPerpsPrewarmPolicy } from '../utils/perpsPrewarmPolicy';
 
 /**
  * Declares the calling component a Perps surface, which starts the Perps
@@ -24,10 +27,19 @@ export const usePerpsSurface = (isShown = true): void => {
 
 /**
  * Runs the Perps streams while the calling component is mounted, for UI that
- * leads to Perps but does not show it.
+ * leads to Perps but does not show it. Does nothing on networks too slow to
+ * fetch ahead of need.
  */
 export const usePerpsStreamPrewarm = (isEnabled: boolean): void => {
-  useEffect(() => (isEnabled ? prewarmPerpsStreams() : undefined), [isEnabled]);
+  const { canPreloadMarketData } = getPerpsPrewarmPolicy({
+    networkTier: useNetworkTier(),
+    hardwareTier: getHardwareTier(),
+  });
+  const shouldPrewarm = isEnabled && canPreloadMarketData;
+  useEffect(
+    () => (shouldPrewarm ? prewarmPerpsStreams() : undefined),
+    [shouldPrewarm],
+  );
 };
 
 /** Whether the streams should run, for a surface or a prewarm. */
