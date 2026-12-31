@@ -16,6 +16,10 @@ import {
   RewardsMoneyDataServiceGetEarningsSummaryAction,
   RewardsMoneyDataServiceGetCardEarningsSummaryAction,
   RewardsMoneyDataServiceGetEarningsLedgerAction,
+  RewardsMoneyDataServiceGetCardSummaryAction,
+  RewardsMoneyDataServiceGetCardLedgerAction,
+  RewardsMoneyDataServiceGetCardClaimHistoryAction,
+  RewardsMoneyDataServiceGetCardClaimAction,
   RewardsMoneyDataServiceGetClaimHistoryAction,
   RewardsMoneyDataServiceGetCommissionsAction,
   RewardsMoneyDataServiceGetClaimByIdAction,
@@ -48,6 +52,10 @@ type AllowedActions =
   | RewardsMoneyDataServiceGetEarningsSummaryAction
   | RewardsMoneyDataServiceGetCardEarningsSummaryAction
   | RewardsMoneyDataServiceGetEarningsLedgerAction
+  | RewardsMoneyDataServiceGetCardSummaryAction
+  | RewardsMoneyDataServiceGetCardLedgerAction
+  | RewardsMoneyDataServiceGetCardClaimHistoryAction
+  | RewardsMoneyDataServiceGetCardClaimAction
   | RewardsMoneyDataServiceGetClaimHistoryAction
   | RewardsMoneyDataServiceGetCommissionsAction
   | RewardsMoneyDataServiceGetClaimByIdAction
@@ -100,6 +108,10 @@ export function getRewardsMoneyControllerMessenger(
       'RewardsMoneyDataService:getEarningsSummary',
       'RewardsMoneyDataService:getCardEarningsSummary',
       'RewardsMoneyDataService:getEarningsLedger',
+      'RewardsMoneyDataService:getCardSummary',
+      'RewardsMoneyDataService:getCardLedger',
+      'RewardsMoneyDataService:getCardClaimHistory',
+      'RewardsMoneyDataService:getCardClaim',
       'RewardsMoneyDataService:getClaimHistory',
       'RewardsMoneyDataService:getCommissions',
       'RewardsMoneyDataService:getClaimById',

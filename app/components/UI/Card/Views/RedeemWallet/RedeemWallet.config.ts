@@ -19,6 +19,7 @@ interface RedeemTestIds {
   LOADING_ERROR: string;
   LOADING_ERROR_RETRY_BUTTON: string;
   REFUND_INFO_BUTTON?: string;
+  NOTICE?: string;
 }
 
 interface RedeemModeConfig {

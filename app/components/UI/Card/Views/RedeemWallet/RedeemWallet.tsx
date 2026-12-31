@@ -17,9 +17,12 @@ import {
   IconName,
   KeyValueRow,
   KeyValueRowVariant,
+  BannerAlert,
+  BannerAlertSeverity,
   toast,
   ToastSeverity,
 } from '@metamask/design-system-react-native';
+import { AccessibilityInfo } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { useSelector } from 'react-redux';
@@ -29,7 +32,9 @@ import I18n, { strings } from '../../../../../../locales/i18n';
 import { getAvatarAccountVariant } from '../../../../../component-library/components-temp/MultichainAccounts/avatarAccountVariant';
 import useRedeemableWallet, {
   type RedeemableWalletMode,
+  type RedeemableWalletState,
 } from '../../hooks/useRedeemableWallet';
+import { FLAT_BANNER_ALERT_STYLE } from '../../../shared/flatBannerAlertStyle';
 import useRedeemDestination from '../../hooks/useRedeemDestination';
 import { useMoneyAccountCardLinkage } from '../../hooks/useMoneyAccountCardLinkage';
 import { selectCardHomeDataStatus } from '../../../../../selectors/cardController';
@@ -64,7 +69,16 @@ interface RedeemWalletProps {
   mode: RedeemableWalletMode;
 }
 
-const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
+interface RedeemWalletViewProps extends RedeemWalletProps {
+  /** The balance and withdraw, from the provider's wallet or another source. */
+  source: RedeemableWalletState;
+}
+
+/** The redeem screen for any source of balance and withdraw. */
+export const RedeemWalletView: React.FC<RedeemWalletViewProps> = ({
+  mode,
+  source,
+}) => {
   const config = REDEEM_CONFIG[mode];
   const { testIds } = config;
   const navigation = useNavigation<AppNavigationProp>();
@@ -94,7 +108,11 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
     monitoringStatus,
     monitoringError,
     resetWithdraw,
-  } = useRedeemableWallet(mode);
+    breakdown,
+    notice,
+    labels,
+    destination: sourceDestination,
+  } = source;
 
   const balance = capRedeemAmount(wallet?.balance ?? '0');
   const currency = formatCurrency(wallet?.currency ?? '');
@@ -104,10 +122,11 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
   const { roundedFeeNum, expectedToReceiveNumber, hasInsufficientBalance } =
     getRedeemWithdrawalAmounts(balance, feePrice);
 
-  const destination = useRedeemDestination({
+  const resolvedDestination = useRedeemDestination({
     currency: wallet?.currency,
     network: estimation?.network,
   });
+  const destination = sourceDestination ?? resolvedDestination;
 
   const avatarAccountType = useSelector(selectAvatarAccountType);
   const receivingAddress = destination.receivingAddress;
@@ -252,17 +271,27 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
       !!withdrawError &&
       !(withdrawError instanceof CardRedeemWithdrawalInProgressError);
 
-    // A rejected submit while the controller still reports a withdrawal in
-    // flight means a duplicate press was rejected, not that the withdrawal
-    // failed. The controller owns the outcome, so wait for it.
-    if (monitoringStatus === 'monitoring' || isWithdrawing) return;
+    // A withdrawal still in flight has no result yet, so wait. A known
+    // failure is shown immediately: the claim lock can stay held so the
+    // same voucher is not submitted again.
+    const hasKnownFailure = isFailed || submitFailed;
+    if (
+      monitoringStatus === 'monitoring' ||
+      (isWithdrawing && !hasKnownFailure)
+    ) {
+      return;
+    }
 
     if (isSuccess) {
+      const successMessage =
+        labels?.success ?? strings(config.strings.withdrawalSuccess);
+      AccessibilityInfo.announceForAccessibility(successMessage);
       toast({
-        title: strings(config.strings.withdrawalSuccess),
-        description: config.strings.withdrawalSuccessDescription
-          ? strings(config.strings.withdrawalSuccessDescription)
-          : undefined,
+        title: successMessage,
+        description:
+          !labels?.success && config.strings.withdrawalSuccessDescription
+            ? strings(config.strings.withdrawalSuccessDescription)
+            : undefined,
         severity: ToastSeverity.Success,
         hasNoTimeout: false,
         showCloseButton: false,
@@ -274,7 +303,7 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
 
     if (isFailed || submitFailed) {
       toast({
-        title: strings(config.strings.withdrawalFailed),
+        title: labels?.failure ?? strings(config.strings.withdrawalFailed),
         severity: ToastSeverity.Danger,
         hasNoTimeout: false,
         showCloseButton: false,
@@ -290,6 +319,7 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
     isWithdrawing,
     navigation,
     config,
+    labels,
     resetWithdraw,
   ]);
 
@@ -380,7 +410,12 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
       isFundingStatusUnavailable ||
       !destination.isResolved
     ) {
-      return strings(config.strings.withdrawUnavailable);
+      return (
+        labels?.actionUnavailable ?? strings(config.strings.withdrawUnavailable)
+      );
+    }
+    if (labels?.action) {
+      return labels.action;
     }
     if (
       destination.isMoneyAccountDestination &&
@@ -397,6 +432,7 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
     destination.isResolved,
     destination.isMoneyAccountDestination,
     config,
+    labels,
   ]);
 
   const fundingWarningMessageType = useMoneyAccountFlow
@@ -423,6 +459,7 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
         isGlass={isGlassHeader}
         isFloating={false}
         includesTopInset
+        accessibilityRole="header"
         className="bg-background-default"
         {...headerHandlers}
       />
@@ -437,6 +474,19 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
             <CardMessageBox
               messageType={fundingWarningMessageType}
               onConfirm={handleSetupPress}
+            />
+          </Box>
+        ) : null}
+        {notice ? (
+          <Box className="pt-4" testID={testIds.NOTICE}>
+            <BannerAlert
+              severity={
+                notice.severity === 'warning'
+                  ? BannerAlertSeverity.Warning
+                  : BannerAlertSeverity.Info
+              }
+              description={notice.description}
+              style={FLAT_BANNER_ALERT_STYLE}
             />
           </Box>
         ) : null}
@@ -496,6 +546,25 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
             testID={testIds.DETAILS_CARD}
           >
             <Box className="gap-3">
+              {breakdown?.map((row) => (
+                <KeyValueRow
+                  key={row.key}
+                  variant={KeyValueRowVariant.Summary}
+                  className="h-auto px-0"
+                  keyLabel={row.label}
+                  value={
+                    isLoading ? (
+                      <Skeleton
+                        height={20}
+                        width={80}
+                        style={tw.style('rounded-md')}
+                      />
+                    ) : (
+                      row.value
+                    )
+                  }
+                />
+              ))}
               <KeyValueRow
                 variant={KeyValueRowVariant.Summary}
                 className="h-auto px-0"
@@ -568,6 +637,12 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
       </Box>
     </SafeAreaView>
   );
+};
+
+/** The provider's own wallet (Baanx credit refunds and mUSD back). */
+const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
+  const source = useRedeemableWallet(mode);
+  return <RedeemWalletView mode={mode} source={source} />;
 };
 
 export default RedeemWallet;

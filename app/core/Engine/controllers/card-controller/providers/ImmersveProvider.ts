@@ -39,6 +39,7 @@ import {
   CardMfaOption,
   CardFundingAsset,
   CardFundingSourceResult,
+  CardResumeInfo,
   ApplePayProvisioningParams,
   ApplePayProvisioningResponse,
   CardHomeData,
@@ -671,11 +672,6 @@ function mapImmersveType(
     default:
       return CardTransactionType.Purchase;
   }
-}
-
-export interface CardResumeInfo {
-  cardProgramId?: string;
-  fundingSourceIds: string[];
 }
 
 export class ImmersveProvider implements ICardProvider {

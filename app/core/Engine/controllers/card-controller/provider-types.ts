@@ -749,6 +749,11 @@ export interface CardTransactionPage {
 
 // -- Provider Interface --
 
+export interface CardResumeInfo {
+  cardProgramId?: string;
+  fundingSourceIds: string[];
+}
+
 export interface ICardProvider {
   readonly id: CardProviderId;
   readonly capabilities: CardProviderCapabilities;
@@ -872,6 +877,7 @@ export interface ICardProvider {
   getFundingSources?(
     tokens: CardAuthTokens,
   ): Promise<CardFundingSourceResult[]>;
+  getResumeCardInfo?(tokens: CardAuthTokens): Promise<CardResumeInfo | null>;
   getContactDetails?(tokens: CardAuthTokens): Promise<CardContactDetails>;
   patchContactDetails?(
     details: CardContactDetails,
