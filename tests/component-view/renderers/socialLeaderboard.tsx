@@ -181,6 +181,7 @@ export function renderSocialPostPage(options: RenderSocialPostPageOptions) {
     linkedSocialProfile: presetOptions?.linkedSocialProfile ?? true,
   }).withRemoteFeatureFlags({
     aiSocialLeaderboardEnabled: makeVersionFlag(true),
+    perpsPerpTradingEnabled: makeVersionFlag(true),
   });
   if (overrides) builder = builder.withOverrides(overrides);
 

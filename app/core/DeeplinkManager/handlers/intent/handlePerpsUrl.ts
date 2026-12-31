@@ -587,6 +587,19 @@ interface PerpsIntentPreparation {
   proModeActivated: boolean;
 }
 
+interface PerpsDeeplinkIntentResult {
+  intent: DeeplinkIntent;
+  preparation: PerpsIntentPreparation;
+}
+
+const buildWalletHomeIntent = (): PerpsDeeplinkIntentResult => {
+  DevLogger.log('[handlePerpsUrl] Perps is disabled, opening wallet home');
+  return {
+    preparation: { proModeActivated: false },
+    intent: { target: { type: 'home-tab', routeName: Routes.WALLET.HOME } },
+  };
+};
+
 /**
  * Build the deeplink intent plus the outcome of its `prepare` step. The warm
  * path needs that outcome to decide whether to drop Lite home from the Perps
@@ -595,18 +608,14 @@ interface PerpsIntentPreparation {
  */
 const buildPerpsDeeplinkIntent = async (
   perpsPath: string,
-): Promise<{ intent: DeeplinkIntent; preparation: PerpsIntentPreparation }> => {
+): Promise<PerpsDeeplinkIntentResult> => {
   // Track notification-opened on every entry path:
   //  - Cold/startup path: called directly from handleUniversalLink (locked/killed app)
   //  - Warm path: called via handlePerpsUrl → executeDeeplinkIntent (app already running)
   trackPriceAlertNotificationIfApplicable(perpsPath);
 
   if (!isPerpsEnabled()) {
-    DevLogger.log('[handlePerpsUrl] Perps is disabled, opening wallet home');
-    return {
-      preparation: { proModeActivated: false },
-      intent: { target: { type: 'home-tab', routeName: Routes.WALLET.HOME } },
-    };
+    return buildWalletHomeIntent();
   }
 
   const navParams = parsePerpsNavigationParams(perpsPath);
@@ -615,10 +624,16 @@ const buildPerpsDeeplinkIntent = async (
     selectPerpsProModeEnabledFlag(ReduxService.store.getState());
   const preparation: PerpsIntentPreparation = { proModeActivated: false };
 
+  const target = await resolvePerpsTarget(navParams, activatePro);
+  // Resolving a market can take seconds, and a flag refresh may land meanwhile.
+  if (!isPerpsEnabled()) {
+    return buildWalletHomeIntent();
+  }
+
   return {
     preparation,
     intent: {
-      target: await resolvePerpsTarget(navParams, activatePro),
+      target,
       // prepare runs before navigation on both the warm and cold-start paths,
       // so the market screen mounts the Pro layout once. The destination above
       // already uses this same requested mode, so it does not wait on prepare.

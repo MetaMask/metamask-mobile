@@ -902,6 +902,11 @@ export class Engine {
           .updateRemoteFeatureFlags()
           .catch((error) => Logger.log('Feature flags update failed: ', error));
         this.context.PerpsController.startEligibilityMonitoring();
+        // Monitoring only checks when remote flags list blocked regions. Check
+        // the fallback list too, in case the flag fetch above fails.
+        this.context.PerpsController.refreshEligibility().catch((error) =>
+          Logger.log('Perps eligibility refresh failed: ', error),
+        );
       } else {
         // Stop first: clearing the flags below triggers an eligibility refresh,
         // which calls the geolocation API.

@@ -910,6 +910,9 @@ describe('Engine', () => {
       const startSpy = jest
         .spyOn(PerpsController, 'startEligibilityMonitoring')
         .mockReturnValue(undefined);
+      const refreshSpy = jest
+        .spyOn(PerpsController, 'refreshEligibility')
+        .mockResolvedValue(undefined);
       const disableSpy = jest.spyOn(RemoteFeatureFlagController, 'disable');
 
       jest.mocked(selectBasicFunctionalityEnabled).mockReturnValue(false);
@@ -925,6 +928,11 @@ describe('Engine', () => {
       notifyStoreChange();
 
       expect(startSpy).toHaveBeenCalledTimes(1);
+      // Covers the fallback region list when no remote flags are available.
+      expect(refreshSpy).toHaveBeenCalledTimes(1);
+      expect(startSpy.mock.invocationCallOrder[0]).toBeLessThan(
+        refreshSpy.mock.invocationCallOrder[0],
+      );
       expect(stopSpy).toHaveBeenCalledTimes(1);
     });
 

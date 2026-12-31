@@ -92,6 +92,7 @@ export function initialStateSocialLeaderboard(
     .withRemoteFeatureFlags({
       aiSocialLeaderboardEnabled: makeVersionFlag(featureEnabled),
       aiSocialLeaderboardPerpsEnabled: makeVersionFlag(perpsEnabled),
+      perpsPerpTradingEnabled: makeVersionFlag(perpsEnabled),
       // Cache-refresh flag: off by default to avoid extra calls in tests.
       aiSocialAusCacheRefreshEnabled: makeVersionFlag(false),
       aiSocialGifApi: makeVersionFlag(gifApiEnabled),

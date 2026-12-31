@@ -1263,6 +1263,24 @@ describe('handlePerpsUrl', () => {
       },
     );
 
+    it('opens wallet home when Perps is disabled during the market lookup', async () => {
+      jest.mocked(selectPerpsEnabledFlag).mockReturnValue(true);
+      jest.mocked(selectIsFirstTimePerpsUser).mockReturnValue(false);
+      mockGetMarkets.mockImplementation(async () => {
+        jest.mocked(selectPerpsEnabledFlag).mockReturnValue(false);
+        return [{ name: 'kPEPE' }];
+      });
+
+      const intent = await createPerpsDeeplinkIntent({
+        perpsPath: 'perps?screen=asset&symbol=kpepe&mode=pro',
+      });
+
+      expect(mockGetMarkets).toHaveBeenCalled();
+      expect(intent).toEqual({
+        target: { type: 'home-tab', routeName: Routes.WALLET.HOME },
+      });
+    });
+
     it('retries wallet home, not Perps, when navigation throws', async () => {
       mockNavigate.mockImplementationOnce(() => {
         throw new Error('Navigation error');
