@@ -972,6 +972,30 @@ describe('PerpsConnectionManager', () => {
       expect(mockPerpsController.disconnect).toHaveBeenCalledTimes(1);
     });
 
+    it('is not left initialized when a released init outlives its timeout', async () => {
+      jest.useFakeTimers();
+      let finishInit: () => void = () => undefined;
+      mockPerpsController.init.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishInit = resolve;
+        }),
+      );
+      const connecting = PerpsConnectionManager.connect({
+        suppressError: true,
+      });
+      await PerpsConnectionManager.disconnect();
+      await jest.advanceTimersByTimeAsync(
+        PERPS_CONSTANTS.ConnectionAttemptTimeoutMs,
+      );
+      finishInit();
+      await connecting;
+      jest.useRealTimers();
+
+      expect(PerpsConnectionManager.getConnectionState().isInitialized).toBe(
+        false,
+      );
+    });
+
     it('does not reconnect when released during the teardown', async () => {
       await PerpsConnectionManager.connect();
       mockPerpsController.init.mockClear();

@@ -1893,7 +1893,9 @@ class PerpsConnectionManagerClass {
       return;
     }
     if (!this.isConnected) {
-      // It failed or timed out, and no retry will clean up the controller.
+      // It failed or timed out, and no retry will clean up the controller. A
+      // late init can have marked it ready again after the timeout.
+      this.isInitialized = false;
       await Engine.context.PerpsController.disconnect().catch(() => undefined);
     } else if (!this.isInGracePeriod) {
       this.scheduleGracePeriodDisconnection();
