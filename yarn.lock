@@ -4008,16 +4008,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@ethereumjs/common@npm:^10.1.3":
-  version: 10.2.0
-  resolution: "@ethereumjs/common@npm:10.2.0"
-  dependencies:
-    "@ethereumjs/util": "npm:^10.2.0"
-    eventemitter3: "npm:5.0.4"
-  checksum: 10/73436ae12233195cb31bac03062df01ecb509112868efa393c0ff1cb58d739abc1730ff5ee7f3f0c72df4fd2d8f7c264c26b7f4b5769264ffa537327c636a0c5
-  languageName: node
-  linkType: hard
-
 "@ethereumjs/common@npm:^4.4.0":
   version: 4.4.0
   resolution: "@ethereumjs/common@npm:4.4.0"
@@ -4033,15 +4023,6 @@ __metadata:
   bin:
     rlp: bin/rlp.cjs
   checksum: 10/133772dc63837ced485cd666feafc09402bd04195e6f854712f19ce6fb9d5a28a9515c57f12150d26a262aca8939f860dae69e42c3f934fec359d4800beef837
-  languageName: node
-  linkType: hard
-
-"@ethereumjs/rlp@npm:^10.2.0":
-  version: 10.2.0
-  resolution: "@ethereumjs/rlp@npm:10.2.0"
-  bin:
-    rlp: bin/rlp.cjs
-  checksum: 10/3bec406119e71befad12cce429901307d89d8d4a3bf248d6240fa9f85ee8386db6f3b5c4c15210a7c8d0a698e87836f4b3b542b26580e479d6c78aa871c6b476
   languageName: node
   linkType: hard
 
@@ -4105,17 +4086,6 @@ __metadata:
     "@noble/curves": "npm:^2.0.1"
     "@noble/hashes": "npm:^2.0.1"
   checksum: 10/d2c0cde3b1c2b76fa26146402207bcb9d7af0dd4c0eed1d65452e6e115e67e8aecaad491531c067c86112a6c3001277594b81470444fdd28ddf12f309ee0da95
-  languageName: node
-  linkType: hard
-
-"@ethereumjs/util@npm:^10.2.0":
-  version: 10.2.0
-  resolution: "@ethereumjs/util@npm:10.2.0"
-  dependencies:
-    "@ethereumjs/rlp": "npm:^10.2.0"
-    "@noble/curves": "npm:^2.4.0"
-    "@noble/hashes": "npm:^2.4.0"
-  checksum: 10/6c61592456c834fc5120a83c0d66d205ef97c9c79f8a2f16cfb4bcde2f2224d63962438c776b53a647c580a0f5168fdaa0fc3fb035ec837f67858b5dd86b4d2b
   languageName: node
   linkType: hard
 
@@ -9901,19 +9871,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/delegation-controller@npm:^4.1.1":
-  version: 4.1.1
-  resolution: "@metamask/delegation-controller@npm:4.1.1"
-  dependencies:
-    "@metamask/base-controller": "npm:^10.1.0"
-    "@metamask/byte-utils": "npm:^0.1.0"
-    "@metamask/keyring-controller": "npm:^29.0.0"
-    "@metamask/messenger": "npm:^3.0.0"
-    "@metamask/utils": "npm:^12.1.0"
-  checksum: 10/0eb7b06b6137ec3cd0c84e53d958663ca7886e5c9b74999736aa744d3b27f707b2caa46a6efc71b70ca1049321c8257cbd3d6a5fbeb64bf0d7d606f7e427f6f6
-  languageName: node
-  linkType: hard
-
 "@metamask/delegation-core@npm:^2.2.1":
   version: 2.2.1
   resolution: "@metamask/delegation-core@npm:2.2.1"
@@ -10156,27 +10113,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/eth-hd-keyring@npm:^17.0.1":
-  version: 17.0.1
-  resolution: "@metamask/eth-hd-keyring@npm:17.0.1"
-  dependencies:
-    "@ethereumjs/tx": "npm:^10.1.3"
-    "@ethereumjs/util": "npm:^9.1.0"
-    "@metamask/byte-utils": "npm:^0.1.0"
-    "@metamask/eth-sig-util": "npm:^11.0.0"
-    "@metamask/key-tree": "npm:^11.0.0"
-    "@metamask/keyring-api": "npm:^24.4.2"
-    "@metamask/keyring-sdk": "npm:^5.0.1"
-    "@metamask/keyring-utils": "npm:^6.0.1"
-    "@metamask/scure-bip39": "npm:^2.1.1"
-    "@metamask/superstruct": "npm:^3.4.1"
-    "@metamask/type-utils": "npm:^0.1.0"
-    "@metamask/utils": "npm:^12.1.0"
-    ethereum-cryptography: "npm:^2.2.1"
-  checksum: 10/06d83d4b16895ea9aa45d668bcfe03411633565a244d8d65fde1fa3a46860baa7ddb238e414b57e5e5d570c6fe4de3fdba4e914f49b05eb2b97bda8db418b61a
-  languageName: node
-  linkType: hard
-
 "@metamask/eth-json-rpc-filters@npm:^9.0.0":
   version: 9.0.0
   resolution: "@metamask/eth-json-rpc-filters@npm:9.0.0"
@@ -10398,23 +10334,6 @@ __metadata:
     ethereum-cryptography: "npm:^2.2.1"
     randombytes: "npm:^2.1.0"
   checksum: 10/daabb430851870ae2c9ea6143c70ed0fe6be7fb2bc08feb6c11bcace8334262be969bab2c44ab8906e028a7f3098d5fb793d15074c45d7cb652a7890e50ae589
-  languageName: node
-  linkType: hard
-
-"@metamask/eth-simple-keyring@npm:^14.0.1":
-  version: 14.0.1
-  resolution: "@metamask/eth-simple-keyring@npm:14.0.1"
-  dependencies:
-    "@ethereumjs/tx": "npm:^10.1.3"
-    "@ethereumjs/util": "npm:^9.1.0"
-    "@metamask/byte-utils": "npm:^0.1.0"
-    "@metamask/eth-sig-util": "npm:^11.0.0"
-    "@metamask/keyring-api": "npm:^24.4.2"
-    "@metamask/keyring-sdk": "npm:^5.0.1"
-    "@metamask/utils": "npm:^12.1.0"
-    ethereum-cryptography: "npm:^2.2.1"
-    randombytes: "npm:^2.1.0"
-  checksum: 10/b50242be61b94bb72c65535733df6e89eae3a90cf1b881cc2dda7a377111af054cedd7953185fcd9cc238bddf916f10d7f4a2f103ee352de1754ac9d30351170
   languageName: node
   linkType: hard
 
@@ -10739,33 +10658,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/keyring-controller@npm:^29.0.0":
-  version: 29.0.0
-  resolution: "@metamask/keyring-controller@npm:29.0.0"
-  dependencies:
-    "@ethereumjs/util": "npm:^10.1.3"
-    "@metamask/base-controller": "npm:^10.1.0"
-    "@metamask/browser-passworder": "npm:^6.0.0"
-    "@metamask/byte-utils": "npm:^0.1.0"
-    "@metamask/controller-utils": "npm:^13.1.0"
-    "@metamask/eth-hd-keyring": "npm:^17.0.1"
-    "@metamask/eth-sig-util": "npm:^11.0.0"
-    "@metamask/eth-simple-keyring": "npm:^14.0.1"
-    "@metamask/keyring-api": "npm:^24.4.2"
-    "@metamask/keyring-internal-api": "npm:^12.2.2"
-    "@metamask/keyring-sdk": "npm:^5.0.1"
-    "@metamask/messenger": "npm:^3.0.0"
-    "@metamask/type-utils": "npm:^0.1.0"
-    "@metamask/utils": "npm:^12.1.0"
-    async-mutex: "npm:^0.5.0"
-    ethereumjs-wallet: "npm:^1.0.2"
-    immer: "npm:^11.2.14"
-    lodash-es: "npm:^4.18.1"
-    ulid: "npm:^2.4.0"
-  checksum: 10/f8201355508042ab26f4ca66b0ec5899c524b74878e711c3efdfcd6bc98f284d790b1a18092a41c96952f3e7dfafc72ec3af86c174b47398a90b90c21d8cc3a1
-  languageName: node
-  linkType: hard
-
 "@metamask/keyring-internal-api@npm:^12.0.0, @metamask/keyring-internal-api@npm:^12.1.2, @metamask/keyring-internal-api@npm:^12.2.0":
   version: 12.2.0
   resolution: "@metamask/keyring-internal-api@npm:12.2.0"
@@ -10774,17 +10666,6 @@ __metadata:
     "@metamask/keyring-utils": "npm:^5.0.0"
     "@metamask/superstruct": "npm:^3.4.1"
   checksum: 10/6d369278a1497f28808a2b9e1dc6377006f6942218e474cbf03894d581ea6c4944c975dc8c3232947ff9753d384ff8ee7449ee162e81423c954919457b10362a
-  languageName: node
-  linkType: hard
-
-"@metamask/keyring-internal-api@npm:^12.2.2":
-  version: 12.2.2
-  resolution: "@metamask/keyring-internal-api@npm:12.2.2"
-  dependencies:
-    "@metamask/keyring-api": "npm:^24.4.2"
-    "@metamask/keyring-utils": "npm:^6.0.1"
-    "@metamask/superstruct": "npm:^3.4.1"
-  checksum: 10/de9e2bebed2bd4a997520070d3a906576d12931d51b14f3b68481c8b486a569c6bc33ead9e240319926e828a225f89b73703306a7a1e7d97d5bb597252de3ca6
   languageName: node
   linkType: hard
 
@@ -10818,29 +10699,6 @@ __metadata:
     ethereum-cryptography: "npm:^2.2.1"
     uuid: "npm:^9.0.1"
   checksum: 10/dee97f631e93cf80fdab0c44e51ed2cabb41da1ceff7c1c7622c5a58166af30516ae7825b78ef56182e8783cb106649889380f24f4517764efcbf48916d41400
-  languageName: node
-  linkType: hard
-
-"@metamask/keyring-sdk@npm:^5.0.1":
-  version: 5.0.1
-  resolution: "@metamask/keyring-sdk@npm:5.0.1"
-  dependencies:
-    "@ethereumjs/common": "npm:^10.1.3"
-    "@ethereumjs/tx": "npm:^10.1.3"
-    "@metamask/byte-utils": "npm:^0.1.0"
-    "@metamask/eth-sig-util": "npm:^11.0.0"
-    "@metamask/key-derivation-purposes": "npm:^0.1.0"
-    "@metamask/keyring-api": "npm:^24.4.2"
-    "@metamask/keyring-utils": "npm:^6.0.1"
-    "@metamask/scure-bip39": "npm:^2.1.1"
-    "@metamask/superstruct": "npm:^3.4.1"
-    "@metamask/type-utils": "npm:^0.1.0"
-    "@metamask/utils": "npm:^12.1.0"
-    "@noble/hashes": "npm:^1.8.0"
-    async-mutex: "npm:^0.5.0"
-    ethereum-cryptography: "npm:^2.2.1"
-    uuid: "npm:^9.0.1"
-  checksum: 10/89bd0498f8a1e06eb51ca3a895c1cf3ecb13aa8dad43d27ef836a25576c5206d5b25eb51b8d12c2bd6e6adf5dfde0d017650f94087757226bddbe6bf664837c3
   languageName: node
   linkType: hard
 
@@ -10885,20 +10743,6 @@ __metadata:
     "@metamask/utils": "npm:^11.11.0"
     bitcoin-address-validation: "npm:^2.2.3"
   checksum: 10/261cad056370ec89c2d2b29afddfe50dfe0dca302a0f70380eb1fc96c31348bcefdd087d0e17fbe7dec39603408eea1acf8ebc36f230a8b8897fa9e231e4a2b2
-  languageName: node
-  linkType: hard
-
-"@metamask/keyring-utils@npm:^6.0.1":
-  version: 6.0.1
-  resolution: "@metamask/keyring-utils@npm:6.0.1"
-  dependencies:
-    "@ethereumjs/tx": "npm:^10.1.3"
-    "@metamask/byte-utils": "npm:^0.1.0"
-    "@metamask/superstruct": "npm:^3.4.1"
-    "@metamask/type-utils": "npm:^0.1.0"
-    "@metamask/utils": "npm:^12.1.0"
-    bitcoin-address-validation: "npm:^2.2.3"
-  checksum: 10/c2a15f2f58caff4c96e625d037b2df1b7058747c69136e25126fb9dfb517e5bc9c7eecc4e4fc6d91fc61a730d8dbb5422a8cd304406306681678d3783315d344
   languageName: node
   linkType: hard
 
@@ -11096,7 +10940,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/money-account-balance-service@npm:^3.2.4":
+"@metamask/money-account-balance-service@npm:^3.2.3, @metamask/money-account-balance-service@npm:^3.2.4":
   version: 3.2.4
   resolution: "@metamask/money-account-balance-service@npm:3.2.4"
   dependencies:
@@ -11185,29 +11029,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/money-account-upgrade-controller@npm:^8.0.1":
-  version: 8.0.1
-  resolution: "@metamask/money-account-upgrade-controller@npm:8.0.1"
-  dependencies:
-    "@metamask/abi-utils": "npm:^3.0.0"
-    "@metamask/authenticated-user-storage": "npm:^4.3.0"
-    "@metamask/base-controller": "npm:^10.1.0"
-    "@metamask/byte-utils": "npm:^0.1.0"
-    "@metamask/chomp-api-service": "npm:^8.0.0"
-    "@metamask/delegation-controller": "npm:^4.1.1"
-    "@metamask/delegation-core": "npm:^3.0.0"
-    "@metamask/delegation-deployments": "npm:^2.1.0"
-    "@metamask/keyring-controller": "npm:^29.0.0"
-    "@metamask/messenger": "npm:^3.0.0"
-    "@metamask/money-account-utils": "npm:^2.4.1"
-    "@metamask/network-controller": "npm:^38.0.2"
-    "@metamask/remote-feature-flag-controller": "npm:^7.1.0"
-    "@metamask/type-utils": "npm:^0.1.0"
-    "@noble/hashes": "npm:^2.5.0"
-  checksum: 10/533e7d4284de8ea769b89d784d256c450f8664ba3c9bb44521471981f0899eb0fda3ec1b3962269f36bd84ce1755e8295f25d8a7f73899c840e44b26fe27737a
-  languageName: node
-  linkType: hard
-
 "@metamask/money-account-utils@npm:^2.3.0, @metamask/money-account-utils@npm:^2.4.0":
   version: 2.4.0
   resolution: "@metamask/money-account-utils@npm:2.4.0"
@@ -11219,22 +11040,6 @@ __metadata:
     "@metamask/transaction-controller": "npm:^74.9.0"
     "@metamask/utils": "npm:^12.1.0"
   checksum: 10/d0c47a1a0adabc65dc2d84612f71b3984724ffba6fa1a4b5a57d2206c6aa6e408af993eb50eaf316b7709e80ee2c6f273a18808ee1aa23a3afe59514d8ade48c
-  languageName: node
-  linkType: hard
-
-"@metamask/money-account-utils@npm:^2.4.1":
-  version: 2.4.1
-  resolution: "@metamask/money-account-utils@npm:2.4.1"
-  dependencies:
-    "@ethersproject/abi": "npm:^5.8.0"
-    "@ethersproject/abstract-provider": "npm:^5.8.0"
-    "@ethersproject/contracts": "npm:^5.8.0"
-    "@metamask/byte-utils": "npm:^0.1.0"
-    "@metamask/chomp-api-service": "npm:^8.0.0"
-    "@metamask/transaction-controller": "npm:^75.0.0"
-    "@metamask/type-utils": "npm:^0.1.0"
-    "@metamask/utils": "npm:^12.1.0"
-  checksum: 10/90c82c24b3149c2cf42e6a967ee3ff208c793a0263b4656455b47924726d287063175efef23f3231e6b9a4d2d6f2c145746422d97d7030f2714729f62f1d5f29
   languageName: node
   linkType: hard
 
@@ -12449,38 +12254,36 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/subscription-controller@npm:@metamask-previews/subscription-controller@19.1.1-preview-8b36ddf":
-  version: 19.1.1-preview-8b36ddf
-  resolution: "@metamask-previews/subscription-controller@npm:19.1.1-preview-8b36ddf"
+"@metamask/subscription-controller@npm:^19.0.0":
+  version: 19.0.0
+  resolution: "@metamask/subscription-controller@npm:19.0.0"
   dependencies:
     "@ethersproject/abi": "npm:^5.8.0"
     "@metamask/authenticated-user-storage": "npm:^4.3.0"
     "@metamask/base-controller": "npm:^10.1.0"
     "@metamask/base-data-service": "npm:^2.1.0"
-    "@metamask/byte-utils": "npm:^0.1.0"
     "@metamask/chomp-api-service": "npm:^8.0.0"
     "@metamask/controller-utils": "npm:^13.1.0"
-    "@metamask/delegation-controller": "npm:^4.1.1"
+    "@metamask/delegation-controller": "npm:^4.0.0"
     "@metamask/delegation-core": "npm:^3.0.0"
-    "@metamask/delegation-deployments": "npm:^2.1.0"
+    "@metamask/delegation-deployments": "npm:^1.4.0"
     "@metamask/geolocation-controller": "npm:^2.0.0"
-    "@metamask/keyring-controller": "npm:^29.0.0"
+    "@metamask/keyring-controller": "npm:^28.3.0"
     "@metamask/messenger": "npm:^3.0.0"
-    "@metamask/money-account-balance-service": "npm:^3.2.4"
-    "@metamask/money-account-upgrade-controller": "npm:^8.0.1"
-    "@metamask/money-account-utils": "npm:^2.4.1"
+    "@metamask/money-account-balance-service": "npm:^3.2.3"
+    "@metamask/money-account-upgrade-controller": "npm:^8.0.0"
+    "@metamask/money-account-utils": "npm:^2.3.0"
     "@metamask/polling-controller": "npm:^17.1.0"
-    "@metamask/profile-sync-controller": "npm:^36.3.2"
-    "@metamask/remote-feature-flag-controller": "npm:^7.1.0"
-    "@metamask/seedless-onboarding-controller": "npm:^13.0.2"
+    "@metamask/profile-sync-controller": "npm:^36.3.1"
+    "@metamask/remote-feature-flag-controller": "npm:^7.0.0"
+    "@metamask/seedless-onboarding-controller": "npm:^13.0.1"
     "@metamask/superstruct": "npm:^3.4.1"
-    "@metamask/transaction-controller": "npm:^75.0.0"
-    "@metamask/type-utils": "npm:^0.1.0"
+    "@metamask/transaction-controller": "npm:^74.9.0"
     "@metamask/utils": "npm:^12.1.0"
     "@tanstack/query-core": "npm:^5.108.4"
     bignumber.js: "npm:^9.1.2"
     fast-deep-equal: "npm:^3.1.3"
-  checksum: 10/349832e3c2fa3bb0c2552aee8d2b2d4ae3c97755ec674c9e4528a0b6f6ab1a5ab921ec4cfe0cc6b21c3d88a932f83a69fd62ba0df1d1df14996ef679ec93245d
+  checksum: 10/41c16ab0f15579636d3b20e1cc071bb4ba07ef09f483ba46afb20db79e97d0fc0494c24c980f623678d89f0953846351caa009e4e1476a8f410ac448f79129cf
   languageName: node
   linkType: hard
 
@@ -13021,15 +12824,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@noble/curves@npm:^2.4.0":
-  version: 2.5.2
-  resolution: "@noble/curves@npm:2.5.2"
-  dependencies:
-    "@noble/hashes": "npm:2.5.1"
-  checksum: 10/f99d258984bc1b37db5b873671ac88d782954293c7d41dca0f14ead25156a9521fa83f3f2b7ed479fda06dc0e3af506d8b17843ae4b2da949527ffa88b23fc46
-  languageName: node
-  linkType: hard
-
 "@noble/hashes@npm:1.3.2":
   version: 1.3.2
   resolution: "@noble/hashes@npm:1.3.2"
@@ -13069,13 +12863,6 @@ __metadata:
   version: 2.4.0
   resolution: "@noble/hashes@npm:2.4.0"
   checksum: 10/88d4cdd6cef00f412a39f65bda1d24cba2264c6cacdd1c6c48d7ed66fd9be865ffb7231024fb81177975c684b8a463879b89c5ae6960370b05a546c0fd8afa2c
-  languageName: node
-  linkType: hard
-
-"@noble/hashes@npm:2.5.1, @noble/hashes@npm:^2.4.0, @noble/hashes@npm:^2.5.0":
-  version: 2.5.1
-  resolution: "@noble/hashes@npm:2.5.1"
-  checksum: 10/1959aedd8b3f05a7fdcb8b559d39a9327f134903b3a9b34a7942ab8ce9eb3dd4f3d0d704dd43d22aeeb3d325d41a864e57c06f57208f558005793a039216a8c5
   languageName: node
   linkType: hard
 
@@ -30804,13 +30591,6 @@ __metadata:
   version: 5.0.1
   resolution: "eventemitter3@npm:5.0.1"
   checksum: 10/ac6423ec31124629c84c7077eed1e6987f6d66c31cf43c6fcbf6c87791d56317ce808d9ead483652436df171b526fc7220eccdc9f3225df334e81582c3cf7dd5
-  languageName: node
-  linkType: hard
-
-"eventemitter3@npm:5.0.4":
-  version: 5.0.4
-  resolution: "eventemitter3@npm:5.0.4"
-  checksum: 10/54f5c8c543650d65f92d03dbef1bb73a682a920490c44699ad8f863a6b19bbca42fb7409aa09ca09cb98a44149d9a7bc1dffd55ca88a740bd928c7be0ad666a0
   languageName: node
   linkType: hard
 
