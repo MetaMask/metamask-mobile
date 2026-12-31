@@ -1009,6 +1009,36 @@ describe('ActivityList', () => {
     expect(screen.getByTestId('row-0xperpsdep')).toBeOnTheScreen();
   });
 
+  it.each([
+    { typeFilter: ActivityTypeFilter.Transactions, isShown: true },
+    { typeFilter: ActivityTypeFilter.BuySell, isShown: false },
+  ])(
+    'sets a local perps deposit shown to $isShown under $typeFilter when perps is disabled',
+    ({ typeFilter, isShown }) => {
+      selectorValues.perpsEnabled = false;
+      (useLocalActivityItems as jest.Mock).mockReturnValue([
+        {
+          ...makePerpsLocalTx(TransactionType.perpsDeposit),
+          type: 'perpsAddFunds',
+        },
+      ]);
+      (useTransactionsQuery as jest.Mock).mockReturnValue({
+        data: { pages: [{ data: [] }] },
+        fetchNextPage: mockFetchNextPage,
+        hasNextPage: false,
+        isFetchingNextPage: false,
+        isInitialLoading: false,
+        refetch: mockRefetch,
+      });
+
+      render(<ActivityList header={<></>} typeFilter={typeFilter} />);
+
+      expect(screen.queryAllByTestId('row-0xperpsdep')).toHaveLength(
+        isShown ? 1 : 0,
+      );
+    },
+  );
+
   it('keeps the typed local smart-account-upgrade row over the generic confirmed copy', () => {
     const upgradeHash = '0xupgrade';
     const localUpgrade = {

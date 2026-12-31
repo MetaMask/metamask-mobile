@@ -4,8 +4,9 @@ import {
 } from '@react-navigation/native';
 import React, { useCallback, useState } from 'react';
 import { Modal, View } from 'react-native';
-import { useSelector } from 'react-redux';
+import { useSelector, useStore } from 'react-redux';
 import Routes from '../../../../constants/navigation/Routes';
+import type { RootState } from '../../../../reducers';
 import { selectSelectedInternalAccountAddress } from '../../../../selectors/accountsController';
 import { useComplianceGate } from '../../Compliance';
 import PerpsBottomSheetTooltip from '../../Perps/components/PerpsBottomSheetTooltip';
@@ -82,7 +83,7 @@ export const useOpenPerpsOrder = ({
   const surface = useSocialFeedSurface();
   const orderSource =
     source ?? socialFeedSurfaceOrderSource(surface.location) ?? 'trader_feed';
-  const isPerpsEnabled = useSelector(selectPerpsEnabledFlag);
+  const store = useStore<RootState>();
   const isEligible = useSelector(selectPerpsEligibility);
   const selectedAddress = useSelector(selectSelectedInternalAccountAddress);
   const { gate } = useComplianceGate(selectedAddress ?? '');
@@ -92,21 +93,31 @@ export const useOpenPerpsOrder = ({
   // than on top of a Perps screen.
   const openPerpsModal = useCallback<OpenPerpsModal>(
     (screen, params) => {
-      if (!isPerpsEnabled) {
+      // Read when needed: the compliance check, onboarding and closing sheets
+      // all delay the navigation past this render.
+      const isPerpsEnabled = () => selectPerpsEnabledFlag(store.getState());
+      if (!isPerpsEnabled()) {
         return;
       }
       const open = (): Promise<void> => {
+        if (!isPerpsEnabled()) {
+          return Promise.resolve();
+        }
         if (!isEligible) {
           setIsGeoBlockVisible(true);
           return Promise.resolve();
         }
         // TypeScript cannot narrow the generic screen against the
         // discriminated nested-navigator params, so the pair is widened here.
-        const navigate = () =>
+        const navigate = () => {
+          if (!isPerpsEnabled()) {
+            return;
+          }
           navigation.navigate(Routes.PERPS.MODALS.ROOT, {
             screen,
             params,
           } as NavigatorScreenParams<PerpsModalsNavigationParamList>);
+        };
         if (runNavigation) {
           runNavigation(navigate);
         } else {
@@ -116,7 +127,7 @@ export const useOpenPerpsOrder = ({
       };
       gate(open).catch(() => undefined);
     },
-    [gate, isEligible, isPerpsEnabled, navigation, runNavigation],
+    [gate, isEligible, navigation, runNavigation, store],
   );
 
   // After submit we stay here; the same Perps toasts report the order.

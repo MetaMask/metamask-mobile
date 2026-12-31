@@ -528,8 +528,18 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
 
       let filtered = merged;
       if (typeFilter !== undefined) {
-        filtered = filtered.filter((item) =>
-          activityKindMatchesTypeFilter(item.type, typeFilter),
+        // Without a Perps filter, Transactions is the only place left to follow
+        // the wallet's own Perps deposits and withdrawals.
+        const includesPerps =
+          !isPerpsEnabled && typeFilter === ActivityTypeFilter.Transactions;
+        filtered = filtered.filter(
+          (item) =>
+            activityKindMatchesTypeFilter(item.type, typeFilter) ||
+            (includesPerps &&
+              activityKindMatchesTypeFilter(
+                item.type,
+                ActivityTypeFilter.Perps,
+              )),
         );
       }
       if (subFilterKinds) {

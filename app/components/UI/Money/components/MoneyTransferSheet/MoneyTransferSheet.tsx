@@ -56,6 +56,7 @@ const MoneyTransferSheetContent = () => {
     useMoneyPredictDeposit();
   const isPerpsTradingEnabled = useSelector(selectPerpsEnabledFlag);
   const isPerpsEligible = useSelector(selectPerpsEligibility);
+  const isPerpsDepositAvailable = isPerpsTradingEnabled && isPerpsEligible;
   const isPredictEligible = usePredictLegacyDepositEligibility();
   // The Predictions account transfer is the legacy Polymarket deposit. It is
   // offered only while it is the Active Venue's deposit, and re-checked when a
@@ -161,12 +162,18 @@ const MoneyTransferSheetContent = () => {
       setDeferredAction(null);
       return;
     }
+    // Same for Perps, whose kill switch or eligibility may have changed.
+    if (deferredAction === 'perps' && !isPerpsDepositAvailable) {
+      setDeferredAction(null);
+      return;
+    }
     closeAndStart(deferredAction);
     setDeferredAction(null);
   }, [
     deferredAction,
     hasPendingTransaction,
     closeAndStart,
+    isPerpsDepositAvailable,
     isPredictDepositAvailableNow,
   ]);
 
@@ -219,7 +226,7 @@ const MoneyTransferSheetContent = () => {
       onPress: handleBetweenAccounts,
       testID: MoneyTransferSheetTestIds.BETWEEN_ACCOUNTS_OPTION,
     },
-    ...(isPerpsTradingEnabled && isPerpsEligible
+    ...(isPerpsDepositAvailable
       ? [
           {
             label: strings('money.transfer_sheet.perps_account'),

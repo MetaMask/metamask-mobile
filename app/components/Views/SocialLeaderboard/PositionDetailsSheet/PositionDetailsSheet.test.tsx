@@ -318,6 +318,7 @@ jest.mock('../../../UI/Perps/selectors/featureFlags', () => ({
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
   useSelector: (selector: () => unknown) => selector(),
+  useStore: () => ({ getState: () => undefined }),
 }));
 
 const buildSheetData = (

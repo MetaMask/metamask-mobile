@@ -1893,6 +1893,19 @@ class PerpsConnectionManagerClass {
           'PerpsConnectionManager: Starting grace period before disconnection',
         );
         this.scheduleGracePeriodDisconnection();
+      } else if (this.initPromise) {
+        // Still opening, so there is nothing to tear down yet. Without this the
+        // attempt would finish later and stay open with no owner.
+        const teardownIfUnused = () => {
+          if (
+            this.connectionRefCount <= 0 &&
+            !this.isInGracePeriod &&
+            (this.isConnected || this.isInitialized)
+          ) {
+            this.scheduleGracePeriodDisconnection();
+          }
+        };
+        this.initPromise.then(teardownIfUnused, teardownIfUnused);
       }
     }
   }

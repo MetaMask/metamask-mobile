@@ -745,6 +745,34 @@ describe('PerpsConnectionManager', () => {
       expect(mockPerpsController.disconnect).not.toHaveBeenCalled();
     });
 
+    it.each([
+      { isPickedUpAgain: false, isInGracePeriod: true },
+      { isPickedUpAgain: true, isInGracePeriod: false },
+    ])(
+      'sets teardown of a connection released while opening to $isInGracePeriod when picked up again is $isPickedUpAgain',
+      async ({ isPickedUpAgain, isInGracePeriod }) => {
+        let finishInit: () => void = () => undefined;
+        mockPerpsController.init.mockReturnValue(
+          new Promise<void>((resolve) => {
+            finishInit = resolve;
+          }),
+        );
+        const connection = PerpsConnectionManager.connect();
+
+        await PerpsConnectionManager.disconnect();
+        const secondConnection = isPickedUpAgain
+          ? PerpsConnectionManager.connect()
+          : undefined;
+        finishInit();
+        await Promise.all([connection, secondConnection]);
+        await Promise.resolve();
+
+        const state = PerpsConnectionManager.getConnectionState();
+        expect(state.isConnected).toBe(true);
+        expect(state.isInGracePeriod).toBe(isInGracePeriod);
+      },
+    );
+
     it('prevents reference count from going below zero', async () => {
       await PerpsConnectionManager.disconnect();
       await PerpsConnectionManager.disconnect();

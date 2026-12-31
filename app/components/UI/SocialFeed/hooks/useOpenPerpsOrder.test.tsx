@@ -19,6 +19,7 @@ jest.mock('@react-navigation/native', () => ({
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
   useSelector: (selector: () => unknown) => selector(),
+  useStore: () => ({ getState: () => undefined }),
 }));
 
 jest.mock('../../../../selectors/accountsController', () => ({
@@ -138,6 +139,34 @@ describe('useOpenPerpsOrder', () => {
     });
 
     expect(mockGate).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('does not navigate when Perps is disabled during the compliance check', async () => {
+    mockGate.mockImplementationOnce(async (run) => {
+      mockSelectPerpsEnabledFlag.mockReturnValue(false);
+      return run();
+    });
+    const { result } = renderHook(() => useOpenPerpsOrder());
+
+    await act(async () => {
+      result.current.openPerpsOrder({ direction: 'long', asset: 'ETH' });
+    });
+
+    expect(mockGate).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('does not navigate when Perps is disabled before the caller runs the navigation', () => {
+    const runNavigation = jest.fn();
+    const { result } = renderHook(() => useOpenPerpsOrder({ runNavigation }));
+
+    act(() => {
+      result.current.openPerpsOrder({ direction: 'long', asset: 'ETH' });
+    });
+    mockSelectPerpsEnabledFlag.mockReturnValue(false);
+    runNavigation.mock.calls[0][0]();
+
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 });
