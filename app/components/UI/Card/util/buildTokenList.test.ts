@@ -282,6 +282,25 @@ describe('buildTokenList', () => {
       expect(result[0].symbol).toBe('veda');
     });
 
+    it('labels the premium vault token as mUSD too', () => {
+      const result = buildDelegationTokenList({
+        delegationSettings: createDelegationSettings([
+          {
+            network: 'monad',
+            chainId: '143',
+            environment: 'production',
+            delegationContract: '0xDelegation',
+            tokens: {
+              pvmusd: { symbol: 'pvmusd', decimals: 6, address: '0xPremium' },
+            },
+          },
+        ]),
+        getSupportedTokensByChainId: () => [],
+      });
+
+      expect(result[0].displaySymbol).toBe('mUSD');
+    });
+
     it('does not set displaySymbol on non-veda tokens', () => {
       const result = buildDelegationTokenList({
         delegationSettings: createDelegationSettings([

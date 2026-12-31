@@ -1657,6 +1657,72 @@ describe('selectCardAvailableTokens', () => {
   });
 });
 
+describe('one Money Account entry for both vault tokens', () => {
+  const MONEY_ACCOUNT = '0x5555555555555555555555555555555555555555';
+  const vaultAsset = (
+    overrides: Partial<CardFundingAsset>,
+  ): CardFundingAsset => ({
+    ...mockPrimaryAsset,
+    walletAddress: MONEY_ACCOUNT,
+    chainId: 'eip155:143',
+    status: FundingAssetStatus.Active,
+    ...overrides,
+  });
+  const standard = vaultAsset({
+    symbol: 'VEDA',
+    address: VEDA_ADDRESS,
+    spendableBalance: '0',
+    priority: 2,
+  });
+  const premium = vaultAsset({
+    symbol: 'PVMUSD',
+    address: '',
+    spendableBalance: '40',
+    priority: 1,
+  });
+  const stateWith = (homeData: Partial<CardHomeData>) =>
+    createMockRootState(
+      {
+        cardHomeData: {
+          ...mockCardHomeData,
+          delegationSettings: null,
+          ...homeData,
+        } as unknown as CardControllerState['cardHomeData'],
+      },
+      MONAD_VEDA_FEATURE_FLAG,
+    );
+
+  it('lists one entry when both tokens are approved', () => {
+    const tokens = selectCardAvailableTokens(
+      stateWith({ fundingAssets: [premium, standard] }),
+    );
+
+    const entries = tokens.filter((token) => token.isMoneyAccountEntry);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toEqual(
+      expect.objectContaining({ symbol: 'PVMUSD', displaySymbol: 'mUSD' }),
+    );
+  });
+
+  it('keeps both rows in the funding tokens used for approval checks', () => {
+    const tokens = selectCardFundingTokens(
+      stateWith({ fundingAssets: [premium, standard] }),
+    );
+
+    expect(tokens.map((token) => token.symbol)).toEqual(['PVMUSD', 'VEDA']);
+    expect(tokens.every((token) => token.isMoneyAccountEntry)).toBe(true);
+  });
+
+  it('shows a premium primary token as the Money Account', () => {
+    const token = selectCardPrimaryToken(
+      stateWith({ primaryFundingAsset: premium }),
+    );
+
+    expect(token?.isMoneyAccountEntry).toBe(true);
+    expect(token?.displaySymbol).toBe('mUSD');
+  });
+});
+
 describe('selectCardFundingTokens', () => {
   it('returns empty array when cardHomeData is null', () => {
     const state = createMockRootState({ cardHomeData: null });

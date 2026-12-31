@@ -54,6 +54,7 @@ import {
   selectCardHomeDataStatus,
   selectCardRedemptionDestinationIsMoneyAccount,
   selectIsCardResidencyBlocked,
+  selectMoneyAccountPremiumTokenConfig,
   selectMoneyAccountVedaTokenConfig,
   selectCardActiveProviderId,
   selectCardSelectedCountry,
@@ -61,6 +62,7 @@ import {
 } from '../../../../../selectors/cardController';
 import { selectPrimaryMoneyAccount } from '../../../../../selectors/moneyAccountController';
 import { isMoneyAccountEntry } from '../../util/isMoneyAccountEntry';
+import { isMoneyAccountVaultSymbol } from '../../util/vedaToken';
 import useRegistrationSettings from '../../hooks/useRegistrationSettings';
 import {
   getCardSupportEmail,
@@ -69,6 +71,7 @@ import {
 import {
   CardStatus,
   FundingAssetStatus,
+  type CardFundingAsset,
   CardProviderIds,
   type CardAction,
   type CardAlert,
@@ -208,6 +211,7 @@ const CardHome = () => {
   const userLocation = useSelector(selectCardUserLocation);
   const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
   const vedaConfig = useSelector(selectMoneyAccountVedaTokenConfig);
+  const premiumConfig = useSelector(selectMoneyAccountPremiumTokenConfig);
   const { data: registrationSettings } = useRegistrationSettings();
   const privacyMode = useSelector(selectPrivacyMode);
   const isMetalCardCheckoutEnabled = useSelector(
@@ -833,11 +837,36 @@ const CardHome = () => {
     if (!canUnlinkMoneyAccount) return undefined;
 
     const primary = data?.primaryFundingAsset;
+    const isMoneyAsset = (asset: CardFundingAsset) =>
+      isMoneyAccountVaultSymbol(asset.symbol) ||
+      isMoneyAccountEntry(
+        {
+          address: asset.address,
+          stagingTokenAddress: asset.stagingTokenAddress,
+          caipChainId: asset.chainId,
+          symbol: asset.symbol,
+        },
+        vedaConfig,
+        premiumConfig,
+      );
     const fallback = data?.fundingAssets.find((asset) => {
       const isDelegated =
         asset.status === FundingAssetStatus.Active ||
         asset.status === FundingAssetStatus.Limited;
       if (!isDelegated) return false;
+
+      // The other vault token of this Money Account goes with it.
+      // A missing address is not a match: two assets with no wallet are
+      // different accounts.
+      const primaryWalletAddress = primary?.walletAddress;
+      const assetWalletAddress = asset.walletAddress;
+      const isSameMoneyAccount =
+        !!primaryWalletAddress &&
+        !!assetWalletAddress &&
+        assetWalletAddress.toLowerCase() ===
+          primaryWalletAddress.toLowerCase() &&
+        isMoneyAsset(asset);
+      if (isSameMoneyAccount) return false;
 
       return (
         asset.address !== primary?.address ||
@@ -848,21 +877,14 @@ const CardHome = () => {
 
     if (!fallback) return undefined;
 
-    return isMoneyAccountEntry(
-      {
-        address: fallback.address,
-        stagingTokenAddress: fallback.stagingTokenAddress,
-        caipChainId: fallback.chainId,
-        symbol: fallback.symbol,
-      },
-      vedaConfig,
-    )
+    return isMoneyAsset(fallback)
       ? strings('money.metamask_card.unlink_card_sheet_another_money_account')
       : fallback.symbol;
   }, [
     canUnlinkMoneyAccount,
     data?.fundingAssets,
     data?.primaryFundingAsset,
+    premiumConfig,
     vedaConfig,
   ]);
 

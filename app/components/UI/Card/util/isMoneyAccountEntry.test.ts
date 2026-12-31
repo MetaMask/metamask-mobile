@@ -83,6 +83,40 @@ describe('isMoneyAccountEntry', () => {
   });
 });
 
+describe('isMoneyAccountEntry with the premium vault token', () => {
+  // Production and test pvmUSD addresses on Monad.
+  it.each([
+    '0x8b5bA7A24c30106F712217285Fc9702d6A0e0D1C',
+    '0xBFeC8c2b1ccea3931a1363E4CaC27352c1C908B7',
+  ])('matches the configured address %s', (address) => {
+    expect(
+      isMoneyAccountEntry(
+        { address: address.toLowerCase(), caipChainId: MONAD_CAIP },
+        makeVedaConfig(),
+        { address, caipChainId: MONAD_CAIP },
+      ),
+    ).toBe(true);
+  });
+
+  it('matches the symbol when the provider sends no address', () => {
+    expect(
+      isMoneyAccountEntry(
+        { address: '', caipChainId: MONAD_CAIP, symbol: 'PVMUSD' },
+        makeVedaConfig(),
+      ),
+    ).toBe(true);
+  });
+
+  it('does not match the symbol on another chain', () => {
+    expect(
+      isMoneyAccountEntry(
+        { address: '', caipChainId: 'eip155:1', symbol: 'pvmUSD' },
+        makeVedaConfig(),
+      ),
+    ).toBe(false);
+  });
+});
+
 describe('isMoneyAccountFundingToken', () => {
   it('returns true when the token is flagged as a Money Account entry', () => {
     expect(
@@ -130,5 +164,20 @@ describe('isMoneyAccountFundingToken', () => {
         makeVedaConfig(),
       ),
     ).toBe(false);
+  });
+
+  it('recognizes a premium token by its configured address when the symbol does not match', () => {
+    const premiumAddress = '0x8b5bA7A24c30106F712217285Fc9702d6A0e0D1C';
+
+    const token = {
+      address: premiumAddress,
+      caipChainId: MONAD_CAIP,
+      symbol: 'mUSD',
+    };
+    const premiumConfig = { address: premiumAddress, caipChainId: MONAD_CAIP };
+
+    expect(
+      isMoneyAccountFundingToken(token, makeVedaConfig(), premiumConfig),
+    ).toBe(true);
   });
 });

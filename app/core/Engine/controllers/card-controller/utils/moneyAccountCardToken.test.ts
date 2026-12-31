@@ -275,8 +275,7 @@ describe('isMoneyAccountDelegatedForCard', () => {
         fundingTokens: [premiumToken],
         moneyAccountAddress: MA_ADDRESS,
         vedaConfig,
-        premiumTokenAddress: premium,
-        premiumCaipChainId: 'eip155:143',
+        premiumConfig: { address: premium, caipChainId: 'eip155:143' },
       }),
     ).toBe(true);
   });
@@ -295,8 +294,7 @@ describe('isMoneyAccountDelegatedForCard', () => {
         ],
         moneyAccountAddress: MA_ADDRESS,
         vedaConfig,
-        premiumTokenAddress: premium,
-        premiumCaipChainId: 'eip155:143',
+        premiumConfig: { address: premium, caipChainId: 'eip155:143' },
       }),
     ).toBe(false);
   });
@@ -313,8 +311,7 @@ describe('isMoneyAccountDelegatedForCard', () => {
         fundingTokens: [premiumToken],
         moneyAccountAddress: MA_ADDRESS,
         vedaConfig,
-        premiumTokenAddress: premium,
-        premiumCaipChainId: 'eip155:143',
+        premiumConfig: { address: premium, caipChainId: 'eip155:143' },
       }),
     ).toBe(false);
   });
@@ -330,8 +327,24 @@ describe('isMoneyAccountDelegatedForCard', () => {
         ],
         moneyAccountAddress: MA_ADDRESS,
         vedaConfig,
-        premiumTokenAddress: premium,
-        premiumCaipChainId: 'eip155:143',
+        premiumConfig: { address: premium, caipChainId: 'eip155:143' },
+      }),
+    ).toBe(true);
+  });
+
+  it('counts a premium row that Baanx reports without an address', () => {
+    expect(
+      areBothMoneyAccountVaultsApproved({
+        fundingTokens: [
+          createFundingToken(),
+          createFundingToken({ address: '', symbol: 'PVMUSD' }),
+        ],
+        moneyAccountAddress: MA_ADDRESS,
+        vedaConfig,
+        premiumConfig: {
+          address: '0x2222222222222222222222222222222222222222',
+          caipChainId: 'eip155:143',
+        },
       }),
     ).toBe(true);
   });
@@ -347,8 +360,7 @@ describe('isMoneyAccountDelegatedForCard', () => {
         ],
         moneyAccountAddress: MA_ADDRESS,
         vedaConfig,
-        premiumTokenAddress: premium,
-        premiumCaipChainId: 'eip155:143',
+        premiumConfig: { address: premium, caipChainId: 'eip155:143' },
       }),
     ).toBe(false);
   });
@@ -450,8 +462,7 @@ describe('isAnyMoneyAccountDelegatedForCard', () => {
           createFundingToken({ address: premium, symbol: 'pvmUSD' }),
         ],
         vedaConfig: null,
-        premiumTokenAddress: premium,
-        premiumCaipChainId: 'eip155:143',
+        premiumConfig: { address: premium, caipChainId: 'eip155:143' },
       }),
     ).toBe(true);
   });
@@ -469,8 +480,7 @@ describe('isAnyMoneyAccountDelegatedForCard', () => {
           }),
         ],
         vedaConfig: null,
-        premiumTokenAddress: premium,
-        premiumCaipChainId: 'eip155:143',
+        premiumConfig: { address: premium, caipChainId: 'eip155:143' },
       }),
     ).toBe(false);
   });

@@ -14,7 +14,10 @@ import { encodeErc20ApproveCalldata } from '../../../../core/Engine/controllers/
 import TransactionTypes from '../../../../core/TransactionTypes';
 import Logger from '../../../../util/Logger';
 import { selectSelectedInternalAccountByScope } from '../../../../selectors/multichainAccounts/accounts';
-import { selectMoneyAccountVedaTokenConfig } from '../../../../selectors/cardController';
+import {
+  selectMoneyAccountPremiumTokenConfig,
+  selectMoneyAccountVedaTokenConfig,
+} from '../../../../selectors/cardController';
 import { isMoneyAccountFundingToken } from '../util/isMoneyAccountEntry';
 import { CardNetwork, CardFundingToken } from '../types';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
@@ -89,6 +92,7 @@ export const useCardDelegation = (token?: CardFundingToken | null) => {
     selectSelectedInternalAccountByScope,
   );
   const vedaConfig = useSelector(selectMoneyAccountVedaTokenConfig);
+  const premiumConfig = useSelector(selectMoneyAccountPremiumTokenConfig);
   const { trackEvent, createEventBuilder } = useAnalytics();
   const [state, setState] = useState<DelegationState>({
     isLoading: false,
@@ -393,7 +397,10 @@ export const useCardDelegation = (token?: CardFundingToken | null) => {
    */
   const submitDelegation = useCallback(
     async (params: DelegationParams) => {
-      if (token && isMoneyAccountFundingToken(token, vedaConfig)) {
+      if (
+        token &&
+        isMoneyAccountFundingToken(token, vedaConfig, premiumConfig)
+      ) {
         const refused = new Error(
           'Money Account tokens cannot be delegated from a non-Money-Account wallet',
         );
@@ -515,6 +522,7 @@ export const useCardDelegation = (token?: CardFundingToken | null) => {
       signSolanaMessage,
       token,
       vedaConfig,
+      premiumConfig,
       trackEvent,
       createEventBuilder,
       needsFaucet,

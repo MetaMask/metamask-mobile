@@ -305,7 +305,11 @@ interface MockAssetBalanceInfo {
 
 const createMockAssetBalancesMap = (
   balanceInfo: MockAssetBalanceInfo,
-  token = mockPriorityToken,
+  token: {
+    address?: string | null;
+    caipChainId?: string | null;
+    walletAddress?: string | null;
+  } = mockPriorityToken,
 ): Map<string, MockAssetBalanceInfo> => {
   const map = new Map<string, MockAssetBalanceInfo>();
   // Use the same key format as the component: `${address}-${caipChainId}-${walletAddress}`
@@ -1180,11 +1184,17 @@ function setupMockSelectors(
   });
 }
 
+// CardFundingToken.walletAddress is optional. The fixture object infers a
+// required string, so tests that omit the address use this wider type.
+type CardHomePriorityToken = Omit<typeof mockPriorityToken, 'walletAddress'> & {
+  walletAddress?: string;
+};
+
 // Helper: Setup useCardHomeData mock with custom values (keeps old params for compatibility)
 function setupLoadCardDataMock(
   overrides?: Partial<{
-    priorityToken: typeof mockPriorityToken | null;
-    allTokens: (typeof mockPriorityToken)[];
+    priorityToken: CardHomePriorityToken | null;
+    allTokens: CardHomePriorityToken[];
     cardDetails: Record<string, unknown> | null;
     isLoading: boolean;
     error: string | null;
@@ -2296,6 +2306,183 @@ describe('CardHome Component', () => {
         screen: Routes.CARD.MODALS.UNLINK_MONEY_ACCOUNT,
         params: {
           fundingSource: 'another MetaMask Money balance',
+          entrypoint: CardEntryPoint.CARD_HOME_UNLINK_MONEY_ACCOUNT,
+        },
+      });
+    });
+
+    it('skips the other vault token of the same Money Account when naming the fallback', () => {
+      const walletAddress = '0xabc';
+      const standardVaultToken = {
+        ...moneyAccountPriorityToken,
+        walletAddress,
+      };
+      const premiumVaultToken = {
+        ...mockPriorityToken,
+        address: '',
+        symbol: 'PVMUSD',
+        name: 'pvmUSD',
+        caipChainId: 'eip155:143',
+        walletAddress,
+        fundingStatus: FundingStatus.Enabled,
+      };
+      const usdtToken = {
+        ...mockPriorityToken,
+        address: '0x456',
+        symbol: 'USDT',
+        name: 'Tether USD',
+        walletAddress,
+        fundingStatus: FundingStatus.Enabled,
+      };
+      setupMockSelectors({
+        isAuthenticated: true,
+        primaryMoneyAccount: { address: walletAddress },
+      });
+      setupLoadCardDataMock({
+        priorityToken: standardVaultToken,
+        allTokens: [standardVaultToken, premiumVaultToken, usdtToken],
+      });
+      render();
+      mockNavigate.mockClear();
+
+      fireEvent.press(
+        screen.getByTestId(CardHomeSelectors.UNLINK_MONEY_ACCOUNT_ITEM),
+      );
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.CARD.MODALS.ID, {
+        screen: Routes.CARD.MODALS.UNLINK_MONEY_ACCOUNT,
+        params: {
+          fundingSource: 'USDT',
+          entrypoint: CardEntryPoint.CARD_HOME_UNLINK_MONEY_ACCOUNT,
+        },
+      });
+    });
+
+    it('names a Money Account with no wallet address when the primary funding asset also has none', () => {
+      const walletAddress = '0xabc';
+      const otherMoneyAccountToken: CardHomePriorityToken = {
+        ...mockPriorityToken,
+        address: '0xb4563bcD3B7764CCBf497f515585f70B6C3EA5Ae',
+        symbol: 'VEDA',
+        name: 'Veda',
+        caipChainId: 'eip155:143',
+        walletAddress: undefined,
+        fundingStatus: FundingStatus.Enabled,
+      };
+      const usdtToken = {
+        ...mockPriorityToken,
+        address: '0x456',
+        symbol: 'USDT',
+        name: 'Tether USD',
+        walletAddress,
+        fundingStatus: FundingStatus.Enabled,
+      };
+      setupMockSelectors({
+        isAuthenticated: true,
+        primaryMoneyAccount: { address: walletAddress },
+        vedaConfig: {
+          caipChainId: 'eip155:143',
+          address: '0xb4563bcD3B7764CCBf497f515585f70B6C3EA5Ae',
+          decimals: 6,
+        },
+      });
+      setupLoadCardDataMock({
+        priorityToken: { ...moneyAccountPriorityToken, walletAddress },
+        allTokens: [
+          { ...moneyAccountPriorityToken, walletAddress },
+          otherMoneyAccountToken,
+          usdtToken,
+        ],
+      });
+      const current = (
+        useCardHomeData as jest.Mock
+      ).getMockImplementation()?.() as {
+        data: {
+          primaryFundingAsset: { address?: string; walletAddress?: string };
+          fundingAssets: { address?: string; walletAddress?: string }[];
+        };
+      };
+      (useCardHomeData as jest.Mock).mockReturnValue({
+        ...current,
+        data: {
+          ...current.data,
+          primaryFundingAsset: {
+            ...current.data.primaryFundingAsset,
+            walletAddress: undefined,
+          },
+          fundingAssets: current.data.fundingAssets.map((asset) =>
+            asset.address === current.data.primaryFundingAsset.address
+              ? { ...asset, walletAddress: undefined }
+              : asset,
+          ),
+        },
+      });
+      render();
+      mockNavigate.mockClear();
+
+      fireEvent.press(
+        screen.getByTestId(CardHomeSelectors.UNLINK_MONEY_ACCOUNT_ITEM),
+      );
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.CARD.MODALS.ID, {
+        screen: Routes.CARD.MODALS.UNLINK_MONEY_ACCOUNT,
+        params: {
+          fundingSource: 'another MetaMask Money balance',
+          entrypoint: CardEntryPoint.CARD_HOME_UNLINK_MONEY_ACCOUNT,
+        },
+      });
+    });
+
+    it('skips the other vault token when the provider names it by its token symbol', () => {
+      const walletAddress = '0xabc';
+      const vaultAddress = '0x1C8a336051D2024E318A229d01F9F6CF96efD316';
+      const premiumVaultToken = {
+        ...moneyAccountPriorityToken,
+        address: '0xBFeC8c2b1ccea3931a1363E4CaC27352c1C908B7',
+        symbol: 'pvmUSD',
+        walletAddress,
+      };
+      const standardVaultToken = {
+        ...mockPriorityToken,
+        address: vaultAddress,
+        symbol: 'vmUSD',
+        name: 'vmUSD',
+        caipChainId: 'eip155:143',
+        walletAddress,
+        fundingStatus: FundingStatus.Enabled,
+      };
+      const usdtToken = {
+        ...mockPriorityToken,
+        address: '0x456',
+        symbol: 'USDT',
+        name: 'Tether USD',
+        walletAddress,
+        fundingStatus: FundingStatus.Enabled,
+      };
+      setupMockSelectors({
+        isAuthenticated: true,
+        primaryMoneyAccount: { address: walletAddress },
+        vedaConfig: {
+          caipChainId: 'eip155:143',
+          address: vaultAddress,
+          decimals: 6,
+        },
+      });
+      setupLoadCardDataMock({
+        priorityToken: premiumVaultToken,
+        allTokens: [premiumVaultToken, standardVaultToken, usdtToken],
+      });
+      render();
+      mockNavigate.mockClear();
+
+      fireEvent.press(
+        screen.getByTestId(CardHomeSelectors.UNLINK_MONEY_ACCOUNT_ITEM),
+      );
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.CARD.MODALS.ID, {
+        screen: Routes.CARD.MODALS.UNLINK_MONEY_ACCOUNT,
+        params: {
+          fundingSource: 'USDT',
           entrypoint: CardEntryPoint.CARD_HOME_UNLINK_MONEY_ACCOUNT,
         },
       });

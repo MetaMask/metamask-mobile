@@ -2151,6 +2151,51 @@ describe('BaanxProvider money account link', () => {
     expect(preparation.context.signatureMessage).toBeUndefined();
   });
 
+  it('updateAssetPriority keeps both vault tokens together when the Money Account is selected', async () => {
+    const put = jest.fn().mockResolvedValue(undefined);
+    const provider = new BaanxProvider({
+      service: { put, apiKey: 'k' } as unknown as BaanxService,
+    });
+    const asset = (
+      externalId: number,
+      symbol: string,
+      priority: number,
+      chainId = 'eip155:143',
+    ) =>
+      ({
+        externalId,
+        symbol,
+        priority,
+        chainId,
+        walletAddress: '0xma',
+      }) as CardFundingAsset;
+    const premium = asset(4, 'PVMUSD', 2);
+
+    await provider.updateAssetPriority(
+      premium,
+      [
+        asset(1, 'USDC', 1, 'eip155:59144'),
+        premium,
+        asset(3, 'USDT', 3, 'eip155:59144'),
+        asset(2, 'VEDA', 4),
+      ],
+      tokens,
+    );
+
+    expect(put).toHaveBeenCalledWith(
+      '/v1/wallet/external/priority',
+      {
+        wallets: [
+          { id: 4, priority: 1 },
+          { id: 2, priority: 2 },
+          { id: 1, priority: 3 },
+          { id: 3, priority: 4 },
+        ],
+      },
+      tokens,
+    );
+  });
+
   it('completeMoneyAccountLink posts veda then pvmusd with the same hash', async () => {
     const post = jest.fn().mockResolvedValue(undefined);
     const put = jest.fn().mockResolvedValue(undefined);

@@ -12,6 +12,9 @@ import useMoneyAccountBalance from '../../Money/hooks/useMoneyAccountBalance';
 import { selectMoneyAccountDisplayAddress } from '../../../../selectors/moneyAccountLifecycleController';
 import { FundingStatus, CardFundingToken } from '../types';
 import { getAssetBalanceKey } from '../util/getAssetBalanceKey';
+import { isPremiumVaultToken } from '../util/vedaToken';
+import { selectMoneyAccountPremiumTokenConfig } from '../../../../selectors/cardController';
+import { usePremiumVaultExchangeRate } from './usePremiumVaultExchangeRate';
 import { useTokensWithBalance } from '../../Bridge/hooks/useTokensWithBalance';
 import { isSolanaChainId } from '@metamask/bridge-controller';
 import { selectCurrentCurrency } from '../../../../selectors/currencyRateController';
@@ -83,14 +86,14 @@ const resolveLiveMoneyAccountDisplay = ({
   withdrawableMusd,
   isMoneyBalanceLoading,
   isMoneyBalanceFetchError,
-  vmusdToMusdRate,
+  shareToMusdRate,
 }: {
   token: CardFundingToken;
   moneyAccountAddress: string | undefined;
   withdrawableMusd: BigNumber | undefined;
   isMoneyBalanceLoading: boolean;
   isMoneyBalanceFetchError: boolean;
-  vmusdToMusdRate: number | undefined;
+  shareToMusdRate: number | undefined;
 }): LiveMoneyAccountDisplay => {
   const ownsThisMoneyAccount = Boolean(
     token.walletAddress &&
@@ -115,9 +118,9 @@ const resolveLiveMoneyAccountDisplay = ({
     return isMoneyBalanceLoading ? { state: 'loading' } : { state: 'fallback' };
   }
 
-  // The cap is in vmUSD shares. Convert with the vault rate, or 1:1 while that
+  // The cap is in vault shares. Convert with the vault rate, or 1:1 while that
   // rate is unavailable, then never show more than the card is allowed to spend.
-  const capMusd = new BigNumber(capShares).multipliedBy(vmusdToMusdRate ?? 1);
+  const capMusd = new BigNumber(capShares).multipliedBy(shareToMusdRate ?? 1);
   const musdBalance = BigNumber.minimum(withdrawableMusd, capMusd);
   return { state: 'ready', musdBalance: musdBalance.toNumber() };
 };
@@ -333,6 +336,21 @@ export const useAssetBalances = (
       ? parsed.toNumber()
       : undefined;
   }, [exchangeRateQuery.data]);
+
+  // pvmUSD shares have their own rate. Valuing them at the standard vault's
+  // rate would show the wrong amount.
+  const premiumConfig = useSelector(selectMoneyAccountPremiumTokenConfig);
+  const hasPremiumEntry = useMemo(
+    () =>
+      tokens.some(
+        (token) =>
+          token?.isMoneyAccountEntry &&
+          isPremiumVaultToken(token, premiumConfig),
+      ),
+    [tokens, premiumConfig],
+  );
+  const { rate: pvmusdToMusdRate, isPending: isPremiumRatePending } =
+    usePremiumVaultExchangeRate({ enabled: hasPremiumEntry });
 
   const moneyAccountAddress = useSelector(selectMoneyAccountDisplayAddress);
   // Same query the Money tab observes, so this adds no second balance fetch
@@ -843,13 +861,19 @@ export const useAssetBalances = (
 
       // A live Money read replaces an empty provider snapshot, which would
       // otherwise render as unavailable ("—") or a stale spendable balance.
+      const isPremiumEntry =
+        Boolean(token.isMoneyAccountEntry) &&
+        isPremiumVaultToken(token, premiumConfig);
+      const shareToMusdRate = isPremiumEntry
+        ? pvmusdToMusdRate
+        : vmusdToMusdRate;
       const liveMoney = resolveLiveMoneyAccountDisplay({
         token,
         moneyAccountAddress,
         withdrawableMusd,
         isMoneyBalanceLoading,
         isMoneyBalanceFetchError,
-        vmusdToMusdRate,
+        shareToMusdRate,
       });
       if (liveMoney.state === 'loading') {
         map.set(tokenKey, {
@@ -970,8 +994,10 @@ export const useAssetBalances = (
       );
 
       if (token.isMoneyAccountEntry) {
-        const ratePending =
-          exchangeRateQuery.data === undefined && exchangeRateQuery.isFetching;
+        const ratePending = isPremiumEntry
+          ? isPremiumRatePending
+          : exchangeRateQuery.data === undefined &&
+            exchangeRateQuery.isFetching;
         if (ratePending) {
           balanceFiat = TOKEN_BALANCE_LOADING;
           balanceFormatted = TOKEN_BALANCE_LOADING;
@@ -980,7 +1006,7 @@ export const useAssetBalances = (
           const safeBalance = Number.isNaN(rawTokenBalance)
             ? 0
             : rawTokenBalance;
-          // vmUSD is a Veda vault share, so convert it to its mUSD value via the
+          // The entry is a vault share, so convert it to its mUSD value via the
           // vault exchange rate (falling back to 1:1 when the rate is unavailable).
           // mUSD is a USD-pegged stablecoin, so the mUSD amount IS the dollar
           // value — we render it as USD 1:1 rather than through live market data,
@@ -988,14 +1014,18 @@ export const useAssetBalances = (
           // keeps the Card "Avail. balance" identical to the Money balance for the
           // same vmUSD position.
           const musdBalance =
-            vmusdToMusdRate !== undefined
-              ? safeBalance * vmusdToMusdRate
+            shareToMusdRate !== undefined
+              ? safeBalance * shareToMusdRate
               : safeBalance;
           balanceFiat = formatWithThreshold(musdBalance, 0.01, I18n.locale, {
             style: 'currency',
             currency: 'USD',
           });
           rawFiatNumber = musdBalance;
+          balanceFormatted = formatCardTokenBalance(
+            musdBalance,
+            token.displaySymbol ?? token.symbol,
+          );
         }
       }
 
@@ -1029,6 +1059,9 @@ export const useAssetBalances = (
     exchangeRateQuery.data,
     exchangeRateQuery.isFetching,
     vmusdToMusdRate,
+    pvmusdToMusdRate,
+    isPremiumRatePending,
+    premiumConfig,
     moneyAccountAddress,
     withdrawableMusd,
     isMoneyBalanceLoading,

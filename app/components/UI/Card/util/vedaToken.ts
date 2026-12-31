@@ -8,13 +8,27 @@ export const MONEY_ACCOUNT_DELEGATION_CAIP_CHAIN_ID =
 
 export const MONEY_ACCOUNT_DELEGATION_TOKEN_KEY = 'veda';
 
+export const MONEY_ACCOUNT_PREMIUM_DELEGATION_TOKEN_KEY = 'pvmusd';
+
 export const MONEY_ACCOUNT_DISPLAY_SYMBOL = 'mUSD';
+
+const MONEY_ACCOUNT_VAULT_SYMBOLS = new Set([
+  MONEY_ACCOUNT_DELEGATION_TOKEN_KEY,
+  MONEY_ACCOUNT_PREMIUM_DELEGATION_TOKEN_KEY,
+  // Immersve and the token contract name the standard vault token this way.
+  'vmusd',
+]);
 
 export interface VedaTokenConfig {
   caipChainId: CaipChainId;
   address: string;
   decimals: number;
   delegationContract?: string;
+}
+
+export interface PremiumVaultTokenConfig {
+  caipChainId: CaipChainId;
+  address: string;
 }
 
 const parseEvmCaipChainId = (chainId: string): CaipChainId => {
@@ -115,6 +129,40 @@ export const isVedaToken = (
     token.symbol?.toLowerCase() === MONEY_ACCOUNT_DELEGATION_TOKEN_KEY
   );
 };
+
+/**
+ * True for the premium vault share token. Baanx reports the token by currency
+ * and leaves its address empty when the card feature flag does not list it, so
+ * the symbol counts on the Money Account chain.
+ */
+export const isPremiumVaultToken = (
+  token: {
+    address?: string | null;
+    stagingTokenAddress?: string | null;
+    caipChainId?: CaipChainId | string | null;
+    symbol?: string | null;
+  },
+  premiumConfig?: PremiumVaultTokenConfig | null,
+): boolean => {
+  if (
+    token.caipChainId === MONEY_ACCOUNT_DELEGATION_CAIP_CHAIN_ID &&
+    token.symbol?.toLowerCase() === MONEY_ACCOUNT_PREMIUM_DELEGATION_TOKEN_KEY
+  ) {
+    return true;
+  }
+  if (!premiumConfig || token.caipChainId !== premiumConfig.caipChainId) {
+    return false;
+  }
+  const target = premiumConfig.address.toLowerCase();
+  return (
+    token.address?.toLowerCase() === target ||
+    token.stagingTokenAddress?.toLowerCase() === target
+  );
+};
+
+/** True for either vault token. Users only ever see these as Money Account. */
+export const isMoneyAccountVaultSymbol = (symbol?: string | null): boolean =>
+  MONEY_ACCOUNT_VAULT_SYMBOLS.has(symbol?.toLowerCase() ?? '');
 
 /**
  * True when the Money Account spending token (VEDA) is present and enabled in

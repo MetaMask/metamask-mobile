@@ -36,6 +36,11 @@ jest.mock('../../Money/hooks/useMoneyAccountBalance', () => ({
     isBalanceFetchError: false,
   })),
 }));
+const mockUsePremiumVaultExchangeRate = jest.fn();
+jest.mock('./usePremiumVaultExchangeRate', () => ({
+  usePremiumVaultExchangeRate: (params: { enabled: boolean }) =>
+    mockUsePremiumVaultExchangeRate(params),
+}));
 jest.mock('../../../../selectors/moneyAccountLifecycleController', () => ({
   selectMoneyAccountDisplayAddress: jest.fn(),
 }));
@@ -232,6 +237,10 @@ describe('useAssetBalances', () => {
       return 'USD';
     });
 
+    mockUsePremiumVaultExchangeRate.mockReturnValue({
+      rate: undefined,
+      isPending: false,
+    });
     mockSelectAsset.mockReturnValue(undefined);
     mockUseTokensWithBalance.mockReturnValue([]);
     mockUseMoneyAccountBalance.mockReturnValue({
@@ -1750,6 +1759,21 @@ describe('useAssetBalances', () => {
       expect(balanceInfo?.balanceFiat).toBe('$100.00');
     });
 
+    it('names the balance mUSD instead of the raw vault token', () => {
+      setExchangeRate('1020000');
+      setupSelectorMock({});
+      const vaultToken = {
+        ...mockMoneyAccountToken,
+        symbol: 'VEDA',
+        displaySymbol: 'mUSD',
+      };
+
+      const { result } = renderHook(() => useAssetBalances([vaultToken]));
+
+      const [balanceInfo] = [...result.current.values()];
+      expect(balanceInfo.balanceFormatted).toBe('102.000000 mUSD');
+    });
+
     it('falls back to the raw share balance (1:1 USD) when the vault exchange rate is unavailable', () => {
       // No exchange rate → vmUSD shares are shown 1:1 as USD (no worse than
       // today, and correct once the rate loads).
@@ -1992,6 +2016,67 @@ describe('useAssetBalances', () => {
       // 10 vmUSD shares × 1.05 = 10.5 mUSD, below the 31.2 vault value.
       expect(balanceInfo?.rawFiatNumber).toBeCloseTo(10.5, 5);
       expect(balanceInfo?.balanceFiat).toBe('$10.50');
+    });
+
+    describe('premium vault token', () => {
+      // Funds a Money account that is not on this device, so the provider
+      // balance is converted instead of the live one.
+      const premiumToken: CardFundingToken = {
+        ...moneyAccountToken,
+        address: '',
+        symbol: 'PVMUSD',
+        caipChainId: 'eip155:143',
+        spendableBalance: '10',
+        walletAddress: '0xother',
+      };
+
+      it('converts pvmUSD shares at the premium vault rate', () => {
+        setExchangeRate('1050000');
+        mockUsePremiumVaultExchangeRate.mockReturnValue({
+          rate: 1.2,
+          isPending: false,
+        });
+
+        const { result } = renderHook(() => useAssetBalances([premiumToken]));
+
+        expect(
+          result.current.get(balanceKey(premiumToken))?.rawFiatNumber,
+        ).toBeCloseTo(12, 5);
+        expect(mockUsePremiumVaultExchangeRate).toHaveBeenCalledWith({
+          enabled: true,
+        });
+      });
+
+      it('shows shares 1:1 instead of the standard rate when the premium rate is unavailable', () => {
+        setExchangeRate('1050000');
+
+        const { result } = renderHook(() => useAssetBalances([premiumToken]));
+
+        expect(
+          result.current.get(balanceKey(premiumToken))?.rawFiatNumber,
+        ).toBeCloseTo(10, 5);
+      });
+
+      it('shows loading while the premium rate is being read', () => {
+        mockUsePremiumVaultExchangeRate.mockReturnValue({
+          rate: undefined,
+          isPending: true,
+        });
+
+        const { result } = renderHook(() => useAssetBalances([premiumToken]));
+
+        expect(result.current.get(balanceKey(premiumToken))?.balanceFiat).toBe(
+          TOKEN_BALANCE_LOADING,
+        );
+      });
+
+      it('does not read the premium rate without a premium entry', () => {
+        renderHook(() => useAssetBalances([moneyAccountToken]));
+
+        expect(mockUsePremiumVaultExchangeRate).toHaveBeenCalledWith({
+          enabled: false,
+        });
+      });
     });
 
     it('shows the live value when the provider snapshot is empty', () => {

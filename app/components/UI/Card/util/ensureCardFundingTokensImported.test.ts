@@ -84,6 +84,26 @@ describe('ensureCardFundingTokensImported', () => {
     );
   });
 
+  it.each(['VEDA', 'pvmUSD'])(
+    'adds the network but does not list the %s vault token in the wallet',
+    async (symbol) => {
+      await ensureCardFundingTokensImported(
+        [
+          {
+            ...baseSepoliaToken,
+            caipChainId: 'eip155:143',
+            symbol,
+            isMoneyAccountEntry: true,
+          },
+        ],
+        mockEnsureNetworkExists,
+      );
+
+      expect(mockEnsureNetworkExists).toHaveBeenCalledWith('eip155:143');
+      expect(mockAddCustomAsset).not.toHaveBeenCalled();
+    },
+  );
+
   it('skips a token already tracked in TokensController', async () => {
     mockGetAllTokens.mockReturnValue({
       '0x14a34': {

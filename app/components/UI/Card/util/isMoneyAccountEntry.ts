@@ -1,5 +1,10 @@
 import type { CaipChainId } from '@metamask/utils';
-import { isVedaToken, type VedaTokenConfig } from './vedaToken';
+import {
+  isPremiumVaultToken,
+  isVedaToken,
+  type PremiumVaultTokenConfig,
+  type VedaTokenConfig,
+} from './vedaToken';
 
 export const isMoneyAccountEntry = (
   token: {
@@ -9,14 +14,16 @@ export const isMoneyAccountEntry = (
     symbol?: string | null;
   },
   vedaConfig: VedaTokenConfig | null,
-): boolean => isVedaToken(token, vedaConfig);
+  premiumConfig?: PremiumVaultTokenConfig | null,
+): boolean =>
+  isVedaToken(token, vedaConfig) || isPremiumVaultToken(token, premiumConfig);
 
 /**
  * True when a funding row is the Money Account spending token.
  *
  * `isMoneyAccountEntry` is not always set on the canonical Money Account
- * token (the Immersve-shaped one in particular), so a VEDA address or
- * symbol match counts too.
+ * token (the Immersve-shaped one in particular), so an address or symbol
+ * match on either vault token counts too.
  */
 export const isMoneyAccountFundingToken = (
   token: {
@@ -27,5 +34,7 @@ export const isMoneyAccountFundingToken = (
     isMoneyAccountEntry?: boolean;
   },
   vedaConfig: VedaTokenConfig | null,
+  premiumConfig?: PremiumVaultTokenConfig | null,
 ): boolean =>
-  token.isMoneyAccountEntry === true || isVedaToken(token, vedaConfig);
+  token.isMoneyAccountEntry === true ||
+  isMoneyAccountEntry(token, vedaConfig, premiumConfig);

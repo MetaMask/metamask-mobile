@@ -50,6 +50,7 @@ import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { CardActions, CardScreens, withCardProvider } from '../util/metrics';
 import {
   selectCardActiveProviderId,
+  selectMoneyAccountPremiumTokenConfig,
   selectMoneyAccountVedaTokenConfig,
 } from '../../../../selectors/cardController';
 import { isMoneyAccountFundingToken } from '../util/isMoneyAccountEntry';
@@ -146,9 +147,11 @@ const useSpendingLimit = ({
   const activeProviderId = useSelector(selectCardActiveProviderId);
   const { sdk } = useCardSDK();
   const vedaConfig = useSelector(selectMoneyAccountVedaTokenConfig);
+  const premiumConfig = useSelector(selectMoneyAccountPremiumTokenConfig);
 
   const isInitialMoneyAccountToken = Boolean(
-    initialToken && isMoneyAccountFundingToken(initialToken, vedaConfig),
+    initialToken &&
+      isMoneyAccountFundingToken(initialToken, vedaConfig, premiumConfig),
   );
   const initialLimitState =
     initialToken && !isInitialMoneyAccountToken
@@ -191,7 +194,7 @@ const useSpendingLimit = ({
   const isMoneyAccountLocked = Boolean(
     isManageFlow &&
       priorityToken &&
-      isMoneyAccountFundingToken(priorityToken, vedaConfig),
+      isMoneyAccountFundingToken(priorityToken, vedaConfig, premiumConfig),
   );
   const { totalFiatFormatted: moneyAccountTotalFiatFormatted } =
     useMoneyAccountBalance();
@@ -311,7 +314,7 @@ const useSpendingLimit = ({
       token: CardFundingToken,
       options?: { notifyOnReject?: boolean },
     ): boolean => {
-      if (isMoneyAccountFundingToken(token, vedaConfig)) {
+      if (isMoneyAccountFundingToken(token, vedaConfig, premiumConfig)) {
         if (moneyAccountCardToken && primaryMoneyAccount?.address) {
           return enterMoneyAccountSource();
         }
@@ -327,6 +330,7 @@ const useSpendingLimit = ({
     },
     [
       vedaConfig,
+      premiumConfig,
       moneyAccountCardToken,
       primaryMoneyAccount?.address,
       enterMoneyAccountSource,
@@ -442,7 +446,9 @@ const useSpendingLimit = ({
     if (hasInitialized) return;
 
     if (initialToken) {
-      if (!isMoneyAccountFundingToken(initialToken, vedaConfig)) {
+      if (
+        !isMoneyAccountFundingToken(initialToken, vedaConfig, premiumConfig)
+      ) {
         selectSourceToken(initialToken);
         setIsAutoSelectedDefault(false);
         setHasInitialized(true);
@@ -465,7 +471,7 @@ const useSpendingLimit = ({
     if (
       isManageFlow &&
       priorityToken &&
-      isMoneyAccountFundingToken(priorityToken, vedaConfig) &&
+      isMoneyAccountFundingToken(priorityToken, vedaConfig, premiumConfig) &&
       !hasUserExitedMoneyAccountSourceRef.current
     ) {
       if (!selectSourceToken(priorityToken)) {
@@ -490,7 +496,7 @@ const useSpendingLimit = ({
 
     if (!selectedToken && priorityToken) {
       const skipMoneyAccountPriority =
-        isMoneyAccountFundingToken(priorityToken, vedaConfig) &&
+        isMoneyAccountFundingToken(priorityToken, vedaConfig, premiumConfig) &&
         hasUserExitedMoneyAccountSourceRef.current;
       if (!skipMoneyAccountPriority && selectSourceToken(priorityToken)) {
         setIsAutoSelectedDefault(true);
@@ -520,7 +526,7 @@ const useSpendingLimit = ({
             getSupportedTokensByChainId: getSdkTokens ?? (() => []),
           });
     const tokensToSearch = candidateTokens.filter(
-      (token) => !isMoneyAccountFundingToken(token, vedaConfig),
+      (token) => !isMoneyAccountFundingToken(token, vedaConfig, premiumConfig),
     );
 
     if (tokensToSearch.length > 0) {
@@ -562,6 +568,7 @@ const useSpendingLimit = ({
     canLinkMoneyAccount,
     moneyAccountCardToken,
     vedaConfig,
+    premiumConfig,
   ]);
 
   // Upgrade auto-picked default to Money Account when canLink resolves late.
@@ -791,7 +798,10 @@ const useSpendingLimit = ({
     }
 
     const tokenToUse = selectedToken ?? priorityToken;
-    if (tokenToUse && isMoneyAccountFundingToken(tokenToUse, vedaConfig)) {
+    if (
+      tokenToUse &&
+      isMoneyAccountFundingToken(tokenToUse, vedaConfig, premiumConfig)
+    ) {
       const refused = new Error(
         'Refusing to delegate a Money Account token from a non-Money-Account wallet',
       );
@@ -876,6 +886,7 @@ const useSpendingLimit = ({
     isMoneyAccountSource,
     confirmMoneyAccountLinkInBackground,
     vedaConfig,
+    premiumConfig,
   ]);
 
   const cancel = useCallback(() => {
