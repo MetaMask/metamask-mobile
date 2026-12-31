@@ -83,6 +83,7 @@ import {
   getCandlePeriodLabel,
 } from '../../../UI/Charts/CandlePeriodSelector';
 import { PerpsStreamProvider } from '../../../UI/Perps/providers/PerpsStreamManager';
+import { usePerpsSurface } from '../../../UI/Perps/hooks/usePerpsSurface';
 import TraderPositionPnLCard from './components/TraderPositionPnLCard';
 import TraderTradesSection, {
   type TraderTradesSectionGeometry,
@@ -525,6 +526,7 @@ const TraderPositionView = () => {
   });
 
   const isPerp = displayPosition ? isPerpPosition(displayPosition) : false;
+  usePerpsSurface(isPerp);
   const [isAdvancedChartActive, setIsAdvancedChartActive] = useState(true);
 
   useEffect(() => {

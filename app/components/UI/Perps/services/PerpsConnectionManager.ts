@@ -123,6 +123,7 @@ class PerpsConnectionManagerClass {
   private ensureConnectedPromise: Promise<void> | null = null;
   private hasPreloaded = false;
   private isPreloading = false;
+  private isPricePrewarmEnabled = true;
   private prewarmCleanups: (() => void)[] = [];
   private unsubscribeFromStore: (() => void) | null = null;
   private previousAddress: string | undefined;
@@ -1924,7 +1925,7 @@ class PerpsConnectionManagerClass {
       // Get the singleton StreamManager instance
       const streamManager = getStreamManagerInstance();
 
-      // Pre-warm all channels including prices for all markets
+      // Pre-warm all channels, including prices for all markets when allowed
       // This creates persistent subscriptions that keep connections alive
       // Store cleanup functions to call when leaving Perps
       const positionCleanup = streamManager.positions.prewarm();
@@ -1937,8 +1938,7 @@ class PerpsConnectionManagerClass {
       // Portfolio balance updates are now handled by usePerpsPortfolioBalance via usePerpsLiveAccount
 
       // Position updates are no longer needed for balance persistence since we use live streams
-      // Price channel prewarm is async and subscribes to all market prices
-      const priceCleanup = await streamManager.prices.prewarm();
+      const priceCleanup = await this.startPriceStream();
 
       this.prewarmCleanups.push(
         positionCleanup,
@@ -1971,6 +1971,42 @@ class PerpsConnectionManagerClass {
     } finally {
       this.isPreloading = false;
     }
+  }
+
+  /**
+   * Prewarm every market's price, or subscribe only to the symbols that mounted
+   * screens ask for when the device or network tier rules the prewarm out.
+   */
+  private async startPriceStream(): Promise<() => void> {
+    const { prices } = getStreamManagerInstance();
+    if (this.isPricePrewarmEnabled) {
+      return await prices.prewarm();
+    }
+    prices.cleanupPrewarm();
+    prices.reconnect();
+    return () => prices.cleanupPrewarm();
+  }
+
+  /**
+   * Allow or stop the all-market price prewarm. Applies immediately to a live
+   * connection, otherwise to the next one.
+   */
+  setPricePrewarmEnabled(isEnabled: boolean): void {
+    if (this.isPricePrewarmEnabled === isEnabled) {
+      return;
+    }
+    this.isPricePrewarmEnabled = isEnabled;
+    if (!this.hasPreloaded) {
+      return;
+    }
+    this.startPriceStream()
+      .then((cleanup) => this.prewarmCleanups.push(cleanup))
+      .catch((error) => {
+        Logger.error(
+          ensureError(error, 'PerpsConnectionManager.setPricePrewarmEnabled'),
+          { tags: { feature: PERPS_CONSTANTS.FeatureName } },
+        );
+      });
   }
 
   /**

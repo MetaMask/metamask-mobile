@@ -7,7 +7,7 @@ import React, {
   useRef,
 } from 'react';
 import { View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { useSelector } from 'react-redux';
 import {
@@ -46,6 +46,7 @@ import Routes from '../../../../../constants/navigation/Routes';
 import useHomeViewedEvent, {
   HomeSectionNames,
 } from '../../hooks/useHomeViewedEvent';
+import { useSectionViewportVisible } from '../../hooks/useSectionViewportVisible';
 import { useSectionPerformance } from '../../hooks/useSectionPerformance';
 import type { SectionRefreshHandle } from '../../types';
 import { useUnifiedWatchlist } from '../../../../UI/Watchlist/hooks/useUnifiedWatchlist';
@@ -53,6 +54,7 @@ import { useUnifiedWatchlistPerpsHandlers } from '../../../../UI/Watchlist/hooks
 import WatchlistUnavailablePerpRow from '../../../../UI/Watchlist/WatchlistUnavailablePerpRow';
 import WatchlistErrorRow from '../../../../UI/Watchlist/WatchlistErrorRow';
 import WatchlistTokenRowItem from '../../../../UI/Watchlist/WatchlistTokenRowItem';
+import { usePerpsSurface } from '../../../../UI/Perps/hooks/usePerpsSurface';
 import PerpsMarketRowItem from '../../../../UI/Perps/components/PerpsMarketRowItem/PerpsMarketRowItem';
 import {
   PERPS_EVENT_VALUE,
@@ -107,6 +109,8 @@ interface WatchlistSectionShellProps extends WatchlistSectionProps {
   showFallback: boolean;
   showSuggestedSkeletons: boolean;
   refresh: () => Promise<void>;
+  /** The section lists Perps markets, so seeing it starts the Perps streams. */
+  hasPerps?: boolean;
   children: React.ReactNode;
 }
 
@@ -156,6 +160,7 @@ const WatchlistSectionShell = forwardRef<
       showFallback,
       showSuggestedSkeletons,
       refresh,
+      hasPerps = false,
       children,
     },
     ref,
@@ -169,7 +174,13 @@ const WatchlistSectionShell = forwardRef<
 
     useImperativeHandle(ref, () => ({ refresh }), [refresh]);
 
-    const { onLayout } = useHomeViewedEvent({
+    const isFocused = useIsFocused();
+    const isTabSelected = useContext(TabSelectionContext) ?? true;
+    const { isVisible, onLayout: onViewportLayout } =
+      useSectionViewportVisible(sectionViewRef);
+    usePerpsSurface(hasPerps && isVisible && isFocused && isTabSelected);
+
+    const { onLayout: onViewedLayout } = useHomeViewedEvent({
       sectionRef: enabled ? sectionViewRef : null,
       isLoading,
       sectionName: HomeSectionNames.WATCHLIST,
@@ -188,6 +199,11 @@ const WatchlistSectionShell = forwardRef<
       isLoading,
       enabled,
     });
+
+    const handleLayout = useCallback(() => {
+      onViewportLayout();
+      onViewedLayout();
+    }, [onViewedLayout, onViewportLayout]);
 
     if (!enabled) {
       return null;
@@ -220,7 +236,7 @@ const WatchlistSectionShell = forwardRef<
     };
 
     return (
-      <View ref={sectionViewRef} onLayout={onLayout}>
+      <View ref={sectionViewRef} onLayout={handleLayout}>
         <SectionDivider />
         <SectionHeader
           title={strings('homepage.sections.watchlist')}
@@ -397,6 +413,7 @@ const MixedWatchlistSection = forwardRef<
       ref={ref}
       sectionIndex={sectionIndex}
       totalSectionsLoaded={totalSectionsLoaded}
+      hasPerps
       enabled
       isLoading={isInitialLoading}
       isEmpty={isEmpty}

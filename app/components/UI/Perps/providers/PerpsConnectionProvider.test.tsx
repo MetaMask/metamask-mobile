@@ -4,6 +4,10 @@ import { Text } from 'react-native';
 import { PerpsConnectionProvider } from './PerpsConnectionProvider';
 import { usePerpsConnection } from '../hooks/usePerpsConnection';
 import { PerpsConnectionManager } from '../services/PerpsConnectionManager';
+import {
+  hasOpenedPerpsSurface,
+  resetPerpsSurface,
+} from '../services/PerpsSurfaceActivation';
 import { PERPS_CONNECTION_SOURCE } from '../constants/perpsConfig';
 import Logger from '../../../../util/Logger';
 import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
@@ -147,6 +151,23 @@ describe('PerpsConnectionProvider', () => {
     );
 
     expect(getByText('Child Component')).toBeDefined();
+  });
+
+  it.each([
+    [{}, true],
+    [{ suppressErrorView: true }, true],
+    [{ startsStreams: false }, false],
+    [{ isEnabled: false }, false],
+  ])('with props %p, starting the streams is %s', (props, hasOpened) => {
+    const { unmount } = render(
+      <PerpsConnectionProvider {...props}>
+        <Text>Child Component</Text>
+      </PerpsConnectionProvider>,
+    );
+
+    expect(hasOpenedPerpsSurface()).toBe(hasOpened);
+    unmount();
+    resetPerpsSurface();
   });
 
   it('does not poll connection state when disabled', () => {

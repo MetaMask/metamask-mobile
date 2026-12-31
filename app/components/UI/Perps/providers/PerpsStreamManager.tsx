@@ -926,6 +926,7 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
   private readonly symbols = new Set<string>();
   private prewarmUnsubscribe?: () => void;
   private actualPriceUnsubscribe?: () => void;
+  private symbolResubscribeTimer?: ReturnType<typeof setTimeout>;
   private firstDataTraceId?: string;
   private deliveryToken = 0;
 
@@ -1191,6 +1192,30 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
     }
   }
 
+  /** Coalesces the symbols of rows that mount together into one resubscribe. */
+  private scheduleSymbolResubscribe(): void {
+    this.symbolResubscribeTimer ??= setTimeout(() => {
+      this.symbolResubscribeTimer = undefined;
+      const previousSubscription = this.wsSubscription;
+      if (!previousSubscription || this.prewarmUnsubscribe) {
+        return;
+      }
+      this.endOpenFirstDataTrace();
+      // Open the wider subscription first so mounted rows keep their stream.
+      this.wsSubscription = null;
+      this.connect();
+      previousSubscription();
+    }, 0);
+  }
+
+  public disconnect(): void {
+    if (this.symbolResubscribeTimer) {
+      clearTimeout(this.symbolResubscribeTimer);
+      this.symbolResubscribeTimer = undefined;
+    }
+    super.disconnect();
+  }
+
   subscribeToSymbols(params: {
     symbols: string[];
     /**
@@ -1202,15 +1227,20 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
     throttleMs?: number;
   }): () => void {
     // Track symbols for filtering
+    const hasNewSymbol = params.symbols.some((s) => !this.symbols.has(s));
     params.symbols.forEach((s) => {
       this.symbols.add(s);
     });
 
-    // Ensure connection is established (allMids provides all symbols)
-    // No need to reconnect when new symbols are added since allMids
-    // already provides prices for all markets
-    if (!this.wsSubscription && !this.prewarmUnsubscribe) {
-      this.connect();
+    // The prewarm already covers every market. Without it, the controller only
+    // delivers the symbols named when the subscription opened, so a new symbol
+    // needs a wider one.
+    if (!this.prewarmUnsubscribe) {
+      if (!this.wsSubscription) {
+        this.connect();
+      } else if (hasNewSymbol) {
+        this.scheduleSymbolResubscribe();
+      }
     }
 
     return this.subscribe({

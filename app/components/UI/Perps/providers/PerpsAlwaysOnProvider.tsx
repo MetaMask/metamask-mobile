@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { AppState } from 'react-native';
 import { useSelector } from 'react-redux';
 import {
@@ -15,6 +21,8 @@ import { PERPS_CONNECTION_SOURCE } from '../constants/perpsConfig';
 import { selectPerpsEnabledFlag } from '../index';
 import Engine from '../../../../core/Engine';
 import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
+import { useNetworkTier } from '../../../../hooks/useNetworkTier';
+import { getHardwareTier } from '../../../../util/deviceCapability';
 import { ensureError } from '../../../../util/errorUtils';
 import { initPerpsLifecycleTracking } from '../utils/perpsLifecycleContext';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
@@ -24,6 +32,9 @@ import NotificationsService, {
 import { strings } from '../../../../../locales/i18n';
 import { usePerpsEventTracking } from '../hooks/usePerpsEventTracking';
 import { usePerpsChaseOrders } from '../hooks/usePerpsChaseOrders';
+import { useHasOpenedPerpsSurface } from '../hooks/usePerpsSurface';
+import { resetPerpsSurface } from '../services/PerpsSurfaceActivation';
+import { getPerpsPrewarmPolicy } from '../utils/perpsPrewarmPolicy';
 import { selectPerpsMobileChaseEnabledFlag } from '../selectors/featureFlags';
 import { selectIsMetaMaskPushNotificationsEnabled } from '../../../../selectors/notifications';
 import { useFeatureNotificationsStatus } from '../../../Views/Settings/NotificationsSettings/hooks/useFeatureNotificationsStatus';
@@ -68,11 +79,13 @@ const ChaseNotificationPreference = ({
 };
 
 /**
- * Top-level always-on provider for Perps WebSocket connections.
+ * Top-level owner of the Perps WebSocket connection.
  *
  * Mounts once at the wallet root and manages the singleton
- * PerpsConnectionManager lifecycle for the entire app lifetime:
- * - Connects on mount (when perps is enabled)
+ * PerpsConnectionManager lifecycle:
+ * - Stays closed until the first Perps surface is shown (see `usePerpsSurface`)
+ * - Then connects and stays connected across wallet and Perps screens
+ * - Prewarms prices and preloads market data only on capable devices and networks
  * - Disconnects when app goes to background (20s grace period in manager)
  * - Reconnects when app returns to foreground
  * - Disconnects on unmount
@@ -89,6 +102,15 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const isPerpsEnabled = useSelector(selectPerpsEnabledFlag);
   const isPerpsEnabledRef = useRef(isPerpsEnabled);
+  const hasOpenedSurface = useHasOpenedPerpsSurface();
+  const networkTier = useNetworkTier();
+  const [hardwareTier] = useState(getHardwareTier);
+  const { canPrewarmPrices, canPreloadMarketData } = getPerpsPrewarmPolicy({
+    networkTier,
+    hardwareTier,
+  });
+  const shouldPreloadMarketData =
+    isPerpsEnabled && hasOpenedSurface && canPreloadMarketData;
   const { track } = usePerpsEventTracking();
   const isChaseEnabled = useSelector(selectPerpsMobileChaseEnabledFlag);
   const isPushNotificationsEnabled = useSelector(
@@ -181,17 +203,26 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
   // Track AppState so Perps CUF spans can tag lifecycle_context.
   useEffect(() => initPerpsLifecycleTracking(), []);
 
-  useEffect(() => {
-    const controller = Engine.context.PerpsController;
+  useEffect(() => resetPerpsSurface, []);
 
-    if (!isPerpsEnabled) {
-      controller?.stopMarketDataPreload?.();
+  // Declared before the connect effect so the first preload reads the tiers.
+  useEffect(() => {
+    PerpsConnectionManager.setPricePrewarmEnabled(canPrewarmPrices);
+  }, [canPrewarmPrices]);
+
+  useEffect(() => {
+    if (!shouldPreloadMarketData) {
+      return undefined;
+    }
+    const controller = Engine.context.PerpsController;
+    controller?.startMarketDataPreload?.();
+    return () => controller?.stopMarketDataPreload?.();
+  }, [shouldPreloadMarketData]);
+
+  useEffect(() => {
+    if (!isPerpsEnabled || !hasOpenedSurface) {
       return;
     }
-
-    // Keep the legacy preload lifecycle attached to the always-on provider so
-    // it runs in both wallet tab and homepage-sections flows.
-    controller?.startMarketDataPreload?.();
 
     let isActive = true;
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
@@ -618,7 +649,6 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
       if (reconnectTimer) {
         clearTimeout(reconnectTimer);
       }
-      controller?.stopMarketDataPreload?.();
       const chaseLifecycle = chaseLifecycleRef.current;
       if (!chaseLifecycle.shouldSuspendChaseOrders) {
         PerpsConnectionManager.disconnect();
@@ -653,7 +683,7 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
           }
         });
     };
-  }, [isPerpsEnabled]);
+  }, [isPerpsEnabled, hasOpenedSurface]);
 
   return (
     <>

@@ -4,6 +4,10 @@ import { screen, fireEvent, act } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import useSectionViewportVisible from '../../hooks/useSectionViewportVisible';
 import PerpsSection from './PerpsSection';
+import {
+  hasOpenedPerpsSurface,
+  resetPerpsSurface,
+} from '../../../../UI/Perps/services/PerpsSurfaceActivation';
 import { TabSelectionContext } from '../../../../../contexts/TabSelectionContext';
 import Routes from '../../../../../constants/navigation/Routes';
 import { MetaMetricsEvents } from '../../../../../core/Analytics/MetaMetrics.events';
@@ -536,6 +540,27 @@ describe('PerpsSection', () => {
       expect.any(Object),
     );
   });
+
+  it.each([true, false])(
+    'starts the Perps streams only when on screen (visible: %s)',
+    (isVisible) => {
+      resetPerpsSurface();
+      jest
+        .mocked(useSectionViewportVisible)
+        .mockReturnValue({ isVisible, onLayout: jest.fn() });
+
+      const { unmount } = renderWithProvider(
+        <PerpsSection sectionIndex={0} totalSectionsLoaded={1} />,
+      );
+
+      expect(hasOpenedPerpsSurface()).toBe(isVisible);
+      unmount();
+      resetPerpsSurface();
+      jest
+        .mocked(useSectionViewportVisible)
+        .mockReturnValue({ isVisible: true, onLayout: jest.fn() });
+    },
+  );
 
   it('uses the market source cache state for trending content', () => {
     mockResolvePerpsMarketSource.mockReturnValue('memory_cache');

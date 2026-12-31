@@ -19,6 +19,7 @@ import type { AppStackNavigationProp } from '../../../../../../core/NavigationSe
 import { formatPriceWithSubscriptNotation } from '../../../../../../util/number/subscriptNotation';
 import { formatPerpsPrice } from '../../../../Perps/utils/formatUtils';
 import { PerpsStreamProvider } from '../../../../Perps/providers/PerpsStreamManager';
+import { usePerpsSurface } from '../../../../Perps/hooks/usePerpsSurface';
 import { usePerpsLiveFocusedPrice } from '../../../../Perps/hooks/stream/usePerpsLiveFocusedPrice';
 import AlertTypeToggle from '../../components/AlertTypeToggle';
 import {
@@ -49,6 +50,7 @@ const PerpsAlertLivePrice: React.FC<{
   symbol: string;
   onPrice: (price: number) => void;
 }> = ({ symbol, onPrice }) => {
+  usePerpsSurface();
   const focused = usePerpsLiveFocusedPrice({ symbol, enabled: true });
   const raw = focused?.markPrice ?? focused?.price;
   const parsed = raw === undefined ? Number.NaN : Number.parseFloat(raw);

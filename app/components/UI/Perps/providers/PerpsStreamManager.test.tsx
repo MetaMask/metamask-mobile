@@ -437,6 +437,49 @@ describe('PerpsStreamManager', () => {
     });
   });
 
+  describe('price symbols added after the subscription opened', () => {
+    const subscribeTo = (symbol: string) =>
+      testStreamManager.prices.subscribeToSymbols({
+        symbols: [symbol],
+        callback: jest.fn(),
+      });
+
+    it('widens the subscription once for symbols that mount together', () => {
+      jest.useFakeTimers();
+      const unsubscribeFirst = jest.fn();
+      mockSubscribeToPrices.mockReturnValueOnce(unsubscribeFirst);
+      mockSubscribeToPrices.mockReturnValue(jest.fn());
+
+      subscribeTo('BTC');
+      subscribeTo('ETH');
+      subscribeTo('SOL');
+      act(() => {
+        jest.advanceTimersByTime(0);
+      });
+
+      expect(mockSubscribeToPrices).toHaveBeenCalledTimes(2);
+      expect(mockSubscribeToPrices.mock.calls[1][0].symbols).toEqual([
+        'BTC',
+        'ETH',
+        'SOL',
+      ]);
+      expect(unsubscribeFirst).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the subscription for a symbol it already covers', () => {
+      jest.useFakeTimers();
+      mockSubscribeToPrices.mockReturnValue(jest.fn());
+
+      subscribeTo('BTC');
+      subscribeTo('BTC');
+      act(() => {
+        jest.advanceTimersByTime(0);
+      });
+
+      expect(mockSubscribeToPrices).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('forwards every controller price field, including oraclePrice', async () => {
     const controllerUpdate: PriceUpdate = {
       symbol: 'BTC-PERP',

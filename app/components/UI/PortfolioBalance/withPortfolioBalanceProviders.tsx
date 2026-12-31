@@ -14,7 +14,11 @@ export const withPortfolioBalanceProviders = <P extends object>(
   Screen: React.ComponentType<P>,
 ): React.FC<P> => {
   const ScreenWithBalances: React.FC<P> = (props) => (
-    <PerpsConnectionProvider isEnabled={false} suppressErrorView>
+    <PerpsConnectionProvider
+      isEnabled={false}
+      startsStreams={false}
+      suppressErrorView
+    >
       <PerpsStreamProvider>
         <MoneyContributionProvider>
           <Screen {...props} />

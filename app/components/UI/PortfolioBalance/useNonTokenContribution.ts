@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useSelector } from 'react-redux';
 import type { Hex } from '@metamask/byte-utils';
-import { usePerpsLiveAccount } from '../Perps/hooks/stream/usePerpsLiveAccount';
+import { usePerpsBalanceAccount } from '../Perps/hooks/usePerpsBalanceAccount';
 import { usePerpsConnection } from '../Perps/hooks/usePerpsConnection';
 import { selectPerpsEnabledFlag } from '../Perps/selectors/featureFlags';
 import {
@@ -56,7 +56,7 @@ export const useNonTokenContribution = (): NonTokenContribution => {
   );
 
   const perpsEnabled = useSelector(selectPerpsEnabledFlag);
-  const { account, isInitialLoading } = usePerpsLiveAccount({
+  const { account, isInitialLoading, hasError } = usePerpsBalanceAccount({
     enabled: perpsEnabled,
     throttleMs: PERPS_BALANCE_THROTTLE_MS,
   });
@@ -65,7 +65,7 @@ export const useNonTokenContribution = (): NonTokenContribution => {
   const perpsFiat = toUserCurrency(perpsUsd);
   let perps: PortfolioSlice = SKIP;
   if (perpsEnabled) {
-    if (!account && connectionError) {
+    if (!account && (connectionError || hasError)) {
       perps = { status: 'error', valueFiat: 0 };
     } else if (isInitialLoading || !account) {
       perps = LOADING;

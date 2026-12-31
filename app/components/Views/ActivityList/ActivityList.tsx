@@ -125,7 +125,13 @@ import {
   type FilledLimitOrderListItem,
 } from './FilledLimitOrdersList';
 import type { LimitOrder } from '../../UI/Bridge/api/limitOrders/getLimitOrders/types';
+import { selectHasPlacedFirstOrder } from '@metamask/perps-controller';
 import { selectPerpsEnabledFlag } from '../../UI/Perps';
+import { usePerpsSelector } from '../../UI/Perps/hooks/usePerpsSelector';
+import {
+  useHasOpenedPerpsSurface,
+  usePerpsSurface,
+} from '../../UI/Perps/hooks/usePerpsSurface';
 import {
   ActivityTypeFilter,
   activityKindMatchesTypeFilter,
@@ -248,11 +254,18 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
     const { orders: v2RampsOrders } = useRampsOrders();
 
     const isPerpsEnabled = useSelector(selectPerpsEnabledFlag);
+    // Perps history needs an initialized provider. The default "All" list only
+    // starts Perps for users who have traded, so everyone else pays nothing.
+    const hasTradedPerps = usePerpsSelector(selectHasPlacedFirstOrder);
+    const hasOpenedPerpsSurface = useHasOpenedPerpsSurface();
+    const showsPerpsHistory =
+      isPerpsEnabled &&
+      (typeFilter === ActivityTypeFilter.Perps ||
+        (typeFilter === ActivityTypeFilter.All &&
+          (hasTradedPerps || hasOpenedPerpsSurface)));
+    usePerpsSurface(showsPerpsHistory);
     const perps = usePerpsActivityItems({
-      enabled:
-        isPerpsEnabled &&
-        (typeFilter === ActivityTypeFilter.Perps ||
-          typeFilter === ActivityTypeFilter.All),
+      enabled: showsPerpsHistory,
       aggregateFills,
     });
     const isPredictEnabled = useSelector(selectPredictAvailability);

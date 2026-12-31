@@ -8,6 +8,10 @@ import { useSectionPerformance } from '../../hooks/useSectionPerformance';
 import type { WatchlistTokenWithBalance } from '../../../../UI/Assets/watchlist/utils/addBalanceToTokens';
 import { WatchlistErrorRowTestIds } from '../../../../UI/Watchlist/WatchlistErrorRow.testIds';
 import {
+  hasOpenedPerpsSurface,
+  resetPerpsSurface,
+} from '../../../../UI/Perps/services/PerpsSurfaceActivation';
+import {
   PERPS_EVENT_VALUE,
   type PerpsMarketData,
 } from '@metamask/perps-controller';
@@ -29,6 +33,7 @@ jest.mock('@react-navigation/native', () => {
     useNavigation: () => ({
       navigate: mockNavigate,
     }),
+    useIsFocused: () => true,
   };
 });
 
@@ -180,6 +185,14 @@ jest.mock('../../hooks/useHomeViewedEvent', () => ({
   HomeSectionNames: {
     WATCHLIST: 'watchlist',
   },
+}));
+
+let mockIsSectionVisible = false;
+jest.mock('../../hooks/useSectionViewportVisible', () => ({
+  useSectionViewportVisible: () => ({
+    isVisible: mockIsSectionVisible,
+    onLayout: jest.fn(),
+  }),
 }));
 
 jest.mock('../../hooks/useSectionPerformance', () => ({
@@ -572,6 +585,39 @@ describe('WatchlistSection', () => {
       PERPS_EVENT_VALUE.SOURCE.WALLET_HOME,
     );
   });
+
+  it.each([
+    { isUnified: true, isVisible: true, startsStreams: true },
+    { isUnified: true, isVisible: false, startsStreams: false },
+    { isUnified: false, isVisible: true, startsStreams: false },
+  ])(
+    'starts the Perps streams only for a visible unified list: %p',
+    ({ isUnified, isVisible, startsStreams }) => {
+      resetPerpsSurface();
+      mockIsSectionVisible = isVisible;
+      mockIsUnifiedWatchlistEnabled = isUnified;
+      mockIsPerpsEnabled = true;
+      mockUseUnifiedWatchlist.mockReturnValue({
+        items: [],
+        tokens: { items: [], error: null },
+        perps: { items: [], error: null },
+        suggestedPerps: [],
+        tokenMembershipAssetIds: [],
+        perpsMembershipSymbols: [],
+        tokenCount: 0,
+        perpsCount: 0,
+        isInitialLoading: true,
+        refresh: jest.fn(),
+      });
+
+      const { unmount } = renderSection();
+
+      expect(hasOpenedPerpsSurface()).toBe(startsStreams);
+      unmount();
+      resetPerpsSurface();
+      mockIsSectionVisible = false;
+    },
+  );
 
   it('surfaces order load errors with a retry action in unified mode', () => {
     const mockRefresh = jest.fn().mockResolvedValue(undefined);

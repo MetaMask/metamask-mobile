@@ -43,6 +43,7 @@ import MarketInsightsDisclaimerBottomSheet from '../../UI/MarketInsights/compone
 import { WhatsHappeningAIGeneratedLabel } from '../../UI/WhatsHappening/components';
 import PageIndicator from './components/PageIndicator';
 import { PerpsStreamProvider } from '../../UI/Perps/providers/PerpsStreamManager';
+import { usePerpsSurface } from '../../UI/Perps/hooks/usePerpsSurface';
 import { MetaMetricsEvents } from '../../../core/Analytics';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 
@@ -80,6 +81,7 @@ interface WhatsHappeningDetailParams {
 }
 
 const WhatsHappeningDetailView = () => {
+  usePerpsSurface();
   const navigation = useNavigation<AppNavigationProp>();
   const tw = useTailwind();
   const route =

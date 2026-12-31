@@ -90,7 +90,12 @@ const mockStreamManagerInstance = {
   orders: { clearCache: jest.fn(), prewarm: jest.fn(() => jest.fn()) },
   account: { clearCache: jest.fn(), prewarm: jest.fn(() => jest.fn()) },
   marketData: { clearCache: jest.fn(), prewarm: jest.fn(() => jest.fn()) },
-  prices: { clearCache: jest.fn(), prewarm: jest.fn(async () => jest.fn()) },
+  prices: {
+    clearCache: jest.fn(),
+    prewarm: jest.fn(async () => jest.fn()),
+    cleanupPrewarm: jest.fn(),
+    reconnect: jest.fn(),
+  },
   oiCaps: {
     clearCache: jest.fn(),
     prewarm: jest.fn(() => jest.fn()),
@@ -1800,6 +1805,60 @@ describe('PerpsConnectionManager', () => {
 
       // Assert
       expect(mockStreamManagerInstance.prices.prewarm).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('setPricePrewarmEnabled', () => {
+    const { prices, positions } = mockStreamManagerInstance;
+
+    beforeEach(() => {
+      mockPerpsController.init.mockResolvedValue();
+      mockPerpsController.disconnect.mockResolvedValue();
+    });
+
+    afterEach(() => {
+      resetManager(PerpsConnectionManager);
+      PerpsConnectionManager.setPricePrewarmEnabled(true);
+    });
+
+    it('connects with user streams and mounted prices only when disabled', async () => {
+      PerpsConnectionManager.setPricePrewarmEnabled(false);
+
+      await PerpsConnectionManager.connect();
+
+      expect(prices.prewarm).not.toHaveBeenCalled();
+      expect(prices.reconnect).toHaveBeenCalledTimes(1);
+      expect(positions.prewarm).toHaveBeenCalledTimes(1);
+    });
+
+    it('restores mounted prices after a reconnect when disabled', async () => {
+      PerpsConnectionManager.setPricePrewarmEnabled(false);
+      await PerpsConnectionManager.connect();
+      prices.reconnect.mockClear();
+
+      await PerpsConnectionManager.reconnectWithNewContext();
+
+      expect(prices.prewarm).not.toHaveBeenCalled();
+      expect(prices.reconnect).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops and restores the prewarm on a live connection', async () => {
+      await PerpsConnectionManager.connect();
+      expect(prices.prewarm).toHaveBeenCalledTimes(1);
+
+      PerpsConnectionManager.setPricePrewarmEnabled(false);
+      expect(prices.cleanupPrewarm).toHaveBeenCalledTimes(1);
+      expect(prices.reconnect).toHaveBeenCalledTimes(1);
+
+      PerpsConnectionManager.setPricePrewarmEnabled(true);
+      expect(prices.prewarm).toHaveBeenCalledTimes(2);
+    });
+
+    it('touches no stream while disconnected', () => {
+      PerpsConnectionManager.setPricePrewarmEnabled(false);
+
+      expect(prices.cleanupPrewarm).not.toHaveBeenCalled();
+      expect(prices.reconnect).not.toHaveBeenCalled();
     });
   });
 
