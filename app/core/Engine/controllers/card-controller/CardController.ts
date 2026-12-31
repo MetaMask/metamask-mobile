@@ -1810,8 +1810,9 @@ export class CardController extends BaseController<
    * once that Immersve link is active for the wallet. Closure is requested
    * when an open Baanx link is still on file, and also when card-api has
    * already closed that link and marked it migrated to Immersve. An expired
-   * Baanx access token is refreshed first. A failed refresh or closure leaves
-   * the migration started so it can be requested again. A missing session, or
+   * Baanx access token is refreshed first. A failed refresh or closure is
+   * logged, and the migration still completes. Completing signs out of
+   * Exodus, so this visit cannot retry the closure. A missing session, or
    * one whose refresh token can no longer be used, does not block completion.
    * Does not create another card. A failed link write stays retryable and
    * does not request closure.
@@ -1854,11 +1855,7 @@ export class CardController extends BaseController<
     }
     if (!this.#legacyClosureRequested && this.#needsLegacyAccountClosure()) {
       this.#legacyClosureRequested = true;
-      const closed = await this.#requestLegacyAccountClosure();
-      if (!closed) {
-        this.#legacyClosureRequested = false;
-        return false;
-      }
+      await this.#requestLegacyAccountClosure();
     }
     await this.markMigrationCompleted();
     this.#migrationCountry = null;

@@ -3012,7 +3012,7 @@ describe('US migration sign-in and issuance', () => {
     expect(controller.getSignInLink()?.status).toBe('completed');
   });
 
-  it('leaves a US migration started when Exodus closure fails after a session refresh', async () => {
+  it('completes a US migration when Exodus closure fails after a session refresh', async () => {
     const staleTokens = {
       accessToken: 'expired-at',
       refreshToken: 'rt',
@@ -3070,7 +3070,7 @@ describe('US migration sign-in and issuance', () => {
 
     await expect(
       controller.completeMigrationAfterCardConfirmed(),
-    ).resolves.toBe(false);
+    ).resolves.toBe(true);
 
     expect(refreshTokens).toHaveBeenCalledWith(staleTokens);
     expect(requestAccountClosure).toHaveBeenCalledWith(
@@ -3082,8 +3082,11 @@ describe('US migration sign-in and issuance', () => {
     expect(refreshTokens.mock.invocationCallOrder[0]).toBeLessThan(
       requestAccountClosure.mock.invocationCallOrder[0],
     );
-    expect(controller.getSignInLink()?.status).toBe('started');
-    expect(logout).not.toHaveBeenCalled();
+    expect(controller.getSignInLink()?.status).toBe('completed');
+    expect(logout).toHaveBeenCalled();
+
+    await controller.completeMigrationAfterCardConfirmed();
+    expect(requestAccountClosure).toHaveBeenCalledTimes(1);
   });
 
   it('does not ask Baanx to close a UK migration', async () => {
