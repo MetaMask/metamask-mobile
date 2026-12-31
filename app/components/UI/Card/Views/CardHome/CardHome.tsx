@@ -54,15 +54,10 @@ import {
   selectCardHomeDataStatus,
   selectCardRedemptionDestinationIsMoneyAccount,
   selectIsCardResidencyBlocked,
-  selectMoneyAccountPremiumTokenConfig,
-  selectMoneyAccountVedaTokenConfig,
   selectCardActiveProviderId,
   selectCardSelectedCountry,
   selectHasCompletedCardMigration,
 } from '../../../../../selectors/cardController';
-import { selectPrimaryMoneyAccount } from '../../../../../selectors/moneyAccountController';
-import { isMoneyAccountEntry } from '../../util/isMoneyAccountEntry';
-import { isMoneyAccountVaultSymbol } from '../../util/vedaToken';
 import useRegistrationSettings from '../../hooks/useRegistrationSettings';
 import {
   getCardSupportEmail,
@@ -71,7 +66,6 @@ import {
 import {
   CardStatus,
   FundingAssetStatus,
-  type CardFundingAsset,
   CardProviderIds,
   type CardAction,
   type CardAlert,
@@ -155,8 +149,6 @@ import { useCardWalletProvisioning } from './hooks/useCardWalletProvisioning';
 import { getWalletTypeForPlatform } from '../../pushProvisioning/constants';
 import { useCardEnableCard } from './hooks/useCardEnableCard';
 import { deriveMoneyCardSetupPollIntervalMs } from '../../../Money/utils/moneyMetaMaskCardMode';
-import { useCardRevokeAllowance } from './hooks/useCardRevokeAllowance';
-import { useFundingAccountName } from '../../hooks/useFundingAccountName';
 import useImmersveSupportedRegions from '../../hooks/useImmersveSupportedRegions';
 import {
   CardActions,
@@ -209,9 +201,6 @@ const CardHome = () => {
     selectCardLastUnauthenticatedReason,
   );
   const userLocation = useSelector(selectCardUserLocation);
-  const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
-  const vedaConfig = useSelector(selectMoneyAccountVedaTokenConfig);
-  const premiumConfig = useSelector(selectMoneyAccountPremiumTokenConfig);
   const { data: registrationSettings } = useRegistrationSettings();
   const privacyMode = useSelector(selectPrivacyMode);
   const isMetalCardCheckoutEnabled = useSelector(
@@ -817,76 +806,6 @@ const CardHome = () => {
     data?.primaryFundingAsset?.status === FundingAssetStatus.Active;
 
   const hasPriorityTokenBalance = (primaryToken?.rawTokenBalance ?? 0) > 0;
-
-  const canUnlinkMoneyAccount = useMemo(() => {
-    if (!primaryToken?.isMoneyAccountEntry) return false;
-
-    const tokenAddress = primaryToken.walletAddress?.toLowerCase();
-    const activeAddress = primaryMoneyAccount?.address?.toLowerCase();
-    return Boolean(tokenAddress && tokenAddress === activeAddress);
-  }, [
-    primaryMoneyAccount?.address,
-    primaryToken?.isMoneyAccountEntry,
-    primaryToken?.walletAddress,
-  ]);
-
-  const canRevokeAllowance = useCardRevokeAllowance(data);
-  const fundingAccountName = useFundingAccountName();
-
-  const fallbackFundingSourceSymbol = useMemo(() => {
-    if (!canUnlinkMoneyAccount) return undefined;
-
-    const primary = data?.primaryFundingAsset;
-    const isMoneyAsset = (asset: CardFundingAsset) =>
-      isMoneyAccountVaultSymbol(asset.symbol) ||
-      isMoneyAccountEntry(
-        {
-          address: asset.address,
-          stagingTokenAddress: asset.stagingTokenAddress,
-          caipChainId: asset.chainId,
-          symbol: asset.symbol,
-        },
-        vedaConfig,
-        premiumConfig,
-      );
-    const fallback = data?.fundingAssets.find((asset) => {
-      const isDelegated =
-        asset.status === FundingAssetStatus.Active ||
-        asset.status === FundingAssetStatus.Limited;
-      if (!isDelegated) return false;
-
-      // The other vault token of this Money Account goes with it.
-      // A missing address is not a match: two assets with no wallet are
-      // different accounts.
-      const primaryWalletAddress = primary?.walletAddress;
-      const assetWalletAddress = asset.walletAddress;
-      const isSameMoneyAccount =
-        !!primaryWalletAddress &&
-        !!assetWalletAddress &&
-        assetWalletAddress.toLowerCase() ===
-          primaryWalletAddress.toLowerCase() &&
-        isMoneyAsset(asset);
-      if (isSameMoneyAccount) return false;
-
-      return (
-        asset.address !== primary?.address ||
-        asset.chainId !== primary?.chainId ||
-        asset.walletAddress !== primary?.walletAddress
-      );
-    });
-
-    if (!fallback) return undefined;
-
-    return isMoneyAsset(fallback)
-      ? strings('money.metamask_card.unlink_card_sheet_another_money_account')
-      : fallback.symbol;
-  }, [
-    canUnlinkMoneyAccount,
-    data?.fundingAssets,
-    data?.primaryFundingAsset,
-    premiumConfig,
-    vedaConfig,
-  ]);
 
   const headerHandlers = useCardHeaderHandlers('back');
   // Terms and Contact support live in a "More" sheet behind the header's
@@ -1650,15 +1569,6 @@ const CardHome = () => {
                   showHowToUseApplePay={isCardInWallet && !canAddToWallet}
                   onHowToUseApplePay={actions.howToUseApplePayAction}
                   applePayUnavailable={applePayUnavailable}
-                  showUnlinkMoneyAccount={canUnlinkMoneyAccount}
-                  onUnlinkMoneyAccount={() =>
-                    actions.unlinkMoneyAccountAction(
-                      fallbackFundingSourceSymbol,
-                    )
-                  }
-                  showRevokeAllowance={canRevokeAllowance}
-                  onRevokeAllowance={actions.revokeAllowanceAction}
-                  fundingAccountName={fundingAccountName}
                   onOrderMetalCard={actions.orderMetalCardAction}
                   onChangeAsset={actions.changeAssetAction}
                   currentFundingToken={primaryToken}

@@ -72,10 +72,6 @@ interface RenderOverrides {
   hasSetupActions?: boolean;
   hasAlertOnlyState?: boolean;
   hasSetupAlerts?: boolean;
-  showUnlinkMoneyAccount?: boolean;
-  showRevokeAllowance?: boolean;
-  onRevokeAllowance?: () => void;
-  fundingAccountName?: string;
   onTransactionHistory?: () => void;
   showTransactionHistoryDuringSetup?: boolean;
   hasPriorityTokenBalance?: boolean;
@@ -90,10 +86,6 @@ const renderComponent = (
     hasSetupActions?: boolean;
     hasSetupAlerts?: boolean;
     cardDetailsVisible?: boolean;
-    showUnlinkMoneyAccount?: boolean;
-    showRevokeAllowance?: boolean;
-    onRevokeAllowance?: () => void;
-    fundingAccountName?: string;
     onTransactionHistory?: () => void;
     showTransactionHistoryDuringSetup?: boolean;
     hasPriorityTokenBalance?: boolean;
@@ -155,11 +147,6 @@ const renderComponent = (
       onDigitalWalletInstructions={jest.fn()}
       showHowToUseApplePay={overrides.showHowToUseApplePay}
       applePayUnavailable={overrides.applePayUnavailable}
-      showUnlinkMoneyAccount={overrides.showUnlinkMoneyAccount ?? false}
-      onUnlinkMoneyAccount={jest.fn()}
-      showRevokeAllowance={overrides.showRevokeAllowance ?? false}
-      onRevokeAllowance={overrides.onRevokeAllowance}
-      fundingAccountName={overrides.fundingAccountName}
       onOrderMetalCard={jest.fn()}
       onChangeAsset={overrides.onChangeAsset ?? jest.fn()}
       currentFundingToken={overrides.currentFundingToken}
@@ -291,46 +278,21 @@ describe('ManageCardOptions funding-limit gating', () => {
     ).toBeNull();
   });
 
-  it('hides change asset when the Money Account unlink action is available', () => {
-    const { queryByTestId, getByTestId } = renderComponent(
+  it('shows change asset for a Money Account card', () => {
+    const { getByTestId, queryByTestId } = renderComponent(
       buildCapabilities({ supportsFundingLimits: true }),
-      { showUnlinkMoneyAccount: true },
     );
 
-    expect(queryByTestId(CardHomeSelectors.CHANGE_ASSET_BUTTON)).toBeNull();
     expect(
-      getByTestId(CardHomeSelectors.UNLINK_MONEY_ACCOUNT_ITEM),
+      getByTestId(CardHomeSelectors.CHANGE_ASSET_BUTTON),
     ).toBeOnTheScreen();
+    expect(
+      queryByTestId(CardHomeSelectors.UNLINK_MONEY_ACCOUNT_ITEM),
+    ).toBeNull();
+    expect(queryByTestId(CardHomeSelectors.REVOKE_ALLOWANCE_ITEM)).toBeNull();
     expect(
       getByTestId(CardHomeSelectors.MANAGE_SPENDING_LIMIT_ITEM),
     ).toBeOnTheScreen();
-  });
-
-  it('shows revoke allowance when showRevokeAllowance is true', () => {
-    const onRevokeAllowance = jest.fn();
-    const { getByTestId } = renderComponent(
-      buildCapabilities({ supportsFundingLimits: false }),
-      {
-        showRevokeAllowance: true,
-        onRevokeAllowance,
-        fundingAccountName: 'Account 1',
-      },
-    );
-
-    expect(
-      getByTestId(CardHomeSelectors.REVOKE_ALLOWANCE_ITEM),
-    ).toBeOnTheScreen();
-    expect(
-      getByTestId(CardHomeSelectors.REVOKE_ALLOWANCE_ITEM),
-    ).toHaveTextContent('Unlink card');
-  });
-
-  it('hides revoke allowance when showRevokeAllowance is false', () => {
-    const { queryByTestId } = renderComponent(
-      buildCapabilities({ supportsFundingLimits: false }),
-    );
-
-    expect(queryByTestId(CardHomeSelectors.REVOKE_ALLOWANCE_ITEM)).toBeNull();
   });
 });
 
@@ -387,8 +349,6 @@ describe('ManageCardOptions digital wallet instructions gating', () => {
         showDigitalWalletInstructions
         onDigitalWalletInstructions={jest.fn()}
         onContactDetails={jest.fn()}
-        showUnlinkMoneyAccount={false}
-        onUnlinkMoneyAccount={jest.fn()}
         onOrderMetalCard={jest.fn()}
         isSpendingLimitActive
         onChangeAsset={jest.fn()}
@@ -443,8 +403,6 @@ describe('ManageCardOptions digital wallet instructions gating', () => {
         showHowToUseApplePay
         onHowToUseApplePay={onHowToUseApplePay}
         onContactDetails={jest.fn()}
-        showUnlinkMoneyAccount={false}
-        onUnlinkMoneyAccount={jest.fn()}
         onOrderMetalCard={jest.fn()}
         isSpendingLimitActive
         onChangeAsset={jest.fn()}

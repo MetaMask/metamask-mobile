@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Removed Unlink from Card home and kept Change asset on Money Account cards
+
 ## [8.24.1]
 
 ### Added

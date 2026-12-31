@@ -13,11 +13,7 @@ import {
 import { useAnalytics } from '../../../../../hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
 import Routes from '../../../../../../constants/navigation/Routes';
-import {
-  CardActions,
-  CardEntryPoint,
-  withCardProvider,
-} from '../../../util/metrics';
+import { CardActions, withCardProvider } from '../../../util/metrics';
 import { DEPOSIT_SUPPORTED_TOKENS, cardNetworkInfos } from '../../../constants';
 import { withBiometricAuth } from '../../../util/withBiometricAuth';
 import { createAddFundsModalNavigationDetails } from '../../../components/AddFundsBottomSheet/AddFundsBottomSheet';
@@ -426,46 +422,6 @@ export function useCardHomeActions({
     });
   }, [navigation]);
 
-  const unlinkMoneyAccountAction = useCallback(
-    (fundingSource?: string) => {
-      trackEvent(
-        createEventBuilder(MetaMetricsEvents.CARD_BUTTON_CLICKED)
-          .addProperties(
-            withCardProvider(activeProviderId, {
-              action: CardActions.UNLINK_MONEY_ACCOUNT_BUTTON,
-            }),
-          )
-          .build(),
-      );
-      navigation.navigate(Routes.CARD.MODALS.ID, {
-        screen: Routes.CARD.MODALS.UNLINK_MONEY_ACCOUNT,
-        params: {
-          fundingSource,
-          entrypoint: CardEntryPoint.CARD_HOME_UNLINK_MONEY_ACCOUNT,
-        },
-      });
-    },
-    [navigation, trackEvent, createEventBuilder, activeProviderId],
-  );
-
-  const revokeAllowanceAction = useCallback(() => {
-    trackEvent(
-      createEventBuilder(MetaMetricsEvents.CARD_BUTTON_CLICKED)
-        .addProperties(
-          withCardProvider(activeProviderId, {
-            action: CardActions.REVOKE_ALLOWANCE_BUTTON,
-          }),
-        )
-        .build(),
-    );
-    navigation.navigate(Routes.CARD.MODALS.ID, {
-      screen: Routes.CARD.MODALS.REVOKE_ALLOWANCE,
-      params: {
-        entrypoint: CardEntryPoint.CARD_HOME_REVOKE_ALLOWANCE,
-      },
-    });
-  }, [navigation, trackEvent, createEventBuilder, activeProviderId]);
-
   const orderMetalCardAction = useCallback(() => {
     trackEvent(
       createEventBuilder(MetaMetricsEvents.CARD_BUTTON_CLICKED)
@@ -565,8 +521,6 @@ export function useCardHomeActions({
     contactDetailsAction,
     digitalWalletInstructionsAction,
     howToUseApplePayAction,
-    unlinkMoneyAccountAction,
-    revokeAllowanceAction,
     orderMetalCardAction,
     cashbackAction,
     redeemCreditAction,
