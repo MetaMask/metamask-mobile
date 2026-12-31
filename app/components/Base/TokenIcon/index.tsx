@@ -19,8 +19,11 @@ import RemoteImage from '../RemoteImage';
 import { useTheme } from '../../../util/theme';
 import imageIcons from '../../../images/image-icons';
 import ethLogo from '../../../images/eth-logo-new.png';
+import webchainEtkLogo from '../../../images/webchain-etk.png';
 import { ThemeColors } from '@metamask/design-tokens';
 import { Text } from '@metamask/design-system-react-native';
+
+const WEBCHAIN_CHAIN_ID = '0xf4241';
 
 const REGULAR_SIZE = 24;
 const REGULAR_RADIUS = 12;
@@ -119,6 +122,7 @@ EmptyIcon.propTypes = {
 interface TokenIconProps extends EmptyIconProps {
   symbol?: string;
   icon?: string;
+  nativeChainId?: string;
   emptyIconTextStyle?: TextStyle;
   testID?: string;
 }
@@ -126,6 +130,7 @@ interface TokenIconProps extends EmptyIconProps {
 function TokenIcon({
   symbol,
   icon,
+  nativeChainId,
   medium,
   big,
   biggest,
@@ -137,12 +142,16 @@ function TokenIcon({
   const { colors } = useTheme();
   const styles = createStyles(colors);
 
-  // Reset fallback state when icon or symbol changes
+  // Reset fallback state when the image inputs change
   useEffect(() => {
     setShowFallback(false);
-  }, [icon, symbol]);
+  }, [icon, nativeChainId, symbol]);
 
   const getSource = useCallback(() => {
+    if (nativeChainId === WEBCHAIN_CHAIN_ID && symbol === 'ETK') {
+      return webchainEtkLogo;
+    }
+
     if (symbol === 'ETH') {
       return ethLogo;
     }
@@ -164,7 +173,7 @@ function TokenIcon({
     }
 
     return undefined;
-  }, [symbol, icon]);
+  }, [symbol, icon, nativeChainId]);
 
   const source = getSource();
 
@@ -233,6 +242,7 @@ function TokenIcon({
 TokenIcon.propTypes = {
   symbol: PropTypes.string,
   icon: PropTypes.string,
+  nativeChainId: PropTypes.string,
   medium: PropTypes.bool,
   big: PropTypes.bool,
   biggest: PropTypes.bool,
