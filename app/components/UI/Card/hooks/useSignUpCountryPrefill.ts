@@ -10,6 +10,7 @@ import {
   prefillCountryKeyForSignUp,
   regionForSignUpCountryPrefill,
   signUpCountryPrefillViewProperties,
+  type CardMigrationCountry,
 } from '../util/countryPrefill';
 import {
   selectGeolocationLocation,
@@ -19,6 +20,7 @@ import type { Region } from '../types';
 
 interface UseSignUpCountryPrefillParams {
   fromMigration: boolean;
+  migrationCountry?: CardMigrationCountry | null;
   allRegions: Region[];
   getRegionByCode: (code: string | null | undefined) => Region | null;
   isRegistrationSettingsFetched: boolean;
@@ -54,6 +56,7 @@ const selectPrefillRegion = ({
   alreadySelected,
   hasRegions,
   fromMigration,
+  migrationCountry,
   geolocationStatus,
   geolocation,
   getRegionByCode,
@@ -63,6 +66,7 @@ const selectPrefillRegion = ({
   alreadySelected: boolean;
   hasRegions: boolean;
   fromMigration: boolean;
+  migrationCountry?: CardMigrationCountry | null;
   geolocationStatus: string | null | undefined;
   geolocation: string | null | undefined;
   getRegionByCode: (code: string | null | undefined) => Region | null;
@@ -75,6 +79,7 @@ const selectPrefillRegion = ({
 
   const matchedRegion = regionForSignUpCountryPrefill({
     fromMigration,
+    migrationCountry,
     geolocationStatus,
     geolocation,
     getRegionByCode,
@@ -98,6 +103,7 @@ const selectPrefillRegion = ({
  */
 export const useSignUpCountryPrefill = ({
   fromMigration,
+  migrationCountry,
   allRegions,
   getRegionByCode,
   isRegistrationSettingsFetched,
@@ -125,6 +131,7 @@ export const useSignUpCountryPrefill = ({
       alreadySelected: hasAutoSelectedCountry.current,
       hasRegions: allRegions.length > 0,
       fromMigration,
+      migrationCountry,
       geolocationStatus,
       geolocation: geoLocation,
       getRegionByCode,
@@ -141,6 +148,7 @@ export const useSignUpCountryPrefill = ({
 
     const prefillAnalytics = buildCountryPrefillAnalytics({
       fromMigration,
+      migrationCountry,
       registrationSettingsFetched: isRegistrationSettingsFetched,
       hasRegistrationCountries: allRegions.length > 0,
       geolocationStatus,
@@ -154,6 +162,7 @@ export const useSignUpCountryPrefill = ({
     hasTrackedCountryPrefill.current = true;
     const countryKey = prefillCountryKeyForSignUp({
       fromMigration,
+      migrationCountry,
       matchedRegionKey: matchedRegion?.key,
       selectedCountryKey: selectedCountry?.key,
     });
@@ -176,6 +185,7 @@ export const useSignUpCountryPrefill = ({
     allRegions.length,
     createEventBuilder,
     fromMigration,
+    migrationCountry,
     geoLocation,
     geolocationStatus,
     getRegionByCode,

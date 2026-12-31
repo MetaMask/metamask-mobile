@@ -35,6 +35,7 @@ interface MessageConfig {
 const SEVERITY_MAP: Record<CardMessageBoxVariant, BannerAlertSeverity> = {
   [CardMessageBoxVariant.Warning]: BannerAlertSeverity.Warning,
   [CardMessageBoxVariant.Info]: BannerAlertSeverity.Info,
+  [CardMessageBoxVariant.Danger]: BannerAlertSeverity.Danger,
 };
 
 const SETUP_INCOMPLETE_DESCRIPTION_KEYS = {
@@ -161,6 +162,22 @@ const CardMessageBox = ({
         description: strings('card.uk_migration_required.description'),
         confirmButtonLabel: strings(
           'card.uk_migration_required.confirm_button_label',
+        ),
+      },
+      [CardMessageBoxType.UsMigrationSoft]: {
+        variant: CardMessageBoxVariant.Danger,
+        title: strings('card.us_migration_soft.title'),
+        description: strings('card.us_migration_soft.description'),
+        confirmButtonLabel: strings(
+          'card.us_migration_soft.confirm_button_label',
+        ),
+      },
+      [CardMessageBoxType.UsMigrationRequired]: {
+        variant: CardMessageBoxVariant.Danger,
+        title: strings('card.us_migration_required.title'),
+        description: strings('card.us_migration_required.description'),
+        confirmButtonLabel: strings(
+          'card.us_migration_required.confirm_button_label',
         ),
       },
       [CardMessageBoxType.WalletVerificationPending]: {

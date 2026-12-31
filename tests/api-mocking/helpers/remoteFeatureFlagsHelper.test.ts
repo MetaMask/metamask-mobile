@@ -84,6 +84,10 @@ describe('Remote Feature Flags Helper', () => {
         startDate: '',
         endDate: '',
       });
+      expect(flagByName('cardUsMigration')).toEqual({
+        enabled: false,
+        minimumVersion: '8.25.0',
+      });
     });
 
     it('pins DeFi controller V2 off and lets a test override win', () => {

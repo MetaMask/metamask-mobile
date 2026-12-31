@@ -4951,6 +4951,17 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     status: FeatureFlagStatus.Active,
   },
 
+  cardUsMigration: {
+    name: 'cardUsMigration',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      enabled: false,
+      minimumVersion: '8.25.0',
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
   mobileMinimumVersions: {
     name: 'mobileMinimumVersions',
     type: FeatureFlagType.Remote,

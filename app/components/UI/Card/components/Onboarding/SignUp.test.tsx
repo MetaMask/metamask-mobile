@@ -99,7 +99,11 @@ jest.mock('../../hooks/useImmersveSupportedRegions', () => ({
 
 // Mock navigation
 const mockUseRoute = jest.fn<
-  { params: { fromMigration?: boolean } | undefined },
+  {
+    params:
+      | { fromMigration?: boolean; migrationCountry?: 'GB' | 'US' }
+      | undefined;
+  },
   []
 >(() => ({ params: undefined }));
 // The PredictNext entry point's PredictRoot loads the whole Predict stack,
@@ -204,6 +208,17 @@ jest.mock('../../hooks/useCardUkMigrationState', () => ({
       phase: 'soft',
       isActive: true,
       deadline: new Date('2026-09-30T23:59:59.999Z'),
+    },
+    refresh: jest.fn(),
+  })),
+}));
+
+jest.mock('../../hooks/useCardUsMigrationState', () => ({
+  useCardUsMigrationState: jest.fn(() => ({
+    state: {
+      phase: 'forced',
+      isActive: true,
+      deadline: new Date('2027-01-25T00:00:00.000Z'),
     },
     refresh: jest.fn(),
   })),
@@ -2016,6 +2031,30 @@ describe('SignUp Component', () => {
       expect(getByTestId('signup-immersve-legal-clickwrap')).toHaveTextContent(
         /clickwrap_suffix_migration/,
       );
+    });
+
+    it('reports the US phase when the UK flag is in a different phase', async () => {
+      mockUseRoute.mockReturnValue({
+        params: { fromMigration: true, migrationCountry: 'US' },
+      });
+
+      render(
+        <Provider store={createTestStore({ geoLocation: 'US' })}>
+          <SignUp />
+        </Provider>,
+      );
+
+      await waitFor(() => {
+        expect(mockTrackEvent).toHaveBeenCalledWith(
+          expect.objectContaining({
+            name: MetaMetricsEvents.CARD_VIEWED.category,
+            properties: expect.objectContaining({
+              flow: CardFlow.MIGRATION,
+              migration_phase: 'post_cutoff',
+            }),
+          }),
+        );
+      });
     });
 
     it('tracks CARD_VIEWED with migration flow props', async () => {

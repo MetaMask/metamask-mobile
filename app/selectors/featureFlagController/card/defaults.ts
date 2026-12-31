@@ -188,6 +188,12 @@ export const defaultCardUkMigrationFlag: CardUkMigrationFlag = {
   minimumVersion: '0.0.0',
 };
 
+/** Fallback for the `cardUsMigration` flag. Off until the approved rollout. */
+export const defaultCardUsMigrationFlag: CardUkMigrationFlag = {
+  enabled: false,
+  minimumVersion: '8.25.0',
+};
+
 /**
  * Fallback for the `cardImmersveChains` flag — mirrors the networks and USDC
  * funding tokens that `immersveNetworkToFundingToken()` and

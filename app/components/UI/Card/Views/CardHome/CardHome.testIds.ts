@@ -83,5 +83,7 @@ export const CardHomeSelectors = {
   CARD_FREEZE_RIVE_WRAPPER: 'card-freeze-rive-wrapper',
   UK_MIGRATION_REQUIRED_BANNER: 'card-home-uk-migration-required-banner',
   UK_MIGRATION_SOFT_BANNER: 'card-home-uk-migration-soft-banner',
+  US_MIGRATION_REQUIRED_BANNER: 'card-home-us-migration-required-banner',
+  US_MIGRATION_SOFT_BANNER: 'card-home-us-migration-soft-banner',
   TRANSACTION_HISTORY_ITEM: 'card-transaction-history-item',
 };

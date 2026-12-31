@@ -26,12 +26,15 @@ import {
   readCardImmersveMfaEnabled,
   readCardProviderEnabled,
   readCardUkMigrationFlag,
+  readCardUsMigrationFlag,
   readCardUkMigrationSignInRoutingEnabled,
   readImmersveCountryFunding,
   readImmersveFundingChannels,
   resolveCardProviderForCountry,
   resolveCardProvisioningWallets,
   resolveCardUkMigrationState,
+  resolveCardUsMigrationState,
+  isCardUsMigrationEligible,
   immersveFundingChannelForCountry,
   resolveImmersveFundingChannel,
 } from './read';
@@ -1786,5 +1789,126 @@ describe('readCardOrangeAdmission', () => {
     const providers = selectCardOrangeEnabledByProvider.resultFunc({});
 
     expect(providers).toEqual({ immersve: false, baanx: false });
+  });
+});
+
+describe('US card migration flag', () => {
+  const softFlag = {
+    enabled: true,
+    minimumVersion: '0.0.0',
+    startDate: '2026-09-01T00:00:00.000Z',
+    endDate: '2027-01-25T23:59:59.999Z',
+  };
+  const duringSoft = new Date('2026-12-01T12:00:00.000Z');
+  const activeState = {
+    phase: 'soft' as const,
+    isActive: true,
+    deadline: new Date(softFlag.endDate),
+  };
+
+  beforeEach(() => {
+    mockGetVersion.mockReturnValue('8.25.0');
+  });
+
+  it('reads the flag and drops unknown fields', () => {
+    expect(readCardUsMigrationFlag(undefined)).toBeNull();
+    expect(
+      readCardUsMigrationFlag({
+        cardUsMigration: { ...softFlag, countries: ['US'] },
+      }),
+    ).toEqual(softFlag);
+  });
+
+  it('stays off when the schedule is missing, inverted, or before the start', () => {
+    expect(
+      resolveCardUsMigrationState(
+        { cardUsMigration: { enabled: true, minimumVersion: '0.0.0' } },
+        duringSoft,
+      ).phase,
+    ).toBe('off');
+    expect(
+      resolveCardUsMigrationState(
+        {
+          cardUsMigration: {
+            ...softFlag,
+            startDate: softFlag.endDate,
+            endDate: softFlag.startDate,
+          },
+        },
+        duringSoft,
+      ).phase,
+    ).toBe('off');
+    expect(
+      resolveCardUsMigrationState(
+        { cardUsMigration: softFlag },
+        new Date('2026-08-01T00:00:00.000Z'),
+      ).phase,
+    ).toBe('off');
+  });
+
+  it('is soft during the window and forced at endDate', () => {
+    expect(
+      resolveCardUsMigrationState({ cardUsMigration: softFlag }, duringSoft)
+        .phase,
+    ).toBe('soft');
+    expect(
+      resolveCardUsMigrationState(
+        { cardUsMigration: softFlag },
+        new Date(softFlag.endDate),
+      ).phase,
+    ).toBe('forced');
+  });
+
+  it('hides prompts for an active Immersve link and keeps onboarding resumable', () => {
+    expect(
+      isCardUsMigrationEligible(activeState, {
+        providerId: 'immersve',
+        regionCode: 'US',
+        linksKnown: true,
+        hasActiveImmersveLink: true,
+        hasOnboardingImmersveLink: false,
+        isMoneyAccountCountry: true,
+      }),
+    ).toBe(false);
+    expect(
+      isCardUsMigrationEligible(activeState, {
+        providerId: 'immersve',
+        regionCode: 'US',
+        linksKnown: true,
+        hasActiveImmersveLink: false,
+        hasOnboardingImmersveLink: true,
+        isMoneyAccountCountry: true,
+      }),
+    ).toBe(true);
+  });
+
+  it('requires a known US Money-account cardholder with a Baanx card', () => {
+    const params = {
+      providerId: 'baanx' as const,
+      regionCode: 'US',
+      linksKnown: true,
+      hasActiveImmersveLink: false,
+      hasOnboardingImmersveLink: false,
+      isMoneyAccountCountry: true,
+    };
+    expect(isCardUsMigrationEligible(activeState, params)).toBe(true);
+    expect(
+      isCardUsMigrationEligible(activeState, { ...params, linksKnown: false }),
+    ).toBe(false);
+    expect(
+      isCardUsMigrationEligible(activeState, {
+        ...params,
+        isMoneyAccountCountry: false,
+      }),
+    ).toBe(false);
+    expect(
+      isCardUsMigrationEligible(activeState, { ...params, regionCode: 'GB' }),
+    ).toBe(false);
+    expect(
+      isCardUsMigrationEligible(
+        { phase: 'off', isActive: false, deadline: null },
+        params,
+      ),
+    ).toBe(false);
   });
 });

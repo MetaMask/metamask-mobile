@@ -102,7 +102,9 @@ export type CardScreensStackParamList = {
  */
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type CardOnboardingStackParamList = {
-  CardOnboardingSignUp: { fromMigration?: boolean } | undefined;
+  CardOnboardingSignUp:
+    | { fromMigration?: boolean; migrationCountry?: 'GB' | 'US' }
+    | undefined;
   CardOnboardingConfirmEmail:
     | {
         email: string;
@@ -152,7 +154,7 @@ export type CardModalsNavigationParamList = {
   CardCreditRefundTooltipModal: { isMoneyAccount?: boolean } | undefined;
   CardUnlinkMoneyAccountSheet: MoneyUnlinkCardSheetRouteParams | undefined;
   CardRevokeAllowanceSheet: ImmersveRevokeAllowanceSheetRouteParams | undefined;
-  CardUkMigrationModal: undefined;
+  CardUkMigrationModal: { market?: 'uk' | 'us' } | undefined;
   CardDigitalWalletInstructionsModal: undefined;
   CardApplePayUsageSheet: undefined;
   CardSignInHelpModal: undefined;

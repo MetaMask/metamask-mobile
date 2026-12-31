@@ -75,6 +75,7 @@ import type { Region } from '../../types';
 import { HUBSPOT_WAITLIST_URL } from '../../constants';
 import { useCardPostAuthRedirect } from '../../hooks/useCardPostAuthRedirect';
 import { useCardUkMigrationState } from '../../hooks/useCardUkMigrationState';
+import { useCardUsMigrationState } from '../../hooks/useCardUsMigrationState';
 import { useCardUkMigrationUpdateBadge } from '../../hooks/useCardUkMigrationUpdateBadge';
 import useImmersveSupportedRegions from '../../hooks/useImmersveSupportedRegions';
 import ImmersveLegalClickwrap from './ImmersveLegalClickwrap';
@@ -101,6 +102,7 @@ const matchPhoneRegionByCallingCode = (
   getRegionByCode: (code: string | null | undefined) => Region | null,
   options: {
     fromMigration: boolean;
+    migrationCountry?: 'GB' | 'US' | null;
     selectedCountryKey?: string;
   },
 ): Region | null => {
@@ -108,9 +110,11 @@ const matchPhoneRegionByCallingCode = (
     return null;
   }
 
-  const preferredCountryKey = options.fromMigration
-    ? UK_MIGRATION_COUNTRY_CODE
-    : options.selectedCountryKey;
+  const preferredCountryKey =
+    options.migrationCountry ??
+    (options.fromMigration
+      ? UK_MIGRATION_COUNTRY_CODE
+      : options.selectedCountryKey);
 
   if (preferredCountryKey) {
     const preferredRegion = getRegionByCode(preferredCountryKey);
@@ -174,11 +178,26 @@ const ImmersveAccountField = ({
   );
 };
 
+const resolveMigrationCountry = (
+  params:
+    | { fromMigration?: boolean; migrationCountry?: 'GB' | 'US' }
+    | undefined,
+): 'GB' | 'US' | null => {
+  if (params?.migrationCountry === 'US') {
+    return 'US';
+  }
+  if (params?.fromMigration) {
+    return 'GB';
+  }
+  return null;
+};
+
 const SignUp = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const route =
     useRoute<RouteProp<CardOnboardingStackParamList, 'CardOnboardingSignUp'>>();
-  const fromMigration = Boolean(route.params?.fromMigration);
+  const migrationCountry = resolveMigrationCountry(route.params);
+  const fromMigration = migrationCountry !== null;
   const dispatch = useDispatch();
   const [email, setEmail] = useState('');
   const [isEmailError, setIsEmailError] = useState(false);
@@ -197,12 +216,17 @@ const SignUp = () => {
   const {
     state: { phase: ukMigrationPhase },
   } = useCardUkMigrationState();
+  const {
+    state: { phase: usMigrationPhase },
+  } = useCardUsMigrationState();
   const cardUpdateBadgeSeverity = useCardUkMigrationUpdateBadge();
   const migrationAnalyticsProps = useMemo(() => {
     if (!fromMigration) {
       return {};
     }
-    const migrationPhase = mapUkMigrationPhaseToAnalytics(ukMigrationPhase);
+    const migrationPhase = mapUkMigrationPhaseToAnalytics(
+      migrationCountry === 'US' ? usMigrationPhase : ukMigrationPhase,
+    );
     const badgeReasons = buildCardMigrationBadgeReasons(
       Boolean(cardUpdateBadgeSeverity),
     );
@@ -211,7 +235,13 @@ const SignUp = () => {
       ...(migrationPhase ? { migration_phase: migrationPhase } : {}),
       ...(badgeReasons ? { badge_reasons: badgeReasons } : {}),
     };
-  }, [cardUpdateBadgeSeverity, fromMigration, ukMigrationPhase]);
+  }, [
+    cardUpdateBadgeSeverity,
+    fromMigration,
+    migrationCountry,
+    ukMigrationPhase,
+    usMigrationPhase,
+  ]);
   const {
     allRegions,
     getRegionByCode,
@@ -266,6 +296,7 @@ const SignUp = () => {
 
   useSignUpCountryPrefill({
     fromMigration,
+    migrationCountry,
     allRegions,
     getRegionByCode,
     isRegistrationSettingsFetched,
@@ -318,7 +349,7 @@ const SignUp = () => {
             callingCode,
             allRegions,
             getRegionByCode,
-            { fromMigration },
+            { fromMigration, migrationCountry },
           );
           if (matchedPhoneRegion) {
             setPhoneRegion(matchedPhoneRegion);
@@ -344,7 +375,7 @@ const SignUp = () => {
     };
     // Intentionally omit selectedCountry: migration prefers GB via fromMigration,
     // and depending on selectedCountry re-fires this effect after UK auto-select.
-  }, [allRegions, fromMigration, getRegionByCode]);
+  }, [allRegions, fromMigration, getRegionByCode, migrationCountry]);
 
   useEffect(() => {
     if (!debouncedEmail) {
@@ -486,10 +517,13 @@ const SignUp = () => {
     setIsImmersveSubmitting(true);
     try {
       if (fromMigration) {
-        Engine.context.CardController.requestLegacyAccountClosure().catch(
-          () => undefined,
-        );
-        Engine.context.CardController.beginMigration();
+        // UK still asks Baanx to close on Continue. US waits until a card exists.
+        if (migrationCountry !== 'US') {
+          Engine.context.CardController.requestLegacyAccountClosure().catch(
+            () => undefined,
+          );
+        }
+        Engine.context.CardController.beginMigration(selectedCountry.key);
       }
       await resumeImmersveOnboarding({
         country: selectedCountry.key,
@@ -513,6 +547,7 @@ const SignUp = () => {
     phoneNumber,
     phoneRegion?.areaCode,
     fromMigration,
+    migrationCountry,
     migrationAnalyticsProps,
     resumeImmersveOnboarding,
     trackEvent,

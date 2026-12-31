@@ -166,6 +166,7 @@ const CardAuthentication = () => {
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [selectedCountry, setSelectedCountry] = useState<Region | null>(null);
   const hasAutoSelectedCountry = useRef(false);
+  const hasOpenedMigrationSheet = useRef(false);
   const walletSignInLock = useRef(false);
   const emailCodeRequestId = useRef(0);
   const emailAuthLock = useRef(false);
@@ -289,7 +290,7 @@ const CardAuthentication = () => {
   }, [resolution]);
 
   const emailOption = useMemo((): CardSignInOption | undefined => {
-    if (resolution?.kind === 'email') {
+    if (resolution?.kind === 'email' || resolution?.kind === 'migration') {
       return resolution.option;
     }
     if (resolution?.kind === 'unresolved') {
@@ -323,6 +324,17 @@ const CardAuthentication = () => {
     }
     AccessibilityInfo.announceForAccessibility(displayedLoginError);
   }, [displayedLoginError, view.mode]);
+
+  useEffect(() => {
+    if (resolution?.kind !== 'migration' || hasOpenedMigrationSheet.current) {
+      return;
+    }
+    hasOpenedMigrationSheet.current = true;
+    navigation.navigate(Routes.CARD.MODALS.ID, {
+      screen: Routes.CARD.MODALS.UK_MIGRATION,
+      params: { market: resolution.market },
+    });
+  }, [navigation, resolution]);
 
   const resolvedAccount = resolveSignInAccountPresentation({
     view,

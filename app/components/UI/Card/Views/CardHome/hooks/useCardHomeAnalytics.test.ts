@@ -174,6 +174,53 @@ describe('useCardHomeAnalytics', () => {
     expect(mockTrackEvent).toHaveBeenCalledTimes(1);
   });
 
+  it('tracks a later card-home state without repeating a balance refresh', () => {
+    const view = {
+      alerts: [] as CardHomeData['alerts'],
+      balanceFormatted: '$10.00',
+      rawTokenBalance: 10,
+    };
+    mockUseSelector.mockImplementation((selector) => {
+      if (selector === selectIsCardAuthenticated) return true;
+      if (selector === selectCardActiveProviderId) return 'immersve';
+      if (selector === selectCardHomeDataError) return null;
+      return undefined;
+    });
+    mockCreateEventBuilder.mockImplementation(() => ({
+      addProperties: jest.fn().mockReturnThis(),
+      build: jest.fn().mockReturnValue({}),
+    }));
+    mockUseAnalytics.mockReturnValue({
+      trackEvent: mockTrackEvent,
+      createEventBuilder: mockCreateEventBuilder,
+    } as never);
+
+    const { rerender } = renderHook(() =>
+      useCardHomeAnalytics({
+        data: { ...mockData, alerts: view.alerts },
+        isLoading: false,
+        isError: false,
+        hasSetupActions: false,
+        balanceFormatted: view.balanceFormatted,
+        rawTokenBalance: view.rawTokenBalance,
+        rawFiatNumber: 10,
+      }),
+    );
+
+    view.alerts = [{ type: 'card_provisioning', dismissable: false }];
+    rerender();
+    view.balanceFormatted = '$11.00';
+    view.rawTokenBalance = 11;
+    rerender();
+
+    expect(mockTrackEvent).toHaveBeenCalledTimes(2);
+    const states = mockCreateEventBuilder.mock.results.map((result) => {
+      const builder = result.value as { addProperties: jest.Mock };
+      return builder.addProperties.mock.calls[0][0].state;
+    });
+    expect(states).toEqual(['VERIFIED', 'PROVISIONING_CARD']);
+  });
+
   it("sets state to 'PENDING' when not authenticated", () => {
     setupHook({ isAuthenticated: false });
     const builder = mockCreateEventBuilder.mock.results[0].value;

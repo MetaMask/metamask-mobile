@@ -38,6 +38,32 @@ import { selectInternalAccounts } from '../../../../selectors/accountsController
 export const handleCardHome = () => {
   DevLogger.log('[handleCardHome] Starting card home deeplink handling');
 
+  let controller:
+    | {
+        fetchCardLinks?: (options: { force: boolean }) => Promise<void>;
+      }
+    | undefined;
+  try {
+    controller = Engine.context?.CardController;
+  } catch {
+    controller = undefined;
+  }
+  // Keep the method bound. A bare reference runs with `this` unset and the
+  // refresh rejects before it reads links. The async wrapper turns a sync
+  // throw, or a non-promise return, into a rejection that still routes.
+  const fetchLinks = controller?.fetchCardLinks?.bind(controller);
+  if (!fetchLinks) {
+    routeCardHome();
+    return;
+  }
+  Promise.resolve()
+    .then(async () => {
+      await fetchLinks({ force: true });
+    })
+    .then(routeCardHome, routeCardHome);
+};
+
+function routeCardHome(): void {
   try {
     const state = ReduxService.store.getState();
     const isAuthenticated = selectIsCardAuthenticated(state);
@@ -101,7 +127,7 @@ export const handleCardHome = () => {
       );
     }
   }
-};
+}
 
 function navigateToCardEntry(isAuthenticated: boolean): void {
   setTimeout(() => {

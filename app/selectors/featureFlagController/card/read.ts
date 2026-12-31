@@ -16,6 +16,7 @@ import {
   DEFAULT_IMMERSVE_COUNTRIES,
   defaultCardFeatureFlag,
   defaultCardUkMigrationFlag,
+  defaultCardUsMigrationFlag,
 } from './defaults';
 import type {
   CardFeatureFlag,
@@ -689,17 +690,18 @@ const parseIsoDate = (value: string | undefined): Date | null => {
 export const CARD_UK_MIGRATION_COUNTRY_CODE = 'GB';
 
 /**
- * Resolves migration phase from the remote flag bag.
+ * Resolves migration phase from one remote flag.
  * `endDate` is the deadline (soft → forced), not a feature-off time.
  * Missing or invalid `startDate` / `endDate`, or `startDate >= endDate`,
  * is treated like `enabled: false`.
  */
-export function resolveCardUkMigrationState(
-  flags: CardRemoteFeatureFlags,
-  now: Date = new Date(),
+function resolveCardMigrationState(
+  remoteFlag: CardUkMigrationFlag | null,
+  fallback: CardUkMigrationFlag,
+  localEnabled: boolean,
+  now: Date,
 ): CardUkMigrationState {
-  const remoteFlag = readCardUkMigrationFlag(flags);
-  const flag = remoteFlag ?? defaultCardUkMigrationFlag;
+  const flag = remoteFlag ?? fallback;
   const start = parseIsoDate(flag.startDate);
   const end = parseIsoDate(flag.endDate);
   const inactiveState: CardUkMigrationState = {
@@ -708,7 +710,6 @@ export function resolveCardUkMigrationState(
     deadline: end,
   };
 
-  const localEnabled = process.env.MM_CARD_UK_MIGRATION_ENABLED === 'true';
   const gateOpen =
     (remoteFlag ? validatedVersionGatedFeatureFlag(flag) : undefined) ??
     localEnabled;
@@ -736,6 +737,50 @@ export function resolveCardUkMigrationState(
   };
 }
 
+/**
+ * Resolves the UK migration phase from the remote flag bag.
+ * `endDate` is the deadline (soft → forced), not a feature-off time.
+ * Missing or invalid `startDate` / `endDate`, or `startDate >= endDate`,
+ * is treated like `enabled: false`.
+ */
+export function resolveCardUkMigrationState(
+  flags: CardRemoteFeatureFlags,
+  now: Date = new Date(),
+): CardUkMigrationState {
+  return resolveCardMigrationState(
+    readCardUkMigrationFlag(flags),
+    defaultCardUkMigrationFlag,
+    process.env.MM_CARD_UK_MIGRATION_ENABLED === 'true',
+    now,
+  );
+}
+
+/** ISO country code for US Card migration eligibility. */
+export const CARD_US_MIGRATION_COUNTRY_CODE = 'US';
+
+/** The `cardUsMigration` flag, or null when absent / invalid. */
+export function readCardUsMigrationFlag(
+  flags: CardRemoteFeatureFlags,
+): CardUkMigrationFlag | null {
+  return normalizeCardUkMigrationFlag(flags?.cardUsMigration);
+}
+
+/**
+ * Resolves the US migration phase. Same schedule rules as the UK flag.
+ * The production default is off, and an invalid schedule stays off.
+ */
+export function resolveCardUsMigrationState(
+  flags: CardRemoteFeatureFlags,
+  now: Date = new Date(),
+): CardUkMigrationState {
+  return resolveCardMigrationState(
+    readCardUsMigrationFlag(flags),
+    defaultCardUsMigrationFlag,
+    process.env.MM_CARD_US_MIGRATION_ENABLED === 'true',
+    now,
+  );
+}
+
 /** Whether a Baanx UK card user should see migration prompts. */
 export function isCardUkMigrationEligible(
   state: CardUkMigrationState,
@@ -756,6 +801,41 @@ export function isCardUkMigrationEligible(
     return false;
   }
   return params.regionCode?.toUpperCase() === CARD_UK_MIGRATION_COUNTRY_CODE;
+}
+
+/**
+ * Whether a US cardholder should see migration prompts.
+ *
+ * An active Immersve link hides prompts even when the wallet proof is still
+ * pending. An onboarding Immersve link stays eligible so another device can
+ * resume. A local sign-in record cannot override either. Closed links are
+ * ignored by the caller. Unknown country, unknown links, or a US that is not
+ * a Money-account country stays quiet.
+ */
+export function isCardUsMigrationEligible(
+  state: CardUkMigrationState,
+  params: {
+    providerId: CardProviderId | null | undefined;
+    regionCode: string | null | undefined;
+    linksKnown: boolean;
+    hasActiveImmersveLink: boolean;
+    hasOnboardingImmersveLink: boolean;
+    isMoneyAccountCountry: boolean;
+  },
+): boolean {
+  if (!state.isActive || !params.linksKnown || !params.isMoneyAccountCountry) {
+    return false;
+  }
+  if (params.regionCode?.toUpperCase() !== CARD_US_MIGRATION_COUNTRY_CODE) {
+    return false;
+  }
+  if (params.hasActiveImmersveLink) {
+    return false;
+  }
+  if (params.hasOnboardingImmersveLink) {
+    return true;
+  }
+  return params.providerId === CardProviderIds.Baanx;
 }
 
 export function readCardUkMigrationSignInRoutingEnabled(

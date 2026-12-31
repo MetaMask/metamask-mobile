@@ -83,6 +83,7 @@ export function resolveAuthView({
         origin: 'resume',
       };
     case 'email':
+    case 'migration':
       return { mode: 'email', origin: 'only' };
     case 'unresolved':
       if (ukMode === 'wallet') {

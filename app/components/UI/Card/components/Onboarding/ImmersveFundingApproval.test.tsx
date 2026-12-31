@@ -101,6 +101,8 @@ jest.mock('../../../../../util/navigation/navUtils', () => ({
 }));
 
 const mockMarkMigrationCompleted = jest.fn();
+const mockCompleteMigrationAfterCardConfirmed = jest.fn();
+const mockIsUsMigrationAwaitingCompletion = jest.fn(() => false);
 
 jest.mock('../../../../../core/Engine', () => ({
   context: {
@@ -108,6 +110,10 @@ jest.mock('../../../../../core/Engine', () => ({
       fetchCardHomeData: jest.fn().mockResolvedValue(undefined),
       markMigrationCompleted: (...args: unknown[]) =>
         mockMarkMigrationCompleted(...args),
+      completeMigrationAfterCardConfirmed: (...args: unknown[]) =>
+        mockCompleteMigrationAfterCardConfirmed(...args),
+      isUsMigrationAwaitingCompletion: () =>
+        mockIsUsMigrationAwaitingCompletion(),
     },
   },
 }));
@@ -379,6 +385,8 @@ describe('ImmersveFundingApproval', () => {
     mockExecuteFunding.mockResolvedValue('0xtxhash');
     mockCreateCard.mockResolvedValue({ cardId: 'card-1' });
     mockMarkMigrationCompleted.mockResolvedValue(undefined);
+    mockCompleteMigrationAfterCardConfirmed.mockResolvedValue(true);
+    mockIsUsMigrationAwaitingCompletion.mockReturnValue(false);
     mockBuildApproveWrite.mockReturnValue(WRITE);
     mockFetchCardHomeData.mockResolvedValue(undefined);
     setFundingState();
@@ -630,6 +638,22 @@ describe('ImmersveFundingApproval', () => {
     });
     expect(mockCreateCard).not.toHaveBeenCalled();
     expect(mockMarkMigrationCompleted).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not mark a US migration complete when link confirmation fails', async () => {
+    mockIsUsMigrationAwaitingCompletion.mockReturnValue(true);
+    mockCompleteMigrationAfterCardConfirmed.mockResolvedValue(false);
+    setNextAction({ type: 'active' });
+    render(<ImmersveFundingApproval />);
+
+    await waitFor(() => {
+      expect(mockReset).toHaveBeenCalledWith({
+        index: 0,
+        routes: [{ name: Routes.CARD.HOME }],
+      });
+    });
+    expect(mockCompleteMigrationAfterCardConfirmed).toHaveBeenCalledTimes(1);
+    expect(mockMarkMigrationCompleted).not.toHaveBeenCalled();
   });
 
   it('treats a Conflict from createCard as an existing card and goes to Card Home', async () => {

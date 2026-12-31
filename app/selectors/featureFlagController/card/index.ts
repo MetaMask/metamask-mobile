@@ -20,6 +20,7 @@ import {
   readImmersveCountryFunding,
   resolveCardProvisioningWallets,
   resolveCardUkMigrationState,
+  resolveCardUsMigrationState,
   type CardRemoteFeatureFlags,
 } from './read';
 import type {
@@ -32,7 +33,11 @@ import type {
   ResolvedProvisioningWallet,
 } from './types';
 
-export { defaultCardFeatureFlag, defaultCardUkMigrationFlag } from './defaults';
+export {
+  defaultCardFeatureFlag,
+  defaultCardUkMigrationFlag,
+  defaultCardUsMigrationFlag,
+} from './defaults';
 export * from './types';
 export {
   CARD_PROVIDER_FLAGS,
@@ -41,6 +46,7 @@ export {
   FALLBACK_CARD_PROVIDER_ID,
   getCardUkMigrationUpdateBadgeSeverity,
   isCardUkMigrationEligible,
+  isCardUsMigrationEligible,
   readCardFeatureFlag,
   readCardLinkApiEnabled,
   readCardOrangeAdmission,
@@ -56,6 +62,7 @@ export {
   IMPLEMENTED_PROVISIONING_WALLETS,
   NO_PROVISIONING_WALLETS,
   readCardUkMigrationFlag,
+  readCardUsMigrationFlag,
   readCardImmersveMfaEnabled,
   readCardUkMigrationSignInRoutingEnabled,
   readImmersveCountryFunding,
@@ -65,6 +72,8 @@ export {
   immersveFundingChannelForCountry,
   resolveImmersveFundingChannel,
   resolveCardUkMigrationState,
+  resolveCardUsMigrationState,
+  CARD_US_MIGRATION_COUNTRY_CODE,
   type CardRemoteFeatureFlags,
   type CardUkMigrationUpdateBadgeSeverity,
 } from './read';
@@ -296,6 +305,17 @@ export const selectCardUkMigrationState = createSelector(
   selectRemoteFeatureFlags,
   (remoteFeatureFlags): CardUkMigrationState =>
     resolveCardUkMigrationState(remoteFeatureFlags as CardRemoteFeatureFlags),
+);
+
+/**
+ * Snapshot of US migration state at the last remote-flag bag change.
+ * Card Home should use `useCardUsMigrationState` so `endDate` is re-read
+ * on focus. The production flag is off.
+ */
+export const selectCardUsMigrationState = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags): CardUkMigrationState =>
+    resolveCardUsMigrationState(remoteFeatureFlags as CardRemoteFeatureFlags),
 );
 
 export const selectCardImmersveMfaEnabled = createSelector(

@@ -1,4 +1,4 @@
-import { renderHook } from '@testing-library/react-native';
+import { act, renderHook } from '@testing-library/react-native';
 import { useNavigation } from '@react-navigation/native';
 import { toast } from '@metamask/design-system-react-native';
 import { useImmersveOnboardingRouter } from './useImmersveOnboardingRouter';
@@ -63,6 +63,9 @@ jest.mock('../../../hooks/useAnalytics/useAnalytics', () => ({
 const mockSetSignInLinkStage = jest.fn();
 const mockMarkMigrationCompleted = jest.fn();
 const mockRecordCardActivated = jest.fn();
+const mockIsUsMigrationAwaitingCompletion = jest.fn(() => false);
+const mockCompleteMigrationAfterCardConfirmed = jest.fn();
+const mockShouldDeferUsMigrationCompletion = jest.fn(() => false);
 
 jest.mock('../../../../core/Engine', () => ({
   context: {
@@ -73,6 +76,12 @@ jest.mock('../../../../core/Engine', () => ({
         mockMarkMigrationCompleted(...args),
       recordCardActivated: (...args: unknown[]) =>
         mockRecordCardActivated(...args),
+      isUsMigrationAwaitingCompletion: () =>
+        mockIsUsMigrationAwaitingCompletion(),
+      completeMigrationAfterCardConfirmed: () =>
+        mockCompleteMigrationAfterCardConfirmed(),
+      shouldDeferUsMigrationCompletion: () =>
+        mockShouldDeferUsMigrationCompletion(),
     },
   },
 }));
@@ -96,6 +105,9 @@ describe('useImmersveOnboardingRouter', () => {
       reset: mockReset,
     });
     mockMarkMigrationCompleted.mockResolvedValue(undefined);
+    mockIsUsMigrationAwaitingCompletion.mockReturnValue(false);
+    mockShouldDeferUsMigrationCompletion.mockReturnValue(false);
+    mockCompleteMigrationAfterCardConfirmed.mockResolvedValue(true);
   });
 
   it('routes contact to SIGN_UP', () => {
@@ -315,6 +327,37 @@ describe('useImmersveOnboardingRouter', () => {
       ],
     });
     expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('opens Card Home only after a US migration completion settles', async () => {
+    let resolveCompletion: (value: boolean) => void = () => undefined;
+    mockIsUsMigrationAwaitingCompletion.mockReturnValue(true);
+    mockCompleteMigrationAfterCardConfirmed.mockReturnValue(
+      new Promise<boolean>((resolve) => {
+        resolveCompletion = resolve;
+      }),
+    );
+
+    getRoute()({ type: 'active' });
+
+    expect(mockReset).not.toHaveBeenCalled();
+    expect(toast).not.toHaveBeenCalled();
+    expect(mockMarkMigrationCompleted).not.toHaveBeenCalled();
+    expect(mockRecordCardActivated).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveCompletion(true);
+    });
+
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'card.card_onboarding.sign_up.account_exists_toast',
+      }),
+    );
+    expect(mockReset).toHaveBeenCalledWith({
+      index: 0,
+      routes: [{ name: Routes.CARD.HOME }],
+    });
   });
 
   it('shows a toast and resets to Card Home when active', () => {

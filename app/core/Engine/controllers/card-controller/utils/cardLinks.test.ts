@@ -1,4 +1,8 @@
-import { latestByUpdatedAt, pickRoutableCardLink } from './cardLinks';
+import {
+  latestByUpdatedAt,
+  pickRoutableCardLink,
+  pickUsMigrationLink,
+} from './cardLinks';
 import type { CardLink } from '../types';
 
 const link = (
@@ -59,5 +63,49 @@ describe('pickRoutableCardLink', () => {
 
   it('ignores closed rows', () => {
     expect(pickRoutableCardLink([link('baanx', 'closed')])).toBeNull();
+  });
+});
+
+describe('pickUsMigrationLink', () => {
+  it('returns null for empty or missing input', () => {
+    expect(pickUsMigrationLink(null)).toBeNull();
+    expect(pickUsMigrationLink(undefined)).toBeNull();
+    expect(pickUsMigrationLink([])).toBeNull();
+  });
+
+  it('prefers an active Immersve link over a newer active Baanx link', () => {
+    expect(
+      pickUsMigrationLink([
+        link('baanx', 'active', '2026-12-02T00:00:00.000Z'),
+        link('immersve', 'active', '2026-11-01T00:00:00.000Z'),
+      ]),
+    ).toStrictEqual(link('immersve', 'active', '2026-11-01T00:00:00.000Z'));
+  });
+
+  it('prefers an onboarding Immersve link over an active Baanx link', () => {
+    expect(
+      pickUsMigrationLink([
+        link('baanx', 'active', '2026-12-02T00:00:00.000Z'),
+        link('immersve', 'onboarding', '2026-11-01T00:00:00.000Z'),
+      ]),
+    ).toStrictEqual(link('immersve', 'onboarding', '2026-11-01T00:00:00.000Z'));
+  });
+
+  it('prefers an active Immersve link over an onboarding Immersve link', () => {
+    expect(
+      pickUsMigrationLink([
+        link('immersve', 'onboarding', '2026-12-02T00:00:00.000Z'),
+        link('immersve', 'active', '2026-11-01T00:00:00.000Z'),
+      ]),
+    ).toStrictEqual(link('immersve', 'active', '2026-11-01T00:00:00.000Z'));
+  });
+
+  it('ignores closed rows', () => {
+    expect(
+      pickUsMigrationLink([
+        link('immersve', 'closed', '2026-12-02T00:00:00.000Z'),
+        link('baanx', 'closed'),
+      ]),
+    ).toBeNull();
   });
 });

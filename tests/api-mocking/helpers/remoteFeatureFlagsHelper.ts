@@ -117,6 +117,10 @@ const E2E_SAFE_DEFAULTS: Record<string, unknown> = {
     startDate: '',
     endDate: '',
   },
+  cardUsMigration: {
+    enabled: false,
+    minimumVersion: '8.25.0',
+  },
   cardIntercomSupport: {
     enabled: false,
     minimumVersion: '0.0.0',

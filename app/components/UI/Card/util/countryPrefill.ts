@@ -3,6 +3,23 @@ import { CardProviderIds } from '../../../../core/Engine/controllers/card-contro
 import { CardScreens, withCardProvider } from './metrics';
 
 export const UK_MIGRATION_COUNTRY_CODE = 'GB';
+export const US_MIGRATION_COUNTRY_CODE = 'US';
+
+export type CardMigrationCountry = 'GB' | 'US';
+
+/** Locked country for a migration visit. `fromMigration` without a market stays GB. */
+export const migrationCountryForSignUp = ({
+  fromMigration,
+  migrationCountry,
+}: {
+  fromMigration: boolean;
+  migrationCountry?: CardMigrationCountry | null;
+}): CardMigrationCountry | null => {
+  if (migrationCountry === 'US' || migrationCountry === 'GB') {
+    return migrationCountry;
+  }
+  return fromMigration ? 'GB' : null;
+};
 
 const COUNTRY_CODE_PATTERN = /^[A-Z]{2}$/u;
 const SUBDIVISION_CODE_PATTERN = /^[A-Z]{2}-[A-Z0-9]{1,3}$/u;
@@ -19,7 +36,11 @@ export type CountryPrefillFailureReason =
   | 'registration_settings_unavailable';
 
 export interface CountryPrefillAnalytics {
-  country_prefill_status: 'prefilled' | 'failed' | 'skipped_uk_migration';
+  country_prefill_status:
+    | 'prefilled'
+    | 'failed'
+    | 'skipped_uk_migration'
+    | 'skipped_us_migration';
   country_prefill_failure_reason?: CountryPrefillFailureReason;
   location_format: CountryPrefillLocationFormat;
 }
@@ -80,6 +101,7 @@ export const isGeolocationSettled = (
  */
 export const buildCountryPrefillAnalytics = ({
   fromMigration,
+  migrationCountry,
   registrationSettingsFetched,
   hasRegistrationCountries,
   geolocationStatus,
@@ -87,6 +109,7 @@ export const buildCountryPrefillAnalytics = ({
   matchedCountry,
 }: {
   fromMigration: boolean;
+  migrationCountry?: CardMigrationCountry | null;
   registrationSettingsFetched: boolean;
   hasRegistrationCountries: boolean;
   geolocationStatus: string | null | undefined;
@@ -106,9 +129,16 @@ export const buildCountryPrefillAnalytics = ({
 
   const locationFormat = locationFormatFromGeolocationLocation(geolocation);
 
-  if (fromMigration) {
+  const lockedCountry = migrationCountryForSignUp({
+    fromMigration,
+    migrationCountry,
+  });
+  if (lockedCountry) {
     return {
-      country_prefill_status: 'skipped_uk_migration',
+      country_prefill_status:
+        lockedCountry === 'US'
+          ? 'skipped_us_migration'
+          : 'skipped_uk_migration',
       location_format: locationFormat,
     };
   }
@@ -151,17 +181,23 @@ export const buildCountryPrefillAnalytics = ({
  */
 export const regionForSignUpCountryPrefill = <T extends { key: string }>({
   fromMigration,
+  migrationCountry,
   geolocationStatus,
   geolocation,
   getRegionByCode,
 }: {
   fromMigration: boolean;
+  migrationCountry?: CardMigrationCountry | null;
   geolocationStatus: string | null | undefined;
   geolocation: string | null | undefined;
   getRegionByCode: (code: string | null | undefined) => T | null;
 }): T | null => {
-  if (fromMigration) {
-    return getRegionByCode(UK_MIGRATION_COUNTRY_CODE);
+  const lockedCountry = migrationCountryForSignUp({
+    fromMigration,
+    migrationCountry,
+  });
+  if (lockedCountry) {
+    return getRegionByCode(lockedCountry);
   }
   if (geolocationStatus === 'error') {
     return null;
@@ -237,15 +273,21 @@ export const signUpCountryPrefillViewProperties = ({
  */
 export const prefillCountryKeyForSignUp = ({
   fromMigration,
+  migrationCountry,
   matchedRegionKey,
   selectedCountryKey,
 }: {
   fromMigration: boolean;
+  migrationCountry?: CardMigrationCountry | null;
   matchedRegionKey?: string;
   selectedCountryKey?: string;
 }): string | null => {
-  if (fromMigration) {
-    return UK_MIGRATION_COUNTRY_CODE;
+  const lockedCountry = migrationCountryForSignUp({
+    fromMigration,
+    migrationCountry,
+  });
+  if (lockedCountry) {
+    return lockedCountry;
   }
   return matchedRegionKey ?? selectedCountryKey ?? null;
 };
