@@ -35,6 +35,7 @@ import { usePerpsChaseOrders } from '../hooks/usePerpsChaseOrders';
 import { useShouldRunPerpsStreams } from '../hooks/usePerpsSurface';
 import {
   hasOpenedPerpsSurface,
+  setPerpsStreamPrewarmAllowed,
   shouldRunPerpsStreams,
   startPerpsSurfaceSession,
   subscribeToPerpsSurface,
@@ -215,6 +216,7 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
   // Declared before the connect effect so the first preload reads the tiers.
   useEffect(() => {
     PerpsConnectionManager.setPricePrewarmEnabled(canPrewarmPrices);
+    setPerpsStreamPrewarmAllowed(canPrewarmPrices);
     PerpsConnectionManager.setMarketDataPrewarmEnabled(canPreloadMarketData);
   }, [canPrewarmPrices, canPreloadMarketData]);
 

@@ -1,6 +1,4 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { useNetworkTier } from '../../../../hooks/useNetworkTier';
-import { getHardwareTier } from '../../../../util/deviceCapability';
 import {
   hasOpenedPerpsSurface,
   openPerpsSurface,
@@ -8,7 +6,6 @@ import {
   shouldRunPerpsStreams,
   subscribeToPerpsSurface,
 } from '../services/PerpsSurfaceActivation';
-import { getPerpsPrewarmPolicy } from '../utils/perpsPrewarmPolicy';
 
 /**
  * Declares the calling component a Perps surface, which starts the Perps
@@ -27,19 +24,11 @@ export const usePerpsSurface = (isShown = true): void => {
 
 /**
  * Runs the Perps streams while the calling component is mounted, for UI that
- * leads to Perps but does not show it. Does nothing on slow networks and LOW
- * hardware, which should not do work ahead of need.
+ * leads to Perps but does not show it. The wallet root ignores this where the
+ * device or network tier rules out work ahead of need.
  */
 export const usePerpsStreamPrewarm = (isEnabled: boolean): void => {
-  const { canPrewarmPrices } = getPerpsPrewarmPolicy({
-    networkTier: useNetworkTier(),
-    hardwareTier: getHardwareTier(),
-  });
-  const shouldPrewarm = isEnabled && canPrewarmPrices;
-  useEffect(
-    () => (shouldPrewarm ? prewarmPerpsStreams() : undefined),
-    [shouldPrewarm],
-  );
+  useEffect(() => (isEnabled ? prewarmPerpsStreams() : undefined), [isEnabled]);
 };
 
 /** Whether the streams should run, for a surface or a prewarm. */

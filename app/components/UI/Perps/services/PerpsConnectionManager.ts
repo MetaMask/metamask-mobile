@@ -846,6 +846,10 @@ class PerpsConnectionManagerClass {
         markPerpsLoadingSessionConnectionValidated();
         return;
       }
+      // Released during the pings: leave the socket to the grace period.
+      if (this.connectionRefCount <= 0) {
+        return;
+      }
     }
 
     // Soft reconnect: preserve cached data so no loading skeletons appear.
@@ -1317,6 +1321,13 @@ class PerpsConnectionManagerClass {
 
         // Clear connection timeout on error
         this.clearConnectionTimeout();
+
+        if (this.connectionRefCount <= 0) {
+          // Released while connecting, so no retry will clean this up.
+          await Engine.context.PerpsController.disconnect().catch(
+            () => undefined,
+          );
+        }
 
         traceData = {
           success: false,

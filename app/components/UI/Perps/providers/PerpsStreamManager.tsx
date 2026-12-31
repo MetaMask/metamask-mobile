@@ -309,7 +309,7 @@ abstract class StreamChannel<T> {
     }
 
     this.lastDeliveredAt = Date.now();
-    if (source === 'fresh') {
+    if (source === 'fresh' && updates !== null) {
       this.lastFreshDeliveryAt = this.lastDeliveredAt;
     }
     this.subscribers.forEach((subscriber) => {

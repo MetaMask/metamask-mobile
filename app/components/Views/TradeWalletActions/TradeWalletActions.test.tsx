@@ -1,10 +1,4 @@
 import { act, fireEvent } from '@testing-library/react-native';
-import { getHardwareTier } from '../../../util/deviceCapability';
-import type { HardwareTier } from '../../../util/deviceCapability/types';
-import {
-  useNetworkTier,
-  type NetworkTier,
-} from '../../../hooks/useNetworkTier';
 import { BackHandler, Platform, StyleSheet } from 'react-native';
 import type { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Routes from '../../../constants/navigation/Routes';
@@ -55,13 +49,6 @@ import {
   TRADE_TRAY_GLASS_FILL_OPACITY,
   TRADE_TRAY_GLASS_RADIUS,
 } from '../../../component-library/components/Navigation/TabBarFloating/TabBarFloating.constants';
-
-jest.mock('../../../hooks/useNetworkTier', () => ({
-  useNetworkTier: jest.fn(() => null),
-}));
-jest.mock('../../../util/deviceCapability', () => ({
-  getHardwareTier: jest.fn(() => null),
-}));
 
 jest.mock('react-native-device-info', () => ({
   getVersion: jest.fn().mockReturnValue('1.0.0'),
@@ -1248,35 +1235,13 @@ describe('TradeWalletActions', () => {
     ).toBeDefined();
   });
 
-  it.each<{
-    isPerpsEnabled: boolean;
-    canSign: boolean;
-    tier: NetworkTier | null;
-    hardware?: HardwareTier;
-    prewarms: boolean;
-  }>([
-    { isPerpsEnabled: true, canSign: true, tier: null, prewarms: true },
-    { isPerpsEnabled: true, canSign: true, tier: 'WIFI', prewarms: true },
-    {
-      isPerpsEnabled: true,
-      canSign: true,
-      tier: 'SLOW_CELLULAR',
-      prewarms: false,
-    },
-    {
-      isPerpsEnabled: true,
-      canSign: true,
-      tier: 'WIFI',
-      hardware: 'LOW',
-      prewarms: false,
-    },
-    { isPerpsEnabled: false, canSign: true, tier: null, prewarms: false },
-    { isPerpsEnabled: true, canSign: false, tier: null, prewarms: false },
+  it.each([
+    { isPerpsEnabled: true, canSign: true, prewarms: true },
+    { isPerpsEnabled: false, canSign: true, prewarms: false },
+    { isPerpsEnabled: true, canSign: false, prewarms: false },
   ])(
     'runs the Perps streams while open only when Perps can be picked: %p',
-    ({ isPerpsEnabled, canSign, tier, hardware = null, prewarms }) => {
-      jest.mocked(getHardwareTier).mockReturnValue(hardware);
-      jest.mocked(useNetworkTier).mockReturnValue(tier);
+    ({ isPerpsEnabled, canSign, prewarms }) => {
       jest.mocked(selectPerpsEnabledFlag).mockReturnValue(isPerpsEnabled);
       jest.mocked(selectCanSignTransactions).mockReturnValue(canSign);
       startPerpsSurfaceSession();

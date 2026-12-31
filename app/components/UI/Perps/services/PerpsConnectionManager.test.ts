@@ -929,6 +929,24 @@ describe('PerpsConnectionManager', () => {
       );
     });
 
+    it('closes the controller when a released connect fails its first ping', async () => {
+      let finishInit: () => void = () => undefined;
+      mockPerpsController.init.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishInit = resolve;
+        }),
+      );
+      mockPerpsController.getActiveProvider.mockReturnValueOnce({
+        ping: jest.fn().mockRejectedValue(new Error('offline')),
+      });
+      const connecting = PerpsConnectionManager.connect();
+      await PerpsConnectionManager.disconnect();
+      finishInit();
+
+      await expect(connecting).rejects.toThrow('offline');
+      expect(mockPerpsController.disconnect).toHaveBeenCalledTimes(1);
+    });
+
     it('honors a disconnect requested during an account switch reconnect', async () => {
       await PerpsConnectionManager.connect();
       let finishInit: () => void = () => undefined;
@@ -2566,6 +2584,28 @@ describe('PerpsConnectionManager', () => {
   });
 
   describe('resumeFromForeground', () => {
+    it('does not reconnect when released while the pings are failing', async () => {
+      mockPerpsController.init.mockResolvedValue();
+      await PerpsConnectionManager.connect();
+      mockPerpsController.init.mockClear();
+      const failingProvider = {
+        ping: jest.fn().mockRejectedValue(new Error('offline')),
+      };
+      mockPerpsController.getActiveProvider
+        .mockReturnValueOnce(failingProvider)
+        .mockReturnValueOnce(failingProvider);
+
+      const resuming = PerpsConnectionManager.resumeFromForeground();
+      await PerpsConnectionManager.disconnect();
+      await resuming;
+
+      expect(failingProvider.ping).toHaveBeenCalledTimes(2);
+      expect(mockPerpsController.init).not.toHaveBeenCalled();
+      expect(PerpsConnectionManager.getConnectionState().isInGracePeriod).toBe(
+        true,
+      );
+    });
+
     it('skips reconnect when existing connection is healthy (ping succeeds)', async () => {
       // Establish an initial connection
       await PerpsConnectionManager.connect();

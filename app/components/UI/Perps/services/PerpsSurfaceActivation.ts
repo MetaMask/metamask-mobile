@@ -10,6 +10,7 @@ let mountedSurfaceCount = 0;
 let hasOpened = false;
 let prewarmHolderCount = 0;
 let isPrewarming = false;
+let isPrewarmAllowed = true;
 let prewarmReleaseTimer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 
@@ -41,7 +42,17 @@ const setIsPrewarming = (nextIsPrewarming: boolean): void => {
 export const hasOpenedPerpsSurface = (): boolean => hasOpened;
 
 /** Whether the streams should run: a surface was opened or one is likely next. */
-export const shouldRunPerpsStreams = (): boolean => hasOpened || isPrewarming;
+export const shouldRunPerpsStreams = (): boolean =>
+  hasOpened || (isPrewarming && isPrewarmAllowed);
+
+/** Set by the wallet root, which already knows the device and network tiers. */
+export const setPerpsStreamPrewarmAllowed = (isAllowed: boolean): void => {
+  if (isPrewarmAllowed === isAllowed) {
+    return;
+  }
+  isPrewarmAllowed = isAllowed;
+  notifyListeners();
+};
 
 export const subscribeToPerpsSurface = (listener: () => void): (() => void) => {
   listeners.add(listener);

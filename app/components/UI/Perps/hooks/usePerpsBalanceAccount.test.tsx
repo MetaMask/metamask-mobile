@@ -246,6 +246,17 @@ describe('usePerpsBalanceAccount', () => {
     await waitFor(() => expect(result.current.aggregate).toEqual(aggregate));
   });
 
+  it('reads again when the provider mode changes', async () => {
+    const client = createClient();
+    const { rerender } = renderBalance(true, client);
+    await waitFor(() => expect(mockGetAccountState).toHaveBeenCalledTimes(1));
+
+    provider = 'lighter';
+    rerender({});
+
+    await waitFor(() => expect(mockGetAccountState).toHaveBeenCalledTimes(2));
+  });
+
   it('reports a failed read instead of loading forever', async () => {
     mockGetAccountState.mockRejectedValue(new Error('offline'));
 

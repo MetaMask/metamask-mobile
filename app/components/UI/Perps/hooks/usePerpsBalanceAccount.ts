@@ -61,7 +61,13 @@ export function usePerpsBalanceAccount({
   const provider = useSelector(selectPerpsProvider);
 
   const { data, isError } = useQuery({
-    queryKey: ['perps', 'closedStreamAccount', address ?? null, network],
+    queryKey: [
+      'perps',
+      'closedStreamAccount',
+      address ?? null,
+      network,
+      provider,
+    ],
     queryFn: async () => {
       const requestedAt = Date.now();
       // A prewarm may have initialized the configured provider already.

@@ -433,6 +433,27 @@ describe('PerpsAlwaysOnProvider', () => {
       expect(mockStopMarketDataPreload).toHaveBeenCalledTimes(1);
     });
 
+    it.each([
+      ['SLOW_CELLULAR', 'HIGH'],
+      ['WIFI', 'LOW'],
+    ] as const)(
+      'waits for a Perps surface on %s with %s hardware',
+      (networkTier, hardwareTier) => {
+        mockUseNetworkTier.mockReturnValue(networkTier);
+        mockGetHardwareTier.mockReturnValue(hardwareTier);
+        renderRoot();
+
+        const closeMenu = openMenu();
+        expect(mockResumeFromForeground).not.toHaveBeenCalled();
+
+        act(() => {
+          closeSurface = openPerpsSurface();
+        });
+        expect(mockResumeFromForeground).toHaveBeenCalledTimes(1);
+        closeMenu();
+      },
+    );
+
     it('hands over to Perps without a disconnect or a second connect', async () => {
       renderRoot();
 
