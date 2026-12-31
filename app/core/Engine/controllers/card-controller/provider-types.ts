@@ -546,6 +546,8 @@ export interface PrepareMoneyAccountLinkParams {
   approveBothVaults?: boolean;
   /** Vault that should become the card's initial funding source. */
   fundedVault?: 'standard' | 'premium';
+  /** The card is already linked. Its funding source and card stay as they are. */
+  linkedCard?: boolean;
 }
 
 export interface CompleteMoneyAccountLinkParams {

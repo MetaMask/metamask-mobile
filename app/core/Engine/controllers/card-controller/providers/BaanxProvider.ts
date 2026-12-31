@@ -86,6 +86,7 @@ import { decodeCardCursor, encodeCardCursor } from '../utils/transactionCursor';
 import { reorderAssets } from '../utils/assetPriority';
 import { resolveMoneyAccountCardToken } from '../utils/moneyAccountCardToken';
 import {
+  premiumFirstPriority,
   reorderFundedVaultPriority,
   resolveBaanxVaultTokens,
 } from '../utils/baanxVaultTokens';
@@ -387,6 +388,27 @@ function baanxProvisioningCountryCode(
   return residence.toUpperCase();
 }
 
+/** Accounts that still owe a premium-first spending order. */
+export interface PremiumFirstReorderStore {
+  isPending(address: string): boolean;
+  markPending(address: string): void;
+  clearPending(address: string): void;
+}
+
+const createMemoryPremiumFirstReorder = (): PremiumFirstReorderStore => {
+  const pending = new Set<string>();
+  const key = (address: string): string => address.toLowerCase();
+  return {
+    isPending: (address) => pending.has(key(address)),
+    markPending: (address) => {
+      pending.add(key(address));
+    },
+    clearPending: (address) => {
+      pending.delete(key(address));
+    },
+  };
+};
+
 export class BaanxProvider implements ICardProvider {
   readonly id = CardProviderIds.Baanx;
 
@@ -424,19 +446,30 @@ export class BaanxProvider implements ICardProvider {
   };
   private readonly service: BaanxService;
   private readonly getCardFeatureFlag: () => CardFeatureFlag | null;
+  /**
+   * Accounts that still owe a premium-first reorder. The controller persists
+   * this so a restart can finish it. Tests use the in-memory store.
+   */
+  readonly #premiumFirstReorder: PremiumFirstReorderStore;
+  /** Priority writes run one at a time, so a member choice lands last. */
+  #priorityWrites: Promise<void> = Promise.resolve();
 
   constructor({
     service,
     cardFeatureFlag,
     getCardFeatureFlag,
+    premiumFirstReorder,
   }: {
     service: BaanxService;
     cardFeatureFlag?: CardFeatureFlag;
     getCardFeatureFlag?: () => CardFeatureFlag | null | undefined;
+    premiumFirstReorder?: PremiumFirstReorderStore;
   }) {
     this.service = service;
     this.getCardFeatureFlag = () =>
       getCardFeatureFlag?.() ?? cardFeatureFlag ?? null;
+    this.#premiumFirstReorder =
+      premiumFirstReorder ?? createMemoryPremiumFirstReorder();
   }
 
   private get cardFeatureFlag(): CardFeatureFlag | null {
@@ -908,7 +941,28 @@ export class BaanxProvider implements ICardProvider {
       priority: a.priority,
     }));
 
-    await this.service.put('/v1/wallet/external/priority', { wallets }, tokens);
+    // The member's choice replaces a premium-first reorder that has not
+    // landed. Clearing the marker first stops that reorder, and the queue
+    // puts this write after one that is already in flight.
+    for (const fundingAsset of assetsWithIds) {
+      this.#premiumFirstReorder.clearPending(fundingAsset.walletAddress);
+    }
+    await this.#enqueuePriorityWrite(async () => {
+      await this.service.put(
+        '/v1/wallet/external/priority',
+        { wallets },
+        tokens,
+      );
+    });
+  }
+
+  async #enqueuePriorityWrite(write: () => Promise<void>): Promise<void> {
+    const run = this.#priorityWrites.then(write, write);
+    this.#priorityWrites = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
   }
 
   async fetchDelegationChallenge(
@@ -1093,6 +1147,7 @@ export class BaanxProvider implements ICardProvider {
         network: MONEY_ACCOUNT_DELEGATION_NETWORK,
         currency: funded.currency,
         fundedVault: funded.vault,
+        ...(params.linkedCard ? { linkedCard: true } : {}),
         approvalTokens: [resolved.standard, resolved.premium].map((token) => ({
           currency: token.currency,
           tokenAddress: token.address,
@@ -1229,6 +1284,14 @@ export class BaanxProvider implements ICardProvider {
       }
       return left.currency === 'veda' ? -1 : 1;
     });
+    const owesPremiumFirst =
+      params.context.linkedCard === true &&
+      (this.#premiumFirstReorder.isPending(account) || !reported('pvmusd'));
+    // Set before the premium token is reported. A restart can then still
+    // put premium first after the report has succeeded.
+    if (owesPremiumFirst) {
+      this.#premiumFirstReorder.markPending(account);
+    }
     for (const token of ordered) {
       const confirmed = params.confirmedApprovals?.find(
         (approval) =>
@@ -1269,9 +1332,46 @@ export class BaanxProvider implements ICardProvider {
     // Read the order after reporting. A token reported just now was not in
     // the earlier list, so that read cannot place the funded vault first.
     const { priorities } = await this.fetchWalletDetails(tokens);
-    const accountPriorities = priorities.filter(
-      (wallet) => (wallet.address ?? '').toLowerCase() === account,
-    );
+    // The member reordered while premium was being reported. Their write is
+    // already queued, so this completion does not put premium first.
+    if (owesPremiumFirst && !this.#premiumFirstReorder.isPending(account)) {
+      return;
+    }
+    // This account's rows, plus other assets. Another account's vault tokens
+    // stay out, so they are not treated as this link's two vaults.
+    const accountPriorities = priorities.filter((wallet) => {
+      if ((wallet.address ?? '').toLowerCase() === account) {
+        return true;
+      }
+      const currency = wallet.currency.toLowerCase();
+      return currency !== 'veda' && currency !== 'pvmusd';
+    });
+    if (owesPremiumFirst && this.#premiumFirstReorder.isPending(account)) {
+      const joined = premiumFirstPriority(
+        priorities,
+        params.moneyAccountAddress,
+      );
+      if (!joined) {
+        throw new CardProviderError(
+          CardProviderErrorCode.Unknown,
+          'Money Account spending priority is unavailable',
+        );
+      }
+      await this.#enqueuePriorityWrite(async () => {
+        if (!this.#premiumFirstReorder.isPending(account)) {
+          return;
+        }
+        await this.service.put(
+          '/v1/wallet/external/priority',
+          { wallets: joined },
+          tokens,
+        );
+        if (this.#premiumFirstReorder.isPending(account)) {
+          this.#premiumFirstReorder.clearPending(account);
+        }
+      });
+      return;
+    }
     const fundedCurrency =
       params.context.fundedVault === 'premium' ? 'pvmusd' : 'veda';
     const wallets = reorderFundedVaultPriority(
@@ -1293,11 +1393,13 @@ export class BaanxProvider implements ICardProvider {
       }
     }
     if (wallets) {
-      await this.service.put(
-        '/v1/wallet/external/priority',
-        { wallets },
-        tokens,
-      );
+      await this.#enqueuePriorityWrite(async () => {
+        await this.service.put(
+          '/v1/wallet/external/priority',
+          { wallets },
+          tokens,
+        );
+      });
     }
   }
 

@@ -24,7 +24,11 @@ import {
   subscribeActivationToastDebt,
 } from '../utils/activationToastDebt';
 import { requestCardOrangePremiumApproval } from '../../../UI/Card/util/requestCardOrangePremiumApproval';
-import { selectCardActiveProviderId } from '../../../../selectors/cardController';
+import {
+  selectCardActiveProviderId,
+  selectIsCardAuthenticated,
+  selectIsMoneyAccountDelegatedForCard,
+} from '../../../../selectors/cardController';
 import { selectCardOrangeEnabledByProvider } from '../../../../selectors/featureFlagController/card';
 import {
   isConfirmedSubscriptionStatus,
@@ -72,6 +76,10 @@ export function useProSubscriptionPaymentMonitor(): {
   const subscription = useSelector(selectMoneyAccountPlusSubscription);
   const activeProviderId = useSelector(selectCardActiveProviderId);
   const cardOrangeByProvider = useSelector(selectCardOrangeEnabledByProvider);
+  const isCardAuthenticated = useSelector(selectIsCardAuthenticated);
+  const isCardLinkedToMoneyAccount = useSelector(
+    selectIsMoneyAccountDelegatedForCard,
+  );
   const isSignedIn = useSelector(selectIsSignedIn);
   const isUnlocked = Boolean(useSelector(selectIsUnlocked));
   const { showActiveToast, dismissPaymentToast } =
@@ -171,11 +179,14 @@ export function useProSubscriptionPaymentMonitor(): {
   const cardOrangeOpen = Boolean(
     activeProviderId && cardOrangeByProvider?.[activeProviderId],
   );
+  // Turns true after a card login, which resumes a step the login blocked.
+  const hasLinkedCard = isCardAuthenticated && isCardLinkedToMoneyAccount;
 
   useEffect(() => {
     if (
       !isSessionActive ||
       !cardOrangeOpen ||
+      !hasLinkedCard ||
       !isConfirmedSubscriptionStatus(status)
     ) {
       return;
@@ -184,7 +195,13 @@ export function useProSubscriptionPaymentMonitor(): {
       subscriptionId: subscription?.id,
       status,
     });
-  }, [cardOrangeOpen, isSessionActive, status, subscription?.id]);
+  }, [
+    cardOrangeOpen,
+    hasLinkedCard,
+    isSessionActive,
+    status,
+    subscription?.id,
+  ]);
 
   return { paymentFailedSheetTransition, closePaymentFailedSheet };
 }

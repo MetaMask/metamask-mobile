@@ -3,7 +3,11 @@ import { useSelector } from 'react-redux';
 import { SUBSCRIPTION_STATUSES } from '@metamask/subscription-controller';
 import { useQuery } from '@tanstack/react-query';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
-import { selectCardActiveProviderId } from '../../../../selectors/cardController';
+import {
+  selectCardActiveProviderId,
+  selectIsCardAuthenticated,
+  selectIsMoneyAccountDelegatedForCard,
+} from '../../../../selectors/cardController';
 import { selectCardOrangeEnabledByProvider } from '../../../../selectors/featureFlagController/card';
 import { selectIsSignedIn } from '../../../../selectors/identity';
 import { selectIsUnlocked } from '../../../../selectors/keyringController';
@@ -474,11 +478,15 @@ describe('useProSubscriptionPaymentMonitor', () => {
     let signedIn = true;
     let unlocked = true;
     let providerOrangeOpen = true;
+    let cardAuthenticated = true;
+    let cardLinked = true;
 
     beforeEach(() => {
       signedIn = true;
       unlocked = true;
       providerOrangeOpen = true;
+      cardAuthenticated = true;
+      cardLinked = true;
       status = SUBSCRIPTION_STATUSES.active;
       mockedUseSelector.mockImplementation((selector) => {
         if (selector === selectMoneyAccountPlusSubscription) {
@@ -489,6 +497,12 @@ describe('useProSubscriptionPaymentMonitor', () => {
         }
         if (selector === selectCardOrangeEnabledByProvider) {
           return { baanx: providerOrangeOpen };
+        }
+        if (selector === selectIsCardAuthenticated) {
+          return cardAuthenticated;
+        }
+        if (selector === selectIsMoneyAccountDelegatedForCard) {
+          return cardLinked;
         }
         if (selector === selectIsSignedIn) {
           return signedIn;
@@ -530,6 +544,25 @@ describe('useProSubscriptionPaymentMonitor', () => {
       renderHook(() => useProSubscriptionPaymentMonitor());
 
       expect(mockedRequestCardOrangePremiumApproval).not.toHaveBeenCalled();
+    });
+
+    it('does not ask when the card is not linked to the Money Account', () => {
+      cardLinked = false;
+
+      renderHook(() => useProSubscriptionPaymentMonitor());
+
+      expect(mockedRequestCardOrangePremiumApproval).not.toHaveBeenCalled();
+    });
+
+    it('asks once after the member logs in to the card', () => {
+      cardAuthenticated = false;
+      const { rerender } = renderHook(() => useProSubscriptionPaymentMonitor());
+      expect(mockedRequestCardOrangePremiumApproval).not.toHaveBeenCalled();
+
+      cardAuthenticated = true;
+      rerender(undefined);
+
+      expect(mockedRequestCardOrangePremiumApproval).toHaveBeenCalledTimes(1);
     });
 
     it('asks once after the wallet unlocks with the same active plan', () => {

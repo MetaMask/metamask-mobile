@@ -151,6 +151,7 @@
           "isAuthenticated": false,
           "lastUnauthenticatedReason": null,
           "moneyAccountCardLinkInProgress": false,
+          "premiumFirstReorderPending": [],
           "providerData": {},
           "providerUserId": null,
           "redeemWithdrawal": null,

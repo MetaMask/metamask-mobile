@@ -114,6 +114,7 @@ import {
   resolveBaanxVaultTokens,
 } from './utils/baanxVaultTokens';
 import {
+  MoneyAccountVault,
   observeApprovalTransaction,
   partitionMoneyAccountApprovals,
   validateMoneyAccountApprovalTargets,
@@ -353,6 +354,12 @@ const metadata: StateMetadata<CardControllerState> = {
     includeInStateLogs: true,
     usedInUi: true,
   },
+  premiumFirstReorderPending: {
+    persist: true,
+    includeInDebugSnapshot: false,
+    includeInStateLogs: false,
+    usedInUi: true,
+  },
 };
 
 export const defaultCardControllerState: CardControllerState = {
@@ -375,6 +382,7 @@ export const defaultCardControllerState: CardControllerState = {
   cardLinks: null,
   cardLinksFetchedAt: null,
   cardLinkApiBlocked: false,
+  premiumFirstReorderPending: [],
 };
 
 /**
@@ -3224,12 +3232,16 @@ export class CardController extends BaseController<
    * @param params.approveBothVaults - Submit the provider's second vault
    * approval when it returns one. A revoke never uses this.
    * @param params.fundedVault - Initial funding source for a dual approval.
+   * @param params.linkedCard - The card was linked before its owner joined
+   * Orange. Only the missing premium approval is sent, and nothing is sent
+   * when it is already on-chain.
    */
   async linkMoneyAccountCard(params: {
     moneyAccountAddress: string;
     delegationAmountHuman: string;
     approveBothVaults?: boolean;
     fundedVault?: 'standard' | 'premium';
+    linkedCard?: boolean;
   }): Promise<void> {
     if (this.state.moneyAccountCardLinkInProgress) {
       throw new CardLinkageInProgressError();
@@ -3250,17 +3262,54 @@ export class CardController extends BaseController<
     return this.state.moneyAccountCardLinkInProgress;
   }
 
+  /** True when this Money account still owes a premium-first spending order. */
+  isPremiumFirstReorderPending(address: string): boolean {
+    const key = address.toLowerCase();
+    return (this.state.premiumFirstReorderPending ?? []).some(
+      (item) => item.toLowerCase() === key,
+    );
+  }
+
+  /** Remember that this Money account still owes a premium-first order. */
+  markPremiumFirstReorderPending(address: string): void {
+    const key = address.toLowerCase();
+    if (this.isPremiumFirstReorderPending(key)) {
+      return;
+    }
+    this.update((state) => {
+      state.premiumFirstReorderPending = [
+        ...(state.premiumFirstReorderPending ?? []),
+        key,
+      ];
+    });
+  }
+
+  /** The premium-first order landed, or the member chose their own order. */
+  clearPremiumFirstReorderPending(address: string): void {
+    const key = address.toLowerCase();
+    if (!this.isPremiumFirstReorderPending(key)) {
+      return;
+    }
+    this.update((state) => {
+      state.premiumFirstReorderPending = (
+        state.premiumFirstReorderPending ?? []
+      ).filter((item) => item.toLowerCase() !== key);
+    });
+  }
+
   async #linkMoneyAccountCardUnsafe(params: {
     moneyAccountAddress: string;
     delegationAmountHuman: string;
     approveBothVaults?: boolean;
     fundedVault?: 'standard' | 'premium';
+    linkedCard?: boolean;
   }): Promise<void> {
     const {
       moneyAccountAddress,
       delegationAmountHuman,
       approveBothVaults,
       fundedVault,
+      linkedCard,
     } = params;
 
     let fromAddress: string;
@@ -3324,7 +3373,12 @@ export class CardController extends BaseController<
           amountHuman: delegationAmountHuman,
           delegationSettings,
           ...(approveBothVaults
-            ? { approveBothVaults, fundedVault, expectedVaultTokens }
+            ? {
+                approveBothVaults,
+                fundedVault,
+                expectedVaultTokens,
+                ...(linkedCard ? { linkedCard } : {}),
+              }
             : {}),
         } satisfies PrepareMoneyAccountLinkParams,
         tokens,
@@ -3360,6 +3414,7 @@ export class CardController extends BaseController<
         amountHuman: delegationAmountHuman,
         targets: dualTargets,
         batch: preparation.approvalBatch ?? 'sequential',
+        premiumOnly: linkedCard === true,
       });
       txHash =
         confirmedApprovals.find((approval) => approval.vault === fundedVault)
@@ -3450,6 +3505,7 @@ export class CardController extends BaseController<
     amountHuman: string;
     targets: MoneyAccountApprovalTarget[];
     batch: 'sequential' | 'atomic';
+    premiumOnly: boolean;
   }): Promise<ConfirmedMoneyAccountApproval[]> {
     const invalid = validateMoneyAccountApprovalTargets(params.targets);
     if (invalid) {
@@ -3485,7 +3541,11 @@ export class CardController extends BaseController<
         allowances,
         requestedByToken,
       });
-      submit = partitioned.submit;
+      submit = params.premiumOnly
+        ? partitioned.submit.filter(
+            (target) => target.vault === MoneyAccountVault.Premium,
+          )
+        : partitioned.submit;
       satisfied = partitioned.satisfied;
     } catch (error) {
       throw new CardProviderError(
