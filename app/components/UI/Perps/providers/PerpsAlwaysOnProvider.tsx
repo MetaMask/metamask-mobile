@@ -236,7 +236,6 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
     let hasStartedStreams = false;
     let hasSeenSurface = false;
     let hasReleasedStreams = false;
-    let connection: Promise<void> = Promise.resolve();
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     let lastAppState = AppState.currentState;
     let lifecycleQueue: Promise<void> = Promise.resolve();
@@ -250,7 +249,7 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
       }
 
       reconnectTimer = setTimeout(() => {
-        connection = PerpsConnectionManager.resumeFromForeground({
+        PerpsConnectionManager.resumeFromForeground({
           source,
           suppressError: true,
         }).catch((err) => {
@@ -537,7 +536,7 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
 
     const startStreams = () => {
       hasStartedStreams = true;
-      connection = PerpsConnectionManager.resumeFromForeground({
+      PerpsConnectionManager.resumeFromForeground({
         source: PERPS_CONNECTION_SOURCE.WALLET_ROOT_MOUNT,
         suppressError: true,
       }).catch((err) => {
@@ -554,14 +553,6 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
         );
       });
     };
-    const disconnectOnceConnected = () => {
-      // The manager ignores a disconnect while its first connect is running.
-      void connection.finally(() => {
-        if (!isPerpsEnabledRef.current || !shouldRunPerpsStreams()) {
-          void PerpsConnectionManager.disconnect();
-        }
-      });
-    };
     // Only a prewarm that never reached Perps is released here. Once a surface
     // has been shown, the effect cleanup owns the disconnect.
     const releaseStreams = () => {
@@ -571,7 +562,7 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
         clearTimeout(reconnectTimer);
         reconnectTimer = undefined;
       }
-      disconnectOnceConnected();
+      void PerpsConnectionManager.disconnect();
     };
     const syncStreams = () => {
       hasSeenSurface ||= hasOpenedPerpsSurface();
@@ -711,11 +702,7 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
       if (!hasStartedStreams) return;
       const chaseLifecycle = chaseLifecycleRef.current;
       if (!chaseLifecycle.shouldSuspendChaseOrders) {
-        if (hasSeenSurface) {
-          PerpsConnectionManager.disconnect();
-        } else {
-          disconnectOnceConnected();
-        }
+        PerpsConnectionManager.disconnect();
         return;
       }
       // A committed flag disable updates this ref before React runs the prior

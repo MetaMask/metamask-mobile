@@ -448,66 +448,6 @@ describe('PerpsAlwaysOnProvider', () => {
       expect(mockDisconnect).not.toHaveBeenCalled();
     });
 
-    it('waits for a slow connect to settle before disconnecting', async () => {
-      let finishConnect: () => void = () => undefined;
-      mockResumeFromForeground.mockReturnValueOnce(
-        new Promise<void>((resolve) => {
-          finishConnect = resolve;
-        }),
-      );
-      renderRoot();
-
-      openMenu()();
-      await passHandoff();
-      expect(mockDisconnect).not.toHaveBeenCalled();
-
-      await act(async () => finishConnect());
-      expect(mockDisconnect).toHaveBeenCalledTimes(1);
-    });
-
-    it('disconnects a slow connect after Perps is disabled', async () => {
-      let finishConnect: () => void = () => undefined;
-      mockResumeFromForeground.mockReturnValueOnce(
-        new Promise<void>((resolve) => {
-          finishConnect = resolve;
-        }),
-      );
-      const view = renderRoot();
-      const closeMenu = openMenu();
-
-      mockUseSelector.mockImplementation((selector) =>
-        selector === selectPerpsEnabledFlag ? false : undefined,
-      );
-      view.rerender(
-        <PerpsAlwaysOnProvider>
-          <Text>child</Text>
-        </PerpsAlwaysOnProvider>,
-      );
-      expect(mockDisconnect).not.toHaveBeenCalled();
-
-      await act(async () => finishConnect());
-      expect(mockDisconnect).toHaveBeenCalledTimes(1);
-      closeMenu();
-    });
-
-    it('stays connected when the menu reopens before that connect settles', async () => {
-      let finishConnect: () => void = () => undefined;
-      mockResumeFromForeground.mockReturnValueOnce(
-        new Promise<void>((resolve) => {
-          finishConnect = resolve;
-        }),
-      );
-      renderRoot();
-      openMenu()();
-      await passHandoff();
-
-      const closeMenu = openMenu();
-      await act(async () => finishConnect());
-
-      expect(mockDisconnect).not.toHaveBeenCalled();
-      closeMenu();
-    });
-
     it('does not reconnect on foreground after a dismiss', async () => {
       renderRoot();
       openMenu()();

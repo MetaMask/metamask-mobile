@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { AccountAggregateMetadata } from '@metamask/perps-controller';
 import Engine from '../../../../core/Engine';
 import { usePerpsStream } from '../providers/PerpsStreamManager';
+import { PerpsConnectionManager } from '../services/PerpsConnectionManager';
 import {
   selectPerpsNetwork,
   selectPerpsProvider,
@@ -63,11 +64,17 @@ export function usePerpsBalanceAccount({
     queryKey: ['perps', 'closedStreamAccount', address ?? null, network],
     queryFn: async () => {
       const requestedAt = Date.now();
+      // A prewarm may have initialized the configured provider already.
+      const { isInitialized } = PerpsConnectionManager.getConnectionState();
       const account = await Engine.context.PerpsController.getAccountState({
         standalone: true,
         userAddress: address,
       });
-      return { account, requestedAt };
+      return {
+        account,
+        requestedAt,
+        isFromConfiguredProvider: isInitialized,
+      };
     },
     enabled: enabled && !hasOpenedSurface && Boolean(address),
     staleTime: CLOSED_STREAM_BALANCE_STALE_MS,
@@ -92,10 +99,10 @@ export function usePerpsBalanceAccount({
 
   return {
     account: data.account,
-    // Present when a prewarmed multi-venue provider answered the read.
     aggregate:
-      data.account.aggregate ??
-      (provider === 'hyperliquid' ? null : HYPERLIQUID_ONLY_AGGREGATE),
+      data.isFromConfiguredProvider || provider === 'hyperliquid'
+        ? (data.account.aggregate ?? null)
+        : HYPERLIQUID_ONLY_AGGREGATE,
     isInitialLoading: false,
     isLive: false,
     hasError: false,

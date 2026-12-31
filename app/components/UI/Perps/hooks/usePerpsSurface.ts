@@ -27,15 +27,15 @@ export const usePerpsSurface = (isShown = true): void => {
 
 /**
  * Runs the Perps streams while the calling component is mounted, for UI that
- * leads to Perps but does not show it. Does nothing on networks too slow to
- * fetch ahead of need.
+ * leads to Perps but does not show it. Does nothing on slow networks and LOW
+ * hardware, which should not do work ahead of need.
  */
 export const usePerpsStreamPrewarm = (isEnabled: boolean): void => {
-  const { canPreloadMarketData } = getPerpsPrewarmPolicy({
+  const { canPrewarmPrices } = getPerpsPrewarmPolicy({
     networkTier: useNetworkTier(),
     hardwareTier: getHardwareTier(),
   });
-  const shouldPrewarm = isEnabled && canPreloadMarketData;
+  const shouldPrewarm = isEnabled && canPrewarmPrices;
   useEffect(
     () => (shouldPrewarm ? prewarmPerpsStreams() : undefined),
     [shouldPrewarm],

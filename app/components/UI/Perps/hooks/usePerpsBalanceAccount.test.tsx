@@ -24,6 +24,13 @@ jest.mock('./stream/usePerpsLiveAccount', () => ({
   usePerpsLiveAccount: jest.fn(),
 }));
 
+let mockIsInitialized = false;
+jest.mock('../services/PerpsConnectionManager', () => ({
+  PerpsConnectionManager: {
+    getConnectionState: () => ({ isInitialized: mockIsInitialized }),
+  },
+}));
+
 let mockLastFreshDeliveryAt: number | null = null;
 jest.mock('../providers/PerpsStreamManager', () => ({
   usePerpsStream: () => ({
@@ -66,6 +73,7 @@ describe('usePerpsBalanceAccount', () => {
     startPerpsSurfaceSession();
     provider = 'hyperliquid';
     mockLastFreshDeliveryAt = null;
+    mockIsInitialized = false;
     jest.mocked(useSelector).mockImplementation((selector) => {
       if (selector === selectPerpsSelectedAccountAddress) return '0xabc';
       if (selector === selectPerpsNetwork) return 'mainnet';
@@ -211,7 +219,20 @@ describe('usePerpsBalanceAccount', () => {
     );
   });
 
+  it('treats a read from a prewarmed single venue as complete', async () => {
+    provider = 'lighter';
+    mockIsInitialized = true;
+
+    const { result } = renderBalance();
+
+    await waitFor(() =>
+      expect(result.current.account?.totalBalance).toBe('42'),
+    );
+    expect(result.current.aggregate).toBeNull();
+  });
+
   it('keeps the venue coverage a multi-venue read reports', async () => {
+    mockIsInitialized = true;
     provider = 'aggregated';
     const aggregate: AccountState['aggregate'] = {
       status: 'complete',

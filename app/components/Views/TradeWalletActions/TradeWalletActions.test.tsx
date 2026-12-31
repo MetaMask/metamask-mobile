@@ -1,4 +1,6 @@
 import { act, fireEvent } from '@testing-library/react-native';
+import { getHardwareTier } from '../../../util/deviceCapability';
+import type { HardwareTier } from '../../../util/deviceCapability/types';
 import {
   useNetworkTier,
   type NetworkTier,
@@ -1250,6 +1252,7 @@ describe('TradeWalletActions', () => {
     isPerpsEnabled: boolean;
     canSign: boolean;
     tier: NetworkTier | null;
+    hardware?: HardwareTier;
     prewarms: boolean;
   }>([
     { isPerpsEnabled: true, canSign: true, tier: null, prewarms: true },
@@ -1260,11 +1263,19 @@ describe('TradeWalletActions', () => {
       tier: 'SLOW_CELLULAR',
       prewarms: false,
     },
+    {
+      isPerpsEnabled: true,
+      canSign: true,
+      tier: 'WIFI',
+      hardware: 'LOW',
+      prewarms: false,
+    },
     { isPerpsEnabled: false, canSign: true, tier: null, prewarms: false },
     { isPerpsEnabled: true, canSign: false, tier: null, prewarms: false },
   ])(
     'runs the Perps streams while open only when Perps can be picked: %p',
-    ({ isPerpsEnabled, canSign, tier, prewarms }) => {
+    ({ isPerpsEnabled, canSign, tier, hardware = null, prewarms }) => {
+      jest.mocked(getHardwareTier).mockReturnValue(hardware);
       jest.mocked(useNetworkTier).mockReturnValue(tier);
       jest.mocked(selectPerpsEnabledFlag).mockReturnValue(isPerpsEnabled);
       jest.mocked(selectCanSignTransactions).mockReturnValue(canSign);

@@ -1347,6 +1347,7 @@ class PerpsConnectionManagerClass {
         }
         if (this.initPromise === initPromise) {
           this.initPromise = null;
+          this.disconnectIfUnreferenced();
         }
       }
     })();
@@ -1437,6 +1438,7 @@ class PerpsConnectionManagerClass {
     } finally {
       if (this.pendingReconnectPromise === reconnectPromise) {
         this.pendingReconnectPromise = null;
+        this.disconnectIfUnreferenced();
       }
     }
   }
@@ -1870,6 +1872,20 @@ class PerpsConnectionManagerClass {
     // unsubscribe references from the pre-reconnect provider.
     if (preserveCaches) {
       this.resubscribeActiveStreamChannels(false);
+    }
+  }
+
+  /**
+   * Honors a disconnect that arrived while a connect or reconnect was running,
+   * when there was nothing to tear down yet.
+   */
+  private disconnectIfUnreferenced(): void {
+    if (
+      this.connectionRefCount <= 0 &&
+      this.isConnected &&
+      !this.isInGracePeriod
+    ) {
+      this.scheduleGracePeriodDisconnection();
     }
   }
 

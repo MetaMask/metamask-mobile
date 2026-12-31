@@ -908,6 +908,68 @@ describe('PerpsConnectionManager', () => {
       expect(mockPerpsController.disconnect).not.toHaveBeenCalled(); // No immediate disconnection
     });
 
+    it('honors a disconnect requested while the first connect is running', async () => {
+      let finishInit: () => void = () => undefined;
+      mockPerpsController.init.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishInit = resolve;
+        }),
+      );
+      const connecting = PerpsConnectionManager.connect();
+
+      await PerpsConnectionManager.disconnect();
+      expect(PerpsConnectionManager.getConnectionState().isInGracePeriod).toBe(
+        false,
+      );
+      finishInit();
+      await connecting;
+
+      expect(PerpsConnectionManager.getConnectionState().isInGracePeriod).toBe(
+        true,
+      );
+    });
+
+    it('honors a disconnect requested during an account switch reconnect', async () => {
+      await PerpsConnectionManager.connect();
+      let finishInit: () => void = () => undefined;
+      mockPerpsController.init.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishInit = resolve;
+        }),
+      );
+      const reconnecting = PerpsConnectionManager.reconnectWithNewContext();
+      await jest
+        .requireActual<typeof import('timers/promises')>('timers/promises')
+        .setImmediate();
+
+      await PerpsConnectionManager.disconnect();
+      finishInit();
+      await reconnecting;
+
+      expect(PerpsConnectionManager.getConnectionState().isInGracePeriod).toBe(
+        true,
+      );
+    });
+
+    it('stays connected when a new reference arrives before the connect settles', async () => {
+      let finishInit: () => void = () => undefined;
+      mockPerpsController.init.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishInit = resolve;
+        }),
+      );
+      const connecting = PerpsConnectionManager.connect();
+      await PerpsConnectionManager.disconnect();
+
+      const reconnecting = PerpsConnectionManager.connect();
+      finishInit();
+      await Promise.all([connecting, reconnecting]);
+
+      expect(PerpsConnectionManager.getConnectionState().isInGracePeriod).toBe(
+        false,
+      );
+    });
+
     it('handles multiple references correctly', async () => {
       // Given: Multiple connections
       await PerpsConnectionManager.connect(); // refCount = 1
