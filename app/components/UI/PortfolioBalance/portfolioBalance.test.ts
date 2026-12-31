@@ -15,7 +15,11 @@ describe('nonTokenContribution', () => {
       money: { status: 'ready', valueFiat: 4 },
     });
 
-    expect(contribution).toEqual({ totalFiat: 17.5, isLoading: false });
+    expect(contribution).toEqual({
+      totalFiat: 17.5,
+      isLoading: false,
+      isPartial: false,
+    });
   });
 
   it('skips ineligible and errored products', () => {
@@ -25,7 +29,24 @@ describe('nonTokenContribution', () => {
       defi: { status: 'ready', valueFiat: 3 },
     });
 
-    expect(contribution).toEqual({ totalFiat: 3, isLoading: false });
+    expect(contribution).toEqual({
+      totalFiat: 3,
+      isLoading: false,
+      isPartial: false,
+    });
+  });
+
+  it('counts a partial product and marks the total partial', () => {
+    const contribution = nonTokenContribution({
+      perps: { status: 'partial', valueFiat: 10 },
+      predict: { status: 'ready', valueFiat: 2 },
+    });
+
+    expect(contribution).toEqual({
+      totalFiat: 12,
+      isLoading: false,
+      isPartial: true,
+    });
   });
 
   it('reports loading without treating a missing product as zero', () => {
@@ -34,7 +55,11 @@ describe('nonTokenContribution', () => {
       predict: { status: 'ready', valueFiat: 2 },
     });
 
-    expect(contribution).toEqual({ totalFiat: 2, isLoading: true });
+    expect(contribution).toEqual({
+      totalFiat: 2,
+      isLoading: true,
+      isPartial: false,
+    });
   });
 });
 
@@ -47,7 +72,7 @@ describe('portfolioTotal', () => {
     const total = portfolioTotal({
       isSelected: true,
       tokenTotal: 12.5,
-      contribution: { totalFiat: 17.5, isLoading: false },
+      contribution: { totalFiat: 17.5, isLoading: false, isPartial: false },
     });
 
     expect(total).toBe(30);
@@ -57,7 +82,7 @@ describe('portfolioTotal', () => {
     const total = portfolioTotal({
       isSelected: true,
       tokenTotal: 12.5,
-      contribution: { totalFiat: 2, isLoading: true },
+      contribution: { totalFiat: 2, isLoading: true, isPartial: false },
     });
 
     expect(total).toBe(14.5);
@@ -69,7 +94,7 @@ describe('portfolioTotal', () => {
     const total = portfolioTotal({
       isSelected: false,
       tokenTotal: 12.5,
-      contribution: { totalFiat: 0, isLoading: false },
+      contribution: { totalFiat: 0, isLoading: false, isPartial: false },
       cachedTotal: 30,
     });
 
@@ -80,7 +105,7 @@ describe('portfolioTotal', () => {
     const total = portfolioTotal({
       isSelected: false,
       tokenTotal: 5,
-      contribution: { totalFiat: 17.5, isLoading: false },
+      contribution: { totalFiat: 17.5, isLoading: false, isPartial: false },
     });
 
     expect(total).toBe(5);

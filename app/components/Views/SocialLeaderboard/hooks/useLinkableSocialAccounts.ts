@@ -112,7 +112,12 @@ export const useLinkableSocialAccounts = (): LinkableSocialAccount[] => {
     : undefined;
 
   useEffect(() => {
-    if (!selectedGroupId || !selectedBalance || contribution.isLoading) {
+    if (
+      !selectedGroupId ||
+      !selectedBalance ||
+      contribution.isLoading ||
+      contribution.isPartial
+    ) {
       return;
     }
     rememberPortfolioTotal(
@@ -122,6 +127,7 @@ export const useLinkableSocialAccounts = (): LinkableSocialAccount[] => {
     );
   }, [
     contribution.isLoading,
+    contribution.isPartial,
     contribution.totalFiat,
     selectedBalance,
     selectedGroupId,

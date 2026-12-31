@@ -810,7 +810,8 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
       try {
         await Promise.all([
           refetch(),
-          perpsRefetch?.(),
+          // `refetch` ignores `enabled` and would wait for a closed provider.
+          showsPerpsHistory ? perpsRefetch?.() : undefined,
           predictRefetch?.(),
           // `refetch` ignores `enabled`, so only refresh while the filter shows it.
           isLimitOrdersFilter ? limitOrdersRefetch() : undefined,
@@ -820,6 +821,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
       }
     }, [
       refetch,
+      showsPerpsHistory,
       perpsRefetch,
       predictRefetch,
       isLimitOrdersFilter,

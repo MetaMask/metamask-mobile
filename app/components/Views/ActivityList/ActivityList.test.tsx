@@ -762,6 +762,29 @@ describe('ActivityList', () => {
         );
       },
     );
+
+    it.each([
+      [false, 0],
+      [true, 1],
+    ])(
+      'on pull to refresh, has traded %s refetches Perps %s times',
+      async (hasTraded, times) => {
+        const refetchPerps = jest.fn(async () => undefined);
+        mockPerpsSourceState = {
+          items: [],
+          isLoading: false,
+          error: null,
+          refetch: refetchPerps,
+        };
+        renderWithFilter(ActivityTypeFilter.All, hasTraded);
+
+        await act(async () => {
+          fireEvent.press(screen.getByTestId('mock-refresh'));
+        });
+
+        expect(refetchPerps).toHaveBeenCalledTimes(times);
+      },
+    );
   });
 
   describe('Activity Screen Viewed settling', () => {

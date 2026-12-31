@@ -52,7 +52,7 @@ Code: `app/components/UI/Perps/providers/PerpsAlwaysOnProvider.tsx` `scheduleSil
 - Mounted in `app/components/Views/Wallet/index.tsx`, inside `ErrorBoundary`, around all wallet content.
 - Holds the single `AppState` listener for the connection.
 - Calls `startMarketDataPreload()` once a surface is shown and the network tier allows it, and `stopMarketDataPreload()` when that stops being true or it unmounts.
-- Passes the price prewarm policy to the manager with `setPricePrewarmEnabled()`.
+- Passes the prewarm policy to the manager with `setPricePrewarmEnabled()` and `setMarketDataPrewarmEnabled()`.
 - Starts lifecycle tracking for the CUF `lifecycle_context` tag.
 - Runs Chase discovery, suspends Chase orders before a disconnect, handles `PerpsController:chaseOrderMaxDistanceReached`, and mounts `ChaseNotificationPreference`.
 - Provides no React context, knows no screens, and holds no stream subscriptions.
@@ -118,7 +118,7 @@ Code: `app/components/UI/Perps/providers/PerpsAlwaysOnProvider.tsx` `AppState.ad
 
 After the first successful ping, `preloadSubscriptions()` runs once per session:
 
-1. `positions`, `orders`, `account`, `marketData`, `oiCaps` and `fills` call `prewarm()`. WebSocket prewarms use `throttleMs: 0`. `marketData.prewarm()` starts a Terminal snapshot fetch and returns a no-op cleanup.
+1. `positions`, `orders`, `account`, `marketData`, `oiCaps` and `fills` call `prewarm()`. WebSocket prewarms use `throttleMs: 0`. `marketData.prewarm()` starts a Terminal snapshot fetch and returns a no-op cleanup; when the tier policy rules the market preload out, only a list already on screen is refetched.
 2. `await prices.prewarm()` subscribes to all market prices. When the tier policy rules it out, `prices` subscribes only to the symbols of its current subscribers and widens when a new one mounts.
 3. Waits `InitialDataDelayMs` for first data.
 

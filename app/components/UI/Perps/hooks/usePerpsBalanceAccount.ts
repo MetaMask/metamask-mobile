@@ -59,21 +59,27 @@ export function usePerpsBalanceAccount({
   const network = useSelector(selectPerpsNetwork);
   const provider = useSelector(selectPerpsProvider);
 
-  const { data, dataUpdatedAt, isError } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: ['perps', 'closedStreamAccount', address ?? null, network],
-    queryFn: async () =>
-      Engine.context.PerpsController.getAccountState({
+    queryFn: async () => {
+      const requestedAt = Date.now();
+      const account = await Engine.context.PerpsController.getAccountState({
         standalone: true,
         userAddress: address,
-      }),
+      });
+      return { account, requestedAt };
+    },
     enabled: enabled && !hasOpenedSurface && Boolean(address),
     staleTime: CLOSED_STREAM_BALANCE_STALE_MS,
   });
 
   // The stream's first delivery can be last session's disk cache. Keep the read
   // until the stream has fresher data, and do not return to it in a later gap.
+  // Compare with the request time, so a slow read cannot replace live data.
   const isReadSuperseded =
-    hasOpenedSurface && (lastFreshStreamAt ?? 0) >= dataUpdatedAt;
+    hasOpenedSurface &&
+    data !== undefined &&
+    (lastFreshStreamAt ?? 0) >= data.requestedAt;
   if (!data || isReadSuperseded) {
     return {
       account: live.account,
@@ -85,7 +91,7 @@ export function usePerpsBalanceAccount({
   }
 
   return {
-    account: data,
+    account: data.account,
     aggregate: provider === 'hyperliquid' ? null : HYPERLIQUID_ONLY_AGGREGATE,
     isInitialLoading: false,
     isLive: false,

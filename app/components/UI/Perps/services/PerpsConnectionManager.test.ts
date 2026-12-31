@@ -89,7 +89,11 @@ const mockStreamManagerInstance = {
   positions: { clearCache: jest.fn(), prewarm: jest.fn(() => jest.fn()) },
   orders: { clearCache: jest.fn(), prewarm: jest.fn(() => jest.fn()) },
   account: { clearCache: jest.fn(), prewarm: jest.fn(() => jest.fn()) },
-  marketData: { clearCache: jest.fn(), prewarm: jest.fn(() => jest.fn()) },
+  marketData: {
+    clearCache: jest.fn(),
+    prewarm: jest.fn(() => jest.fn()),
+    reconnect: jest.fn(),
+  },
   prices: {
     clearCache: jest.fn(),
     prewarm: jest.fn(async () => jest.fn()),
@@ -1830,6 +1834,24 @@ describe('PerpsConnectionManager', () => {
       expect(prices.reconnect).toHaveBeenCalledTimes(1);
       expect(positions.prewarm).toHaveBeenCalledTimes(1);
     });
+
+    it.each([
+      [false, 0, 1],
+      [true, 1, 0],
+    ])(
+      'with the market list prewarm set to %s, prewarms %s times and restores mounted lists %s times',
+      async (isEnabled, prewarms, restores) => {
+        const { marketData } = mockStreamManagerInstance;
+        marketData.reconnect.mockClear();
+        PerpsConnectionManager.setMarketDataPrewarmEnabled(isEnabled);
+
+        await PerpsConnectionManager.connect();
+
+        expect(marketData.prewarm).toHaveBeenCalledTimes(prewarms);
+        expect(marketData.reconnect).toHaveBeenCalledTimes(restores);
+        PerpsConnectionManager.setMarketDataPrewarmEnabled(true);
+      },
+    );
 
     it('restores mounted prices after a reconnect when disabled', async () => {
       PerpsConnectionManager.setPricePrewarmEnabled(false);

@@ -215,7 +215,8 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
   // Declared before the connect effect so the first preload reads the tiers.
   useEffect(() => {
     PerpsConnectionManager.setPricePrewarmEnabled(canPrewarmPrices);
-  }, [canPrewarmPrices]);
+    PerpsConnectionManager.setMarketDataPrewarmEnabled(canPreloadMarketData);
+  }, [canPrewarmPrices, canPreloadMarketData]);
 
   useEffect(() => {
     if (!shouldPreloadMarketData) {

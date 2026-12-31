@@ -1,4 +1,9 @@
-export type PortfolioSliceStatus = 'loading' | 'ready' | 'error' | 'ineligible';
+export type PortfolioSliceStatus =
+  | 'loading'
+  | 'ready'
+  | 'partial'
+  | 'error'
+  | 'ineligible';
 
 export interface PortfolioSlice {
   status: PortfolioSliceStatus;
@@ -20,6 +25,8 @@ export interface NonTokenContribution {
   totalFiat: number;
   /** True while any of those products is still loading. */
   isLoading: boolean;
+  /** True when a product reported only some of its venues. */
+  isPartial: boolean;
 }
 
 type DeFiPositionsByChain = Partial<
@@ -81,6 +88,7 @@ export const nonTokenContribution = (
 ): NonTokenContribution => {
   let totalFiat = 0;
   let isLoading = false;
+  let isPartial = false;
 
   for (const key of NON_TOKEN_SLICE_KEYS) {
     const slice = slices[key];
@@ -91,12 +99,18 @@ export const nonTokenContribution = (
       isLoading = true;
       continue;
     }
-    if (slice.status === 'ready' && Number.isFinite(slice.valueFiat)) {
+    if (slice.status === 'partial') {
+      isPartial = true;
+    }
+    if (
+      (slice.status === 'ready' || slice.status === 'partial') &&
+      Number.isFinite(slice.valueFiat)
+    ) {
       totalFiat += slice.valueFiat;
     }
   }
 
-  return { totalFiat, isLoading };
+  return { totalFiat, isLoading, isPartial };
 };
 
 /**

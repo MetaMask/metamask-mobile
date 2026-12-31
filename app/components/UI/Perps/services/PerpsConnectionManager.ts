@@ -124,6 +124,7 @@ class PerpsConnectionManagerClass {
   private hasPreloaded = false;
   private isPreloading = false;
   private isPricePrewarmEnabled = true;
+  private isMarketDataPrewarmEnabled = true;
   private prewarmCleanups: (() => void)[] = [];
   private unsubscribeFromStore: (() => void) | null = null;
   private previousAddress: string | undefined;
@@ -1930,7 +1931,12 @@ class PerpsConnectionManagerClass {
       const positionCleanup = streamManager.positions.prewarm();
       const orderCleanup = streamManager.orders.prewarm();
       const accountCleanup = streamManager.account.prewarm();
-      const marketDataCleanup = streamManager.marketData.prewarm();
+      if (this.isMarketDataPrewarmEnabled) {
+        this.prewarmCleanups.push(streamManager.marketData.prewarm());
+      } else {
+        // Refills a list that is already on screen, and is a no-op otherwise.
+        streamManager.marketData.reconnect();
+      }
       const oiCapCleanup = streamManager.oiCaps.prewarm();
       const fillsCleanup = streamManager.fills.prewarm();
 
@@ -1943,7 +1949,6 @@ class PerpsConnectionManagerClass {
         positionCleanup,
         orderCleanup,
         accountCleanup,
-        marketDataCleanup,
         oiCapCleanup,
         fillsCleanup,
         priceCleanup,
@@ -2006,6 +2011,14 @@ class PerpsConnectionManagerClass {
           { tags: { feature: PERPS_CONSTANTS.FeatureName } },
         );
       });
+  }
+
+  /**
+   * Allow or stop fetching the market list, from the next connection on, before
+   * a screen subscribes to it.
+   */
+  setMarketDataPrewarmEnabled(isEnabled: boolean): void {
+    this.isMarketDataPrewarmEnabled = isEnabled;
   }
 
   /**

@@ -56,10 +56,11 @@ export const useNonTokenContribution = (): NonTokenContribution => {
   );
 
   const perpsEnabled = useSelector(selectPerpsEnabledFlag);
-  const { account, isInitialLoading, hasError } = usePerpsBalanceAccount({
-    enabled: perpsEnabled,
-    throttleMs: PERPS_BALANCE_THROTTLE_MS,
-  });
+  const { account, aggregate, isInitialLoading, hasError } =
+    usePerpsBalanceAccount({
+      enabled: perpsEnabled,
+      throttleMs: PERPS_BALANCE_THROTTLE_MS,
+    });
   const { error: connectionError } = usePerpsConnection();
   const perpsUsd = parseFloat(account?.totalBalance ?? '0') || 0;
   const perpsFiat = toUserCurrency(perpsUsd);
@@ -72,7 +73,10 @@ export const useNonTokenContribution = (): NonTokenContribution => {
     } else if (perpsFiat === undefined) {
       perps = { status: 'error', valueFiat: 0 };
     } else {
-      perps = { status: 'ready', valueFiat: perpsFiat };
+      perps = {
+        status: aggregate?.status === 'partial' ? 'partial' : 'ready',
+        valueFiat: perpsFiat,
+      };
     }
   }
 

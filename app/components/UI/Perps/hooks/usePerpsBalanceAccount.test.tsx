@@ -160,6 +160,44 @@ describe('usePerpsBalanceAccount', () => {
     closeSurface();
   });
 
+  it('ignores a read that finishes after fresh stream data', async () => {
+    // The Jest setup freezes Date.now, so this test moves its own clock.
+    const frozenNow = Date.now;
+    let now = 1000;
+    Date.now = () => now;
+    let finishRead: (account: AccountState) => void = () => undefined;
+    mockGetAccountState.mockReturnValue(
+      new Promise((resolve) => {
+        finishRead = resolve;
+      }),
+    );
+    const { result } = renderBalance();
+    await waitFor(() => expect(mockGetAccountState).toHaveBeenCalledTimes(1));
+
+    mockLastFreshDeliveryAt = 2000;
+    mockUsePerpsLiveAccount.mockReturnValue({
+      account: accountWith('50'),
+      isInitialLoading: false,
+    });
+    let closeSurface: () => void = () => undefined;
+    act(() => {
+      closeSurface = openPerpsSurface();
+    });
+    await act(async () => {
+      now = 3000;
+      finishRead(accountWith('42'));
+      // Let the query deliver the late result before asserting.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    expect(result.current).toMatchObject({
+      account: { totalBalance: '50' },
+      isLive: true,
+    });
+    closeSurface();
+    Date.now = frozenNow;
+  });
+
   it('marks the Hyperliquid-only read as partial for other provider modes', async () => {
     provider = 'aggregated';
 

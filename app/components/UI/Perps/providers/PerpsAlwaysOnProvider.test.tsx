@@ -214,6 +214,9 @@ const mockDisconnect = PerpsConnectionManager.disconnect as jest.Mock;
 const mockSetPricePrewarmEnabled = jest.mocked(
   PerpsConnectionManager.setPricePrewarmEnabled,
 );
+const mockSetMarketDataPrewarmEnabled = jest.mocked(
+  PerpsConnectionManager.setMarketDataPrewarmEnabled,
+);
 const mockUseNetworkTier = jest.mocked(useNetworkTier);
 const mockGetHardwareTier = jest.mocked(getHardwareTier);
 const mockDisplayNotification =
@@ -566,6 +569,7 @@ describe('PerpsAlwaysOnProvider', () => {
         );
 
         expect(mockSetPricePrewarmEnabled).toHaveBeenLastCalledWith(false);
+        expect(mockSetMarketDataPrewarmEnabled).toHaveBeenLastCalledWith(false);
         expect(mockStartMarketDataPreload).not.toHaveBeenCalled();
         expect(mockResumeFromForeground).toHaveBeenCalledTimes(1);
       },
@@ -581,6 +585,7 @@ describe('PerpsAlwaysOnProvider', () => {
       );
 
       expect(mockSetPricePrewarmEnabled).toHaveBeenLastCalledWith(false);
+      expect(mockSetMarketDataPrewarmEnabled).toHaveBeenLastCalledWith(true);
       expect(mockStartMarketDataPreload).toHaveBeenCalledTimes(1);
     });
 
