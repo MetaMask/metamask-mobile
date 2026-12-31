@@ -6,7 +6,7 @@ import type { AccountState } from '@metamask/perps-controller';
 import Engine from '../../../../core/Engine';
 import {
   openPerpsSurface,
-  resetPerpsSurface,
+  startPerpsSurfaceSession,
 } from '../services/PerpsSurfaceActivation';
 import {
   selectPerpsNetwork,
@@ -22,11 +22,6 @@ jest.mock('../../../../core/Engine', () => ({
 }));
 jest.mock('./stream/usePerpsLiveAccount', () => ({
   usePerpsLiveAccount: jest.fn(),
-}));
-
-let mockSnapshot: AccountState | null = null;
-jest.mock('../providers/PerpsStreamManager', () => ({
-  usePerpsStream: () => ({ account: { getSnapshot: () => mockSnapshot } }),
 }));
 
 const mockGetAccountState = jest.mocked(
@@ -62,8 +57,7 @@ describe('usePerpsBalanceAccount', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    resetPerpsSurface();
-    mockSnapshot = null;
+    startPerpsSurfaceSession();
     provider = 'hyperliquid';
     jest.mocked(useSelector).mockImplementation((selector) => {
       if (selector === selectPerpsSelectedAccountAddress) return '0xabc';
@@ -110,20 +104,35 @@ describe('usePerpsBalanceAccount', () => {
     );
   });
 
-  it('switches to the stream and does not fall back when it reconnects', async () => {
+  it('keeps the read through the disk cache until fresh stream data', async () => {
     const { result, rerender } = renderBalance();
     await waitFor(() =>
       expect(result.current.account?.totalBalance).toBe('42'),
     );
+    expect(mockUsePerpsLiveAccount).toHaveBeenLastCalledWith({
+      enabled: false,
+      throttleMs: 1000,
+    });
 
+    mockUsePerpsLiveAccount.mockReturnValue({
+      account: accountWith('999'),
+      isInitialLoading: false,
+      deliveryRevision: 0,
+    });
     let closeSurface: () => void = () => undefined;
     act(() => {
       closeSurface = openPerpsSurface();
     });
-    mockSnapshot = accountWith('50');
+    expect(mockUsePerpsLiveAccount).toHaveBeenLastCalledWith({
+      enabled: true,
+      throttleMs: 1000,
+    });
+    expect(result.current.account?.totalBalance).toBe('42');
+
     mockUsePerpsLiveAccount.mockReturnValue({
-      account: mockSnapshot,
+      account: accountWith('50'),
       isInitialLoading: false,
+      deliveryRevision: 1,
     });
     rerender({});
     expect(result.current).toMatchObject({
@@ -131,17 +140,13 @@ describe('usePerpsBalanceAccount', () => {
       isLive: true,
     });
 
-    mockSnapshot = null;
     mockUsePerpsLiveAccount.mockReturnValue({
       account: null,
       isInitialLoading: true,
+      deliveryRevision: 1,
     });
     rerender({});
-
-    expect(result.current).toMatchObject({
-      account: null,
-      isInitialLoading: true,
-    });
+    expect(result.current.account).toBeNull();
     closeSurface();
   });
 

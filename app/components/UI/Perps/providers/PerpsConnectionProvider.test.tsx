@@ -6,7 +6,7 @@ import { usePerpsConnection } from '../hooks/usePerpsConnection';
 import { PerpsConnectionManager } from '../services/PerpsConnectionManager';
 import {
   hasOpenedPerpsSurface,
-  resetPerpsSurface,
+  startPerpsSurfaceSession,
 } from '../services/PerpsSurfaceActivation';
 import { PERPS_CONNECTION_SOURCE } from '../constants/perpsConfig';
 import Logger from '../../../../util/Logger';
@@ -167,7 +167,7 @@ describe('PerpsConnectionProvider', () => {
 
     expect(hasOpenedPerpsSurface()).toBe(hasOpened);
     unmount();
-    resetPerpsSurface();
+    startPerpsSurfaceSession();
   });
 
   it('does not poll connection state when disabled', () => {

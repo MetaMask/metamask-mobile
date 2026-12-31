@@ -466,6 +466,19 @@ describe('PerpsStreamManager', () => {
       expect(unsubscribeFirst).toHaveBeenCalledTimes(1);
     });
 
+    it('forgets symbols whose subscribers have left', () => {
+      jest.useFakeTimers();
+      mockSubscribeToPrices.mockReturnValue(jest.fn());
+      const leaveExplore = [subscribeTo('BTC'), subscribeTo('ETH')];
+      leaveExplore.forEach((unsubscribe) => unsubscribe());
+      mockSubscribeToPrices.mockClear();
+
+      subscribeTo('SOL');
+
+      expect(mockSubscribeToPrices).toHaveBeenCalledTimes(1);
+      expect(mockSubscribeToPrices.mock.calls[0][0].symbols).toEqual(['SOL']);
+    });
+
     it('keeps the subscription for a symbol it already covers', () => {
       jest.useFakeTimers();
       mockSubscribeToPrices.mockReturnValue(jest.fn());

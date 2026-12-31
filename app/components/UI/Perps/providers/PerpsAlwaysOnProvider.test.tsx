@@ -13,8 +13,9 @@ import { PerpsAlwaysOnProvider } from './PerpsAlwaysOnProvider';
 import { PerpsConnectionManager } from '../services/PerpsConnectionManager';
 import {
   openPerpsSurface,
-  resetPerpsSurface,
+  startPerpsSurfaceSession,
 } from '../services/PerpsSurfaceActivation';
+import { usePerpsSurface } from '../hooks/usePerpsSurface';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../../util/deviceCapability';
 import {
@@ -300,7 +301,7 @@ describe('PerpsAlwaysOnProvider', () => {
       jest.runOnlyPendingTimers();
     });
     closeSurface();
-    resetPerpsSurface();
+    startPerpsSurfaceSession();
     resetSuspendedChaseOrderBufferForTests();
     jest.useRealTimers();
     addEventListenerSpy.mockRestore();
@@ -321,7 +322,7 @@ describe('PerpsAlwaysOnProvider', () => {
     beforeEach(() => {
       closeSurface();
       closeSurface = () => undefined;
-      resetPerpsSurface();
+      startPerpsSurfaceSession();
     });
 
     it('keeps the socket and preload closed through an app background and resume', () => {
@@ -383,6 +384,61 @@ describe('PerpsAlwaysOnProvider', () => {
 
       expect(mockResumeFromForeground).not.toHaveBeenCalled();
       expect(mockStartMarketDataPreload).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a visible surface inside the wallet root', () => {
+    const Surface = () => {
+      usePerpsSurface();
+      return <Text>surface</Text>;
+    };
+
+    beforeEach(() => {
+      closeSurface();
+      closeSurface = () => undefined;
+      startPerpsSurfaceSession();
+    });
+
+    it('does not carry activation into the next wallet session', () => {
+      const view = render(
+        <PerpsAlwaysOnProvider>
+          <Surface />
+        </PerpsAlwaysOnProvider>,
+      );
+      expect(mockResumeFromForeground).toHaveBeenCalledTimes(1);
+      view.unmount();
+
+      render(
+        <PerpsAlwaysOnProvider>
+          <Text>child</Text>
+        </PerpsAlwaysOnProvider>,
+      );
+
+      expect(mockResumeFromForeground).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports a late Chase suspension on the next mount without connecting', async () => {
+      act(() => {
+        reportSuspendedChaseOrders([
+          { handle: 'late', symbol: 'ETH', status: 'backgrounded' } as never,
+        ]);
+      });
+
+      render(
+        <PerpsAlwaysOnProvider>
+          <Text>child</Text>
+        </PerpsAlwaysOnProvider>,
+      );
+      await act(async () => undefined);
+
+      expect(mockTrack).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          interaction_type: 'chase_backgrounded_converted',
+          asset: 'ETH',
+        }),
+      );
+      expect(mockResumeFromForeground).not.toHaveBeenCalled();
     });
   });
 

@@ -1,13 +1,13 @@
 import {
   hasOpenedPerpsSurface,
   openPerpsSurface,
-  resetPerpsSurface,
+  startPerpsSurfaceSession,
   subscribeToPerpsSurface,
 } from './PerpsSurfaceActivation';
 
 describe('PerpsSurfaceActivation', () => {
   afterEach(() => {
-    resetPerpsSurface();
+    startPerpsSurfaceSession();
   });
 
   it('stays open after the surface closes and notifies once', () => {
@@ -25,18 +25,23 @@ describe('PerpsSurfaceActivation', () => {
     unsubscribe();
   });
 
-  it('closes on reset once no surface is mounted', () => {
-    openPerpsSurface()();
+  it('closes when the session ends before its own surfaces unmount', () => {
+    const endSession = startPerpsSurfaceSession();
+    const close = openPerpsSurface();
 
-    resetPerpsSurface();
+    endSession();
+    close();
+    startPerpsSurfaceSession();
 
     expect(hasOpenedPerpsSurface()).toBe(false);
   });
 
-  it('stays open on reset while a surface is still mounted', () => {
+  it('starts open when a surface outlived the previous session', () => {
+    const endSession = startPerpsSurfaceSession();
     const close = openPerpsSurface();
+    endSession();
 
-    resetPerpsSurface();
+    startPerpsSurfaceSession();
 
     expect(hasOpenedPerpsSurface()).toBe(true);
     close();

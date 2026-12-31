@@ -923,7 +923,8 @@ abstract class StreamChannel<T> {
 
 // Specific channel for prices
 class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
-  private readonly symbols = new Set<string>();
+  /** Symbols named in the current on-demand subscription. */
+  private subscribedSymbols = new Set<string>();
   private prewarmUnsubscribe?: () => void;
   private actualPriceUnsubscribe?: () => void;
   private symbolResubscribeTimer?: ReturnType<typeof setTimeout>;
@@ -1042,7 +1043,12 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
     }
 
     // Collect all unique symbols from subscribers
-    const allSymbols = Array.from(this.symbols);
+    this.subscribedSymbols = new Set(
+      Array.from(this.subscribers.values()).flatMap(
+        ({ symbols }) => symbols ?? [],
+      ),
+    );
+    const allSymbols = Array.from(this.subscribedSymbols);
 
     DevLogger.log(
       `PriceStreamChannel: allSymbols len=`,
@@ -1226,24 +1232,7 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
     callback: (prices: Record<string, PriceUpdate>) => void;
     throttleMs?: number;
   }): () => void {
-    // Track symbols for filtering
-    const hasNewSymbol = params.symbols.some((s) => !this.symbols.has(s));
-    params.symbols.forEach((s) => {
-      this.symbols.add(s);
-    });
-
-    // The prewarm already covers every market. Without it, the controller only
-    // delivers the symbols named when the subscription opened, so a new symbol
-    // needs a wider one.
-    if (!this.prewarmUnsubscribe) {
-      if (!this.wsSubscription) {
-        this.connect();
-      } else if (hasNewSymbol) {
-        this.scheduleSymbolResubscribe();
-      }
-    }
-
-    return this.subscribe({
+    const unsubscribe = this.subscribe({
       // Registering symbols lets the channel scope dispatch to only the
       // subscribers interested in the symbols present in a given tick.
       symbols: params.symbols,
@@ -1271,6 +1260,19 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
       },
       throttleMs: params.throttleMs,
     });
+
+    // The prewarm already covers every market. Without it, the controller only
+    // delivers the symbols named when the subscription opened, so a new symbol
+    // needs a wider one.
+    if (
+      this.wsSubscription &&
+      !this.prewarmUnsubscribe &&
+      params.symbols.some((symbol) => !this.subscribedSymbols.has(symbol))
+    ) {
+      this.scheduleSymbolResubscribe();
+    }
+
+    return unsubscribe;
   }
 
   /**
@@ -1397,11 +1399,14 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
             context: 'PriceStreamChannel.prewarm.backgroundFetch',
           },
         );
+        if (currentCycleId !== this.prewarmCycleId) return;
         // Reset state so subsequent prewarm/connect calls can recover
         this.prewarmUnsubscribe = undefined;
         this.allMarketSymbols = [];
         // Reconnect waiting subscribers that were skipped because prewarm was pending
-        if (this.subscribers.size > 0) {
+        if (this.wsSubscription) {
+          this.scheduleSymbolResubscribe();
+        } else if (this.subscribers.size > 0) {
           this.connect();
         }
       });

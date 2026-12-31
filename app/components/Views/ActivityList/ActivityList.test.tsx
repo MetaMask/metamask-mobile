@@ -22,7 +22,7 @@ import { useLocalActivityItems } from './hooks/useLocalActivityItems';
 import { usePerpsActivityItems } from './perps/usePerpsActivityItems';
 import {
   hasOpenedPerpsSurface,
-  resetPerpsSurface,
+  startPerpsSurfaceSession,
 } from '../../UI/Perps/services/PerpsSurfaceActivation';
 import { usePredictActivityItems } from '../../UI/PredictNext';
 import { useFilledLimitOrders } from './hooks/useFilledLimitOrders';
@@ -733,7 +733,7 @@ describe('ActivityList', () => {
   describe('Perps history', () => {
     afterEach(() => {
       cleanup();
-      resetPerpsSurface();
+      startPerpsSurfaceSession();
     });
 
     const renderWithFilter = (

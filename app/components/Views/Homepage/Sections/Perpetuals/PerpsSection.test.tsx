@@ -6,7 +6,7 @@ import useSectionViewportVisible from '../../hooks/useSectionViewportVisible';
 import PerpsSection from './PerpsSection';
 import {
   hasOpenedPerpsSurface,
-  resetPerpsSurface,
+  startPerpsSurfaceSession,
 } from '../../../../UI/Perps/services/PerpsSurfaceActivation';
 import { TabSelectionContext } from '../../../../../contexts/TabSelectionContext';
 import Routes from '../../../../../constants/navigation/Routes';
@@ -544,7 +544,7 @@ describe('PerpsSection', () => {
   it.each([true, false])(
     'starts the Perps streams only when on screen (visible: %s)',
     (isVisible) => {
-      resetPerpsSurface();
+      startPerpsSurfaceSession();
       jest
         .mocked(useSectionViewportVisible)
         .mockReturnValue({ isVisible, onLayout: jest.fn() });
@@ -555,7 +555,7 @@ describe('PerpsSection', () => {
 
       expect(hasOpenedPerpsSurface()).toBe(isVisible);
       unmount();
-      resetPerpsSurface();
+      startPerpsSurfaceSession();
       jest
         .mocked(useSectionViewportVisible)
         .mockReturnValue({ isVisible: true, onLayout: jest.fn() });

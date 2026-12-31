@@ -9,7 +9,7 @@ import type { WatchlistTokenWithBalance } from '../../../../UI/Assets/watchlist/
 import { WatchlistErrorRowTestIds } from '../../../../UI/Watchlist/WatchlistErrorRow.testIds';
 import {
   hasOpenedPerpsSurface,
-  resetPerpsSurface,
+  startPerpsSurfaceSession,
 } from '../../../../UI/Perps/services/PerpsSurfaceActivation';
 import {
   PERPS_EVENT_VALUE,
@@ -593,7 +593,7 @@ describe('WatchlistSection', () => {
   ])(
     'starts the Perps streams only for a visible unified list: %p',
     ({ isUnified, isVisible, startsStreams }) => {
-      resetPerpsSurface();
+      startPerpsSurfaceSession();
       mockIsSectionVisible = isVisible;
       mockIsUnifiedWatchlistEnabled = isUnified;
       mockIsPerpsEnabled = true;
@@ -614,7 +614,7 @@ describe('WatchlistSection', () => {
 
       expect(hasOpenedPerpsSurface()).toBe(startsStreams);
       unmount();
-      resetPerpsSurface();
+      startPerpsSurfaceSession();
       mockIsSectionVisible = false;
     },
   );

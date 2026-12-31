@@ -33,7 +33,11 @@ import { strings } from '../../../../../locales/i18n';
 import { usePerpsEventTracking } from '../hooks/usePerpsEventTracking';
 import { usePerpsChaseOrders } from '../hooks/usePerpsChaseOrders';
 import { useHasOpenedPerpsSurface } from '../hooks/usePerpsSurface';
-import { resetPerpsSurface } from '../services/PerpsSurfaceActivation';
+import {
+  hasOpenedPerpsSurface,
+  startPerpsSurfaceSession,
+  subscribeToPerpsSurface,
+} from '../services/PerpsSurfaceActivation';
 import { getPerpsPrewarmPolicy } from '../utils/perpsPrewarmPolicy';
 import { selectPerpsMobileChaseEnabledFlag } from '../selectors/featureFlags';
 import { selectIsMetaMaskPushNotificationsEnabled } from '../../../../selectors/notifications';
@@ -203,7 +207,8 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
   // Track AppState so Perps CUF spans can tag lifecycle_context.
   useEffect(() => initPerpsLifecycleTracking(), []);
 
-  useEffect(() => resetPerpsSurface, []);
+  // Declared before the effects that read whether a surface was opened.
+  useEffect(() => startPerpsSurfaceSession(), []);
 
   // Declared before the connect effect so the first preload reads the tiers.
   useEffect(() => {
@@ -220,11 +225,12 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
   }, [shouldPreloadMarketData]);
 
   useEffect(() => {
-    if (!isPerpsEnabled || !hasOpenedSurface) {
+    if (!isPerpsEnabled) {
       return;
     }
 
     let isActive = true;
+    let hasStartedStreams = false;
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     let lastAppState = AppState.currentState;
     let lifecycleQueue: Promise<void> = Promise.resolve();
@@ -523,23 +529,33 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
       handleChaseOrderMaxDistanceReached,
     );
 
-    PerpsConnectionManager.resumeFromForeground({
-      source: PERPS_CONNECTION_SOURCE.WALLET_ROOT_MOUNT,
-      suppressError: true,
-    }).catch((err) => {
-      if (!isActive) return;
-      DevLogger.log('PerpsAlwaysOnProvider: initial always-on connect failed', {
-        error: ensureError(err, 'PerpsAlwaysOnProvider.connect').message,
+    const startStreams = () => {
+      if (hasStartedStreams || !hasOpenedPerpsSurface()) return;
+      hasStartedStreams = true;
+      PerpsConnectionManager.resumeFromForeground({
+        source: PERPS_CONNECTION_SOURCE.WALLET_ROOT_MOUNT,
+        suppressError: true,
+      }).catch((err) => {
+        if (!isActive) return;
+        DevLogger.log(
+          'PerpsAlwaysOnProvider: initial always-on connect failed',
+          {
+            error: ensureError(err, 'PerpsAlwaysOnProvider.connect').message,
+          },
+        );
+        scheduleSilentEnsureConnected(
+          PERPS_CONNECTION_SOURCE.WALLET_ROOT_RETRY,
+          PERPS_CONSTANTS.ConnectRetryDelayMs,
+        );
       });
-      scheduleSilentEnsureConnected(
-        PERPS_CONNECTION_SOURCE.WALLET_ROOT_RETRY,
-        PERPS_CONSTANTS.ConnectRetryDelayMs,
-      );
-    });
+    };
+    startStreams();
+    const unsubscribeFromSurface = subscribeToPerpsSurface(startStreams);
 
     const subscription = AppState.addEventListener('change', (nextState) => {
       const prevState = lastAppState;
       lastAppState = nextState;
+      if (!hasStartedStreams) return;
 
       if (reconnectTimer) {
         clearTimeout(reconnectTimer);
@@ -645,10 +661,12 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
         handleChaseOrderMaxDistanceReached,
       );
       unsubscribeSuspensionReports();
+      unsubscribeFromSurface();
       subscription.remove();
       if (reconnectTimer) {
         clearTimeout(reconnectTimer);
       }
+      if (!hasStartedStreams) return;
       const chaseLifecycle = chaseLifecycleRef.current;
       if (!chaseLifecycle.shouldSuspendChaseOrders) {
         PerpsConnectionManager.disconnect();
@@ -683,7 +701,7 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
           }
         });
     };
-  }, [isPerpsEnabled, hasOpenedSurface]);
+  }, [isPerpsEnabled]);
 
   return (
     <>

@@ -3,7 +3,6 @@ import { useSelector } from 'react-redux';
 import { useQuery } from '@tanstack/react-query';
 import type { AccountAggregateMetadata } from '@metamask/perps-controller';
 import Engine from '../../../../core/Engine';
-import { usePerpsStream } from '../providers/PerpsStreamManager';
 import {
   selectPerpsNetwork,
   selectPerpsProvider,
@@ -39,7 +38,7 @@ export interface UsePerpsBalanceAccountReturn
  *
  * Until a Perps surface opens them, the balance comes from one REST read, so
  * the wallet total neither waits for a socket nor relies on last session's
- * cache. The live stream replaces it from its first delivery.
+ * cache. The live stream replaces it from its first fresh delivery.
  */
 export function usePerpsBalanceAccount({
   enabled,
@@ -48,19 +47,17 @@ export function usePerpsBalanceAccount({
   enabled: boolean;
   throttleMs: number;
 }): UsePerpsBalanceAccountReturn {
-  const live = usePerpsLiveAccount({ enabled, throttleMs });
-  const hasLiveSnapshot = Boolean(usePerpsStream().account.getSnapshot());
   const hasOpenedSurface = useHasOpenedPerpsSurface();
+  // Subscribing reads the disk cache and requests its own snapshot, so wait
+  // until the streams are open.
+  const live = usePerpsLiveAccount({
+    enabled: enabled && hasOpenedSurface,
+    throttleMs,
+  });
+  const [wasMountedClosed] = useState(!hasOpenedSurface);
   const address = useSelector(selectPerpsSelectedAccountAddress);
   const network = useSelector(selectPerpsNetwork);
   const provider = useSelector(selectPerpsProvider);
-
-  // Once the stream has delivered, a later gap (such as a reconnect) must not
-  // bring the older one-off value back.
-  const [hasBeenLive, setHasBeenLive] = useState(hasLiveSnapshot);
-  if (hasLiveSnapshot && !hasBeenLive) {
-    setHasBeenLive(true);
-  }
 
   const { data, isError } = useQuery({
     queryKey: ['perps', 'closedStreamAccount', address ?? null, network],
@@ -73,12 +70,15 @@ export function usePerpsBalanceAccount({
     staleTime: CLOSED_STREAM_BALANCE_STALE_MS,
   });
 
-  if (hasBeenLive || !data) {
+  // The stream's first delivery can be last session's disk cache. Keep the read
+  // until fresh data arrives, and never return to it afterwards.
+  const hasFreshStreamData = Boolean(live.deliveryRevision);
+  if (!data || !wasMountedClosed || hasFreshStreamData) {
     return {
       account: live.account,
       aggregate: live.aggregate,
       isInitialLoading: live.isInitialLoading,
-      isLive: hasBeenLive,
+      isLive: hasOpenedSurface,
       hasError: !hasOpenedSurface && isError,
     };
   }

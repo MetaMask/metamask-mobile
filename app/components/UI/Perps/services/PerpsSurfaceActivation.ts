@@ -41,9 +41,14 @@ export const openPerpsSurface = (): (() => void) => {
 };
 
 /**
- * Ends the wallet session's activation, called when the wallet root unmounts.
- * A surface that outlives the wallet root keeps its streams.
+ * Starts a wallet session, called when the wallet root mounts. Surfaces that
+ * are already on screen count as opened.
+ *
+ * The returned cleanup closes activation outright: on unmount React runs the
+ * wallet root's cleanup before that of the surfaces inside it, so the mounted
+ * count is not yet meaningful there.
  */
-export const resetPerpsSurface = (): void => {
+export const startPerpsSurfaceSession = (): (() => void) => {
   setHasOpened(mountedSurfaceCount > 0);
+  return () => setHasOpened(false);
 };
