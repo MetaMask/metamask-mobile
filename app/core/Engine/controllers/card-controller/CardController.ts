@@ -159,6 +159,7 @@ import {
   CARD_LINK_CLIENT_NOT_ALLOWED,
   CardService,
   getCardApiErrorBodyCode,
+  type CardFundingStatus,
 } from './services/CardService';
 import { CardApiError } from './services/BaanxService';
 import type { CardApiSupportedRegionsResponse } from './services/card-supported-regions.types';
@@ -831,6 +832,36 @@ export class CardController extends BaseController<
     } catch (error) {
       this.#handleCardLinkError(error, 'getBaanxRegistrationReference');
       return undefined;
+    }
+  }
+
+  /**
+   * The server's view of whether this card has landed on its vault.
+   * Null when the read fails, so the home screen stays quiet.
+   */
+  async getCardFundingStatus(): Promise<CardFundingStatus | null> {
+    try {
+      return await this.#withCardLinkBearer(async (token) => {
+        const status = await this.cardService.getCardFunding(token);
+        return status;
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Asks the server to try a switch that has not landed. Null on failure.
+   * The caller does not surface that failure.
+   */
+  async syncCardFunding(): Promise<CardFundingStatus | null> {
+    try {
+      return await this.#withCardLinkBearer(async (token) => {
+        const status = await this.cardService.syncCardFunding(token);
+        return status;
+      });
+    } catch {
+      return null;
     }
   }
 
