@@ -93,7 +93,7 @@ export function usePerpsBalanceAccount({
     hasOpenedSurface &&
     data !== undefined &&
     (lastFreshStreamAt ?? 0) >= data.requestedAt;
-  if (!data || isReadSuperseded) {
+  if (!data?.account || isReadSuperseded) {
     return {
       account: live.account,
       aggregate: live.aggregate,

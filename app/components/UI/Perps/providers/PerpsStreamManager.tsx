@@ -280,8 +280,8 @@ abstract class StreamChannel<T> {
   // than to when the caller happened to look.
   protected lastDeliveredAt: number | null = null;
   // Same, for provider data only. Survives cache clears once a Perps surface has
-  // opened, so a caller holding a
-  // value read elsewhere can tell whether the stream has since superseded it.
+  // opened, so a caller holding a value read elsewhere can tell whether the
+  // stream has since superseded it.
   private lastFreshDeliveryAt: number | null = null;
   protected deliveryRevision = 0;
   // Set when a delivery is dropped because the channel is paused, so resume()
