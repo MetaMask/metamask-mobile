@@ -11,6 +11,7 @@ import {
   REFUND_STATUSES,
   SUBSCRIPTION_STATUSES,
   type Subscription,
+  type SubscriptionRefund,
 } from '@metamask/subscription-controller';
 import I18n from '../../../../../../locales/i18n';
 import {
@@ -393,26 +394,31 @@ describe('getMembershipBannerModel', () => {
     });
   });
   describe('withdrawn subscription', () => {
+    const withdrawnSubscription = createSubscription({
+      status: SUBSCRIPTION_STATUSES.canceled,
+      refundRequestedAt: '2026-09-20T12:00:00.000Z',
+    });
+    const refundWith = (
+      status: (typeof REFUND_STATUSES)[keyof typeof REFUND_STATUSES],
+    ): SubscriptionRefund => ({
+      id: '3f1c2d4e-5a6b-4c7d-8e9f-0123456789ab',
+      status,
+      unitAmount: 4999,
+      unitDecimals: 2,
+      currency: 'usd',
+      requestedAt: '2026-09-20T12:00:00.000Z',
+      statusUpdatedAt: '2026-09-20T12:00:00.000Z',
+      deadline: '2026-10-04T12:00:00.000Z',
+      confirmationFileUrl: null,
+    });
     const withdrawn = (
       status: (typeof REFUND_STATUSES)[keyof typeof REFUND_STATUSES],
-    ) =>
-      createSubscription({
-        status: SUBSCRIPTION_STATUSES.canceled,
-        refund: {
-          id: '3f1c2d4e-5a6b-4c7d-8e9f-0123456789ab',
-          status,
-          unitAmount: 4999,
-          unitDecimals: 2,
-          currency: 'usd',
-          requestedAt: '2026-09-20T12:00:00.000Z',
-          deadline: '2026-10-04T12:00:00.000Z',
-        },
-      });
+    ) => getMembershipBannerModel(withdrawnSubscription, refundWith(status));
 
     it.each([REFUND_STATUSES.PENDING, REFUND_STATUSES.PROCESSING])(
       'shows the pending refund with the deadline and reference for %s',
       (status) => {
-        const model = getMembershipBannerModel(withdrawn(status));
+        const model = withdrawn(status);
 
         expect(model.statusKind).toBe(MembershipStatusKind.Withdrawn);
         expect(model.statusKey).toBe('pro_hub.membership_status.deactivated');
@@ -433,9 +439,7 @@ describe('getMembershipBannerModel', () => {
     );
 
     it('shows a sent refund', () => {
-      const model = getMembershipBannerModel(
-        withdrawn(REFUND_STATUSES.SUCCEEDED),
-      );
+      const model = withdrawn(REFUND_STATUSES.SUCCEEDED);
 
       expect(model.alert).toMatchObject({
         severity: BannerAlertSeverity.Info,
@@ -447,7 +451,7 @@ describe('getMembershipBannerModel', () => {
     });
 
     it('asks the user to contact support when the refund failed', () => {
-      const model = getMembershipBannerModel(withdrawn(REFUND_STATUSES.FAILED));
+      const model = withdrawn(REFUND_STATUSES.FAILED);
 
       expect(model.iconColor).toBe(IconColor.ErrorDefault);
       expect(model.alert).toMatchObject({
@@ -458,9 +462,16 @@ describe('getMembershipBannerModel', () => {
     });
 
     it('beats the canceled model', () => {
-      expect(
-        getMembershipBannerModel(withdrawn(REFUND_STATUSES.PENDING)).statusKind,
-      ).not.toBe(MembershipStatusKind.Cancelled);
+      expect(withdrawn(REFUND_STATUSES.PENDING).statusKind).not.toBe(
+        MembershipStatusKind.Cancelled,
+      );
+    });
+
+    it('shows the withdrawn status without an alert until the refund loads', () => {
+      const model = getMembershipBannerModel(withdrawnSubscription);
+
+      expect(model.statusKind).toBe(MembershipStatusKind.Withdrawn);
+      expect(model.alert).toBeUndefined();
     });
   });
 });

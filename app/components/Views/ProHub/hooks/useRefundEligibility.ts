@@ -35,7 +35,7 @@ export function useRefundEligibility(): UseQueryResult<RefundEligibilityResponse
   const isWithdrawable =
     subscription !== undefined &&
     subscription.status !== SUBSCRIPTION_STATUSES.canceled &&
-    !subscription.refund &&
+    !subscription.refundRequestedAt &&
     subscription.products.some(
       (product) => product.name === PRODUCT_TYPES.MONEY_ACCOUNT_PLUS,
     );

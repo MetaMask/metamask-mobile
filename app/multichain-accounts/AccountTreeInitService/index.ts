@@ -11,7 +11,7 @@ export class AccountTreeInitService {
     } = Engine.context;
     const { remoteFeatureFlags } = RemoteFeatureFlagController.state;
 
-    await AccountsController.updateAccounts();
+    await AccountsController.ensureReady();
 
     AccountTreeController.init();
 

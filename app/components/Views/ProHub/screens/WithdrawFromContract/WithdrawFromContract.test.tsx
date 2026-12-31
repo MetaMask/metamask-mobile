@@ -26,6 +26,7 @@ const mockWithdraw = jest.fn();
 const mockTrackWithdrawEvent = jest.fn();
 const mockOpenSupport = jest.fn();
 const mockUseRefundEligibility = jest.fn();
+const mockUseSubscriptionRefund = jest.fn();
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
@@ -49,6 +50,9 @@ jest.mock('../../hooks/useRefundEligibility', () => ({
   useRefundEligibility: () => mockUseRefundEligibility(),
 }));
 
+jest.mock('../../hooks/useSubscriptionRefund', () => ({
+  useSubscriptionRefund: () => mockUseSubscriptionRefund(),
+}));
 jest.mock('../../hooks/useWithdrawMembership', () => ({
   ...jest.requireActual('../../hooks/useWithdrawMembership'),
   useWithdrawMembership: () => ({
@@ -115,7 +119,9 @@ const refund: SubscriptionRefund = {
   unitDecimals: 2,
   currency: 'usd',
   requestedAt: '2027-11-18T10:00:00.000Z',
+  statusUpdatedAt: '2027-11-18T10:00:00.000Z',
   deadline: '2027-12-02T10:00:00.000Z',
+  confirmationFileUrl: null,
 };
 
 const createStoreState = (withRefund = false): RootState =>
@@ -129,7 +135,7 @@ const createStoreState = (withRefund = false): RootState =>
                 ...subscription,
                 status: SUBSCRIPTION_STATUSES.canceled,
                 canceledAt: '2027-11-18T10:00:00.000Z',
-                refund,
+                refundRequestedAt: refund.requestedAt,
               }
             : undefined,
           trialedProducts: [],
@@ -138,12 +144,16 @@ const createStoreState = (withRefund = false): RootState =>
     },
   }) as unknown as RootState;
 
-const renderScreen = (withRefund = false) =>
-  render(
+const renderScreen = (withRefund = false) => {
+  mockUseSubscriptionRefund.mockReturnValue({
+    data: withRefund ? refund : undefined,
+  });
+  return render(
     <Provider store={configureStore(createStoreState(withRefund))}>
       <WithdrawFromContract />
     </Provider>,
   );
+};
 
 describe('WithdrawFromContract', () => {
   const ids = WithdrawFromContractTestIds;
@@ -329,7 +339,7 @@ describe('WithdrawFromContract', () => {
       });
     };
 
-    it('shows the refund from state with the masked reference and the deadline', async () => {
+    it('shows the fetched refund with the masked reference and the deadline', async () => {
       const utils = renderScreen(true);
       await openReceipt(utils);
 

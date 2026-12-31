@@ -7,6 +7,7 @@ import {
   REFUND_STATUSES,
   SUBSCRIPTION_STATUSES,
   type Subscription,
+  type SubscriptionRefund,
 } from '@metamask/subscription-controller';
 import { isMoneyAccountPlusFreeTrial } from '../../../../../selectors/subscriptionController';
 import {
@@ -121,9 +122,7 @@ const cancelledAlert = (
   };
 };
 
-const withdrawnAlert = (
-  refund: NonNullable<Subscription['refund']>,
-): MembershipAlert => {
+const withdrawnAlert = (refund: SubscriptionRefund): MembershipAlert => {
   const amount = formatRefundAmount(refund);
 
   if (refund.status === REFUND_STATUSES.FAILED) {
@@ -275,25 +274,29 @@ const pendingCancellationModel = (
  * shows Unavailable.
  *
  * @param subscription - The displayed Plus subscription. Current wins over the last one.
+ * @param refund - The fetched refund of a withdrawn subscription.
  * @returns The status label, icon color, and alert for that status.
  */
 export const getMembershipBannerModel = (
   subscription?: Subscription,
+  refund?: SubscriptionRefund,
 ): MembershipBannerModel => {
   if (!subscription) {
     return UNAVAILABLE_MODEL;
   }
 
   // A withdrawn subscription is already canceled, so this comes first.
-  if (subscription.refund) {
+  // The state only holds `refundRequestedAt`. The refund details are fetched,
+  // so the alert shows once they load.
+  if (subscription.refundRequestedAt || refund) {
     return {
       statusKind: MembershipStatusKind.Withdrawn,
       statusKey: 'pro_hub.membership_status.deactivated',
       iconColor:
-        subscription.refund.status === REFUND_STATUSES.FAILED
+        refund?.status === REFUND_STATUSES.FAILED
           ? IconColor.ErrorDefault
           : IconColor.PrimaryDefault,
-      alert: withdrawnAlert(subscription.refund),
+      alert: refund ? withdrawnAlert(refund) : undefined,
     };
   }
 

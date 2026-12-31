@@ -23,13 +23,11 @@ import {
 import type { CancellationReasonCode } from '@metamask/subscription-controller';
 import HeaderBaseGlass from '../../../../../component-library/components-temp/HeaderBaseGlass';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
-import {
-  selectDisplayedMoneyAccountPlusSubscription,
-  selectMoneyAccountPlusRefund,
-} from '../../../../../selectors/subscriptionController';
+import { selectDisplayedMoneyAccountPlusSubscription } from '../../../../../selectors/subscriptionController';
 import { strings } from '../../../../../../locales/i18n';
 import { useProHubDeviceProfile } from '../../hooks/useProHubDeviceProfile';
 import { useRefundEligibility } from '../../hooks/useRefundEligibility';
+import { useSubscriptionRefund } from '../../hooks/useSubscriptionRefund';
 import {
   useWithdrawAnalytics,
   WITHDRAW_EVENT_TYPES,
@@ -72,7 +70,7 @@ const WithdrawFromContract = () => {
   const { top, bottom } = useSafeAreaInsets();
   const { isGlassHeader } = useProHubDeviceProfile();
   const subscription = useSelector(selectDisplayedMoneyAccountPlusSubscription);
-  const refund = useSelector(selectMoneyAccountPlusRefund);
+  const { data: refund } = useSubscriptionRefund();
   const eligibilityQuery = useRefundEligibility();
   const eligibility = eligibilityQuery.data;
   const { withdraw, isSubmitting } = useWithdrawMembership();
@@ -88,7 +86,7 @@ const WithdrawFromContract = () => {
   const [isConfirmSheetVisible, setIsConfirmSheetVisible] = useState(false);
   const [sheetError, setSheetError] = useState<SheetError>(null);
   const [isNoLongerEligible, setIsNoLongerEligible] = useState(false);
-  // Keeps the receipt data if the refund is not in state yet.
+  // Keeps the receipt data if the refund is not loaded yet.
   const [confirmed, setConfirmed] = useState<{
     amount: string;
     at: Date;
@@ -290,7 +288,7 @@ const WithdrawFromContract = () => {
       };
     }
     if (subscription && confirmed) {
-      // The refund id is the subscription id. Used until the refund is in state.
+      // The refund id is the subscription id. Used until the refund is loaded.
       const at = formatWithdrawalDate(confirmed.at, true);
       return {
         refundId: subscription.id,

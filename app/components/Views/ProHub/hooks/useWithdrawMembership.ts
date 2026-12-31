@@ -10,6 +10,7 @@ import {
 } from '../../../../util/subscription/subscriptionApiError';
 import { clearMoneyAccountPlusTrialEligibilityCache } from '../../../hooks/moneyAccountPlusTrialEligibility';
 import { REFUND_ELIGIBILITY_QUERY_KEY } from './useRefundEligibility';
+import { SUBSCRIPTION_REFUND_QUERY_KEY } from './useSubscriptionRefund';
 
 export const WITHDRAW_RESULTS = {
   SUCCESS: 'success',
@@ -81,9 +82,14 @@ export function useWithdrawMembership(): UseWithdrawMembershipResult {
         });
 
         clearMoneyAccountPlusTrialEligibilityCache(queryClient);
-        await queryClient.invalidateQueries({
-          queryKey: REFUND_ELIGIBILITY_QUERY_KEY,
-        });
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: REFUND_ELIGIBILITY_QUERY_KEY,
+          }),
+          queryClient.invalidateQueries({
+            queryKey: SUBSCRIPTION_REFUND_QUERY_KEY,
+          }),
+        ]);
         return { result: WITHDRAW_RESULTS.SUCCESS };
       } catch (error) {
         const errorCode = getSubscriptionApiErrorCode(error);

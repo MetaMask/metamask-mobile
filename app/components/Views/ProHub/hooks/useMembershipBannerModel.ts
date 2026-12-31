@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import type { Subscription } from '@metamask/subscription-controller';
 import { selectDisplayedMoneyAccountPlusSubscription } from '../../../../selectors/subscriptionController';
+import { useSubscriptionRefund } from './useSubscriptionRefund';
 import {
   getMembershipBannerModel,
   type MembershipBannerModel,
@@ -20,9 +21,10 @@ export interface MembershipBannerControllerState {
  */
 export function useMembershipBannerModel(): MembershipBannerControllerState {
   const subscription = useSelector(selectDisplayedMoneyAccountPlusSubscription);
+  const { data: refund } = useSubscriptionRefund();
   const model = useMemo(
-    () => getMembershipBannerModel(subscription),
-    [subscription],
+    () => getMembershipBannerModel(subscription, refund),
+    [subscription, refund],
   );
 
   return { model, subscription };

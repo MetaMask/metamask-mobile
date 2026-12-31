@@ -106,20 +106,12 @@ describe('useRefundEligibility', () => {
     expect(mockGetRefundEligibility).not.toHaveBeenCalled();
   });
 
-  it('does not call the API when the subscription has a refund', () => {
+  it('does not call the API when a refund was requested', () => {
     render({
       subscriptions: [
         {
           ...subscription,
-          refund: {
-            id: 'sub-1',
-            status: 'pending',
-            unitAmount: 4999,
-            unitDecimals: 2,
-            currency: 'usd',
-            requestedAt: '2027-11-18T10:00:00.000Z',
-            deadline: '2027-12-02T10:00:00.000Z',
-          },
+          refundRequestedAt: '2027-11-18T10:00:00.000Z',
         },
       ],
     });
