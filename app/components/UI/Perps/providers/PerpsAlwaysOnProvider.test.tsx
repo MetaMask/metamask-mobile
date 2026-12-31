@@ -13,6 +13,7 @@ import { PerpsAlwaysOnProvider } from './PerpsAlwaysOnProvider';
 import { PerpsConnectionManager } from '../services/PerpsConnectionManager';
 import {
   openPerpsSurface,
+  prewarmPerpsStreams,
   startPerpsSurfaceSession,
 } from '../services/PerpsSurfaceActivation';
 import { usePerpsSurface } from '../hooks/usePerpsSurface';
@@ -384,6 +385,116 @@ describe('PerpsAlwaysOnProvider', () => {
 
       expect(mockResumeFromForeground).not.toHaveBeenCalled();
       expect(mockStartMarketDataPreload).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('prewarm while the trade menu is open', () => {
+    const renderRoot = () =>
+      render(
+        <PerpsAlwaysOnProvider>
+          <Text>child</Text>
+        </PerpsAlwaysOnProvider>,
+      );
+    const openMenu = () => {
+      let closeMenu: () => void = () => undefined;
+      act(() => {
+        closeMenu = prewarmPerpsStreams();
+      });
+      return closeMenu;
+    };
+    const passHandoff = async () => {
+      await act(async () => {
+        jest.advanceTimersByTime(5_000);
+      });
+    };
+
+    beforeEach(() => {
+      closeSurface();
+      closeSurface = () => undefined;
+      startPerpsSurfaceSession();
+    });
+
+    it('starts on open and disconnects once after a dismiss', async () => {
+      renderRoot();
+      expect(mockResumeFromForeground).not.toHaveBeenCalled();
+
+      const closeMenu = openMenu();
+      expect(mockResumeFromForeground).toHaveBeenCalledTimes(1);
+      expect(mockStartMarketDataPreload).toHaveBeenCalledTimes(1);
+
+      closeMenu();
+      expect(mockDisconnect).not.toHaveBeenCalled();
+      await passHandoff();
+
+      expect(mockDisconnect).toHaveBeenCalledTimes(1);
+      expect(mockStopMarketDataPreload).toHaveBeenCalledTimes(1);
+    });
+
+    it('hands over to Perps without a disconnect or a second connect', async () => {
+      renderRoot();
+
+      openMenu()();
+      act(() => {
+        openPerpsSurface()();
+      });
+      await passHandoff();
+
+      expect(mockResumeFromForeground).toHaveBeenCalledTimes(1);
+      expect(mockStartMarketDataPreload).toHaveBeenCalledTimes(1);
+      expect(mockStopMarketDataPreload).not.toHaveBeenCalled();
+      expect(mockDisconnect).not.toHaveBeenCalled();
+    });
+
+    it('waits for a slow connect to settle before disconnecting', async () => {
+      let finishConnect: () => void = () => undefined;
+      mockResumeFromForeground.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishConnect = resolve;
+        }),
+      );
+      renderRoot();
+
+      openMenu()();
+      await passHandoff();
+      expect(mockDisconnect).not.toHaveBeenCalled();
+
+      await act(async () => finishConnect());
+      expect(mockDisconnect).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays connected when the menu reopens before that connect settles', async () => {
+      let finishConnect: () => void = () => undefined;
+      mockResumeFromForeground.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishConnect = resolve;
+        }),
+      );
+      renderRoot();
+      openMenu()();
+      await passHandoff();
+
+      const closeMenu = openMenu();
+      await act(async () => finishConnect());
+
+      expect(mockDisconnect).not.toHaveBeenCalled();
+      closeMenu();
+    });
+
+    it('does not reconnect on foreground after a dismiss', async () => {
+      renderRoot();
+      openMenu()();
+      await passHandoff();
+      mockDisconnect.mockClear();
+
+      await act(async () => {
+        mockAppStateListener?.('background');
+        mockAppStateListener?.('active');
+        jest.advanceTimersByTime(60_000);
+      });
+
+      expect(mockResumeFromForeground).toHaveBeenCalledTimes(1);
+      // iOS can drop the first disconnect, so it is requested again.
+      expect(mockDisconnect).toHaveBeenCalledTimes(1);
     });
   });
 

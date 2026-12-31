@@ -61,10 +61,11 @@ Code: `app/components/Views/Wallet/index.tsx`; `app/components/UI/Perps/provider
 
 ## Perps surfaces
 
-Streams stay closed at the wallet root until the first Perps surface is shown, then stay open for the wallet session. Unmounting the wallet root ends the session.
+Streams stay closed at the wallet root until the trade menu opens or the first Perps surface is shown. Once a surface is shown they stay open for the wallet session. Unmounting the wallet root ends the session.
 
 - `usePerpsSurface(isShown)` marks the calling component as a surface. `PerpsConnectionProvider` does this unless it gets `startsStreams={false}`.
 - A screen that reads Perps streams outside such a provider must call `usePerpsSurface()`, or it waits forever.
+- The trade menu calls `usePerpsStreamPrewarm()`, which runs the streams while it is open. If no surface opens within 5 s of it closing, the wallet root disconnects, after the manager's usual grace period.
 - Wallet totals use `usePerpsBalanceAccount`, which makes one REST read per account until the streams open.
 
 | Condition                              | Price prewarm | Market preload |

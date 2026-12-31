@@ -2,6 +2,8 @@ import { useEffect, useSyncExternalStore } from 'react';
 import {
   hasOpenedPerpsSurface,
   openPerpsSurface,
+  prewarmPerpsStreams,
+  shouldRunPerpsStreams,
   subscribeToPerpsSurface,
 } from '../services/PerpsSurfaceActivation';
 
@@ -19,6 +21,18 @@ export const usePerpsSurface = (isShown = true): void => {
     return openPerpsSurface();
   }, [isShown]);
 };
+
+/**
+ * Runs the Perps streams while the calling component is mounted, for UI that
+ * leads to Perps but does not show it.
+ */
+export const usePerpsStreamPrewarm = (isEnabled: boolean): void => {
+  useEffect(() => (isEnabled ? prewarmPerpsStreams() : undefined), [isEnabled]);
+};
+
+/** Whether the streams should run, for a surface or a prewarm. */
+export const useShouldRunPerpsStreams = (): boolean =>
+  useSyncExternalStore(subscribeToPerpsSurface, shouldRunPerpsStreams);
 
 /** Whether a Perps surface has been shown since the wallet root mounted. */
 export const useHasOpenedPerpsSurface = (): boolean =>

@@ -8,17 +8,40 @@
  */
 let mountedSurfaceCount = 0;
 let hasOpened = false;
+let prewarmHolderCount = 0;
+let isPrewarming = false;
+let prewarmReleaseTimer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
+
+/** Long enough for the picked Perps screen to mount after the holder closes. */
+const PREWARM_HANDOFF_MS = 5_000;
+
+const notifyListeners = (): void => {
+  listeners.forEach((listener) => listener());
+};
 
 const setHasOpened = (nextHasOpened: boolean): void => {
   if (hasOpened === nextHasOpened) {
     return;
   }
   hasOpened = nextHasOpened;
-  listeners.forEach((listener) => listener());
+  notifyListeners();
+};
+
+const setIsPrewarming = (nextIsPrewarming: boolean): void => {
+  clearTimeout(prewarmReleaseTimer);
+  prewarmReleaseTimer = undefined;
+  if (isPrewarming === nextIsPrewarming) {
+    return;
+  }
+  isPrewarming = nextIsPrewarming;
+  notifyListeners();
 };
 
 export const hasOpenedPerpsSurface = (): boolean => hasOpened;
+
+/** Whether the streams should run: a surface was opened or one is likely next. */
+export const shouldRunPerpsStreams = (): boolean => hasOpened || isPrewarming;
 
 export const subscribeToPerpsSurface = (listener: () => void): (() => void) => {
   listeners.add(listener);
@@ -41,6 +64,27 @@ export const openPerpsSurface = (): (() => void) => {
 };
 
 /**
+ * Runs the streams ahead of a likely Perps visit. Unlike a surface this is not
+ * one-way: they stop shortly after the last holder releases, unless a surface
+ * opened in the meantime.
+ *
+ * @returns Cleanup to call when Perps is no longer the likely next step.
+ */
+export const prewarmPerpsStreams = (): (() => void) => {
+  prewarmHolderCount += 1;
+  setIsPrewarming(true);
+  return () => {
+    prewarmHolderCount -= 1;
+    if (prewarmHolderCount === 0 && isPrewarming) {
+      prewarmReleaseTimer = setTimeout(
+        () => setIsPrewarming(false),
+        PREWARM_HANDOFF_MS,
+      );
+    }
+  };
+};
+
+/**
  * Starts a wallet session, called when the wallet root mounts. Surfaces that
  * are already on screen count as opened.
  *
@@ -50,5 +94,9 @@ export const openPerpsSurface = (): (() => void) => {
  */
 export const startPerpsSurfaceSession = (): (() => void) => {
   setHasOpened(mountedSurfaceCount > 0);
-  return () => setHasOpened(false);
+  setIsPrewarming(prewarmHolderCount > 0);
+  return () => {
+    setHasOpened(false);
+    setIsPrewarming(false);
+  };
 };

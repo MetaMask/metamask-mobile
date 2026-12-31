@@ -1,6 +1,8 @@
 import {
   hasOpenedPerpsSurface,
   openPerpsSurface,
+  prewarmPerpsStreams,
+  shouldRunPerpsStreams,
   startPerpsSurfaceSession,
   subscribeToPerpsSurface,
 } from './PerpsSurfaceActivation';
@@ -23,6 +25,34 @@ describe('PerpsSurfaceActivation', () => {
     expect(hasOpenedPerpsSurface()).toBe(true);
     expect(listener).toHaveBeenCalledTimes(1);
     unsubscribe();
+  });
+
+  it('prewarms without counting as an opened surface', () => {
+    jest.useFakeTimers();
+    const release = prewarmPerpsStreams();
+    expect(shouldRunPerpsStreams()).toBe(true);
+    expect(hasOpenedPerpsSurface()).toBe(false);
+
+    release();
+    const releaseSecond = prewarmPerpsStreams();
+    jest.advanceTimersByTime(60_000);
+    expect(shouldRunPerpsStreams()).toBe(true);
+
+    releaseSecond();
+    expect(shouldRunPerpsStreams()).toBe(true);
+    jest.advanceTimersByTime(5_000);
+    expect(shouldRunPerpsStreams()).toBe(false);
+    jest.useRealTimers();
+  });
+
+  it('stops a prewarm when the session ends', () => {
+    const endSession = startPerpsSurfaceSession();
+    const release = prewarmPerpsStreams();
+
+    endSession();
+    release();
+
+    expect(shouldRunPerpsStreams()).toBe(false);
   });
 
   it('closes when the session ends before its own surfaces unmount', () => {
