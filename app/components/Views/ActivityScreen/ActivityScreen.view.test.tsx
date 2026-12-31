@@ -884,28 +884,23 @@ describeForPlatforms('ActivityScreen — empty state', () => {
     ].forEach((method) => method.mockResolvedValue([]));
 
     try {
-      const { getByTestId, findByTestId, findByText } =
-        renderActivityScreenViewWithRoutes({
-          state: initialStateActivityWithPerpsDetails()
-            .withRemoteFeatureFlags(activityPerpsTradingEnabledFlag)
-            .withOverrides({
-              engine: {
-                backgroundState: {
-                  PerpsController: { activeProvider: 'hyperliquid' },
-                },
+      const { findByTestId, findByText } = renderActivityScreenViewWithRoutes({
+        state: initialStateActivityWithPerpsDetails()
+          .withRemoteFeatureFlags(activityPerpsTradingEnabledFlag)
+          .withOverrides({
+            engine: {
+              backgroundState: {
+                PerpsController: { activeProvider: 'hyperliquid' },
               },
-            })
-            .build(),
-          extraRoutes: [{ name: Routes.PERPS.ROOT }],
-        });
+            },
+          })
+          .build(),
+        extraRoutes: [{ name: Routes.PERPS.ROOT }],
+        // Set by param because a filter sheet that is still closing can pop
+        // the Perps route opened below.
+        params: { initialTypeFilter: ActivityTypeFilter.Perps },
+      });
 
-      fireEvent.press(getByTestId(ActivityScreenSelectorsIDs.TYPE_FILTER_CHIP));
-      fireEvent.press(
-        await findByTestId(optionTestId(ActivityTypeFilter.Perps)),
-      );
-
-      // Wait for Perps-specific copy — EMPTY_STATE may still be the prior
-      // Transactions empty until the filter re-render settles.
       expect(
         await findByText(
           perpsDescription,
