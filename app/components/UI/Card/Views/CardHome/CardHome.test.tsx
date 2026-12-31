@@ -305,7 +305,11 @@ interface MockAssetBalanceInfo {
 
 const createMockAssetBalancesMap = (
   balanceInfo: MockAssetBalanceInfo,
-  token = mockPriorityToken,
+  token: {
+    address?: string | null;
+    caipChainId?: string | null;
+    walletAddress?: string | null;
+  } = mockPriorityToken,
 ): Map<string, MockAssetBalanceInfo> => {
   const map = new Map<string, MockAssetBalanceInfo>();
   // Use the same key format as the component: `${address}-${caipChainId}-${walletAddress}`
@@ -1180,11 +1184,17 @@ function setupMockSelectors(
   });
 }
 
+// CardFundingToken.walletAddress is optional. The fixture object infers a
+// required string, so tests that omit the address use this wider type.
+type CardHomePriorityToken = Omit<typeof mockPriorityToken, 'walletAddress'> & {
+  walletAddress?: string;
+};
+
 // Helper: Setup useCardHomeData mock with custom values (keeps old params for compatibility)
 function setupLoadCardDataMock(
   overrides?: Partial<{
-    priorityToken: typeof mockPriorityToken | null;
-    allTokens: (typeof mockPriorityToken)[];
+    priorityToken: CardHomePriorityToken | null;
+    allTokens: CardHomePriorityToken[];
     cardDetails: Record<string, unknown> | null;
     isLoading: boolean;
     error: string | null;
@@ -2350,7 +2360,7 @@ describe('CardHome Component', () => {
 
     it('names a Money Account with no wallet address when the primary funding asset also has none', () => {
       const walletAddress = '0xabc';
-      const otherMoneyAccountToken = {
+      const otherMoneyAccountToken: CardHomePriorityToken = {
         ...mockPriorityToken,
         address: '0xb4563bcD3B7764CCBf497f515585f70B6C3EA5Ae',
         symbol: 'VEDA',
