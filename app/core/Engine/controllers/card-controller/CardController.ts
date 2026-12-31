@@ -22,6 +22,10 @@ import ReduxService from '../../../redux';
 import type { RootState } from '../../../../reducers';
 import { getGasFeesSponsoredNetworkEnabled } from '../../../../selectors/featureFlagController/gasFeesSponsored';
 import {
+  selectMoneyAccountPremiumVaultConfig,
+  selectMoneyAccountVaultConfig,
+} from '../../../../selectors/featureFlagController/moneyAccount';
+import {
   CARD_CONTROLLER_NAME,
   DEFAULT_CARD_PROVIDER_ID,
   type CardUnauthenticatedReason,
@@ -104,6 +108,11 @@ import { pickPrimaryFromReordered, reorderAssets } from './utils/assetPriority';
 import { latestByUpdatedAt, pickRoutableCardLink } from './utils/cardLinks';
 import { encodeErc20ApproveCalldata } from './utils/encodeErc20ApproveCalldata';
 import { resolveMoneyAccountCardToken } from './utils/moneyAccountCardToken';
+import {
+  BaanxVaultCurrency,
+  receiptConfirmsApprovals,
+  resolveBaanxVaultTokens,
+} from './utils/baanxVaultTokens';
 import {
   observeApprovalTransaction,
   partitionMoneyAccountApprovals,
@@ -3285,15 +3294,38 @@ export class CardController extends BaseController<
       );
     }
 
-    const delegationSettings =
+    const reduxState = ReduxService.store.getState();
+    const standardVault = selectMoneyAccountVaultConfig(reduxState);
+    const premiumVault = selectMoneyAccountPremiumVaultConfig(reduxState);
+    const expectedVaultTokens = {
+      standard: standardVault?.boringVault,
+      premium: premiumVault?.boringVault,
+      ...(standardVault?.chainId ? { chainId: standardVault.chainId } : {}),
+      ...(premiumVault?.chainId
+        ? { premiumChainId: premiumVault.chainId }
+        : {}),
+    };
+    let delegationSettings =
       await this.#resolveMoneyAccountDelegationSettingsOrRefetch();
+    if (
+      approveBothVaults &&
+      provider.capabilities.usesMoneyAccountDelegationSettings &&
+      !resolveBaanxVaultTokens(delegationSettings, expectedVaultTokens).ok
+    ) {
+      await this.fetchCardHomeData({ force: true });
+      delegationSettings =
+        (this.state.cardHomeData as unknown as CardHomeData | null)
+          ?.delegationSettings ?? null;
+    }
     const preparation = await this.#withAuthRetry((tokens) =>
       prepare(
         {
           moneyAccountAddress: fromAddress,
           amountHuman: delegationAmountHuman,
           delegationSettings,
-          ...(approveBothVaults ? { approveBothVaults, fundedVault } : {}),
+          ...(approveBothVaults
+            ? { approveBothVaults, fundedVault, expectedVaultTokens }
+            : {}),
         } satisfies PrepareMoneyAccountLinkParams,
         tokens,
       ),
@@ -3304,12 +3336,14 @@ export class CardController extends BaseController<
     );
     this.#assertGasSponsorship(chainNumber);
 
+    const signDelegationMessage = async (message: string): Promise<string> =>
+      this.messenger.call('KeyringController:signPersonalMessage', {
+        data: `0x${Buffer.from(message, 'utf8').toString('hex')}`,
+        from: fromAddress,
+      });
     const signatureMessage = preparation.context.signatureMessage;
     const sigHash = signatureMessage
-      ? await this.messenger.call('KeyringController:signPersonalMessage', {
-          data: `0x${Buffer.from(signatureMessage, 'utf8').toString('hex')}`,
-          from: fromAddress,
-        })
+      ? await signDelegationMessage(signatureMessage)
       : undefined;
 
     const dualTargets =
@@ -3325,6 +3359,7 @@ export class CardController extends BaseController<
         fromAddress,
         amountHuman: delegationAmountHuman,
         targets: dualTargets,
+        batch: preparation.approvalBatch ?? 'sequential',
       });
       txHash =
         confirmedApprovals.find((approval) => approval.vault === fundedVault)
@@ -3394,6 +3429,7 @@ export class CardController extends BaseController<
           sigHash,
           context: preparation.context,
           ...(confirmedApprovals ? { confirmedApprovals } : {}),
+          signMessage: signDelegationMessage,
         } satisfies CompleteMoneyAccountLinkParams,
         tokens,
       ),
@@ -3413,6 +3449,7 @@ export class CardController extends BaseController<
     fromAddress: string;
     amountHuman: string;
     targets: MoneyAccountApprovalTarget[];
+    batch: 'sequential' | 'atomic';
   }): Promise<ConfirmedMoneyAccountApproval[]> {
     const invalid = validateMoneyAccountApprovalTargets(params.targets);
     if (invalid) {
@@ -3441,12 +3478,15 @@ export class CardController extends BaseController<
       );
     }
     let submit: MoneyAccountApprovalTarget[];
+    let satisfied: MoneyAccountApprovalTarget[];
     try {
-      submit = partitionMoneyAccountApprovals({
+      const partitioned = partitionMoneyAccountApprovals({
         targets: params.targets,
         allowances,
         requestedByToken,
-      }).submit;
+      });
+      submit = partitioned.submit;
+      satisfied = partitioned.satisfied;
     } catch (error) {
       throw new CardProviderError(
         CardProviderErrorCode.Unknown,
@@ -3456,12 +3496,60 @@ export class CardController extends BaseController<
       );
     }
 
+    const hashless = satisfied.filter(
+      (target) => !this.#confirmedApprovalHash(params.fromAddress, target),
+    );
+    const unlisted =
+      hashless.length > 0
+        ? await this.#unlistedMoneyAccountVaults(params.fromAddress, hashless)
+        : null;
+    const remembered: ConfirmedMoneyAccountApproval[] = [];
+    const resend: MoneyAccountApprovalTarget[] = [];
+    for (const target of satisfied) {
+      const txHash = this.#confirmedApprovalHash(params.fromAddress, target);
+      if (txHash) {
+        remembered.push({
+          vault: target.vault,
+          tokenAddress: target.tokenAddress,
+          txHash,
+        });
+        continue;
+      }
+      const key = target.tokenAddress.toLowerCase();
+      if (unlisted?.has(key)) {
+        resend.push(target);
+        continue;
+      }
+      if (unlisted) {
+        continue;
+      }
+      remembered.push({
+        vault: target.vault,
+        tokenAddress: target.tokenAddress,
+        txHash: '',
+      });
+    }
+    const forceAddresses = new Set(
+      resend.map((target) => target.tokenAddress.toLowerCase()),
+    );
+    submit = [...submit, ...resend];
+    if (params.batch === 'atomic' && submit.length > 1) {
+      const submitted = await this.#confirmAtomicMoneyAccountApprovals(
+        params.fromAddress,
+        params.amountHuman,
+        submit,
+        forceAddresses,
+      );
+      return [...remembered, ...submitted];
+    }
+
     const confirmed: ConfirmedMoneyAccountApproval[] = [];
     for (const target of submit) {
       const txHash = await this.#confirmOneMoneyAccountApproval(
         params.fromAddress,
         target,
         params.amountHuman,
+        forceAddresses.has(target.tokenAddress.toLowerCase()),
       );
       confirmed.push({
         vault: target.vault,
@@ -3469,13 +3557,218 @@ export class CardController extends BaseController<
         txHash,
       });
     }
-    return confirmed;
+    return params.batch === 'atomic'
+      ? [...remembered, ...confirmed]
+      : confirmed;
+  }
+
+  /**
+   * Token addresses Exodus does not list for this account. Null when the
+   * provider has no Exodus registry, so the caller keeps the previous path.
+   */
+  async #unlistedMoneyAccountVaults(
+    address: string,
+    targets: MoneyAccountApprovalTarget[],
+  ): Promise<Set<string> | null> {
+    const list = this.getActiveProvider().listedMoneyAccountAllowances?.bind(
+      this.getActiveProvider(),
+    );
+    if (!list) {
+      return null;
+    }
+    const rows = await this.#withAuthRetry(async (tokens) =>
+      list(address, tokens),
+    );
+    const listed = new Set(
+      rows
+        .filter((row) => {
+          const value = Number(row.allowance ?? '0');
+          return Number.isFinite(value) && value > 0;
+        })
+        .map((row) => row.currency.toLowerCase()),
+    );
+    const unlisted = new Set<string>();
+    for (const target of targets) {
+      const currency =
+        target.vault === 'premium'
+          ? BaanxVaultCurrency.Pvmusd
+          : BaanxVaultCurrency.Veda;
+      if (!listed.has(currency)) {
+        unlisted.add(target.tokenAddress.toLowerCase());
+      }
+    }
+    return unlisted;
+  }
+
+  #confirmedApprovalHash(
+    fromAddress: string,
+    target: MoneyAccountApprovalTarget,
+  ): string {
+    const chainNumber = Number(parseCaipChainId(target.caipChainId).reference);
+    const observation = observeApprovalTransaction(
+      this.#observedApprovalTransactions(),
+      {
+        tokenAddress: target.tokenAddress,
+        spender: target.spender,
+        from: fromAddress,
+        chainId: numberToHex(chainNumber),
+      },
+    );
+    return observation.kind === 'confirmed' ? observation.hash : '';
+  }
+
+  async #confirmAtomicMoneyAccountApprovals(
+    fromAddress: string,
+    amountHuman: string,
+    targets: MoneyAccountApprovalTarget[],
+    forceAddresses?: ReadonlySet<string>,
+  ): Promise<ConfirmedMoneyAccountApproval[]> {
+    const [first] = targets;
+    if (!first) {
+      throw new CardProviderError(
+        CardProviderErrorCode.Unknown,
+        'Money Account approval targets are missing',
+      );
+    }
+    const chainNumber = Number(parseCaipChainId(first.caipChainId).reference);
+    const hexChainId = numberToHex(chainNumber);
+    const resendAddresses = forceAddresses ?? new Set<string>();
+    const pendingIds = targets.map((target) => {
+      const requestedAmount = toTokenMinimalUnit(
+        amountHuman,
+        target.decimals,
+      ).toString();
+      const observation = observeApprovalTransaction(
+        this.#observedApprovalTransactions(),
+        {
+          tokenAddress: target.tokenAddress,
+          spender: target.spender,
+          from: fromAddress,
+          chainId: hexChainId,
+        },
+      );
+      const resend = resendAddresses.has(target.tokenAddress.toLowerCase());
+      if (observation.kind === 'unknown' && !resend) {
+        throw new CardProviderError(
+          CardProviderErrorCode.Unknown,
+          `Money Account approval ${target.tokenAddress} is unresolved`,
+        );
+      }
+      if (
+        observation.kind === 'pending' &&
+        observation.amount !== requestedAmount
+      ) {
+        throw new CardProviderError(
+          CardProviderErrorCode.Unknown,
+          `Money Account approval ${target.tokenAddress} conflicts with pending work`,
+        );
+      }
+      return observation.kind === 'pending' ? observation.id : null;
+    });
+    const pendingId = pendingIds.find((id) => id);
+    if (pendingId && pendingIds.some((id) => id !== pendingId)) {
+      throw new CardProviderError(
+        CardProviderErrorCode.Unknown,
+        'Money Account approval conflicts with pending work',
+      );
+    }
+    const networkClientId = this.messenger.call(
+      'NetworkController:findNetworkClientIdByChainId',
+      hexChainId,
+    );
+    const from = this.#requireApprovalHex(fromAddress, 'from');
+    const { transactionMeta } = await awaitTransactionConfirmed({
+      messenger: this.messenger,
+      submit: async () => {
+        if (pendingId) {
+          const existing = this.#observedApprovalTransactions().find(
+            (transaction) => transaction.id === pendingId,
+          );
+          if (!existing) {
+            throw new CardProviderError(
+              CardProviderErrorCode.Unknown,
+              `Money Account approval ${pendingId} disappeared`,
+            );
+          }
+          return {
+            result: Promise.resolve(''),
+            transactionMeta: existing as unknown as TransactionMeta,
+          };
+        }
+        const { batchId } = await this.messenger.call(
+          'TransactionController:addTransactionBatch',
+          {
+            from,
+            networkClientId,
+            origin: TransactionTypes.MMM_CARD,
+            requireApproval: false,
+            disableHook: true,
+            disableSequential: true,
+            atomic: true,
+            isGasFeeSponsored: true,
+            transactions: targets.map((target) => ({
+              params: {
+                to: this.#requireApprovalHex(target.tokenAddress, 'to'),
+                data: this.#requireApprovalHex(
+                  encodeErc20ApproveCalldata(
+                    target.spender,
+                    toTokenMinimalUnit(amountHuman, target.decimals).toString(),
+                  ),
+                  'data',
+                ),
+                value: '0x0',
+              },
+              type: TransactionType.tokenMethodApprove,
+            })),
+          },
+        );
+        return {
+          result: Promise.resolve(''),
+          transactionMeta: await this.#findInnerTxForBatch(batchId),
+        };
+      },
+    });
+    const txHash = transactionMeta.hash ?? '';
+    if (!/^0x[0-9a-fA-F]{64}$/.test(txHash)) {
+      throw new CardProviderError(
+        CardProviderErrorCode.Unknown,
+        'Money Account approval proof is unavailable',
+      );
+    }
+    const networkClient = this.messenger.call(
+      'NetworkController:getNetworkClientById',
+      networkClientId,
+    );
+    const receipt = await networkClient?.provider?.request({
+      method: 'eth_getTransactionReceipt',
+      params: [txHash],
+    });
+    const confirmed = receiptConfirmsApprovals(receipt, {
+      owner: fromAddress,
+      approvals: targets.map((target) => ({
+        tokenAddress: target.tokenAddress,
+        spender: target.spender,
+        amount: toTokenMinimalUnit(amountHuman, target.decimals).toString(),
+      })),
+    });
+    if (!confirmed) {
+      throw new CardProviderError(
+        CardProviderErrorCode.Unknown,
+        'Batch receipt is missing an Approval event',
+      );
+    }
+    return targets.map((target) => ({
+      vault: target.vault,
+      tokenAddress: target.tokenAddress,
+      txHash,
+    }));
   }
 
   async #confirmOneMoneyAccountApproval(
     fromAddress: string,
     target: MoneyAccountApprovalTarget,
     amountHuman: string,
+    force = false,
   ): Promise<string> {
     const requestedAmount = toTokenMinimalUnit(
       amountHuman,
@@ -3492,7 +3785,7 @@ export class CardController extends BaseController<
         chainId: hexChainId,
       },
     );
-    if (observation.kind === 'unknown') {
+    if (observation.kind === 'unknown' && !force) {
       throw new CardProviderError(
         CardProviderErrorCode.Unknown,
         `Money Account approval ${target.tokenAddress} is unresolved`,
@@ -3507,7 +3800,7 @@ export class CardController extends BaseController<
         `Money Account approval ${target.tokenAddress} conflicts with pending work`,
       );
     }
-    if (observation.kind !== 'pending') {
+    if (!force && observation.kind !== 'pending') {
       const current = await this.#currentApprovalAllowance(fromAddress, target);
       if (current !== null && current > 0n) {
         if (observation.kind === 'confirmed') {

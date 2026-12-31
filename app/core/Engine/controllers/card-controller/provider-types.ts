@@ -497,6 +497,17 @@ export interface MoneyAccountLinkContext {
   network?: string;
   currency?: string;
   fundingSourceId?: string;
+  /** Currencies that may be reported. Post order is veda, then pvmusd. */
+  approvalTokens?: {
+    currency: 'veda' | 'pvmusd';
+    tokenAddress: string;
+    vault: 'standard' | 'premium';
+  }[];
+  fundedVault?: 'standard' | 'premium';
+  /**
+   * The card was linked before Orange. Only the premium approval is required.
+   */
+  linkedCard?: boolean;
 }
 
 export interface MoneyAccountLinkPreparation {
@@ -510,12 +521,27 @@ export interface MoneyAccountLinkPreparation {
    * existing Baanx and Immersve link.
    */
   approvals?: MoneyAccountApprovalTarget[];
+  /**
+   * `atomic` sends every still-missing approval in one sponsored transaction.
+   * Absent or `sequential` submits one approval at a time.
+   */
+  approvalBatch?: 'sequential' | 'atomic';
 }
 
 export interface PrepareMoneyAccountLinkParams {
   moneyAccountAddress: string;
   amountHuman: string;
   delegationSettings?: DelegationSettingsResponse | null;
+  /**
+   * Configured vault tokens. A missing address, a mismatch, or a different
+   * chain defers a dual approval.
+   */
+  expectedVaultTokens?: {
+    standard?: string;
+    premium?: string;
+    chainId?: string;
+    premiumChainId?: string;
+  };
   /** Ask for both vault approvals. Providers without a second token ignore it. */
   approveBothVaults?: boolean;
   /** Vault that should become the card's initial funding source. */
@@ -529,6 +555,8 @@ export interface CompleteMoneyAccountLinkParams {
   sigHash?: string;
   context: MoneyAccountLinkContext;
   confirmedApprovals?: ConfirmedMoneyAccountApproval[];
+  /** Signs a fresh delegation message. Dual reports need one signature each. */
+  signMessage?: (message: string) => Promise<string>;
 }
 
 // -- Cashback --
@@ -900,6 +928,14 @@ export interface ICardProvider {
     owner: string,
     targets: MoneyAccountApprovalTarget[],
   ): Promise<MoneyAccountAllowanceReading[]>;
+  /**
+   * Allowances Exodus already lists for this Money Account address.
+   * Other accounts that share a currency are not included.
+   */
+  listedMoneyAccountAllowances?(
+    address: string,
+    tokens: CardAuthTokens,
+  ): Promise<{ currency: string; allowance: string }[]>;
   createFundingSource?(
     tokens: CardAuthTokens,
   ): Promise<CardFundingSourceResult>;
