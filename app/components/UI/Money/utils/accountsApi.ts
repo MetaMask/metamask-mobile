@@ -206,6 +206,7 @@ export function oldestRawActivityTime(
 function parseSpendOrRefund(
   tx: AccountsApiTransaction,
   moneyAddress: string,
+  vaultShareTokens: readonly VaultShareToken[],
 ): AccountsApiActivity[] {
   const isSubscription =
     tx.transactionType === METAMASK_SUBSCRIPTION_PAYMENT_TYPE;
@@ -226,7 +227,7 @@ function parseSpendOrRefund(
       },
     ];
   }
-  const inbound = inboundSettlementTransfer(tx, moneyAddress, []);
+  const inbound = inboundSettlementTransfer(tx, moneyAddress, vaultShareTokens);
   const parsed = parseSettlement(tx, inbound);
   if (!parsed || !inbound) {
     return [];
@@ -254,7 +255,7 @@ export function parseAccountsApiActivity(
       tx.transactionType === METAMASK_CARD_PAYMENT_TYPE ||
       tx.transactionType === METAMASK_SUBSCRIPTION_PAYMENT_TYPE
     ) {
-      return parseSpendOrRefund(tx, moneyAddress);
+      return parseSpendOrRefund(tx, moneyAddress, vaultShareTokens);
     }
     if (
       isCashbackTransaction(

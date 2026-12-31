@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed Money activity so a vmUSD or pvmUSD card refund shows up
+
 ## [8.24.1]
 
 ### Added

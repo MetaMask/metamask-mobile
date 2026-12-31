@@ -520,6 +520,44 @@ describe('parseAccountsApiActivity', () => {
     expect(result).toEqual([]);
   });
 
+  it('maps an inbound vault-share refund when that token is configured', () => {
+    const vaultShare = '0xbfec8c2b1ccea3931a1363e4cac27352c1c908b7';
+    const response = {
+      data: [
+        {
+          ...cardPaymentRow,
+          valueTransfers: [
+            {
+              ...cardPaymentRow.valueTransfers[0],
+              from: SETTLEMENT_ADDRESS.toLowerCase(),
+              to: MONEY_ADDRESS.toLowerCase(),
+              contractAddress: vaultShare,
+              symbol: 'pvmUSD',
+            },
+          ],
+        },
+      ],
+    };
+
+    expect(parseAccountsApiActivity(response, MONEY_ADDRESS)).toEqual([]);
+    expect(
+      parseAccountsApiActivity(
+        response,
+        MONEY_ADDRESS,
+        [],
+        [{ chainId: '0x8f', address: vaultShare }],
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        kind: 'refund',
+        token: expect.objectContaining({
+          address: vaultShare,
+          symbol: 'pvmUSD',
+        }),
+      }),
+    ]);
+  });
+
   it('drops a cashback row with no leg crediting the money account', () => {
     // Arrange — funds leave the money account; not a credit.
     const response = {
