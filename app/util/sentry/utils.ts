@@ -215,7 +215,11 @@ export const sentryStateMask = {
   rpcEvents: true,
   sdk: true,
   security: true,
-  settings: true,
+  settings: {
+    [AllProperties]: true,
+    // Keyed by wallet address, so the whole map must be masked
+    perpsCrossMarginConfirmedAccounts: false,
+  },
   smartTransactions: true,
   user: {
     appTheme: true,

@@ -29,6 +29,8 @@ import {
 } from './utils';
 import { DeepPartial } from '../test/renderWithProvider';
 import { RootState } from '../../reducers';
+import settingsReducer from '../../reducers/settings';
+import initialRootState from '../test/initial-root-state';
 import { NetworkStatus } from '@metamask/network-controller';
 import { EthScope } from '@metamask/keyring-api';
 import { TraceName, flushBufferedTraces, hasMetricsConsent } from '../trace';
@@ -1062,6 +1064,23 @@ describe('rewriteReport', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockStore.getState.mockReturnValue({} as unknown as RootState);
+  });
+
+  it('masks cross margin confirmed addresses and keeps the other settings in appState', () => {
+    const address = '0x1234567890abcdef1234567890abcdef12345678';
+    const settings = {
+      ...settingsReducer(undefined, { type: 'INIT' }),
+      perpsCrossMarginConfirmedAccounts: { [address]: true },
+    };
+    mockStore.getState.mockReturnValue({ ...initialRootState, settings });
+
+    const { contexts } = rewriteReport({ contexts: {} });
+
+    expect(contexts?.appState?.settings).toStrictEqual({
+      ...settings,
+      perpsCrossMarginConfirmedAccounts: 'object',
+    });
+    expect(JSON.stringify(contexts?.appState)).not.toContain(address);
   });
 
   it('groups disk-full persist errors during rewriteReport', () => {
