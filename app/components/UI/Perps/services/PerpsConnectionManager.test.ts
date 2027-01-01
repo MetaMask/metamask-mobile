@@ -871,6 +871,10 @@ describe('PerpsConnectionManager', () => {
       mockPerpsController.disconnect.mockResolvedValue();
     });
 
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
     it('maintains connection during grace period', async () => {
       // Given: A connected manager
       await PerpsConnectionManager.connect();
@@ -974,7 +978,6 @@ describe('PerpsConnectionManager', () => {
       );
       finishPing();
       await connecting;
-      jest.useRealTimers();
 
       expect(mockPerpsController.disconnect).toHaveBeenCalledTimes(1);
     });
@@ -996,7 +999,6 @@ describe('PerpsConnectionManager', () => {
       );
       finishInit();
       await connecting;
-      jest.useRealTimers();
 
       expect(PerpsConnectionManager.getConnectionState().isInitialized).toBe(
         false,
@@ -2244,6 +2246,20 @@ describe('PerpsConnectionManager', () => {
     afterEach(() => {
       resetManager(PerpsConnectionManager);
       PerpsConnectionManager.setPricePrewarmEnabled(true);
+      PerpsConnectionManager.setMarketDataPrewarmEnabled(true);
+    });
+
+    it('cleans up prices once however often the prewarm was toggled', async () => {
+      await PerpsConnectionManager.connect();
+      for (const isEnabled of [false, true, false, true]) {
+        PerpsConnectionManager.setPricePrewarmEnabled(isEnabled);
+      }
+      await Promise.resolve();
+      prices.cleanupPrewarm.mockClear();
+
+      await PerpsConnectionManager.disconnect({ skipGracePeriod: true });
+
+      expect(prices.cleanupPrewarm).toHaveBeenCalledTimes(1);
     });
 
     it('connects with user streams and mounted prices only when disabled', async () => {
@@ -2270,7 +2286,6 @@ describe('PerpsConnectionManager', () => {
 
         expect(marketData.prewarm).toHaveBeenCalledTimes(prewarms);
         expect(marketData.reconnect).toHaveBeenCalledTimes(restores);
-        PerpsConnectionManager.setMarketDataPrewarmEnabled(true);
       },
     );
 

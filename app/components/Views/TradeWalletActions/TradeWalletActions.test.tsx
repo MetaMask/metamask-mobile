@@ -1269,19 +1269,22 @@ describe('TradeWalletActions', () => {
     jest.mocked(selectPerpsEnabledFlag).mockReturnValue(true);
     jest.mocked(selectCanSignTransactions).mockReturnValue(true);
     const endSession = startPerpsSurfaceSession();
-    const { getByTestId, unmount } = renderScreen(
-      TradeWalletActions,
-      { name: 'TradeWalletActions' },
-      { state: mockInitialState },
-    );
+    try {
+      const { getByTestId, unmount } = renderScreen(
+        TradeWalletActions,
+        { name: 'TradeWalletActions' },
+        { state: mockInitialState },
+      );
 
-    fireEvent.press(
-      getByTestId(WalletActionsBottomSheetSelectorsIDs.PERPS_BUTTON),
-    );
-    unmount();
+      fireEvent.press(
+        getByTestId(WalletActionsBottomSheetSelectorsIDs.PERPS_BUTTON),
+      );
+      unmount();
 
-    expect(shouldRunPerpsStreams()).toBe(true);
-    endSession();
+      expect(shouldRunPerpsStreams()).toBe(true);
+    } finally {
+      endSession();
+    }
   });
 
   it('does not render Lite or Pro tags on the Perps row', () => {

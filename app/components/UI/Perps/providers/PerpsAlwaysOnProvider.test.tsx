@@ -399,24 +399,32 @@ describe('PerpsAlwaysOnProvider', () => {
           <Text>child</Text>
         </PerpsAlwaysOnProvider>,
       );
+    let releaseMenu: (() => void) | undefined;
     const openMenu = () => {
-      let closeMenu: () => void = () => undefined;
       act(() => {
-        closeMenu = prewarmPerpsStreams();
+        releaseMenu = prewarmPerpsStreams();
       });
-      return closeMenu;
     };
+    const closeMenu = () => {
+      releaseMenu?.();
+      releaseMenu = undefined;
+    };
+
     beforeEach(() => {
       closeSurface();
       closeSurface = () => undefined;
       startPerpsSurfaceSession();
     });
 
+    afterEach(() => {
+      act(() => closeMenu());
+    });
+
     it('starts on open and disconnects once after a dismiss', async () => {
       renderRoot();
       expect(mockResumeFromForeground).not.toHaveBeenCalled();
 
-      const closeMenu = openMenu();
+      openMenu();
       expect(mockResumeFromForeground).toHaveBeenCalledTimes(1);
       expect(mockStartMarketDataPreload).toHaveBeenCalledTimes(1);
 
@@ -437,21 +445,20 @@ describe('PerpsAlwaysOnProvider', () => {
         mockGetHardwareTier.mockReturnValue(hardwareTier);
         renderRoot();
 
-        const closeMenu = openMenu();
+        openMenu();
         expect(mockResumeFromForeground).not.toHaveBeenCalled();
 
         act(() => {
           closeSurface = openPerpsSurface();
         });
         expect(mockResumeFromForeground).toHaveBeenCalledTimes(1);
-        closeMenu();
       },
     );
 
     it('waits for the foreground when it becomes possible in the background', () => {
       mockUseNetworkTier.mockReturnValue('SLOW_CELLULAR');
       const view = renderRoot();
-      const closeMenu = openMenu();
+      openMenu();
       act(() => mockAppStateListener?.('background'));
 
       mockUseNetworkTier.mockReturnValue('WIFI');
@@ -465,13 +472,12 @@ describe('PerpsAlwaysOnProvider', () => {
 
       act(() => mockAppStateListener?.('active'));
       expect(mockResumeFromForeground).toHaveBeenCalledTimes(1);
-      closeMenu();
     });
 
     it('hands over to Perps without a disconnect or a second connect', async () => {
       renderRoot();
 
-      const closeMenu = openMenu();
+      openMenu();
       act(() => {
         expectPerpsSurface();
         closeMenu();
@@ -491,7 +497,7 @@ describe('PerpsAlwaysOnProvider', () => {
 
     it('does not reconnect on foreground after a dismiss', async () => {
       renderRoot();
-      const closeMenu = openMenu();
+      openMenu();
       act(() => closeMenu());
       mockDisconnect.mockClear();
 
@@ -515,7 +521,7 @@ describe('PerpsAlwaysOnProvider', () => {
           }),
       );
       renderRoot();
-      const closeMenu = openMenu();
+      openMenu();
 
       await act(async () => mockAppStateListener?.('background'));
       expect(mockSuspendChaseOrders).toHaveBeenCalledTimes(1);
@@ -524,12 +530,11 @@ describe('PerpsAlwaysOnProvider', () => {
       await act(async () => finishSuspension());
       expect(mockDisconnect).toHaveBeenCalledTimes(1);
       expect(mockDisconnect).toHaveBeenCalledWith({ skipGracePeriod: true });
-      closeMenu();
     });
 
     it('stops in the background and starts again on return', async () => {
       renderRoot();
-      const closeMenu = openMenu();
+      openMenu();
 
       await act(async () => mockAppStateListener?.('background'));
       expect(mockDisconnect).toHaveBeenLastCalledWith({
@@ -543,7 +548,6 @@ describe('PerpsAlwaysOnProvider', () => {
       });
       expect(mockResumeFromForeground).toHaveBeenCalledTimes(2);
       expect(mockStartMarketDataPreload).toHaveBeenCalledTimes(2);
-      closeMenu();
     });
   });
 

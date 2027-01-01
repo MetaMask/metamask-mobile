@@ -2067,16 +2067,17 @@ class PerpsConnectionManagerClass {
       // Portfolio balance updates are now handled by usePerpsPortfolioBalance via usePerpsLiveAccount
 
       // Position updates are no longer needed for balance persistence since we use live streams
-      const priceCleanup = await this.startPriceStream();
-
+      // Register every cleanup before waiting, so that a teardown in the
+      // meantime still runs them.
       this.prewarmCleanups.push(
         positionCleanup,
         orderCleanup,
         accountCleanup,
         oiCapCleanup,
         fillsCleanup,
-        priceCleanup,
+        () => streamManager.prices.cleanupPrewarm(),
       );
+      await this.startPriceStream();
 
       // Give subscriptions a moment to receive initial data
       await wait(PERPS_CONSTANTS.InitialDataDelayMs);
@@ -2104,15 +2105,16 @@ class PerpsConnectionManagerClass {
   /**
    * Prewarm every market's price, or subscribe only to the symbols that mounted
    * screens ask for when the device or network tier rules the prewarm out.
+   * `preloadSubscriptions` registers the cleanup for both.
    */
-  private async startPriceStream(): Promise<() => void> {
+  private async startPriceStream(): Promise<void> {
     const { prices } = getStreamManagerInstance();
     if (this.isPricePrewarmEnabled) {
-      return await prices.prewarm();
+      await prices.prewarm();
+      return;
     }
     prices.cleanupPrewarm();
     prices.reconnect();
-    return () => prices.cleanupPrewarm();
   }
 
   /**
@@ -2127,14 +2129,12 @@ class PerpsConnectionManagerClass {
     if (!this.hasPreloaded) {
       return;
     }
-    this.startPriceStream()
-      .then((cleanup) => this.prewarmCleanups.push(cleanup))
-      .catch((error) => {
-        Logger.error(
-          ensureError(error, 'PerpsConnectionManager.setPricePrewarmEnabled'),
-          { tags: { feature: PERPS_CONSTANTS.FeatureName } },
-        );
-      });
+    this.startPriceStream().catch((error) => {
+      Logger.error(
+        ensureError(error, 'PerpsConnectionManager.setPricePrewarmEnabled'),
+        { tags: { feature: PERPS_CONSTANTS.FeatureName } },
+      );
+    });
   }
 
   /**

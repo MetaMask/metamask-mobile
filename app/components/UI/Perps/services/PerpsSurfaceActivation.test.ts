@@ -10,7 +10,11 @@ import {
 } from './PerpsSurfaceActivation';
 
 describe('PerpsSurfaceActivation', () => {
+  const cleanups: (() => void)[] = [];
+
   afterEach(() => {
+    cleanups.splice(0).forEach((cleanup) => cleanup());
+    setPerpsStreamPrewarmForeground(true);
     startPerpsSurfaceSession();
   });
 
@@ -62,16 +66,12 @@ describe('PerpsSurfaceActivation', () => {
   });
 
   it('pauses a prewarm, but not an opened surface, in the background', () => {
-    const release = prewarmPerpsStreams();
+    cleanups.push(prewarmPerpsStreams());
     setPerpsStreamPrewarmForeground(false);
     expect(shouldRunPerpsStreams()).toBe(false);
 
-    const close = openPerpsSurface();
+    cleanups.push(openPerpsSurface());
     expect(shouldRunPerpsStreams()).toBe(true);
-
-    close();
-    release();
-    setPerpsStreamPrewarmForeground(true);
   });
 
   it('stops a prewarm when the session ends', () => {
