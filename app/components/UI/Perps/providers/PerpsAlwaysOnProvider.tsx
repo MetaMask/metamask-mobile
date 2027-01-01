@@ -36,6 +36,7 @@ import { useShouldRunPerpsStreams } from '../hooks/usePerpsSurface';
 import {
   hasOpenedPerpsSurface,
   setPerpsStreamPrewarmAllowed,
+  setPerpsStreamPrewarmForeground,
   shouldRunPerpsStreams,
   startPerpsSurfaceSession,
   subscribeToPerpsSurface,
@@ -237,7 +238,6 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
     let isActive = true;
     let hasStartedStreams = false;
     let hasSeenSurface = false;
-    let hasReleasedStreams = false;
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     let lastAppState = AppState.currentState;
     let lifecycleQueue: Promise<void> = Promise.resolve();
@@ -559,17 +559,16 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
     // has been shown, the effect cleanup owns the disconnect.
     const releaseStreams = () => {
       hasStartedStreams = false;
-      hasReleasedStreams = true;
+      didDisconnectThisCycle = false;
       if (reconnectTimer) {
         clearTimeout(reconnectTimer);
         reconnectTimer = undefined;
       }
-      void PerpsConnectionManager.disconnect();
+      void PerpsConnectionManager.disconnect({ skipGracePeriod: true });
     };
     const syncStreams = () => {
       hasSeenSurface ||= hasOpenedPerpsSurface();
-      const canStart = hasOpenedPerpsSurface() || lastAppState !== 'background';
-      if (!hasStartedStreams && shouldRunPerpsStreams() && canStart) {
+      if (!hasStartedStreams && shouldRunPerpsStreams()) {
         startStreams();
       } else if (
         hasStartedStreams &&
@@ -579,21 +578,17 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
         releaseStreams();
       }
     };
+    setPerpsStreamPrewarmForeground(lastAppState !== 'background');
     syncStreams();
     const unsubscribeFromSurface = subscribeToPerpsSurface(syncStreams);
 
     const subscription = AppState.addEventListener('change', (nextState) => {
       const prevState = lastAppState;
       lastAppState = nextState;
-      if (!hasStartedStreams) {
-        // iOS drops a disconnect that was requested in the background.
-        if (hasReleasedStreams && nextState === 'active') {
-          void PerpsConnectionManager.disconnect();
-        }
-        // A prewarm that became possible in the background starts now.
-        if (nextState === 'active') {
-          syncStreams();
-        }
+      const hadStartedStreams = hasStartedStreams;
+      // Starts or releases a prewarm through syncStreams.
+      setPerpsStreamPrewarmForeground(nextState !== 'background');
+      if (!hadStartedStreams || !hasStartedStreams) {
         return;
       }
 

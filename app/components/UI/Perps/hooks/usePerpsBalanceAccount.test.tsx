@@ -25,9 +25,12 @@ jest.mock('./stream/usePerpsLiveAccount', () => ({
 }));
 
 let mockIsInitialized = false;
+let mockIsSelectedProvider = true;
 jest.mock('../services/PerpsConnectionManager', () => ({
   PerpsConnectionManager: {
     getConnectionState: () => ({ isInitialized: mockIsInitialized }),
+    isSelectedMarketContextReady: () =>
+      mockIsInitialized && mockIsSelectedProvider,
   },
 }));
 
@@ -74,6 +77,7 @@ describe('usePerpsBalanceAccount', () => {
     provider = 'hyperliquid';
     mockLastFreshDeliveryAt = null;
     mockIsInitialized = false;
+    mockIsSelectedProvider = true;
     jest.mocked(useSelector).mockImplementation((selector) => {
       if (selector === selectPerpsSelectedAccountAddress) return '0xabc';
       if (selector === selectPerpsNetwork) return 'mainnet';
@@ -266,6 +270,29 @@ describe('usePerpsBalanceAccount', () => {
     rerender({});
 
     await waitFor(() => expect(mockGetAccountState).toHaveBeenCalledTimes(2));
+  });
+
+  it('rejects a read answered by the provider of the previous mode', async () => {
+    provider = 'lighter';
+    mockIsInitialized = true;
+    mockIsSelectedProvider = false;
+
+    const { result } = renderBalance();
+
+    await waitFor(() => expect(result.current.hasError).toBe(true));
+    expect(result.current.account).toBeNull();
+  });
+
+  it('rejects a read when the provider is torn down for a switch', async () => {
+    mockIsInitialized = true;
+    mockGetAccountState.mockImplementation(async () => {
+      mockIsInitialized = false;
+      return accountWith('42');
+    });
+
+    const { result } = renderBalance();
+
+    await waitFor(() => expect(result.current.hasError).toBe(true));
   });
 
   it('reports a failed read instead of loading forever', async () => {

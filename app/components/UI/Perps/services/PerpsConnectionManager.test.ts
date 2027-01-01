@@ -237,6 +237,7 @@ const resetManager = (manager: unknown) => {
     gracePeriodTimer: number | null;
     hasPreloaded: boolean;
     isPreloading: boolean;
+    shouldSkipGracePeriod: boolean;
     prewarmCleanups: (() => void)[];
     netInfoUnsubscribe: (() => void) | null;
     wasOffline: boolean;
@@ -292,6 +293,7 @@ const resetManager = (manager: unknown) => {
   m.gracePeriodTimer = null;
   m.hasPreloaded = false;
   m.isPreloading = false;
+  m.shouldSkipGracePeriod = false;
 };
 
 describe('PerpsConnectionManager', () => {
@@ -1012,6 +1014,98 @@ describe('PerpsConnectionManager', () => {
       await ensuring;
 
       expect(mockPerpsController.init).not.toHaveBeenCalled();
+    });
+
+    describe('without a grace period', () => {
+      const deferNext = (mock: jest.MockedFunction<() => Promise<void>>) => {
+        let finish: () => void = () => undefined;
+        mock.mockReturnValueOnce(
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          }),
+        );
+        return () => finish();
+      };
+      it('disconnects at once, also from a running grace period', async () => {
+        await PerpsConnectionManager.connect();
+        await PerpsConnectionManager.disconnect();
+        expect(mockPerpsController.disconnect).not.toHaveBeenCalled();
+
+        await PerpsConnectionManager.disconnect({ skipGracePeriod: true });
+
+        expect(mockPerpsController.disconnect).toHaveBeenCalledTimes(1);
+        expect(PerpsConnectionManager.getConnectionState()).toMatchObject({
+          isConnected: false,
+          isInGracePeriod: false,
+        });
+      });
+
+      it('opens no data streams when released while connecting', async () => {
+        const finishInit = deferNext(mockPerpsController.init);
+        const connecting = PerpsConnectionManager.connect();
+
+        await PerpsConnectionManager.disconnect({ skipGracePeriod: true });
+        finishInit();
+        await connecting;
+
+        expect(mockStreamManagerInstance.prices.prewarm).not.toHaveBeenCalled();
+        expect(mockPerpsController.disconnect).toHaveBeenCalledTimes(1);
+      });
+
+      it('reconnects when resumed while the released connect closes', async () => {
+        const finishInit = deferNext(mockPerpsController.init);
+        const first = PerpsConnectionManager.resumeFromForeground();
+        await PerpsConnectionManager.disconnect({ skipGracePeriod: true });
+        const finishDisconnect = deferNext(mockPerpsController.disconnect);
+        finishInit();
+        await first;
+
+        const second = PerpsConnectionManager.resumeFromForeground();
+        finishDisconnect();
+        await second;
+
+        expect(mockPerpsController.init).toHaveBeenCalledTimes(2);
+        expect(PerpsConnectionManager.getConnectionState().isConnected).toBe(
+          true,
+        );
+      });
+
+      it('stays closed when released again before the old connection closed', async () => {
+        await PerpsConnectionManager.connect();
+        mockPerpsController.init.mockClear();
+        const finishDisconnect = deferNext(mockPerpsController.disconnect);
+        const closing = PerpsConnectionManager.disconnect({
+          skipGracePeriod: true,
+        });
+
+        const reopening = PerpsConnectionManager.resumeFromForeground();
+        await PerpsConnectionManager.disconnect({ skipGracePeriod: true });
+        finishDisconnect();
+        await Promise.all([closing, reopening]);
+
+        expect(mockPerpsController.init).not.toHaveBeenCalled();
+      });
+
+      it('holds one reference after repeated reopens during the close', async () => {
+        await PerpsConnectionManager.connect();
+        const finishDisconnect = deferNext(mockPerpsController.disconnect);
+        const closing = PerpsConnectionManager.disconnect({
+          skipGracePeriod: true,
+        });
+
+        const second = PerpsConnectionManager.resumeFromForeground();
+        await PerpsConnectionManager.disconnect({ skipGracePeriod: true });
+        const third = PerpsConnectionManager.resumeFromForeground();
+        finishDisconnect();
+        await Promise.all([closing, second, third]);
+
+        expect(PerpsConnectionManager.getConnectionState().isConnected).toBe(
+          true,
+        );
+        mockPerpsController.disconnect.mockClear();
+        await PerpsConnectionManager.disconnect({ skipGracePeriod: true });
+        expect(mockPerpsController.disconnect).toHaveBeenCalledTimes(1);
+      });
     });
 
     it('honors a disconnect requested during an account switch reconnect', async () => {
@@ -2430,18 +2524,6 @@ describe('PerpsConnectionManager', () => {
       expect(
         mockStreamManagerInstance.marketData.clearCache,
       ).not.toHaveBeenCalled();
-    });
-
-    it('replaces a backgrounded timer when asked to disconnect again while active', async () => {
-      armGracePeriodWhileAppIs('background');
-      AppState.currentState = 'active';
-
-      await PerpsConnectionManager.disconnect();
-      jest.advanceTimersByTime(PERPS_CONSTANTS.ConnectionGracePeriodMs);
-      await Promise.resolve();
-      await Promise.resolve();
-
-      expect(mockPerpsController.disconnect).toHaveBeenCalledTimes(1);
     });
 
     it('still disconnects when the grace period was armed while the app is active', async () => {

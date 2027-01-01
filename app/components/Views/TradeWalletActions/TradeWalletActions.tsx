@@ -84,6 +84,7 @@ import {
 import { selectPerpsEnabledFlag } from '../../UI/Perps';
 import { selectPerpsProModeEnabledFlag } from '../../UI/Perps/selectors/featureFlags';
 import { usePerpsStreamPrewarm } from '../../UI/Perps/hooks/usePerpsSurface';
+import { expectPerpsSurface } from '../../UI/Perps/services/PerpsSurfaceActivation';
 import { usePerpsHeaderEntryNavigation } from '../../UI/Perps/hooks/usePerpsHeaderEntryNavigation';
 import { toPerpsNavigatorScreenParams } from '../../UI/Perps/utils/perpsModeSwitch';
 import { openPerpsModeSelection } from '../../UI/Perps/utils/openPerpsModeSelection';
@@ -404,6 +405,7 @@ function TradeWalletActions() {
   }, [goToSwapsBase, handleNavigateBack]);
 
   const onPerps = useCallback(() => {
+    expectPerpsSurface();
     postCallback.current = async () => {
       if (isPerpsProModeEnabled) {
         const hasCompletedModeSelection =

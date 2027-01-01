@@ -11,11 +11,12 @@ let hasOpened = false;
 let prewarmHolderCount = 0;
 let isPrewarming = false;
 let isPrewarmAllowed = true;
-let prewarmReleaseTimer: ReturnType<typeof setTimeout> | undefined;
+let isInForeground = true;
+let navigationTimer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 
-/** Long enough for the picked Perps screen to mount after the holder closes. */
-const PREWARM_HANDOFF_MS = 5_000;
+/** Long enough for a picked Perps screen to mount on a slow device. */
+const NAVIGATION_HOLD_MS = 10_000;
 
 const notifyListeners = (): void => {
   listeners.forEach((listener) => listener());
@@ -29,9 +30,9 @@ const setHasOpened = (nextHasOpened: boolean): void => {
   notifyListeners();
 };
 
-const setIsPrewarming = (nextIsPrewarming: boolean): void => {
-  clearTimeout(prewarmReleaseTimer);
-  prewarmReleaseTimer = undefined;
+const syncIsPrewarming = (): void => {
+  const nextIsPrewarming =
+    prewarmHolderCount > 0 || navigationTimer !== undefined;
   if (isPrewarming === nextIsPrewarming) {
     return;
   }
@@ -39,11 +40,16 @@ const setIsPrewarming = (nextIsPrewarming: boolean): void => {
   notifyListeners();
 };
 
+const clearNavigationHold = (): void => {
+  clearTimeout(navigationTimer);
+  navigationTimer = undefined;
+};
+
 export const hasOpenedPerpsSurface = (): boolean => hasOpened;
 
 /** Whether the streams should run: a surface was opened or one is likely next. */
 export const shouldRunPerpsStreams = (): boolean =>
-  hasOpened || (isPrewarming && isPrewarmAllowed);
+  hasOpened || (isPrewarming && isPrewarmAllowed && isInForeground);
 
 /** Set by the wallet root, which already knows the device and network tiers. */
 export const setPerpsStreamPrewarmAllowed = (isAllowed: boolean): void => {
@@ -51,6 +57,17 @@ export const setPerpsStreamPrewarmAllowed = (isAllowed: boolean): void => {
     return;
   }
   isPrewarmAllowed = isAllowed;
+  notifyListeners();
+};
+
+/** Set by the wallet root. A prewarm never runs in the background. */
+export const setPerpsStreamPrewarmForeground = (
+  nextIsInForeground: boolean,
+): void => {
+  if (isInForeground === nextIsInForeground) {
+    return;
+  }
+  isInForeground = nextIsInForeground;
   notifyListeners();
 };
 
@@ -76,23 +93,33 @@ export const openPerpsSurface = (): (() => void) => {
 
 /**
  * Runs the streams ahead of a likely Perps visit. Unlike a surface this is not
- * one-way: they stop shortly after the last holder releases, unless a surface
- * opened in the meantime.
+ * one-way: they stop when the last holder releases, unless a surface opened or
+ * the user is on the way to one (`expectPerpsSurface`).
  *
  * @returns Cleanup to call when Perps is no longer the likely next step.
  */
 export const prewarmPerpsStreams = (): (() => void) => {
   prewarmHolderCount += 1;
-  setIsPrewarming(true);
+  syncIsPrewarming();
   return () => {
     prewarmHolderCount -= 1;
-    if (prewarmHolderCount === 0 && isPrewarming) {
-      prewarmReleaseTimer = setTimeout(
-        () => setIsPrewarming(false),
-        PREWARM_HANDOFF_MS,
-      );
-    }
+    syncIsPrewarming();
   };
+};
+
+/**
+ * Keeps a running prewarm while the app navigates to Perps, so it survives the
+ * gap between its holder closing and the Perps screen mounting.
+ */
+export const expectPerpsSurface = (): void => {
+  if (!isPrewarming) {
+    return;
+  }
+  clearNavigationHold();
+  navigationTimer = setTimeout(() => {
+    navigationTimer = undefined;
+    syncIsPrewarming();
+  }, NAVIGATION_HOLD_MS);
 };
 
 /**
@@ -105,9 +132,14 @@ export const prewarmPerpsStreams = (): (() => void) => {
  */
 export const startPerpsSurfaceSession = (): (() => void) => {
   setHasOpened(mountedSurfaceCount > 0);
-  setIsPrewarming(prewarmHolderCount > 0);
+  clearNavigationHold();
+  syncIsPrewarming();
   return () => {
     setHasOpened(false);
-    setIsPrewarming(false);
+    clearNavigationHold();
+    if (isPrewarming) {
+      isPrewarming = false;
+      notifyListeners();
+    }
   };
 };

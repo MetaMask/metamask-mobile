@@ -1260,13 +1260,29 @@ describe('TradeWalletActions', () => {
       );
       expect(shouldRunPerpsStreams()).toBe(prewarms);
 
-      jest.useFakeTimers();
       unmount();
-      jest.advanceTimersByTime(5_000);
-      jest.useRealTimers();
       expect(shouldRunPerpsStreams()).toBe(false);
     },
   );
+
+  it('keeps the Perps streams running after Perps is picked', () => {
+    jest.mocked(selectPerpsEnabledFlag).mockReturnValue(true);
+    jest.mocked(selectCanSignTransactions).mockReturnValue(true);
+    const endSession = startPerpsSurfaceSession();
+    const { getByTestId, unmount } = renderScreen(
+      TradeWalletActions,
+      { name: 'TradeWalletActions' },
+      { state: mockInitialState },
+    );
+
+    fireEvent.press(
+      getByTestId(WalletActionsBottomSheetSelectorsIDs.PERPS_BUTTON),
+    );
+    unmount();
+
+    expect(shouldRunPerpsStreams()).toBe(true);
+    endSession();
+  });
 
   it('does not render Lite or Pro tags on the Perps row', () => {
     (

@@ -133,7 +133,9 @@ class PerpsConnectionManagerClass {
   private previousHip3Version: number = 0;
   private gracePeriodTimer: number | null = null;
   private isInGracePeriod = false;
-  private isGracePeriodInert = false;
+  // The last holder asked for a teardown without the grace period.
+  private shouldSkipGracePeriod = false;
+  private releaseCount = 0;
   private pendingReconnectPromise: Promise<void> | null = null;
   private pendingReconnectRequest: PendingReconnectRequest | null = null;
   private connectionTimeoutRef: ReturnType<typeof setTimeout> | null = null;
@@ -812,6 +814,7 @@ class PerpsConnectionManagerClass {
 
     // Wallet-root always-on owns a single logical reference.
     this.connectionRefCount = Math.max(this.connectionRefCount, 1);
+    this.shouldSkipGracePeriod = false;
 
     // If the existing connection is healthy, keep it instead of forcing a reconnect.
     if (this.isConnected && this.isInitialized) {
@@ -838,16 +841,16 @@ class PerpsConnectionManagerClass {
           );
         }
       }
+      // Released during the pings: the disconnect owns the socket now.
+      if (this.connectionRefCount <= 0) {
+        return;
+      }
       if (connectionHealthy) {
         if (!suppressError) {
           this.clearError();
         }
         this.resubscribeActiveStreamChannels();
         markPerpsLoadingSessionConnectionValidated();
-        return;
-      }
-      // Released during the pings: leave the socket to the grace period.
-      if (this.connectionRefCount <= 0) {
         return;
       }
     }
@@ -871,7 +874,6 @@ class PerpsConnectionManagerClass {
       `PerpsConnectionManager: Starting grace period for ${PERPS_CONSTANTS.ConnectionGracePeriodMs}ms`,
     );
     this.isInGracePeriod = true;
-    this.isGracePeriodInert = false;
 
     if (Device.isIos()) {
       // iOS: Start background timer, schedule with setTimeout, then stop immediately
@@ -910,7 +912,6 @@ class PerpsConnectionManagerClass {
       // is deliberate: distinguishing it would need an elapsed-time threshold,
       // which is exactly what left a 20-25s blind band in an earlier revision.
       const armedWhileBackgrounded = AppState.currentState !== 'active';
-      this.isGracePeriodInert = armedWhileBackgrounded;
       BackgroundTimer.start();
       this.gracePeriodTimer = setTimeout(() => {
         if (armedWhileBackgrounded) {
@@ -966,9 +967,14 @@ class PerpsConnectionManagerClass {
    * Perform the actual disconnection after grace period expires.
    * @param options.force - Bypass refCount guard (used by ensureConnected).
    * @param options.preserveCaches - Skip clearing stream caches (used by soft foreground resume).
+   * @param options.isAfterFailedConnect - Close the controller although no connection is up.
    */
   private async performActualDisconnection(
-    options: { force?: boolean; preserveCaches?: boolean } = {},
+    options: {
+      force?: boolean;
+      preserveCaches?: boolean;
+      isAfterFailedConnect?: boolean;
+    } = {},
   ): Promise<void> {
     DevLogger.log(
       `PerpsConnectionManager: Grace period expired, performing disconnection (refCount: ${this.connectionRefCount})`,
@@ -980,7 +986,11 @@ class PerpsConnectionManagerClass {
 
     // Only disconnect if we still have no references (unless forced)
     if (options.force || this.connectionRefCount <= 0) {
-      if (this.isConnected || this.isInitialized) {
+      if (
+        this.isConnected ||
+        this.isInitialized ||
+        options.isAfterFailedConnect
+      ) {
         // Track that we're disconnecting
         this.isDisconnecting = true;
 
@@ -1115,6 +1125,16 @@ class PerpsConnectionManagerClass {
       this.cancelGracePeriod();
     }
 
+    // Set up monitoring when first entering Perps (refCount 0 -> 1)
+    if (this.connectionRefCount === 0) {
+      this.setupStateMonitoring();
+    }
+
+    // Take the reference before any wait or early return, so a disconnect
+    // requested in the meantime releases it.
+    this.connectionRefCount++;
+    this.shouldSkipGracePeriod = false;
+
     // Wait if we're still disconnecting
     if (this.isDisconnecting && this.disconnectPromise) {
       DevLogger.log(
@@ -1124,14 +1144,6 @@ class PerpsConnectionManagerClass {
       // Add small delay to ensure cleanup is complete
       await wait(PERPS_CONSTANTS.ReconnectionCleanupDelayMs);
     }
-
-    // Set up monitoring when first entering Perps (refCount 0 -> 1)
-    if (this.connectionRefCount === 0) {
-      this.setupStateMonitoring();
-    }
-
-    // Increment refCount BEFORE any early returns to prevent reference count mismatch
-    this.connectionRefCount++;
 
     // Wait if we're already reconnecting
     if (this.pendingReconnectPromise) {
@@ -1144,6 +1156,10 @@ class PerpsConnectionManagerClass {
         this.clearError();
         return Promise.resolve();
       }
+    }
+    // Released during a wait above.
+    if (this.connectionRefCount <= 0) {
+      return;
     }
     DevLogger.log(
       `PerpsConnectionManager: Connection requested (refCount: ${this.connectionRefCount}, isConnected: ${this.isConnected}, isInitialized: ${this.isInitialized})`,
@@ -1275,7 +1291,9 @@ class PerpsConnectionManagerClass {
         // Stage 3: Pre-load positions and orders subscriptions to populate cache
         const preloadStart = performance.now();
         const preloadedUserContextKey = this.getSelectedUserContextKey();
-        await this.preloadSubscriptions();
+        if (!this.shouldSkipGracePeriod) {
+          await this.preloadSubscriptions();
+        }
         if (initializationGeneration !== this.initializationGeneration) return;
         if (
           this.isInitialized &&
@@ -1350,8 +1368,10 @@ class PerpsConnectionManagerClass {
           this.initializationTraceId = null;
         }
         if (this.initPromise === initPromise) {
-          await this.disconnectIfUnreferenced();
           this.initPromise = null;
+          // Not awaited: a caller that returns meanwhile must start a new
+          // connect, not join this finished one.
+          void this.disconnectIfUnreferenced();
         }
       }
     })();
@@ -1441,8 +1461,8 @@ class PerpsConnectionManagerClass {
       await reconnectPromise;
     } finally {
       if (this.pendingReconnectPromise === reconnectPromise) {
-        await this.disconnectIfUnreferenced();
         this.pendingReconnectPromise = null;
+        void this.disconnectIfUnreferenced();
       }
     }
   }
@@ -1716,7 +1736,9 @@ class PerpsConnectionManagerClass {
       // Stage 4: Pre-load subscriptions again with new account
       const preloadStart = performance.now();
       const preloadedUserContextKey = this.getSelectedUserContextKey();
-      await this.preloadSubscriptions();
+      if (!this.shouldSkipGracePeriod) {
+        await this.preloadSubscriptions();
+      }
       if (
         this.isInitialized &&
         preloadedUserContextKey === this.getSelectedUserContextKey()
@@ -1855,10 +1877,10 @@ class PerpsConnectionManagerClass {
         this.advanceConnectionGeneration();
         this.setInitializedMarketContextKey(null);
       }
-      const hadReference = this.connectionRefCount > 0;
+      const releaseCount = this.releaseCount;
       await this.performActualDisconnection({ force: true, preserveCaches });
       // Released during the teardown: there is nobody left to reconnect for.
-      if (hadReference && this.connectionRefCount <= 0) {
+      if (this.connectionRefCount <= 0 && this.releaseCount !== releaseCount) {
         return;
       }
     }
@@ -1879,7 +1901,7 @@ class PerpsConnectionManagerClass {
     // clearing during disconnect. Rebind active channel handles after the
     // controller comes back so subscribers do not keep stale WebSocket
     // unsubscribe references from the pre-reconnect provider.
-    if (preserveCaches) {
+    if (preserveCaches && this.connectionRefCount > 0) {
       this.resubscribeActiveStreamChannels(false);
     }
   }
@@ -1892,18 +1914,31 @@ class PerpsConnectionManagerClass {
     if (this.connectionRefCount > 0) {
       return;
     }
-    if (!this.isConnected) {
-      // It failed or timed out, and no retry will clean up the controller. A
-      // late init can have marked it ready again after the timeout.
-      this.isInitialized = false;
-      await Engine.context.PerpsController.disconnect().catch(() => undefined);
-    } else if (!this.isInGracePeriod) {
-      this.scheduleGracePeriodDisconnection();
+    if (this.isConnected && !this.shouldSkipGracePeriod) {
+      if (!this.isInGracePeriod) {
+        this.scheduleGracePeriodDisconnection();
+      }
+      return;
     }
+    // Nobody retries a failed connect that was released, so close it here too.
+    this.cancelGracePeriod();
+    await this.performActualDisconnection({
+      isAfterFailedConnect: !this.isConnected,
+    });
   }
 
-  async disconnect(): Promise<void> {
+  /**
+   * Releases one reference. The last release disconnects after the grace period.
+   *
+   * @param options - Release options.
+   * @param options.skipGracePeriod - Disconnect at once, for streams no screen
+   * has used.
+   */
+  async disconnect({
+    skipGracePeriod = false,
+  }: { skipGracePeriod?: boolean } = {}): Promise<void> {
     this.connectionRefCount--;
+    this.releaseCount++;
     DevLogger.log(
       `PerpsConnectionManager: Disconnection requested (refCount: ${this.connectionRefCount})`,
     );
@@ -1912,11 +1947,18 @@ class PerpsConnectionManagerClass {
     if (this.connectionRefCount <= 0) {
       this.connectionRefCount = 0; // Ensure it doesn't go negative
 
-      // If we're already in grace period, no need to restart it, unless its
-      // timer was armed in the iOS background and will not disconnect.
-      const canReplaceInertTimer =
-        this.isGracePeriodInert && AppState.currentState === 'active';
-      if (this.isInGracePeriod && !canReplaceInertTimer) {
+      if (skipGracePeriod) {
+        this.shouldSkipGracePeriod = true;
+        const isSettling = this.initPromise ?? this.pendingReconnectPromise;
+        // A running connect disconnects by itself when it settles.
+        if (!isSettling && (this.isConnected || this.isInitialized)) {
+          await this.disconnectIfUnreferenced();
+        }
+        return;
+      }
+
+      // If we're already in grace period, no need to restart it
+      if (this.isInGracePeriod) {
         DevLogger.log(
           'PerpsConnectionManager: Already in grace period, keeping existing timer',
         );
@@ -2114,6 +2156,14 @@ class PerpsConnectionManagerClass {
 
   getInitializedUserContextKey(): string | null {
     return this.initializedUserContextKey;
+  }
+
+  /** Whether the initialized provider is the selected one, not a previous one. */
+  isSelectedMarketContextReady(): boolean {
+    return (
+      this.isInitialized &&
+      this.initializedMarketContextKey === this.getSelectedMarketContextKey()
+    );
   }
 
   isSelectedUserContextReady(): boolean {

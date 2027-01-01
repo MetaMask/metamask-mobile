@@ -71,16 +71,25 @@ export function usePerpsBalanceAccount({
     queryFn: async () => {
       const requestedAt = Date.now();
       // A prewarm may have initialized the configured provider already.
-      const { isInitialized } = PerpsConnectionManager.getConnectionState();
+      const isFromConfiguredProvider =
+        PerpsConnectionManager.isSelectedMarketContextReady();
       const account = await Engine.context.PerpsController.getAccountState({
         standalone: true,
         userAddress: address,
       });
-      return {
-        account,
-        requestedAt,
-        isFromConfiguredProvider: isInitialized,
-      };
+      // The provider mode changed around this read, so the previous provider may
+      // have answered it. Fail it, and let the query read again.
+      const { isInitialized } = PerpsConnectionManager.getConnectionState();
+      const isStillConfigured =
+        PerpsConnectionManager.isSelectedMarketContextReady();
+      if (
+        (isInitialized && !isStillConfigured) ||
+        (isFromConfiguredProvider && !isStillConfigured) ||
+        (account?.aggregate && provider !== 'aggregated')
+      ) {
+        throw new Error('Perps provider changed during the balance read');
+      }
+      return { account, requestedAt, isFromConfiguredProvider };
     },
     enabled: enabled && !hasOpenedSurface && Boolean(address),
     staleTime: CLOSED_STREAM_BALANCE_STALE_MS,

@@ -1,7 +1,9 @@
 import {
+  expectPerpsSurface,
   hasOpenedPerpsSurface,
   openPerpsSurface,
   prewarmPerpsStreams,
+  setPerpsStreamPrewarmForeground,
   shouldRunPerpsStreams,
   startPerpsSurfaceSession,
   subscribeToPerpsSurface,
@@ -28,21 +30,48 @@ describe('PerpsSurfaceActivation', () => {
   });
 
   it('prewarms without counting as an opened surface', () => {
-    jest.useFakeTimers();
     const release = prewarmPerpsStreams();
+    const releaseSecond = prewarmPerpsStreams();
     expect(shouldRunPerpsStreams()).toBe(true);
     expect(hasOpenedPerpsSurface()).toBe(false);
 
     release();
-    const releaseSecond = prewarmPerpsStreams();
-    jest.advanceTimersByTime(60_000);
     expect(shouldRunPerpsStreams()).toBe(true);
 
     releaseSecond();
+    expect(shouldRunPerpsStreams()).toBe(false);
+  });
+
+  it('keeps a prewarm for a while when Perps was picked', () => {
+    jest.useFakeTimers();
+    const release = prewarmPerpsStreams();
+    expectPerpsSurface();
+    release();
+    jest.advanceTimersByTime(9_999);
     expect(shouldRunPerpsStreams()).toBe(true);
-    jest.advanceTimersByTime(5_000);
+
+    jest.advanceTimersByTime(1);
     expect(shouldRunPerpsStreams()).toBe(false);
     jest.useRealTimers();
+  });
+
+  it('does not start streams when Perps is picked without a prewarm', () => {
+    expectPerpsSurface();
+
+    expect(shouldRunPerpsStreams()).toBe(false);
+  });
+
+  it('pauses a prewarm, but not an opened surface, in the background', () => {
+    const release = prewarmPerpsStreams();
+    setPerpsStreamPrewarmForeground(false);
+    expect(shouldRunPerpsStreams()).toBe(false);
+
+    const close = openPerpsSurface();
+    expect(shouldRunPerpsStreams()).toBe(true);
+
+    close();
+    release();
+    setPerpsStreamPrewarmForeground(true);
   });
 
   it('stops a prewarm when the session ends', () => {
