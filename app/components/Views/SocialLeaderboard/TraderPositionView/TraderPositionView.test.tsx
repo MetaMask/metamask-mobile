@@ -976,6 +976,22 @@ describe('TraderPositionView', () => {
       ).toBeOnTheScreen();
     });
 
+    it('shows the live chart only while Perps is enabled', () => {
+      const { unmount } = renderWithProvider(<TraderPositionView />, {
+        state: mockState,
+      });
+      expect(screen.getByTestId('trader-advanced-chart')).toBeOnTheScreen();
+      unmount();
+
+      mockSelectPerpsEnabledFlag.mockReturnValue(false);
+      renderWithProvider(<TraderPositionView />, { state: mockState });
+
+      expect(screen.queryByTestId('trader-advanced-chart')).toBeNull();
+      expect(
+        screen.getByTestId(TraderPositionViewSelectorsIDs.TOKEN_INFO_ROW),
+      ).toBeOnTheScreen();
+    });
+
     it('hides Trade for a flagged perp position and keeps the history view', () => {
       mockRouteParams.position = {
         ...makeDefaultPosition(),

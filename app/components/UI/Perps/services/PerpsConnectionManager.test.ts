@@ -2422,6 +2422,23 @@ describe('PerpsConnectionManager', () => {
       expect(mockPerpsController.init).not.toHaveBeenCalled();
     });
 
+    it('does not connect after the teardown when the waiting owner let go', async () => {
+      await PerpsConnectionManager.connect();
+      const teardown = deferred();
+      mockPerpsController.disconnect.mockReturnValueOnce(teardown.promise);
+      mockPerpsController.init.mockClear();
+      const disabled = PerpsConnectionManager.disable();
+      PerpsConnectionManager.enable();
+      const resumed = PerpsConnectionManager.resumeFromForeground();
+
+      await PerpsConnectionManager.disconnect();
+      teardown.resolve();
+      await Promise.all([disabled, resumed]);
+
+      expect(mockPerpsController.init).not.toHaveBeenCalled();
+      expect(PerpsConnectionManager.isFullyDisconnected()).toBe(true);
+    });
+
     it('connects after the teardown when Perps is enabled again while it runs', async () => {
       await PerpsConnectionManager.connect();
       const teardown = deferred();

@@ -122,6 +122,8 @@ class PerpsConnectionManagerClass {
   /** Lets work that was waiting notice Perps was turned off, even if it is back on. */
   private disableCount = 0;
   private disablePromise: Promise<void> | null = null;
+  /** Lets a resume still waiting for `disablePromise` notice its owner let go. */
+  private releaseCount = 0;
   private initPromise: Promise<void> | null = null;
   private initializationGeneration = 0;
   private initializationTraceId: string | null = null;
@@ -812,9 +814,10 @@ class PerpsConnectionManagerClass {
       options?.source ?? PERPS_CONNECTION_SOURCE.WALLET_ROOT_FOREGROUND;
     const suppressError = this.shouldSuppressConnectionError(options);
 
+    const { releaseCount } = this;
     if (
       (this.isPerpsDisabled || this.disablePromise) &&
-      !(await this.waitUntilEnabled())
+      (!(await this.waitUntilEnabled()) || this.releaseCount !== releaseCount)
     ) {
       return;
     }
@@ -1995,6 +1998,11 @@ class PerpsConnectionManagerClass {
     }
   }
 
+  /** The `disable()` still closing the connection, if any. */
+  getPendingDisable(): Promise<void> | null {
+    return this.disablePromise;
+  }
+
   /** Waits for a running `disable()` to finish. Resolves to false while Perps is off. */
   private async waitUntilEnabled(): Promise<boolean> {
     if (!this.isPerpsDisabled) {
@@ -2016,6 +2024,7 @@ class PerpsConnectionManagerClass {
     // Only start grace period when all references are gone
     if (this.connectionRefCount <= 0) {
       this.connectionRefCount = 0; // Ensure it doesn't go negative
+      this.releaseCount += 1;
 
       // If we're already in grace period, no need to restart it
       if (this.isInGracePeriod) {

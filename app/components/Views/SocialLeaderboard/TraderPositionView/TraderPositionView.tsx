@@ -529,6 +529,8 @@ const TraderPositionView = () => {
   });
 
   const isPerp = displayPosition ? isPerpPosition(displayPosition) : false;
+  // The perp chart streams live candles, which would never load with Perps off.
+  const isPerpDisabled = isPerp && !isPerpsTradingEnabled;
   const [isAdvancedChartActive, setIsAdvancedChartActive] = useState(true);
 
   useEffect(() => {
@@ -747,6 +749,12 @@ const TraderPositionView = () => {
   // the first section (see computeSectionStartOffsets).
   const chartBlockHeightSv = useSharedValue(INITIAL_CHART_BLOCK_HEIGHT);
   const listHeaderHeightSv = useSharedValue(0);
+  useEffect(() => {
+    if (isPerpDisabled) {
+      // No chart to pin, so no floating day header below it either.
+      chartBlockHeightSv.value = 0;
+    }
+  }, [chartBlockHeightSv, isPerpDisabled]);
   const sectionOffsetsSv = useSharedValue<number[]>([]);
 
   // Geometry arrives only when the sections / measured heights change (never per
@@ -863,7 +871,7 @@ const TraderPositionView = () => {
   // Flagged positions stay on the history screen with Buy and Trade hidden. So
   // do perps while the Perps kill switch is off.
   let copyTradeAction: ReactNode;
-  if (isFlaggedPosition || (isPerp && !isPerpsTradingEnabled)) {
+  if (isFlaggedPosition || isPerpDisabled) {
     copyTradeAction = null;
   } else if (isPerp && displayPosition) {
     copyTradeAction = (
@@ -908,7 +916,11 @@ const TraderPositionView = () => {
           traderImageUrl={traderImageUrl}
           traderAddress={traderAddress}
           traderProfileId={authorProfileId}
-          onTradePress={chartAssetId || isPerp ? handleTradePress : undefined}
+          onTradePress={
+            chartAssetId || (isPerp && !isPerpDisabled)
+              ? handleTradePress
+              : undefined
+          }
           emphasizedTradeId={emphasizedTradeId}
           onScroll={onScroll}
           onSectionGeometryChange={handleSectionGeometryChange}
@@ -936,7 +948,9 @@ const TraderPositionView = () => {
               </View>
               {/* Reserves the pinned chart overlay's footprint so the PnL
                   card and trades begin below the chart at rest. */}
-              <View style={{ height: chartBlockHeight }} />
+              {isPerpDisabled ? null : (
+                <View style={{ height: chartBlockHeight }} />
+              )}
               <TraderPositionPnLCard
                 isClosed={isClosed}
                 positionValue={positionValue}
@@ -968,67 +982,69 @@ const TraderPositionView = () => {
             pinnedChartStyle,
           ]}
         >
-          <View
-            onLayout={handleChartBlockLayout}
-            pointerEvents="box-none"
-            style={tw.style('bg-default')}
-          >
-            <TraderPositionChartSection
-              historicalPrices={historicalPrices}
-              priceDiff={priceDiff}
-              isPricesLoading={isPricesLoading}
-              onChartIndexChange={handleChartIndexChange}
-              trades={allTrades}
-              assetId={chartAssetId}
-              isPerp={isPerp}
-              perpSymbol={displayPosition?.tokenSymbol}
-              selectedCandlePeriod={selectedCandlePeriod}
-              chartType={chartType}
-              activeTimePeriod={activeTimePeriod}
-              shouldAutoRequestTimePeriod={isTimePeriodAutoSelected}
-              onScrubPercentChange={setScrubPercent}
-              focusRequest={focusRequest}
-              onRequestTimePeriod={handleRequestFocusTimePeriod}
-              onRequestCandlePeriod={handleRequestFocusCandlePeriod}
-              onPerpMetricsChange={setPerpMetrics}
-              onTradeMarkerPress={
-                chartAssetId || isPerp ? handleMarkerPress : undefined
-              }
-              onSupportsChartTypeChange={setIsAdvancedChartActive}
-            />
-            <Box
-              flexDirection={BoxFlexDirection.Row}
-              alignItems={BoxAlignItems.Center}
-              className="pr-4"
+          {isPerpDisabled ? null : (
+            <View
+              onLayout={handleChartBlockLayout}
+              pointerEvents="box-none"
+              style={tw.style('bg-default')}
             >
-              <Box className="min-w-0 flex-1">
-                {isPerp ? (
-                  <CandlePeriodSelector
-                    selectedPeriod={selectedCandlePeriod}
-                    onPeriodChange={setSelectedCandlePeriod}
-                    onMorePress={() => setIsMoreCandlePeriodsVisible(true)}
-                    className="px-4 py-3"
-                  />
-                ) : (
-                  <TraderTimePeriodSelector
-                    timePeriods={timePeriods}
-                    activeTimePeriod={activeTimePeriod}
-                    onSelectPeriod={setActiveTimePeriod}
-                  />
-                )}
-              </Box>
-              {/* Chart-type toggle only applies while AdvancedChart is
+              <TraderPositionChartSection
+                historicalPrices={historicalPrices}
+                priceDiff={priceDiff}
+                isPricesLoading={isPricesLoading}
+                onChartIndexChange={handleChartIndexChange}
+                trades={allTrades}
+                assetId={chartAssetId}
+                isPerp={isPerp}
+                perpSymbol={displayPosition?.tokenSymbol}
+                selectedCandlePeriod={selectedCandlePeriod}
+                chartType={chartType}
+                activeTimePeriod={activeTimePeriod}
+                shouldAutoRequestTimePeriod={isTimePeriodAutoSelected}
+                onScrubPercentChange={setScrubPercent}
+                focusRequest={focusRequest}
+                onRequestTimePeriod={handleRequestFocusTimePeriod}
+                onRequestCandlePeriod={handleRequestFocusCandlePeriod}
+                onPerpMetricsChange={setPerpMetrics}
+                onTradeMarkerPress={
+                  chartAssetId || isPerp ? handleMarkerPress : undefined
+                }
+                onSupportsChartTypeChange={setIsAdvancedChartActive}
+              />
+              <Box
+                flexDirection={BoxFlexDirection.Row}
+                alignItems={BoxAlignItems.Center}
+                className="pr-4"
+              >
+                <Box className="min-w-0 flex-1">
+                  {isPerp ? (
+                    <CandlePeriodSelector
+                      selectedPeriod={selectedCandlePeriod}
+                      onPeriodChange={setSelectedCandlePeriod}
+                      onMorePress={() => setIsMoreCandlePeriodsVisible(true)}
+                      className="px-4 py-3"
+                    />
+                  ) : (
+                    <TraderTimePeriodSelector
+                      timePeriods={timePeriods}
+                      activeTimePeriod={activeTimePeriod}
+                      onSelectPeriod={setActiveTimePeriod}
+                    />
+                  )}
+                </Box>
+                {/* Chart-type toggle only applies while AdvancedChart is
                   the active surface (it honors chartType). Hide it on
                   unsupported spot and whenever either advanced chart
                   falls back to the price-only TraderPriceChart. */}
-              {(chartAssetId || isPerp) && isAdvancedChartActive && (
-                <ChartTypeToggle
-                  chartType={chartType}
-                  onChartTypeSelect={setChartType}
-                />
-              )}
-            </Box>
-          </View>
+                {(chartAssetId || isPerp) && isAdvancedChartActive && (
+                  <ChartTypeToggle
+                    chartType={chartType}
+                    onChartTypeSelect={setChartType}
+                  />
+                )}
+              </Box>
+            </View>
+          )}
 
           {stickyTopDayLabel ? (
             <View pointerEvents="none">
@@ -1128,7 +1144,7 @@ const TraderPositionView = () => {
         <PerpsStreamProvider>
           {loadedPositionContent}
           <CandlePeriodBottomSheet
-            isVisible={isMoreCandlePeriodsVisible}
+            isVisible={isMoreCandlePeriodsVisible && !isPerpDisabled}
             onClose={() => setIsMoreCandlePeriodsVisible(false)}
             selectedPeriod={selectedCandlePeriod}
             selectedDuration={TimeDuration.YearToDate}

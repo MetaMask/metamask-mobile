@@ -339,6 +339,34 @@ describe('PerpsAlwaysOnProvider', () => {
     expect(mockStartMarketDataPreload).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    { isUnmounted: false, preloadCalls: 1 },
+    { isUnmounted: true, preloadCalls: 0 },
+  ])(
+    'starts $preloadCalls preloads after a pending close when unmounted is $isUnmounted',
+    async ({ isUnmounted, preloadCalls }) => {
+      let finishClose: () => void = () => undefined;
+      jest.mocked(PerpsConnectionManager.getPendingDisable).mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishClose = resolve;
+        }),
+      );
+      const { unmount } = render(
+        <PerpsAlwaysOnProvider>
+          <Text>child</Text>
+        </PerpsAlwaysOnProvider>,
+      );
+      expect(mockStartMarketDataPreload).not.toHaveBeenCalled();
+
+      if (isUnmounted) {
+        unmount();
+      }
+      await act(async () => finishClose());
+
+      expect(mockStartMarketDataPreload).toHaveBeenCalledTimes(preloadCalls);
+    },
+  );
+
   it('subscribes to max-distance events and unsubscribes on unmount', () => {
     const view = render(
       <PerpsAlwaysOnProvider>

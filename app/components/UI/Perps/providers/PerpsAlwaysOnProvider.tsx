@@ -197,9 +197,20 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
 
     // Keep the legacy preload lifecycle attached to the always-on provider so
     // it runs in both wallet tab and homepage-sections flows.
-    controller?.startMarketDataPreload?.();
-
     let isActive = true;
+    const startPreload = () => {
+      if (isActive) {
+        controller?.startMarketDataPreload?.();
+      }
+    };
+    // Closing the connection also stops the preload, so let a close finish first.
+    const pendingDisable = PerpsConnectionManager.getPendingDisable();
+    if (pendingDisable) {
+      void pendingDisable.then(startPreload);
+    } else {
+      startPreload();
+    }
+
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     let lastAppState = AppState.currentState;
     let lifecycleQueue: Promise<void> = Promise.resolve();
