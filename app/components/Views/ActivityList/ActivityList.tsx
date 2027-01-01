@@ -1081,7 +1081,9 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
       isPerpsEnabled &&
       perps.items.length > 0;
 
-    const renderEmptyList = () => (
+    // Elements, not inline components: a new component identity per render would
+    // remount the empty state and drop a press already in progress on its button.
+    const emptyList = (
       <View style={styles.emptyList}>
         <ActivityEmptyState
           typeFilter={typeFilter ?? ActivityTypeFilter.All}
@@ -1091,7 +1093,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
       </View>
     );
 
-    const renderInitialLoading = () => (
+    const initialLoading = (
       <View style={styles.emptyList}>
         <ActivityIndicator
           color={colors.icon.default}
@@ -1192,9 +1194,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
                         orders={limitOrders}
                         ListHeaderComponent={header}
                         ListEmptyComponent={
-                          isRelevantActivityLoading
-                            ? renderInitialLoading
-                            : renderEmptyList
+                          isRelevantActivityLoading ? initialLoading : emptyList
                         }
                         ListFooterComponent={
                           filledLimitOrders.isFetchingNextPage ? (
@@ -1227,9 +1227,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
                       getItemType={getGroupedItemType}
                       ListHeaderComponent={header}
                       ListEmptyComponent={
-                        isRelevantActivityLoading
-                          ? renderInitialLoading
-                          : renderEmptyList
+                        isRelevantActivityLoading ? initialLoading : emptyList
                       }
                       ListFooterComponent={footerComponent}
                       maintainVisibleContentPosition={{

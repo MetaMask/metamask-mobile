@@ -1688,6 +1688,19 @@ describe('ActivityList', () => {
     ).toBeNull();
   });
 
+  it('keeps the empty state mounted across re-renders so a press on its button is not lost', () => {
+    const { rerender } = render(
+      <ActivityList header={<></>} typeFilter={ActivityTypeFilter.Perps} />,
+    );
+    const emptyState = screen.getByTestId('activity-empty-state');
+
+    rerender(
+      <ActivityList header={<></>} typeFilter={ActivityTypeFilter.Perps} />,
+    );
+
+    expect(emptyState).toBeOnTheScreen();
+  });
+
   it('shows the Transactions empty state once EVM settles, even while Perps is still loading', () => {
     // Perps flag on and its source still loading...
     selectorValues.perpsEnabled = true;

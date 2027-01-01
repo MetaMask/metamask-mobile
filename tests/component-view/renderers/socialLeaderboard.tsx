@@ -257,11 +257,18 @@ export function bindReduxServiceToStore(store: unknown): () => void {
   } catch {
     previousStore = undefined;
   }
-  ReduxService.store = store as ReduxStore;
+  const boundStore = store as ReduxStore;
+  ReduxService.store = boundStore;
   return () => {
-    if (previousStore) {
-      ReduxService.store = previousStore;
-    }
+    // `ReduxService` cannot be unset, so with no previous store bind one that
+    // fails on read, as an unset service does. Leaving this test's store bound
+    // would leak its feature flags into later tests.
+    ReduxService.store = previousStore ?? {
+      ...boundStore,
+      getState: () => {
+        throw new Error('Redux store does not exist!');
+      },
+    };
   };
 }
 
