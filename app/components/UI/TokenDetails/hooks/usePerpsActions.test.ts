@@ -32,6 +32,7 @@ jest.mock('../../Perps/selectors/featureFlags', () => ({
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
   useSelector: (selector: () => unknown) => selector(),
+  useStore: () => ({ getState: () => ({}) }),
 }));
 
 describe('usePerpsActions', () => {
@@ -312,6 +313,31 @@ describe('usePerpsActions', () => {
         false,
       );
     });
+  });
+
+  it('does not navigate when Perps is disabled after the action was captured', () => {
+    mockUsePerpsMarketForAsset.mockReturnValue({
+      hasPerpsMarket: true,
+      marketData: {
+        symbol: 'ETH',
+        name: 'ETH',
+        maxLeverage: '50x',
+        price: '',
+        change24h: '',
+        change24hPercent: '',
+        volume: '',
+      },
+      isLoading: false,
+      error: null,
+    });
+    const { result } = renderHook(() => usePerpsActions({ symbol: 'ETH' }));
+    const capturedAction = result.current.handlePerpsAction;
+
+    mockSelectPerpsEnabledFlag.mockReturnValue(false);
+    capturedAction?.('long');
+
+    expect(capturedAction).toBeDefined();
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('skips the market lookup and offers no action when Perps is disabled', () => {

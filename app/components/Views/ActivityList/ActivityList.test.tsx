@@ -1701,6 +1701,31 @@ describe('ActivityList', () => {
     expect(emptyState).toBeOnTheScreen();
   });
 
+  it.each([
+    { isPerpsEnabled: true, refetchCalls: 1 },
+    { isPerpsEnabled: false, refetchCalls: 0 },
+  ])(
+    'refetches Perps history $refetchCalls times on refresh when Perps enabled is $isPerpsEnabled',
+    async ({ isPerpsEnabled, refetchCalls }) => {
+      const perpsRefetch = jest.fn(() => Promise.resolve());
+      selectorValues.perpsEnabled = isPerpsEnabled;
+      mockPerpsSourceState = {
+        items: [],
+        isLoading: false,
+        error: null,
+        refetch: perpsRefetch,
+      };
+      render(<ActivityList header={<></>} />);
+
+      await act(async () => {
+        fireEvent.press(screen.getByTestId('mock-refresh'));
+      });
+
+      expect(mockRefetch).toHaveBeenCalled();
+      expect(perpsRefetch).toHaveBeenCalledTimes(refetchCalls);
+    },
+  );
+
   it('shows the Transactions empty state once EVM settles, even while Perps is still loading', () => {
     // Perps flag on and its source still loading...
     selectorValues.perpsEnabled = true;

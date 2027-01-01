@@ -13,7 +13,8 @@ import Animated, {
   useSharedValue,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { useSelector } from 'react-redux';
+import { useSelector, useStore } from 'react-redux';
+import type { RootState } from '../../../../reducers';
 import {
   useNavigation,
   useRoute,
@@ -176,6 +177,7 @@ const TraderPositionView = () => {
   const { track } = useSocialLeaderboardAnalytics();
   const { trackInteraction: trackSocialPost } = useSocialAnalytics();
   const isPerpsEnabled = useSelector(selectSocialLeaderboardPerpsEnabled);
+  const store = useStore<RootState>();
   const isPerpsTradingEnabled = useSelector(selectPerpsEnabledFlag);
   const hasSocialV1Access = useSelector(selectSocialLeaderboardEnabled);
   const onBlocked = useTrackSocialActionBlocked(
@@ -577,6 +579,10 @@ const TraderPositionView = () => {
   // PerpsPositionTransactionView).
   const handlePerpTrade = useCallback(
     function perpTrade(targetSymbol: string): void {
+      // Read now: the Social gates can resume this after Perps is turned off.
+      if (!selectPerpsEnabledFlag(store.getState())) {
+        return;
+      }
       const resume = () => perpTrade(targetSymbol);
       if (
         hasSocialV1Access &&
@@ -610,6 +616,7 @@ const TraderPositionView = () => {
       hasSocialV1Access,
       navigation,
       sourceParam,
+      store,
       trackFollowTradingCtaClicked,
     ],
   );

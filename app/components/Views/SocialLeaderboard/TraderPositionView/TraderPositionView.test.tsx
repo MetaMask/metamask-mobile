@@ -1060,6 +1060,24 @@ describe('TraderPositionView', () => {
       });
     });
 
+    it('does not open the Perps market when Perps is disabled before the Social terms are accepted', () => {
+      mockHasSocialV1Access.mockReturnValue(true);
+      mockEnsureSocialTermsAccepted.mockReturnValueOnce(false);
+      renderWithProvider(<TraderPositionView />, { state: mockState });
+      fireEvent.press(
+        screen.getByTestId(TraderPositionViewSelectorsIDs.TRADE_BUTTON),
+      );
+
+      mockSelectPerpsEnabledFlag.mockReturnValue(false);
+      act(() => mockEnsureSocialTermsAccepted.mock.calls[0][1]?.());
+
+      expect(mockEnsureSocialTermsAccepted).toHaveBeenCalledTimes(1);
+      expect(mockNavigate).not.toHaveBeenCalledWith(
+        Routes.PERPS.ROOT,
+        expect.anything(),
+      );
+    });
+
     it.each(['notification', 'deep_link'] as const)(
       'keeps a %s origin on the Perps market navigation',
       (origin) => {

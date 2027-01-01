@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { useSelector } from 'react-redux';
+import { useSelector, useStore } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
+import type { RootState } from '../../../../../reducers';
 import {
   BottomSheet,
   IconName,
@@ -54,6 +55,7 @@ const MoneyTransferSheetContent = () => {
     useMoneyPerpsDeposit();
   const { isEnabled: isPredictEnabled, initiatePredictDeposit } =
     useMoneyPredictDeposit();
+  const store = useStore<RootState>();
   const isPerpsTradingEnabled = useSelector(selectPerpsEnabledFlag);
   const isPerpsEligible = useSelector(selectPerpsEligibility);
   const isPerpsDepositAvailable = isPerpsTradingEnabled && isPerpsEligible;
@@ -118,6 +120,14 @@ const MoneyTransferSheetContent = () => {
         return;
       }
       sheetRef.current?.onCloseBottomSheet(() => {
+        // Perps can be turned off while the sheet is closing.
+        const state = store.getState();
+        if (
+          action === 'perps' &&
+          !(selectPerpsEnabledFlag(state) && selectPerpsEligibility(state))
+        ) {
+          return;
+        }
         initiate().catch((error: Error) => {
           Logger.error(
             error,
@@ -131,6 +141,7 @@ const MoneyTransferSheetContent = () => {
       initiatePerpsDeposit,
       initiatePredictDeposit,
       navigation,
+      store,
     ],
   );
 

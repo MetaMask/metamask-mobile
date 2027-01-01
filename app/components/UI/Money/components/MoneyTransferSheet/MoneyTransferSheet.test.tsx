@@ -482,6 +482,25 @@ describe('MoneyTransferSheet', () => {
     ).toBeNull();
   });
 
+  it('does not start a Perps deposit when Perps is disabled while the sheet closes', () => {
+    (useMoneyPerpsDeposit as jest.Mock).mockReturnValue({
+      isEnabled: true,
+      initiatePerpsDeposit: mockInitiatePerpsDeposit,
+    });
+    const { getByTestId } = renderWithProvider(<MoneyTransferSheet />);
+
+    mockOnCloseBottomSheet.mockImplementationOnce((onClosed?: () => void) => {
+      mockSelectPerpsEnabledFlag.mockReturnValue(false);
+      onClosed?.();
+    });
+    fireEvent.press(
+      getByTestId(MoneyTransferSheetTestIds.PERPS_ACCOUNT_OPTION),
+    );
+
+    expect(mockOnCloseBottomSheet).toHaveBeenCalledTimes(1);
+    expect(mockInitiatePerpsDeposit).not.toHaveBeenCalled();
+  });
+
   it.each([
     { isPerpsEnabled: true, depositCalls: 1 },
     { isPerpsEnabled: false, depositCalls: 0 },

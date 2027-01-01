@@ -807,9 +807,9 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
       try {
         await Promise.all([
           refetch(),
-          perpsRefetch?.(),
+          // `refetch` ignores `enabled`, so check again what may be requested.
+          isPerpsEnabled ? perpsRefetch?.() : undefined,
           predictRefetch?.(),
-          // `refetch` ignores `enabled`, so only refresh while the filter shows it.
           isLimitOrdersFilter ? limitOrdersRefetch() : undefined,
         ]);
       } finally {
@@ -817,6 +817,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
       }
     }, [
       refetch,
+      isPerpsEnabled,
       perpsRefetch,
       predictRefetch,
       isLimitOrdersFilter,

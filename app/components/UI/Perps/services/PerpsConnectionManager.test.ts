@@ -773,6 +773,33 @@ describe('PerpsConnectionManager', () => {
       },
     );
 
+    it('schedules teardown of a connection released while reconnecting', async () => {
+      await PerpsConnectionManager.connect();
+      let finishInit: () => void = () => undefined;
+      const initStarted = new Promise<void>((started) => {
+        mockPerpsController.init.mockImplementationOnce(async () => {
+          started();
+          await new Promise<void>((resolve) => {
+            finishInit = resolve;
+          });
+        });
+      });
+      const reconnection = PerpsConnectionManager.reconnectWithNewContext();
+      await initStarted;
+
+      await PerpsConnectionManager.disconnect();
+      expect(PerpsConnectionManager.getConnectionState().isInGracePeriod).toBe(
+        false,
+      );
+      finishInit();
+      await reconnection;
+      await Promise.resolve();
+
+      expect(PerpsConnectionManager.getConnectionState().isInGracePeriod).toBe(
+        true,
+      );
+    });
+
     it('prevents reference count from going below zero', async () => {
       await PerpsConnectionManager.disconnect();
       await PerpsConnectionManager.disconnect();
