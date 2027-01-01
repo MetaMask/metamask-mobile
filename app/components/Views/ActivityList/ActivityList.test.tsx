@@ -1707,7 +1707,7 @@ describe('ActivityList', () => {
   ])(
     'refetches Perps history $refetchCalls times on refresh when Perps enabled is $isPerpsEnabled',
     async ({ isPerpsEnabled, refetchCalls }) => {
-      const perpsRefetch = jest.fn(() => Promise.resolve());
+      const perpsRefetch = jest.fn().mockResolvedValue(undefined);
       selectorValues.perpsEnabled = isPerpsEnabled;
       mockPerpsSourceState = {
         items: [],
