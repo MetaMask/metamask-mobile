@@ -61,7 +61,13 @@ jest.mock('@metamask/bridge-controller', () => {
 const mockIsCopyTradeAllowed = jest.fn(() => true);
 
 // The sheet test renders without a Redux provider. Copy-trade visibility for a
-// real geolocation is covered by SocialV1View.view.test.tsx.
+// real geolocation is covered by SocialV1View.view.test.tsx, and comment
+// translation is covered by PositionSheetPostRow.test.tsx.
+jest.mock('react-redux', () => ({
+  ...jest.requireActual('react-redux'),
+  useSelector: jest.fn(() => false),
+}));
+
 jest.mock('../../../UI/SocialFeed/hooks/useIsCopyTradeAllowed', () => ({
   useIsCopyTradeAllowed: () => mockIsCopyTradeAllowed(),
 }));

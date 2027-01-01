@@ -1,4 +1,5 @@
 import React from 'react';
+import { useSelector } from 'react-redux';
 import {
   Box,
   BoxAlignItems,
@@ -9,8 +10,10 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import type { AuthorComment } from '@metamask/social-controllers';
+import { selectAiSocialCommentTranslationEnabled } from '../../../../../selectors/featureFlagController/socialCommentTranslation';
 import ProfileVerifiedBadge from '../../../../UI/SocialFeed/components/ProfileVerifiedBadge';
 import SocialFeedGif from '../../../../UI/SocialFeed/components/SocialFeedGif';
+import SocialFeedPostTranslation from '../../../../UI/SocialFeed/components/SocialFeedPostTranslation';
 import TraderAvatar from '../../../../UI/SocialFeed/components/TraderAvatar';
 import type { SocialV1FeedAuthor } from '../../../../UI/SocialFeed/types';
 import { formatFeedPostAge } from '../../../../UI/SocialFeed/utils/formatters';
@@ -32,6 +35,19 @@ const PositionSheetPostRow: React.FC<PositionSheetPostRowProps> = ({
   now,
 }) => {
   const { text, gifUrl } = splitKlipyGifFromCommentText(post.text);
+  const translationEnabled = useSelector(
+    selectAiSocialCommentTranslationEnabled,
+  );
+  // The comment's uid is the Call id the translate API expects. Sheet posts are
+  // saved Calls, so they are never pending.
+  const translatablePost = {
+    id: post.uid,
+    commentId: post.uid,
+    isPending: false,
+    sourceLanguage: post.sourceLanguage,
+    translations: post.translations,
+    item: { comment: text },
+  };
   return (
     <Box
       flexDirection={BoxFlexDirection.Row}
@@ -77,7 +93,12 @@ const PositionSheetPostRow: React.FC<PositionSheetPostRowProps> = ({
             {formatFeedPostAge(post.timestamp, now)}
           </Text>
         </Box>
-        {text ? <Text variant={TextVariant.BodySm}>{text}</Text> : null}
+        {text && translationEnabled ? (
+          <SocialFeedPostTranslation post={translatablePost} />
+        ) : null}
+        {text && !translationEnabled ? (
+          <Text variant={TextVariant.BodySm}>{text}</Text>
+        ) : null}
         {gifUrl ? (
           <Box className="mt-2 overflow-hidden rounded-2xl">
             <SocialFeedGif
