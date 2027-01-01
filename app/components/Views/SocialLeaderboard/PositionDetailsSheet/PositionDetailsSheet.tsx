@@ -8,7 +8,8 @@ import {
 } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useNavigation } from '@react-navigation/native';
-import { useSelector } from 'react-redux';
+import { useSelector, useStore } from 'react-redux';
+import type { RootState } from '../../../../reducers';
 import {
   useSafeAreaFrame,
   useSafeAreaInsets,
@@ -160,6 +161,7 @@ const PositionDetailsSheet = () => {
   // price fetch and the line draw.
   const networkTier = useNetworkTier();
   const copyTradeAllowed = useIsCopyTradeAllowed();
+  const store = useStore<RootState>();
   const isPerpsEnabled = useSelector(selectPerpsEnabledFlag);
   const isNetworkAvailable = networkTier !== 'NONE';
 
@@ -362,6 +364,10 @@ const PositionDetailsSheet = () => {
       const symbol = data.perpTradeSymbol;
       void playSelection()?.catch(() => undefined);
       closeThen(() => {
+        // Perps can be turned off while the sheet is closing.
+        if (!selectPerpsEnabledFlag(store.getState())) {
+          return;
+        }
         navigation.navigate(Routes.PERPS.ROOT, {
           screen: Routes.PERPS.MARKET_DETAILS,
           params: {
@@ -417,7 +423,7 @@ const PositionDetailsSheet = () => {
         isNative,
       });
     });
-  }, [closeThen, data, navigation, orderSource, position]);
+  }, [closeThen, data, navigation, orderSource, position, store]);
 
   const handleOpenTraderProfile = useCallback(() => {
     void playSelection()?.catch(() => undefined);

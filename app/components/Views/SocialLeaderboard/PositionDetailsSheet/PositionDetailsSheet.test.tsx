@@ -916,6 +916,20 @@ describe('PositionDetailsSheet', () => {
     ).toBe('Opens market details');
   });
 
+  it('does not open Perps from the price header when Perps is disabled while the sheet closes', () => {
+    mockParams = { ...mockParams, position: buildPerpPosition() };
+    mockSheetData = perpData({ perpTradeSymbol: 'BTC' });
+    render(<PositionDetailsSheet />);
+
+    mockSelectPerpsEnabledFlag.mockReturnValue(false);
+    fireEvent.press(
+      screen.getByTestId(PositionDetailsSheetSelectorsIDs.PRICE_HEADER),
+    );
+
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
   it('offers no way into Perps from a perp position when Perps is disabled', () => {
     mockSelectPerpsEnabledFlag.mockReturnValue(false);
     mockParams = { ...mockParams, position: buildPerpPosition() };

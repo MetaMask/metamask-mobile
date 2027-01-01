@@ -2392,6 +2392,38 @@ describe('PerpsConnectionManager', () => {
       );
     });
 
+    it.each([
+      { isPickedUpAgain: false, reconnects: false },
+      { isPickedUpAgain: true, reconnects: true },
+    ])(
+      'sets reconnecting to $reconnects when released during the disconnect and picked up again is $isPickedUpAgain',
+      async ({ isPickedUpAgain, reconnects }) => {
+        await PerpsConnectionManager.connect();
+        let finishDisconnect: () => void = () => undefined;
+        mockPerpsController.disconnect.mockImplementationOnce(async () => {
+          await new Promise<void>((resolve) => {
+            finishDisconnect = resolve;
+          });
+        });
+        mockPerpsController.init.mockClear();
+        const reconnection = PerpsConnectionManager.ensureConnected();
+
+        await PerpsConnectionManager.disconnect();
+        const resumed = isPickedUpAgain
+          ? PerpsConnectionManager.resumeFromForeground()
+          : undefined;
+        finishDisconnect();
+        await Promise.all([reconnection, resumed]);
+
+        expect(mockPerpsController.init).toHaveBeenCalledTimes(
+          reconnects ? 1 : 0,
+        );
+        expect(PerpsConnectionManager.getConnectionState().isConnected).toBe(
+          reconnects,
+        );
+      },
+    );
+
     it('resets connectionRefCount to 1 after ensureConnected', async () => {
       // Simulate refCount drift: connect() twice so refCount = 2
       await PerpsConnectionManager.connect();
@@ -2466,6 +2498,34 @@ describe('PerpsConnectionManager', () => {
   });
 
   describe('resumeFromForeground', () => {
+    it('does not reconnect when released while the health check is pending', async () => {
+      await PerpsConnectionManager.connect();
+      let failPing: () => void = () => undefined;
+      const ping = jest
+        .fn()
+        .mockImplementationOnce(async () => {
+          await new Promise<void>((_resolve, reject) => {
+            failPing = () => reject(new Error('stale'));
+          });
+        })
+        .mockRejectedValueOnce(new Error('stale'));
+      mockPerpsController.getActiveProvider
+        .mockReturnValueOnce({ ping })
+        .mockReturnValueOnce({ ping });
+      mockPerpsController.init.mockClear();
+      const resumed = PerpsConnectionManager.resumeFromForeground();
+
+      await PerpsConnectionManager.disconnect();
+      failPing();
+      await resumed;
+
+      expect(ping).toHaveBeenCalledTimes(2);
+      expect(mockPerpsController.init).not.toHaveBeenCalled();
+      expect(PerpsConnectionManager.getConnectionState().isInGracePeriod).toBe(
+        true,
+      );
+    });
+
     it('skips reconnect when existing connection is healthy (ping succeeds)', async () => {
       // Establish an initial connection
       await PerpsConnectionManager.connect();

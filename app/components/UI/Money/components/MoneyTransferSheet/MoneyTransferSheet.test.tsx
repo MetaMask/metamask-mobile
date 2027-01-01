@@ -146,9 +146,25 @@ jest.mock('../../../Perps/selectors/featureFlags', () => ({
   selectPerpsEnabledFlag: () => mockSelectPerpsEnabledFlag(),
 }));
 
+const mockIsMoneyPerpsDepositOn = jest.fn(() => true);
+jest.mock(
+  '../../../../../selectors/featureFlagController/confirmations',
+  () => ({
+    ...jest.requireActual(
+      '../../../../../selectors/featureFlagController/confirmations',
+    ),
+    selectMetaMaskPayFlags: () => ({
+      enableMoneyAccountTransactions: {
+        perpsDeposit: mockIsMoneyPerpsDepositOn(),
+      },
+    }),
+  }),
+);
+
 describe('MoneyTransferSheet', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockIsMoneyPerpsDepositOn.mockReturnValue(true);
     mockSelectPerpsEnabledFlag.mockReturnValue(true);
     global.alert = jest.fn();
     mockUseMoneyAccountBalance.mockReturnValue({
@@ -482,24 +498,33 @@ describe('MoneyTransferSheet', () => {
     ).toBeNull();
   });
 
-  it('does not start a Perps deposit when Perps is disabled while the sheet closes', () => {
-    (useMoneyPerpsDeposit as jest.Mock).mockReturnValue({
-      isEnabled: true,
-      initiatePerpsDeposit: mockInitiatePerpsDeposit,
-    });
-    const { getByTestId } = renderWithProvider(<MoneyTransferSheet />);
+  it.each([
+    ['Perps', () => mockSelectPerpsEnabledFlag.mockReturnValue(false)],
+    [
+      'the Money deposit',
+      () => mockIsMoneyPerpsDepositOn.mockReturnValue(false),
+    ],
+  ])(
+    'does not start a Perps deposit when %s is disabled while the sheet closes',
+    (_label, disable) => {
+      (useMoneyPerpsDeposit as jest.Mock).mockReturnValue({
+        isEnabled: true,
+        initiatePerpsDeposit: mockInitiatePerpsDeposit,
+      });
+      const { getByTestId } = renderWithProvider(<MoneyTransferSheet />);
 
-    mockOnCloseBottomSheet.mockImplementationOnce((onClosed?: () => void) => {
-      mockSelectPerpsEnabledFlag.mockReturnValue(false);
-      onClosed?.();
-    });
-    fireEvent.press(
-      getByTestId(MoneyTransferSheetTestIds.PERPS_ACCOUNT_OPTION),
-    );
+      mockOnCloseBottomSheet.mockImplementationOnce((onClosed?: () => void) => {
+        disable();
+        onClosed?.();
+      });
+      fireEvent.press(
+        getByTestId(MoneyTransferSheetTestIds.PERPS_ACCOUNT_OPTION),
+      );
 
-    expect(mockOnCloseBottomSheet).toHaveBeenCalledTimes(1);
-    expect(mockInitiatePerpsDeposit).not.toHaveBeenCalled();
-  });
+      expect(mockOnCloseBottomSheet).toHaveBeenCalledTimes(1);
+      expect(mockInitiatePerpsDeposit).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([
     { isPerpsEnabled: true, depositCalls: 1 },

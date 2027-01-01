@@ -116,6 +116,8 @@ class PerpsConnectionManagerClass {
   private isDisconnecting = false;
   private error: string | null = null;
   private connectionRefCount = 0;
+  /** Counts how often the last reference was released. */
+  private releaseCount = 0;
   private initPromise: Promise<void> | null = null;
   private initializationGeneration = 0;
   private initializationTraceId: string | null = null;
@@ -810,6 +812,7 @@ class PerpsConnectionManagerClass {
 
     // Wallet-root always-on owns a single logical reference.
     this.connectionRefCount = Math.max(this.connectionRefCount, 1);
+    const { releaseCount } = this;
 
     // If the existing connection is healthy, keep it instead of forcing a reconnect.
     if (this.isConnected && this.isInitialized) {
@@ -844,6 +847,10 @@ class PerpsConnectionManagerClass {
         markPerpsLoadingSessionConnectionValidated();
         return;
       }
+    }
+
+    if (this.wasReleasedSince(releaseCount)) {
+      return;
     }
 
     // Soft reconnect: preserve cached data so no loading skeletons appear.
@@ -1845,7 +1852,11 @@ class PerpsConnectionManagerClass {
         this.advanceConnectionGeneration();
         this.setInitializedMarketContextKey(null);
       }
+      const { releaseCount } = this;
       await this.performActualDisconnection({ force: true, preserveCaches });
+      if (this.wasReleasedSince(releaseCount)) {
+        return;
+      }
     }
 
     // Reset refCount so connect() brings it to exactly 1.
@@ -1869,6 +1880,15 @@ class PerpsConnectionManagerClass {
     }
   }
 
+  /**
+   * Whether the last owner let go since `releaseCount` was read and nobody took
+   * over, for example because Perps was turned off. A reconnect that was waiting
+   * must then stop, or it would reopen a connection with no owner.
+   */
+  private wasReleasedSince(releaseCount: number): boolean {
+    return this.releaseCount !== releaseCount && this.connectionRefCount <= 0;
+  }
+
   async disconnect(): Promise<void> {
     this.connectionRefCount--;
     DevLogger.log(
@@ -1878,6 +1898,7 @@ class PerpsConnectionManagerClass {
     // Only start grace period when all references are gone
     if (this.connectionRefCount <= 0) {
       this.connectionRefCount = 0; // Ensure it doesn't go negative
+      this.releaseCount++;
 
       // If we're already in grace period, no need to restart it
       if (this.isInGracePeriod) {

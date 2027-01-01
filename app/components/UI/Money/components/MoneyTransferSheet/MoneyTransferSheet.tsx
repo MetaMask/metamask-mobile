@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useSelector, useStore } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
+import { TransactionType } from '@metamask/transaction-controller';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import type { RootState } from '../../../../../reducers';
 import {
@@ -14,6 +15,7 @@ import {
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
 import { useStyles } from '../../../../../component-library/hooks';
+import { selectMetaMaskPayFlags } from '../../../../../selectors/featureFlagController/confirmations';
 import { selectHasUnapprovedTransactions } from '../../../../../selectors/transactionController';
 import { rejectPendingTransactions } from '../../utils/rejectPendingTransactions';
 import { useMoneyAccountWithdrawal } from '../../hooks/useMoneyAccount';
@@ -59,6 +61,20 @@ const MoneyTransferSheetContent = () => {
   const isPerpsTradingEnabled = useSelector(selectPerpsEnabledFlag);
   const isPerpsEligible = useSelector(selectPerpsEligibility);
   const isPerpsDepositAvailable = isPerpsTradingEnabled && isPerpsEligible;
+  // Read when a transfer starts, as any of these can change while a rejection or
+  // the closing sheet is pending.
+  const isPerpsDepositAvailableNow = useCallback(() => {
+    const state = store.getState();
+    return (
+      selectPerpsEnabledFlag(state) &&
+      selectPerpsEligibility(state) &&
+      Boolean(
+        selectMetaMaskPayFlags(state).enableMoneyAccountTransactions[
+          TransactionType.perpsDeposit
+        ],
+      )
+    );
+  }, [store]);
   const isPredictEligible = usePredictLegacyDepositEligibility();
   // The Predictions account transfer is the legacy Polymarket deposit. It is
   // offered only while it is the Active Venue's deposit, and re-checked when a
@@ -120,12 +136,7 @@ const MoneyTransferSheetContent = () => {
         return;
       }
       sheetRef.current?.onCloseBottomSheet(() => {
-        // Perps can be turned off while the sheet is closing.
-        const state = store.getState();
-        if (
-          action === 'perps' &&
-          !(selectPerpsEnabledFlag(state) && selectPerpsEligibility(state))
-        ) {
+        if (action === 'perps' && !isPerpsDepositAvailableNow()) {
           return;
         }
         initiate().catch((error: Error) => {
@@ -140,8 +151,8 @@ const MoneyTransferSheetContent = () => {
       initiateWithdrawal,
       initiatePerpsDeposit,
       initiatePredictDeposit,
+      isPerpsDepositAvailableNow,
       navigation,
-      store,
     ],
   );
 
@@ -173,8 +184,7 @@ const MoneyTransferSheetContent = () => {
       setDeferredAction(null);
       return;
     }
-    // Same for Perps, whose kill switch or eligibility may have changed.
-    if (deferredAction === 'perps' && !isPerpsDepositAvailable) {
+    if (deferredAction === 'perps' && !isPerpsDepositAvailableNow()) {
       setDeferredAction(null);
       return;
     }
@@ -184,7 +194,7 @@ const MoneyTransferSheetContent = () => {
     deferredAction,
     hasPendingTransaction,
     closeAndStart,
-    isPerpsDepositAvailable,
+    isPerpsDepositAvailableNow,
     isPredictDepositAvailableNow,
   ]);
 
