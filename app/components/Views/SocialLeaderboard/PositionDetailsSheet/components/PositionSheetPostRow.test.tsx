@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import React from 'react';
 import type { AuthorComment } from '@metamask/social-controllers';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
@@ -87,11 +87,13 @@ describe('PositionSheetPostRow', () => {
     });
     renderRow(createComment(), { currentLocale: 'en_US' });
 
-    fireEvent.press(
-      screen.getByTestId(
-        `${SocialFeedPostShellSelectorsIDs.TRANSLATE}-comment-uid-1`,
-      ),
-    );
+    await act(async () => {
+      fireEvent.press(
+        screen.getByTestId(
+          `${SocialFeedPostShellSelectorsIDs.TRANSLATE}-comment-uid-1`,
+        ),
+      );
+    });
 
     await waitFor(() => {
       expect(screen.getByText('This one loses money')).toBeOnTheScreen();
