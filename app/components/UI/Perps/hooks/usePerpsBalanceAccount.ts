@@ -79,6 +79,7 @@ export function usePerpsBalanceAccount({
           });
           return { account, requestedAt, isFromConfiguredProvider };
         },
+        { network, provider },
       ),
     enabled: enabled && !hasOpenedSurface && Boolean(address),
     staleTime: CLOSED_STREAM_BALANCE_STALE_MS,

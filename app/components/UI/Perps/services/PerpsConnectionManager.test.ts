@@ -1022,6 +1022,10 @@ describe('PerpsConnectionManager', () => {
     });
 
     describe('without a grace period', () => {
+      const selection = {
+        network: 'testnet',
+        provider: 'hyperliquid',
+      } as const;
       const deferNext = (mock: jest.MockedFunction<() => Promise<void>>) => {
         let finish: () => void = () => undefined;
         mock.mockReturnValueOnce(
@@ -1132,6 +1136,7 @@ describe('PerpsConnectionManager', () => {
             new Promise<string>((resolve) => {
               finishRead = resolve;
             }),
+          selection,
         );
 
         const closing = PerpsConnectionManager.disconnect({
@@ -1156,6 +1161,7 @@ describe('PerpsConnectionManager', () => {
             new Promise<void>((resolve) => {
               finishRead = resolve;
             }),
+          selection,
         );
         const closing = PerpsConnectionManager.disconnect({
           skipGracePeriod: true,
@@ -1176,13 +1182,48 @@ describe('PerpsConnectionManager', () => {
         });
         const read = jest.fn(async (isInitialized: boolean) => isInitialized);
 
-        const reading = PerpsConnectionManager.readFromSelectedProvider(read);
+        const reading = PerpsConnectionManager.readFromSelectedProvider(
+          read,
+          selection,
+        );
         expect(read).not.toHaveBeenCalled();
         finishDisconnect();
         await closing;
 
         await expect(reading).resolves.toBe(false);
       });
+
+      it.each([
+        [
+          'network',
+          () => jest.mocked(selectPerpsNetwork).mockReturnValue('mainnet'),
+        ],
+        [
+          'provider',
+          () => jest.mocked(selectPerpsProvider).mockReturnValue('lighter'),
+        ],
+      ])(
+        'drops a waiting read when the %s changes again',
+        async (_name, changeSelection) => {
+          await PerpsConnectionManager.connect();
+          const finishDisconnect = deferNext(mockPerpsController.disconnect);
+          const closing = PerpsConnectionManager.disconnect({
+            skipGracePeriod: true,
+          });
+          const read = jest.fn(async () => 'balance of the new selection');
+          const reading = PerpsConnectionManager.readFromSelectedProvider(
+            read,
+            selection,
+          );
+
+          changeSelection();
+          finishDisconnect();
+
+          await expect(reading).rejects.toThrow('Perps selection changed');
+          expect(read).not.toHaveBeenCalled();
+          await closing;
+        },
+      );
 
       it('does not reinitialize when released during a context reconnect', async () => {
         await PerpsConnectionManager.connect();

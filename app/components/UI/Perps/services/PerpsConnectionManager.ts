@@ -2220,10 +2220,19 @@ class PerpsConnectionManagerClass {
    * still answer, and keeps an unused connection open until the read is done.
    *
    * @param read - The read. Receives whether the selected provider answers.
+   * @param selection - The network and provider the caller wants data for. The
+   * read fails when they are no longer selected, so that the caller does not
+   * store another selection's data under this one.
+   * @param selection.network - The Perps network.
+   * @param selection.provider - The Perps provider.
    * @returns The result of the read.
    */
   async readFromSelectedProvider<Result>(
     read: (isInitialized: boolean) => Promise<Result>,
+    selection: {
+      network: ReturnType<typeof selectPerpsNetwork>;
+      provider: ReturnType<typeof selectPerpsProvider>;
+    },
   ): Promise<Result> {
     let waitedMs = 0;
     while (
@@ -2235,6 +2244,13 @@ class PerpsConnectionManagerClass {
       }
       await wait(PROVIDER_SETTLE_POLL_MS);
       waitedMs += PROVIDER_SETTLE_POLL_MS;
+    }
+    const state = store.getState();
+    if (
+      selectPerpsNetwork(state) !== selection.network ||
+      selectPerpsProvider(state) !== selection.provider
+    ) {
+      throw new Error('Perps selection changed before the read');
     }
     const isInitialized = this.isInitialized;
     const result = read(isInitialized);

@@ -25,11 +25,16 @@ jest.mock('./stream/usePerpsLiveAccount', () => ({
 }));
 
 let mockIsInitialized = false;
+const mockReadSelection = jest.fn();
 jest.mock('../services/PerpsConnectionManager', () => ({
   PerpsConnectionManager: {
     readFromSelectedProvider: async (
       read: (isInitialized: boolean) => Promise<unknown>,
-    ) => read(mockIsInitialized),
+      selection: unknown,
+    ) => {
+      mockReadSelection(selection);
+      return read(mockIsInitialized);
+    },
   },
 }));
 
@@ -268,6 +273,10 @@ describe('usePerpsBalanceAccount', () => {
     rerender({});
 
     await waitFor(() => expect(mockGetAccountState).toHaveBeenCalledTimes(2));
+    expect(mockReadSelection.mock.calls).toEqual([
+      [{ network: 'mainnet', provider: 'hyperliquid' }],
+      [{ network: 'mainnet', provider: 'lighter' }],
+    ]);
   });
 
   it('reports a failed read instead of loading forever', async () => {
