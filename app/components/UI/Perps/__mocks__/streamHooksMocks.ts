@@ -172,6 +172,7 @@ export const mockStreamContext = {
   },
   account: {
     getAggregateMetadata: (): null => null,
+    getLastFreshDeliveryAt: (): number | null => Date.now(),
     subscribe: jest.fn(() => jest.fn()),
   },
 };

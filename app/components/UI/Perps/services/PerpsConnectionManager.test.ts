@@ -89,8 +89,17 @@ const mockStreamManagerInstance = {
   positions: { clearCache: jest.fn(), prewarm: jest.fn(() => jest.fn()) },
   orders: { clearCache: jest.fn(), prewarm: jest.fn(() => jest.fn()) },
   account: { clearCache: jest.fn(), prewarm: jest.fn(() => jest.fn()) },
-  marketData: { clearCache: jest.fn(), prewarm: jest.fn(() => jest.fn()) },
-  prices: { clearCache: jest.fn(), prewarm: jest.fn(async () => jest.fn()) },
+  marketData: {
+    clearCache: jest.fn(),
+    prewarm: jest.fn(() => jest.fn()),
+    reconnect: jest.fn(),
+  },
+  prices: {
+    clearCache: jest.fn(),
+    prewarm: jest.fn(async () => jest.fn()),
+    cleanupPrewarm: jest.fn(),
+    reconnect: jest.fn(),
+  },
   oiCaps: {
     clearCache: jest.fn(),
     prewarm: jest.fn(() => jest.fn()),
@@ -169,6 +178,7 @@ const mockEndPerpsCufTrace = endPerpsCufTrace as jest.MockedFunction<
   typeof endPerpsCufTrace
 >;
 import {
+  wait,
   ChaseOrderSuspensionError,
   PERPS_CONSTANTS,
   TradingReadinessCache,
@@ -228,6 +238,9 @@ const resetManager = (manager: unknown) => {
     gracePeriodTimer: number | null;
     hasPreloaded: boolean;
     isPreloading: boolean;
+    isAbandoned: boolean;
+    isControllerOpen: boolean;
+    providerReads: Set<Promise<unknown>>;
     prewarmCleanups: (() => void)[];
     netInfoUnsubscribe: (() => void) | null;
     wasOffline: boolean;
@@ -283,6 +296,9 @@ const resetManager = (manager: unknown) => {
   m.gracePeriodTimer = null;
   m.hasPreloaded = false;
   m.isPreloading = false;
+  m.isAbandoned = false;
+  m.isControllerOpen = false;
+  m.providerReads.clear();
 };
 
 describe('PerpsConnectionManager', () => {
@@ -855,6 +871,10 @@ describe('PerpsConnectionManager', () => {
       mockPerpsController.disconnect.mockResolvedValue();
     });
 
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
     it('maintains connection during grace period', async () => {
       // Given: A connected manager
       await PerpsConnectionManager.connect();
@@ -897,6 +917,418 @@ describe('PerpsConnectionManager', () => {
       expect(state.isInGracePeriod).toBe(true);
       expect(state.isConnected).toBe(true); // Connection maintained during grace period
       expect(mockPerpsController.disconnect).not.toHaveBeenCalled(); // No immediate disconnection
+    });
+
+    it('honors a disconnect requested while the first connect is running', async () => {
+      let finishInit: () => void = () => undefined;
+      mockPerpsController.init.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishInit = resolve;
+        }),
+      );
+      const connecting = PerpsConnectionManager.connect();
+
+      await PerpsConnectionManager.disconnect();
+      expect(PerpsConnectionManager.getConnectionState().isInGracePeriod).toBe(
+        false,
+      );
+      finishInit();
+      await connecting;
+
+      expect(PerpsConnectionManager.getConnectionState().isInGracePeriod).toBe(
+        true,
+      );
+    });
+
+    it('closes the controller when a released connect fails its first ping', async () => {
+      let finishInit: () => void = () => undefined;
+      mockPerpsController.init.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishInit = resolve;
+        }),
+      );
+      mockPerpsController.getActiveProvider.mockReturnValueOnce({
+        ping: jest.fn().mockRejectedValue(new Error('offline')),
+      });
+      const connecting = PerpsConnectionManager.connect();
+      await PerpsConnectionManager.disconnect();
+      finishInit();
+
+      await expect(connecting).rejects.toThrow('offline');
+      expect(mockPerpsController.disconnect).toHaveBeenCalledTimes(1);
+    });
+
+    it('closes the controller when a released connect outlives its timeout', async () => {
+      jest.useFakeTimers();
+      let finishPing: () => void = () => undefined;
+      mockPerpsController.getActiveProvider.mockReturnValueOnce({
+        ping: jest.fn(
+          async () =>
+            new Promise<void>((resolve) => {
+              finishPing = resolve;
+            }),
+        ),
+      });
+      const connecting = PerpsConnectionManager.connect({
+        suppressError: true,
+      });
+      await PerpsConnectionManager.disconnect();
+      await jest.advanceTimersByTimeAsync(
+        PERPS_CONSTANTS.ConnectionAttemptTimeoutMs,
+      );
+      finishPing();
+      await connecting;
+
+      expect(mockPerpsController.disconnect).toHaveBeenCalledTimes(1);
+    });
+
+    it('is not left initialized when a released init outlives its timeout', async () => {
+      jest.useFakeTimers();
+      let finishInit: () => void = () => undefined;
+      mockPerpsController.init.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishInit = resolve;
+        }),
+      );
+      const connecting = PerpsConnectionManager.connect({
+        suppressError: true,
+      });
+      await PerpsConnectionManager.disconnect();
+      await jest.advanceTimersByTimeAsync(
+        PERPS_CONSTANTS.ConnectionAttemptTimeoutMs,
+      );
+      finishInit();
+      await connecting;
+
+      expect(PerpsConnectionManager.getConnectionState().isInitialized).toBe(
+        false,
+      );
+    });
+
+    it('does not reconnect when released during the teardown', async () => {
+      await PerpsConnectionManager.connect();
+      mockPerpsController.init.mockClear();
+      let finishDisconnect: () => void = () => undefined;
+      mockPerpsController.disconnect.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishDisconnect = resolve;
+        }),
+      );
+
+      const ensuring = PerpsConnectionManager.ensureConnected();
+      await PerpsConnectionManager.disconnect();
+      finishDisconnect();
+      await ensuring;
+
+      expect(mockPerpsController.init).not.toHaveBeenCalled();
+    });
+
+    describe('without a grace period', () => {
+      const selection = {
+        network: 'testnet',
+        provider: 'hyperliquid',
+      } as const;
+      const deferNext = (mock: jest.MockedFunction<() => Promise<void>>) => {
+        let finish: () => void = () => undefined;
+        mock.mockReturnValueOnce(
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          }),
+        );
+        return () => finish();
+      };
+      it('disconnects at once, also from a running grace period', async () => {
+        await PerpsConnectionManager.connect();
+        await PerpsConnectionManager.disconnect();
+        expect(mockPerpsController.disconnect).not.toHaveBeenCalled();
+
+        await PerpsConnectionManager.disconnect({ skipGracePeriod: true });
+
+        expect(mockPerpsController.disconnect).toHaveBeenCalledTimes(1);
+        expect(PerpsConnectionManager.getConnectionState()).toMatchObject({
+          isConnected: false,
+          isInGracePeriod: false,
+        });
+      });
+
+      it('opens no data streams when released while connecting', async () => {
+        const finishInit = deferNext(mockPerpsController.init);
+        const connecting = PerpsConnectionManager.connect();
+
+        await PerpsConnectionManager.disconnect({ skipGracePeriod: true });
+        finishInit();
+        await connecting;
+
+        expect(mockStreamManagerInstance.prices.prewarm).not.toHaveBeenCalled();
+        expect(mockPerpsController.disconnect).toHaveBeenCalledTimes(1);
+      });
+
+      it('reconnects when resumed while the released connect closes', async () => {
+        const finishInit = deferNext(mockPerpsController.init);
+        const first = PerpsConnectionManager.resumeFromForeground();
+        await PerpsConnectionManager.disconnect({ skipGracePeriod: true });
+        const finishDisconnect = deferNext(mockPerpsController.disconnect);
+        finishInit();
+        await first;
+
+        const second = PerpsConnectionManager.resumeFromForeground();
+        finishDisconnect();
+        await second;
+
+        expect(mockPerpsController.init).toHaveBeenCalledTimes(2);
+        expect(PerpsConnectionManager.getConnectionState().isConnected).toBe(
+          true,
+        );
+      });
+
+      it('stays closed when released again before the old connection closed', async () => {
+        await PerpsConnectionManager.connect();
+        mockPerpsController.init.mockClear();
+        const finishDisconnect = deferNext(mockPerpsController.disconnect);
+        const closing = PerpsConnectionManager.disconnect({
+          skipGracePeriod: true,
+        });
+
+        const reopening = PerpsConnectionManager.resumeFromForeground();
+        await PerpsConnectionManager.disconnect({ skipGracePeriod: true });
+        finishDisconnect();
+        await Promise.all([closing, reopening]);
+
+        expect(mockPerpsController.init).not.toHaveBeenCalled();
+      });
+
+      it('drops a context reconnect that was queued before the release', async () => {
+        const finishInit = deferNext(mockPerpsController.init);
+        const connecting = PerpsConnectionManager.connect();
+        const reconnecting = PerpsConnectionManager.reconnectWithNewContext();
+
+        await PerpsConnectionManager.disconnect({ skipGracePeriod: true });
+        finishInit();
+        await Promise.all([connecting, reconnecting]);
+
+        expect(mockPerpsController.init).toHaveBeenCalledTimes(1);
+        // A second teardown would cancel a market preload started meanwhile.
+        expect(mockPerpsController.disconnect).toHaveBeenCalledTimes(1);
+        expect(PerpsConnectionManager.getConnectionState().isConnected).toBe(
+          false,
+        );
+      });
+
+      it('sends no health check when released while connecting', async () => {
+        const ping = jest.fn(async () => undefined);
+        mockPerpsController.getActiveProvider.mockReturnValue({ ping });
+        const finishInit = deferNext(mockPerpsController.init);
+        const connecting = PerpsConnectionManager.connect();
+
+        await PerpsConnectionManager.disconnect({ skipGracePeriod: true });
+        finishInit();
+        await connecting;
+
+        expect(ping).not.toHaveBeenCalled();
+        expect(mockPerpsController.disconnect).toHaveBeenCalledTimes(1);
+      });
+
+      it('closes only after a provider read has finished', async () => {
+        await PerpsConnectionManager.connect();
+        // The limit on waiting for the read, which these tests never reach.
+        jest.mocked(wait).mockReturnValueOnce(new Promise(() => undefined));
+        let finishRead: (balance: string) => void = () => undefined;
+        const reading = PerpsConnectionManager.readFromSelectedProvider(
+          async () =>
+            new Promise<string>((resolve) => {
+              finishRead = resolve;
+            }),
+          selection,
+        );
+
+        const closing = PerpsConnectionManager.disconnect({
+          skipGracePeriod: true,
+        });
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(mockPerpsController.disconnect).not.toHaveBeenCalled();
+        finishRead('42');
+
+        await expect(reading).resolves.toBe('42');
+        await closing;
+        expect(mockPerpsController.disconnect).toHaveBeenCalledTimes(1);
+      });
+
+      it('stays open when held again while a provider read finishes', async () => {
+        await PerpsConnectionManager.connect();
+        // The limit on waiting for the read, which these tests never reach.
+        jest.mocked(wait).mockReturnValueOnce(new Promise(() => undefined));
+        let finishRead: () => void = () => undefined;
+        const reading = PerpsConnectionManager.readFromSelectedProvider(
+          async () =>
+            new Promise<void>((resolve) => {
+              finishRead = resolve;
+            }),
+          selection,
+        );
+        const closing = PerpsConnectionManager.disconnect({
+          skipGracePeriod: true,
+        });
+
+        await PerpsConnectionManager.connect();
+        finishRead();
+        await Promise.all([reading, closing]);
+
+        expect(mockPerpsController.disconnect).not.toHaveBeenCalled();
+      });
+
+      it('reads only after the previous provider has closed', async () => {
+        await PerpsConnectionManager.connect();
+        const finishDisconnect = deferNext(mockPerpsController.disconnect);
+        const closing = PerpsConnectionManager.disconnect({
+          skipGracePeriod: true,
+        });
+        const read = jest.fn(async (isInitialized: boolean) => isInitialized);
+
+        const reading = PerpsConnectionManager.readFromSelectedProvider(
+          read,
+          selection,
+        );
+        expect(read).not.toHaveBeenCalled();
+        finishDisconnect();
+        await closing;
+
+        await expect(reading).resolves.toBe(false);
+      });
+
+      it.each([
+        [
+          'network',
+          () => jest.mocked(selectPerpsNetwork).mockReturnValue('mainnet'),
+        ],
+        [
+          'provider',
+          () => jest.mocked(selectPerpsProvider).mockReturnValue('lighter'),
+        ],
+      ])(
+        'drops a waiting read when the %s changes again',
+        async (_name, changeSelection) => {
+          await PerpsConnectionManager.connect();
+          const finishDisconnect = deferNext(mockPerpsController.disconnect);
+          const closing = PerpsConnectionManager.disconnect({
+            skipGracePeriod: true,
+          });
+          const read = jest.fn(async () => 'balance of the new selection');
+          const reading = PerpsConnectionManager.readFromSelectedProvider(
+            read,
+            selection,
+          );
+
+          changeSelection();
+          finishDisconnect();
+
+          await expect(reading).rejects.toThrow('Perps selection changed');
+          expect(read).not.toHaveBeenCalled();
+          await closing;
+        },
+      );
+
+      it('does not reinitialize when released during a context reconnect', async () => {
+        await PerpsConnectionManager.connect();
+        mockPerpsController.init.mockClear();
+        const finishDisconnect = deferNext(mockPerpsController.disconnect);
+        const reconnecting = PerpsConnectionManager.reconnectWithNewContext();
+        await jest
+          .requireActual<typeof import('timers/promises')>('timers/promises')
+          .setImmediate();
+
+        await PerpsConnectionManager.disconnect({ skipGracePeriod: true });
+        finishDisconnect();
+        await reconnecting;
+
+        expect(mockPerpsController.init).not.toHaveBeenCalled();
+        expect(PerpsConnectionManager.getConnectionState()).toMatchObject({
+          isConnected: false,
+          isConnecting: false,
+          error: null,
+        });
+      });
+
+      it('holds one reference after repeated reopens during the close', async () => {
+        await PerpsConnectionManager.connect();
+        const finishDisconnect = deferNext(mockPerpsController.disconnect);
+        const closing = PerpsConnectionManager.disconnect({
+          skipGracePeriod: true,
+        });
+
+        const second = PerpsConnectionManager.resumeFromForeground();
+        await PerpsConnectionManager.disconnect({ skipGracePeriod: true });
+        const third = PerpsConnectionManager.resumeFromForeground();
+        finishDisconnect();
+        await Promise.all([closing, second, third]);
+
+        expect(PerpsConnectionManager.getConnectionState().isConnected).toBe(
+          true,
+        );
+        mockPerpsController.disconnect.mockClear();
+        await PerpsConnectionManager.disconnect({ skipGracePeriod: true });
+        expect(mockPerpsController.disconnect).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it('honors a disconnect requested during an account switch reconnect', async () => {
+      await PerpsConnectionManager.connect();
+      let finishInit: () => void = () => undefined;
+      mockPerpsController.init.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishInit = resolve;
+        }),
+      );
+      const reconnecting = PerpsConnectionManager.reconnectWithNewContext();
+      await jest
+        .requireActual<typeof import('timers/promises')>('timers/promises')
+        .setImmediate();
+
+      await PerpsConnectionManager.disconnect();
+      finishInit();
+      await reconnecting;
+
+      expect(PerpsConnectionManager.getConnectionState().isInGracePeriod).toBe(
+        true,
+      );
+    });
+
+    it('closes the controller when a released reconnect fails', async () => {
+      await PerpsConnectionManager.connect();
+      let failInit: (error: Error) => void = () => undefined;
+      mockPerpsController.init.mockReturnValueOnce(
+        new Promise<void>((_resolve, reject) => {
+          failInit = reject;
+        }),
+      );
+      const reconnecting = PerpsConnectionManager.reconnectWithNewContext();
+      await jest
+        .requireActual<typeof import('timers/promises')>('timers/promises')
+        .setImmediate();
+      await PerpsConnectionManager.disconnect();
+      mockPerpsController.disconnect.mockClear();
+      failInit(new Error('offline'));
+
+      await expect(reconnecting).rejects.toThrow('offline');
+      expect(mockPerpsController.disconnect).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays connected when a new reference arrives before the connect settles', async () => {
+      let finishInit: () => void = () => undefined;
+      mockPerpsController.init.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishInit = resolve;
+        }),
+      );
+      const connecting = PerpsConnectionManager.connect();
+      await PerpsConnectionManager.disconnect();
+
+      const reconnecting = PerpsConnectionManager.connect();
+      finishInit();
+      await Promise.all([connecting, reconnecting]);
+
+      expect(PerpsConnectionManager.getConnectionState().isInGracePeriod).toBe(
+        false,
+      );
     });
 
     it('handles multiple references correctly', async () => {
@@ -1803,6 +2235,91 @@ describe('PerpsConnectionManager', () => {
     });
   });
 
+  describe('setPricePrewarmEnabled', () => {
+    const { prices, positions } = mockStreamManagerInstance;
+
+    beforeEach(() => {
+      mockPerpsController.init.mockResolvedValue();
+      mockPerpsController.disconnect.mockResolvedValue();
+    });
+
+    afterEach(() => {
+      resetManager(PerpsConnectionManager);
+      PerpsConnectionManager.setPricePrewarmEnabled(true);
+      PerpsConnectionManager.setMarketDataPrewarmEnabled(true);
+    });
+
+    it('cleans up prices once however often the prewarm was toggled', async () => {
+      await PerpsConnectionManager.connect();
+      for (const isEnabled of [false, true, false, true]) {
+        PerpsConnectionManager.setPricePrewarmEnabled(isEnabled);
+      }
+      await Promise.resolve();
+      prices.cleanupPrewarm.mockClear();
+
+      await PerpsConnectionManager.disconnect({ skipGracePeriod: true });
+
+      expect(prices.cleanupPrewarm).toHaveBeenCalledTimes(1);
+    });
+
+    it('connects with user streams and mounted prices only when disabled', async () => {
+      PerpsConnectionManager.setPricePrewarmEnabled(false);
+
+      await PerpsConnectionManager.connect();
+
+      expect(prices.prewarm).not.toHaveBeenCalled();
+      expect(prices.reconnect).toHaveBeenCalledTimes(1);
+      expect(positions.prewarm).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      [false, 0, 1],
+      [true, 1, 0],
+    ])(
+      'with the market list prewarm set to %s, prewarms %s times and restores mounted lists %s times',
+      async (isEnabled, prewarms, restores) => {
+        const { marketData } = mockStreamManagerInstance;
+        marketData.reconnect.mockClear();
+        PerpsConnectionManager.setMarketDataPrewarmEnabled(isEnabled);
+
+        await PerpsConnectionManager.connect();
+
+        expect(marketData.prewarm).toHaveBeenCalledTimes(prewarms);
+        expect(marketData.reconnect).toHaveBeenCalledTimes(restores);
+      },
+    );
+
+    it('restores mounted prices after a reconnect when disabled', async () => {
+      PerpsConnectionManager.setPricePrewarmEnabled(false);
+      await PerpsConnectionManager.connect();
+      prices.reconnect.mockClear();
+
+      await PerpsConnectionManager.reconnectWithNewContext();
+
+      expect(prices.prewarm).not.toHaveBeenCalled();
+      expect(prices.reconnect).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops and restores the prewarm on a live connection', async () => {
+      await PerpsConnectionManager.connect();
+      expect(prices.prewarm).toHaveBeenCalledTimes(1);
+
+      PerpsConnectionManager.setPricePrewarmEnabled(false);
+      expect(prices.cleanupPrewarm).toHaveBeenCalledTimes(1);
+      expect(prices.reconnect).toHaveBeenCalledTimes(1);
+
+      PerpsConnectionManager.setPricePrewarmEnabled(true);
+      expect(prices.prewarm).toHaveBeenCalledTimes(2);
+    });
+
+    it('touches no stream while disconnected', () => {
+      PerpsConnectionManager.setPricePrewarmEnabled(false);
+
+      expect(prices.cleanupPrewarm).not.toHaveBeenCalled();
+      expect(prices.reconnect).not.toHaveBeenCalled();
+    });
+  });
+
   describe('foreground reconnection — single reconnection flow', () => {
     it('PerpsConnectionManager has no AppState listener — only the hook triggers foreground reconnect', () => {
       // This test documents the fix for the race condition introduced by PR 26780.
@@ -2184,6 +2701,18 @@ describe('PerpsConnectionManager', () => {
       ).not.toHaveBeenCalled();
     });
 
+    it('replaces a backgrounded timer when asked to disconnect again while active', async () => {
+      armGracePeriodWhileAppIs('background');
+      AppState.currentState = 'active';
+
+      await PerpsConnectionManager.disconnect();
+      jest.advanceTimersByTime(PERPS_CONSTANTS.ConnectionGracePeriodMs);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(mockPerpsController.disconnect).toHaveBeenCalledTimes(1);
+    });
+
     it('still disconnects when the grace period was armed while the app is active', async () => {
       // In-app reference-count drop: the timer runs on schedule, so the normal
       // grace-period disconnection must be preserved.
@@ -2411,6 +2940,28 @@ describe('PerpsConnectionManager', () => {
   });
 
   describe('resumeFromForeground', () => {
+    it('does not reconnect when released while the pings are failing', async () => {
+      mockPerpsController.init.mockResolvedValue();
+      await PerpsConnectionManager.connect();
+      mockPerpsController.init.mockClear();
+      const failingProvider = {
+        ping: jest.fn().mockRejectedValue(new Error('offline')),
+      };
+      mockPerpsController.getActiveProvider
+        .mockReturnValueOnce(failingProvider)
+        .mockReturnValueOnce(failingProvider);
+
+      const resuming = PerpsConnectionManager.resumeFromForeground();
+      await PerpsConnectionManager.disconnect();
+      await resuming;
+
+      expect(failingProvider.ping).toHaveBeenCalledTimes(2);
+      expect(mockPerpsController.init).not.toHaveBeenCalled();
+      expect(PerpsConnectionManager.getConnectionState().isInGracePeriod).toBe(
+        true,
+      );
+    });
+
     it('skips reconnect when existing connection is healthy (ping succeeds)', async () => {
       // Establish an initial connection
       await PerpsConnectionManager.connect();

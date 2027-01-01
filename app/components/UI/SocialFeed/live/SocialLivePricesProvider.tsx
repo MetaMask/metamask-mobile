@@ -19,6 +19,7 @@ import {
   usePerpsStream,
 } from '../../Perps/providers/PerpsStreamManager';
 import { selectPerpsEnabledFlag } from '../../Perps/selectors/featureFlags';
+import { usePerpsSurface } from '../../Perps/hooks/usePerpsSurface';
 import {
   planLiveSubscriptions,
   selectVisibleKeys,
@@ -121,6 +122,9 @@ const SocialLivePricesHost: React.FC<{ children: React.ReactNode }> = ({
   /** Keeps each channel's subscribe/unsubscribe calls ordered. */
   const spotOperationQueuesRef = useRef(new Map<string, Promise<unknown>>());
   const spotOperationTokensRef = useRef(new Map<string, symbol>());
+  // The feed only counts as a Perps surface once a perp card needs a price.
+  const [hasPerpCardOnScreen, setHasPerpCardOnScreen] = useState(false);
+  usePerpsSurface(hasPerpCardOnScreen);
   const perpUnsubscribeRef = useRef<(() => void) | null>(null);
   const perpSymbolsKeyRef = useRef('');
   const visibilityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -207,6 +211,7 @@ const SocialLivePricesHost: React.FC<{ children: React.ReactNode }> = ({
     perpSymbolsKeyRef.current = symbolsKey;
     perpUnsubscribeRef.current?.();
     perpUnsubscribeRef.current = null;
+    setHasPerpCardOnScreen(symbols.length > 0);
     if (symbols.length === 0) {
       return;
     }

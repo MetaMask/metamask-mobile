@@ -1,5 +1,6 @@
 import React from 'react';
 import { PerpsStreamProvider } from '../../../../UI/Perps/providers/PerpsStreamManager';
+import { usePerpsSurface } from '../../../../UI/Perps/hooks/usePerpsSurface';
 import { useHasExistingPosition } from '../../../../UI/Perps/hooks/useHasExistingPosition';
 import PositionSheetFooter, {
   type PositionSheetFooterProps,
@@ -15,6 +16,7 @@ const HoldingAwareFooter = ({
   perpTradeSymbol,
   ...footerProps
 }: PerpsHoldingFooterProps) => {
+  usePerpsSurface();
   const { isLoading, existingPosition } = useHasExistingPosition({
     asset: perpTradeSymbol ?? '',
   });

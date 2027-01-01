@@ -81,6 +81,7 @@ interface PendingReconnectRequest {
 }
 
 const MAX_SERIALIZED_RECONNECT_ATTEMPTS = 3;
+const PROVIDER_SETTLE_POLL_MS = 50;
 
 function logPerpsConnectionProof(
   stage: string,
@@ -123,6 +124,8 @@ class PerpsConnectionManagerClass {
   private ensureConnectedPromise: Promise<void> | null = null;
   private hasPreloaded = false;
   private isPreloading = false;
+  private isPricePrewarmEnabled = true;
+  private isMarketDataPrewarmEnabled = true;
   private prewarmCleanups: (() => void)[] = [];
   private unsubscribeFromStore: (() => void) | null = null;
   private previousAddress: string | undefined;
@@ -131,6 +134,13 @@ class PerpsConnectionManagerClass {
   private previousHip3Version: number = 0;
   private gracePeriodTimer: number | null = null;
   private isInGracePeriod = false;
+  private isGracePeriodInert = false;
+  // Released without a grace period, and not held again since.
+  private isAbandoned = false;
+  // From the start of a controller init until the next controller disconnect.
+  private isControllerOpen = false;
+  private readonly providerReads = new Set<Promise<unknown>>();
+  private releaseCount = 0;
   private pendingReconnectPromise: Promise<void> | null = null;
   private pendingReconnectRequest: PendingReconnectRequest | null = null;
   private connectionTimeoutRef: ReturnType<typeof setTimeout> | null = null;
@@ -777,8 +787,7 @@ class PerpsConnectionManagerClass {
     return (
       source === PERPS_CONNECTION_SOURCE.WALLET_ROOT_MOUNT ||
       source === PERPS_CONNECTION_SOURCE.WALLET_ROOT_RETRY ||
-      source === PERPS_CONNECTION_SOURCE.WALLET_ROOT_FOREGROUND ||
-      source === PERPS_CONNECTION_SOURCE.TUTORIAL_PRELOAD
+      source === PERPS_CONNECTION_SOURCE.WALLET_ROOT_FOREGROUND
     );
   }
 
@@ -810,6 +819,7 @@ class PerpsConnectionManagerClass {
 
     // Wallet-root always-on owns a single logical reference.
     this.connectionRefCount = Math.max(this.connectionRefCount, 1);
+    this.isAbandoned = false;
 
     // If the existing connection is healthy, keep it instead of forcing a reconnect.
     if (this.isConnected && this.isInitialized) {
@@ -835,6 +845,10 @@ class PerpsConnectionManagerClass {
             'PerpsConnectionManager: resumeFromForeground - retry ping also failed, falling through to soft reconnect',
           );
         }
+      }
+      // Released during the pings: the disconnect owns the socket now.
+      if (this.connectionRefCount <= 0) {
+        return;
       }
       if (connectionHealthy) {
         if (!suppressError) {
@@ -865,6 +879,7 @@ class PerpsConnectionManagerClass {
       `PerpsConnectionManager: Starting grace period for ${PERPS_CONSTANTS.ConnectionGracePeriodMs}ms`,
     );
     this.isInGracePeriod = true;
+    this.isGracePeriodInert = false;
 
     if (Device.isIos()) {
       // iOS: Start background timer, schedule with setTimeout, then stop immediately
@@ -903,6 +918,7 @@ class PerpsConnectionManagerClass {
       // is deliberate: distinguishing it would need an elapsed-time threshold,
       // which is exactly what left a 20-25s blind band in an earlier revision.
       const armedWhileBackgrounded = AppState.currentState !== 'active';
+      this.isGracePeriodInert = armedWhileBackgrounded;
       BackgroundTimer.start();
       this.gracePeriodTimer = setTimeout(() => {
         if (armedWhileBackgrounded) {
@@ -960,7 +976,10 @@ class PerpsConnectionManagerClass {
    * @param options.preserveCaches - Skip clearing stream caches (used by soft foreground resume).
    */
   private async performActualDisconnection(
-    options: { force?: boolean; preserveCaches?: boolean } = {},
+    options: {
+      force?: boolean;
+      preserveCaches?: boolean;
+    } = {},
   ): Promise<void> {
     DevLogger.log(
       `PerpsConnectionManager: Grace period expired, performing disconnection (refCount: ${this.connectionRefCount})`,
@@ -972,7 +991,7 @@ class PerpsConnectionManagerClass {
 
     // Only disconnect if we still have no references (unless forced)
     if (options.force || this.connectionRefCount <= 0) {
-      if (this.isConnected || this.isInitialized) {
+      if (this.isConnected || this.isInitialized || this.isControllerOpen) {
         // Track that we're disconnecting
         this.isDisconnecting = true;
 
@@ -1023,6 +1042,7 @@ class PerpsConnectionManagerClass {
             this.isPreloading = false; // Reset in-flight preload guard on disconnect
             this.clearError(); // Clear any errors on disconnect
 
+            this.isControllerOpen = false;
             await Engine.context.PerpsController.disconnect();
 
             DevLogger.log(
@@ -1107,6 +1127,16 @@ class PerpsConnectionManagerClass {
       this.cancelGracePeriod();
     }
 
+    // Set up monitoring when first entering Perps (refCount 0 -> 1)
+    if (this.connectionRefCount === 0) {
+      this.setupStateMonitoring();
+    }
+
+    // Take the reference before any wait or early return, so a disconnect
+    // requested in the meantime releases it.
+    this.connectionRefCount++;
+    this.isAbandoned = false;
+
     // Wait if we're still disconnecting
     if (this.isDisconnecting && this.disconnectPromise) {
       DevLogger.log(
@@ -1116,14 +1146,6 @@ class PerpsConnectionManagerClass {
       // Add small delay to ensure cleanup is complete
       await wait(PERPS_CONSTANTS.ReconnectionCleanupDelayMs);
     }
-
-    // Set up monitoring when first entering Perps (refCount 0 -> 1)
-    if (this.connectionRefCount === 0) {
-      this.setupStateMonitoring();
-    }
-
-    // Increment refCount BEFORE any early returns to prevent reference count mismatch
-    this.connectionRefCount++;
 
     // Wait if we're already reconnecting
     if (this.pendingReconnectPromise) {
@@ -1136,6 +1158,10 @@ class PerpsConnectionManagerClass {
         this.clearError();
         return Promise.resolve();
       }
+    }
+    // Released during a wait above.
+    if (this.connectionRefCount <= 0) {
+      return;
     }
     DevLogger.log(
       `PerpsConnectionManager: Connection requested (refCount: ${this.connectionRefCount}, isConnected: ${this.isConnected}, isInitialized: ${this.isInitialized})`,
@@ -1190,11 +1216,17 @@ class PerpsConnectionManagerClass {
         await withPerpsConnectionAttemptContext(
           { source, suppressError },
           async () => {
+            this.isControllerOpen = true;
             await Engine.context.PerpsController.init();
           },
         );
         if (initializationGeneration !== this.initializationGeneration) return;
         this.isInitialized = true;
+        if (this.isAbandoned) {
+          this.clearConnectionTimeout();
+          traceData = { success: false, reason: 'released' };
+          return;
+        }
         setMeasurement(
           PerpsMeasurementName.PerpsProviderInit,
           performance.now() - initStart,
@@ -1267,7 +1299,9 @@ class PerpsConnectionManagerClass {
         // Stage 3: Pre-load positions and orders subscriptions to populate cache
         const preloadStart = performance.now();
         const preloadedUserContextKey = this.getSelectedUserContextKey();
-        await this.preloadSubscriptions();
+        if (!this.isAbandoned) {
+          await this.preloadSubscriptions();
+        }
         if (initializationGeneration !== this.initializationGeneration) return;
         if (
           this.isInitialized &&
@@ -1343,6 +1377,9 @@ class PerpsConnectionManagerClass {
         }
         if (this.initPromise === initPromise) {
           this.initPromise = null;
+          // Not awaited: a caller that returns meanwhile must start a new
+          // connect, not join this finished one.
+          void this.disconnectIfUnreferenced();
         }
       }
     })();
@@ -1433,6 +1470,7 @@ class PerpsConnectionManagerClass {
     } finally {
       if (this.pendingReconnectPromise === reconnectPromise) {
         this.pendingReconnectPromise = null;
+        void this.disconnectIfUnreferenced();
       }
     }
   }
@@ -1447,6 +1485,12 @@ class PerpsConnectionManagerClass {
       attempt += 1
     ) {
       this.pendingReconnectRequest = null;
+      // Nobody is left to reconnect for. The next connect reads the new context.
+      if (this.isAbandoned) {
+        this.pendingSkipMarketNotify = false;
+        this.pendingConnectionGenerationAdvanced = false;
+        return;
+      }
       try {
         await this.performReconnection();
         lastError = undefined;
@@ -1608,6 +1652,7 @@ class PerpsConnectionManagerClass {
       // without this, init() silently skips when the controller thinks it's
       // already initialized (even though the underlying WebSocket is dead).
       const reinitStart = performance.now();
+      this.isControllerOpen = false;
       try {
         await Engine.context.PerpsController.disconnect();
       } catch {
@@ -1615,6 +1660,18 @@ class PerpsConnectionManagerClass {
           'PerpsConnectionManager: disconnect before reinit failed (continuing)',
         );
       }
+      const stopIfAbandoned = (): boolean => {
+        if (this.isAbandoned) {
+          this.clearConnectionTimeout();
+          clearPendingPerpsCufTraces();
+          traceData = { success: false, reason: 'released' };
+        }
+        return this.isAbandoned;
+      };
+      if (stopIfAbandoned()) {
+        return;
+      }
+      this.isControllerOpen = true;
       await Engine.context.PerpsController.init();
       setMeasurement(
         PerpsMeasurementName.PerpsControllerReinit,
@@ -1648,6 +1705,10 @@ class PerpsConnectionManagerClass {
             `PerpsConnectionManager: Waited ${waited}ms for concurrent reinit to complete`,
           );
         }
+      }
+
+      if (stopIfAbandoned()) {
+        return;
       }
 
       // Validate connection with WebSocket health check ping before marking as connected
@@ -1706,7 +1767,9 @@ class PerpsConnectionManagerClass {
       // Stage 4: Pre-load subscriptions again with new account
       const preloadStart = performance.now();
       const preloadedUserContextKey = this.getSelectedUserContextKey();
-      await this.preloadSubscriptions();
+      if (!this.isAbandoned) {
+        await this.preloadSubscriptions();
+      }
       if (
         this.isInitialized &&
         preloadedUserContextKey === this.getSelectedUserContextKey()
@@ -1845,7 +1908,12 @@ class PerpsConnectionManagerClass {
         this.advanceConnectionGeneration();
         this.setInitializedMarketContextKey(null);
       }
+      const releaseCount = this.releaseCount;
       await this.performActualDisconnection({ force: true, preserveCaches });
+      // Released during the teardown: there is nobody left to reconnect for.
+      if (this.connectionRefCount <= 0 && this.releaseCount !== releaseCount) {
+        return;
+      }
     }
 
     // Reset refCount so connect() brings it to exactly 1.
@@ -1864,13 +1932,57 @@ class PerpsConnectionManagerClass {
     // clearing during disconnect. Rebind active channel handles after the
     // controller comes back so subscribers do not keep stale WebSocket
     // unsubscribe references from the pre-reconnect provider.
-    if (preserveCaches) {
+    if (preserveCaches && this.connectionRefCount > 0) {
       this.resubscribeActiveStreamChannels(false);
     }
   }
 
-  async disconnect(): Promise<void> {
+  /**
+   * Honors a disconnect that arrived while a connect or reconnect was running,
+   * when there was nothing to tear down yet.
+   */
+  private async disconnectIfUnreferenced(): Promise<void> {
+    if (this.connectionRefCount > 0) {
+      return;
+    }
+    if (this.isConnected && !this.isAbandoned) {
+      if (!this.isInGracePeriod) {
+        this.scheduleGracePeriodDisconnection();
+      }
+      return;
+    }
+    if (this.providerReads.size > 0) {
+      // Closing a provider can cut off a read that it is still answering.
+      await Promise.race([
+        Promise.allSettled(this.providerReads),
+        wait(PERPS_CONSTANTS.ConnectionGracePeriodMs),
+      ]);
+      // Held again, or a connect that will close by itself is running.
+      if (
+        this.connectionRefCount > 0 ||
+        this.initPromise ||
+        this.pendingReconnectPromise
+      ) {
+        return;
+      }
+    }
+    // Nobody retries a failed connect that was released, so close it here too.
+    this.cancelGracePeriod();
+    await this.performActualDisconnection();
+  }
+
+  /**
+   * Releases one reference. The last release disconnects after the grace period.
+   *
+   * @param options - Release options.
+   * @param options.skipGracePeriod - Disconnect at once, for streams no screen
+   * has used.
+   */
+  async disconnect({
+    skipGracePeriod = false,
+  }: { skipGracePeriod?: boolean } = {}): Promise<void> {
     this.connectionRefCount--;
+    this.releaseCount++;
     DevLogger.log(
       `PerpsConnectionManager: Disconnection requested (refCount: ${this.connectionRefCount})`,
     );
@@ -1879,8 +1991,21 @@ class PerpsConnectionManagerClass {
     if (this.connectionRefCount <= 0) {
       this.connectionRefCount = 0; // Ensure it doesn't go negative
 
-      // If we're already in grace period, no need to restart it
-      if (this.isInGracePeriod) {
+      if (skipGracePeriod) {
+        this.isAbandoned = true;
+        const isSettling = this.initPromise ?? this.pendingReconnectPromise;
+        // A running connect disconnects by itself when it settles.
+        if (!isSettling && (this.isConnected || this.isInitialized)) {
+          await this.disconnectIfUnreferenced();
+        }
+        return;
+      }
+
+      // If we're already in grace period, no need to restart it, unless its
+      // timer was armed in the iOS background and will not disconnect.
+      const canReplaceInertTimer =
+        this.isGracePeriodInert && AppState.currentState === 'active';
+      if (this.isInGracePeriod && !canReplaceInertTimer) {
         DevLogger.log(
           'PerpsConnectionManager: Already in grace period, keeping existing timer',
         );
@@ -1924,31 +2049,35 @@ class PerpsConnectionManagerClass {
       // Get the singleton StreamManager instance
       const streamManager = getStreamManagerInstance();
 
-      // Pre-warm all channels including prices for all markets
+      // Pre-warm all channels, including prices for all markets when allowed
       // This creates persistent subscriptions that keep connections alive
       // Store cleanup functions to call when leaving Perps
       const positionCleanup = streamManager.positions.prewarm();
       const orderCleanup = streamManager.orders.prewarm();
       const accountCleanup = streamManager.account.prewarm();
-      const marketDataCleanup = streamManager.marketData.prewarm();
+      if (this.isMarketDataPrewarmEnabled) {
+        this.prewarmCleanups.push(streamManager.marketData.prewarm());
+      } else {
+        // Refills a list that is already on screen, and is a no-op otherwise.
+        streamManager.marketData.reconnect();
+      }
       const oiCapCleanup = streamManager.oiCaps.prewarm();
       const fillsCleanup = streamManager.fills.prewarm();
 
       // Portfolio balance updates are now handled by usePerpsPortfolioBalance via usePerpsLiveAccount
 
       // Position updates are no longer needed for balance persistence since we use live streams
-      // Price channel prewarm is async and subscribes to all market prices
-      const priceCleanup = await streamManager.prices.prewarm();
-
+      // Register every cleanup before waiting, so that a teardown in the
+      // meantime still runs them.
       this.prewarmCleanups.push(
         positionCleanup,
         orderCleanup,
         accountCleanup,
-        marketDataCleanup,
         oiCapCleanup,
         fillsCleanup,
-        priceCleanup,
+        () => streamManager.prices.cleanupPrewarm(),
       );
+      await this.startPriceStream();
 
       // Give subscriptions a moment to receive initial data
       await wait(PERPS_CONSTANTS.InitialDataDelayMs);
@@ -1971,6 +2100,49 @@ class PerpsConnectionManagerClass {
     } finally {
       this.isPreloading = false;
     }
+  }
+
+  /**
+   * Prewarm every market's price, or subscribe only to the symbols that mounted
+   * screens ask for when the device or network tier rules the prewarm out.
+   * `preloadSubscriptions` registers the cleanup for both.
+   */
+  private async startPriceStream(): Promise<void> {
+    const { prices } = getStreamManagerInstance();
+    if (this.isPricePrewarmEnabled) {
+      await prices.prewarm();
+      return;
+    }
+    prices.cleanupPrewarm();
+    prices.reconnect();
+  }
+
+  /**
+   * Allow or stop the all-market price prewarm. Applies immediately to a live
+   * connection, otherwise to the next one.
+   */
+  setPricePrewarmEnabled(isEnabled: boolean): void {
+    if (this.isPricePrewarmEnabled === isEnabled) {
+      return;
+    }
+    this.isPricePrewarmEnabled = isEnabled;
+    if (!this.hasPreloaded) {
+      return;
+    }
+    this.startPriceStream().catch((error) => {
+      Logger.error(
+        ensureError(error, 'PerpsConnectionManager.setPricePrewarmEnabled'),
+        { tags: { feature: PERPS_CONSTANTS.FeatureName } },
+      );
+    });
+  }
+
+  /**
+   * Allow or stop fetching the market list, from the next connection on, before
+   * a screen subscribes to it.
+   */
+  setMarketDataPrewarmEnabled(isEnabled: boolean): void {
+    this.isMarketDataPrewarmEnabled = isEnabled;
   }
 
   /**
@@ -2031,6 +2203,66 @@ class PerpsConnectionManagerClass {
 
   getInitializedUserContextKey(): string | null {
     return this.initializedUserContextKey;
+  }
+
+  /** Whether the initialized provider is the selected one, not a previous one. */
+  private isSelectedMarketContextReady(): boolean {
+    return (
+      this.isInitialized &&
+      this.initializedMarketContextKey === this.getSelectedMarketContextKey()
+    );
+  }
+
+  /**
+   * Runs a one-off read that the controller answers from its active provider,
+   * or from Hyperliquid while none is initialized. Waits while the connection
+   * closes or moves to another provider, because the previous provider would
+   * still answer, and keeps an unused connection open until the read is done.
+   *
+   * @param read - The read. Receives whether the selected provider answers.
+   * @param selection - The network and provider the caller wants data for. The
+   * read fails when they are no longer selected, so that the caller does not
+   * store another selection's data under this one.
+   * @param selection.network - The Perps network.
+   * @param selection.provider - The Perps provider.
+   * @returns The result of the read.
+   */
+  async readFromSelectedProvider<Result>(
+    read: (isInitialized: boolean) => Promise<Result>,
+    selection: {
+      network: ReturnType<typeof selectPerpsNetwork>;
+      provider: ReturnType<typeof selectPerpsProvider>;
+    },
+  ): Promise<Result> {
+    let waitedMs = 0;
+    while (
+      this.isDisconnecting ||
+      (this.isConnected && !this.isSelectedMarketContextReady())
+    ) {
+      if (waitedMs >= PERPS_CONSTANTS.ConnectionAttemptTimeoutMs) {
+        throw new Error('Perps provider did not settle');
+      }
+      await wait(PROVIDER_SETTLE_POLL_MS);
+      waitedMs += PROVIDER_SETTLE_POLL_MS;
+    }
+    const state = store.getState();
+    if (
+      selectPerpsNetwork(state) !== selection.network ||
+      selectPerpsProvider(state) !== selection.provider
+    ) {
+      throw new Error('Perps selection changed before the read');
+    }
+    const isInitialized = this.isInitialized;
+    const result = read(isInitialized);
+    if (!isInitialized) {
+      return result;
+    }
+    this.providerReads.add(result);
+    try {
+      return await result;
+    } finally {
+      this.providerReads.delete(result);
+    }
   }
 
   isSelectedUserContextReady(): boolean {

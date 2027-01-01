@@ -66,6 +66,7 @@ import {
   isPriceRowFrom,
 } from './priceRowSource';
 import { getPreloadedData } from '../hooks/stream/hasCachedPerpsData';
+import { hasOpenedPerpsSurface } from '../services/PerpsSurfaceActivation';
 import { InternalAccount } from '@metamask/keyring-internal-api';
 import { TERMINAL_GLOBAL_SNAPSHOT_DATA_SOURCE } from '../constants/terminalApi';
 import {
@@ -278,6 +279,10 @@ abstract class StreamChannel<T> {
   // attribute an already-present value to the instant it was delivered rather
   // than to when the caller happened to look.
   protected lastDeliveredAt: number | null = null;
+  // Same, for provider data only. Survives cache clears once a Perps surface has
+  // opened, so a caller holding a value read elsewhere can tell whether the
+  // stream has since superseded it.
+  private lastFreshDeliveryAt: number | null = null;
   protected deliveryRevision = 0;
   // Set when a delivery is dropped because the channel is paused, so resume()
   // knows the cache holds data the subscribers never saw.
@@ -304,6 +309,9 @@ abstract class StreamChannel<T> {
     }
 
     this.lastDeliveredAt = Date.now();
+    if (source === 'fresh' && updates !== null) {
+      this.lastFreshDeliveryAt = this.lastDeliveredAt;
+    }
     this.subscribers.forEach((subscriber) => {
       const payload = this.getPayloadForSubscriber(subscriber, updates);
       if (payload !== undefined) {
@@ -341,6 +349,11 @@ abstract class StreamChannel<T> {
    */
   public getLastDeliveredAt(): number | null {
     return this.lastDeliveredAt;
+  }
+
+  /** When provider data, not the disk cache, was last delivered. */
+  public getLastFreshDeliveryAt(): number | null {
+    return this.lastFreshDeliveryAt;
   }
 
   /** Current provider failure, retained while other providers keep delivering. */
@@ -878,6 +891,10 @@ abstract class StreamChannel<T> {
     this.cacheAccountAddress = null;
     this.wsConnectionStartTime = null;
     this.lastDeliveredAt = null;
+    // A prewarm that never led to Perps must not make its data look current.
+    if (!hasOpenedPerpsSurface()) {
+      this.lastFreshDeliveryAt = null;
+    }
 
     // Clear the cache
     this.cache.clear();
@@ -923,9 +940,11 @@ abstract class StreamChannel<T> {
 
 // Specific channel for prices
 class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
-  private readonly symbols = new Set<string>();
+  /** Symbols named in the current on-demand subscription. */
+  private subscribedSymbols = new Set<string>();
   private prewarmUnsubscribe?: () => void;
   private actualPriceUnsubscribe?: () => void;
+  private symbolResubscribeTimer?: ReturnType<typeof setTimeout>;
   private firstDataTraceId?: string;
   private deliveryToken = 0;
 
@@ -1041,7 +1060,12 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
     }
 
     // Collect all unique symbols from subscribers
-    const allSymbols = Array.from(this.symbols);
+    this.subscribedSymbols = new Set(
+      Array.from(this.subscribers.values()).flatMap(
+        ({ symbols }) => symbols ?? [],
+      ),
+    );
+    const allSymbols = Array.from(this.subscribedSymbols);
 
     DevLogger.log(
       `PriceStreamChannel: allSymbols len=`,
@@ -1191,6 +1215,30 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
     }
   }
 
+  /** Coalesces the symbols of rows that mount together into one resubscribe. */
+  private scheduleSymbolResubscribe(): void {
+    this.symbolResubscribeTimer ??= setTimeout(() => {
+      this.symbolResubscribeTimer = undefined;
+      const previousSubscription = this.wsSubscription;
+      if (!previousSubscription || this.prewarmUnsubscribe) {
+        return;
+      }
+      this.endOpenFirstDataTrace();
+      // Open the wider subscription first so mounted rows keep their stream.
+      this.wsSubscription = null;
+      this.connect();
+      previousSubscription();
+    }, 0);
+  }
+
+  public disconnect(): void {
+    if (this.symbolResubscribeTimer) {
+      clearTimeout(this.symbolResubscribeTimer);
+      this.symbolResubscribeTimer = undefined;
+    }
+    super.disconnect();
+  }
+
   subscribeToSymbols(params: {
     symbols: string[];
     /**
@@ -1201,19 +1249,7 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
     callback: (prices: Record<string, PriceUpdate>) => void;
     throttleMs?: number;
   }): () => void {
-    // Track symbols for filtering
-    params.symbols.forEach((s) => {
-      this.symbols.add(s);
-    });
-
-    // Ensure connection is established (allMids provides all symbols)
-    // No need to reconnect when new symbols are added since allMids
-    // already provides prices for all markets
-    if (!this.wsSubscription && !this.prewarmUnsubscribe) {
-      this.connect();
-    }
-
-    return this.subscribe({
+    const unsubscribe = this.subscribe({
       // Registering symbols lets the channel scope dispatch to only the
       // subscribers interested in the symbols present in a given tick.
       symbols: params.symbols,
@@ -1241,6 +1277,19 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
       },
       throttleMs: params.throttleMs,
     });
+
+    // The prewarm already covers every market. Without it, the controller only
+    // delivers the symbols named when the subscription opened, so a new symbol
+    // needs a wider one.
+    if (
+      this.wsSubscription &&
+      !this.prewarmUnsubscribe &&
+      params.symbols.some((symbol) => !this.subscribedSymbols.has(symbol))
+    ) {
+      this.scheduleSymbolResubscribe();
+    }
+
+    return unsubscribe;
   }
 
   /**
@@ -1367,11 +1416,14 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
             context: 'PriceStreamChannel.prewarm.backgroundFetch',
           },
         );
+        if (currentCycleId !== this.prewarmCycleId) return;
         // Reset state so subsequent prewarm/connect calls can recover
         this.prewarmUnsubscribe = undefined;
         this.allMarketSymbols = [];
         // Reconnect waiting subscribers that were skipped because prewarm was pending
-        if (this.subscribers.size > 0) {
+        if (this.wsSubscription) {
+          this.scheduleSymbolResubscribe();
+        } else if (this.subscribers.size > 0) {
           this.connect();
         }
       });

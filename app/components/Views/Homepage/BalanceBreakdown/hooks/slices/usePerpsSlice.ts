@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import type { PerpsActiveProviderMode } from '@metamask/perps-controller';
 import BigNumber from 'bignumber.js';
-import { usePerpsLiveAccount } from '../../../../../UI/Perps/hooks';
+import { usePerpsBalanceAccount } from '../../../../../UI/Perps/hooks/usePerpsBalanceAccount';
 import { usePerpsConnection } from '../../../../../UI/Perps/hooks/usePerpsConnection';
 import { selectPerpsEnabledFlag } from '../../../../../UI/Perps/selectors/featureFlags';
 import {
@@ -20,10 +20,11 @@ export function usePerpsSlice(toUserCurrency: FiatConverter): BalanceSlice {
   const activeProvider = useSelector(selectPerpsProvider) as
     | PerpsActiveProviderMode
     | undefined;
-  const { account, aggregate, isInitialLoading } = usePerpsLiveAccount({
-    enabled: isEnabled,
-    throttleMs: PERPS_HOMEPAGE_THROTTLE_MS,
-  });
+  const { account, aggregate, isInitialLoading, isLive, hasError } =
+    usePerpsBalanceAccount({
+      enabled: isEnabled,
+      throttleMs: PERPS_HOMEPAGE_THROTTLE_MS,
+    });
   const { error: connectionError } = usePerpsConnection();
 
   // Trading eligibility must not hide funds because geo-blocked users can
@@ -34,6 +35,10 @@ export function usePerpsSlice(toUserCurrency: FiatConverter): BalanceSlice {
   const convertedValue = toUserCurrency(totalBalanceUsd);
   const isPartial = aggregate?.status === 'partial';
   const totalBalance1dAgoFiat = useMemo(() => {
+    // Only the stream refreshes the stored baseline.
+    if (!isLive) {
+      return undefined;
+    }
     // Match the baseline to the venues represented in the live total. A
     // missing or non-finite observation makes the change figure unavailable.
     const venueIds = getBaselineVenueIds(
@@ -58,11 +63,11 @@ export function usePerpsSlice(toUserCurrency: FiatConverter): BalanceSlice {
       totalUsd += value1dAgo.toNumber();
     }
     return toUserCurrency(totalUsd);
-  }, [account, perpsBalances, activeProvider, toUserCurrency]);
+  }, [account, perpsBalances, activeProvider, isLive, toUserCurrency]);
 
   const status = useMemo(() => {
     if (isIneligible) return 'ineligible' as const;
-    if (!account && connectionError) return 'error' as const;
+    if (!account && (connectionError || hasError)) return 'error' as const;
     if (isInitialLoading) return 'loading' as const;
     if (!account) return 'loading' as const;
     if (convertedValue === undefined) return 'error' as const;
@@ -75,6 +80,7 @@ export function usePerpsSlice(toUserCurrency: FiatConverter): BalanceSlice {
     account,
     connectionError,
     convertedValue,
+    hasError,
     isIneligible,
     isInitialLoading,
     isPartial,

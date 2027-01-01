@@ -4,6 +4,10 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { PerpsMode } from '@metamask/perps-controller';
 import Routes from '../../../../../constants/navigation/Routes';
 import { PERPS_LEARN_MORE_URL } from '../../../../../constants/urls';
+import {
+  hasOpenedPerpsSurface,
+  startPerpsSurfaceSession,
+} from '../../services/PerpsSurfaceActivation';
 import PerpsTutorialCarousel, {
   PERPS_RIVE_ARTBOARD_NAMES,
 } from './PerpsTutorialCarousel';
@@ -200,6 +204,16 @@ describe('PerpsTutorialCarousel', () => {
   });
 
   describe('Component Rendering', () => {
+    it('starts the Perps streams', () => {
+      startPerpsSurfaceSession();
+
+      const { unmount } = render(<PerpsTutorialCarousel />);
+
+      expect(hasOpenedPerpsSurface()).toBe(true);
+      unmount();
+      startPerpsSurfaceSession();
+    });
+
     it('renders tutorial screens correctly', () => {
       render(<PerpsTutorialCarousel />);
 

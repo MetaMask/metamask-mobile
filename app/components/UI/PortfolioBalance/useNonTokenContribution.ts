@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useSelector } from 'react-redux';
 import type { Hex } from '@metamask/byte-utils';
-import { usePerpsLiveAccount } from '../Perps/hooks/stream/usePerpsLiveAccount';
+import { usePerpsBalanceAccount } from '../Perps/hooks/usePerpsBalanceAccount';
 import { usePerpsConnection } from '../Perps/hooks/usePerpsConnection';
 import { selectPerpsEnabledFlag } from '../Perps/selectors/featureFlags';
 import {
@@ -56,23 +56,27 @@ export const useNonTokenContribution = (): NonTokenContribution => {
   );
 
   const perpsEnabled = useSelector(selectPerpsEnabledFlag);
-  const { account, isInitialLoading } = usePerpsLiveAccount({
-    enabled: perpsEnabled,
-    throttleMs: PERPS_BALANCE_THROTTLE_MS,
-  });
+  const { account, aggregate, isInitialLoading, hasError } =
+    usePerpsBalanceAccount({
+      enabled: perpsEnabled,
+      throttleMs: PERPS_BALANCE_THROTTLE_MS,
+    });
   const { error: connectionError } = usePerpsConnection();
   const perpsUsd = parseFloat(account?.totalBalance ?? '0') || 0;
   const perpsFiat = toUserCurrency(perpsUsd);
   let perps: PortfolioSlice = SKIP;
   if (perpsEnabled) {
-    if (!account && connectionError) {
+    if (!account && (connectionError || hasError)) {
       perps = { status: 'error', valueFiat: 0 };
     } else if (isInitialLoading || !account) {
       perps = LOADING;
     } else if (perpsFiat === undefined) {
       perps = { status: 'error', valueFiat: 0 };
     } else {
-      perps = { status: 'ready', valueFiat: perpsFiat };
+      perps = {
+        status: aggregate?.status === 'partial' ? 'partial' : 'ready',
+        valueFiat: perpsFiat,
+      };
     }
   }
 

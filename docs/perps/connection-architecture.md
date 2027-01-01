@@ -31,37 +31,54 @@ Code: `app/components/UI/Perps/providers/PerpsAlwaysOnProvider.tsx` `PerpsAlways
 
 ## Who connects and disconnects
 
-| Caller                        | Call                                                                       | When                                                                                                                                      |
-| ----------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `PerpsAlwaysOnProvider`       | `resumeFromForeground({ source: wallet_root_mount, suppressError: true })` | Mount while `selectPerpsEnabledFlag` is true. On failure, one retry after `ConnectRetryDelayMs` (200 ms) with source `wallet_root_retry`. |
-| `PerpsAlwaysOnProvider`       | `disconnect()`                                                             | The app leaves `active`, on unmount, and when Perps is disabled. See [App state](#app-state).                                             |
-| `PerpsAlwaysOnProvider`       | `resumeFromForeground({ source: wallet_root_foreground })`                 | The app returns to `active`, after `ReconnectionDelayAndroidMs` (300 ms) on both platforms.                                               |
-| `PerpsTutorialCarousel`       | `connect({ source: tutorial_preload, suppressError: true })`               | Tutorial mount. There is no matching `disconnect()`.                                                                                      |
-| `PerpsGlobalErrorGate`        | `reconnectWithNewContext({ force: true })`                                 | Retry on the Perps connection error screen.                                                                                               |
-| `PerpsSectionMain` (Homepage) | context `reconnectWithNewContext({ force: true })`                         | Retry on the Homepage Perps section error.                                                                                                |
-| `PerpsConnectionProvider`     | `ensureConnected({ source: perps_fullscreen_entry })`                      | Mount while idle, only without `suppressErrorView`. All 11 instances pass `suppressErrorView`, so this path does not run.                 |
-| `useWebSocketHealthToast`     | `PerpsController.reconnect()`, not through the manager                     | Toast retry tap, and 10 s after an unintentional WebSocket `Disconnected`.                                                                |
-| `PerpsConnectionManager`      | `reconnectWithNewContext()`                                                | Account, Perps network, provider or HIP-3 config change, and network restore. See [Reconnection](#reconnection).                          |
-| `AgenticService` (dev tools)  | `ensureConnected({ source: agentic_refresh_perps_streams })`               | Agent-driven stream refresh.                                                                                                              |
+| Caller                        | Call                                                                       | When                                                                                                                                                                                                     |
+| ----------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PerpsAlwaysOnProvider`       | `resumeFromForeground({ source: wallet_root_mount, suppressError: true })` | The first Perps surface shown while `selectPerpsEnabledFlag` is true. See [Perps surfaces](#perps-surfaces). On failure, one retry after `ConnectRetryDelayMs` (200 ms) with source `wallet_root_retry`. |
+| `PerpsAlwaysOnProvider`       | `disconnect()`                                                             | Once streams have started: the app leaves `active`, on unmount, and when Perps is disabled. See [App state](#app-state).                                                                                 |
+| `PerpsAlwaysOnProvider`       | `resumeFromForeground({ source: wallet_root_foreground })`                 | Once streams have started: the app returns to `active`, after `ReconnectionDelayAndroidMs` (300 ms) on both platforms.                                                                                   |
+| `PerpsGlobalErrorGate`        | `reconnectWithNewContext({ force: true })`                                 | Retry on the Perps connection error screen.                                                                                                                                                              |
+| `PerpsSectionMain` (Homepage) | context `reconnectWithNewContext({ force: true })`                         | Retry on the Homepage Perps section error.                                                                                                                                                               |
+| `PerpsConnectionProvider`     | `ensureConnected({ source: perps_fullscreen_entry })`                      | Mount while idle, only without `suppressErrorView`. All 11 instances pass `suppressErrorView`, so this path does not run.                                                                                |
+| `useWebSocketHealthToast`     | `PerpsController.reconnect()`, not through the manager                     | Toast retry tap, and 10 s after an unintentional WebSocket `Disconnected`.                                                                                                                               |
+| `PerpsConnectionManager`      | `reconnectWithNewContext()`                                                | Account, Perps network, provider or HIP-3 config change, and network restore. See [Reconnection](#reconnection).                                                                                         |
+| `AgenticService` (dev tools)  | `ensureConnected({ source: agentic_refresh_perps_streams })`               | Agent-driven stream refresh.                                                                                                                                                                             |
 
 The context also exposes `connect` and `disconnect`; no component calls them. `usePerpsNetworkConfig` exposes a direct `PerpsController.disconnect()`; no component calls it.
 
-Code: `app/components/UI/Perps/providers/PerpsAlwaysOnProvider.tsx` `scheduleSilentEnsureConnected`; `app/components/UI/Perps/components/PerpsTutorialCarousel/PerpsTutorialCarousel.tsx`; `app/components/UI/Perps/components/PerpsGlobalErrorGate/PerpsGlobalErrorGate.tsx` `handleRetry`; `app/components/Views/Homepage/Sections/Perpetuals/PerpsSectionMain.tsx`; `app/components/UI/Perps/hooks/useWebSocketHealthToast.ts` `handleRetry`, `scheduleAutoRetry`; `app/components/UI/Perps/hooks/usePerpsNetworkConfig.ts` `disconnect`; `app/dev-tools/AgenticService/AgenticService.ts` `refreshPerpsStreams`; `app/components/UI/Perps/constants/perpsConfig.ts` `PERPS_CONNECTION_SOURCE`.
+Code: `app/components/UI/Perps/providers/PerpsAlwaysOnProvider.tsx` `scheduleSilentEnsureConnected`; `app/components/UI/Perps/components/PerpsGlobalErrorGate/PerpsGlobalErrorGate.tsx` `handleRetry`; `app/components/Views/Homepage/Sections/Perpetuals/PerpsSectionMain.tsx`; `app/components/UI/Perps/hooks/useWebSocketHealthToast.ts` `handleRetry`, `scheduleAutoRetry`; `app/components/UI/Perps/hooks/usePerpsNetworkConfig.ts` `disconnect`; `app/dev-tools/AgenticService/AgenticService.ts` `refreshPerpsStreams`; `app/components/UI/Perps/constants/perpsConfig.ts` `PERPS_CONNECTION_SOURCE`.
 
 ## PerpsAlwaysOnProvider
 
 - Mounted in `app/components/Views/Wallet/index.tsx`, inside `ErrorBoundary`, around all wallet content.
 - Holds the single `AppState` listener for the connection.
-- Calls `startMarketDataPreload()` when Perps is enabled and `stopMarketDataPreload()` when it is disabled or unmounts.
+- Calls `startMarketDataPreload()` once a surface is shown and the network tier allows it, and `stopMarketDataPreload()` when that stops being true or it unmounts.
+- Passes the prewarm policy to the manager with `setPricePrewarmEnabled()` and `setMarketDataPrewarmEnabled()`.
 - Starts lifecycle tracking for the CUF `lifecycle_context` tag.
 - Runs Chase discovery, suspends Chase orders before a disconnect, handles `PerpsController:chaseOrderMaxDistanceReached`, and mounts `ChaseNotificationPreference`.
 - Provides no React context, knows no screens, and holds no stream subscriptions.
 
 Code: `app/components/Views/Wallet/index.tsx`; `app/components/UI/Perps/providers/PerpsAlwaysOnProvider.tsx` `PerpsAlwaysOnProvider`; `app/components/UI/Perps/utils/perpsLifecycleContext.ts` `initPerpsLifecycleTracking`; `app/components/UI/Perps/hooks/usePerpsChaseOrders.ts` `usePerpsChaseOrders`.
 
+## Perps surfaces
+
+Streams stay closed at the wallet root until the trade menu opens or the first Perps surface is shown. Once a surface is shown they stay open for the wallet session. Unmounting the wallet root ends the session.
+
+- `usePerpsSurface(isShown)` marks the calling component as a surface. `PerpsConnectionProvider` does this unless it gets `startsStreams={false}`.
+- A screen that reads Perps streams outside such a provider must call `usePerpsSurface()`, or it waits forever.
+- The trade menu calls `usePerpsStreamPrewarm()`, which runs the streams while it is open, unless the price prewarm is off (see below). Dismissing the menu disconnects at once, without the grace period. Picking Perps keeps the streams for up to 10 s while the screen mounts (`expectPerpsSurface()`). A prewarm stops in the background and starts again on return.
+- Wallet totals use `usePerpsBalanceAccount`, which makes one REST read per account until the streams open. `readFromSelectedProvider()` holds that read back while the provider changes, and delays the close of a dismissed prewarm until the read is done.
+
+| Condition                              | Price prewarm | Market preload |
+| -------------------------------------- | ------------- | -------------- |
+| Network tier `NONE` or `SLOW_CELLULAR` | Off           | Off            |
+| Hardware tier `LOW`                    | Off           | On             |
+| Anything else, including unknown tiers | On            | On             |
+
+Code: `app/components/UI/Perps/services/PerpsSurfaceActivation.ts`; `app/components/UI/Perps/hooks/usePerpsSurface.ts`; `app/components/UI/Perps/hooks/usePerpsBalanceAccount.ts`; `app/components/UI/Perps/utils/perpsPrewarmPolicy.ts` `getPerpsPrewarmPolicy`.
+
 ## PerpsConnectionProvider
 
-- Props are `isEnabled` (polling on), `isFullScreen` and `suppressErrorView`.
+- Props are `isEnabled` (polling on), `startsStreams` (counts as a [Perps surface](#perps-surfaces)), `isFullScreen` and `suppressErrorView`.
 - Turns the manager's state into React state by polling every 100 ms. E2E builds (`hasTestOverrides`) skip polling and use a connected mock state.
 - Context value: `{ isConnected, isConnecting, isInitialized, error, connect, disconnect, reconnectWithNewContext, resetError }`. The callbacks are stable, delegate to the manager and report failures with `Logger.error`, except that `connect` logs expected aborts with `DevLogger` (see [instrumentation.md](instrumentation.md#error-reporting)).
 - Renders `PerpsConnectionErrorView` on error only without `suppressErrorView`. Every instance passes it, so the Perps error screen comes from `PerpsGlobalErrorGate`.
@@ -80,8 +97,8 @@ Code: `app/components/UI/Perps/providers/PerpsConnectionProvider.tsx` `PerpsConn
 | `getConnectionState()`, `resetError()`, `waitForConnection()` | Polling, error reset, and a promise that settles when the current connect or reconnect settles.                                                                                                                                                                                                                                                     |
 
 - State fields are `isConnected`, `isConnecting`, `isInitialized`, `isDisconnecting`, `isInGracePeriod`, `error`.
-- The wallet root and `ensureConnected` keep the reference count at 1. The tutorial `connect()` raises it to 2 until the next `disconnect()` or `ensureConnected`.
-- Failures set `error` unless suppressed. Sources `wallet_root_mount`, `wallet_root_retry`, `wallet_root_foreground` and `tutorial_preload` suppress by default.
+- The wallet root and `ensureConnected` keep the reference count at 1.
+- Failures set `error` unless suppressed. Sources `wallet_root_mount`, `wallet_root_retry` and `wallet_root_foreground` suppress by default.
 - It creates no providers and writes no Redux state. It deletes the MMKV cold-start keys on a context change.
 - Its Redux and NetInfo listeners, once started, stay for the app's lifetime. `cleanupStateMonitoring` has no caller.
 
@@ -89,20 +106,20 @@ Code: `app/components/UI/Perps/services/PerpsConnectionManager.ts` `resumeFromFo
 
 ## App state
 
-- Leaving `active` (to `inactive` or `background`) calls `disconnect()`. When the reference count reaches 0, it starts a `ConnectionGracePeriodMs` (20 s) grace period. Each tutorial mount adds a reference, so the next `disconnect()` after it starts no grace period.
+- Leaving `active` (to `inactive` or `background`) calls `disconnect()`. When the reference count reaches 0, it starts a `ConnectionGracePeriodMs` (20 s) grace period.
 - When Chase is enabled, has live orders, or discovery is unresolved, the disconnect waits. At `background` the provider suspends Chase orders, then disconnects.
 - Android runs the grace timer with `BackgroundTimer` and fully disconnects after 20 s. It cleans up prewarm, clears all 11 channels and calls `PerpsController.disconnect()`.
 - iOS ignores a grace timer armed while the app was not active, so backgrounding never disconnects; `resumeFromForeground` re-validates on return. A grace period armed while active disconnects on schedule.
 - Returning to `active` cancels pending timers and resumes after 300 ms.
 
-Code: `app/components/UI/Perps/providers/PerpsAlwaysOnProvider.tsx` `AppState.addEventListener`; `app/components/UI/Perps/components/PerpsTutorialCarousel/PerpsTutorialCarousel.tsx`; `app/components/UI/Perps/services/PerpsConnectionManager.ts` `disconnect`, `scheduleGracePeriodDisconnection`, `cancelGracePeriod`, `performActualDisconnection`.
+Code: `app/components/UI/Perps/providers/PerpsAlwaysOnProvider.tsx` `AppState.addEventListener`; `app/components/UI/Perps/services/PerpsConnectionManager.ts` `disconnect`, `scheduleGracePeriodDisconnection`, `cancelGracePeriod`, `performActualDisconnection`.
 
 ## Subscription warmup
 
 After the first successful ping, `preloadSubscriptions()` runs once per session:
 
-1. `positions`, `orders`, `account`, `marketData`, `oiCaps` and `fills` call `prewarm()`. WebSocket prewarms use `throttleMs: 0`. `marketData.prewarm()` starts a Terminal snapshot fetch and returns a no-op cleanup.
-2. `await prices.prewarm()` subscribes to all market prices.
+1. `positions`, `orders`, `account`, `marketData`, `oiCaps` and `fills` call `prewarm()`. WebSocket prewarms use `throttleMs: 0`. `marketData.prewarm()` starts a Terminal snapshot fetch and returns a no-op cleanup; when the tier policy rules the market preload out, only a list already on screen is refetched.
+2. `await prices.prewarm()` subscribes to all market prices. When the tier policy rules it out, `prices` subscribes only to the symbols of its current subscribers and widens when a new one mounts.
 3. Waits `InitialDataDelayMs` for first data.
 
 `topOfBook`, `focusedPrice`, `marginLimits` and `candles` are screen-driven and not prewarmed. After a reconnect the manager reconnects them for mounted screens. `cleanupPreloadedSubscriptions()` runs on every full disconnect and at the start of every reconnection. Which venue feed backs each channel is a provider detail; see Core [venues/hyperliquid/README.md](https://github.com/MetaMask/core/blob/main/packages/perps-controller/docs/venues/hyperliquid/README.md).
@@ -166,7 +183,7 @@ Core [architecture.md](https://github.com/MetaMask/core/blob/main/packages/perps
 
 | Core rule                                                                                          | Mobile piece                                                                                                                                                                                                                                                                                    | Status |
 | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| One owner decides when to call `init` and `disconnect`; other components read state                | `PerpsConnectionManager` is the only caller of `init()` and `disconnect()`, driven by `PerpsAlwaysOnProvider`. `PerpsTutorialCarousel` also calls `connect()`, and `useWebSocketHealthToast` calls `PerpsController.reconnect()` around the manager.                                            | Gap    |
+| One owner decides when to call `init` and `disconnect`; other components read state                | `PerpsConnectionManager` is the only caller of `init()` and `disconnect()`, driven by `PerpsAlwaysOnProvider`. `useWebSocketHealthToast` calls `PerpsController.reconnect()` around the manager.                                                                                                | Gap    |
 | Use the `PERPS_CONSTANTS` timings                                                                  | The manager, the wallet-root provider and the channels use `ConnectionGracePeriodMs`, `ConnectionAttemptTimeoutMs` and `ConnectRetryDelayMs`. Timings with no Core constant stay local, such as the toast's 10 s retry and 1 s banner delay, 100 ms polling, 50 ms debounce, 2 s reinit wait.   | Met    |
 | On account change, reconnect if the new account needs live data                                    | The manager's Redux subscriber calls `reconnectWithNewContext()` while connected. While disconnected, the next connect uses the new account.                                                                                                                                                    | Met    |
 | While `initializationState` is not ready, show loading or failed state and don't call data methods | Channels and hooks gate on the manager's `isInitialized`, not on the controller's `initializationState`. Wallet-root connects suppress errors, so a failed init shows no failed state, and nothing retries after the one 200 ms retry until the next foreground, network restore or user retry. | Gap    |

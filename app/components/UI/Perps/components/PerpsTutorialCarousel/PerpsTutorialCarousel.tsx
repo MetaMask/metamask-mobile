@@ -45,8 +45,7 @@ import type { PerpsNavigationParamList } from '../../types/navigation';
 import { usePerpsFirstTimeUser } from '../../hooks';
 import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
 import { PerpsStreamProvider } from '../../providers/PerpsStreamManager';
-import { PerpsConnectionManager } from '../../services/PerpsConnectionManager';
-import { PERPS_CONNECTION_SOURCE } from '../../constants/perpsConfig';
+import { usePerpsSurface } from '../../hooks/usePerpsSurface';
 import { useGetPerpsHomeNavigationTarget } from '../../utils/perpsModeSwitch';
 import createStyles from './PerpsTutorialCarousel.styles';
 import { Alignment, Fit, RiveView, useRiveFile } from '@rive-app/react-native';
@@ -67,7 +66,6 @@ import { displayedDefaultExchange } from '../../utils/displayedDefaultExchange';
 import { useSetPerpsDefaultExchange } from '../../hooks/useSetPerpsDefaultExchange';
 import PerpsDefaultExchangeSheet from '../PerpsDefaultExchangeSheet';
 import { useSelector } from 'react-redux';
-import DevLogger from '../../../../../core/SDKConnect/utils/DevLogger';
 
 export enum PERPS_RIVE_ARTBOARD_NAMES {
   SHORT_LONG = '01_Short_Long',
@@ -220,18 +218,8 @@ const PerpsTutorialCarousel: React.FC = () => {
     }
   }, [track, tutorialSource]);
 
-  // Initialize connection in background while user views tutorial
-  useEffect(() => {
-    PerpsConnectionManager.connect({
-      source: PERPS_CONNECTION_SOURCE.TUTORIAL_PRELOAD,
-      suppressError: true,
-    }).catch((error) => {
-      DevLogger.log(
-        'Background connection initialization during tutorial:',
-        error,
-      );
-    });
-  }, []);
+  // Connect in the background while the user views the tutorial
+  usePerpsSurface();
 
   // Cleanup timeouts on unmount
   useEffect(

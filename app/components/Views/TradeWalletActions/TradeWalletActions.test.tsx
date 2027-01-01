@@ -37,6 +37,10 @@ import { selectNativeTabBarEnabled } from '../../../selectors/featureFlagControl
 import TradeWalletActions, {
   TRADE_FOCUSED_BORDER_OPACITY,
 } from './TradeWalletActions';
+import {
+  shouldRunPerpsStreams,
+  startPerpsSurfaceSession,
+} from '../../UI/Perps/services/PerpsSurfaceActivation';
 import { springboardEnter } from './TradeWalletActions.animations';
 import { selectCollectiblesEnabled } from '#app/features/Collectibles/featureFlag';
 import { collectiblesTestIds } from '#app/features/Collectibles/Collectibles.testIds';
@@ -1229,6 +1233,58 @@ describe('TradeWalletActions', () => {
     expect(
       getByTestId(WalletActionsBottomSheetSelectorsIDs.PERPS_BUTTON),
     ).toBeDefined();
+  });
+
+  it.each([
+    { isPerpsEnabled: true, canSign: true, basic: true, prewarms: true },
+    { isPerpsEnabled: false, canSign: true, basic: true, prewarms: false },
+    { isPerpsEnabled: true, canSign: false, basic: true, prewarms: false },
+    { isPerpsEnabled: true, canSign: true, basic: false, prewarms: false },
+  ])(
+    'runs the Perps streams while open only when Perps can be picked: %p',
+    ({ isPerpsEnabled, canSign, basic, prewarms }) => {
+      jest.mocked(selectPerpsEnabledFlag).mockReturnValue(isPerpsEnabled);
+      jest.mocked(selectCanSignTransactions).mockReturnValue(canSign);
+      startPerpsSurfaceSession();
+      expect(shouldRunPerpsStreams()).toBe(false);
+
+      const { unmount } = renderScreen(
+        TradeWalletActions,
+        { name: 'TradeWalletActions' },
+        {
+          state: {
+            ...mockInitialState,
+            settings: { basicFunctionalityEnabled: basic },
+          },
+        },
+      );
+      expect(shouldRunPerpsStreams()).toBe(prewarms);
+
+      unmount();
+      expect(shouldRunPerpsStreams()).toBe(false);
+    },
+  );
+
+  it('keeps the Perps streams running after Perps is picked', () => {
+    jest.mocked(selectPerpsEnabledFlag).mockReturnValue(true);
+    jest.mocked(selectCanSignTransactions).mockReturnValue(true);
+    const endSession = startPerpsSurfaceSession();
+    try {
+      const { getByTestId, unmount } = renderScreen(
+        TradeWalletActions,
+        { name: 'TradeWalletActions' },
+        { state: mockInitialState },
+      );
+
+      fireEvent.press(
+        getByTestId(WalletActionsBottomSheetSelectorsIDs.PERPS_BUTTON),
+      );
+      unmount();
+
+      expect(shouldRunPerpsStreams()).toBe(true);
+    } finally {
+      endSession();
+    }
   });
 
   it('does not render Lite or Pro tags on the Perps row', () => {

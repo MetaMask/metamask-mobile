@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { AppState } from 'react-native';
 import { useSelector } from 'react-redux';
 import {
@@ -15,6 +21,8 @@ import { PERPS_CONNECTION_SOURCE } from '../constants/perpsConfig';
 import { selectPerpsEnabledFlag } from '../index';
 import Engine from '../../../../core/Engine';
 import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
+import { useNetworkTier } from '../../../../hooks/useNetworkTier';
+import { getHardwareTier } from '../../../../util/deviceCapability';
 import { ensureError } from '../../../../util/errorUtils';
 import { initPerpsLifecycleTracking } from '../utils/perpsLifecycleContext';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
@@ -24,6 +32,16 @@ import NotificationsService, {
 import { strings } from '../../../../../locales/i18n';
 import { usePerpsEventTracking } from '../hooks/usePerpsEventTracking';
 import { usePerpsChaseOrders } from '../hooks/usePerpsChaseOrders';
+import { useShouldRunPerpsStreams } from '../hooks/usePerpsSurface';
+import {
+  hasOpenedPerpsSurface,
+  setPerpsStreamPrewarmAllowed,
+  setPerpsStreamPrewarmForeground,
+  shouldRunPerpsStreams,
+  startPerpsSurfaceSession,
+  subscribeToPerpsSurface,
+} from '../services/PerpsSurfaceActivation';
+import { getPerpsPrewarmPolicy } from '../utils/perpsPrewarmPolicy';
 import { selectPerpsMobileChaseEnabledFlag } from '../selectors/featureFlags';
 import { selectIsMetaMaskPushNotificationsEnabled } from '../../../../selectors/notifications';
 import { useFeatureNotificationsStatus } from '../../../Views/Settings/NotificationsSettings/hooks/useFeatureNotificationsStatus';
@@ -68,11 +86,14 @@ const ChaseNotificationPreference = ({
 };
 
 /**
- * Top-level always-on provider for Perps WebSocket connections.
+ * Top-level owner of the Perps WebSocket connection.
  *
  * Mounts once at the wallet root and manages the singleton
- * PerpsConnectionManager lifecycle for the entire app lifetime:
- * - Connects on mount (when perps is enabled)
+ * PerpsConnectionManager lifecycle:
+ * - Stays closed until the first Perps surface is shown (see `usePerpsSurface`)
+ * - Runs early while the trade menu is open, and stops again if Perps is not picked
+ * - Then connects and stays connected across wallet and Perps screens
+ * - Prewarms prices and preloads market data only on capable devices and networks
  * - Disconnects when app goes to background (20s grace period in manager)
  * - Reconnects when app returns to foreground
  * - Disconnects on unmount
@@ -89,6 +110,15 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const isPerpsEnabled = useSelector(selectPerpsEnabledFlag);
   const isPerpsEnabledRef = useRef(isPerpsEnabled);
+  const shouldRunStreams = useShouldRunPerpsStreams();
+  const networkTier = useNetworkTier();
+  const [hardwareTier] = useState(getHardwareTier);
+  const { canPrewarmPrices, canPreloadMarketData } = getPerpsPrewarmPolicy({
+    networkTier,
+    hardwareTier,
+  });
+  const shouldPreloadMarketData =
+    isPerpsEnabled && shouldRunStreams && canPreloadMarketData;
   const { track } = usePerpsEventTracking();
   const isChaseEnabled = useSelector(selectPerpsMobileChaseEnabledFlag);
   const isPushNotificationsEnabled = useSelector(
@@ -181,19 +211,33 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
   // Track AppState so Perps CUF spans can tag lifecycle_context.
   useEffect(() => initPerpsLifecycleTracking(), []);
 
-  useEffect(() => {
-    const controller = Engine.context.PerpsController;
+  // Declared before the effects that read whether a surface was opened.
+  useEffect(() => startPerpsSurfaceSession(), []);
 
+  // Declared before the connect effect so the first preload reads the tiers.
+  useEffect(() => {
+    PerpsConnectionManager.setPricePrewarmEnabled(canPrewarmPrices);
+    setPerpsStreamPrewarmAllowed(canPrewarmPrices);
+    PerpsConnectionManager.setMarketDataPrewarmEnabled(canPreloadMarketData);
+  }, [canPrewarmPrices, canPreloadMarketData]);
+
+  useEffect(() => {
+    if (!shouldPreloadMarketData) {
+      return undefined;
+    }
+    const controller = Engine.context.PerpsController;
+    controller?.startMarketDataPreload?.();
+    return () => controller?.stopMarketDataPreload?.();
+  }, [shouldPreloadMarketData]);
+
+  useEffect(() => {
     if (!isPerpsEnabled) {
-      controller?.stopMarketDataPreload?.();
       return;
     }
 
-    // Keep the legacy preload lifecycle attached to the always-on provider so
-    // it runs in both wallet tab and homepage-sections flows.
-    controller?.startMarketDataPreload?.();
-
     let isActive = true;
+    let hasStartedStreams = false;
+    let hasSeenSurface = false;
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     let lastAppState = AppState.currentState;
     let lifecycleQueue: Promise<void> = Promise.resolve();
@@ -492,23 +536,66 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
       handleChaseOrderMaxDistanceReached,
     );
 
-    PerpsConnectionManager.resumeFromForeground({
-      source: PERPS_CONNECTION_SOURCE.WALLET_ROOT_MOUNT,
-      suppressError: true,
-    }).catch((err) => {
-      if (!isActive) return;
-      DevLogger.log('PerpsAlwaysOnProvider: initial always-on connect failed', {
-        error: ensureError(err, 'PerpsAlwaysOnProvider.connect').message,
+    const startStreams = () => {
+      hasStartedStreams = true;
+      PerpsConnectionManager.resumeFromForeground({
+        source: PERPS_CONNECTION_SOURCE.WALLET_ROOT_MOUNT,
+        suppressError: true,
+      }).catch((err) => {
+        if (!isActive || !hasStartedStreams) return;
+        DevLogger.log(
+          'PerpsAlwaysOnProvider: initial always-on connect failed',
+          {
+            error: ensureError(err, 'PerpsAlwaysOnProvider.connect').message,
+          },
+        );
+        scheduleSilentEnsureConnected(
+          PERPS_CONNECTION_SOURCE.WALLET_ROOT_RETRY,
+          PERPS_CONSTANTS.ConnectRetryDelayMs,
+        );
       });
-      scheduleSilentEnsureConnected(
-        PERPS_CONNECTION_SOURCE.WALLET_ROOT_RETRY,
-        PERPS_CONSTANTS.ConnectRetryDelayMs,
-      );
-    });
+    };
+    // Only a prewarm that never reached Perps is released here. Once a surface
+    // has been shown, the effect cleanup owns the disconnect.
+    const releaseStreams = () => {
+      hasStartedStreams = false;
+      didDisconnectThisCycle = false;
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = undefined;
+      }
+      void PerpsConnectionManager.disconnect({ skipGracePeriod: true });
+    };
+    const syncStreams = () => {
+      hasSeenSurface ||= hasOpenedPerpsSurface();
+      if (!hasStartedStreams && shouldRunPerpsStreams()) {
+        startStreams();
+      } else if (
+        hasStartedStreams &&
+        !hasSeenSurface &&
+        !shouldRunPerpsStreams() &&
+        // The background handler suspends Chase first, then disconnects.
+        !(
+          lastAppState === 'background' &&
+          chaseLifecycleRef.current.shouldSuspendChaseOrders
+        )
+      ) {
+        releaseStreams();
+      }
+    };
+    setPerpsStreamPrewarmForeground(lastAppState !== 'background');
+    syncStreams();
+    const unsubscribeFromSurface = subscribeToPerpsSurface(syncStreams);
 
     const subscription = AppState.addEventListener('change', (nextState) => {
       const prevState = lastAppState;
       lastAppState = nextState;
+      const hadStartedStreams = hasStartedStreams;
+      // Starts or releases a prewarm through syncStreams.
+      setPerpsStreamPrewarmForeground(nextState !== 'background');
+      if (!hadStartedStreams || !hasStartedStreams) {
+        return;
+      }
 
       if (reconnectTimer) {
         clearTimeout(reconnectTimer);
@@ -582,7 +669,9 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
               lastAppState === 'background' &&
               !didDisconnectThisCycle
             ) {
-              PerpsConnectionManager.disconnect();
+              void PerpsConnectionManager.disconnect({
+                skipGracePeriod: !hasSeenSurface,
+              });
               didDisconnectThisCycle = true;
             }
           }
@@ -614,11 +703,12 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
         handleChaseOrderMaxDistanceReached,
       );
       unsubscribeSuspensionReports();
+      unsubscribeFromSurface();
       subscription.remove();
       if (reconnectTimer) {
         clearTimeout(reconnectTimer);
       }
-      controller?.stopMarketDataPreload?.();
+      if (!hasStartedStreams) return;
       const chaseLifecycle = chaseLifecycleRef.current;
       if (!chaseLifecycle.shouldSuspendChaseOrders) {
         PerpsConnectionManager.disconnect();

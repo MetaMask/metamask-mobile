@@ -10,6 +10,7 @@ import { addBreadcrumb } from '@sentry/react-native';
 import { PerpsConnectionManager } from '../services/PerpsConnectionManager';
 import { PERPS_CONNECTION_SOURCE } from '../constants/perpsConfig';
 import { hasTestOverrides } from '../../../../util/test/utils';
+import { usePerpsSurface } from '../hooks/usePerpsSurface';
 import PerpsConnectionErrorView from '../components/PerpsConnectionErrorView';
 import {
   PERPS_CONSTANTS,
@@ -39,6 +40,11 @@ interface PerpsConnectionProviderProps {
   /** Whether connection-state polling is active. */
   isEnabled?: boolean;
   isFullScreen?: boolean;
+  /**
+   * Whether mounting this provider shows Perps to the user and so starts the
+   * Perps streams. Pass `false` where a shared screen only needs the context.
+   */
+  startsStreams?: boolean;
   /** When true, silently renders children instead of showing the error view on connection failure. */
   suppressErrorView?: boolean;
 }
@@ -47,7 +53,7 @@ interface PerpsConnectionProviderProps {
  * Provider that exposes WebSocket connection state and methods to Perps components.
  * Uses a singleton connection manager to share state between screen and modal stacks.
  * Connection lifecycle (connect/disconnect) is managed exclusively by PerpsAlwaysOnProvider
- * at the wallet root.
+ * at the wallet root, which connects once this provider reports a Perps surface.
  */
 export const PerpsConnectionProvider: React.FC<
   PerpsConnectionProviderProps
@@ -55,8 +61,10 @@ export const PerpsConnectionProvider: React.FC<
   children,
   isEnabled = true,
   isFullScreen = false,
+  startsStreams = true,
   suppressErrorView = false,
 }) => {
+  usePerpsSurface(isEnabled && startsStreams);
   const [connectionState, setConnectionState] = useState(() =>
     PerpsConnectionManager.getConnectionState(),
   );

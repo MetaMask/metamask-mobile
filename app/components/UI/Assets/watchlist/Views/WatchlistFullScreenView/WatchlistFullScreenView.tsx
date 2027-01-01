@@ -72,6 +72,7 @@ import { selectSelectedAccountGroupId } from '../../../../../../selectors/multic
 import { selectIsUnifiedWatchlistActive } from '../../../selectors/featureFlags';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
 import { useAnalytics } from '../../../../../hooks/useAnalytics/useAnalytics';
+import { usePerpsSurface } from '../../../../Perps/hooks/usePerpsSurface';
 import { useUnifiedWatchlist } from '../../../../Watchlist/hooks/useUnifiedWatchlist';
 import { useUnifiedWatchlistPerpsHandlers } from '../../../../Watchlist/hooks/useUnifiedWatchlistPerpsHandlers';
 import {
@@ -421,6 +422,7 @@ const LegacyWatchlistFullScreenView = (): React.JSX.Element => {
 };
 
 const MixedWatchlistFullScreenView = (): React.JSX.Element => {
+  usePerpsSurface();
   const tw = useTailwind();
   const reduceMotion = useReducedMotion();
   const accountGroupId = useSelector(selectSelectedAccountGroupId);

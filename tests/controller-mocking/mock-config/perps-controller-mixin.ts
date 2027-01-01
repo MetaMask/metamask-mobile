@@ -852,6 +852,7 @@ export function buildE2EMockStreamManagerPlain(): Record<
     },
     account: {
       getAggregateMetadata: (): null => null,
+      getLastFreshDeliveryAt: (): number | null => Date.now(),
       getSnapshot: () => mockService.getMockAccountState(),
       // Production StreamChannel API — place-order CUF ends read this after
       // a successful submit. Missing → TypeError → "Order failed" toast even

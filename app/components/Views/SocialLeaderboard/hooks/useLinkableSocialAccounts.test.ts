@@ -115,7 +115,7 @@ const buildBalances = (
     ]),
   );
 
-const noExtras = { totalFiat: 0, isLoading: false };
+const noExtras = { totalFiat: 0, isLoading: false, isPartial: false };
 
 const unifiedBalanceSelector = selectUnifiedBalancesByAccountGroup();
 
@@ -429,6 +429,7 @@ describe('useLinkableSocialAccounts', () => {
     jest.mocked(useNonTokenContribution).mockReturnValue({
       totalFiat: 17.5,
       isLoading: false,
+      isPartial: false,
     });
 
     const { result } = renderHook(() => useLinkableSocialAccounts());
@@ -448,12 +449,38 @@ describe('useLinkableSocialAccounts', () => {
     jest.mocked(useNonTokenContribution).mockReturnValue({
       totalFiat: 0,
       isLoading: true,
+      isPartial: false,
     });
 
     const { result } = renderHook(() => useLinkableSocialAccounts());
 
     expect(result.current[0].balanceLabel).toBe('$12.50');
   });
+
+  it.each([
+    [false, '$30.00'],
+    [true, '$12.50'],
+  ])(
+    'after switching account, a total with partial=%s reads %s',
+    (isPartial, label) => {
+      const selectors = {
+        ...defaultSelectors,
+        unifiedBalances: buildBalances([{ groupId: 'group-1', total: 12.5 }]),
+      };
+      mockSelectors({ ...selectors, selectedGroupId: 'group-1' });
+      jest.mocked(useNonTokenContribution).mockReturnValue({
+        totalFiat: 17.5,
+        isLoading: false,
+        isPartial,
+      });
+      renderHook(() => useLinkableSocialAccounts());
+
+      mockSelectors({ ...selectors, selectedGroupId: 'group-2' });
+      const { result } = renderHook(() => useLinkableSocialAccounts());
+
+      expect(result.current[0].balanceLabel).toBe(label);
+    },
+  );
 
   it('returns a blank label when balances are hidden', () => {
     mockSelectors({

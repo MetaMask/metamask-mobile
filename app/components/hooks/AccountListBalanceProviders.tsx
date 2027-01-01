@@ -49,7 +49,7 @@ const AccountListBalanceProviders = ({
   }
 
   return (
-    <PerpsConnectionProvider suppressErrorView>
+    <PerpsConnectionProvider startsStreams={false} suppressErrorView>
       <PerpsStreamProvider>
         <AccountListBalanceContent>{children}</AccountListBalanceContent>
       </PerpsStreamProvider>

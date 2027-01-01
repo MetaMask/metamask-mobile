@@ -1,6 +1,12 @@
 import React from 'react';
 import type { SharedValue } from 'react-native-reanimated';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { TransactionType } from '@metamask/transaction-controller';
@@ -14,6 +20,10 @@ import { ActivityTypeFilter } from '../ActivityScreen/types';
 import { useTransactionsQuery } from './useTransactionsQuery';
 import { useLocalActivityItems } from './hooks/useLocalActivityItems';
 import { usePerpsActivityItems } from './perps/usePerpsActivityItems';
+import {
+  hasOpenedPerpsSurface,
+  startPerpsSurfaceSession,
+} from '../../UI/Perps/services/PerpsSurfaceActivation';
 import { usePredictActivityItems } from '../../UI/PredictNext';
 import { useFilledLimitOrders } from './hooks/useFilledLimitOrders';
 import { useRampActivityItems } from './hooks/useRampActivityItems';
@@ -616,6 +626,7 @@ const selectorValues = {
     solanaBridge: { status: { srcChain: { txHash: 'solanaBridge' } } },
   } as Record<string, unknown>,
   currentCurrency: 'usd',
+  engine: { backgroundState: { PerpsController: {} as object } },
   fiatOrders: [] as unknown[],
   enabledEvm: ['0x1'],
   enabledNonEvm: [] as string[],
@@ -716,6 +727,63 @@ describe('ActivityList', () => {
     });
     (useSelector as unknown as jest.Mock).mockImplementation((selector) =>
       selector(selectorValues),
+    );
+  });
+
+  describe('Perps history', () => {
+    afterEach(() => {
+      cleanup();
+      startPerpsSurfaceSession();
+    });
+
+    const renderWithFilter = (
+      typeFilter: ActivityTypeFilter,
+      hasPlacedFirstOrder: boolean,
+    ) => {
+      selectorValues.perpsEnabled = true;
+      selectorValues.engine.backgroundState.PerpsController = {
+        hasPlacedFirstOrder: { mainnet: hasPlacedFirstOrder, testnet: false },
+      };
+      render(<ActivityList header={<></>} typeFilter={typeFilter} />);
+    };
+
+    it.each([
+      [ActivityTypeFilter.All, false, false],
+      [ActivityTypeFilter.All, true, true],
+      [ActivityTypeFilter.Perps, false, true],
+    ])(
+      'for filter %s and has traded %s, starting Perps is %s',
+      (typeFilter, hasTraded, startsPerps) => {
+        renderWithFilter(typeFilter, hasTraded);
+
+        expect(hasOpenedPerpsSurface()).toBe(startsPerps);
+        expect(usePerpsActivityItemsMock).toHaveBeenLastCalledWith(
+          expect.objectContaining({ enabled: startsPerps }),
+        );
+      },
+    );
+
+    it.each([
+      [false, 0],
+      [true, 1],
+    ])(
+      'on pull to refresh, has traded %s refetches Perps %s times',
+      async (hasTraded, times) => {
+        const refetchPerps = jest.fn(async () => undefined);
+        mockPerpsSourceState = {
+          items: [],
+          isLoading: false,
+          error: null,
+          refetch: refetchPerps,
+        };
+        renderWithFilter(ActivityTypeFilter.All, hasTraded);
+
+        await act(async () => {
+          fireEvent.press(screen.getByTestId('mock-refresh'));
+        });
+
+        expect(refetchPerps).toHaveBeenCalledTimes(times);
+      },
     );
   });
 

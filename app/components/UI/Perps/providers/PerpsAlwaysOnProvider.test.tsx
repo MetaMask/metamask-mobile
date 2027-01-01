@@ -12,6 +12,15 @@ import Engine from '../../../../core/Engine';
 import { PerpsAlwaysOnProvider } from './PerpsAlwaysOnProvider';
 import { PerpsConnectionManager } from '../services/PerpsConnectionManager';
 import {
+  openPerpsSurface,
+  expectPerpsSurface,
+  prewarmPerpsStreams,
+  startPerpsSurfaceSession,
+} from '../services/PerpsSurfaceActivation';
+import { usePerpsSurface } from '../hooks/usePerpsSurface';
+import { useNetworkTier } from '../../../../hooks/useNetworkTier';
+import { getHardwareTier } from '../../../../util/deviceCapability';
+import {
   CHASE_ORDER_UI_CONFIG,
   PERPS_CONNECTION_SOURCE,
 } from '../constants/perpsConfig';
@@ -31,6 +40,14 @@ jest.mock('react-redux', () => ({
 }));
 
 jest.mock('../services/PerpsConnectionManager');
+
+jest.mock('../../../../hooks/useNetworkTier', () => ({
+  useNetworkTier: jest.fn(),
+}));
+
+jest.mock('../../../../util/deviceCapability', () => ({
+  getHardwareTier: jest.fn(),
+}));
 
 jest.mock('../utils/perpsLifecycleContext', () => ({
   initPerpsLifecycleTracking: jest.fn(() => jest.fn()),
@@ -195,6 +212,14 @@ const secondaryProvider = 'secondary-provider' as PerpsProviderType;
 const mockResumeFromForeground =
   PerpsConnectionManager.resumeFromForeground as jest.Mock;
 const mockDisconnect = PerpsConnectionManager.disconnect as jest.Mock;
+const mockSetPricePrewarmEnabled = jest.mocked(
+  PerpsConnectionManager.setPricePrewarmEnabled,
+);
+const mockSetMarketDataPrewarmEnabled = jest.mocked(
+  PerpsConnectionManager.setMarketDataPrewarmEnabled,
+);
+const mockUseNetworkTier = jest.mocked(useNetworkTier);
+const mockGetHardwareTier = jest.mocked(getHardwareTier);
 const mockDisplayNotification =
   NotificationsService.displayNotification as jest.Mock;
 const mockIsPushPermissionGranted = isPushPermissionGranted as jest.Mock;
@@ -219,11 +244,17 @@ describe('PerpsAlwaysOnProvider', () => {
     | null = null;
   let mockSubscriptionRemove: jest.Mock;
   let addEventListenerSpy: jest.SpyInstance;
+  let closeSurface: () => void;
 
   beforeEach(() => {
     jest.clearAllMocks();
     jest.useFakeTimers();
 
+    // Most tests cover the lifecycle after Perps was opened. The surface stays
+    // mounted so it also survives a wallet-root remount.
+    closeSurface = openPerpsSurface();
+    mockUseNetworkTier.mockReturnValue('WIFI');
+    mockGetHardwareTier.mockReturnValue('HIGH');
     mockResumeFromForeground.mockResolvedValue(undefined);
     mockDisconnect.mockResolvedValue(undefined);
     mockDisplayNotification.mockResolvedValue(undefined);
@@ -274,6 +305,8 @@ describe('PerpsAlwaysOnProvider', () => {
     act(() => {
       jest.runOnlyPendingTimers();
     });
+    closeSurface();
+    startPerpsSurfaceSession();
     resetSuspendedChaseOrderBufferForTests();
     jest.useRealTimers();
     addEventListenerSpy.mockRestore();
@@ -288,6 +321,378 @@ describe('PerpsAlwaysOnProvider', () => {
       </PerpsAlwaysOnProvider>,
     );
     expect(getByText('child content')).toBeOnTheScreen();
+  });
+
+  describe('before a Perps surface is shown', () => {
+    beforeEach(() => {
+      closeSurface();
+      closeSurface = () => undefined;
+      startPerpsSurfaceSession();
+    });
+
+    it('keeps the socket and preload closed through an app background and resume', () => {
+      render(
+        <PerpsAlwaysOnProvider>
+          <Text>child</Text>
+        </PerpsAlwaysOnProvider>,
+      );
+
+      act(() => {
+        mockAppStateListener?.('background');
+        mockAppStateListener?.('active');
+        jest.advanceTimersByTime(60_000);
+      });
+
+      expect(mockResumeFromForeground).not.toHaveBeenCalled();
+      expect(mockStartMarketDataPreload).not.toHaveBeenCalled();
+      expect(mockDisconnect).not.toHaveBeenCalled();
+      expect(mockSuspendChaseOrders).not.toHaveBeenCalled();
+    });
+
+    it('connects and preloads once when the first surface is shown', () => {
+      render(
+        <PerpsAlwaysOnProvider>
+          <Text>child</Text>
+        </PerpsAlwaysOnProvider>,
+      );
+
+      act(() => {
+        openPerpsSurface()();
+      });
+      act(() => {
+        openPerpsSurface()();
+      });
+
+      expect(mockResumeFromForeground).toHaveBeenCalledTimes(1);
+      expect(mockStartMarketDataPreload).toHaveBeenCalledTimes(1);
+      expect(mockDisconnect).not.toHaveBeenCalled();
+    });
+
+    it('stays closed again after the wallet root remounts', () => {
+      const view = render(
+        <PerpsAlwaysOnProvider>
+          <Text>child</Text>
+        </PerpsAlwaysOnProvider>,
+      );
+      act(() => {
+        openPerpsSurface()();
+      });
+      view.unmount();
+      mockResumeFromForeground.mockClear();
+      mockStartMarketDataPreload.mockClear();
+
+      render(
+        <PerpsAlwaysOnProvider>
+          <Text>child</Text>
+        </PerpsAlwaysOnProvider>,
+      );
+
+      expect(mockResumeFromForeground).not.toHaveBeenCalled();
+      expect(mockStartMarketDataPreload).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('prewarm while the trade menu is open', () => {
+    const renderRoot = () =>
+      render(
+        <PerpsAlwaysOnProvider>
+          <Text>child</Text>
+        </PerpsAlwaysOnProvider>,
+      );
+    let releaseMenu: (() => void) | undefined;
+    const openMenu = () => {
+      act(() => {
+        releaseMenu = prewarmPerpsStreams();
+      });
+    };
+    const closeMenu = () => {
+      releaseMenu?.();
+      releaseMenu = undefined;
+    };
+
+    beforeEach(() => {
+      closeSurface();
+      closeSurface = () => undefined;
+      startPerpsSurfaceSession();
+    });
+
+    afterEach(() => {
+      act(() => closeMenu());
+    });
+
+    it('starts on open and disconnects once after a dismiss', async () => {
+      renderRoot();
+      expect(mockResumeFromForeground).not.toHaveBeenCalled();
+
+      openMenu();
+      expect(mockResumeFromForeground).toHaveBeenCalledTimes(1);
+      expect(mockStartMarketDataPreload).toHaveBeenCalledTimes(1);
+
+      act(() => closeMenu());
+
+      expect(mockDisconnect).toHaveBeenCalledTimes(1);
+      expect(mockDisconnect).toHaveBeenCalledWith({ skipGracePeriod: true });
+      expect(mockStopMarketDataPreload).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['SLOW_CELLULAR', 'HIGH'],
+      ['WIFI', 'LOW'],
+    ] as const)(
+      'waits for a Perps surface on %s with %s hardware',
+      (networkTier, hardwareTier) => {
+        mockUseNetworkTier.mockReturnValue(networkTier);
+        mockGetHardwareTier.mockReturnValue(hardwareTier);
+        renderRoot();
+
+        openMenu();
+        expect(mockResumeFromForeground).not.toHaveBeenCalled();
+
+        act(() => {
+          closeSurface = openPerpsSurface();
+        });
+        expect(mockResumeFromForeground).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('waits for the foreground when it becomes possible in the background', () => {
+      mockUseNetworkTier.mockReturnValue('SLOW_CELLULAR');
+      const view = renderRoot();
+      openMenu();
+      act(() => mockAppStateListener?.('background'));
+
+      mockUseNetworkTier.mockReturnValue('WIFI');
+      view.rerender(
+        <PerpsAlwaysOnProvider>
+          <Text>child</Text>
+        </PerpsAlwaysOnProvider>,
+      );
+      expect(mockResumeFromForeground).not.toHaveBeenCalled();
+      expect(mockStartMarketDataPreload).not.toHaveBeenCalled();
+
+      act(() => mockAppStateListener?.('active'));
+      expect(mockResumeFromForeground).toHaveBeenCalledTimes(1);
+    });
+
+    it('hands over to Perps without a disconnect or a second connect', async () => {
+      renderRoot();
+
+      openMenu();
+      act(() => {
+        expectPerpsSurface();
+        closeMenu();
+      });
+      act(() => {
+        openPerpsSurface()();
+      });
+      await act(async () => {
+        jest.advanceTimersByTime(60_000);
+      });
+
+      expect(mockResumeFromForeground).toHaveBeenCalledTimes(1);
+      expect(mockStartMarketDataPreload).toHaveBeenCalledTimes(1);
+      expect(mockStopMarketDataPreload).not.toHaveBeenCalled();
+      expect(mockDisconnect).not.toHaveBeenCalled();
+    });
+
+    it('does not reconnect on foreground after a dismiss', async () => {
+      renderRoot();
+      openMenu();
+      act(() => closeMenu());
+      mockDisconnect.mockClear();
+
+      await act(async () => {
+        mockAppStateListener?.('background');
+        mockAppStateListener?.('active');
+        jest.advanceTimersByTime(60_000);
+      });
+
+      expect(mockResumeFromForeground).toHaveBeenCalledTimes(1);
+      expect(mockDisconnect).not.toHaveBeenCalled();
+    });
+
+    it('suspends a retained Chase before closing in the background', async () => {
+      mockHasLiveChaseOrders = true;
+      let finishSuspension: () => void = () => undefined;
+      mockSuspendChaseOrders.mockImplementationOnce(
+        async () =>
+          new Promise((resolve) => {
+            finishSuspension = () => resolve([]);
+          }),
+      );
+      renderRoot();
+      openMenu();
+
+      await act(async () => mockAppStateListener?.('background'));
+      expect(mockSuspendChaseOrders).toHaveBeenCalledTimes(1);
+      expect(mockDisconnect).not.toHaveBeenCalled();
+
+      await act(async () => finishSuspension());
+      expect(mockDisconnect).toHaveBeenCalledTimes(1);
+      expect(mockDisconnect).toHaveBeenCalledWith({ skipGracePeriod: true });
+    });
+
+    it('stops in the background and starts again on return', async () => {
+      renderRoot();
+      openMenu();
+
+      await act(async () => mockAppStateListener?.('background'));
+      expect(mockDisconnect).toHaveBeenLastCalledWith({
+        skipGracePeriod: true,
+      });
+      expect(mockStopMarketDataPreload).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        mockAppStateListener?.('active');
+        jest.advanceTimersByTime(60_000);
+      });
+      expect(mockResumeFromForeground).toHaveBeenCalledTimes(2);
+      expect(mockStartMarketDataPreload).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('a visible surface inside the wallet root', () => {
+    const Surface = () => {
+      usePerpsSurface();
+      return <Text>surface</Text>;
+    };
+
+    beforeEach(() => {
+      closeSurface();
+      closeSurface = () => undefined;
+      startPerpsSurfaceSession();
+    });
+
+    it('does not carry activation into the next wallet session', () => {
+      const view = render(
+        <PerpsAlwaysOnProvider>
+          <Surface />
+        </PerpsAlwaysOnProvider>,
+      );
+      expect(mockResumeFromForeground).toHaveBeenCalledTimes(1);
+      view.unmount();
+
+      render(
+        <PerpsAlwaysOnProvider>
+          <Text>child</Text>
+        </PerpsAlwaysOnProvider>,
+      );
+
+      expect(mockResumeFromForeground).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports a late Chase suspension on the next mount without connecting', async () => {
+      act(() => {
+        reportSuspendedChaseOrders([
+          { handle: 'late', symbol: 'ETH', status: 'backgrounded' } as never,
+        ]);
+      });
+
+      render(
+        <PerpsAlwaysOnProvider>
+          <Text>child</Text>
+        </PerpsAlwaysOnProvider>,
+      );
+      await act(async () => undefined);
+
+      expect(mockTrack).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          interaction_type: 'chase_backgrounded_converted',
+          asset: 'ETH',
+        }),
+      );
+      expect(mockResumeFromForeground).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('device and network tiers', () => {
+    it.each(['NONE', 'SLOW_CELLULAR'] as const)(
+      'connects without the price prewarm or preload on %s',
+      (networkTier) => {
+        mockUseNetworkTier.mockReturnValue(networkTier);
+
+        render(
+          <PerpsAlwaysOnProvider>
+            <Text>child</Text>
+          </PerpsAlwaysOnProvider>,
+        );
+
+        expect(mockSetPricePrewarmEnabled).toHaveBeenLastCalledWith(false);
+        expect(mockSetMarketDataPrewarmEnabled).toHaveBeenLastCalledWith(false);
+        expect(mockStartMarketDataPreload).not.toHaveBeenCalled();
+        expect(mockResumeFromForeground).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('skips only the price prewarm on LOW hardware', () => {
+      mockGetHardwareTier.mockReturnValue('LOW');
+
+      render(
+        <PerpsAlwaysOnProvider>
+          <Text>child</Text>
+        </PerpsAlwaysOnProvider>,
+      );
+
+      expect(mockSetPricePrewarmEnabled).toHaveBeenLastCalledWith(false);
+      expect(mockSetMarketDataPrewarmEnabled).toHaveBeenLastCalledWith(true);
+      expect(mockStartMarketDataPreload).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the default behaviour when both tiers are unknown', () => {
+      mockUseNetworkTier.mockReturnValue(null);
+      mockGetHardwareTier.mockReturnValue(null);
+
+      render(
+        <PerpsAlwaysOnProvider>
+          <Text>child</Text>
+        </PerpsAlwaysOnProvider>,
+      );
+
+      expect(mockSetPricePrewarmEnabled).toHaveBeenLastCalledWith(true);
+      expect(mockStartMarketDataPreload).toHaveBeenCalledTimes(1);
+    });
+
+    it('sets the prewarm policy before the first connect', () => {
+      mockUseNetworkTier.mockReturnValue('SLOW_CELLULAR');
+
+      render(
+        <PerpsAlwaysOnProvider>
+          <Text>child</Text>
+        </PerpsAlwaysOnProvider>,
+      );
+
+      expect(
+        mockSetPricePrewarmEnabled.mock.invocationCallOrder[0],
+      ).toBeLessThan(mockResumeFromForeground.mock.invocationCallOrder[0]);
+    });
+
+    it('stops and restarts the preload as the network changes, without reconnecting', () => {
+      const view = render(
+        <PerpsAlwaysOnProvider>
+          <Text>child</Text>
+        </PerpsAlwaysOnProvider>,
+      );
+
+      mockUseNetworkTier.mockReturnValue('SLOW_CELLULAR');
+      view.rerender(
+        <PerpsAlwaysOnProvider>
+          <Text>child</Text>
+        </PerpsAlwaysOnProvider>,
+      );
+      expect(mockStopMarketDataPreload).toHaveBeenCalledTimes(1);
+
+      mockUseNetworkTier.mockReturnValue('WIFI');
+      view.rerender(
+        <PerpsAlwaysOnProvider>
+          <Text>child</Text>
+        </PerpsAlwaysOnProvider>,
+      );
+
+      expect(mockStartMarketDataPreload).toHaveBeenCalledTimes(2);
+      expect(mockResumeFromForeground).toHaveBeenCalledTimes(1);
+      expect(mockDisconnect).not.toHaveBeenCalled();
+    });
   });
 
   it('calls resumeFromForeground on mount when perps is enabled', () => {
@@ -991,7 +1396,7 @@ describe('PerpsAlwaysOnProvider', () => {
     );
 
     expect(mockStartMarketDataPreload).not.toHaveBeenCalled();
-    expect(mockStopMarketDataPreload).toHaveBeenCalledTimes(1);
+    expect(mockResumeFromForeground).not.toHaveBeenCalled();
   });
 
   it('suspends retained Chase before disconnecting when Perps is disabled', async () => {

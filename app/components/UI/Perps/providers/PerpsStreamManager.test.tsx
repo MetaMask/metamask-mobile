@@ -1,4 +1,8 @@
 import React from 'react';
+import {
+  openPerpsSurface,
+  startPerpsSurfaceSession,
+} from '../services/PerpsSurfaceActivation';
 import { render, waitFor, act } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import {
@@ -434,6 +438,98 @@ describe('PerpsStreamManager', () => {
     });
     expect(cachedCallback).toHaveBeenCalledWith({
       BTC: expect.objectContaining({ providerId: 'hyperliquid', price: '100' }),
+    });
+  });
+
+  const freshAccount: AccountState = {
+    spendableBalance: '1',
+    withdrawableBalance: '1',
+    marginUsed: '0',
+    unrealizedPnl: '0',
+    returnOnEquity: '0',
+    totalBalance: '1',
+  };
+
+  it('counts only provider data as a fresh account delivery', () => {
+    const { account } = testStreamManager;
+    startPerpsSurfaceSession();
+
+    account.publish(freshAccount, 'cache');
+    account.publish(null, 'fresh');
+    expect(account.getLastFreshDeliveryAt()).toBeNull();
+
+    account.publish(freshAccount, 'fresh');
+    expect(account.getLastFreshDeliveryAt()).toEqual(expect.any(Number));
+  });
+
+  it('forgets a fresh delivery on clear only before Perps is opened', () => {
+    const { account } = testStreamManager;
+    startPerpsSurfaceSession();
+
+    account.publish(freshAccount, 'fresh');
+    account.clearCache();
+    expect(account.getLastFreshDeliveryAt()).toBeNull();
+
+    const closeSurface = openPerpsSurface();
+    account.publish(freshAccount, 'fresh');
+    account.clearCache();
+    expect(account.getLastFreshDeliveryAt()).toEqual(expect.any(Number));
+    closeSurface();
+  });
+
+  describe('price symbols added after the subscription opened', () => {
+    const subscribeTo = (symbol: string) =>
+      testStreamManager.prices.subscribeToSymbols({
+        symbols: [symbol],
+        callback: jest.fn(),
+      });
+
+    it('widens the subscription once for symbols that mount together', () => {
+      jest.useFakeTimers();
+      const unsubscribeFirst = jest.fn();
+      mockSubscribeToPrices.mockReturnValueOnce(unsubscribeFirst);
+      mockSubscribeToPrices.mockReturnValue(jest.fn());
+
+      subscribeTo('BTC');
+      subscribeTo('ETH');
+      subscribeTo('SOL');
+      act(() => {
+        jest.advanceTimersByTime(0);
+      });
+
+      expect(mockSubscribeToPrices).toHaveBeenCalledTimes(2);
+      expect(mockSubscribeToPrices.mock.calls[1][0].symbols).toEqual([
+        'BTC',
+        'ETH',
+        'SOL',
+      ]);
+      expect(unsubscribeFirst).toHaveBeenCalledTimes(1);
+    });
+
+    it('forgets symbols whose subscribers have left', () => {
+      jest.useFakeTimers();
+      mockSubscribeToPrices.mockReturnValue(jest.fn());
+      const leaveExplore = [subscribeTo('BTC'), subscribeTo('ETH')];
+      leaveExplore.forEach((unsubscribe) => unsubscribe());
+      mockSubscribeToPrices.mockClear();
+
+      subscribeTo('SOL');
+
+      expect(mockSubscribeToPrices).toHaveBeenCalledTimes(1);
+      expect(mockSubscribeToPrices.mock.calls[0][0].symbols).toEqual(['SOL']);
+    });
+
+    it('keeps the subscription for a symbol it already covers', () => {
+      jest.useFakeTimers();
+      mockSubscribeToPrices.mockReturnValue(jest.fn());
+
+      subscribeTo('BTC');
+      subscribeTo('BTC');
+      act(() => {
+        jest.advanceTimersByTime(0);
+      });
+
+      expect(mockSubscribeToPrices).toHaveBeenCalledTimes(1);
     });
   });
 

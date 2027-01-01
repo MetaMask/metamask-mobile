@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
-import { usePerpsLiveAccount } from '../../../../../UI/Perps/hooks';
+import { usePerpsBalanceAccount } from '../../../../../UI/Perps/hooks/usePerpsBalanceAccount';
 import { usePerpsConnection } from '../../../../../UI/Perps/hooks/usePerpsConnection';
 import { selectPerpsEnabledFlag } from '../../../../../UI/Perps/selectors/featureFlags';
 import {
@@ -11,13 +11,13 @@ import {
 import { usePerpsSlice } from './usePerpsSlice';
 
 jest.mock('react-redux', () => ({ useSelector: jest.fn() }));
-jest.mock('../../../../../UI/Perps/hooks', () => ({
-  usePerpsLiveAccount: jest.fn(),
+jest.mock('../../../../../UI/Perps/hooks/usePerpsBalanceAccount', () => ({
+  usePerpsBalanceAccount: jest.fn(),
 }));
 jest.mock('../../../../../UI/Perps/hooks/usePerpsConnection');
 
 const mockUseSelector = jest.mocked(useSelector);
-const mockUsePerpsLiveAccount = jest.mocked(usePerpsLiveAccount);
+const mockUsePerpsBalanceAccount = jest.mocked(usePerpsBalanceAccount);
 const mockUsePerpsConnection = jest.mocked(usePerpsConnection);
 
 describe('usePerpsSlice', () => {
@@ -34,10 +34,12 @@ describe('usePerpsSlice', () => {
       }
       return undefined;
     });
-    mockUsePerpsLiveAccount.mockReturnValue({
+    mockUsePerpsBalanceAccount.mockReturnValue({
       account: { totalBalance: '100' },
       isInitialLoading: false,
-    } as ReturnType<typeof usePerpsLiveAccount>);
+      isLive: true,
+      hasError: false,
+    } as ReturnType<typeof usePerpsBalanceAccount>);
     mockUsePerpsConnection.mockReturnValue({
       error: null,
     } as ReturnType<typeof usePerpsConnection>);
@@ -53,6 +55,23 @@ describe('usePerpsSlice', () => {
     });
   });
 
+  it('withholds the 1d change until the stream refreshes its baseline', () => {
+    mockUsePerpsBalanceAccount.mockReturnValue({
+      account: { totalBalance: '100' },
+      isInitialLoading: false,
+      isLive: false,
+      hasError: false,
+    } as ReturnType<typeof usePerpsBalanceAccount>);
+
+    const { result } = renderHook(() => usePerpsSlice((amount) => amount));
+
+    expect(result.current).toMatchObject({
+      status: 'ready',
+      valueFiat: 100,
+      value1dAgoFiat: undefined,
+    });
+  });
+
   it('shows the partial subtotal without a 1d change until every venue reports', () => {
     const liveAccount = {
       account: {
@@ -64,15 +83,17 @@ describe('usePerpsSlice', () => {
         totalBalance: '100',
       },
       isInitialLoading: false,
+      isLive: true,
+      hasError: false,
       aggregate: {
         status: 'partial',
         availableProviders: ['hyperliquid'],
         unavailableProviders: ['lighter'],
         pendingProviders: [],
       },
-    } satisfies ReturnType<typeof usePerpsLiveAccount>;
+    } satisfies ReturnType<typeof usePerpsBalanceAccount>;
     const toUserCurrency = (amount: number) => amount * 2;
-    mockUsePerpsLiveAccount.mockReturnValue(liveAccount);
+    mockUsePerpsBalanceAccount.mockReturnValue(liveAccount);
 
     const { result, rerender } = renderHook(() =>
       usePerpsSlice(toUserCurrency),
@@ -85,7 +106,7 @@ describe('usePerpsSlice', () => {
       value1dAgoFiat: undefined,
     });
 
-    mockUsePerpsLiveAccount.mockReturnValue({
+    mockUsePerpsBalanceAccount.mockReturnValue({
       ...liveAccount,
       aggregate: {
         status: 'complete',
@@ -119,7 +140,7 @@ describe('usePerpsSlice', () => {
       return undefined;
     });
 
-    mockUsePerpsLiveAccount.mockReturnValue({
+    mockUsePerpsBalanceAccount.mockReturnValue({
       account: {
         totalBalance: '100',
         providerStates: {
@@ -128,7 +149,9 @@ describe('usePerpsSlice', () => {
         },
       },
       isInitialLoading: false,
-    } as ReturnType<typeof usePerpsLiveAccount>);
+      isLive: true,
+      hasError: false,
+    } as ReturnType<typeof usePerpsBalanceAccount>);
 
     const { result } = renderHook(() => usePerpsSlice((amount) => amount));
 
@@ -189,7 +212,7 @@ describe('usePerpsSlice', () => {
 
     const { result } = renderHook(() => usePerpsSlice((amount) => amount));
 
-    expect(mockUsePerpsLiveAccount).toHaveBeenCalledWith({
+    expect(mockUsePerpsBalanceAccount).toHaveBeenCalledWith({
       enabled: true,
       throttleMs: 1000,
     });
@@ -211,7 +234,7 @@ describe('usePerpsSlice', () => {
 
     const { result } = renderHook(() => usePerpsSlice((amount) => amount * 2));
 
-    expect(mockUsePerpsLiveAccount).toHaveBeenCalledWith({
+    expect(mockUsePerpsBalanceAccount).toHaveBeenCalledWith({
       enabled: false,
       throttleMs: 1000,
     });
@@ -221,9 +244,11 @@ describe('usePerpsSlice', () => {
   });
 
   it('reports a connection error when no account data is available', () => {
-    mockUsePerpsLiveAccount.mockReturnValue({
+    mockUsePerpsBalanceAccount.mockReturnValue({
       account: null,
       isInitialLoading: true,
+      isLive: false,
+      hasError: false,
     });
     mockUsePerpsConnection.mockReturnValue({
       error: 'Connection failed',

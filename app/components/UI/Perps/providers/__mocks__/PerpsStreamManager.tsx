@@ -21,6 +21,7 @@ const mockStreamManager = {
   },
   account: {
     subscribe: jest.fn(() => jest.fn()),
+    getLastFreshDeliveryAt: jest.fn(() => null),
     getSnapshot: jest.fn(() => null),
   },
   marketData: {

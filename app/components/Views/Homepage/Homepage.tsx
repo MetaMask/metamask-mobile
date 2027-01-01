@@ -316,6 +316,7 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
           isEnabled={
             isPerpsEnabled && shouldMountOptionalSections && isTabSelected
           }
+          startsStreams={false}
           suppressErrorView
         >
           <PerpsStreamProvider>

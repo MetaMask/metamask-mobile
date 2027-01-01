@@ -40,6 +40,10 @@ import {
 } from '../../../../UI/Perps/utils/formatUtils';
 import { calculatePositionAggregateTotals } from '../../../../UI/Perps/utils/pnlCalculations';
 import { usePerpsConnection } from '../../../../UI/Perps/hooks/usePerpsConnection';
+import {
+  useHasOpenedPerpsSurface,
+  usePerpsSurface,
+} from '../../../../UI/Perps/hooks/usePerpsSurface';
 import PerpsCard from '../../../../UI/Perps/components/PerpsCard';
 import PerpsServiceInterruptionBanner from '../../../../UI/Perps/components/PerpsServiceInterruptionBanner';
 import PerpsCrossMarginRatioBanner from '../../../../UI/Perps/components/PerpsCrossMarginRatioBanner';
@@ -152,8 +156,13 @@ const PerpsSectionMain = forwardRef<SectionRefreshHandle, PerpsSectionProps>(
   ) => {
     const isHomepageFocused = useIsFocused();
     const isHomepageTabSelected = useContext(TabSelectionContext) ?? true;
+    const hasOpenedPerpsSurface = useHasOpenedPerpsSurface();
+    // No session before the streams start, or its load time would include the
+    // wait for the user to scroll here.
     const { proposedLifecycle, sessionContext, sessionReady } =
-      usePerpsHomepageLoadingSession(isHomepageFocused);
+      usePerpsHomepageLoadingSession(
+        isHomepageFocused && hasOpenedPerpsSurface,
+      );
     const sectionViewRef = useRef<View>(null);
     const baseTitle = strings('homepage.sections.perps');
     const usesPillsEmptyState = emptyStateContent === 'pills';
@@ -419,6 +428,9 @@ const PerpsSectionMain = forwardRef<SectionRefreshHandle, PerpsSectionProps>(
 
     const { isVisible: isSectionVisible, onLayout: handleSectionLayout } =
       useSectionViewportVisible(sectionViewRef);
+    usePerpsSurface(
+      isSectionVisible && isHomepageFocused && isHomepageTabSelected,
+    );
 
     useHomeViewedEvent({
       sectionRef: willRender && !pillsEmptyFeedHidden ? sectionViewRef : null,

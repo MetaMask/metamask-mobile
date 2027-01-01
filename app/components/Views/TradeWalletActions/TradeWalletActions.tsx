@@ -66,6 +66,7 @@ import {
   TRADE_TRAY_GLASS_RADIUS,
 } from '../../../component-library/components/Navigation/TabBarFloating/TabBarFloating.constants';
 import { getTabBarFloatingBottomPadding } from '../../../component-library/components/Navigation/TabBarFloating/TabBarFloating.utils';
+import { selectBasicFunctionalityEnabled } from '../../../selectors/settings';
 import { selectNativeTabBarEnabled } from '../../../selectors/featureFlagController/nativeTabBar';
 /* eslint-disable import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog. */
 import { useHomeNavBarConfig } from '../Homepage/hooks/useHomeNavBarConfig';
@@ -82,6 +83,8 @@ import {
 } from '../../UI/Bridge/hooks/useSwapBridgeNavigation';
 import { selectPerpsEnabledFlag } from '../../UI/Perps';
 import { selectPerpsProModeEnabledFlag } from '../../UI/Perps/selectors/featureFlags';
+import { usePerpsStreamPrewarm } from '../../UI/Perps/hooks/usePerpsSurface';
+import { expectPerpsSurface } from '../../UI/Perps/services/PerpsSurfaceActivation';
 import { usePerpsHeaderEntryNavigation } from '../../UI/Perps/hooks/usePerpsHeaderEntryNavigation';
 import { toPerpsNavigatorScreenParams } from '../../UI/Perps/utils/perpsModeSwitch';
 import { openPerpsModeSelection } from '../../UI/Perps/utils/openPerpsModeSelection';
@@ -312,6 +315,15 @@ function TradeWalletActions() {
 
   const canSignTransactions = useSelector(selectCanSignTransactions);
   const isPerpsEnabled = useSelector(selectPerpsEnabledFlag);
+  const isBasicFunctionalityEnabled = useSelector(
+    selectBasicFunctionalityEnabled,
+  );
+  // Perps takes seconds to connect, so start while the user is choosing.
+  usePerpsStreamPrewarm(
+    isPerpsEnabled &&
+      canSignTransactions &&
+      Boolean(isBasicFunctionalityEnabled),
+  );
   const isPerpsProModeEnabled = useSelector(selectPerpsProModeEnabledFlag);
   const isPredictEnabled = useSelector(selectPredictAvailability);
   const { openPredict } = usePredictEntryActions();
@@ -393,6 +405,7 @@ function TradeWalletActions() {
   }, [goToSwapsBase, handleNavigateBack]);
 
   const onPerps = useCallback(() => {
+    expectPerpsSurface();
     postCallback.current = async () => {
       if (isPerpsProModeEnabled) {
         const hasCompletedModeSelection =
