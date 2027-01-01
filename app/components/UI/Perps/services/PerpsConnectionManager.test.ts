@@ -178,6 +178,7 @@ const mockEndPerpsCufTrace = endPerpsCufTrace as jest.MockedFunction<
   typeof endPerpsCufTrace
 >;
 import {
+  wait,
   ChaseOrderSuspensionError,
   PERPS_CONSTANTS,
   TradingReadinessCache,
@@ -238,6 +239,8 @@ const resetManager = (manager: unknown) => {
     hasPreloaded: boolean;
     isPreloading: boolean;
     isAbandoned: boolean;
+    isControllerOpen: boolean;
+    providerReads: Set<Promise<unknown>>;
     prewarmCleanups: (() => void)[];
     netInfoUnsubscribe: (() => void) | null;
     wasOffline: boolean;
@@ -294,6 +297,8 @@ const resetManager = (manager: unknown) => {
   m.hasPreloaded = false;
   m.isPreloading = false;
   m.isAbandoned = false;
+  m.isControllerOpen = false;
+  m.providerReads.clear();
 };
 
 describe('PerpsConnectionManager', () => {
@@ -1096,9 +1101,87 @@ describe('PerpsConnectionManager', () => {
         await Promise.all([connecting, reconnecting]);
 
         expect(mockPerpsController.init).toHaveBeenCalledTimes(1);
+        // A second teardown would cancel a market preload started meanwhile.
+        expect(mockPerpsController.disconnect).toHaveBeenCalledTimes(1);
         expect(PerpsConnectionManager.getConnectionState().isConnected).toBe(
           false,
         );
+      });
+
+      it('sends no health check when released while connecting', async () => {
+        const ping = jest.fn(async () => undefined);
+        mockPerpsController.getActiveProvider.mockReturnValue({ ping });
+        const finishInit = deferNext(mockPerpsController.init);
+        const connecting = PerpsConnectionManager.connect();
+
+        await PerpsConnectionManager.disconnect({ skipGracePeriod: true });
+        finishInit();
+        await connecting;
+
+        expect(ping).not.toHaveBeenCalled();
+        expect(mockPerpsController.disconnect).toHaveBeenCalledTimes(1);
+      });
+
+      it('closes only after a provider read has finished', async () => {
+        await PerpsConnectionManager.connect();
+        // The limit on waiting for the read, which these tests never reach.
+        jest.mocked(wait).mockReturnValueOnce(new Promise(() => undefined));
+        let finishRead: (balance: string) => void = () => undefined;
+        const reading = PerpsConnectionManager.readFromSelectedProvider(
+          async () =>
+            new Promise<string>((resolve) => {
+              finishRead = resolve;
+            }),
+        );
+
+        const closing = PerpsConnectionManager.disconnect({
+          skipGracePeriod: true,
+        });
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(mockPerpsController.disconnect).not.toHaveBeenCalled();
+        finishRead('42');
+
+        await expect(reading).resolves.toBe('42');
+        await closing;
+        expect(mockPerpsController.disconnect).toHaveBeenCalledTimes(1);
+      });
+
+      it('stays open when held again while a provider read finishes', async () => {
+        await PerpsConnectionManager.connect();
+        // The limit on waiting for the read, which these tests never reach.
+        jest.mocked(wait).mockReturnValueOnce(new Promise(() => undefined));
+        let finishRead: () => void = () => undefined;
+        const reading = PerpsConnectionManager.readFromSelectedProvider(
+          async () =>
+            new Promise<void>((resolve) => {
+              finishRead = resolve;
+            }),
+        );
+        const closing = PerpsConnectionManager.disconnect({
+          skipGracePeriod: true,
+        });
+
+        await PerpsConnectionManager.connect();
+        finishRead();
+        await Promise.all([reading, closing]);
+
+        expect(mockPerpsController.disconnect).not.toHaveBeenCalled();
+      });
+
+      it('reads only after the previous provider has closed', async () => {
+        await PerpsConnectionManager.connect();
+        const finishDisconnect = deferNext(mockPerpsController.disconnect);
+        const closing = PerpsConnectionManager.disconnect({
+          skipGracePeriod: true,
+        });
+        const read = jest.fn(async (isInitialized: boolean) => isInitialized);
+
+        const reading = PerpsConnectionManager.readFromSelectedProvider(read);
+        expect(read).not.toHaveBeenCalled();
+        finishDisconnect();
+        await closing;
+
+        await expect(reading).resolves.toBe(false);
       });
 
       it('does not reinitialize when released during a context reconnect', async () => {

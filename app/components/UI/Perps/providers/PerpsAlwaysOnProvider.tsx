@@ -573,7 +573,12 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
       } else if (
         hasStartedStreams &&
         !hasSeenSurface &&
-        !shouldRunPerpsStreams()
+        !shouldRunPerpsStreams() &&
+        // The background handler suspends Chase first, then disconnects.
+        !(
+          lastAppState === 'background' &&
+          chaseLifecycleRef.current.shouldSuspendChaseOrders
+        )
       ) {
         releaseStreams();
       }
@@ -664,7 +669,9 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
               lastAppState === 'background' &&
               !didDisconnectThisCycle
             ) {
-              PerpsConnectionManager.disconnect();
+              void PerpsConnectionManager.disconnect({
+                skipGracePeriod: !hasSeenSurface,
+              });
               didDisconnectThisCycle = true;
             }
           }

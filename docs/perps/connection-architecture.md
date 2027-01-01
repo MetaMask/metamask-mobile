@@ -66,7 +66,7 @@ Streams stay closed at the wallet root until the trade menu opens or the first P
 - `usePerpsSurface(isShown)` marks the calling component as a surface. `PerpsConnectionProvider` does this unless it gets `startsStreams={false}`.
 - A screen that reads Perps streams outside such a provider must call `usePerpsSurface()`, or it waits forever.
 - The trade menu calls `usePerpsStreamPrewarm()`, which runs the streams while it is open, unless the price prewarm is off (see below). Dismissing the menu disconnects at once, without the grace period. Picking Perps keeps the streams for up to 10 s while the screen mounts (`expectPerpsSurface()`). A prewarm stops in the background and starts again on return.
-- Wallet totals use `usePerpsBalanceAccount`, which makes one REST read per account until the streams open.
+- Wallet totals use `usePerpsBalanceAccount`, which makes one REST read per account until the streams open. `readFromSelectedProvider()` holds that read back while the provider changes, and delays the close of a dismissed prewarm until the read is done.
 
 | Condition                              | Price prewarm | Market preload |
 | -------------------------------------- | ------------- | -------------- |

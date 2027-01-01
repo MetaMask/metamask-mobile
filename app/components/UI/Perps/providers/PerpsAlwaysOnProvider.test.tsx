@@ -505,6 +505,28 @@ describe('PerpsAlwaysOnProvider', () => {
       expect(mockDisconnect).not.toHaveBeenCalled();
     });
 
+    it('suspends a retained Chase before closing in the background', async () => {
+      mockHasLiveChaseOrders = true;
+      let finishSuspension: () => void = () => undefined;
+      mockSuspendChaseOrders.mockImplementationOnce(
+        async () =>
+          new Promise((resolve) => {
+            finishSuspension = () => resolve([]);
+          }),
+      );
+      renderRoot();
+      const closeMenu = openMenu();
+
+      await act(async () => mockAppStateListener?.('background'));
+      expect(mockSuspendChaseOrders).toHaveBeenCalledTimes(1);
+      expect(mockDisconnect).not.toHaveBeenCalled();
+
+      await act(async () => finishSuspension());
+      expect(mockDisconnect).toHaveBeenCalledTimes(1);
+      expect(mockDisconnect).toHaveBeenCalledWith({ skipGracePeriod: true });
+      closeMenu();
+    });
+
     it('stops in the background and starts again on return', async () => {
       renderRoot();
       const closeMenu = openMenu();

@@ -25,17 +25,11 @@ jest.mock('./stream/usePerpsLiveAccount', () => ({
 }));
 
 let mockIsInitialized = false;
-let mockIsSelectedProvider = true;
-let mockIsDisconnecting = false;
 jest.mock('../services/PerpsConnectionManager', () => ({
   PerpsConnectionManager: {
-    getConnectionState: () => ({
-      isInitialized: mockIsInitialized,
-      isConnected: mockIsInitialized,
-      isDisconnecting: mockIsDisconnecting,
-    }),
-    isSelectedMarketContextReady: () =>
-      mockIsInitialized && mockIsSelectedProvider,
+    readFromSelectedProvider: async (
+      read: (isInitialized: boolean) => Promise<unknown>,
+    ) => read(mockIsInitialized),
   },
 }));
 
@@ -82,8 +76,6 @@ describe('usePerpsBalanceAccount', () => {
     provider = 'hyperliquid';
     mockLastFreshDeliveryAt = null;
     mockIsInitialized = false;
-    mockIsSelectedProvider = true;
-    mockIsDisconnecting = false;
     jest.mocked(useSelector).mockImplementation((selector) => {
       if (selector === selectPerpsSelectedAccountAddress) return '0xabc';
       if (selector === selectPerpsNetwork) return 'mainnet';
@@ -276,42 +268,6 @@ describe('usePerpsBalanceAccount', () => {
     rerender({});
 
     await waitFor(() => expect(mockGetAccountState).toHaveBeenCalledTimes(2));
-  });
-
-  it('does not read from the provider of the previous mode', async () => {
-    provider = 'lighter';
-    mockIsInitialized = true;
-    mockIsSelectedProvider = false;
-
-    const { result } = renderBalance();
-
-    await waitFor(() => expect(result.current.hasError).toBe(true));
-    expect(mockGetAccountState).not.toHaveBeenCalled();
-  });
-
-  it('does not read while the previous provider is being torn down', async () => {
-    mockIsDisconnecting = true;
-
-    const { result } = renderBalance();
-
-    await waitFor(() => expect(result.current.hasError).toBe(true));
-    expect(mockGetAccountState).not.toHaveBeenCalled();
-  });
-
-  it('keeps a read that finishes after the prewarm closed', async () => {
-    provider = 'lighter';
-    mockIsInitialized = true;
-    mockGetAccountState.mockImplementation(async () => {
-      mockIsInitialized = false;
-      return accountWith('42');
-    });
-
-    const { result } = renderBalance();
-
-    await waitFor(() =>
-      expect(result.current.account?.totalBalance).toBe('42'),
-    );
-    expect(result.current.aggregate).toBeNull();
   });
 
   it('reports a failed read instead of loading forever', async () => {
