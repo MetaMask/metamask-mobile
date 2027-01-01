@@ -359,6 +359,79 @@ describe('setupTransactionControllerListeners', () => {
     );
   });
 
+  it.each([
+    {
+      description: 'Lighter deposit',
+      transactionMeta: {
+        ...MOCK_TRANSACTION_META,
+        status: TransactionStatus.confirmed,
+        type: TransactionType.perpsLighterDeposit,
+      },
+    },
+    {
+      description: 'Lighter deposit-and-order',
+      transactionMeta: {
+        ...MOCK_TRANSACTION_META,
+        status: TransactionStatus.confirmed,
+        type: TransactionType.perpsLighterDepositAndOrder,
+      },
+    },
+    {
+      description: 'Lighter withdraw batch',
+      transactionMeta: {
+        ...MOCK_TRANSACTION_META,
+        nestedTransactions: [{ type: TransactionType.perpsLighterWithdraw }],
+        status: TransactionStatus.confirmed,
+        type: TransactionType.batch,
+      },
+    },
+  ])(
+    'refreshes Lighter venue account on confirmed $description',
+    ({ transactionMeta }) => {
+      const { rootMessenger } = setup();
+      const refreshVenueAccount = jest
+        .fn()
+        .mockResolvedValue({ status: 'ready' });
+      rootMessenger.registerActionHandler(
+        'PerpsController:refreshVenueAccount',
+        refreshVenueAccount,
+      );
+
+      rootMessenger.publish(
+        'TransactionController:transactionConfirmed',
+        transactionMeta,
+      );
+
+      expect(refreshVenueAccount).toHaveBeenCalledWith({
+        providerId: 'lighter',
+      });
+    },
+  );
+
+  it('does not refresh Lighter venue account for non-Lighter or unconfirmed transactions', () => {
+    const { rootMessenger } = setup();
+    const refreshVenueAccount = jest
+      .fn()
+      .mockResolvedValue({ status: 'ready' });
+    rootMessenger.registerActionHandler(
+      'PerpsController:refreshVenueAccount',
+      refreshVenueAccount,
+    );
+
+    rootMessenger.publish('TransactionController:transactionConfirmed', {
+      ...MOCK_TRANSACTION_META,
+      status: TransactionStatus.confirmed,
+      type: TransactionType.perpsDeposit,
+    });
+    rootMessenger.publish('TransactionController:transactionConfirmed', {
+      ...MOCK_TRANSACTION_META,
+      status: TransactionStatus.failed,
+      type: TransactionType.perpsLighterDeposit,
+    });
+
+    expect(refreshVenueAccount).not.toHaveBeenCalled();
+  });
+
   it('records finalized metrics on transactionDropped', () => {
     const { rootMessenger } = setup();
 

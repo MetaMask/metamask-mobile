@@ -6,6 +6,18 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import type { PerpsErrorCode } from '@metamask/perps-controller';
+
+export interface LighterDepositAmountError {
+  errorCode: PerpsErrorCode;
+  transactionId: string;
+}
+
+export interface LighterProviderSyncState {
+  error?: Error;
+  isSwitchingToLighter: boolean;
+  transactionId?: string;
+}
 
 export interface ConfirmationContextParams {
   mmPayRequestInProgressNavHandler: React.MutableRefObject<
@@ -19,6 +31,8 @@ export interface ConfirmationContextParams {
   isHeadlessBuyInProgress: boolean;
   isTransactionValueUpdating: boolean;
   isTransactionDataUpdating: boolean;
+  lighterDepositError?: LighterDepositAmountError;
+  lighterProviderSync?: LighterProviderSyncState;
   /**
    * The fiat amount currently being typed on the amount keypad, before the
    * user commits it. Amount alerts are evaluated against this so a cap that
@@ -34,6 +48,10 @@ export interface ConfirmationContextParams {
   setIsHeadlessBuyInProgress: (isHeadlessBuyInProgress: boolean) => void;
   setIsTransactionValueUpdating: (isTransactionValueUpdating: boolean) => void;
   setIsTransactionDataUpdating: (isTransactionDataUpdating: boolean) => void;
+  setLighterDepositError: (
+    error: LighterDepositAmountError | undefined,
+  ) => void;
+  setLighterProviderSync: (state: LighterProviderSyncState | undefined) => void;
 }
 
 // This context is used to share the valuable information between the components
@@ -48,6 +66,8 @@ const ConfirmationContext = React.createContext<ConfirmationContextParams>({
   isHeadlessBuyInProgress: false,
   isTransactionDataUpdating: false,
   isTransactionValueUpdating: false,
+  lighterDepositError: undefined,
+  lighterProviderSync: undefined,
   pendingFiatAmount: undefined,
   setPendingFiatAmount: noop,
   setHeadlessBuyError: noop,
@@ -57,6 +77,8 @@ const ConfirmationContext = React.createContext<ConfirmationContextParams>({
   setIsHeadlessBuyInProgress: noop,
   setIsTransactionDataUpdating: noop,
   setIsTransactionValueUpdating: noop,
+  setLighterDepositError: noop,
+  setLighterProviderSync: noop,
 });
 
 interface ConfirmationContextProviderProps {
@@ -88,6 +110,14 @@ export const ConfirmationContextProvider: React.FC<
     string | undefined
   >();
 
+  const [lighterDepositError, setLighterDepositError] = useState<
+    LighterDepositAmountError | undefined
+  >();
+
+  const [lighterProviderSync, setLighterProviderSync] = useState<
+    LighterProviderSyncState | undefined
+  >();
+
   const isConfirmationSubmittingRef = useRef(false);
   const [isConfirmationSubmitting, setIsConfirmationSubmittingState] =
     useState<boolean>(false);
@@ -110,6 +140,8 @@ export const ConfirmationContextProvider: React.FC<
       isTransactionValueUpdating,
       isConfirmationSubmitting,
       isConfirmationSubmittingRef,
+      lighterDepositError,
+      lighterProviderSync,
       pendingFiatAmount,
       setPendingFiatAmount,
       setHeadlessBuyError,
@@ -119,6 +151,8 @@ export const ConfirmationContextProvider: React.FC<
       setIsTransactionDataUpdating,
       setIsTransactionValueUpdating,
       setIsConfirmationSubmitting,
+      setLighterDepositError,
+      setLighterProviderSync,
     }),
     [
       mmPayRequestInProgressNavHandler,
@@ -130,6 +164,8 @@ export const ConfirmationContextProvider: React.FC<
       isTransactionValueUpdating,
       isConfirmationSubmitting,
       isConfirmationSubmittingRef,
+      lighterDepositError,
+      lighterProviderSync,
       pendingFiatAmount,
       setPendingFiatAmount,
       setHeadlessBuyError,
@@ -139,6 +175,8 @@ export const ConfirmationContextProvider: React.FC<
       setIsTransactionDataUpdating,
       setIsTransactionValueUpdating,
       setIsConfirmationSubmitting,
+      setLighterDepositError,
+      setLighterProviderSync,
     ],
   );
 

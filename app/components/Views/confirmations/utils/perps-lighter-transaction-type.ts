@@ -1,8 +1,12 @@
-import type { PerpsProviderType } from '@metamask/perps-controller';
+import type {
+  PerpsEvmCall,
+  PerpsProviderType,
+} from '@metamask/perps-controller';
 import {
   TransactionMeta,
   TransactionType,
 } from '@metamask/transaction-controller';
+import { PERPS_LIGHTER_DEPOSIT_TYPES } from '../../../../util/transactions/perps';
 
 export type PerpsProviderSelection = PerpsProviderType;
 
@@ -110,4 +114,59 @@ export function getPerpsWithdrawType(
       type === TransactionType.perpsWithdraw ||
       type === TransactionType.perpsLighterWithdraw,
   );
+}
+
+/**
+ * True when `type` is a Lighter Perps deposit or deposit-and-order.
+ *
+ * @param type - Transaction type to check.
+ * @returns Whether `type` is a Lighter Perps deposit.
+ */
+export function isLighterPerpsDeposit(
+  type: TransactionType | string | undefined,
+): boolean {
+  return PERPS_LIGHTER_DEPOSIT_TYPES.some(
+    (depositType) => depositType === type,
+  );
+}
+
+/**
+ * True when `transactionMeta` is any Lighter Perps deposit, deposit-and-order,
+ * or withdraw (including batch withdraws whose nested transaction carries the
+ * type).
+ *
+ * @param transactionMeta - Transaction metadata to inspect.
+ * @returns Whether `transactionMeta` belongs to Lighter.
+ */
+export function isLighterPerpsTransaction(
+  transactionMeta:
+    | Pick<TransactionMeta, 'type' | 'nestedTransactions'>
+    | undefined,
+): boolean {
+  return (
+    perpsProviderSelectionForType(
+      getPerpsWithdrawType(transactionMeta) ?? transactionMeta?.type,
+    ) === 'lighter'
+  );
+}
+
+/**
+ * Converts confirmation nested transactions into `PerpsEvmCall` entries for
+ * `PerpsController` deposit builders.
+ *
+ * @param nestedTransactions - Nested calls on the confirmation.
+ * @returns EVM calls, or undefined if an existing call is incomplete.
+ */
+export function toPerpsEvmCalls(
+  nestedTransactions: TransactionMeta['nestedTransactions'],
+): PerpsEvmCall[] | undefined {
+  const calls: PerpsEvmCall[] = [];
+  for (const { data, to, value } of nestedTransactions ?? []) {
+    if (!data || !to) {
+      return undefined;
+    }
+    // An omitted EVM value sends no native currency.
+    calls.push({ data, to, value: value ?? '0x0' });
+  }
+  return calls;
 }

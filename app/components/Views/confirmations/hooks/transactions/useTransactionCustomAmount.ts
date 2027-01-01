@@ -73,6 +73,7 @@ export function useTransactionCustomAmount({
   currency,
   disableDepositPrefill = false,
   exactOutputAtPar = false,
+  resetOnZero = false,
 }: {
   autoSelectFiatPayment?: boolean;
   /**
@@ -91,6 +92,11 @@ export function useTransactionCustomAmount({
    * (`10.` is `10`).
    */
   exactOutputAtPar?: boolean;
+  /**
+   * When true, clearing an edited amount back to `'0'` clears the prefetched
+   * quote state and calls `updateTransactionPayAmount('0')`.
+   */
+  resetOnZero?: boolean;
 } = {}) {
   // Absent when the caller has no pending transaction.
   const transactionMeta = useTransactionMetadataRequest();
@@ -324,8 +330,21 @@ export function useTransactionCustomAmount({
     );
   }, [amountHumanDebounced]);
 
+  const shouldResetOnZero = isInputChanged && resetOnZero;
+
   useEffect(() => {
-    if (!isAmountPrefetchEnabled || amountHumanDebounced === '0') {
+    if (
+      !isAmountPrefetchEnabled ||
+      (amountHumanDebounced === '0' && !shouldResetOnZero)
+    ) {
+      return;
+    }
+
+    if (amountHumanDebounced === '0') {
+      prefetchQuoteRequestRef.current = undefined;
+      prefetchedQuoteAmountHumanRef.current = undefined;
+      setPrefetchedQuoteAmountHuman(undefined);
+      updateTransactionPayAmount('0').catch(() => undefined);
       return;
     }
 
@@ -377,6 +396,7 @@ export function useTransactionCustomAmount({
     amountHumanDebounced,
     isAmountPrefetchEnabled,
     payTokenKey,
+    shouldResetOnZero,
     updateTransactionPayAmount,
   ]);
 

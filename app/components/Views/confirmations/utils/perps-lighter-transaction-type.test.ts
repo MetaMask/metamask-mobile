@@ -1,8 +1,11 @@
 import { TransactionType } from '@metamask/transaction-controller';
 import {
   getPerpsWithdrawType,
+  isLighterPerpsDeposit,
+  isLighterPerpsTransaction,
   perpsProviderSelectionForType,
   perpsTransactionTypeForSelection,
+  toPerpsEvmCalls,
 } from './perps-lighter-transaction-type';
 
 describe('perpsTransactionTypeForSelection', () => {
@@ -137,5 +140,57 @@ describe('getPerpsWithdrawType', () => {
       }),
     ).toBeUndefined();
     expect(getPerpsWithdrawType(undefined)).toBeUndefined();
+  });
+});
+
+describe('isLighterPerpsDeposit', () => {
+  it.each([
+    [TransactionType.perpsLighterDeposit, true],
+    [TransactionType.perpsLighterDepositAndOrder, true],
+    [TransactionType.perpsDeposit, false],
+    [TransactionType.perpsLighterWithdraw, false],
+    [undefined, false],
+  ])('returns %s for %s', (type, expected) => {
+    expect(isLighterPerpsDeposit(type)).toBe(expected);
+  });
+});
+
+describe('isLighterPerpsTransaction', () => {
+  it('detects Lighter deposits, deposit-and-orders, and batch withdraws', () => {
+    expect(
+      isLighterPerpsTransaction({ type: TransactionType.perpsLighterDeposit }),
+    ).toBe(true);
+    expect(
+      isLighterPerpsTransaction({
+        type: TransactionType.perpsLighterDepositAndOrder,
+      }),
+    ).toBe(true);
+    expect(
+      isLighterPerpsTransaction({
+        type: TransactionType.batch,
+        nestedTransactions: [{ type: TransactionType.perpsLighterWithdraw }],
+      }),
+    ).toBe(true);
+    expect(
+      isLighterPerpsTransaction({ type: TransactionType.perpsDeposit }),
+    ).toBe(false);
+  });
+});
+
+describe('toPerpsEvmCalls', () => {
+  it('preserves the input order for indexed controller updates', () => {
+    expect(
+      toPerpsEvmCalls([
+        { data: '0x02', to: '0x01', value: '0x0' },
+        { data: '0x04', to: '0x03', value: '0x0' },
+      ]),
+    ).toStrictEqual([
+      { data: '0x02', to: '0x01', value: '0x0' },
+      { data: '0x04', to: '0x03', value: '0x0' },
+    ]);
+  });
+
+  it('rejects a nested call without calldata', () => {
+    expect(toPerpsEvmCalls([{ to: '0x03', value: '0x0' }])).toBeUndefined();
   });
 });

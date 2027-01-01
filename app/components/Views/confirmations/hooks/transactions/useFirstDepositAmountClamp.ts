@@ -1,85 +1,115 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSelector } from 'react-redux';
 import { BigNumber } from 'bignumber.js';
+import { toHex } from '@metamask/controller-utils';
+import { InitializationState } from '@metamask/perps-controller';
 import { TransactionMeta } from '@metamask/transaction-controller';
+
+import Engine from '../../../../../core/Engine';
 import Logger from '../../../../../util/Logger';
+import { selectPerpsInitializationState } from '../../../../UI/Perps/selectors/perpsController';
+import { MAINNET_USDC } from '../../constants/perps';
 import {
-  isLighterAccountCreationDeposit,
-  LIGHTER_FIRST_DEPOSIT_CAP_PERCENTAGE,
-} from '../../temp-lighter/lighter-usdc-deposit';
+  isLighterPerpsDeposit,
+  toPerpsEvmCalls,
+} from '../../utils/perps-lighter-transaction-type';
 
 const MAX_CLAMP_COMMIT_RETRIES = 3;
 const CLAMP_RETRY_BACKOFF_MS = 500;
 
 /**
- * Fiat cap for a first Lighter deposit. The cap leaves a gas buffer so
- * approve-plus-deposit does not consume the entire balance.
+ * Checks via `PerpsController:isDepositAccountCreation` whether `transactionMeta`
+ * creates a new Lighter account.
  *
- * @param balanceUsd - Current balance in USD.
- * @returns Cap in USD, rounded down to cents.
+ * @param transactionMeta - Open confirmation.
+ * @param initializationState - Current PerpsController initialization state.
+ * @returns Whether this confirmation creates the Lighter account.
  */
-function firstDepositCap(balanceUsd: number | string): BigNumber {
-  return new BigNumber(balanceUsd)
-    .multipliedBy(LIGHTER_FIRST_DEPOSIT_CAP_PERCENTAGE)
-    .dividedBy(100)
-    .decimalPlaces(2, BigNumber.ROUND_DOWN);
-}
-
-/**
- * Clamps an amount to the first-deposit cap when this is a Lighter account
- * creation deposit.
- *
- * @param amountFiat - Fiat amount to clamp.
- * @param balanceUsd - Current balance in USD.
- * @param transactionMeta - Transaction metadata.
- * @returns Clamped amount, or the original amount if no cap applies.
- */
-function clampToFirstDepositCap(
-  amountFiat: string,
-  balanceUsd: number | string | undefined,
+export function isLighterDepositAccountCreation(
   transactionMeta: TransactionMeta | undefined,
-): string {
-  if (
-    !balanceUsd ||
-    !transactionMeta ||
-    !isLighterAccountCreationDeposit(transactionMeta)
-  ) {
-    return amountFiat;
-  }
-
-  const amount = new BigNumber(amountFiat);
-  const cap = firstDepositCap(balanceUsd);
-
-  if (amount.isGreaterThan(cap)) {
-    return cap.toString(10);
-  }
-
-  return amountFiat;
-}
-
-/**
- * True when the keypad already shows the first-deposit cap. A later provider
- * switch still has to write that cap: the new confirmation is built from the
- * last committed amount, which can still be the uncapped Max.
- *
- * @param amountFiat - Fiat amount on the keypad.
- * @param balanceUsd - Current balance in USD.
- * @param transactionMeta - Transaction metadata.
- * @returns Whether the keypad is sitting on the cap.
- */
-function isAtFirstDepositCap(
-  amountFiat: string,
-  balanceUsd: number | string | undefined,
-  transactionMeta: TransactionMeta | undefined,
+  initializationState: InitializationState,
 ): boolean {
   if (
-    !balanceUsd ||
-    !transactionMeta ||
-    !isLighterAccountCreationDeposit(transactionMeta)
+    initializationState !== InitializationState.Initialized ||
+    !isLighterPerpsDeposit(transactionMeta?.type) ||
+    !transactionMeta?.nestedTransactions?.length
   ) {
     return false;
   }
 
-  return new BigNumber(amountFiat).isEqualTo(firstDepositCap(balanceUsd));
+  const nestedCalls = toPerpsEvmCalls(transactionMeta.nestedTransactions);
+  if (!nestedCalls) {
+    return false;
+  }
+
+  try {
+    return Engine.controllerMessenger.call(
+      'PerpsController:isDepositAccountCreation',
+      {
+        nestedCalls,
+        providerId: 'lighter',
+      },
+    ).isDepositAccountCreation;
+  } catch (error) {
+    Logger.error(
+      error instanceof Error ? error : new Error(String(error)),
+      'Failed to identify Lighter account creation',
+    );
+    return false;
+  }
+}
+
+function getFirstDepositCap({
+  balanceUsd,
+  initializationState,
+  transactionMeta,
+}: {
+  balanceUsd: number | string | undefined;
+  initializationState: InitializationState;
+  transactionMeta: TransactionMeta | undefined;
+}): { cap: BigNumber } | { isBelowMinimum: true } | undefined {
+  if (
+    !balanceUsd ||
+    !transactionMeta ||
+    !isLighterDepositAccountCreation(transactionMeta, initializationState)
+  ) {
+    return undefined;
+  }
+
+  const availableUnits = new BigNumber(balanceUsd)
+    .shiftedBy(MAINNET_USDC.decimals)
+    .decimalPlaces(0, BigNumber.ROUND_DOWN);
+
+  if (!availableUnits.isFinite() || availableUnits.isNegative()) {
+    return undefined;
+  }
+
+  try {
+    const result = Engine.controllerMessenger.call(
+      'PerpsController:getMaxDepositAmount',
+      {
+        accountExists: false,
+        availableBalance: toHex(availableUnits.toFixed(0)),
+        providerId: 'lighter',
+      },
+    );
+
+    if ('errorCode' in result) {
+      return { isBelowMinimum: true };
+    }
+
+    return {
+      cap: new BigNumber(result.amount, 16)
+        .shiftedBy(-MAINNET_USDC.decimals)
+        .decimalPlaces(2, BigNumber.ROUND_DOWN),
+    };
+  } catch (error: unknown) {
+    Logger.error(
+      error instanceof Error ? error : new Error(String(error)),
+      'Failed to get max deposit amount for Lighter account creation',
+    );
+    return { isBelowMinimum: true };
+  }
 }
 
 /**
@@ -135,6 +165,7 @@ export function useFirstDepositAmountClamp({
   isClampCommitFailed: boolean;
   isClampCommitPending: boolean;
 } {
+  const initializationState = useSelector(selectPerpsInitializationState);
   const previousTransactionIdRef = useRef(transactionId);
   const pendingClampRef = useRef(false);
   const clampCommitInFlightRef = useRef(false);
@@ -176,7 +207,8 @@ export function useFirstDepositAmountClamp({
       // Continue while the balance and fiat rate load, not only once the
       // commit starts.
       setIsClampCommitPending(
-        !disabled && isLighterAccountCreationDeposit(transactionMeta),
+        !disabled &&
+          isLighterDepositAccountCreation(transactionMeta, initializationState),
       );
     } else {
       pendingClampRef.current = false;
@@ -186,6 +218,7 @@ export function useFirstDepositAmountClamp({
     amountFiat,
     disabled,
     ignoreNextAutomaticTokenChangeRef,
+    initializationState,
     keepAmountAfterReplacementRef,
     transactionId,
     transactionMeta,
@@ -195,13 +228,20 @@ export function useFirstDepositAmountClamp({
   // new confirmation are available. keepAmountAfterReplacementRef stays true
   // until a genuine pay-token change or manual edit clears it.
   useEffect((): void => {
-    if (
-      disabled ||
-      !pendingClampRef.current ||
-      amountFiat === '0' ||
-      !balanceUsd ||
-      !transactionMeta
-    ) {
+    if (disabled || !pendingClampRef.current || !transactionMeta) {
+      return;
+    }
+
+    if (amountFiat === '0') {
+      if (!clampCommitInFlightRef.current) {
+        pendingClampRef.current = false;
+        setIsClampCommitPending(false);
+        setIsClampCommitFailed(false);
+      }
+      return;
+    }
+
+    if (!balanceUsd) {
       return;
     }
 
@@ -215,19 +255,40 @@ export function useFirstDepositAmountClamp({
       return;
     }
 
-    const clampedAmount = clampToFirstDepositCap(
-      amountFiat,
+    const capResult = getFirstDepositCap({
       balanceUsd,
+      initializationState,
       transactionMeta,
-    );
+    });
 
+    if (!capResult) {
+      if (!clampCommitInFlightRef.current) {
+        pendingClampRef.current = false;
+        setIsClampCommitPending(false);
+        setIsClampCommitFailed(false);
+      }
+      return;
+    }
+
+    if ('isBelowMinimum' in capResult) {
+      // Keep pendingClampRef armed so choosing a funded token or receiving a
+      // higher balance re-evaluates the cap without replacing the transaction.
+      clampCommitInFlightRef.current = false;
+      setIsClampCommitPending(false);
+      setIsClampCommitFailed(true);
+      return;
+    }
+
+    const { cap } = capResult;
+    const clampedAmount = new BigNumber(amountFiat).isGreaterThan(cap)
+      ? cap.toString(10)
+      : amountFiat;
     const needsKeypadUpdate = clampedAmount !== amountFiat;
     // The keypad can already show the cap while the previous commit is in
     // flight or has failed. The replacement confirmation is still built from
     // the uncapped amount, so write the cap again.
     const needsCommit =
-      needsKeypadUpdate ||
-      isAtFirstDepositCap(amountFiat, balanceUsd, transactionMeta);
+      needsKeypadUpdate || new BigNumber(amountFiat).isEqualTo(cap);
 
     if (needsCommit) {
       if (needsKeypadUpdate) {
@@ -237,6 +298,7 @@ export function useFirstDepositAmountClamp({
       const clampedAmountHuman = amountHumanFromFiat(clampedAmount);
       clampCommitInFlightRef.current = true;
       setIsClampCommitPending(true);
+      setIsClampCommitFailed(false);
       const commitGeneration = clampCommitGenerationRef.current;
 
       const commitClampedAmount = async (): Promise<void> => {
@@ -300,6 +362,7 @@ export function useFirstDepositAmountClamp({
     } else if (!clampCommitInFlightRef.current) {
       pendingClampRef.current = false;
       setIsClampCommitPending(false);
+      setIsClampCommitFailed(false);
     }
   }, [
     amountFiat,
@@ -307,6 +370,7 @@ export function useFirstDepositAmountClamp({
     balanceUsd,
     clampRetryCounter,
     disabled,
+    initializationState,
     setAmountFiat,
     skipFiatRateConversion,
     tokenFiatRate,

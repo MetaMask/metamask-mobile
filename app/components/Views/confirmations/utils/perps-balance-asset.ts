@@ -1,6 +1,6 @@
+import { LIGHTER_USDC_ASSET_ID } from '@metamask/perps-controller/constants/lighterConfig';
 import type { CaipAssetType } from '@metamask/utils';
 
-import { LIGHTER_USDC_ASSET_ID } from '../temp-lighter/perps-lighter-transactions';
 import type { PerpsProviderSelection } from './perps-lighter-transaction-type';
 
 /**

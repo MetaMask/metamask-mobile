@@ -135,6 +135,8 @@ describe('CustomAmountConfirmButton', () => {
       setIsHeadlessBuyInProgress: noop,
       setIsTransactionDataUpdating: noop,
       setIsTransactionValueUpdating: noop,
+      setLighterDepositError: noop,
+      setLighterProviderSync: noop,
       isGasFeeModalVisible: false,
       setIsGasFeeModalVisible: noop,
     } as ReturnType<typeof useConfirmationContext>);

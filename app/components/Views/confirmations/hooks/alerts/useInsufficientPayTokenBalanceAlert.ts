@@ -71,10 +71,9 @@ export function useInsufficientPayTokenBalanceAlert({
   // (wallet, perps/predict/money withdraw, money-account override), already
   // resolved to the correct per-flow balance in both USD display units and raw
   // on-chain units.
-  const { balanceUsd: payBalanceUsd, balanceRaw } = useTransactionPayBalance();
-  const balanceUsd = String(payBalanceUsd);
+  const { balanceUsd, balanceRaw } = useTransactionPayBalance();
   const insufficientBalanceMessageKey =
-    useInsufficientPayTokenBalanceMessageKey(balanceUsd);
+    useInsufficientPayTokenBalanceMessageKey(String(balanceUsd));
 
   const ticker = useSelector((state: RootState) =>
     selectTickerByChainId(state, sourceChainId),
@@ -90,21 +89,17 @@ export function useInsufficientPayTokenBalanceAlert({
       nativeToken?.address.toLowerCase() &&
     payTokenAsset?.chainId === sourceChainId;
 
-  // For Max, treat the spend amount as the available balance so fiat rounding
-  // between a Max snapshot and the live balance cannot false-positive.
   const totalAmountUsd = useMemo(
     () =>
-      isMax
-        ? new BigNumber(balanceUsd ?? '0')
-        : pendingAmountUsd
-          ? new BigNumber(pendingAmountUsd)
-          : requiredTokens
-              .filter((t) => !t.skipIfBalance)
-              .reduce(
-                (acc, t) => acc.plus(new BigNumber(t.amountUsd)),
-                new BigNumber(0),
-              ),
-    [balanceUsd, isMax, pendingAmountUsd, requiredTokens],
+      pendingAmountUsd
+        ? new BigNumber(pendingAmountUsd)
+        : requiredTokens
+            .filter((t) => !t.skipIfBalance)
+            .reduce(
+              (acc, t) => acc.plus(new BigNumber(t.amountUsd)),
+              new BigNumber(0),
+            ),
+    [pendingAmountUsd, requiredTokens],
   );
 
   const totalSourceAmountRaw = useMemo(() => {
@@ -127,10 +122,11 @@ export function useInsufficientPayTokenBalanceAlert({
     return new BigNumber(totals?.fees.sourceNetwork.max.raw ?? '0');
   }, [isLoading, totals]);
 
-  const isInsufficientForInput = useMemo(
-    () => totalAmountUsd.isGreaterThan(balanceUsd ?? '0'),
-    [balanceUsd, totalAmountUsd],
-  );
+  // Max already uses the available balance; fiat rounding cannot exceed it.
+  const isInsufficientForInput =
+    !isMax &&
+    balanceUsd !== undefined &&
+    totalAmountUsd.isGreaterThan(balanceUsd);
 
   // Skip for Max: source amount is the full pay-token balance (or already
   // reduced to leave room for gas). Quote rounding and adding source-network
@@ -140,7 +136,8 @@ export function useInsufficientPayTokenBalanceAlert({
     () =>
       !isMax &&
       !isPendingAlert &&
-      totalSourceAmountRaw.isGreaterThan(balanceRaw ?? '0'),
+      balanceRaw !== undefined &&
+      totalSourceAmountRaw.isGreaterThan(balanceRaw),
     [balanceRaw, isMax, isPendingAlert, totalSourceAmountRaw],
   );
 
@@ -194,12 +191,16 @@ export function useInsufficientPayTokenBalanceAlert({
       return NO_ALERTS;
     }
 
-    if (isInsufficientForInput) {
+    if (balanceUsd === undefined || isInsufficientForInput) {
       return [
         {
           ...baseAlert,
           key: AlertKeys.InsufficientPayTokenBalance,
-          message: strings(insufficientBalanceMessageKey),
+          message: strings(
+            balanceUsd === undefined
+              ? 'transactions.unavailable'
+              : insufficientBalanceMessageKey,
+          ),
         },
       ];
     }
@@ -235,6 +236,7 @@ export function useInsufficientPayTokenBalanceAlert({
 
     return NO_ALERTS;
   }, [
+    balanceUsd,
     isLoading,
     isPendingAlert,
     isMMPayTransaction,

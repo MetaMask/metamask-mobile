@@ -1,5 +1,12 @@
 import { merge } from 'lodash';
 import { BigNumber } from 'bignumber.js';
+import { toHex } from '@metamask/controller-utils';
+import { InitializationState } from '@metamask/perps-controller';
+import {
+  ERC20_APPROVE_SELECTOR,
+  LIGHTER_BRIDGE_CONFIG,
+  LIGHTER_L1_DEPOSIT_SELECTOR,
+} from '@metamask/perps-controller/constants/lighterConfig';
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
 import { useTransactionCustomAmount } from './useTransactionCustomAmount';
 import {
@@ -31,7 +38,6 @@ import {
 } from '../pay/useTransactionPayData';
 import { useMMPayFiatConfig } from '../pay/useMMPayFiatConfig';
 import { useRampsBuyLimits } from '../../../../UI/Ramp/hooks/useRampsBuyLimits';
-import { useLighterWithdrawableBalance } from '../../temp-lighter/useLighterWithdrawableBalance';
 import { useTransactionPayHasSourceAmount } from '../pay/useTransactionPayHasSourceAmount';
 import { PaymentOverride } from '@metamask/transaction-pay-controller';
 import { useConfirmationMetricEvents } from '../metrics/useConfirmationMetricEvents';
@@ -86,7 +92,6 @@ jest.mock('../pay/useUpdateTransactionPayAmount');
 jest.mock('../pay/useTransactionPayToken');
 jest.mock('../pay/useTransactionPayData');
 jest.mock('../pay/useTransactionPayHasSourceAmount');
-jest.mock('../../temp-lighter/useLighterWithdrawableBalance');
 jest.mock('../pay/useMMPayFiatConfig');
 jest.mock('../../../../UI/Ramp/hooks/useRampsBuyLimits');
 jest.mock('../useTokenAmount');
@@ -103,6 +108,9 @@ jest.mock('../../../../../core/Engine', () => ({
     TransactionPayController: {
       setTransactionConfig: jest.fn(),
     },
+  },
+  controllerMessenger: {
+    call: jest.fn(),
   },
 }));
 jest.mock('../../../../../core/EngineService', () => ({
@@ -125,6 +133,18 @@ const TOKEN_TRANSFER_DATA =
   '0xa9059cbb0000000000000000000000005a52e96bacdabb82fd05763e25335261b270efcb0000000000000000000000000000000000000000000000004563918244f40000';
 const MONEY_ACCOUNT_ADDRESS_MOCK = '0xabc123';
 const MONEY_ACCOUNT_KEYRING_ID_MOCK = 'mock-money-keyring-id';
+const LIGHTER_CREATION_CALLS = [
+  {
+    data: ERC20_APPROVE_SELECTOR,
+    to: LIGHTER_BRIDGE_CONFIG.mainnet.usdcContract,
+    value: '0x0',
+  },
+  {
+    data: LIGHTER_L1_DEPOSIT_SELECTOR,
+    to: LIGHTER_BRIDGE_CONFIG.mainnet.bridgeContract,
+    value: '0x0',
+  },
+] satisfies NonNullable<TransactionMeta['nestedTransactions']>;
 
 function getMoneyAccountState(balanceRaw?: string) {
   return {
@@ -202,6 +222,9 @@ function runHook({
                 },
               },
             },
+            PerpsController: {
+              initializationState: InitializationState.Initialized,
+            },
           },
         },
       },
@@ -260,6 +283,34 @@ describe('useTransactionCustomAmount', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+
+    jest.mocked(Engine.controllerMessenger.call).mockImplementation(((
+      action: string,
+      params: Record<string, unknown>,
+    ) => {
+      if (action === 'PerpsController:isDepositAccountCreation') {
+        const nestedCalls = (params.nestedCalls ?? []) as { data?: string }[];
+        return {
+          isDepositAccountCreation: nestedCalls.some((call) =>
+            call.data?.startsWith(LIGHTER_L1_DEPOSIT_SELECTOR),
+          ),
+        } as never;
+      }
+      if (action === 'PerpsController:getMaxDepositAmount') {
+        const availableBalance = BigInt(
+          (params.availableBalance as string | undefined) ?? '0x0',
+        );
+        const capped = (availableBalance * 9n) / 10n;
+        if (capped < 1_000_000n) {
+          return {
+            errorCode: 'DEPOSIT_MINIMUM_AMOUNT',
+            minimumAmountUsdc: '1',
+          } as never;
+        }
+        return { amount: toHex(capped) } as never;
+      }
+      return undefined as never;
+    }) as never);
 
     jest
       .mocked(useTransactionMetadataRequest)
@@ -1518,11 +1569,20 @@ describe('useTransactionCustomAmount', () => {
     it('does not set isMaxAmount for Lighter withdraw when Max is pressed', async () => {
       // Pay does not resolve the Lighter balance for Max, so the amount is
       // committed net of the Lighter fee instead.
-      jest.mocked(useLighterWithdrawableBalance).mockReturnValue('500');
-
       const { result } = runHook({
         transactionMeta: {
           type: TransactionType.perpsLighterWithdraw,
+        },
+        stateOverrides: {
+          engine: {
+            backgroundState: {
+              PerpsController: {
+                perpsBalances: {
+                  lighter: { withdrawableBalance: '500' },
+                },
+              },
+            },
+          },
         },
       });
 
@@ -3070,10 +3130,7 @@ describe('useTransactionCustomAmount', () => {
           ...current,
           id: 'replacement-lighter-deposit',
           type: TransactionType.perpsLighterDeposit,
-          nestedTransactions: [
-            { data: '0x095ea7b3' }, // approve
-            { data: '0x8a857083' }, // deposit
-          ],
+          nestedTransactions: LIGHTER_CREATION_CALLS,
         } as TransactionMeta;
       });
       mockPayToken(undefined);
@@ -3124,10 +3181,7 @@ describe('useTransactionCustomAmount', () => {
             ...actualHook(),
             id: 'replacement-lighter-deposit',
             type: TransactionType.perpsLighterDeposit,
-            nestedTransactions: [
-              { data: '0x095ea7b3' },
-              { data: '0x8a857083' },
-            ],
+            nestedTransactions: LIGHTER_CREATION_CALLS,
           }) as TransactionMeta,
       );
       mockPayToken(undefined);
@@ -3177,7 +3231,7 @@ describe('useTransactionCustomAmount', () => {
           ...current,
           id: 'replacement-lighter-deposit',
           type: TransactionType.perpsLighterDeposit,
-          nestedTransactions: [{ data: '0x095ea7b3' }, { data: '0x8a857083' }],
+          nestedTransactions: LIGHTER_CREATION_CALLS,
         } as TransactionMeta;
       });
       mockPayToken(undefined);
@@ -3230,7 +3284,7 @@ describe('useTransactionCustomAmount', () => {
           ...current,
           id: 'first-lighter-deposit',
           type: TransactionType.perpsLighterDeposit,
-          nestedTransactions: [{ data: '0x095ea7b3' }, { data: '0x8a857083' }],
+          nestedTransactions: LIGHTER_CREATION_CALLS,
         } as TransactionMeta;
       });
       mockPayToken(undefined);
@@ -3287,7 +3341,7 @@ describe('useTransactionCustomAmount', () => {
           ...current,
           id: 'second-lighter-deposit',
           type: TransactionType.perpsLighterDeposit,
-          nestedTransactions: [{ data: '0x095ea7b3' }, { data: '0x8a857083' }],
+          nestedTransactions: LIGHTER_CREATION_CALLS,
         } as TransactionMeta;
       });
       mockPayToken(undefined);
@@ -3340,7 +3394,7 @@ describe('useTransactionCustomAmount', () => {
           ...current,
           id: 'replacement-lighter-deposit',
           type: TransactionType.perpsLighterDeposit,
-          nestedTransactions: [{ data: '0x095ea7b3' }, { data: '0x8a857083' }],
+          nestedTransactions: LIGHTER_CREATION_CALLS,
         } as TransactionMeta;
       });
       mockPayToken(undefined);
@@ -3415,10 +3469,7 @@ describe('useTransactionCustomAmount', () => {
           ...current,
           id: 'replacement-lighter-deposit',
           type: TransactionType.perpsLighterDeposit,
-          nestedTransactions: [
-            { data: '0x095ea7b3' }, // approve
-            { data: '0x8a857083' }, // deposit
-          ],
+          nestedTransactions: LIGHTER_CREATION_CALLS,
         } as TransactionMeta;
       });
       mockPayToken(undefined);
@@ -3490,10 +3541,7 @@ describe('useTransactionCustomAmount', () => {
           ...current,
           id: 'replacement-lighter-deposit',
           type: TransactionType.perpsLighterDeposit,
-          nestedTransactions: [
-            { data: '0x095ea7b3' }, // approve
-            { data: '0x8a857083' }, // deposit
-          ],
+          nestedTransactions: LIGHTER_CREATION_CALLS,
         } as TransactionMeta;
       });
       mockPayToken(undefined);
@@ -3586,10 +3634,7 @@ describe('useTransactionCustomAmount', () => {
             ...current,
             id: transactionId,
             type: TransactionType.perpsLighterDeposit,
-            nestedTransactions: [
-              { data: '0x095ea7b3' },
-              { data: '0x8a857083' },
-            ],
+            nestedTransactions: LIGHTER_CREATION_CALLS,
           } as TransactionMeta;
         });
         mockPayToken(undefined);
@@ -3693,7 +3738,7 @@ describe('useTransactionCustomAmount', () => {
           ...current,
           id: 'replacement-lighter-deposit',
           type: TransactionType.perpsLighterDeposit,
-          nestedTransactions: [{ data: '0x095ea7b3' }, { data: '0x8a857083' }],
+          nestedTransactions: LIGHTER_CREATION_CALLS,
         } as TransactionMeta;
       });
       mockPayToken(undefined);
@@ -3805,10 +3850,7 @@ describe('useTransactionCustomAmount', () => {
             ...current,
             id: 'replacement-lighter-deposit',
             type: TransactionType.perpsLighterDeposit,
-            nestedTransactions: [
-              { data: '0x095ea7b3' },
-              { data: '0x8a857083' },
-            ],
+            nestedTransactions: LIGHTER_CREATION_CALLS,
           } as TransactionMeta;
         });
         mockPayToken(undefined);
@@ -3878,7 +3920,7 @@ describe('useTransactionCustomAmount', () => {
           ...current,
           id: 'replacement-lighter-deposit',
           type: TransactionType.perpsLighterDeposit,
-          nestedTransactions: [{ data: '0x095ea7b3' }, { data: '0x8a857083' }],
+          nestedTransactions: LIGHTER_CREATION_CALLS,
         } as TransactionMeta;
       });
       mockPayToken(undefined);
@@ -3947,7 +3989,7 @@ describe('useTransactionCustomAmount', () => {
           ...current,
           id: 'replacement-lighter-deposit',
           type: TransactionType.perpsLighterDeposit,
-          nestedTransactions: [{ data: '0x095ea7b3' }, { data: '0x8a857083' }],
+          nestedTransactions: LIGHTER_CREATION_CALLS,
         } as TransactionMeta;
       });
       mockPayToken(undefined);
@@ -3983,7 +4025,7 @@ describe('useTransactionCustomAmount', () => {
           ...current,
           id: 'second-replacement-lighter-deposit',
           type: TransactionType.perpsLighterDeposit,
-          nestedTransactions: [{ data: '0x095ea7b3' }, { data: '0x8a857083' }],
+          nestedTransactions: LIGHTER_CREATION_CALLS,
         } as TransactionMeta;
       });
 
@@ -4611,6 +4653,277 @@ describe('useTransactionCustomAmount', () => {
       expect(result.current.amountFiat).toBe('10.36');
       expect(result.current.amountFiatDebounced).toBe('10.36');
       expect(result.current.amountHuman).toBe('10.36');
+    });
+  });
+
+  describe('resetOnZero and clamp error', () => {
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('rebuilds a draft with amount 0 when clearing an edited amount back to zero with resetOnZero', async () => {
+      jest.useFakeTimers();
+      useTokenFiatRateMock.mockReturnValue(1);
+      useTransactionPayPrefetchMock.mockReturnValue({ enabled: true });
+
+      const { result } = runHook({
+        hookOptions: { resetOnZero: true },
+        transactionMeta: {
+          id: transactionIdMock,
+          nestedTransactions: LIGHTER_CREATION_CALLS,
+          type: TransactionType.perpsLighterDeposit,
+        },
+      });
+
+      expect(updateTransactionPayAmountMock).not.toHaveBeenCalledWith('0');
+
+      await act(async () => {
+        result.current.updatePendingAmount('5');
+      });
+      await act(async () => {
+        jest.runAllTimers();
+      });
+
+      expect(updateTransactionPayAmountMock).toHaveBeenCalledWith('5');
+
+      await act(async () => {
+        result.current.updatePendingAmount('0');
+      });
+      await act(async () => {
+        jest.runAllTimers();
+      });
+
+      expect(updateTransactionPayAmountMock).toHaveBeenLastCalledWith('0');
+    });
+
+    it('marks isClampCommitFailed when PerpsController:getMaxDepositAmount returns DEPOSIT_MINIMUM_AMOUNT', async () => {
+      jest.useFakeTimers();
+      useTransactionPayTokenMock.mockReturnValue({
+        payToken: buildPaymentTokenMock({
+          address: ETHEREUM_USDT_ADDRESS,
+          balanceUsd: '0.5',
+          chainId: '0x1',
+        }),
+      } as ReturnType<typeof useTransactionPayToken>);
+
+      const { result, rerender } = runHook({
+        transactionMeta: {
+          chainId: '0x1',
+          id: transactionIdMock,
+          type: TransactionType.perpsDeposit,
+        },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmountPercentage(100);
+      });
+
+      const actualHook = jest.requireActual(
+        './useTransactionMetadataRequest',
+      ).useTransactionMetadataRequest;
+
+      jest.mocked(useTransactionMetadataRequest).mockImplementation(() => {
+        const current = actualHook();
+        return {
+          ...current,
+          id: 'replacement-lighter-deposit',
+          nestedTransactions: LIGHTER_CREATION_CALLS,
+          type: TransactionType.perpsLighterDeposit,
+        } as TransactionMeta;
+      });
+
+      await act(async () => {
+        rerender({});
+        jest.runAllTimers();
+      });
+
+      expect(result.current.isClampCommitFailed).toBe(true);
+      expect(updateTransactionPayAmountMock).not.toHaveBeenCalled();
+    });
+
+    it('recovers from below-minimum clamp failure when choosing a funded token without replacing the transaction', async () => {
+      jest.useFakeTimers();
+      useTokenFiatRateMock.mockReturnValue(1);
+      useTransactionPayTokenMock.mockReturnValue({
+        payToken: buildPaymentTokenMock({
+          address: ETHEREUM_USDT_ADDRESS,
+          balanceUsd: '1',
+          chainId: '0x1',
+        }),
+      } as ReturnType<typeof useTransactionPayToken>);
+
+      const { result, rerender } = runHook({
+        transactionMeta: {
+          chainId: '0x1',
+          id: transactionIdMock,
+          type: TransactionType.perpsDeposit,
+        },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmountPercentage(100);
+      });
+
+      const actualHook = jest.requireActual(
+        './useTransactionMetadataRequest',
+      ).useTransactionMetadataRequest;
+
+      jest.mocked(useTransactionMetadataRequest).mockImplementation(() => {
+        const current = actualHook();
+        return {
+          ...current,
+          id: 'replacement-lighter-deposit',
+          nestedTransactions: LIGHTER_CREATION_CALLS,
+          type: TransactionType.perpsLighterDeposit,
+        } as TransactionMeta;
+      });
+
+      await act(async () => {
+        rerender({});
+        jest.runAllTimers();
+      });
+
+      // $1 balance -> $0.90 cap is rejected as below minimum.
+      expect(result.current.isClampCommitFailed).toBe(true);
+      expect(result.current.isClampCommitPending).toBe(false);
+      expect(updateTransactionPayAmountMock).not.toHaveBeenCalled();
+
+      // Switch to a token with sufficient funds without replacing the tx.
+      useTransactionPayTokenMock.mockReturnValue({
+        payToken: buildPaymentTokenMock({
+          address: ETHEREUM_USDC_ADDRESS,
+          balanceUsd: '10',
+          chainId: '0x1',
+        }),
+      } as ReturnType<typeof useTransactionPayToken>);
+
+      await act(async () => {
+        rerender({});
+        jest.runAllTimers();
+      });
+
+      expect(result.current.isClampCommitFailed).toBe(false);
+      expect(result.current.isClampCommitPending).toBe(false);
+      expect(result.current.amountFiat).toBe('1');
+    });
+
+    it('recovers and commits the new cap when balance rises above minimum but below the kept amount without replacing the transaction', async () => {
+      jest.useFakeTimers();
+      useTokenFiatRateMock.mockReturnValue(1);
+      useTransactionPayTokenMock.mockReturnValue({
+        payToken: buildPaymentTokenMock({
+          address: ETHEREUM_USDT_ADDRESS,
+          balanceUsd: '1',
+          chainId: '0x1',
+        }),
+      } as ReturnType<typeof useTransactionPayToken>);
+
+      const { result, rerender } = runHook({
+        transactionMeta: {
+          chainId: '0x1',
+          id: transactionIdMock,
+          type: TransactionType.perpsDeposit,
+        },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('2');
+      });
+
+      const actualHook = jest.requireActual(
+        './useTransactionMetadataRequest',
+      ).useTransactionMetadataRequest;
+
+      jest.mocked(useTransactionMetadataRequest).mockImplementation(() => {
+        const current = actualHook();
+        return {
+          ...current,
+          id: 'replacement-lighter-deposit',
+          nestedTransactions: LIGHTER_CREATION_CALLS,
+          type: TransactionType.perpsLighterDeposit,
+        } as TransactionMeta;
+      });
+
+      await act(async () => {
+        rerender({});
+        jest.runAllTimers();
+      });
+
+      expect(result.current.isClampCommitFailed).toBe(true);
+      expect(updateTransactionPayAmountMock).not.toHaveBeenCalled();
+
+      // Same transaction, balance rises to $1.50 -> cap is $1.35 (< $2 kept).
+      useTransactionPayTokenMock.mockReturnValue({
+        payToken: buildPaymentTokenMock({
+          address: ETHEREUM_USDT_ADDRESS,
+          balanceUsd: '1.5',
+          chainId: '0x1',
+        }),
+      } as ReturnType<typeof useTransactionPayToken>);
+
+      await act(async () => {
+        rerender({});
+        jest.runAllTimers();
+        await Promise.resolve();
+      });
+
+      expect(result.current.amountFiat).toBe('1.35');
+      expect(updateTransactionPayAmountMock).toHaveBeenCalledWith('1.35');
+      expect(result.current.isClampCommitFailed).toBe(false);
+      expect(result.current.isClampCommitPending).toBe(false);
+    });
+
+    it('clears below-minimum clamp failure when amount is cleared to zero without replacing the transaction', async () => {
+      jest.useFakeTimers();
+      useTokenFiatRateMock.mockReturnValue(1);
+      useTransactionPayTokenMock.mockReturnValue({
+        payToken: buildPaymentTokenMock({
+          address: ETHEREUM_USDT_ADDRESS,
+          balanceUsd: '1',
+          chainId: '0x1',
+        }),
+      } as ReturnType<typeof useTransactionPayToken>);
+
+      const { result, rerender } = runHook({
+        transactionMeta: {
+          chainId: '0x1',
+          id: transactionIdMock,
+          type: TransactionType.perpsDeposit,
+        },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('1');
+      });
+
+      const actualHook = jest.requireActual(
+        './useTransactionMetadataRequest',
+      ).useTransactionMetadataRequest;
+
+      jest.mocked(useTransactionMetadataRequest).mockImplementation(() => {
+        const current = actualHook();
+        return {
+          ...current,
+          id: 'replacement-lighter-deposit',
+          nestedTransactions: LIGHTER_CREATION_CALLS,
+          type: TransactionType.perpsLighterDeposit,
+        } as TransactionMeta;
+      });
+
+      await act(async () => {
+        rerender({});
+        jest.runAllTimers();
+      });
+
+      expect(result.current.isClampCommitFailed).toBe(true);
+
+      await act(async () => {
+        result.current.updatePendingAmount('0');
+        jest.runAllTimers();
+      });
+
+      expect(result.current.isClampCommitFailed).toBe(false);
+      expect(result.current.isClampCommitPending).toBe(false);
     });
   });
 });

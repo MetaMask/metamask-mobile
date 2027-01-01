@@ -1,26 +1,52 @@
-import { renderHook, waitFor } from '@testing-library/react-native';
+import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Provider } from 'react-redux';
+import {
+  InitializationState,
+  PERPS_ERROR_CODES,
+  type ExchangeAccountStatusState,
+} from '@metamask/perps-controller';
+import { LIGHTER_BRIDGE_CONFIG } from '@metamask/perps-controller/constants/lighterConfig';
 import {
   TransactionMeta,
   TransactionType,
 } from '@metamask/transaction-controller';
-import { LIGHTER_BRIDGE_CONFIG } from '@metamask/perps-controller/constants/lighterConfig';
+import { createDeferredPromise } from '@metamask/utils';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  waitFor,
+} from '@testing-library/react-native';
+import { merge } from 'lodash';
 
 import Engine from '../../../../../core/Engine';
 import Logger from '../../../../../util/Logger';
+import configureStore from '../../../../../util/test/configureStore';
+import { backgroundState } from '../../../../../util/test/initial-root-state';
 import {
   addTransaction,
   addTransactionBatch,
 } from '../../../../../util/transaction-controller';
 import { generateTransferData } from '../../../../../util/transactions';
-import { parseStandardTokenTransactionData } from '../../utils/transaction';
-import { useTransactionMetadataRequest } from './useTransactionMetadataRequest';
+import { ConfirmationFooterSelectorIDs } from '../../ConfirmationView.testIds';
+import { CustomAmountConfirmButton } from '../../components/custom-amount/custom-amount-confirm-button';
+import { AlertKeys } from '../../constants/alerts';
+import { AlertsContextProvider } from '../../context/alert-system-context';
 import {
-  useSyncPerpsLighterTransactionType,
-  useLighterAccountLookupState,
-} from './useSyncPerpsLighterTransactionType';
+  ConfirmationContextProvider,
+  useConfirmationContext,
+} from '../../context/confirmation-context';
+import { CustomAmountStage } from '../custom-amount/useCustomAmountStage';
+import { Severity } from '../../types/alerts';
+import { parseStandardTokenTransactionData } from '../../utils/transaction';
+import { useLighterAccountLookupAlert } from '../alerts/useLighterAccountLookupAlert';
+import { useConfirmActions } from '../useConfirmActions';
+import { useSyncPerpsLighterTransactionType } from './useSyncPerpsLighterTransactionType';
+import { useTransactionMetadataRequest } from './useTransactionMetadataRequest';
 
 jest.mock('../../../../../core/Engine', () => ({
-  controllerMessenger: { subscribe: jest.fn(), unsubscribe: jest.fn() },
   context: {
     ApprovalController: {
       rejectRequest: jest.fn(),
@@ -28,10 +54,13 @@ jest.mock('../../../../../core/Engine', () => ({
     NetworkController: {
       findNetworkClientIdByChainId: jest.fn(),
     },
-    TransactionPayController: {
-      state: { transactionData: {} },
-    },
   },
+  controllerMessenger: {
+    call: jest.fn(),
+    subscribe: jest.fn(),
+    unsubscribe: jest.fn(),
+  },
+  state: {},
 }));
 
 jest.mock('../../../../../util/transaction-controller', () => ({
@@ -48,10 +77,26 @@ jest.mock('./useTransactionMetadataRequest', () => ({
   useTransactionMetadataRequest: jest.fn(),
 }));
 
+jest.mock('../useConfirmActions', () => ({
+  useConfirmActions: jest.fn(),
+}));
+
+jest.mock('../../components/modals/multiple-alert-modal', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useRoute: () => ({ key: 'mock-route', name: 'MockScreen', params: {} }),
+}));
+
 const mockUseTransactionMetadataRequest = jest.mocked(
   useTransactionMetadataRequest,
 );
+const mockUseConfirmActions = jest.mocked(useConfirmActions);
 const mockAddTransaction = jest.mocked(addTransaction);
+const mockControllerCall = jest.mocked(Engine.controllerMessenger.call);
 const mockRejectRequest = jest.mocked(
   Engine.context.ApprovalController.rejectRequest,
 );
@@ -60,6 +105,8 @@ const mockFindNetworkClientId = jest.mocked(
 );
 
 const USER = '0x1111111111111111111111111111111111111111';
+const OTHER_USER = '0x2222222222222222222222222222222222222222';
+const SELECTED_ACCOUNT_ID = 'account-1';
 const HYPERLIQUID_BRIDGE = '0x2df1c51e09aecf9cacb7bc98cb1742757f163df7';
 const ARBITRUM_USDC = '0xaf88d065e77c8cc2239327c5edb3a432268e5831';
 const { bridgeContract, usdcContract } = LIGHTER_BRIDGE_CONFIG.mainnet;
@@ -89,44 +136,252 @@ const hyperliquidDeposit = {
   requiredAssets: [{ address: ARBITRUM_USDC, amount: '0x1e8480' }],
 };
 
+const hyperliquidWithdraw = {
+  ...hyperliquidDeposit,
+  type: TransactionType.perpsWithdraw,
+} as TransactionMeta;
+
 interface Selection {
   destination: 'hyperliquid' | 'lighter';
   source: 'hyperliquid' | 'lighter';
 }
 
+let mockTransactionPayData: Record<
+  string,
+  { isLoading: boolean; tokens: { amountHuman: string; amountRaw: string }[] }
+> = {};
+
 function setEnteredAmount(transactionId: string, amountRaw: string): void {
-  Engine.context.TransactionPayController.state.transactionData = {
+  mockTransactionPayData = {
+    ...mockTransactionPayData,
     [transactionId]: {
       isLoading: false,
       tokens: [{ amountHuman: '0', amountRaw }],
     },
-  } as never;
+  };
 }
 
-function renderSync(initialProps: Selection) {
-  return renderHook<void, Selection>(
-    (props) => useSyncPerpsLighterTransactionType(props),
-    { initialProps },
+function createState({
+  exchangeAccountStatuses = {
+    lighter: {
+      accountAddress: USER,
+      registered: false,
+      status: 'ready',
+      updatedAt: 1,
+    },
+  },
+  initializationState = InitializationState.Initialized,
+  selectedAddress = USER,
+}: {
+  exchangeAccountStatuses?: { lighter?: ExchangeAccountStatusState };
+  initializationState?: InitializationState;
+  selectedAddress?: string;
+} = {}) {
+  return merge(
+    {},
+    { engine: { backgroundState } },
+    {
+      engine: {
+        backgroundState: {
+          AccountsController: {
+            internalAccounts: {
+              accounts: {
+                [SELECTED_ACCOUNT_ID]: {
+                  address: selectedAddress,
+                  id: SELECTED_ACCOUNT_ID,
+                },
+              },
+              selectedAccount: SELECTED_ACCOUNT_ID,
+            },
+          },
+          PerpsController: {
+            exchangeAccountStatuses,
+            initializationState,
+          },
+          TransactionPayController: {
+            transactionData: mockTransactionPayData,
+          },
+        },
+      },
+    },
   );
 }
 
-const noAccount = () =>
-  jest.fn().mockResolvedValue({
-    ok: false,
-    status: 400,
-    json: async () => ({ code: 21100, message: 'account not found' }),
+function renderSync(
+  initialProps: Selection,
+  options: {
+    exchangeAccountStatuses?: { lighter?: ExchangeAccountStatusState };
+    initializationState?: InitializationState;
+    selectedAddress?: string;
+  } = {},
+) {
+  let currentProps = initialProps;
+  const state = createState(options);
+  const store = configureStore(state);
+  jest
+    .requireMock<{
+      _updateMockState: (value: typeof state) => void;
+    }>('../../../../../store')
+    ._updateMockState(state);
+
+  const view = renderHook(
+    () => {
+      useSyncPerpsLighterTransactionType(currentProps);
+      return {
+        alerts: useLighterAccountLookupAlert(),
+        context: useConfirmationContext(),
+      };
+    },
+    {
+      wrapper: ({ children }: { children: React.ReactNode }) =>
+        React.createElement(
+          Provider,
+          { store } as React.ComponentProps<typeof Provider>,
+          React.createElement(ConfirmationContextProvider, null, children),
+        ),
+    },
+  );
+
+  return {
+    ...view,
+    rerender: (nextProps: Selection) => {
+      currentProps = nextProps;
+      view.rerender(undefined);
+    },
+    store,
+  };
+}
+
+function renderLighterWithdrawConfirmation(
+  initializationState = InitializationState.Initialized,
+) {
+  mockUseTransactionMetadataRequest.mockReturnValue(hyperliquidWithdraw);
+  const state = createState({ initializationState });
+  const store = configureStore(state);
+  jest
+    .requireMock<{
+      _updateMockState: (value: typeof state) => void;
+    }>('../../../../../store')
+    ._updateMockState(state);
+
+  const SyncConfirmHarness = (props: Selection): React.ReactElement => {
+    useSyncPerpsLighterTransactionType(props);
+    const alerts = useLighterAccountLookupAlert();
+    return React.createElement(
+      AlertsContextProvider,
+      { alerts } as React.ComponentProps<typeof AlertsContextProvider>,
+      React.createElement(CustomAmountConfirmButton, {
+        isDisabled: false,
+        stage: CustomAmountStage.ShowTotals,
+      }),
+    );
+  };
+
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { gcTime: 0, retry: false } },
   });
+
+  const wrap = (props: Selection): React.ReactElement =>
+    React.createElement(
+      QueryClientProvider,
+      { client: queryClient } as React.ComponentProps<
+        typeof QueryClientProvider
+      >,
+      React.createElement(
+        Provider,
+        { store } as React.ComponentProps<typeof Provider>,
+        React.createElement(
+          ConfirmationContextProvider,
+          null,
+          React.createElement(SyncConfirmHarness, props),
+        ),
+      ),
+    );
+
+  const view = render(wrap({ destination: 'hyperliquid', source: 'lighter' }));
+
+  return {
+    getConfirmButton: () =>
+      view.getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
+    rerender: (source: Selection['source']) => {
+      view.rerender(wrap({ destination: 'hyperliquid', source }));
+    },
+    store,
+  };
+}
 
 describe('useSyncPerpsLighterTransactionType', () => {
+  const mockOnConfirm = jest.fn();
+
   beforeEach(() => {
-    jest.clearAllMocks();
+    jest.resetAllMocks();
+    mockOnConfirm.mockResolvedValue(undefined);
+    mockUseConfirmActions.mockReturnValue({
+      onConfirm: mockOnConfirm,
+      onReject: jest.fn(),
+    });
     mockFindNetworkClientId.mockReturnValue('mainnet');
-    mockAddTransaction.mockResolvedValue({} as never);
+    mockAddTransaction.mockResolvedValue({
+      transactionMeta: { id: 'tx-2' },
+    } as never);
+    mockTransactionPayData = {};
     setEnteredAmount('tx-1', '2000000');
-    global.fetch = noAccount();
+
+    mockControllerCall.mockImplementation(((
+      action: string,
+      params: Record<string, unknown>,
+    ) => {
+      if (action === 'PerpsController:getDepositDescriptor') {
+        if (params.amountUsdc === '0') {
+          return {
+            calls: [],
+            chainId: 'eip155:1',
+            kind: 'draft',
+          } as never;
+        }
+        if (params.accountExists) {
+          return {
+            calls: [],
+            chainId: 'eip155:1',
+            kind: 'existingAccount',
+            requiredAsset: {
+              address: usdcContract,
+              amount: '0x1e8480',
+              assetId: 'lighter:mainnet/perps:usdc',
+              standard: 'erc20',
+            },
+          } as never;
+        }
+        return {
+          calls: [
+            { data: '0x095ea7b3', to: usdcContract, value: '0x0' },
+            { data: '0x8a857083', to: bridgeContract, value: '0x0' },
+          ],
+          chainId: 'eip155:1',
+          kind: 'accountCreation',
+          requiredAsset: {
+            address: usdcContract,
+            amount: '0x1e8480',
+            standard: 'erc20',
+          },
+        } as never;
+      }
+      if (action === 'PerpsController:getWithdrawRequiredAsset') {
+        return {
+          chainId: 'eip155:42161',
+          requiredAsset: {
+            address: params.tokenAddress,
+            amount: '0x1e8480',
+            assetId: 'lighter:mainnet/perps:usdc',
+            standard: 'erc20',
+          },
+        } as never;
+      }
+      return undefined as never;
+    }) as never);
   });
 
-  it('creates a mainnet Lighter deposit and rejects the Hyperliquid one when the address has no Lighter account', async () => {
+  it('creates a mainnet Lighter account-creation deposit and rejects the Hyperliquid one when the address is unregistered', async () => {
     mockUseTransactionMetadataRequest.mockReturnValue(
       hyperliquidDeposit as never,
     );
@@ -136,6 +391,16 @@ describe('useSyncPerpsLighterTransactionType', () => {
     await waitFor(() => {
       expect(mockRejectRequest).toHaveBeenCalledWith('tx-1', expect.anything());
     });
+
+    expect(mockControllerCall).toHaveBeenCalledWith(
+      'PerpsController:getDepositDescriptor',
+      {
+        accountAddress: USER,
+        accountExists: false,
+        amountUsdc: '2',
+        providerId: 'lighter',
+      },
+    );
 
     const [params, options] = mockAddTransaction.mock.calls[0];
     expect(mockAddTransaction.mock.invocationCallOrder[0]).toBeLessThan(
@@ -155,9 +420,6 @@ describe('useSyncPerpsLighterTransactionType', () => {
     expect(options.nestedTransactions).toHaveLength(2);
     expect(options.nestedTransactions?.[0].to).toBe(usdcContract);
     expect(options.nestedTransactions?.[1].to).toBe(bridgeContract);
-    expect(options.nestedTransactions?.[1].data?.startsWith('0x8a857083')).toBe(
-      true,
-    );
     expect(options.requiredAssets?.[0]).toStrictEqual(
       expect.objectContaining({
         address: usdcContract,
@@ -167,20 +429,24 @@ describe('useSyncPerpsLighterTransactionType', () => {
     );
   });
 
-  it('creates a Lighter deposit without calldata and declares the Lighter target asset when the address already has a Lighter account', async () => {
-    global.fetch = jest.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ code: 200, sub_accounts: [{}] }),
-    });
-    mockAddTransaction.mockResolvedValue({
-      transactionMeta: { id: 'tx-2' },
-    } as never);
+  it('creates a Lighter deposit without calldata and with Lighter assetId when registered', async () => {
     mockUseTransactionMetadataRequest.mockReturnValue(
       hyperliquidDeposit as never,
     );
 
-    renderSync({ destination: 'lighter', source: 'hyperliquid' });
+    renderSync(
+      { destination: 'lighter', source: 'hyperliquid' },
+      {
+        exchangeAccountStatuses: {
+          lighter: {
+            accountAddress: USER,
+            registered: true,
+            status: 'ready',
+            updatedAt: 1,
+          },
+        },
+      },
+    );
 
     await waitFor(() => {
       expect(mockRejectRequest).toHaveBeenCalledWith('tx-1', expect.anything());
@@ -204,25 +470,90 @@ describe('useSyncPerpsLighterTransactionType', () => {
         standard: 'erc20',
       }),
     );
-
-    expect(mockAddTransaction.mock.invocationCallOrder[0]).toBeLessThan(
-      mockRejectRequest.mock.invocationCallOrder[0],
-    );
   });
 
-  it('logs whether the address has a Lighter account', async () => {
+  it.each(['0', undefined])(
+    'creates a draft Lighter deposit when the raw amount is %s',
+    async (amountRaw) => {
+      if (amountRaw === undefined) {
+        mockTransactionPayData = {};
+      } else {
+        setEnteredAmount('tx-1', amountRaw);
+      }
+      mockUseTransactionMetadataRequest.mockReturnValue(
+        hyperliquidDeposit as never,
+      );
+
+      renderSync({ destination: 'lighter', source: 'hyperliquid' });
+
+      await waitFor(() => {
+        expect(mockRejectRequest).toHaveBeenCalledWith(
+          'tx-1',
+          expect.anything(),
+        );
+      });
+
+      const [params, options] = mockAddTransaction.mock.calls[0];
+      expect(params).toStrictEqual({ from: USER, to: USER, value: '0x0' });
+      expect(options.nestedTransactions).toBeUndefined();
+      expect(options.requiredAssets).toBeUndefined();
+    },
+  );
+
+  it('keeps the open confirmation when the stored raw amount is malformed', async () => {
+    setEnteredAmount('tx-1', 'invalid');
     mockUseTransactionMetadataRequest.mockReturnValue(
       hyperliquidDeposit as never,
     );
 
-    renderSync({ destination: 'lighter', source: 'hyperliquid' });
+    const { result } = renderSync({
+      destination: 'lighter',
+      source: 'hyperliquid',
+    });
 
     await waitFor(() => {
-      expect(Logger.log).toHaveBeenCalledWith('Lighter account lookup', {
-        address: USER,
-        exists: false,
-      });
+      expect(result.current.context.lighterProviderSync?.error).toBeInstanceOf(
+        SyntaxError,
+      );
     });
+    expect(mockAddTransaction).not.toHaveBeenCalled();
+    expect(mockRejectRequest).not.toHaveBeenCalled();
+  });
+
+  it('creates a draft descriptor and records lighterDepositError when switching with a sub-minimum Hyperliquid amount', async () => {
+    setEnteredAmount('tx-1', '500000');
+    mockControllerCall.mockImplementation(((
+      action: string,
+      params: Record<string, unknown>,
+    ) => {
+      if (
+        action === 'PerpsController:getDepositDescriptor' &&
+        params.amountUsdc === '0.5'
+      ) {
+        throw new Error(PERPS_ERROR_CODES.DEPOSIT_AMOUNT_INVALID);
+      }
+      return { calls: [], chainId: 'eip155:1', kind: 'draft' } as never;
+    }) as never);
+    mockUseTransactionMetadataRequest.mockReturnValue(
+      hyperliquidDeposit as never,
+    );
+
+    const { result } = renderSync({
+      destination: 'lighter',
+      source: 'hyperliquid',
+    });
+
+    await waitFor(() => {
+      expect(mockRejectRequest).toHaveBeenCalledWith('tx-1', expect.anything());
+    });
+
+    expect(result.current.context.lighterDepositError).toStrictEqual({
+      errorCode: PERPS_ERROR_CODES.DEPOSIT_AMOUNT_INVALID,
+      transactionId: 'tx-2',
+    });
+    const [, options] = mockAddTransaction.mock.calls[0];
+    expect(options.nestedTransactions).toBeUndefined();
+    expect(options.requiredAssets).toBeUndefined();
   });
 
   it('recreates the Hyperliquid deposit with the amount committed on Lighter', async () => {
@@ -230,7 +561,7 @@ describe('useSyncPerpsLighterTransactionType', () => {
       hyperliquidDeposit as never,
     );
 
-    const { rerender } = renderSync({
+    const { rerender, store } = renderSync({
       destination: 'lighter',
       source: 'hyperliquid',
     });
@@ -240,6 +571,16 @@ describe('useSyncPerpsLighterTransactionType', () => {
     });
 
     setEnteredAmount('tx-2', '80000000');
+    act(() => {
+      Engine.state.TransactionPayController = {
+        ...backgroundState.TransactionPayController,
+        transactionData: mockTransactionPayData as never,
+      };
+      store.dispatch({
+        type: 'UPDATE_BG_STATE',
+        payload: { key: 'TransactionPayController' },
+      });
+    });
     mockUseTransactionMetadataRequest.mockReturnValue({
       ...hyperliquidDeposit,
       id: 'tx-2',
@@ -297,7 +638,7 @@ describe('useSyncPerpsLighterTransactionType', () => {
     renderSync({ destination: 'hyperliquid', source: 'hyperliquid' });
 
     expect(mockAddTransaction).not.toHaveBeenCalled();
-    expect(global.fetch).not.toHaveBeenCalled();
+    expect(mockControllerCall).not.toHaveBeenCalled();
   });
 
   it('leaves the confirmation unchanged when no transaction is open', () => {
@@ -306,51 +647,10 @@ describe('useSyncPerpsLighterTransactionType', () => {
     renderSync({ destination: 'lighter', source: 'hyperliquid' });
 
     expect(mockAddTransaction).not.toHaveBeenCalled();
-    expect(global.fetch).not.toHaveBeenCalled();
+    expect(mockControllerCall).not.toHaveBeenCalled();
   });
 
-  it('does not look the account up again for the same address', async () => {
-    mockUseTransactionMetadataRequest.mockReturnValue({
-      ...hyperliquidDeposit,
-      type: TransactionType.perpsWithdraw,
-    } as never);
-
-    const props: Selection = {
-      destination: 'hyperliquid',
-      source: 'lighter',
-    };
-    const { rerender } = renderSync(props);
-
-    await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledTimes(1);
-    });
-
-    mockUseTransactionMetadataRequest.mockReturnValue(
-      hyperliquidDeposit as never,
-    );
-    rerender(props);
-
-    expect(global.fetch).toHaveBeenCalledTimes(1);
-  });
-
-  it('logs a lookup failure for a Lighter withdraw', async () => {
-    global.fetch = jest.fn().mockRejectedValue(new Error('network down'));
-    mockUseTransactionMetadataRequest.mockReturnValue({
-      ...hyperliquidDeposit,
-      type: TransactionType.perpsWithdraw,
-    } as never);
-
-    renderSync({ destination: 'hyperliquid', source: 'lighter' });
-
-    await waitFor(() => {
-      expect(Logger.error).toHaveBeenCalledWith(
-        expect.objectContaining({ message: 'network down' }),
-        'Failed to look up the Lighter account',
-      );
-    });
-  });
-
-  it('recreates a withdraw as a Lighter withdraw on the same chain and calls', async () => {
+  it('recreates a withdraw as a Lighter withdraw via PerpsController:getWithdrawRequiredAsset', async () => {
     mockUseTransactionMetadataRequest.mockReturnValue({
       ...hyperliquidDeposit,
       type: TransactionType.perpsWithdraw,
@@ -362,6 +662,15 @@ describe('useSyncPerpsLighterTransactionType', () => {
       expect(mockRejectRequest).toHaveBeenCalledWith('tx-1', expect.anything());
     });
 
+    expect(mockControllerCall).toHaveBeenCalledWith(
+      'PerpsController:getWithdrawRequiredAsset',
+      {
+        amountUsdc: '2',
+        providerId: 'lighter',
+        tokenAddress: ARBITRUM_USDC,
+      },
+    );
+
     const [params, options] = mockAddTransaction.mock.calls[0];
     expect(params).toStrictEqual(hyperliquidDeposit.txParams);
     expect(options).toStrictEqual({
@@ -371,7 +680,7 @@ describe('useSyncPerpsLighterTransactionType', () => {
       requireApproval: true,
       requiredAssets: [
         {
-          address: '0xaf88d065e77c8cc2239327c5edb3a432268e5831',
+          address: ARBITRUM_USDC,
           amount: '0x1e8480',
           assetId: 'lighter:mainnet/perps:usdc',
           standard: 'erc20',
@@ -382,7 +691,6 @@ describe('useSyncPerpsLighterTransactionType', () => {
   });
 
   it('recreates a withdraw batch as a Lighter withdraw batch', async () => {
-    // Like the real controller, the batch promise stays pending until approval.
     jest.mocked(addTransactionBatch).mockImplementation(async () => {
       const [, handler] = jest.mocked(Engine.controllerMessenger.subscribe).mock
         .calls[0] as unknown as [string, (meta: TransactionMeta) => void];
@@ -419,22 +727,7 @@ describe('useSyncPerpsLighterTransactionType', () => {
     ]);
   });
 
-  it('leaves a Lighter withdraw batch unchanged while Lighter is selected', () => {
-    mockUseTransactionMetadataRequest.mockReturnValue({
-      ...hyperliquidDeposit,
-      type: TransactionType.batch,
-      nestedTransactions: [
-        { to: ARBITRUM_USDC, type: TransactionType.perpsLighterWithdraw },
-      ],
-    } as never);
-
-    renderSync({ destination: 'hyperliquid', source: 'lighter' });
-
-    expect(addTransactionBatch).not.toHaveBeenCalled();
-    expect(mockRejectRequest).not.toHaveBeenCalled();
-  });
-
-  it('creates the deposit after the address was not an address', async () => {
+  it('creates the deposit after the address becomes valid', async () => {
     mockUseTransactionMetadataRequest.mockReturnValue({
       ...hyperliquidDeposit,
       txParams: { ...hyperliquidDeposit.txParams, from: 'not-an-address' },
@@ -458,13 +751,16 @@ describe('useSyncPerpsLighterTransactionType', () => {
     });
   });
 
-  it('logs when no Ethereum mainnet client is available', async () => {
+  it('logs and blocks when no Ethereum mainnet client is available', async () => {
     mockFindNetworkClientId.mockReturnValue('');
     mockUseTransactionMetadataRequest.mockReturnValue(
       hyperliquidDeposit as never,
     );
 
-    renderSync({ destination: 'lighter', source: 'hyperliquid' });
+    const { result } = renderSync({
+      destination: 'lighter',
+      source: 'hyperliquid',
+    });
 
     await waitFor(() => {
       expect(Logger.error).toHaveBeenCalledWith(
@@ -476,241 +772,189 @@ describe('useSyncPerpsLighterTransactionType', () => {
       );
     });
     expect(mockAddTransaction).not.toHaveBeenCalled();
+    expect(result.current.alerts).toStrictEqual([
+      expect.objectContaining({
+        isBlocking: true,
+        key: AlertKeys.LighterAccountLookupFailed,
+        severity: Severity.Danger,
+      }),
+    ]);
   });
 
-  it('logs when the account lookup rejects', async () => {
-    global.fetch = jest.fn().mockRejectedValue(new Error('network down'));
+  it('stays pending while exchangeAccountStatuses.lighter is loading and creates deposit once ready', async () => {
     mockUseTransactionMetadataRequest.mockReturnValue(
       hyperliquidDeposit as never,
     );
 
-    renderSync({ destination: 'lighter', source: 'hyperliquid' });
+    const { result, store } = renderSync(
+      { destination: 'lighter', source: 'hyperliquid' },
+      {
+        exchangeAccountStatuses: {
+          lighter: { accountAddress: USER, status: 'loading' },
+        },
+      },
+    );
 
-    await waitFor(() => {
-      expect(Logger.error).toHaveBeenCalledWith(
-        expect.objectContaining({ message: 'network down' }),
-        'Failed to look up the Lighter account',
-      );
-    });
     expect(mockAddTransaction).not.toHaveBeenCalled();
-  });
+    expect(result.current.alerts).toStrictEqual([
+      expect.objectContaining({
+        isBlocking: true,
+        key: AlertKeys.LighterAccountLookupPending,
+        severity: Severity.Info,
+      }),
+    ]);
 
-  it('logs and allows a retry when adding the transaction fails', async () => {
-    mockAddTransaction.mockRejectedValueOnce(new Error('add failed'));
-    mockUseTransactionMetadataRequest.mockReturnValue(
-      hyperliquidDeposit as never,
-    );
-
-    const props: Selection = {
-      destination: 'lighter',
-      source: 'hyperliquid',
-    };
-    const { rerender } = renderSync(props);
-
-    await waitFor(() => {
-      expect(Logger.error).toHaveBeenCalledWith(
-        expect.objectContaining({ message: 'add failed' }),
-        'Failed to recreate the Perps transaction',
-      );
-    });
-    expect(mockRejectRequest).not.toHaveBeenCalled();
-
-    mockUseTransactionMetadataRequest.mockReturnValue({
-      ...hyperliquidDeposit,
-    } as never);
-    rerender(props);
-
-    await waitFor(() => {
-      expect(mockRejectRequest).toHaveBeenCalledTimes(1);
-    });
-    expect(mockAddTransaction).toHaveBeenCalledTimes(2);
-  });
-
-  it('ignores a lookup failure after the user switches provider', async () => {
-    let rejectLookup: (error: Error) => void = () => undefined;
-    global.fetch = jest.fn().mockImplementation(
-      async () =>
-        new Promise((_resolve, reject) => {
-          rejectLookup = reject;
-        }),
-    );
-    mockUseTransactionMetadataRequest.mockReturnValue(
-      hyperliquidDeposit as never,
-    );
-
-    const { rerender } = renderSync({
-      destination: 'lighter',
-      source: 'hyperliquid',
-    });
-
-    await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledTimes(1);
-    });
-
-    rerender({ destination: 'hyperliquid', source: 'hyperliquid' });
-    rejectLookup(new Error('network down'));
-
-    await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledTimes(1);
-    });
-    expect(Logger.error).not.toHaveBeenCalled();
-  });
-
-  it('does not create the deposit after the user switches back before the lookup finishes', async () => {
-    let resolveLookup: (response: unknown) => void = () => undefined;
-    global.fetch = jest.fn().mockImplementation(
-      async () =>
-        new Promise((resolve) => {
-          resolveLookup = resolve;
-        }),
-    );
-    mockUseTransactionMetadataRequest.mockReturnValue(
-      hyperliquidDeposit as never,
-    );
-
-    const addTransactionCallsBefore = mockAddTransaction.mock.calls.length;
-
-    const { rerender } = renderSync({
-      destination: 'lighter',
-      source: 'hyperliquid',
-    });
-
-    await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledTimes(1);
-    });
-
-    rerender({ destination: 'hyperliquid', source: 'hyperliquid' });
-    resolveLookup({
-      ok: true,
-      status: 200,
-      json: async () => ({ code: 200, sub_accounts: [] }),
-    });
-
-    await waitFor(() => {
-      expect(Logger.log).toHaveBeenCalledWith('Lighter account lookup', {
-        address: USER,
-        exists: false,
+    act(() => {
+      Engine.state.PerpsController = {
+        ...backgroundState.PerpsController,
+        exchangeAccountStatuses: {
+          lighter: {
+            accountAddress: USER,
+            registered: true,
+            status: 'ready',
+            updatedAt: 1,
+          },
+        },
+        initializationState: InitializationState.Initialized,
+      };
+      store.dispatch({
+        type: 'UPDATE_BG_STATE',
+        payload: { key: 'PerpsController' },
       });
     });
 
-    // Wait a bit to ensure no transaction was added
-    await new Promise((resolve) => setTimeout(resolve, 50));
-
-    expect(mockAddTransaction).toHaveBeenCalledTimes(addTransactionCallsBefore);
-    expect(mockRejectRequest).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(mockRejectRequest).toHaveBeenCalledWith('tx-1', expect.anything());
+    });
   });
 
-  it('does not create the deposit again for the same confirmation', async () => {
+  it('surfaces a provider-unavailable danger alert when exchangeAccountStatuses.lighter errors with PROVIDER_NOT_FOUND', async () => {
     mockUseTransactionMetadataRequest.mockReturnValue(
       hyperliquidDeposit as never,
     );
 
-    const props: Selection = {
-      destination: 'lighter',
-      source: 'hyperliquid',
-    };
-    const { rerender } = renderSync(props);
+    const { rerender, result } = renderSync(
+      { destination: 'lighter', source: 'hyperliquid' },
+      {
+        exchangeAccountStatuses: {
+          lighter: {
+            accountAddress: USER,
+            error: PERPS_ERROR_CODES.PROVIDER_NOT_FOUND,
+            status: 'error',
+          },
+        },
+      },
+    );
 
-    await waitFor(() => {
-      expect(mockAddTransaction).toHaveBeenCalledTimes(1);
-    });
+    expect(mockAddTransaction).not.toHaveBeenCalled();
+    expect(result.current.alerts).toStrictEqual([
+      expect.objectContaining({
+        isBlocking: true,
+        key: AlertKeys.LighterAccountLookupFailed,
+        message: 'Provider Lighter not available',
+        severity: Severity.Danger,
+      }),
+    ]);
 
-    mockUseTransactionMetadataRequest.mockReturnValue({
-      ...hyperliquidDeposit,
-    } as never);
-    rerender(props);
-
-    expect(mockAddTransaction).toHaveBeenCalledTimes(1);
+    rerender({ destination: 'hyperliquid', source: 'hyperliquid' });
+    expect(result.current.alerts).toStrictEqual([]);
   });
 
-  it('marks lookup as pending during account verification', async () => {
-    let resolveLookup: (response: unknown) => void = () => undefined;
-    global.fetch = jest.fn().mockImplementation(
+  it('surfaces an error without calling PerpsController when confirmation from mismatches selected account', async () => {
+    mockUseTransactionMetadataRequest.mockReturnValue(
+      hyperliquidDeposit as never,
+    );
+
+    const { result } = renderSync(
+      { destination: 'lighter', source: 'hyperliquid' },
+      { selectedAddress: OTHER_USER },
+    );
+
+    expect(mockControllerCall).not.toHaveBeenCalled();
+    expect(result.current.alerts).toStrictEqual([
+      expect.objectContaining({
+        isBlocking: true,
+        key: AlertKeys.LighterAccountLookupFailed,
+        severity: Severity.Danger,
+      }),
+    ]);
+  });
+
+  it('stays pending while PerpsController is initializing and creates deposit once initialized', async () => {
+    mockUseTransactionMetadataRequest.mockReturnValue(
+      hyperliquidDeposit as never,
+    );
+
+    const { result, store } = renderSync(
+      { destination: 'lighter', source: 'hyperliquid' },
+      { initializationState: InitializationState.Initializing },
+    );
+
+    expect(mockControllerCall).not.toHaveBeenCalled();
+    expect(result.current.alerts).toStrictEqual([
+      expect.objectContaining({
+        isBlocking: true,
+        key: AlertKeys.LighterAccountLookupPending,
+        severity: Severity.Info,
+      }),
+    ]);
+
+    act(() => {
+      Engine.state.PerpsController = {
+        ...backgroundState.PerpsController,
+        exchangeAccountStatuses: {
+          lighter: {
+            accountAddress: USER,
+            registered: false,
+            status: 'ready',
+            updatedAt: 1,
+          },
+        },
+        initializationState: InitializationState.Initialized,
+      };
+      store.dispatch({
+        type: 'UPDATE_BG_STATE',
+        payload: { key: 'PerpsController' },
+      });
+    });
+
+    await waitFor(() => {
+      expect(mockRejectRequest).toHaveBeenCalledWith('tx-1', expect.anything());
+    });
+  });
+
+  it('surfaces an error without calling PerpsController when initialization failed', async () => {
+    mockUseTransactionMetadataRequest.mockReturnValue(
+      hyperliquidDeposit as never,
+    );
+
+    const { result } = renderSync(
+      { destination: 'lighter', source: 'hyperliquid' },
+      { initializationState: InitializationState.Failed },
+    );
+
+    expect(mockControllerCall).not.toHaveBeenCalled();
+    expect(result.current.alerts).toStrictEqual([
+      expect.objectContaining({
+        isBlocking: true,
+        key: AlertKeys.LighterAccountLookupFailed,
+        severity: Severity.Danger,
+      }),
+    ]);
+  });
+
+  it('clears sync state on unmount and still rejects the previous request once addTransaction settles', async () => {
+    type AddTransactionResult = Awaited<ReturnType<typeof addTransaction>>;
+    let resolveAdd: (value: AddTransactionResult) => void = () => undefined;
+    mockAddTransaction.mockImplementation(
       async () =>
-        new Promise((resolve) => {
-          resolveLookup = resolve;
+        new Promise<AddTransactionResult>((resolve) => {
+          resolveAdd = resolve;
         }),
     );
     mockUseTransactionMetadataRequest.mockReturnValue(
       hyperliquidDeposit as never,
     );
-
-    renderSync({
-      destination: 'lighter',
-      source: 'hyperliquid',
-    });
-
-    const { result } = renderHook(() =>
-      useLighterAccountLookupState(hyperliquidDeposit.id),
-    );
-
-    await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledTimes(1);
-      expect(result.current.isPending).toBe(true);
-    });
-    expect(result.current.error).toBeUndefined();
-
-    resolveLookup({
-      ok: true,
-      status: 200,
-      json: async () => ({ code: 200, sub_accounts: [] }),
-    });
-
-    await waitFor(() => {
-      expect(result.current.isPending).toBe(false);
-    });
-    expect(result.current.error).toBeUndefined();
-  });
-
-  it('marks lookup as failed when verification rejects', async () => {
-    let rejectLookup: (error: Error) => void = () => undefined;
-    global.fetch = jest.fn().mockImplementation(
-      async () =>
-        new Promise((_resolve, reject) => {
-          rejectLookup = reject;
-        }),
-    );
-    mockUseTransactionMetadataRequest.mockReturnValue(
-      hyperliquidDeposit as never,
-    );
-
-    renderSync({
-      destination: 'lighter',
-      source: 'hyperliquid',
-    });
-
-    const { result } = renderHook(() =>
-      useLighterAccountLookupState(hyperliquidDeposit.id),
-    );
-
-    await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledTimes(1);
-      expect(result.current.isPending).toBe(true);
-    });
-
-    const lookupError = new Error('Network timeout');
-    rejectLookup(lookupError);
-
-    await waitFor(() => {
-      expect(result.current.isPending).toBe(false);
-    });
-    expect(result.current.error).toBeDefined();
-    expect(result.current.error?.message).toBe('Network timeout');
-  });
-
-  it('does not call addTransaction when unmounted before lookup finishes', async () => {
-    let resolveLookup: (response: unknown) => void = () => undefined;
-    global.fetch = jest.fn().mockImplementation(
-      async () =>
-        new Promise((resolve) => {
-          resolveLookup = resolve;
-        }),
-    );
-    mockUseTransactionMetadataRequest.mockReturnValue(
-      hyperliquidDeposit as never,
-    );
-
-    const addTransactionCallsBefore = mockAddTransaction.mock.calls.length;
 
     const { unmount } = renderSync({
       destination: 'lighter',
@@ -718,124 +962,166 @@ describe('useSyncPerpsLighterTransactionType', () => {
     });
 
     await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledTimes(1);
+      expect(mockAddTransaction).toHaveBeenCalledTimes(1);
     });
 
     unmount();
-
-    resolveLookup({
-      ok: true,
-      status: 200,
-      json: async () => ({ code: 200, sub_accounts: [] }),
-    });
+    resolveAdd({
+      result: Promise.resolve('0x1'),
+      transactionMeta: { id: 'tx-2' },
+    } as AddTransactionResult);
 
     await waitFor(() => {
-      expect(Logger.log).toHaveBeenCalledWith('Lighter account lookup', {
-        address: USER,
-        exists: false,
+      expect(mockRejectRequest).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('blocks Lighter withdraw confirmation while PerpsController initializes', async () => {
+    const { getConfirmButton } = renderLighterWithdrawConfirmation(
+      InitializationState.Initializing,
+    );
+
+    await act(async () => {
+      fireEvent.press(getConfirmButton());
+    });
+
+    expect(getConfirmButton()).toBeDisabled();
+    expect(mockOnConfirm).not.toHaveBeenCalled();
+    expect(mockControllerCall).not.toHaveBeenCalled();
+    expect(mockAddTransaction).not.toHaveBeenCalled();
+  });
+
+  it('keeps Lighter withdraw confirmation blocked while the replacement is added after initialization', async () => {
+    const replacement =
+      createDeferredPromise<Awaited<ReturnType<typeof addTransaction>>>();
+    mockAddTransaction.mockReturnValueOnce(replacement.promise);
+    const { getConfirmButton, store } = renderLighterWithdrawConfirmation(
+      InitializationState.Initializing,
+    );
+
+    act(() => {
+      Engine.state.PerpsController = {
+        ...backgroundState.PerpsController,
+        exchangeAccountStatuses: {
+          lighter: {
+            accountAddress: USER,
+            registered: true,
+            status: 'ready',
+            updatedAt: 1,
+          },
+        },
+        initializationState: InitializationState.Initialized,
+      };
+      store.dispatch({
+        type: 'UPDATE_BG_STATE',
+        payload: { key: 'PerpsController' },
       });
-    });
-
-    // Wait a bit to ensure no transaction was added
-    await new Promise((resolve) => setTimeout(resolve, 50));
-
-    expect(mockAddTransaction).toHaveBeenCalledTimes(addTransactionCallsBefore);
-    expect(mockRejectRequest).not.toHaveBeenCalled();
-  });
-
-  it('marks lookup as failed when replacement fails', async () => {
-    setEnteredAmount(hyperliquidDeposit.id, '2000000');
-    mockFindNetworkClientId.mockReturnValue('mainnet');
-    global.fetch = jest.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ code: 200, sub_accounts: [] }),
-    });
-    mockUseTransactionMetadataRequest.mockReturnValue(
-      hyperliquidDeposit as never,
-    );
-    mockAddTransaction.mockRejectedValueOnce(new Error('Network error'));
-
-    renderSync({
-      destination: 'lighter',
-      source: 'hyperliquid',
-    });
-
-    const { result } = renderHook(() =>
-      useLighterAccountLookupState(hyperliquidDeposit.id),
-    );
-
-    await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledTimes(1);
-      expect(result.current.isPending).toBe(true);
-    });
-
-    await waitFor(() => {
-      expect(result.current.isPending).toBe(false);
-    });
-
-    expect(result.current.error).toBeDefined();
-    expect(result.current.error?.message).toBe('Network error');
-    expect(Logger.error).toHaveBeenCalledWith(
-      expect.objectContaining({ message: 'Network error' }),
-      'Failed to recreate the Perps transaction',
-    );
-  });
-
-  it('continues lookup when transactionMeta object changes with same id and type', async () => {
-    let resolveLookup: (response: unknown) => void = () => undefined;
-    global.fetch = jest.fn().mockImplementation(
-      async () =>
-        new Promise((resolve) => {
-          resolveLookup = resolve;
-        }),
-    );
-    mockUseTransactionMetadataRequest.mockReturnValue(
-      hyperliquidDeposit as never,
-    );
-
-    const { rerender } = renderSync({
-      destination: 'lighter',
-      source: 'hyperliquid',
-    });
-
-    const { result } = renderHook(() =>
-      useLighterAccountLookupState(hyperliquidDeposit.id),
-    );
-
-    await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledTimes(1);
-      expect(result.current.isPending).toBe(true);
-    });
-
-    // Simulate transactionMeta object changing (e.g., gas update) but same id/type
-    mockUseTransactionMetadataRequest.mockReturnValue({
-      ...hyperliquidDeposit,
-      txParams: {
-        ...hyperliquidDeposit.txParams,
-        gas: '0x40000', // Different gas value
-      },
-    } as never);
-
-    rerender({
-      destination: 'lighter',
-      source: 'hyperliquid',
-    });
-
-    // Should still be pending, not cancelled
-    expect(result.current.isPending).toBe(true);
-    expect(global.fetch).toHaveBeenCalledTimes(1); // Not re-fired
-
-    resolveLookup({
-      ok: true,
-      status: 200,
-      json: async () => ({ code: 200, sub_accounts: [] }),
     });
 
     await waitFor(() => {
       expect(mockAddTransaction).toHaveBeenCalledTimes(1);
     });
-    expect(result.current.isPending).toBe(false);
-    expect(result.current.error).toBeUndefined();
+    await act(async () => {
+      fireEvent.press(getConfirmButton());
+    });
+
+    expect(getConfirmButton()).toBeDisabled();
+    expect(mockOnConfirm).not.toHaveBeenCalled();
+  });
+
+  it('keeps Lighter withdraw confirmation blocked after replacement while the Hyperliquid transaction is open', async () => {
+    const { getConfirmButton } = renderLighterWithdrawConfirmation();
+
+    await waitFor(() => {
+      expect(mockRejectRequest).toHaveBeenCalledWith('tx-1', expect.anything());
+    });
+
+    expect(getConfirmButton()).toBeDisabled();
+  });
+
+  it('enables Lighter withdraw confirmation when the replacement transaction opens', async () => {
+    const { getConfirmButton, rerender } = renderLighterWithdrawConfirmation();
+    await waitFor(() => {
+      expect(mockRejectRequest).toHaveBeenCalledWith('tx-1', expect.anything());
+    });
+
+    mockUseTransactionMetadataRequest.mockReturnValue({
+      ...hyperliquidWithdraw,
+      id: 'tx-2',
+      type: TransactionType.perpsLighterWithdraw,
+    });
+    rerender('lighter');
+    await act(async () => {
+      fireEvent.press(getConfirmButton());
+    });
+
+    expect(getConfirmButton()).toBeEnabled();
+    expect(mockOnConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('blocks Lighter withdraw confirmation when PerpsController initialization fails', async () => {
+    const { getConfirmButton } = renderLighterWithdrawConfirmation(
+      InitializationState.Failed,
+    );
+
+    await act(async () => {
+      fireEvent.press(getConfirmButton());
+    });
+
+    expect(mockControllerCall).not.toHaveBeenCalled();
+    expect(mockAddTransaction).not.toHaveBeenCalled();
+    expect(Logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: PERPS_ERROR_CODES.CLIENT_NOT_INITIALIZED,
+      }),
+      'Failed to recreate the Perps transaction',
+    );
+    expect(getConfirmButton()).toBeDisabled();
+    expect(mockOnConfirm).not.toHaveBeenCalled();
+  });
+
+  it('clears the Lighter withdraw confirmation block when switching back to Hyperliquid', async () => {
+    const { getConfirmButton, rerender } = renderLighterWithdrawConfirmation(
+      InitializationState.Failed,
+    );
+
+    rerender('hyperliquid');
+    await act(async () => {
+      fireEvent.press(getConfirmButton());
+    });
+
+    expect(getConfirmButton()).toBeEnabled();
+    expect(mockOnConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('blocks confirmation with a lookup error when recreating a Lighter withdraw fails', async () => {
+    mockControllerCall.mockImplementation(((action: string) => {
+      if (action === 'PerpsController:getWithdrawRequiredAsset') {
+        throw new Error(PERPS_ERROR_CODES.PROVIDER_NOT_FOUND);
+      }
+      return undefined as never;
+    }) as never);
+    mockUseTransactionMetadataRequest.mockReturnValue({
+      ...hyperliquidDeposit,
+      type: TransactionType.perpsWithdraw,
+    } as never);
+
+    const { result } = renderSync({
+      destination: 'hyperliquid',
+      source: 'lighter',
+    });
+
+    await waitFor(() => {
+      expect(result.current.alerts).toStrictEqual([
+        expect.objectContaining({
+          isBlocking: true,
+          key: AlertKeys.LighterAccountLookupFailed,
+          message: 'Provider Lighter not available',
+          severity: Severity.Danger,
+        }),
+      ]);
+    });
+    expect(mockAddTransaction).not.toHaveBeenCalled();
+    expect(mockRejectRequest).not.toHaveBeenCalled();
   });
 });

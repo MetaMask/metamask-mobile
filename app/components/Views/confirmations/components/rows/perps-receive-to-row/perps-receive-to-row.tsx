@@ -25,6 +25,7 @@ import { selectPerpsLighterProviderEnabledFlag } from '../../../../../UI/Perps/s
 import { isLighterProviderEnabled } from '../../../../../UI/Perps/utils/lighterFeatureFlags';
 import { PerpsReceiveToSelectorsIDs } from '../../../ConfirmationView.testIds';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
+import { formatPerpsBalanceText } from '../../../utils/perps-balance-display';
 import { PerpsBalanceAvatar } from '../../perps-confirmations/perps-balance-avatar';
 import { PerpsSelectRow } from '../perps-select-row';
 import { usePerpsProviderBalance } from '../usePerpsProviderBalance';
@@ -66,12 +67,15 @@ const PerpsReceiveToSelect: React.FC<PerpsReceiveToRowProps> = ({
 
   const rowLabel = strings('confirm.label.to');
   const selectedLabel = strings(`confirm.perps_receive_to.${destination}`);
-  const selectedBalance = providerBalance[destination];
+  const selectedBalanceText = formatPerpsBalanceText(
+    providerBalance[destination],
+    { fallback: '--' },
+  );
 
   return (
     <>
       <PerpsSelectRow
-        balance={selectedBalance}
+        balance={selectedBalanceText}
         label={rowLabel}
         onPress={() => setIsSheetVisible(true)}
         provider={destination}
@@ -107,6 +111,16 @@ const PerpsReceiveToSelect: React.FC<PerpsReceiveToRowProps> = ({
               <Box className="px-4 pb-4" gap={2}>
                 {DESTINATIONS.map((option) => {
                   const isSelected = option === destination;
+                  const description = formatPerpsBalanceText(
+                    providerBalance[option],
+                    {
+                      fallback: '--',
+                      formatAvailable: (amount) =>
+                        strings('confirm.perps_receive_to.available', {
+                          amount,
+                        }),
+                    },
+                  );
                   return (
                     <ListItemSelect
                       key={option}
@@ -118,10 +132,7 @@ const PerpsReceiveToSelect: React.FC<PerpsReceiveToRowProps> = ({
                           </Tag>
                         ) : undefined
                       }
-                      description={strings(
-                        'confirm.perps_receive_to.available',
-                        { amount: providerBalance[option] },
-                      )}
+                      description={description}
                       startAccessory={<PerpsBalanceAvatar provider={option} />}
                       endAccessory={
                         <RadioButton

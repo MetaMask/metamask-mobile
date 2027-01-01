@@ -7,6 +7,7 @@ import { PaymentOverride } from '@metamask/transaction-pay-controller';
 import { strings } from '../../../../../../../locales/i18n';
 import { RootState } from '../../../../../../reducers';
 import { selectPaymentOverrideByTransactionId } from '../../../../../../selectors/transactionPayController';
+import { selectPerpsBalances } from '../../../../../UI/Perps/selectors/perpsController';
 import { PerpsBalanceAvatar } from '../../../components/perps-confirmations/perps-balance-avatar';
 import {
   PayWithRowConfig,
@@ -14,6 +15,7 @@ import {
 } from '../../../components/modals/pay-with-bottom-sheet/pay-with-bottom-sheet.types';
 import { PayWithBottomSheetIDs } from '../../../ConfirmationView.testIds';
 import { getPerpsBalanceAssetId } from '../../../utils/perps-balance-asset';
+import { formatPerpsBalanceText } from '../../../utils/perps-balance-display';
 import { useTransactionMetadataRequest } from '../../transactions/useTransactionMetadataRequest';
 import {
   usePerpsTransferBalance,
@@ -41,6 +43,9 @@ export function usePayWithPerpsAccountSection(): PayWithSectionConfig | null {
   const depositSource = usePerpsTransferSource();
   const target = withdrawTarget ?? depositSource;
   const balance = usePerpsTransferBalance(target);
+  const { lighter } = useSelector(selectPerpsBalances);
+  const isDepositSourceUnavailable =
+    depositSource === 'lighter' && lighter?.withdrawableBalance === undefined;
   const { payToken, setPayToken } = useTransactionPayToken();
   const clearPaymentOverride = useClearPaymentOverride();
   const paymentOverride = useSelector((state: RootState) =>
@@ -66,19 +71,26 @@ export function usePayWithPerpsAccountSection(): PayWithSectionConfig | null {
   }, [assetId, clearPaymentOverride, navigation, setPayToken]);
 
   return useMemo(() => {
-    if (!target) {
+    if (!target || isDepositSourceUnavailable) {
       return null;
     }
+
+    const title = strings(`confirm.perps_withdraw_from.${target}`);
+    const subtitle = formatPerpsBalanceText(balance, {
+      formatAvailable: (amount) =>
+        strings('confirm.pay_with_bottom_sheet.available_balance', {
+          balance: amount,
+        }),
+    });
+    const trailingElement = isSelected ? 'checkmark' : 'none';
 
     const row: PayWithRowConfig = {
       id: `perps-account-${target}`,
       icon: <PerpsBalanceAvatar provider={target} />,
-      title: strings(`confirm.perps_withdraw_from.${target}`),
-      subtitle: strings('confirm.pay_with_bottom_sheet.available_balance', {
-        balance,
-      }),
+      title,
+      subtitle,
       isSelected,
-      trailingElement: isSelected ? 'checkmark' : 'none',
+      trailingElement,
       onPress: handleSelect,
       testID: PAY_WITH_PERPS_ACCOUNT_ROW_TEST_ID,
     };
@@ -89,5 +101,5 @@ export function usePayWithPerpsAccountSection(): PayWithSectionConfig | null {
       testID: PAY_WITH_PERPS_ACCOUNT_SECTION_TEST_ID,
       rows: [row],
     };
-  }, [balance, handleSelect, isSelected, target]);
+  }, [balance, handleSelect, isDepositSourceUnavailable, isSelected, target]);
 }

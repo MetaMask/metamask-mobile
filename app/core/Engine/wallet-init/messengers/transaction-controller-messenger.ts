@@ -57,7 +57,10 @@ import {
   CurrencyRateControllerActions,
 } from '@metamask/assets-controllers';
 import { TransactionPayControllerActions } from '@metamask/transaction-pay-controller';
-import type { PerpsControllerSubmitLighterTransferAction } from '@metamask/perps-controller';
+import type {
+  PerpsControllerRefreshVenueAccountAction,
+  PerpsControllerSubmitLighterTransferAction,
+} from '@metamask/perps-controller';
 import { RootMessenger } from '../../types';
 import { AnalyticsControllerActions } from '@metamask/analytics-controller';
 import {
@@ -90,6 +93,7 @@ export type TransactionControllerInitMessengerActions =
   | NetworkControllerGetEIP1559CompatibilityAction
   | NetworkControllerGetNetworkClientByIdAction
   | NetworkControllerGetNetworkConfigurationByChainIdAction
+  | PerpsControllerRefreshVenueAccountAction
   | PerpsControllerSubmitLighterTransferAction
   | PreferencesControllerGetStateAction
   | RemoteFeatureFlagControllerGetStateAction
@@ -165,6 +169,7 @@ export function getTransactionControllerInitMessenger(
       'KeyringController:signTypedMessage',
       // The Pay submit hook runs on this messenger, and submits Lighter
       // withdrawal transfers through the PerpsController.
+      'PerpsController:refreshVenueAccount',
       'PerpsController:submitLighterTransfer',
       'PreferencesController:getState',
       'RemoteFeatureFlagController:getState',
