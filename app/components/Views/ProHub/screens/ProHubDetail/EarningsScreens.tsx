@@ -1,5 +1,6 @@
 import React, { useCallback, type ReactNode } from 'react';
 import { useNavigation } from '@react-navigation/native';
+import { useSelector } from 'react-redux';
 import {
   Box,
   Text,
@@ -33,6 +34,7 @@ import {
   PredictEventValues,
   usePredictEntryActions,
 } from '../../../../UI/PredictNext';
+import { selectPerpsEnabledFlag } from '../../../../UI/Perps/selectors/featureFlags';
 import ProHubDetailLayout from './ProHubDetailLayout';
 import { useLeaveProHub } from './useLeaveProHub';
 import ProHubDetailHero from './ProHubDetailHero';
@@ -80,7 +82,8 @@ interface EarningsScreenProps {
   ctaLabel: string;
   /** Optional caption shown centered above the CTA button. */
   ctaHint?: string;
-  onCtaPress: () => void;
+  /** Leave empty to hide the CTA button. */
+  onCtaPress?: () => void;
   testID: string;
   /** True while the data behind the copy loads. Shows a skeleton, not copy. */
   isLoading?: boolean;
@@ -113,7 +116,11 @@ const EarningsScreen = ({
     title={title}
     testID={testID}
     contentClassName="px-4 pt-4 pb-6"
-    cta={{ label: ctaLabel, onPress: onCtaPress, hint: ctaHint }}
+    cta={
+      onCtaPress
+        ? { label: ctaLabel, onPress: onCtaPress, hint: ctaHint }
+        : undefined
+    }
   >
     <ProHubDetailHero
       label={heroLabel}
@@ -582,6 +589,7 @@ export const PredictEarnings = () => {
 
 export const PerpsEarnings = () => {
   const navigation = useNavigation<AppNavigationProp>();
+  const isPerpsEnabled = useSelector(selectPerpsEnabledFlag);
   const { perps } = useProHubEarnings();
   const {
     getAllowance,
@@ -637,7 +645,7 @@ export const PerpsEarnings = () => {
       isLoading={isAllowanceLoading}
       isAllowanceUnavailable={isUnavailable}
       ctaLabel={strings('pro_hub.details.go_to_perps')}
-      onCtaPress={handlePress}
+      onCtaPress={isPerpsEnabled ? handlePress : undefined}
       testID={ProHubDetailTestIds.PERPS_EARNINGS}
     />
   );

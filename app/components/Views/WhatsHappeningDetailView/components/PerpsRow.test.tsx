@@ -64,9 +64,16 @@ const mockItem: WhatsHappeningItem = {
 
 const emptyPriceMap: Record<string, PerpsPriceEntry> = {};
 
+const mockSelectPerpsEnabledFlag = jest.fn(() => true);
+jest.mock('../../../UI/Perps/selectors/featureFlags', () => ({
+  ...jest.requireActual('../../../UI/Perps/selectors/featureFlags'),
+  selectPerpsEnabledFlag: () => mockSelectPerpsEnabledFlag(),
+}));
+
 describe('PerpsRow', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSelectPerpsEnabledFlag.mockReturnValue(true);
   });
 
   it('renders the asset name', () => {
@@ -253,5 +260,25 @@ describe('PerpsRow', () => {
       screen.getByTestId(WhatsHappeningSelectorsIDs.ASSET_PRICE_SKELETON),
     ).toBeOnTheScreen();
     expect(screen.queryByText('—')).toBeNull();
+  });
+
+  it('shows the asset without Trade or a price skeleton when Perps is disabled', () => {
+    mockSelectPerpsEnabledFlag.mockReturnValue(false);
+
+    renderWithProvider(
+      <PerpsRow
+        asset={perpsOnlyAsset}
+        item={mockItem}
+        cardIndex={0}
+        source="homepage"
+        perpsPriceBySymbol={emptyPriceMap}
+      />,
+    );
+
+    expect(screen.getByText('Tesla')).toBeOnTheScreen();
+    expect(screen.queryByText('Trade')).toBeNull();
+    expect(
+      screen.queryByTestId(WhatsHappeningSelectorsIDs.ASSET_PRICE_SKELETON),
+    ).toBeNull();
   });
 });

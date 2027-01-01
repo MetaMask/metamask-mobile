@@ -195,6 +195,7 @@ const secondaryProvider = 'secondary-provider' as PerpsProviderType;
 const mockResumeFromForeground =
   PerpsConnectionManager.resumeFromForeground as jest.Mock;
 const mockDisconnect = PerpsConnectionManager.disconnect as jest.Mock;
+const mockDisable = PerpsConnectionManager.disable as jest.Mock;
 const mockDisplayNotification =
   NotificationsService.displayNotification as jest.Mock;
 const mockIsPushPermissionGranted = isPushPermissionGranted as jest.Mock;
@@ -303,6 +304,31 @@ describe('PerpsAlwaysOnProvider', () => {
     });
   });
 
+  it('opens no connection with Basic functionality off and a local flag of true', () => {
+    const originalFlag = process.env.MM_PERPS_ENABLED;
+    process.env.MM_PERPS_ENABLED = 'true';
+    const { selectPerpsEnabledFlag: actualSelectPerpsEnabledFlag } =
+      jest.requireActual('../selectors/featureFlags');
+    mockUseSelector.mockImplementation((selector) =>
+      selector === selectPerpsEnabledFlag
+        ? actualSelectPerpsEnabledFlag({
+            settings: { basicFunctionalityEnabled: false },
+            engine: { backgroundState: {} },
+          })
+        : undefined,
+    );
+
+    render(
+      <PerpsAlwaysOnProvider>
+        <Text>child</Text>
+      </PerpsAlwaysOnProvider>,
+    );
+    process.env.MM_PERPS_ENABLED = originalFlag;
+
+    expect(mockResumeFromForeground).not.toHaveBeenCalled();
+    expect(mockStartMarketDataPreload).not.toHaveBeenCalled();
+  });
+
   it('starts market data preload on mount when perps is enabled', () => {
     render(
       <PerpsAlwaysOnProvider>
@@ -312,6 +338,34 @@ describe('PerpsAlwaysOnProvider', () => {
 
     expect(mockStartMarketDataPreload).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    { isUnmounted: false, preloadCalls: 1 },
+    { isUnmounted: true, preloadCalls: 0 },
+  ])(
+    'starts $preloadCalls preloads after a pending close when unmounted is $isUnmounted',
+    async ({ isUnmounted, preloadCalls }) => {
+      let finishClose: () => void = () => undefined;
+      jest.mocked(PerpsConnectionManager.getPendingDisable).mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishClose = resolve;
+        }),
+      );
+      const { unmount } = render(
+        <PerpsAlwaysOnProvider>
+          <Text>child</Text>
+        </PerpsAlwaysOnProvider>,
+      );
+      expect(mockStartMarketDataPreload).not.toHaveBeenCalled();
+
+      if (isUnmounted) {
+        unmount();
+      }
+      await act(async () => finishClose());
+
+      expect(mockStartMarketDataPreload).toHaveBeenCalledTimes(preloadCalls);
+    },
+  );
 
   it('subscribes to max-distance events and unsubscribes on unmount', () => {
     const view = render(
@@ -994,6 +1048,25 @@ describe('PerpsAlwaysOnProvider', () => {
     expect(mockStopMarketDataPreload).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    { isPerpsEnabled: true, enableCalls: 1, disableCalls: 0 },
+    { isPerpsEnabled: false, enableCalls: 0, disableCalls: 1 },
+  ])(
+    'sets the connection manager on mount when Perps enabled is $isPerpsEnabled',
+    ({ isPerpsEnabled, enableCalls, disableCalls }) => {
+      mockUseSelector.mockReturnValue(isPerpsEnabled);
+
+      render(
+        <PerpsAlwaysOnProvider>
+          <Text>child</Text>
+        </PerpsAlwaysOnProvider>,
+      );
+
+      expect(PerpsConnectionManager.enable).toHaveBeenCalledTimes(enableCalls);
+      expect(mockDisable).toHaveBeenCalledTimes(disableCalls);
+    },
+  );
+
   it('suspends retained Chase before disconnecting when Perps is disabled', async () => {
     let isPerpsEnabled = true;
     mockHasLiveChaseOrders = true;
@@ -1022,12 +1095,12 @@ describe('PerpsAlwaysOnProvider', () => {
     });
 
     expect(mockSuspendChaseOrders).toHaveBeenCalledTimes(1);
-    expect(mockSuspendChaseOrders.mock.invocationCallOrder[0]).toBeLessThan(
-      mockDisconnect.mock.invocationCallOrder[0],
-    );
+    // The manager closes the connection once this promise settles.
+    expect(mockDisable).toHaveBeenCalledWith(expect.any(Promise));
+    expect(mockDisconnect).not.toHaveBeenCalled();
   });
 
-  it('tracks converted Chase orders before disconnecting when Perps is disabled', async () => {
+  it('tracks converted Chase orders when Perps is disabled', async () => {
     let isPerpsEnabled = true;
     mockHasLiveChaseOrders = true;
     mockUseSelector.mockImplementation((selector) => {
@@ -1073,9 +1146,7 @@ describe('PerpsAlwaysOnProvider', () => {
         },
       }),
     );
-    expect(mockTrack.mock.invocationCallOrder[0]).toBeLessThan(
-      mockDisconnect.mock.invocationCallOrder[0],
-    );
+    expect(mockDisable).toHaveBeenCalledWith(expect.any(Promise));
   });
 
   it('registers AppState listener when perps is enabled', () => {

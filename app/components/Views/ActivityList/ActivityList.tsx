@@ -528,8 +528,18 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
 
       let filtered = merged;
       if (typeFilter !== undefined) {
-        filtered = filtered.filter((item) =>
-          activityKindMatchesTypeFilter(item.type, typeFilter),
+        // Without a Perps filter, Transactions is the only place left to follow
+        // the wallet's own Perps deposits and withdrawals.
+        const includesPerps =
+          !isPerpsEnabled && typeFilter === ActivityTypeFilter.Transactions;
+        filtered = filtered.filter(
+          (item) =>
+            activityKindMatchesTypeFilter(item.type, typeFilter) ||
+            (includesPerps &&
+              activityKindMatchesTypeFilter(
+                item.type,
+                ActivityTypeFilter.Perps,
+              )),
         );
       }
       if (subFilterKinds) {
@@ -797,9 +807,9 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
       try {
         await Promise.all([
           refetch(),
-          perpsRefetch?.(),
+          // `refetch` ignores `enabled`, so check again what may be requested.
+          isPerpsEnabled ? perpsRefetch?.() : undefined,
           predictRefetch?.(),
-          // `refetch` ignores `enabled`, so only refresh while the filter shows it.
           isLimitOrdersFilter ? limitOrdersRefetch() : undefined,
         ]);
       } finally {
@@ -807,6 +817,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
       }
     }, [
       refetch,
+      isPerpsEnabled,
       perpsRefetch,
       predictRefetch,
       isLimitOrdersFilter,
@@ -1071,7 +1082,9 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
       isPerpsEnabled &&
       perps.items.length > 0;
 
-    const renderEmptyList = () => (
+    // Elements, not inline components: a new component identity per render would
+    // remount the empty state and drop a press already in progress on its button.
+    const emptyList = (
       <View style={styles.emptyList}>
         <ActivityEmptyState
           typeFilter={typeFilter ?? ActivityTypeFilter.All}
@@ -1081,7 +1094,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
       </View>
     );
 
-    const renderInitialLoading = () => (
+    const initialLoading = (
       <View style={styles.emptyList}>
         <ActivityIndicator
           color={colors.icon.default}
@@ -1182,9 +1195,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
                         orders={limitOrders}
                         ListHeaderComponent={header}
                         ListEmptyComponent={
-                          isRelevantActivityLoading
-                            ? renderInitialLoading
-                            : renderEmptyList
+                          isRelevantActivityLoading ? initialLoading : emptyList
                         }
                         ListFooterComponent={
                           filledLimitOrders.isFetchingNextPage ? (
@@ -1217,9 +1228,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
                       getItemType={getGroupedItemType}
                       ListHeaderComponent={header}
                       ListEmptyComponent={
-                        isRelevantActivityLoading
-                          ? renderInitialLoading
-                          : renderEmptyList
+                        isRelevantActivityLoading ? initialLoading : emptyList
                       }
                       ListFooterComponent={footerComponent}
                       maintainVisibleContentPosition={{

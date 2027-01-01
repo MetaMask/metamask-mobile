@@ -1009,6 +1009,36 @@ describe('ActivityList', () => {
     expect(screen.getByTestId('row-0xperpsdep')).toBeOnTheScreen();
   });
 
+  it.each([
+    { typeFilter: ActivityTypeFilter.Transactions, isShown: true },
+    { typeFilter: ActivityTypeFilter.BuySell, isShown: false },
+  ])(
+    'sets a local perps deposit shown to $isShown under $typeFilter when perps is disabled',
+    ({ typeFilter, isShown }) => {
+      selectorValues.perpsEnabled = false;
+      (useLocalActivityItems as jest.Mock).mockReturnValue([
+        {
+          ...makePerpsLocalTx(TransactionType.perpsDeposit),
+          type: 'perpsAddFunds',
+        },
+      ]);
+      (useTransactionsQuery as jest.Mock).mockReturnValue({
+        data: { pages: [{ data: [] }] },
+        fetchNextPage: mockFetchNextPage,
+        hasNextPage: false,
+        isFetchingNextPage: false,
+        isInitialLoading: false,
+        refetch: mockRefetch,
+      });
+
+      render(<ActivityList header={<></>} typeFilter={typeFilter} />);
+
+      expect(screen.queryAllByTestId('row-0xperpsdep')).toHaveLength(
+        isShown ? 1 : 0,
+      );
+    },
+  );
+
   it('keeps the typed local smart-account-upgrade row over the generic confirmed copy', () => {
     const upgradeHash = '0xupgrade';
     const localUpgrade = {
@@ -1657,6 +1687,44 @@ describe('ActivityList', () => {
       screen.queryByTestId(ActivityListSelectorsIDs.LOADING_INDICATOR),
     ).toBeNull();
   });
+
+  it('keeps the empty state mounted across re-renders so a press on its button is not lost', () => {
+    const { rerender } = render(
+      <ActivityList header={<></>} typeFilter={ActivityTypeFilter.Perps} />,
+    );
+    const emptyState = screen.getByTestId('activity-empty-state');
+
+    rerender(
+      <ActivityList header={<></>} typeFilter={ActivityTypeFilter.Perps} />,
+    );
+
+    expect(emptyState).toBeOnTheScreen();
+  });
+
+  it.each([
+    { isPerpsEnabled: true, refetchCalls: 1 },
+    { isPerpsEnabled: false, refetchCalls: 0 },
+  ])(
+    'refetches Perps history $refetchCalls times on refresh when Perps enabled is $isPerpsEnabled',
+    async ({ isPerpsEnabled, refetchCalls }) => {
+      const perpsRefetch = jest.fn().mockResolvedValue(undefined);
+      selectorValues.perpsEnabled = isPerpsEnabled;
+      mockPerpsSourceState = {
+        items: [],
+        isLoading: false,
+        error: null,
+        refetch: perpsRefetch,
+      };
+      render(<ActivityList header={<></>} />);
+
+      await act(async () => {
+        fireEvent.press(screen.getByTestId('mock-refresh'));
+      });
+
+      expect(mockRefetch).toHaveBeenCalled();
+      expect(perpsRefetch).toHaveBeenCalledTimes(refetchCalls);
+    },
+  );
 
   it('shows the Transactions empty state once EVM settles, even while Perps is still loading', () => {
     // Perps flag on and its source still loading...

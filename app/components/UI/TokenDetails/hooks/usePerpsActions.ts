@@ -1,12 +1,15 @@
 import { useCallback, useMemo } from 'react';
 import { useNavigation } from '@react-navigation/native';
+import { useSelector, useStore } from 'react-redux';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
+import type { RootState } from '../../../../reducers';
 import {
   usePerpsMarketForAsset,
   type UsePerpsMarketForAssetResult,
 } from '../../Perps/hooks/usePerpsMarketForAsset';
 import Routes from '../../../../constants/navigation/Routes';
 import type { TokenDetailsRouteParams } from '../constants/constants';
+import { selectPerpsEnabledFlag } from '../../Perps/selectors/featureFlags';
 import { useIsPerpsProModeActive } from '../../Perps/utils/perpsModeSwitch';
 import type { TransactionActiveAbTestEntry } from '../../../../util/transactions/transaction-active-ab-test-attribution-registry';
 import {
@@ -48,6 +51,8 @@ export interface UsePerpsActionsResult extends UsePerpsMarketForAssetResult {
  * opens that screen with the side preselected rather than the Lite one-click
  * order flow.
  *
+ * With the Perps kill switch off it reports no market and makes no lookup.
+ *
  * @param params - Token symbol (pass null to disable perps market lookup)
  * @returns Object with hasPerpsMarket, marketData, isLoading, error, handlePerpsAction
  */
@@ -57,17 +62,28 @@ export const usePerpsActions = ({
   transactionActiveAbTests,
 }: UsePerpsActionsParams): UsePerpsActionsResult => {
   const navigation = useNavigation<AppNavigationProp>();
+  const store = useStore<RootState>();
+  const isPerpsEnabled = useSelector(selectPerpsEnabledFlag);
   const isProModeActive = useIsPerpsProModeActive();
 
   const rwaTicker = token?.rwaData?.ticker;
   const perpSymbol = rwaTicker?.length ? rwaTicker : (symbol ?? '');
 
-  const { hasPerpsMarket, marketData, isLoading, error } =
-    usePerpsMarketForAsset(perpSymbol, Boolean(rwaTicker));
+  const market = usePerpsMarketForAsset(
+    isPerpsEnabled ? perpSymbol : null,
+    Boolean(rwaTicker),
+  );
+  // The lookup hook clears its state in an effect, so mask a market found
+  // before the kill switch was turned off.
+  const hasPerpsMarket = isPerpsEnabled && market.hasPerpsMarket;
+  const marketData = isPerpsEnabled ? market.marketData : null;
+  const isLoading = isPerpsEnabled && market.isLoading;
+  const { error } = market;
 
   const navigateToOrder = useCallback(
     (direction: OrderDirection) => {
-      if (!marketData) return;
+      // Read now: the compliance check can finish after Perps is turned off.
+      if (!marketData || !selectPerpsEnabledFlag(store.getState())) return;
 
       // Pro mode places orders from the inline form on the market screen, so
       // the one-click Lite order flow would drop the user into the wrong
@@ -102,7 +118,7 @@ export const usePerpsActions = ({
         },
       });
     },
-    [navigation, marketData, isProModeActive, transactionActiveAbTests],
+    [navigation, marketData, isProModeActive, store, transactionActiveAbTests],
   );
 
   return useMemo(

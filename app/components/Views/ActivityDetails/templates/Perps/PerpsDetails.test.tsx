@@ -249,6 +249,12 @@ function localPerpsFundsItem(
   } as unknown as ActivityListItem;
 }
 
+const mockSelectPerpsEnabledFlag = jest.fn(() => true);
+jest.mock('../../../../UI/Perps/selectors/featureFlags', () => ({
+  ...jest.requireActual('../../../../UI/Perps/selectors/featureFlags'),
+  selectPerpsEnabledFlag: () => mockSelectPerpsEnabledFlag(),
+}));
+
 describe('PerpsDetails', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -716,6 +722,18 @@ describe('PerpsDetails', () => {
       expect(queryByText('Transaction fee')).toBeNull();
       expect(queryByText('Total amount')).toBeNull();
       expect(getByText('Steps (4 completed)')).toBeOnTheScreen();
+    });
+
+    it('hides the Perps button on a local-only deposit when Perps is disabled', () => {
+      mockSelectPerpsEnabledFlag.mockReturnValueOnce(false);
+
+      const { getByText, queryByText } = renderWithProvider(
+        <PerpsDetails item={localPerpsFundsItem()} />,
+        { state: stateWithPayTransaction('0xperpsdeposit') },
+      );
+
+      expect(getByText('Steps (4 completed)')).toBeOnTheScreen();
+      expect(queryByText('Fund again')).toBeNull();
     });
 
     it('renders the funding screen with fees for a local-only deposit', () => {

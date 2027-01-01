@@ -1,5 +1,8 @@
 import { createSelector } from 'reselect';
-import { selectRemoteFeatureFlags } from '../../../../../selectors/featureFlagController';
+import {
+  selectBasicFunctionalityEnabledForRemoteFlags,
+  selectRemoteFeatureFlags,
+} from '../../../../../selectors/featureFlagController';
 import { selectSocialLeaderboardEnabled } from '../../../../../selectors/featureFlagController/socialLeaderboard';
 import {
   VersionGatedFeatureFlag,
@@ -11,9 +14,21 @@ import { hasProperty } from '@metamask/utils';
 import { parseAllowlistAssets } from '../../utils/parseAllowlistAssets';
 import { isLighterProviderEnabled } from '../../utils/lighterFeatureFlags';
 
+/**
+ * Perps kill switch. Gates every Perps route, entry point, deeplink and
+ * connection.
+ *
+ * Always false with Basic functionality off: remote flags are empty then, so
+ * a build with `MM_PERPS_ENABLED=true` would otherwise fall back to enabled.
+ */
 export const selectPerpsEnabledFlag = createSelector(
+  selectBasicFunctionalityEnabledForRemoteFlags,
   selectRemoteFeatureFlags,
-  (remoteFeatureFlags) => {
+  (isBasicFunctionalityEnabled, remoteFeatureFlags) => {
+    if (!isBasicFunctionalityEnabled) {
+      return false;
+    }
+
     const localFlag = process.env.MM_PERPS_ENABLED === 'true';
     const remoteFlag =
       remoteFeatureFlags?.perpsPerpTradingEnabled as unknown as VersionGatedFeatureFlag;

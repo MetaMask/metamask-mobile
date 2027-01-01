@@ -309,6 +309,18 @@ jest.mock('../../../UI/SocialFeed/components/TraderAvatar', () => ({
   default: () => null,
 }));
 
+const mockSelectPerpsEnabledFlag = jest.fn(() => true);
+jest.mock('../../../UI/Perps/selectors/featureFlags', () => ({
+  ...jest.requireActual('../../../UI/Perps/selectors/featureFlags'),
+  selectPerpsEnabledFlag: () => mockSelectPerpsEnabledFlag(),
+}));
+
+jest.mock('react-redux', () => ({
+  ...jest.requireActual('react-redux'),
+  useSelector: (selector: () => unknown) => selector(),
+  useStore: () => ({ getState: () => undefined }),
+}));
+
 const buildSheetData = (
   overrides: Partial<PositionSheetData> = {},
 ): PositionSheetData => ({
@@ -400,6 +412,7 @@ describe('PositionDetailsSheet', () => {
     mockHeldBalance = undefined;
     mockHeldPerpsPosition = null;
     mockIsCopyTradeAllowed.mockReturnValue(true);
+    mockSelectPerpsEnabledFlag.mockReturnValue(true);
     mockEnsureSocialProfileOnboarding.mockReturnValue(true);
     mockEnsureSocialTermsAccepted.mockReturnValue(true);
     mockIsMemeToken = { isMeme: false, isLoading: false };
@@ -901,6 +914,38 @@ describe('PositionDetailsSheet', () => {
       screen.getByTestId(PositionDetailsSheetSelectorsIDs.PRICE_HEADER).props
         .accessibilityHint,
     ).toBe('Opens market details');
+  });
+
+  it('does not open Perps from the price header when Perps is disabled while the sheet closes', () => {
+    mockParams = { ...mockParams, position: buildPerpPosition() };
+    mockSheetData = perpData({ perpTradeSymbol: 'BTC' });
+    render(<PositionDetailsSheet />);
+
+    mockSelectPerpsEnabledFlag.mockReturnValue(false);
+    fireEvent.press(
+      screen.getByTestId(PositionDetailsSheetSelectorsIDs.PRICE_HEADER),
+    );
+
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('offers no way into Perps from a perp position when Perps is disabled', () => {
+    mockSelectPerpsEnabledFlag.mockReturnValue(false);
+    mockParams = { ...mockParams, position: buildPerpPosition() };
+    mockSheetData = perpData();
+
+    render(<PositionDetailsSheet />);
+    const header = screen.getByTestId(
+      PositionDetailsSheetSelectorsIDs.PRICE_HEADER,
+    );
+    fireEvent.press(header);
+
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(header.props.accessibilityRole).toBeUndefined();
+    expect(
+      screen.queryByTestId(PositionDetailsSheetSelectorsIDs.COPY_TRADE_BUTTON),
+    ).toBeNull();
   });
 
   it('omits the leverage tag when a perp has none', () => {

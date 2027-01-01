@@ -12,6 +12,7 @@ import {
 } from '../../../../../components/UI/Perps/selectors/perpsController';
 import { shouldPopPerpsRoute } from '../../../../../components/UI/Perps/utils/perpsModeSwitch';
 import {
+  selectPerpsEnabledFlag,
   selectPerpsLighterProviderEnabledFlag,
   selectPerpsProModeEnabledFlag,
 } from '../../../../../components/UI/Perps/selectors/featureFlags';
@@ -33,6 +34,7 @@ jest.mock('../../../../redux', () => ({
 }));
 jest.mock('../../../../../components/UI/Perps/selectors/perpsController');
 jest.mock('../../../../../components/UI/Perps/selectors/featureFlags', () => ({
+  selectPerpsEnabledFlag: jest.fn(),
   selectPerpsLighterProviderEnabledFlag: jest.fn(),
   selectPerpsProModeEnabledFlag: jest.fn(),
 }));
@@ -87,6 +89,8 @@ describe('handlePerpsUrl', () => {
     // Mock ReduxService.store.getState
     mockGetState = jest.fn();
     (ReduxService.store.getState as jest.Mock) = mockGetState;
+
+    jest.mocked(selectPerpsEnabledFlag).mockReturnValue(true);
 
     // Pro mode inactive by default, matching existing PERPS_HOME assertions.
     jest.mocked(selectPerpsProModeEnabledFlag).mockReturnValue(false);
@@ -1210,6 +1214,84 @@ describe('handlePerpsUrl', () => {
           screen: Routes.PERPS.MARKET_DETAILS,
         }),
       );
+    });
+  });
+
+  describe('Perps kill switch off', () => {
+    const paths = [
+      'perps',
+      'perps?screen=home',
+      'perps?screen=market-list&tab=crypto',
+      'perps?screen=asset&symbol=kpepe&utm_source=test',
+      'perps?screen=asset&symbol=ETH&mode=pro',
+    ];
+
+    const expectNoControllerCalls = () => {
+      const { setAttributionContext, mergeAttributionContext, setPerpsMode } =
+        Engine.context.PerpsController;
+      [
+        setAttributionContext,
+        mergeAttributionContext,
+        setPerpsMode,
+        mockGetCachedMarketDataForActiveProvider,
+        mockGetMarkets,
+      ].forEach((method) => expect(method).not.toHaveBeenCalled());
+    };
+
+    beforeEach(() => {
+      jest.mocked(selectPerpsEnabledFlag).mockReturnValue(false);
+      jest.mocked(selectPerpsProModeEnabledFlag).mockReturnValue(true);
+      jest.mocked(selectIsFirstTimePerpsUser).mockReturnValue(true);
+    });
+
+    it.each(paths)('opens wallet home for %s', async (perpsPath) => {
+      await handlePerpsUrl({ perpsPath });
+
+      expect(mockNavigate.mock.calls).toEqual([[Routes.WALLET.HOME]]);
+      expectNoControllerCalls();
+    });
+
+    it.each(paths)(
+      'resolves the startup intent to wallet home for %s',
+      async (perpsPath) => {
+        const intent = await createPerpsDeeplinkIntent({ perpsPath });
+
+        expect(intent).toEqual({
+          target: { type: 'home-tab', routeName: Routes.WALLET.HOME },
+        });
+        expectNoControllerCalls();
+      },
+    );
+
+    it('opens wallet home when Perps is disabled during the market lookup', async () => {
+      jest.mocked(selectPerpsEnabledFlag).mockReturnValue(true);
+      jest.mocked(selectIsFirstTimePerpsUser).mockReturnValue(false);
+      mockGetMarkets.mockImplementation(async () => {
+        jest.mocked(selectPerpsEnabledFlag).mockReturnValue(false);
+        return [{ name: 'kPEPE' }];
+      });
+
+      const intent = await createPerpsDeeplinkIntent({
+        perpsPath: 'perps?screen=asset&symbol=kpepe&mode=pro',
+      });
+
+      expect(mockGetMarkets).toHaveBeenCalled();
+      expect(intent).toEqual({
+        target: { type: 'home-tab', routeName: Routes.WALLET.HOME },
+      });
+    });
+
+    it('retries wallet home, not Perps, when navigation throws', async () => {
+      mockNavigate.mockImplementationOnce(() => {
+        throw new Error('Navigation error');
+      });
+
+      await handlePerpsUrl({ perpsPath: 'perps' });
+
+      expect(mockNavigate.mock.calls).toEqual([
+        [Routes.WALLET.HOME],
+        [Routes.WALLET.HOME],
+      ]);
     });
   });
 });

@@ -898,6 +898,44 @@ describe('Engine', () => {
       );
     });
 
+    it('stops Perps eligibility monitoring before clearing flags, and restarts it with basic functionality', () => {
+      jest.mocked(store.subscribe).mockClear();
+      const engine = Engine.init(TEST_ANALYTICS_ID, {});
+      const notifyStoreChange = () =>
+        jest
+          .mocked(store.subscribe)
+          .mock.calls.forEach(([callback]) => callback());
+      const { PerpsController, RemoteFeatureFlagController } = engine.context;
+      const stopSpy = jest.spyOn(PerpsController, 'stopEligibilityMonitoring');
+      const startSpy = jest
+        .spyOn(PerpsController, 'startEligibilityMonitoring')
+        .mockReturnValue(undefined);
+      const refreshSpy = jest
+        .spyOn(PerpsController, 'refreshEligibility')
+        .mockResolvedValue(undefined);
+      const disableSpy = jest.spyOn(RemoteFeatureFlagController, 'disable');
+
+      jest.mocked(selectBasicFunctionalityEnabled).mockReturnValue(false);
+      notifyStoreChange();
+
+      expect(stopSpy).toHaveBeenCalledTimes(1);
+      expect(startSpy).not.toHaveBeenCalled();
+      expect(stopSpy.mock.invocationCallOrder[0]).toBeLessThan(
+        disableSpy.mock.invocationCallOrder[0],
+      );
+
+      jest.mocked(selectBasicFunctionalityEnabled).mockReturnValue(true);
+      notifyStoreChange();
+
+      expect(startSpy).toHaveBeenCalledTimes(1);
+      // Covers the fallback region list when no remote flags are available.
+      expect(refreshSpy).toHaveBeenCalledTimes(1);
+      expect(startSpy.mock.invocationCallOrder[0]).toBeLessThan(
+        refreshSpy.mock.invocationCallOrder[0],
+      );
+      expect(stopSpy).toHaveBeenCalledTimes(1);
+    });
+
     it('force-refreshes flags when a canonical profile id first becomes available', () => {
       const engine = Engine.init(TEST_ANALYTICS_ID, {});
       const updateSpy = spyForcedFlagRefresh(engine);

@@ -68,6 +68,7 @@ import {
   initialStateActivityWithAccountsApi,
   initialStateActivityWithLocalTransactions,
   initialStateActivityWithPerpsDetails,
+  initialStateActivityWithRedesignEnabled,
   initialStateActivityWithRampOrders,
 } from '../../../../tests/component-view/presets/activity';
 import {
@@ -226,6 +227,48 @@ const selectedTypeFilterLabel = (filter: ActivityTypeFilter) =>
 const perpsFilterLabel = (filter: PerpsActivityFilter) =>
   strings(PERPS_ACTIVITY_FILTER_LABEL_KEY[filter]);
 
+const perpsEnabledState = () =>
+  initialStateActivityWithRedesignEnabled()
+    .withRemoteFeatureFlags(activityPerpsTradingEnabledFlag)
+    .build();
+
+interface PerpsControllerOverviewStubs {
+  getActiveProvider: jest.Mock;
+  getActiveProviderOrNull: jest.Mock;
+  getOrderFills: jest.Mock;
+  getOrders: jest.Mock;
+  getFunding: jest.Mock;
+}
+
+const stubPerpsOverviewEngine = () => {
+  const seed = buildActivityCvPerpsOverviewEngineSeed();
+  const perpsController = Engine.context
+    .PerpsController as unknown as PerpsControllerOverviewStubs;
+  const provider = {
+    ping: jest.fn().mockResolvedValue(true),
+    getUserHistory: jest.fn().mockResolvedValue(seed.userHistory),
+    getFunding: jest.fn().mockResolvedValue(seed.funding),
+    getOrderFills: jest.fn().mockResolvedValue(seed.fills),
+  };
+
+  perpsController.getActiveProvider.mockReturnValue(provider);
+  perpsController.getActiveProviderOrNull.mockReturnValue(provider);
+  perpsController.getOrderFills.mockResolvedValue(seed.fills);
+  perpsController.getOrders.mockResolvedValue(seed.orders);
+  perpsController.getFunding.mockResolvedValue(seed.funding);
+
+  return { perpsController, provider, seed };
+};
+
+const restorePerpsOverviewEngine = (
+  perpsController: PerpsControllerOverviewStubs,
+) => {
+  perpsController.getActiveProviderOrNull.mockReturnValue(null);
+  perpsController.getOrderFills.mockResolvedValue([]);
+  perpsController.getOrders.mockResolvedValue([]);
+  perpsController.getFunding.mockResolvedValue([]);
+};
+
 const emptyActivityStateWithGeo = () =>
   initialStateActivityWithAccountsApi().withOverrides({
     engine: {
@@ -322,6 +365,7 @@ describeForPlatforms('ActivityScreen', () => {
 
   it('pre-selects the Type filter from the initialTypeFilter route param', async () => {
     const { getAllByText } = renderActivityScreenView({
+      state: perpsEnabledState(),
       params: { initialTypeFilter: ActivityTypeFilter.Perps },
     });
 
@@ -336,6 +380,7 @@ describeForPlatforms('ActivityScreen', () => {
 
   it('pre-selects the Perps sub-filter from the initialPerpsFilter route param', async () => {
     const { getAllByText } = renderActivityScreenView({
+      state: perpsEnabledState(),
       params: {
         initialTypeFilter: ActivityTypeFilter.Perps,
         initialPerpsFilter: PerpsActivityFilter.Deposits,
@@ -357,6 +402,7 @@ describeForPlatforms('ActivityScreen', () => {
   it('does not clobber a manual filter change after consuming the route param', async () => {
     const { getByTestId, getAllByText, findByTestId } =
       renderActivityScreenView({
+        state: perpsEnabledState(),
         params: { initialTypeFilter: ActivityTypeFilter.Perps },
       });
 
@@ -385,6 +431,7 @@ describeForPlatforms('ActivityScreen', () => {
 
   it('maps the legacy redirectToPerpsTransactions param to the Perps filter', async () => {
     const { getAllByText } = renderActivityScreenView({
+      state: perpsEnabledState(),
       params: { redirectToPerpsTransactions: true },
     });
 
@@ -494,7 +541,7 @@ describeForPlatforms('ActivityScreen', () => {
 
   it('removes the network chip and shows the Perps sub-filter when Perps is selected', async () => {
     const { getByTestId, queryByTestId, findByTestId } =
-      renderActivityScreenView();
+      renderActivityScreenView({ state: perpsEnabledState() });
 
     // Network chip is present by default (type filter is Transactions); the
     // Perps sub-filter chip is not.
@@ -522,7 +569,7 @@ describeForPlatforms('ActivityScreen', () => {
 
   it('updates the Perps sub-filter label through the perps sheet', async () => {
     const { getByTestId, getAllByText, findByTestId } =
-      renderActivityScreenView();
+      renderActivityScreenView({ state: perpsEnabledState() });
 
     // Switch to Perps so the sub-filter chip appears (default "Trades").
     fireEvent.press(getByTestId(ActivityScreenSelectorsIDs.TYPE_FILTER_CHIP));
@@ -546,7 +593,7 @@ describeForPlatforms('ActivityScreen', () => {
 
   it('shows the Aggregated checkbox on Perps Trades and hides it on Deposits', async () => {
     const { getByTestId, queryByTestId, findByTestId } =
-      renderActivityScreenView();
+      renderActivityScreenView({ state: perpsEnabledState() });
 
     fireEvent.press(getByTestId(ActivityScreenSelectorsIDs.TYPE_FILTER_CHIP));
     fireEvent.press(await findByTestId(optionTestId(ActivityTypeFilter.Perps)));
@@ -571,7 +618,7 @@ describeForPlatforms('ActivityScreen', () => {
     const setItemSpy = jest.spyOn(StorageWrapper, 'setItem');
     try {
       const { getByTestId, queryByTestId, findByTestId } =
-        renderActivityScreenView();
+        renderActivityScreenView({ state: perpsEnabledState() });
       fireEvent.press(getByTestId(ActivityScreenSelectorsIDs.TYPE_FILTER_CHIP));
       fireEvent.press(
         await findByTestId(optionTestId(ActivityTypeFilter.Perps)),
@@ -601,7 +648,7 @@ describeForPlatforms('ActivityScreen', () => {
       );
     try {
       const { getByTestId, queryByTestId, findByTestId } =
-        renderActivityScreenView();
+        renderActivityScreenView({ state: perpsEnabledState() });
       fireEvent.press(getByTestId(ActivityScreenSelectorsIDs.TYPE_FILTER_CHIP));
       fireEvent.press(
         await findByTestId(optionTestId(ActivityTypeFilter.Perps)),
@@ -825,37 +872,77 @@ describeForPlatforms('ActivityScreen — empty state', () => {
     const perpsDescription = strings(
       'activity_view.empty_state.perps.description',
     );
-    // Keep Perps disabled so the list does not mount PerpsActivitySource /
-    // connection providers (which can stay loading). Empty CTA still resolves
-    // from typeFilter alone.
-    const state = initialStateActivityWithAccountsApi()
-      .withRemoteFeatureFlags({
-        perpsPerpTradingEnabled: {
-          enabled: false,
-          minimumVersion: '0.0.0',
-        },
-      })
-      .build();
+    // A connected provider with no history, so the list settles on empty.
+    const { perpsController, provider } = stubPerpsOverviewEngine();
+    [
+      provider.getUserHistory,
+      provider.getFunding,
+      provider.getOrderFills,
+      perpsController.getOrderFills,
+      perpsController.getOrders,
+      perpsController.getFunding,
+    ].forEach((method) => method.mockResolvedValue([]));
 
-    const { getByTestId, findByTestId, findByText } =
-      renderActivityScreenViewWithRoutes({
-        state,
+    try {
+      const { findByTestId, findByText } = renderActivityScreenViewWithRoutes({
+        state: initialStateActivityWithPerpsDetails()
+          .withRemoteFeatureFlags(activityPerpsTradingEnabledFlag)
+          .withOverrides({
+            engine: {
+              backgroundState: {
+                PerpsController: { activeProvider: 'hyperliquid' },
+              },
+            },
+          })
+          .build(),
         extraRoutes: [{ name: Routes.PERPS.ROOT }],
+        // Set by param because a filter sheet that is still closing can pop
+        // the Perps route opened below.
+        params: { initialTypeFilter: ActivityTypeFilter.Perps },
       });
 
-    fireEvent.press(getByTestId(ActivityScreenSelectorsIDs.TYPE_FILTER_CHIP));
-    fireEvent.press(await findByTestId(optionTestId(ActivityTypeFilter.Perps)));
+      expect(
+        await findByText(
+          perpsDescription,
+          {},
+          { timeout: ACTIVITY_LOAD_TIMEOUT_MS },
+        ),
+      ).toBeOnTheScreen();
+      fireEvent.press(await findByText(browseMarketsLabel));
 
-    // Wait for Perps-specific copy — EMPTY_STATE may still be the prior
-    // Transactions empty until the filter re-render settles.
-    expect(await findByText(perpsDescription)).toBeOnTheScreen();
-    expect(await findByText(browseMarketsLabel)).toBeOnTheScreen();
+      expect(
+        await findByTestId(getRouteProbeTestId(Routes.PERPS.ROOT)),
+      ).toBeOnTheScreen();
+    } finally {
+      restorePerpsOverviewEngine(perpsController);
+    }
+  });
 
-    fireEvent.press(await findByText(browseMarketsLabel));
+  it('falls back to Transactions and offers no Perps filter when Perps is disabled', async () => {
+    const { getByTestId, getAllByText, findByTestId, queryByTestId } =
+      renderActivityScreenView({
+        state: initialStateActivityWithRedesignEnabled()
+          .withRemoteFeatureFlags({
+            perpsPerpTradingEnabled: {
+              enabled: false,
+              minimumVersion: '0.0.0',
+            },
+          })
+          .build(),
+        params: { redirectToPerpsTransactions: true },
+      });
 
     expect(
-      await findByTestId(getRouteProbeTestId(Routes.PERPS.ROOT)),
+      getAllByText(selectedTypeFilterLabel(ActivityTypeFilter.Transactions))
+        .length,
+    ).toBeGreaterThan(0);
+
+    fireEvent.press(getByTestId(ActivityScreenSelectorsIDs.TYPE_FILTER_CHIP));
+
+    expect(
+      await findByTestId(optionTestId(ActivityTypeFilter.MetamaskCard)),
     ).toBeOnTheScreen();
+    expect(queryByTestId(optionTestId(ActivityTypeFilter.Perps))).toBeNull();
   });
 
   it('shows Card empty state and Open MetaMask Card opens card home', async () => {
@@ -1469,43 +1556,6 @@ describeForPlatforms('ActivityScreen — prediction rows', () => {
     ).toBeOnTheScreen();
   });
 });
-
-interface PerpsControllerOverviewStubs {
-  getActiveProvider: jest.Mock;
-  getActiveProviderOrNull: jest.Mock;
-  getOrderFills: jest.Mock;
-  getOrders: jest.Mock;
-  getFunding: jest.Mock;
-}
-
-const stubPerpsOverviewEngine = () => {
-  const seed = buildActivityCvPerpsOverviewEngineSeed();
-  const perpsController = Engine.context
-    .PerpsController as unknown as PerpsControllerOverviewStubs;
-  const provider = {
-    ping: jest.fn().mockResolvedValue(true),
-    getUserHistory: jest.fn().mockResolvedValue(seed.userHistory),
-    getFunding: jest.fn().mockResolvedValue(seed.funding),
-    getOrderFills: jest.fn().mockResolvedValue(seed.fills),
-  };
-
-  perpsController.getActiveProvider.mockReturnValue(provider);
-  perpsController.getActiveProviderOrNull.mockReturnValue(provider);
-  perpsController.getOrderFills.mockResolvedValue(seed.fills);
-  perpsController.getOrders.mockResolvedValue(seed.orders);
-  perpsController.getFunding.mockResolvedValue(seed.funding);
-
-  return { perpsController, seed };
-};
-
-const restorePerpsOverviewEngine = (
-  perpsController: PerpsControllerOverviewStubs,
-) => {
-  perpsController.getActiveProviderOrNull.mockReturnValue(null);
-  perpsController.getOrderFills.mockResolvedValue([]);
-  perpsController.getOrders.mockResolvedValue([]);
-  perpsController.getFunding.mockResolvedValue([]);
-};
 
 const renderPerpsOverview = (
   initialPerpsFilter?: PerpsActivityFilter,

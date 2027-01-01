@@ -67,4 +67,41 @@ describe('PerpsSectionWithProvider', () => {
 
     expect(toJSON()).toBeNull();
   });
+
+  describe('with a local flag of true', () => {
+    const originalFlag = process.env.MM_PERPS_ENABLED;
+
+    beforeEach(() => {
+      process.env.MM_PERPS_ENABLED = 'true';
+      jest
+        .requireMock('../../../../UI/Perps')
+        .selectPerpsEnabledFlag.mockImplementation(
+          jest.requireActual('../../../../UI/Perps/selectors/featureFlags')
+            .selectPerpsEnabledFlag,
+        );
+    });
+
+    afterEach(() => {
+      process.env.MM_PERPS_ENABLED = originalFlag;
+    });
+
+    it.each([true, false])(
+      'follows Basic functionality when it is %s',
+      (basicFunctionalityEnabled) => {
+        renderWithProvider(
+          <PerpsSectionWithProvider sectionIndex={0} totalSectionsLoaded={5} />,
+          {
+            state: {
+              settings: { basicFunctionalityEnabled },
+              engine: { backgroundState: {} },
+            },
+          },
+        );
+
+        expect(screen.queryAllByText('PerpsSection')).toHaveLength(
+          basicFunctionalityEnabled ? 1 : 0,
+        );
+      },
+    );
+  });
 });

@@ -129,17 +129,23 @@ export const ACTIVITY_TYPE_FILTER_ORDER: ActivityTypeFilter[] = [
 ];
 
 /**
- * @param isLimitOrdersEnabled - Whether swap limit orders are enabled.
+ * @param options - Feature availability.
+ * @param options.isLimitOrdersEnabled - Whether swap limit orders are enabled.
+ * @param options.isPerpsEnabled - Whether Perps is enabled.
  * @returns The Type filter options to offer, in sheet order.
  */
-export function getSelectableActivityTypeFilters(
-  isLimitOrdersEnabled: boolean,
-): ActivityTypeFilter[] {
-  return isLimitOrdersEnabled
-    ? ACTIVITY_TYPE_FILTER_ORDER
-    : ACTIVITY_TYPE_FILTER_ORDER.filter(
-        (filter) => filter !== ActivityTypeFilter.LimitOrders,
-      );
+export function getSelectableActivityTypeFilters({
+  isLimitOrdersEnabled,
+  isPerpsEnabled,
+}: {
+  isLimitOrdersEnabled: boolean;
+  isPerpsEnabled: boolean;
+}): ActivityTypeFilter[] {
+  return ACTIVITY_TYPE_FILTER_ORDER.filter(
+    (filter) =>
+      (isLimitOrdersEnabled || filter !== ActivityTypeFilter.LimitOrders) &&
+      (isPerpsEnabled || filter !== ActivityTypeFilter.Perps),
+  );
 }
 
 export function activityKindMatchesTypeFilter(

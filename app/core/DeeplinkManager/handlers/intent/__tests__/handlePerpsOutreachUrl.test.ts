@@ -23,9 +23,23 @@ const mockNavigate = NavigationService.navigation.navigate as jest.Mock;
 const mockExecuteDeeplinkIntent = jest.mocked(executeDeeplinkIntent);
 const mockLog = DevLogger.log as jest.Mock;
 
+const mockSelectPerpsEnabledFlag = jest.fn(() => true);
+jest.mock('../../../../../components/UI/Perps/selectors/featureFlags', () => ({
+  ...jest.requireActual(
+    '../../../../../components/UI/Perps/selectors/featureFlags',
+  ),
+  selectPerpsEnabledFlag: () => mockSelectPerpsEnabledFlag(),
+}));
+
+jest.mock('../../../../redux', () => ({
+  __esModule: true,
+  default: { store: { getState: jest.fn() } },
+}));
+
 describe('handlePerpsOutreachUrl', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSelectPerpsEnabledFlag.mockReturnValue(true);
   });
 
   describe('createPerpsOutreachDeeplinkIntent', () => {
@@ -41,6 +55,16 @@ describe('handlePerpsOutreachUrl', () => {
           },
         },
       });
+    });
+  });
+
+  it('opens wallet home when Perps is disabled', async () => {
+    mockSelectPerpsEnabledFlag.mockReturnValue(false);
+
+    await handlePerpsOutreachUrl();
+
+    expect(mockExecuteDeeplinkIntent).toHaveBeenCalledWith({
+      target: { type: 'home-tab', routeName: Routes.WALLET.HOME },
     });
   });
 

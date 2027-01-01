@@ -18,6 +18,7 @@ import {
   selectPerpsLastViewedMarketSymbol,
 } from '../../../../components/UI/Perps/selectors/perpsController';
 import {
+  selectPerpsEnabledFlag,
   selectPerpsLighterProviderEnabledFlag,
   selectPerpsProModeEnabledFlag,
 } from '../../../../components/UI/Perps/selectors/featureFlags';
@@ -429,6 +430,7 @@ const perpsHomeTarget = (activatePro = false): DeeplinkIntent['target'] => {
  * - https://link.metamask.io/perps?screen=asset&mode=pro&symbol=ETH   → Pro mode, ETH market
  *
  * Navigation behavior:
+ * - Perps kill switch off: Always navigate to wallet home
  * - First-time users: Always navigate to tutorial (regardless of parameters)
  * - Returning users: Route based on screen parameter
  * - No screen param: Defaults to screen=tabs behavior
@@ -576,10 +578,27 @@ const trackPriceAlertNotificationIfApplicable = (perpsPath: string): void => {
   }
 };
 
+/** Perps routes are not registered while the kill switch is off. */
+const isPerpsEnabled = (): boolean =>
+  selectPerpsEnabledFlag(ReduxService.store.getState());
+
 interface PerpsIntentPreparation {
   /** Whether `prepare` persisted Pro mode; drives warm-path stack cleanup. */
   proModeActivated: boolean;
 }
+
+interface PerpsDeeplinkIntentResult {
+  intent: DeeplinkIntent;
+  preparation: PerpsIntentPreparation;
+}
+
+const buildWalletHomeIntent = (): PerpsDeeplinkIntentResult => {
+  DevLogger.log('[handlePerpsUrl] Perps is disabled, opening wallet home');
+  return {
+    preparation: { proModeActivated: false },
+    intent: { target: { type: 'home-tab', routeName: Routes.WALLET.HOME } },
+  };
+};
 
 /**
  * Build the deeplink intent plus the outcome of its `prepare` step. The warm
@@ -589,11 +608,15 @@ interface PerpsIntentPreparation {
  */
 const buildPerpsDeeplinkIntent = async (
   perpsPath: string,
-): Promise<{ intent: DeeplinkIntent; preparation: PerpsIntentPreparation }> => {
+): Promise<PerpsDeeplinkIntentResult> => {
   // Track notification-opened on every entry path:
   //  - Cold/startup path: called directly from handleUniversalLink (locked/killed app)
   //  - Warm path: called via handlePerpsUrl → executeDeeplinkIntent (app already running)
   trackPriceAlertNotificationIfApplicable(perpsPath);
+
+  if (!isPerpsEnabled()) {
+    return buildWalletHomeIntent();
+  }
 
   const navParams = parsePerpsNavigationParams(perpsPath);
   const activatePro =
@@ -601,10 +624,16 @@ const buildPerpsDeeplinkIntent = async (
     selectPerpsProModeEnabledFlag(ReduxService.store.getState());
   const preparation: PerpsIntentPreparation = { proModeActivated: false };
 
+  const target = await resolvePerpsTarget(navParams, activatePro);
+  // Resolving a market can take seconds, and a flag refresh may land meanwhile.
+  if (!isPerpsEnabled()) {
+    return buildWalletHomeIntent();
+  }
+
   return {
     preparation,
     intent: {
-      target: await resolvePerpsTarget(navParams, activatePro),
+      target,
       // prepare runs before navigation on both the warm and cold-start paths,
       // so the market screen mounts the Pro layout once. The destination above
       // already uses this same requested mode, so it does not wait on prepare.
@@ -630,7 +659,9 @@ export const handlePerpsUrl = async ({ perpsPath }: HandlePerpsUrlParams) => {
 
   // Propagate UTM params into controller attribution context.
   try {
-    setPerpsUtmAttribution(parsePerpsUtmFromPath(perpsPath));
+    if (isPerpsEnabled()) {
+      setPerpsUtmAttribution(parsePerpsUtmFromPath(perpsPath));
+    }
     // Attribution is best-effort: Engine/controller may be unavailable during
     // early deeplink handling; never block navigation if UTM write fails.
   } catch (attributionError) {
@@ -654,6 +685,10 @@ export const handlePerpsUrl = async ({ perpsPath }: HandlePerpsUrlParams) => {
     }
   } catch (error) {
     DevLogger.log('Failed to handle perps deeplink:', error);
+    if (!isPerpsEnabled()) {
+      NavigationService.navigation.navigate(Routes.WALLET.HOME);
+      return;
+    }
     // Fallback to markets list on error
     const { screen, params } = getPerpsHomeNavigationTarget(
       ReduxService.store.getState(),

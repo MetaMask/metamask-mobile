@@ -188,6 +188,11 @@ jest.mock('../../Perps/selectors/perpsController', () => ({
   selectPerpsEligibility: () => mockSelectPerpsEligibility(),
 }));
 
+jest.mock('../../Perps/selectors/featureFlags', () => ({
+  ...jest.requireActual('../../Perps/selectors/featureFlags'),
+  selectPerpsEnabledFlag: () => true,
+}));
+
 jest.mock('../../Perps/components/PerpsBottomSheetTooltip', () => {
   const { View: MockView } = jest.requireActual('react-native');
   return {

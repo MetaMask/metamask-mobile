@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, within } from '@testing-library/react-native';
+import { act, fireEvent, within } from '@testing-library/react-native';
 import BigNumber from 'bignumber.js';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import MoneyTransferSheet from './MoneyTransferSheet';
@@ -11,6 +11,7 @@ import useMoneyAccountBalance from '../../hooks/useMoneyAccountBalance';
 import { useMoneyPerpsDeposit } from '../../../../Views/confirmations/hooks/pay/useMoneyPerpsDeposit';
 import { useMoneyPredictDeposit } from '../../../../Views/confirmations/hooks/pay/useMoneyPredictDeposit';
 import { selectPerpsEligibility } from '../../../Perps/selectors/perpsController';
+import { selectHasUnapprovedTransactions } from '../../../../../selectors/transactionController';
 import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
 import {
   BOTTOM_SHEET_NAMES,
@@ -29,6 +30,10 @@ jest.mock('../../hooks/useMoneyAnalytics', () => ({
 jest.mock('../../../../../selectors/transactionController', () => ({
   ...jest.requireActual('../../../../../selectors/transactionController'),
   selectHasUnapprovedTransactions: jest.fn(() => false),
+}));
+
+jest.mock('../../utils/rejectPendingTransactions', () => ({
+  rejectPendingTransactions: jest.fn(),
 }));
 
 jest.mock('../../../../../selectors/preferencesController', () => ({
@@ -135,9 +140,32 @@ jest.mock('@metamask/design-system-react-native', () => {
   };
 });
 
+const mockSelectPerpsEnabledFlag = jest.fn(() => true);
+jest.mock('../../../Perps/selectors/featureFlags', () => ({
+  ...jest.requireActual('../../../Perps/selectors/featureFlags'),
+  selectPerpsEnabledFlag: () => mockSelectPerpsEnabledFlag(),
+}));
+
+const mockIsMoneyPerpsDepositOn = jest.fn(() => true);
+jest.mock(
+  '../../../../../selectors/featureFlagController/confirmations',
+  () => ({
+    ...jest.requireActual(
+      '../../../../../selectors/featureFlagController/confirmations',
+    ),
+    selectMetaMaskPayFlags: () => ({
+      enableMoneyAccountTransactions: {
+        perpsDeposit: mockIsMoneyPerpsDepositOn(),
+      },
+    }),
+  }),
+);
+
 describe('MoneyTransferSheet', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockIsMoneyPerpsDepositOn.mockReturnValue(true);
+    mockSelectPerpsEnabledFlag.mockReturnValue(true);
     global.alert = jest.fn();
     mockUseMoneyAccountBalance.mockReturnValue({
       liquidMusd: undefined,
@@ -455,6 +483,79 @@ describe('MoneyTransferSheet', () => {
       queryByTestId(MoneyTransferSheetTestIds.PERPS_ACCOUNT_OPTION),
     ).toBeNull();
   });
+
+  it('hides the "Perps account" option when Perps is disabled', () => {
+    (useMoneyPerpsDeposit as jest.Mock).mockReturnValue({
+      isEnabled: true,
+      initiatePerpsDeposit: mockInitiatePerpsDeposit,
+    });
+    mockSelectPerpsEnabledFlag.mockReturnValue(false);
+
+    const { queryByTestId } = renderWithProvider(<MoneyTransferSheet />);
+
+    expect(
+      queryByTestId(MoneyTransferSheetTestIds.PERPS_ACCOUNT_OPTION),
+    ).toBeNull();
+  });
+
+  it.each([
+    ['Perps', () => mockSelectPerpsEnabledFlag.mockReturnValue(false)],
+    [
+      'the Money deposit',
+      () => mockIsMoneyPerpsDepositOn.mockReturnValue(false),
+    ],
+  ])(
+    'does not start a Perps deposit when %s is disabled while the sheet closes',
+    (_label, disable) => {
+      (useMoneyPerpsDeposit as jest.Mock).mockReturnValue({
+        isEnabled: true,
+        initiatePerpsDeposit: mockInitiatePerpsDeposit,
+      });
+      const { getByTestId } = renderWithProvider(<MoneyTransferSheet />);
+
+      mockOnCloseBottomSheet.mockImplementationOnce((onClosed?: () => void) => {
+        disable();
+        onClosed?.();
+      });
+      fireEvent.press(
+        getByTestId(MoneyTransferSheetTestIds.PERPS_ACCOUNT_OPTION),
+      );
+
+      expect(mockOnCloseBottomSheet).toHaveBeenCalledTimes(1);
+      expect(mockInitiatePerpsDeposit).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    { isPerpsEnabled: true, depositCalls: 1 },
+    { isPerpsEnabled: false, depositCalls: 0 },
+  ])(
+    'starts $depositCalls deferred Perps deposits when Perps enabled is $isPerpsEnabled after the rejection',
+    ({ isPerpsEnabled, depositCalls }) => {
+      (useMoneyPerpsDeposit as jest.Mock).mockReturnValue({
+        isEnabled: true,
+        initiatePerpsDeposit: mockInitiatePerpsDeposit,
+      });
+      jest.mocked(selectHasUnapprovedTransactions).mockReturnValue(true);
+      const { getByTestId, store } = renderWithProvider(<MoneyTransferSheet />);
+      fireEvent.press(
+        getByTestId(MoneyTransferSheetTestIds.PERPS_ACCOUNT_OPTION),
+      );
+      expect(mockInitiatePerpsDeposit).not.toHaveBeenCalled();
+
+      jest.mocked(selectHasUnapprovedTransactions).mockReturnValue(false);
+      mockSelectPerpsEnabledFlag.mockReturnValue(isPerpsEnabled);
+      act(() => {
+        // Any state change makes the mocked selectors run again.
+        store.dispatch({
+          type: 'TOGGLE_BASIC_FUNCTIONALITY',
+          basicFunctionalityEnabled: false,
+        });
+      });
+
+      expect(mockInitiatePerpsDeposit).toHaveBeenCalledTimes(depositCalls);
+    },
+  );
 
   it('hides the "Predictions account" option while the legacy Predict deposit does not serve the Active Venue', () => {
     (useMoneyPredictDeposit as jest.Mock).mockReturnValue({

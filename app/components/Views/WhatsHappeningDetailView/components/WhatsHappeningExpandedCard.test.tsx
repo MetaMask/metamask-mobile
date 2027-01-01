@@ -99,6 +99,11 @@ const dxyAsset = {
   hlPerpsMarket: ['xyz:DXY'],
 };
 
+jest.mock('../../../UI/Perps/selectors/featureFlags', () => ({
+  ...jest.requireActual('../../../UI/Perps/selectors/featureFlags'),
+  selectPerpsEnabledFlag: () => true,
+}));
+
 describe('WhatsHappeningExpandedCard', () => {
   beforeEach(() => {
     jest.clearAllMocks();

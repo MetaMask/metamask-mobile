@@ -1,10 +1,13 @@
 import React from 'react';
 import { render, fireEvent, act } from '@testing-library/react-native';
 import { useNavigation } from '@react-navigation/native';
+import { useSelector } from 'react-redux';
 import type { CaipChainId } from '@metamask/utils';
 import ActivityScreen from './ActivityScreen';
 import { ActivityScreenSelectorsIDs } from './ActivityScreen.testIds';
 import { ActivityScreenEntryPoint } from '../../../core/Analytics/events/activity';
+import { selectPerpsEnabledFlag } from '../../UI/Perps/selectors/featureFlags';
+import { ActivityTypeFilter } from './types';
 
 const mockTrackFilterClicked = jest.fn();
 const mockUseParams = jest.fn();
@@ -230,5 +233,28 @@ describe('ActivityScreen analytics', () => {
         expect.objectContaining({ entryPoint: undefined }),
       );
     });
+  });
+
+  describe('Perps redirect', () => {
+    it.each([
+      { isPerpsEnabled: true, typeFilter: ActivityTypeFilter.Perps },
+      { isPerpsEnabled: false, typeFilter: ActivityTypeFilter.Transactions },
+    ])(
+      'lists $typeFilter when isPerpsEnabled is $isPerpsEnabled',
+      ({ isPerpsEnabled, typeFilter }) => {
+        jest
+          .mocked(useSelector)
+          .mockImplementation((selector) =>
+            selector === selectPerpsEnabledFlag ? isPerpsEnabled : undefined,
+          );
+        mockUseParams.mockReturnValue({ redirectToPerpsTransactions: true });
+
+        render(<ActivityScreen />);
+
+        expect(mockActivityListProps).toHaveBeenLastCalledWith(
+          expect.objectContaining({ typeFilter }),
+        );
+      },
+    );
   });
 });

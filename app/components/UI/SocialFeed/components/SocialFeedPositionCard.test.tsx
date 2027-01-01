@@ -98,6 +98,12 @@ jest.mock('../../Perps/selectors/perpsController', () => ({
   selectPerpsEligibility: () => mockSelectPerpsEligibility(),
 }));
 
+const mockSelectPerpsEnabledFlag = jest.fn(() => true);
+jest.mock('../../Perps/selectors/featureFlags', () => ({
+  ...jest.requireActual('../../Perps/selectors/featureFlags'),
+  selectPerpsEnabledFlag: () => mockSelectPerpsEnabledFlag(),
+}));
+
 jest.mock('../../Perps/components/PerpsBottomSheetTooltip', () => {
   const { View } = jest.requireActual('react-native');
   return {
@@ -389,6 +395,19 @@ describe('SocialFeedPositionCard', () => {
       );
       expect(within(cost).getByText('\u2014')).toBeOnTheScreen();
     });
+  });
+
+  it('keeps an open perp card but hides Copy trade when Perps is disabled', () => {
+    mockSelectPerpsEnabledFlag.mockReturnValue(false);
+    const item = mockOpenPerpsFeedItem({ comment: 'Riding the breakout' });
+
+    renderWithProvider(<SocialFeedPositionCard item={item} />);
+    mockSelectPerpsEnabledFlag.mockReturnValue(true);
+
+    expect(statValue(item.id, 'cost')).toBe('$212,000.00');
+    expect(
+      screen.queryByTestId(getSocialFeedPositionCardCopyTradeTestId(item.id)),
+    ).toBeNull();
   });
 
   describe('cost row label', () => {
@@ -728,7 +747,9 @@ describe('SocialFeedPositionCard', () => {
     it('renders the divider, stats and copy trade on an open card with a comment', () => {
       const item = mockOpenPerpsFeedItem();
 
-      renderWithProvider(<PositionCardBody item={item} />);
+      renderWithProvider(
+        <PositionCardBody item={item} onCopyTrade={jest.fn()} />,
+      );
 
       expect(
         screen.getByTestId(

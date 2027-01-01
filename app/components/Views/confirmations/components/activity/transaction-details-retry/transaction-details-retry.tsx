@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
+import { useSelector } from 'react-redux';
 import {
   TransactionStatus,
   TransactionType,
@@ -7,6 +8,7 @@ import { useTransactionDetails } from '../../../hooks/activity/useTransactionDet
 import { Button, ButtonVariant } from '@metamask/design-system-react-native';
 import { Box } from '../../../../../UI/Box/Box';
 import { AlignItems, FlexDirection } from '../../../../../UI/Box/box.types';
+import { selectPerpsEnabledFlag } from '../../../../../UI/Perps/selectors/featureFlags';
 import { usePerpsTrading } from '../../../../../UI/Perps/hooks';
 import { noop } from 'lodash';
 import { useConfirmNavigation } from '../../../hooks/useConfirmNavigation';
@@ -21,6 +23,7 @@ export function TransactionDetailsRetry() {
   const { styles } = useStyles(styleSheet, {});
   const { transactionMeta } = useTransactionDetails();
   const { status } = transactionMeta;
+  const isPerpsEnabled = useSelector(selectPerpsEnabledFlag);
   const { depositWithConfirmation } = usePerpsTrading();
   const { navigateToConfirmation } = useConfirmNavigation();
   const { fiatUnformatted } = useTokenAmount({ transactionMeta });
@@ -40,6 +43,7 @@ export function TransactionDetailsRetry() {
   }, [amount, depositWithConfirmation, navigateToConfirmation]);
 
   if (
+    !isPerpsEnabled ||
     status !== TransactionStatus.failed ||
     transactionMeta.type !== TransactionType.perpsDeposit
   ) {

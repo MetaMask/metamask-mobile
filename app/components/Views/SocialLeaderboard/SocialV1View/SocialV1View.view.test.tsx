@@ -157,6 +157,19 @@ const eligibleOverrides = {
   },
 };
 
+// Presets that set their own flags reset Perps trading to its default of off.
+const perpsTradingOverrides = {
+  engine: {
+    backgroundState: {
+      RemoteFeatureFlagController: {
+        remoteFeatureFlags: {
+          perpsPerpTradingEnabled: { enabled: true, minimumVersion: '0.0.0' },
+        },
+      },
+    },
+  },
+};
+
 const ineligibleOverrides = {
   engine: {
     backgroundState: {
@@ -590,6 +603,7 @@ describe('SocialV1View post-trade Quick Buy reopen', () => {
   const quickBuyOverrides = (extraOverrides: DeepPartial<RootState> = {}) =>
     initialStateQuickBuy()
       .withOverrides(eligibleOverrides)
+      .withOverrides(perpsTradingOverrides)
       .withOverrides(extraOverrides)
       .build();
 

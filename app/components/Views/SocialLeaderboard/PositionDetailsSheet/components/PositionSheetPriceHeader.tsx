@@ -36,8 +36,11 @@ export interface PositionSheetPriceHeaderProps {
   changeCaption: string;
   /** Token shown beside the price. Omitted until the position is known. */
   position?: Position;
-  /** Dismisses the sheet, then opens the asset page. */
-  onPressAsset: () => void;
+  /**
+   * Dismisses the sheet, then opens the asset page. Leave empty when there is
+   * no page to open: the header is then plain text.
+   */
+  onPressAsset?: () => void;
 }
 
 const PositionSheetPriceHeader = ({
@@ -76,9 +79,10 @@ const PositionSheetPriceHeader = ({
 
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={onPressAsset ? 'button' : undefined}
       accessibilityLabel={accessibilityLabel}
-      accessibilityHint={accessibilityHint}
+      accessibilityHint={onPressAsset ? accessibilityHint : undefined}
+      disabled={!onPressAsset}
       onPress={onPressAsset}
       testID={PositionDetailsSheetSelectorsIDs.PRICE_HEADER}
     >
@@ -101,11 +105,13 @@ const PositionSheetPriceHeader = ({
             >
               {assetName}
             </Text>
-            <Icon
-              name={IconName.ArrowRight}
-              size={IconSize.Sm}
-              color={IconColor.IconAlternative}
-            />
+            {onPressAsset ? (
+              <Icon
+                name={IconName.ArrowRight}
+                size={IconSize.Sm}
+                color={IconColor.IconAlternative}
+              />
+            ) : null}
           </Box>
           <Box
             flexDirection={BoxFlexDirection.Row}
