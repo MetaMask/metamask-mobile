@@ -95,7 +95,8 @@ const PositionSheetPostRow: React.FC<PositionSheetPostRowProps> = ({
         </Box>
         {text && translationEnabled ? (
           <SocialFeedPostTranslation post={translatablePost} />
-        ) : text ? (
+        ) : null}
+        {text && !translationEnabled ? (
           <Text variant={TextVariant.BodySm}>{text}</Text>
         ) : null}
         {gifUrl ? (
