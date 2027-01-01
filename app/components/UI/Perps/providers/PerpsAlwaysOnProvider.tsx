@@ -133,6 +133,11 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
   });
   useLayoutEffect(() => {
     isPerpsEnabledRef.current = isPerpsEnabled;
+    // Here rather than in the effect below, which runs after child effects that
+    // connect.
+    if (isPerpsEnabled) {
+      PerpsConnectionManager.enable();
+    }
     chaseLifecycleRef.current = {
       shouldSuspendChaseOrders,
       suspendChaseOrders,
@@ -186,6 +191,7 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
 
     if (!isPerpsEnabled) {
       controller?.stopMarketDataPreload?.();
+      void PerpsConnectionManager.disable();
       return;
     }
 
@@ -620,18 +626,20 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
       }
       controller?.stopMarketDataPreload?.();
       const chaseLifecycle = chaseLifecycleRef.current;
-      if (!chaseLifecycle.shouldSuspendChaseOrders) {
-        PerpsConnectionManager.disconnect();
-        return;
-      }
       // A committed flag disable updates this ref before React runs the prior
       // effect cleanup. A real wallet-root unmount leaves the last committed
       // enabled value intact, so cleanup can still suspend Chase before exit.
       const isWalletRootUnmount = isPerpsEnabledRef.current;
-      const suspension = isWalletRootUnmount
-        ? chaseLifecycle.suspendChaseOrders()
-        : chaseLifecycle.suspendChaseOrders(() => !isPerpsEnabledRef.current);
-      suspension
+      if (!chaseLifecycle.shouldSuspendChaseOrders) {
+        if (isWalletRootUnmount) {
+          PerpsConnectionManager.disconnect();
+        } else {
+          void PerpsConnectionManager.disable();
+        }
+        return;
+      }
+      const suspension = chaseLifecycle
+        .suspendChaseOrders()
         .then((orders) => reportSuspendedChaseOrders(orders, true))
         .catch((error) => {
           if (error instanceof ChaseOrderSuspensionError) {
@@ -646,12 +654,14 @@ export const PerpsAlwaysOnProvider: React.FC<{ children: React.ReactNode }> = ({
               ).message,
             },
           );
-        })
-        .finally(() => {
-          if (isWalletRootUnmount || !isPerpsEnabledRef.current) {
-            PerpsConnectionManager.disconnect();
-          }
         });
+      if (isWalletRootUnmount) {
+        void suspension.finally(() => {
+          PerpsConnectionManager.disconnect();
+        });
+      } else {
+        void PerpsConnectionManager.disable(suspension);
+      }
     };
   }, [isPerpsEnabled]);
 

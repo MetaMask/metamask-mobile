@@ -116,8 +116,12 @@ class PerpsConnectionManagerClass {
   private isDisconnecting = false;
   private error: string | null = null;
   private connectionRefCount = 0;
-  /** Counts how often the last reference was released. */
-  private releaseCount = 0;
+  private isPerpsDisabled = false;
+  /** Set from `init()` until a disconnect, so also after a failed attempt. */
+  private mayBeOpen = false;
+  /** Lets work that was waiting notice Perps was turned off, even if it is back on. */
+  private disableCount = 0;
+  private disablePromise: Promise<void> | null = null;
   private initPromise: Promise<void> | null = null;
   private initializationGeneration = 0;
   private initializationTraceId: string | null = null;
@@ -808,11 +812,18 @@ class PerpsConnectionManagerClass {
       options?.source ?? PERPS_CONNECTION_SOURCE.WALLET_ROOT_FOREGROUND;
     const suppressError = this.shouldSuppressConnectionError(options);
 
+    if (
+      (this.isPerpsDisabled || this.disablePromise) &&
+      !(await this.waitUntilEnabled())
+    ) {
+      return;
+    }
+    const { disableCount } = this;
+
     this.cancelGracePeriod();
 
     // Wallet-root always-on owns a single logical reference.
     this.connectionRefCount = Math.max(this.connectionRefCount, 1);
-    const { releaseCount } = this;
 
     // If the existing connection is healthy, keep it instead of forcing a reconnect.
     if (this.isConnected && this.isInitialized) {
@@ -839,6 +850,9 @@ class PerpsConnectionManagerClass {
           );
         }
       }
+      if (this.disableCount !== disableCount) {
+        return;
+      }
       if (connectionHealthy) {
         if (!suppressError) {
           this.clearError();
@@ -847,10 +861,6 @@ class PerpsConnectionManagerClass {
         markPerpsLoadingSessionConnectionValidated();
         return;
       }
-    }
-
-    if (this.wasReleasedSince(releaseCount)) {
-      return;
     }
 
     // Soft reconnect: preserve cached data so no loading skeletons appear.
@@ -979,7 +989,7 @@ class PerpsConnectionManagerClass {
 
     // Only disconnect if we still have no references (unless forced)
     if (options.force || this.connectionRefCount <= 0) {
-      if (this.isConnected || this.isInitialized) {
+      if (options.force || this.isConnected || this.isInitialized) {
         // Track that we're disconnecting
         this.isDisconnecting = true;
 
@@ -1031,6 +1041,7 @@ class PerpsConnectionManagerClass {
             this.clearError(); // Clear any errors on disconnect
 
             await Engine.context.PerpsController.disconnect();
+            this.mayBeOpen = false;
 
             DevLogger.log(
               'PerpsConnectionManager: Actual disconnection complete',
@@ -1103,6 +1114,13 @@ class PerpsConnectionManagerClass {
   }
 
   async connect(options?: ConnectOptions): Promise<void> {
+    if (
+      (this.isPerpsDisabled || this.disablePromise) &&
+      !(await this.waitUntilEnabled())
+    ) {
+      return;
+    }
+    const { disableCount } = this;
     const source = options?.source ?? 'unspecified';
     const suppressError = this.shouldSuppressConnectionError(options);
 
@@ -1122,6 +1140,9 @@ class PerpsConnectionManagerClass {
       await this.disconnectPromise;
       // Add small delay to ensure cleanup is complete
       await wait(PERPS_CONSTANTS.ReconnectionCleanupDelayMs);
+      if (this.disableCount !== disableCount) {
+        return;
+      }
     }
 
     // Set up monitoring when first entering Perps (refCount 0 -> 1)
@@ -1138,6 +1159,9 @@ class PerpsConnectionManagerClass {
         'PerpsConnectionManager: Waiting for reconnection to complete before connecting',
       );
       await this.pendingReconnectPromise;
+      if (this.disableCount !== disableCount) {
+        return;
+      }
       // After reconnection completes, check if we still need to connect
       if (this.isConnected) {
         this.clearError();
@@ -1197,6 +1221,7 @@ class PerpsConnectionManagerClass {
         await withPerpsConnectionAttemptContext(
           { source, suppressError },
           async () => {
+            this.mayBeOpen = true;
             await Engine.context.PerpsController.init();
           },
         );
@@ -1364,6 +1389,13 @@ class PerpsConnectionManagerClass {
    * @param options - Reconnection options
    */
   async reconnectWithNewContext(options?: ReconnectOptions): Promise<void> {
+    if (
+      (this.isPerpsDisabled || this.disablePromise) &&
+      !(await this.waitUntilEnabled())
+    ) {
+      return;
+    }
+    const { disableCount } = this;
     const force = options?.force ?? false;
 
     if (force) {
@@ -1431,6 +1463,10 @@ class PerpsConnectionManagerClass {
       return this.pendingReconnectPromise;
     }
 
+    if (this.disableCount !== disableCount) {
+      return;
+    }
+
     // Create a new reconnection promise
     const reconnectPromise = this.performSerializedReconnection();
     this.pendingReconnectPromise = reconnectPromise;
@@ -1447,6 +1483,7 @@ class PerpsConnectionManagerClass {
   private async performSerializedReconnection(): Promise<void> {
     let lastError: Error | undefined;
     let lastAttemptFailed = false;
+    const { disableCount } = this;
 
     for (
       let attempt = 1;
@@ -1464,6 +1501,10 @@ class PerpsConnectionManagerClass {
           'PerpsConnectionManager.performSerializedReconnection',
         );
         lastAttemptFailed = true;
+      }
+
+      if (this.disableCount !== disableCount) {
+        return;
       }
 
       const pendingRequest = this.getPendingReconnectRequest();
@@ -1508,6 +1549,7 @@ class PerpsConnectionManagerClass {
   private async performReconnection(): Promise<void> {
     const traceId = uuidv4();
     const reconnectionStartTime = performance.now();
+    const { disableCount } = this;
     let traceData: Record<string, string | number | boolean> | undefined;
 
     if (getPerpsLifecycleContext() === 'background_resume') {
@@ -1622,7 +1664,14 @@ class PerpsConnectionManagerClass {
           'PerpsConnectionManager: disconnect before reinit failed (continuing)',
         );
       }
+      if (this.disableCount !== disableCount) {
+        return;
+      }
+      this.mayBeOpen = true;
       await Engine.context.PerpsController.init();
+      if (this.disableCount !== disableCount) {
+        return;
+      }
       setMeasurement(
         PerpsMeasurementName.PerpsControllerReinit,
         performance.now() - reinitStart,
@@ -1665,6 +1714,9 @@ class PerpsConnectionManagerClass {
       const healthCheckStart = performance.now();
       const provider = Engine.context.PerpsController.getActiveProvider();
       await provider.ping();
+      if (this.disableCount !== disableCount) {
+        return;
+      }
       logPerpsConnectionProof('reconnect_health_validated', {
         reconnect_id: traceId,
         connection_generation: this.connectionGeneration,
@@ -1819,6 +1871,12 @@ class PerpsConnectionManagerClass {
    * use `ensureConnected()` when they need a guaranteed clean reconnect.
    */
   async ensureConnected(options?: ConnectOptions): Promise<void> {
+    if (
+      (this.isPerpsDisabled || this.disablePromise) &&
+      !(await this.waitUntilEnabled())
+    ) {
+      return;
+    }
     // Guard against concurrent calls (e.g. rapid foreground transitions)
     if (this.ensureConnectedPromise) {
       return this.ensureConnectedPromise;
@@ -1841,6 +1899,7 @@ class PerpsConnectionManagerClass {
     suppressError?: boolean,
     preserveCaches?: boolean,
   ): Promise<void> {
+    const { disableCount } = this;
     // Cancel grace period if still pending — we're taking over
     this.cancelGracePeriod();
 
@@ -1852,9 +1911,8 @@ class PerpsConnectionManagerClass {
         this.advanceConnectionGeneration();
         this.setInitializedMarketContextKey(null);
       }
-      const { releaseCount } = this;
       await this.performActualDisconnection({ force: true, preserveCaches });
-      if (this.wasReleasedSince(releaseCount)) {
+      if (this.disableCount !== disableCount) {
         return;
       }
     }
@@ -1871,6 +1929,10 @@ class PerpsConnectionManagerClass {
       suppressError,
     });
 
+    if (this.disableCount !== disableCount) {
+      return;
+    }
+
     // A cache-preserving foreground reconnect intentionally skips stream cache
     // clearing during disconnect. Rebind active channel handles after the
     // controller comes back so subscribers do not keep stale WebSocket
@@ -1880,16 +1942,72 @@ class PerpsConnectionManagerClass {
     }
   }
 
+  /** Allows connections again after `disable()`. Does not connect by itself. */
+  enable(): void {
+    this.isPerpsDisabled = false;
+  }
+
   /**
-   * Whether the last owner let go since `releaseCount` was read and nobody took
-   * over, for example because Perps was turned off. A reconnect that was waiting
-   * must then stop, or it would reopen a connection with no owner.
+   * Turn Perps off: refuse every new connection at once, stop the ones still
+   * opening, and close the current one whoever holds it.
+   *
+   * @param beforeClose - Work that still needs the connection, such as
+   * suspending Chase orders. The connection closes once it settles.
    */
-  private wasReleasedSince(releaseCount: number): boolean {
-    return this.releaseCount !== releaseCount && this.connectionRefCount <= 0;
+  async disable(beforeClose?: Promise<unknown>): Promise<void> {
+    this.isPerpsDisabled = true;
+    this.disableCount += 1;
+    this.connectionRefCount = 0;
+    this.disablePromise ??= this.closeForDisable(beforeClose).finally(() => {
+      this.disablePromise = null;
+    });
+    return this.disablePromise;
+  }
+
+  private async closeForDisable(beforeClose?: Promise<unknown>): Promise<void> {
+    const pending = [
+      this.ensureConnectedPromise,
+      this.initPromise,
+      this.pendingReconnectPromise,
+      this.disconnectPromise,
+    ].filter((promise) => promise !== null);
+    // Makes an initialization in progress stop at its next step.
+    this.initializationGeneration += 1;
+    this.cancelGracePeriod();
+    this.clearConnectionTimeout();
+    this.cleanupStateMonitoring();
+
+    await Promise.allSettled([beforeClose]);
+    if (!this.mayBeOpen && pending.length === 0) {
+      return;
+    }
+
+    await this.disconnectPromise;
+    // The controller lets a pending init finish before it closes the socket.
+    await this.performActualDisconnection({ force: true });
+    if (pending.length > 0) {
+      await Promise.race([
+        Promise.allSettled(pending),
+        wait(PERPS_CONSTANTS.ConnectionAttemptTimeoutMs),
+      ]);
+      // Closes anything the pending work opened before it stopped.
+      await this.performActualDisconnection({ force: true });
+    }
+  }
+
+  /** Waits for a running `disable()` to finish. Resolves to false while Perps is off. */
+  private async waitUntilEnabled(): Promise<boolean> {
+    if (!this.isPerpsDisabled) {
+      await this.disablePromise;
+    }
+    return !this.isPerpsDisabled;
   }
 
   async disconnect(): Promise<void> {
+    // `disable()` already dropped every reference.
+    if (this.isPerpsDisabled) {
+      return;
+    }
     this.connectionRefCount--;
     DevLogger.log(
       `PerpsConnectionManager: Disconnection requested (refCount: ${this.connectionRefCount})`,
@@ -1898,7 +2016,6 @@ class PerpsConnectionManagerClass {
     // Only start grace period when all references are gone
     if (this.connectionRefCount <= 0) {
       this.connectionRefCount = 0; // Ensure it doesn't go negative
-      this.releaseCount++;
 
       // If we're already in grace period, no need to restart it
       if (this.isInGracePeriod) {
@@ -1914,23 +2031,6 @@ class PerpsConnectionManagerClass {
           'PerpsConnectionManager: Starting grace period before disconnection',
         );
         this.scheduleGracePeriodDisconnection();
-        return;
-      }
-      const pendingConnection =
-        this.initPromise ?? this.pendingReconnectPromise;
-      if (pendingConnection) {
-        // Still opening or reconnecting, so there is nothing to tear down yet. Without this the
-        // attempt would finish later and stay open with no owner.
-        const teardownIfUnused = () => {
-          if (
-            this.connectionRefCount <= 0 &&
-            !this.isInGracePeriod &&
-            (this.isConnected || this.isInitialized)
-          ) {
-            this.scheduleGracePeriodDisconnection();
-          }
-        };
-        pendingConnection.then(teardownIfUnused, teardownIfUnused);
       }
     }
   }

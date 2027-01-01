@@ -219,6 +219,9 @@ const resetManager = (manager: unknown) => {
       force: boolean;
     } | null;
     ensureConnectedPromise: Promise<void> | null;
+    isPerpsDisabled: boolean;
+    mayBeOpen: boolean;
+    disablePromise: Promise<void> | null;
     pendingConnectionGenerationAdvanced: boolean;
     unsubscribeFromStore: (() => void) | null;
     previousAddress: string | undefined;
@@ -274,6 +277,9 @@ const resetManager = (manager: unknown) => {
   m.pendingReconnectPromise = null;
   m.pendingReconnectRequest = null;
   m.ensureConnectedPromise = null;
+  m.isPerpsDisabled = false;
+  m.mayBeOpen = false;
+  m.disablePromise = null;
   m.pendingConnectionGenerationAdvanced = false;
   m.unsubscribeFromStore = null;
   m.previousAddress = undefined;
@@ -743,61 +749,6 @@ describe('PerpsConnectionManager', () => {
       const state = PerpsConnectionManager.getConnectionState();
       expect(state.isInGracePeriod).toBe(true);
       expect(mockPerpsController.disconnect).not.toHaveBeenCalled();
-    });
-
-    it.each([
-      { isPickedUpAgain: false, isInGracePeriod: true },
-      { isPickedUpAgain: true, isInGracePeriod: false },
-    ])(
-      'sets teardown of a connection released while opening to $isInGracePeriod when picked up again is $isPickedUpAgain',
-      async ({ isPickedUpAgain, isInGracePeriod }) => {
-        let finishInit: () => void = () => undefined;
-        mockPerpsController.init.mockReturnValue(
-          new Promise<void>((resolve) => {
-            finishInit = resolve;
-          }),
-        );
-        const connection = PerpsConnectionManager.connect();
-
-        await PerpsConnectionManager.disconnect();
-        const secondConnection = isPickedUpAgain
-          ? PerpsConnectionManager.connect()
-          : undefined;
-        finishInit();
-        await Promise.all([connection, secondConnection]);
-        await Promise.resolve();
-
-        const state = PerpsConnectionManager.getConnectionState();
-        expect(state.isConnected).toBe(true);
-        expect(state.isInGracePeriod).toBe(isInGracePeriod);
-      },
-    );
-
-    it('schedules teardown of a connection released while reconnecting', async () => {
-      await PerpsConnectionManager.connect();
-      let finishInit: () => void = () => undefined;
-      const initStarted = new Promise<void>((started) => {
-        mockPerpsController.init.mockImplementationOnce(async () => {
-          started();
-          await new Promise<void>((resolve) => {
-            finishInit = resolve;
-          });
-        });
-      });
-      const reconnection = PerpsConnectionManager.reconnectWithNewContext();
-      await initStarted;
-
-      await PerpsConnectionManager.disconnect();
-      expect(PerpsConnectionManager.getConnectionState().isInGracePeriod).toBe(
-        false,
-      );
-      finishInit();
-      await reconnection;
-      await Promise.resolve();
-
-      expect(PerpsConnectionManager.getConnectionState().isInGracePeriod).toBe(
-        true,
-      );
     });
 
     it('prevents reference count from going below zero', async () => {
@@ -2314,6 +2265,183 @@ describe('PerpsConnectionManager', () => {
     });
   });
 
+  describe('disable', () => {
+    const deferred = () => {
+      let resolve: () => void = () => undefined;
+      const promise = new Promise<void>((done) => {
+        resolve = done;
+      });
+      return { promise, resolve };
+    };
+
+    it('closes the connection at once although another owner never released it', async () => {
+      await PerpsConnectionManager.connect({
+        source: PERPS_CONNECTION_SOURCE.WALLET_ROOT_MOUNT,
+      });
+      await PerpsConnectionManager.connect({
+        source: PERPS_CONNECTION_SOURCE.TUTORIAL_PRELOAD,
+      });
+
+      await PerpsConnectionManager.disable();
+
+      expect(mockPerpsController.disconnect).toHaveBeenCalledTimes(1);
+      expect(PerpsConnectionManager.isFullyDisconnected()).toBe(true);
+    });
+
+    it.each([
+      ['connect', async () => PerpsConnectionManager.connect()],
+      ['ensureConnected', async () => PerpsConnectionManager.ensureConnected()],
+      [
+        'resumeFromForeground',
+        async () => PerpsConnectionManager.resumeFromForeground(),
+      ],
+      [
+        'reconnectWithNewContext',
+        async () =>
+          PerpsConnectionManager.reconnectWithNewContext({ force: true }),
+      ],
+    ])('refuses %s until Perps is enabled again', async (_name, open) => {
+      await PerpsConnectionManager.disable();
+      await open();
+      expect(mockPerpsController.init).not.toHaveBeenCalled();
+
+      PerpsConnectionManager.enable();
+      await open();
+
+      expect(mockPerpsController.init).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not open a connection that was waiting for an earlier teardown', async () => {
+      await PerpsConnectionManager.connect();
+      const teardown = deferred();
+      mockPerpsController.disconnect.mockReturnValueOnce(teardown.promise);
+      const reconnection = PerpsConnectionManager.ensureConnected();
+      const connection = PerpsConnectionManager.connect();
+      mockPerpsController.init.mockClear();
+
+      const disabled = PerpsConnectionManager.disable();
+      teardown.resolve();
+      await Promise.all([reconnection, connection, disabled]);
+
+      expect(mockPerpsController.init).not.toHaveBeenCalled();
+      expect(PerpsConnectionManager.isFullyDisconnected()).toBe(true);
+    });
+
+    it('closes a connection still opening in the background without a grace period', async () => {
+      const originalState = AppState.currentState;
+      Object.defineProperty(AppState, 'currentState', {
+        configurable: true,
+        value: 'background',
+      });
+      try {
+        const init = deferred();
+        mockPerpsController.init.mockReturnValueOnce(init.promise);
+        const connection = PerpsConnectionManager.connect();
+
+        const disabled = PerpsConnectionManager.disable();
+        init.resolve();
+        await Promise.all([connection, disabled]);
+
+        expect(mockPerpsController.disconnect).toHaveBeenCalled();
+        expect(PerpsConnectionManager.isFullyDisconnected()).toBe(true);
+        expect(
+          PerpsConnectionManager.getConnectionState().isInGracePeriod,
+        ).toBe(false);
+      } finally {
+        Object.defineProperty(AppState, 'currentState', {
+          configurable: true,
+          value: originalState,
+        });
+      }
+    });
+
+    it('does not restart subscriptions when the foreground health check succeeds afterwards', async () => {
+      await PerpsConnectionManager.connect();
+      const ping = deferred();
+      mockPerpsController.getActiveProvider.mockReturnValueOnce({
+        ping: jest.fn().mockReturnValue(ping.promise),
+      });
+      const resumed = PerpsConnectionManager.resumeFromForeground();
+      mockStreamManagerInstance.clearAllChannels.mockClear();
+
+      const disabled = PerpsConnectionManager.disable();
+      ping.resolve();
+      await Promise.all([resumed, disabled]);
+
+      expect(mockStreamManagerInstance.clearAllChannels).not.toHaveBeenCalled();
+      expect(PerpsConnectionManager.isFullyDisconnected()).toBe(true);
+    });
+
+    it('closes the socket left behind by a failed connection attempt', async () => {
+      mockPerpsController.getActiveProvider.mockReturnValueOnce({
+        ping: jest.fn().mockRejectedValue(new Error('stale')),
+      });
+      await expect(PerpsConnectionManager.connect()).rejects.toThrow('stale');
+
+      await PerpsConnectionManager.disable();
+
+      expect(mockPerpsController.disconnect).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the controller alone when nothing was opened', async () => {
+      await PerpsConnectionManager.disable();
+
+      expect(mockPerpsController.disconnect).not.toHaveBeenCalled();
+    });
+
+    it('stops an account or network reconnect in progress', async () => {
+      await PerpsConnectionManager.connect();
+      const init = deferred();
+      const initStarted = deferred();
+      mockPerpsController.init.mockImplementationOnce(async () => {
+        initStarted.resolve();
+        await init.promise;
+      });
+      const reconnection = PerpsConnectionManager.reconnectWithNewContext();
+      await initStarted.promise;
+
+      const disabled = PerpsConnectionManager.disable();
+      init.resolve();
+      await Promise.all([reconnection, disabled]);
+
+      expect(PerpsConnectionManager.isFullyDisconnected()).toBe(true);
+    });
+
+    it('keeps the socket open until Chase suspension settles, and refuses connections meanwhile', async () => {
+      await PerpsConnectionManager.connect();
+      const suspension = deferred();
+      mockPerpsController.init.mockClear();
+
+      const disabled = PerpsConnectionManager.disable(suspension.promise);
+      await PerpsConnectionManager.reconnectWithNewContext({ force: true });
+      expect(mockPerpsController.disconnect).not.toHaveBeenCalled();
+      suspension.resolve();
+      await disabled;
+
+      expect(mockPerpsController.disconnect).toHaveBeenCalledTimes(1);
+      expect(mockPerpsController.init).not.toHaveBeenCalled();
+    });
+
+    it('connects after the teardown when Perps is enabled again while it runs', async () => {
+      await PerpsConnectionManager.connect();
+      const teardown = deferred();
+      mockPerpsController.disconnect.mockReturnValueOnce(teardown.promise);
+      mockPerpsController.init.mockClear();
+      const disabled = PerpsConnectionManager.disable();
+
+      PerpsConnectionManager.enable();
+      const resumed = PerpsConnectionManager.resumeFromForeground();
+      expect(mockPerpsController.init).not.toHaveBeenCalled();
+      teardown.resolve();
+      await Promise.all([disabled, resumed]);
+
+      expect(mockPerpsController.init).toHaveBeenCalledTimes(1);
+      expect(PerpsConnectionManager.getConnectionState().isConnected).toBe(
+        true,
+      );
+    });
+  });
+
   describe('ensureConnected', () => {
     it('cancels grace period, disconnects, and reconnects when connected', async () => {
       // Establish connection first
@@ -2392,38 +2520,6 @@ describe('PerpsConnectionManager', () => {
       );
     });
 
-    it.each([
-      { isPickedUpAgain: false, reconnects: false },
-      { isPickedUpAgain: true, reconnects: true },
-    ])(
-      'sets reconnecting to $reconnects when released during the disconnect and picked up again is $isPickedUpAgain',
-      async ({ isPickedUpAgain, reconnects }) => {
-        await PerpsConnectionManager.connect();
-        let finishDisconnect: () => void = () => undefined;
-        mockPerpsController.disconnect.mockImplementationOnce(async () => {
-          await new Promise<void>((resolve) => {
-            finishDisconnect = resolve;
-          });
-        });
-        mockPerpsController.init.mockClear();
-        const reconnection = PerpsConnectionManager.ensureConnected();
-
-        await PerpsConnectionManager.disconnect();
-        const resumed = isPickedUpAgain
-          ? PerpsConnectionManager.resumeFromForeground()
-          : undefined;
-        finishDisconnect();
-        await Promise.all([reconnection, resumed]);
-
-        expect(mockPerpsController.init).toHaveBeenCalledTimes(
-          reconnects ? 1 : 0,
-        );
-        expect(PerpsConnectionManager.getConnectionState().isConnected).toBe(
-          reconnects,
-        );
-      },
-    );
-
     it('resets connectionRefCount to 1 after ensureConnected', async () => {
       // Simulate refCount drift: connect() twice so refCount = 2
       await PerpsConnectionManager.connect();
@@ -2498,34 +2594,6 @@ describe('PerpsConnectionManager', () => {
   });
 
   describe('resumeFromForeground', () => {
-    it('does not reconnect when released while the health check is pending', async () => {
-      await PerpsConnectionManager.connect();
-      let failPing: () => void = () => undefined;
-      const ping = jest
-        .fn()
-        .mockImplementationOnce(async () => {
-          await new Promise<void>((_resolve, reject) => {
-            failPing = () => reject(new Error('stale'));
-          });
-        })
-        .mockRejectedValueOnce(new Error('stale'));
-      mockPerpsController.getActiveProvider
-        .mockReturnValueOnce({ ping })
-        .mockReturnValueOnce({ ping });
-      mockPerpsController.init.mockClear();
-      const resumed = PerpsConnectionManager.resumeFromForeground();
-
-      await PerpsConnectionManager.disconnect();
-      failPing();
-      await resumed;
-
-      expect(ping).toHaveBeenCalledTimes(2);
-      expect(mockPerpsController.init).not.toHaveBeenCalled();
-      expect(PerpsConnectionManager.getConnectionState().isInGracePeriod).toBe(
-        true,
-      );
-    });
-
     it('skips reconnect when existing connection is healthy (ping succeeds)', async () => {
       // Establish an initial connection
       await PerpsConnectionManager.connect();
