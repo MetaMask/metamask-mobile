@@ -864,10 +864,6 @@ export class PredictController extends BaseController<
         { address },
       );
 
-      if (benefits.addressRegistered !== true) {
-        return undefined;
-      }
-
       return resolvePredictFeePolicy({
         benefits,
       });

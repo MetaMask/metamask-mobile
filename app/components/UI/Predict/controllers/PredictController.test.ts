@@ -152,7 +152,6 @@ const REMOTE_FEATURE_FLAG_STATE_WITH_SUBSCRIPTION_FEE_WAIVER = {
 
 const ELIGIBLE_PREDICT_MEMBERSHIP_BENEFITS = {
   eligible: true,
-  addressRegistered: true,
   billingPeriodId: 'period-1',
   products: {
     swaps: {
@@ -11582,10 +11581,9 @@ describe('PredictController', () => {
       mockPolymarketProvider.previewOrder.mockResolvedValue(
         createMockOrderPreview({ side: Side.BUY }),
       );
-      const getBenefits = jest.fn().mockResolvedValue({
-        ...ELIGIBLE_PREDICT_MEMBERSHIP_BENEFITS,
-        addressRegistered: false,
-      });
+      const getBenefits = jest
+        .fn()
+        .mockRejectedValue(new Error('Address registration failed'));
 
       try {
         await withController(
