@@ -163,6 +163,13 @@ const ELIGIBLE_USER_WITH_BUY_SHEET_AND_UP_DOWN = {
   },
 };
 
+/**
+ * Slot end dates must stay ahead of the real clock: the up/down screen filters
+ * out slots whose endDate has passed (`hasMarketEnded`), so fixed timestamps
+ * expire and their pills stop rendering.
+ */
+const SLOT_END_MS = Date.now() + 2 * 60_000;
+
 /** `isCryptoUpDown` requires series metadata plus the crypto and up-or-down tags. */
 const CRYPTO_UP_DOWN_MARKET: PredictMarket = {
   ...MOCK_PREDICT_MARKET,
@@ -171,7 +178,7 @@ const CRYPTO_UP_DOWN_MARKET: PredictMarket = {
   title: 'BTC Up or Down - 5 Minutes',
   category: 'crypto',
   tags: ['crypto', 'up-or-down', 'bitcoin'],
-  endDate: '2026-12-31T00:05:00.000Z',
+  endDate: new Date(SLOT_END_MS).toISOString(),
   series: {
     id: 'btc-up-down-series',
     slug: 'btc-up-or-down-5m',
@@ -185,7 +192,7 @@ const CRYPTO_UP_DOWN_LATER_MARKET: PredictMarket = {
   id: 'market-btc-up-down-later',
   slug: 'btc-up-or-down-5m-later',
   title: 'BTC Up or Down - Later Slot',
-  endDate: '2026-12-31T00:10:00.000Z',
+  endDate: new Date(SLOT_END_MS + 5 * 60_000).toISOString(),
   outcomes: [
     {
       ...CRYPTO_UP_DOWN_MARKET.outcomes[0],
