@@ -676,19 +676,6 @@ type OptionalControllers = Pick<
   | 'WatchOnlyAccountService'
 >;
 
-/**
- * Declared structurally to match `PerpsControllerAllowedActions`, which lists
- * this action so clients that do expose it can serve it. Our
- * `SubscriptionController` does not, so nothing delegates it and
- * `RewardsIntegrationService` keeps using its injected `subscription`
- * dependency. Remove once `@metamask/subscription-controller` exposes the
- * action itself.
- */
-interface SubscriptionControllerRegisterAddressAction {
-  type: `SubscriptionController:registerAddress`;
-  handler: (caipAccountId: string) => Promise<void>;
-}
-
 // TODO: Abstract this into controller utils for SnapsController
 type SnapsGlobalActions =
   | SnapControllerActions
@@ -787,7 +774,6 @@ export type GlobalActions =
   | StorageServiceActions
   | SubscriptionControllerActions
   | SubscriptionDelegationServiceActions
-  | SubscriptionControllerRegisterAddressAction
   | SubscriptionServiceActions
   | ShieldControllerActions
   | ShieldApiServiceActions

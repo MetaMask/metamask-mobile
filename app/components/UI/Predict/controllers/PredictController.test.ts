@@ -152,6 +152,7 @@ const REMOTE_FEATURE_FLAG_STATE_WITH_SUBSCRIPTION_FEE_WAIVER = {
 
 const ELIGIBLE_PREDICT_MEMBERSHIP_BENEFITS = {
   eligible: true,
+  addressRegistered: true,
   billingPeriodId: 'period-1',
   products: {
     swaps: {
@@ -11458,6 +11459,9 @@ describe('PredictController', () => {
             });
 
             expect(getBenefits).toHaveBeenCalledTimes(1);
+            expect(getBenefits).toHaveBeenCalledWith({
+              address: expect.any(String),
+            });
             expect(mockPolymarketProvider.previewOrder).toHaveBeenCalledWith(
               expect.objectContaining({
                 feePolicy: {
@@ -11556,6 +11560,48 @@ describe('PredictController', () => {
                 feePolicy: {
                   builderCode: 'predict-pro-builder',
                 },
+              }),
+            );
+          },
+          { mocks: { getBenefits } },
+        );
+      } finally {
+        if (previousFeeWaiverOverride === undefined) {
+          delete process.env.MM_PREDICT_SUBSCRIPTION_FEE_WAIVER_ENABLED;
+        } else {
+          process.env.MM_PREDICT_SUBSCRIPTION_FEE_WAIVER_ENABLED =
+            previousFeeWaiverOverride;
+        }
+      }
+    });
+
+    it('uses the standard fee when the signer address is not registered', async () => {
+      const previousFeeWaiverOverride =
+        process.env.MM_PREDICT_SUBSCRIPTION_FEE_WAIVER_ENABLED;
+      process.env.MM_PREDICT_SUBSCRIPTION_FEE_WAIVER_ENABLED = 'true';
+      mockPolymarketProvider.previewOrder.mockResolvedValue(
+        createMockOrderPreview({ side: Side.BUY }),
+      );
+      const getBenefits = jest.fn().mockResolvedValue({
+        ...ELIGIBLE_PREDICT_MEMBERSHIP_BENEFITS,
+        addressRegistered: false,
+      });
+
+      try {
+        await withController(
+          async ({ controller }) => {
+            await controller.previewOrder({
+              marketId: 'market-1',
+              outcomeId: 'outcome-1',
+              outcomeTokenId: 'token-1',
+              side: Side.BUY,
+              size: 100,
+            });
+
+            expect(getBenefits).toHaveBeenCalledTimes(1);
+            expect(mockPolymarketProvider.previewOrder).toHaveBeenCalledWith(
+              expect.not.objectContaining({
+                feePolicy: expect.anything(),
               }),
             );
           },

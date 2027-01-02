@@ -26,6 +26,8 @@ type AllowedEvents = MessengerEvents<PerpsControllerMessenger>;
  * `SubscriptionController:getBenefits` is what lets the perps fee resolver
  * hydrate the Money Account Plus benefits snapshot; without it every order
  * resolves as having no subscription source and pays the default builder fee.
+ * `SubscriptionController:registerAddress` links the trading address to the
+ * subscription so the fee waiver can apply.
  *
  * @param rootMessenger - The base messenger used to create the restricted
  * messenger.
@@ -61,6 +63,7 @@ export function getPerpsControllerMessenger(
       'AuthenticatedUserStorageService:getNotificationPreferences',
       'AuthenticatedUserStorageService:putNotificationPreferences',
       'SubscriptionController:getBenefits',
+      'SubscriptionController:registerAddress',
     ],
     events: [
       'RemoteFeatureFlagController:stateChange',
